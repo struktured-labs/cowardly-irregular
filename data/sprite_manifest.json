@@ -1327,8 +1327,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 3,
+          "end": 4
         },
         "attack": {
           "start": 2,
@@ -1355,8 +1355,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 3,
+          "end": 4
         },
         "attack": {
           "start": 2,
@@ -1411,8 +1411,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 3,
+          "end": 4
         },
         "attack": {
           "start": 2,
@@ -1575,8 +1575,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 3,
+          "end": 4
         },
         "attack": {
           "start": 2,
@@ -1708,8 +1708,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 4,
+          "end": 5
         },
         "attack": {
           "start": 2,
@@ -1816,8 +1816,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 4,
+          "end": 5
         },
         "attack": {
           "start": 2,
@@ -2067,8 +2067,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 3,
+          "end": 4
         },
         "attack": {
           "start": 2,
@@ -2389,8 +2389,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 3,
+          "end": 3
         },
         "attack": {
           "start": 2,
@@ -2523,8 +2523,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 3,
+          "end": 4
         },
         "attack": {
           "start": 2,
@@ -2550,8 +2550,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 3,
+          "end": 4
         },
         "attack": {
           "start": 2,
@@ -2684,8 +2684,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 5,
+          "end": 5
         },
         "attack": {
           "start": 2,
@@ -2794,8 +2794,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 5,
+          "end": 5
         },
         "attack": {
           "start": 2,
@@ -2821,8 +2821,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 5,
+          "end": 5
         },
         "attack": {
           "start": 2,
@@ -2875,8 +2875,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 4,
+          "end": 5
         },
         "attack": {
           "start": 2,
@@ -3035,8 +3035,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 5,
+          "end": 5
         },
         "attack": {
           "start": 2,
@@ -3468,8 +3468,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 4,
+          "end": 5
         },
         "attack": {
           "start": 2,
@@ -3575,8 +3575,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 5,
+          "end": 5
         },
         "attack": {
           "start": 2,
