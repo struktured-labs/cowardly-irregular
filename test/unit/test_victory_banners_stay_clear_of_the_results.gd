@@ -8,8 +8,9 @@ extends GutTest
 ## the two stack when both show.
 ## The overlay here REPORTS the layout measured in that real battle (cards, resting title, docked title, loot strip),
 ## scaled to this viewport — the placement's input is the rect list, which is what the real overlay now provides.
+## The REAL scene (its log and enemy panel wall the band on the left since .558): the bare script had neither and hid a 13px spill.
 
-const SceneScript := preload("res://src/battle/BattleScene.gd")
+const BattleSceneFixture := preload("res://test/unit/helpers/battle_scene_fixture.gd")
 const MEASURED_VP := Vector2(1280, 720)
 const MEASURED := [
 	Rect2(383, 216, 274, 100), Rect2(444.65, 50.5, 150.7, 55),
@@ -27,8 +28,8 @@ class FakeResults:
 
 
 func _scene_with_results() -> Array:
-	var scene: Node = SceneScript.new()
-	add_child_autofree(scene)
+	var scene: Node = autofree(BattleSceneFixture.build())
+	add_child(scene)
 	await get_tree().process_frame
 	var vp: Vector2 = scene.get_viewport_rect().size
 	var k := Vector2(vp.x / MEASURED_VP.x, vp.y / MEASURED_VP.y)
@@ -67,6 +68,8 @@ func _collisions(texts: Array, occupied: Array, vp: Vector2) -> Array:
 func test_the_autobattle_banner_lands_on_nothing_the_results_occupy() -> void:
 	var s: Array = await _scene_with_results()
 	var scene: Node = s[0]
+	var log_panel := scene.find_child("BattleLogPanel", true, false) as Control
+	assert_true(log_panel != null and log_panel.is_visible_in_tree(), "CONTROL: the real left column walls the band, as in a played battle")
 	scene._on_autobattle_victory(2.5, 10)
 	await get_tree().process_frame
 	await get_tree().process_frame

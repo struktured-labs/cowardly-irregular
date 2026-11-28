@@ -8895,8 +8895,10 @@ func _place_victory_banner(labels: Array, other: Node = null) -> void:
 	var cx := (left + right) / 2.0
 	for l in labels:
 		var r: Rect2 = _banner_rect(l as Label, vp)
-		if s < 1.0:
-			l.add_theme_font_size_override("font_size", maxi(8, int(l.get_theme_font_size("font_size") * s)))
+		## The 0.55 floor sizes the block; a line still wider than the band shrinks alone, or its glyphs spill onto the cards (.558 put the log in this column).
+		var ls := minf(s, (right - left) / maxf((l as Label).get_minimum_size().x, 1.0))
+		if ls < 1.0:
+			l.add_theme_font_size_override("font_size", maxi(8, int(l.get_theme_font_size("font_size") * ls)))
 		var y := top + (r.position.y - block.position.y) * s
 		## Width scales with the font: placing the unscaled width put a shrunk banner 4px onto the log column.
 		## Never wider than the band: a 400px box whose text fit kept s=1.0 and still spilled 16px onto the log column.
