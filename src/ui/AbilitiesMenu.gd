@@ -603,9 +603,9 @@ func _create_ability_row(ability: Dictionary, index: int) -> Control:
 		mp_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 		row.add_child(mp_label)
 
-	# Mouse click overlay
+	# Mouse click overlay, anchored to the row: a scaled 220 left the MP cost on the right edge deaf to the mouse.
 	MenuMouseHelper.make_clickable(row, index, _s(220), _s(24),
-		_on_ability_click.bind(index), _on_ability_hover.bind(index))
+		_on_ability_click.bind(index), _on_ability_hover.bind(index)).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	return row
 
@@ -833,9 +833,9 @@ func _create_passive_row(passive: Dictionary, index: int) -> Control:
 	name_label.add_theme_color_override("font_color", name_color)
 	row.add_child(name_label)
 
-	# Mouse click overlay
+	# Mouse click overlay, anchored to the row: a scaled 220 left the rest of the row deaf to the mouse.
 	MenuMouseHelper.make_clickable(row, index, _s(220), _s(26),
-		_on_passive_click.bind(index), _on_passive_hover.bind(index))
+		_on_passive_click.bind(index), _on_passive_hover.bind(index)).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	return row
 
