@@ -22,6 +22,12 @@ const W2_GIVERS := {
 	"world2_acceptable_variance": "gerald_w2",
 	"world2_wrong_blue": "casper_kid",
 }
+## Later-world givers whose own lines still describe the mystery (Sprocket's seven seconds, Clem's thing in the pipes, the Traveler still walking). 2026-11-28.
+const LATE_GIVERS := {
+	"world3_delay_in_everything": "sprocket_brasston",
+	"world3_lamplighters_logic": "clem_lamplighter",
+	"world6_before_she_left": "traveler_w6",
+}
 const OPEN_LINE := "There's a man on the road east in gold armor. He won't move."
 
 var _saved_quests: Dictionary
@@ -82,7 +88,7 @@ func test_a_quest_without_after_lines_changes_nothing() -> void:
 
 func test_every_w1_giver_with_an_open_problem_has_after_lines() -> void:
 	var gaps: Array = []
-	var givers: Dictionary = W1_GIVERS.merged(HARMONIA_GIVERS).merged(W2_GIVERS)
+	var givers: Dictionary = W1_GIVERS.merged(HARMONIA_GIVERS).merged(W2_GIVERS).merged(LATE_GIVERS)
 	for qid in givers:
 		var q: Dictionary = QuestSystem.get_quest(qid)
 		assert_eq(str(q.get("giver", {}).get("npc_id", "")), givers[qid], "CONTROL: %s is given by %s" % [qid, givers[qid]])
