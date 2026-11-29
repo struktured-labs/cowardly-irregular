@@ -4,22 +4,17 @@ extends GutTest
 ## Compaction awaited process_frame in a loop, so a scene freed mid-step resumed dead; it now steps on a frame connection.
 ## GUT 9.4 cannot see engine errors, so the seat counts that line in this file's own log (as the lunge fix did).
 
-const SCENE := preload("res://src/battle/BattleScene.gd")
+const Fixture := preload("res://test/unit/helpers/battle_scene_fixture.gd")
 const UIManager := preload("res://src/battle/BattleUIManager.gd")
 
 
-## A script-only scene with a PARTY panel whose bottom sits at `bottom_y`.
+## The real (quiet) scene with its own PARTY panel moved so its bottom sits at `bottom_y`. A second "UI" added beside
+## the .tscn's is renamed by the engine, so the compaction's UI/PartyStatusPanel lookup reads the real panel either way.
 func _scene(bottom_y: float) -> Node:
-	var scene = SCENE.new()
+	var scene = Fixture.build()
 	add_child(scene)
-	var ui := Control.new()
-	ui.name = "UI"
-	scene.add_child(ui)
-	var panel := Control.new()
-	panel.name = "PartyStatusPanel"
-	panel.position = Vector2(0, bottom_y - 40.0)
-	panel.size = Vector2(200, 40)
-	ui.add_child(panel)
+	var panel := scene.get_node("UI/PartyStatusPanel") as Control
+	panel.position.y = bottom_y - panel.size.y
 	scene._ui_manager = UIManager.new(scene)
 	scene._party_compacting = false
 	return scene
