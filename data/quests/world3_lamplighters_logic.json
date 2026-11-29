@@ -79,6 +79,11 @@
         "text": "I don't think I mind. I just want to know the Mechanism is doing something good with the help. Here — take the map you made. It's yours. You're the first person who ever saw the whole picture. I only ever saw the next lamp.",
         "theme": "villager"
       }
+    ],
+    "idle_after_complete": [
+      "Same route tonight. Same order. Only now I know I'm walking a cooling circuit.",
+      "Nothing lives in the pipes. Something works in them. I've decided that's better.",
+      "I light them a little slower now. If I'm helping, I'd like to do it properly."
     ]
   },
   "objectives": [

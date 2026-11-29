@@ -437,9 +437,11 @@ func _input(event: InputEvent) -> void:
 		# A world can carry 40+ scenes; clamped rather than wrapped, per AbilitiesMenu's rule that a page jump past the end disorients.
 		var world_items: Array = _items_by_world.get(_world_order[_selected_world_idx], [])
 		if not world_items.is_empty():
+			var page_from: int = _selected_item_idx
 			_selected_item_idx = clampi(_selected_item_idx + page * MenuPaging.PAGE_ROWS, 0, world_items.size() - 1)
 			_update_display()
-			_play_nav_sfx()
+			if SoundManager:
+				MenuPaging.play_step_cue(page_from, _selected_item_idx)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_accept"):
 		_try_replay_selected()

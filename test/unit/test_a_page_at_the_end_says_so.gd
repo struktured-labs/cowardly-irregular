@@ -85,7 +85,7 @@ func test_a_page_past_either_end_is_refused() -> void:
 	assert_true(_stamped("menu_error"), "PageDown at the end was not refused")
 
 
-## DERIVED: every src/ui file with a clamped page jump routes its cue through play_step_cue, never a literal menu_move after the clamp.
+## DERIVED: every src/ui clamped page jump calls play_step_cue after its clamp; a cue behind a helper (CutsceneGallery's _play_nav_sfx) once slipped a literal-only check.
 func test_every_clamped_page_jump_uses_the_shared_cue() -> void:
 	var sites := 0
 	var offenders: Array = []
@@ -101,11 +101,8 @@ func test_every_clamped_page_jump_uses_the_shared_cue() -> void:
 			var line := code.substr(line_start, code.find("\n", at) - line_start)
 			if "clampi(" in line or code.substr(maxi(0, line_start - 80), 80).contains("clampi("):
 				sites += 1
-				var tail := code.substr(at, 400)
-				var cue := tail.find("play_step_cue(")
-				var move := tail.find("play_ui(\"menu_move\")")
-				if move != -1 and (cue == -1 or move < cue):
+				if not code.substr(at, 400).contains("play_step_cue("):
 					offenders.append(f)
 			at = code.find(CLAMP_SHAPE, at + 1)
-	assert_gte(sites, 8, "CONTROL: the scan finds the clamped page jumps, got %d" % sites)
-	assert_eq(offenders, [], "these clamp a page jump and then play menu_move whether it moved or not: %s" % [offenders])
+	assert_gte(sites, 9, "CONTROL: the scan finds the clamped page jumps, got %d" % sites)
+	assert_eq(offenders, [], "these clamp a page jump without MenuPaging.play_step_cue, so a page that moved nothing still sounds like a move: %s" % [offenders])
