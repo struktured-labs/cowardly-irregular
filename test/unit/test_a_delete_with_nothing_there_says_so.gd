@@ -84,9 +84,10 @@ func test_a_real_delete_still_clicks_and_says_deleted() -> void:
 
 
 func test_delete_on_the_empty_action_slot_says_why() -> void:
-	assert_eq(int(_ed._get_max_col_for_row(0)), EMPTY_ACTION_COL + 1, "CONTROL: col 4 is the drawn empty action slot")
-	var before: Array = (_ed.rules as Array).duplicate(true)
 	_ed.cursor_col = EMPTY_ACTION_COL
+	assert_eq(EMPTY_ACTION_COL - int(_ed._get_condition_slots_for_row(0)), (_ed._group_actions((_ed.rules as Array)[0]["actions"]) as Array).size(), "CONTROL: col 4 is the slot just past the last action group")
+	assert_true(_ed._on_empty_slot(), "CONTROL: the editor reads col 4 as an empty slot")
+	var before: Array = (_ed.rules as Array).duplicate(true)
 	_key(KEY_DELETE)
 	assert_eq(_ed.rules, before, "nothing was deleted")
 	assert_true(_stamped("menu_error"), "Delete on the empty action slot did nothing and said nothing")
