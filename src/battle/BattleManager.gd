@@ -10756,8 +10756,7 @@ func _battle_is_live() -> bool:
 	return not (current_state in [BattleState.VICTORY, BattleState.DEFEAT, BattleState.INACTIVE])
 
 
-## A line awaited in a battle that has since ended or been replaced: end_battle stops the voice so it cannot talk over the results.
-## The token a line's request carries: dropped exactly when _line_moment_passed would drop its reply.
+## The token a line's request carries: cancelled no earlier than _line_moment_passed would drop its reply.
 func _llm_token_for(event_kind: String, asked_live: bool) -> Dictionary:
 	return _llm_battle_token if event_kind == "victory" or not asked_live else _llm_live_token
 
@@ -10771,6 +10770,7 @@ func _release_llm_asks(live_only: bool) -> void:
 		_llm_battle_token = {"cancelled": false}
 
 
+## A line awaited in a battle that has since ended or been replaced: end_battle stops the voice so it cannot talk over the results.
 func _line_moment_passed(serial: int, event_kind: String, asked_live: bool) -> bool:
 	if serial != battle_serial:
 		return true
