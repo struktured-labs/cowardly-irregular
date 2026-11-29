@@ -192,6 +192,9 @@ const GLOAT_WAIT_SEC: float = 1.2
 var boss_gloat_pending: bool = false
 ## Bumped by start_battle: a line awaited in one battle can tell it is no longer that battle's.
 var battle_serial: int = 0
+## Cancel tokens for this battle's LLM asks: live ones drop at end_battle, the rest when the next battle starts, so a finished fight frees the single queue.
+var _llm_live_token: Dictionary = {"cancelled": false}
+var _llm_battle_token: Dictionary = {"cancelled": false}
 
 # wall-clock (not time_scale'd) so 32x battle speed can't distort the stall threshold
 const _WD_STALL_MS: int = 10000
@@ -568,6 +571,7 @@ func start_battle(players: Array[Combatant], enemies: Array[Combatant]) -> void:
 	"""Initialize and start a new battle"""
 	undo_stat_drain(players)  # a battle that never reached end_battle still gives back its drain
 	battle_serial += 1
+	_release_llm_asks(false)
 	current_state = BattleState.STARTING
 	current_round = 0
 	autogrind_retreat = false
@@ -1006,6 +1010,7 @@ func apply_post_battle_restore(party: Array) -> Dictionary:
 
 func end_battle(victory: bool) -> void:
 	"""End the current battle"""
+	_release_llm_asks(true)
 	_wd_armed = false
 	undo_stat_drain(player_party)
 	_settle_cadence_edges()
@@ -9945,7 +9950,7 @@ func _refine_boss_intent_async(
 		return
 	var serial: int = battle_serial
 	var asked_live: bool = _battle_is_live()
-	var refined: Dictionary = await boss_dlg.pick_intent_async(ctx)
+	var refined: Dictionary = await boss_dlg.pick_intent_async(ctx, {"cancel_token": _llm_token_for("boss_intent", asked_live)})
 	if not is_instance_valid(combatant):
 		return  # Boss died / battle ended while the LLM was thinking.
 	if _line_moment_passed(serial, "boss_intent", asked_live):
@@ -10751,6 +10756,20 @@ func _battle_is_live() -> bool:
 	return not (current_state in [BattleState.VICTORY, BattleState.DEFEAT, BattleState.INACTIVE])
 
 
+## The token a line's request carries: cancelled no earlier than _line_moment_passed would drop its reply.
+func _llm_token_for(event_kind: String, asked_live: bool) -> Dictionary:
+	return _llm_battle_token if event_kind == "victory" or not asked_live else _llm_live_token
+
+
+## Cancels the asks whose replies can no longer land; live_only keeps victory lines, which may still speak.
+func _release_llm_asks(live_only: bool) -> void:
+	_llm_live_token["cancelled"] = true
+	_llm_live_token = {"cancelled": false}
+	if not live_only:
+		_llm_battle_token["cancelled"] = true
+		_llm_battle_token = {"cancelled": false}
+
+
 ## A line awaited in a battle that has since ended or been replaced: end_battle stops the voice so it cannot talk over the results.
 func _line_moment_passed(serial: int, event_kind: String, asked_live: bool) -> bool:
 	if serial != battle_serial:
@@ -10860,6 +10879,7 @@ func _run_party_line_async(combatant: Combatant, event_kind: String, event_data:
 		prompt,
 		DialoguePromptsScript.SCHEMA_PARTY_LINE,
 		DialoguePromptsScript.FALLBACK_PARTY_LINE,
+		{"cancel_token": _llm_token_for(event_kind, asked_live)},
 	)
 	if not is_instance_valid(combatant):
 		return

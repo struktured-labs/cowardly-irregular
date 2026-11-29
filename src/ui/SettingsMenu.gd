@@ -1412,12 +1412,13 @@ func _adjust_setting(delta: int) -> void:
 
 	var item = _settings_items[selected_index]
 	if item["id"] == "encounter_rate":
+		var encounter_preset_index_was: int = encounter_preset_index
 		encounter_preset_index = clampi(encounter_preset_index + delta, 0, ENCOUNTER_PRESETS.size() - 1)
 		encounter_rate = ENCOUNTER_PRESETS[encounter_preset_index]
 		_update_option_display(selected_index, encounter_preset_index)
 		_save_encounter_rate()
 		if SoundManager:
-			SoundManager.play_ui("menu_move")
+			MenuPaging.play_step_cue(encounter_preset_index_was, encounter_preset_index)
 	elif item["id"] == "debug_log":
 		debug_log_enabled = not debug_log_enabled
 		_update_toggle_display(selected_index, debug_log_enabled)
@@ -1538,41 +1539,46 @@ func _adjust_setting(delta: int) -> void:
 	elif str(item["id"]).begins_with("party_trust:"):
 		_toggle_party_trust(str(item["id"]).substr("party_trust:".length()), selected_index)
 	elif item["id"] == "music_volume":
+		var music_volume_index_was: int = music_volume_index
 		music_volume_index = clampi(music_volume_index + delta, 0, VOLUME_PRESETS.size() - 1)
 		music_volume = VOLUME_PRESETS[music_volume_index]
 		_update_volume_display(selected_index, music_volume_index)
 		_save_music_volume()
 		if SoundManager:
-			SoundManager.play_ui("menu_move")
+			MenuPaging.play_step_cue(music_volume_index_was, music_volume_index)
 	elif item["id"] == "sfx_volume":
+		var sfx_volume_index_was: int = sfx_volume_index
 		sfx_volume_index = clampi(sfx_volume_index + delta, 0, VOLUME_PRESETS.size() - 1)
 		sfx_volume = VOLUME_PRESETS[sfx_volume_index]
 		_update_volume_display(selected_index, sfx_volume_index)
 		_save_sfx_volume()
 		if SoundManager:
-			SoundManager.play_ui("menu_move")
+			MenuPaging.play_step_cue(sfx_volume_index_was, sfx_volume_index)
 	elif item["id"] == "battle_speed":
+		var battle_speed_index_was: int = battle_speed_index
 		battle_speed_index = clampi(battle_speed_index + delta, 0, BATTLE_SPEED_PRESETS.size() - 1)
 		battle_speed = BATTLE_SPEED_PRESETS[battle_speed_index]
 		_update_small_option_display(selected_index, battle_speed_index, BATTLE_SPEED_PRESETS.size())
 		_save_battle_speed()
 		if SoundManager:
-			SoundManager.play_ui("menu_move")
+			MenuPaging.play_step_cue(battle_speed_index_was, battle_speed_index)
 	elif item["id"] == "text_speed":
+		var text_speed_index_was: int = text_speed_index
 		text_speed_index = clampi(text_speed_index + delta, 0, TEXT_SPEED_PRESETS.size() - 1)
 		text_speed = TEXT_SPEED_PRESETS[text_speed_index]
 		_update_small_option_display(selected_index, text_speed_index, TEXT_SPEED_PRESETS.size())
 		_save_text_speed()
 		if SoundManager:
-			SoundManager.play_ui("menu_move")
+			MenuPaging.play_step_cue(text_speed_index_was, text_speed_index)
 	elif item["id"] == "text_size":
 		# Tick 222: accessibility text scale.
+		var text_size_index_was: int = text_size_index
 		text_size_index = clampi(text_size_index + delta, 0, TEXT_SIZE_PRESETS.size() - 1)
 		text_size_scale = TEXT_SIZE_PRESETS[text_size_index]
 		_update_small_option_display(selected_index, text_size_index, TEXT_SIZE_PRESETS.size())
 		_save_text_size_scale()
 		if SoundManager:
-			SoundManager.play_ui("menu_move")
+			MenuPaging.play_step_cue(text_size_index_was, text_size_index)
 
 
 func _persist_settings() -> void:
