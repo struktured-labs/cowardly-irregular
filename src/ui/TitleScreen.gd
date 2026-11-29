@@ -387,6 +387,8 @@ func _move_selection(delta: int) -> void:
 		if SoundManager:
 			SoundManager.play_ui("menu_move")
 		_update_selection()
+	elif SoundManager:
+		SoundManager.play_ui("menu_error")
 
 
 func _select_item() -> void:
