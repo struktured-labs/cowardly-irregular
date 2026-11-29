@@ -32,6 +32,11 @@
       {"speaker": "Union Rep", "text": "Whatever happens to it now — it exists. Filed. On record. Unignorable.", "theme": "villager"},
       {"speaker": "Union Rep", "text": "You gave me more than words. Framework stays; fragments connect. Watch:", "theme": "villager"},
       {"speaker": "Union Rep", "text": "I think — six words — she can't stand gaps. Twelve more: she builds systems to fill all the gaps. Gaps scare her.", "theme": "villager"}
+    ],
+    "idle_after_complete": [
+      "The petition's on record. Twelve words a sentence. Every sentence counted.",
+      "They still log us. Now the log has our words in it.",
+      "I still whisper. Habit. But I whisper longer sentences now."
     ]
   },
   "objectives": [
