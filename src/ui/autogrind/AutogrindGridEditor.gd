@@ -1777,6 +1777,11 @@ func _toggle_row_enabled() -> void:
 	_refresh_grid()
 
 
+## The same words the autobattle editor says for the same refusals (cowir-sfx 29185).
+const NOTHING_TO_DELETE := "Nothing to delete here."
+const ONLY_RULE_KEEPS_ITS_CONDITION := "The only rule keeps its last condition. Change it instead."
+
+
 func _delete_current_cell() -> void:
 	"""Delete the current cell"""
 	if cursor_row < 0 or cursor_row >= rules.size():
@@ -1809,8 +1814,12 @@ func _delete_current_cell() -> void:
 			cursor_col = 0
 			_refresh_grid()
 			SoundManager.play_ui("menu_cancel")
+		else:
+			SoundManager.play_ui("menu_error")
+			_flash_status(ONLY_RULE_KEEPS_ITS_CONDITION)
 	elif cursor_col < condition_slots:
 		SoundManager.play_ui("menu_error")
+		_flash_status(NOTHING_TO_DELETE)
 	else:
 		var action_idx = cursor_col - condition_slots
 		if action_idx < actions.size():
@@ -1824,6 +1833,9 @@ func _delete_current_cell() -> void:
 			cursor_col = min(cursor_col, condition_slots + actions.size() - 1)
 			_refresh_grid()
 			SoundManager.play_ui("menu_cancel")
+		else:
+			SoundManager.play_ui("menu_error")
+			_flash_status(NOTHING_TO_DELETE)
 
 
 func _get_condition_slots_for_row(row_idx: int) -> int:
