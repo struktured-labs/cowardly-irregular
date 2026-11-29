@@ -10855,7 +10855,7 @@ func _run_party_line_async(combatant: Combatant, event_kind: String, event_data:
 			if VoiceLines.variant_key(event_kind, int(options[i]["index"])) == fallback_key:
 				fb_label = labels[i]
 		var choice_prompt: String = DialoguePrompts.build_party_line_choice(persona, sig, ctx.to_dict(), options.map(func(e): return e["line"]))
-		var label: String = await llm.choose(choice_prompt, labels, fb_label, {"cache": false})
+		var label: String = await llm.choose(choice_prompt, labels, fb_label, {"cache": false, "cancel_token": _llm_token_for(event_kind, asked_live)})
 		if not is_instance_valid(combatant) or not combatant.is_alive:
 			return
 		if _line_moment_passed(serial, event_kind, asked_live):

@@ -3,7 +3,7 @@ extends GutTest
 ## LLMService runs one request at a time. A battle's party lines and boss-intent asks outlived the fight: their replies
 ## were dropped on arrival, but the requests kept the slot until the 6 s client timeout, so an NPC spoken to right
 ## after a battle queued behind them and could time out into its scripted line. end_battle now cancels the asks whose
-## replies cannot land; a victory line keeps its request until the next battle starts. The gloat is not one of them.
+## replies cannot land (free-text and authored-line choice alike); a victory line keeps its request until the next battle starts. The gloat is not one of them.
 
 const FakeBackendScript := preload("res://test/unit/test_llm_fake_backend.gd")
 const BattleStateGuard := preload("res://test/unit/helpers/battle_state.gd")
@@ -131,6 +131,20 @@ func test_a_victory_ask_outlives_end_battle_until_the_next_battle() -> void:
 	assert_lt(waited, QUICK_MS, "at once (%d ms)" % waited)
 
 
+func test_end_battle_frees_an_authored_line_choice() -> void:
+	var into: Dictionary = _results
+	var labels: Array[String] = ["1", "2"]
+	var opts := {"cache": false, _svc.CANCEL_TOKEN: BattleManager._llm_token_for("big_hit", true)}
+	var ask := func() -> void: into["choice"] = await _svc.choose("prompt choice", labels, "1", opts)
+	ask.call()
+	await _frames_until(func() -> bool: return _svc._inflight_id != "")
+	assert_ne(_svc._inflight_id, "", "PRECONDITION: the choice ask holds the slot")
+	_end_a_won_battle()
+	var waited: int = await _frames_until(func() -> bool: return _results.has("choice"))
+	assert_eq(_results.get("choice"), "1", "choose() honours the battle token and answers with its fallback")
+	assert_lt(waited, QUICK_MS, "at once (%d ms)" % waited)
+
+
 func test_a_boss_intent_ask_honours_the_token_it_is_given() -> void:
 	var dlg: Node = get_tree().root.get_node_or_null("BossDialogue")
 	assert_not_null(dlg, "CONTROL: BossDialogue autoload must exist")
@@ -162,6 +176,9 @@ func test_every_battle_ask_carries_a_token_and_both_ends_release_them() -> void:
 		assert_true(src.substr(at, close - at).contains("_llm_token_for("), "a complete_json ask at offset %d carries no battle token" % at)
 		at = src.find("await llm.complete_json(", at + 1)
 	assert_gt(calls, 0, "CONTROL: the party-line ask was found")
+	var chose := src.find("await llm.choose(")
+	assert_ne(chose, -1, "CONTROL: the authored-line choice ask was found")
+	assert_true(src.substr(chose, src.find("\n", chose) - chose).contains("_llm_token_for("), "the authored-line choice ask carries a battle token")
 	assert_true(src.contains("boss_dlg.pick_intent_async(ctx, {\"cancel_token\": _llm_token_for("), "the boss-intent ask carries a battle token")
 	var end_at := src.find("func end_battle(")
 	assert_true(src.substr(end_at, src.find("\nfunc ", end_at + 1) - end_at).contains("_release_llm_asks(true)"), "end_battle releases the live asks")
