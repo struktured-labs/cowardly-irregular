@@ -33,6 +33,11 @@
       {"speaker": "Traveler", "text": "Before the worlds. Yes. I remember now. I was there. When there was only — only the nothing. I was in it too. We all were, I think. Everyone who ended up in the worlds started in the nothing.", "theme": "mysterious"},
       {"speaker": "Traveler", "text": "They're still trying to fill it. I've been walking through their attempts ever since.", "theme": "mysterious"},
       {"speaker": "Traveler", "text": "I don't think I want to go back to the nothing. But I think I can stop walking now.", "theme": "mysterious"}
+    ],
+    "idle_after_complete": [
+      "I'm still here. Not walking. It's strange to stand still and let a world go past.",
+      "I started in the nothing. So did you, I think. You just walked faster.",
+      "Go on. I'll be here when you come back. I'm finally somewhere."
     ]
   },
   "objectives": [
