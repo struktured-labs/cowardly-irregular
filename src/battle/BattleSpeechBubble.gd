@@ -321,7 +321,7 @@ func _present(anchor_global_pos: Vector2, speaker_name: String, line: String, bo
 	var anchor_x: float = anchor_global_pos.x
 	_anchor_global = anchor_global_pos
 	# NOT bubble.ready: spawn() adds this node to the tree BEFORE _present runs, so add_child(bubble) above makes the panel ready SYNCHRONOUSLY and a later connect misses the signal forever. Measured 2026-08-22 — is_node_ready() is already true here, so the whole layout pass had been DEAD since the 2026-07-01 extraction.
-	_finalize_layout(bubble, pointer, anchor_x, prefer_right)
+	_settle_next_frame(bubble, pointer, anchor_x, prefer_right)
 
 	_start_float()
 
@@ -342,11 +342,17 @@ func _start_float() -> void:
 	tween.tween_callback(queue_free)
 
 
+## A one-shot frame connection, not an await: a bubble freed before the frame drops it, so nothing resumes dead (.856 GONE).
+func _settle_next_frame(bubble: PanelContainer, pointer: Polygon2D, anchor_x: float, prefer_right: bool) -> void:
+	if not is_inside_tree():
+		return
+	get_tree().process_frame.connect(_finalize_layout.bind(bubble, pointer, anchor_x, prefer_right), CONNECT_ONE_SHOT)
+
+
 ## Runs one frame after build, when the PanelContainer finally has a real size.
 func _finalize_layout(bubble: PanelContainer, pointer: Polygon2D, anchor_x: float, prefer_right: bool) -> void:
 	if not is_inside_tree():
 		return
-	await get_tree().process_frame
 	if not (is_instance_valid(pointer) and is_instance_valid(bubble) and is_instance_valid(self)):
 		return
 	var bw: float = bubble.size.x
