@@ -94,6 +94,9 @@ const CHAPTERS: Array = [
 	},
 ]
 
+const ARROW_UP := "▲ More"
+const ARROW_DOWN := "▼ More"
+
 var _scroll_offset: int = 0
 var _max_visible_lines: int = 0
 var _total_lines: int = 0
@@ -238,10 +241,14 @@ func _build_ui() -> void:
 	var content_y: float = banner_top + 4.0 + banner_h if next_text != "" else sep_y + 12.0
 	var footer_h := maxf(20.0, _glyph_px(12))
 	var footer_y: float = float(vp_size.y) - 8.0 - footer_h
-	var content_bottom: float = footer_y - 16.0
-	var content_h: float = content_bottom - content_y
+	## The "More" markers grow with Text Size. The gap above the footer held a 1x marker (16 px); a bigger one ran into the footer.
+	var arrow_font: Font = _label_font()
+	var arrow_px: int = TextScale.scaled(10)
+	var arrow_size: Vector2 = arrow_font.get_string_size(ARROW_UP, HORIZONTAL_ALIGNMENT_LEFT, -1, arrow_px)
+	var arrow_x: float = minf(vp_size.x - 80.0, vp_size.x - 20.0 - arrow_size.x)
+	var content_bottom: float = footer_y - maxf(16.0, arrow_size.y + 4.0)
 	var line_height: float = maxf(20.0, _glyph_px(15))
-	_max_visible_lines = int(content_h / line_height)
+	_max_visible_lines = int((content_bottom - content_y) / line_height)
 
 	var logical: Array = _build_quest_lines()
 	## Scroll, paging and the window all count SCREEN lines, so a wrapped objective scrolls like any other.
@@ -268,6 +275,22 @@ func _build_ui() -> void:
 	# Clamp scroll
 	_scroll_offset = clampi(_scroll_offset, 0, maxi(0, _total_lines - _max_visible_lines))
 
+	## The up marker sits on the first row's band at its authored spot. That is clear only while the row's text
+	## ends before it; a wrapped line at a large Text Size runs under it. Then the marker takes its own band above
+	## the list, and the list starts lower.
+	var up_y: float = content_y - 2.0
+	if _scroll_offset > 0 and _scroll_offset < lines.size():
+		var first: Dictionary = lines[_scroll_offset]
+		var first_w: float = _label_font().get_string_size(str(first["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1,
+			TextScale.scaled(int(first["size"]))).x
+		var first_right: float = float(first["indent"]) + minf(first_w, vp_size.x - float(first["indent"]) - 20.0)
+		if first_right > arrow_x:
+			var top_edge: float = banner_top + banner_h - 8.0 if next_text != "" else sep_y + 1.0
+			content_y = maxf(content_y, top_edge + arrow_size.y)
+			up_y = content_y - arrow_size.y
+			_max_visible_lines = int((content_bottom - content_y) / line_height)
+			_scroll_offset = clampi(_scroll_offset, 0, maxi(0, _total_lines - _max_visible_lines))
+
 	# Render visible lines
 	var y = content_y
 	for i in range(_scroll_offset, mini(_scroll_offset + _max_visible_lines, lines.size())):
@@ -285,17 +308,19 @@ func _build_ui() -> void:
 	# Scroll indicators
 	if _scroll_offset > 0:
 		var up_arrow = Label.new()
-		up_arrow.text = "▲ More"
-		up_arrow.position = Vector2(vp_size.x - 80, content_y - 2)
-		up_arrow.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		up_arrow.name = "MoreUp"
+		up_arrow.text = ARROW_UP
+		up_arrow.position = Vector2(arrow_x, up_y)
+		up_arrow.add_theme_font_size_override("font_size", arrow_px)
 		up_arrow.add_theme_color_override("font_color", LOCKED_COLOR)
 		add_child(up_arrow)
 
 	if _scroll_offset + _max_visible_lines < _total_lines:
 		var dn_arrow = Label.new()
-		dn_arrow.text = "▼ More"
-		dn_arrow.position = Vector2(vp_size.x - 80, content_bottom)
-		dn_arrow.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		dn_arrow.name = "MoreDown"
+		dn_arrow.text = ARROW_DOWN
+		dn_arrow.position = Vector2(arrow_x, content_bottom)
+		dn_arrow.add_theme_font_size_override("font_size", arrow_px)
 		dn_arrow.add_theme_color_override("font_color", LOCKED_COLOR)
 		add_child(dn_arrow)
 
