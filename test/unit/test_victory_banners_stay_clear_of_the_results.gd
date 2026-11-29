@@ -77,3 +77,35 @@ func test_the_results_wait_for_the_one_shot_banner() -> void:
 	var s: Node = await _scene()
 	s._on_one_shot_achieved("S", 0)
 	await _results_wait_for(s, "OneShotFlash")
+
+
+func _frame_listeners() -> int:
+	return get_tree().process_frame.get_connections().size()
+
+
+## .855 gate GONE 1: the wait awaited process_frame in a loop, so a scene freed mid-banner resumed dead. It now waits on the banner's own exit.
+func test_waiting_on_a_banner_puts_nothing_on_the_frame_signal() -> void:
+	var s: Node = await _scene()
+	s._on_one_shot_achieved("S", 0)
+	await get_tree().process_frame
+	var before := _frame_listeners()
+	s._finish_victory_after_boss_beat()
+	assert_true(s.is_holding_for_boss_beat(), "CONTROL: the finish is waiting on the banner")
+	assert_eq(_frame_listeners(), before, "a banner wait must not poll the frame signal: a scene freed mid-wait would resume dead")
+
+
+func test_a_scene_freed_mid_banner_never_opens_its_results() -> void:
+	var s: Node = BattleSceneFixture.build(ProbeScene)
+	add_child(s)
+	await get_tree().process_frame
+	s._on_autobattle_victory(2.5, 10)
+	await get_tree().process_frame
+	s._finish_victory_after_boss_beat()
+	assert_true(s.is_holding_for_boss_beat(), "CONTROL: the scene is freed while its results still wait on the banner")
+	var id := s.get_instance_id()
+	s.queue_free()
+	await get_tree().process_frame
+	assert_false(is_instance_valid(instance_from_id(id)), "CONTROL: the scene is gone")
+	var before := _frame_listeners()
+	await _wait_until(func() -> bool: return false, 400)
+	assert_eq(_frame_listeners(), before, "a freed scene leaves nothing behind to resume")

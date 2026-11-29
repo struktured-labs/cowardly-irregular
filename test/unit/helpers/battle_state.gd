@@ -33,10 +33,13 @@ extends RefCounted
 
 var _saved: Dictionary = {}
 var _bm: Node = null
+## BattleScene's speed rung is a STATIC that save_settings() writes to disk, so a leaked rung became a sandbox's next boot speed (.856: rung 4).
+var _speed: Dictionary = {}
 
 
 ## Call from before_each (or before_all for a file that starts one battle).
 func snapshot() -> void:
+	_snapshot_speed()
 	_bm = Engine.get_main_loop().root.get_node_or_null("/root/BattleManager") if Engine.get_main_loop() else null
 	if _bm == null:
 		return
@@ -69,6 +72,7 @@ func snapshot() -> void:
 ##
 ## Call from after_each / after_all. Ends a battle left running, then puts every field back.
 func restore() -> void:
+	_restore_speed()
 	if _bm == null or _saved.is_empty():
 		return
 	## _cleanup_battle first so signal connections on the battle's combatants are dropped rather than
@@ -89,6 +93,28 @@ func restore() -> void:
 				live.assign(_valid_only(saved_v))
 				continue
 		_bm.set(str(n), saved_v)
+
+
+## The prior rung and Options speed, not the default: a restore-the-prior conduit like every other field here.
+func _snapshot_speed() -> void:
+	_speed.clear()
+	var scene_script: Variant = load("res://src/battle/BattleScene.gd")
+	if scene_script == null:
+		return
+	_speed["script"] = scene_script
+	_speed["index"] = scene_script._battle_speed_index
+	var gs: Node = Engine.get_main_loop().root.get_node_or_null("/root/GameState") if Engine.get_main_loop() else null
+	if gs != null and "default_battle_speed" in gs:
+		_speed["default"] = gs.default_battle_speed
+
+
+func _restore_speed() -> void:
+	if not _speed.has("script"):
+		return
+	_speed["script"]._battle_speed_index = _speed["index"]
+	var gs: Node = Engine.get_main_loop().root.get_node_or_null("/root/GameState") if Engine.get_main_loop() else null
+	if gs != null and _speed.has("default"):
+		gs.default_battle_speed = _speed["default"]
 
 
 ## ⛔ A SNAPSHOTTED ARRAY OF COMBATANTS CAN HOLD INSTANCES THE TEST FREED, and putting those back is

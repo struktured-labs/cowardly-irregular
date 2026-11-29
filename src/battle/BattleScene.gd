@@ -151,6 +151,7 @@ const VICTORY_BANNER_Y_SHIFT: int = -160
 const VICTORY_BANNER_ALPHA := 0.72
 ## A victory banner's whole tween: scale-in 0.3, two 0.2 fades, a 1.5 hold, a 0.5 fade-out.
 const VICTORY_BANNER_SEC := 2.7
+const VICTORY_BANNER_NODES := ["AutobattleFlash", "OneShotFlash"]
 
 ## Party status UI
 @onready var char1_name: Label = $UI/PartyStatusPanel/VBoxContainer/Character1/Name
@@ -322,6 +323,7 @@ var _gloat_line: Dictionary = {}
 ## The live voice for the last words, started once at the first emit: {"text", "stream", "done"}.
 var _gloat_voice: Dictionary = {}
 var _holding_for_boss_beat: bool = false
+var _victory_results_waiting: bool = false
 ## The authored monsters.json defeat scene, held until the boss's last words have been said (struktured 2026-10-31: last words first).
 var _deferred_defeat_scene: Dictionary = {}
 ## Slack past BattleManager.GLOAT_WAIT_SEC, whose own timer always emits the scripted line by then.
@@ -8359,28 +8361,42 @@ func _finish_victory_after_boss_beat() -> void:
 	await _play_deferred_defeat_scene()
 	if not is_inside_tree():
 		return
-	await _await_victory_banners()
-	if not is_inside_tree():
+	if _victory_banner_up():
+		_results_after_victory_banners()
 		return
 	_show_victory_quip()
 	_show_victory_results()
 
 
 ## struktured 2026-11-28: AUTO-BATTLE!/ONE-SHOT! play full size first and the results arrive after they fade (they overlapped the cards).
-func _await_victory_banners() -> void:
-	var cap_ms: int = int((VICTORY_BANNER_SEC / maxf(Engine.time_scale, 0.05) + 1.0) * 1000.0)
-	var t0: int = Time.get_ticks_msec()
-	while _victory_banner_up() and is_inside_tree() and Time.get_ticks_msec() - t0 < cap_ms:
-		## The same hold GameLoop's confirm waits on, so a press cannot skip past the rewards before they are drawn.
-		_holding_for_boss_beat = true
-		await get_tree().process_frame
+## Signal-driven, not a frame poll: a scene freed mid-banner drops these connections, so nothing resumes on a gone instance (.855 GONE).
+func _results_after_victory_banners() -> void:
+	## The same hold GameLoop's confirm waits on, so a press cannot skip past the rewards before they are drawn.
+	_holding_for_boss_beat = true
+	_victory_results_waiting = true
+	for n in VICTORY_BANNER_NODES:
+		var f := get_node_or_null(n)
+		if f != null and is_instance_valid(f):
+			f.tree_exited.connect(_release_victory_results.bind(false), CONNECT_DEFERRED | CONNECT_ONE_SHOT)
+	var cap_s: float = VICTORY_BANNER_SEC / maxf(Engine.time_scale, 0.05) + 1.0
+	get_tree().create_timer(cap_s, true, false, true).timeout.connect(_release_victory_results.bind(true))
+
+
+func _release_victory_results(forced: bool) -> void:
+	if not _victory_results_waiting or not is_inside_tree() or is_queued_for_deletion():
+		return
+	if _victory_banner_up() and not forced:
+		return
+	_victory_results_waiting = false
 	_holding_for_boss_beat = false
+	_show_victory_quip()
+	_show_victory_results()
 
 
 func _victory_banner_up() -> bool:
-	for n in ["AutobattleFlash", "OneShotFlash"]:
+	for n in VICTORY_BANNER_NODES:
 		var f := get_node_or_null(n)
-		if f != null and is_instance_valid(f) and not f.is_queued_for_deletion():
+		if f != null and is_instance_valid(f) and f.is_inside_tree() and not f.is_queued_for_deletion():
 			return true
 	return false
 

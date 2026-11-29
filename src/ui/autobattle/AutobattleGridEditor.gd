@@ -2075,6 +2075,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.is_echo() and event.keycode == KEY_Z and event.ctrl_pressed:
 		if not _undo_delete():
 			SoundManager.play_ui("menu_error")
+			_flash_status("Nothing to undo.", Color.YELLOW)
 		get_viewport().set_input_as_handled()
 		return
 
@@ -3430,6 +3431,9 @@ func _on_empty_slot() -> bool:
 	return cursor_col - slots >= _group_actions(rules[cursor_row].get("actions", [])).size()
 
 
+const NOTHING_TO_DELETE := "Nothing to delete here."
+
+
 func _delete_cell_now() -> void:
 	"""Delete the current cell (condition or action)"""
 	var rule = rules[cursor_row]
@@ -3459,9 +3463,13 @@ func _delete_cell_now() -> void:
 		elif rules.size() > 1:
 			# Last condition in rule - delete whole rule
 			_show_rule_menu()
+		else:
+			SoundManager.play_ui("menu_error")
+			_flash_status("The only rule keeps its last condition. Change it instead.", Color.YELLOW)
 	elif cursor_col < condition_slots:
 		# On empty condition slot - nothing to delete
 		SoundManager.play_ui("menu_error")
+		_flash_status(NOTHING_TO_DELETE, Color.YELLOW)
 	else:
 		# Deleting an action - cursor_col counts groups, not individual actions
 		var group_idx = cursor_col - condition_slots
@@ -3487,6 +3495,9 @@ func _delete_cell_now() -> void:
 			cursor_col = min(cursor_col, condition_slots + new_groups.size() - 1)
 			_refresh_grid()
 			SoundManager.play_ui("menu_cancel")
+		else:
+			SoundManager.play_ui("menu_error")
+			_flash_status(NOTHING_TO_DELETE, Color.YELLOW)
 
 
 ## Simulate: answer "what does this grid actually DO?" without walking into a fight.
