@@ -33,6 +33,11 @@
       {"speaker": "Foreman", "text": "I didn't know I wanted it. And then I had it back, and — I know I wanted it. I've wanted it the whole time. I just stopped feeling it.", "theme": "villager"},
       {"speaker": "Foreman", "text": "I'll take this one. Keep the rest here. The Director forgot she archived them. When we leave, she'll forget again. They'll be safe.", "theme": "villager"},
       {"speaker": "Foreman", "text": "She archived them instead of deleting them. That was a mistake — you don't archive what you don't value. She valued them. She didn't know she was doing it. That's not cruelty. That's — confusion, maybe. About what things are worth.", "theme": "villager"}
+    ],
+    "idle_after_complete": [
+      "Shift starts when the whistle blows. I paint on my break. Ten minutes.",
+      "The one I kept is the harbour at dusk. I don't remember painting it. I remember wanting to.",
+      "Management calls it 'non-productive time.' I call it Tuesday. A good one."
     ]
   },
   "objectives": [
