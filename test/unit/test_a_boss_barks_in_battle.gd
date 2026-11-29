@@ -6,10 +6,12 @@ extends GutTest
 const SCENE := "res://src/battle/BattleScene.tscn"
 const BattleState := preload("res://test/unit/helpers/battle_state.gd")
 const SoundState := preload("res://test/unit/helpers/sound_state.gd")
+const SceneScript := preload("res://src/battle/BattleScene.gd")
 
 var _guard: RefCounted = null
 var _saved_scale: float = 1.0
 var _saved_wedged: bool = false
+var _saved_speed_index: int = 0
 
 
 func before_each() -> void:
@@ -17,6 +19,7 @@ func before_each() -> void:
 	_guard.snapshot()
 	_saved_scale = Engine.time_scale
 	_saved_wedged = SoundManager._audio_mixer_wedged
+	_saved_speed_index = SceneScript._battle_speed_index
 	SoundManager._audio_mixer_wedged = false
 	SoundManager.stop_voiced_line()
 	SoundManager.stop_voice()
@@ -26,6 +29,7 @@ func after_each() -> void:
 	SoundManager.stop_voiced_line()
 	Engine.time_scale = _saved_scale
 	SoundManager._audio_mixer_wedged = _saved_wedged
+	SceneScript._battle_speed_index = _saved_speed_index
 	if _guard != null:
 		_guard.restore()
 
@@ -151,6 +155,9 @@ func test_a_wipe_bark_yields_to_the_bosss_last_words() -> void:
 	scene.test_enemies.append(boss)
 	scene._gloat_line = {}
 	BattleManager.boss_gloat_pending = false
+	## The rung is a static the player's settings load writes; at 4x and up the beat is suppressed and the bark plays, so pin the default.
+	SceneScript._battle_speed_index = SceneScript.DEFAULT_BATTLE_SPEED_INDEX
+	assert_false(scene._boss_beat_suppressed(), "CONTROL: last words are not suppressed at the default speed")
 	_quiet_the_party()
 	scene._wipe_bark()
 	assert_true(SoundManager.is_voiced_line_playing(), "CONTROL: a wipe with no last words to come barks")
