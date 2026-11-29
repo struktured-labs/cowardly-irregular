@@ -1,10 +1,9 @@
 extends GutTest
 
-## The Quest Log's "▲ More" sat at a fixed spot on the first row's band, and "▼ More" in a fixed 16 px gap
-## above the footer. At 100% the authored lines end well before the marker, and a 1x marker fits the gap.
-## At a large Text Size a wrapped line runs to the right edge under "▲ More", and the bigger "▼ More" runs into
-## the footer. The up marker now takes its own band only when the first row reaches it, and the bottom gap
-## grows to the marker's height. At 100% nothing moves.
+## The Quest Log's "▲ More" sits at a fixed spot on the first row's band. At 100% the authored lines end well
+## before it; at a large Text Size a wrapped line runs to the right edge under it. The up marker now takes its
+## own band above the list only when the first row reaches its column. At 100% nothing moves. "▼ More" is judged
+## too, but it was never the defect: at 1280 wide the centred footer ends far left of it.
 
 const LONG := "      (2/3) Ask the lighthouse keeper on the northern cliffs about the lamp that went dark the night the caravan vanished"
 ## As long as the longest authored chapter objective ("The castle appears on the ridge — sealed behind four dragon sigils").
