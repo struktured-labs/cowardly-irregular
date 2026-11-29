@@ -365,7 +365,7 @@ func taunt_for_intent(boss_id: String, intent_id: String) -> String:
 ## consumer today — BattleManager reads intent_id and taunt_line only.
 ##
 ## MUST be awaited.
-func pick_intent_async(ctx: BossIntentContext) -> Dictionary:
+func pick_intent_async(ctx: BossIntentContext, opts: Dictionary = {}) -> Dictionary:
 	if ctx == null:
 		return {"intent_id": "", "taunt_line": "", "reason": ""}
 
@@ -396,6 +396,7 @@ func pick_intent_async(ctx: BossIntentContext) -> Dictionary:
 		prompt,
 		DialoguePromptsScript.SCHEMA_BOSS_INTENT,
 		DialoguePromptsScript.FALLBACK_BOSS_INTENT,
+		opts,
 	)
 	var validated: Dictionary = DialoguePromptsScript.validate_boss_intent(raw, ctx.available_intents)
 	var chosen_id: String = str(validated.get("intent_id", ""))

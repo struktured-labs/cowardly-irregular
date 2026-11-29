@@ -50,7 +50,7 @@ func test_alive_guard_follows_is_instance_valid_guard() -> void:
 
 func test_alive_guard_follows_the_llm_await() -> void:
 	var body := _refine_async_body()
-	var await_idx: int = body.find("var refined: Dictionary = await boss_dlg.pick_intent_async(ctx)")
+	var await_idx: int = body.find("var refined: Dictionary = await boss_dlg.pick_intent_async(ctx")
 	var alive_idx: int = body.find("if not combatant.is_alive:")
 	assert_gt(await_idx, -1, "LLM await must exist")
 	assert_gt(alive_idx, -1, "is_alive guard must exist")
