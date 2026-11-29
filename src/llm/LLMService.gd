@@ -349,6 +349,11 @@ func is_idle() -> bool:
 	return _inflight_id == "" and _queue.is_empty()
 
 
+## Someone is waiting behind the request in flight.
+func has_queued_request() -> bool:
+	return not _queue.is_empty()
+
+
 ## JSON-mode completion validated against `schema`.
 ## `schema` keys are required; primitive type and enum constraints are checked.
 ## Returns `fallback` on any failure.
