@@ -149,6 +149,8 @@ func _weapon_element_for(pc: Combatant) -> String:
 const VICTORY_BANNER_X_SHIFT: int = -120
 const VICTORY_BANNER_Y_SHIFT: int = -160
 const VICTORY_BANNER_ALPHA := 0.72
+## A victory banner's whole tween: scale-in 0.3, two 0.2 fades, a 1.5 hold, a 0.5 fade-out.
+const VICTORY_BANNER_SEC := 2.7
 
 ## Party status UI
 @onready var char1_name: Label = $UI/PartyStatusPanel/VBoxContainer/Character1/Name
@@ -8357,8 +8359,30 @@ func _finish_victory_after_boss_beat() -> void:
 	await _play_deferred_defeat_scene()
 	if not is_inside_tree():
 		return
+	await _await_victory_banners()
+	if not is_inside_tree():
+		return
 	_show_victory_quip()
 	_show_victory_results()
+
+
+## struktured 2026-11-28: AUTO-BATTLE!/ONE-SHOT! play full size first and the results arrive after they fade (they overlapped the cards).
+func _await_victory_banners() -> void:
+	var cap_ms: int = int((VICTORY_BANNER_SEC / maxf(Engine.time_scale, 0.05) + 1.0) * 1000.0)
+	var t0: int = Time.get_ticks_msec()
+	while _victory_banner_up() and is_inside_tree() and Time.get_ticks_msec() - t0 < cap_ms:
+		## The same hold GameLoop's confirm waits on, so a press cannot skip past the rewards before they are drawn.
+		_holding_for_boss_beat = true
+		await get_tree().process_frame
+	_holding_for_boss_beat = false
+
+
+func _victory_banner_up() -> bool:
+	for n in ["AutobattleFlash", "OneShotFlash"]:
+		var f := get_node_or_null(n)
+		if f != null and is_instance_valid(f) and not f.is_queued_for_deletion():
+			return true
+	return false
 
 
 ## Tick 428's authored defeat scene. It used to show at once and the last words queued behind it, so a boss that had just
@@ -8895,10 +8919,8 @@ func _place_victory_banner(labels: Array, other: Node = null) -> void:
 	var cx := (left + right) / 2.0
 	for l in labels:
 		var r: Rect2 = _banner_rect(l as Label, vp)
-		## The 0.55 floor sizes the block; a line still wider than the band shrinks alone, or its glyphs spill onto the cards (.558 put the log in this column).
-		var ls := minf(s, (right - left) / maxf((l as Label).get_minimum_size().x, 1.0))
-		if ls < 1.0:
-			l.add_theme_font_size_override("font_size", maxi(8, int(l.get_theme_font_size("font_size") * ls)))
+		if s < 1.0:
+			l.add_theme_font_size_override("font_size", maxi(8, int(l.get_theme_font_size("font_size") * s)))
 		var y := top + (r.position.y - block.position.y) * s
 		## Width scales with the font: placing the unscaled width put a shrunk banner 4px onto the log column.
 		## Never wider than the band: a 400px box whose text fit kept s=1.0 and still spilled 16px onto the log column.
