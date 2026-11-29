@@ -3,7 +3,8 @@ extends GutTest
 ## LLMService runs one request at a time. A battle's party lines and boss-intent asks outlived the fight: their replies
 ## were dropped on arrival, but the requests kept the slot until the 6 s client timeout, so an NPC spoken to right
 ## after a battle queued behind them and could time out into its scripted line. end_battle now cancels the asks whose
-## replies cannot land (free-text and authored-line choice alike); a victory line keeps its request until the next battle starts. The gloat is not one of them.
+## replies cannot land (free-text and authored-line choice alike); a victory line keeps its request until the next battle starts.
+## The gloat outlives end_battle, so it carries its own token, cancelled when its scripted line speaks at GLOAT_WAIT_SEC.
 
 const FakeBackendScript := preload("res://test/unit/test_llm_fake_backend.gd")
 const BattleStateGuard := preload("res://test/unit/helpers/battle_state.gd")
@@ -143,6 +144,21 @@ func test_end_battle_frees_an_authored_line_choice() -> void:
 	var waited: int = await _frames_until(func() -> bool: return _results.has("choice"))
 	assert_eq(_results.get("choice"), "1", "choose() honours the battle token and answers with its fallback")
 	assert_lt(waited, QUICK_MS, "at once (%d ms)" % waited)
+
+
+func test_a_late_gloat_frees_the_slot_once_its_scripted_line_speaks() -> void:
+	var said: Array = []
+	var hear := func(text: String, _victory: bool) -> void: said.append(text)
+	BattleManager.boss_gloat_line.connect(hear)
+	BattleManager._produce_boss_gloat_async("prompt gloat", "SCRIPTED GLOAT", true)
+	await _frames_until(func() -> bool: return _svc._inflight_id != "")
+	assert_ne(_svc._inflight_id, "", "PRECONDITION: the gloat's ask holds the slot on a hung backend")
+	var waited: int = await _frames_until(func() -> bool: return _svc._inflight_id == "", 4000)
+	BattleManager.boss_gloat_line.disconnect(hear)
+	assert_eq(said, ["SCRIPTED GLOAT"], "CONTROL: the scripted line spoke at the gloat's own deadline")
+	assert_eq(_svc._inflight_id, "", "and the late ask let the slot go with it")
+	var budget: int = int(BattleManager.GLOAT_WAIT_SEC * 1000.0) + QUICK_MS
+	assert_lt(waited, budget, "at the %d ms gloat deadline, not the 6 s client timeout (%d ms)" % [int(BattleManager.GLOAT_WAIT_SEC * 1000.0), waited])
 
 
 func test_a_boss_intent_ask_honours_the_token_it_is_given() -> void:

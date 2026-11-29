@@ -10441,14 +10441,17 @@ func _produce_boss_gloat_async(prompt: String, fallback: String, victory: bool) 
 		_emit_boss_gloat(fallback, victory)
 		return
 	var spoken := {"done": false}
+	## The gloat owns its token: it must outlive end_battle, but once the scripted line speaks a late reply only holds the slot.
+	var tok := {"cancelled": false}
 	## ignore_time_scale: the default battle pace runs the engine at 0.25, which would stretch a scaled wait fourfold.
 	get_tree().create_timer(GLOAT_WAIT_SEC, true, false, true).timeout.connect(func() -> void:
+		tok["cancelled"] = true
 		if not spoken["done"]:
 			spoken["done"] = true
 			_emit_boss_gloat(fallback, victory))
 	## Uncached: the cache only clears on an area change, and a duel loss retries on the same map, so a second identical
 	## gloat prompt (spotlight losses log no event to vary it) replayed the first reply word for word.
-	var line: Variant = await llm_node.complete(prompt, fallback, {"cache": false})
+	var line: Variant = await llm_node.complete(prompt, fallback, {"cache": false, "cancel_token": tok})
 	if spoken["done"]:
 		return
 	spoken["done"] = true
