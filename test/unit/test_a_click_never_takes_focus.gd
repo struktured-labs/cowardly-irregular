@@ -31,7 +31,7 @@ func _click(vp: SubViewport, p: Vector2) -> void:
 
 
 func test_the_floor_names_what_this_file_drives() -> void:
-	assert_true(MenuMouseHelper.has_method("make_clickable"), "MenuMouseHelper.make_clickable must exist")
+	assert_true((load("res://src/ui/MenuMouseHelper.gd") as GDScript).get_script_method_list().any(func(m): return m["name"] == "make_clickable"), "MenuMouseHelper.make_clickable must exist")
 	var m := Win98Menu.new()
 	assert_true(m.has_method("setup") and m.has_method("_get_items_container"), "Win98Menu.setup / _get_items_container must exist")
 	m.free()
