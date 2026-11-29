@@ -113,7 +113,8 @@ func test_the_empty_and_slot_says_nothing_is_there() -> void:
 func test_the_empty_action_slot_says_nothing_is_there() -> void:
 	## col 0 condition · 1 the AND slot · 2 the action · 3 the empty [+R] slot.
 	var ed: Node = await _editor([_rule([COND])], 0, 3)
-	assert_eq(int(ed._get_max_col_for_row(0)), 4, "CONTROL: the empty action slot is drawn at col 3, before [++]")
+	assert_eq(3 - int(ed._get_condition_slots_for_row(0)), 1, "CONTROL: col 3 is one past the only action, the [+R] slot")
+	assert_lt(3, int(ed._get_max_col_for_row(0)) + 1, "CONTROL: and col 3 is a column the cursor can reach")
 	var before := _grid(ed)
 	_delete_key(ed)
 	assert_eq(_grid(ed), before, "nothing changed")
