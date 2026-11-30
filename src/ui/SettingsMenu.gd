@@ -33,7 +33,7 @@ const TEXT_SIZE_LABELS: Array = ["80%", "100%", "125%", "150%", "200%"]
 ## Current settings
 var encounter_rate: float = 1.0  # Default 100%
 var encounter_preset_index: int = 4  # Index into ENCOUNTER_PRESETS (100%)
-var debug_log_enabled: bool = true  # Default on
+var debug_log_enabled: bool = false  # Default off
 var show_controller_overlay: bool = true  # Default on
 var music_volume: int = 100  # 0-100
 var music_volume_index: int = 4

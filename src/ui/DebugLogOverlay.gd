@@ -9,7 +9,7 @@ const LOG_RETENTION_TIME = 8.0  # Seconds before old logs fade
 var _log_container: VBoxContainer
 var _background: ColorRect
 var _logs: Array = []  # Array of {text: String, time: float}
-var _enabled: bool = true
+var _enabled: bool = false
 
 
 func _ready() -> void:

@@ -1480,10 +1480,15 @@ func load_settings() -> void:
 		# Index is what the next battle applies; a stale default lit the wrong chip after save.
 		if applied_speed_index >= 0:
 			GameState.default_battle_speed = BATTLE_SCENE_SCRIPT.BATTLE_SPEEDS[applied_speed_index]
+		# Absent key stays off. An old settings.json that never set this must not turn the overlay on.
 		if settings.has("debug_log_enabled"):
 			GameState.debug_log_enabled = bool(settings["debug_log_enabled"])
 			if DebugLogOverlay and DebugLogOverlay.has_method("set_enabled"):
 				DebugLogOverlay.set_enabled(GameState.debug_log_enabled)
+		elif "debug_log_enabled" in GameState:
+			GameState.debug_log_enabled = false
+			if DebugLogOverlay and DebugLogOverlay.has_method("set_enabled"):
+				DebugLogOverlay.set_enabled(false)
 		if settings.has("debug_all_pcs_unlocked"):
 			GameState.debug_all_pcs_unlocked = bool(settings["debug_all_pcs_unlocked"])
 		# Wave C: dynamic-dialogue preference. Push to LLMService so the
