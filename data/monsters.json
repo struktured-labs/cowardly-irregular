@@ -1765,6 +1765,7 @@
   },
   "script_error": {
     "id": "script_error",
+    "music_track": "boss_script_error",
     "name": "SCRIPT ERROR",
     "description": "A glitch enemy spawned by excessive formula editing. Extremely dangerous.",
     "level": 51,
