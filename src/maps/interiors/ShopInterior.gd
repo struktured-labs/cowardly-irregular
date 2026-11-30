@@ -119,7 +119,7 @@ func _ready() -> void:
 	if SoundManager:
 		if SoundManager.has_method("play_area_music"):
 			# Try shop music, fall back to village
-			SoundManager.play_area_music("interior_shop")
+			SoundManager.play_area_music(_get_music_track())
 
 
 func _process(delta: float) -> void:
@@ -1813,3 +1813,8 @@ func set_player_job(job_name: String) -> void:
 func set_player_appearance(leader) -> void:
 	if player and player.has_method("set_appearance_from_leader"):
 		player.set_appearance_from_leader(leader)
+
+
+## Not a BaseInterior, so GameLoop's deriver asks this directly; without it an autogrind ending here played the field bed.
+func _get_music_track() -> String:
+	return "interior_shop"

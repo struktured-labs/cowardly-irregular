@@ -141,7 +141,7 @@ func _ready() -> void:
 
 	# Cold start has nothing to inherit; this room exists only in Harmonia.
 	if SoundManager:
-		SoundManager.play_area_music("interior_tavern", 0.0, "harmonia_village")
+		SoundManager.play_area_music(_get_music_track(), 0.0, "harmonia_village")
 	InteriorWalls.build(self, TAVERN_LAYOUT, SOLID_GLYPHS)
 
 
@@ -2547,3 +2547,8 @@ func set_player_job(job_name: String) -> void:
 func set_player_appearance(leader) -> void:
 	if player and player.has_method("set_appearance_from_leader"):
 		player.set_appearance_from_leader(leader)
+
+
+## Not a BaseInterior, so GameLoop's deriver asks this directly; without it an autogrind ending here played the field bed.
+func _get_music_track() -> String:
+	return "interior_tavern"
