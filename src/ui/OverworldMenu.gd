@@ -198,6 +198,9 @@ func setup(game_party: Array) -> void:
 		if opt.get("id", "") == "autobattle_toggle":
 			opt["label"] = "Auto: ON" if any_auto_on else "Auto: OFF"
 			break
+	## The companion's row exists only while he walks with the party; its label is CompanionData's.
+	if CompanionAsk.is_available():
+		_menu_options.insert(1, {"id": "companion_ask", "label": CompanionData.ask_label(), "enabled": true})
 	# struktured 2026-08-22: always visible. Whether it should be player-facing is DEFERRED.
 	_menu_options.append({"id": "teleport", "label": "Teleport", "enabled": true})
 	# Force full rebuild with new party data
@@ -1199,6 +1202,8 @@ func _handle_menu_action(action_id: String) -> void:
 			_open_settings()
 		"teleport":
 			_open_teleport_menu()
+		"companion_ask":
+			_open_companion_ask()
 		_:
 			## A row with no arm is a DEAD ROW: the player selects it and nothing happens, silently.
 			## Four lanes hit this shape on 2026-10-12 (a match with no else, a two-branch
@@ -1245,6 +1250,15 @@ func _open_controls() -> void:
 	controls.closed.connect(_on_submenu_closed)
 	add_child(controls)
 	_hide_main_ui(controls)
+
+
+func _open_companion_ask() -> void:
+	_submenu_open = true
+	var ask := CompanionAskMenu.new()
+	ask.context = {"party_jobs": CompanionAsk.jobs_of(party)}
+	ask.closed.connect(_on_submenu_closed)
+	add_child(ask)
+	_hide_main_ui(ask)
 
 
 func _open_bestiary() -> void:

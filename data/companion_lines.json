@@ -1,0 +1,76 @@
+{
+  "_status": "PLACEHOLDER - needs struktured ruling",
+  "_note": "cowir-story owns the final text (lane/story-companion). Tokens: {name} {full_title} {real_name}. lore_wrong is keyed by world number; W5+ is out of scope until the rejoin lands.",
+  "greet": [
+    "You may address {name}. Briefly.",
+    "Ask. {name} knows everything, and several other things besides.",
+    "Yes, yes. Gather round. Not that close.",
+    "{name} was just about to say something wise. Go on."
+  ],
+  "objective_prefix": [
+    "The path, as {name} foresaw it:",
+    "I decided this morning that we would do this:",
+    "Write this down. I shall not repeat it:",
+    "By ancient Sky Lord custom, the next step is:"
+  ],
+  "area_prefix": [
+    "{name} has conquered this place before. Twice.",
+    "I know these lands as I know my own horn.",
+    "Ancient wisdom, passed from ember to ember:",
+    "Observe. A lesser guide would have a map."
+  ],
+  "enemy_prefix": [
+    "{name} has studied these creatures from a safe and dignified distance.",
+    "I have personally defeated each of these. Do not check.",
+    "The Sky Lords kept records. I am the records.",
+    "Listen well. I counted their pockets."
+  ],
+  "rules_tips": [
+    "A rule at the top fires first. Put the healing above the heroics.",
+    "An empty rule list attacks. So does a brave one. Notice the difference in survival.",
+    "Rules are read top to bottom and the first match wins. Much like {name}.",
+    "Defer costs nothing and banks a point. I call it strategic resting.",
+    "Queue more than one action and you Advance. Spend points you have before points you owe.",
+    "A condition nobody can meet is a rule that never fires. I have several. On purpose."
+  ],
+  "idle_barks": [
+    "{name} is not lost. {name} is touring.",
+    "I meant to trip there.",
+    "Carry on. I shall guard the rear. From further back.",
+    "Do you smell smoke? That is grandeur.",
+    "My tail did that on purpose.",
+    "One horn is the correct number of horns."
+  ],
+  "scout_intro": [
+    "Halt. {name} smells spawns.",
+    "As foretold, there are creatures here. I foretold it just now.",
+    "My horn tingles. Take notes.",
+    "A scouting report, free of charge. This once."
+  ],
+  "lore_wrong": {
+    "1": [
+      "This kingdom was founded by a dragon. Me, most likely.",
+      "Harmonia is named for the sound a goblin makes when stepped on. Not that I know any goblins.",
+      "The castle was built upside down and corrected later. Nobody talks about it.",
+      "Pyrroth is a distant cousin who owes me a mountain."
+    ],
+    "2": [
+      "These houses are all one house. It walks at night.",
+      "A mailbox is a shrine. You feed it paper and it grants bills.",
+      "The sprinklers are a moat. Somebody lost the castle.",
+      "Lawns were invented by dragons, for landing."
+    ],
+    "3": [
+      "Steam is just smoke that went to school.",
+      "Every gear in this city was once a coin. That is why nobody here is rich.",
+      "The clocks run backward on feast days. Today is not one. Probably.",
+      "Brass grows on trees further north. I have seen the orchards."
+    ],
+    "4": [
+      "The factory makes more factory. That is the whole product.",
+      "These numbers on the walls are a poem about me.",
+      "The monitors only watch the unimportant. They watch me constantly. A coincidence.",
+      "Efficiency was a Sky Lord. We did not get along."
+    ]
+  }
+}
