@@ -2619,6 +2619,25 @@
       "used_by": [
         "spiteful_crow"
       ]
+    },
+    "battle_factory": {
+      "file": "assets/audio/music/battle_factory.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Mandatory Overtime",
+      "prompt": "The factory floor fights back. Stamping presses hammer the beat, a distorted synth bass churns like a conveyor belt, metal pipes ring as percussion and an alarm-siren motif cuts through as the melody. Toxic, sweaty, relentless, a shift that never ends. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "industrial battle, 16-bit, E minor, 140 BPM, heavy mechanical rhythm, stamping press hits, distorted synth bass, metal pipe percussion, alarm siren motif, grinding conveyor drone, aggressive",
+      "model": "suno-v6",
+      "duration": 187.6,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_factory-ddb97a73.mp3",
+      "used_by": [
+        "shift_supervisor",
+        "conveyor_gremlin",
+        "toxic_sludge"
+      ]
     }
   },
   "tier_priority": [
