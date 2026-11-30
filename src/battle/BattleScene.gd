@@ -8204,13 +8204,29 @@ func _clear_trust_pill() -> void:
 
 
 func _on_advance_trash_talk(combatant: Combatant, line: String) -> void:
-	"""Show a brief cocky one-liner before a big Advance combo"""
+	"""Show a brief cocky one-liner before a big Advance combo, and voice it when a clip exists."""
 	if turbo_mode:
 		return
 	var sprite = _get_combatant_sprite(combatant)
 	if sprite and is_instance_valid(sprite):
 		_spawn_quip_bubble(sprite, combatant.combatant_name, line, _get_job_quip_color(combatant))
 	log_message('[color=yellow]%s: "%s"[/color]' % [combatant.combatant_name, line])
+	_voice_advance_trash_talk(combatant, line)
+
+
+## Prerendered play_voiced_line only: live TTS is already skipped on web by VoiceService,
+## and a second bark must not cut a line or a boss that's already speaking.
+func _voice_advance_trash_talk(combatant: Combatant, line: String) -> void:
+	if autogrind_console_mode or SoundManager == null or line.strip_edges() == "":
+		return
+	if SoundManager.is_voiced_line_playing() or (SoundManager._voice_player != null and SoundManager._voice_player.playing):
+		return
+	var speaker: String = BattleManager.advance_trash_talk_speaker(combatant)
+	if speaker == "":
+		return
+	var sec: float = SoundManager.play_voiced_line(speaker, line, self)
+	if sec > 0.0 and BattleManager != null:
+		BattleManager.presentation_hold = maxf(BattleManager.presentation_hold, sec * Engine.time_scale)
 
 
 ## Tick 122: party combat dialogue lines (turn_start/low_hp/big_hit_taken/
