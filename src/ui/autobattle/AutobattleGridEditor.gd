@@ -2136,9 +2136,10 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 	elif nav == "ui_right":
+		var cursor_col_was: int = cursor_col
 		cursor_col = min(_get_max_col_for_row(cursor_row), cursor_col + 1)
 		_update_cursor()
-		SoundManager.play_ui("menu_move")
+		MenuPaging.play_step_cue(cursor_col_was, cursor_col)
 		get_viewport().set_input_as_handled()
 
 	# A button - Edit cell
@@ -4244,10 +4245,11 @@ func _place_flash() -> void:
 
 ## One row step, shared by a press and a held repeat so the two can never drift apart.
 func _nav_step_row(step: int) -> void:
+	var cursor_row_was: int = cursor_row
 	cursor_row = clampi(cursor_row + step, 0, maxi(0, rules.size() - 1))
 	cursor_col = min(cursor_col, _get_max_col_for_row(cursor_row))
 	_update_cursor()
-	SoundManager.play_ui("menu_move")
+	MenuPaging.play_step_cue(cursor_row_was, cursor_row)
 
 
 ## Every reason this editor must not act on ROW navigation, in ONE place, consulted by _input's
