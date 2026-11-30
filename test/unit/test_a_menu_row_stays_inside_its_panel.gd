@@ -162,9 +162,15 @@ func test_down_reaches_every_option_in_order() -> void:
 		assert_eq(walked, range(n), "@%s Down visits every option once, in order" % s)
 		m._nav_step("ui_down")
 		assert_eq(m.selected_index, 0, "@%s and wraps to the top" % s)
+		## struktured 2026-11-29: Right is menu navigation again (the next COLUMN), never the party card.
 		var at: int = m.selected_index
+		var card: int = m.selected_character
 		m._nav_step("ui_right")
-		assert_eq(m.selected_index, at, "@%s Right is the party card, not a menu row" % s)
+		var want: int = OverworldMenu.column_step(at, 1, n, m._menu_cols, m._menu_per_col)
+		assert_eq(m.selected_index, want, "@%s Right moves to the next column (or holds in one column)" % s)
+		assert_eq(m.selected_character, card, "@%s Right is not the party card any more" % s)
+		if m._menu_cols > 1:
+			assert_eq(m.selected_index, at + m._menu_per_col, "@%s from the top row, Right lands on the next column's top row" % s)
 
 
 ## The WINDOW, which no shipped Text Size reaches on a 1280x720 screen (three columns fit even at 2.0): forced here by a
