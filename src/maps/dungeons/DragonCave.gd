@@ -791,6 +791,16 @@ func _transition_to_floor(target_floor: int, direction: String = "") -> void:
 	_transitioning = false
 
 
+## A switch that opened stone on another floor says so, and which way, since nothing on this floor moved.
+func remote_flip_text(target_floor: int) -> String:
+	var where := "below" if target_floor > current_floor else "above"
+	return "Somewhere %s, stone grinds open. (Floor %d)" % [where, target_floor]
+
+
+func show_remote_flip_notice(target_floor: int) -> void:
+	Toast.show(self, remote_flip_text(target_floor))
+
+
 ## Portal warp for DungeonPuzzleLayer -- lands the player at an exact pixel position, not a named spawn_points key.
 func puzzle_warp_to(target_floor: int, landing_px: Vector2) -> void:
 	if target_floor < 1 or target_floor > total_floors or _transitioning:

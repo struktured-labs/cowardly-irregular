@@ -13,6 +13,8 @@ var _cave: Node = null
 var _container: Node2D = null
 var _active: Dictionary = {}   ## switch_id -> true
 var _revealed: Dictionary = {} ## reveal key ("portal_c", "stairs_up", ...) -> true
+## The floor the last switch opened something on when it was not this one; 0 when none yet.
+var last_remote_flip_floor: int = 0
 
 
 ## ---- static / pure data helpers (shared with the solver test) ----
@@ -106,7 +108,12 @@ static func switch_home_floors(floor_layouts: Dictionary) -> Dictionary:
 	return out
 
 
-## A flip list is coordinates on the switch's own floor. The same x,y on another floor is a different wall.
+## The floor a switch's flip opens: its own, unless the effect names another ({"floor": 4, "flip": [...]}).
+static func flip_floor(effect: Dictionary, home: int) -> int:
+	return int(effect.get("floor", home))
+
+
+## A flip list is coordinates on its target floor (the switch's own by default). The same x,y elsewhere is a different wall.
 static func is_walkable(floor_layouts: Dictionary, switch_effects: Dictionary, floor_num: int, cell: Vector2i, active: Dictionary) -> bool:
 	var ch := _char_at(floor_layouts, floor_num, cell)
 	if ch == "":
@@ -117,9 +124,12 @@ static func is_walkable(floor_layouts: Dictionary, switch_effects: Dictionary, f
 	for sw_id in switch_effects:
 		if not bool(active.get(sw_id, false)):
 			continue
-		if homes.has(sw_id) and int(homes[sw_id]) != floor_num:
+		var eff: Dictionary = switch_effects[sw_id]
+		if homes.has(sw_id) and flip_floor(eff, int(homes[sw_id])) != floor_num:
 			continue
-		for pair in (switch_effects[sw_id] as Dictionary).get("flip", []):
+		if not homes.has(sw_id) and eff.has("floor") and int(eff["floor"]) != floor_num:
+			continue
+		for pair in eff.get("flip", []):
 			if int(pair[0]) == cell.x and int(pair[1]) == cell.y:
 				return true
 	return false
@@ -250,9 +260,12 @@ func _apply_flip_tiles(floor_num: int) -> void:
 	for sw_id in effects:
 		if not bool(_active.get(sw_id, false)):
 			continue
-		if homes.has(sw_id) and int(homes[sw_id]) != floor_num:
+		var eff: Dictionary = effects[sw_id]
+		if homes.has(sw_id) and flip_floor(eff, int(homes[sw_id])) != floor_num:
 			continue
-		for pair in (effects[sw_id] as Dictionary).get("flip", []):
+		if not homes.has(sw_id) and eff.has("floor") and int(eff["floor"]) != floor_num:
+			continue
+		for pair in eff.get("flip", []):
 			_cave.tile_map.set_cell(Vector2i(int(pair[0]), int(pair[1])), 0, floor_atlas)
 
 
@@ -334,6 +347,10 @@ func activate_switch(switch_id: String) -> void:
 		if sm:
 			# A flip turns a wall cell into floor: a stone passage grinding open, not oak on hinges.
 			sm.play_ui("passage_grind")
+		if effects.has("floor") and int(effects["floor"]) != int(_cave.current_floor):
+			last_remote_flip_floor = int(effects["floor"])
+			if _cave.has_method("show_remote_flip_notice"):
+				_cave.show_remote_flip_notice(last_remote_flip_floor)
 	if effects.has("reveal"):
 		_revealed[str(effects["reveal"])] = true
 		if sm:
