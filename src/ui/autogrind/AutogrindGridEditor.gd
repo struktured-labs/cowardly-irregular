@@ -1212,6 +1212,12 @@ func _input(event: InputEvent) -> void:
 	if is_editing:
 		return
 
+	## The wheel steps one rule row through the same owner as Up/Down; a long rule list ignored it.
+	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		_nav_step_row(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+		get_viewport().set_input_as_handled()
+		return
+
 	# D-Pad navigation - check echo to prevent rapid-fire when holding keys
 	if nav == "ui_up":
 		_nav_step_row(-1)
