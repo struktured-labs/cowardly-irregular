@@ -126,3 +126,51 @@ func test_a_refused_step_or_another_row_rebuilds_nothing() -> void:
 	await get_tree().process_frame
 	assert_true(is_instance_valid(row2) and not row2.is_queued_for_deletion(),
 		"another row's step keeps the screen as it is")
+
+
+## The redraw builds fresh rows under a pointer that has not moved. A fresh row's hover must not take the cursor off
+## Text Size (controller found that snap on the Abilities rebuild, 29476). Driven through a real SubViewport.
+func test_a_parked_pointer_does_not_take_the_cursor_on_a_redraw() -> void:
+	GameState.set_text_size_scale(1.0)
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	add_child_autofree(vp)
+	var menu: Control = SettingsMenuScript.new()
+	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vp.add_child(menu)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var ts := _row_of(menu, "text_size")
+	assert_gt(ts, 0, "CONTROL: Settings has a Text Size row with a row above it")
+	menu.selected_index = ts
+	menu._update_selection()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var above: Control = menu._settings_items[ts - 1]["control"]
+	var at: Vector2 = above.get_global_rect().get_center()
+	assert_true((menu._scroll as Control).get_global_rect().has_point(at), "CONTROL: the row above Text Size is in view at %s" % at)
+	_move(vp, at)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq(int(menu.selected_index), ts - 1, "CONTROL: the pointer's hover selects the row it rests on")
+	menu.selected_index = ts
+	menu._update_selection()
+	await get_tree().process_frame
+	menu._adjust_setting(1)
+	for i in 3:
+		await get_tree().process_frame
+	assert_eq(float(GameState.text_size_scale), 1.25, "CONTROL: the step took Text Size to 125%")
+	assert_eq(str(menu._settings_items[int(menu.selected_index)]["id"]), "text_size",
+		"the redraw under a still pointer must leave the cursor on Text Size, not on the row under the mouse")
+	var moved: Vector2 = (menu._settings_items[ts - 1]["control"] as Control).get_global_rect().get_center()
+	_move(vp, moved + Vector2(0, 1))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq(int(menu.selected_index), ts - 1, "and once the pointer moves, hover selects again")
+
+
+func _move(vp: SubViewport, at: Vector2) -> void:
+	var mv := InputEventMouseMotion.new()
+	mv.position = at
+	mv.global_position = at
+	vp.push_input(mv)

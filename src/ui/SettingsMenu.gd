@@ -1581,6 +1581,7 @@ func _adjust_setting(delta: int) -> void:
 			MenuPaging.play_step_cue(text_size_index_was, text_size_index)
 		## Re-lay the screen at the new size now, not on the next open. A step refused at an end changed nothing.
 		if text_size_index != text_size_index_was:
+			_hover_held_at = get_viewport().get_mouse_position()
 			_build_ui()
 
 
@@ -1973,8 +1974,16 @@ func _on_setting_click(index: int) -> void:
 	_activate_setting()
 
 
+## Where the pointer rested when a Text Size redraw built fresh rows under it; their hover waits until it moves.
+var _hover_held_at = null
+
+
 func _on_setting_hover(index: int) -> void:
 	"""Handle mouse hover on a setting"""
+	if _hover_held_at != null:
+		if get_viewport().get_mouse_position().distance_to(_hover_held_at) < 0.5:
+			return
+		_hover_held_at = null
 	if index != selected_index:
 		selected_index = index
 		_update_selection()
