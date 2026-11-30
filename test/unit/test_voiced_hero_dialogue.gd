@@ -6,7 +6,7 @@ extends GutTest
 ## Fighter has no free-engine clips (ElevenLabs Harry; no paid calls this pass).
 
 const SETTINGS_PATH := "user://settings.json"
-## Phase 1: World 1 forced path (cowir-story). 149 hero lines; Fighter and bare "..." stay silent.
+## Phase 1: World 1 forced path (cowir-story). 149 hero lines; bare "..." stays silent.
 const PHASE1 := [
 	"res://data/cutscenes/world1_prologue.json",
 	"res://data/cutscenes/world1_chapter1.json",
@@ -34,6 +34,21 @@ const PHASE1 := [
 	"res://data/cutscenes/world1_orrery.json",
 	"res://data/cutscenes/world1_epilogue.json",
 	"res://data/cutscenes/world1_transition.json",
+]
+
+## Phase 1b: 11 World 1 event chats (83 hero lines). Fighter Harry approved 2026-11-30.
+const PHASE1B := [
+	"res://data/cutscenes/event_chat_dragon_cave.json",
+	"res://data/cutscenes/event_chat_first_autobattle.json",
+	"res://data/cutscenes/event_chat_first_group_attack.json",
+	"res://data/cutscenes/event_chat_one_hp_victory.json",
+	"res://data/cutscenes/event_chat_level_10.json",
+	"res://data/cutscenes/event_chat_rare_drop.json",
+	"res://data/cutscenes/event_chat_first_magic_shop.json",
+	"res://data/cutscenes/event_chat_first_party_wipe.json",
+	"res://data/cutscenes/event_chat_share_code.json",
+	"res://data/cutscenes/event_chat_fool_marks_three.json",
+	"res://data/cutscenes/event_chat_tent_rules.json",
 ]
 
 var _backup: PackedByteArray = PackedByteArray()
@@ -152,19 +167,70 @@ func test_phase1_non_fighter_lines_have_clips() -> void:
 	assert_eq(missing.size(), 0, "every non-Fighter Phase 1 hero line needs a clip (missing: %s)" % ", ".join(missing))
 
 
-func test_fighter_phase1_lines_have_no_clip() -> void:
+func test_fighter_phase1_lines_have_clips() -> void:
+	var missing: PackedStringArray = []
 	var fighter_lines := 0
 	for path in PHASE1:
 		for entry in _lines_in(path):
 			if SoundManager.party_job_id(str(entry["speaker"])) != "fighter":
 				continue
+			if SoundManager.is_ellipsis_only_line(str(entry["text"])):
+				assert_eq(
+					SoundManager.voiced_line_clip(str(entry["speaker"]), str(entry["text"])),
+					"",
+					"bare '...' lines stay silent: %s" % entry["text"]
+				)
+				continue
 			fighter_lines += 1
-			assert_eq(
-				SoundManager.voiced_line_clip(str(entry["speaker"]), str(entry["text"])),
-				"",
-				"Fighter stays text-only this pass: %s" % entry["text"]
-			)
-	assert_gt(fighter_lines, 0, "Phase 1 includes Fighter lines to leave unvoiced")
+			if SoundManager.voiced_line_clip(str(entry["speaker"]), str(entry["text"])) == "":
+				missing.append("%s: %s" % [entry["speaker"], entry["text"]])
+	assert_gt(fighter_lines, 0, "Phase 1 includes Fighter lines")
+	assert_eq(missing.size(), 0, "every Phase 1 Fighter line needs a Harry clip (missing: %s)" % ", ".join(missing))
+
+
+func test_phase1b_non_fighter_lines_have_clips() -> void:
+	var missing: PackedStringArray = []
+	var seen := 0
+	for path in PHASE1B:
+		for entry in _lines_in(path):
+			var speaker := str(entry["speaker"])
+			if not SoundManager.is_party_speaker(speaker):
+				continue
+			if SoundManager.party_job_id(speaker) == "fighter":
+				continue
+			if SoundManager.is_ellipsis_only_line(str(entry["text"])):
+				assert_eq(
+					SoundManager.voiced_line_clip(speaker, str(entry["text"])),
+					"",
+					"bare '...' lines stay silent: %s" % entry["text"]
+				)
+				continue
+			seen += 1
+			if SoundManager.voiced_line_clip(speaker, str(entry["text"])) == "":
+				missing.append("%s: %s" % [speaker, entry["text"]])
+	assert_gt(seen, 0, "Phase 1b must contain party lines")
+	assert_eq(missing.size(), 0, "every non-Fighter Phase 1b hero line needs a clip (missing: %s)" % ", ".join(missing))
+
+
+func test_fighter_phase1b_lines_have_clips() -> void:
+	var missing: PackedStringArray = []
+	var fighter_lines := 0
+	for path in PHASE1B:
+		for entry in _lines_in(path):
+			if SoundManager.party_job_id(str(entry["speaker"])) != "fighter":
+				continue
+			if SoundManager.is_ellipsis_only_line(str(entry["text"])):
+				assert_eq(
+					SoundManager.voiced_line_clip(str(entry["speaker"]), str(entry["text"])),
+					"",
+					"bare '...' lines stay silent: %s" % entry["text"]
+				)
+				continue
+			fighter_lines += 1
+			if SoundManager.voiced_line_clip(str(entry["speaker"]), str(entry["text"])) == "":
+				missing.append("%s: %s" % [entry["speaker"], entry["text"]])
+	assert_gt(fighter_lines, 0, "Phase 1b includes Fighter lines")
+	assert_eq(missing.size(), 0, "every Phase 1b Fighter line needs a Harry clip (missing: %s)" % ", ".join(missing))
 
 
 func test_hero_line_is_silent_when_the_toggle_is_off() -> void:
