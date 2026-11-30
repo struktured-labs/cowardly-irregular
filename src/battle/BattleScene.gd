@@ -2419,7 +2419,7 @@ const LOG_PANEL_MIN_TEXT_HEIGHT := 16.0
 ## EnemyStatusPanel's real height varies with the roster (a 3-enemy pull is taller than a solo
 ## snake) — the .tscn's offset_bottom=280.0 is only a fallback for the first frame. The log panel
 ## must always sit strictly between the enemy panel's real bottom edge and the CTB panel's top
-## (BattleUIManager._update_turn_order_strip: offset_top=-230 at the bottom anchor), or the two
+## (BattleUIManager.CTB_REST_TOP above the bottom edge), or the two
 ## can overlap on a roster that grows the enemy box past its nominal slot.
 ## Deferred: EnemyStatusPanel's Container minimum-size recompute can land one idle-frame after
 ## whatever triggered this call (a resize signal fired mid-sort, or _update_turn_info() ran
@@ -2468,9 +2468,9 @@ func _reposition_battle_log_panel_now() -> void:
 	## A tall roster grows the enemy panel past the turn-order card's default top: push the card down, never under it.
 	var ctb: Control = _ui_manager._ctb_panel if _ui_manager and "_ctb_panel" in _ui_manager else null
 	if ctb and is_instance_valid(ctb):
-		ctb.offset_top = maxf(-230.0, enemy_bottom + LOG_PANEL_GAP - get_viewport_rect().size.y)
+		ctb.offset_top = maxf(-BattleUIManager.CTB_REST_TOP, enemy_bottom + LOG_PANEL_GAP - get_viewport_rect().size.y)
 	var top: float = enemy_bottom + LOG_PANEL_GAP
-	var ctb_top_at_current_height: float = get_viewport_rect().size.y - 230.0
+	var ctb_top_at_current_height: float = get_viewport_rect().size.y - BattleUIManager.CTB_REST_TOP
 	var hard_bottom_cap: float = ctb_top_at_current_height - LOG_PANEL_GAP
 	var available: float = hard_bottom_cap - top
 	var chrome: float = _log_panel_chrome(log_panel)

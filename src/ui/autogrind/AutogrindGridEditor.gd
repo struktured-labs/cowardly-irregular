@@ -1133,13 +1133,17 @@ func _get_current_action_index() -> int:
 ## One owner for a row step, so the press path and the hold path cannot drift apart.
 ## CLAMPED, not wrapped — matching what the arms did before, and what a long rule list wants.
 func _nav_step_row(step: int) -> void:
+	var cursor_row_was: int = cursor_row
 	if step < 0:
 		cursor_row = maxi(0, cursor_row - 1)
 	else:
 		cursor_row = clampi(cursor_row + 1, 0, maxi(0, rules.size() - 1))
 	cursor_col = mini(cursor_col, _get_max_col_for_row(cursor_row))
 	_update_cursor()
-	SoundManager.play_ui("menu_move")
+	if cursor_row != cursor_row_was:
+		SoundManager.play_ui("menu_move")
+	else:
+		SoundManager.play_ui("menu_error")
 
 
 ## ⛔ MenuRepeat POLLS Input, so it inherits NONE of _input's early returns. Every refusal below is
@@ -1212,6 +1216,12 @@ func _input(event: InputEvent) -> void:
 	if is_editing:
 		return
 
+	## The wheel steps one rule row through the same owner as Up/Down; a long rule list ignored it.
+	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		_nav_step_row(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+		get_viewport().set_input_as_handled()
+		return
+
 	# D-Pad navigation - check echo to prevent rapid-fire when holding keys
 	if nav == "ui_up":
 		_nav_step_row(-1)
@@ -1222,15 +1232,17 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 	elif nav == "ui_left":
+		var cursor_col_was: int = cursor_col
 		cursor_col = max(0, cursor_col - 1)
 		_update_cursor()
-		SoundManager.play_ui("menu_move")
+		MenuPaging.play_step_cue(cursor_col_was, cursor_col)
 		get_viewport().set_input_as_handled()
 
 	elif nav == "ui_right":
+		var cursor_col_was: int = cursor_col
 		cursor_col = min(_get_max_col_for_row(cursor_row), cursor_col + 1)
 		_update_cursor()
-		SoundManager.play_ui("menu_move")
+		MenuPaging.play_step_cue(cursor_col_was, cursor_col)
 		get_viewport().set_input_as_handled()
 
 	# A button - Edit cell

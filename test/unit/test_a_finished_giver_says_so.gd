@@ -21,12 +21,17 @@ const HARMONIA_GIVERS := {
 const W2_GIVERS := {
 	"world2_acceptable_variance": "gerald_w2",
 	"world2_wrong_blue": "casper_kid",
+	## Reg's route gossip ("Kids not missing, exactly. Relocated.") and the teen's mall log, both still open. 2026-11-30.
+	"world2_relocated": "mail_carrier_w2",
+	"world2_configuration_pending": "surplus_teen_w2",
 }
 ## Later-world givers whose own lines still describe the mystery (Sprocket's seven seconds, Clem's thing in the pipes, the Traveler still walking). 2026-11-28.
 const LATE_GIVERS := {
 	"world3_delay_in_everything": "sprocket_brasston",
 	"world3_lamplighters_logic": "clem_lamplighter",
 	"world6_before_she_left": "traveler_w6",
+	## Node Prime's district: "keeping more than it can carry", true of neither ending. 2026-11-30.
+	"world5_allocated_never_freed": "memory_leak_district",
 }
 ## Rivet Row givers whose own lines still describe the grievance (Voss's shift log, Dorrit's training, Grix's stock orders). 2026-11-29.
 const W4_GIVERS := {
