@@ -2387,6 +2387,23 @@
       "used_by": [
         "meta_knight"
       ]
+    },
+    "boss_permadeath_reaper": {
+      "file": "assets/audio/music/boss_permadeath_reaper.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "One Mistake",
+      "prompt": "It appears only when the stakes are permanent. A tolling bell counts every turn, a deep choir intones, crushing low brass and pounding timpani press in from all sides, a dissonant organ hangs over it all. Terrifying and final. Every bar should feel like it could be the last. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES JRPG boss battle, grim reaper, C minor, 132 BPM, tolling funeral bell, deep male choir, crushing low brass, pounding timpani, dissonant organ, tense and terrifying",
+      "model": "suno-v6",
+      "duration": 189.96,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_permadeath_reaper-3d936162.mp3",
+      "used_by": [
+        "permadeath_reaper"
+      ]
     }
   },
   "tier_priority": [
