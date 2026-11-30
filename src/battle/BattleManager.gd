@@ -457,7 +457,7 @@ const UTILITY_ABILITY_TYPES: Array[String] = ["support", "song", "summon", "buff
 ## Regen, haste, barrier, reflect, and buffs such as protect and shell are absent on purpose.
 const ESUNA_AILMENTS: Array[String] = [
 	"poison", "blind", "sleep", "stun", "burning", "curse", "confuse", "fear", "charm", "doom",
-	"silence", "pacify", "static", "memory_leak", "festered",
+	"silence", "pacify", "static", "memory_leak", "festered", "ember_brand",
 ]
 
 ## FULL BANK (struktured 2026-09-10, design B): at +4 AP an Advance takes FIVE actions for four AP —
@@ -488,6 +488,8 @@ func _ready() -> void:
 	## Own signal, so every damage path's crit reaches the party line through one hook.
 	if not damage_dealt.is_connected(_on_damage_dealt_for_party_line):
 		damage_dealt.connect(_on_damage_dealt_for_party_line)
+	if not damage_dealt.is_connected(_douse_ember_brands):
+		damage_dealt.connect(_douse_ember_brands)
 
 
 func set_terrain(terrain: String) -> void:
@@ -1559,6 +1561,7 @@ func _apply_boss_face(enemy: Combatant, face: Dictionary) -> void:
 			enemy.elemental_resistances.append(str(r))
 	# Phase break clears buffs, matching the Masterite escalation convention.
 	enemy.active_buffs.clear()
+	_apply_face_stat_scale(enemy, face)
 	var face_name: String = str(face.get("name", "another face"))
 	battle_log_message.emit("[color=magenta]✦ %s takes the face of %s.[/color]" % [enemy.combatant_name, face_name])
 	var line: String = str(face.get("line", ""))
@@ -1566,6 +1569,19 @@ func _apply_boss_face(enemy: Combatant, face: Dictionary) -> void:
 		battle_log_message.emit("[color=magenta]%s[/color]" % line)
 	_apply_face_win_condition(face, face_name)
 	boss_face_changed.emit(enemy, face_name, face)
+
+
+## A face may scale stats on entry (Pyrroth's Inferno Rage: {"speed": 1.5}); unknown or non-numeric keys are skipped.
+func _apply_face_stat_scale(enemy: Combatant, face: Dictionary) -> void:
+	var scale: Variant = face.get("stat_scale", null)
+	if not (scale is Dictionary):
+		return
+	for stat in scale:
+		var key := str(stat)
+		if not (key in enemy) or not (typeof(enemy.get(key)) in [TYPE_INT, TYPE_FLOAT]):
+			continue
+		var v: float = float(enemy.get(key)) * float(scale[stat])
+		enemy.set(key, int(round(v)) if typeof(enemy.get(key)) == TYPE_INT else v)
 
 
 ## A face may change what WINNING means, not just what the boss hits for. Opt-in and inert:
@@ -1650,6 +1666,19 @@ func _maybe_trigger_mordaine_recalibrate() -> void:
 		var line: String = str((swap as Dictionary).get("boss_line", ""))
 		if line != "":
 			battle_log_message.emit("[color=cyan]%s: \"%s\"[/color]" % [enemy.combatant_name, line])
+
+
+## Ember Brand's second counter (struktured 2026-11-30): ice landing on an enemy douses every brand on the party.
+func _douse_ember_brands(target: Combatant, amount: int, _is_crit: bool, element: String, _elemental_mod: float) -> void:
+	if element != "ice" or amount <= 0 or target == null or not is_instance_valid(target) or not (target in enemy_party):
+		return
+	var doused: Array[String] = []
+	for p in player_party:
+		if p != null and is_instance_valid(p) and p.has_status(Combatant.EMBER_BRAND):
+			p.remove_status(Combatant.EMBER_BRAND)
+			doused.append(p.combatant_name)
+	if not doused.is_empty():
+		battle_log_message.emit("[color=cyan]The cold reaches the brand. %s's ember gutters out.[/color]" % ", ".join(doused))
 
 
 ## Advance, group attacks, and the round-start tick never reached the ordinary-action phase poll, so an overkill crossing kept the old face.

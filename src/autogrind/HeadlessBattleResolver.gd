@@ -1723,6 +1723,8 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 						elem_mod *= 0.5
 					var actual = int(base_dmg * elem_mod)
 					actual = max(1, actual)
+					if elem_mod > 0.0:
+						target.spend_ember_brand(element)
 					if target.is_defending:
 						actual = actual / 2
 					## ONE HIT, deliberately. Live reads `hits` only in _execute_physical_ability, so
