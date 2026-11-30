@@ -1,7 +1,7 @@
-# Companion Engine Needs: Cinderhorn / Grut (2)
+# Companion Engine Needs: Snary / goblin (2)
 
 **For:** cowir-main (engine side). **From:** cowir-story, lane/story-companion, 2026-11-30.
-**Canon:** [`docs/character-profiles/cinderhorn.md`](../character-profiles/cinderhorn.md) and the story bible's "The Companion" section.
+**Canon:** [`docs/character-profiles/snary.md`](../character-profiles/snary.md) and the story bible's "The Companion" section.
 **Legend:** **EXISTS** means the code is cited as it is on origin/main at v3.33.858. **NEW** means it does not exist yet. Names marked NEW are proposals, and cowir-main owns the final names.
 
 ---
@@ -65,7 +65,7 @@ The CLAUDE.md guard applies: every registry chat needs its JSON and a live emitt
 - Dedupe with a per-save set, the same pattern as `GameState.pool_intro_heard` / `mark_pool_intro_heard`.
 - Delivery: a small speech line (the `WorldToast` or `BattleSpeechBubble` style), not a modal. `TutorialHints` stays system-voice only.
 
-**Speaker labels:** authored per file ("Cinderhorn" W1 to W4 and from the rejoin on; "Grut (2)" in the flip and the boss; "Exception" in W6). No engine aliasing is needed. Voice: `data/voice_cast.json` has `fire_dragon` → `pyrroth.wav`; a pitched-up variant for him is cowir-sfx's call.
+**Speaker labels:** authored per file ("Snary" W1 to W4 and from the rejoin on; "goblin (2)" in the flip and the boss; "Exception" in W6). No engine aliasing is needed. Voice: `data/voice_cast.json` has `fire_dragon` → `pyrroth.wav`; a pitched-up variant for him is cowir-sfx's call.
 
 ---
 
@@ -90,7 +90,7 @@ The CLAUDE.md guard applies: every registry chat needs its JSON and a live emitt
 **NEW work:**
 1. **Guest slot (NEW, decision needed).** The roster is strict five (`GameState` `MAX_PARTY_SIZE := 5`, CLAUDE.md, `LLMContext.MAX_PARTY_FULL`). The companion must NOT enter `GameLoop.party` or `GameState.player_party`. Build his `Combatant` from `GameState.companion` at battle start and append him to the `players` array passed to `BattleManager.start_battle(players, enemies)` (`BattleManager.gd:570`; called from `BattleScene.gd` ~998 and ~1291). Mark him `is_guest = true` (NEW field). Audit what counts `player_party.size()`: `BattleUIManager.gd:280`, the grid editor's `"ally_count": [0, 5]` range, group attack participation (`GROUP_AP_COST`, all-out attacks should exclude the guest), party wipe checks, EXP split, and victory pose.
 2. **Permanent lock.** `autobattle_locked = true` always. `_reconcile_spotlight_locks()` only walks `GameLoop.party`, so it will not unlock him, but `GameState.debug_all_pcs_unlocked` and the solo-duel override at ~2160 must skip `is_guest`. The Start key's "disable all autobattle" must not turn him off (he has no manual mode).
-3. **Stable rules id.** `AutobattleSystem._get_character_id()` derives the id from `combatant_name` (lowercased, spaces to underscores). Renaming him from Cinderhorn to Grut (2) would orphan his rules. NEW: a `Combatant.character_id_override` (`"grut_2"`) that `_get_character_id` checks first.
+3. **Stable rules id.** `AutobattleSystem._get_character_id()` derives the id from `combatant_name` (lowercased, spaces to underscores). Renaming him from Snary to goblin (2) would orphan his rules. NEW: a `Combatant.character_id_override` (`"grut_2"`) that `_get_character_id` checks first.
 4. **Rules per save, not per machine (decision).** `user://autobattle/profiles.json` is shared by every save slot. His rules are the relationship and become a boss, so store his live script in the save (`GameState.companion.script`) and load it into `AutobattleSystem` on load. Party scripts can stay as they are.
 5. **Editor access.** The grid editor must list him (cycling with R) even though he is not in `party`, with his small kit only. `validate_rule(rule, "grut_2")` / `get_deep_check_kit` must see that kit.
 6. **Kit (NEW abilities in `data/abilities.json`):** `ember_cough` (weak fire, single target) and `cower` (self, guards behind the lead and is untargetable for 1 turn). Reuse the existing `slash` and `steal`. Fixed `max_hp` 9 with no growth on level up. Defaults: `cower` when `hp_percent < 100` and not yet used this battle, otherwise `ember_cough` on `lowest_hp_enemy`.

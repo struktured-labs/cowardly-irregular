@@ -1,15 +1,22 @@
-# Cinderhorn (real name: Grut (2)) — Character Profile
+# Snary (Prince Snary; record label: goblin (2)) — Character Profile
 
 **Role:** The party's small dragon-goblin companion, W1 through W6. He guides, brags, hides, betrays (W4), and returns (W5).
 **Pronouns:** he/him in all prose and dialogue. System readouts (W5 field labels) use no pronouns. The Calibrant is always they/them.
 **Status:** Canon locked (2026-11-30, lane/story-companion). Nothing is built yet. Engine needs are in [`docs/design/companion-engine-needs.md`](../design/companion-engine-needs.md).
 **Canon anchors:** Grut (W1 merchant in `data/cutscenes/world1_chapter2.json`; the W5 deprecated goblin in `data/cutscenes/world5_chapter2.json`; `docs/novellas/alt_the_witness.md`: *"Grut, encounter type: merchant, classification: deprecated, status: running"*), Pyrroth (`data/cutscenes/world1_pyrroth_intro.json`), the Calibrant's mirror rule (story bible: "The Calibrant fights the way you play").
 
+
+> **2026-11-30 rulings (struktured, relayed by grokbot-cowir-main 29590/29592/29597):**
+> - **Name:** Prince Snary. Everyone else, all narration, UI and speaker tags say **Snary**; his own lines always say **Prince Snary**. Stable id `prince_snary`. The name keeps a sound-alike echo of the genre's fairy guide; no line names another game.
+> - **No Grut in new work.** His W4 record label is **`goblin (2)`** (cowir-story's proposal, 29591, pending his yes): the second copy of a stock monster. He is still built from the version 0.3 goblin code, but no line names Grut.
+> - **The party knows, out loud, from the first scene, and doesn't care.** "You're going to betray us." / "Prince Snary would never." / "World 4, probably. Bring snacks." The joke is total indifference, not hiding. This replaces the slow suspicion ladder in section 7: the W1-W4 jabs below are now said to his face, and W3's blueprint and W4's monitors confirm what everyone already said. The W4 flip and W5 rejoin are unchanged; what changes is that the party's rules for him are written knowing they'll face them.
+> - Drafts: `lane/companion-story-intro` (join scene, two party chats, line pools).
+
 ---
 
 ## 1. One-paragraph read
 
-A goblin's body with a dragon's head sewn on, about knee height to the Fighter. He calls himself **Cinderhorn the Unquenchable, Last Ember of the Sky Lords**. His real name, which nobody uses until World 4, is a duplicate file: **Grut (2)**. He has 9 HP and is about 60% wrong about lore. He is always right about where monsters spawn and what they drop. He hides behind the Fighter, takes credit for every win, and cannot be commanded. He runs only on the autobattle rules the player writes for him. In World 4 the Calibrant reverts him to what he always was, an encounter, and he fights the party with those same rules. In World 5 the party rewrites him and he comes back with a faction field nobody in the system set: `unspecified`.
+A goblin's body with a dragon's head sewn on, about knee height to the Fighter. He calls himself **Prince Snary, Last Ember of the Sky Lords**. His real name, which nobody uses until World 4, is a duplicate file: **goblin (2)**. He has 9 HP and is about 60% wrong about lore. He is always right about where monsters spawn and what they drop. He hides behind the Fighter, takes credit for every win, and cannot be commanded. He runs only on the autobattle rules the player writes for him. In World 4 the Calibrant reverts him to what he always was, an encounter, and he fights the party with those same rules. In World 5 the party rewrites him and he comes back with a faction field nobody in the system set: `unspecified`.
 
 ---
 
@@ -48,10 +55,10 @@ A bragging coward. He talks in grand titles and retreats in small steps. He inve
 - Lore is confident and usually wrong (kings, rivers, history, his own family). Spawns and drops are short, exact and always right.
 - Never says "I'm scared." Says "tactically," "for now," "it is a dragon thing."
 - No hyphen run over three words (`DialoguePrompts.MAX_HYPHEN_RUN_WORDS`). His bluster comes from titles, not hyphens.
-- After the flip, his speaker label is **Grut (2)**. After the rejoin, the party calls him Cinderhorn again because he asks them to. In W6 his label is **Exception** (the jobs become Resolve, Faith, Logic, Edge, Voice).
+- After the flip, his speaker label is **goblin (2)**. After the rejoin, the party calls him Snary again because he asks them to. In W6 his label is **Exception** (the jobs become Resolve, Faith, Logic, Edge, Voice).
 
 **Sample lines:**
-1. (W1 join) "Halt, mortals. You stand before Cinderhorn the Unquenchable, Last Ember of the Sky Lords. You may carry my bag."
+1. (W1 join) "Halt, mortals. You stand before Prince Snary, Last Ember of the Sky Lords. You may carry my bag."
 2. (Wrong lore) "Pyrroth? Distant cousin. We do not speak. He owes me a mountain."
 3. (Right spawns) "Tall grass ahead. Slimes, three at a time. The left one drops a herb. Do not ask how I know. I am ancient."
 4. (Cowardice) "I will guard the rear. From behind the Fighter. Strategically."
@@ -85,32 +92,32 @@ A bragging coward. He talks in grand titles and retreats in small steps. He inve
 All jabs are optional party chats or short lines inside existing scenes. Meta bleed stays inside each world's band. The Rogue's lines carry no pronouns.
 
 ### W1 (about 1 to 2 percent): genre comedy, nothing more
-- Rogue: "Last Ember of the Sky Lords. Where are the other Sky Lords?" / Cinderhorn: "Busy."
-- Mage: "Your wings and your legs move at different speeds." / Cinderhorn: "Ancient breathing technique."
-- Fighter: "You have nine hit points." / Cinderhorn: "Nine dragon hit points."
-- Cleric: "The stitching on your neck. Does it hurt?" / Cinderhorn: "A battle wound. The battle was enormous. I won it by leaving."
+- Rogue: "Last Ember of the Sky Lords. Where are the other Sky Lords?" / Snary: "Busy."
+- Mage: "Your wings and your legs move at different speeds." / Snary: "Ancient breathing technique."
+- Fighter: "You have nine hit points." / Snary: "Nine dragon hit points."
+- Cleric: "The stitching on your neck. Does it hurt?" / Snary: "A battle wound. The battle was enormous. I won it by leaving."
 - Bard: "You were right about the slimes. You were wrong about the king, the river, the moon and your own birthday."
 
 ### W2 (about 5 to 10 percent): small oddities, read as suburban weirdness
-- Mage: "Our gear changed at the portal. Yours didn't." / Cinderhorn: "Dragons are timeless." / Bard: "Or unregistered."
+- Mage: "Our gear changed at the portal. Yours didn't." / Snary: "Dragons are timeless." / Bard: "Or unregistered."
 - Rogue: "You knew the mailbox would be there before we turned the corner."
 - Cleric: "Did you just apologize to the sprinkler?"
 - Fighter: "You hid behind me from a garden gnome."
 - Bard: "Your colors don't match the sky here. Ours almost do."
 
 ### W3 (about 20 percent): suspicion, unconfirmed
-- In the drafting room (`world3_chapter3.json`), among the five worlds in one handwriting, the Mage finds a small sketch: *temp guide. goblin v0.3 body, scrapped ember rig head. faction override. TODO revert.* / Cinderhorn: "A portrait commission. Flattering."
+- In the drafting room (`world3_chapter3.json`), among the five worlds in one handwriting, the Mage finds a small sketch: *temp guide. goblin v0.3 body, scrapped ember rig head. faction override. TODO revert.* / Snary: "A portrait commission. Flattering."
 - Rogue: "The sentinels logged every one of us as a deviation. You came back nominal."
 - Cleric: "Sprocket says everyone in Brasston is on the schedule. You're on it. We aren't."
 - Fighter: "You always know where they'll spawn. You never know where we're going."
-- Bard: "Are you guiding us, or reporting on us?" / Cinderhorn: "Yes." (a callback to the Mage in `event_chat_first_autobattle.json`)
+- Bard: "Are you guiding us, or reporting on us?" / Snary: "Yes." (a callback to the Mage in `event_chat_first_autobattle.json`)
 
 ### W4 (about 50 percent): the record says it out loud
 - Bard: "The monitors list our battle records. You're on them. In the other column."
 - Mage: "The workers here had their names taken away. You have two."
 - Rogue: "Every time a monitor turns on, you end up behind the Fighter."
-- Cleric: "You haven't bragged in an hour." / Cinderhorn: "Conserving grandeur."
-- Fighter: "Whatever you are, you're with us." / Cinderhorn: "That is what it says. For now."
+- Cleric: "You haven't bragged in an hour." / Snary: "Conserving grandeur."
+- Fighter: "Whatever you are, you're with us." / Snary: "That is what it says. For now."
 
 ---
 
@@ -120,15 +127,15 @@ All jabs are optional party chats or short lines inside existing scenes. Meta bl
 
 **Beat:**
 1. The Calibrant, newly named, makes a first adjustment. It is not to the party's stats but to one field. "Before we begin, a correction. I have carried an override for four worlds."
-2. "Grut (2). Revert." He tries to step behind the Fighter and the floor will not let him.
+2. "goblin (2). Revert." He tries to step behind the Fighter and the floor will not let him.
 3. **"You were always an encounter."**
-4. His speaker label changes from Cinderhorn to Grut (2). The seam splits and the full rig unfolds. The Calibrant adds: "I could always have given you hit points. You never needed them for what you were for."
-5. Cinderhorn's last line before the fight: "There is no one to hide behind on this side."
+4. His speaker label changes from Snary to goblin (2). The seam splits and the full rig unfolds. The Calibrant adds: "I could always have given you hit points. You never needed them for what you were for."
+5. Snary's last line before the fight: "There is no one to hide behind on this side."
 6. The Calibrant steps back: "I am not touching this one. These are yours."
 
 ---
 
-## 9. The boss fight: Grut (2), Recalibrated
+## 9. The boss fight: goblin (2), Recalibrated
 
 - **His AI is the player's rules for him,** frozen at the moment of the flip. The same conditions now read from the other side: "lowest HP enemy" means the party, and "ally below 30 percent" means the boss himself.
 - **The rig is restored:** each move in his kit maps to its full dragon version. Ember Cough becomes Fire Breath, Slash becomes Tail Sweep, Cower becomes Flame Wall, and Steal stays Steal. He steals from the party with the goblin hands the player gave him rules for.
@@ -142,11 +149,11 @@ All jabs are optional party chats or short lines inside existing scenes. Meta bl
 ## 10. Hostile interlude and rejoin (W5, about 80 percent)
 
 - **Interlude (W5 chapters 1 to 2):** in Node Prime he turns up as a rare hostile encounter, exactly where he once said monsters spawn. He flees on turn one and drops a potion on the way out. He does not look back.
-- **Rejoin beat:** a new scene after `world5_chapter2.json` (the deprecated goblin), at the same border. The party finds Grut (2) walking Grut's patrol line beside Grut. Same code, same straight line to the wall. Grut: "He has my patrol. I told him it was a good loop."
-- His fields float in the air like everyone's: *Grut (2) / encounter type: companion / classification: encounter / faction: enemy / script: (the party's rules, frozen)*.
+- **Rejoin beat:** a new scene after `world5_chapter2.json` (the deprecated goblin), at the same border. The party finds goblin (2) walking Grut's patrol line beside Grut. Same code, same straight line to the wall. Grut: "He has my patrol. I told him it was a good loop."
+- His fields float in the air like everyone's: *goblin (2) / encounter type: companion / classification: encounter / faction: enemy / script: (the party's rules, frozen)*.
 - This is the only hostile whose rule grid the party can open, which is plausible at 80 percent bleed. The player edits and commits. The faction does not go back to `party`, since that was the Calibrant's override and is not the party's to write. It reads **`faction: unspecified`**, which echoes the Curator's finding that the party is not in the system.
-- Cinderhorn: "Faction: unspecified. Is that good? It sounds expensive." / Rogue: "It means nobody gets to revert you."
-- From here he guides and fights as before. His speaker label goes back to Cinderhorn, and the seam stays.
+- Snary: "Faction: unspecified. Is that good? It sounds expensive." / Rogue: "It means nobody gets to revert you."
+- From here he guides and fights as before. His speaker label goes back to Snary, and the seam stays.
 
 ---
 
@@ -163,5 +170,5 @@ All jabs are optional party chats or short lines inside existing scenes. Meta bl
 
 - **Join point:** first entry to a W1 dragon cave after the Rat King aftermath (`world1_rat_king_defeat` complete). That falls after the demo boundary, so the demo is unchanged. If all four dragon caves are already clear, he joins on the first Castle Harmonia entry. No W1 beat depends on chapters 2, 5, 7, 8 or 9: chapter 2 is auto-completed and chapters 5, 7, 8 and 9 are auto-skipped (`src/GameLoop.gd`, the chapter4 skip sweep).
 - **Save compatibility:** a save already past W1 without the join flag gets him at the next world prologue ("I have been here the whole time. You never looked down."). A save already past `world4_chapter4` skips the arc entirely.
-- **Grut stays Grut.** Grut's W1 stall, his W5 loop and the Calibrant's lines about the version 0.3 goblin are unchanged. Cinderhorn is a copy, never a retcon.
+- **Grut stays Grut.** Grut's W1 stall, his W5 loop and the Calibrant's lines about the version 0.3 goblin are unchanged. Snary is a copy, never a retcon.
 - **The Calibrant's arc is unchanged.** The flip is the Calibrant's first adjustment, consistent with "I adjust you" in the next scene.
