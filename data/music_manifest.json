@@ -2404,6 +2404,23 @@
       "used_by": [
         "permadeath_reaper"
       ]
+    },
+    "boss_optimization_itself": {
+      "file": "assets/audio/music/boss_optimization_itself.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "No Wasted Motion",
+      "prompt": "Efficiency incarnate, the force that erased everything. A sequenced synth ostinato that never wastes a note, precise staccato strings, metallic percussion on a grid, a sub bass that removes everything unnecessary. No melody it does not need, no mercy. Cold, vast, overwhelming. Must HIT HARD. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "final-tier boss battle, cold minimal electronic orchestral hybrid, 160 BPM, A minor, relentless sequenced synth ostinato, precise staccato strings, sub bass, metallic percussion, emotionless and overwhelming",
+      "model": "suno-v6",
+      "duration": 164.8,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_optimization_itself-1a384788.mp3",
+      "used_by": [
+        "optimization_itself"
+      ]
     }
   },
   "tier_priority": [
