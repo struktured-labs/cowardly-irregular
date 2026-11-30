@@ -2353,6 +2353,23 @@
       "used_by": [
         "time_phantom"
       ]
+    },
+    "boss_script_error": {
+      "file": "assets/audio/music/boss_script_error.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "SCRIPT ERROR",
+      "prompt": "An enemy spawned from too much formula editing, the game itself throwing an exception at you. Harsh distorted chiptune over a bitcrushed orchestra, broken drum loops, error tones as the lead line, stutters that sound like a buffer overflowing. Extremely dangerous and it sounds it. Must HIT HARD. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "glitch boss battle, 16-bit, harsh distorted chiptune, bitcrushed orchestra, 170 BPM, D minor, broken drum loops, error tones, buffer overflow stutters, extreme and aggressive",
+      "model": "suno-v6",
+      "duration": 145.4,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_script_error-ecfd3257.mp3",
+      "used_by": [
+        "script_error"
+      ]
     }
   },
   "tier_priority": [
