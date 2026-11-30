@@ -2564,6 +2564,24 @@
         "dark_knight",
         "shadow_knight"
       ]
+    },
+    "battle_golem": {
+      "file": "assets/audio/music/battle_golem.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Footsteps of Stone",
+      "prompt": "A construct of crystal or brass that does not hurry because it does not need to. Massive taiko stomps land like footsteps that shake the floor, low brass crushes in slow blocks, and crystalline bells glint over the top like light through quartz. Grinding cellos keep it moving. Heavy, unstoppable, every hit a landslide. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES JRPG battle, golem fight, G minor, 112 BPM, massive taiko stomps, anvil and metal hits, crushing low brass, crystalline bells and glockenspiel, grinding cellos, heavy and immovable",
+      "model": "suno-v6",
+      "duration": 149.2,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_golem-c870c1ad.mp3",
+      "used_by": [
+        "crystal_golem",
+        "brass_golem"
+      ]
     }
   },
   "tier_priority": [
