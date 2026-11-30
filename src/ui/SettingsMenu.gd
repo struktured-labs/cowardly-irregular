@@ -1579,6 +1579,9 @@ func _adjust_setting(delta: int) -> void:
 		_save_text_size_scale()
 		if SoundManager:
 			MenuPaging.play_step_cue(text_size_index_was, text_size_index)
+		## Re-lay the screen at the new size now, not on the next open. A step refused at an end changed nothing.
+		if text_size_index != text_size_index_was:
+			_build_ui()
 
 
 func _persist_settings() -> void:
