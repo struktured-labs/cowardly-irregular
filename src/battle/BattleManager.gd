@@ -4215,6 +4215,8 @@ func _queue_repeated_action(combatant: Combatant) -> void:
 				var ruled: Dictionary = _apply_full_bank_rule(combatant, kept)
 				action["actions"] = ruled["actions"]
 				action["full_bank"] = ruled["full_bank"]
+			if str(action.get("type", "")) == "advance":
+				action["actions"] = _repeat_retarget_advance_subs(action.get("actions", []))
 		elif str(action.get("type", "")) in ["ability", "item"]:
 			## A single repeated cast or item gets the same rule: unaffordable now, it swings instead of
 			## failing at execution with "can't use that right now" and spending the turn on nothing.
@@ -4273,6 +4275,22 @@ func _queue_repeated_action(combatant: Combatant) -> void:
 
 		_queue_action(action)
 		print("[REPEAT] %s: queued %s" % [combatant.combatant_name, action["type"]])
+
+
+## A repeated Advance's sub-attacks name LAST round's bodies — across a battle boundary, freed ones.
+## The top-level target check above never looked inside "actions", so they reached _execute_attack.
+## Same rule as the single-action check: a freed, stale or dead foe becomes the first living enemy.
+func _repeat_retarget_advance_subs(subs: Array) -> Array:
+	var out: Array = []
+	for sub in subs:
+		var s: Dictionary = (sub as Dictionary).duplicate() if sub is Dictionary else {}
+		if s.has("target") and str(s.get("type", "")) == "attack":
+			var t = s["target"]
+			if not _repeat_body_is_living(t):
+				var alive_enemies = _get_alive_enemies()
+				s["target"] = alive_enemies[0] if alive_enemies.size() > 0 else null
+		out.append(s)
+	return out
 
 
 ## Y-repeat item targets. Living bodies stay (a revive also keeps its corpse). A KO'd non-revive ally slot moves to a living ally who is in neither the saved list nor the rebuilt list; an all-allies item that already names another living ally drops that slot. The same combatant is never queued twice. An empty ally-item result with someone still standing becomes that lowest-HP ally. Nobody valid at all stays empty so _execute_item fizzles without spending.
@@ -5597,7 +5615,13 @@ func _smart_retarget_heal(caster: Combatant, original_target: Variant) -> Combat
 	return needing[0]
 
 
-func _execute_attack(attacker: Combatant, target: Combatant) -> void:
+## `target` is UNTYPED on purpose. A typed `Combatant` parameter makes Godot reject a FREED object at
+## the call, before this body runs: "argument 2 (previously freed) is not a subclass of the expected
+## argument class" — a SCRIPT ERROR that kills the Advance coroutine, so _execute_next_action never
+## runs and the battle stalls until the watchdog (struktured's play log 2026-11-29 19:46: a Y-repeat
+## on a new battle's first turn re-queued last fight's Advance at Goblins that no longer existed).
+## _retarget_enemy already turns freed/dead/null into a living foe, so the body needs no other change.
+func _execute_attack(attacker: Combatant, target) -> void:
 	"""Execute a basic physical attack (costs 1 AP)"""
 	# AP spent FIRST so fizzled action still commits cost (bug fix 2026-04-30).
 	attacker.spend_ap(1)
