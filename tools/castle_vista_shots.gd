@@ -30,10 +30,16 @@ func _init() -> void:
 		quit(1)
 		return
 	vista.set_process(false)  # hold day/night where the shot puts it
-	var drawn = vista._castle_tex
-	for variant in [["after_day", drawn, false], ["after_night", drawn, true],
-			["before_day", null, false], ["before_night", null, true]]:
-		vista._castle_tex = variant[1]
+	# [file, manifest key ("" = the pre-rework rect castle), night]
+	for variant in [["after_day", "castle_harmonia", false], ["after_night", "castle_harmonia", true],
+			["hand_day", "castle_harmonia_hand", false], ["hand_night", "castle_harmonia_hand", true],
+			["before_day", "", false], ["before_night", "", true]]:
+		if variant[1] == "":
+			vista._castle_tex = null
+		elif not vista.use_vista_art(variant[1]):
+			print("[shot] REFUSED: vista art %s did not load" % variant[1])
+			quit(1)
+			return
 		vista._night = variant[2]
 		vista.queue_redraw()
 		for _i in 6:

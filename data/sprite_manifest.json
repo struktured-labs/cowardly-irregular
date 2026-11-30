@@ -8364,7 +8364,13 @@
       "path": "res://assets/sprites/vista/castle_harmonia_vista.png",
       "windows": "res://assets/sprites/vista/castle_harmonia_vista_windows.png",
       "tier": "T1",
-      "source": "STAND-IN, NOT ARTIST. Hand-authored procedural pixel art by tools/gen_castle_vista.py (no image model, $0), 300x200 at the village's 1:1 density: round towers shaded as cylinders lit from the upper left, coursed brick, corbelled crenellations, conical slate roofs, gold finials, red pennants, arched windows, gatehouse with portcullis, 1px dark outline; 21 colours. Replaces CastleVista's draw_rect castle (struktured 2026-11-30, after_cave castle reveal: 'its a joke'); that castle survives as _draw_castle_pre_rework(), the missing-art fallback. 'windows' is a white mask CastleVista tints warm at night. Listed for the artist in docs/art/leo-request-list-2026-09-07.md; artist veto applies."
+      "source": "STAND-IN, NOT ARTIST. gpt-image-2 (images.edit, quality medium, 1536x1024, one call, ~$0.08) by tools/gen_castle_vista_gptimage.py, approved by struktured 2026-11-30 after he called the old rect castle 'a joke'. References: the hand-pixel castle_harmonia_hand (composition) + the Harmonia Ironclad Arms facade (village style). Keyed off magenta, despilled, box-downscaled to the village's 1:1 density (266x182 on a 300x200 canvas, bottom-aligned), quantized without dither to a fixed 37-colour palette (hand castle ramps + 16 Harmonia facade colours), re-outlined 1px. 'windows' = small enclosed upright dark slits, tinted warm at night. Listed for the artist in docs/art/leo-request-list-2026-09-07.md; artist veto applies."
+    },
+    "castle_harmonia_hand": {
+      "path": "res://assets/sprites/vista/castle_harmonia_vista_hand.png",
+      "windows": "res://assets/sprites/vista/castle_harmonia_vista_hand_windows.png",
+      "tier": "T1",
+      "source": "STAND-IN, NOT ARTIST. FALLBACK/ALT for castle_harmonia (drawn when that art is missing; kept for comparison). Hand-authored procedural pixel art by tools/gen_castle_vista.py (no image model, $0), 300x200 at the village's 1:1 density: round towers shaded as cylinders lit from the upper left, coursed brick, corbelled crenellations, conical slate roofs, gold finials, red pennants, arched windows, gatehouse with portcullis, 1px dark outline; 21 colours. Replaces CastleVista's draw_rect castle (struktured 2026-11-30, after_cave castle reveal: 'its a joke'); that castle survives as _draw_castle_pre_rework(), the missing-art fallback. 'windows' is a white mask CastleVista tints warm at night. Listed for the artist in docs/art/leo-request-list-2026-09-07.md; artist veto applies."
     }
   }
 }

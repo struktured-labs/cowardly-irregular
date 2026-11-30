@@ -6,7 +6,8 @@ extends Node2D
 ## Pinned by test_castle_vista_visibility_regression.
 ##
 ## The castle itself is a DRAWN sprite (manifest vista_art.castle_harmonia, STAND-IN T1 from
-## tools/gen_castle_vista.py, NOT artist work). struktured 2026-11-30 on the old draw_rect castle:
+## tools/gen_castle_vista_gptimage.py, NOT artist work; the hand-pixel castle_harmonia_hand from
+## tools/gen_castle_vista.py is the first fallback). struktured 2026-11-30 on the old draw_rect castle:
 ## "its a joke". The rect castle survives as _draw_castle_pre_rework(), the fallback when the
 ## sprite is missing, so a bad import can never leave the pan aimed at an empty ridge again.
 
@@ -20,6 +21,8 @@ const CASTLE_SCALE := 1.0
 ## Height of the drawn castle above CASTLE_BASE (the sprite's canvas, pennant headroom included).
 const CASTLE_HEIGHT := 200.0
 const VISTA_ART_KEY := "castle_harmonia"
+## Tried in order when VISTA_ART_KEY's art is missing, before the pre-rework rect castle.
+const VISTA_ART_FALLBACKS := ["castle_harmonia_hand"]
 const MANIFEST := "res://data/sprite_manifest.json"
 ## Night: the stone drops into the sky's blue and only the windows (drawn on top) stay warm.
 const CASTLE_NIGHT_TINT := Color(0.30, 0.32, 0.52)
@@ -47,20 +50,38 @@ var _night: bool = false
 var _poll: float = 0.0
 var _castle_tex: Texture2D = null
 var _windows_tex: Texture2D = null
+var _art_key: String = ""
 
 
 func _ready() -> void:
 	z_index = -2
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var entry: Dictionary = vista_art_entry(VISTA_ART_KEY)
+	for key in [VISTA_ART_KEY] + VISTA_ART_FALLBACKS:
+		if use_vista_art(str(key)):
+			if key != VISTA_ART_KEY:
+				push_warning("[VISTA] castle art '%s' missing; drawing fallback '%s'" % [VISTA_ART_KEY, key])
+			return
+	push_warning("[VISTA] no castle art loaded; drawing the pre-rework rect castle")
+
+
+## Point the vista at one manifest vista_art entry; false (and nothing changed) when its art isn't on disk.
+func use_vista_art(key: String) -> bool:
+	var entry: Dictionary = vista_art_entry(key)
 	var path: String = str(entry.get("path", ""))
-	if path != "" and ResourceLoader.exists(path):
-		_castle_tex = load(path) as Texture2D
+	if path == "" or not ResourceLoader.exists(path):
+		return false
+	_castle_tex = load(path) as Texture2D
+	_windows_tex = null
 	var win_path: String = str(entry.get("windows", ""))
 	if win_path != "" and ResourceLoader.exists(win_path):
 		_windows_tex = load(win_path) as Texture2D
-	if _castle_tex == null:
-		push_warning("[VISTA] castle art '%s' missing (%s); drawing the pre-rework rect castle" % [VISTA_ART_KEY, path])
+	_art_key = key
+	queue_redraw()
+	return _castle_tex != null
+
+
+func art_key() -> String:
+	return _art_key
 
 
 ## manifest vista_art: key -> its entry (path, windows, tier, source).

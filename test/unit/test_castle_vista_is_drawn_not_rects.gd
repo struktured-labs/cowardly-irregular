@@ -36,7 +36,22 @@ func test_the_live_village_draws_the_sprite_not_the_rect_fallback() -> void:
 	var v = _vista()
 	assert_not_null(v, "HarmoniaVillage builds a CastleVista")
 	assert_true(v.has_drawn_castle(), "the vista fell back to the pre-rework rect castle -- the art did not load")
+	assert_eq(v.art_key(), v.VISTA_ART_KEY, "the primary castle art must load, not a fallback")
 	assert_eq(v.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST, "pixel art must be nearest-filtered")
+
+
+func test_every_fallback_is_loadable_stand_in_art_of_the_same_size() -> void:
+	var s: GDScript = load(CASTLE_VISTA)
+	assert_gt(s.VISTA_ART_FALLBACKS.size(), 0, "the hand-pixel castle stays as a fallback")
+	for key in s.VISTA_ART_FALLBACKS:
+		var e: Dictionary = s.vista_art_entry(key)
+		assert_true(ResourceLoader.exists(str(e.get("path", ""))), "fallback %s art must be on disk" % key)
+		assert_true(str(e.get("source", "")).begins_with("STAND-IN, NOT ARTIST"), "fallback %s must say stand-in" % key)
+		assert_eq((load(str(e.get("path"))) as Texture2D).get_height(), int(s.CASTLE_HEIGHT), "fallback %s height" % key)
+	var v = _vista()
+	assert_true(v.use_vista_art(s.VISTA_ART_FALLBACKS[0]), "the vista can switch to the hand-pixel fallback")
+	assert_false(v.use_vista_art("no_such_castle"), "a missing key is refused")
+	assert_eq(v.art_key(), s.VISTA_ART_FALLBACKS[0], "a refused key leaves the current art alone")
 
 
 func test_the_sprite_matches_the_height_the_framing_tests_assume() -> void:

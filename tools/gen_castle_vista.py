@@ -8,8 +8,8 @@ brick, crenellations on corbels, conical slate roofs with shingle courses, gold 
 a gatehouse with a portcullis, and a 1px dark outline like the village facades.
 
 Writes two PNGs (palette-limited, nearest-neighbour safe):
-    castle_harmonia_vista.png          the castle, windows dark (day)
-    castle_harmonia_vista_windows.png  white where a window is, for the night glow CastleVista draws on top
+    castle_harmonia_vista_hand.png          the castle, windows dark (day)
+    castle_harmonia_vista_hand_windows.png  white where a window is, for the night glow CastleVista draws on top
 
 Usage: python3 tools/gen_castle_vista.py [out_dir]   (default assets/sprites/vista)
 """
@@ -219,7 +219,7 @@ outline()
 
 out = sys.argv[1] if len(sys.argv) > 1 else "assets/sprites/vista"
 os.makedirs(out, exist_ok=True)
-img.save(os.path.join(out, "castle_harmonia_vista.png"))
+img.save(os.path.join(out, "castle_harmonia_vista_hand.png"))
 m = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 m.putalpha(win)
 mm = m.load()
@@ -227,6 +227,6 @@ for y in range(H):
     for x in range(W):
         if mm[x, y][3]:
             mm[x, y] = (255, 255, 255, 255)
-m.save(os.path.join(out, "castle_harmonia_vista_windows.png"))
+m.save(os.path.join(out, "castle_harmonia_vista_hand_windows.png"))
 cols = {px[x, y][:3] for x in range(W) for y in range(H) if px[x, y][3]}
 print(f"castle {W}x{H}, {len(cols)} colours")
