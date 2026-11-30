@@ -1455,6 +1455,7 @@
   },
   "crystal_golem": {
     "id": "crystal_golem",
+    "music_track": "battle_golem",
     "name": "Crystal Golem",
     "description": "A construct of living crystal. Reflects magic at random. Miniboss.",
     "level": 11,
@@ -2638,6 +2639,7 @@
   },
   "brass_golem": {
     "id": "brass_golem",
+    "music_track": "battle_golem",
     "name": "Brass Golem",
     "description": "A hulking automaton forged from salvaged boiler plate. Extremely durable but slow — its coal furnace heart needs time to build pressure between swings.",
     "level": 32,
