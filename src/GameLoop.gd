@@ -4798,6 +4798,7 @@ func _show_game_over_screen() -> void:
 	# Array-wrapped flags because GDScript lambdas capture primitives by VALUE.
 	var choice_made: Array[bool] = [false]
 	var retry: Array[bool] = [true]
+	var to_title: Array[bool] = [false]
 
 	game_over.retry_selected.connect(func():
 		choice_made[0] = true
@@ -4806,6 +4807,12 @@ func _show_game_over_screen() -> void:
 	game_over.continue_selected.connect(func():
 		choice_made[0] = true
 		retry[0] = false
+	)
+	# #406: the no-save exit. Without it a fresh file's only row was Retry.
+	game_over.title_selected.connect(func():
+		choice_made[0] = true
+		retry[0] = false
+		to_title[0] = true
 	)
 
 	await game_over.show_game_over(has_save)
@@ -4829,6 +4836,9 @@ func _show_game_over_screen() -> void:
 
 	if not retry[0]:
 		_stashed_boss_defeat = {}  # walking away forfeits the boss spec
+	if to_title[0]:
+		await _game_over_to_title()
+		return
 	if retry[0]:
 		# Retry the same battle with the same enemy formation
 		if _last_battle_enemies.size() > 0:
@@ -4879,6 +4889,22 @@ func _show_game_over_screen() -> void:
 			Toast.show_warning(self, "Continue: %s. Starting fresh." % why)
 			_create_party()
 		await _start_exploration()
+
+
+## #406: Game Over's no-save exit. Tears the lost battle down, then takes the same road as
+## the menu's Quit to Title (drops the party, the exploration scene, the doorstep latch).
+## The autobattle switch-off belongs to Retry only, so nothing here touches it.
+func _game_over_to_title() -> void:
+	print("[GAME] Game over: no save to continue from — returning to title")
+	Engine.time_scale = 1.0
+	if current_scene and is_instance_valid(current_scene):
+		var victory_overlay = current_scene.get_node_or_null("VictoryResults")
+		if victory_overlay and is_instance_valid(victory_overlay):
+			victory_overlay.free()
+		current_scene.queue_free()
+		await current_scene.tree_exited
+	current_scene = null
+	_on_quit_to_title()
 
 
 ## Exploration Management
