@@ -3239,7 +3239,7 @@
   },
   "null_entity": {
     "id": "null_entity",
-    "music_track": "battle_void",
+    "music_track": "battle_absence",
     "name": "Null Entity",
     "description": "The absence of a thing. Not nothing - the specific shape of something that was deleted. Physical attacks pass through it. It occasionally stops existing for a turn, then returns.",
     "level": 49,
@@ -3299,7 +3299,7 @@
   },
   "forgotten_variable": {
     "id": "forgotten_variable",
-    "music_track": "battle_void",
+    "music_track": "battle_absence",
     "name": "Forgotten Variable",
     "description": "A value with no name. Its stats randomize each encounter because its nature keeps changing. It was important once - a counter, a flag, a score. Now it's just a number looking for meaning.",
     "level": 50,
@@ -3360,7 +3360,7 @@
   },
   "empty_set": {
     "id": "empty_set",
-    "music_track": "battle_void",
+    "music_track": "battle_absence",
     "name": "Empty Set",
     "description": "Contains nothing. Defined by its emptiness. Its defense is absurdly high because how do you hit nothing? It attacks by removing things from you - your buffs, your stats, your certainty.",
     "level": 50,
@@ -3430,7 +3430,7 @@
   },
   "the_absence": {
     "id": "the_absence",
-    "music_track": "battle_void",
+    "music_track": "battle_absence",
     "name": "The Absence",
     "description": "Where something used to be. A hole in the shape of everything that was deleted. It has enormous HP because damage fills the void rather than hurting it. Must be defeated with status effects or by overwhelming its absorption capacity.",
     "level": 51,

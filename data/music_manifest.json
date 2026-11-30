@@ -2660,8 +2660,8 @@
         "recursive_loop"
       ]
     },
-    "battle_void": {
-      "file": "assets/audio/music/battle_void.ogg",
+    "battle_absence": {
+      "file": "assets/audio/music/battle_absence.ogg",
       "tier": "T1",
       "provider": "suno",
       "title": "Nothing Fights Back",
@@ -2678,7 +2678,8 @@
         "forgotten_variable",
         "empty_set",
         "the_absence"
-      ]
+      ],
+      "rekeyed_note": "Generated as battle_void; re-keyed 2026-11-30 because battle_void is the reserved void-TERRAIN key (BattleScene/SoundManager arms), not a monster theme."
     },
     "boss_spotlight_fighter_skeleton_knight": {
       "file": "assets/audio/music/boss_spotlight_fighter_skeleton_knight.ogg",
