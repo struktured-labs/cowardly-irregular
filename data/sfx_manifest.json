@@ -21757,6 +21757,48 @@
       "whisper_heard": "Not strong enough to wear me, no one ever is.",
       "whisper_score": 1.0,
       "gain_db": 0.2
+    },
+    "beat_pyrroth_magma_tell": {
+      "file": "assets/audio/sfx/beat_pyrroth_magma_tell.ogg",
+      "prompt": "One beat of Pyrroth's signature kit (main 29781, battle 29770), fired by a phase's \"sfx\" key in battle time. Magma Eruption's TELEGRAPH turn: a floor rumble that swells and never resolves, so the turn reads as a warning (brace/Defer). Also the intro's floor-glow beat (cutscenes 29788). numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 1.2,
+      "source": "tools/gen_sequence_beats.py beat_pyrroth_magma_tell"
+    },
+    "beat_pyrroth_magma_impact": {
+      "file": "assets/audio/sfx/beat_pyrroth_magma_impact.ogg",
+      "prompt": "One beat of Pyrroth's signature kit (main 29781, battle 29770), fired by a phase's \"sfx\" key in battle time. Magma Eruption landing: low boom on a 70->24 Hz fall, rock grit, a cooling hiss. Driven and darkened at 3 kHz like the fire tier. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 1.0,
+      "source": "tools/gen_sequence_beats.py beat_pyrroth_magma_impact"
+    },
+    "beat_pyrroth_brand_tell": {
+      "file": "assets/audio/sfx/beat_pyrroth_brand_tell.ogg",
+      "prompt": "One beat of Pyrroth's signature kit (main 29781, battle 29770), fired by a phase's \"sfx\" key in battle time. Ember Brand's mark landing on one hero: a short sizzle pressed down like a hot stamp. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 0.5,
+      "source": "tools/gen_sequence_beats.py beat_pyrroth_brand_tell"
+    },
+    "beat_pyrroth_brand_impact": {
+      "file": "assets/audio/sfx/beat_pyrroth_brand_impact.ogg",
+      "prompt": "One beat of Pyrroth's signature kit (main 29781, battle 29770), fired by a phase's \"sfx\" key in battle time. The Ember Brand detonating on its bearer: a tight crack and a short flare. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 0.7,
+      "source": "tools/gen_sequence_beats.py beat_pyrroth_brand_impact"
+    },
+    "beat_pyrroth_inferno_tell": {
+      "file": "assets/audio/sfx/beat_pyrroth_inferno_tell.ogg",
+      "prompt": "One beat of Pyrroth's signature kit (main 29781, battle 29770), fired by a phase's \"sfx\" key in battle time. Inferno Rage at 50%: a long intake that builds into the start of a roar and is cut before it releases. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 1.5,
+      "source": "tools/gen_sequence_beats.py beat_pyrroth_inferno_tell"
+    },
+    "beat_pyrroth_inferno_impact": {
+      "file": "assets/audio/sfx/beat_pyrroth_inferno_impact.ogg",
+      "prompt": "One beat of Pyrroth's signature kit (main 29781, battle 29770), fired by a phase's \"sfx\" key in battle time. Inferno Rage released: the full roar over a firestorm burst. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 1.2,
+      "source": "tools/gen_sequence_beats.py beat_pyrroth_inferno_impact"
+    },
+    "pyrroth_roar": {
+      "file": "assets/audio/sfx/pyrroth_roar.ogg",
+      "prompt": "One beat of Pyrroth's signature kit (main 29781, battle 29770), fired by a phase's \"sfx\" key in battle time. Pyrroth's own voice cue, as rat_king_squeak is the Rat King's: a 1.4 s growling roar for the intro shake (cutscenes 29788) and his phase change. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 1.4,
+      "source": "tools/gen_sequence_beats.py pyrroth_roar"
     }
   }
 }
