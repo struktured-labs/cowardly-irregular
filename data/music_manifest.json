@@ -2715,6 +2715,24 @@
         "cleric_survive_target"
       ],
       "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_cleric_survive_target"
+    },
+    "boss_spotlight_rogue_lockward": {
+      "file": "assets/audio/music/boss_spotlight_rogue_lockward.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Ledger of Traps",
+      "prompt": "A locked ward guarding hoarded gold. Syncopated snare and off-beat plucks with SILENCES between hits telegraphing positioning windows. Muted trumpet phrases sparse and taunting. Every rest is an opportunity, every fill is a trap closing. Rewards reading the pattern. Built to LOOP: it must arrive back at full intensity at the very end and stop there. Strictly instrumental.",
+      "style": "SNES 16-bit noir-jazz cat-and-mouse, 110 BPM syncopated, pizzicato strings, muted trumpet, brushed snare, off-beat hi-hat, sparse arrangement with long silences, minor key",
+      "model": "suno-v6",
+      "duration": 175.4,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_spotlight_rogue_lockward-ed9bbd21.mp3",
+      "used_by": [
+        "rogue_lockward"
+      ],
+      "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_rogue_lockward"
     }
   },
   "tier_priority": [
