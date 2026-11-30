@@ -996,6 +996,7 @@
   },
   "cave_troll": {
     "id": "cave_troll",
+    "music_track": "battle_cave_troll",
     "name": "Cave Troll",
     "description": "A hulking brute that guards the cave depths. Miniboss.",
     "level": 10,
@@ -2703,6 +2704,7 @@
   },
   "pipe_phantom": {
     "id": "pipe_phantom",
+    "music_track": "battle_ghost",
     "name": "Pipe Phantom",
     "description": "A spectral entity formed from superheated steam and industrial sorrow. It drifts through the pipe networks, wailing with the voice of every boiler that ever exploded.",
     "level": 32,
