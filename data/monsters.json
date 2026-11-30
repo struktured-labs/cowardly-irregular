@@ -1190,6 +1190,7 @@
   },
   "cartographer_wraith": {
     "id": "cartographer_wraith",
+    "music_track": "boss_cartographer_wraith",
     "name": "The Lost Cartographer",
     "description": "Fired for insisting the map was more honest than the terrain. Now the terrain agrees with nobody.",
     "level": 16,
