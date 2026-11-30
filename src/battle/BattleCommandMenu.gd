@@ -34,8 +34,9 @@ func get_alive_enemies() -> Array[Combatant]:
 	if _alive_enemies_cache_valid:
 		return _cached_alive_enemies
 	_cached_alive_enemies.clear()
-	for enemy in _scene.test_enemies:
-		if is_instance_valid(enemy) and enemy.is_alive:
+	var side: Array = _scene.test_enemies
+	for enemy in side:
+		if is_instance_valid(enemy) and enemy.is_alive and not DamageRules.covered_by_cheese_wall(enemy, side):
 			_cached_alive_enemies.append(enemy)
 	_alive_enemies_cache_valid = true
 	return _cached_alive_enemies
