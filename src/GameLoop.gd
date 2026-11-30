@@ -2616,6 +2616,14 @@ func _get_pending_story_cutscene() -> String:
 	if flags.get("cutscene_flag_rat_king_defeated", false) and not flags.get("cutscene_flag_chapter4_complete", false):
 		if _current_map_id == "overworld":
 			return "world1_chapter4"
+	# Companion join (companion-engine-needs section 2): first dragon cave after the Rat King, or castle floor 1 once all four dragons are down.
+	# Below the demo boundary on purpose. Skipped while the authored scene is absent, and for saves the migration ruled out.
+	if flags.get("cutscene_flag_world1_rat_king_defeat_complete", false) and not flags.get("cutscene_flag_world1_companion_join_complete", false) \
+			and not _chaining_story_cutscene and _companion_join_is_open():
+		if _current_map_id in _COMPANION_JOIN_CAVES:
+			return "world1_companion_join"
+		if _current_map_id == "castle_harmonia" and _cave_floor <= 1 and _all_w1_dragons_defeated():
+			return "world1_companion_join"
 	# Tick 99: bard spotlight unlock — completes the spotlight series.
 	# Original design point was "capital gate" (Scriptura) but
 	# village_capital is registered in locations.json without an
@@ -3081,6 +3089,38 @@ func _set_cutscene_flag_and_mirror(flag: String) -> void:
 	if flag.begins_with("cutscene_flag_"):
 		var bare = flag.substr("cutscene_flag_".length())
 		GameState.set_story_flag(bare)
+	# Every path that closes the join gate (played, chained, Skiptrotter-skipped) lands here, so he joins on all of them.
+	if flag == CompanionData.FLAG_JOIN_COMPLETE:
+		GameState.join_companion()
+		_refresh_companion_follower()
+
+
+const _COMPANION_JOIN_CAVES: Array[String] = ["fire_dragon_cave", "ice_dragon_cave", "lightning_dragon_cave", "shadow_dragon_cave"]
+var _companion_join_scene_ready: int = -1  # -1 unread, 0 absent or placeholder, 1 authored
+
+
+## False when the migration closed the arc or owes a late join, or when there is no authored scene to play.
+func _companion_join_is_open() -> bool:
+	if GameState.is_story_flag_set(CompanionData.FLAG_ARC_SKIPPED) or GameState.is_story_flag_set(CompanionData.FLAG_LATE_JOIN_PENDING):
+		return false
+	if _companion_join_scene_ready < 0:
+		_companion_join_scene_ready = 1 if companion_join_scene_is_authored(CompanionData.JOIN_CUTSCENE_PATH) else 0
+	return _companion_join_scene_ready == 1
+
+
+## The join file exists, parses, and is not the engine's placeholder stub.
+static func companion_join_scene_is_authored(path: String) -> bool:
+	if not FileAccess.file_exists(path):
+		return false
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return parsed is Dictionary and not (parsed as Dictionary).has(CompanionData.PLACEHOLDER_KEY)
+
+
+func _all_w1_dragons_defeated() -> bool:
+	for cave in _COMPANION_JOIN_CAVES:
+		if not GameState.is_story_flag_set(cave.trim_suffix("_cave") + "_defeated"):
+			return false
+	return true
 
 
 ## Fragment reveal → the masterite defeat flag its dungeon writes, and the aftermath scene it chains behind (required only once that scene is in the completion map). Derived from each scene's authored trigger resolved against monsters.json (tmp/gen_fragment_table.py); the trigger is the authority, not the filename.
@@ -3117,6 +3157,7 @@ const _CUTSCENE_COMPLETION_FLAGS := {
 	"world1_chapter1":                  "cutscene_flag_chapter1_complete",
 	"world1_briefing_skipped":          "cutscene_flag_world1_briefing_skipped_complete",
 	"world1_bram_shield":               "cutscene_flag_world1_bram_shield_complete",
+	"world1_companion_join":            "cutscene_flag_world1_companion_join_complete",
 	"world1_scriptura_rogue_door":      "cutscene_flag_world1_scriptura_rogue_door_complete",
 	## Village introductions — without these the gate that fires them never sees a completion flag and loops.
 	"world1_harmonia_npcs":             "cutscene_flag_world1_harmonia_npcs_complete",
@@ -3681,6 +3722,7 @@ func _restore_party_from_save_data() -> bool:
 	from_dict and the full-state _sync_party_to_game_state.
 	"""
 	_retire_secondary_unlock_beat_for_old_saves()
+	GameState.migrate_companion_for_old_saves()
 	# Doorstep latch is not in the save. Drop it on every restore, including a party-less one, so the loaded room exits at the village gate.
 	_clear_interior_doorstep()
 	if not GameState or GameState.player_party.is_empty():
@@ -5101,6 +5143,7 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 	# Spawn player at correct position
 	if exploration_scene.has_method("spawn_player_at"):
 		exploration_scene.spawn_player_at(_spawn_point)
+	_refresh_companion_follower()
 
 	# Tick 309: override the default spawn marker with _player_position
 	# when one is pending. Sources: battle-return path (saved live coords
@@ -5188,6 +5231,12 @@ func _on_time_of_day_changed(band: String) -> void:
 
 
 ## Post-cutscene resume: the scene is already live under the cutscene (built pre-play since 2026-07-16) — just unlock. Full rebuild only when the cutscene tore scenes down (battle-step duels) or a battle owns the screen.
+## Puts the companion behind the player on the live map once he has joined. Safe to call again: one per scene.
+func _refresh_companion_follower() -> void:
+	if _exploration_scene != null and is_instance_valid(_exploration_scene):
+		CompanionFollower.attach_if_joined(_exploration_scene)
+
+
 func _resume_exploration_after_cutscene() -> void:
 	_cutscene_cooldown = false  # consume — the old rebuild path consumed it at _start_exploration's top
 	# Deferred spotlight-unlock toast: per-job dedupe key so bard/mage/etc each get their moment (the shared key only ever fired once per save)

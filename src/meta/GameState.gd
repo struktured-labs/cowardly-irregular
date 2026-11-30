@@ -313,6 +313,38 @@ var _weather_world: int = 0
 var event_log: EventLog = null
 
 
+## The field companion's per-save block (CompanionData.default_state); he is never in player_party.
+var companion: Dictionary = CompanionData.default_state()
+
+
+func companion_joined() -> bool:
+	return is_story_flag_set(CompanionData.FLAG_WITH_PARTY)
+
+
+## The join scene's one outcome: flags, state, and the Calibrant's party override on an enemy.
+func join_companion() -> void:
+	game_constants[CompanionData.FLAG_JOIN_COMPLETE] = true
+	set_story_flag(CompanionData.FLAG_JOIN_COMPLETE.trim_prefix("cutscene_flag_"))
+	set_story_flag(CompanionData.FLAG_WITH_PARTY, true)
+	set_story_flag(CompanionData.FLAG_LATE_JOIN_PENDING, false)
+	companion["state"] = "with_party"
+	companion["faction"] = "enemy"
+	companion["faction_override"] = "party"
+	if not (companion.get("script") is Dictionary) or (companion["script"] as Dictionary).is_empty():
+		companion["script"] = CompanionData.default_script()
+
+
+## Saves from before he existed: past the W4 naming with no join, he never appears; in W2-W4, a late join is owed.
+func migrate_companion_for_old_saves() -> void:
+	if game_constants.get(CompanionData.FLAG_JOIN_COMPLETE, false) or story_flags.get(CompanionData.FLAG_ARC_SKIPPED, false):
+		return
+	if game_constants.get("cutscene_flag_world4_chapter4_complete", false):
+		set_story_flag(CompanionData.FLAG_ARC_SKIPPED, true)
+		set_story_flag(CompanionData.FLAG_LATE_JOIN_PENDING, false)
+	elif maxi(current_world, worlds_unlocked) >= 2:
+		set_story_flag(CompanionData.FLAG_LATE_JOIN_PENDING, true)
+
+
 ## Story flag helpers
 func set_story_flag(flag_name: String, value: bool = true) -> void:
 	story_flags[flag_name] = value
@@ -539,6 +571,7 @@ func _create_save_data() -> Dictionary:
 		"dash_always_on": dash_always_on,
 		"activated_crystals": activated_crystals.duplicate(),
 		"quests": quests.duplicate(true),
+		"companion": companion.duplicate(true),
 		"event_log": event_log.serialize() if event_log != null else [],
 		"rebalance_daemon": rebalance_daemon.to_dict() if rebalance_daemon != null else {},
 		## Tick 418: persist the canonical battle counter so
@@ -866,6 +899,8 @@ func _apply_save_data(save_data: Dictionary) -> void:
 		quests = save_data["quests"].duplicate(true)
 	else:
 		quests = {}
+	# A save from before the companion has no key: sanitize_state hands back the "absent" defaults.
+	companion = CompanionData.sanitize_state(save_data.get("companion"))
 	# Wave D: restore EventLog. We lazily instantiate if _ready() somehow
 	# hasn't run yet (defensive — _apply_save_data is normally called via
 	# SaveSystem after autoloads are live). EventLog.restore() handles the
@@ -1376,6 +1411,7 @@ func reset_game_state() -> void:
 	# second New Game starts with prior-run quests already complete and
 	# every crystal lit — same leak class as the 2026-04-30 fix above.
 	quests.clear()
+	companion = CompanionData.default_state()
 	activated_crystals.clear()
 	permakilled_monster_types.clear()
 	# Same leak class: a New Game would otherwise inherit last run's gear.

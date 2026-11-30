@@ -276,6 +276,28 @@ var equipped_accessory: String = ""  # Accessory ID
 ## GameState.debug_all_pcs_unlocked overrides this for all PCs at once.
 var autobattle_locked: bool = false
 
+## A guest fights on the player side without being a party member (the field companion): never
+## saved in the roster, never counted for a wipe, EXP, or a group attack, and always autobattled.
+var is_guest: bool = false
+## Stable autobattle/rules id when the display name may change; "" derives it from combatant_name.
+var character_id_override: String = ""
+
+
+## The id rules and autobattle state are keyed by.
+func rules_id() -> String:
+	if character_id_override != "":
+		return character_id_override
+	return combatant_name.to_lower().replace(" ", "_")
+
+
+## An encounter respawn, not a revival: back on his feet at full HP whatever happened in the fight.
+func respawn_at_full_hp() -> void:
+	var before: int = current_hp
+	is_alive = true
+	current_hp = max_hp
+	if before != current_hp:
+		hp_changed.emit(before, current_hp)
+
 ## Trust gate: player-owned per-PC delegation. When true, this PC's turn
 ## routes through autobattle exactly like a spotlight lock, but the source
 ## is the player's Settings/Trust toggle rather than the story. Kept as a
