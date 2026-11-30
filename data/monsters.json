@@ -707,7 +707,7 @@
     "hit_spark": "bite",
     "boss": true,
     "stats": {
-      "max_hp": 2321,
+      "max_hp": 1250,
       "max_mp": 80,
       "attack": 149,
       "defense": 100,
@@ -747,7 +747,7 @@
       "poison"
     ],
     "one_shot": {
-      "hp_threshold": 2321,
+      "hp_threshold": 1250,
       "setup_hint": "Stack attack buffs, defer for max AP, then unleash all at once.",
       "reward_item": "boss_trophy"
     },

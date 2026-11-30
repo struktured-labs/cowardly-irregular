@@ -45,8 +45,8 @@ func _king() -> Combatant:
 	c.combatant_name = "Cave Rat King"
 	c.max_mp = 999
 	c.current_mp = 999
-	c.max_hp = 2321
-	c.current_hp = 2321
+	c.max_hp = 1250
+	c.current_hp = 1250
 	c.attack = 149
 	c.defense = 100
 	c.job = {"id": "cave_rat_king", "abilities": (data.get("abilities", []) as Array).duplicate()}
@@ -99,6 +99,8 @@ func test_the_authored_move_is_named_cheese_it() -> void:
 	assert_eq(str(ab.get("summon_id", "")), "cave_rat")
 	assert_eq(int(ab.get("summon_count", 0)), 4)
 	assert_true(bool(ab.get("covers_caster", false)), "covers_caster is the wall flag the runtime reads")
+	assert_eq(int(ab.get("max_uses_per_battle", 0)), 2, "Cheese It! is capped at 2 uses a battle")
+	assert_eq(int(ab.get("cooldown_rounds_after_clear", 0)), 1, "a full round must pass after a clear")
 	var kit: Array = _monsters().get("cave_rat_king", {}).get("abilities", [])
 	assert_true(kit.has("cheese_it"), "the Rat King must have the move in his kit")
 
@@ -174,12 +176,24 @@ func test_cheese_it_does_not_stack_or_refresh_a_standing_wall() -> void:
 func test_cheese_it_can_be_used_again_once_the_wall_is_gone() -> void:
 	var king := _king()
 	_bm.enemy_party.append(king)
+	_bm.current_round = 1
+	_bm._execute_ability(king, "cheese_it", [king])
+	assert_eq(_spawned.size(), 4, "first Cheese It! summons the wall")
+	# BattleScene is what appends the combatants; this BM-only test stands them by hand.
 	var rats: Array = _stand_the_wall(king, 4)
 	for rat in rats:
+		rat.set_meta("summoned", true)
 		_kill(rat)
+	_bm._note_cheese_it_wall_cleared(king)
+	_spawned.clear()
+	_log.clear()
+	_bm._execute_ability(king, "cheese_it", [king])
+	assert_eq(_spawned.size(), 0, "the same round the wall falls is not a full round later")
+	assert_string_contains("".join(_log), "need a round to regroup")
+	_bm.current_round = int(king.get_meta("cheese_it_ready_round"))
 	_bm._execute_ability(king, "cheese_it", [king])
 	assert_eq(_spawned, ["cave_rat", "cave_rat", "cave_rat", "cave_rat"],
-		"after the wall is gone, a fresh wall of four may be summoned")
+		"after a full round has passed, a fresh wall of four may be summoned")
 
 
 func test_an_ordinary_swarm_rat_does_not_hide_the_king() -> void:
@@ -221,8 +235,9 @@ func test_royal_spite_is_unchanged_and_still_answers_a_hit() -> void:
 	var king_row: Dictionary = monsters.get("cave_rat_king", {})
 	assert_eq(king_row.get("counter_abilities", []), ["royal_spite"],
 		"Royal Spite stays the Rat King's only counter")
-	assert_eq(int(king_row.get("stats", {}).get("max_hp", 0)), 2321, "Rat King HP was not retuned")
+	assert_eq(int(king_row.get("stats", {}).get("max_hp", 0)), 1250, "Rat King HP is the retuned 1250")
 	assert_eq(int(king_row.get("stats", {}).get("attack", 0)), 149, "Rat King attack was not retuned")
+	assert_eq(float(king_row.get("counter_decay", 0.0)), 0.5, "Royal Spite still decays at 0.5^n")
 	var spite: Dictionary = _abilities().get("royal_spite", {})
 	var counter: Dictionary = _abilities().get("counter", {})
 	for key in ["type", "damage_multiplier", "target_type", "mp_cost", "trigger"]:
@@ -302,3 +317,153 @@ func test_the_king_returns_home_when_the_wall_is_gone() -> void:
 	BattleManager.enemy_party.clear()
 	for e in saved:
 		BattleManager.enemy_party.append(e)
+
+
+func _clear_wall(king: Combatant, count: int = 4) -> void:
+	var rats: Array = _stand_the_wall(king, count)
+	for rat in rats:
+		rat.set_meta("summoned", true)
+		_kill(rat)
+	_bm._note_cheese_it_wall_cleared(king)
+
+
+func test_cheese_it_is_capped_at_two_uses_and_the_third_does_not_summon() -> void:
+	var king := _king()
+	var hero := _hero()
+	_bm.player_party.append(hero)
+	_bm.enemy_party.append(king)
+	_bm.current_round = 1
+	_bm._execute_ability(king, "cheese_it", [king])
+	assert_eq(_spawned.size(), 4, "first Cheese It! summons the wall")
+	_clear_wall(king)
+	_spawned.clear()
+	_bm.current_round = int(king.get_meta("cheese_it_ready_round"))
+	_bm._execute_ability(king, "cheese_it", [king])
+	assert_eq(_spawned.size(), 4, "second Cheese It! is the last allowed wall")
+	_clear_wall(king)
+	_spawned.clear()
+	_log.clear()
+	_bm.current_round = int(king.get_meta("cheese_it_ready_round"))
+	_bm._execute_ability(king, "cheese_it", [king])
+	assert_eq(_spawned.size(), 0, "a third Cheese It! must not summon")
+	assert_string_contains("".join(_log), "Cheese It! is spent")
+	assert_true(_bm._maybe_cheese_it_action(king).is_empty(), "the AI must not pick a spent Cheese It!")
+	for _i in 40:
+		var action: Dictionary = _bm._make_ai_decision(king, [king], [hero], true)
+		assert_ne(str(action.get("ability_id", "")), "cheese_it",
+			"once the cap is hit, the king uses the rest of his kit")
+
+
+func test_swarm_and_royal_summon_still_work_when_cheese_it_is_spent() -> void:
+	var king := _king()
+	_bm.enemy_party.append(king)
+	king.set_meta("cheese_it_uses", 2)
+	_bm._execute_ability(king, "rat_swarm", [king])
+	assert_eq(_spawned, ["cave_rat", "cave_rat"], "Rat Swarm is only MP-capped, not Cheese It!-capped")
+	_spawned.clear()
+	_bm._execute_ability(king, "royal_summon", [king])
+	assert_eq(_spawned, ["rat_guard"], "Royal Summon still works after Cheese It! is spent")
+
+
+func test_a_refused_cheese_it_does_not_step_the_king_back_again() -> void:
+	var scene: Node = preload("res://test/unit/helpers/battle_scene_fixture.gd").build()
+	add_child_autofree(scene)
+	var king := _king()
+	var sprite := AnimatedSprite2D.new()
+	sprite.position = Vector2(450, 365)
+	sprite.set_meta("home_position", sprite.position)
+	autofree(sprite)
+	scene.add_child(sprite)
+	var saved: Array = BattleManager.enemy_party.duplicate()
+	BattleManager.enemy_party.clear()
+	BattleManager.enemy_party.append(king)
+	scene.test_enemies.clear()
+	scene.test_enemies.append(king)
+	scene.enemy_sprite_nodes.clear()
+	scene.enemy_sprite_nodes.append(sprite)
+	scene._enemy_base_positions.clear()
+	scene._enemy_base_positions.append(sprite.position)
+	scene._begin_cheese_king_step_back(king)
+	var backed: Vector2 = sprite.get_meta("home_position")
+	var rat := _wall_rat(king, 0)
+	scene.test_enemies.append(rat)
+	BattleManager.enemy_party.append(rat)
+	# A refused recast (wall still up) must not walk him further or reset origin.
+	assert_false(BattleManager._cheese_it_allowed(king), "a standing wall must refuse Cheese It!")
+	# Simulate the scene hook: only begin when allowed.
+	if BattleManager and BattleManager._cheese_it_allowed(king):
+		scene._begin_cheese_king_step_back(king)
+	assert_eq(sprite.get_meta("home_position"), backed)
+	assert_true(sprite.has_meta("cheese_wall_origin_home"))
+	_kill(rat)
+	scene._restore_cheese_king_if_wall_down(king)
+	assert_eq(sprite.get_meta("home_position"), Vector2(450, 365), "return-home still works after a refused recast")
+	BattleManager.enemy_party.clear()
+	for e in saved:
+		BattleManager.enemy_party.append(e)
+
+
+func test_dead_wall_rats_leave_the_panel_and_names_stay_unique_across_recasts() -> void:
+	var king := _king()
+	king.is_alive = true
+	var first: Array = []
+	for letter in ["A", "B", "C", "D"]:
+		var rat := _wall_rat(king, 0)
+		rat.combatant_name = "Cave Rat %s" % letter
+		rat.set_meta("summoned", true)
+		first.append(rat)
+	var SceneScript: GDScript = load("res://src/battle/BattleScene.gd")
+	var living_taken: Array = SceneScript.summon_names_taken([king] + first)
+	assert_eq(SceneScript.pick_summon_name("Cave Rat", living_taken), "Cave Rat E")
+	for rat in first:
+		_kill(rat)
+	var after_clear: Array = SceneScript.summon_names_taken([king] + first)
+	assert_eq(after_clear, ["Cave Rat King"], "dead wall rats must not hold letters or panel slots")
+	var second: Array = []
+	var roster: Array = [king]
+	for _i in 4:
+		var name: String = SceneScript.pick_summon_name("Cave Rat", SceneScript.summon_names_taken(roster + second))
+		var rat := _wall_rat(king, _i)
+		rat.combatant_name = name
+		rat.set_meta("summoned", true)
+		second.append(rat)
+	var names: Array = []
+	for rat in second:
+		names.append(rat.combatant_name)
+	assert_eq(names, ["Cave Rat A", "Cave Rat B", "Cave Rat C", "Cave Rat D"],
+		"a second wall reuses A-D; it must not mint four Cave Rat F")
+	for rat in first:
+		assert_false(BattleUIManager.lists_enemy_in_status_panel(rat))
+	for rat in second:
+		assert_true(BattleUIManager.lists_enemy_in_status_panel(rat))
+
+
+func test_dead_rats_do_not_keep_covering_the_king_and_missing_meta_is_safe() -> void:
+	var king := _king()
+	var rat := _wall_rat(king, 0)
+	_bm.enemy_party.append(king)
+	_bm.enemy_party.append(rat)
+	assert_true(DamageRules.covered_by_cheese_wall(king, _bm.enemy_party))
+	_kill(rat)
+	assert_false(DamageRules.covered_by_cheese_wall(king, _bm.enemy_party),
+		"a dead wall rat must not keep covering the king")
+	var swarm := Combatant.new()
+	autofree(swarm)
+	swarm.combatant_name = "Cave Rat"
+	swarm.is_alive = true
+	swarm.set_meta("summoned", true)
+	# No cheese_wall_for: get_meta(..., null) used to error here.
+	_bm.enemy_party.append(swarm)
+	assert_eq(DamageRules.cheese_wall_owner(swarm), null)
+	assert_false(DamageRules.is_cheese_wall_minion(swarm))
+	assert_false(DamageRules.covered_by_cheese_wall(king, _bm.enemy_party))
+
+
+func test_royal_spite_chance_is_still_forty_percent_times_half_to_the_n() -> void:
+	var king := _king()
+	_bm.current_round = 3
+	assert_almost_eq(HeadlessBattleResolver.counter_chance(0.5, king, 3), 0.4, 0.0001)
+	HeadlessBattleResolver.note_counter(king, 3)
+	assert_almost_eq(HeadlessBattleResolver.counter_chance(0.5, king, 3), 0.4 * 0.5, 0.0001)
+	HeadlessBattleResolver.note_counter(king, 3)
+	assert_almost_eq(HeadlessBattleResolver.counter_chance(0.5, king, 3), 0.4 * 0.5 * 0.5, 0.0001)

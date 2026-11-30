@@ -5488,9 +5488,8 @@ func _on_action_executing(combatant: Combatant, action: Dictionary) -> void:
 				"subtitle": "A wall of rats scrambles into place!",
 			}, cheese_ability, 0.7)
 			# Yield the front as the card lands, but only when a wall can actually appear
-			# (a recast refused while the wall still stands must not walk him back again).
-			if BattleManager and BattleManager._living_cover_count(combatant) == 0 \
-					and BattleManager._alive_enemy_count() < BattleManager.MAX_FIELD_ENEMIES:
+			# (a recast refused by a standing wall, the cap, or the cooldown must not walk him back).
+			if BattleManager and BattleManager._cheese_it_allowed(combatant):
 				_begin_cheese_king_step_back(combatant)
 
 	# Get combatant's animator and sprite
@@ -7351,12 +7350,17 @@ func _on_summon_hp_changed(enemy: Combatant, old_value: int, new_value: int) -> 
 
 
 func _on_summon_died(enemy: Combatant) -> void:
-	var wall_owner = enemy.get_meta("cheese_wall_for", null) if enemy != null and is_instance_valid(enemy) else null
+	# Swarm / guard rats also die through this hook and do not carry cheese_wall_for.
+	# Godot 4 errors on get_meta(key, null) when the key is missing.
+	var wall_owner = DamageRules.cheese_wall_owner(enemy)
 	var idx = test_enemies.find(enemy)
 	if idx >= 0:
 		_on_enemy_died(idx)
 	if wall_owner is Combatant:
+		if BattleManager and BattleManager.has_method("_note_cheese_it_wall_cleared"):
+			BattleManager._note_cheese_it_wall_cleared(wall_owner)
 		_restore_cheese_king_if_wall_down(wall_owner)
+	_update_ui()
 
 
 func _on_enemy_hp_changed(old_value: int, new_value: int, enemy_idx: int) -> void:
@@ -9017,27 +9021,34 @@ func _show_victory_results() -> void:
 	_results_display.show_victory_results()
 
 
-## Every name on the field, the DEFEATED included: the enemy panel still lists "Goblin A ✗ DEFEATED", so a summon
-## taking that letter showed two Goblin A rows (struktured, 2026-10-31). Was living-only, to stop a survivor's
-## letter being reused; counting the dead too keeps that and closes the second collision.
+## Names that still occupy a side-panel slot. Mid-battle summons leave the panel when they
+## die (struktured 2026-11-29), so their letters free up; original encounter KOs still listed
+## as DEFEATED keep their letter so a new summon cannot mint a duplicate row.
 static func summon_names_taken(enemies: Array) -> Array:
 	var out: Array = []
 	for e in enemies:
-		if is_instance_valid(e):
+		if is_instance_valid(e) and BattleUIManager.lists_enemy_in_status_panel(e):
 			out.append(str(e.combatant_name))
 	return out
 
 
-static func pick_summon_name(base_name: String, living_same_type: Array) -> String:
-	if living_same_type.is_empty():
+static func pick_summon_name(base_name: String, taken: Array) -> String:
+	if taken.is_empty():
 		return base_name
 	var used: Dictionary = {}
-	for n in living_same_type:
-		used[str(n).trim_prefix(base_name).strip_edges()] = true
-	for letter in ["A", "B", "C", "D", "E"]:
+	for n in taken:
+		var s := str(n)
+		if s == base_name:
+			used[""] = true
+			continue
+		used[s.trim_prefix(base_name).strip_edges()] = true
+	for letter in ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"]:
 		if not used.has(letter):
 			return base_name + " " + letter
-	return base_name + " F"
+	var i := 2
+	while used.has(str(i)):
+		i += 1
+	return base_name + " " + str(i)
 
 
 func _on_monster_summoned(monster_type: String, summoner: Combatant) -> void:
@@ -9056,11 +9067,13 @@ func _on_monster_summoned(monster_type: String, summoner: Combatant) -> void:
 	enemy.initialize(stats)
 	add_child(enemy)
 	enemy.set_meta("monster_type", monster_type)
+	enemy.set_meta("summoned", true)
 	var summon_flags: Dictionary = BattleManager.take_pending_summon_flags()
 	if bool(summon_flags.get("cheese_wall", false)):
 		enemy.set_meta("cheese_wall", true)
 		var wall_for = summon_flags.get("cheese_wall_for", summoner)
-		enemy.set_meta("cheese_wall_for", wall_for)
+		if wall_for != null:
+			enemy.set_meta("cheese_wall_for", wall_for)
 		enemy.set_meta("cheese_wall_index", int(summon_flags.get("cheese_wall_index", 0)))
 
 	# Add weaknesses/resistances
@@ -9113,8 +9126,8 @@ func _present_summoned_enemy(enemy: Combatant, monster_type: String, new_idx: in
 	# Position near the summoner or in an available slot.
 	# Cheese It! wall rats stand between the party and the Rat King, not in leftover 3-slot gaps.
 	var base_pos = Vector2(200, 300)
-	if bool(enemy.get_meta("cheese_wall", false)):
-		var wall_owner = enemy.get_meta("cheese_wall_for", null)
+	if DamageRules.is_cheese_wall_minion(enemy):
+		var wall_owner = DamageRules.cheese_wall_owner(enemy)
 		if wall_owner is Combatant:
 			_begin_cheese_king_step_back(wall_owner)
 		sprite.position = _cheese_wall_slot_position(enemy)
@@ -9874,7 +9887,7 @@ const CHEESE_FIELD_LEFT_MIN := 255.0  # staff tip must stay off the left enemy p
 const CHEESE_KING_FIGURE_LEFT := 103.0
 const CHEESE_KING_FIGURE_RIGHT := 102.0
 const CHEESE_RAT_FIGURE_LEFT := 86.0
-const CHEESE_WALL_X := 215.0  # from his ORIGINAL home, not the stepped-back one
+const CHEESE_WALL_X := 165.0  # from his ORIGINAL home; slid 50px toward the king so the wall leaves the Rogue/Bard (struktured 2026-11-29)
 const CHEESE_WALL_Y := [-120.0, -40.0, 40.0, 120.0]
 const CHEESE_WALL_X_STAGGER := [10.0, 24.0, 24.0, 10.0]  # middle pair slightly forward: a wall, not one blob
 const CHEESE_STEP_SECS := 0.32
@@ -9900,7 +9913,7 @@ static func cheese_wall_slot_from_origin(origin: Vector2, idx: int) -> Vector2:
 ## A Cheese It! rat stands in a vertical wall in the grass between the (stepped-back) king and the party.
 func _cheese_wall_slot_position(enemy: Combatant) -> Vector2:
 	var idx: int = clampi(int(enemy.get_meta("cheese_wall_index", 0)), 0, 3)
-	var owner = enemy.get_meta("cheese_wall_for", null)
+	var owner = DamageRules.cheese_wall_owner(enemy)
 	var origin := Vector2(360, 360)
 	if owner is Combatant:
 		var owner_sprite: Node2D = _get_combatant_sprite(owner)
@@ -9949,7 +9962,7 @@ func _restore_cheese_king_if_wall_down(owner: Combatant) -> void:
 	for e in test_enemies:
 		if e == null or not is_instance_valid(e) or not e.is_alive:
 			continue
-		if bool(e.get_meta("cheese_wall", false)) and e.get_meta("cheese_wall_for", null) == owner:
+		if DamageRules.is_cheese_wall_minion(e) and DamageRules.cheese_wall_owner(e) == owner:
 			return
 	var sprite: Node2D = _get_combatant_sprite(owner)
 	if sprite == null or not is_instance_valid(sprite) or not sprite.has_meta("cheese_wall_origin_home"):
