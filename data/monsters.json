@@ -1874,6 +1874,7 @@
   },
   "meta_knight": {
     "id": "meta_knight",
+    "music_track": "boss_meta_knight",
     "name": "Meta Knight",
     "description": "A knight who knows they're in a game. Uses meta-knowledge against you.",
     "level": 36,
