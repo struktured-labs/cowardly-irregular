@@ -2455,6 +2455,23 @@
       "used_by": [
         "the_examiner"
       ]
+    },
+    "boss_margin": {
+      "file": "assets/audio/music/boss_margin.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Rounding Error",
+      "prompt": "The slack in the numbers, everything left over after the curve was fitted, standing up. Off-kilter 7/8 jazz fusion: slap bass, Rhodes chords, adding-machine percussion and stabbing brass, a synth lead that keeps landing just past the beat like a rounding error that keeps winning. Clever, tense, and it hits. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "abstract boss battle, off-kilter jazz fusion, odd meter 7/8, 150 BPM, C# minor, slap bass, Rhodes, adding-machine percussion, aggressive brass, synth lead, tense and clever",
+      "model": "suno-v6",
+      "duration": 182.36,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_margin-86a49bde.mp3",
+      "used_by": [
+        "the_margin"
+      ]
     }
   },
   "tier_priority": [
