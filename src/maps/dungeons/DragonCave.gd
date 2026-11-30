@@ -57,6 +57,8 @@ var boss_llm_persona_id: String = ""
 var total_floors: int = 3
 ## Bump when a cave's floors are re-authored: a save from an older layout restarts this cave at floor 1 with its puzzles reset.
 var layout_version: int = 1
+## Floors that get a save crystal besides floor 1 and the one before the boss (a long cave's middle).
+var extra_save_floors: Array = []
 var overworld_exit_spawn: String = "cave_entrance"
 ## Which overworld map this cave exits back to (default = W1 overworld)
 var overworld_exit_map: String = "overworld"
@@ -598,7 +600,7 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 	_place_dungeon_signposts(floor_num)
 
 	# Save crystal on entry floor (floor 1) and penultimate floor (rest before boss)
-	if floor_num == 1 or floor_num == total_floors - 1:
+	if floor_num == 1 or floor_num == total_floors - 1 or floor_num in extra_save_floors:
 		var save_pt = SavePoint.new()
 		var anchor = "stairs_up" if floor_num == 1 else "stairs_up"
 		var pos = spawn_points.get(anchor, Vector2(6 * TILE_SIZE, 6 * TILE_SIZE))
@@ -874,6 +876,9 @@ func puzzle_warp_to(target_floor: int, landing_px: Vector2) -> void:
 func _update_floor_encounters(floor_num: int) -> void:
 	var base_rate = 0.06
 	var encounter_rate = base_rate + (floor_num - 1) * 0.02
+	# A bigger floor is more steps, so its per-step rate drops with its area and the walk across costs about the same fights.
+	var sz := floor_size(floor_num)
+	encounter_rate *= minf(1.0, float(MAP_WIDTH * MAP_HEIGHT) / float(maxi(sz.x * sz.y, 1)))
 	var pool = floor_encounter_pools.get(floor_num, [])
 
 	var is_boss_floor = (floor_num == total_floors)
