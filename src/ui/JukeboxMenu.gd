@@ -410,6 +410,12 @@ func _input(event: InputEvent) -> void:
 	## and an axis carries NO echo flag, so the old guard took every step of a ramp: one nudge moved
 	## FIVE of 161 rows, on the screen whose entire purpose is browsing a long list. The echo check
 	## was written for a held key and a key is the only input it can see (@cowir-controller, .367).
+	## The wheel steps one row, as the arrows do (clamped, silent at an end); the list's 161 rows took clicks but ignored it.
+	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		_nav_step(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+		get_viewport().set_input_as_handled()
+		return
+
 	var nav: String = MenuNav.step(event)
 	# page_delta CONSUMES the trigger axis, so a second read in the branch paged nothing on L2/R2.
 	var page := MenuPaging.page_delta(event)
@@ -419,12 +425,13 @@ func _input(event: InputEvent) -> void:
 
 	elif page != 0:
 		# 153 tracks — one row at a time is unusable.
+		var page_from: int = selected_index
 		selected_index = clampi(selected_index + page * MenuPaging.PAGE_ROWS, 0, TRACKS.size() - 1)
 		_clamp_scroll()
 		_refresh_list()
 		_update_selection()
 		if SoundManager:
-			SoundManager.play_ui("menu_move")
+			MenuPaging.play_step_cue(page_from, selected_index)
 		get_viewport().set_input_as_handled()
 
 	elif event.is_action_pressed("ui_accept") and not event.is_echo():

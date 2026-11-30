@@ -79,6 +79,11 @@
         "text": "Take my precision kit. And keep that wrong gear somewhere safe — a part that's exactly one unit off standard isn't a mistake. Mistakes aren't that punctual.",
         "theme": "villager"
       }
+    ],
+    "idle_after_complete": [
+      "Say something. ...Now. I heard it now. I keep testing it, like a loose tooth.",
+      "Vesper at the Forge still overcharges. Only now I hear the price the moment she says it.",
+      "I kept the bad gear on my bench. Exactly one unit off. It reminds me to check the obvious first."
     ]
   },
   "objectives": [

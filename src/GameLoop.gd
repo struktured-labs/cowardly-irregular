@@ -100,6 +100,9 @@ var equipment_pool: Dictionary = {
 ## Autobattle editor overlay
 var _autobattle_editor: Control = null
 var _autobattle_layer: CanvasLayer = null  # Separate layer to avoid camera zoom
+## The member whose battle turn was open when the editor opened, and whether their autobattle was already on.
+var _editor_turn_owner: Combatant = null
+var _editor_turn_was_auto: bool = false
 
 ## F1 controls reference — global, any state, drawn above every other overlay
 var _help_overlay: Control = null
@@ -749,6 +752,8 @@ func _maybe_run_battle_smoke() -> void:
 		# saturated box advances more game time per rendered frame instead of fewer rounds.
 		var _speed_was: int = BattleSceneScript._battle_speed_index
 		BattleSceneScript._battle_speed_index = BattleSceneScript.BATTLE_SPEEDS.size() - 1
+		## Umbraxis arrives here without his cave, so leave the note his cutscene leaves: this leg measures the wipe, not an intro panel.
+		GameState.boss_intro_cutscene_for = "shadow_dragon"
 		await _start_battle_async(["shadow_dragon"], true)
 		var game_over_node: Node = await _smoke_await_wipe()
 		BattleSceneScript._battle_speed_index = _speed_was
@@ -1559,7 +1564,8 @@ func _input(event: InputEvent) -> void:
 
 	# L shoulder / L key = open Party Chat menu (exploration only, opt-in flavor cutscenes)
 	if event.is_action_pressed("party_chat"):
-		if current_state == LoopState.EXPLORATION and not _party_chat_menu and not _overworld_menu:
+		## The field editor (and its ring, which reads keys in _unhandled_input) is up: never Party Chat over it.
+		if current_state == LoopState.EXPLORATION and not _party_chat_menu and not _overworld_menu and not _field_editor_open():
 			if InputLockManager and InputLockManager.is_locked():
 				get_viewport().set_input_as_handled()
 				return
@@ -1679,6 +1685,8 @@ func _toggle_autobattle_editor() -> void:
 			combatant = current
 			char_id = current.combatant_name.to_lower().replace(" ", "_")
 			char_name = current.combatant_name
+			_editor_turn_owner = current
+			_editor_turn_was_auto = AutobattleSystem.is_autobattle_enabled(char_id)
 	elif party.size() > 0:
 		combatant = party[0]
 		char_id = party[0].combatant_name.to_lower().replace(" ", "_")
@@ -1796,9 +1804,23 @@ func _on_autobattle_editor_closed() -> void:
 	_set_field_hud_hidden(false)
 	# Show battle menu again
 	_set_battle_menu_visible(true)
+	_run_the_open_turn_the_editor_turned_on()
 	# Resume exploration if we were in exploration mode
 	if current_state == LoopState.EXPLORATION and _exploration_scene and _exploration_scene.has_method("resume"):
 		_exploration_scene.resume()
+
+
+## Select in the editor can turn the open turn's member to autobattle; F6 runs such a turn at once, so closing does too.
+func _run_the_open_turn_the_editor_turned_on() -> void:
+	var who: Combatant = _editor_turn_owner
+	var was_auto: bool = _editor_turn_was_auto
+	_editor_turn_owner = null
+	if who == null or not is_instance_valid(who) or was_auto or current_state != LoopState.BATTLE:
+		return
+	if BattleManager.current_state != BattleManager.BattleState.PLAYER_SELECTING or BattleManager.current_combatant != who:
+		return
+	if AutobattleSystem.is_autobattle_enabled(who.combatant_name.to_lower().replace(" ", "_")):
+		BattleManager.execute_autobattle_for_current()
 
 
 func _sync_party_to_game_state() -> void:
@@ -6284,7 +6306,7 @@ func _on_area_transition(target_map: String, spawn_point: String) -> void:
 	# boot order, so guard the lookup. GameLoop does not hold a reference to the
 	# active DynamicConversation — cancel_all is sufficient: the conversation's
 	# _safe await path takes its null fallback and its own teardown clears UI.
-	var _llm := get_node_or_null("/root/LLMService")
+	var _llm: Node = get_node_or_null("/root/LLMService") if is_inside_tree() else null
 	if _llm and _llm.has_method("cancel_all"):
 		_llm.cancel_all("scene_change")
 	# Idempotent UI/movement reset for any active conversation (cancel_all only
@@ -6393,20 +6415,22 @@ func _on_area_transition(target_map: String, spawn_point: String) -> void:
 
 ## F8. Best-effort by design: a bundle missing a piece still helps, so nothing here may abort
 ## the write. The toast prints the ABSOLUTE path because a tester cannot act on "user://".
-func _write_feedback_bundle() -> void:
+func _write_feedback_bundle(out_dir: String = FeedbackBundle.DEFAULT_DIR) -> void:
 	var shot: Image = null
 	var vp := get_viewport()
 	if vp and vp.get_texture():
 		shot = vp.get_texture().get_image()
-	var path: String = FeedbackBundle.write_bundle(FeedbackBundle.collect_state(), shot)
+	var path: String = FeedbackBundle.write_bundle(FeedbackBundle.collect_state(), shot, out_dir)
 	if path == "":
 		push_warning("[FEEDBACK] bundle FAILED to write")
 		if Toast:
 			Toast.show(self, "Bug report FAILED — see the log", Toast.WARNING_COLOR)
+		_screenshot_cue(false)
 		return
 	print("[FEEDBACK] wrote %s" % path)
 	if Toast:
 		Toast.show(self, "Bug report saved to %s" % path)
+	_screenshot_cue(true)
 
 
 const SCREENSHOT_DIR := "user://screenshots"
@@ -6436,6 +6460,15 @@ static func write_screenshot(img: Image, out_dir: String = SCREENSHOT_DIR) -> Di
 	return {"path": ProjectSettings.globalize_path(path), "reason": ""}
 
 
+const SCREENSHOT_SFX := "screenshot_taken"
+
+
+## F12 and F8 both capture the screen and were silent either way; a capture that landed clicks a shutter, one that did not plays menu_error.
+func _screenshot_cue(landed: bool) -> void:
+	if SoundManager:
+		SoundManager.play_ui(SCREENSHOT_SFX if landed else "menu_error")
+
+
 func _take_screenshot() -> void:
 	"""Save a screenshot to user://screenshots/ with timestamp"""
 	var tex: ViewportTexture = get_viewport().get_texture() if get_viewport() else null
@@ -6444,6 +6477,7 @@ func _take_screenshot() -> void:
 		print("[SCREENSHOT] Failed to capture viewport")
 		if Toast:
 			Toast.show_warning(self, "Screenshot failed — there was nothing on screen to capture")
+		_screenshot_cue(false)
 		return
 	## The write was unchecked and the flash below fired regardless, so a screenshot that never
 	## landed looked exactly like one that did — and the log line claimed a path that held no file.
@@ -6453,8 +6487,10 @@ func _take_screenshot() -> void:
 		push_warning("[SCREENSHOT] FAILED: %s" % why)
 		if Toast:
 			Toast.show_warning(self, "Screenshot failed — %s" % why)
+		_screenshot_cue(false)
 		return
 	print("[SCREENSHOT] Saved: %s" % wrote["path"])
+	_screenshot_cue(true)
 	# Flash feedback
 	var flash = ColorRect.new()
 	flash.color = Color(1, 1, 1, 0.5)
@@ -6479,13 +6515,13 @@ func _quick_save_with_toast() -> void:
 	if not SaveSystem.has_method("quick_save"):
 		return
 	if current_state == LoopState.AUTOGRIND:
-		Toast.show_warning(self, "Cannot quick-save during autogrind — stop grinding first")
+		_refuse_quick("Cannot quick-save during autogrind — stop grinding first")
 		return
 	if _in_exploration_transition():
-		Toast.show_warning(self, "Cannot quick-save mid-transition — wait for the scene to settle")
+		_refuse_quick("Cannot quick-save mid-transition — wait for the scene to settle")
 		return
 	if not SaveSystem.can_quick_save():
-		Toast.show_warning(self, "Cannot quick-save right now")
+		_refuse_quick("Cannot quick-save right now")
 		return
 	var ok: bool = SaveSystem.quick_save()
 	if ok:
@@ -6493,7 +6529,7 @@ func _quick_save_with_toast() -> void:
 		# to avoid double-toasting. (See _on_any_save_completed connection in _ready.)
 		print("[QUICKSAVE] F2 — quick save committed")
 	else:
-		Toast.show_warning(self, "Quick-save failed")
+		_refuse_quick("Quick-save failed")
 
 
 func _quick_load_with_toast() -> void:
@@ -6510,31 +6546,38 @@ func _quick_load_with_toast() -> void:
 	if not SaveSystem.has_method("load_game"):
 		return
 	if BattleManager and BattleManager.is_battle_active():
-		Toast.show_warning(self, "Cannot quick-load mid-battle")
+		_refuse_quick("Cannot quick-load mid-battle")
 		return
 	if current_state == LoopState.AUTOGRIND:
-		Toast.show_warning(self, "Cannot quick-load during autogrind — stop grinding first")
+		_refuse_quick("Cannot quick-load during autogrind — stop grinding first")
 		return
 	if _in_exploration_transition():
-		Toast.show_warning(self, "Cannot quick-load mid-transition — wait for the scene to settle")
+		_refuse_quick("Cannot quick-load mid-transition — wait for the scene to settle")
 		return
 	var slot: int = SaveSystem.get_most_recent_slot() if SaveSystem.has_method("get_most_recent_slot") else -1
 	if slot < 0:
-		Toast.show_warning(self, "No save to load")
+		_refuse_quick("No save to load")
 		return
 	var ok: bool = SaveSystem.load_game(slot)
 	if not ok:
-		Toast.show_warning(self, "Quick-load failed: %s" % _load_failure_reason(slot))
+		_refuse_quick("Quick-load failed: %s" % _load_failure_reason(slot))
 		return
 	# Rehydrate party + transition into the saved map (mirrors Continue path).
 	if not _restore_party_from_save_data():
-		Toast.show_warning(self, "Save data could not restore party")
+		_refuse_quick("Save data could not restore party")
 		return
 	Toast.show_success(self, "Loaded slot %d" % slot)
 	# Restart exploration to teleport the player to the saved position. AUTOGRIND returns above,
 	# so the state that skips this is BATTLE after VICTORY/DEFEAT — is_battle_active() is false there.
 	if current_state == LoopState.EXPLORATION:
 		_start_exploration()
+
+
+## F2/F3 said no only in a toast; every refusal is now heard as menu_error, the fleet's "can't do that".
+func _refuse_quick(text: String) -> void:
+	Toast.show_warning(self, text)
+	if SoundManager:
+		SoundManager.play_ui("menu_error")
 
 
 ## A scripted boss fights in its own dungeon (cowir-main 2026-11-04): its monsters.json boss_terrain, else the shared "boss".
@@ -7247,6 +7290,10 @@ func _combatant_for_headless(data: Dictionary) -> Combatant:
 		enemy.elemental_weaknesses.append(str(w))
 	for r in data.get("resistances", []):
 		enemy.elemental_resistances.append(str(r))
+	## The scaled row's corruption, as BattleEnemySpawner stores it: without it a corrupted grind's monsters bit only live.
+	var corruption: Variant = data.get("corruption_effects", [])
+	if corruption is Array and not (corruption as Array).is_empty():
+		enemy.set_meta("corruption_effects", (corruption as Array).duplicate())
 	var kit: Variant = data.get("abilities", [])
 	if kit is Array and not (kit as Array).is_empty():
 		enemy.job = {"abilities": (kit as Array).duplicate(), "name": str(data.get("name", "Enemy"))}
@@ -7327,6 +7374,9 @@ func _resolve_headless_battle(enemy_data: Array) -> void:
 	# Forward to controller with headless-computed EXP + gold (tick 342:
 	# gold was previously dropped — empty items_gained dict meant the
 	# autogrind player got zero gold despite total_gold display).
+	## A headless fight never builds a console scene, so the meta-boss speaks into the feed around its row; read before on_battle_ended clears the data.
+	var boss_intro: Array = meta_boss_intro_lines(enemy_data)
+	var last_words: Array = meta_boss_defeat_lines(enemy_data) if victory else []
 	if _autogrind_controller and is_instance_valid(_autogrind_controller):
 		var items_gained: Dictionary = {"gold": gold_gained_headless}
 		for item_id in headless_item_drops:
@@ -7349,7 +7399,11 @@ func _resolve_headless_battle(enemy_data: Array) -> void:
 				summary_text += " [color=#ffcc44]+%d item%s[/color]" % [drop_count, "s" if drop_count > 1 else ""]
 		else:
 			summary_text = "[color=#ff4444]#%d Defeat[/color] (%d rounds) [color=#cc88ff]HEADLESS[/color]" % [stats.get("battles_won", 0), rounds]
+		_autogrind_battle_summaries.append_array(boss_intro)
 		_autogrind_battle_summaries.append(summary_text)
+		_autogrind_battle_summaries.append_array(last_words)
+		while _autogrind_battle_summaries.size() > 50:
+			_autogrind_battle_summaries.remove_at(0)
 		if _autogrind_battle_summaries.size() > 50:
 			_autogrind_battle_summaries.remove_at(0)
 
@@ -7486,10 +7540,33 @@ func _start_autogrind_battle(enemy_data: Array) -> void:
 	# Replay recent battle summaries into the new console
 	for summary_line in _autogrind_battle_summaries:
 		battle_scene.autogrind_console_log(summary_line)
+	for line in meta_boss_intro_lines(enemy_data):
+		battle_scene.autogrind_console_log(line)
 
 	# Show current stats block
 	if _autogrind_controller and is_instance_valid(_autogrind_controller):
 		battle_scene.update_autogrind_console_stats(_autogrind_controller.get_grind_stats())
+
+## A meta-boss speaks its intro into the console feed: an unattended grind never opens a panel that waits for a press.
+static func meta_boss_intro_lines(enemy_data: Array) -> Array:
+	return _meta_boss_lines(enemy_data, "intro")
+
+
+## A beaten meta-boss's `defeat` lines, for the console feed after its Victory row.
+static func meta_boss_defeat_lines(enemy_data: Array) -> Array:
+	return _meta_boss_lines(enemy_data, "defeat")
+
+
+static func _meta_boss_lines(enemy_data: Array, key: String) -> Array:
+	var out: Array = []
+	for d in enemy_data:
+		if not (d is Dictionary) or not (bool(d.get("is_meta_boss", false)) or bool(d.get("is_collapse_boss", false))):
+			continue
+		var dlg: Variant = d.get("dialogue", {})
+		for l in ((dlg as Dictionary).get(key, []) if dlg is Dictionary else []):
+			out.append("[color=#ff88ff]%s:[/color] %s" % [str(d.get("name", "?")), str(l)])
+	return out
+
 
 func _on_autogrind_battle_ended(victory: bool) -> void:
 	"""Handle battle end during autogrind"""
@@ -7559,6 +7636,8 @@ func _on_autogrind_battle_ended(victory: bool) -> void:
 
 	# Per-character session EXP is recorded where it is paid, so the bar matches each wallet.
 
+	## on_battle_ended clears the meta-boss data, so its last words are read first.
+	var last_words: Array = meta_boss_defeat_lines([_autogrind_controller.get_current_meta_boss_data()]) if victory and _autogrind_controller and is_instance_valid(_autogrind_controller) else []
 	# Forward to controller
 	if _autogrind_controller and is_instance_valid(_autogrind_controller):
 		_autogrind_controller.on_battle_ended(victory, exp_gained, items_gained)
@@ -7579,6 +7658,10 @@ func _on_autogrind_battle_ended(victory: bool) -> void:
 			summary_text = "[color=#ff4444]#%d Defeat[/color] (%d rounds)" % [stats.get("battles_won", 0), rounds]
 		_autogrind_battle_summaries.append(summary_text)
 		if _autogrind_battle_summaries.size() > 50:
+			_autogrind_battle_summaries.remove_at(0)
+		for line in last_words:
+			_autogrind_battle_summaries.append(line)
+		while _autogrind_battle_summaries.size() > 50:
 			_autogrind_battle_summaries.remove_at(0)
 
 		# Check for new injuries and warn

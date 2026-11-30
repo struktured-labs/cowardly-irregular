@@ -1816,6 +1816,7 @@
     "spectrum_ratio": 5.801282
   },
   "adaptive_slime": {
+    "dialogue": {"intro": ["Oh. It's you again. And again. And again.", "I've been watching your rules. Top to bottom. First match wins."], "defeat": ["Fine. I'll adapt to losing.", "...Same time next session?"], "player_wiped": ["See? You never change a rule. I always will."]},
     "id": "adaptive_slime",
     "name": "Adaptive Slime",
     "description": "A slime that evolved from autogrind exposure. Learns from your tactics.",
@@ -1915,9 +1916,23 @@
     "counter_abilities": [
       "counter"
     ],
-    "spectrum_ratio": 3.185714
+    "spectrum_ratio": 3.185714,
+    "dialogue": {
+      "intro": [
+        "Meta Knight: A random encounter. Me. Do you know how many rolls it took to land on me?",
+        "Meta Knight: Neither do I. I'm not allowed to see the table."
+      ],
+      "low_hp": [
+        "Meta Knight: Below a quarter. I can see my own HP bar, you know. It is not a comfort."
+      ],
+      "defeat": [
+        "Meta Knight: Fine. Take the EXP. I'll be back in the pool before you've saved.",
+        "*The knight bows to somewhere just past the screen, and is gone.*"
+      ]
+    }
   },
   "permadeath_reaper": {
+    "dialogue": {"intro": ["You put a life on the table. I'm only here to collect what you offered."], "defeat": ["Keep it, then. This time.", "The stake stays on the table. I can wait."], "player_wiped": ["You staked it. I only kept the bet."]},
     "id": "permadeath_reaper",
     "name": "Permadeath Reaper",
     "description": "Appears during high-risk autogrind with permadeath staking. One mistake = permanent loss.",
@@ -3232,6 +3247,9 @@
         "*The air shimmers where something should be*",
         "*It's not invisible. It's ABSENT.*",
         "Hero: How do you fight something that isn't there?"
+      ],
+      "low_hp": [
+        "*For a moment it is almost there: an outline, a name on the tip of the world's tongue. Then not.*"
       ]
     },
     "spectrum_ratio": 5.794722
@@ -3289,6 +3307,9 @@
         "*It keeps changing. 42. 'hello'. NaN. true. undefined.*",
         "Hero: What... what ARE you?",
         "Forgotten Variable: I used to be important. I think."
+      ],
+      "low_hp": [
+        "Forgotten Variable: Wait. Wait. I was a counter. I was counting something. What was I counting?"
       ]
     },
     "spectrum_ratio": 5.874054
@@ -3355,6 +3376,9 @@
         "*Inside it: the symbol {} *",
         "Hero: It's empty.",
         "Empty Set: That's the point."
+      ],
+      "low_hp": [
+        "Empty Set: You're taking things out of me. There was nothing in me. How are you doing that?"
       ]
     },
     "spectrum_ratio": 5.719474
@@ -5225,7 +5249,7 @@
     },
     "dialogue": {
       "intro": [
-        "*A skeleton in polished plate steps forward, bows once, and raises his sword.*",
+        "*A skeleton in polished plate steps forward, bows once, and raises its blade.*",
         "Skeleton Knight: I offer you a proper duel. Blade to blade.",
         "Skeleton Knight: I shall not strike while you defend. Nor shall you strike while I raise my shield.",
         "Skeleton Knight: This is how it is done."
@@ -5931,6 +5955,9 @@
     "id": "the_operator",
     "name": "The Operator",
     "dialogue": {
+      "intro": [
+        "The Operator: 'You automated everything. So did I. I automated you. Shall we see whose script finishes first?'"
+      ],
       "low_hp": [
         "The Operator: 'Variance. In MY run. Somebody logged a manual input.'"
       ]
@@ -5994,6 +6021,9 @@
     "id": "the_examiner",
     "name": "The Examiner",
     "dialogue": {
+      "intro": [
+        "The Examiner: 'Sit. Turn the paper over when you are ready. There is no time limit. There is only the mark.'"
+      ],
       "low_hp": [
         "The Examiner: 'Five minutes remaining. I find I am the one checking the clock.'"
       ]
@@ -6059,6 +6089,9 @@
     "id": "the_margin",
     "name": "The Margin",
     "dialogue": {
+      "intro": [
+        "The Margin: 'One hit, and everything left over is me. Go on. Show me how little remains.'"
+      ],
       "low_hp": [
         "The Margin: 'You're rounding me down. Nobody rounds me down.'"
       ]

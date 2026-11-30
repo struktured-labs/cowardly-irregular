@@ -54,6 +54,9 @@ var _status_flash_token: int = 0
 var _grid_container: Control
 var _cursor: Control
 var _profile_label: Label
+var _top_band_h: float = GRID_BASE_POS.y  # where the grid starts: below the status line, which steps below a grown pill
+var _bottom_band_extra: float = 0.0  # how far the key legend grew UP past its 1.0 band; the grid ends that much higher
+var _profile_pill: ColorRect = null  # the profile indicator's backing; sized to its label by _lay_out_top
 var _details_panel: Control
 var _keyboard: Control = null
 var _reset_confirm: Control = null
@@ -192,7 +195,7 @@ func _build_ui() -> void:
 	var profile_name = AutogrindSystem.get_active_autogrind_profile_name()
 	_title_label.text = "AUTOGRIND - %s" % profile_name
 	_title_label.position = Vector2(16, 8)
-	_title_label.add_theme_font_size_override("font_size", _fit_px(_title_label.text, 14, Vector2(size.x - 200 - 16 - 8, 40)))
+	_title_label.add_theme_font_size_override("font_size", TextScale.scaled(14))  # never shrunk; _lay_out_top drops the name instead
 	_title_label.add_theme_color_override("font_color", style.text)
 	add_child(_title_label)
 
@@ -208,15 +211,16 @@ func _build_ui() -> void:
 	_status_label.position = Vector2(GRID_BASE_POS.x, 28)
 	_status_label.size = Vector2(size.x - GRID_BASE_POS.x - 16, 22)
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_status_label.add_theme_font_size_override("font_size", _fit_px(STATUS_LONGEST_TEXT, 12, _status_label.size))
+	_status_label.add_theme_font_size_override("font_size", TextScale.scaled(12))  # never shrunk; the Label grows to its line and _lay_out_top moves the grid down
 	_status_label.add_theme_color_override("font_color", style.highlight_text)
 	_status_label.text = STATUS_DEFAULT_TEXT
 	add_child(_status_label)
+	_lay_out_top()
 
 	# Grid container (shifted right for details panel)
 	_grid_container = Control.new()
-	_grid_container.position = GRID_BASE_POS
-	_grid_container.size = Vector2(size.x - 146, size.y - 100)
+	_grid_container.position = Vector2(GRID_BASE_POS.x, _top_band_h)
+	_grid_container.size = Vector2(size.x - 146, size.y - 100 - (_top_band_h - GRID_BASE_POS.y))
 	# Without this the rows past the viewport were still DRAWN — over the footer and off the
 	# bottom of the screen — because nothing clipped and nothing scrolled.
 	_grid_container.clip_contents = true
@@ -230,8 +234,7 @@ func _build_ui() -> void:
 	# Button legend
 	var legend_bg = ColorRect.new()
 	legend_bg.color = Color(0.0, 0.0, 0.0, 0.5)
-	legend_bg.position = Vector2(8, size.y - 48)
-	legend_bg.size = Vector2(size.x - 16, 44)
+	## Placed after both lines are measured, below.
 	add_child(legend_bg)
 
 	var help1 = Label.new()
@@ -260,8 +263,7 @@ func _build_ui() -> void:
 		InputProfileManager.hint_for_action("battle_defer"),
 		InputProfileManager.hint_for_action("battle_advance"),
 	]
-	help1.position = Vector2(16, size.y - 44)
-	help1.add_theme_font_size_override("font_size", _fit_px(help1.text, 10, Vector2(size.x - 32, 16)))
+	help1.add_theme_font_size_override("font_size", TextScale.scaled(10))
 	help1.add_theme_color_override("font_color", style.text.darkened(0.2))
 	add_child(help1)
 
@@ -271,10 +273,20 @@ func _build_ui() -> void:
 	## GOES with no pad rather than borrowing someone else's key. help1 already names Esc for Back,
 	## and ui_cancel's arm is what saves here (it calls _save_rules), so no way to save is lost.
 	help2.text = "C:Cycle  -/= or RStick:Adjust  Tab:Toggle  Sh+Tab:Profile  Sh+D:Defaults  K:Compose%s" % _pad_only_token("ui_menu", "Save")
-	help2.position = Vector2(16, size.y - 28)
-	help2.add_theme_font_size_override("font_size", _fit_px(help2.text, 10, Vector2(size.x - 32, 16)))
+	help2.add_theme_font_size_override("font_size", TextScale.scaled(10))
 	help2.add_theme_color_override("font_color", style.text.darkened(0.2))
 	add_child(help2)
+
+	## Each line keeps its Text Size and wraps at the band; rows stack up from the 1.0 margin and the band and grid make room.
+	var row2: float = maxf(16.0, _wrap_in(help2, size.x - 32))
+	var row1: float = maxf(16.0, _wrap_in(help1, size.x - 32))
+	help2.position = Vector2(16, size.y - 12 - row2)
+	help1.position = Vector2(16, help2.position.y - row1)
+	legend_bg.position = Vector2(8, help1.position.y - 4)
+	legend_bg.size = Vector2(size.x - 16, size.y - 4 - legend_bg.position.y)
+	_bottom_band_extra = maxf(0.0, (size.y - 48.0) - legend_bg.position.y)
+	if _grid_container and is_instance_valid(_grid_container):
+		_grid_container.size.y = size.y - 100 - (_top_band_h - GRID_BASE_POS.y) - _bottom_band_extra
 
 
 func _build_profile_panel() -> void:
@@ -284,6 +296,7 @@ func _build_profile_panel() -> void:
 	panel.position = Vector2(size.x - 200, 4)
 	panel.size = Vector2(190, 22)
 	add_child(panel)
+	_profile_pill = panel
 
 	var profile_idx = AutogrindSystem.get_active_autogrind_profile_index()
 	var profiles = AutogrindSystem.get_autogrind_profiles()
@@ -294,7 +307,7 @@ func _build_profile_panel() -> void:
 	_profile_label = Label.new()
 	_profile_label.text = "◀ %d/%d: %s ▶" % [profile_idx + 1, profiles.size(), profile_name]
 	_profile_label.position = Vector2(size.x - 195, 6)
-	_profile_label.add_theme_font_size_override("font_size", _fit_px(_profile_label.text, 11, Vector2(185, 20)))
+	_profile_label.add_theme_font_size_override("font_size", TextScale.scaled(11))  # never shrunk; the pill grows (_lay_out_top)
 	_profile_label.add_theme_color_override("font_color", Color.YELLOW)
 	add_child(_profile_label)
 
@@ -375,6 +388,57 @@ func _update_profile_indicator() -> void:
 		profile_name = profiles[profile_idx].get("name", "Default")
 
 	_profile_label.text = "◀ %d/%d: %s ▶" % [profile_idx + 1, profiles.size(), profile_name]
+	_lay_out_top()
+
+
+## The top band: text grows, never shrinks (it used to be _fit_px'd down to fit fixed boxes). The profile pill keeps
+## its old 190 x 22 while its name fits, else grows LEFT and DOWN to hold the label; the status line steps below it.
+## The title reads "AUTOGRIND - <name>" when that fits left of the pill, else "AUTOGRIND" (the pill shows the name).
+## Measured in the tree after the text is set.
+## The 1.0 px of the title and status line, the sizes the top band was laid out for.
+const TOP_TITLE_PX := 14
+const TOP_STATUS_PX := 12
+
+
+## How much taller a label's line is now than at `base_px` (0 at Text Size 1.0).
+func _line_growth(l: Label, base_px: int) -> float:
+	var f: Font = l.get_theme_font("font")
+	if f == null:
+		return 0.0
+	return maxf(0.0, f.get_height(l.get_theme_font_size("font_size")) - f.get_height(base_px))
+
+
+func _lay_out_top() -> void:
+	if _profile_pill == null or _profile_label == null or not _profile_label.is_inside_tree():
+		return
+	_profile_label.update_minimum_size()
+	_profile_label.reset_size()
+	var m: Vector2 = _profile_label.get_minimum_size()
+	var w: float = maxf(190.0, m.x + 10.0)
+	_profile_pill.position = Vector2(size.x - 10.0 - w, 4.0)
+	_profile_pill.size = Vector2(w, maxf(22.0, m.y + 4.0))
+	_profile_label.position = Vector2(_profile_pill.position.x + 5.0, 6.0)
+	if _title_label and is_instance_valid(_title_label):
+		var full: String = "AUTOGRIND - %s" % AutogrindSystem.get_active_autogrind_profile_name()
+		var fnt: Font = _title_label.get_theme_font("font")
+		var px: int = _title_label.get_theme_font_size("font_size")
+		var room: float = _profile_pill.position.x - 8.0 - _title_label.position.x
+		_title_label.text = full if fnt == null or fnt.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= room else "AUTOGRIND"
+		_title_label.update_minimum_size()
+		_title_label.reset_size()
+	if _status_label and is_instance_valid(_status_label):
+		## Each step moves by GROWTH over the 1.0 layout (a line's extra height at the Text Size), so 1.0 is unchanged.
+		var below: float = maxf(28.0, _profile_pill.position.y + _profile_pill.size.y + 2.0)
+		## autogrind 27592: at 2.0 the title (28 px at y 8) reaches past x 130 and down over the status line's start.
+		if _title_label and is_instance_valid(_title_label) and _title_label.position.x + _title_label.get_minimum_size().x > _status_label.position.x:
+			below = maxf(below, 28.0 + _line_growth(_title_label, TOP_TITLE_PX))
+		_status_label.position.y = below
+		## The grid starts below the status line, by the same gap as at 1.0 (status at 28, grid at 50), so a grown pill
+		## never pushes the status line into row 0; _update_scroll_offset reads _top_band_h too.
+		_top_band_h = maxf(GRID_BASE_POS.y, GRID_BASE_POS.y + (below - 28.0) + _line_growth(_status_label, TOP_STATUS_PX))
+		if _grid_container and is_instance_valid(_grid_container):
+			_grid_container.position.y = _top_band_h - _scroll_offset
+			_grid_container.size.y = size.y - 100 - (_top_band_h - GRID_BASE_POS.y) - _bottom_band_extra
 
 
 ## ═══════════════════════════════════════════════════════════════════════
@@ -843,6 +907,31 @@ func _row_stride() -> int:
 	return _cell_h() + ROW_SPACING
 
 
+## The widest of a label's authored lines at its own px, measured from its font.
+func _widest_line(l: Label) -> float:
+	var f: Font = l.get_theme_font("font")
+	var px: int = l.get_theme_font_size("font_size")
+	var w := 0.0
+	for line in l.text.split("\n"):
+		w = maxf(w, f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+	return w
+
+
+## Wraps a label at `width` and returns its drawn height, measured from its font at that width (the Label's own line
+## count is stale until it is shaped, so it cannot be read in the frame the text is set).
+func _wrap_in(l: Label, width: float) -> float:
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var f: Font = l.get_theme_font("font")
+	var px: int = l.get_theme_font_size("font_size")
+	var line: float = f.get_height(px)
+	var lines: int = maxi(1, roundi(f.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, width, px, -1,
+		TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE).y / line))
+	var h: float = line * lines + float(l.get_theme_constant("line_spacing")) * (lines - 1)
+	l.size = Vector2(width, h)
+	l.update_minimum_size()
+	return h
+
+
 ## A short label in a fixed box: the Text Size px, capped where it still fits; never below its authored px.
 func _fit_px(text: String, base: int, box: Vector2) -> int:
 	var px: int = TextScale.scaled(base)
@@ -866,7 +955,7 @@ func _update_scroll_offset() -> void:
 		_scroll_offset = cursor_y + _cell_h() - view_h
 	# Never past the top: a negative offset would push row 0 down off its anchor.
 	_scroll_offset = maxf(0.0, _scroll_offset)
-	_grid_container.position.y = GRID_BASE_POS.y - _scroll_offset
+	_grid_container.position.y = _top_band_h - _scroll_offset
 
 
 func _update_cursor() -> void:
@@ -1044,13 +1133,17 @@ func _get_current_action_index() -> int:
 ## One owner for a row step, so the press path and the hold path cannot drift apart.
 ## CLAMPED, not wrapped — matching what the arms did before, and what a long rule list wants.
 func _nav_step_row(step: int) -> void:
+	var cursor_row_was: int = cursor_row
 	if step < 0:
 		cursor_row = maxi(0, cursor_row - 1)
 	else:
 		cursor_row = clampi(cursor_row + 1, 0, maxi(0, rules.size() - 1))
 	cursor_col = mini(cursor_col, _get_max_col_for_row(cursor_row))
 	_update_cursor()
-	SoundManager.play_ui("menu_move")
+	if cursor_row != cursor_row_was:
+		SoundManager.play_ui("menu_move")
+	else:
+		SoundManager.play_ui("menu_error")
 
 
 ## ⛔ MenuRepeat POLLS Input, so it inherits NONE of _input's early returns. Every refusal below is
@@ -1109,18 +1202,24 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 
-	# Reset confirmation takes priority over everything below it
+	# Reset confirmation takes priority over everything below it; Confirm/Back by action, so keyboard X/Z and a pad answer it too
 	if _reset_confirm and is_instance_valid(_reset_confirm):
-		if event is InputEventKey and event.pressed:
-			if event.keycode == KEY_ENTER:
-				_do_reset_to_defaults()
-			elif event.keycode == KEY_ESCAPE:
-				_dismiss_reset_confirm()
-				SoundManager.play_ui("menu_cancel")
+		if event.is_action_pressed("ui_accept") and not event.is_echo():
+			_do_reset_to_defaults()
+		elif event.is_action_pressed("ui_cancel") and not event.is_echo():
+			_dismiss_reset_confirm()
+			SoundManager.play_ui("menu_cancel")
+		if event.is_pressed():
 			get_viewport().set_input_as_handled()
 		return
 
 	if is_editing:
+		return
+
+	## The wheel steps one rule row through the same owner as Up/Down; a long rule list ignored it.
+	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		_nav_step_row(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+		get_viewport().set_input_as_handled()
 		return
 
 	# D-Pad navigation - check echo to prevent rapid-fire when holding keys
@@ -1133,15 +1232,17 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 	elif nav == "ui_left":
+		var cursor_col_was: int = cursor_col
 		cursor_col = max(0, cursor_col - 1)
 		_update_cursor()
-		SoundManager.play_ui("menu_move")
+		MenuPaging.play_step_cue(cursor_col_was, cursor_col)
 		get_viewport().set_input_as_handled()
 
 	elif nav == "ui_right":
+		var cursor_col_was: int = cursor_col
 		cursor_col = min(_get_max_col_for_row(cursor_row), cursor_col + 1)
 		_update_cursor()
-		SoundManager.play_ui("menu_move")
+		MenuPaging.play_step_cue(cursor_col_was, cursor_col)
 		get_viewport().set_input_as_handled()
 
 	# A button - Edit cell
@@ -1169,8 +1270,12 @@ func _input(event: InputEvent) -> void:
 
 	# L trigger - Add AND condition
 	elif event.is_action_pressed("battle_defer"):
-		if _is_on_condition_cell():
+		## A condition or the empty "+" slot beside them: the condition side, the same notion R refuses on.
+		if cursor_col < _get_condition_slots_for_row(cursor_row):
 			_add_and_condition()
+		else:
+			SoundManager.play_ui("menu_error")
+			_flash_status("Put the cursor on a condition to add another.")
 		get_viewport().set_input_as_handled()
 
 	# Shift+R must precede battle_advance: that action binds R, and Godot matches an action even
@@ -1227,20 +1332,16 @@ func _input(event: InputEvent) -> void:
 	# -/= - Adjust values (W/S until Advance moved to W — the editor reads Advance as Add Action)
 	elif event is InputEventKey and event.pressed and event.keycode in [KEY_EQUAL, KEY_PLUS, KEY_KP_ADD]:
 		if _is_on_condition_cell():
-			_adjust_condition_value(1)
-			SoundManager.play_ui("menu_move")
+			_dial_condition(1)
 		elif _is_on_action_cell():
 			_cycle_action_profile(1)
-			SoundManager.play_ui("menu_move")
 		get_viewport().set_input_as_handled()
 
 	elif event is InputEventKey and event.pressed and event.keycode in [KEY_MINUS, KEY_KP_SUBTRACT]:
 		if _is_on_condition_cell():
-			_adjust_condition_value(-1)
-			SoundManager.play_ui("menu_move")
+			_dial_condition(-1)
 		elif _is_on_action_cell():
 			_cycle_action_profile(-1)
-			SoundManager.play_ui("menu_move")
 		get_viewport().set_input_as_handled()
 
 	# Start/Escape/Enter - Save and exit
@@ -1269,8 +1370,8 @@ func _edit_current_cell() -> void:
 		var rule = rules[cursor_row] if cursor_row >= 0 and cursor_row < rules.size() else {}
 		var conditions = rule.get("conditions", [])
 		if cursor_col == conditions.size() and conditions.size() < MAX_CONDITIONS:
-			_add_and_condition()
-			SoundManager.play_ui("menu_select")
+			if _add_and_condition():
+				SoundManager.play_ui("menu_select")
 		return
 
 	var cell_type = cell.get_meta("cell_type")
@@ -1282,7 +1383,8 @@ func _edit_current_cell() -> void:
 	elif cell_type == "empty_action":
 		_add_action()
 	elif cell_type == "empty_condition":
-		_add_and_condition()
+		if not _add_and_condition():
+			return
 	elif cell_type == "row_insert":
 		_insert_row_after(cursor_row)
 
@@ -1346,9 +1448,11 @@ func _cycle_condition_operator() -> void:
 		return
 
 	var cond = conditions[cursor_col]
-	if cond.get("type", "always") == "always":
+	## member_status compares a name, never an op, and every NULLARY type reads none: cycling one wrote an op nothing reads and clicked as a change.
+	var t := str(cond.get("type", "always"))
+	if AutogrindSystem.NULLARY_CONDITIONS.has(t) or AutogrindSystem.NAMED_VALUE_CONDITIONS.has(t):
 		SoundManager.play_ui("menu_error")
-		_flash_status("\"Always\" has no operator to cycle.")
+		_flash_status(AutobattleGridEditor.OPERATOR_REFUSAL)
 		return
 
 	var operators = ["<", "<=", "==", ">=", ">", "!="]
@@ -1380,11 +1484,9 @@ func _handle_value_stick(event: InputEventJoypadMotion) -> bool:
 	_value_stick_latched = true
 	var delta: int = 1 if event.axis_value > 0.0 else -1
 	if _is_on_condition_cell():
-		_adjust_condition_value(delta)
-		SoundManager.play_ui("menu_move")
+		_dial_condition(delta)
 	elif _is_on_action_cell():
 		_cycle_action_profile(delta)
-		SoundManager.play_ui("menu_move")
 	return true
 
 
@@ -1453,6 +1555,23 @@ func _adjust_condition_value(delta: int) -> void:
 	_refresh_grid()
 
 
+## A dial press heard as menu_move only when the condition changed; otherwise menu_error and the reason.
+func _dial_condition(delta: int) -> bool:
+	var conditions: Array = rules[cursor_row].get("conditions", []) if cursor_row >= 0 and cursor_row < rules.size() else []
+	if cursor_col < 0 or cursor_col >= conditions.size() or not (conditions[cursor_col] is Dictionary):
+		return false
+	var cond: Dictionary = conditions[cursor_col]
+	var before: Dictionary = cond.duplicate(true)
+	_adjust_condition_value(delta)
+	if cond != before:
+		SoundManager.play_ui("menu_move")
+		return true
+	var why := AutobattleGridEditor.dial_refusal(AutogrindSystem.NULLARY_CONDITIONS.has(str(cond.get("type", ""))))
+	SoundManager.play_ui("menu_error")
+	_flash_status(why)
+	return false
+
+
 func _cycle_action_type() -> void:
 	"""Cycle action type: switch_profile <-> stop_grinding (A button)"""
 	var rule = rules[cursor_row]
@@ -1503,6 +1622,7 @@ func _cycle_action_character() -> void:
 
 	var action = actions[action_idx]
 	if action.get("type") != "switch_profile":
+		_refuse_action_cycle(character_refusal(action))
 		return
 
 	var char_id = action.get("character_id", "hero")
@@ -1516,21 +1636,24 @@ func _cycle_action_character() -> void:
 	_refresh_grid()
 
 
-func _cycle_action_profile(direction: int) -> void:
+## The verb owns its sound: menu_move when the profile changed, menu_error and the reason when nothing could.
+func _cycle_action_profile(direction: int) -> bool:
 	"""Cycle the profile index on an action cell (-/= keys)"""
 	var rule = rules[cursor_row]
 	var actions = rule.get("actions", [])
 	var action_idx = _get_current_action_index()
 	if action_idx < 0 or action_idx >= actions.size():
-		return
+		return false
 
 	var action = actions[action_idx]
 	if action.get("type") != "switch_profile":
-		return
+		return _refuse_action_cycle(profile_refusal(action))
 
 	var char_id = action.get("character_id", "hero")
 	var profile_idx = action.get("profile_index", 0)
 	var char_profiles = AutobattleSystem.get_character_profiles(char_id)
+	if char_profiles.size() <= 1:
+		return _refuse_action_cycle(one_profile_refusal(str(char_id)))
 
 	profile_idx = (profile_idx + direction) % max(char_profiles.size(), 1)
 	if profile_idx < 0:
@@ -1538,29 +1661,57 @@ func _cycle_action_profile(direction: int) -> void:
 
 	action["profile_index"] = profile_idx
 	_refresh_grid()
+	SoundManager.play_ui("menu_move")
+	return true
 
+
+## The action as the grid shows it, on one line: "Use Potions", "Stop Grinding".
+static func action_words(action: Dictionary) -> String:
+	var words := AutogrindSystem.describe_action(action).replace("\n", " ")
+	return words.capitalize() if words == words.to_upper() else words
+
+
+static func profile_refusal(action: Dictionary) -> String:
+	return "%s has no profile to change." % action_words(action)
+
+
+static func character_refusal(action: Dictionary) -> String:
+	return "%s has no character to change." % action_words(action)
+
+
+static func one_profile_refusal(char_id: String) -> String:
+	var who := "The whole party" if char_id == AutogrindSystem.ALL_PARTY else AutogrindSystem.member_display_name(char_id)
+	return "%s has only one profile." % who
+
+
+## An action-cell press that cannot change anything: heard as menu_error and explained in the status line.
+func _refuse_action_cycle(why: String) -> bool:
+	SoundManager.play_ui("menu_error")
+	_flash_status(why)
+	return false
 
 ## ═══════════════════════════════════════════════════════════════════════
 ## STRUCTURAL EDITS
 ## ═══════════════════════════════════════════════════════════════════════
 
-func _add_and_condition() -> void:
+## True when a condition was added; a refusal (ALWAYS row, or full) was silent and is now heard and explained.
+func _add_and_condition() -> bool:
 	"""Add an AND condition to current row"""
 	if cursor_row < 0 or cursor_row >= rules.size():
-		return
+		return false
 	var rule = rules[cursor_row]
 	var conditions = rule.get("conditions", [])
-
-	for cond in conditions:
-		if cond.get("type", "") == "always":
-			return
-
-	if conditions.size() < MAX_CONDITIONS:
-		conditions.append({"type": "party_hp_avg", "op": "<", "value": 50})
-		rule["conditions"] = conditions
-		cursor_col = conditions.size() - 1
-		_refresh_grid()
-		SoundManager.play_ui("menu_expand")
+	var why := AutobattleGridEditor.and_condition_refusal(conditions, MAX_CONDITIONS)
+	if why != "":
+		SoundManager.play_ui("menu_error")
+		_flash_status(why)
+		return false
+	conditions.append({"type": "party_hp_avg", "op": "<", "value": 50})
+	rule["conditions"] = conditions
+	cursor_col = conditions.size() - 1
+	_refresh_grid()
+	SoundManager.play_ui("menu_expand")
+	return true
 
 
 func _add_action() -> void:
@@ -1583,6 +1734,7 @@ func _add_action() -> void:
 
 	if cursor_col < condition_slots:
 		SoundManager.play_ui("menu_error")
+		_flash_status("Put the cursor on the action side to add an action.")
 		return
 
 	if actions.size() > 0 and actions[-1].get("type") == "stop_grinding":
@@ -1637,6 +1789,11 @@ func _toggle_row_enabled() -> void:
 	_refresh_grid()
 
 
+## The same words the autobattle editor says for the same refusals (cowir-sfx 29185).
+const NOTHING_TO_DELETE := "Nothing to delete here."
+const ONLY_RULE_KEEPS_ITS_CONDITION := "The only rule keeps its last condition. Change it instead."
+
+
 func _delete_current_cell() -> void:
 	"""Delete the current cell"""
 	if cursor_row < 0 or cursor_row >= rules.size():
@@ -1669,8 +1826,12 @@ func _delete_current_cell() -> void:
 			cursor_col = 0
 			_refresh_grid()
 			SoundManager.play_ui("menu_cancel")
+		else:
+			SoundManager.play_ui("menu_error")
+			_flash_status(ONLY_RULE_KEEPS_ITS_CONDITION)
 	elif cursor_col < condition_slots:
 		SoundManager.play_ui("menu_error")
+		_flash_status(NOTHING_TO_DELETE)
 	else:
 		var action_idx = cursor_col - condition_slots
 		if action_idx < actions.size():
@@ -1684,6 +1845,9 @@ func _delete_current_cell() -> void:
 			cursor_col = min(cursor_col, condition_slots + actions.size() - 1)
 			_refresh_grid()
 			SoundManager.play_ui("menu_cancel")
+		else:
+			SoundManager.play_ui("menu_error")
+			_flash_status(NOTHING_TO_DELETE)
 
 
 func _get_condition_slots_for_row(row_idx: int) -> int:
@@ -1778,6 +1942,26 @@ func _create_default_rule() -> Dictionary:
 ## RULE COMPOSER
 ## ═══════════════════════════════════════════════════════════════════════
 
+## Closing the composer without installing: the cancel and the reset prompt share it, so the drawn grid and `rules` cannot disagree after either.
+func _dismiss_composer() -> void:
+	if _rule_composer_overlay and is_instance_valid(_rule_composer_overlay):
+		_rule_composer_overlay.queue_free()
+	_rule_composer_overlay = null
+	## Cancelling performs no action, so nothing else would rebuild and the legend would stay
+	## stale for the rest of the session. The install path reloads on its own.
+	if rules.is_empty():
+		# The empty-profile splash opened the composer before any grid existed; cancelling must leave one to edit.
+		rules.append(_create_default_rule())
+		cursor_row = 0
+		cursor_col = 0
+		_pad_change_pending = false
+		_build_ui()
+		_refresh_grid()
+	elif _pad_change_pending:
+		_pad_change_pending = false
+		_build_ui()
+
+
 func _open_rule_composer_overlay() -> void:
 	"""Open the Rule Composer overlay for the party-level autogrind rules"""
 	if _rule_composer_overlay and is_instance_valid(_rule_composer_overlay):
@@ -1785,30 +1969,14 @@ func _open_rule_composer_overlay() -> void:
 	_rule_composer_overlay = _RuleComposerOverlayScene.instantiate()
 	add_child(_rule_composer_overlay)
 	_rule_composer_overlay.installed.connect(_on_composer_installed)
-	_rule_composer_overlay.cancelled.connect(func() -> void:
-		if _rule_composer_overlay and is_instance_valid(_rule_composer_overlay):
-			_rule_composer_overlay.queue_free()
-		_rule_composer_overlay = null
-		## Cancelling performs no action, so nothing else would rebuild and the legend would stay
-		## stale for the rest of the session. The install path reloads on its own.
-		if rules.is_empty():
-			# The empty-profile splash opened the composer before any grid existed; cancelling must leave one to edit.
-			rules.append(_create_default_rule())
-			cursor_row = 0
-			cursor_col = 0
-			_pad_change_pending = false
-			_build_ui()
-			_refresh_grid()
-		elif _pad_change_pending:
-			_pad_change_pending = false
-			_build_ui()
-	)
+	_rule_composer_overlay.cancelled.connect(_dismiss_composer)
 	_rule_composer_overlay.open("autogrind", "", rules.duplicate(true))
 	SoundManager.play_ui("menu_select")
 
 
 func _on_composer_installed(profile_index: int) -> void:
 	"""RuleComposerOverlay confirmed a composition -- reload the grid from the resulting profile"""
+	var full_title: String = _composed_title()
 	if _rule_composer_overlay and is_instance_valid(_rule_composer_overlay):
 		_rule_composer_overlay.queue_free()
 	_rule_composer_overlay = null
@@ -1822,7 +1990,16 @@ func _on_composer_installed(profile_index: int) -> void:
 	_build_ui()
 	_refresh_grid()
 	if _status_label and is_instance_valid(_status_label):
-		_status_label.text = "Composed autogrind rules installed"
+		_status_label.text = "Composed autogrind rules installed" + ((": \"%s\"" % full_title) if not full_title.is_empty() else "")
+
+
+## The composition's full title, read before the overlay is freed. A profile name is capped (PROFILE_NAME_MAX), so the
+## install line is where the player reads the whole title the composer gave it.
+func _composed_title() -> String:
+	if _rule_composer_overlay == null or not is_instance_valid(_rule_composer_overlay):
+		return ""
+	var comp = _rule_composer_overlay.get("_last_composition")
+	return str((comp as Dictionary).get("name", "")) if comp is Dictionary else ""
 
 
 func _show_empty_grid_splash() -> void:
@@ -1839,6 +2016,7 @@ func _cycle_profile() -> void:
 	var profiles = AutogrindSystem.get_autogrind_profiles()
 	if profiles.size() < 2:
 		SoundManager.play_ui("menu_error")
+		_flash_status("There is only one grind profile.")
 		return
 
 	_save_rules()
@@ -1864,6 +2042,9 @@ func _cycle_profile() -> void:
 func _show_reset_confirmation() -> void:
 	if _reset_confirm and is_instance_valid(_reset_confirm):
 		return
+	## Only setup's empty-profile splash can be up here (Shift+D cannot reach past an open composer), and its gate would swallow this prompt's input.
+	if _splash_shown and _rule_composer_overlay and is_instance_valid(_rule_composer_overlay):
+		_dismiss_composer()
 	_reset_confirm = Control.new()
 	_reset_confirm.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_reset_confirm)
@@ -1878,23 +2059,38 @@ func _show_reset_confirmation() -> void:
 		vp = Vector2(640, 480)
 	var box = ColorRect.new()
 	box.color = Color(0.12, 0.10, 0.14, 1.0)
-	box.size = Vector2(360, 130)
-	box.position = Vector2((vp.x - 360) / 2, (vp.y - 130) / 2)
 	_reset_confirm.add_child(box)
 
+	## Both lines keep the Text Size (text grows, wraps or scrolls; it never shrinks). The panel widens to its widest line
+	## (at 100% the first line is 400 px, which ran 60 px past the authored 360 px panel), capped at the screen; past
+	## that the lines wrap. The hint steps below the message and the panel grows to hold both. Authored floors: 360 wide,
+	## hint at +92, 130 tall. Heights come from the font at the wrap width, not the Label's line count, which is stale
+	## until the label is shaped.
 	var msg = Label.new()
 	msg.text = "Restore the shipped autogrind profiles?\nThis discards all three rule sets."
-	msg.position = Vector2(box.position.x + 20, box.position.y + 22)
-	msg.add_theme_font_size_override("font_size", _fit_px("Restore the shipped autogrind profiles?", 16, Vector2(320, 30)))
+	msg.add_theme_font_size_override("font_size", TextScale.scaled(16))
 	_reset_confirm.add_child(msg)
-
 	var hint = Label.new()
-	hint.text = "Enter: restore   Esc: cancel"
-	hint.position = Vector2(box.position.x + 20, box.position.y + 92)
-	hint.add_theme_font_size_override("font_size", _fit_px(hint.text, 12, Vector2(320, 30)))
+	hint.text = _reset_confirm_hint()
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(12))
 	_reset_confirm.add_child(hint)
 
+	var box_w: float = clampf(maxf(_widest_line(msg), _widest_line(hint)) + 40.0, 360.0, maxf(360.0, vp.x - 32.0))
+	var msg_h: float = _wrap_in(msg, box_w - 40.0)
+	var hint_h: float = _wrap_in(hint, box_w - 40.0)
+	var hint_y: float = maxf(92.0, 22.0 + msg_h + 8.0)
+	var box_h: float = maxf(130.0, hint_y + hint_h + 12.0)
+	box.size = Vector2(box_w, box_h)
+	box.position = Vector2((vp.x - box_w) / 2, maxf(8.0, (vp.y - box_h) / 2))
+	msg.position = Vector2(box.position.x + 20, box.position.y + 22)
+	hint.position = Vector2(box.position.x + 20, box.position.y + hint_y)
+
 	SoundManager.play_ui("menu_select")
+
+
+## The restore prompt's hint, naming the keys or buttons that answer it on this device.
+func _reset_confirm_hint() -> String:
+	return "%s: restore   %s: cancel" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
 
 
 func _dismiss_reset_confirm() -> void:
@@ -1926,7 +2122,7 @@ func _open_rename_profile() -> void:
 	_keyboard = VirtualKeyboardClass.new()
 	_keyboard.size = size
 	add_child(_keyboard)
-	_keyboard.setup("Rename Autogrind Profile", current_name, 20)
+	_keyboard.setup("Rename Autogrind Profile", current_name, AutogrindSystem.PROFILE_NAME_MAX)
 
 	_keyboard.text_submitted.connect(_on_profile_renamed)
 	_keyboard.cancelled.connect(_on_rename_cancelled)

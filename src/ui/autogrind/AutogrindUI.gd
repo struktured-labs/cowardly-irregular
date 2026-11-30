@@ -11,6 +11,8 @@ signal grind_stop_requested()
 signal tier_cycle_requested()
 
 ## Visual style (Win98 danger theme)
+## Saved custom presets: every one is listed as [4]..[9] and loads by that key and by a ring row.
+const MAX_CUSTOM_PRESETS := 6
 const BG_COLOR = Color(0.03, 0.03, 0.08, 0.95)
 const PANEL_COLOR = Color(0.08, 0.08, 0.12)
 const BORDER_BRIGHT = Color(0.5, 0.4, 0.6)
@@ -167,6 +169,8 @@ var _region_name: String = "Current Region"
 
 ## Rules (grid data)
 var rules: Array = []  # Array of {conditions: [], actions: [], enabled: bool}
+## Set by _load_rules: a console that never loaded its grid must not write that grid over a saved profile.
+var _rules_loaded: bool = false
 
 ## Grid navigation
 var cursor_row: int = 0
@@ -282,6 +286,7 @@ func setup(party: Array, region_name: String = "") -> void:
 
 func _load_rules() -> void:
 	"""Load autogrind rules from AutogrindSystem (active profile)"""
+	_rules_loaded = true
 	var system_rules = AutogrindSystem.get_autogrind_rules()
 	if system_rules.size() > 0:
 		rules = system_rules.duplicate(true)
@@ -1681,16 +1686,8 @@ func _input(event: InputEvent) -> void:
 		_save_current_as_preset()
 		get_viewport().set_input_as_handled()
 
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_4 and not event.is_echo():
-		_apply_custom_preset(0)
-		get_viewport().set_input_as_handled()
-
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_5 and not event.is_echo():
-		_apply_custom_preset(1)
-		get_viewport().set_input_as_handled()
-
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_6 and not event.is_echo():
-		_apply_custom_preset(2)
+	elif event is InputEventKey and event.pressed and not event.is_echo() and _custom_slot_for_key(event.keycode) >= 0:
+		_apply_custom_preset(_custom_slot_for_key(event.keycode))
 		get_viewport().set_input_as_handled()
 
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_D and not event.is_echo():
@@ -1757,20 +1754,45 @@ func _options_ring_spec() -> Dictionary:
 			{"id": "save_preset", "label": "Save as Preset          (S)"},
 			{"id": "delete_preset", "label": "Delete Last Preset      (D)"},
 			{"id": "resume", "label": "Resume Saved Grind      (R)"},
-			{"id": "custom_1", "label": "Custom Slot 1           (4)"},
-			{"id": "custom_2", "label": "Custom Slot 2           (5)"},
-			{"id": "custom_3", "label": "Custom Slot 3           (6)"},
+		] + _custom_slot_rows() + [
 			{"id": "export", "label": "Export to File          (E)"},
 			{"id": "import", "label": "Import from File        (I)"},
 			{"id": "copy_code", "label": "Copy Share Code   (Shift+E)"},
 			{"id": "paste_code", "label": "Paste Share Code  (Shift+I)"},
+			{"id": "next_profile", "label": "Switch Profile: %s" % AutogrindSystem.get_active_autogrind_profile_name()},
+			{"id": "restore_defaults", "label": "Restore Shipped Profiles"},
 		],
 	}
+
+
+## Slots 1-3 always (an empty one says so), plus a row for every further slot that holds a preset.
+## The saved slot a number key loads ([4]..[9]), or -1; each key is spelled out so the binding guards can read it.
+func _custom_slot_for_key(keycode: int) -> int:
+	if keycode == KEY_4: return 0
+	if keycode == KEY_5: return 1
+	if keycode == KEY_6: return 2
+	if keycode == KEY_7: return 3
+	if keycode == KEY_8: return 4
+	if keycode == KEY_9: return 5
+	return -1
+
+
+func _custom_slot_rows() -> Array:
+	var out: Array = []
+	for i in range(clampi(_custom_presets.size(), 3, MAX_CUSTOM_PRESETS)):
+		out.append({"id": "custom_%d" % (i + 1), "label": "Custom Slot %d           (%d)" % [i + 1, i + 4]})
+	return out
 
 
 ## Every arm calls the SAME handler its key binding calls — the pad gains a route, not a behaviour.
 func _commit_autogrind_option(chosen_id: String) -> void:
 	match chosen_id:
+		"custom_1": _apply_custom_preset(0)
+		"custom_2": _apply_custom_preset(1)
+		"custom_3": _apply_custom_preset(2)
+		"custom_4": _apply_custom_preset(3)
+		"custom_5": _apply_custom_preset(4)
+		"custom_6": _apply_custom_preset(5)
 		"safety_hp":
 			_cycle_safety("hp")
 		"safety_battles":
@@ -1807,12 +1829,6 @@ func _commit_autogrind_option(chosen_id: String) -> void:
 			_delete_last_custom_preset()
 		"resume":
 			_request_resume()
-		"custom_1":
-			_apply_custom_preset(0)
-		"custom_2":
-			_apply_custom_preset(1)
-		"custom_3":
-			_apply_custom_preset(2)
 		"export":
 			_export_scripts()
 		"import":
@@ -1821,6 +1837,10 @@ func _commit_autogrind_option(chosen_id: String) -> void:
 			_copy_rules_share_code()
 		"paste_code":
 			_paste_rules_share_code()
+		"next_profile":
+			_switch_to_next_profile()
+		"restore_defaults":
+			_restore_shipped_profiles()
 
 
 ## The strip a pad player actually reads. Glyphs come from the live profile, so Nintendo-mode
@@ -1845,6 +1865,16 @@ func _hint_strip_text(device_name: String = "") -> String:
 	return "%s Edit   %s Close   %s%s Start/Stop   %s%s Ludicrous   %s OPTIONS: Permadeath - Presets - Resume - Files" % [
 		confirm, cancel, del, start, resume, ludi, opts,
 	]
+
+
+## An options-ring row's name without its "(E)" key suffix, read from the ring so a refusal names the row the player will see.
+func _options_row_name(id: String) -> String:
+	for opt in (_options_ring_spec().get("options", []) as Array):
+		if str(opt.get("id", "")) == id:
+			var label := str(opt.get("label", ""))
+			var paren := label.rfind("(")
+			return (label.substr(0, paren) if paren > 0 else label).strip_edges()
+	return ""
 
 
 ## Pad name AND keyboard key when a pad is present; the key alone when it is not.
@@ -2486,8 +2516,8 @@ func _rule_needs_session_state(rule: Dictionary) -> bool:
 func explain_rules_report() -> Array:
 	var out: Array = []
 	if rules.is_empty():
-		out.append("No rules — the grind runs until you stop it.")
-		return out
+		## Not "runs until you stop it": with no rule matching, pre_battle_check's safety stops still decide every state below.
+		out.append("No rules — only your safety stops below, or you, end the grind.")
 	var winners: Dictionary = {}
 	for state in _explain_states():
 		var probe: Array = _explain_probe_party(state)
@@ -2509,7 +2539,11 @@ func explain_rules_report() -> Array:
 		if blocked >= 0:
 			out.append("%s  ->  rule %d %s" % [str(state["label"]), blocked + 1, blocked_reason])
 		elif matched < 0:
-			out.append("%s  ->  no rule matches — the grind continues" % str(state["label"]))
+			var safety: Dictionary = AutogrindSystem._party_interrupt(probe, probe)
+			if safety.is_empty():
+				out.append("%s  ->  no rule matches — the grind continues" % str(state["label"]))
+			else:
+				out.append("%s  ->  no rule matches — your safety stop ends the grind: %s" % [str(state["label"]), _explain_safety_reason(safety)])
 		else:
 			out.append("%s  ->  rule %d fires: %s" % [str(state["label"]), matched + 1, _explain_actions(rules[matched])])
 		if matched >= 0:
@@ -2540,6 +2574,15 @@ func explain_rules_report() -> Array:
 				out.append("  rule %d fires but its action %s" % [i + 1, refusal])
 	out.append_array(_observed_rules_report(winners))
 	return out
+
+
+## The stop's reason without the scratch party's "ProbeN" name, which means nothing to a player.
+func _explain_safety_reason(stop: Dictionary) -> String:
+	var reason := str(stop.get("reason", ""))
+	var who := str(stop.get("member", ""))
+	if who == "":
+		return reason
+	return reason.replace(" — %s" % who, "").replace(who, "a member")
 
 
 ## Distinct items across the live party, which is what inventory_items compares against.
@@ -3167,7 +3210,7 @@ func _import_scripts() -> void:
 
 	var files = ScriptShareManager.list_exports()
 	if files.is_empty():
-		_log_message("[color=yellow]No export files found. Export first with [E].[/color]")
+		_log_message("[color=yellow]No export files found. Export first: [E], or OPTIONS ▸ %s.[/color]" % _options_row_name("export"))
 		return
 
 	## ⛔ EVERY FILE HERE CAME FROM list_exports(), SO NO REFUSAL ON THIS PATH IS A DESIGNED
@@ -3442,7 +3485,8 @@ func _on_grid_cell_hover(cell: Control) -> void:
 ## starting a grind were dropped. Rejection must NOT block the close: mid-edit rules are
 ## routinely incomplete, and a console you cannot leave is the worse failure (2026-09-06 wedge).
 func _persist_rules_on_close() -> void:
-	if rules.is_empty():
+	## Not `rules.is_empty()`: that also skipped a grid the player cleared on purpose, which then came back on the next open.
+	if not _rules_loaded:
 		return
 	if not AutogrindSystem.set_autogrind_rules(rules.duplicate(true)):
 		push_warning("[AUTOGRIND] rules NOT saved on close — %d rule(s) failed validation; the last valid set is kept" % rules.size())
@@ -3611,6 +3655,47 @@ func open_rules_editor() -> Control:
 		rules = saved_rules.duplicate(true)
 	)
 	return editor
+
+
+## The pad's route to the editor's Shift+Tab: this grid is saved to its own profile first, and a refusal keeps it on screen.
+func _switch_to_next_profile() -> void:
+	if _is_grinding:
+		_log_message("[color=yellow]Cannot switch profile while grinding.[/color]")
+		SoundManager.play_ui("menu_error")
+		return
+	var count: int = AutogrindSystem.get_autogrind_profiles().size()
+	if count < 2:
+		_log_message("[color=yellow]Only one profile, so there is nothing to switch to.[/color]")
+		SoundManager.play_ui("menu_error")
+		return
+	if _rules_loaded and not AutogrindSystem.set_autogrind_rules(rules.duplicate(true)):
+		_log_message("[color=red]Not switched: fix the highlighted rows first, or switching would lose them.[/color]")
+		SoundManager.play_ui("menu_error")
+		return
+	AutogrindSystem.set_active_autogrind_profile((AutogrindSystem.get_active_autogrind_profile_index() + 1) % count)
+	rules = AutogrindSystem.get_autogrind_rules().duplicate(true)
+	_undo_snapshot = {}
+	cursor_row = 0
+	cursor_col = 0
+	_log_message("[color=cyan]Profile: %s[/color]" % AutogrindSystem.get_active_autogrind_profile_name())
+	_build_ui()
+	SoundManager.play_ui("menu_select")
+
+
+## The pad's route to the editor's Shift+D: opens the rules editor with its own restore prompt up, so both routes ask the same question.
+func _restore_shipped_profiles() -> void:
+	var editor: Control = _open_rules_editor_from_console()
+	if editor:
+		editor._show_reset_confirmation()
+
+
+## The editor reads the SAVED profile and the console adopts it on close, so an unsaved grid is saved first or Back would erase it.
+func _open_rules_editor_from_console() -> Control:
+	if _rules_loaded and not AutogrindSystem.set_autogrind_rules(rules.duplicate(true)):
+		_log_message("[color=red]Not opened: fix the highlighted rows first, or the editor would lose them.[/color]")
+		SoundManager.play_ui("menu_error")
+		return null
+	return open_rules_editor()
 
 
 func _on_monitor_exit() -> void:
@@ -3844,8 +3929,8 @@ func _save_current_as_preset() -> void:
 		return
 
 	var slot = _custom_presets.size()
-	if slot >= 6:
-		_log_message("[color=yellow]Max 6 custom presets. Delete one first ([D] key).[/color]")
+	if slot >= MAX_CUSTOM_PRESETS:
+		_log_message("[color=yellow]Max %d custom presets. Delete one first: [D], or OPTIONS ▸ %s.[/color]" % [MAX_CUSTOM_PRESETS, _options_row_name("delete_preset")])
 		return
 
 	var preset = {

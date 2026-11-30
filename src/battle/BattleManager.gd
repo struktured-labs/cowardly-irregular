@@ -192,6 +192,9 @@ const GLOAT_WAIT_SEC: float = 1.2
 var boss_gloat_pending: bool = false
 ## Bumped by start_battle: a line awaited in one battle can tell it is no longer that battle's.
 var battle_serial: int = 0
+## Cancel tokens for this battle's LLM asks: live ones drop at end_battle, the rest when the next battle starts, so a finished fight frees the single queue.
+var _llm_live_token: Dictionary = {"cancelled": false}
+var _llm_battle_token: Dictionary = {"cancelled": false}
 
 # wall-clock (not time_scale'd) so 32x battle speed can't distort the stall threshold
 const _WD_STALL_MS: int = 10000
@@ -410,7 +413,7 @@ const PER_BATTLE_METAS: Array[String] = [
 	"_signature_fired", "_cadence", "_base_speed", "_boss_face_index", "_calibrant_recalibrated",
 	"_learned_adaptation", "_learns_element_counts", "_last_ability_against", "_bark_n",
 	"_in_shared_damage_redirect", "_shadow_step_unswung", "_armor_thorns_element",
-	"counter_round", "counters_this_round",
+	"counter_round", "counters_this_round", "_drain_base",
 	## ⚠️ TRAILING UNDERSCORE = PREFIX, and these two are why the clear cannot be exact-match only:
 	## the boss-bark trackers are COMPOSED (`"_bark_adv_" + face_key`), so removing the literal string
 	## would remove nothing. My own ratchet caught them on its first run, one minute after I wrote it —
@@ -566,7 +569,9 @@ func _current_weather() -> String:
 ## Battle initialization
 func start_battle(players: Array[Combatant], enemies: Array[Combatant]) -> void:
 	"""Initialize and start a new battle"""
+	undo_stat_drain(players)  # a battle that never reached end_battle still gives back its drain
 	battle_serial += 1
+	_release_llm_asks(false)
 	current_state = BattleState.STARTING
 	current_round = 0
 	autogrind_retreat = false
@@ -1005,7 +1010,9 @@ func apply_post_battle_restore(party: Array) -> Dictionary:
 
 func end_battle(victory: bool) -> void:
 	"""End the current battle"""
+	_release_llm_asks(true)
 	_wd_armed = false
+	undo_stat_drain(player_party)
 	_settle_cadence_edges()
 	# Read before clearing. A grind that stopped mid-fight must still be paid here — its settler is gone.
 	var defer_payout: bool = victory and _defer_victory_payout()
@@ -1066,7 +1073,7 @@ func end_battle(victory: bool) -> void:
 				continue
 			if enemy.is_alive:
 				continue
-			if enemy.has_method("get_meta") and enemy.has_meta("monster_type"):
+			if BestiarySystem.records(enemy):
 				var mtype: String = str(enemy.get_meta("monster_type", ""))
 				if mtype != "":
 					BestiarySystem.mark_defeated(mtype, defeat_loc)
@@ -1988,6 +1995,8 @@ func _apply_corruption_effects_on_round_start() -> void:
 	if "stat_drain" in active_effects:
 		for member in player_party:
 			if member.is_alive:
+				if not member.has_meta("_drain_base"):
+					member.set_meta("_drain_base", {"attack": member.attack, "defense": member.defense, "magic": member.magic})
 				member.attack = maxi(1, member.attack - maxi(1, int(member.attack * 0.01)))
 				member.defense = maxi(1, member.defense - maxi(1, int(member.defense * 0.01)))
 				member.magic = maxi(1, member.magic - maxi(1, int(member.magic * 0.01)))
@@ -2007,6 +2016,17 @@ func _apply_corruption_effects_on_round_start() -> void:
 	for unimplemented in []:
 		if unimplemented in active_effects:
 			push_warning("[BattleManager] corruption effect '%s' is in active_effects but has NO runtime handler — added in GameState._apply_random_corruption_effect but never consumed" % unimplemented)
+
+
+## stat_drain is "permanent within battle": the stats each member had before its first drain, put back as the battle ends.
+static func undo_stat_drain(party: Array) -> void:
+	for m in party:
+		if is_instance_valid(m) and m.has_meta("_drain_base"):
+			var base: Dictionary = m.get_meta("_drain_base")
+			m.attack = int(base["attack"])
+			m.defense = int(base["defense"])
+			m.magic = int(base["magic"])
+			m.remove_meta("_drain_base")
 
 
 func _calculate_selection_order() -> void:
@@ -2170,15 +2190,16 @@ const TRUST_INTERRUPT_WINDOW_SECONDS: float = 1.0
 ## Above this engine scale (and in turbo) there is no window and no offer: the player chose not to watch.
 const TRUST_WINDOW_MAX_SCALE: float = 1.0  # "4x" inclusive (main 21841); one number if he wants it higher
 var _trust_window_pc: Combatant = null
-## The window's own timer, kept so its offer can drain on the clock that closes it.
-var _trust_window_timer: SceneTreeTimer = null
+## The window's wall-clock deadline (ticks_msec), -1 when none is open: one clock closes it and drains its offer.
+## Not a SceneTreeTimer: that ticks on frame delta, so a >1 s frame just before arming closed it on its first tick (.841).
+var _trust_window_deadline_ms: int = -1
 
 
-## Seconds left in the open trust window, read off the timer that closes it; -1.0 when no window is open.
+## Seconds left in the open trust window, read off the deadline that closes it; -1.0 when no window is open.
 func trust_window_time_left() -> float:
-	if _trust_window_timer == null:
+	if _trust_window_deadline_ms < 0:
 		return -1.0
-	return maxf(0.0, _trust_window_timer.time_left)
+	return maxf(0.0, float(_trust_window_deadline_ms - Time.get_ticks_msec()) / 1000.0)
 
 
 ## The window is claimed with ui_cancel, which is button index 0 — the SOUTH face. "B" is that face
@@ -2216,16 +2237,16 @@ func trust_window_offered() -> bool:
 ## PLAYER_SELECTING and BattleScene's normal command-menu path picks up.
 func _run_trust_interrupt_window(pc: Combatant) -> void:
 	_trust_window_pc = pc
-	## Kept in _trust_window_timer, the clock the offer's bar reads (trust_window_time_left).
-	var tree: SceneTree = get_tree()
-	var timer: SceneTreeTimer = tree.create_timer(TRUST_INTERRUPT_WINDOW_SECONDS, true, false, true) if tree else null
-	_trust_window_timer = timer
+	## Wall clock, so battle speed, a paused tree and a long frame before arming all leave the full second.
+	var deadline: int = Time.get_ticks_msec() + int(TRUST_INTERRUPT_WINDOW_SECONDS * 1000.0)
+	_trust_window_deadline_ms = deadline
 	trust_interrupt_window_opened.emit(pc, TRUST_INTERRUPT_WINDOW_SECONDS)
 	battle_log_message.emit("[color=cyan]%s: Trusted — press %s to take this turn[/color]" % [pc.combatant_name, _trust_interrupt_token()])
-	if timer:
-		await timer.timeout
-	if _trust_window_timer == timer:
-		_trust_window_timer = null
+	var tree: SceneTree = get_tree()
+	while tree and Time.get_ticks_msec() < deadline:
+		await tree.process_frame
+	if _trust_window_deadline_ms == deadline:
+		_trust_window_deadline_ms = -1
 	# Untrust intervened → early out (state / menu are handled there).
 	if _trust_window_pc != pc:
 		trust_interrupt_window_closed.emit(pc, true)
@@ -2252,7 +2273,7 @@ func request_trust_interrupt() -> bool:
 		return false
 	var pc: Combatant = _trust_window_pc
 	_trust_window_pc = null
-	_trust_window_timer = null  # the window is over now, not when its timer would have run out
+	_trust_window_deadline_ms = -1  # the window is over now, not when its deadline would have passed
 	if "player_trust" in pc:
 		pc.player_trust = false
 	battle_log_message.emit("[color=cyan]%s: Trust released. Take it.[/color]" % pc.combatant_name)
@@ -6667,11 +6688,7 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 		## soul_reap / final_death from the reaper land here.
 		_maybe_apply_permadeath_on_kill(caster, target)
 
-		## Tick 423: the_absence heals from damage — but the data
-		## explicitly says holy magic bypasses ("Status effects,
-		## debuffs, and holy magic bypass this absorption"). Pass the
-		## element so the helper can skip when element=="holy".
-		_maybe_heal_from_damage(target, actual_damage, element)
+		## No _maybe_heal_from_damage here: the_absence heals from PHYSICAL damage only, so a spell bypasses it (struktured 2026-11-28).
 
 		## Tick 429: learns_from adaptive resistance. Increments the
 		## per-element counter for the target and adds a resistance
@@ -8143,7 +8160,7 @@ func _execute_scan_effect(caster: Combatant, targets: Array) -> void:
 		if t is Combatant and t.is_alive:
 			t.set_meta("intel_revealed", true)
 			hit = true
-			if t.has_meta("monster_type") and BestiarySystem:
+			if BestiarySystem.records(t):
 				BestiarySystem.mark_seen(str(t.get_meta("monster_type")))
 			battle_log_message.emit("[color=#88ccff]🔍 %s scans %s — weaknesses exposed![/color]" % [caster.combatant_name, t.combatant_name])
 	if not hit:
@@ -9933,7 +9950,7 @@ func _refine_boss_intent_async(
 		return
 	var serial: int = battle_serial
 	var asked_live: bool = _battle_is_live()
-	var refined: Dictionary = await boss_dlg.pick_intent_async(ctx)
+	var refined: Dictionary = await boss_dlg.pick_intent_async(ctx, {"cancel_token": _llm_token_for("boss_intent", asked_live)})
 	if not is_instance_valid(combatant):
 		return  # Boss died / battle ended while the LLM was thinking.
 	if _line_moment_passed(serial, "boss_intent", asked_live):
@@ -10424,14 +10441,17 @@ func _produce_boss_gloat_async(prompt: String, fallback: String, victory: bool) 
 		_emit_boss_gloat(fallback, victory)
 		return
 	var spoken := {"done": false}
+	## The gloat owns its token: it must outlive end_battle, but once the scripted line speaks a late reply only holds the slot.
+	var tok := {"cancelled": false}
 	## ignore_time_scale: the default battle pace runs the engine at 0.25, which would stretch a scaled wait fourfold.
 	get_tree().create_timer(GLOAT_WAIT_SEC, true, false, true).timeout.connect(func() -> void:
+		tok["cancelled"] = true
 		if not spoken["done"]:
 			spoken["done"] = true
 			_emit_boss_gloat(fallback, victory))
 	## Uncached: the cache only clears on an area change, and a duel loss retries on the same map, so a second identical
 	## gloat prompt (spotlight losses log no event to vary it) replayed the first reply word for word.
-	var line: Variant = await llm_node.complete(prompt, fallback, {"cache": false})
+	var line: Variant = await llm_node.complete(prompt, fallback, {"cache": false, "cancel_token": tok})
 	if spoken["done"]:
 		return
 	spoken["done"] = true
@@ -10739,6 +10759,20 @@ func _battle_is_live() -> bool:
 	return not (current_state in [BattleState.VICTORY, BattleState.DEFEAT, BattleState.INACTIVE])
 
 
+## The token a line's request carries: cancelled no earlier than _line_moment_passed would drop its reply.
+func _llm_token_for(event_kind: String, asked_live: bool) -> Dictionary:
+	return _llm_battle_token if event_kind == "victory" or not asked_live else _llm_live_token
+
+
+## Cancels the asks whose replies can no longer land; live_only keeps victory lines, which may still speak.
+func _release_llm_asks(live_only: bool) -> void:
+	_llm_live_token["cancelled"] = true
+	_llm_live_token = {"cancelled": false}
+	if not live_only:
+		_llm_battle_token["cancelled"] = true
+		_llm_battle_token = {"cancelled": false}
+
+
 ## A line awaited in a battle that has since ended or been replaced: end_battle stops the voice so it cannot talk over the results.
 func _line_moment_passed(serial: int, event_kind: String, asked_live: bool) -> bool:
 	if serial != battle_serial:
@@ -10824,7 +10858,7 @@ func _run_party_line_async(combatant: Combatant, event_kind: String, event_data:
 			if VoiceLines.variant_key(event_kind, int(options[i]["index"])) == fallback_key:
 				fb_label = labels[i]
 		var choice_prompt: String = DialoguePrompts.build_party_line_choice(persona, sig, ctx.to_dict(), options.map(func(e): return e["line"]))
-		var label: String = await llm.choose(choice_prompt, labels, fb_label, {"cache": false})
+		var label: String = await llm.choose(choice_prompt, labels, fb_label, {"cache": false, "cancel_token": _llm_token_for(event_kind, asked_live)})
 		if not is_instance_valid(combatant) or not combatant.is_alive:
 			return
 		if _line_moment_passed(serial, event_kind, asked_live):
@@ -10848,6 +10882,7 @@ func _run_party_line_async(combatant: Combatant, event_kind: String, event_data:
 		prompt,
 		DialoguePromptsScript.SCHEMA_PARTY_LINE,
 		DialoguePromptsScript.FALLBACK_PARTY_LINE,
+		{"cancel_token": _llm_token_for(event_kind, asked_live)},
 	)
 	if not is_instance_valid(combatant):
 		return

@@ -244,10 +244,11 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif page != 0:
 		# The registry carries 44 chats and availability grows all game; clamped, not wrapped, like every other paging menu.
+		var page_from: int = _selection
 		_selection = clampi(_selection + page * MenuPaging.PAGE_ROWS, 0, _row_nodes.size() - 1)
 		_highlight()
 		if SoundManager:
-			SoundManager.play_ui("menu_move")
+			MenuPaging.play_step_cue(page_from, _selection)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_accept"):
 		_play_selected()
@@ -290,21 +291,31 @@ func _play_selected() -> void:
 	if _selection < 0 or _selection >= _chats.size():
 		return
 	var chat = _chats[_selection]
-	_playing = true
 	var cutscene_id: String = chat.id
 
 	if not _cutscene_director:
 		_cutscene_director = CutsceneDirector.new()
 		add_child(_cutscene_director)
+	## play_cutscene returns silently when it cannot load or is refused; hiding first left the menu invisible and deaf (_playing drops input).
+	if not _cutscene_director.can_play(cutscene_id):
+		push_warning("[PARTY CHAT] '%s' cannot play; the menu stays open and the chat stays unviewed" % cutscene_id)
+		if SoundManager:
+			SoundManager.play_ui("menu_error")
+		return
+	_playing = true
 	# Hide panel while cutscene plays so it doesn't overlay the scene
 	visible = false
-	_cutscene_director.cutscene_finished.connect(
-		func(_id: String):
-			PartyChatSystem.mark_viewed(cutscene_id)
-			_close(cutscene_id),
-		CONNECT_ONE_SHOT,
-	)
+	var on_finished := func(_id: String):
+		PartyChatSystem.mark_viewed(cutscene_id)
+		_close(cutscene_id)
+	_cutscene_director.cutscene_finished.connect(on_finished, CONNECT_ONE_SHOT)
 	_cutscene_director.play_cutscene(cutscene_id)
+	if not _cutscene_director.is_active():
+		## Passed can_play and still did not start: a dangling handler would mark THIS chat viewed on the next one's finish.
+		if _cutscene_director.cutscene_finished.is_connected(on_finished):
+			_cutscene_director.cutscene_finished.disconnect(on_finished)
+		_playing = false
+		visible = true
 
 
 func _close(played_id: String) -> void:

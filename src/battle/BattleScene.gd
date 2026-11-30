@@ -149,6 +149,9 @@ func _weapon_element_for(pc: Combatant) -> String:
 const VICTORY_BANNER_X_SHIFT: int = -120
 const VICTORY_BANNER_Y_SHIFT: int = -160
 const VICTORY_BANNER_ALPHA := 0.72
+## A victory banner's whole tween: scale-in 0.3, two 0.2 fades, a 1.5 hold, a 0.5 fade-out.
+const VICTORY_BANNER_SEC := 2.7
+const VICTORY_BANNER_NODES := ["AutobattleFlash", "OneShotFlash"]
 
 ## Party status UI
 @onready var char1_name: Label = $UI/PartyStatusPanel/VBoxContainer/Character1/Name
@@ -320,6 +323,7 @@ var _gloat_line: Dictionary = {}
 ## The live voice for the last words, started once at the first emit: {"text", "stream", "done"}.
 var _gloat_voice: Dictionary = {}
 var _holding_for_boss_beat: bool = false
+var _victory_results_waiting: bool = false
 ## The authored monsters.json defeat scene, held until the boss's last words have been said (struktured 2026-10-31: last words first).
 var _deferred_defeat_scene: Dictionary = {}
 ## Slack past BattleManager.GLOAT_WAIT_SEC, whose own timer always emits the scripted line by then.
@@ -934,6 +938,19 @@ func _show_boss_intro_dialogue() -> void:
 		_waiting_for_dialogue = true
 		_battle_dialogue.set_party(party_members)
 		_battle_dialogue.show_boss_intro(_get_boss_intro_speaker(), _boss_dialogue_data["intro"], _boss_monster_id())
+		_mark_pool_intro_shown()
+
+
+## A non-boss enemy that speaks this fight's lines: a field elite, or a pool monster at first sighting.
+func _is_dialogue_speaker(enemy: Node) -> bool:
+	return enemy.has_meta("field_elite_speaker") or enemy.has_meta("pool_intro_speaker")
+
+
+## The heard-flag is written when the panel shows, so a sighting in autogrind or a scan never spends the line.
+func _mark_pool_intro_shown() -> void:
+	var speaker: Node = _boss_combatant()
+	if speaker and speaker.has_meta("pool_intro_speaker") and not autogrind_console_mode:
+		GameState.mark_pool_intro_heard(str(speaker.get_meta("monster_type", "")))
 
 
 func _get_boss_intro_speaker() -> String:
@@ -953,7 +970,7 @@ func _boss_combatant() -> Node:
 		if enemy and is_instance_valid(enemy) and enemy.has_meta("is_boss"):
 			return enemy
 	for enemy in test_enemies:
-		if enemy and is_instance_valid(enemy) and enemy.has_meta("field_elite_speaker"):
+		if enemy and is_instance_valid(enemy) and _is_dialogue_speaker(enemy):
 			return enemy
 	if test_enemies.size() > 0 and is_instance_valid(test_enemies[0]):
 		return test_enemies[0]
@@ -1073,13 +1090,24 @@ func _repeat_previous_actions() -> void:
 	## The bar advertises Repeat at all times, so every refusal must reach the LOG, not just stdout.
 	if not is_in_selection:
 		log_message("[color=gray]Repeat only works while you are choosing actions.[/color]")
+		_repeat_cue(false)
 		return
 	if BattleManager.repeat_previous_actions():
 		_close_win98_menu()
 		log_message("[color=yellow]>>> Repeating previous actions![/color]")
+		_repeat_cue(true)
 	else:
 		var why: String = str(BattleManager.last_repeat_refusal)
 		log_message("[color=gray]%s[/color]" % (why if why != "" else "Repeat is not available right now."))
+		_repeat_cue(false)
+
+
+## Repeat answered only in the log; a press is now heard too: the replay figure when it queues, "can't do that" when it declines.
+const REPEAT_SFX := "repeat_turn"
+
+
+func _repeat_cue(accepted: bool) -> void:
+	SoundManager.play_ui(REPEAT_SFX if accepted else "menu_error")
 
 
 ## Two ranks spaced by the members' measured widths, so a wide sheet pushes its neighbours apart ("rogue/bard stacked", 2026-11-01).
@@ -1159,19 +1187,37 @@ const PARTY_COMPACT_SETTLE_FRAMES := 2
 
 ## Drops one compaction tier per SETTLED layout while the panel overruns its floor; measuring the frame a row changed read the old height.
 func _compact_party_panel() -> void:
-	if _party_compacting or _ui_manager == null:
+	if _party_compacting or _ui_manager == null or not is_inside_tree():
 		return
 	_party_compacting = true
-	while is_inside_tree():
-		for f in PARTY_COMPACT_SETTLE_FRAMES:
-			await get_tree().process_frame
-			if not is_inside_tree():
-				break
-		var panel := get_node_or_null("UI/PartyStatusPanel") as Control
-		if panel == null or not is_inside_tree():
-			break
-		if not _ui_manager.compact_party_panel_step(panel.get_global_rect().end.y, party_panel_floor_y()):
-			break
+	_party_compact_wait = PARTY_COMPACT_SETTLE_FRAMES
+	_party_compact_tree = get_tree()
+	_party_compact_tree.process_frame.connect(_compact_party_panel_tick)
+
+
+var _party_compact_wait := 0
+var _party_compact_tree: SceneTree = null
+
+
+## One settled frame of compaction; Godot drops this connection when the scene is freed, so nothing resumes on a dead scene.
+func _compact_party_panel_tick() -> void:
+	if not is_inside_tree():
+		_stop_party_compaction()
+		return
+	_party_compact_wait -= 1
+	if _party_compact_wait > 0:
+		return
+	var panel := get_node_or_null("UI/PartyStatusPanel") as Control
+	if panel == null or _ui_manager == null or not _ui_manager.compact_party_panel_step(panel.get_global_rect().end.y, party_panel_floor_y()):
+		_stop_party_compaction()
+		return
+	_party_compact_wait = PARTY_COMPACT_SETTLE_FRAMES
+
+
+func _stop_party_compaction() -> void:
+	if _party_compact_tree != null and _party_compact_tree.process_frame.is_connected(_compact_party_panel_tick):
+		_party_compact_tree.process_frame.disconnect(_compact_party_panel_tick)
+	_party_compact_tree = null
 	_party_compacting = false
 
 
@@ -2367,7 +2413,7 @@ const LOG_PANEL_MIN_TEXT_HEIGHT := 16.0
 ## EnemyStatusPanel's real height varies with the roster (a 3-enemy pull is taller than a solo
 ## snake) — the .tscn's offset_bottom=280.0 is only a fallback for the first frame. The log panel
 ## must always sit strictly between the enemy panel's real bottom edge and the CTB panel's top
-## (BattleUIManager._update_turn_order_strip: offset_top=-230 at the bottom anchor), or the two
+## (BattleUIManager.CTB_REST_TOP above the bottom edge), or the two
 ## can overlap on a roster that grows the enemy box past its nominal slot.
 ## Deferred: EnemyStatusPanel's Container minimum-size recompute can land one idle-frame after
 ## whatever triggered this call (a resize signal fired mid-sort, or _update_turn_info() ran
@@ -2416,9 +2462,9 @@ func _reposition_battle_log_panel_now() -> void:
 	## A tall roster grows the enemy panel past the turn-order card's default top: push the card down, never under it.
 	var ctb: Control = _ui_manager._ctb_panel if _ui_manager and "_ctb_panel" in _ui_manager else null
 	if ctb and is_instance_valid(ctb):
-		ctb.offset_top = maxf(-230.0, enemy_bottom + LOG_PANEL_GAP - get_viewport_rect().size.y)
+		ctb.offset_top = maxf(-BattleUIManager.CTB_REST_TOP, enemy_bottom + LOG_PANEL_GAP - get_viewport_rect().size.y)
 	var top: float = enemy_bottom + LOG_PANEL_GAP
-	var ctb_top_at_current_height: float = get_viewport_rect().size.y - 230.0
+	var ctb_top_at_current_height: float = get_viewport_rect().size.y - BattleUIManager.CTB_REST_TOP
 	var hard_bottom_cap: float = ctb_top_at_current_height - LOG_PANEL_GAP
 	var available: float = hard_bottom_cap - top
 	var chrome: float = _log_panel_chrome(log_panel)
@@ -6474,8 +6520,12 @@ func _apply_hitstop(attacker_sprite: Node2D, target_sprite: Node2D) -> void:
 		for s in frozen:
 			if is_instance_valid(s):
 				(s as AnimatedSprite2D).speed_scale = 1.0
+		## Resume only the sprite's CURRENT lunge: a replaced one may be killed this frame (valid, dead) and play() errors on it.
 		if held_lunge and lunge.is_valid():
-			lunge.play()
+			if is_instance_valid(attacker_sprite) and attacker_sprite.has_meta("attack_tween") and attacker_sprite.get_meta("attack_tween") == lunge:
+				lunge.play()
+			else:
+				lunge.kill()
 	, CONNECT_ONE_SHOT)
 
 
@@ -7653,7 +7703,7 @@ func _on_damage_dealt(target: Combatant, amount: int, is_crit: bool, element: St
 	## feels symmetric.
 	if not _boss_low_hp_spoken and target in BattleManager.enemy_party and target.is_alive:
 		if _boss_dialogue_data.has("low_hp") and _boss_dialogue_data["low_hp"].size() > 0:
-			if target.get_hp_percentage() < DANGER_HP_THRESHOLD * 100.0 and (target.has_meta("is_boss") or target.has_meta("field_elite_speaker")):
+			if target.get_hp_percentage() < DANGER_HP_THRESHOLD * 100.0 and (target.has_meta("is_boss") or _is_dialogue_speaker(target)):
 				_boss_low_hp_spoken = true
 				if _battle_dialogue and _battle_dialogue.has_method("show_boss_intro"):
 					_show_boss_dialogue(target.combatant_name, _boss_dialogue_data["low_hp"])
@@ -8311,8 +8361,44 @@ func _finish_victory_after_boss_beat() -> void:
 	await _play_deferred_defeat_scene()
 	if not is_inside_tree():
 		return
+	if _victory_banner_up():
+		_results_after_victory_banners()
+		return
 	_show_victory_quip()
 	_show_victory_results()
+
+
+## struktured 2026-11-28: AUTO-BATTLE!/ONE-SHOT! play full size first and the results arrive after they fade (they overlapped the cards).
+## Signal-driven, not a frame poll: a scene freed mid-banner drops these connections, so nothing resumes on a gone instance (.855 GONE).
+func _results_after_victory_banners() -> void:
+	## The same hold GameLoop's confirm waits on, so a press cannot skip past the rewards before they are drawn.
+	_holding_for_boss_beat = true
+	_victory_results_waiting = true
+	for n in VICTORY_BANNER_NODES:
+		var f := get_node_or_null(n)
+		if f != null and is_instance_valid(f):
+			f.tree_exited.connect(_release_victory_results.bind(false), CONNECT_DEFERRED | CONNECT_ONE_SHOT)
+	var cap_s: float = VICTORY_BANNER_SEC / maxf(Engine.time_scale, 0.05) + 1.0
+	get_tree().create_timer(cap_s, true, false, true).timeout.connect(_release_victory_results.bind(true))
+
+
+func _release_victory_results(forced: bool) -> void:
+	if not _victory_results_waiting or not is_inside_tree() or is_queued_for_deletion():
+		return
+	if _victory_banner_up() and not forced:
+		return
+	_victory_results_waiting = false
+	_holding_for_boss_beat = false
+	_show_victory_quip()
+	_show_victory_results()
+
+
+func _victory_banner_up() -> bool:
+	for n in VICTORY_BANNER_NODES:
+		var f := get_node_or_null(n)
+		if f != null and is_instance_valid(f) and f.is_inside_tree() and not f.is_queued_for_deletion():
+			return true
+	return false
 
 
 ## Tick 428's authored defeat scene. It used to show at once and the last words queued behind it, so a boss that had just
@@ -9697,7 +9783,7 @@ func _show_battle_quip() -> void:
 	for enemy in test_enemies:
 		if enemy and is_instance_valid(enemy):
 			var mtype = enemy.get_meta("monster_type", "")
-			if mtype != "" and _is_new_monster(mtype):
+			if mtype != "" and BestiarySystem.records(enemy) and _is_new_monster(mtype):
 				has_new = true
 				_mark_monster_seen(mtype)
 

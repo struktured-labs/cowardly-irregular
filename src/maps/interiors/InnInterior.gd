@@ -1202,7 +1202,7 @@ const INNKEEPERS := {
 
 ## The village this interior was entered from; "" when GameLoop is absent or never set one.
 func _origin_map_id() -> String:
-	var gl: Node = get_node_or_null("/root/GameLoop")
+	var gl: Node = get_node_or_null("/root/GameLoop") if is_inside_tree() else null
 	if gl == null or not gl.has_method("get_village_origin_id"):
 		return ""
 	return str(gl.get_village_origin_id())
@@ -1760,3 +1760,8 @@ func set_player_job(job_name: String) -> void:
 func set_player_appearance(leader) -> void:
 	if player and player.has_method("set_appearance_from_leader"):
 		player.set_appearance_from_leader(leader)
+
+
+## Not a BaseInterior, so GameLoop's deriver asks this directly; without it an autogrind ending here played the field bed.
+func _get_music_track() -> String:
+	return "interior_inn"

@@ -1775,19 +1775,32 @@ static func skip_answer(presented: Array[Dictionary]) -> Dictionary:
 	return presented[0]
 
 
-## An option with "unless_flag" (one name or a list) is left off the menu once any of those cutscene flags is set: a trial already won is not offered again.
-static func choice_option_hidden_by(option: Dictionary, flags: Dictionary) -> bool:
+## An option's "unless_flag" names (one name or a list), blanks dropped.
+static func unless_flag_names(option: Dictionary) -> Array[String]:
 	var names: Variant = option.get("unless_flag", [])
 	if names is String:
 		names = [names]
-	for f in (names as Array):
-		if str(f) != "" and bool(flags.get("cutscene_flag_" + str(f), false)):
+	var out: Array[String] = []
+	for f in (names as Array if names is Array else []):
+		if str(f) != "":
+			out.append(str(f))
+	return out
+
+
+## An option with "unless_flag" is left off the menu once any of those cutscene flags is set in `flags`: a trial already won is not offered again.
+static func choice_option_hidden_by(option: Dictionary, flags: Dictionary) -> bool:
+	for f in unless_flag_names(option):
+		if bool(flags.get("cutscene_flag_" + f, false)):
 			return true
 	return false
 
 
+## The live menu reads every flag namespace, as a flag branch does, so a quest's answer can hide an option.
 func _choice_option_hidden(option: Dictionary) -> bool:
-	return GameState != null and choice_option_hidden_by(option, GameState.game_constants)
+	for f in unless_flag_names(option):
+		if branch_flag_is_set(f):
+			return true
+	return false
 
 
 ## ⛔ THE LARGEST TEXT IN THE GAME DID NOT SCALE, AND ITS SUBTITLE OFFSET WAS A HARDCODED GUESS AT
@@ -2085,6 +2098,11 @@ func _step_roll_credits(step: Dictionary) -> void:
 	credits.queue_free()
 
 
+## A flag branch reads every flag namespace (cutscene_flag_*, story_flags, quest mirrors), so a scene can branch on a quest's answer.
+static func branch_flag_is_set(flag: String) -> bool:
+	return GameState != null and GameState.is_story_flag_set(flag)
+
+
 func _step_branch(step: Dictionary) -> void:
 	"""Execute different sub-steps based on a condition.
 	Usage: {"type": "branch", "condition": "playstyle", "cases": {
@@ -2095,9 +2113,7 @@ func _step_branch(step: Dictionary) -> void:
 	if step.has("flag"):
 		# Flag-based branching
 		var flag = step.get("flag", "")
-		var flag_value = false
-		if GameState and GameState.game_constants.has("cutscene_flag_" + flag):
-			flag_value = GameState.game_constants["cutscene_flag_" + flag]
+		var flag_value: bool = branch_flag_is_set(str(flag))
 		branch_steps = step.get("if_true", []) if flag_value else step.get("if_false", [])
 	elif step.get("condition", "") == "playstyle":
 		## ⚠️ STEP-level `condition` is the only one read. Five dialogue LINE objects in
@@ -2685,6 +2701,7 @@ func _step_battle(step: Dictionary) -> void:
 	if game_loop == null or not game_loop.has_method("start_solo_battle"):
 		push_warning("CutsceneDirector: GameLoop.start_solo_battle unavailable — cutscene battle step skipped")
 		return
+	var attempts := 0
 	while true:
 		# CutsceneDirector (layer 95) + CutsceneDialogue (96) render OVER the BattleScene (layer 0) —
 		# without hiding, the spotlight battle plays under the cutscene UI and the player can't see it.
@@ -2693,8 +2710,13 @@ func _step_battle(step: Dictionary) -> void:
 		if _dialogue != null and is_instance_valid(_dialogue):
 			_dialogue.visible = false
 		_battle_in_flight = true
+		## Spec 2026-06-30: the intro plays on the first attempt only; a retry drops straight to battle.
+		if attempts > 0 and GameState:
+			GameState.boss_intro_cutscene_for = str(enemies[0])
+		attempts += 1
 		var result: String = await game_loop.start_solo_battle(str(combatants[0]), str(enemies[0]), opts)
 		_battle_in_flight = false
+		_forget_retry_intro_note(str(enemies[0]))
 		visible = true
 		# Restore what was found: all five duel scenes narrate before they fight, so a hardcoded true re-opened the closed box over the win and over the retry sting.
 		if _dialogue != null and is_instance_valid(_dialogue):
@@ -2715,6 +2737,12 @@ func _step_battle(step: Dictionary) -> void:
 			_:
 				push_warning("CutsceneDirector: unknown on_defeat '%s' — defaulting to retry" % on_defeat)
 				continue
+
+
+## A refused retry never spawned, so nothing consumed its note; it must not silence a later fight's intro.
+func _forget_retry_intro_note(enemy_id: String) -> void:
+	if GameState and GameState.boss_intro_cutscene_for == enemy_id:
+		GameState.boss_intro_cutscene_for = ""
 
 
 ## Spotlight-duel defeat sting: replace the silent 0.9s wait so the retry doesn't feel like a bug. Red flash → black on the director's own _effects_rect (auto-hides when the director hides at loop top), plus defeat SFX + screen shake. Reset after the tween so the aftermath (visible=true after next battle) isn't covered by leftover opaque.
