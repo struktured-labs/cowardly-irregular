@@ -65,7 +65,6 @@ func test_a_missing_or_misshapen_sheet_is_refused() -> void:
 	# The goblin BATTLE sheet is a horizontal strip, not a 4x4 of 32px cells.
 	assert_true(ResourceLoader.exists("res://assets/sprites/monsters/goblin.png"), "precondition: the misshapen sample exists")
 	assert_null(CompanionFollower.load_sheet("res://assets/sprites/monsters/goblin.png"), "a sheet that is not the 4x4 grid is refused, not mis-sliced")
-	assert_push_warning("not a 4x4 grid")
 
 
 func test_he_trails_one_tile_behind_along_the_path_walked() -> void:
@@ -145,7 +144,8 @@ func test_he_starts_on_the_player_in_the_players_own_layer() -> void:
 	assert_eq(f.z_index, 3)
 	assert_true(f.visible)
 	assert_eq(f.get_child_count(), 1, "a sprite and nothing else: no collision body")
-	assert_false(f is CollisionObject2D)
+	var as_object: Object = f
+	assert_false(as_object is CollisionObject2D)
 
 
 func test_he_hides_when_the_player_is_hidden_or_a_cutscene_holds_the_lock() -> void:

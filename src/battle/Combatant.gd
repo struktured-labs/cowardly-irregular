@@ -1985,6 +1985,9 @@ func recalculate_stats() -> void:
 	magic = base_magic
 	magic_defense = base_magic_defense
 	speed = base_speed
+	# A battle guest (the companion) keeps his fixed canon stats: no job, level or passive growth.
+	if is_guest:
+		return
 
 	# Job mods replace base_*, which is where a confirmed nature was stored. Add those flats back onto the job total so the status screen and hits include the "+2 ATK" the creation line promised.
 	var nature: Dictionary = {}
