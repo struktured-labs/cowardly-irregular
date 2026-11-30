@@ -2336,6 +2336,23 @@
       "used_by": [
         "corrupted_guardian"
       ]
+    },
+    "boss_time_phantom": {
+      "file": "assets/audio/music/boss_time_phantom.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Between Save States",
+      "prompt": "A phantom that lives between save states and rewinds its own mistakes. A ticking clock drives everything, reversed strings and cymbals swell backwards, phrases rewind and replay like a tape being scrubbed. Harpsichord and pipe organ over urgent brass. Intense, disorienting, a boss that knows it can try again. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES JRPG boss battle, time manipulation, G# minor, 144 BPM, loud ticking clock percussion, reversed strings and cymbals, rewinding tape effects, harpsichord, pipe organ, urgent brass, eerie and intense",
+      "model": "suno-v6",
+      "duration": 134.0,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_time_phantom-54c54447.mp3",
+      "used_by": [
+        "time_phantom"
+      ]
     }
   },
   "tier_priority": [
