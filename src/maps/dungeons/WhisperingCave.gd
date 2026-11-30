@@ -35,7 +35,8 @@ var cave_id: String = "whispering_cave"
 ## test_a_corrupt_saved_floor_never_survives_the_build).
 var total_floors: int = 6
 var switch_effects: Dictionary = {
-	"sw0": {"flip": [[11, 10]]},
+	# Floor 3: opens the chokepoint at (11, 8) into the walk to the far up-stairs.
+	"sw0": {"flip": [[11, 8]]},
 }
 var portal_links: Dictionary = {}
 var mirror_effects: Dictionary = {}
@@ -67,17 +68,17 @@ var spawn_points: Dictionary = {}
 
 ## Floor layouts (U = stairs up, D = stairs down, B = boss)
 var floor_layouts: Dictionary = {
-	1: [  # Tutorial floor - entrance
+	1: [  # Tutorial floor - entrance; up-stairs are across the floor in the west room
 		"MMMMMMMMMMMMMMMMMMMMMMMMM",
 		"M.......................M",
 		"M..MMMM......MMMM.......M",
 		"M..M..........M.........M",
-		"M..M....T.....M.........M",
+		"M..MU...T.....M.........M",
 		"M..MMMMMMMMMMMM.........M",
 		"M.......................M",
 		"M......MMM...MMM........M",
 		"M......M.......M........M",
-		"M......M...U...M........M",
+		"M......M.......M........M",
 		"M......M.......M........M",
 		"M......MMM...MMM........M",
 		"M.......................M",
@@ -89,41 +90,41 @@ var floor_layouts: Dictionary = {
 		"M........DDDD...........M",
 		"MMMMMMMMMMMMMMMMMMMMMMMMM"
 	],
-	2: [  # Some corridors
+	2: [  # Two rooms, then a walk to the south-east stair chamber
 		"MMMMMMMMMMMMMMMMMMMMMMMMM",
 		"M.......................M",
 		"M.MMMMMMMM.....MMMMMMMM.M",
-		"M.M......M.....M.......M.M",
-		"M.M..T...D.....M...T...M.M",
-		"M.M......M.....M.......M.M",
+		"M.M......M.....M.......MM",
+		"M.M..T...D.....M...T...MM",
+		"M.M......M.....M.......MM",
 		"M.MMMMMMMM.....MMMMMMMM.M",
 		"M.......................M",
 		"M.......................M",
-		"M........MM.MM..........M",
-		"M.........M.M...........M",
-		"M.........M.U...........M",
-		"M.........M.M...........M",
-		"M........MM.MM..........M",
 		"M.......................M",
 		"M.......................M",
 		"M.......................M",
 		"M.......................M",
 		"M.......................M",
+		"M.................MM.MM.M",
+		"M..................M.M..M",
+		"M..................M.U..M",
+		"M..................M.M..M",
+		"M.................MM.MM.M",
 		"MMMMMMMMMMMMMMMMMMMMMMMMM"
 	],
-	3: [  # Branching paths
+	3: [  # Lever teaches the gate, then a walk to the far up-stairs (flip opens (11, 8))
 		"MMMMMMMMMMMMMMMMMMMMMMMMM",
+		"M.T....................UM",
+		"M.MMMMMMMMMMMMMMMMMMMMMMM",
+		"M.M.....................M",
+		"M.MMMMMMMMMMMMMMMMMMMMMMM",
+		"M.M.................T...M",
+		"M.MMMMMMMMMMMMMMMMMMMMMMM",
 		"M.......................M",
-		"M.MMM.....MMM.....MMM...M",
-		"M.M.M.....M.M.....M.M...M",
-		"M.M.M..T..M.M..T..M.M...M",
-		"M.M.MMMMMMM.MMMMMMM.M...M",
-		"M.M.................M...M",
-		"M.M.................M...M",
-		"M.MMMMMMMMM.MMMMMMMMM...M",
+		"MMMMMMMMMMMMMMMMMMMMMMMMM",
 		"M...........D...........M",
 		"MMMMMLMMMMMMMMMMMMMMMMMMM",
-		"MMMMMMMMMMMUMMMMMMMMMMMMM",
+		"MMMMMMMMMMMMMMMMMMMMMMMMM",
 		"MMMMMMMMMMMMMMMMMMMMMMMMM",
 		"MMMMMMMMMMMMMMMMMMMMMMMMM",
 		"MMMMMMMMMMMMMMMMMMMMMMMMM",
@@ -133,19 +134,19 @@ var floor_layouts: Dictionary = {
 		"MMMMMMMMMMMMMMMMMMMMMMMMM",
 		"MMMMMMMMMMMMMMMMMMMMMMMMM"
 	],
-	4: [  # Maze-like with optional areas
+	4: [  # Key-and-door teaches the lock, then the maze to the far up-stairs
 		"MMMMMMMMMMMMMMMMMMMMMMMMM",
 		"M...........T...........M",
 		"M.MMMMM.MMMMM.MMMMM.MMM.M",
-		"M.M...M.M...M.M...M...M.M",
+		"M.MU..M.M...M.M...M...M.M",
 		"M.M.M.M.M.M.M.M.M.MMM.M.M",
 		"M.M.M.M.M.M.M.M.M.....M.M",
 		"M.M.M...M.M...M.MMMMMMM.M",
 		"M.M.MMMMM.MMMMM.........M",
-		"M.M.....................M",
+		"MMMMMMMMMMMMMMMGMMMMMMMMM",
 		"M.....D.................M",
-		"MKMMMMGMMMMMMMMMMMMMMMMMM",
-		"MMMMMMUMMMMMMMMMMMMMMMMMM",
+		"MKMMMMMMMMMMMMMMMMMMMMMMM",
+		"MMMMMMMMMMMMMMMMMMMMMMMMM",
 		"MMMMMMMMMMMMMMMMMMMMMMMMM",
 		"MMMMMMMMMMMMMMMMMMMMMMMMM",
 		"MMMMMMMMMMMMMMMMMMMMMMMMM",
