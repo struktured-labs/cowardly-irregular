@@ -11,6 +11,9 @@ const FLAT_FONT: int = 10
 
 @export var sign_text: String = "→ Village"
 @export var sign_color: Color = Color(0.55, 0.35, 0.15)  # Wood brown
+## manifest prop_art world for the drawn sign; "" = the current world's. Procedural post when it has none.
+@export var art_world: String = ""
+const ART_WORLDS := ["medieval", "suburban", "steampunk", "industrial", "futuristic", "abstract"]
 
 var _sprite: Sprite2D
 var _label: Label
@@ -32,9 +35,33 @@ func _ready() -> void:
 	body_exited.connect(_on_body_exited)
 
 
+## The drawn sign for this world from manifest prop_art ("signpost_<world>"), or {} to keep the painted post.
+func art_entry() -> Dictionary:
+	var w := art_world
+	if w == "":
+		var i := int(GameState.current_world) - 1 if GameState else 0
+		w = ART_WORLDS[clampi(i, 0, ART_WORLDS.size() - 1)]
+	return VillageProp.prop_art_entry("signpost", w)
+
+
+## How far the drawn sign stands above its tile: art taller than a tile grows upward from the tile's bottom edge.
+var _art_rise: float = 0.0
+
+
 func _setup_sprite() -> void:
 	_sprite = Sprite2D.new()
 	_sprite.name = "Sprite"
+	var e := art_entry()
+	if not e.is_empty():
+		var tex := load(str(e["path"])) as Texture2D
+		if tex != null:
+			_sprite.texture = tex
+			_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			_sprite.centered = true
+			_art_rise = maxf(0.0, float(tex.get_height() - TILE_SIZE))
+			_sprite.offset = Vector2(0, -_art_rise / 2.0)
+			add_child(_sprite)
+			return
 	var img = Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)
 
 	# Wooden post
@@ -139,7 +166,7 @@ func _layout_flat() -> void:
 	var w := flat_width()
 	_label.size = Vector2(w, 0.0)
 	_label.update_minimum_size()
-	_label.position = Vector2(-w * 0.5, FLAT_BOTTOM - _label.get_minimum_size().y)
+	_label.position = Vector2(-w * 0.5, FLAT_BOTTOM - _art_rise - _label.get_minimum_size().y)
 
 
 ## Directions are info, not an action, so they take the upper row and never collide with an entrance prompt.
