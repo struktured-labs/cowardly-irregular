@@ -2602,6 +2602,23 @@
         "cog_swarm",
         "assembly_line_automaton"
       ]
+    },
+    "battle_spiteful_crow": {
+      "file": "assets/audio/music/battle_spiteful_crow.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Caw of the Wild Suburbs",
+      "prompt": "A mean-spirited crow that steals your stuff and laughs about it. Squawking clarinet and a nasal synth lead peck at a funky slap bass, frantic bongos flap around, cheeky brass hits like a cackle. Fast, irritating in the best way, a suburban nuisance that is genuinely hard to hit. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "SNES 16-bit battle theme, EarthBound and Mother 3 influenced, B minor, 168 BPM, funky slap bass, squawking clarinet and kazoo-like synth lead, frantic bongos, cheeky brass hits, fast and annoying, quirky",
+      "model": "suno-v6",
+      "duration": 113.3,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_spiteful_crow-0e88845f.mp3",
+      "used_by": [
+        "spiteful_crow"
+      ]
     }
   },
   "tier_priority": [

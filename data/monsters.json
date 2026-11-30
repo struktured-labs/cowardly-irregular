@@ -2409,6 +2409,7 @@
   },
   "spiteful_crow": {
     "id": "spiteful_crow",
+    "music_track": "battle_spiteful_crow",
     "name": "Spiteful Crow",
     "description": "A mean-spirited crow that steals your items. Extremely fast and annoying.",
     "level": 25,
