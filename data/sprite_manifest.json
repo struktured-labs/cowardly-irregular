@@ -6036,7 +6036,7 @@
           "frames": 4
         }
       },
-      "source": "gpt-image-2 redraw at the villagers' 48px scale (Rotha, Roy, Kid Acrees as style guide; the job's battle idle frame as identity) -- tools/gen_npc_artist_walker.py --player, struktured 2026-10-30 'our own characters are too small relative to npcs'. Pairs with OverworldPlayer.SPRITE_SIZE 48. T1: artist veto applies."
+      "source": "STAND-IN (not artist work). Re-rigged 2026-11-29 from its own pixels by tools/rework_knight_field_walk.py (struktured: 'proportions and lack of body movement when walking are the main issues' / 'I like the art'): sturdier proportions (interior columns duplicated, leg/torso rows dropped, feet on the same row) and a rigid-part walk rig (1px body drop on contact frames, arm/sword swing, torso sway or lean; head moves rigidly, never redrawn). Input kept as overworld.pre_rework.png = the 2026-10-30 gpt-image-2 redraw (tools/gen_npc_artist_walker.py --player). Medieval sheet only; the _<world> variants are untouched. Artist walk requested in docs/art/leo-request-list-2026-09-07.md section 7. T1: artist veto applies."
     },
     "cleric": {
       "path": "res://assets/sprites/jobs/cleric/overworld.png",
