@@ -1,0 +1,170 @@
+{
+  "id": "world1_companion_join",
+  "title": "Snary",
+  "world": 1,
+  "trigger": "event_companion_join",
+  "background": "cave_entrance",
+  "description": "DRAFT (cowir-story, needs struktured's ruling). After the Rat King, a small stitched dragon-goblin joins at a W1 dragon cave. The party tells him to his face that he will betray them, and takes him anyway. The joke is total indifference. Staging DRAFT (cowir-cutscenes): played flat. The party answers him at once; dead air only after his boasts, where nobody reacts. Poses vs a bored party need a staged version.",
+  "steps": [
+    {
+      "type": "letterbox_in",
+      "duration": 0.4
+    },
+    {
+      "type": "narration",
+      "lines": [
+        "Something small is standing on a rock at the cave mouth, trying very hard to be tall.",
+        "It has a goblin's body, a dragon's head, and a line of stitches where the two were introduced."
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.4
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Snary",
+          "text": "Halt, mortals. You stand before Prince Snary, Last Ember of the Sky Lords.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.7
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Snary",
+          "text": "I shall join you. As a guide. A loyal guide. The most loyal.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Fighter",
+          "text": "You're going to betray us.",
+          "theme": "fighter",
+          "portrait": "fighter"
+        },
+        {
+          "speaker": "Snary",
+          "text": "Prince Snary would never.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Rogue",
+          "text": "World 4, probably. Bring snacks.",
+          "theme": "rogue",
+          "portrait": "rogue"
+        },
+        {
+          "speaker": "Mage",
+          "text": "Can he carry the potions until then?",
+          "theme": "mage",
+          "portrait": "mage"
+        },
+        {
+          "speaker": "Cleric",
+          "text": "I don't see why not.",
+          "theme": "cleric",
+          "portrait": "cleric"
+        },
+        {
+          "speaker": "Snary",
+          "text": "I do not think you heard me. I said never.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.8
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Bard",
+          "text": "We heard you. We just don't mind.",
+          "theme": "bard",
+          "portrait": "bard"
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.3
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Snary",
+          "text": "Slimes drop potions. Three times in ten. Do not ask how I know. Prince Snary is ancient.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Fighter",
+          "text": "See? Useful. Right up until he isn't.",
+          "theme": "fighter",
+          "portrait": "fighter"
+        },
+        {
+          "speaker": "Snary",
+          "text": "Prince Snary is useful forever.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Rogue",
+          "text": "Forever ends in World 4. Keep up.",
+          "theme": "rogue",
+          "portrait": "rogue"
+        },
+        {
+          "speaker": "Fighter",
+          "text": "Can you fight?",
+          "theme": "fighter",
+          "portrait": "fighter"
+        },
+        {
+          "speaker": "Snary",
+          "text": "I will guard the rear. From behind you. Strategically.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Mage",
+          "text": "That's also where you'll stab us from. Efficient.",
+          "theme": "mage",
+          "portrait": "mage"
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.8
+    },
+    {
+      "type": "narration",
+      "text": "He does not take orders. He follows rules, if someone writes them for him. The party agrees to write him good ones. It will make the boss fight more fun."
+    },
+    {
+      "type": "set_flag",
+      "flag": "cutscene_flag_world1_companion_join_complete",
+      "value": true
+    },
+    {
+      "type": "letterbox_out",
+      "duration": 0.4
+    }
+  ]
+}

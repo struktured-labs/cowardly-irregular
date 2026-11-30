@@ -1,0 +1,94 @@
+{
+  "id": "world1_chat_companion_loyal",
+  "title": "The Most Loyal",
+  "world": 1,
+  "trigger": "world1_chat_companion_loyal",
+  "background": "prologue_forest",
+  "description": "DRAFT (cowir-story, needs struktured's ruling). Party chat: the party plans the betrayal's boss fight in front of him, out loud and bored. He protests; nobody cares.",
+  "steps": [
+    {
+      "type": "letterbox_in",
+      "duration": 0.3
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Snary",
+          "text": "Prince Snary wishes it known that he is completely loyal.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Fighter",
+          "text": "Sure.",
+          "theme": "fighter",
+          "portrait": "fighter"
+        },
+        {
+          "speaker": "Rogue",
+          "text": "When you turn on us, do it after a save point. Common courtesy.",
+          "theme": "rogue",
+          "portrait": "rogue"
+        },
+        {
+          "speaker": "Snary",
+          "text": "There will be no turning.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Cleric",
+          "text": "Should we give him easy rules so the fight's short, or good rules so it's a fight?",
+          "theme": "cleric",
+          "portrait": "cleric"
+        },
+        {
+          "speaker": "Bard",
+          "text": "Good rules. If we're going to be betrayed, I want it to be well written.",
+          "theme": "bard",
+          "portrait": "bard"
+        },
+        {
+          "speaker": "Mage",
+          "text": "Put Cower on top. Then he hides from us in his own boss fight.",
+          "theme": "mage",
+          "portrait": "mage"
+        },
+        {
+          "speaker": "Snary",
+          "text": "I am standing right here.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Fighter",
+          "text": "We know. That's why we're saying it to you.",
+          "theme": "fighter",
+          "portrait": "fighter"
+        },
+        {
+          "speaker": "Snary",
+          "text": "Prince Snary is deeply hurt. Prince Snary will guide you anyway.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Rogue",
+          "text": "See, that's why we keep him.",
+          "theme": "rogue",
+          "portrait": "rogue"
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_chat_viewed_world1_chat_companion_loyal",
+      "value": true
+    },
+    {
+      "type": "letterbox_out",
+      "duration": 0.3
+    }
+  ]
+}

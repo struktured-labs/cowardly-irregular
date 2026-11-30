@@ -70,6 +70,20 @@ const REGISTRY := {
 		"world": 1,
 		"unlock": ["cutscene_flag_chapter4_complete"],
 	},
+	# DRAFT (cowir-story, needs struktured's ruling): the companion's stitches chat.
+	"world1_chat_companion_stitches": {
+		"title": "The Stitches",
+		"world": 1,
+		"unlock": ["cutscene_flag_world1_companion_join_complete"],
+		"lock": ["world1_mordaine_defeated"],
+	},
+	# DRAFT (cowir-story): the party plans for Snary's betrayal in front of him.
+	"world1_chat_companion_loyal": {
+		"title": "The Most Loyal",
+		"world": 1,
+		"unlock": ["cutscene_flag_world1_companion_join_complete", "party_chat_viewed_world1_chat_companion_stitches"],
+		"lock": ["world1_mordaine_defeated"],
+	},
 	"world1_guidance_cave": {
 		"title": "Where Next? (Cave)",
 		"world": 1,
