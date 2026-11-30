@@ -110,6 +110,9 @@ func test_every_sfx_player_rides_the_sfx_bus() -> void:
 		return
 	var sfx_bus: String = str(sm.get_script().get_script_constant_map()["SFX_BUS"])
 	var expected_elsewhere := {"_music_player": true, "_music_player_b": true, "_ambient_player": true}
+	## Speech rides the Voice bus (Voice Volume), checked by name below so a NEW player cannot slip onto it unnoticed.
+	var voice_bus: String = str(sm.get_script().get_script_constant_map()["VOICE_BUS"])
+	var expected_on_voice := {"_voice_player": true, "_line_player": true}
 	var wrong: Array = []
 	var on_sfx: int = 0
 	for p in _declared_players():
@@ -117,6 +120,10 @@ func test_every_sfx_player_rides_the_sfx_bus() -> void:
 		if node == null:
 			continue
 		if expected_elsewhere.has(p):
+			continue
+		if expected_on_voice.has(p):
+			if str(node.bus) != voice_bus:
+				wrong.append("%s rides '%s', not '%s' — Voice Volume would not reach it" % [p, node.bus, voice_bus])
 			continue
 		if str(node.bus) != sfx_bus:
 			wrong.append("%s rides '%s', not '%s' — the SFX slider would not reach it" % [p, node.bus, sfx_bus])

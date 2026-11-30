@@ -144,6 +144,11 @@ const CRIT_THUD_TRIM_DB: float = -4.0
 const DEATH_PLAYER_BASE_DB: float = SFX_BATTLE_BASE_DB + 2.0
 ## Battle quips do not duck music, so voice sits ~2.4 dB over the bed (voice -18.3 LUFS vs music -14.7 at -10 dB); at -16 it was 9.6 dB under (struktured 2026-09-24).
 const VOICE_PLAYER_BASE_DB: float = -4.0
+## Speech has its own bus (cowir-music, 2026-11-30): the battle pack (_voice_player) and recorded or live dialogue lines
+## (_line_player) ride it, so Voice Volume reaches every spoken line and nothing else. It sends straight to Master, so
+## speech never passes through MusicNight/MusicDuck: the dialogue duck still lowers the MUSIC under a line (slot 0),
+## it just never touches the voice itself. SFX and Voice are two separate sliders.
+const VOICE_BUS := "Voice"
 const PICKUP_PLAYER_BASE_DB: float = SFX_UI_BASE_DB
 const DEATH_CUE_BOOST_DB: float = 6.0
 ## File-path headroom, keyed by the cue that actually plays. Empty for every other death cry.
@@ -634,9 +639,19 @@ func _ensure_sfx_bus() -> void:
 	AudioServer.set_bus_send(idx, "Master")
 
 
+func _ensure_voice_bus() -> void:
+	if AudioServer.get_bus_index(VOICE_BUS) != -1:
+		return  # already added (autoload re-init safety)
+	var idx: int = AudioServer.bus_count
+	AudioServer.add_bus(idx)
+	AudioServer.set_bus_name(idx, VOICE_BUS)
+	AudioServer.set_bus_send(idx, "Master")
+
+
 func _setup_audio_players() -> void:
 	"""Create audio players for different channels"""
 	_ensure_sfx_bus()
+	_ensure_voice_bus()
 
 	# Players sit permanently at their DESIGN-INTENT base level; the slider attenuates the BUS.
 	# That keeps the per-channel mix (UI quietest, battle loudest) exactly as authored while
@@ -687,13 +702,13 @@ func _setup_audio_players() -> void:
 	_voice_player = AudioStreamPlayer.new()
 	_voice_player.name = "VoicePlayer"
 	_voice_player.volume_db = VOICE_PLAYER_BASE_DB
-	_voice_player.bus = SFX_BUS
+	_voice_player.bus = VOICE_BUS
 	add_child(_voice_player)
 
 	_line_player = AudioStreamPlayer.new()
 	_line_player.name = "LinePlayer"
 	_line_player.volume_db = VOICE_PLAYER_BASE_DB
-	_line_player.bus = SFX_BUS
+	_line_player.bus = VOICE_BUS
 	_line_player.finished.connect(_on_voiced_line_finished)
 	add_child(_line_player)
 
@@ -5644,6 +5659,17 @@ func set_music_volume(normalized: float) -> void:
 		_ambient_player.volume_db = db + AMBIENT_OFFSET_DB + _ambient_trim_db
 	if _soundscape:
 		_soundscape.refresh_levels()
+
+
+## Voice Volume (0.0 to 1.0): attenuates the Voice bus, so the battle pack, recorded dialogue and live lines move
+## together and keep their per-line gain_db mix. Zero mutes it. Same shape as set_sfx_volume's bus write; no tween.
+func set_voice_volume(normalized: float) -> void:
+	_ensure_voice_bus()
+	var idx := AudioServer.get_bus_index(VOICE_BUS)
+	if idx == -1:
+		return
+	AudioServer.set_bus_volume_db(idx, linear_to_db(clamp(normalized, 0.0, 1.0)) if normalized > 0.01 else -80.0)
+	AudioServer.set_bus_mute(idx, normalized <= 0.01)
 
 
 func set_sfx_volume(normalized: float) -> void:
