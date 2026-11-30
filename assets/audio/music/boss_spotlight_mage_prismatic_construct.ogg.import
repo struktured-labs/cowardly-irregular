@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/boss_spotlight_mage_prismatic_construct.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://dmxvoiwdypn3w"
+path="res://.godot/imported/boss_spotlight_mage_prismatic_construct.ogg-8b3359c64203e2d9e3c8d9dcf6e2658d.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/boss_spotlight_mage_prismatic_construct.ogg"
-dest_files=["res://.godot/imported/boss_spotlight_mage_prismatic_construct.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/boss_spotlight_mage_prismatic_construct.ogg-8b3359c64203e2d9e3c8d9dcf6e2658d.oggvorbisstr"]
 
 [params]
 

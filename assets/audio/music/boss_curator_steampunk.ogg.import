@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/boss_curator_steampunk.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://b3hx2xd1kmors"
+path="res://.godot/imported/boss_curator_steampunk.ogg-f3d75c99f108eba72f8639150038075b.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/boss_curator_steampunk.ogg"
-dest_files=["res://.godot/imported/boss_curator_steampunk.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/boss_curator_steampunk.ogg-f3d75c99f108eba72f8639150038075b.oggvorbisstr"]
 
 [params]
 

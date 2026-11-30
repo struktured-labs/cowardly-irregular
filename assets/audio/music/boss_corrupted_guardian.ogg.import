@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/boss_corrupted_guardian.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://m14ebo8syudv"
+path="res://.godot/imported/boss_corrupted_guardian.ogg-98ddcd32a50ff8a8c2e850ba2537d7dc.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/boss_corrupted_guardian.ogg"
-dest_files=["res://.godot/imported/boss_corrupted_guardian.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/boss_corrupted_guardian.ogg-98ddcd32a50ff8a8c2e850ba2537d7dc.oggvorbisstr"]
 
 [params]
 

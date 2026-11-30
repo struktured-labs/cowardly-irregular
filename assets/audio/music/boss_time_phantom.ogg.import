@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/boss_time_phantom.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://dw6a381vs6w71"
+path="res://.godot/imported/boss_time_phantom.ogg-b9d3f71d9d21bf13409dcf9acd599321.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/boss_time_phantom.ogg"
-dest_files=["res://.godot/imported/boss_time_phantom.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/boss_time_phantom.ogg-b9d3f71d9d21bf13409dcf9acd599321.oggvorbisstr"]
 
 [params]
 

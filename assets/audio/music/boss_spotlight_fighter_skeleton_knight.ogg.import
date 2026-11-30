@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/boss_spotlight_fighter_skeleton_knight.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://djpj1reeije84"
+path="res://.godot/imported/boss_spotlight_fighter_skeleton_knight.ogg-f58674ef0c8fdfb8727cbb2f35d0c807.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/boss_spotlight_fighter_skeleton_knight.ogg"
-dest_files=["res://.godot/imported/boss_spotlight_fighter_skeleton_knight.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/boss_spotlight_fighter_skeleton_knight.ogg-f58674ef0c8fdfb8727cbb2f35d0c807.oggvorbisstr"]
 
 [params]
 

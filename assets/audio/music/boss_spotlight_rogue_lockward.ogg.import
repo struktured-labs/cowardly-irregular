@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/boss_spotlight_rogue_lockward.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://c0ycublj7wty3"
+path="res://.godot/imported/boss_spotlight_rogue_lockward.ogg-f3303c235595c57f284de97e8b9299da.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/boss_spotlight_rogue_lockward.ogg"
-dest_files=["res://.godot/imported/boss_spotlight_rogue_lockward.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/boss_spotlight_rogue_lockward.ogg-f3303c235595c57f284de97e8b9299da.oggvorbisstr"]
 
 [params]
 

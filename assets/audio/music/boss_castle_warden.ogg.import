@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/boss_castle_warden.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://b5cgoup2gkqk4"
+path="res://.godot/imported/boss_castle_warden.ogg-9d16c8952c305c5f633e276a20adc2b4.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/boss_castle_warden.ogg"
-dest_files=["res://.godot/imported/boss_castle_warden.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/boss_castle_warden.ogg-9d16c8952c305c5f633e276a20adc2b4.oggvorbisstr"]
 
 [params]
 

@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/battle_dark_knight.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://nam76p6hr5p8"
+path="res://.godot/imported/battle_dark_knight.ogg-d717c10f86600e6bf77d528953cef451.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/battle_dark_knight.ogg"
-dest_files=["res://.godot/imported/battle_dark_knight.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/battle_dark_knight.ogg-d717c10f86600e6bf77d528953cef451.oggvorbisstr"]
 
 [params]
 

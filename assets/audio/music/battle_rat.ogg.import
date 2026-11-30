@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/battle_rat.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://cp3qmmhp8dbuu"
+path="res://.godot/imported/battle_rat.ogg-bcd6838aea8eb4e6ae84edee797e7850.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/battle_rat.ogg"
-dest_files=["res://.godot/imported/battle_rat.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/battle_rat.ogg-bcd6838aea8eb4e6ae84edee797e7850.oggvorbisstr"]
 
 [params]
 

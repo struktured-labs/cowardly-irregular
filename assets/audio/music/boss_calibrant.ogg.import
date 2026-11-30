@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/boss_calibrant.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://cvk5wot7jrscx"
+path="res://.godot/imported/boss_calibrant.ogg-5c196b2be21c1d56eb5c78881b630c8b.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/boss_calibrant.ogg"
-dest_files=["res://.godot/imported/boss_calibrant.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/boss_calibrant.ogg-5c196b2be21c1d56eb5c78881b630c8b.oggvorbisstr"]
 
 [params]
 

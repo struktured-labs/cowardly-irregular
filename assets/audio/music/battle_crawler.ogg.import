@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/battle_crawler.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://duwcqfog2g6ll"
+path="res://.godot/imported/battle_crawler.ogg-8a2bdb977b80415bdd667746699b602c.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/battle_crawler.ogg"
-dest_files=["res://.godot/imported/battle_crawler.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/battle_crawler.ogg-8a2bdb977b80415bdd667746699b602c.oggvorbisstr"]
 
 [params]
 

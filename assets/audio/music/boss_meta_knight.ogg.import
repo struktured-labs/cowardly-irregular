@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/boss_meta_knight.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://ct21rjmhwgs6q"
+path="res://.godot/imported/boss_meta_knight.ogg-72a28778dca179b3ff6ea9c05c59cd35.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/boss_meta_knight.ogg"
-dest_files=["res://.godot/imported/boss_meta_knight.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/boss_meta_knight.ogg-72a28778dca179b3ff6ea9c05c59cd35.oggvorbisstr"]
 
 [params]
 
