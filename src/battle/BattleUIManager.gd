@@ -24,7 +24,7 @@ var _party_status_boxes: Array = []
 const PARTY_COMPACT_TIERS := ["StatMods", "ap_inline", "tight"]
 ## Letters of a member's name that always show beside an inlined AP.
 const PARTY_NAME_MIN_CHARS := 6
-## How many PARTY_COMPACT_TIERS this battle has applied; it only climbs, so the panel never flickers between layouts.
+## How many PARTY_COMPACT_TIERS this battle has applied; a tier is given back only when the room it saved is free again.
 var party_compact_tier: int = 0
 
 ## Dynamic enemy status UI elements
@@ -369,10 +369,14 @@ func _create_character_status_box(idx: int, member: Combatant) -> VBoxContainer:
 	var ap_label = RichTextLabel.new()
 	ap_label.name = "AP"
 	ap_label.bbcode_enabled = true
-	ap_label.fit_content = true
-	ap_label.custom_minimum_size = Vector2(0, 20)
+	## One clipped line: a status list that wrapped grew every row at once and ratcheted the panel's compaction (Guardian Wall, 2026-11-30).
+	ap_label.fit_content = false
+	ap_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	ap_label.clip_contents = true
+	ap_label.scroll_active = false
 	ap_label.add_theme_font_size_override("normal_font_size", TextScale.scaled(15))
 	ap_label.add_theme_font_size_override("bold_font_size", TextScale.scaled(15))
+	ap_label.custom_minimum_size = Vector2(0, party_ap_line_height(ap_label))
 	ap_label.text = "AP: 0"
 	box.add_child(ap_label)
 
@@ -411,6 +415,7 @@ func _inline_party_ap(box: Node) -> void:
 		return
 	ap.reparent(header, false)
 	ap.autowrap_mode = TextServer.AUTOWRAP_OFF
+	ap.fit_content = true
 	ap.size_flags_horizontal = Control.SIZE_SHRINK_END
 	ap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var name_label := header.get_node_or_null("Name") as Label
@@ -455,15 +460,56 @@ static func party_ap_label(box: Node) -> Node:
 	return ap if ap else box.get_node_or_null("Header/AP")
 
 
-## One compaction step when the panel's bottom passes `limit_y`; true when a row was dropped (the caller re-measures next frame).
+## One line of the AP row's own font at its Text Size, never below the ruled 20 px.
+static func party_ap_line_height(label: RichTextLabel) -> float:
+	var px: int = label.get_theme_font_size("normal_font_size")
+	return maxf(20.0, ceilf(label.get_theme_font("normal_font").get_height(px)))
+
+
+## Pixels each applied tier gave back, measured on the settled step after it; a tier relaxes only when that much room is free.
+var _party_tier_saved := {}
+var _party_climb_bottom := -1.0
+## Room beyond a tier's own height that must be free before it relaxes, so one pixel of jitter cannot flip the layout.
+const PARTY_RELAX_SLACK := 8.0
+
+
+## One compaction step against `limit_y`: a tier is dropped while the panel overruns, and given back once its rows fit again; true when the layout changed (the caller re-measures next frame).
 func compact_party_panel_step(panel_bottom: float, limit_y: float) -> bool:
-	if panel_bottom <= limit_y or party_compact_tier >= PARTY_COMPACT_TIERS.size():
-		return false
-	party_compact_tier += 1
+	if _party_climb_bottom >= 0.0:
+		_party_tier_saved[party_compact_tier] = maxf(0.0, _party_climb_bottom - panel_bottom)
+		_party_climb_bottom = -1.0
+	if panel_bottom > limit_y:
+		if party_compact_tier >= PARTY_COMPACT_TIERS.size():
+			return false
+		_party_climb_bottom = panel_bottom if is_finite(panel_bottom) else -1.0
+		party_compact_tier += 1
+		for box in _party_status_boxes:
+			if is_instance_valid(box):
+				_apply_party_compaction(box)
+		return true
+	if party_compact_tier > 0 and _party_tier_saved.has(party_compact_tier) and panel_bottom + float(_party_tier_saved[party_compact_tier]) + PARTY_RELAX_SLACK <= limit_y:
+		_party_tier_saved.erase(party_compact_tier)
+		party_compact_tier -= 1
+		_rebuild_party_boxes()
+		return true
+	return false
+
+
+## A relaxed tier cannot be undone row by row (AP was reparented, names cut), so the boxes are built again at the lower tier.
+func _rebuild_party_boxes() -> void:
 	for box in _party_status_boxes:
 		if is_instance_valid(box):
-			_apply_party_compaction(box)
-	return true
+			box.get_parent().remove_child(box)
+			box.queue_free()
+	_party_status_boxes.clear()
+	if party_compact_tier < 3:
+		var list := _scene.get_node_or_null("UI/PartyStatusPanel/VBoxContainer") as VBoxContainer
+		if list:
+			list.remove_theme_constant_override("separation")
+			var title := list.get_node_or_null("HeaderRow/Label") as CanvasItem
+			if title:
+				title.visible = true
+	update_character_status()
 
 
 ## A party bar's ruled height grown with its number's Text Size, never below the ruled height (controller 26234: 200% cut the digits).
