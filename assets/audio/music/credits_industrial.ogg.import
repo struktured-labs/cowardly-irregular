@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/credits_industrial.ogg-64296a23a2e95a3022efd4
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0.0
 bpm=0.0
 beat_count=0

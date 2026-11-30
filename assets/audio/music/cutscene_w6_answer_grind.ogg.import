@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/cutscene_w6_answer_grind.ogg-f86158279869aaa2
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0.0
 bpm=0.0
 beat_count=0
