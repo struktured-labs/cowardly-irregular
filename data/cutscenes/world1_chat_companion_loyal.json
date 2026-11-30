@@ -1,0 +1,103 @@
+{
+  "id": "world1_chat_companion_loyal",
+  "title": "The Most Loyal",
+  "world": 1,
+  "trigger": "world1_chat_companion_loyal",
+  "background": "prologue_forest",
+  "description": "DRAFT (cowir-story, needs struktured's ruling). Party chat, after the stitches chat: the party plans for his betrayal in front of him; he takes it as a tribute. The one near-explicit telegraph in W1.",
+  "steps": [
+    {
+      "type": "letterbox_in",
+      "duration": 0.3
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Snary",
+          "text": "Prince Snary has decided to tell you a secret. I am completely loyal.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Fighter",
+          "text": "Noted.",
+          "theme": "fighter",
+          "portrait": "fighter"
+        },
+        {
+          "speaker": "Snary",
+          "text": "More loyal than anyone has ever been.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Rogue",
+          "text": "That's the second time today.",
+          "theme": "rogue",
+          "portrait": "rogue"
+        },
+        {
+          "speaker": "Mage",
+          "text": "Third. He said it to a tree.",
+          "theme": "mage",
+          "portrait": "mage"
+        }
+      ]
+    },
+    {
+      "type": "narration",
+      "text": "Nobody says the word. Everybody is thinking it at the same volume."
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Cleric",
+          "text": "When it happens, do we want him angry, or do we want him easy?",
+          "theme": "cleric",
+          "portrait": "cleric"
+        },
+        {
+          "speaker": "Bard",
+          "text": "Easy. Give him simple rules. A short list. Nothing clever.",
+          "theme": "bard",
+          "portrait": "bard"
+        },
+        {
+          "speaker": "Fighter",
+          "text": "Or good rules, and we beat him anyway. It'd be a better fight.",
+          "theme": "fighter",
+          "portrait": "fighter"
+        },
+        {
+          "speaker": "Snary",
+          "text": "Are we planning a feast in my honour?",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Rogue",
+          "text": "Something like that.",
+          "theme": "rogue",
+          "portrait": "rogue"
+        },
+        {
+          "speaker": "Snary",
+          "text": "Prince Snary accepts. Prince Snary always accepts.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_chat_viewed_world1_chat_companion_loyal",
+      "value": true
+    },
+    {
+      "type": "letterbox_out",
+      "duration": 0.3
+    }
+  ]
+}

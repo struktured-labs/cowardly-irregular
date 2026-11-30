@@ -4,7 +4,7 @@
   "world": 1,
   "trigger": "event_companion_join",
   "background": "cave_entrance",
-  "description": "DRAFT (cowir-story, needs struktured's ruling). After the Rat King: a small stitched dragon-goblin joins the party at a W1 dragon cave mouth.",
+  "description": "DRAFT (cowir-story, needs struktured's ruling). After the Rat King, a small stitched dragon-goblin joins at a W1 dragon cave. The party clocks him as a future betrayer on sight and takes him along anyway. Mostly looks; one deadpan aside he misses.",
   "steps": [
     {
       "type": "letterbox_in",
@@ -32,22 +32,25 @@
         },
         {
           "speaker": "Snary",
-          "text": "You may carry my bag.",
+          "text": "I have been waiting for heroes exactly like you. For no particular reason.",
           "theme": "enemy",
           "portrait": "goblin"
-        },
-        {
-          "speaker": "Fighter",
-          "text": "You don't have a bag.",
-          "theme": "fighter",
-          "portrait": "fighter"
         },
         {
           "speaker": "Snary",
-          "text": "Then you may carry my reputation. It is heavier.",
+          "text": "I shall join you. As a guide. A loyal guide. The most loyal.",
           "theme": "enemy",
           "portrait": "goblin"
-        },
+        }
+      ]
+    },
+    {
+      "type": "narration",
+      "text": "The party looks at each other. It is a short look. It covers a great deal."
+    },
+    {
+      "type": "dialogue",
+      "lines": [
         {
           "speaker": "Rogue",
           "text": "Last Ember of the Sky Lords. Where are the other Sky Lords?",
@@ -71,19 +74,10 @@
           "text": "I am very large for a goblin. Not that I would know any goblins. I know no goblins.",
           "theme": "enemy",
           "portrait": "goblin"
-        }
-      ]
-    },
-    {
-      "type": "wait",
-      "duration": 0.3
-    },
-    {
-      "type": "dialogue",
-      "lines": [
+        },
         {
           "speaker": "Snary",
-          "text": "Slimes drop potions. Three times in ten. Do not ask how I know. I am ancient.",
+          "text": "Slimes drop potions. Three times in ten. Do not ask how I know. Prince Snary is ancient.",
           "theme": "enemy",
           "portrait": "goblin"
         },
@@ -98,16 +92,43 @@
           "text": "Distant cousin. We do not speak. He owes me a mountain.",
           "theme": "enemy",
           "portrait": "goblin"
-        },
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.3
+    },
+    {
+      "type": "dialogue",
+      "lines": [
         {
           "speaker": "Bard",
-          "text": "We could use a guide.",
+          "text": "He's going to turn on us.",
           "theme": "bard",
           "portrait": "bard"
         },
         {
+          "speaker": "Fighter",
+          "text": "Probably.",
+          "theme": "fighter",
+          "portrait": "fighter"
+        },
+        {
+          "speaker": "Bard",
+          "text": "Around the fourth act, I'd guess.",
+          "theme": "bard",
+          "portrait": "bard"
+        },
+        {
+          "speaker": "Fighter",
+          "text": "Then we have three acts of free scouting.",
+          "theme": "fighter",
+          "portrait": "fighter"
+        },
+        {
           "speaker": "Snary",
-          "text": "You could use a legend. Fortunately, they come as a set.",
+          "text": "Prince Snary hears his name being praised. Continue.",
           "theme": "enemy",
           "portrait": "goblin"
         },
@@ -127,7 +148,7 @@
     },
     {
       "type": "narration",
-      "text": "He does not take orders. He does, it turns out, follow rules, if someone writes them for him."
+      "text": "He does not take orders. He does, it turns out, follow rules, if someone writes them for him. The party makes a note to write them carefully."
     },
     {
       "type": "set_flag",
