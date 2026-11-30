@@ -52,7 +52,7 @@ func _ready() -> void:
 	add_child(_sprite)
 	var tex: Texture2D = load_sheet(CompanionData.SPRITE_OVERWORLD)
 	if tex == null:
-		tex = load_sheet(CompanionData.SPRITE_OVERWORLD_FALLBACK)
+		tex = load_sheet(CompanionData.overworld_fallback_sheet())
 		using_fallback_sheet = tex != null
 	_sprite.texture = tex
 	_show_frame(0)

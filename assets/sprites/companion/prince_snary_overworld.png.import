@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://yeo6uxo775x7"
-path="res://.godot/imported/prince_snary.png-0925b431b624632da52bf414ace31fcb.ctex"
+path="res://.godot/imported/prince_snary_overworld.png-fa91868a3aac8258f21a056a6e098fff.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/monsters/overworld/prince_snary.png"
-dest_files=["res://.godot/imported/prince_snary.png-0925b431b624632da52bf414ace31fcb.ctex"]
+source_file="res://assets/sprites/companion/prince_snary_overworld.png"
+dest_files=["res://.godot/imported/prince_snary_overworld.png-fa91868a3aac8258f21a056a6e098fff.ctex"]
 
 [params]
 

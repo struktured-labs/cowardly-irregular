@@ -37,11 +37,17 @@ const MAX_MP := 20
 const KIT: Array[String] = ["ember_cough", "cower", "slash", "steal"]
 const STATES: Array[String] = ["absent", "with_party", "hostile", "rejoined"]
 
-const SPRITE_OVERWORLD_FALLBACK := "res://assets/sprites/monsters/overworld/goblin.png"
-const SPRITE_OVERWORLD := "res://assets/sprites/monsters/overworld/prince_snary.png"
+## His own walk sheet lives outside the roaming-monster root: that root is loaded by monster id, and he has none.
+const SPRITE_OVERWORLD := "res://assets/sprites/companion/prince_snary_overworld.png"
+const SPRITE_OVERWORLD_FALLBACK_ID := "goblin"
 const SPRITE_BATTLE := "res://assets/sprites/monsters/prince_snary.png"
 const PORTRAIT := "res://assets/sprites/portraits/prince_snary.png"
 const LINES_PATH := "res://data/companion_lines.json"
+
+## The stand-in walk sheet when his own is missing: the goblin's, at the path the manifest declares for it.
+static func overworld_fallback_sheet() -> String:
+	return HybridSpriteLoader.overworld_sheet_path("overworld_monster_sheets", SPRITE_OVERWORLD_FALLBACK_ID)
+
 
 static func ask_label() -> String:
 	return "Ask %s" % DISPLAY_NAME

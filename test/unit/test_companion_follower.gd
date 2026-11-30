@@ -45,7 +45,7 @@ func _follower() -> CompanionFollower:
 
 
 func test_the_stand_in_sheet_is_a_real_4x4_grid() -> void:
-	var tex: Texture2D = CompanionFollower.load_sheet(CompanionData.SPRITE_OVERWORLD_FALLBACK)
+	var tex: Texture2D = CompanionFollower.load_sheet(CompanionData.overworld_fallback_sheet())
 	assert_not_null(tex, "the goblin overworld sheet is the fallback and must load")
 	if tex != null:
 		assert_eq(tex.get_size(), Vector2(CompanionFollower.CELL * 4, CompanionFollower.CELL * 4))

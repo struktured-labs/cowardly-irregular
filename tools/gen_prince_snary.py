@@ -5,7 +5,7 @@ Brief: docs/character-profiles/snary.md (was cinderhorn.md) section 3 and docs/d
 (lane/story-companion). Requested by cowir-main via grokbot (t344u), struktured asked for the full companion.
 
 Outputs, all T1 and all new files (nothing existing is modified):
-  assets/sprites/monsters/overworld/prince_snary.png   128x128, 32px cells, rows down/left/right/up x 4 frames
+  assets/sprites/companion/prince_snary_overworld.png   128x128, 32px cells, rows down/left/right/up x 4 frames
   assets/sprites/monsters/prince_snary.png             goblin layout strip, 128px cells (idle 0-1, attack 2-3, hit 4, dead 5)
   assets/sprites/portraits/prince_snary.png            dialogue portrait, cut from the battle idle frame
 
@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OW_GOBLIN = ROOT / "assets/sprites/monsters/overworld/goblin.png"
 PRE_GOBLIN = ROOT / "assets/sprites/monsters/goblin.pre_artist.png"
 DRAGON = ROOT / "assets/sprites/monsters/fire_dragon.png"
-OUT_OW = ROOT / "assets/sprites/monsters/overworld/prince_snary.png"
+OUT_OW = ROOT / "assets/sprites/companion/prince_snary_overworld.png"
 OUT_BATTLE = ROOT / "assets/sprites/monsters/prince_snary.png"
 OUT_PORTRAIT = ROOT / "assets/sprites/portraits/prince_snary.png"
 
