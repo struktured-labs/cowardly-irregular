@@ -3,9 +3,12 @@ class_name PartyStatusScreen
 
 ## FF-style full-party status screen showing all members with
 ## portrait, job, level, HP/MP, equipment, abilities, passives.
-## Arrow keys / D-pad switch focused member. B/Esc closes.
+## Arrow keys / D-pad move across the member cards; L/R cycle the member (wrapping), as on every
+## overworld-menu screen. Confirm makes the focused member the overworld leader. B/Esc closes.
 
 signal closed()
+## Confirm on a card: OverworldMenu makes that index the overworld leader (L/R used to, from its main screen).
+signal leader_chosen(index: int)
 
 const BG_COLOR := Color(0.04, 0.05, 0.08, 0.96)
 const CARD_COLOR := Color(0.10, 0.10, 0.14)
@@ -28,10 +31,15 @@ var party: Array = []
 var focused_index: int = 0
 var _cards: Array = []
 var _detail_panel: Control = null
+## Index of the overworld leader, for the card star; -1 = unknown (standalone/tests).
+var leader_index: int = -1
+## Release-edge gate for L/R, EquipmentMenu's shape: an L2/R2 ramp is a burst of pressed events.
+var _shoulder_held: bool = false
 
 
-func setup(game_party: Array) -> void:
+func setup(game_party: Array, leader: int = -1) -> void:
 	party = game_party
+	leader_index = leader
 	focused_index = clampi(focused_index, 0, max(0, party.size() - 1))
 	call_deferred("_build_ui")
 
@@ -88,7 +96,11 @@ func _build_ui() -> void:
 	var footer := Label.new()
 	footer.name = "ScreenFooter"
 	# "B" named index 1, which on an Xbox pad is ui_accept — Back was telling players to Confirm.
-	footer.text = "←→: Switch member  %s: Back" % InputProfileManager.hint_for_action("ui_cancel")
+	footer.text = "←→/%s/%s: Switch member  %s: Make Leader  %s: Back" % [
+		InputProfileManager.hint_for_action("battle_defer"),
+		InputProfileManager.hint_for_action("battle_advance"),
+		InputProfileManager.hint_for_action("ui_accept"),
+		InputProfileManager.hint_for_action("ui_cancel")]
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_theme_font_size_override("font_size", TextScale.scaled(11))
 	footer.add_theme_color_override("font_color", MUTED)
@@ -192,6 +204,15 @@ func _build_card(member, w: float, h: float, index: int) -> Control:
 	stats.add_theme_font_size_override("font_size", TextScale.scaled(11))
 	stats.add_theme_color_override("font_color", TEXT)
 	card.add_child(stats)
+
+	# Leader star, top-left — the same glyph the overworld menu's card uses.
+	var star := Label.new()
+	star.name = "LeaderStar"
+	star.text = "★" if index == leader_index else ""
+	star.position = Vector2(6, 4)
+	star.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	star.add_theme_color_override("font_color", Color.YELLOW)
+	card.add_child(star)
 
 	# AUTO badge in card top-right — reflects spotlight engine's autobattle_locked.
 	# Debug override (GameState.debug_all_pcs_unlocked) is honored at the UI gate
@@ -565,9 +586,57 @@ func _input(event: InputEvent) -> void:
 		if SoundManager:
 			SoundManager.play_ui("menu_move")
 		get_viewport().set_input_as_handled()
+	# L/R cycle the member and WRAP (the d-pad clamps at the row's ends: it is moving across cards).
+	elif event.is_action_pressed("battle_defer") and not event.is_echo():
+		if not _shoulder_held:
+			_shoulder_held = true
+			_cycle_member(-1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("battle_advance") and not event.is_echo():
+		if not _shoulder_held:
+			_shoulder_held = true
+			_cycle_member(1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_released("battle_defer") or event.is_action_released("battle_advance"):
+		_shoulder_held = false
+	elif event.is_action_pressed("ui_accept") and not event.is_echo():
+		_choose_leader()
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_cancel") and not event.is_echo():
 		_close()
 		get_viewport().set_input_as_handled()
+
+
+func _process(_delta: float) -> void:
+	# Self-heal: a release swallowed by a rebuild must not stick the gate.
+	if _shoulder_held and not Input.is_action_pressed("battle_defer") and not Input.is_action_pressed("battle_advance"):
+		_shoulder_held = false
+
+
+func _cycle_member(dir: int) -> void:
+	if party.size() < 2:
+		return
+	focused_index = wrapi(focused_index + dir, 0, party.size())
+	_update_focus()
+	_rebuild_detail()
+	if SoundManager:
+		SoundManager.play_ui("menu_move")
+
+
+## Confirm: the focused member leads on the overworld. Already leading = refusal cue.
+func _choose_leader() -> void:
+	if party.is_empty() or focused_index < 0 or focused_index >= party.size() or focused_index == leader_index:
+		if SoundManager:
+			SoundManager.play_ui("menu_error")
+		return
+	leader_index = focused_index
+	for i in _cards.size():
+		var star := (_cards[i] as Control).get_node_or_null("LeaderStar") as Label
+		if star:
+			star.text = "★" if i == leader_index else ""
+	leader_chosen.emit(leader_index)
+	if SoundManager:
+		SoundManager.play_ui("menu_select")
 
 
 func _close() -> void:
