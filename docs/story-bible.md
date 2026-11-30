@@ -843,11 +843,11 @@ The antagonist's final words adapt to how you played:
 
 ---
 
-## The Companion: Cinderhorn (Grut (2))
+## The Companion: Snary (goblin (2))
 
-Full profile: [`docs/character-profiles/cinderhorn.md`](character-profiles/cinderhorn.md). Engine needs: [`docs/design/companion-engine-needs.md`](design/companion-engine-needs.md).
+Full profile: [`docs/character-profiles/snary.md`](character-profiles/snary.md). Engine needs: [`docs/design/companion-engine-needs.md`](design/companion-engine-needs.md).
 
-A small dragon-goblin hybrid who walks with the party from W1 to W6. He calls himself **Cinderhorn the Unquenchable, Last Ember of the Sky Lords**. His real name is a duplicate file: **Grut (2)**. His body is a copy of Grut's version 0.3 goblin code, and his head, wings and voice come from the fire-dragon rig the Calibrant scrapped before Pyrroth. The Calibrant stitched him together as a guide to take notes up close, with a faction override set to `party`. The bragging was never written. It emerged.
+A small dragon-goblin hybrid who walks with the party from W1 to W6. He calls himself **Prince Snary, Last Ember of the Sky Lords**. His real name is a duplicate file: **goblin (2)**. His body is a copy of Grut's version 0.3 goblin code, and his head, wings and voice come from the fire-dragon rig the Calibrant scrapped before Pyrroth. The Calibrant stitched him together as a guide to take notes up close, with a faction override set to `party`. The bragging was never written. It emerged.
 
 - **Voice:** a bragging coward. Grand titles, 9 HP, hides behind the Fighter. About 60% wrong on lore, always right on spawns and drops (he reads the encounter table).
 - **Play:** a guest beside the strict five. He is permanently on autobattle and runs only the rules the player writes for him.
