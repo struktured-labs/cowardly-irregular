@@ -2370,6 +2370,23 @@
       "used_by": [
         "script_error"
       ]
+    },
+    "boss_meta_knight": {
+      "file": "assets/audio/music/boss_meta_knight.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Fourth-Wall Fencing",
+      "prompt": "A knight who knows they are in a game and fences with the rules. A swashbuckling duel theme, fast strings and a heroic-villain brass melody, backed by rock drums and overdriven 16-bit guitar. Harpsichord flourishes and a melody that winks, quoting a victory fanfare and then breaking it. Cocky, brilliant, a real rival fight. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES JRPG boss battle, rival knight duel, E minor, 160 BPM, fast swashbuckling strings, heroic-villain brass melody, rock drums and overdriven guitar, harpsichord flourishes, cocky and intense",
+      "model": "suno-v6",
+      "duration": 149.2,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_meta_knight-b5b66f67.mp3",
+      "used_by": [
+        "meta_knight"
+      ]
     }
   },
   "tier_priority": [
