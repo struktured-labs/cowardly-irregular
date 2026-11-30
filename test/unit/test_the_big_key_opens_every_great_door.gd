@@ -55,3 +55,18 @@ func test_a_great_door_draws_as_wall_until_opened() -> void:
 	assert_eq(c._char_to_tile_type("V"), c._char_to_tile_type("M"), "a great door draws as wall")
 	assert_eq(c._char_to_tile_type("E"), c._char_to_tile_type("."), "the Big Key lies on floor")
 	c.free()
+
+
+func test_a_painted_big_key_keeps_its_size_and_a_drawn_one_is_not_tinted() -> void:
+	var m := DungeonMechanics.new()
+	var marker: Node2D = m._create_pickup_marker(Vector2.ZERO, "big_key")
+	var spr: Sprite2D = marker.get_child(0)
+	if bool(spr.get_meta(&"dm_drawn", false)):
+		assert_eq(spr.scale, Vector2.ONE, "the drawn Big Key is its own size")
+		assert_eq(spr.self_modulate, Color.WHITE, "and its own colours")
+	else:
+		assert_eq(spr.scale, Vector2(1.5, 1.5), "the painted Big Key is the small key drawn large")
+		assert_ne(spr.self_modulate, Color.WHITE, "and tinted")
+	assert_eq(DungeonMechanics.drawn_art(""), null, "a resource with no art key stays painted")
+	marker.free()
+	m.free()
