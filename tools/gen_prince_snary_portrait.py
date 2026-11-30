@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Cinderhorn / Grut (2) dialogue portrait: one gpt-image edit, anchored on the derived battle composite. T1.
+"""Prince Snary (prince_snary; was Cinderhorn / Grut (2)) dialogue portrait: one gpt-image edit, anchored on the derived battle composite. T1.
 
-Identity comes from tools/gen_grut_2.py's own battle idle frame (goblin body, fire-dragon head, one stubby horn,
+Identity comes from tools/gen_prince_snary.py's own battle idle frame (goblin body, fire-dragon head, one stubby horn,
 coronet, stitched seam); style from the cleric portrait, as the story-portrait tools do.
 gpt-image-1 is retired on our key (400 "does not exist", 2026-11-30); the default is its successor gpt-image-1.5.
-    set -a; . ./setenv.sh; set +a; uv run python tools/gen_grut_2_portrait.py [--quality high]
+    set -a; . ./setenv.sh; set +a; uv run python tools/gen_prince_snary_portrait.py [--quality high]
 """
 from __future__ import annotations
 
@@ -17,17 +17,17 @@ from pathlib import Path
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import gen_grut_2 as g  # noqa: E402
+import gen_prince_snary as g  # noqa: E402
 
 ROOT = g.ROOT
 STYLE = ROOT / "assets/sprites/portraits/cleric.png"
-RAW = ROOT / "tmp/grut_2_portrait"
+RAW = ROOT / "tmp/prince_snary_portrait"
 COST = {"low": 0.011, "medium": 0.042, "high": 0.167}  # gpt-image-1 rates; 1.5 is billed at its own
 PROMPT = (
     "16-bit JRPG pixel-art character portrait bust, in the exact style of the first reference image: bold dark "
     "outlines, soft cel shading, head fills about 60% of the frame, upper shoulders at the bottom, centered, on a "
     "fully transparent background, no scenery, no text, no weapons. Character (second reference image is his body): "
-    "CINDERHORN, also styled GRAND DUKE GIBLET, a small bragging coward. A fire-dragon HEAD of near-black scales with "
+    "PRINCE SNARY, a small bragging coward. A fire-dragon HEAD of near-black scales with "
     "glowing orange lava cracks and one amber eye, facing three-quarter left, with exactly ONE short stubby orange "
     "horn he is proud of and a tiny gold coronet perched beside it, sitting on a scrawny GREEN goblin body in a "
     "brown leather vest with a purple cape collar. Where the dragon neck meets the goblin collar there is a clearly "
