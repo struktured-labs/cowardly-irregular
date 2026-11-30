@@ -44,10 +44,10 @@ func _vista_script() -> GDScript:
 	return load(CASTLE_VISTA)
 
 
-## Top of the castle silhouette in global coords (roof apex of the towers).
+## Top of the castle silhouette in global coords (top of the drawn castle's canvas).
 func _castle_top_y() -> float:
 	var s := _vista_script()
-	return _vista().global_position.y + s.CASTLE_BASE - (104.0 * s.CASTLE_SCALE)
+	return _vista().global_position.y + s.CASTLE_BASE - (s.CASTLE_HEIGHT * s.CASTLE_SCALE)
 
 
 func _castle_base_y() -> float:

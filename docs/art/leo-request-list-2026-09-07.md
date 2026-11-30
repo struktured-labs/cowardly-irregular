@@ -83,6 +83,14 @@ Roaming monsters and NPCs walk the overworld at 32px. We derive/generate these
 (they're tiny), so only grab any you personally care about — e.g. the slime or
 goblin waddling. Format: 128×128 sheet, 4×4 grid, rows = down/left/right/up.
 
+## 8. Castle Harmonia skyline — stand-in today
+
+The distant castle the party sees from Harmonia after the first cave
+(`assets/sprites/vista/castle_harmonia_vista.png`, 300×200 at 1:1, transparent,
+plus a white window mask for night glow). Today it is a procedural STAND-IN
+(tools/gen_castle_vista.py, added 2026-11-30 after Carmelo called the old one
+"a joke"). Your own castle at the same size would replace it outright.
+
 ---
 *Anything here can be reordered by whatever you're excited to draw — priority
 is our read of impact, not a schedule. — Carmelo & the sprite pipeline*

@@ -8358,5 +8358,13 @@
       "tier": "T1",
       "source": "The shared summoning circle every summon rises from (a separate still, cowir-battle 21015). gpt-image-2 on magenta, keyed and quantized to 64 colours -- tools/gen_summon_splash.py; T1, artist veto applies. One still on a transparent background, figure standing on its bottom edge; the battle sequence owns the motion (cowir-battle 21015)."
     }
+  },
+  "vista_art": {
+    "castle_harmonia": {
+      "path": "res://assets/sprites/vista/castle_harmonia_vista.png",
+      "windows": "res://assets/sprites/vista/castle_harmonia_vista_windows.png",
+      "tier": "T1",
+      "source": "STAND-IN, NOT ARTIST. Hand-authored procedural pixel art by tools/gen_castle_vista.py (no image model, $0), 300x200 at the village's 1:1 density: round towers shaded as cylinders lit from the upper left, coursed brick, corbelled crenellations, conical slate roofs, gold finials, red pennants, arched windows, gatehouse with portcullis, 1px dark outline; 21 colours. Replaces CastleVista's draw_rect castle (struktured 2026-11-30, after_cave castle reveal: 'its a joke'); that castle survives as _draw_castle_pre_rework(), the missing-art fallback. 'windows' is a white mask CastleVista tints warm at night. Listed for the artist in docs/art/leo-request-list-2026-09-07.md; artist veto applies."
+    }
   }
 }
