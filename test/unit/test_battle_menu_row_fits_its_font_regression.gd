@@ -139,7 +139,7 @@ func test_a_larger_text_size_still_fits_the_line_and_the_mp_cost() -> void:
 	assert_not_null(name)
 	assert_not_null(cost)
 	assert_eq(name.get_theme_font_size("font_size"), TextScale.scaled(16))
-	assert_eq(cost.get_theme_font_size("font_size"), TextScale.scaled(10))
+	assert_eq(cost.get_theme_font_size("font_size"), TextScale.scaled(14))
 	_fits(name)
 	_fits(cost)
 	var cap := int(menu.get_viewport_rect().size.x) / 2

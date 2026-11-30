@@ -66,7 +66,7 @@ func test_the_status_line_is_taller_than_its_box_at_the_largest_preset() -> void
 	var l: Label = await _open(top)
 	if l == null:
 		return
-	var h: float = l.get_theme_font("font").get_height(TextScale.scaled(12))
+	var h: float = l.get_theme_font("font").get_height(TextScale.scaled(14))
 	assert_gt(h, 22.0, "CONTROL @%sx: at the Text Size the status line is %.0f px tall, taller than its authored 22 px box" % [top, h])
 
 
@@ -79,7 +79,7 @@ func test_every_preset_keeps_the_px_and_holds_the_status() -> void:
 		var px: int = l.get_theme_font_size("font_size")
 		var h: float = f.get_height(px)
 		var w: float = f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-		assert_eq(px, TextScale.scaled(12), "@%sx: the status keeps the Text Size (was shrunk)" % s)
+		assert_eq(px, TextScale.scaled(14), "@%sx: the status keeps the Text Size (was shrunk)" % s)
 		assert_lte(w, l.size.x + 0.5, "@%sx: the longest status (%.0f px) fits its %.0f px box" % [s, w, l.size.x])
 		assert_lte(l.position.x + l.size.x, 1280.0, "@%sx: the status box stays on screen" % s)
 		assert_gte(l.size.y, h - 0.5, "@%sx: the status box holds its %.0f px line (box %.0f)" % [s, h, l.size.y])
@@ -90,10 +90,10 @@ func test_100_percent_keeps_the_authored_status() -> void:
 	var l: Label = await _open(1.0)
 	if l == null:
 		return
-	assert_eq(l.position, Vector2(130, 28), "the status sits where it was")
+	assert_eq(l.position, Vector2(130, 34), "the status sits where it was")
 	## The shipped box is set before add_child, so it takes the default font's minimum (24 at 1.0), not its authored 22: assert the relation.
 	assert_eq(l.size.x, 1134.0, "the status keeps its authored width")
 	assert_gte(l.size.y, 22.0, "the status box is no shorter than its authored 22")
-	assert_gte(l.size.y, l.get_theme_font("font").get_height(12), "and holds its 12 px line")
-	assert_eq(l.get_theme_font_size("font_size"), 12, "at 12 px")
-	assert_eq(_ed._top_band_h, 50.0, "the grid starts where it did")
+	assert_gte(l.size.y, l.get_theme_font("font").get_height(14), "and holds its 12 px line")
+	assert_eq(l.get_theme_font_size("font_size"), 14, "at 14 px")
+	assert_eq(_ed._top_band_h, 60.0, "the grid starts below the taller 2x status")

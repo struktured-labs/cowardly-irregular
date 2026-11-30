@@ -2313,7 +2313,7 @@ func _create_status_icon_label(text: String, color: Color) -> PanelContainer:
 
 	var label = Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", TextScale.scaled(8))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(label)
@@ -2571,7 +2571,7 @@ func _build_input_hint_bar() -> void:
 	# ...and re-derived when the pad arrives or leaves, not only when the bar is first built.
 	if InputProfileManager and not InputProfileManager.input_device_changed.is_connected(_refresh_input_hint_bar):
 		InputProfileManager.input_device_changed.connect(_refresh_input_hint_bar)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", Color(0.85, 0.85, 0.95, 0.95))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -2640,7 +2640,7 @@ func _build_weather_layer() -> void:
 		_weather_tag.offset_top = 8
 		_weather_tag.offset_bottom = 30
 		_weather_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		_weather_tag.add_theme_font_size_override("font_size", TextScale.scaled(12))
+		_weather_tag.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		_weather_tag.add_theme_color_override("font_color", Color(0.8, 0.85, 1.0, 0.9))
 		_weather_tag.visible = false
 		ui_root.add_child(_weather_tag)
@@ -2709,7 +2709,7 @@ func enable_autogrind_console() -> void:
 	_autogrind_console.scroll_active = true
 	_autogrind_console.scroll_following = true
 	_autogrind_console.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_autogrind_console.add_theme_font_size_override("normal_font_size", TextScale.scaled(13))
+	_autogrind_console.add_theme_font_size_override("normal_font_size", TextScale.scaled(14))
 	_autogrind_console.add_theme_font_size_override("bold_font_size", TextScale.scaled(14))
 	_autogrind_console.add_theme_color_override("default_color", Color(0.8, 0.8, 0.9))
 

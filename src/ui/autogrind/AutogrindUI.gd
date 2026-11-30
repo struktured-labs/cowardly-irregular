@@ -441,21 +441,21 @@ func _build_header(vp_size: Vector2) -> void:
 	var eff_label = Label.new()
 	eff_label.text = "Eff: %.1fx" % _efficiency
 	eff_label.position = Vector2(stats_x, _grew(16))
-	eff_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	eff_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	eff_label.add_theme_color_override("font_color", Color.LIME)
 	add_child(eff_label)
 
 	var corr_label = Label.new()
 	corr_label.text = "Corr: %.1f" % _corruption
 	corr_label.position = Vector2(stats_x + _grew(80), _grew(16))
-	corr_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	corr_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	corr_label.add_theme_color_override("font_color", _get_corruption_color(_corruption))
 	add_child(corr_label)
 
 	var battles_label = Label.new()
 	battles_label.text = "Battles: %d" % _battles_won
 	battles_label.position = Vector2(stats_x + _grew(160), _grew(16))
-	battles_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	battles_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	battles_label.add_theme_color_override("font_color", TEXT_COLOR)
 	add_child(battles_label)
 
@@ -474,7 +474,7 @@ func _build_grid_panel(panel_size: Vector2) -> Control:
 	var title = Label.new()
 	title.text = "INTERRUPT RULES (OR)"
 	title.position = Vector2(8, _grew(4))
-	title.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", HEADER_COLOR)
 	panel.add_child(title)
 
@@ -566,7 +566,7 @@ func _create_resume_button(panel_size: Vector2) -> Control:
 
 	var label = Label.new()
 	label.text = "RESUME (%d battles, %d EXP)" % [battles, exp]
-	label.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", Color(0.7, 0.9, 1.0))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.position = Vector2(2, _grew(6))
@@ -595,7 +595,7 @@ func _build_status_panel(panel_size: Vector2) -> Control:
 	var title = Label.new()
 	title.text = "SESSION STATUS"
 	title.position = Vector2(8, _grew(4))
-	title.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", HEADER_COLOR)
 	panel.add_child(title)
 
@@ -621,7 +621,7 @@ func _build_status_panel(panel_size: Vector2) -> Control:
 		var presets_label = Label.new()
 		presets_label.text = "SAVED PRESETS"
 		presets_label.position = Vector2(8, y)
-		presets_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		presets_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		presets_label.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(presets_label)
 		y += _grew(14)
@@ -637,7 +637,7 @@ func _build_status_panel(panel_size: Vector2) -> Control:
 				flags += " PD"
 			p_label.text = "[%d] %s (%dr%s)" % [i + 4, preset.get("name", "?"), rule_count, flags]
 			p_label.position = Vector2(12, y)
-			p_label.add_theme_font_size_override("font_size", TextScale.scaled(9))
+			p_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			p_label.add_theme_color_override("font_color", Color(0.5, 0.8, 1.0))
 			panel.add_child(p_label)
 			y += _grew(12)
@@ -649,7 +649,7 @@ func _build_status_panel(panel_size: Vector2) -> Control:
 		var hist_label = Label.new()
 		hist_label.text = "RECENT SESSIONS"
 		hist_label.position = Vector2(8, y)
-		hist_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		hist_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		hist_label.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(hist_label)
 		y += _grew(14)
@@ -669,7 +669,7 @@ func _build_status_panel(panel_size: Vector2) -> Control:
 			var line = Label.new()
 			line.text = line_text
 			line.position = Vector2(12, y)
-			line.add_theme_font_size_override("font_size", TextScale.scaled(9))
+			line.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			line.add_theme_color_override("font_color", Color(0.6, 0.6, 0.7))
 			panel.add_child(line)
 			y += _grew(12)
@@ -679,7 +679,7 @@ func _build_status_panel(panel_size: Vector2) -> Control:
 	var log_label = Label.new()
 	log_label.text = "BATTLE LOG"
 	log_label.position = Vector2(8, y)
-	log_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	log_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	log_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(log_label)
 	y += _grew(16)
@@ -689,7 +689,7 @@ func _build_status_panel(panel_size: Vector2) -> Control:
 	_battle_log.scroll_following = true
 	_battle_log.position = Vector2(4, y)
 	_battle_log.size = Vector2(panel_size.x - 8, max(_grew(40), panel_size.y - y - 8))
-	_battle_log.add_theme_font_size_override("normal_font_size", TextScale.scaled(10))
+	_battle_log.add_theme_font_size_override("normal_font_size", TextScale.scaled(14))
 	_battle_log.add_theme_color_override("default_color", TEXT_COLOR)
 	panel.add_child(_battle_log)
 	if not _battle_log_lines.is_empty():
@@ -706,7 +706,7 @@ func _create_party_status_row(member: Combatant, width: float) -> Control:
 	var name_lbl = Label.new()
 	name_lbl.text = member.combatant_name
 	name_lbl.position = Vector2(0, 0)
-	name_lbl.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	name_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_lbl.add_theme_color_override("font_color", TEXT_COLOR if member.is_alive else DANGER_COLOR)
 	row.add_child(name_lbl)
 
@@ -729,7 +729,7 @@ func _create_party_status_row(member: Combatant, width: float) -> Control:
 	var hp_text = Label.new()
 	hp_text.text = "%d/%d" % [member.current_hp, member.max_hp]
 	hp_text.position = Vector2(bar_x + bar_w + _grew(4), 0)
-	hp_text.add_theme_font_size_override("font_size", TextScale.scaled(9))
+	hp_text.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hp_text.add_theme_color_override("font_color", DISABLED_COLOR)
 	row.add_child(hp_text)
 
@@ -749,9 +749,9 @@ func _build_footer(vp_size: Vector2) -> void:
 	var footer = Label.new()
 	_footer_label = footer
 	footer.text = _hint_strip_text()
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
-	var tog_px: int = TextScale.scaled(11)
+	var tog_px: int = TextScale.scaled(14)
 	var ls_key: String = _pad_or_key(InputProfileManager.button_name_for_index(JOY_BUTTON_X), "H")
 	## Each toggle is as wide as its own widest caption ("OFF") in the face: 200 held 304 px of PERMADEATH at 1.25x.
 	var tog_w: float = maxf(_grew(200), maxf(_text_width_in_tree("%s LUDICROUS: OFF" % ls_key, tog_px),
@@ -909,7 +909,7 @@ func _action_text_width(action: Dictionary) -> float:
 ## the frame you set it (measured: 160px for a 112px box). `get_multiline_string_size` with the
 ## label's own break flags answers synchronously and cannot be stale.
 func _wrapped_cell_text_height(f: Font, text: String, w: float) -> float:
-	return f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, w, TextScale.scaled(10),
+	return f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, w, TextScale.scaled(14),
 		-1, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE).y + 8.0
 
 
@@ -1013,7 +1013,7 @@ func _create_condition_cell(row_idx: int, cond_idx: int, condition: Dictionary, 
 	var label = Label.new()
 	label.text = _format_condition(condition)
 	label.position = Vector2(4, 4)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", TEXT_COLOR)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -1078,7 +1078,7 @@ func _create_action_cell(row_idx: int, act_idx: int, action: Dictionary, h: floa
 	# derived as 120 (data_corruption, measured by the all-289 arm).
 	label.clip_text = true
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", TEXT_COLOR)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -1122,7 +1122,7 @@ func _create_empty_condition_hint(row_idx: int, cond_idx: int, h: float = -1.0) 
 	label.text = "+AND"
 	label.position = Vector2(4, _grew(8))
 	label.size = Vector2(CELL_WIDTH / 2 - 8, h - _grew(16))
-	label.add_theme_font_size_override("font_size", TextScale.scaled(9))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", DISABLED_COLOR)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cell.add_child(label)
@@ -1155,7 +1155,7 @@ func _create_empty_action_hint(row_idx: int, act_idx: int, h: float = -1.0) -> C
 	label.text = "[+A]"
 	label.position = Vector2(4, _grew(8))
 	label.size = Vector2(CELL_WIDTH / 2 - 8, h - _grew(16))
-	label.add_theme_font_size_override("font_size", TextScale.scaled(9))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", DISABLED_COLOR)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cell.add_child(label)
@@ -1200,7 +1200,7 @@ func _create_toggle_cell(row_idx: int, is_enabled: bool, h: float = -1.0) -> Con
 	label.text = "[ON]" if is_enabled else "[OFF]"
 	label.position = Vector2(4, _grew(8))
 	label.size = Vector2(tog_w - 8.0, h - _grew(16))
-	label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", Color.LIME if is_enabled else Color(1.0, 0.4, 0.4))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cell.add_child(label)
@@ -1217,7 +1217,7 @@ func _create_add_rule_button(row_idx: int, h: float = -1.0) -> Control:
 	"""Create [+ Add Rule] button"""
 	if h < 0.0:
 		h = _grid_row_height()
-	var add_w: float = max(_grew(100), _text_width_in_tree("[+ Add Rule]", TextScale.scaled(10)) + 8.0)
+	var add_w: float = max(_grew(100), _text_width_in_tree("[+ Add Rule]", TextScale.scaled(14)) + 8.0)
 	var cell = Control.new()
 	cell.custom_minimum_size = Vector2(add_w, h)
 	cell.set_meta("cell_type", "add_rule")
@@ -1232,7 +1232,7 @@ func _create_add_rule_button(row_idx: int, h: float = -1.0) -> Control:
 
 	var label = Label.new()
 	## The override goes first: a size set before it is clamped to the minimum at the theme's default size.
-	label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", Color(0.5, 0.7, 0.5))
 	label.text = "[+ Add Rule]"
 	label.position = Vector2(4, _grew(8))
@@ -1274,7 +1274,7 @@ func _create_and_connector(h: float = -1.0) -> Control:
 	var label = Label.new()
 	label.text = "AND"
 	label.position = Vector2(6, h / 2.0 - _grew(10))
-	label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", TEXT_COLOR)
 	container.add_child(label)
 
@@ -1283,7 +1283,7 @@ func _create_and_connector(h: float = -1.0) -> Control:
 
 func _draw_or_connector(y_pos: float, row_idx: int = 0) -> void:
 	"""Draw OR connector between rows"""
-	var px: int = TextScale.scaled(11)
+	var px: int = TextScale.scaled(14)
 	var f: Font = _label_face()
 	var line_h: float = 0.0 if f == null else f.get_height(px)
 	var bg = ColorRect.new()
@@ -3345,7 +3345,7 @@ func _show_permadeath_confirmation() -> void:
 	warn_lbl.text = "[color=white]Enabling [color=%s]PERMADEATH STAKES[/color] means:\n\n- If your party is wiped, the lowest-HP member [color=%s]DIES PERMANENTLY[/color]\n- Their death is saved to disk and cannot be undone\n- Rewards grow %d%%%% faster as compensation\n\n[color=yellow]Are you sure?[/color][/color]" % [_danger, _danger, AutogrindSystem.staking_growth_bonus_percent()]
 	warn_lbl.position = Vector2(_grew(12), _grew(36))
 	warn_lbl.size = Vector2(dialog.size.x - _grew(24), _grew(108))
-	warn_lbl.add_theme_font_size_override("normal_font_size", TextScale.scaled(11))
+	warn_lbl.add_theme_font_size_override("normal_font_size", TextScale.scaled(14))
 	dialog.add_child(warn_lbl)
 
 	# Confirm button
@@ -3363,7 +3363,7 @@ func _show_permadeath_confirmation() -> void:
 	var c_lbl := Label.new()
 	c_lbl.text = "YES, ENABLE STAKES"
 	c_lbl.position = Vector2(_grew(12), _grew(8))
-	c_lbl.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	c_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	c_lbl.add_theme_color_override("font_color", Color.WHITE)
 	confirm_btn.add_child(c_lbl)
 
@@ -3392,7 +3392,7 @@ func _show_permadeath_confirmation() -> void:
 	var ca_lbl := Label.new()
 	ca_lbl.text = "NO, STAY SAFE"
 	ca_lbl.position = Vector2(_grew(28), _grew(8))
-	ca_lbl.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	ca_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	ca_lbl.add_theme_color_override("font_color", Color.WHITE)
 	cancel_btn.add_child(ca_lbl)
 

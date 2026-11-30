@@ -108,14 +108,14 @@ func _create_party_row(index: int, member: Combatant) -> Control:
 	var cursor = Label.new()
 	cursor.name = "Cursor"
 	cursor.text = ">"
-	cursor.add_theme_font_size_override("font_size", 12)
+	cursor.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	cursor.visible = false
 	name_row.add_child(cursor)
 
 	var name_label = Label.new()
 	name_label.name = "NameLabel"
 	name_label.text = member.combatant_name
-	name_label.add_theme_font_size_override("font_size", 12)
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_row.add_child(name_label)
 
@@ -126,7 +126,7 @@ func _create_party_row(index: int, member: Combatant) -> Control:
 	var job_label = Label.new()
 	job_label.name = "JobLabel"
 	job_label.text = job_name
-	job_label.add_theme_font_size_override("font_size", 10)
+	job_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	job_label.add_theme_color_override("font_color", Color(0.6, 0.8, 1.0))
 	row.add_child(job_label)
 
@@ -136,7 +136,7 @@ func _create_party_row(index: int, member: Combatant) -> Control:
 
 	var hp_label = Label.new()
 	hp_label.text = "HP"
-	hp_label.add_theme_font_size_override("font_size", 9)
+	hp_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hp_label.add_theme_color_override("font_color", Color(0.5, 1.0, 0.5))
 	hp_container.add_child(hp_label)
 
@@ -152,7 +152,7 @@ func _create_party_row(index: int, member: Combatant) -> Control:
 	var hp_text = Label.new()
 	hp_text.name = "HPText"
 	hp_text.text = "%d" % member.current_hp
-	hp_text.add_theme_font_size_override("font_size", 9)
+	hp_text.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hp_container.add_child(hp_text)
 
 	# Separator
@@ -282,7 +282,7 @@ func _show_status_view() -> void:
 		job_name = member.job_display_name("Unknown")
 	var job_info = Label.new()
 	job_info.text = "%s  Lv.%d  (EXP: %d/%d)" % [job_name, member.job_level, member.job_exp, member.job_level * 100]
-	job_info.add_theme_font_size_override("font_size", 12)
+	job_info.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	job_info.add_theme_color_override("font_color", Color(0.7, 0.9, 1.0))
 	vbox.add_child(job_info)
 
@@ -321,13 +321,13 @@ func _show_status_view() -> void:
 	for stat in stats:
 		var name_lbl = Label.new()
 		name_lbl.text = stat[0] + ":"
-		name_lbl.add_theme_font_size_override("font_size", 12)
+		name_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		name_lbl.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))
 		stats_grid.add_child(name_lbl)
 
 		var val_lbl = Label.new()
 		val_lbl.text = str(stat[1])
-		val_lbl.add_theme_font_size_override("font_size", 12)
+		val_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		val_lbl.custom_minimum_size.x = 40
 		stats_grid.add_child(val_lbl)
 
@@ -368,7 +368,7 @@ func _show_status_view() -> void:
 		var p_name = passive.get("name", passive_id.replace("_", " ").capitalize()) if passive else passive_id.replace("_", " ").capitalize()
 		var p_lbl = Label.new()
 		p_lbl.text = "  - %s" % p_name
-		p_lbl.add_theme_font_size_override("font_size", 11)
+		p_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		p_lbl.add_theme_color_override("font_color", Color(0.9, 0.7, 1.0))
 		vbox.add_child(p_lbl)
 
@@ -376,7 +376,7 @@ func _show_status_view() -> void:
 	vbox.add_child(HSeparator.new())
 	var hint = Label.new()
 	hint.text = "[L/R] Change Character"
-	hint.add_theme_font_size_override("font_size", 10)
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(hint)
@@ -463,7 +463,7 @@ func _show_equipment_view() -> void:
 	# Stats preview
 	var stats_label = Label.new()
 	stats_label.text = "Current Stats:"
-	stats_label.add_theme_font_size_override("font_size", 12)
+	stats_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	vbox.add_child(stats_label)
 
 	var stats_text = "ATK: %d  DEF: %d  MAG: %d  SPD: %d" % [
@@ -471,14 +471,14 @@ func _show_equipment_view() -> void:
 	]
 	var stats_lbl = Label.new()
 	stats_lbl.text = stats_text
-	stats_lbl.add_theme_font_size_override("font_size", 11)
+	stats_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	vbox.add_child(stats_lbl)
 
 	# Hint
 	vbox.add_child(HSeparator.new())
 	var hint = Label.new()
 	hint.text = "[L/R] Change Character | [Up/Down] Select | [Enter] Confirm"
-	hint.add_theme_font_size_override("font_size", 10)
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
 	vbox.add_child(hint)
 
@@ -692,20 +692,20 @@ func _show_abilities_view() -> void:
 
 			var ab_name = Label.new()
 			ab_name.text = ability.get("name", ability_id)
-			ab_name.add_theme_font_size_override("font_size", 13)
+			ab_name.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			ab_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			name_row.add_child(ab_name)
 
 			var mp_cost = ability.get("mp_cost", 0)
 			var mp_label = Label.new()
 			mp_label.text = "%d MP" % mp_cost
-			mp_label.add_theme_font_size_override("font_size", 11)
+			mp_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			mp_label.add_theme_color_override("font_color", Color(0.5, 0.8, 1.0))
 			name_row.add_child(mp_label)
 
 			var desc = Label.new()
 			desc.text = ability.get("description", "")
-			desc.add_theme_font_size_override("font_size", 10)
+			desc.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			desc.add_theme_color_override("font_color", Color(0.6, 0.6, 0.6))
 			desc.autowrap_mode = TextServer.AUTOWRAP_WORD
 			ab_info.add_child(desc)
@@ -724,7 +724,7 @@ func _show_abilities_view() -> void:
 	vbox.add_child(HSeparator.new())
 	var hint = Label.new()
 	hint.text = "[L/R] Change Character | [Up/Down] Select | [Enter] Cast"
-	hint.add_theme_font_size_override("font_size", 10)
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
 	vbox.add_child(hint)
 
@@ -849,7 +849,7 @@ func _show_passives_view() -> void:
 	# Equipped passives
 	var eq_label = Label.new()
 	eq_label.text = "Equipped (%d/%d):" % [member.equipped_passives.size(), member.max_passive_slots]
-	eq_label.add_theme_font_size_override("font_size", 13)
+	eq_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	vbox.add_child(eq_label)
 
 	for i in range(member.max_passive_slots):
@@ -858,7 +858,7 @@ func _show_passives_view() -> void:
 
 		var slot_lbl = Label.new()
 		slot_lbl.text = "[%d] " % (i + 1)
-		slot_lbl.add_theme_font_size_override("font_size", 11)
+		slot_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		slot_row.add_child(slot_lbl)
 
 		if i < member.equipped_passives.size():
@@ -884,7 +884,7 @@ func _show_passives_view() -> void:
 	# Learned passives (available to equip)
 	var learn_label = Label.new()
 	learn_label.text = "Learned Passives:"
-	learn_label.add_theme_font_size_override("font_size", 13)
+	learn_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	vbox.add_child(learn_label)
 
 	var can_equip = member.equipped_passives.size() < member.max_passive_slots
@@ -910,7 +910,7 @@ func _show_passives_view() -> void:
 		if p_desc:
 			var desc = Label.new()
 			desc.text = "  " + p_desc
-			desc.add_theme_font_size_override("font_size", 9)
+			desc.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			desc.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
 			desc.autowrap_mode = TextServer.AUTOWRAP_WORD
 			vbox.add_child(desc)
@@ -919,7 +919,7 @@ func _show_passives_view() -> void:
 	vbox.add_child(HSeparator.new())
 	var hint = Label.new()
 	hint.text = "[L/R] Change Character | [Up/Down] Select | [Enter] Toggle"
-	hint.add_theme_font_size_override("font_size", 10)
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
 	vbox.add_child(hint)
 
@@ -1003,12 +1003,12 @@ func _show_items_view() -> void:
 			var name_lbl = Label.new()
 			name_lbl.text = item_name
 			name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			name_lbl.add_theme_font_size_override("font_size", 12)
+			name_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			row.add_child(name_lbl)
 
 			var qty_lbl = Label.new()
 			qty_lbl.text = "x%d" % quantity
-			qty_lbl.add_theme_font_size_override("font_size", 12)
+			qty_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			qty_lbl.add_theme_color_override("font_color", Color(0.8, 0.8, 0.5))
 			row.add_child(qty_lbl)
 
@@ -1025,7 +1025,7 @@ func _show_items_view() -> void:
 	vbox.add_child(HSeparator.new())
 	var hint = Label.new()
 	hint.text = "[Up/Down] Select | [Enter] Use item on selected character"
-	hint.add_theme_font_size_override("font_size", 10)
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
 	vbox.add_child(hint)
 
@@ -1100,7 +1100,7 @@ func _show_formation_view() -> void:
 		sub.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
 	else:
 		sub.text = "Select a member to start swap"
-	sub.add_theme_font_size_override("font_size", 11)
+	sub.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	vbox.add_child(sub)
 
 	vbox.add_child(HSeparator.new())
@@ -1131,7 +1131,7 @@ func _show_formation_view() -> void:
 			job_name = member.job_display_name("???")
 		var job_lbl = Label.new()
 		job_lbl.text = job_name
-		job_lbl.add_theme_font_size_override("font_size", 11)
+		job_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		job_lbl.add_theme_color_override("font_color", Color(0.6, 0.8, 1.0))
 		row.add_child(job_lbl)
 
@@ -1191,7 +1191,7 @@ func _show_autobattle_view() -> void:
 
 	var sub = Label.new()
 	sub.text = "Select a character to edit their autobattle script"
-	sub.add_theme_font_size_override("font_size", 11)
+	sub.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	sub.add_theme_color_override("font_color", Color(0.6, 0.6, 0.6))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(sub)
@@ -1237,7 +1237,7 @@ func _show_autobattle_view() -> void:
 	# Presets
 	var preset_label = Label.new()
 	preset_label.text = "Presets:"
-	preset_label.add_theme_font_size_override("font_size", 12)
+	preset_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	vbox.add_child(preset_label)
 
 	var preset_row = HBoxContainer.new()
@@ -1255,7 +1255,7 @@ func _show_autobattle_view() -> void:
 	vbox.add_child(HSeparator.new())
 	var hint = Label.new()
 	hint.text = "%s Toggle autobattle during battle" % InputProfileManager.hint_for_action("battle_toggle_auto")
-	hint.add_theme_font_size_override("font_size", 10)
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
 	vbox.add_child(hint)
 
@@ -1348,7 +1348,7 @@ func _show_autogrind_view() -> void:
 
 	var sub = Label.new()
 	sub.text = "Party-level rules for automated grinding"
-	sub.add_theme_font_size_override("font_size", 11)
+	sub.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	sub.add_theme_color_override("font_color", Color(0.6, 0.6, 0.6))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(sub)
@@ -1364,7 +1364,7 @@ func _show_autogrind_view() -> void:
 
 	var profile_label = Label.new()
 	profile_label.text = "Active Profile: %s (%d/%d)" % [profile_name, profile_idx + 1, profiles.size()]
-	profile_label.add_theme_font_size_override("font_size", 13)
+	profile_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	profile_label.add_theme_color_override("font_color", Color(0.4, 1.0, 0.4))
 	vbox.add_child(profile_label)
 
@@ -1374,7 +1374,7 @@ func _show_autogrind_view() -> void:
 	var rules = AutogrindSystem.get_autogrind_rules()
 	var rules_label = Label.new()
 	rules_label.text = "Rules: %d" % rules.size()
-	rules_label.add_theme_font_size_override("font_size", 12)
+	rules_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	vbox.add_child(rules_label)
 
 	for i in range(min(rules.size(), 5)):
@@ -1398,7 +1398,7 @@ func _show_autogrind_view() -> void:
 		var rule_label = Label.new()
 		var status = "✓" if enabled else "✗"
 		rule_label.text = "%s IF %s → %s" % [status, cond_text, action_text]
-		rule_label.add_theme_font_size_override("font_size", 10)
+		rule_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		rule_label.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8) if enabled else Color(0.4, 0.4, 0.4))
 		rule_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 		vbox.add_child(rule_label)
@@ -1406,7 +1406,7 @@ func _show_autogrind_view() -> void:
 	if rules.size() > 5:
 		var more = Label.new()
 		more.text = "...and %d more rules" % (rules.size() - 5)
-		more.add_theme_font_size_override("font_size", 10)
+		more.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		more.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
 		vbox.add_child(more)
 
@@ -1425,7 +1425,7 @@ func _show_autogrind_view() -> void:
 
 	var party_label = Label.new()
 	party_label.text = "Current Party Profiles:"
-	party_label.add_theme_font_size_override("font_size", 12)
+	party_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	vbox.add_child(party_label)
 
 	for member in party:
@@ -1435,7 +1435,7 @@ func _show_autogrind_view() -> void:
 
 		var member_label = Label.new()
 		member_label.text = "  %s → %s %s" % [member.combatant_name, char_profile, "●" if char_enabled else "○"]
-		member_label.add_theme_font_size_override("font_size", 11)
+		member_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		member_label.add_theme_color_override("font_color", Color(0.7, 0.9, 0.5) if char_enabled else Color(0.5, 0.5, 0.5))
 		vbox.add_child(member_label)
 
@@ -1443,7 +1443,7 @@ func _show_autogrind_view() -> void:
 	vbox.add_child(HSeparator.new())
 	var hint = Label.new()
 	hint.text = "Edit rules to control profile switching during autogrind"
-	hint.add_theme_font_size_override("font_size", 10)
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
 	vbox.add_child(hint)
 

@@ -8307,8 +8307,8 @@ func _show_region_warp_transition(world_num: int, world_name: String) -> void:
 	hint.text = "Enemy adaptation reset — fresh hunting grounds!"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.position = Vector2(0, warp_top + title_h + sub_h + 6.0)
-	hint.size = Vector2(vp_size.x, maxf(24.0, _text_line_h(TextScale.scaled(13))))
-	hint.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	hint.size = Vector2(vp_size.x, maxf(24.0, _text_line_h(TextScale.scaled(14))))
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", Color(0.5, 0.9, 0.5))
 	hint.modulate.a = 0.0
 	layer.add_child(hint)
@@ -8398,7 +8398,7 @@ func _create_autogrind_overlay() -> void:
 		name_lbl.name = "Name_%d" % i
 		name_lbl.text = member.combatant_name.left(8)
 		name_lbl.position = Vector2(x, 0)
-		name_lbl.add_theme_font_size_override("font_size", 10)
+		name_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		name_lbl.add_theme_color_override("font_color", Color(0.8, 0.8, 0.9))
 		party_container.add_child(name_lbl)
 
@@ -8440,7 +8440,7 @@ func _create_autogrind_overlay() -> void:
 	log_rtl.scroll_following = true
 	log_rtl.position = Vector2(vp_size.x * 0.55, vp_size.y - bar_height + 30)
 	log_rtl.size = Vector2(vp_size.x * 0.43, 28)
-	log_rtl.add_theme_font_size_override("normal_font_size", 9)
+	log_rtl.add_theme_font_size_override("normal_font_size", TextScale.scaled(14))
 	log_rtl.add_theme_color_override("default_color", Color(0.7, 0.7, 0.8))
 	log_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_autogrind_overlay.add_child(log_rtl)
@@ -8458,7 +8458,7 @@ func _create_autogrind_overlay() -> void:
 	hints.text = AutogrindInputHelper.grind_hud_strip()
 	hints.position = Vector2(16, vp_size.y - bar_height + 112 + maxf(0.0, strip_h - 42.0))
 	hints.size = Vector2(vp_size.x - 32, 24)
-	hints.add_theme_font_size_override("font_size", 13)
+	hints.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hints.add_theme_color_override("font_color", Color(0.6, 0.6, 0.7))
 	hints.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_autogrind_overlay.add_child(hints)

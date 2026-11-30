@@ -254,7 +254,7 @@ const COST_COLOR_UNAFFORDABLE := Color(0.92, 0.45, 0.45, 0.95)
 const COST_COLUMN_WIDTH = 46
 ## Row copy is drawn at these sizes (TextScale.scaled). Width used to be measured at a hardcoded 11.
 const ROW_LABEL_FONT := 16
-const COST_LABEL_FONT := 10
+const COST_LABEL_FONT := 14
 var _cost_column_width: int = COST_COLUMN_WIDTH
 ## A row's "badge" (e.g. NEW on a just-picked-up item) is its own span right of the name, measured like the cost.
 var _badge_column_width: int = 0
@@ -545,14 +545,14 @@ func _update_tooltip() -> void:
 	if not _tooltip_label or not is_instance_valid(_tooltip_label):
 		_tooltip_label = Label.new()
 		_tooltip_label.name = "TooltipLabel"
-		_tooltip_label.add_theme_font_size_override("font_size", TextScale.scaled(13))
+		_tooltip_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		_tooltip_label.add_theme_color_override("font_color", style.get("text", Color.WHITE).lightened(0.2))
 		_tooltip_label.z_index = z_index + 2
 		_tooltip_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_tooltip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		# struktured 2026-10-03: the description "is hard to read" -- it floated bare over sky and grass with double-spaced lines.
 		_tooltip_label.add_theme_stylebox_override("normal", _tooltip_backing())
-		_tooltip_label.add_theme_constant_override("line_spacing", FontFallbacks.line_spacing_correction(_tooltip_label.get_theme_font("font"), TextScale.scaled(13)))
+		_tooltip_label.add_theme_constant_override("line_spacing", FontFallbacks.line_spacing_correction(_tooltip_label.get_theme_font("font"), TextScale.scaled(14)))
 		call_deferred("_add_tooltip_to_parent")
 
 	_tooltip_label.text = tooltip_text
@@ -562,7 +562,7 @@ func _update_tooltip() -> void:
 		_tooltip_label.visible = false
 		_refresh_zoom_card()
 		return
-	_tooltip_label.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	_tooltip_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_tooltip_label.position = Vector2(position.x, position.y + size.y + 4)
 	_tooltip_label.size = Vector2(maxi(int(size.x), 160), 0)  # height fits the wrapped text
 
@@ -609,13 +609,13 @@ func _place_zoom_chip() -> void:
 		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		chip.add_theme_color_override("font_color", style.get("text", Color.WHITE).darkened(0.15))
 		_tooltip_label.add_child(chip)
-	chip.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	chip.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	chip.text = "%s: Zoom" % AbilityZoom.hint()
 	chip.anchor_left = 1.0
 	chip.anchor_right = 1.0
 	chip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	chip.offset_right = 0.0
-	chip.offset_top = -float(TextScale.scaled(11)) - 8.0
+	chip.offset_top = -float(TextScale.scaled(14)) - 8.0
 
 
 func _toggle_zoom() -> void:
@@ -990,7 +990,7 @@ func _build_menu() -> void:
 		_ap_label.position = Vector2(MENU_PADDING + TILE_SIZE, MENU_PADDING)
 		_ap_label.size = Vector2(menu_width - MENU_PADDING * 2 - TILE_SIZE * 2, 18)
 		_ap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		_ap_label.add_theme_font_size_override("font_size", TextScale.scaled(13))
+		_ap_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		_update_ap_label()
 		menu_panel.add_child(_ap_label)
 

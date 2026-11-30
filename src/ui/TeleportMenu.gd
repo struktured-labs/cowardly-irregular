@@ -150,7 +150,7 @@ func _build_ui() -> void:
 	sub.name = "Instructions"
 	## Wrap and font size are set BEFORE the text: text set first cached a one-line minimum (1018 px at the default size) that the width was clamped up to (adhoc 25890).
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sub.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	sub.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	sub.add_theme_color_override("font_color", DISABLED_COLOR)
 	sub.text = "Pick a destination — ↑/↓ or Mouse-wheel/Click,  %s/%s to page,  Enter/%s/Click to warp,  Esc/%s/RClick back" % [
 		InputProfileManager.hint_for_action("battle_defer"),
@@ -160,7 +160,7 @@ func _build_ui() -> void:
 	]
 	sub.position = Vector2(16, _sub_y())
 	var sub_font: Font = get_theme_font("font", "Label")
-	_sub_h = sub_font.get_multiline_string_size(sub.text, HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 32.0, TextScale.scaled(11)).y if sub_font else 0.0
+	_sub_h = sub_font.get_multiline_string_size(sub.text, HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 32.0, TextScale.scaled(14)).y if sub_font else 0.0
 	sub.size = Vector2(panel.size.x - 32.0, 0)
 	panel.add_child(sub)
 
@@ -255,7 +255,7 @@ func _id_col_w() -> float:
 	var fnt: Font = get_theme_font("font", "Label")
 	var w: float = 0.0
 	if fnt:
-		var px: int = TextScale.scaled(10)
+		var px: int = TextScale.scaled(14)
 		for dest in DESTINATIONS:
 			w = maxf(w, fnt.get_string_size(str((dest as Dictionary).get("id", "")),
 				HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
@@ -307,7 +307,7 @@ func _add_row(idx: int, y: float) -> void:
 	id_label.position = Vector2(item.size.x - _id_col_w() - 4.0, 2)
 	id_label.size = Vector2(_id_col_w(), _row_h() - 4)
 	id_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	id_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	id_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	id_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 	item.add_child(id_label)
 

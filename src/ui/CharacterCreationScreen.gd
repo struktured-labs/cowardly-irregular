@@ -156,7 +156,7 @@ func _build_ui() -> void:
 		tab.text = party_customizations[i].name
 		tab.custom_minimum_size = Vector2(tab_width, 24)
 		tab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tab.add_theme_font_size_override("font_size", 12)
+		tab.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		tab_container.add_child(tab)
 
 		# Tab click overlay
@@ -190,7 +190,7 @@ func _build_ui() -> void:
 	preview_label.position = Vector2(400, 85)
 	preview_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	preview_label.custom_minimum_size = Vector2(180, 20)
-	preview_label.add_theme_font_size_override("font_size", 10)
+	preview_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	preview_label.add_theme_color_override("font_color", Color(0.6, 0.6, 0.7))
 	_panel.add_child(preview_label)
 
@@ -210,7 +210,7 @@ func _build_ui() -> void:
 		## once _route derives; left inverted it would resurface the defect on an unbound action.
 		_route("ui_accept", "X"), _route("ui_cancel", "Z"), _route("ui_menu", "Enter"), _skip_route()]
 	instructions.position = Vector2(20, PANEL_HEIGHT - 60)
-	instructions.add_theme_font_size_override("font_size", 10)
+	instructions.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	instructions.add_theme_color_override("font_color", Color(0.5, 0.5, 0.6))
 	_panel.add_child(instructions)
 
@@ -218,7 +218,7 @@ func _build_ui() -> void:
 	_confirm_button = Label.new()
 	_confirm_button.text = "[ START ADVENTURE ]"
 	_confirm_button.position = Vector2(20, PANEL_HEIGHT - 35)
-	_confirm_button.add_theme_font_size_override("font_size", 12)
+	_confirm_button.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_confirm_button.add_theme_color_override("font_color", Color(0.4, 0.8, 0.4))
 	_panel.add_child(_confirm_button)
 
@@ -234,7 +234,7 @@ func _build_ui() -> void:
 	_skip_button = Label.new()
 	_skip_button.text = "[ SKIP - Use Defaults ]"
 	_skip_button.position = Vector2(300, PANEL_HEIGHT - 35)
-	_skip_button.add_theme_font_size_override("font_size", 12)
+	_skip_button.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_skip_button.add_theme_color_override("font_color", Color(0.6, 0.6, 0.7))
 	_panel.add_child(_skip_button)
 
@@ -292,7 +292,7 @@ func _create_option_row(option: String) -> Control:
 	label.name = "Label"
 	label.text = _get_option_label(option)
 	label.position = Vector2(0, 4)
-	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	row.add_child(label)
 
 	# Value
@@ -302,7 +302,7 @@ func _create_option_row(option: String) -> Control:
 	value.position = Vector2(120, 4)
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	value.custom_minimum_size = Vector2(200, 20)
-	value.add_theme_font_size_override("font_size", 12)
+	value.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	row.add_child(value)
 
 	# Selection indicator
@@ -310,7 +310,7 @@ func _create_option_row(option: String) -> Control:
 	cursor.name = "Cursor"
 	cursor.text = "▶"
 	cursor.position = Vector2(-15, 4)
-	cursor.add_theme_font_size_override("font_size", 11)
+	cursor.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	cursor.add_theme_color_override("font_color", Color(0.9, 0.8, 0.3))
 	cursor.visible = false
 	row.add_child(cursor)
@@ -320,7 +320,7 @@ func _create_option_row(option: String) -> Control:
 	left_arrow.name = "LeftArrow"
 	left_arrow.text = "◀"
 	left_arrow.position = Vector2(105, 4)
-	left_arrow.add_theme_font_size_override("font_size", 10)
+	left_arrow.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	left_arrow.add_theme_color_override("font_color", Color(0.7, 0.7, 0.8))
 	left_arrow.visible = false
 	row.add_child(left_arrow)
@@ -329,7 +329,7 @@ func _create_option_row(option: String) -> Control:
 	right_arrow.name = "RightArrow"
 	right_arrow.text = "▶"
 	right_arrow.position = Vector2(300, 4)
-	right_arrow.add_theme_font_size_override("font_size", 10)
+	right_arrow.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	right_arrow.add_theme_color_override("font_color", Color(0.7, 0.7, 0.8))
 	right_arrow.visible = false
 	row.add_child(right_arrow)
@@ -578,7 +578,7 @@ func _update_preview(custom) -> void:
 	name_label.position = Vector2(-40, 75)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.custom_minimum_size = Vector2(80, 20)
-	name_label.add_theme_font_size_override("font_size", 12)
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_preview_sprite.add_child(name_label)
 
 	# Job info
@@ -590,7 +590,7 @@ func _update_preview(custom) -> void:
 	job_label.position = Vector2(-50, 95)
 	job_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	job_label.custom_minimum_size = Vector2(100, 20)
-	job_label.add_theme_font_size_override("font_size", 10)
+	job_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	job_label.add_theme_color_override("font_color", Color(0.6, 0.8, 0.6))
 	_preview_sprite.add_child(job_label)
 
@@ -821,7 +821,7 @@ func _show_name_grid() -> void:
 			letter.name = "Char_%d_%d" % [row_idx, col_idx]
 			letter.text = c if c != " " else "_"
 			letter.position = Vector2(15 + col_idx * 22, grid_start_y + row_idx * NAME_GRID_ROW_H)
-			letter.add_theme_font_size_override("font_size", 12)
+			letter.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			_name_grid.add_child(letter)
 
 	# Special buttons: [DEL] [OK]
@@ -829,21 +829,21 @@ func _show_name_grid() -> void:
 	del_btn.name = "DelBtn"
 	del_btn.text = "[DEL]"
 	del_btn.position = Vector2(320, btn_y)
-	del_btn.add_theme_font_size_override("font_size", 12)
+	del_btn.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_name_grid.add_child(del_btn)
 
 	var ok_btn = Label.new()
 	ok_btn.name = "OkBtn"
 	ok_btn.text = "[OK]"
 	ok_btn.position = Vector2(380, btn_y)
-	ok_btn.add_theme_font_size_override("font_size", 12)
+	ok_btn.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_name_grid.add_child(ok_btn)
 
 	# Instructions
 	var hint = Label.new()
 	hint.text = "[D-pad] Move  %s Select  %s Delete  %s Done" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel"), InputProfileManager.hint_for_action("ui_menu")]
 	hint.position = Vector2(10, hint_y)
-	hint.add_theme_font_size_override("font_size", 9)
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", Color(0.5, 0.5, 0.6))
 	_name_grid.add_child(hint)
 

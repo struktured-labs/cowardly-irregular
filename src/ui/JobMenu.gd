@@ -54,16 +54,16 @@ const NEGATIVE_COLOR = Color(0.9, 0.4, 0.4)
 ## panel stepped its five labels by literals (8/28/42/62) while their fonts were raw 16/11/10/12,
 ## so at 200% the name's 39px line ran through the job label beneath it.
 const NAME_FONT := 16
-const JOB_FONT := 11
-const SEC_FONT := 10
-const LEVEL_FONT := 12
-const HP_FONT := 10
+const JOB_FONT := 14
+const SEC_FONT := 14
+const LEVEL_FONT := 14
+const HP_FONT := 14
 const PANEL_PAD := 8.0
 const PANEL_GAP := 4.0
 const SLOT_ROW_MIN_HEIGHT := 56.0
 const SLOT_ROW_GAP := 4.0
 const SLOT_DESC_X := 24.0
-const SLOT_DESC_FONT_SIZE := 9
+const SLOT_DESC_FONT_SIZE := 14
 const SLOT_DESC_RIGHT_PAD := 8.0
 const SLOT_DESC_BOTTOM_PAD := 6.0
 
@@ -139,7 +139,7 @@ func _build_ui() -> void:
 	## A literal 32 off the bottom drew 722 in a 720px viewport at 200%. Floored at 32 so a 100%
 	## render does not move it.
 	footer.position = Vector2(16, viewport_size.y - maxf(32.0, _job_line_h(12) + 12.0))
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	add_child(footer)
 
@@ -377,7 +377,7 @@ func _create_slot_row(slot_index: int, row_width: float) -> Control:
 	var slot_label = Label.new()
 	slot_label.text = SLOTS[slot_index]
 	slot_label.position = Vector2(24, _slot_caption_y())
-	slot_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	slot_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	slot_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 	row.add_child(slot_label)
 
@@ -387,7 +387,7 @@ func _create_slot_row(slot_index: int, row_width: float) -> Control:
 	var equip_label = Label.new()
 	equip_label.text = job_name
 	equip_label.position = Vector2(24, _slot_equip_y())
-	equip_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	equip_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	equip_label.add_theme_color_override("font_color", slot_color if job_name != "(none)" and job_name != "(locked)" else EMPTY_SLOT_COLOR)
 	row.add_child(equip_label)
 
@@ -534,7 +534,7 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 		var stat_label = Label.new()
 		stat_label.text = "%s: %d" % [stat[0], stat[1]]
 		stat_label.position = Vector2(16 + col * col_width, y_offset + row_idx * row_height)
-		stat_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+		stat_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		stat_label.add_theme_color_override("font_color", TEXT_COLOR)
 		panel.add_child(stat_label)
 
@@ -544,7 +544,7 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 	var abilities_title = Label.new()
 	abilities_title.text = "Job Abilities:"
 	abilities_title.position = Vector2(8, abilities_y)
-	abilities_title.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	abilities_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	abilities_title.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(abilities_title)
 
@@ -559,7 +559,7 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 			var ability_label = Label.new()
 			ability_label.text = ability.get("name", ability_id.replace("_", " ").capitalize())
 			ability_label.position = Vector2(34, abilities_y)
-			ability_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+			ability_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			ability_label.add_theme_color_override("font_color", TEXT_COLOR)
 			panel.add_child(ability_label)
 			abilities_y += _stats_ability_pitch()
@@ -571,7 +571,7 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 ## len() — len() is a proxy for width and it is the selector that missed five short cells at 125%
 ## in a neighbouring menu today.
 func _stats_col_width(stats: Array) -> float:
-	var fs: int = TextScale.scaled(12)
+	var fs: int = TextScale.scaled(14)
 	var f: Font = ThemeDB.fallback_font
 	if f == null:
 		return 0.0
@@ -611,7 +611,7 @@ func _create_job_list_panel(panel_size: Vector2) -> Control:
 		var empty_label = Label.new()
 		empty_label.text = "No jobs available"
 		empty_label.position = Vector2(16, _stats_first_row_y())
-		empty_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+		empty_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		empty_label.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(empty_label)
 		return panel
@@ -727,13 +727,13 @@ func _create_job_row(job_id: String, index: int, row_width: float = 0.0) -> Cont
 		var none_label = Label.new()
 		none_label.text = "(None)"
 		none_label.position = Vector2(24, 4)
-		none_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+		none_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		none_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 		row.add_child(none_label)
 		var none_desc = Label.new()
 		none_desc.text = "Remove secondary job"
 		none_desc.position = Vector2(24, _list_stats_y())
-		none_desc.add_theme_font_size_override("font_size", TextScale.scaled(9))
+		none_desc.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		## ⛔ WAS AN INLINE `Color(0.5, 0.5, 0.6)` — 2.17:1 on SELECTED_COLOR. Same defect as the
 		## one fixed across three menus in .687, and these two survived it because they are a
 		## LITERAL rather than DISABLED_COLOR, so the sweep that found the others could not see
@@ -762,7 +762,7 @@ func _create_job_row(job_id: String, index: int, row_width: float = 0.0) -> Cont
 	var name_label = Label.new()
 	name_label.text = JobSystem.get_job_display_name(job_id) + type_tag
 	name_label.position = Vector2(24, 4)
-	name_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", tag_color)
 	row.add_child(name_label)
 
@@ -773,7 +773,7 @@ func _create_job_row(job_id: String, index: int, row_width: float = 0.0) -> Cont
 			var stats_label = Label.new()
 			stats_label.text = stat_text
 			stats_label.position = Vector2(24, _list_stats_y())
-			stats_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+			stats_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			stats_label.add_theme_color_override("font_color", TEXT_COLOR)
 			row.add_child(stats_label)
 
@@ -790,7 +790,7 @@ func _create_job_row(job_id: String, index: int, row_width: float = 0.0) -> Cont
 		var abilities_label = Label.new()
 		abilities_label.text = abilities_text
 		abilities_label.position = Vector2(24, _list_abilities_y())
-		abilities_label.add_theme_font_size_override("font_size", TextScale.scaled(9))
+		abilities_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		abilities_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 		row.add_child(abilities_label)
 

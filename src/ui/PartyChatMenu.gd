@@ -121,7 +121,7 @@ func _build_panel() -> void:
 		InputProfileManager.hint_for_action("ui_cancel"),
 	]
 	_hint_label.position = Vector2(k(20), _ph - k(32))
-	_hint_label.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	_hint_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_hint_label.add_theme_color_override("font_color", Color(0.6, 0.7, 0.85))
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_label.clip_text = false

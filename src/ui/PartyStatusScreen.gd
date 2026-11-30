@@ -102,7 +102,7 @@ func _build_ui() -> void:
 		InputProfileManager.hint_for_action("ui_accept"),
 		InputProfileManager.hint_for_action("ui_cancel")]
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", MUTED)
 	add_child(footer)
 	var footer_rect := MenuChrome.place_footer(footer, vp, 16.0)
@@ -168,7 +168,7 @@ func _build_card(member, w: float, h: float, index: int) -> Control:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.position = Vector2(0, 26)
 	sub.size = Vector2(w, 16)
-	sub.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	sub.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	sub.add_theme_color_override("font_color", LABEL)
 	card.add_child(sub)
 
@@ -201,7 +201,7 @@ func _build_card(member, w: float, h: float, index: int) -> Control:
 	]
 	stats.position = Vector2(12, 124)
 	stats.size = Vector2(w - 24, 40)
-	stats.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	stats.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	stats.add_theme_color_override("font_color", TEXT)
 	card.add_child(stats)
 
@@ -232,7 +232,7 @@ func _build_card(member, w: float, h: float, index: int) -> Control:
 		badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		badge.position = Vector2(w - 50, 4)
 		badge.size = Vector2(46, 14)
-		badge.add_theme_font_size_override("font_size", TextScale.scaled(9))
+		badge.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		badge.add_theme_color_override("font_color", AUTO_BADGE_TEXT)
 		card.add_child(badge)
 
@@ -268,7 +268,7 @@ func _add_bar(parent: Control, x: float, y: float, w: float, h: float, cur: int,
 	txt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	txt.position = Vector2(x, y - 2)
 	txt.size = Vector2(w, h + 4)
-	txt.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	txt.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	txt.add_theme_color_override("font_color", Color(0.85, 0.35, 0.35) if caption != "" else TEXT)
 	parent.add_child(txt)
 
@@ -300,7 +300,7 @@ func _rebuild_detail() -> void:
 	ailment.position = Vector2(16, maxf(8.0, _detail_panel.size.y - 22.0))
 	ailment.size = Vector2(maxf(32.0, _detail_panel.size.x - 32.0), 16)
 	ailment.clip_text = true
-	ailment.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	ailment.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	ailment.add_theme_color_override("font_color", Color(0.85, 0.45, 0.9))
 	_detail_panel.add_child(ailment)
 
@@ -335,7 +335,7 @@ func _add_equipment_row(slot_label: String, item_id: String, color: Color, x: fl
 	var slot := Label.new()
 	slot.text = slot_label
 	slot.position = Vector2(x, y)
-	slot.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	slot.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	slot.add_theme_color_override("font_color", MUTED)
 	_detail_panel.add_child(slot)
 
@@ -361,7 +361,7 @@ func _add_equipment_row(slot_label: String, item_id: String, color: Color, x: fl
 	desc.text = item_desc
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.position = Vector2(x, y + 32)
-	desc.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	desc.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	desc.add_theme_color_override("font_color", MUTED)
 	_detail_panel.add_child(desc)
 	## Measured AFTER add_child so the theme font resolves, and the row's height comes from the
@@ -399,7 +399,7 @@ func _build_abilities_column(member, x: float, y: float, w: float, h: float) -> 
 		var none := Label.new()
 		none.text = "— None learned —"
 		none.position = Vector2(x, cy)
-		none.add_theme_font_size_override("font_size", TextScale.scaled(11))
+		none.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		none.add_theme_color_override("font_color", MUTED)
 		_detail_panel.add_child(none)
 		cy += 20
@@ -413,7 +413,7 @@ func _build_abilities_column(member, x: float, y: float, w: float, h: float) -> 
 			row.text = "• " + _resolve_ability_name(str(ability_id))
 			row.position = Vector2(x + 20, cy)
 			row.size = Vector2(w - 20, 16)
-			row.add_theme_font_size_override("font_size", TextScale.scaled(12))
+			row.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			row.add_theme_color_override("font_color", TEXT)
 			_detail_panel.add_child(row)
 			cy += 18
@@ -433,7 +433,7 @@ func _build_abilities_column(member, x: float, y: float, w: float, h: float) -> 
 		var none_p := Label.new()
 		none_p.text = "— None equipped —"
 		none_p.position = Vector2(x, cy)
-		none_p.add_theme_font_size_override("font_size", TextScale.scaled(11))
+		none_p.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		none_p.add_theme_color_override("font_color", MUTED)
 		_detail_panel.add_child(none_p)
 	else:
@@ -442,7 +442,7 @@ func _build_abilities_column(member, x: float, y: float, w: float, h: float) -> 
 			row.text = "◦ " + _resolve_passive_name(str(passive_id))
 			row.position = Vector2(x, cy)
 			row.size = Vector2(w, 16)
-			row.add_theme_font_size_override("font_size", TextScale.scaled(12))
+			row.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			row.add_theme_color_override("font_color", TEXT)
 			_detail_panel.add_child(row)
 			cy += 18

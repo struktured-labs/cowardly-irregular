@@ -18,7 +18,7 @@ const EXTRA_LINE_H := 36.0
 ## The description's band, and the font it is measured at. Named because panel_h, the band and
 ## the hint's offset all have to agree, and three bare numbers in three places is how they stop.
 const DESC_BAND_H := 44.0
-const DESC_FONT_SIZE := 12
+const DESC_FONT_SIZE := 14
 const BG_COLOR := Color(0.03, 0.03, 0.08, 0.75)
 const PANEL_COLOR := Color(0.12, 0.10, 0.18)
 const BORDER_LIGHT := Color(1.0, 0.85, 0.4)
@@ -230,7 +230,7 @@ func _present(item: Dictionary) -> void:
 		bag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		bag.position = Vector2(0, k(184))
 		bag.size = Vector2(pw, k(EXTRA_LINE_H))
-		bag.add_theme_font_size_override("font_size", TextScale.scaled(11))
+		bag.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		bag.add_theme_color_override("font_color", HINT_COLOR)
 		_panel.add_child(bag)
 		desc_y = k(184.0) + k(EXTRA_LINE_H)
@@ -253,7 +253,7 @@ func _present(item: Dictionary) -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.position = Vector2(0, panel_h - k(22.0))
 	hint.size = Vector2(pw, k(18))
-	hint.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", HINT_COLOR)
 	_panel.add_child(hint)
 	_hint = hint

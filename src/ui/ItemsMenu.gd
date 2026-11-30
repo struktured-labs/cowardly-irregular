@@ -151,7 +151,7 @@ func _build_ui() -> void:
 		InputProfileManager.hint_for_action("battle_advance")]
 	footer.text = ("↑↓: Select  %s: Page  %s/Click: Use  %s/RClick: Back" % [_pg, _ok, _no]) if mode == 0 \
 		else ("↑↓: Select Target  %s/Click: Confirm  %s/RClick: Cancel" % [_ok, _no])
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	add_child(footer)
 	var footer_rect := MenuChrome.place_footer(footer, viewport_size, 16.0)
@@ -201,14 +201,14 @@ func _create_items_panel(panel_size: Vector2, at: Vector2) -> Control:
 
 	# Item list starts under the title. A fixed 28px row ran through the enlarged title.
 	var y_offset = int(title.position.y + title_sz.y + 6.0)
-	var item_height = 32
+	var item_height = _item_row_height()
 	var max_visible = int((panel_size.y - y_offset - 8) / item_height)
 
 	if _item_list.is_empty():
 		var empty_label = Label.new()
 		empty_label.text = "No items"
 		empty_label.position = Vector2(16, y_offset)
-		empty_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+		empty_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		empty_label.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(empty_label)
 	else:
@@ -243,7 +243,7 @@ func _create_item_row(item: Dictionary, index: int) -> Control:
 	var cursor = Label.new()
 	cursor.text = ">" if index == selected_item_index and mode == 0 else " "
 	cursor.position = Vector2(4, 2)
-	cursor.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	cursor.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	cursor.add_theme_color_override("font_color", Color.YELLOW)
 	cursor.name = "Cursor"
 	row.add_child(cursor)
@@ -259,11 +259,11 @@ func _create_item_row(item: Dictionary, index: int) -> Control:
 	name_label.offset_left = 52
 	name_label.offset_top = 0
 	name_label.offset_right = -52
-	name_label.offset_bottom = 32
+	name_label.offset_bottom = _item_row_height()
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_label.clip_text = true
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	name_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", _get_item_color(item["data"]))
 	name_label.name = "Name"
 	row.add_child(name_label)
@@ -276,7 +276,7 @@ func _create_item_row(item: Dictionary, index: int) -> Control:
 		tag.offset_left = -52.0 - tag_w
 		tag.offset_right = -52.0
 		tag.offset_top = 0
-		tag.offset_bottom = 32
+		tag.offset_bottom = _item_row_height()
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		row.add_child(tag)
 		name_label.offset_right = -52.0 - tag_w - 4.0
@@ -292,7 +292,7 @@ func _create_item_row(item: Dictionary, index: int) -> Control:
 	qty_label.offset_bottom = 32
 	qty_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	qty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	qty_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	qty_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	qty_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 	qty_label.name = "Quantity"
 	row.add_child(qty_label)
@@ -360,6 +360,30 @@ func _create_details_panel(panel_size: Vector2, at: Vector2) -> Control:
 	return panel
 
 
+
+func _body_font_size() -> int:
+	return TextScale.scaled(UiFont.body_px())
+
+
+func _body_line_height() -> int:
+	return int(ceili(UiFont.display().get_height(_body_font_size())))
+
+
+func _item_row_height() -> int:
+	# 32 matches the item icon; grow when the 2x (or larger) face needs more.
+	return maxi(32, _body_line_height() + 8)
+
+
+func _text_block_height(label: Label, width: float) -> int:
+	# Width first, then ask the Label how many lines it actually wraps to — the Font
+	# helper and the Label do not always agree on the pixel face.
+	label.size = Vector2(width, 0)
+	var lines := maxi(1, label.get_line_count())
+	var gap := int(label.get_theme_constant("line_spacing"))
+	var h: int = lines * label.get_line_height() + maxi(0, lines - 1) * gap
+	return maxi(h, _body_line_height())
+
+
 func _populate_item_details(panel: Control, panel_size: Vector2) -> void:
 	"""Show details for selected item"""
 	var title = Label.new()
@@ -375,7 +399,7 @@ func _populate_item_details(panel: Control, panel_size: Vector2) -> void:
 		var empty = Label.new()
 		empty.text = "Select an item"
 		empty.position = Vector2(16, 32 + content_shift)
-		empty.add_theme_font_size_override("font_size", TextScale.scaled(12))
+		empty.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		empty.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(empty)
 		return
@@ -391,64 +415,52 @@ func _populate_item_details(panel: Control, panel_size: Vector2) -> void:
 	var name_label = Label.new()
 	name_label.text = item_data["name"]
 	name_label.position = Vector2(52, 28)
-	name_label.size = Vector2(panel_size.x - 70, 32)
+	name_label.size = Vector2(panel_size.x - 70, maxi(32, _body_line_height()))
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", _get_item_color(item_data))
 	panel.add_child(name_label)
 
 	# Description
+	var block_w: float = panel_size.x - 32.0
+	# Positions are in unshifted space; content_shift is applied to every child at the end.
+	var y: float = 28.0 + float(maxi(32, _body_line_height())) + 4.0
+
 	var desc_label = Label.new()
+	desc_label.name = "Description"
 	desc_label.text = item_data.get("description", "No description")
-	desc_label.position = Vector2(16, 64)
-	desc_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	desc_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	desc_label.add_theme_color_override("font_color", TEXT_COLOR)
 	desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	## ⛔ SIZE AFTER add_child, NOT BEFORE. Measured in isolation on a plain Control host:
-	##     assigned 584 wide, text 24 chars  — size (584, 36)   looks correct
-	##     assigned 584 wide, text 141 chars — size (1068, 48)  THE ASSIGNMENT IS LOST
-	##     same label, .size set AFTER add_child — (584, ...)    correct at any length
-	## A Label entering the tree recomputes its rect, and the content width wins over an
-	## offset assigned beforehand. So the identical four lines wrap correctly for short text
-	## and silently overflow for long text — which is why this reads as right in review and
-	## why the bug only ever shows on the longest string in the data.
+	## ⛔ SIZE AFTER add_child, NOT BEFORE. A Label entering the tree recomputes its rect, and the
+	## content width wins over an offset assigned beforehand.
 	panel.add_child(desc_label)
-	desc_label.size = Vector2(panel_size.x - 32, 36)
+	var desc_h: int = _text_block_height(desc_label, block_w)
+	desc_label.position = Vector2(16, y)
+	desc_label.size = Vector2(block_w, desc_h)
+	y += float(desc_h) + 8.0
 
-	## Tick 430: surface authored item flavor text. 146 items in
-	## items.json author a `flavor` string (e.g. potion's "A dusty
-	## bottle that smells faintly of mint") but pre-fix no UI ever
-	## displayed it — pure data bloat. Now renders below the
-	## description in a softer italic-feel font color so it reads as
-	## flavor, not gameplay info. Only renders when authored (no
-	## empty-line padding for the ~10 items without flavor).
+	## Tick 430: surface authored item flavor text below the description in a softer color so it
+	## reads as flavor, not gameplay info. Height comes from the wrapped face, not a 48/60px band
+	## that assumed the old 1x 10px type.
 	var flavor_text: String = str(item_data.get("flavor", ""))
-	var effects_y_offset: int = 0
 	if flavor_text != "":
 		var flavor_label = Label.new()
+		flavor_label.name = "Flavor"
 		flavor_label.text = flavor_text
-		flavor_label.position = Vector2(16, 104)
-		flavor_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		flavor_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		# Dimmed text — flavor reads as background lore, not gameplay info.
 		flavor_label.add_theme_color_override("font_color", DISABLED_COLOR)
 		flavor_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-		## Same ordering fix as the description above, and THIS is the one that was visibly
-		## broken: rendered at 1280x720 the flavour ran past the DETAILS panel and off the right
-		## edge of the SCREEN, cut mid-word. Found by rendering the bag and looking at it.
 		panel.add_child(flavor_label)
-		flavor_label.size = Vector2(panel_size.x - 32, 48)
-		## ⚠ THE 60px BAND BELOW IS LEFT ALONE ON PURPOSE. Deriving it from the wrapped height
-		## looks like the natural companion fix, and I built it and then removed it: the longest
-		## flavour in items.json (228 chars) wraps to three lines at this width and font, about
-		## 42px, so nothing authored today can reach the 60px the effects row is pushed by. I
-		## could not write an arm that discriminates a derived offset from this constant using
-		## real items — two attempts, both green under the mutation they named — and an
-		## untestable change beside a tested one is how the tested one stops being trusted.
-		# Push effects breakdown down to avoid overlap.
-		effects_y_offset = 60
+		var flavor_h: int = _text_block_height(flavor_label, block_w)
+		flavor_label.position = Vector2(16, y)
+		flavor_label.size = Vector2(block_w, flavor_h)
+		y += float(flavor_h) + 8.0
 
 	# Effects breakdown
-	var effects_y = 100 + effects_y_offset
+	var effects_y: int = int(y)
+	var effect_stride: int = _body_line_height() + 2
 	if item_data.has("effects"):
 		var effects = item_data["effects"]
 
@@ -456,82 +468,83 @@ func _populate_item_details(panel: Control, panel_size: Vector2) -> void:
 			var eff_label = Label.new()
 			eff_label.text = "Restores %d HP" % effects["heal_hp"]
 			eff_label.position = Vector2(16, effects_y)
-			eff_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+			eff_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			eff_label.add_theme_color_override("font_color", HEAL_COLOR)
 			panel.add_child(eff_label)
-			effects_y += 16
+			effects_y += effect_stride
 
 		if effects.has("heal_hp_percent"):
 			var eff_label = Label.new()
 			eff_label.text = "Restores %d%% HP" % effects["heal_hp_percent"]
 			eff_label.position = Vector2(16, effects_y)
-			eff_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+			eff_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			eff_label.add_theme_color_override("font_color", HEAL_COLOR)
 			panel.add_child(eff_label)
-			effects_y += 16
+			effects_y += effect_stride
 
 		if effects.has("heal_mp"):
 			var eff_label = Label.new()
 			eff_label.text = "Restores %d MP" % effects["heal_mp"]
 			eff_label.position = Vector2(16, effects_y)
-			eff_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+			eff_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			eff_label.add_theme_color_override("font_color", MP_COLOR)
 			panel.add_child(eff_label)
-			effects_y += 16
+			effects_y += effect_stride
 
 		if effects.has("heal_mp_percent"):
 			var eff_label = Label.new()
 			eff_label.text = "Restores %d%% MP" % effects["heal_mp_percent"]
 			eff_label.position = Vector2(16, effects_y)
-			eff_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+			eff_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			eff_label.add_theme_color_override("font_color", MP_COLOR)
 			panel.add_child(eff_label)
-			effects_y += 16
+			effects_y += effect_stride
 
 		if effects.has("cure_status"):
 			var eff_label = Label.new()
 			eff_label.text = "Cures: %s" % ", ".join(effects["cure_status"])
 			eff_label.position = Vector2(16, effects_y)
-			eff_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+			eff_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			eff_label.add_theme_color_override("font_color", MP_COLOR)
 			panel.add_child(eff_label)
-			effects_y += 16
+			effects_y += effect_stride
 
 		if effects.has("cure_all_status"):
 			var eff_label = Label.new()
 			eff_label.text = "Cures all status effects"
 			eff_label.position = Vector2(16, effects_y)
-			eff_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+			eff_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			eff_label.add_theme_color_override("font_color", MP_COLOR)
 			panel.add_child(eff_label)
-			effects_y += 16
+			effects_y += effect_stride
 
 		if effects.has("revive"):
 			var eff_label = Label.new()
 			eff_label.text = "Revives fallen ally"
 			eff_label.position = Vector2(16, effects_y)
-			eff_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+			eff_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			eff_label.add_theme_color_override("font_color", Color.YELLOW)
 			panel.add_child(eff_label)
-			effects_y += 16
+			effects_y += effect_stride
 
 		if effects.has("add_buff"):
 			var buff = effects["add_buff"]
 			var eff_label = Label.new()
 			eff_label.text = "%s for %d turns" % [buff["type"].replace("_", " ").capitalize(), buff["duration"]]
 			eff_label.position = Vector2(16, effects_y)
-			eff_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+			eff_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			eff_label.add_theme_color_override("font_color", BUFF_COLOR)
 			panel.add_child(eff_label)
-			effects_y += 16
+			effects_y += effect_stride
 
 	# Target type
 	var target_type = item_data.get("target_type", ItemSystem.TargetType.SINGLE_ALLY)
 	var target_text = _get_target_type_text(target_type)
 	var target_label = Label.new()
+	target_label.name = "Target"
 	target_label.text = "Target: %s" % target_text
 	target_label.position = Vector2(16, effects_y + 8)
-	target_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	target_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	target_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(target_label)
 	if content_shift > 0.0:
@@ -585,14 +598,14 @@ func _populate_target_selection(panel: Control, _panel_size: Vector2) -> void:
 		var all_label = Label.new()
 		all_label.text = "Use %s on all party members?" % item_data["name"]
 		all_label.position = Vector2(16, 40)
-		all_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+		all_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		all_label.add_theme_color_override("font_color", TEXT_COLOR)
 		panel.add_child(all_label)
 
 		var confirm_label = Label.new()
 		confirm_label.text = "%s Confirm  %s Cancel" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
 		confirm_label.position = Vector2(16, 70)
-		confirm_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+		confirm_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		confirm_label.add_theme_color_override("font_color", Color.YELLOW)
 		panel.add_child(confirm_label)
 		return
@@ -634,7 +647,7 @@ func _create_target_row(member: Combatant, index: int) -> Control:
 	var name_label = Label.new()
 	name_label.text = member.combatant_name
 	name_label.position = Vector2(24, 4)
-	name_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", TEXT_COLOR if member.is_alive else Color.RED)
 	row.add_child(name_label)
 
@@ -642,7 +655,7 @@ func _create_target_row(member: Combatant, index: int) -> Control:
 	var hp_text = Label.new()
 	hp_text.text = "HP: %d/%d" % [member.current_hp, member.max_hp]
 	hp_text.position = Vector2(24, 20)
-	hp_text.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	hp_text.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hp_text.add_theme_color_override("font_color", HEAL_COLOR if member.get_hp_percentage() > 30 else Color.RED)
 	row.add_child(hp_text)
 
@@ -650,7 +663,7 @@ func _create_target_row(member: Combatant, index: int) -> Control:
 	var mp_text = Label.new()
 	mp_text.text = "MP: %d/%d" % [member.current_mp, member.max_mp]
 	mp_text.position = Vector2(24, 32)
-	mp_text.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	mp_text.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	mp_text.add_theme_color_override("font_color", MP_COLOR)
 	row.add_child(mp_text)
 
@@ -659,7 +672,7 @@ func _create_target_row(member: Combatant, index: int) -> Control:
 		var ko_label = Label.new()
 		ko_label.text = "[KO]"
 		ko_label.position = Vector2(140, 4)
-		ko_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+		ko_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		ko_label.add_theme_color_override("font_color", Color.RED)
 		row.add_child(ko_label)
 

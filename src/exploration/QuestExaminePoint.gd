@@ -10,7 +10,7 @@ const MIN_HOLD_SECONDS := 1.2   ## keeps a short idle_text feeling like a toast
 const MAX_HOLD_SECONDS := 10.0  ## stops a pathological row pinning a label on screen
 const FADE_SECONDS := 1.2
 const TOAST_WIDTH := 300.0
-const TOAST_FONT_SIZE := 11  ## the BASE size; reach it through toast_font_size() so Text Size applies
+const TOAST_FONT_SIZE := 14  ## the BASE size; reach it through toast_font_size() so Text Size applies
 const TOAST_MIN_HEIGHT := 36.0  ## the authored two-line box, now a FLOOR rather than the whole rect
 const TOAST_BASELINE_Y := -58.0  ## where the authored rect's top sat; the bottom edge is held here
 
