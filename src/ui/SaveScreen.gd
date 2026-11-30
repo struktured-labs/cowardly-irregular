@@ -89,58 +89,121 @@ func _build_ui() -> void:
 	title.add_theme_color_override("font_color", Color.YELLOW)
 	add_child(title)
 
-	# Slot panels
-	# 96 so five rows (3 manual + quicksave + autosave) fit 720p
-	var slot_height = 96
+	## Every gap below is the 100% layout or the room the text actually takes, whichever is larger: the pixel
+	## face steps in whole multiples, so from 125% a 12 px line is 24 tall, and the fixed rows stacked the
+	## location onto the story line and the date onto the play time. At 100% every max() takes the old value.
+	_measure_slot_layout()
+	var line_12: float = _line_size(TextScale.scaled(12)).y
+	# 96 so five rows (3 manual + quicksave + autosave) fit 720p; taller by exactly what the header grew.
+	var slot_height: float = 96.0 + (_party_y - 44.0)
 	var slot_width = vp_size.x - 64
-	var start_y = 60
+	var start_y: float = maxf(60.0, ceilf(16.0 + _line_size(TextScale.scaled(18)).y + 4.0))
+	## A section caption sits this far above its panel, and the gap before it leaves room for it.
+	var caption_off: float = maxf(18.0, line_12 + 2.0)
+	var section_gap: float = maxf(32.0, caption_off + 6.0)
+	var footer_y: float = vp_size.y - maxf(32.0, line_12 + 8.0)
 
-	# Main slots (0, 1, 2)
+	## The slots scroll between the title and the footer once they no longer fit; at 100% they fit and nothing moves.
+	var scroll := ScrollContainer.new()
+	scroll.name = "SlotScroll"
+	scroll.position = Vector2(0, start_y)
+	scroll.size = Vector2(vp_size.x, maxf(40.0, footer_y - 4.0 - start_y))
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(scroll)
+	_slot_scroll = scroll
+	var list := Control.new()
+	list.name = "SlotList"
+	list.mouse_filter = Control.MOUSE_FILTER_PASS
+	scroll.add_child(list)
+
+	# Main slots (0, 1, 2); y below is in screen terms, placed into the list at y - start_y.
 	for i in range(SaveSystem.MAX_SAVE_SLOTS):
 		var slot_panel = _create_slot_panel(i, Vector2(slot_width, slot_height))
-		slot_panel.position = Vector2(32, start_y + i * (slot_height + 12))
-		add_child(slot_panel)
+		slot_panel.position = Vector2(32, start_y + i * (slot_height + 12) - start_y)
+		list.add_child(slot_panel)
 		_slot_panels.append(slot_panel)
 
 	# Quick save slot (slot 99)
-	var quick_save_y = start_y + SaveSystem.MAX_SAVE_SLOTS * (slot_height + 12) + 20
+	var quick_save_y: float = start_y + SaveSystem.MAX_SAVE_SLOTS * (slot_height + 12) - 12 + section_gap
 	var qs_label = Label.new()
 	qs_label.text = "Quick Save"
-	qs_label.position = Vector2(32, quick_save_y - 18)
+	qs_label.position = Vector2(32, quick_save_y - caption_off - start_y)
 	qs_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
 	qs_label.add_theme_color_override("font_color", DISABLED_COLOR)
-	add_child(qs_label)
+	list.add_child(qs_label)
 
 	var quick_panel = _create_slot_panel(SaveSystem.QUICK_SAVE_SLOT, Vector2(slot_width, slot_height))
-	quick_panel.position = Vector2(32, quick_save_y)
-	add_child(quick_panel)
+	quick_panel.position = Vector2(32, quick_save_y - start_y)
+	list.add_child(quick_panel)
 	_slot_panels.append(quick_panel)
 
 	# Autosave slot (98) — loadable here; save-mode selection is refused (system-managed)
-	var auto_y = quick_save_y + slot_height + 32
+	var auto_y: float = quick_save_y + slot_height + section_gap
 	var as_label = Label.new()
 	as_label.text = "Autosave"
-	as_label.position = Vector2(32, auto_y - 18)
+	as_label.position = Vector2(32, auto_y - caption_off - start_y)
 	as_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
 	as_label.add_theme_color_override("font_color", DISABLED_COLOR)
-	add_child(as_label)
+	list.add_child(as_label)
 	var auto_panel = _create_slot_panel(SaveSystem.AUTO_SAVE_SLOT, Vector2(slot_width, slot_height))
-	auto_panel.position = Vector2(32, auto_y)
-	add_child(auto_panel)
+	auto_panel.position = Vector2(32, auto_y - start_y)
+	list.add_child(auto_panel)
 	_slot_panels.append(auto_panel)
+	list.custom_minimum_size = Vector2(0, auto_y + slot_height - start_y)
 
-	# Right-click cancel
+	# Right-click cancel (the list covers the background between the slots, so it carries its own)
 	MenuMouseHelper.add_right_click_cancel(bg, _close)
+	MenuMouseHelper.add_right_click_cancel(list, _close)
 
 	# Footer help
 	var footer = Label.new()
 	footer.text = "↑↓/D-pad:Select  %s/Click:Confirm  %s/RClick:Cancel" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
-	footer.position = Vector2(32, vp_size.y - 32)
+	footer.position = Vector2(32, footer_y)
 	footer.add_theme_font_size_override("font_size", TextScale.scaled(12))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	add_child(footer)
 
 	_update_selection()
+
+
+## Where a filled slot's header lines go. The 100% values are the defaults; _measure_slot_layout only ever moves
+## them further out, by the room the text takes at the current Text Size.
+var _slot_scroll: ScrollContainer = null
+var _text_x: float = 80.0
+var _loc_y: float = 20.0
+var _date_y: float = 22.0
+var _party_y: float = 44.0
+
+
+## One line of `text` at `px`, measured by a Label in this screen (so with the face the slots draw in).
+func _line_size(px: int, text: String = "Ag") -> Vector2:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", px)
+	add_child(l)
+	var s := l.get_minimum_size()
+	remove_child(l)
+	l.free()
+	return s
+
+
+func _measure_slot_layout() -> void:
+	var story := _line_size(TextScale.scaled(12))
+	var loc := _line_size(TextScale.scaled(11))
+	var date := _line_size(TextScale.scaled(10))
+	var widest_name: float = 0.0
+	for slot in [0, SaveSystem.MAX_SAVE_SLOTS - 1, SaveSystem.QUICK_SAVE_SLOT, SaveSystem.AUTO_SAVE_SLOT]:
+		widest_name = maxf(widest_name, _line_size(TextScale.scaled(12), _slot_label(slot)).x)
+	## The story and location start clear of the slot's name ("Quick Save" is 104 px wide at 125%).
+	_text_x = maxf(80.0, ceilf(12.0 + widest_name + 8.0))
+	## Each second line starts under the first (the play time is the same size as the story line).
+	_loc_y = maxf(20.0, ceilf(4.0 + story.y))
+	_date_y = maxf(22.0, ceilf(4.0 + story.y))
+	## And the party row under all of them.
+	var header_bottom: float = maxf(4.0 + story.y, maxf(_loc_y + loc.y, _date_y + date.y))
+	_party_y = maxf(44.0, ceilf(header_bottom + 2.0))
 
 
 func _create_slot_panel(slot: int, panel_size: Vector2) -> Control:
@@ -241,8 +304,9 @@ func _build_filled_slot(panel: Control, panel_size: Vector2, slot: int, save_inf
 
 	var story_label = Label.new()
 	story_label.text = story_line
-	story_label.position = Vector2(80, 4)
-	story_label.size = Vector2(panel_size.x - 180, 16)
+	story_label.position = Vector2(_text_x, 4)
+	## 180 at 100%: the play-time column (scaled 90) and a 10 px gutter, wherever the line starts.
+	story_label.size = Vector2(panel_size.x - _text_x - float(TextScale.scaled(90)) - 10.0, 16)
 	story_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
 	story_label.add_theme_color_override("font_color", TEXT_COLOR)
 	story_label.clip_text = false
@@ -251,8 +315,8 @@ func _build_filled_slot(panel: Control, panel_size: Vector2, slot: int, save_inf
 
 	var loc_label = Label.new()
 	loc_label.text = location
-	loc_label.position = Vector2(80, 20)
-	loc_label.size = Vector2(panel_size.x - 180, 14)
+	loc_label.position = Vector2(_text_x, _loc_y)
+	loc_label.size = Vector2(panel_size.x - _text_x - float(TextScale.scaled(90)) - 10.0, 14)
 	loc_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
 	loc_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 	loc_label.clip_text = false
@@ -292,14 +356,14 @@ func _build_filled_slot(panel: Control, panel_size: Vector2, slot: int, save_inf
 		date_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		date_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
 		date_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
-		date_label.position = Vector2(panel_size.x - float(TextScale.scaled(90)), 22)
+		date_label.position = Vector2(panel_size.x - float(TextScale.scaled(90)), _date_y)
 		date_label.size = Vector2(float(TextScale.scaled(90)) - 12.0, float(TextScale.scaled(14)))
 		panel.add_child(date_label)
 
 	# Party portraits and info (pushed below the story + location rows)
 	var party_summary = save_info.get("party_summary", [])
 	var portrait_x = 16
-	var portrait_y = 44
+	var portrait_y = _party_y
 
 	# Tick 268: strict-5 party — was capped at 4, silently truncating
 	# the Bard (or whoever was at index 4) from the save-slot preview.
@@ -315,7 +379,7 @@ func _build_filled_slot(panel: Control, panel_size: Vector2, slot: int, save_inf
 	if party_summary.is_empty():
 		var no_party = Label.new()
 		no_party.text = "(No party data)"
-		no_party.position = Vector2(16, 56)
+		no_party.position = Vector2(16, _party_y + 12.0)
 		no_party.add_theme_font_size_override("font_size", TextScale.scaled(11))
 		no_party.add_theme_color_override("font_color", SUBTITLE_COLOR)
 		panel.add_child(no_party)
@@ -442,6 +506,9 @@ func _update_selection() -> void:
 		var bg = panel.get_node_or_null("Background")
 		if bg:
 			bg.color = SELECTED_COLOR if i == selected_slot else PANEL_COLOR
+	## Keep the picked slot on screen once the list scrolls (from 150% the autosave sits below the fold).
+	if _slot_scroll != null and is_instance_valid(_slot_scroll) and selected_slot < _slot_panels.size():
+		_slot_scroll.ensure_control_visible(_slot_panels[selected_slot])
 
 
 ## One owner for a slot step.
