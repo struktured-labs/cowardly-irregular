@@ -5466,6 +5466,7 @@
   },
   "mage_prismatic_construct": {
     "id": "mage_prismatic_construct",
+    "music_track": "boss_spotlight_mage_prismatic_construct",
     "name": "Prismatic Construct",
     "description": "A crystal automaton whose elemental core rotates each round — fire, then ice, then lightning. The Mage must READ which face is showing and cast the opposing element. Logic as correctable reading.",
     "level": 6,

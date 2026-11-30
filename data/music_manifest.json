@@ -2733,6 +2733,24 @@
         "rogue_lockward"
       ],
       "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_rogue_lockward"
+    },
+    "boss_spotlight_mage_prismatic_construct": {
+      "file": "assets/audio/music/boss_spotlight_mage_prismatic_construct.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Kaleidoscope, Turning",
+      "prompt": "A prismatic construct rotating through elemental phases. The arpeggio itself carries the fire/ice/lightning rotation, cycling color and register every 8 bars. The music tells the player which element to cast — a listening mage can read the fight. Warm bass for fire, glassy pad for ice, sizzling arp for lightning. The cycle IS the mechanic, made audible. Built to LOOP: it must arrive back at full intensity at the very end and stop there. Strictly instrumental.",
+      "style": "SNES 16-bit prismatic elemental arpeggio, 120 BPM, three-phase 8-bar cycle: fire (warm bass + brass shimmer) → ice (glassy pad + bell) → lightning (sizzling arp + snare rolls), crystalline plucks throughout, kaleidoscopic register shifts",
+      "model": "suno-v6",
+      "duration": 192.0,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_spotlight_mage_prismatic_construct-09085257.mp3",
+      "used_by": [
+        "mage_prismatic_construct"
+      ],
+      "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_mage_prismatic_construct"
     }
   },
   "tier_priority": [
