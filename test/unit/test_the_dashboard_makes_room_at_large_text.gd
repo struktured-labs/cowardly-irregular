@@ -104,6 +104,23 @@ func test_the_one_liners_grow_and_fit_at_every_preset_above_100() -> void:
 		assert_gte(int(seen[i][1]), int(seen[i - 1][1]), "a one-liner shrank as Text Size rose: %s" % [seen])
 
 
+## A clipped line stays inside its panel while fields vanish behind the ellipsis, so the widest values are measured unclipped.
+func test_the_widest_projections_are_not_cut_off_at_any_preset() -> void:
+	var judged := 0
+	for scale in _presets():
+		var d: Control = await _dashboard_at(float(scale))
+		if not d.is_compact_bottom():
+			continue
+		var line: Label = d._projection_line
+		line.text = d._projection_text(d._projection_rows, true)
+		line.clip_text = false
+		judged += 1
+		assert_lte(line.get_minimum_size().x, line.size.x + 0.5, "%sx: the widest projections row is cut off: '%s'" % [scale, line.text])
+		assert_true(_fits(line), "%sx: the projection rows run past their panel" % scale)
+		assert_string_contains(line.text, "Accuracy", "%sx: every field is still in the readout" % scale)
+	assert_gt(judged, 0, "FLOOR: at least one preset took the compact layout")
+
+
 ## CONTROL: shrink the panel and leave the text scaled; the fit oracle must say no, or the arm above cannot either.
 func test_a_shrunk_one_line_panel_is_caught() -> void:
 	var d: Control = await _dashboard_at(2.0)
