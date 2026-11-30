@@ -4893,7 +4893,7 @@ func _tick_menu_watchdog() -> void:
 	if not (pc in bm.player_party):
 		_reset_menu_watchdog()
 		return
-	if _a_boss_line_owns_the_screen() or (is_instance_valid(active_win98_menu) and active_win98_menu.visible):
+	if _a_boss_line_owns_the_screen() or _a_rule_editor_owns_the_screen() or (is_instance_valid(active_win98_menu) and active_win98_menu.visible):
 		_reset_menu_watchdog()
 		return
 	var now: int = Time.get_ticks_msec()
@@ -4966,6 +4966,14 @@ func _reset_menu_watchdog() -> void:
 ## _on_dialogue_finished re-shows it). Counting that as a wedge cost a slow reader their turn:
 ## 2.5s per retry, three retries, then the terminal fallback autobattles the turn away.
 ## BOUNDED: a line that never hides must not disarm the one net that keeps a battle un-wedgeable.
+## An open autobattle rule editor hides the menu on purpose; the player is editing, not wedged.
+func _a_rule_editor_owns_the_screen() -> bool:
+	for e in get_tree().get_nodes_in_group("autobattle_grid_editor"):
+		if is_instance_valid(e) and not e.is_queued_for_deletion() and (e as CanvasItem).is_visible_in_tree():
+			return true
+	return false
+
+
 func _a_boss_line_owns_the_screen() -> bool:
 	if not (_battle_dialogue != null and is_instance_valid(_battle_dialogue) and _battle_dialogue.visible):
 		_boss_line_seen_ms = 0
