@@ -1140,7 +1140,10 @@ func _nav_step_row(step: int) -> void:
 		cursor_row = clampi(cursor_row + 1, 0, maxi(0, rules.size() - 1))
 	cursor_col = mini(cursor_col, _get_max_col_for_row(cursor_row))
 	_update_cursor()
-	MenuPaging.play_step_cue(cursor_row_was, cursor_row)
+	if cursor_row != cursor_row_was:
+		SoundManager.play_ui("menu_move")
+	else:
+		SoundManager.play_ui("menu_error")
 
 
 ## ⛔ MenuRepeat POLLS Input, so it inherits NONE of _input's early returns. Every refusal below is
