@@ -926,7 +926,7 @@
           "frames": 4
         }
       },
-      "source": "Derived T1 for the companion Prince Snary (final name, struktured 2026-11-30; was Cinderhorn / Grut (2)), struktured 2026-11-30 via cowir-main (t344u); brief: docs/character-profiles/cinderhorn.md section 3 on lane/story-companion. tools/gen_prince_snary.py, $0: the goblin overworld body (walk frames 0,1,0,1) with a hand-inked fire_dragon-palette head (one stubby horn, a tiny coronet) and lava wings on 4 frames; 1 px neutral seam with 4 staples at the neck; walk_right is walk_left mirrored. T1: artist veto applies."
+      "source": "Derived T1 for the companion Prince Snary (final name, struktured 2026-11-30; was Cinderhorn, the W4 \"goblin (2)\"), struktured 2026-11-30 via cowir-main (t344u); brief: docs/character-profiles/snary.md (was cinderhorn.md) section 3 on lane/story-companion-snary. tools/gen_prince_snary.py, $0: the goblin overworld body (walk frames 0,1,0,1) with a hand-inked fire_dragon-palette head (one stubby horn, a tiny coronet) and lava wings on 4 frames; 1 px neutral seam with 4 staples at the neck; walk_right is walk_left mirrored. T1: artist veto applies."
     }
   },
   "monster_sheets": {
@@ -4131,7 +4131,7 @@
         }
       },
       "tier": "T1",
-      "source": "Derived T1 for the companion Prince Snary (final name, struktured 2026-11-30; was Cinderhorn / Grut (2)), struktured 2026-11-30 via cowir-main (t344u); brief: docs/character-profiles/cinderhorn.md section 3 on lane/story-companion. tools/gen_prince_snary.py, $0: goblin.pre_artist frame 0 (the AI goblin, so the artist's T2 goblin.png is never cut) with its head replaced by fire_dragon frame 0/1's head, cut to one stub horn, plus a coronet, a 3x-shrunk dragon wing and the stitched seam; composed at 256 and halved by nearest. attack = a lunge with a smoke puff (canon: smoke, not fire); hit = a recoil with the head lagging the body; dead = the head slumped forward at the seam. Authored facing LEFT like goblin.png: frames <= 128 px take BattleScene's artist-monster flip, which is right for an enemy and WRONG for him as a party-side ally."
+      "source": "Derived T1 for the companion Prince Snary (final name, struktured 2026-11-30; was Cinderhorn, the W4 \"goblin (2)\"), struktured 2026-11-30 via cowir-main (t344u); brief: docs/character-profiles/snary.md (was cinderhorn.md) section 3 on lane/story-companion-snary. tools/gen_prince_snary.py, $0: goblin.pre_artist frame 0 (the AI goblin, so the artist's T2 goblin.png is never cut) with its head replaced by fire_dragon frame 0/1's head, cut to one stub horn, plus a coronet, a 3x-shrunk dragon wing and the stitched seam; composed at 256 and halved by nearest. attack = a lunge with a smoke puff (canon: smoke, not fire); hit = a recoil with the head lagging the body; dead = the head slumped forward at the seam. Authored facing LEFT like goblin.png: frames <= 128 px take BattleScene's artist-monster flip, which is right for an enemy and WRONG for him as a party-side ally."
     }
   },
   "npc_sheets": {
