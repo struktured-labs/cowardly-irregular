@@ -5612,6 +5612,7 @@
   },
   "the_calibrant": {
     "id": "the_calibrant",
+    "music_track": "boss_calibrant",
     "name": "The Calibrant",
     "description": "The hand on the dial. It has been adjusting this world's numbers since the first slime, and it wears the faces of everything it already spent on you. Its objection to you is not moral. It is a balance objection.",
     "level": 58,
