@@ -148,6 +148,37 @@ def scene_slug(path: Path, repo: Path) -> str:
     return slug or "dialogue"
 
 
+def _existing_max(repo: Path, job: str) -> int:
+    path = repo / "data" / "sfx_manifest.json"
+    if not path.exists():
+        return 0
+    sfx = json.loads(path.read_text()).get("sfx", {})
+    mx = 0
+    prefix = f"hero_line_{job}_"
+    for k in sfx:
+        if k.startswith(prefix):
+            try:
+                mx = max(mx, int(k.rsplit("_", 1)[-1]))
+            except ValueError:
+                pass
+    return mx
+
+
+def _already_recorded(repo: Path, speaker: str, text: str) -> str:
+    path = repo / "data" / "sfx_manifest.json"
+    if not path.exists():
+        return ""
+    sfx = json.loads(path.read_text()).get("sfx", {})
+    want = " ".join(text.strip().split())
+    sp = speaker.strip()
+    for k, e in sfx.items():
+        if not isinstance(e, dict) or "line" not in e:
+            continue
+        if " ".join(str(e["line"]).split()) == want and str(e.get("speaker", "")).strip() == sp:
+            return str(k)
+    return ""
+
+
 def extract_jobs(files: list[Path], repo: Path) -> tuple[list[dict], list[dict]]:
     names = load_party_speakers(repo)
     seen: set[tuple[str, str]] = set()
@@ -186,12 +217,24 @@ def extract_jobs(files: list[Path], repo: Path) -> tuple[list[dict], list[dict]]
                 skipped_fighter.append(rec)
             else:
                 renderable.append(rec)
-    # Re-number globally per job in the order files were passed (forced-path order).
-    job_n = {j: 0 for j in PARTY_JOBS}
-    for rec in renderable + skipped_fighter:
+    # Continue per-job nnnn from keys already in data/sfx_manifest.json so a
+    # later batch (Phase 1b, etc.) does not collide with hero_line_<job>_0001.
+    job_n = {j: _existing_max(repo, j) for j in PARTY_JOBS}
+    kept = []
+    for rec in renderable:
+        existing = _already_recorded(repo, rec["speaker"], rec["text"])
+        if existing:
+            rec["existing_key"] = existing
+            rec["index"] = 0
+            print(f"  skip existing {existing}: {rec['speaker']} {rec['text']!r}", flush=True)
+            continue
         job_n[rec["job"]] += 1
-        rec["index"] = job_n[rec["job"]]  # 1-based
-    return renderable, skipped_fighter
+        rec["index"] = job_n[rec["job"]]
+        kept.append(rec)
+    for rec in skipped_fighter:
+        job_n[rec["job"]] += 1
+        rec["index"] = job_n[rec["job"]]
+    return kept, skipped_fighter
 
 
 def norm(s: str) -> str:
@@ -346,9 +389,15 @@ def variant_key(job: str, n: int) -> str:
 
 def _nvidia_lib_path(python_exe: str) -> str:
     """site-packages/nvidia/*/lib + torch/lib, so libcublas.so.12 is findable."""
-    py = Path(python_exe).resolve()
-    # .../bin/python -> .../lib/pythonX.Y/site-packages
-    candidates = list(py.parents[1].glob("lib/python*/site-packages"))
+    # Do not Path.resolve() the interpreter: uv/venv bin/python is a symlink to
+    # the base CPython, and resolving it walks out of the venv (missing nvidia/*).
+    py = Path(python_exe)
+    if py.parent.name == "bin":
+        root = py.parent.parent
+    else:
+        resolved = py.resolve()
+        root = resolved.parent.parent if resolved.parent.name == "bin" else resolved.parents[1]
+    candidates = list(root.glob("lib/python*/site-packages"))
     paths: list[str] = []
     for site in candidates:
         paths.extend(str(p) for p in site.glob("nvidia/*/lib") if p.is_dir())
@@ -386,7 +435,13 @@ def ensure_whisper_runtime() -> None:
         if extra:
             cur = env.get("LD_LIBRARY_PATH", "")
             env["LD_LIBRARY_PATH"] = extra + ((":" + cur) if cur else "")
-        os.execve(WHISPER_PY, [WHISPER_PY, __file__, *sys.argv[1:]], env)
+        # Re-exec the *entry* script (sys.argv[0]), not this module. Using
+        # __file__ would rerun the Chatterbox tool when a sibling importer
+        # (the Harry renderer) calls ensure_whisper_runtime().
+        entry = Path(sys.argv[0])
+        if not entry.is_absolute():
+            entry = Path.cwd() / entry
+        os.execve(WHISPER_PY, [WHISPER_PY, str(entry), *sys.argv[1:]], env)
 
 
 def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
@@ -534,7 +589,7 @@ def apply_to_repo(results: list[dict], repo: Path) -> None:
         dest.write_bytes(src.read_bytes())
         sfx[r["key"]] = manifest_entry(r)
         print(f"  wrote {dest.relative_to(repo)}  manifest key {r['key']}", flush=True)
-    manifest_path.write_text(json.dumps(manifest, indent="\t") + "\n")
+    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
     print(f"  updated {manifest_path.relative_to(repo)}", flush=True)
 
 
