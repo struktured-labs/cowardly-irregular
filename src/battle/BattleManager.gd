@@ -2908,8 +2908,8 @@ func _process_ai_selection(combatant: Combatant) -> void:
 		_process_grid_autobattle(combatant)
 		return
 
-	# Cheese It! takes the turn whenever the wall is gone and there is room, including the opening,
-	# so the first-boss gimmick actually appears (a random advance or filler summon would skip it).
+	# Cheese It! takes the turn when it is allowed (wall gone, field room, under the per-battle
+	# cap, and past the post-clear cooldown). struktured 2026-11-29: not forever.
 	if not is_player_controlled:
 		var cheese_action: Dictionary = _maybe_cheese_it_action(combatant)
 		if not cheese_action.is_empty():
@@ -3099,9 +3099,9 @@ func _make_ai_decision(combatant: Combatant, alive_allies: Array, alive_enemies:
 	var cheese_action: Dictionary = _maybe_cheese_it_action(combatant, available_abilities)
 	if not cheese_action.is_empty():
 		return cheese_action
-	## Don't waste a utility roll on Cheese It! while its wall is already standing.
+	## Don't waste a utility roll on Cheese It! when the cap, cooldown, or a standing wall forbids it.
 	available_abilities = available_abilities.filter(
-		func(a): return not (bool(a.get("covers_caster", false)) and _living_cover_count(combatant) > 0)
+		func(a): return not (bool(a.get("covers_caster", false)) and not _cheese_it_allowed(combatant, a))
 	)
 
 	# Masterite bosses use specialized AI
@@ -4870,13 +4870,71 @@ func _living_cover_count(owner: Combatant) -> int:
 	for e in enemy_party:
 		if e == null or not is_instance_valid(e) or not e.is_alive:
 			continue
-		if bool(e.get_meta("cheese_wall", false)) and e.get_meta("cheese_wall_for", null) == owner:
+		if DamageRules.is_cheese_wall_minion(e) and DamageRules.cheese_wall_owner(e) == owner:
 			n += 1
 	return n
 
 
-## Cheese It! when the wall is down and there is room: first action of the fight, and again
-## only after every wall minion is gone. Never tops up a partial wall (that would stall a clear).
+## The Rat King's Cheese It! row from his kit (covers_caster + a summon_id).
+func _cheese_it_ability_of(combatant: Combatant) -> Dictionary:
+	if combatant == null or combatant.job == null or not combatant.job.has("abilities"):
+		return {}
+	for ability_id in combatant.job["abilities"]:
+		var row: Dictionary = JobSystem.get_ability(str(ability_id)) if JobSystem else {}
+		if bool(row.get("covers_caster", false)) and str(row.get("summon_id", "")) != "":
+			return row
+	return {}
+
+
+## struktured 2026-11-29: Cheese It! is capped at max_uses_per_battle (2) and, after a
+## wall is fully cleared, cannot be used again until cooldown_rounds_after_clear (1)
+## full round has passed. The remainder of the clear round is not a full round, so the
+## earliest recast is clear_round + cooldown + 1. The wall must also be gone and there
+## must be field room, as before. Once the cap is hit he uses the rest of his kit.
+func _sync_cheese_it_clear(owner: Combatant, ability: Dictionary = {}) -> void:
+	if owner == null:
+		return
+	if int(owner.get_meta("cheese_it_uses", 0)) <= 0:
+		return
+	if _living_cover_count(owner) > 0:
+		return
+	if owner.has_meta("cheese_it_ready_round"):
+		return
+	if ability.is_empty():
+		ability = _cheese_it_ability_of(owner)
+	var wait: int = int(ability.get("cooldown_rounds_after_clear", 1))
+	owner.set_meta("cheese_it_ready_round", current_round + wait + 1)
+
+
+func _note_cheese_it_wall_cleared(owner: Combatant) -> void:
+	_sync_cheese_it_clear(owner)
+
+
+func _cheese_it_allowed(combatant: Combatant, ability: Dictionary = {}) -> bool:
+	if combatant == null:
+		return false
+	if ability.is_empty():
+		ability = _cheese_it_ability_of(combatant)
+	if ability.is_empty():
+		return false
+	if _living_cover_count(combatant) > 0:
+		return false
+	if _alive_enemy_count() >= MAX_FIELD_ENEMIES:
+		return false
+	var cost: int = JobSystem.get_ability_mp_cost(combatant, str(ability.get("id", ""))) if JobSystem else int(ability.get("mp_cost", 0))
+	if combatant.current_mp < cost:
+		return false
+	_sync_cheese_it_clear(combatant, ability)
+	var cap: int = int(ability.get("max_uses_per_battle", 0))
+	if cap > 0 and int(combatant.get_meta("cheese_it_uses", 0)) >= cap:
+		return false
+	if combatant.has_meta("cheese_it_ready_round") and current_round < int(combatant.get_meta("cheese_it_ready_round")):
+		return false
+	return true
+
+
+## Cheese It! when it is allowed: first action of the fight, then only after the wall
+## is gone, the post-clear cooldown has elapsed, and the per-battle cap is not spent.
 func _maybe_cheese_it_action(combatant: Combatant, abilities: Array = []) -> Dictionary:
 	var ability: Dictionary = {}
 	if not abilities.is_empty():
@@ -4884,18 +4942,11 @@ func _maybe_cheese_it_action(combatant: Combatant, abilities: Array = []) -> Dic
 			if a is Dictionary and bool(a.get("covers_caster", false)) and str(a.get("summon_id", "")) != "":
 				ability = a
 				break
-	elif combatant != null and combatant.job and combatant.job.has("abilities"):
-		for ability_id in combatant.job["abilities"]:
-			var row: Dictionary = JobSystem.get_ability(str(ability_id)) if JobSystem else {}
-			if bool(row.get("covers_caster", false)) and str(row.get("summon_id", "")) != "":
-				if combatant.current_mp >= JobSystem.get_ability_mp_cost(combatant, str(ability_id)):
-					ability = row
-				break
+	else:
+		ability = _cheese_it_ability_of(combatant)
 	if ability.is_empty() or combatant == null:
 		return {}
-	if _living_cover_count(combatant) > 0:
-		return {}
-	if _alive_enemy_count() >= MAX_FIELD_ENEMIES:
+	if not _cheese_it_allowed(combatant, ability):
 		return {}
 	return {
 		"type": "ability",
@@ -4911,11 +4962,23 @@ func _execute_ally_summon(caster: Combatant, ability: Dictionary) -> void:
 	var summon_id: String = str(ability.get("summon_id", ""))
 	if caster == null or summon_id == "":
 		return
-	## A wall already standing is not refreshed or stacked. Clearing it is the only way it comes back.
-	if bool(ability.get("covers_caster", false)) and _living_cover_count(caster) > 0:
-		battle_log_message.emit("[color=gray]%s calls Cheese It!, but the wall already stands.[/color]" % caster.combatant_name)
-		pending_summon_flags = {}
-		return
+	## A wall already standing is not refreshed or stacked. Cap and cooldown also refuse here
+	## so a forced recast cannot spawn extras or step the king back (struktured 2026-11-29).
+	if bool(ability.get("covers_caster", false)):
+		_sync_cheese_it_clear(caster, ability)
+		if _living_cover_count(caster) > 0:
+			battle_log_message.emit("[color=gray]%s calls Cheese It!, but the wall already stands.[/color]" % caster.combatant_name)
+			pending_summon_flags = {}
+			return
+		var cap: int = int(ability.get("max_uses_per_battle", 0))
+		if cap > 0 and int(caster.get_meta("cheese_it_uses", 0)) >= cap:
+			battle_log_message.emit("[color=gray]%s calls Cheese It!, but Cheese It! is spent.[/color]" % caster.combatant_name)
+			pending_summon_flags = {}
+			return
+		if caster.has_meta("cheese_it_ready_round") and current_round < int(caster.get_meta("cheese_it_ready_round")):
+			battle_log_message.emit("[color=gray]%s calls Cheese It!, but the rats need a round to regroup.[/color]" % caster.combatant_name)
+			pending_summon_flags = {}
+			return
 	var flavour: String = str(ability.get("summon_message", ""))
 	if flavour != "":
 		battle_log_message.emit("[color=purple]%s[/color]" % flavour)
@@ -4937,6 +5000,10 @@ func _execute_ally_summon(caster: Combatant, ability: Dictionary) -> void:
 	pending_summon_flags = {}
 	if spawned == 0:
 		battle_log_message.emit("[color=gray]%s calls out, but there is no room on the field.[/color]" % caster.combatant_name)
+	elif bool(ability.get("covers_caster", false)):
+		caster.set_meta("cheese_it_uses", int(caster.get_meta("cheese_it_uses", 0)) + 1)
+		if caster.has_meta("cheese_it_ready_round"):
+			caster.remove_meta("cheese_it_ready_round")
 
 
 ## Members whose lock replaces this committed strike. A break roll stays in and swings with the group.
