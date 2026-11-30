@@ -21,6 +21,9 @@ const HARMONIA_GIVERS := {
 const W2_GIVERS := {
 	"world2_acceptable_variance": "gerald_w2",
 	"world2_wrong_blue": "casper_kid",
+	## Reg's route gossip ("Kids not missing, exactly. Relocated.") and the teen's mall log, both still open. 2026-11-30.
+	"world2_relocated": "mail_carrier_w2",
+	"world2_configuration_pending": "surplus_teen_w2",
 }
 ## Later-world givers whose own lines still describe the mystery (Sprocket's seven seconds, Clem's thing in the pipes, the Traveler still walking). 2026-11-28.
 const LATE_GIVERS := {
