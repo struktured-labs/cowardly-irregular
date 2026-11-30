@@ -767,6 +767,7 @@
     "covers_caster": true,
     "max_uses_per_battle": 2,
     "cooldown_rounds_after_clear": 1,
+    "bark": "Cheese it!",
     "summon_message": "A wall of four rats scrambles into place, cheese in their wake!"
   },
   "default": {

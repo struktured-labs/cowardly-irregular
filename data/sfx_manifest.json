@@ -14632,6 +14632,21 @@
       "whisper_heard": "Sawaso Yaga!",
       "whisper_score": 1.0
     },
+    "boss_line_cave_rat_king_cheese_it": {
+      "description": "Cave Rat King voiced line (Cheese It! bark, data/abilities.json cheese_it)",
+      "file": "assets/audio/sfx/boss_line_cave_rat_king_cheese_it.ogg",
+      "speaker": "Cave Rat King",
+      "line": "Cheese it!",
+      "spoken": "Cheese it!",
+      "source_sha": "3d8f471434eaa24b",
+      "voice": "Chatterbox clone of VCTK p227 (CC BY 4.0), reference +7 st formants shifted, voice_refs/cave_rat_king.wav",
+      "voice_gender": "male",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.85 cfg 0.3",
+      "seed": 10,
+      "whisper_heard": "CHEESE IT!",
+      "whisper_score": 1.0,
+      "gain_db": -3.7
+    },
     "boss_line_chancellor_mordaine_bark_big_hit_0": {
       "description": "Mordaine battle bark (big_hit, data/boss_barks.json)",
       "file": "assets/audio/sfx/boss_line_chancellor_mordaine_bark_big_hit_0.ogg",

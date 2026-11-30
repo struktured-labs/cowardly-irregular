@@ -5480,17 +5480,24 @@ func _on_action_executing(combatant: Combatant, action: Dictionary) -> void:
 	_cue_if_turn_skipped(action)
 
 	# Cheese It! announces like a signature card so the funny name is on screen, not only in the log.
+	# The spoken bark ("Cheese it!") is voiced the same way a signature card bark is: prerendered
+	# play_voiced_line, only when the wall can actually appear. The card title/subtitle stay flavour.
 	if str(action.get("type", "")) == "ability":
 		var cheese_ability: Dictionary = JobSystem.get_ability(str(action.get("ability_id", ""))) if JobSystem else {}
 		if bool(cheese_ability.get("covers_caster", false)):
-			_show_signature_card({
-				"title": str(cheese_ability.get("name", "Cheese It!")),
-				"subtitle": "A wall of rats scrambles into place!",
-			}, cheese_ability, 0.7)
+			var cheese_hold: float = 0.7
 			# Yield the front as the card lands, but only when a wall can actually appear
 			# (a recast refused by a standing wall, the cap, or the cooldown must not walk him back).
 			if BattleManager and BattleManager._cheese_it_allowed(combatant):
+				var bark: String = str(cheese_ability.get("bark", "Cheese it!"))
+				if bark != "" and SoundManager != null:
+					var cheese_sec: float = SoundManager.play_voiced_line(combatant.combatant_name, bark, self)
+					cheese_hold = maxf(cheese_hold, cheese_sec * Engine.time_scale)
 				_begin_cheese_king_step_back(combatant)
+			_show_signature_card({
+				"title": str(cheese_ability.get("name", "Cheese It!")),
+				"subtitle": "A wall of rats scrambles into place!",
+			}, cheese_ability, cheese_hold)
 
 	# Get combatant's animator and sprite
 	var animator = _get_combatant_animator(combatant)

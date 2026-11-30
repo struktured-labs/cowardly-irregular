@@ -467,3 +467,100 @@ func test_royal_spite_chance_is_still_forty_percent_times_half_to_the_n() -> voi
 	assert_almost_eq(HeadlessBattleResolver.counter_chance(0.5, king, 3), 0.4 * 0.5, 0.0001)
 	HeadlessBattleResolver.note_counter(king, 3)
 	assert_almost_eq(HeadlessBattleResolver.counter_chance(0.5, king, 3), 0.4 * 0.5 * 0.5, 0.0001)
+
+
+func _cheese_it_bark() -> String:
+	return str((_abilities().get("cheese_it", {}) as Dictionary).get("bark", ""))
+
+
+func _cheese_scene() -> Node:
+	var scene: Node = preload("res://test/unit/helpers/battle_scene_fixture.gd").build()
+	add_child_autofree(scene)
+	return scene
+
+
+func _with_king_on_the_field(scene: Node, king: Combatant) -> Array:
+	var saved: Array = BattleManager.enemy_party.duplicate()
+	BattleManager.enemy_party.clear()
+	BattleManager.enemy_party.append(king)
+	scene.test_enemies.clear()
+	scene.test_enemies.append(king)
+	return saved
+
+
+func _restore_field(saved: Array) -> void:
+	BattleManager.enemy_party.clear()
+	for e in saved:
+		BattleManager.enemy_party.append(e)
+
+
+## Cheese It! speaks through the existing voiced-line engine (speaker + exact text), only when the
+## cast is actually allowed. A refused recast is silent, and another kit move does not steal the line.
+func test_cheese_it_execution_voices_cheese_it() -> void:
+	var bark := _cheese_it_bark()
+	assert_eq(bark, "Cheese it!", "the authored spoken line must be exactly Cheese it!")
+	var key := SoundManager.voiced_line_clip("Cave Rat King", bark)
+	assert_ne(key, "", "Cheese it! must have a prerendered Cave Rat King recording")
+	assert_true(FileAccess.file_exists(str(SoundManager._sfx_manifest[key]["file"])),
+		"the Cheese it! recording must be on disk")
+	var saved_wedged: bool = SoundManager._audio_mixer_wedged
+	SoundManager._audio_mixer_wedged = false
+	SoundManager.stop_voiced_line()
+	var scene := _cheese_scene()
+	scene.turbo_mode = true  # suppress a random windup bark so this arm only hears Cheese it!
+	var king := _king()
+	var saved := _with_king_on_the_field(scene, king)
+	assert_true(BattleManager._cheese_it_allowed(king), "PREMISE: a fresh king may Cheese It!")
+	scene._on_action_executing(king, {"type": "ability", "ability_id": "cheese_it", "targets": [king]})
+	assert_true(SoundManager.is_voiced_line_playing(), "an allowed Cheese It! must speak")
+	var playing = SoundManager._line_player.stream if SoundManager._line_player else null
+	var expected = load(str(SoundManager._sfx_manifest[key]["file"]))
+	assert_not_null(playing, "the line player must hold the Cheese it! clip")
+	assert_not_null(expected, "CONTROL: the Cheese it! clip must load")
+	assert_eq(playing.resource_path, expected.resource_path, "the playing clip must be Cheese it!, not another Rat King line")
+	SoundManager.stop_voiced_line(scene)
+	_restore_field(saved)
+	SoundManager._audio_mixer_wedged = saved_wedged
+
+
+func test_a_refused_cheese_it_does_not_voice_cheese_it() -> void:
+	var bark := _cheese_it_bark()
+	assert_eq(bark, "Cheese it!", "PREMISE: the authored line is Cheese it!")
+	var saved_wedged: bool = SoundManager._audio_mixer_wedged
+	SoundManager._audio_mixer_wedged = false
+	SoundManager.stop_voiced_line()
+	var scene := _cheese_scene()
+	scene.turbo_mode = true
+	var king := _king()
+	var saved := _with_king_on_the_field(scene, king)
+	var rat := _wall_rat(king, 0)
+	BattleManager.enemy_party.append(rat)
+	assert_false(BattleManager._cheese_it_allowed(king), "PREMISE: a standing wall refuses Cheese It!")
+	scene._on_action_executing(king, {"type": "ability", "ability_id": "cheese_it", "targets": [king]})
+	assert_false(SoundManager.is_voiced_line_playing(), "a refused Cheese It! must not speak")
+	SoundManager.stop_voiced_line(scene)
+	_restore_field(saved)
+	SoundManager._audio_mixer_wedged = saved_wedged
+
+
+func test_another_ability_does_not_voice_cheese_it() -> void:
+	var bark := _cheese_it_bark()
+	var key := SoundManager.voiced_line_clip("Cave Rat King", bark)
+	assert_ne(key, "", "PREMISE: Cheese it! is recorded")
+	var cheese_path := str(SoundManager._sfx_manifest[key]["file"])
+	var saved_wedged: bool = SoundManager._audio_mixer_wedged
+	SoundManager._audio_mixer_wedged = false
+	SoundManager.stop_voiced_line()
+	var scene := _cheese_scene()
+	scene.turbo_mode = true
+	var king := _king()
+	var saved := _with_king_on_the_field(scene, king)
+	scene._on_action_executing(king, {"type": "ability", "ability_id": "rat_swarm", "targets": [king]})
+	if SoundManager.is_voiced_line_playing() and SoundManager._line_player and SoundManager._line_player.stream:
+		assert_ne(str(SoundManager._line_player.stream.resource_path), "res://" + cheese_path,
+			"Rat Swarm must not play the Cheese it! clip")
+	else:
+		assert_false(SoundManager.is_voiced_line_playing(), "Rat Swarm is silent here, which is fine")
+	SoundManager.stop_voiced_line(scene)
+	_restore_field(saved)
+	SoundManager._audio_mixer_wedged = saved_wedged
