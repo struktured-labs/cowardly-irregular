@@ -5864,6 +5864,7 @@
   },
   "castle_warden": {
     "id": "castle_warden",
+    "music_track": "boss_castle_warden",
     "name": "The Chancellor's Warden",
     "level": 24,
     "boss": true,

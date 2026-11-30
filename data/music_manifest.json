@@ -2230,6 +2230,24 @@
         "shadow_dragon"
       ],
       "brief": "tools/music_prompts.json shared_tracks.boss_dragon_shadow"
+    },
+    "boss_castle_warden": {
+      "file": "assets/audio/music/boss_castle_warden.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "You Are Not On The Docket",
+      "prompt": "The last audit before the throne. An armored seneschal who does not hate you and never will — you are simply out of spec, and it has been authorized to correct that. Percussion lands like a seal pressed into wax: unhurried, total, impossible to argue with. Brass moves in parallel blocks, a wall advancing one measured step at a time. A harpsichord figure repeats underneath, the same phrase stamped again and again, bureaucracy as a physical force. Builds not by speeding up but by adding weight until the air itself is heavier. This must HIT HARD — it is the fight before the final authority — but its power is procedure, not rage. Immovable, patient, and completely certain it will outlast you. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin — the last seconds are as loud and as dense as the middle. No ritardando, no outro, no winding down, no final sustained chord. Mixed for a mono playback chain, so the character must live in the mid-range rather than in stereo width or air above 10 kHz.",
+      "style": "JRPG boss battle, heavy and procedural, low brass in lockstep, plate-armor percussion on a slow immovable pulse, harpsichord figure repeating like a stamp coming down, D minor, 132 BPM, 16-bit, crushing but never frantic",
+      "model": "suno-v6",
+      "duration": 202.0,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_castle_warden-7a7083de.mp3",
+      "used_by": [
+        "castle_warden"
+      ],
+      "brief": "tools/music_prompts.json shared_tracks.boss_castle_warden"
     }
   },
   "tier_priority": [
