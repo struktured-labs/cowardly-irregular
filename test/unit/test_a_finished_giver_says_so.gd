@@ -26,6 +26,8 @@ const W2_GIVERS := {
 const LATE_GIVERS := {
 	"world3_delay_in_everything": "sprocket_brasston",
 	"world3_lamplighters_logic": "clem_lamplighter",
+	## Flux (npc_id from his name): "the pipes... someone else's problem now", after you found his old colleague. 2026-11-30.
+	"world3_before_the_regulator": "brigadier_flux",
 	"world6_before_she_left": "traveler_w6",
 }
 ## Rivet Row givers whose own lines still describe the grievance (Voss's shift log, Dorrit's training, Grix's stock orders). 2026-11-29.
