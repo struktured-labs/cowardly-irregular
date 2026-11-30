@@ -2638,6 +2638,27 @@
         "conveyor_gremlin",
         "toxic_sludge"
       ]
+    },
+    "battle_malware": {
+      "file": "assets/audio/music/battle_malware.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Unhandled Exception",
+      "prompt": "Rogue processes and leaking memory fighting for system resources. Fast square-wave arpeggios race like packets, a glitchy bass stutters, error-beep motifs become the hook. Synthwave pads give it scale. Hyperactive, digital, hostile code made audible. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "chiptune cyberpunk battle, 16-bit, F# minor, 162 BPM, fast square-wave arpeggios, glitch bass, synthwave pads, digital drums, error beep motifs, aggressive and hyperactive",
+      "model": "suno-v6",
+      "duration": 163.2,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_malware-34215279.mp3",
+      "used_by": [
+        "rogue_process",
+        "memory_leak",
+        "firewall_sentinel",
+        "data_wraith",
+        "recursive_loop"
+      ]
     }
   },
   "tier_priority": [

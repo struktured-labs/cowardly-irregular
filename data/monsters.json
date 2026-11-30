@@ -2997,6 +2997,7 @@
   },
   "rogue_process": {
     "id": "rogue_process",
+    "music_track": "battle_malware",
     "name": "Rogue Process",
     "description": "A runaway computation given physical form. It forks itself endlessly, consuming all available resources. Kill it fast or it multiplies.",
     "level": 44,
@@ -3042,6 +3043,7 @@
   },
   "memory_leak": {
     "id": "memory_leak",
+    "music_track": "battle_malware",
     "name": "Memory Leak",
     "description": "An amorphous data blob that grows larger each turn, consuming more and more memory. Starts weak but becomes overwhelming if left unchecked.",
     "level": 43,
@@ -3088,6 +3090,7 @@
   },
   "firewall_sentinel": {
     "id": "firewall_sentinel",
+    "music_track": "battle_malware",
     "name": "Firewall Sentinel",
     "description": "A towering security program made manifest. Its defenses are nearly impenetrable, but it attacks with bureaucratic slowness. Can reflect magic back at attackers.",
     "level": 45,
@@ -3136,6 +3139,7 @@
   },
   "data_wraith": {
     "id": "data_wraith",
+    "music_track": "battle_malware",
     "name": "Data Wraith",
     "description": "A ghost in the machine — fragmented code that achieved consciousness and chose violence. High magic, devastating attacks, but held together by barely a thread.",
     "level": 46,
@@ -3185,6 +3189,7 @@
   },
   "recursive_loop": {
     "id": "recursive_loop",
+    "music_track": "battle_malware",
     "name": "Recursive Loop",
     "description": "An infinite loop made manifest — a spiraling entity that calls itself endlessly. Medium stats across the board, but its 'stack overflow' self-destruct deals massive damage to everything.",
     "level": 44,
