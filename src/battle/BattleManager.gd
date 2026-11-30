@@ -566,6 +566,32 @@ func _current_weather() -> String:
 	return "clear"
 
 
+## True for a player-side guest (the field companion): present in player_party, not a party member.
+static func is_guest(c: Variant) -> bool:
+	return c is Combatant and is_instance_valid(c) and (c as Combatant).is_guest
+
+
+## The party proper: player_party without guests.
+func core_party() -> Array:
+	return player_party.filter(func(p): return is_instance_valid(p) and not is_guest(p))
+
+
+func core_party_size() -> int:
+	return core_party().size()
+
+
+## A wipe is decided by party members. A guest left standing alone does not keep the battle alive.
+func _party_is_standing() -> bool:
+	return player_party.any(func(p): return is_instance_valid(p) and p.is_alive and not is_guest(p))
+
+
+## KO is not death for a guest: he is back at full HP when the battle ends, win or lose.
+func _respawn_guests() -> void:
+	for p in player_party:
+		if is_guest(p):
+			(p as Combatant).respawn_at_full_hp()
+
+
 ## Battle initialization
 func start_battle(players: Array[Combatant], enemies: Array[Combatant]) -> void:
 	"""Initialize and start a new battle"""
@@ -1010,6 +1036,7 @@ func apply_post_battle_restore(party: Array) -> Dictionary:
 
 func end_battle(victory: bool) -> void:
 	"""End the current battle"""
+	_respawn_guests()
 	_release_llm_asks(true)
 	_wd_armed = false
 	undo_stat_drain(player_party)
@@ -1265,6 +1292,9 @@ func end_battle(victory: bool) -> void:
 		var char_results: Array = []
 		var area_level := ExpRules.area_level_of(enemy_party)
 		for combatant in player_party:
+			# A guest earns nothing and takes no share: he has no row on the victory screen.
+			if is_guest(combatant):
+				continue
 			var exp_gained = 0
 			var old_level = combatant.job_level
 			var old_exp = combatant.job_exp
@@ -1710,7 +1740,7 @@ func _start_new_round() -> void:
 	_poll_boss_phase_triggers()
 
 	## A tick can drop the last boss before anyone picks; the menu was opening on a corpse and the win waited on a command.
-	var players_standing := player_party.any(func(p): return is_instance_valid(p) and p.is_alive)
+	var players_standing := _party_is_standing()
 	var enemies_standing := enemy_party.any(func(e): return is_instance_valid(e) and e.is_alive)
 	if not enemies_standing and players_standing:
 		_casualty_outside_execution = true
@@ -2160,8 +2190,11 @@ func _process_next_selection() -> void:
 		# _unlocked flag only fires on victory, so the lock is still on
 		# during the duel. Solo player_party ⇒ this IS their spotlight
 		# turn, override so the player controls it manually.
-		if is_spotlight_locked and player_party.size() == 1 and current_combatant in player_party:
+		if is_spotlight_locked and core_party_size() == 1 and current_combatant in player_party:
 			is_spotlight_locked = false
+	# A guest has no manual mode at all: no debug unlock, no solo-duel override, no Start toggle reaches this.
+	if is_guest(current_combatant):
+		is_spotlight_locked = true
 	# Trust gate: player-owned delegation. Separate field so reconciler
 	# doesn't wipe it. Same debug override so the "unlock" test bypass
 	# clears both sources at once.
@@ -2495,7 +2528,8 @@ func group_participants() -> Array[Combatant]:
 	out.append(current_combatant)
 	for i in range(selection_index + 1, selection_order.size()):
 		var c = selection_order[i]
-		if c in player_party and c.is_alive:
+		# A guest never pools: he does not pay, gate, or scale a group attack (his turn is still passed over by it).
+		if c in player_party and c.is_alive and not is_guest(c):
 			out.append(c)
 	return out
 
@@ -2835,7 +2869,7 @@ func _process_ai_selection(combatant: Combatant) -> void:
 	var is_player_controlled = combatant in player_party
 
 	# Track autobattle turn for player combatants (for autobattle reward)
-	if is_player_controlled:
+	if is_player_controlled and not is_guest(combatant):
 		_autobattle_player_turns += 1
 	var allies = player_party if is_player_controlled else enemy_party
 	var enemies = enemy_party if is_player_controlled else player_party
@@ -2870,7 +2904,7 @@ func _process_ai_selection(combatant: Combatant) -> void:
 
 	# Check for per-character autobattle script (players only)
 	var char_id = _get_character_id(combatant)
-	if is_player_controlled and AutobattleSystem.is_autobattle_enabled(char_id):
+	if is_player_controlled and (AutobattleSystem.is_autobattle_enabled(char_id) or is_guest(combatant)):
 		_process_grid_autobattle(combatant)
 		return
 
@@ -9092,7 +9126,7 @@ func _check_victory_conditions() -> bool:
 	if player_party.is_empty() and enemy_party.is_empty():
 		return true
 	## Validity-first suppresses a freed-member SCRIPT ERROR; the verdict is identical either way
-	var players_alive = player_party.any(func(p): return is_instance_valid(p) and p.is_alive)
+	var players_alive = _party_is_standing()
 	var enemies_alive = enemy_party.any(func(e): return is_instance_valid(e) and e.is_alive)
 
 	if not players_alive:
@@ -9406,7 +9440,7 @@ func execute_autobattle_for_current() -> void:
 ## Per-character autobattle helpers
 func _get_character_id(combatant: Combatant) -> String:
 	"""Get character ID for autobattle system (lowercase, underscore-separated)"""
-	return combatant.combatant_name.to_lower().replace(" ", "_")
+	return combatant.rules_id()
 
 
 ## ═══════════════════════════════════════════════════════════════════════
@@ -10900,7 +10934,7 @@ func _is_signature_ability(combatant: Combatant, ability_id: String) -> bool:
 func _maybe_fire_party_line(combatant: Combatant, event_kind: String, event_data: Dictionary) -> void:
 	if combatant == null or not is_instance_valid(combatant):
 		return
-	if not (combatant in player_party):
+	if not (combatant in player_party) or is_guest(combatant):
 		return
 	if not combatant.is_alive:
 		return
