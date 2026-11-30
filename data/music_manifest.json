@@ -2472,6 +2472,26 @@
       "used_by": [
         "the_margin"
       ]
+    },
+    "battle_rat": {
+      "file": "assets/audio/music/battle_rat.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Gnawing Underfoot",
+      "prompt": "Rats pouring out of the cave walls. Skittering pizzicato and woodblock ticks scurry in every direction, a sly bassoon line sneaks underneath, and sudden piccolo runs dart out like something biting at your ankles. Gets nastier as it goes, more of them, faster, with muted brass stabs and a snare that will not let up. Comic menace, but a real fight. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES JRPG battle, sneaky scurrying vermin, C# minor, 152 BPM, skittering pizzicato strings, bassoon and muted brass sneak, woodblock ticks, sudden piccolo squeaks, cave reverb, mischievous but dangerous",
+      "model": "suno-v6",
+      "duration": 102.8,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_rat-80eac913.mp3",
+      "used_by": [
+        "cave_rat",
+        "rat_guard",
+        "diseased_rat",
+        "steam_rat"
+      ]
     }
   },
   "tier_priority": [

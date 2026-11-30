@@ -548,6 +548,7 @@
   },
   "cave_rat": {
     "id": "cave_rat",
+    "music_track": "battle_rat",
     "name": "Cave Rat",
     "description": "A large rat that infests caves. Faster than slimes but just as weak.",
     "level": 4,
@@ -617,6 +618,7 @@
   },
   "rat_guard": {
     "id": "rat_guard",
+    "music_track": "battle_rat",
     "name": "Rat Guard",
     "description": "An armored rat soldier serving the Rat King. Surprisingly well-equipped.",
     "level": 7,
@@ -657,6 +659,7 @@
   },
   "diseased_rat": {
     "id": "diseased_rat",
+    "music_track": "battle_rat",
     "name": "Diseased Rat",
     "description": "A plague-ridden rat. Its attacks can poison and sicken.",
     "level": 9,
@@ -2585,6 +2588,7 @@
   },
   "steam_rat": {
     "id": "steam_rat",
+    "music_track": "battle_rat",
     "name": "Steam Rat",
     "description": "A mangy sewer rat augmented with crude pneumatic pistons. It scurries through the pipe networks at alarming speed, venting scalding steam from its back.",
     "level": 31,
