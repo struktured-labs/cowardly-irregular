@@ -5392,6 +5392,7 @@
   },
   "rogue_lockward": {
     "id": "rogue_lockward",
+    "music_track": "boss_spotlight_rogue_lockward",
     "name": "The Lockward",
     "description": "A treasure-guardian construct that ambushes any who reach for the vault. Every round it briefly exposes its flank — the Rogue's Steal, Backstab, and speed are the answer.",
     "level": 6,
