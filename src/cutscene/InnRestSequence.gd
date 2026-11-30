@@ -26,6 +26,9 @@ const SKY_IN_SEC := 0.3
 ## The room under the night: dimmed to deep blue, not blacked out, so the fade reads as the lamps going down.
 const NIGHT_TINT := Color(0.02, 0.03, 0.10)
 const READOUT_TINT := Color(1.0, 0.95, 0.75)
+## Where the readout sits, as a share of the screen height: low over the block night, in the sky over the painted one.
+const READOUT_Y := 0.70
+const READOUT_Y_PAINTED := 0.40
 ## The night lasts the ditty, never less than this: a missing or very short cue must not make the beat a blink.
 const MIN_NIGHT_SEC := 2.5
 ## How long the ditty may take to start sounding before the night stops waiting for it, and how far past its length the night may run.
@@ -103,7 +106,9 @@ static func readout_px() -> int:
 ## One line of pixel letters per restored line, centred low in the sky on whole pixels.
 func _build_readout() -> void:
 	var vp: Vector2 = get_viewport().get_visible_rect().size
-	_readout.position = Vector2(vp.x / 2.0, vp.y * 0.70).round()
+	## Over the painted street the rooftops fill the lower third, so the words sit up in the open sky instead.
+	var at_y: float = READOUT_Y_PAINTED if _sky != null and _sky.has_plates() else READOUT_Y
+	_readout.position = Vector2(vp.x / 2.0, vp.y * at_y).round()
 	var px := readout_px()
 	for i in restored_lines.size():
 		var line := PixelText.new(str(restored_lines[i]).to_upper(), px)

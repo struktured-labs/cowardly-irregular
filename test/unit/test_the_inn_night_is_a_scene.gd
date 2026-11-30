@@ -202,3 +202,44 @@ func test_a_ditty_that_never_sounds_still_reaches_dawn() -> void:
 	var stuck := _clocked([0.0])
 	assert_eq(stuck.night_progress(5.7 + InnRestSequence.NIGHT_OVERRUN_SEC + 0.1), 1.0, "and a ditty stuck at its first sample cannot hold the night open")
 	assert_lt(stuck.night_progress(1.0), 1.0, "CONTROL: before the bound it does hold it")
+
+
+## struktured 2026-11-30 ("the right idea but gpt2image needs a pass on it"): the night is painted. The three plates
+## load, share one 640x360 grid, sit on whole screen pixels, and the moon's arc stays in the open sky above the roofs.
+func test_the_night_is_painted_on_whole_pixels() -> void:
+	var sky := _sky()
+	assert_true(sky.has_plates(), "the night, its window-out and its dawn plates all load")
+	for tex in [sky._night_tex, sky._dark_tex, sky._dawn_tex]:
+		assert_eq(Vector2i(tex.get_size()), Vector2i(640, 360), "every plate is on the same 640x360 grid")
+	assert_eq(sky.plate_px(), 2.0, "a plate pixel is two screen pixels at 720p")
+	assert_gt(sky._glints.size(), 0, "the plate's own stars glint")
+	var img: Image = sky._night_tex.get_image()
+	if img.is_compressed():
+		img.decompress()
+	var c := sky.cell()
+	for i in 9:
+		sky.set_night(InnNightSky.MOON_SET * float(i) / 8.0, 0.0)
+		var m: Vector2 = Vector2(sky.moon_cell()) * c / sky.plate_px()
+		var below := Vector2i(clampi(int(m.x), 0, 639), clampi(int(m.y) + 16, 0, 359))
+		var px: Color = img.get_pixelv(below)
+		assert_true(px.b >= px.r, "the moon's foot at %s is still sky (blue), not a roof" % below)
+
+
+## The window goes out early in the night; the dark plate differs from the lit one only there, low in the frame.
+func test_the_last_window_goes_out_on_the_plate() -> void:
+	var sky := _sky()
+	var lit: Image = sky._night_tex.get_image()
+	var dark: Image = sky._dark_tex.get_image()
+	for im in [lit, dark]:
+		if im.is_compressed():
+			im.decompress()
+	var changed := 0
+	var top := 360
+	for y in 360:
+		for x in 640:
+			if lit.get_pixel(x, y) != dark.get_pixel(x, y):
+				changed += 1
+				top = mini(top, y)
+	assert_gt(changed, 0, "something goes dark")
+	assert_lt(changed, 400, "and only a window's worth of it")
+	assert_gt(top, 180, "low in the frame, where the inn is, never the sky")
