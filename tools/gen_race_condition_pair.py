@@ -10,7 +10,7 @@ from PIL import Image
 
 CELL = 48
 DX = 7  # each figure moves this far from centre, so the pair spans ~2 bodies
-DY = 1  # the echo stands a pixel higher: behind, not beside
+DY = 0  # level: a 1px lift drags the echo's swinging hands into the head-lock band (rows below 31 move per frame)
 
 
 def hue_shift(im: Image.Image, turns: float) -> Image.Image:

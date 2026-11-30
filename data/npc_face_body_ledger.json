@@ -239,9 +239,9 @@
   },
   "race_condition|race_condition": {
     "face_sha256": "8e4f37d8da79bb7299d148c2a0817d57e11d8c224888adef54997adbf1205339",
-    "body_sha256": "217f99945cba125717d3c88bdddb4ac090b3974ad3a3012debd481a928ff4f2c",
+    "body_sha256": "5c4dc8bb3cef313a98b5b1821583dedad987e36a5838997a2afea436378426e2",
     "verdict": "match",
-    "reason": "All broad traits including hair, outfit, and facial hair match.",
+    "reason": "All broad traits (sex, age, facial hair, hair, outfit) match between portrait and sprite.",
     "who": "The Race Condition @ NodePrimeVillage.gd"
   },
   "rotha|rotha": {

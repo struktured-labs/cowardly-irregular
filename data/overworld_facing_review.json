@@ -637,14 +637,14 @@
       "reviewed": "2026-11-01, cowir-sprites, contact sheets of every sheet's DOWN/LEFT/RIGHT at 2x, the 22 ambiguous ones (named villagers, kings, queens, hooded and abstract variants) heads at 5x: every LEFT row shows its face on the left edge"
     },
     "overworld_npc_sheets/race_condition": {
-      "sheet_sha256": "217f99945cba125717d3c88bdddb4ac090b3974ad3a3012debd481a928ff4f2c",
+      "sheet_sha256": "5c4dc8bb3cef313a98b5b1821583dedad987e36a5838997a2afea436378426e2",
       "strip": "res://docs/art/facing/overworld_npc_sheets/race_condition.png",
-      "reviewed": "2026-11-30, cowir-sprites, by eye at 2x: DOWN both faces, LEFT both face left (the original leads), RIGHT both face right, UP both backs of heads"
+      "reviewed": "2026-11-30, cowir-sprites, by eye at 4x after the DY=0 re-cut: DOWN both faces, LEFT both face left (the original leads), RIGHT both face right, UP both backs of heads; the pair stand level"
     },
     "overworld_npc_sheets/race_condition_digital": {
-      "sheet_sha256": "dd16b720bb04cfd89ce0c4173e01c04a776f49c40e55791aa4449cd181f8d511",
+      "sheet_sha256": "6bfcd06aa74b8b5293fd0c49e2642de0ac6ed1e6814964ed705e3f0026adcdc1",
       "strip": "res://docs/art/facing/overworld_npc_sheets/race_condition_digital.png",
-      "reviewed": "2026-11-30, cowir-sprites, by eye at 2x: DOWN both faces, LEFT both face left (the original leads), RIGHT both face right, UP both backs of heads"
+      "reviewed": "2026-11-30, cowir-sprites, by eye at 4x after the DY=0 re-cut: DOWN both faces, LEFT both face left (the original leads), RIGHT both face right, UP both backs of heads; the pair stand level"
     },
     "overworld_npc_sheets/rotha": {
       "sheet_sha256": "12b814e7474ebebde799b35fbd7736e38b14147252681dd68eb5e02dae9ec894",
