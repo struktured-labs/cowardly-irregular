@@ -20,7 +20,7 @@
           "portrait": "cleric"
         },
         {
-          "speaker": "Prince Snary",
+          "speaker": "Snary",
           "text": "A battle wound. The battle was enormous. I won it by leaving.",
           "theme": "enemy",
           "portrait": "goblin"
@@ -32,7 +32,7 @@
           "portrait": "mage"
         },
         {
-          "speaker": "Prince Snary",
+          "speaker": "Snary",
           "text": "Ancient breathing technique.",
           "theme": "enemy",
           "portrait": "goblin"
@@ -44,7 +44,7 @@
           "portrait": "fighter"
         },
         {
-          "speaker": "Prince Snary",
+          "speaker": "Snary",
           "text": "Nine dragon hit points. That is like ninety of yours.",
           "theme": "enemy",
           "portrait": "goblin"
@@ -56,7 +56,7 @@
           "portrait": "bard"
         },
         {
-          "speaker": "Prince Snary",
+          "speaker": "Snary",
           "text": "Four out of five is a dragon's average.",
           "theme": "enemy",
           "portrait": "goblin"
@@ -68,7 +68,7 @@
           "portrait": "bard"
         },
         {
-          "speaker": "Prince Snary",
+          "speaker": "Snary",
           "text": "Dragon math.",
           "theme": "enemy",
           "portrait": "goblin"
