@@ -791,6 +791,7 @@
   },
   "skeleton": {
     "id": "skeleton",
+    "music_track": "battle_skeleton",
     "name": "Skeleton",
     "description": "Animated bones. Weak to blunt force, resistant to piercing.",
     "level": 6,
