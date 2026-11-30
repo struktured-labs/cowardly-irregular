@@ -2510,6 +2510,24 @@
         "spider",
         "ironback_beetle"
       ]
+    },
+    "battle_elemental": {
+      "file": "assets/audio/music/battle_elemental.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "The Ground Stands Up",
+      "prompt": "Living sand and rust rising into a body that wants you gone. Swirling flute runs whip around like wind-borne grit, darbuka and taiko pound underneath, gritty low strings grind like stone on stone. The melody is ancient and Phrygian, a land itself taking a swing at you. Builds into a storm then circles back. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES JRPG battle, elemental spirit fight, E phrygian, 144 BPM, swirling flute and pan flute runs, darbuka and taiko, rushing wind synth, gritty low strings, sandstorm energy, mystical and aggressive",
+      "model": "suno-v6",
+      "duration": 186.6,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_elemental-9758645a.mp3",
+      "used_by": [
+        "elemental",
+        "rust_elemental"
+      ]
     }
   },
   "tier_priority": [
