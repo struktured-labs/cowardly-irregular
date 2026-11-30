@@ -1273,6 +1273,8 @@ func save_settings() -> void:
 	if GameState:
 		settings["music_volume"] = GameState.music_volume
 		settings["sfx_volume"] = GameState.sfx_volume
+		settings["voice_volume"] = GameState.voice_volume
+		settings["hero_voices_enabled"] = GameState.hero_voices_enabled
 		settings["text_speed"] = GameState.text_speed
 		# Tick 222: accessibility text scale.
 		if "text_size_scale" in GameState:
@@ -1445,6 +1447,14 @@ func load_settings() -> void:
 			GameState.sfx_volume = clampi(int(settings["sfx_volume"]), 0, 100)
 			if SoundManager and SoundManager.has_method("set_sfx_volume"):
 				SoundManager.set_sfx_volume(GameState.sfx_volume / 100.0)
+		if settings.has("voice_volume"):
+			GameState.voice_volume = clampi(int(settings["voice_volume"]), 0, 100)
+			if SoundManager and SoundManager.has_method("set_voice_volume"):
+				SoundManager.set_voice_volume(GameState.voice_volume / 100.0)
+		if settings.has("hero_voices_enabled"):
+			GameState.hero_voices_enabled = bool(settings["hero_voices_enabled"])
+			if SoundManager and SoundManager.has_method("set_hero_voices_enabled"):
+				SoundManager.set_hero_voices_enabled(GameState.hero_voices_enabled)
 		if settings.has("text_speed"):
 			var ts = str(settings["text_speed"])
 			GameState.text_speed = ts if ts in VALID_TEXT_SPEEDS else "normal"

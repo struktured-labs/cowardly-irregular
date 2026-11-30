@@ -144,6 +144,13 @@ const CRIT_THUD_TRIM_DB: float = -4.0
 const DEATH_PLAYER_BASE_DB: float = SFX_BATTLE_BASE_DB + 2.0
 ## Battle quips do not duck music, so voice sits ~2.4 dB over the bed (voice -18.3 LUFS vs music -14.7 at -10 dB); at -16 it was 9.6 dB under (struktured 2026-09-24).
 const VOICE_PLAYER_BASE_DB: float = -4.0
+## Speech has its own bus (cowir-music, hero voice acting 2026-11-30): the battle pack (_voice_player) and recorded or
+## live dialogue lines (_line_player) sit on it, so the Voice Volume setting reaches every spoken line and nothing else.
+## It sends straight to Master: SFX and Voice are two separate sliders, the way players expect them to be.
+const VOICE_BUS := "Voice"
+## The five party jobs as the cutscene data names them. A line one of them speaks is a HERO line: it plays its recording
+## only while hero_voices_enabled is on. Bosses and NPCs are not gated (they already spoke before this option existed).
+const HERO_SPEAKERS := ["fighter", "mage", "cleric", "rogue", "bard"]
 const PICKUP_PLAYER_BASE_DB: float = SFX_UI_BASE_DB
 const DEATH_CUE_BOOST_DB: float = 6.0
 ## File-path headroom, keyed by the cue that actually plays. Empty for every other death cry.
@@ -634,9 +641,19 @@ func _ensure_sfx_bus() -> void:
 	AudioServer.set_bus_send(idx, "Master")
 
 
+func _ensure_voice_bus() -> void:
+	if AudioServer.get_bus_index(VOICE_BUS) != -1:
+		return  # already added (autoload re-init safety)
+	var idx: int = AudioServer.bus_count
+	AudioServer.add_bus(idx)
+	AudioServer.set_bus_name(idx, VOICE_BUS)
+	AudioServer.set_bus_send(idx, "Master")
+
+
 func _setup_audio_players() -> void:
 	"""Create audio players for different channels"""
 	_ensure_sfx_bus()
+	_ensure_voice_bus()
 
 	# Players sit permanently at their DESIGN-INTENT base level; the slider attenuates the BUS.
 	# That keeps the per-channel mix (UI quietest, battle loudest) exactly as authored while
@@ -687,13 +704,13 @@ func _setup_audio_players() -> void:
 	_voice_player = AudioStreamPlayer.new()
 	_voice_player.name = "VoicePlayer"
 	_voice_player.volume_db = VOICE_PLAYER_BASE_DB
-	_voice_player.bus = SFX_BUS
+	_voice_player.bus = VOICE_BUS
 	add_child(_voice_player)
 
 	_line_player = AudioStreamPlayer.new()
 	_line_player.name = "LinePlayer"
 	_line_player.volume_db = VOICE_PLAYER_BASE_DB
-	_line_player.bus = SFX_BUS
+	_line_player.bus = VOICE_BUS
 	_line_player.finished.connect(_on_voiced_line_finished)
 	add_child(_line_player)
 
@@ -1468,6 +1485,9 @@ static func speaks_as(recorded: String, shown: String) -> bool:
 ## Plays the line's recording and returns its length, or 0.0 when the line has none. Music ducks while it speaks.
 ## `owner` is the panel showing the line: only it can stop the clip, so one panel closing never silences another's.
 func play_voiced_line(speaker: String, text: String, owner: Object = null) -> float:
+	## Hero Voices off (the default): a party line keeps its typing blips, exactly as before recordings existed.
+	if is_hero_speaker(speaker) and not hero_voices_enabled:
+		return 0.0
 	var key: String = voiced_line_clip(speaker, text)
 	if key == "" or _line_player == null:
 		return 0.0
@@ -1481,6 +1501,7 @@ func play_voiced_line(speaker: String, text: String, owner: Object = null) -> fl
 	if _line_player.stream == null:
 		return 0.0
 	_line_owner_id = owner.get_instance_id() if owner != null else 0
+	_line_hero_speaking = is_hero_speaker(speaker)
 	_line_ducked = true
 	duck_music_for_dialogue(true, _line_player)
 	return _line_player.stream.get_length()
@@ -1508,6 +1529,33 @@ func play_line_stream(stream: AudioStream, owner: Object = null) -> float:
 	return stream.get_length()
 
 
+## Settings > Hero Voices. Off by default: struktured asked for hero voice acting "at least as an option" (2026-11-29).
+var hero_voices_enabled: bool = false
+
+
+## True when the panel's speaker tag names a party job (its base name or a job alias, any case).
+static func is_hero_speaker(speaker: String) -> bool:
+	var s: String = speaker.strip_edges().to_lower().replace(" ", "_")
+	if s == "":
+		return false
+	if s in HERO_SPEAKERS:
+		return true
+	var tree := Engine.get_main_loop() as SceneTree
+	var js: Node = tree.root.get_node_or_null("JobSystem") if tree else null
+	return js != null and js.has_method("resolve_job_id") and str(js.resolve_job_id(s)) in HERO_SPEAKERS
+
+
+## Turning Hero Voices off mid-line silences the hero speaking now; a boss line keeps playing.
+func set_hero_voices_enabled(on: bool) -> void:
+	hero_voices_enabled = on
+	if not on and _line_player != null and _line_player.playing and _line_hero_speaking:
+		stop_voiced_line()
+
+
+## Whether the line on _line_player was a hero's (set by play_voiced_line).
+var _line_hero_speaking: bool = false
+
+
 ## Stops the recording if `owner` started it (null stops any). Advancing, skipping or closing a panel calls this.
 func stop_voiced_line(owner: Object = null) -> void:
 	if _line_player == null:
@@ -1525,6 +1573,7 @@ func is_voiced_line_playing() -> bool:
 
 func _on_voiced_line_finished() -> void:
 	_line_owner_id = 0
+	_line_hero_speaking = false
 	## Release only a duck this player took, or a panel freed before any line would cancel another dialogue's duck.
 	if _line_ducked:
 		_line_ducked = false
@@ -5548,6 +5597,17 @@ func set_music_volume(normalized: float) -> void:
 		_ambient_player.volume_db = db + AMBIENT_OFFSET_DB + _ambient_trim_db
 	if _soundscape:
 		_soundscape.refresh_levels()
+
+
+## Voice Volume (0.0 to 1.0): attenuates the Voice bus, so the battle pack, recorded dialogue and live lines move
+## together and keep their per-line gain_db mix. Zero mutes it. Same shape as set_sfx_volume's bus write.
+func set_voice_volume(normalized: float) -> void:
+	_ensure_voice_bus()
+	var idx := AudioServer.get_bus_index(VOICE_BUS)
+	if idx == -1:
+		return
+	AudioServer.set_bus_volume_db(idx, linear_to_db(clamp(normalized, 0.0, 1.0)) if normalized > 0.01 else -80.0)
+	AudioServer.set_bus_mute(idx, normalized <= 0.01)
 
 
 func set_sfx_volume(normalized: float) -> void:

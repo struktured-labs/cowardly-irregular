@@ -249,7 +249,7 @@ def _audio_kind(path):
     f = os.path.basename(path)
     if path.startswith("assets/audio/music/"):
         return 'music'
-    if path.startswith("assets/audio/sfx/") and (f.startswith("boss_line_") or
+    if path.startswith("assets/audio/sfx/") and (f.startswith("boss_line_") or f.startswith("hero_line_") or
                                                   (f.startswith("voice_") and not f.startswith("voice_blip_"))):
         return 'voice'
     return 'sfx'
@@ -417,6 +417,7 @@ def selftest():
         # 9 — --predict's pure parts: audio routing, LFS pointer, the Web preset filter, .gdignore
         chk("predict: party voice -> voice tier", _audio_kind("assets/audio/sfx/voice_mage_hit_01.ogg"), 'voice')
         chk("predict: boss line -> voice tier", _audio_kind("assets/audio/sfx/boss_line_glacius_03.ogg"), 'voice')
+        chk("predict: hero line -> voice tier", _audio_kind("assets/audio/sfx/hero_line_mage_world1_rat_king_defeat_00.ogg"), 'voice')
         chk("predict: CONTROL voice_blip is NOT voice", _audio_kind("assets/audio/sfx/voice_blip_a.ogg"), 'sfx')
         chk("predict: music -> music tier", _audio_kind("assets/audio/music/town/harmonia.ogg"), 'music')
         chk("predict: LFS pointer size is read", _lfs_size(b"version https://git-lfs.github.com/spec/v1\noid sha256:ab\nsize 36820\n"), 36820)

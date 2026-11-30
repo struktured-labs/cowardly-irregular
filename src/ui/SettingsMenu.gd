@@ -39,6 +39,9 @@ var music_volume: int = 100  # 0-100
 var music_volume_index: int = 4
 var sfx_volume: int = 100  # 0-100
 var sfx_volume_index: int = 4
+var voice_volume: int = 100  # 0-100
+var voice_volume_index: int = 4
+var hero_voices_enabled: bool = false
 var battle_speed: float = BATTLE_SCENE_SCRIPT.DEFAULT_BATTLE_SPEED
 var battle_speed_index: int = BATTLE_SCENE_SCRIPT.DEFAULT_BATTLE_SPEED_INDEX
 var text_speed: String = "normal"
@@ -146,6 +149,11 @@ func _ready() -> void:
 		if "sfx_volume" in GameState:
 			sfx_volume = GameState.sfx_volume
 			sfx_volume_index = _find_volume_preset(sfx_volume)
+		if "voice_volume" in GameState:
+			voice_volume = GameState.voice_volume
+			voice_volume_index = _find_volume_preset(voice_volume)
+		if "hero_voices_enabled" in GameState:
+			hero_voices_enabled = GameState.hero_voices_enabled
 		if "default_battle_speed" in GameState:
 			battle_speed = GameState.default_battle_speed
 			battle_speed_index = _find_battle_speed_preset(battle_speed)
@@ -403,6 +411,32 @@ func _build_ui() -> void:
 	_settings_items.append({"control": shake_item, "type": "toggle", "id": "screen_shake"})
 	MenuMouseHelper.make_clickable(shake_item, 7, 400, 60,
 		_on_setting_click.bind(7), _on_setting_hover.bind(7))
+
+	# Voice Volume + Hero Voices (cowir-music, 2026-11-30). Dynamic idx, so nothing below renumbers.
+	var voice_vol_idx: int = _settings_items.size()
+	var voice_vol_item = _create_volume_setting(
+		"Voice Volume",
+		"Spoken lines: battle quips and voiced dialogue",
+		VOLUME_LABELS,
+		voice_volume_index,
+		voice_vol_idx
+	)
+	vbox.add_child(voice_vol_item)
+	_settings_items.append({"control": voice_vol_item, "type": "volume", "id": "voice_volume"})
+	MenuMouseHelper.make_clickable(voice_vol_item, voice_vol_idx, 400, 60,
+		_on_setting_click.bind(voice_vol_idx), _on_setting_hover.bind(voice_vol_idx))
+
+	var hero_voice_idx: int = _settings_items.size()
+	var hero_voice_item = _create_toggle_setting(
+		"Hero Voices",
+		"The party speaks its story lines aloud where a recording exists",
+		hero_voices_enabled,
+		hero_voice_idx
+	)
+	vbox.add_child(hero_voice_item)
+	_settings_items.append({"control": hero_voice_item, "type": "toggle", "id": "hero_voices_enabled"})
+	MenuMouseHelper.make_clickable(hero_voice_item, hero_voice_idx, 400, 60,
+		_on_setting_click.bind(hero_voice_idx), _on_setting_hover.bind(hero_voice_idx))
 
 	# Advance/Confirm split (work order 2026-09-14). Dynamic idx like every row below, so nothing renumbers.
 	var adv_idx: int = _settings_items.size()
@@ -1523,6 +1557,12 @@ func _adjust_setting(delta: int) -> void:
 		_save_debug_all_pcs_unlocked_setting()
 		if SoundManager:
 			SoundManager.play_ui("menu_move")
+	elif item["id"] == "hero_voices_enabled":
+		hero_voices_enabled = not hero_voices_enabled
+		_update_toggle_display(selected_index, hero_voices_enabled)
+		_save_hero_voices_setting()
+		if SoundManager:
+			SoundManager.play_ui("menu_move")
 	elif item["id"] == "dev_voice_every_line":
 		dev_voice_every_line = not dev_voice_every_line
 		_update_toggle_display(selected_index, dev_voice_every_line)
@@ -1554,6 +1594,14 @@ func _adjust_setting(delta: int) -> void:
 		_save_sfx_volume()
 		if SoundManager:
 			MenuPaging.play_step_cue(sfx_volume_index_was, sfx_volume_index)
+	elif item["id"] == "voice_volume":
+		var voice_volume_index_was: int = voice_volume_index
+		voice_volume_index = clampi(voice_volume_index + delta, 0, VOLUME_PRESETS.size() - 1)
+		voice_volume = VOLUME_PRESETS[voice_volume_index]
+		_update_volume_display(selected_index, voice_volume_index)
+		_save_voice_volume()
+		if SoundManager:
+			MenuPaging.play_step_cue(voice_volume_index_was, voice_volume_index)
 	elif item["id"] == "battle_speed":
 		var battle_speed_index_was: int = battle_speed_index
 		battle_speed_index = clampi(battle_speed_index + delta, 0, BATTLE_SPEED_PRESETS.size() - 1)
@@ -1780,6 +1828,24 @@ func _save_sfx_volume() -> void:
 		SoundManager.set_sfx_volume(sfx_volume / 100.0)
 	settings_changed.emit("sfx_volume", sfx_volume)
 	print("[SETTINGS] SFX volume set to %d%%" % sfx_volume)
+	_persist_settings()
+
+
+func _save_voice_volume() -> void:
+	if GameState:
+		GameState.voice_volume = voice_volume
+	if SoundManager:
+		SoundManager.set_voice_volume(voice_volume / 100.0)
+	settings_changed.emit("voice_volume", voice_volume)
+	_persist_settings()
+
+
+func _save_hero_voices_setting() -> void:
+	if GameState:
+		GameState.hero_voices_enabled = hero_voices_enabled
+	if SoundManager:
+		SoundManager.set_hero_voices_enabled(hero_voices_enabled)
+	settings_changed.emit("hero_voices_enabled", hero_voices_enabled)
 	_persist_settings()
 
 
