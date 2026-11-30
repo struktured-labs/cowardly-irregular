@@ -2438,6 +2438,23 @@
       "used_by": [
         "the_operator"
       ]
+    },
+    "boss_examiner": {
+      "file": "assets/audio/music/boss_examiner.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Pencils Down",
+      "prompt": "It sets a question, waits, and marks the answer. A ticking exam clock never stops, a solo piano poses a phrase and the full orchestra answers it like a grade coming down. Patient tension, then crushing climaxes, with a faint hopeful turn in the harmony, because it still wants to be surprised. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "abstract boss battle, 140 BPM, F minor, ticking exam clock, solo piano questions answered by full orchestra, patient tension building to crushing climaxes, choir, timpani",
+      "model": "suno-v6",
+      "duration": 177.6,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_examiner-ebf87cf3.mp3",
+      "used_by": [
+        "the_examiner"
+      ]
     }
   },
   "tier_priority": [
