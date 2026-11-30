@@ -85,3 +85,11 @@ func test_a_non_demo_build_does_not_take_the_title_path() -> void:
 	var src := FileAccess.get_file_as_string("res://src/GameLoop.gd")
 	assert_true(src.contains("cutscene_id == \"demo_end\" and _demo_mode()"),
 		"a normal build is excluded from the title return by _demo_mode()")
+func test_the_card_no_longer_promises_the_world_stays_open() -> void:
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string("res://data/cutscenes/demo_end.json"))
+	assert_true(parsed is Dictionary, "demo_end.json must parse")
+	var blob: String = JSON.stringify(parsed)
+	assert_false(blob.contains("the world stays open"), "the card must not promise the cave stays playable")
+	assert_false(blob.contains("Wander, grind"), "or invite the player to wander after the card")
+	assert_true(blob.contains("title") or blob.contains("Title"), "it should say they return to the title")
+	assert_true(blob.contains("save is intact") or blob.contains("Your save is intact"), "and that the save is intact")

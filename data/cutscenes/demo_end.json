@@ -4,7 +4,7 @@
   "world": 1,
   "trigger": "demo_end",
   "background": "cave_entrance",
-  "description": "Demo-build boundary. Plays once after the Rat King defeat cutscene when demo_mode is on, and nothing story-side chains after it. The player keeps their save and can still explore; what stops is the story queue, so alpha feedback lands on the mission that was actually being tested.",
+  "description": "Demo-build boundary. Plays once after the Rat King defeat cutscene when demo_mode is on, and nothing story-side chains after it. The player keeps their save and returns to the title; Continue loads that save. What stops is the story queue, so alpha feedback lands on the mission that was actually being tested.",
   "steps": [
     {
       "type": "letterbox_in",
@@ -37,11 +37,11 @@
     },
     {
       "type": "narration",
-      "text": "Your save is intact and the world stays open. Wander, grind, break things. Nothing further in the story will start, so anything odd from here is you exploring past the edge of the map, not the game losing its place."
+      "text": "Your save is intact. This build returns you to the title — Continue will pick up from your last save. Nothing further in the story will start in this alpha."
     },
     {
       "type": "narration",
-      "text": "If something felt wrong, felt slow, or felt good — that is the thing we want. Press F1 at any time for the controls."
+      "text": "If something felt wrong, felt slow, or felt good — that is the thing we want. Thank you for playing."
     },
     {
       "type": "set_flag",
