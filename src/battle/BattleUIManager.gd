@@ -821,7 +821,7 @@ func _ensure_enemy_status_boxes() -> void:
 
 ## The enemy boxes live in a list that scrolls once it reaches the turn-order card, keeping room for one log line (struktured: text grows, wraps or scrolls, never shrinks).
 func _enemy_list() -> VBoxContainer:
-	var column := _scene.get_node_or_null("UI/EnemyStatusPanel/VBoxContainer")
+	var column: Node = _scene.get_node_or_null("UI/EnemyStatusPanel/VBoxContainer")
 	if column == null:
 		return null
 	var scroll := column.get_node_or_null("EnemyScroll") as ScrollContainer
