@@ -2582,6 +2582,26 @@
         "crystal_golem",
         "brass_golem"
       ]
+    },
+    "battle_automaton": {
+      "file": "assets/audio/music/battle_automaton.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Wind-Up Hostility",
+      "prompt": "Clockwork soldiers wound up and pointed at you. Ticking clock percussion and ratchets keep impossible time, a harpsichord ostinato turns like gears, staccato brass marches in lockstep and steam hisses mark the phrase ends. Urgent strings push the tempo. Precise, tireless, mechanical menace. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES steampunk JRPG battle, clockwork machines, A minor, 156 BPM, ticking clock percussion, ratchets and gears, staccato brass, harpsichord ostinato, steam hiss accents, urgent strings, mechanical precision",
+      "model": "suno-v6",
+      "duration": 104.4,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_automaton-feb8f213.mp3",
+      "used_by": [
+        "rogue_automaton",
+        "clockwork_sentinel",
+        "cog_swarm",
+        "assembly_line_automaton"
+      ]
     }
   },
   "tier_priority": [
