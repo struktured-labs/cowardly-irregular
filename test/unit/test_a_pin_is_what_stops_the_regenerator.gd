@@ -47,7 +47,7 @@ const PROTECTED: Array[String] = [
 	"battle_steampunk",
 	"battle_suburban",
 	"battle_troll",
-	"battle_void",
+	"battle_absence",
 	"battle_wolf",
 	"boss_arbiter_steampunk",
 	"boss_calibrant",
