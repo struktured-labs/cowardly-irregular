@@ -457,6 +457,8 @@ func _ready() -> void:
 	## enemy_bottom and the log panel untouched, unlike EnemyStatusPanel's title, which moves the
 	## log's 68px budget by 7px and is held with the enemy-panel trade.
 	_scale_themed_font(turn_info, &"font_size")
+	# The "Battle Controls" tutorial sat on "Round 1 — EXECUTE" (demo 2026-11-30). The header joins the reserved HUD so the hint seats below it.
+	add_to_group(OverworldMinimap.HUD_GROUP)
 	# EnemyStatusPanel's height varies with the roster (more enemies = taller box) — the
 	# log panel's fixed .tscn offsets are only a FALLBACK until the real enemy panel settles.
 	var enemy_panel_for_log := get_node_or_null("UI/EnemyStatusPanel")
@@ -2369,6 +2371,17 @@ func _update_danger_music() -> void:
 
 func reveal_enemy_stats(enemy: Combatant) -> void:
 	_ui_manager.reveal_enemy_stats(enemy)
+
+
+## The round header is the only battle chrome in the hint's top band; other HUD sits lower or in the side columns.
+func reserved_rect() -> Rect2:
+	if turn_info == null or not is_instance_valid(turn_info):
+		return Rect2()
+	var banner: Control = turn_info.get_parent() as Control
+	if banner == null or not banner.is_visible_in_tree():
+		return Rect2()
+	var r: Rect2 = banner.get_global_rect()
+	return r if r.has_area() else Rect2()
 
 
 func _update_turn_info() -> void:
