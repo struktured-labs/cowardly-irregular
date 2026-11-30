@@ -108,7 +108,7 @@ func _ready() -> void:
 	InteriorWalls.build(self, INN_LAYOUT, SOLID_GLYPHS)
 
 	if SoundManager:
-		SoundManager.play_area_music(_get_music_track())
+		SoundManager.play_area_music("interior_inn")
 
 
 func _process(delta: float) -> void:

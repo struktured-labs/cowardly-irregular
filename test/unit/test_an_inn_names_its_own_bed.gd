@@ -4,6 +4,7 @@ extends GutTest
 ## re-derives the bed (an autogrind ending, the pause-menu fallback) plays the answer. InnInterior, ShopInterior and
 ## TavernInterior extend Node2D, not BaseInterior, so they inherited no _get_music_track and the deriver answered
 ## "overworld": ending an autogrind in the inn played the field theme indoors. Same shape as the first cave's fix.
+## Each room now answers the deriver with the same key its _ready plays.
 
 const GameLoopScript := preload("res://src/GameLoop.gd")
 const INTERIOR_DIR := "res://src/maps/interiors/"
@@ -60,9 +61,13 @@ func test_every_interior_can_say_which_bed() -> void:
 
 
 func test_each_room_plays_the_key_it_names() -> void:
+	## _ready keeps its literal call (test_interior_music_routing pins that form), so the relation is pinned here.
+	var call := RegEx.create_from_string("play_area_music\\(\"([a-z_]+)\"")
 	for f in ROOMS:
 		var src: String = FileAccess.get_file_as_string(INTERIOR_DIR + f)
 		assert_gt(src.length(), 0, "CONTROL: %s reads" % f)
-		assert_true(src.contains("play_area_music(_get_music_track()"),
-			"%s's _ready must play the key it gives the deriver, so entering and re-deriving cannot name two beds" % f)
-		assert_false(src.contains("play_area_music(\"%s\"" % ROOMS[f]), "%s must not keep a second, literal copy of it" % f)
+		var keys: Array = []
+		for m in call.search_all(src):
+			keys.append(m.get_string(1))
+		assert_eq(keys, [ROOMS[f]],
+			"%s's _ready must play exactly the key it gives the deriver, so entering and re-deriving cannot name two beds" % f)

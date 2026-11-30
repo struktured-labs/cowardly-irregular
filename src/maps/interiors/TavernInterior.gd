@@ -141,7 +141,7 @@ func _ready() -> void:
 
 	# Cold start has nothing to inherit; this room exists only in Harmonia.
 	if SoundManager:
-		SoundManager.play_area_music(_get_music_track(), 0.0, "harmonia_village")
+		SoundManager.play_area_music("interior_tavern", 0.0, "harmonia_village")
 	InteriorWalls.build(self, TAVERN_LAYOUT, SOLID_GLYPHS)
 
 
