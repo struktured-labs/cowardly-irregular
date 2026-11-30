@@ -42,8 +42,8 @@ def build(base: Image.Image) -> Image.Image:
             box = (col * CELL, row * CELL, (col + 1) * CELL, (row + 1) * CELL)
             first = base.crop(box)
             second = echo_src.crop(box)
-            # walk_left (row 1) leads with the left figure; every other row puts the echo on the left
-            lead = 1 if row == 1 else -1
+            # the original (skin-toned) figure leads the way a side row walks: left on walk_left, right on walk_right
+            lead = 1 if row == 2 else -1
             cell = Image.new("RGBA", (CELL, CELL), (0, 0, 0, 0))
             cell.alpha_composite(shifted(second, -lead * DX, -DY))
             cell.alpha_composite(shifted(first, lead * DX, 0))

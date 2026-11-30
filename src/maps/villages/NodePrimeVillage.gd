@@ -471,9 +471,8 @@ func _place_race_condition() -> void:
 		"Second: We both reached for the junction at the same instant. We have been reaching ever since."
 	])
 	pair.npc_id = "race_condition_pair"
-	# Two processes, one body each: the doubled sheet reads as a pair; the face stays the base sheet's own.
+	# Two processes, one body each: the doubled sheet reads as a pair (its face is registered in PORTRAIT_SPRITES).
 	pair.sprite_archetype = "race_condition"
-	pair.portrait_override = "young_man"
 	_refresh_race_condition(pair)
 	npcs.add_child(pair)
 	var _pair_qs = get_node_or_null("/root/QuestSystem")

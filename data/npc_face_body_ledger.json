@@ -237,6 +237,13 @@
     "reason": "Both show an elderly person in a brown hooded robe with no visible facial hair.",
     "who": "Pilgrim Lael @ ShopInterior.gd [Sister Lenora]"
   },
+  "race_condition|race_condition": {
+    "face_sha256": "8e4f37d8da79bb7299d148c2a0817d57e11d8c224888adef54997adbf1205339",
+    "body_sha256": "217f99945cba125717d3c88bdddb4ac090b3974ad3a3012debd481a928ff4f2c",
+    "verdict": "match",
+    "reason": "All broad traits including hair, outfit, and facial hair match.",
+    "who": "The Race Condition @ NodePrimeVillage.gd"
+  },
   "rotha|rotha": {
     "face_sha256": "236b49d618eae965fa06a358d1c4869474e747e0badbcc57dd494074264fe253",
     "body_sha256": "12b814e7474ebebde799b35fbd7736e38b14147252681dd68eb5e02dae9ec894",
@@ -285,13 +292,6 @@
     "verdict": "match",
     "reason": "Armor, helmet with red plume, and polearm all match.",
     "who": "Village Knight @ HarmoniaVillage.gd"
-  },
-  "young_man|race_condition": {
-    "face_sha256": "8e4f37d8da79bb7299d148c2a0817d57e11d8c224888adef54997adbf1205339",
-    "body_sha256": "c6498f545e6aeac94ca7ad080bc56ad3629a6b0a20ae3c808d68b9826afaa572",
-    "verdict": "match",
-    "reason": "All broad traits including hair, outfit, and facial hair match.",
-    "who": "The Race Condition @ NodePrimeVillage.gd"
   },
   "young_man|young_man": {
     "face_sha256": "8e4f37d8da79bb7299d148c2a0817d57e11d8c224888adef54997adbf1205339",
