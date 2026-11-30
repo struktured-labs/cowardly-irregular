@@ -12,8 +12,12 @@ const KEY_CHAR := "K"
 const BOMB_CHAR := "Q"
 const DOOR_CHAR := "G"
 const CRACK_CHAR := "Z"
-const RESOURCE_FOR_PICKUP := {"K": "key", "Q": "bomb"}
-const RESOURCE_FOR_LOCK := {"G": "key", "Z": "bomb"}
+const BIG_KEY_CHAR := "E"
+const BIG_DOOR_CHAR := "V"
+const RESOURCE_FOR_PICKUP := {"K": "key", "Q": "bomb", "E": "big_key"}
+const RESOURCE_FOR_LOCK := {"G": "key", "Z": "bomb", "V": "big_key"}
+## A cave's one Big Key is kept, not spent: it opens every big door in the cave, Zelda style.
+const KEPT_RESOURCES := ["big_key"]
 const TileGeneratorScript = preload("res://src/exploration/TileGenerator.gd")
 
 var _cave: Node = null
@@ -69,6 +73,8 @@ static func resource_available(resource: String, pickups: Array, locks: Array, c
 	for pk in pickups:
 		if str(pk["resource"]) == resource and bool(collected.get(str(pk["id"]), false)):
 			have += 1
+	if resource in KEPT_RESOURCES:
+		return have > 0
 	var spent := 0
 	for lk in locks:
 		if str(lk["resource"]) == resource and bool(opened.get(str(lk["id"]), false)):
@@ -167,7 +173,7 @@ func _on_pickup_entered(body: Node2D, pid: String, marker: Node2D) -> void:
 		if str(pk["id"]) == pid:
 			resource = str(pk["resource"])
 	if _cave and is_instance_valid(_cave):
-		Toast.show_success(_cave, "Found a small key." if resource == "key" else "Found a blast charge.")
+		Toast.show_success(_cave, PICKUP_TEXT.get(resource, "Found something."))
 
 
 func _spawn_locks(floor_num: int) -> void:
@@ -190,6 +196,10 @@ func _spawn_locks(floor_num: int) -> void:
 		_container.add_child(trigger)
 
 
+const PICKUP_TEXT := {"key": "Found a small key.", "bomb": "Found a blast charge.", "big_key": "Found the Big Key! It opens the great door."}
+const LOCKED_TEXT := {"key": "It's locked. You need a key.", "bomb": "Cracked, but solid. You need a blast charge.", "big_key": "A great door with a great lock. Small keys need not apply."}
+
+
 ## Public so LockTrigger.interact() can call it.
 func try_open(lock_id: String) -> void:
 	if _cave == null or bool(_opened.get(lock_id, false)):
@@ -206,14 +216,14 @@ func try_open(lock_id: String) -> void:
 		if sm_fail:
 			sm_fail.play_ui("menu_error")
 		if _cave and is_instance_valid(_cave):
-			Toast.show_warning(_cave, "It's locked. You need a key." if resource == "key" else "Cracked, but solid. You need a blast charge.")
+			Toast.show_warning(_cave, LOCKED_TEXT.get(resource, "It won't open."))
 		return
 	_opened[lock_id] = true
 	_save_persisted_state()
 	var sm := get_node_or_null("/root/SoundManager")
 	if sm:
 		# A blast charge is not a door. The failure toast and the sprite already differentiate the lock kinds; this is the third surface.
-		sm.play_ui("door_open" if resource == "key" else "wall_blast")
+		sm.play_ui("door_open" if resource != "bomb" else "wall_blast")
 	rebuild_floor(int(_cave.current_floor))
 
 
@@ -224,7 +234,10 @@ func _create_pickup_marker(pos: Vector2, resource: String) -> Node2D:
 	marker.position = pos
 	marker.set_meta(&"dm_role", "pickup_" + resource)
 	var spr := Sprite2D.new()
-	spr.texture = _key_texture() if resource == "key" else _bomb_texture()
+	spr.texture = _bomb_texture() if resource == "bomb" else _key_texture()
+	if resource == "big_key":
+		spr.scale = Vector2(1.5, 1.5)
+		spr.self_modulate = Color(1.0, 0.55, 0.35)
 	spr.position = Vector2(0, -6)
 	marker.add_child(spr)
 	marker.ready.connect(func():
@@ -296,7 +309,9 @@ func _create_lock_marker(pos: Vector2, resource: String) -> Node2D:
 	marker.position = pos
 	marker.set_meta(&"dm_role", "lock_" + resource)
 	var spr := Sprite2D.new()
-	spr.texture = _door_texture() if resource == "key" else _crack_texture()
+	spr.texture = _crack_texture() if resource == "bomb" else _door_texture()
+	if resource == "big_key":
+		spr.self_modulate = Color(1.0, 0.6, 0.45)
 	marker.add_child(spr)
 	return marker
 

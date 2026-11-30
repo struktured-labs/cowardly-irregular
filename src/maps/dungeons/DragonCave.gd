@@ -402,7 +402,7 @@ static func _layout_blocked(rows: Array, x: int, y: int, map_w: int, map_h: int)
 	# G/Z/O/W (DungeonMechanics locks/gates) render as wall by default; this fallback-landing
 	# helper has no access to persisted open-state and every real floor authors a fixed
 	# entrance, so treating them as blocked here (like a freshly-generated, unopened floor) is correct.
-	return ch == "M" or ch == "l" or ch == "G" or ch == "Z" or ch == "O" or ch == "W"
+	return ch == "M" or ch == "l" or ch == "G" or ch == "Z" or ch == "V" or ch == "O" or ch == "W"
 
 
 func _generate_map_for_floor(floor_num: int) -> void:
@@ -511,9 +511,9 @@ func _char_to_tile_type(char: String) -> int:
 			return TileGeneratorScript.TileType.CAVE_FLOOR
 		# DungeonMechanics vocabulary: K/Q resource pickups are floor; G/Z locks render as wall
 		# until opened, when the mechanics layer flips the specific cell via tile_map.set_cell.
-		"K", "Q":
+		"K", "Q", "E":
 			return TileGeneratorScript.TileType.CAVE_FLOOR
-		"G", "Z":
+		"G", "Z", "V":
 			return TileGeneratorScript.TileType.CAVE_WALL
 		# round 2 vocabulary (DungeonMechanics): J target/Y plate/R lever are floor; O/W gates
 		# render as wall until their puzzle opens them.
