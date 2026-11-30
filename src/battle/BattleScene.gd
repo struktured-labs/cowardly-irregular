@@ -5487,6 +5487,11 @@ func _on_action_executing(combatant: Combatant, action: Dictionary) -> void:
 				"title": str(cheese_ability.get("name", "Cheese It!")),
 				"subtitle": "A wall of rats scrambles into place!",
 			}, cheese_ability, 0.7)
+			# Yield the front as the card lands, but only when a wall can actually appear
+			# (a recast refused while the wall still stands must not walk him back again).
+			if BattleManager and BattleManager._living_cover_count(combatant) == 0 \
+					and BattleManager._alive_enemy_count() < BattleManager.MAX_FIELD_ENEMIES:
+				_begin_cheese_king_step_back(combatant)
 
 	# Get combatant's animator and sprite
 	var animator = _get_combatant_animator(combatant)
@@ -7346,9 +7351,12 @@ func _on_summon_hp_changed(enemy: Combatant, old_value: int, new_value: int) -> 
 
 
 func _on_summon_died(enemy: Combatant) -> void:
+	var wall_owner = enemy.get_meta("cheese_wall_for", null) if enemy != null and is_instance_valid(enemy) else null
 	var idx = test_enemies.find(enemy)
 	if idx >= 0:
 		_on_enemy_died(idx)
+	if wall_owner is Combatant:
+		_restore_cheese_king_if_wall_down(wall_owner)
 
 
 func _on_enemy_hp_changed(old_value: int, new_value: int, enemy_idx: int) -> void:
@@ -9106,6 +9114,9 @@ func _present_summoned_enemy(enemy: Combatant, monster_type: String, new_idx: in
 	# Cheese It! wall rats stand between the party and the Rat King, not in leftover 3-slot gaps.
 	var base_pos = Vector2(200, 300)
 	if bool(enemy.get_meta("cheese_wall", false)):
+		var wall_owner = enemy.get_meta("cheese_wall_for", null)
+		if wall_owner is Combatant:
+			_begin_cheese_king_step_back(wall_owner)
 		sprite.position = _cheese_wall_slot_position(enemy)
 	else:
 		var free_slot: int = _freest_enemy_slot()
@@ -9855,19 +9866,99 @@ static func formation_slot(i: int, count: int) -> int:
 	return i
 
 
-## A Cheese It! rat stands in a vertical wall to the party's side of its summoner (positive X).
+## Cheese It! layout (256px idle figures, measured opaque bounds). The king steps
+## back from the party (negative X) and the four rats stand in the grass he left,
+## so they no longer sit on his cape or on "CAVE RAT KING".
+const CHEESE_KING_BACK_WANTED := 80.0
+const CHEESE_FIELD_LEFT_MIN := 255.0  # staff tip must stay off the left enemy panel
+const CHEESE_KING_FIGURE_LEFT := 103.0
+const CHEESE_KING_FIGURE_RIGHT := 102.0
+const CHEESE_RAT_FIGURE_LEFT := 86.0
+const CHEESE_WALL_X := 215.0  # from his ORIGINAL home, not the stepped-back one
+const CHEESE_WALL_Y := [-120.0, -40.0, 40.0, 120.0]
+const CHEESE_WALL_X_STAGGER := [10.0, 24.0, 24.0, 10.0]  # middle pair slightly forward: a wall, not one blob
+const CHEESE_STEP_SECS := 0.32
+
+
+static func cheese_king_back_step(origin: Vector2) -> float:
+	var max_step: float = origin.x - CHEESE_KING_FIGURE_LEFT - CHEESE_FIELD_LEFT_MIN
+	return clampf(CHEESE_KING_BACK_WANTED, 0.0, maxf(0.0, max_step))
+
+
+static func cheese_king_backed_home(origin: Vector2) -> Vector2:
+	return Vector2(origin.x - cheese_king_back_step(origin), origin.y)
+
+
+static func cheese_wall_slot_from_origin(origin: Vector2, idx: int) -> Vector2:
+	idx = clampi(idx, 0, 3)
+	return Vector2(
+		origin.x + CHEESE_WALL_X + float(CHEESE_WALL_X_STAGGER[idx]),
+		origin.y + float(CHEESE_WALL_Y[idx])
+	)
+
+
+## A Cheese It! rat stands in a vertical wall in the grass between the (stepped-back) king and the party.
 func _cheese_wall_slot_position(enemy: Combatant) -> Vector2:
 	var idx: int = clampi(int(enemy.get_meta("cheese_wall_index", 0)), 0, 3)
 	var owner = enemy.get_meta("cheese_wall_for", null)
-	var home := Vector2(360, 360)
+	var origin := Vector2(360, 360)
 	if owner is Combatant:
 		var owner_sprite: Node2D = _get_combatant_sprite(owner)
 		if owner_sprite != null and is_instance_valid(owner_sprite):
-			home = owner_sprite.get_meta("home_position", owner_sprite.position)
-	# The Rat King is a large sheet; 110px from his origin still sat on his body.
-	# Stand clearly in the grass between him and the party (positive X).
-	var offsets: Array[float] = [-90.0, -30.0, 30.0, 90.0]
-	return Vector2(home.x + 200.0, home.y + offsets[idx])
+			# Use the pre-step home if he has already yielded the front, so the wall stays put.
+			if owner_sprite.has_meta("cheese_wall_origin_home"):
+				origin = owner_sprite.get_meta("cheese_wall_origin_home")
+			else:
+				origin = owner_sprite.get_meta("home_position", owner_sprite.position)
+	return cheese_wall_slot_from_origin(origin, idx)
+
+
+## Click, sway, lunge and HP bars all read this rest. Keep the two books in agreement.
+func _set_enemy_rest(sprite: Node2D, pos: Vector2) -> void:
+	if sprite == null or not is_instance_valid(sprite):
+		return
+	sprite.set_meta("home_position", pos)
+	var i: int = enemy_sprite_nodes.find(sprite)
+	if i >= 0 and i < _enemy_base_positions.size():
+		_enemy_base_positions[i] = pos
+
+
+## The king yields the front as the wall scrambles in. Idempotent while a wall is already up.
+func _begin_cheese_king_step_back(owner: Combatant) -> void:
+	if owner == null or not is_instance_valid(owner):
+		return
+	var sprite: Node2D = _get_combatant_sprite(owner)
+	if sprite == null or not is_instance_valid(sprite):
+		return
+	if sprite.has_meta("cheese_wall_origin_home"):
+		return
+	var origin: Vector2 = sprite.get_meta("home_position", sprite.position)
+	var backed: Vector2 = cheese_king_backed_home(origin)
+	if backed.x >= origin.x - 0.5:
+		return  # no room to step back; leave him where he is
+	sprite.set_meta("cheese_wall_origin_home", origin)
+	_set_enemy_rest(sprite, backed)
+	var tw := create_tween()
+	tw.tween_property(sprite, "position", backed, CHEESE_STEP_SECS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+## Once every wall rat is down, he walks back to the home a later Cheese It! can yield again.
+func _restore_cheese_king_if_wall_down(owner: Combatant) -> void:
+	if owner == null or not is_instance_valid(owner):
+		return
+	for e in test_enemies:
+		if e == null or not is_instance_valid(e) or not e.is_alive:
+			continue
+		if bool(e.get_meta("cheese_wall", false)) and e.get_meta("cheese_wall_for", null) == owner:
+			return
+	var sprite: Node2D = _get_combatant_sprite(owner)
+	if sprite == null or not is_instance_valid(sprite) or not sprite.has_meta("cheese_wall_origin_home"):
+		return
+	var origin: Vector2 = sprite.get_meta("cheese_wall_origin_home")
+	sprite.remove_meta("cheese_wall_origin_home")
+	_set_enemy_rest(sprite, origin)
+	var tw := create_tween()
+	tw.tween_property(sprite, "position", origin, CHEESE_STEP_SECS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 ## The marker farthest from every enemy already standing, for a mid-battle summon; -1 when all are crowded.
