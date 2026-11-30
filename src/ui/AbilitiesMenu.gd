@@ -68,6 +68,20 @@ func setup(target: Combatant, game_party: Array = []) -> void:
 	call_deferred("_build_ui")
 
 
+func _cycle_character(dir: int) -> void:
+	if party.size() < 2:
+		return
+	var idx: int = party.find(character)
+	if idx == -1:
+		return
+	character = party[wrapi(idx + dir, 0, party.size())]
+	selected_index = 0
+	_build_abilities_list()
+	_build_passives_list()
+	_build_ui()
+	SoundManager.play_ui("menu_move")
+
+
 func _build_abilities_list() -> void:
 	"""Same list battle shows: kit, level unlocks, learned, purchased, secondary kit."""
 	_abilities_list.clear()
@@ -381,6 +395,9 @@ func _build_ui() -> void:
 		footer_text = "←→/Click: Tab  ↑↓: Select  %s/Click: Equip/Unequip  %s/RClick: Back" % [accept_hint, cancel_hint]
 	if not _zoomed and not _picking and zoom_hint != "" and _has_selection():
 		footer_text += "  %s: Zoom" % zoom_hint
+	# L/R buttons step the member (the triggers still page); named only where they do.
+	if not _zoomed and not _picking and party.size() > 1:
+		footer_text += "  %s/%s: Member" % [InputProfileManager.hint_for_action("battle_defer"), InputProfileManager.hint_for_action("battle_advance")]
 	var footer = Label.new()
 	footer.name = "Footer"
 	footer.text = footer_text
@@ -990,6 +1007,14 @@ func _input(event: InputEvent) -> void:
 	var nav := MenuNav.step(event)
 	# page_delta CONSUMES the trigger axis, so a second read in the branch paged nothing on L2/R2.
 	var page := MenuPaging.page_delta(event)
+	## struktured 2026-11-29: "let L/R cycle characters in every screen (or L2+R2)". The shoulder
+	## BUTTONS (and the keyboard's Defer/Advance keys) now step the member; the analog TRIGGERS and
+	## PageUp/PageDown keep paging this list, which runs long on a developed character.
+	var member_step := 0
+	if page != 0 and not (event is InputEventJoypadMotion) \
+			and not (event is InputEventKey and (event as InputEventKey).keycode in [KEY_PAGEUP, KEY_PAGEDOWN]):
+		member_step = page
+		page = 0
 
 	if _picking:
 		_picking_input(event, nav)
@@ -1013,9 +1038,14 @@ func _input(event: InputEvent) -> void:
 			SoundManager.play_ui("menu_error")
 			get_viewport().set_input_as_handled()
 			return
-		if nav == "ui_left" or nav == "ui_right":
+		if nav == "ui_left" or nav == "ui_right" or member_step != 0:
 			get_viewport().set_input_as_handled()
 			return
+
+	if member_step != 0:
+		_cycle_character(member_step)
+		get_viewport().set_input_as_handled()
+		return
 
 	# Tab switching. The 2026-04-30 fix echo-guarded this because holding Left/Right rebuilt the
 	# whole UI per echo and spammed menu_move — and a stick ramp did exactly that anyway, because

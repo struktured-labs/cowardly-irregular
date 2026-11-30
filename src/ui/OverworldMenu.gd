@@ -108,6 +108,8 @@ const STAT_BAR_W := 60.0
 ## How the rows are laid out this build (see menu_layout); read by _update_selection and by the guards.
 var _menu_windowed := false
 var _menu_per_col := 0
+## Columns the rows are laid out in (menu_layout "cols"). Left/right step between them; one column, they do nothing.
+var _menu_cols := 1
 var _menu_pitch := 0.0
 var _menu_first := 0
 var _menu_window: Control = null
@@ -654,6 +656,7 @@ func _create_menu_panel(panel_size: Vector2) -> Control:
 	var layout: Dictionary = menu_layout(_menu_options.size(), item_height, row_w, panel_size.x - 16.0, info_y - 8.0 - y_offset)
 	_menu_windowed = bool(layout["windowed"])
 	_menu_per_col = int(layout["per_col"])
+	_menu_cols = int(layout["cols"])
 	_menu_pitch = item_height
 	_menu_first = 0
 	_menu_window = null
@@ -980,18 +983,37 @@ func _nav_step(action: String) -> void:
 			selected_index = (selected_index - 1 + _menu_options.size()) % _menu_options.size()
 		"ui_down":
 			selected_index = (selected_index + 1) % _menu_options.size()
-		"ui_left":
-			selected_character = (selected_character - 1 + party.size()) % party.size()
-		"ui_right":
-			selected_character = (selected_character + 1) % party.size()
+		## struktured 2026-11-29: "left/right on dpad need to go back to just left right on menus instead
+		## of cycling the characters … just let L/R cycle characters in every screen". Left/right move
+		## between the row COLUMNS; the character is the shoulders' job (_cycle_character).
+		"ui_left", "ui_right":
+			var to: int = column_step(selected_index, -1 if action == "ui_left" else 1, _menu_options.size(), _menu_cols, _menu_per_col)
+			if to == selected_index:
+				return
+			selected_index = to
 		_:
 			return
 	_update_selection()
 	SoundManager.play_ui("menu_move")
 
 
-## True when this press should move the leader. A trigger ramp is many presses; only the first counts.
-func _leader_axis_step(event: InputEvent, which: String) -> bool:
+## Where left/right land in a column-major grid of `count` rows, `per_col` to a column. One column
+## (or windowed) = no move. Right from a row the last, shorter column does not reach lands on that
+## column's bottom row, as a grid menu does; anything else off the grid holds still.
+static func column_step(index: int, dir: int, count: int, cols: int, per_col: int) -> int:
+	if cols <= 1 or per_col <= 0 or count <= 0:
+		return index
+	var to: int = index + dir * per_col
+	if to < 0:
+		return index
+	if to >= count:
+		var last: int = count - 1
+		return last if dir > 0 and floori(float(last) / per_col) > floori(float(index) / per_col) else index
+	return to
+
+
+## True when this shoulder press should step the character. A trigger ramp is many presses; only the first counts.
+func _shoulder_axis_step(event: InputEvent, which: String) -> bool:
 	if not (event is InputEventJoypadMotion):
 		return true
 	if which == "defer":
@@ -1005,12 +1027,23 @@ func _leader_axis_step(event: InputEvent, which: String) -> bool:
 	return true
 
 
-func _cycle_leader(delta: int) -> void:
-	GameState.cycle_party_leader(delta)
-	_ui_built = false
-	call_deferred("_build_ui")
+## L/R: the highlighted party card, i.e. who Equipment / Jobs / Status / Abilities open on. Was the
+## d-pad's job; the shoulders used to cycle the overworld LEADER here, which he called "a waste".
+func _cycle_character(delta: int) -> void:
+	if party.size() < 2:
+		return
+	selected_character = wrapi(selected_character + delta, 0, party.size())
+	_update_selection()
 	SoundManager.play_ui("menu_move")
-	party_leader_changed.emit(GameState.party_leader_index)
+
+
+## The overworld leader now changes from the Party screen (Confirm on a member), not from L/R here.
+func _set_leader(index: int) -> void:
+	if index < 0 or index >= party.size() or index == int(GameState.party_leader_index):
+		return
+	GameState.party_leader_index = index
+	_ui_built = false
+	party_leader_changed.emit(index)
 
 
 ## Hold-to-repeat. These guards MIRROR _input's — without them a hold would keep stepping
@@ -1075,16 +1108,16 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_released("battle_advance"):
 		_advance_axis_held = false
 
-	# L shoulder / battle_defer = cycle leader backward. Buttons stay unlatched: one press, one step.
+	# L shoulder / battle_defer = previous character. Buttons stay unlatched: one press, one step.
 	elif event.is_action_pressed("battle_defer") and not event.is_echo():
-		if _leader_axis_step(event, "defer"):
-			_cycle_leader(-1)
+		if _shoulder_axis_step(event, "defer"):
+			_cycle_character(-1)
 		get_viewport().set_input_as_handled()
 
-	# R shoulder / battle_advance = cycle leader forward. Same axis gate as defer.
+	# R shoulder / battle_advance = next character. Same axis gate as defer.
 	elif event.is_action_pressed("battle_advance") and not event.is_echo():
-		if _leader_axis_step(event, "advance"):
-			_cycle_leader(1)
+		if _shoulder_axis_step(event, "advance"):
+			_cycle_character(1)
 		get_viewport().set_input_as_handled()
 
 	# Confirm
@@ -1187,11 +1220,12 @@ func _open_cutscene_gallery() -> void:
 	_hide_main_ui(gallery)
 
 
-## ⛔ FOUR DERIVED CAPTIONS, BUILT ONCE. Leader cycling binds battle_defer/battle_advance, so a
+## ⛔ FOUR DERIVED CAPTIONS, BUILT ONCE. Character cycling binds battle_defer/battle_advance, so a
 ## profile cycle moves the shoulders too — this is not only the face-convention case. ControlsMenu
 ## opens as a child of this screen, so every one of them could go stale while the player watched.
 func _footer_text() -> String:
-	return "↑↓: Select  %s/Click: Confirm  %s/RClick: Close  ←→: Character  %s/%s: Leader" % [
+	## ←→ is named only when there is a second column for it to reach.
+	return ("↑↓: Select" if _menu_cols <= 1 else "↑↓←→: Select") + "  %s/Click: Confirm  %s/RClick: Close  %s/%s: Character" % [
 		InputProfileManager.hint_for_action("ui_accept"),
 		InputProfileManager.hint_for_action("ui_cancel"),
 		InputProfileManager.hint_for_action("battle_defer"),
@@ -1475,7 +1509,7 @@ func _open_jobs_menu(target: Combatant) -> void:
 	_submenu_open = true
 	var job_menu = JobMenuClass.new()
 	job_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
-	job_menu.setup(target)
+	job_menu.setup(target, party)
 	job_menu.closed.connect(_on_submenu_closed)
 	job_menu.job_changed.connect(_on_job_changed)
 	add_child(job_menu)
@@ -1497,7 +1531,8 @@ func _open_party_status() -> void:
 	_submenu_open = true
 	var screen = PartyStatusScreenClass.new()
 	screen.set_anchors_preset(Control.PRESET_FULL_RECT)
-	screen.setup(party)
+	screen.setup(party, int(GameState.party_leader_index))
+	screen.leader_chosen.connect(_set_leader)
 	screen.closed.connect(_on_submenu_closed)
 	add_child(screen)
 	_hide_main_ui(screen)
@@ -1511,7 +1546,7 @@ func _open_status_menu(target: Combatant) -> void:
 	_submenu_open = true
 	var status_menu = StatusMenuClass.new()
 	status_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
-	status_menu.setup(target)
+	status_menu.setup(target, party)
 	status_menu.closed.connect(_on_submenu_closed)
 	add_child(status_menu)
 	_hide_main_ui(status_menu)

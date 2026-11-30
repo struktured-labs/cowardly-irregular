@@ -8,6 +8,10 @@ signal closed()
 
 ## Character reference
 var character: Combatant = null
+## The party L/R cycle through (setup's second argument); [] = no cycling.
+var party: Array = []
+## Release-edge gate for L/R, EquipmentMenu's shape: an L2/R2 ramp is a burst of pressed events.
+var _shoulder_held: bool = false
 
 ## Style
 const BG_COLOR = Color(0.05, 0.05, 0.1, 0.95)
@@ -32,9 +36,10 @@ func _ready() -> void:
 	call_deferred("_build_ui")
 
 
-func setup(target: Combatant) -> void:
+func setup(target: Combatant, game_party: Array = []) -> void:
 	"""Initialize with character data"""
 	character = target
+	party = game_party
 	call_deferred("_build_ui")
 
 
@@ -59,7 +64,7 @@ func _build_ui() -> void:
 
 	var footer = Label.new()
 	footer.name = "ScreenFooter"
-	footer.text = "%s/RClick: Back" % InputProfileManager.hint_for_action("ui_cancel")
+	footer.text = "%s/RClick: Back" % InputProfileManager.hint_for_action("ui_cancel") + ("  %s/%s: Member" % [InputProfileManager.hint_for_action("battle_defer"), InputProfileManager.hint_for_action("battle_advance")] if party.size() > 1 else "")
 	footer.add_theme_font_size_override("font_size", TextScale.scaled(12))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	add_child(footer)
@@ -555,6 +560,35 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		_close_menu()
 		get_viewport().set_input_as_handled()
+	# L/R = previous/next member, as on every overworld-menu screen.
+	elif event.is_action_pressed("battle_defer") and not event.is_echo():
+		if not _shoulder_held:
+			_shoulder_held = true
+			_cycle_character(-1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("battle_advance") and not event.is_echo():
+		if not _shoulder_held:
+			_shoulder_held = true
+			_cycle_character(1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_released("battle_defer") or event.is_action_released("battle_advance"):
+		_shoulder_held = false
+
+
+func _process(_delta: float) -> void:
+	if _shoulder_held and not Input.is_action_pressed("battle_defer") and not Input.is_action_pressed("battle_advance"):
+		_shoulder_held = false
+
+
+func _cycle_character(dir: int) -> void:
+	if party.size() < 2:
+		return
+	var idx: int = party.find(character)
+	if idx == -1:
+		return
+	character = party[wrapi(idx + dir, 0, party.size())]
+	_build_ui()
+	SoundManager.play_ui("menu_move")
 
 
 func _close_menu() -> void:

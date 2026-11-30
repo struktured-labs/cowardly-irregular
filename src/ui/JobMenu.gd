@@ -9,6 +9,10 @@ signal job_changed(combatant: Combatant, job_id: String, is_secondary: bool)
 
 ## Character being configured
 var character: Combatant = null
+## The party L/R cycle through on the slot screen (setup's second argument); [] = no cycling.
+var party: Array = []
+## Release-edge gate for L/R, EquipmentMenu's shape: an L2/R2 ramp is a burst of pressed events.
+var _shoulder_held: bool = false
 
 ## UI state
 enum Mode { SLOT_SELECT, JOB_SELECT }
@@ -68,9 +72,10 @@ func _ready() -> void:
 	call_deferred("_build_ui")
 
 
-func setup(target: Combatant) -> void:
+func setup(target: Combatant, game_party: Array = []) -> void:
 	"""Initialize menu with character"""
 	character = target
+	party = game_party
 	call_deferred("_build_ui")
 
 
@@ -128,7 +133,7 @@ func _build_ui() -> void:
 	# Footer
 	var _ok: String = InputProfileManager.hint_for_action("ui_accept")
 	var _no: String = InputProfileManager.hint_for_action("ui_cancel")
-	var footer_text = ("↑↓/D-pad: Select Slot  %s/Click: Change  %s/RClick: Back" % [_ok, _no]) if mode == Mode.SLOT_SELECT else ("↑↓/D-pad: Select  %s/Click: Assign  %s/RClick: Cancel" % [_ok, _no])
+	var footer_text = ("↑↓/D-pad: Select Slot  %s/Click: Change  %s/RClick: Back" % [_ok, _no] + ("  %s/%s: Member" % [InputProfileManager.hint_for_action("battle_defer"), InputProfileManager.hint_for_action("battle_advance")] if party.size() > 1 else "")) if mode == Mode.SLOT_SELECT else ("↑↓/D-pad: Select  %s/Click: Assign  %s/RClick: Cancel" % [_ok, _no])
 	var footer = Label.new()
 	footer.text = footer_text
 	## A literal 32 off the bottom drew 722 in a 720px viewport at 200%. Floored at 32 so a 100%
@@ -860,6 +865,8 @@ var _nav_repeat := MenuRepeat.new(PackedStringArray(["ui_up", "ui_down"]))
 
 
 func _process(delta: float) -> void:
+	if _shoulder_held and not Input.is_action_pressed("battle_defer") and not Input.is_action_pressed("battle_advance"):
+		_shoulder_held = false
 	if not visible or is_queued_for_deletion():
 		_nav_repeat.reset()
 		return
@@ -907,6 +914,35 @@ func _handle_slot_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_cancel") and not event.is_echo():
 		_close_menu()
 		get_viewport().set_input_as_handled()
+
+	# L/R = previous/next member, as on every overworld-menu screen. Slot screen only: the job
+	# list below keeps L/R for paging, the same split EquipmentMenu makes.
+	elif event.is_action_pressed("battle_defer") and not event.is_echo():
+		if not _shoulder_held:
+			_shoulder_held = true
+			_cycle_character(-1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("battle_advance") and not event.is_echo():
+		if not _shoulder_held:
+			_shoulder_held = true
+			_cycle_character(1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_released("battle_defer") or event.is_action_released("battle_advance"):
+		_shoulder_held = false
+
+
+func _cycle_character(dir: int) -> void:
+	if party.size() < 2:
+		return
+	var idx: int = party.find(character)
+	if idx == -1:
+		return
+	character = party[wrapi(idx + dir, 0, party.size())]
+	mode = Mode.SLOT_SELECT
+	selected_job_index = 0
+	_job_scroll = 0
+	_build_ui()
+	SoundManager.play_ui("menu_move")
 
 
 func _handle_job_input(event: InputEvent) -> void:
