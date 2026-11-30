@@ -5111,7 +5111,8 @@ func _ultimate_action(boss: Combatant, alive_enemies: Array, quiet: bool) -> Dic
 		and int(st.get("uses", 0)) < int(cfg["max_uses"]) \
 		and int(st["turns"]) >= int(st.get("ready_turn", 0)) \
 		and not boss.has_status("silence")
-	if eligible and randf() < float(cfg["chance"]):
+	## A posture that names the ultimate (Pyrroth's "eruption") raises its roll by the authored bias, so the intent is armed.
+	if eligible and randf() < clampf(float(cfg["chance"]) * float(_intent_ability_bias(boss).get(aid, 1.0)), 0.0, 1.0):
 		st["phase"] = "charging"
 		boss.set_meta("_ult", st)
 		if not quiet:

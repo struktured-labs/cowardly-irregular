@@ -58,3 +58,45 @@ func test_a_signature_posture_speaks_when_adopted() -> void:
 		for a in it["bias"]:
 			if sigs.has(str(a)):
 				assert_gt((it.get("taunt_lines", []) as Array).size(), 0, "pyrroth intent '%s' leans into %s but has no line to say so" % [it.get("id"), a])
+
+
+func _pyrroth() -> Combatant:
+	var row: Dictionary = EncounterSystem.monster_database.get("fire_dragon", {})
+	var c := Combatant.new()
+	c.initialize({"name": "Pyrroth", "max_hp": 5000, "max_mp": 200, "attack": 100, "defense": 100, "magic": 100,
+		"magic_defense": 100, "speed": 16})
+	add_child_autofree(c)
+	c.job = {"abilities": (row.get("abilities", []) as Array).duplicate()}
+	c.set_meta("monster_type", "fire_dragon")
+	c.current_mp = c.max_mp
+	return c
+
+
+## Share of fresh first turns on which Pyrroth starts charging his ultimate, under `intent`.
+func _charge_share(intent: String, rolls: int = 600) -> float:
+	var bm: Node = get_node("/root/BattleManager")
+	var hero := Combatant.new()
+	hero.initialize({"name": "H", "max_hp": 999, "max_mp": 0, "attack": 1, "defense": 1, "magic": 1, "magic_defense": 1, "speed": 1})
+	add_child_autofree(hero)
+	var boss := _pyrroth()
+	boss.set_meta("llm_intent", intent)
+	seed(20261130)
+	var charged := 0
+	for _i in range(rolls):
+		boss.remove_meta("_ult") if boss.has_meta("_ult") else null
+		if str(bm._ultimate_action(boss, [hero], true).get("type", "")) == "charge":
+			charged += 1
+	return float(charged) / float(rolls)
+
+
+func test_the_eruption_posture_winds_up_magma_more_often() -> void:
+	var bm: Node = get_node("/root/BattleManager")
+	assert_true(bm.has_method("_ultimate_action") and bm.has_method("_intent_ability_bias"), "CONTROL: the ultimate clock and the intent bias exist")
+	var boss := _pyrroth()
+	assert_eq(str(bm._ultimate_ability_of(boss).get("id", "")), "magma_eruption", "CONTROL: Magma Eruption is Pyrroth's ultimate")
+	var plain := _charge_share("")
+	var other := _charge_share("scorch")
+	var eruption := _charge_share("eruption")
+	assert_gt(plain, 0.2, "CONTROL: with no posture he still winds it up (%.2f)" % plain)
+	assert_almost_eq(other, plain, 0.06, "CONTROL: a posture that does not name it leaves the odds alone")
+	assert_gt(eruption, plain + 0.1, "the eruption posture must make the glow turn come more often (%.2f vs %.2f)" % [eruption, plain])
