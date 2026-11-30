@@ -1997,7 +1997,7 @@
   "ember_warden": {
     "id": "ember_warden",
     "name": "Ember Warden",
-    "description": "Pyrroth's doorkeeper: a suit of plate kept at forge heat, posted at the last stair. It checks keys. It also checks whether you learned anything on the way down. Miniboss.",
+    "description": "Pyrroth's doorkeeper: a suit of plate kept at forge heat, posted at the last stair. It checks keys. It also checks whether you learned anything on the way here. Miniboss.",
     "level": 15,
     "hit_spark": "slam",
     "miniboss": true,
