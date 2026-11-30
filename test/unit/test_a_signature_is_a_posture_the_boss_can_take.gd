@@ -83,7 +83,8 @@ func _charge_share(intent: String, rolls: int = 600) -> float:
 	seed(20261130)
 	var charged := 0
 	for _i in range(rolls):
-		boss.remove_meta("_ult") if boss.has_meta("_ult") else null
+		if boss.has_meta("_ult"):
+			boss.remove_meta("_ult")
 		if str(bm._ultimate_action(boss, [hero], true).get("type", "")) == "charge":
 			charged += 1
 	return float(charged) / float(rolls)
