@@ -2645,7 +2645,6 @@
       "cooldown_turns": 2,
       "interrupted_by": ["stun", "silence", "sleep", "cannot_act"],
       "charge_log": "Long cracks in the cavern floor begin to glow orange beneath the party...",
-      "charge_bark": "The floor is listening to me. You should be too.",
       "broken_log": "The glow gutters out. The eruption dies in the rock!"
     },
     "vfx": {
