@@ -5751,6 +5751,16 @@ func _start_battle_async(specific_enemies: Array = [], is_encounter: bool = fals
 		_battle_transition_starting = false
 		push_warning("[BATTLE] entry suppressed — world transition mid-dissolve; encounter dropped")
 		return false
+	## A retried fight used to keep the game-over bed through the intro, until
+	## BattleScene started the battle theme after "Battle commenced!". Measured
+	## 2026-11-29 on a Cave Rat King wipe then Retry: game_over was still
+	## looping at "Cave Rat King appeared!" (manifest loop=true, 97s). Every
+	## battle entry funnels through here, so a diegetic retry and a normal
+	## GameOverScreen Retry are both covered. Spotlight duels never start
+	## game_over, so this is a no-op there. Area / boss beds are left alone
+	## so a first fight can still carry the field theme through its intro.
+	if SoundManager and SoundManager.has_method("stop_if_current"):
+		SoundManager.stop_if_current("game_over")
 	_enter_battle_state()
 	if _day_night_overlay:
 		_day_night_overlay.set_outdoor(false)  # battle owns the canvas; _start_exploration recomputes on return
