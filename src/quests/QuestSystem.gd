@@ -361,6 +361,9 @@ const CHOICE_EMITTERS: Dictionary = {
 	"race_condition_pair": [
 		{"quest": "world5_mutual_exclusion", "flag": "quest_world5_mutual_exclusion_resolved"},
 	],
+	"memory_leak_district": [
+		{"quest": "world5_allocated_never_freed", "flag": "quest_world5_allocated_never_freed_resolved"},
+	],
 	## `beats` instead of `choices`: one unheard beat per talk, any order, and the step flag waits for all of them.
 	"traveler_w6": [
 		{"quest": "world6_before_she_left", "flag": "quest_world6_before_she_left_fragments_gathered"},
@@ -660,6 +663,9 @@ func _run_choice_emitter(npc_id: String, npc: Node) -> bool:
 		if i < 0:
 			return false
 		await _play_lines(npc, offered[i].get("lines", []))
+		var gift: String = str(offered[i].get("grants_item", ""))
+		if gift != "":
+			await _grant_choice_item(npc, gift)
 		var variant: String = str(offered[i].get("sets", ""))
 		if variant != "":
 			GameState.set_story_flag(variant)
@@ -667,6 +673,18 @@ func _run_choice_emitter(npc_id: String, npc: Node) -> bool:
 		notify_flag(flag)
 		return true
 	return false
+
+
+## A choice's own keepsake (`grants_item`), given and announced the moment it is chosen, not at the turn-in.
+func _grant_choice_item(npc: Node, iid: String) -> void:
+	var game_loop = get_tree().root.get_node_or_null("GameLoop")
+	if game_loop == null or not ("party" in game_loop) or game_loop.party.is_empty() or not game_loop.party[0].has_method("add_item"):
+		push_warning("[QuestSystem] no party to hold the chosen item '%s'" % iid)
+		return
+	if ItemSystem and ItemSystem.get_item(iid).is_empty():
+		push_warning("[QuestSystem] chosen item '%s' does not resolve in items.json" % iid)
+	game_loop.party[0].add_item(iid, 1)
+	await _play_lines(npc, [{"speaker": "", "text": "Received: %s." % _item_display_name(iid), "theme": "narrator"}])
 
 
 ## The flag a heard beat leaves, so a beat is offered once and survives a save.

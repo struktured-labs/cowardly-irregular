@@ -327,6 +327,7 @@ func _setup_npcs() -> void:
 		"A stack overflow, still running. Every frame is the same call, retried. Seventeen smaller processes are sheltering in its noise.", Vector2(2.5 * TILE_SIZE, 15.5 * TILE_SIZE))
 	_place_orrery()
 	_place_masterites()
+	_place_memory_leak()
 
 
 ## Orrery_v5, the packet taking the long way round: gives world5_long_way_around (its prereq keeps the W4 step first).
@@ -342,6 +343,29 @@ func _place_orrery() -> void:
 	_add_quest_examine_point("world5_long_way_around", "quest_world5_long_way_around_decrypted", "Decrypt the object",
 		"Your Mage reads the cipher the way a spell is read, and it gives. The object unfolds into a blueprint, every margin crowded with angular notation.",
 		"A compressed data object, humming in an unreasonable number of directions at once.", Vector2(19.5 * TILE_SIZE, 17.5 * TILE_SIZE))
+
+
+
+## world5_allocated_never_freed: the stuttering south-west quarter gives it, two examine points trace it, the Cached Memory hears the answer.
+func _place_memory_leak() -> void:
+	var district = _create_npc("The Stuttering District", "mysterious", Vector2(3 * TILE_SIZE, 19 * TILE_SIZE), [
+		"The floor here renders a beat late, then catches up.",
+		"A held frame. Another. Somewhere underneath, something is keeping more than it can carry."
+	])
+	district.npc_id = "memory_leak_district"
+	npcs.add_child(district)
+	_add_quest_examine_point("world5_allocated_never_freed", "quest_world5_allocated_never_freed_leak_diagnosed", "Trace the stutter",
+		"The hitch keeps time with conversation: one held frame each time someone in the district says hello. Under the floor a single call fires once per encounter, and every call keeps what it took.",
+		"The floor tiles here arrive a frame after the rest of the street.", Vector2(6.5 * TILE_SIZE, 19.5 * TILE_SIZE))
+	_add_quest_examine_point("world5_allocated_never_freed", "quest_world5_allocated_never_freed_origin_found", "Read the process table",
+		"remember_all(), version 0.3. One block per encounter, every detail of the interaction, and no free() anywhere in the file. Whoever wrote it meant to keep everything. They never wrote the part where it lets go.",
+		"A process table, scrolling. One entry near the bottom has been open since World 1.", Vector2(1.5 * TILE_SIZE, 20.5 * TILE_SIZE))
+	var cached = _create_npc("Cached Memory", "mysterious", Vector2(10 * TILE_SIZE, 7 * TILE_SIZE), [
+		"I hold what the world might render again.",
+		"Lately I have been asked to hold a great deal more than that."
+	])
+	cached.npc_id = "cached_memory_w5"
+	npcs.add_child(cached)
 
 
 const ATTENDANT_DEFAULT_LINES: Array = [
