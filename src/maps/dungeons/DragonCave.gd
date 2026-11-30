@@ -101,6 +101,9 @@ var wrap_floors: Array[int] = []
 var _puzzle_layer: DungeonPuzzleLayer = null
 ## DungeonMechanics opt-in (struktured 2026-10-06): K/Q resource pickups, G/Z locks that spend them. Empty by default.
 var _mechanics_layer: DungeonMechanics = null
+## DungeonFire opt-in (struktured 2026-11-30): F eternal / N cold braziers and carried flame. Brazier id -> {"crust": [[x,y],...]}.
+var brazier_effects: Dictionary = {}
+var _fire_layer: DungeonFire = null
 ## Round 2 (struktured 2026-10-07 ruling): mirror lever id (DungeonMechanics MIRROR_LEVER_CHAR scan order) -> {"a":[[x,y],...], "b":[[x,y],...]}.
 var mirror_effects: Dictionary = {}
 ## Maze-density guard exemption (struktured 2026-10-07, "more maze complexity"): floor number ->
@@ -275,6 +278,11 @@ func _setup_scene() -> void:
 	add_child(_mechanics_layer)
 	_mechanics_layer.attach(self)
 
+	_fire_layer = DungeonFire.new()
+	_fire_layer.name = "FireLayer"
+	add_child(_fire_layer)
+	_fire_layer.attach(self)
+
 
 ## Authored entrances stay at the tile's top-left. An unauthored floor whose fixed fallback tile is a wall or a stair sensor lands on the crystal tile instead (two tiles west of the up stair).
 func _entrance_spawn_px(floor_num: int, rows: Array) -> Vector2:
@@ -402,7 +410,7 @@ static func _layout_blocked(rows: Array, x: int, y: int, map_w: int, map_h: int)
 	# G/Z/O/W (DungeonMechanics locks/gates) render as wall by default; this fallback-landing
 	# helper has no access to persisted open-state and every real floor authors a fixed
 	# entrance, so treating them as blocked here (like a freshly-generated, unopened floor) is correct.
-	return ch == "M" or ch == "l" or ch == "G" or ch == "Z" or ch == "V" or ch == "O" or ch == "W"
+	return ch == "M" or ch == "l" or ch == "G" or ch == "Z" or ch == "V" or ch == "F" or ch == "N" or ch == "O" or ch == "W"
 
 
 func _generate_map_for_floor(floor_num: int) -> void:
@@ -450,6 +458,8 @@ func _generate_map_for_floor(floor_num: int) -> void:
 		_puzzle_layer.rebuild_floor(floor_num)
 	if _mechanics_layer:
 		_mechanics_layer.rebuild_floor(floor_num)
+	if _fire_layer:
+		_fire_layer.rebuild_floor(floor_num)
 
 
 ## Cave ambient. Elemental caves override to tint their own dark.
@@ -513,7 +523,7 @@ func _char_to_tile_type(char: String) -> int:
 		# until opened, when the mechanics layer flips the specific cell via tile_map.set_cell.
 		"K", "Q", "E":
 			return TileGeneratorScript.TileType.CAVE_FLOOR
-		"G", "Z", "V":
+		"G", "Z", "V", "F", "N":
 			return TileGeneratorScript.TileType.CAVE_WALL
 		# round 2 vocabulary (DungeonMechanics): J target/Y plate/R lever are floor; O/W gates
 		# render as wall until their puzzle opens them.
