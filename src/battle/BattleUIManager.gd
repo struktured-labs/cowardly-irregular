@@ -397,13 +397,16 @@ func _create_character_status_box(idx: int, member: Combatant) -> VBoxContainer:
 	var ap_suffix = RichTextLabel.new()
 	ap_suffix.name = "Suffix"
 	ap_suffix.bbcode_enabled = true
-	ap_suffix.fit_content = true
+	## One clipped line: a status list that wrapped grew every row at once (Guardian Wall, 2026-11-30), and beside the name it wrapped a letter per line.
+	ap_suffix.fit_content = false
+	ap_suffix.autowrap_mode = TextServer.AUTOWRAP_OFF
+	ap_suffix.clip_contents = true
 	ap_suffix.scroll_active = false
 	ap_suffix.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ap_suffix.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	ap_suffix.custom_minimum_size = Vector2(0, 20)
 	ap_suffix.add_theme_font_size_override("normal_font_size", TextScale.scaled(15))
 	ap_suffix.add_theme_font_size_override("bold_font_size", TextScale.scaled(15))
+	ap_suffix.custom_minimum_size = Vector2(0, party_suffix_line_height(ap_suffix))
 	ap_suffix.text = ""
 	ap_row.add_child(ap_suffix)
 	box.add_child(ap_row)
@@ -495,6 +498,12 @@ static func party_ap_label(box: Node) -> Node:
 		return null
 	var value := ap.get_node_or_null("Value")
 	return value if value else ap
+
+
+## One line of the suffix's own font at its Text Size, never below the ruled 20 px.
+static func party_suffix_line_height(label: RichTextLabel) -> float:
+	var px: int = label.get_theme_font_size("normal_font_size")
+	return maxf(20.0, ceilf(label.get_theme_font("normal_font").get_height(px)))
 
 
 ## The cost / queue / status suffix that rides beside the value, or null on a legacy single label.
