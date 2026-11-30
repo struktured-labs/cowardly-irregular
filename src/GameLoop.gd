@@ -2152,6 +2152,29 @@ func _on_quit_to_title() -> void:
 	_show_title_screen()
 
 
+## After the END OF THE ALPHA card: go to the title instead of resuming the cave.
+## Does not reset_game_state and does not write or delete saves — the last save stays as the player left it.
+func _return_to_title_after_demo_end() -> void:
+	print("[GAME] Demo end card finished — returning to title (save intact)")
+	_story_chain_depth = 0
+	_cutscene_cooldown = false
+	# Do not flush the deferred Spotlight Unlocked tip into the cave we are leaving.
+	_pending_spotlight_unlock_toast = ""
+	if _overworld_menu and is_instance_valid(_overworld_menu):
+		_overworld_menu.queue_free()
+		_overworld_menu = null
+	if _overworld_menu_layer and is_instance_valid(_overworld_menu_layer):
+		_overworld_menu_layer.queue_free()
+		_overworld_menu_layer = null
+	if _exploration_scene and is_instance_valid(_exploration_scene):
+		_exploration_scene.queue_free()
+		_exploration_scene = null
+	party.clear()
+	InputLockManager.pop_all()
+	Engine.time_scale = 1.0
+	_show_title_screen()
+
+
 func _on_settings_boss_battle(boss_id: String) -> void:
 	"""Handle boss battle request from settings debug menu"""
 	print("[GAME] Debug fight boss: %s" % boss_id)
@@ -2377,6 +2400,8 @@ func check_pending_cutscene() -> void:
 				if completion_flag != "":
 					_set_cutscene_flag_and_mirror(completion_flag)
 					print("[CUTSCENE] %s skipped via Skiptrotter meta-ability — flag %s set" % [pending, completion_flag])
+				if pending == "demo_end" and _demo_mode():
+					_return_to_title_after_demo_end()
 				return
 		_play_story_cutscene(pending)
 
@@ -3401,6 +3426,12 @@ func _play_story_cutscene(cutscene_id: String) -> bool:
 				"Cutscene complete: %s" % cutscene_id,
 				{"cutscene_id": cutscene_id, "flag": completion_flag}
 			)
+		# Demo builds: the END OF THE ALPHA card is the last beat. Resume would drop the player
+		# back into the cave and fire the deferred Spotlight Unlocked tip (demo 2026-11-30).
+		# Return to the title instead; saves and GameState flags stay intact.
+		if cutscene_id == "demo_end" and _demo_mode():
+			_return_to_title_after_demo_end()
+			return
 		# Chain a newly-satisfied gate NOW — _start_exploration's own recheck is eaten by the cooldown this play just set (intercom 2359: chapter3 → rogue needed an exit/re-enter).
 		var chained: String = _next_chained_story_cutscene(cutscene_id)
 		if chained != "":
