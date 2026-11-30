@@ -8394,6 +8394,33 @@
         1.021
       ],
       "source": "40x32, sized to Harmonia's drawn hearth opening (hearth_inn_open.png). 8-frame looping hearth fire drawn by tools/gen_hearth_fire.py ($0, deterministic): licking tongues on integer cycles, a white-hot core, two charred logs with glowing cracks, an iron grate, rising embers; palette sampled from the artist's fighter/cleric/mage/rogue idle sheets (struktured 2026-11-30 via cowir-main 29746: 'the fireplace fire is not up to par with the rest of the sprite work, upgrade it'). heat = each frame's brightness over the strip mean; the room's fire light follows it. The procedural flame stays as the fallback: delete this key to revert. T1, awaiting artist review."
+    },
+    "brazier_cold": {
+      "path": "res://assets/sprites/props/fire_cave/brazier_cold.png",
+      "tier": "T1",
+      "source": "32x32 iron bowl on a tripod with grey ash, bottom-centred in its cell (replaces _bowl_texture, cold). Drawn by tools/gen_fire_cave_props.py ($0, deterministic) for the Fire cave rebuild (struktured via cowir-main 29782), replacing DungeonFire.gd's procedural placeholder named here; that stays as the fallback. Artist ramps plus TileGenerator's LAVA palette. T1, awaiting artist review."
+    },
+    "brazier_lit": {
+      "path": "res://assets/sprites/props/fire_cave/brazier_lit.png",
+      "tier": "T1",
+      "source": "32x32 the same bowl heaped with glowing coals; brazier_flame stands on its rim (row 12) (replaces _bowl_texture, lit). Drawn by tools/gen_fire_cave_props.py ($0, deterministic) for the Fire cave rebuild (struktured via cowir-main 29782), replacing DungeonFire.gd's procedural placeholder named here; that stays as the fallback. Artist ramps plus TileGenerator's LAVA palette. T1, awaiting artist review."
+    },
+    "brazier_flame": {
+      "path": "res://assets/sprites/props/fire_cave/brazier_flame.png",
+      "tier": "T1",
+      "frames": 8,
+      "source": "8 x 20x24 looping flame, base on the bottom row, to stand on brazier_lit's coals (replaces _flame_texture on a brazier). Drawn by tools/gen_fire_cave_props.py ($0, deterministic) for the Fire cave rebuild (struktured via cowir-main 29782), replacing DungeonFire.gd's procedural placeholder named here; that stays as the fallback. Artist ramps plus TileGenerator's LAVA palette. T1, awaiting artist review."
+    },
+    "carried_flame": {
+      "path": "res://assets/sprites/props/fire_cave/carried_flame.png",
+      "tier": "T1",
+      "frames": 8,
+      "source": "8 x 12x16 looping flame the player holds overhead while carrying fire (replaces _flame_texture on CarriedFlame). Drawn by tools/gen_fire_cave_props.py ($0, deterministic) for the Fire cave rebuild (struktured via cowir-main 29782), replacing DungeonFire.gd's procedural placeholder named here; that stays as the fallback. Artist ramps plus TileGenerator's LAVA palette. T1, awaiting artist review."
+    },
+    "lava_crust": {
+      "path": "res://assets/sprites/props/fire_cave/lava_crust.png",
+      "tier": "T1",
+      "source": "32x32 opaque, wrapping tile of cooled lava: basalt plates with thin dull-red seams and a few hot points (replaces the 55% ember ColorRect over a crusted cell). Drawn by tools/gen_fire_cave_props.py ($0, deterministic) for the Fire cave rebuild (struktured via cowir-main 29782), replacing DungeonFire.gd's procedural placeholder named here; that stays as the fallback. Artist ramps plus TileGenerator's LAVA palette. T1, awaiting artist review."
     }
   },
   "summon_art": {

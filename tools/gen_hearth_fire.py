@@ -75,7 +75,8 @@ def _heat(x: float, y: float, w: int, h: int, tongues: list, t: int) -> float:
     return best
 
 
-def fire_strip(w: int, h: int, tongues: list) -> tuple[Image.Image, list[float]]:
+def fire_strip(w: int, h: int, tongues: list, bed: bool = True) -> tuple[Image.Image, list[float]]:
+    """bed=False draws the flame and embers alone (a brazier or a carried flame brings its own bowl)."""
     strip = Image.new("RGBA", (w * FRAMES, h))
     px = strip.load()
     totals = []
@@ -93,7 +94,7 @@ def fire_strip(w: int, h: int, tongues: list) -> tuple[Image.Image, list[float]]
                 px[ox + x, y] = RAMP[lvl] + (255,)
                 total += sum(RAMP[lvl])
         # logs: two charred logs crossed low in the fire, cracks glowing in step with the flames
-        for y in range(h - 6, h - 1):
+        for y in range(h - 6, h - 1) if bed else ():
             for x in range(int(w * 0.12), int(w * 0.88)):
                 upper = abs((y - (h - 6)) - (x - w * 0.12) * 4 / (w * 0.76)) < 1.6
                 lower = abs((y - (h - 6)) - (4 - (x - w * 0.12) * 4 / (w * 0.76))) < 1.6
@@ -103,9 +104,9 @@ def fire_strip(w: int, h: int, tongues: list) -> tuple[Image.Image, list[float]]
                         shade = RAMP[3] if (x + t) % 2 else RAMP[2]
                     px[ox + x, y] = shade + (255,)
         # grate: a bar along the bottom and short posts at either end, lit on top
-        for x in range(int(w * 0.10), int(w * 0.90) + 1):
+        for x in range(int(w * 0.10), int(w * 0.90) + 1) if bed else ():
             px[ox + x, h - 1] = IRON[1] + (255,)
-        for gx in (int(w * 0.10), int(w * 0.90)):
+        for gx in (int(w * 0.10), int(w * 0.90)) if bed else ():
             for y in range(h - 4, h):
                 px[ox + gx, y] = (IRON[2] if y == h - 4 else IRON[0]) + (255,)
         # embers: rise from the fire, drift, wink out near the top
