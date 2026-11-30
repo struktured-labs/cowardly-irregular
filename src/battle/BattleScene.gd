@@ -3272,7 +3272,8 @@ func _boss_charge_glow(boss: Combatant, charging: bool) -> void:
 	var old = sprite.get_meta("_charge_glow_tween", null)
 	if old is Tween and (old as Tween).is_valid():
 		(old as Tween).kill()
-	sprite.remove_meta("_charge_glow_tween")
+	if sprite.has_meta("_charge_glow_tween"):
+		sprite.remove_meta("_charge_glow_tween")
 	if not charging:
 		(sprite as CanvasItem).self_modulate = Color.WHITE
 		return
