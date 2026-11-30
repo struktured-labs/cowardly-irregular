@@ -5548,6 +5548,7 @@
   },
   "bard_hostile_courtier": {
     "id": "bard_hostile_courtier",
+    "music_track": "boss_spotlight_bard_hostile_courtier",
     "name": "The Sneering Courtier",
     "description": "A haughty capital-city functionary who refuses to yield. He cannot be killed — only talked down. The Bard's listen-first-then-speak-once is the answer. Voice as the naming of what is true.",
     "level": 7,

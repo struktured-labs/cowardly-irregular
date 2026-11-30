@@ -2751,6 +2751,24 @@
         "mage_prismatic_construct"
       ],
       "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_mage_prismatic_construct"
+    },
+    "boss_spotlight_bard_hostile_courtier": {
+      "file": "assets/audio/music/boss_spotlight_bard_hostile_courtier.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "The Courtier Who Wouldn't Listen (Yet)",
+      "prompt": "A duet between the bard's lyre and the courtier's voice — call-and-response, two voices trading lines. The fight IS the conversation. When the courtier's vocal line drops out and only the lyre continues, THAT is the debuff landing — the listener HEARS the fight resolving. Harpsichord fills the space between exchanges. Mode shifts from proud baroque major to something warmer as the courtier begins to listen. A musical conversation, not a battle. Built to LOOP: it must arrive back at full intensity at the very end and stop there. Strictly instrumental.",
+      "style": "SNES 16-bit baroque courtly duet, 100 BPM, solo lyre + wordless vocal fragment (courtier's voice), harpsichord, minimal percussion, mode-shifting from proud major to warmer defeated minor across the track",
+      "model": "suno-v6",
+      "duration": 134.64,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_spotlight_bard_hostile_courtier-55fc2fbf.mp3",
+      "used_by": [
+        "bard_hostile_courtier"
+      ],
+      "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_bard_hostile_courtier"
     }
   },
   "tier_priority": [
