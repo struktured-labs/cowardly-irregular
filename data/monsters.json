@@ -6107,6 +6107,7 @@
   },
   "the_margin": {
     "id": "the_margin",
+    "music_track": "boss_margin",
     "name": "The Margin",
     "dialogue": {
       "intro": [
