@@ -52,6 +52,14 @@ of Edinburgh, 2019), licensed **CC BY 4.0**: https://doi.org/10.7488/ds/2645
 | masterite_tempo_abstract.wav | Tempo of Sequence (Masterite) | LibriTTS-R 5683 | the shared 10-17 s LibriTTS-R reference, pitch -1 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
 | masterite_arbiter_abstract.wav | Arbiter of Function (Masterite) | LibriTTS-R 1089 | the shared 10-17 s LibriTTS-R reference, pitch -1 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
 | masterite_curator_abstract.wav | Curator of Entropy (Masterite) | LibriTTS-R 2961 | the shared 10-17 s LibriTTS-R reference, pitch -1 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| the_calibrant.wav | Calibrant | LibriTTS-R 4992 | the shared 10-17 s LibriTTS-R reference, pitch -3 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| optimization_itself.wav | Optimization Itself | LibriTTS-R 7176 | the shared 10-17 s LibriTTS-R reference, no pitch shift, 24 kHz mono, -20 LUFS |
+| meta_knight.wav | Meta Knight | LibriTTS-R 8230 | the shared 10-17 s LibriTTS-R reference, pitch -1 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| the_operator.wav | The Operator | LibriTTS-R 8555 | the shared 10-17 s LibriTTS-R reference, no pitch shift, 24 kHz mono, -20 LUFS |
+| the_examiner.wav | The Examiner | LibriTTS-R 5639 | the shared 10-17 s LibriTTS-R reference, no pitch shift, 24 kHz mono, -20 LUFS |
+| the_margin.wav | The Margin | LibriTTS-R 672 | the shared 10-17 s LibriTTS-R reference, pitch +1 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| forgotten_variable.wav | Forgotten Variable | LibriTTS-R 4446 | the shared 10-17 s LibriTTS-R reference, pitch +1 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| empty_set.wav | Empty Set | LibriTTS-R 1188 | the shared 10-17 s LibriTTS-R reference, pitch -2 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
 
 No ElevenLabs output is used as a reference anywhere: its Prohibited Use Policy bars using Output
 "as input for any machine learning". The ElevenLabs-rendered clips are kept as audio only.
