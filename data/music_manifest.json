@@ -2248,6 +2248,24 @@
         "castle_warden"
       ],
       "brief": "tools/music_prompts.json shared_tracks.boss_castle_warden"
+    },
+    "boss_calibrant": {
+      "file": "assets/audio/music/boss_calibrant.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "A Balance Objection",
+      "prompt": "The hand on the dial. It has been adjusting this world's numbers since the first slime, and it wears the faces of everyone it already spent on you. Open enormous and controlled — a clockwork string ostinato that never loses its place, brass stating a theme like a figure being entered in a column. Its objection to you is not moral, it is a BALANCE objection, so the music is never hateful: it is vast, exact, and utterly sure of its arithmetic. A choir arrives late and sounds like accumulated cost rather than glory. Escalate through shifting meter, the ostinato subdividing faster while the theme stays calm above it. The biggest, most final piece in the game — overwhelming scale, genuine grandeur, and underneath it all a cold synthetic pulse that never once wavers. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin — the last seconds are as loud and as dense as the middle. No ritardando, no outro, no winding down, no final sustained chord. Mixed for a mono playback chain, so the character must live in the mid-range rather than in stereo width or air above 10 kHz.",
+      "style": "final boss, vast and arithmetical, full orchestra with cold synthetic pulse underneath, choir entering late, shifting meter, strings in relentless clockwork ostinato, C minor turning modal, 150 BPM, epic and enormous",
+      "model": "suno-v6",
+      "duration": 169.2,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_calibrant-b16e9a79.mp3",
+      "used_by": [
+        "the_calibrant"
+      ],
+      "brief": "tools/music_prompts.json shared_tracks.boss_calibrant"
     }
   },
   "tier_priority": [
