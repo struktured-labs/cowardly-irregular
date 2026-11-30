@@ -832,9 +832,9 @@
       "reviewed": "2026-11-01, cowir-sprites, by eye at 4x (guardian/summoner/rogue at 8-12x): DOWN face, UP back of head, LEFT/RIGHT profile toward travel"
     },
     "overworld_player_sheets/fighter": {
-      "sheet_sha256": "8929fd845a86dc59b92a9ad1d51819f6133c680c17b1bd955fb92ad630e00ef6",
+      "sheet_sha256": "a7501e54130570c5a13a0a65be5ca63a3e72bf0c4d4827f42661e0355e4b930d",
       "strip": "res://docs/art/facing/overworld_player_sheets/fighter.png",
-      "reviewed": "2026-11-01, cowir-sprites, by eye at 4x (guardian/summoner/rogue at 8-12x): DOWN face, UP back of head, LEFT/RIGHT profile toward travel"
+      "reviewed": "2026-11-29, knight-walk rework lane, by eye at 4x: DOWN face, UP back of head, LEFT/RIGHT profile toward travel (RIGHT = mirror of LEFT)"
     },
     "overworld_player_sheets/guardian": {
       "sheet_sha256": "52a477570bb1924e19fe2beb27f9fcc9ba1806a7a446dd935ca8059891632cb0",

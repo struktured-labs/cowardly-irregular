@@ -83,6 +83,17 @@ Roaming monsters and NPCs walk the overworld at 32px. We derive/generate these
 (they're tiny), so only grab any you personally care about — e.g. the slime or
 goblin waddling. Format: 128×128 sheet, 4×4 grid, rows = down/left/right/up.
 
+## 8. Party overworld walk — the Fighter/knight first (added 2026-11-29)
+
+struktured on the knight's field walk: "its proportions annoy me ... lack of movement of its whole
+body (rn its just legs), looks too thin, generally crude, needs my style and effects and love. all
+the heroes of course but start with him." A stand-in re-rig of the current sheet is in game now
+(sturdier proportions, body bob, arm/sword swing — `tools/rework_knight_field_walk.py`), but it is
+built from the AI sheet's pixels, not drawn. Wanted from you: the **Fighter's overworld/dungeon
+walk** in your battle-sprite style — 48×48 cells, 4×4 grid, rows = down/left/right/up, 4-frame
+walk with whole-body motion (bob, arm swing, armor/hair follow-through), feet on the bottom row;
+an idle breathing loop is a bonus. Then the other four heroes in the same format.
+
 ---
 *Anything here can be reordered by whatever you're excited to draw — priority
 is our read of impact, not a schedule. — Carmelo & the sprite pipeline*
