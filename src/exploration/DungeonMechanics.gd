@@ -229,13 +229,28 @@ func try_open(lock_id: String) -> void:
 
 ## Procedural diamond (key) / circle-with-fuse (bomb) marker -- no letters.
 ## Pickups that read on any cave floor: an outlined gold key, a round black bomb with a lit fuse. Each bobs and glints.
+## Drawn art by resource (cowir-sprites, manifest prop_art); a missing key keeps the painted texture, and the Big Key its scale and tint.
+const PICKUP_ART := {"key": "small_key", "big_key": "big_key"}
+const LOCK_ART := {"key": "locked_door", "big_key": "great_door"}
+
+static func drawn_art(kind: String) -> Texture2D:
+	if kind == "":
+		return null
+	var e: Dictionary = VillageProp.prop_art_entry(kind, "dungeon")
+	return null if e.is_empty() else load(str(e["path"])) as Texture2D
+
+
 func _create_pickup_marker(pos: Vector2, resource: String) -> Node2D:
 	var marker := Node2D.new()
 	marker.position = pos
 	marker.set_meta(&"dm_role", "pickup_" + resource)
 	var spr := Sprite2D.new()
 	spr.texture = _bomb_texture() if resource == "bomb" else _key_texture()
-	if resource == "big_key":
+	var drawn := drawn_art(PICKUP_ART.get(resource, ""))
+	spr.set_meta(&"dm_drawn", drawn != null)
+	if drawn != null:
+		spr.texture = drawn
+	elif resource == "big_key":
 		spr.scale = Vector2(1.5, 1.5)
 		spr.self_modulate = Color(1.0, 0.55, 0.35)
 	spr.position = Vector2(0, -6)
@@ -310,7 +325,11 @@ func _create_lock_marker(pos: Vector2, resource: String) -> Node2D:
 	marker.set_meta(&"dm_role", "lock_" + resource)
 	var spr := Sprite2D.new()
 	spr.texture = _crack_texture() if resource == "bomb" else _door_texture()
-	if resource == "big_key":
+	var drawn := drawn_art(LOCK_ART.get(resource, ""))
+	spr.set_meta(&"dm_drawn", drawn != null)
+	if drawn != null:
+		spr.texture = drawn
+	elif resource == "big_key":
 		spr.self_modulate = Color(1.0, 0.6, 0.45)
 	marker.add_child(spr)
 	return marker
