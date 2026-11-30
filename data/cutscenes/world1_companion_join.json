@@ -159,7 +159,7 @@
     },
     {
       "type": "set_flag",
-      "flag": "cutscene_flag_world1_companion_join_complete",
+      "flag": "world1_companion_join_complete",
       "value": true
     },
     {
