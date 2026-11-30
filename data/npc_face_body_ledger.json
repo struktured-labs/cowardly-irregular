@@ -286,6 +286,13 @@
     "reason": "Armor, helmet with red plume, and polearm all match.",
     "who": "Village Knight @ HarmoniaVillage.gd"
   },
+  "young_man|race_condition": {
+    "face_sha256": "8e4f37d8da79bb7299d148c2a0817d57e11d8c224888adef54997adbf1205339",
+    "body_sha256": "c6498f545e6aeac94ca7ad080bc56ad3629a6b0a20ae3c808d68b9826afaa572",
+    "verdict": "match",
+    "reason": "All broad traits including hair, outfit, and facial hair match.",
+    "who": "The Race Condition @ NodePrimeVillage.gd"
+  },
   "young_man|young_man": {
     "face_sha256": "8e4f37d8da79bb7299d148c2a0817d57e11d8c224888adef54997adbf1205339",
     "body_sha256": "93315752990f7156aa93d59f4281aa0375c63e7bf7968382b7442f33a6377811",
