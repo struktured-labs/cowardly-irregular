@@ -52,6 +52,7 @@ var reduce_flashes: bool = false
 var screen_shake_enabled: bool = true
 var advance_commits_at_limit: bool = false
 var left_right_confirm: bool = false
+var voiced_dialogue_enabled: bool = false
 
 ## The 'ridiculous menu of toggles' (struktured 2026-08-14) — [flag_key, label, description]; audio lanes append theirs here
 const BATTLE_FX_FLAGS := [
@@ -154,6 +155,8 @@ func _ready() -> void:
 			text_speed_index = TEXT_SPEED_PRESETS.find(text_speed)
 			if text_speed_index < 0:
 				text_speed_index = 1
+		if "voiced_dialogue_enabled" in GameState:
+			voiced_dialogue_enabled = GameState.voiced_dialogue_enabled
 		# Tick 222: text size scale (accessibility).
 		if "text_size_scale" in GameState:
 			text_size_scale = float(GameState.text_size_scale)
@@ -403,6 +406,19 @@ func _build_ui() -> void:
 	_settings_items.append({"control": shake_item, "type": "toggle", "id": "screen_shake"})
 	MenuMouseHelper.make_clickable(shake_item, 7, 400, 60,
 		_on_setting_click.bind(7), _on_setting_hover.bind(7))
+
+	# Voiced Dialogue (Carmelo via obs, 2026-11-29). Off until the player turns it on.
+	var voiced_idx: int = _settings_items.size()
+	var voiced_item = _create_toggle_setting(
+		"Voiced Dialogue",
+		"Play recorded voices for the party's dialogue lines, when a clip exists",
+		voiced_dialogue_enabled,
+		voiced_idx
+	)
+	vbox.add_child(voiced_item)
+	_settings_items.append({"control": voiced_item, "type": "toggle", "id": "voiced_dialogue"})
+	MenuMouseHelper.make_clickable(voiced_item, voiced_idx, 400, 60,
+		_on_setting_click.bind(voiced_idx), _on_setting_hover.bind(voiced_idx))
 
 	# Advance/Confirm split (work order 2026-09-14). Dynamic idx like every row below, so nothing renumbers.
 	var adv_idx: int = _settings_items.size()
@@ -1437,6 +1453,12 @@ func _adjust_setting(delta: int) -> void:
 		_save_screen_shake_setting()
 		if SoundManager:
 			SoundManager.play_ui("menu_move")
+	elif item["id"] == "voiced_dialogue":
+		voiced_dialogue_enabled = not voiced_dialogue_enabled
+		_update_toggle_display(selected_index, voiced_dialogue_enabled)
+		_save_voiced_dialogue_setting()
+		if SoundManager:
+			SoundManager.play_ui("menu_move")
 	elif item["id"] == "advance_commits_at_limit":
 		advance_commits_at_limit = not advance_commits_at_limit
 		_update_toggle_display(selected_index, advance_commits_at_limit)
@@ -1616,6 +1638,14 @@ func _save_controller_overlay_setting() -> void:
 		GameState.show_controller_overlay = show_controller_overlay
 	settings_changed.emit("controller_overlay", show_controller_overlay)
 	print("[SETTINGS] Controller overlay %s" % ("enabled" if show_controller_overlay else "disabled"))
+	_persist_settings()
+
+
+func _save_voiced_dialogue_setting() -> void:
+	if GameState:
+		GameState.voiced_dialogue_enabled = voiced_dialogue_enabled
+	settings_changed.emit("voiced_dialogue", voiced_dialogue_enabled)
+	print("[SETTINGS] Voiced dialogue %s" % ("enabled" if voiced_dialogue_enabled else "disabled"))
 	_persist_settings()
 
 

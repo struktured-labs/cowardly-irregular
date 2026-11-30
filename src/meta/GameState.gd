@@ -118,6 +118,11 @@ var llm_custom_api_key: String = ""  ## SENSITIVE — never log, never print
 var tts_live_enabled: bool = false
 var tts_server_url: String = "http://127.0.0.1:8004"
 var tts_model: String = "chatterbox"
+## Prerendered hero dialogue (Settings: "Voiced Dialogue"). Off until the player
+## turns it on — struktured has not ruled a default, so it follows the same opt-in
+## pattern as left_right_confirm and tts_live_enabled. Boss and NPC clips already
+## in the manifest keep playing either way.
+var voiced_dialogue_enabled: bool = false
 
 
 ## ── LLM Rebalance Daemon ───────────────────────────────────────────

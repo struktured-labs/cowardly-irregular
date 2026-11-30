@@ -1127,7 +1127,7 @@ func _read_save_file(slot: int) -> Dictionary:
 ## migrating there multiplied fixtures that were never saves (14 red tests said so).
 ## A file on disk is the only input that can predate the denomination.
 ## The values a load just APPLIED, for the log: a setting is otherwise visible only when changed. Never BYOK.
-const LOGGED_SETTINGS := ["text_size_scale", "color_blind_mode", "reduce_flashes", "screen_shake_enabled", "default_battle_speed", "encounter_rate_multiplier", "dash_always_on", "llm_enabled"]
+const LOGGED_SETTINGS := ["text_size_scale", "color_blind_mode", "reduce_flashes", "screen_shake_enabled", "default_battle_speed", "encounter_rate_multiplier", "dash_always_on", "llm_enabled", "voiced_dialogue_enabled"]
 
 
 static func applied_settings_summary() -> String:
@@ -1286,6 +1286,8 @@ func save_settings() -> void:
 		settings["screen_shake_enabled"] = GameState.screen_shake_enabled
 		settings["advance_commits_at_limit"] = GameState.advance_commits_at_limit
 		settings["left_right_confirm"] = GameState.left_right_confirm
+		if "voiced_dialogue_enabled" in GameState:
+			settings["voiced_dialogue_enabled"] = GameState.voiced_dialogue_enabled
 		settings["default_battle_speed"] = GameState.default_battle_speed
 		settings["debug_log_enabled"] = GameState.debug_log_enabled
 		settings["debug_all_pcs_unlocked"] = GameState.debug_all_pcs_unlocked
@@ -1470,6 +1472,11 @@ func load_settings() -> void:
 			GameState.left_right_confirm = bool(settings["left_right_confirm"])
 		elif "left_right_confirm" in GameState:
 			GameState.left_right_confirm = false
+		# Absent key stays off until struktured rules a default.
+		if settings.has("voiced_dialogue_enabled") and "voiced_dialogue_enabled" in GameState:
+			GameState.voiced_dialogue_enabled = bool(settings["voiced_dialogue_enabled"])
+		elif "voiced_dialogue_enabled" in GameState:
+			GameState.voiced_dialogue_enabled = false
 		# v3-gated: a pre-v3 file's stale engine value silently UNDID the speed migration 40 lines above
 		if settings.has("default_battle_speed") and settings.get("speed_scale_v3", false):
 			# Validate against actual BATTLE_SPEEDS — fall back to the default if drift.

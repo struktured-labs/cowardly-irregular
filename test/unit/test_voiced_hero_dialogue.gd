@@ -1,0 +1,218 @@
+extends GutTest
+
+## Voiced dialogue is an opt-in setting. Hero lines in a dialogue box speak only
+## when it is on and a prerendered clip exists; a missing clip stays silent text.
+## Boss and NPC clips already in the manifest keep playing either way. The
+## Fighter has no free-engine clips (ElevenLabs Harry; no paid calls this pass).
+
+const SETTINGS_PATH := "user://settings.json"
+## Phase 1: World 1 forced path (cowir-story). 149 hero lines; Fighter and bare "..." stay silent.
+const PHASE1 := [
+	"res://data/cutscenes/world1_prologue.json",
+	"res://data/cutscenes/world1_chapter1.json",
+	"res://data/cutscenes/world1_chapter2.json",
+	"res://data/cutscenes/world1_chapter3.json",
+	"res://data/cutscenes/world1_briefing_skipped.json",
+	"res://data/cutscenes/world1_spotlight_cleric_ch1.json",
+	"res://data/cutscenes/world1_spotlight_fighter_ch2.json",
+	"res://data/cutscenes/world1_spotlight_mage_ch3.json",
+	"res://data/cutscenes/world1_spotlight_rogue_ch3.json",
+	"res://data/cutscenes/world1_rat_king_intro.json",
+	"res://data/cutscenes/world1_rat_king_defeat.json",
+	"res://data/cutscenes/world1_harmonia_after_cave.json",
+	"res://data/cutscenes/world1_bram_shield.json",
+	"res://data/cutscenes/world1_cartographer_wraith_intro.json",
+	"res://data/cutscenes/world1_warden_intro.json",
+	"res://data/cutscenes/world1_warden_defeat.json",
+	"res://data/cutscenes/world1_mordaine_intro.json",
+	"res://data/cutscenes/world1_mordaine_speaks.json",
+	"res://data/cutscenes/world1_mordaine_defeat.json",
+	"res://data/cutscenes/world1_pyrroth_intro.json",
+	"res://data/cutscenes/world1_glacius_intro.json",
+	"res://data/cutscenes/world1_voltharion_intro.json",
+	"res://data/cutscenes/world1_umbraxis_intro.json",
+	"res://data/cutscenes/world1_orrery.json",
+	"res://data/cutscenes/world1_epilogue.json",
+	"res://data/cutscenes/world1_transition.json",
+]
+
+var _backup: PackedByteArray = PackedByteArray()
+var _had_file := false
+var _saved_flag := false
+
+
+func before_each() -> void:
+	_backup = FileAccess.get_file_as_bytes(SETTINGS_PATH)
+	_had_file = not _backup.is_empty()
+	_saved_flag = bool(GameState.voiced_dialogue_enabled) if GameState and "voiced_dialogue_enabled" in GameState else false
+	if GameState and "voiced_dialogue_enabled" in GameState:
+		GameState.voiced_dialogue_enabled = false
+	if SoundManager:
+		SoundManager.stop_voiced_line()
+
+
+func after_each() -> void:
+	if SoundManager:
+		SoundManager.stop_voiced_line()
+	if GameState and "voiced_dialogue_enabled" in GameState:
+		GameState.voiced_dialogue_enabled = _saved_flag
+	if _had_file:
+		if FileAccess.get_file_as_bytes(SETTINGS_PATH) != _backup:
+			var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+			if f != null:
+				f.store_buffer(_backup)
+				f.close()
+	elif FileAccess.file_exists(SETTINGS_PATH):
+		DirAccess.remove_absolute(SETTINGS_PATH)
+
+
+func _lines_in(path: String) -> Array:
+	var txt := FileAccess.get_file_as_string(path)
+	var data = JSON.parse_string(txt)
+	var acc: Array = []
+	_walk(data, acc)
+	return acc
+
+
+func _walk(obj, acc: Array) -> void:
+	if obj is Dictionary:
+		if obj.has("speaker") and obj.has("text") and typeof(obj["text"]) == TYPE_STRING:
+			acc.append({"speaker": str(obj.get("speaker", "")), "text": str(obj["text"])})
+		for k in obj.keys():
+			_walk(obj[k], acc)
+	elif obj is Array:
+		for v in obj:
+			_walk(v, acc)
+
+
+func test_default_is_off() -> void:
+	var fresh = load("res://src/meta/GameState.gd").new()
+	add_child_autofree(fresh)
+	assert_true("voiced_dialogue_enabled" in fresh, "GameState must carry voiced_dialogue_enabled")
+	assert_false(bool(fresh.voiced_dialogue_enabled), "Voiced dialogue defaults Off, like left/right confirm")
+
+
+func test_absent_settings_key_stays_off() -> void:
+	# An older settings.json has no key. It must not inherit On from a dirty GameState.
+	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	assert_not_null(f, "can write a legacy settings.json")
+	f.store_string('{"version": 2, "text_speed": "normal"}')
+	f.close()
+	GameState.voiced_dialogue_enabled = true
+	var ss = get_tree().root.get_node_or_null("SaveSystem")
+	assert_not_null(ss, "SaveSystem autoload")
+	ss.load_settings()
+	assert_false(bool(GameState.voiced_dialogue_enabled), "an old settings.json must not turn voices on")
+
+
+func test_setting_survives_save_and_load() -> void:
+	GameState.voiced_dialogue_enabled = true
+	var ss = get_tree().root.get_node_or_null("SaveSystem")
+	assert_not_null(ss, "SaveSystem autoload")
+	ss.save_settings()
+	GameState.voiced_dialogue_enabled = false
+	ss.load_settings()
+	assert_true(bool(GameState.voiced_dialogue_enabled), "the toggle must reload with the other settings")
+
+
+func test_settings_menu_has_the_row() -> void:
+	var menu = load("res://src/ui/SettingsMenu.gd").new()
+	add_child_autofree(menu)
+	await get_tree().process_frame
+	var found := false
+	for item in menu._settings_items:
+		if item is Dictionary and str(item.get("id", "")) == "voiced_dialogue":
+			found = true
+			break
+	assert_true(found, "Settings must list a Voiced Dialogue toggle")
+	assert_false(bool(menu.voiced_dialogue_enabled), "the menu must seed Off from GameState")
+
+
+func test_phase1_non_fighter_lines_have_clips() -> void:
+	var missing: PackedStringArray = []
+	var seen := 0
+	for path in PHASE1:
+		for entry in _lines_in(path):
+			var speaker := str(entry["speaker"])
+			if not SoundManager.is_party_speaker(speaker):
+				continue
+			if SoundManager.party_job_id(speaker) == "fighter":
+				continue
+			if SoundManager.is_ellipsis_only_line(str(entry["text"])):
+				assert_eq(
+					SoundManager.voiced_line_clip(speaker, str(entry["text"])),
+					"",
+					"bare '...' lines stay silent: %s" % entry["text"]
+				)
+				continue
+			seen += 1
+			if SoundManager.voiced_line_clip(speaker, str(entry["text"])) == "":
+				missing.append("%s: %s" % [speaker, entry["text"]])
+	assert_gt(seen, 0, "Phase 1 must contain party lines")
+	assert_eq(missing.size(), 0, "every non-Fighter Phase 1 hero line needs a clip (missing: %s)" % ", ".join(missing))
+
+
+func test_fighter_phase1_lines_have_no_clip() -> void:
+	var fighter_lines := 0
+	for path in PHASE1:
+		for entry in _lines_in(path):
+			if SoundManager.party_job_id(str(entry["speaker"])) != "fighter":
+				continue
+			fighter_lines += 1
+			assert_eq(
+				SoundManager.voiced_line_clip(str(entry["speaker"]), str(entry["text"])),
+				"",
+				"Fighter stays text-only this pass: %s" % entry["text"]
+			)
+	assert_gt(fighter_lines, 0, "Phase 1 includes Fighter lines to leave unvoiced")
+
+
+func test_hero_line_is_silent_when_the_toggle_is_off() -> void:
+	GameState.voiced_dialogue_enabled = false
+	var clip := SoundManager.voiced_line_clip("Cleric", "A calling is a calling. You don't second-guess it.")
+	assert_ne(clip, "", "CONTROL: the Cleric's prologue line is recorded")
+	var sec: float = SoundManager.play_dialogue_box_line("Cleric", "A calling is a calling. You don't second-guess it.", self)
+	assert_eq(sec, 0.0, "a hero line must stay silent while Voiced dialogue is Off")
+	assert_false(SoundManager.is_voiced_line_playing(), "no clip plays while the toggle is Off")
+
+
+func test_hero_line_speaks_when_the_toggle_is_on() -> void:
+	GameState.voiced_dialogue_enabled = true
+	var sec: float = SoundManager.play_dialogue_box_line("Cleric", "A calling is a calling. You don't second-guess it.", self)
+	assert_gt(sec, 0.0, "a recorded hero line must speak when Voiced dialogue is On")
+	assert_true(SoundManager.is_voiced_line_playing(), "the dialogue-box hook must actually start the clip")
+	SoundManager.stop_voiced_line(self)
+	assert_false(SoundManager.is_voiced_line_playing(), "advance/skip must stop the clip")
+
+
+func test_missing_clip_stays_silent_with_the_toggle_on() -> void:
+	GameState.voiced_dialogue_enabled = true
+	var sec: float = SoundManager.play_dialogue_box_line("Mage", "This line was never recorded.", self)
+	assert_eq(sec, 0.0, "a hero line without a clip stays silent text")
+	assert_false(SoundManager.is_voiced_line_playing(), "a miss must not start a previous clip")
+
+
+func test_boss_clip_still_speaks_when_the_toggle_is_off() -> void:
+	GameState.voiced_dialogue_enabled = false
+	var line := "SQUEAK! (How DARE you mock the royal lineage!)"
+	assert_ne(SoundManager.voiced_line_clip("Cave Rat King", line), "", "CONTROL: the Rat King intro line is recorded")
+	var sec: float = SoundManager.play_dialogue_box_line("Cave Rat King", line, self)
+	assert_gt(sec, 0.0, "boss/NPC clips already in the pack must still speak with the toggle Off")
+	assert_true(SoundManager.is_voiced_line_playing(), "the Rat King must actually speak")
+	SoundManager.stop_voiced_line(self)
+
+
+func test_world_names_still_count_as_the_party() -> void:
+	assert_eq(SoundManager.party_job_id("Cleric"), "cleric")
+	assert_eq(SoundManager.party_job_id("School Nurse"), "cleric")
+	assert_eq(SoundManager.party_job_id("Compiler"), "mage")
+	assert_eq(SoundManager.party_job_id("Fighter"), "fighter")
+	assert_false(SoundManager.is_party_speaker("Cave Rat King"))
+	assert_false(SoundManager.is_party_speaker("Elder Theron"))
+
+
+func test_dialogue_hooks_go_through_the_toggle() -> void:
+	var cut := FileAccess.get_file_as_string("res://src/cutscene/CutsceneDialogue.gd")
+	assert_true(cut.contains("play_dialogue_box_line"), "CutsceneDialogue must use the toggle-aware hook")
+	var battle := FileAccess.get_file_as_string("res://src/ui/BattleDialogue.gd")
+	assert_true(battle.contains("play_dialogue_box_line"), "BattleDialogue must use the toggle-aware hook")

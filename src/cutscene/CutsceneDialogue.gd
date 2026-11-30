@@ -1112,8 +1112,7 @@ func _show_current_line() -> void:
 	# A recorded line speaks instead of blipping; the previous line's recording stops either way.
 	_line_voice_sec = 0.0
 	if SoundManager:
-		SoundManager.stop_voiced_line(self)
-		_line_voice_sec = SoundManager.play_voiced_line(str(entry.get("speaker", "")), str(entry.get("text", "")), self)
+		_line_voice_sec = SoundManager.play_dialogue_box_line(str(entry.get("speaker", "")), str(entry.get("text", "")), self)
 
 	# Hide portrait frame for narrator (no-portrait mode)
 	var hide_portrait = entry.get("hide_portrait", false)
