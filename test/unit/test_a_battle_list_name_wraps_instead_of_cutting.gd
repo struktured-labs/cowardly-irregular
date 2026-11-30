@@ -134,7 +134,7 @@ func test_the_floor_names_every_member_this_file_drives() -> void:
 	autofree(m)
 	for p in ["_width_cap", "_row_lines", "_description_room", "screen_floor_y", "expand_left", "submenu", "_tooltip_label", "_names_whole", "_fill_alpha", "_panel_fill", "_row_line_counts", "_window_px", "_scroll_offset", "_max_visible_rows", "_row_tops", "selected_index"]:
 		assert_true(p in m, "FLOOR: Win98Menu.%s" % p)
-	for f in ["setup", "_row_height", "_line_row_height", "_submenu_width_cap", "_submenu_right_wall", "_submenu_left_bound", "_open_submenu", "_update_tooltip", "_tooltip_backing", "_row_top", "_row_height_at", "_nav_step"]:
+	for f in ["setup", "_row_height", "_line_row_height", "_submenu_width_cap", "_submenu_right_wall", "_submenu_left_bound", "_text_left", "_open_submenu", "_update_tooltip", "_tooltip_backing", "_row_top", "_row_height_at", "_nav_step"]:
 		assert_true(m.has_method(f), "FLOOR: Win98Menu.%s()" % f)
 	for job in STARTERS:
 		assert_gt(_real_rows(job).size(), 2, "FLOOR: BattleCommandMenu builds %s an Ability list to judge" % job)
@@ -202,8 +202,9 @@ func test_a_list_with_no_room_wraps_as_the_last_resort() -> void:
 	assert_eq(wide._row_lines, 1, "given the width, the same list stays on one line: width comes before wrap")
 
 
-## Ruling 1: a list wider than the gap before the root rests over the root, never over the enemy panel or the party panel.
-func test_a_wide_list_rests_between_the_two_panels() -> void:
+## struktured 2026-11-30, option (d): the Ability list may take the gap and the root's cursor column, never the root's TEXT, and
+## never the enemy panel; a name too wide for that wraps onto its own second row. (Ruling 1 let it rest across the whole root.)
+func test_a_wide_list_stops_before_the_roots_text() -> void:
 	GameState.text_size_scale = 2.0
 	var vp: Vector2 = get_viewport().get_visible_rect().size
 	var enemies := Control.new()
@@ -240,11 +241,17 @@ func test_a_wide_list_rests_between_the_two_panels() -> void:
 			break
 	assert_gte(still, 6, "CONTROL: the list came to rest")
 	var r: Rect2 = sub.get_global_rect()
-	var gap: float = root.get_global_rect().position.x - 6.0 - (enemies.get_global_rect().end.x + 8.0)
-	assert_gt(r.size.x, gap, "CONTROL: the list (%d px) is wider than the gap before the root (%d px)" % [int(r.size.x), int(gap)])
+	var text_left: float = root._text_left()
+	assert_gt(text_left, root.get_global_rect().position.x, "CONTROL: the root's text starts inside its own edge (%d vs %d)" % [int(text_left), int(root.get_global_rect().position.x)])
 	assert_gte(r.position.x, enemies.get_global_rect().end.x + 8.0 - 0.5, "it does not cover the enemy panel (starts %d)" % int(r.position.x))
-	assert_lte(r.end.x, party.get_global_rect().position.x - 8.0 + 0.5, "nor the party panel (ends %d, panel at %d)" % [int(r.end.x), int(party.get_global_rect().position.x)])
-	assert_true(r.intersects(root.get_global_rect()), "so it rests over the root's left edge")
+	assert_lte(r.end.x, text_left + 0.5, "it ends before the root's text (ends %d, text at %d)" % [int(r.end.x), int(text_left)])
+	var two := 0
+	for n in sub._row_line_counts:
+		if int(n) > 1:
+			two += 1
+	assert_gt(two, 0, "CONTROL: held there, some real name needed a second line, so the wrap is what kept it whole")
+	assert_lt(two, sub._row_line_counts.size(), "and only the long names took one: the rest stay on one line")
+	gut.p("200%% Fighter: list %d..%d, root text at %d, %d of %d rows on two lines" % [int(r.position.x), int(r.end.x), int(text_left), two, sub._row_line_counts.size()])
 	var cut: Array = []
 	for l in _name_labels(sub):
 		var why: String = _cut(sub, l as Label)
@@ -289,7 +296,7 @@ func test_a_list_that_is_not_the_ability_list_stays_where_it_shipped() -> void:
 	assert_lte(opened["attack_menu"]["end"], opened["attack_menu"]["root"] - 4.0, "it ends left of the command menu, as shipped (%d vs %d)" % [int(opened["attack_menu"]["end"]), int(opened["attack_menu"]["root"])])
 	assert_eq(opened["attack_menu"]["lines"], 1, "and keeps one-line rows")
 	assert_true(opened["ability_menu"]["whole"], "CONTROL: the same rows opened as the Ability list are")
-	assert_gt(opened["ability_menu"]["end"], opened["ability_menu"]["root"], "CONTROL: and that list rests over the root, so the gap is what held the target list")
+	assert_gt(opened["ability_menu"]["end"], opened["ability_menu"]["root"], "CONTROL: and that list reaches into the root's cursor column, so the gap is what held the target list")
 
 
 ## Ruling 3: under a floor the list leaves room for its description box, giving up rows before the box leaves the screen.

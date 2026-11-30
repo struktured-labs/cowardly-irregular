@@ -1560,11 +1560,22 @@ func _submenu_width_cap(names_whole: bool = false) -> int:
 	var half := maxi(210, int(viewport_width / 2.0))
 	if not expand_left or not is_inside_tree():
 		return half
-	## An Ability list is as wide as its longest row needs, between the enemy and party panels, resting over its parent past the gap (cowir-main 26791). Others stay left of the parent.
-	var room := int(floor(_submenu_right_wall() - _submenu_left_bound())) if names_whole else int(floor(global_position.x - 6.0 - _submenu_left_bound()))
+	## struktured 2026-11-30, option (d): an Ability list may cover the gap and the root's cursor column, never the root's TEXT, so the
+	## command menu stays readable for every job; a name wider than that wraps onto its own second row. Others stay left of the parent.
+	if names_whole:
+		var reach := minf(_text_left() - 6.0, _submenu_right_wall())
+		return clampi(int(floor(reach - _submenu_left_bound())), 210, half)
+	var room := int(floor(global_position.x - 6.0 - _submenu_left_bound()))
 	if room < 210:
 		return half
 	return mini(half, room)
+
+
+## Where this menu's text begins on screen (its first shown row's label), or its own left edge before rows exist.
+func _text_left() -> float:
+	var row := find_child("Item%d" % _scroll_offset, true, false)
+	var lbl: Control = row.get_node_or_null("Label") as Control if row else null
+	return lbl.get_global_rect().position.x if lbl else global_position.x
 
 
 ## The rightmost x a submenu may reach: clear of the party panel when one is showing, else the screen margin.
