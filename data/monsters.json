@@ -475,6 +475,7 @@
   },
   "corrupted_sprite": {
     "id": "corrupted_sprite",
+    "music_track": "battle_glitch",
     "name": "Corrupted Sprite",
     "description": "Once a benign forest spirit, now twisted by meta-corruption. Erratic and dangerous.",
     "level": 5,
@@ -509,6 +510,7 @@
   },
   "glitch_entity": {
     "id": "glitch_entity",
+    "music_track": "battle_glitch",
     "name": "Glitch Entity",
     "description": "A fragment of corrupted game data given form. Its appearance shifts constantly.",
     "level": 6,

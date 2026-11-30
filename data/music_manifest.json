@@ -2528,6 +2528,24 @@
         "elemental",
         "rust_elemental"
       ]
+    },
+    "battle_glitch": {
+      "file": "assets/audio/music/battle_glitch.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Corrupted Sector",
+      "prompt": "Something is wrong with this monster's data. A proper fantasy battle theme tries to play, strings and brass in full flight, and keeps getting chewed into stutters, bitcrushed repeats and wrong-note square-wave leads, as if the cartridge were failing. Driving and dangerous, with the corruption getting bolder every pass. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES JRPG battle that keeps breaking into chiptune glitches, A minor, 150 BPM, orchestral strings and brass interrupted by bitcrushed stutters, buffer-repeat edits, detuned square-wave leads, digital noise hits, unsettling",
+      "model": "suno-v6",
+      "duration": 171.2,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_glitch-89bf67fc.mp3",
+      "used_by": [
+        "corrupted_sprite",
+        "glitch_entity"
+      ]
     }
   },
   "tier_priority": [
