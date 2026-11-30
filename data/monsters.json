@@ -399,6 +399,7 @@
   },
   "elemental": {
     "id": "elemental",
+    "music_track": "battle_elemental",
     "name": "Sand Elemental",
     "description": "A whirling column of desert sand animated by ancient magic. Resistant to physical blows.",
     "level": 6,
@@ -2850,6 +2851,7 @@
   },
   "rust_elemental": {
     "id": "rust_elemental",
+    "music_track": "battle_elemental",
     "name": "Rust Elemental",
     "description": "Living corrosion given form. Born from decades of neglected machinery, it feeds on metal and hope.",
     "level": 38,
