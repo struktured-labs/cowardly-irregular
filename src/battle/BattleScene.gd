@@ -379,6 +379,12 @@ const THREAT_SIGIL_OFFSET: Vector2 = Vector2(0, -40)
 var _enemy_hp_bars: Dictionary = {}  # {Combatant: Dictionary}
 
 
+## The player side handed to BattleManager: the party, plus the companion as a guest when he has joined.
+## party_members itself never holds him, so sprites, HP rows and menus stay indexed by the five.
+func _players_for_battle() -> Array[Combatant]:
+	return CompanionBattle.with_guest(party_members, self)
+
+
 func set_player(player: Combatant) -> void:
 	"""Set external player from GameLoop (legacy single player)"""
 	party_members = [player]
@@ -995,7 +1001,7 @@ func _start_battle_after_dialogue() -> void:
 		if not is_instance_valid(member):
 			push_warning("[BATTLE] intro confirm arrived with a freed party member — not starting a battle")
 			return
-	BattleManager.start_battle(party_members, test_enemies)
+	BattleManager.start_battle(_players_for_battle(), test_enemies)
 
 
 func _toggle_battle_speed() -> void:
@@ -1288,7 +1294,7 @@ func _start_test_battle() -> void:
 		_show_boss_intro_dialogue()
 	else:
 		# Start battle immediately
-		BattleManager.start_battle(party_members, test_enemies)
+		BattleManager.start_battle(_players_for_battle(), test_enemies)
 
 
 func _create_default_party() -> void:
@@ -4903,7 +4909,7 @@ func _tick_menu_watchdog() -> void:
 	if now - _menu_wd_started_ms < MENU_WATCHDOG_MS:
 		return
 	# A spotlight-locked PC can't hold a manual menu — skip the 3x force-spawn ladder (~10s) and autobattle-resolve now. EXCEPT its own solo duel: the duelist plays manually there, so keep retrying rather than stealing the turn.
-	var own_solo_duel: bool = bm.player_party.size() == 1 and pc in bm.player_party
+	var own_solo_duel: bool = bm.core_party_size() == 1 and pc in bm.player_party and not pc.is_guest
 	if "autobattle_locked" in pc and pc.autobattle_locked and not own_solo_duel:
 		log_message("[color=orange]⚠ %s auto-resolving turn (spotlight-locked, no manual menu)[/color]" % pc.combatant_name)
 		_reset_menu_watchdog()
@@ -5297,7 +5303,7 @@ func _restart_battle() -> void:
 	# Spawn new enemies and start battle
 	_spawn_enemies()
 	_create_battle_sprites()
-	BattleManager.start_battle(party_members, test_enemies)
+	BattleManager.start_battle(_players_for_battle(), test_enemies)
 
 
 ## CTB Phase Handlers

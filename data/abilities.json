@@ -3675,5 +3675,27 @@
     "description": "Hurls a heavy wrench for reliable damage.",
     "damage_multiplier": 1.2,
     "target_type": "single_enemy"
+  },
+  "ember_cough": {
+    "id": "ember_cough",
+    "name": "Ember Cough",
+    "type": "magic",
+    "animation": "special",
+    "mp_cost": 0,
+    "description": "A weak puff of fire at one enemy. Mostly smoke.",
+    "damage_multiplier": 0.6,
+    "element": "fire",
+    "target_type": "single_enemy"
+  },
+  "cower": {
+    "id": "cower",
+    "name": "Cower",
+    "type": "support",
+    "animation": "special",
+    "mp_cost": 0,
+    "description": "Hides behind the lead for one turn. Nothing finds him there. Strategically.",
+    "target_type": "self",
+    "effect": "invisible",
+    "duration": 1
   }
 }
