@@ -78,6 +78,9 @@ func test_the_built_face_draws_the_table_rows() -> void:
 	var img: Image = f.get_texture_image(0, size, 0)
 	for ch in SHAPES + PILLS:
 		var rows: Array = UiFontGlyphs.GLYPHS.get(ch, [])
+		assert_eq(rows.size(), UiFontGlyphs.ROWS, "'%s' is in the face's table" % ch)
+		if rows.is_empty():
+			continue
 		var r: Rect2 = f.get_glyph_uv_rect(0, size, ch.unicode_at(0))
 		assert_eq(Vector2i(r.size), Vector2i(str(rows[0]).length(), UiFontGlyphs.ROWS), "'%s' cell in the built face" % ch)
 		var lit := 0
