@@ -4,7 +4,7 @@
   "world": 1,
   "trigger": "event_companion_join",
   "background": "cave_entrance",
-  "description": "DRAFT (cowir-story, needs struktured's ruling). After the Rat King, a small stitched dragon-goblin joins at a W1 dragon cave. The party clocks him as a future betrayer on sight and takes him along anyway. Mostly looks; one deadpan aside he misses.",
+  "description": "DRAFT (cowir-story, needs struktured's ruling). After the Rat King, a small stitched dragon-goblin joins at a W1 dragon cave. The party tells him to his face that he will betray them, and takes him anyway. The joke is total indifference.",
   "steps": [
     {
       "type": "letterbox_in",
@@ -32,66 +32,51 @@
         },
         {
           "speaker": "Snary",
-          "text": "I have been waiting for heroes exactly like you. For no particular reason.",
+          "text": "I shall join you. As a guide. A loyal guide. The most loyal.",
           "theme": "enemy",
           "portrait": "goblin"
         },
         {
+          "speaker": "Fighter",
+          "text": "You're going to betray us.",
+          "theme": "fighter",
+          "portrait": "fighter"
+        },
+        {
           "speaker": "Snary",
-          "text": "I shall join you. As a guide. A loyal guide. The most loyal.",
+          "text": "Prince Snary would never.",
           "theme": "enemy",
           "portrait": "goblin"
-        }
-      ]
-    },
-    {
-      "type": "narration",
-      "text": "The party looks at each other. It is a short look. It covers a great deal."
-    },
-    {
-      "type": "dialogue",
-      "lines": [
+        },
         {
           "speaker": "Rogue",
-          "text": "Last Ember of the Sky Lords. Where are the other Sky Lords?",
+          "text": "World 4, probably. Bring snacks.",
           "theme": "rogue",
           "portrait": "rogue"
         },
         {
-          "speaker": "Snary",
-          "text": "Busy.",
-          "theme": "enemy",
-          "portrait": "goblin"
-        },
-        {
           "speaker": "Mage",
-          "text": "You're very small for a dragon.",
+          "text": "Can he carry the potions until then?",
           "theme": "mage",
           "portrait": "mage"
         },
         {
-          "speaker": "Snary",
-          "text": "I am very large for a goblin. Not that I would know any goblins. I know no goblins.",
-          "theme": "enemy",
-          "portrait": "goblin"
-        },
-        {
-          "speaker": "Snary",
-          "text": "Slimes drop potions. Three times in ten. Do not ask how I know. Prince Snary is ancient.",
-          "theme": "enemy",
-          "portrait": "goblin"
-        },
-        {
           "speaker": "Cleric",
-          "text": "And the dragon inside?",
+          "text": "I don't see why not.",
           "theme": "cleric",
           "portrait": "cleric"
         },
         {
           "speaker": "Snary",
-          "text": "Distant cousin. We do not speak. He owes me a mountain.",
+          "text": "I do not think you heard me. I said never.",
           "theme": "enemy",
           "portrait": "goblin"
+        },
+        {
+          "speaker": "Bard",
+          "text": "We heard you. We just don't mind.",
+          "theme": "bard",
+          "portrait": "bard"
         }
       ]
     },
@@ -103,34 +88,28 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Bard",
-          "text": "He's going to turn on us.",
-          "theme": "bard",
-          "portrait": "bard"
+          "speaker": "Snary",
+          "text": "Slimes drop potions. Three times in ten. Do not ask how I know. Prince Snary is ancient.",
+          "theme": "enemy",
+          "portrait": "goblin"
         },
         {
           "speaker": "Fighter",
-          "text": "Probably.",
-          "theme": "fighter",
-          "portrait": "fighter"
-        },
-        {
-          "speaker": "Bard",
-          "text": "Around the fourth act, I'd guess.",
-          "theme": "bard",
-          "portrait": "bard"
-        },
-        {
-          "speaker": "Fighter",
-          "text": "Then we have three acts of free scouting.",
+          "text": "See? Useful. Right up until he isn't.",
           "theme": "fighter",
           "portrait": "fighter"
         },
         {
           "speaker": "Snary",
-          "text": "Prince Snary hears his name being praised. Continue.",
+          "text": "Prince Snary is useful forever.",
           "theme": "enemy",
           "portrait": "goblin"
+        },
+        {
+          "speaker": "Rogue",
+          "text": "Forever ends in World 4. Keep up.",
+          "theme": "rogue",
+          "portrait": "rogue"
         },
         {
           "speaker": "Fighter",
@@ -143,12 +122,18 @@
           "text": "I will guard the rear. From behind you. Strategically.",
           "theme": "enemy",
           "portrait": "goblin"
+        },
+        {
+          "speaker": "Mage",
+          "text": "That's also where you'll stab us from. Efficient.",
+          "theme": "mage",
+          "portrait": "mage"
         }
       ]
     },
     {
       "type": "narration",
-      "text": "He does not take orders. He does, it turns out, follow rules, if someone writes them for him. The party makes a note to write them carefully."
+      "text": "He does not take orders. He follows rules, if someone writes them for him. The party agrees to write him good ones. It will make the boss fight more fun."
     },
     {
       "type": "set_flag",
