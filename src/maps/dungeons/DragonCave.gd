@@ -20,6 +20,25 @@ signal floor_changed(new_floor: int)
 ## Map dimensions (in tiles) - smaller than WhisperingCave
 const MAP_WIDTH: int = 20
 const MAP_HEIGHT: int = 16
+
+
+## A floor's size is its own layout's: rows tall, longest row wide. Floors may differ; an unauthored floor keeps 20x16.
+func floor_size(floor_num: int) -> Vector2i:
+	var rows: Array = floor_layouts.get(floor_num, floor_layouts.get(1, []))
+	if rows.is_empty():
+		return Vector2i(MAP_WIDTH, MAP_HEIGHT)
+	var w := 0
+	for r in rows:
+		w = maxi(w, str(r).length())
+	return Vector2i(w, rows.size())
+
+
+func map_w() -> int:
+	return floor_size(current_floor).x
+
+
+func map_h() -> int:
+	return floor_size(current_floor).y
 const TILE_SIZE: int = 32
 
 ## Subclass MUST override these
@@ -263,7 +282,8 @@ func _entrance_spawn_px(floor_num: int, rows: Array) -> Vector2:
 	var spec: Dictionary = floor_spawn_points.get(floor_num, {})
 	if spec.has("entrance"):
 		authored = spec["entrance"]
-	return entrance_spawn_px(rows, authored, MAP_WIDTH, MAP_HEIGHT, TILE_SIZE, Vector2(10, 12))
+	var sz := floor_size(floor_num)
+	return entrance_spawn_px(rows, authored, sz.x, sz.y, TILE_SIZE, Vector2(10, 12))
 
 
 static func entrance_spawn_px(rows: Array, authored: Vector2, map_w: int, map_h: int, tile: int, fallback: Vector2) -> Vector2:
@@ -393,9 +413,10 @@ func _generate_map_for_floor(floor_num: int) -> void:
 		push_warning("[%s] No layout for floor %d" % [cave_name, floor_num])
 		return
 
-	for y in range(MAP_HEIGHT):
+	var sz := floor_size(floor_num)
+	for y in range(sz.y):
 		var row = map_data[y] if y < map_data.size() else ""
-		for x in range(MAP_WIDTH):
+		for x in range(sz.x):
 			var char = row[x] if x < row.length() else "M"
 			var tile_type = _char_to_tile_type(char)
 			var atlas_coords = _get_atlas_coords_at(tile_type, Vector2i(x, y))
@@ -420,8 +441,9 @@ func _generate_map_for_floor(floor_num: int) -> void:
 		var seed_salt: int = 0
 		for ch in cave_id + str(floor_num):
 			seed_salt += ch.unicode_at(0)
-		ambience.rebuild_for_floor(map_data, MAP_WIDTH, MAP_HEIGHT, _get_ambient_fx_theme(), seed_salt)
+		ambience.rebuild_for_floor(map_data, sz.x, sz.y, _get_ambient_fx_theme(), seed_salt)
 
+	_apply_camera_limits()
 	_setup_transitions_for_floor(floor_num)
 	_add_stair_visuals()
 	if _puzzle_layer:
@@ -1160,14 +1182,19 @@ func _setup_camera() -> void:
 	camera.make_current()
 	camera.zoom = Vector2(2.0, 2.0)
 
-	var map_pixel_width = MAP_WIDTH * TILE_SIZE
-	var map_pixel_height = MAP_HEIGHT * TILE_SIZE
-	camera.limit_left = 0
-	camera.limit_top = 0
-	camera.limit_right = map_pixel_width
-	camera.limit_bottom = map_pixel_height
+	_apply_camera_limits()
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 8.0
+
+
+## The camera stops at the edges of the floor it stands on, so a larger floor scrolls and a smaller one shows no void.
+func _apply_camera_limits() -> void:
+	if camera == null:
+		return
+	camera.limit_left = 0
+	camera.limit_top = 0
+	camera.limit_right = map_w() * TILE_SIZE
+	camera.limit_bottom = map_h() * TILE_SIZE
 
 
 func _setup_controller() -> void:

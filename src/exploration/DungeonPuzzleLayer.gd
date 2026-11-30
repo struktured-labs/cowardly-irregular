@@ -193,8 +193,8 @@ func _process(_delta: float) -> void:
 		return
 	if not (int(_cave.current_floor) in (_cave.wrap_floors as Array)):
 		return
-	var w: float = float(_cave.MAP_WIDTH * _cave.TILE_SIZE)
-	var h: float = float(_cave.MAP_HEIGHT * _cave.TILE_SIZE)
+	var w: float = float(_cave.map_w() * _cave.TILE_SIZE)
+	var h: float = float(_cave.map_h() * _cave.TILE_SIZE)
 	var p: Vector2 = _cave.player.position
 	var wrapped := Vector2(fposmod(p.x, w), fposmod(p.y, h))
 	if wrapped != p:
