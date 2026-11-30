@@ -19704,14 +19704,15 @@
       "file": "assets/audio/sfx/boss_line_the_calibrant_21.ogg",
       "speaker": "Calibrant",
       "line": "It's deprecated. It shouldn't have had an 'important.' I wrote it in version 0.3 with two behaviors: patrol, attack. No 'important.' No sense of completion.",
-      "spoken": "Important. Important.",
+      "spoken": "It's deprecated. It shouldn't have had an 'important.' I wrote it in version 0.3 with two behaviors: patrol, attack. No 'important.' No sense of completion.",
       "source_sha": "295560f788d5bfc4",
       "voice": "Chatterbox clone of LibriTTS-R 4992, reference -3 st formants shifted, voice_refs/the_calibrant.wav (CC BY 4.0)",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.35 cfg 0.5",
       "seed": 42,
-      "whisper_heard": "Important. Important.",
-      "whisper_score": 1.0
+      "whisper_heard": "It's deprecated. It shouldn't have had an important. I wrote it in version 0.3 with two behaviors, patrol, attack, no important, no sense of completion.",
+      "whisper_score": 1.0,
+      "gain_db": 0.3
     },
     "boss_line_the_calibrant_22": {
       "description": "Calibrant voiced line (cutscene world5_chapter4)",
@@ -20297,15 +20298,15 @@
       "file": "assets/audio/sfx/boss_line_the_calibrant_61.ogg",
       "speaker": "Calibrant",
       "line": "I don't know where the 'important' came from.",
-      "spoken": "Important",
+      "spoken": "I don't know where the 'important' came from.",
       "source_sha": "26e215ca9469e12c",
       "voice": "Chatterbox clone of LibriTTS-R 4992, reference -3 st formants shifted, voice_refs/the_calibrant.wav (CC BY 4.0)",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.35 cfg 0.5",
       "seed": 42,
-      "whisper_heard": "Important.",
+      "whisper_heard": "I don't know where the important came from.",
       "whisper_score": 1.0,
-      "gain_db": -0.4
+      "gain_db": 0.1
     },
     "boss_line_the_calibrant_62": {
       "description": "Calibrant voiced line (cutscene world6_calibrant_intro)",
