@@ -40,12 +40,11 @@ func _row_of(menu: Node, id: String) -> int:
 	return -1
 
 
-## The menu opened at `scale`, with the cursor on the row `id`.
+## The menu opened at `scale` in a game-sized 1280x720 viewport (a bare test parent lays it out 40 px tall), with the
+## cursor on the row `id`.
 func _menu_on(scale: float, id: String) -> Node:
 	GameState.set_text_size_scale(scale)
-	var menu: Node = SettingsMenuScript.new()
-	add_child_autofree(menu)
-	await get_tree().process_frame
+	var menu: Control = await _in_viewport()
 	var row := _row_of(menu, id)
 	assert_gte(row, 0, "CONTROL: Settings has a %s row" % id)
 	menu.selected_index = maxi(row, 0)
@@ -132,14 +131,8 @@ func test_a_refused_step_or_another_row_rebuilds_nothing() -> void:
 ## Text Size (controller found that snap on the Abilities rebuild, 29476). Driven through a real SubViewport.
 func test_a_parked_pointer_does_not_take_the_cursor_on_a_redraw() -> void:
 	GameState.set_text_size_scale(1.0)
-	var vp := SubViewport.new()
-	vp.size = Vector2i(1280, 720)
-	add_child_autofree(vp)
-	var menu: Control = SettingsMenuScript.new()
-	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
-	vp.add_child(menu)
-	await get_tree().process_frame
-	await get_tree().process_frame
+	var menu: Control = await _in_viewport()
+	var vp: SubViewport = menu.get_parent()
 	var ts := _row_of(menu, "text_size")
 	assert_gt(ts, 0, "CONTROL: Settings has a Text Size row with a row above it")
 	menu.selected_index = ts
@@ -162,8 +155,10 @@ func test_a_parked_pointer_does_not_take_the_cursor_on_a_redraw() -> void:
 	assert_eq(float(GameState.text_size_scale), 1.25, "CONTROL: the step took Text Size to 125%")
 	assert_eq(str(menu._settings_items[int(menu.selected_index)]["id"]), "text_size",
 		"the redraw under a still pointer must leave the cursor on Text Size, not on the row under the mouse")
-	var moved: Vector2 = (menu._settings_items[ts - 1]["control"] as Control).get_global_rect().get_center()
-	_move(vp, moved + Vector2(0, 1))
+	## Off every row first, so arriving on the row is a real entry whether or not the pointer was already over it.
+	_move(vp, Vector2(2, 2))
+	await get_tree().process_frame
+	_move(vp, (menu._settings_items[ts - 1]["control"] as Control).get_global_rect().get_center())
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert_eq(int(menu.selected_index), ts - 1, "and once the pointer moves, hover selects again")
@@ -174,3 +169,15 @@ func _move(vp: SubViewport, at: Vector2) -> void:
 	mv.position = at
 	mv.global_position = at
 	vp.push_input(mv)
+
+
+func _in_viewport() -> Control:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	add_child_autofree(vp)
+	var menu: Control = SettingsMenuScript.new()
+	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vp.add_child(menu)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	return menu
