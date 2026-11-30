@@ -2546,6 +2546,24 @@
         "corrupted_sprite",
         "glitch_entity"
       ]
+    },
+    "battle_dark_knight": {
+      "file": "assets/audio/music/battle_dark_knight.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Oath in Shadow",
+      "prompt": "A knight who kept the armor and dropped the vows. Heavy pipe organ and low brass in grim parallel lines, a marching war snare, and strings galloping like a charger in full plate. Anvil clashes punctuate the phrases like sword strikes. Noble and corrupted at once, a real elite fight. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES JRPG battle, dark knight duel, D minor, 136 BPM, heavy pipe organ, low brass, marching war snare, dark male choir, galloping strings, clashing anvil hits, grim chivalric, intense",
+      "model": "suno-v6",
+      "duration": 129.4,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_dark_knight-d4302d97.mp3",
+      "used_by": [
+        "dark_knight",
+        "shadow_knight"
+      ]
     }
   },
   "tier_priority": [
