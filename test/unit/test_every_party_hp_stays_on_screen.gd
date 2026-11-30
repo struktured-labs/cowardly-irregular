@@ -194,7 +194,12 @@ func test_an_inlined_ap_is_whole_and_the_face_did_not_shrink() -> void:
 					assert_not_null(ap, "@%s x%d: the AP label is found on the name row" % [s, n])
 					if ap == null:
 						continue
-					assert_eq(str(ap.get_parent().name), "Header", "@%s x%d: AP rides the name row" % [s, n])
+					# The value span may sit in an AP HBox (so the cost suffix does not pulse);
+					# the row itself is what rides the name.
+					var row: Node = ap.get_parent()
+					if row != null and str(row.name) == "AP":
+						row = row.get_parent()
+					assert_eq(str(row.name) if row else "", "Header", "@%s x%d: AP rides the name row" % [s, n])
 					assert_true(ap.is_visible_in_tree(), "@%s x%d: AP shows" % [s, n])
 					var r: Rect2 = ap.get_global_rect()
 					assert_true(r.position.x >= panel.position.x - 0.5 and r.end.x <= panel.end.x + 0.5, "@%s x%d: AP %d..%d inside the panel %d..%d" % [s, n, int(r.position.x), int(r.end.x), int(panel.position.x), int(panel.end.x)])

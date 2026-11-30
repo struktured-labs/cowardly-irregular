@@ -365,16 +365,37 @@ func _create_character_status_box(idx: int, member: Combatant) -> VBoxContainer:
 	mp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	mp_bar.add_child(mp_label)
 
-	# AP/Status label
+	# AP/Status row: the value span is its own label so a full-bank pulse (and the
+	# climb-toward-gold outline) cannot also animate the gray cost / queue suffix.
+	var ap_row = HBoxContainer.new()
+	ap_row.name = "AP"
+	ap_row.add_theme_constant_override("separation", 0)
 	var ap_label = RichTextLabel.new()
-	ap_label.name = "AP"
+	ap_label.name = "Value"
 	ap_label.bbcode_enabled = true
 	ap_label.fit_content = true
+	ap_label.scroll_active = false
+	ap_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	ap_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	ap_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ap_label.custom_minimum_size = Vector2(0, 20)
 	ap_label.add_theme_font_size_override("normal_font_size", TextScale.scaled(15))
 	ap_label.add_theme_font_size_override("bold_font_size", TextScale.scaled(15))
 	ap_label.text = "AP: 0"
-	box.add_child(ap_label)
+	ap_row.add_child(ap_label)
+	var ap_suffix = RichTextLabel.new()
+	ap_suffix.name = "Suffix"
+	ap_suffix.bbcode_enabled = true
+	ap_suffix.fit_content = true
+	ap_suffix.scroll_active = false
+	ap_suffix.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ap_suffix.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ap_suffix.custom_minimum_size = Vector2(0, 20)
+	ap_suffix.add_theme_font_size_override("normal_font_size", TextScale.scaled(15))
+	ap_suffix.add_theme_font_size_override("bold_font_size", TextScale.scaled(15))
+	ap_suffix.text = ""
+	ap_row.add_child(ap_suffix)
+	box.add_child(ap_row)
 
 	# Equipment/Buff stat modifiers line
 	var stat_label = RichTextLabel.new()
@@ -406,13 +427,17 @@ func _apply_party_compaction(box: Node) -> void:
 ## Tier 2 (cowir-main 26471): AP rides on the name row, and the name gives way with an ellipsis; the face never shrinks.
 func _inline_party_ap(box: Node) -> void:
 	var header := box.get_node_or_null("Header") as HBoxContainer
-	var ap := box.get_node_or_null("AP") as RichTextLabel
+	var ap := box.get_node_or_null("AP") as Control
 	if header == null or ap == null:
 		return
 	ap.reparent(header, false)
-	ap.autowrap_mode = TextServer.AUTOWRAP_OFF
 	ap.size_flags_horizontal = Control.SIZE_SHRINK_END
 	ap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var value := party_ap_label(box)
+	if value is RichTextLabel:
+		value.autowrap_mode = TextServer.AUTOWRAP_OFF
+		value.size_flags_horizontal = Control.SIZE_SHRINK_END
+		value.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var name_label := header.get_node_or_null("Name") as Label
 	if name_label:
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -447,12 +472,28 @@ func _tighten_party_list(box: Node) -> void:
 		title.visible = false
 
 
-## A member's AP label wherever the compaction tier has seated it: its own row, or the name row.
+## The AP *value* label (the "AP: +N" span) wherever the compaction tier has seated the row:
+## its own row, or the name row. The row itself may be an HBox with a Value child.
 static func party_ap_label(box: Node) -> Node:
 	if box == null:
 		return null
 	var ap := box.get_node_or_null("AP")
-	return ap if ap else box.get_node_or_null("Header/AP")
+	if ap == null:
+		ap = box.get_node_or_null("Header/AP")
+	if ap == null:
+		return null
+	var value := ap.get_node_or_null("Value")
+	return value if value else ap
+
+
+## The cost / queue / status suffix that rides beside the value, or null on a legacy single label.
+static func party_ap_suffix_label(box: Node) -> Node:
+	if box == null:
+		return null
+	var ap := box.get_node_or_null("AP")
+	if ap == null:
+		ap = box.get_node_or_null("Header/AP")
+	return ap.get_node_or_null("Suffix") if ap else null
 
 
 ## One compaction step when the panel's bottom passes `limit_y`; true when a row was dropped (the caller re-measures next frame).
@@ -472,6 +513,7 @@ static func bar_height_for_text(ruled: int, base_px: int) -> int:
 
 
 ## BBCode color for an AP readout. +4 (full bank) is gold so a maxed bar is not more lime.
+## Lane meanings stay here: any ordinary positive is lime, zero white, debt red, cap gold.
 func _ap_bbcode(ap: int) -> String:
 	if ap >= BattleManager.FULL_BANK_AP:
 		return "#ffd94d"
@@ -480,6 +522,37 @@ func _ap_bbcode(ap: int) -> String:
 	if ap < 0:
 		return "red"
 	return "white"
+
+
+## Gold used at full bank (same hex as _ap_bbcode) and as the target of the +1..+3 climb.
+const PARTY_AP_GOLD := Color("ffd94d")
+## Godot's named "lime", which _ap_bbcode returns for ordinary positive AP.
+const PARTY_AP_LIME := Color(0.0, 1.0, 0.0)
+## Same frequency as the battlefield full-bank aura (AdvanceAura.FULL_BANK_PULSE_HZ).
+const PARTY_AP_PULSE_HZ := 3.6
+const _AP_PULSE_META := "ap_max_pulse"
+const _AP_FLASH_META := "ap_flash_tween"
+
+
+## Party-panel color for the "AP: +N" span. _ap_bbcode's lanes are unchanged: +1/+2/+3 stay
+## lime there, and +4 stays gold. This only paints the climb toward gold as current_ap rises.
+func party_ap_value_bbcode(ap: int) -> String:
+	if ap <= 0 or ap >= BattleManager.FULL_BANK_AP:
+		return _ap_bbcode(ap)
+	var t: float = float(ap) / float(BattleManager.FULL_BANK_AP)
+	return _color_to_bbcode(PARTY_AP_LIME.lerp(PARTY_AP_GOLD, t))
+
+
+static func _color_to_bbcode(c: Color) -> String:
+	return "#%02x%02x%02x" % [roundi(c.r * 255.0), roundi(c.g * 255.0), roundi(c.b * 255.0)]
+
+
+## True when this party AP value label currently has a live full-bank pulse tween.
+static func party_ap_pulse_active(ap_label: Node) -> bool:
+	if ap_label == null or not ap_label.has_meta(_AP_PULSE_META):
+		return false
+	var tween = ap_label.get_meta(_AP_PULSE_META)
+	return tween is Tween and tween.is_valid() and tween.is_running()
 
 
 func _update_member_status(idx: int, member: Combatant) -> void:
@@ -588,9 +661,9 @@ func _update_member_status(idx: int, member: Combatant) -> void:
 	# Update AP and status - try both RichTextLabel and regular Label
 	var ap_label = party_ap_label(box)
 	if ap_label:
-		var ap_color = _ap_bbcode(member.current_ap)
-
 		var ap_value = member.current_ap
+		var ap_color = party_ap_value_bbcode(ap_value)
+		var suffix_label = party_ap_suffix_label(box)
 
 		# Check if this member is currently selecting and has queued actions in menu
 		var queued_count = 0
@@ -630,50 +703,30 @@ func _update_member_status(idx: int, member: Combatant) -> void:
 			else:
 				ap_label.text = "--"
 				ap_label.add_theme_color_override("font_color", Color(0.55, 0.55, 0.55))
+			if suffix_label is RichTextLabel:
+				suffix_label.text = ""
+			_sync_party_ap_fx(ap_label, ap_value, false)
 			return
+
+		var suffix_text := _party_ap_suffix_bbcode(member, ap_value, queued_count, queued_billable, committed_count, committed_billable, is_deferring)
 
 		if ap_label is RichTextLabel:
 			# Ensure BBCode is enabled
 			ap_label.bbcode_enabled = true
-
-			var status_text: String
-			if queued_count > 0:
-				# Currently selecting with queue: "AP: +1→-2 [3]"
-				## Full Bank: the fifth action is free, so the preview has to ASK what the turn costs
-				## rather than subtract the count. This panel had the same arithmetic as the menu and
-				## therefore told the same lie, for every party member rather than just the acting one.
-				var billed = BattleManager.billed_ap(ap_value, queued_count, queued_billable)
-				var new_ap = ap_value - billed
-				var new_color = "yellow" if new_ap >= 0 else "orange"
-				var bank_tag = (" [color=%s]★[/color]" % _ap_bbcode(BattleManager.FULL_BANK_AP)) if BattleManager.is_full_bank(ap_value, queued_count) else ""
-				status_text = "[color=%s]AP: %+d[/color][color=%s]→%+d[/color] [color=aqua][%d][/color]%s" % [ap_color, ap_value, new_color, new_ap, queued_count, bank_tag]
-			elif is_deferring:
-				# Deferring keeps +1 natural gain: "AP: +1 (+1)"
-				status_text = "[color=%s]AP: %+d[/color] [color=cyan](+1)[/color]" % [ap_color, ap_value]
-			elif committed_count > 0:
-				# Already committed actions: "AP: +1 (-4)"
-				status_text = "[color=%s]AP: %+d[/color] [color=gray](-%d)[/color]" % [ap_color, ap_value, BattleManager.billed_ap(ap_value, committed_count, committed_billable)]
+			var value_text: String = "[color=%s]AP: %+d[/color]" % [ap_color, ap_value]
+			if suffix_label is RichTextLabel:
+				ap_label.text = value_text
+				suffix_label.bbcode_enabled = true
+				suffix_label.text = suffix_text
 			else:
-				status_text = "[color=%s]AP: %+d[/color]" % [ap_color, ap_value]
-
-			# Add status effects
-			if member.status_effects.size() > 0:
-				status_text += " ["
-				for si in range(member.status_effects.size()):
-					if si > 0:
-						status_text += ", "
-					status_text += _status_label(member, member.status_effects[si])
-				status_text += "]"
-
-			# Set BBCode text directly
-			ap_label.text = status_text
+				# Legacy single label: keep the combined line.
+				ap_label.text = value_text + suffix_text
 		else:
 			# Fallback for regular Label
 			if queued_count > 0:
 				## Third copy of the same subtraction, in the plain-Label fallback. My test caught it
 				## only because it asserted the ABSENCE of the pattern rather than the presence of
 				## the fix — I had already "fixed" this branch by rewriting the line below it.
-				var new_ap = ap_value - BattleManager.billed_ap(ap_value, queued_count, queued_billable)
 				ap_label.text = "AP: %+d→%+d [%d]" % [ap_value, ap_value - BattleManager.billed_ap(ap_value, queued_count, queued_billable), queued_count]
 			elif is_deferring:
 				ap_label.text = "AP: %+d (+1)" % ap_value
@@ -681,6 +734,8 @@ func _update_member_status(idx: int, member: Combatant) -> void:
 				ap_label.text = "AP: %+d (-%d)" % [ap_value, BattleManager.billed_ap(ap_value, committed_count, committed_billable)]
 			else:
 				ap_label.text = "AP: %+d" % ap_value
+
+		_sync_party_ap_fx(ap_label, ap_value, true)
 
 	# Update equipment/buff stat modifiers
 	var stat_label = box.get_node_or_null("StatMods")
@@ -1464,6 +1519,110 @@ func _ctb_hp_bar(combatant: Combatant, is_player: bool) -> Control:
 	return bg
 
 
+func _party_ap_suffix_bbcode(member: Combatant, ap_value: int, queued_count: int, queued_billable: int, committed_count: int, committed_billable: int, is_deferring: bool) -> String:
+	var suffix_text := ""
+	if queued_count > 0:
+		# Currently selecting with queue: "AP: +1→-2 [3]" — the arrow sits in the suffix so it does not pulse.
+		## Full Bank: the fifth action is free, so the preview has to ASK what the turn costs
+		## rather than subtract the count. This panel had the same arithmetic as the menu and
+		## therefore told the same lie, for every party member rather than just the acting one.
+		var billed = BattleManager.billed_ap(ap_value, queued_count, queued_billable)
+		var new_ap = ap_value - billed
+		var new_color = "yellow" if new_ap >= 0 else "orange"
+		var bank_tag = (" [color=%s]★[/color]" % _ap_bbcode(BattleManager.FULL_BANK_AP)) if BattleManager.is_full_bank(ap_value, queued_count) else ""
+		suffix_text = "[color=%s]→%+d[/color] [color=aqua][%d][/color]%s" % [new_color, new_ap, queued_count, bank_tag]
+	elif is_deferring:
+		# Deferring keeps +1 natural gain: "AP: +1 (+1)"
+		suffix_text = " [color=cyan](+1)[/color]"
+	elif committed_count > 0:
+		# Already committed actions: "AP: +1 (-4)"
+		suffix_text = " [color=gray](-%d)[/color]" % BattleManager.billed_ap(ap_value, committed_count, committed_billable)
+	if member.status_effects.size() > 0:
+		suffix_text += " ["
+		for si in range(member.status_effects.size()):
+			if si > 0:
+				suffix_text += ", "
+			suffix_text += _status_label(member, member.status_effects[si])
+		suffix_text += "]"
+	return suffix_text
+
+
+func _reduce_party_ap_flashes() -> bool:
+	return GameState != null and ("reduce_flashes" in GameState) and bool(GameState.reduce_flashes)
+
+
+## Integer outline width on the AP value, ramping toward the cap. 0 / debt stay unoutlined.
+func _party_ap_outline_size(ap: int) -> int:
+	if ap <= 0:
+		return 0
+	if ap >= BattleManager.FULL_BANK_AP:
+		return 2
+	return 1 if ap <= 2 else 2
+
+
+func _apply_party_ap_intensity(ap_label: Control, ap: int, alive: bool) -> void:
+	if not alive or ap <= 0:
+		ap_label.remove_theme_constant_override("outline_size")
+		ap_label.remove_theme_color_override("font_outline_color")
+		return
+	var t: float = minf(1.0, float(ap) / float(BattleManager.FULL_BANK_AP))
+	var outline: Color = PARTY_AP_LIME.lerp(PARTY_AP_GOLD, t)
+	outline.a = 0.30 + 0.55 * t
+	if ap >= BattleManager.FULL_BANK_AP:
+		outline = PARTY_AP_GOLD
+		outline.a = 0.90
+	ap_label.add_theme_constant_override("outline_size", _party_ap_outline_size(ap))
+	ap_label.add_theme_color_override("font_outline_color", outline)
+
+
+func _sync_party_ap_fx(ap_label: Node, ap: int, alive: bool) -> void:
+	if ap_label == null or not (ap_label is Control):
+		return
+	var label := ap_label as Control
+	_apply_party_ap_intensity(label, ap, alive)
+	var should_pulse: bool = alive and ap >= BattleManager.FULL_BANK_AP and not _reduce_party_ap_flashes()
+	if should_pulse:
+		if not party_ap_pulse_active(label) and not _party_ap_flash_active(label):
+			_start_party_ap_pulse(label)
+	else:
+		_stop_party_ap_pulse(label, true)
+
+
+func _party_ap_flash_active(ap_label: Node) -> bool:
+	if ap_label == null or not ap_label.has_meta(_AP_FLASH_META):
+		return false
+	var tween = ap_label.get_meta(_AP_FLASH_META)
+	return tween is Tween and tween.is_valid() and tween.is_running()
+
+
+func _start_party_ap_pulse(ap_label: Control) -> void:
+	_stop_party_ap_pulse(ap_label, false)
+	# Brightness only — a looping non-integer scale would blur Cowir Pixel 5x7.
+	var half: float = 0.5 / PARTY_AP_PULSE_HZ
+	var hot := Color(1.45, 1.28, 0.70)
+	var tween: Tween
+	if ap_label.is_inside_tree():
+		tween = ap_label.create_tween()
+	elif _scene and is_instance_valid(_scene) and _scene.is_inside_tree():
+		tween = _scene.create_tween()
+	else:
+		return
+	tween.set_loops()
+	tween.tween_property(ap_label, "modulate", hot, half).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(ap_label, "modulate", Color.WHITE, half).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	ap_label.set_meta(_AP_PULSE_META, tween)
+
+
+func _stop_party_ap_pulse(ap_label: Control, reset_modulate: bool) -> void:
+	if ap_label.has_meta(_AP_PULSE_META):
+		var tween = ap_label.get_meta(_AP_PULSE_META)
+		if tween is Tween and tween.is_valid():
+			tween.kill()
+		ap_label.remove_meta(_AP_PULSE_META)
+	if reset_modulate and not _party_ap_flash_active(ap_label):
+		ap_label.modulate = Color.WHITE
+
+
 ## Round-boundary AP emphasis (struktured 2026-07-16, Bravely Default ref): flash every living member's AP label gold so the +1 grant registers.
 ## v2 same day: "the player AP bars should flash too" — the 0.6s tint read as invisible in play; scale pop + hot gold, unmissable at 1x.
 func flash_ap_labels() -> void:
@@ -1473,12 +1632,36 @@ func flash_ap_labels() -> void:
 		var ap_label = party_ap_label(box)
 		if ap_label == null:
 			continue
+		_stop_party_ap_pulse(ap_label, false)
 		ap_label.pivot_offset = ap_label.size / 2.0
 		ap_label.modulate = Color(2.2, 1.9, 0.45)
 		ap_label.scale = Vector2(1.3, 1.3)
 		var t = _scene.create_tween()
 		t.tween_property(ap_label, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		t.parallel().tween_property(ap_label, "modulate", Color.WHITE, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		ap_label.set_meta(_AP_FLASH_META, t)
+		# A member already at full bank should resume pulsing once the grant flash settles.
+		var label_ref = ap_label
+		t.finished.connect(func() -> void:
+			if not is_instance_valid(label_ref):
+				return
+			if label_ref.has_meta(_AP_FLASH_META):
+				label_ref.remove_meta(_AP_FLASH_META)
+			if party_ap_pulse_active(label_ref):
+				return
+			# Resume only when the label is still a maxed, living readout (gold cap color is the tell).
+			# The next update_character_status will also sync; this covers the gap until then.
+			if label_ref is Control and _label_wants_full_bank_pulse(label_ref):
+				_start_party_ap_pulse(label_ref)
+		)
+
+
+func _label_wants_full_bank_pulse(ap_label: Control) -> bool:
+	if _reduce_party_ap_flashes():
+		return false
+	# The value text itself carries the current AP; parse the cap rather than store a shadow copy.
+	var raw: String = str(ap_label.get("text"))
+	return raw.contains("AP: +%d" % BattleManager.FULL_BANK_AP) or raw.contains("AP: +%d" % Combatant.AP_CEILING)
 
 
 func log_message(message: String) -> void:
