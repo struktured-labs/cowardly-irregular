@@ -2,14 +2,16 @@ class_name CompanionData
 extends RefCounted
 ## Single source of truth for the field companion's identity.
 ## PLACEHOLDER NAME: struktured has not ruled on the name yet
-## (alts: "Sir Wyrmsworth", "Grandscale"). Change DISPLAY_NAME / FULL_TITLE
+## (was "Cinderhorn"; alts "Sir Wyrmsworth", "Grandscale"). Change DISPLAY_NAME / FULL_TITLE
 ## here only; every UI string and line pool reads these constants
 ## (authored text uses the {name} token, see format_line()).
 
 ## Stable id: rules, saves and sprites key off this, never the display name.
 const ID := "grut_2"
-const DISPLAY_NAME := "Cinderhorn"
-const FULL_TITLE := "Cinderhorn the Unquenchable, Last Ember of the Sky Lords"
+const DISPLAY_NAME := "Grand Duke Giblet"
+## Short form for menus ("Ask Giblet") and casual lines ({short}).
+const SHORT_NAME := "Giblet"
+const FULL_TITLE := "Grand Duke Giblet, Last Ember of the Sky Lords"
 const REAL_NAME := "Grut (2)"
 const PRONOUN_SUBJECT := "he"
 
@@ -24,8 +26,8 @@ const PORTRAIT := "res://assets/portraits/grut_2.png"
 const LINES_PATH := "res://data/companion_lines.json"
 
 static func ask_label() -> String:
-	return "Ask %s" % DISPLAY_NAME
+	return "Ask %s" % SHORT_NAME
 
 ## Replace {name}/{full_title}/{real_name} tokens in authored text.
 static func format_line(text: String) -> String:
-	return text.replace("{name}", DISPLAY_NAME).replace("{full_title}", FULL_TITLE).replace("{real_name}", REAL_NAME)
+	return text.replace("{short}", SHORT_NAME).replace("{name}", DISPLAY_NAME).replace("{full_title}", FULL_TITLE).replace("{real_name}", REAL_NAME)
