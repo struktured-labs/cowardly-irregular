@@ -99,7 +99,7 @@ func test_a_named_place_is_remembered_once_its_ground_is_seen() -> void:
 	WorldAtlas.reveal(W, Vector2i(10, 10), tr, 32)
 	var p := WorldAtlas.places(W)
 	assert_eq(p.get("maple_heights_entrance"), Vector2i(12, 10), "a named place in sight is remembered at its tile")
-	assert_false(p.has("brasston_entrance"), "a place in the fog is not")
+	assert_false(p.has("brasston_entrance"), "a place in the fog is not shown")
 	assert_false(p.has("entrance"), "an unnamed arrival point is never a place")
 
 
@@ -218,3 +218,32 @@ func test_the_map_screen_follows_text_size() -> void:
 		assert_true(frame.position.y + frame.size.y <= footer.position.y + 0.5, "@%s and above the footer" % s)
 	for i in range(1, sizes.size()):
 		assert_gt(sizes[i], sizes[i - 1], "a place name grows at every Text Size step: %s" % [sizes])
+
+
+## cowir-adhoc 29706: at fit zoom a world is a few px per tile, so names of nearby places printed over each other.
+func test_place_names_never_print_over_each_other_or_off_the_map() -> void:
+	GameState.current_world = W
+	var keys := ["maple_heights_entrance", "brasston_entrance", "station", "rail_yard", "rivet_row_entrance", "from_industrial"]
+	var tr := {}
+	for i in keys.size():
+		tr[keys[i]] = Vector2((10 + i % 3) * 32 + 16, (10 + i / 3) * 32 + 16)  ## six places inside three tiles
+	tr["vertex_entrance"] = Vector2(1 * 32 + 16, 1 * 32 + 16)  ## and one in the corner, against the frame edge
+	WorldAtlas.reveal(W, Vector2i(10, 10), tr, 32)
+	WorldAtlas.reveal(W, Vector2i(2, 2), tr, 32)
+	for s in [1.0, 2.0]:
+		GameState.set_text_size_scale(s)
+		for z in [0, 2]:
+			var m := _menu()
+			m.open_map(W)
+			var view := _view(m)
+			view.set_zoom(z)
+			var frame := view.get_node("Frame") as Control
+			var shown: Array = []
+			for c in view.get_node("Frame/Markers").get_children():
+				if c is Label and c.visible:
+					shown.append([c.name, Rect2(c.position, c.get_combined_minimum_size())])
+			assert_gt(shown.size(), 0, "CONTROL @%s zoom %d: some names are shown" % [s, z])
+			for i in shown.size():
+				assert_true(Rect2(Vector2.ZERO, frame.size).encloses(shown[i][1]), "@%s zoom %d %s is inside the map" % [s, z, shown[i][0]])
+				for j in range(i + 1, shown.size()):
+					assert_false((shown[i][1] as Rect2).intersects(shown[j][1]), "@%s zoom %d %s and %s do not overlap" % [s, z, shown[i][0], shown[j][0]])

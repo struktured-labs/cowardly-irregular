@@ -217,23 +217,53 @@ func _layout() -> void:
 	_map.position = tile_to_frame(Vector2.ZERO)
 	_map.size = size * s
 	var dot_px := clampf(s * 1.5, 6.0, 14.0)
+	var taken: Array[Rect2] = []
 	for c in _markers.get_children():
-		if not c.has_meta("tile"):
-			continue
-		var t: Vector2i = c.get_meta("tile")
-		var centre := tile_to_frame(Vector2(t) + Vector2(0.5, 0.5))
-		if c is ColorRect:
+		if c is ColorRect and c.has_meta("tile"):
+			var t: Vector2i = c.get_meta("tile")
 			c.size = Vector2(dot_px, dot_px)
-			c.position = centre - c.size / 2.0
-		elif c is Label:
-			var ms: Vector2 = (c as Label).get_combined_minimum_size()
-			c.size = ms
-			c.position = Vector2(centre.x - ms.x / 2.0, centre.y + dot_px / 2.0 + 1.0)
+			c.position = tile_to_frame(Vector2(t) + Vector2(0.5, 0.5)) - c.size / 2.0
+			taken.append(Rect2(c.position, c.size))
 	var at := party_tile()
+	_labels.sort_custom(func(a: Label, b: Label) -> bool:
+		return _dist(a, at) < _dist(b, at) or (_dist(a, at) == _dist(b, at) and a.name < b.name))
+	var bounds := Rect2(Vector2.ZERO, _frame.size)
+	for lbl in _labels:
+		_place_name(lbl, dot_px, bounds, taken)
 	_you.visible = at.x >= 0
 	if _you.visible:
 		_you.size = Vector2(dot_px + 2.0, dot_px + 2.0)
 		_you.position = tile_to_frame(Vector2(at) + Vector2(0.5, 0.5)) - _you.size / 2.0
+
+
+func _dist(lbl: Label, at: Vector2i) -> float:
+	return Vector2(lbl.get_meta("tile")).distance_squared_to(Vector2(at))
+
+
+## Below, above, right, then left of its dot: the first spot inside the frame touching no other name or marker.
+## A name with no such spot is hidden at this zoom (nearest the party placed first); zooming in spreads them out.
+func _place_name(lbl: Label, dot_px: float, bounds: Rect2, taken: Array[Rect2]) -> void:
+	var ms := lbl.get_combined_minimum_size()
+	lbl.size = ms
+	var centre := tile_to_frame(Vector2(lbl.get_meta("tile")) + Vector2(0.5, 0.5))
+	var gap := dot_px / 2.0 + 1.0
+	var own := Rect2(centre - Vector2(dot_px, dot_px) / 2.0, Vector2(dot_px, dot_px))
+	for spot in [Vector2(centre.x - ms.x / 2.0, centre.y + gap), Vector2(centre.x - ms.x / 2.0, centre.y - gap - ms.y),
+			Vector2(centre.x + gap, centre.y - ms.y / 2.0), Vector2(centre.x - gap - ms.x, centre.y - ms.y / 2.0)]:
+		var r := Rect2(spot, ms)
+		if not bounds.encloses(r):
+			continue
+		var clear := true
+		for o in taken:
+			if o != own and r.intersects(o):
+				clear = false
+				break
+		if clear:
+			lbl.position = spot
+			lbl.visible = true
+			taken.append(r)
+			return
+	lbl.visible = false
 
 
 func footer_text() -> String:

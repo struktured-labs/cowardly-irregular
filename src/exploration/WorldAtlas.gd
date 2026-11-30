@@ -97,17 +97,15 @@ static func reveal(world: int, tile: Vector2i, transitions: Dictionary, tile_siz
 				chunks.append(idx)
 	var places: Dictionary = e["places"]
 	for key in transitions:
-		if places.has(key) or OverworldMinimap.SHORT_NAMES.get(key, "") == "":
+		if places.has(key) or OverworldMinimap.SHORT_NAMES.get(key, "") == "" or key == "castle_harmonia_entrance":
 			continue
 		var pos: Vector2 = transitions[key]
-		if pos == Vector2.ZERO:
-			continue
-		var t := Vector2i(floori(pos.x / tile_size), floori(pos.y / tile_size))
-		if chunks.has(chunk_of(world, t)):
-			places[key] = [t.x, t.y]
+		if pos != Vector2.ZERO:
+			places[key] = [floori(pos.x / tile_size), floori(pos.y / tile_size)]
 
 
-## Named places seen in `world`: {spawn key: Vector2i tile}.
+## Named places SEEN in `world`: {spawn key: Vector2i tile}. Every site of a visited world is stored; the fog decides
+## which are shown, so a world finished on an old save names its places the first time the party passes through it.
 static func places(world: int) -> Dictionary:
 	var out := {}
 	var e = GameState.world_atlas.get(str(world))
@@ -116,7 +114,9 @@ static func places(world: int) -> Dictionary:
 	for key in e["places"]:
 		var v = e["places"][key]
 		if v is Array and v.size() == 2:
-			out[str(key)] = Vector2i(int(v[0]), int(v[1]))
+			var t := Vector2i(int(v[0]), int(v[1]))
+			if is_tile_known(world, t):
+				out[str(key)] = t
 	return out
 
 
