@@ -5479,6 +5479,15 @@ func _on_action_executing(combatant: Combatant, action: Dictionary) -> void:
 	# combatant without one, and losing a turn is exactly as audible either way.
 	_cue_if_turn_skipped(action)
 
+	# Cheese It! announces like a signature card so the funny name is on screen, not only in the log.
+	if str(action.get("type", "")) == "ability":
+		var cheese_ability: Dictionary = JobSystem.get_ability(str(action.get("ability_id", ""))) if JobSystem else {}
+		if bool(cheese_ability.get("covers_caster", false)):
+			_show_signature_card({
+				"title": str(cheese_ability.get("name", "Cheese It!")),
+				"subtitle": "A wall of rats scrambles into place!",
+			}, cheese_ability, 0.7)
+
 	# Get combatant's animator and sprite
 	var animator = _get_combatant_animator(combatant)
 	var attacker_sprite = _get_combatant_sprite(combatant)
@@ -9039,6 +9048,12 @@ func _on_monster_summoned(monster_type: String, summoner: Combatant) -> void:
 	enemy.initialize(stats)
 	add_child(enemy)
 	enemy.set_meta("monster_type", monster_type)
+	var summon_flags: Dictionary = BattleManager.take_pending_summon_flags()
+	if bool(summon_flags.get("cheese_wall", false)):
+		enemy.set_meta("cheese_wall", true)
+		var wall_for = summon_flags.get("cheese_wall_for", summoner)
+		enemy.set_meta("cheese_wall_for", wall_for)
+		enemy.set_meta("cheese_wall_index", int(summon_flags.get("cheese_wall_index", 0)))
 
 	# Add weaknesses/resistances
 	for weakness in monster_data.get("weaknesses", []):
@@ -9087,14 +9102,18 @@ func _present_summoned_enemy(enemy: Combatant, monster_type: String, new_idx: in
 	var summon_depth_scale: float = 1.0 - float(new_idx) * 0.05
 	var final_scale: float = summon_depth_scale * size_bump
 
-	# Position near the summoner or in an available slot
+	# Position near the summoner or in an available slot.
+	# Cheese It! wall rats stand between the party and the Rat King, not in leftover 3-slot gaps.
 	var base_pos = Vector2(200, 300)
-	var free_slot: int = _freest_enemy_slot()
-	if free_slot >= 0:
-		sprite.position = enemy_positions[free_slot].global_position
+	if bool(enemy.get_meta("cheese_wall", false)):
+		sprite.position = _cheese_wall_slot_position(enemy)
 	else:
-		# Calculate position based on existing enemies
-		sprite.position = base_pos + Vector2(new_idx * 80, (new_idx % 2) * 50)
+		var free_slot: int = _freest_enemy_slot()
+		if free_slot >= 0:
+			sprite.position = enemy_positions[free_slot].global_position
+		else:
+			# Calculate position based on existing enemies
+			sprite.position = base_pos + Vector2(new_idx * 80, (new_idx % 2) * 50)
 
 	sprite.play("idle")
 	## Built at its FINAL scale: the name, HP bar and status icons below each undo the sprite's scale AT
@@ -9127,6 +9146,9 @@ func _present_summoned_enemy(enemy: Combatant, monster_type: String, new_idx: in
 	# Spawn animation - pop in with flash (overshoot and settle at the computed size, not 1.0)
 	sprite.scale = Vector2(0.01, 0.01)  # Start nearly invisible (not ZERO to avoid tween issues)
 	var tween = create_tween()
+	if bool(enemy.get_meta("cheese_wall", false)):
+		# Stagger the four rats so they scramble into a wall, not a single pop.
+		tween.tween_interval(0.08 * float(int(enemy.get_meta("cheese_wall_index", 0))))
 	tween.tween_property(sprite, "scale", Vector2(final_scale * 1.3, final_scale * 1.3), 0.15)
 	tween.tween_property(sprite, "scale", Vector2(final_scale, final_scale), 0.1)
 	# Guarantee final scale in case tween is interrupted
@@ -9831,6 +9853,21 @@ static func formation_slot(i: int, count: int) -> int:
 	if count == 2:
 		return 0 if i == 0 else 2
 	return i
+
+
+## A Cheese It! rat stands in a vertical wall to the party's side of its summoner (positive X).
+func _cheese_wall_slot_position(enemy: Combatant) -> Vector2:
+	var idx: int = clampi(int(enemy.get_meta("cheese_wall_index", 0)), 0, 3)
+	var owner = enemy.get_meta("cheese_wall_for", null)
+	var home := Vector2(360, 360)
+	if owner is Combatant:
+		var owner_sprite: Node2D = _get_combatant_sprite(owner)
+		if owner_sprite != null and is_instance_valid(owner_sprite):
+			home = owner_sprite.get_meta("home_position", owner_sprite.position)
+	# The Rat King is a large sheet; 110px from his origin still sat on his body.
+	# Stand clearly in the grass between him and the party (positive X).
+	var offsets: Array[float] = [-90.0, -30.0, 30.0, 90.0]
+	return Vector2(home.x + 200.0, home.y + offsets[idx])
 
 
 ## The marker farthest from every enemy already standing, for a mid-battle summon; -1 when all are crowded.

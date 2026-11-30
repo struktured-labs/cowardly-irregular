@@ -2874,6 +2874,16 @@ func _process_ai_selection(combatant: Combatant) -> void:
 		_process_grid_autobattle(combatant)
 		return
 
+	# Cheese It! takes the turn whenever the wall is gone and there is room, including the opening,
+	# so the first-boss gimmick actually appears (a random advance or filler summon would skip it).
+	if not is_player_controlled:
+		var cheese_action: Dictionary = _maybe_cheese_it_action(combatant)
+		if not cheese_action.is_empty():
+			_queue_action(cheese_action)
+			print("%s (AI) uses %s" % [combatant.combatant_name, cheese_action.get("ability_id", "cheese_it")])
+			_end_selection_turn()
+			return
+
 	# AI can advance with a small random chance to pressure the party.
 	# NOTE: Enemies do NOT defer. Deferring caused stall bugs (battles frozen
 	# when all party members deferred and enemies also randomly deferred).
@@ -3051,6 +3061,14 @@ func _make_ai_decision(combatant: Combatant, alive_allies: Array, alive_enemies:
 	var clocked_sig := str(_cadence_config(combatant).get("signature", ""))
 	if clocked_sig != "":
 		available_abilities = available_abilities.filter(func(a): return str(a.get("id", "")) != clocked_sig)
+
+	var cheese_action: Dictionary = _maybe_cheese_it_action(combatant, available_abilities)
+	if not cheese_action.is_empty():
+		return cheese_action
+	## Don't waste a utility roll on Cheese It! while its wall is already standing.
+	available_abilities = available_abilities.filter(
+		func(a): return not (bool(a.get("covers_caster", false)) and _living_cover_count(combatant) > 0)
+	)
 
 	# Masterite bosses use specialized AI
 	if combatant.has_meta("masterite") and combatant.get_meta("masterite"):
@@ -3799,6 +3817,8 @@ func _make_masterite_decision(combatant: Combatant, alive_allies: Array, alive_e
 
 func _choose_target(attacker: Combatant, targets: Array, ability: Dictionary = {}) -> Combatant:
 	"""Choose best target for attack/ability"""
+	var side: Array = enemy_party if attacker in player_party else player_party
+	targets = DamageRules.legal_hostile_targets(targets, side)
 	if targets.size() == 0:
 		return null
 
@@ -4796,15 +4816,83 @@ func _alive_enemy_count() -> int:
 	return enemy_party.filter(func(e): return e != null and is_instance_valid(e) and e.is_alive).size()
 
 
+## Flags BattleScene (and tests) consume when monster_summoned fires. Cheese It! tags its
+## four rats as a cover wall without changing the signal signature.
+var pending_summon_flags: Dictionary = {}
+
+
+func take_pending_summon_flags() -> Dictionary:
+	var flags: Dictionary = pending_summon_flags.duplicate()
+	if bool(pending_summon_flags.get("cheese_wall", false)):
+		pending_summon_flags["cheese_wall_index"] = int(pending_summon_flags.get("cheese_wall_index", 0)) + 1
+	return flags
+
+
+## Living Cheese It! wall minions that are covering this caster.
+func _living_cover_count(owner: Combatant) -> int:
+	if owner == null:
+		return 0
+	var n: int = 0
+	for e in enemy_party:
+		if e == null or not is_instance_valid(e) or not e.is_alive:
+			continue
+		if bool(e.get_meta("cheese_wall", false)) and e.get_meta("cheese_wall_for", null) == owner:
+			n += 1
+	return n
+
+
+## Cheese It! when the wall is down and there is room: first action of the fight, and again
+## only after every wall minion is gone. Never tops up a partial wall (that would stall a clear).
+func _maybe_cheese_it_action(combatant: Combatant, abilities: Array = []) -> Dictionary:
+	var ability: Dictionary = {}
+	if not abilities.is_empty():
+		for a in abilities:
+			if a is Dictionary and bool(a.get("covers_caster", false)) and str(a.get("summon_id", "")) != "":
+				ability = a
+				break
+	elif combatant != null and combatant.job and combatant.job.has("abilities"):
+		for ability_id in combatant.job["abilities"]:
+			var row: Dictionary = JobSystem.get_ability(str(ability_id)) if JobSystem else {}
+			if bool(row.get("covers_caster", false)) and str(row.get("summon_id", "")) != "":
+				if combatant.current_mp >= JobSystem.get_ability_mp_cost(combatant, str(ability_id)):
+					ability = row
+				break
+	if ability.is_empty() or combatant == null:
+		return {}
+	if _living_cover_count(combatant) > 0:
+		return {}
+	if _alive_enemy_count() >= MAX_FIELD_ENEMIES:
+		return {}
+	return {
+		"type": "ability",
+		"combatant": combatant,
+		"ability_id": str(ability.get("id", "cheese_it")),
+		"targets": [combatant],
+		"speed": _compute_action_speed(combatant, "ability", ability)
+	}
+
+
 ## Spawns the allies an ability authors, honouring summon_count and the shared field ceiling.
 func _execute_ally_summon(caster: Combatant, ability: Dictionary) -> void:
 	var summon_id: String = str(ability.get("summon_id", ""))
 	if caster == null or summon_id == "":
 		return
+	## A wall already standing is not refreshed or stacked. Clearing it is the only way it comes back.
+	if bool(ability.get("covers_caster", false)) and _living_cover_count(caster) > 0:
+		battle_log_message.emit("[color=gray]%s calls Cheese It!, but the wall already stands.[/color]" % caster.combatant_name)
+		pending_summon_flags = {}
+		return
 	var flavour: String = str(ability.get("summon_message", ""))
 	if flavour != "":
 		battle_log_message.emit("[color=purple]%s[/color]" % flavour)
 	var wanted: int = maxi(1, int(ability.get("summon_count", 1)))
+	pending_summon_flags = {}
+	if bool(ability.get("covers_caster", false)):
+		pending_summon_flags = {
+			"cheese_wall": true,
+			"cheese_wall_for": caster,
+			"cheese_wall_index": 0,
+		}
 	var spawned: int = 0
 	for _i in wanted:
 		## Re-checked per spawn: BattleScene appends to enemy_party inside the signal handler.
@@ -4812,6 +4900,7 @@ func _execute_ally_summon(caster: Combatant, ability: Dictionary) -> void:
 			break
 		_execute_summon(caster, summon_id)
 		spawned += 1
+	pending_summon_flags = {}
 	if spawned == 0:
 		battle_log_message.emit("[color=gray]%s calls out, but there is no room on the field.[/color]" % caster.combatant_name)
 
@@ -4838,7 +4927,10 @@ func _execute_group_action(action: Dictionary) -> void:
 	"""Execute group attack — all participants strike together"""
 	var participants: Array = _without_locked_participants(action.get("participants", []))
 	var group_type: String = action.get("group_type", "all_out_attack")
-	var alive_enemies: Array[Combatant] = enemy_party.filter(func(e): return e.is_alive)
+	var alive_enemies: Array[Combatant] = []
+	for t in DamageRules.legal_hostile_targets(enemy_party.filter(func(e): return e.is_alive), enemy_party):
+		if t is Combatant:
+			alive_enemies.append(t)
 
 	if alive_enemies.is_empty():
 		_execute_next_action()
@@ -5533,12 +5625,15 @@ func _retarget_enemy(attacker: Combatant, original_target) -> Combatant:
 	"""Find a new enemy target if original is dead (auto-retarget like most JRPGs)"""
 	if not is_instance_valid(original_target) or not (original_target is Combatant):
 		original_target = null
-	if original_target and original_target.is_alive:
-		return original_target
-
 	# Determine which party to target
 	var target_party = enemy_party if attacker in player_party else player_party
-	var alive_targets = target_party.filter(func(t): return is_instance_valid(t) and t.is_alive)
+	if original_target and original_target.is_alive and not DamageRules.covered_by_cheese_wall(original_target, target_party):
+		return original_target
+
+	var alive_targets = DamageRules.legal_hostile_targets(
+		target_party.filter(func(t): return is_instance_valid(t) and t.is_alive),
+		target_party
+	)
 
 	if alive_targets.size() == 0:
 		return null
@@ -6121,9 +6216,11 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 	caster.spend_ap(slot_ap)
 
 	action_executing.emit(caster, {"type": "ability", "ability_id": ability_id, "targets": retargeted})
-	var ability_log = "[color=white]%s[/color] uses [color=aqua]%s[/color]!" % [caster.combatant_name, ability["name"]]
+	var ability_name := str(ability.get("name", ""))
+	var bang := "" if ability_name.ends_with("!") or ability_name.ends_with("?") or ability_name.ends_with(".") else "!"
+	var ability_log = "[color=white]%s[/color] uses [color=aqua]%s[/color]%s" % [caster.combatant_name, ability_name, bang]
 	battle_log_message.emit(ability_log)
-	print("%s uses %s!" % [caster.combatant_name, ability["name"]])
+	print("%s uses %s%s" % [caster.combatant_name, ability_name, bang])
 
 	## Tick 406: track last cast so mimic_ability (copy_last_ability)
 	## can replay. Skip when the ability IS mimic_ability so a mimic
@@ -8843,6 +8940,23 @@ func _execute_item(user: Combatant, item_id: String, targets: Array) -> void:
 				var new_target = _retarget_ally(user, t, false)
 				if new_target:
 					retargeted.append(new_target)
+
+	# Cheese It! wall: an all-enemy item can hit the minions, but not the covered Rat King.
+	if targets_enemies and not retargeted.is_empty():
+		var side: Array = enemy_party if user in player_party else player_party
+		if item_target_type == ItemSystem.TargetType.ALL_ENEMIES:
+			var expanded: Array = DamageRules.legal_hostile_targets(side, side)
+			if not expanded.is_empty():
+				retargeted.clear()
+				for body in expanded:
+					if body is Combatant:
+						retargeted.append(body)
+		else:
+			var legal_items: Array = DamageRules.legal_hostile_targets(retargeted, side)
+			retargeted.clear()
+			for body in legal_items:
+				if body is Combatant:
+					retargeted.append(body)
 
 	# An empty list used to miss this check, so use_item still printed and the bag still lost the item. Escape does not need a body.
 	if retargeted.is_empty() and not wants_escape:
