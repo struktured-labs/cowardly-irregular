@@ -114,6 +114,16 @@ walk** in your battle-sprite style — 48×48 cells, 4×4 grid, rows = down/left
 walk with whole-body motion (bob, arm swing, armor/hair follow-through), feet on the bottom row;
 an idle breathing loop is a bonus. Then the other four heroes in the same format.
 
+## 10. Castle Harmonia skyline — stand-in today
+
+The distant castle the party sees from Harmonia after the first cave
+(`assets/sprites/vista/castle_harmonia_vista.png`, 300×200 at 1:1, transparent,
+plus a white window mask for night glow). Today it is a STAND-IN: a gpt-image-2 pass
+quantized to the village palette (tools/gen_castle_vista_gptimage.py), with a
+hand-pixel procedural fallback (`castle_harmonia_vista_hand.png`,
+tools/gen_castle_vista.py), both added 2026-11-30 after Carmelo called the old
+one "a joke". Your own castle at the same size would replace it outright.
+
 ---
 *Anything here can be reordered by whatever you're excited to draw — priority
 is our read of impact, not a schedule. — Carmelo & the sprite pipeline*
