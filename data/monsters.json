@@ -1526,6 +1526,7 @@
   },
   "rogue_automaton": {
     "id": "rogue_automaton",
+    "music_track": "battle_automaton",
     "name": "Rogue Automaton",
     "description": "A malfunctioning machine that speaks in error codes. Its attacks glitch reality. Miniboss.",
     "level": 12,
@@ -2558,6 +2559,7 @@
   },
   "clockwork_sentinel": {
     "id": "clockwork_sentinel",
+    "music_track": "battle_automaton",
     "name": "Clockwork Sentinel",
     "description": "A brass-plated mechanical guard that patrols the steampunk district. Its gears grind ominously as it raises a riveted shield.",
     "level": 31,
@@ -2686,6 +2688,7 @@
   },
   "cog_swarm": {
     "id": "cog_swarm",
+    "music_track": "battle_automaton",
     "name": "Cog Swarm",
     "description": "A whirling cloud of loose gears, springs, and razor-edged cogs that escaped the factory floor. They move as one, shredding anything in their path with a thousand tiny cuts.",
     "level": 31,
@@ -2773,6 +2776,7 @@
   },
   "assembly_line_automaton": {
     "id": "assembly_line_automaton",
+    "music_track": "battle_automaton",
     "name": "Assembly Line Automaton",
     "description": "A malfunctioning factory robot that keeps performing its task even in combat. Repetitive but relentless.",
     "level": 38,
