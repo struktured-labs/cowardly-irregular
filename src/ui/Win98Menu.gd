@@ -1269,6 +1269,7 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 	button.position = Vector2(0, 0)
 	button.size = Vector2(content_width, row_h)
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
+	button.focus_mode = Control.FOCUS_NONE  # a click must not take focus from the menu itself (MenuMouseHelper's rule)
 	button.pressed.connect(_on_item_pressed.bind(index))
 	button.mouse_entered.connect(_on_item_hover.bind(index))
 	row.add_child(button)
