@@ -125,7 +125,7 @@ tools/gen_castle_vista.py), both added 2026-11-30 after Carmelo called the old
 one "a joke". Your own castle at the same size would replace it outright.
 
 
-## Inn night — painted plates are STAND-IN (added 2026-11-30)
+## 11. Inn night — painted plates are STAND-IN (added 2026-11-30)
 
 struktured on the inn rest scene: "its the right idea but gpt2image needs a pass on it". The night
 is now three painted plates (`assets/inn_night/inn_night_sky.png`, `inn_night_sky_dark.png`,
