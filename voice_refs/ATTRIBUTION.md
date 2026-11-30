@@ -60,6 +60,8 @@ of Edinburgh, 2019), licensed **CC BY 4.0**: https://doi.org/10.7488/ds/2645
 | the_margin.wav | The Margin | LibriTTS-R 672 | the shared 10-17 s LibriTTS-R reference, pitch +1 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
 | forgotten_variable.wav | Forgotten Variable | LibriTTS-R 4446 | the shared 10-17 s LibriTTS-R reference, pitch +1 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
 | empty_set.wav | Empty Set | LibriTTS-R 1188 | the shared 10-17 s LibriTTS-R reference, pitch -2 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| shadow_knight.wav | Shadow Knight | LibriTTS-R 7021 | the shared 10-17 s LibriTTS-R reference, pitch -2 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| cursed_armor.wav | Cursed Armor | LibriTTS-R 4077 | the shared 10-17 s LibriTTS-R reference, pitch -3 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
 
 No ElevenLabs output is used as a reference anywhere: its Prohibited Use Policy bars using Output
 "as input for any machine learning". The ElevenLabs-rendered clips are kept as audio only.
