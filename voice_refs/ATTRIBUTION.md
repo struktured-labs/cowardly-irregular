@@ -28,6 +28,30 @@ of Edinburgh, 2019), licensed **CC BY 4.0**: https://doi.org/10.7488/ds/2645
 | lockward.wav | The Lockward (duel miniboss) | VCTK p276 (Oxford) | 12 s of sentences 10-24 concatenated, pitch -2 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
 | prismatic_construct.wav | The Prismatic Construct (duel miniboss) | VCTK p257 (Southern England) | 12 s of sentences 10-24 concatenated, no pitch shift, 24 kHz mono, -20 LUFS |
 | courtier.wav | The Sneering Courtier (duel miniboss) | VCTK p258 (Southern England) | 12 s of sentences 10-24 concatenated, pitch +2 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| masterite_warden_medieval.wav | Warden of the Old Guard (Masterite) | LibriTTS-R 7729 | the shared 10-17 s LibriTTS-R reference, no pitch shift, 24 kHz mono, -20 LUFS |
+| masterite_tempo_medieval.wav | Tempo of the Hunt (Masterite) | LibriTTS-R 5683 | the shared 10-17 s LibriTTS-R reference, no pitch shift, 24 kHz mono, -20 LUFS |
+| masterite_arbiter_medieval.wav | Arbiter of Steel (Masterite) | LibriTTS-R 1089 | the shared 10-17 s LibriTTS-R reference, no pitch shift, 24 kHz mono, -20 LUFS |
+| masterite_curator_medieval.wav | Curator of the Flame (Masterite) | LibriTTS-R 2961 | the shared 10-17 s LibriTTS-R reference, no pitch shift, 24 kHz mono, -20 LUFS |
+| masterite_warden_suburban.wav | Warden of Routine (Masterite) | LibriTTS-R 7729 | the shared 10-17 s LibriTTS-R reference, pitch +1 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| masterite_tempo_suburban.wav | Tempo of the Rush Hour (Masterite) | LibriTTS-R 5683 | the shared 10-17 s LibriTTS-R reference, pitch +1 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| masterite_arbiter_suburban.wav | Arbiter of the Grade (Masterite) | LibriTTS-R 1089 | the shared 10-17 s LibriTTS-R reference, pitch +1 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| masterite_curator_suburban.wav | Curator of the Budget (Masterite) | LibriTTS-R 2961 | the shared 10-17 s LibriTTS-R reference, pitch +1 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| masterite_warden_steampunk.wav | The Standing Order (Masterite) | LibriTTS-R 7729 | the shared 10-17 s LibriTTS-R reference, pitch -1 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| masterite_tempo_steampunk.wav | The Grand Schedule (Masterite) | LibriTTS-R 5683 | the shared 10-17 s LibriTTS-R reference, pitch -1 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| masterite_arbiter_steampunk.wav | The Tolerance Limit (Masterite) | LibriTTS-R 1089 | the shared 10-17 s LibriTTS-R reference, pitch -1 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| masterite_curator_steampunk.wav | The Requisition (Masterite) | LibriTTS-R 2961 | the shared 10-17 s LibriTTS-R reference, pitch -1 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| masterite_warden_industrial.wav | Warden of the Assembly Line (Masterite) | LibriTTS-R 7729 | the shared 10-17 s LibriTTS-R reference, pitch -2 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| masterite_tempo_industrial.wav | Tempo of the Shift (Masterite) | LibriTTS-R 5683 | the shared 10-17 s LibriTTS-R reference, pitch -2 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| masterite_arbiter_industrial.wav | Arbiter of Efficiency (Masterite) | LibriTTS-R 1089 | the shared 10-17 s LibriTTS-R reference, pitch -2 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| masterite_curator_industrial.wav | Curator of the Pipeline (Masterite) | LibriTTS-R 2961 | the shared 10-17 s LibriTTS-R reference, pitch -2 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| masterite_warden_futuristic.wav | Warden of the Firewall (Masterite) | LibriTTS-R 7729 | the shared 10-17 s LibriTTS-R reference, pitch +2 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| masterite_tempo_futuristic.wav | Tempo of the Clock Cycle (Masterite) | LibriTTS-R 5683 | the shared 10-17 s LibriTTS-R reference, pitch +2 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| masterite_arbiter_futuristic.wav | Arbiter of the Benchmark (Masterite) | LibriTTS-R 1089 | the shared 10-17 s LibriTTS-R reference, pitch +2 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| masterite_curator_futuristic.wav | Curator of the Memory Pool (Masterite) | LibriTTS-R 2961 | the shared 10-17 s LibriTTS-R reference, pitch +2 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| masterite_warden_abstract.wav | Warden of Form (Masterite) | LibriTTS-R 7729 | the shared 10-17 s LibriTTS-R reference, pitch -1 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| masterite_tempo_abstract.wav | Tempo of Sequence (Masterite) | LibriTTS-R 5683 | the shared 10-17 s LibriTTS-R reference, pitch -1 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| masterite_arbiter_abstract.wav | Arbiter of Function (Masterite) | LibriTTS-R 1089 | the shared 10-17 s LibriTTS-R reference, pitch -1 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| masterite_curator_abstract.wav | Curator of Entropy (Masterite) | LibriTTS-R 2961 | the shared 10-17 s LibriTTS-R reference, pitch -1 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
 
 No ElevenLabs output is used as a reference anywhere: its Prohibited Use Policy bars using Output
 "as input for any machine learning". The ElevenLabs-rendered clips are kept as audio only.
