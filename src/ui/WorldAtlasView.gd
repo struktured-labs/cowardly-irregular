@@ -1,0 +1,303 @@
+extends Control
+class_name WorldAtlasView
+
+## The World Map proper: the current world's overworld drawn from its own map image, fogged where the party has not
+## walked, with the places it has seen and where it stands. Opened from WorldMapMenu's card; Cancel closes it.
+
+signal closed()
+
+const FOG := Color(0.05, 0.05, 0.09)
+const FOG_EDGE := Color(0.10, 0.10, 0.16)
+const BG := Color(0.03, 0.03, 0.06, 0.97)
+const TITLE_COLOR := Color(0.7, 0.85, 1.0)
+const DIM := Color(0.55, 0.6, 0.75)
+const YOU_COLOR := Color(1.0, 1.0, 1.0)
+const ZOOMS := [1.0, 2.0, 4.0]  ## multiples of the fit-to-screen scale
+const PAN_STEP := 6  ## tiles per pan press at fit zoom; divided by the zoom
+
+var world: int = 1
+var _zoom_i: int = 0
+var _center := Vector2.ZERO  ## the tile shown at the middle of the frame
+var _fit := 1.0
+var _frame: Control  ## clips the map
+var _map: TextureRect
+var _markers: Control
+var _you: ColorRect
+var _footer: Label
+var _blink := 0.0
+var _places: Dictionary = {}
+var _labels: Array[Label] = []
+
+
+func setup(world_id: int) -> void:
+	world = world_id
+
+
+func _ready() -> void:
+	set_anchors_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_STOP
+	_build()
+	MenuMouseHelper.add_right_click_cancel(self, _close)
+
+
+## The map image as the player is allowed to see it: terrain where explored, fog elsewhere, landmark pixels painted over.
+static func render_image(world_id: int) -> Image:
+	var rows: Array = WorldAtlas.rows(world_id)
+	var size := WorldAtlas.map_size(world_id)
+	if size == Vector2i.ZERO:
+		return null
+	var pal_world: String = WorldAtlas.WORLDS[world_id][1]
+	var landmark := {}
+	for ch in MapImageLoader.landmark_chars(pal_world):
+		landmark[str(ch)] = true
+	var cache := {}
+	var img := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
+	for y in size.y:
+		var row: String = rows[y]
+		for x in size.x:
+			if not WorldAtlas.is_tile_known(world_id, Vector2i(x, y)):
+				img.set_pixel(x, y, FOG_EDGE if ((x + y) % 4 == 0) else FOG)
+				continue
+			var ch := row[x]
+			if landmark.has(ch):
+				ch = _ground_beside(rows, x, y, landmark)
+			if not cache.has(ch):
+				var rgb: Array = MapImageLoader.palette_rgb(pal_world, ch)
+				cache[ch] = Color8(rgb[0], rgb[1], rgb[2]) if rgb.size() == 3 else FOG
+			img.set_pixel(x, y, cache[ch])
+	return img
+
+
+## The terrain a single-pixel landmark stands on, so the marker is drawn over ground rather than a stray colour.
+static func _ground_beside(rows: Array, x: int, y: int, landmark: Dictionary) -> String:
+	for d in [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1)]:
+		var yy: int = y + d.y
+		var xx: int = x + d.x
+		if yy >= 0 and yy < rows.size() and xx >= 0 and xx < str(rows[yy]).length():
+			var c: String = str(rows[yy])[xx]
+			if not landmark.has(c):
+				return c
+	return "."
+
+
+func _build() -> void:
+	var vp := get_viewport_rect().size
+	if vp.x <= 0:
+		vp = Vector2(1280, 720)
+	var bg := ColorRect.new()
+	bg.color = BG
+	bg.set_anchors_preset(PRESET_FULL_RECT)
+	bg.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(bg)
+
+	var title := Label.new()
+	title.name = "Title"
+	title.text = "W%d  %s" % [world, WorldMapMenu.world_name(world)]
+	title.add_theme_font_size_override("font_size", 24)
+	TextScale.apply(title)
+	title.add_theme_color_override("font_color", TITLE_COLOR)
+	title.position = Vector2(24, 12)
+	add_child(title)
+
+	_footer = Label.new()
+	_footer.name = "Footer"
+	_footer.text = footer_text()
+	_footer.add_theme_font_size_override("font_size", 13)
+	TextScale.apply(_footer)
+	_footer.add_theme_color_override("font_color", DIM)
+	_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_footer.size = Vector2(vp.x - 48, 0)
+	add_child(_footer)
+	var footer_h := ceilf(_footer.get_combined_minimum_size().y)
+	_footer.position = Vector2(24, vp.y - 12 - footer_h)
+
+	var top := 12.0 + ceilf(title.get_combined_minimum_size().y) + 8.0
+	_frame = Control.new()
+	_frame.name = "Frame"
+	_frame.clip_contents = true
+	_frame.mouse_filter = MOUSE_FILTER_IGNORE
+	_frame.position = Vector2(24, top)
+	_frame.size = Vector2(vp.x - 48, maxf(64.0, _footer.position.y - 8 - top))
+	add_child(_frame)
+
+	var size := WorldAtlas.map_size(world)
+	_map = TextureRect.new()
+	_map.name = "Terrain"
+	_map.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_map.stretch_mode = TextureRect.STRETCH_SCALE
+	_map.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_map.mouse_filter = MOUSE_FILTER_IGNORE
+	var img := render_image(world)
+	if img != null:
+		_map.texture = ImageTexture.create_from_image(img)
+	_frame.add_child(_map)
+	_markers = Control.new()
+	_markers.name = "Markers"
+	_markers.mouse_filter = MOUSE_FILTER_IGNORE
+	_frame.add_child(_markers)
+
+	if size != Vector2i.ZERO:
+		_fit = minf(_frame.size.x / size.x, _frame.size.y / size.y)
+	_places = WorldAtlas.places(world)
+	for key in _places:
+		var color: Color = OverworldMinimap.DOT_COLORS.get(OverworldMinimap._get_dot_type(key), Color(0.8, 0.8, 0.8))
+		var dot := ColorRect.new()
+		dot.name = "Place_" + key
+		dot.color = color
+		dot.size = Vector2(8, 8)
+		dot.set_meta("tile", _places[key])
+		dot.mouse_filter = MOUSE_FILTER_IGNORE
+		_markers.add_child(dot)
+		var lbl := Label.new()
+		lbl.name = "Name_" + key
+		lbl.text = str(OverworldMinimap.SHORT_NAMES.get(key, key))
+		lbl.add_theme_font_size_override("font_size", 12)
+		TextScale.apply(lbl)
+		lbl.add_theme_color_override("font_color", color.lightened(0.45))
+		lbl.add_theme_constant_override("outline_size", 3)
+		lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+		lbl.set_meta("tile", _places[key])
+		lbl.mouse_filter = MOUSE_FILTER_IGNORE
+		_markers.add_child(lbl)
+		_labels.append(lbl)
+	_you = ColorRect.new()
+	_you.name = "YouAreHere"
+	_you.color = YOU_COLOR
+	_you.size = Vector2(10, 10)
+	_you.mouse_filter = MOUSE_FILTER_IGNORE
+	_markers.add_child(_you)
+
+	var at := party_tile()
+	_center = Vector2(size) / 2.0
+	if at.x >= 0 and _zoom_i > 0:
+		_center = Vector2(at) + Vector2(0.5, 0.5)
+	_layout()
+
+
+## Where the party is on this world's map: the live overworld if it is this world, else where it last stood.
+func party_tile() -> Vector2i:
+	var gl = get_tree().root.get_node_or_null("GameLoop") if is_inside_tree() else null
+	var scene = gl.get("_exploration_scene") if gl != null and "_exploration_scene" in gl else null
+	if scene != null and is_instance_valid(scene) and int(GameState.current_world) == world and "player" in scene \
+			and scene.get("player") is Node2D and "TILE_SIZE" in scene and "MAP_WORLD" in scene:
+		var p: Vector2 = (scene.get("player") as Node2D).position
+		var ts: int = int(scene.get("TILE_SIZE"))
+		return Vector2i(floori(p.x / ts), floori(p.y / ts))
+	return WorldAtlas.last_tile(world)
+
+
+func scale_px() -> float:
+	return _fit * float(ZOOMS[_zoom_i])
+
+
+func zoom_index() -> int:
+	return _zoom_i
+
+
+func center_tile() -> Vector2:
+	return _center
+
+
+func _clamp_center() -> void:
+	var size := Vector2(WorldAtlas.map_size(world))
+	var half := _frame.size / (2.0 * scale_px())
+	_center.x = size.x / 2.0 if half.x * 2.0 >= size.x else clampf(_center.x, half.x, size.x - half.x)
+	_center.y = size.y / 2.0 if half.y * 2.0 >= size.y else clampf(_center.y, half.y, size.y - half.y)
+
+
+func tile_to_frame(t: Vector2) -> Vector2:
+	return (t - _center) * scale_px() + _frame.size / 2.0
+
+
+func _layout() -> void:
+	_clamp_center()
+	var s := scale_px()
+	var size := Vector2(WorldAtlas.map_size(world))
+	_map.position = tile_to_frame(Vector2.ZERO)
+	_map.size = size * s
+	var dot_px := clampf(s * 1.5, 6.0, 14.0)
+	for c in _markers.get_children():
+		if not c.has_meta("tile"):
+			continue
+		var t: Vector2i = c.get_meta("tile")
+		var centre := tile_to_frame(Vector2(t) + Vector2(0.5, 0.5))
+		if c is ColorRect:
+			c.size = Vector2(dot_px, dot_px)
+			c.position = centre - c.size / 2.0
+		elif c is Label:
+			var ms: Vector2 = (c as Label).get_combined_minimum_size()
+			c.size = ms
+			c.position = Vector2(centre.x - ms.x / 2.0, centre.y + dot_px / 2.0 + 1.0)
+	var at := party_tile()
+	_you.visible = at.x >= 0
+	if _you.visible:
+		_you.size = Vector2(dot_px + 2.0, dot_px + 2.0)
+		_you.position = tile_to_frame(Vector2(at) + Vector2(0.5, 0.5)) - _you.size / 2.0
+
+
+func footer_text() -> String:
+	return "↑↓←→ Pan   %s / %s / Wheel: Zoom   %s / RClick: Close" % [InputProfileManager.hint_for_action("battle_defer"),
+		InputProfileManager.hint_for_action("battle_advance"), InputProfileManager.hint_for_action("ui_cancel")]
+
+
+func set_zoom(i: int) -> void:
+	var at := party_tile()
+	var was := _zoom_i
+	_zoom_i = clampi(i, 0, ZOOMS.size() - 1)
+	if was == 0 and _zoom_i > 0 and at.x >= 0:
+		_center = Vector2(at) + Vector2(0.5, 0.5)
+	_layout()
+
+
+func pan(dir: Vector2) -> void:
+	_center += dir * (PAN_STEP / float(ZOOMS[_zoom_i]))
+	_layout()
+
+
+func _process(delta: float) -> void:
+	_blink += delta
+	if _you:
+		_you.color = YOU_COLOR if fmod(_blink, 0.8) < 0.5 else Color(1.0, 0.85, 0.2)
+
+
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event.is_action_pressed("ui_cancel") and not event.is_echo():
+		_close()
+		get_viewport().set_input_as_handled()
+		return
+	var zoom := 0
+	if event.is_action_pressed("battle_advance") and not event.is_echo():
+		zoom = 1
+	elif event.is_action_pressed("battle_defer") and not event.is_echo():
+		zoom = -1
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			zoom = 1
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			zoom = -1
+	if zoom != 0:
+		var before := _zoom_i
+		set_zoom(_zoom_i + zoom)
+		if SoundManager and _zoom_i != before:
+			SoundManager.play_ui("menu_move")
+		get_viewport().set_input_as_handled()
+		return
+	var dir := Vector2.ZERO
+	match MenuNav.step(event):
+		"ui_up": dir = Vector2.UP
+		"ui_down": dir = Vector2.DOWN
+		"ui_left": dir = Vector2.LEFT
+		"ui_right": dir = Vector2.RIGHT
+	if dir != Vector2.ZERO:
+		pan(dir)
+		get_viewport().set_input_as_handled()
+
+
+func _close() -> void:
+	if SoundManager:
+		SoundManager.play_ui("menu_close")
+	closed.emit()
+	queue_free()

@@ -64,6 +64,7 @@ const DIM_COLOR := Color(0.5, 0.55, 0.7)
 const LOCKED_COLOR := Color(0.3, 0.3, 0.4)
 
 var _selected: int = 0
+var _atlas: Control = null  ## the open WorldAtlasView, which owns input until it closes
 var _world_cards: Array[Control] = []
 var _current_world: int = 1
 ## The Text Size layout factor this menu was last built at (layout_k).
@@ -187,7 +188,7 @@ func _build_ui() -> void:
 	# Footer
 	var footer := Label.new()
 	## Frozen Nintendo letter — see BestiaryMenu; same footer shape, same defect (2026-09-16).
-	footer.text = "↑↓←→ / Wheel: Select   %s / RClick: Close" % InputProfileManager.hint_for_action("ui_cancel")
+	footer.text = "↑↓←→ / Wheel: Select   %s / Click: Open Map   %s / RClick: Close" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
 	footer.position = Vector2(24, vp.y - 32.0 * k)
 	footer.add_theme_font_size_override("font_size", px(13, k))
 	footer.size = Vector2(vp.x - 48, 20.0 * k)
@@ -330,7 +331,12 @@ func _highlight() -> void:
 func _input(event: InputEvent) -> void:
 	# Visibility guard — don't process input when the menu is hidden
 	# (still in scene tree but not shown).
-	if not visible:
+	if not visible or (_atlas != null and is_instance_valid(_atlas)):
+		return
+
+	if event.is_action_pressed("ui_accept") and not event.is_echo():
+		open_map(_selected + 1)
+		get_viewport().set_input_as_handled()
 		return
 
 	if event.is_action_pressed("ui_cancel") and not event.is_echo():
@@ -377,10 +383,23 @@ func _input(event: InputEvent) -> void:
 
 
 func _on_card_clicked() -> void:
-	# Display-only menu — clicking a card just plays a small confirm cue,
-	# doesn't navigate. The user closes via right-click / B / Esc.
+	open_map(_selected + 1)
+
+
+## Opens the map of `world_id` over this list; a world with nothing walked or unlocked yet only clicks.
+func open_map(world_id: int) -> bool:
+	if not _is_world_unlocked(world_id) or not WorldAtlas.has_map(world_id):
+		if SoundManager:
+			SoundManager.play_ui("menu_select")
+		return false
 	if SoundManager:
 		SoundManager.play_ui("menu_select")
+	var view := WorldAtlasView.new()
+	view.setup(world_id)
+	view.closed.connect(func() -> void: _atlas = null)
+	_atlas = view
+	add_child(view)
+	return true
 
 
 func _on_card_hovered(idx: int) -> void:
