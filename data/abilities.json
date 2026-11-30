@@ -3693,7 +3693,7 @@
     "type": "support",
     "animation": "special",
     "mp_cost": 0,
-    "description": "Hides behind the lead for one turn. Nothing finds him there. Strategically.",
+    "description": "Hides behind the lead for one turn — spells find nothing. The first swing aimed at him misses, and finds him. Strategically.",
     "target_type": "self",
     "effect": "invisible",
     "duration": 1
