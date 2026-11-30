@@ -206,3 +206,118 @@ func test_inferno_rage_takes_over_below_half() -> void:
 	assert_true(MAGMA in (boss.job["abilities"] as Array), "and keeps the eruption")
 	_bm._poll_boss_phase_triggers()
 	assert_eq(boss.speed, int(round(speed0 * 1.5)), "the face lands once, not every poll")
+
+
+## --- story's lines are read, not copied (cowir-story 29801): each beat says a line from boss_dialogue's own pool ---
+
+var _said: Array = []
+
+
+func _hear(_boss, line) -> void:
+	_said.append(str(line))
+
+
+func _listen() -> void:
+	_said.clear()
+	if not _bm.boss_taunt.is_connected(_hear):
+		_bm.boss_taunt.connect(_hear)
+
+
+func _pool(aid: String, kind: String) -> Array:
+	var sigs: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/boss_dialogue.json"))["pyrroth"].get("signatures", {})
+	return (sigs.get(aid, {}) as Dictionary).get(kind + "_lines", [])
+
+
+func _said_from(aid: String, kind: String) -> bool:
+	var pool := _pool(aid, kind)
+	for l in _said:
+		if l in pool:
+			return true
+	return false
+
+
+func after_all() -> void:
+	if _bm != null and _bm.boss_taunt.is_connected(_hear):
+		_bm.boss_taunt.disconnect(_hear)
+
+
+func test_floor_the_line_wiring() -> void:
+	for m in ["_signature_line", "_signature_say", "_signature_speaker", "_say_signature_cast", "_execute_ultimate_charge", "_apply_boss_face"]:
+		assert_true(_bm.has_method(m), "BattleManager.%s exists" % m)
+	assert_true(get_node("/root/BossDialogue").has_method("get_signature_lines"), "BossDialogue.get_signature_lines exists")
+	assert_false(JobSystem.get_ability(MAGMA)["boss_ultimate"].has("charge_bark"), "no copied bark: the glow line is story's pool")
+
+
+func test_every_signature_has_spoken_lines_and_a_miss_says_nothing() -> void:
+	var boss := _pyrroth(1.0)
+	for aid in [MAGMA, BRAND, "inferno_rage"]:
+		for kind in ["telegraph", "hit"]:
+			var line: String = _bm._signature_line(boss, aid, kind)
+			assert_ne(line, "", "%s has a spoken %s line" % [aid, kind])
+			assert_false(line.begins_with("*"), "narration is never voiced (%s %s)" % [aid, kind])
+	assert_ne(_bm._signature_line(boss, MAGMA, "counter"), "", "Magma has counter lines")
+	assert_ne(_bm._signature_line(boss, BRAND, "counter"), "", "Brand has counter lines")
+	assert_eq(_bm._signature_line(boss, "fire_breath", "hit"), "", "CONTROL: a move with no signature says nothing")
+
+
+func test_the_glow_and_the_choke_say_their_lines() -> void:
+	var boss := _pyrroth(1.0)
+	_seat(boss, [_hero("A")])
+	_listen()
+	_bm._execute_ultimate_charge(boss, MAGMA, _bm._ultimate_config(JobSystem.get_ability(MAGMA)))
+	assert_true(_said_from(MAGMA, "telegraph"), "the glow turn says a telegraph line: %s" % [_said])
+	_listen()
+	boss.set_meta("_ult", {"phase": "charging", "uses": 0, "turns": 3, "ready_turn": 0})
+	_bm._on_ultimate_status("stun", boss)
+	assert_true(_said_from(MAGMA, "counter"), "a choked eruption says a counter line: %s" % [_said])
+
+
+func test_braced_says_counter_and_unbraced_says_hit() -> void:
+	var boss := _pyrroth(1.0)
+	var a := _hero("A")
+	_seat(boss, [a])
+	_listen()
+	_bm._execute_magic_ability(boss, JobSystem.get_ability(MAGMA), [a])
+	assert_true(_said_from(MAGMA, "hit"), "unbraced: a hit line")
+	assert_false(_said_from(MAGMA, "counter"), "and not a counter line")
+	a.is_defending = true
+	_listen()
+	_bm._execute_magic_ability(boss, JobSystem.get_ability(MAGMA), [a])
+	assert_true(_said_from(MAGMA, "counter"), "braced: a counter line, the payoff for playing it by hand")
+
+
+func test_the_brand_lands_detonates_and_is_answered_out_loud() -> void:
+	var boss := _pyrroth(1.0)
+	var cleric := _hero("Cleric")
+	var a := _hero("A")
+	_seat(boss, [cleric, a])
+	_listen()
+	_bm._execute_magic_ability(boss, JobSystem.get_ability(BRAND), [a])
+	assert_true(_said_from(BRAND, "telegraph"), "the brand landing says a telegraph line")
+	_listen()
+	_bm._execute_magic_ability(boss, JobSystem.get_ability("fire_breath"), [a])
+	assert_true(_said_from(BRAND, "hit"), "the brand detonating says a hit line")
+	a.add_status(BRAND, 3)
+	_listen()
+	_bm._execute_support_ability(cleric, JobSystem.get_ability("esuna"), [a])
+	assert_true(_said_from(BRAND, "counter"), "Purgatio on a brand: a counter line")
+	a.add_status(BRAND, 3)
+	_listen()
+	_bm._douse_ember_brands(boss, 40, false, "ice", 1.5)
+	assert_true(_said_from(BRAND, "counter"), "an ice douse: a counter line")
+
+
+func test_the_enraged_face_speaks_then_rages() -> void:
+	var boss := _pyrroth(0.4)
+	_seat(boss, [_hero("A")])
+	_listen()
+	_bm._poll_boss_phase_triggers()
+	assert_true(_said_from("inferno_rage", "telegraph"), "the face lands with a telegraph line")
+	_listen()
+	_bm._execute_support_ability(boss, JobSystem.get_ability("inferno_rage"), [boss])
+	assert_true(_said_from("inferno_rage", "hit"), "Inferno Rage cast under the enrage says a hit line")
+	var calm := _pyrroth(1.0)
+	_seat(calm, [_hero("B")])
+	_listen()
+	_bm._execute_support_ability(calm, JobSystem.get_ability("inferno_rage"), [calm])
+	assert_false(_said_from("inferno_rage", "hit"), "CONTROL: before the face, the buff says nothing")

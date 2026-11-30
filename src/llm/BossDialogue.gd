@@ -247,6 +247,24 @@ func get_charge_lines(boss_id: String) -> Dictionary:
 	return out
 
 
+## A signature move's authored lines (boss_dialogue.<boss>.signatures.<ability_id>): telegraph / hit / counter, each [] when unauthored.
+func get_signature_lines(boss_id: String, ability_id: String) -> Dictionary:
+	var out := {"telegraph": [], "hit": [], "counter": []}
+	if not has_entry(boss_id) or not (_data[boss_id] is Dictionary):
+		return out
+	var sigs = (_data[boss_id] as Dictionary).get("signatures", {})
+	var entry = sigs.get(ability_id, {}) if sigs is Dictionary else {}
+	if not (entry is Dictionary):
+		return out
+	for kind in out.keys():
+		var lines = (entry as Dictionary).get(kind + "_lines", [])
+		if lines is Array:
+			for l in lines:
+				if l is String and not (l as String).strip_edges().is_empty():
+					(out[kind] as Array).append((l as String).strip_edges())
+	return out
+
+
 ## Shared helper for the optional victory_lines / defeat_lines pools. Returns a
 ## random non-empty string from the named pool, or "" when the boss has no
 ## section, the pool key is absent, the value is not an Array, or the Array is
