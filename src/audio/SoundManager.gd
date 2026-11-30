@@ -1278,6 +1278,28 @@ func play_victory_letter(n: int, under_key: String) -> void:
 	_try_play_sfx_from_manifest(_ui_player, key, SFX_UI_BASE_DB, pow(2.0, victory_letter_semitones(under_key) / 12.0), false)
 
 
+## The victory EXP gauge's voice (struktured 2026-11-29: "it should make a noise as the exp bar goes up
+## from the xperience u gained"). VictoryOverlay's one metronome calls this every 60 ms while a bar
+## fills, so the per-key cooldown would eat most ticks: it is erased, as for the VICTORY! letters.
+## Pitch is CONTENT (the climb up the bar), so no jitter. Levels: a tick repeats ~16 times a second,
+## so the ramp sits 3 dB under a one-shot UI cue, and _hi a further 6.4 dB because it measured that
+## much hotter (mean -10.9 dB vs -17.3 / -17.4 for _lo / _mid, ffmpeg volumedetect 2026-11-29).
+## Under the victory bed at -6 they were hard to pick out in the capture, hence -3.
+const EXP_TICK_TRIM_DB := {
+	"exp_bar_tick_ramp_lo": -3.0,
+	"exp_bar_tick_ramp_mid": -3.0,
+	"exp_bar_tick_ramp_hi": -9.4,
+	"exp_tick": 0.0,
+}
+
+
+func play_exp_tick(sound_key: String, pitch: float = 1.0) -> void:
+	if not _sfx_manifest.has(sound_key):
+		return
+	_sfx_cooldowns.erase(sound_key)
+	_try_play_sfx_from_manifest(_ui_player, sound_key, SFX_UI_BASE_DB + float(EXP_TICK_TRIM_DB.get(sound_key, 0.0)), pitch, false)
+
+
 ## Semitones the letter ticks shift under `under_key`, from data/victory_letter_transpose.json; unlisted is 0.
 func victory_letter_semitones(under_key: String) -> float:
 	if not _victory_letter_transpose_read:

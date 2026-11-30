@@ -83,6 +83,26 @@ Roaming monsters and NPCs walk the overworld at 32px. We derive/generate these
 (they're tiny), so only grab any you personally care about — e.g. the slime or
 goblin waddling. Format: 128×128 sheet, 4×4 grid, rows = down/left/right/up.
 
+## 8. Level-up celebration, one per hero (added 2026-11-29)
+
+struktured, after a win: the level-up moment "should celebrate somehow". Today the
+victory screen's EXP gauge runs to full, plays the level-up jingle, and the hero does
+a code-driven hop + gold flash and replays their **victory** pose. That is a
+stand-in; the real thing is yours:
+
+- **A short `Level Up` tag per starter** (Fighter, Cleric, Rogue, Mage, Bard): a
+  2-6 frame burst of joy distinct from Victory (a jump, a fist-pump, a power-up
+  glow pose, whatever reads as "I just got stronger"). It plays once, then the game
+  settles back into the last Victory frame, so it can start and end anywhere.
+- Fighter's 2026-11-23 drop already has a `Celebration` tag (frames 4-14); it is
+  wired as his Victory today. If that was meant as this pose, say so and we will
+  map it here instead.
+- Same 128×128 / facing-left / tag-named format. The battle code already plays a
+  hero's `level_up` animation when their sheet has one, so ingesting the tag is the
+  only step on our side.
+- No AI stand-in frames have been made for this (no generation was run), so there
+  is nothing of ours to match or replace — draw it however you like.
+
 ---
 *Anything here can be reordered by whatever you're excited to draw — priority
 is our read of impact, not a schedule. — Carmelo & the sprite pipeline*

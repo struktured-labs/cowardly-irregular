@@ -1310,6 +1310,8 @@ func end_battle(victory: bool) -> void:
 				"job_exp": combatant.job_exp,
 				"job_exp_before": old_exp,
 				"exp_to_next": old_exp_max,
+				## Display only: the victory gauge wraps once per level gained (struktured 2026-11-29).
+				"job_level_before": old_level,
 				"job_name": combatant.job_display_name(),
 				"job_id": combatant.job_id_key(),
 				"leveled_up": leveled_up,
