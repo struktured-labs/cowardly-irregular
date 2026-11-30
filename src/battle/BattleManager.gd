@@ -5293,17 +5293,20 @@ func _resolve_combo_element(elements: Array[String]) -> Dictionary:
 	return {"name": "Magic Burst", "element": "", "bonus_effect": ""}
 
 
-## Trash talk lines per job (triggered on 3+ action Advance, 20% chance)
+## Trash talk lines per job. Full bank always speaks; 3-4 action Advances are a 20% chance plus a short cooldown.
+const ADVANCE_TALK_COOLDOWN_ADVANCES := 2
+var _advance_talk_cooldown: Dictionary = {}
+
 const ADVANCE_TRASH_TALK = {
-	"fighter": ["Time to go all out!", "You picked the wrong fight!", "Three hits? Let's make them count!", "No mercy!"],
-	"cleric": ["Divine judgment!", "May the light consume you!", "Repent!", "The heavens demand it!"],
-	"mage": ["Witness true power!", "Let's light it up!", "Feel the arcane fury!", "You're in for a shock!"],
-	"rogue": ["Watch this...", "Too slow!", "Blink and you'll miss it!", "Catch me if you can!"],
-	"bard": ["Time for an encore!", "This one's a showstopper!", "Hit it!", "Grand finale!"],
+	"fighter": ["Every swing I've banked.", "No reserve. Just steel.", "The saved hits, spent."],
+	"cleric": ["A longer verse. So be it.", "Every bead, this turn.", "The Loop wants the page."],
+	"mage": ["Dumping the buffer.", "Every term, one expression.", "Unrolling the queue."],
+	"rogue": ["The whole stash, now.", "No tells left. Watch.", "Spending the edge."],
+	"bard": ["Hold for the big number.", "The rest of the set, at once.", "Every bar I've saved."],
 	"guardian": ["Brace yourself!", "The wall strikes back!", "You can't break through!", "For the party!"],
 	"ninja": ["Shadow combo!", "You won't see this coming!", "Swift as the wind!", "Vanishing strike!"],
 	"summoner": ["All of us, together!", "Lend me your power!", "Convergence!", "United we strike!"],
-	"speculator": ["All in!", "High risk, high reward!", "The market favors the bold!", "Leveraged to the max!"],
+	"speculator": ["Conviction trade!", "High risk, high reward!", "The market favors the bold!", "Leveraged to the max!"],
 	# Tick 292: meta-job lines + _default fallback. Pre-fix the get
 	# fell back to ADVANCE_TRASH_TALK["fighter"] when the job_id was
 	# unknown — meta-job PCs trash-talked in the wrong voice.
@@ -5314,6 +5317,90 @@ const ADVANCE_TRASH_TALK = {
 	"skiptrotter": ["Three-action combo, no skip.", "Frame-perfect chain.", "Already past your iframes.", "Speedrun finisher!"],
 	"_default": ["Multi-hit incoming!", "Going all out!", "Combo time!", "Take this!"],
 }
+
+
+## Chance a party Advance talks: always on a full bank (or five actions),
+## 20% on a 3- or 4-action Advance, never on a short one. Enemies are
+## filtered by the caller. A roll in [0, 1) fires when it is less than chance.
+static func advance_trash_talk_chance(action_count: int, full_bank: bool) -> float:
+	if full_bank or action_count >= 5:
+		return 1.0
+	if action_count >= 3:
+		return 0.2
+	return 0.0
+
+
+## Canonical speaker for a prerendered Advance line: the job title, so a
+## renamed character still finds the clip. Unknown jobs keep the shown name.
+static func advance_trash_talk_speaker(combatant: Combatant) -> String:
+	if combatant == null:
+		return ""
+	var job_id := str(combatant.job.get("id", "")) if combatant.job else ""
+	match job_id:
+		"fighter":
+			return "Fighter"
+		"cleric":
+			return "Cleric"
+		"mage":
+			return "Mage"
+		"rogue":
+			return "Rogue"
+		"bard":
+			return "Bard"
+		"speculator":
+			return "Speculator"
+		"guardian":
+			return "Guardian"
+		"ninja":
+			return "Ninja"
+		"summoner":
+			return "Summoner"
+		"scriptweaver":
+			return "Scriptweaver"
+		"time_mage":
+			return "Time Mage"
+		"necromancer":
+			return "Necromancer"
+		"bossbinder":
+			return "Bossbinder"
+		"skiptrotter":
+			return "Skiptrotter"
+		_:
+			return str(combatant.combatant_name)
+
+
+func _tick_advance_talk_cooldown(combatant: Combatant) -> void:
+	if combatant == null:
+		return
+	var id: int = combatant.get_instance_id()
+	var left: int = int(_advance_talk_cooldown.get(id, 0))
+	if left > 0:
+		_advance_talk_cooldown[id] = left - 1
+
+
+func _maybe_emit_advance_trash_talk(combatant: Combatant, action_count: int, full_bank: bool, roll: float = -1.0) -> void:
+	if combatant == null or not (combatant in player_party):
+		return
+	var chance: float = advance_trash_talk_chance(action_count, full_bank)
+	if chance <= 0.0:
+		return
+	var id: int = combatant.get_instance_id()
+	# Full-bank and five-action Advances always speak; cooldown only silences 3-4 action repeats.
+	if chance < 1.0 and int(_advance_talk_cooldown.get(id, 0)) > 0:
+		return
+	var rolled: float = randf() if roll < 0.0 else roll
+	if rolled >= chance:
+		return
+	# Tick 292: fall back to "_default" (was "fighter" — wrong
+	# voice for any unknown / non-starter job; meta-job PCs were
+	# trash-talking in fighter lines).
+	var job_id = combatant.job.get("id", "fighter") if combatant.job else "fighter"
+	var lines = ADVANCE_TRASH_TALK.get(job_id, ADVANCE_TRASH_TALK["_default"])
+	if lines.is_empty():
+		return
+	var line = lines[randi() % lines.size()]
+	_advance_talk_cooldown[id] = ADVANCE_TALK_COOLDOWN_ADVANCES
+	advance_trash_talk.emit(combatant, line)
 
 
 func _execute_advance(combatant: Combatant, advance_action: Dictionary) -> void:
@@ -5328,15 +5415,9 @@ func _execute_advance(combatant: Combatant, advance_action: Dictionary) -> void:
 		_execute_next_action()
 		return
 
-	# Trash talk on 3+ action Advance from player characters (20% chance)
-	if actions.size() >= 3 and combatant in player_party and randf() < 0.2:
-		# Tick 292: fall back to "_default" (was "fighter" — wrong
-		# voice for any unknown / non-starter job; meta-job PCs were
-		# trash-talking in fighter lines).
-		var job_id = combatant.job.get("id", "fighter") if combatant.job else "fighter"
-		var lines = ADVANCE_TRASH_TALK.get(job_id, ADVANCE_TRASH_TALK["_default"])
-		var line = lines[randi() % lines.size()]
-		advance_trash_talk.emit(combatant, line)
+	# Full bank always talks; 3–4 action Advances stay at 20% plus cooldown. One line per Advance.
+	var full_bank: bool = bool(advance_action.get("full_bank", false))
+	_tick_advance_talk_cooldown(combatant)
 
 	# Note: Each action costs 1 AP during execution.
 	# The natural +1 turn-gain already happened in selection_phase (line 526)
@@ -5347,7 +5428,6 @@ func _execute_advance(combatant: Combatant, advance_action: Dictionary) -> void:
 	# Bug fix (2026-04-30): removed the extra gain_ap(1).
 	print("%s advances with %d actions!" % [combatant.combatant_name, actions.size()])
 	# was print-only — Defer logs its stance (v3.32.90), so Advance's header should too (parity for the AP-spend pair)
-	var full_bank: bool = bool(advance_action.get("full_bank", false))
 	## ⛔ action_executing was emitted for attack, ability and the status skips — never for advance.
 	## So BattleScene's "advance" arm (added this morning for bespoke queue art) has NEVER fired,
 	## and the flourish below would have shipped just as dead. Emitting it here is what makes both
@@ -5363,6 +5443,9 @@ func _execute_advance(combatant: Combatant, advance_action: Dictionary) -> void:
 			GameState.full_banks_unleashed += 1
 	else:
 		battle_log_message.emit("[color=orange]⚡ %s advances — %d actions this turn![/color]" % [combatant.combatant_name, actions.size()])
+
+	# After the flourish sets presentation_hold, so a voiced line can extend that hold.
+	_maybe_emit_advance_trash_talk(combatant, actions.size(), full_bank)
 
 	## The advance beat's flourish and the first sub-action's lunge started in the SAME frame, so the
 	## lunge masked it. BattleScene sets a hold on this beat; only an await here can honour it, because
