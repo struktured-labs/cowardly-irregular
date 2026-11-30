@@ -4245,6 +4245,7 @@
   },
   "masterite_curator_steampunk": {
     "id": "masterite_curator_steampunk",
+    "music_track": "boss_curator_steampunk",
     "name": "The Requisition",
     "description": "Steam costs money and money is kept in ledgers. It does not damage you. It bills you, and the invoice comes due in magic.",
     "level": 37,
