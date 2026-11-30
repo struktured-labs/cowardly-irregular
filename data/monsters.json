@@ -5321,6 +5321,7 @@
   },
   "cleric_survive_target": {
     "id": "cleric_survive_target",
+    "music_track": "boss_spotlight_cleric_survive_target",
     "name": "The Grinding Wound",
     "description": "A slow, relentless miasma that presses on the wounded villager. It cannot be defeated — only outlasted. The Cleric's grace-under-pressure is the answer. Faith as endurance, not violence.",
     "level": 2,

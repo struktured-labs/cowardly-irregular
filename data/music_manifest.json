@@ -2697,6 +2697,24 @@
         "fighter_skeleton_knight"
       ],
       "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_fighter_skeleton_knight"
+    },
+    "boss_spotlight_cleric_survive_target": {
+      "file": "assets/audio/music/boss_spotlight_cleric_survive_target.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Grace Under Ordeal",
+      "prompt": "A test of endurance framed as prayer. The bell pulse is what the player is beating — every second between chimes is a heal earned. Sustained pads and slow choir descend, then rise. No violence in the melody, only patience. The enemy's presence is felt as pressure, not aggression. Built to LOOP: it must arrive back at full intensity at the very end and stop there. Strictly instrumental.",
+      "style": "SNES 16-bit sacred choral, slow 60 BPM, sustained pad, choir, subtle bell pulse, slow melodic descent then rise, minor-to-major modal ambiguity, hymnic, contemplative",
+      "model": "suno-v6",
+      "duration": 169.16,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_spotlight_cleric_survive_target-69f9f046.mp3",
+      "used_by": [
+        "cleric_survive_target"
+      ],
+      "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_cleric_survive_target"
     }
   },
   "tier_priority": [
