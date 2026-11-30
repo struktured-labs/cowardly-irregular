@@ -2212,6 +2212,24 @@
         "lightning_dragon"
       ],
       "brief": "tools/music_prompts.json shared_tracks.boss_dragon_lightning"
+    },
+    "boss_dragon_shadow": {
+      "file": "assets/audio/music/boss_dragon_shadow.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Or Just A State Change",
+      "prompt": "A dragon of living shadow that questions its own existence between attacks — not darkness, but an absence of light. Enormous and eerie at once: detuned low strings sit under a hollow wordless choir, and the percussion is sparse but colossal, each hit leaving a hole where the reverb should be. Dissonant brass swells rise and resolve to nothing. The meter is subtly unstable, phrases arriving a beat early or late, so the ground is never quite where you left it. Dangerously philosophical — it stops mid-assault to wonder what it is doing, then resumes harder. This must HIT HARD, but the dread does the damage: the fear is not of dying, it is of not being sure that dying means anything. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin — the last seconds are as loud and as dense as the middle. No ritardando, no outro, no winding down, no final sustained chord. Mixed for a mono playback chain, so the character must live in the mid-range rather than in stereo width or air above 10 kHz.",
+      "style": "JRPG dragon boss battle, heavy and unsettling, detuned low strings, deep hollow choir, sparse enormous percussion, dissonant brass swells, unstable meter, A minor with semitone drift, 128 BPM, 16-bit",
+      "model": "suno-v6",
+      "duration": 161.16,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_dragon_shadow-a36f3753.mp3",
+      "used_by": [
+        "shadow_dragon"
+      ],
+      "brief": "tools/music_prompts.json shared_tracks.boss_dragon_shadow"
     }
   },
   "tier_priority": [
