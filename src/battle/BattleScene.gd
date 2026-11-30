@@ -752,6 +752,9 @@ func _create_battle_background() -> void:
 
 func set_command_menu_visible(visible: bool) -> void:
 	"""Public method to show/hide the command menu (called by GameLoop for autobattle editor)"""
+	## The watchdog reads a hidden menu as a WEDGED one. Record who it was hidden for, so a menu the
+	## owner put away on purpose (the rule editor opened mid-turn) is not "recovered" under the editor.
+	_menu_hidden_for = null if visible else (BattleManager.current_combatant if BattleManager else null)
 	if visible:
 		if active_win98_menu and is_instance_valid(active_win98_menu):
 			BattleCommandMenu.trace_menu("[MENU-HIDE] t=%dms visible=%s (called from set_command_menu_visible)" % [Time.get_ticks_msec(), visible])
@@ -4874,6 +4877,14 @@ func _process(delta: float) -> void:
 				_restart_battle()
 
 
+## Who the command menu was deliberately hidden for (set_command_menu_visible(false)), or null.
+## struktured's play log 2026-11-29 22:29: opening the rule editor on the Rogue's turn hid the menu;
+## 2.5s later the watchdog called it wedged and force-spawned a menu UNDER the editor, and three
+## retries in (~10s of editing) its terminal fallback would have auto-resolved the turn he was
+## editing rules for. Keyed to the combatant so a stale flag can never mute the next member's turn.
+var _menu_hidden_for: Variant = null
+
+
 ## Menu-never-spawned self-heal (msg 2372/2379): force-spawn after MENU_WATCHDOG_MS, terminal-fallback to autobattle after MAX_RETRIES.
 func _tick_menu_watchdog() -> void:
 	var bm = BattleManager
@@ -4894,6 +4905,9 @@ func _tick_menu_watchdog() -> void:
 		_reset_menu_watchdog()
 		return
 	if _a_boss_line_owns_the_screen() or (is_instance_valid(active_win98_menu) and active_win98_menu.visible):
+		_reset_menu_watchdog()
+		return
+	if _menu_hidden_for != null and is_instance_valid(_menu_hidden_for) and _menu_hidden_for == pc:
 		_reset_menu_watchdog()
 		return
 	var now: int = Time.get_ticks_msec()
