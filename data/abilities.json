@@ -2645,6 +2645,7 @@
       "cooldown_turns": 2,
       "interrupted_by": ["stun", "silence", "sleep", "cannot_act"],
       "charge_log": "Long cracks in the cavern floor begin to glow orange beneath the party...",
+      "charge_sfx": "beat_pyrroth_magma_tell",
       "broken_log": "The glow gutters out. The eruption dies in the rock!"
     },
     "vfx": {
