@@ -855,7 +855,7 @@ func enemy_list_cap() -> float:
 	var log_panel := _scene.get_node_or_null("UI/BattleLogPanel") as Control
 	if log_panel != null and _scene.has_method("_log_panel_chrome"):
 		log_need = _scene._log_panel_chrome(log_panel) + _scene.LOG_PANEL_MIN_TEXT_HEIGHT + _scene.LOG_PANEL_GAP
-	var card_top: float = _scene.get_viewport_rect().size.y - 230.0
+	var card_top: float = _scene.get_viewport_rect().size.y - CTB_REST_TOP
 	var first_box: float = 0.0
 	if not _enemy_status_boxes.is_empty() and is_instance_valid(_enemy_status_boxes[0]):
 		first_box = _enemy_status_boxes[0].get_combined_minimum_size().y
@@ -1166,6 +1166,8 @@ var _ctb_timeline: VBoxContainer = null
 ## One right edge for the whole left column (Enemies, Log, Turn Order). struktured 2026-10-05: "a bit too wide ... some are different widths than others".
 ## BattleScene.tscn's EnemyStatusPanel and BattleLogPanel use the same 205.
 const LEFT_COLUMN_RIGHT := 205.0
+## The turn-order card rests this far above the bottom edge; the enemy list cap and the log budget both read it.
+const CTB_REST_TOP := 230.0
 var _ctb_panel: PanelContainer = null
 
 func _update_turn_order_strip() -> void:

@@ -95,7 +95,7 @@ func test_control_the_worst_roster_really_wraps() -> void:
 	var scroll: ScrollContainer = _scene.get_node("UI/EnemyStatusPanel/VBoxContainer/EnemyScroll")
 	var natural: float = (scroll.get_node("EnemyList") as Control).get_combined_minimum_size().y
 	var uncapped_bottom: float = panel.offset_top + panel.get_combined_minimum_size().y - scroll.custom_minimum_size.y + natural
-	var card_top: float = _scene.get_viewport_rect().size.y - 230.0
+	var card_top: float = _scene.get_viewport_rect().size.y - BattleUIManager.CTB_REST_TOP
 	assert_gt(uncapped_bottom, card_top, "CONTROL: left to stand whole, the worst roster would end at %.0f, past the card at %.0f" % [uncapped_bottom, card_top])
 
 
@@ -107,7 +107,7 @@ func test_five_of_the_worst_end_above_the_turn_order_card_at_every_text_size() -
 		await _show(_worst_roster())
 		var enemy: Control = _scene.get_node("UI/EnemyStatusPanel")
 		var log_panel: Control = _scene.get_node("UI/BattleLogPanel")
-		var card_top: float = _scene.get_viewport_rect().size.y - 230.0
+		var card_top: float = _scene.get_viewport_rect().size.y - BattleUIManager.CTB_REST_TOP
 		var bottom: float = enemy.get_global_rect().end.y
 		report.append("%sx bottom %.0f card %.0f log %s" % [str(s), bottom, card_top, str(log_panel.visible)])
 		assert_lt(bottom, card_top, "at %sx five enemies end at %.0f, into the turn-order card at %.0f" % [str(s), bottom, card_top])
@@ -139,3 +139,26 @@ func test_health_still_shares_the_ap_line() -> void:
 	for b in _scene._ui_manager._enemy_status_boxes:
 		assert_false((b.get_node("HP") as Control).visible, "the separate HP line stays folded away")
 		assert_true((b.get_node("AP") as RichTextLabel).get_parsed_text().contains("·"), "health shares the AP line")
+
+
+func test_a_short_pull_stands_at_its_natural_height() -> void:
+	GameState.text_size_scale = 1.0
+	await _open()
+	var roster: Array[Combatant] = [_enemy("goblin"), _enemy("goblin")]
+	await _show(roster)
+	var scroll: ScrollContainer = _scene.get_node("UI/EnemyStatusPanel/VBoxContainer/EnemyScroll")
+	var natural: float = (scroll.get_node("EnemyList") as Control).get_combined_minimum_size().y
+	assert_gt(natural, 0.0, "CONTROL: the short pull built its boxes")
+	assert_almost_eq(scroll.custom_minimum_size.y, natural, 0.5, "below the cap the list keeps its natural height; the cap bit early")
+	assert_almost_eq(scroll.size.y, natural, 0.5, "and the list really is laid out at that height")
+	assert_false(scroll.get_v_scroll_bar().visible, "a short pull shows no scrollbar")
+
+
+func test_the_card_sits_where_the_cap_assumes() -> void:
+	await _open()
+	await _show(_worst_roster())
+	var card: Control = _scene._ui_manager._ctb_panel
+	assert_not_null(card, "CONTROL: the turn-order card was built")
+	var vp_h: float = _scene.get_viewport_rect().size.y
+	assert_almost_eq(card.get_global_rect().position.y, vp_h - BattleUIManager.CTB_REST_TOP, 0.5,
+		"the turn-order card no longer rests CTB_REST_TOP above the bottom, so the enemy cap measures to the wrong edge")
