@@ -8240,7 +8240,14 @@ func _boss_bark_allowed() -> bool:
 
 ## A cadence boss's authored charge/break bark is voiced when a recording exists; the bubble follows on boss_taunt.
 func _on_boss_cadence_bark(boss: Combatant, line: String) -> void:
-	if boss == null or not is_instance_valid(boss) or not _boss_bark_allowed():
+	if boss == null or not is_instance_valid(boss):
+		return
+	_speak_boss_line(boss, line)
+
+
+## Speaks a boss line aloud when it has a recording and nothing else holds the voice; the bubble follows a taunt either way.
+func _speak_boss_line(boss: Combatant, line: String) -> void:
+	if not _boss_bark_allowed():
 		return
 	SoundManager.play_voiced_line(boss.combatant_name, line, self)
 
@@ -8263,6 +8270,8 @@ func _on_boss_taunt(boss: Combatant, line: String) -> void:
 		sprite = enemy_sprite_nodes[idx]
 	if sprite == null or not is_instance_valid(sprite):
 		return
+	## Before the bubble: a bubble on screen blocks the voice, and a charge bark already speaking this line keeps it.
+	_speak_boss_line(boss, line)
 	# Crimson border distinguishes boss taunts from party quips.
 	_spawn_quip_bubble(sprite, boss.combatant_name, DialoguePrompts.spoken_line(line), Color(0.95, 0.25, 0.25), 2.5)
 
