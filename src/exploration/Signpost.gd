@@ -105,13 +105,41 @@ const FLAT_WIDTH: float = 220.0
 const FLAT_BOTTOM: float = -18.0
 
 
+## struktured 2026-11-30: sign text read too small beside the village dialogue box. On screen it is never smaller than that box's body text.
+static func reading_px() -> int:
+	return TextScale.scaled(CutsceneDialogue.BODY_FONT)
+
+
+## Screen pixels per world pixel where this sign is drawn (a village camera is zoomed 2x).
+func _canvas_scale() -> float:
+	if not is_inside_tree():
+		return 1.0
+	var s: float = absf(get_global_transform_with_canvas().get_scale().y)
+	return s if s > 0.01 else 1.0
+
+
+## World-space font size that draws at least reading_px() on screen.
+func flat_font_px() -> int:
+	return maxi(FLAT_FONT, ceili(float(reading_px()) / _canvas_scale()))
+
+
+## FLAT_WIDTH grows with the font so a line holds as many words, but never wider than the screen allows.
+func flat_width() -> float:
+	var w := FLAT_WIDTH * float(flat_font_px()) / float(FLAT_FONT)
+	if is_inside_tree():
+		w = minf(w, maxf(FLAT_WIDTH, (get_viewport_rect().size.x - 32.0) / _canvas_scale()))
+	return w
+
+
 func _layout_flat() -> void:
 	if _label == null or not is_instance_valid(_label) or _prompt_layer != null:
 		return
+	_label.add_theme_font_size_override("font_size", flat_font_px())
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var w := flat_width()
+	_label.size = Vector2(w, 0.0)
 	_label.update_minimum_size()
-	_label.size = Vector2(FLAT_WIDTH, 0.0)
-	_label.position = Vector2(-FLAT_WIDTH * 0.5, FLAT_BOTTOM - _label.get_minimum_size().y)
+	_label.position = Vector2(-w * 0.5, FLAT_BOTTOM - _label.get_minimum_size().y)
 
 
 ## Directions are info, not an action, so they take the upper row and never collide with an entrance prompt.
@@ -123,6 +151,9 @@ func _process(_delta: float) -> void:
 	if InteractGeometry.is_mode7():
 		if _prompt_layer == null:
 			_prompt_layer = Mode7Prompt.lift(self, _label)
+		var px := maxi(Mode7Prompt.FONT_SIZE, reading_px())
+		if _label.get_theme_font_size("font_size") != px:
+			_label.add_theme_font_size_override("font_size", px)
 		if _player_nearby:
 			Mode7Prompt.place(_label, get_viewport_rect().size, Mode7Prompt.ROW_INFO)
 	elif _prompt_layer != null:
