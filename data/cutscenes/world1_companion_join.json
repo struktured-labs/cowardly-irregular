@@ -4,7 +4,7 @@
   "world": 1,
   "trigger": "event_companion_join",
   "background": "cave_entrance",
-  "description": "DRAFT (cowir-story, needs struktured's ruling). After the Rat King, a small stitched dragon-goblin joins at a W1 dragon cave. The party tells him to his face that he will betray them, and takes him anyway. The joke is total indifference.",
+  "description": "DRAFT (cowir-story, needs struktured's ruling). After the Rat King, a small stitched dragon-goblin joins at a W1 dragon cave. The party tells him to his face that he will betray them, and takes him anyway. The joke is total indifference. Staging DRAFT (cowir-cutscenes): played flat. The party answers him at once; dead air only after his boasts, where nobody reacts. Poses vs a bored party need a staged version.",
   "steps": [
     {
       "type": "letterbox_in",
@@ -34,24 +34,7 @@
     },
     {
       "type": "wait",
-      "duration": 0.6
-    },
-    {
-      "type": "dialogue",
-      "lines": [
-        {
-          "speaker": "Rogue",
-          "text": "...",
-          "theme": "rogue",
-          "portrait": "rogue"
-        },
-        {
-          "speaker": "Fighter",
-          "text": "...",
-          "theme": "fighter",
-          "portrait": "fighter"
-        }
-      ]
+      "duration": 0.7
     },
     {
       "type": "dialogue",
@@ -97,7 +80,16 @@
           "text": "I do not think you heard me. I said never.",
           "theme": "enemy",
           "portrait": "goblin"
-        },
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.8
+    },
+    {
+      "type": "dialogue",
+      "lines": [
         {
           "speaker": "Bard",
           "text": "We heard you. We just don't mind.",
@@ -142,16 +134,7 @@
           "text": "Can you fight?",
           "theme": "fighter",
           "portrait": "fighter"
-        }
-      ]
-    },
-    {
-      "type": "wait",
-      "duration": 0.4
-    },
-    {
-      "type": "dialogue",
-      "lines": [
+        },
         {
           "speaker": "Snary",
           "text": "I will guard the rear. From behind you. Strategically.",
@@ -168,26 +151,7 @@
     },
     {
       "type": "wait",
-      "duration": 0.9
-    },
-    {
-      "type": "narration",
-      "text": "Five people look at each other over his head, and agree, without a word, to find out exactly when."
-    },
-    {
-      "type": "dialogue",
-      "lines": [
-        {
-          "speaker": "Rogue",
-          "text": "...",
-          "theme": "rogue",
-          "portrait": "rogue"
-        }
-      ]
-    },
-    {
-      "type": "wait",
-      "duration": 0.4
+      "duration": 0.8
     },
     {
       "type": "narration",
