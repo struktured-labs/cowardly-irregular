@@ -626,6 +626,19 @@
 			},
 			"flavor": "A four-leaf clover pressed under glass, bound to a leather cord. The fourth leaf was, frankly, squint-worthy. It still counts."
 		},
+		"whisper_charm": {
+			"id": "whisper_charm",
+			"name": "Whisper Charm",
+			"description": "A stone pendant from the first cave. Raises speed and critical hit chance.",
+			"cost": 900,
+			"stat_mods": {
+				"speed": 6
+			},
+			"special_effects": {
+				"critical_bonus": 0.12
+			},
+			"flavor": "It hums when you stand still, the same pitch as the cave air. Sharper luck than the clover the village hid behind a house, and it did not even charge you for the privilege."
+		},
 		"barrier_ring": {
 			"id": "barrier_ring",
 			"name": "Barrier Ring",
