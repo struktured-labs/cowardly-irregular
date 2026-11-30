@@ -31,6 +31,13 @@ var forced_encounter_next_step: bool = false  # Force encounter on next step
 var miniboss_chance: float = 0.05  # 5% chance a random encounter is a miniboss instead
 var miniboss_pools: Dictionary = {}  # {area_prefix: [miniboss_ids]}
 var current_area_prefix: String = "cave"  # Used to pick relevant miniboss pool
+## Set by WhisperingCave (and tests) so floor-gated minibosses can be filtered. 0 / "" = not in a gated dungeon.
+var current_dungeon_id: String = ""
+var current_dungeon_floor: int = 0
+## Earliest floor (inclusive) a species may roll from that dungeon's miniboss pool. Stats are not changed here.
+const MINIBOSS_EARLIEST_FLOOR := {
+	"treasure_mimic": {"whispering_cave": 3},
+}
 
 ## Monster database (loaded from JSON)
 var monster_database: Dictionary = {}
@@ -321,6 +328,31 @@ static func _read_json(path: String) -> Variant:
 	return JSON.parse_string(FileAccess.get_file_as_string(path))
 
 
+func set_dungeon_depth(dungeon_id: String, floor: int) -> void:
+	current_dungeon_id = dungeon_id
+	current_dungeon_floor = floor
+
+
+func clear_dungeon_depth() -> void:
+	current_dungeon_id = ""
+	current_dungeon_floor = 0
+
+
+## Drops species that are not allowed on this dungeon floor. Unknown / unset depth leaves the pool alone.
+func _filter_depth_gated_minibosses(pool: Array) -> Array:
+	if current_dungeon_id == "" or current_dungeon_floor <= 0:
+		return pool
+	var out: Array = []
+	for id in pool:
+		var gates: Dictionary = MINIBOSS_EARLIEST_FLOOR.get(str(id), {})
+		if gates.is_empty() or not gates.has(current_dungeon_id):
+			out.append(id)
+			continue
+		if current_dungeon_floor >= int(gates[current_dungeon_id]):
+			out.append(id)
+	return out
+
+
 ## Strips permakilled species from a draw pool (permakill's second promise).
 func _filter_permakilled(pool: Array) -> Array:
 	if GameState == null or not ("permakilled_monster_types" in GameState) \
@@ -347,6 +379,7 @@ func _try_generate_miniboss() -> Array:
 		return []
 
 	miniboss_pool = _filter_permakilled(miniboss_pool)
+	miniboss_pool = _filter_depth_gated_minibosses(miniboss_pool)
 	if miniboss_pool.is_empty():
 		return []
 	var miniboss_id = miniboss_pool[randi() % miniboss_pool.size()]

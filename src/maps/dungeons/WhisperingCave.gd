@@ -689,6 +689,8 @@ func _update_floor_encounters(floor: int) -> void:
 	controller.set_area_config("whispering_cave_f%d" % floor, is_boss_floor, encounter_rate, [])
 	controller.set_enemy_pool(enemy_pool_id)
 	controller.current_area_id = "whispering_cave_f%d" % floor
+	if EncounterSystem and EncounterSystem.has_method("set_dungeon_depth"):
+		EncounterSystem.set_dungeon_depth("whispering_cave", floor)
 
 	DebugLogOverlay.log("[CAVE] Encounters: rate=%.0f%%, pool=%s" % [encounter_rate * 100, enemy_pool_id])
 
@@ -978,3 +980,9 @@ func _place_torches() -> void:
 		elif k.begins_with("secret"):
 			tint = Color(0.65, 0.85, 1.0); radius = 80; energy = 0.7
 		lighting.add_lamp(spawn_points[key], tint, radius, energy)
+
+func _exit_tree() -> void:
+	# Leaving the cave must not leave a floor-2 latch on the autoload for the next map.
+	if EncounterSystem and EncounterSystem.has_method("clear_dungeon_depth"):
+		if EncounterSystem.current_dungeon_id == "whispering_cave":
+			EncounterSystem.clear_dungeon_depth()
