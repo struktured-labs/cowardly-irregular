@@ -548,6 +548,54 @@
         ]
       },
       {
+        "id": "eruption",
+        "name": "Eruption",
+        "bias": {
+          "magma_eruption": 1.5
+        },
+        "conditions": {
+          "min_phase": 1,
+          "weight": 1.0
+        },
+        "taunt_lines": [
+          "Pyrroth: 'The whole mountain is mine to throw. I'm only deciding where.'",
+          "Pyrroth: 'Watch the stone, not me. That's the only hint you get.'",
+          "Pyrroth: 'Deep heat is patient. So am I. Briefly.'"
+        ]
+      },
+      {
+        "id": "ember_brand",
+        "name": "Ember Brand",
+        "bias": {
+          "ember_brand": 1.5
+        },
+        "conditions": {
+          "min_phase": 1,
+          "weight": 1.0
+        },
+        "taunt_lines": [
+          "Pyrroth: 'One of you is careless. I'm about to find out which.'",
+          "Pyrroth: 'I don't burn crowds. I burn a name.'",
+          "Pyrroth: 'Pick a hero to protect. You'll want to have picked.'"
+        ]
+      },
+      {
+        "id": "inferno_rage",
+        "name": "Inferno",
+        "bias": {
+          "inferno_rage": 1.5
+        },
+        "conditions": {
+          "min_phase": 2,
+          "weight": 1.2
+        },
+        "taunt_lines": [
+          "Pyrroth: 'No more lessons. Just heat.'",
+          "Pyrroth: 'I'm done holding the furnace shut.'",
+          "Pyrroth: 'Faster now. Your script can't read this tempo.'"
+        ]
+      },
+      {
         "id": "fire_resist",
         "name": "Kindling reflected",
         "conditions": {
