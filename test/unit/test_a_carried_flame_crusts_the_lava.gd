@@ -82,3 +82,26 @@ func test_carrying_the_flame_lights_it_and_the_lava_stops_blocking() -> void:
 	assert_ne(cave.tile_map.get_cell_atlas_coords(lava), before, "the lava cell beside it is repainted as crust")
 	assert_eq(cave.tile_map.get_cell_atlas_coords(lava), cave._get_atlas_coords(TileGenerator.TileType.CAVE_FLOOR), "walkable floor")
 	assert_true(GameState.game_constants.get("fire_dragon_cave_fire", {}).get("lit", []).has(_cold_id()), "and it stays lit across a save")
+
+
+func test_a_drawn_strip_is_cut_into_its_frames() -> void:
+	var img := Image.create(40, 6, false, Image.FORMAT_RGBA8)
+	img.fill_rect(Rect2i(10, 0, 10, 6), Color.RED)
+	var fr := DungeonFire.strip_frames(ImageTexture.create_from_image(img), 4)
+	assert_eq(fr.size(), 4, "four frames from a four-cell strip")
+	assert_eq((fr[0] as Texture2D).get_width(), 10, "each a cell wide")
+	assert_eq((fr[1] as Texture2D).get_image().get_pixel(0, 0), Color.RED, "and frame two is the second cell")
+	assert_eq(DungeonFire.strip_frames(null, 4), [], "no art, no frames")
+
+
+func test_without_drawn_art_the_painted_brazier_stands() -> void:
+	if not DungeonFire.art_entry("brazier_cold").is_empty():
+		pass_test("drawn art is present; the painted fallback is not in play")
+		return
+	var cave := _cave()
+	var bowls := 0
+	for m in cave._fire_layer._container.get_children():
+		if str(m.get_meta(&"df_role", "")) == "brazier_cold":
+			bowls += 1
+			assert_false(bool(m.get_child(0).get_meta(&"df_drawn", true)), "the cold brazier falls back to the painted bowl")
+	assert_gt(bowls, 0, "CONTROL: a cold brazier was built")

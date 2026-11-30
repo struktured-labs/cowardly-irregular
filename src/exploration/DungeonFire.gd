@@ -15,6 +15,9 @@ const FLAME_SECONDS := 10.0
 const FLAME_BUDGET_TILES := 16
 const CRUST_RADIUS := 2
 const TileGeneratorScript = preload("res://src/exploration/TileGenerator.gd")
+## Drawn art (cowir-sprites, manifest prop_art): the lit bowl's coals sit on this row, and a strip plays at this many seconds a frame.
+const COAL_ROW := 12
+const FLAME_FRAME_SECONDS := 0.12
 
 var _cave: Node = null
 var _container: Node2D = null
@@ -139,13 +142,7 @@ func rebuild_floor(floor_num: int) -> void:
 			continue
 		for q in crust_of(_cave.floor_layouts, _cave.brazier_effects, b):
 			_cave.tile_map.set_cell(q, 0, crust_atlas)
-			var crust := ColorRect.new()
-			crust.color = Color(0.35, 0.12, 0.06, 0.55)
-			crust.size = Vector2(ts, ts)
-			crust.position = Vector2(q.x * ts, q.y * ts)
-			crust.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			crust.set_meta(&"df_role", "crust")
-			_container.add_child(crust)
+			_container.add_child(_crust_node(q, ts))
 
 
 ## Public so BrazierTrigger.interact() can call it: take flame from a lit brazier, or light a cold one with it.
@@ -191,6 +188,10 @@ func _show_carried_flame() -> void:
 		_carried.name = "CarriedFlame"
 		_carried.texture = _flame_texture()
 		_carried.position = Vector2(0, -34)
+		var drawn := strip_frames(art_texture("carried_flame"), int(art_entry("carried_flame").get("frames", 1)))
+		if not drawn.is_empty():
+			_carried.texture = drawn[0]
+			_carried.set_meta(&"df_frames", drawn)
 		p.add_child(_carried)
 	_carried.visible = true
 
@@ -202,6 +203,9 @@ func _process(_delta: float) -> void:
 			_carried.visible = false
 		else:
 			_carried.scale = Vector2.ONE * clampf(0.5 + left / FLAME_SECONDS, 0.5, 1.2)
+			var fr: Array = _carried.get_meta(&"df_frames", [])
+			if not fr.is_empty():
+				_carried.texture = fr[int(Time.get_ticks_msec() / (FLAME_FRAME_SECONDS * 1000.0)) % fr.size()]
 
 
 func _brazier_marker(pos: Vector2, lit: bool) -> Node2D:
@@ -209,14 +213,73 @@ func _brazier_marker(pos: Vector2, lit: bool) -> Node2D:
 	m.position = pos
 	m.set_meta(&"df_role", "brazier_lit" if lit else "brazier_cold")
 	var bowl := Sprite2D.new()
-	bowl.texture = _bowl_texture()
+	var bowl_art := art_texture("brazier_lit" if lit else "brazier_cold")
+	bowl.texture = bowl_art if bowl_art != null else _bowl_texture()
+	bowl.set_meta(&"df_drawn", bowl_art != null)
 	m.add_child(bowl)
 	if lit:
+		m.add_child(_brazier_flame(bowl.texture.get_height()))
+	return m
+
+
+## A drawn flame strip loops as an AnimatedSprite2D with its bottom on the coals; otherwise the painted flame.
+func _brazier_flame(bowl_h: int) -> Node2D:
+	var drawn := strip_frames(art_texture("brazier_flame"), int(art_entry("brazier_flame").get("frames", 1)))
+	if drawn.is_empty():
 		var fl := Sprite2D.new()
 		fl.texture = _flame_texture()
 		fl.position = Vector2(0, -12)
-		m.add_child(fl)
-	return m
+		return fl
+	var sf := SpriteFrames.new()
+	sf.set_animation_speed(&"default", 1.0 / FLAME_FRAME_SECONDS)
+	for t in drawn:
+		sf.add_frame(&"default", t)
+	var an := AnimatedSprite2D.new()
+	an.sprite_frames = sf
+	an.position = Vector2(0, COAL_ROW - bowl_h / 2.0 - (drawn[0] as Texture2D).get_height() / 2.0)
+	an.set_meta(&"df_drawn", true)
+	an.play(&"default")
+	return an
+
+
+func _crust_node(q: Vector2i, ts: int) -> Node:
+	var art := art_texture("lava_crust")
+	if art != null:
+		var sp := Sprite2D.new()
+		sp.texture = art
+		sp.centered = false
+		sp.position = Vector2(q.x * ts, q.y * ts)
+		sp.set_meta(&"df_role", "crust")
+		return sp
+	var crust := ColorRect.new()
+	crust.color = Color(0.35, 0.12, 0.06, 0.55)
+	crust.size = Vector2(ts, ts)
+	crust.position = Vector2(q.x * ts, q.y * ts)
+	crust.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	crust.set_meta(&"df_role", "crust")
+	return crust
+
+
+static func art_entry(kind: String) -> Dictionary:
+	return VillageProp.prop_art_entry(kind, "fire_cave")
+
+
+static func art_texture(kind: String) -> Texture2D:
+	var e := art_entry(kind)
+	return null if e.is_empty() else load(str(e["path"])) as Texture2D
+
+
+## A horizontal strip of `frames` equal cells, cut into one texture each; [] for no texture.
+static func strip_frames(tex: Texture2D, frames: int) -> Array:
+	if tex == null:
+		return []
+	var n := maxi(frames, 1)
+	var img := tex.get_image()
+	var w := img.get_width() / n
+	var out: Array = []
+	for i in n:
+		out.append(ImageTexture.create_from_image(img.get_region(Rect2i(i * w, 0, w, img.get_height()))))
+	return out
 
 
 static func _bowl_texture() -> ImageTexture:
