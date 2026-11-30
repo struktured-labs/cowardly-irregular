@@ -43,6 +43,7 @@ func before_each() -> void:
 	_saved_constants = GameState.game_constants.duplicate(true)
 	for id in [CHAT_A, CHAT_B]:
 		GameState.game_constants.erase("party_chat_viewed_" + id)
+		GameState.game_constants.erase("cutscene_flag_party_chat_viewed_" + id)
 
 
 func after_each() -> void:

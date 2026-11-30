@@ -42,8 +42,8 @@ func test_mark_viewed_writes_to_override_holder() -> void:
 	# Pre-condition: unlock the chat so mark_viewed has something to flip
 	sys.fire_event_flag("event_flag_level_10_reached")
 	sys.mark_viewed("event_chat_level_10")
-	assert_true(sys.game_state_override.game_constants.has("party_chat_viewed_event_chat_level_10"),
-		"mark_viewed must persist viewed-state into the override holder, not a throwaway dict")
+	assert_true(sys.game_state_override.game_constants.has("cutscene_flag_party_chat_viewed_event_chat_level_10"),
+		"mark_viewed must persist the canonical cutscene_flag_party_chat_viewed_* key into the override holder, not a throwaway dict")
 
 
 # ── is_available flips false after mark_viewed (cross-pin) ─────────

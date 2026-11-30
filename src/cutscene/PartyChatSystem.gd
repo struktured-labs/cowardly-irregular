@@ -13,7 +13,12 @@ extends Node
 ##     before the chat becomes available
 ##
 ## A chat is AVAILABLE when:
-##   all `unlock` flags are set AND the `party_chat_viewed_<id>` flag is not.
+##   all `unlock` flags are set AND the viewed flag is not.
+##
+## The canonical viewed key is `cutscene_flag_party_chat_viewed_<id>`.
+## Chat JSON set_flag still uses the bare `party_chat_viewed_<id>` — the
+## director prefixes it. mark_viewed writes the same canonical key.
+## is_viewed also accepts the bare key so old saves stay viewed.
 ##
 ## Once played, `mark_viewed(id)` sets the viewed flag. The underlying
 ## cutscene is still playable via direct id (e.g. the gallery), this just
@@ -31,6 +36,19 @@ signal event_chat_unlocked(chat_id: String, title: String)
 ## a `game_constants: Dictionary` property. When null, falls back to the
 ## GameState autoload (standard runtime path).
 var game_state_override: Object = null
+
+## Canonical viewed key. The bare form is only read for old saves.
+const VIEWED_FLAG_PREFIX := "cutscene_flag_party_chat_viewed_"
+const VIEWED_FLAG_BARE_PREFIX := "party_chat_viewed_"
+
+
+static func viewed_flag(id: String) -> String:
+	return VIEWED_FLAG_PREFIX + id
+
+
+static func viewed_flag_bare(id: String) -> String:
+	return VIEWED_FLAG_BARE_PREFIX + id
+
 
 const REGISTRY := {
 	# ===== WORLD 1 — unlock once the chapter-4 sweep auto-completes =====
@@ -395,7 +413,7 @@ func fire_event_flag(flag: String) -> String:
 		for f in unlock:
 			if str(f) == flag:
 				continue
-			if not flags.get(f, false):
+			if not _unlock_flag_is_set(str(f)):
 				all_other_set = false
 				break
 		if all_other_set:
@@ -424,7 +442,7 @@ func mark_viewed(id: String) -> void:
 	if not _flags_reachable():
 		push_warning("[PartyChatSystem] mark_viewed('%s') — no GameState reachable; viewed-state not persisted" % id)
 		return
-	_flags()["party_chat_viewed_" + id] = true
+	_flags()[viewed_flag(id)] = true
 	chats_changed.emit()
 
 
@@ -434,13 +452,29 @@ func _is_unlocked(id: String) -> bool:
 		return false
 	var unlock: Array = entry.get("unlock", [])
 	for flag in unlock:
-		if not _flags().get(flag, false):
+		if not _unlock_flag_is_set(str(flag)):
 			return false
 	return true
 
 
+## True if this chat has been viewed. Reads the canonical key, then the bare key from old saves.
+func is_viewed(id: String) -> bool:
+	return _unlock_flag_is_set(viewed_flag(id))
+
+
 func _is_viewed(id: String) -> bool:
-	return _flags().get("party_chat_viewed_" + id, false)
+	return is_viewed(id)
+
+
+func _unlock_flag_is_set(flag: String) -> bool:
+	var flags := _flags()
+	if bool(flags.get(flag, false)):
+		return true
+	if flag.begins_with(VIEWED_FLAG_PREFIX):
+		return bool(flags.get(VIEWED_FLAG_BARE_PREFIX + flag.substr(VIEWED_FLAG_PREFIX.length()), false))
+	if flag.begins_with(VIEWED_FLAG_BARE_PREFIX):
+		return bool(flags.get(VIEWED_FLAG_PREFIX + flag.substr(VIEWED_FLAG_BARE_PREFIX.length()), false))
+	return false
 
 
 func _flags() -> Dictionary:

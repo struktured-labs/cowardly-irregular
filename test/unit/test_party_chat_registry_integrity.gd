@@ -126,4 +126,6 @@ func test_mark_viewed_does_not_write_for_unregistered_id() -> void:
 	sys.game_state_override = holder
 	sys.mark_viewed("__definitely_not_registered_xyz")
 	assert_false(holder.game_constants.has("party_chat_viewed___definitely_not_registered_xyz"),
-		"mark_viewed must not write a flag for unregistered ids — protective skip")
+		"mark_viewed must not write a bare flag for unregistered ids — protective skip")
+	assert_false(holder.game_constants.has("cutscene_flag_party_chat_viewed___definitely_not_registered_xyz"),
+		"mark_viewed must not write the canonical flag for unregistered ids — protective skip")

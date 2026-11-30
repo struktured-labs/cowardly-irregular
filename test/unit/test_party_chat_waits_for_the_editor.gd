@@ -5,7 +5,8 @@ extends GutTest
 
 const ABProfiles := preload("res://test/unit/helpers/autobattle_profiles.gd")
 const UNLOCK := "cutscene_flag_chapter1_complete"
-const VIEWED := "party_chat_viewed_world1_chapter2"
+const VIEWED := "cutscene_flag_party_chat_viewed_world1_chapter2"
+const VIEWED_BARE := "party_chat_viewed_world1_chapter2"
 
 var _gl
 var _ed
@@ -28,17 +29,18 @@ func after_all() -> void:
 ## A chat is offered: the first W1 chat unlocked and not yet viewed. The file's own values go back afterwards.
 func before_each() -> void:
 	_held.clear()
-	for k in [UNLOCK, VIEWED]:
+	for k in [UNLOCK, VIEWED, VIEWED_BARE]:
 		if GameState.game_constants.has(k):
 			_held[k] = GameState.game_constants[k]
 	GameState.game_constants[UNLOCK] = true
 	GameState.game_constants.erase(VIEWED)
+	GameState.game_constants.erase(VIEWED_BARE)
 
 
 func after_each() -> void:
 	for a in ["ui_cancel", "ui_accept", "ui_menu", "party_chat"]:
 		Input.action_release(a)
-	for k in [UNLOCK, VIEWED]:
+	for k in [UNLOCK, VIEWED, VIEWED_BARE]:
 		if _held.has(k):
 			GameState.game_constants[k] = _held[k]
 		else:

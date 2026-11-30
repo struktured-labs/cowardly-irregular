@@ -22,9 +22,10 @@ func before_each() -> void:
 	_party_chat.game_state_override = _game_state
 	add_child_autofree(_party_chat)
 
-	# Clear all registry-relevant flags
+	# Clear all registry-relevant flags (canonical and bare viewed keys)
 	for id in _party_chat.REGISTRY.keys():
-		_game_state.game_constants["party_chat_viewed_" + id] = false
+		_game_state.game_constants[_party_chat.viewed_flag(id)] = false
+		_game_state.game_constants[_party_chat.viewed_flag_bare(id)] = false
 		var entry: Dictionary = _party_chat.REGISTRY[id]
 		for flag in entry.get("unlock", []):
 			_game_state.game_constants[flag] = false
@@ -62,5 +63,9 @@ func test_mark_viewed_ignores_unknown_id() -> void:
 	_party_chat.mark_viewed("nonexistent_cutscene")
 	assert_false(
 		_game_state.game_constants.get("party_chat_viewed_nonexistent_cutscene", false),
-		"Unknown ids must not set viewed flag",
+		"Unknown ids must not set the bare viewed flag",
+	)
+	assert_false(
+		_game_state.game_constants.get("cutscene_flag_party_chat_viewed_nonexistent_cutscene", false),
+		"Unknown ids must not set the canonical viewed flag",
 	)
