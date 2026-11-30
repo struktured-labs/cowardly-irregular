@@ -2284,6 +2284,24 @@
         "masterite_arbiter_steampunk"
       ],
       "brief": "tools/music_prompts.json shared_tracks.boss_arbiter_steampunk"
+    },
+    "boss_curator_steampunk": {
+      "file": "assets/audio/music/boss_curator_steampunk.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Catalogued And Shelved",
+      "prompt": "A collector of things that should not be collected, in a hall of brass drawers that goes back further than the building. A music-box and celeste figure repeats with obsessive precision — the sound of an index being maintained — while heavy brass moves underneath with real menace. Strings run a cataloguing ostinato, item after item after item, never resting. Ticking escapement percussion keeps time like a mechanism that has never been allowed to stop. Ornate and beautiful on the surface, genuinely dangerous below it: this must HIT HARD, because being catalogued by this thing means becoming one of the items in the drawers. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin — the last seconds are as loud and as dense as the middle. No ritardando, no outro, no winding down, no final sustained chord. Mixed for a mono playback chain, so the character must live in the mid-range rather than in stereo width or air above 10 kHz.",
+      "style": "JRPG boss battle, ornate and obsessive, music-box and celeste over heavy brass, cataloguing ostinato in the strings, ticking escapement percussion, E-flat minor, 142 BPM, 16-bit steampunk",
+      "model": "suno-v6",
+      "duration": 141.2,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_curator_steampunk-78b8fd23.mp3",
+      "used_by": [
+        "masterite_curator_steampunk"
+      ],
+      "brief": "tools/music_prompts.json shared_tracks.boss_curator_steampunk"
     }
   },
   "tier_priority": [
