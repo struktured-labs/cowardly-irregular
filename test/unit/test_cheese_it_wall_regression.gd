@@ -239,3 +239,66 @@ func test_royal_spite_is_unchanged_and_still_answers_a_hit() -> void:
 			break
 	assert_gte(started.size(), 1, "Royal Spite must still fire when the king is hit with no wall")
 	assert_eq(started[0], "royal_spite")
+
+
+func test_the_wall_stands_in_front_of_the_stepped_back_king_with_a_grass_gap() -> void:
+	## The king steps back; the rats are placed from his ORIGINAL home so they occupy the grass he left.
+	var scene_script: GDScript = load("res://src/battle/BattleScene.gd")
+	var origin := Vector2(450, 365)
+	var step: float = scene_script.cheese_king_back_step(origin)
+	assert_gt(step, 0.0, "a mid-field king must have room to step back")
+	assert_lte(step, scene_script.CHEESE_KING_BACK_WANTED)
+	var backed: Vector2 = scene_script.cheese_king_backed_home(origin)
+	assert_eq(backed.y, origin.y, "the step is only away from the party, not up or down")
+	assert_eq(backed.x, origin.x - step)
+	# His staff stays on the field, not under the left enemy panel.
+	assert_gte(backed.x - scene_script.CHEESE_KING_FIGURE_LEFT, scene_script.CHEESE_FIELD_LEFT_MIN)
+	var king_right: float = backed.x + scene_script.CHEESE_KING_FIGURE_RIGHT
+	for i in 4:
+		var slot: Vector2 = scene_script.cheese_wall_slot_from_origin(origin, i)
+		assert_gt(slot.x, backed.x, "wall rat %d must stand in front of the stepped-back king" % i)
+		var rat_left: float = slot.x - scene_script.CHEESE_RAT_FIGURE_LEFT
+		var gap: float = rat_left - king_right
+		assert_gt(gap, 40.0, "wall rat %d needs a visible grass gap (got %.1fpx)" % [i, gap])
+	# A later Cheese It! uses the same origin: stepping back from the backed home would shrink the gap.
+	# Restore puts him at origin, so a second wall can be measured from the same place.
+	assert_eq(scene_script.cheese_king_backed_home(origin), backed)
+
+
+func test_the_king_returns_home_when_the_wall_is_gone() -> void:
+	var scene: Node = preload("res://test/unit/helpers/battle_scene_fixture.gd").build()
+	add_child_autofree(scene)
+	var king := _king()
+	var sprite := AnimatedSprite2D.new()
+	sprite.position = Vector2(450, 365)
+	sprite.set_meta("home_position", sprite.position)
+	autofree(sprite)
+	scene.add_child(sprite)
+	# _get_combatant_sprite looks up BattleManager.enemy_party, not test_enemies.
+	var saved: Array = BattleManager.enemy_party.duplicate()
+	BattleManager.enemy_party.clear()
+	BattleManager.enemy_party.append(king)
+	scene.test_enemies.clear()
+	scene.test_enemies.append(king)
+	scene.enemy_sprite_nodes.clear()
+	scene.enemy_sprite_nodes.append(sprite)
+	scene._enemy_base_positions.clear()
+	scene._enemy_base_positions.append(sprite.position)
+	scene._begin_cheese_king_step_back(king)
+	assert_true(sprite.has_meta("cheese_wall_origin_home"), "the original home is kept so he can return")
+	assert_eq(sprite.get_meta("cheese_wall_origin_home"), Vector2(450, 365))
+	assert_lt(sprite.get_meta("home_position").x, 450.0, "home_position must move back with him so lunges and sway follow")
+	assert_eq(scene._enemy_base_positions[0], sprite.get_meta("home_position"))
+	# Wall still up: a living tagged rat must keep him back.
+	var rat := _wall_rat(king, 0)
+	scene.test_enemies.append(rat)
+	scene._restore_cheese_king_if_wall_down(king)
+	assert_true(sprite.has_meta("cheese_wall_origin_home"), "a living wall rat must not send him home yet")
+	_kill(rat)
+	scene._restore_cheese_king_if_wall_down(king)
+	assert_false(sprite.has_meta("cheese_wall_origin_home"), "once the wall is gone, the origin stamp is cleared")
+	assert_eq(sprite.get_meta("home_position"), Vector2(450, 365), "and home_position is his original spot again")
+	assert_eq(scene._enemy_base_positions[0], Vector2(450, 365))
+	BattleManager.enemy_party.clear()
+	for e in saved:
+		BattleManager.enemy_party.append(e)
