@@ -2822,6 +2822,7 @@
   },
   "shift_supervisor": {
     "id": "shift_supervisor",
+    "music_track": "battle_factory",
     "name": "Shift Supervisor",
     "description": "An overzealous middle-manager type who weaponizes corporate jargon. Can buff other enemies' attack with 'motivational' speeches.",
     "level": 38,
@@ -2910,6 +2911,7 @@
   },
   "toxic_sludge": {
     "id": "toxic_sludge",
+    "music_track": "battle_factory",
     "name": "Toxic Sludge",
     "description": "Green industrial waste that gained sentience. It gurgles apologetically as it poisons everything it touches.",
     "level": 37,
@@ -2955,6 +2957,7 @@
   },
   "conveyor_gremlin": {
     "id": "conveyor_gremlin",
+    "music_track": "battle_factory",
     "name": "Conveyor Gremlin",
     "description": "A fast, cackling trickster that lives in the machinery. Steals tools, sabotages equipment, and vanishes before anyone can catch it.",
     "level": 37,
