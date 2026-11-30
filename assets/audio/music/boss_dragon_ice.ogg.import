@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/boss_dragon_ice.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://ca066en3wwmli"
+path="res://.godot/imported/boss_dragon_ice.ogg-62051e58e499ca88cec4eb5ea3c07186.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/boss_dragon_ice.ogg"
-dest_files=["res://.godot/imported/boss_dragon_ice.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/boss_dragon_ice.ogg-62051e58e499ca88cec4eb5ea3c07186.oggvorbisstr"]
 
 [params]
 

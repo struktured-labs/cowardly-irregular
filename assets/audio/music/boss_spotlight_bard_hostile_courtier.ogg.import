@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/boss_spotlight_bard_hostile_courtier.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://r1xvolp8ekl"
+path="res://.godot/imported/boss_spotlight_bard_hostile_courtier.ogg-8572389ec1d2c4df1f1abcc2cd09afb5.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/boss_spotlight_bard_hostile_courtier.ogg"
-dest_files=["res://.godot/imported/boss_spotlight_bard_hostile_courtier.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/boss_spotlight_bard_hostile_courtier.ogg-8572389ec1d2c4df1f1abcc2cd09afb5.oggvorbisstr"]
 
 [params]
 

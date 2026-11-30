@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/battle_spiteful_crow.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://cnfqjkrnw1shf"
+path="res://.godot/imported/battle_spiteful_crow.ogg-d6ec4da560b5d6cc1b7edcf02cac9dae.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/battle_spiteful_crow.ogg"
-dest_files=["res://.godot/imported/battle_spiteful_crow.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/battle_spiteful_crow.ogg-d6ec4da560b5d6cc1b7edcf02cac9dae.oggvorbisstr"]
 
 [params]
 

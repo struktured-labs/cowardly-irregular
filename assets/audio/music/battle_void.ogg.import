@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/battle_void.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://c1tt3olr6cq3g"
+path="res://.godot/imported/battle_void.ogg-85e1a1672c75a552c09af8ec9054c582.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/battle_void.ogg"
-dest_files=["res://.godot/imported/battle_void.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/battle_void.ogg-85e1a1672c75a552c09af8ec9054c582.oggvorbisstr"]
 
 [params]
 

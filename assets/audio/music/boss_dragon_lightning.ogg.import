@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/boss_dragon_lightning.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://chkfqdmcgt4jv"
+path="res://.godot/imported/boss_dragon_lightning.ogg-eb5af838cdf62901c4cc2622227f6583.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/boss_dragon_lightning.ogg"
-dest_files=["res://.godot/imported/boss_dragon_lightning.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/boss_dragon_lightning.ogg-eb5af838cdf62901c4cc2622227f6583.oggvorbisstr"]
 
 [params]
 

@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/boss_permadeath_reaper.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://dusavrqd5ljqc"
+path="res://.godot/imported/boss_permadeath_reaper.ogg-d8bda1134a29684121d51d279589d200.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/boss_permadeath_reaper.ogg"
-dest_files=["res://.godot/imported/boss_permadeath_reaper.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/boss_permadeath_reaper.ogg-d8bda1134a29684121d51d279589d200.oggvorbisstr"]
 
 [params]
 

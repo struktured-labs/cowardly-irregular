@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/battle_glitch.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://bkcmq6kxwjxpr"
+path="res://.godot/imported/battle_glitch.ogg-acefd59331fd65c426c77b9aeff0d138.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/battle_glitch.ogg"
-dest_files=["res://.godot/imported/battle_glitch.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/battle_glitch.ogg-acefd59331fd65c426c77b9aeff0d138.oggvorbisstr"]
 
 [params]
 

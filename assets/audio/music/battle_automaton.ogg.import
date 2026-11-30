@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/battle_automaton.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://cmro41yxwcn2d"
+path="res://.godot/imported/battle_automaton.ogg-b243ed19c16beee0dab9845fdda572b0.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/battle_automaton.ogg"
-dest_files=["res://.godot/imported/battle_automaton.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/battle_automaton.ogg-b243ed19c16beee0dab9845fdda572b0.oggvorbisstr"]
 
 [params]
 

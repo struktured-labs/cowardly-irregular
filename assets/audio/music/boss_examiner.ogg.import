@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/boss_examiner.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://dpa2wwncoshll"
+path="res://.godot/imported/boss_examiner.ogg-49bcd433ba8990d0c788d22d1bf50f6e.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/boss_examiner.ogg"
-dest_files=["res://.godot/imported/boss_examiner.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/boss_examiner.ogg-49bcd433ba8990d0c788d22d1bf50f6e.oggvorbisstr"]
 
 [params]
 

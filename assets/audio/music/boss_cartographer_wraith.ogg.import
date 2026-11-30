@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/boss_cartographer_wraith.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://e66qrad06thm"
+path="res://.godot/imported/boss_cartographer_wraith.ogg-d96819e282552200b29c0e3a31ac9025.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/boss_cartographer_wraith.ogg"
-dest_files=["res://.godot/imported/boss_cartographer_wraith.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/boss_cartographer_wraith.ogg-d96819e282552200b29c0e3a31ac9025.oggvorbisstr"]
 
 [params]
 

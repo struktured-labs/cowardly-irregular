@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/boss_spotlight_cleric_survive_target.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"
+uid="uid://ckbg481khjl4h"
+path="res://.godot/imported/boss_spotlight_cleric_survive_target.ogg-4c40b1f567a584b0e2f448c0cb396b5d.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/boss_spotlight_cleric_survive_target.ogg"
-dest_files=["res://.godot/imported/boss_spotlight_cleric_survive_target.ogg-8556ce82d07eaf54323cef9065b8fa92.oggvorbisstr"]
+dest_files=["res://.godot/imported/boss_spotlight_cleric_survive_target.ogg-4c40b1f567a584b0e2f448c0cb396b5d.oggvorbisstr"]
 
 [params]
 
