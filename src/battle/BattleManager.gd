@@ -9053,6 +9053,18 @@ func _execute_item(user: Combatant, item_id: String, targets: Array) -> void:
 		battle_log_message.emit("[color=gray]Cannot escape from this battle![/color]")
 		return
 
+	# Coward's Clause is field-only. Refuse before AP or consume, same contract as a
+	# boss-fight Smoke Bomb: the player must not spend the item to learn it won't fire.
+	if bool(item_effects.get("escape_dungeon", false)):
+		var why := "%s can't be used in battle" % _item_display_name(item_id)
+		if ItemSystem:
+			var specific := str(ItemSystem.ineffective_use_reason(item_id, targets, true))
+			if specific != "":
+				why = specific
+		print("  → %s" % why)
+		battle_log_message.emit("[color=gray]%s[/color]" % why)
+		return
+
 	## Tick 361: route enemy-targeting damage items (holy_water,
 	## bomb_fragment, arctic_wind, lightning_bolt) through
 	## _retarget_enemy instead of _retarget_ally. Pre-fix every

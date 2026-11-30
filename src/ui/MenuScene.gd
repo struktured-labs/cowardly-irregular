@@ -1064,6 +1064,14 @@ func _on_item_use_pressed(item_id: String) -> void:
 		# Tick 190: only consume on successful use — pre-fix unknown-id / no-effects items got consumed for no benefit.
 		if ItemSystem.use_item(source_member, item_id, [member]):
 			source_member.remove_item(item_id, 1)
+			var used: Dictionary = ItemSystem.get_item(item_id)
+			if bool(used.get("effects", {}).get("escape_dungeon", false)):
+				Toast.show_success(self, ItemSystem.dungeon_escape_use_message())
+				SoundManager.play_ui("portal_enter")
+				var game_loop = get_tree().root.get_node_or_null("GameLoop")
+				if game_loop and game_loop.has_method("escape_current_dungeon"):
+					game_loop.escape_current_dungeon()
+				return
 		else:
 			push_warning("[MenuScene] _on_item_use_pressed: ItemSystem.use_item('%s') failed for %s — item NOT consumed" % [item_id, source_member.combatant_name])
 		_update_party_list_hp()
