@@ -2633,10 +2633,45 @@
     "type": "magic",
     "animation": "cast_fire",
     "mp_cost": 25,
-    "description": "Triggers a volcanic eruption of magma beneath all enemies.",
+    "description": "Pyrroth's floor answers him. He spends a turn as the cracks glow, then the whole cavern floor erupts under the party. Defer to brace and take half; stun, silence or sleep him while it glows and it chokes off.",
     "damage_multiplier": 3.2,
     "element": "fire",
-    "target_type": "all_enemies"
+    "target_type": "all_enemies",
+    "boss_ultimate": {
+      "_comment": "struktured 2026-11-30 (main 29781): Pyrroth's telegraphed signature. Any HP; the glow turn is the warning, Defer the answer.",
+      "hp_below": 1.01,
+      "chance": 0.35,
+      "max_uses_per_battle": 3,
+      "cooldown_turns": 2,
+      "interrupted_by": ["stun", "silence", "sleep", "cannot_act"],
+      "charge_log": "Long cracks in the cavern floor begin to glow orange beneath the party...",
+      "charge_bark": "The floor is listening to me. You should be too.",
+      "broken_log": "The glow gutters out. The eruption dies in the rock!"
+    },
+    "vfx": {
+      "family": "fire",
+      "sequence": "sig_fire_dragon_magma",
+      "charge_glow": [1.0, 0.45, 0.1],
+      "charge_palette": "fire"
+    }
+  },
+  "ember_brand": {
+    "id": "ember_brand",
+    "name": "Ember Brand",
+    "type": "magic",
+    "animation": "cast_fire",
+    "mp_cost": 12,
+    "description": "Pyrroth marks one hero with a smouldering brand. The next fire that hero takes lands double, then the brand is spent. Purgatio scrubs it off.",
+    "damage_multiplier": 1.0,
+    "element": "fire",
+    "target_type": "single_enemy",
+    "effect": "ember_brand",
+    "effect_chance": 1.0,
+    "duration": 3,
+    "vfx": {
+      "family": "fire",
+      "sequence": "sig_fire_dragon_brand"
+    }
   },
   "mandatory_overtime": {
     "id": "mandatory_overtime",
