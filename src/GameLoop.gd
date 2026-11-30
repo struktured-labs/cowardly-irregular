@@ -5723,6 +5723,35 @@ func _start_battle_async(specific_enemies: Array = [], is_encounter: bool = fals
 	return true
 
 
+## The live exploration scene, or null when none is loaded. Used by field item gates
+## that need the current dungeon's exit and floor without reaching into a private var.
+func get_exploration_scene() -> Node:
+	return _exploration_scene
+
+
+## True while a story cutscene holds the input lock — dungeon-escape items refuse then.
+func is_story_sequence_locked() -> bool:
+	return InputLockManager != null and InputLockManager.has_lock("cutscene")
+
+
+## Consume already happened at the field menu. Clear the saved floor the same way
+## walking out the entrance stairs does, close the field menu, and fade to that
+## dungeon's overworld door with the existing area-transition path.
+func escape_current_dungeon() -> bool:
+	var dest: Dictionary = ItemSystem.dungeon_escape_destination(_exploration_scene) if ItemSystem else {}
+	if dest.is_empty():
+		return false
+	ItemSystem.clear_dungeon_floor_on_exit(_exploration_scene)
+	_teleport_transition_pending = true
+	_teardown_overworld_menu_widget()
+	_on_area_transition(str(dest.get("map", "")), str(dest.get("spawn", "")))
+	if SoundManager and SoundManager._current_music == "menu":
+		var after: String = _derive_current_scene_music_key()
+		if after != "":
+			SoundManager.play_area_music(after)
+	return true
+
+
 func _on_teleport_requested(target_map: String, spawn_point: String) -> void:
 	"""Handle debug teleport from overworld menu"""
 	_teleport_transition_pending = true

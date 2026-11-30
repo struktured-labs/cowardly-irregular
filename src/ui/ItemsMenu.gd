@@ -899,6 +899,13 @@ func _use_selected_item() -> void:
 		item_used.emit(item["id"], targets[0] if targets.size() > 0 else null)
 		# Play appropriate sound based on item type
 		var item_effects = item["data"].get("effects", {})
+		if bool(item_effects.get("escape_dungeon", false)):
+			Toast.show_success(self, ItemSystem.dungeon_escape_use_message())
+			SoundManager.play_ui("portal_enter")
+			var game_loop = get_tree().root.get_node_or_null("GameLoop")
+			if game_loop and game_loop.has_method("escape_current_dungeon"):
+				game_loop.escape_current_dungeon()
+			return
 		if item_effects.has("heal_hp") or item_effects.has("heal_hp_percent") or item_effects.has("heal_mp") or item_effects.has("heal_mp_percent"):
 			SoundManager.play_ui("heal")
 		else:
