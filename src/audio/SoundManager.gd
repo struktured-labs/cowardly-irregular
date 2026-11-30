@@ -3539,6 +3539,14 @@ func _fade_in_music(target_db: float) -> void:
 	_fade_in_tween.tween_property(_music_player, "volume_db", target_db, FADE_IN_DURATION)
 
 
+## Stop this bed if it is the one playing. A retried fight starts its own theme
+## only after the intro, so leaving "game_over" up scores the whole restart with
+## the you-lost track (struktured 2026-11-29, Cave Rat King Retry).
+func stop_if_current(track: String) -> void:
+	if track != "" and _current_music == track:
+		stop_music()
+
+
 func stop_music(keep_outgoing: bool = false) -> void:
 	"""Stop currently playing music. `keep_outgoing` leaves player B's crossfade running
 	(play_area_music's hand-off); every other caller wants the hard stop."""
