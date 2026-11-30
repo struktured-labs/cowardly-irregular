@@ -4,7 +4,7 @@
   "world": 1,
   "trigger": "event_companion_join",
   "background": "cave_entrance",
-  "description": "DRAFT (cowir-story, needs struktured's ruling). After the Rat King: a small stitched dragon-goblin joins the party at a W1 dragon cave mouth.",
+  "description": "DRAFT (cowir-story, needs struktured's ruling). After the Rat King: a small stitched dragon-goblin joins the party at a W1 dragon cave mouth. Staging DRAFT (cowir-cutscenes): knowing-look beats are pauses, silent '...' portrait looks and two narration glances; wording is cowir-story's.",
   "steps": [
     {
       "type": "letterbox_in",
@@ -29,7 +29,33 @@
           "text": "Halt, mortals. You stand before Prince Snary, Last Ember of the Sky Lords.",
           "theme": "enemy",
           "portrait": "goblin"
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.6
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Rogue",
+          "text": "...",
+          "theme": "rogue",
+          "portrait": "rogue"
         },
+        {
+          "speaker": "Fighter",
+          "text": "...",
+          "theme": "fighter",
+          "portrait": "fighter"
+        }
+      ]
+    },
+    {
+      "type": "dialogue",
+      "lines": [
         {
           "speaker": "Snary",
           "text": "You may carry my bag.",
@@ -59,7 +85,27 @@
           "text": "Busy.",
           "theme": "enemy",
           "portrait": "goblin"
-        },
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.5
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Bard",
+          "text": "...",
+          "theme": "bard",
+          "portrait": "bard"
+        }
+      ]
+    },
+    {
+      "type": "dialogue",
+      "lines": [
         {
           "speaker": "Mage",
           "text": "You're very small for a dragon.",
@@ -73,6 +119,14 @@
           "portrait": "goblin"
         }
       ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.8
+    },
+    {
+      "type": "narration",
+      "text": "Nobody says anything. Several people say it with their eyebrows."
     },
     {
       "type": "wait",
@@ -116,7 +170,16 @@
           "text": "Can you fight?",
           "theme": "fighter",
           "portrait": "fighter"
-        },
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.4
+    },
+    {
+      "type": "dialogue",
+      "lines": [
         {
           "speaker": "Snary",
           "text": "I will guard the rear. From behind you. Strategically.",
@@ -124,6 +187,29 @@
           "portrait": "goblin"
         }
       ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.9
+    },
+    {
+      "type": "narration",
+      "text": "Five people look at each other over his head, and agree, without a word, to find out exactly when."
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Rogue",
+          "text": "...",
+          "theme": "rogue",
+          "portrait": "rogue"
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.4
     },
     {
       "type": "narration",
