@@ -904,8 +904,8 @@
     },
     "prince_snary": {
       "path": "res://assets/sprites/monsters/overworld/prince_snary.png",
-      "frame_width": 32,
-      "frame_height": 32,
+      "frame_width": 48,
+      "frame_height": 48,
       "fps": 6,
       "tier": "T1",
       "animations": {
@@ -926,7 +926,7 @@
           "frames": 4
         }
       },
-      "source": "T1 overworld walk redo 2026-11-30 (struktured t359u, lane/companion-walk-redo): the first composite (tools/gen_prince_snary.py, goblin body + inked fire-dragon head) looked crude beside his battle strip and portrait. tools/redo_prince_snary_walk.py, gpt-image-1.5 high (~$0.19, cowir-sprites key) from his portrait + battle idle, then cleaned to the existing 128x128 / 32px cell format (4 rows walk_down/left/right/up x 4 frames; walk_right is the horizontal mirror of walk_left). Crisp pixel cleanup: transparent bg, 48-color sheet palette, nearest/BOX downsample, consistent bottom pivot. Identity: black fire-dragon head with ember glow, stubby orange horn, gold crown, green goblin body, brown tunic, purple collar. T1: artist veto applies."
+      "source": "T1 overworld walk v2 2026-11-30 (struktured t361u, lane/companion-walk-v2): v1 (lane/companion-walk-redo, 32px) looked muddy once a 1024 painting was shrunk to 32px cells. Regenerated with gpt-image-2.6-sunburst (OpenAI's current recommended model for detailed final assets; gpt-image-2 is deprecated) at 1536x1536, then nearest-neighbor 8x down to a 192x192 / 48px-cell grid matching the party walkers. 22-color locked palette, 1px dark outline, transparent bg, consistent bottom pivot; walk_right is the horizontal mirror of walk_left. Identity: black fire-dragon head with ember glow, stubby orange horn, gold crown, green goblin body, brown tunic, purple collar, small scimitar. tools/redo_prince_snary_walk_v2.py. CompanionFollower.cell_of() now derives the cell from texture width/4 so 32 and 48 both work. T1: artist veto applies."
     }
   },
   "monster_sheets": {

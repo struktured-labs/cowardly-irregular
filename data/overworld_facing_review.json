@@ -22,9 +22,9 @@
       "reviewed": "2026-11-01, cowir-sprites, at 6x: goblin/skeleton/snake/troll/wolf in profile toward travel; bat/ghost/imp/slime/spider are drawn front-on, so facing is not defined for them and the pin only stops an unreviewed redraw"
     },
     "overworld_monster_sheets/prince_snary": {
-      "sheet_sha256": "23353acaba40438231088b72f324a48bba9be6859a5afa73206395dc2a2a52c3",
+      "sheet_sha256": "c15c9c24ab9e4e743c4fe2483c28d4107beda19b5431e55eb3f4039d1a6a5a43",
       "strip": "res://docs/art/facing/overworld_monster_sheets/prince_snary.png",
-      "reviewed": "grokbot-cowir-main 2026-11-30 t359u walk redo: DOWN shows the dragon face (crown, stubby orange horn, ember eyes); UP is the back of the head and cape; LEFT/RIGHT are mirrored profiles facing the walk direction."
+      "reviewed": "grokbot-cowir-main 2026-11-30 t361u walk v2 (48px, gpt-image-2.6-sunburst): DOWN shows the dragon face (crown, stubby orange horn, ember eyes); UP is the back of the head, collar and scimitar; LEFT/RIGHT are mirrored profiles facing the walk direction."
     },
     "overworld_monster_sheets/skeleton": {
       "sheet_sha256": "81b1ea98ecc61ab1f3adbc0b77b6640a60571e0d4bd5cb14de2f0d8fd975dde2",
