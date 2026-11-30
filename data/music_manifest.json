@@ -2492,6 +2492,24 @@
         "diseased_rat",
         "steam_rat"
       ]
+    },
+    "battle_crawler": {
+      "file": "assets/audio/music/battle_crawler.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Eight Legs, No Mercy",
+      "prompt": "Giant spiders and armored beetles. A harpsichord ostinato skitters like eight legs on stone while tremolo violins tighten like a web pulling taut. A low clarinet stalks under a chromatic melody, and hard snare hits land like a shell slamming shut. Creepy, chitinous, relentless, and it never quite lets you breathe. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES JRPG battle, creepy crawling insect monsters, F minor, 140 BPM, chittering col legno strings, tremolo violins, harpsichord ostinato like many legs, low clarinet, tight snare, unsettling chromatic melody",
+      "model": "suno-v6",
+      "duration": 95.92,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_crawler-057ccd3f.mp3",
+      "used_by": [
+        "spider",
+        "ironback_beetle"
+      ]
     }
   },
   "tier_priority": [

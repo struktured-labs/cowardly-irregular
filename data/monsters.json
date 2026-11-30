@@ -217,6 +217,7 @@
   },
   "spider": {
     "id": "spider",
+    "music_track": "battle_crawler",
     "name": "Giant Spider",
     "description": "A venomous arachnid that lurks in forests and caves. Its webs slow movement.",
     "level": 4,
@@ -1249,6 +1250,7 @@
   },
   "ironback_beetle": {
     "id": "ironback_beetle",
+    "music_track": "battle_crawler",
     "name": "Ironback Beetle",
     "description": "A beetle the size of a horse with armor-plated carapace. Miniboss.",
     "level": 7,
