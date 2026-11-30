@@ -7935,9 +7935,16 @@ func _on_hit_negated(target: Combatant, banner: String) -> void:
 
 
 ## A boss drawing its breath is heard once, on the rising edge; the release keeps the signature's own cue.
-func _on_boss_charge_sound(_boss: Combatant, charging: bool) -> void:
+func _on_boss_charge_sound(boss: Combatant, charging: bool) -> void:
 	if charging:
-		SoundManager.play_battle("boss_charge_gather")
+		SoundManager.play_battle(charge_cue_of(BattleManager._ultimate_ability_of(boss)))
+
+
+## The gather cue an ultimate names for itself (boss_ultimate.charge_sfx), else the shared draw-in.
+static func charge_cue_of(ability: Dictionary) -> String:
+	var ult: Variant = ability.get("boss_ultimate", null)
+	var key := str((ult as Dictionary).get("charge_sfx", "")) if ult is Dictionary else ""
+	return key if key != "" else "boss_charge_gather"
 
 
 ## A stun or silence that breaks the charge: the gathered power snaps and spills.
