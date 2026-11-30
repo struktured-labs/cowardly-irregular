@@ -1995,6 +1995,7 @@
   },
   "fire_dragon": {
     "id": "fire_dragon",
+    "music_track": "boss_dragon_fire",
     "boss_terrain": "volcanic",
     "fx_signature": "inferno_rage",
     "fx_signature_card": {"title": "Inferno Rage", "subtitle": "The cave was only the warm-up."},
@@ -2077,6 +2078,7 @@
   },
   "ice_dragon": {
     "id": "ice_dragon",
+    "music_track": "boss_dragon_ice",
     "boss_terrain": "ice",
     "fx_signature": "absolute_zero",
     "fx_signature_card": {"title": "Absolute Zero", "subtitle": "Every degree, taken back at once."},

@@ -2158,6 +2158,42 @@
       "loop": false,
       "stinger": true,
       "generated_at": "2026-11-01"
+    },
+    "boss_dragon_fire": {
+      "file": "assets/audio/music/boss_dragon_fire.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "The Ember Wyrm",
+      "prompt": "An ancient fire dragon whose scales make the cave walls glow red. Open with an eruption — the heat arrives before the creature does. Roaring low brass and tremolo strings at a rolling boil, toms hammering underneath like something enormous shifting its weight. The melody is a blast of flame: wide, bright, and moving too fast to dodge. Aggressive brass stabs punch through the texture at irregular intervals, embers cracking. This must HIT HARD — a real dragon fight, overwhelming and urgent — with a sly confidence underneath, because it has done this many times and is genuinely enjoying itself. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin — the last seconds are as loud and as dense as the middle. No ritardando, no outro, no winding down, no final sustained chord. Mixed for a mono playback chain, so the character must live in the mid-range rather than in stereo width or air above 10 kHz.",
+      "style": "JRPG dragon boss battle, blazing and relentless, roaring low brass, fast tremolo strings, thunderous toms, aggressive brass stabs, F# minor, 158 BPM, 16-bit, furnace-hot",
+      "model": "suno-v6",
+      "duration": 160.0,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_dragon_fire-3e6a4cdb.mp3",
+      "used_by": [
+        "fire_dragon"
+      ],
+      "brief": "tools/music_prompts.json shared_tracks.boss_dragon_fire"
+    },
+    "boss_dragon_ice": {
+      "file": "assets/audio/music/boss_dragon_ice.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "The Frozen Sovereign",
+      "prompt": "A majestic ice dragon entombed in permafrost for centuries, whose breath freezes time itself. Enormous and unhurried where the fire dragon was frantic — the threat is inevitability, not speed. Sustained low strings hold like a glacier under pressure; crystalline bells and glockenspiel glitter across the top like frost spreading over armor. Brass swells slowly and enormously, each entry bigger than the last. Deep timpani mark time like something very old waking up and finding it is still strong. Regal, ancient, and genuinely dangerous — this must HIT HARD, but with crushing weight rather than fury. A sovereign, bored for centuries, mildly delighted that something interesting is finally happening. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin — the last seconds are as loud and as dense as the middle. No ritardando, no outro, no winding down, no final sustained chord. Mixed for a mono playback chain, so the character must live in the mid-range rather than in stereo width or air above 10 kHz.",
+      "style": "JRPG dragon boss battle, glacial and immense, sustained low strings, crystalline bell and glockenspiel detail, slow-swelling brass, deep timpani, B minor, 138 BPM, 16-bit, vast and cold",
+      "model": "suno-v6",
+      "duration": 163.5,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_dragon_ice-e2cc39fc.mp3",
+      "used_by": [
+        "ice_dragon"
+      ],
+      "brief": "tools/music_prompts.json shared_tracks.boss_dragon_ice"
     }
   },
   "tier_priority": [
