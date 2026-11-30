@@ -41,8 +41,10 @@ func _wheel(m: Node, up: bool) -> void:
 func test_the_floor_names_what_this_file_drives() -> void:
 	var g := load(JUKEBOX) as GDScript
 	var props: Array = g.get_script_property_list().map(func(p): return str(p["name"]))
-	for n in ["selected_index", "scroll_offset", "_generating", "_last_selected"]:
+	for n in ["selected_index", "scroll_offset", "_generating"]:
 		assert_has(props, n, "JukeboxMenu.%s must exist" % n)
+	## _last_selected is a static var: the property list omits it, so it is read through the script.
+	assert_true(g.get("_last_selected") is int, "JukeboxMenu._last_selected (static) must exist")
 	assert_true(g.get_script_method_list().any(func(f): return f["name"] == "_rows_shown"), "JukeboxMenu._rows_shown must exist")
 	SoundManager.play_ui("menu_move")
 	assert_true(SoundManager._sfx_cooldowns.has("menu_move"), "CONTROL: play_ui leaves a stamp, or the cue asserts measure nothing")
