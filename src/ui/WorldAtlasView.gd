@@ -14,6 +14,10 @@ const DIM := Color(0.55, 0.6, 0.75)
 const YOU_COLOR := Color(1.0, 1.0, 1.0)
 const ZOOMS := [1.0, 2.0, 4.0]  ## multiples of the fit-to-screen scale
 const PAN_STEP := 6  ## tiles per pan press at fit zoom; divided by the zoom
+const ICONS := "res://assets/sprites/ui/world_map_icons.png"  ## cowir-sprites' 12px strip, one cell per marker kind
+const ICON_CELL := 12
+const ICON_ORDER := ["village", "cave", "dragon", "castle", "portal", "you_are_here"]
+const PIN_TIP := Vector2(5.5, 9.5)  ## where in its cell the you-are-here pin points
 
 var world: int = 1
 var _zoom_i: int = 0
@@ -22,7 +26,7 @@ var _fit := 1.0
 var _frame: Control  ## clips the map
 var _map: TextureRect
 var _markers: Control
-var _you: ColorRect
+var _you: Control
 var _footer: Label
 var _blink := 0.0
 var _places: Dictionary = {}
@@ -142,12 +146,9 @@ func _build() -> void:
 	_places = WorldAtlas.places(world)
 	for key in _places:
 		var color: Color = OverworldMinimap.DOT_COLORS.get(OverworldMinimap._get_dot_type(key), Color(0.8, 0.8, 0.8))
-		var dot := ColorRect.new()
+		var dot := marker(OverworldMinimap._get_dot_type(key), color)
 		dot.name = "Place_" + key
-		dot.color = color
-		dot.size = Vector2(8, 8)
 		dot.set_meta("tile", _places[key])
-		dot.mouse_filter = MOUSE_FILTER_IGNORE
 		_markers.add_child(dot)
 		var lbl := Label.new()
 		lbl.name = "Name_" + key
@@ -161,11 +162,8 @@ func _build() -> void:
 		lbl.mouse_filter = MOUSE_FILTER_IGNORE
 		_markers.add_child(lbl)
 		_labels.append(lbl)
-	_you = ColorRect.new()
+	_you = marker("you_are_here", YOU_COLOR)
 	_you.name = "YouAreHere"
-	_you.color = YOU_COLOR
-	_you.size = Vector2(10, 10)
-	_you.mouse_filter = MOUSE_FILTER_IGNORE
 	_markers.add_child(_you)
 
 	var at := party_tile()
@@ -173,6 +171,30 @@ func _build() -> void:
 	if at.x >= 0 and _zoom_i > 0:
 		_center = Vector2(at) + Vector2(0.5, 0.5)
 	_layout()
+
+
+## The icon for `kind` from the sprite strip, or a plain square of `color` if the strip is missing.
+static func marker(kind: String, color: Color) -> Control:
+	var i := ICON_ORDER.find(kind)
+	var tex: Texture2D = load(ICONS) if i >= 0 and ResourceLoader.exists(ICONS) else null
+	var c: Control
+	if tex != null:
+		var at := AtlasTexture.new()
+		at.atlas = tex
+		at.region = Rect2(i * ICON_CELL, 0, ICON_CELL, ICON_CELL)
+		var tr := TextureRect.new()
+		tr.texture = at
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tr.stretch_mode = TextureRect.STRETCH_SCALE
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		c = tr
+	else:
+		var r := ColorRect.new()
+		r.color = color
+		c = r
+	c.set_meta("dot", kind)
+	c.mouse_filter = MOUSE_FILTER_IGNORE
+	return c
 
 
 ## Where the party is on this world's map: the live overworld if it is this world, else where it last stood.
@@ -216,10 +238,10 @@ func _layout() -> void:
 	var size := Vector2(WorldAtlas.map_size(world))
 	_map.position = tile_to_frame(Vector2.ZERO)
 	_map.size = size * s
-	var dot_px := clampf(s * 1.5, 6.0, 14.0)
+	var dot_px := float(ICON_CELL * (1 if _zoom_i == 0 else 2))  ## integer scale keeps the pixel icons crisp
 	var taken: Array[Rect2] = []
 	for c in _markers.get_children():
-		if c is ColorRect and c.has_meta("tile"):
+		if c.has_meta("dot") and c.has_meta("tile"):
 			var t: Vector2i = c.get_meta("tile")
 			c.size = Vector2(dot_px, dot_px)
 			c.position = tile_to_frame(Vector2(t) + Vector2(0.5, 0.5)) - c.size / 2.0
@@ -232,8 +254,9 @@ func _layout() -> void:
 		_place_name(lbl, dot_px, bounds, taken)
 	_you.visible = at.x >= 0
 	if _you.visible:
-		_you.size = Vector2(dot_px + 2.0, dot_px + 2.0)
-		_you.position = tile_to_frame(Vector2(at) + Vector2(0.5, 0.5)) - _you.size / 2.0
+		_you.size = Vector2(dot_px, dot_px)
+		var tip := PIN_TIP * (dot_px / ICON_CELL) if _you is TextureRect else _you.size / 2.0
+		_you.position = tile_to_frame(Vector2(at) + Vector2(0.5, 0.5)) - tip
 
 
 func _dist(lbl: Label, at: Vector2i) -> float:
@@ -288,7 +311,7 @@ func pan(dir: Vector2) -> void:
 func _process(delta: float) -> void:
 	_blink += delta
 	if _you:
-		_you.color = YOU_COLOR if fmod(_blink, 0.8) < 0.5 else Color(1.0, 0.85, 0.2)
+		_you.modulate = YOU_COLOR if fmod(_blink, 0.8) < 0.5 else Color(1.0, 0.85, 0.2)
 
 
 func _input(event: InputEvent) -> void:
