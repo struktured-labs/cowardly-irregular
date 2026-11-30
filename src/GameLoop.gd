@@ -1576,6 +1576,15 @@ func _input(event: InputEvent) -> void:
 				_open_party_chat_menu()
 				get_viewport().set_input_as_handled()
 
+	# R shoulder / C = Ask the companion (exploration only, once he is with the party). A save crystal's warp consumes R first.
+	if InputMap.has_action(CompanionAskMenu.ACTION) and event.is_action_pressed(CompanionAskMenu.ACTION):
+		if current_state == LoopState.EXPLORATION and not _overworld_menu and not _field_editor_open() and not _field_modal_open():
+			if (InputLockManager and InputLockManager.is_locked()) or _transition_in_progress:
+				return
+			if CompanionAsk.is_available():
+				_open_companion_ask()
+				get_viewport().set_input_as_handled()
+
 
 ## struktured 2026-08-25: "what about 'panicky mouse' buttons auto popping it up too".
 ## _unhandled_input receives ONLY events nothing consumed — so a click arriving here IS, by
@@ -2061,6 +2070,44 @@ func _on_party_chat_closed(_played_id: String) -> void:
 	_party_chat_menu_layer = null
 	if _exploration_scene and _exploration_scene.has_method("resume"):
 		_exploration_scene.resume()
+
+
+var _companion_ask_menu: Control = null
+var _companion_ask_layer: CanvasLayer = null
+var _companion_barks: CompanionBarks = null
+
+
+func _open_companion_ask() -> void:
+	if _companion_ask_menu and is_instance_valid(_companion_ask_menu):
+		return
+	if _exploration_scene and _exploration_scene.has_method("pause"):
+		_exploration_scene.pause()
+	_companion_ask_layer = CanvasLayer.new()
+	_companion_ask_layer.layer = 60
+	add_child(_companion_ask_layer)
+	_companion_ask_menu = CompanionAskMenu.new()
+	_companion_ask_menu.context = {"party_jobs": CompanionAsk.jobs_of(party)}
+	_companion_ask_layer.add_child(_companion_ask_menu)
+	_companion_ask_menu.closed.connect(_on_companion_ask_closed)
+	SoundManager.play_ui("menu_open")
+
+
+func _on_companion_ask_closed() -> void:
+	_companion_ask_menu = null
+	if _companion_ask_layer and is_instance_valid(_companion_ask_layer):
+		_companion_ask_layer.queue_free()
+	_companion_ask_layer = null
+	if _exploration_scene and _exploration_scene.has_method("resume"):
+		_exploration_scene.resume()
+
+
+## A scout report or idle bark on entering an area, as a toast; silent unless the companion is with the party.
+func _companion_bark_on_area(map_id: String) -> void:
+	if _companion_barks == null:
+		_companion_barks = CompanionBarks.new()
+	var line: String = _companion_barks.on_area_entered(map_id)
+	if line != "":
+		Toast.show(self, line, CompanionBarks.TOAST_COLOR, CompanionBarks.TOAST_HOLD_SEC)
 
 
 func _on_party_leader_changed(new_index: int) -> void:
@@ -6442,6 +6489,7 @@ func _on_area_transition(target_map: String, spawn_point: String) -> void:
 			"Entered %s" % area_display_name,
 			area_ctx,
 		)
+	_companion_bark_on_area(target_map)
 	# Tick 252: fire the matching RebalanceDaemon trigger so daemon gets
 	# the area-transition signal it was designed to react to (not just
 	# the wipe/defeat/level_up triggers). TRIGGER_AREA_ENTERED was
@@ -7043,7 +7091,7 @@ func _autogrind_ui_open() -> bool:
 ## TOP of them (measured 2026-10-02 on main). The autobattle editor is NOT listed: measured, neither its
 ## pad north face nor S ever reaches this opener while it is up, so a term here could never fire.
 func _field_modal_open() -> bool:
-	return _ui_is_showing(_field_settings_menu) or _ui_is_showing(_party_chat_menu)
+	return _ui_is_showing(_field_settings_menu) or _ui_is_showing(_party_chat_menu) or _ui_is_showing(_companion_ask_menu)
 
 
 ## Untyped on purpose: a typed Node parameter rejects a FREED object before the body runs, aborting the caller's whole check.
