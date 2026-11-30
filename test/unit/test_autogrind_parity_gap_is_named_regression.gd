@@ -58,6 +58,7 @@ const DECLARED := {
 	"multiplier": "NOT an ability-field read: 0 as `ability[\"multiplier\"]`. Four whole-file hits, four different dictionaries — two EXP-bonus dicts (:1062/:1064), a FOLLOWUP dict (:1541), and a dict WRITE (:5367). None reaches an ability",
 	"penalty": "NOT an ability-field read: 0 as `ability[\"penalty\"]`. :1075 reads injury[\"penalty\"] off a permanent injury and :7353 writes a dict key. warp_to_boss authors it and live enforces nothing — BattleManager:6799 says so in its own comment — so both engines ignore it equally",
 	"description": "presentation only — the grind renders nothing",
+	"boss_ultimate": "the grind gets it WITHOUT reading it: HeadlessBattleResolver._live_choice asks BattleManager.enemy_choice, whose _ultimate_action owns the charge/release clock and hands back 'charge' then the ability, both of which the resolver plays. Measured: 19 Royal Flush casts in 60 level-8 Rat King grinds (t337u, 2026-11-30)",
 	"summon_id": "live's own spawn is SCENE-SIDE: _execute_summon only emits monster_summoned, and BattleScene builds the combatant. Porting it headless also decides whether summoned enemies grant EXP, which changes the grind's reward economy — struktured's call, not a repair",
 	"summon_count": "see summon_id — same scene-side spawn",
 	"summon_duration": "see summon_id — same scene-side spawn",

@@ -3220,10 +3220,25 @@ func signature_sequence(caster: Combatant, ability_id: String) -> String:
 	if monster_id == "":
 		return ""
 	var entry = _load_monsters_data().get(monster_id, {})
-	if not (entry is Dictionary) or str(entry.get("fx_signature", "")) != ability_id:
+	if not (entry is Dictionary):
+		return ""
+	## A boss may own more than one signature (the Rat King's Royal Flush, t337u): fx_signatures {ability_id: {sequence, card}}.
+	var extra := _extra_signature(entry, ability_id)
+	if not extra.is_empty():
+		var extra_seq := str(extra.get("sequence", ""))
+		return extra_seq if extra_seq != "" and not FractalFX.load_sequence(extra_seq).is_empty() else ""
+	if str(entry.get("fx_signature", "")) != ability_id:
 		return ""
 	var seq_id := str(entry.get("fx_signature_sequence", "sig_" + monster_id))
 	return seq_id if not FractalFX.load_sequence(seq_id).is_empty() else ""
+
+
+## The monster row's fx_signatures entry for this ability, or {}.
+static func _extra_signature(entry: Dictionary, ability_id: String) -> Dictionary:
+	var all = entry.get("fx_signatures", {})
+	if not (all is Dictionary) or not (all as Dictionary).has(ability_id) or not ((all as Dictionary)[ability_id] is Dictionary):
+		return {}
+	return (all as Dictionary)[ability_id]
 
 
 ## A tier-3 spell a PARTY member casts takes the screen like a boss signature (struktured batch 2): its vfx "glory" sequence.
@@ -3247,6 +3262,40 @@ func _play_signature_windup(seq_id: String, caster_sprite: Node2D, windup: float
 	return true
 
 
+## Royal Flush's wind-up (t337u): a boss whose ultimate authors vfx.charge_glow throbs that colour for its whole charge
+## turn while motes of its palette are drawn into it and bubble up at its feet. Off at release, break or battle end.
+const CHARGE_GLOW_PULSE := 0.32
+func _boss_charge_glow(boss: Combatant, charging: bool) -> void:
+	var sprite = _get_combatant_sprite(boss)
+	if sprite == null or not is_instance_valid(sprite) or not (sprite is CanvasItem):
+		return
+	var old = sprite.get_meta("_charge_glow_tween", null)
+	if old is Tween and (old as Tween).is_valid():
+		(old as Tween).kill()
+	sprite.remove_meta("_charge_glow_tween")
+	if not charging:
+		(sprite as CanvasItem).self_modulate = Color.WHITE
+		return
+	var ult: Dictionary = BattleManager._ultimate_ability_of(boss)
+	var vfx = ult.get("vfx", {})
+	var raw = (vfx as Dictionary).get("charge_glow", null) if vfx is Dictionary else null
+	if not (raw is Array) or (raw as Array).size() < 3:
+		return
+	var glow := Color(float(raw[0]), float(raw[1]), float(raw[2]))
+	var palette := str((vfx as Dictionary).get("charge_palette", "rot"))
+	var facing: float = -1.0 if party_sprite_nodes.has(sprite) else 1.0
+	var tw := create_tween().set_loops()
+	tw.tween_property(sprite, "self_modulate", glow, CHARGE_GLOW_PULSE).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_callback(func():
+		if is_instance_valid(sprite):
+			var hand: Vector2 = _hand_anchor(sprite, facing)
+			var feet: Vector2 = _stable_sprite_anchor(sprite) + Vector2(0, 26)
+			EffectSystem.run_element_phase("gather", hand, hand, 1.0, {"dur": CHARGE_GLOW_PULSE * 2.0, "count": 12, "palette": palette})
+			EffectSystem.run_element_phase("rise", feet, feet, 0.8, {"dur": CHARGE_GLOW_PULSE * 2.0, "count": 6, "palette": palette, "ground_glow": true}))
+	tw.tween_property(sprite, "self_modulate", Color.WHITE, CHARGE_GLOW_PULSE).set_trans(Tween.TRANS_SINE)
+	sprite.set_meta("_charge_glow_tween", tw)
+
+
 ## The card, the bark and the push, then the sequence. Damage numbers wait for its impact like Fire's.
 func _play_signature(caster: Combatant, caster_sprite: Node2D, animator: BattleAnimatorClass, ability: Dictionary, targets: Array, seq_id: String) -> void:
 	_flush_full_render_damage()
@@ -3254,12 +3303,17 @@ func _play_signature(caster: Combatant, caster_sprite: Node2D, animator: BattleA
 	_full_render_dmg_attacker = caster
 	var card: Dictionary = {}
 	var entry = _load_monsters_data().get(str(caster.get_meta("monster_type", "")), {})
-	if entry is Dictionary and entry.get("fx_signature_card") is Dictionary:
+	var extra_sig: Dictionary = _extra_signature(entry, str(ability.get("id", ""))) if entry is Dictionary else {}
+	if not extra_sig.is_empty() and extra_sig.get("card") is Dictionary:
+		card = extra_sig["card"]
+	elif entry is Dictionary and entry.get("fx_signature_card") is Dictionary:
 		card = entry["fx_signature_card"]
 	var monster_id := str(caster.get_meta("monster_type", ""))
 	var is_boss := monster_id != ""
-	# A party glory spell is shown once per SPELL per battle at 1x; a boss's once per boss.
+	# A party glory spell is shown once per SPELL per battle at 1x; a boss's once per boss (each extra signature its own).
 	var shown_key := monster_id if is_boss else "glory:" + str(ability.get("id", seq_id))
+	if is_boss and not extra_sig.is_empty():
+		shown_key = monster_id + ":" + str(ability.get("id", ""))
 	var quiet: bool = not signature_sound_allowed()
 	# He plays at 4x (cowir-main 2026-11-01): a boss's FIRST signature each battle is shown at 1x pacing, later ones compress.
 	var slowed := false
@@ -6932,6 +6986,7 @@ func _on_action_executed(combatant: Combatant, action: Dictionary, targets: Arra
 
 ## A charging boss leans the music back (main 23917): only a FULL-tier battle dips, and a release always passes.
 func _on_boss_charge_changed(boss: Combatant, charging: bool) -> void:
+	_boss_charge_glow(boss, charging)
 	if charging and not (_intent_tier() == BattleJuice.Tier.FULL):
 		return
 	SoundManager.duck_for_charge(charging, boss)
