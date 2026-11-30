@@ -2171,6 +2171,7 @@
   },
   "lightning_dragon": {
     "id": "lightning_dragon",
+    "music_track": "boss_dragon_lightning",
     "boss_terrain": "cave",
     "fx_signature": "lightning_dash",
     "fx_signature_card": {"title": "Lightning Dash", "subtitle": "Faster than the turn order can say."},

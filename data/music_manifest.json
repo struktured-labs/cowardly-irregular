@@ -2194,6 +2194,24 @@
         "ice_dragon"
       ],
       "brief": "tools/music_prompts.json shared_tracks.boss_dragon_ice"
+    },
+    "boss_dragon_lightning": {
+      "file": "assets/audio/music/boss_dragon_lightning.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "The Storm's Edge",
+      "prompt": "A dragon of pure electrical fury that speaks faster than you can think. The fastest, most manic boss theme in the game — machine-gun sixteenth-note strings that never stop to breathe, stuttering brass firing in bursts, double-time percussion blistering underneath. Melodic ideas arrive already interrupting each other, arcing off in new directions mid-phrase, crackling and rewiring in real time. Pure ecstatic aggression: this creature is not angry, it is THRILLED, and the music is its adrenaline. Must HIT HARD through sheer relentless velocity — dangerous because you cannot keep up with it. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin — the last seconds are as loud and as dense as the middle. No ritardando, no outro, no winding down, no final sustained chord. Mixed for a mono playback chain, so the character must live in the mid-range rather than in stereo width or air above 10 kHz.",
+      "style": "JRPG dragon boss battle, manic and hyperfast, machine-gun sixteenth-note strings, stuttering brass, blistering double-time percussion, electric arcs, E minor, 178 BPM, 16-bit, the fastest track in the game",
+      "model": "suno-v6",
+      "duration": 184.8,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_dragon_lightning-8d277bd0.mp3",
+      "used_by": [
+        "lightning_dragon"
+      ],
+      "brief": "tools/music_prompts.json shared_tracks.boss_dragon_lightning"
     }
   },
   "tier_priority": [
