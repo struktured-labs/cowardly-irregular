@@ -32,8 +32,6 @@ var cursor_row: int = 0
 ## Vertical scroll so rules past the viewport follow the cursor. The AUTOBATTLE twin has had this
 ## since it grew past nine rules; this editor never got it, and it has no cap on rules at all.
 var _scroll_offset: float = 0.0
-## A row step scrolls cells under a still pointer; only a pointer that moved since may hover-select.
-var _pointer_moved_since_step: bool = true
 
 ## Hold-to-repeat. Vertical only: left/right move between CELLS of one rule, and repeating those
 ## would thrash its fields. The AUTOBATTLE twin got this when it was "the last long list with no
@@ -1140,7 +1138,6 @@ func _nav_step_row(step: int) -> void:
 	else:
 		cursor_row = clampi(cursor_row + 1, 0, maxi(0, rules.size() - 1))
 	cursor_col = mini(cursor_col, _get_max_col_for_row(cursor_row))
-	_pointer_moved_since_step = false
 	_update_cursor()
 	SoundManager.play_ui("menu_move")
 
@@ -1177,9 +1174,6 @@ func _input(event: InputEvent) -> void:
 	"""Handle input for grid navigation and editing"""
 	if not visible:
 		return
-
-	if event is InputEventMouseMotion:
-		_pointer_moved_since_step = true
 
 	## Same gate as AutogrindUI: a hint's dismiss press must not also drive this grid.
 	if TutorialHint.is_any_active():
@@ -1905,8 +1899,6 @@ func _on_grid_cell_clicked(cell: Control) -> void:
 
 func _on_grid_cell_hover(cell: Control) -> void:
 	"""Handle mouse hover on a grid cell - move cursor highlight"""
-	if not _pointer_moved_since_step:
-		return
 	var cell_type = cell.get_meta("cell_type")
 	var row_idx = cell.get_meta("row")
 
