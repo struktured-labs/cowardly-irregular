@@ -128,13 +128,15 @@ func test_a_notch_steps_one_row_under_a_still_pointer_while_the_grid_scrolls() -
 	if cell == null:
 		return
 	var at: Vector2 = cell.get_global_rect().get_center()
+	ed.set("cursor_row", 2)
+	ed._update_cursor()
 	var mv := InputEventMouseMotion.new()
 	mv.position = at
 	mv.global_position = at
 	vp.push_input(mv)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	assert_eq(_row(ed), 0, "CONTROL: the pointer rests on row 0")
+	assert_eq(_row(ed), 0, "CONTROL: a pointer that MOVED onto row 0 still hover-selects it, from row 2")
 	var offset_before: float = float(ed.get("_scroll_offset"))
 	for i in range(1, 20):
 		await _wheel_vp(vp, at)
