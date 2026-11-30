@@ -8358,5 +8358,157 @@
       "tier": "T1",
       "source": "The shared summoning circle every summon rises from (a separate still, cowir-battle 21015). gpt-image-2 on magenta, keyed and quantized to 64 colours -- tools/gen_summon_splash.py; T1, artist veto applies. One still on a transparent background, figure standing on its bottom edge; the battle sequence owns the motion (cowir-battle 21015)."
     }
+  },
+  "recipe_cards": {
+    "card_common": {
+      "path": "res://assets/sprites/ui/recipe_cards/card_common.png",
+      "frame_width": 64,
+      "frame_height": 88,
+      "art_window": [
+        6,
+        6,
+        52,
+        56
+      ],
+      "pips_rect": [
+        7,
+        72,
+        49,
+        4
+      ],
+      "pip_count": 10,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978)."
+    },
+    "card_rare": {
+      "path": "res://assets/sprites/ui/recipe_cards/card_rare.png",
+      "frame_width": 64,
+      "frame_height": 88,
+      "art_window": [
+        6,
+        6,
+        52,
+        56
+      ],
+      "pips_rect": [
+        7,
+        72,
+        49,
+        4
+      ],
+      "pip_count": 10,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978)."
+    },
+    "card_epic": {
+      "path": "res://assets/sprites/ui/recipe_cards/card_epic.png",
+      "frame_width": 64,
+      "frame_height": 88,
+      "art_window": [
+        6,
+        6,
+        52,
+        56
+      ],
+      "pips_rect": [
+        7,
+        72,
+        49,
+        4
+      ],
+      "pip_count": 10,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978)."
+    },
+    "card_locked": {
+      "path": "res://assets/sprites/ui/recipe_cards/card_locked.png",
+      "frame_width": 64,
+      "frame_height": 88,
+      "art_window": [
+        6,
+        6,
+        52,
+        56
+      ],
+      "pips_rect": [
+        7,
+        72,
+        49,
+        4
+      ],
+      "pip_count": 10,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978)."
+    },
+    "pip_filled": {
+      "path": "res://assets/sprites/ui/recipe_cards/pip_filled.png",
+      "frame_width": 4,
+      "frame_height": 4,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978). Lit over socket i at pips_rect.x + i*(4+1)."
+    },
+    "icon_heal_ally_under_50": {
+      "path": "res://assets/sprites/ui/recipe_cards/icon_heal_ally_under_50.png",
+      "frame_width": 20,
+      "frame_height": 20,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978). Sample icon for story 26928's 'heal_ally_under_50', drawn 2x into art_window."
+    },
+    "icon_defer_at_low_ap": {
+      "path": "res://assets/sprites/ui/recipe_cards/icon_defer_at_low_ap.png",
+      "frame_width": 20,
+      "frame_height": 20,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978). Sample icon for story 26928's 'defer_at_low_ap', drawn 2x into art_window."
+    },
+    "icon_advance_full_bank": {
+      "path": "res://assets/sprites/ui/recipe_cards/icon_advance_full_bank.png",
+      "frame_width": 20,
+      "frame_height": 20,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978). Sample icon for story 26928's 'advance_full_bank', drawn 2x into art_window."
+    },
+    "icon_bard_riff_unblinded": {
+      "path": "res://assets/sprites/ui/recipe_cards/icon_bard_riff_unblinded.png",
+      "frame_width": 20,
+      "frame_height": 20,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978). Icon for autogrind's catalog recipe 'bard_riff_unblinded' (Heckler, two beamed notes), drawn 2x into art_window."
+    },
+    "icon_cure_status": {
+      "path": "res://assets/sprites/ui/recipe_cards/icon_cure_status.png",
+      "frame_width": 20,
+      "frame_height": 20,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978). Icon for autogrind's catalog recipe 'cure_status' (Bedside Manner, a corked flask of remedy), drawn 2x into art_window."
+    },
+    "icon_finish_under_25": {
+      "path": "res://assets/sprites/ui/recipe_cards/icon_finish_under_25.png",
+      "frame_width": 20,
+      "frame_height": 20,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978). Icon for autogrind's catalog recipe 'finish_under_25' (Mercy Rule, a plain sword point down), drawn 2x into art_window."
+    },
+    "icon_hit_known_weakness": {
+      "path": "res://assets/sprites/ui/recipe_cards/icon_hit_known_weakness.png",
+      "frame_width": 20,
+      "frame_height": 20,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978). Icon for autogrind's catalog recipe 'hit_known_weakness' (Read the Room, an eye with a fire-orange iris), drawn 2x into art_window."
+    },
+    "icon_revive_ko": {
+      "path": "res://assets/sprites/ui/recipe_cards/icon_revive_ko.png",
+      "frame_width": 20,
+      "frame_height": 20,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978). Icon for autogrind's catalog recipe 'revive_ko' (Not Today, an ankh), drawn 2x into art_window."
+    },
+    "icon_steal_first": {
+      "path": "res://assets/sprites/ui/recipe_cards/icon_steal_first.png",
+      "frame_width": 20,
+      "frame_height": 20,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978). Icon for autogrind's catalog recipe 'steal_first' (Pockets First, a tied coin pouch), drawn 2x into art_window."
+    }
   }
 }
