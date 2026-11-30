@@ -14,6 +14,8 @@ static func make_clickable(item: Control, index: int, width: float, height: floa
 	button.position = Vector2(0, 0)
 	button.size = Vector2(width, height)
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
+	## A click must not leave the row holding GUI focus: menus drive themselves through _input, and a focused Button draws a focus box.
+	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(on_pressed)
 	button.mouse_entered.connect(on_hover)
 	item.add_child(button)
