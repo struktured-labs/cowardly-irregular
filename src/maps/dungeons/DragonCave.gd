@@ -55,6 +55,8 @@ var boss_cutscene_id: String = ""  # Cutscene JSON ID to play before boss fight 
 # combatant via set_meta("llm_persona_id", ...) right before battle_triggered.
 var boss_llm_persona_id: String = ""
 var total_floors: int = 3
+## Bump when a cave's floors are re-authored: a save from an older layout restarts this cave at floor 1 with its puzzles reset.
+var layout_version: int = 1
 var overworld_exit_spawn: String = "cave_entrance"
 ## Which overworld map this cave exits back to (default = W1 overworld)
 var overworld_exit_map: String = "overworld"
@@ -140,6 +142,8 @@ func _ready() -> void:
 	# Dungeons are never Mode 7 — clear the static so the overworld boost cannot leak in.
 	Mode7Overlay.is_active = false
 	Mode7Overlay.camera_angle = 0.0  # Defense-in-depth: OverworldPlayer reads this UNCONDITIONALLY, so a leaked non-zero angle would rotate dungeon movement.
+	if GameState and not has_meta("restoring_floor"):
+		reconcile_layout_version(GameState.game_constants)
 	_setup_scene()
 	_load_boss_state()
 	# Restore floor from save. Without this, a player who quits deep in
@@ -204,6 +208,29 @@ func _ready() -> void:
 	_maybe_warn_out_of_league()
 
 	exploration_ready.emit()
+
+
+const PUZZLE_STATE_SUFFIXES := ["_floor", "_switches", "_mechanics", "_mechanics2", "_fire"]
+
+
+## A save made against an older layout of this cave: its floor number and puzzle ids name cells that moved, so the
+## cave restarts at floor 1 with its puzzle state cleared. The boss flag lives elsewhere and is untouched. Returns true if it reset.
+func reconcile_layout_version(constants: Dictionary) -> bool:
+	if cave_id == "":
+		return false
+	var key := cave_id + "_layout_version"
+	var saved := int(constants.get(key, 1))
+	constants[key] = layout_version
+	if saved == layout_version:
+		return false
+	var touched := false
+	for suffix in PUZZLE_STATE_SUFFIXES:
+		if constants.has(cave_id + suffix):
+			constants.erase(cave_id + suffix)
+			touched = true
+	if touched:
+		print("[%s] layout v%d -> v%d: restarting this cave from floor 1" % [cave_id, saved, layout_version])
+	return touched
 
 
 const OUT_OF_LEAGUE_LEVEL_GAP: int = 5
