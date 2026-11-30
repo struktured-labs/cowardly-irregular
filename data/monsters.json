@@ -1704,6 +1704,7 @@
   },
   "time_phantom": {
     "id": "time_phantom",
+    "music_track": "boss_time_phantom",
     "name": "Time Phantom",
     "description": "A meta-boss that exists between save states. Can rewind its own actions.",
     "level": 15,
