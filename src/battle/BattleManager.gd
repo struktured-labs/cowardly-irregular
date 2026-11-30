@@ -568,7 +568,7 @@ func _current_weather() -> String:
 
 ## True for a player-side guest (the field companion): present in player_party, not a party member.
 static func is_guest(c: Variant) -> bool:
-	return c is Combatant and is_instance_valid(c) and (c as Combatant).is_guest
+	return is_instance_valid(c) and c is Combatant and (c as Combatant).is_guest
 
 
 ## The party proper: player_party without guests.
@@ -2190,7 +2190,7 @@ func _process_next_selection() -> void:
 		# _unlocked flag only fires on victory, so the lock is still on
 		# during the duel. Solo player_party ⇒ this IS their spotlight
 		# turn, override so the player controls it manually.
-		if is_spotlight_locked and core_party_size() == 1 and current_combatant in player_party:
+		if is_spotlight_locked and player_party.size() == 1 and current_combatant in player_party:
 			is_spotlight_locked = false
 	# A guest has no manual mode at all: no debug unlock, no solo-duel override, no Start toggle reaches this.
 	if is_guest(current_combatant):
@@ -10674,7 +10674,10 @@ func _is_signature_ability(combatant: Combatant, ability_id: String) -> bool:
 func _maybe_fire_party_line(combatant: Combatant, event_kind: String, event_data: Dictionary) -> void:
 	if combatant == null or not is_instance_valid(combatant):
 		return
-	if not (combatant in player_party) or is_guest(combatant):
+	if not (combatant in player_party):
+		return
+	# A guest has no party-line voice.
+	if is_guest(combatant):
 		return
 	if not combatant.is_alive:
 		return

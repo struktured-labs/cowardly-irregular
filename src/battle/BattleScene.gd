@@ -4909,7 +4909,7 @@ func _tick_menu_watchdog() -> void:
 	if now - _menu_wd_started_ms < MENU_WATCHDOG_MS:
 		return
 	# A spotlight-locked PC can't hold a manual menu — skip the 3x force-spawn ladder (~10s) and autobattle-resolve now. EXCEPT its own solo duel: the duelist plays manually there, so keep retrying rather than stealing the turn.
-	var own_solo_duel: bool = bm.core_party_size() == 1 and pc in bm.player_party and not pc.is_guest
+	var own_solo_duel: bool = bm.player_party.size() == 1 and pc in bm.player_party and not pc.is_guest
 	if "autobattle_locked" in pc and pc.autobattle_locked and not own_solo_duel:
 		log_message("[color=orange]⚠ %s auto-resolving turn (spotlight-locked, no manual menu)[/color]" % pc.combatant_name)
 		_reset_menu_watchdog()

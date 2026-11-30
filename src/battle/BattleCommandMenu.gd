@@ -120,14 +120,18 @@ func show_win98_command_menu(combatant: Combatant) -> void:
 			and "_battle_dialogue" in _scene and _scene._battle_dialogue \
 			and is_instance_valid(_scene._battle_dialogue) and _scene._battle_dialogue.visible
 
+	# A guest never gets a command menu, whatever the debug toggle or the party size says.
+	if combatant.is_guest:
+		last_silent_return_reason = "guest"
+		return
+
 	# Spotlight gate: locked PCs route through autobattle. Debug override wins.
 	# Solo-player_party override mirrors BattleManager._process_next_selection (msg 2372/2376): a duelist inside their own spotlight duel plays their turn.
 	if "autobattle_locked" in combatant and combatant.autobattle_locked:
 		var debug_override = GameState and "debug_all_pcs_unlocked" in GameState and GameState.debug_all_pcs_unlocked
 		# Their OWN duel is the one place a locked PC plays manually: routing (BattleManager) already overrides for solo duels, but this independent gate still refused the menu — watchdog looped 'Menu recovery' forever and the duel was unplayable (struktured cap 2026-07-11).
-		var own_solo_duel: bool = BattleManager.core_party_size() == 1 and combatant in BattleManager.player_party
-		# A guest never gets a command menu, whatever the debug toggle or the party size says.
-		if combatant.is_guest or (not debug_override and not own_solo_duel):
+		var own_solo_duel: bool = BattleManager.player_party.size() == 1 and combatant in BattleManager.player_party
+		if not debug_override and not own_solo_duel:
 			# Item 17 UX polish: user playtest report said "the game defaults
 			# to autobattle for all" — actually spotlight-lock forcing autobattle
 			# on 4/5 non-Fighter PCs is the design (msg 1950). Fire a first-
