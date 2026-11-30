@@ -235,7 +235,7 @@ func test_royal_spite_is_unchanged_and_still_answers_a_hit() -> void:
 	var king_row: Dictionary = monsters.get("cave_rat_king", {})
 	assert_eq(king_row.get("counter_abilities", []), ["royal_spite"],
 		"Royal Spite stays the Rat King's only counter")
-	assert_eq(int(king_row.get("stats", {}).get("max_hp", 0)), 1250, "Rat King HP is the retuned 1250")
+	assert_eq(int(king_row.get("stats", {}).get("max_hp", 0)), 1650, "Rat King HP is the play-copy 1250 + 400 = 1650 (23ce94222)")
 	assert_eq(int(king_row.get("stats", {}).get("attack", 0)), 149, "Rat King attack was not retuned")
 	assert_eq(float(king_row.get("counter_decay", 0.0)), 0.5, "Royal Spite still decays at 0.5^n")
 	var spite: Dictionary = _abilities().get("royal_spite", {})
