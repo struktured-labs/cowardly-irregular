@@ -1,0 +1,88 @@
+{
+  "id": "world1_chat_companion_stitches",
+  "title": "The Stitches",
+  "world": 1,
+  "trigger": "world1_chat_companion_stitches",
+  "background": "prologue_forest",
+  "description": "DRAFT (cowir-story, needs struktured's ruling). Party chat: the party asks about the seam on Cinderhorn's neck. W1 band, genre comedy only.",
+  "steps": [
+    {
+      "type": "letterbox_in",
+      "duration": 0.3
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Cleric",
+          "text": "The stitching on your neck. Does it hurt?",
+          "theme": "cleric",
+          "portrait": "cleric"
+        },
+        {
+          "speaker": "Cinderhorn",
+          "text": "A battle wound. The battle was enormous. I won it by leaving.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Mage",
+          "text": "Your wings and your legs move at different speeds.",
+          "theme": "mage",
+          "portrait": "mage"
+        },
+        {
+          "speaker": "Cinderhorn",
+          "text": "Ancient breathing technique.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Fighter",
+          "text": "You have nine hit points.",
+          "theme": "fighter",
+          "portrait": "fighter"
+        },
+        {
+          "speaker": "Cinderhorn",
+          "text": "Nine dragon hit points. That is like ninety of yours.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Bard",
+          "text": "You were right about the slimes. You were wrong about the king, the river, the moon and your own birthday.",
+          "theme": "bard",
+          "portrait": "bard"
+        },
+        {
+          "speaker": "Cinderhorn",
+          "text": "Four out of five is a dragon's average.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Bard",
+          "text": "That was one out of five.",
+          "theme": "bard",
+          "portrait": "bard"
+        },
+        {
+          "speaker": "Cinderhorn",
+          "text": "Dragon math.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_chat_viewed_world1_chat_companion_stitches",
+      "value": true
+    },
+    {
+      "type": "letterbox_out",
+      "duration": 0.3
+    }
+  ]
+}
