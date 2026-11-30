@@ -49,10 +49,14 @@ func _assert_all_resolve(topics: Array, what: String) -> void:
 		assert_false(answer.contains("{") or answer.contains("}"), "%s: %s left a token unreplaced: %s" % [what, t.get("id"), answer])
 
 
-func test_the_line_file_parses_and_is_marked_placeholder() -> void:
+func test_the_line_file_parses_and_is_marked_draft() -> void:
 	var lines := _json(CompanionData.LINES_PATH)
 	assert_false(lines.is_empty(), "companion_lines.json parses to an object")
-	assert_true(str(lines.get("_status", "")).begins_with("PLACEHOLDER"), "the text is marked as awaiting a ruling")
+	# Story's file uses _draft (needs a ruling). The ask-lane placeholder used _status PLACEHOLDER.
+	var status := str(lines.get("_status", ""))
+	var draft := str(lines.get("_draft", ""))
+	assert_true(status.begins_with("PLACEHOLDER") or draft.to_lower().contains("draft") or draft.to_lower().contains("ruling"),
+		"the text is marked as a draft awaiting a ruling")
 	for pool in POOLS:
 		var rows: Variant = lines.get(pool, null)
 		assert_true(rows is Array and not (rows as Array).is_empty(), "pool '%s' is a non-empty list" % pool)
@@ -99,6 +103,13 @@ func test_the_display_name_is_written_in_one_file_only() -> void:
 	for path in SOURCES:
 		var src := FileAccess.get_file_as_string(path)
 		assert_gt(src.length(), 0, "PRECONDITION: %s is readable" % path)
+		# companion_lines.json may mention the name in a _draft/_status note explaining the tokens;
+		# only the spoken pools have to stay token-only.
+		if path.ends_with("companion_lines.json"):
+			var parsed := _json(path)
+			src = ""
+			for line in _every_line(parsed):
+				src += str(line) + "\n"
 		for n in names:
 			assert_false(src.to_lower().contains(str(n).to_lower()), "%s spells the name '%s' instead of reading CompanionData" % [path, n])
 
