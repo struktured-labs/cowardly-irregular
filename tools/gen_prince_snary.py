@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Cinderhorn / Grut (2): a goblin body with a fire-dragon head, stitched at the neck. Derived T1, no API spend.
+"""Prince Snary (prince_snary; was Cinderhorn / Grut (2)): a goblin body with a fire-dragon head, stitched at the neck. Derived T1, no API spend.
 
 Brief: docs/character-profiles/cinderhorn.md section 3 and docs/design/companion-engine-needs.md section 1
 (lane/story-companion). Requested by cowir-main via grokbot (t344u), struktured asked for the full companion.
 
 Outputs, all T1 and all new files (nothing existing is modified):
-  assets/sprites/monsters/overworld/grut_2.png   128x128, 32px cells, rows down/left/right/up x 4 frames
-  assets/sprites/monsters/grut_2.png             goblin layout strip, 128px cells (idle 0-1, attack 2-3, hit 4, dead 5)
-  assets/sprites/portraits/grut_2.png            dialogue portrait, cut from the battle idle frame
+  assets/sprites/monsters/overworld/prince_snary.png   128x128, 32px cells, rows down/left/right/up x 4 frames
+  assets/sprites/monsters/prince_snary.png             goblin layout strip, 128px cells (idle 0-1, attack 2-3, hit 4, dead 5)
+  assets/sprites/portraits/prince_snary.png            dialogue portrait, cut from the battle idle frame
 
 Rules from the brief, and where each is kept:
   - body pixels are the goblin's, head and wing pixels are the fire dragon's, and the two palettes never blend
@@ -28,9 +28,9 @@ ROOT = Path(__file__).resolve().parent.parent
 OW_GOBLIN = ROOT / "assets/sprites/monsters/overworld/goblin.png"
 PRE_GOBLIN = ROOT / "assets/sprites/monsters/goblin.pre_artist.png"
 DRAGON = ROOT / "assets/sprites/monsters/fire_dragon.png"
-OUT_OW = ROOT / "assets/sprites/monsters/overworld/grut_2.png"
-OUT_BATTLE = ROOT / "assets/sprites/monsters/grut_2.png"
-OUT_PORTRAIT = ROOT / "assets/sprites/portraits/grut_2.png"
+OUT_OW = ROOT / "assets/sprites/monsters/overworld/prince_snary.png"
+OUT_BATTLE = ROOT / "assets/sprites/monsters/prince_snary.png"
+OUT_PORTRAIT = ROOT / "assets/sprites/portraits/prince_snary.png"
 
 # Fire-dragon ramp for the small head: the battle sheet's near-black scales and its lava glow, reduced to 9 inks.
 INK = {
@@ -349,7 +349,7 @@ def main() -> None:
     build_overworld().save(OUT_OW)
     frames = build_battle()
     strip(frames).save(OUT_BATTLE)
-    if "--derived-portrait" in sys.argv:  # the shipped portrait is tools/gen_grut_2_portrait.py's; this is the $0 fallback
+    if "--derived-portrait" in sys.argv:  # the shipped portrait is tools/gen_prince_snary_portrait.py's; this is the $0 fallback
         portrait(frames[0]).save(OUT_PORTRAIT)
     for p in (OUT_OW, OUT_BATTLE):
         print(f"wrote {p.relative_to(ROOT)}")
