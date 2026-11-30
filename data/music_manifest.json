@@ -2421,6 +2421,23 @@
       "used_by": [
         "optimization_itself"
       ]
+    },
+    "boss_operator": {
+      "file": "assets/audio/music/boss_operator.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Already Filed",
+      "prompt": "It does not fight you, it runs you, the way you have been running yourself since the first slime. A repeating piano figure like a routine executed forever, typewriter and stamp percussion filing every move you make, driving low strings and cold synth pulses. Inexorable and intense, each loop a little heavier. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "abstract boss battle, minimalist ostinato, 150 BPM, B minor, typewriter and stamp percussion, repeating piano figure, driving low strings, cold synth pulses, inexorable, intense",
+      "model": "suno-v6",
+      "duration": 127.36,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_operator-6a7fc6ff.mp3",
+      "used_by": [
+        "the_operator"
+      ]
     }
   },
   "tier_priority": [
