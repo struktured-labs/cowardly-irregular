@@ -1065,6 +1065,7 @@
   },
   "shadow_knight": {
     "id": "shadow_knight",
+    "music_track": "battle_dark_knight",
     "name": "Shadow Knight",
     "description": "A fallen warrior consumed by darkness. Miniboss.",
     "level": 11,
@@ -5940,6 +5941,7 @@
   },
   "dark_knight": {
     "id": "dark_knight",
+    "music_track": "battle_dark_knight",
     "name": "Dark Knight",
     "description": "A field elite. It does not wander, it does not hunt, and it does not leave. It is simply here, and it is watching you.",
     "level": 15,
