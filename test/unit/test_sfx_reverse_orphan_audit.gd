@@ -74,6 +74,8 @@ const DYNAMIC_PREFIXES := {
 	"voice_": "voice_",
 	# Recorded dialogue lines: SoundManager.voiced_line_clip finds them by the manifest entry's speaker+line, never by literal key; test_the_rat_king_speaks_his_lines proves each resolves.
 	"boss_line_": "voiced_line_clip",
+	# Voiced hero dialogue: the same speaker+line lookup (SoundManager.play_dialogue_box_line -> play_voiced_line -> voiced_line_clip); test_voiced_hero_dialogue proves the clips resolve.
+	"hero_line_": "voiced_line_clip",
 	# A door style's own cue, composed from the record's style in VillageDoor.play; test_every_door_style_has_its_own_voice proves each resolves.
 	"door_shop_": "\"door_%s_%s\"",
 	# The VICTORY! letter ticks, built as "victory_letter_%d" by SoundManager.play_victory_letter; test_each_victory_letter_ticks proves all seven resolve.
