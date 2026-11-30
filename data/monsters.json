@@ -3468,6 +3468,7 @@
   },
   "optimization_itself": {
     "id": "optimization_itself",
+    "music_track": "boss_optimization_itself",
     "name": "Optimization Itself",
     "description": "The force that erased everything. The final villain's echo, reduced to pure function. It is efficiency incarnate - no wasted movement, no unnecessary HP, no mercy. Removes one party member's buffs each turn because buffs are redundant overhead.",
     "level": 52,
