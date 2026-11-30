@@ -1,0 +1,82 @@
+{
+  "_draft": "cowir-story DRAFT, needs struktured's ruling. {name} is the companion's display name; {enemy}/{area}/{objective}/{drop} are filled in code.",
+  "scout_intro": [
+    "Hold. I sense... monsters. Specifically these ones.",
+    "A dragon always knows what lurks ahead. Here is what lurks ahead.",
+    "Listen closely, mortals. Ancient wisdom follows, with numbers.",
+    "Do not ask how I know. {name} simply knows."
+  ],
+  "lore_wrong": {
+    "1": [
+      "The castle was built by my grandfather in an afternoon. He was bored.",
+      "This river used to flow uphill until I asked it to stop.",
+      "The moon is a dragon egg. Mine, specifically. I am waiting for it to hatch.",
+      "The king owes me money. Most kings do."
+    ],
+    "2": [
+      "These houses were all one house once. It split from stress.",
+      "Lawns are a dragon invention. We used them as napkins.",
+      "That mailbox is three hundred years old. I can tell by its posture."
+    ],
+    "3": [
+      "Brass was discovered by a dragon who sneezed on a bell.",
+      "The clocks here run on dragon tears. Mostly mine. It was a long winter.",
+      "Steam is just fire that went to university."
+    ],
+    "4": [
+      "Every factory here was a dragon's hoard once. They kept the conveyor belts.",
+      "Forms were invented to slow down knights. It worked on knights.",
+      "Overtime is a dragon word. It means more gold."
+    ],
+    "5": [
+      "This place was built from old maps. I drew the good ones.",
+      "The numbers floating here are prophecy. I can read them. They say I am right.",
+      "Nothing here is broken. It is just showing its work."
+    ],
+    "6": [
+      "I have been here before. I was taller then.",
+      "Everything ends here. Not me. I am an exception.",
+      "The last world is the first world, read backwards. Dragon scholars agree."
+    ]
+  },
+  "ko_respawn": [
+    "I was not defeated. I was resting at zero. It is a dragon thing.",
+    "A strategic nap. You would not understand.",
+    "I let that one win. It needed the confidence.",
+    "Back. Did anyone see that? No? Good."
+  ],
+  "greet": [
+    "{name} is listening. Briefly.",
+    "You require wisdom. I have some spare.",
+    "Speak, mortal. Quickly. I bore easily."
+  ],
+  "objective_prefix": [
+    "Our quest, as I decreed it: ",
+    "My grandfather would say we must ",
+    "The ancient path is clear. We "
+  ],
+  "area_prefix": [
+    "This place? I named it. It is called ",
+    "Behold, ",
+    "Ah, my old summer home: "
+  ],
+  "enemy_prefix": [
+    "Expect these, in this order of cowardice: ",
+    "The local vermin, by name: ",
+    "Monsters ahead. Mine to command, yours to fight: "
+  ],
+  "rules_tips": [
+    "I do not take orders. I take rules. Write me some, and I will follow them to the letter.",
+    "If you want me braver, write it down. I respect paperwork.",
+    "My rules are blank? Then I shall do what dragons do. Cower, mostly.",
+    "First rule that fits is the rule I use. Put the important one on top.",
+    "Give me a rule for when I am hurt. I will not tell you when I am hurt."
+  ],
+  "idle_barks": [
+    "I am guarding the rear. You are the rear's front.",
+    "Nine hit points. Nine dragon hit points.",
+    "My horn itches. That means treasure, or rain.",
+    "I could fly us there. I choose not to.",
+    "If anyone asks, I was in front the whole time."
+  ]
+}

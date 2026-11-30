@@ -1,0 +1,142 @@
+{
+  "id": "world1_companion_join",
+  "title": "Cinderhorn the Unquenchable",
+  "world": 1,
+  "trigger": "event_companion_join",
+  "background": "cave_entrance",
+  "description": "DRAFT (cowir-story, needs struktured's ruling). After the Rat King: a small stitched dragon-goblin joins the party at a W1 dragon cave mouth.",
+  "steps": [
+    {
+      "type": "letterbox_in",
+      "duration": 0.4
+    },
+    {
+      "type": "narration",
+      "lines": [
+        "Something small is standing on a rock at the cave mouth, trying very hard to be tall.",
+        "It has a goblin's body, a dragon's head, and a line of stitches where the two were introduced."
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.4
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Cinderhorn",
+          "text": "Halt, mortals. You stand before Cinderhorn the Unquenchable, Last Ember of the Sky Lords.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Cinderhorn",
+          "text": "You may carry my bag.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Fighter",
+          "text": "You don't have a bag.",
+          "theme": "fighter",
+          "portrait": "fighter"
+        },
+        {
+          "speaker": "Cinderhorn",
+          "text": "Then you may carry my reputation. It is heavier.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Rogue",
+          "text": "Last Ember of the Sky Lords. Where are the other Sky Lords?",
+          "theme": "rogue",
+          "portrait": "rogue"
+        },
+        {
+          "speaker": "Cinderhorn",
+          "text": "Busy.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Mage",
+          "text": "You're very small for a dragon.",
+          "theme": "mage",
+          "portrait": "mage"
+        },
+        {
+          "speaker": "Cinderhorn",
+          "text": "I am very large for a goblin. Not that I would know any goblins. I know no goblins.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.3
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Cinderhorn",
+          "text": "Slimes drop potions. Three times in ten. Do not ask how I know. I am ancient.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Cleric",
+          "text": "And the dragon inside?",
+          "theme": "cleric",
+          "portrait": "cleric"
+        },
+        {
+          "speaker": "Cinderhorn",
+          "text": "Distant cousin. We do not speak. He owes me a mountain.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Bard",
+          "text": "We could use a guide.",
+          "theme": "bard",
+          "portrait": "bard"
+        },
+        {
+          "speaker": "Cinderhorn",
+          "text": "You could use a legend. Fortunately, they come as a set.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Fighter",
+          "text": "Can you fight?",
+          "theme": "fighter",
+          "portrait": "fighter"
+        },
+        {
+          "speaker": "Cinderhorn",
+          "text": "I will guard the rear. From behind you. Strategically.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        }
+      ]
+    },
+    {
+      "type": "narration",
+      "text": "He does not take orders. He does, it turns out, follow rules, if someone writes them for him."
+    },
+    {
+      "type": "set_flag",
+      "flag": "cutscene_flag_world1_companion_join_complete",
+      "value": true
+    },
+    {
+      "type": "letterbox_out",
+      "duration": 0.4
+    }
+  ]
+}
