@@ -901,6 +901,32 @@
           "frames": 4
         }
       }
+    },
+    "prince_snary": {
+      "path": "res://assets/sprites/companion/prince_snary_overworld.png",
+      "frame_width": 32,
+      "frame_height": 32,
+      "fps": 6,
+      "tier": "T1",
+      "animations": {
+        "walk_down": {
+          "row": 0,
+          "frames": 4
+        },
+        "walk_left": {
+          "row": 1,
+          "frames": 4
+        },
+        "walk_right": {
+          "row": 2,
+          "frames": 4
+        },
+        "walk_up": {
+          "row": 3,
+          "frames": 4
+        }
+      },
+      "source": "Derived T1 for the companion Prince Snary (final name, struktured 2026-11-30; was Cinderhorn, the W4 \"goblin (2)\"), struktured 2026-11-30 via cowir-main (t344u); brief: docs/character-profiles/snary.md (was cinderhorn.md) section 3 on lane/story-companion-snary. tools/gen_prince_snary.py, $0: the goblin overworld body (walk frames 0,1,0,1) with a hand-inked fire_dragon-palette head (one stubby horn, a tiny coronet) and lava wings on 4 frames; 1 px neutral seam with 4 staples at the neck; walk_right is walk_left mirrored. T1: artist veto applies."
     }
   },
   "monster_sheets": {
@@ -4103,6 +4129,33 @@
       },
       "tier": "T1",
       "source": "2026-11-22 cowir-sprites: its ranges now match masterite_arbiter_abstract's, the sheet it reuses, whose attack/hit/dead were redrawn from its own idle by the paid S4 motion regen (a7f3d1b46); no PNG written. EARLIER (kept for its history; its ranges no longer apply): DELIBERATE REUSE of masterite_arbiter_abstract.png — the Margin is the ONE-SHOT trial in the Vertex Antechamber, and one more face of the Calibrant, which wears the masks it has already spent on you. Same call as the_calibrant reusing chancellor_mordaine.png, and modelled on that entry down to this field: tier T1 is the REUSED art's tier, not a generation of mine — no PNG was written or touched. The bespoke sheet is cowir-sprites' call, briefed by this monster's _META_trial line in monsters.json and its bestiary entry; replace this entry when it ships. Registering SOMETHING here is not optional polish: without an entry test_monster_sprite_coverage_derived is right that a sub-final boss renders as a SLIME, so this is the floor, not the plan. dead 6-7 -> 7: frame 6 is an opaque panel of ~30 thumbnail sprites (cowir-sprites audit 2026-11-11, manifest only, PNG untouched). attack 2-3, hit 4-5, dead 7-7 -> frame 0, the idle picture: this legacy sheet holds a different creature in those frames (cowir-main ruling 23683, option a, tip 2; manifest only, PNG untouched; a regen swaps the ranges back)."
+    },
+    "prince_snary": {
+      "path": "res://assets/sprites/monsters/prince_snary.png",
+      "frame_width": 128,
+      "frame_height": 128,
+      "fps": 6,
+      "animations": {
+        "idle": {
+          "start": 0,
+          "end": 1
+        },
+        "attack": {
+          "start": 2,
+          "end": 3,
+          "impact": 1
+        },
+        "hit": {
+          "start": 4,
+          "end": 4
+        },
+        "dead": {
+          "start": 5,
+          "end": 5
+        }
+      },
+      "tier": "T1",
+      "source": "Derived T1 for the companion Prince Snary (final name, struktured 2026-11-30; was Cinderhorn, the W4 \"goblin (2)\"), struktured 2026-11-30 via cowir-main (t344u); brief: docs/character-profiles/snary.md (was cinderhorn.md) section 3 on lane/story-companion-snary. tools/gen_prince_snary.py, $0: goblin.pre_artist frame 0 (the AI goblin, so the artist's T2 goblin.png is never cut) with its head replaced by fire_dragon frame 0/1's head, cut to one stub horn, plus a coronet, a 3x-shrunk dragon wing and the stitched seam; composed at 256 and halved by nearest. attack = a lunge with a smoke puff (canon: smoke, not fire); hit = a recoil with the head lagging the body; dead = the head slumped forward at the seam. Authored facing LEFT like goblin.png: frames <= 128 px take BattleScene's artist-monster flip, which is right for an enemy and WRONG for him as a party-side ally."
     },
     "fire_dragon_enraged": {
       "path": "res://assets/sprites/monsters/fire_dragon.png",
