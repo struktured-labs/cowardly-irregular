@@ -92,3 +92,51 @@ func test_the_wheel_is_ignored_while_editing_a_cell() -> void:
 	ed.set("is_editing", true)
 	_wheel(ed, MOUSE_BUTTON_WHEEL_DOWN)
 	assert_eq(_row(ed), 0, "the wheel must not move the grid under an open cell editor")
+
+
+func _wheel_vp(vp: SubViewport, at: Vector2) -> void:
+	for pressed in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		ev.pressed = pressed
+		ev.position = at
+		ev.global_position = at
+		vp.push_input(ev)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+## Hover moves the cursor, and a step past the view scrolls the rows under a still pointer; a fresh cell's hover must not snap it.
+func test_a_notch_steps_one_row_under_a_still_pointer_while_the_grid_scrolls() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	add_child_autofree(vp)
+	var ed: Control = load(AG_EDITOR).new()
+	ed.size = Vector2(1280, 720)
+	vp.add_child(ed)
+	await get_tree().process_frame
+	var rules: Array = ed.get("rules") as Array
+	rules.clear()
+	for i in 24:
+		rules.append({"conditions": [COND.duplicate(true)], "actions": [ACT.duplicate(true)], "enabled": true})
+	ed.set("cursor_row", 0)
+	ed.set("cursor_col", 0)
+	ed._refresh_grid()
+	await get_tree().process_frame
+	var cell: Control = ed._get_cell_at_cursor()
+	assert_not_null(cell, "CONTROL: row 0 has a drawn cell to rest the pointer on")
+	if cell == null:
+		return
+	var at: Vector2 = cell.get_global_rect().get_center()
+	var mv := InputEventMouseMotion.new()
+	mv.position = at
+	mv.global_position = at
+	vp.push_input(mv)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq(_row(ed), 0, "CONTROL: the pointer rests on row 0")
+	var offset_before: float = float(ed.get("_scroll_offset"))
+	for i in range(1, 20):
+		await _wheel_vp(vp, at)
+		assert_eq(_row(ed), i, "notch %d must land on row %d, not wherever the scrolled grid put the pointer" % [i, i])
+	assert_gt(float(ed.get("_scroll_offset")), offset_before, "CONTROL: 19 notches scrolled the grid, so the still-pointer case was reached")
