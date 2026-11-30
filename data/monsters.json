@@ -5974,6 +5974,7 @@
   },
   "the_operator": {
     "id": "the_operator",
+    "music_track": "boss_operator",
     "name": "The Operator",
     "dialogue": {
       "intro": [
