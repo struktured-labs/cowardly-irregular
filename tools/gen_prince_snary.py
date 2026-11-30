@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Prince Snary (prince_snary; was Cinderhorn / Grut (2)): a goblin body with a fire-dragon head, stitched at the neck. Derived T1, no API spend.
+"""Prince Snary (prince_snary; was Cinderhorn, the W4 "goblin (2)"): a goblin body with a fire-dragon head, stitched at the neck. Derived T1, no API spend.
 
-Brief: docs/character-profiles/cinderhorn.md section 3 and docs/design/companion-engine-needs.md section 1
+Brief: docs/character-profiles/snary.md (was cinderhorn.md) section 3 and docs/design/companion-engine-needs.md section 1
 (lane/story-companion). Requested by cowir-main via grokbot (t344u), struktured asked for the full companion.
 
 Outputs, all T1 and all new files (nothing existing is modified):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prince Snary (prince_snary; was Cinderhorn / Grut (2)) dialogue portrait: one gpt-image edit, anchored on the derived battle composite. T1.
+"""Prince Snary (prince_snary; was Cinderhorn, the W4 "goblin (2)") dialogue portrait: one gpt-image edit, anchored on the derived battle composite. T1.
 
 Identity comes from tools/gen_prince_snary.py's own battle idle frame (goblin body, fire-dragon head, one stubby horn,
 coronet, stitched seam); style from the cleric portrait, as the story-portrait tools do.
