@@ -950,10 +950,16 @@ func _create_passive_details_panel(panel_size: Vector2) -> Control:
 
 
 ## One owner for a row step, shared by both directions.
+## Where the pointer stood when a key, pad or wheel step last rebuilt the rows: the fresh row under a STILL pointer fires
+## mouse_entered, and that hover must not snap the selection back. Null until such a step; cleared once the pointer moves.
+var _hover_hold = null
+
+
 func _nav_step(step: int, list_size: int) -> void:
 	if list_size <= 0:
 		return
 	selected_index = (selected_index + step + list_size) % list_size
+	_hover_hold = get_global_mouse_position()
 	_build_ui()
 	SoundManager.play_ui("menu_move")
 
@@ -1051,6 +1057,7 @@ func _input(event: InputEvent) -> void:
 		if list_size > 0:
 			var page_from: int = selected_index
 			selected_index = clampi(selected_index + page * MenuPaging.PAGE_ROWS, 0, list_size - 1)
+			_hover_hold = get_global_mouse_position()
 			_build_ui()
 			MenuPaging.play_step_cue(page_from, selected_index)
 		get_viewport().set_input_as_handled()
@@ -1209,7 +1216,7 @@ func _on_ability_click(index: int) -> void:
 
 func _on_ability_hover(index: int) -> void:
 	"""Handle mouse hover on an ability"""
-	if current_tab != Tab.ABILITIES:
+	if current_tab != Tab.ABILITIES or _hover_is_a_still_pointer():
 		return
 	if index != selected_index:
 		selected_index = index
@@ -1228,12 +1235,20 @@ func _on_passive_click(index: int) -> void:
 
 func _on_passive_hover(index: int) -> void:
 	"""Handle mouse hover on a passive"""
-	if current_tab != Tab.PASSIVES:
+	if current_tab != Tab.PASSIVES or _hover_is_a_still_pointer():
 		return
 	if index != selected_index:
 		selected_index = index
 		_build_ui()
 		SoundManager.play_ui("menu_move")
+
+
+## True while the pointer has not moved since a non-mouse step rebuilt the rows; a real move clears the hold.
+func _hover_is_a_still_pointer() -> bool:
+	if _hover_hold != null and get_global_mouse_position() == _hover_hold:
+		return true
+	_hover_hold = null
+	return false
 
 
 func _close_menu() -> void:

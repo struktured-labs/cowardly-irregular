@@ -101,3 +101,43 @@ func test_the_wheel_walks_the_passives_tab() -> void:
 	assert_gt(n, 1, "CONTROL: the passives tab lists more than one passive")
 	await _wheel(vp, Vector2(4, 4), false)
 	assert_eq(int(m.selected_index), 1, "the wheel steps the passives list too")
+
+
+func _key(vp: SubViewport, key: Key) -> void:
+	for pressed in [true, false]:
+		var ev := InputEventKey.new()
+		ev.keycode = key
+		ev.physical_keycode = key
+		ev.pressed = pressed
+		vp.push_input(ev)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+## The snap was never the wheel's alone: Down rebuilds the rows through the same _nav_step, so a parked mouse undid every key step.
+func test_a_key_step_holds_under_a_parked_pointer() -> void:
+	var r: Array = await _menu()
+	var vp: SubViewport = r[0]
+	var m: Control = r[1]
+	await _rest_on_first_row(vp, m)
+	await _key(vp, KEY_DOWN)
+	assert_eq(int(m.selected_index), 1, "Down with the mouse parked on the first row moves the selection and it stays")
+	await _key(vp, KEY_DOWN)
+	assert_eq(int(m.selected_index), 2, "a second Down moves it again")
+
+
+## CONTROL for the hold: a pointer that really moves onto another row still selects it.
+func test_a_moving_pointer_still_hovers_a_row() -> void:
+	var r: Array = await _menu()
+	var vp: SubViewport = r[0]
+	var m: Control = r[1]
+	var at: Vector2 = await _rest_on_first_row(vp, m)
+	await _wheel(vp, at, false)
+	var row: Control = m._ability_labels[2]
+	var mv := InputEventMouseMotion.new()
+	mv.position = row.get_global_rect().get_center()
+	mv.global_position = mv.position
+	vp.push_input(mv)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq(int(m.selected_index), 2, "moving the pointer onto the third ability selects it")
