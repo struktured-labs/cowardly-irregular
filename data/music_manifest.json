@@ -2266,6 +2266,24 @@
         "the_calibrant"
       ],
       "brief": "tools/music_prompts.json shared_tracks.boss_calibrant"
+    },
+    "boss_arbiter_steampunk": {
+      "file": "assets/audio/music/boss_arbiter_steampunk.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "The Verdict Engine",
+      "prompt": "Judgment delivered by machine. Pistons and ratchets ARE the percussion — a courtroom built out of gears, where the verdict is reached by mechanism rather than thought. A pipe organ states the charge; brass answers it in hard parallel blocks. A clockwork ostinato underneath never varies, because the process does not care about your argument. Steam vents punctuate the phrase ends like a gavel. This must HIT HARD — an Arbiter fight is a real fight — with the specific menace of a machine that has already computed the outcome and is merely executing the paperwork. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin — the last seconds are as loud and as dense as the middle. No ritardando, no outro, no winding down, no final sustained chord. Mixed for a mono playback chain, so the character must live in the mid-range rather than in stereo width or air above 10 kHz.",
+      "style": "JRPG boss battle, mechanical and judicial, pistons and ratchets as percussion, pipe organ against brass, relentless clockwork ostinato, G minor, 148 BPM, 16-bit steampunk",
+      "model": "suno-v6",
+      "duration": 146.8,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_arbiter_steampunk-19561209.mp3",
+      "used_by": [
+        "masterite_arbiter_steampunk"
+      ],
+      "brief": "tools/music_prompts.json shared_tracks.boss_arbiter_steampunk"
     }
   },
   "tier_priority": [

@@ -4125,6 +4125,7 @@
   },
   "masterite_arbiter_steampunk": {
     "id": "masterite_arbiter_steampunk",
+    "music_track": "boss_arbiter_steampunk",
     "name": "The Tolerance Limit",
     "description": "Machining tolerance expressed as violence. Within spec you are ignored entirely; outside it, you are corrected.",
     "level": 37,
