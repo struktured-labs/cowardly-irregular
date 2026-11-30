@@ -8,9 +8,10 @@ extends GutTest
 const MANIFEST := "res://data/sfx_manifest.json"
 
 ## Mordaine she/her (text 12 of 12, "Sorceress"); the Rat King he/him/his; the dragons are their shipped voices (struktured via cowir-main 21627).
-const CANON := {"Mordaine": "female", "Cave Rat King": "male", "The Lost Cartographer": "male", "Pyrroth": "male", "Glacius": "female", "Voltharion": "male", "Umbraxis": "male"}
+## The Warden and the five duel minibosses: cast by sfx on struktured's "go with your gut" (2026-11-30, main 29394); the text calls the Knight and Courtier "he".
+const CANON := {"Mordaine": "female", "Cave Rat King": "male", "The Lost Cartographer": "male", "Pyrroth": "male", "Glacius": "female", "Voltharion": "male", "Umbraxis": "male", "Chancellor's Warden": "male", "Skeleton Knight": "male", "Grinding Wound": "male", "Lockward": "female", "Prismatic Construct": "female", "Courtier": "male"}
 ## Voiced with no ruling yet; nothing is checked for a speaker listed here.
-const UNRULED := ["Chancellor's Warden"]
+const UNRULED := []
 ## A masked speaker is the character its key belongs to (world1_mordaine_secondary_unlock speaks as "???").
 const MASKED := {"boss_line_mordaine_unlock_": "Mordaine"}
 

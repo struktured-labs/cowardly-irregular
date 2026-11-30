@@ -23,6 +23,11 @@ of Edinburgh, 2019), licensed **CC BY 4.0**: https://doi.org/10.7488/ds/2645
 | mordaine.wav | Chancellor Mordaine (boss) | VCTK p225 (Southern England) | 12 s of sentences 10-24 concatenated, pitch -1 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS. Re-cast 2026-11-04: she was voiced from p258, a male speaker |
 | cartographer_wraith.wav | The Lost Cartographer (boss) | VCTK p274 (Essex) | 12 s of sentences 10-24 concatenated, pitch -2 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
 | castle_warden.wav | The Chancellor's Warden (boss) | VCTK p273 (Suffolk) | 12 s of sentences 10-24 concatenated, pitch -3 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| skeleton_knight.wav | The Skeleton Knight (duel miniboss) | VCTK p252 (Edinburgh) | 12 s of sentences 10-24 concatenated, pitch -3 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| grinding_wound.wav | The Grinding Wound (duel miniboss) | VCTK p237 (Fife) | 12 s of sentences 10-24 concatenated, pitch -5 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| lockward.wav | The Lockward (duel miniboss) | VCTK p276 (Oxford) | 12 s of sentences 10-24 concatenated, pitch -2 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
+| prismatic_construct.wav | The Prismatic Construct (duel miniboss) | VCTK p257 (Southern England) | 12 s of sentences 10-24 concatenated, no pitch shift, 24 kHz mono, -20 LUFS |
+| courtier.wav | The Sneering Courtier (duel miniboss) | VCTK p258 (Southern England) | 12 s of sentences 10-24 concatenated, pitch +2 st, formants shifted (rubberband), 24 kHz mono, -20 LUFS |
 
 No ElevenLabs output is used as a reference anywhere: its Prohibited Use Policy bars using Output
 "as input for any machine learning". The ElevenLabs-rendered clips are kept as audio only.
