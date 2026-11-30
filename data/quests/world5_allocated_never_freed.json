@@ -34,6 +34,11 @@
     "complete": [
       {"speaker": "Cached Memory", "text": "You came back. You saved the records. I have — I have all of them now. I know I didn't have room before. I have room now.", "theme": "mysterious"},
       {"speaker": "Cached Memory", "text": "Thank you for making room.", "theme": "mysterious"}
+    ],
+    "idle_after_complete": [
+      "The street arrives all at once now. Every tile, the same frame.",
+      "Nothing under the floor is keeping more than it can carry. Not any more.",
+      "Somebody decided what to keep and what to let go. The district runs better for it."
     ]
   },
   "objectives": [

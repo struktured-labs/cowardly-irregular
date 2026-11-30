@@ -30,6 +30,8 @@ const LATE_GIVERS := {
 	"world3_delay_in_everything": "sprocket_brasston",
 	"world3_lamplighters_logic": "clem_lamplighter",
 	"world6_before_she_left": "traveler_w6",
+	## Node Prime's district: "keeping more than it can carry", true of neither ending. 2026-11-30.
+	"world5_allocated_never_freed": "memory_leak_district",
 }
 ## Rivet Row givers whose own lines still describe the grievance (Voss's shift log, Dorrit's training, Grix's stock orders). 2026-11-29.
 const W4_GIVERS := {
