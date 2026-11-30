@@ -14,6 +14,17 @@ static func name_with_job(member_name: String, job_name: String, level_text: Str
 	var inner: String = level_text.strip_edges() if job_is_name(member_name, job_name) else job_name + level_text
 	return member_name if inner == "" else "%s (%s)" % [member_name, inner]
 
+## struktured 2026-11-29: mid-battle summons leave this panel when they die so
+## Cheese It! recasts cannot stack defeated rows over the battle log. Living
+## enemies always show; original encounter KOs may keep a DEFEATED row.
+static func lists_enemy_in_status_panel(enemy: Combatant) -> bool:
+	if enemy == null or not is_instance_valid(enemy):
+		return false
+	if enemy.is_alive:
+		return true
+	return not DamageRules.is_mid_battle_summon(enemy)
+
+
 const CharacterPortraitClass = preload("res://src/ui/CharacterPortrait.gd")
 
 var _scene  # Reference to parent BattleScene (untyped to avoid circular dependency)
@@ -824,35 +835,46 @@ func _status_label(combatant, status: String) -> String:
 	return out
 
 
+func _panel_enemies() -> Array:
+	var out: Array = []
+	if _scene == null:
+		return out
+	for e in _scene.test_enemies:
+		if lists_enemy_in_status_panel(e):
+			out.append(e)
+	return out
+
+
 func update_enemy_status() -> void:
-	"""Update enemy status display for all enemies"""
+	"""Update enemy status display for all visible enemies"""
 	if _scene.test_enemies.size() == 0:
 		return
 
-	# Create status boxes if needed
+	# Create status boxes if needed (rebuilds when dead summons leave)
 	_ensure_enemy_status_boxes()
 
-	# Update each enemy's status
-	for i in range(_scene.test_enemies.size()):
+	var roster: Array = _panel_enemies()
+	for i in range(roster.size()):
 		if i >= _enemy_status_boxes.size():
 			break
-		_update_enemy_member_status(i, _scene.test_enemies[i])
+		_update_enemy_member_status(i, roster[i])
 
 
 func _ensure_enemy_status_boxes() -> void:
-	"""Ensure we have status boxes for all enemies"""
+	"""Ensure we have status boxes for enemies that belong on the panel."""
 	var container = _scene.get_node_or_null("UI/EnemyStatusPanel/VBoxContainer")
 	if not container:
 		return
 
-	# Skip if already created for this enemy count
-	if _enemy_status_boxes.size() == _scene.test_enemies.size():
-		var all_valid = true
-		for box in _enemy_status_boxes:
-			if not is_instance_valid(box):
-				all_valid = false
+	var roster: Array = _panel_enemies()
+	var same := _enemy_status_boxes.size() == roster.size()
+	if same:
+		for i in roster.size():
+			var box = _enemy_status_boxes[i]
+			if not is_instance_valid(box) or box.get_meta("panel_enemy", null) != roster[i]:
+				same = false
 				break
-		if all_valid:
+		if same:
 			return
 
 	# Clear existing dynamic boxes
@@ -861,10 +883,11 @@ func _ensure_enemy_status_boxes() -> void:
 			box.queue_free()
 	_enemy_status_boxes.clear()
 
-	# Create status boxes for each enemy
-	for i in range(_scene.test_enemies.size()):
-		var enemy = _scene.test_enemies[i]
+	# Create status boxes for the visible roster only
+	for i in range(roster.size()):
+		var enemy = roster[i]
 		var box = _create_enemy_status_box(i, enemy)
+		box.set_meta("panel_enemy", enemy)
 		container.add_child(box)
 		_enemy_status_boxes.append(box)
 
@@ -901,8 +924,8 @@ func _create_enemy_status_box(idx: int, enemy: Combatant) -> VBoxContainer:
 	hp_label.text = "[color=gray]HP: ???[/color]"
 	box.add_child(hp_label)
 
-	# Add separator after each enemy except last
-	if idx < _scene.test_enemies.size() - 1:
+	# Add separator after each enemy except last (caller passes the visible-roster index)
+	if idx < _panel_enemies().size() - 1:
 		var sep = HSeparator.new()
 		sep.custom_minimum_size = Vector2(0, 4)
 		box.add_child(sep)

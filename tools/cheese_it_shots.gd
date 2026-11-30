@@ -97,6 +97,7 @@ func _init() -> void:
 		root.get_viewport().get_texture().get_image(),
 		ProjectSettings.globalize_path(OUT + "/wall.png")
 	) and ok
+	var names_wave1: Array = _wall_names(bm)
 
 	var backed_x := origin_x
 	var origin_kept := false
@@ -123,10 +124,80 @@ func _init() -> void:
 		returned_x = king_sprite.get_meta("home_position", king_sprite.position).x
 		home_again = not king_sprite.has_meta("cheese_wall_origin_home")
 
-	print("[SHOT] wall_minions %d · king_legal %s · origin_x %.1f backed_x %.1f returned_x %.1f origin_kept %s home_again %s · frames ok %s" % [
-		wall, str(king_legal), origin_x, backed_x, returned_x, str(origin_kept), str(home_again), str(ok)
+	if scene.has_method("_update_ui"):
+		scene._update_ui()
+	_hide_menus(root)
+	var panel_after_first: Array = _panel_names(scene)
+	print("[SHOT] panel_after_first_clear %s · wave1_names %s" % [str(panel_after_first), str(names_wave1)])
+
+	# Second Cheese It! after the post-clear cooldown, then clear that wall too.
+	if king.has_meta("cheese_it_ready_round"):
+		bm.current_round = int(king.get_meta("cheese_it_ready_round"))
+	else:
+		bm.current_round = bm.current_round + 2
+	king.current_mp = maxi(king.current_mp, 10)
+	bm._execute_ability(king, "cheese_it", [king])
+	_hide_menus(root)
+	for _f in 16:
+		await create_timer(0.08, true, false, true).timeout
+		_hide_menus(root)
+	ok = ShotGuard.save_or_refuse(
+		root.get_viewport().get_texture().get_image(),
+		ProjectSettings.globalize_path(OUT + "/wall2.png")
+	) and ok
+	var names_wave2: Array = _wall_names(bm)
+	var wall2: int = 0
+	for e in bm.enemy_party:
+		if is_instance_valid(e) and e.is_alive and bool(e.get_meta("cheese_wall", false)):
+			wall2 += 1
+	for e in bm.enemy_party.duplicate():
+		if is_instance_valid(e) and bool(e.get_meta("cheese_wall", false)) and e.is_alive:
+			e.current_hp = 0
+			e.is_alive = false
+			e.died.emit()
+	await create_timer(0.45, true, false, true).timeout
+	if scene.has_method("_update_ui"):
+		scene._update_ui()
+	_hide_menus(root)
+	ok = ShotGuard.save_or_refuse(
+		root.get_viewport().get_texture().get_image(),
+		ProjectSettings.globalize_path(OUT + "/panel_after_two_walls.png")
+	) and ok
+	var panel_final: Array = _panel_names(scene)
+	var unique_ok := _names_unique(names_wave1) and _names_unique(names_wave2)
+	var panel_ok := panel_final == ["Cave Rat King"] or (panel_final.size() == 1 and str(panel_final[0]).contains("Rat King"))
+	print("[SHOT] wall_minions %d · wall2 %d · king_legal %s · origin_x %.1f backed_x %.1f returned_x %.1f origin_kept %s home_again %s · wave1 %s wave2 %s · panel_final %s · unique %s panel_ok %s · frames ok %s" % [
+		wall, wall2, str(king_legal), origin_x, backed_x, returned_x, str(origin_kept), str(home_again),
+		str(names_wave1), str(names_wave2), str(panel_final), str(unique_ok), str(panel_ok), str(ok)
 	])
-	quit(0 if ok and wall == 4 and not king_legal and origin_kept and home_again and backed_x < origin_x - 1.0 else 1)
+	quit(0 if ok and wall == 4 and wall2 == 4 and not king_legal and origin_kept and home_again and backed_x < origin_x - 1.0 and unique_ok and panel_ok else 1)
+
+
+func _wall_names(bm) -> Array:
+	var names: Array = []
+	for e in bm.enemy_party:
+		if is_instance_valid(e) and bool(e.get_meta("cheese_wall", false)):
+			# include the wave just summoned (alive); skip already-dead from a prior wave
+			if e.is_alive:
+				names.append(str(e.combatant_name))
+	return names
+
+
+func _panel_names(scene: Node) -> Array:
+	var names: Array = []
+	if scene and scene._ui_manager:
+		for e in scene._ui_manager._panel_enemies():
+			names.append(str(e.combatant_name))
+	return names
+
+
+func _names_unique(names: Array) -> bool:
+	var seen: Dictionary = {}
+	for n in names:
+		if seen.has(n):
+			return false
+		seen[n] = true
+	return not names.is_empty()
 
 
 func _finish_intro(scene: Node) -> void:

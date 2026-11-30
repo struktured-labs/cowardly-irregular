@@ -61,6 +61,29 @@ static func ability_crit_chance(ability: Dictionary, swing_chance: float) -> flo
 ## True when a living Cheese It! wall minion on `side` is covering `combatant`.
 ## The wall is tagged on the minions (meta cheese_wall / cheese_wall_for), not a back-row rule,
 ## so rat_swarm / royal_summon allies do not accidentally hide the Rat King.
+## Godot 4: get_meta(name, null) still errors when the key is missing, because
+## null is treated as "no default". Always has_meta first.
+static func cheese_wall_owner(member: Variant) -> Variant:
+	if member == null or not is_instance_valid(member):
+		return null
+	if not member.has_meta("cheese_wall_for"):
+		return null
+	return member.get_meta("cheese_wall_for")
+
+
+static func is_cheese_wall_minion(member: Variant) -> bool:
+	return member != null and is_instance_valid(member) and bool(member.get_meta("cheese_wall", false))
+
+
+## Mid-battle summons (Cheese It! wall, Rat Swarm, Royal Summon) leave the enemy
+## side panel when they die so recasts cannot stack defeated rows over the log
+## (struktured 2026-11-29). Original encounter enemies can keep a DEFEATED row.
+static func is_mid_battle_summon(member: Variant) -> bool:
+	if member == null or not is_instance_valid(member):
+		return false
+	return bool(member.get_meta("summoned", false)) or bool(member.get_meta("cheese_wall", false))
+
+
 static func covered_by_cheese_wall(combatant: Variant, side: Array) -> bool:
 	if combatant == null or not is_instance_valid(combatant):
 		return false
@@ -71,9 +94,9 @@ static func covered_by_cheese_wall(combatant: Variant, side: Array) -> bool:
 			continue
 		if not bool(member.get("is_alive")):
 			continue
-		if not bool(member.get_meta("cheese_wall", false)):
+		if not is_cheese_wall_minion(member):
 			continue
-		if member.get_meta("cheese_wall_for", null) == combatant:
+		if cheese_wall_owner(member) == combatant:
 			return true
 	return false
 
