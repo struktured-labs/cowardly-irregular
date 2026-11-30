@@ -133,6 +133,11 @@ is now three painted plates (`assets/inn_night/inn_night_sky.png`, `inn_night_sk
 **STAND-IN, not your art.** If you ever want it: the Sleepy Slime Inn and its street under a starry
 night (bottom quarter buildings, open sky above, one dormer window lit), the same view with that
 window dark, and the same view at dawn — same framing in all three, no moon (the game draws it).
+Also STAND-IN (2026-11-30, struktured t339u): the optional party-in-beds shot that opens the night,
+`assets/inn_night/inn_beds_room.png` (guest room, five empty beds, gpt-image-2 via
+`tools/gen_inn_beds_plate.py`). The heroes in it are YOUR sprites — heads cut from each job's idle frame 0
+and tucked under the quilt in code, never repainted. A drawn version would be the room plus sleeping heads
+(eyes closed) for the five starters. Off with one line: `InnRestSequence.SHOW_PARTY_BEDS`.
 
 ---
 *Anything here can be reordered by whatever you're excited to draw — priority

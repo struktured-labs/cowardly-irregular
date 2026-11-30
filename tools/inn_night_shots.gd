@@ -2,21 +2,25 @@ extends SceneTree
 
 ## Frames of the inn night (InnRestSequence over the inn room), shown the way the game shows them, at fixed points of
 ## the night so a before/after is the same frame. xvfb + opengl3, not --headless. Run through tools/inn_night_shots.sh,
-## which sandboxes user://. --out=<dir> --prefix=<name> --gif_frames=N (N > 0 also writes seq_000.. for a GIF).
+## which sandboxes user://. --out=<dir> --prefix=<name> --gif_frames=N (N > 0 also writes seq_000.. for a GIF) --beds=fighter,cleric,mage,rogue.
 
 const ROOM := "res://assets/sprites/backgrounds/inn_interior.png"
-const KEYS := {"dim": -1.0, "dusk": 0.03, "night": 0.35, "late": 0.66, "dawn": 0.86, "morning": 1.0}
+const KEYS := {"dim": -1.0, "dusk": 0.03, "beds": 0.12, "cross": 0.24, "night": 0.35, "late": 0.66, "dawn": 0.86, "morning": 1.0}
 
 
 func _init() -> void:
 	var out_dir := "res://tmp/inn_night_shots"
 	var prefix := "shot"
 	var gif_frames := 0
+	## Who sleeps in the beds shot (no GameLoop here): a comma list of job ids, "" for an empty bed.
+	var beds := "fighter,cleric,mage,rogue"
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out_dir = a.get_slice("=", 1)
 		elif a.begins_with("--prefix="):
 			prefix = a.get_slice("=", 1)
+		elif a.begins_with("--beds="):
+			beds = a.get_slice("=", 1)
 		elif a.begins_with("--gif_frames="):
 			gif_frames = int(a.get_slice("=", 1))
 	out_dir = ProjectSettings.globalize_path(out_dir)
@@ -36,6 +40,9 @@ func _init() -> void:
 	await process_frame
 	seq.restored_lines = PackedStringArray(["HP + MP RESTORED"])
 	seq._build_readout()
+	if "bed_jobs" in seq:
+		seq.bed_jobs = Array(beds.split(",", true))
+		seq._fill_beds()
 	for key in KEYS:
 		var p: float = KEYS[key]
 		if p < 0.0:

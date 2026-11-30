@@ -40,6 +40,8 @@ const MOON_SET := 0.82
 const WINDOW_OUT := 0.16
 
 var progress := 0.0
+## When the last window goes out; InnRestSequence moves it later when the beds shot covers the start of the night.
+var window_out := WINDOW_OUT
 ## Seconds since the night began, for the twinkle only; the picture itself is a function of `progress`.
 var clock := 0.0
 var _stars: Array[Vector3i] = []
@@ -135,7 +137,7 @@ func _draw_painted() -> void:
 	var origin := ((size - plate_size) / 2.0).round()
 	var rect := Rect2(origin, plate_size)
 	var d := dawn()
-	var out: float = clampf((progress - WINDOW_OUT) / WINDOW_FADE, 0.0, 1.0)
+	var out: float = clampf((progress - window_out) / WINDOW_FADE, 0.0, 1.0)
 	draw_texture_rect(_night_tex, rect, false)
 	if out > 0.0:
 		draw_texture_rect(_dark_tex, rect, false, Color(1, 1, 1, out))
@@ -216,7 +218,7 @@ func _draw_blocks() -> void:
 	for step in 12:
 		_block(roof_x + step, ground + 10 - step, 60 - step * 2, 1, ROOF)
 	_block(roof_x + 44, ground - 8, 6, 9, ROOF)
-	if progress < WINDOW_OUT:
+	if progress < window_out:
 		_block(roof_x + 20, ground + 3, 4, 5, WINDOW)
 	elif d > 0.6:
 		_block(roof_x + 20, ground + 3, 4, 5, WINDOW.lerp(Color.WHITE, 0.3))
