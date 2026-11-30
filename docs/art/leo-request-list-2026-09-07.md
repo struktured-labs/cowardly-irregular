@@ -83,6 +83,16 @@ Roaming monsters and NPCs walk the overworld at 32px. We derive/generate these
 (they're tiny), so only grab any you personally care about — e.g. the slime or
 goblin waddling. Format: 128×128 sheet, 4×4 grid, rows = down/left/right/up.
 
+
+## Inn night — painted plates are STAND-IN (added 2026-11-30)
+
+struktured on the inn rest scene: "its the right idea but gpt2image needs a pass on it". The night
+is now three painted plates (`assets/inn_night/inn_night_sky.png`, `inn_night_sky_dark.png`,
+`inn_dawn_sky.png`, 640×360, one palette) made with gpt-image-2 by `tools/gen_inn_night_plates.py` —
+**STAND-IN, not your art.** If you ever want it: the Sleepy Slime Inn and its street under a starry
+night (bottom quarter buildings, open sky above, one dormer window lit), the same view with that
+window dark, and the same view at dawn — same framing in all three, no moon (the game draws it).
+
 ---
 *Anything here can be reordered by whatever you're excited to draw — priority
 is our read of impact, not a schedule. — Carmelo & the sprite pipeline*
