@@ -346,12 +346,15 @@ def portrait(idle: Image.Image) -> Image.Image:
 
 def main() -> None:
     OUT_OW.parent.mkdir(parents=True, exist_ok=True)
-    build_overworld().save(OUT_OW)
+    written = [OUT_BATTLE]
+    if "--inked-overworld" in sys.argv:  # superseded: the shipped walker is tools/gen_prince_snary_walker.py's
+        build_overworld().save(OUT_OW)
+        written.append(OUT_OW)
     frames = build_battle()
     strip(frames).save(OUT_BATTLE)
     if "--derived-portrait" in sys.argv:  # the shipped portrait is tools/gen_prince_snary_portrait.py's; this is the $0 fallback
         portrait(frames[0]).save(OUT_PORTRAIT)
-    for p in (OUT_OW, OUT_BATTLE):
+    for p in written:
         print(f"wrote {p.relative_to(ROOT)}")
 
 
