@@ -2659,6 +2659,26 @@
         "data_wraith",
         "recursive_loop"
       ]
+    },
+    "battle_void": {
+      "file": "assets/audio/music/battle_void.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Nothing Fights Back",
+      "prompt": "Fighting things that are defined by what is missing. Reversed piano phrases, deep sub bass pulses and glassy harmonics, cut by sudden silences that feel like holes in the music. Irregular meter that never lets you settle. Sparse, but every hit lands hard. Alien, tense, beautiful in an empty way. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "abstract battle, deconstructed, sparse but intense, irregular meter, 130 BPM, reversed piano, deep sub bass pulses, glass harmonics, sudden silences, granular textures, tense and alien",
+      "model": "suno-v6",
+      "duration": 168.4,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_void-61096405.mp3",
+      "used_by": [
+        "null_entity",
+        "forgotten_variable",
+        "empty_set",
+        "the_absence"
+      ]
     }
   },
   "tier_priority": [
