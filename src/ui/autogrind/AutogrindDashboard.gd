@@ -279,6 +279,13 @@ func _build_ui() -> void:
 	var stats_w = mini_w
 	var proj_w = chart_w
 
+	var footer_top: float = vp_size.y - 32.0
+	_compact_bottom = compact_bottom_needed(content_y + bottom_h + 4, footer_top, stats_w)
+	if _compact_bottom:
+		_build_compact_bottom(content_y, footer_top, stats_w, proj_w, mini_w + 16)
+		_build_footer(vp_size)
+		return
+
 	_build_session_stats_panel(Vector2(stats_w, bottom_h), Vector2(8, content_y))
 	_build_projections_panel(Vector2(proj_w, bottom_h), Vector2(mini_w + 16, content_y))
 
@@ -691,6 +698,14 @@ func add_battle_result(victory: bool, turns: int, exp_gained: int) -> void:
 
 
 func _refresh_battle_log() -> void:
+	if is_instance_valid(_battle_log_line):
+		if _battle_log_entries.is_empty():
+			_battle_log_line.text = "--"
+		else:
+			var last: Dictionary = _battle_log_entries[-1]
+			_battle_log_line.text = "%s  %d turns  +%d EXP" % ["WIN" if last["victory"] else "LOSS", last["turns"], last["exp"]]
+			_battle_log_line.add_theme_color_override("font_color", Color(0.4, 0.9, 0.4) if last["victory"] else Color(0.9, 0.3, 0.3))
+		return
 	if not _battle_log_container or not is_instance_valid(_battle_log_container):
 		return
 	for child in _battle_log_container.get_children():
@@ -921,8 +936,96 @@ func projection_accuracy(predicted_delta: int, actual_delta: int) -> float:
 
 
 func _update_projection(key: String, value: String) -> void:
+	_projection_values[key] = value
 	if key in _projection_labels and is_instance_valid(_projection_labels[key]):
 		_projection_labels[key].text = value
+	_refresh_projection_line()
+
+
+## ═══════════════════════════════════════════════════════════════════════
+## COMPACT BOTTOM (large Text Size): projections, battle log and stats strip become one-liners
+## ═══════════════════════════════════════════════════════════════════════
+
+## Short labels for the one-line projections readout, in the full panel's order.
+const PROJECTION_SHORT := [
+	["avg_exp_battle", "EXP/battle"], ["battles_per_min", "Battles/min"], ["battles_per_sec", "Battles/sec"],
+	["projected_exp_10m", "EXP 10min"], ["projected_gold_10m", "Gold 10min"], ["accuracy", "Accuracy"],
+]
+const ONE_LINE_BASE_PX := 11
+
+var _compact_bottom: bool = false
+var _projection_values: Dictionary = {}
+var _projection_line: Label = null
+var _battle_log_line: Label = null
+
+
+## True when Text Size is above 100% and the authored strip would run into the footer; at 100% nothing moves.
+func compact_bottom_needed(strip_y: float, footer_top: float, strip_w: float) -> bool:
+	if TextScale.scaled(100) <= 100:
+		return false
+	return strip_y + AutogrindStatsStrip.height_for_width(strip_w) > footer_top - 4.0
+
+
+func is_compact_bottom() -> bool:
+	return _compact_bottom
+
+
+func _one_line_h() -> float:
+	var fnt: Font = get_theme_font("font", "Label")
+	var px: int = TextScale.scaled(ONE_LINE_BASE_PX)
+	return ceilf(fnt.get_height(px) if fnt else float(px) * 1.4)
+
+
+## Session stats keep the full bottom height on the left; on the right, two one-line panels sit above a full-column strip.
+func _build_compact_bottom(y: float, footer_top: float, stats_w: float, col_w: float, col_x: float) -> void:
+	_build_session_stats_panel(Vector2(stats_w, footer_top - 4.0 - y), Vector2(8, y))
+	var panel_h: float = TITLE_BAND_H + 2.0 + _one_line_h() + 4.0
+	_projection_line = _build_one_line_panel("PROJECTIONS", Vector2(col_w, panel_h), Vector2(col_x, y), COLOR_GOOD)
+	_refresh_projection_line()
+	y += panel_h + 4.0
+	_battle_log_line = _build_one_line_panel("LAST BATTLE", Vector2(col_w, panel_h), Vector2(col_x, y), TEXT_COLOR)
+	_refresh_battle_log()
+	y += panel_h + 4.0
+	_stats_strip = AutogrindStatsStrip.new()
+	_stats_strip.position = Vector2(col_x, y)
+	_stats_strip.size = Vector2(col_w, AutogrindStatsStrip.height_for_width(col_w))
+	add_child(_stats_strip)
+
+
+func _build_one_line_panel(title_text: String, panel_size: Vector2, pos: Vector2, color: Color) -> Label:
+	var panel = Control.new()
+	panel.position = pos
+	panel.size = panel_size
+	add_child(panel)
+	var panel_bg = ColorRect.new()
+	panel_bg.color = PANEL_BG
+	panel_bg.size = panel_size
+	panel.add_child(panel_bg)
+	_add_border(panel, panel_size)
+	var title = Label.new()
+	title.text = title_text
+	title.position = Vector2(8, 2)
+	title.add_theme_font_size_override("font_size", _fit_px(title.text, 10, Vector2(panel_size.x - 16, TITLE_BAND_H)))
+	title.add_theme_color_override("font_color", DISABLED_COLOR)
+	panel.add_child(title)
+	var line = Label.new()
+	line.position = Vector2(12, TITLE_BAND_H + 2.0)
+	line.size = Vector2(panel_size.x - 24, _one_line_h())
+	line.clip_text = true
+	line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	line.add_theme_font_size_override("font_size", TextScale.scaled(ONE_LINE_BASE_PX))
+	line.add_theme_color_override("font_color", color)
+	panel.add_child(line)
+	return line
+
+
+func _refresh_projection_line() -> void:
+	if not is_instance_valid(_projection_line):
+		return
+	var parts: Array = []
+	for pair in PROJECTION_SHORT:
+		parts.append("%s %s" % [pair[1], str(_projection_values.get(pair[0], "--"))])
+	_projection_line.text = "  ·  ".join(parts)
 
 
 ## ═══════════════════════════════════════════════════════════════════════
