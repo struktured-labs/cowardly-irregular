@@ -65,6 +65,8 @@ var _scene = null
 var _one_shot_rank: String = ""
 var _snaps: Array[Callable] = []
 var _tweens: Array[Tween] = []
+## A fast win's EXP fills: real-time, outside _tweens, so the built-complete overlay does not snap them away.
+var _quick_tweens: Array[Tween] = []
 var _complete := false
 var _age := 0.0
 
@@ -1017,7 +1019,7 @@ func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay
 	var ko_mark := "" if alive else "  KO"
 	var final_top := _final_top_text(cr)
 	_snaps.append(func() -> void:
-		if is_instance_valid(fill):
+		if is_instance_valid(fill) and flourish:
 			fill.size = Vector2(bar_w * end_ratio, 8)
 			fill.color = Color(0.2, 0.8, 0.5)
 		if is_instance_valid(top):
@@ -1026,6 +1028,8 @@ func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay
 			gains.text = gains_text
 			gains.visible = true)
 	if not flourish:
+		fill.color = Color(0.2, 0.8, 0.5)
+		_quick_fill(fill, bar_w, start_ratio, end_ratio, leveled)
 		return
 
 	var tw := _track(create_tween())
@@ -1054,6 +1058,31 @@ func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay
 		tw.tween_property(fill, "size:x", bar_w * end_ratio, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	else:
 		tw.tween_property(fill, "size:x", bar_w * end_ratio, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+## Real seconds a fast win's bar takes from its old EXP to its new, a level's wrap included.
+const QUICK_FILL_SEC := 0.6
+
+
+## struktured 2026-11-30 (autobattle at 8x): a win too fast for the cascade still shows each bar climb; only a press skips it.
+func _quick_fill(fill: ColorRect, bar_w: float, start_ratio: float, end_ratio: float, leveled: bool) -> void:
+	if fill == null:
+		return
+	var legs: Array = [Vector2(start_ratio, 1.0), Vector2(0.0, end_ratio)] if leveled else [Vector2(start_ratio, end_ratio)]
+	var total := 0.0
+	for leg in legs:
+		total += maxf(0.0, leg.y - leg.x)
+	fill.size = Vector2(bar_w * start_ratio, 8)
+	if total <= 0.0:
+		fill.size = Vector2(bar_w * end_ratio, 8)
+		return
+	var tw := create_tween().set_ignore_time_scale(true)
+	_quick_tweens.append(tw)
+	var set_ratio := func(v: float) -> void:
+		if is_instance_valid(fill):
+			fill.size = Vector2(bar_w * v, 8)
+	for leg in legs:
+		tw.tween_method(set_ratio, leg.x, leg.y, maxf(0.01, QUICK_FILL_SEC * maxf(0.0, leg.y - leg.x) / total))
 
 
 func _gains_line(cr: Dictionary) -> String:
