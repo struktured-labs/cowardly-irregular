@@ -3,7 +3,7 @@ class_name UiFontGlyphs
 
 ## The rest of the pixel face: PixelText.GLYPHS holds the capitals, digits and battle punctuation the damage
 ## numbers were drawn with; this table adds what a whole UI needs (lowercase, the punctuation of paths, keys and
-## sentences, the menu arrows). Same hand: 5 columns at most, 7 rows from cap top to baseline. A glyph with NINE
+## sentences, the menu arrows). Same hand: 5 columns at most (the lettered pad pills take 7), 7 rows from cap top to baseline. A glyph with NINE
 ## rows hangs its last two below the baseline (g j p q y , ; _).
 ## PixelText keeps drawing from its own table, so a damage number never changes because a menu needed a letter.
 
@@ -84,7 +84,13 @@ const GLYPHS := {
 	"♪": ["..#..", "..##.", "..#.#", "..#..", ".##..", "###..", ".#..."],
 	"☠": [".....", ".###.", "#####", "#.#.#", "#####", ".###.", ".#.#."],
 	"⚔": ["#...#", ".#.#.", "..#..", ".#.#.", "##.##", "#...#", "....."],
-	## The PlayStation face shapes as hint text prints them (InputProfileManager.FACE_GLYPHS). Ⓐ Ⓑ Ⓧ Ⓨ stay on the Noto fallback: a cut-out letter in a 5-wide cell reads as 0 at 1x.
+	## The PlayStation face shapes as hint text prints them (InputProfileManager.FACE_GLYPHS).
+	## The lettered faces are a 7-wide pill with the letter cut out (struktured: "pixel pill"). In a 5-wide cell a
+	## cut-out letter read as 0 at 1x; seven columns leave the letter three, with a 2-px wall each side.
+	"Ⓐ": [".#####.", "###.###", "##.#.##", "##...##", "##.#.##", "##.#.##", ".#####."],
+	"Ⓑ": [".#####.", "##..###", "##.#.##", "##..###", "##.#.##", "##..###", ".#####."],
+	"Ⓧ": [".#####.", "##.#.##", "##.#.##", "###.###", "##.#.##", "##.#.##", ".#####."],
+	"Ⓨ": [".#####.", "##.#.##", "##.#.##", "###.###", "###.###", "###.###", ".#####."],
 	"○": [".....", ".###.", "#...#", "#...#", "#...#", ".###.", "....."],
 	"□": [".....", "#####", "#...#", "#...#", "#...#", "#####", "....."],
 	"△": [".....", "..#..", ".#.#.", ".#.#.", "#...#", "#####", "....."],

@@ -221,7 +221,11 @@ static func _build(rim: bool) -> FontFile:
 	var table: Dictionary = glyph_table()
 	var nom: int = nominal()
 	var pad: int = 1 if rim else 0
-	var cell := Vector2i(5 + pad * 2 + 2, ROWS + DESCENT_ROWS + pad * 2 + 2)
+	## As wide as the widest glyph (the pad pills are 7), so no glyph runs into its atlas neighbour.
+	var widest: int = 5
+	for k in table:
+		widest = maxi(widest, str(table[k][0]).length())
+	var cell := Vector2i(widest + pad * 2 + 2, ROWS + DESCENT_ROWS + pad * 2 + 2)
 	var chars: Array = table.keys()
 	var grid_rows: int = int(ceil(float(chars.size()) / float(ATLAS_COLS)))
 	var img := Image.create(cell.x * ATLAS_COLS, cell.y * grid_rows, false, Image.FORMAT_RGBA8)
