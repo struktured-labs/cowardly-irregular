@@ -1594,6 +1594,35 @@
       "tier": "T2",
       "source": "gpt-image-1 4-pose contact-sheet anchored to artist goblin reference (tools/regen_monster_artist_style.py). chivalric plate skeleton — Fighter spotlight-duel miniboss (msg 1950)"
     },
+    "ember_warden": {
+      "path": "res://assets/sprites/monsters/cursed_armor.png",
+      "frame_width": 256,
+      "frame_height": 256,
+      "fps": 8,
+      "tier": "T1",
+      "animations": {
+        "idle": {
+          "start": 3,
+          "end": 4
+        },
+        "attack": {
+          "start": 3,
+          "end": 3
+        },
+        "hit": {
+          "start": 3,
+          "end": 3
+        },
+        "dead": {
+          "start": 3,
+          "end": 3
+        }
+      },
+      "generator": "legacy AI-gen (pre-2026-07-02 bulk regen; identity preserved via mass revert of homogenizing regen — cowir-main msg 2516/user feedback)",
+      "source": "PLACEHOLDER ALIAS of cursed_armor.png (same ranges), 2026-11-30: the Ember Warden is new (struktured via cowir-main 29782) and has no sheet of its own yet. Same precedent as castle_warden on shadow_knight.png. A forge-hot plate sheet is a standing ask to cowir-sprites.",
+      "flip_h": false,
+      "flip_h_reason": "NOT flipped: struktured, playing .758 on 2026-11-01, reported it facing the wrong way with the flip on, and chose the unflipped sheet from a frame-by-frame A/B. The sheet is mixed-facing (idle front-on, death swings the other way), so his reading in play is the ruling. Re-review if the art is redrawn."
+    },
     "fire_dragon": {
       "path": "res://assets/sprites/monsters/fire_dragon.png",
       "frame_width": 256,

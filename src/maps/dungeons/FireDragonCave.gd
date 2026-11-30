@@ -216,6 +216,43 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 ## Each W1 dragon cave has its own SoundManager routing arm; without
 ## this override they inherited "cave" and all four played the generic
 ## medieval dungeon bed.
+## struktured 2026-11-30 (cowir-main 29782): an elite two levels under Pyrroth holds the last stair, past the great door.
+const WARDEN_ID: String = "ember_warden"
+const WARDEN_FLAG: String = "ember_warden_defeated"
+var _warden_triggered: bool = false
+
+
+## Grandfathered: a save that already beat Pyrroth is never walled off by a guard added later.
+func _warden_defeated() -> bool:
+	if GameState == null:
+		return true
+	var flags: Dictionary = GameState.game_constants.get("dungeon_flags", {})
+	if bool(flags.get(boss_flag_key, false)) or bool(flags.get(WARDEN_FLAG, false)):
+		return true
+	return GameState.is_story_flag_set(WARDEN_FLAG)
+
+
+func _on_stairs_up_entered(body: Node2D) -> void:
+	if current_floor == total_floors - 1 and not _transitioning \
+			and not _warden_triggered and not _warden_defeated():
+		if body.has_method("set_can_move"):
+			_trigger_warden_battle()
+		return
+	super._on_stairs_up_entered(body)
+
+
+## Victory rides pending_boss_defeat: this scene is freed during the battle transition (same shape as the castle's Warden).
+func _trigger_warden_battle() -> void:
+	_warden_triggered = true
+	controller.pause_exploration()
+	GameState.pending_boss_defeat = {
+		"story_flags": [WARDEN_FLAG],
+		"constants": [],
+		"dungeon_flag": WARDEN_FLAG,
+	}
+	battle_triggered.emit([WARDEN_ID])
+
+
 func _get_music_area_id() -> String:
 	return "fire_dragon_cave"
 
