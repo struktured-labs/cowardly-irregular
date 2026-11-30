@@ -2087,12 +2087,14 @@
     "voice_bard_big_hit_taken": {
       "file": "assets/audio/sfx/voice_bard_big_hit_taken.ogg",
       "description": "Bard party voice line — big hit taken",
-      "source_sha": "457037eefb862068",
+      "source_sha": "8a02347a95cb4ee8",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.9 cfg 0.3",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
       "seed": 189388509,
-      "gain_db": -1.1
+      "gain_db": -1.5,
+      "whisper_heard": "Oof.  Note to self, work that bridge into the eulogy.  Still standing.  Still in key.",
+      "whisper_score": 1.0
     },
     "voice_bard_low_hp": {
       "file": "assets/audio/sfx/voice_bard_low_hp.ogg",
@@ -8933,12 +8935,14 @@
     "voice_bard_crit_landed": {
       "file": "assets/audio/sfx/voice_bard_crit_landed.ogg",
       "description": "Bard party voice line — crit landed",
-      "source_sha": "a188c8fca067927f",
+      "source_sha": "bc01ab75f062d04d",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.9 cfg 0.3",
-      "seed": 1744145037,
-      "gain_db": 1.1
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
+      "seed": 99,
+      "gain_db": -1.9,
+      "whisper_heard": "Crescendo",
+      "whisper_score": 1.0
     },
     "voice_bard_crit_landed_1": {
       "file": "assets/audio/sfx/voice_bard_crit_landed_1.ogg",
@@ -9033,12 +9037,14 @@
     "voice_bard_victory_29": {
       "file": "assets/audio/sfx/voice_bard_victory_29.ogg",
       "description": "Bard party voice line — victory (variant 29)",
-      "source_sha": "d1c7e6bd76e932e4",
+      "source_sha": "ed2221dd238928ba",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.9 cfg 0.3",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
       "seed": 858371089,
-      "gain_db": -2.7
+      "gain_db": -2.0,
+      "whisper_heard": "I was composing an elegy, for us.",
+      "whisper_score": 1.0
     },
     "voice_bard_victory_30": {
       "file": "assets/audio/sfx/voice_bard_victory_30.ogg",
