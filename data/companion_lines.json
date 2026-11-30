@@ -1,10 +1,10 @@
 {
-  "_draft": "cowir-story DRAFT, needs struktured's ruling. {name} is the companion's display name; {enemy}/{area}/{objective}/{drop} are filled in code.",
+  "_draft": "cowir-story DRAFT, needs struktured's ruling. {name} = full display name (Grand Duke Giblet), {short} = short name (Giblet); {enemy}/{area}/{objective}/{drop} are filled in code.",
   "scout_intro": [
     "Hold. I sense... monsters. Specifically these ones.",
     "A dragon always knows what lurks ahead. Here is what lurks ahead.",
     "Listen closely, mortals. Ancient wisdom follows, with numbers.",
-    "Do not ask how I know. {name} simply knows."
+    "Do not ask how I know. {short} simply knows."
   ],
   "lore_wrong": {
     "1": [
@@ -48,7 +48,8 @@
   "greet": [
     "{name} is listening. Briefly.",
     "You require wisdom. I have some spare.",
-    "Speak, mortal. Quickly. I bore easily."
+    "Speak, mortal. Quickly. I bore easily.",
+    "Address me as {name}. Or {short}, if we are in a hurry."
   ],
   "objective_prefix": [
     "Our quest, as I decreed it: ",
