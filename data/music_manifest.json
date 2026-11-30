@@ -577,6 +577,21 @@
       "generated_at": "2026-03-21",
       "pinned": true
     },
+    "battle_skeleton_v1": {
+      "file": "assets/audio/music/battle_skeleton_v1.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Bone Rattle",
+      "prompt": "Spooky battle theme for fighting skeletons, rattling xylophone and bone-dry staccato strings, clicking percussion like bones clattering, haunted graveyard energy, eerie but driving, undead menace",
+      "style": "JRPG battle, spooky, B minor, xylophone, staccato strings, rattling percussion, haunted, 120 BPM",
+      "model": "suno-v4",
+      "duration": 103.7,
+      "loop": true,
+      "generated_at": "2026-03-21",
+      "pinned": true,
+      "superseded_by": "battle_skeleton",
+      "superseded_note": "Original Bone Rattle (2026-03-21), kept for revert only. Carmelo 2026-11-30: Redo skeleton battle theme. To revert, copy this file back over battle_skeleton.ogg."
+    },
     "battle_wolf": {
       "file": "assets/audio/music/battle_wolf.ogg",
       "tier": "T1",
