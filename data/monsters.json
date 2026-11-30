@@ -701,6 +701,7 @@
     "boss_terrain": "cave",
     "fx_signature": "rat_swarm",
     "fx_signature_card": {"title": "Rat Swarm", "subtitle": "The court is in session. All of it."},
+    "fx_signatures": {"royal_flush": {"sequence": "sig_cave_rat_king_flush", "card": {"title": "Royal Flush", "subtitle": "Every drain in the cave answers to the crown."}}},
     "name": "Cave Rat King",
     "description": "The self-proclaimed ruler of all cave rats. Just a disappointingly large rat with a tiny crown. Surprisingly dangerous.",
     "level": 12,
@@ -721,7 +722,8 @@
       "crown_authority",
       "desperate_bite",
       "royal_summon",
-      "cheese_it"
+      "cheese_it",
+      "royal_flush"
     ],
     "exp_reward": 420,
     "gold_reward": 250,

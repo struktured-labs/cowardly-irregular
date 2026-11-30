@@ -14529,6 +14529,18 @@
       "prompt": "One beat of a signature/glory sequence, fired by its phase's \"sfx\" key when that phase runs (cowir-main 21676; battle time, so in sync at every speed). The swarm lands: a thump and a 110->50 Hz drop. Local numpy synthesis (tmp/beats/synth.py), active-RMS matched to the boss signature cues it replaces, peak <= -1 dB.",
       "duration_seconds": 0.4
     },
+    "beat_flush_gurgle": {
+      "file": "assets/audio/sfx/beat_flush_gurgle.ogg",
+      "source": "ffmpeg mix of status_poison (x0.72 and x0.9 pitch) + short echo",
+      "prompt": "One beat of sig_cave_rat_king_flush (Royal Flush, t337u): every drain under the party gurgles before it blows. Two pitched-down takes of status_poison's sludge glug, offset 260 ms, a short cave echo. No paid generation.",
+      "duration_seconds": 1.21
+    },
+    "beat_flush_erupt": {
+      "file": "assets/audio/sfx/beat_flush_erupt.ogg",
+      "source": "ffmpeg mix of beat_rat_impact + family_spray + status_poison + 48 Hz sine rumble",
+      "prompt": "One beat of sig_cave_rat_king_flush (Royal Flush, t337u): the sewer geyser erupts under the whole party. beat_rat_impact pitched to x0.7 for the boom, family_spray at x0.62 looped once for the blast of muck, status_poison at x0.8 for the wet glug as it falls back, a 48 Hz rumble under it, cave echo, limited to -1 dBTP. No paid generation.",
+      "duration_seconds": 1.45
+    },
     "beat_rat_open": {
       "file": "assets/audio/sfx/beat_rat_open.ogg",
       "source": "numpy_synth",

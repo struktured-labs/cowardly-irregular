@@ -766,7 +766,7 @@ func start_battle(players: Array[Combatant], enemies: Array[Combatant]) -> void:
 			var dcb = _on_doom_ticked.bind(combatant)
 			_doom_callbacks[combatant] = dcb
 			combatant.doom_ticked.connect(dcb)
-		if not _cadence_config(combatant).is_empty():
+		if not _cadence_config(combatant).is_empty() or not _ultimate_ability_of(combatant).is_empty():
 			var ccb = _on_cadence_status.bind(combatant)
 			_cadence_callbacks[combatant] = ccb
 			combatant.status_added.connect(ccb)
@@ -2878,6 +2878,12 @@ func _process_ai_selection(combatant: Combatant) -> void:
 
 	# Cheese It! takes the turn when it is allowed (wall gone, field room, under the per-battle
 	# cap, and past the post-clear cooldown). struktured 2026-11-29: not forever.
+	## A drawn Royal Flush (or any boss_ultimate) releases on the boss's next turn: nothing below may steal that turn.
+	if not is_player_controlled and _ultimate_is_charging(combatant):
+		_queue_action(_make_ai_decision(combatant, alive_allies, alive_enemies))
+		_end_selection_turn()
+		return
+
 	if not is_player_controlled:
 		var cheese_action: Dictionary = _maybe_cheese_it_action(combatant)
 		if not cheese_action.is_empty():
@@ -2985,6 +2991,10 @@ func _charge_lines(boss: Combatant) -> Dictionary:
 
 ## The charge turn: the boss spends it gathering, and says so in its own words when story authored them.
 func _execute_boss_charge(boss: Combatant, ability_id: String) -> void:
+	var ult: Dictionary = _ultimate_config(JobSystem.get_ability(ability_id))
+	if not ult.is_empty():
+		_execute_ultimate_charge(boss, ability_id, ult)
+		return
 	var lines := _charge_lines(boss)
 	var authored := str(lines.get("charge_line", ""))
 	battle_log_message.emit("[color=cyan]%s[/color]" % authored if authored != "" \
@@ -2996,6 +3006,9 @@ func _execute_boss_charge(boss: Combatant, ability_id: String) -> void:
 
 ## A status landed on a cadence boss; an interrupting one mid-charge breaks the breath.
 func _on_cadence_status(status: String, boss: Combatant) -> void:
+	_on_ultimate_status(status, boss)
+	if _cadence_config(boss).is_empty():
+		return
 	var after := BossCadence.on_status(boss.get_meta("_cadence", {}), _cadence_config(boss), status)
 	boss.set_meta("_cadence", after)
 	if bool(after.get("interrupted", false)):
@@ -3018,6 +3031,12 @@ func _speak_boss_bark(boss: Combatant, line: String) -> void:
 
 ## Battle over: every boss still charging stops, once, so a listener never holds its charge state into the next fight.
 func _settle_cadence_edges() -> void:
+	for c in enemy_party:
+		if is_instance_valid(c) and _ultimate_is_charging(c):
+			var st: Dictionary = (c.get_meta("_ult") as Dictionary).duplicate()
+			st["phase"] = "build"
+			c.set_meta("_ult", st)
+			boss_charge_changed.emit(c, false)
 	for c in enemy_party:
 		if is_instance_valid(c) and c.has_meta("_cadence") and BossCadence.is_charging(c.get_meta("_cadence", {})):
 			c.set_meta("_cadence", BossCadence.fresh_state())
@@ -3063,6 +3082,12 @@ func _make_ai_decision(combatant: Combatant, alive_allies: Array, alive_enemies:
 	var clocked_sig := str(_cadence_config(combatant).get("signature", ""))
 	if clocked_sig != "":
 		available_abilities = available_abilities.filter(func(a): return str(a.get("id", "")) != clocked_sig)
+
+	## A boss_ultimate (the Rat King's Royal Flush) is never a ladder pick: it charges and releases on its own gate.
+	var ult_action := _ultimate_action(combatant, alive_enemies, quiet)
+	if not ult_action.is_empty():
+		return ult_action
+	available_abilities = available_abilities.filter(func(a): return not (a is Dictionary and a.has("boss_ultimate")))
 
 	var cheese_action: Dictionary = _maybe_cheese_it_action(combatant, available_abilities)
 	if not cheese_action.is_empty():
@@ -4923,6 +4948,113 @@ func _maybe_cheese_it_action(combatant: Combatant, abilities: Array = []) -> Dic
 		"targets": [combatant],
 		"speed": _compute_action_speed(combatant, "ability", ability)
 	}
+
+
+## ---- Boss ultimates (struktured 2026-11-30, t337u) ----------------------------------------------------------
+## "one real magic attack which is rare and only when he is below 50% hp. it should hit every party member".
+## An ability row with a `boss_ultimate` block is never rolled by the ladder. Each boss turn below `hp_below`
+## (with uses left and past the cooldown) rolls `chance`; a hit spends that turn CHARGING (a visible, audible
+## telegraph the party can answer: heal up, Shell, defend, or break it with stun/silence/sleep), and the boss's
+## NEXT turn releases it on the whole party. State lives on the boss's meta "_ult"; turns count the boss's own.
+
+## The first ability on the combatant's kit carrying a boss_ultimate block, or {}.
+func _ultimate_ability_of(combatant: Combatant) -> Dictionary:
+	if combatant == null or not is_instance_valid(combatant) or not combatant.job or not combatant.job.has("abilities"):
+		return {}
+	for ability_id in combatant.job["abilities"]:
+		var a: Dictionary = JobSystem.get_ability(str(ability_id))
+		if not _ultimate_config(a).is_empty():
+			return a
+	return {}
+
+
+## The ability's boss_ultimate block with defaults filled in, or {} when it has none.
+static func _ultimate_config(ability: Dictionary) -> Dictionary:
+	var raw: Variant = ability.get("boss_ultimate", null)
+	if not raw is Dictionary:
+		return {}
+	var c: Dictionary = raw
+	var interrupts: Array = c.get("interrupted_by", ["stun", "silence", "sleep", "cannot_act"])
+	return {
+		"hp_below": float(c.get("hp_below", 0.5)),
+		"chance": float(c.get("chance", 0.3)),
+		"max_uses": int(c.get("max_uses_per_battle", 2)),
+		"cooldown_turns": int(c.get("cooldown_turns", 3)),
+		"interrupted_by": interrupts,
+		"charge_log": str(c.get("charge_log", "")),
+		"charge_bark": str(c.get("charge_bark", "")),
+		"broken_log": str(c.get("broken_log", "")),
+	}
+
+
+static func _ultimate_fresh_state() -> Dictionary:
+	return {"phase": "build", "uses": 0, "turns": 0, "ready_turn": 0}
+
+
+func _ultimate_is_charging(combatant: Combatant) -> bool:
+	return combatant != null and is_instance_valid(combatant) and combatant.has_meta("_ult") \
+		and str((combatant.get_meta("_ult") as Dictionary).get("phase", "build")) == "charging"
+
+
+## One boss turn of the ultimate's clock: the release action, the charge action, or {} to let the ladder play.
+func _ultimate_action(boss: Combatant, alive_enemies: Array, quiet: bool) -> Dictionary:
+	var ability := _ultimate_ability_of(boss)
+	if ability.is_empty() or alive_enemies.is_empty():
+		return {}
+	var cfg := _ultimate_config(ability)
+	var aid := str(ability.get("id", ""))
+	var st: Dictionary = (boss.get_meta("_ult") as Dictionary).duplicate() if boss.has_meta("_ult") else _ultimate_fresh_state()
+	st["turns"] = int(st.get("turns", 0)) + 1
+	if str(st.get("phase", "build")) == "charging":
+		st["phase"] = "build"
+		st["uses"] = int(st.get("uses", 0)) + 1
+		st["ready_turn"] = int(st["turns"]) + int(cfg["cooldown_turns"]) + 1
+		boss.set_meta("_ult", st)
+		if not quiet:
+			boss_charge_changed.emit(boss, false)
+		## The muck was drawn on the charge turn, so the release never fizzles for MP (as a cadence release).
+		boss.current_mp = maxi(boss.current_mp, JobSystem.get_ability_mp_cost(boss, aid))
+		return {"type": "ability", "combatant": boss, "ability_id": aid, "targets": alive_enemies.duplicate(),
+			"speed": _compute_action_speed(boss, "ability", ability)}
+	var hp_ratio: float = float(boss.current_hp) / float(maxi(1, boss.max_hp))
+	var eligible: bool = hp_ratio < float(cfg["hp_below"]) \
+		and int(st.get("uses", 0)) < int(cfg["max_uses"]) \
+		and int(st["turns"]) >= int(st.get("ready_turn", 0)) \
+		and not boss.has_status("silence")
+	if eligible and randf() < float(cfg["chance"]):
+		st["phase"] = "charging"
+		boss.set_meta("_ult", st)
+		if not quiet:
+			boss_charge_changed.emit(boss, true)
+		return {"type": "charge", "combatant": boss, "ability_id": aid, "speed": _compute_action_speed(boss, "attack")}
+	boss.set_meta("_ult", st)
+	return {}
+
+
+## The charge turn's telegraph: the ability's own log line and the boss's one bark.
+func _execute_ultimate_charge(boss: Combatant, ability_id: String, cfg: Dictionary) -> void:
+	var line := str(cfg.get("charge_log", ""))
+	battle_log_message.emit("[color=lime]%s[/color]" % line if line != "" \
+		else "[color=lime]%s is gathering power for %s![/color]" % [boss.combatant_name, _ability_display_name(ability_id)])
+	_speak_boss_bark(boss, str(cfg.get("charge_bark", "")))
+
+
+## A stun / silence / sleep landing mid-charge breaks the ultimate: no use is spent, and it needs two turns to regather.
+func _on_ultimate_status(status: String, boss: Combatant) -> void:
+	if not _ultimate_is_charging(boss):
+		return
+	var cfg := _ultimate_config(_ultimate_ability_of(boss))
+	if cfg.is_empty() or not status in (cfg["interrupted_by"] as Array):
+		return
+	var st: Dictionary = (boss.get_meta("_ult") as Dictionary).duplicate()
+	st["phase"] = "build"
+	st["ready_turn"] = int(st.get("turns", 0)) + 2
+	boss.set_meta("_ult", st)
+	var broken := str(cfg.get("broken_log", ""))
+	battle_log_message.emit("[color=yellow]%s[/color]" % broken if broken != "" \
+		else "[color=yellow]%s's charge is broken![/color]" % boss.combatant_name)
+	boss_charge_broken.emit(boss, status)
+	boss_charge_changed.emit(boss, false)
 
 
 ## Spawns the allies an ability authors, honouring summon_count and the shared field ceiling.
