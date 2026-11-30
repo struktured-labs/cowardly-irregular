@@ -4,7 +4,7 @@
   "world": 1,
   "trigger": "world1_chat_companion_stitches",
   "background": "prologue_forest",
-  "description": "DRAFT (cowir-story, needs struktured's ruling). Party chat: the party asks about the seam on Snary's neck. W1 band, genre comedy only.",
+  "description": "DRAFT (cowir-story, needs struktured's ruling). Party chat: the seam on Snary's neck. W1 band. Dry asides about the obvious; he hears only compliments.",
   "steps": [
     {
       "type": "letterbox_in",
@@ -21,7 +21,7 @@
         },
         {
           "speaker": "Snary",
-          "text": "A battle wound. The battle was enormous. I won it by leaving.",
+          "text": "A battle wound. The battle was enormous. Prince Snary won it by leaving.",
           "theme": "enemy",
           "portrait": "goblin"
         },
@@ -72,6 +72,45 @@
           "text": "Dragon math.",
           "theme": "enemy",
           "portrait": "goblin"
+        }
+      ]
+    },
+    {
+      "type": "narration",
+      "text": "Snary wanders ahead to supervise a bush. The party lowers its voice, not by much."
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Rogue",
+          "text": "Somebody sewed him together and sent him to us. Nobody does that for free.",
+          "theme": "rogue",
+          "portrait": "rogue"
+        },
+        {
+          "speaker": "Mage",
+          "text": "Then we keep him where we can see him.",
+          "theme": "mage",
+          "portrait": "mage"
+        },
+        {
+          "speaker": "Cleric",
+          "text": "And we write his rules ourselves.",
+          "theme": "cleric",
+          "portrait": "cleric"
+        },
+        {
+          "speaker": "Snary",
+          "text": "Are you discussing my magnificence?",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Bard",
+          "text": "In detail.",
+          "theme": "bard",
+          "portrait": "bard"
         }
       ]
     },
