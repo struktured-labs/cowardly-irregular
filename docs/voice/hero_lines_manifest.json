@@ -15,7 +15,21 @@
       "text"
     ],
     "owner": "cowir-story",
-    "note": "This file is the source of truth. Never reuse or renumber keys. Retired keys stay."
+    "note": "This file is the source of truth. Never reuse or renumber keys. Retired keys stay.",
+    "adopted_from": {
+      "branch": "lane/voiced-hero-dialogue",
+      "commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78",
+      "previous_manifest_commit": "15147998957a4f2eeb1f91906f1ff1f20e814a32",
+      "reason": "cowir-main already rendered 226 Phase 1 + 1b clips under these keys. Append-only numbering requires one scheme before anything ships. v1 keys are preserved in previous_key. Hold and retired lines were appended after the rendered range."
+    },
+    "previous_scheme": {
+      "commit": "15147998957a4f2eeb1f91906f1ff1f20e814a32",
+      "order": "world, source_file, step_path across all W1 lines (event chats sorted first)"
+    },
+    "current_scheme": {
+      "rendered_lines": "keys taken from lane/voiced-hero-dialogue (Phase 1 first, then Phase 1b, per job)",
+      "unrendered_lines": "appended after the highest rendered number for that job, in world, source_file, step_path order"
+    }
   },
   "freeze": {
     "field": "frozen_text_sha1",
@@ -53,7 +67,15 @@
     "ellipsis_only": 4,
     "event_chats": 83,
     "w1_total": 292,
-    "identity": "205 = 145 Phase 1 active + 60 hold; 149 = 145 Phase 1 active + 4 ellipsis"
+    "identity": "205 = 145 Phase 1 active + 60 hold; 149 = 145 Phase 1 active + 4 ellipsis",
+    "main_226": {
+      "clips": 226,
+      "branch": "lane/voiced-hero-dialogue",
+      "commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78",
+      "equals": "144 Phase 1 active unique keys + 82 Phase 1b unique keys",
+      "excludes": "60 hold (skipped path) and 3 retired ellipsis-only keys",
+      "text_drift": "none: every clip line matches frozen_text_sha1"
+    }
   },
   "counts_occurrences": {
     "w1_all": {
@@ -241,7 +263,7 @@
   },
   "lines": [
     {
-      "key": "hero_line_fighter_0001",
+      "key": "hero_line_fighter_0038",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "Does it smell like dragon in there?",
@@ -257,10 +279,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0001",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0001",
+      "key": "hero_line_rogue_0025",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "How does a dragon smell, exactly.",
@@ -276,10 +301,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0001",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0002",
+      "key": "hero_line_fighter_0039",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "Like a forge left on overnight. And something else. Mint, I think.",
@@ -295,10 +323,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0002",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0002",
+      "key": "hero_line_rogue_0026",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "You are inventing this.",
@@ -314,10 +345,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0002",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0003",
+      "key": "hero_line_fighter_0040",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "I am inventing it confidently.",
@@ -333,10 +367,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0003",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0001",
+      "key": "hero_line_cleric_0016",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "We can come back later.",
@@ -352,10 +389,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0001",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0001",
+      "key": "hero_line_mage_0036",
       "job": "mage",
       "speaker": "Mage",
       "text": "We can, yes.",
@@ -371,10 +411,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0001",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0002",
+      "key": "hero_line_cleric_0017",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "But we are not going to.",
@@ -390,10 +433,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0002",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0002",
+      "key": "hero_line_mage_0037",
       "job": "mage",
       "speaker": "Mage",
       "text": "We are not, no.",
@@ -409,10 +455,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0002",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0001",
+      "key": "hero_line_bard_0034",
       "job": "bard",
       "speaker": "Bard",
       "text": "I am writing this down in case we do not come out.",
@@ -428,10 +477,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0001",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0003",
+      "key": "hero_line_mage_0038",
       "job": "mage",
       "speaker": "Mage",
       "text": "So this is it.",
@@ -447,10 +499,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0003",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0004",
+      "key": "hero_line_fighter_0041",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "This is what?",
@@ -466,10 +521,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0004",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0004",
+      "key": "hero_line_mage_0039",
       "job": "mage",
       "speaker": "Mage",
       "text": "Delegation. Someone else decides which button we press. And we stand here.",
@@ -485,10 +543,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0004",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0005",
+      "key": "hero_line_fighter_0042",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "I was standing here anyway. This is not new.",
@@ -504,10 +565,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0005",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0003",
+      "key": "hero_line_rogue_0027",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "It feels faster.",
@@ -523,10 +587,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0003",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0003",
+      "key": "hero_line_cleric_0018",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "It is faster. The decisions are instant.",
@@ -542,10 +609,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0003",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0002",
+      "key": "hero_line_bard_0035",
       "job": "bard",
       "speaker": "Bard",
       "text": "Are we still playing, or are we being played?",
@@ -561,10 +631,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0002",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0005",
+      "key": "hero_line_mage_0040",
       "job": "mage",
       "speaker": "Mage",
       "text": "Yes.",
@@ -580,10 +653,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0005",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0003",
+      "key": "hero_line_bard_0036",
       "job": "bard",
       "speaker": "Bard",
       "text": "That is not an answer to the question I asked.",
@@ -599,10 +675,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0003",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0006",
+      "key": "hero_line_mage_0041",
       "job": "mage",
       "speaker": "Mage",
       "text": "I know.",
@@ -618,10 +697,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0006",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0006",
+      "key": "hero_line_fighter_0043",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "Did we just all...",
@@ -637,10 +719,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0006",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0004",
+      "key": "hero_line_rogue_0028",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "Yes.",
@@ -665,10 +750,13 @@
           "condition": null,
           "branch_case": null
         }
-      ]
+      ],
+      "previous_key": "hero_line_rogue_0004",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0007",
+      "key": "hero_line_fighter_0044",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "At the same time.",
@@ -684,10 +772,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0007",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0008",
+      "key": "hero_line_fighter_0045",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "I didn't stab anyone by accident.",
@@ -703,10 +794,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0008",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0004",
+      "key": "hero_line_cleric_0019",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "Statistically improbable, but we're counting it.",
@@ -722,10 +816,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0004",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0004",
+      "key": "hero_line_bard_0037",
       "job": "bard",
       "speaker": "Bard",
       "text": "That was a formation. An actual formation.",
@@ -741,10 +838,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0004",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0007",
+      "key": "hero_line_mage_0042",
       "job": "mage",
       "speaker": "Mage",
       "text": "It was more of a suggestion the monster strongly disagreed with.",
@@ -760,10 +860,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0007",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0005",
+      "key": "hero_line_bard_0038",
       "job": "bard",
       "speaker": "Bard",
       "text": "Either way, I'm writing it down.",
@@ -779,10 +882,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0005",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0008",
+      "key": "hero_line_mage_0043",
       "job": "mage",
       "speaker": "Mage",
       "text": "We'll regret making this a habit. Briefly.",
@@ -798,10 +904,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0008",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0009",
+      "key": "hero_line_mage_0052",
       "job": "mage",
       "speaker": "Mage",
       "text": "Fire in a bottle. Twenty gold.",
@@ -817,10 +926,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0009",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0005",
+      "key": "hero_line_rogue_0035",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "Is that more or less than real fire?",
@@ -836,10 +948,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0005",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0010",
+      "key": "hero_line_mage_0053",
       "job": "mage",
       "speaker": "Mage",
       "text": "Considerably less, and the shopkeeper knows it.",
@@ -855,10 +970,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0010",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0005",
+      "key": "hero_line_cleric_0023",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "It feels wrong, buying this.",
@@ -874,10 +992,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0005",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0009",
+      "key": "hero_line_fighter_0051",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "Why?",
@@ -893,10 +1014,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0009",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0006",
+      "key": "hero_line_cleric_0024",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "In the temple we prayed for these. For weeks. And here a farmer's son hands one over for coin.",
@@ -912,10 +1036,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0006",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0006",
+      "key": "hero_line_bard_0043",
       "job": "bard",
       "speaker": "Bard",
       "text": "Progress is usually a little insulting to whoever came before.",
@@ -931,10 +1058,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0006",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0010",
+      "key": "hero_line_fighter_0052",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "So that happens.",
@@ -950,10 +1080,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0010",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0006",
+      "key": "hero_line_rogue_0036",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "That happens.",
@@ -969,10 +1102,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0006",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0011",
+      "key": "hero_line_mage_0054",
       "job": "mage",
       "speaker": "Mage",
       "text": "I would prefer it not happen again.",
@@ -988,10 +1124,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0011",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0007",
+      "key": "hero_line_cleric_0025",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "The inn is two hours back. We should go. Before our preferences are further consulted.",
@@ -1007,10 +1146,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0007",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0007",
+      "key": "hero_line_bard_0044",
       "job": "bard",
       "speaker": "Bard",
       "text": "For what it's worth — nobody ran.",
@@ -1026,10 +1168,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0007",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0011",
+      "key": "hero_line_fighter_0053",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "We were all unconscious. There was no running option.",
@@ -1045,10 +1190,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0011",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0008",
+      "key": "hero_line_bard_0045",
       "job": "bard",
       "speaker": "Bard",
       "text": "Still. Technically. Nobody ran.",
@@ -1064,10 +1212,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0008",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0009",
+      "key": "hero_line_bard_0047",
       "job": "bard",
       "speaker": "Bard",
       "text": "It itches when she stamps it. From inside the bag.",
@@ -1083,10 +1234,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0009",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0008",
+      "key": "hero_line_cleric_0026",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "Two more. Then what?",
@@ -1102,10 +1256,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0008",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0007",
+      "key": "hero_line_rogue_0038",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "Then someone we've met five times explains it was an appointment.",
@@ -1121,10 +1278,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0007",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0012",
+      "key": "hero_line_fighter_0055",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "Keep walking.",
@@ -1140,10 +1300,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0012",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0008",
+      "key": "hero_line_rogue_0031",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "Did anyone else feel that?",
@@ -1159,10 +1322,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0008",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0013",
+      "key": "hero_line_fighter_0048",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "A little.",
@@ -1178,10 +1344,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0013",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0012",
+      "key": "hero_line_mage_0047",
       "job": "mage",
       "speaker": "Mage",
       "text": "It's the arithmetic. Level ten. There's a numerology about it.",
@@ -1197,10 +1366,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0012",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0009",
+      "key": "hero_line_rogue_0032",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "I don't feel stronger. I feel... noted.",
@@ -1216,10 +1388,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0009",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0009",
+      "key": "hero_line_cleric_0021",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "Something is counting, and it ticked over.",
@@ -1235,10 +1410,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0009",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0010",
+      "key": "hero_line_bard_0041",
       "job": "bard",
       "speaker": "Bard",
       "text": "Whatever it is, it was counting before we noticed. That's the part I keep coming back to.",
@@ -1254,10 +1432,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0010",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0014",
+      "key": "hero_line_fighter_0049",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "Can we ignore it for a bit?",
@@ -1273,10 +1454,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0014",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0013",
+      "key": "hero_line_mage_0048",
       "job": "mage",
       "speaker": "Mage",
       "text": "We can try. The counter has its own schedule.",
@@ -1292,10 +1476,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0013",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0015",
+      "key": "hero_line_fighter_0046",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "One more hit.",
@@ -1311,10 +1498,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0015",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0010",
+      "key": "hero_line_rogue_0029",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "One.",
@@ -1330,10 +1520,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0010",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0016",
+      "key": "hero_line_fighter_0047",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "From either of us.",
@@ -1349,10 +1542,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0016",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0011",
+      "key": "hero_line_rogue_0030",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "Either.",
@@ -1368,10 +1564,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0011",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0010",
+      "key": "hero_line_cleric_0020",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "We should rest.",
@@ -1387,10 +1586,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0010",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0014",
+      "key": "hero_line_mage_0044",
       "job": "mage",
       "speaker": "Mage",
       "text": "We should rest a lot.",
@@ -1406,10 +1608,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0014",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0011",
+      "key": "hero_line_bard_0039",
       "job": "bard",
       "speaker": "Bard",
       "text": "Is this a victory? Technically a victory?",
@@ -1425,10 +1630,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0011",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0015",
+      "key": "hero_line_mage_0045",
       "job": "mage",
       "speaker": "Mage",
       "text": "Technically, yes. The ledger records a win. The ledger does not record the margin.",
@@ -1444,10 +1652,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0015",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0012",
+      "key": "hero_line_bard_0040",
       "job": "bard",
       "speaker": "Bard",
       "text": "The ledger is missing half the story.",
@@ -1463,10 +1674,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0012",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0016",
+      "key": "hero_line_mage_0046",
       "job": "mage",
       "speaker": "Mage",
       "text": "The ledger is always missing half the story. That is the ledger's function.",
@@ -1482,10 +1696,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0016",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0012",
+      "key": "hero_line_rogue_0033",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "Is it a trap.",
@@ -1501,10 +1718,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0012",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0017",
+      "key": "hero_line_fighter_0050",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "Traps are underground. This is just on the ground.",
@@ -1520,10 +1740,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0017",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0013",
+      "key": "hero_line_rogue_0034",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "That is not a reassurance. That is a distinction.",
@@ -1539,10 +1762,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0013",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0017",
+      "key": "hero_line_mage_0049",
       "job": "mage",
       "speaker": "Mage",
       "text": "Monsters do not usually carry jewelry.",
@@ -1558,10 +1784,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0017",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0011",
+      "key": "hero_line_cleric_0022",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "This one did.",
@@ -1577,10 +1806,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0011",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0018",
+      "key": "hero_line_mage_0050",
       "job": "mage",
       "speaker": "Mage",
       "text": "Yes. And the system is pleased with itself about it.",
@@ -1596,10 +1828,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0018",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0013",
+      "key": "hero_line_bard_0042",
       "job": "bard",
       "speaker": "Bard",
       "text": "The system? You say that like it's a person.",
@@ -1615,10 +1850,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0013",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0019",
+      "key": "hero_line_mage_0051",
       "job": "mage",
       "speaker": "Mage",
       "text": "I have been trying to stop. I am not succeeding.",
@@ -1634,10 +1872,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0019",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0020",
+      "key": "hero_line_mage_0055",
       "job": "mage",
       "speaker": "Mage",
       "text": "We are now executing instructions from someone we have never met.",
@@ -1653,10 +1894,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0020",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0014",
+      "key": "hero_line_rogue_0037",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "That's called a book, Mage.",
@@ -1672,10 +1916,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0014",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0021",
+      "key": "hero_line_mage_0056",
       "job": "mage",
       "speaker": "Mage",
       "text": "Books don't swing YOUR sword.",
@@ -1691,10 +1938,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0021",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0018",
+      "key": "hero_line_fighter_0054",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "It swings fine. Better cadence than mine, actually.",
@@ -1710,10 +1960,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0018",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0014",
+      "key": "hero_line_bard_0046",
       "job": "bard",
       "speaker": "Bard",
       "text": "I'd like it noted the stranger gave me more solos.",
@@ -1729,10 +1982,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0014",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0012",
+      "key": "hero_line_cleric_0027",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "It's canvas. How does canvas decline?",
@@ -1748,10 +2004,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0012",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0015",
+      "key": "hero_line_rogue_0039",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "There's a tag. 'Not rated for ambient dread.' Crystal light counts as a permit.",
@@ -1767,10 +2026,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0015",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0019",
+      "key": "hero_line_fighter_0056",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "We sleep at the crystal or we don't sleep.",
@@ -1786,10 +2048,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0019",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0015",
+      "key": "hero_line_bard_0048",
       "job": "bard",
       "speaker": "Bard",
       "text": "The tent has a union. Honestly? I respect it.",
@@ -1805,10 +2070,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0015",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0020",
+      "key": "hero_line_fighter_0057",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "Thank you.",
@@ -1824,10 +2092,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0020",
+      "rendered": false
     },
     {
-      "key": "hero_line_mage_0022",
+      "key": "hero_line_mage_0057",
       "job": "mage",
       "speaker": "Mage",
       "text": "Maybe both.",
@@ -1843,10 +2113,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0022",
+      "rendered": false
     },
     {
-      "key": "hero_line_fighter_0021",
+      "key": "hero_line_fighter_0058",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "And if we refuse?",
@@ -1862,10 +2134,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0021",
+      "rendered": false
     },
     {
-      "key": "hero_line_fighter_0022",
+      "key": "hero_line_fighter_0020",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "I'll bring it back in one piece.",
@@ -1881,7 +2155,10 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0022",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
       "key": "hero_line_bard_0016",
@@ -1900,10 +2177,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "bard",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0016",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0013",
+      "key": "hero_line_cleric_0003",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "We would have asked first. Nobody was at the gate to ask.",
@@ -1919,10 +2199,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "cleric",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0013",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0016",
+      "key": "hero_line_rogue_0008",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "It was never really that heavy.",
@@ -1947,10 +2230,13 @@
           "condition": "lead_job",
           "branch_case": "rogue"
         }
-      ]
+      ],
+      "previous_key": "hero_line_rogue_0016",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0023",
+      "key": "hero_line_fighter_0011",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "There was trouble in the cave. We stood in front of it.",
@@ -1966,10 +2252,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "fighter",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0023",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0023",
+      "key": "hero_line_mage_0012",
       "job": "mage",
       "speaker": "Mage",
       "text": "The cave was the obvious variable. We tested it.",
@@ -1985,7 +2274,10 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "mage",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0023",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
       "key": "hero_line_bard_0017",
@@ -2004,10 +2296,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0017",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0024",
+      "key": "hero_line_fighter_0021",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "So none of this was supposed to connect?",
@@ -2023,10 +2318,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0024",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0018",
+      "key": "hero_line_bard_0003",
       "job": "bard",
       "speaker": "Bard",
       "text": "Such inspiring leadership.",
@@ -2042,10 +2340,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0018",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0025",
+      "key": "hero_line_fighter_0003",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "...What?",
@@ -2061,10 +2362,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0025",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0026",
+      "key": "hero_line_fighter_0004",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "This is a real book?",
@@ -2080,10 +2384,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0026",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0019",
+      "key": "hero_line_bard_0004",
       "job": "bard",
       "speaker": "Bard",
       "text": "What's chapter three?",
@@ -2099,10 +2406,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0019",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0024",
+      "key": "hero_line_mage_0003",
       "job": "mage",
       "speaker": "Mage",
       "text": "Before what?",
@@ -2118,10 +2428,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0024",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0027",
+      "key": "hero_line_fighter_0005",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "The spirit of whom?",
@@ -2137,10 +2450,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0027",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0017",
+      "key": "hero_line_rogue_0003",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "That's... technically backward.",
@@ -2156,10 +2472,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0017",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0025",
+      "key": "hero_line_mage_0008",
       "job": "mage",
       "speaker": "Mage",
       "text": "Bard performance and Cleric radiant aura. Combined effect on territorial mammalian aggression: decisive. The system works better when we coordinate.",
@@ -2175,10 +2494,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0025",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0020",
+      "key": "hero_line_bard_0007",
       "job": "bard",
       "speaker": "Bard",
       "text": "That's what I've been saying.",
@@ -2194,10 +2516,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0020",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0018",
+      "key": "hero_line_rogue_0006",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "You've been saying it in verse. It lands differently in prose.",
@@ -2213,10 +2538,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0018",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0021",
+      "key": "hero_line_bard_0008",
       "job": "bard",
       "speaker": "Bard",
       "text": "Is it just me, or did that fight feel... scripted? Not our lines. Our movements. Like someone wrote the choreography before we arrived.",
@@ -2232,10 +2560,13 @@
       "world": 1,
       "condition": "playstyle",
       "branch_case": "automator",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0021",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0026",
+      "key": "hero_line_mage_0009",
       "job": "mage",
       "speaker": "Mage",
       "text": "Efficient choreography is not the same as scripted choreography.",
@@ -2251,10 +2582,13 @@
       "world": 1,
       "condition": "playstyle",
       "branch_case": "automator",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0026",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0022",
+      "key": "hero_line_bard_0009",
       "job": "bard",
       "speaker": "Bard",
       "text": "Isn't it, though?",
@@ -2270,10 +2604,13 @@
       "world": 1,
       "condition": "playstyle",
       "branch_case": "automator",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0022",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0023",
+      "key": "hero_line_bard_0012",
       "job": "bard",
       "speaker": "Bard",
       "text": "That last fight. The way you found the angle — the one the monsters weren't guarding. Does anyone else feel like the world has... seams? Places where the design doesn't quite connect?",
@@ -2289,10 +2626,13 @@
       "world": 1,
       "condition": "playstyle",
       "branch_case": "exploiter",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0023",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0019",
+      "key": "hero_line_rogue_0007",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "Seams are just opportunities with bad PR.",
@@ -2308,10 +2648,13 @@
       "world": 1,
       "condition": "playstyle",
       "branch_case": "exploiter",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0019",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0024",
+      "key": "hero_line_bard_0013",
       "job": "bard",
       "speaker": "Bard",
       "text": "I'm going to write that down. For the song. The one I'm definitely writing about all of this.",
@@ -2327,10 +2670,13 @@
       "world": 1,
       "condition": "playstyle",
       "branch_case": "exploiter",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0024",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0025",
+      "key": "hero_line_bard_0010",
       "job": "bard",
       "speaker": "Bard",
       "text": "We've fought a lot of things today. More than most parties would. Is anyone else noticing that we're... stronger than the road seems to expect?",
@@ -2346,10 +2692,13 @@
       "world": 1,
       "condition": "playstyle",
       "branch_case": "grinder",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0025",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0028",
+      "key": "hero_line_fighter_0008",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "Practice makes better.",
@@ -2365,10 +2714,13 @@
       "world": 1,
       "condition": "playstyle",
       "branch_case": "grinder",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0028",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0026",
+      "key": "hero_line_bard_0011",
       "job": "bard",
       "speaker": "Bard",
       "text": "Practice makes the story wonder why you're still in the first chapter.",
@@ -2384,10 +2736,13 @@
       "world": 1,
       "condition": "playstyle",
       "branch_case": "grinder",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0026",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0027",
+      "key": "hero_line_bard_0014",
       "job": "bard",
       "speaker": "Bard",
       "text": "Every fight we chose ourselves. Every swing, every spell, every decision — ours. There's something honest about that. Something the road seems to... respect.",
@@ -2403,10 +2758,13 @@
       "world": 1,
       "condition": "playstyle",
       "branch_case": "manual",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0027",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0029",
+      "key": "hero_line_fighter_0009",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "Roads don't respect things.",
@@ -2422,10 +2780,13 @@
       "world": 1,
       "condition": "playstyle",
       "branch_case": "manual",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0029",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0028",
+      "key": "hero_line_bard_0015",
       "job": "bard",
       "speaker": "Bard",
       "text": "This one does. I can hear it in the way the whispers change when we're coming. They expected something. We're not it.",
@@ -2441,10 +2802,13 @@
       "world": 1,
       "condition": "playstyle",
       "branch_case": "manual",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0028",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0027",
+      "key": "hero_line_mage_0004",
       "job": "mage",
       "speaker": "Mage",
       "text": "Oh. Oh, that's clever.",
@@ -2460,10 +2824,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0027",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0030",
+      "key": "hero_line_fighter_0006",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "The slime is clever?",
@@ -2479,10 +2846,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0030",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0028",
+      "key": "hero_line_mage_0005",
       "job": "mage",
       "speaker": "Mage",
       "text": "The DESIGN is clever. Don't hit it with the sword again. Use fire. Area effects. Force them to converge rather than divide.",
@@ -2498,10 +2868,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0028",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0031",
+      "key": "hero_line_fighter_0007",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "I would have preferred simply stabbing them.",
@@ -2517,10 +2890,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0031",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0020",
+      "key": "hero_line_rogue_0004",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "You can simply stab the next thing. I promise there will be a next thing.",
@@ -2536,10 +2912,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0020",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0029",
+      "key": "hero_line_mage_0006",
       "job": "mage",
       "speaker": "Mage",
       "text": "That helmet is a pot.",
@@ -2555,10 +2934,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0029",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0030",
+      "key": "hero_line_mage_0007",
       "job": "mage",
       "speaker": "Mage",
       "text": "What king wore a pot on his head?",
@@ -2574,10 +2956,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0030",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0029",
+      "key": "hero_line_bard_0005",
       "job": "bard",
       "speaker": "Bard",
       "text": "I'll take it.",
@@ -2593,10 +2978,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0029",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0021",
+      "key": "hero_line_rogue_0005",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "You will not.",
@@ -2612,10 +3000,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0021",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0030",
+      "key": "hero_line_bard_0006",
       "job": "bard",
       "speaker": "Bard",
       "text": "The story requires that we purchased something from the goblin merchant. The narrative demands it.",
@@ -2631,10 +3022,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0030",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0031",
+      "key": "hero_line_mage_0010",
       "job": "mage",
       "speaker": "Mage",
       "text": "Someone made this harder. Someone went through the cave and... arranged it. Court magic. The formal kind. The kind with a wax seal.",
@@ -2650,10 +3044,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0031",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0032",
+      "key": "hero_line_fighter_0010",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "Someone in the capital designed this floor?",
@@ -2669,10 +3066,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0032",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0032",
+      "key": "hero_line_mage_0011",
       "job": "mage",
       "speaker": "Mage",
       "text": "Someone in the capital designed this floor.",
@@ -2688,10 +3088,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0032",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0022",
+      "key": "hero_line_rogue_0040",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "We're being tracked. Since the bridge. Don't reach for the sword.",
@@ -2707,10 +3110,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0022",
+      "rendered": false
     },
     {
-      "key": "hero_line_fighter_0033",
+      "key": "hero_line_fighter_0059",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "If someone is following us—",
@@ -2726,10 +3131,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0033",
+      "rendered": false
     },
     {
-      "key": "hero_line_rogue_0023",
+      "key": "hero_line_rogue_0041",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "Someone is studying us. They've had four opportunities to ambush us and passed on all of them. That's not predation. That's professional curiosity.",
@@ -2745,10 +3152,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0023",
+      "rendered": false
     },
     {
-      "key": "hero_line_mage_0033",
+      "key": "hero_line_mage_0058",
       "job": "mage",
       "speaker": "Mage",
       "text": "The Tempo. They're not attacking us. They're playing.",
@@ -2764,10 +3173,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0033",
+      "rendered": false
     },
     {
-      "key": "hero_line_bard_0031",
+      "key": "hero_line_bard_0049",
       "job": "bard",
       "speaker": "Bard",
       "text": "How delightful. We have a nemesis.",
@@ -2783,10 +3194,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0031",
+      "rendered": false
     },
     {
-      "key": "hero_line_rogue_0024",
+      "key": "hero_line_rogue_0042",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "We have a problem.",
@@ -2802,10 +3215,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0024",
+      "rendered": false
     },
     {
-      "key": "hero_line_bard_0032",
+      "key": "hero_line_bard_0050",
       "job": "bard",
       "speaker": "Bard",
       "text": "Those are the same thing to a good story.",
@@ -2821,10 +3236,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0032",
+      "rendered": false
     },
     {
-      "key": "hero_line_fighter_0034",
+      "key": "hero_line_fighter_0060",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "That's not possible. We've only just entered.",
@@ -2840,10 +3257,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0034",
+      "rendered": false
     },
     {
-      "key": "hero_line_mage_0034",
+      "key": "hero_line_mage_0059",
       "job": "mage",
       "speaker": "Mage",
       "text": "Someone designed these paths to converge. Every route leads back here. That's not an accident — it's architecture.",
@@ -2859,10 +3278,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0034",
+      "rendered": false
     },
     {
-      "key": "hero_line_rogue_0025",
+      "key": "hero_line_rogue_0043",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "They wanted to see how we handled being disoriented. There's a difference between lost and observed.",
@@ -2878,10 +3299,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0025",
+      "rendered": false
     },
     {
-      "key": "hero_line_bard_0033",
+      "key": "hero_line_bard_0051",
       "job": "bard",
       "speaker": "Bard",
       "text": "So we've been observed. Three times, apparently. I hope our second visit was better than our first.",
@@ -2897,10 +3320,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0033",
+      "rendered": false
     },
     {
-      "key": "hero_line_rogue_0026",
+      "key": "hero_line_rogue_0044",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "We don't remember our first visit. That's the point.",
@@ -2916,10 +3341,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0026",
+      "rendered": false
     },
     {
-      "key": "hero_line_rogue_0027",
+      "key": "hero_line_rogue_0045",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "We've passed that oak before.",
@@ -2935,10 +3362,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0027",
+      "rendered": false
     },
     {
-      "key": "hero_line_fighter_0035",
+      "key": "hero_line_fighter_0061",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "We took the left fork twice. We should be somewhere else entirely.",
@@ -2954,10 +3383,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0035",
+      "rendered": false
     },
     {
-      "key": "hero_line_mage_0035",
+      "key": "hero_line_mage_0060",
       "job": "mage",
       "speaker": "Mage",
       "text": "My compass has been spinning since we entered.",
@@ -2973,10 +3404,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0035",
+      "rendered": false
     },
     {
-      "key": "hero_line_bard_0034",
+      "key": "hero_line_bard_0052",
       "job": "bard",
       "speaker": "Bard",
       "text": "It's addressed to us.",
@@ -2992,10 +3425,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0034",
+      "rendered": false
     },
     {
-      "key": "hero_line_mage_0036",
+      "key": "hero_line_mage_0061",
       "job": "mage",
       "speaker": "Mage",
       "text": "Someone charted the journey of people they hadn't met yet.",
@@ -3011,10 +3446,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0036",
+      "rendered": false
     },
     {
-      "key": "hero_line_bard_0035",
+      "key": "hero_line_bard_0053",
       "job": "bard",
       "speaker": "Bard",
       "text": "You're certain this is about political structure? Not something else?",
@@ -3030,10 +3467,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0035",
+      "rendered": false
     },
     {
-      "key": "hero_line_bard_0036",
+      "key": "hero_line_bard_0054",
       "job": "bard",
       "speaker": "Bard",
       "text": "I thought I had a word for it and then I didn't.",
@@ -3049,10 +3488,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0036",
+      "rendered": false
     },
     {
-      "key": "hero_line_rogue_0028",
+      "key": "hero_line_rogue_0046",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "You helped us.",
@@ -3068,10 +3509,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0028",
+      "rendered": false
     },
     {
-      "key": "hero_line_mage_0037",
+      "key": "hero_line_mage_0062",
       "job": "mage",
       "speaker": "Mage",
       "text": "It's not trying to kill us. It's playing.",
@@ -3087,10 +3530,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0037",
+      "rendered": false
     },
     {
-      "key": "hero_line_rogue_0029",
+      "key": "hero_line_rogue_0047",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "It's doing both. It's playing because it enjoys it and the data is incidental. That's worse somehow.",
@@ -3106,10 +3551,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0029",
+      "rendered": false
     },
     {
-      "key": "hero_line_rogue_0030",
+      "key": "hero_line_rogue_0048",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "Everyone is performing. Even the pigeons.",
@@ -3125,10 +3572,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0030",
+      "rendered": false
     },
     {
-      "key": "hero_line_bard_0037",
+      "key": "hero_line_bard_0055",
       "job": "bard",
       "speaker": "Bard",
       "text": "I like it here.",
@@ -3144,10 +3593,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0037",
+      "rendered": false
     },
     {
-      "key": "hero_line_rogue_0031",
+      "key": "hero_line_rogue_0049",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "You would.",
@@ -3163,10 +3614,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0031",
+      "rendered": false
     },
     {
-      "key": "hero_line_fighter_0036",
+      "key": "hero_line_fighter_0062",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "Can it be undone?",
@@ -3182,10 +3635,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0036",
+      "rendered": false
     },
     {
-      "key": "hero_line_cleric_0014",
+      "key": "hero_line_cleric_0028",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "Mordaine wrote a guide to defeating her?",
@@ -3201,10 +3656,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0014",
+      "rendered": false
     },
     {
-      "key": "hero_line_bard_0038",
+      "key": "hero_line_bard_0056",
       "job": "bard",
       "speaker": "Bard",
       "text": "Someone designed all of this.",
@@ -3220,10 +3677,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0038",
+      "rendered": false
     },
     {
-      "key": "hero_line_mage_0038",
+      "key": "hero_line_mage_0063",
       "job": "mage",
       "speaker": "Mage",
       "text": "Someone designed all of this.",
@@ -3239,10 +3698,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0038",
+      "rendered": false
     },
     {
-      "key": "hero_line_fighter_0037",
+      "key": "hero_line_fighter_0063",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "Tell us.",
@@ -3258,10 +3719,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0037",
+      "rendered": false
     },
     {
-      "key": "hero_line_fighter_0038",
+      "key": "hero_line_fighter_0064",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "The palace is right there.",
@@ -3277,10 +3740,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0038",
+      "rendered": false
     },
     {
-      "key": "hero_line_mage_0039",
+      "key": "hero_line_mage_0064",
       "job": "mage",
       "speaker": "Mage",
       "text": "I know. Ten minutes.",
@@ -3296,10 +3761,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0039",
+      "rendered": false
     },
     {
-      "key": "hero_line_rogue_0032",
+      "key": "hero_line_rogue_0050",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "It's been forty.",
@@ -3315,10 +3782,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0032",
+      "rendered": false
     },
     {
-      "key": "hero_line_mage_0040",
+      "key": "hero_line_mage_0065",
       "job": "mage",
       "speaker": "Mage",
       "text": "Twenty more.",
@@ -3334,10 +3803,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0040",
+      "rendered": false
     },
     {
-      "key": "hero_line_cleric_0015",
+      "key": "hero_line_cleric_0029",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "Who wrote it?",
@@ -3353,10 +3824,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0015",
+      "rendered": false
     },
     {
-      "key": "hero_line_fighter_0039",
+      "key": "hero_line_fighter_0065",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "We know. We came anyway.",
@@ -3372,10 +3845,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0039",
+      "rendered": false
     },
     {
-      "key": "hero_line_rogue_0033",
+      "key": "hero_line_rogue_0051",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "He's still in there.",
@@ -3391,10 +3866,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0033",
+      "rendered": false
     },
     {
-      "key": "hero_line_cleric_0016",
+      "key": "hero_line_cleric_0030",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "Yes.",
@@ -3410,10 +3887,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0016",
+      "rendered": false
     },
     {
-      "key": "hero_line_rogue_0034",
+      "key": "hero_line_rogue_0052",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "That matters.",
@@ -3429,10 +3908,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0034",
+      "rendered": false
     },
     {
-      "key": "hero_line_cleric_0017",
+      "key": "hero_line_cleric_0031",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "I thought it might.",
@@ -3448,10 +3929,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0017",
+      "rendered": false
     },
     {
-      "key": "hero_line_rogue_0035",
+      "key": "hero_line_rogue_0053",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "Someone has been here before us. Not recently. Over years. Adjusting things.",
@@ -3467,10 +3950,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0035",
+      "rendered": false
     },
     {
-      "key": "hero_line_mage_0041",
+      "key": "hero_line_mage_0066",
       "job": "mage",
       "speaker": "Mage",
       "text": "The same hand as the chart.",
@@ -3486,10 +3971,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0041",
+      "rendered": false
     },
     {
-      "key": "hero_line_bard_0039",
+      "key": "hero_line_bard_0057",
       "job": "bard",
       "speaker": "Bard",
       "text": "It's very thorough.",
@@ -3505,10 +3992,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0039",
+      "rendered": false
     },
     {
-      "key": "hero_line_cleric_0018",
+      "key": "hero_line_cleric_0032",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "That isn't a compliment.",
@@ -3524,10 +4013,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0018",
+      "rendered": false
     },
     {
-      "key": "hero_line_bard_0040",
+      "key": "hero_line_bard_0058",
       "job": "bard",
       "speaker": "Bard",
       "text": "I'm aware.",
@@ -3543,10 +4034,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0040",
+      "rendered": false
     },
     {
-      "key": "hero_line_fighter_0040",
+      "key": "hero_line_fighter_0066",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "We do.",
@@ -3562,10 +4055,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0040",
+      "rendered": false
     },
     {
-      "key": "hero_line_fighter_0041",
+      "key": "hero_line_fighter_0067",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "We'll know when we open the doors.",
@@ -3581,10 +4076,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0041",
+      "rendered": false
     },
     {
-      "key": "hero_line_rogue_0036",
+      "key": "hero_line_rogue_0054",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "We tend not to explain our strategy to the people guarding doors we need to open.",
@@ -3600,10 +4097,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0036",
+      "rendered": false
     },
     {
-      "key": "hero_line_mage_0042",
+      "key": "hero_line_mage_0067",
       "job": "mage",
       "speaker": "Mage",
       "text": "You're mapping our weaknesses.",
@@ -3619,10 +4118,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0042",
+      "rendered": false
     },
     {
-      "key": "hero_line_mage_0043",
+      "key": "hero_line_mage_0068",
       "job": "mage",
       "speaker": "Mage",
       "text": "And when the conversation ends, you'll fight us with everything we just told you.",
@@ -3638,10 +4139,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0043",
+      "rendered": false
     },
     {
-      "key": "hero_line_bard_0041",
+      "key": "hero_line_bard_0028",
       "job": "bard",
       "speaker": "Bard",
       "text": "Mordaine designed our journey. All of it. The cave. The forest. The Masterites. Us.",
@@ -3657,10 +4160,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0041",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0044",
+      "key": "hero_line_mage_0032",
       "job": "mage",
       "speaker": "Mage",
       "text": "She designed a challenge. We happened to be the ones inside it.",
@@ -3676,10 +4182,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0044",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0042",
+      "key": "hero_line_bard_0029",
       "job": "bard",
       "speaker": "Bard",
       "text": "That's not better.",
@@ -3695,10 +4204,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0042",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0045",
+      "key": "hero_line_mage_0033",
       "job": "mage",
       "speaker": "Mage",
       "text": "It's not worse either. The design is real. The challenges were real. What we built — the way we fight, the way we adapt — that came from us, not from her.",
@@ -3714,10 +4226,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0045",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0037",
+      "key": "hero_line_rogue_0024",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "Does it count if everything we overcame was built to be overcome?",
@@ -3733,10 +4248,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0037",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0019",
+      "key": "hero_line_cleric_0015",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "Does any game count if the pieces were designed to fit together?",
@@ -3752,10 +4270,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0019",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0042",
+      "key": "hero_line_fighter_0033",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "How do you know about save files?",
@@ -3771,10 +4292,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0042",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0038",
+      "key": "hero_line_rogue_0014",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "Everyone here talks like a chorus.",
@@ -3790,10 +4314,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0038",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0043",
+      "key": "hero_line_bard_0021",
       "job": "bard",
       "speaker": "Bard",
       "text": "That's the picture I'll draw later. When I've forgotten enough of it to draw it honest.",
@@ -3809,10 +4336,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0043",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0043",
+      "key": "hero_line_fighter_0029",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "Mordaine—",
@@ -3828,10 +4358,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0043",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0046",
+      "key": "hero_line_mage_0027",
       "job": "mage",
       "speaker": "Mage",
       "text": "Were we a variable? The whole time?",
@@ -3847,10 +4380,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0046",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0044",
+      "key": "hero_line_bard_0026",
       "job": "bard",
       "speaker": "Bard",
       "text": "Did you know? When you built all this. Did you know someone would come through it?",
@@ -3866,10 +4402,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0044",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0020",
+      "key": "hero_line_cleric_0013",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "What would you do differently?",
@@ -3885,10 +4424,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0020",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0039",
+      "key": "hero_line_rogue_0021",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "Did anyone else—",
@@ -3904,10 +4446,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0039",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0044",
+      "key": "hero_line_fighter_0030",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "Yes.",
@@ -3923,10 +4468,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0044",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0047",
+      "key": "hero_line_mage_0028",
       "job": "mage",
       "speaker": "Mage",
       "text": "Interesting.",
@@ -3942,10 +4490,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0047",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0040",
+      "key": "hero_line_rogue_0022",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "Is that all you have to say?",
@@ -3961,10 +4512,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0040",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0048",
+      "key": "hero_line_mage_0029",
       "job": "mage",
       "speaker": "Mage",
       "text": "It's interesting. I'm still working on the rest.",
@@ -3980,10 +4534,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0048",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0041",
+      "key": "hero_line_rogue_0020",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "The king is still in there. He spoke to us. The real one. He wants you stopped.",
@@ -3999,10 +4556,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0041",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0045",
+      "key": "hero_line_fighter_0025",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "Chancellor.",
@@ -4018,10 +4578,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0045",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0042",
+      "key": "hero_line_rogue_0017",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "What schedule?",
@@ -4037,10 +4600,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0042",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0049",
+      "key": "hero_line_mage_0025",
       "job": "mage",
       "speaker": "Mage",
       "text": "You were tracking us.",
@@ -4056,10 +4622,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0049",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0021",
+      "key": "hero_line_cleric_0009",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "The Masterites. The Warden. The Arbiter. Those were yours.",
@@ -4075,10 +4644,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0021",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0045",
+      "key": "hero_line_bard_0023",
       "job": "bard",
       "speaker": "Bard",
       "text": "You gave them a purpose that wasn't true.",
@@ -4094,10 +4666,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0045",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0046",
+      "key": "hero_line_bard_0024",
       "job": "bard",
       "speaker": "Bard",
       "text": "It affects them.",
@@ -4113,10 +4688,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0046",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0046",
+      "key": "hero_line_fighter_0026",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "The people here live in fear.",
@@ -4132,10 +4710,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0046",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0047",
+      "key": "hero_line_fighter_0027",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "You calculated people's fear.",
@@ -4151,10 +4732,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0047",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0050",
+      "key": "hero_line_mage_0026",
       "job": "mage",
       "speaker": "Mage",
       "text": "And the fear? How does that fit into the reduction of suffering?",
@@ -4170,10 +4754,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0050",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0022",
+      "key": "hero_line_cleric_0010",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "Unless the people afraid of your authority are suffering from the fear itself.",
@@ -4189,10 +4776,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0022",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0023",
+      "key": "hero_line_cleric_0011",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "You ran those numbers.",
@@ -4208,10 +4798,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0023",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0043",
+      "key": "hero_line_rogue_0018",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "You accounted for us. You had us tracked from day one.",
@@ -4227,10 +4820,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0043",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0047",
+      "key": "hero_line_bard_0025",
       "job": "bard",
       "speaker": "Bard",
       "text": "What did we become?",
@@ -4246,10 +4842,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0047",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0048",
+      "key": "hero_line_fighter_0028",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "We know.",
@@ -4265,10 +4864,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0048",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0024",
+      "key": "hero_line_cleric_0012",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "We know that too.",
@@ -4284,10 +4886,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0024",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0044",
+      "key": "hero_line_rogue_0019",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "You've been watching us.",
@@ -4303,10 +4908,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0044",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0051",
+      "key": "hero_line_mage_0030",
       "job": "mage",
       "speaker": "Mage",
       "text": "Is that bad?",
@@ -4322,10 +4930,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0051",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0025",
+      "key": "hero_line_cleric_0014",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "Phil. Phil the Lost. He's in the village. He sits by the well and says things that sound like nonsense until they don't.",
@@ -4341,10 +4952,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0025",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0052",
+      "key": "hero_line_mage_0031",
       "job": "mage",
       "speaker": "Mage",
       "text": "The maker of what?",
@@ -4360,10 +4974,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0052",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0048",
+      "key": "hero_line_bard_0027",
       "job": "bard",
       "speaker": "Bard",
       "text": "Should we be afraid?",
@@ -4379,10 +4996,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0048",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0049",
+      "key": "hero_line_fighter_0036",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "Do you... know us?",
@@ -4398,10 +5018,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0049",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0045",
+      "key": "hero_line_rogue_0023",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "And the fifth?",
@@ -4417,10 +5040,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0045",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0049",
+      "key": "hero_line_bard_0002",
       "job": "bard",
       "speaker": "Bard",
       "text": "Elder Theron. Let's find him — he's supposed to be somewhere in the village.",
@@ -4436,10 +5062,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "bard",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0049",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0026",
+      "key": "hero_line_cleric_0002",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "Then we should find him. It's the polite thing to do.",
@@ -4455,10 +5084,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "cleric",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0026",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0050",
+      "key": "hero_line_fighter_0002",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "Elder Theron. Square. Let's go.",
@@ -4474,10 +5106,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "fighter",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0050",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0053",
+      "key": "hero_line_mage_0002",
       "job": "mage",
       "speaker": "Mage",
       "text": "Elder Theron. Noted. The square is the most efficient meeting point.",
@@ -4493,10 +5128,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "mage",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0053",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0046",
+      "key": "hero_line_rogue_0002",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "Square's that way. Let's get this over with.",
@@ -4512,10 +5150,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "rogue",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0046",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0050",
+      "key": "hero_line_bard_0001",
       "job": "bard",
       "speaker": "Bard",
       "text": "What a tale this shall be!",
@@ -4531,10 +5172,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "bard",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0050",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0027",
+      "key": "hero_line_cleric_0001",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "A calling is a calling. You don't second-guess it.",
@@ -4550,10 +5194,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "cleric",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0027",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0051",
+      "key": "hero_line_fighter_0001",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "If there's trouble, I'll stand in front of it. That's... what I do.",
@@ -4569,10 +5216,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "fighter",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0051",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0054",
+      "key": "hero_line_mage_0001",
       "job": "mage",
       "speaker": "Mage",
       "text": "The attack frequency follows a geometric progression. Someone is designing these encounters.",
@@ -4588,10 +5238,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "mage",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0054",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0047",
+      "key": "hero_line_rogue_0001",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "I was passing through. Made the critical error of still being here.",
@@ -4607,10 +5260,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "rogue",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0047",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0052",
+      "key": "hero_line_fighter_0031",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "What do you mean?",
@@ -4626,10 +5282,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0052",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0053",
+      "key": "hero_line_fighter_0032",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "I wrote that JSON file!",
@@ -4645,10 +5304,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0053",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0051",
+      "key": "hero_line_bard_0020",
       "job": "bard",
       "speaker": "Bard",
       "text": "Well. That was a boss fight. Short, educational, and smelled terrible. Chapter two, everyone.",
@@ -4664,10 +5326,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0051",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0028",
+      "key": "hero_line_cleric_0008",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "Something IS wrong here. Those sigils... that's not cave magic. That's capital magic. Someone with authority did this.",
@@ -4683,10 +5348,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0028",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0048",
+      "key": "hero_line_rogue_0013",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "You're... critiquing our combat strategy? While defeated?",
@@ -4702,10 +5370,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0048",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0055",
+      "key": "hero_line_mage_0023",
       "job": "mage",
       "speaker": "Mage",
       "text": "How does a rat know about conditionals?",
@@ -4721,10 +5392,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0055",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0054",
+      "key": "hero_line_fighter_0019",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "What's it finishing?",
@@ -4740,10 +5414,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0054",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0055",
+      "key": "hero_line_fighter_0018",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "...How do you know about that?",
@@ -4759,10 +5436,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0055",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0056",
+      "key": "hero_line_mage_0022",
       "job": "mage",
       "speaker": "Mage",
       "text": "That's... not how games work.",
@@ -4778,10 +5458,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0056",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0049",
+      "key": "hero_line_rogue_0055",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "There. The small door the whole plaza's walking around. Four people gave me directions to it and not one of them looked at it. That's not a shop nobody knows — that's a shop everybody's decided not to mention.",
@@ -4797,10 +5480,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0049",
+      "rendered": false
     },
     {
-      "key": "hero_line_bard_0052",
+      "key": "hero_line_bard_0059",
       "job": "bard",
       "speaker": "Bard",
       "text": "May I speak to you a moment. Just the two of us.",
@@ -4816,10 +5501,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0052",
+      "rendered": false
     },
     {
-      "key": "hero_line_bard_0053",
+      "key": "hero_line_bard_0060",
       "job": "bard",
       "speaker": "Bard",
       "text": "It's more than fair. It's kind. I don't often meet reports that leave room for a person.",
@@ -4835,10 +5522,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0053",
+      "rendered": false
     },
     {
-      "key": "hero_line_fighter_0056",
+      "key": "hero_line_fighter_0068",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "What did you say to her?",
@@ -4854,10 +5543,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0056",
+      "rendered": false
     },
     {
-      "key": "hero_line_bard_0054",
+      "key": "hero_line_bard_0061",
       "job": "bard",
       "speaker": "Bard",
       "text": "Not very much. She was already saying most of it. She just hadn't heard it yet.",
@@ -4873,10 +5564,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0054",
+      "rendered": false
     },
     {
-      "key": "hero_line_cleric_0029",
+      "key": "hero_line_cleric_0006",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "Walk on it tomorrow. Today, sit.",
@@ -4892,10 +5585,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0029",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0030",
+      "key": "hero_line_cleric_0007",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "Tell me if it comes back. I'll come back.",
@@ -4911,10 +5607,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0030",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0031",
+      "key": "hero_line_cleric_0004",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "How long have you been carrying this?",
@@ -4930,10 +5629,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0031",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_cleric_0032",
+      "key": "hero_line_cleric_0005",
       "job": "cleric",
       "speaker": "Cleric",
       "text": "Not the scrape. The other thing.",
@@ -4949,10 +5651,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0032",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0057",
+      "key": "hero_line_fighter_0012",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "What is she doing?",
@@ -4968,10 +5673,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "default",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0057",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0057",
+      "key": "hero_line_mage_0013",
       "job": "mage",
       "speaker": "Mage",
       "text": "I don't know. I don't have language for it.",
@@ -4987,10 +5695,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "default",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0057",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0055",
+      "key": "hero_line_bard_0018",
       "job": "bard",
       "speaker": "Bard",
       "text": "Then be quiet. Watch her hands.",
@@ -5006,10 +5717,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "default",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0055",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0056",
+      "key": "hero_line_bard_0019",
       "job": "bard",
       "speaker": "Bard",
       "text": "It's a *duel.* Look at the chalk line.",
@@ -5025,10 +5739,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "default",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0056",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0058",
+      "key": "hero_line_fighter_0013",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "I saw the chalk line.",
@@ -5044,10 +5761,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "default",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0058",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0059",
+      "key": "hero_line_fighter_0014",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "The rest of you — back. This one is mine.",
@@ -5063,10 +5783,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "default",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0059",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0058",
+      "key": "hero_line_mage_0020",
       "job": "mage",
       "speaker": "Mage",
       "text": "No — wait. The third symbol. I had it as a constant. It's a *variable*.",
@@ -5082,10 +5805,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0058",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0059",
+      "key": "hero_line_mage_0021",
       "job": "mage",
       "speaker": "Mage",
       "text": "Then it's the other thing. Someone wasn't measuring the cave. Someone was *defining* it.",
@@ -5101,10 +5827,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0059",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0060",
+      "key": "hero_line_fighter_0015",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "Anyone know what that says?",
@@ -5120,10 +5849,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "default",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0060",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0060",
+      "key": "hero_line_mage_0016",
       "job": "mage",
       "speaker": "Mage",
       "text": "It's not a language. It's a notation. There's a difference.",
@@ -5139,10 +5871,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "default",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0060",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0061",
+      "key": "hero_line_mage_0017",
       "job": "mage",
       "speaker": "Mage",
       "text": "Languages tell you what something *means.* Notations tell you what something *is.* This one says: the cave was measured. Recently. By someone who already knew the answer.",
@@ -5158,10 +5893,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "default",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0061",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0062",
+      "key": "hero_line_mage_0014",
       "job": "mage",
       "speaker": "Mage",
       "text": "It's a sequence. Whoever wrote it knew about the cave before the cave knew about itself.",
@@ -5177,10 +5915,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "mage",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0062",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0063",
+      "key": "hero_line_mage_0015",
       "job": "mage",
       "speaker": "Mage",
       "text": "...and reading it is the trigger.",
@@ -5196,10 +5937,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "mage",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0063",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0064",
+      "key": "hero_line_mage_0018",
       "job": "mage",
       "speaker": "Mage",
       "text": "Everyone stand back. This one is a reading problem. I'll handle it.",
@@ -5215,10 +5959,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0064",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0065",
+      "key": "hero_line_mage_0019",
       "job": "mage",
       "speaker": "Mage",
       "text": "Watch the color. Whatever it is, the answer is the other one.",
@@ -5234,10 +5981,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0065",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0050",
+      "key": "hero_line_rogue_0012",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "Now the lock.",
@@ -5253,10 +6003,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0050",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0061",
+      "key": "hero_line_fighter_0016",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "We could break it.",
@@ -5272,10 +6025,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "default",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0061",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0051",
+      "key": "hero_line_rogue_0009",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "You break the chest and the thing in the wall gets up. That's how these are built.",
@@ -5291,10 +6047,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "default",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0051",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0062",
+      "key": "hero_line_fighter_0017",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "The thing in the wall?",
@@ -5310,10 +6069,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "default",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0062",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0052",
+      "key": "hero_line_rogue_0010",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "It's already up. You just haven't noticed.",
@@ -5329,10 +6091,13 @@
       "world": 1,
       "condition": "lead_job",
       "branch_case": "default",
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0052",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0053",
+      "key": "hero_line_rogue_0011",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "Everyone back. This is mine. It only tracks one target at a time — don't give it a second one.",
@@ -5348,10 +6113,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0053",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0066",
+      "key": "hero_line_mage_0069",
       "job": "mage",
       "speaker": "Mage",
       "text": "That seems wrong.",
@@ -5367,10 +6135,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0066",
+      "rendered": false
     },
     {
-      "key": "hero_line_rogue_0054",
+      "key": "hero_line_rogue_0056",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "How generous.",
@@ -5386,10 +6156,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0054",
+      "rendered": false
     },
     {
-      "key": "hero_line_mage_0067",
+      "key": "hero_line_mage_0035",
       "job": "mage",
       "speaker": "Mage",
       "text": "The combat scripts — they came through. Different syntax, same logic. The automation translated.",
@@ -5405,10 +6177,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0067",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0057",
+      "key": "hero_line_bard_0033",
       "job": "bard",
       "speaker": "Bard",
       "text": "We didn't miss anything back there, did we? I keep feeling like we left something unfinished. Phil said something about dreams — metal walls, blinking lights. I wrote it all down.",
@@ -5424,10 +6199,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0057",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0058",
+      "key": "hero_line_bard_0030",
       "job": "bard",
       "speaker": "Bard",
       "text": "The diagram — the administrative chart — it wasn't administrative at all. It was a map of phases. And the scholar said there were five more like it.",
@@ -5443,10 +6221,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0058",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0059",
+      "key": "hero_line_bard_0031",
       "job": "bard",
       "speaker": "Bard",
       "text": "This isn't a reward.",
@@ -5462,10 +6243,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0059",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0068",
+      "key": "hero_line_mage_0034",
       "job": "mage",
       "speaker": "Mage",
       "text": "No.",
@@ -5481,10 +6265,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0068",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_bard_0060",
+      "key": "hero_line_bard_0032",
       "job": "bard",
       "speaker": "Bard",
       "text": "It's the next one.",
@@ -5500,10 +6287,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0060",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0063",
+      "key": "hero_line_fighter_0037",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "We're going anyway.",
@@ -5519,10 +6309,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0063",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0064",
+      "key": "hero_line_fighter_0035",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "A dragon?",
@@ -5538,10 +6331,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0064",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0069",
+      "key": "hero_line_mage_0070",
       "job": "mage",
       "speaker": "Mage",
       "text": "...",
@@ -5566,10 +6362,12 @@
           "condition": null,
           "branch_case": null
         }
-      ]
+      ],
+      "previous_key": "hero_line_mage_0069",
+      "rendered": false
     },
     {
-      "key": "hero_line_fighter_0065",
+      "key": "hero_line_fighter_0034",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "Slow down, I can barely--",
@@ -5585,10 +6383,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0065",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0066",
+      "key": "hero_line_fighter_0069",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "...",
@@ -5604,10 +6405,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0066",
+      "rendered": false
     },
     {
-      "key": "hero_line_fighter_0067",
+      "key": "hero_line_fighter_0024",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "I will.",
@@ -5623,7 +6426,10 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0067",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
       "key": "hero_line_cleric_0033",
@@ -5642,10 +6448,12 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_cleric_0033",
+      "rendered": false
     },
     {
-      "key": "hero_line_bard_0061",
+      "key": "hero_line_bard_0022",
       "job": "bard",
       "speaker": "Bard",
       "text": "Me?",
@@ -5661,10 +6469,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_bard_0061",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0068",
+      "key": "hero_line_fighter_0022",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "We're not exactly—",
@@ -5680,10 +6491,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0068",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_mage_0070",
+      "key": "hero_line_mage_0024",
       "job": "mage",
       "speaker": "Mage",
       "text": "We've had about forty percent of each, so far.",
@@ -5699,10 +6513,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_mage_0070",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_fighter_0069",
+      "key": "hero_line_fighter_0023",
       "job": "fighter",
       "speaker": "Fighter",
       "text": "We're all right.",
@@ -5718,10 +6535,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_fighter_0069",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0055",
+      "key": "hero_line_rogue_0015",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "Is there a way to avoid—",
@@ -5737,10 +6557,13 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0055",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     },
     {
-      "key": "hero_line_rogue_0056",
+      "key": "hero_line_rogue_0016",
       "job": "rogue",
       "speaker": "Rogue",
       "text": "Right then.",
@@ -5756,7 +6579,10 @@
       "world": 1,
       "condition": null,
       "branch_case": null,
-      "additional_sources": []
+      "additional_sources": [],
+      "previous_key": "hero_line_rogue_0056",
+      "rendered": true,
+      "rendered_commit": "9607ecea1fb4dd5473e3686c2c410da40c01ba78"
     }
   ]
 }
