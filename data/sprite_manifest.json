@@ -1616,10 +1616,34 @@
         "dead": {
           "start": 6,
           "end": 7
+        },
+        "charge": {
+          "start": 8,
+          "end": 9
+        },
+        "release": {
+          "start": 10,
+          "end": 11
+        },
+        "enrage": {
+          "start": 12,
+          "end": 13
+        },
+        "ember_brand": {
+          "start": 9,
+          "end": 10
+        },
+        "magma_eruption": {
+          "start": 10,
+          "end": 11
+        },
+        "inferno_rage": {
+          "start": 12,
+          "end": 13
         }
       },
       "generator": "legacy AI-gen (pre-2026-07-02 bulk regen; identity preserved via mass revert of homogenizing regen — cowir-main msg 2516/user feedback)",
-      "source": "2026-09-06 facing audit (struktured: 'lots of backward sprites'): drawn facing LEFT, flip baked into the pixels per-frame; monsters face RIGHT.",
+      "source": "2026-09-06 facing audit (struktured: 'lots of backward sprites'): drawn facing LEFT, flip baked into the pixels per-frame; monsters face RIGHT. -- charge 8-9 APPENDED (struktured via cowir-main 29781, Pyrroth's signature kit): the telegraph turn: rearing up, chest swelling, a glow in the jaws. Paid gpt-image-2.6-sunburst call fire_dragon__charge__1796075930 (tools/regen_s4_motion_frames.py), cut, palette-locked to the idle and seated on its ground line by tools/append_motion_frames.py. Earlier frames untouched. T1. -- release 10-11 APPENDED (struktured via cowir-main 29781, Pyrroth's signature kit): the signature release (Magma Eruption / Ember Brand / Inferno Rage share it): a forward roar with forelegs slammed down, then a skyward roar, wings spread. Paid gpt-image-2.6-sunburst call fire_dragon__release__1796076015 (tools/regen_s4_motion_frames.py), cut, palette-locked to the idle and seated on its ground line by tools/append_motion_frames.py. Earlier frames untouched. T1. -- enrage 12-13 APPENDED by tools/gen_dragon_enrage.py ($0): the idle frames heated (cracks up the ramp, ember tint, a pulsing 1-px rim) for the 50% phase (struktured via cowir-main 29781). Earlier frames untouched. -- ability-named ranges (BattleScene._ability_sheet_anim plays art named for the ability id, as royal_spite does): ember_brand 9-10 (glowing maw into the forward roar), magma_eruption 10-11 (the release), inferno_rage 12-13 (the enrage).",
       "flip_h": true,
       "flip_h_reason": "idle drawn facing LEFT, away from the party at screen right, unlike the 256px convention; judged by eye at zoom 2026-10-12 (re-review if the art is redrawn)"
     },
@@ -4079,6 +4103,51 @@
       },
       "tier": "T1",
       "source": "2026-11-22 cowir-sprites: its ranges now match masterite_arbiter_abstract's, the sheet it reuses, whose attack/hit/dead were redrawn from its own idle by the paid S4 motion regen (a7f3d1b46); no PNG written. EARLIER (kept for its history; its ranges no longer apply): DELIBERATE REUSE of masterite_arbiter_abstract.png — the Margin is the ONE-SHOT trial in the Vertex Antechamber, and one more face of the Calibrant, which wears the masks it has already spent on you. Same call as the_calibrant reusing chancellor_mordaine.png, and modelled on that entry down to this field: tier T1 is the REUSED art's tier, not a generation of mine — no PNG was written or touched. The bespoke sheet is cowir-sprites' call, briefed by this monster's _META_trial line in monsters.json and its bestiary entry; replace this entry when it ships. Registering SOMETHING here is not optional polish: without an entry test_monster_sprite_coverage_derived is right that a sub-final boss renders as a SLIME, so this is the floor, not the plan. dead 6-7 -> 7: frame 6 is an opaque panel of ~30 thumbnail sprites (cowir-sprites audit 2026-11-11, manifest only, PNG untouched). attack 2-3, hit 4-5, dead 7-7 -> frame 0, the idle picture: this legacy sheet holds a different creature in those frames (cowir-main ruling 23683, option a, tip 2; manifest only, PNG untouched; a regen swaps the ranges back)."
+    },
+    "fire_dragon_enraged": {
+      "path": "res://assets/sprites/monsters/fire_dragon.png",
+      "frame_width": 256,
+      "frame_height": 256,
+      "fps": 5,
+      "tier": "T1",
+      "animations": {
+        "idle": {
+          "start": 12,
+          "end": 13
+        },
+        "attack": {
+          "start": 10,
+          "end": 11
+        },
+        "hit": {
+          "start": 4,
+          "end": 5
+        },
+        "dead": {
+          "start": 6,
+          "end": 7
+        },
+        "charge": {
+          "start": 8,
+          "end": 9
+        },
+        "ember_brand": {
+          "start": 9,
+          "end": 10
+        },
+        "magma_eruption": {
+          "start": 10,
+          "end": 11
+        },
+        "inferno_rage": {
+          "start": 12,
+          "end": 13
+        }
+      },
+      "generator": "legacy AI-gen (pre-2026-07-02 bulk regen; identity preserved via mass revert of homogenizing regen — cowir-main msg 2516/user feedback)",
+      "source": "Pyrroth ENRAGED: the SAME PNG as fire_dragon read with its heated enrage frames (12-13, tools/gen_dragon_enrage.py) as the idle, for battle's Inferno Rage phase face to wear via sheet_id (BattleScene._on_boss_face_changed). No pixels of its own; delete this key to revert. T1.",
+      "flip_h": true,
+      "flip_h_reason": "idle drawn facing LEFT, away from the party at screen right, unlike the 256px convention; judged by eye at zoom 2026-10-12 (re-review if the art is redrawn)"
     }
   },
   "npc_sheets": {
