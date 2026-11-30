@@ -3,12 +3,12 @@
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
 uid="uid://c1tt3olr6cq3g"
-path="res://.godot/imported/battle_absence.ogg-85e1a1672c75a552c09af8ec9054c582.oggvorbisstr"
+path="res://.godot/imported/battle_absence.ogg-b9be7f9440912a328774f074017bc077.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/music/battle_absence.ogg"
-dest_files=["res://.godot/imported/battle_absence.ogg-85e1a1672c75a552c09af8ec9054c582.oggvorbisstr"]
+dest_files=["res://.godot/imported/battle_absence.ogg-b9be7f9440912a328774f074017bc077.oggvorbisstr"]
 
 [params]
 
