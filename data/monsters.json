@@ -6038,6 +6038,7 @@
   },
   "the_examiner": {
     "id": "the_examiner",
+    "music_track": "boss_examiner",
     "name": "The Examiner",
     "dialogue": {
       "intro": [
