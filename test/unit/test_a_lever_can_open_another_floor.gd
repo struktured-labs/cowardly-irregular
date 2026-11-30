@@ -15,7 +15,9 @@ func _cell() -> Vector2i:
 
 
 func test_the_floor_names_what_this_file_drives() -> void:
-	assert_true(DungeonPuzzleLayer.new().has_method("activate_switch"), "DungeonPuzzleLayer.activate_switch must exist")
+	var p := DungeonPuzzleLayer.new()
+	assert_true(p.has_method("activate_switch"), "DungeonPuzzleLayer.activate_switch must exist")
+	p.free()
 	var c := FireDragonCaveScene.new()
 	for m in ["remote_flip_text", "show_remote_flip_notice"]:
 		assert_true(c.has_method(m), "DragonCave.%s must exist" % m)

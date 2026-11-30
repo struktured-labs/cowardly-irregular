@@ -19,7 +19,7 @@ const DUNGEONS := [
 	"res://src/maps/dungeons/ContrarianDepths.gd",
 ]
 ## Layout chars that draw as wall until a puzzle opens them (DragonCave._char_to_tile_type).
-const WALL_CHARS := ["M", "G", "Z", "O", "W"]
+const WALL_CHARS := ["M", "G", "Z", "V", "O", "W"]
 
 var _saved_constants: Dictionary = {}
 
