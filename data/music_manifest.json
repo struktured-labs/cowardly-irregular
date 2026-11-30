@@ -2319,6 +2319,23 @@
       "used_by": [
         "cartographer_wraith"
       ]
+    },
+    "boss_corrupted_guardian": {
+      "file": "assets/audio/music/boss_corrupted_guardian.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Save File Damaged",
+      "prompt": "A guardian born from a corrupted save. It starts as a proud, heroic boss theme, brass and strings in full flight, and the file keeps failing: tape-stop drops, bitcrushed stutters, sections that skip like a scratched disc and come back in the wrong key. Unpredictable and dangerous, hitting harder each time it recovers. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES JRPG boss battle, noble guardian theme corrupted by glitches, B minor, 150 BPM, heroic brass and strings, bitcrushed stutters, tape-stop drops, detuned chiptune bursts, heavy drums, unpredictable",
+      "model": "suno-v6",
+      "duration": 194.88,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_corrupted_guardian-918ead34.mp3",
+      "used_by": [
+        "corrupted_guardian"
+      ]
     }
   },
   "tier_priority": [

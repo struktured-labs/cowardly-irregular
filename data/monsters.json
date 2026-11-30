@@ -1653,6 +1653,7 @@
   },
   "corrupted_guardian": {
     "id": "corrupted_guardian",
+    "music_track": "boss_corrupted_guardian",
     "name": "Corrupted Guardian",
     "description": "A boss enemy born from save corruption. Unpredictable and dangerous.",
     "level": 12,
