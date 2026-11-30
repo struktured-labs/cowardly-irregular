@@ -1,6 +1,8 @@
 extends GutTest
 
-## The overworld menu cycles the party leader on battle_defer / battle_advance. Those actions
+## The overworld menu cycles the selected CHARACTER on battle_defer / battle_advance (until
+## 2026-11-29 it cycled the overworld leader; struktured: "let L/R cycle characters in every
+## screen … L and R cycle who is visible in overworld buts a waste"). Those actions
 ## bind the shoulder BUTTON and the analog TRIGGER. A trigger pull is a ramp of motion events,
 ## and an axis has no echo flag, so every step past the deadzone reads as a fresh press.
 ##
@@ -40,10 +42,14 @@ func after_each() -> void:
 func _menu() -> OverworldMenu:
 	var m := OverworldMenu.new()
 	add_child_autofree(m)
-	var c := Combatant.new()
-	c.combatant_name = "Fighter"
-	add_child_autofree(c)
-	m.party = [c]
+	var members: Array = []
+	for i in PARTY_SIZE:
+		var c := Combatant.new()
+		c.combatant_name = "Member%d" % i
+		add_child_autofree(c)
+		members.append(c)
+	m.party = members
+	m.selected_character = 0
 	m.visible = true
 	# _ready fades in from 0; input is ignored until the fade finishes. Set it here so the
 	# ramp is delivered in this same call, before the tween's next step.
@@ -75,22 +81,23 @@ func _pull(m: OverworldMenu, axis: int) -> int:
 	return pressed
 
 
-func test_one_trigger_pull_advances_the_leader_by_one() -> void:
+func test_one_trigger_pull_advances_the_character_by_one() -> void:
 	var m := _menu()
 	var pressed := _pull(m, JOY_AXIS_TRIGGER_RIGHT)
 	assert_gt(pressed, 1,
 		"PRECONDITION: the ramp must read as a burst, or a single-step assert cannot see the bug")
-	assert_eq(GameState.party_leader_index, 1,
-		"one R2 pull on a %d-person party must move the leader one place; %d ramp steps wrapped it to %d"
-		% [PARTY_SIZE, pressed, GameState.party_leader_index])
+	assert_eq(m.selected_character, 1,
+		"one R2 pull on a %d-person party must move the character one place; %d ramp steps wrapped it to %d"
+		% [PARTY_SIZE, pressed, m.selected_character])
+	assert_eq(GameState.party_leader_index, 0, "and it must not touch the overworld leader any more")
 
 
-func test_one_trigger_pull_steps_the_leader_backward_by_one() -> void:
+func test_one_trigger_pull_steps_the_character_backward_by_one() -> void:
 	var m := _menu()
 	var pressed := _pull(m, JOY_AXIS_TRIGGER_LEFT)
 	assert_gt(pressed, 1, "PRECONDITION: L2 must burst the same way R2 does")
-	assert_eq(GameState.party_leader_index, PARTY_SIZE - 1,
-		"one L2 pull must move the leader back one place, not lap the party")
+	assert_eq(m.selected_character, PARTY_SIZE - 1,
+		"one L2 pull must move the character back one place (wrapping), not lap the party")
 
 
 func test_a_release_arms_the_next_pull() -> void:
@@ -101,11 +108,11 @@ func test_a_release_arms_the_next_pull() -> void:
 		"PRECONDITION: returning the trigger to center is a release of battle_advance")
 	m._input(release)
 	_pull(m, JOY_AXIS_TRIGGER_RIGHT)
-	assert_eq(GameState.party_leader_index, 2,
+	assert_eq(m.selected_character, 2,
 		"letting go and pulling again must move one more place — the latch must not be a one-shot")
 
 
-func test_the_shoulder_button_still_moves_the_leader_once() -> void:
+func test_the_shoulder_button_still_moves_the_character_once() -> void:
 	var btn := _bound_button("battle_advance")
 	assert_gt(btn, -1, "PRECONDITION: battle_advance must be bound to a joypad button")
 	var m := _menu()
@@ -113,5 +120,6 @@ func test_the_shoulder_button_still_moves_the_leader_once() -> void:
 	ev.button_index = btn
 	ev.pressed = true
 	m._input(ev)
-	assert_eq(GameState.party_leader_index, 1,
-		"the shoulder button emits one event and must still move the leader one place")
+	assert_eq(m.selected_character, 1,
+		"the shoulder button emits one event and must still move the character one place")
+	assert_eq(GameState.party_leader_index, 0, "the shoulder button no longer changes the overworld leader")
