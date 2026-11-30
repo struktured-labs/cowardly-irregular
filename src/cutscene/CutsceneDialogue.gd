@@ -583,11 +583,11 @@ func _play_voice_blip() -> void:
 	_voice_blip_player.play()
 
 
-# Tick 222/223: scale a base font size via the shared TextScale util.
 ## The dialogue body at 100% Text Size; Signpost reads at least this large (struktured 2026-11-30).
 const BODY_FONT: int = 16
 
 
+# Tick 222/223: scale a base font size via the shared TextScale util.
 func _scaled_font_size(base: int) -> int:
 	return TextScale.scaled(base)
 
