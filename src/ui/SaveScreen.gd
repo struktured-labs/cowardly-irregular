@@ -527,7 +527,8 @@ func _handle_confirm() -> void:
 func _do_save(slot: int) -> void:
 	"""Execute save to slot."""
 	if SaveSystem.save_game(slot):
-		SoundManager.play_ui("menu_select")
+		# Was menu_select, immediately replaced by menu_close on the same UI player.
+		SoundManager.play_ui_payoff("save_crystal_activate")
 		save_completed.emit(slot)
 		_close()
 	else:

@@ -1261,6 +1261,14 @@ func play_ui(sound_key: String, player: AudioStreamPlayer = null) -> void:
 	_play_sound(target, params)
 
 
+## Same lookup/level as play_ui, on the pickup voice, so a following menu_close cannot eat the chime.
+func play_ui_payoff(sound_key: String) -> void:
+	if _pickup_player == null:
+		play_ui(sound_key)
+		return
+	play_ui(sound_key, _pickup_player)
+
+
 ## One VICTORY! letter landing (cowir-cutscenes 23487): its own key, pitched to the music under it, never deduped.
 func play_victory_letter(n: int, under_key: String) -> void:
 	var key: String = "victory_letter_%d" % n
