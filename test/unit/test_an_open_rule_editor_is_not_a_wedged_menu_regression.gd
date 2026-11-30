@@ -88,3 +88,11 @@ func test_a_hidden_editor_does_not_hold_the_watchdog() -> void:
 	_overdue(0)
 	_scene._tick_menu_watchdog()
 	assert_eq(_scene._menu_wd_retries, 1, "an editor that is not on screen must not disarm the net that keeps a battle un-wedgeable")
+
+
+## The bound the boss-line exemption keeps: a menu hidden on purpose with NO editor up (a boss line, an editor that closed without re-showing it) must still be recovered.
+func test_a_menu_hidden_with_no_editor_up_still_recovers() -> void:
+	_scene.set_command_menu_visible(false)
+	_overdue(0)
+	_scene._tick_menu_watchdog()
+	assert_eq(_scene._menu_wd_retries, 1, "a deliberate hide with nothing on screen must not disarm the watchdog, or a stuck turn never recovers")
