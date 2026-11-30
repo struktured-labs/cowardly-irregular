@@ -8325,6 +8325,16 @@
       "path": "res://assets/sprites/interiors/harmonia/forge_flames_shop_blacksmith.png",
       "tier": "T1",
       "source": "forge_flames: 256x64 strip of four 64x64 frames laid over forge_shop_blacksmith.png at the same centre; tongues of fire off the coal bed, clipped to the body's arched mouth (0 pixels outside it) -- placed by tools/gen_shop_blacksmith_furniture.py (no image model; --check compares the PNG to the generator), ember tones from the body's own coal bed; cowir-main 24590; T1, artist veto applies."
+    },
+    "chest_closed_medieval": {
+      "path": "res://assets/sprites/props/chest/chest_closed.png",
+      "tier": "T1",
+      "source": "Hand-drawn pixel pair, $0, deterministic (tools/gen_dungeon_chest.py; struktured 2026-11-30 via cowir-main: 'the treasure [chest, in dungeons] needs a sprite rework'). Banded wood, iron straps, gold rim/lock plate and a lid glint so it reads as loot in a dark cave; the open frame shows a gold heap with sparkles. Palette sampled from the artist's fighter/cleric/mage/rogue idle sheets. Same 32x32 cell and bottom row (25) as the old objects/chest_*.png, which stay on disk untouched: delete these two keys to revert. Sized against the 44 px fighter overworld figure. T1, awaiting artist review."
+    },
+    "chest_open_medieval": {
+      "path": "res://assets/sprites/props/chest/chest_open.png",
+      "tier": "T1",
+      "source": "Hand-drawn pixel pair, $0, deterministic (tools/gen_dungeon_chest.py; struktured 2026-11-30 via cowir-main: 'the treasure [chest, in dungeons] needs a sprite rework'). Banded wood, iron straps, gold rim/lock plate and a lid glint so it reads as loot in a dark cave; the open frame shows a gold heap with sparkles. Palette sampled from the artist's fighter/cleric/mage/rogue idle sheets. Same 32x32 cell and bottom row (25) as the old objects/chest_*.png, which stay on disk untouched: delete these two keys to revert. Sized against the 44 px fighter overworld figure. T1, awaiting artist review."
     }
   },
   "summon_art": {

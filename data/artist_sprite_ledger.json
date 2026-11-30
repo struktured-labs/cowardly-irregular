@@ -1107,6 +1107,8 @@
  "assets/sprites/portraits/time_mage_industrial.png": "b8f47d9b78af1e414eedbc9335a9c367eed1371297e5373510d3b17ebb9fd6b0",
  "assets/sprites/portraits/time_mage_steampunk.png": "9ddb474c75bfc84cffa6f8dbfa514dd8d0554842c26e69dbe39bf05466f5c242",
  "assets/sprites/portraits/time_mage_suburban.png": "98af95c42699125aee66abc67275dc22116cf3b9076891baaa5c1f4200e3ebe0",
+ "assets/sprites/props/chest/chest_closed.png": "f9e03aa9cd7253cc776d1c998de72ab78fcd653a523a2be0e27ac2377e80d28f",
+ "assets/sprites/props/chest/chest_open.png": "b628239fa7f16d608a3d40e1eddbe1b6f5e9071b8304d8e10139c8e23e529094",
  "assets/sprites/props/common/banner.png": "a7beb6918edd82833c02605de025af45820130dc47c13ecc44ceacd84e4c3cf3",
  "assets/sprites/props/common/barrel.png": "dd7a3020dcb7a6d84c1b6106fee887d0968f657f44bd75d4f52c288adc5ad3ce",
  "assets/sprites/props/common/crate.png": "5c51f229c4dd2a6e02e5c15989cb02c8595d5c1b729afaf3160fe2eb6fa33cd4",
