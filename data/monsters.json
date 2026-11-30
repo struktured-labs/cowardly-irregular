@@ -5253,6 +5253,7 @@
   },
   "fighter_skeleton_knight": {
     "id": "fighter_skeleton_knight",
+    "music_track": "boss_spotlight_fighter_skeleton_knight",
     "name": "Skeleton Knight",
     "description": "A chivalric plate-armored skeleton who insists on an honorable duel. Alternates advance and defend in a telegraphed tempo. The Fighter's stand-in-front resolve is the answer.",
     "level": 5,

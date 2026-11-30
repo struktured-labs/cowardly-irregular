@@ -2679,6 +2679,24 @@
         "empty_set",
         "the_absence"
       ]
+    },
+    "boss_spotlight_fighter_skeleton_knight": {
+      "file": "assets/audio/music/boss_spotlight_fighter_skeleton_knight.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Bones Remember Discipline",
+      "prompt": "Chivalric bone-knight duel. Every beat is a clock the player is beating — no wandering harmony, no fills, just steady percussion carrying tempo and brass stabs punctuating the advance/defend rhythm. Plate armor rattles between hits. Rewards patience: the music itself is a discipline check. Built to LOOP: it must arrive back at full intensity at the very end and stop there. Strictly instrumental.",
+      "style": "SNES 16-bit orchestral martial, funeral-march tempo 80 BPM, taiko + timpani, brass stabs, low choir, disciplined 4/4, minor key, no melodic drift",
+      "model": "suno-v6",
+      "duration": 104.7,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_spotlight_fighter_skeleton_knight-78989627.mp3",
+      "used_by": [
+        "fighter_skeleton_knight"
+      ],
+      "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_fighter_skeleton_knight"
     }
   },
   "tier_priority": [
