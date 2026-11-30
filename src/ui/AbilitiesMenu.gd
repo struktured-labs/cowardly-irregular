@@ -385,7 +385,7 @@ func _build_ui() -> void:
 	footer.name = "Footer"
 	footer.text = footer_text
 	footer.position = Vector2(16, viewport_size.y - _s(32))
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	add_child(footer)
 
@@ -449,7 +449,7 @@ func _create_tabs_panel(panel_size: Vector2) -> Control:
 		var tab_label = Label.new()
 		tab_label.text = tabs[i]
 		tab_label.position = Vector2(i * (tab_width + _s(4)) + _s(10), _s(8))
-		tab_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+		tab_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		tab_label.add_theme_color_override("font_color", Color.YELLOW if i == current_tab else DISABLED_COLOR)
 		panel.add_child(tab_label)
 
@@ -487,7 +487,7 @@ func _create_character_panel(panel_size: Vector2) -> Control:
 	var job_label = Label.new()
 	job_label.text = ("Lv %d" % character.job_level) if BattleUIManager.job_is_name(character.combatant_name, job_name) else ("Lv %d %s" % [character.job_level, job_name])
 	job_label.position = Vector2(12, 26) * _k
-	job_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	job_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	job_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(job_label)
 
@@ -495,12 +495,12 @@ func _create_character_panel(panel_size: Vector2) -> Control:
 	var slots_label = Label.new()
 	slots_label.text = "Passive Slots: %d/%d" % [character.equipped_passives.size(), character.max_passive_slots]
 	slots_label.position = Vector2(panel_size.x - _s(140), _s(16))
-	slots_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	slots_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	slots_label.add_theme_color_override("font_color", PASSIVE_EQUIPPED)
 	# The authored x is kept while it fits; a wider drawn line moves left so its right edge stays inside the panel.
 	var sf: Font = UiFont.display()
 	if sf:
-		slots_label.position.x = minf(slots_label.position.x, panel_size.x - sf.get_string_size(slots_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(11)).x - _s(8))
+		slots_label.position.x = minf(slots_label.position.x, panel_size.x - sf.get_string_size(slots_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(14)).x - _s(8))
 	panel.add_child(slots_label)
 
 	return panel
@@ -522,7 +522,7 @@ func _create_abilities_panel(panel_size: Vector2) -> Control:
 	var title = Label.new()
 	title.text = "LEARNED ABILITIES"
 	title.position = Vector2(8, 4) * _k
-	title.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(title)
 
@@ -530,7 +530,7 @@ func _create_abilities_panel(panel_size: Vector2) -> Control:
 		var empty_label = Label.new()
 		empty_label.text = "No abilities learned"
 		empty_label.position = Vector2(16, 32) * _k
-		empty_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+		empty_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		empty_label.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(empty_label)
 		return panel
@@ -572,7 +572,7 @@ func _create_ability_row(ability: Dictionary, index: int) -> Control:
 	var cursor = Label.new()
 	cursor.text = ">" if is_selected else " "
 	cursor.position = Vector2(4, 2) * _k
-	cursor.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	cursor.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	cursor.add_theme_color_override("font_color", Color.YELLOW)
 	cursor.name = "Cursor"
 	row.add_child(cursor)
@@ -589,7 +589,7 @@ func _create_ability_row(ability: Dictionary, index: int) -> Control:
 	var name_label = Label.new()
 	name_label.text = data.get("name", str(ability["id"]).replace("_", " ").capitalize())
 	name_label.position = Vector2(38, 2) * _k
-	name_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", _get_ability_color(data))
 	row.add_child(name_label)
 
@@ -599,7 +599,7 @@ func _create_ability_row(ability: Dictionary, index: int) -> Control:
 		var mp_label = Label.new()
 		mp_label.text = "%d MP" % mp_cost
 		mp_label.position = Vector2(184, 2) * _k  # clears the longest name (the icon moved names 18px right); grows with it
-		mp_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		mp_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		mp_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 		row.add_child(mp_label)
 
@@ -648,7 +648,7 @@ func _create_ability_details_panel(panel_size: Vector2) -> Control:
 	var title = Label.new()
 	title.text = "DETAILS"
 	title.position = Vector2(8, 4) * _k
-	title.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(title)
 
@@ -656,7 +656,7 @@ func _create_ability_details_panel(panel_size: Vector2) -> Control:
 		var empty_label = Label.new()
 		empty_label.text = "Select an ability"
 		empty_label.position = Vector2(16, 32) * _k
-		empty_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+		empty_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		empty_label.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(empty_label)
 		return panel
@@ -676,7 +676,7 @@ func _create_ability_details_panel(panel_size: Vector2) -> Control:
 	var type_label = Label.new()
 	type_label.text = "Type: %s" % data.get("type", "physical").capitalize()
 	type_label.position = Vector2(12, 48) * _k
-	type_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	type_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	type_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(type_label)
 
@@ -684,7 +684,7 @@ func _create_ability_details_panel(panel_size: Vector2) -> Control:
 	var mp_label = Label.new()
 	mp_label.text = "MP Cost: %d" % _charged_mp(ability, data)
 	mp_label.position = Vector2(12, 64) * _k
-	mp_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	mp_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	mp_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(mp_label)
 
@@ -696,7 +696,7 @@ func _create_ability_details_panel(panel_size: Vector2) -> Control:
 	desc_label.name = "Description"
 	desc_label.text = data.get("description", "No description available")
 	desc_label.position = Vector2(12, 88) * _k
-	desc_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	desc_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	desc_label.add_theme_color_override("font_color", TEXT_COLOR)
 	var desc_w: float = panel_size.x - _s(24)
 	desc_label.size = Vector2(desc_w, maxf(100.0, wrapped_height(desc_label, desc_w)))
@@ -706,7 +706,7 @@ func _create_ability_details_panel(panel_size: Vector2) -> Control:
 	field_label.name = "FieldUse"
 	field_label.text = "Usable here" if FieldCast.castable(data) else "Battle only"
 	field_label.position = Vector2(_s(12), maxf(196.0, desc_label.position.y + desc_label.size.y + _s(8)))
-	field_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	field_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	field_label.add_theme_color_override("font_color", SUPPORT_COLOR if FieldCast.castable(data) else DISABLED_COLOR)
 	panel.add_child(field_label)
 
@@ -725,7 +725,7 @@ func _create_target_panel(panel_size: Vector2) -> Control:
 	var title = Label.new()
 	title.text = "CAST ON"
 	title.position = Vector2(8, 4) * _k
-	title.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(title)
 	for i in range(party.size()):
@@ -737,7 +737,7 @@ func _create_target_panel(panel_size: Vector2) -> Control:
 		var state := "KO" if not m.is_alive else "HP %d/%d  MP %d/%d" % [m.current_hp, m.max_hp, m.current_mp, m.max_mp]
 		row.text = "%s %s  %s" % [">" if i == _pick_index else " ", m.combatant_name, state]
 		row.position = Vector2(12, 28 + i * 22) * _k
-		row.add_theme_font_size_override("font_size", TextScale.scaled(11))
+		row.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		row.add_theme_color_override("font_color", Color.YELLOW if i == _pick_index else (DISABLED_COLOR if not m.is_alive else TEXT_COLOR))
 		panel.add_child(row)
 	return panel
@@ -759,7 +759,7 @@ func _create_passives_panel(panel_size: Vector2) -> Control:
 	var title = Label.new()
 	title.text = "PASSIVES"
 	title.position = Vector2(8, 4) * _k
-	title.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(title)
 
@@ -767,7 +767,7 @@ func _create_passives_panel(panel_size: Vector2) -> Control:
 		var empty_label = Label.new()
 		empty_label.text = "No passives available"
 		empty_label.position = Vector2(16, 32) * _k
-		empty_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+		empty_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		empty_label.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(empty_label)
 		return panel
@@ -809,7 +809,7 @@ func _create_passive_row(passive: Dictionary, index: int) -> Control:
 	var cursor = Label.new()
 	cursor.text = ">" if is_selected else " "
 	cursor.position = Vector2(4, 4) * _k
-	cursor.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	cursor.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	cursor.add_theme_color_override("font_color", Color.YELLOW)
 	cursor.name = "Cursor"
 	row.add_child(cursor)
@@ -818,7 +818,7 @@ func _create_passive_row(passive: Dictionary, index: int) -> Control:
 	var equipped_indicator = Label.new()
 	equipped_indicator.text = "[E]" if passive["equipped"] else "   "
 	equipped_indicator.position = Vector2(20, 4) * _k
-	equipped_indicator.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	equipped_indicator.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	equipped_indicator.add_theme_color_override("font_color", PASSIVE_EQUIPPED)
 	row.add_child(equipped_indicator)
 
@@ -826,7 +826,7 @@ func _create_passive_row(passive: Dictionary, index: int) -> Control:
 	var name_label = Label.new()
 	name_label.text = data.get("name", str(passive["id"]).replace("_", " ").capitalize())
 	name_label.position = Vector2(44, 4) * _k
-	name_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	var name_color = PASSIVE_EQUIPPED
 	if not passive["equipped"]:
 		name_color = PASSIVE_AVAILABLE if passive.get("learned", false) else DISABLED_COLOR
@@ -856,7 +856,7 @@ func _create_passive_details_panel(panel_size: Vector2) -> Control:
 	var title = Label.new()
 	title.text = "PASSIVE DETAILS"
 	title.position = Vector2(8, 4) * _k
-	title.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(title)
 
@@ -864,7 +864,7 @@ func _create_passive_details_panel(panel_size: Vector2) -> Control:
 		var empty_label = Label.new()
 		empty_label.text = "Select a passive"
 		empty_label.position = Vector2(16, 32) * _k
-		empty_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+		empty_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		empty_label.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(empty_label)
 		return panel
@@ -889,7 +889,7 @@ func _create_passive_details_panel(panel_size: Vector2) -> Control:
 	else:
 		status_label.text = "Not learned"
 	status_label.position = Vector2(12, 48) * _k
-	status_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	status_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	status_label.add_theme_color_override("font_color", PASSIVE_EQUIPPED if passive["equipped"] else DISABLED_COLOR)
 	panel.add_child(status_label)
 
@@ -899,7 +899,7 @@ func _create_passive_details_panel(panel_size: Vector2) -> Control:
 	var category_label = Label.new()
 	category_label.text = "Category: %s" % (category_names[cat_idx] if cat_idx < category_names.size() else "Unknown")
 	category_label.position = Vector2(12, 64) * _k
-	category_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	category_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	category_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(category_label)
 
@@ -909,7 +909,7 @@ func _create_passive_details_panel(panel_size: Vector2) -> Control:
 	desc_label.name = "Description"
 	desc_label.text = data.get("description", "No description available")
 	desc_label.position = Vector2(12, 88) * _k
-	desc_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	desc_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	desc_label.add_theme_color_override("font_color", TEXT_COLOR)
 	var pdesc_w: float = panel_size.x - _s(24)
 	desc_label.size = Vector2(pdesc_w, maxf(60.0, wrapped_height(desc_label, pdesc_w)))
@@ -921,7 +921,7 @@ func _create_passive_details_panel(panel_size: Vector2) -> Control:
 		var mods_title = Label.new()
 		mods_title.text = "Effects:"
 		mods_title.position = Vector2(_s(12), y_offset)
-		mods_title.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		mods_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		mods_title.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(mods_title)
 		y_offset += _s(16)
@@ -941,7 +941,7 @@ func _create_passive_details_panel(panel_size: Vector2) -> Control:
 			var mod_label = Label.new()
 			mod_label.text = mod_text
 			mod_label.position = Vector2(_s(20), y_offset)
-			mod_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+			mod_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			mod_label.add_theme_color_override("font_color", SUPPORT_COLOR if mod_value > 1.0 or (not mod_name.ends_with("_multiplier") and mod_value > 0) else PHYSICAL_COLOR)
 			panel.add_child(mod_label)
 			y_offset += _s(14)

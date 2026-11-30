@@ -35,7 +35,7 @@ const POS_PLUS = Vector2(210, 55)
 const POS_MINUS = Vector2(110, 55)
 
 ## Every text the legend draws is 11 px, the title at this baseline; their rects come from ONE measure (drawn_text_rects).
-const TEXT_PX := 11
+const TEXT_PX := 14
 const TITLE := "CONTROLS"
 const TITLE_BASELINE := 16.0
 

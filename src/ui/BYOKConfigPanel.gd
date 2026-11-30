@@ -65,9 +65,9 @@ const BUTTON_H := 36.0
 const BUTTON_MIN_W := 160.0
 const BUTTON_FONT := 14
 const HEADER_FONT := 18
-const NOTE_FONT := 11
+const NOTE_FONT := 14
 const LABEL_FONT := 14
-const STATUS_FONT := 12
+const STATUS_FONT := 14
 
 const PROVIDER_PRESETS := [
 	{"label": "Custom / manual", "base_url": "", "format": "openai", "models": []},

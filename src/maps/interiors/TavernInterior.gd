@@ -2462,7 +2462,7 @@ func _show_piano_fail_dialogue() -> void:
 	_show_dialogue(message)
 
 
-const DIALOGUE_FONT := 12
+const DIALOGUE_FONT := 14
 const DIALOGUE_MIN := Vector2(300, 60)  ## the authored panel; it only grows when the scaled text needs it
 const DIALOGUE_PAD := 10.0
 ## WORD_SMART's own break rule (QuestTracker.WRAP_FLAGS): the default flags count fewer lines than the label draws.

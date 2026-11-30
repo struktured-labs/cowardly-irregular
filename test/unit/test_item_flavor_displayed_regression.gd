@@ -40,10 +40,10 @@ func test_data_still_authors_item_flavor() -> void:
 
 
 func test_effects_breakdown_pushed_down_when_flavor_present() -> void:
-	# Pin that the effects_y offset is applied so the effects
-	# breakdown doesn't overlap the flavor label.
+	# The effects list follows the measured flavor block, not a hard-coded 60px band
+	# that assumed the old 1x 10px face.
 	var src := _read(ITEMS_MENU_PATH)
-	assert_true(src.contains("effects_y_offset = 60"),
-		"effects_y must be pushed down when flavor is rendered (prevents label overlap)")
-	assert_true(src.contains("var effects_y = 100 + effects_y_offset"),
-		"effects_y must include the offset in its initial value")
+	assert_true(src.contains("_text_block_height"),
+		"ItemsMenu must measure description/flavor height from the wrapped pixel face")
+	assert_true(src.contains("effect_stride"),
+		"effects rows must step by the body line height, not a 16px 1x pitch")

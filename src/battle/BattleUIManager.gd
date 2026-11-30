@@ -359,7 +359,7 @@ func _create_character_status_box(idx: int, member: Combatant) -> VBoxContainer:
 	var mp_label = Label.new()
 	mp_label.name = "MPLabel"
 	mp_label.text = "MP: %d/%d" % [member.current_mp, member.max_mp]
-	mp_label.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	mp_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_outline_bar_label(mp_label)
 	mp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -382,7 +382,7 @@ func _create_character_status_box(idx: int, member: Combatant) -> VBoxContainer:
 	stat_label.bbcode_enabled = true
 	stat_label.fit_content = true
 	stat_label.custom_minimum_size = Vector2(0, 16)
-	stat_label.add_theme_font_size_override("normal_font_size", TextScale.scaled(12))
+	stat_label.add_theme_font_size_override("normal_font_size", TextScale.scaled(14))
 	stat_label.text = ""
 	box.add_child(stat_label)
 	_update_stat_mods_label(stat_label, member)
@@ -1131,7 +1131,7 @@ func _update_turn_order_strip() -> void:
 		# Header
 		var header = Label.new()
 		header.text = "TURN ORDER"
-		header.add_theme_font_size_override("font_size", TextScale.scaled(9))
+		header.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		header.add_theme_color_override("font_color", Color(0.6, 0.55, 0.8))
 		header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		header.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1245,7 +1245,7 @@ func _create_ctb_entry(combatant: Combatant, is_current: bool, is_player: bool, 
 	else:
 		indicator.text = "·"
 		indicator.add_theme_color_override("font_color", Color(0.4, 0.4, 0.4))
-	indicator.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	indicator.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	indicator.custom_minimum_size = Vector2(10, 0)
 	indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(indicator)
@@ -1292,7 +1292,7 @@ func _create_ctb_entry(combatant: Combatant, is_current: bool, is_player: bool, 
 	var spd_label = Label.new()
 	spd_label.name = "SpeedLabel"
 	spd_label.text = "%d" % combatant.get_buffed_stat("speed", combatant.speed)
-	spd_label.add_theme_font_size_override("font_size", TextScale.scaled(9))
+	spd_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	spd_label.add_theme_color_override("font_color", Color(0.5, 0.5, 0.6))
 	spd_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(spd_label)

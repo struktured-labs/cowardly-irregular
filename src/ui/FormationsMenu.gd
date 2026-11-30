@@ -65,7 +65,7 @@ func _build_ui() -> void:
 
 	var note := Label.new()
 	note.text = "Pool the party's AP — every listed job must be alive and fielded. ✓ = your current party qualifies."
-	note.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	note.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	note.add_theme_color_override("font_color", Color(0.65, 0.65, 0.75))
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -100,7 +100,7 @@ func _build_ui() -> void:
 	var hint := Label.new()
 	# [Up/Down] is a D-PAD DIRECTION and is device-neutral, so it stays. The close button is not.
 	hint.text = "[Up/Down] Browse   %s Close" % InputProfileManager.hint_for_action("ui_cancel")
-	hint.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
 	hint.position = Vector2(panel_x, vp.y - 34)
 	hint.size = Vector2(panel_w, 18)
@@ -141,7 +141,7 @@ func _build_row(f: Dictionary, qualifies: bool, x: float, y: float, w: float) ->
 
 	var cost := Label.new()
 	cost.text = "%d AP each · needs %d+" % [int(f.get("ap_cost", 0)), int(f.get("min_members", 0))]
-	cost.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	cost.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	cost.add_theme_color_override("font_color", Color(0.75, 0.7, 0.5))
 	cost.position = Vector2(w - 220, 10)
 	cost.size = Vector2(206, 18)
@@ -151,7 +151,7 @@ func _build_row(f: Dictionary, qualifies: bool, x: float, y: float, w: float) ->
 
 	var tip := Label.new()
 	tip.text = str(f.get("tooltip", ""))
-	tip.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	tip.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	tip.add_theme_color_override("font_color", Color(0.7, 0.7, 0.8))
 	tip.position = Vector2(14, 32)
 	tip.size = Vector2(w - 28, 18)
@@ -165,7 +165,7 @@ func _build_row(f: Dictionary, qualifies: bool, x: float, y: float, w: float) ->
 	for jid in f.get("required_jobs", []):
 		parts.append("%s%s" % ["✓" if jid in jobs else "✗", _job_label(str(jid))])
 	req.text = "Requires: " + ", ".join(parts)
-	req.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	req.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	req.add_theme_color_override("font_color", Color(0.6, 0.65, 0.8))
 	req.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	req.position = Vector2(14, 52)

@@ -60,7 +60,7 @@ func _build_ui() -> void:
 	var footer = Label.new()
 	footer.name = "ScreenFooter"
 	footer.text = "%s/RClick: Back" % InputProfileManager.hint_for_action("ui_cancel")
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	add_child(footer)
 	var footer_rect := MenuChrome.place_footer(footer, viewport_size, 16.0)
@@ -113,7 +113,7 @@ func _create_header_panel(panel_size: Vector2, at: Vector2) -> Control:
 	exp_label.name = "ScreenCounter"
 	exp_label.text = _exp_display(character.job_level, character.job_exp)
 	exp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	exp_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	exp_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	exp_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(exp_label)
 	var row_bottom := MenuChrome.place_header(name_label, exp_label, panel.size.x, 8.0, false, 16.0)
@@ -122,7 +122,7 @@ func _create_header_panel(panel_size: Vector2, at: Vector2) -> Control:
 	var job_name = character.job_display_name("Fighter") if character.job else "Fighter"
 	var job_label = Label.new()
 	job_label.text = "%s  Lv %d" % [job_name, character.job_level]
-	job_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	job_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	job_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(job_label)
 	var job_sz := MenuChrome.lock(job_label)
@@ -147,7 +147,7 @@ func _create_header_panel(panel_size: Vector2, at: Vector2) -> Control:
 
 	var hp_text = Label.new()
 	hp_text.text = "HP: %d / %d" % [character.current_hp, character.max_hp]
-	hp_text.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	hp_text.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hp_text.add_theme_color_override("font_color", HP_COLOR)
 	panel.add_child(hp_text)
 	var hp_sz := MenuChrome.lock(hp_text)
@@ -169,7 +169,7 @@ func _create_header_panel(panel_size: Vector2, at: Vector2) -> Control:
 
 	var mp_text = Label.new()
 	mp_text.text = "MP: %d / %d" % [character.current_mp, character.max_mp]
-	mp_text.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	mp_text.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	mp_text.add_theme_color_override("font_color", MP_COLOR)
 	panel.add_child(mp_text)
 	var mp_sz := MenuChrome.lock(mp_text)
@@ -218,7 +218,7 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 		stats.append({"name": row_spec[0], "current": current, "base": current - int(gear.get(row_spec[1], 0))})
 
 	# "Magic Defense" is wider than Attack/Defense. The number used to sit at x=100, which is where that label ends.
-	var name_size := TextScale.scaled(12)
+	var name_size := TextScale.scaled(14)
 	var font := ThemeDB.fallback_font
 	var widest_name := 0.0
 	for stat in stats:
@@ -244,7 +244,7 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 	var secondary_title = Label.new()
 	secondary_title.text = "Combat Stats"
 	secondary_title.position = Vector2(8, y_offset)
-	secondary_title.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	secondary_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	secondary_title.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(secondary_title)
 	y_offset += 18
@@ -264,7 +264,7 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 		var sec_label = Label.new()
 		sec_label.text = "%s: %s" % [sec_stat["name"], sec_stat["value"]]
 		sec_label.position = Vector2(16, y_offset)
-		sec_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		sec_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		sec_label.add_theme_color_override("font_color", STAT_COLOR)
 		panel.add_child(sec_label)
 		y_offset += 16
@@ -280,7 +280,7 @@ func _create_stat_row(stat: Dictionary, y_pos: int, value_x: float = 100.0, brea
 	var name_label = Label.new()
 	name_label.text = stat["name"]
 	name_label.position = Vector2(16, y_pos)
-	name_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", STAT_COLOR)
 	row.add_child(name_label)
 
@@ -288,7 +288,7 @@ func _create_stat_row(stat: Dictionary, y_pos: int, value_x: float = 100.0, brea
 	var value_label = Label.new()
 	value_label.text = str(stat["current"])
 	value_label.position = Vector2(value_x, y_pos)
-	value_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	value_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	value_label.add_theme_color_override("font_color", TEXT_COLOR)
 	row.add_child(value_label)
 
@@ -298,7 +298,7 @@ func _create_stat_row(stat: Dictionary, y_pos: int, value_x: float = 100.0, brea
 		var breakdown_label = Label.new()
 		breakdown_label.text = "(%d %s%d)" % [stat["base"], "+" if diff > 0 else "", diff]
 		breakdown_label.position = Vector2(breakdown_x, y_pos)
-		breakdown_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		breakdown_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		# Tick 236: AccessibilityPalette so bonus/penalty colors swap to cyan/magenta in color-blind mode.
 		breakdown_label.add_theme_color_override("font_color", AccessibilityPalette.bonus() if diff > 0 else AccessibilityPalette.penalty())
 		row.add_child(breakdown_label)
@@ -374,7 +374,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 	var passive_title = Label.new()
 	passive_title.text = "PASSIVES (%d/%d)" % [character.equipped_passives.size(), character.max_passive_slots]
 	passive_title.position = Vector2(8, y_offset)
-	passive_title.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	passive_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	passive_title.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(passive_title)
 	y_offset += 18
@@ -383,7 +383,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 		var none_label = Label.new()
 		none_label.text = "(none equipped)"
 		none_label.position = Vector2(16, y_offset)
-		none_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		none_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		none_label.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(none_label)
 		y_offset += 16
@@ -396,7 +396,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 			## display sites and tick 141's JobMenu.
 			passive_label.text = "- %s" % passive_data.get("name", passive_id.replace("_", " ").capitalize())
 			passive_label.position = Vector2(16, y_offset)
-			passive_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+			passive_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			# Tick 236: AccessibilityPalette.
 			passive_label.add_theme_color_override("font_color", AccessibilityPalette.bonus())
 			panel.add_child(passive_label)
@@ -408,7 +408,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 	var status_title = Label.new()
 	status_title.text = "STATUS EFFECTS"
 	status_title.position = Vector2(8, y_offset)
-	status_title.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	status_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	status_title.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(status_title)
 	y_offset += 18
@@ -419,7 +419,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 		var ko_label := Label.new()
 		ko_label.text = "- KO"
 		ko_label.position = Vector2(16, y_offset)
-		ko_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		ko_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		ko_label.add_theme_color_override("font_color", STATUS_BAD_COLOR)
 		panel.add_child(ko_label)
 		y_offset += 14
@@ -429,7 +429,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 		# Tick 215: shared StatusNames util — single source of truth across 4 sites + override hook for future custom phrasing.
 		status_label.text = "- %s" % StatusNames.display(status)
 		status_label.position = Vector2(16, y_offset)
-		status_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		status_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		status_label.add_theme_color_override("font_color", STATUS_BAD_COLOR)
 		panel.add_child(status_label)
 		y_offset += 14
@@ -438,7 +438,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 		var none_label = Label.new()
 		none_label.text = "(none)"
 		none_label.position = Vector2(16, y_offset)
-		none_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		none_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		none_label.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(none_label)
 		y_offset += 16
@@ -450,7 +450,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 		var injury_title = Label.new()
 		injury_title.text = "PERMANENT INJURIES"
 		injury_title.position = Vector2(8, y_offset)
-		injury_title.add_theme_font_size_override("font_size", TextScale.scaled(12))
+		injury_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		# Tick 236: AccessibilityPalette injury color.
 		injury_title.add_theme_color_override("font_color", AccessibilityPalette.injury())
 		panel.add_child(injury_title)
@@ -460,7 +460,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 			var injury_label = Label.new()
 			injury_label.text = _format_injury(injury)
 			injury_label.position = Vector2(16, y_offset)
-			injury_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+			injury_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			injury_label.add_theme_color_override("font_color", AccessibilityPalette.injury())
 			panel.add_child(injury_label)
 			y_offset += 14
@@ -528,14 +528,14 @@ func _create_equip_row(slot_name: String, item_name: String, color: Color, y_pos
 	var slot_label = Label.new()
 	slot_label.text = "%s:" % slot_name
 	slot_label.position = Vector2(16, y_pos)
-	slot_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	slot_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	slot_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	row.add_child(slot_label)
 
 	var item_label = Label.new()
 	item_label.text = item_name
 	item_label.position = Vector2(80, y_pos)
-	item_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	item_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	item_label.add_theme_color_override("font_color", color if item_name != "(none)" else DISABLED_COLOR)
 	row.add_child(item_label)
 

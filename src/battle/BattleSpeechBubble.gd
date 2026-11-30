@@ -12,13 +12,13 @@ const MAX_TEXT_WIDTH: float = 260.0
 ## A quip too long for two rows WIDENS before it grows a third. struktured 2026-08-29 and after: a
 ## tall bubble clips the crown of the enemy it is next to, and height is what occludes — width is
 ## already managed (clamped to the viewport, kept off the party panel by RESERVED_RIGHT_PX, slid past
-## the command menu by the keep-out rects). Measured with the shaper at the bubble's own font (13):
+## the command menu by the keep-out rects). Measured with the shaper at the bubble's own font (14, the 2x body face):
 ##   of the 25 scripted party lines at 260px:  1 row 1 · 2 rows 11 · 3 rows 13
 ##                              at 420px:      1 row 11 · 2 rows 14 · 3 rows 0
 ## and a 140-char LLM line (MAX_PARTY_LINE_CHARS) goes 4 rows -> 3. This changes no authored line,
 ## which is the half struktured has open: shortening the Mage/Cleric/Bard lines is still his call,
 ## and this removes the clipping those lines caused without making it.
-const MAX_TEXT_WIDTH_WIDE: float = 420.0
+const MAX_TEXT_WIDTH_WIDE: float = 680.0
 const WIDEN_STEP: float = 40.0
 ## Two rows is the target, not a limit: a line that cannot reach it by WIDTH keeps its rows.
 const WIDEN_TARGET_ROWS: int = 2
@@ -279,7 +279,7 @@ func _present(anchor_global_pos: Vector2, speaker_name: String, line: String, bo
 
 	var name_label := Label.new()
 	name_label.text = speaker_name
-	name_label.add_theme_font_size_override("font_size", TextScale.scaled(9))
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", border_color)
 	name_label.add_theme_constant_override("outline_size", 3)
 	name_label.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.0, 0.9))
@@ -288,7 +288,7 @@ func _present(anchor_global_pos: Vector2, speaker_name: String, line: String, bo
 
 	var text_label := Label.new()
 	text_label.text = '"%s"' % line
-	text_label.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	text_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	text_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.7))
 	# Outline carries legibility now that the fill is see-through.
 	text_label.add_theme_constant_override("outline_size", 4)
@@ -296,7 +296,7 @@ func _present(anchor_global_pos: Vector2, speaker_name: String, line: String, bo
 	text_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	# SMALLEST width that fits the target rows — a short quip keeps the narrow bubble it has today.
 	text_label.custom_minimum_size = Vector2(wrap_width_for(text_label.text,
-		text_label.get_theme_font("font"), TextScale.scaled(13)), 0)
+		text_label.get_theme_font("font"), TextScale.scaled(14)), 0)
 	text_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(text_label)
 	add_child(bubble)

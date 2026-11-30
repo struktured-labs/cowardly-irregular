@@ -167,7 +167,7 @@ func _title_h() -> float:
 
 func _device_h() -> float:
 	var fnt: Font = get_theme_font("font", "Label")
-	return fnt.get_height(TextScale.scaled(10)) if fnt else 12.0
+	return fnt.get_height(TextScale.scaled(14)) if fnt else 12.0
 
 
 ## ⛔ THE AUTHORED OFFSET SCALED, not the measured height stacked. Stacking `8 + get_height()` put
@@ -248,7 +248,7 @@ func _row_h() -> int:
 ## height of the text in it.
 func _footer_line_h() -> float:
 	var fnt: Font = get_theme_font("font", "Label")
-	return fnt.get_height(TextScale.scaled(10)) if fnt else 12.0
+	return fnt.get_height(TextScale.scaled(14)) if fnt else 12.0
 
 
 func _bottom_gap() -> float:
@@ -437,7 +437,7 @@ func _build_ui() -> void:
 	_more_rows.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_more_rows.position = Vector2(_panel.size.x - 16.0 - 60.0 * _tf(), 8)
 	_more_rows.size = Vector2(60.0 * _tf(), 0)
-	_more_rows.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	_more_rows.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_more_rows.add_theme_color_override("font_color", TEXT_COLOR)
 	_more_rows.visible = false
 	_panel.add_child(_more_rows)
@@ -448,7 +448,7 @@ func _build_ui() -> void:
 	_device_label = Label.new()
 	_device_label.name = "DeviceLabel"
 	_device_label.position = Vector2(16, _device_y())
-	_device_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	_device_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_panel.add_child(_device_label)
 	refresh_device_label()
 
@@ -472,25 +472,25 @@ func _build_ui() -> void:
 	var col_header_pad = Label.new()
 	col_header_pad.text = "Action"
 	col_header_pad.position = Vector2(_col_x()[0], float(ROW_ACTION_FIRST * _row_h()) + 1.0)
-	col_header_pad.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	col_header_pad.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	col_header_pad.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
 	_rows_content.add_child(col_header_pad)
 	var col_header_pad_btn = Label.new()
 	col_header_pad_btn.text = "Gamepad"
 	col_header_pad_btn.position = Vector2(_col_x()[1], float(ROW_ACTION_FIRST * _row_h()) + 1.0)
-	col_header_pad_btn.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	col_header_pad_btn.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	col_header_pad_btn.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
 	_rows_content.add_child(col_header_pad_btn)
 	var col_header_kb = Label.new()
 	col_header_kb.text = "Keyboard"
 	col_header_kb.position = Vector2(_col_x()[2], float(ROW_ACTION_FIRST * _row_h()) + 1.0)
-	col_header_kb.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	col_header_kb.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	col_header_kb.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
 	_rows_content.add_child(col_header_kb)
 	var col_header_mouse = Label.new()
 	col_header_mouse.text = "Mouse"
 	col_header_mouse.position = Vector2(_col_x()[3], float(ROW_ACTION_FIRST * _row_h()) + 1.0)
-	col_header_mouse.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	col_header_mouse.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	col_header_mouse.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
 	_rows_content.add_child(col_header_mouse)
 
@@ -532,7 +532,7 @@ func _build_ui() -> void:
 	# Conflict display
 	_conflict_label = Label.new()
 	_conflict_label.position = Vector2(16, _panel.size.y - _bottom_gap() - _footer_line_h())
-	_conflict_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	_conflict_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_conflict_label.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
 	_panel.add_child(_conflict_label)
 	_update_conflict_display()
@@ -540,7 +540,7 @@ func _build_ui() -> void:
 	# Flash message label (for "Switch to Custom" hint)
 	_flash_label = Label.new()
 	_flash_label.position = Vector2(16, _flash_y(_panel.size.y))
-	_flash_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	_flash_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_flash_label.add_theme_color_override("font_color", Color(1.0, 0.6, 0.3))
 	_flash_label.visible = false
 	_panel.add_child(_flash_label)
@@ -552,7 +552,7 @@ func _build_ui() -> void:
 	footer.position = Vector2(16, _panel.size.y - _bottom_gap())
 	footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	footer.max_lines_visible = 2
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	_panel.add_child(footer)
 	## Sized AFTER add_child (a detached Label clamps to its 16px-font minimum); wraps to two lines, since one cut the mouse hints off.
@@ -620,7 +620,7 @@ func _add_row(index: int, y: float, label_text: String, value_text: String, is_p
 		var dots = Label.new()
 		dots.text = ".".repeat(120)
 		dots.clip_text = true
-		dots.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		dots.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		dots.add_theme_color_override("font_color", Color(0.3, 0.3, 0.4))
 		highlight.add_child(dots)
 		# Runs from the end of the measured name to the binding column (it used to guess 9px a letter and stop short).
@@ -632,7 +632,7 @@ func _add_row(index: int, y: float, label_text: String, value_text: String, is_p
 		value.text = value_text
 		value.position = Vector2(_col_x()[1], 4)
 		value.size = Vector2(_col_w()[0], _row_h() - 8)
-		value.add_theme_font_size_override("font_size", TextScale.scaled(13))
+		value.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		value.add_theme_color_override("font_color", OPTION_SELECTED)
 		value.name = "ValueLabel"
 		highlight.add_child(value)
@@ -648,7 +648,7 @@ func _add_row(index: int, y: float, label_text: String, value_text: String, is_p
 			kb_label.text = kb_label_text
 			kb_label.position = Vector2(_col_x()[2], 4)
 			kb_label.size = Vector2(_col_w()[1], _row_h() - 8)
-			kb_label.add_theme_font_size_override("font_size", TextScale.scaled(13))
+			kb_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			# Slightly muted color since it's not remappable here
 			kb_label.add_theme_color_override("font_color", Color(0.85, 0.85, 0.95))
 			highlight.add_child(kb_label)
@@ -659,7 +659,7 @@ func _add_row(index: int, y: float, label_text: String, value_text: String, is_p
 			mouse_label.text = mouse_label_text
 			mouse_label.position = Vector2(_col_x()[3], 4)
 			mouse_label.size = Vector2(_col_w()[2], _row_h() - 8)
-			mouse_label.add_theme_font_size_override("font_size", TextScale.scaled(13))
+			mouse_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			mouse_label.add_theme_color_override("font_color", Color(0.85, 0.85, 0.95))
 			highlight.add_child(mouse_label)
 			_fit_column_label(mouse_label, _col_w()[2])
@@ -706,7 +706,7 @@ func _build_capture_overlay() -> void:
 	hint.name = "CaptureHint"
 	hint.position = Vector2(20, 60)
 	hint.set_meta("stack_y", 60.0)
-	hint.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", DISABLED_COLOR)
 	box.add_child(hint)
 
@@ -772,7 +772,7 @@ func _build_test_overlay() -> void:
 	var raw_label = Label.new()
 	raw_label.text = ""
 	raw_label.position = Vector2(20, 126)
-	raw_label.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	raw_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	raw_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	raw_label.name = "TestRaw"
 	raw_label.set_meta("stack_y", 126.0)
@@ -785,7 +785,7 @@ func _build_test_overlay() -> void:
 	hint.text = _test_close_hint()
 	hint.position = Vector2(20, box.size.y - 36)
 	hint.set_meta("stack_foot", 36.0)
-	hint.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", DISABLED_COLOR)
 	box.add_child(hint)
 	box.set_meta("base_size", box.size)
@@ -1309,7 +1309,7 @@ func _build_mapping_overlay() -> void:
 	_mapping_status.position = Vector2(size.x * 0.5 - 240, size.y * 0.52)
 	_mapping_status.size = Vector2(480, 50)
 	_mapping_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_mapping_status.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	_mapping_status.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_mapping_status.add_theme_color_override("font_color", DISABLED_COLOR)
 	_mapping_overlay.add_child(_mapping_status)
 
@@ -1317,7 +1317,7 @@ func _build_mapping_overlay() -> void:
 	_mapping_idle_label.position = Vector2(size.x * 0.5 - 240, size.y * 0.62)
 	_mapping_idle_label.size = Vector2(480, 40)
 	_mapping_idle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_mapping_idle_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	_mapping_idle_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_mapping_idle_label.add_theme_color_override("font_color", WARN_COLOR)
 	_mapping_overlay.add_child(_mapping_idle_label)
 	_restack_mapping()

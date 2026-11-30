@@ -107,7 +107,7 @@ func _build_ui() -> void:
 	var qs_label = Label.new()
 	qs_label.text = "Quick Save"
 	qs_label.position = Vector2(32, quick_save_y - 18)
-	qs_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	qs_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	qs_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	add_child(qs_label)
 
@@ -121,7 +121,7 @@ func _build_ui() -> void:
 	var as_label = Label.new()
 	as_label.text = "Autosave"
 	as_label.position = Vector2(32, auto_y - 18)
-	as_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	as_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	as_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	add_child(as_label)
 	var auto_panel = _create_slot_panel(SaveSystem.AUTO_SAVE_SLOT, Vector2(slot_width, slot_height))
@@ -136,7 +136,7 @@ func _build_ui() -> void:
 	var footer = Label.new()
 	footer.text = "↑↓/D-pad:Select  %s/Click:Confirm  %s/RClick:Cancel" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
 	footer.position = Vector2(32, vp_size.y - 32)
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	add_child(footer)
 
@@ -208,7 +208,7 @@ func _build_empty_slot(panel: Control, panel_size: Vector2, slot: int) -> void:
 		var hint = Label.new()
 		hint.text = "(nothing to load)"
 		hint.position = Vector2(panel_size.x / 2 - 58, panel_size.y / 2 + 10)
-		hint.add_theme_font_size_override("font_size", TextScale.scaled(11))
+		hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		hint.add_theme_color_override("font_color", NO_SAVE_COLOR)
 		panel.add_child(hint)
 
@@ -220,7 +220,7 @@ func _build_filled_slot(panel: Control, panel_size: Vector2, slot: int, save_inf
 	var slot_text = _slot_label(slot)
 	slot_label.text = slot_text
 	slot_label.position = Vector2(12, 4)
-	slot_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	slot_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	slot_label.add_theme_color_override("font_color", Color.YELLOW)
 	panel.add_child(slot_label)
 
@@ -243,7 +243,7 @@ func _build_filled_slot(panel: Control, panel_size: Vector2, slot: int, save_inf
 	story_label.text = story_line
 	story_label.position = Vector2(80, 4)
 	story_label.size = Vector2(panel_size.x - 180, 16)
-	story_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	story_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	story_label.add_theme_color_override("font_color", TEXT_COLOR)
 	story_label.clip_text = false
 	story_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
@@ -253,7 +253,7 @@ func _build_filled_slot(panel: Control, panel_size: Vector2, slot: int, save_inf
 	loc_label.text = location
 	loc_label.position = Vector2(80, 20)
 	loc_label.size = Vector2(panel_size.x - 180, 14)
-	loc_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	loc_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	loc_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 	loc_label.clip_text = false
 	loc_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
@@ -275,7 +275,7 @@ func _build_filled_slot(panel: Control, panel_size: Vector2, slot: int, save_inf
 	## clamps it straight back to the content width, which measured +16px past the panel at 80%.
 	time_label.clip_text = true
 	time_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	time_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	time_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	time_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 	time_label.position = Vector2(panel_size.x - float(TextScale.scaled(90)), 4)
 	time_label.size = Vector2(float(TextScale.scaled(90)) - 12.0, float(TextScale.scaled(16)))
@@ -290,7 +290,7 @@ func _build_filled_slot(panel: Control, panel_size: Vector2, slot: int, save_inf
 		## Same reserve and the same ordering rule as the play time above it.
 		date_label.clip_text = true
 		date_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		date_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		date_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		date_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 		date_label.position = Vector2(panel_size.x - float(TextScale.scaled(90)), 22)
 		date_label.size = Vector2(float(TextScale.scaled(90)) - 12.0, float(TextScale.scaled(14)))
@@ -316,7 +316,7 @@ func _build_filled_slot(panel: Control, panel_size: Vector2, slot: int, save_inf
 		var no_party = Label.new()
 		no_party.text = "(No party data)"
 		no_party.position = Vector2(16, 56)
-		no_party.add_theme_font_size_override("font_size", TextScale.scaled(11))
+		no_party.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		no_party.add_theme_color_override("font_color", SUBTITLE_COLOR)
 		panel.add_child(no_party)
 
@@ -363,7 +363,7 @@ func _create_party_member_display(member: Dictionary, _index: int) -> Control:
 	var name_label = Label.new()
 	name_label.text = member.get("name", "???")
 	name_label.position = Vector2(36, 0)
-	name_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", TEXT_COLOR)
 	container.add_child(name_label)
 
@@ -373,7 +373,7 @@ func _create_party_member_display(member: Dictionary, _index: int) -> Control:
 	var job_label = Label.new()
 	job_label.text = "Lv.%d %s" % [level, job]
 	job_label.position = Vector2(36, 14)
-	job_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	job_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	job_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 	container.add_child(job_label)
 
@@ -401,7 +401,7 @@ func _create_party_member_display(member: Dictionary, _index: int) -> Control:
 	var hp_text = Label.new()
 	hp_text.text = "— KO —" if ko else "%d/%d" % [hp, max_hp]
 	hp_text.position = Vector2(36, 40)
-	hp_text.add_theme_font_size_override("font_size", TextScale.scaled(9))
+	hp_text.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hp_text.add_theme_color_override("font_color", KO_NAME_COLOR if ko else SUBTITLE_COLOR)
 	container.add_child(hp_text)
 
@@ -574,7 +574,7 @@ func _show_overwrite_confirmation(slot: int) -> void:
 		InputProfileManager.hint_for_action("ui_cancel"),
 	]
 	hint.position = Vector2(box.position.x + 40, box.position.y + 70)
-	hint.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", DISABLED_COLOR)
 	_confirm_overlay.add_child(hint)
 

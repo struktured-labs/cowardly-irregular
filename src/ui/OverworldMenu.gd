@@ -113,8 +113,8 @@ var _menu_first := 0
 var _menu_window: Control = null
 var _menu_more_up: Label = null
 var _menu_more_down: Label = null
-const INFO_FONT_SIZE := 11
-const INFO_FX_FONT_SIZE := 10
+const INFO_FONT_SIZE := 14
+const INFO_FX_FONT_SIZE := 14
 
 
 ## The field menu is a real binding since 2026-10-12, so it follows a rebind and the Controls screen
@@ -260,7 +260,7 @@ func _build_ui() -> void:
 	if not InputProfileManager.input_device_changed.is_connected(_refresh_footer.unbind(1)):
 		InputProfileManager.input_device_changed.connect(_refresh_footer.unbind(1))
 	footer.position = Vector2(16, viewport_size.y - 32)
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	add_child(footer)
 
@@ -374,7 +374,7 @@ func _create_character_card(member: Combatant, index: int) -> Control:
 	leader_label.name = "LeaderStar"
 	leader_label.text = "★" if is_leader else ""
 	var k: float = _card_k()
-	var star_px: int = TextScale.scaled(10)
+	var star_px: int = TextScale.scaled(14)
 	var mf: Font = _menu_font()
 	## Seated above the card's bottom border by its DRAWN line: the face steps the star to 2x at 150% while k still follows the name.
 	var star_h: float = mf.get_height(star_px) if mf != null else 18.0 * k
@@ -404,7 +404,7 @@ func _create_character_card(member: Combatant, index: int) -> Control:
 	job_label.name = "JobLabel"
 	job_label.text = card_job_text(member)
 	job_label.position = Vector2(58, 22.0 * k)  # 2 below the name's 20-line: a name's g/y touched the job's capitals at 20 (ink-measured)
-	job_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	job_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	job_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 	card.add_child(job_label)
 
@@ -440,7 +440,7 @@ func _create_character_card(member: Combatant, index: int) -> Control:
 	dead_label.name = "DeadLabel"
 	dead_label.text = "KO"
 	dead_label.position = Vector2(4, 56.0 * k)
-	dead_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	dead_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	dead_label.add_theme_color_override("font_color", Color.RED)
 	dead_label.visible = not member.is_alive
 	card.add_child(dead_label)
@@ -453,7 +453,7 @@ func _create_character_card(member: Combatant, index: int) -> Control:
 	ailment_label.position = Vector2(58, hp_y + 3.0 * _card_row_step())
 	ailment_label.size = Vector2(180.0 * k, 14.0 * k)
 	ailment_label.clip_text = true
-	ailment_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	ailment_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	ailment_label.add_theme_color_override("font_color", Color(0.85, 0.45, 0.9))
 	card.add_child(ailment_label)
 
@@ -463,7 +463,7 @@ func _create_character_card(member: Combatant, index: int) -> Control:
 ## The 10 px stat line as the face DRAWS it; the stat rows step by it, not by k, which follows the 14 px name.
 func _card_line10() -> float:
 	var f: Font = _menu_font()
-	return f.get_height(TextScale.scaled(10)) if f else 14.0 * _card_k()
+	return f.get_height(TextScale.scaled(14)) if f else 14.0 * _card_k()
 
 
 func _card_hp_y() -> float:
@@ -490,7 +490,7 @@ func _create_stat_bar(label: String, current: int, maximum: int, color_full: Col
 	var lbl = Label.new()
 	lbl.text = label
 	lbl.position = Vector2(0, 0)
-	lbl.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	lbl.add_theme_color_override("font_color", TEXT_COLOR)
 	container.add_child(lbl)
 
@@ -515,7 +515,7 @@ func _create_stat_bar(label: String, current: int, maximum: int, color_full: Col
 	value.name = "Value"
 	value.text = "%d/%d" % [current, maximum]
 	value.position = Vector2(88.0 * k, 0)
-	value.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	value.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	value.add_theme_color_override("font_color", TEXT_COLOR)
 	container.add_child(value)
 
@@ -544,7 +544,7 @@ func _create_exp_indicator(member: Combatant) -> Control:
 	var lbl = Label.new()
 	lbl.text = "Lv%d" % job_level
 	lbl.position = Vector2(0, 0)
-	lbl.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	lbl.add_theme_color_override("font_color", Color(0.8, 0.8, 1.0))
 	container.add_child(lbl)
 
@@ -558,7 +558,7 @@ func _create_exp_indicator(member: Combatant) -> Control:
 	var pips = Label.new()
 	pips.text = pip_str
 	pips.position = Vector2(30.0 * _card_k(), 0)
-	pips.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	pips.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	pips.add_theme_color_override("font_color", Color(0.6, 0.9, 0.6))
 	container.add_child(pips)
 
@@ -608,7 +608,7 @@ func _menu_row_w(panel_w: float) -> float:
 
 
 ## Line step for the info block under the rows (play time, location, corruption). Same reason as
-## _menu_row_h: those lines are TextScale.scaled(11) stepped by a literal 16, which the font
+## _menu_row_h: those lines are TextScale.scaled(14) stepped by a literal 16, which the font
 ## outgrows at 150% and above.
 func _info_step() -> float:
 	var fs: int = TextScale.scaled(INFO_FONT_SIZE)
@@ -684,14 +684,14 @@ func _create_menu_panel(panel_size: Vector2) -> Control:
 	var play_time = Label.new()
 	play_time.text = "Play Time: %s" % _format_play_time()
 	play_time.position = Vector2(8, info_y)
-	play_time.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	play_time.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	play_time.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(play_time)
 
 	var location = Label.new()
 	location.text = "Location: Overworld"
 	location.position = Vector2(8, info_y + step)
-	location.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	location.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	location.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(location)
 
@@ -702,7 +702,7 @@ func _create_menu_panel(panel_size: Vector2) -> Control:
 		var corr = Label.new()
 		corr.text = str(corr_lines[0])
 		corr.position = Vector2(8, info_y + step * 2.0)
-		corr.add_theme_font_size_override("font_size", TextScale.scaled(11))
+		corr.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		corr.add_theme_color_override("font_color", Color(0.85, 0.3, 0.45))
 		panel.add_child(corr)
 		if corr_lines.size() > 1:

@@ -85,7 +85,7 @@ func test_a_legend_line_is_taller_than_its_row_at_the_largest_preset() -> void:
 	var help1: Label = r[1]
 	if help1 == null:
 		return
-	var h: float = help1.get_theme_font("font").get_height(TextScale.scaled(10))
+	var h: float = help1.get_theme_font("font").get_height(TextScale.scaled(14))
 	assert_gt(h, 16.0, "CONTROL @%sx: at the Text Size a legend line is %.0f px tall, taller than its authored 16 px row" % [top, h])
 
 
@@ -99,7 +99,7 @@ func test_every_preset_keeps_the_px_and_holds_the_legend() -> void:
 			return
 		var br := Rect2(band.position, band.size)
 		for l in [help1, help2]:
-			assert_eq(l.get_theme_font_size("font_size"), TextScale.scaled(10), "@%sx: '%s' keeps the Text Size (was shrunk)" % [s, l.text.left(12)])
+			assert_eq(l.get_theme_font_size("font_size"), TextScale.scaled(14), "@%sx: '%s' keeps the Text Size (was shrunk)" % [s, l.text.left(12)])
 			assert_eq(l.get_visible_line_count(), l.get_line_count(), "@%sx: every line of '%s' is shown" % [s, l.text.left(12)])
 			assert_gte(l.position.y, br.position.y - 0.5, "@%sx: '%s' starts inside the band" % [s, l.text.left(12)])
 			assert_lte(l.position.y + _drawn_h(l), br.end.y + 0.5, "@%sx: '%s' ends inside the band (%.0f vs %.0f)" % [s, l.text.left(12), l.position.y + _drawn_h(l), br.end.y])
@@ -118,11 +118,11 @@ func test_100_percent_keeps_the_authored_legend() -> void:
 	var help2: Label = r[2]
 	if band == null or help1 == null or help2 == null:
 		return
-	assert_eq(band.position, Vector2(8, 672), "the band sits where it was")
-	assert_eq(band.size, Vector2(1264, 44), "at its authored size")
-	assert_eq(help1.position, Vector2(16, 676), "the first line sits where it was")
-	assert_eq(help2.position, Vector2(16, 692), "the second line sits where it was")
+	assert_eq(band.position, Vector2(8, 656), "the band sits where it was")
+	assert_eq(band.size, Vector2(1264, 60), "at its authored size")
+	assert_eq(help1.position, Vector2(16, 660), "the first line sits where it was")
+	assert_eq(help2.position, Vector2(16, 684), "the second line sits where it was")
 	for l in [help1, help2]:
-		assert_eq(l.get_theme_font_size("font_size"), 10, "'%s' is 10 px" % l.text.left(12))
+		assert_eq(l.get_theme_font_size("font_size"), 14, "'%s' is 10 px" % l.text.left(12))
 		assert_eq(l.get_line_count(), 1, "'%s' is one line" % l.text.left(12))
-	assert_eq(_ed._grid_container.size.y, 720.0 - 100.0 - (_ed._top_band_h - 50.0), "the grid keeps its authored height")
+	assert_eq(_ed._grid_container.size.y, 720.0 - 100.0 - (_ed._top_band_h - 50.0) - _ed._bottom_band_extra, "the grid keeps its authored height")

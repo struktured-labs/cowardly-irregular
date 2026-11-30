@@ -1781,7 +1781,7 @@ func _show_scan_popup(enemy: Combatant) -> void:
 		enemy.magic, enemy.speed, enemy.current_ap]
 	var stats_label = Label.new()
 	stats_label.text = stats_text
-	stats_label.add_theme_font_size_override("font_size", 11)
+	stats_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	stats_label.add_theme_color_override("font_color", Color(0.8, 0.8, 0.9))
 	stats_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(stats_label)
@@ -1790,7 +1790,7 @@ func _show_scan_popup(enemy: Combatant) -> void:
 	if enemy.elemental_weaknesses.size() > 0:
 		var weak_header = Label.new()
 		weak_header.text = "WEAK"
-		weak_header.add_theme_font_size_override("font_size", 10)
+		weak_header.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		weak_header.add_theme_color_override("font_color", Color(1.0, 0.5, 0.3))
 		weak_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vbox.add_child(weak_header)
@@ -1805,7 +1805,7 @@ func _show_scan_popup(enemy: Combatant) -> void:
 	if enemy.elemental_resistances.size() > 0:
 		var resist_header = Label.new()
 		resist_header.text = "RESIST"
-		resist_header.add_theme_font_size_override("font_size", 10)
+		resist_header.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		resist_header.add_theme_color_override("font_color", Color(0.3, 0.5, 1.0))
 		resist_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vbox.add_child(resist_header)
@@ -1829,7 +1829,7 @@ func _show_scan_popup(enemy: Combatant) -> void:
 				drop_names.append("%s (%d%%)" % [item_name, int(chance * 100)])
 			var drop_label = Label.new()
 			drop_label.text = "Drops: %s" % ", ".join(drop_names)
-			drop_label.add_theme_font_size_override("font_size", 10)
+			drop_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			drop_label.add_theme_color_override("font_color", Color(0.6, 0.9, 0.6))
 			drop_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			vbox.add_child(drop_label)
@@ -1938,7 +1938,7 @@ func _create_element_badge(element: String, is_weakness: bool) -> PanelContainer
 	var symbol = ELEMENT_SYMBOLS.get(element, "?")
 	var label = Label.new()
 	label.text = "%s %s" % [symbol, element.capitalize()]
-	label.add_theme_font_size_override("font_size", 10)
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(label)
