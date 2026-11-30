@@ -1,10 +1,11 @@
 extends DragonCave
 class_name FireDragonCaveScene
 
-## Infernal Grotto - Fire Dragon Pyrroth awaits on Floor 5 (struktured 2026-09-06 depth pass; 2026-10-06 maze
-## pass; 2026-10-07 required-gate pass per struktured's "Required, Zelda-style" ruling). Lava chokepoints (l),
-## a caldera boss arena, one lever shortcut on floor 1. Floors 2-4 each gate the stairs down behind a REQUIRED
-## puzzle: floor 2 a small-key vault (K/G), floor 3 a timed plate/gate (Y/W), floor 4 a lever (flip).
+## Infernal Grotto - Fire Dragon Pyrroth awaits on Floor 6 (struktured 2026-11-30 rebuild, cowir-main 29782; layout 2).
+## Floors grow as they climb: 1-2 are 20x16, 3-4 are 28x20, 5 is 32x24, the caldera is 20x16 again.
+## 1 lever shortcut · 2 small-key vault (K/G) · 3 the river: carry flame from the eternal brazier to the cold one and
+## the lava crusts; the Big Key sits in a sealed vault here · 4 a timed gate (Y/W) and the lever that opens floor 3's
+## vault · 5 two braziers bridge the lake by turns, and the great door (V) guards the way to the caldera.
 
 func _init() -> void:
 	cave_name = "Infernal Grotto"
@@ -12,7 +13,9 @@ func _init() -> void:
 	boss_id = "fire_dragon"
 	boss_flag_key = "fire_dragon_defeated"
 	boss_cutscene_id = "world1_pyrroth_intro"
-	total_floors = 5
+	total_floors = 6
+	layout_version = 2
+	extra_save_floors = [3]
 	overworld_exit_spawn = "fire_cave_entrance"
 
 	floor_layouts = {
@@ -52,43 +55,77 @@ func _init() -> void:
 				"MMMMMMMMMMMMMMMMMMMM",
 				"MMMMMMMMMMMMMMMMMMMM",
 			],
-			3: [
-				"MMMMMMMMMMMMMMMMMMMM",
-				"MD................MM",
-				"M.M.MMMMM.MMMMMMM.MM",
-				"M.MTM.......M...M.MM",
-				"M.MMM.MMMMM.M.M.M.MM",
-				"M.....MU..MY..M.M.MM",
-				"MMMMMMM.MMMWMMM.M.MM",
-				"M..TM.......M.M.M.MM",
-				"M.MMM.MMMMMMM.M.M.MM",
-				"M...M.M...M...M...MM",
-				"MMM.M.MMM.M.M.MMMMMM",
-				"M...M...M...M.....MM",
-				"M.MMMMM.MMMMMMM.M.MM",
-				"M...............M.MM",
-				"MMMMMMMMMMMMMMMMMMMM",
-				"MMMMMMMMMMMMMMMMMMMM",
-			],
-			4: [
-				"MMMMMMMMMMMMMMMMMMMM",
-				"MD......M.MT......MM",
-				"M.MMMMM.M.MMM.MMM.MM",
-				"M...M...M.M...M...MM",
-				"MMM.M.MMM.M.M.M.M.MM",
-				"MLM.M...M.M.M...M.MM",
-				"M.M.MMM.M.M.MMMMM.MM",
-				"M.M...M.M...M.M...MM",
-				"M.MMM.M.MMMMM.M.MMMM",
-				"M.M...M.....M.M...MM",
-				"M.M.MMM.MMM.M.MMM.MM",
-				"M...MT..M...M...M.MM",
-				"M.MMMMMMM.MMM.M.M.MM",
-				"M.........M...M..UMM",
-				"MMMMMMMMMMMMMMMMMMMM",
-				"MMMMMMMMMMMMMMMMMMMM",
-			],
+		3: [
+			"MMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+			"MD.......MllMMMMMMMMMMMMMMMM",
+			"M........MllMM......M.....MM",
+			"M........MllMM.MMMM.M..E..MM",
+			"M..M..M..MllMM.MMMMMM.....MM",
+			"M........MllMM.MMMMMMMMMMMMM",
+			"M.........ll......TMMMMMMMMM",
+			"M.........ll.......MMMM...MM",
+			"M.........ll...M...MNMM...MM",
+			"M........Nll.........ll..TMM",
+			"M.........ll...M...MMMM...MM",
+			"M.........ll.......MMMM...MM",
+			"M..M..M...ll.......MMMMMMMMM",
+			"M........MllMMMM.MMMMMMMMMMM",
+			"M........MllMMMM.MMMMMMMMMMM",
+			"M..F.....MllMMMM.MMMMMMMMMMM",
+			"M........MllMMMM.MMMMMMMMMMM",
+			"M........MllMT...........UMM",
+			"MMMMMMMMMMllMMMMMMMMMMMMMMMM",
+			"MMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+		],
+		4: [
+			"MMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+			"MD.........................M",
+			"MMMMMMMMMMMMMM.MMMMMMMMMMM.M",
+			"MMMMMMMMMMM.......MMMMMMMM.M",
+			"MMMMMMMMMMM......TMMMMMMMM.M",
+			"MMMMMMMMMMMMMMMMMMMMMMMMMM.M",
+			"MMMMMMMM...................M",
+			"MMMMMMMM.MMMMMMMMMMMMMMMMMMM",
+			"MMMMMMMM.MMMMMMMMMMMMMMMMMMM",
+			"MMMMMMMM.MMMMMMMMMMMMMMMMMMM",
+			"MMMMMMMM.MMMMMMMMMMMMMMMMMMM",
+			"M....................MMMMMMM",
+			"M.MMMMMMMMMM.MMMMMMM.MMMMMMM",
+			"M.M....MMMMM.MMMMMMM.MMMMMMM",
+			"M......MMMMM.MMMMMMMYMMMMMMM",
+			"M.M....MMMMMTMMMMMMMWMMMMMMM",
+			"M.M...TMMMMMMMMMMMMM.....UMM",
+			"MLMMMMMMMMMMMMMMMMMMMMMMMMMM",
+			"MMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+			"MMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+		],
 		5: [
+			"MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+			"MMMMMMMMMM......U......MMMMMMMMM",
+			"MMMMMMMMMM.............MMMMMMMMM",
+			"MMMMMMMMMM.............MMMMMMMMM",
+			"MMMMMMMMMMMMMMMMVMMMMMMMMMMMMMMM",
+			"MT............................TM",
+			"M..............................M",
+			"M..............................M",
+			"M..............................M",
+			"MllllllllllllllllllllllllllllllM",
+			"MllllllllllllllllllllllllllllllM",
+			"MllllllllllllllllllllllllllllllM",
+			"Mlllllllll.....N.......llllllllM",
+			"Mlllllllll.T...........llllllllM",
+			"MllllllllllllllllllllllllllllllM",
+			"MllllllllllllllllllllllllllllllM",
+			"MllllllllllllllllllllllllllllllM",
+			"MMMMMMMMMMMMMMMNlMMMMMMMMMMMMMMM",
+			"M..............................M",
+			"M....F.........................M",
+			"M..............................M",
+			"M.D............................M",
+			"M..............................M",
+			"MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+		],
+		6: [
 			"MMMMMMMMMMMMMMMMMMMM",
 			"M..................M",
 			"M........B.........M",
@@ -118,19 +155,26 @@ func _init() -> void:
 		2: ["imp@L14", "skeleton@L14", "goblin@L14"],
 		3: ["imp@L14", "goblin@L14"],
 		4: ["imp@L15", "skeleton@L15", "goblin@L15"],
-		5: [],
+		5: ["imp@L16", "skeleton@L16", "goblin@L16"],
+		6: [],
 	}
 
 	switch_effects = {
 		"sw0": {"flip": [[16, 2]]},
 		"sw1": {"trap": "encounter"},
-		"sw2": {"flip": [[8, 1]]},
+		"sw2": {"floor": 3, "flip": [[20, 3]]},
+	}
+	## Floor 5's two cold braziers each lay one bridge; floor 3's crust whatever lava is within reach.
+	brazier_effects = {
+		"br3": {"crust": [[16, 11], [16, 10], [16, 9]]},
+		"br4": {"crust": [[16, 17], [16, 16], [16, 15], [16, 14]]},
 	}
 	trap_chests = ["fire_dragon_cave_f2_c0"]
 	forced_item_chests = {
 		"fire_dragon_cave_f1_c0": "equipment:flame_sword",
 		"fire_dragon_cave_f3_c0": "inferno_crystal",
 		"fire_dragon_cave_f4_c0": "hi_ether",
+		"fire_dragon_cave_f5_c0": "elixir",
 	}
 
 
@@ -143,12 +187,18 @@ const _LORE := {
 		{"pos": Vector2(2, 1), "text": "The way on is locked. The key is somewhere in this maze."},
 	],
 	3: [
-		{"pos": Vector2(2, 1), "text": "The plate opens the gate for a few seconds, no more. Run."},
+		{"pos": Vector2(2, 2), "text": "A river of lava. The brazier on the bank is cold. The one behind you is not."},
+		{"pos": Vector2(18, 2), "text": "A sealed vault. No lever on this floor opens it."},
 	],
 	4: [
-		{"pos": Vector2(2, 1), "text": "A lever, conveniently unlabeled. What could possibly go wrong."},
+		{"pos": Vector2(2, 1), "text": "The plate opens the gate for a few seconds, no more. Run."},
+		{"pos": Vector2(2, 11), "text": "This lever's chain runs down through the floor."},
 	],
 	5: [
+		{"pos": Vector2(4, 21), "text": "Two braziers, one lake. A lit brazier lends its flame as well as the old one."},
+		{"pos": Vector2(14, 6), "text": "The great door wants a great key. It was not on this floor."},
+	],
+	6: [
 		{"pos": Vector2(9, 11), "text": "The Caldera. Pyrroth has been rehearsing his entrance for weeks."},
 	],
 }
