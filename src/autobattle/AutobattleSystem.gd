@@ -475,7 +475,8 @@ func _evaluate_grid_condition(combatant: Combatant, condition: Dictionary) -> bo
 			return _compare_str(enemies.size(), op, value)
 
 		"ally_count":
-			var allies = _get_allies_for(combatant)
+			# Party members only: a guest beside them must not change what "ally count" has always meant (0..5).
+			var allies = _get_allies_for(combatant).filter(func(a): return not a.is_guest)
 			return _compare_str(allies.size(), op, value)
 
 		"item_count":
@@ -647,6 +648,12 @@ func validate_rule(rule: Dictionary, deep_check_character_id: String = "") -> Ar
 ## failure mode of that drift is a prompt that confidently teaches rules the
 ## validator then rejects.
 func get_deep_check_kit(character_id: String) -> Dictionary:
+	# He has no job: his kit is the fixed four, all free.
+	if character_id == CompanionData.ID:
+		var guest_costs: Dictionary = {}
+		for aid in CompanionData.KIT:
+			guest_costs[aid] = int(JobSystem.get_ability(aid).get("mp_cost", 0))
+		return {"resolved": true, "job_id": "", "kit": Array(CompanionData.KIT), "full_kit": Array(CompanionData.KIT), "max_mp": CompanionData.MAX_MP, "costs": guest_costs}
 	var job_id: String = _resolve_job_for_character(character_id)
 	var job: Dictionary = JobSystem.get_job(job_id)
 	if job.is_empty():
@@ -1037,8 +1044,7 @@ func _get_all_alive_allies(combatant: Combatant) -> Array[Combatant]:
 
 func _get_character_id(combatant: Combatant) -> String:
 	"""Get unique character ID for a combatant"""
-	# Use combatant name as ID for now
-	return combatant.combatant_name.to_lower().replace(" ", "_")
+	return combatant.rules_id()
 
 
 func _get_item_count(combatant: Combatant, item_id: String) -> int:
@@ -1083,6 +1089,8 @@ func toggle_autobattle(character_id: String) -> bool:
 
 func get_character_script(character_id: String) -> Dictionary:
 	"""Get active autobattle script for a character"""
+	if character_id == CompanionData.ID:
+		return _companion_script()
 	_ensure_character_profiles(character_id)
 	var data = character_profiles[character_id]
 	var active_idx = data.get("active", 0)
@@ -1181,6 +1189,9 @@ func _describe_action_for_llm(a: Dictionary, display_names: bool = false) -> Str
 ## See the const's own note in AutobattleGridEditor.
 func set_character_script(character_id: String, script: Dictionary) -> void:
 	"""Set active autobattle script for a character"""
+	if character_id == CompanionData.ID:
+		_set_companion_script(script)
+		return
 	_ensure_character_profiles(character_id)
 	var data = character_profiles[character_id]
 	var active_idx = data.get("active", 0)
@@ -1193,6 +1204,26 @@ func set_character_script(character_id: String, script: Dictionary) -> void:
 	reset_rule_fire_counts(character_id)
 	_save_character_profiles()
 	character_script_changed.emit(character_id)
+
+
+## The companion's rules live in the SAVE (GameState.companion.script), not in the machine-wide
+## profiles.json: they are per playthrough, and later they become a boss.
+func _companion_script() -> Dictionary:
+	var gs: Node = get_node_or_null("/root/GameState") if is_inside_tree() else null
+	if gs == null or not ("companion" in gs):
+		return CompanionData.default_script()
+	var stored: Variant = gs.companion.get("script")
+	if not (stored is Dictionary) or not (stored as Dictionary).has("rules"):
+		gs.companion["script"] = CompanionData.default_script()
+	return gs.companion["script"]
+
+
+func _set_companion_script(script: Dictionary) -> void:
+	var gs: Node = get_node_or_null("/root/GameState") if is_inside_tree() else null
+	if gs != null and "companion" in gs:
+		gs.companion["script"] = script
+	reset_rule_fire_counts(CompanionData.ID)
+	character_script_changed.emit(CompanionData.ID)
 
 
 ## Profile Management Functions

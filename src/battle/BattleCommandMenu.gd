@@ -120,6 +120,11 @@ func show_win98_command_menu(combatant: Combatant) -> void:
 			and "_battle_dialogue" in _scene and _scene._battle_dialogue \
 			and is_instance_valid(_scene._battle_dialogue) and _scene._battle_dialogue.visible
 
+	# A guest never gets a command menu, whatever the debug toggle or the party size says.
+	if combatant.is_guest:
+		last_silent_return_reason = "guest"
+		return
+
 	# Spotlight gate: locked PCs route through autobattle. Debug override wins.
 	# Solo-player_party override mirrors BattleManager._process_next_selection (msg 2372/2376): a duelist inside their own spotlight duel plays their turn.
 	if "autobattle_locked" in combatant and combatant.autobattle_locked:
