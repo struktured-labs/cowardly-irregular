@@ -1,6 +1,6 @@
 {
   "id": "world1_companion_join",
-  "title": "Prince Snary",
+  "title": "Snary",
   "world": 1,
   "trigger": "event_companion_join",
   "background": "cave_entrance",
@@ -25,13 +25,13 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Prince Snary",
-          "text": "Halt, mortals. You stand before Prince Snary, Last Ember of the Sky Lords. You may call me Snary. Once.",
+          "speaker": "Snary",
+          "text": "Halt, mortals. You stand before Prince Snary, Last Ember of the Sky Lords.",
           "theme": "enemy",
           "portrait": "goblin"
         },
         {
-          "speaker": "Prince Snary",
+          "speaker": "Snary",
           "text": "You may carry my bag.",
           "theme": "enemy",
           "portrait": "goblin"
@@ -43,7 +43,7 @@
           "portrait": "fighter"
         },
         {
-          "speaker": "Prince Snary",
+          "speaker": "Snary",
           "text": "Then you may carry my reputation. It is heavier.",
           "theme": "enemy",
           "portrait": "goblin"
@@ -55,7 +55,7 @@
           "portrait": "rogue"
         },
         {
-          "speaker": "Prince Snary",
+          "speaker": "Snary",
           "text": "Busy.",
           "theme": "enemy",
           "portrait": "goblin"
@@ -67,7 +67,7 @@
           "portrait": "mage"
         },
         {
-          "speaker": "Prince Snary",
+          "speaker": "Snary",
           "text": "I am very large for a goblin. Not that I would know any goblins. I know no goblins.",
           "theme": "enemy",
           "portrait": "goblin"
@@ -82,7 +82,7 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Prince Snary",
+          "speaker": "Snary",
           "text": "Slimes drop potions. Three times in ten. Do not ask how I know. I am ancient.",
           "theme": "enemy",
           "portrait": "goblin"
@@ -94,7 +94,7 @@
           "portrait": "cleric"
         },
         {
-          "speaker": "Prince Snary",
+          "speaker": "Snary",
           "text": "Distant cousin. We do not speak. He owes me a mountain.",
           "theme": "enemy",
           "portrait": "goblin"
@@ -106,7 +106,7 @@
           "portrait": "bard"
         },
         {
-          "speaker": "Prince Snary",
+          "speaker": "Snary",
           "text": "You could use a legend. Fortunately, they come as a set.",
           "theme": "enemy",
           "portrait": "goblin"
@@ -118,7 +118,7 @@
           "portrait": "fighter"
         },
         {
-          "speaker": "Prince Snary",
+          "speaker": "Snary",
           "text": "I will guard the rear. From behind you. Strategically.",
           "theme": "enemy",
           "portrait": "goblin"
