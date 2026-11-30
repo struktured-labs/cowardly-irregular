@@ -171,7 +171,7 @@ func test_the_party_line_asks_uncached_and_records_what_was_spoken() -> void:
 	var src: String = FileAccess.get_file_as_string("res://src/battle/BattleManager.gd")
 	var at: int = src.find("func _run_party_line_async")
 	var body: String = src.substr(at, src.find("\nfunc ", at + 1) - at)
-	assert_true(body.contains('llm.choose(choice_prompt, labels, fb_label, {"cache": false})'),
+	assert_true(body.contains('llm.choose(choice_prompt, labels, fb_label, {"cache": false'),
 		"a cached choice replays one line for five minutes whenever the prompt repeats")
 	var emit_at: int = body.find("_emit_party_line(combatant, str(chosen[\"line\"])")
 	assert_gt(emit_at, -1)

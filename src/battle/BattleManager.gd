@@ -10441,14 +10441,17 @@ func _produce_boss_gloat_async(prompt: String, fallback: String, victory: bool) 
 		_emit_boss_gloat(fallback, victory)
 		return
 	var spoken := {"done": false}
+	## The gloat owns its token: it must outlive end_battle, but once the scripted line speaks a late reply only holds the slot.
+	var tok := {"cancelled": false}
 	## ignore_time_scale: the default battle pace runs the engine at 0.25, which would stretch a scaled wait fourfold.
 	get_tree().create_timer(GLOAT_WAIT_SEC, true, false, true).timeout.connect(func() -> void:
+		tok["cancelled"] = true
 		if not spoken["done"]:
 			spoken["done"] = true
 			_emit_boss_gloat(fallback, victory))
 	## Uncached: the cache only clears on an area change, and a duel loss retries on the same map, so a second identical
 	## gloat prompt (spotlight losses log no event to vary it) replayed the first reply word for word.
-	var line: Variant = await llm_node.complete(prompt, fallback, {"cache": false})
+	var line: Variant = await llm_node.complete(prompt, fallback, {"cache": false, "cancel_token": tok})
 	if spoken["done"]:
 		return
 	spoken["done"] = true
@@ -10855,7 +10858,7 @@ func _run_party_line_async(combatant: Combatant, event_kind: String, event_data:
 			if VoiceLines.variant_key(event_kind, int(options[i]["index"])) == fallback_key:
 				fb_label = labels[i]
 		var choice_prompt: String = DialoguePrompts.build_party_line_choice(persona, sig, ctx.to_dict(), options.map(func(e): return e["line"]))
-		var label: String = await llm.choose(choice_prompt, labels, fb_label, {"cache": false})
+		var label: String = await llm.choose(choice_prompt, labels, fb_label, {"cache": false, "cancel_token": _llm_token_for(event_kind, asked_live)})
 		if not is_instance_valid(combatant) or not combatant.is_alive:
 			return
 		if _line_moment_passed(serial, event_kind, asked_live):
