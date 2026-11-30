@@ -396,7 +396,7 @@ func _build_ui() -> void:
 	var help_label1 = Label.new()
 	## Pad halves derived, keyboard halves kept — this row sits six lines above help_label2 and both
 	## are on screen at once, so a half-derived pair reads as two contradicting legends in one glance.
-	help_label1.text = "\u2191\u2193\u2190\u2192/D-pad:Navigate  %s:Edit  %s/Esc:Back  %s:Delete  -/=/RStick:Value  %s:Split/AND  \u25c0:Switch Char  \u25c0\u25c0:More Actions  Click:Edit  RClick:Close" % [
+	help_label1.text = "\u2191\u2193\u2190\u2192/D-pad:Navigate  %s:Edit  %s/Esc:Back  %s:Delete  -/=/RStick:Value  %s:Split/AND  %s:Switch Char  \u25c0\u25c0:More Actions  Click:Edit  RClick:Close" % [
 		InputProfileManager.hint_for_action("ui_accept"),
 		InputProfileManager.hint_for_action("ui_cancel"),
 		## ⛔ WAS hint_for_action("ui_menu") — the WRONG ACTION, not a shadowed one. Delete is raw
@@ -406,6 +406,7 @@ func _build_ui() -> void:
 		## Whole token, not a slash-plus-slot: with no pad the helper is empty and "Del/" dangles.
 		_delete_token(),
 		InputProfileManager.hint_for_action("battle_defer"),
+		"\u25c0" + ("/" + InputProfileManager.trigger_pair_hint() if InputProfileManager.trigger_pair_hint() != "" else ""),
 	]
 	help_label1.position = Vector2(16, size.y - 44)
 	help_label1.add_theme_font_size_override("font_size", TextScale.scaled(10))
@@ -2056,6 +2057,15 @@ func _input(event: InputEvent) -> void:
 
 	if is_editing:
 		# Edit modal handles input
+		return
+
+	## struktured 2026-11-30: the L2/R2 triggers switch the member on every member screen; the L1/R1 buttons keep add-AND and Simulate.
+	## Before every arm that reads battle_defer/battle_advance, which carry the trigger axes too. One step per pull (MenuPaging's latch).
+	if event is InputEventJoypadMotion and (event.axis == JOY_AXIS_TRIGGER_LEFT or event.axis == JOY_AXIS_TRIGGER_RIGHT):
+		var pull: int = MenuPaging.page_delta(event)
+		if pull != 0:
+			_cycle_character(pull)
+		get_viewport().set_input_as_handled()
 		return
 
 	## With the portrait focused no cell is shown, so a press that edits a cell would edit the hidden one under the grid cursor: refuse it.
