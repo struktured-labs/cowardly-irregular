@@ -350,6 +350,7 @@ func spawn_from_data(enemy_data_array: Array) -> void:
 	"""Spawn enemies from pre-configured data dictionaries (used by autogrind system)"""
 	var enemy_names: Dictionary = {}
 	var encounter_has_boss: bool = false
+	var encounter_has_true_boss: bool = false
 	var max_enemies = mini(enemy_data_array.size(), _scene.enemy_positions.size())
 
 	for i in range(max_enemies):
@@ -405,6 +406,8 @@ func spawn_from_data(enemy_data_array: Array) -> void:
 			enemy.set_meta("is_boss", true)
 			enemy.set_meta("is_miniboss", true)  # For music selection, as spawn_forced_enemies does
 			encounter_has_boss = true
+			if data.get("is_meta_boss", false) or data.get("is_collapse_boss", false) or data.get("boss", false):
+				encounter_has_true_boss = true
 		## Rare-encounter bonus (Hero Mimics 2.5x): BattleManager._get_battle_reward_multiplier reads this meta.
 		if data.has("reward_multiplier"):
 			enemy.set_meta("reward_multiplier", float(data["reward_multiplier"]))
@@ -445,7 +448,7 @@ func spawn_from_data(enemy_data_array: Array) -> void:
 	var phrase: String = encounter_count_phrase(enemy_names)
 	## Same tail as spawn_forced_enemies: the banner is emitted here, so the metas alone never reach it.
 	if encounter_has_boss:
-		_announce_boss_banner(["[color=yellow]   %s appeared![/color]" % phrase])
+		_announce_boss_banner(["[color=yellow]   %s appeared![/color]" % phrase], boss_banner_title(encounter_has_true_boss))
 	else:
 		_scene.log_message("[color=gray]%s appeared![/color]" % phrase)
 
@@ -464,6 +467,7 @@ func spawn_forced_enemies() -> void:
 
 	var enemy_names: Array = []
 	var is_boss_battle = false
+	var has_true_boss := false
 	var intro_spoken_by: String = GameState.boss_intro_cutscene_for if GameState else ""
 	if GameState:
 		GameState.boss_intro_cutscene_for = ""
@@ -500,6 +504,8 @@ func spawn_forced_enemies() -> void:
 			enemy.set_meta("is_boss", true)
 			enemy.set_meta("is_miniboss", true)  # For music selection
 			is_boss_battle = true
+			if monster_data.get("boss", false):
+				has_true_boss = true
 			# Store dialogue data for this boss
 			if monster_data.has("dialogue"):
 				_scene._boss_dialogue_data = monster_data["dialogue"]
@@ -560,7 +566,7 @@ func spawn_forced_enemies() -> void:
 		var boss_lines: Array[String] = []
 		for enemy_name in enemy_names:
 			boss_lines.append("[color=yellow]   %s appeared![/color]" % enemy_name)
-		_announce_boss_banner(boss_lines)
+		_announce_boss_banner(boss_lines, boss_banner_title(has_true_boss))
 	else:
 		for enemy_name in enemy_names:
 			_scene.log_message("[color=yellow]%s appeared![/color]" % enemy_name)
@@ -571,7 +577,18 @@ func spawn_forced_enemies() -> void:
 ## Shared so the two spawn paths cannot drift. This was a block gated on a LOCAL
 ## inside spawn_forced_enemies, so a boss reached from exploration got no banner
 ## at all — zero in struktured's whole 2026-10-05 session, Mordaine included.
-func _announce_boss_banner(body: Array[String], title: String = "[color=orange]   👑  BOSS BATTLE!  👑[/color]") -> void:
+## The crown is for a true boss. A fight whose only boss-like foes are minibosses (catalog `miniboss`,
+## not `boss`) is billed as one, whichever door it came through: spawn_miniboss always said so, while a
+## pool miniboss from an encounter (Treasure Mimic on Whispering Cave floor 2) got the full crown.
+const BOSS_BANNER_TITLE := "[color=orange]   👑  BOSS BATTLE!  👑[/color]"
+const MINIBOSS_BANNER_TITLE := "[color=orange]   ⚔️  MINIBOSS BATTLE!  ⚔️[/color]"
+
+
+static func boss_banner_title(has_true_boss: bool) -> String:
+	return BOSS_BANNER_TITLE if has_true_boss else MINIBOSS_BANNER_TITLE
+
+
+func _announce_boss_banner(body: Array[String], title: String = BOSS_BANNER_TITLE) -> void:
 	var rule: String = "[color=%s]═══════════════════════════════[/color]" % AccessibilityPalette.penalty_bbcode()
 	_scene.log_message("")
 	_scene.log_message(rule)
@@ -632,6 +649,7 @@ func spawn_encounter_enemies() -> void:
 	var max_enemies = mini(valid_ids.size(), _scene.enemy_positions.size())
 	var enemy_names: Dictionary = {}
 	var encounter_has_boss: bool = false
+	var encounter_has_true_boss: bool = false
 	var intro_spoken_by: String = GameState.boss_intro_cutscene_for
 	GameState.boss_intro_cutscene_for = ""
 
@@ -711,6 +729,8 @@ func spawn_encounter_enemies() -> void:
 			enemy.set_meta("is_boss", true)
 			enemy.set_meta("is_miniboss", true)
 			encounter_has_boss = true
+			if monster_data.get("boss", false):
+				encounter_has_true_boss = true
 			if monster_data.has("dialogue"):
 				## The dungeon's boss_cutscene_id is the intro on this path (12 of 12 declare one), and an
 				## in-battle intro ALSO skips BattleManager.start_battle at BattleScene:885. Copy, never
@@ -770,7 +790,7 @@ func spawn_encounter_enemies() -> void:
 
 	var phrase: String = encounter_count_phrase(enemy_names)
 	if encounter_has_boss:
-		_announce_boss_banner(["[color=yellow]   %s appeared![/color]" % phrase])
+		_announce_boss_banner(["[color=yellow]   %s appeared![/color]" % phrase], boss_banner_title(encounter_has_true_boss))
 	else:
 		_scene.log_message("[color=gray]%s appeared![/color]" % phrase)
 
@@ -866,7 +886,6 @@ func spawn_miniboss() -> void:
 
 	## Through the shared banner, keeping its own title: a hand-rolled copy of these six lines is what
 	## the helper's "so the two spawn paths cannot drift" comment exists to prevent.
-	_announce_boss_banner(["[color=yellow]   %s appeared![/color]" % boss_type["name"]],
-		"[color=orange]   ⚔️  MINIBOSS BATTLE!  ⚔️[/color]")
+	_announce_boss_banner(["[color=yellow]   %s appeared![/color]" % boss_type["name"]], MINIBOSS_BANNER_TITLE)
 
 	_scene._update_ui()
