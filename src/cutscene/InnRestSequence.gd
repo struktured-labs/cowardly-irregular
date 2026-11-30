@@ -41,6 +41,15 @@ const LOCK_ID := "inn_rest"
 const BEAT_CUES := {"night_falls": "inn_night_falls", "night": "inn_night_air", "dawn": "inn_dawn"}
 ## Early in "dawn" (GameState bands it 0.0-0.10), so a rest always wakes to first light.
 const MORNING_PHASE := 0.02
+## The party asleep in the inn's beds (struktured 2026-11-30, t339u): a brief interior shot at the start of the night,
+## then the street. ONE LINE TO TURN IT OFF: set this false and the night is the street alone, as before. It lives
+## inside the night's existing time (the ditty), so the beat's length, music and sound cues do not change.
+const SHOW_PARTY_BEDS := true
+## The beds hold until this much of the night, then cross to the street over BEDS_FADE; the inn's last window goes
+## out a little after the street is up, so it is seen going dark.
+const BEDS_UNTIL := 0.20
+const BEDS_FADE := 0.08
+const BEDS_WINDOW_OUT := 0.34
 
 var skipped := false
 ## True when the inn went away mid-night: the caller must not carry on as if the morning arrived.
@@ -57,6 +66,9 @@ var _ditty_position: Callable = func() -> float:
 
 var _rect: ColorRect
 var _sky: InnNightSky
+var _beds: InnBedsShot = null
+## Who sleeps in the beds, by job id in bed order ("" = an empty bed). Empty = read the live party at nightfall.
+var bed_jobs: Array = []
 var _readout: Node2D
 ## What the morning says, one line each; the caller may name who was restored (set it right after start()).
 var restored_lines: PackedStringArray = ["HP + MP RESTORED"]
@@ -93,6 +105,12 @@ func _ready() -> void:
 	_sky.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_sky.modulate.a = 0.0
 	add_child(_sky)
+	if SHOW_PARTY_BEDS and InnBedsShot.has_room():
+		_beds = InnBedsShot.new()
+		_beds.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_beds.modulate.a = 0.0
+		add_child(_beds)
+		_sky.window_out = BEDS_WINDOW_OUT
 	_readout = Node2D.new()
 	_readout.modulate = Color(READOUT_TINT.r, READOUT_TINT.g, READOUT_TINT.b, 0.0)
 	add_child(_readout)
@@ -120,6 +138,27 @@ func _build_readout() -> void:
 func _room_light(phase: String) -> void:
 	if _host != null and is_instance_valid(_host) and _host.has_method("rest_light"):
 		_host.rest_light(phase)
+
+
+## How much of the beds shot shows at night progress `p`: all of it, then crossing to the street.
+static func beds_alpha(p: float) -> float:
+	return 1.0 - clampf((p - BEDS_UNTIL) / BEDS_FADE, 0.0, 1.0)
+
+
+## The sleepers: `bed_jobs` if a caller set it, else the live party in order, a member still down after the rest
+## leaving their bed empty.
+func _fill_beds() -> void:
+	if _beds == null:
+		return
+	var jobs: Array = bed_jobs.duplicate()
+	if jobs.is_empty():
+		var game_loop = get_tree().root.get_node_or_null("GameLoop") if is_inside_tree() else null
+		if game_loop and "party" in game_loop:
+			for member in game_loop.party:
+				if member == null:
+					continue
+				jobs.append(member.job_id_key() if member.is_alive else "")
+	_beds.set_sleepers(jobs)
 
 
 ## Static so a test can ask what a beat does without running a night.
@@ -163,6 +202,7 @@ func _run() -> void:
 	_skippable = true
 	_build_readout()
 	_sky.set_night(0.0, 0.0)
+	_fill_beds()
 	beat.emit("night")
 	var sky_tw := create_tween().set_ignore_time_scale(true)
 	sky_tw.tween_property(_sky, "modulate:a", 1.0, SKY_IN_SEC)
@@ -219,6 +259,9 @@ func night_progress(elapsed: float) -> float:
 ## One frame of the night: the sky at `p`, and the rest named once dawn starts to climb.
 func _show_night(p: float, seconds: float) -> void:
 	_sky.set_night(p, seconds)
+	if _beds != null:
+		_beds.modulate.a = minf(_sky.modulate.a, beds_alpha(p))
+		_beds.set_clock(seconds)
 	var d: float = _sky.dawn()
 	if d > 0.0 and not _dawn_sent:
 		_dawn_sent = true

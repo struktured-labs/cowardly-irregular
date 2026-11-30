@@ -243,3 +243,58 @@ func test_the_last_window_goes_out_on_the_plate() -> void:
 	assert_gt(changed, 0, "something goes dark")
 	assert_lt(changed, 400, "and only a window's worth of it")
 	assert_gt(top, 180, "low in the frame, where the inn is, never the sky")
+
+
+## struktured 2026-11-30 (t339u): the party asleep in the inn's beds, a brief shot inside the night's own time.
+## One flag turns it off; it ends well before dawn; every starter has a head to tuck in; a "" member leaves a bed empty.
+func test_the_party_beds_shot_is_brief_and_optional() -> void:
+	assert_true(InnRestSequence.SHOW_PARTY_BEDS is bool, "one flag turns the beds shot off")
+	assert_eq(InnRestSequence.beds_alpha(0.0), 1.0, "the night opens on the beds")
+	assert_eq(InnRestSequence.beds_alpha(InnRestSequence.BEDS_UNTIL + InnRestSequence.BEDS_FADE), 0.0,
+		"and has crossed to the street by BEDS_UNTIL + BEDS_FADE")
+	assert_lt(InnRestSequence.BEDS_UNTIL + InnRestSequence.BEDS_FADE, InnRestSequence.BEDS_WINDOW_OUT,
+		"the street is up before its last window goes out, so the window is seen going dark")
+	assert_lt(InnRestSequence.BEDS_WINDOW_OUT, InnNightSky.DAWN_AT, "and all of it long before dawn")
+	assert_true(InnBedsShot.has_room(), "the room plate ships")
+	for job in ["fighter", "cleric", "mage", "rogue", "bard"]:
+		var head: Texture2D = InnBedsShot.head_texture(job)
+		assert_not_null(head, "%s has a head cut from its own idle sheet" % job)
+		if head:
+			assert_gt(head.get_size().x, 16.0, "%s's head is a head, not a sliver" % job)
+	assert_null(InnBedsShot.head_texture(""), "an empty slot is an empty bed")
+
+
+func test_the_beds_hold_the_party_given_and_leave_the_fallen_bed_empty() -> void:
+	var beds := InnBedsShot.new()
+	add_child_autofree(beds)
+	beds.size = VP
+	beds.set_sleepers(["fighter", "", "mage", "rogue", "bard", "cleric"])
+	assert_eq(beds._heads.size(), InnBedsShot.PILLOWS.size(), "five beds at most, whatever the list")
+	assert_eq(beds.sleeper_count(), 4, "the empty slot sleeps nobody")
+	assert_null(beds._heads[1], "the one who did not wake leaves their bed empty")
+	assert_eq(beds.plate_px(), 2.0, "the room is on the street plates' grid: two screen px a plate px at 720p")
+
+
+func test_a_rest_opens_on_the_beds_and_wakes_on_the_street() -> void:
+	if not InnRestSequence.SHOW_PARTY_BEDS:
+		pass_test("the beds shot is turned off")
+		return
+	_host = Node.new()
+	add_child(_host)
+	var seq := InnRestSequence.start(_host)
+	seq.bed_jobs = ["fighter", "cleric", "mage", "rogue"]
+	assert_true(await _until_skippable(seq), "the night begins")
+	assert_not_null(seq._beds, "the beds shot is in the scene")
+	assert_eq(seq._sky.window_out, InnRestSequence.BEDS_WINDOW_OUT, "the window waits for the street")
+	seq._show_night(0.05, 0.3)
+	seq._sky.modulate.a = 1.0
+	seq._show_night(0.05, 0.3)
+	assert_gt(seq._beds.modulate.a, 0.9, "early in the night the beds show")
+	seq._show_night(0.5, 2.8)
+	assert_eq(seq._beds.modulate.a, 0.0, "by mid-night it is the street")
+	seq.request_skip()
+	var waited := 0
+	while is_instance_valid(seq) and waited < 300:
+		await get_tree().process_frame
+		waited += 1
+	assert_false(is_instance_valid(seq), "the beat still ends")
