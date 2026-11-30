@@ -2255,6 +2255,7 @@
   },
   "shadow_dragon": {
     "id": "shadow_dragon",
+    "music_track": "boss_dragon_shadow",
     "boss_terrain": "cave",
     "fx_signature": "void_breath",
     "fx_signature_card": {"title": "Void Breath", "subtitle": "What it breathes on stops having been."},
