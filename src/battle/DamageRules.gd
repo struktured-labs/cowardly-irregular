@@ -58,11 +58,46 @@ static func ability_crit_chance(ability: Dictionary, swing_chance: float) -> flo
 ## Who an ability lands on: a `target_type: all_enemies` ability reaches every living member of the side its pick is on.
 ## The enemy ladder queued ONE target for such a move, so in live play a breath hit one hero (53 of 53 boss casts measured
 ## on v3.33.792, 2026-11-12). Idempotent on a list that is already the whole side; a single-target ability is unchanged.
+## True when a living Cheese It! wall minion on `side` is covering `combatant`.
+## The wall is tagged on the minions (meta cheese_wall / cheese_wall_for), not a back-row rule,
+## so rat_swarm / royal_summon allies do not accidentally hide the Rat King.
+static func covered_by_cheese_wall(combatant: Variant, side: Array) -> bool:
+	if combatant == null or not is_instance_valid(combatant):
+		return false
+	if not bool(combatant.get("is_alive")):
+		return false
+	for member in side:
+		if member == null or not is_instance_valid(member) or member == combatant:
+			continue
+		if not bool(member.get("is_alive")):
+			continue
+		if not bool(member.get_meta("cheese_wall", false)):
+			continue
+		if member.get_meta("cheese_wall_for", null) == combatant:
+			return true
+	return false
+
+
+## Hostile targets the player, autobattle, and all-enemy hits may legally aim at.
+static func legal_hostile_targets(candidates: Array, side: Array) -> Array:
+	var out: Array = []
+	for member in candidates:
+		if member == null or not is_instance_valid(member):
+			continue
+		if not bool(member.get("is_alive")):
+			continue
+		if covered_by_cheese_wall(member, side):
+			continue
+		out.append(member)
+	return out
+
+
 static func landing_targets(ability: Dictionary, picked: Array, side_of_pick: Array) -> Array:
 	if str(ability.get("target_type", "")) != "all_enemies" or picked.is_empty():
-		return picked
+		return legal_hostile_targets(picked, side_of_pick)
 	var out: Array = []
 	for member in side_of_pick:
 		if member != null and is_instance_valid(member) and bool(member.get("is_alive")):
 			out.append(member)
-	return out if not out.is_empty() else picked
+	var legal: Array = legal_hostile_targets(out, side_of_pick)
+	return legal if not legal.is_empty() else legal_hostile_targets(picked, side_of_pick)

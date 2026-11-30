@@ -754,6 +754,19 @@
     "summon_count": 1,
     "summon_message": "The Rat King SQUEAKS imperiously! A Rat Guard answers the call!"
   },
+  "cheese_it": {
+    "id": "cheese_it",
+    "name": "Cheese It!",
+    "type": "summon",
+    "animation": "special",
+    "mp_cost": 10,
+    "description": "Summons 4 cave rats as a wall. The Rat King cannot be targeted until they are all taken out.",
+    "target_type": "self",
+    "summon_id": "cave_rat",
+    "summon_count": 4,
+    "covers_caster": true,
+    "summon_message": "A wall of four rats scrambles into place, cheese in their wake!"
+  },
   "default": {
     "id": "default",
     "name": "Stand Fast",
