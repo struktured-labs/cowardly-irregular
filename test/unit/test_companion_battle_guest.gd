@@ -164,10 +164,12 @@ func test_a_wipe_ignores_him() -> void:
 	party[0].die()
 	assert_true(BattleManager._party_is_standing(), "control: one member left is not a wipe")
 	party[1].die()
+	watch_signals(BattleManager)
 	assert_true(g.is_alive, "precondition: the guest is the only one left alive")
 	assert_false(BattleManager._party_is_standing(), "a guest alone does not keep the party standing")
 	assert_true(BattleManager._check_victory_conditions(), "the battle ends")
-	assert_eq(BattleManager.current_state, BattleManager.BattleState.DEFEAT, "and it ends as a defeat")
+	# end_battle tears down to INACTIVE in the same frame, so read the verdict off the signal.
+	assert_signal_emitted_with_parameters(BattleManager, "battle_ended", [false])
 
 
 func test_his_death_alone_is_not_a_wipe() -> void:
