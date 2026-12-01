@@ -232,7 +232,9 @@ run_gut() {
   # 2026-11-11: the default was 1800 from when the suite took 268-689 s. The full suite now takes 1725-1735 s on a quiet box
   # (.790-.791, 3086 scripts), and the .791 gate hit 1800 at file 3008 of 3086 with 0 failures. 2700 is ~1.55x today's time;
   # re-measure from the gate's own Time row when the suite grows, do not guess.
-  local _budget="${RUN_TESTS_TIMEOUT:-2700}" _t0 _elapsed
+  # 2026-11-30: raised to 5400 (struktured: "yes by alot"). The .860 gate took 2586 s at load 21-37 and its first run hit 2700 at
+  # file 3078 of 3383 with 0 failures; 5400 is ~2.1x the loaded time. A wedge is still bounded, just later.
+  local _budget="${RUN_TESTS_TIMEOUT:-5400}" _t0 _elapsed
   _t0=$SECONDS
   # ⛔ PLAIN `timeout`, DELIBERATELY — NO `--kill-after`. THIS BINARY CANNOT DELIVER SIGKILL.
   # Measured five lanes independently, identical cooperative child, only the signal varying:
