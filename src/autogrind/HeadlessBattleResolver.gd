@@ -1213,17 +1213,31 @@ func _land_attack_strike(attacker, target, roll: Dictionary, defence_share: floa
 const COUNTER_CHANCE := 0.4
 
 
-## Shared by live and grind: the chance of a monster's next counter this round, COUNTER_CHANCE * counter_decay^(counters already this round).
+## Shared by live and grind: clamp((COUNTER_CHANCE + miss bonus) * counter_decay^n, 0, 1),
+## where n is counters already this round. cave_rat_king authors counter_miss_bonus 0.1 so
+## each failed roll adds +10 percentage points; a successful counter resets the bonus.
 static func counter_chance(decay: float, monster: Object, round_no: int) -> float:
 	var n := int(monster.get_meta("counters_this_round", 0)) if int(monster.get_meta("counter_round", -1)) == round_no else 0
-	return COUNTER_CHANCE * pow(clampf(decay, 0.0, 1.0), n)
+	var bonus := float(monster.get_meta("counter_miss_bonus", 0.0))
+	return clampf((COUNTER_CHANCE + bonus) * pow(clampf(decay, 0.0, 1.0), n), 0.0, 1.0)
 
 
 ## Records one fired counter against the round it fired in (counter_chance reads it back).
+## A successful counter clears the miss bonus, so the next check starts from the 40% base again.
 static func note_counter(monster: Object, round_no: int) -> void:
 	var n := int(monster.get_meta("counters_this_round", 0)) if int(monster.get_meta("counter_round", -1)) == round_no else 0
 	monster.set_meta("counter_round", round_no)
 	monster.set_meta("counters_this_round", n + 1)
+	monster.set_meta("counter_miss_bonus", 0.0)
+
+
+## Adds the authored counter_miss_bonus (0 for monsters that omit the field) after a failed roll.
+## The bonus lives on the combatant, so it persists across rounds until a counter fires.
+static func note_counter_miss(monster: Object, increment: float) -> void:
+	if monster == null or increment <= 0.0:
+		return
+	var bonus := float(monster.get_meta("counter_miss_bonus", 0.0)) + increment
+	monster.set_meta("counter_miss_bonus", bonus)
 
 
 ## Twin of BattleManager._trigger_monster_counter: per landed strike, a monster's authored counter fires free at the attacker.
@@ -1246,6 +1260,7 @@ func _maybe_monster_counter(monster, attacker) -> void:
 		return
 	var ability_id := str(counters[randi() % counters.size()])
 	if randf() > counter_chance(float((row as Dictionary).get("counter_decay", 1.0)), monster, _current_round):
+		note_counter_miss(monster, float((row as Dictionary).get("counter_miss_bonus", 0.0)))
 		return
 	note_counter(monster, _current_round)
 	var js = _get_autoload("JobSystem")
@@ -1653,6 +1668,7 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 					if target.has_status("magic_block"):
 						target.remove_status("magic_block")
 						_log("%s's Magic Block cancels the spell!" % target.combatant_name)
+						_maybe_monster_counter(target, caster)
 						continue
 					var base_dmg = int(caster.get_buffed_stat("magic", caster.magic) * power * DamageRules.spread_factor(targets.size(), caster in _enemy_party))
 					## Doubles, mirroring BattleManager:5054 — live's own comment calls it "a rough
@@ -1703,12 +1719,14 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 					if target.has_status("barrier"):
 						target.remove_status("barrier")
 						_log("%s's Barrier absorbs the spell!" % target.combatant_name)
+						_maybe_monster_counter(target, caster)
 						continue
 					## prismatic_reflect bounces this spell onto the caster and stays up. Live sends it
 					## to the caster, not to a random combatant, and does not bounce a physical swing.
 					if target.has_status("prismatic_reflect"):
 						var bounced: int = caster.take_damage(base_dmg, true)
 						_log("%s's Prismatic Reflect bounces %d magic damage to %s!" % [target.combatant_name, bounced, caster.combatant_name])
+						_maybe_monster_counter(target, caster)
 						continue
 					var elem_mod = target.calculate_elemental_modifier(element) if element != "" else 1.0
 					## ⛔ EQUIPMENT RESISTANCE, mirroring Combatant.take_elemental_damage:  live's magic
@@ -1737,6 +1755,7 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 					_log("%s casts %s on %s for %d" % [caster.combatant_name, ability_id, target.combatant_name, dealt])
 					total_for_recoil += dealt
 					_maybe_inflict_status(caster, target, ability, ability_id)
+					_maybe_monster_counter(target, caster)
 			_recoil_to(caster, ability, total_for_recoil, ability_id)
 
 		"physical":

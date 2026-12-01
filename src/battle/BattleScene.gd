@@ -59,6 +59,9 @@ const NAME_LABEL_PX := 16  # on-screen size for every monster, whatever its spri
 const ENEMY_HP_BAR_SIZE := Vector2(60, 5)  # on-screen, whatever the sprite scale
 const SIGNATURE_CARD_EDGE := 16.0  # the title card keeps this far from each side of the screen
 const SIGNATURE_CARD_TOP := 84.0
+const CHEESE_POPUP_NAME := "CheeseItPopup"
+const CHEESE_POPUP_SECS := 1.0
+const CHEESE_POPUP_SCALE := 3.0  # the 64px wedge reads as a chunky ~192px splash
 const SUMMON_RISE := 0.9  # battle seconds for a summon to rise out of its circle before it acts
 const SIGNATURE_WINDUP := 0.55  # battle seconds of title card and camera push before a boss's signature sequence
 const SIGNATURE_PUSH := 0.12  # camera push-in for a signature (a crit's is 0.04)
@@ -3665,6 +3668,192 @@ func _show_signature_card(card: Dictionary, ability: Dictionary, hold: float) ->
 	tw.tween_callback(panel.queue_free)
 
 
+## A chunky cheese wedge pops when Cheese It! actually fires (struktured 2026-11-30:
+## "maybe we need a cheese animation to pop up on the screen"). A refused recast still
+## gets the title card, but not the wedge. The tween is fire-and-forget — it never
+## extends presentation_hold or the signature-card hold — and turbo / autogrind skip
+## it so a grind is not waiting on a 1s splash.
+func _show_cheese_it_popup(combatant: Combatant) -> void:
+	if turbo_mode or autogrind_console_mode:
+		return
+	var ui := get_node_or_null("UI")
+	if ui == null:
+		return
+	var old := ui.get_node_or_null(CHEESE_POPUP_NAME)
+	if old:
+		# Detached first: a queued node keeps the name until frame end, so the new splash would be renamed and lost.
+		old.get_parent().remove_child(old)
+		old.queue_free()
+	var tex: Texture2D = HybridSpriteLoaderClass.load_battle_effect_texture("cheese_wedge")
+	if tex == null:
+		return
+	var root := Node2D.new()
+	root.name = CHEESE_POPUP_NAME
+	root.z_index = 91
+	root.position = _cheese_it_popup_anchor(combatant, ui)
+	ui.add_child(root)
+
+	var wedge := Sprite2D.new()
+	wedge.name = "Wedge"
+	wedge.texture = tex
+	wedge.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	wedge.centered = true
+	var s: float = CHEESE_POPUP_SCALE
+	wedge.scale = Vector2(s * 0.15, s * 0.05)
+	root.add_child(wedge)
+
+	root.process_mode = Node.PROCESS_MODE_ALWAYS
+	_spawn_cheese_crumbs(root)
+	_spawn_cheese_sparkles(root)
+	_drive_cheese_popup(root, wedge, s)
+
+
+## Over the Rat King when his sprite is on the field; otherwise just below the signature card, mid-screen.
+func _cheese_it_popup_anchor(combatant: Combatant, ui: Node) -> Vector2:
+	var sprite: Node2D = _get_combatant_sprite(combatant)
+	if sprite != null and is_instance_valid(sprite) and ui is CanvasItem:
+		var at: Vector2 = sprite.get_global_transform_with_canvas().origin + Vector2(0, -48)
+		return (ui as CanvasItem).get_global_transform_with_canvas().affine_inverse() * at
+	var vp := get_viewport_rect().size
+	return Vector2(vp.x * 0.5, maxf(SIGNATURE_CARD_TOP + 140.0, vp.y * 0.42))
+
+
+## Wall-clock driver so a slowed or hastened battle speed cannot stall or rush the 1s splash.
+## Not awaited by the caller — this is fire-and-forget and never holds the action queue.
+func _drive_cheese_popup(root: Node2D, wedge: Sprite2D, s: float) -> void:
+	var t0: int = Time.get_ticks_msec()
+	while is_instance_valid(root) and is_instance_valid(wedge):
+		var t: float = clampf(float(Time.get_ticks_msec() - t0) / 1000.0 / CHEESE_POPUP_SECS, 0.0, 1.0)
+		_cheese_wedge_pose(wedge, s, t)
+		if t >= 1.0:
+			break
+		# process_always + ignore_time_scale: keep ticking during a card hold or a 4x grind skip.
+		await get_tree().create_timer(0.016, true, true).timeout
+	if is_instance_valid(root):
+		root.queue_free()
+
+
+## t is 0..1 over CHEESE_POPUP_SECS: pop and squash, stretch, wobble, then shrink and fly off.
+func _cheese_wedge_pose(wedge: Sprite2D, s: float, t: float) -> void:
+	if wedge == null or not is_instance_valid(wedge):
+		return
+	var scale_m := Vector2(s, s)
+	var pos := Vector2.ZERO
+	var rot := 0.0
+	var alpha := 1.0
+	if t < 0.12:
+		var u: float = t / 0.12
+		var e: float = 1.0 - pow(1.0 - u, 3.0)
+		scale_m = Vector2(s, s) * Vector2(lerpf(0.15, 1.22, e), lerpf(0.05, 0.72, e))
+		pos.y = lerpf(16.0, -10.0, e)
+	elif t < 0.22:
+		var u: float = (t - 0.12) / 0.10
+		scale_m = Vector2(s, s) * Vector2(lerpf(1.22, 0.88, u), lerpf(0.72, 1.20, u))
+		pos.y = lerpf(-10.0, 0.0, u)
+		rot = lerpf(0.0, -10.0, u)
+	elif t < 0.32:
+		var u: float = (t - 0.22) / 0.10
+		scale_m = Vector2(s, s) * Vector2(lerpf(0.88, 1.0, u), lerpf(1.20, 1.0, u))
+		rot = lerpf(-10.0, 8.0, u)
+	elif t < 0.74:
+		var u: float = (t - 0.32) / 0.42
+		rot = 8.0 * cos(u * PI * 2.2) * (1.0 - u)
+		pos.y = -6.0 * sin(u * PI * 2.0) * (1.0 - u)
+	else:
+		var u: float = (t - 0.74) / 0.26
+		var e: float = u * u
+		scale_m = Vector2(s, s) * (1.0 - e)
+		pos = Vector2(36.0, -80.0) * e
+		rot = lerpf(0.0, 28.0, e)
+		alpha = 1.0 - clampf((u - 0.15) / 0.85, 0.0, 1.0)
+	wedge.scale = scale_m
+	wedge.position = pos
+	wedge.rotation_degrees = rot
+	wedge.modulate.a = alpha
+
+
+func _spawn_cheese_crumbs(root: Node2D) -> void:
+	var crumb_tex := _cheese_blob_texture(Color(0.93, 0.70, 0.16, 1.0), Color(0.55, 0.30, 0.05, 1.0))
+	var bursts: Array[Vector2] = [
+		Vector2(-22, -10), Vector2(24, -14), Vector2(-10, 18),
+		Vector2(18, 16), Vector2(-26, 8), Vector2(10, -22),
+	]
+	for i in bursts.size():
+		var crumb := Sprite2D.new()
+		crumb.texture = crumb_tex
+		crumb.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		crumb.scale = Vector2(1.4, 1.4)
+		crumb.modulate.a = 0.0
+		root.add_child(crumb)
+		var dest: Vector2 = bursts[i]
+		var ctw := crumb.create_tween()
+		ctw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		ctw.set_ignore_time_scale(true)
+		ctw.tween_property(crumb, "modulate:a", 1.0, 0.06)
+		ctw.parallel().tween_property(crumb, "position", dest, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		ctw.chain().tween_property(crumb, "position", dest + Vector2(0, 18), 0.32).set_trans(Tween.TRANS_SINE)
+		ctw.parallel().tween_property(crumb, "modulate:a", 0.0, 0.32)
+		ctw.parallel().tween_property(crumb, "scale", Vector2(0.4, 0.4), 0.32)
+
+
+func _spawn_cheese_sparkles(root: Node2D) -> void:
+	var spark_tex := _cheese_sparkle_texture()
+	var spots: Array[Vector2] = [
+		Vector2(-36, -28), Vector2(34, -22), Vector2(22, 26), Vector2(-20, 24),
+	]
+	for i in spots.size():
+		var spark := Sprite2D.new()
+		spark.texture = spark_tex
+		spark.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spark.position = spots[i]
+		spark.scale = Vector2.ZERO
+		spark.modulate = Color(1.0, 0.95, 0.65, 0.0)
+		root.add_child(spark)
+		var stw := spark.create_tween()
+		stw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		stw.set_ignore_time_scale(true)
+		stw.tween_interval(0.08 + 0.06 * i)
+		stw.tween_property(spark, "scale", Vector2(1.6, 1.6), 0.10)
+		stw.parallel().tween_property(spark, "modulate:a", 1.0, 0.08)
+		stw.chain().tween_property(spark, "scale", Vector2(0.4, 0.4), 0.18)
+		stw.parallel().tween_property(spark, "modulate:a", 0.0, 0.18)
+		stw.chain().tween_property(spark, "scale", Vector2(1.2, 1.2), 0.10)
+		stw.parallel().tween_property(spark, "modulate:a", 0.85, 0.08)
+		stw.chain().tween_property(spark, "scale", Vector2.ZERO, 0.16)
+		stw.parallel().tween_property(spark, "modulate:a", 0.0, 0.16)
+
+
+func _cheese_blob_texture(fill: Color, outline: Color) -> Texture2D:
+	var img := Image.create(5, 5, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for p in [Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0),
+			Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1),
+			Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2),
+			Vector2i(1, 3), Vector2i(2, 3), Vector2i(3, 3),
+			Vector2i(2, 4)]:
+		img.set_pixelv(p, fill)
+	for p in [Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0), Vector2i(0, 1), Vector2i(4, 1),
+			Vector2i(0, 2), Vector2i(4, 2), Vector2i(1, 3), Vector2i(3, 3), Vector2i(2, 4)]:
+		img.set_pixelv(p, outline)
+	return ImageTexture.create_from_image(img)
+
+
+func _cheese_sparkle_texture() -> Texture2D:
+	var img := Image.create(7, 7, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var gold := Color(1.0, 0.95, 0.55, 1.0)
+	var white := Color(1.0, 1.0, 0.9, 1.0)
+	for i in 7:
+		img.set_pixel(3, i, gold)
+		img.set_pixel(i, 3, gold)
+	img.set_pixel(3, 3, white)
+	img.set_pixel(2, 2, gold)
+	img.set_pixel(4, 2, gold)
+	img.set_pixel(2, 4, gold)
+	img.set_pixel(4, 4, gold)
+	return ImageTexture.create_from_image(img)
+
+
 func _ability_sequence(ability: Dictionary) -> String:
 	return str(AbilityVFX.resolve(ability).get("sequence", ""))
 
@@ -5582,6 +5771,7 @@ func _on_action_executing(combatant: Combatant, action: Dictionary) -> void:
 					var cheese_sec: float = SoundManager.play_voiced_line(combatant.combatant_name, bark, self)
 					cheese_hold = maxf(cheese_hold, cheese_sec * Engine.time_scale)
 				_begin_cheese_king_step_back(combatant)
+				_show_cheese_it_popup(combatant)
 			_show_signature_card({
 				"title": str(cheese_ability.get("name", "Cheese It!")),
 				"subtitle": "A wall of rats scrambles into place!",

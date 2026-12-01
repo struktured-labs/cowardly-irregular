@@ -791,6 +791,7 @@
       "all"
     ],
     "counter_decay": 0.5,
+    "counter_miss_bonus": 0.1,
     "counter_abilities": [
       "royal_spite"
     ],

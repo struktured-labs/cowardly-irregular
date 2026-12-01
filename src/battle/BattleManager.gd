@@ -12049,7 +12049,9 @@ func _trigger_monster_counter(monster: Combatant, attacker: Combatant) -> void:
 	if ability_id == "":
 		return
 	# Probabilistic, and each counter this round halves the next one's odds where counter_decay says so (the Rat King, struktured 2026-11-15).
+	# A failed roll can raise the next check: cave_rat_king authors counter_miss_bonus 0.1 (40%, then 50%, 60%… until it fires).
 	if randf() > HeadlessBattleResolver.counter_chance(float(entry.get("counter_decay", 1.0)), monster, current_round):
+		HeadlessBattleResolver.note_counter_miss(monster, float(entry.get("counter_miss_bonus", 0.0)))
 		return
 	HeadlessBattleResolver.note_counter(monster, current_round)
 	var ability: Dictionary = JobSystem.get_ability(ability_id) if JobSystem else {}
