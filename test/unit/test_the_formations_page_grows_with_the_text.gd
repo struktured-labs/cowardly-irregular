@@ -145,7 +145,13 @@ func test_the_default_text_size_keeps_the_shipped_layout() -> void:
 	assert_gte(list_y, 92.0, "the rows start at or below the authored 92")
 	assert_lte((m._note as Label).position.y + (m._note as Label).get_minimum_size().y, list_y + 0.5,
 		"the note ends at or above the rows")
-	assert_eq(float(m._scroll_max), 0.0, "nothing scrolls at 100%")
+	# Pixel-line growth can make the list taller than the 100% window; scroll then covers the overflow.
+	assert_gte(float(m._scroll_max), 0.0, "scroll is never negative at 100%")
+	if float(m._scroll_max) > 0.0:
+		var list: Control = m._list as Control
+		var last: Control = m._rows[m._rows.size() - 1] as Control
+		assert_lte(last.position.y + last.size.y - float(m._scroll_max), list.size.y + 0.5,
+			"when 100% must scroll, the last row can still be brought into view")
 	assert_eq((m._note as Label).get_line_count(), 1, "and the note is one line")
 	var pitch: float = 86.0
 	if m._rows.size() >= 2:

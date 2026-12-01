@@ -143,4 +143,4 @@ func test_the_default_text_size_keeps_a_fitting_line_whole() -> void:
 	# A one-line banner is as tall as the face it draws (Cowir Pixel's 14px line is 24, not 20).
 	var banner_px: int = banner.get_theme_font_size("font_size")
 	var banner_h: float = banner.get_theme_font("font").get_height(banner_px) if banner.get_theme_font("font") else maxf(20.0, ql._glyph_px(13))
-	assert_eq(banner.size.y, maxf(20.0, banner_h, ql._glyph_px(13)), "at its authored (measured) height")
+	assert_eq(banner.size.y, maxf(20.0, maxf(banner_h, ql._glyph_px(13))), "at its authored (measured) height")
