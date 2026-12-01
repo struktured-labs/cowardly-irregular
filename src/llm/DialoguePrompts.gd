@@ -352,16 +352,16 @@ const AUTOGRIND_GRAMMAR_DESCRIPTION := """Autogrind rules control the WHOLE PART
 Rules are evaluated top-to-bottom, first match wins.
 
 Conditions (AND-chained). type is one of:
-  party_hp_min, party_hp_avg, party_mp_avg, alive_count, member_dead,
-  member_injured, member_hp, member_mp, member_status,
-  corruption, efficiency, battles_done, win_streak,
+  party_hp_min, party_hp_avg, party_mp_avg, party_ap_min, alive_count, fallen_count,
+  member_dead, member_injured, member_hp, member_mp, member_ap, member_status,
+  enemy_hp_min, corruption, efficiency, battles_done, win_streak,
   time_elapsed, inventory_items, ability_learned, reached_level,
   rare_item_found, always
 Numeric conditions take op ∈ {<, <=, ==, >=, >, !=} and value.
-member_hp / member_mp / member_status / member_dead accept an OPTIONAL "member" (a job id
+member_hp / member_mp / member_ap / member_status / member_dead accept an OPTIONAL "member" (a job id
 such as "cleric", or a character name). With it the condition asks about that character;
 without it, about ANY party member. member_hp and member_mp read only LIVING members:
-a fallen member is member_dead, never low HP, so put revive_fallen on a member_dead row.
+a fallen member is member_dead or fallen_count, never low HP, so put revive_fallen on a member_dead or fallen_count row.
 member_status reads only LIVING members too: a fallen member matches no status.
 member_status takes the status NAME in "value";
 the only ids that exist are listed below.
@@ -1224,8 +1224,10 @@ static func _format_numeric_scales(kit_context: Dictionary) -> String:
 	lines.append("\n\nWHAT THE NUMBERS MEAN. A value on the wrong scale validates and then")
 	lines.append("never fires, so these are not hints:")
 	lines.append("  time_elapsed    MINUTES of this session. 30 means half an hour, NOT seconds.")
-	lines.append("  party_hp_min / party_hp_avg / party_mp_avg / member_hp / member_mp")
+	lines.append("  party_hp_min / party_hp_avg / party_mp_avg / member_hp / member_mp / enemy_hp_min")
 	lines.append("                  PERCENT, 0-100.")
+	lines.append("  party_ap_min / member_ap    action points, typically -4..+4.")
+	lines.append("  fallen_count                how many party members are down.")
 	lines.append("  corruption      a level that starts at 0.0 and rises slowly. This session")
 	lines.append("                  stops itself at %s, so anything above that never fires." % str(scales.get("corruption_limit", 4.5)))
 	lines.append("  efficiency      a multiplier that starts at %s, not a percent." % str(scales.get("efficiency_start", 1.0)))
