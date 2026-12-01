@@ -6089,7 +6089,7 @@
           "frames": 4
         }
       },
-      "source": "gpt-image-2 redraw at the villagers' 48px scale (Rotha, Roy, Kid Acrees as style guide; the job's battle idle frame as identity) -- tools/gen_npc_artist_walker.py --player, struktured 2026-10-30 'our own characters are too small relative to npcs'. Pairs with OverworldPlayer.SPRITE_SIZE 48. T1: artist veto applies."
+      "source": "STAND-IN (not artist work). Re-rigged 2026-11-29 from its own pixels by tools/rework_knight_field_walk.py (struktured: 'proportions and lack of body movement when walking are the main issues' / 'I like the art'): sturdier proportions (interior columns duplicated, leg/torso rows dropped, feet on the same row) and a rigid-part walk rig (1px body drop on contact frames, arm/sword swing, torso sway or lean; head moves rigidly, never redrawn). Input kept as overworld.pre_rework.png = the 2026-10-30 gpt-image-2 redraw (tools/gen_npc_artist_walker.py --player). Medieval sheet only; the _<world> variants are untouched. Artist walk requested in docs/art/leo-request-list-2026-09-07.md section 7. T1: artist veto applies."
     },
     "cleric": {
       "path": "res://assets/sprites/jobs/cleric/overworld.png",
@@ -6438,6 +6438,14 @@
       "fps": 8,
       "tier": "T2",
       "source": "hand-pixeled 24x24 amber shield-with-crossed-blades — cowir-sprites (cowir-main msg 2454 approval). Sigil for THREAT_CLASS_BUFFS (counter_stance et al.); attaches as sprite child, pulses via existing _update_buff_debuff_visuals hook."
+    },
+    "cheese_wedge": {
+      "path": "res://assets/sprites/effects/cheese_wedge.png",
+      "frame_width": 64,
+      "frame_height": 64,
+      "fps": 8,
+      "tier": "T2",
+      "source": "hand-pixeled 64x64 Swiss-cheese wedge — procedural pixel draw for the Rat King's Cheese It! splash (struktured 2026-11-30)."
     }
   },
   "tile_sheets": {
@@ -8410,6 +8418,172 @@
       "path": "res://assets/sprites/effects/summons/summon_circle.png",
       "tier": "T1",
       "source": "The shared summoning circle every summon rises from (a separate still, cowir-battle 21015). gpt-image-2 on magenta, keyed and quantized to 64 colours -- tools/gen_summon_splash.py; T1, artist veto applies. One still on a transparent background, figure standing on its bottom edge; the battle sequence owns the motion (cowir-battle 21015)."
+    }
+  },
+  "recipe_cards": {
+    "card_common": {
+      "path": "res://assets/sprites/ui/recipe_cards/card_common.png",
+      "frame_width": 64,
+      "frame_height": 88,
+      "art_window": [
+        6,
+        6,
+        52,
+        56
+      ],
+      "pips_rect": [
+        7,
+        72,
+        49,
+        4
+      ],
+      "pip_count": 10,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978)."
+    },
+    "card_rare": {
+      "path": "res://assets/sprites/ui/recipe_cards/card_rare.png",
+      "frame_width": 64,
+      "frame_height": 88,
+      "art_window": [
+        6,
+        6,
+        52,
+        56
+      ],
+      "pips_rect": [
+        7,
+        72,
+        49,
+        4
+      ],
+      "pip_count": 10,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978)."
+    },
+    "card_epic": {
+      "path": "res://assets/sprites/ui/recipe_cards/card_epic.png",
+      "frame_width": 64,
+      "frame_height": 88,
+      "art_window": [
+        6,
+        6,
+        52,
+        56
+      ],
+      "pips_rect": [
+        7,
+        72,
+        49,
+        4
+      ],
+      "pip_count": 10,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978)."
+    },
+    "card_locked": {
+      "path": "res://assets/sprites/ui/recipe_cards/card_locked.png",
+      "frame_width": 64,
+      "frame_height": 88,
+      "art_window": [
+        6,
+        6,
+        52,
+        56
+      ],
+      "pips_rect": [
+        7,
+        72,
+        49,
+        4
+      ],
+      "pip_count": 10,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978)."
+    },
+    "pip_filled": {
+      "path": "res://assets/sprites/ui/recipe_cards/pip_filled.png",
+      "frame_width": 4,
+      "frame_height": 4,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978). Lit over socket i at pips_rect.x + i*(4+1)."
+    },
+    "icon_heal_ally_under_50": {
+      "path": "res://assets/sprites/ui/recipe_cards/icon_heal_ally_under_50.png",
+      "frame_width": 20,
+      "frame_height": 20,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978). Sample icon for story 26928's 'heal_ally_under_50', drawn 2x into art_window."
+    },
+    "icon_defer_at_low_ap": {
+      "path": "res://assets/sprites/ui/recipe_cards/icon_defer_at_low_ap.png",
+      "frame_width": 20,
+      "frame_height": 20,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978). Sample icon for story 26928's 'defer_at_low_ap', drawn 2x into art_window."
+    },
+    "icon_advance_full_bank": {
+      "path": "res://assets/sprites/ui/recipe_cards/icon_advance_full_bank.png",
+      "frame_width": 20,
+      "frame_height": 20,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978). Sample icon for story 26928's 'advance_full_bank', drawn 2x into art_window."
+    },
+    "icon_bard_riff_unblinded": {
+      "path": "res://assets/sprites/ui/recipe_cards/icon_bard_riff_unblinded.png",
+      "frame_width": 20,
+      "frame_height": 20,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978). Icon for autogrind's catalog recipe 'bard_riff_unblinded' (Heckler, two beamed notes), drawn 2x into art_window."
+    },
+    "icon_cure_status": {
+      "path": "res://assets/sprites/ui/recipe_cards/icon_cure_status.png",
+      "frame_width": 20,
+      "frame_height": 20,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978). Icon for autogrind's catalog recipe 'cure_status' (Bedside Manner, a corked flask of remedy), drawn 2x into art_window."
+    },
+    "icon_finish_under_25": {
+      "path": "res://assets/sprites/ui/recipe_cards/icon_finish_under_25.png",
+      "frame_width": 20,
+      "frame_height": 20,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978). Icon for autogrind's catalog recipe 'finish_under_25' (Mercy Rule, a plain sword point down), drawn 2x into art_window."
+    },
+    "icon_hit_known_weakness": {
+      "path": "res://assets/sprites/ui/recipe_cards/icon_hit_known_weakness.png",
+      "frame_width": 20,
+      "frame_height": 20,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978). Icon for autogrind's catalog recipe 'hit_known_weakness' (Read the Room, an eye with a fire-orange iris), drawn 2x into art_window."
+    },
+    "icon_revive_ko": {
+      "path": "res://assets/sprites/ui/recipe_cards/icon_revive_ko.png",
+      "frame_width": 20,
+      "frame_height": 20,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978). Icon for autogrind's catalog recipe 'revive_ko' (Not Today, an ankh), drawn 2x into art_window."
+    },
+    "icon_steal_first": {
+      "path": "res://assets/sprites/ui/recipe_cards/icon_steal_first.png",
+      "frame_width": 20,
+      "frame_height": 20,
+      "tier": "T1",
+      "source": "2026-11-24 cowir-sprites: procedural (tools/gen_recipe_card_frames.py, T1, $0). No text on the card: the reveal writes name and progress beside it (cutscenes 26974/26978). Icon for autogrind's catalog recipe 'steal_first' (Pockets First, a tied coin pouch), drawn 2x into art_window."
+    }
+  },
+  "vista_art": {
+    "castle_harmonia": {
+      "path": "res://assets/sprites/vista/castle_harmonia_vista.png",
+      "windows": "res://assets/sprites/vista/castle_harmonia_vista_windows.png",
+      "tier": "T1",
+      "source": "STAND-IN, NOT ARTIST. gpt-image-2 (images.edit, quality medium, 1536x1024, one call, ~$0.08) by tools/gen_castle_vista_gptimage.py, approved by struktured 2026-11-30 after he called the old rect castle 'a joke'. References: the hand-pixel castle_harmonia_hand (composition) + the Harmonia Ironclad Arms facade (village style). Keyed off magenta, despilled, box-downscaled to the village's 1:1 density (266x182 on a 300x200 canvas, bottom-aligned), quantized without dither to a fixed 37-colour palette (hand castle ramps + 16 Harmonia facade colours), re-outlined 1px. 'windows' = small enclosed upright dark slits, tinted warm at night. Listed for the artist in docs/art/leo-request-list-2026-09-07.md; artist veto applies."
+    },
+    "castle_harmonia_hand": {
+      "path": "res://assets/sprites/vista/castle_harmonia_vista_hand.png",
+      "windows": "res://assets/sprites/vista/castle_harmonia_vista_hand_windows.png",
+      "tier": "T1",
+      "source": "STAND-IN, NOT ARTIST. FALLBACK/ALT for castle_harmonia (drawn when that art is missing; kept for comparison). Hand-authored procedural pixel art by tools/gen_castle_vista.py (no image model, $0), 300x200 at the village's 1:1 density: round towers shaded as cylinders lit from the upper left, coursed brick, corbelled crenellations, conical slate roofs, gold finials, red pennants, arched windows, gatehouse with portcullis, 1px dark outline; 21 colours. Replaces CastleVista's draw_rect castle (struktured 2026-11-30, after_cave castle reveal: 'its a joke'); that castle survives as _draw_castle_pre_rework(), the missing-art fallback. 'windows' is a white mask CastleVista tints warm at night. Listed for the artist in docs/art/leo-request-list-2026-09-07.md; artist veto applies."
     }
   }
 }

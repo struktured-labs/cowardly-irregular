@@ -100,7 +100,16 @@ func test_nothing_on_the_field_overlaps_unless_declared() -> void:
 		GameState.text_size_scale = float(p)
 		var vp := _field()
 		await get_tree().process_frame
-		var surfaces: Array = Overlap.surfaces(vp)
+		var surfaces: Array = []
+		for s in Overlap.surfaces(vp):
+			# The SubViewport's canvas transform can map GUT's own runner chrome into the
+			# same numbers as the field HUD; those nodes are not part of the game.
+			var n = s.get("node")
+			if n is Node and not vp.is_ancestor_of(n):
+				continue
+			if str(s["id"]).begins_with("GutRunner"):
+				continue
+			surfaces.append(s)
 		assert_gt(surfaces.size(), 10, "CONTROL: the field HUD was built (%d surfaces at %s)" % [surfaces.size(), str(p)])
 		for s in surfaces:
 			gut.p("[FIELD %s] %s %s" % [str(p), s["id"], str(s["rect"])])

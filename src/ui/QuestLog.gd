@@ -207,7 +207,7 @@ func _build_ui() -> void:
 	var next_text = _find_active_objective_text()
 	var banner_h: float = 0.0
 	var banner_top := sep_y + 8.0
-	var next_label_h := maxf(20.0, _glyph_px(13))
+	var next_label_h := maxf(20.0, _glyph_px(14))
 	if next_text != "":
 		var next_bg_h := next_label_h + 8.0
 		var next_bg = ColorRect.new()
@@ -223,7 +223,7 @@ func _build_ui() -> void:
 		next_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		next_label.position = Vector2(32, banner_top + 4.0)
 		next_label.size = Vector2(vp_size.x - 64, next_label_h)
-		next_label.add_theme_font_size_override("font_size", TextScale.scaled(13))
+		next_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		next_label.add_theme_color_override("font_color", ACTIVE_COLOR)
 		add_child(next_label)
 		next_label.size.y = 0.0
@@ -239,7 +239,7 @@ func _build_ui() -> void:
 
 	# Quest content area. Chapter headers are the tallest body line (base 15). A fixed 20px pitch is shorter than that glyph, and a larger Text Size stacks the next objective through it.
 	var content_y: float = banner_top + 4.0 + banner_h if next_text != "" else sep_y + 12.0
-	var footer_h := maxf(20.0, _glyph_px(12))
+	var footer_h := maxf(20.0, _glyph_px(14))
 	var footer_y: float = float(vp_size.y) - 8.0 - footer_h
 	var content_bottom: float = footer_y - 16.0
 	var arrow_px: int = TextScale.scaled(10)
@@ -332,7 +332,7 @@ func _build_ui() -> void:
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.position = Vector2(0, footer_y)
 	footer.size = Vector2(vp_size.x, footer_h)
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", LOCKED_COLOR)
 	add_child(footer)
 

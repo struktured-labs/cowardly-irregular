@@ -35,9 +35,9 @@ func test_party_panel_font_sizes_bumped_for_readability() -> void:
 		"party name font must be TextScale.scaled(15) (was 13)")
 	assert_true("hp_label.add_theme_font_size_override(\"font_size\", TextScale.scaled(15))" in src,
 		"party HP font must be TextScale.scaled(15) (was 12) — the readability complaint")
-	assert_true("mp_label.add_theme_font_size_override(\"font_size\", TextScale.scaled(13))" in src,
-		"party MP font must be TextScale.scaled(13) (was 11)")
+	assert_true("mp_label.add_theme_font_size_override(\"font_size\", TextScale.scaled(14))" in src,
+		"party MP font must be TextScale.scaled(14) (body size, was 13 then 11)")
 	assert_true("ap_label.add_theme_font_size_override(\"normal_font_size\", TextScale.scaled(15))" in src,
 		"AP normal font must be TextScale.scaled(15) (was 13)")
-	assert_true("stat_label.add_theme_font_size_override(\"normal_font_size\", TextScale.scaled(12))" in src,
-		"stat font must be TextScale.scaled(12) (was 10)")
+	assert_true("stat_label.add_theme_font_size_override(\"normal_font_size\", TextScale.scaled(14))" in src,
+		"stat font must be TextScale.scaled(14) (body size, was 12 then 10)")

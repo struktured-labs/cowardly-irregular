@@ -109,3 +109,52 @@ func test_fade_out_music_is_noop_when_no_music_playing() -> void:
 	assert_false(SoundManager._music_playing,
 		"fade_out_music must remain a no-op when _music_playing was already false")
 	SoundManager._music_playing = prev_playing
+
+
+func test_stop_music_step_uses_fade_out_music_not_stop_music() -> void:
+	var text = _read(CUTSCENE_DIRECTOR_PATH)
+	var fn_idx = text.find("func _step_stop_music")
+	assert_true(fn_idx > -1, "_step_stop_music must exist")
+	var fn_end = text.find("\n\nfunc ", fn_idx)
+	var body = text.substr(fn_idx, fn_end - fn_idx) if fn_end > -1 else text.substr(fn_idx)
+	assert_true(body.find("fade_out_music") > -1,
+		"_step_stop_music must call fade_out_music — a hard stop clicks mid-scene. got:\n%s" % body)
+	# Pin the CALL, not the substring: the function name itself is _step_stop_music(.
+	assert_false(body.find("SoundManager.stop_music(") > -1,
+		"_step_stop_music must not hard-cut via stop_music; got:\n%s" % body)
+
+
+func test_play_cutscene_from_data_fades_like_play_cutscene() -> void:
+	# The in-memory entry point used to skip the entry fade, so a scene started
+	# from data hard-cut the bed even after play_cutscene was polished.
+	var text = _read(CUTSCENE_DIRECTOR_PATH)
+	var idx = text.find("func play_cutscene_from_data")
+	assert_true(idx > -1, "play_cutscene_from_data must exist")
+	var fn_end = text.find("\n\nfunc ", idx)
+	var body = text.substr(idx, fn_end - idx) if fn_end > -1 else text.substr(idx)
+	assert_true(body.find("_should_fade_music_for") > -1,
+		"play_cutscene_from_data must use the same fade guard as play_cutscene")
+	assert_true(body.find("fade_out_music") > -1,
+		"play_cutscene_from_data must fade the bed out before it starts")
+
+
+func test_stop_music_step_fades_a_playing_bed_to_silence() -> void:
+	if not SoundManager:
+		pending("SoundManager autoload not available in this test context")
+		return
+	var prev_playing = SoundManager._music_playing
+	var prev_track = SoundManager._current_music
+	SoundManager._music_playing = true
+	SoundManager._current_music = "test_stop_step_track"
+	var d = load(CUTSCENE_DIRECTOR_PATH).new()
+	add_child_autofree(d)
+	d._step_stop_music({"type": "stop_music"})
+	assert_true(d._music_stopped_by_step,
+		"an authored stop_music must still latch silence-intent immediately")
+	await get_tree().create_timer(0.45).timeout
+	assert_false(SoundManager._music_playing,
+		"after the stop_music fade completes, _music_playing must be false")
+	assert_eq(SoundManager._current_music, "",
+		"after the stop_music fade completes, _current_music must clear")
+	SoundManager._music_playing = prev_playing
+	SoundManager._current_music = prev_track

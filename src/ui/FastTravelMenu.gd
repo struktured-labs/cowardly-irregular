@@ -209,7 +209,7 @@ func _build_ui() -> void:
 		InputProfileManager.hint_for_action("battle_advance"),
 	]
 	sub.position = Vector2(16, _sub_y())
-	sub.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	sub.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	sub.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(sub)
 
@@ -218,7 +218,7 @@ func _build_ui() -> void:
 		empty.text = "No other attuned crystals yet.\nSave at crystals across the worlds to attune them."
 		empty.position = Vector2(16, 72)
 		empty.size = Vector2(panel.size.x - 32, 60)
-		empty.add_theme_font_size_override("font_size", TextScale.scaled(13))
+		empty.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		empty.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(empty)
 		return

@@ -141,6 +141,8 @@ func _build_ui() -> void:
 	var title = Label.new()
 	title.text = "DEBUG TELEPORT"
 	title.position = Vector2(16, 8)
+	if _menu_font():
+		title.add_theme_font_override("font", _menu_font())
 	title.add_theme_font_size_override("font_size", TextScale.scaled(18))
 	title.add_theme_color_override("font_color", Color.YELLOW)
 	panel.add_child(title)
@@ -150,7 +152,9 @@ func _build_ui() -> void:
 	sub.name = "Instructions"
 	## Wrap and font size are set BEFORE the text: text set first cached a one-line minimum (1018 px at the default size) that the width was clamped up to (adhoc 25890).
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sub.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	if _menu_font():
+		sub.add_theme_font_override("font", _menu_font())
+	sub.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	sub.add_theme_color_override("font_color", DISABLED_COLOR)
 	sub.text = "Pick a destination — ↑/↓ or Mouse-wheel/Click,  %s/%s to page,  Enter/%s/Click to warp,  Esc/%s/RClick back" % [
 		InputProfileManager.hint_for_action("battle_defer"),
@@ -159,8 +163,8 @@ func _build_ui() -> void:
 		InputProfileManager.hint_for_action("ui_cancel"),
 	]
 	sub.position = Vector2(16, _sub_y())
-	var sub_font: Font = get_theme_font("font", "Label")
-	_sub_h = sub_font.get_multiline_string_size(sub.text, HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 32.0, TextScale.scaled(11)).y if sub_font else 0.0
+	var sub_font: Font = _menu_font()
+	_sub_h = sub_font.get_multiline_string_size(sub.text, HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 32.0, TextScale.scaled(14)).y if sub_font else 0.0
 	sub.size = Vector2(panel.size.x - 32.0, 0)
 	panel.add_child(sub)
 
@@ -188,6 +192,8 @@ func _build_ui() -> void:
 			var header = Label.new()
 			header.text = "── %s ──" % section
 			header.position = Vector2(8, y)
+			if _menu_font():
+				header.add_theme_font_override("font", _menu_font())
 			header.add_theme_font_size_override("font_size", TextScale.scaled(SECTION_FONT_SIZE))
 			header.add_theme_color_override("font_color", SECTION_COLOR)
 			_content.add_child(header)
@@ -212,8 +218,14 @@ func _tf() -> float:
 	return maxf(1.0, float(TextScale.scaled(100)) / 100.0)
 
 
+func _menu_font() -> Font:
+	if UiFont:
+		return UiFont.body()
+	return get_theme_font("font", "Label")
+
+
 func _line_h(base: int) -> float:
-	var fnt: Font = get_theme_font("font", "Label")
+	var fnt: Font = _menu_font()
 	return fnt.get_height(TextScale.scaled(base)) if fnt else float(base) + 4.0
 
 
@@ -233,7 +245,7 @@ func _section_h() -> int:
 func _panel_w_frac() -> float:
 	if size.x <= 0.0:
 		return 0.64
-	var fnt: Font = get_theme_font("font", "Label")
+	var fnt: Font = _menu_font()
 	var name_w: float = 0.0
 	if fnt:
 		for dest in DESTINATIONS:
@@ -252,10 +264,10 @@ const NAME_ID_GAP: float = 16.0
 ## and the floor, so 100% is untouched -- and the derivation DOES bind above it: measured
 ## 216 at 1.0x, 217 at 1.5x, 286 at 2.0x for 'node_prime_daemon_lounge'.
 func _id_col_w() -> float:
-	var fnt: Font = get_theme_font("font", "Label")
+	var fnt: Font = _menu_font()
 	var w: float = 0.0
 	if fnt:
-		var px: int = TextScale.scaled(10)
+		var px: int = TextScale.scaled(14)
 		for dest in DESTINATIONS:
 			w = maxf(w, fnt.get_string_size(str((dest as Dictionary).get("id", "")),
 				HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
@@ -290,6 +302,8 @@ func _add_row(idx: int, y: float) -> void:
 	var cursor = Label.new()
 	cursor.text = "  "
 	cursor.position = Vector2(4, 2)
+	if _menu_font():
+		cursor.add_theme_font_override("font", _menu_font())
 	cursor.add_theme_font_size_override("font_size", TextScale.scaled(ROW_FONT_SIZE))
 	cursor.add_theme_color_override("font_color", Color.YELLOW)
 	item.add_child(cursor)
@@ -297,6 +311,8 @@ func _add_row(idx: int, y: float) -> void:
 	var label = Label.new()
 	label.text = dest["label"]
 	label.position = Vector2(float(ITEM_PADDING_X) * _tf(), 2)
+	if _menu_font():
+		label.add_theme_font_override("font", _menu_font())
 	label.add_theme_font_size_override("font_size", TextScale.scaled(ROW_FONT_SIZE))
 	label.add_theme_color_override("font_color", TEXT_COLOR)
 	item.add_child(label)
@@ -307,7 +323,9 @@ func _add_row(idx: int, y: float) -> void:
 	id_label.position = Vector2(item.size.x - _id_col_w() - 4.0, 2)
 	id_label.size = Vector2(_id_col_w(), _row_h() - 4)
 	id_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	id_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	if _menu_font():
+		id_label.add_theme_font_override("font", _menu_font())
+	id_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	id_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 	item.add_child(id_label)
 

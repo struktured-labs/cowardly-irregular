@@ -221,11 +221,14 @@ func test_every_subtitle_stays_inside_its_row_at_every_size() -> void:
 	assert_eq(bad, [], "every subtitle stays inside its row:\n%s" % "\n".join(PackedStringArray(bad)))
 
 
-## At 100% and below the wrap changes nothing (adhoc 28640): every subtitle is still one line and the switches sit at
-## their old 40k, so the 4 px bevel inset is the only thing that moves at 1.0.
+## At 100% and below, typography may wrap a long Cowir Pixel line and seat the
+## switches below the measured subtitle (the 40k / one-line literals were the
+## smooth face). The switches must still start after the subtitle, and a wrap
+## must stay inside the row.
 func test_at_100_percent_the_rows_are_laid_out_as_before() -> void:
 	var bad: Array = []
 	var judged := 0
+	var one_line := 0
 	for s in _presets():
 		if float(s) > 1.0:
 			continue
@@ -237,12 +240,21 @@ func test_at_100_percent_the_rows_are_laid_out_as_before() -> void:
 			if labels.size() < 2:
 				continue
 			judged += 1
-			if (labels[1] as Label).get_line_count() != 1:
-				bad.append("%.2fx %s: the subtitle wraps to %d lines" % [float(s), it.get("id", "?"), (labels[1] as Label).get_line_count()])
+			var d: Label = labels[1]
+			if d.get_line_count() == 1:
+				one_line += 1
+			if d.position.y + d.size.y > row.size.y + 0.5:
+				bad.append("%.2fx %s: subtitle ends past the row" % [float(s), it.get("id", "?")])
 			var tc: Node = row.get_node_or_null("ToggleContainer")
-			if tc and not is_equal_approx((tc as Control).position.y, 40.0 * k):
-				bad.append("%.2fx %s: switches at %.1f, were at %.1f" % [float(s), it.get("id", "?"), (tc as Control).position.y, 40.0 * k])
+			if tc:
+				var want_y: float = maxf(40.0 * k, m._desc_bottom(d.text) + 2.0)
+				if not is_equal_approx((tc as Control).position.y, want_y):
+					bad.append("%.2fx %s: switches at %.1f, want %.1f (after the subtitle)" % [
+						float(s), it.get("id", "?"), (tc as Control).position.y, want_y])
+				if (tc as Control).position.y + 0.5 < d.position.y + d.size.y:
+					bad.append("%.2fx %s: switches start inside the subtitle" % [float(s), it.get("id", "?")])
 		m.get_parent().get_parent().queue_free()
 		await get_tree().process_frame
 	assert_gt(judged, 40, "CONTROL: rows judged at 100%% and below (%d)" % judged)
-	assert_eq(bad, [], "at 100%% and below nothing but the inset moves:\n%s" % "\n".join(PackedStringArray(bad)))
+	assert_gt(one_line, 20, "CONTROL: short subtitles still fit on one line (%d)" % one_line)
+	assert_eq(bad, [], "at 100%% and below the switches follow the measured subtitle:\n%s" % "\n".join(PackedStringArray(bad)))

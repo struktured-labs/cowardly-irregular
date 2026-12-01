@@ -99,7 +99,7 @@ func test_a_change_made_in_settings_reaches_the_built_title_menu() -> void:
 	assert_eq(after, TextScale.scaled(18), "the built menu's rows took the new size (%d -> %d)" % [before, after])
 	var vp: Vector2 = t.get_viewport_rect().size
 	assert_lte(t._menu_container.position.y + t.menu_height(), vp.y, "and the rebuilt menu still ends on screen")
-	assert_eq(t._version_label.get_theme_font_size("font_size"), TextScale.scaled(10), "and the version tag followed too")
+	assert_eq(t._version_label.get_theme_font_size("font_size"), TextScale.scaled(14), "and the version tag followed too")
 
 
 func test_the_title_at_one_x_is_the_authored_layout() -> void:

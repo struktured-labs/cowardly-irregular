@@ -52,12 +52,11 @@ func test_initial_y_offset_uses_line_length_heuristic() -> void:
 
 
 func test_estimated_height_formula_lines_times_16_plus_24() -> void:
-	# Pin the height formula. Each wrapped line is ~16px tall at
-	# font-size 13 (with line spacing). Name label + bubble padding
-	# adds ~24px. Total height = lines * 16 + 24.
+	# Pin the height formula to the pixel-face composition that ships:
+	# each wrapped line is the 14px pixel line (24), plus name + padding (28).
 	var body := _spawn_bubble_body()
-	assert_true(body.contains("var est_height: int = est_lines * 16 + 24"),
-		"est_height = est_lines * 16 + 24 — matches the bubble layout's actual height composition")
+	assert_true(body.contains("var est_height: int = est_lines * 24 + 28"),
+		"est_height = est_lines * 24 + 28 — matches the bubble layout's actual height composition")
 
 
 func test_y_offset_includes_28px_buffer_above_sprite() -> void:

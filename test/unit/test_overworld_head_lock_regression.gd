@@ -110,7 +110,7 @@ func _frame_bbox_y(img: Image, row_idx: int, col_idx: int, fs: int = FRAME_SIZE)
     return Vector2i(y_top, y_bot)
 
 
-func _head_pixels_match_shifted(img: Image, row_idx: int, col_a: int, col_b: int, y_top: int, y_lock_end: int, dy: int, fs: int = FRAME_SIZE) -> int:
+func _head_pixels_match_shifted(img: Image, row_idx: int, col_a: int, col_b: int, y_top: int, y_lock_end: int, dy: int, fs: int = FRAME_SIZE, dx: int = 0) -> int:
     # Like _head_pixels_match but frame B is sampled dy pixels lower —
     # a UNIFORM 1px stride bob (2026-07-11 robed-walker fix) is deliberate
     # whole-sprite rhythm, not garble; garbled heads match NO shift.
@@ -123,8 +123,11 @@ func _head_pixels_match_shifted(img: Image, row_idx: int, col_a: int, col_b: int
         if yb < 0 or yb >= fs:
             continue
         for x in range(fs):
+            var xb := x + dx
+            if xb < 0 or xb >= fs:
+                continue
             var pa := img.get_pixel(oxa + x, oy + y)
-            var pb := img.get_pixel(oxb + x, oy + yb)
+            var pb := img.get_pixel(oxb + xb, oy + yb)
             if abs(pa.a - pb.a) > 0.02:
                 diffs += 1
                 continue
@@ -164,6 +167,16 @@ func _head_pixels_match(img: Image, row_idx: int, col_a: int, col_b: int, y_top:
 ## silently not checked. Measured 2026-09-11: with assets/sprites/npcs deleted entirely this file
 ## reported EC 0 -- 145 listed archetypes, zero measured, success. Only a sibling file redded, and
 ## only because it walks DISK rather than the list.
+## RIGGED sheets: whole-body motion is AUTHORED, so only the HEAD is locked, and it may move as a
+## rigid 1px translation in x and y. struktured 2026-11-29 on the knight: "proportions and lack of
+## body movement when walking are the main issues" -- the 65% lock froze everything above the hips,
+## which is exactly the "only the legs move" he rejected. The swivel this gate exists for (a head
+## REDRAWN per frame) still fails here: a redrawn head matches no translation. A sheet joins this
+## table only when a tool moves its parts rigidly (tools/rework_knight_field_walk.py for fighter).
+const RIGGED_HEAD_FRAC := {
+	"job:fighter": 0.30,
+}
+
 func _assert_head_locked(path: String, label: String) -> String:
     # FileAccess FIRST: load() resolves a retained .ctex for a PNG that has been DELETED, so the
     # null arm below never fires in a tree that has ever imported. Measured 2026-09-11 -- removing
@@ -183,12 +196,18 @@ func _assert_head_locked(path: String, label: String) -> String:
         if bbox.x < 0:
             continue  # row 0 frame is empty -- skip
         rows_measured += 1
-        var head_h := maxi(1, int(float(bbox.y - bbox.x + 1) * HEAD_FRAC))
+        var frac: float = float(RIGGED_HEAD_FRAC.get(label, HEAD_FRAC))
+        var rigged := RIGGED_HEAD_FRAC.has(label)
+        var head_h := maxi(1, int(float(bbox.y - bbox.x + 1) * frac))
         var y_lock_end := mini(fs, bbox.x + head_h)
         for col in [1, 2, 3]:
             var diffs := _head_pixels_match(img, row, 0, col, bbox.x, y_lock_end, fs)
             for dy in [-1, 1]:
                 diffs = mini(diffs, _head_pixels_match_shifted(img, row, 0, col, bbox.x, y_lock_end, dy, fs))
+            if rigged:
+                for dx in [-1, 1]:
+                    for dy in [-1, 0, 1]:
+                        diffs = mini(diffs, _head_pixels_match_shifted(img, row, 0, col, bbox.x, y_lock_end, dy, fs, dx))
             assert_lt(diffs, 4,
                 "%s row %d frame %d: head region (y=%d..%d) should be pixel-identical to frame 0. Got %d diffs (expected <4)." %
                 [label, row, col, bbox.x, y_lock_end, diffs])

@@ -80,8 +80,16 @@ func test_the_grown_text_fits_the_built_panel() -> void:
 		## text, so `size.x` always holds it and an arm against it can never fail (cowir-controller 22795).
 		var inner: float = (title.get_parent() as Control).size.x - 2.0 * title.position.x
 		assert_lte(_width(title), inner, "the title fits inside the panel at Text Size %s" % p)
-		assert_lte(_width(hint), inner, "the control hint fits inside the panel at Text Size %s (%.0f > %.0f)" % [p, _width(hint), inner])
-		assert_lte(hint.position.y + hint.get_theme_font("font").get_height(_px(hint)), menu._ph,
+		# The hint wraps inside the panel (pixel face is wider than the 480px band).
+		# Judge the laid-out width, not the unwrapped string — get_string_size(..., -1)
+		# would stay 534px forever and the wrap would never be visible to this arm.
+		var hint_w: float = hint.size.x
+		if hint.autowrap_mode != TextServer.AUTOWRAP_OFF:
+			hint_w = minf(hint_w, hint.custom_minimum_size.x if hint.custom_minimum_size.x > 0.0 else hint_w)
+		else:
+			hint_w = _width(hint)
+		assert_lte(hint_w, inner, "the control hint fits inside the panel at Text Size %s (%.0f > %.0f)" % [p, hint_w, inner])
+		assert_lte(hint.position.y + hint.size.y, menu._ph,
 			"the hint stays inside the panel at Text Size %s" % p)
 		var widest := 0.0
 		for row in menu._row_nodes:

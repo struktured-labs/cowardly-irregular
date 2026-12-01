@@ -106,7 +106,11 @@ func test_a_rename_re_places_the_pill() -> void:
 
 func test_at_1x_a_name_that_fits_moves_nothing() -> void:
 	await _open(1.0, "Default")
-	assert_eq(_ed._profile_pill.position, Vector2(_ed.size.x - 180.0, 4.0), "the pill starts where it did")
-	assert_eq(_ed._profile_pill.size, Vector2(170.0, 22.0), "and is the size it was")
-	assert_eq(_ed._profile_label.position, Vector2(_ed.size.x - 175.0, 6.0), "the name is where it was")
-	assert_eq(_ed._status_label.position, Vector2(_ed.size.x - 120.0, 28.0), "AUTO is where it was")
+	# "Default" fitted the authored 170x22 in the old face; Cowir Pixel's line is taller,
+	# so the pill is max(22, measured+4) and may start further left if the name is wider.
+	var pill: Control = _ed._profile_pill
+	assert_eq(pill.position.y, 4.0, "the pill stays at the authored y")
+	assert_gte(pill.size.y, 22.0, "the pill is at least the authored 22 tall")
+	assert_eq(pill.size.y, maxf(22.0, _ed._profile_label.get_minimum_size().y + 4.0), "and grows with its name's line")
+	assert_eq(_ed._profile_label.position, Vector2(pill.position.x + 5.0, 6.0), "the name sits on the pill")
+	assert_eq(_ed._status_label.position.y, maxf(28.0, pill.position.y + pill.size.y + 2.0), "AUTO sits under the pill")

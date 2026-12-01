@@ -5,8 +5,8 @@ extends GutTest
 ## They now stack by drawn height, wrap inside the box, and the box (and its border) grows when the words need it.
 
 const CM := "res://src/ui/ControlsMenu.gd"
-const CAPTURE_PX := {"CapturePrompt": 16, "CaptureHint": 12, "TimerLabel": 14}
-const TEST_PX := {"TestPrompt": 14, "TestResult": 22, "TestRaw": 13, "TestCloseHint": 12}
+const CAPTURE_PX := {"CapturePrompt": 16, "CaptureHint": 14, "TimerLabel": 14}
+const TEST_PX := {"TestPrompt": 14, "TestResult": 22, "TestRaw": 14, "TestCloseHint": 14}
 
 var _saved = null
 

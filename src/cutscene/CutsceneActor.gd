@@ -273,7 +273,7 @@ func say(text: String, duration: float = 1.5) -> void:
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.custom_minimum_size = Vector2(minf(BUBBLE_MAX_WIDTH, maxf(36.0, text.length() * 5.5)), 0)
-	label.add_theme_font_size_override("font_size", 10)
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_constant_override("line_spacing", -6)  # the fallback font chain inflates line height; pull wrapped lines together
 	label.add_theme_color_override("font_color", Color(0.95, 0.95, 0.9))
 	panel.add_child(label)

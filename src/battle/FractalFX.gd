@@ -179,6 +179,8 @@ static func phase_duration(phase: Dictionary) -> float:
 			return float(phase.get("dur", 0.6))
 		"plates":
 			return float(phase.get("dur", 0.35)) + float(phase.get("hold", 0.4)) + PLATE_FADE
+		"frames":
+			return float(phase.get("dur", 0.6)) + float(phase.get("hold", 0.0)) + float(phase.get("fade", 0.25))
 		_:
 			return float(phase.get("dur", 0.2))
 
@@ -248,6 +250,8 @@ func _run(phase: Dictionary, from: Vector2, to: Vector2, power: float) -> void:
 			_glyphs(at_pos, to, phase, power)
 		"plates":
 			_plates(at_pos, phase, power)
+		"frames":
+			_frames(at_pos, phase, power)
 		"cue":
 			pass  # a sound-only beat: its "sfx" already fired above
 		"eruption", "pillar", "gather", "fall", "rise":
@@ -696,6 +700,51 @@ func _plates(center: Vector2, p: Dictionary, k: float) -> void:
 		tw.tween_interval(maxf(0.0, hold - 0.17))
 		tw.tween_property(hexagon, "color:a", 0.0, PLATE_FADE)
 		tw.tween_callback(hexagon.queue_free)
+
+
+## A hand-drawn sprite strip played in place (Royal Flush's geyser and the splat it leaves, t337u): `texture` is a
+## horizontal strip of `hframes` cells, stepped over `dur`, held on its last cell for `hold`, faded over `fade`.
+## Bottom-anchored on the target (a thing erupting out of the floor) unless `anchor` is "center". Nearest-filtered so
+## it stays pixel art at any `scale`; `z` lifts it over (positive) or under (negative) the combatants.
+func _frames(center: Vector2, p: Dictionary, k: float) -> void:
+	if spawned >= FLAME_CAP:
+		return
+	var tex = load(str(p.get("texture", ""))) if ResourceLoader.exists(str(p.get("texture", ""))) else null
+	if not (tex is Texture2D):
+		return
+	var n := maxi(1, int(p.get("hframes", 1)))
+	var s := Sprite2D.new()
+	s.texture = tex
+	s.hframes = n
+	s.frame = 0
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.z_index = int(p.get("z", 0))
+	## A stain on the floor must sit under the combatants (z 0) whatever layer the effects host is on.
+	if bool(p.get("z_absolute", false)):
+		s.z_as_relative = false
+	var cell_h := float((tex as Texture2D).get_height())
+	if str(p.get("anchor", "bottom")) == "bottom":
+		s.offset = Vector2(0, -cell_h * 0.5)
+	s.position = center
+	var scl := float(p.get("scale", 2.0)) * clampf(k, 0.85, 1.25)
+	s.scale = Vector2(scl, scl)
+	if bool(p.get("flip_random", false)) and rng.randf() < 0.5:
+		s.flip_h = true
+	var a := float(p.get("alpha", 1.0))
+	s.modulate = Color(1, 1, 1, a)
+	host.add_child(s)
+	spawned += 1
+	var dur := maxf(0.01, float(p.get("dur", 0.6)))
+	var tw := s.create_tween()
+	if n > 1:
+		tw.tween_method(func(u: float) -> void:
+			if is_instance_valid(s):
+				s.frame = clampi(int(u * n), 0, n - 1), 0.0, 0.999, dur)
+	else:
+		tw.tween_interval(dur)
+	tw.tween_interval(float(p.get("hold", 0.0)))
+	tw.tween_property(s, "modulate:a", 0.0, maxf(0.01, float(p.get("fade", 0.25))))
+	tw.tween_callback(s.queue_free)
 
 
 func _lunge(p: Dictionary) -> void:
