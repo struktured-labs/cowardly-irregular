@@ -854,7 +854,12 @@ func _maybe_play_stair_trope_chat() -> void:
 		return
 	if not _floor_4_key_is_collected():
 		return
-	if GameState and GameState.game_constants is Dictionary:
+	# The chat is also a party-chat unlock: write it through fire_event_flag
+	# so the wiring / flag-graph audits can see the emitter (same pattern
+	# as FirstDungeonLoot).
+	if PartyChatSystem:
+		PartyChatSystem.fire_event_flag("event_flag_cave_stair_trope")
+	elif GameState and GameState.game_constants is Dictionary:
 		GameState.game_constants[STAIR_TROPE_FLAG] = true
 	_play_stair_trope_chat()
 
