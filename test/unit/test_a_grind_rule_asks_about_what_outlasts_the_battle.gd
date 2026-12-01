@@ -122,4 +122,4 @@ func test_the_grind_evaluator_reads_no_battle_only_state() -> void:
 ## CONTROL: the scanner must see a read hidden behind a helper, which is how enemy_hp_min reached BattleManager.
 func test_a_read_hidden_one_helper_down_is_caught() -> void:
 	var planted := "func _evaluate_party_condition(party, c):\n\treturn _peek(party)\n\nfunc _peek(party):\n\treturn bm.enemy_party.size() > 0\n\nfunc other():\n\tpass\n"
-	assert_eq(_battle_only_reads(_evaluator_reach(planted)), ["enemy_party"], "a helper's battlefield read must be reported")
+	assert_eq(_battle_only_reads(_evaluator_reach(planted)), [BATTLE_ONLY[0]], "a helper's battlefield read must be reported")
