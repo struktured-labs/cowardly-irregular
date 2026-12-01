@@ -140,7 +140,15 @@ func _present(item: Dictionary) -> void:
 		remove_child(probe)
 		probe.queue_free()
 	var pw: float = k(PANEL_W)
+	var hint_px: int = TextScale.scaled(14)
+	var hint_font: Font = UiFont.body()
+	var hint_line: float = k(18.0)
+	if hint_font != null:
+		hint_line = maxf(hint_line, float(hint_font.get_height(hint_px)))
+	var hint_reserve: float = maxf(k(22.0), hint_line)
 	var panel_h: float = k(PANEL_H) + (k(EXTRA_LINE_H) if show_bag else 0.0) + (desc_h - k(DESC_BAND_H))
+	if hint_reserve > k(22.0):
+		panel_h += hint_reserve - k(22.0)
 
 	# Panel
 	_panel = Control.new()
@@ -251,9 +259,9 @@ func _present(item: Dictionary) -> void:
 	var hint := Label.new()
 	hint.text = continue_hint_text()
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.position = Vector2(0, panel_h - k(22.0))
-	hint.size = Vector2(pw, k(18))
-	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	hint.position = Vector2(0, panel_h - hint_reserve)
+	hint.size = Vector2(pw, hint_reserve)
+	hint.add_theme_font_size_override("font_size", hint_px)
 	hint.add_theme_color_override("font_color", HINT_COLOR)
 	_panel.add_child(hint)
 	_hint = hint

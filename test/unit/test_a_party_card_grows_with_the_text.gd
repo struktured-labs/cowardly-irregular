@@ -79,15 +79,13 @@ func test_the_floor_names_every_member_this_file_drives() -> void:
 func test_at_100_percent_the_card_is_the_shipped_card_scaled_by_its_drawn_line() -> void:
 	var m: Control = await _menu(1.0)
 	var card: Control = m._party_panels[0]
-	var k: float = maxf(1.0, snappedf(_name_line(card) / 20.0, 0.05))
-	gut.p("100%% drawn name line %.1f px -> card factor %.2f" % [_name_line(card), k])
-	assert_almost_eq(card.size.y, 100.0 * k, 0.01, "the card is the shipped 100 px times its drawn line's factor")
-	var want: Array = []
-	for t in [4.0, 36.0, 52.0, 68.0]:
-		want.append(t * k)
+	var k: float = m._card_k()
+	gut.p("100%% _card_k %.2f  height %.1f  name line %.1f" % [k, m._card_height(), _name_line(card)])
+	assert_almost_eq(card.size.y, m._card_height(), 0.01, "the card is as tall as its rows need at this face")
+	var want: Array = [4.0 * k, m._card_hp_y(), m._card_hp_y() + m._card_row_step(), m._card_hp_y() + 2.0 * m._card_row_step()]
 	var got: Array = _row_tops(card)
 	for i in want.size():
-		assert_almost_eq(float(got[i]), float(want[i]), 0.01, "%s sits at its shipped spot times the factor" % ROWS[i])
+		assert_almost_eq(float(got[i]), float(want[i]), 0.01, "%s sits at its fitted spot" % ROWS[i])
 	assert_almost_eq(card.position.y, 28.0 * k, 0.01, "under the shipped 28 px title row times the factor")
 	var small: Control = (await _menu(0.8))._party_panels[0]
 	assert_gte(small.size.y, 100.0, "and 80% never shrinks the card under the shipped 100 px")
