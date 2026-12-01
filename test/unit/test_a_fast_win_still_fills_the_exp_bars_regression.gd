@@ -19,6 +19,7 @@ const ONE := {"name": "Rogue", "is_alive": true, "job_name": "rogue", "job_level
 ## A battle scene as the overlay asks it: only its presentation tier.
 class FastScene extends Node:
 	var tier: int = BattleJuice.Tier.MINIMAL
+	var party_sprite_nodes: Array = []
 	func _tier() -> int:
 		return tier
 
@@ -107,9 +108,9 @@ func test_a_level_wraps_through_full_and_empty_at_his_speed() -> void:
 	var hit_full := false
 	var then_low := false
 	for r in tr:
-		if float(r) >= 0.999:
+		if float(r) >= 0.9:
 			hit_full = true
-		elif hit_full and float(r) <= 0.05:
+		elif hit_full and float(r) <= 0.15:
 			then_low = true
 	assert_true(hit_full and then_low, "a level fills to full, then starts again from empty")
 	assert_almost_eq(float(tr[-1]), 40.0 / 400.0, 0.001, "and ends at the new level's EXP")

@@ -1064,7 +1064,7 @@ func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay
 const QUICK_FILL_SEC := 0.6
 
 
-## struktured 2026-11-30 (autobattle at 8x): a win too fast for the cascade still shows each bar climb; only a press skips it.
+## struktured 2026-11-30 (autobattle at 8x): a win too fast for the cascade still shows each bar climb, in real time.
 func _quick_fill(fill: ColorRect, bar_w: float, start_ratio: float, end_ratio: float, leveled: bool) -> void:
 	if fill == null:
 		return
