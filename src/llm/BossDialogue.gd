@@ -247,6 +247,10 @@ func get_charge_lines(boss_id: String) -> Dictionary:
 	return out
 
 
+## The authored key for each kind of signature line, spelled out so a census of authored fields finds its reader here.
+const SIGNATURE_LINE_KEYS := {"telegraph": "telegraph_lines", "hit": "hit_lines", "counter": "counter_lines"}
+
+
 ## A signature move's authored lines (boss_dialogue.<boss>.signatures.<ability_id>): telegraph / hit / counter, each [] when unauthored.
 func get_signature_lines(boss_id: String, ability_id: String) -> Dictionary:
 	var out := {"telegraph": [], "hit": [], "counter": []}
@@ -257,7 +261,7 @@ func get_signature_lines(boss_id: String, ability_id: String) -> Dictionary:
 	if not (entry is Dictionary):
 		return out
 	for kind in out.keys():
-		var lines = (entry as Dictionary).get(kind + "_lines", [])
+		var lines = (entry as Dictionary).get(SIGNATURE_LINE_KEYS[kind], [])
 		if lines is Array:
 			for l in lines:
 				if l is String and not (l as String).strip_edges().is_empty():
