@@ -354,7 +354,7 @@ class LockTrigger extends Area2D:
 
 	func interact(_player: Node2D) -> void:
 		if layer and is_instance_valid(layer):
-			layer.try_open(lock_id)
+			layer.try_open.call_deferred(lock_id)  # interact runs inside a physics query flush; open after it
 
 
 ## ---- round 2 (struktured 2026-10-07 ruling: required Zelda-style puzzles) ----
@@ -739,7 +739,7 @@ func _on_timed_plate_entered(body: Node2D, floor_num: int) -> void:
 		# A stone plate underfoot is not a wooden door. Second of the four door_open sites to get its own voice.
 		sm.play_ui("plate_engage")
 	if not was_open and int(_cave.current_floor) == floor_num:
-		rebuild_floor(floor_num)
+		rebuild_floor.call_deferred(floor_num)  # rebuild adds areas; never inside the plate's physics callback
 
 
 func _spawn_mirror_lever(floor_num: int) -> void:
@@ -880,7 +880,7 @@ class MirrorTrigger extends Area2D:
 
 	func interact(_player: Node2D) -> void:
 		if layer and is_instance_valid(layer):
-			layer.toggle_mirror(mirror_id)
+			layer.toggle_mirror.call_deferred(mirror_id)  # same flush as LockTrigger
 
 
 ## Countdown ring over a timed gate -- pure visual, no letters; ticks down while the window is open.
