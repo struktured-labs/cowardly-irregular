@@ -568,6 +568,28 @@
       "file": "assets/audio/music/battle_skeleton.ogg",
       "tier": "T1",
       "provider": "suno",
+      "title": "Marrow March",
+      "prompt": "A squad of skeletons that reassemble faster than you can knock them down. Col legno strings and wood-block clatter like bones snapping back into place, galloping timpani driving a relentless march, pipe organ stabs under a defiant brass melody. A danse macabre that HITS HARD rather than tiptoes. A short middle section drops to creeping harpsichord and low hollow choir before the march rebuilds even heavier. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES JRPG battle, undead skeleton fight, danse macabre, D minor, 148 BPM, galloping timpani, hard snare, col legno strings and wood-block bone clatter, pipe organ stabs, defiant brass ostinato, aggressive and driving, not cute",
+      "model": "suno-v6",
+      "duration": 141.8,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_skeleton-20ca6bc6.mp3",
+      "used_by": [
+        "skeleton",
+        "skeleton_soldier",
+        "bone_warden",
+        "cursed_armor"
+      ],
+      "replaces": "battle_skeleton_v1",
+      "replaces_note": "Carmelo 2026-11-30: Redo skeleton battle theme. Old take kept as battle_skeleton_v1."
+    },
+    "battle_skeleton_v1": {
+      "file": "assets/audio/music/battle_skeleton_v1.ogg",
+      "tier": "T1",
+      "provider": "suno",
       "title": "Bone Rattle",
       "prompt": "Spooky battle theme for fighting skeletons, rattling xylophone and bone-dry staccato strings, clicking percussion like bones clattering, haunted graveyard energy, eerie but driving, undead menace",
       "style": "JRPG battle, spooky, B minor, xylophone, staccato strings, rattling percussion, haunted, 120 BPM",
@@ -575,7 +597,9 @@
       "duration": 103.7,
       "loop": true,
       "generated_at": "2026-03-21",
-      "pinned": true
+      "pinned": true,
+      "superseded_by": "battle_skeleton",
+      "superseded_note": "Original Bone Rattle (2026-03-21), kept for revert only. Carmelo 2026-11-30: Redo skeleton battle theme. To revert, copy this file back over battle_skeleton.ogg."
     },
     "battle_wolf": {
       "file": "assets/audio/music/battle_wolf.ogg",
@@ -2134,6 +2158,618 @@
       "loop": false,
       "stinger": true,
       "generated_at": "2026-11-01"
+    },
+    "boss_dragon_fire": {
+      "file": "assets/audio/music/boss_dragon_fire.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "The Ember Wyrm",
+      "prompt": "An ancient fire dragon whose scales make the cave walls glow red. Open with an eruption — the heat arrives before the creature does. Roaring low brass and tremolo strings at a rolling boil, toms hammering underneath like something enormous shifting its weight. The melody is a blast of flame: wide, bright, and moving too fast to dodge. Aggressive brass stabs punch through the texture at irregular intervals, embers cracking. This must HIT HARD — a real dragon fight, overwhelming and urgent — with a sly confidence underneath, because it has done this many times and is genuinely enjoying itself. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin — the last seconds are as loud and as dense as the middle. No ritardando, no outro, no winding down, no final sustained chord. Mixed for a mono playback chain, so the character must live in the mid-range rather than in stereo width or air above 10 kHz.",
+      "style": "JRPG dragon boss battle, blazing and relentless, roaring low brass, fast tremolo strings, thunderous toms, aggressive brass stabs, F# minor, 158 BPM, 16-bit, furnace-hot",
+      "model": "suno-v6",
+      "duration": 160.0,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_dragon_fire-3e6a4cdb.mp3",
+      "used_by": [
+        "fire_dragon"
+      ],
+      "brief": "tools/music_prompts.json shared_tracks.boss_dragon_fire"
+    },
+    "boss_dragon_ice": {
+      "file": "assets/audio/music/boss_dragon_ice.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "The Frozen Sovereign",
+      "prompt": "A majestic ice dragon entombed in permafrost for centuries, whose breath freezes time itself. Enormous and unhurried where the fire dragon was frantic — the threat is inevitability, not speed. Sustained low strings hold like a glacier under pressure; crystalline bells and glockenspiel glitter across the top like frost spreading over armor. Brass swells slowly and enormously, each entry bigger than the last. Deep timpani mark time like something very old waking up and finding it is still strong. Regal, ancient, and genuinely dangerous — this must HIT HARD, but with crushing weight rather than fury. A sovereign, bored for centuries, mildly delighted that something interesting is finally happening. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin — the last seconds are as loud and as dense as the middle. No ritardando, no outro, no winding down, no final sustained chord. Mixed for a mono playback chain, so the character must live in the mid-range rather than in stereo width or air above 10 kHz.",
+      "style": "JRPG dragon boss battle, glacial and immense, sustained low strings, crystalline bell and glockenspiel detail, slow-swelling brass, deep timpani, B minor, 138 BPM, 16-bit, vast and cold",
+      "model": "suno-v6",
+      "duration": 163.5,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_dragon_ice-e2cc39fc.mp3",
+      "used_by": [
+        "ice_dragon"
+      ],
+      "brief": "tools/music_prompts.json shared_tracks.boss_dragon_ice"
+    },
+    "boss_dragon_lightning": {
+      "file": "assets/audio/music/boss_dragon_lightning.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "The Storm's Edge",
+      "prompt": "A dragon of pure electrical fury that speaks faster than you can think. The fastest, most manic boss theme in the game — machine-gun sixteenth-note strings that never stop to breathe, stuttering brass firing in bursts, double-time percussion blistering underneath. Melodic ideas arrive already interrupting each other, arcing off in new directions mid-phrase, crackling and rewiring in real time. Pure ecstatic aggression: this creature is not angry, it is THRILLED, and the music is its adrenaline. Must HIT HARD through sheer relentless velocity — dangerous because you cannot keep up with it. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin — the last seconds are as loud and as dense as the middle. No ritardando, no outro, no winding down, no final sustained chord. Mixed for a mono playback chain, so the character must live in the mid-range rather than in stereo width or air above 10 kHz.",
+      "style": "JRPG dragon boss battle, manic and hyperfast, machine-gun sixteenth-note strings, stuttering brass, blistering double-time percussion, electric arcs, E minor, 178 BPM, 16-bit, the fastest track in the game",
+      "model": "suno-v6",
+      "duration": 184.8,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_dragon_lightning-8d277bd0.mp3",
+      "used_by": [
+        "lightning_dragon"
+      ],
+      "brief": "tools/music_prompts.json shared_tracks.boss_dragon_lightning"
+    },
+    "boss_dragon_shadow": {
+      "file": "assets/audio/music/boss_dragon_shadow.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Or Just A State Change",
+      "prompt": "A dragon of living shadow that questions its own existence between attacks — not darkness, but an absence of light. Enormous and eerie at once: detuned low strings sit under a hollow wordless choir, and the percussion is sparse but colossal, each hit leaving a hole where the reverb should be. Dissonant brass swells rise and resolve to nothing. The meter is subtly unstable, phrases arriving a beat early or late, so the ground is never quite where you left it. Dangerously philosophical — it stops mid-assault to wonder what it is doing, then resumes harder. This must HIT HARD, but the dread does the damage: the fear is not of dying, it is of not being sure that dying means anything. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin — the last seconds are as loud and as dense as the middle. No ritardando, no outro, no winding down, no final sustained chord. Mixed for a mono playback chain, so the character must live in the mid-range rather than in stereo width or air above 10 kHz.",
+      "style": "JRPG dragon boss battle, heavy and unsettling, detuned low strings, deep hollow choir, sparse enormous percussion, dissonant brass swells, unstable meter, A minor with semitone drift, 128 BPM, 16-bit",
+      "model": "suno-v6",
+      "duration": 161.16,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_dragon_shadow-a36f3753.mp3",
+      "used_by": [
+        "shadow_dragon"
+      ],
+      "brief": "tools/music_prompts.json shared_tracks.boss_dragon_shadow"
+    },
+    "boss_castle_warden": {
+      "file": "assets/audio/music/boss_castle_warden.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "You Are Not On The Docket",
+      "prompt": "The last audit before the throne. An armored seneschal who does not hate you and never will — you are simply out of spec, and it has been authorized to correct that. Percussion lands like a seal pressed into wax: unhurried, total, impossible to argue with. Brass moves in parallel blocks, a wall advancing one measured step at a time. A harpsichord figure repeats underneath, the same phrase stamped again and again, bureaucracy as a physical force. Builds not by speeding up but by adding weight until the air itself is heavier. This must HIT HARD — it is the fight before the final authority — but its power is procedure, not rage. Immovable, patient, and completely certain it will outlast you. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin — the last seconds are as loud and as dense as the middle. No ritardando, no outro, no winding down, no final sustained chord. Mixed for a mono playback chain, so the character must live in the mid-range rather than in stereo width or air above 10 kHz.",
+      "style": "JRPG boss battle, heavy and procedural, low brass in lockstep, plate-armor percussion on a slow immovable pulse, harpsichord figure repeating like a stamp coming down, D minor, 132 BPM, 16-bit, crushing but never frantic",
+      "model": "suno-v6",
+      "duration": 202.0,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_castle_warden-7a7083de.mp3",
+      "used_by": [
+        "castle_warden"
+      ],
+      "brief": "tools/music_prompts.json shared_tracks.boss_castle_warden"
+    },
+    "boss_calibrant": {
+      "file": "assets/audio/music/boss_calibrant.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "A Balance Objection",
+      "prompt": "The hand on the dial. It has been adjusting this world's numbers since the first slime, and it wears the faces of everyone it already spent on you. Open enormous and controlled — a clockwork string ostinato that never loses its place, brass stating a theme like a figure being entered in a column. Its objection to you is not moral, it is a BALANCE objection, so the music is never hateful: it is vast, exact, and utterly sure of its arithmetic. A choir arrives late and sounds like accumulated cost rather than glory. Escalate through shifting meter, the ostinato subdividing faster while the theme stays calm above it. The biggest, most final piece in the game — overwhelming scale, genuine grandeur, and underneath it all a cold synthetic pulse that never once wavers. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin — the last seconds are as loud and as dense as the middle. No ritardando, no outro, no winding down, no final sustained chord. Mixed for a mono playback chain, so the character must live in the mid-range rather than in stereo width or air above 10 kHz.",
+      "style": "final boss, vast and arithmetical, full orchestra with cold synthetic pulse underneath, choir entering late, shifting meter, strings in relentless clockwork ostinato, C minor turning modal, 150 BPM, epic and enormous",
+      "model": "suno-v6",
+      "duration": 169.2,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_calibrant-b16e9a79.mp3",
+      "used_by": [
+        "the_calibrant"
+      ],
+      "brief": "tools/music_prompts.json shared_tracks.boss_calibrant"
+    },
+    "boss_arbiter_steampunk": {
+      "file": "assets/audio/music/boss_arbiter_steampunk.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "The Verdict Engine",
+      "prompt": "Judgment delivered by machine. Pistons and ratchets ARE the percussion — a courtroom built out of gears, where the verdict is reached by mechanism rather than thought. A pipe organ states the charge; brass answers it in hard parallel blocks. A clockwork ostinato underneath never varies, because the process does not care about your argument. Steam vents punctuate the phrase ends like a gavel. This must HIT HARD — an Arbiter fight is a real fight — with the specific menace of a machine that has already computed the outcome and is merely executing the paperwork. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin — the last seconds are as loud and as dense as the middle. No ritardando, no outro, no winding down, no final sustained chord. Mixed for a mono playback chain, so the character must live in the mid-range rather than in stereo width or air above 10 kHz.",
+      "style": "JRPG boss battle, mechanical and judicial, pistons and ratchets as percussion, pipe organ against brass, relentless clockwork ostinato, G minor, 148 BPM, 16-bit steampunk",
+      "model": "suno-v6",
+      "duration": 146.8,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_arbiter_steampunk-19561209.mp3",
+      "used_by": [
+        "masterite_arbiter_steampunk"
+      ],
+      "brief": "tools/music_prompts.json shared_tracks.boss_arbiter_steampunk"
+    },
+    "boss_curator_steampunk": {
+      "file": "assets/audio/music/boss_curator_steampunk.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Catalogued And Shelved",
+      "prompt": "A collector of things that should not be collected, in a hall of brass drawers that goes back further than the building. A music-box and celeste figure repeats with obsessive precision — the sound of an index being maintained — while heavy brass moves underneath with real menace. Strings run a cataloguing ostinato, item after item after item, never resting. Ticking escapement percussion keeps time like a mechanism that has never been allowed to stop. Ornate and beautiful on the surface, genuinely dangerous below it: this must HIT HARD, because being catalogued by this thing means becoming one of the items in the drawers. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin — the last seconds are as loud and as dense as the middle. No ritardando, no outro, no winding down, no final sustained chord. Mixed for a mono playback chain, so the character must live in the mid-range rather than in stereo width or air above 10 kHz.",
+      "style": "JRPG boss battle, ornate and obsessive, music-box and celeste over heavy brass, cataloguing ostinato in the strings, ticking escapement percussion, E-flat minor, 142 BPM, 16-bit steampunk",
+      "model": "suno-v6",
+      "duration": 141.2,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_curator_steampunk-78b8fd23.mp3",
+      "used_by": [
+        "masterite_curator_steampunk"
+      ],
+      "brief": "tools/music_prompts.json shared_tracks.boss_curator_steampunk"
+    },
+    "boss_cartographer_wraith": {
+      "file": "assets/audio/music/boss_cartographer_wraith.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "The Map Disagrees",
+      "prompt": "A cartographer fired for insisting the map was more honest than the terrain, and now the terrain agrees with nobody. A wailing theremin lead over harpsichord and pipe organ, the key quietly shifting under your feet like a road that is not where it was drawn. Driving timpani and eerie choir. This must HIT HARDER than a normal battle theme. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES JRPG boss battle, ghostly scholar, C minor, 138 BPM, wailing theremin-like lead, harpsichord, pipe organ, eerie choir, shifting key changes, driving timpani, haunted and intense",
+      "model": "suno-v6",
+      "duration": 157.6,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_cartographer_wraith-294a2db6.mp3",
+      "used_by": [
+        "cartographer_wraith"
+      ]
+    },
+    "boss_corrupted_guardian": {
+      "file": "assets/audio/music/boss_corrupted_guardian.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Save File Damaged",
+      "prompt": "A guardian born from a corrupted save. It starts as a proud, heroic boss theme, brass and strings in full flight, and the file keeps failing: tape-stop drops, bitcrushed stutters, sections that skip like a scratched disc and come back in the wrong key. Unpredictable and dangerous, hitting harder each time it recovers. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES JRPG boss battle, noble guardian theme corrupted by glitches, B minor, 150 BPM, heroic brass and strings, bitcrushed stutters, tape-stop drops, detuned chiptune bursts, heavy drums, unpredictable",
+      "model": "suno-v6",
+      "duration": 194.88,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_corrupted_guardian-918ead34.mp3",
+      "used_by": [
+        "corrupted_guardian"
+      ]
+    },
+    "boss_time_phantom": {
+      "file": "assets/audio/music/boss_time_phantom.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Between Save States",
+      "prompt": "A phantom that lives between save states and rewinds its own mistakes. A ticking clock drives everything, reversed strings and cymbals swell backwards, phrases rewind and replay like a tape being scrubbed. Harpsichord and pipe organ over urgent brass. Intense, disorienting, a boss that knows it can try again. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES JRPG boss battle, time manipulation, G# minor, 144 BPM, loud ticking clock percussion, reversed strings and cymbals, rewinding tape effects, harpsichord, pipe organ, urgent brass, eerie and intense",
+      "model": "suno-v6",
+      "duration": 134.0,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_time_phantom-54c54447.mp3",
+      "used_by": [
+        "time_phantom"
+      ]
+    },
+    "boss_script_error": {
+      "file": "assets/audio/music/boss_script_error.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "SCRIPT ERROR",
+      "prompt": "An enemy spawned from too much formula editing, the game itself throwing an exception at you. Harsh distorted chiptune over a bitcrushed orchestra, broken drum loops, error tones as the lead line, stutters that sound like a buffer overflowing. Extremely dangerous and it sounds it. Must HIT HARD. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "glitch boss battle, 16-bit, harsh distorted chiptune, bitcrushed orchestra, 170 BPM, D minor, broken drum loops, error tones, buffer overflow stutters, extreme and aggressive",
+      "model": "suno-v6",
+      "duration": 145.4,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_script_error-ecfd3257.mp3",
+      "used_by": [
+        "script_error"
+      ]
+    },
+    "boss_meta_knight": {
+      "file": "assets/audio/music/boss_meta_knight.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Fourth-Wall Fencing",
+      "prompt": "A knight who knows they are in a game and fences with the rules. A swashbuckling duel theme, fast strings and a heroic-villain brass melody, backed by rock drums and overdriven 16-bit guitar. Harpsichord flourishes and a melody that winks, quoting a victory fanfare and then breaking it. Cocky, brilliant, a real rival fight. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES JRPG boss battle, rival knight duel, E minor, 160 BPM, fast swashbuckling strings, heroic-villain brass melody, rock drums and overdriven guitar, harpsichord flourishes, cocky and intense",
+      "model": "suno-v6",
+      "duration": 149.2,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_meta_knight-b5b66f67.mp3",
+      "used_by": [
+        "meta_knight"
+      ]
+    },
+    "boss_permadeath_reaper": {
+      "file": "assets/audio/music/boss_permadeath_reaper.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "One Mistake",
+      "prompt": "It appears only when the stakes are permanent. A tolling bell counts every turn, a deep choir intones, crushing low brass and pounding timpani press in from all sides, a dissonant organ hangs over it all. Terrifying and final. Every bar should feel like it could be the last. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES JRPG boss battle, grim reaper, C minor, 132 BPM, tolling funeral bell, deep male choir, crushing low brass, pounding timpani, dissonant organ, tense and terrifying",
+      "model": "suno-v6",
+      "duration": 189.96,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_permadeath_reaper-3d936162.mp3",
+      "used_by": [
+        "permadeath_reaper"
+      ]
+    },
+    "boss_optimization_itself": {
+      "file": "assets/audio/music/boss_optimization_itself.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "No Wasted Motion",
+      "prompt": "Efficiency incarnate, the force that erased everything. A sequenced synth ostinato that never wastes a note, precise staccato strings, metallic percussion on a grid, a sub bass that removes everything unnecessary. No melody it does not need, no mercy. Cold, vast, overwhelming. Must HIT HARD. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "final-tier boss battle, cold minimal electronic orchestral hybrid, 160 BPM, A minor, relentless sequenced synth ostinato, precise staccato strings, sub bass, metallic percussion, emotionless and overwhelming",
+      "model": "suno-v6",
+      "duration": 164.8,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_optimization_itself-1a384788.mp3",
+      "used_by": [
+        "optimization_itself"
+      ]
+    },
+    "boss_operator": {
+      "file": "assets/audio/music/boss_operator.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Already Filed",
+      "prompt": "It does not fight you, it runs you, the way you have been running yourself since the first slime. A repeating piano figure like a routine executed forever, typewriter and stamp percussion filing every move you make, driving low strings and cold synth pulses. Inexorable and intense, each loop a little heavier. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "abstract boss battle, minimalist ostinato, 150 BPM, B minor, typewriter and stamp percussion, repeating piano figure, driving low strings, cold synth pulses, inexorable, intense",
+      "model": "suno-v6",
+      "duration": 127.36,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_operator-6a7fc6ff.mp3",
+      "used_by": [
+        "the_operator"
+      ]
+    },
+    "boss_examiner": {
+      "file": "assets/audio/music/boss_examiner.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Pencils Down",
+      "prompt": "It sets a question, waits, and marks the answer. A ticking exam clock never stops, a solo piano poses a phrase and the full orchestra answers it like a grade coming down. Patient tension, then crushing climaxes, with a faint hopeful turn in the harmony, because it still wants to be surprised. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "abstract boss battle, 140 BPM, F minor, ticking exam clock, solo piano questions answered by full orchestra, patient tension building to crushing climaxes, choir, timpani",
+      "model": "suno-v6",
+      "duration": 177.6,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_examiner-ebf87cf3.mp3",
+      "used_by": [
+        "the_examiner"
+      ]
+    },
+    "boss_margin": {
+      "file": "assets/audio/music/boss_margin.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Rounding Error",
+      "prompt": "The slack in the numbers, everything left over after the curve was fitted, standing up. Off-kilter 7/8 jazz fusion: slap bass, Rhodes chords, adding-machine percussion and stabbing brass, a synth lead that keeps landing just past the beat like a rounding error that keeps winning. Clever, tense, and it hits. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "abstract boss battle, off-kilter jazz fusion, odd meter 7/8, 150 BPM, C# minor, slap bass, Rhodes, adding-machine percussion, aggressive brass, synth lead, tense and clever",
+      "model": "suno-v6",
+      "duration": 182.36,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_margin-86a49bde.mp3",
+      "used_by": [
+        "the_margin"
+      ]
+    },
+    "battle_rat": {
+      "file": "assets/audio/music/battle_rat.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Gnawing Underfoot",
+      "prompt": "Rats pouring out of the cave walls. Skittering pizzicato and woodblock ticks scurry in every direction, a sly bassoon line sneaks underneath, and sudden piccolo runs dart out like something biting at your ankles. Gets nastier as it goes, more of them, faster, with muted brass stabs and a snare that will not let up. Comic menace, but a real fight. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES JRPG battle, sneaky scurrying vermin, C# minor, 152 BPM, skittering pizzicato strings, bassoon and muted brass sneak, woodblock ticks, sudden piccolo squeaks, cave reverb, mischievous but dangerous",
+      "model": "suno-v6",
+      "duration": 102.8,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_rat-80eac913.mp3",
+      "used_by": [
+        "cave_rat",
+        "rat_guard",
+        "diseased_rat",
+        "steam_rat"
+      ]
+    },
+    "battle_crawler": {
+      "file": "assets/audio/music/battle_crawler.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Eight Legs, No Mercy",
+      "prompt": "Giant spiders and armored beetles. A harpsichord ostinato skitters like eight legs on stone while tremolo violins tighten like a web pulling taut. A low clarinet stalks under a chromatic melody, and hard snare hits land like a shell slamming shut. Creepy, chitinous, relentless, and it never quite lets you breathe. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES JRPG battle, creepy crawling insect monsters, F minor, 140 BPM, chittering col legno strings, tremolo violins, harpsichord ostinato like many legs, low clarinet, tight snare, unsettling chromatic melody",
+      "model": "suno-v6",
+      "duration": 95.92,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_crawler-057ccd3f.mp3",
+      "used_by": [
+        "spider",
+        "ironback_beetle"
+      ]
+    },
+    "battle_elemental": {
+      "file": "assets/audio/music/battle_elemental.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "The Ground Stands Up",
+      "prompt": "Living sand and rust rising into a body that wants you gone. Swirling flute runs whip around like wind-borne grit, darbuka and taiko pound underneath, gritty low strings grind like stone on stone. The melody is ancient and Phrygian, a land itself taking a swing at you. Builds into a storm then circles back. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES JRPG battle, elemental spirit fight, E phrygian, 144 BPM, swirling flute and pan flute runs, darbuka and taiko, rushing wind synth, gritty low strings, sandstorm energy, mystical and aggressive",
+      "model": "suno-v6",
+      "duration": 186.6,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_elemental-9758645a.mp3",
+      "used_by": [
+        "elemental",
+        "rust_elemental"
+      ]
+    },
+    "battle_glitch": {
+      "file": "assets/audio/music/battle_glitch.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Corrupted Sector",
+      "prompt": "Something is wrong with this monster's data. A proper fantasy battle theme tries to play, strings and brass in full flight, and keeps getting chewed into stutters, bitcrushed repeats and wrong-note square-wave leads, as if the cartridge were failing. Driving and dangerous, with the corruption getting bolder every pass. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES JRPG battle that keeps breaking into chiptune glitches, A minor, 150 BPM, orchestral strings and brass interrupted by bitcrushed stutters, buffer-repeat edits, detuned square-wave leads, digital noise hits, unsettling",
+      "model": "suno-v6",
+      "duration": 171.2,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_glitch-89bf67fc.mp3",
+      "used_by": [
+        "corrupted_sprite",
+        "glitch_entity"
+      ]
+    },
+    "battle_dark_knight": {
+      "file": "assets/audio/music/battle_dark_knight.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Oath in Shadow",
+      "prompt": "A knight who kept the armor and dropped the vows. Heavy pipe organ and low brass in grim parallel lines, a marching war snare, and strings galloping like a charger in full plate. Anvil clashes punctuate the phrases like sword strikes. Noble and corrupted at once, a real elite fight. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES JRPG battle, dark knight duel, D minor, 136 BPM, heavy pipe organ, low brass, marching war snare, dark male choir, galloping strings, clashing anvil hits, grim chivalric, intense",
+      "model": "suno-v6",
+      "duration": 129.4,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_dark_knight-d4302d97.mp3",
+      "used_by": [
+        "dark_knight",
+        "shadow_knight"
+      ]
+    },
+    "battle_golem": {
+      "file": "assets/audio/music/battle_golem.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Footsteps of Stone",
+      "prompt": "A construct of crystal or brass that does not hurry because it does not need to. Massive taiko stomps land like footsteps that shake the floor, low brass crushes in slow blocks, and crystalline bells glint over the top like light through quartz. Grinding cellos keep it moving. Heavy, unstoppable, every hit a landslide. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES JRPG battle, golem fight, G minor, 112 BPM, massive taiko stomps, anvil and metal hits, crushing low brass, crystalline bells and glockenspiel, grinding cellos, heavy and immovable",
+      "model": "suno-v6",
+      "duration": 149.2,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_golem-c870c1ad.mp3",
+      "used_by": [
+        "crystal_golem",
+        "brass_golem"
+      ]
+    },
+    "battle_automaton": {
+      "file": "assets/audio/music/battle_automaton.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Wind-Up Hostility",
+      "prompt": "Clockwork soldiers wound up and pointed at you. Ticking clock percussion and ratchets keep impossible time, a harpsichord ostinato turns like gears, staccato brass marches in lockstep and steam hisses mark the phrase ends. Urgent strings push the tempo. Precise, tireless, mechanical menace. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "16-bit SNES steampunk JRPG battle, clockwork machines, A minor, 156 BPM, ticking clock percussion, ratchets and gears, staccato brass, harpsichord ostinato, steam hiss accents, urgent strings, mechanical precision",
+      "model": "suno-v6",
+      "duration": 104.4,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_automaton-feb8f213.mp3",
+      "used_by": [
+        "rogue_automaton",
+        "clockwork_sentinel",
+        "cog_swarm",
+        "assembly_line_automaton"
+      ]
+    },
+    "battle_spiteful_crow": {
+      "file": "assets/audio/music/battle_spiteful_crow.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Caw of the Wild Suburbs",
+      "prompt": "A mean-spirited crow that steals your stuff and laughs about it. Squawking clarinet and a nasal synth lead peck at a funky slap bass, frantic bongos flap around, cheeky brass hits like a cackle. Fast, irritating in the best way, a suburban nuisance that is genuinely hard to hit. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "SNES 16-bit battle theme, EarthBound and Mother 3 influenced, B minor, 168 BPM, funky slap bass, squawking clarinet and kazoo-like synth lead, frantic bongos, cheeky brass hits, fast and annoying, quirky",
+      "model": "suno-v6",
+      "duration": 113.3,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_spiteful_crow-0e88845f.mp3",
+      "used_by": [
+        "spiteful_crow"
+      ]
+    },
+    "battle_factory": {
+      "file": "assets/audio/music/battle_factory.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Mandatory Overtime",
+      "prompt": "The factory floor fights back. Stamping presses hammer the beat, a distorted synth bass churns like a conveyor belt, metal pipes ring as percussion and an alarm-siren motif cuts through as the melody. Toxic, sweaty, relentless, a shift that never ends. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "industrial battle, 16-bit, E minor, 140 BPM, heavy mechanical rhythm, stamping press hits, distorted synth bass, metal pipe percussion, alarm siren motif, grinding conveyor drone, aggressive",
+      "model": "suno-v6",
+      "duration": 183.0,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_factory-ddb97a73.mp3",
+      "used_by": [
+        "shift_supervisor",
+        "conveyor_gremlin",
+        "toxic_sludge"
+      ]
+    },
+    "battle_malware": {
+      "file": "assets/audio/music/battle_malware.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Unhandled Exception",
+      "prompt": "Rogue processes and leaking memory fighting for system resources. Fast square-wave arpeggios race like packets, a glitchy bass stutters, error-beep motifs become the hook. Synthwave pads give it scale. Hyperactive, digital, hostile code made audible. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "chiptune cyberpunk battle, 16-bit, F# minor, 162 BPM, fast square-wave arpeggios, glitch bass, synthwave pads, digital drums, error beep motifs, aggressive and hyperactive",
+      "model": "suno-v6",
+      "duration": 163.2,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_malware-34215279.mp3",
+      "used_by": [
+        "rogue_process",
+        "memory_leak",
+        "firewall_sentinel",
+        "data_wraith",
+        "recursive_loop"
+      ]
+    },
+    "battle_absence": {
+      "file": "assets/audio/music/battle_absence.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Nothing Fights Back",
+      "prompt": "Fighting things that are defined by what is missing. Reversed piano phrases, deep sub bass pulses and glassy harmonics, cut by sudden silences that feel like holes in the music. Irregular meter that never lets you settle. Sparse, but every hit lands hard. Alien, tense, beautiful in an empty way. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "abstract battle, deconstructed, sparse but intense, irregular meter, 130 BPM, reversed piano, deep sub bass pulses, glass harmonics, sudden silences, granular textures, tense and alien",
+      "model": "suno-v6",
+      "duration": 168.4,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-battle_void-61096405.mp3",
+      "used_by": [
+        "null_entity",
+        "forgotten_variable",
+        "empty_set",
+        "the_absence"
+      ],
+      "rekeyed_note": "Generated as battle_void; re-keyed 2026-11-30 because battle_void is the reserved void-TERRAIN key (BattleScene/SoundManager arms), not a monster theme."
+    },
+    "boss_spotlight_fighter_skeleton_knight": {
+      "file": "assets/audio/music/boss_spotlight_fighter_skeleton_knight.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Bones Remember Discipline",
+      "prompt": "Chivalric bone-knight duel. Every beat is a clock the player is beating — no wandering harmony, no fills, just steady percussion carrying tempo and brass stabs punctuating the advance/defend rhythm. Plate armor rattles between hits. Rewards patience: the music itself is a discipline check. Built to LOOP: it must arrive back at full intensity at the very end and stop there. Strictly instrumental.",
+      "style": "SNES 16-bit orchestral martial, funeral-march tempo 80 BPM, taiko + timpani, brass stabs, low choir, disciplined 4/4, minor key, no melodic drift",
+      "model": "suno-v6",
+      "duration": 104.7,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_spotlight_fighter_skeleton_knight-78989627.mp3",
+      "used_by": [
+        "fighter_skeleton_knight"
+      ],
+      "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_fighter_skeleton_knight"
+    },
+    "boss_spotlight_cleric_survive_target": {
+      "file": "assets/audio/music/boss_spotlight_cleric_survive_target.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Grace Under Ordeal",
+      "prompt": "A test of endurance framed as prayer. The bell pulse is what the player is beating — every second between chimes is a heal earned. Sustained pads and slow choir descend, then rise. No violence in the melody, only patience. The enemy's presence is felt as pressure, not aggression. Built to LOOP: it must arrive back at full intensity at the very end and stop there. Strictly instrumental.",
+      "style": "SNES 16-bit sacred choral, slow 60 BPM, sustained pad, choir, subtle bell pulse, slow melodic descent then rise, minor-to-major modal ambiguity, hymnic, contemplative",
+      "model": "suno-v6",
+      "duration": 169.16,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_spotlight_cleric_survive_target-69f9f046.mp3",
+      "used_by": [
+        "cleric_survive_target"
+      ],
+      "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_cleric_survive_target"
+    },
+    "boss_spotlight_rogue_lockward": {
+      "file": "assets/audio/music/boss_spotlight_rogue_lockward.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Ledger of Traps",
+      "prompt": "A locked ward guarding hoarded gold. Syncopated snare and off-beat plucks with SILENCES between hits telegraphing positioning windows. Muted trumpet phrases sparse and taunting. Every rest is an opportunity, every fill is a trap closing. Rewards reading the pattern. Built to LOOP: it must arrive back at full intensity at the very end and stop there. Strictly instrumental.",
+      "style": "SNES 16-bit noir-jazz cat-and-mouse, 110 BPM syncopated, pizzicato strings, muted trumpet, brushed snare, off-beat hi-hat, sparse arrangement with long silences, minor key",
+      "model": "suno-v6",
+      "duration": 175.4,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_spotlight_rogue_lockward-ed9bbd21.mp3",
+      "used_by": [
+        "rogue_lockward"
+      ],
+      "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_rogue_lockward"
+    },
+    "boss_spotlight_mage_prismatic_construct": {
+      "file": "assets/audio/music/boss_spotlight_mage_prismatic_construct.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Kaleidoscope, Turning",
+      "prompt": "A prismatic construct rotating through elemental phases. The arpeggio itself carries the fire/ice/lightning rotation, cycling color and register every 8 bars. The music tells the player which element to cast — a listening mage can read the fight. Warm bass for fire, glassy pad for ice, sizzling arp for lightning. The cycle IS the mechanic, made audible. Built to LOOP: it must arrive back at full intensity at the very end and stop there. Strictly instrumental.",
+      "style": "SNES 16-bit prismatic elemental arpeggio, 120 BPM, three-phase 8-bar cycle: fire (warm bass + brass shimmer) → ice (glassy pad + bell) → lightning (sizzling arp + snare rolls), crystalline plucks throughout, kaleidoscopic register shifts",
+      "model": "suno-v6",
+      "duration": 192.0,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_spotlight_mage_prismatic_construct-09085257.mp3",
+      "used_by": [
+        "mage_prismatic_construct"
+      ],
+      "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_mage_prismatic_construct"
+    },
+    "boss_spotlight_bard_hostile_courtier": {
+      "file": "assets/audio/music/boss_spotlight_bard_hostile_courtier.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "The Courtier Who Wouldn't Listen (Yet)",
+      "prompt": "A duet between the bard's lyre and the courtier's voice — call-and-response, two voices trading lines. The fight IS the conversation. When the courtier's vocal line drops out and only the lyre continues, THAT is the debuff landing — the listener HEARS the fight resolving. Harpsichord fills the space between exchanges. Mode shifts from proud baroque major to something warmer as the courtier begins to listen. A musical conversation, not a battle. Built to LOOP: it must arrive back at full intensity at the very end and stop there. Strictly instrumental.",
+      "style": "SNES 16-bit baroque courtly duet, 100 BPM, solo lyre + wordless vocal fragment (courtier's voice), harpsichord, minimal percussion, mode-shifting from proud major to warmer defeated minor across the track",
+      "model": "suno-v6",
+      "duration": 134.64,
+      "loop": true,
+      "generated_at": "2026-11-30",
+      "pinned": true,
+      "suno_take": "cowir-boss_spotlight_bard_hostile_courtier-55fc2fbf.mp3",
+      "used_by": [
+        "bard_hostile_courtier"
+      ],
+      "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_bard_hostile_courtier"
     }
   },
   "tier_priority": [

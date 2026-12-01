@@ -923,6 +923,196 @@
         }
       ]
     },
+    "sig_cave_rat_king_flush": {
+      "label": "Rat King: Royal Flush, his one true spell. Every drain gurgles, then a sewer geyser erupts under each hero, rains muck and leaves a splat (struktured t337u: animated better than it should be for a first boss)",
+      "impact": 0.8,
+      "windup": {
+        "kind": "gather",
+        "palette": "rot",
+        "count": 26
+      },
+      "phases": [
+        {
+          "at": 0.0,
+          "kind": "ring",
+          "origin": "caster",
+          "dur": 0.35,
+          "scale": 3.4,
+          "palette": "rot",
+          "sfx": "beat_rat_open"
+        },
+        {
+          "at": 0.0,
+          "kind": "flash",
+          "origin": "caster",
+          "dur": 0.15,
+          "size": 5.0,
+          "alpha": 0.6
+        },
+        {
+          "at": 0.0,
+          "kind": "emit",
+          "origin": "caster",
+          "count": 12,
+          "arc": 360,
+          "radius": 100,
+          "life": 0.35,
+          "size": 1.0,
+          "twist": 15,
+          "palette": "rot"
+        },
+        {
+          "at": 0.12,
+          "kind": "puff",
+          "offset": [
+            0,
+            34
+          ],
+          "count": 10,
+          "spread": [
+            46,
+            8
+          ],
+          "dur": 0.55,
+          "size": 2.0,
+          "drift": [
+            0,
+            -10
+          ],
+          "palette": "rot",
+          "sfx": "beat_flush_gurgle"
+        },
+        {
+          "at": 0.18,
+          "kind": "rise",
+          "offset": [
+            0,
+            30
+          ],
+          "dur": 0.45,
+          "count": 10,
+          "palette": "rot",
+          "ground_glow": true
+        },
+        {
+          "at": 0.18,
+          "kind": "shake",
+          "intensity": 2,
+          "dur": 0.5
+        },
+        {
+          "at": 0.5,
+          "kind": "frames",
+          "texture": "res://assets/sprites/effects/royal_flush_geyser.png",
+          "hframes": 8,
+          "dur": 0.85,
+          "fade": 0.2,
+          "scale": 1.6,
+          "offset": [
+            0,
+            40
+          ],
+          "z": 1,
+          "flip_random": true,
+          "sfx": "beat_flush_erupt"
+        },
+        {
+          "at": 0.8,
+          "kind": "flash",
+          "dur": 0.16,
+          "size": 6.0,
+          "alpha": 0.55
+        },
+        {
+          "at": 0.8,
+          "kind": "shake",
+          "intensity": 11,
+          "dur": 0.45
+        },
+        {
+          "at": 0.8,
+          "kind": "emit",
+          "count": 12,
+          "arc": 150,
+          "heading": 270,
+          "radius": 130,
+          "life": 0.45,
+          "size": 1.1,
+          "palette": "rot",
+          "depth": 1,
+          "decay": 0.6,
+          "time_decay": 0.8
+        },
+        {
+          "at": 0.82,
+          "kind": "frames",
+          "texture": "res://assets/sprites/effects/royal_flush_splat.png",
+          "hframes": 1,
+          "dur": 0.05,
+          "hold": 1.3,
+          "fade": 0.8,
+          "scale": 2.2,
+          "offset": [
+            0,
+            52
+          ],
+          "z": -2,
+          "alpha": 0.85,
+          "anchor": "center",
+          "z_absolute": true
+        },
+        {
+          "at": 0.95,
+          "kind": "spin_fling",
+          "count": 10,
+          "radius": 50,
+          "inner": 10,
+          "turns": 0.5,
+          "spin": 0.3,
+          "fling": 0.4,
+          "distance": 140,
+          "size": 0.8,
+          "palette": "rot"
+        },
+        {
+          "at": 1.1,
+          "kind": "fall",
+          "offset": [
+            0,
+            -70
+          ],
+          "dur": 1.1,
+          "count": 22,
+          "palette": "rot",
+          "ground_glow": true
+        },
+        {
+          "at": 1.3,
+          "kind": "puff",
+          "offset": [
+            0,
+            20
+          ],
+          "count": 6,
+          "spread": [
+            40,
+            10
+          ],
+          "dur": 0.9,
+          "size": 3.0,
+          "drift": [
+            0,
+            -30
+          ],
+          "palette": "rot"
+        }
+      ],
+      "tint": [
+        0.32,
+        0.5,
+        0.06
+      ]
+    },
     "sig_fire_dragon_wave": {
       "label": "Pyrroth: the inferno breaks over each member",
       "impact": 0.5,

@@ -86,15 +86,15 @@ func _build_ui() -> void:
 	add_child(panel)
 	var head := _label(HEADER_TEXT, x + 20, y + 16, w - 40, 18, HEADER_COLOR)
 	var cur_y: float = head.position.y + head.size.y + ROW_GAP
-	var blurb := _label(BLURB_TEXT, x + 20, cur_y, w - 40, 11, DIM_COLOR)
+	var blurb := _label(BLURB_TEXT, x + 20, cur_y, w - 40, 14, DIM_COLOR)
 	cur_y = blurb.position.y + blurb.size.y + SECTION_GAP
 	var lx: float = x + 24
 	var cx: float = x + 170
 	var cw: float = w - 194
 	## Each row: the control's height is the taller of its own minimum and its scaled label, and
 	## the next row starts below whichever won. A fixed 40px pitch is what collided at 200%.
-	var row_h: float = maxf(float(TextScale.scaled(13)) + LINE_PAD, CONTROL_MIN_H)
-	var en_lbl := _label("Enabled", lx, cur_y, 140, 13, Color.WHITE)
+	var row_h: float = maxf(float(TextScale.scaled(14)) + LINE_PAD, CONTROL_MIN_H)
+	var en_lbl := _label("Enabled", lx, cur_y, 140, 14, Color.WHITE)
 	_enabled_toggle = CheckButton.new()
 	_enabled_toggle.position = Vector2(cx, cur_y - 4)
 	add_child(_enabled_toggle)
@@ -104,17 +104,17 @@ func _build_ui() -> void:
 	## sides' floors by construction. (NOT a content-vs-metric gap — that explanation was
 	## retracted: for single-line text the clamped height equals the font metric exactly.)
 	cur_y += maxf(row_h, en_lbl.size.y) + ROW_GAP
-	var url_lbl := _label("Server URL", lx, cur_y, 140, 13, Color.WHITE)
+	var url_lbl := _label("Server URL", lx, cur_y, 140, 14, Color.WHITE)
 	_url_field = LineEdit.new()
 	_url_field.placeholder_text = "http://127.0.0.1:8004"
-	_url_field.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	_url_field.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_url_field.position = Vector2(cx, cur_y - 4)
 	_url_field.size = Vector2(cw, row_h)
 	add_child(_url_field)
 	cur_y += maxf(row_h, url_lbl.size.y) + ROW_GAP
-	var spk_lbl := _label("Speaker", lx, cur_y, 140, 13, Color.WHITE)
+	var spk_lbl := _label("Speaker", lx, cur_y, 140, 14, Color.WHITE)
 	_speaker_picker = OptionButton.new()
-	_speaker_picker.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	_speaker_picker.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_speaker_picker.position = Vector2(cx, cur_y - 4)
 	_speaker_picker.size = Vector2(cw, row_h)
 	var speakers: Array[String] = VoiceService.cast_speakers() if VoiceService != null else ([] as Array[String])
@@ -129,7 +129,7 @@ func _build_ui() -> void:
 	## at 12pt and two at 24pt, so a scaled notice ran into Test Voice.
 	var bw: float = _button_w()
 	var buttons_y: float = y + h - _button_h() - 20
-	_status_label = _label("", lx, cur_y, w - 48, 12, DIM_COLOR)
+	_status_label = _label("", lx, cur_y, w - 48, 14, DIM_COLOR)
 	_status_label.size.y = maxf(_status_label.size.y, buttons_y - cur_y - ROW_GAP)
 	## Right-aligned from the panel edge: the old x+w-360 / x+w-184 left 16px between two 160px
 	## buttons, which a scaled caption closes.
@@ -159,16 +159,16 @@ func _build_ui() -> void:
 func _content_height(w: float) -> float:
 	var f: Font = get_theme_font("font")
 	var head_h: float = float(TextScale.scaled(18)) + LINE_PAD
-	var blurb_h: float = float(TextScale.scaled(11)) + LINE_PAD
-	var status_h: float = float(TextScale.scaled(12)) + LINE_PAD
+	var blurb_h: float = float(TextScale.scaled(14)) + LINE_PAD
+	var status_h: float = float(TextScale.scaled(14)) + LINE_PAD
 	if f != null:
 		head_h = f.get_multiline_string_size(HEADER_TEXT, HORIZONTAL_ALIGNMENT_LEFT, w - 40,
 				TextScale.scaled(18)).y + LINE_PAD
 		blurb_h = f.get_multiline_string_size(BLURB_TEXT, HORIZONTAL_ALIGNMENT_LEFT, w - 40,
-				TextScale.scaled(11)).y + LINE_PAD
+				TextScale.scaled(14)).y + LINE_PAD
 		status_h = f.get_multiline_string_size(LONGEST_STATUS, HORIZONTAL_ALIGNMENT_LEFT, w - 48,
-				TextScale.scaled(12)).y + LINE_PAD
-	var row_h: float = maxf(float(TextScale.scaled(13)) + LINE_PAD, CONTROL_MIN_H)
+				TextScale.scaled(14)).y + LINE_PAD
+	var row_h: float = maxf(float(TextScale.scaled(14)) + LINE_PAD, CONTROL_MIN_H)
 	return 16.0 + head_h + ROW_GAP + blurb_h + SECTION_GAP \
 			+ 3.0 * (row_h + ROW_GAP) + SECTION_GAP \
 			+ status_h + ROW_GAP + _button_h() + 20.0 + 16.0

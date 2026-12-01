@@ -31,11 +31,11 @@ const REJECTED_COLOR := Color(0.95, 0.45, 0.40)
 
 ## Authored font sizes. Every one goes through TextScale so Settings -> Text Size reaches this panel.
 const HEADER_FONT := 18
-const NOTE_FONT := 11
-const MODIFIERS_FONT := 12
-const LIST_FONT := 13
-const EMPTY_FONT := 13
-const HINT_FONT := 12
+const NOTE_FONT := 14
+const MODIFIERS_FONT := 14
+const LIST_FONT := 14
+const EMPTY_FONT := 14
+const HINT_FONT := 14
 const EMPTY_TEXT := "No applied history yet. Defeat a boss or wipe a few times (with auto-rebalance ON) to start seeing entries here."
 const RESET_COLOR := Color(0.55, 0.75, 0.95)
 

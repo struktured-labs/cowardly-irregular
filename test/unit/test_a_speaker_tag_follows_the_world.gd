@@ -83,7 +83,10 @@ func test_the_voice_keeps_the_authored_speaker() -> void:
 func test_a_voiced_line_resolves_by_the_authored_speaker() -> void:
 	var src := FileAccess.get_file_as_string(DIALOGUE)
 	var show := src.find("func _show_current_line")
-	var i := src.find("play_voiced_line(", show)
+	## The panel reaches play_voiced_line through play_dialogue_box_line (the Voiced Dialogue gate, lane/voiced-hero-dialogue).
+	var i := src.find("play_dialogue_box_line(", show)
+	if i == -1:
+		i = src.find("play_voiced_line(", show)
 	assert_gt(i, -1, "CONTROL: the line renderer plays voiced lines")
 	var call_line := src.substr(i, src.find("\n", i) - i)
 	assert_true(call_line.contains('entry.get("speaker"'), "a voiced line is found by its authored speaker: %s" % call_line)

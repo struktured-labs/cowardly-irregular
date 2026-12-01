@@ -121,14 +121,25 @@ func _build_panel() -> void:
 		InputProfileManager.hint_for_action("ui_cancel"),
 	]
 	_hint_label.position = Vector2(k(20), _ph - k(32))
-	_hint_label.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	_hint_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_hint_label.add_theme_color_override("font_color", Color(0.6, 0.7, 0.85))
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# Cowir Pixel draws this hint wider than the 480px band; wrap it instead of letting
+	# the unwrapped minimum clamp the size past the panel.
+	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint_label.clip_text = false
 	_hint_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	var hint_w: float = _pw - k(40)
+	_hint_label.custom_minimum_size = Vector2(hint_w, 0)
+	_hint_label.size = Vector2(hint_w, k(24))
 	panel.add_child(_hint_label)
-	# Size once IN the tree: detached, the 13px override is not in the theme cache, so the minimum is still the 16px width (544) and the size clamps to it.
-	_hint_label.size = Vector2(_pw - k(40), k(24))
+	var hf: Font = UiFont.display()
+	if hf != null:
+		var hh: float = hf.get_multiline_string_size(
+			_hint_label.text, HORIZONTAL_ALIGNMENT_CENTER, hint_w, TextScale.scaled(14)).y
+		_hint_label.size = Vector2(hint_w, maxf(k(24), hh))
+		if _hint_label.size.y > k(24):
+			_hint_label.position.y = _ph - _hint_label.size.y - k(8)
 
 
 func _populate() -> void:

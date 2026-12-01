@@ -102,6 +102,7 @@ const NUMERIC_BOUNDS := {
 	"ap": [-4, 4],                 # Combatant.gd clamps current_ap to this, debt included
 	"volatility_band": [0, 3],     # Stable / Shifting / Unstable / Fractured
 	"ally_count": [0, 5],          # _get_allies_for = alive party INCLUDING self, cap 5
+	"ally_fallen": [0, 5],         # dead allies; 0..party size, same cap as ally_count
 	"enemy_signature_in": [1, 9],  # BossCadence.turns_to_release: 1 = the boss's next turn; the top is every + charge_turns + 1
 }
 
@@ -369,7 +370,7 @@ func _build_ui() -> void:
 	# Autobattle status
 	_status_label = Label.new()
 	_status_label.position = Vector2(size.x - 120, 28)
-	_status_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	_status_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	add_child(_status_label)
 	_update_status_label()
 
@@ -408,7 +409,7 @@ func _build_ui() -> void:
 		InputProfileManager.hint_for_action("battle_defer"),
 	]
 	help_label1.position = Vector2(16, size.y - 44)
-	help_label1.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	help_label1.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	help_label1.add_theme_color_override("font_color", style.text.darkened(0.2))
 	add_child(help_label1)
 
@@ -421,7 +422,7 @@ func _build_ui() -> void:
 		_pad_only_token("ui_menu", "Save"),
 	]
 	help_label2.position = Vector2(16, size.y - 28)
-	help_label2.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	help_label2.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	help_label2.add_theme_color_override("font_color", style.text.darkened(0.2))
 	add_child(help_label2)
 	_lay_out_legend(legend_bg, help_label1, help_label2)
@@ -431,7 +432,7 @@ func _build_ui() -> void:
 	_flash_label = Label.new()
 	_flash_label.position = Vector2(16, size.y - 66)
 	_flash_label.size = Vector2(size.x - 32, 18)
-	_flash_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	_flash_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_flash_label.add_theme_color_override("font_color", Color.LIME)
 	_flash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	## Wraps, never shrinks: an import names the player's FILE, and at Text Size 2.0 the face's 3x step
@@ -459,7 +460,7 @@ func _build_profile_panel() -> void:
 	_profile_label = Label.new()
 	_profile_label.text = "◀ %d/%d: %s ▶" % [profile_idx + 1, profiles.size(), profile_name]
 	_profile_label.position = Vector2(size.x - 175, 6)
-	_profile_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	_profile_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_profile_label.add_theme_color_override("font_color", Color.YELLOW)
 	add_child(_profile_label)
 	_place_profile_pill()
@@ -534,7 +535,7 @@ func _build_stats_panel() -> void:
 	var job_label = Label.new()
 	job_label.text = _get_job_name()
 	job_label.position = Vector2(48, 4)
-	job_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	job_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	job_label.add_theme_color_override("font_color", style.text.darkened(0.2))
 	_stats_panel.add_child(job_label)
 
@@ -542,14 +543,14 @@ func _build_stats_panel() -> void:
 	var name_label = Label.new()
 	name_label.text = character_name
 	name_label.position = Vector2(48, 18)
-	name_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", style.text)
 	_stats_panel.add_child(name_label)
 
 	# Stats (if combatant available)
 	if combatant:
 		var stats_y = 50
-		var stat_size = TextScale.scaled(11)
+		var stat_size = TextScale.scaled(14)
 
 		var hp_label = Label.new()
 		hp_label.text = "HP: %d/%d" % [combatant.current_hp, combatant.max_hp]
@@ -828,7 +829,7 @@ func _create_condition_cell(row_idx: int, cond_idx: int, condition: Dictionary) 
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.text = _format_condition(condition)
 	label.position = Vector2(6, 4)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", style.text)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -876,7 +877,7 @@ func _create_action_cell(row_idx: int, act_idx: int, action: Dictionary, count: 
 		label.text = action_text
 	var box := _action_text_box(action)
 	label.position = Vector2(box.x, 2)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", style.text)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -890,7 +891,7 @@ func _create_action_cell(row_idx: int, act_idx: int, action: Dictionary, count: 
 		var badge = Label.new()
 		badge.text = "↻"
 		badge.position = Vector2(CELL_WIDTH - 16, 2)
-		badge.add_theme_font_size_override("font_size", TextScale.scaled(12))
+		badge.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		badge.add_theme_color_override("font_color", style.get("highlight_text", Color.YELLOW))
 		cell.add_child(badge)
 
@@ -930,7 +931,7 @@ func _create_collapsed_action_cell(row_idx: int, first_action: Dictionary, total
 	label.text = "%s... ×%d" % [type_text, total_count]
 	var box := _action_text_box(first_action)
 	label.position = Vector2(box.x, 4)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", style.text)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -943,7 +944,7 @@ func _create_collapsed_action_cell(row_idx: int, first_action: Dictionary, total
 	var badge = Label.new()
 	badge.text = "⊞"  # Stack symbol
 	badge.position = Vector2(CELL_WIDTH - 16, 2)
-	badge.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	badge.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	badge.add_theme_color_override("font_color", style.get("highlight_text", Color.YELLOW))
 	cell.add_child(badge)
 
@@ -974,7 +975,7 @@ func _settle_tail_label(cell: Control) -> void:
 
 func _create_empty_action_hint(row_idx: int, act_idx: int) -> Control:
 	"""Create an empty action slot hint"""
-	var w: float = _tail_w("+ACTION", TextScale.scaled(11), CELL_WIDTH / 2)
+	var w: float = _tail_w("+ACTION", TextScale.scaled(14), CELL_WIDTH / 2)
 	var cell = Control.new()
 	cell.custom_minimum_size = Vector2(w, _cell_h())
 	cell.set_meta("cell_type", "empty_action")
@@ -997,7 +998,7 @@ func _create_empty_action_hint(row_idx: int, act_idx: int) -> Control:
 	## thing added is correct under both readings, so the ambiguity does not need resolving.
 	label.text = "+ACTION"
 	label.position = Vector2(4, 4)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.size = Vector2(w - 8, _cell_h() - 8)  # after the font size: a size set first is grown to the default font's minimum and never shrinks back
 	label.add_theme_color_override("font_color", style.get("text", Color.WHITE).darkened(0.4))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1014,7 +1015,7 @@ func _create_empty_action_hint(row_idx: int, act_idx: int) -> Control:
 
 func _create_row_insert_hint(row_idx: int) -> Control:
 	"""Create a row insert button [++] at end of row"""
-	var w: float = _tail_w("[++]", TextScale.scaled(10), 40.0)
+	var w: float = _tail_w("[++]", TextScale.scaled(14), 40.0)
 	var cell = Control.new()
 	cell.custom_minimum_size = Vector2(w, _cell_h())
 	cell.set_meta("cell_type", "row_insert")
@@ -1032,7 +1033,7 @@ func _create_row_insert_hint(row_idx: int) -> Control:
 	var label = Label.new()
 	label.text = "[++]"
 	label.position = Vector2(2, 4)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.size = Vector2(w - 4, _cell_h() - 8)  # after the font size: a size set first is grown to the default font's minimum and never shrinks back
 	label.add_theme_color_override("font_color", Color(0.5, 0.7, 0.5))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1050,7 +1051,7 @@ func _create_row_insert_hint(row_idx: int) -> Control:
 func _create_row_toggle_cell(row_idx: int, is_enabled: bool) -> Control:
 	"""Create a selectable toggle cell [ON]/[OFF] for enabling/disabling the row"""
 	## Sized for "[OFF]", the longer state, so a row does not change width when toggled.
-	var w: float = _tail_w("[OFF]", TextScale.scaled(12), 50.0)
+	var w: float = _tail_w("[OFF]", TextScale.scaled(14), 50.0)
 	var cell = Control.new()
 	cell.custom_minimum_size = Vector2(w, _cell_h())
 	cell.set_meta("cell_type", "row_toggle")
@@ -1096,7 +1097,7 @@ func _create_row_toggle_cell(row_idx: int, is_enabled: bool) -> Control:
 	var label = Label.new()
 	label.text = "[ON]" if is_enabled else "[OFF]"
 	label.position = Vector2(4, 8)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.size = Vector2(w - 8, _cell_h() - 16)  # after the font size: a size set first is grown to the default font's minimum and never shrinks back
 	label.add_theme_color_override("font_color", Color.LIME if is_enabled else Color(1.0, 0.4, 0.4))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1113,7 +1114,7 @@ func _create_row_toggle_cell(row_idx: int, is_enabled: bool) -> Control:
 
 func _create_empty_condition_hint(row_idx: int, cond_idx: int) -> Control:
 	"""Create an empty AND condition slot hint"""
-	var w: float = _tail_w("+AND", TextScale.scaled(9), CELL_WIDTH / 2)
+	var w: float = _tail_w("+AND", TextScale.scaled(14), CELL_WIDTH / 2)
 	var cell = Control.new()
 	cell.custom_minimum_size = Vector2(w, _cell_h())
 	cell.set_meta("cell_type", "empty_condition")
@@ -1131,7 +1132,7 @@ func _create_empty_condition_hint(row_idx: int, cond_idx: int) -> Control:
 	var label = Label.new()
 	label.text = "+AND"
 	label.position = Vector2(2, 4)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(9))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.size = Vector2(w - 4, _cell_h() - 8)  # after the font size: a size set first is grown to the default font's minimum and never shrinks back
 	label.add_theme_color_override("font_color", style.get("text", Color.WHITE).darkened(0.4))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1194,7 +1195,7 @@ func _create_and_connector() -> Control:
 	var label = Label.new()
 	label.text = "AND"
 	label.position = Vector2(6, 10)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", style.get("text", CONNECTOR_COLOR))
 	container.add_child(label)
 	return container
@@ -1230,7 +1231,7 @@ func _draw_or_connector(y_pos: float) -> void:
 	var label = Label.new()
 	label.text = "OR"
 	label.position = Vector2(8, y_pos - 8)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", Color.ORANGE)
 	_grid_container.add_child(label)
 
@@ -1303,6 +1304,8 @@ func _format_condition(condition: Dictionary) -> String:
 			return "Setup Done"
 		"ally_dead":
 			return "ALLY DOWN"
+		"ally_fallen":
+			return "Fallen %s %d" % [op, value]
 		"is_night":
 			return "IS NIGHT"
 		"weather":
@@ -1354,6 +1357,10 @@ func _short_target(target: String) -> String:
 			return "Low HP Ally"
 		"all_allies":
 			return "All Allies"
+		"single_ally":
+			return "One Ally"
+		"dead_ally":
+			return "Fallen Ally"
 		"self":
 			return "Self"
 		_:
@@ -1396,7 +1403,7 @@ func _action_text_box(action: Dictionary) -> Vector2:
 func _cell_h() -> int:
 	if _cell_h_cache > 0:
 		return _cell_h_cache
-	var px: int = TextScale.scaled(11)
+	var px: int = TextScale.scaled(14)
 	var fnt: Font = get_theme_font("font", "Label")
 	var inner: float = float(CELL_WIDTH - 12)
 	var tallest: float = 0.0
@@ -1425,7 +1432,7 @@ func _row_stride() -> int:
 ## the right edge at "RClic"). At 1.0 they sit exactly where they always did (y - 44 and y - 28 in a 48 px strip);
 ## when wrapped lines need more room, the whole strip grows UP, and the grid view and the flash line follow _legend_h.
 func _lay_out_legend(bg: ColorRect, l1: Label, l2: Label) -> void:
-	var w: float = maxf(100.0, size.x - 32.0)
+	var w: float = maxf(100.0, size.x - 16.0)
 	var hs: Array[float] = []
 	for l in [l1, l2]:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2434,6 +2441,11 @@ func _apply_condition_type(new_type: String) -> void:
 	elif new_type == "setup_complete":
 		cond.erase("op")
 		cond.erase("value")
+	elif new_type == "ally_fallen":
+		if not cond.has("op"):
+			cond["op"] = ">="
+		if not cond.has("value"):
+			cond["value"] = 1
 	elif new_type == "ap":
 		## AP runs -4..+4, not 0-100. The generic `< 50` below is permanently true here.
 		if not cond.has("op"):
@@ -2953,11 +2965,11 @@ func _build_option_picker() -> void:
 	backdrop.color = Color(0.0, 0.0, 0.0, 0.7)
 	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_option_picker.add_child(backdrop)
-	## Every measure scales with Text Size (100% is the authored 360 wide, rows 22 apart): at 200% the 22 px rows overlapped.
+	## Every measure scales with Text Size. Rows are 28 px at 100% so the 2x body face (24 px) fits.
 	var k: float = float(TextScale.scaled(100)) / 100.0
-	var step: float = 22.0 * k
+	var step: float = 28.0 * k
 	var panel_w := minf(360.0 * k, size.x - 40.0)
-	var panel_h := minf((80.0 + options.size() * 24.0) * k, size.y - 80.0)
+	var panel_h := minf(80.0 * k + options.size() * step, size.y - 80.0)
 	var panel := ColorRect.new()
 	panel.color = style.bg
 	panel.position = Vector2((size.x - panel_w) / 2.0, (size.y - panel_h) / 2.0)
@@ -2968,7 +2980,7 @@ func _build_option_picker() -> void:
 	var title := Label.new()
 	title.text = title_text
 	title.position = panel.position + Vector2(12, 8)
-	title.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", style.get("highlight_text", Color.YELLOW))
 	_option_picker.add_child(title)
 	var list_y := panel.position.y + 34.0 * k
@@ -2990,7 +3002,7 @@ func _build_option_picker() -> void:
 		row.position = Vector2(panel.position.x + 12, list_y)
 		row.size = Vector2(panel_w - 24, step - 2.0)
 		row.set_meta("option_row", i)
-		row.add_theme_font_size_override("font_size", TextScale.scaled(11))
+		row.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		row.add_theme_color_override("font_color", style.get("highlight_text", Color.YELLOW) if is_sel else style.text)
 		row.clip_text = true
 		_option_picker.add_child(row)
@@ -2999,7 +3011,7 @@ func _build_option_picker() -> void:
 	## A/B are Nintendo names; on a DualSense Confirm is ✕ and Cancel is ○, and on Xbox they swap.
 	help.text = "\u2191\u2193/D-pad:Select   %s:Confirm   %s:Cancel" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
 	help.position = Vector2(panel.position.x + 12, panel.position.y + panel_h - 22.0 * k)
-	help.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	help.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	help.add_theme_color_override("font_color", style.text.darkened(0.2))
 	_option_picker.add_child(help)
 
@@ -3120,6 +3132,16 @@ func _commit_option_choice(kind: String, chosen_id: String, ctx: Dictionary) -> 
 				_apply_condition_type(chosen_id)
 				if chosen_id == "item_count":
 					_open_condition_item_picker()
+				else:
+					_open_condition_followup_ring(chosen_id)
+		"condition_status":
+			_apply_condition_status(chosen_id)
+		"condition_percent":
+			_apply_condition_numeric(chosen_id)
+		"condition_fallen":
+			_apply_condition_numeric(chosen_id)
+		"condition_ap":
+			_apply_condition_numeric(chosen_id)
 		"condition_item_id":
 			_apply_condition_item(chosen_id)
 		"action_type":
@@ -3130,6 +3152,85 @@ func _commit_option_choice(kind: String, chosen_id: String, ctx: Dictionary) -> 
 			_apply_item_id(chosen_id, ctx)
 		"target_type":
 			_apply_target_type(chosen_id, ctx)
+
+
+## Values the ring offers after a type is picked, so "HP below 25%" or "poison" is one more aim, not a dial hunt.
+const HP_PERCENT_RING := [25, 50, 75]
+const FALLEN_COUNT_RING := [1, 2, 3]
+const AP_VALUE_RING := [1, 2, 3, 4]
+const HP_PERCENT_FOLLOWUP := ["hp_percent", "mp_percent", "enemy_hp_percent", "ally_hp_percent", "ally_mp_percent"]
+const STATUS_FOLLOWUP := ["has_status", "not_has_status", "ally_has_status", "enemy_has_status", "not_enemy_has_status"]
+
+
+func _open_condition_followup_ring(type_id: String) -> void:
+	var spec: Dictionary = _condition_followup_spec(type_id)
+	if spec.is_empty() or (spec.get("options", []) as Array).is_empty():
+		return
+	_open_radial_picker(spec)
+
+
+func _condition_followup_spec(type_id: String) -> Dictionary:
+	var conditions: Array = rules[cursor_row].get("conditions", []) if cursor_row >= 0 and cursor_row < rules.size() else []
+	if cursor_col < 0 or cursor_col >= conditions.size() or not (conditions[cursor_col] is Dictionary):
+		return {}
+	var cond: Dictionary = conditions[cursor_col]
+	if type_id in STATUS_FOLLOWUP:
+		var statuses: Array = payload_vocabulary("status")
+		var options: Array = []
+		var selected := 0
+		var current := Combatant.resolve_status_alias(str(cond.get("status", "")))
+		for i in statuses.size():
+			var sid := str(statuses[i])
+			options.append({"id": sid, "label": StatusNames.display(sid)})
+			if sid == current:
+				selected = i
+		return {"title": "Status", "kind": "condition_status", "selected": selected, "options": options}
+	var values: Array = []
+	var title := ""
+	var kind := ""
+	var suffix := ""
+	if type_id in HP_PERCENT_FOLLOWUP:
+		values = HP_PERCENT_RING
+		title = "Threshold"
+		kind = "condition_percent"
+		suffix = "%"
+	elif type_id == "ally_fallen":
+		values = FALLEN_COUNT_RING
+		title = "Fallen"
+		kind = "condition_fallen"
+	elif type_id == "ap":
+		values = AP_VALUE_RING
+		title = "AP"
+		kind = "condition_ap"
+	else:
+		return {}
+	var options: Array = []
+	var selected := 0
+	var current_v := int(cond.get("value", values[0])) if (cond.get("value", 0) is int or cond.get("value", 0) is float) else int(values[0])
+	for i in values.size():
+		var v: int = int(values[i])
+		options.append({"id": str(v), "label": "%s%s" % [v, suffix]})
+		if v == current_v:
+			selected = i
+	return {"title": title, "kind": kind, "selected": selected, "options": options}
+
+
+func _apply_condition_status(status_id: String) -> void:
+	var conditions: Array = rules[cursor_row].get("conditions", []) if cursor_row >= 0 and cursor_row < rules.size() else []
+	if cursor_col < 0 or cursor_col >= conditions.size() or not (conditions[cursor_col] is Dictionary):
+		return
+	conditions[cursor_col]["status"] = status_id
+	_refresh_grid()
+
+
+func _apply_condition_numeric(chosen_id: String) -> void:
+	if not chosen_id.is_valid_int():
+		return
+	var conditions: Array = rules[cursor_row].get("conditions", []) if cursor_row >= 0 and cursor_row < rules.size() else []
+	if cursor_col < 0 or cursor_col >= conditions.size() or not (conditions[cursor_col] is Dictionary):
+		return
+	conditions[cursor_col]["value"] = int(chosen_id)
+	_refresh_grid()
 
 
 ## "Has Item" asks WHICH item as soon as it is chosen: its dial is the count, so the item had no control and stayed the seed (potion).
@@ -3598,7 +3699,7 @@ func _build_simulate_panel(lines: Array[String]) -> Control:
 	var hint := Label.new()
 	hint.name = "SimulateHint"
 	hint.text = "Rules are first-match-wins, top to bottom. Any key closes."
-	hint.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", Color(0.6, 0.6, 0.65))
 	box.add_child(hint)
 	for l in box.get_children():
@@ -3651,7 +3752,7 @@ const _BATTLEFIELD_CONDITIONS: Array[String] = [
 	"enemy_count", "enemy_has_status", "not_enemy_has_status", "enemy_weak_to", "enemy_resists", "enemy_hp_percent",
 	"enemy_charging", "enemy_signature_in",
 	"ally_count", "ally_has_status", "ally_hp_percent", "ally_mp_percent",
-	"ally_dead",
+	"ally_dead", "ally_fallen",
 ]
 
 ## BattleManager state that is STALE outside a fight, rather than absent. `turn` reads
@@ -3936,7 +4037,7 @@ func _build_share_picker(files: Array) -> void:
 	var panel_w := minf(460.0 * k, size.x - 40.0)
 	var head: float = 34.0 * k
 	var foot: float = 46.0 * k
-	var step: float = 26.0 * k
+	var step: float = 32.0 * k
 	var panel_h := minf(head + foot + files.size() * step, size.y - 80.0)
 	var visible: int = maxi(1, floori((panel_h - head - foot) / step))
 	var offset: int = MenuScroll.window_offset(selected, visible, files.size(), int(_share_picker.get_meta("offset", 0)))
@@ -3954,7 +4055,7 @@ func _build_share_picker(files: Array) -> void:
 	if files.size() > visible:
 		title.text += "   (%d/%d)" % [selected + 1, files.size()]
 	title.position = panel.position + Vector2(12, 8)
-	title.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", style.get("highlight_text", Color.YELLOW))
 	_share_picker.add_child(title)
 
@@ -3974,7 +4075,7 @@ func _build_share_picker(files: Array) -> void:
 		row.position = Vector2(panel.position.x + 12, list_y)
 		row.size = Vector2(panel_w - 24, step - 4.0)
 		row.set_meta("share_row", i)
-		row.add_theme_font_size_override("font_size", TextScale.scaled(11))
+		row.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		row.add_theme_color_override("font_color", style.get("highlight_text", Color.YELLOW) if is_sel else style.text)
 		row.clip_text = true
 		_share_picker.add_child(row)
@@ -3994,7 +4095,7 @@ func _build_share_picker(files: Array) -> void:
 	var help := Label.new()
 	help.text = "\u2191\u2193/D-pad:Select   %s:Import   %s:Cancel" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
 	help.position = Vector2(panel.position.x + 12, panel.position.y + panel_h - 22.0 * k)
-	help.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	help.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	help.add_theme_color_override("font_color", style.text.darkened(0.2))
 	_share_picker.add_child(help)
 

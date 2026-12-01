@@ -635,8 +635,13 @@ func _build_ui() -> void:
 ## At 100% and 80% every slot is the authored number exactly, so the default panel does not move.
 func _box_metrics() -> Dictionary:
 	var speaker_px := _scaled_font_size(18)
+<<<<<<< HEAD
 	var body_px := _scaled_font_size(BODY_FONT)
 	var hint_px := _scaled_font_size(12)
+=======
+	var body_px := _scaled_font_size(16)
+	var hint_px := _scaled_font_size(14)
+>>>>>>> origin/main
 	var font: Font = UiFont.display()  # the speaker and hint are Labels
 	var body_font: Font = UiFont.body()  # the body is a RichTextLabel, which draws the reading face
 	var speaker_h := 26.0
@@ -653,7 +658,7 @@ func _box_metrics() -> Dictionary:
 	var text_h := float(BOX_HEIGHT - TILE_SIZE * 4 - 30)
 	var box_h := float(BOX_HEIGHT)
 	var hint_y := box_h - 20.0
-	if speaker_px > 18 or body_px > 16 or hint_px > 12:
+	if speaker_px > 18 or body_px > 16 or hint_px > 14:
 		var hint_block: float = hint_h + 6.0
 		text_y = float(TILE_SIZE * 2 - 8) + speaker_h + 4.0
 		## ⛔ THE RATIO IS SQUARED, AND PROPORTIONAL GROWTH WAS NOT ENOUGH. Measured: growing the
@@ -758,7 +763,7 @@ func _create_dialogue_visuals(theme: Dictionary) -> void:
 	_advance_hint.text = advance_hint_text()
 	_advance_hint.position = Vector2(box_width - 140, float(m["hint_y"]))
 	# Tick 222: scale.
-	_advance_hint.add_theme_font_size_override("font_size", _scaled_font_size(12))
+	_advance_hint.add_theme_font_size_override("font_size", _scaled_font_size(14))
 	_advance_hint.add_theme_color_override("font_color", theme["text"].darkened(0.4))
 	_advance_hint.visible = false
 	_dialogue_box.add_child(_advance_hint)
@@ -894,10 +899,10 @@ func open_backlog() -> void:
 	## margin left for a font whose metrics differ by a pixel.
 	var hint_h: float = 24.0
 	if title_font != null:
-		hint_h = maxf(24.0, float(title_font.get_height(_scaled_font_size(12))))
+		hint_h = maxf(24.0, float(title_font.get_height(_scaled_font_size(14))))
 	hint.position = Vector2(20, float(BACKLOG_PANEL_H) - hint_h - 10.0)
 	hint.size = Vector2(BACKLOG_PANEL_W - 40, hint_h)
-	hint.add_theme_font_size_override("font_size", _scaled_font_size(12))
+	hint.add_theme_font_size_override("font_size", _scaled_font_size(14))
 	hint.add_theme_color_override("font_color", Color(0.65, 0.65, 0.75))
 	panel.add_child(hint)
 
@@ -1116,8 +1121,7 @@ func _show_current_line() -> void:
 	# A recorded line speaks instead of blipping; the previous line's recording stops either way.
 	_line_voice_sec = 0.0
 	if SoundManager:
-		SoundManager.stop_voiced_line(self)
-		_line_voice_sec = SoundManager.play_voiced_line(str(entry.get("speaker", "")), str(entry.get("text", "")), self)
+		_line_voice_sec = SoundManager.play_dialogue_box_line(str(entry.get("speaker", "")), str(entry.get("text", "")), self)
 
 	# Hide portrait frame for narrator (no-portrait mode)
 	var hide_portrait = entry.get("hide_portrait", false)

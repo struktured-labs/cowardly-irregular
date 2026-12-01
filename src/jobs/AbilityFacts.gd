@@ -24,6 +24,7 @@ const NON_FACT := {
 	"animation": "presentation", "vfx": "presentation", "family": "an icon family, not a mechanic",
 	"tier": "an icon tier, not a mechanic", "cost": "a SHOP price, not a cost to cast (controller 23224)",
 	"summon_message": "the flavour line printed when it summons", "threat_class": "an AI targeting hint, not something the player reads",
+	"bark": "the shout printed in the battle log, not a number the player weighs",
 	"bp_cost": "the BP bank is unbuilt, so the game charges nothing (BattleManager default_stance)",
 	"bp_gain": "the BP bank is unbuilt, so the game grants nothing (BattleManager default_stance)",
 	"counter_verb": "the battle log's verb for a counter, not a number the player weighs",
@@ -93,10 +94,19 @@ static func rows(ability_id: String, caster = null) -> Array:
 		out.append(_row(null, "Steals", "an item" if bool(a["steals"]) else "nothing", ["steals"]))
 	if a.has("summon_id") or a.has("summon_count") or a.has("summon_duration"):
 		out.append(_row(null, "Summons", _summon_text(a), ["summon_id", "summon_count", "summon_duration"]))
+	if a.has("covers_caster") and bool(a["covers_caster"]):
+		out.append(_row(null, "Cover", "hides the caster while the summons last", ["covers_caster"]))
+	if a.has("max_uses_per_battle"):
+		out.append(_row(null, "Uses", "%d per fight" % int(a["max_uses_per_battle"]), ["max_uses_per_battle"]))
+	if a.has("cooldown_rounds_after_clear"):
+		out.append(_row(null, "After the wall falls", "%d-round cooldown" % int(a["cooldown_rounds_after_clear"]), ["cooldown_rounds_after_clear"]))
 	if a.has("countdown"):
 		out.append(_row(null, "Countdown", "%d turns" % int(a["countdown"]), ["countdown"]))
 	if a.has("condition") or a.has("threshold"):
 		out.append(_row(null, "When", _condition_text(a), ["condition", "threshold"]))
+	if a.get("boss_ultimate") is Dictionary:
+		var u: Dictionary = a["boss_ultimate"]
+		out.append(_row(null, "When", "below %d%% HP, after a charge turn, %d per fight" % [_pct(u.get("hp_below", 0.5)), int(u.get("max_uses_per_battle", 2))], ["boss_ultimate"]))
 	if a.has("multiplier"):
 		out.append(_row(null, "Multiplies", "×%s" % _num(float(a["multiplier"])), ["multiplier"]))
 	if a.has("max_multiplier"):

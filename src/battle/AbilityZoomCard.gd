@@ -5,10 +5,10 @@ class_name AbilityZoomCard
 ## description FILLS its box (AbilityZoom.fit_px, so a one-liner is huge), and AbilityFacts' rows say what the move does.
 ## Built by Win98Menu while its ability list is zoomed; Up/Down re-fill it, Back or the zoom button frees it.
 
-const CARD_FRAC := Vector2(0.6, 0.66)
+const CARD_FRAC := Vector2(0.62, 0.88)
 const DIM_ALPHA := 0.55
 const PAD := 20.0
-const DESC_FRAC := 0.42
+const DESC_FRAC := 0.62
 const ROW_GAP := 14.0
 
 var _style: Dictionary = {}
@@ -72,7 +72,7 @@ func _backing() -> StyleBoxFlat:
 
 ## The unzoomed description's px, the floor the zoom must clear: the same TextScale the list's tooltip uses.
 static func unzoomed_px() -> int:
-	return TextScale.scaled(13)
+	return TextScale.scaled(14)
 
 
 func description_label() -> Label:
@@ -81,6 +81,10 @@ func description_label() -> Label:
 
 func description_box() -> Vector2:
 	return _desc_box
+
+
+func card_panel() -> Panel:
+	return _panel
 
 
 func row_labels() -> Array:
@@ -113,15 +117,15 @@ func show_for(ability_id: String, description: String, caster) -> void:
 	_desc_box = Vector2(floorf(inner.x), floorf((inner.y - head_h) * DESC_FRAC))
 	_desc.text = description
 	_desc.position = Vector2(PAD, PAD + head_h)
-	_desc.size = Vector2(_desc_box.x, 0)
+	_desc.size = _desc_box
 	_desc.add_theme_font_size_override("font_size", AbilityZoom.fit_px(font, description, _desc_box))
 	# The facts below, as large as the rows' own box lets them be.
 	_lay_rows(AbilityFacts.rows(ability_id, caster), Rect2(PAD, PAD + head_h + _desc_box.y + ROW_GAP,
 		inner.x, inner.y - head_h - _desc_box.y - ROW_GAP - 24.0), font)
 	_back.text = "%s: Back" % AbilityZoom.hint()
-	_back.add_theme_font_size_override("font_size", TextScale.scaled(13))
-	_back.position = Vector2(card.x - PAD - font.get_string_size(_back.text, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(13)).x,
-		card.y - PAD - font.get_height(TextScale.scaled(13)))
+	_back.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	_back.position = Vector2(card.x - PAD - font.get_string_size(_back.text, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(14)).x,
+		card.y - PAD - font.get_height(TextScale.scaled(14)))
 	call_deferred("_refit_description")
 
 
@@ -163,9 +167,11 @@ func _lay_rows(facts: Array, box: Rect2, font: Font) -> void:
 		l.text = str(facts[i]["label"])
 		l.add_theme_font_size_override("font_size", px)
 		l.position = Vector2(0, i * line_h)
+		l.size = Vector2(col, line_h)
 		_rows.add_child(l)
 		var v := _label(Color(_style.get("text", Color.WHITE)))
 		v.text = str(facts[i]["value"])
 		v.add_theme_font_size_override("font_size", px)
 		v.position = Vector2(col + 24.0, i * line_h)
+		v.size = Vector2(maxf(8.0, box.size.x - col - 24.0), line_h)
 		_rows.add_child(v)

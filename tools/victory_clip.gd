@@ -4,6 +4,8 @@ extends SceneTree
 ## Run through tools/victory_clip.sh (it owns the sandbox, xvfb, the pad jail and the encode).
 ## Args: --rank=<one-shot rank, e.g. S; empty for none> --boss (bill a boss: the BOSS grade) --seconds=<length>
 ## --text_size=<Text Size multiplier, e.g. 2.0> --foes=<how many goblins, default 1>
+## --fixture=levels: the EXP-gauge fixture (2026-11-29 16-bit cards): a plain fill, one level, two levels,
+## a zero-EXP KO and a near-full bar, so one clip shows every way the meter moves (with its ticks and jingles).
 
 func _init() -> void:
 	var rank := ""
@@ -11,6 +13,7 @@ func _init() -> void:
 	var seconds := 3.4
 	var text_size := 1.0
 	var foes := 1
+	var fixture := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--rank="):
 			rank = a.get_slice("=", 1)
@@ -20,6 +23,8 @@ func _init() -> void:
 			seconds = float(a.get_slice("=", 1))
 		elif a.begins_with("--text_size="):
 			text_size = float(a.get_slice("=", 1))
+		elif a.begins_with("--fixture="):
+			fixture = a.get_slice("=", 1)
 		elif a.begins_with("--foes="):
 			foes = clampi(int(a.get_slice("=", 1)), 1, 5)
 	await process_frame
@@ -76,6 +81,8 @@ func _init() -> void:
 		cr.append({"name": m.combatant_name, "job_name": str(m.job.get("id", "fighter")) if m.job is Dictionary else "fighter",
 			"is_alive": true, "exp_gained": 120, "job_exp_before": 30, "exp_to_next": 200, "leveled_up": false,
 			"job_level": 3, "job_exp": 150})
+	if fixture == "levels":
+		cr = _levels_fixture(scene.party_members)
 	var bonuses: Array = []
 	if rank != "":
 		bonuses.append({"type": "one_shot", "rank": rank, "multiplier": 3.0})
@@ -100,6 +107,40 @@ func _init() -> void:
 		await process_frame
 	print("[VCLIP] done")
 	quit(0)
+
+
+## Self-consistent awards (Combatant.gain_job_exp's own math: each level costs job_level*100).
+func _levels_fixture(members: Array) -> Array:
+	var rows := [
+		{"job_level_before": 3, "job_level": 4, "job_exp_before": 240, "exp_to_next": 300, "exp_gained": 100, "job_exp": 40,
+			"leveled_up": true, "stat_gains": {"HP": 31, "ATK": 3, "DEF": 2}},
+		{"job_level_before": 2, "job_level": 2, "job_exp_before": 60, "exp_to_next": 200, "exp_gained": 80, "job_exp": 140,
+			"leveled_up": false},
+		{"job_level_before": 3, "job_level": 5, "job_exp_before": 250, "exp_to_next": 300, "exp_gained": 480, "job_exp": 30,
+			"leveled_up": true, "stat_gains": {"HP": 40, "MP": 6, "ATK": 4, "SPD": 3}, "learned_abilities": ["steal"]},
+		{"job_level_before": 3, "job_level": 3, "job_exp_before": 120, "exp_to_next": 300, "exp_gained": 0, "job_exp": 120,
+			"leveled_up": false, "is_alive": false},
+		{"job_level_before": 4, "job_level": 4, "job_exp_before": 250, "exp_to_next": 400, "exp_gained": 130, "job_exp": 380,
+			"leveled_up": false},
+	]
+	var out: Array = []
+	for i in mini(members.size(), rows.size()):
+		var m = members[i]
+		var d: Dictionary = rows[i].duplicate(true)
+		d["name"] = m.combatant_name
+		d["job_name"] = str(m.job.get("id", "fighter")) if m.job is Dictionary else "fighter"
+		d["job_id"] = d["job_name"]
+		if not d.has("is_alive"):
+			d["is_alive"] = true
+		if not d.has("stat_gains"):
+			d["stat_gains"] = {}
+		if not d.has("learned_abilities"):
+			d["learned_abilities"] = []
+		if not bool(d["is_alive"]):
+			m.current_hp = 0
+			m.is_alive = false
+		out.append(d)
+	return out
 
 
 func _find(node: Node) -> Node:

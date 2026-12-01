@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/cutscene_w2_portal_arrival.ogg-a58dea037d8fdc
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0.0
 bpm=0.0
 beat_count=0

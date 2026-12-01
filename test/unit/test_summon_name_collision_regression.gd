@@ -36,3 +36,37 @@ func test_multiword_base_names_parse() -> void:
 func test_exhausted_letters_fall_through() -> void:
 	var crowd := ["Imp", "Imp A", "Imp B", "Imp C", "Imp D", "Imp E"]
 	assert_eq(BattleSceneScript.pick_summon_name("Imp", crowd), "Imp F")
+
+
+func test_does_not_reuse_f_when_f_is_taken() -> void:
+	var crowd := ["Imp", "Imp A", "Imp B", "Imp C", "Imp D", "Imp E", "Imp F"]
+	assert_eq(BattleSceneScript.pick_summon_name("Imp", crowd), "Imp G",
+		"the old fallthrough always minted Imp F, even when F was already on the field")
+
+
+func test_dead_summons_are_not_held_in_taken_names() -> void:
+	var king := Combatant.new()
+	autofree(king)
+	king.combatant_name = "Cave Rat King"
+	king.is_alive = true
+	var living := Combatant.new()
+	autofree(living)
+	living.combatant_name = "Cave Rat A"
+	living.is_alive = true
+	living.set_meta("summoned", true)
+	var dead := Combatant.new()
+	autofree(dead)
+	dead.combatant_name = "Cave Rat B"
+	dead.is_alive = false
+	dead.current_hp = 0
+	dead.set_meta("summoned", true)
+	dead.set_meta("cheese_wall", true)
+	var taken: Array = BattleSceneScript.summon_names_taken([king, living, dead])
+	assert_true(taken.has("Cave Rat King"))
+	assert_true(taken.has("Cave Rat A"))
+	assert_false(taken.has("Cave Rat B"), "a dead wall rat has left the panel, so its letter is free")
+	assert_eq(BattleSceneScript.pick_summon_name("Cave Rat", taken), "Cave Rat B")
+	assert_false(BattleUIManager.lists_enemy_in_status_panel(dead),
+		"defeated mid-battle summons must leave the enemy side panel")
+	assert_true(BattleUIManager.lists_enemy_in_status_panel(living))
+	assert_true(BattleUIManager.lists_enemy_in_status_panel(king))

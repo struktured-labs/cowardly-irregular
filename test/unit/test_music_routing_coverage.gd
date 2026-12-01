@@ -55,10 +55,9 @@ const MONSTERS := "res://data/monsters.json"
 ## ToS modal since 2026-09-03 that only struktured can clear. Named with the
 ## reason and the unblock, NOT a bare allowlist — and the test goes RED when
 ## one ARRIVES, so this list cannot quietly outlive its cause.
-const PENDING_AUTHORING := {
-	"boss_arbiter_steampunk": "staged prompt, blocked on the Suno ToS login",
-	"boss_curator_steampunk": "staged prompt, blocked on the Suno ToS login",
-}
+## Emptied 2026-11-30 (lane/music-themes): both steampunk beds shipped ("The Verdict Engine",
+## "The Requisition") once Carmelo approved filling the missing battle and boss themes.
+const PENDING_AUTHORING := {}
 
 
 func _tracks() -> Dictionary:

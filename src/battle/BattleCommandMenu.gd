@@ -34,8 +34,9 @@ func get_alive_enemies() -> Array[Combatant]:
 	if _alive_enemies_cache_valid:
 		return _cached_alive_enemies
 	_cached_alive_enemies.clear()
-	for enemy in _scene.test_enemies:
-		if is_instance_valid(enemy) and enemy.is_alive:
+	var side: Array = _scene.test_enemies
+	for enemy in side:
+		if is_instance_valid(enemy) and enemy.is_alive and not DamageRules.covered_by_cheese_wall(enemy, side):
 			_cached_alive_enemies.append(enemy)
 	_alive_enemies_cache_valid = true
 	return _cached_alive_enemies
@@ -119,6 +120,11 @@ func show_win98_command_menu(combatant: Combatant) -> void:
 	var _dialogue_owns_screen: bool = _scene and is_instance_valid(_scene) \
 			and "_battle_dialogue" in _scene and _scene._battle_dialogue \
 			and is_instance_valid(_scene._battle_dialogue) and _scene._battle_dialogue.visible
+
+	# A guest never gets a command menu, whatever the debug toggle or the party size says.
+	if combatant.is_guest:
+		last_silent_return_reason = "guest"
+		return
 
 	# Spotlight gate: locked PCs route through autobattle. Debug override wins.
 	# Solo-player_party override mirrors BattleManager._process_next_selection (msg 2372/2376): a duelist inside their own spotlight duel plays their turn.
@@ -1781,7 +1787,7 @@ func _show_scan_popup(enemy: Combatant) -> void:
 		enemy.magic, enemy.speed, enemy.current_ap]
 	var stats_label = Label.new()
 	stats_label.text = stats_text
-	stats_label.add_theme_font_size_override("font_size", 11)
+	stats_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	stats_label.add_theme_color_override("font_color", Color(0.8, 0.8, 0.9))
 	stats_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(stats_label)
@@ -1790,7 +1796,7 @@ func _show_scan_popup(enemy: Combatant) -> void:
 	if enemy.elemental_weaknesses.size() > 0:
 		var weak_header = Label.new()
 		weak_header.text = "WEAK"
-		weak_header.add_theme_font_size_override("font_size", 10)
+		weak_header.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		weak_header.add_theme_color_override("font_color", Color(1.0, 0.5, 0.3))
 		weak_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vbox.add_child(weak_header)
@@ -1805,7 +1811,7 @@ func _show_scan_popup(enemy: Combatant) -> void:
 	if enemy.elemental_resistances.size() > 0:
 		var resist_header = Label.new()
 		resist_header.text = "RESIST"
-		resist_header.add_theme_font_size_override("font_size", 10)
+		resist_header.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		resist_header.add_theme_color_override("font_color", Color(0.3, 0.5, 1.0))
 		resist_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vbox.add_child(resist_header)
@@ -1829,7 +1835,7 @@ func _show_scan_popup(enemy: Combatant) -> void:
 				drop_names.append("%s (%d%%)" % [item_name, int(chance * 100)])
 			var drop_label = Label.new()
 			drop_label.text = "Drops: %s" % ", ".join(drop_names)
-			drop_label.add_theme_font_size_override("font_size", 10)
+			drop_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			drop_label.add_theme_color_override("font_color", Color(0.6, 0.9, 0.6))
 			drop_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			vbox.add_child(drop_label)
@@ -1938,7 +1944,7 @@ func _create_element_badge(element: String, is_weakness: bool) -> PanelContainer
 	var symbol = ELEMENT_SYMBOLS.get(element, "?")
 	var label = Label.new()
 	label.text = "%s %s" % [symbol, element.capitalize()]
-	label.add_theme_font_size_override("font_size", 10)
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(label)

@@ -262,7 +262,7 @@ func _create_description_panel() -> Control:
 	description_label = Label.new()
 	description_label.position = Vector2(text_x, DESC_TEXT_PAD)
 	description_label.size = Vector2(panel.size.x - text_x - DESC_TEXT_PAD, panel.size.y - DESC_TEXT_PAD * 2)
-	description_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	description_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	description_label.add_theme_color_override("font_color", Color.WHITE)
 	description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	description_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
@@ -1199,7 +1199,7 @@ func _show_purchase_toast(item_name: String, cost: int) -> void:
 	toast.name = "PurchaseToast"
 	toast.text = "%s  −%d G" % [item_name, cost]
 	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	toast.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	toast.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	toast.add_theme_color_override("font_color", Color(0.75, 1.0, 0.75))
 	toast.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	toast.add_theme_constant_override("shadow_offset_x", 1)

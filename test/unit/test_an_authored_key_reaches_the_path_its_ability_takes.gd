@@ -131,16 +131,18 @@ const OUT_OF_SCOPE := {
 ##   next_crit                              shadow_step's guaranteed crit IS wired, by status rather
 ##                                          than by this key (`BattleManager._calculate_crit_chance`) — decorative, not dead
 ##   trigger                                counter, see DECLARED_ORPHANS
-const UNREAD_BY_THE_LIVE_ENGINE := ["bp_cost", "bp_gain", "condition", "damage_reduction",
+const UNREAD_BY_THE_LIVE_ENGINE := ["bark", "bp_cost", "bp_gain", "condition", "damage_reduction",
 	"next_crit", "threshold", "trigger"]
 
 ## key -> ability ids whose own executor does not read it, and who holds the call.
 ## Every entry is a BALANCE decision, not an oversight to fix quietly.
 const DECLARED_ORPHANS := {
+	"boss_ultimate:royal_flush": "magic; the executor deals the damage and the AI decides WHEN: BattleManager._ultimate_action reads it (the charge/release clock, HP gate, chance, cap, cooldown) before any action is queued. Rat King's one spell, struktured 2026-11-30 (t337u)",
 	"secondary_effect:subset_drain": "magic; _apply_secondary_effect runs from support and physical, not from _execute_magic_ability. Description promises 'reducing magic and attack' and only attack lands. magic_down is a design hold. Caster empty_set is POOLED — wiring it makes W6 encounters harder. struktured's call (cowir-autogrind 11595, cowir-battle 11599)",
 	"scales_with:complement": "magic; scales_with is read only in _execute_physical_ability, and `target_defense` has no reader anywhere — it scales from attack in both engines. Caster empty_set is POOLED (cowir-autogrind 11601)",
 	"scales_with:player_knowledge": "magic; same reader, and `most_used_ability` has no reader anywhere either",
 	"drain_percentage:dark_slash": "physical; drain_percentage is read only in _execute_magic_ability, so the one physical drain heals its caster nothing",
+	"bark:cheese_it": "summon; the Cheese It! shout is staged by the boss-line cue boss_line_cave_rat_king_cheese_it, not by this ability key. The executor for type summon never reads `bark`",
 	"effect_chance:bark": "support; effect_chance is read in the physical and magic executors. Support rolls `success_rate` instead, which defaults to 1.0 — so the authored chance is ignored and the effect always lands",
 	"effect_chance:peace_sign": "support; same",
 	"effect_chance:puppy_eyes": "support; same",

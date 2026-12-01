@@ -34,12 +34,15 @@ func test_the_floor_names_every_member_this_file_drives() -> void:
 func test_the_old_title_printed_through_the_shoulder_label() -> void:
 	var f: Font = ThemeDB.fallback_font
 	var old := Rect2(10, 16 - f.get_ascent(CO.TEXT_PX), f.get_string_size(CO.TITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, CO.TEXT_PX).x, f.get_height(CO.TEXT_PX))
-	var l_label: Rect2 = CO.drawn_text_rects(CO.autogrind_context())["l"]
+	# The current shoulder sits lower (chrome_shift) so it no longer hits this rect; the
+	# CONTROL is the shipped collision against the unshifted label.
+	var raw: Vector2 = CO.BUTTON_POS["l"] + CO.LABEL_OFFSETS["l"]
+	var l_label: Rect2 = CO._text_rect(f, raw, str(CO.autogrind_context()["l"]))
 	assert_true(old.grow(-SLACK).intersects(l_label.grow(-SLACK)), "CONTROL: at (10, 16) the title overlapped '%s' (%s vs %s)" % [CO.autogrind_context()["l"], old, l_label])
 
 
 func test_no_two_strings_overlap_and_all_stay_in_the_legend() -> void:
-	var box := Rect2(Vector2.ZERO, CO.OVERLAY_SIZE).grow(SLACK)
+	var box := Rect2(Vector2.ZERO, CO.pad_size()).grow(SLACK)
 	var bad: Array = []
 	var seen := 0
 	for cname in _contexts():

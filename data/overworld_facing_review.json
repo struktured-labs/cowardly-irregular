@@ -16,6 +16,11 @@
       "strip": "res://docs/art/facing/overworld_monster_sheets/goblin.png",
       "reviewed": "2026-11-01, cowir-sprites, at 6x: goblin/skeleton/snake/troll/wolf in profile toward travel; bat/ghost/imp/slime/spider are drawn front-on, so facing is not defined for them and the pin only stops an unreviewed redraw"
     },
+    "overworld_monster_sheets/prince_snary": {
+      "sheet_sha256": "ca19c9171d7c44abbc6560bfd8d82289ef552153e7320a8557e70b876f0af17a",
+      "strip": "res://docs/art/facing/overworld_monster_sheets/prince_snary.png",
+      "reviewed": "2026-11-30, cowir-sprites, by eye at 3x: DOWN the face with both eyes, LEFT snout and eye to the left, RIGHT to the right, UP the back of the head (lava spine, no eyes)"
+    },
     "overworld_monster_sheets/imp": {
       "sheet_sha256": "1c27fd47586393e924f637908903bd21cc00536ce02ffd3323ee40b1d8377e27",
       "strip": "res://docs/art/facing/overworld_monster_sheets/imp.png",
@@ -832,9 +837,9 @@
       "reviewed": "2026-11-01, cowir-sprites, by eye at 4x (guardian/summoner/rogue at 8-12x): DOWN face, UP back of head, LEFT/RIGHT profile toward travel"
     },
     "overworld_player_sheets/fighter": {
-      "sheet_sha256": "8929fd845a86dc59b92a9ad1d51819f6133c680c17b1bd955fb92ad630e00ef6",
+      "sheet_sha256": "3217399dd9adb8c569ce29e8f3e8e6d12080fd070969dfbf1c24cf0adc5dc7ae",
       "strip": "res://docs/art/facing/overworld_player_sheets/fighter.png",
-      "reviewed": "2026-11-01, cowir-sprites, by eye at 4x (guardian/summoner/rogue at 8-12x): DOWN face, UP back of head, LEFT/RIGHT profile toward travel"
+      "reviewed": "2026-11-30, knight-walk seam polish (v2), by eye at 4x: DOWN face, UP back of head, LEFT/RIGHT profile toward travel (RIGHT = mirror of LEFT)"
     },
     "overworld_player_sheets/guardian": {
       "sheet_sha256": "52a477570bb1924e19fe2beb27f9fcc9ba1806a7a446dd935ca8059891632cb0",
