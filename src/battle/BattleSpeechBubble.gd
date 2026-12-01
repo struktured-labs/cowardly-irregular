@@ -218,6 +218,10 @@ static func spawn(parent: Node, anchor_global_pos: Vector2, speaker_name: String
 		ceiling_y: float = TOP_MARGIN, keep_out: Callable = Callable(), voice_stream: AudioStream = null) -> BattleSpeechBubble:
 	if parent == null or not is_instance_valid(parent):
 		return null
+	# Autogrind is a watch-or-walk-away loop; quips, barks and their voice must stay off
+	# even when the player leaves engine speed below the 4x suppress (t376u).
+	if AutogrindSystem != null and AutogrindSystem.is_grinding:
+		return null
 	if Engine.time_scale >= SUPPRESS_TIME_SCALE:
 		return null
 	_live = _live.filter(func(e): return is_instance_valid(e["bubble"]) and not e["bubble"].is_queued_for_deletion())
