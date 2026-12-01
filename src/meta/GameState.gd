@@ -50,11 +50,12 @@ var party_gold: int = 500  # Starting gold
 
 ## Settings (exposed to UI)
 var encounter_rate_multiplier: float = 1.0  # 0.0 to 2.0, controlled via settings menu
-var debug_log_enabled: bool = true  # Show debug log overlay (default on)
+var debug_log_enabled: bool = false  # Show debug log overlay (default off)
 var debug_all_pcs_unlocked: bool = false  # Bypass spotlight gates (autobattle_locked) on all PCs; off by default so the W1 spotlight-unlock arc plays normally
 var show_controller_overlay: bool = true  # Show controller hint overlay during autogrind/battle
 var music_volume: int = 100  # 0-100 percent
 var sfx_volume: int = 100  # 0-100 percent
+var voice_volume: int = 100  # 0-100 percent, the Voice bus (every spoken line)
 var default_battle_speed: float = 0.375  # engine scale; labeled "1.5x" = BattleScene.DEFAULT_BATTLE_SPEED (struktured 2026-10-30)
 var text_speed: String = "normal"  # slow | normal | fast | instant
 # Tick 222: accessibility text-size multiplier. Consumers (CutsceneDialogue etc.) multiply base font sizes by this. 1.0 = default, 0.8 = compact, 1.25/1.5/2.0 = larger for readability.
@@ -79,6 +80,8 @@ var screen_shake_enabled: bool = true  # Master gate for camera/screen shake eff
 var advance_commits_at_limit: bool = false
 ## Left/Right as confirm and back (Carmelo, 2026-11-06). Off unless settings.json says otherwise.
 var left_right_confirm: bool = false
+## The companion's tip when the field menu opens. On unless settings.json says otherwise.
+var companion_menu_tips: bool = true
 var battle_fx_flags: Dictionary = {}  # Sparse per-feature juice overrides (BattleJuice.flag) — the 'ridiculous menu of toggles'
 ## Wave C: dynamic-dialogue master switch persisted to user settings. Off by
 ## default on web (no HTTP backend reachable from WASM); on by default on
@@ -318,6 +321,38 @@ var _weather_world: int = 0
 var event_log: EventLog = null
 
 
+## The field companion's per-save block (CompanionData.default_state); he is never in player_party.
+var companion: Dictionary = CompanionData.default_state()
+
+
+func companion_joined() -> bool:
+	return is_story_flag_set(CompanionData.FLAG_WITH_PARTY)
+
+
+## The join scene's one outcome: flags, state, and the Calibrant's party override on an enemy.
+func join_companion() -> void:
+	game_constants[CompanionData.FLAG_JOIN_COMPLETE] = true
+	set_story_flag(CompanionData.FLAG_JOIN_COMPLETE.trim_prefix("cutscene_flag_"))
+	set_story_flag(CompanionData.FLAG_WITH_PARTY, true)
+	set_story_flag(CompanionData.FLAG_LATE_JOIN_PENDING, false)
+	companion["state"] = "with_party"
+	companion["faction"] = "enemy"
+	companion["faction_override"] = "party"
+	if not (companion.get("script") is Dictionary) or (companion["script"] as Dictionary).is_empty():
+		companion["script"] = CompanionData.default_script()
+
+
+## Saves from before he existed: past the W4 naming with no join, he never appears; in W2-W4, a late join is owed.
+func migrate_companion_for_old_saves() -> void:
+	if game_constants.get(CompanionData.FLAG_JOIN_COMPLETE, false) or story_flags.get(CompanionData.FLAG_ARC_SKIPPED, false):
+		return
+	if game_constants.get("cutscene_flag_world4_chapter4_complete", false):
+		set_story_flag(CompanionData.FLAG_ARC_SKIPPED, true)
+		set_story_flag(CompanionData.FLAG_LATE_JOIN_PENDING, false)
+	elif maxi(current_world, worlds_unlocked) >= 2:
+		set_story_flag(CompanionData.FLAG_LATE_JOIN_PENDING, true)
+
+
 ## Story flag helpers
 func set_story_flag(flag_name: String, value: bool = true) -> void:
 	story_flags[flag_name] = value
@@ -544,6 +579,7 @@ func _create_save_data() -> Dictionary:
 		"dash_always_on": dash_always_on,
 		"activated_crystals": activated_crystals.duplicate(),
 		"quests": quests.duplicate(true),
+		"companion": companion.duplicate(true),
 		"event_log": event_log.serialize() if event_log != null else [],
 		"rebalance_daemon": rebalance_daemon.to_dict() if rebalance_daemon != null else {},
 		## Tick 418: persist the canonical battle counter so
@@ -871,6 +907,8 @@ func _apply_save_data(save_data: Dictionary) -> void:
 		quests = save_data["quests"].duplicate(true)
 	else:
 		quests = {}
+	# A save from before the companion has no key: sanitize_state hands back the "absent" defaults.
+	companion = CompanionData.sanitize_state(save_data.get("companion"))
 	# Wave D: restore EventLog. We lazily instantiate if _ready() somehow
 	# hasn't run yet (defensive — _apply_save_data is normally called via
 	# SaveSystem after autoloads are live). EventLog.restore() handles the
@@ -1381,6 +1419,7 @@ func reset_game_state() -> void:
 	# second New Game starts with prior-run quests already complete and
 	# every crystal lit — same leak class as the 2026-04-30 fix above.
 	quests.clear()
+	companion = CompanionData.default_state()
 	activated_crystals.clear()
 	permakilled_monster_types.clear()
 	# Same leak class: a New Game would otherwise inherit last run's gear.

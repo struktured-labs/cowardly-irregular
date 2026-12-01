@@ -154,16 +154,16 @@ func test_whispering_floor_6_boss_trigger_stays_at_336_240() -> void:
 
 
 func test_whispering_floor_3_save_crystal_still_stands_on_plain_floor() -> void:
-	## The crystal is placed at stairs_down + (2 tiles, 0) in _setup_transitions_for_floor.
+	## The crystal is placed at stairs_down + SAVE_CRYSTAL_OFFSET (west, same side as the lever).
 	var cave = load("res://src/maps/dungeons/WhisperingCave.gd").new()
 	autofree(cave)
 	var rows: Array = cave.floor_layouts[3]
 	var downs := _markers(rows, cave.MAP_WIDTH, cave.MAP_HEIGHT, "D")
 	assert_false(downs.is_empty())
 	var d: Vector2i = _last(downs)
-	var crystal := d + Vector2i(2, 0)
+	var crystal: Vector2i = d + cave.SAVE_CRYSTAL_OFFSET
 	var ch := _char_at(rows, crystal, cave.MAP_WIDTH, cave.MAP_HEIGHT)
-	assert_eq(ch, ".", "floor 3 save crystal at %s (D%s + (2,0)) must stand on plain floor, got '%s'" % [str(crystal), str(d), ch])
+	assert_eq(ch, ".", "floor 3 save crystal at %s (D%s + %s) must stand on plain floor, got '%s'" % [str(crystal), str(d), str(cave.SAVE_CRYSTAL_OFFSET), ch])
 	var ups := _markers(rows, cave.MAP_WIDTH, cave.MAP_HEIGHT, "U")
 	assert_false(ups.has(crystal), "the save crystal must not sit on the up-stairs")
 	assert_false(downs.has(crystal), "the save crystal must not sit on the down-stairs")

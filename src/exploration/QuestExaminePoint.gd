@@ -199,7 +199,7 @@ func _job_variant_text(qs: Node) -> String:
 ## ⚠️ The HOLD is deliberately NOT scaled: `toast_hold_for` takes a WORD COUNT, and reading time is
 ## a property of how many words there are, not how large they are drawn.
 static func toast_font_size() -> int:
-	return WorldToast.font_size()
+	return WorldToast.font_size(TOAST_FONT_SIZE)
 
 
 ## Seconds a toast stays at full opacity for a line of `word_count` words. A STATIC seam rather
@@ -213,7 +213,7 @@ static func toast_hold_for(word_count: int) -> float:
 ## two-line box. A STATIC seam so a guard can ask for the real strings' heights without building a
 ## scene; it takes the font from a throwaway Label because that is where the theme default lives.
 static func toast_height_for(text: String) -> float:
-	return WorldToast.height_for(text, TOAST_WIDTH, TOAST_MIN_HEIGHT)
+	return WorldToast.height_for(text, TOAST_WIDTH, TOAST_MIN_HEIGHT, TOAST_FONT_SIZE)
 
 
 ## Where the label's top-left goes. Paired with toast_height_for so the BOTTOM edge lands on the
@@ -221,7 +221,7 @@ static func toast_height_for(text: String) -> float:
 ## covering them. A seam so a guard can assert that pairing against the SHIPPED arithmetic instead
 ## of re-deriving it (a test that recomputes the formula cannot fail).
 static func toast_position_for(text: String) -> Vector2:
-	return WorldToast.origin_for(text, TOAST_WIDTH, TOAST_BASELINE_Y, TOAST_MIN_HEIGHT)
+	return WorldToast.origin_for(text, TOAST_WIDTH, TOAST_BASELINE_Y, TOAST_MIN_HEIGHT, TOAST_FONT_SIZE)
 
 
 func _toast_height(text: String) -> float:
@@ -234,5 +234,6 @@ func _toast(text: String) -> void:
 	## the word count, which is why `show` carries a separate fade span for this one caller.
 	var hold: float = toast_hold_for(text.split(" ", false).size())
 	WorldToast.show(self, text, TOAST_WIDTH, TOAST_BASELINE_Y, Color(0.95, 0.9, 0.7),
-		TOAST_MIN_HEIGHT, 20.0, hold + FADE_SECONDS, hold, false, "WorldToast", FADE_SECONDS)
+		TOAST_MIN_HEIGHT, 20.0, hold + FADE_SECONDS, hold, false, "WorldToast", FADE_SECONDS,
+		TOAST_FONT_SIZE)
 

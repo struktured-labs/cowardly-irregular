@@ -19,11 +19,8 @@ const SCENE := "res://src/battle/BattleScene.tscn"
 ## covered without editing anything; a hand-written teardown covers only the fields its
 ## author thought of, which is the failure its own docstring records twice.
 const BattleStateHelper := preload("res://test/unit/helpers/battle_state.gd")
-## Measured 2026-10-14 with five enemies: available = 474 - 406 = 68px of budget.
-## These fit; 1.5x and 2.0x do NOT, and that boundary is pinned by its own arm below rather than
-## left as a silent gap. On main (chrome = the literal 64) NONE of them fit, including the default.
-const FITTING: Array = [0.8, 1.0, 1.25]
-const NOT_FITTING: Array = [1.5, 2.0]
+## Every preset fits since the enemy list scrolls above the card (five-enemy fix, .860); through .859 the log was lost at 1.5x and 2.0x.
+const FITTING: Array = [0.8, 1.0, 1.25, 1.5, 2.0]
 
 var _saved_scale: float = 1.0
 var _scene: Node = null
@@ -139,36 +136,23 @@ func test_the_log_does_hide_when_the_gap_really_is_gone() -> void:
 		+ "card — if it cannot hide, the arm above proves nothing")
 
 
-## THE MEASURED LIMIT, recorded rather than hidden. At five enemies the log panel has 68px of
-## budget, and above 1.25x the scaled chrome no longer fits inside it, so the panel hides rather
-## than overlap the turn-order card. This arm PINS that boundary: if a later change makes 1.5x fit,
-## it reds and the constant moves deliberately — and if the boundary creeps DOWN toward the default,
-## it reds too. How the battle HUD should trade space on a full roster at large text is a design
-## call, not something to silently absorb.
-func test_the_boundary_above_which_a_full_roster_loses_the_log() -> void:
-	var report: Array = []
-	for s in NOT_FITTING:
-		GameState.text_size_scale = float(s)
-		_scene = load(SCENE).instantiate()
-		add_child(_scene)
-		await get_tree().process_frame
-		var panel: Control = _scene.get_node_or_null("UI/BattleLogPanel")
-		assert_false(panel == null, "fixture: the log panel must exist at %sx" % str(s))
-		if panel == null:
-			return
-		_scene.test_enemies.assign(_full_roster())
-		if _scene._ui_manager and _scene._ui_manager.has_method("update_enemy_status"):
-			_scene._ui_manager.update_enemy_status()
-		await get_tree().process_frame
-		await get_tree().process_frame
-		_scene._reposition_battle_log_panel_now()
-		await get_tree().process_frame
-		report.append("%sx visible=%s" % [str(s), str(panel.visible)])
-		_scene.queue_free()
-		_scene = null
-		await get_tree().process_frame
-	gut.p("measured limit, full roster: %s" % str(report))
-	assert_true(report.has("1.5x visible=false") or report.has("2.0x visible=false"),
-		("the known boundary has MOVED. It was measured on 2026-10-14 as: a five-enemy roster keeps "
-		+ "the log up to 1.25x and loses it at 1.5x and above. If both now fit, that is good news and "
-		+ "this arm plus FITTING/NOT_FITTING should be updated deliberately. Got: %s") % str(report))
+## The log survives a full roster at the largest text because the ENEMY LIST scrolls, not because anything shrank: at 2.0x it stands shorter than its rows.
+func test_at_the_largest_text_the_enemy_list_scrolls_to_keep_the_log() -> void:
+	GameState.text_size_scale = 2.0
+	_scene = load(SCENE).instantiate()
+	add_child(_scene)
+	await get_tree().process_frame
+	_scene.test_enemies.assign(_full_roster())
+	_scene._ui_manager.update_enemy_status()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_scene._reposition_battle_log_panel_now()
+	await get_tree().process_frame
+	var scroll: ScrollContainer = _scene.get_node_or_null("UI/EnemyStatusPanel/VBoxContainer/EnemyScroll")
+	assert_not_null(scroll, "fixture: the enemy list is built")
+	if scroll == null:
+		return
+	var natural: float = (scroll.get_node("EnemyList") as Control).get_combined_minimum_size().y
+	assert_lt(scroll.custom_minimum_size.y, natural,
+		"at 2.0x five enemies should overflow their room and scroll; the list stands at %.0f of %.0f" % [scroll.custom_minimum_size.y, natural])
+	assert_true((_scene.get_node("UI/BattleLogPanel") as Control).visible, "and the log keeps its line")

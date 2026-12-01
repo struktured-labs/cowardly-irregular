@@ -1,0 +1,100 @@
+{
+  "id": "world1_chat_companion_stitches",
+  "title": "The Stitches",
+  "world": 1,
+  "trigger": "world1_chat_companion_stitches",
+  "background": "prologue_forest",
+  "description": "DRAFT (cowir-story, needs struktured's ruling). Party chat: the seam on Snary's neck, his nine hit points, and the betrayal, all discussed at normal volume.",
+  "steps": [
+    {
+      "type": "letterbox_in",
+      "duration": 0.3
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Cleric",
+          "text": "The stitching on your neck. Does it hurt?",
+          "theme": "cleric",
+          "portrait": "cleric"
+        },
+        {
+          "speaker": "Snary",
+          "text": "A battle wound. The battle was enormous. Prince Snary won it by leaving.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Rogue",
+          "text": "Someone sewed a traitor together and mailed him to us. That's what the stitches are.",
+          "theme": "rogue",
+          "portrait": "rogue"
+        },
+        {
+          "speaker": "Snary",
+          "text": "Rude. Accurate in no way.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Fighter",
+          "text": "You have nine hit points.",
+          "theme": "fighter",
+          "portrait": "fighter"
+        },
+        {
+          "speaker": "Snary",
+          "text": "Nine dragon hit points. That is like ninety of yours.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Mage",
+          "text": "Good. Easier when it's time.",
+          "theme": "mage",
+          "portrait": "mage"
+        },
+        {
+          "speaker": "Bard",
+          "text": "You were right about the slimes. Wrong about the king, the river, the moon and your own birthday.",
+          "theme": "bard",
+          "portrait": "bard"
+        },
+        {
+          "speaker": "Snary",
+          "text": "Four out of five is a dragon's average.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Bard",
+          "text": "Betrayal's the only prediction anyone's made about you that we'd bet on.",
+          "theme": "bard",
+          "portrait": "bard"
+        },
+        {
+          "speaker": "Snary",
+          "text": "Prince Snary would never.",
+          "theme": "enemy",
+          "portrait": "goblin"
+        },
+        {
+          "speaker": "Bard",
+          "text": "You keep saying that.",
+          "theme": "bard",
+          "portrait": "bard"
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_chat_viewed_world1_chat_companion_stitches",
+      "value": true
+    },
+    {
+      "type": "letterbox_out",
+      "duration": 0.3
+    }
+  ]
+}

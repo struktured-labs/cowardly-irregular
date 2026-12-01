@@ -45,13 +45,23 @@ static func floor_chests() -> Dictionary:
 			},
 		],
 		3: [
-			{"id": "cave_f3", "type": "item", "item": "antidote", "amount": 2, "gold": 0},
+			{"id": "cave_f3", "type": "item", "item": "antidote", "amount": 2, "gold": 0, "cell": Vector2i(18, 5)},
 		],
 		4: [
-			{"id": "cave_f4", "type": "gold", "item": "", "amount": 0, "gold": 150},
+			{"id": "cave_f4", "type": "gold", "item": "", "amount": 0, "gold": 150, "cell": Vector2i(12, 1)},
 		],
 		5: [
-			{"id": "cave_f5", "type": "item", "item": "ether", "amount": 1, "gold": 0},
+			{"id": "cave_f5", "type": "item", "item": "ether", "amount": 1, "gold": 0, "cell": Vector2i(14, 8)},
+		],
+		7: [
+			{
+				"id": "cave_annex_relic",
+				"type": "equipment",
+				"item": "dripstone_bead",
+				"amount": 1,
+				"gold": 0,
+				"cell": Vector2i(14, 8),
+			},
 		],
 	}
 
@@ -73,7 +83,8 @@ static func try_fire_complaint(chat_sys: Object = null) -> bool:
 		return false
 	if _flag_set(sys):
 		return false
-	sys.fire_event_flag(EVENT_FLAG)
+	# Literal so the story-flag / event-chat audits can see the emitter (they scan for the quoted name).
+	sys.fire_event_flag("event_flag_first_dungeon_loot_beats_shop")
 	return true
 
 

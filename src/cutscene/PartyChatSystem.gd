@@ -70,6 +70,20 @@ const REGISTRY := {
 		"world": 1,
 		"unlock": ["cutscene_flag_chapter4_complete"],
 	},
+	# DRAFT (cowir-story, needs struktured's ruling): the companion's stitches chat.
+	"world1_chat_companion_stitches": {
+		"title": "The Stitches",
+		"world": 1,
+		"unlock": ["cutscene_flag_world1_companion_join_complete"],
+		"lock": ["world1_mordaine_defeated"],
+	},
+	# DRAFT (cowir-story): the party plans for Snary's betrayal in front of him. Unlocks off the stitches chat's own set_flag step.
+	"world1_chat_companion_loyal": {
+		"title": "The Most Loyal",
+		"world": 1,
+		"unlock": ["cutscene_flag_world1_companion_join_complete", "cutscene_flag_party_chat_viewed_world1_chat_companion_stitches"],
+		"lock": ["world1_mordaine_defeated"],
+	},
 	"world1_guidance_cave": {
 		"title": "Where Next? (Cave)",
 		"world": 1,
@@ -247,6 +261,11 @@ const REGISTRY := {
 		"title": "Better Than the Shop",
 		"world": 1,
 		"unlock": ["event_flag_first_dungeon_loot_beats_shop"],
+	},
+	"event_chat_cave_stair_trope": {
+		"title": "The Stair In The Way",
+		"world": 1,
+		"unlock": ["event_flag_cave_stair_trope"],
 	},
 	# ===== WORLD 2 — suburban register =====
 	"world2_pc_zoning": {

@@ -64,9 +64,9 @@ func test_far_row_scrolls_into_view() -> void:
 	row's cell stays within the visible grid viewport. Pre-fix the cursor
 	followed the row off the bottom of the screen with no scroll."""
 	var editor = _make_editor()
-	var row_stride = editor.CELL_HEIGHT + editor.ROW_SPACING
-	# 20 rows * 68px = 1360px of content vs ~620px viewport — well past overflow.
+	# 20 rows past the viewport; stride is the cell the editor actually drew (it grows with the face).
 	_fill_rules(editor, 20)
+	var row_stride = editor._row_stride()
 
 	# Selecting row 0 first: no scroll needed, offset stays at top.
 	editor.cursor_row = 0
@@ -89,7 +89,7 @@ func test_far_row_scrolls_into_view() -> void:
 	# the visible viewport [0, view_h]. This is exactly what the cursor draws.
 	var view_h = editor._grid_container.size.y
 	var local_top = editor.cursor_row * row_stride - editor._scroll_offset
-	var local_bottom = local_top + editor.CELL_HEIGHT
+	var local_bottom = local_top + editor._cell_h()
 	assert_gte(local_top, 0.0,
 		"selected row top must not be scrolled above the viewport")
 	assert_lte(local_bottom, view_h,
@@ -140,9 +140,9 @@ func test_the_selected_card_sits_above_the_legend() -> void:
 	editor.cursor_row = 9
 	editor.cursor_col = 0
 	editor._update_cursor()
-	var row_stride: float = editor.CELL_HEIGHT + editor.ROW_SPACING
+	var row_stride: float = editor._row_stride()
 	# Cells keep their local y; the container moves. Do not subtract scroll twice.
-	var screen_bottom: float = editor._grid_container.position.y + 9.0 * row_stride + editor.CELL_HEIGHT
+	var screen_bottom: float = editor._grid_container.position.y + 9.0 * row_stride + editor._cell_h()
 	var screen_top: float = editor._grid_container.position.y + 9.0 * row_stride
 	var legend_top: float = VIEW_H - 48.0
 	assert_gt(editor._scroll_offset, 0.0,

@@ -83,8 +83,8 @@ func test_ability_use_announce_preserved() -> void:
 	# Cross-pin: _execute_ability's "X uses Y!" announce covers
 	# enemy ability use too (shared codepath).
 	var src := _read(BATTLE_MANAGER)
-	assert_true(src.contains("[color=white]%s[/color] uses [color=aqua]%s[/color]!"),
-		"_execute_ability 'X uses Y!' announce preserved (shared player+enemy codepath)")
+	assert_true(src.contains("[color=white]%s[/color] uses [color=aqua]%s[/color]%s"),
+		"_execute_ability 'X uses Y' announce preserved (shared player+enemy codepath; bang is a suffix)")
 
 
 func test_physical_damage_log_preserved() -> void:

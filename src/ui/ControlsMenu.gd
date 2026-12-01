@@ -180,6 +180,10 @@ func _device_y() -> float:
 	return 30.0 * _tf()
 
 
+func _header_band_h() -> float:
+	return maxf(float(HEADER_BAND) * _tf(), _device_h() + 2.0)
+
+
 func _rows_top() -> float:
 	return maxf(float(ROW_START_Y), _device_y() + _device_h() + 2.0)
 
@@ -189,7 +193,7 @@ func _rows_top() -> float:
 func _rows_avail() -> float:
 	if not (_panel and is_instance_valid(_panel)):
 		return 0.0
-	return _flash_y(_panel.size.y) - _rows_top() - float(HEADER_BAND) * _tf() - ACTION_BLOCK_GAP
+	return _flash_y(_panel.size.y) - _rows_top() - _header_band_h() - ACTION_BLOCK_GAP
 
 
 func _tf() -> float:
@@ -252,7 +256,7 @@ func _footer_line_h() -> float:
 
 
 func _bottom_gap() -> float:
-	return maxf(44.0, _footer_line_h() * 2.0 + 12.0)
+	return maxf(44.0, _footer_line_h() * 3.0 + 12.0)
 
 
 ## The flash line is the topmost of the three stacked bottom labels, so it is what the rows must
@@ -268,8 +272,8 @@ func _panel_h_frac() -> float:
 	if size.y <= 0.0:
 		return 0.88
 	var rows: int = ROW_ACTION_FIRST + InputProfileManager.REMAPPABLE_ACTIONS.size() + 3
-	var needed: float = float(ROW_START_Y) * _tf() + float(rows * ROW_HEIGHT) \
-		+ float(HEADER_BAND) * _tf() + _bottom_gap() + _footer_line_h() * 2.0 + 16.0
+	var needed: float = _rows_top() + float(rows) * maxf(float(ROW_HEIGHT), _device_h() + 8.0) \
+		+ _header_band_h() + _bottom_gap() + _footer_line_h() * 2.0 + 16.0
 	return clampf(needed / size.y, 0.88, 0.96)
 
 
@@ -307,6 +311,8 @@ func _relayout_rows() -> void:
 		var row: Control = _highlight_refs[i]
 		if not (row and is_instance_valid(row)):
 			continue
+		if i == ROW_ACTION_FIRST:
+			y += _header_band_h()
 		if i == _row_reset:
 			y += ACTION_BLOCK_GAP
 		var rh: float = _row_h_of(row)
@@ -320,6 +326,16 @@ func _relayout_rows() -> void:
 		y += rh
 		if i == ROW_HELP:
 			y += HEADER_BAND * _tf()
+
+
+	if _highlight_refs.size() > ROW_ACTION_FIRST and _highlight_refs[ROW_ACTION_FIRST]:
+		var action_top: float = (_highlight_refs[ROW_ACTION_FIRST] as Control).position.y
+		for n in ["ColHeaderAction", "ColHeaderGamepad", "ColHeaderKeyboard", "ColHeaderMouse"]:
+			var hdr := _rows_content.get_node_or_null(n) as Label
+			if hdr:
+				hdr.position.y = action_top - _header_band_h()
+				hdr.custom_minimum_size.y = _header_band_h()
+				hdr.size.y = _header_band_h()
 
 
 func _footer_text() -> String:
@@ -469,30 +485,27 @@ func _build_ui() -> void:
 
 	# Column header — only shown for the action rows so user knows what
 	# the right-hand columns mean. Drawn just above the first action row.
-	var col_header_pad = Label.new()
-	col_header_pad.text = "Action"
-	col_header_pad.position = Vector2(_col_x()[0], float(ROW_ACTION_FIRST * _row_h()) + 1.0)
-	col_header_pad.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	col_header_pad.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
-	_rows_content.add_child(col_header_pad)
-	var col_header_pad_btn = Label.new()
-	col_header_pad_btn.text = "Gamepad"
-	col_header_pad_btn.position = Vector2(_col_x()[1], float(ROW_ACTION_FIRST * _row_h()) + 1.0)
-	col_header_pad_btn.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	col_header_pad_btn.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
-	_rows_content.add_child(col_header_pad_btn)
-	var col_header_kb = Label.new()
-	col_header_kb.text = "Keyboard"
-	col_header_kb.position = Vector2(_col_x()[2], float(ROW_ACTION_FIRST * _row_h()) + 1.0)
-	col_header_kb.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	col_header_kb.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
-	_rows_content.add_child(col_header_kb)
-	var col_header_mouse = Label.new()
-	col_header_mouse.text = "Mouse"
-	col_header_mouse.position = Vector2(_col_x()[3], float(ROW_ACTION_FIRST * _row_h()) + 1.0)
-	col_header_mouse.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	col_header_mouse.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
-	_rows_content.add_child(col_header_mouse)
+	var xs: Array = _col_x()
+	var ws: Array = _col_w()
+	var col_widths: Array = [
+		float(xs[1]) - float(xs[0]) - 8.0,
+		float(ws[0]),
+		float(ws[1]),
+		float(ws[2]),
+	]
+	for pair in [["ColHeaderAction", "Action", 0], ["ColHeaderGamepad", "Gamepad", 1],
+			["ColHeaderKeyboard", "Keyboard", 2], ["ColHeaderMouse", "Mouse", 3]]:
+		var hdr := Label.new()
+		hdr.name = str(pair[0])
+		hdr.text = str(pair[1])
+		var cw: float = maxf(40.0, float(col_widths[int(pair[2])]))
+		hdr.position = Vector2(float(xs[int(pair[2])]), float(ROW_ACTION_FIRST * _row_h()) - _header_band_h())
+		hdr.custom_minimum_size = Vector2(cw, _header_band_h())
+		hdr.size = Vector2(cw, _header_band_h())
+		hdr.clip_text = true
+		hdr.add_theme_font_size_override("font_size", TextScale.scaled(14))
+		hdr.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
+		_rows_content.add_child(hdr)
 
 	# Build rows
 	_compute_row_indices()
@@ -508,7 +521,7 @@ func _build_ui() -> void:
 	# The full reference, reachable from inside the game. Sits here rather than only on the
 	# title screen because that copy is unreachable once a session starts.
 	_add_row(ROW_HELP, y, "How to Play", "View full reference", true)
-	y += _row_h() + HEADER_BAND * _tf()
+	y += _row_h() + _header_band_h()
 
 	var row_idx = ROW_ACTION_FIRST
 	for action in InputProfileManager.REMAPPABLE_ACTIONS:
@@ -551,12 +564,12 @@ func _build_ui() -> void:
 	footer.text = _footer_text()
 	footer.position = Vector2(16, _panel.size.y - _bottom_gap())
 	footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	footer.max_lines_visible = 2
+	footer.max_lines_visible = 3
 	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	_panel.add_child(footer)
 	## Sized AFTER add_child (a detached Label clamps to its 16px-font minimum); wraps to two lines, since one cut the mouse hints off.
-	footer.size = Vector2(_panel.size.x - 32, _footer_line_h() * 2.0 + 4.0)
+	footer.size = Vector2(_panel.size.x - 32, _footer_line_h() * 3.0 + 4.0)
 
 	# Right-click to cancel
 	MenuMouseHelper.add_right_click_cancel(bg, _close_menu)
@@ -830,11 +843,36 @@ func _restack_box(box: Control) -> void:
 		var fh: float = _wrapped_h(foot, inner)
 		foot.position.y = maxf(base.y - float(foot.get_meta("stack_foot")), bottom + 8.0)
 		want_h = maxf(want_h, foot.position.y + fh + 12.0)
-	if absf(want_h - box.size.y) < 0.5:
+	var want_w: float = base.x
+	# If the stacked height would leave a 720p screen, widen the box so the same
+	# words wrap to fewer lines, then cap to the screen and clip any remainder.
+	if size.y > 0.0 and want_h > size.y - 16.0 and size.x > base.x + 8.0:
+		want_w = minf(size.x - 16.0, maxf(base.x, size.x - 16.0))
+		inner = want_w - 40.0
+		bottom = 0.0
+		for c in box.get_children():
+			if not (c is Label and (c.has_meta("stack_y") or c.has_meta("stack_foot"))):
+				continue
+			if c.has_meta("stack_foot"):
+				continue
+			var lh2: float = _wrapped_h(c, inner)
+			(c as Control).size.x = inner
+			c.position.y = maxf(float(c.get_meta("stack_y")), bottom + 4.0 if bottom > 0.0 else 0.0)
+			bottom = c.position.y + lh2
+		want_h = maxf(base.y, bottom + 12.0)
+		if foot:
+			var fh2: float = _wrapped_h(foot, inner)
+			(foot as Control).size.x = inner
+			foot.position.y = maxf(base.y - float(foot.get_meta("stack_foot")), bottom + 8.0)
+			want_h = maxf(want_h, foot.position.y + fh2 + 12.0)
+	if size.y > 0.0:
+		want_h = minf(want_h, maxf(base.y, size.y - 16.0))
+	if absf(want_h - box.size.y) < 0.5 and absf(want_w - box.size.x) < 0.5:
 		return
-	box.size = Vector2(base.x, want_h)
+	box.size = Vector2(want_w, want_h)
 	if size.y > 0.0 and box.position.y + want_h > size.y - 8.0:
 		box.position.y = maxf(8.0, size.y - 8.0 - want_h)
+	box.clip_contents = true
 	for c in box.get_children():
 		if c is ColorRect:
 			box.remove_child(c)

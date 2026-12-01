@@ -511,6 +511,7 @@ def convert_to_ogg(src_path: Path, ogg_path: Path) -> None:
         [
             "ffmpeg", "-y",
             "-i", str(src_path),
+            "-map", "0:a:0", "-vn",  # Suno mp3s embed cover art; keep audio only
             "-c:a", "libvorbis",
             "-q:a", "6",
             str(ogg_path),

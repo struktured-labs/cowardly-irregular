@@ -16,6 +16,11 @@
       "strip": "res://docs/art/facing/overworld_monster_sheets/goblin.png",
       "reviewed": "2026-11-01, cowir-sprites, at 6x: goblin/skeleton/snake/troll/wolf in profile toward travel; bat/ghost/imp/slime/spider are drawn front-on, so facing is not defined for them and the pin only stops an unreviewed redraw"
     },
+    "overworld_monster_sheets/prince_snary": {
+      "sheet_sha256": "ca19c9171d7c44abbc6560bfd8d82289ef552153e7320a8557e70b876f0af17a",
+      "strip": "res://docs/art/facing/overworld_monster_sheets/prince_snary.png",
+      "reviewed": "2026-11-30, cowir-sprites, by eye at 3x: DOWN the face with both eyes, LEFT snout and eye to the left, RIGHT to the right, UP the back of the head (lava spine, no eyes)"
+    },
     "overworld_monster_sheets/imp": {
       "sheet_sha256": "1c27fd47586393e924f637908903bd21cc00536ce02ffd3323ee40b1d8377e27",
       "strip": "res://docs/art/facing/overworld_monster_sheets/imp.png",

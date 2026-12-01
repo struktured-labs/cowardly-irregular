@@ -310,9 +310,9 @@
       "prompt": "Goblins — small, quick, cowardly and armed. Scurry-and-stop motion, a chromatic snicker of a hook that darts and hides, sudden stabs of dissonance like a knife from the dark. Comic menace at knee height: annoying, unpredictable, genuinely dangerous in numbers. Light on its feet throughout — the threat is speed and numbers, never size or weight. Nimble, needling, and small."
     },
     "battle_skeleton": {
-      "title_template": "Bone Rattle",
-      "style": "JRPG battle, spooky, B minor, xylophone, staccato strings, rattling percussion, haunted, 120 BPM",
-      "prompt": "Spooky battle theme for fighting skeletons, rattling xylophone and bone-dry staccato strings, clicking percussion like bones clattering, haunted graveyard energy, eerie but driving, undead menace"
+      "title_template": "Marrow March",
+      "style": "16-bit SNES JRPG battle, undead skeleton fight, danse macabre, D minor, 148 BPM, galloping timpani, hard snare, col legno strings and wood-block bone clatter, pipe organ stabs, defiant brass ostinato, aggressive and driving, not cute",
+      "prompt": "A squad of skeletons that reassemble faster than you can knock them down. Col legno strings and wood-block clatter like bones snapping back into place, galloping timpani driving a relentless march, pipe organ stabs under a defiant brass melody. A danse macabre that HITS HARD rather than tiptoes. A short middle section drops to creeping harpsichord and low hollow choir before the march rebuilds even heavier. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental."
     },
     "battle_wolf": {
       "title_template": "Howl of the Pack",

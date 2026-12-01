@@ -2547,3 +2547,8 @@ func set_player_job(job_name: String) -> void:
 func set_player_appearance(leader) -> void:
 	if player and player.has_method("set_appearance_from_leader"):
 		player.set_appearance_from_leader(leader)
+
+
+## Not a BaseInterior, so GameLoop's deriver asks this directly; without it an autogrind ending here played the field bed.
+func _get_music_track() -> String:
+	return "interior_tavern"

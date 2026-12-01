@@ -146,7 +146,7 @@ func _build_ui() -> void:
 
 func _job_line_h(base: int) -> float:
 	var fs: int = TextScale.scaled(base)
-	var f: Font = ThemeDB.fallback_font
+	var f: Font = UiFont.display() if UiFont else ThemeDB.fallback_font
 	return float(fs) * 1.4 if f == null else f.get_height(fs)
 
 
@@ -155,7 +155,7 @@ func _job_line_h(base: int) -> float:
 ## A slot row with NO description still has a caption and an equipped-job line, and 56 was a
 ## literal: at 200% the equipped name alone drew to 68. Floored at the shipped 56.
 func _slot_row_min_h() -> float:
-	return maxf(SLOT_ROW_MIN_HEIGHT, _slot_equip_y() + _job_line_h(12) + SLOT_DESC_BOTTOM_PAD)
+	return maxf(SLOT_ROW_MIN_HEIGHT, _slot_equip_y() + _job_line_h(14) + SLOT_DESC_BOTTOM_PAD)
 
 
 func _slot_caption_y() -> float:
@@ -163,11 +163,12 @@ func _slot_caption_y() -> float:
 
 
 func _slot_equip_y() -> float:
-	return _slot_caption_y() + _job_line_h(10) + 2.0
+	# Caption and equipped name both draw at 14px; measure that line, not the leftover 10/12.
+	return _slot_caption_y() + _job_line_h(14) + 2.0
 
 
 func _slot_desc_y() -> float:
-	return _slot_equip_y() + _job_line_h(12) + 2.0
+	return _slot_equip_y() + _job_line_h(14) + 2.0
 
 
 ## The wrapped height of a job-list description at THIS preset and THIS row width. Same
@@ -199,11 +200,11 @@ func _list_stats_y() -> float:
 
 
 func _list_abilities_y() -> float:
-	return _list_stats_y() + _job_line_h(10) + 2.0
+	return _list_stats_y() + _job_line_h(14) + 2.0
 
 
 func _list_desc_y() -> float:
-	return _list_abilities_y() + _job_line_h(9) + 2.0
+	return _list_abilities_y() + _job_line_h(14) + 2.0
 
 
 ## Stats-panel geometry. The fonts here already scaled; the PITCHES did not, so at 125% the
@@ -215,15 +216,15 @@ func _stats_first_row_y() -> float:
 
 
 func _stats_row_h() -> float:
-	return _job_line_h(12) + 11.0
+	return _job_line_h(14) + 11.0
 
 
 func _stats_header_pitch() -> float:
-	return _job_line_h(11) + 4.0
+	return _job_line_h(14) + 4.0
 
 
 func _stats_ability_pitch() -> float:
-	return _job_line_h(10) + 2.0
+	return _job_line_h(14) + 2.0
 
 
 ## What the character panel's five labels actually need. Mirrors _create_character_panel's own
@@ -572,7 +573,7 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 ## in a neighbouring menu today.
 func _stats_col_width(stats: Array) -> float:
 	var fs: int = TextScale.scaled(14)
-	var f: Font = ThemeDB.fallback_font
+	var f: Font = UiFont.display() if UiFont else ThemeDB.fallback_font
 	if f == null:
 		return 0.0
 	var widest := 0.0

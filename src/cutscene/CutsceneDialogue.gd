@@ -649,7 +649,7 @@ func _box_metrics() -> Dictionary:
 	var text_h := float(BOX_HEIGHT - TILE_SIZE * 4 - 30)
 	var box_h := float(BOX_HEIGHT)
 	var hint_y := box_h - 20.0
-	if speaker_px > 18 or body_px > 16 or hint_px > 12:
+	if speaker_px > 18 or body_px > 16 or hint_px > 14:
 		var hint_block: float = hint_h + 6.0
 		text_y = float(TILE_SIZE * 2 - 8) + speaker_h + 4.0
 		## ⛔ THE RATIO IS SQUARED, AND PROPORTIONAL GROWTH WAS NOT ENOUGH. Measured: growing the

@@ -122,28 +122,49 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 
-	# Direction → slot. This is the whole point of the ring, so it takes the raw
-	# vector rather than stepping, letting a diagonal land directly on a diagonal spoke.
-	var dir := _input_direction(event)
-	if dir != Vector2.ZERO:
-		_select_toward(dir)
+	# Stick still aims at a spoke by angle (diagonals land on diagonal slots).
+	# A D-pad press is almost always one axis, so the same aim only reached 4 of
+	# 8+ values (t377u). Left/right and up/down step one slot at a time instead.
+	if event is InputEventJoypadMotion:
+		var dir := _stick_direction(event)
+		if dir != Vector2.ZERO:
+			_select_toward(dir)
+			get_viewport().set_input_as_handled()
+		return
+	if event.is_echo():
+		return
+	var step := 0
+	if event.is_action_pressed("ui_right") or event.is_action_pressed("ui_down"):
+		step = 1
+	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_up"):
+		step = -1
+	if step != 0:
+		_step_selection(step)
 		get_viewport().set_input_as_handled()
 
 
-func _input_direction(event: InputEvent) -> Vector2:
+func _stick_direction(event: InputEvent) -> Vector2:
 	if event is InputEventJoypadMotion:
 		var v := Vector2(
 			Input.get_joy_axis(event.device, JOY_AXIS_LEFT_X),
 			Input.get_joy_axis(event.device, JOY_AXIS_LEFT_Y))
 		return v if v.length() > DEADZONE else Vector2.ZERO
-	if event.is_echo():
-		return Vector2.ZERO
-	var d := Vector2.ZERO
-	if event.is_action_pressed("ui_up"):    d += Vector2.UP
-	if event.is_action_pressed("ui_down"):  d += Vector2.DOWN
-	if event.is_action_pressed("ui_left"):  d += Vector2.LEFT
-	if event.is_action_pressed("ui_right"): d += Vector2.RIGHT
-	return d
+	return Vector2.ZERO
+
+
+## Walks the current page's options, then the rest of the list, so every ring
+## value is reachable from the D-pad. Wraps.
+func _step_selection(delta: int) -> void:
+	if _options.is_empty() or delta == 0:
+		return
+	var next: int = wrapi(_selected + delta, 0, _options.size())
+	if next == _selected:
+		return
+	_selected = next
+	_page = _selected / RING_CAPACITY
+	if SoundManager:
+		SoundManager.play_ui("menu_move")
+	queue_redraw()
 
 
 ## Picks the slot whose angle best matches the pushed direction.

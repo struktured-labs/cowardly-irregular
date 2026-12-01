@@ -77,9 +77,23 @@ var _has_save: bool = false
 
 func _ready() -> void:
 	layer = 99  # Above everything except transitions
+	add_to_group(OverworldMinimap.HUD_GROUP)  # so a leftover tutorial card can sit clear of the title and buttons, and raise above this dimmer
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()
 	visible = false
+
+
+## The dimmer is full-screen; only the words and buttons are reserved so a tutorial card can still find a clear band.
+func reserved_rect() -> Rect2:
+	if not visible or not is_instance_valid(_container):
+		return Rect2()
+	var union := Rect2()
+	for child in _container.get_children():
+		if child is Label and (child as Label).is_visible_in_tree():
+			var r: Rect2 = (child as Label).get_global_rect()
+			if r.has_area():
+				union = r if not union.has_area() else union.merge(r)
+	return union
 
 
 func _build_ui() -> void:

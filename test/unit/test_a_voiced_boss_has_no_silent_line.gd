@@ -70,10 +70,13 @@ func _panel_lines(voices: Array) -> Array:
 				continue
 			for line in b[pool]:
 				var s := str(line).strip_edges()
-				var colon := s.find(": ")
-				if colon <= 0 or colon > 40 or (s.begins_with("*") and s.ends_with("*")):
+				if s.begins_with("*") and s.ends_with("*"):
 					continue
-				var spk := s.substr(0, colon).strip_edges()
+				var colon := s.find(": ")
+				## A line with no "Name: " is spoken under the boss's own name (every Masterite's last words).
+				var spk := s.substr(0, colon).strip_edges() if colon > 0 and colon <= 40 else str(b.get("display_name", ""))
+				if spk == "":
+					continue
 				if _has_voice(spk, voices):
 					out.append([spk, DialoguePrompts.spoken_line(s), "boss_dialogue.json %s.%s" % [bid, pool]])
 	return out

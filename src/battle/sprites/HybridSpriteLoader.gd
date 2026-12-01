@@ -157,6 +157,13 @@ static func _manifest_section(section: String) -> Dictionary:
 	return {}
 
 
+## The sheet path an overworld section DECLARES for an id, or "" when it declares none.
+static func overworld_sheet_path(section: String, id: String) -> String:
+	_load_manifest()
+	var entry = _manifest_section(section).get(id, {})
+	return str(entry.get("path", "")) if entry is Dictionary else ""
+
+
 ## The same question for any overworld section — players, npcs, monsters all declare walk rows.
 ##
 ## ⛔ ONE OWNER, NOT ONE PER SECTION. A third near-identical copy is how this fleet ended up

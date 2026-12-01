@@ -112,10 +112,13 @@ func test_the_card_description_fills_its_box_at_every_text_size() -> void:
 			problems.append("@100%% the card's %d px is under %.1fx the list's %d" % [px, AbilityZoom.MIN_FACTOR, AbilityZoomCard.unzoomed_px()])
 		if _drawn_h(d) > card.description_box().y + 0.5:
 			problems.append("@%s the description draws %d px in a %d px box" % [str(scale), int(_drawn_h(d)), int(card.description_box().y)])
-		var vp: Vector2 = card.get_viewport_rect().size
+		var panel: Panel = card.card_panel()
+		var card_r := Rect2(panel.global_position, panel.size).grow(1.0)
 		for l in card.row_labels():
-			var r := Rect2((l as Control).global_position, (l as Control).get_combined_minimum_size())
-			if r.end.x > vp.x * 0.8 + 1.0 or r.end.y > vp.y * 0.83 + 1.0:
+			var r := Rect2((l as Control).global_position, (l as Control).size)
+			if r.size.x <= 0.0 or r.size.y <= 0.0:
+				r.size = (l as Control).get_combined_minimum_size()
+			if not card_r.encloses(r):
 				problems.append("@%s fact '%s' leaves the card %s" % [str(scale), (l as Label).text, str(r)])
 		if card.row_labels().size() < 4:
 			problems.append("@%s the card shows %d fact labels" % [str(scale), card.row_labels().size()])

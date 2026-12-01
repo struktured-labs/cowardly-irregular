@@ -424,6 +424,13 @@ func play_cutscene_from_data(cutscene_id: String, data: Dictionary, replay: bool
 		_begin_staging(_scene_spawns_party_puppet(data))
 	elif not _try_load_backdrop_image(data):
 		await _capture_background()
+
+	# Same entry fade as play_cutscene — keep the two entry points in sync.
+	if _should_fade_music_for(data):
+		_pre_cutscene_music = _world_bed_snapshot()
+		SoundManager.fade_out_music(0.3)
+		await get_tree().create_timer(0.3).timeout
+
 	cutscene_started.emit(cutscene_id)
 	_freeze_player()
 
@@ -1001,7 +1008,8 @@ func _step_stop_music(_step: Dictionary) -> void:
 	_music_stopped_by_step = true
 	_own_music_track = ""
 	if SoundManager:
-		SoundManager.stop_music()
+		# Same length as the entry fade: a mid-scene stop_music was a click.
+		SoundManager.fade_out_music(0.3)
 
 
 func _step_play_sfx(step: Dictionary) -> void:

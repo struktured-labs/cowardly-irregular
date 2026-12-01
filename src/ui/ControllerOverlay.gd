@@ -59,6 +59,21 @@ const LABEL_OFFSETS = {
 }
 
 
+## The pixel 14px title's ink is taller than the 16 px baseline left for it; drop the pad
+## (and grow the legend) so the title and the shoulder labels no longer print through each other.
+static func chrome_shift(font: Font = null) -> float:
+	var f: Font = font if font != null else UiFont.display()
+	if f == null:
+		return 0.0
+	var title_bot: float = 1.0 + f.get_height(TEXT_PX)
+	var shoulder_top: float = POS_L.y + LABEL_OFFSETS["l"].y - f.get_ascent(TEXT_PX)
+	return maxf(0.0, title_bot + 2.0 - shoulder_top)
+
+
+static func pad_size(font: Font = null) -> Vector2:
+	return OVERLAY_SIZE + Vector2(0, chrome_shift(font))
+
+
 ## ⛔ WATCHES BOTH THINGS IT IS DERIVED FROM, AND WATCHED NEITHER. The corner was computed once by
 ## GameLoop at creation and this overlay is cached for a whole autogrind session, so a resize
 ## stranded it: measured 1280x720 -> 640x480, position (950, 520) unchanged, right edge 1270 and
@@ -68,7 +83,7 @@ const LABEL_OFFSETS = {
 ## surface that draws the buttons was outside that convention.
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	size = OVERLAY_SIZE
+	size = pad_size()
 	scale = Vector2.ONE * overlay_scale()
 	Input.joy_connection_changed.connect(_on_pad_changed)
 	# Cached for a whole grind session, so a Text Size change made meanwhile must reach it, shown or hidden.
@@ -129,7 +144,7 @@ static func overlay_scale() -> float:
 
 ## The legend's on-screen footprint at the current Text Size: what anchoring and the keep-clear slide must place.
 func drawn_size() -> Vector2:
-	return OVERLAY_SIZE * scale
+	return pad_size() * scale
 
 
 func _on_text_size_changed(_scale: float) -> void:
@@ -150,11 +165,12 @@ func set_context(context: Dictionary) -> void:
 
 
 func _draw() -> void:
-	var bg_rect = Rect2(Vector2.ZERO, OVERLAY_SIZE)
+	var dy := Vector2(0, chrome_shift())
+	var bg_rect = Rect2(Vector2.ZERO, pad_size())
 	draw_rect(bg_rect, BG_COLOR)
 	draw_rect(bg_rect, BORDER_COLOR, false, 1.0)
 
-	var body_rect = Rect2(BODY_CENTER - BODY_SIZE / 2, BODY_SIZE)
+	var body_rect = Rect2(BODY_CENTER + dy - BODY_SIZE / 2, BODY_SIZE)
 	draw_rect(body_rect, Color(0.08, 0.07, 0.12, 0.6), true)
 	draw_rect(body_rect, Color(0.25, 0.2, 0.35, 0.4), false, 1.5)
 
@@ -162,7 +178,6 @@ func _draw() -> void:
 	_draw_shoulder(POS_R, "r", false)
 
 	_draw_dpad(POS_DPAD)
-	_draw_label_for("dpad", POS_DPAD)
 
 	# The POSITIONS are physical; only the letters on them were Nintendo's. Index per FACE_GLYPHS.
 	_draw_face_button(POS_A, _face_print(1, "E"), "a")
@@ -184,11 +199,26 @@ func _draw() -> void:
 ## Centred over the pad, between the two shoulder labels: at (10, 16) it printed through the L shoulder's "Tier (L+R)".
 static func title_pos(font: Font) -> Vector2:
 	var w: float = font.get_string_size(TITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_PX).x
-	return Vector2(roundf((OVERLAY_SIZE.x - w) / 2.0), TITLE_BASELINE)
+	# Baseline sits at TITLE_BASELINE, but the ink starts at baseline - ascent; never let that
+	# climb out of the legend (pixel 14px ascent is 18, so a 16 baseline put the title at y=-2).
+	var y: float = maxf(TITLE_BASELINE, font.get_ascent(TEXT_PX) + 1.0)
+	return Vector2(roundf((OVERLAY_SIZE.x - w) / 2.0), y)
 
 
-static func label_pos(button_id: String) -> Vector2:
-	return BUTTON_POS.get(button_id, Vector2.ZERO) + LABEL_OFFSETS.get(button_id, Vector2(15, -5))
+static func label_pos(button_id: String, font: Font = null) -> Vector2:
+	return BUTTON_POS.get(button_id, Vector2.ZERO) + LABEL_OFFSETS.get(button_id, Vector2(15, -5)) + Vector2(0, chrome_shift(font))
+
+
+static func clamp_label_at(at: Vector2, text: String, font: Font = null) -> Vector2:
+	var f: Font = font if font != null else UiFont.display()
+	if f == null or text == "":
+		return at
+	var w: float = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_PX).x
+	var h: float = f.get_height(TEXT_PX)
+	var box: Vector2 = pad_size(f)
+	at.x = clampf(at.x, 0.0, maxf(0.0, box.x - w))
+	at.y = clampf(at.y, f.get_ascent(TEXT_PX), box.y - (h - f.get_ascent(TEXT_PX)))
+	return at
 
 
 static func _text_rect(font: Font, baseline: Vector2, text: String) -> Rect2:
@@ -202,7 +232,7 @@ static func drawn_text_rects(context: Dictionary, font: Font = null) -> Dictiona
 	var out := {"title": _text_rect(f, title_pos(f), TITLE)}
 	for id in context:
 		if str(context[id]) != "" and BUTTON_POS.has(id):
-			out[id] = _text_rect(f, label_pos(id), str(context[id]))
+			out[id] = _text_rect(f, clamp_label_at(label_pos(id, f), str(context[id]), f), str(context[id]))
 	return out
 
 
@@ -216,6 +246,7 @@ func _face_print(index: int, position_initial: String) -> String:
 
 
 func _draw_face_button(pos: Vector2, letter: String, button_id: String) -> void:
+	pos += Vector2(0, chrome_shift())
 	var has_label = _button_labels.has(button_id) and _button_labels[button_id] != ""
 	var color = BUTTON_HIGHLIGHT if has_label else BUTTON_COLOR
 	draw_circle(pos, BUTTON_RADIUS, color)
@@ -229,6 +260,7 @@ func _draw_face_button(pos: Vector2, letter: String, button_id: String) -> void:
 
 
 func _draw_shoulder(pos: Vector2, button_id: String, is_left: bool) -> void:
+	pos += Vector2(0, chrome_shift())
 	var has_label = _button_labels.has(button_id) and _button_labels[button_id] != ""
 	var color = BUTTON_HIGHLIGHT if has_label else BUTTON_COLOR
 	var rect = Rect2(pos - Vector2(25, 8), Vector2(50, 16))
@@ -244,14 +276,17 @@ func _draw_shoulder(pos: Vector2, button_id: String, is_left: bool) -> void:
 
 
 func _draw_dpad(center: Vector2) -> void:
+	center += Vector2(0, chrome_shift())
 	var s = DPAD_SIZE
 	draw_rect(Rect2(center - Vector2(s * 1.5, s * 0.5), Vector2(s * 3, s)), BUTTON_COLOR)
 	draw_rect(Rect2(center - Vector2(s * 0.5, s * 1.5), Vector2(s, s * 3)), BUTTON_COLOR)
 	draw_rect(Rect2(center - Vector2(s * 1.5, s * 0.5), Vector2(s * 3, s)), Color(0.3, 0.25, 0.4, 0.4), false, 1.0)
 	draw_rect(Rect2(center - Vector2(s * 0.5, s * 1.5), Vector2(s, s * 3)), Color(0.3, 0.25, 0.4, 0.4), false, 1.0)
 
+	_draw_label_for("dpad", center)
 
 func _draw_small_button(pos: Vector2, button_id: String, symbol: String = "") -> void:
+	pos += Vector2(0, chrome_shift())
 	var has_label = _button_labels.has(button_id) and _button_labels[button_id] != ""
 	var color = BUTTON_HIGHLIGHT if has_label else BUTTON_COLOR
 	draw_circle(pos, 6, color)
@@ -270,7 +305,7 @@ func _draw_label_for(button_id: String, button_pos: Vector2) -> void:
 		return
 
 	var label_text = _button_labels[button_id]
-	var at: Vector2 = label_pos(button_id)
+	var at: Vector2 = clamp_label_at(label_pos(button_id), label_text)
 
 	var font = UiFont.display()
 	if font:

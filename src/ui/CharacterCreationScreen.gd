@@ -776,11 +776,18 @@ func _show_name_grid() -> void:
 		_name_grid.queue_free()
 
 	## NAME_CHARS outgrew the 4 rows the literal 100px box was built for, so z0123456789 drew outside it.
+	## The 14px pixel face draws a ~24px line, taller than NAME_GRID_ROW_H (18), so the pitch is
+	## measured from the face rather than left as a constant the letters then overflow.
 	var rows: int = (NAME_CHARS.length() + NAME_GRID_COLS - 1) / NAME_GRID_COLS
-	var letters_bottom: int = NAME_GRID_TOP + rows * NAME_GRID_ROW_H
+	var letter_px: int = TextScale.scaled(14)
+	var row_h: int = NAME_GRID_ROW_H
+	var grid_font: Font = UiFont.display()
+	if grid_font != null:
+		row_h = maxi(NAME_GRID_ROW_H, int(ceili(float(grid_font.get_height(letter_px)))))
+	var letters_bottom: int = NAME_GRID_TOP + rows * row_h
 	var btn_y: int = letters_bottom + 4
-	var hint_y: int = btn_y + NAME_GRID_ROW_H
-	var box_h: int = hint_y + NAME_GRID_ROW_H
+	var hint_y: int = btn_y + row_h
+	var box_h: int = hint_y + row_h
 
 	_name_grid = Control.new()
 	_name_grid.position = Vector2(20, PANEL_HEIGHT - box_h - NAME_GRID_PAD)
@@ -820,8 +827,9 @@ func _show_name_grid() -> void:
 			var letter = Label.new()
 			letter.name = "Char_%d_%d" % [row_idx, col_idx]
 			letter.text = c if c != " " else "_"
-			letter.position = Vector2(15 + col_idx * 22, grid_start_y + row_idx * NAME_GRID_ROW_H)
-			letter.add_theme_font_size_override("font_size", TextScale.scaled(14))
+			letter.position = Vector2(15 + col_idx * 22, grid_start_y + row_idx * row_h)
+			letter.size = Vector2(22, row_h)
+			letter.add_theme_font_size_override("font_size", letter_px)
 			_name_grid.add_child(letter)
 
 	# Special buttons: [DEL] [OK]
@@ -829,21 +837,24 @@ func _show_name_grid() -> void:
 	del_btn.name = "DelBtn"
 	del_btn.text = "[DEL]"
 	del_btn.position = Vector2(320, btn_y)
-	del_btn.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	del_btn.size = Vector2(56, row_h)
+	del_btn.add_theme_font_size_override("font_size", letter_px)
 	_name_grid.add_child(del_btn)
 
 	var ok_btn = Label.new()
 	ok_btn.name = "OkBtn"
 	ok_btn.text = "[OK]"
 	ok_btn.position = Vector2(380, btn_y)
-	ok_btn.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	ok_btn.size = Vector2(48, row_h)
+	ok_btn.add_theme_font_size_override("font_size", letter_px)
 	_name_grid.add_child(ok_btn)
 
 	# Instructions
 	var hint = Label.new()
 	hint.text = "[D-pad] Move  %s Select  %s Delete  %s Done" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel"), InputProfileManager.hint_for_action("ui_menu")]
 	hint.position = Vector2(10, hint_y)
-	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	hint.size = Vector2(540, row_h)
+	hint.add_theme_font_size_override("font_size", letter_px)
 	hint.add_theme_color_override("font_color", Color(0.5, 0.5, 0.6))
 	_name_grid.add_child(hint)
 

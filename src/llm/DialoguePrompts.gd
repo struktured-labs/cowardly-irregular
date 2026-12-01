@@ -235,12 +235,14 @@ Conditions (AND-chained). type is one of:
   turn, enemy_count, ally_count, item_count, setup_complete,
   ally_has_status, enemy_has_status, not_enemy_has_status, enemy_weak_to, enemy_resists,
   ally_mp_percent,
-  ally_dead, is_night, weather,
+  ally_dead, ally_fallen, is_night, weather,
   always, has_buff, not_has_buff, volatility_band,
   enemy_charging, enemy_signature_in
 Each numeric condition takes op ∈ {<, <=, ==, >=, >, !=} and value.
 ap is the Advance Point bank and runs -4 to +4: 4 is a full bank, negative is debt.
 A value outside that range validates and then never fires.
+ally_fallen takes op and value: the count of downed allies, so
+{"type":"ally_fallen","op":">=","value":2} is "if two are down".
 ally_dead, is_night and always are NULLARY — no op, no value. ally_dead is
 true while any member of the caster's own party is down, whatever the party
 size; pair it with a revival ability id like 'raise'. is_night is true only
@@ -312,9 +314,10 @@ When the fifth action matters, add the condition
 Targets. Values:
   lowest_hp_enemy, highest_hp_enemy, random_enemy,
   highest_speed_enemy, highest_atk_enemy, lowest_magic_defense_enemy,
-  weakest_to_ability, lowest_hp_ally, all_allies, self
+  weakest_to_ability, lowest_hp_ally, all_allies, single_ally, dead_ally, self
 weakest_to_ability aims an elemental ability at the enemy weak to its element
 (and skips immune enemies) — pair it with an elemental ability id like fire.
+dead_ally aims a revival at a fallen ally; single_ally picks one living ally.
 ⚠️ A target name belongs ONLY in an action's "target" field. It is NEVER a
 condition type. To attack the weakest enemy every turn, the condition is
 {"type":"always"} and the TARGET is lowest_hp_enemy:
@@ -352,16 +355,16 @@ const AUTOGRIND_GRAMMAR_DESCRIPTION := """Autogrind rules control the WHOLE PART
 Rules are evaluated top-to-bottom, first match wins.
 
 Conditions (AND-chained). type is one of:
-  party_hp_min, party_hp_avg, party_mp_avg, alive_count, member_dead,
-  member_injured, member_hp, member_mp, member_status,
-  corruption, efficiency, battles_done, win_streak,
+  party_hp_min, party_hp_avg, party_mp_avg, party_ap_min, alive_count, fallen_count,
+  member_dead, member_injured, member_hp, member_mp, member_ap, member_status,
+  enemy_hp_min, corruption, efficiency, battles_done, win_streak,
   time_elapsed, inventory_items, ability_learned, reached_level,
   rare_item_found, always
 Numeric conditions take op ∈ {<, <=, ==, >=, >, !=} and value.
-member_hp / member_mp / member_status / member_dead accept an OPTIONAL "member" (a job id
+member_hp / member_mp / member_ap / member_status / member_dead accept an OPTIONAL "member" (a job id
 such as "cleric", or a character name). With it the condition asks about that character;
 without it, about ANY party member. member_hp and member_mp read only LIVING members:
-a fallen member is member_dead, never low HP, so put revive_fallen on a member_dead row.
+a fallen member is member_dead or fallen_count, never low HP, so put revive_fallen on a member_dead or fallen_count row.
 member_status reads only LIVING members too: a fallen member matches no status.
 member_status takes the status NAME in "value";
 the only ids that exist are listed below.
@@ -1224,8 +1227,10 @@ static func _format_numeric_scales(kit_context: Dictionary) -> String:
 	lines.append("\n\nWHAT THE NUMBERS MEAN. A value on the wrong scale validates and then")
 	lines.append("never fires, so these are not hints:")
 	lines.append("  time_elapsed    MINUTES of this session. 30 means half an hour, NOT seconds.")
-	lines.append("  party_hp_min / party_hp_avg / party_mp_avg / member_hp / member_mp")
+	lines.append("  party_hp_min / party_hp_avg / party_mp_avg / member_hp / member_mp / enemy_hp_min")
 	lines.append("                  PERCENT, 0-100.")
+	lines.append("  party_ap_min / member_ap    action points, typically -4..+4.")
+	lines.append("  fallen_count                how many party members are down.")
 	lines.append("  corruption      a level that starts at 0.0 and rises slowly. This session")
 	lines.append("                  stops itself at %s, so anything above that never fires." % str(scales.get("corruption_limit", 4.5)))
 	lines.append("  efficiency      a multiplier that starts at %s, not a percent." % str(scales.get("efficiency_start", 1.0)))

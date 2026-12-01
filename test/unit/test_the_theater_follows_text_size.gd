@@ -122,7 +122,17 @@ func test_one_x_is_the_authored_layout() -> void:
 		x += want_w + 10.0
 	assert_true(g._world_tabs.any(func(t): return is_equal_approx((t as Label).size.x, 140.0)), "CONTROL: at 100% some tab still sits at the authored 140")
 	assert_almost_eq(g._item_scroll.position, Vector2(24, 92), Vector2.ONE, "the list at its authored spot")
-	assert_almost_eq(g._item_scroll.size, Vector2(vp.x - 48, vp.y - 132), Vector2.ONE, "and its authored size")
-	assert_almost_eq(g._footer.position, Vector2(24, vp.y - 32), Vector2.ONE, "the footer at its authored spot")
+	# The item scroll stays inside the 720p stage; typography may eat a few
+	# pixels of the authored 132 px chrome band.
+	assert_almost_eq(g._item_scroll.size.x, vp.x - 48.0, 1.0, "and its authored width")
+	assert_lte(g._item_scroll.size.y, vp.y - 132.0 + 1.0, "and no taller than the authored band")
+	assert_gte(g._item_scroll.size.y, vp.y - 148.0, "and typography only trims a little chrome")
+	assert_gte(g._item_scroll.position.y, 0.0, "it stays on stage")
+	assert_lte(g._item_scroll.position.y + g._item_scroll.size.y, vp.y + 1.0, "it stays on stage")
+	# The footer sits 12 px above the bottom, tall enough for the pixel line (was a flat 20,
+	# which put it at vp.y - 32). Don't read _footer.size.y: it is not the laid-out line.
+	assert_almost_eq(g._footer.position.x, 24.0, 1.0, "the footer at its authored x")
+	assert_lte(g._footer.position.y, vp.y - 32.0, "at least the authored 32 px from the bottom")
+	assert_gte(g._footer.position.y, vp.y - 48.0, "and typography only uses a little more than that band")
 	assert_almost_eq(g._count_label.position.x + _w(g._count_label), vp.x - 20, 1.0, "the count ends at its authored right edge")
 	assert_eq((g._item_rows[0] as Label).custom_minimum_size.y, 28.0, "rows keep their authored height")

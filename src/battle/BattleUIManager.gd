@@ -858,11 +858,13 @@ func update_enemy_status() -> void:
 		if i >= _enemy_status_boxes.size():
 			break
 		_update_enemy_member_status(i, roster[i])
+	_fit_enemy_scroll()
+	_follow_acting_enemy()
 
 
 func _ensure_enemy_status_boxes() -> void:
 	"""Ensure we have status boxes for enemies that belong on the panel."""
-	var container = _scene.get_node_or_null("UI/EnemyStatusPanel/VBoxContainer")
+	var container := _enemy_list()
 	if not container:
 		return
 
@@ -871,7 +873,7 @@ func _ensure_enemy_status_boxes() -> void:
 	if same:
 		for i in roster.size():
 			var box = _enemy_status_boxes[i]
-			if not is_instance_valid(box) or box.get_meta("panel_enemy", null) != roster[i]:
+			if not is_instance_valid(box) or (box.get_meta("panel_enemy") if box.has_meta("panel_enemy") else null) != roster[i]:
 				same = false
 				break
 		if same:
@@ -880,6 +882,9 @@ func _ensure_enemy_status_boxes() -> void:
 	# Clear existing dynamic boxes
 	for box in _enemy_status_boxes:
 		if is_instance_valid(box):
+			## Out of the list now: a queued box still counts toward the list's height until it is freed.
+			if box.get_parent():
+				box.get_parent().remove_child(box)
 			box.queue_free()
 	_enemy_status_boxes.clear()
 
@@ -890,6 +895,88 @@ func _ensure_enemy_status_boxes() -> void:
 		box.set_meta("panel_enemy", enemy)
 		container.add_child(box)
 		_enemy_status_boxes.append(box)
+
+
+## The enemy boxes live in a list that scrolls once it reaches the turn-order card, keeping room for one log line (struktured: text grows, wraps or scrolls, never shrinks).
+func _enemy_list() -> VBoxContainer:
+	var column: Node = _scene.get_node_or_null("UI/EnemyStatusPanel/VBoxContainer")
+	if column == null:
+		return null
+	var scroll := column.get_node_or_null("EnemyScroll") as ScrollContainer
+	if scroll == null:
+		scroll = ScrollContainer.new()
+		scroll.name = "EnemyScroll"
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		scroll.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		column.add_child(scroll)
+		var list := VBoxContainer.new()
+		list.name = "EnemyList"
+		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(list)
+		list.minimum_size_changed.connect(_fit_enemy_scroll)
+	return scroll.get_node("EnemyList") as VBoxContainer
+
+
+func _enemy_scroll() -> ScrollContainer:
+	return _scene.get_node_or_null("UI/EnemyStatusPanel/VBoxContainer/EnemyScroll") as ScrollContainer
+
+
+## Tallest the list may stand: down to the turn-order card's resting top, less the gaps and one line of battle log.
+func enemy_list_cap() -> float:
+	var scroll := _enemy_scroll()
+	var panel := _scene.get_node_or_null("UI/EnemyStatusPanel") as Control
+	if scroll == null or panel == null:
+		return INF
+	var chrome: float = panel.get_combined_minimum_size().y - scroll.custom_minimum_size.y
+	var log_need: float = 0.0
+	var log_panel := _scene.get_node_or_null("UI/BattleLogPanel") as Control
+	if log_panel != null and _scene.has_method("_log_panel_chrome"):
+		log_need = _scene._log_panel_chrome(log_panel) + _scene.LOG_PANEL_MIN_TEXT_HEIGHT + _scene.LOG_PANEL_GAP
+	var card_top: float = _scene.get_viewport_rect().size.y - CTB_REST_TOP
+	var first_box: float = 0.0
+	if not _enemy_status_boxes.is_empty() and is_instance_valid(_enemy_status_boxes[0]):
+		first_box = _enemy_status_boxes[0].get_combined_minimum_size().y
+	return maxf(first_box, card_top - _scene.LOG_PANEL_GAP - log_need - panel.offset_top - chrome)
+
+
+func _fit_enemy_scroll() -> void:
+	var scroll := _enemy_scroll()
+	if scroll == null:
+		return
+	var list := scroll.get_node_or_null("EnemyList") as Control
+	if list == null:
+		return
+	var want: float = minf(list.get_combined_minimum_size().y, enemy_list_cap())
+	if not is_equal_approx(scroll.custom_minimum_size.y, want):
+		scroll.custom_minimum_size.y = want
+
+
+## A scrolled list keeps the enemy whose turn it is in view.
+func _follow_acting_enemy() -> void:
+	var scroll := _enemy_scroll()
+	var acting = BattleManager.current_combatant if BattleManager else null
+	if scroll == null or acting == null:
+		return
+	## Boxes are indexed by the visible roster, not raw test_enemies (dead Cheese It!
+	## minions leave the panel). A deferred follow must re-check the box: four mid-ability
+	## summons rebuild the list and queue_free the previous boxes, and ensure_control_visible
+	## on a queued box SIGSEGVs in dynamic_cast (test_an_open_boss_line_never_holds_an_autobattle_fight).
+	var roster: Array = _panel_enemies()
+	var i: int = roster.find(acting)
+	if i >= 0 and i < _enemy_status_boxes.size() and is_instance_valid(_enemy_status_boxes[i]):
+		# Untyped args: this manager is a RefCounted, and a typed Control argument
+		# on call_deferred fails with "Cannot convert argument 2 from Object to Object".
+		_ensure_enemy_box_visible.call_deferred(scroll, _enemy_status_boxes[i])
+
+
+func _ensure_enemy_box_visible(scroll, box) -> void:
+	if not is_instance_valid(scroll) or not is_instance_valid(box):
+		return
+	if not (scroll is ScrollContainer) or not (box is Control):
+		return
+	if scroll.is_inside_tree() and box.is_inside_tree():
+		scroll.ensure_control_visible(box)
 
 
 func _create_enemy_status_box(idx: int, enemy: Combatant) -> VBoxContainer:
@@ -1173,6 +1260,8 @@ var _ctb_timeline: VBoxContainer = null
 ## One right edge for the whole left column (Enemies, Log, Turn Order). struktured 2026-10-05: "a bit too wide ... some are different widths than others".
 ## BattleScene.tscn's EnemyStatusPanel and BattleLogPanel use the same 205.
 const LEFT_COLUMN_RIGHT := 205.0
+## The turn-order card rests this far above the bottom edge; the enemy list cap and the log budget both read it.
+const CTB_REST_TOP := 230.0
 var _ctb_panel: PanelContainer = null
 
 func _update_turn_order_strip() -> void:

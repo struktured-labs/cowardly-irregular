@@ -34,6 +34,22 @@ const HINT_COLOR := Color(0.6, 0.6, 0.7)
 static func k(v: float) -> float:
 	return roundf(v * float(TextScale.scaled(100)) / 100.0)
 
+
+## Authored 260 px plus the typography the continue hint actually needs, so an
+## agreeing reveal stays on this base and only a bag-line / long description grows it.
+static func panel_base_h() -> float:
+	var face: Font = UiFont.body() if UiFont else null
+	var hint_px: int = TextScale.scaled(14)
+	var hint_line: float = k(18.0)
+	if face != null:
+		hint_line = maxf(hint_line, float(face.get_height(hint_px)))
+	var hint_reserve: float = maxf(k(22.0), hint_line)
+	var desc_band: float = k(DESC_BAND_H)
+	if face != null:
+		desc_band = maxf(desc_band, face.get_height(TextScale.scaled(DESC_FONT_SIZE)))
+	return k(PANEL_H) + maxf(0.0, hint_reserve - k(22.0)) + maxf(0.0, desc_band - k(DESC_BAND_H))
+
+
 var _bg: ColorRect = null
 var _panel: Control = null
 var _hint: Label = null
@@ -131,6 +147,8 @@ func _present(item: Dictionary) -> void:
 	var desc_h: float = k(DESC_BAND_H)
 	if desc_text != "":
 		var probe := Label.new()
+		if UiFont and UiFont.body():
+			probe.add_theme_font_override("font", UiFont.body())
 		probe.add_theme_font_size_override("font_size", TextScale.scaled(DESC_FONT_SIZE))
 		add_child(probe)
 		var pf: Font = probe.get_theme_font("font")
@@ -140,7 +158,11 @@ func _present(item: Dictionary) -> void:
 		remove_child(probe)
 		probe.queue_free()
 	var pw: float = k(PANEL_W)
-	var panel_h: float = k(PANEL_H) + (k(EXTRA_LINE_H) if show_bag else 0.0) + (desc_h - k(DESC_BAND_H))
+	var face: Font = UiFont.body() if UiFont else null
+	var one_line_desc: float = k(DESC_BAND_H)
+	if face != null:
+		one_line_desc = maxf(one_line_desc, face.get_height(TextScale.scaled(DESC_FONT_SIZE)))
+	var panel_h: float = panel_base_h() + (k(EXTRA_LINE_H) if show_bag else 0.0) + maxf(0.0, desc_h - one_line_desc)
 
 	# Panel
 	_panel = Control.new()
@@ -243,6 +265,8 @@ func _present(item: Dictionary) -> void:
 	desc.position = Vector2(k(20), desc_y)
 	desc.size = Vector2(pw - k(40), desc_h)
 	desc.text = str(item.get("description", ""))
+	if UiFont and UiFont.body():
+		desc.add_theme_font_override("font", UiFont.body())
 	desc.add_theme_font_size_override("font_size", TextScale.scaled(DESC_FONT_SIZE))
 	desc.add_theme_color_override("font_color", DESC_COLOR)
 	_panel.add_child(desc)
@@ -251,9 +275,16 @@ func _present(item: Dictionary) -> void:
 	var hint := Label.new()
 	hint.text = continue_hint_text()
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.position = Vector2(0, panel_h - k(22.0))
-	hint.size = Vector2(pw, k(18))
-	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	var hint_px: int = TextScale.scaled(14)
+	var hint_font: Font = UiFont.body() if UiFont else null
+	var hint_line: float = k(18.0)
+	if hint_font != null:
+		hint_line = maxf(hint_line, float(hint_font.get_height(hint_px)))
+		hint.add_theme_font_override("font", hint_font)
+	var hint_reserve: float = maxf(k(22.0), hint_line)
+	hint.position = Vector2(0, panel_h - hint_reserve)
+	hint.size = Vector2(pw, hint_reserve)
+	hint.add_theme_font_size_override("font_size", hint_px)
 	hint.add_theme_color_override("font_color", HINT_COLOR)
 	_panel.add_child(hint)
 	_hint = hint

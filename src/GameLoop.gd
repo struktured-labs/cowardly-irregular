@@ -1576,6 +1576,15 @@ func _input(event: InputEvent) -> void:
 				_open_party_chat_menu()
 				get_viewport().set_input_as_handled()
 
+	# R shoulder / C = Ask the companion (exploration only, once he is with the party). A save crystal's warp consumes R first.
+	if InputMap.has_action(CompanionAskMenu.ACTION) and event.is_action_pressed(CompanionAskMenu.ACTION):
+		if current_state == LoopState.EXPLORATION and not _overworld_menu and not _field_editor_open() and not _field_modal_open():
+			if (InputLockManager and InputLockManager.is_locked()) or _transition_in_progress:
+				return
+			if CompanionAsk.is_available():
+				_open_companion_ask()
+				get_viewport().set_input_as_handled()
+
 
 ## struktured 2026-08-25: "what about 'panicky mouse' buttons auto popping it up too".
 ## _unhandled_input receives ONLY events nothing consumed — so a click arriving here IS, by
@@ -2063,6 +2072,44 @@ func _on_party_chat_closed(_played_id: String) -> void:
 		_exploration_scene.resume()
 
 
+var _companion_ask_menu: Control = null
+var _companion_ask_layer: CanvasLayer = null
+var _companion_barks: CompanionBarks = null
+
+
+func _open_companion_ask() -> void:
+	if _companion_ask_menu and is_instance_valid(_companion_ask_menu):
+		return
+	if _exploration_scene and _exploration_scene.has_method("pause"):
+		_exploration_scene.pause()
+	_companion_ask_layer = CanvasLayer.new()
+	_companion_ask_layer.layer = 60
+	add_child(_companion_ask_layer)
+	_companion_ask_menu = CompanionAskMenu.new()
+	_companion_ask_menu.context = {"party_jobs": CompanionAsk.jobs_of(party)}
+	_companion_ask_layer.add_child(_companion_ask_menu)
+	_companion_ask_menu.closed.connect(_on_companion_ask_closed)
+	SoundManager.play_ui("menu_open")
+
+
+func _on_companion_ask_closed() -> void:
+	_companion_ask_menu = null
+	if _companion_ask_layer and is_instance_valid(_companion_ask_layer):
+		_companion_ask_layer.queue_free()
+	_companion_ask_layer = null
+	if _exploration_scene and _exploration_scene.has_method("resume"):
+		_exploration_scene.resume()
+
+
+## A scout report or idle bark on entering an area, as a toast; silent unless the companion is with the party.
+func _companion_bark_on_area(map_id: String) -> void:
+	if _companion_barks == null:
+		_companion_barks = CompanionBarks.new()
+	var line: String = _companion_barks.on_area_entered(map_id)
+	if line != "":
+		Toast.show(self, line, CompanionBarks.TOAST_COLOR, CompanionBarks.TOAST_HOLD_SEC)
+
+
 func _on_party_leader_changed(new_index: int) -> void:
 	"""Update the overworld player sprite when the party leader changes"""
 	if party.is_empty() or new_index >= party.size():
@@ -2102,6 +2149,29 @@ func _on_quit_to_title() -> void:
 	party.clear()
 
 	# Show title screen
+	_show_title_screen()
+
+
+## After the END OF THE ALPHA card: go to the title instead of resuming the cave.
+## Does not reset_game_state and does not write or delete saves — the last save stays as the player left it.
+func _return_to_title_after_demo_end() -> void:
+	print("[GAME] Demo end card finished — returning to title (save intact)")
+	_story_chain_depth = 0
+	_cutscene_cooldown = false
+	# Do not flush the deferred Spotlight Unlocked tip into the cave we are leaving.
+	_pending_spotlight_unlock_toast = ""
+	if _overworld_menu and is_instance_valid(_overworld_menu):
+		_overworld_menu.queue_free()
+		_overworld_menu = null
+	if _overworld_menu_layer and is_instance_valid(_overworld_menu_layer):
+		_overworld_menu_layer.queue_free()
+		_overworld_menu_layer = null
+	if _exploration_scene and is_instance_valid(_exploration_scene):
+		_exploration_scene.queue_free()
+		_exploration_scene = null
+	party.clear()
+	InputLockManager.pop_all()
+	Engine.time_scale = 1.0
 	_show_title_screen()
 
 
@@ -2330,6 +2400,8 @@ func check_pending_cutscene() -> void:
 				if completion_flag != "":
 					_set_cutscene_flag_and_mirror(completion_flag)
 					print("[CUTSCENE] %s skipped via Skiptrotter meta-ability — flag %s set" % [pending, completion_flag])
+				if pending == "demo_end" and _demo_mode():
+					_return_to_title_after_demo_end()
 				return
 		_play_story_cutscene(pending)
 
@@ -2616,6 +2688,14 @@ func _get_pending_story_cutscene() -> String:
 	if flags.get("cutscene_flag_rat_king_defeated", false) and not flags.get("cutscene_flag_chapter4_complete", false):
 		if _current_map_id == "overworld":
 			return "world1_chapter4"
+	# Companion join (companion-engine-needs section 2): first dragon cave after the Rat King, or castle floor 1 once all four dragons are down.
+	# Below the demo boundary on purpose. Skipped while the authored scene is absent, and for saves the migration ruled out.
+	if flags.get("cutscene_flag_world1_rat_king_defeat_complete", false) and not flags.get("cutscene_flag_world1_companion_join_complete", false) \
+			and not _chaining_story_cutscene and _companion_join_is_open():
+		if _current_map_id in _COMPANION_JOIN_CAVES:
+			return "world1_companion_join"
+		if _current_map_id == "castle_harmonia" and _cave_floor <= 1 and _all_w1_dragons_defeated():
+			return "world1_companion_join"
 	# Tick 99: bard spotlight unlock — completes the spotlight series.
 	# Original design point was "capital gate" (Scriptura) but
 	# village_capital is registered in locations.json without an
@@ -3081,6 +3161,38 @@ func _set_cutscene_flag_and_mirror(flag: String) -> void:
 	if flag.begins_with("cutscene_flag_"):
 		var bare = flag.substr("cutscene_flag_".length())
 		GameState.set_story_flag(bare)
+	# Every path that closes the join gate (played, chained, Skiptrotter-skipped) lands here, so he joins on all of them.
+	if flag == CompanionData.FLAG_JOIN_COMPLETE:
+		GameState.join_companion()
+		_refresh_companion_follower()
+
+
+const _COMPANION_JOIN_CAVES: Array[String] = ["fire_dragon_cave", "ice_dragon_cave", "lightning_dragon_cave", "shadow_dragon_cave"]
+var _companion_join_scene_ready: int = -1  # -1 unread, 0 absent or placeholder, 1 authored
+
+
+## False when the migration closed the arc or owes a late join, or when there is no authored scene to play.
+func _companion_join_is_open() -> bool:
+	if GameState.is_story_flag_set(CompanionData.FLAG_ARC_SKIPPED) or GameState.is_story_flag_set(CompanionData.FLAG_LATE_JOIN_PENDING):
+		return false
+	if _companion_join_scene_ready < 0:
+		_companion_join_scene_ready = 1 if companion_join_scene_is_authored(CompanionData.JOIN_CUTSCENE_PATH) else 0
+	return _companion_join_scene_ready == 1
+
+
+## The join file exists, parses, and is not the engine's placeholder stub.
+static func companion_join_scene_is_authored(path: String) -> bool:
+	if not FileAccess.file_exists(path):
+		return false
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return parsed is Dictionary and not (parsed as Dictionary).has(CompanionData.PLACEHOLDER_KEY)
+
+
+func _all_w1_dragons_defeated() -> bool:
+	for cave in _COMPANION_JOIN_CAVES:
+		if not GameState.is_story_flag_set(cave.trim_suffix("_cave") + "_defeated"):
+			return false
+	return true
 
 
 ## Fragment reveal → the masterite defeat flag its dungeon writes, and the aftermath scene it chains behind (required only once that scene is in the completion map). Derived from each scene's authored trigger resolved against monsters.json (tmp/gen_fragment_table.py); the trigger is the authority, not the filename.
@@ -3117,6 +3229,7 @@ const _CUTSCENE_COMPLETION_FLAGS := {
 	"world1_chapter1":                  "cutscene_flag_chapter1_complete",
 	"world1_briefing_skipped":          "cutscene_flag_world1_briefing_skipped_complete",
 	"world1_bram_shield":               "cutscene_flag_world1_bram_shield_complete",
+	"world1_companion_join":            "cutscene_flag_world1_companion_join_complete",
 	"world1_scriptura_rogue_door":      "cutscene_flag_world1_scriptura_rogue_door_complete",
 	## Village introductions — without these the gate that fires them never sees a completion flag and loops.
 	"world1_harmonia_npcs":             "cutscene_flag_world1_harmonia_npcs_complete",
@@ -3313,6 +3426,12 @@ func _play_story_cutscene(cutscene_id: String) -> bool:
 				"Cutscene complete: %s" % cutscene_id,
 				{"cutscene_id": cutscene_id, "flag": completion_flag}
 			)
+		# Demo builds: the END OF THE ALPHA card is the last beat. Resume would drop the player
+		# back into the cave and fire the deferred Spotlight Unlocked tip (demo 2026-11-30).
+		# Return to the title instead; saves and GameState flags stay intact.
+		if cutscene_id == "demo_end" and _demo_mode():
+			_return_to_title_after_demo_end()
+			return
 		# Chain a newly-satisfied gate NOW — _start_exploration's own recheck is eaten by the cooldown this play just set (intercom 2359: chapter3 → rogue needed an exit/re-enter).
 		var chained: String = _next_chained_story_cutscene(cutscene_id)
 		if chained != "":
@@ -3681,6 +3800,7 @@ func _restore_party_from_save_data() -> bool:
 	from_dict and the full-state _sync_party_to_game_state.
 	"""
 	_retire_secondary_unlock_beat_for_old_saves()
+	GameState.migrate_companion_for_old_saves()
 	# Doorstep latch is not in the save. Drop it on every restore, including a party-less one, so the loaded room exits at the village gate.
 	_clear_interior_doorstep()
 	if not GameState or GameState.player_party.is_empty():
@@ -5127,6 +5247,7 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 	# Spawn player at correct position
 	if exploration_scene.has_method("spawn_player_at"):
 		exploration_scene.spawn_player_at(_spawn_point)
+	_refresh_companion_follower()
 
 	# Tick 309: override the default spawn marker with _player_position
 	# when one is pending. Sources: battle-return path (saved live coords
@@ -5214,6 +5335,12 @@ func _on_time_of_day_changed(band: String) -> void:
 
 
 ## Post-cutscene resume: the scene is already live under the cutscene (built pre-play since 2026-07-16) — just unlock. Full rebuild only when the cutscene tore scenes down (battle-step duels) or a battle owns the screen.
+## Puts the companion behind the player on the live map once he has joined. Safe to call again: one per scene.
+func _refresh_companion_follower() -> void:
+	if _exploration_scene != null and is_instance_valid(_exploration_scene):
+		CompanionFollower.attach_if_joined(_exploration_scene)
+
+
 func _resume_exploration_after_cutscene() -> void:
 	_cutscene_cooldown = false  # consume — the old rebuild path consumed it at _start_exploration's top
 	# Deferred spotlight-unlock toast: per-job dedupe key so bard/mage/etc each get their moment (the shared key only ever fired once per save)
@@ -6489,6 +6616,7 @@ func _on_area_transition(target_map: String, spawn_point: String) -> void:
 			"Entered %s" % area_display_name,
 			area_ctx,
 		)
+	_companion_bark_on_area(target_map)
 	# Tick 252: fire the matching RebalanceDaemon trigger so daemon gets
 	# the area-transition signal it was designed to react to (not just
 	# the wipe/defeat/level_up triggers). TRIGGER_AREA_ENTERED was
@@ -7090,7 +7218,7 @@ func _autogrind_ui_open() -> bool:
 ## TOP of them (measured 2026-10-02 on main). The autobattle editor is NOT listed: measured, neither its
 ## pad north face nor S ever reaches this opener while it is up, so a term here could never fire.
 func _field_modal_open() -> bool:
-	return _ui_is_showing(_field_settings_menu) or _ui_is_showing(_party_chat_menu)
+	return _ui_is_showing(_field_settings_menu) or _ui_is_showing(_party_chat_menu) or _ui_is_showing(_companion_ask_menu)
 
 
 ## Untyped on purpose: a typed Node parameter rejects a FREED object before the body runs, aborting the caller's whole check.

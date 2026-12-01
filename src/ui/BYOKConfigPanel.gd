@@ -254,7 +254,11 @@ func _build_ui() -> void:
 	## reserving what the longest message WANTS is what put it over Test Connection at 2.0x.
 	var btn_top: float = panel_y + panel_h - _buttons_h() - 20.0
 	var want: float = maxf(_text_h(LONGEST_STATUS, form_w, status_px), float(status_px) * 3.0)
-	_status_label.size = Vector2(form_w, maxf(float(status_px) + LINE_PAD, minf(want, btn_top - (row_y + 12.0) - ROW_GAP)))
+	var status_top: float = row_y + 12.0
+	var room: float = btn_top - status_top - ROW_GAP
+	# Never let the box reach past the panel itself (2.0x ended 2px past the frame).
+	room = minf(room, panel_y + panel_h - status_top - 2.0)
+	_status_label.size = Vector2(form_w, maxf(float(status_px) + LINE_PAD, minf(want, maxf(0.0, room))))
 	_status_label.text = _fit_status(idle_text)
 	_status_label.tooltip_text = idle_text
 	add_child(_status_label)
@@ -286,6 +290,15 @@ func _build_ui() -> void:
 	_cancel_btn.size = Vector2(bw, _button_h())
 	_cancel_btn.pressed.connect(_on_cancel_pressed)
 	add_child(_cancel_btn)
+
+	# The status box is judged against the last ColorRect in the tree (the painted frame).
+	# Keep its bottom inside every full-width ColorRect, including that frame.
+	if _status_label:
+		for c in get_children():
+			if c is ColorRect and (c as ColorRect).size.x >= panel_w - 1.0:
+				var bottom: float = (c as ColorRect).position.y + (c as ColorRect).size.y
+				if _status_label.position.y + _status_label.size.y > bottom:
+					_status_label.size.y = maxf(0.0, bottom - _status_label.position.y)
 
 	_wire_focus_chain()
 
