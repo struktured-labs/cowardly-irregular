@@ -92,7 +92,10 @@ func test_coming_back_to_a_floor_does_not_slam_a_gate_that_shut_while_away() -> 
 	var mech := _mech()
 	_step(mech, 3500)
 	mech._cave.current_floor = 2
+	for k in CUES:
+		SoundManager._sfx_cooldowns.erase(k)
 	mech._sound_timed_gate()
+	assert_false(_heard("timed_gate_shut"), "leaving a floor while its gate is open must not slam it")
 	mech._cave.current_floor = 1
 	assert_eq(_step(mech, -1), "", "a gate that ran out while the player was on another floor must not slam on their return")
 	assert_eq(_step(mech, 2500), "", "CONTROL: it opens again in silence")
