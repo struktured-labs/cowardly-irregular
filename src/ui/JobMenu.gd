@@ -839,8 +839,22 @@ func _get_stat_comparison(new_job: Dictionary) -> String:
 	return "  ".join(parts)
 
 
+## Where the pointer stood when a non-mouse step last rebuilt the rows: the fresh row under a STILL pointer fires
+## mouse_entered, and that hover must not snap the selection back. Cleared once the pointer moves.
+var _hover_hold = null
+
+
+## True while the pointer has not moved since a non-mouse step rebuilt the rows; a real move clears the hold.
+func _hover_is_a_still_pointer() -> bool:
+	if _hover_hold != null and get_global_mouse_position() == _hover_hold:
+		return true
+	_hover_hold = null
+	return false
+
+
 ## One owner per list, so the two cannot drift.
 func _nav_step_slot(step: int) -> void:
+	_hover_hold = get_global_mouse_position()
 	selected_slot = (selected_slot + step + SLOTS.size()) % SLOTS.size()
 	_build_ui()
 	SoundManager.play_ui("menu_move")
@@ -849,6 +863,7 @@ func _nav_step_slot(step: int) -> void:
 func _nav_step_job(step: int, jobs: Array) -> void:
 	if jobs.is_empty():
 		return
+	_hover_hold = get_global_mouse_position()
 	selected_job_index = (selected_job_index + step + jobs.size()) % jobs.size()
 	_build_ui()
 	SoundManager.play_ui("menu_move")
@@ -876,6 +891,16 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	"""Handle menu input"""
 	if not visible:
+		return
+
+	## The wheel steps the slot or job list one row through its own step owner, as Up/Down do; the rows took clicks but ignored it.
+	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		var notch: int = -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1
+		if mode == Mode.SLOT_SELECT:
+			_nav_step_slot(notch)
+		else:
+			_nav_step_job(notch, _get_available_jobs())
+		get_viewport().set_input_as_handled()
 		return
 
 	if mode == Mode.SLOT_SELECT:
@@ -1083,7 +1108,7 @@ func _on_job_slot_click(slot_index: int) -> void:
 
 func _on_job_slot_hover(slot_index: int) -> void:
 	"""Handle mouse hover on a job slot"""
-	if mode != Mode.SLOT_SELECT:
+	if mode != Mode.SLOT_SELECT or _hover_is_a_still_pointer():
 		return
 	if slot_index != selected_slot:
 		selected_slot = slot_index
@@ -1101,7 +1126,7 @@ func _on_job_click(index: int) -> void:
 
 func _on_job_hover(index: int) -> void:
 	"""Handle mouse hover on a job"""
-	if mode != Mode.JOB_SELECT:
+	if mode != Mode.JOB_SELECT or _hover_is_a_still_pointer():
 		return
 	if index != selected_job_index:
 		selected_job_index = index
