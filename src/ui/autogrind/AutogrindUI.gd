@@ -46,16 +46,13 @@ const CONDITION_TYPES = [
 	## wrong; that is the second time today this lane has moved a fact for exactly that reason.
 	{"id": "party_hp_avg", "label": "Party HP%", "has_value": true},
 	{"id": "party_hp_min", "label": "Lowest HP%", "has_value": true},
-	{"id": "enemy_hp_min", "label": "Enemy HP%", "has_value": true},
 	{"id": "party_mp_avg", "label": "Party MP%", "has_value": true},
-	{"id": "party_ap_min", "label": "Lowest AP", "has_value": true},
 	{"id": "alive_count", "label": "Alive", "has_value": true},
 	{"id": "fallen_count", "label": "Fallen", "has_value": true},
 	{"id": "member_dead", "label": "Any Dead", "has_value": false},
 	{"id": "member_injured", "label": "New Injury", "has_value": false},
 	{"id": "member_hp", "label": "Member HP%", "has_value": true},
 	{"id": "member_mp", "label": "Member MP%", "has_value": true},
-	{"id": "member_ap", "label": "Member AP", "has_value": true},
 	{"id": "member_status", "label": "Member Status", "has_value": false},
 	{"id": "battles_done", "label": "Battles", "has_value": true},
 	{"id": "win_streak", "label": "Win Streak", "has_value": true},
@@ -2464,11 +2461,10 @@ func _cursor_member_label() -> String:
 
 ## Values the ring offers after a type is picked, so a player can say "below 25%" or "2 fallen"
 ## without hunting on the dial. The type's default operator is kept; the ring only writes the value.
+## No enemy-HP or AP stop: grind rules are read BETWEEN battles, when no enemy stands and AP is about to be zeroed.
 const HP_PERCENT_RING := [25, 50, 75]
 const FALLEN_COUNT_RING := [1, 2, 3]
-const AP_VALUE_RING := [1, 2, 3, 4]
-const HP_PERCENT_TYPES := ["party_hp_avg", "party_hp_min", "member_hp", "enemy_hp_min", "party_mp_avg", "member_mp"]
-const AP_VALUE_TYPES := ["party_ap_min", "member_ap"]
+const HP_PERCENT_TYPES := ["party_hp_avg", "party_hp_min", "member_hp", "party_mp_avg", "member_mp"]
 
 
 func _condition_followup_spec(type_id: String) -> Dictionary:
@@ -2499,10 +2495,6 @@ func _condition_followup_spec(type_id: String) -> Dictionary:
 		values = FALLEN_COUNT_RING
 		title = "Fallen"
 		kind = "autogrind_fallen"
-	elif type_id in AP_VALUE_TYPES:
-		values = AP_VALUE_RING
-		title = "AP"
-		kind = "autogrind_ap"
 	else:
 		return {}
 	var options: Array = []
@@ -2716,11 +2708,8 @@ const SESSION_SCOPED_CONDITIONS := [
 	"ability_learned", "rare_item_found", "member_injured",
 ]
 
-## Conditions the party probe cannot honestly answer. enemy_hp_min reads the live battlefield
-## through BattleManager, which a scratch party does not have.
-const PROBE_UNMODELLED_CONDITIONS := [
-	"enemy_hp_min",
-]
+## Deliberately EMPTY: every grind condition is one the sampled parties can answer. The bucket stays so the classification guard keeps covering the grammar.
+const PROBE_UNMODELLED_CONDITIONS := []
 
 ## Everything the sampled parties CAN answer. The three lists together must cover
 ## PARTY_CONDITION_TYPES exactly — a type in none of them is one this preview answers from a probe
@@ -2728,7 +2717,7 @@ const PROBE_UNMODELLED_CONDITIONS := [
 ## states while the probe carried no statuses at all and never could.
 const PROBE_DECIDABLE_CONDITIONS := [
 	"party_hp_avg", "party_mp_avg", "party_hp_min", "alive_count",
-	"fallen_count", "party_ap_min", "member_ap",
+	"fallen_count",
 	"member_dead", "member_hp", "member_mp", "reached_level", "always",
 	"inventory_items", "member_status",
 ]
