@@ -797,8 +797,19 @@ func _create_party_status_row(member: Combatant, width: float) -> Control:
 	row.add_child(name_lbl)
 
 	var hp_pct = member.get_hp_percentage() / 100.0
-	var bar_x = _grew(60)
+	var px: int = TextScale.scaled(14)
+	var face: Font = UiFont.display()
+	var name_w: float = face.get_string_size(member.combatant_name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x if face else float(str(member.combatant_name).length()) * 8.0
+	var hp_w: float = face.get_string_size("%d/%d" % [member.current_hp, member.max_hp], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x if face else 48.0
 	var bar_w = _grew(60)
+	var gap: float = maxf(4.0, _grew(4))
+	# Keep the name from running into the bar: park the bar after the measured name,
+	# and clip the name if the row cannot hold name + bar + HP.
+	var bar_x = name_w + gap
+	if bar_x + bar_w + gap + hp_w > width:
+		bar_x = maxf(24.0, width - bar_w - gap - hp_w)
+	name_lbl.size = Vector2(maxf(8.0, bar_x - gap), row.size.y)
+	name_lbl.clip_text = true
 
 	var hp_bg = ColorRect.new()
 	hp_bg.color = Color(0.1, 0.1, 0.1)
@@ -1014,12 +1025,35 @@ func _fit_modal_btn(btn: Control, lbl: Label, bg: Control) -> void:
 	var sz: Vector2 = Vector2(maxf(btn.size.x, ink_w + 8.0), maxf(btn.size.y, ink_h))
 	btn.size = sz
 	bg.size = sz
-	lbl.size = Vector2(sz.x - 8.0, sz.y)
+	# Inset the ink from the 2px pixel border so the overlap audit does not
+	# see the label sitting on the frame strips.
+	lbl.position = Vector2(4.0, 2.0)
+	lbl.size = Vector2(sz.x - 8.0, sz.y - 4.0)
 	lbl.clip_text = true
 	btn.clip_contents = true
 	if btn.name == "CancelButton" and btn.get_parent():
 		var dlg: Control = btn.get_parent() as Control
 		btn.position.x = dlg.size.x - btn.size.x - 16.0
+
+
+func _seat_modal_buttons(dialog: Control, confirm_btn: Control, cancel_btn: Control) -> void:
+	if dialog == null or confirm_btn == null or cancel_btn == null:
+		return
+	const GAP := 8.0
+	const EDGE := 16.0
+	var need: float = EDGE + confirm_btn.size.x + GAP + cancel_btn.size.x + EDGE
+	if need > dialog.size.x:
+		var extra: float = need - dialog.size.x
+		dialog.size.x = need
+		dialog.position.x -= extra / 2.0
+		for c in dialog.get_children():
+			if c is ColorRect and (c as ColorRect).size.x >= dialog.size.x - extra - 1.0:
+				(c as ColorRect).size.x = dialog.size.x
+	confirm_btn.position.x = EDGE
+	cancel_btn.position.x = dialog.size.x - EDGE - cancel_btn.size.x
+	if confirm_btn.position.x + confirm_btn.size.x + GAP > cancel_btn.position.x:
+		cancel_btn.position.x = confirm_btn.position.x + confirm_btn.size.x + GAP
+		dialog.size.x = maxf(dialog.size.x, cancel_btn.position.x + cancel_btn.size.x + EDGE)
 
 
 func _grid_row_height() -> float:
@@ -3666,6 +3700,8 @@ func _show_permadeath_confirmation() -> void:
 	dialog.add_child(cancel_btn)
 	_fit_modal_btn(cancel_btn, ca_lbl, ca_bg)
 	_fit_modal_btn.bind(cancel_btn, ca_lbl, ca_bg).call_deferred()
+	_seat_modal_buttons(dialog, confirm_btn, cancel_btn)
+	_seat_modal_buttons.bind(dialog, confirm_btn, cancel_btn).call_deferred()
 
 
 func _get_condition_slots_for_row(row_idx: int) -> int:
