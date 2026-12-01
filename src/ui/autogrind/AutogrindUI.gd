@@ -804,15 +804,23 @@ func _create_party_status_row(member: Combatant, width: float) -> Control:
 	var hp_pct = member.get_hp_percentage() / 100.0
 	var name_w: float = face.get_string_size(member.combatant_name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x if face else float(str(member.combatant_name).length()) * 8.0
 	var hp_w: float = face.get_string_size("%d/%d" % [member.current_hp, member.max_hp], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x if face else 48.0
-	var bar_w = _grew(60)
 	var gap: float = maxf(4.0, _grew(4))
-	# Keep the name from running into the bar: park the bar after the measured name,
-	# and clip the name if the row cannot hold name + bar + HP.
-	var bar_x = name_w + gap
+	# Park the bar after the measured name. Shrink the bar, not the letters, when
+	# the row is tight; a Label's size snaps back to its unwrapped minimum unless
+	# it is assigned deferred (same trap as the rule cells).
+	var bar_x: float = name_w + gap
+	var bar_w: float = _grew(60)
 	if bar_x + bar_w + gap + hp_w > width:
-		bar_x = maxf(24.0, width - bar_w - gap - hp_w)
-	name_lbl.size = Vector2(maxf(8.0, bar_x - gap), row.size.y)
+		bar_w = maxf(8.0, width - bar_x - gap - hp_w)
+	if bar_x + bar_w + gap + hp_w > width:
+		bar_x = maxf(8.0, width - bar_w - gap - hp_w)
+	var name_sz := Vector2(maxf(8.0, bar_x - gap), row.size.y)
 	name_lbl.clip_text = true
+	name_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	name_lbl.custom_minimum_size = Vector2(1, 1)
+	name_lbl.size = name_sz
+	name_lbl.set_deferred("custom_minimum_size", name_sz)
+	name_lbl.set_deferred("size", name_sz)
 
 	var hp_bg = ColorRect.new()
 	hp_bg.color = Color(0.1, 0.1, 0.1)
@@ -836,7 +844,6 @@ func _create_party_status_row(member: Combatant, width: float) -> Control:
 	hp_text.size = Vector2(hp_w, row.size.y)
 	hp_text.clip_text = true
 	row.add_child(hp_text)
-	name_lbl.call_deferred("set_size", name_lbl.size)
 
 	return row
 
