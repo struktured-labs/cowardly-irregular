@@ -854,6 +854,8 @@ func _maybe_play_stair_trope_chat() -> void:
 		return
 	if not _floor_4_key_is_collected():
 		return
+	PartyChatSystem.mark_viewed(STAIR_TROPE_CHAT_ID)  # it plays itself, so it is never NEW in the list and raises no unlock toast
+	PartyChatSystem.fire_event_flag("event_flag_cave_stair_trope")  # the literal STAIR_TROPE_FLAG: the wiring guard reads emitters by text
 	if GameState and GameState.game_constants is Dictionary:
 		GameState.game_constants[STAIR_TROPE_FLAG] = true
 	_play_stair_trope_chat()

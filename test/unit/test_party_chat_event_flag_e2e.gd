@@ -33,6 +33,8 @@ const FLAG_TO_CHAT: Dictionary = {
 	"event_flag_tent_blocked":              "event_chat_tent_rules",
 	"event_flag_share_code_used":           "event_chat_share_code",
 	"event_flag_fool_marks_three":          "event_chat_fool_marks_three",
+	"event_flag_first_dungeon_loot_beats_shop": "event_chat_first_dungeon_loot",
+	"event_flag_cave_stair_trope":          "event_chat_cave_stair_trope",
 }
 
 

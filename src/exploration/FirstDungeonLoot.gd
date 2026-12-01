@@ -83,7 +83,9 @@ static func try_fire_complaint(chat_sys: Object = null) -> bool:
 		return false
 	if _flag_set(sys):
 		return false
-	sys.fire_event_flag(EVENT_FLAG)
+	if sys.has_method("mark_viewed"):
+		sys.mark_viewed(CHAT_ID)  # it plays itself, so it is never NEW in the list and raises no unlock toast
+	sys.fire_event_flag("event_flag_first_dungeon_loot_beats_shop")  # the literal EVENT_FLAG: the wiring guard reads emitters by text
 	return true
 
 
