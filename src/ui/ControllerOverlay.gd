@@ -184,7 +184,10 @@ func _draw() -> void:
 ## Centred over the pad, between the two shoulder labels: at (10, 16) it printed through the L shoulder's "Tier (L+R)".
 static func title_pos(font: Font) -> Vector2:
 	var w: float = font.get_string_size(TITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_PX).x
-	return Vector2(roundf((OVERLAY_SIZE.x - w) / 2.0), TITLE_BASELINE)
+	# Baseline sits at TITLE_BASELINE, but the ink starts at baseline - ascent; never let that
+	# climb out of the legend (pixel 14px ascent is 18, so a 16 baseline put the title at y=-2).
+	var y: float = maxf(TITLE_BASELINE, font.get_ascent(TEXT_PX) + 1.0)
+	return Vector2(roundf((OVERLAY_SIZE.x - w) / 2.0), y)
 
 
 static func label_pos(button_id: String) -> Vector2:

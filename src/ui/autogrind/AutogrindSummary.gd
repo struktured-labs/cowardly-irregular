@@ -358,13 +358,20 @@ func _build_ui() -> void:
 		badge_header.text = "ACHIEVEMENTS  (%d new)" % newly.size() if newly.size() > 0 else "ACHIEVEMENTS"
 		if not_shown > 0:
 			badge_header.text += "  (+%d not shown)" % not_shown
-		badge_header.position = Vector2(_grew(20.0), y)
-		badge_header.add_theme_font_size_override("font_size", TextScale.scaled(14))
-		badge_header.add_theme_color_override("font_color", BADGE_NEW_COLOR if newly.size() > 0 else LABEL_COLOR)
-		panel.add_child(badge_header)
-		y += badge_header_h
+		# Never let the header print through the continue prompt when the cap has already
+		# spent the reserved badge rows.
+		if y + badge_header_h > panel_h - footer_h:
+			badge_header_h = 0.0
+		else:
+			badge_header.position = Vector2(_grew(20.0), y)
+			badge_header.add_theme_font_size_override("font_size", TextScale.scaled(14))
+			badge_header.add_theme_color_override("font_color", BADGE_NEW_COLOR if newly.size() > 0 else LABEL_COLOR)
+			panel.add_child(badge_header)
+			y += badge_header_h
 
 		for placement in badge_layout:
+			if badge_header_h <= 0.0:
+				break
 			if int(placement["row"]) >= rows_fit:
 				continue
 			var a: Dictionary = placement["badge"]

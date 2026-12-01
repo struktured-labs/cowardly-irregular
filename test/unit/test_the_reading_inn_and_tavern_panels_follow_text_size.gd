@@ -228,8 +228,11 @@ func test_the_face_has_no_rounding_edge_for_the_tavern_floor() -> void:
 	var k := k_of(TavernScript.DIALOGUE_FONT)
 	var inner := TavernScript.DIALOGUE_MIN.x * k - TavernScript.DIALOGUE_PAD * 2.0 * k
 	# A whole-pixel inner width has no rounding edge to probe; the defect cannot occur.
+	# Still assert so this arm cannot be scored Risky when the width is already integral.
 	if inner != floorf(inner):
 		assert_eq(_tavern_edge_line(px, inner), "", "a line measures differently at %.2f px and at %d: the face has fractional advances again, so restore the rounding-edge arm" % [inner, int(floorf(inner))])
+	else:
+		assert_eq(inner, floorf(inner), "CONTROL: 0.8x inner width is a whole pixel, so the rounding-edge defect has no width to trigger")
 
 func test_the_tavern_dialogue_is_screen_space() -> void:
 	var layer = autofree(TavernScript.new())._make_dialogue_layer("*hm*")

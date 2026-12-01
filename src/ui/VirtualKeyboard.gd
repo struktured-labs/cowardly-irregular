@@ -220,19 +220,13 @@ func _build_ui() -> void:
 	container.add_child(_help_label)
 	# Panel bottom in container space must clear the help: it starts at y=-20.
 	panel.size = Vector2(container_width + 40, maxf(container_height + 60, container_height + 10 + help_h + 20))
-	# The overhang (panel at -20) plus a wrapped help line can leave the 720p screen at 2.0x.
-	var panel_top: float = container.position.y + panel.position.y
-	var panel_bot: float = panel_top + panel.size.y
-	if panel_bot > size.y:
-		container.position.y -= panel_bot - size.y
-	if container.position.y + panel.position.y < 0.0:
-		container.position.y = -panel.position.y
-	var panel_left: float = container.position.x + panel.position.x
-	var panel_right: float = panel_left + panel.size.x
-	if panel_right > size.x:
-		container.position.x -= panel_right - size.x
-	if container.position.x + panel.position.x < 0.0:
-		container.position.x = -panel.position.x
+	# Recap the scale from the FINISHED panel (help wrap can outgrow PANEL_PAD), then re-center.
+	var outer: Vector2 = Vector2(
+		maxf(box.x + PANEL_PAD.x, panel.size.x),
+		maxf(box.y + PANEL_PAD.y, -panel.position.y + panel.size.y))
+	k = panel_scale(size, outer - PANEL_PAD)
+	container.scale = Vector2.ONE * k
+	container.position = (size - box * k) / 2.0
 
 
 func _add_border(panel: ColorRect) -> void:

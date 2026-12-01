@@ -256,7 +256,7 @@ func _footer_line_h() -> float:
 
 
 func _bottom_gap() -> float:
-	return maxf(44.0, _footer_line_h() * 2.0 + 12.0)
+	return maxf(44.0, _footer_line_h() * 3.0 + 12.0)
 
 
 ## The flash line is the topmost of the three stacked bottom labels, so it is what the rows must
@@ -311,6 +311,8 @@ func _relayout_rows() -> void:
 		var row: Control = _highlight_refs[i]
 		if not (row and is_instance_valid(row)):
 			continue
+		if i == ROW_ACTION_FIRST:
+			y += _header_band_h()
 		if i == _row_reset:
 			y += ACTION_BLOCK_GAP
 		var rh: float = _row_h_of(row)
@@ -553,12 +555,12 @@ func _build_ui() -> void:
 	footer.text = _footer_text()
 	footer.position = Vector2(16, _panel.size.y - _bottom_gap())
 	footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	footer.max_lines_visible = 2
+	footer.max_lines_visible = 3
 	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	_panel.add_child(footer)
 	## Sized AFTER add_child (a detached Label clamps to its 16px-font minimum); wraps to two lines, since one cut the mouse hints off.
-	footer.size = Vector2(_panel.size.x - 32, _footer_line_h() * 2.0 + 4.0)
+	footer.size = Vector2(_panel.size.x - 32, _footer_line_h() * 3.0 + 4.0)
 
 	# Right-click to cancel
 	MenuMouseHelper.add_right_click_cancel(bg, _close_menu)

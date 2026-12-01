@@ -983,8 +983,10 @@ func _footer_reserve() -> float:
 func _modal_btn_size(caption: String) -> Vector2:
 	var px: int = TextScale.scaled(14)
 	var f: Font = _label_face()
+	if f == null:
+		f = UiFont.display()
 	var line: float = f.get_height(px) if f else float(px)
-	var w: float = _text_width_in_tree(caption, px)
+	var w: float = f.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x if f else _text_width_in_tree(caption, px)
 	return Vector2(maxf(_grew(180), w + 2.0 * _grew(12)), maxf(_grew(32), line + 2.0 * _grew(6)))
 
 
@@ -3588,6 +3590,7 @@ func _show_permadeath_confirmation() -> void:
 	c_lbl.size = Vector2(confirm_btn.size.x - 8, confirm_btn.size.y)
 	c_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	c_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	c_lbl.clip_text = true
 	c_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	c_lbl.add_theme_color_override("font_color", Color.WHITE)
 	confirm_btn.add_child(c_lbl)
