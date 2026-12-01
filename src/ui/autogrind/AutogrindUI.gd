@@ -424,6 +424,14 @@ func _build_ui() -> void:
 
 
 
+## Drawn height of a 14px console line, never shorter than the authored 20px row.
+func _party_row_h() -> float:
+	var px: int = TextScale.scaled(14)
+	var f: Font = UiFont.display()
+	var h: float = f.get_height(px) if f else _grew(20)
+	return maxf(_grew(20), h)
+
+
 func _header_stat_width(font: Font, px: int, text: String, reserve: String) -> float:
 	if font == null:
 		return maxf(float(text.length()), float(reserve.length())) * 8.0
@@ -675,7 +683,7 @@ func _build_status_panel(panel_size: Vector2) -> Control:
 			row.position = Vector2(8, y)
 			panel.add_child(row)
 			_party_rows.append(row)
-			y += _grew(24)
+			y += _party_row_h()
 
 	# Custom presets
 	if _custom_presets.size() > 0:
@@ -763,7 +771,7 @@ func _build_status_panel(panel_size: Vector2) -> Control:
 func _create_party_status_row(member: Combatant, width: float) -> Control:
 	"""Create a party member status row"""
 	var row = Control.new()
-	row.size = Vector2(width, _grew(20))
+	row.size = Vector2(width, _party_row_h())
 
 	var name_lbl = Label.new()
 	name_lbl.text = member.combatant_name
