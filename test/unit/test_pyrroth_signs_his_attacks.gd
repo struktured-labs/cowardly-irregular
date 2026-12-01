@@ -151,7 +151,9 @@ func test_the_brand_doubles_the_next_fire_then_is_spent() -> void:
 	var control_loss := _cast_loss(boss, control, "fire_breath")
 	var marked_loss := _cast_loss(boss, marked, "fire_breath")
 	assert_gt(control_loss, 0, "CONTROL: fire lands on the unmarked hero")
-	assert_almost_eq(float(marked_loss) / float(control_loss), 2.0, 0.1, "the brand doubles it (%d vs %d)" % [marked_loss, control_loss])
+	## The doubling is applied before defence, and the damage curve is convex, so the landed ratio sits a little above 2.
+	var ratio: float = float(marked_loss) / float(control_loss)
+	assert_between(ratio, 1.9, 2.3, "the brand doubles it (%d vs %d)" % [marked_loss, control_loss])
 	assert_false(marked.has_status(BRAND), "and is spent by that hit")
 	var after := _cast_loss(boss, marked, "fire_breath")
 	assert_almost_eq(float(after) / float(control_loss), 1.0, 0.1, "the next fire is ordinary again")
