@@ -3284,6 +3284,10 @@ func _play_signature_windup(seq_id: String, caster_sprite: Node2D, windup: float
 ## Royal Flush's wind-up (t337u): a boss whose ultimate authors vfx.charge_glow throbs that colour for its whole charge
 ## turn while motes of its palette are drawn into it and bubble up at its feet. Off at release, break or battle end.
 const CHARGE_GLOW_PULSE := 0.32
+## The sheet animation a charging boss wears through its charge turn, when its sheet has one (cowir-sprites 29805).
+const CHARGE_POSE: String = "charge"
+
+
 func _boss_charge_glow(boss: Combatant, charging: bool) -> void:
 	var sprite = _get_combatant_sprite(boss)
 	if sprite == null or not is_instance_valid(sprite) or not (sprite is CanvasItem):
@@ -7212,6 +7216,9 @@ func _on_action_executed(combatant: Combatant, action: Dictionary, targets: Arra
 ## A charging boss leans the music back (main 23917): only a FULL-tier battle dips, and a release always passes.
 func _on_boss_charge_changed(boss: Combatant, charging: bool) -> void:
 	_boss_charge_glow(boss, charging)
+	var charge_animator := _get_combatant_animator(boss)
+	if charge_animator != null:
+		charge_animator.hold_pose(CHARGE_POSE if charging else "")
 	if charging and not (_intent_tier() == BattleJuice.Tier.FULL):
 		return
 	SoundManager.duck_for_charge(charging, boss)
