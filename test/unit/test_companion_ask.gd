@@ -117,6 +117,22 @@ func test_a_lead_in_reads_as_a_sentence_before_what_the_code_adds() -> void:
 		assert_false(said.contains("called This is") or said.contains(", This is") or said.contains(": This is"), "the lead-in must not run into the area sentence: %s" % said)
 
 
+## 2026-12-01 (cowir-story): five fallbacks had him call himself "Snary" ({name}). His own lines say "Prince Snary" ({self}).
+func test_he_never_calls_himself_plain_snary() -> void:
+	var own: Array = _every_line(_json(CompanionData.LINES_PATH))
+	own.append_array(CompanionAsk.FALLBACKS.values())
+	own.append_array([CompanionAsk.NO_OBJECTIVE, CompanionAsk.NO_SPAWNS, CompanionAsk.NO_ENEMIES])
+	assert_gt(own.size(), 40, "PRECONDITION: pools, fallbacks and the three empty answers were read")
+	assert_ne(CompanionData.DISPLAY_NAME, CompanionData.SELF_NAME, "CONTROL: the two names differ, so the rule can be judged")
+	var named := 0
+	for line in own:
+		var shown := CompanionData.format_line(str(line))
+		if shown.contains(CompanionData.DISPLAY_NAME):
+			named += 1
+		assert_eq(shown.replace(CompanionData.SELF_NAME, "").count(CompanionData.DISPLAY_NAME), 0, "in his own words he is %s: '%s'" % [CompanionData.SELF_NAME, shown])
+	assert_gt(named, 4, "CONTROL: some of his lines do name him")
+
+
 func test_every_token_in_the_line_file_is_known() -> void:
 	assert_true(CompanionData.format_line("{no_such_token}").contains("{"), "CONTROL: an unknown token survives format_line")
 	var all := _every_line(_json(CompanionData.LINES_PATH))
