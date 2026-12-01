@@ -202,7 +202,7 @@ const _LORE := {
 	],
 	5: [
 		{"pos": Vector2(13, 17), "text": "Two braziers, one lake. A lit brazier lends its flame as well as the old one."},
-		{"pos": Vector2(19, 5), "text": "The great door wants a great key. It was not on this floor."},
+		{"pos": Vector2(27, 1), "text": "The great door wants a great key. It was not on this floor."},
 	],
 	6: [
 		{"pos": Vector2(9, 11), "text": "The Caldera. Pyrroth has been rehearsing his entrance for weeks."},
