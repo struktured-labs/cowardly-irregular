@@ -27,7 +27,10 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets/sprites/props/fire_cave"
 OUTLINE = (24, 18, 20)
 IRON_HI = (132, 126, 135)
-ASH = [(70, 66, 64), (98, 93, 88), (128, 122, 116)]
+# The bowl's own iron, a step lighter than the hearth grate's: on the cave's dark floor the first bowl (the grate ramp) all but
+# vanished when cold (cowir-overworld's seat frames, 2026-12-01), so the rim and the legs carry a light edge.
+BOWL = [(56, 54, 64), (92, 90, 104), (128, 126, 142), (176, 174, 188)]
+ASH = [(112, 106, 102), (156, 150, 144), (198, 192, 184)]
 # TileGenerator LAVA palette (deep / dark / base / mid / orange / hot) in 8-bit
 LAVA = [(82, 13, 3), (133, 26, 5), (184, 46, 13), (209, 71, 15), (242, 140, 20), (255, 217, 38)]
 CRUST = [(38, 15, 10), (64, 31, 20), (92, 50, 34), (118, 72, 52)]
@@ -46,19 +49,20 @@ def brazier(lit: bool) -> Image.Image:
         inset = (y - top) // 2 + (1 if y == bot else 0)
         x0, x1 = 4 + inset, 27 - inset
         for x in range(x0, x1 + 1):
-            shade = IRON[2] if y <= top + 1 else IRON[1] if x < 16 else IRON[0]
+            shade = BOWL[2] if y <= top + 1 else BOWL[1] if x < 16 else BOWL[0]
             _put(im, x, y, shade)
         _put(im, x0 - 1, y, OUTLINE)
+        _put(im, x0, y, BOWL[3])                              # a light left edge, so the bowl reads on dark stone
         _put(im, x1 + 1, y, OUTLINE)
     for x in range(3, 29):                                   # the rim, lit along its top
-        _put(im, x, top - 1, OUTLINE if x in (3, 28) else IRON_HI if 6 < x < 14 else IRON[2])
+        _put(im, x, top - 1, OUTLINE if x in (3, 28) else BOWL[3])
     for x in range(7, 25):
         _put(im, x, bot + 1, OUTLINE)
     for (xa, xb) in ((10, 6), (16, 16), (22, 26)):            # three legs splaying to the floor
         for y in range(bot + 1, 29):
             t = (y - bot - 1) / (28 - bot - 1)
             x = round(xa + (xb - xa) * t)
-            _put(im, x, y, IRON[1] if xa != 16 else IRON[0])
+            _put(im, x, y, BOWL[2] if xa == 10 else BOWL[1])
             _put(im, x + 1, y, OUTLINE)
     for x in range(5, 28):                                   # a faint ground shadow
         if x % 2 == 0:
@@ -72,7 +76,7 @@ def brazier(lit: bool) -> Image.Image:
                 c = ASH[2] if (x * 3 + y) % 5 == 0 else ASH[1] if (x + y) % 3 else ASH[0]
             _put(im, x, y, c)
     for x in (12, 13, 19):                                   # rivets on the bowl
-        _put(im, x, top + 2, IRON_HI)
+        _put(im, x, top + 2, BOWL[3])
     return im
 
 
