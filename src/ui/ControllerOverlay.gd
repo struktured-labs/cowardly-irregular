@@ -59,6 +59,21 @@ const LABEL_OFFSETS = {
 }
 
 
+## The pixel 14px title's ink is taller than the 16 px baseline left for it; drop the pad
+## (and grow the legend) so the title and the shoulder labels no longer print through each other.
+static func chrome_shift(font: Font = null) -> float:
+	var f: Font = font if font != null else UiFont.display()
+	if f == null:
+		return 0.0
+	var title_bot: float = 1.0 + f.get_height(TEXT_PX)
+	var shoulder_top: float = POS_L.y + LABEL_OFFSETS["l"].y - f.get_ascent(TEXT_PX)
+	return maxf(0.0, title_bot + 2.0 - shoulder_top)
+
+
+static func pad_size(font: Font = null) -> Vector2:
+	return OVERLAY_SIZE + Vector2(0, chrome_shift(font))
+
+
 ## ⛔ WATCHES BOTH THINGS IT IS DERIVED FROM, AND WATCHED NEITHER. The corner was computed once by
 ## GameLoop at creation and this overlay is cached for a whole autogrind session, so a resize
 ## stranded it: measured 1280x720 -> 640x480, position (950, 520) unchanged, right edge 1270 and
@@ -68,7 +83,7 @@ const LABEL_OFFSETS = {
 ## surface that draws the buttons was outside that convention.
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	size = OVERLAY_SIZE
+	size = pad_size()
 	scale = Vector2.ONE * overlay_scale()
 	Input.joy_connection_changed.connect(_on_pad_changed)
 	# Cached for a whole grind session, so a Text Size change made meanwhile must reach it, shown or hidden.
@@ -129,7 +144,7 @@ static func overlay_scale() -> float:
 
 ## The legend's on-screen footprint at the current Text Size: what anchoring and the keep-clear slide must place.
 func drawn_size() -> Vector2:
-	return OVERLAY_SIZE * scale
+	return pad_size() * scale
 
 
 func _on_text_size_changed(_scale: float) -> void:
@@ -150,31 +165,32 @@ func set_context(context: Dictionary) -> void:
 
 
 func _draw() -> void:
-	var bg_rect = Rect2(Vector2.ZERO, OVERLAY_SIZE)
+	var dy := Vector2(0, chrome_shift())
+	var bg_rect = Rect2(Vector2.ZERO, pad_size())
 	draw_rect(bg_rect, BG_COLOR)
 	draw_rect(bg_rect, BORDER_COLOR, false, 1.0)
 
-	var body_rect = Rect2(BODY_CENTER - BODY_SIZE / 2, BODY_SIZE)
+	var body_rect = Rect2(BODY_CENTER + dy - BODY_SIZE / 2, BODY_SIZE)
 	draw_rect(body_rect, Color(0.08, 0.07, 0.12, 0.6), true)
 	draw_rect(body_rect, Color(0.25, 0.2, 0.35, 0.4), false, 1.5)
 
-	_draw_shoulder(POS_L, "l", true)
-	_draw_shoulder(POS_R, "r", false)
+	_draw_shoulder(POS_L + dy, "l", true)
+	_draw_shoulder(POS_R + dy, "r", false)
 
-	_draw_dpad(POS_DPAD)
-	_draw_label_for("dpad", POS_DPAD)
+	_draw_dpad(POS_DPAD + dy)
+	_draw_label_for("dpad", POS_DPAD + dy)
 
 	# The POSITIONS are physical; only the letters on them were Nintendo's. Index per FACE_GLYPHS.
-	_draw_face_button(POS_A, _face_print(1, "E"), "a")
-	_draw_face_button(POS_B, _face_print(0, "S"), "b")
-	_draw_face_button(POS_X, _face_print(3, "N"), "x")
-	_draw_face_button(POS_Y, _face_print(2, "W"), "y")
+	_draw_face_button(POS_A + dy, _face_print(1, "E"), "a")
+	_draw_face_button(POS_B + dy, _face_print(0, "S"), "b")
+	_draw_face_button(POS_X + dy, _face_print(3, "N"), "x")
+	_draw_face_button(POS_Y + dy, _face_print(2, "W"), "y")
 
-	_draw_small_button(POS_SELECT, "select")
-	_draw_small_button(POS_START, "start")
+	_draw_small_button(POS_SELECT + dy, "select")
+	_draw_small_button(POS_START + dy, "start")
 
-	_draw_small_button(POS_PLUS, "plus", "+")
-	_draw_small_button(POS_MINUS, "minus", "-")
+	_draw_small_button(POS_PLUS + dy, "plus", "+")
+	_draw_small_button(POS_MINUS + dy, "minus", "-")
 
 	var title_font = UiFont.display()
 	if title_font:
@@ -190,8 +206,8 @@ static func title_pos(font: Font) -> Vector2:
 	return Vector2(roundf((OVERLAY_SIZE.x - w) / 2.0), y)
 
 
-static func label_pos(button_id: String) -> Vector2:
-	return BUTTON_POS.get(button_id, Vector2.ZERO) + LABEL_OFFSETS.get(button_id, Vector2(15, -5))
+static func label_pos(button_id: String, font: Font = null) -> Vector2:
+	return BUTTON_POS.get(button_id, Vector2.ZERO) + LABEL_OFFSETS.get(button_id, Vector2(15, -5)) + Vector2(0, chrome_shift(font))
 
 
 static func _text_rect(font: Font, baseline: Vector2, text: String) -> Rect2:

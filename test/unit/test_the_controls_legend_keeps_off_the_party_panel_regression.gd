@@ -24,9 +24,9 @@ func _panel_rect(o: Control) -> Rect2:
 func test_with_no_rect_declared_it_still_sits_bottom_right() -> void:
 	var o: Control = await _overlay()
 	var vp: Vector2 = o.get_viewport().get_visible_rect().size
-	assert_almost_eq(o.position.x, vp.x - o.OVERLAY_SIZE.x - o.SCREEN_MARGIN, 0.5,
+	assert_almost_eq(o.position.x, vp.x - o.pad_size().x - o.SCREEN_MARGIN, 0.5,
 		"CONTROL: a caller that declares nothing must get the unchanged bottom-right corner")
-	assert_almost_eq(o.position.y, vp.y - o.OVERLAY_SIZE.y - o.SCREEN_MARGIN, 0.5, "and the unchanged bottom margin")
+	assert_almost_eq(o.position.y, vp.y - o.pad_size().y - o.SCREEN_MARGIN, 0.5, "and the unchanged bottom margin")
 
 
 func test_it_moves_clear_of_a_declared_panel() -> void:
@@ -45,7 +45,7 @@ func test_it_stays_on_screen_when_there_is_no_room() -> void:
 	o.set_keep_clear_rect(Rect2(Vector2(20.0, 0.0), Vector2(vp.x - 20.0, vp.y)))
 	await wait_frames(1)
 	assert_gte(o.position.x, 0.0, "a legend pushed off the left edge is as lost as one under the panel")
-	assert_lte(o.position.x + o.OVERLAY_SIZE.x, vp.x + 0.5, "and it must not leave the right edge either")
+	assert_lte(o.position.x + o.pad_size().x, vp.x + 0.5, "and it must not leave the right edge either")
 
 
 func test_clearing_the_rect_restores_the_corner() -> void:
@@ -55,7 +55,7 @@ func test_clearing_the_rect_restores_the_corner() -> void:
 	await wait_frames(1)
 	o.set_keep_clear_rect(Rect2())
 	await wait_frames(1)
-	assert_almost_eq(o.position.x, vp.x - o.OVERLAY_SIZE.x - o.SCREEN_MARGIN, 0.5,
+	assert_almost_eq(o.position.x, vp.x - o.pad_size().x - o.SCREEN_MARGIN, 0.5,
 		"with nothing to avoid, the legend returns to the corner it belongs in")
 
 

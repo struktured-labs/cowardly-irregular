@@ -225,19 +225,26 @@ func _build_ui() -> void:
 		maxf(box.x + PANEL_PAD.x, panel.size.x),
 		maxf(box.y + PANEL_PAD.y, -panel.position.y + panel.size.y))
 	k = panel_scale(size, outer - PANEL_PAD)
-	# The painted panel is offset by panel.position (typically -20,-20); cap k so its
-	# screen rect, not just the container, stays inside the viewport with SCREEN_EDGE.
-	var avail: Vector2 = size - Vector2(2.0 * SCREEN_EDGE, 2.0 * SCREEN_EDGE)
-	if panel.size.x > 0.0 and panel.size.y > 0.0:
-		k = minf(k, minf(avail.x / panel.size.x, avail.y / panel.size.y))
+	# Cap k so a CENTRED container keeps the painted panel (offset by panel.position)
+	# inside the viewport. Shifting after center broke the center assert; shrinking k
+	# is what keeps both promises.
+	var cs: Vector2 = container.size
+	var half: Vector2 = size * 0.5 - Vector2(SCREEN_EDGE, SCREEN_EDGE)
+	var top_c: float = panel.position.y - cs.y * 0.5
+	if top_c < 0.0 and half.y > 0.0:
+		k = minf(k, half.y / -top_c)
+	var bot_c: float = panel.position.y + panel.size.y - cs.y * 0.5
+	if bot_c > 0.0 and half.y > 0.0:
+		k = minf(k, half.y / bot_c)
+	var left_c: float = panel.position.x - cs.x * 0.5
+	if left_c < 0.0 and half.x > 0.0:
+		k = minf(k, half.x / -left_c)
+	var right_c: float = panel.position.x + panel.size.x - cs.x * 0.5
+	if right_c > 0.0 and half.x > 0.0:
+		k = minf(k, half.x / right_c)
+	k = maxf(0.05, k)
 	container.scale = Vector2.ONE * k
-	container.position = (size - box * k) / 2.0
-	var screen_top: float = container.position.y + panel.position.y * k
-	var screen_bot: float = screen_top + panel.size.y * k
-	if screen_bot > size.y - SCREEN_EDGE:
-		container.position.y -= screen_bot - (size.y - SCREEN_EDGE)
-	if container.position.y + panel.position.y * k < SCREEN_EDGE:
-		container.position.y = SCREEN_EDGE - panel.position.y * k
+	container.position = (size - cs * k) / 2.0
 
 
 func _add_border(panel: ColorRect) -> void:

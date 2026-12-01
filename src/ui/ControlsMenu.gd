@@ -843,11 +843,33 @@ func _restack_box(box: Control) -> void:
 		var fh: float = _wrapped_h(foot, inner)
 		foot.position.y = maxf(base.y - float(foot.get_meta("stack_foot")), bottom + 8.0)
 		want_h = maxf(want_h, foot.position.y + fh + 12.0)
+	var want_w: float = base.x
+	# If the stacked height would leave a 720p screen, widen the box so the same
+	# words wrap to fewer lines, then cap to the screen and clip any remainder.
+	if size.y > 0.0 and want_h > size.y - 16.0 and size.x > base.x + 8.0:
+		want_w = minf(size.x - 16.0, maxf(base.x, size.x - 16.0))
+		inner = want_w - 40.0
+		bottom = 0.0
+		for c in box.get_children():
+			if not (c is Label and (c.has_meta("stack_y") or c.has_meta("stack_foot"))):
+				continue
+			if c.has_meta("stack_foot"):
+				continue
+			var lh2: float = _wrapped_h(c, inner)
+			(c as Control).size.x = inner
+			c.position.y = maxf(float(c.get_meta("stack_y")), bottom + 4.0 if bottom > 0.0 else 0.0)
+			bottom = c.position.y + lh2
+		want_h = maxf(base.y, bottom + 12.0)
+		if foot:
+			var fh2: float = _wrapped_h(foot, inner)
+			(foot as Control).size.x = inner
+			foot.position.y = maxf(base.y - float(foot.get_meta("stack_foot")), bottom + 8.0)
+			want_h = maxf(want_h, foot.position.y + fh2 + 12.0)
 	if size.y > 0.0:
 		want_h = minf(want_h, maxf(base.y, size.y - 16.0))
-	if absf(want_h - box.size.y) < 0.5:
+	if absf(want_h - box.size.y) < 0.5 and absf(want_w - box.size.x) < 0.5:
 		return
-	box.size = Vector2(base.x, want_h)
+	box.size = Vector2(want_w, want_h)
 	if size.y > 0.0 and box.position.y + want_h > size.y - 8.0:
 		box.position.y = maxf(8.0, size.y - 8.0 - want_h)
 	box.clip_contents = true

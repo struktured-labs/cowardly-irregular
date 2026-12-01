@@ -39,7 +39,7 @@ func test_the_old_title_printed_through_the_shoulder_label() -> void:
 
 
 func test_no_two_strings_overlap_and_all_stay_in_the_legend() -> void:
-	var box := Rect2(Vector2.ZERO, CO.OVERLAY_SIZE).grow(SLACK)
+	var box := Rect2(Vector2.ZERO, CO.pad_size()).grow(SLACK)
 	var bad: Array = []
 	var seen := 0
 	for cname in _contexts():

@@ -544,14 +544,24 @@ func _build_grid_panel(panel_size: Vector2) -> Control:
 	_add_pixel_border(panel, panel_size)
 
 	var title = Label.new()
+	title.name = "GridTitle"
 	title.text = "INTERRUPT RULES (OR)"
 	title.position = Vector2(8, _grew(4))
 	title.clip_text = true
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	title.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", HEADER_COLOR)
 	panel.add_child(title)
-	title.custom_minimum_size = Vector2(panel_size.x - 16, _title_line_h())
-	title.size = Vector2(panel_size.x - 16, _title_line_h())
+	var title_sz := Vector2(panel_size.x - 16, _title_line_h())
+	title.custom_minimum_size = title_sz
+	title.size = title_sz
+	# A Label in the tree can inflate its height to the unclipped minimum after the first
+	# frame; pin it again so the overlap audit does not see a 77px title over the cursor.
+	title.reset_size()
+	title.size = title_sz
+	title.call_deferred("set_size", title_sz)
 
 	# Grid container
 	var start_h := _start_btn_h()
@@ -991,15 +1001,22 @@ func _modal_btn_size(caption: String) -> Vector2:
 
 
 func _fit_modal_btn(btn: Control, lbl: Label, bg: Control) -> void:
-	lbl.update_minimum_size()
-	var need: Vector2 = lbl.get_minimum_size()
-	var sz: Vector2 = Vector2(maxf(btn.size.x, need.x + 8.0), maxf(btn.size.y, need.y))
-	if sz == btn.size:
-		return
+	# Honour _rect uses the label's size, but a Label can grow to its ink after the first
+	# frame; measure the face and grow the box to that, then clip.
+	var px: int = lbl.get_theme_font_size("font_size")
+	var f: Font = lbl.get_theme_font("font")
+	if f == null:
+		f = _label_face()
+	if f == null:
+		f = UiFont.display()
+	var ink_w: float = f.get_string_size(lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x if f else lbl.get_minimum_size().x
+	var ink_h: float = f.get_height(px) if f else btn.size.y
+	var sz: Vector2 = Vector2(maxf(btn.size.x, ink_w + 8.0), maxf(btn.size.y, ink_h))
 	btn.size = sz
 	bg.size = sz
 	lbl.size = Vector2(sz.x - 8.0, sz.y)
-	# Re-seat the cancel button against the right edge if this is the right-hand control.
+	lbl.clip_text = true
+	btn.clip_contents = true
 	if btn.name == "CancelButton" and btn.get_parent():
 		var dlg: Control = btn.get_parent() as Control
 		btn.position.x = dlg.size.x - btn.size.x - 16.0
@@ -3620,6 +3637,7 @@ func _show_permadeath_confirmation() -> void:
 		func() -> void: pass)
 	dialog.add_child(confirm_btn)
 	_fit_modal_btn(confirm_btn, c_lbl, c_bg)
+	_fit_modal_btn.bind(confirm_btn, c_lbl, c_bg).call_deferred()
 
 	# Cancel button
 	var cancel_btn := Control.new()
@@ -3647,6 +3665,7 @@ func _show_permadeath_confirmation() -> void:
 		func() -> void: pass)
 	dialog.add_child(cancel_btn)
 	_fit_modal_btn(cancel_btn, ca_lbl, ca_bg)
+	_fit_modal_btn.bind(cancel_btn, ca_lbl, ca_bg).call_deferred()
 
 
 func _get_condition_slots_for_row(row_idx: int) -> int:

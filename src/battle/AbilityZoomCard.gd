@@ -5,10 +5,10 @@ class_name AbilityZoomCard
 ## description FILLS its box (AbilityZoom.fit_px, so a one-liner is huge), and AbilityFacts' rows say what the move does.
 ## Built by Win98Menu while its ability list is zoomed; Up/Down re-fill it, Back or the zoom button frees it.
 
-const CARD_FRAC := Vector2(0.6, 0.72)
+const CARD_FRAC := Vector2(0.62, 0.88)
 const DIM_ALPHA := 0.55
 const PAD := 20.0
-const DESC_FRAC := 0.55
+const DESC_FRAC := 0.62
 const ROW_GAP := 14.0
 
 var _style: Dictionary = {}
@@ -81,6 +81,10 @@ func description_label() -> Label:
 
 func description_box() -> Vector2:
 	return _desc_box
+
+
+func card_panel() -> Panel:
+	return _panel
 
 
 func row_labels() -> Array:
@@ -163,9 +167,11 @@ func _lay_rows(facts: Array, box: Rect2, font: Font) -> void:
 		l.text = str(facts[i]["label"])
 		l.add_theme_font_size_override("font_size", px)
 		l.position = Vector2(0, i * line_h)
+		l.size = Vector2(col, line_h)
 		_rows.add_child(l)
 		var v := _label(Color(_style.get("text", Color.WHITE)))
 		v.text = str(facts[i]["value"])
 		v.add_theme_font_size_override("font_size", px)
 		v.position = Vector2(col + 24.0, i * line_h)
+		v.size = Vector2(maxf(8.0, box.size.x - col - 24.0), line_h)
 		_rows.add_child(v)

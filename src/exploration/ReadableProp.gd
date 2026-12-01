@@ -53,6 +53,11 @@ static func panel_scale() -> float:
 	return minf(raw, cap)
 
 
+## The body face used on the (possibly screen-capped) panel, so a page that fits at 100% still fits.
+static func body_font_px() -> int:
+	return maxi(1, int(round(float(BODY_FONT) * panel_scale())))
+
+
 static func heading_box() -> Vector2:
 	return Vector2(PANEL_W - 28.0, HEADING_H) * panel_scale()
 
@@ -254,7 +259,7 @@ func _open_panel() -> void:
 	_body_label = Label.new()
 	_body_label.position = Vector2(14, BODY_TOP) * k
 	_body_label.size = body_box()
-	_body_label.add_theme_font_size_override("font_size", TextScale.scaled(BODY_FONT))
+	_body_label.add_theme_font_size_override("font_size", body_font_px())
 	## Prose reads in the BODY tier (main 25808): continuous, so body_box()'s scaled(12)/12 is what draws; the heading stays DISPLAY.
 	UiFont.as_body(_body_label)
 	_body_label.add_theme_color_override("font_color", Color(0.88, 0.86, 0.80))
