@@ -164,14 +164,14 @@ func _on_pickup_entered(body: Node2D, pid: String, marker: Node2D) -> void:
 	_save_persisted_state()
 	if is_instance_valid(marker):
 		marker.queue_free()
-	var sm := get_node_or_null("/root/SoundManager")
-	if sm:
-		# A key on the floor is not a chest: no box, no lid, no latch.
-		sm.play_ui("pickup_small")
 	var resource := ""
 	for pk in scan_pickups(_cave.floor_layouts):
 		if str(pk["id"]) == pid:
 			resource = str(pk["resource"])
+	var sm := get_node_or_null("/root/SoundManager")
+	if sm:
+		# A key on the floor is not a chest: no box, no lid, no latch. The Big Key is the one kept key and rings like it.
+		sm.play_ui("big_key_obtain" if resource == "big_key" else "pickup_small")
 	if _cave and is_instance_valid(_cave):
 		Toast.show_success(_cave, PICKUP_TEXT.get(resource, "Found something."))
 
@@ -223,7 +223,7 @@ func try_open(lock_id: String) -> void:
 	var sm := get_node_or_null("/root/SoundManager")
 	if sm:
 		# A blast charge is not a door. The failure toast and the sprite already differentiate the lock kinds; this is the third surface.
-		sm.play_ui("door_open" if resource != "bomb" else "wall_blast")
+		sm.play_ui("door_open" if resource == "key" else ("great_door_open" if resource == "big_key" else "wall_blast"))
 	rebuild_floor(int(_cave.current_floor))
 
 

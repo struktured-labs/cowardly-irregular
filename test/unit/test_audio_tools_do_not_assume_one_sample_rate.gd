@@ -48,6 +48,7 @@ const NOT_A_REWRITER := {
 	"compose_inn_ditty.py": "GENERATES inn_rest_ditty.ogg from numpy synthesis at 44.1 kHz, the rate it is MADE at; no master is its input. Its padding trim goes through trim_wrap_padding.py, which this file audits",
 	"gen_freight_lift.sh": "GENERATES freight_lift.ogg from sox synthesis; 44.1 kHz is the rate the samples are MADE at, so no master's rate can disagree with it. Its `sox -R` seed is load-bearing for provenance, not its rate",
 	"gen_block_seat.sh": "GENERATES block_seat.ogg from sox synthesis; 44.1 kHz is the rate the samples are MADE at, so no master's rate can disagree with it",
+	"gen_great_door_cues.py": "GENERATES the Big Key pickup and the great door from numpy synthesis at 44.1 kHz (gen_sequence_beats.SR), the rate the samples are MADE at; no master is its input, and its encode passes no -ar",
 	"gen_passage_grind.sh": "GENERATES passage_grind.ogg from sox synthesis; same",
 	"gen_quest_accept_jingle.sh": "GENERATES quest_accept.ogg from sox synthesis; 44.1 kHz is the rate the samples are MADE at, so no master can disagree with it",
 	"gen_pickup_small.sh": "GENERATES pickup_small.ogg from sox synthesis; same",
