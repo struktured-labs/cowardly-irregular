@@ -47,15 +47,7 @@ static func panel_scale() -> float:
 	if font == null:
 		return maxf(1.0, float(px) / float(BODY_FONT))
 	var base: float = maxf(1.0, float(font.get_height(BODY_FONT)))
-	var raw: float = maxf(1.0, float(font.get_height(px)) / base)
-	# Never leave a 720p screen: at 2.0x the line-height scale outgrew the viewport.
-	var cap: float = minf((1280.0 - 40.0) / PANEL_W, (720.0 - 40.0) / PANEL_H)
-	return minf(raw, cap)
-
-
-## The body face used on the (possibly screen-capped) panel, so a page that fits at 100% still fits.
-static func body_font_px() -> int:
-	return maxi(1, int(round(float(BODY_FONT) * panel_scale())))
+	return maxf(1.0, float(font.get_height(px)) / base)
 
 
 static func heading_box() -> Vector2:
@@ -247,6 +239,13 @@ func _open_panel() -> void:
 	style.set_corner_radius_all(4)
 	panel.add_theme_stylebox_override("panel", style)
 	holder.add_child(panel)
+	# Typography may be taller than 720p at Text Size 2.0; shrink the finished panel
+	# uniformly so it stays on screen without changing the face the fit arm measured.
+	var cap: Vector2 = Vector2(1280.0, 720.0) - Vector2(40.0, 40.0)
+	var fit: float = minf(1.0, minf(cap.x / panel.size.x, cap.y / panel.size.y))
+	if fit < 1.0:
+		panel.pivot_offset = panel.size / 2.0
+		panel.scale = Vector2.ONE * fit
 
 	_heading_label = Label.new()
 	_heading_label.position = Vector2(14, HEADING_TOP) * k
@@ -259,7 +258,7 @@ func _open_panel() -> void:
 	_body_label = Label.new()
 	_body_label.position = Vector2(14, BODY_TOP) * k
 	_body_label.size = body_box()
-	_body_label.add_theme_font_size_override("font_size", body_font_px())
+	_body_label.add_theme_font_size_override("font_size", TextScale.scaled(BODY_FONT))
 	## Prose reads in the BODY tier (main 25808): continuous, so body_box()'s scaled(12)/12 is what draws; the heading stays DISPLAY.
 	UiFont.as_body(_body_label)
 	_body_label.add_theme_color_override("font_color", Color(0.88, 0.86, 0.80))

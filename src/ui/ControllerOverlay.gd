@@ -210,6 +210,18 @@ static func label_pos(button_id: String, font: Font = null) -> Vector2:
 	return BUTTON_POS.get(button_id, Vector2.ZERO) + LABEL_OFFSETS.get(button_id, Vector2(15, -5)) + Vector2(0, chrome_shift(font))
 
 
+static func clamp_label_at(at: Vector2, text: String, font: Font = null) -> Vector2:
+	var f: Font = font if font != null else UiFont.display()
+	if f == null or text == "":
+		return at
+	var w: float = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_PX).x
+	var h: float = f.get_height(TEXT_PX)
+	var box: Vector2 = pad_size(f)
+	at.x = clampf(at.x, 0.0, maxf(0.0, box.x - w))
+	at.y = clampf(at.y, f.get_ascent(TEXT_PX), box.y - (h - f.get_ascent(TEXT_PX)))
+	return at
+
+
 static func _text_rect(font: Font, baseline: Vector2, text: String) -> Rect2:
 	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_PX).x
 	return Rect2(baseline.x, baseline.y - font.get_ascent(TEXT_PX), w, font.get_height(TEXT_PX))
@@ -221,7 +233,7 @@ static func drawn_text_rects(context: Dictionary, font: Font = null) -> Dictiona
 	var out := {"title": _text_rect(f, title_pos(f), TITLE)}
 	for id in context:
 		if str(context[id]) != "" and BUTTON_POS.has(id):
-			out[id] = _text_rect(f, label_pos(id), str(context[id]))
+			out[id] = _text_rect(f, clamp_label_at(label_pos(id, f), str(context[id]), f), str(context[id]))
 	return out
 
 
@@ -289,7 +301,7 @@ func _draw_label_for(button_id: String, button_pos: Vector2) -> void:
 		return
 
 	var label_text = _button_labels[button_id]
-	var at: Vector2 = label_pos(button_id)
+	var at: Vector2 = clamp_label_at(label_pos(button_id), label_text)
 
 	var font = UiFont.display()
 	if font:

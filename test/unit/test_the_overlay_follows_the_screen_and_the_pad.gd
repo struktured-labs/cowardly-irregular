@@ -39,8 +39,8 @@ func _overlay_in(size: Vector2i) -> Array:
 	sv.add_child(o)
 	await get_tree().process_frame
 	var vp: Vector2 = sv.get_visible_rect().size
-	o.position = Vector2(vp.x - 330.0, vp.y - 200.0)
 	o.size = CO.pad_size()
+	o.position = Vector2(vp.x - o.drawn_size().x - CO.SCREEN_MARGIN, vp.y - o.drawn_size().y - CO.SCREEN_MARGIN)
 	await get_tree().process_frame
 	return [sv, o]
 

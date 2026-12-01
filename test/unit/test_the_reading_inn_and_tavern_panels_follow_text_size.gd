@@ -108,10 +108,11 @@ func test_the_text_fits_its_built_panel_at_every_preset() -> void:
 	for p in _presets():
 		GameState.text_size_scale = float(p)
 		var box := ReadableProp.body_box()
-		assert_lte(_page_h(page, box.x, ReadableProp.body_font_px()), box.y,
+		assert_lte(_page_h(page, box.x, TextScale.scaled(ReadableProp.BODY_FONT)), box.y,
 			"a page that fits at 100%% overflows the reading panel at %s" % str(p))
 		var rp := _reading_panel()
-		assert_true(Rect2(Vector2.ZERO, SCREEN).encloses(Rect2((SCREEN - rp.size) / 2.0, rp.size)), "the reading panel leaves the screen at %s" % str(p))
+		var drawn: Vector2 = rp.size * rp.scale
+		assert_true(Rect2(Vector2.ZERO, SCREEN).encloses(Rect2((SCREEN - drawn) / 2.0, drawn)), "the reading panel leaves the screen at %s" % str(p))
 		var kinn := float(TextScale.scaled(InnScript.DIALOG_FONT)) / float(InnScript.DIALOG_FONT)
 		for m in messages:
 			var sz: Vector2 = InnScript.dialog_size(m)
