@@ -118,7 +118,7 @@ for src in "${SRCS[@]}"; do
     else
         # -map_metadata -1: strip tags. They are a rounding error per file but
         # they are also pure waste in a build nobody reads metadata from.
-        ffmpeg -v error -y -i "$src" -c:a libvorbis -b:a "${BITRATE}k" -ac 1 \
+        ffmpeg -v error -y -i "$src" -map 0:a:0 -vn -c:a libvorbis -b:a "${BITRATE}k" -ac 1 \
                -map_metadata -1 "$out"
         transcoded=$(( transcoded + 1 ))
     fi

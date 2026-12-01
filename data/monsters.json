@@ -217,6 +217,7 @@
   },
   "spider": {
     "id": "spider",
+    "music_track": "battle_crawler",
     "name": "Giant Spider",
     "description": "A venomous arachnid that lurks in forests and caves. Its webs slow movement.",
     "level": 4,
@@ -398,6 +399,7 @@
   },
   "elemental": {
     "id": "elemental",
+    "music_track": "battle_elemental",
     "name": "Sand Elemental",
     "description": "A whirling column of desert sand animated by ancient magic. Resistant to physical blows.",
     "level": 6,
@@ -473,6 +475,7 @@
   },
   "corrupted_sprite": {
     "id": "corrupted_sprite",
+    "music_track": "battle_glitch",
     "name": "Corrupted Sprite",
     "description": "Once a benign forest spirit, now twisted by meta-corruption. Erratic and dangerous.",
     "level": 5,
@@ -507,6 +510,7 @@
   },
   "glitch_entity": {
     "id": "glitch_entity",
+    "music_track": "battle_glitch",
     "name": "Glitch Entity",
     "description": "A fragment of corrupted game data given form. Its appearance shifts constantly.",
     "level": 6,
@@ -548,6 +552,7 @@
   },
   "cave_rat": {
     "id": "cave_rat",
+    "music_track": "battle_rat",
     "name": "Cave Rat",
     "description": "A large rat that infests caves. Faster than slimes but just as weak.",
     "level": 4,
@@ -617,6 +622,7 @@
   },
   "rat_guard": {
     "id": "rat_guard",
+    "music_track": "battle_rat",
     "name": "Rat Guard",
     "description": "An armored rat soldier serving the Rat King. Surprisingly well-equipped.",
     "level": 7,
@@ -657,6 +663,7 @@
   },
   "diseased_rat": {
     "id": "diseased_rat",
+    "music_track": "battle_rat",
     "name": "Diseased Rat",
     "description": "A plague-ridden rat. Its attacks can poison and sicken.",
     "level": 9,
@@ -784,6 +791,7 @@
       "all"
     ],
     "counter_decay": 0.5,
+    "counter_miss_bonus": 0.1,
     "counter_abilities": [
       "royal_spite"
     ],
@@ -791,6 +799,7 @@
   },
   "skeleton": {
     "id": "skeleton",
+    "music_track": "battle_skeleton",
     "name": "Skeleton",
     "description": "Animated bones. Weak to blunt force, resistant to piercing.",
     "level": 6,
@@ -995,6 +1004,7 @@
   },
   "cave_troll": {
     "id": "cave_troll",
+    "music_track": "battle_cave_troll",
     "name": "Cave Troll",
     "description": "A hulking brute that guards the cave depths. Miniboss.",
     "level": 10,
@@ -1056,6 +1066,7 @@
   },
   "shadow_knight": {
     "id": "shadow_knight",
+    "music_track": "battle_dark_knight",
     "name": "Shadow Knight",
     "description": "A fallen warrior consumed by darkness. Miniboss.",
     "level": 11,
@@ -1188,6 +1199,7 @@
   },
   "cartographer_wraith": {
     "id": "cartographer_wraith",
+    "music_track": "boss_cartographer_wraith",
     "name": "The Lost Cartographer",
     "description": "Fired for insisting the map was more honest than the terrain. Now the terrain agrees with nobody.",
     "level": 16,
@@ -1243,6 +1255,7 @@
   },
   "ironback_beetle": {
     "id": "ironback_beetle",
+    "music_track": "battle_crawler",
     "name": "Ironback Beetle",
     "description": "A beetle the size of a horse with armor-plated carapace. Miniboss.",
     "level": 7,
@@ -1443,6 +1456,7 @@
   },
   "crystal_golem": {
     "id": "crystal_golem",
+    "music_track": "battle_golem",
     "name": "Crystal Golem",
     "description": "A construct of living crystal. Reflects magic at random. Miniboss.",
     "level": 11,
@@ -1513,6 +1527,7 @@
   },
   "rogue_automaton": {
     "id": "rogue_automaton",
+    "music_track": "battle_automaton",
     "name": "Rogue Automaton",
     "description": "A malfunctioning machine that speaks in error codes. Its attacks glitch reality. Miniboss.",
     "level": 12,
@@ -1650,6 +1665,7 @@
   },
   "corrupted_guardian": {
     "id": "corrupted_guardian",
+    "music_track": "boss_corrupted_guardian",
     "name": "Corrupted Guardian",
     "description": "A boss enemy born from save corruption. Unpredictable and dangerous.",
     "level": 12,
@@ -1703,6 +1719,7 @@
   },
   "time_phantom": {
     "id": "time_phantom",
+    "music_track": "boss_time_phantom",
     "name": "Time Phantom",
     "description": "A meta-boss that exists between save states. Can rewind its own actions.",
     "level": 15,
@@ -1763,6 +1780,7 @@
   },
   "script_error": {
     "id": "script_error",
+    "music_track": "boss_script_error",
     "name": "SCRIPT ERROR",
     "description": "A glitch enemy spawned by excessive formula editing. Extremely dangerous.",
     "level": 51,
@@ -1871,6 +1889,7 @@
   },
   "meta_knight": {
     "id": "meta_knight",
+    "music_track": "boss_meta_knight",
     "name": "Meta Knight",
     "description": "A knight who knows they're in a game. Uses meta-knowledge against you.",
     "level": 36,
@@ -1937,6 +1956,7 @@
   "permadeath_reaper": {
     "dialogue": {"intro": ["You put a life on the table. I'm only here to collect what you offered."], "defeat": ["Keep it, then. This time.", "The stake stays on the table. I can wait."], "player_wiped": ["You staked it. I only kept the bet."]},
     "id": "permadeath_reaper",
+    "music_track": "boss_permadeath_reaper",
     "name": "Permadeath Reaper",
     "description": "Appears during high-risk autogrind with permadeath staking. One mistake = permanent loss.",
     "level": 25,
@@ -1996,6 +2016,7 @@
   },
   "fire_dragon": {
     "id": "fire_dragon",
+    "music_track": "boss_dragon_fire",
     "boss_terrain": "volcanic",
     "fx_signature": "inferno_rage",
     "fx_signature_card": {"title": "Inferno Rage", "subtitle": "The cave was only the warm-up."},
@@ -2086,6 +2107,7 @@
   },
   "ice_dragon": {
     "id": "ice_dragon",
+    "music_track": "boss_dragon_ice",
     "boss_terrain": "ice",
     "fx_signature": "absolute_zero",
     "fx_signature_card": {"title": "Absolute Zero", "subtitle": "Every degree, taken back at once."},
@@ -2175,6 +2197,7 @@
   },
   "lightning_dragon": {
     "id": "lightning_dragon",
+    "music_track": "boss_dragon_lightning",
     "boss_terrain": "cave",
     "fx_signature": "lightning_dash",
     "fx_signature_card": {"title": "Lightning Dash", "subtitle": "Faster than the turn order can say."},
@@ -2261,6 +2284,7 @@
   },
   "shadow_dragon": {
     "id": "shadow_dragon",
+    "music_track": "boss_dragon_shadow",
     "boss_terrain": "cave",
     "fx_signature": "void_breath",
     "fx_signature_card": {"title": "Void Breath", "subtitle": "What it breathes on stops having been."},
@@ -2394,6 +2418,7 @@
   },
   "spiteful_crow": {
     "id": "spiteful_crow",
+    "music_track": "battle_spiteful_crow",
     "name": "Spiteful Crow",
     "description": "A mean-spirited crow that steals your items. Extremely fast and annoying.",
     "level": 25,
@@ -2544,6 +2569,7 @@
   },
   "clockwork_sentinel": {
     "id": "clockwork_sentinel",
+    "music_track": "battle_automaton",
     "name": "Clockwork Sentinel",
     "description": "A brass-plated mechanical guard that patrols the steampunk district. Its gears grind ominously as it raises a riveted shield.",
     "level": 31,
@@ -2584,6 +2610,7 @@
   },
   "steam_rat": {
     "id": "steam_rat",
+    "music_track": "battle_rat",
     "name": "Steam Rat",
     "description": "A mangy sewer rat augmented with crude pneumatic pistons. It scurries through the pipe networks at alarming speed, venting scalding steam from its back.",
     "level": 31,
@@ -2624,6 +2651,7 @@
   },
   "brass_golem": {
     "id": "brass_golem",
+    "music_track": "battle_golem",
     "name": "Brass Golem",
     "description": "A hulking automaton forged from salvaged boiler plate. Extremely durable but slow — its coal furnace heart needs time to build pressure between swings.",
     "level": 32,
@@ -2670,6 +2698,7 @@
   },
   "cog_swarm": {
     "id": "cog_swarm",
+    "music_track": "battle_automaton",
     "name": "Cog Swarm",
     "description": "A whirling cloud of loose gears, springs, and razor-edged cogs that escaped the factory floor. They move as one, shredding anything in their path with a thousand tiny cuts.",
     "level": 31,
@@ -2710,6 +2739,7 @@
   },
   "pipe_phantom": {
     "id": "pipe_phantom",
+    "music_track": "battle_ghost",
     "name": "Pipe Phantom",
     "description": "A spectral entity formed from superheated steam and industrial sorrow. It drifts through the pipe networks, wailing with the voice of every boiler that ever exploded.",
     "level": 32,
@@ -2756,6 +2786,7 @@
   },
   "assembly_line_automaton": {
     "id": "assembly_line_automaton",
+    "music_track": "battle_automaton",
     "name": "Assembly Line Automaton",
     "description": "A malfunctioning factory robot that keeps performing its task even in combat. Repetitive but relentless.",
     "level": 38,
@@ -2800,6 +2831,7 @@
   },
   "shift_supervisor": {
     "id": "shift_supervisor",
+    "music_track": "battle_factory",
     "name": "Shift Supervisor",
     "description": "An overzealous middle-manager type who weaponizes corporate jargon. Can buff other enemies' attack with 'motivational' speeches.",
     "level": 38,
@@ -2842,6 +2874,7 @@
   },
   "rust_elemental": {
     "id": "rust_elemental",
+    "music_track": "battle_elemental",
     "name": "Rust Elemental",
     "description": "Living corrosion given form. Born from decades of neglected machinery, it feeds on metal and hope.",
     "level": 38,
@@ -2887,6 +2920,7 @@
   },
   "toxic_sludge": {
     "id": "toxic_sludge",
+    "music_track": "battle_factory",
     "name": "Toxic Sludge",
     "description": "Green industrial waste that gained sentience. It gurgles apologetically as it poisons everything it touches.",
     "level": 37,
@@ -2932,6 +2966,7 @@
   },
   "conveyor_gremlin": {
     "id": "conveyor_gremlin",
+    "music_track": "battle_factory",
     "name": "Conveyor Gremlin",
     "description": "A fast, cackling trickster that lives in the machinery. Steals tools, sabotages equipment, and vanishes before anyone can catch it.",
     "level": 37,
@@ -2974,6 +3009,7 @@
   },
   "rogue_process": {
     "id": "rogue_process",
+    "music_track": "battle_malware",
     "name": "Rogue Process",
     "description": "A runaway computation given physical form. It forks itself endlessly, consuming all available resources. Kill it fast or it multiplies.",
     "level": 44,
@@ -3019,6 +3055,7 @@
   },
   "memory_leak": {
     "id": "memory_leak",
+    "music_track": "battle_malware",
     "name": "Memory Leak",
     "description": "An amorphous data blob that grows larger each turn, consuming more and more memory. Starts weak but becomes overwhelming if left unchecked.",
     "level": 43,
@@ -3065,6 +3102,7 @@
   },
   "firewall_sentinel": {
     "id": "firewall_sentinel",
+    "music_track": "battle_malware",
     "name": "Firewall Sentinel",
     "description": "A towering security program made manifest. Its defenses are nearly impenetrable, but it attacks with bureaucratic slowness. Can reflect magic back at attackers.",
     "level": 45,
@@ -3113,6 +3151,7 @@
   },
   "data_wraith": {
     "id": "data_wraith",
+    "music_track": "battle_malware",
     "name": "Data Wraith",
     "description": "A ghost in the machine — fragmented code that achieved consciousness and chose violence. High magic, devastating attacks, but held together by barely a thread.",
     "level": 46,
@@ -3162,6 +3201,7 @@
   },
   "recursive_loop": {
     "id": "recursive_loop",
+    "music_track": "battle_malware",
     "name": "Recursive Loop",
     "description": "An infinite loop made manifest — a spiraling entity that calls itself endlessly. Medium stats across the board, but its 'stack overflow' self-destruct deals massive damage to everything.",
     "level": 44,
@@ -3208,6 +3248,7 @@
   },
   "null_entity": {
     "id": "null_entity",
+    "music_track": "battle_absence",
     "name": "Null Entity",
     "description": "The absence of a thing. Not nothing - the specific shape of something that was deleted. Physical attacks pass through it. It occasionally stops existing for a turn, then returns.",
     "level": 49,
@@ -3267,6 +3308,7 @@
   },
   "forgotten_variable": {
     "id": "forgotten_variable",
+    "music_track": "battle_absence",
     "name": "Forgotten Variable",
     "description": "A value with no name. Its stats randomize each encounter because its nature keeps changing. It was important once - a counter, a flag, a score. Now it's just a number looking for meaning.",
     "level": 50,
@@ -3327,6 +3369,7 @@
   },
   "empty_set": {
     "id": "empty_set",
+    "music_track": "battle_absence",
     "name": "Empty Set",
     "description": "Contains nothing. Defined by its emptiness. Its defense is absurdly high because how do you hit nothing? It attacks by removing things from you - your buffs, your stats, your certainty.",
     "level": 50,
@@ -3396,6 +3439,7 @@
   },
   "the_absence": {
     "id": "the_absence",
+    "music_track": "battle_absence",
     "name": "The Absence",
     "description": "Where something used to be. A hole in the shape of everything that was deleted. It has enormous HP because damage fills the void rather than hurting it. Must be defeated with status effects or by overwhelming its absorption capacity.",
     "level": 51,
@@ -3463,6 +3507,7 @@
   },
   "optimization_itself": {
     "id": "optimization_itself",
+    "music_track": "boss_optimization_itself",
     "name": "Optimization Itself",
     "description": "The force that erased everything. The final villain's echo, reduced to pure function. It is efficiency incarnate - no wasted movement, no unnecessary HP, no mercy. Removes one party member's buffs each turn because buffs are redundant overhead.",
     "level": 52,
@@ -4126,6 +4171,7 @@
   },
   "masterite_arbiter_steampunk": {
     "id": "masterite_arbiter_steampunk",
+    "music_track": "boss_arbiter_steampunk",
     "name": "The Tolerance Limit",
     "description": "Machining tolerance expressed as violence. Within spec you are ignored entirely; outside it, you are corrected.",
     "level": 37,
@@ -4248,6 +4294,7 @@
   },
   "masterite_curator_steampunk": {
     "id": "masterite_curator_steampunk",
+    "music_track": "boss_curator_steampunk",
     "name": "The Requisition",
     "description": "Steam costs money and money is kept in ledgers. It does not damage you. It bills you, and the invoice comes due in magic.",
     "level": 37,
@@ -5215,6 +5262,7 @@
   },
   "fighter_skeleton_knight": {
     "id": "fighter_skeleton_knight",
+    "music_track": "boss_spotlight_fighter_skeleton_knight",
     "name": "Skeleton Knight",
     "description": "A chivalric plate-armored skeleton who insists on an honorable duel. Alternates advance and defend in a telegraphed tempo. The Fighter's stand-in-front resolve is the answer.",
     "level": 5,
@@ -5282,6 +5330,7 @@
   },
   "cleric_survive_target": {
     "id": "cleric_survive_target",
+    "music_track": "boss_spotlight_cleric_survive_target",
     "name": "The Grinding Wound",
     "description": "A slow, relentless miasma that presses on the wounded villager. It cannot be defeated — only outlasted. The Cleric's grace-under-pressure is the answer. Faith as endurance, not violence.",
     "level": 2,
@@ -5355,6 +5404,7 @@
   },
   "rogue_lockward": {
     "id": "rogue_lockward",
+    "music_track": "boss_spotlight_rogue_lockward",
     "name": "The Lockward",
     "description": "A treasure-guardian construct that ambushes any who reach for the vault. Every round it briefly exposes its flank — the Rogue's Steal, Backstab, and speed are the answer.",
     "level": 6,
@@ -5428,6 +5478,7 @@
   },
   "mage_prismatic_construct": {
     "id": "mage_prismatic_construct",
+    "music_track": "boss_spotlight_mage_prismatic_construct",
     "name": "Prismatic Construct",
     "description": "A crystal automaton whose elemental core rotates each round — fire, then ice, then lightning. The Mage must READ which face is showing and cast the opposing element. Logic as correctable reading.",
     "level": 6,
@@ -5506,6 +5557,7 @@
   },
   "bard_hostile_courtier": {
     "id": "bard_hostile_courtier",
+    "music_track": "boss_spotlight_bard_hostile_courtier",
     "name": "The Sneering Courtier",
     "description": "A haughty capital-city functionary who refuses to yield. He cannot be killed — only talked down. The Bard's listen-first-then-speak-once is the answer. Voice as the naming of what is true.",
     "level": 7,
@@ -5616,6 +5668,7 @@
   },
   "the_calibrant": {
     "id": "the_calibrant",
+    "music_track": "boss_calibrant",
     "name": "The Calibrant",
     "description": "The hand on the dial. It has been adjusting this world's numbers since the first slime, and it wears the faces of everything it already spent on you. Its objection to you is not moral. It is a balance objection.",
     "level": 58,
@@ -5865,6 +5918,7 @@
   },
   "castle_warden": {
     "id": "castle_warden",
+    "music_track": "boss_castle_warden",
     "name": "The Chancellor's Warden",
     "level": 24,
     "boss": true,
@@ -5920,6 +5974,7 @@
   },
   "dark_knight": {
     "id": "dark_knight",
+    "music_track": "battle_dark_knight",
     "name": "Dark Knight",
     "description": "A field elite. It does not wander, it does not hunt, and it does not leave. It is simply here, and it is watching you.",
     "level": 15,
@@ -5964,6 +6019,7 @@
   },
   "the_operator": {
     "id": "the_operator",
+    "music_track": "boss_operator",
     "name": "The Operator",
     "dialogue": {
       "intro": [
@@ -6030,6 +6086,7 @@
   },
   "the_examiner": {
     "id": "the_examiner",
+    "music_track": "boss_examiner",
     "name": "The Examiner",
     "dialogue": {
       "intro": [
@@ -6098,6 +6155,7 @@
   },
   "the_margin": {
     "id": "the_margin",
+    "music_track": "boss_margin",
     "name": "The Margin",
     "dialogue": {
       "intro": [

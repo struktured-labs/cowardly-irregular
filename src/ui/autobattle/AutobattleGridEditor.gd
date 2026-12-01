@@ -102,6 +102,7 @@ const NUMERIC_BOUNDS := {
 	"ap": [-4, 4],                 # Combatant.gd clamps current_ap to this, debt included
 	"volatility_band": [0, 3],     # Stable / Shifting / Unstable / Fractured
 	"ally_count": [0, 5],          # _get_allies_for = alive party INCLUDING self, cap 5
+	"ally_fallen": [0, 5],         # dead allies; 0..party size, same cap as ally_count
 	"enemy_signature_in": [1, 9],  # BossCadence.turns_to_release: 1 = the boss's next turn; the top is every + charge_turns + 1
 }
 
@@ -1303,6 +1304,8 @@ func _format_condition(condition: Dictionary) -> String:
 			return "Setup Done"
 		"ally_dead":
 			return "ALLY DOWN"
+		"ally_fallen":
+			return "Fallen %s %d" % [op, value]
 		"is_night":
 			return "IS NIGHT"
 		"weather":
@@ -2433,6 +2436,11 @@ func _apply_condition_type(new_type: String) -> void:
 	elif new_type == "setup_complete":
 		cond.erase("op")
 		cond.erase("value")
+	elif new_type == "ally_fallen":
+		if not cond.has("op"):
+			cond["op"] = ">="
+		if not cond.has("value"):
+			cond["value"] = 1
 	elif new_type == "ap":
 		## AP runs -4..+4, not 0-100. The generic `< 50` below is permanently true here.
 		if not cond.has("op"):
@@ -3119,6 +3127,16 @@ func _commit_option_choice(kind: String, chosen_id: String, ctx: Dictionary) -> 
 				_apply_condition_type(chosen_id)
 				if chosen_id == "item_count":
 					_open_condition_item_picker()
+				else:
+					_open_condition_followup_ring(chosen_id)
+		"condition_status":
+			_apply_condition_status(chosen_id)
+		"condition_percent":
+			_apply_condition_numeric(chosen_id)
+		"condition_fallen":
+			_apply_condition_numeric(chosen_id)
+		"condition_ap":
+			_apply_condition_numeric(chosen_id)
 		"condition_item_id":
 			_apply_condition_item(chosen_id)
 		"action_type":
@@ -3129,6 +3147,85 @@ func _commit_option_choice(kind: String, chosen_id: String, ctx: Dictionary) -> 
 			_apply_item_id(chosen_id, ctx)
 		"target_type":
 			_apply_target_type(chosen_id, ctx)
+
+
+## Values the ring offers after a type is picked, so "HP below 25%" or "poison" is one more aim, not a dial hunt.
+const HP_PERCENT_RING := [25, 50, 75]
+const FALLEN_COUNT_RING := [1, 2, 3]
+const AP_VALUE_RING := [1, 2, 3, 4]
+const HP_PERCENT_FOLLOWUP := ["hp_percent", "mp_percent", "enemy_hp_percent", "ally_hp_percent", "ally_mp_percent"]
+const STATUS_FOLLOWUP := ["has_status", "not_has_status", "ally_has_status", "enemy_has_status", "not_enemy_has_status"]
+
+
+func _open_condition_followup_ring(type_id: String) -> void:
+	var spec: Dictionary = _condition_followup_spec(type_id)
+	if spec.is_empty() or (spec.get("options", []) as Array).is_empty():
+		return
+	_open_radial_picker(spec)
+
+
+func _condition_followup_spec(type_id: String) -> Dictionary:
+	var conditions: Array = rules[cursor_row].get("conditions", []) if cursor_row >= 0 and cursor_row < rules.size() else []
+	if cursor_col < 0 or cursor_col >= conditions.size() or not (conditions[cursor_col] is Dictionary):
+		return {}
+	var cond: Dictionary = conditions[cursor_col]
+	if type_id in STATUS_FOLLOWUP:
+		var statuses: Array = payload_vocabulary("status")
+		var options: Array = []
+		var selected := 0
+		var current := Combatant.resolve_status_alias(str(cond.get("status", "")))
+		for i in statuses.size():
+			var sid := str(statuses[i])
+			options.append({"id": sid, "label": StatusNames.display(sid)})
+			if sid == current:
+				selected = i
+		return {"title": "Status", "kind": "condition_status", "selected": selected, "options": options}
+	var values: Array = []
+	var title := ""
+	var kind := ""
+	var suffix := ""
+	if type_id in HP_PERCENT_FOLLOWUP:
+		values = HP_PERCENT_RING
+		title = "Threshold"
+		kind = "condition_percent"
+		suffix = "%"
+	elif type_id == "ally_fallen":
+		values = FALLEN_COUNT_RING
+		title = "Fallen"
+		kind = "condition_fallen"
+	elif type_id == "ap":
+		values = AP_VALUE_RING
+		title = "AP"
+		kind = "condition_ap"
+	else:
+		return {}
+	var options: Array = []
+	var selected := 0
+	var current_v := int(cond.get("value", values[0])) if (cond.get("value", 0) is int or cond.get("value", 0) is float) else int(values[0])
+	for i in values.size():
+		var v: int = int(values[i])
+		options.append({"id": str(v), "label": "%s%s" % [v, suffix]})
+		if v == current_v:
+			selected = i
+	return {"title": title, "kind": kind, "selected": selected, "options": options}
+
+
+func _apply_condition_status(status_id: String) -> void:
+	var conditions: Array = rules[cursor_row].get("conditions", []) if cursor_row >= 0 and cursor_row < rules.size() else []
+	if cursor_col < 0 or cursor_col >= conditions.size() or not (conditions[cursor_col] is Dictionary):
+		return
+	conditions[cursor_col]["status"] = status_id
+	_refresh_grid()
+
+
+func _apply_condition_numeric(chosen_id: String) -> void:
+	if not chosen_id.is_valid_int():
+		return
+	var conditions: Array = rules[cursor_row].get("conditions", []) if cursor_row >= 0 and cursor_row < rules.size() else []
+	if cursor_col < 0 or cursor_col >= conditions.size() or not (conditions[cursor_col] is Dictionary):
+		return
+	conditions[cursor_col]["value"] = int(chosen_id)
+	_refresh_grid()
 
 
 ## "Has Item" asks WHICH item as soon as it is chosen: its dial is the count, so the item had no control and stayed the seed (potion).
@@ -3650,7 +3747,7 @@ const _BATTLEFIELD_CONDITIONS: Array[String] = [
 	"enemy_count", "enemy_has_status", "not_enemy_has_status", "enemy_weak_to", "enemy_resists", "enemy_hp_percent",
 	"enemy_charging", "enemy_signature_in",
 	"ally_count", "ally_has_status", "ally_hp_percent", "ally_mp_percent",
-	"ally_dead",
+	"ally_dead", "ally_fallen",
 ]
 
 ## BattleManager state that is STALE outside a fight, rather than absent. `turn` reads

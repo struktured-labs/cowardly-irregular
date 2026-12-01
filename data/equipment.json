@@ -639,6 +639,17 @@
 			},
 			"flavor": "It hums when you stand still, the same pitch as the cave air. Sharper luck than the clover the village hid behind a house, and it did not even charge you for the privilege."
 		},
+		"dripstone_bead": {
+			"id": "dripstone_bead",
+			"name": "Dripstone Bead",
+			"description": "A modest boost to defense and magic defense.",
+			"cost": 400,
+			"stat_mods": {
+				"defense": 25,
+				"magic_defense": 20
+			},
+			"flavor": "A pearl of lime, grown one drip at a time. It does not shine. It just keeps adding itself."
+		},
 		"barrier_ring": {
 			"id": "barrier_ring",
 			"name": "Barrier Ring",

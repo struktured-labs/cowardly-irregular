@@ -33,12 +33,14 @@ const TEXT_SIZE_LABELS: Array = ["80%", "100%", "125%", "150%", "200%"]
 ## Current settings
 var encounter_rate: float = 1.0  # Default 100%
 var encounter_preset_index: int = 4  # Index into ENCOUNTER_PRESETS (100%)
-var debug_log_enabled: bool = true  # Default on
+var debug_log_enabled: bool = false  # Default off
 var show_controller_overlay: bool = true  # Default on
 var music_volume: int = 100  # 0-100
 var music_volume_index: int = 4
 var sfx_volume: int = 100  # 0-100
 var sfx_volume_index: int = 4
+var voice_volume: int = 100  # 0-100
+var voice_volume_index: int = 4
 var battle_speed: float = BATTLE_SCENE_SCRIPT.DEFAULT_BATTLE_SPEED
 var battle_speed_index: int = BATTLE_SCENE_SCRIPT.DEFAULT_BATTLE_SPEED_INDEX
 var text_speed: String = "normal"
@@ -147,6 +149,9 @@ func _ready() -> void:
 		if "sfx_volume" in GameState:
 			sfx_volume = GameState.sfx_volume
 			sfx_volume_index = _find_volume_preset(sfx_volume)
+		if "voice_volume" in GameState:
+			voice_volume = GameState.voice_volume
+			voice_volume_index = _find_volume_preset(voice_volume)
 		if "default_battle_speed" in GameState:
 			battle_speed = GameState.default_battle_speed
 			battle_speed_index = _find_battle_speed_preset(battle_speed)
@@ -406,6 +411,20 @@ func _build_ui() -> void:
 	_settings_items.append({"control": shake_item, "type": "toggle", "id": "screen_shake"})
 	MenuMouseHelper.make_clickable(shake_item, 7, 400, 60,
 		_on_setting_click.bind(7), _on_setting_hover.bind(7))
+
+	# Voice Volume (cowir-music, 2026-11-30): the Voice bus. Dynamic idx, so nothing below renumbers.
+	var voice_vol_idx: int = _settings_items.size()
+	var voice_vol_item = _create_volume_setting(
+		"Voice Volume",
+		"Spoken lines: battle quips and voiced dialogue",
+		VOLUME_LABELS,
+		voice_volume_index,
+		voice_vol_idx
+	)
+	vbox.add_child(voice_vol_item)
+	_settings_items.append({"control": voice_vol_item, "type": "volume", "id": "voice_volume"})
+	MenuMouseHelper.make_clickable(voice_vol_item, voice_vol_idx, 400, 60,
+		_on_setting_click.bind(voice_vol_idx), _on_setting_hover.bind(voice_vol_idx))
 
 	# Voiced Dialogue (Carmelo via obs, 2026-11-29). Off until the player turns it on.
 	var voiced_idx: int = _settings_items.size()
@@ -1576,6 +1595,14 @@ func _adjust_setting(delta: int) -> void:
 		_save_sfx_volume()
 		if SoundManager:
 			MenuPaging.play_step_cue(sfx_volume_index_was, sfx_volume_index)
+	elif item["id"] == "voice_volume":
+		var voice_volume_index_was: int = voice_volume_index
+		voice_volume_index = clampi(voice_volume_index + delta, 0, VOLUME_PRESETS.size() - 1)
+		voice_volume = VOLUME_PRESETS[voice_volume_index]
+		_update_volume_display(selected_index, voice_volume_index)
+		_save_voice_volume()
+		if SoundManager:
+			MenuPaging.play_step_cue(voice_volume_index_was, voice_volume_index)
 	elif item["id"] == "battle_speed":
 		var battle_speed_index_was: int = battle_speed_index
 		battle_speed_index = clampi(battle_speed_index + delta, 0, BATTLE_SPEED_PRESETS.size() - 1)
@@ -1810,6 +1837,15 @@ func _save_sfx_volume() -> void:
 		SoundManager.set_sfx_volume(sfx_volume / 100.0)
 	settings_changed.emit("sfx_volume", sfx_volume)
 	print("[SETTINGS] SFX volume set to %d%%" % sfx_volume)
+	_persist_settings()
+
+
+func _save_voice_volume() -> void:
+	if GameState:
+		GameState.voice_volume = voice_volume
+	if SoundManager:
+		SoundManager.set_voice_volume(voice_volume / 100.0)
+	settings_changed.emit("voice_volume", voice_volume)
 	_persist_settings()
 
 
