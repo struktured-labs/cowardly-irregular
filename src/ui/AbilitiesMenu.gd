@@ -695,21 +695,29 @@ func _create_ability_details_panel(panel_size: Vector2) -> Control:
 	name_label.add_theme_color_override("font_color", _get_ability_color(data))
 	panel.add_child(name_label)
 
+	# Type / MP / description step by the pixel line (24px at 14), not a 16px pitch the face outgrows.
+	var detail_fs: int = TextScale.scaled(14)
+	var detail_font: Font = UiFont.display()
+	var detail_line: float = float(detail_font.get_height(detail_fs)) if detail_font else 24.0 * _k
+	var detail_y: float = name_label.position.y + detail_line + 2.0
+
 	# Type
 	var type_label = Label.new()
 	type_label.text = "Type: %s" % data.get("type", "physical").capitalize()
-	type_label.position = Vector2(12, 48) * _k
-	type_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	type_label.position = Vector2(12 * _k, detail_y)
+	type_label.add_theme_font_size_override("font_size", detail_fs)
 	type_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(type_label)
+	detail_y += detail_line + 2.0
 
 	# MP Cost
 	var mp_label = Label.new()
 	mp_label.text = "MP Cost: %d" % _charged_mp(ability, data)
-	mp_label.position = Vector2(12, 64) * _k
-	mp_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	mp_label.position = Vector2(12 * _k, detail_y)
+	mp_label.add_theme_font_size_override("font_size", detail_fs)
 	mp_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(mp_label)
+	detail_y += detail_line + 4.0
 
 	# Description
 	var desc_label = Label.new()
@@ -718,7 +726,7 @@ func _create_ability_details_panel(panel_size: Vector2) -> Control:
 	desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	desc_label.name = "Description"
 	desc_label.text = data.get("description", "No description available")
-	desc_label.position = Vector2(12, 88) * _k
+	desc_label.position = Vector2(12 * _k, detail_y)
 	desc_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	desc_label.add_theme_color_override("font_color", TEXT_COLOR)
 	var desc_w: float = panel_size.x - _s(24)

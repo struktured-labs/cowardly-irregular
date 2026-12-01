@@ -155,7 +155,7 @@ func _job_line_h(base: int) -> float:
 ## A slot row with NO description still has a caption and an equipped-job line, and 56 was a
 ## literal: at 200% the equipped name alone drew to 68. Floored at the shipped 56.
 func _slot_row_min_h() -> float:
-	return maxf(SLOT_ROW_MIN_HEIGHT, _slot_equip_y() + _job_line_h(12) + SLOT_DESC_BOTTOM_PAD)
+	return maxf(SLOT_ROW_MIN_HEIGHT, _slot_equip_y() + _job_line_h(14) + SLOT_DESC_BOTTOM_PAD)
 
 
 func _slot_caption_y() -> float:
@@ -163,11 +163,12 @@ func _slot_caption_y() -> float:
 
 
 func _slot_equip_y() -> float:
-	return _slot_caption_y() + _job_line_h(10) + 2.0
+	# Caption and equipped name both draw at 14px; measure that line, not the leftover 10/12.
+	return _slot_caption_y() + _job_line_h(14) + 2.0
 
 
 func _slot_desc_y() -> float:
-	return _slot_equip_y() + _job_line_h(12) + 2.0
+	return _slot_equip_y() + _job_line_h(14) + 2.0
 
 
 ## The wrapped height of a job-list description at THIS preset and THIS row width. Same
