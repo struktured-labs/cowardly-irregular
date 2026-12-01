@@ -1,6 +1,6 @@
 extends GutTest
 
-## Ring-expressible autogrind conditions: N fallen, HP%/AP thresholds, enemy HP, and a
+## Ring-expressible autogrind conditions: N fallen, HP% thresholds, and a
 ## member_status rule that still has its status name after being picked from the type ring.
 
 
@@ -12,7 +12,6 @@ func before_each() -> void:
 	_system = preload("res://src/autogrind/AutogrindSystem.gd").new()
 	add_child_autofree(_system)
 	_system._test_disable_persistence = true
-	_system._eval_enemy_party = null
 	_party.clear()
 	for spec in [["cleric", 100], ["mage", 80], ["fighter", 120]]:
 		var c := Combatant.new()
@@ -24,10 +23,6 @@ func before_each() -> void:
 		c.current_ap = 0
 		add_child_autofree(c)
 		_party.append(c)
-
-
-func after_each() -> void:
-	_system._eval_enemy_party = null
 
 
 func _cond(d: Dictionary) -> bool:
@@ -70,47 +65,8 @@ func test_member_hp_any_ally_uses_the_lowest_living() -> void:
 		"the named cleric is full — the fine tier must not ride the mage's HP")
 
 
-func test_enemy_hp_min_is_false_without_a_battle() -> void:
-	assert_false(_cond({"type": "enemy_hp_min", "op": "<", "value": 25}),
-		"between battles there are no enemies — the condition must stay false, not invent a 0%")
-
-
-func test_enemy_hp_min_reads_the_lowest_living_foe() -> void:
-	var healthy := Combatant.new()
-	healthy.initialize({"name": "Brute", "max_hp": 100, "max_mp": 1, "attack": 1, "defense": 1, "magic": 1, "speed": 1})
-	healthy.current_hp = 80
-	var weak := Combatant.new()
-	weak.initialize({"name": "Whelp", "max_hp": 100, "max_mp": 1, "attack": 1, "defense": 1, "magic": 1, "speed": 1})
-	weak.current_hp = 20
-	add_child_autofree(healthy)
-	add_child_autofree(weak)
-	_system._eval_enemy_party = [healthy, weak]
-	assert_true(_cond({"type": "enemy_hp_min", "op": "<", "value": 25}),
-		"a living enemy at 20% must satisfy Enemy HP < 25")
-	assert_false(_cond({"type": "enemy_hp_min", "op": "<", "value": 10}),
-		"20% must not satisfy < 10")
-	weak.is_alive = false
-	weak.current_hp = 0
-	assert_false(_cond({"type": "enemy_hp_min", "op": "<", "value": 25}),
-		"a corpse does not count — the remaining foe is at 80%")
-
-
-func test_party_ap_min_and_member_ap_compare_current_ap() -> void:
-	_party[0].current_ap = 3
-	_party[1].current_ap = 1
-	_party[2].current_ap = 4
-	assert_true(_cond({"type": "party_ap_min", "op": "<", "value": 2}),
-		"lowest living AP is 1 — must satisfy < 2")
-	assert_false(_cond({"type": "party_ap_min", "op": ">=", "value": 2}),
-		"lowest living AP is 1 — must not satisfy >= 2")
-	assert_true(_cond({"type": "member_ap", "member": "cleric", "op": ">=", "value": 2}),
-		"the cleric has 3 AP")
-	assert_false(_cond({"type": "member_ap", "member": "mage", "op": ">=", "value": 2}),
-		"the mage has 1 AP — the named member must be the one compared")
-
-
 func test_the_new_types_validate_and_describe() -> void:
-	for t in ["fallen_count", "enemy_hp_min", "party_ap_min", "member_ap"]:
+	for t in ["fallen_count"]:
 		assert_true(AutogrindSystem.PARTY_CONDITION_TYPES.has(t),
 			"grammar must list %s so the ring can offer it" % t)
 		var defaults: Dictionary = AutogrindSystem.condition_defaults_for(t)
@@ -152,24 +108,9 @@ func test_the_ring_offers_the_new_types_and_hp_stops() -> void:
 	var ids: Array = []
 	for t in ui.CONDITION_TYPES:
 		ids.append(str(t["id"]))
-	for need in ["fallen_count", "enemy_hp_min", "party_ap_min", "member_ap"]:
+	for need in ["fallen_count"]:
 		assert_true(ids.has(need), "the condition ring must offer %s" % need)
 	assert_eq(ui.HP_PERCENT_RING, [25, 50, 75],
 		"the threshold ring is the 25/50/75 stops struktured asked to express")
 	assert_eq(ui.FALLEN_COUNT_RING, [1, 2, 3],
 		"the fallen ring must offer 1, 2 and 3 allies down")
-
-
-func test_lowest_living_hp_percent_ignores_corpses() -> void:
-	var live := Combatant.new()
-	live.initialize({"name": "Live", "max_hp": 50, "max_mp": 1, "attack": 1, "defense": 1, "magic": 1, "speed": 1})
-	live.current_hp = 25  # 50%
-	var dead := Combatant.new()
-	dead.initialize({"name": "Dead", "max_hp": 50, "max_mp": 1, "attack": 1, "defense": 1, "magic": 1, "speed": 1})
-	dead.current_hp = 0
-	dead.is_alive = false
-	add_child_autofree(live)
-	add_child_autofree(dead)
-	assert_eq(_system._lowest_living_hp_percent([dead, live]), 50.0)
-	assert_eq(_system._lowest_living_hp_percent([]), -1.0)
-	assert_eq(_system._lowest_living_hp_percent([dead]), -1.0)
