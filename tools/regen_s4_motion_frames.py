@@ -25,12 +25,15 @@ POSES = {
     "attack": ("ATTACKING", "LEFT panel: the wind-up, body coiled back, about to strike, still facing the same way as the reference. RIGHT panel: the strike at full extension, lunging FORWARD in the direction the reference creature faces, toward the side its face and chest point to; it never turns around."),
     "hit": ("TAKING A HIT", "LEFT panel: recoiling from a blow, flinching backward, eyes shut. RIGHT panel: staggered further back, off balance, still on its feet."),
     "idle": ("STANDING IDLE, breathing", "LEFT panel: exactly the reference pose, unchanged. RIGHT panel: the same pose one breath later: chest and shoulders risen by a pixel or two, nothing else moved."),
+    "charge": ("CHARGING A BREATH ATTACK (the telegraph turn before it)", "LEFT panel: rearing back, head and neck drawn up and back, chest swelling, mouth shut with a glow showing between the teeth. RIGHT panel: reared to full height, wings half raised, jaws parted with a bright glow inside the mouth and throat; still facing the same way as the reference, nothing has left the mouth yet."),
+    "release": ("UNLEASHING ITS SIGNATURE ATTACK", "LEFT panel: slamming both forelegs down, head low and thrust forward, jaws wide open roaring. RIGHT panel: head thrown up roaring at the sky, wings fully spread, body braced; the attack itself is drawn separately, so draw NO fire, NO breath, NO projectiles outside the body."),
     "dead": ("DEFEATED", "LEFT panel: collapsing, knees buckling, halfway down. RIGHT panel: lying defeated on the ground, still, eyes closed."),
 }
 DESC = {
     "recursive_loop": "a dark teal spined serpent curled in a C shape around a solid flat slate-grey disc rimmed in white, with a white crescent arc above; the disc is a plain featureless solid surface: NO face, NO eyes, NO holes, NO patches, keep it one flat grey",
     "unassuming_dog": "a friendly-looking orange shiba-like dog with a white chest and collar, standing on four legs",
     "troll": "a hulking green troll with a small axe, tusks, and a brown loincloth",
+    "fire_dragon": "Pyrroth, a black-scaled fire dragon with glowing orange-red lava cracks along its body, curved horns, and red-orange webbed wings, crouched on four legs",
     "cave_rat_king": "a grey rat king standing upright in a black cape and gold crown, holding a gold sceptre",
     "cog_swarm": "a round clockwork drum of dark iron with orange gears set in its face and two small orange cogs at its upper right; the faint grey haze above it in the reference is thin smoke, NOT part of the body: draw NO chimney, NO smokestack, NO dome, nothing on top of the drum",
     "masterite_curator_industrial": "a dark green iron server cabinet with a glowing orange screen and an orange orb held out on a cable arm; it stands on a SQUAT RIGID TRACKED BASE like a small tank tread: it has NO legs, NO tentacles, NO cable feet; it moves by leaning and tilting on that base",

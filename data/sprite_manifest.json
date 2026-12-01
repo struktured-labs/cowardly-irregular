@@ -1642,10 +1642,34 @@
         "dead": {
           "start": 6,
           "end": 7
+        },
+        "charge": {
+          "start": 8,
+          "end": 9
+        },
+        "release": {
+          "start": 10,
+          "end": 11
+        },
+        "enrage": {
+          "start": 12,
+          "end": 13
+        },
+        "ember_brand": {
+          "start": 9,
+          "end": 10
+        },
+        "magma_eruption": {
+          "start": 10,
+          "end": 11
+        },
+        "inferno_rage": {
+          "start": 12,
+          "end": 13
         }
       },
       "generator": "legacy AI-gen (pre-2026-07-02 bulk regen; identity preserved via mass revert of homogenizing regen — cowir-main msg 2516/user feedback)",
-      "source": "2026-09-06 facing audit (struktured: 'lots of backward sprites'): drawn facing LEFT, flip baked into the pixels per-frame; monsters face RIGHT.",
+      "source": "2026-09-06 facing audit (struktured: 'lots of backward sprites'): drawn facing LEFT, flip baked into the pixels per-frame; monsters face RIGHT. -- charge 8-9 APPENDED (struktured via cowir-main 29781, Pyrroth's signature kit): the telegraph turn: rearing up, chest swelling, a glow in the jaws. Paid gpt-image-2.6-sunburst call fire_dragon__charge__1796075930 (tools/regen_s4_motion_frames.py), cut, palette-locked to the idle and seated on its ground line by tools/append_motion_frames.py. Earlier frames untouched. T1. -- release 10-11 APPENDED (struktured via cowir-main 29781, Pyrroth's signature kit): the signature release (Magma Eruption / Ember Brand / Inferno Rage share it): a forward roar with forelegs slammed down, then a skyward roar, wings spread. Paid gpt-image-2.6-sunburst call fire_dragon__release__1796076015 (tools/regen_s4_motion_frames.py), cut, palette-locked to the idle and seated on its ground line by tools/append_motion_frames.py. Earlier frames untouched. T1. -- enrage 12-13 APPENDED by tools/gen_dragon_enrage.py ($0): the idle frames heated (cracks up the ramp, ember tint, a pulsing 1-px rim) for the 50% phase (struktured via cowir-main 29781). Earlier frames untouched. -- ability-named ranges (BattleScene._ability_sheet_anim plays art named for the ability id, as royal_spite does): ember_brand 9-10 (glowing maw into the forward roar), magma_eruption 10-11 (the release), inferno_rage 12-13 (the enrage).",
       "flip_h": true,
       "flip_h_reason": "idle drawn facing LEFT, away from the party at screen right, unlike the 256px convention; judged by eye at zoom 2026-10-12 (re-review if the art is redrawn)"
     },
@@ -4132,6 +4156,51 @@
       },
       "tier": "T1",
       "source": "Derived T1 for the companion Prince Snary (final name, struktured 2026-11-30; was Cinderhorn, the W4 \"goblin (2)\"), struktured 2026-11-30 via cowir-main (t344u); brief: docs/character-profiles/snary.md (was cinderhorn.md) section 3 on lane/story-companion-snary. tools/gen_prince_snary.py, $0: goblin.pre_artist frame 0 (the AI goblin, so the artist's T2 goblin.png is never cut) with its head replaced by fire_dragon frame 0/1's head, cut to one stub horn, plus a coronet, a 3x-shrunk dragon wing and the stitched seam; composed at 256 and halved by nearest. attack = a lunge with a smoke puff (canon: smoke, not fire); hit = a recoil with the head lagging the body; dead = the head slumped forward at the seam. Authored facing LEFT like goblin.png: frames <= 128 px take BattleScene's artist-monster flip, which is right for an enemy and WRONG for him as a party-side ally."
+    },
+    "fire_dragon_enraged": {
+      "path": "res://assets/sprites/monsters/fire_dragon.png",
+      "frame_width": 256,
+      "frame_height": 256,
+      "fps": 5,
+      "tier": "T1",
+      "animations": {
+        "idle": {
+          "start": 12,
+          "end": 13
+        },
+        "attack": {
+          "start": 10,
+          "end": 11
+        },
+        "hit": {
+          "start": 4,
+          "end": 5
+        },
+        "dead": {
+          "start": 6,
+          "end": 7
+        },
+        "charge": {
+          "start": 8,
+          "end": 9
+        },
+        "ember_brand": {
+          "start": 9,
+          "end": 10
+        },
+        "magma_eruption": {
+          "start": 10,
+          "end": 11
+        },
+        "inferno_rage": {
+          "start": 12,
+          "end": 13
+        }
+      },
+      "generator": "legacy AI-gen (pre-2026-07-02 bulk regen; identity preserved via mass revert of homogenizing regen — cowir-main msg 2516/user feedback)",
+      "source": "Pyrroth ENRAGED: the SAME PNG as fire_dragon read with its heated enrage frames (12-13, tools/gen_dragon_enrage.py) as the idle, for battle's Inferno Rage phase face to wear via sheet_id (BattleScene._on_boss_face_changed). No pixels of its own; delete this key to revert. T1.",
+      "flip_h": true,
+      "flip_h_reason": "idle drawn facing LEFT, away from the party at screen right, unlike the 256px convention; judged by eye at zoom 2026-10-12 (re-review if the art is redrawn)"
     }
   },
   "npc_sheets": {
