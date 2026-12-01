@@ -103,6 +103,7 @@ const CONDITION_TYPES = {
 	"enemy_signature_in": "Enemy Signature In",
 	"ally_mp_percent": "Ally MP %",
 	"ally_dead": "Ally Is Down",
+	"ally_fallen": "Allies Fallen",
 	"is_night": "Is Night",
 	"weather": "Weather Is",
 	"has_buff": "Has Buff",
@@ -518,6 +519,11 @@ func _evaluate_grid_condition(combatant: Combatant, condition: Dictionary) -> bo
 			# rule actually means, and it is party-size independent.
 			return _get_dead_allies_for(combatant).size() > 0
 
+		"ally_fallen":
+			# Count of downed allies, so "if two are down, revive" is expressible without knowing
+			# the party size and inverting ally_count.
+			return _compare_str(_get_dead_allies_for(combatant).size(), op, value)
+
 		"is_night":
 			# msg 2916/2959 (cowir-ai grammar ruling): NULLARY and night-band ONLY — no operator, no value, no dusk. Truth condition is exactly GameState.is_night(), because shipping a rule vocabulary term whose meaning diverges from the identically-named engine method is a lying name: the player reads `is_night`, reasons from observed game behaviour, and gets a rule that fires on a band they didn't expect. If "at dusk" is ever wanted it's a SECOND nullary sibling (is_dusk), never a band parameter — a parameterized band can be malformed by the Rule Composer LLM ("midnight"), a nullary cannot.
 			var gs: Node = get_node_or_null("/root/GameState")
@@ -564,7 +570,7 @@ const CONDITION_REQUIRED_FIELD := {
 ## CONDITION_TYPES exactly — a type in neither is one validate_rule waves through unexamined.
 const CONDITION_NO_PAYLOAD := [
 	"hp_percent", "mp_percent", "ap", "enemy_hp_percent", "ally_hp_percent", "ally_mp_percent",
-	"turn", "enemy_count", "ally_count", "setup_complete", "is_night", "ally_dead", "always",
+	"turn", "enemy_count", "ally_count", "setup_complete", "is_night", "ally_dead", "ally_fallen", "always",
 	"volatility_band", "enemy_charging", "enemy_signature_in",
 ]
 

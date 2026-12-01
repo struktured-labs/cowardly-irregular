@@ -100,6 +100,10 @@ func test_complaint_cells_are_standable_floor() -> void:
 		[1, Vector2i(16, 14)],
 		[1, Vector2i(8, 4)],
 		[2, Vector2i(19, 4)],
+		[3, Vector2i(18, 5)],
+		[4, Vector2i(12, 1)],
+		[5, Vector2i(14, 8)],
+		[7, Vector2i(14, 8)],
 	]
 	for row in checks:
 		var floor_num: int = row[0]

@@ -5,7 +5,8 @@ extends SceneTree
 ## which sandboxes user://. --out=<dir> --prefix=<name> --gif_frames=N (N > 0 also writes seq_000.. for a GIF) --beds=fighter,cleric,mage,rogue.
 
 const ROOM := "res://assets/sprites/backgrounds/inn_interior.png"
-const KEYS := {"dim": -1.0, "dusk": 0.03, "beds": 0.12, "cross": 0.24, "night": 0.35, "late": 0.66, "dawn": 0.86, "morning": 1.0}
+## beds = mid-hold, cross = mid-fade, night = shortly after the window goes out (see InnRestSequence).
+const KEYS := {"dim": -1.0, "dusk": 0.03, "beds": 0.18, "cross": 0.44, "night": 0.62, "late": 0.66, "dawn": 0.86, "morning": 1.0}
 
 
 func _init() -> void:

@@ -46,12 +46,16 @@ const CONDITION_TYPES = [
 	## wrong; that is the second time today this lane has moved a fact for exactly that reason.
 	{"id": "party_hp_avg", "label": "Party HP%", "has_value": true},
 	{"id": "party_hp_min", "label": "Lowest HP%", "has_value": true},
+	{"id": "enemy_hp_min", "label": "Enemy HP%", "has_value": true},
 	{"id": "party_mp_avg", "label": "Party MP%", "has_value": true},
+	{"id": "party_ap_min", "label": "Lowest AP", "has_value": true},
 	{"id": "alive_count", "label": "Alive", "has_value": true},
+	{"id": "fallen_count", "label": "Fallen", "has_value": true},
 	{"id": "member_dead", "label": "Any Dead", "has_value": false},
 	{"id": "member_injured", "label": "New Injury", "has_value": false},
 	{"id": "member_hp", "label": "Member HP%", "has_value": true},
 	{"id": "member_mp", "label": "Member MP%", "has_value": true},
+	{"id": "member_ap", "label": "Member AP", "has_value": true},
 	{"id": "member_status", "label": "Member Status", "has_value": false},
 	{"id": "battles_done", "label": "Battles", "has_value": true},
 	{"id": "win_streak", "label": "Win Streak", "has_value": true},
@@ -1970,11 +1974,8 @@ func _condition_at_cursor() -> Dictionary:
 
 
 func _condition_has_operator() -> bool:
-	var cond := _condition_at_cursor()
-	for t in CONDITION_TYPES:
-		if t["id"] == cond.get("type", ""):
-			return bool(t["has_value"])
-	return false
+	var t := str(_condition_at_cursor().get("type", ""))
+	return AutogrindSystem.NUMERIC_CONDITIONS.has(t)
 
 
 func _cycle_condition_operator() -> void:
@@ -2043,15 +2044,17 @@ func _cycle_condition_type() -> void:
 
 
 func _set_condition_type(cond: Dictionary, new_type: Dictionary) -> void:
-	cond["type"] = new_type["id"]
-	if new_type["has_value"]:
-		## From AutogrindSystem, which owns the grammar; a private default table here got six of nine wrong.
-		var _d: Dictionary = AutogrindSystem.condition_defaults_for(str(new_type.get("id", "")))
-		cond["op"] = _d.get("op", "<")
-		cond["value"] = _d.get("value", 0)
-	else:
+	var type_id := str(new_type.get("id", ""))
+	cond["type"] = type_id
+	## Ask the grammar, not has_value: member_status is named, not nullary, and erasing `value`
+	## here left a freshly-picked status rule with no name (has_status("") never fires).
+	if AutogrindSystem.NULLARY_CONDITIONS.has(type_id):
 		cond.erase("op")
 		cond.erase("value")
+		return
+	var _d: Dictionary = AutogrindSystem.condition_defaults_for(type_id)
+	cond["op"] = _d.get("op", "<")
+	cond["value"] = _d.get("value", 0)
 
 
 const DELETE_CONDITION_ID := "delete_condition"
@@ -2097,6 +2100,7 @@ func _commit_condition_choice(chosen_id: String) -> void:
 			_set_condition_type(cond, t)
 			_refresh_grid()
 			_update_cursor()
+			call_deferred("_open_condition_followup_ring", chosen_id)
 			return
 
 
@@ -2226,6 +2230,91 @@ func _cursor_member_label() -> String:
 	if d.is_empty() or not (_is_member_scoped(d) or str(d.get("type", "")) == "member_ability"):
 		return "n/a"
 	return AutogrindSystem.member_display_name(str(d.get("member", "")))
+
+
+## Values the ring offers after a type is picked, so a player can say "below 25%" or "2 fallen"
+## without hunting on the dial. The type's default operator is kept; the ring only writes the value.
+const HP_PERCENT_RING := [25, 50, 75]
+const FALLEN_COUNT_RING := [1, 2, 3]
+const AP_VALUE_RING := [1, 2, 3, 4]
+const HP_PERCENT_TYPES := ["party_hp_avg", "party_hp_min", "member_hp", "enemy_hp_min", "party_mp_avg", "member_mp"]
+const AP_VALUE_TYPES := ["party_ap_min", "member_ap"]
+
+
+func _condition_followup_spec(type_id: String) -> Dictionary:
+	var cond := _condition_at_cursor()
+	if cond.is_empty():
+		return {}
+	if type_id == "member_status":
+		var statuses: Array = member_status_ring()
+		var options: Array = []
+		var selected := 0
+		var current := Combatant.resolve_status_alias(str(cond.get("value", "")))
+		for i in statuses.size():
+			var sid := str(statuses[i])
+			options.append({"id": sid, "label": StatusNames.display(sid)})
+			if sid == current:
+				selected = i
+		return {"title": "Status", "kind": "autogrind_status", "selected": selected, "options": options}
+	var values: Array = []
+	var title := ""
+	var kind := ""
+	var suffix := ""
+	if type_id in HP_PERCENT_TYPES:
+		values = HP_PERCENT_RING
+		title = "Threshold"
+		kind = "autogrind_percent"
+		suffix = "%"
+	elif type_id == "fallen_count":
+		values = FALLEN_COUNT_RING
+		title = "Fallen"
+		kind = "autogrind_fallen"
+	elif type_id in AP_VALUE_TYPES:
+		values = AP_VALUE_RING
+		title = "AP"
+		kind = "autogrind_ap"
+	else:
+		return {}
+	var options: Array = []
+	var selected := 0
+	var raw_v = cond.get("value", values[0])
+	var current_v := int(raw_v) if (raw_v is int or raw_v is float) else int(values[0])
+	for i in values.size():
+		var v: int = int(values[i])
+		options.append({"id": str(v), "label": "%s%s" % [v, suffix]})
+		if v == current_v:
+			selected = i
+	return {"title": title, "kind": kind, "selected": selected, "options": options}
+
+
+func _open_condition_followup_ring(type_id: String) -> void:
+	if _options_ring and is_instance_valid(_options_ring):
+		return
+	var spec: Dictionary = _condition_followup_spec(type_id)
+	if spec.is_empty() or (spec.get("options", []) as Array).is_empty():
+		return
+	var ring: Control = load("res://src/ui/RadialPicker.gd").new()
+	ring.setup(spec)
+	ring.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ring.option_chosen.connect(func(chosen_id: String, _spec: Dictionary):
+		_close_options_ring()
+		_commit_condition_followup(chosen_id))
+	ring.cancelled.connect(_close_options_ring)
+	_options_ring = ring
+	add_child(ring)
+	SoundManager.play_ui("menu_open")
+
+
+func _commit_condition_followup(chosen_id: String) -> void:
+	var cond := _condition_at_cursor()
+	if cond.is_empty() or chosen_id == "":
+		return
+	if str(cond.get("type", "")) == "member_status":
+		cond["value"] = chosen_id
+	elif chosen_id.is_valid_int():
+		cond["value"] = int(chosen_id)
+	_refresh_grid()
+	_update_cursor()
 
 
 ## The statuses a member_status rule may name: the autobattle editor's derived list, so both grids, the OPTIONS cycler and the grind dial offer one list (cowir-main 24613).
@@ -2397,11 +2486,11 @@ const SESSION_SCOPED_CONDITIONS := [
 	"ability_learned", "rare_item_found", "member_injured",
 ]
 
-## Deliberately EMPTY. It held inventory_items and member_status, withheld because the probe
-## carried neither — "a bigger change than this feature warrants", which expired: the inventory is
-## one duplicate() and the statuses are a sampled state. The bucket stays so the next unmodelled
-## condition has a home and the classification guard keeps covering the grammar.
-const PROBE_UNMODELLED_CONDITIONS := []
+## Conditions the party probe cannot honestly answer. enemy_hp_min reads the live battlefield
+## through BattleManager, which a scratch party does not have.
+const PROBE_UNMODELLED_CONDITIONS := [
+	"enemy_hp_min",
+]
 
 ## Everything the sampled parties CAN answer. The three lists together must cover
 ## PARTY_CONDITION_TYPES exactly — a type in none of them is one this preview answers from a probe
@@ -2409,6 +2498,7 @@ const PROBE_UNMODELLED_CONDITIONS := []
 ## states while the probe carried no statuses at all and never could.
 const PROBE_DECIDABLE_CONDITIONS := [
 	"party_hp_avg", "party_mp_avg", "party_hp_min", "alive_count",
+	"fallen_count", "party_ap_min", "member_ap",
 	"member_dead", "member_hp", "member_mp", "reached_level", "always",
 	"inventory_items", "member_status",
 ]

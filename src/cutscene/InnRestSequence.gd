@@ -41,15 +41,18 @@ const LOCK_ID := "inn_rest"
 const BEAT_CUES := {"night_falls": "inn_night_falls", "night": "inn_night_air", "dawn": "inn_dawn"}
 ## Early in "dawn" (GameState bands it 0.0-0.10), so a rest always wakes to first light.
 const MORNING_PHASE := 0.02
-## The party asleep in the inn's beds (struktured 2026-11-30, t339u): a brief interior shot at the start of the night,
-## then the street. ONE LINE TO TURN IT OFF: set this false and the night is the street alone, as before. It lives
-## inside the night's existing time (the ditty), so the beat's length, music and sound cues do not change.
+## The party asleep in the inn's beds (struktured 2026-11-30, t339u / t381u): an interior shot at the start of the
+## night, then the street. ONE LINE TO TURN IT OFF: set this false and the night is the street alone, as before. It
+## lives inside the night's existing time (the ditty), so the beat's length, music and sound cues do not change.
 const SHOW_PARTY_BEDS := true
-## The beds hold until this much of the night, then cross to the street over BEDS_FADE; the inn's last window goes
-## out a little after the street is up, so it is seen going dark.
-const BEDS_UNTIL := 0.20
-const BEDS_FADE := 0.08
-const BEDS_WINDOW_OUT := 0.34
+## On the shipped 5.7s ditty the sleeping party holds ~2.0s (1.75x the original 0.20 / 1.14s), then eases to the
+## street over 1.0s (sine in/out; was a linear ~0.46s). The last window goes out a little after the street is up.
+const BEDS_DITTY_SEC := 5.7
+const BEDS_HOLD_SEC := 2.0
+const BEDS_FADE_SEC := 1.0
+const BEDS_UNTIL := BEDS_HOLD_SEC / BEDS_DITTY_SEC
+const BEDS_FADE := BEDS_FADE_SEC / BEDS_DITTY_SEC
+const BEDS_WINDOW_OUT := BEDS_UNTIL + BEDS_FADE + 0.06
 
 var skipped := false
 ## True when the inn went away mid-night: the caller must not carry on as if the morning arrived.
@@ -140,9 +143,12 @@ func _room_light(phase: String) -> void:
 		_host.rest_light(phase)
 
 
-## How much of the beds shot shows at night progress `p`: all of it, then crossing to the street.
+## How much of the beds shot shows at night progress `p`: all of it, then a sine-eased cross to the street
+## (Tween.TRANS_SINE / EASE_IN_OUT: starts and ends gently, same curve as 0.5 - 0.5 * cos(PI * t)).
 static func beds_alpha(p: float) -> float:
-	return 1.0 - clampf((p - BEDS_UNTIL) / BEDS_FADE, 0.0, 1.0)
+	var t: float = clampf((p - BEDS_UNTIL) / BEDS_FADE, 0.0, 1.0)
+	var eased: float = 0.5 - 0.5 * cos(PI * t)
+	return 1.0 - eased
 
 
 ## The sleepers: `bed_jobs` if a caller set it, else the live party in order, a member still down after the rest

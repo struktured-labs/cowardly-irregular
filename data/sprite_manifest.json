@@ -6414,6 +6414,14 @@
       "fps": 8,
       "tier": "T2",
       "source": "hand-pixeled 24x24 amber shield-with-crossed-blades — cowir-sprites (cowir-main msg 2454 approval). Sigil for THREAT_CLASS_BUFFS (counter_stance et al.); attaches as sprite child, pulses via existing _update_buff_debuff_visuals hook."
+    },
+    "cheese_wedge": {
+      "path": "res://assets/sprites/effects/cheese_wedge.png",
+      "frame_width": 64,
+      "frame_height": 64,
+      "fps": 8,
+      "tier": "T2",
+      "source": "hand-pixeled 64x64 Swiss-cheese wedge — procedural pixel draw for the Rat King's Cheese It! splash (struktured 2026-11-30)."
     }
   },
   "tile_sheets": {
