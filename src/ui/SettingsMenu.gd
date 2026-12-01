@@ -1097,11 +1097,15 @@ func _create_volume_setting(label_text: String, description: String, options: Ar
 	return container
 
 
-## 60px chips fit five labels in the 400px row. The battle ladder is eight (1x, 1.5x, through 64x).
+## Spread the battle-speed chips across the live row width (`_desc_w`), not the
+## old 384 px / 400 px click-target the row used to be. `_chip_size` still grows
+## a chip if the label is wider than this floor; `_option_flow_h` wraps only
+## when they no longer fit one row (a 9-wide strip at 200% Text Size).
 func _battle_speed_chip_width() -> int:
 	var n: int = maxi(BATTLE_SPEED_LABELS.size(), 1)
-	var gaps: int = maxi(n - 1, 0) * 2
-	return int((384 - gaps) / n)
+	var inner_w: float = maxf(40.0, _desc_w - 8.0)
+	var gaps: float = float(maxi(n - 1, 0) * 2)
+	return maxi(1, int((inner_w - gaps) / float(n)))
 
 
 func _create_option_setting_small(label_text: String, description: String, options: Array, current_index: int, index: int, chip_w: int = 60) -> Control:
