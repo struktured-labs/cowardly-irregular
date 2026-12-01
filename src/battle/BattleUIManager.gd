@@ -958,9 +958,19 @@ func _follow_acting_enemy() -> void:
 	var acting = BattleManager.current_combatant if BattleManager else null
 	if scroll == null or acting == null:
 		return
-	var i: int = _scene.test_enemies.find(acting)
+	## Boxes are indexed by the visible roster, not raw test_enemies (dead Cheese It!
+	## minions leave the panel). A deferred follow must re-check the box: four mid-ability
+	## summons rebuild the list and queue_free the previous boxes, and ensure_control_visible
+	## on a queued box SIGSEGVs in dynamic_cast (test_an_open_boss_line_never_holds_an_autobattle_fight).
+	var roster: Array = _panel_enemies()
+	var i: int = roster.find(acting)
 	if i >= 0 and i < _enemy_status_boxes.size() and is_instance_valid(_enemy_status_boxes[i]):
-		scroll.call_deferred("ensure_control_visible", _enemy_status_boxes[i])
+		_ensure_enemy_box_visible.call_deferred(scroll, _enemy_status_boxes[i])
+
+
+func _ensure_enemy_box_visible(scroll: ScrollContainer, box: Control) -> void:
+	if is_instance_valid(scroll) and is_instance_valid(box) and scroll.is_inside_tree() and box.is_inside_tree():
+		scroll.ensure_control_visible(box)
 
 
 func _create_enemy_status_box(idx: int, enemy: Combatant) -> VBoxContainer:
