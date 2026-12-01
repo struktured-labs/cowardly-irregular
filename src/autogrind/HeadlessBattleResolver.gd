@@ -466,7 +466,7 @@ func _try_group_attack() -> Dictionary:
 	# Check for all-out attack (any 2+ alive party, 1 AP each)
 	if alive.size() >= 2 and alive.all(func(c): return c.current_ap >= 1):
 		# Only use all-out if multiple enemies alive (AoE value)
-		var alive_enemies = _enemy_party.filter(func(e): return e.is_alive)
+		var alive_enemies = _legal_hostile(_enemy_party.filter(func(e): return e.is_alive), _enemy_party)
 		if alive_enemies.size() >= 2:
 			_rounds_since_group_attack = 0
 			return _execute_group_physical(alive, "all_out_attack")
@@ -539,7 +539,7 @@ func _execute_group_physical(participants: Array, group_type: String) -> Diction
 			total_power += p.get_buffed_stat("attack", p.attack)
 
 	var scale = pow(maxi(1, _living(participants).size()), 1.0)
-	var alive_enemies = _enemy_party.filter(func(e): return e.is_alive)
+	var alive_enemies = _legal_hostile(_enemy_party.filter(func(e): return e.is_alive), _enemy_party)
 
 	for enemy in alive_enemies:
 		var raw_damage = int(total_power * scale)
@@ -558,7 +558,7 @@ func _execute_group_formation(participants: Array, formation: Dictionary) -> Dic
 		return {"type": "group_done", "combatant": null, "speed": -99}
 	var formation_id = formation["id"]
 	var ap_cost = formation["ap_cost"]
-	var alive_enemies = _enemy_party.filter(func(e): return e.is_alive)
+	var alive_enemies = _legal_hostile(_enemy_party.filter(func(e): return e.is_alive), _enemy_party)
 
 	for p in participants:
 		if p is Combatant and p.is_alive:
@@ -765,7 +765,8 @@ func _confused_attack(combatant) -> Dictionary:
 
 
 func _default_attack_action(combatant, enemies: Array) -> Dictionary:
-	var alive = enemies.filter(func(e): return e.is_alive)
+	var side: Array = _enemy_party if combatant in _player_party else _player_party
+	var alive = _legal_hostile(enemies.filter(func(e): return e.is_alive), side)
 	if alive.is_empty():
 		return {"type": "defer"}
 	alive.sort_custom(func(a, b): return a.current_hp < b.current_hp)
@@ -1520,15 +1521,18 @@ func _swing_crit_chance(attacker) -> float:
 	return minf(DamageRules.crit_cap(), DamageRules.CRIT_BASE + DamageRules.speed_crit_bonus(float(attacker.speed), level) + passive_crit + equip_crit + buff_crit)
 
 
+func _legal_hostile(candidates: Array, side: Array) -> Array:
+	return DamageRules.legal_hostile_targets(candidates, side)
+
+
 ## Live's _retarget_enemy: a blow whose target fell earlier this round goes to the lowest-HP foe still standing.
 func _retarget_foe(attacker, original):
-	if original != null and is_instance_valid(original) and original.is_alive:
-		return original
 	var foes: Array = _enemy_party if attacker in _player_party else _player_party
+	if original != null and is_instance_valid(original) and original.is_alive \
+			and not DamageRules.covered_by_cheese_wall(original, foes):
+		return original
 	var best = null
-	for f in foes:
-		if f == null or not is_instance_valid(f) or not f.is_alive:
-			continue
+	for f in _legal_hostile(foes, foes):
 		if best == null or f.current_hp < best.current_hp:
 			best = f
 	if best != null and original != null and is_instance_valid(original):
@@ -2313,9 +2317,8 @@ func _apply_secondary_effect(caster, ability: Dictionary, primary_targets: Array
 	var allies: Array = _player_party if caster_is_player else _enemy_party
 	match str(ability.get("secondary_target", "")):
 		"all_enemies":
-			for c in foes:
-				if c != null and c.is_alive:
-					sec_targets.append(c)
+			for c in _legal_hostile(foes, foes):
+				sec_targets.append(c)
 		"all_allies":
 			for c in allies:
 				if c != null and c.is_alive:

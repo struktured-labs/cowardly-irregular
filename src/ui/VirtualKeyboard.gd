@@ -207,7 +207,7 @@ func _build_ui() -> void:
 	_help_label.position = Vector2(0, container_height + 10)
 	_help_label.size = Vector2(container_width, 20)
 	_help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_help_label.add_theme_font_size_override("font_size", 10)
+	_help_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_help_label.add_theme_color_override("font_color", Color(0.6, 0.6, 0.7))
 	container.add_child(_help_label)
 

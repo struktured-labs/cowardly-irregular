@@ -32,8 +32,8 @@ const SoundState := preload("res://test/unit/helpers/sound_state.gd")
 ## PUZZLE, not defects. Driven with the real `_transition_to_floor` and the real player body
 ## (`move_and_collide`, circle r=4), every direction blocked — and then explained:
 ##
-##     whispering f3 stairs_up (11,11)  lever `sw0` flips (11,10), the cell directly above it
-##     whispering f4 stairs_up  (6,11)  the `G` lock gate sits between D(6,9) and U(6,11)
+##     whispering f3 stairs_up  lever `sw0` flips the chokepoint into the floor; U is at the far end
+##     whispering f4 stairs_up  the `G` lock gate is the chokepoint into the maze; U is at the far end
 ##     ice f2        stairs_up (17,13)  lever `sw2` flips (16,13), directly west of it
 ##     whispering f2 "default"          `default` is never an arrival: every caller of
 ##                                      _transition_to_floor passes "up" or "down"

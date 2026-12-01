@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/cutscene_w3_pattern_recognized.ogg-ee5a95af85
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0.0
 bpm=0.0
 beat_count=0

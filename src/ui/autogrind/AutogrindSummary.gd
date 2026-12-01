@@ -13,7 +13,7 @@ const LABEL_COLOR = Color(0.6, 0.6, 0.7)
 ## Same blue the console uses for advice, so the two surfaces read as one voice.
 const ADVICE_COLOR = Color(0.624, 0.827, 1.0)
 ## One source for the size the header RESERVES and the label DRAWS at -- two numbers drifted here before.
-const ADVICE_FONT_SIZE := 11
+const ADVICE_FONT_SIZE := 14
 const VALUE_COLOR = Color(0.4, 0.9, 0.4)
 const BAD_COLOR = Color(0.9, 0.3, 0.3)
 const BADGE_NEW_COLOR = Color(1.0, 0.85, 0.2)
@@ -203,11 +203,11 @@ func _build_ui() -> void:
 	## The header stacks by the face's own line heights, so a taller line box pushes the next line down instead of under it.
 	var title_y: float = _grew(12.0)
 	var reason_y: float = maxf(_grew(38.0), title_y + UiFont.display().get_height(TextScale.scaled(18)) + 2.0)
-	var advice_y: float = maxf(_grew(56.0), reason_y + UiFont.display().get_height(TextScale.scaled(12)) + 2.0)
+	var advice_y: float = maxf(_grew(56.0), reason_y + UiFont.display().get_height(TextScale.scaled(14)) + 2.0)
 	var head_h: float = maxf(_grew(68.0), advice_y + _grew(12.0)) if advice == "" else advice_y + maxf(advice_h, float(TextScale.scaled(ADVICE_FONT_SIZE))) + _grew(14.0)
 	var rows_per_col: int = stats_data.size()
 	## The value box starts past the widest label the face draws, at the largest row font: VALUE_BOX_LEFT scales by 1.25 where the face doubles.
-	var probe_px: int = TextScale.scaled(13)
+	var probe_px: int = TextScale.scaled(14)
 	var label_w: float = 0.0
 	var value_w: float = 0.0
 	for entry in stats_data:
@@ -256,7 +256,7 @@ func _build_ui() -> void:
 	## screen, and a scaled font in a shrunken row overlaps the row below. Capped here, so the setting
 	## is honoured up to the point the panel can take and every row stays readable past it -- the
 	## boundary is pinned by the guard rather than left to be discovered.
-	var stats_px: int = clampi(int(row_h) - 6, 8, TextScale.scaled(13))
+	var stats_px: int = clampi(int(row_h) - 6, 8, TextScale.scaled(14))
 
 	var panel = Control.new()
 	panel.position = Vector2((vp_size.x - panel_w) / 2, (vp_size.y - panel_h) / 2)
@@ -279,7 +279,7 @@ func _build_ui() -> void:
 	var reason_lbl = Label.new()
 	reason_lbl.text = "Stopped: %s" % _reason
 	reason_lbl.position = Vector2(_grew(20.0), reason_y)
-	reason_lbl.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	reason_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	reason_lbl.add_theme_color_override("font_color", LABEL_COLOR)
 	panel.add_child(reason_lbl)
 
@@ -359,7 +359,7 @@ func _build_ui() -> void:
 		if not_shown > 0:
 			badge_header.text += "  (+%d not shown)" % not_shown
 		badge_header.position = Vector2(_grew(20.0), y)
-		badge_header.add_theme_font_size_override("font_size", TextScale.scaled(12))
+		badge_header.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		badge_header.add_theme_color_override("font_color", BADGE_NEW_COLOR if newly.size() > 0 else LABEL_COLOR)
 		panel.add_child(badge_header)
 		y += badge_header_h
@@ -406,7 +406,7 @@ func _build_ui() -> void:
 	dismiss_lbl.text = "Press %s or %s to continue" % [g_ok, g_no]
 	dismiss_lbl.position = Vector2(0, panel_h - _grew(30.0))
 	dismiss_lbl.size = Vector2(panel_w, _grew(20.0))
-	dismiss_lbl.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	dismiss_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	dismiss_lbl.add_theme_color_override("font_color", LABEL_COLOR)
 	dismiss_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	panel.add_child(dismiss_lbl)
@@ -436,7 +436,7 @@ func _rules_summary() -> String:
 const VALUE_BOX_LEFT := 150.0
 
 ## The chip font, named once: _measure_badge_width and the chip Label must not drift apart.
-const CHIP_FONT_SIZE := 12
+const CHIP_FONT_SIZE := 14
 
 
 ## Drops trailing entries until the list fits `max_w` in the label's OWN font, so the cap follows the font rather than a guess.

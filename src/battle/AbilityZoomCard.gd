@@ -72,7 +72,7 @@ func _backing() -> StyleBoxFlat:
 
 ## The unzoomed description's px, the floor the zoom must clear: the same TextScale the list's tooltip uses.
 static func unzoomed_px() -> int:
-	return TextScale.scaled(13)
+	return TextScale.scaled(14)
 
 
 func description_label() -> Label:
@@ -119,9 +119,9 @@ func show_for(ability_id: String, description: String, caster) -> void:
 	_lay_rows(AbilityFacts.rows(ability_id, caster), Rect2(PAD, PAD + head_h + _desc_box.y + ROW_GAP,
 		inner.x, inner.y - head_h - _desc_box.y - ROW_GAP - 24.0), font)
 	_back.text = "%s: Back" % AbilityZoom.hint()
-	_back.add_theme_font_size_override("font_size", TextScale.scaled(13))
-	_back.position = Vector2(card.x - PAD - font.get_string_size(_back.text, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(13)).x,
-		card.y - PAD - font.get_height(TextScale.scaled(13)))
+	_back.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	_back.position = Vector2(card.x - PAD - font.get_string_size(_back.text, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(14)).x,
+		card.y - PAD - font.get_height(TextScale.scaled(14)))
 	call_deferred("_refit_description")
 
 

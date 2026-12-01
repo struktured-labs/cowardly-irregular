@@ -282,10 +282,9 @@ func test_no_press_target_is_approached_only_through_a_trigger() -> void:
 				## \u26d4 A PRESS TARGET ON A **GATE** TILE IS A DOOR, AND ITS APPROACHES ARE WHAT IT
 				## CONNECTS. `DungeonMechanics.LockTrigger` is placed on the layout's `G`/`Z` lock
 				## character, which renders as wall until the puzzle opens it \u2014 Whispering Cave floor 4
-				## has one at (6,10) with the DOWN stairs at (6,9) and the UP stairs at (6,11), so both
-				## its approaches being staircases is the entire design. A strict rule with that one
-				## named as an exception would be a suppression list; the TILE is structural and needs
-				## nothing kept current.
+				## has a `G` lock on the maze chokepoint, so an approach onto that tile is a door, not
+				## a press target on the floor. A strict rule with that one named as an exception would
+				## be a suppression list; the TILE is structural and needs nothing kept current.
 				## \u2705 ASKED OF THE COLLIDER, NOT OF A CHARACTER SET. My first version tested the cell's
 				## layout char against `Signpost.SIGN_GROUND` \u2014 which is `[".", "i"]`, the cells a SIGN
 				## may take, not "is this floor". A chest sitting on its own `T` marker tile read as

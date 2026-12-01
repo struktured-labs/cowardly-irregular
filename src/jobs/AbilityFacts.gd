@@ -97,6 +97,9 @@ static func rows(ability_id: String, caster = null) -> Array:
 		out.append(_row(null, "Countdown", "%d turns" % int(a["countdown"]), ["countdown"]))
 	if a.has("condition") or a.has("threshold"):
 		out.append(_row(null, "When", _condition_text(a), ["condition", "threshold"]))
+	if a.get("boss_ultimate") is Dictionary:
+		var u: Dictionary = a["boss_ultimate"]
+		out.append(_row(null, "When", "below %d%% HP, after a charge turn, %d per fight" % [_pct(u.get("hp_below", 0.5)), int(u.get("max_uses_per_battle", 2))], ["boss_ultimate"]))
 	if a.has("multiplier"):
 		out.append(_row(null, "Multiplies", "×%s" % _num(float(a["multiplier"])), ["multiplier"]))
 	if a.has("max_multiplier"):

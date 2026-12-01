@@ -12,7 +12,7 @@ const SHOP_SCRIPT := "res://src/exploration/ShopScene.gd"
 ## Long enough that the buy list scrolls inside a 720p frame. These ids are
 ## real shelf stock, so the rows resolve and the last one has a price.
 const SHELF := [
-	"potion", "antidote", "eye_drops", "echo_herbs", "smoke_bomb",
+	"potion", "antidote", "eye_drops", "echo_herbs", "smoke_bomb", "cowards_clause",
 	"hi_potion", "ether", "phoenix_down", "gold_needle",
 	"power_drink", "speed_tonic", "defense_tonic", "magic_tonic",
 	"bomb_fragment", "lightning_bolt", "holy_water",

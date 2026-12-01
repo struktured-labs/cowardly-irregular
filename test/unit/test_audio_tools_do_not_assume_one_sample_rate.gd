@@ -39,6 +39,7 @@ const REWRITERS := ["res://tools/crossfade_loop.py", "res://tools/trim_wrap_padd
 const NOT_A_REWRITER := {
 	"audit_loop_seams.py": "reads and reports; its encode is a temp decode for analysis",
 	"elevenlabs_sfx.py": "GENERATES from the API — no master is its input",
+	"render_dialogue_voice.py": "GENERATES hero_line_*.ogg from the local TTS engine's own WAV; 44.1 kHz matches the boss_line_ set it plays beside, and no shipped master is its input (its 16 kHz decode is for Whisper QA only)",
 	"gen_charge_cues.py": "GENERATES the boss-charge gather and break cues from numpy synthesis at 44.1 kHz, the rate the samples are MADE at; no master is its input",
 	"gen_bolt_cues.py": "GENERATES the Rogue's crossbow-bolt hit and its crit from numpy synthesis at 44.1 kHz, the rate the samples are MADE at; no master is its input",
 	"gen_royal_spite.py": "GENERATES the Rat King's Royal Spite counter cue from numpy synthesis at 44.1 kHz (gen_sequence_beats.SR), the rate the samples are MADE at; no master is its input, and its encode passes no -ar",

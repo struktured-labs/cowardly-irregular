@@ -316,10 +316,89 @@ func field_use_blocked_reason(item_id: String) -> String:
 	if item.is_empty():
 		return ""
 	var game_loop = get_tree().root.get_node_or_null("GameLoop")
+	var ctx: Dictionary = {}
+	if game_loop:
+		if game_loop.has_method("get_current_map_id"):
+			ctx["map_id"] = str(game_loop.get_current_map_id())
+		if game_loop.has_method("get_exploration_scene"):
+			ctx["scene"] = game_loop.get_exploration_scene()
+		if game_loop.has_method("is_story_sequence_locked"):
+			ctx["in_cutscene"] = bool(game_loop.is_story_sequence_locked())
+	var escape_reason := dungeon_escape_blocked_reason(item_id, ctx)
+	if escape_reason != "":
+		return escape_reason
 	if game_loop == null or not game_loop.has_method("get_current_map_id"):
 		return ""
 	var in_dungeon: bool = MapSystem.is_dungeon_map(str(game_loop.get_current_map_id()))
 	return save_point_gate_reason(item, in_dungeon, SavePoint.player_at_any(get_tree()))
+
+## Toast line after a successful field use, before the fade to the entrance.
+static func dungeon_escape_use_message() -> String:
+	return "The party withdraws to the entrance."
+
+
+## "" when this escape item may be used in the given field context. Otherwise the refusal.
+## Pass map_id / scene / in_cutscene / in_battle in `ctx`. Without a map_id the item fails
+## closed (it is not a town-usable consumable). Walking-out semantics live in
+## clear_dungeon_floor_on_exit: the saved floor is erased, so re-entry starts at floor 1.
+## Crystal-warp re-entry (#396) is untouched — it only reads <cave_id>_floor when you
+## leave via a crystal, not via this item or the entrance stairs.
+func dungeon_escape_blocked_reason(item_id: String, ctx: Dictionary = {}) -> String:
+	var item = get_item(item_id)
+	if item.is_empty():
+		return ""
+	if not bool(item.get("effects", {}).get("escape_dungeon", false)):
+		return ""
+	var name := str(item.get("name", "This item"))
+	if bool(ctx.get("in_battle", false)):
+		return "%s can't be used in battle" % name
+	if bool(ctx.get("in_cutscene", false)):
+		return "%s can't be used right now" % name
+	var map_id := str(ctx.get("map_id", ""))
+	if map_id == "" or not MapSystem.is_dungeon_map(map_id):
+		return "%s only works inside a dungeon" % name
+	var scene = ctx.get("scene", null)
+	if scene != null and is_instance_valid(scene):
+		if "current_floor" in scene and "total_floors" in scene:
+			var floor_num: int = int(scene.current_floor)
+			var total: int = int(scene.total_floors)
+			var boss_cleared: bool = bool(scene.boss_defeated) if "boss_defeated" in scene else false
+			if total >= 1 and floor_num == total and not boss_cleared:
+				return "%s won't work in a boss room" % name
+		if dungeon_escape_destination(scene).is_empty():
+			return "%s can't find the way out" % name
+	return ""
+
+
+## The overworld door walking out would use: overworld_exit_map / overworld_exit_spawn
+## when the dungeon authors them. Whispering Cave predates those properties and
+## hardcodes overworld / cave_entrance on its floor-1 stairs — same landing here.
+static func dungeon_escape_destination(scene: Node) -> Dictionary:
+	if scene == null or not is_instance_valid(scene):
+		return {}
+	if "overworld_exit_map" in scene and "overworld_exit_spawn" in scene:
+		var exit_map := str(scene.overworld_exit_map)
+		var exit_spawn := str(scene.overworld_exit_spawn)
+		if exit_map != "" and exit_spawn != "":
+			return {"map": exit_map, "spawn": exit_spawn}
+	var cave_id := str(scene.cave_id) if "cave_id" in scene else ""
+	if cave_id == "whispering_cave":
+		return {"map": "overworld", "spawn": "cave_entrance"}
+	return {}
+
+
+## Same persistence wipe as walking out the entrance stairs: erase <cave_id>_floor
+## so a later re-entry starts on floor 1. Does not touch other caves' keys.
+static func clear_dungeon_floor_on_exit(scene: Node) -> void:
+	if scene == null or not is_instance_valid(scene):
+		return
+	if GameState == null:
+		return
+	var cave_id := str(scene.cave_id) if "cave_id" in scene else ""
+	if cave_id == "":
+		return
+	GameState.game_constants.erase(cave_id + "_floor")
+
 
 
 func _apply_global_item_effects(item: Dictionary) -> void:
@@ -328,12 +407,16 @@ func _apply_global_item_effects(item: Dictionary) -> void:
 	These keys are NOT per-target: applying them inside the per-target loop
 	would multiply the effect by the target count. Handled here exactly once.
 
-	Caller-handled keys (escape_battle, save_point_only) are intentionally NOT
+	Caller-handled keys (escape_battle, escape_dungeon, save_point_only) are intentionally NOT
 	resolved here — ItemSystem has no battle/menu reference — but they ARE
 	recognized so the silent-consume class of bug is caught by the handler
 	coverage regression test:
 	  - escape_battle: gated by the battle caller (BattleManager._execute_item)
 	    before removing the item; non-battle use is a no-op.
+	  - escape_dungeon: field-only dungeon exit. field_use_blocked_reason and
+	    ineffective_use_reason gate use; the field menu consumes, then
+	    GameLoop.escape_current_dungeon warps to the entrance (same landing
+	    as walking out, including clearing <cave_id>_floor).
 	  - save_point_only: gated by the field-menu use sites via
 	    field_use_blocked_reason (F3: free outside dungeons, crystal-gated inside).
 	  - all_party: redundant with target_type ALL_ALLIES (callers already expand
@@ -584,10 +667,12 @@ const _LOCALLY_HANDLED_EFFECT_KEYS := [
 ## require a battle/menu context the system has no reference to. They are
 ## recognized (not silently consumed) and routed to a documented caller:
 ##   escape_battle  -> BattleManager._execute_item gates escape before consume
+##   escape_dungeon -> field menus gate via field_use_blocked_reason / ineffective_use_reason;
+##                     GameLoop.escape_current_dungeon performs the warp after consume
 ##   save_point_only -> field-menu sites gate via field_use_blocked_reason (F3)
 ##   all_party       -> redundant with target_type ALL_ALLIES (caller expands)
 const _CALLER_HANDLED_EFFECT_KEYS := [
-	"escape_battle", "save_point_only", "all_party",
+	"escape_battle", "escape_dungeon", "save_point_only", "all_party",
 ]
 
 
@@ -665,6 +750,13 @@ func ineffective_use_reason(item_id: String, targets: Array, in_battle: bool = f
 	for key in effects.keys():
 		if not is_effect_key_handled(str(key)):
 			return ""
+	# Field-only dungeon exit. Battle use is refused here so BattleManager can
+	# keep the item; location gates (town, boss room, cutscene) live in
+	# dungeon_escape_blocked_reason / field_use_blocked_reason.
+	if bool(effects.get("escape_dungeon", false)):
+		if in_battle:
+			return "%s can't be used in battle" % name
+		return ""
 	# Damage and repel do something the moment they are used. A turn-duration buff does not: start_battle clears active_buffs before any turn, so a Power Drink spent from the pause menu never changes a swing. In battle the buff still lands, including at full HP.
 	if effects.has("damage") or effects.has("repel_steps"):
 		return ""

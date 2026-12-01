@@ -35,7 +35,8 @@ var cave_id: String = "whispering_cave"
 ## test_a_corrupt_saved_floor_never_survives_the_build).
 var total_floors: int = 6
 var switch_effects: Dictionary = {
-	"sw0": {"flip": [[11, 10]]},
+	# Floor 3: opens the chokepoint at (11, 8) into the walk to the far up-stairs.
+	"sw0": {"flip": [[11, 8]]},
 }
 var portal_links: Dictionary = {}
 var mirror_effects: Dictionary = {}
@@ -67,63 +68,63 @@ var spawn_points: Dictionary = {}
 
 ## Floor layouts (U = stairs up, D = stairs down, B = boss)
 var floor_layouts: Dictionary = {
-	1: [  # Tutorial floor - entrance
+	1: [  # Tutorial floor - entrance; up-stairs are across the floor in the west room
 		"MMMMMMMMMMMMMMMMMMMMMMMMM",
 		"M.......................M",
 		"M..MMMM......MMMM.......M",
 		"M..M..........M.........M",
-		"M..M....T.....M.........M",
+		"M..MU...T.....M.........M",
 		"M..MMMMMMMMMMMM.........M",
 		"M.......................M",
 		"M......MMM...MMM........M",
 		"M......M.......M........M",
-		"M......M...U...M........M",
+		"M......M.......M........M",
 		"M......M.......M........M",
 		"M......MMM...MMM........M",
 		"M.......................M",
 		"M.......................M",
-		"M.......................M",
+		"M...............T.......M",
 		"M.......................M",
 		"M.......................M",
 		"M........DDDD...........M",
 		"M........DDDD...........M",
 		"MMMMMMMMMMMMMMMMMMMMMMMMM"
 	],
-	2: [  # Some corridors
+	2: [  # Two rooms, then a walk to the south-east stair chamber
 		"MMMMMMMMMMMMMMMMMMMMMMMMM",
 		"M.......................M",
 		"M.MMMMMMMM.....MMMMMMMM.M",
-		"M.M......M.....M.......M.M",
-		"M.M..T...D.....M...T...M.M",
-		"M.M......M.....M.......M.M",
+		"M.M......M.....M.......MM",
+		"M.M..T...D.....M...T...MM",
+		"M.M......M.....M.......MM",
 		"M.MMMMMMMM.....MMMMMMMM.M",
 		"M.......................M",
 		"M.......................M",
-		"M........MM.MM..........M",
-		"M.........M.M...........M",
-		"M.........M.U...........M",
-		"M.........M.M...........M",
-		"M........MM.MM..........M",
 		"M.......................M",
 		"M.......................M",
 		"M.......................M",
 		"M.......................M",
 		"M.......................M",
+		"M.................MM.MM.M",
+		"M..................M.M..M",
+		"M..................M.U..M",
+		"M..................M.M..M",
+		"M.................MM.MM.M",
 		"MMMMMMMMMMMMMMMMMMMMMMMMM"
 	],
-	3: [  # Branching paths
+	3: [  # Lever teaches the gate, then a walk to the far up-stairs (flip opens (11, 8))
 		"MMMMMMMMMMMMMMMMMMMMMMMMM",
+		"M.T....................UM",
+		"M.MMMMMMMMMMMMMMMMMMMMMMM",
+		"M.M.....................M",
+		"M.MMMMMMMMMMMMMMMMMMMMMMM",
+		"M.M.................T...M",
+		"M.MMMMMMMMMMMMMMMMMMMMMMM",
 		"M.......................M",
-		"M.MMM.....MMM.....MMM...M",
-		"M.M.M.....M.M.....M.M...M",
-		"M.M.M..T..M.M..T..M.M...M",
-		"M.M.MMMMMMM.MMMMMMM.M...M",
-		"M.M.................M...M",
-		"M.M.................M...M",
-		"M.MMMMMMMMM.MMMMMMMMM...M",
+		"MMMMMMMMMMMMMMMMMMMMMMMMM",
 		"M...........D...........M",
 		"MMMMMLMMMMMMMMMMMMMMMMMMM",
-		"MMMMMMMMMMMUMMMMMMMMMMMMM",
+		"MMMMMMMMMMMMMMMMMMMMMMMMM",
 		"MMMMMMMMMMMMMMMMMMMMMMMMM",
 		"MMMMMMMMMMMMMMMMMMMMMMMMM",
 		"MMMMMMMMMMMMMMMMMMMMMMMMM",
@@ -133,19 +134,19 @@ var floor_layouts: Dictionary = {
 		"MMMMMMMMMMMMMMMMMMMMMMMMM",
 		"MMMMMMMMMMMMMMMMMMMMMMMMM"
 	],
-	4: [  # Maze-like with optional areas
+	4: [  # Key-and-door teaches the lock, then the maze to the far up-stairs
 		"MMMMMMMMMMMMMMMMMMMMMMMMM",
 		"M...........T...........M",
 		"M.MMMMM.MMMMM.MMMMM.MMM.M",
-		"M.M...M.M...M.M...M...M.M",
+		"M.MU..M.M...M.M...M...M.M",
 		"M.M.M.M.M.M.M.M.M.MMM.M.M",
 		"M.M.M.M.M.M.M.M.M.....M.M",
 		"M.M.M...M.M...M.MMMMMMM.M",
 		"M.M.MMMMM.MMMMM.........M",
-		"M.M.....................M",
+		"MMMMMMMMMMMMMMMGMMMMMMMMM",
 		"M.....D.................M",
-		"MKMMMMGMMMMMMMMMMMMMMMMMM",
-		"MMMMMMUMMMMMMMMMMMMMMMMMM",
+		"MKMMMMMMMMMMMMMMMMMMMMMMM",
+		"MMMMMMMMMMMMMMMMMMMMMMMMM",
 		"MMMMMMMMMMMMMMMMMMMMMMMMM",
 		"MMMMMMMMMMMMMMMMMMMMMMMMM",
 		"MMMMMMMMMMMMMMMMMMMMMMMMM",
@@ -688,6 +689,8 @@ func _update_floor_encounters(floor: int) -> void:
 	controller.set_area_config("whispering_cave_f%d" % floor, is_boss_floor, encounter_rate, [])
 	controller.set_enemy_pool(enemy_pool_id)
 	controller.current_area_id = "whispering_cave_f%d" % floor
+	if EncounterSystem and EncounterSystem.has_method("set_dungeon_depth"):
+		EncounterSystem.set_dungeon_depth("whispering_cave", floor)
 
 	DebugLogOverlay.log("[CAVE] Encounters: rate=%.0f%%, pool=%s" % [encounter_rate * 100, enemy_pool_id])
 
@@ -745,41 +748,72 @@ func _play_rat_king_intro(director: Node) -> void:
 
 
 func _place_floor_treasure(floor_num: int) -> void:
-	"""Place a treasure chest on each cave floor with scaling rewards"""
-	var chest_data = {
-		1: {"id": "cave_f1", "type": "item", "item": "potion", "amount": 2, "gold": 0},
-		2: {"id": "cave_f2", "type": "gold", "item": "", "amount": 0, "gold": 50},
-		3: {"id": "cave_f3", "type": "item", "item": "antidote", "amount": 2, "gold": 0},
-		4: {"id": "cave_f4", "type": "gold", "item": "", "amount": 0, "gold": 150},
-		5: {"id": "cave_f5", "type": "item", "item": "ether", "amount": 1, "gold": 0},
-	}
-	if not chest_data.has(floor_num):
+	"""Place this floor's authored chests. Floor 1-2 gear uses fixed cells so
+	stair-layout work (lane/cave-stairs-far-apart) cannot drag them onto a stair."""
+	var chests: Variant = FirstDungeonLoot.floor_chests().get(floor_num, [])
+	if not (chests is Array) or chests.is_empty():
 		return
-	var data = chest_data[floor_num]
-	# Check if already opened (via GameState story_flags)
-	if GameState.get_story_flag("chest_" + data["id"]):
-		return
-	var chest = TreasureChest.new()
-	chest.chest_id = data["id"]
-	chest.contents_type = data["type"]
-	chest.contents_id = data["item"]
-	chest.contents_amount = data["amount"]
-	chest.gold_amount = data["gold"]
-	# Place near stairs_up or center of floor
-	var pos = spawn_points.get("stairs_up", Vector2(8 * TILE_SIZE, 5 * TILE_SIZE))
-	# A fixed three-tiles-right put floors 3 and 4's chests inside a wall.
-	## ⛔ THE HALO MATTERS HERE AND `_sign_taken` ALONE DID NOT HAVE IT: measured on floor 3, this
-	## chest had TWO standable approaches and one of them fired StairsDown — half the ways to reach a
-	## chest in the tutorial dungeon sent the player down a floor. Signposts keep the plain
-	## `_sign_taken`, because a label beside a stair costs nothing.
+	var layout: Array = floor_layouts.get(floor_num, floor_layouts[1])
 	var chest_taken: Dictionary = _sign_taken.duplicate()
 	chest_taken.merge(Signpost.trigger_halo(spawn_points, TILE_SIZE, Signpost.TOUCH_SPAWNS))
-	chest.position = Signpost.floor_spot(floor_layouts.get(floor_num, floor_layouts[1]), Vector2i(pos / TILE_SIZE) + Vector2i(3, 0), TILE_SIZE, chest_taken)
-	_sign_taken[Vector2i(chest.position / TILE_SIZE)] = true
-	chest.chest_opened.connect(func(_contents):
-		GameState.set_story_flag("chest_" + data["id"])
-	)
-	transitions.add_child(chest)
+	for raw in chests:
+		if not (raw is Dictionary):
+			continue
+		var data: Dictionary = raw
+		var chest_id := str(data.get("id", ""))
+		if chest_id == "":
+			continue
+		if GameState and GameState.get_story_flag("chest_" + chest_id):
+			continue
+		var chest := TreasureChest.new()
+		chest.chest_id = chest_id
+		chest.contents_type = str(data.get("type", "item"))
+		chest.contents_id = str(data.get("item", ""))
+		chest.contents_amount = int(data.get("amount", 1))
+		chest.gold_amount = int(data.get("gold", 0))
+		if data.has("cell") and data["cell"] is Vector2i:
+			chest.position = Signpost.floor_spot(layout, data["cell"], TILE_SIZE, chest_taken)
+		else:
+			# Floors 3-5 keep the legacy stairs-up offset; halo still blocks stair approaches.
+			var pos: Vector2 = spawn_points.get("stairs_up", Vector2(8 * TILE_SIZE, 5 * TILE_SIZE))
+			chest.position = Signpost.floor_spot(layout, Vector2i(pos / TILE_SIZE) + Vector2i(3, 0), TILE_SIZE, chest_taken)
+		_sign_taken[Vector2i(chest.position / TILE_SIZE)] = true
+		if bool(data.get("complaint", false)):
+			chest.chest_opened.connect(_on_first_loot_chest_opened)
+		transitions.add_child(chest)
+
+
+func _on_first_loot_chest_opened(_contents: Dictionary) -> void:
+	if not FirstDungeonLoot.try_fire_complaint():
+		return
+	# TreasureChest keeps "Found Steel Sword!" up for 2s. Let that land before the letterbox.
+	_play_first_loot_complaint_after_loot()
+
+
+func _play_first_loot_complaint_after_loot() -> void:
+	await get_tree().create_timer(2.2).timeout
+	if not is_instance_valid(self) or not is_inside_tree():
+		return
+	_play_first_loot_complaint()
+
+
+func _play_first_loot_complaint() -> void:
+	## Auto-play the beat once, on the chest open, so it is not only a later party-chat unlock.
+	var director = null
+	var game_loop = get_node_or_null("/root/GameLoop")
+	if game_loop and game_loop.has_method("get_cutscene_director"):
+		director = game_loop.get_cutscene_director()
+	var created := false
+	if director == null or not director.has_method("play_cutscene"):
+		director = CutsceneDirector.new()
+		add_child(director)
+		created = true
+	if created:
+		director.cutscene_finished.connect(func(_id: String):
+			if is_instance_valid(director):
+				director.queue_free()
+		, CONNECT_ONE_SHOT)
+	director.play_cutscene(FirstDungeonLoot.CHAT_ID)
 
 
 # (Tick 106: removed dead _on_boss_defeated. No caller anywhere — the same
@@ -946,3 +980,9 @@ func _place_torches() -> void:
 		elif k.begins_with("secret"):
 			tint = Color(0.65, 0.85, 1.0); radius = 80; energy = 0.7
 		lighting.add_lamp(spawn_points[key], tint, radius, energy)
+
+func _exit_tree() -> void:
+	# Leaving the cave must not leave a floor-2 latch on the autoload for the next map.
+	if EncounterSystem and EncounterSystem.has_method("clear_dungeon_depth"):
+		if EncounterSystem.current_dungeon_id == "whispering_cave":
+			EncounterSystem.clear_dungeon_depth()

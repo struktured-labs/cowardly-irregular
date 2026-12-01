@@ -77,7 +77,7 @@ const CONNECTOR_WIDTH = 40
 const CURSOR_COLOR = Color(1.0, 1.0, 0.3)
 const MAX_CONDITIONS = 3
 ## The rule cells' font, named once: _cell_h measures with it and both cell labels draw with it.
-const CELL_FONT := 11
+const CELL_FONT := 14
 const MAX_ACTIONS = 4
 const STATUS_DEFAULT_TEXT := "PARTY RULES"
 ## The longest status this editor flashes; its font is capped on this, not on the short default.
@@ -211,7 +211,7 @@ func _build_ui() -> void:
 	_status_label.position = Vector2(GRID_BASE_POS.x, 28)
 	_status_label.size = Vector2(size.x - GRID_BASE_POS.x - 16, 22)
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_status_label.add_theme_font_size_override("font_size", TextScale.scaled(12))  # never shrunk; the Label grows to its line and _lay_out_top moves the grid down
+	_status_label.add_theme_font_size_override("font_size", TextScale.scaled(14))  # never shrunk; the Label grows to its line and _lay_out_top moves the grid down
 	_status_label.add_theme_color_override("font_color", style.highlight_text)
 	_status_label.text = STATUS_DEFAULT_TEXT
 	add_child(_status_label)
@@ -263,7 +263,7 @@ func _build_ui() -> void:
 		InputProfileManager.hint_for_action("battle_defer"),
 		InputProfileManager.hint_for_action("battle_advance"),
 	]
-	help1.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	help1.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	help1.add_theme_color_override("font_color", style.text.darkened(0.2))
 	add_child(help1)
 
@@ -273,7 +273,7 @@ func _build_ui() -> void:
 	## GOES with no pad rather than borrowing someone else's key. help1 already names Esc for Back,
 	## and ui_cancel's arm is what saves here (it calls _save_rules), so no way to save is lost.
 	help2.text = "C:Cycle  -/= or RStick:Adjust  Tab:Toggle  Sh+Tab:Profile  Sh+D:Defaults  K:Compose%s" % _pad_only_token("ui_menu", "Save")
-	help2.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	help2.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	help2.add_theme_color_override("font_color", style.text.darkened(0.2))
 	add_child(help2)
 
@@ -307,7 +307,7 @@ func _build_profile_panel() -> void:
 	_profile_label = Label.new()
 	_profile_label.text = "◀ %d/%d: %s ▶" % [profile_idx + 1, profiles.size(), profile_name]
 	_profile_label.position = Vector2(size.x - 195, 6)
-	_profile_label.add_theme_font_size_override("font_size", TextScale.scaled(11))  # never shrunk; the pill grows (_lay_out_top)
+	_profile_label.add_theme_font_size_override("font_size", TextScale.scaled(14))  # never shrunk; the pill grows (_lay_out_top)
 	_profile_label.add_theme_color_override("font_color", Color.YELLOW)
 	add_child(_profile_label)
 
@@ -397,7 +397,7 @@ func _update_profile_indicator() -> void:
 ## Measured in the tree after the text is set.
 ## The 1.0 px of the title and status line, the sizes the top band was laid out for.
 const TOP_TITLE_PX := 14
-const TOP_STATUS_PX := 12
+const TOP_STATUS_PX := 14
 
 
 ## How much taller a label's line is now than at `base_px` (0 at Text Size 1.0).
@@ -415,9 +415,23 @@ func _lay_out_top() -> void:
 	_profile_label.reset_size()
 	var m: Vector2 = _profile_label.get_minimum_size()
 	var w: float = maxf(190.0, m.x + 10.0)
+	# Leave room for the 'AUTOGRIND' title at the current face size; a long name at 200%+
+	# used to grow the pill past x=0.
+	var title_f: Font = _title_label.get_theme_font("font") if _title_label else null
+	var title_px: int = _title_label.get_theme_font_size("font_size") if _title_label else 14
+	var title_w: float = 80.0
+	if title_f:
+		title_w = title_f.get_string_size("AUTOGRIND", HORIZONTAL_ALIGNMENT_LEFT, -1, title_px).x
+	var reserved: float = 16.0 + title_w + 8.0
+	var max_w: float = size.x - 10.0 - reserved
+	if max_w > 80.0:
+		w = minf(w, max_w)
 	_profile_pill.position = Vector2(size.x - 10.0 - w, 4.0)
 	_profile_pill.size = Vector2(w, maxf(22.0, m.y + 4.0))
+	_profile_label.clip_text = true
+	_profile_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_profile_label.position = Vector2(_profile_pill.position.x + 5.0, 6.0)
+	_profile_label.size = Vector2(w - 10.0, _profile_pill.size.y - 2.0)
 	if _title_label and is_instance_valid(_title_label):
 		var full: String = "AUTOGRIND - %s" % AutogrindSystem.get_active_autogrind_profile_name()
 		var fnt: Font = _title_label.get_theme_font("font")
@@ -436,6 +450,7 @@ func _lay_out_top() -> void:
 		## The grid starts below the status line, by the same gap as at 1.0 (status at 28, grid at 50), so a grown pill
 		## never pushes the status line into row 0; _update_scroll_offset reads _top_band_h too.
 		_top_band_h = maxf(GRID_BASE_POS.y, GRID_BASE_POS.y + (below - 28.0) + _line_growth(_status_label, TOP_STATUS_PX))
+		_top_band_h = maxf(_top_band_h, _status_label.position.y + _status_label.size.y + 2.0)
 		if _grid_container and is_instance_valid(_grid_container):
 			_grid_container.position.y = _top_band_h - _scroll_offset
 			_grid_container.size.y = size.y - 100 - (_top_band_h - GRID_BASE_POS.y) - _bottom_band_extra
@@ -2072,7 +2087,7 @@ func _show_reset_confirmation() -> void:
 	_reset_confirm.add_child(msg)
 	var hint = Label.new()
 	hint.text = _reset_confirm_hint()
-	hint.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_reset_confirm.add_child(hint)
 
 	var box_w: float = clampf(maxf(_widest_line(msg), _widest_line(hint)) + 40.0, 360.0, maxf(360.0, vp.x - 32.0))

@@ -153,7 +153,7 @@ func _build_header(vp_size: Vector2) -> void:
 	elapsed_lbl.name = "ElapsedLabel"
 	elapsed_lbl.text = "00:00:00"
 	elapsed_lbl.position = Vector2(vp_size.x - 120, 14)
-	elapsed_lbl.add_theme_font_size_override("font_size", 13)
+	elapsed_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	elapsed_lbl.add_theme_color_override("font_color", LABEL_COLOR)
 	add_child(elapsed_lbl)
 
@@ -161,7 +161,7 @@ func _build_header(vp_size: Vector2) -> void:
 	tier_lbl.name = "TierLabel"
 	tier_lbl.text = "[Tier 1]"
 	tier_lbl.position = Vector2(vp_size.x - 220, 14)
-	tier_lbl.add_theme_font_size_override("font_size", 13)
+	tier_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	tier_lbl.add_theme_color_override("font_color", COLOR_WARN)
 	add_child(tier_lbl)
 
@@ -181,7 +181,7 @@ func _build_performance_dashboard(vp_size: Vector2, y_start: float, dash_h: floa
 	var dash_title = Label.new()
 	dash_title.text = "PERFORMANCE"
 	dash_title.position = Vector2(8, 2)
-	dash_title.add_theme_font_size_override("font_size", 10)
+	dash_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	dash_title.add_theme_color_override("font_color", DISABLED_COLOR)
 	_metrics_panel.add_child(dash_title)
 
@@ -221,7 +221,7 @@ func _build_metric_cell(key: String, label_text: String, _fmt: String,
 	var lbl = Label.new()
 	lbl.text = label_text
 	lbl.position = Vector2(6, 2)
-	lbl.add_theme_font_size_override("font_size", 9)
+	lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	lbl.add_theme_color_override("font_color", LABEL_COLOR)
 	cell.add_child(lbl)
 
@@ -278,7 +278,7 @@ func _build_highlight_window(panel_size: Vector2, pos: Vector2) -> void:
 	var title = Label.new()
 	title.text = "EVENT LOG"
 	title.position = Vector2(8, 2)
-	title.add_theme_font_size_override("font_size", 10)
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", DISABLED_COLOR)
 	_highlight_panel.add_child(title)
 
@@ -311,7 +311,7 @@ func _build_rule_monitor(panel_size: Vector2, pos: Vector2) -> void:
 	var title = Label.new()
 	title.text = "RULE TRIGGERS"
 	title.position = Vector2(8, 2)
-	title.add_theme_font_size_override("font_size", 10)
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", DISABLED_COLOR)
 	_rule_panel.add_child(title)
 
@@ -343,7 +343,7 @@ func _build_csi_strip(vp_size: Vector2, y_pos: float) -> void:
 	var csi_title = Label.new()
 	csi_title.text = "CSI"
 	csi_title.position = Vector2(8, 4)
-	csi_title.add_theme_font_size_override("font_size", 9)
+	csi_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	csi_title.add_theme_color_override("font_color", LABEL_COLOR)
 	_csi_panel.add_child(csi_title)
 
@@ -365,7 +365,7 @@ func _build_csi_strip(vp_size: Vector2, y_pos: float) -> void:
 	_csi_label = Label.new()
 	_csi_label.text = "0.000"
 	_csi_label.position = Vector2(176, 2)
-	_csi_label.add_theme_font_size_override("font_size", 10)
+	_csi_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_csi_label.add_theme_color_override("font_color", TEXT_COLOR)
 	_csi_panel.add_child(_csi_label)
 
@@ -373,14 +373,14 @@ func _build_csi_strip(vp_size: Vector2, y_pos: float) -> void:
 	var yield_title = Label.new()
 	yield_title.text = "Yield:"
 	yield_title.position = Vector2(240, 4)
-	yield_title.add_theme_font_size_override("font_size", 10)
+	yield_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	yield_title.add_theme_color_override("font_color", LABEL_COLOR)
 	_csi_panel.add_child(yield_title)
 
 	_yield_label = Label.new()
 	_yield_label.text = "100%"
 	_yield_label.position = Vector2(280, 4)
-	_yield_label.add_theme_font_size_override("font_size", 10)
+	_yield_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_yield_label.add_theme_color_override("font_color", COLOR_GOOD)
 	_csi_panel.add_child(_yield_label)
 
@@ -388,14 +388,14 @@ func _build_csi_strip(vp_size: Vector2, y_pos: float) -> void:
 	var aa_title = Label.new()
 	aa_title.text = "Affinity:"
 	aa_title.position = Vector2(340, 4)
-	aa_title.add_theme_font_size_override("font_size", 10)
+	aa_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	aa_title.add_theme_color_override("font_color", LABEL_COLOR)
 	_csi_panel.add_child(aa_title)
 
 	_aa_label = Label.new()
 	_aa_label.text = "0.000"
 	_aa_label.position = Vector2(396, 4)
-	_aa_label.add_theme_font_size_override("font_size", 10)
+	_aa_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_aa_label.add_theme_color_override("font_color", COLOR_NEUTRAL)
 	_csi_panel.add_child(_aa_label)
 
@@ -403,7 +403,7 @@ func _build_csi_strip(vp_size: Vector2, y_pos: float) -> void:
 	var corr_title = Label.new()
 	corr_title.text = "Corruption:"
 	corr_title.position = Vector2(8, 22)
-	corr_title.add_theme_font_size_override("font_size", 9)
+	corr_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	corr_title.add_theme_color_override("font_color", LABEL_COLOR)
 	_csi_panel.add_child(corr_title)
 
@@ -411,14 +411,14 @@ func _build_csi_strip(vp_size: Vector2, y_pos: float) -> void:
 	corr_val.name = "CorruptionVal"
 	corr_val.text = "0.00"
 	corr_val.position = Vector2(76, 22)
-	corr_val.add_theme_font_size_override("font_size", 9)
+	corr_val.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	corr_val.add_theme_color_override("font_color", COLOR_GOOD)
 	_csi_panel.add_child(corr_val)
 
 	var adapt_title = Label.new()
 	adapt_title.text = "Adaptation:"
 	adapt_title.position = Vector2(140, 22)
-	adapt_title.add_theme_font_size_override("font_size", 9)
+	adapt_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	adapt_title.add_theme_color_override("font_color", LABEL_COLOR)
 	_csi_panel.add_child(adapt_title)
 
@@ -426,14 +426,14 @@ func _build_csi_strip(vp_size: Vector2, y_pos: float) -> void:
 	adapt_val.name = "AdaptationVal"
 	adapt_val.text = "0.00"
 	adapt_val.position = Vector2(210, 22)
-	adapt_val.add_theme_font_size_override("font_size", 9)
+	adapt_val.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	adapt_val.add_theme_color_override("font_color", COLOR_NEUTRAL)
 	_csi_panel.add_child(adapt_val)
 
 	var crack_title = Label.new()
 	crack_title.text = "Region Crack:"
 	crack_title.position = Vector2(280, 22)
-	crack_title.add_theme_font_size_override("font_size", 9)
+	crack_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	crack_title.add_theme_color_override("font_color", LABEL_COLOR)
 	_csi_panel.add_child(crack_title)
 
@@ -441,7 +441,7 @@ func _build_csi_strip(vp_size: Vector2, y_pos: float) -> void:
 	crack_val.name = "CrackVal"
 	crack_val.text = "Lv.0"
 	crack_val.position = Vector2(360, 22)
-	crack_val.add_theme_font_size_override("font_size", 9)
+	crack_val.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	crack_val.add_theme_color_override("font_color", COLOR_NEUTRAL)
 	_csi_panel.add_child(crack_val)
 
@@ -501,7 +501,7 @@ func _create_footer_button(text: String, action_name: String,
 	lbl.text = text
 	lbl.position = Vector2(4, 4)
 	lbl.size = Vector2(width - 8, 16)
-	lbl.add_theme_font_size_override("font_size", 10)
+	lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	lbl.add_theme_color_override("font_color", TEXT_COLOR)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ctrl.add_child(lbl)
@@ -794,7 +794,7 @@ func add_highlight(text: String, severity: String = "info") -> void:
 	# Add entry
 	var entry = Label.new()
 	entry.text = "[%s] %s" % [timestamp, text]
-	entry.add_theme_font_size_override("font_size", 9)
+	entry.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	entry.add_theme_color_override("font_color", color)
 	entry.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_highlight_container.add_child(entry)
@@ -834,7 +834,7 @@ func _rebuild_rule_display() -> void:
 	if _rule_triggers.is_empty():
 		var empty_lbl = Label.new()
 		empty_lbl.text = "No rules triggered yet"
-		empty_lbl.add_theme_font_size_override("font_size", 9)
+		empty_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		empty_lbl.add_theme_color_override("font_color", DISABLED_COLOR)
 		_rule_container.add_child(empty_lbl)
 		return
@@ -873,7 +873,7 @@ func _create_rule_trigger_row(desc: String, count: int, max_count: int,
 	lbl.text = desc
 	lbl.position = Vector2(0, 0)
 	lbl.size = Vector2(bar_area_w * 0.55, 12)
-	lbl.add_theme_font_size_override("font_size", 9)
+	lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	lbl.add_theme_color_override("font_color", TEXT_COLOR)
 	lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(lbl)
@@ -882,7 +882,7 @@ func _create_rule_trigger_row(desc: String, count: int, max_count: int,
 	var count_lbl = Label.new()
 	count_lbl.text = "x%d" % count
 	count_lbl.position = Vector2(bar_area_w * 0.56, 0)
-	count_lbl.add_theme_font_size_override("font_size", 9)
+	count_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	count_lbl.add_theme_color_override("font_color", LABEL_COLOR)
 	row.add_child(count_lbl)
 

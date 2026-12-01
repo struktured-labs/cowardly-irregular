@@ -2535,7 +2535,11 @@ func _get_enemies_for(combatant: Combatant) -> Array[Combatant]:
 		return []
 	var is_player = combatant in bm.player_party
 	var enemy_party = bm.enemy_party if is_player else bm.player_party
-	return enemy_party.filter(func(e): return e.is_alive)
+	var legal: Array[Combatant] = []
+	for t in DamageRules.legal_hostile_targets(enemy_party.filter(func(e): return e.is_alive), enemy_party):
+		if t is Combatant:
+			legal.append(t)
+	return legal
 
 
 func _get_dead_allies_for(combatant: Combatant) -> Array[Combatant]:
