@@ -2633,7 +2633,7 @@
     "type": "magic",
     "animation": "cast_fire",
     "mp_cost": 25,
-    "description": "Pyrroth's floor answers him. He spends a turn as the cracks glow, then the whole cavern floor erupts under the party. Defer to brace and take half; stun, silence or sleep him while it glows and it chokes off.",
+    "description": "Pyrroth's floor answers him. He spends a turn as the cracks glow, then the whole cavern floor erupts under the party. Defer to brace and take half; break his focus while it glows and it chokes off.",
     "damage_multiplier": 3.2,
     "element": "fire",
     "target_type": "all_enemies",
