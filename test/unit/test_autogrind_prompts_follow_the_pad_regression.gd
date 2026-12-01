@@ -239,6 +239,8 @@ const REACHABILITY := {
 	## derives glyphs (it gained hint_for_action in the .296 fold) and my hand-written table had
 	## never classified it. Anchored via GameLoop, which is the main scene's script.
 	"AutogrindUI.gd": true,
+	## The recipe book (G in the autobattle grid): AutobattleGridEditor builds it, and GameLoop reaches that.
+	"RecipeBookOverlay.gd": true,
 }
 
 func test_the_live_dead_split_is_still_what_the_header_claims() -> void:
