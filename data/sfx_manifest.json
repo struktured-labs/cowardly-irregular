@@ -8916,6 +8916,24 @@
       "duration_seconds": 1.15,
       "prompt_influence": 0.0
     },
+    "brazier_take_flame": {
+      "file": "assets/audio/sfx/brazier_take_flame.ogg",
+      "prompt": "Taking flame from a lit brazier in the Fire cave (DungeonFire.use_brazier). AUTHORED because that site played pickup_small, a small key off the floor: a soft catch, a breath of fire fluttering onto the brand over a 180->240 Hz lift. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 0.5,
+      "source": "tools/gen_brazier_cues.py brazier_take_flame"
+    },
+    "brazier_light": {
+      "file": "assets/audio/sfx/brazier_light.ogg",
+      "prompt": "Lighting a cold brazier with the carried flame (DungeonFire.use_brazier), the puzzle's payoff. AUTHORED because that site played passage_grind, a stone passage: the bowl whoomphs alight on a 95->48 Hz thump, settles into a flutter, and from 0.4 s the lava beside it hisses as it dulls to crust. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 1.3,
+      "source": "tools/gen_brazier_cues.py brazier_light"
+    },
+    "flame_gutter": {
+      "file": "assets/audio/sfx/flame_gutter.ogg",
+      "prompt": "The carried flame running out (DungeonFire._process, once, when its timer ends). It died in SILENCE before, so a player who was too slow could not hear that the flame was gone and had to be fetched again (a lit brazier and its crust never revert): the flutter slows from 16 to 5 Hz, thins, and ends in one dull puff. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 0.45,
+      "source": "tools/gen_brazier_cues.py flame_gutter"
+    },
     "pickup_small": {
       "file": "assets/audio/sfx/pickup_small.ogg",
       "source": "sox_synth",
