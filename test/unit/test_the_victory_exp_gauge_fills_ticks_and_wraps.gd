@@ -259,7 +259,13 @@ func test_flourish_off_builds_pre_completed_and_silent() -> void:
 	var o := _build([ONE, PLAIN], scene)
 	assert_true(o.is_complete(), "flourish off: built complete")
 	var cards := _cards(o)
-	assert_almost_eq(_meter(cards[0]).ratio, 0.1, 0.0001)
+	## struktured 2026-11-30: a fast win still shows each bar climb, so the bars open at the OLD EXP and fill in real time.
+	assert_almost_eq(_meter(cards[0]).ratio, float(VictoryOverlay.exp_fill_plan(ONE)["start"]), 0.0001, "opens at his old EXP")
+	assert_almost_eq(_meter(cards[1]).ratio, float(VictoryOverlay.exp_fill_plan(PLAIN)["start"]), 0.0001)
+	assert_eq(o._quick_tweens.size(), 2, "FLOOR: one quick fill per bar")
+	for tw in o._quick_tweens:
+		tw.custom_step(5.0)
+	assert_almost_eq(_meter(cards[0]).ratio, 0.1, 0.0001, "and ends at the new level's EXP")
 	assert_almost_eq(_meter(cards[1]).ratio, 0.7, 0.0001)
 	assert_eq((cards[0].find_child("LvChip", true, false) as Label).text, "LV 4")
 	assert_eq(o.meter_cues.size(), 0, "no ticks, no jingle when the flourish is off")

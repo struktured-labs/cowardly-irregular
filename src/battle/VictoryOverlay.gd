@@ -1182,7 +1182,7 @@ static func fill_seconds(span: float) -> float:
 const QUICK_FILL_SEC := 0.6
 
 
-## struktured 2026-11-30 (autobattle at 8x): a win too fast for the cascade still shows each bar climb; only a press skips it.
+## struktured 2026-11-30 (autobattle at 8x): a win too fast for the cascade still shows each bar climb, in real time.
 func _quick_fill(meter: PixelExpMeter, plan: Dictionary) -> void:
 	if meter == null:
 		return
