@@ -17810,13 +17810,13 @@
       "speaker": "Rogue",
       "line": "One.",
       "spoken": "One.",
-      "source_sha": "a6193877adae7588",
+      "source_sha": "d8f92ad114e448cc",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
       "seed": 256,
       "whisper_heard": "One.",
-      "gain_db": 6.4
+      "gain_db": 3.8
     },
     "hero_line_rogue_0030": {
       "description": "Rogue voiced dialogue (event_chat_one_hp_victory)",
@@ -18398,13 +18398,13 @@
       "speaker": "Fighter",
       "line": "If there's trouble, I'll stand in front of it. That's... what I do.",
       "spoken": "If there's trouble, I'll stand in front of it. That's... what I do.",
-      "source_sha": "1462715803f0d01d",
+      "source_sha": "73a449ce74188262",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "If there's trouble, I'll stand in front of it. That's what I do.",
-      "gain_db": 6.4
+      "gain_db": -0.3
     },
     "hero_line_fighter_0002": {
       "description": "Fighter voiced dialogue (world1_prologue)",
@@ -18412,13 +18412,13 @@
       "speaker": "Fighter",
       "line": "Elder Theron. Square. Let's go.",
       "spoken": "Elder Theron. Square. Let's go.",
-      "source_sha": "703f68a5ea4119fb",
+      "source_sha": "7895819f234580ba",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "Elder Theron Square, let's go!",
-      "gain_db": 6.9
+      "gain_db": 0.1
     },
     "hero_line_fighter_0003": {
       "description": "Fighter voiced dialogue (world1_chapter1)",
@@ -18426,13 +18426,13 @@
       "speaker": "Fighter",
       "line": "...What?",
       "spoken": "...What?",
-      "source_sha": "01e73acdd4368c56",
+      "source_sha": "249f74f41dcd8417",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "What?",
-      "gain_db": 6.6
+      "gain_db": 0.2
     },
     "hero_line_fighter_0004": {
       "description": "Fighter voiced dialogue (world1_chapter1)",
@@ -18440,13 +18440,13 @@
       "speaker": "Fighter",
       "line": "This is a real book?",
       "spoken": "This is a real book?",
-      "source_sha": "0715b55619dd47e7",
+      "source_sha": "676db895847638f8",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "This is a real book?",
-      "gain_db": 6.2
+      "gain_db": -0.1
     },
     "hero_line_fighter_0005": {
       "description": "Fighter voiced dialogue (world1_chapter1)",
@@ -18468,13 +18468,13 @@
       "speaker": "Fighter",
       "line": "The slime is clever?",
       "spoken": "The slime is clever?",
-      "source_sha": "3009cdf6d411c1c5",
+      "source_sha": "e54c7c106cb4780e",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "The slime is clever.",
-      "gain_db": 6.5
+      "gain_db": -0.1
     },
     "hero_line_fighter_0007": {
       "description": "Fighter voiced dialogue (world1_chapter2)",
@@ -18482,13 +18482,13 @@
       "speaker": "Fighter",
       "line": "I would have preferred simply stabbing them.",
       "spoken": "I would have preferred simply stabbing them.",
-      "source_sha": "60d16f713e6f9798",
+      "source_sha": "f4be033de1c4f52a",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "I would have preferred simply stabbing them.",
-      "gain_db": 7.2
+      "gain_db": 1.7
     },
     "hero_line_fighter_0008": {
       "description": "Fighter voiced dialogue (world1_chapter2)",
@@ -18496,13 +18496,13 @@
       "speaker": "Fighter",
       "line": "Practice makes better.",
       "spoken": "Practice makes better.",
-      "source_sha": "ac72d52a7ae88e0f",
+      "source_sha": "b8f221d7ff52dd3b",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "Practice makes better.",
-      "gain_db": 8.0
+      "gain_db": 1.2
     },
     "hero_line_fighter_0009": {
       "description": "Fighter voiced dialogue (world1_chapter2)",
@@ -18510,13 +18510,13 @@
       "speaker": "Fighter",
       "line": "Roads don't respect things.",
       "spoken": "Roads don't respect things.",
-      "source_sha": "28fadc841750eb82",
+      "source_sha": "8141fc58ae05e3d7",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "Roads don't respect things.",
-      "gain_db": 7.7
+      "gain_db": 1.7
     },
     "hero_line_fighter_0010": {
       "description": "Fighter voiced dialogue (world1_chapter3)",
@@ -18538,13 +18538,13 @@
       "speaker": "Fighter",
       "line": "There was trouble in the cave. We stood in front of it.",
       "spoken": "There was trouble in the cave. We stood in front of it.",
-      "source_sha": "ec5fae87b6f2b49c",
+      "source_sha": "22223e953cae8e97",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "There was trouble in the cave. We stood in front of it.",
-      "gain_db": 7.0
+      "gain_db": -0.2
     },
     "hero_line_fighter_0012": {
       "description": "Fighter voiced dialogue (world1_spotlight_cleric_ch1)",
@@ -18566,13 +18566,13 @@
       "speaker": "Fighter",
       "line": "I saw the chalk line.",
       "spoken": "I saw the chalk line.",
-      "source_sha": "7a7b3c0ac52c5c06",
+      "source_sha": "f564e4d171f62cd7",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "I saw the chalk line.",
-      "gain_db": 6.5
+      "gain_db": 0.5
     },
     "hero_line_fighter_0014": {
       "description": "Fighter voiced dialogue (world1_spotlight_fighter_ch2)",
@@ -18580,13 +18580,13 @@
       "speaker": "Fighter",
       "line": "The rest of you — back. This one is mine.",
       "spoken": "The rest of you — back. This one is mine.",
-      "source_sha": "719df10407f23a0a",
+      "source_sha": "8de0da72467166da",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "The rest of you, back. This one is mine.",
-      "gain_db": 6.9
+      "gain_db": 0.9
     },
     "hero_line_fighter_0015": {
       "description": "Fighter voiced dialogue (world1_spotlight_mage_ch3)",
@@ -18594,13 +18594,13 @@
       "speaker": "Fighter",
       "line": "Anyone know what that says?",
       "spoken": "Anyone know what that says?",
-      "source_sha": "515ea4f418e42a91",
+      "source_sha": "e9d0ccf87936d99b",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "Anyone know what that says?",
-      "gain_db": 6.1
+      "gain_db": -0.2
     },
     "hero_line_fighter_0016": {
       "description": "Fighter voiced dialogue (world1_spotlight_rogue_ch3)",
@@ -18608,13 +18608,13 @@
       "speaker": "Fighter",
       "line": "We could break it.",
       "spoken": "We could break it.",
-      "source_sha": "7961a050d5da795c",
+      "source_sha": "e716e56b5283a322",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "We could break it.",
-      "gain_db": 6.1
+      "gain_db": 2.7
     },
     "hero_line_fighter_0017": {
       "description": "Fighter voiced dialogue (world1_spotlight_rogue_ch3)",
@@ -18636,13 +18636,13 @@
       "speaker": "Fighter",
       "line": "...How do you know about that?",
       "spoken": "...How do you know about that?",
-      "source_sha": "27024360cec101b5",
+      "source_sha": "99b6130b27bf5a1e",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "How do you know about that?",
-      "gain_db": 6.7
+      "gain_db": -0.1
     },
     "hero_line_fighter_0019": {
       "description": "Fighter voiced dialogue (world1_rat_king_defeat)",
@@ -18650,13 +18650,13 @@
       "speaker": "Fighter",
       "line": "What's it finishing?",
       "spoken": "What's it finishing?",
-      "source_sha": "d58f0e139f5e95b4",
+      "source_sha": "27d62848e5d40d03",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "What's it finishing?",
-      "gain_db": 7.8
+      "gain_db": -0.1
     },
     "hero_line_fighter_0020": {
       "description": "Fighter voiced dialogue (world1_bram_shield)",
@@ -18664,13 +18664,13 @@
       "speaker": "Fighter",
       "line": "I'll bring it back in one piece.",
       "spoken": "I'll bring it back in one piece.",
-      "source_sha": "c4a2a0fc3939c05a",
+      "source_sha": "7d4ccc5933534622",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "I'll bring it back in one piece.",
-      "gain_db": 7.0
+      "gain_db": 0.5
     },
     "hero_line_fighter_0021": {
       "description": "Fighter voiced dialogue (world1_cartographer_wraith_intro)",
@@ -18678,13 +18678,13 @@
       "speaker": "Fighter",
       "line": "So none of this was supposed to connect?",
       "spoken": "So none of this was supposed to connect?",
-      "source_sha": "3bb464e1a8f46e3b",
+      "source_sha": "24140f4e60d66314",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "So none of this was supposed to connect?",
-      "gain_db": 6.6
+      "gain_db": -0.1
     },
     "hero_line_fighter_0022": {
       "description": "Fighter voiced dialogue (world1_warden_intro)",
@@ -18692,13 +18692,13 @@
       "speaker": "Fighter",
       "line": "We're not exactly—",
       "spoken": "We're not exactly—",
-      "source_sha": "2aa44dbc1c7ff61a",
+      "source_sha": "e372e519484f2b2b",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "We're not exactly...",
-      "gain_db": 7.4
+      "gain_db": 0.0
     },
     "hero_line_fighter_0023": {
       "description": "Fighter voiced dialogue (world1_warden_intro)",
@@ -18748,13 +18748,13 @@
       "speaker": "Fighter",
       "line": "The people here live in fear.",
       "spoken": "The people here live in fear.",
-      "source_sha": "799ecf786afd9238",
+      "source_sha": "b686c425e5c3a0f3",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "The people here live in fear.",
-      "gain_db": 6.2
+      "gain_db": -0.1
     },
     "hero_line_fighter_0027": {
       "description": "Fighter voiced dialogue (world1_mordaine_intro)",
@@ -18762,13 +18762,13 @@
       "speaker": "Fighter",
       "line": "You calculated people's fear.",
       "spoken": "You calculated people's fear.",
-      "source_sha": "0bff7f792ec86e86",
+      "source_sha": "264a249b82a3ec6b",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "You calculated people's fear.",
-      "gain_db": 6.6
+      "gain_db": 0.1
     },
     "hero_line_fighter_0028": {
       "description": "Fighter voiced dialogue (world1_mordaine_intro)",
@@ -18776,13 +18776,13 @@
       "speaker": "Fighter",
       "line": "We know.",
       "spoken": "We know.",
-      "source_sha": "6b0467c89cbbc778",
+      "source_sha": "43bff0b423c94060",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "We know.",
-      "gain_db": 7.4
+      "gain_db": 0.9
     },
     "hero_line_fighter_0029": {
       "description": "Fighter voiced dialogue (world1_mordaine_defeat)",
@@ -18790,13 +18790,13 @@
       "speaker": "Fighter",
       "line": "Mordaine—",
       "spoken": "Mordaine—",
-      "source_sha": "bc0815cd55571c16",
+      "source_sha": "b916ba78cc7691e6",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "Mordain.",
-      "gain_db": 6.1
+      "gain_db": 0.0
     },
     "hero_line_fighter_0030": {
       "description": "Fighter voiced dialogue (world1_mordaine_defeat)",
@@ -18804,13 +18804,13 @@
       "speaker": "Fighter",
       "line": "Yes.",
       "spoken": "Yes.",
-      "source_sha": "8c746d6d02cdf0c4",
+      "source_sha": "2d232b253888077c",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "Yes.",
-      "gain_db": 6.6
+      "gain_db": 1.2
     },
     "hero_line_fighter_0031": {
       "description": "Fighter voiced dialogue (world1_pyrroth_intro)",
@@ -18818,13 +18818,13 @@
       "speaker": "Fighter",
       "line": "What do you mean?",
       "spoken": "What do you mean?",
-      "source_sha": "ca317a34c15726c4",
+      "source_sha": "b4a30ce373db2380",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "What do you mean?",
-      "gain_db": 7.3
+      "gain_db": 0.0
     },
     "hero_line_fighter_0032": {
       "description": "Fighter voiced dialogue (world1_pyrroth_intro)",
@@ -18846,13 +18846,13 @@
       "speaker": "Fighter",
       "line": "How do you know about save files?",
       "spoken": "How do you know about save files?",
-      "source_sha": "9876e6f834c2e65e",
+      "source_sha": "cf276ff7b125794c",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "How do you know about save files?",
-      "gain_db": 6.4
+      "gain_db": 0.3
     },
     "hero_line_fighter_0034": {
       "description": "Fighter voiced dialogue (world1_voltharion_intro)",
@@ -18860,13 +18860,13 @@
       "speaker": "Fighter",
       "line": "Slow down, I can barely--",
       "spoken": "Slow down, I can barely--",
-      "source_sha": "589116f529de3e85",
+      "source_sha": "bd44afeaf6980251",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "Slow down, I can barely...",
-      "gain_db": 6.2
+      "gain_db": 0.0
     },
     "hero_line_fighter_0035": {
       "description": "Fighter voiced dialogue (world1_umbraxis_intro)",
@@ -18874,13 +18874,13 @@
       "speaker": "Fighter",
       "line": "A dragon?",
       "spoken": "A dragon?",
-      "source_sha": "16f553e13326831a",
+      "source_sha": "dce437e771f8b2bf",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "A dragon!",
-      "gain_db": 7.4
+      "gain_db": -0.1
     },
     "hero_line_fighter_0036": {
       "description": "Fighter voiced dialogue (world1_orrery)",
@@ -18888,13 +18888,13 @@
       "speaker": "Fighter",
       "line": "Do you... know us?",
       "spoken": "Do you... know us?",
-      "source_sha": "1b6e4bf26438db51",
+      "source_sha": "c1118d6cd3e0e6d5",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "Do you know us?",
-      "gain_db": 6.6
+      "gain_db": -0.1
     },
     "hero_line_fighter_0037": {
       "description": "Fighter voiced dialogue (world1_transition)",
@@ -18916,13 +18916,13 @@
       "speaker": "Fighter",
       "line": "Does it smell like dragon in there?",
       "spoken": "Does it smell like dragon in there?",
-      "source_sha": "5551c48c70a8b895",
+      "source_sha": "da65a9fd1a64d1f6",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "Does it smell like dragon in there?",
-      "gain_db": 6.7
+      "gain_db": 0.0
     },
     "hero_line_fighter_0039": {
       "description": "Fighter voiced dialogue (event_chat_dragon_cave)",
@@ -18930,13 +18930,13 @@
       "speaker": "Fighter",
       "line": "Like a forge left on overnight. And something else. Mint, I think.",
       "spoken": "Like a forge left on overnight. And something else. Mint, I think.",
-      "source_sha": "e39ef3952468e587",
+      "source_sha": "28ad6abc2696396a",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "like a forge left on overnight, and something else. Mint, I think.",
-      "gain_db": 8.0
+      "gain_db": 0.0
     },
     "hero_line_fighter_0040": {
       "description": "Fighter voiced dialogue (event_chat_dragon_cave)",
@@ -18944,13 +18944,13 @@
       "speaker": "Fighter",
       "line": "I am inventing it confidently.",
       "spoken": "I am inventing it confidently.",
-      "source_sha": "c2b055d6401546f0",
+      "source_sha": "af154aebe4aa1ebe",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "I am inventing it confidently.",
-      "gain_db": 7.2
+      "gain_db": 0.6
     },
     "hero_line_fighter_0041": {
       "description": "Fighter voiced dialogue (event_chat_first_autobattle)",
@@ -18972,13 +18972,13 @@
       "speaker": "Fighter",
       "line": "I was standing here anyway. This is not new.",
       "spoken": "I was standing here anyway. This is not new.",
-      "source_sha": "3871dc345f13104e",
+      "source_sha": "b2fab8b717e7fb54",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "I was standing here anyway. This is not new.",
-      "gain_db": 6.4
+      "gain_db": 0.0
     },
     "hero_line_fighter_0043": {
       "description": "Fighter voiced dialogue (event_chat_first_group_attack)",
@@ -19000,13 +19000,13 @@
       "speaker": "Fighter",
       "line": "At the same time.",
       "spoken": "At the same time.",
-      "source_sha": "84943d03ced13be6",
+      "source_sha": "73b0bc3b494763a5",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "At the same time.",
-      "gain_db": 6.8
+      "gain_db": 0.2
     },
     "hero_line_fighter_0045": {
       "description": "Fighter voiced dialogue (event_chat_first_group_attack)",
@@ -19014,13 +19014,13 @@
       "speaker": "Fighter",
       "line": "I didn't stab anyone by accident.",
       "spoken": "I didn't stab anyone by accident.",
-      "source_sha": "198172ddc8ece8b5",
+      "source_sha": "2ecd33e132ca5d34",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "I didn't stab anyone by accident.",
-      "gain_db": 6.7
+      "gain_db": 0.0
     },
     "hero_line_fighter_0046": {
       "description": "Fighter voiced dialogue (event_chat_one_hp_victory)",
@@ -19042,13 +19042,13 @@
       "speaker": "Fighter",
       "line": "From either of us.",
       "spoken": "From either of us.",
-      "source_sha": "cc93a1225c3c2238",
+      "source_sha": "6cd3c2ea3642d807",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "From either of us.",
-      "gain_db": 7.0
+      "gain_db": -0.1
     },
     "hero_line_fighter_0048": {
       "description": "Fighter voiced dialogue (event_chat_level_10)",
@@ -19056,13 +19056,13 @@
       "speaker": "Fighter",
       "line": "A little.",
       "spoken": "A little.",
-      "source_sha": "46bef0961a58a2fb",
+      "source_sha": "ac74a98ac8980126",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "A little.",
-      "gain_db": 8.0
+      "gain_db": 1.4
     },
     "hero_line_fighter_0049": {
       "description": "Fighter voiced dialogue (event_chat_level_10)",
@@ -19084,13 +19084,13 @@
       "speaker": "Fighter",
       "line": "Traps are underground. This is just on the ground.",
       "spoken": "Traps are underground. This is just on the ground.",
-      "source_sha": "4d7b5a47dfa324a0",
+      "source_sha": "ed2555169f7434ed",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "Traps are underground. This is just on the ground.",
-      "gain_db": 7.0
+      "gain_db": -0.1
     },
     "hero_line_fighter_0051": {
       "description": "Fighter voiced dialogue (event_chat_first_magic_shop)",
@@ -19098,13 +19098,13 @@
       "speaker": "Fighter",
       "line": "Why?",
       "spoken": "Why?",
-      "source_sha": "e47f8fcb1b457018",
+      "source_sha": "3b72b02c6ab2aad4",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "Why?",
-      "gain_db": 7.5
+      "gain_db": 0.1
     },
     "hero_line_fighter_0052": {
       "description": "Fighter voiced dialogue (event_chat_first_party_wipe)",
@@ -19112,13 +19112,13 @@
       "speaker": "Fighter",
       "line": "So that happens.",
       "spoken": "So that happens.",
-      "source_sha": "621553c0f499acfd",
+      "source_sha": "f39ce814a326c6e1",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "So that happens.",
-      "gain_db": 7.1
+      "gain_db": 2.5
     },
     "hero_line_fighter_0053": {
       "description": "Fighter voiced dialogue (event_chat_first_party_wipe)",
@@ -19126,13 +19126,13 @@
       "speaker": "Fighter",
       "line": "We were all unconscious. There was no running option.",
       "spoken": "We were all unconscious. There was no running option.",
-      "source_sha": "47af5dc36e0b9ac9",
+      "source_sha": "8dda99df16f7207f",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "We were all unconscious. There was no running option.",
-      "gain_db": 6.6
+      "gain_db": -0.3
     },
     "hero_line_fighter_0054": {
       "description": "Fighter voiced dialogue (event_chat_share_code)",
@@ -19140,13 +19140,13 @@
       "speaker": "Fighter",
       "line": "It swings fine. Better cadence than mine, actually.",
       "spoken": "It swings fine. Better cadence than mine, actually.",
-      "source_sha": "482b0d8d5b004273",
+      "source_sha": "792d268fd78b213a",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "It swings fine. Better cadence than mine, actually.",
-      "gain_db": 6.7
+      "gain_db": -0.2
     },
     "hero_line_fighter_0055": {
       "description": "Fighter voiced dialogue (event_chat_fool_marks_three)",
@@ -19168,13 +19168,13 @@
       "speaker": "Fighter",
       "line": "We sleep at the crystal or we don't sleep.",
       "spoken": "We sleep at the crystal or we don't sleep.",
-      "source_sha": "7fe88761deb2e2d0",
+      "source_sha": "5c294604aa1b1bbf",
       "voice": "Harry - Fierce Warrior (SOYHLrjzK2X1ezoPC6cr)",
       "voice_gender": "male",
       "model": "eleven_multilingual_v2 · stability 0.6 style 0.3 similarity 0.75 speaker_boost",
       "seed": null,
       "whisper_heard": "We sleep at the crystal or we don't sleep.",
-      "gain_db": 7.3
+      "gain_db": 1.0
     }
   }
 }
