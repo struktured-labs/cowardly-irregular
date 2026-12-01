@@ -832,7 +832,8 @@ func _transition_to_floor(target_floor: int, direction: String = "") -> void:
 
 ## A switch that opened stone on another floor says so, and which way, since nothing on this floor moved.
 func remote_flip_text(target_floor: int) -> String:
-	var where := "below" if target_floor > current_floor else "above"
+	# A dragon cave CLIMBS: the stair on is ▲ and the last floor is the caldera, so a higher floor is above.
+	var where := "above" if target_floor > current_floor else "below"
 	return "Somewhere %s, stone grinds open. (Floor %d)" % [where, target_floor]
 
 

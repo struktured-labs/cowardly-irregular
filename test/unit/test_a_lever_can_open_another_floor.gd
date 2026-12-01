@@ -43,7 +43,7 @@ func test_an_untargeted_flip_still_opens_its_own_floor() -> void:
 func test_the_player_is_told_which_way_the_stone_moved() -> void:
 	var c := FireDragonCaveScene.new()
 	c.current_floor = 2
-	assert_string_contains(c.remote_flip_text(4), "below", "a lever opening a deeper floor says below")
+	assert_string_contains(c.remote_flip_text(4), "above", "the cave climbs (▲ stairs, the caldera on top), so a higher floor is above")
 	assert_string_contains(c.remote_flip_text(4), "4", "and which floor")
-	assert_string_contains(c.remote_flip_text(1), "above", "and above for a shallower one")
+	assert_string_contains(c.remote_flip_text(1), "below", "and below for a lower one, as Fire floor 4's sign says: its chain runs down")
 	c.free()
