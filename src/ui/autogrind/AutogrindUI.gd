@@ -787,18 +787,21 @@ func _build_status_panel(panel_size: Vector2) -> Control:
 func _create_party_status_row(member: Combatant, width: float) -> Control:
 	"""Create a party member status row"""
 	var row = Control.new()
+	row.clip_contents = true
 	row.size = Vector2(width, _party_row_h())
 
+	var px: int = TextScale.scaled(14)
+	var face: Font = UiFont.display()
 	var name_lbl = Label.new()
 	name_lbl.text = member.combatant_name
 	name_lbl.position = Vector2(0, 0)
-	name_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	if face:
+		name_lbl.add_theme_font_override("font", face)
+	name_lbl.add_theme_font_size_override("font_size", px)
 	name_lbl.add_theme_color_override("font_color", TEXT_COLOR if member.is_alive else DANGER_COLOR)
 	row.add_child(name_lbl)
 
 	var hp_pct = member.get_hp_percentage() / 100.0
-	var px: int = TextScale.scaled(14)
-	var face: Font = UiFont.display()
 	var name_w: float = face.get_string_size(member.combatant_name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x if face else float(str(member.combatant_name).length()) * 8.0
 	var hp_w: float = face.get_string_size("%d/%d" % [member.current_hp, member.max_hp], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x if face else 48.0
 	var bar_w = _grew(60)
@@ -825,10 +828,15 @@ func _create_party_status_row(member: Combatant, width: float) -> Control:
 
 	var hp_text = Label.new()
 	hp_text.text = "%d/%d" % [member.current_hp, member.max_hp]
-	hp_text.position = Vector2(bar_x + bar_w + _grew(4), 0)
-	hp_text.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	hp_text.position = Vector2(bar_x + bar_w + gap, 0)
+	if face:
+		hp_text.add_theme_font_override("font", face)
+	hp_text.add_theme_font_size_override("font_size", px)
 	hp_text.add_theme_color_override("font_color", DISABLED_COLOR)
+	hp_text.size = Vector2(hp_w, row.size.y)
+	hp_text.clip_text = true
 	row.add_child(hp_text)
+	name_lbl.call_deferred("set_size", name_lbl.size)
 
 	return row
 
@@ -1054,6 +1062,24 @@ func _seat_modal_buttons(dialog: Control, confirm_btn: Control, cancel_btn: Cont
 	if confirm_btn.position.x + confirm_btn.size.x + GAP > cancel_btn.position.x:
 		cancel_btn.position.x = confirm_btn.position.x + confirm_btn.size.x + GAP
 		dialog.size.x = maxf(dialog.size.x, cancel_btn.position.x + cancel_btn.size.x + EDGE)
+	# The 2px frame was added at the authored width; remake it so a grown
+	# dialog does not leave its old right edge sitting on the Cancel button.
+	var bg: ColorRect = null
+	var drop: Array = []
+	for c in dialog.get_children():
+		if not (c is ColorRect):
+			continue
+		var cr := c as ColorRect
+		if minf(cr.size.x, cr.size.y) <= 2.5:
+			drop.append(cr)
+		elif bg == null:
+			bg = cr
+	if bg:
+		bg.size = dialog.size
+	for cr in drop:
+		dialog.remove_child(cr)
+		cr.queue_free()
+	_add_pixel_border(dialog, dialog.size)
 
 
 func _grid_row_height() -> float:
@@ -4071,7 +4097,7 @@ func _rebuild_party_rows() -> void:
 			row.position = Vector2(8, y)
 			_status_panel.add_child(row)
 			_party_rows.append(row)
-			y += _grew(24)
+			y += _party_row_h()
 
 
 func _check_and_emit_highlights(stats: Dictionary) -> void:
