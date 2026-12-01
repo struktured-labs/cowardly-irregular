@@ -255,7 +255,7 @@ func _fit_row(row: Control, panel_w: float) -> Vector2:
 		value_l.position.y = 4.0 + name_min.y
 		line = name_min.y + value_min.y
 	var base_line: float = maxf(_base_height(name_l, 14), _base_height(value_l, 15))
-	var base_quip: float = _base_height(quip, 10)
+	var base_quip: float = _base_height(quip, 14)
 	return Vector2(maxf(0.0, line - base_line), maxf(0.0, quip.get_minimum_size().y - base_quip))
 
 
