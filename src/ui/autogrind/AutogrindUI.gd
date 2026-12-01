@@ -399,8 +399,10 @@ func _build_ui() -> void:
 
 	# Main content area split: Grid (left) + Status (right)
 	# Content starts below the header, which is as tall as its own text.
+	# Reserve the footer from its measured toggle + hint height, never a scaled 104 that
+	# starves the grid at 2.0x (rows were 296px in a 256px viewport).
 	var content_y: float = 16.0 + _grew(40)
-	var content_h: float = vp_size.y - content_y - _grew(104)
+	var content_h: float = vp_size.y - content_y - _footer_reserve()
 	var grid_width = vp_size.x * 0.65
 	var status_width = vp_size.x * 0.35 - 24
 
@@ -544,15 +546,18 @@ func _build_grid_panel(panel_size: Vector2) -> Control:
 	var title = Label.new()
 	title.text = "INTERRUPT RULES (OR)"
 	title.position = Vector2(8, _grew(4))
+	title.size = Vector2(panel_size.x - 16, _title_line_h())
+	title.clip_text = true
 	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", HEADER_COLOR)
 	panel.add_child(title)
 
 	# Grid container
+	var start_h := _start_btn_h()
 	_grid_container = Control.new()
 	_grid_container.name = "Grid"
-	_grid_container.position = Vector2(8, _grew(28))
-	_grid_container.size = Vector2(panel_size.x - 16, panel_size.y - _grew(80))
+	_grid_container.position = Vector2(8, _grid_top())
+	_grid_container.size = Vector2(panel_size.x - 16, maxf(40.0, panel_size.y - _grid_top() - start_h - _grew(12)))
 	_grid_container.clip_contents = true
 	panel.add_child(_grid_container)
 
@@ -572,7 +577,7 @@ func _build_grid_panel(panel_size: Vector2) -> Control:
 	# Start/Stop button at bottom
 	_start_button = _create_start_stop_button(panel_size)
 	_start_button.name = "StartButton"
-	_start_button.position = Vector2(8, panel_size.y - _grew(44))
+	_start_button.position = Vector2(8, panel_size.y - start_h - 4.0)
 	panel.add_child(_start_button)
 
 	# Populate grid
@@ -584,7 +589,7 @@ func _build_grid_panel(panel_size: Vector2) -> Control:
 func _create_start_stop_button(panel_size: Vector2) -> Control:
 	"""Create start/stop grind button"""
 	var btn = Control.new()
-	btn.size = Vector2(panel_size.x - 16, _grew(36))
+	btn.size = Vector2(panel_size.x - 16, _start_btn_h())
 	btn.set_meta("cell_type", "start_stop")
 	btn.set_meta("row", -1)
 	btn.set_meta("index", -1)
@@ -906,11 +911,11 @@ func _refresh_grid() -> void:
 	for row_idx in range(rules.size()):
 		var rule = rules[row_idx]
 		_draw_rule_row(row_idx, rule, y_offset, row_h)
-		y_offset += row_h + _grew(ROW_SPACING)
+		y_offset += row_h + _row_spacing()
 
 		# OR connector between rows
 		if row_idx < rules.size() - 1:
-			_draw_or_connector(y_offset - _grew(ROW_SPACING) / 2.0, row_idx)
+			_draw_or_connector(y_offset - _row_spacing() / 2.0, row_idx)
 
 	# Add new rule hint [++]
 	var add_btn = _create_add_rule_button(rules.size(), row_h)
@@ -926,6 +931,50 @@ func _refresh_grid() -> void:
 ## "[+ Add Rule]" was 93px of label in an 80px box).
 func _grew(base: int) -> float:
 	return float(max(base, TextScale.scaled(base)))
+
+
+## Gap between rule rows: the OR badge and the 3px cursor ring must both fit, plus a pixel of air.
+func _row_spacing() -> float:
+	return maxf(_grew(ROW_SPACING), 3.0 + _or_badge_h() + 1.0)
+
+
+func _or_badge_h() -> float:
+	var f: Font = _label_face()
+	var line: float = 0.0 if f == null else f.get_height(TextScale.scaled(14))
+	return maxf(_grew(20), line + 4.0)
+
+
+func _or_badge_w() -> float:
+	return maxf(_grew(28), _text_width_in_tree("OR", TextScale.scaled(14)) + 8.0)
+
+
+func _hint_cell_w(text: String) -> float:
+	return maxf(CELL_WIDTH / 2.0, _text_width_in_tree(text, TextScale.scaled(14)) + 8.0)
+
+
+func _start_btn_h() -> float:
+	var f: Font = _label_face()
+	var line: float = 0.0 if f == null else f.get_height(TextScale.scaled(14))
+	return maxf(_grew(36), line + 2.0 * _grew(8))
+
+
+func _title_line_h() -> float:
+	var f: Font = _label_face()
+	var line: float = 0.0 if f == null else f.get_height(TextScale.scaled(14))
+	return maxf(_grew(20), line)
+
+
+func _grid_top() -> float:
+	return maxf(_grew(28), _grew(4) + _title_line_h() + 4.0)
+
+
+## Footer toggles plus the hint strip, measured from the face, not a scaled 104.
+func _footer_reserve() -> float:
+	var tog_px: int = TextScale.scaled(14)
+	var f: Font = UiFont.display()
+	var tog_line: float = f.get_height(tog_px) if f else float(tog_px)
+	var tog_h := maxf(_grew(28), tog_line + 2.0 * _grew(6))
+	return tog_h + 8.0 + maxf(_grew(24), tog_line + 4.0)
 
 
 ## A row is as tall as its own wrapped text: a literal CELL_HEIGHT cut 5px off every condition cell
@@ -1027,7 +1076,7 @@ func _draw_rule_row(row_idx: int, rule: Dictionary, y_offset: float, row_h: floa
 		hint.name = "R%dAddCond" % row_idx
 		hint.position = Vector2(x_offset, y_offset)
 		_grid_container.add_child(hint)
-		x_offset += CELL_WIDTH / 2 + CELL_PADDING
+		x_offset += _hint_cell_w("+AND") + CELL_PADDING
 
 	# Arrow
 	var arrow = Label.new()
@@ -1056,7 +1105,7 @@ func _draw_rule_row(row_idx: int, rule: Dictionary, y_offset: float, row_h: floa
 		hint.name = "R%dAddAct" % row_idx
 		hint.position = Vector2(x_offset, y_offset)
 		_grid_container.add_child(hint)
-		x_offset += CELL_WIDTH / 2 + CELL_PADDING
+		x_offset += _hint_cell_w("[+A]") + CELL_PADDING
 
 	# Toggle cell
 	var toggle = _create_toggle_cell(row_idx, is_enabled, row_h)
@@ -1179,7 +1228,8 @@ func _create_empty_condition_hint(row_idx: int, cond_idx: int, h: float = -1.0) 
 	if h < 0.0:
 		h = _grid_row_height()
 	var cell = Control.new()
-	cell.custom_minimum_size = Vector2(CELL_WIDTH / 2, h)
+	var hint_w: float = _hint_cell_w("+AND")
+	cell.custom_minimum_size = Vector2(hint_w, h)
 	cell.set_meta("cell_type", "empty_condition")
 	cell.set_meta("row", row_idx)
 	cell.set_meta("index", cond_idx)
@@ -1187,20 +1237,20 @@ func _create_empty_condition_hint(row_idx: int, cond_idx: int, h: float = -1.0) 
 	var bg = ColorRect.new()
 	bg.color = CONDITION_COLOR.darkened(0.5)
 	bg.modulate.a = 0.4
-	bg.size = Vector2(CELL_WIDTH / 2, h)
+	bg.size = Vector2(hint_w, h)
 	cell.add_child(bg)
 
 	var label = Label.new()
 	label.text = "+AND"
 	label.position = Vector2(4, _grew(8))
-	label.size = Vector2(CELL_WIDTH / 2 - 8, h - _grew(16))
+	label.size = Vector2(hint_w - 8, h - _grew(16))
 	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", DISABLED_COLOR)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cell.add_child(label)
 
 	# Mouse: click to add condition, hover to highlight
-	MenuMouseHelper.make_clickable(cell, cond_idx, CELL_WIDTH / 2, h,
+	MenuMouseHelper.make_clickable(cell, cond_idx, hint_w, h,
 		func() -> void: _on_grid_cell_clicked(cell),
 		func() -> void: _on_grid_cell_hover(cell))
 
@@ -1212,7 +1262,8 @@ func _create_empty_action_hint(row_idx: int, act_idx: int, h: float = -1.0) -> C
 	if h < 0.0:
 		h = _grid_row_height()
 	var cell = Control.new()
-	cell.custom_minimum_size = Vector2(CELL_WIDTH / 2, h)
+	var hint_w: float = _hint_cell_w("[+A]")
+	cell.custom_minimum_size = Vector2(hint_w, h)
 	cell.set_meta("cell_type", "empty_action")
 	cell.set_meta("row", row_idx)
 	cell.set_meta("index", act_idx)
@@ -1220,20 +1271,20 @@ func _create_empty_action_hint(row_idx: int, act_idx: int, h: float = -1.0) -> C
 	var bg = ColorRect.new()
 	bg.color = ACTION_COLOR.darkened(0.5)
 	bg.modulate.a = 0.4
-	bg.size = Vector2(CELL_WIDTH / 2, h)
+	bg.size = Vector2(hint_w, h)
 	cell.add_child(bg)
 
 	var label = Label.new()
 	label.text = "[+A]"
 	label.position = Vector2(4, _grew(8))
-	label.size = Vector2(CELL_WIDTH / 2 - 8, h - _grew(16))
+	label.size = Vector2(hint_w - 8, h - _grew(16))
 	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", DISABLED_COLOR)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cell.add_child(label)
 
 	# Mouse: click to add action, hover to highlight
-	MenuMouseHelper.make_clickable(cell, act_idx, CELL_WIDTH / 2, h,
+	MenuMouseHelper.make_clickable(cell, act_idx, hint_w, h,
 		func() -> void: _on_grid_cell_clicked(cell),
 		func() -> void: _on_grid_cell_hover(cell))
 
@@ -1361,17 +1412,18 @@ func _draw_or_connector(y_pos: float, row_idx: int = 0) -> void:
 	var bg = ColorRect.new()
 	bg.name = "R%dOr" % row_idx
 	bg.color = Color(0.5, 0.3, 0.1, 0.6)
-	bg.position = Vector2(4, y_pos - _grew(10))
-	bg.size = Vector2(_grew(28), _grew(20))
-	## The badge clips its label: the face's line box is taller than the badge, and nothing may draw past it.
+	bg.size = Vector2(_or_badge_w(), _or_badge_h())
+	# Centered in the row gap, never lifted into the previous row's cursor ring.
+	bg.position = Vector2(4, y_pos - bg.size.y / 2.0)
 	bg.clip_contents = true
 	_grid_container.add_child(bg)
 
 	var label = Label.new()
 	label.name = "R%dOrText" % row_idx
 	label.text = "OR"
-	## Authored seat, lifted only when the face's line would hang past the badge into the next row (1.25x).
-	label.position = Vector2(8, minf(y_pos - _grew(8), y_pos + _grew(10) - line_h)) - bg.position
+	var text_w: float = _text_width_in_tree("OR", px)
+	label.position = Vector2(maxf(2.0, (bg.size.x - text_w) / 2.0), maxf(0.0, (bg.size.y - line_h) / 2.0))
+	label.size = Vector2(maxf(text_w, bg.size.x - 4.0), line_h)
 	label.add_theme_font_size_override("font_size", px)
 	label.add_theme_color_override("font_color", Color.ORANGE)
 	bg.add_child(label)
@@ -1399,7 +1451,7 @@ func _scroll_cursor_into_view() -> bool:
 	if _grid_container == null or _grid_container.size.y <= 0.0 or _scrolling:
 		return false
 	var row_h := _grid_row_height()
-	var step := row_h + _grew(ROW_SPACING)
+	var step := row_h + _row_spacing()
 	var top := float(cursor_row) * step
 	var view := _grid_container.size.y
 	var want := _grid_scroll

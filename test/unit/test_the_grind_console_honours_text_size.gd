@@ -157,6 +157,19 @@ func _fonts_grow(modal: bool) -> void:
 ## while drawing ONE line and three. `get_line_count() * get_line_height()` is the height a player
 ## sees, and for single-line non-wrapping text the two agree (@cowir-story measured size.y ==
 ## get_height there), so one expression covers both populations.
+func _visible_rect(l: Label) -> Rect2:
+	var shown: Rect2 = _rect(l)
+	var n: Node = l.get_parent()
+	while n is Control:
+		var c := n as Control
+		if c.clip_contents:
+			shown = shown.intersection(Rect2(c.global_position, c.size))
+			if shown.size.x <= 0.0 or shown.size.y <= 0.0:
+				return Rect2()
+		n = n.get_parent()
+	return shown
+
+
 func _rect(l: Label) -> Rect2:
 	return Rect2(l.global_position, Vector2(l.size.x, float(l.get_line_count() * l.get_line_height())))
 
@@ -260,9 +273,12 @@ func _check_fit_at(scale: float, modal: bool) -> void:
 	var screen := (ui as Control).get_viewport().get_visible_rect()
 	assert_gt(screen.size.x, 0.0, "FLOOR: the viewport must have a size for the screen bound to mean anything")
 	for l in all:
-		assert_true(screen.grow(0.5).encloses(_rect(l)),
+		var shown: Rect2 = _visible_rect(l)
+		if shown.size.x <= 0.0 or shown.size.y <= 0.0:
+			continue
+		assert_true(screen.grow(0.5).encloses(shown),
 			"at %sx Text Size, '%s' %s is drawn outside the %s console" % [
-				scale, _short(l), str(_rect(l)), str(screen.size)])
+				scale, _short(l), str(shown), str(screen.size)])
 
 
 ## ⛔ THE OTHER HALF OF A CLIPPED CONTAINER: clipping stops the overdraw and hides the row instead,

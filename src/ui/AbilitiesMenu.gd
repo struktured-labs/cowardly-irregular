@@ -174,6 +174,13 @@ func _s(v: float) -> float:
 	return v * _k
 
 
+## The pixel line at this menu's 14px body, never shorter than the authored 16px pitch.
+func _detail_line_h() -> float:
+	var f: Font = UiFont.display()
+	var px: int = TextScale.scaled(14)
+	return maxf(_s(16), f.get_height(px) if f else float(px))
+
+
 ## ZOOM (struktured 2026-11-07, v2 per cowir-main 23219): one button turns the highlighted entry into a reading view
 ## under the tabs: its name and icon, the description at the LARGEST size that fills its box (never below
 ## AbilityZoom.MIN_FACTOR x the unzoomed text, unless the text is too long to fit even then), and the entry's mechanics as
@@ -903,10 +910,11 @@ func _create_passive_details_panel(panel_size: Vector2) -> Control:
 	var passive = _passives_list[selected_index]
 	var data = passive["data"]
 
+	var lh: float = _detail_line_h()
 	# Passive name
 	var name_label = Label.new()
 	name_label.text = data.get("name", str(passive["id"]).replace("_", " ").capitalize())
-	name_label.position = Vector2(12, 28) * _k
+	name_label.position = Vector2(12, title.position.y + lh + 4.0)
 	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", PASSIVE_EQUIPPED if passive["equipped"] else TEXT_COLOR)
 	panel.add_child(name_label)
@@ -919,7 +927,7 @@ func _create_passive_details_panel(panel_size: Vector2) -> Control:
 		status_label.text = "Available"
 	else:
 		status_label.text = "Not learned"
-	status_label.position = Vector2(12, 48) * _k
+	status_label.position = Vector2(12, name_label.position.y + lh)
 	status_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	status_label.add_theme_color_override("font_color", PASSIVE_EQUIPPED if passive["equipped"] else DISABLED_COLOR)
 	panel.add_child(status_label)
@@ -929,7 +937,7 @@ func _create_passive_details_panel(panel_size: Vector2) -> Control:
 	var cat_idx = data.get("category", 0)
 	var category_label = Label.new()
 	category_label.text = "Category: %s" % (category_names[cat_idx] if cat_idx < category_names.size() else "Unknown")
-	category_label.position = Vector2(12, 64) * _k
+	category_label.position = Vector2(12, status_label.position.y + lh)
 	category_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	category_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(category_label)
@@ -939,7 +947,7 @@ func _create_passive_details_panel(panel_size: Vector2) -> Control:
 	desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD   # before text, as the ability description above
 	desc_label.name = "Description"
 	desc_label.text = data.get("description", "No description available")
-	desc_label.position = Vector2(12, 88) * _k
+	desc_label.position = Vector2(12, category_label.position.y + lh + 4.0)
 	desc_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	desc_label.add_theme_color_override("font_color", TEXT_COLOR)
 	var pdesc_w: float = panel_size.x - _s(24)
@@ -947,7 +955,7 @@ func _create_passive_details_panel(panel_size: Vector2) -> Control:
 	panel.add_child(desc_label)
 
 	# Stat mods breakdown, below the description however far it wrapped
-	var y_offset = maxf(150.0, desc_label.position.y + desc_label.size.y + _s(2))
+	var y_offset = desc_label.position.y + desc_label.size.y + 4.0
 	if data.has("stat_mods"):
 		var mods_title = Label.new()
 		mods_title.text = "Effects:"
@@ -955,7 +963,7 @@ func _create_passive_details_panel(panel_size: Vector2) -> Control:
 		mods_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		mods_title.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(mods_title)
-		y_offset += _s(16)
+		y_offset += lh
 
 		for mod_name in data["stat_mods"]:
 			var mod_value = data["stat_mods"][mod_name]
@@ -975,7 +983,7 @@ func _create_passive_details_panel(panel_size: Vector2) -> Control:
 			mod_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			mod_label.add_theme_color_override("font_color", SUPPORT_COLOR if mod_value > 1.0 or (not mod_name.ends_with("_multiplier") and mod_value > 0) else PHYSICAL_COLOR)
 			panel.add_child(mod_label)
-			y_offset += _s(14)
+			y_offset += lh
 
 	return panel
 

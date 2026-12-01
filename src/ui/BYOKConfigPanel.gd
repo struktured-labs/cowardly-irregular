@@ -254,7 +254,11 @@ func _build_ui() -> void:
 	## reserving what the longest message WANTS is what put it over Test Connection at 2.0x.
 	var btn_top: float = panel_y + panel_h - _buttons_h() - 20.0
 	var want: float = maxf(_text_h(LONGEST_STATUS, form_w, status_px), float(status_px) * 3.0)
-	_status_label.size = Vector2(form_w, maxf(float(status_px) + LINE_PAD, minf(want, btn_top - (row_y + 12.0) - ROW_GAP)))
+	var status_top: float = row_y + 12.0
+	var room: float = btn_top - status_top - ROW_GAP
+	# Never let the box reach past the panel itself (2.0x ended 2px past the frame).
+	room = minf(room, panel_y + panel_h - status_top)
+	_status_label.size = Vector2(form_w, maxf(float(status_px) + LINE_PAD, minf(want, maxf(0.0, room))))
 	_status_label.text = _fit_status(idle_text)
 	_status_label.tooltip_text = idle_text
 	add_child(_status_label)
