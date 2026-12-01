@@ -40,6 +40,8 @@ func open(entries: Array, style: Dictionary, view_size: Vector2, title: String, 
 				_selected = i
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	## Over the grid cursor and the legend, which draw above ordinary siblings.
+	z_index = 100
 	_build()
 
 
@@ -130,18 +132,39 @@ func _k() -> float:
 
 func _label(text: String, pos: Vector2, w: float, px: int, color: Color, wrap: bool = false) -> Label:
 	var l := Label.new()
-	l.text = text
+	var fs := TextScale.scaled(px)
 	l.position = pos
 	l.size = Vector2(w, 0)
-	l.add_theme_font_size_override("font_size", TextScale.scaled(px))
+	l.add_theme_font_size_override("font_size", fs)
 	l.add_theme_color_override("font_color", color)
-	if wrap:
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	else:
-		l.clip_text = true
+	## Wrapped by hand: Label autowrap in this face ran past its width, and a card line must stay in the panel.
+	l.text = text
+	l.clip_text = not wrap
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(l)
+	## Measured IN the tree: out of it a Label reads another face (the pixel face draws 2x wider).
+	if wrap:
+		l.text = _wrapped(l, text, w, fs)
 	return l
+
+
+## Greedy word wrap to `w` pixels in the label own font; paragraph breaks in `text` are kept.
+func _wrapped(l: Label, text: String, w: float, fs: int) -> String:
+	var font: Font = UiFont.of(l)
+	if font == null:
+		return text
+	var out: Array[String] = []
+	for para in text.split("\n"):
+		var line := ""
+		for word in para.split(" "):
+			var trial := word if line == "" else line + " " + word
+			if line != "" and font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
+				out.append(line)
+				line = word
+			else:
+				line = trial
+		out.append(line)
+	return "\n".join(out)
 
 
 func _rect(pos: Vector2, sz: Vector2, color: Color) -> ColorRect:
@@ -223,7 +246,7 @@ func _build() -> void:
 		y += step
 	if _entries.size() > visible_rows:
 		_label("%d-%d of %d" % [_first_row + 1, mini(_entries.size(), _first_row + visible_rows), _entries.size()],
-			Vector2(list_x, y + 2), list_w, 12, LOCKED_COLOR)
+			Vector2(list_x, y + 2), list_w, 14, LOCKED_COLOR)
 
 	## Right: the selected card.
 	var dx := list_x + list_w + 18.0
@@ -237,20 +260,20 @@ func _build() -> void:
 		if is_earned2:
 			var nl := _label(str(e.get("name", "")), Vector2(dx, dy), dw, 20, rcol)
 			dy += 30.0 * k
-			_label(rarity.capitalize(), Vector2(dx, dy), dw, 12, LOCKED_COLOR)
+			_label(rarity.capitalize(), Vector2(dx, dy), dw, 14, LOCKED_COLOR)
 			dy += 22.0 * k
 			var fl := _label("\"%s\"" % str(e.get("flavour", "")), Vector2(dx, dy), dw, 14, Color(0.65, 0.78, 0.65), true)
 			dy += fl.get_minimum_size().y + 10.0 * k
 			var ln := _label("Earned by: %s" % str(e.get("line", "")), Vector2(dx, dy), dw, 14, text_col, true)
 			dy += ln.get_minimum_size().y + 10.0 * k
-			_label("What it does", Vector2(dx, dy), dw, 12, LOCKED_COLOR)
+			_label("What it does", Vector2(dx, dy), dw, 14, LOCKED_COLOR)
 			dy += 20.0 * k
 			var rt := _label(str(e.get("rule_text", "")), Vector2(dx, dy), dw, 14, hi_text, true)
 			dy += rt.get_minimum_size().y + 8.0 * k
 		else:
 			_label("? ? ?", Vector2(dx, dy), dw, 20, LOCKED_COLOR)
 			dy += 30.0 * k
-			_label("Locked", Vector2(dx, dy), dw, 12, LOCKED_COLOR)
+			_label("Locked", Vector2(dx, dy), dw, 14, LOCKED_COLOR)
 			dy += 22.0 * k
 			var hint := _label("Earn it by playing by hand: %s" % str(e.get("line", "")), Vector2(dx, dy), dw, 14, text_col, true)
 			dy += hint.get_minimum_size().y + 10.0 * k
@@ -261,7 +284,7 @@ func _build() -> void:
 			for p in th:
 				_rect(Vector2(dx + p * (pip + 4), dy), Vector2(pip, pip), OK_COLOR if p < pr else Color(1, 1, 1, 0.15))
 			dy += pip + 6.0 * k
-			_label("%d of %d" % [pr, th], Vector2(dx, dy), dw, 12, LOCKED_COLOR)
+			_label("%d of %d" % [pr, th], Vector2(dx, dy), dw, 14, LOCKED_COLOR)
 
 		## The Install button.
 		var btn := Button.new()
@@ -290,7 +313,7 @@ func _build() -> void:
 			ml.position.y = btn.position.y - ml.get_minimum_size().y - 6.0 * k
 	_label("\u2191\u2193:Select   %s:Install   %s:Close   Click a card or Install" % [
 		InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")],
-		origin + Vector2(14, ph - 26.0 * k), pw - 28, 12, text_col.darkened(0.2))
+		origin + Vector2(14, ph - 26.0 * k), pw - 28, 14, text_col.darkened(0.2))
 
 
 func _on_row_gui_input(event: InputEvent, i: int) -> void:
