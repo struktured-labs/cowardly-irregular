@@ -8386,6 +8386,73 @@
       "path": "res://assets/sprites/interiors/harmonia/forge_flames_shop_blacksmith.png",
       "tier": "T1",
       "source": "forge_flames: 256x64 strip of four 64x64 frames laid over forge_shop_blacksmith.png at the same centre; tongues of fire off the coal bed, clipped to the body's arched mouth (0 pixels outside it) -- placed by tools/gen_shop_blacksmith_furniture.py (no image model; --check compares the PNG to the generator), ember tones from the body's own coal bed; cowir-main 24590; T1, artist veto applies."
+    },
+    "brazier_cold": {
+      "path": "res://assets/sprites/props/fire_cave/brazier_cold.png",
+      "tier": "T1",
+      "source": "32x32 iron bowl on a tripod with grey ash, bottom-centred in its cell (replaces _bowl_texture, cold). Drawn by tools/gen_fire_cave_props.py ($0, deterministic) for the Fire cave rebuild (struktured via cowir-main 29782), replacing DungeonFire.gd's procedural placeholder named here; that stays as the fallback. Artist ramps plus TileGenerator's LAVA palette. T1, awaiting artist review."
+    },
+    "brazier_lit": {
+      "path": "res://assets/sprites/props/fire_cave/brazier_lit.png",
+      "tier": "T1",
+      "source": "32x32 the same bowl heaped with glowing coals; brazier_flame stands on its rim (row 12) (replaces _bowl_texture, lit). Drawn by tools/gen_fire_cave_props.py ($0, deterministic) for the Fire cave rebuild (struktured via cowir-main 29782), replacing DungeonFire.gd's procedural placeholder named here; that stays as the fallback. Artist ramps plus TileGenerator's LAVA palette. T1, awaiting artist review."
+    },
+    "brazier_flame": {
+      "path": "res://assets/sprites/props/fire_cave/brazier_flame.png",
+      "tier": "T1",
+      "frames": 8,
+      "source": "8 x 20x24 looping flame, base on the bottom row, to stand on brazier_lit's coals (replaces _flame_texture on a brazier). Drawn by tools/gen_fire_cave_props.py ($0, deterministic) for the Fire cave rebuild (struktured via cowir-main 29782), replacing DungeonFire.gd's procedural placeholder named here; that stays as the fallback. Artist ramps plus TileGenerator's LAVA palette. T1, awaiting artist review."
+    },
+    "carried_flame": {
+      "path": "res://assets/sprites/props/fire_cave/carried_flame.png",
+      "tier": "T1",
+      "frames": 8,
+      "source": "8 x 12x16 looping flame the player holds overhead while carrying fire (replaces _flame_texture on CarriedFlame). Drawn by tools/gen_fire_cave_props.py ($0, deterministic) for the Fire cave rebuild (struktured via cowir-main 29782), replacing DungeonFire.gd's procedural placeholder named here; that stays as the fallback. Artist ramps plus TileGenerator's LAVA palette. T1, awaiting artist review."
+    },
+    "lava_crust": {
+      "path": "res://assets/sprites/props/fire_cave/lava_crust.png",
+      "tier": "T1",
+      "source": "32x32 opaque, wrapping tile of cooled lava: basalt plates with thin dull-red seams and a few hot points (replaces the 55% ember ColorRect over a crusted cell). Drawn by tools/gen_fire_cave_props.py ($0, deterministic) for the Fire cave rebuild (struktured via cowir-main 29782), replacing DungeonFire.gd's procedural placeholder named here; that stays as the fallback. Artist ramps plus TileGenerator's LAVA palette. T1, awaiting artist review."
+    },
+    "small_key": {
+      "path": "res://assets/sprites/props/dungeon/small_key.png",
+      "tier": "T1",
+      "source": "16x26 brass key, the same canvas as _key_texture (replaces it for the 'key' pickup). Drawn by tools/gen_dungeon_keys.py ($0, deterministic) to replace DungeonMechanics.gd's procedural placeholder named here, which stays as the fallback. T1, awaiting artist review."
+    },
+    "big_key": {
+      "path": "res://assets/sprites/props/dungeon/big_key.png",
+      "tier": "T1",
+      "source": "24x34 heavy gold key with a horned bow around a red jewel and a three-tooth bit; its own drawing, so draw it at scale 1 with no tint (replaces _key_texture scaled 1.5 and tinted for 'big_key'). Drawn by tools/gen_dungeon_keys.py ($0, deterministic) to replace DungeonMechanics.gd's procedural placeholder named here, which stays as the fallback. T1, awaiting artist review."
+    },
+    "locked_door": {
+      "path": "res://assets/sprites/props/dungeon/locked_door.png",
+      "tier": "T1",
+      "source": "32x32 bound plank door with a brass lock plate (replaces the 30x30 _door_texture for the 'key' lock). Drawn by tools/gen_dungeon_keys.py ($0, deterministic) to replace DungeonMechanics.gd's procedural placeholder named here, which stays as the fallback. T1, awaiting artist review."
+    },
+    "great_door": {
+      "path": "res://assets/sprites/props/dungeon/great_door.png",
+      "tier": "T1",
+      "source": "32x32 dark iron double door in a gold frame, its lock a gold boss holding the Big Key's red jewel; draw with no tint (replaces _door_texture tinted for the 'big_key' lock). Drawn by tools/gen_dungeon_keys.py ($0, deterministic) to replace DungeonMechanics.gd's procedural placeholder named here, which stays as the fallback. T1, awaiting artist review."
+    },
+    "timed_plate": {
+      "path": "res://assets/sprites/props/dungeon/timed_plate.png",
+      "tier": "T1",
+      "source": "26x26 bevelled stone plate with a lit hourglass, the same canvas as DungeonMechanics._timed_plate_texture. Drawn by tools/gen_dungeon_keys.py ($0, deterministic) to replace the procedural placeholder named here, which stays as the fallback. T1, awaiting artist review."
+    },
+    "barrier": {
+      "path": "res://assets/sprites/props/dungeon/barrier.png",
+      "tier": "T1",
+      "source": "32x32 iron portcullis filling its cell, its points glowing; replaces DungeonMechanics._barrier_texture (the timed gate and the block gate). Drawn by tools/gen_dungeon_keys.py ($0, deterministic) to replace the procedural placeholder named here, which stays as the fallback. T1, awaiting artist review."
+    },
+    "lever_off": {
+      "path": "res://assets/sprites/props/dungeon/lever_off.png",
+      "tier": "T1",
+      "source": "28x28 lever on a stone base, arm leaning left, red knob; replaces DungeonPuzzleLayer._lever_texture(false). Drawn by tools/gen_dungeon_keys.py ($0, deterministic) to replace the procedural placeholder named here, which stays as the fallback. T1, awaiting artist review."
+    },
+    "lever_on": {
+      "path": "res://assets/sprites/props/dungeon/lever_on.png",
+      "tier": "T1",
+      "source": "28x28 the same lever thrown: arm leaning right, green knob (position AND colour change); replaces _lever_texture(true). Drawn by tools/gen_dungeon_keys.py ($0, deterministic) to replace the procedural placeholder named here, which stays as the fallback. T1, awaiting artist review."
     }
   },
   "summon_art": {
