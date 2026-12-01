@@ -259,17 +259,18 @@ func show_win98_command_menu(combatant: Combatant) -> void:
 		if combatant.last_attack_selection != "":
 			submenu_memory["attack_menu"] = combatant.last_attack_selection
 		if combatant.last_ability_selection != "":
-			# Validate the remembered ability is available to this character
-			var remembered_ability_id = combatant.last_ability_selection.replace("ability_menu_", "")
-			if JobSystem.can_use_ability(combatant, remembered_ability_id):
-				submenu_memory["ability_menu"] = combatant.last_ability_selection
-			else:
+			var ability_mem: Dictionary = _ability_submenu_memory(combatant)
+			if ability_mem.is_empty():
 				## ⛔ SKIP IT THIS TURN, DO NOT ERASE IT. `can_use_ability` refuses for TRANSIENT
 				## reasons too -- `has_status("silence")` at JobSystem:761 and the MP cost at :766 --
 				## so clearing here made a two-turn silence forget the player's position FOREVER.
 				## A stale key is harmless: it is only ever applied when this same check passes, so
 				## an ability genuinely lost to a job change is skipped every turn and never used.
+				var remembered_ability_id = combatant.last_ability_selection.replace("ability_menu_", "")
 				print("[CMD MEM] Skipping invalid ability memory '%s' for %s" % [remembered_ability_id, combatant.combatant_name])
+			else:
+				for k in ability_mem:
+					submenu_memory[k] = ability_mem[k]
 		if combatant.last_item_selection != "":
 			submenu_memory["item_menu"] = combatant.last_item_selection
 		print("[CMD MEM] Submenu memory: %s" % str(submenu_memory))
@@ -403,25 +404,17 @@ func build_command_menu_items_with_targets(combatant: Combatant) -> Array:
 	if not free_move_item.is_empty():
 		items.append(free_move_item)
 
-	# Abilities -> submenu, each ability has enemy targets if offensive. Enumerated from the
-	# ONE list (kit + level + learned + purchased + SECONDARY job kit — struktured 2026-09-06).
-	var abilities: Array = combatant.get_known_abilities() if combatant.has_method("get_known_abilities") else []
-	if abilities.size() > 0:
-		var ability_items = []
-		for ability_id in abilities:
-			var ability_item = _build_ability_menu_item(ability_id, combatant, alive_enemies, canvas_transform)
-			if not ability_item.is_empty():
-				# Icons on the Ability SUBMENU only: an icon on a top-level quick slot would grow every command row to 32px.
-				ability_item["icon_id"] = ability_id
-				ability_item["icon_kind"] = "ability"
-				ability_items.append(ability_item)
-
-		if ability_items.size() > 0:
-			items.append({
-				"id": "ability_menu",
-				"label": "Ability",
-				"submenu": ability_items
-			})
+	# Abilities -> submenu. Folders come from Combatant.get_ability_folders(), which
+	# partitions get_known_abilities() by equipped job: the primary kit stays on this
+	# list, and every later job is a folder row. A custom loadout can place any known
+	# ability in any folder. (struktured 2026-11-30, job folders inside Ability.)
+	var ability_items: Array = _build_ability_folder_items(combatant, alive_enemies, canvas_transform)
+	if ability_items.size() > 0:
+		items.append({
+			"id": "ability_menu",
+			"label": "Ability",
+			"submenu": ability_items
+		})
 
 	# Items submenu
 	## The party's one bag, including the bench a spotlight duel is holding off the field.
@@ -711,6 +704,93 @@ func _ability_deals_damage(ability: Dictionary) -> bool:
 ## line, so setting one here when MP is the cause would replace the number the player needs.
 ## One place rather than six return sites, and it ASKS the authority, so a later gate added to
 ## can_use_ability makes the row unavailable instead of silently costing a turn.
+func _build_ability_folder_items(combatant: Combatant, alive_enemies: Array[Combatant], canvas_transform: Transform2D) -> Array:
+	"""Build the Ability submenu from job folders.
+
+	Inline folders (the primary job, by default) flatten onto the list.
+	Named folders become a row that opens a submenu. Falls back to a flat
+	get_known_abilities() list if folders are unavailable.
+	"""
+	var ability_items: Array = []
+	var folders: Array = combatant.get_ability_folders() if combatant.has_method("get_ability_folders") else []
+	if folders.is_empty() and combatant.has_method("get_known_abilities"):
+		for ability_id in combatant.get_known_abilities():
+			var flat_item: Dictionary = _ability_item_with_icon(str(ability_id), combatant, alive_enemies, canvas_transform)
+			if not flat_item.is_empty():
+				ability_items.append(flat_item)
+		return ability_items
+	for folder in folders:
+		if not (folder is Dictionary):
+			continue
+		var folder_rows: Array = []
+		for ability_id in folder.get("ability_ids", []):
+			var ability_item: Dictionary = _ability_item_with_icon(str(ability_id), combatant, alive_enemies, canvas_transform)
+			if not ability_item.is_empty():
+				folder_rows.append(ability_item)
+		if folder_rows.is_empty():
+			continue
+		if bool(folder.get("inline", false)):
+			ability_items.append_array(folder_rows)
+		else:
+			var folder_name := str(folder.get("name", "Job"))
+			var folder_id := str(folder.get("id", folder_name.to_lower().replace(" ", "_")))
+			ability_items.append({
+				"id": "ability_folder_" + folder_id,
+				"label": folder_name,
+				"tooltip": "%s abilities" % folder_name,
+				"submenu": folder_rows
+			})
+	return ability_items
+
+
+func _ability_item_with_icon(ability_id: String, combatant: Combatant, alive_enemies: Array[Combatant], canvas_transform: Transform2D) -> Dictionary:
+	var ability_item: Dictionary = _build_ability_menu_item(ability_id, combatant, alive_enemies, canvas_transform)
+	if ability_item.is_empty():
+		return {}
+	# Icons on the Ability SUBMENU only: an icon on a top-level quick slot would grow every command row to 32px.
+	ability_item["icon_id"] = ability_id
+	ability_item["icon_kind"] = "ability"
+	return ability_item
+
+
+func _ability_submenu_memory(combatant: Combatant) -> Dictionary:
+	"""Command memory for the Ability list, including a nested job folder.
+
+	Empty means the remembered ability is not usable this turn (do not erase it).
+	A secondary-job ability remembers the folder row AND the ability inside it.
+	"""
+	var memory: Dictionary = {}
+	if combatant.last_ability_selection.is_empty():
+		return memory
+	var remembered_ability_id: String = combatant.last_ability_selection.replace("ability_menu_", "")
+	if not JobSystem.can_use_ability(combatant, remembered_ability_id):
+		return memory
+	memory["ability_menu"] = combatant.last_ability_selection
+	if not combatant.has_method("get_ability_folders"):
+		return memory
+	for folder in combatant.get_ability_folders():
+		if not (folder is Dictionary):
+			continue
+		if bool(folder.get("inline", false)):
+			continue
+		var ids: Variant = folder.get("ability_ids", [])
+		if not (ids is Array):
+			continue
+		var found := false
+		for id in ids:
+			if str(id) == remembered_ability_id:
+				found = true
+				break
+		if not found:
+			continue
+		var folder_name := str(folder.get("name", "Job"))
+		var folder_row_id := "ability_folder_" + str(folder.get("id", folder_name.to_lower().replace(" ", "_")))
+		memory["ability_menu"] = folder_row_id
+		memory[folder_row_id] = combatant.last_ability_selection
+		break
+	return memory
+
+
 func _build_ability_menu_item(ability_id: String, combatant: Combatant, alive_enemies: Array[Combatant], canvas_transform: Transform2D) -> Dictionary:
 	var item: Dictionary = _build_ability_row(ability_id, combatant, alive_enemies, canvas_transform)
 	if item.is_empty() or combatant == null or not is_instance_valid(combatant):

@@ -264,6 +264,13 @@ var learned_passives: Array[String] = []  # All unlocked passives
 var learned_abilities: Array[String] = []
 var purchased_abilities: Array[String] = []  # shop-bought (item 18) — protected from the dev-toggle strip
 
+## Battle Ability folders: each is {id, name, ability_ids, inline}.
+## Empty ability_folders means "build the default from equipped jobs":
+## the primary job (inline=true) stays on the Ability list; every other
+## equipped job becomes a folder row inside Ability. A late-game loadout
+## can place any known ability in any folder by writing this array.
+var ability_folders: Array = []
+
 ## Equipment system
 var equipped_weapon: String = ""  # Weapon ID
 var equipped_armor: String = ""   # Armor ID
@@ -1541,6 +1548,7 @@ func to_dict() -> Dictionary:
 		"is_alive": is_alive,
 		"learned_abilities": learned_abilities.duplicate(),
 		"purchased_abilities": purchased_abilities.duplicate(),
+		"ability_folders": ability_folders.duplicate(true),
 		"job_profiles": job_profiles.duplicate(true),
 		"secondary_job_id": secondary_job_id,
 		"equipped_weapon": equipped_weapon,
@@ -1717,6 +1725,8 @@ func from_dict(data: Dictionary) -> void:
 		purchased_abilities.clear()
 		for ability_id in data["purchased_abilities"]:
 			purchased_abilities.append(str(ability_id))
+	if data.has("ability_folders") and data["ability_folders"] is Array:
+		ability_folders = data["ability_folders"].duplicate(true)
 	if data.has("job_profiles"):
 		job_profiles = data["job_profiles"].duplicate(true)
 	# Equipment + secondary job + inventory/passives (all expanded
@@ -1936,6 +1946,155 @@ func get_known_abilities() -> Array[String]:
 	if secondary_job is Dictionary:
 		for id in (secondary_job as Dictionary).get("abilities", []):
 			add.call(str(id))
+	return out
+
+
+func get_equipped_job_slots() -> Array:
+	"""Primary, then secondary, then any later job slots. Each slot is
+	{id, name, ability_ids}. A third job later is one more entry here."""
+	var slots: Array = []
+	if job is Dictionary:
+		slots.append(_job_slot_from_dict(job as Dictionary, true))
+	if secondary_job is Dictionary:
+		slots.append(_job_slot_from_dict(secondary_job as Dictionary, false))
+	return slots
+
+
+func _job_slot_from_dict(job_dict: Dictionary, include_level_unlocks: bool) -> Dictionary:
+	var jid := str(job_dict.get("id", ""))
+	var ids: Array[String] = []
+	var seen: Dictionary = {}
+	var add := func(id: String) -> void:
+		if id != "" and not seen.has(id):
+			seen[id] = true
+			ids.append(id)
+	for id in job_dict.get("abilities", []):
+		add.call(str(id))
+	if include_level_unlocks:
+		var unlocks: Variant = job_dict.get("abilities_at_level", {})
+		if unlocks is Dictionary:
+			for level_key in (unlocks as Dictionary).keys():
+				if int(level_key) <= job_level and (unlocks as Dictionary)[level_key] is Array:
+					for id in (unlocks as Dictionary)[level_key]:
+						add.call(str(id))
+	var shown: String = job_display_name_for_id(jid) if jid != "" else str(job_dict.get("name", "Job"))
+	if shown == "":
+		shown = "Job"
+	return {
+		"id": jid,
+		"name": shown,
+		"ability_ids": ids,
+	}
+
+
+func build_default_ability_folders() -> Array:
+	"""Partition get_known_abilities() into one folder per equipped job.
+	The first (primary) folder is inline — its abilities stay on the Ability
+	list. Every later job becomes a named folder row inside that list."""
+	var known: Array[String] = get_known_abilities()
+	var assigned: Dictionary = {}
+	var folders: Array = []
+	var slots: Array = get_equipped_job_slots()
+	for i in slots.size():
+		var slot: Dictionary = slots[i]
+		var ids: Array[String] = []
+		for id in slot.get("ability_ids", []):
+			var aid := str(id)
+			if known.has(aid) and not assigned.has(aid):
+				assigned[aid] = true
+				ids.append(aid)
+		var slot_id := str(slot.get("id", ""))
+		if slot_id == "":
+			slot_id = "job_%d" % i
+		folders.append({
+			"id": slot_id,
+			"name": str(slot.get("name", slot_id)),
+			"ability_ids": ids,
+			"inline": i == 0,
+		})
+	# Learned / purchased / anything else not in an equipped job kit stays on the main list.
+	var leftovers: Array[String] = []
+	for id in known:
+		if not assigned.has(id):
+			leftovers.append(id)
+	if leftovers.size() > 0:
+		if folders.is_empty():
+			folders.append({
+				"id": "ability",
+				"name": "Ability",
+				"ability_ids": leftovers,
+				"inline": true,
+			})
+		else:
+			var target := 0
+			for i in folders.size():
+				if bool(folders[i].get("inline", false)):
+					target = i
+					break
+			var merged: Array[String] = []
+			for id in folders[target]["ability_ids"]:
+				merged.append(str(id))
+			merged.append_array(leftovers)
+			folders[target]["ability_ids"] = merged
+	# Drop empty non-inline folders (e.g. a secondary whose whole kit already sat on the primary).
+	var out: Array = []
+	for folder in folders:
+		var ids: Variant = folder.get("ability_ids", [])
+		if ids is Array and (ids as Array).size() > 0:
+			out.append(folder)
+	return out
+
+
+func get_ability_folders() -> Array:
+	"""Custom loadout if set, otherwise the default job folders."""
+	if ability_folders is Array and not (ability_folders as Array).is_empty():
+		var custom: Array = _normalize_ability_folders(ability_folders)
+		if not custom.is_empty():
+			return custom
+	return build_default_ability_folders()
+
+
+func set_ability_folders(folders: Array) -> void:
+	"""Install a custom loadout (empty array restores the job default)."""
+	ability_folders = folders.duplicate(true) if not folders.is_empty() else []
+
+
+func _normalize_ability_folders(raw: Array) -> Array:
+	var out: Array = []
+	var seen: Dictionary = {}
+	var used_ids: Dictionary = {}
+	for entry in raw:
+		if not (entry is Dictionary):
+			continue
+		var folder_name := str(entry.get("name", "")).strip_edges()
+		var folder_id := str(entry.get("id", "")).strip_edges()
+		if folder_id == "":
+			folder_id = folder_name.to_lower().replace(" ", "_")
+		if folder_id == "":
+			folder_id = "folder_%d" % out.size()
+		if used_ids.has(folder_id):
+			folder_id = "%s_%d" % [folder_id, out.size()]
+		used_ids[folder_id] = true
+		var ids: Array[String] = []
+		var raw_ids: Variant = entry.get("ability_ids", [])
+		if raw_ids is Array:
+			for a in raw_ids:
+				var aid := str(a)
+				if aid == "" or seen.has(aid):
+					continue
+				if not knows_ability(aid):
+					continue
+				seen[aid] = true
+				ids.append(aid)
+		if ids.is_empty():
+			continue
+		var inline_default: bool = out.is_empty()
+		out.append({
+			"id": folder_id,
+			"name": folder_name if folder_name != "" else folder_id.replace("_", " ").capitalize(),
+			"ability_ids": ids,
+			"inline": bool(entry.get("inline", inline_default)),
+		})
 	return out
 
 
