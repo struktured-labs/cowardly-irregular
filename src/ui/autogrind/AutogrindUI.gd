@@ -423,6 +423,15 @@ func _build_ui() -> void:
 	_flush_collapse_catchup()
 
 
+
+func _header_stat_width(font: Font, px: int, text: String, reserve: String) -> float:
+	if font == null:
+		return maxf(float(text.length()), float(reserve.length())) * 8.0
+	return maxf(
+		font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x,
+		font.get_string_size(reserve, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+
+
 func _build_header(vp_size: Vector2) -> void:
 	"""Build header with title and stats"""
 	var header_bg = ColorRect.new()
@@ -440,26 +449,42 @@ func _build_header(vp_size: Vector2) -> void:
 	title.add_theme_color_override("font_color", HEADER_COLOR)
 	add_child(title)
 
-	# Stats
-	var stats_x = vp_size.x - _grew(300)
+	# Stats — columns measured from the pixel face, not a fixed 80px step the
+	# 14px Cowir Pixel line outgrows ("Eff: 1.0x" is 82px and ran into Corr).
+	var stat_px: int = TextScale.scaled(14)
+	var stat_font: Font = UiFont.display()
+	var stat_gap: float = maxf(8.0, _grew(8))
+	var eff_text := "Eff: %.1fx" % _efficiency
+	var corr_text := "Corr: %.1f" % _corruption
+	var battles_text := "Battles: %d" % _battles_won
+	var eff_w: float = _header_stat_width(stat_font, stat_px, eff_text, "Eff: 99.9x")
+	var corr_w: float = _header_stat_width(stat_font, stat_px, corr_text, "Corr: 9.9")
+	var battles_w: float = _header_stat_width(stat_font, stat_px, battles_text, "Battles: 9999")
+	var stats_x: float = vp_size.x - 24.0 - (eff_w + stat_gap + corr_w + stat_gap + battles_w)
+	var stat_y: float = _grew(16)
+	var stat_h: float = float(stat_font.get_height(stat_px)) if stat_font else _grew(24)
+
 	var eff_label = Label.new()
-	eff_label.text = "Eff: %.1fx" % _efficiency
-	eff_label.position = Vector2(stats_x, _grew(16))
-	eff_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	eff_label.text = eff_text
+	eff_label.position = Vector2(stats_x, stat_y)
+	eff_label.size = Vector2(eff_w, stat_h)
+	eff_label.add_theme_font_size_override("font_size", stat_px)
 	eff_label.add_theme_color_override("font_color", Color.LIME)
 	add_child(eff_label)
 
 	var corr_label = Label.new()
-	corr_label.text = "Corr: %.1f" % _corruption
-	corr_label.position = Vector2(stats_x + _grew(80), _grew(16))
-	corr_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	corr_label.text = corr_text
+	corr_label.position = Vector2(stats_x + eff_w + stat_gap, stat_y)
+	corr_label.size = Vector2(corr_w, stat_h)
+	corr_label.add_theme_font_size_override("font_size", stat_px)
 	corr_label.add_theme_color_override("font_color", _get_corruption_color(_corruption))
 	add_child(corr_label)
 
 	var battles_label = Label.new()
-	battles_label.text = "Battles: %d" % _battles_won
-	battles_label.position = Vector2(stats_x + _grew(160), _grew(16))
-	battles_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	battles_label.text = battles_text
+	battles_label.position = Vector2(stats_x + eff_w + stat_gap + corr_w + stat_gap, stat_y)
+	battles_label.size = Vector2(battles_w, stat_h)
+	battles_label.add_theme_font_size_override("font_size", stat_px)
 	battles_label.add_theme_color_override("font_color", TEXT_COLOR)
 	add_child(battles_label)
 
