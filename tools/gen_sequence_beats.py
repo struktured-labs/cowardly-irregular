@@ -214,8 +214,8 @@ def _roar(rng, d, f0, f1, rise):
 
 def beat_pyrroth_inferno_impact(rng):
     """Inferno Rage released: the full roar over a firestorm burst."""
-    storm = 1.8 * lp(rng.standard_normal(N(1.2)), 2000) * env(N(1.2), .004, 3.0)
-    return mix(1.2 * _roar(rng, 1.2, 95, 55, .12), storm, .9 * sweep(60, 25, 1.2) * env(N(1.2), .002, 2.8))
+    storm = 1.8 * lp(rng.standard_normal(N(1.1)), 2000) * env(N(1.1), .004, 3.0)
+    return mix(1.2 * _roar(rng, 1.1, 95, 55, .12), storm, .9 * sweep(60, 25, 1.1) * env(N(1.1), .002, 2.8))
 
 
 def pyrroth_roar(rng):

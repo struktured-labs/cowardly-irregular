@@ -19403,8 +19403,8 @@
     },
     "beat_pyrroth_inferno_impact": {
       "file": "assets/audio/sfx/beat_pyrroth_inferno_impact.ogg",
-      "prompt": "One beat of Pyrroth's signature kit (main 29781, battle 29770), fired by a phase's \"sfx\" key in battle time. Inferno Rage released: the full roar over a firestorm burst. numpy synthesis, deterministic per seed; not heard by struktured yet.",
-      "duration_seconds": 1.2,
+      "prompt": "One beat of Pyrroth's signature kit (main 29781, battle 29770), fired by a phase's \"sfx\" key in battle time. Inferno Rage released: the full roar over a firestorm burst. 1.10 s: a signature beat may run at most 1.2 s (test_a_signature_has_its_sound) and the first cut decoded a hair over it. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 1.1,
       "source": "tools/gen_sequence_beats.py beat_pyrroth_inferno_impact"
     },
     "pyrroth_roar": {
