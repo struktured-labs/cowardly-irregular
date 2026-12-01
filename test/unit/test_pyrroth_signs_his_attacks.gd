@@ -241,6 +241,8 @@ func _said_from(aid: String, kind: String) -> bool:
 func after_all() -> void:
 	if _bm != null and _bm.boss_taunt.is_connected(_hear):
 		_bm.boss_taunt.disconnect(_hear)
+	if _bm != null and _bm.battle_log_message.is_connected(_log):
+		_bm.battle_log_message.disconnect(_log)
 
 
 func test_floor_the_line_wiring() -> void:
@@ -323,3 +325,29 @@ func test_the_enraged_face_speaks_then_rages() -> void:
 	_listen()
 	_bm._execute_support_ability(calm, JobSystem.get_ability("inferno_rage"), [calm])
 	assert_false(_said_from("inferno_rage", "hit"), "CONTROL: before the face, the buff says nothing")
+
+
+## --- the phase change is logged in story's own narration, not as "takes the face of Inferno Rage" ---
+
+var _logged: Array = []
+
+
+func _log(line) -> void:
+	_logged.append(str(line))
+
+
+func test_the_enrage_is_logged_as_story_wrote_it() -> void:
+	assert_true(_bm.has_method("_signature_narration"), "FLOOR: BattleManager._signature_narration exists")
+	var boss := _pyrroth(0.4)
+	_seat(boss, [_hero("A")])
+	var narration: String = _bm._signature_narration(boss, "inferno_rage", "telegraph")
+	assert_ne(narration, "", "story wrote a narration line for the enrage")
+	assert_false(narration.contains("*"), "the asterisks are markup, not text")
+	assert_eq(_bm._signature_narration(boss, "fire_breath", "telegraph"), "", "CONTROL: a move with no signature has none")
+	_logged.clear()
+	_bm.battle_log_message.connect(_log)
+	_bm._poll_boss_phase_triggers()
+	_bm.battle_log_message.disconnect(_log)
+	var joined: String = "\n".join(_logged)
+	assert_true(joined.contains(narration), "the log carries it: %s" % [_logged])
+	assert_false(joined.contains("takes the face of"), "and not the Calibrant's wording")

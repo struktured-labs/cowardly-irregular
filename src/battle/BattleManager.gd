@@ -1593,7 +1593,9 @@ func _apply_boss_face(enemy: Combatant, face: Dictionary) -> void:
 	enemy.active_buffs.clear()
 	_apply_face_stat_scale(enemy, face)
 	var face_name: String = str(face.get("name", "another face"))
-	battle_log_message.emit("[color=magenta]✦ %s takes the face of %s.[/color]" % [enemy.combatant_name, face_name])
+	var entering: String = _signature_narration(enemy, str(face.get("signature", "")), "telegraph")
+	battle_log_message.emit("[color=magenta]✦ %s[/color]" % entering if entering != "" \
+		else "[color=magenta]✦ %s takes the face of %s.[/color]" % [enemy.combatant_name, face_name])
 	var line: String = str(face.get("line", ""))
 	if line != "":
 		battle_log_message.emit("[color=magenta]%s[/color]" % line)
@@ -3118,6 +3120,18 @@ func _signature_line(boss: Combatant, ability_id: String, kind: String) -> Strin
 	var pool: Array = (dlg.get_signature_lines(_boss_persona_id(boss), ability_id) as Dictionary).get(kind, [])
 	var spoken: Array = pool.filter(func(l): return not str(l).begins_with("*"))
 	return str(spoken.pick_random()) if not spoken.is_empty() else ""
+
+
+## A signature's "*...*" narration for the battle log, asterisks dropped; "" when story wrote none (or no ability is named).
+func _signature_narration(boss: Combatant, ability_id: String, kind: String) -> String:
+	var dlg = get_node_or_null("/root/BossDialogue")
+	if ability_id == "" or boss == null or not is_instance_valid(boss) or dlg == null or not dlg.has_method("get_signature_lines"):
+		return ""
+	for l in (dlg.get_signature_lines(_boss_persona_id(boss), ability_id) as Dictionary).get(kind, []):
+		var text: String = str(l).strip_edges()
+		if text.begins_with("*") and text.ends_with("*") and text.length() > 2:
+			return text.substr(1, text.length() - 2).strip_edges()
+	return ""
 
 
 ## The boss says a signature line of `kind`; false when nothing is authored for it.
