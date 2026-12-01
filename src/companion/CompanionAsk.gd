@@ -202,14 +202,19 @@ static func _answer_where_next(ctx: Dictionary) -> String:
 	var objective := str(ctx.get("objective", "")).strip_edges()
 	if objective == "":
 		return NO_OBJECTIVE
-	return "%s %s." % [pick_line(ctx["lines"], "objective_prefix", ctx["rng"]), objective.trim_suffix(".")]
+	return join_prefix(pick_line(ctx["lines"], "objective_prefix", ctx["rng"]), objective.trim_suffix(".") + ".")
 
 
 static func _answer_this_area(ctx: Dictionary) -> String:
-	var parts: Array = [pick_line(ctx["lines"], "area_prefix", ctx["rng"])]
+	var prefix := pick_line(ctx["lines"], "area_prefix", ctx["rng"])
 	var area := str(ctx.get("area_name", "")).strip_edges()
+	var head := prefix.strip_edges()
 	if area != "":
-		parts.append("This is %s." % area)
+		# "It is called " / "Behold, " run straight into the name; a whole sentence gets its own.
+		head = join_prefix(prefix, area + ".") if _ends_mid_sentence(prefix) else join_prefix(prefix, "This is %s." % area)
+	elif _ends_mid_sentence(prefix):
+		head = prefix.strip_edges().trim_suffix(",") + "."
+	var parts: Array = [head]
 	var names := _species_names(ctx)
 	parts.append(NO_SPAWNS if names.is_empty() else "What spawns here: %s." % _join_names(names))
 	return " ".join(parts)
@@ -223,7 +228,7 @@ static func _answer_enemies(ctx: Dictionary) -> String:
 		facts.append(_species_fact(id, ctx))
 	if facts.is_empty():
 		return NO_ENEMIES
-	return "%s %s" % [pick_line(ctx["lines"], "enemy_prefix", ctx["rng"]), " ".join(facts)]
+	return join_prefix(pick_line(ctx["lines"], "enemy_prefix", ctx["rng"]), " ".join(facts))
 
 
 static func _answer_rules_tips(ctx: Dictionary) -> String:
@@ -322,6 +327,39 @@ static func _notable_drops(row: Dictionary, items: Dictionary) -> Array:
 		var item: Variant = items.get(item_id, null)
 		var item_name := str((item as Dictionary).get("name", item_id)) if item is Dictionary else item_id.replace("_", " ").capitalize()
 		out.append("%s (%d%%)" % [item_name, int(round(float(entry.get("chance", 0.0)) * 100.0))])
+	return out
+
+
+## Joins an authored lead-in to a generated fact as one clean sentence: one space, and when the
+## lead-in stops mid-sentence ("...we must ", "We ") an imperative fact's verb is lowercased
+## ("We speak with Elder Theron"), while a proper noun ("Elder Theron awaits") keeps its capital.
+static func join_prefix(prefix: String, fact: String) -> String:
+	var p := prefix.strip_edges()
+	var f := fact.strip_edges()
+	if p == "":
+		return _squash_spaces(f)
+	if f == "":
+		return _squash_spaces(p)
+	if _ends_mid_sentence(p):
+		var words := f.split(" ", false)
+		var first: String = words[0]
+		var next: String = words[1] if words.size() > 1 else ""
+		var verb_like := first.length() > 1 and first.substr(0, 1) == first.substr(0, 1).to_upper() and first.substr(1) == first.substr(1).to_lower()
+		var next_is_name := next != "" and next.substr(0, 1) != next.substr(0, 1).to_lower()
+		if verb_like and next != "" and not next_is_name:
+			f = first.substr(0, 1).to_lower() + f.substr(1)
+	return _squash_spaces(p + " " + f)
+
+
+static func _ends_mid_sentence(prefix: String) -> bool:
+	var p := prefix.strip_edges()
+	return p != "" and not (p.right(1) in [".", "!", "?", ":", ";"])
+
+
+static func _squash_spaces(text: String) -> String:
+	var out := text
+	while out.contains("  "):
+		out = out.replace("  ", " ")
 	return out
 
 
