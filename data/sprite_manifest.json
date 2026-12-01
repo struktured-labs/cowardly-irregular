@@ -8909,6 +8909,13 @@
         1.021
       ],
       "source": "40x32, sized to Harmonia's drawn hearth opening (hearth_inn_open.png). 8-frame looping hearth fire drawn by tools/gen_hearth_fire.py ($0, deterministic): licking tongues on integer cycles, a white-hot core, two charred logs with glowing cracks, an iron grate, rising embers; palette sampled from the artist's fighter/cleric/mage/rogue idle sheets (struktured 2026-11-30 via cowir-main 29746: 'the fireplace fire is not up to par with the rest of the sprite work, upgrade it'). heat = each frame's brightness over the strip mean; the room's fire light follows it. The procedural flame stays as the fallback: delete this key to revert. T1, awaiting artist review."
+    },
+    "save_crystal": {
+      "path": "res://assets/sprites/props/save/save_crystal.png",
+      "tier": "T1",
+      "frames": 6,
+      "fps": 6,
+      "source": "tools/gen_save_point.py (2026-12-01, art sweep item 3): 6 x 32x32, a faceted crystal over a stone seat, a light band down its facets, a 1 px bob and a turning glint. Same frame and centre as SavePoint's painted diamond, so collision, prompt and press are unchanged. Read by SavePoint._load_drawn_crystal; with no entry the painted diamond and its tint pulse stay. T1: artist veto applies."
     }
   },
   "summon_art": {
