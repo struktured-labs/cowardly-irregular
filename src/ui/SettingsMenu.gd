@@ -301,7 +301,9 @@ func _build_ui() -> void:
 	## Inset by the bevel: at x 0 the cursor's highlight painted over the panel's left border strip.
 	scroll.position = Vector2(RetroPanel.TILE_SIZE, title_bottom + 4.0)
 	scroll.size = Vector2(panel.size.x - 2.0 * RetroPanel.TILE_SIZE, maxf(40.0, panel.size.y - scroll.position.y - 48.0))
-	_desc_w = maxf(120.0, scroll.size.x - DESC_SCROLLBAR_RESERVE - 16.0)
+	# 8 px right margin (the label already sits at x=8) plus the scrollbar reserve.
+	# The extra 16 was enough unused air that the Debug Log line wrapped at 100% in Cowir Pixel.
+	_desc_w = maxf(120.0, scroll.size.x - DESC_SCROLLBAR_RESERVE - 8.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	panel.add_child(scroll)
