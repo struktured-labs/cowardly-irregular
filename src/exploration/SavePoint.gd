@@ -7,9 +7,14 @@ class_name SavePoint
 signal save_requested()
 
 const TILE_SIZE: int = 32
+## The prop_art kinds this reads: a drawn crystal strip replaces the painted diamond when the manifest names one.
+const ART_KINDS := ["save_crystal"]
 
 var _sprite: Sprite2D
 var _glow_timer: float = 0.0
+## Drawn art animates by frame (its own shimmer); only the painted diamond pulses its tint.
+var _drawn_fps: float = 0.0
+var _frame_clock: float = 0.0
 var _indicator: Label
 var _player_in_zone: bool = false
 var _is_saving: bool = false
@@ -56,6 +61,10 @@ func _drive_save_prompt() -> void:
 func _process(delta: float) -> void:
 	_drive_save_prompt()
 	# Pulsing glow
+	if _sprite and _drawn_fps > 0.0:
+		_frame_clock += delta
+		_sprite.frame = int(_frame_clock * _drawn_fps) % maxi(_sprite.hframes, 1)
+		return
 	_glow_timer += delta * 2.0
 	var pulse = 0.7 + 0.3 * sin(_glow_timer)
 	if _sprite:
@@ -65,6 +74,8 @@ func _process(delta: float) -> void:
 func _setup_sprite() -> void:
 	_sprite = Sprite2D.new()
 	_sprite.name = "Sprite"
+	if _load_drawn_crystal():
+		return
 
 	# Procedural crystal sprite (32x32)
 	var img = Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)
@@ -86,6 +97,22 @@ func _setup_sprite() -> void:
 	_sprite.texture = ImageTexture.create_from_image(img)
 	_sprite.centered = true
 	add_child(_sprite)
+
+
+## A drawn crystal is a horizontal strip of `frames` equal cells; false keeps the painted diamond.
+func _load_drawn_crystal() -> bool:
+	var e: Dictionary = VillageProp.prop_art_entry("save_crystal", "")
+	if e.is_empty():
+		return false
+	var tex := load(str(e["path"])) as Texture2D
+	if tex == null:
+		return false
+	_sprite.texture = tex
+	_sprite.hframes = maxi(int(e.get("frames", 1)), 1)
+	_sprite.centered = true
+	_drawn_fps = float(e.get("fps", 0.0)) if _sprite.hframes > 1 else 0.0
+	add_child(_sprite)
+	return true
 
 
 func _setup_collision() -> void:
