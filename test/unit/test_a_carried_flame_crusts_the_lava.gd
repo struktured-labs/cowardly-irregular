@@ -26,6 +26,7 @@ func _cave() -> DragonCave:
 	add_child_autofree(vp)
 	var cave: DragonCave = FireDragonCaveScene.new()
 	cave.floor_layouts[1] = LAYOUTS[1]
+	cave.brazier_effects = {}  # ids are a global scan: this fixture's floor 1 would borrow the real cave's authored crust lists
 	vp.add_child(cave)
 	cave.current_floor = 1
 	cave.tile_map.clear()

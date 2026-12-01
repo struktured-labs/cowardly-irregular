@@ -18,6 +18,8 @@ const TileGeneratorScript = preload("res://src/exploration/TileGenerator.gd")
 ## Drawn art (cowir-sprites, manifest prop_art): the lit bowl's coals sit on this row, and a strip plays at this many seconds a frame.
 const COAL_ROW := 12
 const FLAME_FRAME_SECONDS := 0.12
+## Every prop_art kind this layer reads (test_a_prop_is_drawn_not_painted asks).
+const ART_KINDS := ["brazier_cold", "brazier_lit", "brazier_flame", "carried_flame", "lava_crust"]
 
 var _cave: Node = null
 var _container: Node2D = null
