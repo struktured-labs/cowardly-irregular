@@ -9110,7 +9110,7 @@
     },
     "flame_gutter": {
       "file": "assets/audio/sfx/flame_gutter.ogg",
-      "prompt": "The carried flame running out (DungeonFire._process, once, when its timer ends). It died in SILENCE before, so a player who ran out of time could not hear why the crust was lava again: the flutter slows from 16 to 5 Hz, thins, and ends in one dull puff. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "prompt": "The carried flame running out (DungeonFire._process, once, when its timer ends). It died in SILENCE before, so a player who was too slow could not hear that the flame was gone and had to be fetched again (a lit brazier and its crust never revert): the flutter slows from 16 to 5 Hz, thins, and ends in one dull puff. numpy synthesis, deterministic per seed; not heard by struktured yet.",
       "duration_seconds": 0.45,
       "source": "tools/gen_brazier_cues.py flame_gutter"
     },

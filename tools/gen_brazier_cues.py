@@ -9,7 +9,7 @@ DungeonFire.use_brazier borrowed pickup_small (a small key off the floor) for ta
 passage) for lighting a brazier, and the carried flame died in silence. brazier_take_flame is a soft catch: a breath of
 fire fluttering onto the brand. brazier_light is the payoff: the bowl whoomphs alight, settles into a flutter, and the
 lava beside it hisses as it dulls to crust. flame_gutter is the loss: the flutter slows, drops and ends in a puff, so a
-player who ran out of time HEARS why the lava is lava again. numpy synthesis at 44.1 kHz mono, deterministic seeds; it
+player who ran out of time HEARS that the flame is gone and must be fetched again (a lit brazier and its crust stay). numpy synthesis at 44.1 kHz mono, deterministic seeds; it
 reads no master and rewrites none.
 """
 import math
