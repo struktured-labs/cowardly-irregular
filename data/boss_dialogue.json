@@ -969,6 +969,57 @@
     "interrupted_line": {
       "bark": "...Oh. That was new.",
       "log": "*The gathered frost scatters across the floor. Glacius's breath is broken, and for once he looks interested.*"
+    },
+    "signatures": {
+      "_comment": "cowir-story 2026-12-01, PREPARED AHEAD: names and lines for Glacius's signature kit (battle's plan 29770; struktured's 'go' 29781, one dragon per tick after he has seen Pyrroth's). Same shape as pyrroth.signatures. Keys are his existing ability ids. counter_lines play when the counterplay lands: Absolute Zero cracked by fire/lightning during the charge, a prisoner thawed by a fire hit, Frost Armor broken by fire. Do not fold before battle's Glacius kit, sfx's recordings and cutscenes' intro staging.",
+      "absolute_zero": {
+        "display_name": "Absolute Zero",
+        "telegraph_lines": [
+          "Glacius: 'Here comes absolute zero. Stop me. Please. Nobody ever tries.'",
+          "Glacius: 'I'm going to count down from everything. Interrupt me. It would be new.'",
+          "*The air stops moving. Frost climbs the walls in straight lines, like a file being written.*"
+        ],
+        "hit_lines": [
+          "Glacius: 'Zero. As predicted. As always.'",
+          "Glacius: 'You watched it charge and did nothing. I've seen that one.'"
+        ],
+        "counter_lines": [
+          "Glacius: 'You cracked it. Mid-count. Oh, do that again.'",
+          "Glacius: 'Half a zero. I didn't know that was a number.'"
+        ],
+        "intro_line": "Glacius: 'When the air stops, I'm counting. Break my concentration. I'd welcome it.'"
+      },
+      "ice_prison": {
+        "display_name": "Ice Prison",
+        "telegraph_lines": [
+          "Glacius: 'One of you gets to hold still with me. It's restful. You'll hate it.'",
+          "*Ice closes around one hero from the feet up.*"
+        ],
+        "hit_lines": [
+          "Glacius: 'Still in there? Time passes differently on ice. Mostly it doesn't.'",
+          "Glacius: 'Serialized. Welcome to my afternoon.'"
+        ],
+        "counter_lines": [
+          "Glacius: 'Fire, on your own friend. Bold. I approve.'",
+          "Glacius: 'Thawed already. You people never let anything keep.'"
+        ],
+        "intro_line": "Glacius: 'I keep one of you on ice. Fire lets them out. Do try to remember that.'"
+      },
+      "frost_armor": {
+        "display_name": "Frost Armor",
+        "telegraph_lines": [
+          "Glacius: 'Frost armor. Hit it if you like. It hits back.'",
+          "*Plates of frost lock over the dragon's scales, each one a mirror.*"
+        ],
+        "hit_lines": [
+          "Glacius: 'You struck a mirror. Everyone does, the first time.'",
+          "Glacius: 'Same sword, same result. I've read this page.'"
+        ],
+        "counter_lines": [
+          "Glacius: 'Warmth. I'd forgotten what that subtracts.'",
+          "Glacius: 'There goes the armor. Finally, a new sentence.'"
+        ]
+      }
     }
   },
   "voltharion": {
