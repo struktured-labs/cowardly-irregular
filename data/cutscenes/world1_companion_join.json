@@ -4,7 +4,7 @@
   "world": 1,
   "trigger": "event_companion_join",
   "background": "cave_entrance",
-  "description": "DRAFT (cowir-story, needs struktured's ruling). After the Rat King, a small stitched dragon-goblin joins at a W1 dragon cave. The party tells him to his face that he will betray them, and takes him anyway. The joke is total indifference. Staging DRAFT (cowir-cutscenes): played flat. The party answers him at once; dead air only after his boasts, where nobody reacts. Poses vs a bored party need a staged version.",
+  "description": "After the Rat King, a small stitched dragon-goblin joins at a W1 dragon cave. The party tells him to his face that he will betray them, and takes him anyway. The joke is total indifference. Staging (cowir-cutscenes): played flat. The party answers him at once; dead air only after his boasts, where nobody reacts. Poses vs a bored party need a staged version.",
   "steps": [
     {
       "type": "letterbox_in",
