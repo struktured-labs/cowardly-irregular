@@ -144,6 +144,11 @@ const CRIT_THUD_TRIM_DB: float = -4.0
 const DEATH_PLAYER_BASE_DB: float = SFX_BATTLE_BASE_DB + 2.0
 ## Battle quips do not duck music, so voice sits ~2.4 dB over the bed (voice -18.3 LUFS vs music -14.7 at -10 dB); at -16 it was 9.6 dB under (struktured 2026-09-24).
 const VOICE_PLAYER_BASE_DB: float = -4.0
+## Speech has its own bus (cowir-music, 2026-11-30): the battle pack (_voice_player) and recorded or live dialogue lines
+## (_line_player) ride it, so Voice Volume reaches every spoken line and nothing else. It sends straight to Master, so
+## speech never passes through MusicNight/MusicDuck: the dialogue duck still lowers the MUSIC under a line (slot 0),
+## it just never touches the voice itself. SFX and Voice are two separate sliders.
+const VOICE_BUS := "Voice"
 const PICKUP_PLAYER_BASE_DB: float = SFX_UI_BASE_DB
 const DEATH_CUE_BOOST_DB: float = 6.0
 ## File-path headroom, keyed by the cue that actually plays. Empty for every other death cry.
@@ -634,9 +639,19 @@ func _ensure_sfx_bus() -> void:
 	AudioServer.set_bus_send(idx, "Master")
 
 
+func _ensure_voice_bus() -> void:
+	if AudioServer.get_bus_index(VOICE_BUS) != -1:
+		return  # already added (autoload re-init safety)
+	var idx: int = AudioServer.bus_count
+	AudioServer.add_bus(idx)
+	AudioServer.set_bus_name(idx, VOICE_BUS)
+	AudioServer.set_bus_send(idx, "Master")
+
+
 func _setup_audio_players() -> void:
 	"""Create audio players for different channels"""
 	_ensure_sfx_bus()
+	_ensure_voice_bus()
 
 	# Players sit permanently at their DESIGN-INTENT base level; the slider attenuates the BUS.
 	# That keeps the per-channel mix (UI quietest, battle loudest) exactly as authored while
@@ -687,13 +702,13 @@ func _setup_audio_players() -> void:
 	_voice_player = AudioStreamPlayer.new()
 	_voice_player.name = "VoicePlayer"
 	_voice_player.volume_db = VOICE_PLAYER_BASE_DB
-	_voice_player.bus = SFX_BUS
+	_voice_player.bus = VOICE_BUS
 	add_child(_voice_player)
 
 	_line_player = AudioStreamPlayer.new()
 	_line_player.name = "LinePlayer"
 	_line_player.volume_db = VOICE_PLAYER_BASE_DB
-	_line_player.bus = SFX_BUS
+	_line_player.bus = VOICE_BUS
 	_line_player.finished.connect(_on_voiced_line_finished)
 	add_child(_line_player)
 
@@ -1465,6 +1480,78 @@ static func speaks_as(recorded: String, shown: String) -> bool:
 	return r != "" and (s == r or s.begins_with(r + ",") or s.ends_with(" " + r))
 
 
+## The five party jobs plus every per-world name in data/job_world_names.json.
+## "Fighter" and "Steamknight" are different tags (speaks_as does not alias them).
+const PARTY_JOB_IDS: Array[String] = ["fighter", "cleric", "mage", "rogue", "bard"]
+static var _party_speaker_names: Dictionary = {}  ## lowercased label -> job id
+
+
+static func _ensure_party_speaker_names() -> void:
+	if not _party_speaker_names.is_empty():
+		return
+	for job in PARTY_JOB_IDS:
+		_party_speaker_names[job] = job
+		_party_speaker_names[job.replace("_", " ")] = job
+	_ingest_job_labels("res://data/jobs.json", true)
+	_ingest_job_labels("res://data/job_world_names.json", false)
+
+
+static func _ingest_job_labels(path: String, jobs_root: bool) -> void:
+	if not FileAccess.file_exists(path):
+		return
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if not (parsed is Dictionary):
+		return
+	var data: Dictionary = parsed
+	if jobs_root:
+		for job in PARTY_JOB_IDS:
+			var meta: Variant = data.get(job, {})
+			if meta is Dictionary and str(meta.get("name", "")).strip_edges() != "":
+				_party_speaker_names[str(meta["name"]).strip_edges().to_lower()] = job
+		return
+	var jobs: Variant = data.get("jobs", {})
+	if not (jobs is Dictionary):
+		return
+	for job in PARTY_JOB_IDS:
+		var per: Variant = jobs.get(job, {})
+		if not (per is Dictionary):
+			continue
+		for theme in per:
+			var label := str(per[theme]).strip_edges()
+			if label != "":
+				_party_speaker_names[label.to_lower()] = job
+
+
+static func party_job_id(speaker: String) -> String:
+	_ensure_party_speaker_names()
+	var s := speaker.strip_edges().to_lower()
+	if s == "":
+		return ""
+	if _party_speaker_names.has(s):
+		return str(_party_speaker_names[s])
+	var head := s.split(",", false, 1)[0].strip_edges() if s.find(",") >= 0 else s
+	return str(_party_speaker_names.get(head, ""))
+
+
+static func is_party_speaker(speaker: String) -> bool:
+	return party_job_id(speaker) != ""
+
+
+static func is_ellipsis_only_line(text: String) -> bool:
+	var t := text.strip_edges()
+	if t == "":
+		return false
+	for i in t.length():
+		var ch := t.substr(i, 1)
+		if ch != "." and ch != "…" and ch != " " and ch != "\t":
+			return false
+	return true
+
+
 ## Plays the line's recording and returns its length, or 0.0 when the line has none. Music ducks while it speaks.
 ## `owner` is the panel showing the line: only it can stop the clip, so one panel closing never silences another's.
 func play_voiced_line(speaker: String, text: String, owner: Object = null) -> float:
@@ -1484,6 +1571,30 @@ func play_voiced_line(speaker: String, text: String, owner: Object = null) -> fl
 	_line_ducked = true
 	duck_music_for_dialogue(true, _line_player)
 	return _line_player.stream.get_length()
+
+
+## Dialogue-box entry point. Hero lines speak only when Voiced Dialogue is On and a
+## prerendered clip exists; a miss is silent text. Boss/NPC clips keep current always-on
+## behaviour. A battle bark already on this player is left alone (no overlap).
+func play_dialogue_box_line(speaker: String, text: String, owner: Object = null) -> float:
+	stop_voiced_line(owner)
+	if is_ellipsis_only_line(text):
+		return 0.0
+	if is_party_speaker(speaker):
+		if not _voiced_dialogue_on():
+			return 0.0
+		if is_voiced_line_playing():
+			# A bark we do not own is still speaking.
+			return 0.0
+	return play_voiced_line(speaker, text, owner)
+
+
+func _voiced_dialogue_on() -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return false
+	var gs := tree.root.get_node_or_null("GameState")
+	return gs != null and "voiced_dialogue_enabled" in gs and bool(gs.voiced_dialogue_enabled)
 
 
 ## A synthesized line through the same player, duck and owner rules as a recording. Returns its length, or 0.0.
@@ -5548,6 +5659,17 @@ func set_music_volume(normalized: float) -> void:
 		_ambient_player.volume_db = db + AMBIENT_OFFSET_DB + _ambient_trim_db
 	if _soundscape:
 		_soundscape.refresh_levels()
+
+
+## Voice Volume (0.0 to 1.0): attenuates the Voice bus, so the battle pack, recorded dialogue and live lines move
+## together and keep their per-line gain_db mix. Zero mutes it. Same shape as set_sfx_volume's bus write; no tween.
+func set_voice_volume(normalized: float) -> void:
+	_ensure_voice_bus()
+	var idx := AudioServer.get_bus_index(VOICE_BUS)
+	if idx == -1:
+		return
+	AudioServer.set_bus_volume_db(idx, linear_to_db(clamp(normalized, 0.0, 1.0)) if normalized > 0.01 else -80.0)
+	AudioServer.set_bus_mute(idx, normalized <= 0.01)
 
 
 func set_sfx_volume(normalized: float) -> void:
