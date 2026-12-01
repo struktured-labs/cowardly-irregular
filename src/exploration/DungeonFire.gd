@@ -333,4 +333,4 @@ class BrazierTrigger extends Area2D:
 
 	func interact(_player: Node2D) -> void:
 		if layer and is_instance_valid(layer):
-			layer.use_brazier(brazier_id)
+			layer.use_brazier.call_deferred(brazier_id)  # lighting rebuilds the floor; interact runs inside a physics query flush

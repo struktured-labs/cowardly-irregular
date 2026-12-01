@@ -3,7 +3,7 @@ extends GutTest
 ## Regression (struktured's 2026-11-30 play log, Infernal Grotto, three times right after plate_engage): "ERROR: Can't change
 ## this state while flushing queries ... at: area_set_shape_disabled". DungeonMechanics' timed plate rebuilt the floor inside
 ## its body_entered callback, and the lock and mirror triggers did the same from interact(). The puzzle layer's plate and lever
-## were deferred on 2026-10-05/12 (test_a_plate_does_not_rebuild_mid_physics); these were the siblings left behind.
+## were deferred on 2026-10-05/12 (test_a_plate_does_not_rebuild_mid_physics); these, and the Fire cave's brazier, were the siblings left behind.
 ## A rebuild queue-frees every node in the layer, so "nothing freed during the call, everything replaced a frame later" is
 ## the rebuild itself, observed, not a proxy for it.
 
@@ -145,4 +145,39 @@ func test_a_mirror_turns_after_the_interact_query_returns() -> void:
 	assert_eq(_alive(before), before.size(), "the mirror rebuilt the floor inside interact(), which runs in the physics query flush")
 	await get_tree().process_frame
 	assert_ne(bool(mech._mirror_state.get(mirror_id, false)), was, "CONTROL: the deferred turn still turns the mirror")
+	assert_eq(_alive(before), 0, "CONTROL: and still rebuilds the floor")
+
+
+func test_a_brazier_lights_after_the_interact_query_returns() -> void:
+	var layouts := {1: ["MMMMMMMM", "MF.N.llM", "MMMMMMMM"]}
+	var vp := SubViewport.new()
+	vp.size = Vector2i(64, 64)
+	add_child_autofree(vp)
+	var cave: DragonCave = FireDragonCaveScene.new()
+	cave.floor_layouts[1] = layouts[1]
+	cave.brazier_effects = {}
+	vp.add_child(cave)
+	cave.current_floor = 1
+	cave.tile_map.clear()
+	cave._generate_map_for_floor(1)
+	await get_tree().process_frame
+	EncounterSystem.forced_encounter_next_step = false
+	GameState.game_constants.erase("fire_dragon_cave_fire")
+	var fire = cave._fire_layer
+	var cold := ""
+	for b in DungeonFire.scan_braziers(layouts):
+		if not bool(b["eternal"]):
+			cold = str(b["id"])
+		else:
+			fire.use_brazier(str(b["id"]))
+	assert_true(fire.carrying_flame(), "CONTROL: the eternal brazier gave a flame to carry")
+	var trigger := _trigger(fire, DungeonFire.BrazierTrigger, "brazier_id", cold)
+	assert_not_null(trigger, "CONTROL: the cold brazier %s has its BrazierTrigger on this floor" % cold)
+	if trigger == null:
+		return
+	var before: Array = fire._container.get_children()
+	trigger.interact(cave.player)
+	assert_eq(_alive(before), before.size(), "the brazier rebuilt the floor inside interact(), which runs in the physics query flush")
+	await get_tree().process_frame
+	assert_true(fire.lit_state().has(cold), "CONTROL: the deferred light still lights the brazier")
 	assert_eq(_alive(before), 0, "CONTROL: and still rebuilds the floor")
