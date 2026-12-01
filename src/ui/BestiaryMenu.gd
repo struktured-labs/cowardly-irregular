@@ -412,7 +412,7 @@ func _build_detail(parent: Control) -> void:
 	_detail_drops = Label.new()
 	_detail_drops.position = Vector2(text_x, margin + 212)
 	_detail_drops.size = Vector2(text_w, 32)
-	_detail_drops.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	_detail_drops.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_detail_drops.add_theme_color_override("font_color", Color(0.85, 0.9, 0.75))
 	_detail_drops.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	host.add_child(_detail_drops)
@@ -420,7 +420,7 @@ func _build_detail(parent: Control) -> void:
 	_detail_tactic = Label.new()
 	_detail_tactic.position = Vector2(text_x, margin + 244)
 	_detail_tactic.size = Vector2(text_w, 44)
-	_detail_tactic.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	_detail_tactic.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_detail_tactic.add_theme_color_override("font_color", Color(0.95, 0.85, 0.6))
 	_detail_tactic.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	host.add_child(_detail_tactic)

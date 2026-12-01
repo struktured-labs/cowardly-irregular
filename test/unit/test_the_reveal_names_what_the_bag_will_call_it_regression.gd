@@ -77,7 +77,7 @@ func test_the_bag_line_does_not_overlap_the_description() -> void:
 			bag.position.y + bag.size.y, desc.position.y])
 	# Against the REAL panel height, not the const — the card grows by a line when this line exists.
 	var panel_h: float = popup._panel.size.y
-	assert_gt(panel_h, PopupScript.PANEL_H,
+	assert_gt(panel_h, PopupScript.panel_base_h(),
 		"a card carrying the extra line must be taller than the base card (%.0f vs %.0f)" % [panel_h, PopupScript.PANEL_H])
 	assert_lte(desc.position.y + desc.size.y, panel_h - 22.0,
 		"and nothing may run into the hint row at the bottom of the panel")
@@ -92,7 +92,7 @@ func test_an_agreeing_reveal_says_it_once() -> void:
 	var joined: String = " | ".join(_labels_of(popup))
 	assert_false(joined.contains("In your bag:"),
 		"names that already agree must render no second line: %s" % joined)
-	assert_eq(popup._panel.size.y, PopupScript.PANEL_H,
+	assert_eq(popup._panel.size.y, PopupScript.panel_base_h(),
 		"and the card must stay its base height — the growth belongs to the extra line, not to every reveal")
 
 

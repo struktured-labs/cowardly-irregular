@@ -107,7 +107,7 @@ func _build_ui() -> void:
 	var qs_label = Label.new()
 	qs_label.text = "Quick Save"
 	qs_label.position = Vector2(32, quick_save_y - 18)
-	qs_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	qs_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	qs_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	add_child(qs_label)
 
@@ -121,7 +121,7 @@ func _build_ui() -> void:
 	var as_label = Label.new()
 	as_label.text = "Autosave"
 	as_label.position = Vector2(32, auto_y - 18)
-	as_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	as_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	as_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	add_child(as_label)
 	var auto_panel = _create_slot_panel(SaveSystem.AUTO_SAVE_SLOT, Vector2(slot_width, slot_height))
@@ -136,7 +136,7 @@ func _build_ui() -> void:
 	var footer = Label.new()
 	footer.text = "↑↓/D-pad:Select  %s/Click:Confirm  %s/RClick:Cancel" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
 	footer.position = Vector2(32, vp_size.y - 32)
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	add_child(footer)
 
@@ -208,7 +208,7 @@ func _build_empty_slot(panel: Control, panel_size: Vector2, slot: int) -> void:
 		var hint = Label.new()
 		hint.text = "(nothing to load)"
 		hint.position = Vector2(panel_size.x / 2 - 58, panel_size.y / 2 + 10)
-		hint.add_theme_font_size_override("font_size", TextScale.scaled(11))
+		hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		hint.add_theme_color_override("font_color", NO_SAVE_COLOR)
 		panel.add_child(hint)
 
@@ -220,7 +220,7 @@ func _build_filled_slot(panel: Control, panel_size: Vector2, slot: int, save_inf
 	var slot_text = _slot_label(slot)
 	slot_label.text = slot_text
 	slot_label.position = Vector2(12, 4)
-	slot_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	slot_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	slot_label.add_theme_color_override("font_color", Color.YELLOW)
 	panel.add_child(slot_label)
 
@@ -241,9 +241,19 @@ func _build_filled_slot(panel: Control, panel_size: Vector2, slot: int, save_inf
 
 	var story_label = Label.new()
 	story_label.text = story_line
+	var play_time = str(save_info.get("play_time_formatted", "00:00:00"))
+	var save_date = str(save_info.get("save_date", ""))
+	var date_text := _format_save_date(save_date) if save_date != "" else ""
+	var time_fs: int = TextScale.scaled(14)
+	## Cowir Pixel is wider than the face the 90px reserve was measured against, so
+	## "09/07 20:32" was clipped (~118px needed, 78px box at 100%). Size the column
+	## from the text itself; never shrink the face.
+	var time_col: float = _timestamp_column_width([play_time, date_text], time_fs)
+	var time_box: float = maxf(8.0, time_col - 8.0)
+
 	story_label.position = Vector2(80, 4)
-	story_label.size = Vector2(panel_size.x - 180, 16)
-	story_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	story_label.size = Vector2(maxf(40.0, panel_size.x - 80.0 - time_col - 8.0), 16)
+	story_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	story_label.add_theme_color_override("font_color", TEXT_COLOR)
 	story_label.clip_text = false
 	story_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
@@ -252,48 +262,36 @@ func _build_filled_slot(panel: Control, panel_size: Vector2, slot: int, save_inf
 	var loc_label = Label.new()
 	loc_label.text = location
 	loc_label.position = Vector2(80, 20)
-	loc_label.size = Vector2(panel_size.x - 180, 14)
-	loc_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	loc_label.size = Vector2(maxf(40.0, panel_size.x - 80.0 - time_col - 8.0), 14)
+	loc_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	loc_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 	loc_label.clip_text = false
 	loc_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	panel.add_child(loc_label)
 
 	# Play time (right side)
-	var play_time = save_info.get("play_time_formatted", "00:00:00")
 	var time_label = Label.new()
 	time_label.text = play_time
-	## The 90px reserve was flat while the font scales with Text Size, so the timestamp ran past
-	## the panel's right edge: measured -46/-35/-18/-7/+20 px of clearance across the five presets,
-	## i.e. it crosses at 200%. Scaling the reserve by the same factor as the font leaves 100%
-	## pixel-identical and keeps the text inside at every size; clip_text makes spilling impossible
-	## even if a future format is longer, because an assigned width is otherwise clamped up to the
-	## text's own content width.
-	## ⚠️ ORDER: everything that feeds the minimum size — clip_text and the font override — is set
-	## BEFORE `size`, because an assigned width is clamped up to the minimum AS IT STANDS AT THAT
-	## MOMENT. Assigning size first (with clip_text still false and the default font 16 in force)
-	## clamps it straight back to the content width, which measured +16px past the panel at 80%.
+	## ORDER: clip_text and the font override are set BEFORE `size`, because an
+	## assigned width is clamped up to the minimum as it stands at that moment.
 	time_label.clip_text = true
 	time_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	time_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	time_label.add_theme_font_size_override("font_size", time_fs)
 	time_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
-	time_label.position = Vector2(panel_size.x - float(TextScale.scaled(90)), 4)
-	time_label.size = Vector2(float(TextScale.scaled(90)) - 12.0, float(TextScale.scaled(16)))
+	time_label.position = Vector2(panel_size.x - time_col, 4)
+	time_label.size = Vector2(time_box, float(TextScale.scaled(16)))
 	panel.add_child(time_label)
 
 	# Save date
-	var save_date = save_info.get("save_date", "")
 	if save_date != "":
 		var date_label = Label.new()
-		# Tick 197: derive via helper — pre-fix the inner if/else had a fall-through (>=2 parts but malformed ymd/hms left text empty, silent UX).
-		date_label.text = _format_save_date(save_date)
-		## Same reserve and the same ordering rule as the play time above it.
+		date_label.text = date_text
 		date_label.clip_text = true
 		date_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		date_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		date_label.add_theme_font_size_override("font_size", time_fs)
 		date_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
-		date_label.position = Vector2(panel_size.x - float(TextScale.scaled(90)), 22)
-		date_label.size = Vector2(float(TextScale.scaled(90)) - 12.0, float(TextScale.scaled(14)))
+		date_label.position = Vector2(panel_size.x - time_col, 22)
+		date_label.size = Vector2(time_box, float(TextScale.scaled(14)))
 		panel.add_child(date_label)
 
 	# Party portraits and info (pushed below the story + location rows)
@@ -316,7 +314,7 @@ func _build_filled_slot(panel: Control, panel_size: Vector2, slot: int, save_inf
 		var no_party = Label.new()
 		no_party.text = "(No party data)"
 		no_party.position = Vector2(16, 56)
-		no_party.add_theme_font_size_override("font_size", TextScale.scaled(11))
+		no_party.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		no_party.add_theme_color_override("font_color", SUBTITLE_COLOR)
 		panel.add_child(no_party)
 
@@ -331,6 +329,21 @@ static func _hp_fill_color(hp_pct: float) -> Color:
 
 
 # Tick 197: ISO-8601 'YYYY-MM-DDTHH:MM:SS' → 'MM/DD HH:MM'. Single fallback path replaces the prior inner-if/else with a silent fall-through hole.
+
+## Wide enough for the play time and save date in the current face, and never
+## narrower than the original scaled 90px column.
+func _timestamp_column_width(texts: Array, font_size: int) -> float:
+	var f: Font = get_theme_font("font")
+	var need: float = 0.0
+	if f != null:
+		for s in texts:
+			if str(s) == "":
+				continue
+			need = maxf(need, f.get_string_size(str(s), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+	need += 8.0
+	return maxf(need, float(TextScale.scaled(90)))
+
+
 ## A slot's metadata. The one read, so a layout test can supply a save without writing one to user://.
 func _save_info_for(slot: int) -> Dictionary:
 	return SaveSystem.get_save_info(slot)
@@ -363,7 +376,7 @@ func _create_party_member_display(member: Dictionary, _index: int) -> Control:
 	var name_label = Label.new()
 	name_label.text = member.get("name", "???")
 	name_label.position = Vector2(36, 0)
-	name_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", TEXT_COLOR)
 	container.add_child(name_label)
 
@@ -373,7 +386,7 @@ func _create_party_member_display(member: Dictionary, _index: int) -> Control:
 	var job_label = Label.new()
 	job_label.text = "Lv.%d %s" % [level, job]
 	job_label.position = Vector2(36, 14)
-	job_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	job_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	job_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 	container.add_child(job_label)
 
@@ -401,7 +414,7 @@ func _create_party_member_display(member: Dictionary, _index: int) -> Control:
 	var hp_text = Label.new()
 	hp_text.text = "— KO —" if ko else "%d/%d" % [hp, max_hp]
 	hp_text.position = Vector2(36, 40)
-	hp_text.add_theme_font_size_override("font_size", TextScale.scaled(9))
+	hp_text.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hp_text.add_theme_color_override("font_color", KO_NAME_COLOR if ko else SUBTITLE_COLOR)
 	container.add_child(hp_text)
 
@@ -527,7 +540,8 @@ func _handle_confirm() -> void:
 func _do_save(slot: int) -> void:
 	"""Execute save to slot."""
 	if SaveSystem.save_game(slot):
-		SoundManager.play_ui("menu_select")
+		# Was menu_select, immediately replaced by menu_close on the same UI player.
+		SoundManager.play_ui_payoff("save_crystal_activate")
 		save_completed.emit(slot)
 		_close()
 	else:
@@ -574,7 +588,7 @@ func _show_overwrite_confirmation(slot: int) -> void:
 		InputProfileManager.hint_for_action("ui_cancel"),
 	]
 	hint.position = Vector2(box.position.x + 40, box.position.y + 70)
-	hint.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", DISABLED_COLOR)
 	_confirm_overlay.add_child(hint)
 

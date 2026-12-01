@@ -65,8 +65,18 @@ func _press_back() -> void:
 	await _frames(3)
 
 
+var _held_flags: Dictionary = {}
+
+
+## The companion's Ask row is the one conditional row: the sweep runs with him in the party so it is offered.
+func before_each() -> void:
+	_held_flags = GameState.story_flags.duplicate(true)
+	GameState.set_story_flag(CompanionData.FLAG_WITH_PARTY, true)
+
+
 func after_each() -> void:
 	Input.action_release("ui_cancel")
+	GameState.story_flags = _held_flags
 
 
 func test_every_screen_the_menu_opens_closes_on_one_back() -> void:
@@ -89,6 +99,7 @@ func test_every_screen_the_menu_opens_closes_on_one_back() -> void:
 	## Today the row set is state-independent — BASE_MENU_OPTIONS is copied whole and `teleport` is
 	## appended unconditionally ("always visible", struktured 2026-08-22) — so this pins a property
 	## that holds rather than repairing one that does not. It reds the day a row becomes conditional.
+	## One row is conditional since the companion landed (`companion_ask`); before_each sets its flag so the sweep still walks every row.
 	var live_ids: Array[String] = []
 	for id in ids:
 		live_ids.append(str(id))

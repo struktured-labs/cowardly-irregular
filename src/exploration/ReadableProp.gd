@@ -40,7 +40,14 @@ const FOOTER_FONT: int = 10
 
 ## The panel scales by the BODY font's own rounded ratio, so a page that fits at 100% still fits: exactly 1.0 at 100%.
 static func panel_scale() -> float:
-	return float(TextScale.scaled(BODY_FONT)) / float(BODY_FONT)
+	# Grow with the face's drawn line, never shrink below 100%: the pixel face can jump a snap
+	# that TextScale.scaled(12)/12 understates, and it does not shrink in proportion at 0.8x.
+	var font: Font = UiFont.body()
+	var px: int = TextScale.scaled(BODY_FONT)
+	if font == null:
+		return maxf(1.0, float(px) / float(BODY_FONT))
+	var base: float = maxf(1.0, float(font.get_height(BODY_FONT)))
+	return maxf(1.0, float(font.get_height(px)) / base)
 
 
 static func heading_box() -> Vector2:
@@ -232,6 +239,13 @@ func _open_panel() -> void:
 	style.set_corner_radius_all(4)
 	panel.add_theme_stylebox_override("panel", style)
 	holder.add_child(panel)
+	# Typography may be taller than 720p at Text Size 2.0; shrink the finished panel
+	# uniformly so it stays on screen without changing the face the fit arm measured.
+	var cap: Vector2 = Vector2(1280.0, 720.0) - Vector2(40.0, 40.0)
+	var fit: float = minf(1.0, minf(cap.x / panel.size.x, cap.y / panel.size.y))
+	if fit < 1.0:
+		panel.pivot_offset = panel.size / 2.0
+		panel.scale = Vector2.ONE * fit
 
 	_heading_label = Label.new()
 	_heading_label.position = Vector2(14, HEADING_TOP) * k

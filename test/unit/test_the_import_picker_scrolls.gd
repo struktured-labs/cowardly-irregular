@@ -107,7 +107,7 @@ func _judge(scale: float, ed: Node) -> Array:
 			bad.append("%.2fx row %d at %.0f..%.0f outside the panel %.0f..%.0f" % [scale, l.get_meta("share_row"), l.position.y, l.position.y + h, pr.position.y, pr.end.y])
 		if l.position.y < prev_end - 0.5:
 			bad.append("%.2fx row %d starts at %.0f inside the row above (ends %.0f)" % [scale, l.get_meta("share_row"), l.position.y, prev_end])
-		if l.get_theme_font_size("font_size") != TextScale.scaled(11):
+		if l.get_theme_font_size("font_size") != TextScale.scaled(14):
 			bad.append("%.2fx row %d drawn at %d px" % [scale, l.get_meta("share_row"), l.get_theme_font_size("font_size")])
 		prev_end = l.position.y + h
 		if int(l.get_meta("share_row")) == sel:
@@ -120,7 +120,7 @@ func _judge(scale: float, ed: Node) -> Array:
 ## CONTROL: forty files need more room than any screen-capped panel has, so the arms below can see rows go missing.
 func test_control_forty_files_outgrow_the_panel() -> void:
 	var ed: Node = await _picker_at(1.0, 40)
-	assert_gt(34.0 + 46.0 + 40 * 26.0, 720.0 - 80.0, "CONTROL: forty rows at 26 px are taller than the capped panel")
+	assert_gt(34.0 + 46.0 + 40 * 32.0, 720.0 - 80.0, "CONTROL: forty rows at 26 px are taller than the capped panel")
 	assert_gt(_rows(ed).size(), 0, "PRECONDITION: rows were drawn")
 
 
@@ -156,11 +156,11 @@ func test_a_scrolling_list_names_the_position() -> void:
 func test_a_short_list_at_100_percent_is_unchanged() -> void:
 	var ed: Node = await _picker_at(1.0, 3)
 	var panel: ColorRect = _panel(ed)
-	assert_almost_eq(panel.size, Vector2(460, 80 + 3 * 26), Vector2(0.5, 0.5), "the panel keeps its authored size")
+	assert_almost_eq(panel.size, Vector2(460, 34 + 46 + 3 * 32), Vector2(0.5, 0.5), "the panel keeps its authored size")
 	var ys: Array = []
 	for r in _rows(ed):
 		ys.append(snappedf((r as Label).position.y - panel.position.y, 0.1))
-	assert_eq(ys, [34.0, 60.0, 86.0], "the rows sit where they always did")
+	assert_eq(ys, [34.0, 66.0, 98.0], "the rows sit where they always did")
 
 
 ## Every preset: the cursor bar behind each drawn row is as tall as that row's text, so the highlight never cuts a line in half.

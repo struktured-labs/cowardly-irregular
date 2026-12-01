@@ -44,8 +44,8 @@ func test_ready_restores_floor_from_game_constants() -> void:
 		"_ready must assign the saved floor")
 	# Must be range-guarded so a malformed save doesn't crash on
 	# _generate_map_for_floor with a junk value.
-	assert_true(body.contains("saved_floor >= 1") and body.contains("saved_floor <= 6"),
-		"saved floor must be clamped to [1, 6] so corrupt save data can't crash the cave")
+	assert_true(body.contains("saved_floor >= 1") and body.contains("saved_floor <= SIDE_FLOOR"),
+		"saved floor must be clamped to [1, SIDE_FLOOR] so corrupt save data can't crash the cave (main path is 1-6; 7 is the optional annex)")
 
 
 func test_transition_to_overworld_clears_floor() -> void:

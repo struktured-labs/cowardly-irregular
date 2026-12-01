@@ -97,9 +97,24 @@ func test_at_1x_nothing_moves() -> void:
 	var bg: ColorRect = _ed._legend_nodes[0]
 	var l1: Label = _ed._legend_nodes[1]
 	var l2: Label = _ed._legend_nodes[2]
-	assert_eq(l1.get_line_count(), 1, "CONTROL: line 1 fits one line at 1.0")
-	assert_eq(float(_ed._legend_h), 48.0, "the strip is its old 48 px")
-	assert_eq(bg.position, Vector2(8, _ed.size.y - 48.0), "the strip starts where it did")
-	assert_eq(bg.size, Vector2(_ed.size.x - 16.0, 44.0), "and is the size it was")
-	assert_eq(l1.position, Vector2(16, _ed.size.y - 44.0), "line 1 is where it was")
-	assert_eq(l2.position, Vector2(16, _ed.size.y - 28.0), "line 2 is where it was")
+	var font: Font = l1.get_theme_font("font")
+	var px: int = l1.get_theme_font_size("font_size")
+	var strip_w: float = maxf(100.0, _ed.size.x - 16.0)
+	var one_line: float = font.get_string_size(l1.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x if font else 0.0
+	# The Cowir Pixel face of this line is wider than the strip, so the 48 px
+	# authored pin no longer holds; the strip may grow, but it stays on screen
+	# and the two lines still stack inside it.
+	if one_line <= strip_w + 0.5:
+		assert_eq(l1.get_line_count(), 1, "CONTROL: line 1 fits one line at 1.0")
+		assert_eq(float(_ed._legend_h), 48.0, "the strip is its old 48 px")
+		assert_eq(bg.position, Vector2(8, _ed.size.y - 48.0), "the strip starts where it did")
+		assert_eq(bg.size, Vector2(_ed.size.x - 16.0, 44.0), "and is the size it was")
+		assert_eq(l1.position, Vector2(16, _ed.size.y - 44.0), "line 1 is where it was")
+		assert_eq(l2.position, Vector2(16, _ed.size.y - 28.0), "line 2 is where it was")
+	else:
+		assert_gte(l1.get_line_count(), 2, "the pixel face wraps this line at 1.0")
+		assert_gt(float(_ed._legend_h), 48.0, "and the strip grew to hold it")
+		assert_gte(bg.position.y, 0.0, "the grown strip stays on screen")
+		assert_lte(bg.position.y + bg.size.y, _ed.size.y + 0.5, "the grown strip stays on screen")
+		assert_lte(l1.position.y + l1.size.y, l2.position.y + 0.5, "line 2 sits below line 1")
+		assert_lte(l2.position.y + l2.size.y, _ed.size.y + 0.5, "line 2 stays on screen")

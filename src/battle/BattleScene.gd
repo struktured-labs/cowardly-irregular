@@ -59,6 +59,9 @@ const NAME_LABEL_PX := 16  # on-screen size for every monster, whatever its spri
 const ENEMY_HP_BAR_SIZE := Vector2(60, 5)  # on-screen, whatever the sprite scale
 const SIGNATURE_CARD_EDGE := 16.0  # the title card keeps this far from each side of the screen
 const SIGNATURE_CARD_TOP := 84.0
+const CHEESE_POPUP_NAME := "CheeseItPopup"
+const CHEESE_POPUP_SECS := 1.0
+const CHEESE_POPUP_SCALE := 3.0  # the 64px wedge reads as a chunky ~192px splash
 const SUMMON_RISE := 0.9  # battle seconds for a summon to rise out of its circle before it acts
 const SIGNATURE_WINDUP := 0.55  # battle seconds of title card and camera push before a boss's signature sequence
 const SIGNATURE_PUSH := 0.12  # camera push-in for a signature (a crit's is 0.04)
@@ -379,6 +382,12 @@ const THREAT_SIGIL_OFFSET: Vector2 = Vector2(0, -40)
 var _enemy_hp_bars: Dictionary = {}  # {Combatant: Dictionary}
 
 
+## The player side handed to BattleManager: the party, plus the companion as a guest when he has joined.
+## party_members itself never holds him, so sprites, HP rows and menus stay indexed by the five.
+func _players_for_battle() -> Array[Combatant]:
+	return CompanionBattle.with_guest(party_members, self)
+
+
 func set_player(player: Combatant) -> void:
 	"""Set external player from GameLoop (legacy single player)"""
 	party_members = [player]
@@ -457,6 +466,8 @@ func _ready() -> void:
 	## enemy_bottom and the log panel untouched, unlike EnemyStatusPanel's title, which moves the
 	## log's 68px budget by 7px and is held with the enemy-panel trade.
 	_scale_themed_font(turn_info, &"font_size")
+	# The "Battle Controls" tutorial sat on "Round 1 — EXECUTE" (demo 2026-11-30). The header joins the reserved HUD so the hint seats below it.
+	add_to_group(OverworldMinimap.HUD_GROUP)
 	# EnemyStatusPanel's height varies with the roster (more enemies = taller box) — the
 	# log panel's fixed .tscn offsets are only a FALLBACK until the real enemy panel settles.
 	var enemy_panel_for_log := get_node_or_null("UI/EnemyStatusPanel")
@@ -752,6 +763,9 @@ func _create_battle_background() -> void:
 
 func set_command_menu_visible(visible: bool) -> void:
 	"""Public method to show/hide the command menu (called by GameLoop for autobattle editor)"""
+	## The watchdog reads a hidden menu as a WEDGED one. Record who it was hidden for, so a menu the
+	## owner put away on purpose (the rule editor opened mid-turn) is not "recovered" under the editor.
+	_menu_hidden_for = null if visible else (BattleManager.current_combatant if BattleManager else null)
 	if visible:
 		if active_win98_menu and is_instance_valid(active_win98_menu):
 			BattleCommandMenu.trace_menu("[MENU-HIDE] t=%dms visible=%s (called from set_command_menu_visible)" % [Time.get_ticks_msec(), visible])
@@ -995,7 +1009,7 @@ func _start_battle_after_dialogue() -> void:
 		if not is_instance_valid(member):
 			push_warning("[BATTLE] intro confirm arrived with a freed party member — not starting a battle")
 			return
-	BattleManager.start_battle(party_members, test_enemies)
+	BattleManager.start_battle(_players_for_battle(), test_enemies)
 
 
 func _toggle_battle_speed() -> void:
@@ -1288,7 +1302,7 @@ func _start_test_battle() -> void:
 		_show_boss_intro_dialogue()
 	else:
 		# Start battle immediately
-		BattleManager.start_battle(party_members, test_enemies)
+		BattleManager.start_battle(_players_for_battle(), test_enemies)
 
 
 func _create_default_party() -> void:
@@ -2313,7 +2327,7 @@ func _create_status_icon_label(text: String, color: Color) -> PanelContainer:
 
 	var label = Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", TextScale.scaled(8))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(label)
@@ -2369,6 +2383,17 @@ func _update_danger_music() -> void:
 
 func reveal_enemy_stats(enemy: Combatant) -> void:
 	_ui_manager.reveal_enemy_stats(enemy)
+
+
+## The round header is the only battle chrome in the hint's top band; other HUD sits lower or in the side columns.
+func reserved_rect() -> Rect2:
+	if turn_info == null or not is_instance_valid(turn_info):
+		return Rect2()
+	var banner: Control = turn_info.get_parent() as Control
+	if banner == null or not banner.is_visible_in_tree():
+		return Rect2()
+	var r: Rect2 = banner.get_global_rect()
+	return r if r.has_area() else Rect2()
 
 
 func _update_turn_info() -> void:
@@ -2459,10 +2484,29 @@ func _reposition_battle_log_panel_now() -> void:
 	var enemy_bottom: float = enemy_panel.position.y + enemy_panel.size.y
 	if enemy_bottom <= 0.0:
 		return  # layout not settled yet
-	## A tall roster grows the enemy panel past the turn-order card's default top: push the card down, never under it.
+	## A tall roster grows the enemy panel past the turn-order card's default top: slide the
+	## whole card down (top and bottom offsets together). Leave the authored -230/-10
+	## offsets alone when the roster does not cross that rest top — rewriting them from an
+	## un-clamped size (often the first-layout 0, or a grow-to-parent height) exploded the
+	## card to y=-421 / 1141 px and overlapped everything.
 	var ctb: Control = _ui_manager._ctb_panel if _ui_manager and "_ctb_panel" in _ui_manager else null
 	if ctb and is_instance_valid(ctb):
-		ctb.offset_top = maxf(-BattleUIManager.CTB_REST_TOP, enemy_bottom + LOG_PANEL_GAP - get_viewport_rect().size.y)
+		var vp_h: float = get_viewport_rect().size.y
+		var rest_top: float = vp_h - BattleUIManager.CTB_REST_TOP
+		if enemy_bottom + LOG_PANEL_GAP > rest_top:
+			# Use the CONTENT height, not size.y: the authored offsets make size.y=220
+			# even when the card only paints 198 px, and a 220 px card cannot sit
+			# below a 515 px roster without running off the bottom.
+			var card_h: float = ctb.get_combined_minimum_size().y
+			if card_h < 80.0 or card_h > BattleUIManager.CTB_REST_TOP:
+				card_h = ctb.size.y
+			if card_h < 80.0 or card_h > BattleUIManager.CTB_REST_TOP:
+				card_h = BattleUIManager.CTB_REST_TOP - 10.0
+			var desired_top: float = enemy_bottom + LOG_PANEL_GAP
+			# Give up the 10 px bottom margin rather than overlap the roster or run off-stage.
+			desired_top = minf(desired_top, vp_h - card_h)
+			ctb.offset_top = desired_top - vp_h
+			ctb.offset_bottom = desired_top + card_h - vp_h
 	var top: float = enemy_bottom + LOG_PANEL_GAP
 	var ctb_top_at_current_height: float = get_viewport_rect().size.y - BattleUIManager.CTB_REST_TOP
 	var hard_bottom_cap: float = ctb_top_at_current_height - LOG_PANEL_GAP
@@ -2571,7 +2615,7 @@ func _build_input_hint_bar() -> void:
 	# ...and re-derived when the pad arrives or leaves, not only when the bar is first built.
 	if InputProfileManager and not InputProfileManager.input_device_changed.is_connected(_refresh_input_hint_bar):
 		InputProfileManager.input_device_changed.connect(_refresh_input_hint_bar)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", Color(0.85, 0.85, 0.95, 0.95))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -2640,7 +2684,7 @@ func _build_weather_layer() -> void:
 		_weather_tag.offset_top = 8
 		_weather_tag.offset_bottom = 30
 		_weather_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		_weather_tag.add_theme_font_size_override("font_size", TextScale.scaled(12))
+		_weather_tag.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		_weather_tag.add_theme_color_override("font_color", Color(0.8, 0.85, 1.0, 0.9))
 		_weather_tag.visible = false
 		ui_root.add_child(_weather_tag)
@@ -2709,7 +2753,7 @@ func enable_autogrind_console() -> void:
 	_autogrind_console.scroll_active = true
 	_autogrind_console.scroll_following = true
 	_autogrind_console.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_autogrind_console.add_theme_font_size_override("normal_font_size", TextScale.scaled(13))
+	_autogrind_console.add_theme_font_size_override("normal_font_size", TextScale.scaled(14))
 	_autogrind_console.add_theme_font_size_override("bold_font_size", TextScale.scaled(14))
 	_autogrind_console.add_theme_color_override("default_color", Color(0.8, 0.8, 0.9))
 
@@ -3220,10 +3264,25 @@ func signature_sequence(caster: Combatant, ability_id: String) -> String:
 	if monster_id == "":
 		return ""
 	var entry = _load_monsters_data().get(monster_id, {})
-	if not (entry is Dictionary) or str(entry.get("fx_signature", "")) != ability_id:
+	if not (entry is Dictionary):
+		return ""
+	## A boss may own more than one signature (the Rat King's Royal Flush, t337u): fx_signatures {ability_id: {sequence, card}}.
+	var extra := _extra_signature(entry, ability_id)
+	if not extra.is_empty():
+		var extra_seq := str(extra.get("sequence", ""))
+		return extra_seq if extra_seq != "" and not FractalFX.load_sequence(extra_seq).is_empty() else ""
+	if str(entry.get("fx_signature", "")) != ability_id:
 		return ""
 	var seq_id := str(entry.get("fx_signature_sequence", "sig_" + monster_id))
 	return seq_id if not FractalFX.load_sequence(seq_id).is_empty() else ""
+
+
+## The monster row's fx_signatures entry for this ability, or {}.
+static func _extra_signature(entry: Dictionary, ability_id: String) -> Dictionary:
+	var all = entry.get("fx_signatures", {})
+	if not (all is Dictionary) or not (all as Dictionary).has(ability_id) or not ((all as Dictionary)[ability_id] is Dictionary):
+		return {}
+	return (all as Dictionary)[ability_id]
 
 
 ## A tier-3 spell a PARTY member casts takes the screen like a boss signature (struktured batch 2): its vfx "glory" sequence.
@@ -3247,6 +3306,41 @@ func _play_signature_windup(seq_id: String, caster_sprite: Node2D, windup: float
 	return true
 
 
+## Royal Flush's wind-up (t337u): a boss whose ultimate authors vfx.charge_glow throbs that colour for its whole charge
+## turn while motes of its palette are drawn into it and bubble up at its feet. Off at release, break or battle end.
+const CHARGE_GLOW_PULSE := 0.32
+func _boss_charge_glow(boss: Combatant, charging: bool) -> void:
+	var sprite = _get_combatant_sprite(boss)
+	if sprite == null or not is_instance_valid(sprite) or not (sprite is CanvasItem):
+		return
+	var old = sprite.get_meta("_charge_glow_tween") if sprite.has_meta("_charge_glow_tween") else null
+	if old is Tween and (old as Tween).is_valid():
+		(old as Tween).kill()
+	if sprite.has_meta("_charge_glow_tween"):
+		sprite.remove_meta("_charge_glow_tween")
+	if not charging:
+		(sprite as CanvasItem).self_modulate = Color.WHITE
+		return
+	var ult: Dictionary = BattleManager._ultimate_ability_of(boss)
+	var vfx = ult.get("vfx", {})
+	var raw = (vfx as Dictionary).get("charge_glow", null) if vfx is Dictionary else null
+	if not (raw is Array) or (raw as Array).size() < 3:
+		return
+	var glow := Color(float(raw[0]), float(raw[1]), float(raw[2]))
+	var palette := str((vfx as Dictionary).get("charge_palette", "rot"))
+	var facing: float = -1.0 if party_sprite_nodes.has(sprite) else 1.0
+	var tw := create_tween().set_loops()
+	tw.tween_property(sprite, "self_modulate", glow, CHARGE_GLOW_PULSE).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_callback(func():
+		if is_instance_valid(sprite):
+			var hand: Vector2 = _hand_anchor(sprite, facing)
+			var feet: Vector2 = _stable_sprite_anchor(sprite) + Vector2(0, 26)
+			EffectSystem.run_element_phase("gather", hand, hand, 1.0, {"dur": CHARGE_GLOW_PULSE * 2.0, "count": 12, "palette": palette})
+			EffectSystem.run_element_phase("rise", feet, feet, 0.8, {"dur": CHARGE_GLOW_PULSE * 2.0, "count": 6, "palette": palette, "ground_glow": true}))
+	tw.tween_property(sprite, "self_modulate", Color.WHITE, CHARGE_GLOW_PULSE).set_trans(Tween.TRANS_SINE)
+	sprite.set_meta("_charge_glow_tween", tw)
+
+
 ## The card, the bark and the push, then the sequence. Damage numbers wait for its impact like Fire's.
 func _play_signature(caster: Combatant, caster_sprite: Node2D, animator: BattleAnimatorClass, ability: Dictionary, targets: Array, seq_id: String) -> void:
 	_flush_full_render_damage()
@@ -3254,12 +3348,17 @@ func _play_signature(caster: Combatant, caster_sprite: Node2D, animator: BattleA
 	_full_render_dmg_attacker = caster
 	var card: Dictionary = {}
 	var entry = _load_monsters_data().get(str(caster.get_meta("monster_type", "")), {})
-	if entry is Dictionary and entry.get("fx_signature_card") is Dictionary:
+	var extra_sig: Dictionary = _extra_signature(entry, str(ability.get("id", ""))) if entry is Dictionary else {}
+	if not extra_sig.is_empty() and extra_sig.get("card") is Dictionary:
+		card = extra_sig["card"]
+	elif entry is Dictionary and entry.get("fx_signature_card") is Dictionary:
 		card = entry["fx_signature_card"]
 	var monster_id := str(caster.get_meta("monster_type", ""))
 	var is_boss := monster_id != ""
-	# A party glory spell is shown once per SPELL per battle at 1x; a boss's once per boss.
+	# A party glory spell is shown once per SPELL per battle at 1x; a boss's once per boss (each extra signature its own).
 	var shown_key := monster_id if is_boss else "glory:" + str(ability.get("id", seq_id))
+	if is_boss and not extra_sig.is_empty():
+		shown_key = monster_id + ":" + str(ability.get("id", ""))
 	var quiet: bool = not signature_sound_allowed()
 	# He plays at 4x (cowir-main 2026-11-01): a boss's FIRST signature each battle is shown at 1x pacing, later ones compress.
 	var slowed := false
@@ -3586,6 +3685,192 @@ func _show_signature_card(card: Dictionary, ability: Dictionary, hold: float) ->
 	tw.tween_interval(maxf(hold, 0.3))
 	tw.tween_property(panel, "modulate:a", 0.0, 0.25)
 	tw.tween_callback(panel.queue_free)
+
+
+## A chunky cheese wedge pops when Cheese It! actually fires (struktured 2026-11-30:
+## "maybe we need a cheese animation to pop up on the screen"). A refused recast still
+## gets the title card, but not the wedge. The tween is fire-and-forget — it never
+## extends presentation_hold or the signature-card hold — and turbo / autogrind skip
+## it so a grind is not waiting on a 1s splash.
+func _show_cheese_it_popup(combatant: Combatant) -> void:
+	if turbo_mode or autogrind_console_mode:
+		return
+	var ui := get_node_or_null("UI")
+	if ui == null:
+		return
+	var old := ui.get_node_or_null(CHEESE_POPUP_NAME)
+	if old:
+		# Detached first: a queued node keeps the name until frame end, so the new splash would be renamed and lost.
+		old.get_parent().remove_child(old)
+		old.queue_free()
+	var tex: Texture2D = HybridSpriteLoaderClass.load_battle_effect_texture("cheese_wedge")
+	if tex == null:
+		return
+	var root := Node2D.new()
+	root.name = CHEESE_POPUP_NAME
+	root.z_index = 91
+	root.position = _cheese_it_popup_anchor(combatant, ui)
+	ui.add_child(root)
+
+	var wedge := Sprite2D.new()
+	wedge.name = "Wedge"
+	wedge.texture = tex
+	wedge.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	wedge.centered = true
+	var s: float = CHEESE_POPUP_SCALE
+	wedge.scale = Vector2(s * 0.15, s * 0.05)
+	root.add_child(wedge)
+
+	root.process_mode = Node.PROCESS_MODE_ALWAYS
+	_spawn_cheese_crumbs(root)
+	_spawn_cheese_sparkles(root)
+	_drive_cheese_popup(root, wedge, s)
+
+
+## Over the Rat King when his sprite is on the field; otherwise just below the signature card, mid-screen.
+func _cheese_it_popup_anchor(combatant: Combatant, ui: Node) -> Vector2:
+	var sprite: Node2D = _get_combatant_sprite(combatant)
+	if sprite != null and is_instance_valid(sprite) and ui is CanvasItem:
+		var at: Vector2 = sprite.get_global_transform_with_canvas().origin + Vector2(0, -48)
+		return (ui as CanvasItem).get_global_transform_with_canvas().affine_inverse() * at
+	var vp := get_viewport_rect().size
+	return Vector2(vp.x * 0.5, maxf(SIGNATURE_CARD_TOP + 140.0, vp.y * 0.42))
+
+
+## Wall-clock driver so a slowed or hastened battle speed cannot stall or rush the 1s splash.
+## Not awaited by the caller — this is fire-and-forget and never holds the action queue.
+func _drive_cheese_popup(root: Node2D, wedge: Sprite2D, s: float) -> void:
+	var t0: int = Time.get_ticks_msec()
+	while is_instance_valid(root) and is_instance_valid(wedge):
+		var t: float = clampf(float(Time.get_ticks_msec() - t0) / 1000.0 / CHEESE_POPUP_SECS, 0.0, 1.0)
+		_cheese_wedge_pose(wedge, s, t)
+		if t >= 1.0:
+			break
+		# process_always + ignore_time_scale: keep ticking during a card hold or a 4x grind skip.
+		await get_tree().create_timer(0.016, true, true).timeout
+	if is_instance_valid(root):
+		root.queue_free()
+
+
+## t is 0..1 over CHEESE_POPUP_SECS: pop and squash, stretch, wobble, then shrink and fly off.
+func _cheese_wedge_pose(wedge: Sprite2D, s: float, t: float) -> void:
+	if wedge == null or not is_instance_valid(wedge):
+		return
+	var scale_m := Vector2(s, s)
+	var pos := Vector2.ZERO
+	var rot := 0.0
+	var alpha := 1.0
+	if t < 0.12:
+		var u: float = t / 0.12
+		var e: float = 1.0 - pow(1.0 - u, 3.0)
+		scale_m = Vector2(s, s) * Vector2(lerpf(0.15, 1.22, e), lerpf(0.05, 0.72, e))
+		pos.y = lerpf(16.0, -10.0, e)
+	elif t < 0.22:
+		var u: float = (t - 0.12) / 0.10
+		scale_m = Vector2(s, s) * Vector2(lerpf(1.22, 0.88, u), lerpf(0.72, 1.20, u))
+		pos.y = lerpf(-10.0, 0.0, u)
+		rot = lerpf(0.0, -10.0, u)
+	elif t < 0.32:
+		var u: float = (t - 0.22) / 0.10
+		scale_m = Vector2(s, s) * Vector2(lerpf(0.88, 1.0, u), lerpf(1.20, 1.0, u))
+		rot = lerpf(-10.0, 8.0, u)
+	elif t < 0.74:
+		var u: float = (t - 0.32) / 0.42
+		rot = 8.0 * cos(u * PI * 2.2) * (1.0 - u)
+		pos.y = -6.0 * sin(u * PI * 2.0) * (1.0 - u)
+	else:
+		var u: float = (t - 0.74) / 0.26
+		var e: float = u * u
+		scale_m = Vector2(s, s) * (1.0 - e)
+		pos = Vector2(36.0, -80.0) * e
+		rot = lerpf(0.0, 28.0, e)
+		alpha = 1.0 - clampf((u - 0.15) / 0.85, 0.0, 1.0)
+	wedge.scale = scale_m
+	wedge.position = pos
+	wedge.rotation_degrees = rot
+	wedge.modulate.a = alpha
+
+
+func _spawn_cheese_crumbs(root: Node2D) -> void:
+	var crumb_tex := _cheese_blob_texture(Color(0.93, 0.70, 0.16, 1.0), Color(0.55, 0.30, 0.05, 1.0))
+	var bursts: Array[Vector2] = [
+		Vector2(-22, -10), Vector2(24, -14), Vector2(-10, 18),
+		Vector2(18, 16), Vector2(-26, 8), Vector2(10, -22),
+	]
+	for i in bursts.size():
+		var crumb := Sprite2D.new()
+		crumb.texture = crumb_tex
+		crumb.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		crumb.scale = Vector2(1.4, 1.4)
+		crumb.modulate.a = 0.0
+		root.add_child(crumb)
+		var dest: Vector2 = bursts[i]
+		var ctw := crumb.create_tween()
+		ctw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		ctw.set_ignore_time_scale(true)
+		ctw.tween_property(crumb, "modulate:a", 1.0, 0.06)
+		ctw.parallel().tween_property(crumb, "position", dest, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		ctw.chain().tween_property(crumb, "position", dest + Vector2(0, 18), 0.32).set_trans(Tween.TRANS_SINE)
+		ctw.parallel().tween_property(crumb, "modulate:a", 0.0, 0.32)
+		ctw.parallel().tween_property(crumb, "scale", Vector2(0.4, 0.4), 0.32)
+
+
+func _spawn_cheese_sparkles(root: Node2D) -> void:
+	var spark_tex := _cheese_sparkle_texture()
+	var spots: Array[Vector2] = [
+		Vector2(-36, -28), Vector2(34, -22), Vector2(22, 26), Vector2(-20, 24),
+	]
+	for i in spots.size():
+		var spark := Sprite2D.new()
+		spark.texture = spark_tex
+		spark.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spark.position = spots[i]
+		spark.scale = Vector2.ZERO
+		spark.modulate = Color(1.0, 0.95, 0.65, 0.0)
+		root.add_child(spark)
+		var stw := spark.create_tween()
+		stw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		stw.set_ignore_time_scale(true)
+		stw.tween_interval(0.08 + 0.06 * i)
+		stw.tween_property(spark, "scale", Vector2(1.6, 1.6), 0.10)
+		stw.parallel().tween_property(spark, "modulate:a", 1.0, 0.08)
+		stw.chain().tween_property(spark, "scale", Vector2(0.4, 0.4), 0.18)
+		stw.parallel().tween_property(spark, "modulate:a", 0.0, 0.18)
+		stw.chain().tween_property(spark, "scale", Vector2(1.2, 1.2), 0.10)
+		stw.parallel().tween_property(spark, "modulate:a", 0.85, 0.08)
+		stw.chain().tween_property(spark, "scale", Vector2.ZERO, 0.16)
+		stw.parallel().tween_property(spark, "modulate:a", 0.0, 0.16)
+
+
+func _cheese_blob_texture(fill: Color, outline: Color) -> Texture2D:
+	var img := Image.create(5, 5, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for p in [Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0),
+			Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1),
+			Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2),
+			Vector2i(1, 3), Vector2i(2, 3), Vector2i(3, 3),
+			Vector2i(2, 4)]:
+		img.set_pixelv(p, fill)
+	for p in [Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0), Vector2i(0, 1), Vector2i(4, 1),
+			Vector2i(0, 2), Vector2i(4, 2), Vector2i(1, 3), Vector2i(3, 3), Vector2i(2, 4)]:
+		img.set_pixelv(p, outline)
+	return ImageTexture.create_from_image(img)
+
+
+func _cheese_sparkle_texture() -> Texture2D:
+	var img := Image.create(7, 7, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var gold := Color(1.0, 0.95, 0.55, 1.0)
+	var white := Color(1.0, 1.0, 0.9, 1.0)
+	for i in 7:
+		img.set_pixel(3, i, gold)
+		img.set_pixel(i, 3, gold)
+	img.set_pixel(3, 3, white)
+	img.set_pixel(2, 2, gold)
+	img.set_pixel(4, 2, gold)
+	img.set_pixel(2, 4, gold)
+	img.set_pixel(4, 4, gold)
+	return ImageTexture.create_from_image(img)
 
 
 func _ability_sequence(ability: Dictionary) -> String:
@@ -4874,6 +5159,14 @@ func _process(delta: float) -> void:
 				_restart_battle()
 
 
+## Who the command menu was deliberately hidden for (set_command_menu_visible(false)), or null.
+## struktured's play log 2026-11-29 22:29: opening the rule editor on the Rogue's turn hid the menu;
+## 2.5s later the watchdog called it wedged and force-spawned a menu UNDER the editor, and three
+## retries in (~10s of editing) its terminal fallback would have auto-resolved the turn he was
+## editing rules for. Keyed to the combatant so a stale flag can never mute the next member's turn.
+var _menu_hidden_for: Variant = null
+
+
 ## Menu-never-spawned self-heal (msg 2372/2379): force-spawn after MENU_WATCHDOG_MS, terminal-fallback to autobattle after MAX_RETRIES.
 func _tick_menu_watchdog() -> void:
 	var bm = BattleManager
@@ -4896,6 +5189,9 @@ func _tick_menu_watchdog() -> void:
 	if _a_boss_line_owns_the_screen() or (is_instance_valid(active_win98_menu) and active_win98_menu.visible):
 		_reset_menu_watchdog()
 		return
+	if _menu_hidden_for != null and is_instance_valid(_menu_hidden_for) and _menu_hidden_for == pc:
+		_reset_menu_watchdog()
+		return
 	var now: int = Time.get_ticks_msec()
 	if _menu_wd_started_ms == 0:
 		_menu_wd_started_ms = now
@@ -4903,7 +5199,7 @@ func _tick_menu_watchdog() -> void:
 	if now - _menu_wd_started_ms < MENU_WATCHDOG_MS:
 		return
 	# A spotlight-locked PC can't hold a manual menu — skip the 3x force-spawn ladder (~10s) and autobattle-resolve now. EXCEPT its own solo duel: the duelist plays manually there, so keep retrying rather than stealing the turn.
-	var own_solo_duel: bool = bm.player_party.size() == 1 and pc in bm.player_party
+	var own_solo_duel: bool = bm.player_party.size() == 1 and pc in bm.player_party and not pc.is_guest
 	if "autobattle_locked" in pc and pc.autobattle_locked and not own_solo_duel:
 		log_message("[color=orange]⚠ %s auto-resolving turn (spotlight-locked, no manual menu)[/color]" % pc.combatant_name)
 		_reset_menu_watchdog()
@@ -5297,7 +5593,7 @@ func _restart_battle() -> void:
 	# Spawn new enemies and start battle
 	_spawn_enemies()
 	_create_battle_sprites()
-	BattleManager.start_battle(party_members, test_enemies)
+	BattleManager.start_battle(_players_for_battle(), test_enemies)
 
 
 ## CTB Phase Handlers
@@ -5478,6 +5774,27 @@ func _on_action_executing(combatant: Combatant, action: Dictionary) -> void:
 	# Placed above the animator lookup deliberately — that guard returns early for any
 	# combatant without one, and losing a turn is exactly as audible either way.
 	_cue_if_turn_skipped(action)
+
+	# Cheese It! announces like a signature card so the funny name is on screen, not only in the log.
+	# The spoken bark ("Cheese it!") is voiced the same way a signature card bark is: prerendered
+	# play_voiced_line, only when the wall can actually appear. The card title/subtitle stay flavour.
+	if str(action.get("type", "")) == "ability":
+		var cheese_ability: Dictionary = JobSystem.get_ability(str(action.get("ability_id", ""))) if JobSystem else {}
+		if bool(cheese_ability.get("covers_caster", false)):
+			var cheese_hold: float = 0.7
+			# Yield the front as the card lands, but only when a wall can actually appear
+			# (a recast refused by a standing wall, the cap, or the cooldown must not walk him back).
+			if BattleManager and BattleManager._cheese_it_allowed(combatant):
+				var bark: String = str(cheese_ability.get("bark", "Cheese it!"))
+				if bark != "" and SoundManager != null:
+					var cheese_sec: float = SoundManager.play_voiced_line(combatant.combatant_name, bark, self)
+					cheese_hold = maxf(cheese_hold, cheese_sec * Engine.time_scale)
+				_begin_cheese_king_step_back(combatant)
+				_show_cheese_it_popup(combatant)
+			_show_signature_card({
+				"title": str(cheese_ability.get("name", "Cheese It!")),
+				"subtitle": "A wall of rats scrambles into place!",
+			}, cheese_ability, cheese_hold)
 
 	# Get combatant's animator and sprite
 	var animator = _get_combatant_animator(combatant)
@@ -6919,6 +7236,7 @@ func _on_action_executed(combatant: Combatant, action: Dictionary, targets: Arra
 
 ## A charging boss leans the music back (main 23917): only a FULL-tier battle dips, and a release always passes.
 func _on_boss_charge_changed(boss: Combatant, charging: bool) -> void:
+	_boss_charge_glow(boss, charging)
 	if charging and not (_intent_tier() == BattleJuice.Tier.FULL):
 		return
 	SoundManager.duck_for_charge(charging, boss)
@@ -7337,9 +7655,17 @@ func _on_summon_hp_changed(enemy: Combatant, old_value: int, new_value: int) -> 
 
 
 func _on_summon_died(enemy: Combatant) -> void:
+	# Swarm / guard rats also die through this hook and do not carry cheese_wall_for.
+	# Godot 4 errors on get_meta(key, null) when the key is missing.
+	var wall_owner = DamageRules.cheese_wall_owner(enemy)
 	var idx = test_enemies.find(enemy)
 	if idx >= 0:
 		_on_enemy_died(idx)
+	if wall_owner is Combatant:
+		if BattleManager and BattleManager.has_method("_note_cheese_it_wall_cleared"):
+			BattleManager._note_cheese_it_wall_cleared(wall_owner)
+		_restore_cheese_king_if_wall_down(wall_owner)
+	_update_ui()
 
 
 func _on_enemy_hp_changed(old_value: int, new_value: int, enemy_idx: int) -> void:
@@ -8176,13 +8502,29 @@ func _clear_trust_pill() -> void:
 
 
 func _on_advance_trash_talk(combatant: Combatant, line: String) -> void:
-	"""Show a brief cocky one-liner before a big Advance combo"""
+	"""Show a brief cocky one-liner before a big Advance combo, and voice it when a clip exists."""
 	if turbo_mode:
 		return
 	var sprite = _get_combatant_sprite(combatant)
 	if sprite and is_instance_valid(sprite):
 		_spawn_quip_bubble(sprite, combatant.combatant_name, line, _get_job_quip_color(combatant))
 	log_message('[color=yellow]%s: "%s"[/color]' % [combatant.combatant_name, line])
+	_voice_advance_trash_talk(combatant, line)
+
+
+## Prerendered play_voiced_line only: live TTS is already skipped on web by VoiceService,
+## and a second bark must not cut a line or a boss that's already speaking.
+func _voice_advance_trash_talk(combatant: Combatant, line: String) -> void:
+	if autogrind_console_mode or SoundManager == null or line.strip_edges() == "":
+		return
+	if SoundManager.is_voiced_line_playing() or (SoundManager._voice_player != null and SoundManager._voice_player.playing):
+		return
+	var speaker: String = BattleManager.advance_trash_talk_speaker(combatant)
+	if speaker == "":
+		return
+	var sec: float = SoundManager.play_voiced_line(speaker, line, self)
+	if sec > 0.0 and BattleManager != null:
+		BattleManager.presentation_hold = maxf(BattleManager.presentation_hold, sec * Engine.time_scale)
 
 
 ## Tick 122: party combat dialogue lines (turn_start/low_hp/big_hit_taken/
@@ -9000,27 +9342,34 @@ func _show_victory_results() -> void:
 	_results_display.show_victory_results()
 
 
-## Every name on the field, the DEFEATED included: the enemy panel still lists "Goblin A ✗ DEFEATED", so a summon
-## taking that letter showed two Goblin A rows (struktured, 2026-10-31). Was living-only, to stop a survivor's
-## letter being reused; counting the dead too keeps that and closes the second collision.
+## Names that still occupy a side-panel slot. Mid-battle summons leave the panel when they
+## die (struktured 2026-11-29), so their letters free up; original encounter KOs still listed
+## as DEFEATED keep their letter so a new summon cannot mint a duplicate row.
 static func summon_names_taken(enemies: Array) -> Array:
 	var out: Array = []
 	for e in enemies:
-		if is_instance_valid(e):
+		if is_instance_valid(e) and BattleUIManager.lists_enemy_in_status_panel(e):
 			out.append(str(e.combatant_name))
 	return out
 
 
-static func pick_summon_name(base_name: String, living_same_type: Array) -> String:
-	if living_same_type.is_empty():
+static func pick_summon_name(base_name: String, taken: Array) -> String:
+	if taken.is_empty():
 		return base_name
 	var used: Dictionary = {}
-	for n in living_same_type:
-		used[str(n).trim_prefix(base_name).strip_edges()] = true
-	for letter in ["A", "B", "C", "D", "E"]:
+	for n in taken:
+		var s := str(n)
+		if s == base_name:
+			used[""] = true
+			continue
+		used[s.trim_prefix(base_name).strip_edges()] = true
+	for letter in ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"]:
 		if not used.has(letter):
 			return base_name + " " + letter
-	return base_name + " F"
+	var i := 2
+	while used.has(str(i)):
+		i += 1
+	return base_name + " " + str(i)
 
 
 func _on_monster_summoned(monster_type: String, summoner: Combatant) -> void:
@@ -9039,6 +9388,14 @@ func _on_monster_summoned(monster_type: String, summoner: Combatant) -> void:
 	enemy.initialize(stats)
 	add_child(enemy)
 	enemy.set_meta("monster_type", monster_type)
+	enemy.set_meta("summoned", true)
+	var summon_flags: Dictionary = BattleManager.take_pending_summon_flags()
+	if bool(summon_flags.get("cheese_wall", false)):
+		enemy.set_meta("cheese_wall", true)
+		var wall_for = summon_flags.get("cheese_wall_for", summoner)
+		if wall_for != null:
+			enemy.set_meta("cheese_wall_for", wall_for)
+		enemy.set_meta("cheese_wall_index", int(summon_flags.get("cheese_wall_index", 0)))
 
 	# Add weaknesses/resistances
 	for weakness in monster_data.get("weaknesses", []):
@@ -9087,14 +9444,21 @@ func _present_summoned_enemy(enemy: Combatant, monster_type: String, new_idx: in
 	var summon_depth_scale: float = 1.0 - float(new_idx) * 0.05
 	var final_scale: float = summon_depth_scale * size_bump
 
-	# Position near the summoner or in an available slot
+	# Position near the summoner or in an available slot.
+	# Cheese It! wall rats stand between the party and the Rat King, not in leftover 3-slot gaps.
 	var base_pos = Vector2(200, 300)
-	var free_slot: int = _freest_enemy_slot()
-	if free_slot >= 0:
-		sprite.position = enemy_positions[free_slot].global_position
+	if DamageRules.is_cheese_wall_minion(enemy):
+		var wall_owner = DamageRules.cheese_wall_owner(enemy)
+		if wall_owner is Combatant:
+			_begin_cheese_king_step_back(wall_owner)
+		sprite.position = _cheese_wall_slot_position(enemy)
 	else:
-		# Calculate position based on existing enemies
-		sprite.position = base_pos + Vector2(new_idx * 80, (new_idx % 2) * 50)
+		var free_slot: int = _freest_enemy_slot()
+		if free_slot >= 0:
+			sprite.position = enemy_positions[free_slot].global_position
+		else:
+			# Calculate position based on existing enemies
+			sprite.position = base_pos + Vector2(new_idx * 80, (new_idx % 2) * 50)
 
 	sprite.play("idle")
 	## Built at its FINAL scale: the name, HP bar and status icons below each undo the sprite's scale AT
@@ -9127,6 +9491,9 @@ func _present_summoned_enemy(enemy: Combatant, monster_type: String, new_idx: in
 	# Spawn animation - pop in with flash (overshoot and settle at the computed size, not 1.0)
 	sprite.scale = Vector2(0.01, 0.01)  # Start nearly invisible (not ZERO to avoid tween issues)
 	var tween = create_tween()
+	if bool(enemy.get_meta("cheese_wall", false)):
+		# Stagger the four rats so they scramble into a wall, not a single pop.
+		tween.tween_interval(0.08 * float(int(enemy.get_meta("cheese_wall_index", 0))))
 	tween.tween_property(sprite, "scale", Vector2(final_scale * 1.3, final_scale * 1.3), 0.15)
 	tween.tween_property(sprite, "scale", Vector2(final_scale, final_scale), 0.1)
 	# Guarantee final scale in case tween is interrupted
@@ -9831,6 +10198,101 @@ static func formation_slot(i: int, count: int) -> int:
 	if count == 2:
 		return 0 if i == 0 else 2
 	return i
+
+
+## Cheese It! layout (256px idle figures, measured opaque bounds). The king steps
+## back from the party (negative X) and the four rats stand in the grass he left,
+## so they no longer sit on his cape or on "CAVE RAT KING".
+const CHEESE_KING_BACK_WANTED := 80.0
+const CHEESE_FIELD_LEFT_MIN := 255.0  # staff tip must stay off the left enemy panel
+const CHEESE_KING_FIGURE_LEFT := 103.0
+const CHEESE_KING_FIGURE_RIGHT := 102.0
+const CHEESE_RAT_FIGURE_LEFT := 86.0
+const CHEESE_WALL_X := 165.0  # from his ORIGINAL home; slid 50px toward the king so the wall leaves the Rogue/Bard (struktured 2026-11-29)
+const CHEESE_WALL_Y := [-120.0, -40.0, 40.0, 120.0]
+const CHEESE_WALL_X_STAGGER := [10.0, 24.0, 24.0, 10.0]  # middle pair slightly forward: a wall, not one blob
+const CHEESE_STEP_SECS := 0.32
+
+
+static func cheese_king_back_step(origin: Vector2) -> float:
+	var max_step: float = origin.x - CHEESE_KING_FIGURE_LEFT - CHEESE_FIELD_LEFT_MIN
+	return clampf(CHEESE_KING_BACK_WANTED, 0.0, maxf(0.0, max_step))
+
+
+static func cheese_king_backed_home(origin: Vector2) -> Vector2:
+	return Vector2(origin.x - cheese_king_back_step(origin), origin.y)
+
+
+static func cheese_wall_slot_from_origin(origin: Vector2, idx: int) -> Vector2:
+	idx = clampi(idx, 0, 3)
+	return Vector2(
+		origin.x + CHEESE_WALL_X + float(CHEESE_WALL_X_STAGGER[idx]),
+		origin.y + float(CHEESE_WALL_Y[idx])
+	)
+
+
+## A Cheese It! rat stands in a vertical wall in the grass between the (stepped-back) king and the party.
+func _cheese_wall_slot_position(enemy: Combatant) -> Vector2:
+	var idx: int = clampi(int(enemy.get_meta("cheese_wall_index", 0)), 0, 3)
+	var owner = DamageRules.cheese_wall_owner(enemy)
+	var origin := Vector2(360, 360)
+	if owner is Combatant:
+		var owner_sprite: Node2D = _get_combatant_sprite(owner)
+		if owner_sprite != null and is_instance_valid(owner_sprite):
+			# Use the pre-step home if he has already yielded the front, so the wall stays put.
+			if owner_sprite.has_meta("cheese_wall_origin_home"):
+				origin = owner_sprite.get_meta("cheese_wall_origin_home")
+			else:
+				origin = owner_sprite.get_meta("home_position", owner_sprite.position)
+	return cheese_wall_slot_from_origin(origin, idx)
+
+
+## Click, sway, lunge and HP bars all read this rest. Keep the two books in agreement.
+func _set_enemy_rest(sprite: Node2D, pos: Vector2) -> void:
+	if sprite == null or not is_instance_valid(sprite):
+		return
+	sprite.set_meta("home_position", pos)
+	var i: int = enemy_sprite_nodes.find(sprite)
+	if i >= 0 and i < _enemy_base_positions.size():
+		_enemy_base_positions[i] = pos
+
+
+## The king yields the front as the wall scrambles in. Idempotent while a wall is already up.
+func _begin_cheese_king_step_back(owner: Combatant) -> void:
+	if owner == null or not is_instance_valid(owner):
+		return
+	var sprite: Node2D = _get_combatant_sprite(owner)
+	if sprite == null or not is_instance_valid(sprite):
+		return
+	if sprite.has_meta("cheese_wall_origin_home"):
+		return
+	var origin: Vector2 = sprite.get_meta("home_position", sprite.position)
+	var backed: Vector2 = cheese_king_backed_home(origin)
+	if backed.x >= origin.x - 0.5:
+		return  # no room to step back; leave him where he is
+	sprite.set_meta("cheese_wall_origin_home", origin)
+	_set_enemy_rest(sprite, backed)
+	var tw := create_tween()
+	tw.tween_property(sprite, "position", backed, CHEESE_STEP_SECS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+## Once every wall rat is down, he walks back to the home a later Cheese It! can yield again.
+func _restore_cheese_king_if_wall_down(owner: Combatant) -> void:
+	if owner == null or not is_instance_valid(owner):
+		return
+	for e in test_enemies:
+		if e == null or not is_instance_valid(e) or not e.is_alive:
+			continue
+		if DamageRules.is_cheese_wall_minion(e) and DamageRules.cheese_wall_owner(e) == owner:
+			return
+	var sprite: Node2D = _get_combatant_sprite(owner)
+	if sprite == null or not is_instance_valid(sprite) or not sprite.has_meta("cheese_wall_origin_home"):
+		return
+	var origin: Vector2 = sprite.get_meta("cheese_wall_origin_home")
+	sprite.remove_meta("cheese_wall_origin_home")
+	_set_enemy_rest(sprite, origin)
+	var tw := create_tween()
+	tw.tween_property(sprite, "position", origin, CHEESE_STEP_SECS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 ## The marker farthest from every enemy already standing, for a mid-battle summon; -1 when all are crowded.
