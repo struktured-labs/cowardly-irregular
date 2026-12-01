@@ -8398,6 +8398,26 @@
       "path": "res://assets/sprites/props/dungeon/great_door.png",
       "tier": "T1",
       "source": "32x32 dark iron double door in a gold frame, its lock a gold boss holding the Big Key's red jewel; draw with no tint (replaces _door_texture tinted for the 'big_key' lock). Drawn by tools/gen_dungeon_keys.py ($0, deterministic) to replace DungeonMechanics.gd's procedural placeholder named here, which stays as the fallback. T1, awaiting artist review."
+    },
+    "timed_plate": {
+      "path": "res://assets/sprites/props/dungeon/timed_plate.png",
+      "tier": "T1",
+      "source": "26x26 bevelled stone plate with a lit hourglass, the same canvas as DungeonMechanics._timed_plate_texture. Drawn by tools/gen_dungeon_keys.py ($0, deterministic) to replace the procedural placeholder named here, which stays as the fallback. T1, awaiting artist review."
+    },
+    "barrier": {
+      "path": "res://assets/sprites/props/dungeon/barrier.png",
+      "tier": "T1",
+      "source": "32x32 iron portcullis filling its cell, its points glowing; replaces DungeonMechanics._barrier_texture (the timed gate and the block gate). Drawn by tools/gen_dungeon_keys.py ($0, deterministic) to replace the procedural placeholder named here, which stays as the fallback. T1, awaiting artist review."
+    },
+    "lever_off": {
+      "path": "res://assets/sprites/props/dungeon/lever_off.png",
+      "tier": "T1",
+      "source": "28x28 lever on a stone base, arm leaning left, red knob; replaces DungeonPuzzleLayer._lever_texture(false). Drawn by tools/gen_dungeon_keys.py ($0, deterministic) to replace the procedural placeholder named here, which stays as the fallback. T1, awaiting artist review."
+    },
+    "lever_on": {
+      "path": "res://assets/sprites/props/dungeon/lever_on.png",
+      "tier": "T1",
+      "source": "28x28 the same lever thrown: arm leaning right, green knob (position AND colour change); replaces _lever_texture(true). Drawn by tools/gen_dungeon_keys.py ($0, deterministic) to replace the procedural placeholder named here, which stays as the fallback. T1, awaiting artist review."
     }
   },
   "summon_art": {

@@ -10,6 +10,9 @@ red-jewelled Big Key / the same jewel in the great door's lock.
   assets/sprites/props/dungeon/big_key.png      24x34  heavy gold key, horned bow around a red jewel, three-tooth bit
   assets/sprites/props/dungeon/locked_door.png  32x32  bound plank door, brass lock plate (replaces _door_texture)
   assets/sprites/props/dungeon/great_door.png   32x32  dark iron double door, gold frame, the jewel lock
+  assets/sprites/props/dungeon/timed_plate.png  26x26  stone plate with a lit hourglass (replaces _timed_plate_texture)
+  assets/sprites/props/dungeon/barrier.png      32x32  iron portcullis, hot points (replaces _barrier_texture)
+  assets/sprites/props/dungeon/lever_off/_on.png 28x28 lever on a stone base, red knob left / green knob right (_lever_texture)
     uv run python tools/gen_dungeon_keys.py
 """
 from __future__ import annotations
@@ -160,9 +163,89 @@ def great_door() -> Image.Image:
     return im
 
 
+STONE = [(52, 44, 42), (84, 72, 66), (118, 102, 92), (150, 134, 120)]
+HOT = [(150, 40, 24), (226, 104, 30), (252, 190, 60), (255, 240, 170)]
+KNOB = {False: [(140, 36, 30), (214, 70, 50), (255, 150, 120)], True: [(40, 110, 44), (88, 190, 80), (190, 250, 160)]}
+
+
+def timed_plate() -> Image.Image:
+    """A bevelled stone plate with an hourglass cut into it, the sand lit: it opens a gate only for a while."""
+    im = Image.new("RGBA", (26, 26))
+    for y in range(26):
+        for x in range(26):
+            rim = min(x, y, 25 - x, 25 - y)
+            c = STONE[3] if rim < 2 and (x < 2 or y < 2) else STONE[0] if rim < 2 else STONE[1] if rim == 2 else STONE[2]
+            if rim > 2 and (x * 5 + y * 9) % 19 == 0:
+                c = STONE[1]
+            _put(im, x, y, c)
+    for y in range(6, 20):                          # hourglass: two triangles meeting at the waist
+        half = abs(y - 12.5)
+        w = int(round(half * 0.8)) + 1
+        for x in range(13 - w, 13 + w):
+            edge = x in (13 - w, 13 + w - 1)
+            upper = y < 13
+            sand = (upper and y >= 9) or (not upper and y >= 17)
+            _put(im, x, y, STONE[0] if edge else HOT[2 if upper else 1] if sand else (24, 18, 18))
+    for x in range(8, 18):                          # caps
+        _put(im, x, 5, STONE[0])
+        _put(im, x, 20, STONE[0])
+    _put(im, 12, 14, HOT[3])                        # a falling grain
+    _put(im, 12, 15, HOT[2])
+    return im
+
+
+def barrier() -> Image.Image:
+    """An iron portcullis filling its cell: five bars and two cross-straps, the points glowing from the heat below."""
+    im = Image.new("RGBA", (32, 32))
+    for bx in (3, 9, 15, 21, 27):
+        for y in range(0, 31):
+            _put(im, bx, y, IRON[3] if y < 2 else IRON[2])
+            _put(im, bx + 1, y, IRON[1])
+        for k, c in enumerate((HOT[1], HOT[2])):    # a spear point at the foot, hot
+            _put(im, bx, 29 + k, c)
+            _put(im, bx + 1, 29 + k, HOT[0] if k == 0 else HOT[1])
+    for y0 in (6, 20):
+        for x in range(1, 31):
+            _put(im, x, y0, IRON[3])
+            _put(im, x, y0 + 1, IRON[1])
+            _put(im, x, y0 + 2, IRON[0])
+        for bx in (3, 9, 15, 21, 27):               # a rivet where each bar crosses
+            _put(im, bx, y0 + 1, GOLD[2])
+    _outline(im, (16, 14, 20))
+    return im
+
+
+def lever(thrown: bool) -> Image.Image:
+    """A lever on a stone base; the arm leans left with a red knob until thrown, then right with a green one."""
+    im = Image.new("RGBA", (28, 28))
+    for y in range(20, 27):                         # the base, a bevelled block with a slot
+        for x in range(5, 23):
+            c = STONE[3] if y == 20 else STONE[0] if y == 26 or x == 22 else STONE[1] if x == 5 else STONE[2]
+            _put(im, x, y, c)
+    for x in range(10, 18):
+        _put(im, x, 21, (24, 18, 18))
+    px, py = 13.5, 21.0
+    ang = math.radians(-50 if thrown else -130)
+    for t in range(0, 15):                          # the arm, two pixels thick, lit on top
+        x = px + math.cos(ang) * t
+        y = py + math.sin(ang) * t
+        _put(im, round(x), round(y), IRON[3])
+        _put(im, round(x), round(y) + 1, IRON[1])
+    kx, ky = px + math.cos(ang) * 16, py + math.sin(ang) * 16
+    k = KNOB[thrown]
+    for y in range(28):
+        for x in range(28):
+            d = math.hypot(x - kx, y - ky)
+            if d <= 3.2:
+                _put(im, x, y, k[2] if (kx - x) + (ky - y) > 2 else k[1] if (kx - x) + (ky - y) > -2 else k[0])
+    _outline(im, (20, 16, 18))
+    return im
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, fn in (("small_key", small_key), ("big_key", big_key), ("locked_door", locked_door), ("great_door", great_door)):
+    for name, fn in (("small_key", small_key), ("big_key", big_key), ("locked_door", locked_door), ("great_door", great_door),
+                     ("timed_plate", timed_plate), ("barrier", barrier), ("lever_off", lambda: lever(False)), ("lever_on", lambda: lever(True))):
         fn().save(OUT / f"{name}.png")
         print("wrote", (OUT / f"{name}.png").relative_to(ROOT), fn().size)
 
