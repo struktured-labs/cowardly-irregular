@@ -180,6 +180,10 @@ func _device_y() -> float:
 	return 30.0 * _tf()
 
 
+func _header_band_h() -> float:
+	return maxf(float(HEADER_BAND) * _tf(), _device_h() + 2.0)
+
+
 func _rows_top() -> float:
 	return maxf(float(ROW_START_Y), _device_y() + _device_h() + 2.0)
 
@@ -189,7 +193,7 @@ func _rows_top() -> float:
 func _rows_avail() -> float:
 	if not (_panel and is_instance_valid(_panel)):
 		return 0.0
-	return _flash_y(_panel.size.y) - _rows_top() - float(HEADER_BAND) * _tf() - ACTION_BLOCK_GAP
+	return _flash_y(_panel.size.y) - _rows_top() - _header_band_h() - ACTION_BLOCK_GAP
 
 
 func _tf() -> float:
@@ -268,8 +272,8 @@ func _panel_h_frac() -> float:
 	if size.y <= 0.0:
 		return 0.88
 	var rows: int = ROW_ACTION_FIRST + InputProfileManager.REMAPPABLE_ACTIONS.size() + 3
-	var needed: float = float(ROW_START_Y) * _tf() + float(rows * ROW_HEIGHT) \
-		+ float(HEADER_BAND) * _tf() + _bottom_gap() + _footer_line_h() * 2.0 + 16.0
+	var needed: float = _rows_top() + float(rows) * maxf(float(ROW_HEIGHT), _device_h() + 8.0) \
+		+ _header_band_h() + _bottom_gap() + _footer_line_h() * 2.0 + 16.0
 	return clampf(needed / size.y, 0.88, 0.96)
 
 
@@ -320,6 +324,16 @@ func _relayout_rows() -> void:
 		y += rh
 		if i == ROW_HELP:
 			y += HEADER_BAND * _tf()
+
+
+	if _highlight_refs.size() > ROW_ACTION_FIRST and _highlight_refs[ROW_ACTION_FIRST]:
+		var action_top: float = (_highlight_refs[ROW_ACTION_FIRST] as Control).position.y
+		for n in ["ColHeaderAction", "ColHeaderGamepad", "ColHeaderKeyboard", "ColHeaderMouse"]:
+			var hdr := _rows_content.get_node_or_null(n) as Label
+			if hdr:
+				hdr.position.y = action_top - _header_band_h()
+				hdr.custom_minimum_size.y = _header_band_h()
+				hdr.size.y = _header_band_h()
 
 
 func _footer_text() -> String:
@@ -469,30 +483,18 @@ func _build_ui() -> void:
 
 	# Column header — only shown for the action rows so user knows what
 	# the right-hand columns mean. Drawn just above the first action row.
-	var col_header_pad = Label.new()
-	col_header_pad.text = "Action"
-	col_header_pad.position = Vector2(_col_x()[0], float(ROW_ACTION_FIRST * _row_h()) + 1.0)
-	col_header_pad.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	col_header_pad.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
-	_rows_content.add_child(col_header_pad)
-	var col_header_pad_btn = Label.new()
-	col_header_pad_btn.text = "Gamepad"
-	col_header_pad_btn.position = Vector2(_col_x()[1], float(ROW_ACTION_FIRST * _row_h()) + 1.0)
-	col_header_pad_btn.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	col_header_pad_btn.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
-	_rows_content.add_child(col_header_pad_btn)
-	var col_header_kb = Label.new()
-	col_header_kb.text = "Keyboard"
-	col_header_kb.position = Vector2(_col_x()[2], float(ROW_ACTION_FIRST * _row_h()) + 1.0)
-	col_header_kb.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	col_header_kb.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
-	_rows_content.add_child(col_header_kb)
-	var col_header_mouse = Label.new()
-	col_header_mouse.text = "Mouse"
-	col_header_mouse.position = Vector2(_col_x()[3], float(ROW_ACTION_FIRST * _row_h()) + 1.0)
-	col_header_mouse.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	col_header_mouse.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
-	_rows_content.add_child(col_header_mouse)
+	for pair in [["ColHeaderAction", "Action", 0], ["ColHeaderGamepad", "Gamepad", 1],
+			["ColHeaderKeyboard", "Keyboard", 2], ["ColHeaderMouse", "Mouse", 3]]:
+		var hdr := Label.new()
+		hdr.name = str(pair[0])
+		hdr.text = str(pair[1])
+		hdr.position = Vector2(_col_x()[int(pair[2])], float(ROW_ACTION_FIRST * _row_h()) - _header_band_h())
+		hdr.custom_minimum_size = Vector2(200, _header_band_h())
+		hdr.size = Vector2(200, _header_band_h())
+		hdr.clip_text = true
+		hdr.add_theme_font_size_override("font_size", TextScale.scaled(14))
+		hdr.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
+		_rows_content.add_child(hdr)
 
 	# Build rows
 	_compute_row_indices()
@@ -508,7 +510,7 @@ func _build_ui() -> void:
 	# The full reference, reachable from inside the game. Sits here rather than only on the
 	# title screen because that copy is unreachable once a session starts.
 	_add_row(ROW_HELP, y, "How to Play", "View full reference", true)
-	y += _row_h() + HEADER_BAND * _tf()
+	y += _row_h() + _header_band_h()
 
 	var row_idx = ROW_ACTION_FIRST
 	for action in InputProfileManager.REMAPPABLE_ACTIONS:

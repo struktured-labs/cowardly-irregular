@@ -546,11 +546,12 @@ func _build_grid_panel(panel_size: Vector2) -> Control:
 	var title = Label.new()
 	title.text = "INTERRUPT RULES (OR)"
 	title.position = Vector2(8, _grew(4))
-	title.size = Vector2(panel_size.x - 16, _title_line_h())
 	title.clip_text = true
 	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", HEADER_COLOR)
 	panel.add_child(title)
+	title.custom_minimum_size = Vector2(panel_size.x - 16, _title_line_h())
+	title.size = Vector2(panel_size.x - 16, _title_line_h())
 
 	# Grid container
 	var start_h := _start_btn_h()
@@ -979,6 +980,14 @@ func _footer_reserve() -> float:
 
 ## A row is as tall as its own wrapped text: a literal CELL_HEIGHT cut 5px off every condition cell
 ## at the DEFAULT size, before accessibility scaling was in the picture at all.
+func _modal_btn_size(caption: String) -> Vector2:
+	var px: int = TextScale.scaled(14)
+	var f: Font = _label_face()
+	var line: float = f.get_height(px) if f else float(px)
+	var w: float = _text_width_in_tree(caption, px)
+	return Vector2(maxf(_grew(180), w + 2.0 * _grew(12)), maxf(_grew(32), line + 2.0 * _grew(6)))
+
+
 func _grid_row_height() -> float:
 	var floor_h := _grew(CELL_HEIGHT)
 	if not is_inside_tree():
@@ -3561,8 +3570,11 @@ func _show_permadeath_confirmation() -> void:
 	# Confirm button
 	var confirm_btn := Control.new()
 	confirm_btn.name = "ConfirmButton"
-	confirm_btn.size = Vector2(_grew(180), _grew(32))
-	confirm_btn.position = Vector2(16, dialog.size.y - _grew(44))
+	var confirm_sz: Vector2 = _modal_btn_size("YES, ENABLE STAKES")
+	var cancel_sz: Vector2 = _modal_btn_size("NO, STAY SAFE")
+	var btn_h: float = maxf(confirm_sz.y, cancel_sz.y)
+	confirm_btn.size = Vector2(confirm_sz.x, btn_h)
+	confirm_btn.position = Vector2(16, dialog.size.y - btn_h - _grew(8))
 
 	var c_bg := ColorRect.new()
 	c_bg.color = DANGER_COLOR
@@ -3572,7 +3584,10 @@ func _show_permadeath_confirmation() -> void:
 
 	var c_lbl := Label.new()
 	c_lbl.text = "YES, ENABLE STAKES"
-	c_lbl.position = Vector2(_grew(12), _grew(8))
+	c_lbl.position = Vector2(4, 0)
+	c_lbl.size = Vector2(confirm_btn.size.x - 8, confirm_btn.size.y)
+	c_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	c_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	c_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	c_lbl.add_theme_color_override("font_color", Color.WHITE)
 	confirm_btn.add_child(c_lbl)
@@ -3590,8 +3605,8 @@ func _show_permadeath_confirmation() -> void:
 	# Cancel button
 	var cancel_btn := Control.new()
 	cancel_btn.name = "CancelButton"
-	cancel_btn.size = Vector2(_grew(180), _grew(32))
-	cancel_btn.position = Vector2(dialog.size.x - _grew(196), dialog.size.y - _grew(44))
+	cancel_btn.size = Vector2(cancel_sz.x, btn_h)
+	cancel_btn.position = Vector2(dialog.size.x - cancel_btn.size.x - 16, dialog.size.y - btn_h - _grew(8))
 
 	var ca_bg := ColorRect.new()
 	ca_bg.color = Color(0.2, 0.2, 0.2)

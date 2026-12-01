@@ -9,7 +9,7 @@ const BD := preload("res://src/ui/BattleDialogue.gd")
 var _saved_scale: float = 1.0
 
 
-var _saved_tier: int = UiFont.READ_TIER_PIXEL
+var _saved_tier: String = UiFont.READ_TIER_PIXEL
 
 
 func before_each() -> void:

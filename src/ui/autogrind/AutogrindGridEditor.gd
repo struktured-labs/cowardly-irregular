@@ -32,6 +32,7 @@ var cursor_row: int = 0
 ## Vertical scroll so rules past the viewport follow the cursor. The AUTOBATTLE twin has had this
 ## since it grew past nine rules; this editor never got it, and it has no cap on rules at all.
 var _scroll_offset: float = 0.0
+var _hover_locked_until_move: bool = false
 
 ## Hold-to-repeat. Vertical only: left/right move between CELLS of one rule, and repeating those
 ## would thrash its fields. The AUTOBATTLE twin got this when it was "the last long list with no
@@ -1193,6 +1194,8 @@ func _input(event: InputEvent) -> void:
 	"""Handle input for grid navigation and editing"""
 	if not visible:
 		return
+	if event is InputEventMouseMotion:
+		_hover_locked_until_move = false
 
 	## Same gate as AutogrindUI: a hint's dismiss press must not also drive this grid.
 	if TutorialHint.is_any_active():
@@ -1234,6 +1237,8 @@ func _input(event: InputEvent) -> void:
 	## The wheel steps one rule row through the same owner as Up/Down; a long rule list ignored it.
 	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		_nav_step_row(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+		# A step past the view scrolls a new cell under a still pointer; ignore hover until it moves.
+		_hover_locked_until_move = true
 		get_viewport().set_input_as_handled()
 		return
 
@@ -1920,6 +1925,8 @@ func _on_grid_cell_clicked(cell: Control) -> void:
 
 func _on_grid_cell_hover(cell: Control) -> void:
 	"""Handle mouse hover on a grid cell - move cursor highlight"""
+	if _hover_locked_until_move:
+		return
 	var cell_type = cell.get_meta("cell_type")
 	var row_idx = cell.get_meta("row")
 

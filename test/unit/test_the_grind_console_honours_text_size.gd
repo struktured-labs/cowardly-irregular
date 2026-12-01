@@ -338,7 +338,7 @@ func test_a_row_taller_than_the_viewport_settles() -> void:
 	ui._update_cursor()
 	await wait_frames(2)
 	var settled: float = float(ui._grid_scroll)
-	assert_almost_eq(settled, float(ui.cursor_row) * (row_h + ui._grew(20)), 1.0,
+	assert_almost_eq(settled, float(ui.cursor_row) * (row_h + ui._row_spacing()), 1.0,
 		"a row taller than the viewport must come to rest with its TOP in view")
 	ui._update_cursor()
 	await wait_frames(2)

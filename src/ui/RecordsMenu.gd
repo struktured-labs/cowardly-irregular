@@ -178,9 +178,10 @@ func _build_ui() -> void:
 
 		var quip := Label.new()
 		quip.text = str(rec[2])
+		quip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		quip.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		quip.add_theme_color_override("font_color", Color(0.6, 0.62, 0.72))
-		## Anchored to the row's BOTTOM so it tracks the derived pitch instead of a fixed 28.
+		## Parked under the name line by _fit_row, once the face has been measured in the tree.
 		quip.position = Vector2(16, pitch - 22.0)
 		quip.size = Vector2(panel_w - 32, 15)
 		row.add_child(quip)
@@ -253,6 +254,9 @@ func _fit_row(row: Control, panel_w: float) -> float:
 		line_bottom = value_l.position.y + value_min.y
 	else:
 		value_l.position.y = 4.0
+	quip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	quip.size = Vector2(panel_w - 32.0, 0)
+	quip.update_minimum_size()
 	var quip_min: Vector2 = quip.get_minimum_size()
 	quip.size = Vector2(panel_w - 32.0, quip_min.y)
 	quip.position = Vector2(16, line_bottom + 2.0)

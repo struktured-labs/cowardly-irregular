@@ -40,7 +40,9 @@ const FOOTER_FONT: int = 10
 
 ## The panel scales by the BODY font's own rounded ratio, so a page that fits at 100% still fits: exactly 1.0 at 100%.
 static func panel_scale() -> float:
-	return float(TextScale.scaled(BODY_FONT)) / float(BODY_FONT)
+	# The pixel face does not shrink in proportion at 0.8x, so a scaled-down box clips a page that
+	# fits at 100%. Boxes only ever grow with Text Size.
+	return maxf(1.0, float(TextScale.scaled(BODY_FONT)) / float(BODY_FONT))
 
 
 static func heading_box() -> Vector2:

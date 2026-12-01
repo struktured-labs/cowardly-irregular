@@ -257,7 +257,7 @@ func _build_ui() -> void:
 	var status_top: float = row_y + 12.0
 	var room: float = btn_top - status_top - ROW_GAP
 	# Never let the box reach past the panel itself (2.0x ended 2px past the frame).
-	room = minf(room, panel_y + panel_h - status_top)
+	room = minf(room, panel_y + panel_h - status_top - 2.0)
 	_status_label.size = Vector2(form_w, maxf(float(status_px) + LINE_PAD, minf(want, maxf(0.0, room))))
 	_status_label.text = _fit_status(idle_text)
 	_status_label.tooltip_text = idle_text
