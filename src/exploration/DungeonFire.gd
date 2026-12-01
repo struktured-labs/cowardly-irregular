@@ -2,7 +2,7 @@ extends Node
 class_name DungeonFire
 
 ## Fire-cave vocabulary (struktured 2026-11-30, cowir-main 29782): braziers and carried flame.
-## Chars: F = an eternal brazier (always lit), N = a cold brazier. Both stand on a stone pedestal and are interacted with.
+## Chars: F = an eternal brazier (always lit), N = a cold brazier. Both stand on a floor cell they block, and are interacted with.
 ## Take flame from any lit brazier and it lasts FLAME_SECONDS; touch a cold brazier while carrying it and that brazier
 ## lights for good, and the lava around it (cave.brazier_effects[id].crust, else every lava cell within CRUST_RADIUS)
 ## cools to a walkable crust. A lit cold brazier is itself a flame source. State persists in
@@ -131,6 +131,7 @@ func rebuild_floor(floor_num: int) -> void:
 		var pos := Vector2(cell.x * ts + ts / 2, cell.y * ts + ts / 2)
 		var marker := _brazier_marker(pos, is_lit(b, _lit))
 		_container.add_child(marker)
+		_container.add_child(_brazier_body(pos, ts))
 		var trigger := BrazierTrigger.new()
 		trigger.brazier_id = str(b["id"])
 		trigger.layer = self
@@ -220,6 +221,21 @@ func _brazier_marker(pos: Vector2, lit: bool) -> Node2D:
 	if lit:
 		m.add_child(_brazier_flame(bowl.texture.get_height()))
 	return m
+
+
+## The brazier's cell draws as floor, so this body is what stops the party walking through the bowl.
+func _brazier_body(pos: Vector2, ts: int) -> StaticBody2D:
+	var body := StaticBody2D.new()
+	body.position = pos
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.set_meta(&"df_role", "brazier_body")
+	var shape := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(ts, ts)
+	shape.shape = rect
+	body.add_child(shape)
+	return body
 
 
 ## A drawn flame strip loops as an AnimatedSprite2D with its bottom on the coals; otherwise the painted flame.

@@ -105,3 +105,22 @@ func test_without_drawn_art_the_painted_brazier_stands() -> void:
 			bowls += 1
 			assert_false(bool(m.get_child(0).get_meta(&"df_drawn", true)), "the cold brazier falls back to the painted bowl")
 	assert_gt(bowls, 0, "CONTROL: a cold brazier was built")
+
+
+## A brazier drawn on a wall tile read as a block of rock with a bowl on it; it stands on floor and blocks with its own body.
+func test_a_brazier_stands_on_floor_and_still_blocks() -> void:
+	var cave := _cave()
+	var cells := {}
+	for b in DungeonFire.scan_braziers(LAYOUTS):
+		var c: Vector2i = b["cell"]
+		cells[(Vector2(c) + Vector2(0.5, 0.5)) * float(cave.TILE_SIZE)] = true
+		assert_eq(cave._char_to_tile_type(str(LAYOUTS[1][c.y])[c.x]), TileGenerator.TileType.CAVE_FLOOR, "a brazier's cell draws as floor")
+	assert_eq(cells.size(), 2, "CONTROL: both braziers were scanned")
+	var bodies := 0
+	for n in cave._fire_layer._container.get_children():
+		if n is StaticBody2D and not n.is_queued_for_deletion():
+			bodies += 1
+			assert_true(cells.has(n.position), "a body stands at a brazier's cell centre")
+			assert_eq(n.collision_layer & 1, 1, "on the layer the party collides with")
+			assert_eq((n.get_child(0).shape as RectangleShape2D).size, Vector2(cave.TILE_SIZE, cave.TILE_SIZE), "and fills the cell")
+	assert_eq(bodies, 2, "one body per brazier")

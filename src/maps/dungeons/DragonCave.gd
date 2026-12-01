@@ -552,7 +552,10 @@ func _char_to_tile_type(char: String) -> int:
 		# until opened, when the mechanics layer flips the specific cell via tile_map.set_cell.
 		"K", "Q", "E":
 			return TileGeneratorScript.TileType.CAVE_FLOOR
-		"G", "Z", "V", "F", "N":
+		# DungeonFire braziers stand ON the floor; the fire layer gives each its own body, so the bowl is not a wall block.
+		"F", "N":
+			return TileGeneratorScript.TileType.CAVE_FLOOR
+		"G", "Z", "V":
 			return TileGeneratorScript.TileType.CAVE_WALL
 		# round 2 vocabulary (DungeonMechanics): J target/Y plate/R lever are floor; O/W gates
 		# render as wall until their puzzle opens them.
