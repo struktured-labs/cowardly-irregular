@@ -873,7 +873,7 @@ func _ensure_enemy_status_boxes() -> void:
 	if same:
 		for i in roster.size():
 			var box = _enemy_status_boxes[i]
-			if not is_instance_valid(box) or box.get_meta("panel_enemy", null) != roster[i]:
+			if not is_instance_valid(box) or (box.get_meta("panel_enemy") if box.has_meta("panel_enemy") else null) != roster[i]:
 				same = false
 				break
 		if same:

@@ -3291,7 +3291,7 @@ func _boss_charge_glow(boss: Combatant, charging: bool) -> void:
 	var sprite = _get_combatant_sprite(boss)
 	if sprite == null or not is_instance_valid(sprite) or not (sprite is CanvasItem):
 		return
-	var old = sprite.get_meta("_charge_glow_tween", null)
+	var old = sprite.get_meta("_charge_glow_tween") if sprite.has_meta("_charge_glow_tween") else null
 	if old is Tween and (old as Tween).is_valid():
 		(old as Tween).kill()
 	if sprite.has_meta("_charge_glow_tween"):

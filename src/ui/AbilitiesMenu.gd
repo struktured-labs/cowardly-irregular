@@ -615,8 +615,14 @@ func _create_ability_row(ability: Dictionary, index: int) -> Control:
 	if mp_cost > 0:
 		var mp_label = Label.new()
 		mp_label.text = "%d MP" % mp_cost
-		mp_label.position = Vector2(184, 2) * _k  # clears the longest name (the icon moved names 18px right); grows with it
-		mp_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+		var name_fs: int = TextScale.scaled(14)
+		var name_font: Font = UiFont.display()
+		var name_end: float = name_label.position.x
+		if name_font != null:
+			name_end += name_font.get_string_size(name_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_fs).x
+		# 184 was measured on the old face; Cowir Pixel draws longer names past that column.
+		mp_label.position = Vector2(maxf(184.0 * _k, name_end + 8.0), 2.0 * _k)
+		mp_label.add_theme_font_size_override("font_size", name_fs)
 		mp_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 		row.add_child(mp_label)
 

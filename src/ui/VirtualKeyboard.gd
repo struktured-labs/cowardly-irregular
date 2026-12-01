@@ -146,7 +146,8 @@ func _build_ui() -> void:
 	container.size = box
 	add_child(container)
 
-	# Panel background
+	# Panel background — height is finished after the help line is measured, so a wrapped
+	# Cowir Pixel hint cannot run out of the painted box.
 	var panel = ColorRect.new()
 	panel.color = Color(0.15, 0.15, 0.2)
 	panel.position = Vector2(-20, -20)
@@ -204,12 +205,21 @@ func _build_ui() -> void:
 		_case_hint(),
 		_done_hint(),
 	]
-	_help_label.position = Vector2(0, container_height + 10)
-	_help_label.size = Vector2(container_width, 20)
+	var help_px: int = TextScale.scaled(14)
+	var help_font: Font = UiFont.display()
+	_help_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_help_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	_help_label.add_theme_font_size_override("font_size", help_px)
 	_help_label.add_theme_color_override("font_color", Color(0.6, 0.6, 0.7))
+	var help_h: float = 20.0
+	if help_font != null:
+		help_h = maxf(help_h, help_font.get_multiline_string_size(
+			_help_label.text, HORIZONTAL_ALIGNMENT_CENTER, float(container_width), help_px).y)
+	_help_label.position = Vector2(0, container_height + 10)
+	_help_label.size = Vector2(container_width, help_h)
 	container.add_child(_help_label)
+	# Panel bottom in container space must clear the help: it starts at y=-20.
+	panel.size = Vector2(container_width + 40, maxf(container_height + 60, container_height + 10 + help_h + 20))
 
 
 func _add_border(panel: ColorRect) -> void:

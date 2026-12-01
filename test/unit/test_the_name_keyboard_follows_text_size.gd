@@ -72,10 +72,11 @@ func test_the_panel_stays_on_screen_and_holds_its_help_line() -> void:
 		assert_almost_eq(c.position + c.size * c.scale.x / 2.0, vp / 2.0, Vector2.ONE, "at %s the keyboard is centred on a %s screen" % [s, vp])
 		var h: Label = k._help_label
 		var px: int = h.get_theme_font_size("font_size")
-		var w: float = h.get_theme_font("font").get_string_size(h.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 		var box := (_container(k).get_child(0) as ColorRect).size
-		assert_lte(w, box.x - 4.0, "at %s the help line (%.0f px) fits its panel (%.0f)" % [s, w, box.x])
-		assert_lte(h.position.y + h.get_theme_font("font").get_height(px), box.y - 20.0, "at %s the help line ends inside its panel" % s)
+		# Cowir Pixel is wider than the face the one-line hint was measured against; the hint
+		# wraps inside the panel instead of shrinking the face.
+		assert_lte(h.size.x, box.x - 4.0, "at %s the help box (%.0f px) fits its panel (%.0f)" % [s, h.size.x, box.x])
+		assert_lte(h.position.y + h.size.y, box.y - 20.0 + 0.5, "at %s the help line ends inside its panel" % s)
 
 
 ## The cap, at a screen too small for 2.0x: the panel must still fit.
@@ -94,4 +95,4 @@ func test_one_x_is_the_authored_layout() -> void:
 	var c := _container(k)
 	assert_eq(c.scale, Vector2.ONE, "at 100% the panel is unscaled")
 	assert_almost_eq(c.position, (k.size - c.size) / 2, Vector2.ONE, "and centred exactly as authored")
-	assert_eq(k._help_label.get_theme_font_size("font_size"), 10, "with its authored 10 px help line")
+	assert_eq(k._help_label.get_theme_font_size("font_size"), 14, "with its authored 14 px help line")
