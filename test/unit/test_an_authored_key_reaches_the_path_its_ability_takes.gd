@@ -131,7 +131,7 @@ const OUT_OF_SCOPE := {
 ##   next_crit                              shadow_step's guaranteed crit IS wired, by status rather
 ##                                          than by this key (`BattleManager._calculate_crit_chance`) — decorative, not dead
 ##   trigger                                counter, see DECLARED_ORPHANS
-const UNREAD_BY_THE_LIVE_ENGINE := ["bp_cost", "bp_gain", "condition", "damage_reduction",
+const UNREAD_BY_THE_LIVE_ENGINE := ["bark", "bp_cost", "bp_gain", "condition", "damage_reduction",
 	"next_crit", "threshold", "trigger"]
 
 ## key -> ability ids whose own executor does not read it, and who holds the call.
@@ -142,6 +142,7 @@ const DECLARED_ORPHANS := {
 	"scales_with:complement": "magic; scales_with is read only in _execute_physical_ability, and `target_defense` has no reader anywhere — it scales from attack in both engines. Caster empty_set is POOLED (cowir-autogrind 11601)",
 	"scales_with:player_knowledge": "magic; same reader, and `most_used_ability` has no reader anywhere either",
 	"drain_percentage:dark_slash": "physical; drain_percentage is read only in _execute_magic_ability, so the one physical drain heals its caster nothing",
+	"bark:cheese_it": "summon; the Cheese It! shout is staged by the boss-line cue boss_line_cave_rat_king_cheese_it, not by this ability key. The executor for type summon never reads `bark`",
 	"effect_chance:bark": "support; effect_chance is read in the physical and magic executors. Support rolls `success_rate` instead, which defaults to 1.0 — so the authored chance is ignored and the effect always lands",
 	"effect_chance:peace_sign": "support; same",
 	"effect_chance:puppy_eyes": "support; same",

@@ -735,7 +735,15 @@ func is_usable_in_battle(item_id: String) -> bool:
 	var item: Dictionary = get_item(item_id)
 	if item.is_empty():
 		return false
-	return int(item.get("category", -1)) != ItemCategory.META
+	if int(item.get("category", -1)) == ItemCategory.META:
+		return false
+	## Field-only dungeon exit (Coward's Clause). The battle item list used
+	## category alone, so it showed up as a silent battle item even though
+	## ineffective_use_reason already refuses it in a fight.
+	var effects = item.get("effects", {})
+	if effects is Dictionary and bool(effects.get("escape_dungeon", false)):
+		return false
+	return true
 
 
 ## "" when this use would change something. Otherwise the sentence a menu should show — and the caller must not spend the item. use_item itself still returns true for a 0 HP heal; the waste happens at the menu, which used to treat that true as success.
