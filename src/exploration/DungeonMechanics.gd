@@ -232,6 +232,10 @@ func try_open(lock_id: String) -> void:
 ## Drawn art by resource (cowir-sprites, manifest prop_art); a missing key keeps the painted texture, and the Big Key its scale and tint.
 const PICKUP_ART := {"key": "small_key", "big_key": "big_key"}
 const LOCK_ART := {"key": "locked_door", "big_key": "great_door"}
+const TIMED_PLATE_ART := "timed_plate"
+const BARRIER_ART := "barrier"
+## Every prop_art kind this layer reads (test_a_prop_is_drawn_not_painted asks).
+const ART_KINDS := ["small_key", "big_key", "locked_door", "great_door", "timed_plate", "barrier"]
 
 static func drawn_art(kind: String) -> Texture2D:
 	if kind == "":
@@ -732,7 +736,7 @@ func _create_block_gate_marker(pos: Vector2) -> Node2D:
 	marker.set_meta(&"dm_role", "block_gate")
 	marker.position = pos
 	var spr := Sprite2D.new()
-	spr.texture = _barrier_texture()
+	spr.texture = barrier_look()
 	marker.add_child(spr)
 	marker.ready.connect(func():
 		var t := marker.create_tween()
@@ -740,6 +744,12 @@ func _create_block_gate_marker(pos: Vector2) -> Node2D:
 		t.tween_property(spr, "modulate", Color(1.3, 1.3, 1.6), 0.25)
 		t.tween_property(spr, "modulate", Color(1, 1, 1), 0.45))
 	return marker
+
+
+## The drawn barrier when its art is on disk, else the painted one.
+static func barrier_look() -> Texture2D:
+	var art := drawn_art(BARRIER_ART)
+	return art if art != null else _barrier_texture()
 
 
 static func _barrier_texture() -> ImageTexture:
@@ -867,7 +877,8 @@ func _create_timed_plate_marker(pos: Vector2) -> Node2D:
 	marker.position = pos
 	marker.set_meta(&"dm_role", "timed_plate")
 	var spr := Sprite2D.new()
-	spr.texture = _timed_plate_texture()
+	var plate_art := drawn_art(TIMED_PLATE_ART)
+	spr.texture = plate_art if plate_art != null else _timed_plate_texture()
 	marker.add_child(spr)
 	return marker
 
@@ -951,7 +962,7 @@ class TimedGateRing extends Node2D:
 		set_meta(&"dm_role", "timed_gate")
 		# Closed, the gate read as plain wall; it now burns as a barrier until the plate opens it.
 		_barrier = Sprite2D.new()
-		_barrier.texture = DungeonMechanics._barrier_texture()
+		_barrier.texture = DungeonMechanics.barrier_look()
 		_barrier.modulate = Color(1.6, 0.7, 0.3)
 		add_child(_barrier)
 		var track := ColorRect.new()

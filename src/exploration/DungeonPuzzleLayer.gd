@@ -462,7 +462,7 @@ func _create_switch_marker(pos: Vector2, kind: String, thrown: bool) -> Node2D:
 	var marker := Node2D.new()
 	marker.position = pos
 	var spr := Sprite2D.new()
-	spr.texture = _pressure_plate_texture(thrown) if kind == "plate" else _lever_texture(thrown)
+	spr.texture = _pressure_plate_texture(thrown) if kind == "plate" else lever_look(thrown)
 	spr.centered = true
 	marker.add_child(spr)
 	if thrown:
@@ -511,6 +511,15 @@ func _pressure_plate_texture(thrown: bool) -> ImageTexture:
 		img.set_pixel(4, size / 2 - 1, metal_dark)
 		img.set_pixel(size - 5, size / 2 - 1, metal_dark)
 	return ImageTexture.create_from_image(img)
+
+
+## Every prop_art kind this layer reads (test_a_prop_is_drawn_not_painted asks).
+const ART_KINDS := ["lever_off", "lever_on"]
+
+## The drawn lever when its art is on disk, else the painted one.
+func lever_look(thrown: bool) -> Texture2D:
+	var art := DungeonMechanics.drawn_art("lever_on" if thrown else "lever_off")
+	return art if art != null else _lever_texture(thrown)
 
 
 ## Stone base + metal arm; the arm angle MIRRORS across vertical when thrown -- an actual flip.
