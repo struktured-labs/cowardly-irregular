@@ -235,7 +235,7 @@ Conditions (AND-chained). type is one of:
   turn, enemy_count, ally_count, item_count, setup_complete,
   ally_has_status, enemy_has_status, not_enemy_has_status, enemy_weak_to, enemy_resists,
   ally_mp_percent,
-  ally_dead, is_night, weather,
+  ally_dead, ally_fallen, is_night, weather,
   always, has_buff, not_has_buff, volatility_band,
   enemy_charging, enemy_signature_in
 Each numeric condition takes op ∈ {<, <=, ==, >=, >, !=} and value.
@@ -243,7 +243,9 @@ ap is the Advance Point bank and runs -4 to +4: 4 is a full bank, negative is de
 A value outside that range validates and then never fires.
 ally_dead, is_night and always are NULLARY — no op, no value. ally_dead is
 true while any member of the caster's own party is down, whatever the party
-size; pair it with a revival ability id like 'raise'. is_night is true only
+size; pair it with a revival ability id like 'raise'. ally_fallen is the
+NUMERIC sibling: the count of the caster's own party who are down, with op
+and value (ally_fallen >= 2 means two or more are down). is_night is true only
 during the night band (not dusk); pair it with other conditions to gate a
 rule on time of day.
 has_status / not_has_status / ally_has_status / enemy_has_status take a
