@@ -42,6 +42,7 @@ const NOT_A_REWRITER := {
 	"render_dialogue_voice.py": "GENERATES hero_line_*.ogg from the local TTS engine's own WAV; 44.1 kHz matches the boss_line_ set it plays beside, and no shipped master is its input (its 16 kHz decode is for Whisper QA only)",
 	"gen_charge_cues.py": "GENERATES the boss-charge gather and break cues from numpy synthesis at 44.1 kHz, the rate the samples are MADE at; no master is its input",
 	"gen_bolt_cues.py": "GENERATES the Rogue's crossbow-bolt hit and its crit from numpy synthesis at 44.1 kHz, the rate the samples are MADE at; no master is its input",
+	"gen_timed_gate_cues.py": "GENERATES the timed gate's tick and slam from numpy synthesis at 44.1 kHz (gen_sequence_beats.SR), the rate the samples are MADE at; no master is its input, and its encode passes no -ar",
 	"gen_royal_spite.py": "GENERATES the Rat King's Royal Spite counter cue from numpy synthesis at 44.1 kHz (gen_sequence_beats.SR), the rate the samples are MADE at; no master is its input, and its encode passes no -ar",
 	"gen_chiptune_sfx.py": "GENERATES; a fixed synthesis rate is the source of truth, not an assumption",
 	"compose_inn_ditty.py": "GENERATES inn_rest_ditty.ogg from numpy synthesis at 44.1 kHz, the rate it is MADE at; no master is its input. Its padding trim goes through trim_wrap_padding.py, which this file audits",
