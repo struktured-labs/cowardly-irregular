@@ -2494,7 +2494,12 @@ func _reposition_battle_log_panel_now() -> void:
 		var vp_h: float = get_viewport_rect().size.y
 		var rest_top: float = vp_h - BattleUIManager.CTB_REST_TOP
 		if enemy_bottom + LOG_PANEL_GAP > rest_top:
-			var card_h: float = ctb.size.y
+			# Use the CONTENT height, not size.y: the authored offsets make size.y=220
+			# even when the card only paints 198 px, and a 220 px card cannot sit
+			# below a 515 px roster without running off the bottom.
+			var card_h: float = ctb.get_combined_minimum_size().y
+			if card_h < 80.0 or card_h > BattleUIManager.CTB_REST_TOP:
+				card_h = ctb.size.y
 			if card_h < 80.0 or card_h > BattleUIManager.CTB_REST_TOP:
 				card_h = BattleUIManager.CTB_REST_TOP - 10.0
 			var desired_top: float = enemy_bottom + LOG_PANEL_GAP
