@@ -15962,6 +15962,36 @@
       "whisper_score": 1.0,
       "gain_db": 0.8
     },
+    "boss_line_ember_warden_00": {
+      "description": "Ember Warden voiced line (monsters ember_warden.intro)",
+      "file": "assets/audio/sfx/boss_line_ember_warden_00.ogg",
+      "speaker": "Ember Warden",
+      "line": "Key. Then credentials. I have seen your key.",
+      "spoken": "Key. Then credentials. I have seen your key.",
+      "source_sha": "c3e430d510809508",
+      "voice": "Chatterbox clone of VCTK p273 (Suffolk), the castle Warden's reference a further -2 st (-5 st in all) formants shifted, voice_refs/ember_warden.wav (CC BY 4.0)",
+      "voice_gender": "male",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.4 cfg 0.5",
+      "seed": 42,
+      "whisper_heard": "key. Then credentials. I have seen your key.\"",
+      "whisper_score": 1.0,
+      "gain_db": -0.1
+    },
+    "boss_line_ember_warden_01": {
+      "description": "Ember Warden voiced line (monsters ember_warden.defeat)",
+      "file": "assets/audio/sfx/boss_line_ember_warden_01.ogg",
+      "speaker": "Ember Warden",
+      "line": "Pass. He will be harder to impress.",
+      "spoken": "Pass. He will be harder to impress.",
+      "source_sha": "12c1f893d91a173c",
+      "voice": "Chatterbox clone of VCTK p273 (Suffolk), the castle Warden's reference a further -2 st (-5 st in all) formants shifted, voice_refs/ember_warden.wav (CC BY 4.0)",
+      "voice_gender": "male",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.4 cfg 0.5",
+      "seed": 42,
+      "whisper_heard": "Pass. He will be harder to impress.",
+      "whisper_score": 1.0,
+      "gain_db": 1.5
+    },
     "boss_line_cartographer_11": {
       "description": "The Lost Cartographer voiced line (monsters cartographer_wraith.low_hp)",
       "file": "assets/audio/sfx/boss_line_cartographer_11.ogg",
@@ -21757,36 +21787,6 @@
       "whisper_heard": "Not strong enough to wear me, no one ever is.",
       "whisper_score": 1.0,
       "gain_db": 0.2
-    },
-    "boss_line_ember_warden_00": {
-      "description": "Ember Warden voiced line (monsters ember_warden.intro)",
-      "file": "assets/audio/sfx/boss_line_ember_warden_00.ogg",
-      "speaker": "Ember Warden",
-      "line": "Key. Then credentials. I have seen your key.",
-      "spoken": "Key. Then credentials. I have seen your key.",
-      "source_sha": "c3e430d510809508",
-      "voice": "Chatterbox clone of VCTK p273 (Suffolk), the castle Warden's reference a further -2 st (-5 st in all) formants shifted, voice_refs/ember_warden.wav (CC BY 4.0)",
-      "voice_gender": "male",
-      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.4 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "key. Then credentials. I have seen your key.\"",
-      "whisper_score": 1.0,
-      "gain_db": -0.1
-    },
-    "boss_line_ember_warden_01": {
-      "description": "Ember Warden voiced line (monsters ember_warden.defeat)",
-      "file": "assets/audio/sfx/boss_line_ember_warden_01.ogg",
-      "speaker": "Ember Warden",
-      "line": "Pass. He will be harder to impress.",
-      "spoken": "Pass. He will be harder to impress.",
-      "source_sha": "12c1f893d91a173c",
-      "voice": "Chatterbox clone of VCTK p273 (Suffolk), the castle Warden's reference a further -2 st (-5 st in all) formants shifted, voice_refs/ember_warden.wav (CC BY 4.0)",
-      "voice_gender": "male",
-      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.4 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "Pass. He will be harder to impress.",
-      "whisper_score": 1.0,
-      "gain_db": 1.5
     }
   }
 }
