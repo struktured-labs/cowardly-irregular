@@ -96,8 +96,11 @@ func test_the_eruption_posture_winds_up_magma_more_often() -> void:
 	var boss := _pyrroth()
 	assert_eq(str(bm._ultimate_ability_of(boss).get("id", "")), "magma_eruption", "CONTROL: Magma Eruption is Pyrroth's ultimate")
 	var plain := _charge_share("")
-	var other := _charge_share("scorch")
+	var other := _charge_share("guard_scales")
 	var eruption := _charge_share("eruption")
 	assert_gt(plain, 0.2, "CONTROL: with no posture he still winds it up (%.2f)" % plain)
 	assert_almost_eq(other, plain, 0.06, "CONTROL: a posture that does not name it leaves the odds alone")
+	for it in _data().get("pyrroth", {}).get("scripted_intents", []):
+		if it is Dictionary and str(it.get("id", "")) == "guard_scales":
+			assert_false((it.get("bias", {}) as Dictionary).has("magma_eruption"), "CONTROL: guard_scales does not name Magma Eruption, so it is a fair untouched posture")
 	assert_gt(eruption, plain + 0.1, "the eruption posture must make the glow turn come more often (%.2f vs %.2f)" % [eruption, plain])
