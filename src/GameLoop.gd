@@ -4478,8 +4478,6 @@ func _on_battle_ended(victory: bool) -> void:
 		# Wait for player to confirm before leaving victory screen
 		# (first press completes the overlay's choreography, the next one leaves — victory revamp 2026-08-18)
 		await _wait_for_confirm_victory()
-		## "Recipe Learned!" for every card a hand-picked choice earned, AFTER the victory screen and before the chain or exit.
-		await _reveal_learned_recipes()
 
 		if not _chain_links.is_empty():
 			await _continue_chain()
@@ -4810,35 +4808,6 @@ func _wait_for_confirm_victory() -> void:
 			break
 	if Time.get_ticks_msec() - confirm_t0 >= 120000:
 		push_warning("[GAMELOOP] _wait_for_confirm_victory timed out after 120s — advancing without a press")
-
-
-## One RecipeReveal per earned card, one after another, each waiting for its own dismiss (the reveal's ui_accept/ui_cancel).
-## Only over a won battle's victory screen: no VictoryResults (turbo, a grind) or a grind running leaves the cards queued
-## in GameState for the next won battle rather than dropping them or blocking automation. Silent until sfx registers
-## recipe_learned / recipe_pip_NN — RecipeReveal checks the manifest itself.
-func _reveal_learned_recipes() -> void:
-	if GameState == null or GameState.pending_recipe_reveal_count() == 0:
-		return
-	if AutogrindSystem and AutogrindSystem.is_grinding:
-		return
-	if current_scene == null or not is_instance_valid(current_scene) \
-			or current_scene.get_node_or_null("VictoryResults") == null:
-		return
-	for e in GameState.take_recipe_reveals():
-		if current_scene == null or not is_instance_valid(current_scene):
-			return
-		var d: Dictionary = GameState.recipe_ledger.reveal_dict(str(e["actor_id"]), str(e["recipe_id"]))
-		if d.is_empty():
-			continue
-		var reveal := RecipeReveal.show_recipe(current_scene, d)
-		## Bounded like _wait_for_confirm: a reveal nobody dismisses must not hold the battle forever.
-		var t0: int = Time.get_ticks_msec()
-		while is_instance_valid(reveal) and not reveal.is_queued_for_deletion():
-			if Time.get_ticks_msec() - t0 >= 120000:
-				push_warning("[GAMELOOP] recipe reveal not dismissed after 120s — continuing")
-				reveal.queue_free()
-				break
-			await get_tree().process_frame
 
 
 func _wait_for_confirm() -> void:

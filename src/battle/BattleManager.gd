@@ -2373,7 +2373,6 @@ func player_attack(target: Combatant) -> void:
 		"target": target,
 		"speed": _compute_action_speed(current_combatant, "attack")
 	}
-	_stamp_recipe_choice(action, current_combatant, [action])
 	_queue_action(action)
 	_end_selection_turn()
 
@@ -2393,7 +2392,6 @@ func player_use_ability(ability_id: String, targets: Array, forced: bool = false
 		"speed": _compute_action_speed(current_combatant, "ability", ability),
 		"forced": forced   # the player pressed past "Not enough MP"; execution re-checks it
 	}
-	_stamp_recipe_choice(action, current_combatant, [action])
 	_queue_action(action)
 	# Track MRU so this ability surfaces in the top-level quick-access slots next turn.
 	# Free-Move abilities (channel/pray/riff) and basic attacks are not tracked
@@ -2427,7 +2425,6 @@ func player_defer() -> bool:
 		"combatant": current_combatant,
 		"speed": _compute_action_speed(current_combatant, "defer")
 	}
-	_stamp_recipe_choice(action, current_combatant, [action])
 	_queue_action(action)
 	## Tick 174: emit the defer log here so EVERY caller gets it.
 	## Pre-fix three callers (BattleScene R-key, BattleCommandMenu
@@ -2506,7 +2503,6 @@ func player_advance(actions: Array[Dictionary]) -> void:
 		"full_bank": ruled["full_bank"],
 		"speed": _compute_action_speed(current_combatant, "attack")  # Use attack speed as base
 	}
-	_stamp_recipe_choice(advance_action, current_combatant, ruled["actions"])
 	_queue_action(advance_action)
 	var n: int = (ruled["actions"] as Array).size()
 	print("%s chooses to advance (%d actions, will cost %d AP)" % [current_combatant.combatant_name, n, n - (1 if ruled["full_bank"] else 0)])
@@ -2726,7 +2722,6 @@ func player_item(item_id: String, targets: Array) -> void:
 		"targets": targets,
 		"speed": _compute_action_speed(current_combatant, "item")
 	}
-	_stamp_recipe_choice(action, current_combatant, [action])
 	_queue_action(action)
 	_end_selection_turn()
 
@@ -2734,80 +2729,6 @@ func player_item(item_id: String, targets: Array) -> void:
 func _queue_action(action: Dictionary) -> void:
 	"""Add action to pending queue"""
 	pending_actions.append(action)
-
-
-## ── Autobattle recipes (struktured 2026-11-29 "recipe learned card: make it happen") ──
-## A player_* command read through RecipeMatcher AT THE MOMENT OF THE CHOICE (target HP, statuses, AP), stamped on
-## the action under this key, and counted only when the round locks in (_start_execution_phase). Counting at the lock
-## rather than at the press means Go Back and an autobattle toggle that strips the queue never count a choice that
-## was taken back. Only the player_* entry points stamp: AI/autobattle selection, autogrind, Repeat (Y / west face —
-## it replays last round's plan rather than choosing one) and group attacks never carry the key.
-const RECIPE_CHOICE_KEY := "recipe_choice"
-
-
-## The recipe ids one command counts toward: the union over its actions and their targets, each id once.
-## `actions` is the command itself, or an Advance's queued actions (queued = their count, so a full bank reads as one).
-func recipe_choice_ids(actor: Combatant, actions: Array) -> Array[String]:
-	var out: Array[String] = []
-	if actor == null:
-		return out
-	var queued: int = actions.size() if actions.size() > 1 else 0
-	for a in actions:
-		if not (a is Dictionary):
-			continue
-		var t := str(a.get("type", ""))
-		var ability: Dictionary = {}
-		if t == "ability":
-			var row = JobSystem.get_ability(str(a.get("ability_id", ""))) if JobSystem else null
-			ability = row if row is Dictionary else {}
-		var targets: Array = []
-		if a.get("target") is Combatant:
-			targets.append(a["target"])
-		for x in a.get("targets", []):
-			if x is Combatant:
-				targets.append(x)
-		if targets.is_empty():
-			targets.append(null)
-		for target in targets:
-			for rid in RecipeMatcher.recipes_for(RecipeMatcher.choice_from(actor, t, ability, target, player_party, queued)):
-				if not out.has(rid):
-					out.append(rid)
-	return out
-
-
-## A command is MANUAL when a person pressed it: no autobattle on this character, no grind running.
-func _is_manual_choice(actor: Combatant) -> bool:
-	if actor == null or not (actor in player_party):
-		return false
-	if is_autobattle_enabled or (AutobattleSystem and AutobattleSystem.is_autobattle_enabled(_get_character_id(actor))):
-		return false
-	if AutogrindSystem and "is_grinding" in AutogrindSystem and AutogrindSystem.is_grinding:
-		return false
-	return true
-
-
-func _stamp_recipe_choice(action: Dictionary, actor: Combatant, actions: Array) -> void:
-	if not _is_manual_choice(actor):
-		return
-	var ids := recipe_choice_ids(actor, actions)
-	if ids.is_empty():
-		return
-	action[RECIPE_CHOICE_KEY] = {"actor_id": _get_character_id(actor), "recipe_ids": ids}
-
-
-## Counts every stamped choice in this round's queue, once, and strips the stamp so nothing downstream (Repeat's copy) carries it.
-func _commit_recipe_choices() -> void:
-	for action in pending_actions:
-		if not (action is Dictionary) or not action.has(RECIPE_CHOICE_KEY):
-			continue
-		var rc = action[RECIPE_CHOICE_KEY]
-		action.erase(RECIPE_CHOICE_KEY)
-		if not (rc is Dictionary) or not (action.get("combatant") in player_party) or GameState == null:
-			continue
-		var earned: Array[String] = GameState.record_recipe_choice(str(rc.get("actor_id", "")), rc.get("recipe_ids", []), true)
-		for rid in earned:
-			var r := RecipeCatalog.find(rid)
-			print("[RECIPE] %s learned '%s' (%s)" % [str(rc.get("actor_id", "")), str(r.get("name", rid)), rid])
 
 
 func clear_pending_player_actions() -> void:
@@ -3922,9 +3843,6 @@ func _start_execution_phase() -> void:
 
 	# Track execution phase count for one-shot detection
 	_execution_phase_count += 1
-
-	# The round is locked in: count the recipe choices its player actions carry. BEFORE the save below, which must not keep them.
-	_commit_recipe_choices()
 
 	# Save player actions for repeat functionality (Y button)
 	_save_previous_actions()
