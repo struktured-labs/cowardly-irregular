@@ -4911,7 +4911,11 @@ func _declared_music_track(monster_id: String) -> String:
 	var rec: Variant = _enemy_spawner.load_monsters_data().get(monster_id, {})
 	if not (rec is Dictionary):
 		return ""
-	return str((rec as Dictionary).get("music_track", ""))
+	var track: String = str((rec as Dictionary).get("music_track", ""))
+	## A theme kept off this build (desktop_only on web) yields to the derivation it replaced, not the procedural arm.
+	if track != "" and SoundManager and SoundManager.has_method("music_file_in_build") and not SoundManager.music_file_in_build(track):
+		return ""
+	return track
 
 
 func _get_terrain_battle_track() -> String:

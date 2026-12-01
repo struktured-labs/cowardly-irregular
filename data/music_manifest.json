@@ -599,7 +599,8 @@
       "generated_at": "2026-03-21",
       "pinned": true,
       "superseded_by": "battle_skeleton",
-      "superseded_note": "Original Bone Rattle (2026-03-21), kept for revert only. Carmelo 2026-11-30: Redo skeleton battle theme. To revert, copy this file back over battle_skeleton.ogg."
+      "superseded_note": "Original Bone Rattle (2026-03-21), kept for revert only. Carmelo 2026-11-30: Redo skeleton battle theme. To revert, copy this file back over battle_skeleton.ogg.",
+      "desktop_only": true
     },
     "battle_wolf": {
       "file": "assets/audio/music/battle_wolf.ogg",
@@ -2247,7 +2248,8 @@
       "used_by": [
         "castle_warden"
       ],
-      "brief": "tools/music_prompts.json shared_tracks.boss_castle_warden"
+      "brief": "tools/music_prompts.json shared_tracks.boss_castle_warden",
+      "desktop_only": true
     },
     "boss_calibrant": {
       "file": "assets/audio/music/boss_calibrant.ogg",
@@ -2265,7 +2267,8 @@
       "used_by": [
         "the_calibrant"
       ],
-      "brief": "tools/music_prompts.json shared_tracks.boss_calibrant"
+      "brief": "tools/music_prompts.json shared_tracks.boss_calibrant",
+      "desktop_only": true
     },
     "boss_arbiter_steampunk": {
       "file": "assets/audio/music/boss_arbiter_steampunk.ogg",
@@ -2283,7 +2286,8 @@
       "used_by": [
         "masterite_arbiter_steampunk"
       ],
-      "brief": "tools/music_prompts.json shared_tracks.boss_arbiter_steampunk"
+      "brief": "tools/music_prompts.json shared_tracks.boss_arbiter_steampunk",
+      "desktop_only": true
     },
     "boss_curator_steampunk": {
       "file": "assets/audio/music/boss_curator_steampunk.ogg",
@@ -2301,7 +2305,8 @@
       "used_by": [
         "masterite_curator_steampunk"
       ],
-      "brief": "tools/music_prompts.json shared_tracks.boss_curator_steampunk"
+      "brief": "tools/music_prompts.json shared_tracks.boss_curator_steampunk",
+      "desktop_only": true
     },
     "boss_cartographer_wraith": {
       "file": "assets/audio/music/boss_cartographer_wraith.ogg",
@@ -2318,7 +2323,8 @@
       "suno_take": "cowir-boss_cartographer_wraith-294a2db6.mp3",
       "used_by": [
         "cartographer_wraith"
-      ]
+      ],
+      "desktop_only": true
     },
     "boss_corrupted_guardian": {
       "file": "assets/audio/music/boss_corrupted_guardian.ogg",
@@ -2335,7 +2341,8 @@
       "suno_take": "cowir-boss_corrupted_guardian-918ead34.mp3",
       "used_by": [
         "corrupted_guardian"
-      ]
+      ],
+      "desktop_only": true
     },
     "boss_time_phantom": {
       "file": "assets/audio/music/boss_time_phantom.ogg",
@@ -2352,7 +2359,8 @@
       "suno_take": "cowir-boss_time_phantom-54c54447.mp3",
       "used_by": [
         "time_phantom"
-      ]
+      ],
+      "desktop_only": true
     },
     "boss_script_error": {
       "file": "assets/audio/music/boss_script_error.ogg",
@@ -2369,7 +2377,8 @@
       "suno_take": "cowir-boss_script_error-ecfd3257.mp3",
       "used_by": [
         "script_error"
-      ]
+      ],
+      "desktop_only": true
     },
     "boss_meta_knight": {
       "file": "assets/audio/music/boss_meta_knight.ogg",
@@ -2386,7 +2395,8 @@
       "suno_take": "cowir-boss_meta_knight-b5b66f67.mp3",
       "used_by": [
         "meta_knight"
-      ]
+      ],
+      "desktop_only": true
     },
     "boss_permadeath_reaper": {
       "file": "assets/audio/music/boss_permadeath_reaper.ogg",
@@ -2403,7 +2413,8 @@
       "suno_take": "cowir-boss_permadeath_reaper-3d936162.mp3",
       "used_by": [
         "permadeath_reaper"
-      ]
+      ],
+      "desktop_only": true
     },
     "boss_optimization_itself": {
       "file": "assets/audio/music/boss_optimization_itself.ogg",
@@ -2420,7 +2431,8 @@
       "suno_take": "cowir-boss_optimization_itself-1a384788.mp3",
       "used_by": [
         "optimization_itself"
-      ]
+      ],
+      "desktop_only": true
     },
     "boss_operator": {
       "file": "assets/audio/music/boss_operator.ogg",
@@ -2437,7 +2449,8 @@
       "suno_take": "cowir-boss_operator-6a7fc6ff.mp3",
       "used_by": [
         "the_operator"
-      ]
+      ],
+      "desktop_only": true
     },
     "boss_examiner": {
       "file": "assets/audio/music/boss_examiner.ogg",
@@ -2454,7 +2467,8 @@
       "suno_take": "cowir-boss_examiner-ebf87cf3.mp3",
       "used_by": [
         "the_examiner"
-      ]
+      ],
+      "desktop_only": true
     },
     "boss_margin": {
       "file": "assets/audio/music/boss_margin.ogg",
@@ -2471,7 +2485,8 @@
       "suno_take": "cowir-boss_margin-86a49bde.mp3",
       "used_by": [
         "the_margin"
-      ]
+      ],
+      "desktop_only": true
     },
     "battle_rat": {
       "file": "assets/audio/music/battle_rat.ogg",
@@ -2491,7 +2506,8 @@
         "rat_guard",
         "diseased_rat",
         "steam_rat"
-      ]
+      ],
+      "desktop_only": true
     },
     "battle_crawler": {
       "file": "assets/audio/music/battle_crawler.ogg",
@@ -2509,7 +2525,8 @@
       "used_by": [
         "spider",
         "ironback_beetle"
-      ]
+      ],
+      "desktop_only": true
     },
     "battle_elemental": {
       "file": "assets/audio/music/battle_elemental.ogg",
@@ -2527,7 +2544,8 @@
       "used_by": [
         "elemental",
         "rust_elemental"
-      ]
+      ],
+      "desktop_only": true
     },
     "battle_glitch": {
       "file": "assets/audio/music/battle_glitch.ogg",
@@ -2545,7 +2563,8 @@
       "used_by": [
         "corrupted_sprite",
         "glitch_entity"
-      ]
+      ],
+      "desktop_only": true
     },
     "battle_dark_knight": {
       "file": "assets/audio/music/battle_dark_knight.ogg",
@@ -2563,7 +2582,8 @@
       "used_by": [
         "dark_knight",
         "shadow_knight"
-      ]
+      ],
+      "desktop_only": true
     },
     "battle_golem": {
       "file": "assets/audio/music/battle_golem.ogg",
@@ -2581,7 +2601,8 @@
       "used_by": [
         "crystal_golem",
         "brass_golem"
-      ]
+      ],
+      "desktop_only": true
     },
     "battle_automaton": {
       "file": "assets/audio/music/battle_automaton.ogg",
@@ -2601,7 +2622,8 @@
         "clockwork_sentinel",
         "cog_swarm",
         "assembly_line_automaton"
-      ]
+      ],
+      "desktop_only": true
     },
     "battle_spiteful_crow": {
       "file": "assets/audio/music/battle_spiteful_crow.ogg",
@@ -2618,7 +2640,8 @@
       "suno_take": "cowir-battle_spiteful_crow-0e88845f.mp3",
       "used_by": [
         "spiteful_crow"
-      ]
+      ],
+      "desktop_only": true
     },
     "battle_factory": {
       "file": "assets/audio/music/battle_factory.ogg",
@@ -2637,7 +2660,8 @@
         "shift_supervisor",
         "conveyor_gremlin",
         "toxic_sludge"
-      ]
+      ],
+      "desktop_only": true
     },
     "battle_malware": {
       "file": "assets/audio/music/battle_malware.ogg",
@@ -2658,7 +2682,8 @@
         "firewall_sentinel",
         "data_wraith",
         "recursive_loop"
-      ]
+      ],
+      "desktop_only": true
     },
     "battle_absence": {
       "file": "assets/audio/music/battle_absence.ogg",
@@ -2679,7 +2704,8 @@
         "empty_set",
         "the_absence"
       ],
-      "rekeyed_note": "Generated as battle_void; re-keyed 2026-11-30 because battle_void is the reserved void-TERRAIN key (BattleScene/SoundManager arms), not a monster theme."
+      "rekeyed_note": "Generated as battle_void; re-keyed 2026-11-30 because battle_void is the reserved void-TERRAIN key (BattleScene/SoundManager arms), not a monster theme.",
+      "desktop_only": true
     },
     "boss_spotlight_fighter_skeleton_knight": {
       "file": "assets/audio/music/boss_spotlight_fighter_skeleton_knight.ogg",
@@ -2697,7 +2723,8 @@
       "used_by": [
         "fighter_skeleton_knight"
       ],
-      "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_fighter_skeleton_knight"
+      "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_fighter_skeleton_knight",
+      "desktop_only": true
     },
     "boss_spotlight_cleric_survive_target": {
       "file": "assets/audio/music/boss_spotlight_cleric_survive_target.ogg",
@@ -2715,7 +2742,8 @@
       "used_by": [
         "cleric_survive_target"
       ],
-      "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_cleric_survive_target"
+      "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_cleric_survive_target",
+      "desktop_only": true
     },
     "boss_spotlight_rogue_lockward": {
       "file": "assets/audio/music/boss_spotlight_rogue_lockward.ogg",
@@ -2733,7 +2761,8 @@
       "used_by": [
         "rogue_lockward"
       ],
-      "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_rogue_lockward"
+      "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_rogue_lockward",
+      "desktop_only": true
     },
     "boss_spotlight_mage_prismatic_construct": {
       "file": "assets/audio/music/boss_spotlight_mage_prismatic_construct.ogg",
@@ -2751,7 +2780,8 @@
       "used_by": [
         "mage_prismatic_construct"
       ],
-      "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_mage_prismatic_construct"
+      "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_mage_prismatic_construct",
+      "desktop_only": true
     },
     "boss_spotlight_bard_hostile_courtier": {
       "file": "assets/audio/music/boss_spotlight_bard_hostile_courtier.ogg",
@@ -2769,7 +2799,8 @@
       "used_by": [
         "bard_hostile_courtier"
       ],
-      "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_bard_hostile_courtier"
+      "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_bard_hostile_courtier",
+      "desktop_only": true
     }
   },
   "tier_priority": [

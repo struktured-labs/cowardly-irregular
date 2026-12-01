@@ -224,6 +224,17 @@ for x in pats:
     kept.append(x)
 print(f"[stage]     dropped {len(dropped)} live music exclusion(s), kept {len(kept)}")
 for d in dropped: print(f"[stage]       - {d}")
+# desktop_only (data/music_manifest.json) is the ONE music exclusion the stage adds rather than
+# drops: tracks struktured keeps off web for size. check_pck_complete.py reads the same flag.
+import json as _json
+_m = _json.load(open("data/music_manifest.json")); _m = _m.get("tracks", _m)
+_do = sorted({str(v["file"]).replace("res://", "") for v in _m.values()
+              if isinstance(v, dict) and v.get("desktop_only") is True and v.get("file")})
+for f in _do:
+    if not os.path.isfile(f):
+        sys.exit(f"[stage] BLOCKED: desktop_only names {f}, which is not on disk.")
+kept += _do
+print(f"[stage]     desktop_only: {len(_do)} music master(s) kept off web")
 open(p, "w").write(s[:j+16] + ", ".join(kept) + s[k:])
 
 # DERIVE how many masters should survive the SURVIVING filters. Comparing against
