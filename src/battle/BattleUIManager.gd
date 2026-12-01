@@ -965,11 +965,17 @@ func _follow_acting_enemy() -> void:
 	var roster: Array = _panel_enemies()
 	var i: int = roster.find(acting)
 	if i >= 0 and i < _enemy_status_boxes.size() and is_instance_valid(_enemy_status_boxes[i]):
+		# Untyped args: this manager is a RefCounted, and a typed Control argument
+		# on call_deferred fails with "Cannot convert argument 2 from Object to Object".
 		_ensure_enemy_box_visible.call_deferred(scroll, _enemy_status_boxes[i])
 
 
-func _ensure_enemy_box_visible(scroll: ScrollContainer, box: Control) -> void:
-	if is_instance_valid(scroll) and is_instance_valid(box) and scroll.is_inside_tree() and box.is_inside_tree():
+func _ensure_enemy_box_visible(scroll, box) -> void:
+	if not is_instance_valid(scroll) or not is_instance_valid(box):
+		return
+	if not (scroll is ScrollContainer) or not (box is Control):
+		return
+	if scroll.is_inside_tree() and box.is_inside_tree():
 		scroll.ensure_control_visible(box)
 
 
