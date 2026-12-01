@@ -19,7 +19,7 @@ const TOPIC_LABELS := {
 const TOPIC_ORDER := [TOPIC_WHERE_NEXT, TOPIC_THIS_AREA, TOPIC_ENEMIES, TOPIC_RULES_TIPS, TOPIC_ABOUT_YOU]
 
 ## Spoken when an authored pool is missing or empty; placeholders like the pools themselves.
-## They are HIS words, so he names himself with {self} (Prince Snary), never {name}: struktured's naming rule.
+## They are HIS words, so he names himself with {self}, his titled name, never {name}: struktured's naming rule.
 const FALLBACKS := {
 	"greet": "You may ask {self} one thing.",
 	"objective_prefix": "The next step:",
