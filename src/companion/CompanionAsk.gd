@@ -19,14 +19,15 @@ const TOPIC_LABELS := {
 const TOPIC_ORDER := [TOPIC_WHERE_NEXT, TOPIC_THIS_AREA, TOPIC_ENEMIES, TOPIC_RULES_TIPS, TOPIC_ABOUT_YOU]
 
 ## Spoken when an authored pool is missing or empty; placeholders like the pools themselves.
+## They are HIS words, so he names himself with {self} (Prince Snary), never {name}: struktured's naming rule.
 const FALLBACKS := {
-	"greet": "You may ask {name} one thing.",
+	"greet": "You may ask {self} one thing.",
 	"objective_prefix": "The next step:",
-	"area_prefix": "{name} knows this place.",
-	"enemy_prefix": "{name} has counted them.",
+	"area_prefix": "{self} knows this place.",
+	"enemy_prefix": "{self} has counted them.",
 	"rules_tips": "Rules are read top to bottom. The first match wins.",
-	"idle_barks": "{name} is fine. Carry on.",
-	"scout_intro": "{name} smells spawns.",
+	"idle_barks": "{self} is fine. Carry on.",
+	"scout_intro": "{self} smells spawns.",
 	"lore_wrong": "I am {full_title}. The rest is detail.",
 }
 const NO_OBJECTIVE := "Nothing is on the list. I arranged that."
