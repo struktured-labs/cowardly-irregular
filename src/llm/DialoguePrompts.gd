@@ -235,12 +235,14 @@ Conditions (AND-chained). type is one of:
   turn, enemy_count, ally_count, item_count, setup_complete,
   ally_has_status, enemy_has_status, not_enemy_has_status, enemy_weak_to, enemy_resists,
   ally_mp_percent,
-  ally_dead, is_night, weather,
+  ally_dead, ally_fallen, is_night, weather,
   always, has_buff, not_has_buff, volatility_band,
   enemy_charging, enemy_signature_in
 Each numeric condition takes op ∈ {<, <=, ==, >=, >, !=} and value.
 ap is the Advance Point bank and runs -4 to +4: 4 is a full bank, negative is debt.
 A value outside that range validates and then never fires.
+ally_fallen takes op and value: the count of downed allies, so
+{"type":"ally_fallen","op":">=","value":2} is "if two are down".
 ally_dead, is_night and always are NULLARY — no op, no value. ally_dead is
 true while any member of the caster's own party is down, whatever the party
 size; pair it with a revival ability id like 'raise'. is_night is true only
@@ -312,9 +314,10 @@ When the fifth action matters, add the condition
 Targets. Values:
   lowest_hp_enemy, highest_hp_enemy, random_enemy,
   highest_speed_enemy, highest_atk_enemy, lowest_magic_defense_enemy,
-  weakest_to_ability, lowest_hp_ally, all_allies, self
+  weakest_to_ability, lowest_hp_ally, all_allies, single_ally, dead_ally, self
 weakest_to_ability aims an elemental ability at the enemy weak to its element
 (and skips immune enemies) — pair it with an elemental ability id like fire.
+dead_ally aims a revival at a fallen ally; single_ally picks one living ally.
 ⚠️ A target name belongs ONLY in an action's "target" field. It is NEVER a
 condition type. To attack the weakest enemy every turn, the condition is
 {"type":"always"} and the TARGET is lowest_hp_enemy:
