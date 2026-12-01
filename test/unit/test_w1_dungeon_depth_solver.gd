@@ -695,7 +695,7 @@ func test_every_forced_item_chest_id_resolves() -> void:
 ## that mechanic and proves the floor's own exit stairs (U) drops OUT of the visited set, while
 ## the full solve keeps it IN.
 const REQUIRED_GATE_KIND := {
-	"fire_dragon_cave": {2: "lock", 3: "timed", 4: "lever"},
+	"fire_dragon_cave": {2: "lock", 3: "brazier", 4: "timed", 5: "brazier"},  # rebuilt 2026-11-30: six floors
 	"ice_dragon_cave": {2: "lever", 3: "ice", 4: "lock"},
 	"lightning_dragon_cave": {2: "block", 3: "lock", 4: "lever"},
 	"shadow_dragon_cave": {2: "mirror", 3: "lock", 4: "lever"},
@@ -760,6 +760,13 @@ func test_every_w1_dragon_cave_floor_from_2_to_the_boss_floor_requires_its_puzzl
 							tp_ids.append(str(tp["id"]))
 					assert_gt(tp_ids.size(), 0, "%s floor %s: expected a timed plate/gate but found none on this floor" % [cave_id, str(floor_num)])
 					blocked = _solve(cave, true, [], [], tp_ids)
+				"brazier":
+					var br_ids: Array = []
+					for br in DungeonFire.scan_braziers(cave.floor_layouts):
+						if int(br["floor"]) == int(floor_num) and not bool(br["eternal"]):
+							br_ids.append(str(br["id"]))
+					assert_gt(br_ids.size(), 0, "%s floor %s: expected a cold brazier but found none on this floor" % [cave_id, str(floor_num)])
+					blocked = _solve(cave, true, [], [], br_ids)
 				"mirror":
 					var mr_ids: Array = []
 					for mr in DungeonMechanics.scan_mirror_levers(cave.floor_layouts):
@@ -989,7 +996,7 @@ func test_every_w1_dragon_cave_required_floor_is_a_real_maze() -> void:
 			assert_gt(dist, -1, "%s floor %d: D cannot reach U at all even with puzzles solved" % [cave_id, f])
 			assert_gte(float(dist), 1.5 * float(man),
 				"%s floor %d: shortest solved path is %d tiles, Manhattan is %d -- ratio %.2f is below the 1.5x maze-complexity floor" % [cave_id, f, dist, man, float(dist) / float(man) if man > 0 else 0.0])
-	assert_eq(checked, 12, "CONTROL: expected exactly 12 required floors (4 caves x floors 2-4), checked %d" % checked)
+	assert_eq(checked, 13, "CONTROL: expected exactly 13 required floors (Fire 2-5, the other three caves 2-4), checked %d" % checked)
 
 
 ## Standing on a floor cell is not being reachable: a chest, crystal, sign or quest point placed on the nearest open
