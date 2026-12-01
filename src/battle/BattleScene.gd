@@ -8591,7 +8591,8 @@ func _boss_bark_allowed() -> bool:
 func _on_boss_cadence_bark(boss: Combatant, line: String) -> void:
 	if boss == null or not is_instance_valid(boss) or not _boss_bark_allowed():
 		return
-	SoundManager.play_voiced_line(boss.combatant_name, line, self)
+	# A signature line is authored as Name: '...' and recorded as its words; the bubble strips the same wrapper.
+	SoundManager.play_voiced_line(boss.combatant_name, DialoguePrompts.spoken_line(line), self)
 
 
 # ── Wave E — Boss dialogue surface ───────────────────────────────────────────
