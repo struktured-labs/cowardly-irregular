@@ -101,20 +101,25 @@ func test_only_the_final_ascent_is_guarded_and_victory_rides_the_pending_spec() 
 	assert_true(fight.contains("battle_triggered.emit([WARDEN_ID])"), "and the fight is the Warden")
 
 
-func test_the_guard_floor_has_the_great_door_under_the_stair() -> void:
+func test_the_only_way_onto_the_guarded_stair_is_through_the_great_door() -> void:
 	var cave = load(CAVE).new()
 	var guard_floor: int = int(cave.total_floors) - 1
 	var rows: Array = cave.floor_layouts[guard_floor]
-	var door_row := -1
-	var stair_row := -1
+	var stair := Vector2i(-1, -1)
 	for y in rows.size():
-		if "V" in str(rows[y]):
-			door_row = y
-		if "U" in str(rows[y]):
-			stair_row = y
-	assert_gt(door_row, -1, "the guard floor has a great door")
-	assert_gt(stair_row, -1, "and an up stair")
-	assert_lt(stair_row, door_row, "the stair sits behind the door: key first, then the Warden")
+		var x: int = str(rows[y]).find("U")
+		if x >= 0:
+			stair = Vector2i(x, y)
+	assert_gt(stair.x, -1, "the guard floor has an up stair")
+	var ways: Array = []
+	for d in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
+		var c: Vector2i = stair + d
+		if c.y >= 0 and c.y < rows.size() and c.x >= 0 and c.x < str(rows[c.y]).length():
+			var ch: String = str(rows[c.y])[c.x]
+			if ch != "M":
+				ways.append(ch)
+	assert_gt(ways.size(), 0, "FLOOR: the stair can be reached at all")
+	assert_eq(ways.count("V"), ways.size(), "every way onto the stair is a great door (key first, then the Warden): %s" % [ways])
 	assert_true((cave.floor_encounter_pools[cave.total_floors] as Array).is_empty(), "the arena floor itself has no trash")
 	cave.free()
 
