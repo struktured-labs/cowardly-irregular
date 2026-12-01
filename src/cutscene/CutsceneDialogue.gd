@@ -635,13 +635,8 @@ func _build_ui() -> void:
 ## At 100% and 80% every slot is the authored number exactly, so the default panel does not move.
 func _box_metrics() -> Dictionary:
 	var speaker_px := _scaled_font_size(18)
-<<<<<<< HEAD
 	var body_px := _scaled_font_size(BODY_FONT)
-	var hint_px := _scaled_font_size(12)
-=======
-	var body_px := _scaled_font_size(16)
 	var hint_px := _scaled_font_size(14)
->>>>>>> origin/main
 	var font: Font = UiFont.display()  # the speaker and hint are Labels
 	var body_font: Font = UiFont.body()  # the body is a RichTextLabel, which draws the reading face
 	var speaker_h := 26.0
