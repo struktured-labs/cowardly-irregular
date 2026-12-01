@@ -37,7 +37,7 @@ const SoundState := preload("res://test/unit/helpers/sound_state.gd")
 
 const SUBJECTS := [
 	{"path": "res://src/maps/dungeons/IceDragonCave.gd", "floors": [1, 2, 3, 4]},
-	{"path": "res://src/maps/dungeons/FireDragonCave.gd", "floors": [1, 2, 3, 4]},
+	{"path": "res://src/maps/dungeons/FireDragonCave.gd", "floors": [1, 2, 3, 4, 5]},
 	{"path": "res://src/maps/dungeons/LightningDragonCave.gd", "floors": [1, 2, 3, 4]},
 	{"path": "res://src/maps/dungeons/ShadowDragonCave.gd", "floors": [1, 2, 3, 4]},
 	{"path": "res://src/maps/dungeons/CastleHarmonia.gd", "floors": [1, 2, 3, 4]},

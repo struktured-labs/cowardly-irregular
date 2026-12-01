@@ -61,7 +61,6 @@ func after_each() -> void:
 	_sys._ability_learned_this_session = _saved["ability"]
 	_sys._rare_drop_this_session = _saved["rare"]
 	_sys.grind_party.assign(_saved["party"])
-	_sys._eval_enemy_party = null
 	_saved.clear()
 	AutogrindState.restore(_ag_state)
 
@@ -116,10 +115,6 @@ func test_every_grammar_condition_type_has_a_LIVE_evaluator_arm() -> void:
 		else:
 			cond["op"] = REQUIRED_TRUE_OP
 			cond["value"] = IMPOSSIBLE_VALUE
-			if type_id == "enemy_hp_min":
-				# No battlefield is a legitimate false, not a missing arm — seed one living enemy.
-				var foe := _make("Foe")
-				_sys._eval_enemy_party = [foe]
 
 		if not _sys._evaluate_party_condition(party, cond):
 			unhandled.append(type_id)

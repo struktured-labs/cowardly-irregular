@@ -74,6 +74,8 @@ var _scene = null
 var _one_shot_rank: String = ""
 var _snaps: Array[Callable] = []
 var _tweens: Array[Tween] = []
+## A fast win's EXP fills: real-time, outside _tweens, so the built-complete overlay does not snap them away.
+var _quick_tweens: Array[Tween] = []
 var _complete := false
 var _age := 0.0
 
@@ -1176,6 +1178,37 @@ static func fill_seconds(span: float) -> float:
 	return maxf(FILL_SEC_MIN, FILL_SEC_PER_BAR * clampf(span, 0.0, 1.0))
 
 
+## Real seconds a fast win's bar takes from its old EXP to its new, every level's wrap included.
+const QUICK_FILL_SEC := 0.6
+
+
+## struktured 2026-11-30 (autobattle at 8x): a win too fast for the cascade still shows each bar climb, in real time.
+func _quick_fill(meter: PixelExpMeter, plan: Dictionary) -> void:
+	if meter == null:
+		return
+	var wraps: int = int(plan["wraps"])
+	var legs: Array = []
+	var from: float = float(plan["start"])
+	var total := 0.0
+	for k in range(wraps + 1):
+		var to: float = 1.0 if k < wraps else float(plan["end"])
+		legs.append(Vector2(from, to))
+		total += maxf(0.0, to - from)
+		from = 0.0
+	meter.ratio = float(plan["start"])
+	if total <= 0.0:
+		meter.ratio = float(plan["end"])
+		return
+	var tw := create_tween().set_ignore_time_scale(true)
+	_quick_tweens.append(tw)
+	var set_ratio := func(v: float) -> void:
+		if is_instance_valid(meter):
+			meter.ratio = v
+	for leg in legs:
+		var span: float = maxf(0.0, leg.y - leg.x)
+		tw.tween_method(set_ratio, leg.x, leg.y, maxf(0.01, QUICK_FILL_SEC * span / total))
+
+
 func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay: float, flourish: bool) -> void:
 	var alive: bool = bool(cr.get("is_alive", true))
 	var exp_gained: int = int(cr.get("exp_gained", 0))
@@ -1202,7 +1235,7 @@ func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay
 	_gauges.append(gauge)
 	_snaps.append(func() -> void:
 		gauge["filling"] = false
-		if is_instance_valid(meter):
+		if is_instance_valid(meter) and flourish:
 			meter.ratio = float(plan["end"])
 			meter.flash = 0.0
 			meter.head_glint = false
@@ -1215,6 +1248,7 @@ func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay
 			gains.text = gains_text
 			gains.visible = true)
 	if not flourish:
+		_quick_fill(meter, plan)
 		return
 
 	## Mutable across the tween's callbacks (a lambda captures a primitive by value).

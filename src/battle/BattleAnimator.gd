@@ -211,6 +211,8 @@ func play_animation(state: AnimState, loop: bool = false, on_complete: Callable 
 
 	# Map state to animation name, degrading through the fallback chain if the sheet lacks it
 	var anim_name = _resolve_animation(_get_animation_name(state))
+	if state == AnimState.IDLE and held_pose != "" and has_named_animation(held_pose):
+		anim_name = held_pose
 
 	_sync_victory_rate()
 	_named_one_shot = false
@@ -636,6 +638,20 @@ func play_lunge(on_complete: Callable = Callable()) -> void:
 	   Falls back gracefully when SpriteFrames has no 'lunge' animation —
 	   play_animation invokes on_complete synchronously (commit 0a02aed)."""
 	play_animation(AnimState.LUNGE, false, on_complete)
+
+
+## A pose worn in place of idle while it is set (a boss holding its charge); "" for the ordinary idle.
+var held_pose: String = ""
+
+
+## Wear `pose` wherever idle would show, or drop it with ""; a sheet without the pose keeps its idle. An action mid-play is not cut.
+func hold_pose(pose: String) -> void:
+	var was: String = held_pose
+	held_pose = pose
+	if sprite == null or sprite.sprite_frames == null or _celebrating(Callable()):
+		return
+	if was != pose and current_state == AnimState.IDLE and not _named_one_shot:
+		play_animation(AnimState.IDLE, true)
 
 
 ## Does this combatant's sheet actually carry `anim_name`? Callers use it to prefer bespoke
