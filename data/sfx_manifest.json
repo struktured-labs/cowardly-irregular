@@ -1543,6 +1543,18 @@
       "duration_seconds": 0.55,
       "prompt_influence": 0.0
     },
+    "timed_gate_tick": {
+      "file": "assets/audio/sfx/timed_gate_tick.ogg",
+      "prompt": "One second gone on a timed fire gate (DungeonMechanics._sound_timed_gate, once per whole second lost while the gate is open). AUTHORED because the gate's only clock was a 28 px bar over a gate that is off-screen for most of the run to it: one dry iron ratchet tooth, 90 ms, short enough to repeat without smearing. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 0.09,
+      "source": "tools/gen_timed_gate_cues.py timed_gate_tick"
+    },
+    "timed_gate_shut": {
+      "file": "assets/audio/sfx/timed_gate_shut.ogg",
+      "prompt": "A timed fire gate closing (DungeonMechanics._sound_timed_gate, when its seconds reach zero on the floor the player is on). It closed in SILENCE before: a rattle of chain speeding up over 0.2 s, then iron meeting stone on a 120->45 Hz thud. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 0.6,
+      "source": "tools/gen_timed_gate_cues.py timed_gate_shut"
+    },
     "player_turn": {
       "file": "assets/audio/sfx/player_turn.ogg",
       "prompt": "Quick bright marimba two-note ping, warm wooden mallet on resonant bar, clean melodic notification",
