@@ -149,6 +149,8 @@ const TARGET_TYPES = {
 	"weakest_to_ability": "Exploit Weakness",
 	"lowest_hp_ally": "Lowest HP Ally",
 	"all_allies": "All Allies",
+	"single_ally": "One Ally",
+	"dead_ally": "Fallen Ally",
 	"self": "Self"
 }
 

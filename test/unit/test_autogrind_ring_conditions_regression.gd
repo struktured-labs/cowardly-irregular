@@ -78,12 +78,13 @@ func test_enemy_hp_min_is_false_without_a_battle() -> void:
 func test_enemy_hp_min_reads_the_lowest_living_foe() -> void:
 	var healthy := Combatant.new()
 	healthy.initialize({"name": "Brute", "max_hp": 100, "max_mp": 1, "attack": 1, "defense": 1, "magic": 1, "speed": 1})
-	healthy.current_hp = 80
 	var weak := Combatant.new()
 	weak.initialize({"name": "Whelp", "max_hp": 100, "max_mp": 1, "attack": 1, "defense": 1, "magic": 1, "speed": 1})
-	weak.current_hp = 20
 	add_child_autofree(healthy)
 	add_child_autofree(weak)
+	# Combatant._ready() fills HP; wound them after they enter the tree.
+	healthy.current_hp = 80
+	weak.current_hp = 20
 	_system._eval_enemy_party = [healthy, weak]
 	assert_true(_cond({"type": "enemy_hp_min", "op": "<", "value": 25}),
 		"a living enemy at 20% must satisfy Enemy HP < 25")
@@ -163,13 +164,14 @@ func test_the_ring_offers_the_new_types_and_hp_stops() -> void:
 func test_lowest_living_hp_percent_ignores_corpses() -> void:
 	var live := Combatant.new()
 	live.initialize({"name": "Live", "max_hp": 50, "max_mp": 1, "attack": 1, "defense": 1, "magic": 1, "speed": 1})
-	live.current_hp = 25  # 50%
 	var dead := Combatant.new()
 	dead.initialize({"name": "Dead", "max_hp": 50, "max_mp": 1, "attack": 1, "defense": 1, "magic": 1, "speed": 1})
-	dead.current_hp = 0
-	dead.is_alive = false
 	add_child_autofree(live)
 	add_child_autofree(dead)
+	# Combatant._ready() fills HP; apply wounds after they enter the tree.
+	live.current_hp = 25  # 50%
+	dead.current_hp = 0
+	dead.is_alive = false
 	assert_eq(_system._lowest_living_hp_percent([dead, live]), 50.0)
 	assert_eq(_system._lowest_living_hp_percent([]), -1.0)
 	assert_eq(_system._lowest_living_hp_percent([dead]), -1.0)

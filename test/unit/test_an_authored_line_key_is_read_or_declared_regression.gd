@@ -42,7 +42,7 @@ const SRC_ROOT := "res://src"
 ## key -> why it is inert and who holds the decision. An empty note is not a declaration.
 const DECLARED_INERT := {
 	"_condition": "Playstyle gating for 5 lines in world1/world2_transition. No reader in src/, and the authored vocabulary (playstyle_autobattle/grinder/completionist) does not match _detect_playstyle's (automator/manual/grinder/exploiter/balanced), with no 'completionist' value at all. Held for struktured: gate with a mapping + a definition of completionist, or retire the keys.",
-	"story_key": "Line id on event_chat_first_dungeon_loot.json (first-chest party chat). No reader in src/ yet; held as a voice/localization hook, not as spoken text.",
+	"story_key": "Line id on event_chat_first_dungeon_loot.json (first-chest party chat). No reader in src/ yet; held as a voice/localization hook. struktured: wire a reader, or retire the keys if they stay unused.",
 }
 
 ## The files carrying an undeclared-but-inert key today. A SIXTH site must red this file rather than
