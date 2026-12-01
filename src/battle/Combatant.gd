@@ -1287,20 +1287,35 @@ func update_buff_durations() -> void:
 			die()
 
 
+## Pyrroth's Ember Brand (struktured 2026-11-30): the marked hero's next fire hit lands double, then the mark is spent.
+const EMBER_BRAND := "ember_brand"
+const EMBER_BRAND_ELEMENT := "fire"
+const EMBER_BRAND_MULT := 2.0
+
+
 ## Elemental damage
 func calculate_elemental_modifier(element: String) -> float:
 	"""Calculate damage multiplier based on elemental affinity"""
 	if element.is_empty():
 		return 1.0
+	var brand: float = EMBER_BRAND_MULT if element == EMBER_BRAND_ELEMENT and has_status(EMBER_BRAND) else 1.0
 
 	if element in elemental_immunities:
 		return 0.0
 	elif element in elemental_weaknesses:
-		return 1.5
+		return 1.5 * brand
 	elif element in elemental_resistances:
-		return 0.5
+		return 0.5 * brand
 
-	return 1.0
+	return 1.0 * brand
+
+
+## A fire hit that landed spends the brand. Called after the hit, never from a preview.
+func spend_ember_brand(element: String) -> bool:
+	if element != EMBER_BRAND_ELEMENT or not has_status(EMBER_BRAND):
+		return false
+	remove_status(EMBER_BRAND)
+	return true
 
 
 func take_elemental_damage(base_damage: int, element: String) -> int:
@@ -1343,6 +1358,8 @@ func take_elemental_damage(base_damage: int, element: String) -> int:
 		elemental_mod *= 0.5
 
 	var actual_damage = int(base_damage * elemental_mod)
+	if elemental_mod > 0.0:
+		spend_ember_brand(element)
 
 	if elemental_mod == 0.0:
 		print("%s is immune to %s!" % [combatant_name, element])

@@ -413,7 +413,7 @@ const PER_BATTLE_METAS: Array[String] = [
 	"_signature_fired", "_cadence", "_base_speed", "_boss_face_index", "_calibrant_recalibrated",
 	"_learned_adaptation", "_learns_element_counts", "_last_ability_against", "_bark_n",
 	"_in_shared_damage_redirect", "_shadow_step_unswung", "_armor_thorns_element",
-	"counter_round", "counters_this_round", "counter_miss_bonus", "_drain_base", "_ult",
+	"counter_round", "counters_this_round", "counter_miss_bonus", "_drain_base", "_ult", "_face_signature",
 	## ⚠️ TRAILING UNDERSCORE = PREFIX, and these two are why the clear cannot be exact-match only:
 	## the boss-bark trackers are COMPOSED (`"_bark_adv_" + face_key`), so removing the literal string
 	## would remove nothing. My own ratchet caught them on its first run, one minute after I wrote it —
@@ -457,7 +457,7 @@ const UTILITY_ABILITY_TYPES: Array[String] = ["support", "song", "summon", "buff
 ## Regen, haste, barrier, reflect, and buffs such as protect and shell are absent on purpose.
 const ESUNA_AILMENTS: Array[String] = [
 	"poison", "blind", "sleep", "stun", "burning", "curse", "confuse", "fear", "charm", "doom",
-	"silence", "pacify", "static", "memory_leak", "festered",
+	"silence", "pacify", "static", "memory_leak", "festered", "ember_brand",
 ]
 
 ## FULL BANK (struktured 2026-09-10, design B): at +4 AP an Advance takes FIVE actions for four AP —
@@ -488,6 +488,8 @@ func _ready() -> void:
 	## Own signal, so every damage path's crit reaches the party line through one hook.
 	if not damage_dealt.is_connected(_on_damage_dealt_for_party_line):
 		damage_dealt.connect(_on_damage_dealt_for_party_line)
+	if not damage_dealt.is_connected(_douse_ember_brands):
+		damage_dealt.connect(_douse_ember_brands)
 
 
 func set_terrain(terrain: String) -> void:
@@ -1589,13 +1591,33 @@ func _apply_boss_face(enemy: Combatant, face: Dictionary) -> void:
 			enemy.elemental_resistances.append(str(r))
 	# Phase break clears buffs, matching the Masterite escalation convention.
 	enemy.active_buffs.clear()
+	_apply_face_stat_scale(enemy, face)
 	var face_name: String = str(face.get("name", "another face"))
-	battle_log_message.emit("[color=magenta]✦ %s takes the face of %s.[/color]" % [enemy.combatant_name, face_name])
+	var entering: String = _signature_narration(enemy, str(face.get("signature", "")), "telegraph")
+	battle_log_message.emit("[color=magenta]✦ %s[/color]" % entering if entering != "" \
+		else "[color=magenta]✦ %s takes the face of %s.[/color]" % [enemy.combatant_name, face_name])
 	var line: String = str(face.get("line", ""))
 	if line != "":
 		battle_log_message.emit("[color=magenta]%s[/color]" % line)
+	var face_sig: String = str(face.get("signature", ""))
+	if face_sig != "":
+		enemy.set_meta("_face_signature", face_sig)
+		_signature_say(enemy, face_sig, "telegraph")
 	_apply_face_win_condition(face, face_name)
 	boss_face_changed.emit(enemy, face_name, face)
+
+
+## A face may scale stats on entry (Pyrroth's Inferno Rage: {"speed": 1.5}); unknown or non-numeric keys are skipped.
+func _apply_face_stat_scale(enemy: Combatant, face: Dictionary) -> void:
+	var scale: Variant = face.get("stat_scale", null)
+	if not (scale is Dictionary):
+		return
+	for stat in scale:
+		var key := str(stat)
+		if not (key in enemy) or not (typeof(enemy.get(key)) in [TYPE_INT, TYPE_FLOAT]):
+			continue
+		var v: float = float(enemy.get(key)) * float(scale[stat])
+		enemy.set(key, int(round(v)) if typeof(enemy.get(key)) == TYPE_INT else v)
 
 
 ## A face may change what WINNING means, not just what the boss hits for. Opt-in and inert:
@@ -1680,6 +1702,33 @@ func _maybe_trigger_mordaine_recalibrate() -> void:
 		var line: String = str((swap as Dictionary).get("boss_line", ""))
 		if line != "":
 			battle_log_message.emit("[color=cyan]%s: \"%s\"[/color]" % [enemy.combatant_name, line])
+
+
+## A boss's signature cast says its line: a brand landing (telegraph), a brand detonating (hit), an eruption braced (counter) or not (hit).
+func _say_signature_cast(caster: Combatant, ability: Dictionary, braced: bool, detonated: bool) -> void:
+	if caster == null or not is_instance_valid(caster) or not (caster in enemy_party):
+		return
+	var aid := str(ability.get("id", ""))
+	if detonated and _signature_say(caster, Combatant.EMBER_BRAND, "hit"):
+		return
+	if aid == Combatant.EMBER_BRAND:
+		_signature_say(caster, aid, "telegraph")
+	elif not _ultimate_config(ability).is_empty():
+		_signature_say(caster, aid, "counter" if braced else "hit")
+
+
+## Ember Brand's second counter (struktured 2026-11-30): ice landing on an enemy douses every brand on the party.
+func _douse_ember_brands(target: Combatant, amount: int, _is_crit: bool, element: String, _elemental_mod: float) -> void:
+	if element != "ice" or amount <= 0 or target == null or not is_instance_valid(target) or not (target in enemy_party):
+		return
+	var doused: Array[String] = []
+	for p in player_party:
+		if p != null and is_instance_valid(p) and p.has_status(Combatant.EMBER_BRAND):
+			p.remove_status(Combatant.EMBER_BRAND)
+			doused.append(p.combatant_name)
+	if not doused.is_empty():
+		battle_log_message.emit("[color=cyan]The cold reaches the brand. %s's ember gutters out.[/color]" % ", ".join(doused))
+		_signature_say(target, Combatant.EMBER_BRAND, "counter")
 
 
 ## Advance, group attacks, and the round-start tick never reached the ordinary-action phase poll, so an overkill crossing kept the old face.
@@ -3061,6 +3110,43 @@ func _speak_boss_bark(boss: Combatant, line: String) -> void:
 	_log_boss_line(boss, line)
 	boss_cadence_bark.emit(boss, line)
 	boss_taunt.emit(boss, line)
+
+
+## One spoken line from a signature's authored pool (story's boss_dialogue signatures); "*...*" narration is never voiced. "" when none.
+func _signature_line(boss: Combatant, ability_id: String, kind: String) -> String:
+	var dlg = get_node_or_null("/root/BossDialogue")
+	if boss == null or not is_instance_valid(boss) or dlg == null or not dlg.has_method("get_signature_lines"):
+		return ""
+	var pool: Array = (dlg.get_signature_lines(_boss_persona_id(boss), ability_id) as Dictionary).get(kind, [])
+	var spoken: Array = pool.filter(func(l): return not str(l).begins_with("*"))
+	return str(spoken.pick_random()) if not spoken.is_empty() else ""
+
+
+## A signature's "*...*" narration for the battle log, asterisks dropped; "" when story wrote none (or no ability is named).
+func _signature_narration(boss: Combatant, ability_id: String, kind: String) -> String:
+	var dlg = get_node_or_null("/root/BossDialogue")
+	if ability_id == "" or boss == null or not is_instance_valid(boss) or dlg == null or not dlg.has_method("get_signature_lines"):
+		return ""
+	for l in (dlg.get_signature_lines(_boss_persona_id(boss), ability_id) as Dictionary).get(kind, []):
+		var text: String = str(l).strip_edges()
+		if text.begins_with("*") and text.ends_with("*") and text.length() > 2:
+			return text.substr(1, text.length() - 2).strip_edges()
+	return ""
+
+
+## The boss says a signature line of `kind`; false when nothing is authored for it.
+func _signature_say(boss: Combatant, ability_id: String, kind: String) -> bool:
+	var line := _signature_line(boss, ability_id, kind)
+	_speak_boss_bark(boss, line)
+	return line != ""
+
+
+## The living enemy whose signature `ability_id` is (the one who speaks when the party answers it), or null.
+func _signature_speaker(ability_id: String) -> Combatant:
+	for e in enemy_party:
+		if e != null and is_instance_valid(e) and e.is_alive and _signature_line(e, ability_id, "counter") != "":
+			return e
+	return null
 
 
 ## Battle over: every boss still charging stops, once, so a listener never holds its charge state into the next fight.
@@ -5073,7 +5159,8 @@ func _ultimate_action(boss: Combatant, alive_enemies: Array, quiet: bool) -> Dic
 		and int(st.get("uses", 0)) < int(cfg["max_uses"]) \
 		and int(st["turns"]) >= int(st.get("ready_turn", 0)) \
 		and not boss.has_status("silence")
-	if eligible and randf() < float(cfg["chance"]):
+	## A posture that names the ultimate (Pyrroth's "eruption") raises its roll by the authored bias, so the intent is armed.
+	if eligible and randf() < clampf(float(cfg["chance"]) * float(_intent_ability_bias(boss).get(aid, 1.0)), 0.0, 1.0):
 		st["phase"] = "charging"
 		boss.set_meta("_ult", st)
 		if not quiet:
@@ -5088,7 +5175,8 @@ func _execute_ultimate_charge(boss: Combatant, ability_id: String, cfg: Dictiona
 	var line := str(cfg.get("charge_log", ""))
 	battle_log_message.emit("[color=lime]%s[/color]" % line if line != "" \
 		else "[color=lime]%s is gathering power for %s![/color]" % [boss.combatant_name, _ability_display_name(ability_id)])
-	_speak_boss_bark(boss, str(cfg.get("charge_bark", "")))
+	if not _signature_say(boss, ability_id, "telegraph"):
+		_speak_boss_bark(boss, str(cfg.get("charge_bark", "")))
 
 
 ## A stun / silence / sleep landing mid-charge breaks the ultimate: no use is spent, and it needs two turns to regather.
@@ -5107,6 +5195,7 @@ func _on_ultimate_status(status: String, boss: Combatant) -> void:
 		else "[color=yellow]%s's charge is broken![/color]" % boss.combatant_name)
 	boss_charge_broken.emit(boss, status)
 	boss_charge_changed.emit(boss, false)
+	_signature_say(boss, str(_ultimate_ability_of(boss).get("id", "")), "counter")
 
 
 ## Spawns the allies an ability authors, honouring summon_count and the shared field ceiling.
@@ -7081,10 +7170,14 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 	## all enemies for free, defeating the "catastrophic damage" /
 	## "20% recoil" tradeoff design.
 	var total_dealt_for_recoil: int = 0
+	var sig_braced := false
+	var sig_detonated := false
 
 	for target in targets:
 		if not target or not is_instance_valid(target) or not target.is_alive:
 			continue
+		var was_branded: bool = target.has_status(Combatant.EMBER_BRAND)
+		sig_braced = sig_braced or target.is_defending
 
 		# Invisible makes target untargetable; magic_block cancels the spell.
 		if target.has_status("invisible"):
@@ -7251,9 +7344,12 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 				print("  → %s drains %d HP!" % [caster.combatant_name, drained])
 
 		# Apply status effect if ability has one — ONE owner, see _apply_ability_status
+		sig_detonated = sig_detonated or (was_branded and not target.has_status(Combatant.EMBER_BRAND))
 		_apply_ability_status(caster, target, ability)
 
 		_trigger_monster_counter(target, caster)
+
+	_say_signature_cast(caster, ability, sig_braced, sig_detonated)
 
 	## Tick 432: damage_to_self_pct caster recoil. Applied AFTER the
 	## per-target loop so the caster takes proportional damage to the
@@ -7932,6 +8028,8 @@ func _status_arm_lands(target: Combatant, effect: String, chance: float) -> bool
 
 
 func _execute_support_ability(caster: Combatant, ability: Dictionary, targets: Array) -> void:
+	if caster != null and is_instance_valid(caster) and str(caster.get_meta("_face_signature", "")) == str(ability.get("id", "_")):
+		_signature_say(caster, str(ability["id"]), "hit")
 	var effect = ability.get("effect", "")
 	var duration = ability.get("duration", 3)
 	## The generic buff/debuff arms (the masterite_* family) author `modifier`, not `stat_modifier`,
@@ -8476,6 +8574,8 @@ func _execute_support_ability(caster: Combatant, ability: Dictionary, targets: A
 							cleansed.append("doom")
 					if cleansed.size() > 0:
 						any_cleansed = true
+						if Combatant.EMBER_BRAND in cleansed and _signature_speaker(Combatant.EMBER_BRAND) != null:
+							_signature_say(_signature_speaker(Combatant.EMBER_BRAND), Combatant.EMBER_BRAND, "counter")
 						battle_log_message.emit("[color=cyan]%s cleansed %s![/color] (%s)" % [caster.combatant_name, target.combatant_name, ", ".join(cleansed)])
 					else:
 						battle_log_message.emit("[color=gray]%s has no ailments to cleanse.[/color]" % target.combatant_name)

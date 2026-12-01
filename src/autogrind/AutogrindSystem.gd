@@ -326,7 +326,7 @@ const NUMERIC_CONDITIONS := [
 	"party_hp_avg", "party_mp_avg", "party_hp_min", "alive_count", "battles_done",
 	"corruption", "efficiency", "member_hp", "member_mp", "win_streak", "time_elapsed",
 	"inventory_items", "reached_level",
-	"fallen_count", "enemy_hp_min", "party_ap_min", "member_ap",
+	"fallen_count",
 ]
 
 ## Conditions that take no value at all — asking for one would reject correct rules.
@@ -823,10 +823,7 @@ const PARTY_CONDITION_TYPES = {
 	"member_injured": "Member Injured",
 	"member_hp": "Member HP %",
 	"member_mp": "Member MP %",
-	"member_ap": "Member AP",
 	"member_status": "Member Has Status",
-	"enemy_hp_min": "Enemy HP %",
-	"party_ap_min": "Lowest AP",
 	"win_streak": "Win Streak",
 	"time_elapsed": "Time Elapsed",
 	"inventory_items": "Inventory Items",
@@ -856,10 +853,7 @@ const CONDITION_DEFAULTS := {
 	"member_injured": {"op": "==", "value": 0},
 	"member_hp": {"op": "<", "value": 30},
 	"member_mp": {"op": "<", "value": 20},
-	"member_ap": {"op": ">=", "value": 2},
 	"member_status": {"op": "==", "value": "poison"},
-	"enemy_hp_min": {"op": "<", "value": 25},
-	"party_ap_min": {"op": "<", "value": 1},
 	"battles_done": {"op": ">=", "value": 50},
 	"win_streak": {"op": ">=", "value": 20},
 	"corruption": {"op": ">=", "value": 3.0},
@@ -957,14 +951,8 @@ func describe_condition(condition: Dictionary) -> String:
 			return "%s HP\n%s %d" % [who, op, value]
 		"member_mp":
 			return "%s MP\n%s %d" % [who, op, value]
-		"member_ap":
-			return "%s AP\n%s %d" % [who, op, value]
 		"member_status":
 			return "%s\n%s" % [who, StatusNames.display(str(condition.get("value", "status")))]
-		"enemy_hp_min":
-			return "Enemy HP\n%s %d%%" % [op, value]
-		"party_ap_min":
-			return "Lowest AP\n%s %d" % [op, value]
 		"inventory_items":
 			return "Inv Items\n%s %d" % [op, value]
 		"ability_learned":
@@ -2646,9 +2634,6 @@ func _evaluate_party_condition(party: Array, condition: Dictionary) -> bool:
 		"member_mp":
 			return _member_predicate(party, condition, func(c): return c.is_alive and _compare_op(c.get_mp_percentage(), op, value))
 
-		"member_ap":
-			return _member_predicate(party, condition, func(c): return c.is_alive and _compare_op(c.current_ap, op, value))
-
 		"member_status":
 			var want_status := Combatant.resolve_status_alias(str(condition.get("value", "")))
 			## Statuses clear at the NEXT battle's start, so a corpse still wears its poison between fights; the dead are member_dead.
@@ -2677,13 +2662,6 @@ func _evaluate_party_condition(party: Array, condition: Dictionary) -> bool:
 
 		"rare_item_found":
 			return _rare_drop_this_session
-
-		"enemy_hp_min":
-			var min_hp := _lowest_living_hp_percent(_get_battle_enemies())
-			return min_hp >= 0.0 and _compare_op(min_hp, op, value)
-
-		"party_ap_min":
-			return _compare_op(_get_party_ap_min(party), op, value)
 
 		"always":
 			return true
@@ -2749,43 +2727,6 @@ func _get_fallen_count(party: Array) -> int:
 		if member is Combatant and not member.is_alive:
 			fallen += 1
 	return fallen
-
-
-func _get_party_ap_min(party: Array) -> float:
-	var found := false
-	var lowest := 0.0
-	for member in party:
-		if member is Combatant and member.is_alive:
-			var ap := float(member.current_ap)
-			if not found or ap < lowest:
-				lowest = ap
-				found = true
-	return lowest if found else 0.0
-
-
-## Test seam: when set to an Array, enemy_hp_min reads it instead of BattleManager.enemy_party.
-var _eval_enemy_party = null
-
-
-func _get_battle_enemies() -> Array:
-	if _eval_enemy_party is Array:
-		return _eval_enemy_party
-	var bm: Node = _get_autoload_node("BattleManager")
-	if bm != null and "enemy_party" in bm:
-		return bm.enemy_party
-	return []
-
-
-func _lowest_living_hp_percent(combatants: Array) -> float:
-	var found := false
-	var lowest := 100.0
-	for c in combatants:
-		if c is Combatant and c.is_alive:
-			var pct := float(c.get_hp_percentage())
-			if not found or pct < lowest:
-				lowest = pct
-				found = true
-	return lowest if found else -1.0
 
 
 func _get_party_unique_item_count(party: Array) -> int:

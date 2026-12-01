@@ -56,6 +56,16 @@ func _authored(canon: String) -> Array:
 	for it in bd.get("scripted_intents", []):
 		for l in it.get("taunt_lines", []):
 			out.append(DialoguePrompts.spoken_line(str(l)))
+	# A signature's telegraph, hit and counter lines (story a7027cbb3; BattleManager._signature_say). "*...*" narration and _comment keys are not lines.
+	var sigs: Variant = bd.get("signatures", {})
+	if sigs is Dictionary:
+		for sig in (sigs as Dictionary).values():
+			if not sig is Dictionary:
+				continue
+			for pool in ["telegraph_lines", "hit_lines", "counter_lines"]:
+				for l in (sig as Dictionary).get(pool, []):
+					if not str(l).strip_edges().begins_with("*"):
+						out.append(DialoguePrompts.spoken_line(str(l)))
 	# A cadence boss speaks its charge barks and its broken-charge bark (cowir-ai, BattleManager._speak_boss_bark).
 	for l in bd.get("charge_barks", []):
 		out.append(str(l))

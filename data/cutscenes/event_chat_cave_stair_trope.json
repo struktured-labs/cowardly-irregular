@@ -4,7 +4,7 @@
   "world": 1,
   "trigger": "event_chat_cave_stair_trope",
   "background": "prologue_forest",
-  "description": "PLACEHOLDER for cowir-story. Auto-plays once when the player returns to Whispering Cave floor 4 from below with the floor-4 key already collected — the leave-and-come-back stair gimmick. Rewrite the lines; keep the trigger and flags.",
+  "description": "Auto-plays once when the player returns to Whispering Cave floor 4 from below with the floor-4 key already collected: the one deliberate leave-and-come-back stair. Dry, like the cave's signs and event_chat_first_dungeon_loot.",
   "steps": [
     {
       "type": "letterbox_in",
@@ -17,22 +17,36 @@
           "speaker": "Rogue",
           "theme": "rogue",
           "portrait": "rogue",
-          "story_key": "event_chat_cave_stair_trope.rogue_architecture",
-          "text": "We walked down a floor so we could walk past a staircase. That is a proud moment for architecture."
+          "story_key": "event_chat_cave_stair_trope.rogue_past_a_staircase",
+          "text": "We went down a floor to get past a staircase."
         },
         {
           "speaker": "Fighter",
           "theme": "fighter",
           "portrait": "fighter",
-          "story_key": "event_chat_cave_stair_trope.fighter_arrow",
-          "text": "The arrow was very clear. It just happened to be standing in the only hallway."
+          "story_key": "event_chat_cave_stair_trope.fighter_in_the_hallway",
+          "text": "It was standing in the hallway."
         },
         {
           "speaker": "Rogue",
           "theme": "rogue",
           "portrait": "rogue",
-          "story_key": "event_chat_cave_stair_trope.rogue_classic",
-          "text": "Classic dungeon design. I would clap, but I am holding a key I already used this idea to get."
+          "story_key": "event_chat_cave_stair_trope.rogue_it_was_the_hallway",
+          "text": "It was the hallway. One corridor, one stair, and somebody decided that was a puzzle."
+        },
+        {
+          "speaker": "Fighter",
+          "theme": "fighter",
+          "portrait": "fighter",
+          "story_key": "event_chat_cave_stair_trope.fighter_we_solved_it",
+          "text": "We solved it."
+        },
+        {
+          "speaker": "Rogue",
+          "theme": "rogue",
+          "portrait": "rogue",
+          "story_key": "event_chat_cave_stair_trope.rogue_do_not_tell_the_door",
+          "text": "We walked into it and came back. Do not tell the door."
         }
       ]
     },

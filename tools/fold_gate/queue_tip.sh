@@ -16,8 +16,12 @@
 # Files land in tmp/ of the checkout you are STANDING in (fold.sh reads them from there), not of the
 # checkout the script lives in: run from another worktree, the old rule wrote where no fold looked (.803).
 # QUEUE_DIR overrides that and QUEUE_NO_FETCH=1 skips the fetch (both for the selftest).
+# QUEUE_BASE=<ref> checks the queue against that ref and not origin/main: the play line is a second fold target, and on
+# 2026-11-30 nine play tips were dry-merged onto it by hand, pairwise only, because this check knew one base.
 set -uo pipefail
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+
+base_ref() { echo "${QUEUE_BASE:-refs/remotes/origin/main}"; }
 
 dest_dir() {
   [ -n "${QUEUE_DIR:-}" ] && { echo "$QUEUE_DIR"; return; }
@@ -39,8 +43,8 @@ queue() {
     || { echo "queue_tip: REFUSED $b: '$want' names no commit here (unpushed, or a typo)" >&2; return 1; }
   git -C "$REPO" merge-base --is-ancestor "$full" "$tip" \
     || { echo "queue_tip: REFUSED $b: ${full:0:9} is not on origin/lane/$b (tip ${tip:0:9})" >&2; return 1; }
-  ! git -C "$REPO" merge-base --is-ancestor "$full" "refs/remotes/origin/main" \
-    || { echo "queue_tip: REFUSED $b: ${full:0:9} is already on origin/main — nothing to fold" >&2; return 1; }
+  ! git -C "$REPO" merge-base --is-ancestor "$full" "$(base_ref)" \
+    || { echo "queue_tip: REFUSED $b: ${full:0:9} is already on ${QUEUE_BASE:-origin/main} — nothing to fold" >&2; return 1; }
   args="$dir/fold_args_$nnn.txt"; ver="$dir/fold_verified_$nnn.txt"
   mkdir -p "$dir"; touch "$args" "$ver"
   local old; old="$(awk -F: -v b="$b" '$1==b{print $2}' "$args")"
@@ -83,7 +87,8 @@ list() {
   # BattleScene.gd, found by hand before the fold). Names the first tip that cannot apply and the
   # earlier queued tip it collides with.
   local base t tree prior
-  base="$(git -C "$REPO" rev-parse -q --verify refs/remotes/origin/main)" || base=""
+  base="$(git -C "$REPO" rev-parse -q --verify "$(base_ref)^{commit}")" || base=""
+  [ -z "${QUEUE_BASE:-}" ] || { [ -n "$base" ] && echo "base: $QUEUE_BASE ${base:0:9}" || { echo "BASE: '$QUEUE_BASE' names no commit here"; gone=1; }; }
   if [ -n "$base" ] && [ "$gone" = 0 ]; then
     while IFS=: read -r b sha; do
       [ -n "$b" ] || continue
@@ -95,7 +100,8 @@ list() {
           [ "$pb" = "$b" ] && break
           git -C "$REPO" merge-tree --write-tree "$ps" "$sha" >/dev/null 2>&1 || prior="$prior $pb"
         done < "$dir/fold_args_$1.txt"
-        echo "CONFLICT: $b ${sha} does not apply after the tips above it${prior:+ (collides with:$prior)}"; gone=1; break
+        [ -n "$prior" ] || prior=" the base ${QUEUE_BASE:-origin/main}"
+        echo "CONFLICT: $b ${sha} does not apply after the tips above it (collides with:$prior)"; gone=1; break
       fi
     done < "$dir/fold_args_$1.txt"
   fi
@@ -144,6 +150,12 @@ selftest() {
   queue 991 zz-queue-c1 "${c1:0:9}" >/dev/null 2>&1; QUEUE_DIR="$d" QUEUE_NO_FETCH=1 queue 991 zz-queue-c1 "${c1:0:9}" >/dev/null
   QUEUE_DIR="$d" QUEUE_NO_FETCH=1 queue 991 zz-queue-c2 "${c2:0:9}" >/dev/null
   arm "a tip that cannot apply is a CONFLICT"  1 "CONFLICT: zz-queue-c2 .* (collides with: zz-queue-c1)" list 991
+  printf 'zz-queue-c2:%s\n' "${c2:0:9}" > "$d/fold_args_992.txt"; echo "${c2:0:9}" > "$d/fold_verified_992.txt"
+  arm "CONTROL the same tip alone applies to main" 0 "1 tip(s), 1 verified"                 list 992
+  arm "a named base is the one checked against" 1 "CONFLICT: zz-queue-c2 .* (collides with: the base $c1)" env QUEUE_BASE="$c1" "$REPO/tools/fold_gate/queue_tip.sh" 992 --list
+  arm "a named base is printed"                1 "^base: $c1 ${c1:0:9}"                     env QUEUE_BASE="$c1" "$REPO/tools/fold_gate/queue_tip.sh" 992 --list
+  arm "a base that names nothing is said"      1 "BASE: 'zz-no-such-ref' names no commit"   env QUEUE_BASE=zz-no-such-ref "$REPO/tools/fold_gate/queue_tip.sh" 992 --list
+  arm "a sha on the named base is refused"     1 "already on $c1"                           env QUEUE_BASE="$c1" "$REPO/tools/fold_gate/queue_tip.sh" 992 zz-queue-c1 "${c1:0:9}"
   git -C "$REPO" update-ref -d refs/remotes/origin/lane/zz-queue-c1; git -C "$REPO" update-ref -d refs/remotes/origin/lane/zz-queue-c2
   arm "a couple is recorded"                   0 "coupled: zz-queue-selftest zz-partner"  couple 990 lane/zz-queue-selftest zz-partner
   arm "a half-queued couple is BROKEN"         1 "COUPLE BROKEN: queued zz-queue-selftest but not zz-partner" list 990
