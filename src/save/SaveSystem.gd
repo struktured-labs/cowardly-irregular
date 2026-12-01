@@ -1286,6 +1286,7 @@ func save_settings() -> void:
 		settings["screen_shake_enabled"] = GameState.screen_shake_enabled
 		settings["advance_commits_at_limit"] = GameState.advance_commits_at_limit
 		settings["left_right_confirm"] = GameState.left_right_confirm
+		settings["companion_menu_tips"] = GameState.companion_menu_tips
 		settings["default_battle_speed"] = GameState.default_battle_speed
 		settings["debug_log_enabled"] = GameState.debug_log_enabled
 		settings["debug_all_pcs_unlocked"] = GameState.debug_all_pcs_unlocked
@@ -1470,6 +1471,8 @@ func load_settings() -> void:
 			GameState.left_right_confirm = bool(settings["left_right_confirm"])
 		elif "left_right_confirm" in GameState:
 			GameState.left_right_confirm = false
+		# Absent key is ON: a settings.json from before the tips existed gets them.
+		GameState.companion_menu_tips = bool(settings.get("companion_menu_tips", true))
 		# v3-gated: a pre-v3 file's stale engine value silently UNDID the speed migration 40 lines above
 		if settings.has("default_battle_speed") and settings.get("speed_scale_v3", false):
 			# Validate against actual BATTLE_SPEEDS — fall back to the default if drift.

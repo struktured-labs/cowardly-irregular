@@ -74,6 +74,10 @@ var _submenu_open: bool = false
 var _hidden_by_submenu: Array[Control] = []
 var _nav_repeat := MenuRepeat.new()
 var _ui_built: bool = false
+## The companion's tip, a child so a submenu hides it with the rest; null before he joins or with the tips off.
+var _companion_popup: CompanionMenuPopup = null
+var _companion_popup_tried: bool = false
+var _menu_panel: Control = null
 # Axis-only: an L2/R2 ramp has no echo flag, so one pull used to lap a 5-person party.
 var _defer_axis_held: bool = false
 var _advance_axis_held: bool = false
@@ -216,7 +220,8 @@ func _build_ui() -> void:
 
 	# Clear existing
 	for child in get_children():
-		child.queue_free()
+		if child != _companion_popup:
+			child.queue_free()
 	_menu_labels.clear()
 	_news_tags.clear()
 	_party_panels.clear()
@@ -248,6 +253,7 @@ func _build_ui() -> void:
 	menu_panel.position = Vector2(viewport_size.x * 0.45 + 8, 16)
 	menu_panel.size = menu_panel_size
 	add_child(menu_panel)
+	_menu_panel = menu_panel
 
 	# Right-click to close menu
 	MenuMouseHelper.add_right_click_cancel(bg, _close_menu)
@@ -276,6 +282,68 @@ func _build_ui() -> void:
 
 	_ui_built = true
 	_update_selection()
+	_show_companion_popup()
+
+
+## Everything the companion's tip must not cover: each row, each party card, and every line of text on the screen.
+func companion_popup_keep_out() -> Array:
+	var out: Array = []
+	var window: Rect2 = _menu_window.get_global_rect() if _menu_windowed and _menu_window != null and is_instance_valid(_menu_window) else Rect2()
+	for item in _menu_labels:
+		if not is_instance_valid(item):
+			continue
+		var rect: Rect2 = (item as Control).get_global_rect()
+		if window.has_area():
+			rect = rect.intersection(window)
+		if rect.has_area():
+			out.append(rect)
+	for card in _party_panels:
+		if is_instance_valid(card):
+			out.append((card as Control).get_global_rect())
+	_collect_label_rects(self, out)
+	return out
+
+
+func _collect_label_rects(node: Node, out: Array) -> void:
+	for child in node.get_children():
+		if child == _companion_popup or _menu_labels.has(child) or _party_panels.has(child):
+			continue
+		if child is Label and (child as Label).visible:
+			var label := child as Label
+			var size_now: Vector2 = label.size.max(label.get_minimum_size())
+			out.append(Rect2(label.global_position, size_now))
+		_collect_label_rects(child, out)
+
+
+## Once per open: the tip slides into a free corner of the menu panel. A rebuild only lifts it back above the new panels.
+func _show_companion_popup() -> void:
+	if _companion_popup != null and is_instance_valid(_companion_popup):
+		move_child(_companion_popup, -1)
+		return
+	if _companion_popup_tried or _menu_panel == null or not CompanionMenuPopup.enabled():
+		return
+	_companion_popup_tried = true
+	var popup := CompanionMenuPopup.new()
+	popup.name = "CompanionMenuPopup"
+	add_child(popup)
+	var line := CompanionMenuPopup.next_suggestion({"party_jobs": CompanionAsk.jobs_of(party)})
+	if line == "" or not popup.present(line, _menu_panel.get_global_rect(), companion_popup_keep_out()):
+		popup.queue_free()
+		return
+	_companion_popup = popup
+
+
+## Backing out to the field lets him slide away after the menu is gone; any other exit takes him with it.
+func _release_companion_popup(animate: bool) -> void:
+	if _companion_popup == null or not is_instance_valid(_companion_popup):
+		_companion_popup = null
+		return
+	var popup := _companion_popup
+	_companion_popup = null
+	if animate and popup.visible and is_inside_tree():
+		popup.dismiss_detached()
+	else:
+		popup.queue_free()
 
 
 ## The line height the card's literal offsets were authored around: a 14 px name in the shipped face.
@@ -1136,6 +1204,7 @@ func _handle_menu_action(action_id: String) -> void:
 			_open_lens_menu()
 		"autobattle":
 			menu_action.emit("autobattle", target)
+			_release_companion_popup(false)
 			_close_menu()
 		"autobattle_toggle":
 			# Mouse path to the global sticky toggle (same effect as Minus).
@@ -1148,6 +1217,7 @@ func _handle_menu_action(action_id: String) -> void:
 			menu_action.emit("autobattle_toggle", null)
 		"autogrind":
 			menu_action.emit("autogrind", null)
+			_release_companion_popup(false)
 			_close_menu()
 		"save":
 			_open_save_screen(SaveScreenClass.Mode.SAVE)
@@ -1639,5 +1709,6 @@ func _on_menu_hover(index: int) -> void:
 func _close_menu() -> void:
 	"""Close the menu"""
 	SoundManager.play_ui("menu_close")
+	_release_companion_popup(true)
 	closed.emit()
 	queue_free()

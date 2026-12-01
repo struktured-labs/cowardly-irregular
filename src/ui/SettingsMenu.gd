@@ -9,6 +9,8 @@ signal quit_to_title()
 signal start_boss_battle(boss_id: String)
 signal teleport_requested(map_id: String, spawn_point: String)
 
+## The companion tips row; the %s is his display name.
+const COMPANION_TIPS_LABEL := "%s menu tips"
 ## Encounter rate presets (default 100%)
 const ENCOUNTER_PRESETS = [0.0, 0.25, 0.50, 0.75, 1.0, 1.5, 2.0]
 const ENCOUNTER_LABELS = ["0", "25", "50", "75", "100", "150", "200"]  # % shown in title
@@ -52,6 +54,7 @@ var reduce_flashes: bool = false
 var screen_shake_enabled: bool = true
 var advance_commits_at_limit: bool = false
 var left_right_confirm: bool = false
+var companion_menu_tips: bool = true
 
 ## The 'ridiculous menu of toggles' (struktured 2026-08-14) — [flag_key, label, description]; audio lanes append theirs here
 const BATTLE_FX_FLAGS := [
@@ -171,6 +174,8 @@ func _ready() -> void:
 			advance_commits_at_limit = bool(GameState.advance_commits_at_limit)
 		if "left_right_confirm" in GameState:
 			left_right_confirm = bool(GameState.left_right_confirm)
+		if "companion_menu_tips" in GameState:
+			companion_menu_tips = bool(GameState.companion_menu_tips)
 		if "dash_always_on" in GameState:
 			dash_always_on = GameState.dash_always_on
 		if "llm_enabled" in GameState:
@@ -429,6 +434,20 @@ func _build_ui() -> void:
 	_settings_items.append({"control": lr_item, "type": "toggle", "id": "left_right_confirm"})
 	MenuMouseHelper.make_clickable(lr_item, lr_idx, 400, 60,
 		_on_setting_click.bind(lr_idx), _on_setting_hover.bind(lr_idx))
+
+	# struktured t366u: the companion's field-menu tip. The row exists only once he walks with the party.
+	if CompanionAsk.is_available():
+		var tips_idx: int = _settings_items.size()
+		var tips_item = _create_toggle_setting(
+			COMPANION_TIPS_LABEL % CompanionData.DISPLAY_NAME,
+			"On: %s pops up with a suggestion when the field menu opens" % CompanionData.DISPLAY_NAME,
+			companion_menu_tips,
+			tips_idx
+		)
+		vbox.add_child(tips_item)
+		_settings_items.append({"control": tips_item, "type": "toggle", "id": "companion_menu_tips"})
+		MenuMouseHelper.make_clickable(tips_item, tips_idx, 400, 60,
+			_on_setting_click.bind(tips_idx), _on_setting_hover.bind(tips_idx))
 
 	# Item 9: dash always-on (testing/accessibility) — hold-to-dash works regardless.
 	var dash_idx: int = _settings_items.size()
@@ -1449,6 +1468,12 @@ func _adjust_setting(delta: int) -> void:
 		_save_left_right_confirm_setting()
 		if SoundManager:
 			SoundManager.play_ui("menu_move")
+	elif item["id"] == "companion_menu_tips":
+		companion_menu_tips = not companion_menu_tips
+		_update_toggle_display(selected_index, companion_menu_tips)
+		_save_companion_menu_tips_setting()
+		if SoundManager:
+			SoundManager.play_ui("menu_move")
 	elif str(item["id"]).begins_with("fx_"):
 		# Battle FX flags: sparse overrides on GameState, persisted with the other settings
 		var fx_key: String = str(item["id"]).substr(3)
@@ -1635,6 +1660,14 @@ func _save_advance_commits_setting() -> void:
 		GameState.advance_commits_at_limit = advance_commits_at_limit
 	settings_changed.emit("advance_commits_at_limit", advance_commits_at_limit)
 	print("[SETTINGS] Advance commits at limit %s" % ("enabled" if advance_commits_at_limit else "disabled"))
+	_persist_settings()
+
+
+func _save_companion_menu_tips_setting() -> void:
+	if GameState:
+		GameState.companion_menu_tips = companion_menu_tips
+	settings_changed.emit("companion_menu_tips", companion_menu_tips)
+	print("[SETTINGS] Companion menu tips %s" % ("enabled" if companion_menu_tips else "disabled"))
 	_persist_settings()
 
 
