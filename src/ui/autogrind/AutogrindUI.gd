@@ -468,6 +468,8 @@ func _build_header(vp_size: Vector2) -> void:
 	eff_label.text = eff_text
 	eff_label.position = Vector2(stats_x, stat_y)
 	eff_label.size = Vector2(eff_w, stat_h)
+	if stat_font:
+		eff_label.add_theme_font_override("font", stat_font)
 	eff_label.add_theme_font_size_override("font_size", stat_px)
 	eff_label.add_theme_color_override("font_color", Color.LIME)
 	add_child(eff_label)
@@ -476,6 +478,8 @@ func _build_header(vp_size: Vector2) -> void:
 	corr_label.text = corr_text
 	corr_label.position = Vector2(stats_x + eff_w + stat_gap, stat_y)
 	corr_label.size = Vector2(corr_w, stat_h)
+	if stat_font:
+		corr_label.add_theme_font_override("font", stat_font)
 	corr_label.add_theme_font_size_override("font_size", stat_px)
 	corr_label.add_theme_color_override("font_color", _get_corruption_color(_corruption))
 	add_child(corr_label)
@@ -484,6 +488,8 @@ func _build_header(vp_size: Vector2) -> void:
 	battles_label.text = battles_text
 	battles_label.position = Vector2(stats_x + eff_w + stat_gap + corr_w + stat_gap, stat_y)
 	battles_label.size = Vector2(battles_w, stat_h)
+	if stat_font:
+		battles_label.add_theme_font_override("font", stat_font)
 	battles_label.add_theme_font_size_override("font_size", stat_px)
 	battles_label.add_theme_color_override("font_color", TEXT_COLOR)
 	add_child(battles_label)

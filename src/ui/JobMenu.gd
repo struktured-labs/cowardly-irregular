@@ -146,7 +146,7 @@ func _build_ui() -> void:
 
 func _job_line_h(base: int) -> float:
 	var fs: int = TextScale.scaled(base)
-	var f: Font = ThemeDB.fallback_font
+	var f: Font = UiFont.display() if UiFont else ThemeDB.fallback_font
 	return float(fs) * 1.4 if f == null else f.get_height(fs)
 
 
@@ -216,15 +216,15 @@ func _stats_first_row_y() -> float:
 
 
 func _stats_row_h() -> float:
-	return _job_line_h(12) + 11.0
+	return _job_line_h(14) + 11.0
 
 
 func _stats_header_pitch() -> float:
-	return _job_line_h(11) + 4.0
+	return _job_line_h(14) + 4.0
 
 
 func _stats_ability_pitch() -> float:
-	return _job_line_h(10) + 2.0
+	return _job_line_h(14) + 2.0
 
 
 ## What the character panel's five labels actually need. Mirrors _create_character_panel's own
@@ -573,7 +573,7 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 ## in a neighbouring menu today.
 func _stats_col_width(stats: Array) -> float:
 	var fs: int = TextScale.scaled(14)
-	var f: Font = ThemeDB.fallback_font
+	var f: Font = UiFont.display() if UiFont else ThemeDB.fallback_font
 	if f == null:
 		return 0.0
 	var widest := 0.0
