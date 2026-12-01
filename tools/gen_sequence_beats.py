@@ -218,6 +218,16 @@ def beat_pyrroth_inferno_impact(rng):
     return mix(1.2 * _roar(rng, 1.1, 95, 55, .12), storm, .9 * sweep(60, 25, 1.1) * env(N(1.1), .002, 2.8))
 
 
+def status_ember_brand(rng):
+    """The Ember Brand status settling on a hero (play_status, after the sear beat): a low ember pulse that glows twice and holds."""
+    n = N(.4)
+    tt = t(.4)
+    pulse = (.6 + .4 * np.sin(2 * np.pi * 5 * tt - np.pi / 2)) * sweep(150, 118, .4) * env(n, .03, 3.5)
+    over = .35 * sweep(300, 236, .4) * env(n, .03, 5.0)
+    crackle = mix(*[at(.2 * hp(rng.standard_normal(N(.015)), 2500) * env(N(.015), .0005, 60), t0) for t0 in rng.uniform(.04, .3, 4)])
+    return mix(pulse, over, crackle)
+
+
 def pyrroth_roar(rng):
     """Pyrroth's own voice cue (the Rat King has his squeak): a 1.4 s roar for the intro and his phase change."""
     return mix(1.4 * _roar(rng, 1.4, 85, 50, .2), .4 * lp(rng.standard_normal(N(1.4)), 300) * env(N(1.4), .05, 2.5))
@@ -239,6 +249,7 @@ BEATS = {
     "beat_pyrroth_brand_tell": (beat_pyrroth_brand_tell, 59, -18.0),
     "beat_pyrroth_inferno_impact": (beat_pyrroth_inferno_impact, 71, REF_DB + 2.3),
     "pyrroth_roar": (pyrroth_roar, 73, REF_DB),
+    "status_ember_brand": (status_ember_brand, 79, -21.0),
 }
 
 

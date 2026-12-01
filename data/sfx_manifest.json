@@ -1754,6 +1754,12 @@
       "duration_seconds": 0.8,
       "prompt_influence": 0.0
     },
+    "status_ember_brand": {
+      "file": "assets/audio/sfx/status_ember_brand.ogg",
+      "prompt": "Ember Brand settling on a hero: Pyrroth's ember_brand effect, played by play_status(effect) from BattleScene._on_action_executed's enemy branch (the key is COMPOSED, status_ + the effect). AUTHORED because without it that branch fell to the generic descending blip over the cast (battle 29936, test_an_enemy_status_cue_has_the_right_polarity). It follows the sear beat (beat_pyrroth_brand_tell at 0.45 s), so it is not a second sizzle: a low ember pulse, 150->118 Hz, glowing twice at 5 Hz over a faint crackle. 0.4 s, quieter than status_burn. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 0.4,
+      "source": "tools/gen_sequence_beats.py status_ember_brand"
+    },
     "status_cannot_act": {
       "file": "assets/audio/sfx/status_cannot_act.ogg",
       "prompt": "A heavy iron lock slamming home and seizing, solid weighty clunk with a ringing metallic tail, a body locked in place — present and forceful, not distant",
