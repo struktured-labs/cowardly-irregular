@@ -49,6 +49,7 @@ Exit 0 every check passed · 5 a check failed · 2 usage or an input that cannot
 """
 import collections
 import hashlib
+import json
 import os
 import re
 import statistics
@@ -196,6 +197,20 @@ def main():
               for f in os.listdir(tier) if f.endswith(".ogg")}
     if not tracks:
         die(f"no .ogg in {tier} — an empty tier would satisfy every ratio below it.")
+    # desktop_only music (data/music_manifest.json) is transcoded with the rest but kept out of the
+    # Web pck by make_web_stage.sh, so it is not owed here; check_pck_complete.py blocks a leak.
+    if SUBDIR == "assets/audio/music":
+        _mp = os.path.join(stage or ".", "data", "music_manifest.json")
+        if os.path.isfile(_mp):
+            _m = json.load(open(_mp, encoding="utf-8"))
+            _m = _m.get("tracks", _m) if isinstance(_m, dict) else {}
+            _do = {os.path.basename(str(v["file"]))[:-4] for v in _m.values()
+                   if isinstance(v, dict) and v.get("desktop_only") is True and v.get("file")}
+            _skip = _do & set(tracks)
+            for n in _skip:
+                del tracks[n]
+            if _skip:
+                print(f"[tier] desktop_only: {len(_skip)} tier track(s) not owed by the web pck")
 
     by_basename = collections.defaultdict(list)
     if not stage:

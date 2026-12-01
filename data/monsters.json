@@ -2079,6 +2079,13 @@
     "boss_terrain": "volcanic",
     "fx_signature": "inferno_rage",
     "fx_signature_card": {"title": "Inferno Rage", "subtitle": "The cave was only the warm-up."},
+    "fx_signatures": {
+      "magma_eruption": {"sequence": "sig_fire_dragon_magma", "card": {"title": "Magma Eruption", "subtitle": "The floor was listening. You should have braced."}},
+      "ember_brand": {"sequence": "sig_fire_dragon_brand", "card": {"title": "Ember Brand", "subtitle": "One of you, marked. The next fire has your name on it."}}
+    },
+    "phase_faces": [
+      {"below_pct": 50, "name": "Inferno Rage", "abilities": ["fire_breath", "magma_eruption", "ember_brand", "inferno_rage", "flame_wall"], "stat_scale": {"speed": 1.5}, "signature": "inferno_rage", "sheet_id": "fire_dragon_enraged"}
+    ],
     "name": "Pyrroth, the Ember Wyrm",
     "description": "An ancient fire dragon whose scales radiate unbearable heat. The cave walls glow red in its presence.",
     "boss_llm_persona_id": "pyrroth",
@@ -2096,6 +2103,7 @@
     "abilities": [
       "fire_breath",
       "magma_eruption",
+      "ember_brand",
       "flame_wall",
       "inferno_rage",
       "tail_sweep"

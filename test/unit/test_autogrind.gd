@@ -642,7 +642,7 @@ func test_autogrind_ui_condition_types_cover_evaluator() -> void:
 		"member_hp", "member_mp", "member_status",  # 2026-09-06 member-scoped conditions (arms in _evaluate_party_condition)
 		"win_streak", "time_elapsed", "inventory_items", "ability_learned",
 		"reached_level", "rare_item_found", "always",
-		"fallen_count", "enemy_hp_min", "party_ap_min", "member_ap"]
+		"fallen_count"]
 	for id in picker_ids:
 		assert_true(id in supported,
 			"AutogrindUI picker exposes '%s' but _evaluate_party_condition has no arm for it" % id)

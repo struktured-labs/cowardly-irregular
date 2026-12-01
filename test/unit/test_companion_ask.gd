@@ -80,6 +80,22 @@ func _every_line(lines: Dictionary) -> Array:
 	return out
 
 
+## 2026-12-01 (cowir-story): five fallbacks had him call himself by the short name ({name}). His own lines use {self}.
+func test_he_never_calls_himself_by_the_short_name() -> void:
+	var own: Array = _every_line(_json(CompanionData.LINES_PATH))
+	own.append_array(CompanionAsk.FALLBACKS.values())
+	own.append_array([CompanionAsk.NO_OBJECTIVE, CompanionAsk.NO_SPAWNS, CompanionAsk.NO_ENEMIES])
+	assert_gt(own.size(), 40, "PRECONDITION: pools, fallbacks and the three empty answers were read")
+	assert_ne(CompanionData.DISPLAY_NAME, CompanionData.SELF_NAME, "CONTROL: the two names differ, so the rule can be judged")
+	var named := 0
+	for line in own:
+		var shown := CompanionData.format_line(str(line))
+		if shown.contains(CompanionData.DISPLAY_NAME):
+			named += 1
+		assert_eq(shown.replace(CompanionData.SELF_NAME, "").count(CompanionData.DISPLAY_NAME), 0, "in his own words he is %s: '%s'" % [CompanionData.SELF_NAME, shown])
+	assert_gt(named, 4, "CONTROL: some of his lines do name him")
+
+
 func test_every_token_in_the_line_file_is_known() -> void:
 	assert_true(CompanionData.format_line("{no_such_token}").contains("{"), "CONTROL: an unknown token survives format_line")
 	var all := _every_line(_json(CompanionData.LINES_PATH))

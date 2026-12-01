@@ -548,6 +548,54 @@
         ]
       },
       {
+        "id": "eruption",
+        "name": "Eruption",
+        "bias": {
+          "magma_eruption": 1.5
+        },
+        "conditions": {
+          "min_phase": 1,
+          "weight": 1.0
+        },
+        "taunt_lines": [
+          "Pyrroth: 'The whole mountain is mine to throw. I'm only deciding where.'",
+          "Pyrroth: 'Watch the stone, not me. That's the only hint you get.'",
+          "Pyrroth: 'Deep heat is patient. So am I. Briefly.'"
+        ]
+      },
+      {
+        "id": "ember_brand",
+        "name": "Ember Brand",
+        "bias": {
+          "ember_brand": 1.5
+        },
+        "conditions": {
+          "min_phase": 1,
+          "weight": 1.0
+        },
+        "taunt_lines": [
+          "Pyrroth: 'One of you is careless. I'm about to find out which.'",
+          "Pyrroth: 'I don't burn crowds. I burn a name.'",
+          "Pyrroth: 'Pick a hero to protect. You'll want to have picked.'"
+        ]
+      },
+      {
+        "id": "inferno_rage",
+        "name": "Inferno",
+        "bias": {
+          "inferno_rage": 1.5
+        },
+        "conditions": {
+          "min_phase": 2,
+          "weight": 1.2
+        },
+        "taunt_lines": [
+          "Pyrroth: 'No more lessons. Just heat.'",
+          "Pyrroth: 'I'm done holding the furnace shut.'",
+          "Pyrroth: 'Faster now. Your script can't read this tempo.'"
+        ]
+      },
+      {
         "id": "fire_resist",
         "name": "Kindling reflected",
         "conditions": {
@@ -704,7 +752,57 @@
       "Pyrroth: 'And THIS is why you should have just let the script run.'",
       "*The cavern fills with heat, then silence, then ash where the party stood.*",
       "Pyrroth: 'Manual play. Bold choice. Wrong choice.'"
-    ]
+    ],
+    "signatures": {
+      "_comment": "cowir-story 2026-11-30 (main 29781, struktured 'go'): names and lines for Pyrroth's signature kit (battle 29770). Keys are battle's ability ids. Each line is spoken by the boss; counter lines play when the counterplay lands. intro_line (magma_eruption, ember_brand only) is for cowir-cutscenes' intro foreshadow; inferno_rage stays a 50% surprise.",
+      "magma_eruption": {
+        "display_name": "Magma Eruption",
+        "telegraph_lines": [
+          "Pyrroth: 'The floor is listening to me. You should be too.'",
+          "Pyrroth: 'Feel that heat underfoot? Next turn, it answers.'",
+          "*The cavern floor glows orange in long cracks.*"
+        ],
+        "hit_lines": [
+          "Pyrroth: 'Up through the stone. Nowhere to script around that.'",
+          "Pyrroth: 'You stood there. A macro would have stood there too.'"
+        ],
+        "counter_lines": [
+          "Pyrroth: 'You braced. Good. Someone in there is paying attention.'",
+          "Pyrroth: 'Half a mountain still hurts. But you knew it was coming.'"
+        ],
+        "intro_line": "Pyrroth: 'When the floor glows, brace. I only warn you once. Then I stop being polite.'"
+      },
+      "ember_brand": {
+        "display_name": "Ember Brand",
+        "telegraph_lines": [
+          "Pyrroth: 'You. I've marked you. Next breath has your name on it.'",
+          "*A brand of living ember settles on one hero's armour.*"
+        ],
+        "hit_lines": [
+          "Pyrroth: 'Told you it was yours.'",
+          "Pyrroth: 'Branded and burned. In that order.'"
+        ],
+        "counter_lines": [
+          "Pyrroth: 'You put it out. By hand. I'll allow it.'",
+          "Pyrroth: 'Cold on a brand. Clever. Annoying, but clever.'"
+        ],
+        "intro_line": "Pyrroth: 'I pick one of you. You'll know which. Cold helps. Panic doesn't.'"
+      },
+      "inferno_rage": {
+        "display_name": "Inferno Rage",
+        "telegraph_lines": [
+          "Pyrroth: 'Enough grading. Now I just burn.'",
+          "*Pyrroth's scales flare white, and the air itself starts to shimmer.*"
+        ],
+        "hit_lines": [
+          "Pyrroth: 'Twice as fast. Keep up, or loop.'",
+          "Pyrroth: 'This is the part the macros never reach.'"
+        ],
+        "counter_lines": [
+          "Pyrroth: 'Still standing in all this? Fine. Earn it.'"
+        ]
+      }
+    }
   },
   "glacius": {
     "automation_lines": {

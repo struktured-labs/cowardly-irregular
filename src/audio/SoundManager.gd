@@ -3059,6 +3059,18 @@ func music_is_available(track_id: String) -> bool:
 	return track_id.begins_with("battle_") or track_id.begins_with("boss")
 
 
+## Whether the manifest's own FILE for this id is in this build — no procedural-arm rescue, unlike music_is_available. A desktop_only theme on web answers false.
+func music_file_in_build(track_id: String) -> bool:
+	_load_music_manifest()
+	var entry: Variant = _music_manifest.get(track_id, {})
+	if not (entry is Dictionary) or str((entry as Dictionary).get("file", "")) == "":
+		return false
+	var path: String = str((entry as Dictionary).get("file", ""))
+	if not path.begins_with("res://"):
+		path = "res://" + path
+	return load(path) != null
+
+
 ## True when play_music(track) will actually produce audio — a manifest entry
 ## or a procedural arm. play_music crossfades the CURRENT track out before it
 ## resolves, so an unknown id leaves the scene silent rather than unchanged;
