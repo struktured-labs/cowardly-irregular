@@ -8,7 +8,10 @@ class_name BattleSpeechBubble
 const RESERVED_RIGHT_PX: float = 210.0
 const EDGE_MARGIN: float = 8.0
 const TOP_MARGIN: float = 48.0  # 2026-07-16 smoke: head-anchored bubbles on tall party sprites climbed into the AUTO button row (y 6..36) — keep bubbles below it
-const MAX_TEXT_WIDTH: float = 260.0
+## Quote body size. Was 13; 20 is ~1.5x so battle quips match other readable small text
+## after the font pass (Cowir Pixel is unchanged — it still comes from the theme).
+const QUIP_FONT_SIZE: int = 20
+const MAX_TEXT_WIDTH: float = 400.0
 ## A quip too long for two rows WIDENS before it grows a third. struktured 2026-08-29 and after: a
 ## tall bubble clips the crown of the enemy it is next to, and height is what occludes — width is
 ## already managed (clamped to the viewport, kept off the party panel by RESERVED_RIGHT_PX, slid past
@@ -308,7 +311,7 @@ func _present(anchor_global_pos: Vector2, speaker_name: String, line: String, bo
 
 	# Height estimate keeps wrapped bubbles clear of the sprite head pre-layout.
 	var est_lines: int = int(ceil(float(line.length()) / 20.0))
-	var est_height: int = est_lines * 16 + 24
+	var est_height: int = est_lines * 24 + 28
 	position = anchor_global_pos + Vector2(SIDE_GAP_PX, -float(est_height + 28))
 	# Top clamp happens HERE (pre-tween) so the float-up tween's captured y never jumps.
 	position.y = maxf(position.y, _ceiling_y)
