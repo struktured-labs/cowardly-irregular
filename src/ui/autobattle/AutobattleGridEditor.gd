@@ -57,6 +57,7 @@ var _stats_panel: Control
 var _share_picker: Control = null  # Import file-picker overlay (acts as a submenu; blocks grid input while open)
 var _option_picker: Control = null # Generic option-picker overlay (condition/action/item/target)
 var _rule_composer_overlay: Control = null # RuleComposerOverlay instance; blocks grid input while open
+var _recipe_book: Control = null # RecipeBookOverlay: earned recipe cards + Install; blocks grid input while open
 var _pad_change_pending: bool = false # a pad changed under the composer; rebuild when it closes
 var _simulate_panel: Control = null # Simulate readout; blocks grid input while open
 var _splash_shown: bool = false    # Latches the empty-grid composer splash to once per setup() call
@@ -228,7 +229,7 @@ func _on_joy_connection_changed(_device: int, _connected: bool) -> void:
 ## operative definition of a modal: anything input refuses to run under is something a rebuild must
 ## not destroy. That cannot be escaped by naming a member differently.
 func _modal_open() -> bool:
-	for m in [_rule_composer_overlay, _keyboard, _share_picker, _option_picker, _simulate_panel, _edit_modal]:
+	for m in [_rule_composer_overlay, _recipe_book, _keyboard, _share_picker, _option_picker, _simulate_panel, _edit_modal]:
 		if m and is_instance_valid(m):
 			return true
 	return false
@@ -416,7 +417,7 @@ func _build_ui() -> void:
 	var help_label2 = Label.new()
 	## CycleOp is raw JOY_BUTTON_Y (no action) with C on a keyboard; _cycle_token carries its own
 	## separator so a keyboard player gets "C:CycleOp" rather than a dangling slash.
-	help_label2.text = "%sC:CycleOp  T:Target  Tab:Toggle  Sh+Tab:Profile  Sh+R:Rename  E:Export  I:Import  Sh+E:CopyCode  Sh+I:PasteCode  K:Compose%s%s" % [
+	help_label2.text = "%sC:CycleOp  T:Target  Tab:Toggle  Sh+Tab:Profile  Sh+R:Rename  E:Export  I:Import  Sh+E:CopyCode  Sh+I:PasteCode  K:Compose  G:Cards%s%s" % [
 		_cycle_token(),
 		_pad_only_token("battle_toggle_auto", "Auto"),
 		_pad_only_token("ui_menu", "Save"),
@@ -2052,6 +2053,12 @@ func _input(event: InputEvent) -> void:
 		_handle_option_picker_input(event, nav)
 		return
 
+	# Recipe book handles its own input when open (delegated, so it shares this one MenuNav read)
+	if _recipe_book and is_instance_valid(_recipe_book) and _recipe_book.visible:
+		if _recipe_book.handle_input(event, nav):
+			get_viewport().set_input_as_handled()
+		return
+
 	# Simulate readout handles its own input (any key closes)
 	if _simulate_panel and is_instance_valid(_simulate_panel) and _simulate_panel.visible:
 		_handle_simulate_input(event, nav)
@@ -2216,6 +2223,10 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 	# K - Open Rule Composer overlay (compose rules from a natural-language prompt)
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_G and not event.shift_pressed and not event.ctrl_pressed and not event.is_echo():
+		_open_recipe_book()
+		get_viewport().set_input_as_handled()
+
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_K and not event.shift_pressed and not event.is_echo():
 		_open_rule_composer_overlay()
 		get_viewport().set_input_as_handled()
@@ -3089,6 +3100,7 @@ func _open_more_actions() -> void:
 			{"id": "export", "label": "Export script to file         (E)"},
 			{"id": "import", "label": "Import script from file       (I)"},
 			{"id": "compose", "label": "Compose rules with AI         (K)"},
+			{"id": "recipes", "label": "Recipe cards (install)       (G)"},
 			{"id": "cycle_profile", "label": "Next preset profile           (Shift+Tab)"},
 			{"id": "rename_profile", "label": "Rename profile                (Shift+R)"},
 		],
@@ -3112,6 +3124,8 @@ func _commit_more_action(chosen_id: String) -> void:
 			_open_share_picker()
 		"compose":
 			_open_rule_composer_overlay()
+		"recipes":
+			_open_recipe_book()
 		"cycle_profile":
 			_cycle_profile()
 		"rename_profile":
@@ -4241,6 +4255,87 @@ func _close_share_picker() -> void:
 		_share_picker.queue_free()
 	_share_picker = null
 	_update_cursor()
+
+
+## The recipe book: every card this character has earned (and the ones still locked), with Install.
+## The ledger is the GameState one the battle fills in by hand-played turns; nothing here earns a card.
+func _recipe_ledger() -> RecipeLedger:
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null and "recipe_ledger" in gs:
+		return gs.recipe_ledger
+	return null
+
+
+## Ability ids this character can script, or null when the editor has no combatant to ask.
+func _known_ability_ids_or_null() -> Variant:
+	if combatant == null:
+		return null
+	var ids: Array = []
+	for a in _get_character_abilities():
+		ids.append(str(a.get("id", "")))
+	return ids
+
+
+func _recipe_entries() -> Array:
+	var out: Array = RecipeInstaller.entries(_recipe_ledger(), character_id, rules, _known_ability_ids_or_null())
+	for e in out:
+		var lines: Array[String] = []
+		var rule: Dictionary = e.get("rule", {})
+		var conds: Array = []
+		for c in rule.get("conditions", []):
+			conds.append(_format_condition(c).replace("\n", " "))
+		var acts: Array = []
+		for a in rule.get("actions", []):
+			acts.append(_format_action(a).replace("\n", " "))
+		lines.append("IF  " + "  AND  ".join(conds))
+		lines.append("DO  " + "  ,  ".join(acts))
+		e["rule_text"] = "\n".join(lines)
+	return out
+
+
+func _open_recipe_book(select_id: String = "") -> void:
+	if _recipe_book and is_instance_valid(_recipe_book):
+		return
+	if _portrait_focused:
+		_portrait_focused = false
+	_recipe_book = RecipeBookOverlay.new()
+	add_child(_recipe_book)
+	_recipe_book.install_requested.connect(_on_recipe_install_requested)
+	_recipe_book.closed.connect(_close_recipe_book)
+	var who := character_name if character_name != "" else character_id.capitalize()
+	_recipe_book.open(_recipe_entries(), style, size, "%s: Recipe Cards" % who, select_id)
+	SoundManager.play_ui("menu_select")
+
+
+func _close_recipe_book() -> void:
+	if _recipe_book and is_instance_valid(_recipe_book):
+		_recipe_book.queue_free()
+	_recipe_book = null
+	_update_cursor()
+
+
+## Install seam, for the book's button and Accept: puts the earned card's rule on THIS grid and saves it.
+func _on_recipe_install_requested(recipe_id: String) -> void:
+	var res: Dictionary = RecipeInstaller.install(_recipe_ledger(), character_id, rules, recipe_id,
+		_known_ability_ids_or_null(), MAX_RULES)
+	if not bool(res.get("ok", false)):
+		SoundManager.play_ui("menu_error")
+		if _recipe_book and is_instance_valid(_recipe_book):
+			_recipe_book.refresh(_recipe_entries(), str(res.get("reason", "")), false)
+		return
+	rules = res["rules"]
+	cursor_row = int(res["row"])
+	cursor_col = 0
+	_save_script()
+	_refresh_grid()
+	SoundManager.play_ui("menu_select")
+	var rec := RecipeCatalog.find(recipe_id)
+	var msg := "Installed %s as rule %d." % [str(rec.get("name", recipe_id)), cursor_row + 1]
+	if cursor_row < rules.size() - 1:
+		msg += " Placed above your catch-all so it can fire."
+	msg += " Delete the row to remove it."
+	if _recipe_book and is_instance_valid(_recipe_book):
+		_recipe_book.refresh(_recipe_entries(), msg, true)
 
 
 func _open_rule_composer_overlay() -> void:
