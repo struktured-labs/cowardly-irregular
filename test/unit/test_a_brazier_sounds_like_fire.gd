@@ -100,7 +100,7 @@ func test_the_flame_running_out_is_heard_once() -> void:
 	assert_false(_heard("flame_gutter"), "CONTROL: a flame with time left does not gutter")
 	fire._flame_until_ms = Time.get_ticks_msec() - 1
 	fire._process(0.0)
-	assert_true(_heard("flame_gutter"), "the carried flame running out must be heard, or the lava returning has no cause")
+	assert_true(_heard("flame_gutter"), "the carried flame running out must be heard, or the player cannot tell the flame has to be fetched again")
 	SoundManager._sfx_cooldowns.erase("flame_gutter")
 	fire._process(0.0)
 	assert_false(_heard("flame_gutter"), "a flame that is already out does not gutter again every frame")
