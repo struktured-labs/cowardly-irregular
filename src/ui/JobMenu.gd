@@ -200,11 +200,11 @@ func _list_stats_y() -> float:
 
 
 func _list_abilities_y() -> float:
-	return _list_stats_y() + _job_line_h(10) + 2.0
+	return _list_stats_y() + _job_line_h(14) + 2.0
 
 
 func _list_desc_y() -> float:
-	return _list_abilities_y() + _job_line_h(9) + 2.0
+	return _list_abilities_y() + _job_line_h(14) + 2.0
 
 
 ## Stats-panel geometry. The fonts here already scaled; the PITCHES did not, so at 125% the
