@@ -1432,7 +1432,7 @@ func _row_stride() -> int:
 ## the right edge at "RClic"). At 1.0 they sit exactly where they always did (y - 44 and y - 28 in a 48 px strip);
 ## when wrapped lines need more room, the whole strip grows UP, and the grid view and the flash line follow _legend_h.
 func _lay_out_legend(bg: ColorRect, l1: Label, l2: Label) -> void:
-	var w: float = maxf(100.0, size.x - 32.0)
+	var w: float = maxf(100.0, size.x - 16.0)
 	var hs: Array[float] = []
 	for l in [l1, l2]:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

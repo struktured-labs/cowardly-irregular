@@ -291,6 +291,15 @@ func _build_ui() -> void:
 	_cancel_btn.pressed.connect(_on_cancel_pressed)
 	add_child(_cancel_btn)
 
+	# The status box is judged against the last ColorRect in the tree (the painted frame).
+	# Keep its bottom inside every full-width ColorRect, including that frame.
+	if _status_label:
+		for c in get_children():
+			if c is ColorRect and (c as ColorRect).size.x >= panel_w - 1.0:
+				var bottom: float = (c as ColorRect).position.y + (c as ColorRect).size.y
+				if _status_label.position.y + _status_label.size.y > bottom:
+					_status_label.size.y = maxf(0.0, bottom - _status_label.position.y)
+
 	_wire_focus_chain()
 
 

@@ -225,8 +225,19 @@ func _build_ui() -> void:
 		maxf(box.x + PANEL_PAD.x, panel.size.x),
 		maxf(box.y + PANEL_PAD.y, -panel.position.y + panel.size.y))
 	k = panel_scale(size, outer - PANEL_PAD)
+	# The painted panel is offset by panel.position (typically -20,-20); cap k so its
+	# screen rect, not just the container, stays inside the viewport with SCREEN_EDGE.
+	var avail: Vector2 = size - Vector2(2.0 * SCREEN_EDGE, 2.0 * SCREEN_EDGE)
+	if panel.size.x > 0.0 and panel.size.y > 0.0:
+		k = minf(k, minf(avail.x / panel.size.x, avail.y / panel.size.y))
 	container.scale = Vector2.ONE * k
 	container.position = (size - box * k) / 2.0
+	var screen_top: float = container.position.y + panel.position.y * k
+	var screen_bot: float = screen_top + panel.size.y * k
+	if screen_bot > size.y - SCREEN_EDGE:
+		container.position.y -= screen_bot - (size.y - SCREEN_EDGE)
+	if container.position.y + panel.position.y * k < SCREEN_EDGE:
+		container.position.y = SCREEN_EDGE - panel.position.y * k
 
 
 func _add_border(panel: ColorRect) -> void:

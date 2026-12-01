@@ -47,7 +47,10 @@ static func panel_scale() -> float:
 	if font == null:
 		return maxf(1.0, float(px) / float(BODY_FONT))
 	var base: float = maxf(1.0, float(font.get_height(BODY_FONT)))
-	return maxf(1.0, float(font.get_height(px)) / base)
+	var raw: float = maxf(1.0, float(font.get_height(px)) / base)
+	# Never leave a 720p screen: at 2.0x the line-height scale outgrew the viewport.
+	var cap: float = minf((1280.0 - 40.0) / PANEL_W, (720.0 - 40.0) / PANEL_H)
+	return minf(raw, cap)
 
 
 static func heading_box() -> Vector2:

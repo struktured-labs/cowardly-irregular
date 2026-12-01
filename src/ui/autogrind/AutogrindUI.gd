@@ -990,6 +990,21 @@ func _modal_btn_size(caption: String) -> Vector2:
 	return Vector2(maxf(_grew(180), w + 2.0 * _grew(12)), maxf(_grew(32), line + 2.0 * _grew(6)))
 
 
+func _fit_modal_btn(btn: Control, lbl: Label, bg: Control) -> void:
+	lbl.update_minimum_size()
+	var need: Vector2 = lbl.get_minimum_size()
+	var sz: Vector2 = Vector2(maxf(btn.size.x, need.x + 8.0), maxf(btn.size.y, need.y))
+	if sz == btn.size:
+		return
+	btn.size = sz
+	bg.size = sz
+	lbl.size = Vector2(sz.x - 8.0, sz.y)
+	# Re-seat the cancel button against the right edge if this is the right-hand control.
+	if btn.name == "CancelButton" and btn.get_parent():
+		var dlg: Control = btn.get_parent() as Control
+		btn.position.x = dlg.size.x - btn.size.x - 16.0
+
+
 func _grid_row_height() -> float:
 	var floor_h := _grew(CELL_HEIGHT)
 	if not is_inside_tree():
@@ -3604,6 +3619,7 @@ func _show_permadeath_confirmation() -> void:
 			SoundManager.play_ui("menu_select"),
 		func() -> void: pass)
 	dialog.add_child(confirm_btn)
+	_fit_modal_btn(confirm_btn, c_lbl, c_bg)
 
 	# Cancel button
 	var cancel_btn := Control.new()
@@ -3630,6 +3646,7 @@ func _show_permadeath_confirmation() -> void:
 			SoundManager.play_ui("menu_cancel"),
 		func() -> void: pass)
 	dialog.add_child(cancel_btn)
+	_fit_modal_btn(cancel_btn, ca_lbl, ca_bg)
 
 
 func _get_condition_slots_for_row(row_idx: int) -> int:

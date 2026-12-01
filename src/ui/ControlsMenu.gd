@@ -485,14 +485,23 @@ func _build_ui() -> void:
 
 	# Column header — only shown for the action rows so user knows what
 	# the right-hand columns mean. Drawn just above the first action row.
+	var xs: Array = _col_x()
+	var ws: Array = _col_w()
+	var col_widths: Array = [
+		float(xs[1]) - float(xs[0]) - 8.0,
+		float(ws[0]),
+		float(ws[1]),
+		float(ws[2]),
+	]
 	for pair in [["ColHeaderAction", "Action", 0], ["ColHeaderGamepad", "Gamepad", 1],
 			["ColHeaderKeyboard", "Keyboard", 2], ["ColHeaderMouse", "Mouse", 3]]:
 		var hdr := Label.new()
 		hdr.name = str(pair[0])
 		hdr.text = str(pair[1])
-		hdr.position = Vector2(_col_x()[int(pair[2])], float(ROW_ACTION_FIRST * _row_h()) - _header_band_h())
-		hdr.custom_minimum_size = Vector2(200, _header_band_h())
-		hdr.size = Vector2(200, _header_band_h())
+		var cw: float = maxf(40.0, float(col_widths[int(pair[2])]))
+		hdr.position = Vector2(float(xs[int(pair[2])]), float(ROW_ACTION_FIRST * _row_h()) - _header_band_h())
+		hdr.custom_minimum_size = Vector2(cw, _header_band_h())
+		hdr.size = Vector2(cw, _header_band_h())
 		hdr.clip_text = true
 		hdr.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		hdr.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
@@ -834,11 +843,14 @@ func _restack_box(box: Control) -> void:
 		var fh: float = _wrapped_h(foot, inner)
 		foot.position.y = maxf(base.y - float(foot.get_meta("stack_foot")), bottom + 8.0)
 		want_h = maxf(want_h, foot.position.y + fh + 12.0)
+	if size.y > 0.0:
+		want_h = minf(want_h, maxf(base.y, size.y - 16.0))
 	if absf(want_h - box.size.y) < 0.5:
 		return
 	box.size = Vector2(base.x, want_h)
 	if size.y > 0.0 and box.position.y + want_h > size.y - 8.0:
 		box.position.y = maxf(8.0, size.y - 8.0 - want_h)
+	box.clip_contents = true
 	for c in box.get_children():
 		if c is ColorRect:
 			box.remove_child(c)
