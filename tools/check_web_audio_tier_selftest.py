@@ -224,6 +224,20 @@ def main():
         ec, out = run(pck, tier, "--stage=/nonexistent/stage")
         check("a --stage that is not a directory is BLOCKED", ec, 2, out, "WEAKER question")
 
+        # ── desktop_only: transcoded with the tier, kept out of the Web pck. Not owed; and the
+        #    CONTROL is the same pck without the flag, which must fail on the missing track.
+        pck, tier, stage = build(sub("do"), names, skip_entry="track042")
+        os.makedirs(os.path.join(stage, "data"), exist_ok=True)
+        man = os.path.join(stage, "data", "music_manifest.json")
+        with open(man, "w") as f:
+            f.write('{"t": {"file": "res://assets/audio/music/track042.ogg", "desktop_only": true}}')
+        ec, out = run(pck, tier, f"--stage={stage}", "--expect-tracks=160")
+        check("a desktop_only track absent from the pck passes", ec, 0, out, "desktop_only: 1 tier track")
+        with open(man, "w") as f:
+            f.write('{"t": {"file": "res://assets/audio/music/track042.ogg"}}')
+        ec, out = run(pck, tier, f"--stage={stage}")
+        check("CONTROL: the same pck without the flag FAILS", ec, 5, out, "track042")
+
         # ── --subdir: the web VOICE tier lives under assets/audio/sfx and brings its own bands.
         #    Voice lines are ~16 KB, so the fixed import overhead weighs more than on a 500 KB
         #    bed; the music bands must not be silently reused for them.
