@@ -500,6 +500,27 @@ func _build_header(vp_size: Vector2) -> void:
 	battles_label.clip_text = true
 	add_child(battles_label)
 
+	# Remeasure after the labels are in the tree: a pre-tree override can still
+	# leave content-minimum at the theme's 14px (82px for "Eff: 1.0x") while we
+	# packed from a 0.8x 11px width, which lands the columns on top of each other.
+	var live_font: Font = eff_label.get_theme_font("font")
+	var live_px: int = eff_label.get_theme_font_size("font_size")
+	if live_font:
+		eff_w = _header_stat_width(live_font, live_px, eff_text, "Eff: 99.9x")
+		corr_w = _header_stat_width(live_font, live_px, corr_text, "Corr: 9.9")
+		battles_w = _header_stat_width(live_font, live_px, battles_text, "Battles: 9999")
+		stat_h = float(live_font.get_height(live_px))
+	stats_x = vp_size.x - 24.0 - (eff_w + stat_gap + corr_w + stat_gap + battles_w)
+	eff_label.position = Vector2(stats_x, stat_y)
+	eff_label.custom_minimum_size = Vector2(eff_w, stat_h)
+	eff_label.size = Vector2(eff_w, stat_h)
+	corr_label.position = Vector2(stats_x + eff_w + stat_gap, stat_y)
+	corr_label.custom_minimum_size = Vector2(corr_w, stat_h)
+	corr_label.size = Vector2(corr_w, stat_h)
+	battles_label.position = Vector2(stats_x + eff_w + stat_gap + corr_w + stat_gap, stat_y)
+	battles_label.custom_minimum_size = Vector2(battles_w, stat_h)
+	battles_label.size = Vector2(battles_w, stat_h)
+
 
 func _build_grid_panel(panel_size: Vector2) -> Control:
 	"""Build the rules grid panel"""
