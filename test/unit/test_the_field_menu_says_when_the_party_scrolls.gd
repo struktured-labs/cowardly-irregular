@@ -54,7 +54,7 @@ func _menu(s: float, members: int = 5) -> Control:
 
 ## Out of sight above / below, from the cards' own rects against the scroll window (no menu arithmetic).
 func _hidden(m: Control) -> Vector2i:
-	var scroll := m.find_child("PartyScroll", true, false) as ScrollContainer
+	var scroll := _scroll(m)
 	if scroll == null:
 		return Vector2i.ZERO
 	var win := scroll.get_global_rect()
@@ -66,6 +66,12 @@ func _hidden(m: Control) -> Vector2i:
 		elif r.end.y > win.end.y + 0.5:
 			out.y += 1
 	return out
+
+
+## The party window, through the menu's own reference: an unnamed scroll keeps the overlap audit's declared ids stable.
+func _scroll(m: Control) -> ScrollContainer:
+	var sc = m.get("_party_scroll")
+	return sc as ScrollContainer if sc != null and is_instance_valid(sc) else null
 
 
 func _cue(m: Control) -> Label:
@@ -91,7 +97,7 @@ func _select(m: Control, i: int) -> void:
 
 func test_the_floor_names_every_member_this_file_drives() -> void:
 	var m: Control = await _menu(1.0)
-	assert_true("_party_panels" in m and "selected_character" in m and m.has_method("_update_selection") and m.has_method("setup"), "OverworldMenu._party_panels / selected_character / _update_selection / setup must exist")
+	assert_true("_party_scroll" in m and "_party_panels" in m and "selected_character" in m and m.has_method("_update_selection") and m.has_method("setup"), "OverworldMenu._party_scroll / _party_panels / selected_character / _update_selection / setup must exist")
 	assert_eq(m._party_panels.size(), 5, "PRECONDITION: one card per member")
 
 
@@ -130,7 +136,7 @@ func test_the_cue_fits_under_the_cards_at_every_size() -> void:
 		var cue: Label = _cue(m)
 		if cue == null:
 			continue
-		var scroll := m.find_child("PartyScroll", true, false) as ScrollContainer
+		var scroll := _scroll(m)
 		var panel := scroll.get_parent() as Control
 		var c := cue.get_global_rect()
 		var p := panel.get_global_rect()

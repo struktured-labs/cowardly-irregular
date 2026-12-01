@@ -409,7 +409,6 @@ func _create_party_panel(panel_size: Vector2) -> Control:
 	var needs_scroll: bool = party.size() >= 5 or y_offset + party.size() * card_pitch > panel_size.y
 	if needs_scroll:
 		var scroll := ScrollContainer.new()
-		scroll.name = "PartyScroll"
 		scroll.position = Vector2(0, y_offset)
 		scroll.size = Vector2(panel_size.x, panel_size.y - y_offset - 4)
 		## Cards that do not all fit give up one line at the bottom to say how many are out of sight, and which way.
