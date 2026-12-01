@@ -2303,6 +2303,13 @@
       "The Margin: 'Rounded to zero.'"
     ]
   },
+  "ember_warden": {
+    "display_name": "Ember Warden",
+    "_comment": "Wipe line only (cowir-story 30076): his party-wins line is monsters.json dialogue.defeat (BattleScene), so a victory_lines here would speak twice.",
+    "defeat_lines": [
+      "Ember Warden: 'Denied. Come back with better credentials.'"
+    ]
+  },
   "castle_warden": {
     "display_name": "The Chancellor's Warden",
     "_comment": "Wipe line only: its party-wins line is monsters.json dialogue.defeat (BattleScene), so a victory_lines here would speak twice.",

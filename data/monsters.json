@@ -2021,6 +2021,7 @@
     "level": 15,
     "hit_spark": "slam",
     "miniboss": true,
+    "music_track": "boss_castle_warden",
     "stats": {
       "max_hp": 2650,
       "max_mp": 90,
