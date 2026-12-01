@@ -8,17 +8,16 @@ class_name BattleSpeechBubble
 const RESERVED_RIGHT_PX: float = 210.0
 const EDGE_MARGIN: float = 8.0
 const TOP_MARGIN: float = 48.0  # 2026-07-16 smoke: head-anchored bubbles on tall party sprites climbed into the AUTO button row (y 6..36) — keep bubbles below it
-const MAX_TEXT_WIDTH: float = 260.0
+## Quote body size. Was 13; 20 is ~1.5x so battle quips match other readable small text
+## after the font pass (Cowir Pixel is unchanged — it still comes from the theme).
+const QUIP_FONT_SIZE: int = 20
+const MAX_TEXT_WIDTH: float = 400.0
 ## A quip too long for two rows WIDENS before it grows a third. struktured 2026-08-29 and after: a
 ## tall bubble clips the crown of the enemy it is next to, and height is what occludes — width is
 ## already managed (clamped to the viewport, kept off the party panel by RESERVED_RIGHT_PX, slid past
-## the command menu by the keep-out rects). Measured with the shaper at the bubble's own font (13):
-##   of the 25 scripted party lines at 260px:  1 row 1 · 2 rows 11 · 3 rows 13
-##                              at 420px:      1 row 11 · 2 rows 14 · 3 rows 0
-## and a 140-char LLM line (MAX_PARTY_LINE_CHARS) goes 4 rows -> 3. This changes no authored line,
-## which is the half struktured has open: shortening the Mage/Cleric/Bard lines is still his call,
-## and this removes the clipping those lines caused without making it.
-const MAX_TEXT_WIDTH_WIDE: float = 420.0
+## the command menu by the keep-out rects). Width caps were 260 / 420 at font 13; they scale with
+## QUIP_FONT_SIZE so the two-row widen target still holds at 20.
+const MAX_TEXT_WIDTH_WIDE: float = 640.0
 const WIDEN_STEP: float = 40.0
 ## Two rows is the target, not a limit: a line that cannot reach it by WIDTH keeps its rows.
 const WIDEN_TARGET_ROWS: int = 2
@@ -288,7 +287,7 @@ func _present(anchor_global_pos: Vector2, speaker_name: String, line: String, bo
 
 	var text_label := Label.new()
 	text_label.text = '"%s"' % line
-	text_label.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	text_label.add_theme_font_size_override("font_size", TextScale.scaled(QUIP_FONT_SIZE))
 	text_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.7))
 	# Outline carries legibility now that the fill is see-through.
 	text_label.add_theme_constant_override("outline_size", 4)
@@ -296,7 +295,7 @@ func _present(anchor_global_pos: Vector2, speaker_name: String, line: String, bo
 	text_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	# SMALLEST width that fits the target rows — a short quip keeps the narrow bubble it has today.
 	text_label.custom_minimum_size = Vector2(wrap_width_for(text_label.text,
-		text_label.get_theme_font("font"), TextScale.scaled(13)), 0)
+		text_label.get_theme_font("font"), TextScale.scaled(QUIP_FONT_SIZE)), 0)
 	text_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(text_label)
 	add_child(bubble)
@@ -308,7 +307,7 @@ func _present(anchor_global_pos: Vector2, speaker_name: String, line: String, bo
 
 	# Height estimate keeps wrapped bubbles clear of the sprite head pre-layout.
 	var est_lines: int = int(ceil(float(line.length()) / 20.0))
-	var est_height: int = est_lines * 16 + 24
+	var est_height: int = est_lines * 24 + 28
 	position = anchor_global_pos + Vector2(SIDE_GAP_PX, -float(est_height + 28))
 	# Top clamp happens HERE (pre-tween) so the float-up tween's captured y never jumps.
 	position.y = maxf(position.y, _ceiling_y)
