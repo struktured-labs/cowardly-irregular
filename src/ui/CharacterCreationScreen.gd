@@ -25,7 +25,9 @@ const PANEL_WIDTH: int = 620
 ## was drawn straight through the "Job 2" row — on the second screen a player ever sees, at the
 ## DEFAULT text size. A guard arm computes this requirement from OPTIONS, so adding a twelfth
 ## option reds rather than silently overlapping again.
-const PANEL_HEIGHT: int = 460
+## 484 = 460 + one 24 px line: in the pixel face the six-route instruction bar is 720 px wide at 100%,
+## 120 past this 620 panel's right edge, so it wraps to two lines (_wrap_routes) and the panel grows by one.
+const PANEL_HEIGHT: int = 484
 const OPTION_HEIGHT: int = 24
 ## The least gap the scaled panel keeps from each screen edge.
 const SCREEN_EDGE := 10.0
@@ -209,10 +211,19 @@ func _build_ui() -> void:
 		## Only reachable when an action has NO key event, so it was latent rather than live
 		## once _route derives; left inverted it would resurface the defect on an unbound action.
 		_route("ui_accept", "X"), _route("ui_cancel", "Z"), _route("ui_menu", "Enter"), _skip_route()]
-	instructions.position = Vector2(20, PANEL_HEIGHT - 60)
 	instructions.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	instructions.add_theme_color_override("font_color", Color(0.5, 0.5, 0.6))
 	_panel.add_child(instructions)
+	## Whole routes per line, as many as the panel holds; the LAST line keeps the old one-line bar's place, so a bar
+	## that fits stays exactly where it was and a wrapped one grows upward into the room PANEL_HEIGHT added.
+	var one_line_h: float = instructions.get_minimum_size().y
+	## PANEL_HEIGHT holds ONE extra line. At 200% the panel's own scale and the 3x face both grow the bar, it needs
+	## three lines, and a third would land on the Job rows; there it stays one line (as on main) until that screen's
+	## 200% layout is reworked.
+	var wrapped: String = _wrap_routes(instructions, float(PANEL_WIDTH - 40))
+	if wrapped.count("\n") <= 1:
+		instructions.text = wrapped
+	instructions.position = Vector2(20, PANEL_HEIGHT - 60 + one_line_h - instructions.get_minimum_size().y)
 
 	# Confirm button
 	_confirm_button = Label.new()
@@ -245,6 +256,27 @@ func _build_ui() -> void:
 	_panel.add_child(skip_container)
 	MenuMouseHelper.make_clickable(skip_container, 0, 200, 20,
 		_skip_creation, func() -> void: pass)
+
+
+## The bar's routes ("[↑↓] Option", "[X] Next Char", ...) packed onto as few lines as fit `width`, never split inside
+## a route. Measured with the label's own font, so it holds in whatever face draws it.
+static func _wrap_routes(label: Label, width: float) -> String:
+	var f: Font = label.get_theme_font("font")
+	var px: int = label.get_theme_font_size("font_size")
+	if f == null:
+		return label.text
+	var lines: Array = []
+	var line := ""
+	for route in label.text.split("  ", false):
+		var trial: String = route if line == "" else line + "  " + route
+		if line != "" and f.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+			lines.append(line)
+			line = route
+		else:
+			line = trial
+	if line != "":
+		lines.append(line)
+	return "\n".join(lines)
 
 
 func _add_border(parent: Control, size: Vector2) -> void:
