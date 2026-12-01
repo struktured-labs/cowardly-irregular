@@ -3,8 +3,9 @@ extends GutTest
 ## At 200% the console's hint strip sat in a 268 px column beside the two toggles, wrapped to 9 lines and climbed over
 ## the rule grid ('Alive / <= 2', '+AND', '=>'), because the space under the panels was reserved for ONE line (adhoc's
 ## Text Size sweep, main 30060). It now takes a full-width row above the toggles when that is shorter, sized from its
-## tallest wording. Arms: the strip text grows at every step · the strip clears both panels, both toggles and the
-## screen edge at every size and every wording · the old side column at 200% is caught.
+## tallest wording; the header band, a scaled 80 px for one line at 200%, gives the grid that row back (adhoc 30227).
+## Arms: the strip text grows · it clears both panels, both toggles and the screen at every size and wording · the
+## header band holds its own text and no more · the old side column at 200% is caught.
 
 const AutogrindState := preload("res://test/unit/helpers/autogrind_state.gd")
 const UI := "res://src/ui/autogrind/AutogrindUI.gd"
@@ -98,8 +99,11 @@ func test_the_strip_text_grows_at_every_text_size() -> void:
 func test_the_strip_clears_the_grid_at_every_text_size_and_wording() -> void:
 	var bad: Array = []
 	var judged := 0
+	var grid_h: Array = []
 	for s in _presets():
 		var ui := await _console(float(s))
+		var grid := ui.find_child("Grid", true, false) as Control
+		grid_h.append("%s: %.0f" % [s, grid.size.y if grid != null else -1.0])
 		for spot in [[0, 0], [0, 2], [ui.rules.size(), 0], [1, 0]]:
 			_at(ui, int(spot[0]), int(spot[1]))
 			judged += 1
@@ -107,8 +111,46 @@ func test_the_strip_clears_the_grid_at_every_text_size_and_wording() -> void:
 				bad.append("%sx at %s (%s): %s" % [s, spot, ui._footer_label.text.left(24), m])
 		ui.queue_free()
 		await wait_frames(1)
+	gut.p("rules grid height by Text Size: %s" % [grid_h])
 	assert_gt(judged, 15, "FLOOR: %d strip placements judged across the presets" % judged)
 	assert_eq(bad, [], "the console's hint strip runs into the screen it explains")
+
+
+func _header_labels(ui: Control) -> Array:
+	var out: Array = []
+	for n in ui.get_children():
+		if n is Label and ((n as Label).text.begins_with("AUTOGRIND RULES") or (n as Label).text.begins_with("Eff:") or (n as Label).text.begins_with("Corr:") or (n as Label).text.begins_with("Battles:")):
+			out.append(n)
+	return out
+
+
+## Every header line inside the band, and the band no taller than its tallest line plus 8 px a side (or the 40 px it was at 100%).
+func _header_misfits(ui: Control) -> Array:
+	var bad: Array = []
+	var band := _rect_of(ui, "Header")
+	var tallest := 0.0
+	for l in _header_labels(ui):
+		var r := Rect2((l as Label).position, (l as Label).get_minimum_size())
+		tallest = maxf(tallest, r.size.y)
+		if not band.encloses(r):
+			bad.append("'%s' %s leaves the header %s" % [l.text, r, band])
+	if band.size.y > maxf(40.0, tallest + 16.0) + 0.5:
+		bad.append("the header is %.0f px for a %.0f px line" % [band.size.y, tallest])
+	return bad
+
+
+func test_the_header_band_holds_its_line_and_no_more() -> void:
+	var bad: Array = []
+	var judged := 0
+	for s in _presets():
+		var ui := await _console(float(s))
+		judged += _header_labels(ui).size()
+		for m in _header_misfits(ui):
+			bad.append("%sx: %s" % [s, m])
+		ui.queue_free()
+		await wait_frames(1)
+	assert_eq(judged, 4 * _presets().size(), "FLOOR: the title and three stats were found at every size (%d)" % judged)
+	assert_eq(bad, [], "the console's header band does not fit its one line")
 
 
 ## CONTROL: put the strip back in the side column at 200% with the one-line reserve; the oracle above must say no.
@@ -121,3 +163,7 @@ func test_the_old_side_column_is_caught() -> void:
 	ui._footer_bottom = vp.y
 	ui._anchor_footer()
 	assert_false(_misfits(ui).is_empty(), "a side-column strip at 200%% wraps over the grid, and the oracle must report it (%s)" % [_strip_rect(ui)])
+	assert_eq(_header_misfits(ui), [], "CONTROL: the header fits before its mutation")
+	var band := ui.find_child("Header", false, false) as Control
+	band.size.y = 80.0
+	assert_false(_header_misfits(ui).is_empty(), "a scaled 80 px band for one line at 200% must be reported")

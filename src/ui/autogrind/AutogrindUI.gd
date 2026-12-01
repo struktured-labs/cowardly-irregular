@@ -398,7 +398,7 @@ func _build_ui() -> void:
 	# Content starts below the header, which is as tall as its own text.
 	# Reserve the footer from its measured toggle + hint height, never a scaled 104 that
 	# starves the grid at 2.0x (rows were 296px in a 256px viewport).
-	var content_y: float = 16.0 + _grew(40)
+	var content_y: float = 16.0 + _header_h()
 	var content_h: float = vp_size.y - content_y - _footer_reserve(vp_size)
 	var grid_width = vp_size.x * 0.65
 	var status_width = vp_size.x * 0.35 - 24
@@ -439,19 +439,39 @@ func _header_stat_width(font: Font, px: int, text: String, reserve: String) -> f
 		font.get_string_size(reserve, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
 
 
+## The header band holds one line: its own text plus 8 px a side, never under the 40 px it was at 100% (a scaled 80 took row 2 off the grid at 200%).
+func _header_h() -> float:
+	return maxf(40.0, _header_line_h() + 16.0)
+
+
+## The taller of the stats' face and the title's theme face, so neither line leaves the band.
+func _header_line_h() -> float:
+	var px: int = TextScale.scaled(14)
+	var h := float(px)
+	for f in [UiFont.display(), _label_face()]:
+		if f is Font:
+			h = maxf(h, (f as Font).get_height(px))
+	return h
+
+
+## Where the header's text starts: centred in the band, but no lower than it sat at 100%.
+func _header_text_y() -> float:
+	return minf(_grew(16), 8.0 + (_header_h() - _header_line_h()) / 2.0)
+
+
 func _build_header(vp_size: Vector2) -> void:
 	"""Build header with title and stats"""
 	var header_bg = ColorRect.new()
 	header_bg.color = PANEL_COLOR
 	header_bg.name = "Header"
 	header_bg.position = Vector2(8, 8)
-	header_bg.size = Vector2(vp_size.x - 16, _grew(40))
+	header_bg.size = Vector2(vp_size.x - 16, _header_h())
 	add_child(header_bg)
 	_add_pixel_border(header_bg, header_bg.size)
 
 	var title = Label.new()
 	title.text = "AUTOGRIND RULES - %s" % _region_name
-	title.position = Vector2(16, _grew(16))
+	title.position = Vector2(16, _header_text_y())
 	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", HEADER_COLOR)
 	add_child(title)
@@ -468,7 +488,7 @@ func _build_header(vp_size: Vector2) -> void:
 	var corr_w: float = _header_stat_width(stat_font, stat_px, corr_text, "Corr: 9.9")
 	var battles_w: float = _header_stat_width(stat_font, stat_px, battles_text, "Battles: 9999")
 	var stats_x: float = vp_size.x - 24.0 - (eff_w + stat_gap + corr_w + stat_gap + battles_w)
-	var stat_y: float = _grew(16)
+	var stat_y: float = _header_text_y()
 	var stat_h: float = float(stat_font.get_height(stat_px)) if stat_font else _grew(24)
 
 	var eff_label = Label.new()
