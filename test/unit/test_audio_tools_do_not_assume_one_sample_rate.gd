@@ -40,6 +40,7 @@ const NOT_A_REWRITER := {
 	"audit_loop_seams.py": "reads and reports; its encode is a temp decode for analysis",
 	"elevenlabs_sfx.py": "GENERATES from the API — no master is its input",
 	"gen_charge_cues.py": "GENERATES the boss-charge gather and break cues from numpy synthesis at 44.1 kHz, the rate the samples are MADE at; no master is its input",
+	"gen_brazier_cues.py": "GENERATES the Fire cave's three brazier cues from numpy synthesis at 44.1 kHz (gen_sequence_beats.SR), the rate the samples are MADE at; no master is its input, and its encode passes no -ar",
 	"gen_bolt_cues.py": "GENERATES the Rogue's crossbow-bolt hit and its crit from numpy synthesis at 44.1 kHz, the rate the samples are MADE at; no master is its input",
 	"gen_royal_spite.py": "GENERATES the Rat King's Royal Spite counter cue from numpy synthesis at 44.1 kHz (gen_sequence_beats.SR), the rate the samples are MADE at; no master is its input, and its encode passes no -ar",
 	"gen_chiptune_sfx.py": "GENERATES; a fixed synthesis rate is the source of truth, not an assumption",
