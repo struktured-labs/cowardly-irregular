@@ -51,6 +51,11 @@ func _authored_lines() -> Array:
 	var bark := str((_json("res://data/monsters.json")["cave_rat_king"] as Dictionary).get("fx_signature_card", {}).get("bark", ""))
 	if bark != "":
 		out.append(bark)
+	var abilities_raw: Variant = _json("res://data/abilities.json")
+	var abilities: Dictionary = (abilities_raw as Dictionary).get("abilities", abilities_raw) if abilities_raw is Dictionary else {}
+	var cheese_bark := str((abilities.get("cheese_it", {}) as Dictionary).get("bark", ""))
+	if cheese_bark != "":
+		out.append(cheese_bark)
 	for f in ["world1_rat_king_intro", "world1_rat_king_defeat"]:
 		_cutscene_lines(_json("res://data/cutscenes/%s.json" % f), out)
 	var bd: Dictionary = _json("res://data/boss_dialogue.json")["cave_rat_king"]

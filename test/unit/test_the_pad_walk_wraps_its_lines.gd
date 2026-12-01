@@ -5,7 +5,7 @@ extends GutTest
 ## They now wrap to one centred column that widens with Text Size and stack under each other, never off screen.
 
 const CM := "res://src/ui/ControlsMenu.gd"
-const PX := {"MappingTitle": 18, "prompt": 15, "status": 10, "idle": 11}
+const PX := {"MappingTitle": 18, "prompt": 15, "status": 14, "idle": 14}
 
 var _saved = null
 var _saved_ts: float = 1.0
@@ -138,4 +138,16 @@ func test_the_default_size_keeps_the_authored_heights() -> void:
 	var ys: Array = []
 	for l in _lines(m):
 		ys.append(snappedf((l as Label).position.y, 0.1))
-	assert_eq(ys, [snappedf(720 * 0.32, 0.1), snappedf(720 * 0.42, 0.1), snappedf(720 * 0.52, 0.1), snappedf(720 * 0.62, 0.1)], "the four lines sit at their authored fractions at 100%")
+	# The first three sit on their authored floors. The skip/cancel row may be pushed
+	# down if the status wraps (Cowir Pixel is wider than the face those fractions were
+	# measured against); it still stacks under the status and stays on screen.
+	assert_eq(ys[0], snappedf(720 * 0.32, 0.1), "the title sits at its authored fraction at 100%")
+	assert_eq(ys[1], snappedf(720 * 0.42, 0.1), "the prompt sits at its authored fraction at 100%")
+	assert_eq(ys[2], snappedf(720 * 0.52, 0.1), "the status sits at its authored fraction at 100%")
+	assert_gte(ys[3], snappedf(720 * 0.62, 0.1), "the idle line is at or below its authored floor")
+	var status: Label = _lines(m)[2]
+	var status_bottom: float = status.position.y + status.get_theme_font("font").get_height(status.get_theme_font_size("font_size"))
+	if status.get_line_count() > 1:
+		status_bottom = status.position.y + status.size.y
+	assert_gte(ys[3], snappedf(status_bottom + 8.0, 0.1) - 0.2, "the idle line stacks under the status")
+	assert_lte(ys[3] + 40.0, 720.0, "and stays on the 720px screen")

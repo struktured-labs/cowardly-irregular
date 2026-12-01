@@ -77,7 +77,7 @@ func _snapshot(m: Control) -> Dictionary:
 		"sub_y": float(m._sub_y()),
 		"world_col": float(m._world_col_w()),
 		"footer_gap": float(m._footer_gap()),
-		"row_font": TextScale.scaled(13),
+		"row_font": TextScale.scaled(14),
 	}
 
 
@@ -161,10 +161,10 @@ func test_every_boss_name_keeps_margin_from_the_world_column() -> void:
 		assert_gt(roster.size(), 20,
 			"PRECONDITION: the roster must be loaded, got %d" % roster.size())
 		var probe := Label.new()
-		probe.add_theme_font_size_override("font_size", TextScale.scaled(13))
+		probe.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		m.add_child(probe)
 		var wprobe := Label.new()
-		wprobe.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		wprobe.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		m.add_child(wprobe)
 		await get_tree().process_frame
 		var fnt: Font = probe.get_theme_font("font")
@@ -178,12 +178,12 @@ func test_every_boss_name_keeps_margin_from_the_world_column() -> void:
 			var nm: String = str((b as Dictionary).get("name", ""))
 			var wd: String = str((b as Dictionary).get("world", ""))
 			var ends: float = 10.0 + fnt.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1,
-				TextScale.scaled(13)).x
+				TextScale.scaled(14)).x
 			if ends > world_x - 4.0:
 				bad.append("%.2fx: '%s' ends %.0f, world column starts %.0f"
 					% [scale, nm, ends, world_x])
 			var ww: float = wfnt.get_string_size(wd, HORIZONTAL_ALIGNMENT_LEFT, -1,
-				TextScale.scaled(10)).x
+				TextScale.scaled(14)).x
 			if ww > asked + 1.0:
 				bad.append("%.2fx: world '%s' needs %.0f in a %.0f column" % [scale, wd, ww, asked])
 		probe.queue_free()
@@ -213,8 +213,10 @@ func test_the_small_and_default_sizes_render_the_shipped_layout() -> void:
 				% [scale * 100.0, consts["VISIBLE_ROWS"]])
 		assert_eq(int(snap["list_y"]), 52, "at %.0f%% the list must start at 52" % [scale * 100.0])
 		assert_eq(int(snap["sub_y"]), 30, "at %.0f%% the subtitle must sit at 30" % [scale * 100.0])
-		assert_eq(int(snap["world_col"]), 110,
-			"at %.0f%% the world column must be the authored 110" % [scale * 100.0])
+		# 80% still snaps to 1x (same column as the old 10px face). 100% is 2x, so the column grows.
+		var want_col: int = 110 if float(scale) < 1.0 else 160
+		assert_eq(int(snap["world_col"]), want_col,
+			"at %.0f%% the world column must be the authored %d" % [scale * 100.0, want_col])
 
 
 ## ARM 6 — the click target and the drawn row are ONE height.

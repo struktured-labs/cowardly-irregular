@@ -233,7 +233,7 @@ func _build_ui() -> void:
 	_footer.text = "←/→: World   ↑/↓ / Wheel: Select   %s/%s: Page   %s / Enter / Click: Replay   %s / Esc / RClick: Close" % [
 		InputProfileManager.hint_for_action("battle_defer"), InputProfileManager.hint_for_action("battle_advance"),
 		InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
-	var foot_px := TextScale.scaled(13)
+	var foot_px := TextScale.scaled(14)
 	var foot_h: float = maxf(20.0, wrapped_h(_footer.text, viewport.x - 48, foot_px))
 	_footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_footer.add_theme_font_size_override("font_size", foot_px)

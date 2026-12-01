@@ -20,12 +20,12 @@ signal closed()
 ## on top of each other, and the last one ran past the row. Everything here derives from the
 ## scaled fonts instead; mirrors SettingsMenu's _line_h / _row_font pair.
 const TITLE_FONT := 18
-const SUB_FONT := 10
-const STATUS_FONT := 11
-const HINT_FONT := 10
+const SUB_FONT := 14
+const STATUS_FONT := 14
+const HINT_FONT := 14
 const NAME_FONT := 14
-const STATE_FONT := 11
-const PASSIVE_FONT := 10
+const STATE_FONT := 14
+const PASSIVE_FONT := 14
 const ROW_PAD_TOP := 6.0
 const ROW_PAD_BOTTOM := 6.0
 const LINE_GAP := 2.0

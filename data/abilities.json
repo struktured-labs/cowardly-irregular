@@ -617,6 +617,36 @@
       "ranged": true
     }
   },
+  "royal_flush": {
+    "id": "royal_flush",
+    "name": "Royal Flush",
+    "type": "magic",
+    "animation": "special",
+    "mp_cost": 20,
+    "description": "The Rat King's one true spell. He sinks his crown into the muck, and next turn every drain in the cave erupts beneath the whole party. Heavy magic damage to all; may poison. Only below half HP, two per fight at most. Knock him out of it while he gathers and the whole thing backs up.",
+    "damage_multiplier": 4.5,
+    "target_type": "all_enemies",
+    "effect": "poison",
+    "effect_chance": 0.35,
+    "duration": 3,
+    "boss_ultimate": {
+      "_comment": "struktured 2026-11-30 (t337u): rare, below 50% HP, hits the whole party, gross. Tuned for a level ~8 party: ~45-55% of a backliner's max HP, ~25% of the Fighter's; a full-HP party survives one.",
+      "hp_below": 0.5,
+      "chance": 0.3,
+      "max_uses_per_battle": 2,
+      "cooldown_turns": 3,
+      "interrupted_by": ["stun", "silence", "sleep", "cannot_act"],
+      "charge_log": "The Cave Rat King plunges his crown into the muck. Every drain in the cave begins to GURGLE...",
+      "charge_bark": "Squeeeak! (Every drain answers to the CROWN!)",
+      "broken_log": "The gurgling chokes off. The Royal Flush backs up!"
+    },
+    "vfx": {
+      "family": "spray",
+      "sequence": "sig_cave_rat_king_flush",
+      "charge_glow": [0.75, 1.7, 0.35],
+      "charge_palette": "rot"
+    }
+  },
   "crown_authority": {
     "id": "crown_authority",
     "name": "Crown Authority",
@@ -753,6 +783,22 @@
     "summon_id": "rat_guard",
     "summon_count": 1,
     "summon_message": "The Rat King SQUEAKS imperiously! A Rat Guard answers the call!"
+  },
+  "cheese_it": {
+    "id": "cheese_it",
+    "name": "Cheese It!",
+    "type": "summon",
+    "animation": "special",
+    "mp_cost": 10,
+    "description": "Summons 4 cave rats as a wall. The Rat King cannot be targeted until they are all taken out.",
+    "target_type": "self",
+    "summon_id": "cave_rat",
+    "summon_count": 4,
+    "covers_caster": true,
+    "max_uses_per_battle": 2,
+    "cooldown_rounds_after_clear": 1,
+    "bark": "Cheese it!",
+    "summon_message": "A wall of four rats scrambles into place, cheese in their wake!"
   },
   "default": {
     "id": "default",

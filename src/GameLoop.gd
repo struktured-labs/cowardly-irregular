@@ -2152,6 +2152,29 @@ func _on_quit_to_title() -> void:
 	_show_title_screen()
 
 
+## After the END OF THE ALPHA card: go to the title instead of resuming the cave.
+## Does not reset_game_state and does not write or delete saves — the last save stays as the player left it.
+func _return_to_title_after_demo_end() -> void:
+	print("[GAME] Demo end card finished — returning to title (save intact)")
+	_story_chain_depth = 0
+	_cutscene_cooldown = false
+	# Do not flush the deferred Spotlight Unlocked tip into the cave we are leaving.
+	_pending_spotlight_unlock_toast = ""
+	if _overworld_menu and is_instance_valid(_overworld_menu):
+		_overworld_menu.queue_free()
+		_overworld_menu = null
+	if _overworld_menu_layer and is_instance_valid(_overworld_menu_layer):
+		_overworld_menu_layer.queue_free()
+		_overworld_menu_layer = null
+	if _exploration_scene and is_instance_valid(_exploration_scene):
+		_exploration_scene.queue_free()
+		_exploration_scene = null
+	party.clear()
+	InputLockManager.pop_all()
+	Engine.time_scale = 1.0
+	_show_title_screen()
+
+
 func _on_settings_boss_battle(boss_id: String) -> void:
 	"""Handle boss battle request from settings debug menu"""
 	print("[GAME] Debug fight boss: %s" % boss_id)
@@ -2377,6 +2400,8 @@ func check_pending_cutscene() -> void:
 				if completion_flag != "":
 					_set_cutscene_flag_and_mirror(completion_flag)
 					print("[CUTSCENE] %s skipped via Skiptrotter meta-ability — flag %s set" % [pending, completion_flag])
+				if pending == "demo_end" and _demo_mode():
+					_return_to_title_after_demo_end()
 				return
 		_play_story_cutscene(pending)
 
@@ -3401,6 +3426,12 @@ func _play_story_cutscene(cutscene_id: String) -> bool:
 				"Cutscene complete: %s" % cutscene_id,
 				{"cutscene_id": cutscene_id, "flag": completion_flag}
 			)
+		# Demo builds: the END OF THE ALPHA card is the last beat. Resume would drop the player
+		# back into the cave and fire the deferred Spotlight Unlocked tip (demo 2026-11-30).
+		# Return to the title instead; saves and GameState flags stay intact.
+		if cutscene_id == "demo_end" and _demo_mode():
+			_return_to_title_after_demo_end()
+			return
 		# Chain a newly-satisfied gate NOW — _start_exploration's own recheck is eaten by the cooldown this play just set (intercom 2359: chapter3 → rogue needed an exit/re-enter).
 		var chained: String = _next_chained_story_cutscene(cutscene_id)
 		if chained != "":
@@ -4447,6 +4478,8 @@ func _on_battle_ended(victory: bool) -> void:
 		# Wait for player to confirm before leaving victory screen
 		# (first press completes the overlay's choreography, the next one leaves — victory revamp 2026-08-18)
 		await _wait_for_confirm_victory()
+		## "Recipe Learned!" for every card a hand-picked choice earned, AFTER the victory screen and before the chain or exit.
+		await _reveal_learned_recipes()
 
 		if not _chain_links.is_empty():
 			await _continue_chain()
@@ -4779,6 +4812,35 @@ func _wait_for_confirm_victory() -> void:
 		push_warning("[GAMELOOP] _wait_for_confirm_victory timed out after 120s — advancing without a press")
 
 
+## One RecipeReveal per earned card, one after another, each waiting for its own dismiss (the reveal's ui_accept/ui_cancel).
+## Only over a won battle's victory screen: no VictoryResults (turbo, a grind) or a grind running leaves the cards queued
+## in GameState for the next won battle rather than dropping them or blocking automation. Silent until sfx registers
+## recipe_learned / recipe_pip_NN — RecipeReveal checks the manifest itself.
+func _reveal_learned_recipes() -> void:
+	if GameState == null or GameState.pending_recipe_reveal_count() == 0:
+		return
+	if AutogrindSystem and AutogrindSystem.is_grinding:
+		return
+	if current_scene == null or not is_instance_valid(current_scene) \
+			or current_scene.get_node_or_null("VictoryResults") == null:
+		return
+	for e in GameState.take_recipe_reveals():
+		if current_scene == null or not is_instance_valid(current_scene):
+			return
+		var d: Dictionary = GameState.recipe_ledger.reveal_dict(str(e["actor_id"]), str(e["recipe_id"]))
+		if d.is_empty():
+			continue
+		var reveal := RecipeReveal.show_recipe(current_scene, d)
+		## Bounded like _wait_for_confirm: a reveal nobody dismisses must not hold the battle forever.
+		var t0: int = Time.get_ticks_msec()
+		while is_instance_valid(reveal) and not reveal.is_queued_for_deletion():
+			if Time.get_ticks_msec() - t0 >= 120000:
+				push_warning("[GAMELOOP] recipe reveal not dismissed after 120s — continuing")
+				reveal.queue_free()
+				break
+			await get_tree().process_frame
+
+
 func _wait_for_confirm() -> void:
 	"""Wait for the player to press confirm (A/Z/Enter/mouse click) before continuing"""
 	# Small delay so the press that ended the battle doesn't immediately confirm
@@ -4887,6 +4949,7 @@ func _show_game_over_screen() -> void:
 	# Array-wrapped flags because GDScript lambdas capture primitives by VALUE.
 	var choice_made: Array[bool] = [false]
 	var retry: Array[bool] = [true]
+	var to_title: Array[bool] = [false]
 
 	game_over.retry_selected.connect(func():
 		choice_made[0] = true
@@ -4895,6 +4958,12 @@ func _show_game_over_screen() -> void:
 	game_over.continue_selected.connect(func():
 		choice_made[0] = true
 		retry[0] = false
+	)
+	# #406: the no-save exit. Without it a fresh file's only row was Retry.
+	game_over.title_selected.connect(func():
+		choice_made[0] = true
+		retry[0] = false
+		to_title[0] = true
 	)
 
 	await game_over.show_game_over(has_save)
@@ -4918,6 +4987,9 @@ func _show_game_over_screen() -> void:
 
 	if not retry[0]:
 		_stashed_boss_defeat = {}  # walking away forfeits the boss spec
+	if to_title[0]:
+		await _game_over_to_title()
+		return
 	if retry[0]:
 		# Retry the same battle with the same enemy formation
 		if _last_battle_enemies.size() > 0:
@@ -4968,6 +5040,22 @@ func _show_game_over_screen() -> void:
 			Toast.show_warning(self, "Continue: %s. Starting fresh." % why)
 			_create_party()
 		await _start_exploration()
+
+
+## #406: Game Over's no-save exit. Tears the lost battle down, then takes the same road as
+## the menu's Quit to Title (drops the party, the exploration scene, the doorstep latch).
+## The autobattle switch-off belongs to Retry only, so nothing here touches it.
+func _game_over_to_title() -> void:
+	print("[GAME] Game over: no save to continue from — returning to title")
+	Engine.time_scale = 1.0
+	if current_scene and is_instance_valid(current_scene):
+		var victory_overlay = current_scene.get_node_or_null("VictoryResults")
+		if victory_overlay and is_instance_valid(victory_overlay):
+			victory_overlay.free()
+		current_scene.queue_free()
+		await current_scene.tree_exited
+	current_scene = null
+	_on_quit_to_title()
 
 
 ## Exploration Management
@@ -5720,6 +5808,16 @@ func _start_battle_async(specific_enemies: Array = [], is_encounter: bool = fals
 		_battle_transition_starting = false
 		push_warning("[BATTLE] entry suppressed — world transition mid-dissolve; encounter dropped")
 		return false
+	## A retried fight used to keep the game-over bed through the intro, until
+	## BattleScene started the battle theme after "Battle commenced!". Measured
+	## 2026-11-29 on a Cave Rat King wipe then Retry: game_over was still
+	## looping at "Cave Rat King appeared!" (manifest loop=true, 97s). Every
+	## battle entry funnels through here, so a diegetic retry and a normal
+	## GameOverScreen Retry are both covered. Spotlight duels never start
+	## game_over, so this is a no-op there. Area / boss beds are left alone
+	## so a first fight can still carry the field theme through its intro.
+	if SoundManager and SoundManager.has_method("stop_if_current"):
+		SoundManager.stop_if_current("game_over")
 	_enter_battle_state()
 	if _day_night_overlay:
 		_day_night_overlay.set_outdoor(false)  # battle owns the canvas; _start_exploration recomputes on return
@@ -5816,6 +5914,35 @@ func _start_battle_async(specific_enemies: Array = [], is_encounter: bool = fals
 
 	# Connect to battle end
 	BattleManager.battle_ended.connect(_on_battle_ended, CONNECT_ONE_SHOT)
+	return true
+
+
+## The live exploration scene, or null when none is loaded. Used by field item gates
+## that need the current dungeon's exit and floor without reaching into a private var.
+func get_exploration_scene() -> Node:
+	return _exploration_scene
+
+
+## True while a story cutscene holds the input lock — dungeon-escape items refuse then.
+func is_story_sequence_locked() -> bool:
+	return InputLockManager != null and InputLockManager.has_lock("cutscene")
+
+
+## Consume already happened at the field menu. Clear the saved floor the same way
+## walking out the entrance stairs does, close the field menu, and fade to that
+## dungeon's overworld door with the existing area-transition path.
+func escape_current_dungeon() -> bool:
+	var dest: Dictionary = ItemSystem.dungeon_escape_destination(_exploration_scene) if ItemSystem else {}
+	if dest.is_empty():
+		return false
+	ItemSystem.clear_dungeon_floor_on_exit(_exploration_scene)
+	_teleport_transition_pending = true
+	_teardown_overworld_menu_widget()
+	_on_area_transition(str(dest.get("map", "")), str(dest.get("spawn", "")))
+	if SoundManager and SoundManager._current_music == "menu":
+		var after: String = _derive_current_scene_music_key()
+		if after != "":
+			SoundManager.play_area_music(after)
 	return true
 
 
@@ -8334,8 +8461,8 @@ func _show_region_warp_transition(world_num: int, world_name: String) -> void:
 	hint.text = "Enemy adaptation reset — fresh hunting grounds!"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.position = Vector2(0, warp_top + title_h + sub_h + 6.0)
-	hint.size = Vector2(vp_size.x, maxf(24.0, _text_line_h(TextScale.scaled(13))))
-	hint.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	hint.size = Vector2(vp_size.x, maxf(24.0, _text_line_h(TextScale.scaled(14))))
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", Color(0.5, 0.9, 0.5))
 	hint.modulate.a = 0.0
 	layer.add_child(hint)
@@ -8425,7 +8552,7 @@ func _create_autogrind_overlay() -> void:
 		name_lbl.name = "Name_%d" % i
 		name_lbl.text = member.combatant_name.left(8)
 		name_lbl.position = Vector2(x, 0)
-		name_lbl.add_theme_font_size_override("font_size", 10)
+		name_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		name_lbl.add_theme_color_override("font_color", Color(0.8, 0.8, 0.9))
 		party_container.add_child(name_lbl)
 
@@ -8467,7 +8594,7 @@ func _create_autogrind_overlay() -> void:
 	log_rtl.scroll_following = true
 	log_rtl.position = Vector2(vp_size.x * 0.55, vp_size.y - bar_height + 30)
 	log_rtl.size = Vector2(vp_size.x * 0.43, 28)
-	log_rtl.add_theme_font_size_override("normal_font_size", 9)
+	log_rtl.add_theme_font_size_override("normal_font_size", TextScale.scaled(14))
 	log_rtl.add_theme_color_override("default_color", Color(0.7, 0.7, 0.8))
 	log_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_autogrind_overlay.add_child(log_rtl)
@@ -8485,7 +8612,7 @@ func _create_autogrind_overlay() -> void:
 	hints.text = AutogrindInputHelper.grind_hud_strip()
 	hints.position = Vector2(16, vp_size.y - bar_height + 112 + maxf(0.0, strip_h - 42.0))
 	hints.size = Vector2(vp_size.x - 32, 24)
-	hints.add_theme_font_size_override("font_size", 13)
+	hints.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hints.add_theme_color_override("font_color", Color(0.6, 0.6, 0.7))
 	hints.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_autogrind_overlay.add_child(hints)

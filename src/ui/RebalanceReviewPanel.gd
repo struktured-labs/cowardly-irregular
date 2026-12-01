@@ -32,7 +32,7 @@ const HEADER_COLOR := Color(0.85, 0.75, 0.40)
 const HEADER_FONT := 18
 const BODY_FONT := 14
 const EMPTY_FONT := 16
-const HINT_FONT := 12
+const HINT_FONT := 14
 ## Gaps the shipped layout spends around the three fixed rows, kept so 100% reproduces exactly.
 const PAD_SIDE := 20.0
 const BODY_INSET := 24.0

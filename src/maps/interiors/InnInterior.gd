@@ -1662,7 +1662,7 @@ func _charge_for_rest() -> bool:
 	return true
 
 
-const DIALOG_FONT := 13
+const DIALOG_FONT := 14
 const DIALOG_MIN := Vector2(300, 88)  ## the authored panel; it only grows when the scaled text needs it
 const DIALOG_PAD := 10.0
 ## WORD_SMART's own break rule (QuestTracker.WRAP_FLAGS): the default flags count fewer lines than the label draws.

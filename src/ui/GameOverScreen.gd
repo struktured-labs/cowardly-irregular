@@ -2,12 +2,15 @@ extends CanvasLayer
 class_name GameOverScreen
 
 ## GameOverScreen — dramatic game over overlay with retry/load options.
-## Fades in with dramatic text, offers Retry (restart from overworld) or
-## Continue (if autosave exists).
+## Fades in with dramatic text, offers Retry (same fight again) and a way OUT:
+## Continue (if a save exists) or Title (if none). Issue #406: a fresh file had
+## no save, so Retry was the only row and an unwinnable boss looped forever.
 ## Title + subtitle vary per world (reads GameState.current_world).
 
 signal retry_selected()
 signal continue_selected()
+## The no-save exit (#406): with no save to Continue from, the second row returns to the title.
+signal title_selected()
 
 ## World-specific titles (falls back to GAME OVER). W6 is the one world
 ## whose aesthetic benefits from replacing the title — every other world
@@ -74,9 +77,23 @@ var _has_save: bool = false
 
 func _ready() -> void:
 	layer = 99  # Above everything except transitions
+	add_to_group(OverworldMinimap.HUD_GROUP)  # so a leftover tutorial card can sit clear of the title and buttons, and raise above this dimmer
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()
 	visible = false
+
+
+## The dimmer is full-screen; only the words and buttons are reserved so a tutorial card can still find a clear band.
+func reserved_rect() -> Rect2:
+	if not visible or not is_instance_valid(_container):
+		return Rect2()
+	var union := Rect2()
+	for child in _container.get_children():
+		if child is Label and (child as Label).is_visible_in_tree():
+			var r: Rect2 = (child as Label).get_global_rect()
+			if r.has_area():
+				union = r if not union.has_area() else union.merge(r)
+	return union
 
 
 func _build_ui() -> void:
@@ -161,7 +178,10 @@ func show_game_over(has_save: bool = false) -> void:
 	_subtitle_label.position.y = screen_size.y * 0.3 + 60 * k
 	_retry_label.position.y = screen_size.y * 0.55
 	_continue_label.position.y = screen_size.y * 0.55 + 35 * k
-	_continue_label.visible = has_save
+	# #406: the second row is ALWAYS offered. Hiding it without a save left Retry as the only
+	# choice, and Retry against an inescapable boss the party cannot beat is a softlock.
+	_continue_label.visible = true
+	_continue_label.text = "  " + second_option_label()
 
 
 func _apply_world_flavor() -> void:
@@ -191,17 +211,23 @@ func _apply_world_flavor() -> void:
 	_update_selection()
 
 
+## The second row's word: Continue loads the save; Title is the exit when there is none (#406).
+func second_option_label() -> String:
+	return "Continue" if _has_save else "Title"
+
+
 func _update_selection() -> void:
 	var retry: String = "Retry" if retry_against == "" else "Retry: vs %s" % retry_against
+	var second: String = second_option_label()
 	if _selected_index == 0:
 		_retry_label.text = "> " + retry
 		_retry_label.add_theme_color_override("font_color", Color(0.9, 0.85, 0.7))
-		_continue_label.text = "  Continue"
+		_continue_label.text = "  " + second
 		_continue_label.add_theme_color_override("font_color", Color(0.5, 0.5, 0.45))
 	else:
 		_retry_label.text = "  " + retry
 		_retry_label.add_theme_color_override("font_color", Color(0.5, 0.5, 0.45))
-		_continue_label.text = "> Continue"
+		_continue_label.text = "> " + second
 		_continue_label.add_theme_color_override("font_color", Color(0.9, 0.85, 0.7))
 
 
@@ -214,11 +240,11 @@ func _input(event: InputEvent) -> void:
 	# EVEN-ramp 0 — a stick push left the selection wherever the ramp's parity dropped it.
 	var nav: String = MenuNav.step(event)
 	if nav == "ui_up" or nav == "ui_down":
-		if _has_save:
-			_selected_index = 1 - _selected_index
-			_update_selection()
-			if SoundManager:
-				SoundManager.play_ui("menu_move")
+		# Both rows always exist (#406), so the toggle no longer waits on a save.
+		_selected_index = 1 - _selected_index
+		_update_selection()
+		if SoundManager:
+			SoundManager.play_ui("menu_move")
 		get_viewport().set_input_as_handled()
 
 	if event.is_action_pressed("ui_accept"):
@@ -238,8 +264,10 @@ func _confirm_selection() -> void:
 	visible = false
 	if _selected_index == 0:
 		retry_selected.emit()
-	else:
+	elif _has_save:
 		continue_selected.emit()
+	else:
+		title_selected.emit()
 
 
 func _on_retry_hover() -> void:
@@ -255,8 +283,6 @@ func _on_retry_hover() -> void:
 func _on_continue_hover() -> void:
 	if not _active:
 		return
-	if not _has_save:
-		return  # Continue is disabled without a save
 	if _selected_index != 1:
 		_selected_index = 1
 		_update_selection()
@@ -277,7 +303,7 @@ func _on_retry_input(event: InputEvent) -> void:
 
 
 func _on_continue_input(event: InputEvent) -> void:
-	if not _active or not _has_save:
+	if not _active:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_selected_index = 1

@@ -44,6 +44,9 @@ var _auto_dismiss_timer: float = 0.0
 var _min_dismiss_timer: float = 0.0
 const AUTO_DISMISS_TIME: float = 8.0
 const READY_DISMISS_TEXT: String = "Press any button to dismiss"
+## Default sits above the game and below GameOverScreen (layer 99). Raised while that dimmer is up so the card stays readable.
+const LAYER_ABOVE_GAME: int = 98
+const LAYER_ABOVE_GAME_OVER: int = 100
 
 
 var _saved_time_scale: float = 1.0
@@ -56,11 +59,12 @@ var clock: Callable = func() -> float: return float(Time.get_ticks_usec()) / 100
 var _last_t: float = -1.0
 
 func _ready() -> void:
-	layer = 98  # Above game, below game over
+	layer = LAYER_ABOVE_GAME  # Above game, below game over — _sync_layer raises this when a Game Over dimmer is up
 	add_to_group(Toast.HINT_GROUP)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()
 	visible = false
+	_sync_layer()
 
 
 func _build_ui() -> void:
@@ -89,7 +93,7 @@ func _build_ui() -> void:
 	vbox.add_child(_title_label)
 
 	_body_label = Label.new()
-	_body_label.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	_body_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_body_label.add_theme_color_override("font_color", Color(0.85, 0.82, 0.75))
 	_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	UiFont.as_body(_body_label)  # a hint is sentences: the reading tier, not the pixel face's whole steps
@@ -98,7 +102,7 @@ func _build_ui() -> void:
 
 	_dismiss_label = Label.new()
 	_dismiss_label.text = "Press any button to dismiss"
-	_dismiss_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	_dismiss_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_dismiss_label.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5, 0.7))
 	_dismiss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_dismiss_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -130,6 +134,7 @@ func show_hint(hint_id: String, title: String, body: String, min_dismiss: float 
 	_update_dismiss_label()
 	visible = true
 	_panel.position.y = PANEL_TOP
+	_sync_layer()
 	_seat()  # sized and placed before its first draw: a 0.8 census caught it 776 px tall on frame one
 
 	# Input is blocked by _input consuming all events while _active
@@ -185,6 +190,8 @@ func _process(delta: float) -> void:
 	if not _active:
 		return
 	# Down only while shown: the arrival banner fades out under the hint, and a panel that climbed back would jump.
+	# Game Over can open after the card is already up (the Autobattle tip under the dimmer, demo 2026-11-30).
+	_sync_layer()
 	_seat()
 
 	var now: float = float(clock.call())
@@ -244,6 +251,20 @@ func panel_rect() -> Rect2:
 
 ## The panel's resting top; on a world arrival it shares that band with the quest tracker and the zone banner.
 const PANEL_TOP: float = 8.0
+
+
+## A visible Game Over dimmer is on layer 99; the card must climb above it or it disappears under the fade.
+func _game_over_is_up() -> bool:
+	if not is_inside_tree():
+		return false
+	for n in get_tree().get_nodes_in_group(OverworldMinimap.HUD_GROUP):
+		if n is GameOverScreen and (n as CanvasLayer).visible:
+			return true
+	return false
+
+
+func _sync_layer() -> void:
+	layer = LAYER_ABOVE_GAME_OVER if _game_over_is_up() else LAYER_ABOVE_GAME
 
 
 func _reserved_rects() -> Array:

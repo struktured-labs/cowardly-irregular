@@ -143,7 +143,7 @@ func test_malformed_pools_fall_back_to_a_line() -> void:
 
 func test_where_next_names_the_objective_it_is_given() -> void:
 	var topics := CompanionAsk.get_topics({"map_id": "overworld", "objective": "Defeat the Cave Rat King", "rng": _rng()})
-	assert_true(_answer(topics, "where_next").contains("Defeat the Cave Rat King"), "the direction is the objective, verbatim")
+	assert_true(_answer(topics, "where_next").contains("efeat the Cave Rat King"), "the direction is the objective, verbatim (its first letter may be lowercased to fit his sentence)")
 
 
 func test_the_live_objective_is_the_quest_logs() -> void:
@@ -156,7 +156,7 @@ func test_the_live_objective_is_the_quest_logs() -> void:
 	tracker.free()
 	assert_ne(expected, "", "PRECONDITION: this state has an active objective")
 	assert_eq(CompanionAsk.active_objective(), expected, "he reads the Quest Log's own next objective")
-	assert_true(_answer(CompanionAsk.get_topics({"map_id": "overworld", "rng": _rng()}), "where_next").contains(expected.trim_suffix(".")),
+	assert_true(_answer(CompanionAsk.get_topics({"map_id": "overworld", "rng": _rng()}), "where_next").contains(expected.trim_suffix(".").substr(1)),
 		"and Where next? says it")
 
 
@@ -236,3 +236,27 @@ func test_the_flag_gates_availability() -> void:
 	assert_true(CompanionAsk.is_available(), "with the party, he answers")
 	GameState.set_story_flag(CompanionData.FLAG_WITH_PARTY, false)
 	assert_false(CompanionAsk.is_available(), "and stops when the flag is cleared")
+
+
+## t366u follow-up: a lead-in plus the quest objective reads as one sentence.
+func test_a_lead_in_joins_its_fact_cleanly() -> void:
+	assert_eq(CompanionAsk.join_prefix("The ancient path is clear. We ", "Speak with Elder Theron in Harmonia."), "The ancient path is clear. We speak with Elder Theron in Harmonia.")
+	assert_eq(CompanionAsk.join_prefix("My grandfather would say we must ", "Defeat the Rat King."), "My grandfather would say we must defeat the Rat King.")
+	assert_eq(CompanionAsk.join_prefix("Our quest, as I decreed it: ", "Speak with Elder Theron."), "Our quest, as I decreed it: Speak with Elder Theron.")
+	assert_eq(CompanionAsk.join_prefix("We ", "Elder Theron awaits."), "We Elder Theron awaits.", "a proper noun keeps its capital")
+	assert_eq(CompanionAsk.join_prefix("Behold,  ", "  Harmonia."), "Behold, Harmonia.")
+
+
+func test_no_answer_has_a_double_space_or_a_capital_after_a_mid_sentence_lead_in() -> void:
+	var pools: Dictionary = {}
+	var raw = JSON.parse_string(FileAccess.get_file_as_string("res://data/companion_lines.json"))
+	if raw is Dictionary:
+		pools = raw
+	for key in ["objective_prefix", "area_prefix", "enemy_prefix"]:
+		for lead in pools.get(key, []):
+			for fact in ["Speak with Elder Theron in Harmonia.", "Overworld.", "Slime: drops potion."]:
+				var joined := CompanionAsk.join_prefix(CompanionData.format_line(str(lead)), fact)
+				assert_false(joined.contains("  "), "no double space: %s" % joined)
+				var lead_s := CompanionData.format_line(str(lead)).strip_edges()
+				if not (lead_s.right(1) in [".", "!", "?", ":", ";"]) and fact.begins_with("Speak"):
+					assert_true(joined.contains(" speak with"), "mid-sentence lead-in lowercases the verb: %s" % joined)

@@ -202,3 +202,130 @@ func test_a_ditty_that_never_sounds_still_reaches_dawn() -> void:
 	var stuck := _clocked([0.0])
 	assert_eq(stuck.night_progress(5.7 + InnRestSequence.NIGHT_OVERRUN_SEC + 0.1), 1.0, "and a ditty stuck at its first sample cannot hold the night open")
 	assert_lt(stuck.night_progress(1.0), 1.0, "CONTROL: before the bound it does hold it")
+
+
+## struktured 2026-11-30 ("the right idea but gpt2image needs a pass on it"): the night is painted. The three plates
+## load, share one 640x360 grid, sit on whole screen pixels, and the moon's arc stays in the open sky above the roofs.
+func test_the_night_is_painted_on_whole_pixels() -> void:
+	var sky := _sky()
+	assert_true(sky.has_plates(), "the night, its window-out and its dawn plates all load")
+	for tex in [sky._night_tex, sky._dark_tex, sky._dawn_tex]:
+		assert_eq(Vector2i(tex.get_size()), Vector2i(640, 360), "every plate is on the same 640x360 grid")
+	assert_eq(sky.plate_px(), 2.0, "a plate pixel is two screen pixels at 720p")
+	assert_gt(sky._glints.size(), 0, "the plate's own stars glint")
+	var img: Image = sky._night_tex.get_image()
+	if img.is_compressed():
+		img.decompress()
+	var c := sky.cell()
+	for i in 9:
+		sky.set_night(InnNightSky.MOON_SET * float(i) / 8.0, 0.0)
+		var m: Vector2 = Vector2(sky.moon_cell()) * c / sky.plate_px()
+		var below := Vector2i(clampi(int(m.x), 0, 639), clampi(int(m.y) + 16, 0, 359))
+		var px: Color = img.get_pixelv(below)
+		assert_true(px.b >= px.r, "the moon's foot at %s is still sky (blue), not a roof" % below)
+
+
+## The window goes out early in the night; the dark plate differs from the lit one only there, low in the frame.
+func test_the_last_window_goes_out_on_the_plate() -> void:
+	var sky := _sky()
+	var lit: Image = sky._night_tex.get_image()
+	var dark: Image = sky._dark_tex.get_image()
+	for im in [lit, dark]:
+		if im.is_compressed():
+			im.decompress()
+	var changed := 0
+	var top := 360
+	for y in 360:
+		for x in 640:
+			if lit.get_pixel(x, y) != dark.get_pixel(x, y):
+				changed += 1
+				top = mini(top, y)
+	assert_gt(changed, 0, "something goes dark")
+	assert_lt(changed, 400, "and only a window's worth of it")
+	assert_gt(top, 180, "low in the frame, where the inn is, never the sky")
+
+
+## struktured 2026-11-30 (t339u): the party asleep in the inn's beds, a brief shot inside the night's own time.
+## One flag turns it off; it ends well before dawn; every starter has a head to tuck in; a "" member leaves a bed empty.
+func test_the_party_beds_shot_is_brief_and_optional() -> void:
+	assert_true(InnRestSequence.SHOW_PARTY_BEDS is bool, "one flag turns the beds shot off")
+	assert_eq(InnRestSequence.beds_alpha(0.0), 1.0, "the night opens on the beds")
+	assert_eq(InnRestSequence.beds_alpha(InnRestSequence.BEDS_UNTIL + InnRestSequence.BEDS_FADE), 0.0,
+		"and has crossed to the street by BEDS_UNTIL + BEDS_FADE")
+	assert_lt(InnRestSequence.BEDS_UNTIL + InnRestSequence.BEDS_FADE, InnRestSequence.BEDS_WINDOW_OUT,
+		"the street is up before its last window goes out, so the window is seen going dark")
+	assert_lt(InnRestSequence.BEDS_WINDOW_OUT, InnNightSky.DAWN_AT, "and all of it long before dawn")
+	assert_true(InnBedsShot.has_room(), "the room plate ships")
+	for job in ["fighter", "cleric", "mage", "rogue", "bard"]:
+		var head: Texture2D = InnBedsShot.head_texture(job)
+		assert_not_null(head, "%s has a head cut from its own idle sheet" % job)
+		if head:
+			assert_gt(head.get_size().x, 16.0, "%s's head is a head, not a sliver" % job)
+	assert_null(InnBedsShot.head_texture(""), "an empty slot is an empty bed")
+
+
+
+## struktured 2026-11-30 (t381u): the sleeping party lasts a tad longer, then a slower, smoother fade into the street.
+func test_the_beds_hold_longer_and_ease_into_the_street() -> void:
+	var ditty := InnRestSequence.BEDS_DITTY_SEC
+	var hold := InnRestSequence.BEDS_HOLD_SEC
+	var fade := InnRestSequence.BEDS_FADE_SEC
+	assert_almost_eq(ditty, 5.7, 0.001, "the curve is sized for the shipped ditty")
+	assert_almost_eq(hold, 2.0, 0.001, "the sleeping party holds two seconds")
+	assert_gte(hold, 1.14 * 1.5, "at least 1.5x the original 1.14s hold")
+	assert_lte(hold, 1.14 * 2.0 + 0.001, "and no more than 2x")
+	assert_gte(fade, 0.8, "the cross to the street is at least 0.8s")
+	assert_lte(fade, 1.2, "and no more than 1.2s")
+	assert_almost_eq(InnRestSequence.BEDS_UNTIL, hold / ditty, 0.0001, "the hold is a share of the ditty")
+	assert_almost_eq(InnRestSequence.BEDS_FADE, fade / ditty, 0.0001, "and so is the fade")
+	assert_eq(InnRestSequence.beds_alpha(InnRestSequence.BEDS_UNTIL), 1.0, "the beds stay up for the whole hold")
+	assert_eq(InnRestSequence.beds_alpha(InnRestSequence.BEDS_UNTIL + InnRestSequence.BEDS_FADE), 0.0,
+		"and are gone when the fade ends")
+	var mid: float = InnRestSequence.BEDS_UNTIL + InnRestSequence.BEDS_FADE * 0.5
+	assert_almost_eq(InnRestSequence.beds_alpha(mid), 0.5, 0.001, "sine ease in/out is halfway at the midpoint")
+	var q1: float = InnRestSequence.BEDS_UNTIL + InnRestSequence.BEDS_FADE * 0.25
+	var q3: float = InnRestSequence.BEDS_UNTIL + InnRestSequence.BEDS_FADE * 0.75
+	## Linear would be 0.75 / 0.25; sine in/out starts and ends gentler (Tween.TRANS_SINE, EASE_IN_OUT).
+	assert_gt(InnRestSequence.beds_alpha(q1), 0.75, "the fade starts slower than a linear cut")
+	assert_lt(InnRestSequence.beds_alpha(q3), 0.25, "and finishes slower than a linear cut")
+	var expected_q1: float = 1.0 - (0.5 - 0.5 * cos(PI * 0.25))
+	assert_almost_eq(InnRestSequence.beds_alpha(q1), expected_q1, 0.0001, "the curve is sine ease in/out")
+	assert_lt(InnRestSequence.BEDS_UNTIL + InnRestSequence.BEDS_FADE, InnRestSequence.BEDS_WINDOW_OUT,
+		"the street is up before its last window goes out")
+	assert_lt(InnRestSequence.BEDS_WINDOW_OUT, InnNightSky.DAWN_AT, "and still well before dawn")
+
+
+func test_the_beds_hold_the_party_given_and_leave_the_fallen_bed_empty() -> void:
+	var beds := InnBedsShot.new()
+	add_child_autofree(beds)
+	beds.size = VP
+	beds.set_sleepers(["fighter", "", "mage", "rogue", "bard", "cleric"])
+	assert_eq(beds._heads.size(), InnBedsShot.PILLOWS.size(), "five beds at most, whatever the list")
+	assert_eq(beds.sleeper_count(), 4, "the empty slot sleeps nobody")
+	assert_null(beds._heads[1], "the one who did not wake leaves their bed empty")
+	assert_eq(beds.plate_px(), 2.0, "the room is on the street plates' grid: two screen px a plate px at 720p")
+
+
+func test_a_rest_opens_on_the_beds_and_wakes_on_the_street() -> void:
+	if not InnRestSequence.SHOW_PARTY_BEDS:
+		pass_test("the beds shot is turned off")
+		return
+	_host = Node.new()
+	add_child(_host)
+	var seq := InnRestSequence.start(_host)
+	seq.bed_jobs = ["fighter", "cleric", "mage", "rogue"]
+	assert_true(await _until_skippable(seq), "the night begins")
+	assert_not_null(seq._beds, "the beds shot is in the scene")
+	assert_eq(seq._sky.window_out, InnRestSequence.BEDS_WINDOW_OUT, "the window waits for the street")
+	seq._show_night(0.05, 0.3)
+	seq._sky.modulate.a = 1.0
+	seq._show_night(0.05, 0.3)
+	assert_gt(seq._beds.modulate.a, 0.9, "early in the night the beds show")
+	seq._show_night(InnRestSequence.BEDS_UNTIL + InnRestSequence.BEDS_FADE + 0.02, 3.2)
+	assert_eq(seq._beds.modulate.a, 0.0, "once the crossfade has finished it is the street")
+	seq.request_skip()
+	var waited := 0
+	while is_instance_valid(seq) and waited < 300:
+		await get_tree().process_frame
+		waited += 1
+	assert_false(is_instance_valid(seq), "the beat still ends")

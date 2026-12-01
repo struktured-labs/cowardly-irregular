@@ -225,7 +225,7 @@ func _build_ui() -> void:
 	var subtitle = Label.new()
 	subtitle.text = "[DEBUG] Music track browser"
 	subtitle.position = Vector2(16, _subtitle_y(title, us))
-	subtitle.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	subtitle.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	subtitle.add_theme_color_override("font_color", DISABLED_COLOR)
 	_panel.add_child(subtitle)
 
@@ -242,7 +242,7 @@ func _build_ui() -> void:
 
 		var lbl = Label.new()
 		lbl.position = Vector2(10, 6)
-		lbl.add_theme_font_size_override("font_size", TextScale.scaled(13))
+		lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		lbl.add_theme_color_override("font_color", TEXT_COLOR)
 		highlight.add_child(lbl)
 		_row_labels.append(lbl)
@@ -255,7 +255,7 @@ func _build_ui() -> void:
 	scroll_up_lbl.name = "ScrollUp"
 	scroll_up_lbl.text = ""
 	scroll_up_lbl.position = Vector2(_panel.size.x - 24, list_y)
-	scroll_up_lbl.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	scroll_up_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	scroll_up_lbl.add_theme_color_override("font_color", DISABLED_COLOR)
 	_panel.add_child(scroll_up_lbl)
 
@@ -263,7 +263,7 @@ func _build_ui() -> void:
 	scroll_dn_lbl.name = "ScrollDown"
 	scroll_dn_lbl.text = ""
 	scroll_dn_lbl.position = Vector2(_panel.size.x - 24, list_y + float(_rows_shown() - 1) * _row_h())
-	scroll_dn_lbl.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	scroll_dn_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	scroll_dn_lbl.add_theme_color_override("font_color", DISABLED_COLOR)
 	_panel.add_child(scroll_dn_lbl)
 
@@ -271,7 +271,7 @@ func _build_ui() -> void:
 	_now_playing_label = Label.new()
 	_now_playing_label.position = Vector2(16, _panel.size.y - 48.0 * us)
 	_now_playing_label.size = Vector2(_panel.size.x - 32, 18.0 * us)
-	_now_playing_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	_now_playing_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_now_playing_label.add_theme_color_override("font_color", PLAYING_COLOR)
 	_now_playing_label.name = "NowPlaying"
 	_panel.add_child(_now_playing_label)
@@ -281,7 +281,7 @@ func _build_ui() -> void:
 	var footer = Label.new()
 	footer.text = build_footer_text()
 	footer.position = Vector2(16, _panel.size.y - 28.0 * us)
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	_panel.add_child(footer)
 

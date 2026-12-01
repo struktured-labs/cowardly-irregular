@@ -177,8 +177,16 @@ func test_the_other_trigger_pages_the_other_way() -> void:
 
 ## CONTROL, and the reason the defect survived nine deploys: buttons are NOT latched, so both reads
 ## agree and this route worked throughout. A red HERE is a new defect, not the one above.
+##
+## ⛔ EXCEPT AbilitiesMenu, by request (struktured 2026-11-29: "let L/R cycle characters in every
+## screen"): its shoulder BUTTON now steps the party member, and its TRIGGERS (the two arms above)
+## and PageUp/PageDown keep paging. test_the_dpad_navigates_and_the_shoulders_cycle_the_member pins it.
+const SHOULDER_BUTTON_CYCLES_MEMBER := ["AbilitiesMenu"]
+
 func test_the_shoulder_button_route_was_never_broken() -> void:
 	for spec in MENUS:
+		if spec["name"] in SHOULDER_BUTTON_CYCLES_MEMBER:
+			continue
 		var m: Node = await _open(spec)
 		if not _assert_live(m, spec):
 			continue

@@ -5,7 +5,7 @@ extends GutTest
 ## Now it wraps at its own size inside its column and its row grows to hold it; the rows below move down.
 
 const CM := "res://src/ui/ControlsMenu.gd"
-const BINDING_PX := 13
+const BINDING_PX := 14  # ControlsMenu.ROW_FONT_DEFAULT — Cowir Pixel body size
 
 var _saved = null
 

@@ -6,7 +6,7 @@ class_name OverworldMinimap
 ## Helps with navigation on Mode 7 view where landmarks are hard to see.
 
 const MAP_SIZE: float = 120.0  # Minimap display size in pixels
-const LEGEND_FONT_SIZE := 10
+const LEGEND_FONT_SIZE := 14
 const LEGEND_PITCH := 14  ## the authored row pitch; it grows with the legend's font so rows never overlap
 var _legend_rows: Array = []  ## [dot, label] per row, re-laid-out on a Text Size change
 var _legend_origin := Vector2.ZERO

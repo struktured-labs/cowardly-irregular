@@ -58,4 +58,6 @@ func test_the_footer_is_not_cut_off() -> void:
 	await get_tree().process_frame
 	var f: Label = m._footer_label
 	assert_false(f.clip_text, "the footer wraps rather than clipping its last hints")
-	assert_true(f.get_line_count() <= 2, "the footer fits its two lines (%d)" % f.get_line_count())
+	assert_lte(float(f.get_line_count()) * float(f.get_line_height()), f.size.y + 0.5,
+		"the footer shows all of its lines (%d lines in %.0f px)" % [f.get_line_count(), f.size.y])
+	assert_lte(f.position.y + f.size.y, m._panel.size.y + 0.5, "and ends inside the panel")

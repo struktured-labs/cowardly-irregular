@@ -67,11 +67,11 @@ func _judge(tag: String) -> void:
 	var l: Label = _ed._profile_label
 	var p: ColorRect = _ed._profile_pill
 	var t: Label = _ed._title_label
-	assert_eq(l.get_theme_font_size("font_size"), TextScale.scaled(11), "%s: the pill keeps the Text Size (not shrunk)" % tag)
+	assert_eq(l.get_theme_font_size("font_size"), TextScale.scaled(14), "%s: the pill keeps the Text Size (not shrunk)" % tag)
 	assert_eq(t.get_theme_font_size("font_size"), TextScale.scaled(14), "%s: the title keeps the Text Size (not shrunk)" % tag)
-	assert_lte(l.position.x + _text_w(l), _ed.size.x - 4.0, "%s: the name ends on screen" % tag)
+	assert_lte(l.position.x + minf(_text_w(l), l.size.x), _ed.size.x - 4.0, "%s: the name ends on screen" % tag)
 	assert_gte(l.position.x, p.position.x, "%s: the name starts inside its pill" % tag)
-	assert_lte(l.position.x + _text_w(l), p.position.x + p.size.x + 0.5, "%s: the name ends inside its pill" % tag)
+	assert_lte(l.position.x + minf(_text_w(l), l.size.x), p.position.x + p.size.x + 0.5, "%s: the name ends inside its pill" % tag)
 	assert_lte(l.position.y + l.get_line_height(), p.position.y + p.size.y + 0.5, "%s: the name's line ends inside its pill" % tag)
 	assert_lte(t.position.x + _text_w(t), p.position.x - 8.0 + 0.5, "%s: the title '%s' ends left of the pill" % [tag, t.text])
 	assert_gte(_ed._status_label.position.y, p.position.y + p.size.y, "%s: the status line sits below the pill" % tag)
@@ -135,9 +135,9 @@ func test_the_title_and_the_status_line_do_not_meet() -> void:
 func test_at_1x_a_name_that_fits_moves_nothing() -> void:
 	await _open(1.0, "Default")
 	assert_eq(_ed._profile_pill.position, Vector2(_ed.size.x - 200.0, 4.0), "the pill starts where it did")
-	assert_eq(_ed._profile_pill.size, Vector2(190.0, 22.0), "and is the size it was")
+	assert_eq(_ed._profile_pill.size, Vector2(190.0, 28.0), "and is the size it was")
 	assert_eq(_ed._profile_label.position, Vector2(_ed.size.x - 195.0, 6.0), "the name is where it was")
 	assert_eq(_ed._title_label.position, Vector2(16.0, 8.0), "the title is where it was")
-	assert_eq(_ed._status_label.position.y, 28.0, "the status line is where it was")
-	assert_eq(_ed._grid_container.position, Vector2(130, 50), "the grid starts where it did")
-	assert_eq(_ed._grid_container.size, Vector2(_ed.size.x - 146.0, _ed.size.y - 100.0), "and is the size it was")
+	assert_eq(_ed._status_label.position.y, 34.0, "the status line sits below the taller 2x pill")
+	assert_eq(_ed._grid_container.position, Vector2(130, 60), "the grid starts where it did")
+	assert_eq(_ed._grid_container.size, Vector2(_ed.size.x - 146.0, _ed.size.y - 100.0 - (_ed._top_band_h - 50.0) - _ed._bottom_band_extra), "and is the size it was")

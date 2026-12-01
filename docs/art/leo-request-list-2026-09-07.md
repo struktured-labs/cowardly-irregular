@@ -83,6 +83,62 @@ Roaming monsters and NPCs walk the overworld at 32px. We derive/generate these
 (they're tiny), so only grab any you personally care about — e.g. the slime or
 goblin waddling. Format: 128×128 sheet, 4×4 grid, rows = down/left/right/up.
 
+## 8. Level-up celebration, one per hero (added 2026-11-29)
+
+struktured, after a win: the level-up moment "should celebrate somehow". Today the
+victory screen's EXP gauge runs to full, plays the level-up jingle, and the hero does
+a code-driven hop + gold flash and replays their **victory** pose. That is a
+stand-in; the real thing is yours:
+
+- **A short `Level Up` tag per starter** (Fighter, Cleric, Rogue, Mage, Bard): a
+  2-6 frame burst of joy distinct from Victory (a jump, a fist-pump, a power-up
+  glow pose, whatever reads as "I just got stronger"). It plays once, then the game
+  settles back into the last Victory frame, so it can start and end anywhere.
+- Fighter's 2026-11-23 drop already has a `Celebration` tag (frames 4-14); it is
+  wired as his Victory today. If that was meant as this pose, say so and we will
+  map it here instead.
+- Same 128×128 / facing-left / tag-named format. The battle code already plays a
+  hero's `level_up` animation when their sheet has one, so ingesting the tag is the
+  only step on our side.
+- No AI stand-in frames have been made for this (no generation was run), so there
+  is nothing of ours to match or replace — draw it however you like.
+
+## 9. Party overworld walk — the Fighter/knight first (added 2026-11-29)
+
+struktured on the knight's field walk: "its proportions annoy me ... lack of movement of its whole
+body (rn its just legs), looks too thin, generally crude, needs my style and effects and love. all
+the heroes of course but start with him." A stand-in re-rig of the current sheet is in game now
+(sturdier proportions, body bob, arm/sword swing — `tools/rework_knight_field_walk.py`), but it is
+built from the AI sheet's pixels, not drawn. Wanted from you: the **Fighter's overworld/dungeon
+walk** in your battle-sprite style — 48×48 cells, 4×4 grid, rows = down/left/right/up, 4-frame
+walk with whole-body motion (bob, arm swing, armor/hair follow-through), feet on the bottom row;
+an idle breathing loop is a bonus. Then the other four heroes in the same format.
+
+## 10. Castle Harmonia skyline — stand-in today
+
+The distant castle the party sees from Harmonia after the first cave
+(`assets/sprites/vista/castle_harmonia_vista.png`, 300×200 at 1:1, transparent,
+plus a white window mask for night glow). Today it is a STAND-IN: a gpt-image-2 pass
+quantized to the village palette (tools/gen_castle_vista_gptimage.py), with a
+hand-pixel procedural fallback (`castle_harmonia_vista_hand.png`,
+tools/gen_castle_vista.py), both added 2026-11-30 after Carmelo called the old
+one "a joke". Your own castle at the same size would replace it outright.
+
+
+## 11. Inn night — painted plates are STAND-IN (added 2026-11-30)
+
+struktured on the inn rest scene: "its the right idea but gpt2image needs a pass on it". The night
+is now three painted plates (`assets/inn_night/inn_night_sky.png`, `inn_night_sky_dark.png`,
+`inn_dawn_sky.png`, 640×360, one palette) made with gpt-image-2 by `tools/gen_inn_night_plates.py` —
+**STAND-IN, not your art.** If you ever want it: the Sleepy Slime Inn and its street under a starry
+night (bottom quarter buildings, open sky above, one dormer window lit), the same view with that
+window dark, and the same view at dawn — same framing in all three, no moon (the game draws it).
+Also STAND-IN (2026-11-30, struktured t339u): the optional party-in-beds shot that opens the night,
+`assets/inn_night/inn_beds_room.png` (guest room, five empty beds, gpt-image-2 via
+`tools/gen_inn_beds_plate.py`). The heroes in it are YOUR sprites — heads cut from each job's idle frame 0
+and tucked under the quilt in code, never repainted. A drawn version would be the room plus sleeping heads
+(eyes closed) for the five starters. Off with one line: `InnRestSequence.SHOW_PARTY_BEDS`.
+
 ---
 *Anything here can be reordered by whatever you're excited to draw — priority
 is our read of impact, not a schedule. — Carmelo & the sprite pipeline*

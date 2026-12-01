@@ -190,7 +190,7 @@ func test_cutscene_dialogue_call_sites_preserved() -> void:
 	var src := _read(CUTSCENE_DIALOGUE)
 	assert_true(src.contains("_scaled_font_size(18)"), "speaker label call preserved (2026-07-15: +25% per struktured)")
 	assert_true(src.contains("_scaled_font_size(16)"), "text label call preserved (2026-07-15: +25%)")
-	assert_true(src.contains("_scaled_font_size(12)"), "advance hint call preserved (2026-07-15: +25%)")
+	assert_true(src.contains("_scaled_font_size(14)"), "advance hint call preserved (pixel-face floor; was 12)")
 	assert_true(src.contains("_scaled_font_size(18)"), "thinking label call preserved")
 
 
