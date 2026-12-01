@@ -948,6 +948,14 @@ func _get_target_by_type(combatant: Combatant, target_type: String) -> Combatant
 			# Single-target fallback: first living ally (used when caller can't expand)
 			var allies = _get_all_alive_allies(combatant)
 			return allies[0] if allies.size() > 0 else combatant
+		"single_ally":
+			# Same subject as a heal without a more specific pick: the most hurt living ally.
+			return _get_lowest_hp_ally(combatant)
+		"dead_ally":
+			var fallen: Array[Combatant] = _get_dead_allies_for(combatant)
+			if fallen.is_empty():
+				fallen = _get_revivable_allies(combatant)
+			return fallen[0] if fallen.size() > 0 else null
 		"self":
 			return combatant
 		_:

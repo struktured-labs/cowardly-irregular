@@ -1357,6 +1357,10 @@ func _short_target(target: String) -> String:
 			return "Low HP Ally"
 		"all_allies":
 			return "All Allies"
+		"single_ally":
+			return "One Ally"
+		"dead_ally":
+			return "Fallen Ally"
 		"self":
 			return "Self"
 		_:
