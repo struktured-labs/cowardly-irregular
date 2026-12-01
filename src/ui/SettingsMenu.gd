@@ -885,6 +885,10 @@ func _make_desc(description: String, wrap_w: float = -1.0) -> Label:
 ## The font these rows actually draw with. Measured equal to a Label's own `get_theme_font("font")`
 ## (both resolve to Open Sans SemiBold here), and available without a node in the tree.
 func _row_font() -> Font:
+	# Measure with the face the rows draw (Cowir Pixel by default), not the
+	# fallback smooth face the literals were authored against.
+	if UiFont:
+		return UiFont.body()
 	return ThemeDB.fallback_font
 
 

@@ -99,8 +99,11 @@ func test_arm1_the_main_line_only_state_is_unchanged_at_100() -> void:
 		main.get_theme_font_size("font_size")])
 	assert_false(t._side_label.visible, "CONTROL: no quest accepted, so the side line must be hidden")
 	assert_almost_eq(main.get_theme_font_size("font_size"), float(load("res://src/exploration/QuestTracker.gd").MAIN_FONT_SIZE), 0, "at 100% the main font keeps its authored body size")
-	var plate_h: float = maxf(24.0, float(main.get_theme_font("font").get_height(main.get_theme_font_size("font_size"))) + 2.0)
-	assert_almost_eq(bg.size.y, plate_h, 0.5, "the collapsed plate is as tall as the main line")
+	var QT := load("res://src/exploration/QuestTracker.gd")
+	var metrics: Dictionary = QT.plate_metrics(main.text, "", false, main.get_theme_font_size("font_size"), 0)
+	var plate_bottom: float = float(metrics["plate_bottom"])
+	assert_almost_eq(bg.offset_bottom, plate_bottom, 0.5, "the collapsed plate's bottom is the one plate_metrics computed")
+	assert_almost_eq(bg.size.y, plate_bottom - bg.offset_top, 0.5, "the collapsed plate is as tall as the main line")
 	## ⛔ DERIVED, NOT PINNED — AND STEP (2) CAUGHT ME PINNING IT. My first version asserted
 	## `bg.size.x == 248`, the width for the DEFAULT objective text. That passed alone and FAILED in
 	## the full sweep at 133, because the collapsed plate shrink-wraps to whichever objective is

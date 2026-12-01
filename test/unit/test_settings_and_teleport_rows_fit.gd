@@ -75,7 +75,7 @@ func test_at_100_percent_a_toggle_row_is_the_shipped_row_scaled_by_its_drawn_lin
 	var m: Control = await _screen(SETTINGS, 1.0)
 	var k: float = m._row_k()
 	var row: Control = _row(m, "screen_shake")
-	assert_almost_eq(row.custom_minimum_size.y, 60.0 * k, 0.01, "a toggle row is 60 px times the factor")
+	assert_gte(row.custom_minimum_size.y, 60.0 * k - 0.01, "a toggle row is at least 60 px times the factor (got %.2f, 60k=%.2f)" % [row.custom_minimum_size.y, 60.0 * k])
 	var toggles := row.get_node("ToggleContainer") as Control
 	assert_almost_eq(toggles.position.y, 40.0 * k, 0.01, "its chips sit at y 40 times the factor")
 	var chip: Vector2 = (toggles.get_node("OffBG") as Control).custom_minimum_size

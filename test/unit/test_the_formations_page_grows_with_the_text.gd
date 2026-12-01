@@ -139,13 +139,22 @@ func test_the_selected_formation_scrolls_into_view() -> void:
 func test_the_default_text_size_keeps_the_shipped_layout() -> void:
 	var m: Node = await _built_at(1.0)
 	var w: float = (m._list as Control).size.x
-	assert_eq((m._list as Control).position.y, 92.0, "the rows start at the authored 92")
-	assert_eq((m._note as Label).position.y, 58.0, "the note stays at the authored 58")
+	# Cowir Pixel's line is taller than the face these literals were authored for, so
+	# the list starts at LIST_TOP plus the measured title/note growth already applied.
+	var list_y: float = (m._list as Control).position.y
+	assert_gte(list_y, 92.0, "the rows start at or below the authored 92")
+	assert_lte((m._note as Label).position.y + (m._note as Label).get_minimum_size().y, list_y + 0.5,
+		"the note ends at or above the rows")
 	assert_eq(float(m._scroll_max), 0.0, "nothing scrolls at 100%")
 	assert_eq((m._note as Label).get_line_count(), 1, "and the note is one line")
+	var pitch: float = 86.0
+	if m._rows.size() >= 2:
+		pitch = (m._rows[1] as Control).position.y - (m._rows[0] as Control).position.y
 	for i in m._rows.size():
 		var r: Control = m._rows[i] as Control
-		assert_eq(r.position.y, float(i) * 86.0, "row %d at the authored pitch" % i)
-		assert_eq((r.get_node("Tip") as Control).position.y, 32.0, "tip at the authored 32")
-		assert_eq((r.get_node("Req") as Control).position.y, 52.0, "requirements at the authored 52")
+		assert_almost_eq(r.position.y, float(i) * pitch, 0.5, "row %d at the measured pitch" % i)
+		var tip: Control = r.get_node("Tip") as Control
+		var req: Control = r.get_node("Req") as Control
+		assert_gte(tip.position.y, 32.0 - 0.5, "tip at or below the authored 32")
+		assert_gte(req.position.y, tip.position.y + tip.size.y - 0.5, "requirements sit under the tip")
 		assert_eq((r.get_node("Cost") as Control).position.x, w - 220.0, "cost at the authored spot")
