@@ -411,6 +411,7 @@ const TIMED_PLATE_SECONDS := 6.0
 var _block_pushed: Dictionary = {}   ## block_id -> true, permanent once the block has touched its target
 var _mirror_state: Dictionary = {}   ## lever_id -> bool, persisted toggle
 var _timed_open_until: Dictionary = {}  ## floor_num -> engine msec the timed gate(s) on that floor stay open; never persisted
+var _timed_gate_beat := Vector2i(-1, 0)  ## (floor, whole seconds left last sounded): the timed gate's audible clock
 
 
 static func scan_blocks(floor_layouts: Dictionary) -> Array:
@@ -574,7 +575,29 @@ var _ice_sliding: bool = false
 ## sit over a lava pass-through, which a CharacterBody2D would otherwise collide with). While
 ## standing on a slide-ice cell with a direction held, the player is teleported to the landing
 ## cell computed by DungeonMechanics.ice_slide_landing instead of moving normally.
+## Which cue the timed gate's clock owes when its whole seconds left go from `last` to `now`: a tick per second lost, a slam at zero.
+static func timed_gate_cue(last: int, now: int) -> String:
+	if last > 0 and now == 0:
+		return "timed_gate_shut"
+	return "timed_gate_tick" if now > 0 and now < last else ""
+
+
+## The timed gate heard: its bar is 28 px over a gate that is off-screen for most of the run to it.
+func _sound_timed_gate() -> void:
+	if _cave == null or not is_instance_valid(_cave):
+		return
+	var floor_num := int(_cave.current_floor)
+	var left_ms: int = int(_timed_open_until.get(floor_num, 0)) - int(Time.get_ticks_msec())
+	var now: int = int(ceil(left_ms / 1000.0)) if left_ms > 0 else 0
+	var cue := timed_gate_cue(_timed_gate_beat.y, now) if _timed_gate_beat.x == floor_num else ""
+	_timed_gate_beat = Vector2i(floor_num, now)
+	var sm := get_node_or_null("/root/SoundManager")
+	if cue != "" and sm:
+		sm.play_ui(cue)
+
+
 func _process(_delta: float) -> void:
+	_sound_timed_gate()
 	if _cave == null or not is_instance_valid(_cave) or _ice_sliding:
 		return
 	var player: Node2D = _cave.player
