@@ -73,7 +73,8 @@ static func try_fire_complaint(chat_sys: Object = null) -> bool:
 		return false
 	if _flag_set(sys):
 		return false
-	sys.fire_event_flag(EVENT_FLAG)
+	# Literal so the story-flag / event-chat audits can see the emitter (they scan for the quoted name).
+	sys.fire_event_flag("event_flag_first_dungeon_loot_beats_shop")
 	return true
 
 
