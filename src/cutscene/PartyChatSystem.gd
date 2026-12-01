@@ -262,6 +262,11 @@ const REGISTRY := {
 		"world": 1,
 		"unlock": ["event_flag_first_dungeon_loot_beats_shop"],
 	},
+	"event_chat_cave_stair_trope": {
+		"title": "The Stair In The Way",
+		"world": 1,
+		"unlock": ["event_flag_cave_stair_trope"],
+	},
 	# ===== WORLD 2 — suburban register =====
 	"world2_pc_zoning": {
 		"title": "Zoning",

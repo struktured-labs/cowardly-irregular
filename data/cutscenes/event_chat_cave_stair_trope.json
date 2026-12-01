@@ -1,0 +1,49 @@
+{
+  "id": "event_chat_cave_stair_trope",
+  "title": "The Stair In The Way",
+  "world": 1,
+  "trigger": "event_chat_cave_stair_trope",
+  "background": "prologue_forest",
+  "description": "PLACEHOLDER for cowir-story. Auto-plays once when the player returns to Whispering Cave floor 4 from below with the floor-4 key already collected — the leave-and-come-back stair gimmick. Rewrite the lines; keep the trigger and flags.",
+  "steps": [
+    {
+      "type": "letterbox_in",
+      "duration": 0.3
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Rogue",
+          "theme": "rogue",
+          "portrait": "rogue",
+          "story_key": "event_chat_cave_stair_trope.rogue_architecture",
+          "text": "We walked down a floor so we could walk past a staircase. That is a proud moment for architecture."
+        },
+        {
+          "speaker": "Fighter",
+          "theme": "fighter",
+          "portrait": "fighter",
+          "story_key": "event_chat_cave_stair_trope.fighter_arrow",
+          "text": "The arrow was very clear. It just happened to be standing in the only hallway."
+        },
+        {
+          "speaker": "Rogue",
+          "theme": "rogue",
+          "portrait": "rogue",
+          "story_key": "event_chat_cave_stair_trope.rogue_classic",
+          "text": "Classic dungeon design. I would clap, but I am holding a key I already used this idea to get."
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_chat_viewed_event_chat_cave_stair_trope",
+      "value": true
+    },
+    {
+      "type": "letterbox_out",
+      "duration": 0.4
+    }
+  ]
+}
