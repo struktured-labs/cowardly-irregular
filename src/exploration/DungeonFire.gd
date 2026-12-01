@@ -162,13 +162,13 @@ func use_brazier(brazier_id: String) -> String:
 		_show_carried_flame()
 		said = "You take the flame. It won't last long."
 		if sm:
-			sm.play_ui("pickup_small")
+			sm.play_ui("brazier_take_flame")
 	elif carrying_flame():
 		_lit[brazier_id] = true
 		_save()
 		said = "The brazier catches. The lava nearby dulls to a crust."
 		if sm:
-			sm.play_ui("passage_grind")
+			sm.play_ui("brazier_light")
 		rebuild_floor(int(_cave.current_floor))
 	else:
 		said = "Cold. It needs a flame."
@@ -201,6 +201,9 @@ func _process(_delta: float) -> void:
 		var left := float(_flame_until_ms - Time.get_ticks_msec()) / 1000.0
 		if left <= 0.0:
 			_carried.visible = false
+			var sm := get_node_or_null("/root/SoundManager")
+			if sm:
+				sm.play_ui("flame_gutter")
 		else:
 			_carried.scale = Vector2.ONE * clampf(0.5 + left / FLAME_SECONDS, 0.5, 1.2)
 			var fr: Array = _carried.get_meta(&"df_frames", [])
