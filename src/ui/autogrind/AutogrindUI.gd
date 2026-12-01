@@ -399,7 +399,7 @@ func _build_ui() -> void:
 	# Reserve the footer from its measured toggle + hint height, never a scaled 104 that
 	# starves the grid at 2.0x (rows were 296px in a 256px viewport).
 	var content_y: float = 16.0 + _grew(40)
-	var content_h: float = vp_size.y - content_y - _footer_reserve()
+	var content_h: float = vp_size.y - content_y - _footer_reserve(vp_size)
 	var grid_width = vp_size.x * 0.65
 	var status_width = vp_size.x * 0.35 - 24
 
@@ -860,19 +860,17 @@ func _build_footer(vp_size: Vector2) -> void:
 	footer.text = _hint_strip_text()
 	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
-	var tog_px: int = TextScale.scaled(14)
+	var tog_px: int = _toggle_px()
 	var ls_key: String = _pad_or_key(InputProfileManager.button_name_for_index(JOY_BUTTON_X), "H")
-	## Each toggle is as wide as its own widest caption ("OFF") in the face: 200 held 304 px of PERMADEATH at 1.25x.
-	var tog_w: float = maxf(_grew(200), maxf(_text_width_in_tree("%s LUDICROUS: OFF" % ls_key, tog_px),
-		_text_width_in_tree("OPTIONS / [P] PERMADEATH: OFF", tog_px)) + 2.0 * _grew(8))
+	var plan := _footer_plan(vp_size)
+	var tog_w: float = plan["tog_w"]
 	var tog_pad := _grew(6)
-	var tog_line: float = UiFont.display().get_height(tog_px) if UiFont.display() else float(tog_px)
-	var tog_h := maxf(_grew(28), tog_line + 2.0 * tog_pad)
+	var tog_h: float = plan["tog_h"]
 	# One line at 1.0x, three at 2.0x: anchor the strip by its own height or it leaves the screen.
 	footer.autowrap_mode = TextServer.AUTOWRAP_WORD
 	add_child(footer)
-	footer.size = Vector2(vp_size.x - 16.0 - (tog_w * 2.0 + 20.0), 0.0)
-	_footer_bottom = vp_size.y
+	footer.size = Vector2(float(plan["strip_w"]), 0.0)
+	_footer_bottom = float(plan["bottom"])
 	_anchor_footer()
 
 	# Ludicrous speed toggle button
@@ -1003,12 +1001,67 @@ func _grid_top() -> float:
 
 
 ## Footer toggles plus the hint strip, measured from the face, not a scaled 104.
-func _footer_reserve() -> float:
-	var tog_px: int = TextScale.scaled(14)
+func _footer_reserve(vp_size: Vector2) -> float:
+	return float(_footer_plan(vp_size)["reserve"])
+
+
+func _toggle_px() -> int:
+	return TextScale.scaled(14)
+
+
+## Each toggle is as wide as its own widest caption ("OFF") in the face: 200 held 304 px of PERMADEATH at 1.25x.
+func _toggle_w() -> float:
+	var ls_key: String = _pad_or_key(InputProfileManager.button_name_for_index(JOY_BUTTON_X), "H")
+	return maxf(_grew(200), maxf(_text_width_in_tree("%s LUDICROUS: OFF" % ls_key, _toggle_px()),
+		_text_width_in_tree("OPTIONS / [P] PERMADEATH: OFF", _toggle_px())) + 2.0 * _grew(8))
+
+
+func _toggle_h() -> float:
 	var f: Font = UiFont.display()
-	var tog_line: float = f.get_height(tog_px) if f else float(tog_px)
-	var tog_h := maxf(_grew(28), tog_line + 2.0 * _grew(6))
-	return tog_h + 8.0 + maxf(_grew(24), tog_line + 4.0)
+	var tog_line: float = f.get_height(_toggle_px()) if f else float(_toggle_px())
+	return maxf(_grew(28), tog_line + 2.0 * _grew(6))
+
+
+## The strip's tallest wording (Delete / Operator / Undo / none) at width w, measured as _anchor_footer measures it.
+func _strip_height_at(probe: Label, w: float) -> float:
+	probe.size = Vector2(w, 0.0)
+	var h := 0.0
+	for word in ["Delete", "Operator", "Undo", ""]:
+		probe.text = _hint_strip_text("", word)
+		h = maxf(h, float(probe.get_line_count() * probe.get_line_height()))
+	return h
+
+
+## Beside the toggles while that is shorter, else a full-width row above them: at 200% the side column was 268 px and 9 lines tall, over the grid.
+func _footer_plan(vp_size: Vector2) -> Dictionary:
+	var tog_w := _toggle_w()
+	var tog_h := _toggle_h()
+	var f: Font = UiFont.display()
+	var tog_line: float = f.get_height(_toggle_px()) if f else float(_toggle_px())
+	var side_w := vp_size.x - 16.0 - (tog_w * 2.0 + 20.0)
+	var full_w := vp_size.x - 16.0
+	var floor_reserve := tog_h + 8.0 + maxf(_grew(24), tog_line + 4.0)
+	var plan := {"stacked": false, "tog_w": tog_w, "tog_h": tog_h, "strip_w": side_w, "bottom": vp_size.y, "reserve": floor_reserve}
+	if not is_inside_tree():
+		return plan
+	var probe := Label.new()
+	probe.add_theme_font_size_override("font_size", _toggle_px())
+	probe.autowrap_mode = TextServer.AUTOWRAP_WORD
+	add_child(probe)
+	var side_h := _strip_height_at(probe, maxf(1.0, side_w))
+	var full_h := _strip_height_at(probe, full_w)
+	remove_child(probe)
+	probe.free()
+	var side_total := maxf(tog_h + 8.0, maxf(_grew(24), side_h + 4.0))
+	var stacked_total := tog_h + 8.0 + maxf(_grew(24), full_h + 4.0)
+	if stacked_total < side_total:
+		plan["stacked"] = true
+		plan["strip_w"] = full_w
+		plan["bottom"] = vp_size.y - tog_h - 8.0
+		plan["reserve"] = maxf(floor_reserve, stacked_total)
+	else:
+		plan["reserve"] = maxf(floor_reserve, side_total)
+	return plan
 
 
 ## A row is as tall as its own wrapped text: a literal CELL_HEIGHT cut 5px off every condition cell
@@ -2078,13 +2131,13 @@ func _commit_autogrind_option(chosen_id: String) -> void:
 ## swaps here too rather than hardcoding a face letter that is wrong on half the pads.
 ## `device_name` is a TEST SEAM: without it the pad branch is unreachable headless (no joypads), so
 ## a mutation deleting every derivation would render the keyboard strip and stay green.
-func _hint_strip_text(device_name: String = "") -> String:
+func _hint_strip_text(device_name: String = "", del_word_override: Variant = null) -> String:
 	var confirm: String = InputProfileManager.hint_for_action("ui_accept", device_name)
 	var cancel: String = InputProfileManager.hint_for_action("ui_cancel", device_name)
 	## Keyboard half is the KEY_PLUS arm, NOT ui_menu's own Enter/Escape -- ui_accept and ui_cancel
 	## consume both earlier in the same elif chain, so naming them would name keys that edit a cell.
 	var start: String = _pad_or_key(_pad_name_for_action("ui_menu", device_name), "+")
-	var del_word := _delete_button_word()
+	var del_word: String = _delete_button_word() if del_word_override == null else str(del_word_override)
 	var del_key: String = {"Delete": "Del", "Operator": "C"}.get(del_word, "Ctrl+Z")
 	var del: String = "" if del_word == "" else "%s %s   " % [_pad_or_key(InputProfileManager.button_name_for_index(DELETE_BUTTON, device_name), del_key), del_word]
 	var ludi: String = _pad_or_key(InputProfileManager.button_name_for_index(JOY_BUTTON_X, device_name), "H")
