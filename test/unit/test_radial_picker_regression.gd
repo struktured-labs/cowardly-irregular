@@ -107,6 +107,24 @@ func test_selection_opens_on_the_page_containing_the_current_value() -> void:
 	p.free()
 
 
+func test_the_dpad_steps_through_every_ring_value() -> void:
+	# A D-pad event is almost always one axis, so aiming by angle only hit the
+	# 4 cardinal spokes. Stepping lets every value be reached (t377u).
+	var p := _picker(8)
+	p._draw()
+	var seen := {}
+	seen[p._selected] = true
+	for _i in range(7):
+		p._step_selection(1)
+		seen[p._selected] = true
+	assert_eq(seen.size(), 8, "seven +1 steps from the first slot must visit every spoke")
+	p._step_selection(1)
+	assert_eq(p._selected, 0, "stepping wraps around the ring")
+	p._step_selection(-1)
+	assert_eq(p._selected, 7, "a left/up step wraps backward")
+	p.free()
+
+
 func test_empty_options_do_not_crash() -> void:
 	var p: Control = PickerScript.new()
 	p.setup({"title": "Ability", "kind": "ability_id", "options": [], "selected": 0})
