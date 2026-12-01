@@ -826,7 +826,9 @@ func _build_footer(vp_size: Vector2) -> void:
 	## Each toggle is as wide as its own widest caption ("OFF") in the face: 200 held 304 px of PERMADEATH at 1.25x.
 	var tog_w: float = maxf(_grew(200), maxf(_text_width_in_tree("%s LUDICROUS: OFF" % ls_key, tog_px),
 		_text_width_in_tree("OPTIONS / [P] PERMADEATH: OFF", tog_px)) + 2.0 * _grew(8))
-	var tog_h := _grew(28)
+	var tog_pad := _grew(6)
+	var tog_line: float = UiFont.display().get_height(tog_px) if UiFont.display() else float(tog_px)
+	var tog_h := maxf(_grew(28), tog_line + 2.0 * tog_pad)
 	# One line at 1.0x, three at 2.0x: anchor the strip by its own height or it leaves the screen.
 	footer.autowrap_mode = TextServer.AUTOWRAP_WORD
 	add_child(footer)
@@ -838,7 +840,7 @@ func _build_footer(vp_size: Vector2) -> void:
 	var ls_btn := Control.new()
 	ls_btn.name = "LudicrousToggle"
 	ls_btn.size = Vector2(tog_w, tog_h)
-	ls_btn.position = Vector2(vp_size.x - (tog_w * 2.0 + 20.0), vp_size.y - _grew(32))
+	ls_btn.position = Vector2(vp_size.x - (tog_w * 2.0 + 20.0), vp_size.y - tog_h - 4.0)
 
 	var ls_bg := ColorRect.new()
 	ls_bg.size = ls_btn.size
@@ -849,7 +851,7 @@ func _build_footer(vp_size: Vector2) -> void:
 
 	_ludicrous_toggle_label = Label.new()
 	_ludicrous_toggle_label.text = "%s LUDICROUS: %s" % [ls_key, "ON" if _ludicrous_speed_enabled else "OFF"]
-	_ludicrous_toggle_label.position = Vector2(_grew(8), _grew(6))
+	_ludicrous_toggle_label.position = Vector2(_grew(8), tog_pad)
 	_ludicrous_toggle_label.add_theme_font_size_override("font_size", tog_px)
 	_ludicrous_toggle_label.add_theme_color_override(
 		"font_color",
@@ -866,7 +868,7 @@ func _build_footer(vp_size: Vector2) -> void:
 	var pd_btn := Control.new()
 	pd_btn.name = "PermadeathToggle"
 	pd_btn.size = Vector2(tog_w, tog_h)
-	pd_btn.position = Vector2(vp_size.x - (tog_w + 8.0), vp_size.y - _grew(32))
+	pd_btn.position = Vector2(vp_size.x - (tog_w + 8.0), vp_size.y - tog_h - 4.0)
 
 	var pd_bg := ColorRect.new()
 	pd_bg.size = pd_btn.size
@@ -877,7 +879,7 @@ func _build_footer(vp_size: Vector2) -> void:
 
 	_permadeath_toggle_label = Label.new()
 	_permadeath_toggle_label.text = "OPTIONS / [P] PERMADEATH: %s" % ("ON" if _staking_on() else "OFF")
-	_permadeath_toggle_label.position = Vector2(_grew(8), _grew(6))
+	_permadeath_toggle_label.position = Vector2(_grew(8), tog_pad)
 	_permadeath_toggle_label.add_theme_font_size_override("font_size", tog_px)
 	_permadeath_toggle_label.add_theme_color_override(
 		"font_color",
