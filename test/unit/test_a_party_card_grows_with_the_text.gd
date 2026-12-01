@@ -86,7 +86,13 @@ func test_at_100_percent_the_card_is_the_shipped_card_scaled_by_its_drawn_line()
 	var got: Array = _row_tops(card)
 	for i in want.size():
 		assert_almost_eq(float(got[i]), float(want[i]), 0.01, "%s sits at its fitted spot" % ROWS[i])
-	assert_almost_eq(card.position.y, 28.0 * k, 0.01, "under the shipped 28 px title row times the factor")
+	# When the party is tall enough to scroll, cards sit at y=0 inside the
+	# scroller, which itself starts at the 28 px title row * k.
+	var card_y: float = card.position.y
+	var host: Node = card.get_parent()
+	if host and host.get_parent() is ScrollContainer:
+		card_y += (host.get_parent() as ScrollContainer).position.y
+	assert_almost_eq(card_y, 28.0 * k, 0.01, "under the shipped 28 px title row times the factor")
 	var small: Control = (await _menu(0.8))._party_panels[0]
 	assert_gte(small.size.y, 100.0, "and 80% never shrinks the card under the shipped 100 px")
 

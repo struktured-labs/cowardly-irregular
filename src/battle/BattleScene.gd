@@ -2484,10 +2484,21 @@ func _reposition_battle_log_panel_now() -> void:
 	var enemy_bottom: float = enemy_panel.position.y + enemy_panel.size.y
 	if enemy_bottom <= 0.0:
 		return  # layout not settled yet
-	## A tall roster grows the enemy panel past the turn-order card's default top: push the card down, never under it.
+	## A tall roster grows the enemy panel past the turn-order card's default top: push the
+	## whole card down (top and bottom offsets together). offset_top alone is ignored when
+	## the PanelContainer shrinks to its content and stays bottom-aligned, which left a
+	## 198 px card at y=512 under a 515 px enemy panel.
 	var ctb: Control = _ui_manager._ctb_panel if _ui_manager and "_ctb_panel" in _ui_manager else null
 	if ctb and is_instance_valid(ctb):
-		ctb.offset_top = maxf(-BattleUIManager.CTB_REST_TOP, enemy_bottom + LOG_PANEL_GAP - get_viewport_rect().size.y)
+		var vp_h: float = get_viewport_rect().size.y
+		var card_h: float = maxf(ctb.size.y, ctb.get_combined_minimum_size().y)
+		if card_h <= 0.0:
+			card_h = BattleUIManager.CTB_REST_TOP - 10.0
+		var desired_top: float = maxf(vp_h - BattleUIManager.CTB_REST_TOP, enemy_bottom + LOG_PANEL_GAP)
+		# Give up the 10 px bottom margin rather than overlap the roster or run off-stage.
+		desired_top = minf(desired_top, vp_h - card_h)
+		ctb.offset_top = desired_top - vp_h
+		ctb.offset_bottom = desired_top + card_h - vp_h
 	var top: float = enemy_bottom + LOG_PANEL_GAP
 	var ctb_top_at_current_height: float = get_viewport_rect().size.y - BattleUIManager.CTB_REST_TOP
 	var hard_bottom_cap: float = ctb_top_at_current_height - LOG_PANEL_GAP

@@ -174,23 +174,22 @@ func _draw() -> void:
 	draw_rect(body_rect, Color(0.08, 0.07, 0.12, 0.6), true)
 	draw_rect(body_rect, Color(0.25, 0.2, 0.35, 0.4), false, 1.5)
 
-	_draw_shoulder(POS_L + dy, "l", true)
-	_draw_shoulder(POS_R + dy, "r", false)
+	_draw_shoulder(POS_L, "l", true)
+	_draw_shoulder(POS_R, "r", false)
 
-	_draw_dpad(POS_DPAD + dy)
-	_draw_label_for("dpad", POS_DPAD + dy)
+	_draw_dpad(POS_DPAD)
 
 	# The POSITIONS are physical; only the letters on them were Nintendo's. Index per FACE_GLYPHS.
-	_draw_face_button(POS_A + dy, _face_print(1, "E"), "a")
-	_draw_face_button(POS_B + dy, _face_print(0, "S"), "b")
-	_draw_face_button(POS_X + dy, _face_print(3, "N"), "x")
-	_draw_face_button(POS_Y + dy, _face_print(2, "W"), "y")
+	_draw_face_button(POS_A, _face_print(1, "E"), "a")
+	_draw_face_button(POS_B, _face_print(0, "S"), "b")
+	_draw_face_button(POS_X, _face_print(3, "N"), "x")
+	_draw_face_button(POS_Y, _face_print(2, "W"), "y")
 
-	_draw_small_button(POS_SELECT + dy, "select")
-	_draw_small_button(POS_START + dy, "start")
+	_draw_small_button(POS_SELECT, "select")
+	_draw_small_button(POS_START, "start")
 
-	_draw_small_button(POS_PLUS + dy, "plus", "+")
-	_draw_small_button(POS_MINUS + dy, "minus", "-")
+	_draw_small_button(POS_PLUS, "plus", "+")
+	_draw_small_button(POS_MINUS, "minus", "-")
 
 	var title_font = UiFont.display()
 	if title_font:
@@ -247,6 +246,7 @@ func _face_print(index: int, position_initial: String) -> String:
 
 
 func _draw_face_button(pos: Vector2, letter: String, button_id: String) -> void:
+	pos += Vector2(0, chrome_shift())
 	var has_label = _button_labels.has(button_id) and _button_labels[button_id] != ""
 	var color = BUTTON_HIGHLIGHT if has_label else BUTTON_COLOR
 	draw_circle(pos, BUTTON_RADIUS, color)
@@ -260,6 +260,7 @@ func _draw_face_button(pos: Vector2, letter: String, button_id: String) -> void:
 
 
 func _draw_shoulder(pos: Vector2, button_id: String, is_left: bool) -> void:
+	pos += Vector2(0, chrome_shift())
 	var has_label = _button_labels.has(button_id) and _button_labels[button_id] != ""
 	var color = BUTTON_HIGHLIGHT if has_label else BUTTON_COLOR
 	var rect = Rect2(pos - Vector2(25, 8), Vector2(50, 16))
@@ -275,14 +276,17 @@ func _draw_shoulder(pos: Vector2, button_id: String, is_left: bool) -> void:
 
 
 func _draw_dpad(center: Vector2) -> void:
+	center += Vector2(0, chrome_shift())
 	var s = DPAD_SIZE
 	draw_rect(Rect2(center - Vector2(s * 1.5, s * 0.5), Vector2(s * 3, s)), BUTTON_COLOR)
 	draw_rect(Rect2(center - Vector2(s * 0.5, s * 1.5), Vector2(s, s * 3)), BUTTON_COLOR)
 	draw_rect(Rect2(center - Vector2(s * 1.5, s * 0.5), Vector2(s * 3, s)), Color(0.3, 0.25, 0.4, 0.4), false, 1.0)
 	draw_rect(Rect2(center - Vector2(s * 0.5, s * 1.5), Vector2(s, s * 3)), Color(0.3, 0.25, 0.4, 0.4), false, 1.0)
 
+	_draw_label_for("dpad", center)
 
 func _draw_small_button(pos: Vector2, button_id: String, symbol: String = "") -> void:
+	pos += Vector2(0, chrome_shift())
 	var has_label = _button_labels.has(button_id) and _button_labels[button_id] != ""
 	var color = BUTTON_HIGHLIGHT if has_label else BUTTON_COLOR
 	draw_circle(pos, 6, color)
