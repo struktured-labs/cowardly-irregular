@@ -8923,6 +8923,18 @@
       "duration_seconds": 0.137,
       "prompt_influence": 0.0
     },
+    "big_key_obtain": {
+      "file": "assets/audio/sfx/big_key_obtain.ogg",
+      "prompt": "Finding the Big Key (DungeonMechanics._on_pickup_entered, resource big_key). AUTHORED because that site played pickup_small, the 0.14 s tick of a small key, for the cave's one kept key: three rising iron pings (1480/1760/2217 Hz, inharmonic partials) over a 330 Hz bell for its weight. Four times a small key's length, half a chest's. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 0.8,
+      "source": "tools/gen_great_door_cues.py big_key_obtain"
+    },
+    "great_door_open": {
+      "file": "assets/audio/sfx/great_door_open.ogg",
+      "prompt": "The great door opening to the Big Key (DungeonMechanics.try_open, resource big_key). AUTHORED because that site played door_open, a wooden dungeon door: the lock clunks, the bolt draws on a ratchet, the leaves groan apart (62->46 Hz) over stone rumbling in its track, and they meet the wall in a boom at 1.38 s. numpy synthesis, deterministic per seed; not heard by struktured yet.",
+      "duration_seconds": 1.7,
+      "source": "tools/gen_great_door_cues.py great_door_open"
+    },
     "freight_lift": {
       "file": "assets/audio/sfx/freight_lift.ogg",
       "source": "sox_synth",
