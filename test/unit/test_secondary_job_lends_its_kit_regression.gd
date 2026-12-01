@@ -47,8 +47,11 @@ func test_no_secondary_job_changes_nothing() -> void:
 
 
 func test_battle_menu_and_editor_enumerate_from_the_one_list() -> void:
+	var combatant := FileAccess.get_file_as_string("res://src/battle/Combatant.gd")
+	assert_true(combatant.contains("func get_ability_folders"), "folders are built on the combatant")
+	assert_true(combatant.contains("get_known_abilities()"), "default folders still partition get_known_abilities")
 	var menu := FileAccess.get_file_as_string("res://src/battle/BattleCommandMenu.gd")
-	assert_true(menu.contains("combatant.get_known_abilities()"), "the command menu must build Ability from get_known_abilities")
+	assert_true(menu.contains("get_ability_folders"), "the command menu must build Ability from job folders")
 	assert_false(menu.contains('var job_abilities = combatant.job.get("abilities", [])'),
 		"and must not re-derive the list from the primary kit alone (that was 'secondary does nothing')")
 	var editor := FileAccess.get_file_as_string("res://src/ui/autobattle/AutobattleGridEditor.gd")
