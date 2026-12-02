@@ -220,6 +220,12 @@ const PHASE6 := [
 	"res://data/cutscenes/world6_vertex_npcs.json",
 ]
 
+## Phase 1d: the two event chats #425 added, every non-Fighter line; their Fighter lines wait on Harry (sfx 2026-12-02).
+const PHASE1D := [
+	"res://data/cutscenes/event_chat_cave_stair_trope.json",
+	"res://data/cutscenes/event_chat_first_dungeon_loot.json",
+]
+
 ## Phase 1b: 11 World 1 event chats (83 hero lines). Fighter Harry approved 2026-11-30.
 const PHASE1B := [
 	"res://data/cutscenes/event_chat_dragon_cave.json",
@@ -459,6 +465,12 @@ func test_phase6_non_fighter_lines_have_clips() -> void:
 	var r := _non_fighter_gaps(PHASE6)
 	assert_gt(r[0], 65, "CONTROL: Phase 6's party lines were read (%d)" % r[0])
 	assert_eq(r[1].size(), 0, "every non-Fighter Phase 6 hero line needs a clip (missing: %s)" % ", ".join(r[1]))
+
+
+func test_phase1d_non_fighter_lines_have_clips() -> void:
+	var r := _non_fighter_gaps(PHASE1D)
+	assert_gt(r[0], 4, "CONTROL: Phase 1d's party lines were read (%d)" % r[0])
+	assert_eq(r[1].size(), 0, "every non-Fighter Phase 1d hero line needs a clip (missing: %s)" % ", ".join(r[1]))
 
 
 func test_fighter_phase1b_lines_have_clips() -> void:

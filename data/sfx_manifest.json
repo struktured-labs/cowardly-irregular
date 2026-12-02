@@ -35284,6 +35284,76 @@
       "seed": 42,
       "whisper_heard": "That's the kindest thing anyone has ever said about Autobattle.",
       "gain_db": 0.8
+    },
+    "hero_line_rogue_0216": {
+      "description": "Rogue voiced dialogue (event_chat_cave_stair_trope)",
+      "file": "assets/audio/sfx/hero_line_rogue_0216.ogg",
+      "speaker": "Rogue",
+      "line": "We went down a floor to get past a staircase.",
+      "spoken": "We went down a floor to get past a staircase.",
+      "source_sha": "48e7094d476cda1e",
+      "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
+      "voice_gender": "ambiguous",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
+      "seed": 42,
+      "whisper_heard": "We went down a floor to get past a staircase.",
+      "gain_db": 1.3
+    },
+    "hero_line_rogue_0217": {
+      "description": "Rogue voiced dialogue (event_chat_cave_stair_trope)",
+      "file": "assets/audio/sfx/hero_line_rogue_0217.ogg",
+      "speaker": "Rogue",
+      "line": "It was the hallway. One corridor, one stair, and somebody decided that was a puzzle.",
+      "spoken": "It was the hallway. One corridor, one stair, and somebody decided that was a puzzle.",
+      "source_sha": "a78b682020793dca",
+      "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
+      "voice_gender": "ambiguous",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
+      "seed": 42,
+      "whisper_heard": "It was the hallway. One corridor, one stair, and somebody decided that was a puzzle.",
+      "gain_db": 0.0
+    },
+    "hero_line_rogue_0218": {
+      "description": "Rogue voiced dialogue (event_chat_cave_stair_trope)",
+      "file": "assets/audio/sfx/hero_line_rogue_0218.ogg",
+      "speaker": "Rogue",
+      "line": "We walked into it and came back. Do not tell the door.",
+      "spoken": "We walked into it and came back. Do not tell the door.",
+      "source_sha": "fd8572bf24e5423e",
+      "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
+      "voice_gender": "ambiguous",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
+      "seed": 42,
+      "whisper_heard": "We walked into it and came back. Do not tell the door.",
+      "gain_db": 1.2
+    },
+    "hero_line_rogue_0219": {
+      "description": "Rogue voiced dialogue (event_chat_first_dungeon_loot)",
+      "file": "assets/audio/sfx/hero_line_rogue_0219.ogg",
+      "speaker": "Rogue",
+      "line": "The first chest. And it is already better than the shop.",
+      "spoken": "The first chest. And it is already better than the shop.",
+      "source_sha": "8d19138954122de5",
+      "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
+      "voice_gender": "ambiguous",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
+      "seed": 42,
+      "whisper_heard": "the first chest, and it is already better than the shop.",
+      "gain_db": 0.4
+    },
+    "hero_line_rogue_0220": {
+      "description": "Rogue voiced dialogue (event_chat_first_dungeon_loot)",
+      "file": "assets/audio/sfx/hero_line_rogue_0220.ogg",
+      "speaker": "Rogue",
+      "line": "That is not a surprise. That is a policy.",
+      "spoken": "That is not a surprise. That is a policy.",
+      "source_sha": "27b313413b7d5bea",
+      "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
+      "voice_gender": "ambiguous",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
+      "seed": 42,
+      "whisper_heard": "That is not a surprise. That is a policy.",
+      "gain_db": -1.7
     }
   }
 }
