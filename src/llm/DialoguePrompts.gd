@@ -1788,6 +1788,34 @@ static func spoken_line(line: String) -> String:
 	return s
 
 
+## The listed id a model's answer names, or "" — case, quotes and an echoed ": description" do not hide it; nothing outside the list passes.
+static func canonical_intent_id(answer: String, available_intents: Array) -> String:
+	var candidates: Array[String] = [_intent_key(answer)]
+	var colon: int = answer.find(":")
+	if colon > 0:
+		candidates.append(_intent_key(answer.left(colon)))
+	for key in candidates:
+		if key.is_empty():
+			continue
+		for a in available_intents:
+			if _intent_key(str(a)) == key:
+				return str(a)
+	return ""
+
+
+## Lower-case, outer punctuation off, spaces and hyphens as underscores: "`Ember-Judge`." and "ember_judge" are one key.
+static func _intent_key(s: String) -> String:
+	var k: String = s.strip_edges().to_lower()
+	while not k.is_empty() and k.left(1) in INTENT_ID_TRIM:
+		k = k.substr(1)
+	while not k.is_empty() and k.right(1) in INTENT_ID_TRIM:
+		k = k.left(k.length() - 1)
+	return k.strip_edges().replace(" ", "_").replace("-", "_")
+
+
+const INTENT_ID_TRIM := ["\"", "'", "`", ".", ",", "!", "*", "-", " ", "[", "]", "(", ")", "<", ">"]
+
+
 static func validate_boss_intent(raw: Variant, available_intents: Array) -> Dictionary:
 	if not (raw is Dictionary):
 		return FALLBACK_BOSS_INTENT.duplicate()
@@ -1802,12 +1830,8 @@ static func validate_boss_intent(raw: Variant, available_intents: Array) -> Dict
 
 	# Gate: intent_id MUST be in the boss's pre-filtered intent list.
 	# This is the stakes guardrail — the LLM never invents an intent.
-	var allowed: bool = false
-	for a in available_intents:
-		if str(a) == intent_id:
-			allowed = true
-			break
-	if not allowed:
+	intent_id = canonical_intent_id(intent_id, available_intents)
+	if intent_id.is_empty():
 		return FALLBACK_BOSS_INTENT.duplicate()
 
 	var reason: String = ""
