@@ -25827,13 +25827,13 @@
       "speaker": "Rogue",
       "line": "You would.",
       "spoken": "You would.",
-      "source_sha": "62ae22cd2ddb8034",
+      "source_sha": "216ec5f3b54dfe23",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
-      "seed": 7,
+      "seed": 21,
       "whisper_heard": "You would.",
-      "gain_db": 6.2
+      "gain_db": -2.8
     },
     "hero_line_mage_0062": {
       "description": "Mage voiced dialogue (world1_chapter7)",
@@ -28179,13 +28179,13 @@
       "speaker": "Cleric",
       "line": "She didn't get to finish.",
       "spoken": "She didn't get to finish.",
-      "source_sha": "574dde3a1dd516c8",
+      "source_sha": "4e5802cf3b35891a",
       "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
-      "seed": 42,
+      "seed": 99,
       "whisper_heard": "She didn't get to finish.",
-      "gain_db": 6.4
+      "gain_db": 2.7
     },
     "hero_line_mage_0108": {
       "description": "Mage voiced dialogue (world2_chapter11)",
