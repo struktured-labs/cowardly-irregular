@@ -15,6 +15,21 @@
       "generated_at": "2026-03-21",
       "pinned": true
     },
+    "theme_snary": {
+    "file": "assets/audio/music/theme_snary.ogg",
+    "tier": "T1",
+    "provider": "suno",
+    "title": "Prince Snary's Little Scheme",
+    "prompt": "Theme of Prince Snary, a knee-high stitched dragon-goblin sidekick who brags like a prince and plots like a villain. Minor-key mid-tempo strut. Pompous SNES brass fanfare flourishes get undercut by chromatic tiptoeing pizzicato, harpsichord or celesta, and a sneaking bass line. Scheming, conniving, still pompous and comic, never horror, never ambient, bouncy and engaging. About two to three minutes, full intensity at the end, no outro. Instrumental only, no vocals, loops cleanly.",
+    "style": "SNES-era JRPG character theme, 16-bit SPC700 sampled soundfont, 108 BPM, sly minor key, chromatic sneaking lines, pompous brass stabs and orchestral hits undercut by tiptoeing pizzicato and harpsichord, sampled strings, celesta, timpani, conniving and self-important, Chrono Trigger / FF6 / Secret of Mana schemer, instrumental, loopable",
+    "model": "suno-v6",
+    "duration": 157.9,
+    "loop": true,
+    "generated_at": "2026-12-02",
+    "suno_take": "cowir-theme_snary-8ec2210f.mp3",
+    "note": "Prince Snary character theme, redone 2026-12-02 after Carmelo (t52u): more conniving, still pompous, SNES JRPG instrumentation. Replaces the 2026-12-01 comic-march take (095c59a8, kept only as /workspace/cowir_themes/snary_theme_v1.mp3). Registered unwired: cowir-story wires the cue on lane/story-snary-theme.",
+    "supersedes": "2026-12-01 take cowir-theme_snary-095c59a8.mp3 (comic march)"
+  },
     "village_medieval": {
       "file": "assets/audio/music/village_medieval.ogg",
       "tier": "T1",
