@@ -148,6 +148,8 @@ func test_every_shipped_entry_names_a_real_prop_world_and_file() -> void:
 			kinds.append(str(k).to_lower())
 	for t in VillageShop.ShopType.values():
 		kinds.append("shop_stall_" + VillageShop.stall_key_for(t))
+	## A fourth reader (2026-12-01): SavePoint names the kind it reads, so a key nothing reads still reds.
+	kinds.append_array(SavePoint.ART_KINDS)
 	## A third reader (2026-11-12): CutsceneDirector's `show_prop` step draws a prop_art strip over a panel scene.
 	var scene_props := _props_shown_by_cutscenes()
 	for key in sec:
@@ -233,3 +235,24 @@ func test_a_village_drawing_outranks_its_worlds() -> void:
 	assert_gt(trees.size(), 0, "CONTROL: Frosthold places a tree")
 	for t in trees:
 		assert_eq(_tex_size(t), _plant_size(), "%s did not take Frosthold's drawing" % t.name)
+
+
+## Art sweep 2026-12-01: the save crystal takes its drawn strip and animates by frame; with no entry the painted diamond stays.
+func test_a_save_crystal_takes_its_drawing_and_keeps_the_painted_one_otherwise() -> void:
+	VillageProp.prop_art_override = {"save_crystal": {"path": PLANT, "tier": "T1", "frames": 6, "fps": 6}}
+	var drawn := SavePoint.new()
+	add_child_autofree(drawn)
+	var s: Sprite2D = drawn.get_node("Sprite")
+	assert_eq(s.texture.resource_path, PLANT, "a manifest save_crystal entry must be the crystal's texture")
+	assert_eq(s.hframes, 6, "the strip's frames must be its cells")
+	drawn._process(0.5)
+	assert_eq(s.frame, 3, "half a second at 6 fps must show cell 3")
+	assert_eq(s.modulate, Color.WHITE, "drawn art carries its own shimmer and must not be tinted by the painted pulse")
+	VillageProp.prop_art_override = {}
+	var painted := SavePoint.new()
+	add_child_autofree(painted)
+	var p: Sprite2D = painted.get_node("Sprite")
+	assert_eq(p.hframes, 1, "CONTROL: with no entry the painted diamond is one cell")
+	assert_true(p.texture is ImageTexture, "CONTROL: with no entry the diamond is painted in code")
+	painted._process(0.5)
+	assert_ne(p.modulate, Color.WHITE, "CONTROL: the painted diamond still pulses")
