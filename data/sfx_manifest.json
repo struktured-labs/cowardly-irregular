@@ -26723,13 +26723,13 @@
       "speaker": "Bard",
       "line": "I have a lot of questions about the bread maker.",
       "spoken": "I have a lot of questions about the bread maker.",
-      "source_sha": "b225a1885a2e7050",
+      "source_sha": "149ef97bb31c1205",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "I have a lot of questions about the Brain Maker.",
-      "gain_db": 1.2
+      "seed": 10,
+      "whisper_heard": "I have a lot of questions about the bread maker.",
+      "gain_db": 0.1
     },
     "hero_line_cleric_0041": {
       "description": "Cleric voiced dialogue (world2_chapter3)",
@@ -26779,13 +26779,13 @@
       "speaker": "Mage",
       "line": "My first question asks me to identify the underlying economic conditions that led to the decline of the merchant class in the transitional period between feudal and proto-capitalist systems.",
       "spoken": "My first question asks me to identify the underlying economic conditions that led to the decline of the merchant class in the transitional period between feudal and proto-capitalist systems.",
-      "source_sha": "901a11e3990d6f9f",
+      "source_sha": "67b56f3899fb6c94",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "My first question asked me to identify the underlying economic conditions that led to the decline of the merchant class in the transitional period between feudal and proto-capitalist systems.",
-      "gain_db": 2.5
+      "seed": 7,
+      "whisper_heard": "My first question asks me to identify the underlying economic conditions that led to the decline of the merchant class in the transitional period between feudal and proto-capitalist systems.",
+      "gain_db": 1.2
     },
     "hero_line_mage_0083": {
       "description": "Mage voiced dialogue (world2_chapter4)",
@@ -26989,13 +26989,13 @@
       "speaker": "Mage",
       "line": "The ceramic rooster is mobile. The bowls have formed up. And the gnome—",
       "spoken": "The ceramic rooster is mobile. The bowls have formed up. And the gnome—",
-      "source_sha": "60e903fd0255e034",
+      "source_sha": "cf1780b099a284ea",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "The ceramic rooster is mobile, the bowls are formed up, and the gnome...",
-      "gain_db": 0.5
+      "seed": 10,
+      "whisper_heard": "The ceramic rooster is mobile, the bowls have formed up, and the gnome!",
+      "gain_db": -2.3
     },
     "hero_line_rogue_0073": {
       "description": "Rogue voiced dialogue (world2_chapter4_garage)",
@@ -28627,13 +28627,13 @@
       "speaker": "Bard",
       "line": "I filed an appeal. In ballad form. We'll know by Thursday.",
       "spoken": "I filed an appeal. In ballad form. We'll know by Thursday.",
-      "source_sha": "9d950c242e7f9b6c",
+      "source_sha": "94645d841d49337d",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "I filed an appeal. In valid form. We'll know by Thursday.",
-      "gain_db": 2.1
+      "seed": 10,
+      "whisper_heard": "I filed an appeal in ballad form. We'll know by Thursday.",
+      "gain_db": 0.1
     },
     "hero_line_rogue_0104": {
       "description": "Rogue voiced dialogue (world2_pc_maintenance)",
@@ -30643,13 +30643,13 @@
       "speaker": "Rogue",
       "line": "Half this street is crates nobody ever came back for.",
       "spoken": "Half this street is crates nobody ever came back for.",
-      "source_sha": "85dd25531f4c0610",
+      "source_sha": "1d02007811eab473",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
-      "seed": 42,
-      "whisper_heard": "Half the street is crates nobody ever came back for.",
-      "gain_db": 1.1
+      "seed": 10,
+      "whisper_heard": "Half this street is crates nobody ever came back for.",
+      "gain_db": 1.6
     },
     "hero_line_mage_0170": {
       "description": "Mage voiced dialogue (world3_requisition_intro)",
@@ -31035,13 +31035,13 @@
       "speaker": "Mage",
       "line": "The formulae have become protocols. Not alchemy — industrial chemistry. Everything documented, everything filed.",
       "spoken": "The formulae have become protocols. Not alchemy — industrial chemistry. Everything documented, everything filed.",
-      "source_sha": "ecdc3ce53621c0ed",
+      "source_sha": "fc5f296b289a72c3",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "The formulae had become protocols, not alchemy, industrial chemistry. Everything documented, everything filed.",
-      "gain_db": 0.3
+      "seed": 10,
+      "whisper_heard": "The formulae have become protocols, not alchemy. Industrial chemistry, everything documented, everything filed.",
+      "gain_db": 0.5
     },
     "hero_line_rogue_0143": {
       "description": "Rogue voiced dialogue (world3_transition)",
