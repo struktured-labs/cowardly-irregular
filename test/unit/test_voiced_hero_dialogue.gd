@@ -55,6 +55,18 @@ const PHASE1C := [
 	"res://data/cutscenes/world1_spotlight_bard_ch7.json",
 ]
 
+## Phase 2a: World 2's opening scenes, every non-Fighter line; their 14 Fighter lines wait on Harry (sfx 2026-12-02).
+const PHASE2A := [
+	"res://data/cutscenes/world2_chapter1.json",
+	"res://data/cutscenes/world2_chapter2.json",
+	"res://data/cutscenes/world2_chapter3.json",
+	"res://data/cutscenes/world2_chapter4.json",
+	"res://data/cutscenes/world2_chapter4_garage.json",
+	"res://data/cutscenes/world2_chapter5.json",
+	"res://data/cutscenes/world2_tempo_intro.json",
+	"res://data/cutscenes/world2_transition.json",
+]
+
 ## Phase 1b: 11 World 1 event chats (83 hero lines). Fighter Harry approved 2026-11-30.
 const PHASE1B := [
 	"res://data/cutscenes/event_chat_dragon_cave.json",
@@ -231,10 +243,11 @@ func test_phase1b_non_fighter_lines_have_clips() -> void:
 	assert_eq(missing.size(), 0, "every non-Fighter Phase 1b hero line needs a clip (missing: %s)" % ", ".join(missing))
 
 
-func test_phase1c_non_fighter_lines_have_clips() -> void:
+## [lines seen, missing] for every non-Fighter, non-"..." party line in the given scenes.
+func _non_fighter_gaps(paths: Array) -> Array:
 	var missing: PackedStringArray = []
 	var seen := 0
-	for path in PHASE1C:
+	for path in paths:
 		for entry in _lines_in(path):
 			var speaker := str(entry["speaker"])
 			if not SoundManager.is_party_speaker(speaker) or SoundManager.party_job_id(speaker) == "fighter":
@@ -244,8 +257,19 @@ func test_phase1c_non_fighter_lines_have_clips() -> void:
 			seen += 1
 			if SoundManager.voiced_line_clip(speaker, str(entry["text"])) == "":
 				missing.append("%s: %s" % [speaker, entry["text"]])
-	assert_gt(seen, 50, "CONTROL: Phase 1c's party lines were read (%d)" % seen)
-	assert_eq(missing.size(), 0, "every non-Fighter Phase 1c hero line needs a clip (missing: %s)" % ", ".join(missing))
+	return [seen, missing]
+
+
+func test_phase1c_non_fighter_lines_have_clips() -> void:
+	var r := _non_fighter_gaps(PHASE1C)
+	assert_gt(r[0], 50, "CONTROL: Phase 1c's party lines were read (%d)" % r[0])
+	assert_eq(r[1].size(), 0, "every non-Fighter Phase 1c hero line needs a clip (missing: %s)" % ", ".join(r[1]))
+
+
+func test_phase2a_non_fighter_lines_have_clips() -> void:
+	var r := _non_fighter_gaps(PHASE2A)
+	assert_gt(r[0], 60, "CONTROL: Phase 2a's party lines were read (%d)" % r[0])
+	assert_eq(r[1].size(), 0, "every non-Fighter Phase 2a hero line needs a clip (missing: %s)" % ", ".join(r[1]))
 
 
 func test_fighter_phase1b_lines_have_clips() -> void:
