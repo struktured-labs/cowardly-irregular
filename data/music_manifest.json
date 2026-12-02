@@ -2806,15 +2806,16 @@
       "file": "assets/audio/music/theme_snary.ogg",
       "tier": "T1",
       "provider": "suno",
-      "title": "Prince Snary Theme",
-      "prompt": "Full-length extended arrangement of about three minutes. Theme of a knee-high stitched dragon-goblin, Prince Snary, Last Ember of the Sky Lords, who hides behind the hero and takes credit for every win. Section A: grand brass fanfare puffs itself up, a bassoon deflates it. Section B: strutting march melody with proud ornaments over tiptoeing pizzicato strings. Section C: warm sincere woodwind and strings phrase, loyal underneath, faint minor shadow of future betrayal. Section D: key change, bigger pompous march reprise, full intensity at the very end, no outro. Comic, bouncy, never passive. Instrumental only, no vocals.",
-      "style": "mock-heroic comic march, 108 BPM, wobbly major with a minor-key twist, pompous piccolo trumpet and french horn fanfare slightly too small for its grandeur, tuba oom-pah, snare roll, bouncy pizzicato strings tiptoeing, glockenspiel, bassoon, quirky Mother 3 / Paper Mario / Breath of Fire goblin-prince character theme, instrumental, loopable",
+      "title": "Prince Snary's Little Scheme",
+      "prompt": "Theme of Prince Snary, a knee-high stitched dragon-goblin sidekick who brags like a prince and plots like a villain. Minor-key mid-tempo strut. Pompous SNES brass fanfare flourishes get undercut by chromatic tiptoeing pizzicato, harpsichord or celesta, and a sneaking bass line. Scheming, conniving, still pompous and comic, never horror, never ambient, bouncy and engaging. About two to three minutes, full intensity at the end, no outro. Instrumental only, no vocals, loops cleanly.",
+      "style": "SNES-era JRPG character theme, 16-bit SPC700 sampled soundfont, 108 BPM, sly minor key, chromatic sneaking lines, pompous brass stabs and orchestral hits undercut by tiptoeing pizzicato and harpsichord, sampled strings, celesta, timpani, conniving and self-important, Chrono Trigger / FF6 / Secret of Mana schemer, instrumental, loopable",
       "model": "suno-v6",
-      "duration": 172.5,
+      "duration": 157.9,
       "loop": true,
-      "generated_at": "2026-12-01",
-      "suno_take": "cowir-theme_snary-095c59a8.mp3",
-      "note": "Prince Snary (party companion) character theme. Registered unwired: cowir-story wires the cue on lane/story-snary-theme. Folded loop (crossfade_loop --body-end 176.472) from the 187.9 s take."
+      "generated_at": "2026-12-02",
+      "suno_take": "cowir-theme_snary-8ec2210f.mp3",
+      "note": "Prince Snary character theme, redone 2026-12-02 after Carmelo (t52u): more conniving, still pompous, SNES JRPG instrumentation. Replaces the 2026-12-01 comic-march take (095c59a8, kept only as /workspace/cowir_themes/snary_theme_v1.mp3). Registered unwired: cowir-story wires the cue on lane/story-snary-theme.",
+      "supersedes": "2026-12-01 take cowir-theme_snary-095c59a8.mp3 (comic march)"
     }
   },
   "tier_priority": [
