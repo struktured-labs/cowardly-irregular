@@ -488,7 +488,7 @@ func _input(event: InputEvent) -> void:
 
 	# MenuNav, not a raw read: ui_up/ui_down bind the left stick's Y axis (and left/right its X),
 	# and an axis carries no echo flag — so one push used to step the cursor five times.
-	var nav := MenuNav.step(event)
+	var nav := MenuNav.step(event, true)
 	if nav == "ui_up" or nav == "ui_down":
 		_nav_step(-1 if nav == "ui_up" else 1)
 		get_viewport().set_input_as_handled()

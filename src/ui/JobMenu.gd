@@ -896,7 +896,7 @@ func _handle_slot_input(event: InputEvent) -> void:
 	"""Handle input in slot selection mode"""
 	# MenuNav, not a raw read: ui_up/ui_down bind the left stick's Y axis and an axis carries no
 	# echo flag — so one push used to step the cursor five rows.
-	var nav := MenuNav.step(event)
+	var nav := MenuNav.step(event, true)
 	if nav == "ui_up" or nav == "ui_down":
 		_nav_step_slot(-1 if nav == "ui_up" else 1)
 		get_viewport().set_input_as_handled()
@@ -950,7 +950,7 @@ func _handle_job_input(event: InputEvent) -> void:
 	"""Handle input in job selection mode"""
 	var jobs = _get_available_jobs()
 
-	var nav := MenuNav.step(event)
+	var nav := MenuNav.step(event, true)
 	# page_delta CONSUMES the trigger axis, so it is read ONCE here beside nav, never in a branch.
 	var page := MenuPaging.page_delta(event)
 	if nav == "ui_up" or nav == "ui_down":
