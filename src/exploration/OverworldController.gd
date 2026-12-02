@@ -221,78 +221,29 @@ func _dlog(msg: String) -> void:
 
 
 func _on_interaction_requested() -> void:
-	# Check for nearby interactables
 	# Tick 232: surface wiring bug. Pre-fix the @export var player being unassigned (forgotten in a new village scene, broken signal binding) silently dropped every interaction — player tapped Z, nothing happened, no diagnostic.
 	if not player:
 		push_warning("[OverworldController] _on_interaction_requested: player ref is null — @export var player likely unwired in the scene setup")
 		return
 
-	## ⛔ A CLICK CARRIES A TARGET; THE PROBE BELOW EXISTS FOR THE CASE THAT DOES NOT. The click path
+	## ⛔ A CLICK CARRIES A TARGET; press_target below exists for the case that does not. The click path
 	## chose a node and verified the player was close enough to it, then emitted a parameterless
 	## signal — so this function re-picked the NEAREST to the player and clicking the farther of two
 	## interactables talked to the nearer one. Consumed ONCE, and cleared even when it is unusable,
 	## so a stale click can never be honoured by a later key press.
+	## in_reach is the one press rule: adjacent (half a tile of the body's edge) and facing.
 	var clicked: Node = player.pending_click_target
 	player.pending_click_target = null
-	if clicked != null and is_instance_valid(clicked) and clicked is Node2D and clicked.has_method("interact"):
+	if clicked != null and is_instance_valid(clicked) and clicked is Node2D and clicked.has_method("interact") and InteractGeometry.in_reach(player, clicked):
 		_dlog("[INTERACT] Found: %s (clicked target)" % clicked.name)
 		clicked.interact(player)
 		return
 
 	_dlog("[INTERACT] At pos: %s" % player.global_position)
-
-	# Get nearby Area2D nodes and try to interact
-	var space = player.get_world_2d().direct_space_state
-	var query = PhysicsPointQueryParameters2D.new()
-
-	# 80px suits the Mode 7 overworld's perspective; flat villages/interiors read the same probe as a 3-4 tile grabber arm ("opened a chest from 3-4 squares away" — struktured 2026-07-11).
-	var reach: float = InteractGeometry.PROBE_REACH_MODE7 if Mode7Overlay.is_active else InteractGeometry.PROBE_REACH_FLAT
-	var check_offset = Vector2.ZERO
-	match player.current_direction:
-		OverworldPlayerScript.Direction.DOWN:
-			check_offset = Vector2(0, reach)
-		OverworldPlayerScript.Direction.UP:
-			check_offset = Vector2(0, -reach)
-		OverworldPlayerScript.Direction.LEFT:
-			check_offset = Vector2(-reach, 0)
-		OverworldPlayerScript.Direction.RIGHT:
-			check_offset = Vector2(reach, 0)
-
-	query.position = player.global_position + check_offset
-	query.collide_with_areas = true
-	query.collide_with_bodies = false
-	query.collision_mask = 4  # Layer 4 = interactables (NPCs, transitions, etc.)
-
-	var results = space.intersect_point(query)
-	# 2026-07-13: was first-hit-wins — but overworld portals with overlapping AABBs (Castle Harmonia + Cave Entrance 2 tiles apart, dragon caves next to their villages) let the earlier sibling steal every ui_accept. Pick the NEAREST interactable to the player, not the first iteration hit.
-	var nearest = _pick_nearest_interactable(results, player.global_position)
+	var nearest: Node2D = InteractGeometry.press_target(player)
 	if nearest:
-		_dlog("[INTERACT] Found: %s (physics, nearest)" % nearest.name)
+		_dlog("[INTERACT] Found: %s (press_target)" % nearest.name)
 		nearest.interact(player)
-		return
-
-	# Also check at player's position (for when standing on/in interactable) — same nearest-hit selection.
-	query.position = player.global_position
-	results = space.intersect_point(query)
-	nearest = _pick_nearest_interactable(results, player.global_position)
-	if nearest:
-		_dlog("[INTERACT] Found: %s (standing, nearest)" % nearest.name)
-		nearest.interact(player)
-		return
-
-	# Fallback: interactables group, NEAREST-wins (was first-in-iteration-order) and clamped to the probe reach so the omnidirectional fallback can never out-reach the facing-biased probe (ultracode audit 2026-07-18).
-	var interactables = player.get_tree().get_nodes_in_group("interactables")
-	var best_fallback: Node = null
-	var best_fd: float = InteractGeometry.GROUP_FALLBACK_RADIUS
-	for interactable in interactables:
-		if interactable.has_method("interact") and interactable is Node2D:
-			var dist = player.global_position.distance_to(InteractGeometry.anchor(interactable))
-			if dist <= best_fd:
-				best_fd = dist
-				best_fallback = interactable
-	if best_fallback:
-		_dlog("[INTERACT] Found: %s (fallback nearest, dist: %.0f)" % [best_fallback.name, best_fd])
-		best_fallback.interact(player)
 		return
 
 	_dlog("[INTERACT] Nothing found")

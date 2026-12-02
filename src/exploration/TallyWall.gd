@@ -83,9 +83,11 @@ func _setup_collision() -> void:
 	monitoring = true
 	var col := CollisionShape2D.new()
 	var shape := CircleShape2D.new()
-	shape.radius = 96.0
+	# Was 96px with Mode 7 Y-stretch in a FLAT dungeon — a 3-tile grabber that
+	# swallowed the floor-5 treasure press (struktured 2026-12-01).
+	shape.radius = InteractGeometry.SIGNPOST_RADIUS_MODE7 if InteractGeometry.is_mode7() else InteractGeometry.SIGNPOST_RADIUS_FLAT
 	col.shape = shape
-	col.scale = Vector2(1.0, InteractGeometry.MODE7_Y_STRETCH)  # Mode 7 Y-stretch, matches other interactables
+	col.scale = Vector2(1.0, InteractGeometry.MODE7_Y_STRETCH) if InteractGeometry.is_mode7() else Vector2.ONE
 	add_child(col)
 
 

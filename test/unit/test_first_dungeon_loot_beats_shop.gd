@@ -102,7 +102,7 @@ func test_complaint_cells_are_standable_floor() -> void:
 		[2, Vector2i(19, 4)],
 		[3, Vector2i(18, 5)],
 		[4, Vector2i(12, 1)],
-		[5, Vector2i(14, 8)],
+		[5, Vector2i(16, 10)],
 		[7, Vector2i(14, 8)],
 	]
 	for row in checks:

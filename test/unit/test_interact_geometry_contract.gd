@@ -6,9 +6,14 @@ extends GutTest
 
 
 func test_pinned_values() -> void:
-	assert_eq(InteractGeometry.PROBE_REACH_FLAT, 40.0, "probe reach mirrors reachability framework INTERACT_REACH")
-	assert_eq(InteractGeometry.PROBE_REACH_MODE7, 80.0, "ruling 2026-07-11")
-	assert_eq(InteractGeometry.GROUP_FALLBACK_RADIUS, 40.0, "fallback may never out-reach the facing-biased probe")
+	assert_eq(InteractGeometry.INTERACT_EDGE_REACH, 16.0, "half a tile from the body's edge — one shared press reach")
+	assert_eq(InteractGeometry.BODY_HALF, 16.0)
+	assert_eq(InteractGeometry.PLAYER_VISUAL_FEET_OFFSET, Vector2(0, 16))
+	assert_eq(InteractGeometry.PLAYER_COLLISION_RADIUS, 6.0)
+	assert_eq(InteractGeometry.PLAYER_COLLISION_OFFSET, Vector2(0, 8))
+	assert_eq(InteractGeometry.PROBE_REACH_FLAT, 40.0, "historical probe; press dispatch uses INTERACT_EDGE_REACH")
+	assert_eq(InteractGeometry.PROBE_REACH_MODE7, 80.0, "historical probe; press dispatch uses INTERACT_EDGE_REACH")
+	assert_eq(InteractGeometry.GROUP_FALLBACK_RADIUS, 40.0, "historical fallback; press dispatch uses in_reach")
 	assert_eq(InteractGeometry.NPC_TALK_RADIUS, 44.0, "cardinal-adjacent in, diagonal out — the Chrono Trigger rule")
 	assert_eq(InteractGeometry.NPC_TALK_RADIUS_MODE7, 128.0)
 	assert_eq(InteractGeometry.CHEST_GRAB_RADIUS_FLAT, 40.0, "SETTLED ruling 2026-07-11 — do not re-litigate")
