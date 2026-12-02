@@ -1159,13 +1159,21 @@ if [ -z "${WEB_AUDIO_KBPS:-}" ]; then
         echo "[pub] BLOCKED: could not read WEB_AUDIO_KBPS's default from tools/deploy_web.sh -- refusing to guess a tier." >&2
         exit 4; }
 fi
-export WEB_AUDIO_KBPS
-echo "[pub] prebuild: ${WEB_AUDIO_KBPS}k audio tier"
-if ! ./tools/make_web_audio.sh "$WEB_AUDIO_KBPS" > tmp/publish_all_audio.log 2>&1; then
+# The sample rate is read the same way: an empty default is real (the masters' rate), so only a
+# MISSING line refuses. A default of 22050 there with no read here would prebuild one tier and stage another.
+if [ -z "${WEB_AUDIO_AR+set}" ]; then
+    command grep -qE '^WEB_AUDIO_AR="\$\{WEB_AUDIO_AR:-[0-9]*\}"' tools/deploy_web.sh || {
+        echo "[pub] BLOCKED: could not read WEB_AUDIO_AR's default from tools/deploy_web.sh -- refusing to guess a rate." >&2
+        exit 4; }
+    WEB_AUDIO_AR="$(sed -nE 's/^WEB_AUDIO_AR="\$\{WEB_AUDIO_AR:-([0-9]*)\}".*/\1/p' tools/deploy_web.sh | head -1)"
+fi
+export WEB_AUDIO_KBPS WEB_AUDIO_AR
+echo "[pub] prebuild: ${WEB_AUDIO_KBPS}k${WEB_AUDIO_AR:+ @ ${WEB_AUDIO_AR} Hz} audio tier"
+if ! ./tools/make_web_audio.sh "$WEB_AUDIO_KBPS" "$WEB_AUDIO_AR" > tmp/publish_all_audio.log 2>&1; then
     echo "[pub] BLOCKED: audio tier build failed — see tmp/publish_all_audio.log" >&2
     exit 4
 fi
-TIER_N="$(find "tmp/web_audio/music_${WEB_AUDIO_KBPS}k" -name '*.ogg' 2>/dev/null | wc -l)"
+TIER_N="$(find "$(./tools/make_web_audio.sh --tier-dir "$WEB_AUDIO_KBPS" "$WEB_AUDIO_AR")" -name '*.ogg' 2>/dev/null | wc -l)"
 SRC_N="$(find assets/audio/music -name '*.ogg' | wc -l)"
 if [ "$TIER_N" -ne "$SRC_N" ]; then
     echo "[pub] BLOCKED: tier has ${TIER_N} tracks, masters have ${SRC_N}." >&2

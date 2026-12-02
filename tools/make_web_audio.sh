@@ -33,7 +33,23 @@
 set -euo pipefail
 cd "$(cd "$(dirname "$0")/.." && pwd)"
 
+# --tier-dir BITRATE [AR]: print the tier directory these settings write, and exit. It is the ONE
+# spelling of that path; deploy_web.sh, make_web_stage.sh and publish_all.sh ask for it rather than
+# re-spelling `music_${BITRATE}k`, so a sample-rate leg cannot build one tier and count another.
+_PRINT_TIER_DIR=0
+[ "${1:-}" = "--tier-dir" ] && { _PRINT_TIER_DIR=1; shift; }
 BITRATE="${1:-64}"
+# OPTIONAL SAMPLE RATE ($2, else $WEB_AUDIO_AR; empty = keep the master's rate, what every tier used
+# before this). libvorbis refuses mono below 32 kbps at the masters' 44.1/48 kHz ("encoder setup
+# failed", measured at 28 and 24 on 2026-12-02), so a 24k tier needs -ar 22050. That is the dead end
+# above run in reverse: at 32k a lower rate made files bigger, below 32k it is the only rate that encodes.
+AR="${2:-${WEB_AUDIO_AR:-}}"
+case "$AR" in
+    '') ;;
+    *[!0-9]*) echo "[web-audio] REFUSED: sample rate must be a plain integer in Hz, got '${AR}'." >&2; exit 2 ;;
+    *) if [ "$AR" -lt 8000 ] || [ "$AR" -gt 48000 ]; then
+           echo "[web-audio] REFUSED: sample rate ${AR} Hz is outside 8000-48000." >&2; exit 2; fi ;;
+esac
 # ⛔ A FLAG MUST NOT BECOME A TIER NAME. This took $1 unvalidated, so any non-numeric argument
 # was used as a bitrate: `make_web_audio.sh --selftest` created tmp/web_audio/music_--selftestk
 # and ran ffmpeg with an invalid rate (measured 2026-09-17, EC=234). It fails, but only after
@@ -59,7 +75,8 @@ SRC_DIR="assets/audio/music"
 # class, in my own tool, and it fed a wrong number into a shipping decision.
 # Scoping the path means two bitrates cannot share a directory, so the mtime
 # check stays cheap and can no longer lie.
-OUT_DIR="tmp/web_audio/music_${BITRATE}k"
+OUT_DIR="tmp/web_audio/music_${BITRATE}k${AR:+_${AR}}"
+[ "$_PRINT_TIER_DIR" = 1 ] && { printf '%s\n' "$OUT_DIR"; exit 0; }
 PCK_LIMIT_MIB=189   # 199,000,000 bytes; see deploy_web.sh PCK_LIMIT
 # Chromium refuses to CACHE a single resource above ~160 MiB, so a pck under the itch
 # limit can still be re-downloaded in full on every visit (cowir-deploy, 2026-09-12).
@@ -70,7 +87,6 @@ CACHE_LIMIT_MIB=160
 command -v ffmpeg >/dev/null || { echo "[web-audio] ffmpeg not found" >&2; exit 2; }
 [ -d "$SRC_DIR" ] || { echo "[web-audio] no $SRC_DIR — wrong cwd?" >&2; exit 2; }
 
-mkdir -p "$OUT_DIR"
 
 # Enumerate from the filesystem, sorted, so the list is deterministic.
 # bfs (this box's `find`) returns a DIFFERENT ORDER each run and its output is
@@ -79,7 +95,27 @@ mapfile -t SRCS < <(find "$SRC_DIR" -name '*.ogg' | sort)
 TOTAL=${#SRCS[@]}
 [ "$TOTAL" -gt 0 ] || { echo "[web-audio] found 0 source tracks — refusing to report a size" >&2; exit 2; }
 
-echo "[web-audio] ${TOTAL} masters -> ${BITRATE} kbps mono, staging in ${OUT_DIR}"
+echo "[web-audio] ${TOTAL} masters -> ${BITRATE} kbps mono${AR:+ @ ${AR} Hz}, staging in ${OUT_DIR}"
+# PREFLIGHT: encode one second of EVERY distinct master sample rate at these settings before the
+# loop. Without it a setting libvorbis cannot encode fails on track 1 as a bare ffmpeg error that
+# never names the sample rate as the lever; with it the refusal says what to pass.
+_pf="$(mktemp -d)"
+declare -A _first_at=()
+for _s in "${SRCS[@]}"; do
+    _r="$(ffprobe -v error -select_streams a:0 -show_entries stream=sample_rate -of csv=p=0 "$_s")"
+    [ -n "${_first_at[$_r]:-}" ] || _first_at[$_r]="$_s"
+done
+for _rate in "${!_first_at[@]}"; do
+    if ! ffmpeg -v error -y -t 1 -i "${_first_at[$_rate]}" -map 0:a:0 -vn -c:a libvorbis -b:a "${BITRATE}k" -ac 1 ${AR:+-ar "$AR"} "$_pf/p.ogg" 2>/dev/null; then
+        rm -rf "$_pf"
+        echo "[web-audio] REFUSED: libvorbis cannot encode mono at ${BITRATE} kbps from a ${_rate} Hz master${AR:+ resampled to ${AR} Hz}." >&2
+        echo "[web-audio]   Below 32 kbps pass a sample rate: tools/make_web_audio.sh ${BITRATE} 22050 (or WEB_AUDIO_AR=22050)." >&2
+        exit 2
+    fi
+done
+rm -rf "$_pf"
+# Created only AFTER the preflight, so a refused setting leaves no directory a later reader could take for a tier.
+mkdir -p "$OUT_DIR"
 
 # ── CROSS-WORKTREE CACHE ─────────────────────────────────────────────────────────────────────
 # The idempotence check below is mtime-based and lives INSIDE the worktree, so it does nothing
@@ -96,7 +132,7 @@ _CACHE_ROOT="${WEB_AUDIO_CACHE:-$HOME/.cache/cowir_web_audio}"
 _key="$(printf '%s\n' "${SRCS[@]}" \
         | while read -r _f; do printf '%s %s\n' "$(basename "$_f")" "$(md5sum < "$_f" | cut -d' ' -f1)"; done \
         | md5sum | cut -d' ' -f1)"
-_CACHE_DIR="${_CACHE_ROOT}/${BITRATE}k_${_key}"
+_CACHE_DIR="${_CACHE_ROOT}/${BITRATE}k${AR:+_${AR}}_${_key}"
 if [ -d "$_CACHE_DIR" ] && [ "$(find "$_CACHE_DIR" -name '*.ogg' | wc -l)" -eq "$TOTAL" ]; then
     cp -a "$_CACHE_DIR/." "$OUT_DIR/" && find "$OUT_DIR" -name '*.ogg' -exec touch {} +
     echo "[web-audio] restored ${TOTAL} track(s) from the cache — no re-encode"
@@ -118,7 +154,7 @@ for src in "${SRCS[@]}"; do
     else
         # -map_metadata -1: strip tags. They are a rounding error per file but
         # they are also pure waste in a build nobody reads metadata from.
-        ffmpeg -v error -y -i "$src" -map 0:a:0 -vn -c:a libvorbis -b:a "${BITRATE}k" -ac 1 \
+        ffmpeg -v error -y -i "$src" -map 0:a:0 -vn -c:a libvorbis -b:a "${BITRATE}k" -ac 1 ${AR:+-ar "$AR"} \
                -map_metadata -1 "$out"
         transcoded=$(( transcoded + 1 ))
     fi
@@ -242,7 +278,7 @@ if [ ! -d "$_CACHE_DIR" ]; then
         || echo "[web-audio] note: could not write the cache — this run is unaffected" >&2
     # Bound the disk: keep the three most recent tiers for THIS bitrate. A tier is 83 MB and a
     # key changes whenever any master does, so an unbounded cache grows with every audio edit.
-    ls -1dt "${_CACHE_ROOT}/${BITRATE}k_"* 2>/dev/null | tail -n +4 | while read -r _old; do
+    ls -1dt "${_CACHE_ROOT}/${BITRATE}k${AR:+_${AR}}_"'????????????????????????????????' 2>/dev/null | tail -n +4 | while read -r _old; do
         rm -rf "$_old" && echo "[web-audio] pruned an older cached tier: $(basename "$_old")"
     done
 fi
