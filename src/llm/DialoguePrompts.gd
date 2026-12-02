@@ -137,6 +137,17 @@ const SCHEMA_PARTY_LINE: Dictionary = {
 	"mood": "String",
 }
 
+## What the JSON guard requires of a party line: the line. validate_party_line already makes a missing mood neutral.
+const PARTY_LINE_GUARD: Dictionary = {"line": "String"}
+
+
+## The server is still asked for SCHEMA_PARTY_LINE in full (mood stays generated, per its pinned gap); only the guard is lighter.
+static func party_line_wire_schema() -> Dictionary:
+	var props: Dictionary = {}
+	for k in SCHEMA_PARTY_LINE:
+		props[k] = {"type": "string"}
+	return {"type": "object", "properties": props, "required": SCHEMA_PARTY_LINE.keys()}
+
 ## Schema for the rule-composition assistant (autobattle/autogrind). Flat
 ## shape only — LLMService's _guard_json only validates top-level primitive
 ## types, so the nested rule list travels as a JSON string in rules_json

@@ -47,3 +47,26 @@ func test_a_dial_named_in_its_own_case_is_that_dial() -> void:
 	assert_eq(deltas.map(func(d): return d["constant"]), ["exp_multiplier", "gold_multiplier", "encounter_rate", "damage_multiplier"],
 		"listed dials take their listed spelling; an unlisted one is left for the safelist to refuse")
 	assert_false("damage_multiplier" in DAEMON.ALLOWED_CONSTANTS, "CONTROL: the unlisted dial really is unlisted")
+
+
+## Party lines: the guard required mood, which nothing reads and validate_party_line already defaults, so a bare line fell back.
+func test_a_party_line_without_a_mood_is_kept() -> void:
+	var DP = load("res://src/llm/DialoguePrompts.gd")
+	assert_true(DP.SCHEMA_PARTY_LINE.has("mood"), "CONTROL: the server is still asked for a mood")
+	var got: Variant = _svc._guard_json('{"line": "We hold."}', DP.PARTY_LINE_GUARD, "FALLBACK")
+	assert_true(got is Dictionary, "THE DEFECT: a line without a mood was thrown away")
+	assert_eq(str(DP.validate_party_line(got).get("line", "")), "We hold.", "and it reaches the bubble")
+	assert_eq(_svc._guard_json('{"mood": "calm"}', DP.PARTY_LINE_GUARD, "FALLBACK"), "FALLBACK", "a reply with no line still falls back")
+
+
+func test_the_party_line_server_schema_is_unchanged() -> void:
+	var DP = load("res://src/llm/DialoguePrompts.gd")
+	assert_eq(DP.party_line_wire_schema(), LS.to_json_schema(DP.SCHEMA_PARTY_LINE), "the server sees exactly what it saw before")
+
+
+func test_both_party_line_asks_use_the_light_guard() -> void:
+	for path in ["res://src/battle/BattleManager.gd", "res://src/llm/VoicePool.gd"]:
+		var src: String = FileAccess.get_file_as_string(path)
+		assert_gt(src.length(), 0, "CONTROL: %s is readable" % path)
+		assert_false(src.contains("SCHEMA_PARTY_LINE"), "%s must not guard a party line with the mood-requiring schema" % path)
+		assert_true(src.contains("PARTY_LINE_GUARD") and src.contains("party_line_wire_schema()"), "%s asks with the light guard and the full wire schema" % path)
