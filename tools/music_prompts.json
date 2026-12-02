@@ -938,6 +938,11 @@
       "title_template": "The One That Leads",
       "style": "JRPG battle, feral and driving, snarling low strings, tribal-free hard toms, aggressive brass calls answered across the stereo field, D minor, 162 BPM, 16-bit",
       "prompt": "The alpha of the pack — bigger, older, and the reason the others are brave. Snarling low strings drive hard underneath while brass calls are thrown and ANSWERED across the field, a hunt being coordinated in real time. Percussion is hard and physical, the rhythm of something running you down rather than charging you. Builds in surges: pursuit, a pause where you think you have lost it, then the pack closing from a direction you did not expect. Feral, muscular, and smart — the danger is that it is hunting you rather than merely fighting you. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin — the last seconds are as loud and as dense as the middle. No ritardando, no outro, no winding down, no final sustained chord. Mixed for a mono playback chain, so the character must live in the mid-range rather than in stereo width or air above 10 kHz."
+    },
+    "theme_snary": {
+      "title_template": "Prince Snary's Little Scheme",
+      "style": "SNES-era JRPG character theme, 16-bit SPC700 sampled soundfont, 108 BPM, sly minor key, chromatic sneaking lines, pompous brass stabs and orchestral hits undercut by tiptoeing pizzicato and harpsichord, sampled strings, celesta, timpani, conniving and self-important, Chrono Trigger / FF6 / Secret of Mana schemer, instrumental, loopable",
+      "prompt": "Theme of Prince Snary, a knee-high stitched dragon-goblin sidekick who brags like a prince and plots like a villain. Minor-key mid-tempo strut. Pompous SNES brass fanfare flourishes get undercut by chromatic tiptoeing pizzicato, harpsichord or celesta, and a sneaking bass line. Scheming, conniving, still pompous and comic, never horror, never ambient, bouncy and engaging. About two to three minutes, full intensity at the end, no outro. Instrumental only, no vocals, loops cleanly."
     }
   }
 }

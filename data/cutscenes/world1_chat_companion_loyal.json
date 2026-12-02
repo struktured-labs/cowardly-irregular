@@ -4,7 +4,7 @@
   "world": 1,
   "trigger": "world1_chat_companion_loyal",
   "background": "prologue_forest",
-  "description": "DRAFT (cowir-story, needs struktured's ruling). Party chat: the party plans the betrayal's boss fight in front of him, out loud and bored. He protests; nobody cares.",
+  "description": "Party chat: the party plans the betrayal's boss fight in front of him, out loud and bored. He protests; nobody cares.",
   "steps": [
     {
       "type": "letterbox_in",

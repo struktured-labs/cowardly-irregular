@@ -4,7 +4,7 @@
   "world": 1,
   "trigger": "world1_chat_companion_stitches",
   "background": "prologue_forest",
-  "description": "DRAFT (cowir-story, needs struktured's ruling). Party chat: the seam on Snary's neck, his nine hit points, and the betrayal, all discussed at normal volume.",
+  "description": "Party chat: the seam on Snary's neck, his nine hit points, and the betrayal, all discussed at normal volume.",
   "steps": [
     {
       "type": "letterbox_in",

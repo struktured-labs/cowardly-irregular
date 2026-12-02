@@ -1,5 +1,5 @@
 {
-  "_draft": "cowir-story DRAFT, needs struktured's ruling. Every line here is his own, so self-reference uses {self} (= Prince Snary). {name}/{short} (= Snary) only when quoting someone else (none yet). {enemy}/{area}/{objective}/{drop} are filled in code.",
+  "_draft": "cowir-story DRAFT, needs struktured's ruling. Every line here is his own, so self-reference uses {self} (= Prince Snary). {name}/{short} (= Snary) only when quoting someone else (none yet). The three *_prefix pools are lead-ins the code joins with ONE space: objective_prefix + the objective sentence, area_prefix + \"This is <area>. What spawns here: …\", enemy_prefix + the species facts. So no trailing space, and area lead-ins are whole sentences.",
   "scout_intro": [
     "Hold. I sense... monsters. Specifically these ones.",
     "A dragon always knows what lurks ahead. Here is what lurks ahead.",
@@ -52,19 +52,19 @@
     "Address me as {self}. All of it, if you please."
   ],
   "objective_prefix": [
-    "Our quest, as I decreed it: ",
-    "My grandfather would say we must ",
-    "The ancient path is clear. We "
+    "Our quest, as I decreed it:",
+    "My grandfather carved the next step into a mountain:",
+    "The ancient path is clear:"
   ],
   "area_prefix": [
-    "This place? I named it. It is called ",
-    "Behold, ",
-    "Ah, my old summer home: "
+    "This place? I named it.",
+    "Behold.",
+    "Ah, my old summer home."
   ],
   "enemy_prefix": [
-    "Expect these, in this order of cowardice: ",
-    "The local vermin, by name: ",
-    "Monsters ahead. Mine to command, yours to fight: "
+    "Expect these, in this order of cowardice:",
+    "The local vermin, by name:",
+    "Monsters ahead. Mine to command, yours to fight:"
   ],
   "rules_tips": [
     "I do not take orders. I take rules. Write me some, and I will follow them to the letter.",
