@@ -1423,6 +1423,34 @@ func _setup_npcs() -> void:
 	_create_researcher_tessin(OverworldNPCScript)
 
 
+## The field guides: every book in data/library_books.json becomes a ReadableProp at its authored
+## cell. The pack examines (card catalog, returns cart) are placed first, by BaseInterior, and their
+## cells are passed on as taken so a book never lands on one.
+func _place_authored_examines() -> void:
+	super._place_authored_examines()
+	_place_field_guides()
+
+
+func _place_field_guides() -> int:
+	if npcs == null:
+		return 0
+	var placed := 0
+	for b in LibraryBooks.books():
+		var book: Dictionary = b
+		var book_id := str(book.get("id", ""))
+		var cell := LibraryBooks.cell_of(book)
+		if book_id == "" or cell.x < 0:
+			push_warning("[harmonia_library] field guide '%s' has no id or cell" % book_id)
+			continue
+		var prop := ReadableProp.new()
+		prop.name = "Guide_" + book_id
+		prop.position = _examine_px(cell)
+		prop.setup(str(book.get("title", "Field Guide")), func(): return LibraryBooks.pages_for(book_id))
+		npcs.add_child(prop)
+		placed += 1
+	return placed
+
+
 func _create_cantor_vell(NPCScript) -> void:
 	var cantor = NPCScript.new()
 	cantor.npc_name = "Cantor Vell"
