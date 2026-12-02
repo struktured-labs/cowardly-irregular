@@ -969,7 +969,19 @@ func _should_fade_music_for(data: Dictionary) -> bool:
 		return false
 	if _scene_only_names_the_playing_bed(data):
 		return false
+	## The gallery never puts its bed back, so a replay that names its own track keeps the snapshot even when the scene keeps the world's.
+	if _replay and _names_a_track(data):
+		return true
 	return not bool(data.get("keep_music", false))
+
+
+func _names_a_track(data: Dictionary) -> bool:
+	var steps: Array = []
+	_collect_steps(data.get("steps", []), steps)
+	for step in steps:
+		if str(step.get("type", "")) == "play_music":
+			return true
+	return false
 
 
 ## world1_chapter3 asks for dungeon_medieval on cave entry while the cave bed already plays it: fading, replaying and restoring started it three times.
@@ -1581,7 +1593,7 @@ func _begin_pop_staging() -> void:
 ## The jobs in the live party, in party order; [] when no GameLoop party is reachable (tests, headless walkers).
 func _pop_party_jobs() -> Array:
 	var out: Array = []
-	var gl = get_tree().root.get_node_or_null("GameLoop") if get_tree() else null
+	var gl = get_tree().root.get_node_or_null("GameLoop") if is_inside_tree() else null
 	if gl and "party" in gl and gl.party is Array:
 		for member in gl.party:
 			if member != null and is_instance_valid(member) and member.has_method("job_id_key"):
