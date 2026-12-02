@@ -1580,7 +1580,7 @@ func _submenu_width_cap(names_whole: bool = false) -> int:
 	## command menu stays readable for every job; a name wider than that wraps onto its own second row. Others stay left of the parent.
 	if names_whole:
 		var reach := minf(_text_left() - 6.0, _submenu_right_wall())
-		return clampi(int(floor(reach - _submenu_left_bound())), 210, half)
+		return clampi(int(floor(reach - _submenu_left_bound(_ability_list_covers_enemies()))), 210, half)
 	var room := int(floor(global_position.x - 6.0 - _submenu_left_bound()))
 	if room < 210:
 		return half
@@ -1607,10 +1607,15 @@ func _submenu_right_wall() -> float:
 	return right
 
 
+## At 200% the Ability list may cover the enemy panel (struktured's option A): beside it, the pixel face left a 99 px name column.
+func _ability_list_covers_enemies() -> bool:
+	return TextScale.scaled(100) >= 200
+
+
 ## The leftmost x a submenu may rest at: clear of the enemy status panel when one is showing, else the screen margin.
-func _submenu_left_bound() -> float:
+func _submenu_left_bound(cover_enemies: bool = false) -> float:
 	var left := float(MENU_SCREEN_MARGIN)
-	if not is_inside_tree():
+	if not is_inside_tree() or cover_enemies:
 		return left
 	var panel := get_tree().root.find_child("EnemyStatusPanel", true, false) as Control
 	if panel and is_instance_valid(panel) and panel.is_visible_in_tree():
@@ -1632,7 +1637,8 @@ func _submenu_rest_position(parent_index: int, submenu_size: Vector2, descriptio
 		pos.y = global_position.y + item_y
 	var vp := get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720)
 	# A third-level list has no room left of its parent: it overlaps the (dimmed) parent rather than the enemy panel.
-	var min_x := _submenu_left_bound() if expand_left else 10.0
+	var covers := submenu != null and is_instance_valid(submenu) and submenu._names_whole and _ability_list_covers_enemies()
+	var min_x := _submenu_left_bound(covers) if expand_left else 10.0
 	var max_x := (_submenu_right_wall() if expand_left else vp.x - 10.0) - submenu_size.x
 	pos.x = clampf(pos.x, min_x, maxf(min_x, max_x))
 	## A floored chain keeps the list AND its description box above the floor.

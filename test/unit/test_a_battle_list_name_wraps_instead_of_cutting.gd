@@ -134,7 +134,7 @@ func test_the_floor_names_every_member_this_file_drives() -> void:
 	autofree(m)
 	for p in ["_width_cap", "_row_lines", "_description_room", "screen_floor_y", "expand_left", "submenu", "_tooltip_label", "_names_whole", "_fill_alpha", "_panel_fill", "_row_line_counts", "_window_px", "_scroll_offset", "_max_visible_rows", "_row_tops", "selected_index"]:
 		assert_true(p in m, "FLOOR: Win98Menu.%s" % p)
-	for f in ["setup", "_row_height", "_line_row_height", "_submenu_width_cap", "_submenu_right_wall", "_submenu_left_bound", "_text_left", "_open_submenu", "_update_tooltip", "_tooltip_backing", "_row_top", "_row_height_at", "_nav_step"]:
+	for f in ["setup", "_row_height", "_line_row_height", "_submenu_width_cap", "_submenu_right_wall", "_submenu_left_bound", "_ability_list_covers_enemies", "_text_left", "_open_submenu", "_update_tooltip", "_tooltip_backing", "_row_top", "_row_height_at", "_nav_step"]:
 		assert_true(m.has_method(f), "FLOOR: Win98Menu.%s()" % f)
 	for job in STARTERS:
 		assert_gt(_real_rows(job).size(), 2, "FLOOR: BattleCommandMenu builds %s an Ability list to judge" % job)
@@ -202,10 +202,36 @@ func test_a_list_with_no_room_wraps_as_the_last_resort() -> void:
 	assert_eq(wide._row_lines, 1, "given the width, the same list stays on one line: width comes before wrap")
 
 
-## struktured 2026-11-30, option (d): the Ability list may take the gap and the root's cursor column, never the root's TEXT, and
-## never the enemy panel; a name too wide for that wraps onto its own second row. (Ruling 1 let it rest across the whole root.)
+## struktured 2026-11-30, option (d): the Ability list may take the gap and the root's cursor column, never the root's TEXT; a name
+## too wide for that wraps onto its own second row. At 200% it may also cover the enemy panel (option A, board item ability-list-200).
 func test_a_wide_list_stops_before_the_roots_text() -> void:
-	GameState.text_size_scale = 2.0
+	var opened: Array = await _open_fighter_list(2.0)
+	if opened.is_empty():
+		return
+	var root: Win98Menu = opened[0]
+	var sub: Win98Menu = opened[1]
+	var enemies: Control = opened[2]
+	var r: Rect2 = sub.get_global_rect()
+	var text_left: float = root._text_left()
+	assert_gt(text_left, root.get_global_rect().position.x, "CONTROL: the root's text starts inside its own edge (%d vs %d)" % [int(text_left), int(root.get_global_rect().position.x)])
+	assert_lt(r.position.x, enemies.get_global_rect().end.x, "at 200%% it uses the room over the enemy panel (starts %d)" % int(r.position.x))
+	assert_gte(r.position.x, float(Win98Menu.MENU_SCREEN_MARGIN) - 0.5, "and stays inside the screen margin (starts %d)" % int(r.position.x))
+	_judge_the_open_list(root, sub, r, text_left)
+
+
+## Below 200% the enemy panel stays uncovered: option A is the 200% exception, not a new default.
+func test_below_200_the_list_keeps_off_the_enemy_panel() -> void:
+	var opened: Array = await _open_fighter_list(1.5)
+	if opened.is_empty():
+		return
+	var r: Rect2 = (opened[1] as Win98Menu).get_global_rect()
+	assert_gte(r.position.x, (opened[2] as Control).get_global_rect().end.x + 8.0 - 0.5, "at 150%% it does not cover the enemy panel (starts %d)" % int(r.position.x))
+	(opened[0] as Win98Menu).force_close()
+
+
+## The Fighter's real Ability list over a root beside an enemy panel and a party panel, settled: [root, list, enemy panel].
+func _open_fighter_list(scale: float) -> Array:
+	GameState.text_size_scale = scale
 	var vp: Vector2 = get_viewport().get_visible_rect().size
 	var enemies := Control.new()
 	enemies.name = "EnemyStatusPanel"
@@ -229,7 +255,7 @@ func test_a_wide_list_stops_before_the_roots_text() -> void:
 	var sub: Win98Menu = root.submenu
 	assert_not_null(sub, "CONTROL: the Ability list opened")
 	if sub == null:
-		return
+		return []
 	## Wait for the slide-in to settle on its rest position (bounded), not for a clock.
 	var last := Vector2.INF
 	var still := 0
@@ -240,10 +266,10 @@ func test_a_wide_list_stops_before_the_roots_text() -> void:
 		if still >= 6:
 			break
 	assert_gte(still, 6, "CONTROL: the list came to rest")
-	var r: Rect2 = sub.get_global_rect()
-	var text_left: float = root._text_left()
-	assert_gt(text_left, root.get_global_rect().position.x, "CONTROL: the root's text starts inside its own edge (%d vs %d)" % [int(text_left), int(root.get_global_rect().position.x)])
-	assert_gte(r.position.x, enemies.get_global_rect().end.x + 8.0 - 0.5, "it does not cover the enemy panel (starts %d)" % int(r.position.x))
+	return [root, sub, enemies]
+
+
+func _judge_the_open_list(root: Win98Menu, sub: Win98Menu, r: Rect2, text_left: float) -> void:
 	assert_lte(r.end.x, text_left + 0.5, "it ends before the root's text (ends %d, text at %d)" % [int(r.end.x), int(text_left)])
 	var two := 0
 	for n in sub._row_line_counts:
