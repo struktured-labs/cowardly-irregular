@@ -81,6 +81,11 @@ const KNOWN_UNREACHED := {
 	"cutscene_alt_breaker_speed": "briefed in tools/music_prompts.json shared_tracks (\"Whoever Moves First\"); its scene is the alt_the_breaker novella, which has no cutscene JSON",
 	"cutscene_alt_witness_lament": "briefed (\"For the Guardian Who Did Not Choose the Gate\"); same novella, no scene authored",
 	"cutscene_w5_deprecated_goblin": "briefed (\"The Loop Completed\"); no W5 scene cues it",
+	## Carmelo 2026-12-01 restored boss_medieval (The High Seat) to four of the five spotlight duels (the Mage keeps its own). These are the 2026-11-30 replacements, kept pinned as alternates (manifest alternate_for); Jukebox rows only until he picks.
+	"boss_spotlight_fighter_skeleton_knight": "alternate for the Skeleton Knight duel; monsters.json music_track names boss_medieval; Jukebox row only",
+	"boss_spotlight_cleric_survive_target": "same decision",
+	"boss_spotlight_rogue_lockward": "same decision",
+	"boss_spotlight_bard_hostile_courtier": "same decision",
 }
 
 

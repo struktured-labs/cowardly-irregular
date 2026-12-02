@@ -5263,7 +5263,7 @@
   },
   "fighter_skeleton_knight": {
     "id": "fighter_skeleton_knight",
-    "music_track": "boss_spotlight_fighter_skeleton_knight",
+    "music_track": "boss_medieval",
     "name": "Skeleton Knight",
     "description": "A chivalric plate-armored skeleton who insists on an honorable duel. Alternates advance and defend in a telegraphed tempo. The Fighter's stand-in-front resolve is the answer.",
     "level": 5,
@@ -5331,7 +5331,7 @@
   },
   "cleric_survive_target": {
     "id": "cleric_survive_target",
-    "music_track": "boss_spotlight_cleric_survive_target",
+    "music_track": "boss_medieval",
     "name": "The Grinding Wound",
     "description": "A slow, relentless miasma that presses on the wounded villager. It cannot be defeated — only outlasted. The Cleric's grace-under-pressure is the answer. Faith as endurance, not violence.",
     "level": 2,
@@ -5405,7 +5405,7 @@
   },
   "rogue_lockward": {
     "id": "rogue_lockward",
-    "music_track": "boss_spotlight_rogue_lockward",
+    "music_track": "boss_medieval",
     "name": "The Lockward",
     "description": "A treasure-guardian construct that ambushes any who reach for the vault. Every round it briefly exposes its flank — the Rogue's Steal, Backstab, and speed are the answer.",
     "level": 6,
@@ -5558,7 +5558,7 @@
   },
   "bard_hostile_courtier": {
     "id": "bard_hostile_courtier",
-    "music_track": "boss_spotlight_bard_hostile_courtier",
+    "music_track": "boss_medieval",
     "name": "The Sneering Courtier",
     "description": "A haughty capital-city functionary who refuses to yield. He cannot be killed — only talked down. The Bard's listen-first-then-speak-once is the answer. Voice as the naming of what is true.",
     "level": 7,

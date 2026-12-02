@@ -2744,9 +2744,9 @@
       "generated_at": "2026-11-30",
       "pinned": true,
       "suno_take": "cowir-boss_spotlight_fighter_skeleton_knight-78989627.mp3",
-      "used_by": [
-        "fighter_skeleton_knight"
-      ],
+      "used_by": [],
+      "alternate_for": "boss_medieval",
+      "alternate_note": "Carmelo 2026-12-01: the spotlight duels used to play boss_medieval (The High Seat) and he missed it (\"not sure if I don't like the replacements or that prev song is just really good\"). The 2026-11-30 theme is kept, pinned, as an alternate: Jukebox row only; to A/B it in play, set music_track in data/monsters.json back to this id.",
       "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_fighter_skeleton_knight",
       "desktop_only": true
     },
@@ -2763,9 +2763,9 @@
       "generated_at": "2026-11-30",
       "pinned": true,
       "suno_take": "cowir-boss_spotlight_cleric_survive_target-69f9f046.mp3",
-      "used_by": [
-        "cleric_survive_target"
-      ],
+      "used_by": [],
+      "alternate_for": "boss_medieval",
+      "alternate_note": "Carmelo 2026-12-01: the spotlight duels used to play boss_medieval (The High Seat) and he missed it (\"not sure if I don't like the replacements or that prev song is just really good\"). The 2026-11-30 theme is kept, pinned, as an alternate: Jukebox row only; to A/B it in play, set music_track in data/monsters.json back to this id.",
       "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_cleric_survive_target",
       "desktop_only": true
     },
@@ -2782,9 +2782,9 @@
       "generated_at": "2026-11-30",
       "pinned": true,
       "suno_take": "cowir-boss_spotlight_rogue_lockward-ed9bbd21.mp3",
-      "used_by": [
-        "rogue_lockward"
-      ],
+      "used_by": [],
+      "alternate_for": "boss_medieval",
+      "alternate_note": "Carmelo 2026-12-01: the spotlight duels used to play boss_medieval (The High Seat) and he missed it (\"not sure if I don't like the replacements or that prev song is just really good\"). The 2026-11-30 theme is kept, pinned, as an alternate: Jukebox row only; to A/B it in play, set music_track in data/monsters.json back to this id.",
       "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_rogue_lockward",
       "desktop_only": true
     },
@@ -2820,9 +2820,9 @@
       "generated_at": "2026-11-30",
       "pinned": true,
       "suno_take": "cowir-boss_spotlight_bard_hostile_courtier-55fc2fbf.mp3",
-      "used_by": [
-        "bard_hostile_courtier"
-      ],
+      "used_by": [],
+      "alternate_for": "boss_medieval",
+      "alternate_note": "Carmelo 2026-12-01: the spotlight duels used to play boss_medieval (The High Seat) and he missed it (\"not sure if I don't like the replacements or that prev song is just really good\"). The 2026-11-30 theme is kept, pinned, as an alternate: Jukebox row only; to A/B it in play, set music_track in data/monsters.json back to this id.",
       "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_bard_hostile_courtier",
       "desktop_only": true
     },
