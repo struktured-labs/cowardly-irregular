@@ -762,6 +762,13 @@ func _step_fade_from_black(step: Dictionary) -> void:
 
 ## Held confirm runs the scene's holds this many times faster — the same hold that fast-forwards the dialogue box, so "hold A" means one thing across a scene.
 const FAST_FORWARD_RATE: float = 4.0
+## A beat counts at most this much of one frame, so a load hitch cannot end a pause or a speech bubble on its first tick.
+const MAX_BEAT_STEP_SEC: float = 0.25
+
+
+static func beat_step(delta: float) -> float:
+	return minf(delta, MAX_BEAT_STEP_SEC)
+
 
 
 ## A tween-driven hold with the same contract as _sleep: a skip cuts it the same frame (caller snaps the end state), a held confirm runs it FAST_FORWARD_RATE faster. The fades, flash and shakes were the last holds that ignored both.
@@ -785,7 +792,7 @@ func _sleep(duration: float, on_tick: Callable = Callable()) -> void:
 		var rate: float = FAST_FORWARD_RATE if Input.is_action_pressed("ui_accept") else 1.0
 		if on_tick.is_valid():
 			on_tick.call(rate)
-		elapsed += get_process_delta_time() * rate
+		elapsed += beat_step(get_process_delta_time()) * rate
 
 
 func _step_wait(step: Dictionary) -> void:
@@ -969,7 +976,19 @@ func _should_fade_music_for(data: Dictionary) -> bool:
 		return false
 	if _scene_only_names_the_playing_bed(data):
 		return false
+	## The gallery never puts its bed back, so a replay that names its own track keeps the snapshot even when the scene keeps the world's.
+	if _replay and _names_a_track(data):
+		return true
 	return not bool(data.get("keep_music", false))
+
+
+func _names_a_track(data: Dictionary) -> bool:
+	var steps: Array = []
+	_collect_steps(data.get("steps", []), steps)
+	for step in steps:
+		if str(step.get("type", "")) == "play_music":
+			return true
+	return false
 
 
 ## world1_chapter3 asks for dungeon_medieval on cave entry while the cave bed already plays it: fading, replaying and restoring started it three times.
@@ -1581,7 +1600,7 @@ func _begin_pop_staging() -> void:
 ## The jobs in the live party, in party order; [] when no GameLoop party is reachable (tests, headless walkers).
 func _pop_party_jobs() -> Array:
 	var out: Array = []
-	var gl = get_tree().root.get_node_or_null("GameLoop") if get_tree() else null
+	var gl = get_tree().root.get_node_or_null("GameLoop") if is_inside_tree() else null
 	if gl and "party" in gl and gl.party is Array:
 		for member in gl.party:
 			if member != null and is_instance_valid(member) and member.has_method("job_id_key"):
