@@ -70,3 +70,17 @@ func test_both_party_line_asks_use_the_light_guard() -> void:
 		assert_gt(src.length(), 0, "CONTROL: %s is readable" % path)
 		assert_false(src.contains("SCHEMA_PARTY_LINE"), "%s must not guard a party line with the mood-requiring schema" % path)
 		assert_true(src.contains("PARTY_LINE_GUARD") and src.contains("party_line_wire_schema()"), "%s asks with the light guard and the full wire schema" % path)
+
+
+## NPC conversations: the merged reply+choices ask lost the NPC's reply whenever the model left the choices out.
+func test_a_combined_reply_without_choices_keeps_the_reply() -> void:
+	var DP = load("res://src/llm/DialoguePrompts.gd")
+	var got: Variant = _svc._guard_json('{"reply": "The well ran dry in spring."}', DP.COMBINED_REPLY_GUARD, "FALLBACK")
+	assert_true(got is Dictionary, "THE DEFECT: a reply without choices was thrown away")
+	var v: Dictionary = DP.validate_combined_reply(got, 3, 0)
+	assert_eq(str(v.get("reply", "")), "The well ran dry in spring.", "the NPC says what the model wrote")
+	assert_gt((v.get("choices", []) as Array).size(), 0, "and the player still gets choices to pick from")
+	assert_eq(DP.combined_reply_wire_schema(), LS.to_json_schema(DP.SCHEMA_COMBINED_REPLY), "the server sees exactly what it saw before")
+	var src: String = FileAccess.get_file_as_string("res://src/llm/DynamicConversation.gd")
+	assert_false(src.contains("SCHEMA_COMBINED_REPLY"), "the merged ask no longer guards with the choices-requiring schema")
+	assert_true(src.contains("COMBINED_REPLY_GUARD") and src.contains("combined_reply_wire_schema()"), "it guards lightly and sends the full wire schema")

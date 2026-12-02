@@ -628,8 +628,9 @@ func _fetch_combined_reply() -> Dictionary:
 	_set_thinking(true)
 	var raw: Variant = await _safe_complete_json(
 		prompt,
-		DialoguePrompts.SCHEMA_COMBINED_REPLY,
+		DialoguePrompts.COMBINED_REPLY_GUARD,
 		DialoguePrompts.FALLBACK_COMBINED_REPLY,
+		DialoguePrompts.combined_reply_wire_schema(),
 	)
 	_set_thinking(false)
 
@@ -755,12 +756,15 @@ func _llm_available() -> bool:
 
 
 ## Await a complete_json call on LLMService, guarded against missing singleton.
-func _safe_complete_json(prompt: String, schema: Dictionary, fallback: Variant) -> Variant:
+func _safe_complete_json(prompt: String, schema: Dictionary, fallback: Variant, wire: Dictionary = {}) -> Variant:
 	var svc: Node = get_node_or_null("/root/LLMService")
 	if svc == null:
 		return fallback
 	_llm_token = {"cancelled": false}
-	var result: Variant = await svc.complete_json(prompt, schema, fallback, {svc.CANCEL_TOKEN: _llm_token})
+	var opts: Dictionary = {svc.CANCEL_TOKEN: _llm_token}
+	if not wire.is_empty():
+		opts["wire_schema"] = wire
+	var result: Variant = await svc.complete_json(prompt, schema, fallback, opts)
 	return result
 
 
