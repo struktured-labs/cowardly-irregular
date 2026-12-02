@@ -17489,14 +17489,14 @@
       "speaker": "Courtier",
       "line": "The Sneering Courtier examines a lace cuff. 'Your steel bores me, darling. Try charm. Try a melody. Try manners.'",
       "spoken": "Your steel bores me, darling. Try charm. Try a melody. Try manners.",
-      "source_sha": "7a8681d7097df2fb",
+      "source_sha": "1efd207a3d399ac9",
       "voice": "Chatterbox clone of VCTK p258 (Southern England), reference +2 st formants shifted, voice_refs/courtier.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.65 cfg 0.4",
-      "seed": 7,
-      "whisper_heard": "Your steel bores me darling, try charm, try melody, try manners.",
+      "seed": 21,
+      "whisper_heard": "Your steel bores me, darling. Try charm. Try a melody. Try manners.",
       "whisper_score": 0.957,
-      "gain_db": 0.1
+      "gain_db": 1.5
     },
     "boss_line_courtier_08": {
       "description": "Courtier voiced line (boss_dialogue bard_hostile_courtier.victory_lines)",
@@ -17609,13 +17609,14 @@
       "speaker": "Courtier",
       "line": "One sway landed. Two more and I concede — but hack at me and we begin again.",
       "spoken": "One sway landed. Two more and I concede, but hack at me and we begin again.",
-      "source_sha": "b94ccc1a56f373a8",
+      "source_sha": "c4803ab80e021886",
       "voice": "Chatterbox clone of VCTK p258 (Southern England), reference +2 st formants shifted, voice_refs/courtier.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.65 cfg 0.4",
-      "seed": 7,
-      "whisper_heard": "One sway landed, two more and I can see, but hack at me and we begin again.",
-      "whisper_score": 0.909
+      "seed": 10,
+      "whisper_heard": "one sway landed two more and i concede but hack at me and we begin again",
+      "whisper_score": 0.909,
+      "gain_db": 1.8
     },
     "boss_line_courtier_16": {
       "description": "Courtier voiced line (boss_dialogue bard_hostile_courtier.taunt.unmoved)",
