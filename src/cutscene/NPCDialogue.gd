@@ -22,17 +22,17 @@ var _dialogue: Node = null
 var _active: bool = false
 
 
-func say(speaker: String, text: String, theme: String = "narrator", portrait: String = "narrator") -> void:
+func say(speaker: String, text: String, theme: String = "narrator", portrait: String = "narrator", keep_visible: bool = false) -> void:
 	"""Show a single line of NPC dialogue and wait for player to advance."""
 	await say_lines([{
 		"speaker": speaker,
 		"text": text,
 		"theme": theme,
 		"portrait": portrait,
-	}])
+	}], keep_visible)
 
 
-func say_lines(lines: Array) -> void:
+func say_lines(lines: Array, keep_visible: bool = false) -> void:
 	"""Show multiple lines of dialogue and wait for player to advance through all."""
 	if _active or lines.is_empty():
 		return
@@ -42,11 +42,17 @@ func say_lines(lines: Array) -> void:
 	if not _dialogue or not is_instance_valid(_dialogue):
 		_active = false
 		return
-	_dialogue.show_dialogue(lines)
+	_dialogue.show_dialogue(lines, keep_visible)
 	await _dialogue.dialogue_finished
 
 	_active = false
 	conversation_finished.emit()
+
+
+## Hide a line left up for a choice menu. No-op if nothing is held.
+func dismiss_held_line() -> void:
+	if _dialogue and is_instance_valid(_dialogue) and _dialogue.has_method("dismiss_held_line"):
+		_dialogue.dismiss_held_line()
 
 
 func is_active() -> bool:
