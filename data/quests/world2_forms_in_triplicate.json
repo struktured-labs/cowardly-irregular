@@ -25,12 +25,12 @@
       {"speaker": "Mage", "text": "Forty-seven complaints. Seven flagged red, auto-escalated to a review queue that has never contained an item. The system is a loop wearing a filing cabinet.", "theme": "mage"}
     ],
     "ready_to_turn_in": [
-      {"speaker": "Mail Carrier", "text": "You processed them? All seven? Let me see the receipt stamps. I've never actually seen one before. I want to know what they look like.", "theme": "villager"}
+      {"speaker": "Carriers Reg", "text": "You processed them? All seven? Let me see the receipt stamps. I've never actually seen one before. I want to know what they look like.", "theme": "villager"}
     ],
     "complete": [
-      {"speaker": "Mail Carrier", "text": "Official public record. Seven complaints, fourteen to eighteen months early. The HOA is going to be very polite about this and then very quiet about this.", "theme": "villager"},
-      {"speaker": "Mail Carrier", "text": "The one from Phil — the old man's complaint. 'Something is wrong with the counting.' I hand-delivered that one myself, years ago. I always wondered where it went. Now I know: nowhere. It went nowhere on purpose.", "theme": "villager"},
-      {"speaker": "Mail Carrier", "text": "Show him it's filed, if you're ever back that way. I think it would matter to him. Things that are written down matter to him.", "theme": "villager"}
+      {"speaker": "Carriers Reg", "text": "Official public record. Seven complaints, fourteen to eighteen months early. The HOA is going to be very polite about this and then very quiet about this.", "theme": "villager"},
+      {"speaker": "Carriers Reg", "text": "The one from Phil — the old man's complaint. 'Something is wrong with the counting.' I hand-delivered that one myself, years ago. I always wondered where it went. Now I know: nowhere. It went nowhere on purpose.", "theme": "villager"},
+      {"speaker": "Carriers Reg", "text": "Show him it's filed, if you're ever back that way. I think it would matter to him. Things that are written down matter to him.", "theme": "villager"}
     ]
   },
   "objectives": [

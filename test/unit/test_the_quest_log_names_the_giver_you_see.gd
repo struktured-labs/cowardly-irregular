@@ -88,3 +88,75 @@ func test_the_rule_sees_a_renamed_giver() -> void:
 	assert_eq(_mismatches(unplaced, placed).size(), 0, "a giver not placed by _create_npc is not judged")
 	var src := {"v.gd": "func f():\n\tvar reg = _create_npc(\"Carriers Reg\", \"guard\", Vector2.ZERO, [])\n\treg.npc_id = \"mail_carrier_w2\"\n"}
 	assert_eq(_placed_names(src).get("mail_carrier_w2", ""), "Carriers Reg", "CONTROL: the scan pairs a name with its npc_id")
+
+
+## The same drift inside the quest's own dialogue: Reg spoke as "Mail Carrier", FIREWALL-ALPHA as "Firewall Attendant".
+## A speaker may shorten the placed name ("Trude" for Miner Trude, "Union Rep" for Union Rep Voss), but a speaker that
+## shares a word with the quest's own giver must be made of the giver's words; "(First)"-style suffixes are a delivery note, not the name.
+## Placed names drawn in a world's style, whose speaker keeps the character's own name.
+const STYLED_PLACED_NAMES := {"Orrery_v5": "World 5 labels Madame Orrery as a version string; she still speaks as herself"}
+
+
+func _words(s: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	var cut := s.find("(")
+	for w in (s.substr(0, cut) if cut != -1 else s).to_lower().replace("-", " ").replace("_", " ").split(" ", false):
+		out.append(w.trim_suffix("s"))
+	return out
+
+
+func _speaker_drift(speaker: String, placed: String) -> bool:
+	var have := _words(placed)
+	var said := _words(speaker)
+	var shares := false
+	var inside := true
+	for w in said:
+		shares = shares or have.has(w)
+		inside = inside and have.has(w)
+	return shares and not inside
+
+
+func _speakers(o, out: Dictionary) -> void:
+	if o is Dictionary:
+		if (o as Dictionary).has("speaker"):
+			out[str(o["speaker"])] = true
+		for v in (o as Dictionary).values():
+			_speakers(v, out)
+	elif o is Array:
+		for v in o:
+			_speakers(v, out)
+
+
+func test_a_quest_speaks_with_its_givers_name() -> void:
+	var sources := {}
+	for r in ROOTS:
+		_walk(r, sources)
+	var placed := _placed_names(sources)
+	var bad: Array = []
+	var judged := 0
+	for f in DirAccess.get_files_at(QUESTS):
+		if not f.ends_with(".json"):
+			continue
+		var q = JSON.parse_string(FileAccess.get_file_as_string(QUESTS + "/" + f))
+		if not q is Dictionary:
+			continue
+		var said := {}
+		_speakers(q, said)
+		var nid := str(((q as Dictionary).get("giver", {}) as Dictionary).get("npc_id", ""))
+		if not placed.has(nid) or STYLED_PLACED_NAMES.has(placed[nid]):
+			continue
+		judged += 1
+		for s in said:
+			if _speaker_drift(s, placed[nid]):
+				bad.append("%s: speaker %s, but the world calls them %s" % [f.get_basename(), s, placed[nid]])
+	bad.sort()
+	assert_gt(judged, 20, "FLOOR: most quests have a placed giver to judge (%d)" % judged)
+	assert_eq(bad, [], "a speaker who shares a word with a placed NPC speaks with that NPC's name")
+
+
+func test_the_speaker_rule_tells_a_short_name_from_a_drift() -> void:
+	assert_false(_speaker_drift("Trude", "Miner Trude"), "a short form of the name passes")
+	assert_false(_speaker_drift("Race Condition (First)", "The Race Condition"), "a delivery suffix is not the name")
+	assert_false(_speaker_drift("Mage", "Carriers Reg"), "an unrelated speaker is not judged")
+	assert_true(_speaker_drift("Mail Carrier", "Carriers Reg"), "a title the world never draws is caught")
+	assert_true(_speaker_drift("Firewall Attendant", "FIREWALL-ALPHA"), "a renamed role is caught")

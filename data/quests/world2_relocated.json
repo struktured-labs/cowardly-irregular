@@ -5,7 +5,7 @@
   "prereq_flag": "cutscene_flag_world2_chapter1_complete",
   "giver": {
     "npc_id": "mail_carrier_w2",
-    "display_name": "The Mail Carrier",
+    "display_name": "Carriers Reg",
     "location": {
       "map_id": "maple_heights_village",
       "near": "mail_route"
@@ -21,62 +21,62 @@
   "dialogue": {
     "offer": [
       {
-        "speaker": "Mail Carrier",
+        "speaker": "Carriers Reg",
         "text": "You asked about the relocated kids. Nobody asks. I've been waiting three weeks for somebody to ask.",
         "theme": "villager"
       },
       {
-        "speaker": "Mail Carrier",
+        "speaker": "Carriers Reg",
         "text": "Six children. 'Community-transferred.' The paperwork is immaculate — that's the part that bothers me. Real things have mistakes in them.",
         "theme": "villager"
       },
       {
-        "speaker": "Mail Carrier",
+        "speaker": "Carriers Reg",
         "text": "I deliver to all six families. The parents signed the acknowledgment forms. The kids' bikes are still on the lawns. Nobody moves a kid and leaves the bike.",
         "theme": "villager"
       }
     ],
     "accept": [
       {
-        "speaker": "Mail Carrier",
+        "speaker": "Carriers Reg",
         "text": "The transfer slips say 'youth development center.' There is no youth development center on my route. I know my route. I know every building that gets mail. It doesn't get mail.",
         "theme": "villager"
       }
     ],
     "decline": [
       {
-        "speaker": "Mail Carrier",
+        "speaker": "Carriers Reg",
         "text": "Sure. Okay. It's probably nothing. Everything here is probably nothing. That's the neighborhood's whole thing.",
         "theme": "villager"
       }
     ],
     "in_progress": [
       {
-        "speaker": "Mail Carrier",
+        "speaker": "Carriers Reg",
         "text": "The other kids know something. Kids always know. Ask the ones still riding bikes — they know where the ones who aren't went.",
         "theme": "villager"
       }
     ],
     "ready_to_turn_in": [
       {
-        "speaker": "Mail Carrier",
+        "speaker": "Carriers Reg",
         "text": "You got them out. All six? Casper too?",
         "theme": "villager"
       }
     ],
     "complete": [
       {
-        "speaker": "Mail Carrier",
+        "speaker": "Carriers Reg",
         "text": "They're walking home. On the sidewalks. In front of everyone. And every adult on this street is going to wave at them and say 'welcome back' like they went to summer camp.",
         "theme": "villager"
       },
       {
-        "speaker": "Mail Carrier",
+        "speaker": "Carriers Reg",
         "text": "Nobody will file anything. Nobody will mention it at the meeting. That's the thing about this place — the forgetting is load-bearing.",
         "theme": "villager"
       },
       {
-        "speaker": "Mail Carrier",
+        "speaker": "Carriers Reg",
         "text": "But the kids will remember. Kids keep better records than the HOA. Ask them anything, anytime. They owe you. So do I.",
         "theme": "villager"
       }
