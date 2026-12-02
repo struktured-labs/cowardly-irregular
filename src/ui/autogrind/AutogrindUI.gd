@@ -1210,18 +1210,23 @@ func _cell_w() -> float:
 ## Measured once per grid build (`_refresh_grid`), since every cell, label and click area asks for it.
 func _measure_cell_w() -> float:
 	var w := float(CELL_WIDTH)
+	var f: Font = _label_face()
+	if f == null:
+		return w
+	var px: int = TextScale.scaled(14)
 	for rule in rules:
 		for c in rule.get("conditions", []):
-			w = maxf(w, _longest_word_w(_format_condition(c)) + 8.0)
+			w = maxf(w, _longest_word_w(f, px, _format_condition(c)) + 8.0)
 		for a in rule.get("actions", []):
-			w = maxf(w, _longest_word_w(_format_action(a)) + float(CELL_WIDTH) - _action_text_width_at(a, float(CELL_WIDTH)))
+			w = maxf(w, _longest_word_w(f, px, _format_action(a)) + float(CELL_WIDTH) - _action_text_width_at(a, float(CELL_WIDTH)))
 	return ceilf(w)
 
 
-func _longest_word_w(text: String) -> float:
+## One face for the whole pass: `_text_width_in_tree` parents a probe Label per call, which per word made a rebuild slow enough to miss a frame.
+func _longest_word_w(f: Font, px: int, text: String) -> float:
 	var w := 0.0
 	for word in text.replace("\n", " ").split(" ", false):
-		w = maxf(w, _text_width_in_tree(word, TextScale.scaled(14)))
+		w = maxf(w, f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
 	return w
 
 
