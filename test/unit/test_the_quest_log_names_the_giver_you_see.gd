@@ -239,3 +239,11 @@ func test_a_retired_speaker_name_is_not_spoken_anywhere() -> void:
 	assert_gt(read, 100, "FLOOR: cutscenes and quests were read (%d)" % read)
 	bad.sort()
 	assert_eq(bad, [], "a retired speaker name is not authored anywhere")
+
+
+## The Civic front desk's no-credentials hint sent you to "the mail carrier", the one place outside quest data that pointed
+## at Reg by a title alone. A hint names the person it sends you to.
+func test_the_front_desk_hint_names_reg() -> void:
+	var src := FileAccess.get_file_as_string("res://src/exploration/CivicFrontDesk.gd")
+	assert_true(src.contains("Credentials?"), "CONTROL: the hint is still authored here")
+	assert_true(src.contains("Reg, the mail carrier, might owe a favor."), "the hint names Reg")
