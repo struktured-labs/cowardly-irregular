@@ -97,8 +97,10 @@ func _build_ui() -> void:
 	_measure_slot_layout(slot_width)
 	var slot_height: float = _slot_height
 	var start_y: float = maxf(60.0, ceilf(16.0 + _line_size(TextScale.scaled(18)).y + 4.0))
-	## A section caption sits a line above its panel, and the gap before it leaves room for it.
-	var caption_off: float = maxf(18.0, ceilf(_line_size(TextScale.scaled(14)).y) + 2.0)
+	## A section caption sits a line above its panel, and the gap before it leaves room for it. The face inks rows 4..22
+	## of its line, so a caption 2 px less than a line above the panel ends its letters where the panel begins: at 100%
+	## that is 22, which keeps main's 32 px gap and every slot's place (404 / 532).
+	var caption_off: float = maxf(18.0, ceilf(_line_size(TextScale.scaled(14)).y) - 2.0)
 	var section_gap: float = maxf(32.0, caption_off + 8.0)
 	var footer_y: float = vp_size.y - maxf(32.0, _line_size(TextScale.scaled(14)).y + 8.0)
 
