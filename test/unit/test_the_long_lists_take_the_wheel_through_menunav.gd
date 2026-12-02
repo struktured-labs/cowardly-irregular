@@ -55,6 +55,12 @@ func _job_slots() -> Node:
 	return m
 
 
+func _job_list() -> Node:
+	var m: Node = _job_slots()
+	m.mode = JobMenuScript.Mode.JOB_SELECT
+	return m
+
+
 func _save_slots() -> Node:
 	var m = SaveScreenScript.new()
 	m.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -70,6 +76,7 @@ func _specs() -> Array:
 		{"name": "Equipment slots", "make": _equipment_slots, "sel": "selected_slot"},
 		{"name": "Equipment items", "make": _equipment_items, "sel": "selected_item_index"},
 		{"name": "Job slots", "make": _job_slots, "sel": "selected_slot"},
+		{"name": "Job list", "make": _job_list, "sel": "selected_job_index"},
 		{"name": "Save slots", "make": _save_slots, "sel": "selected_slot"},
 	]
 
