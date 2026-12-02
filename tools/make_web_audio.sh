@@ -60,6 +60,12 @@ SRC_DIR="assets/audio/music"
 # Scoping the path means two bitrates cannot share a directory, so the mtime
 # check stays cheap and can no longer lie.
 OUT_DIR="tmp/web_audio/music_${BITRATE}k"
+# BELOW 32k THE SAMPLE RATE MUST DROP. libvorbis will not set up a 24k mono encoder at the masters'
+# 44.1/48 kHz (ffmpeg EC 234, "encoder setup failed", measured 2026-12-01 on boss_mushroom). The
+# "leave the sample rate alone" note above is about 32k+ where it costs bytes; here it is required.
+# The rate is a pure function of BITRATE, so the bitrate-scoped OUT_DIR and cache key stay honest.
+AR_ARGS=()
+if [ "$BITRATE" -lt 32 ]; then AR_ARGS=(-ar 22050); fi
 PCK_LIMIT_MIB=189   # 199,000,000 bytes; see deploy_web.sh PCK_LIMIT
 # Chromium refuses to CACHE a single resource above ~160 MiB, so a pck under the itch
 # limit can still be re-downloaded in full on every visit (cowir-deploy, 2026-09-12).
@@ -119,7 +125,7 @@ for src in "${SRCS[@]}"; do
         # -map_metadata -1: strip tags. They are a rounding error per file but
         # they are also pure waste in a build nobody reads metadata from.
         ffmpeg -v error -y -i "$src" -map 0:a:0 -vn -c:a libvorbis -b:a "${BITRATE}k" -ac 1 \
-               -map_metadata -1 "$out"
+               "${AR_ARGS[@]}" -map_metadata -1 "$out"
         transcoded=$(( transcoded + 1 ))
     fi
 
