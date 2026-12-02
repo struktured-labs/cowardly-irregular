@@ -286,6 +286,8 @@ func _build_ui() -> void:
 		_build_footer(vp_size)
 		return
 
+	## The strip wraps to more rows than the 0.45 split left it, so the panels above give up the overflow.
+	bottom_h = minf(bottom_h, footer_top - 4.0 - AutogrindStatsStrip.height_for_width(stats_w) - 4.0 - content_y)
 	_build_session_stats_panel(Vector2(stats_w, bottom_h), Vector2(8, content_y))
 	_build_projections_panel(Vector2(proj_w, bottom_h), Vector2(mini_w + 16, content_y))
 
