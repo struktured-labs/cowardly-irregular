@@ -221,6 +221,7 @@ var _undo_snapshot: Dictionary = {}
 var _footer_label: Label = null
 var _footer_bottom: float = 0.0
 var _grid_scroll: float = 0.0
+var _cell_width: float = 0.0
 var _scrolling: bool = false
 var _status_panel: Control
 ## The party rows the status panel holds, so a rebuild removes exactly these and nothing it happens to share a y band with.
@@ -958,6 +959,8 @@ func _refresh_grid() -> void:
 		child.name = "Freed%d" % child.get_instance_id()
 		child.queue_free()
 
+	_cell_width = 0.0
+	_cell_width = _measure_cell_w()
 	var row_h := _grid_row_height()
 	var y_offset: float = -_grid_scroll
 	for row_idx in range(rules.size()):
@@ -1201,6 +1204,11 @@ func _label_face() -> Font:
 
 ## A rule cell is as wide as its longest word needs, never under 120: at 200% "GRINDING" split mid-word in a fixed 120.
 func _cell_w() -> float:
+	return _cell_width if _cell_width > 0.0 else _measure_cell_w()
+
+
+## Measured once per grid build (`_refresh_grid`), since every cell, label and click area asks for it.
+func _measure_cell_w() -> float:
 	var w := float(CELL_WIDTH)
 	for rule in rules:
 		for c in rule.get("conditions", []):
