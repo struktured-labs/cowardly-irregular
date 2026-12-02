@@ -216,3 +216,26 @@ func test_the_step_rule_tells_a_name_from_a_title() -> void:
 	assert_false(_step_misses_name("Show Reg the receipt stamps.", "Carriers Reg"), "a word of the name passes")
 	assert_true(_step_misses_name("Show the mail carrier the receipt stamps.", "Carriers Reg"), "a title the sign doesn't carry is caught")
 	assert_false(_step_misses_name("Ask FIREWALL-ALPHA.", "FIREWALL-ALPHA"), "a hyphenated name passes")
+
+
+## Cutscenes aren't tied to a giver, so the rule above can't judge them. Names retired for a placed NPC's own name stay
+## retired everywhere a speaker is authored (2026-12-02: 4 cutscene lines as "Mail Carrier", 10 as "Firewall Attendant").
+const RETIRED_SPEAKERS := {"Mail Carrier": "Carriers Reg", "Firewall Attendant": "FIREWALL-ALPHA"}
+
+
+func test_a_retired_speaker_name_is_not_spoken_anywhere() -> void:
+	var bad: Array = []
+	var read := 0
+	for dir in ["res://data/cutscenes", QUESTS]:
+		for f in DirAccess.get_files_at(dir):
+			if not f.ends_with(".json"):
+				continue
+			var said := {}
+			_speakers(JSON.parse_string(FileAccess.get_file_as_string(dir + "/" + f)), said)
+			read += 1
+			for s in said:
+				if RETIRED_SPEAKERS.has(s):
+					bad.append("%s/%s: %s speaks as %s" % [dir.get_file(), f, RETIRED_SPEAKERS[s], s])
+	assert_gt(read, 100, "FLOOR: cutscenes and quests were read (%d)" % read)
+	bad.sort()
+	assert_eq(bad, [], "a retired speaker name is not authored anywhere")
