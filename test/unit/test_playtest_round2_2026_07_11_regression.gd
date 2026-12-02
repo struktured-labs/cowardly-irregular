@@ -124,14 +124,16 @@ func test_encounter_roll_yields_to_critical_events() -> void:
 
 func test_interact_reach_scales_by_context() -> void:
 	# "obj detection in the village is STILL TERRIBLE... opened a chest
-	# from 3-4 squares away" — the 80px Mode 7 probe applied to flat
-	# villages too. Flat scenes probe 40px.
+	# from 3-4 squares away" — then, 2026-12-01, still more than a body length.
+	# The press is now one shared edge-reach rule (InteractGeometry.press_target / in_reach),
+	# not a 40/80 point probe that landed inside a grab circle.
 	var src := FileAccess.get_file_as_string("res://src/exploration/OverworldController.gd")
-	# 2026-07-18 ultracode: literals live in InteractGeometry now (80/40 pinned by test_interact_geometry_contract) — this pin protects the context SPLIT itself.
-	assert_true("InteractGeometry.PROBE_REACH_MODE7 if Mode7Overlay.is_active else InteractGeometry.PROBE_REACH_FLAT" in src,
-		"interact probe must be 80px only under Mode 7 perspective; 40px flat")
-	assert_true("Vector2(0, reach)" in src and "Vector2(-reach, 0)" in src,
-		"all four facing probes must use the scaled reach")
+	assert_true("InteractGeometry.press_target(player)" in src,
+		"ui_accept must dispatch through InteractGeometry.press_target")
+	assert_true("InteractGeometry.in_reach(player, clicked)" in src,
+		"a click must still honour in_reach, not a far grab zone")
+	assert_eq(InteractGeometry.INTERACT_EDGE_REACH, 16.0,
+		"press reach is half a tile from the body's edge")
 
 
 func test_cutscene_director_refuses_reentry() -> void:

@@ -51,7 +51,7 @@ static func floor_chests() -> Dictionary:
 			{"id": "cave_f4", "type": "gold", "item": "", "amount": 0, "gold": 150, "cell": Vector2i(12, 1)},
 		],
 		5: [
-			{"id": "cave_f5", "type": "item", "item": "ether", "amount": 1, "gold": 0, "cell": Vector2i(14, 8)},
+			{"id": "cave_f5", "type": "item", "item": "ether", "amount": 1, "gold": 0, "cell": Vector2i(16, 10)},
 		],
 		7: [
 			{

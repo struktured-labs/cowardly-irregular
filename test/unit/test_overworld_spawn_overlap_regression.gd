@@ -23,15 +23,14 @@ extends GutTest
 ## against this question over one evening and all four were wrong; the physics query has no
 ## grid parameter to get wrong.
 ##
-## THE RADIUS IS radius + safe_margin, NOT AN ARBITRARY CUSHION. `OverworldPlayer` sets
-## `safe_margin = 4.0` (50x Godot's default) on top of its 4.0 radius, so 8.0 is the
-## clearance the shipped solver actually requires. Measured: a query margin of 4.0 adds
-## zero overlaps to a margin-free one, and a control at margin 30.0 adds 13 — so the knob
-## works and the zero is a real absence, not an inert parameter.
+## THE RADIUS IS radius + safe_margin, NOT AN ARBITRARY CUSHION, and the shape sits at
+## InteractGeometry.PLAYER_COLLISION_OFFSET so the visual feet (y=+16) cannot wade. Query
+## the same offset; a centred query would miss the feet and green-light a spawn that wades.
+## safe_margin is 2.0 on a 6.0 radius.
 
-const PLAYER_RADIUS := 4.0
-## OverworldPlayer:257 radius + :232 safe_margin — the shipped solver's real clearance.
-const SAFE_RADIUS := 8.0
+const PLAYER_RADIUS := 6.0  # InteractGeometry.PLAYER_COLLISION_RADIUS
+const PLAYER_SHAPE_OFFSET := Vector2(0, 8)  # InteractGeometry.PLAYER_COLLISION_OFFSET
+const SAFE_RADIUS := 8.0  # radius 6 + safe_margin 2
 const PLAYER_MASK := 1
 const EXPLORATION_DIR := "res://src/exploration"
 const NOT_MAPS := ["OverworldNPC.gd", "OverworldPlayer.gd", "OverworldController.gd", "OverworldMinimap.gd"]
@@ -101,9 +100,10 @@ func _measure(path: String) -> Dictionary:
 		if not (p is Vector2):
 			continue
 		out["spawns"] = int(out["spawns"]) + 1
-		if _clear_at(space, p as Vector2, SAFE_RADIUS):
+		# Query the feet-based collider, not the CharacterBody origin.
+		if _clear_at(space, (p as Vector2) + PLAYER_SHAPE_OFFSET, SAFE_RADIUS):
 			continue
-		var tight := not _clear_at(space, p as Vector2, PLAYER_RADIUS)
+		var tight := not _clear_at(space, (p as Vector2) + PLAYER_SHAPE_OFFSET, PLAYER_RADIUS)
 		out["offenders"].append("%s spawn '%s' at %s: %s" % [
 			path.get_file(), k, str(p),
 			"INSIDE a collider" if tight else "within the shipped safe_margin of one"])
