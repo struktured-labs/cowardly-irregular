@@ -24,6 +24,14 @@ const FAST_FORWARD_HOLD_SEC: float = 0.5
 const FAST_FORWARD_LINE_SEC: float = 0.25
 var _accept_hold: float = 0.0
 var _ff_line_timer: float = 0.0
+## When true, advancing the last line leaves the box on screen so a choice
+## menu can sit above the NPC's last words (FF6-style). Call dismiss_held_line()
+## when those choices resolve. skip_all() always hides.
+var keep_visible_on_finish: bool = false
+var _holding_last_line: bool = false
+## True while set_thinking(true) is in effect, including when the last line is
+## held and the dots live on the hint rather than covering the body.
+var _thinking: bool = false
 ## Seconds of the current line's recording, 0.0 when it has none; a recorded line plays no blips.
 var _line_voice_sec: float = 0.0
 
@@ -459,6 +467,8 @@ func _conversation_blocks_field() -> bool:
 		return true
 	if is_thinking():
 		return not _thinking_outlived_its_welcome()
+	if _holding_last_line:
+		return true
 	return not _dialogue_queue.is_empty()
 
 
@@ -971,7 +981,9 @@ func _draw_retro_border(parent: Control, width: float, height: float, color: Col
 ## PUBLIC API
 ## =====================
 
-func show_dialogue(dialogue_lines: Array) -> void:
+func show_dialogue(dialogue_lines: Array, keep_visible: bool = false) -> void:
+	keep_visible_on_finish = keep_visible
+	_holding_last_line = false
 	_dialogue_queue = dialogue_lines
 	_current_index = 0
 	_accept_hold = 0.0  # a button still held from closing the last box must not blow through this one
@@ -986,7 +998,17 @@ func show_dialogue(dialogue_lines: Array) -> void:
 
 func skip_all() -> void:
 	"""Immediately finish all dialogue (for cutscene skip)."""
+	keep_visible_on_finish = false
+	_holding_last_line = false
 	_finish_dialogue()
+
+
+## Hide a line that was left up for a choice menu. No-op if the box is already down.
+func dismiss_held_line() -> void:
+	keep_visible_on_finish = false
+	_holding_last_line = false
+	if visible:
+		_finish_dialogue()
 
 
 ## Wave C: toggle the LLM "thinking" indicator.
@@ -1009,22 +1031,32 @@ func set_thinking(active: bool) -> void:
 		# show_current_line rebuild will reflect the desired state through the
 		# stored typing-state machinery if needed.
 		return
-	if active == _thinking_label.visible:
+	if active == _thinking:
 		return  # Idempotent.
 
+	_thinking = active
 	if active:
 		# Pause the typewriter so the line under construction doesn't keep
 		# rendering behind the indicator.
 		if _typing_timer and is_instance_valid(_typing_timer):
 			_typing_timer.stop()
-		# Blank the body and hide the advance hint.
-		if _text_label and is_instance_valid(_text_label):
-			_text_label.text = ""
-		if _advance_hint and is_instance_valid(_advance_hint):
-			_advance_hint.visible = false
 		_thinking_dots_step = 0
-		_thinking_label.text = THINKING_FRAMES[0]
-		_thinking_label.visible = true
+		if _holding_last_line:
+			# Keep the NPC's last words visible; pulse the hint instead of
+			# covering the body with the thinking label.
+			if _thinking_label and is_instance_valid(_thinking_label):
+				_thinking_label.visible = false
+			if _advance_hint and is_instance_valid(_advance_hint):
+				_advance_hint.text = THINKING_FRAMES[0]
+				_advance_hint.visible = true
+		else:
+			# Blank the body and hide the advance hint.
+			if _text_label and is_instance_valid(_text_label):
+				_text_label.text = ""
+			if _advance_hint and is_instance_valid(_advance_hint):
+				_advance_hint.visible = false
+			_thinking_label.text = THINKING_FRAMES[0]
+			_thinking_label.visible = true
 		_thinking_since_ms = Time.get_ticks_msec()
 		if _thinking_timer and is_instance_valid(_thinking_timer):
 			_thinking_timer.start()
@@ -1035,18 +1067,24 @@ func set_thinking(active: bool) -> void:
 		_thinking_label.visible = false
 		if _thinking_timer and is_instance_valid(_thinking_timer):
 			_thinking_timer.stop()
+		if _holding_last_line and _advance_hint and is_instance_valid(_advance_hint):
+			_advance_hint.visible = false
 		thinking_ended.emit()
 
 
 func is_thinking() -> bool:
-	return _thinking_label != null and _thinking_label.visible
+	return _thinking
 
 
 func _on_thinking_tick() -> void:
-	if _thinking_label == null or not _thinking_label.visible:
+	if not _thinking:
 		return
 	_thinking_dots_step = (_thinking_dots_step + 1) % THINKING_FRAMES.size()
-	_thinking_label.text = THINKING_FRAMES[_thinking_dots_step]
+	var frame: String = THINKING_FRAMES[_thinking_dots_step]
+	if _holding_last_line and _advance_hint and is_instance_valid(_advance_hint):
+		_advance_hint.text = frame
+	elif _thinking_label and is_instance_valid(_thinking_label):
+		_thinking_label.text = frame
 
 
 ## A speaker tag that names a party job reads that job's name in the CURRENT world (cowir-story canon 21964: in W2-W6 the
@@ -1275,7 +1313,6 @@ func _advance_dialogue() -> void:
 
 
 func _finish_dialogue() -> void:
-	visible = false
 	_line_voice_sec = 0.0
 	if SoundManager:
 		SoundManager.stop_voiced_line(self)
@@ -1284,6 +1321,20 @@ func _finish_dialogue() -> void:
 	_current_index = 0
 	# The backlog belongs to the conversation that is ending; the next one starts empty.
 	_backlog.clear()
+	if keep_visible_on_finish:
+		# Leave the last line on screen for a choice menu sitting above it.
+		keep_visible_on_finish = false
+		_holding_last_line = true
+		_thinking = false
+		if _advance_hint and is_instance_valid(_advance_hint):
+			_advance_hint.visible = false
+		if _thinking_label and is_instance_valid(_thinking_label):
+			_thinking_label.visible = false
+		dialogue_finished.emit()
+		return
+	_holding_last_line = false
+	_thinking = false
+	visible = false
 	# Pair with the duck-on from show_dialogue. Idempotent per cowir-music's API — safe to call even if we never ducked (autoload was absent, etc.).
 	_duck_music_for_dialogue(false)
 	dialogue_finished.emit()
@@ -1304,7 +1355,7 @@ func _process(delta: float) -> void:
 		_hold_field_lock()
 	else:
 		_drop_field_lock()
-	if not visible or _dialogue_queue.is_empty() or (_thinking_label != null and _thinking_label.visible):
+	if not visible or _dialogue_queue.is_empty() or is_thinking():
 		_accept_hold = 0.0
 		return
 	if not Input.is_action_pressed("ui_accept"):
@@ -1328,6 +1379,11 @@ func _input(event: InputEvent) -> void:
 	if not visible:
 		return
 
+	# The last line is being held for a choice menu: confirm and click belong
+	# to that menu. Swallowing them here would make the choices un-selectable.
+	if _holding_last_line and not is_thinking():
+		return
+
 	# One step per stick push: ui_up/ui_down share the left stick's Y axis and carry no echo flag, so
 	# `not is_echo()` does not stop a ramp — one nudge opened the backlog and scrolled it five rows.
 	var nav: String = MenuNav.step(event)
@@ -1338,7 +1394,7 @@ func _input(event: InputEvent) -> void:
 	# the flag, this guard enforces it. We still apply `not event.is_echo()` to
 	# the ui_accept branch so OS key-repeat doesn't fire menu_select / sfx via
 	# a chained handler — matches the post-2026-04-30 regression bar.
-	if _thinking_label != null and _thinking_label.visible:
+	if is_thinking():
 		if event.is_action_pressed("ui_accept") and not event.is_echo():
 			get_viewport().set_input_as_handled()
 			return
