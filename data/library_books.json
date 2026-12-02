@@ -3,27 +3,33 @@
  "shelves": [
   {
    "id": "index",
-   "name": "Index"
+   "name": "Index",
+   "color": "#d8b040"
   },
   {
    "id": "battle",
-   "name": "Battle Craft"
+   "name": "Battle Craft",
+   "color": "#b83a3a"
   },
   {
    "id": "party",
-   "name": "Party & Jobs"
+   "name": "Party & Jobs",
+   "color": "#3a64b8"
   },
   {
    "id": "town",
-   "name": "Town & Travel"
+   "name": "Town & Travel",
+   "color": "#3a9a58"
   },
   {
    "id": "walkthrough",
-   "name": "Walkthrough"
+   "name": "Walkthrough",
+   "color": "#8a4ab0"
   },
   {
    "id": "automation",
-   "name": "Automation"
+   "name": "Automation",
+   "color": "#2a9aa0"
   }
  ],
  "books": [

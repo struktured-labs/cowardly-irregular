@@ -1446,6 +1446,12 @@ func _place_field_guides() -> int:
 		prop.name = "Guide_" + book_id
 		prop.position = _examine_px(cell)
 		prop.setup(str(book.get("title", "Field Guide")), func(): return LibraryBooks.pages_for(book_id))
+		var marker := Sprite2D.new()
+		marker.name = "GuideMarker"
+		marker.texture = LibraryBooks.marker_texture(str(book.get("shelf", "")))
+		marker.position = Vector2(0, 4)
+		marker.z_index = 1
+		prop.add_child(marker)
 		npcs.add_child(prop)
 		placed += 1
 	return placed

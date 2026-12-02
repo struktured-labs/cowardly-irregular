@@ -68,3 +68,28 @@ static func pages_for(book_id: String) -> Array:
 			"body": TutorialHints.resolve_tokens(str(page.get("body", ""))),
 		})
 	return out
+
+
+## The little closed book drawn on the floor where a guide waits, tinted by its shelf, so a
+## reader can see where the books are before the name label appears.
+static func marker_texture(shelf_id: String) -> ImageTexture:
+	var hex := "#c8a050"
+	for sh in shelves():
+		if str((sh as Dictionary).get("id", "")) == shelf_id:
+			hex = str((sh as Dictionary).get("color", hex))
+	var cover := Color.html(hex)
+	var dark := cover.darkened(0.45)
+	var img := Image.create(14, 11, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y in range(0, 10):
+		for x in range(0, 13):
+			var edge: bool = x == 0 or y == 0 or x == 12 or y == 9
+			img.set_pixel(x, y, dark if edge else cover)
+	for y in range(1, 9):
+		img.set_pixel(2, y, dark)
+	for x in range(4, 11):
+		img.set_pixel(x, 3, cover.lightened(0.35))
+		img.set_pixel(x, 5, cover.lightened(0.2))
+	for x in range(1, 13):
+		img.set_pixel(x, 10, Color(0.93, 0.88, 0.74))
+	return ImageTexture.create_from_image(img)

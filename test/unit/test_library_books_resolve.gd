@@ -40,6 +40,8 @@ func test_every_book_belongs_to_a_shelf_and_has_pages() -> void:
 	var shelf_ids := {}
 	for s in LibraryBooks.shelves():
 		shelf_ids[str((s as Dictionary).get("id", ""))] = true
+		assert_true(Color.html_is_valid(str((s as Dictionary).get("color", ""))), "shelf %s has no valid marker colour" % s.get("id", ""))
+		assert_not_null(LibraryBooks.marker_texture(str(s.get("id", ""))), "shelf %s draws a floor marker" % s.get("id", ""))
 	for b in LibraryBooks.books():
 		var id := str(b.get("id", ""))
 		assert_true(shelf_ids.has(str(b.get("shelf", ""))), "%s names an unknown shelf" % id)
