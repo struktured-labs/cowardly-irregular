@@ -153,6 +153,7 @@ func _ui_scripts(dir_path: String) -> Array:
 ## when `not battle_mode` — so the ledger drops it. The battle handlers still run first.
 const WINDOWED_WITHOUT_PAGING := [
 	{"path": "res://src/ui/EquipmentMenu.gd", "because": "shoulders_taken"},
+	{"path": "res://src/ui/autobattle/AutobattleGridEditor.gd", "because": "shoulders_taken"},
 ]
 
 
