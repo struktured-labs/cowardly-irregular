@@ -10011,13 +10011,13 @@
       "speaker": "Cave Rat King",
       "line": "A king targets the one who keeps his enemies upright.",
       "spoken": "A king targets the one who keeps his enemies upright.",
-      "source_sha": "d94077b9dbf27a40",
+      "source_sha": "b10bc2e62d42d267",
       "voice": "Chatterbox clone of VCTK p227 (CC BY 4.0), reference +7 st formants shifted, voice_refs/cave_rat_king.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.85 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "A king targets the one who kicks his enemies upright.",
-      "gain_db": 0.7
+      "seed": 10,
+      "whisper_heard": "A king targets the one who keeps his enemies upright.",
+      "gain_db": 2.2
     },
     "boss_line_cave_rat_king_34": {
       "description": "Cave Rat King voiced line (boss_dialogue taunt rotate_aggro)",
@@ -10545,14 +10545,14 @@
       "speaker": "Pyrroth",
       "line": "Your frost is a whisper against a furnace. Speak louder, or don't bother.",
       "spoken": "Your frost is a whisper against a furnace. Speak louder, or don't bother.",
-      "source_sha": "50e56038dcb18eba",
+      "source_sha": "a55b6b06892f117c",
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": 42,
-      "whisper_heard": "Your frost is a whisper against the furnace. Speak louder or don't bother.",
+      "seed": 10,
+      "whisper_heard": "Your frost is a whisper against a furnace. Speak louder or don't bother.",
       "whisper_score": 0.923,
-      "gain_db": 1.2
+      "gain_db": 3.9
     },
     "boss_line_pyrroth_33": {
       "description": "Pyrroth voiced line (boss_dialogue pyrroth.taunt.ice_resist)",
@@ -11834,14 +11834,14 @@
       "speaker": "Voltharion",
       "line": "FINALLY-FINALLY-FINALLY! A FIGHT! A REAL FIGHT!",
       "spoken": "Finally finally finally! A fight! A real fight!",
-      "source_sha": "9b427a5e4d880cf3",
+      "source_sha": "6d576b5ee05c6c88",
       "voice": "Chatterbox clone of VCTK p243 (London), reference +2 st formants shifted, voice_refs/voltharion.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.95 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "Finally, finally! A fight! A real fight!",
+      "seed": 10,
+      "whisper_heard": "Finally, finally, finally, a fight, a real fight.",
       "whisper_score": 0.933,
-      "gain_db": 0.2
+      "gain_db": 1.0
     },
     "boss_line_voltharion_01": {
       "description": "Voltharion voiced line (monsters lightning_dragon.intro)",
@@ -12340,14 +12340,14 @@
       "speaker": "Voltharion",
       "line": "Lightning? AT-me? Your-circuits-echo-MINE, little-storm!",
       "spoken": "Lightning? At-me? Your circuits echo mine, little-storm!",
-      "source_sha": "13e82bc5ceff3032",
+      "source_sha": "91faa8dedab118ae",
       "voice": "Chatterbox clone of VCTK p243 (London), reference +2 st formants shifted, voice_refs/voltharion.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.95 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "Lightning, at me, your circuits echo my little storm!",
+      "seed": 10,
+      "whisper_heard": "Lightning at me your circuits echo mine little storm",
       "whisper_score": 0.889,
-      "gain_db": 0.2
+      "gain_db": 1.4
     },
     "boss_line_voltharion_35": {
       "description": "Voltharion voiced line (boss_dialogue voltharion.taunt.lightning_resist)",
@@ -12429,14 +12429,14 @@
       "speaker": "Voltharion",
       "line": "You-raise-a-shield? I-raise-the-VOLTAGE! Numbers-climb-faster-than-yours!",
       "spoken": "You raise a shield? I raise the voltage! Numbers climb faster than yours!",
-      "source_sha": "bc05a6ec4f6c9ea1",
+      "source_sha": "fda3a829d5407554",
       "voice": "Chatterbox clone of VCTK p243 (London), reference +2 st formants shifted, voice_refs/voltharion.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.95 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "You raise the shield, I raise the voltage. Numbers climb faster than yours.",
+      "seed": 7,
+      "whisper_heard": "You raise a shield, I raise the voltage, numbers climb faster than yours.",
       "whisper_score": 0.923,
-      "gain_db": 0.2
+      "gain_db": 0.9
     },
     "boss_line_voltharion_41": {
       "description": "Voltharion voiced line (boss_dialogue voltharion.taunt.defense_boost)",
