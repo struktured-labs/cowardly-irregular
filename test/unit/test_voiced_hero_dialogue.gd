@@ -73,6 +73,31 @@ const PHASE2B := [
 	"res://data/cutscenes/world2_chapter8_memos.json",
 ]
 
+## Phase 2c: the rest of World 2, every non-Fighter line; their 16 Fighter lines wait on Harry (sfx 2026-12-02).
+const PHASE2C := [
+	"res://data/cutscenes/world2_arbiter_defeat.json",
+	"res://data/cutscenes/world2_arbiter_intro.json",
+	"res://data/cutscenes/world2_chapter11.json",
+	"res://data/cutscenes/world2_curator_defeat.json",
+	"res://data/cutscenes/world2_curator_intro.json",
+	"res://data/cutscenes/world2_epilogue.json",
+	"res://data/cutscenes/world2_fragment_arbiter.json",
+	"res://data/cutscenes/world2_fragment_curator.json",
+	"res://data/cutscenes/world2_fragment_tempo.json",
+	"res://data/cutscenes/world2_fragment_warden.json",
+	"res://data/cutscenes/world2_guidance_explore.json",
+	"res://data/cutscenes/world2_maple_heights_npcs.json",
+	"res://data/cutscenes/world2_oak_street_npcs.json",
+	"res://data/cutscenes/world2_orrery.json",
+	"res://data/cutscenes/world2_pc_association.json",
+	"res://data/cutscenes/world2_pc_maintenance.json",
+	"res://data/cutscenes/world2_pc_zoning.json",
+	"res://data/cutscenes/world2_prologue.json",
+	"res://data/cutscenes/world2_tempo_defeat.json",
+	"res://data/cutscenes/world2_warden_defeat.json",
+	"res://data/cutscenes/world2_warden_routine.json",
+]
+
 ## Phase 1b: 11 World 1 event chats (83 hero lines). Fighter Harry approved 2026-11-30.
 const PHASE1B := [
 	"res://data/cutscenes/event_chat_dragon_cave.json",
@@ -282,6 +307,12 @@ func test_phase2b_non_fighter_lines_have_clips() -> void:
 	var r := _non_fighter_gaps(PHASE2B)
 	assert_gt(r[0], 30, "CONTROL: Phase 2b's party lines were read (%d)" % r[0])
 	assert_eq(r[1].size(), 0, "every non-Fighter Phase 2b hero line needs a clip (missing: %s)" % ", ".join(r[1]))
+
+
+func test_phase2c_non_fighter_lines_have_clips() -> void:
+	var r := _non_fighter_gaps(PHASE2C)
+	assert_gt(r[0], 60, "CONTROL: Phase 2c's party lines were read (%d)" % r[0])
+	assert_eq(r[1].size(), 0, "every non-Fighter Phase 2c hero line needs a clip (missing: %s)" % ", ".join(r[1]))
 
 
 func test_fighter_phase1b_lines_have_clips() -> void:
