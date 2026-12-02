@@ -2558,6 +2558,7 @@ func _refresh_input_hint_bar(_connected: bool = true) -> void:
 	var lbl := find_child("HintLabel", true, false)
 	if lbl and lbl is Label:
 		(lbl as Label).text = Win98Menu.hint_text()
+		_fit_input_hint_bar()
 
 
 func _build_input_hint_bar() -> void:
@@ -2587,8 +2588,7 @@ func _build_input_hint_bar() -> void:
 	## the battle view, which is an overlay and has the room.
 	hint_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	## 520px held SIX tokens edge to edge; Repeat (2026-10-12) makes seven, so the bar is 600 wide.
-	## Measured on a rendered 1280x720 frame, not computed: seven fit on ONE line, which is why the
-	## 28px height is unchanged. Do not add autowrap — a second line cannot be shown at this height.
+	## At a large Text Size _fit_input_hint_bar slides it off the left column and wraps it; it grows upward.
 	hint_panel.offset_left = -300
 	hint_panel.offset_right = 300
 	hint_panel.offset_top = -34
@@ -2622,6 +2622,39 @@ func _build_input_hint_bar() -> void:
 	hint_panel.add_child(label)
 
 	ui_root.add_child(hint_panel)
+	_fit_input_hint_bar()
+
+
+## Gap kept between the hint bar and the left column (enemy list, log, turn order) or the screen edge.
+const HINT_BAR_EDGE_GAP := 6.0
+const HINT_BAR_MIN_WIDTH := 600.0
+
+## Centred when it fits; else slid right of the left column, and wrapped when even that is too narrow (cowir-adhoc 200%).
+func _fit_input_hint_bar() -> void:
+	var bar := get_node_or_null("UI/InputHintBar") as PanelContainer
+	var label := bar.get_node_or_null("HintLabel") as Label if bar else null
+	if label == null:
+		return
+	var vp_w: float = bar.get_parent_area_size().x
+	var left: float = BattleUIManager.LEFT_COLUMN_RIGHT + HINT_BAR_EDGE_GAP
+	var right: float = vp_w - HINT_BAR_EDGE_GAP
+	var chrome: float = bar.get_theme_stylebox("panel").get_minimum_size().x
+	var px: int = label.get_theme_font_size("font_size")
+	var text_w: float = label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var w: float = maxf(HINT_BAR_MIN_WIDTH, ceilf(text_w + chrome) + 2.0)
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.custom_minimum_size.x = 0.0
+	if w > right - left:
+		w = right - left
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size.x = w - chrome
+	var centre: float = clampf(vp_w * 0.5, left + w * 0.5, right - w * 0.5)
+	bar.offset_left = centre - vp_w * 0.5 - w * 0.5
+	bar.offset_right = centre - vp_w * 0.5 + w * 0.5
+	## Height set now, not on the next sort: the menu and party panel read this bar's top the same frame.
+	var box := bar.get_theme_stylebox("panel")
+	var text_h: float = label.get_theme_font("font").get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, w - chrome, px).y
+	bar.offset_top = bar.offset_bottom - maxf(28.0, ceilf(text_h + box.get_minimum_size().y))
 
 
 ## Weather v2 (2026-09-04): battle reflects the live overworld weather. Overlay tint +
