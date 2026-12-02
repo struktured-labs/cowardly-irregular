@@ -31357,13 +31357,13 @@
       "speaker": "Cleric",
       "line": "That's — you called yourself Unit 7.",
       "spoken": "That's — you called yourself Unit 7.",
-      "source_sha": "63d5f6781f43cd45",
+      "source_sha": "aea4ddb8151ffb4b",
       "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "That's You Called Yourself Unit 7.",
-      "gain_db": 3.9
+      "seed": 10,
+      "whisper_heard": "That's, you called yourself, Unit 7.",
+      "gain_db": 3.0
     },
     "hero_line_cleric_0115": {
       "description": "Cleric voiced dialogue (world4_chapter2)",
