@@ -209,7 +209,7 @@ func test_both_directions_persist_through_the_one_writer() -> void:
 	assert_almost_eq(float(GameState.default_battle_speed), BS.BATTLE_SPEEDS[3], 0.0001, "and a tap back up persists too")
 	var src: String = GdSource.code_of("res://src/battle/BattleScene.gd")
 	assert_eq(src.count("_battle_speed_index = "), 1,
-		"inside BattleScene, _apply_battle_speed_index must stay the ONE writer of the persisted index " +
+		"inside BattleScene, set_battle_speed_index must stay the ONE writer of the persisted index " +
 		"(New Game, save load and Settings set it from outside, by design)")
 
 

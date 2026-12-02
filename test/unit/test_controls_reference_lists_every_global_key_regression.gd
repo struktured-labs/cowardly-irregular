@@ -137,6 +137,7 @@ const ADVERTISED_AS := {
 	"dash": "1.7x",
 	"ability_zoom": "Zoom in on an ability",
 	"battle_open_log": "Battle log",  # the multiplier, unique to its row — "Run" also matches "Turbo — run it faster"
+	"cycle_battle_speed": "Cycle battle speed (in the field)",
 }
 
 

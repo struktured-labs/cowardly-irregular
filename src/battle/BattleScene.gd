@@ -1063,13 +1063,62 @@ func _notification(what: int) -> void:
 		_speed_hold_fired = false
 
 
-## The ONE writer of the persisted speed: the tap, the hold and any later caller all land here.
-func _apply_battle_speed_index(index: int) -> void:
-	_battle_speed_index = index
-	var speed = BATTLE_SPEEDS[_battle_speed_index]
+## The InputMap action for the field shortcut. Keyboard is the same raw ` key battle uses
+## (matched by position, so QWERTZ/AZERTY still work). The pad binding is the left trigger
+## (LT / ZL / L2), which is unused while walking the field — the north face already opens
+## the field menu, and the shoulders are Party Chat / Ask.
+const FIELD_SPEED_ACTION := "cycle_battle_speed"
+
+
+## The ONE writer of the persisted index: the in-battle tap/hold, the field menu, the field
+## shortcut and Settings all land here. persist=false when the caller writes settings.json
+## itself (Settings) or when a live battle still has instance UI to do (the apply below).
+static func set_battle_speed_index(index: int, persist: bool = true) -> void:
+	if BATTLE_SPEEDS.is_empty():
+		return
+	_battle_speed_index = clampi(index, 0, BATTLE_SPEEDS.size() - 1)
+	var speed: float = BATTLE_SPEEDS[_battle_speed_index]
 	# Options reads default_battle_speed; battle start applies this index. Same speed.
 	if GameState and "default_battle_speed" in GameState:
 		GameState.default_battle_speed = speed
+	if persist:
+		var tree := Engine.get_main_loop()
+		if tree is SceneTree:
+			var ss: Node = (tree as SceneTree).root.get_node_or_null("/root/SaveSystem")
+			if ss and ss.has_method("save_settings"):
+				ss.save_settings()
+
+
+## Step the ladder. wrap=true (Confirm, the field shortcut) loops; wrap=false (left/right) clamps.
+static func cycle_battle_speed(delta: int = 1, wrap: bool = true, persist: bool = true) -> int:
+	var n: int = BATTLE_SPEEDS.size()
+	if n <= 0:
+		return _battle_speed_index
+	var next: int = wrapi(_battle_speed_index + delta, 0, n) if wrap else clampi(_battle_speed_index + delta, 0, n - 1)
+	set_battle_speed_index(next, persist)
+	return _battle_speed_index
+
+
+static func battle_speed_label() -> String:
+	if _battle_speed_index < 0 or _battle_speed_index >= BATTLE_SPEED_LABELS.size():
+		return "?"
+	return BATTLE_SPEED_LABELS[_battle_speed_index]
+
+
+static func field_speed_toast_text() -> String:
+	return "Battle Speed: %s" % battle_speed_label()
+
+
+## The field shortcut's keyboard half: the key left of 1, same as in battle.
+static func is_field_speed_key_event(event: InputEvent) -> bool:
+	if event is InputEventKey and event.pressed and not event.echo:
+		return event.keycode == KEY_QUOTELEFT or event.physical_keycode == KEY_QUOTELEFT
+	return false
+
+
+func _apply_battle_speed_index(index: int) -> void:
+	set_battle_speed_index(index, false)
+	var speed = BATTLE_SPEEDS[_battle_speed_index]
 	_set_battle_time_scale(speed)
 	_update_speed_indicator()
 	_animate_speed_change()

@@ -1932,12 +1932,9 @@ func _save_voice_volume() -> void:
 
 func _save_battle_speed() -> void:
 	"""Save battle speed default setting + push to BattleScene static."""
-	if GameState:
-		GameState.default_battle_speed = battle_speed
-	# Use the preloaded class const (BATTLE_SCENE_SCRIPT) — preload errors
-	# at compile time, so no defensive `if BattleSceneScript:` skip is
-	# possible. Mirrors SaveSystem's BATTLE_SCENE_SCRIPT setup.
-	BATTLE_SCENE_SCRIPT._battle_speed_index = battle_speed_index
+	# The shared writer updates the static and GameState; persist=false because
+	# _persist_settings writes the whole settings file just below.
+	BATTLE_SCENE_SCRIPT.set_battle_speed_index(battle_speed_index, false)
 	settings_changed.emit("battle_speed", battle_speed)
 	print("[SETTINGS] Default battle speed set to %.2fx" % battle_speed)
 	_persist_settings()

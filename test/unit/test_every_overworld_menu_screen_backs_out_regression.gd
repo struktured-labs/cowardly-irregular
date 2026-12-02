@@ -1,6 +1,7 @@
 extends GutTest
 
 const GdSource := preload("res://test/unit/helpers/gd_source.gd")
+const BattleSceneScript := preload("res://src/battle/BattleScene.gd")
 
 ## struktured, 2026-09-23: "I enter the overworld menu… and get stuck in it", and to cowir-deploy
 ## "B is not back… wait it sometimes works". The menu-level cause (the pad button that opened the
@@ -8,8 +9,9 @@ const GdSource := preload("res://test/unit/helpers/gd_source.gd")
 ## This sweeps the other place a player gets stuck: every SCREEN the overworld menu opens.
 ##
 ## Rows are DERIVED from the live menu, and each row's kind is observed, not listed: it opens a screen
-## (_submenu_open), hands off to GameLoop (the menu closes itself), or emits menu_action. A new row is
-## covered the day it is added, and one that does none of those three is a dead row.
+## (_submenu_open), hands off to GameLoop (the menu closes itself), emits menu_action, or changes a
+## live setting in place (the Battle Speed row cycles the persisted rung and stays open). A new row is
+## covered the day it is added, and one that does none of those is a dead row.
 ##
 ## Measured on main @ 01d614ee7 before this file existed: all 19 screens close on ONE real Back and
 ## leave the menu open behind them. A ratchet, not a repair — it exists so a twentieth screen that
@@ -69,14 +71,22 @@ var _held_flags: Dictionary = {}
 
 
 ## The companion's Ask row is the one conditional row: the sweep runs with him in the party so it is offered.
+var _saved_speed_index: int = 0
+var _saved_speed_default: float = 0.0
+
+
 func before_each() -> void:
 	_held_flags = GameState.story_flags.duplicate(true)
 	GameState.set_story_flag(CompanionData.FLAG_WITH_PARTY, true)
+	_saved_speed_index = BattleSceneScript._battle_speed_index
+	_saved_speed_default = GameState.default_battle_speed
 
 
 func after_each() -> void:
 	Input.action_release("ui_cancel")
 	GameState.story_flags = _held_flags
+	BattleSceneScript._battle_speed_index = _saved_speed_index
+	GameState.default_battle_speed = _saved_speed_default
 
 
 func test_every_screen_the_menu_opens_closes_on_one_back() -> void:
@@ -119,12 +129,14 @@ func test_every_screen_the_menu_opens_closes_on_one_back() -> void:
 		var menu := await _open_menu(party)
 		var emitted := [false]
 		menu.menu_action.connect(func(_a, _t): emitted[0] = true)
+		var speed_was: int = BattleSceneScript._battle_speed_index
 		menu._handle_menu_action(id)
+		var sped: bool = BattleSceneScript._battle_speed_index != speed_was
 		await get_tree().create_timer(0.25).timeout   # past every screen's slide-in
 		if not _alive(menu):
 			continue   # hand-off to GameLoop: the menu closed itself on purpose
 		if not menu._submenu_open:
-			if not emitted[0]:
+			if not emitted[0] and not sped:
 				dead.append(id)
 			menu.queue_free()
 			await _frames(1)

@@ -2,6 +2,7 @@ extends Control
 class_name OverworldMenu
 
 const SettingsMenuScript = preload("res://src/ui/SettingsMenu.gd")
+const BattleSceneScript = preload("res://src/battle/BattleScene.gd")
 
 ## Overworld Menu - Standard JRPG pause menu
 ## Shows party stats on left, menu options on right
@@ -44,6 +45,7 @@ const BASE_MENU_OPTIONS = [
 	# users who can't easily tell which gamepad button toggles).
 	# Label updated dynamically in _build_ui based on current state.
 	{"id": "autobattle_toggle", "label": "Auto: …", "enabled": true},
+	{"id": "battle_speed", "label": "Battle Speed: …", "enabled": true},
 	{"id": "autobattle", "label": "Auto Rules", "enabled": true},
 	{"id": "autogrind", "label": "Autogrind", "enabled": true},
 	{"id": "cutscene_gallery", "label": "Theater", "enabled": true},
@@ -185,6 +187,46 @@ func refresh_autobattle_label() -> void:
 	_build_ui()
 
 
+func _battle_speed_row_label() -> String:
+	return "Battle Speed: %s" % BattleSceneScript.battle_speed_label()
+
+
+func _paint_battle_speed_label() -> void:
+	var text := _battle_speed_row_label()
+	for opt in _menu_options:
+		if opt.get("id", "") == "battle_speed":
+			opt["label"] = text
+			break
+
+
+## Keep the highlighted row: a rebuild used to snap the cursor back to the top.
+func refresh_battle_speed_label() -> void:
+	_paint_battle_speed_label()
+	var keep: int = selected_index
+	_ui_built = false
+	_build_ui()
+	if _menu_options.size() > 0:
+		selected_index = clampi(keep, 0, _menu_options.size() - 1)
+		_update_selection()
+
+
+func _selected_is_battle_speed() -> bool:
+	return selected_index >= 0 and selected_index < _menu_options.size() 		and str(_menu_options[selected_index].get("id", "")) == "battle_speed"
+
+
+## left/right clamp (like Settings); Confirm wraps. The shared writer persists the value.
+func _nudge_battle_speed(delta: int, wrap: bool) -> void:
+	var was: int = BattleSceneScript._battle_speed_index
+	BattleSceneScript.cycle_battle_speed(delta, wrap, true)
+	if BattleSceneScript._battle_speed_index == was:
+		if SoundManager:
+			SoundManager.play_ui("menu_error")
+		return
+	refresh_battle_speed_label()
+	if SoundManager:
+		SoundManager.play_ui("speed_change")
+
+
 func setup(game_party: Array) -> void:
 	"""Initialize menu with party data"""
 	party = game_party
@@ -202,6 +244,7 @@ func setup(game_party: Array) -> void:
 		if opt.get("id", "") == "autobattle_toggle":
 			opt["label"] = "Auto: ON" if any_auto_on else "Auto: OFF"
 			break
+	_paint_battle_speed_label()
 	## The companion's row exists only while he walks with the party; its label is CompanionData's.
 	if CompanionAsk.is_available():
 		_menu_options.insert(1, {"id": "companion_ask", "label": CompanionData.ask_label(), "enabled": true})
@@ -1046,6 +1089,11 @@ func _update_selection() -> void:
 ## One navigation step plus its feedback, shared by a keypress and a held repeat so the
 ## two can never drift apart.
 func _nav_step(action: String) -> void:
+	## On the Battle Speed row, left/right step the speed instead of changing columns.
+	## Other rows still walk the grid (struktured 2026-11-29).
+	if (action == "ui_left" or action == "ui_right") and _selected_is_battle_speed():
+		_nudge_battle_speed(-1 if action == "ui_left" else 1, false)
+		return
 	match action:
 		"ui_up":
 			selected_index = (selected_index - 1 + _menu_options.size()) % _menu_options.size()
@@ -1239,6 +1287,9 @@ func _handle_menu_action(action_id: String) -> void:
 			menu_action.emit("autobattle", target)
 			_release_companion_popup(false)
 			_close_menu()
+		"battle_speed":
+			# Stay on the row, like Auto: ON — Confirm cycles, the label updates in place.
+			_nudge_battle_speed(1, true)
 		"autobattle_toggle":
 			# Mouse path to the global sticky toggle (same effect as Minus).
 			# Emitting menu_action triggers GameLoop._toggle_all_autobattle,

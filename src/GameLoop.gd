@@ -304,6 +304,8 @@ var _field_settings_menu: Control = null
 var _party_chat_menu_layer: CanvasLayer = null
 var _party_chat_indicator: Control = null
 var _party_chat_indicator_layer: CanvasLayer = null
+## The field battle-speed shortcut's left trigger is an axis: latch so a squeeze is one step.
+var _field_speed_axis_held: bool = false
 
 ## Autogrind
 var _autogrind_controller: Node = null
@@ -1585,6 +1587,12 @@ func _input(event: InputEvent) -> void:
 				_open_companion_ask()
 				get_viewport().set_input_as_handled()
 
+	# Field battle-speed shortcut: the same ` key as in battle, plus the left trigger (LT / ZL / L2).
+	# Walking only — the field menu's Battle Speed row is the in-menu control, and LT on an open
+	# field menu already steps the highlighted party member.
+	if _try_field_battle_speed_shortcut(event):
+		get_viewport().set_input_as_handled()
+
 
 ## struktured 2026-08-25: "what about 'panicky mouse' buttons auto popping it up too".
 ## _unhandled_input receives ONLY events nothing consumed — so a click arriving here IS, by
@@ -1862,6 +1870,54 @@ func _sync_party_to_game_state() -> void:
 	# GameLoop store, which was never serialized — every earned drop was
 	# lost on reload. One-way push; the load path is the only reader.
 	GameState.equipment_pool = equipment_pool.duplicate(true)
+
+
+func _field_battle_speed_shortcut_open() -> bool:
+	if current_state != LoopState.EXPLORATION:
+		return false
+	if _character_creation_screen or _overworld_menu or _party_chat_menu:
+		return false
+	if _field_editor_open() or _field_modal_open():
+		return false
+	if InputLockManager and InputLockManager.is_locked():
+		return false
+	if _transition_in_progress or _in_exploration_transition():
+		return false
+	return true
+
+
+func _try_field_battle_speed_shortcut(event: InputEvent) -> bool:
+	# Always clear the trigger latch on release, even when a menu has opened over it.
+	if InputMap.has_action(BattleSceneScript.FIELD_SPEED_ACTION):
+		if event.is_action_released(BattleSceneScript.FIELD_SPEED_ACTION):
+			_field_speed_axis_held = false
+		elif event is InputEventJoypadMotion and event.is_action(BattleSceneScript.FIELD_SPEED_ACTION) 				and absf(event.axis_value) < 0.5:
+			_field_speed_axis_held = false
+	if not _field_battle_speed_shortcut_open():
+		return false
+	var fire := false
+	if BattleSceneScript.is_field_speed_key_event(event):
+		fire = true
+	elif InputMap.has_action(BattleSceneScript.FIELD_SPEED_ACTION) 			and event.is_action_pressed(BattleSceneScript.FIELD_SPEED_ACTION) and not event.is_echo() 			and not (event is InputEventKey):
+		# A trigger axis repeats; one squeeze is one rung.
+		if event is InputEventJoypadMotion:
+			if _field_speed_axis_held:
+				return true  # consumed, but already stepped
+			_field_speed_axis_held = true
+		fire = true
+	if not fire:
+		return false
+	BattleSceneScript.cycle_battle_speed(1, true, true)
+	if SoundManager:
+		SoundManager.play_ui("speed_change")
+	_show_field_battle_speed_toast()
+	return true
+
+
+func _show_field_battle_speed_toast() -> void:
+	if Toast:
+		var face: Font = UiFont.display() if UiFont else null
+		Toast.show(self, BattleSceneScript.field_speed_toast_text(), Toast.DEFAULT_COLOR, 2.0, face)
 
 
 func _open_overworld_menu() -> void:
