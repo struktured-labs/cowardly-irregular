@@ -1,0 +1,38 @@
+{
+  "id": "party_pop_w1_desert_sand",
+  "title": "W1 Desert Sand",
+  "world": 1,
+  "trigger": "party_pop_w1_desert_sand",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: first entry to desert terrain on the W1 overworld.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "rogue",
+      "speaker_fallback": "fighter",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Rogue",
+          "theme": "rogue",
+          "portrait": "rogue",
+          "story_key": "party_pop_w1_desert_sand.rogue_1",
+          "text": "Sand keeps every footprint. I will be walking carefully."
+        },
+        {
+          "speaker": "Fighter",
+          "theme": "fighter",
+          "portrait": "fighter",
+          "story_key": "party_pop_w1_desert_sand.fighter_1",
+          "text": "I will be walking tired.",
+          "skip_if_absent": true
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w1_desert_sand",
+      "value": true
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "id": "party_pop_w1_cave_chain_mail",
+  "title": "W1 Cave Chain Mail",
+  "world": 1,
+  "trigger": "party_pop_w1_cave_chain_mail",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: Chain Mail, floor 2, cell (19,4).",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "fighter",
+      "speaker_fallback": "rogue",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Fighter",
+          "theme": "fighter",
+          "portrait": "fighter",
+          "story_key": "party_pop_w1_cave_chain_mail.fighter_1",
+          "text": "Second chest, second useful thing. I am starting to trust this cave."
+        },
+        {
+          "speaker": "Mage",
+          "theme": "mage",
+          "portrait": "mage",
+          "story_key": "party_pop_w1_cave_chain_mail.mage_1",
+          "text": "Do not. Someone arranged this cave, and trust is part of the arrangement.",
+          "skip_if_absent": true
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w1_cave_chain_mail",
+      "value": true
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "party_pop_w2_dog_win",
+  "title": "W2 Dog Win",
+  "world": 2,
+  "trigger": "party_pop_w2_dog_win",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: first win over an unassuming dog.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "fighter",
+      "speaker_fallback": "rogue",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Fighter",
+          "theme": "fighter",
+          "portrait": "fighter",
+          "story_key": "party_pop_w2_dog_win.fighter_1",
+          "text": "We fought a dog."
+        },
+        {
+          "speaker": "Cleric",
+          "theme": "cleric",
+          "portrait": "cleric",
+          "story_key": "party_pop_w2_dog_win.cleric_1",
+          "text": "It started it.",
+          "skip_if_absent": true
+        },
+        {
+          "speaker": "Fighter",
+          "theme": "fighter",
+          "portrait": "fighter",
+          "story_key": "party_pop_w2_dog_win.fighter_2",
+          "text": "It was holding a stick."
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w2_dog_win",
+      "value": true
+    }
+  ]
+}

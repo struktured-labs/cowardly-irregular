@@ -1,0 +1,45 @@
+{
+  "id": "party_pop_w2_skate_punk_win",
+  "title": "W2 Skate Punk Win",
+  "world": 2,
+  "trigger": "party_pop_w2_skate_punk_win",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: first win over a skate punk.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "rogue",
+      "speaker_fallback": "fighter",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Rogue",
+          "theme": "rogue",
+          "portrait": "rogue",
+          "story_key": "party_pop_w2_skate_punk_win.rogue_1",
+          "text": "That kid had the better board and the worse manners. I respect one of those."
+        },
+        {
+          "speaker": "Mage",
+          "theme": "mage",
+          "portrait": "mage",
+          "story_key": "party_pop_w2_skate_punk_win.mage_1",
+          "text": "Which one?",
+          "skip_if_absent": true
+        },
+        {
+          "speaker": "Rogue",
+          "theme": "rogue",
+          "portrait": "rogue",
+          "story_key": "party_pop_w2_skate_punk_win.rogue_2",
+          "text": "The board."
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w2_skate_punk_win",
+      "value": true
+    }
+  ]
+}

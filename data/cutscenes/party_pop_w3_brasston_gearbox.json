@@ -1,0 +1,45 @@
+{
+  "id": "party_pop_w3_brasston_gearbox",
+  "title": "W3 Brasston Gearbox",
+  "world": 3,
+  "trigger": "party_pop_w3_brasston_gearbox",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: locked gear-box behind the inn, 2 Ether.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "mage",
+      "speaker_fallback": "cleric",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Mage",
+          "theme": "mage",
+          "portrait": "mage",
+          "story_key": "party_pop_w3_brasston_gearbox.mage_1",
+          "text": "Ether, in a locked gearbox behind the inn. The Schedule has a slot for everything."
+        },
+        {
+          "speaker": "Bard",
+          "theme": "bard",
+          "portrait": "bard",
+          "story_key": "party_pop_w3_brasston_gearbox.bard_1",
+          "text": "I assume this one is in the appendix.",
+          "skip_if_absent": true
+        },
+        {
+          "speaker": "Mage",
+          "theme": "mage",
+          "portrait": "mage",
+          "story_key": "party_pop_w3_brasston_gearbox.mage_2",
+          "text": "Page 145."
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w3_brasston_gearbox",
+      "value": true
+    }
+  ]
+}

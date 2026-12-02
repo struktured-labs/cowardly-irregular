@@ -1,0 +1,45 @@
+{
+  "id": "party_pop_w1_frosthold_lodge",
+  "title": "W1 Frosthold Lodge",
+  "world": 1,
+  "trigger": "party_pop_w1_frosthold_lodge",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: 2 Hi-Potion behind the lodge.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "fighter",
+      "speaker_fallback": "rogue",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Fighter",
+          "theme": "fighter",
+          "portrait": "fighter",
+          "story_key": "party_pop_w1_frosthold_lodge.fighter_1",
+          "text": "Two hi-potions behind the lodge. They are colder than the lodge."
+        },
+        {
+          "speaker": "Bard",
+          "theme": "bard",
+          "portrait": "bard",
+          "story_key": "party_pop_w1_frosthold_lodge.bard_1",
+          "text": "My trumpet has frozen to my lip. Nobody write that down.",
+          "skip_if_absent": true
+        },
+        {
+          "speaker": "Fighter",
+          "theme": "fighter",
+          "portrait": "fighter",
+          "story_key": "party_pop_w1_frosthold_lodge.fighter_2",
+          "text": "Nobody can hold a pen."
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w1_frosthold_lodge",
+      "value": true
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "party_pop_w4_contraband",
+  "title": "W4 Contraband",
+  "world": 4,
+  "trigger": "party_pop_w4_contraband",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: contraband stash behind the barracks, 2 Potion.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "rogue",
+      "speaker_fallback": "fighter",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Rogue",
+          "theme": "rogue",
+          "portrait": "rogue",
+          "story_key": "party_pop_w4_contraband.rogue_1",
+          "text": "A stash behind the barracks. Someone here is keeping two potions off the record."
+        },
+        {
+          "speaker": "Mage",
+          "theme": "mage",
+          "portrait": "mage",
+          "story_key": "party_pop_w4_contraband.mage_1",
+          "text": "Then taking them is a filing error.",
+          "skip_if_absent": true
+        },
+        {
+          "speaker": "Rogue",
+          "theme": "rogue",
+          "portrait": "rogue",
+          "story_key": "party_pop_w4_contraband.rogue_2",
+          "text": "Correct. I will file it later."
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w4_contraband",
+      "value": true
+    }
+  ]
+}

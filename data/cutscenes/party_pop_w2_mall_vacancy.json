@@ -1,0 +1,45 @@
+{
+  "id": "party_pop_w2_mall_vacancy",
+  "title": "W2 Mall Vacancy",
+  "world": 2,
+  "trigger": "party_pop_w2_mall_vacancy",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: yogurt shop's last delivery, 2 Ether.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "mage",
+      "speaker_fallback": "cleric",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Mage",
+          "theme": "mage",
+          "portrait": "mage",
+          "story_key": "party_pop_w2_mall_vacancy.mage_1",
+          "text": "The yogurt shop moved and left its last delivery behind."
+        },
+        {
+          "speaker": "Fighter",
+          "theme": "fighter",
+          "portrait": "fighter",
+          "story_key": "party_pop_w2_mall_vacancy.fighter_1",
+          "text": "Do we ask where it went?",
+          "skip_if_absent": true
+        },
+        {
+          "speaker": "Mage",
+          "theme": "mage",
+          "portrait": "mage",
+          "story_key": "party_pop_w2_mall_vacancy.mage_2",
+          "text": "We ask. Politely. Then we take the ether."
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w2_mall_vacancy",
+      "value": true
+    }
+  ]
+}

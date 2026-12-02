@@ -1,0 +1,38 @@
+{
+  "id": "party_pop_w3_upper_walkway",
+  "title": "W3 Upper Walkway",
+  "world": 3,
+  "trigger": "party_pop_w3_upper_walkway",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: Elixir at the end of the upper walkway.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "fighter",
+      "speaker_fallback": "rogue",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Fighter",
+          "theme": "fighter",
+          "portrait": "fighter",
+          "story_key": "party_pop_w3_upper_walkway.fighter_1",
+          "text": "Nobody told us about this stair. We found it anyway."
+        },
+        {
+          "speaker": "Rogue",
+          "theme": "rogue",
+          "portrait": "rogue",
+          "story_key": "party_pop_w3_upper_walkway.rogue_1",
+          "text": "That is the only way anything gets found.",
+          "skip_if_absent": true
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w3_upper_walkway",
+      "value": true
+    }
+  ]
+}

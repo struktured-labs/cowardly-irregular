@@ -1,0 +1,45 @@
+{
+  "id": "party_pop_w1_hedge_nook",
+  "title": "W1 Hedge Nook",
+  "world": 1,
+  "trigger": "party_pop_w1_hedge_nook",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: elixir in the hedge nook, reached through the gap at (18,2).",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "rogue",
+      "speaker_fallback": "fighter",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Rogue",
+          "theme": "rogue",
+          "portrait": "rogue",
+          "story_key": "party_pop_w1_hedge_nook.rogue_1",
+          "text": "A hedge with a gap in it is a door. The village just does not call it one."
+        },
+        {
+          "speaker": "Fighter",
+          "theme": "fighter",
+          "portrait": "fighter",
+          "story_key": "party_pop_w1_hedge_nook.fighter_1",
+          "text": "It had an elixir behind it.",
+          "skip_if_absent": true
+        },
+        {
+          "speaker": "Rogue",
+          "theme": "rogue",
+          "portrait": "rogue",
+          "story_key": "party_pop_w1_hedge_nook.rogue_2",
+          "text": "Then it was a door with a reason."
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w1_hedge_nook",
+      "value": true
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "party_pop_w1_eldertree_herbs",
+  "title": "W1 Eldertree Herbs",
+  "world": 1,
+  "trigger": "party_pop_w1_eldertree_herbs",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: 3 Ether in the herb garden.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "cleric",
+      "speaker_fallback": "bard",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Cleric",
+          "theme": "cleric",
+          "portrait": "cleric",
+          "story_key": "party_pop_w1_eldertree_herbs.cleric_1",
+          "text": "Three ethers, tucked in among the herbs. Somebody planted them on purpose."
+        },
+        {
+          "speaker": "Mage",
+          "theme": "mage",
+          "portrait": "mage",
+          "story_key": "party_pop_w1_eldertree_herbs.mage_1",
+          "text": "Or the herbs grew in sympathy.",
+          "skip_if_absent": true
+        },
+        {
+          "speaker": "Cleric",
+          "theme": "cleric",
+          "portrait": "cleric",
+          "story_key": "party_pop_w1_eldertree_herbs.cleric_2",
+          "text": "Do not make me argue botany."
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w1_eldertree_herbs",
+      "value": true
+    }
+  ]
+}

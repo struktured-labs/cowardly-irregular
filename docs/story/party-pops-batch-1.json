@@ -1,1005 +1,209 @@
 {
-  "_format": "PROVISIONAL. cowir-cutscenes' party-pop data format (branch lane/cutscenes-party-pop) is not final or pushed. This file uses the agreed fields: id, trigger, lines[{speaker,text,voice_clip_id}], once flag, speaker fallback, skip_if_absent. Rename keys to match their schema when it lands; the text is the deliverable.",
-  "_status": "DRAFT, needs Carmelo's ruling on every line. Nothing here is wired.",
-  "_speaker_note": "speaker is the base job id (Fighter, Mage, Cleric, Bard, Rogue). The displayed label resolves per world through data/job_world_names.json (e.g. W2 Security Guard, W3 Steamknight). All five jobs are present from the W1 prologue, so absence only means benched or KO'd.",
-  "_rules": [
-    "Party speakers only, in place, no backdrop, no NPC entering.",
-    "Always skippable.",
-    "Once only, via flag cutscene_flag_<id>.",
-    "No Snary lines: his chatter lives in data/companion_lines.json.",
-    "Rogue gets no gendered pronouns; none appear."
-  ],
-  "version": 0,
+  "_doc": "Index of party pops batch 1. Scenes live in data/cutscenes/<id>.json. trigger-ready rows are in data/party_pops.json (lane branch only); pending-hooks rows are in docs/story/party-pops-batch-1-pending-hooks.json.",
+  "version": 1,
   "pops": [
-    {
-      "id": "party_pop_w1_first_chest",
-      "world": 1,
-      "status": "approved",
-      "trigger": {
-        "type": "chest_open",
-        "map": "whispering_cave",
-        "chest_id": "cave_f1 (COMPLAINT_CHEST_ID, floor 1, cell (16,14))",
-        "file": "src/exploration/FirstDungeonLoot.gd:19; WhisperingCave.gd:922 _on_first_loot_chest_opened",
-        "where": "first Whispering Cave gear chest (Steel Sword)"
-      },
-      "lines": [
-        {
-          "speaker": "Rogue",
-          "text": "The first chest. And it is already better than the shop.",
-          "voice_clip_id": "event_chat_first_dungeon_loot.rogue_first_chest"
-        },
-        {
-          "speaker": "Fighter",
-          "text": "The shop charged more for less.",
-          "voice_clip_id": "event_chat_first_dungeon_loot.fighter_shop_charged"
-        },
-        {
-          "speaker": "Rogue",
-          "text": "That is not a surprise. That is a policy.",
-          "voice_clip_id": "event_chat_first_dungeon_loot.rogue_policy"
-        }
-      ],
-      "flag": "cutscene_flag_party_pop_w1_first_chest",
-      "speaker_fallback": null,
-      "requires": [],
-      "spoiler_note": "Already approved by Carmelo. cowir-cutscenes is restaging it as the reference pop. Not counted in the batch of 29."
-    },
     {
       "id": "party_pop_w1_remedies_counter",
       "world": 1,
-      "trigger": {
-        "type": "interact",
-        "map": "harmonia_village",
-        "target": "Mystic Remedies (Willow), first shop open",
-        "file": "src/maps/villages/HarmoniaVillage.gd:290",
-        "where": "item shop, VillageShop ITEM"
-      },
-      "lines": [
-        {
-          "speaker": "Mage",
-          "text": "Red water in a bottle. It smells of mint and it closes wounds.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Fighter",
-          "text": "Then it is the most honest thing for sale in this village.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "Pure tone. Nods at Bram's 'never been used' swords. No plot.",
-      "requires": [],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w1_remedies_counter",
-      "speaker_fallback": "Cleric"
+      "opener": "Mage",
+      "status": "pending-hooks",
+      "scene": "data/cutscenes/party_pop_w1_remedies_counter.json"
     },
     {
       "id": "party_pop_w1_inn_first_night",
       "world": 1,
-      "trigger": {
-        "type": "interact",
-        "map": "inn_interior",
-        "target": "first rest in Harmonia (rest complete)",
-        "file": "src/maps/interiors/InnInterior.gd:1551 _do_rest",
-        "where": "Sleepy Slime Inn; village_id harmonia"
-      },
-      "lines": [
-        {
-          "speaker": "Fighter",
-          "text": "A bed. A hot meal. A door that locks. I could get used to this.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Cleric",
-          "text": "Do not. We leave in the morning.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "No plot. Plays after the rest fade.",
-      "requires": [],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w1_inn_first_night",
-      "speaker_fallback": "Rogue"
+      "opener": "Fighter",
+      "status": "pending-hooks",
+      "scene": "data/cutscenes/party_pop_w1_inn_first_night.json"
     },
     {
       "id": "party_pop_w1_harmonia_crystal",
       "world": 1,
-      "trigger": {
-        "type": "interact",
-        "map": "harmonia_village",
-        "target": "village save crystal, first use",
-        "file": "src/maps/villages/BaseVillage.gd:1224 (SavePoint.save_requested), position HarmoniaVillage.gd:54",
-        "where": "save crystal by the fountain"
-      },
-      "lines": [
-        {
-          "speaker": "Bard",
-          "text": "The crystal remembers us so we do not have to. I find that moving and a little rude.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Mage",
-          "text": "It is a filing system. Please do not write a ballad about the filing.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Bard",
-          "text": "Too late. There is a bridge.",
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "'Remembers' is the crystal's job in W1. No wink at the player. Within the 1-2 percent budget.",
-      "requires": [],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w1_harmonia_crystal",
-      "speaker_fallback": "Mage"
+      "opener": "Bard",
+      "status": "pending-hooks",
+      "scene": "data/cutscenes/party_pop_w1_harmonia_crystal.json"
     },
     {
       "id": "party_pop_w1_hedge_nook",
       "world": 1,
-      "trigger": {
-        "type": "chest_open",
-        "map": "harmonia_village",
-        "chest_id": "harmonia_chest_hedge_nook",
-        "file": "src/maps/villages/HarmoniaVillage.gd:410",
-        "where": "elixir in the hedge nook, reached through the gap at (18,2)"
-      },
-      "lines": [
-        {
-          "speaker": "Rogue",
-          "text": "A hedge with a gap in it is a door. The village just does not call it one.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Fighter",
-          "text": "It had an elixir behind it.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Rogue",
-          "text": "Then it was a door with a reason.",
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "No plot. No pronoun for the Rogue.",
-      "requires": [],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w1_hedge_nook",
-      "speaker_fallback": "Fighter"
+      "opener": "Rogue",
+      "status": "trigger-ready",
+      "scene": "data/cutscenes/party_pop_w1_hedge_nook.json"
     },
     {
       "id": "party_pop_w1_cave_whisper_charm",
       "world": 1,
-      "trigger": {
-        "type": "chest_open",
-        "map": "whispering_cave",
-        "chest_id": "cave_f1_relic",
-        "file": "src/exploration/FirstDungeonLoot.gd:30; placed by src/maps/dungeons/WhisperingCave.gd:886",
-        "where": "Whisper Charm, floor 1, cell (8,4)"
-      },
-      "lines": [
-        {
-          "speaker": "Mage",
-          "text": "It hums at the same pitch as the cave air.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Cleric",
-          "text": "Is that good?",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Mage",
-          "text": "It is consistent. I will decide about good later.",
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "Echoes the item's own flavor text. Plays only if the first-chest pop is not still on screen (separate chest).",
-      "requires": [],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w1_cave_whisper_charm",
-      "speaker_fallback": "Cleric"
+      "opener": "Mage",
+      "status": "trigger-ready",
+      "scene": "data/cutscenes/party_pop_w1_cave_whisper_charm.json"
     },
     {
       "id": "party_pop_w1_cave_chain_mail",
       "world": 1,
-      "trigger": {
-        "type": "chest_open",
-        "map": "whispering_cave",
-        "chest_id": "cave_f2",
-        "file": "src/exploration/FirstDungeonLoot.gd:37; WhisperingCave.gd:886",
-        "where": "Chain Mail, floor 2, cell (19,4)"
-      },
-      "lines": [
-        {
-          "speaker": "Fighter",
-          "text": "Second chest, second useful thing. I am starting to trust this cave.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Mage",
-          "text": "Do not. Someone arranged this cave, and trust is part of the arrangement.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "Repeats what the Mage already said on entering (court magic arranged the floors). No new reveal.",
-      "requires": [
-        "cutscene_flag_chapter3_complete"
-      ],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w1_cave_chain_mail",
-      "speaker_fallback": "Rogue"
+      "opener": "Fighter",
+      "status": "trigger-ready",
+      "scene": "data/cutscenes/party_pop_w1_cave_chain_mail.json"
     },
     {
       "id": "party_pop_w1_cave_lever",
       "world": 1,
-      "trigger": {
-        "type": "interact",
-        "map": "whispering_cave",
-        "target": "floor 3 lever, first pull",
-        "file": "src/exploration/DungeonPuzzleLayer.gd (lever); sign text WhisperingCave.gd:408 _LORE[3]",
-        "where": "lever beside the floor 3 down-stair"
-      },
-      "lines": [
-        {
-          "speaker": "Bard",
-          "text": "The sign says the lever is the entire tutorial. I will be quoting that at parties.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Fighter",
-          "text": "You do not go to parties.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Bard",
-          "text": "I will start. For the quote.",
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "Quotes the in-game sign, which already jokes about itself. The wink is the sign's, not new.",
-      "requires": [],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w1_cave_lever",
-      "speaker_fallback": "Mage"
+      "opener": "Bard",
+      "status": "pending-hooks",
+      "scene": "data/cutscenes/party_pop_w1_cave_lever.json"
     },
     {
       "id": "party_pop_w1_cave_crystal",
       "world": 1,
-      "trigger": {
-        "type": "interact",
-        "map": "whispering_cave",
-        "target": "floor 3 save crystal, first use",
-        "file": "src/maps/dungeons/WhisperingCave.gd:447",
-        "where": "save crystal west of the floor 3 down-stair"
-      },
-      "lines": [
-        {
-          "speaker": "Cleric",
-          "text": "Crystal light. It is the only warm thing down here that wants nothing from us.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Rogue",
-          "text": "Say that quietly. The walls have been listening since the first floor.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "'Whispering' Cave pun only. No reveal.",
-      "requires": [],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w1_cave_crystal",
-      "speaker_fallback": "Bard"
+      "opener": "Cleric",
+      "status": "pending-hooks",
+      "scene": "data/cutscenes/party_pop_w1_cave_crystal.json"
     },
     {
       "id": "party_pop_w1_cave_last_meal",
       "world": 1,
-      "trigger": {
-        "type": "chest_open",
-        "map": "whispering_cave",
-        "chest_id": "cave_f5",
-        "file": "src/exploration/FirstDungeonLoot.gd:55; WhisperingCave.gd:886",
-        "where": "Ether, floor 5, cell (14,8), near the Warden's tally wall"
-      },
-      "lines": [
-        {
-          "speaker": "Fighter",
-          "text": "An ether on the floor before the Warden. Somebody left us a lunch.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Cleric",
-          "text": "Or a last meal. Please do not squint at it.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "Foreshadows the Warden fight the party already knows is coming. Gate on the chest only; the tally wall's own first-approach cutscene stays separate.",
-      "requires": [],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w1_cave_last_meal",
-      "speaker_fallback": "Rogue"
+      "opener": "Fighter",
+      "status": "trigger-ready",
+      "scene": "data/cutscenes/party_pop_w1_cave_last_meal.json"
     },
     {
       "id": "party_pop_w1_first_win",
       "world": 1,
-      "trigger": {
-        "type": "post_battle",
-        "map": "overworld",
-        "enemy": "slime (pool overworld_plains)",
-        "first_win_only": true,
-        "file": "src/GameLoop.gd:4407 _on_battle_ended",
-        "where": "first overworld victory of the save"
-      },
-      "lines": [
-        {
-          "speaker": "Cleric",
-          "text": "Everyone is standing. I am counting that as a good first day.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Fighter",
-          "text": "It was a slime.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Cleric",
-          "text": "A good first day for a slime, then.",
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "No plot. Only on a clean win (no KO), so it never contradicts the wipe chat.",
-      "requires": [],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w1_first_win",
-      "speaker_fallback": "Bard"
+      "opener": "Cleric",
+      "status": "pending-hooks",
+      "scene": "data/cutscenes/party_pop_w1_first_win.json"
     },
     {
       "id": "party_pop_w1_eldertree_herbs",
       "world": 1,
-      "trigger": {
-        "type": "chest_open",
-        "map": "eldertree_village",
-        "chest_id": "eldertree_chest_1",
-        "file": "src/maps/villages/EldertreeVillage.gd:232",
-        "where": "3 Ether in the herb garden"
-      },
-      "lines": [
-        {
-          "speaker": "Cleric",
-          "text": "Three ethers, tucked in among the herbs. Somebody planted them on purpose.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Mage",
-          "text": "Or the herbs grew in sympathy.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Cleric",
-          "text": "Do not make me argue botany.",
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "No plot. Eldertree's corruption story is untouched.",
-      "requires": [],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w1_eldertree_herbs",
-      "speaker_fallback": "Bard"
+      "opener": "Cleric",
+      "status": "trigger-ready",
+      "scene": "data/cutscenes/party_pop_w1_eldertree_herbs.json"
     },
     {
       "id": "party_pop_w1_frosthold_lodge",
       "world": 1,
-      "trigger": {
-        "type": "chest_open",
-        "map": "frosthold_village",
-        "chest_id": "frosthold_chest_1",
-        "file": "src/maps/villages/FrostholdVillage.gd:226",
-        "where": "2 Hi-Potion behind the lodge"
-      },
-      "lines": [
-        {
-          "speaker": "Fighter",
-          "text": "Two hi-potions behind the lodge. They are colder than the lodge.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Bard",
-          "text": "My trumpet has frozen to my lip. Nobody write that down.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Fighter",
-          "text": "Nobody can hold a pen.",
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "No plot.",
-      "requires": [],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w1_frosthold_lodge",
-      "speaker_fallback": "Rogue"
+      "opener": "Fighter",
+      "status": "trigger-ready",
+      "scene": "data/cutscenes/party_pop_w1_frosthold_lodge.json"
     },
     {
       "id": "party_pop_w1_scriptura_book_bin",
       "world": 1,
-      "trigger": {
-        "type": "chest_open",
-        "map": "scriptura_plaza",
-        "chest_id": "scriptura_overdue_book_bin",
-        "file": "src/maps/villages/ScripturaPlaza.gd:246",
-        "where": "Overdue Guild Book in the plaza bin"
-      },
-      "lines": [
-        {
-          "speaker": "Rogue",
-          "text": "A bin for the overdue means they planned for you to fail. I respect the planning.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Mage",
-          "text": "Overdue, and still catalogued. The Guild is at least consistent.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "Stays inside the Guild's existing 'books, functions, variables' register. No design-maker talk.",
-      "requires": [],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w1_scriptura_book_bin",
-      "speaker_fallback": "Fighter"
+      "opener": "Rogue",
+      "status": "trigger-ready",
+      "scene": "data/cutscenes/party_pop_w1_scriptura_book_bin.json"
     },
     {
       "id": "party_pop_w1_desert_sand",
       "world": 1,
-      "trigger": {
-        "type": "tile_step",
-        "map": "overworld",
-        "region": "desert terrain, first step",
-        "file": "src/GameLoop.gd:5617 _current_terrain (pool overworld_desert)",
-        "where": "first entry to desert terrain on the W1 overworld"
-      },
-      "lines": [
-        {
-          "speaker": "Rogue",
-          "text": "Sand keeps every footprint. I will be walking carefully.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Fighter",
-          "text": "I will be walking tired.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "No plot. Needs a terrain-region hook (see hooks list).",
-      "requires": [],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w1_desert_sand",
-      "speaker_fallback": "Fighter"
+      "opener": "Rogue",
+      "status": "pending-hooks",
+      "scene": "data/cutscenes/party_pop_w1_desert_sand.json"
     },
     {
       "id": "party_pop_w2_lunchbox",
       "world": 2,
-      "trigger": {
-        "type": "chest_open",
-        "map": "maple_heights_village",
-        "chest_id": "maple_heights_chest_1",
-        "file": "src/maps/villages/MapleHeightsVillage.gd:266",
-        "where": "forgotten lunchbox, 2 Potion, behind the house"
-      },
-      "lines": [
-        {
-          "speaker": "Cleric",
-          "text": "Someone packed this lunchbox with care. Nobody came back for it.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Rogue",
-          "text": "Nobody comes back for things here.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "Rides on the 'relocated' children the Mail Carrier already mentions. No answer given. W2 oddity level only.",
-      "requires": [
-        "cutscene_flag_world2_chapter2_complete"
-      ],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w2_lunchbox",
-      "speaker_fallback": "Bard"
+      "opener": "Cleric",
+      "status": "trigger-ready",
+      "scene": "data/cutscenes/party_pop_w2_lunchbox.json"
     },
     {
       "id": "party_pop_w2_mall_vacancy",
       "world": 2,
-      "trigger": {
-        "type": "chest_open",
-        "map": "maple_heights_strip_mall",
-        "chest_id": "maple_strip_mall_vacancy",
-        "file": "src/maps/villages/MapleStripMall.gd:137",
-        "where": "yogurt shop's last delivery, 2 Ether"
-      },
-      "lines": [
-        {
-          "speaker": "Mage",
-          "text": "The yogurt shop moved and left its last delivery behind.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Fighter",
-          "text": "Do we ask where it went?",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Mage",
-          "text": "We ask. Politely. Then we take the ether.",
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "Uses the mall's own rearranging joke. No reveal.",
-      "requires": [
-        "cutscene_flag_world2_chapter1_complete"
-      ],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w2_mall_vacancy",
-      "speaker_fallback": "Cleric"
+      "opener": "Mage",
+      "status": "trigger-ready",
+      "scene": "data/cutscenes/party_pop_w2_mall_vacancy.json"
     },
     {
       "id": "party_pop_w2_armory_half_off",
       "world": 2,
-      "trigger": {
-        "type": "interact",
-        "map": "maple_heights_strip_mall",
-        "target": "Armory Owner (npc_id armory_owner_w2), first talk",
-        "file": "src/maps/villages/MapleStripMall.gd:194",
-        "where": "Ye Olde Medieval Surplus counter"
-      },
-      "lines": [
-        {
-          "speaker": "Rogue",
-          "text": "Everything here is half off. Half of what, nobody says.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Fighter",
-          "text": "Of the price.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Rogue",
-          "text": "Which price.",
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "Pricing joke only. Gate on world2_chapter1 so it never talks over the Surplus shopkeeper's intro.",
-      "requires": [
-        "cutscene_flag_world2_chapter1_complete"
-      ],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w2_armory_half_off",
-      "speaker_fallback": "Fighter"
+      "opener": "Rogue",
+      "status": "pending-hooks",
+      "scene": "data/cutscenes/party_pop_w2_armory_half_off.json"
     },
     {
       "id": "party_pop_w2_inn_moms_room",
       "world": 2,
-      "trigger": {
-        "type": "interact",
-        "map": "inn_interior",
-        "target": "first rest in Maple Heights (rest complete)",
-        "file": "src/maps/interiors/InnInterior.gd:1551 _do_rest",
-        "where": "Mom's Guest Room; inn name from MapleHeightsVillage.gd:188"
-      },
-      "lines": [
-        {
-          "speaker": "Bard",
-          "text": "'Mom's Guest Room.' Whose mom?",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Mage",
-          "text": "It was not offered. Do not ask.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Bard",
-          "text": "I am asking in the margin.",
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "Suburban weirdness, nothing more.",
-      "requires": [
-        "cutscene_flag_world2_chapter1_complete"
-      ],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w2_inn_moms_room",
-      "speaker_fallback": "Mage"
+      "opener": "Bard",
+      "status": "pending-hooks",
+      "scene": "data/cutscenes/party_pop_w2_inn_moms_room.json"
     },
     {
       "id": "party_pop_w2_dog_win",
       "world": 2,
-      "trigger": {
-        "type": "post_battle",
-        "map": "suburban_overworld",
-        "enemy": "unassuming_dog",
-        "first_win_only": true,
-        "file": "data/enemy_pools.json suburban_overworld; src/GameLoop.gd:4407",
-        "where": "first win over an unassuming dog"
-      },
-      "lines": [
-        {
-          "speaker": "Fighter",
-          "text": "We fought a dog.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Cleric",
-          "text": "It started it.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Fighter",
-          "text": "It was holding a stick.",
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "No plot.",
-      "requires": [
-        "cutscene_flag_world2_chapter2_complete"
-      ],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w2_dog_win",
-      "speaker_fallback": "Rogue"
+      "opener": "Fighter",
+      "status": "trigger-ready",
+      "scene": "data/cutscenes/party_pop_w2_dog_win.json"
     },
     {
       "id": "party_pop_w2_cranky_lady_win",
       "world": 2,
-      "trigger": {
-        "type": "post_battle",
-        "map": "suburban_overworld",
-        "enemy": "cranky_lady",
-        "first_win_only": true,
-        "file": "data/enemy_pools.json suburban_overworld; src/GameLoop.gd:4407",
-        "where": "first win over a cranky lady"
-      },
-      "lines": [
-        {
-          "speaker": "Bard",
-          "text": "I apologized mid battle. It did not help the review.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Mage",
-          "text": "There is a review?",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Bard",
-          "text": "There is always a review.",
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "'Review' is HOA flavor. Mild. Do not expand toward ratings or the player.",
-      "requires": [
-        "cutscene_flag_world2_chapter2_complete"
-      ],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w2_cranky_lady_win",
-      "speaker_fallback": "Mage"
+      "opener": "Bard",
+      "status": "trigger-ready",
+      "scene": "data/cutscenes/party_pop_w2_cranky_lady_win.json"
     },
     {
       "id": "party_pop_w2_skate_punk_win",
       "world": 2,
-      "trigger": {
-        "type": "post_battle",
-        "map": "suburban_overworld",
-        "enemy": "skate_punk",
-        "first_win_only": true,
-        "file": "data/enemy_pools.json suburban_overworld; src/GameLoop.gd:4407",
-        "where": "first win over a skate punk"
-      },
-      "lines": [
-        {
-          "speaker": "Rogue",
-          "text": "That kid had the better board and the worse manners. I respect one of those.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Mage",
-          "text": "Which one?",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Rogue",
-          "text": "The board.",
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "No plot. Rogue pronoun-free.",
-      "requires": [
-        "cutscene_flag_world2_chapter2_complete"
-      ],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w2_skate_punk_win",
-      "speaker_fallback": "Fighter"
+      "opener": "Rogue",
+      "status": "trigger-ready",
+      "scene": "data/cutscenes/party_pop_w2_skate_punk_win.json"
     },
     {
       "id": "party_pop_w3_brasston_gearbox",
       "world": 3,
-      "trigger": {
-        "type": "chest_open",
-        "map": "brasston_village",
-        "chest_id": "brasston_chest_1",
-        "file": "src/maps/villages/BrasstonVillage.gd:266",
-        "where": "locked gear-box behind the inn, 2 Ether"
-      },
-      "lines": [
-        {
-          "speaker": "Mage",
-          "text": "Ether, in a locked gearbox behind the inn. The Schedule has a slot for everything.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Bard",
-          "text": "I assume this one is in the appendix.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Mage",
-          "text": "Page 145.",
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "Calls back the 4:07 tea chat's civic appendix. Pattern-noticing only, W3 budget (20 percent).",
-      "requires": [
-        "cutscene_flag_world3_chapter1_complete"
-      ],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w3_brasston_gearbox",
-      "speaker_fallback": "Cleric"
+      "opener": "Mage",
+      "status": "trigger-ready",
+      "scene": "data/cutscenes/party_pop_w3_brasston_gearbox.json"
     },
     {
       "id": "party_pop_w3_cog_and_pillow",
       "world": 3,
-      "trigger": {
-        "type": "interact",
-        "map": "inn_interior",
-        "target": "first rest in Brasston (rest complete)",
-        "file": "src/maps/interiors/InnInterior.gd:1551 _do_rest",
-        "where": "The Cog & Pillow; BrasstonVillage.gd:188"
-      },
-      "lines": [
-        {
-          "speaker": "Cleric",
-          "text": "The bed was made before we asked for it.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Rogue",
-          "text": "Then someone knew we were coming. Or knew that everyone does.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "Suspicion without proof, as W3 allows. No Regulator reveal.",
-      "requires": [
-        "cutscene_flag_world3_chapter1_complete"
-      ],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w3_cog_and_pillow",
-      "speaker_fallback": "Bard"
+      "opener": "Cleric",
+      "status": "pending-hooks",
+      "scene": "data/cutscenes/party_pop_w3_cog_and_pillow.json"
     },
     {
       "id": "party_pop_w3_upper_walkway",
       "world": 3,
-      "trigger": {
-        "type": "chest_open",
-        "map": "brasston_village",
-        "chest_id": "brasston_chest_4",
-        "file": "src/maps/villages/BrasstonVillage.gd:292",
-        "where": "Elixir at the end of the upper walkway"
-      },
-      "lines": [
-        {
-          "speaker": "Fighter",
-          "text": "Nobody told us about this stair. We found it anyway.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Rogue",
-          "text": "That is the only way anything gets found.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "No plot.",
-      "requires": [
-        "cutscene_flag_world3_chapter1_complete"
-      ],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w3_upper_walkway",
-      "speaker_fallback": "Rogue"
+      "opener": "Fighter",
+      "status": "trigger-ready",
+      "scene": "data/cutscenes/party_pop_w3_upper_walkway.json"
     },
     {
       "id": "party_pop_w4_workers_barracks",
       "world": 4,
-      "trigger": {
-        "type": "interact",
-        "map": "inn_interior",
-        "target": "first rest in Rivet Row (rest complete)",
-        "file": "src/maps/interiors/InnInterior.gd:1551 _do_rest",
-        "where": "Workers' Barracks; RivetRowVillage.gd:163"
-      },
-      "lines": [
-        {
-          "speaker": "Bard",
-          "text": "A bunk, a locker, and a schedule. I will say the rest period out loud so it feels announced.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Fighter",
-          "text": "It is not announced.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Bard",
-          "text": "I am announcing it.",
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "No Calibrant content. Plays on the PA Announcer label.",
-      "requires": [
-        "cutscene_flag_world4_chapter1_complete"
-      ],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w4_workers_barracks",
-      "speaker_fallback": "Mage"
+      "opener": "Bard",
+      "status": "pending-hooks",
+      "scene": "data/cutscenes/party_pop_w4_workers_barracks.json"
     },
     {
       "id": "party_pop_w4_contraband",
       "world": 4,
-      "trigger": {
-        "type": "chest_open",
-        "map": "rivet_row_village",
-        "chest_id": "rivet_row_chest_1",
-        "file": "src/maps/villages/RivetRowVillage.gd:219",
-        "where": "contraband stash behind the barracks, 2 Potion"
-      },
-      "lines": [
-        {
-          "speaker": "Rogue",
-          "text": "A stash behind the barracks. Someone here is keeping two potions off the record.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Mage",
-          "text": "Then taking them is a filing error.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Rogue",
-          "text": "Correct. I will file it later.",
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "Industrial paperwork joke. No reveal beyond what W4 has shown.",
-      "requires": [
-        "cutscene_flag_world4_chapter1_complete"
-      ],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w4_contraband",
-      "speaker_fallback": "Fighter"
+      "opener": "Rogue",
+      "status": "trigger-ready",
+      "scene": "data/cutscenes/party_pop_w4_contraband.json"
     },
     {
       "id": "party_pop_w5_unclaimed_memory",
       "world": 5,
-      "trigger": {
-        "type": "chest_open",
-        "map": "node_prime_village",
-        "chest_id": "node_prime_chest_1",
-        "file": "src/maps/villages/NodePrimeVillage.gd:237",
-        "where": "corrupted data packet, 2 Ether"
-      },
-      "lines": [
-        {
-          "speaker": "Mage",
-          "text": "An unclaimed block of memory, marked corrupted. Nobody has asked for it back.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Cleric",
-          "text": "Then it is ours until someone does.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "W5 system-visible tone. No Snary, no Calibrant.",
-      "requires": [
-        "cutscene_flag_world5_chapter1_complete"
-      ],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w5_unclaimed_memory",
-      "speaker_fallback": "Cleric"
+      "opener": "Mage",
+      "status": "trigger-ready",
+      "scene": "data/cutscenes/party_pop_w5_unclaimed_memory.json"
     },
     {
       "id": "party_pop_w5_sleep_exe",
       "world": 5,
-      "trigger": {
-        "type": "interact",
-        "map": "inn_interior",
-        "target": "first rest in Node Prime (rest complete)",
-        "file": "src/maps/interiors/InnInterior.gd:1551 _do_rest",
-        "where": "Sleep.exe; NodePrimeVillage.gd:179"
-      },
-      "lines": [
-        {
-          "speaker": "Mage",
-          "text": "It is called Sleep.exe. I am choosing not to open it.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Bard",
-          "text": "I opened it. It is a bed.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "No plot.",
-      "requires": [
-        "cutscene_flag_world5_chapter1_complete"
-      ],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w5_sleep_exe",
-      "speaker_fallback": "Cleric"
+      "opener": "Mage",
+      "status": "pending-hooks",
+      "scene": "data/cutscenes/party_pop_w5_sleep_exe.json"
     },
     {
       "id": "party_pop_w6_left_behind",
       "world": 6,
-      "trigger": {
-        "type": "chest_open",
-        "map": "vertex_village",
-        "chest_id": "vertex_chest_1",
-        "file": "src/maps/villages/VertexVillage.gd:180",
-        "where": "elixir 'left behind', no explanation"
-      },
-      "lines": [
-        {
-          "speaker": "Bard",
-          "text": "Someone left us an elixir and no explanation.",
-          "voice_clip_id": null
-        },
-        {
-          "speaker": "Mage",
-          "text": "An explanation would only make it smaller.",
-          "skip_if_absent": true,
-          "voice_clip_id": null
-        }
-      ],
-      "spoiler_note": "Gentle. Says nothing about the ending or the Calibrant's question.",
-      "requires": [
-        "cutscene_flag_world6_chapter1_complete"
-      ],
-      "label": null,
-      "flag": "cutscene_flag_party_pop_w6_left_behind",
-      "speaker_fallback": "Mage"
+      "opener": "Bard",
+      "status": "trigger-ready",
+      "scene": "data/cutscenes/party_pop_w6_left_behind.json"
     }
   ]
 }

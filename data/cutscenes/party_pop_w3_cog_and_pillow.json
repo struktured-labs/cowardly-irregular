@@ -1,0 +1,38 @@
+{
+  "id": "party_pop_w3_cog_and_pillow",
+  "title": "W3 Cog And Pillow",
+  "world": 3,
+  "trigger": "party_pop_w3_cog_and_pillow",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: The Cog & Pillow; BrasstonVillage.gd:188.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "cleric",
+      "speaker_fallback": "bard",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Cleric",
+          "theme": "cleric",
+          "portrait": "cleric",
+          "story_key": "party_pop_w3_cog_and_pillow.cleric_1",
+          "text": "The bed was made before we asked for it."
+        },
+        {
+          "speaker": "Rogue",
+          "theme": "rogue",
+          "portrait": "rogue",
+          "story_key": "party_pop_w3_cog_and_pillow.rogue_1",
+          "text": "Then someone knew we were coming. Or knew that everyone does.",
+          "skip_if_absent": true
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w3_cog_and_pillow",
+      "value": true
+    }
+  ]
+}

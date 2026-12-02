@@ -1,0 +1,38 @@
+{
+  "id": "party_pop_w1_cave_crystal",
+  "title": "W1 Cave Crystal",
+  "world": 1,
+  "trigger": "party_pop_w1_cave_crystal",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: save crystal west of the floor 3 down-stair.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "cleric",
+      "speaker_fallback": "bard",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Cleric",
+          "theme": "cleric",
+          "portrait": "cleric",
+          "story_key": "party_pop_w1_cave_crystal.cleric_1",
+          "text": "Crystal light. It is the only warm thing down here that wants nothing from us."
+        },
+        {
+          "speaker": "Rogue",
+          "theme": "rogue",
+          "portrait": "rogue",
+          "story_key": "party_pop_w1_cave_crystal.rogue_1",
+          "text": "Say that quietly. The walls have been listening since the first floor.",
+          "skip_if_absent": true
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w1_cave_crystal",
+      "value": true
+    }
+  ]
+}

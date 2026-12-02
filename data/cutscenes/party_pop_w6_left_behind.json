@@ -1,0 +1,38 @@
+{
+  "id": "party_pop_w6_left_behind",
+  "title": "W6 Left Behind",
+  "world": 6,
+  "trigger": "party_pop_w6_left_behind",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: elixir 'left behind', no explanation.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "bard",
+      "speaker_fallback": "mage",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Bard",
+          "theme": "bard",
+          "portrait": "bard",
+          "story_key": "party_pop_w6_left_behind.bard_1",
+          "text": "Someone left us an elixir and no explanation."
+        },
+        {
+          "speaker": "Mage",
+          "theme": "mage",
+          "portrait": "mage",
+          "story_key": "party_pop_w6_left_behind.mage_1",
+          "text": "An explanation would only make it smaller.",
+          "skip_if_absent": true
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w6_left_behind",
+      "value": true
+    }
+  ]
+}

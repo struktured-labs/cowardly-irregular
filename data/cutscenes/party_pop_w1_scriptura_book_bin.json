@@ -1,0 +1,38 @@
+{
+  "id": "party_pop_w1_scriptura_book_bin",
+  "title": "W1 Scriptura Book Bin",
+  "world": 1,
+  "trigger": "party_pop_w1_scriptura_book_bin",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: Overdue Guild Book in the plaza bin.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "rogue",
+      "speaker_fallback": "fighter",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Rogue",
+          "theme": "rogue",
+          "portrait": "rogue",
+          "story_key": "party_pop_w1_scriptura_book_bin.rogue_1",
+          "text": "A bin for the overdue means they planned for you to fail. I respect the planning."
+        },
+        {
+          "speaker": "Mage",
+          "theme": "mage",
+          "portrait": "mage",
+          "story_key": "party_pop_w1_scriptura_book_bin.mage_1",
+          "text": "Overdue, and still catalogued. The Guild is at least consistent.",
+          "skip_if_absent": true
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w1_scriptura_book_bin",
+      "value": true
+    }
+  ]
+}

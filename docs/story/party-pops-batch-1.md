@@ -4,9 +4,13 @@
 
 A party pop is a short in-place moment: the party expands into puppet mode where it stands, one member steps out and says a line (a second member may answer), then they fold back. Always skippable. Once only.
 
-## Format note (provisional)
+## Format (final, per `docs/cutscenes/party_pop.md`, PR #425)
 
-cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format is not final or pushed. Per them, a pop is: `id`, `trigger`, `lines [{speaker, text, voice_clip_id?}]`, once flag `cutscene_flag_<id>`, and a speaker fallback or `skip_if_absent`. Supported triggers: map enter, chest open, interact or tile/region step, post-battle. The companion JSON `party-pops-batch-1.json` uses exactly those fields and will be renamed to match when their schema lands.
+- One scene per pop: `data/cutscenes/<id>.json`, `presentation:"pop"`, a `party_pop` step then `set_flag` (flag unprefixed). Line text is unchanged from the draft.
+- Trigger rows for pops whose hook is wired on main: `data/party_pops.json` (chest_open with delay 2.2, post_battle on an enemy id). **Lane branch only. Not folded until Carmelo rules.**
+- Trigger rows for pops that need a hook that is not wired yet: `docs/story/party-pops-batch-1-pending-hooks.json` (not loaded by the game).
+- `docs/story/party-pops-batch-1.json` is an index with each pop's status.
+- Status below: **trigger-ready** or **pending hooks**.
 
 ## Rules these lines follow
 
@@ -48,6 +52,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 1. `party_pop_w1_remedies_counter`
 
+- **Status:** pending hooks
 - **Trigger:** interact in `harmonia_village`: Mystic Remedies (Willow), first shop open. item shop, VillageShop ITEM.
 - **File:** `src/maps/villages/HarmoniaVillage.gd:290`
 - **Flag:** `cutscene_flag_party_pop_w1_remedies_counter`.
@@ -59,6 +64,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 2. `party_pop_w1_inn_first_night`
 
+- **Status:** pending hooks
 - **Trigger:** interact in `inn_interior`: first rest in Harmonia (rest complete). Sleepy Slime Inn; village_id harmonia.
 - **File:** `src/maps/interiors/InnInterior.gd:1551 _do_rest`
 - **Flag:** `cutscene_flag_party_pop_w1_inn_first_night`.
@@ -70,6 +76,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 3. `party_pop_w1_harmonia_crystal`
 
+- **Status:** pending hooks
 - **Trigger:** interact in `harmonia_village`: village save crystal, first use. save crystal by the fountain.
 - **File:** `src/maps/villages/BaseVillage.gd:1224 (SavePoint.save_requested), position HarmoniaVillage.gd:54`
 - **Flag:** `cutscene_flag_party_pop_w1_harmonia_crystal`.
@@ -82,6 +89,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 4. `party_pop_w1_hedge_nook`
 
+- **Status:** trigger-ready
 - **Trigger:** chest_open in `harmonia_village`: harmonia_chest_hedge_nook. elixir in the hedge nook, reached through the gap at (18,2).
 - **File:** `src/maps/villages/HarmoniaVillage.gd:410`
 - **Flag:** `cutscene_flag_party_pop_w1_hedge_nook`.
@@ -94,6 +102,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 5. `party_pop_w1_cave_whisper_charm`
 
+- **Status:** trigger-ready
 - **Trigger:** chest_open in `whispering_cave`: cave_f1_relic. Whisper Charm, floor 1, cell (8,4).
 - **File:** `src/exploration/FirstDungeonLoot.gd:30; placed by src/maps/dungeons/WhisperingCave.gd:886`
 - **Flag:** `cutscene_flag_party_pop_w1_cave_whisper_charm`.
@@ -106,6 +115,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 6. `party_pop_w1_cave_chain_mail`
 
+- **Status:** trigger-ready
 - **Trigger:** chest_open in `whispering_cave`: cave_f2. Chain Mail, floor 2, cell (19,4).
 - **File:** `src/exploration/FirstDungeonLoot.gd:37; WhisperingCave.gd:886`
 - **Flag:** `cutscene_flag_party_pop_w1_cave_chain_mail`. Requires: `cutscene_flag_chapter3_complete`.
@@ -117,6 +127,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 7. `party_pop_w1_cave_lever`
 
+- **Status:** pending hooks
 - **Trigger:** interact in `whispering_cave`: floor 3 lever, first pull. lever beside the floor 3 down-stair.
 - **File:** `src/exploration/DungeonPuzzleLayer.gd (lever); sign text WhisperingCave.gd:408 _LORE[3]`
 - **Flag:** `cutscene_flag_party_pop_w1_cave_lever`.
@@ -129,6 +140,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 8. `party_pop_w1_cave_crystal`
 
+- **Status:** pending hooks
 - **Trigger:** interact in `whispering_cave`: floor 3 save crystal, first use. save crystal west of the floor 3 down-stair.
 - **File:** `src/maps/dungeons/WhisperingCave.gd:447`
 - **Flag:** `cutscene_flag_party_pop_w1_cave_crystal`.
@@ -140,6 +152,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 9. `party_pop_w1_cave_last_meal`
 
+- **Status:** trigger-ready
 - **Trigger:** chest_open in `whispering_cave`: cave_f5. Ether, floor 5, cell (14,8), near the Warden's tally wall.
 - **File:** `src/exploration/FirstDungeonLoot.gd:55; WhisperingCave.gd:886`
 - **Flag:** `cutscene_flag_party_pop_w1_cave_last_meal`.
@@ -151,6 +164,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 10. `party_pop_w1_first_win`
 
+- **Status:** pending hooks
 - **Trigger:** post_battle in `overworld`: slime (pool overworld_plains). first overworld victory of the save.
 - **File:** `src/GameLoop.gd:4407 _on_battle_ended`
 - **Flag:** `cutscene_flag_party_pop_w1_first_win`.
@@ -163,6 +177,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 11. `party_pop_w1_eldertree_herbs`
 
+- **Status:** trigger-ready
 - **Trigger:** chest_open in `eldertree_village`: eldertree_chest_1. 3 Ether in the herb garden.
 - **File:** `src/maps/villages/EldertreeVillage.gd:232`
 - **Flag:** `cutscene_flag_party_pop_w1_eldertree_herbs`.
@@ -175,6 +190,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 12. `party_pop_w1_frosthold_lodge`
 
+- **Status:** trigger-ready
 - **Trigger:** chest_open in `frosthold_village`: frosthold_chest_1. 2 Hi-Potion behind the lodge.
 - **File:** `src/maps/villages/FrostholdVillage.gd:226`
 - **Flag:** `cutscene_flag_party_pop_w1_frosthold_lodge`.
@@ -187,6 +203,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 13. `party_pop_w1_scriptura_book_bin`
 
+- **Status:** trigger-ready
 - **Trigger:** chest_open in `scriptura_plaza`: scriptura_overdue_book_bin. Overdue Guild Book in the plaza bin.
 - **File:** `src/maps/villages/ScripturaPlaza.gd:246`
 - **Flag:** `cutscene_flag_party_pop_w1_scriptura_book_bin`.
@@ -198,6 +215,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 14. `party_pop_w1_desert_sand`
 
+- **Status:** pending hooks
 - **Trigger:** tile_step in `overworld`: desert terrain, first step. first entry to desert terrain on the W1 overworld.
 - **File:** `src/GameLoop.gd:5617 _current_terrain (pool overworld_desert)`
 - **Flag:** `cutscene_flag_party_pop_w1_desert_sand`.
@@ -211,6 +229,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 15. `party_pop_w2_lunchbox`
 
+- **Status:** trigger-ready
 - **Trigger:** chest_open in `maple_heights_village`: maple_heights_chest_1. forgotten lunchbox, 2 Potion, behind the house.
 - **File:** `src/maps/villages/MapleHeightsVillage.gd:266`
 - **Flag:** `cutscene_flag_party_pop_w2_lunchbox`. Requires: `cutscene_flag_world2_chapter2_complete`.
@@ -222,6 +241,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 16. `party_pop_w2_mall_vacancy`
 
+- **Status:** trigger-ready
 - **Trigger:** chest_open in `maple_heights_strip_mall`: maple_strip_mall_vacancy. yogurt shop's last delivery, 2 Ether.
 - **File:** `src/maps/villages/MapleStripMall.gd:137`
 - **Flag:** `cutscene_flag_party_pop_w2_mall_vacancy`. Requires: `cutscene_flag_world2_chapter1_complete`.
@@ -234,6 +254,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 17. `party_pop_w2_armory_half_off`
 
+- **Status:** pending hooks
 - **Trigger:** interact in `maple_heights_strip_mall`: Armory Owner (npc_id armory_owner_w2), first talk. Ye Olde Medieval Surplus counter.
 - **File:** `src/maps/villages/MapleStripMall.gd:194`
 - **Flag:** `cutscene_flag_party_pop_w2_armory_half_off`. Requires: `cutscene_flag_world2_chapter1_complete`.
@@ -246,6 +267,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 18. `party_pop_w2_inn_moms_room`
 
+- **Status:** pending hooks
 - **Trigger:** interact in `inn_interior`: first rest in Maple Heights (rest complete). Mom's Guest Room; inn name from MapleHeightsVillage.gd:188.
 - **File:** `src/maps/interiors/InnInterior.gd:1551 _do_rest`
 - **Flag:** `cutscene_flag_party_pop_w2_inn_moms_room`. Requires: `cutscene_flag_world2_chapter1_complete`.
@@ -258,6 +280,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 19. `party_pop_w2_dog_win`
 
+- **Status:** trigger-ready
 - **Trigger:** post_battle in `suburban_overworld`: unassuming_dog. first win over an unassuming dog.
 - **File:** `data/enemy_pools.json suburban_overworld; src/GameLoop.gd:4407`
 - **Flag:** `cutscene_flag_party_pop_w2_dog_win`. Requires: `cutscene_flag_world2_chapter2_complete`.
@@ -270,6 +293,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 20. `party_pop_w2_cranky_lady_win`
 
+- **Status:** trigger-ready
 - **Trigger:** post_battle in `suburban_overworld`: cranky_lady. first win over a cranky lady.
 - **File:** `data/enemy_pools.json suburban_overworld; src/GameLoop.gd:4407`
 - **Flag:** `cutscene_flag_party_pop_w2_cranky_lady_win`. Requires: `cutscene_flag_world2_chapter2_complete`.
@@ -282,6 +306,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 21. `party_pop_w2_skate_punk_win`
 
+- **Status:** trigger-ready
 - **Trigger:** post_battle in `suburban_overworld`: skate_punk. first win over a skate punk.
 - **File:** `data/enemy_pools.json suburban_overworld; src/GameLoop.gd:4407`
 - **Flag:** `cutscene_flag_party_pop_w2_skate_punk_win`. Requires: `cutscene_flag_world2_chapter2_complete`.
@@ -296,6 +321,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 22. `party_pop_w3_brasston_gearbox`
 
+- **Status:** trigger-ready
 - **Trigger:** chest_open in `brasston_village`: brasston_chest_1. locked gear-box behind the inn, 2 Ether.
 - **File:** `src/maps/villages/BrasstonVillage.gd:266`
 - **Flag:** `cutscene_flag_party_pop_w3_brasston_gearbox`. Requires: `cutscene_flag_world3_chapter1_complete`.
@@ -308,6 +334,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 23. `party_pop_w3_cog_and_pillow`
 
+- **Status:** pending hooks
 - **Trigger:** interact in `inn_interior`: first rest in Brasston (rest complete). The Cog & Pillow; BrasstonVillage.gd:188.
 - **File:** `src/maps/interiors/InnInterior.gd:1551 _do_rest`
 - **Flag:** `cutscene_flag_party_pop_w3_cog_and_pillow`. Requires: `cutscene_flag_world3_chapter1_complete`.
@@ -319,6 +346,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 24. `party_pop_w3_upper_walkway`
 
+- **Status:** trigger-ready
 - **Trigger:** chest_open in `brasston_village`: brasston_chest_4. Elixir at the end of the upper walkway.
 - **File:** `src/maps/villages/BrasstonVillage.gd:292`
 - **Flag:** `cutscene_flag_party_pop_w3_upper_walkway`. Requires: `cutscene_flag_world3_chapter1_complete`.
@@ -332,6 +360,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 25. `party_pop_w4_workers_barracks`
 
+- **Status:** pending hooks
 - **Trigger:** interact in `inn_interior`: first rest in Rivet Row (rest complete). Workers' Barracks; RivetRowVillage.gd:163.
 - **File:** `src/maps/interiors/InnInterior.gd:1551 _do_rest`
 - **Flag:** `cutscene_flag_party_pop_w4_workers_barracks`. Requires: `cutscene_flag_world4_chapter1_complete`.
@@ -344,6 +373,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 26. `party_pop_w4_contraband`
 
+- **Status:** trigger-ready
 - **Trigger:** chest_open in `rivet_row_village`: rivet_row_chest_1. contraband stash behind the barracks, 2 Potion.
 - **File:** `src/maps/villages/RivetRowVillage.gd:219`
 - **Flag:** `cutscene_flag_party_pop_w4_contraband`. Requires: `cutscene_flag_world4_chapter1_complete`.
@@ -358,6 +388,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 27. `party_pop_w5_unclaimed_memory`
 
+- **Status:** trigger-ready
 - **Trigger:** chest_open in `node_prime_village`: node_prime_chest_1. corrupted data packet, 2 Ether.
 - **File:** `src/maps/villages/NodePrimeVillage.gd:237`
 - **Flag:** `cutscene_flag_party_pop_w5_unclaimed_memory`. Requires: `cutscene_flag_world5_chapter1_complete`.
@@ -369,6 +400,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 28. `party_pop_w5_sleep_exe`
 
+- **Status:** pending hooks
 - **Trigger:** interact in `inn_interior`: first rest in Node Prime (rest complete). Sleep.exe; NodePrimeVillage.gd:179.
 - **File:** `src/maps/interiors/InnInterior.gd:1551 _do_rest`
 - **Flag:** `cutscene_flag_party_pop_w5_sleep_exe`. Requires: `cutscene_flag_world5_chapter1_complete`.
@@ -382,6 +414,7 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 
 ### 29. `party_pop_w6_left_behind`
 
+- **Status:** trigger-ready
 - **Trigger:** chest_open in `vertex_village`: vertex_chest_1. elixir 'left behind', no explanation.
 - **File:** `src/maps/villages/VertexVillage.gd:180`
 - **Flag:** `cutscene_flag_party_pop_w6_left_behind`. Requires: `cutscene_flag_world6_chapter1_complete`.
@@ -391,16 +424,15 @@ cowir-cutscenes' branch `lane/cutscenes-party-pop` is in progress and its format
 > **Bard:** Someone left us an elixir and no explanation.
 > **Mage:** An explanation would only make it smaller. *(skipped if absent)*
 
-## What cowir-cutscenes needs from the game (hook check)
+## Hook status
 
-Verified on main: chest open (`TreasureChest.chest_opened`), save crystal (`SavePoint.save_requested`), map ids and world prefixes (`GameLoop.WORLD_PREFIXES`), `GameLoop._on_battle_ended`. Likely missing or unconfirmed:
+**Trigger-ready (17):** 14 chest_open pops and 3 W2 post_battle pops (dog, cranky lady, skate punk).
 
-- **Inn rest complete.** The live path is `InnInterior._do_rest`, not `VillageInn.rest_completed`. Needs a once-per-village event or a hook that tells the pop which village_id it is in.
-- **Post-battle with enemy id and first-win filter.** `_on_battle_ended(victory)` only gets a bool. A pop needs `_last_battle_enemies`, a first-win-per-enemy counter, and a clean-win check (no KO).
-- **Terrain region step** (`w1_desert_sand`). `_current_terrain` exists, but there is no first-entry event for a terrain.
-- **Interact on a lever or an NPC** (`w1_cave_lever`, `w2_armory_half_off`). Needs a pop trigger on `DungeonPuzzleLayer` lever use and on an NPC's first dialogue ending.
-- **Requires gating.** Pops carry `requires` flags so they never talk over an arrival cutscene (the world chapter-1 and chapter-2 flags already exist).
-- **Companion in the party.** Snary can be in the party after the Rat King. These pops never name him and do not depend on him being absent.
+**Pending hooks (12), scenes written, triggers in the pending file:**
+- **interact, no call site wired yet (5):** `w1_remedies_counter`, `w1_harmonia_crystal`, `w1_cave_crystal`, `w1_cave_lever`, `w2_armory_half_off`.
+- **inn rest (5):** `w1_inn_first_night`, `w2_inn_moms_room`, `w3_cog_and_pillow`, `w4_workers_barracks`, `w5_sleep_exe`. The live path is `InnInterior._do_rest`, and `inn_interior` is shared by every village, so the row must know the village.
+- **post_battle with a no-KO check (1):** `w1_first_win`.
+- **first terrain step (1):** `w1_desert_sand`.
 
 ## Ideas dropped because the staging is not supported
 

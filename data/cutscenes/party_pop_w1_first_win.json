@@ -1,0 +1,45 @@
+{
+  "id": "party_pop_w1_first_win",
+  "title": "W1 First Win",
+  "world": 1,
+  "trigger": "party_pop_w1_first_win",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: first overworld victory of the save.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "cleric",
+      "speaker_fallback": "bard",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Cleric",
+          "theme": "cleric",
+          "portrait": "cleric",
+          "story_key": "party_pop_w1_first_win.cleric_1",
+          "text": "Everyone is standing. I am counting that as a good first day."
+        },
+        {
+          "speaker": "Fighter",
+          "theme": "fighter",
+          "portrait": "fighter",
+          "story_key": "party_pop_w1_first_win.fighter_1",
+          "text": "It was a slime.",
+          "skip_if_absent": true
+        },
+        {
+          "speaker": "Cleric",
+          "theme": "cleric",
+          "portrait": "cleric",
+          "story_key": "party_pop_w1_first_win.cleric_2",
+          "text": "A good first day for a slime, then."
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w1_first_win",
+      "value": true
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "party_pop_w1_cave_whisper_charm",
+  "title": "W1 Cave Whisper Charm",
+  "world": 1,
+  "trigger": "party_pop_w1_cave_whisper_charm",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: Whisper Charm, floor 1, cell (8,4).",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "mage",
+      "speaker_fallback": "cleric",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Mage",
+          "theme": "mage",
+          "portrait": "mage",
+          "story_key": "party_pop_w1_cave_whisper_charm.mage_1",
+          "text": "It hums at the same pitch as the cave air."
+        },
+        {
+          "speaker": "Cleric",
+          "theme": "cleric",
+          "portrait": "cleric",
+          "story_key": "party_pop_w1_cave_whisper_charm.cleric_1",
+          "text": "Is that good?",
+          "skip_if_absent": true
+        },
+        {
+          "speaker": "Mage",
+          "theme": "mage",
+          "portrait": "mage",
+          "story_key": "party_pop_w1_cave_whisper_charm.mage_2",
+          "text": "It is consistent. I will decide about good later."
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w1_cave_whisper_charm",
+      "value": true
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "party_pop_w2_armory_half_off",
+  "title": "W2 Armory Half Off",
+  "world": 2,
+  "trigger": "party_pop_w2_armory_half_off",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: Ye Olde Medieval Surplus counter.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "rogue",
+      "speaker_fallback": "fighter",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Rogue",
+          "theme": "rogue",
+          "portrait": "rogue",
+          "story_key": "party_pop_w2_armory_half_off.rogue_1",
+          "text": "Everything here is half off. Half of what, nobody says."
+        },
+        {
+          "speaker": "Fighter",
+          "theme": "fighter",
+          "portrait": "fighter",
+          "story_key": "party_pop_w2_armory_half_off.fighter_1",
+          "text": "Of the price.",
+          "skip_if_absent": true
+        },
+        {
+          "speaker": "Rogue",
+          "theme": "rogue",
+          "portrait": "rogue",
+          "story_key": "party_pop_w2_armory_half_off.rogue_2",
+          "text": "Which price."
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w2_armory_half_off",
+      "value": true
+    }
+  ]
+}

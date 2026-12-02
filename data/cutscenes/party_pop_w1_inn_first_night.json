@@ -1,0 +1,38 @@
+{
+  "id": "party_pop_w1_inn_first_night",
+  "title": "W1 Inn First Night",
+  "world": 1,
+  "trigger": "party_pop_w1_inn_first_night",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: Sleepy Slime Inn; village_id harmonia.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "fighter",
+      "speaker_fallback": "rogue",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Fighter",
+          "theme": "fighter",
+          "portrait": "fighter",
+          "story_key": "party_pop_w1_inn_first_night.fighter_1",
+          "text": "A bed. A hot meal. A door that locks. I could get used to this."
+        },
+        {
+          "speaker": "Cleric",
+          "theme": "cleric",
+          "portrait": "cleric",
+          "story_key": "party_pop_w1_inn_first_night.cleric_1",
+          "text": "Do not. We leave in the morning.",
+          "skip_if_absent": true
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w1_inn_first_night",
+      "value": true
+    }
+  ]
+}

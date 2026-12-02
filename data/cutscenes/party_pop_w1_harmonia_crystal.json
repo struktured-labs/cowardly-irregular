@@ -1,0 +1,45 @@
+{
+  "id": "party_pop_w1_harmonia_crystal",
+  "title": "W1 Harmonia Crystal",
+  "world": 1,
+  "trigger": "party_pop_w1_harmonia_crystal",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: save crystal by the fountain.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "bard",
+      "speaker_fallback": "mage",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Bard",
+          "theme": "bard",
+          "portrait": "bard",
+          "story_key": "party_pop_w1_harmonia_crystal.bard_1",
+          "text": "The crystal remembers us so we do not have to. I find that moving and a little rude."
+        },
+        {
+          "speaker": "Mage",
+          "theme": "mage",
+          "portrait": "mage",
+          "story_key": "party_pop_w1_harmonia_crystal.mage_1",
+          "text": "It is a filing system. Please do not write a ballad about the filing.",
+          "skip_if_absent": true
+        },
+        {
+          "speaker": "Bard",
+          "theme": "bard",
+          "portrait": "bard",
+          "story_key": "party_pop_w1_harmonia_crystal.bard_2",
+          "text": "Too late. There is a bridge."
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w1_harmonia_crystal",
+      "value": true
+    }
+  ]
+}

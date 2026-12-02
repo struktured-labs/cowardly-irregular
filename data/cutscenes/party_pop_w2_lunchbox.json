@@ -1,0 +1,38 @@
+{
+  "id": "party_pop_w2_lunchbox",
+  "title": "W2 Lunchbox",
+  "world": 2,
+  "trigger": "party_pop_w2_lunchbox",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: forgotten lunchbox, 2 Potion, behind the house.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "cleric",
+      "speaker_fallback": "bard",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Cleric",
+          "theme": "cleric",
+          "portrait": "cleric",
+          "story_key": "party_pop_w2_lunchbox.cleric_1",
+          "text": "Someone packed this lunchbox with care. Nobody came back for it."
+        },
+        {
+          "speaker": "Rogue",
+          "theme": "rogue",
+          "portrait": "rogue",
+          "story_key": "party_pop_w2_lunchbox.rogue_1",
+          "text": "Nobody comes back for things here.",
+          "skip_if_absent": true
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w2_lunchbox",
+      "value": true
+    }
+  ]
+}

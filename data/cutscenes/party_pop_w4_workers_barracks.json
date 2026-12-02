@@ -1,0 +1,45 @@
+{
+  "id": "party_pop_w4_workers_barracks",
+  "title": "W4 Workers Barracks",
+  "world": 4,
+  "trigger": "party_pop_w4_workers_barracks",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: Workers' Barracks; RivetRowVillage.gd:163.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "bard",
+      "speaker_fallback": "mage",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Bard",
+          "theme": "bard",
+          "portrait": "bard",
+          "story_key": "party_pop_w4_workers_barracks.bard_1",
+          "text": "A bunk, a locker, and a schedule. I will say the rest period out loud so it feels announced."
+        },
+        {
+          "speaker": "Fighter",
+          "theme": "fighter",
+          "portrait": "fighter",
+          "story_key": "party_pop_w4_workers_barracks.fighter_1",
+          "text": "It is not announced.",
+          "skip_if_absent": true
+        },
+        {
+          "speaker": "Bard",
+          "theme": "bard",
+          "portrait": "bard",
+          "story_key": "party_pop_w4_workers_barracks.bard_2",
+          "text": "I am announcing it."
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w4_workers_barracks",
+      "value": true
+    }
+  ]
+}

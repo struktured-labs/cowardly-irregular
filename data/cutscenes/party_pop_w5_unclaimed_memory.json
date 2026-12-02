@@ -1,0 +1,38 @@
+{
+  "id": "party_pop_w5_unclaimed_memory",
+  "title": "W5 Unclaimed Memory",
+  "world": 5,
+  "trigger": "party_pop_w5_unclaimed_memory",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: corrupted data packet, 2 Ether.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "mage",
+      "speaker_fallback": "cleric",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Mage",
+          "theme": "mage",
+          "portrait": "mage",
+          "story_key": "party_pop_w5_unclaimed_memory.mage_1",
+          "text": "An unclaimed block of memory, marked corrupted. Nobody has asked for it back."
+        },
+        {
+          "speaker": "Cleric",
+          "theme": "cleric",
+          "portrait": "cleric",
+          "story_key": "party_pop_w5_unclaimed_memory.cleric_1",
+          "text": "Then it is ours until someone does.",
+          "skip_if_absent": true
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w5_unclaimed_memory",
+      "value": true
+    }
+  ]
+}

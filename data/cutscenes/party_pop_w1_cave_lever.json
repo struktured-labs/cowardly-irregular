@@ -1,0 +1,45 @@
+{
+  "id": "party_pop_w1_cave_lever",
+  "title": "W1 Cave Lever",
+  "world": 1,
+  "trigger": "party_pop_w1_cave_lever",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: lever beside the floor 3 down-stair.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "bard",
+      "speaker_fallback": "mage",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Bard",
+          "theme": "bard",
+          "portrait": "bard",
+          "story_key": "party_pop_w1_cave_lever.bard_1",
+          "text": "The sign says the lever is the entire tutorial. I will be quoting that at parties."
+        },
+        {
+          "speaker": "Fighter",
+          "theme": "fighter",
+          "portrait": "fighter",
+          "story_key": "party_pop_w1_cave_lever.fighter_1",
+          "text": "You do not go to parties.",
+          "skip_if_absent": true
+        },
+        {
+          "speaker": "Bard",
+          "theme": "bard",
+          "portrait": "bard",
+          "story_key": "party_pop_w1_cave_lever.bard_2",
+          "text": "I will start. For the quote."
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w1_cave_lever",
+      "value": true
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "party_pop_w2_inn_moms_room",
+  "title": "W2 Inn Moms Room",
+  "world": 2,
+  "trigger": "party_pop_w2_inn_moms_room",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: Mom's Guest Room; inn name from MapleHeightsVillage.gd:188.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "bard",
+      "speaker_fallback": "mage",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Bard",
+          "theme": "bard",
+          "portrait": "bard",
+          "story_key": "party_pop_w2_inn_moms_room.bard_1",
+          "text": "'Mom's Guest Room.' Whose mom?"
+        },
+        {
+          "speaker": "Mage",
+          "theme": "mage",
+          "portrait": "mage",
+          "story_key": "party_pop_w2_inn_moms_room.mage_1",
+          "text": "It was not offered. Do not ask.",
+          "skip_if_absent": true
+        },
+        {
+          "speaker": "Bard",
+          "theme": "bard",
+          "portrait": "bard",
+          "story_key": "party_pop_w2_inn_moms_room.bard_2",
+          "text": "I am asking in the margin."
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w2_inn_moms_room",
+      "value": true
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "id": "party_pop_w1_cave_last_meal",
+  "title": "W1 Cave Last Meal",
+  "world": 1,
+  "trigger": "party_pop_w1_cave_last_meal",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: Ether, floor 5, cell (14,8), near the Warden's tally wall.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "fighter",
+      "speaker_fallback": "rogue",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Fighter",
+          "theme": "fighter",
+          "portrait": "fighter",
+          "story_key": "party_pop_w1_cave_last_meal.fighter_1",
+          "text": "An ether on the floor before the Warden. Somebody left us a lunch."
+        },
+        {
+          "speaker": "Cleric",
+          "theme": "cleric",
+          "portrait": "cleric",
+          "story_key": "party_pop_w1_cave_last_meal.cleric_1",
+          "text": "Or a last meal. Please do not squint at it.",
+          "skip_if_absent": true
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w1_cave_last_meal",
+      "value": true
+    }
+  ]
+}

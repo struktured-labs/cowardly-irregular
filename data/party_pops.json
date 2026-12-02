@@ -1,4 +1,231 @@
 {
-  "_doc": "In-place party-pop triggers. See docs/cutscenes/party_pop.md. Each row: id, cutscene, trigger{type,...}, optional delay, once, once_flag, requires_flags.",
-  "pops": []
+  "_doc": "Trigger rows for party pops batch 1 (cowir-story). DRAFT: awaiting Carmelo's ruling, kept on lane/story-party-pops only.",
+  "pops": [
+    {
+      "id": "party_pop_w1_hedge_nook",
+      "cutscene": "party_pop_w1_hedge_nook",
+      "trigger": {
+        "type": "chest_open",
+        "chest": "harmonia_chest_hedge_nook"
+      },
+      "delay": 2.2,
+      "once": true,
+      "once_flag": "party_pop_w1_hedge_nook",
+      "requires_flags": []
+    },
+    {
+      "id": "party_pop_w1_cave_whisper_charm",
+      "cutscene": "party_pop_w1_cave_whisper_charm",
+      "trigger": {
+        "type": "chest_open",
+        "chest": "cave_f1_relic",
+        "map": "whispering_cave"
+      },
+      "delay": 2.2,
+      "once": true,
+      "once_flag": "party_pop_w1_cave_whisper_charm",
+      "requires_flags": []
+    },
+    {
+      "id": "party_pop_w1_cave_chain_mail",
+      "cutscene": "party_pop_w1_cave_chain_mail",
+      "trigger": {
+        "type": "chest_open",
+        "chest": "cave_f2",
+        "map": "whispering_cave"
+      },
+      "delay": 2.2,
+      "once": true,
+      "once_flag": "party_pop_w1_cave_chain_mail",
+      "requires_flags": [
+        "cutscene_flag_chapter3_complete"
+      ]
+    },
+    {
+      "id": "party_pop_w1_cave_last_meal",
+      "cutscene": "party_pop_w1_cave_last_meal",
+      "trigger": {
+        "type": "chest_open",
+        "chest": "cave_f5",
+        "map": "whispering_cave"
+      },
+      "delay": 2.2,
+      "once": true,
+      "once_flag": "party_pop_w1_cave_last_meal",
+      "requires_flags": []
+    },
+    {
+      "id": "party_pop_w1_eldertree_herbs",
+      "cutscene": "party_pop_w1_eldertree_herbs",
+      "trigger": {
+        "type": "chest_open",
+        "chest": "eldertree_chest_1"
+      },
+      "delay": 2.2,
+      "once": true,
+      "once_flag": "party_pop_w1_eldertree_herbs",
+      "requires_flags": []
+    },
+    {
+      "id": "party_pop_w1_frosthold_lodge",
+      "cutscene": "party_pop_w1_frosthold_lodge",
+      "trigger": {
+        "type": "chest_open",
+        "chest": "frosthold_chest_1"
+      },
+      "delay": 2.2,
+      "once": true,
+      "once_flag": "party_pop_w1_frosthold_lodge",
+      "requires_flags": []
+    },
+    {
+      "id": "party_pop_w1_scriptura_book_bin",
+      "cutscene": "party_pop_w1_scriptura_book_bin",
+      "trigger": {
+        "type": "chest_open",
+        "chest": "scriptura_overdue_book_bin"
+      },
+      "delay": 2.2,
+      "once": true,
+      "once_flag": "party_pop_w1_scriptura_book_bin",
+      "requires_flags": []
+    },
+    {
+      "id": "party_pop_w2_lunchbox",
+      "cutscene": "party_pop_w2_lunchbox",
+      "trigger": {
+        "type": "chest_open",
+        "chest": "maple_heights_chest_1"
+      },
+      "delay": 2.2,
+      "once": true,
+      "once_flag": "party_pop_w2_lunchbox",
+      "requires_flags": [
+        "cutscene_flag_world2_chapter2_complete"
+      ]
+    },
+    {
+      "id": "party_pop_w2_mall_vacancy",
+      "cutscene": "party_pop_w2_mall_vacancy",
+      "trigger": {
+        "type": "chest_open",
+        "chest": "maple_strip_mall_vacancy"
+      },
+      "delay": 2.2,
+      "once": true,
+      "once_flag": "party_pop_w2_mall_vacancy",
+      "requires_flags": [
+        "cutscene_flag_world2_chapter1_complete"
+      ]
+    },
+    {
+      "id": "party_pop_w2_dog_win",
+      "cutscene": "party_pop_w2_dog_win",
+      "trigger": {
+        "type": "post_battle",
+        "enemy": "unassuming_dog"
+      },
+      "once": true,
+      "once_flag": "party_pop_w2_dog_win",
+      "requires_flags": [
+        "cutscene_flag_world2_chapter2_complete"
+      ]
+    },
+    {
+      "id": "party_pop_w2_cranky_lady_win",
+      "cutscene": "party_pop_w2_cranky_lady_win",
+      "trigger": {
+        "type": "post_battle",
+        "enemy": "cranky_lady"
+      },
+      "once": true,
+      "once_flag": "party_pop_w2_cranky_lady_win",
+      "requires_flags": [
+        "cutscene_flag_world2_chapter2_complete"
+      ]
+    },
+    {
+      "id": "party_pop_w2_skate_punk_win",
+      "cutscene": "party_pop_w2_skate_punk_win",
+      "trigger": {
+        "type": "post_battle",
+        "enemy": "skate_punk"
+      },
+      "once": true,
+      "once_flag": "party_pop_w2_skate_punk_win",
+      "requires_flags": [
+        "cutscene_flag_world2_chapter2_complete"
+      ]
+    },
+    {
+      "id": "party_pop_w3_brasston_gearbox",
+      "cutscene": "party_pop_w3_brasston_gearbox",
+      "trigger": {
+        "type": "chest_open",
+        "chest": "brasston_chest_1"
+      },
+      "delay": 2.2,
+      "once": true,
+      "once_flag": "party_pop_w3_brasston_gearbox",
+      "requires_flags": [
+        "cutscene_flag_world3_chapter1_complete"
+      ]
+    },
+    {
+      "id": "party_pop_w3_upper_walkway",
+      "cutscene": "party_pop_w3_upper_walkway",
+      "trigger": {
+        "type": "chest_open",
+        "chest": "brasston_chest_4"
+      },
+      "delay": 2.2,
+      "once": true,
+      "once_flag": "party_pop_w3_upper_walkway",
+      "requires_flags": [
+        "cutscene_flag_world3_chapter1_complete"
+      ]
+    },
+    {
+      "id": "party_pop_w4_contraband",
+      "cutscene": "party_pop_w4_contraband",
+      "trigger": {
+        "type": "chest_open",
+        "chest": "rivet_row_chest_1"
+      },
+      "delay": 2.2,
+      "once": true,
+      "once_flag": "party_pop_w4_contraband",
+      "requires_flags": [
+        "cutscene_flag_world4_chapter1_complete"
+      ]
+    },
+    {
+      "id": "party_pop_w5_unclaimed_memory",
+      "cutscene": "party_pop_w5_unclaimed_memory",
+      "trigger": {
+        "type": "chest_open",
+        "chest": "node_prime_chest_1"
+      },
+      "delay": 2.2,
+      "once": true,
+      "once_flag": "party_pop_w5_unclaimed_memory",
+      "requires_flags": [
+        "cutscene_flag_world5_chapter1_complete"
+      ]
+    },
+    {
+      "id": "party_pop_w6_left_behind",
+      "cutscene": "party_pop_w6_left_behind",
+      "trigger": {
+        "type": "chest_open",
+        "chest": "vertex_chest_1"
+      },
+      "delay": 2.2,
+      "once": true,
+      "once_flag": "party_pop_w6_left_behind",
+      "requires_flags": [
+        "cutscene_flag_world6_chapter1_complete"
+      ]
+    }
+  ]
 }

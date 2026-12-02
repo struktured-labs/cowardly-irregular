@@ -1,0 +1,45 @@
+{
+  "id": "party_pop_w2_cranky_lady_win",
+  "title": "W2 Cranky Lady Win",
+  "world": 2,
+  "trigger": "party_pop_w2_cranky_lady_win",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: first win over a cranky lady.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "bard",
+      "speaker_fallback": "mage",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Bard",
+          "theme": "bard",
+          "portrait": "bard",
+          "story_key": "party_pop_w2_cranky_lady_win.bard_1",
+          "text": "I apologized mid battle. It did not help the review."
+        },
+        {
+          "speaker": "Mage",
+          "theme": "mage",
+          "portrait": "mage",
+          "story_key": "party_pop_w2_cranky_lady_win.mage_1",
+          "text": "There is a review?",
+          "skip_if_absent": true
+        },
+        {
+          "speaker": "Bard",
+          "theme": "bard",
+          "portrait": "bard",
+          "story_key": "party_pop_w2_cranky_lady_win.bard_2",
+          "text": "There is always a review."
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w2_cranky_lady_win",
+      "value": true
+    }
+  ]
+}

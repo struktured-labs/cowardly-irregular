@@ -1,0 +1,38 @@
+{
+  "id": "party_pop_w1_remedies_counter",
+  "title": "W1 Remedies Counter",
+  "world": 1,
+  "trigger": "party_pop_w1_remedies_counter",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: item shop, VillageShop ITEM.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "mage",
+      "speaker_fallback": "cleric",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Mage",
+          "theme": "mage",
+          "portrait": "mage",
+          "story_key": "party_pop_w1_remedies_counter.mage_1",
+          "text": "Red water in a bottle. It smells of mint and it closes wounds."
+        },
+        {
+          "speaker": "Fighter",
+          "theme": "fighter",
+          "portrait": "fighter",
+          "story_key": "party_pop_w1_remedies_counter.fighter_1",
+          "text": "Then it is the most honest thing for sale in this village.",
+          "skip_if_absent": true
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w1_remedies_counter",
+      "value": true
+    }
+  ]
+}

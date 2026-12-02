@@ -1,0 +1,194 @@
+{
+  "_doc": "PROVISIONAL, NOT LOADED. Trigger rows for party pops whose hooks are not wired on main yet. Move a row into data/party_pops.json once its hook lands and Carmelo has ruled. Scenes already exist in data/cutscenes/.",
+  "pops": [
+    {
+      "id": "party_pop_w1_remedies_counter",
+      "cutscene": "party_pop_w1_remedies_counter",
+      "trigger": {
+        "type": "interact",
+        "map": "harmonia_village",
+        "target": "Mystic Remedies (Willow), first shop open"
+      },
+      "once": true,
+      "once_flag": "party_pop_w1_remedies_counter",
+      "requires_flags": [],
+      "pending_reason": "no PartyPop.notify('interact', ...) call site is wired yet for this interactable",
+      "proposed_trigger_where": "item shop, VillageShop ITEM",
+      "source_file": "src/maps/villages/HarmoniaVillage.gd:290"
+    },
+    {
+      "id": "party_pop_w1_inn_first_night",
+      "cutscene": "party_pop_w1_inn_first_night",
+      "trigger": {
+        "type": "interact",
+        "map": "inn_interior",
+        "target": "first rest in Harmonia (rest complete)"
+      },
+      "once": true,
+      "once_flag": "party_pop_w1_inn_first_night",
+      "requires_flags": [],
+      "pending_reason": "inn rest has no pop trigger; InnInterior._do_rest needs one call, and the row must know which village it is in (inn_interior is shared by all villages)",
+      "proposed_trigger_where": "Sleepy Slime Inn; village_id harmonia",
+      "source_file": "src/maps/interiors/InnInterior.gd:1551 _do_rest"
+    },
+    {
+      "id": "party_pop_w1_harmonia_crystal",
+      "cutscene": "party_pop_w1_harmonia_crystal",
+      "trigger": {
+        "type": "interact",
+        "map": "harmonia_village",
+        "target": "village save crystal, first use"
+      },
+      "once": true,
+      "once_flag": "party_pop_w1_harmonia_crystal",
+      "requires_flags": [],
+      "pending_reason": "no PartyPop.notify('interact', ...) call site is wired yet for this interactable",
+      "proposed_trigger_where": "save crystal by the fountain",
+      "source_file": "src/maps/villages/BaseVillage.gd:1224 (SavePoint.save_requested), position HarmoniaVillage.gd:54"
+    },
+    {
+      "id": "party_pop_w1_cave_lever",
+      "cutscene": "party_pop_w1_cave_lever",
+      "trigger": {
+        "type": "interact",
+        "map": "whispering_cave",
+        "target": "floor 3 lever, first pull"
+      },
+      "once": true,
+      "once_flag": "party_pop_w1_cave_lever",
+      "requires_flags": [],
+      "pending_reason": "no PartyPop.notify('interact', ...) call site is wired yet for this interactable",
+      "proposed_trigger_where": "lever beside the floor 3 down-stair",
+      "source_file": "src/exploration/DungeonPuzzleLayer.gd (lever); sign text WhisperingCave.gd:408 _LORE[3]"
+    },
+    {
+      "id": "party_pop_w1_cave_crystal",
+      "cutscene": "party_pop_w1_cave_crystal",
+      "trigger": {
+        "type": "interact",
+        "map": "whispering_cave",
+        "target": "floor 3 save crystal, first use"
+      },
+      "once": true,
+      "once_flag": "party_pop_w1_cave_crystal",
+      "requires_flags": [],
+      "pending_reason": "no PartyPop.notify('interact', ...) call site is wired yet for this interactable",
+      "proposed_trigger_where": "save crystal west of the floor 3 down-stair",
+      "source_file": "src/maps/dungeons/WhisperingCave.gd:447"
+    },
+    {
+      "id": "party_pop_w1_first_win",
+      "cutscene": "party_pop_w1_first_win",
+      "trigger": {
+        "type": "post_battle",
+        "enemy": "slime"
+      },
+      "once": true,
+      "once_flag": "party_pop_w1_first_win",
+      "requires_flags": [],
+      "pending_reason": "post_battle fires on any victory; this pop's 'everyone is standing' line needs a no-KO check",
+      "proposed_trigger_where": "first overworld victory of the save",
+      "source_file": "src/GameLoop.gd:4407 _on_battle_ended"
+    },
+    {
+      "id": "party_pop_w1_desert_sand",
+      "cutscene": "party_pop_w1_desert_sand",
+      "trigger": {
+        "type": "region",
+        "map": "overworld",
+        "note": "first step onto desert terrain; needs a terrain trigger"
+      },
+      "once": true,
+      "once_flag": "party_pop_w1_desert_sand",
+      "requires_flags": [],
+      "pending_reason": "no first-entry event for a terrain; region rects on the desert are not practical",
+      "proposed_trigger_where": "first entry to desert terrain on the W1 overworld",
+      "source_file": "src/GameLoop.gd:5617 _current_terrain (pool overworld_desert)"
+    },
+    {
+      "id": "party_pop_w2_armory_half_off",
+      "cutscene": "party_pop_w2_armory_half_off",
+      "trigger": {
+        "type": "interact",
+        "map": "maple_heights_strip_mall",
+        "target": "Armory Owner (npc_id armory_owner_w2), first talk"
+      },
+      "once": true,
+      "once_flag": "party_pop_w2_armory_half_off",
+      "requires_flags": [
+        "cutscene_flag_world2_chapter1_complete"
+      ],
+      "pending_reason": "no PartyPop.notify('interact', ...) call site is wired yet for this interactable",
+      "proposed_trigger_where": "Ye Olde Medieval Surplus counter",
+      "source_file": "src/maps/villages/MapleStripMall.gd:194"
+    },
+    {
+      "id": "party_pop_w2_inn_moms_room",
+      "cutscene": "party_pop_w2_inn_moms_room",
+      "trigger": {
+        "type": "interact",
+        "map": "inn_interior",
+        "target": "first rest in Maple Heights (rest complete)"
+      },
+      "once": true,
+      "once_flag": "party_pop_w2_inn_moms_room",
+      "requires_flags": [
+        "cutscene_flag_world2_chapter1_complete"
+      ],
+      "pending_reason": "inn rest has no pop trigger; InnInterior._do_rest needs one call, and the row must know which village it is in (inn_interior is shared by all villages)",
+      "proposed_trigger_where": "Mom's Guest Room; inn name from MapleHeightsVillage.gd:188",
+      "source_file": "src/maps/interiors/InnInterior.gd:1551 _do_rest"
+    },
+    {
+      "id": "party_pop_w3_cog_and_pillow",
+      "cutscene": "party_pop_w3_cog_and_pillow",
+      "trigger": {
+        "type": "interact",
+        "map": "inn_interior",
+        "target": "first rest in Brasston (rest complete)"
+      },
+      "once": true,
+      "once_flag": "party_pop_w3_cog_and_pillow",
+      "requires_flags": [
+        "cutscene_flag_world3_chapter1_complete"
+      ],
+      "pending_reason": "inn rest has no pop trigger; InnInterior._do_rest needs one call, and the row must know which village it is in (inn_interior is shared by all villages)",
+      "proposed_trigger_where": "The Cog & Pillow; BrasstonVillage.gd:188",
+      "source_file": "src/maps/interiors/InnInterior.gd:1551 _do_rest"
+    },
+    {
+      "id": "party_pop_w4_workers_barracks",
+      "cutscene": "party_pop_w4_workers_barracks",
+      "trigger": {
+        "type": "interact",
+        "map": "inn_interior",
+        "target": "first rest in Rivet Row (rest complete)"
+      },
+      "once": true,
+      "once_flag": "party_pop_w4_workers_barracks",
+      "requires_flags": [
+        "cutscene_flag_world4_chapter1_complete"
+      ],
+      "pending_reason": "inn rest has no pop trigger; InnInterior._do_rest needs one call, and the row must know which village it is in (inn_interior is shared by all villages)",
+      "proposed_trigger_where": "Workers' Barracks; RivetRowVillage.gd:163",
+      "source_file": "src/maps/interiors/InnInterior.gd:1551 _do_rest"
+    },
+    {
+      "id": "party_pop_w5_sleep_exe",
+      "cutscene": "party_pop_w5_sleep_exe",
+      "trigger": {
+        "type": "interact",
+        "map": "inn_interior",
+        "target": "first rest in Node Prime (rest complete)"
+      },
+      "once": true,
+      "once_flag": "party_pop_w5_sleep_exe",
+      "requires_flags": [
+        "cutscene_flag_world5_chapter1_complete"
+      ],
+      "pending_reason": "inn rest has no pop trigger; InnInterior._do_rest needs one call, and the row must know which village it is in (inn_interior is shared by all villages)",
+      "proposed_trigger_where": "Sleep.exe; NodePrimeVillage.gd:179",
+      "source_file": "src/maps/interiors/InnInterior.gd:1551 _do_rest"
+    }
+  ]
+}

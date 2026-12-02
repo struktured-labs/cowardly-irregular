@@ -1,0 +1,38 @@
+{
+  "id": "party_pop_w5_sleep_exe",
+  "title": "W5 Sleep Exe",
+  "world": 5,
+  "trigger": "party_pop_w5_sleep_exe",
+  "presentation": "pop",
+  "description": "DRAFT (cowir-story, awaiting Carmelo's ruling; lane/story-party-pops only). Plays in place as a party pop at: Sleep.exe; NodePrimeVillage.gd:179.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "mage",
+      "speaker_fallback": "cleric",
+      "fallback": "skip",
+      "lines": [
+        {
+          "speaker": "Mage",
+          "theme": "mage",
+          "portrait": "mage",
+          "story_key": "party_pop_w5_sleep_exe.mage_1",
+          "text": "It is called Sleep.exe. I am choosing not to open it."
+        },
+        {
+          "speaker": "Bard",
+          "theme": "bard",
+          "portrait": "bard",
+          "story_key": "party_pop_w5_sleep_exe.bard_1",
+          "text": "I opened it. It is a bed.",
+          "skip_if_absent": true
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_pop_w5_sleep_exe",
+      "value": true
+    }
+  ]
+}
