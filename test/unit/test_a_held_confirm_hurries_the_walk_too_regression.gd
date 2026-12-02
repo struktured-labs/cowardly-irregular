@@ -131,5 +131,5 @@ func test_the_scatter_wait_and_its_walks_hurry_together() -> void:
 	var si := sl.find("func _sleep(")
 	var snext: int = sl.find("\nfunc ", si + 1)
 	var sbody := sl.substr(si, (snext - si) if snext > -1 else 900)
-	assert_true("on_tick.call(rate)" in sbody and "elapsed += get_process_delta_time() * rate" in sbody,
+	assert_true("on_tick.call(rate)" in sbody and "elapsed += beat_step(get_process_delta_time()) * rate" in sbody,
 		"the hook must ride the rate the hold itself advances at — two separate rates is how they come apart")

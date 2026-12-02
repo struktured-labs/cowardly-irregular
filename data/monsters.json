@@ -2015,6 +2015,65 @@
     ],
     "spectrum_ratio": 1.206591
   },
+  "ember_warden": {
+    "id": "ember_warden",
+    "name": "Ember Warden",
+    "description": "Pyrroth's doorkeeper: a suit of plate kept at forge heat, posted at the last stair. It checks keys. It also checks whether you learned anything on the way here. Miniboss.",
+    "level": 15,
+    "hit_spark": "slam",
+    "miniboss": true,
+    "music_track": "boss_castle_warden",
+    "stats": {
+      "max_hp": 2650,
+      "max_mp": 90,
+      "attack": 285,
+      "defense": 205,
+      "magic": 175,
+      "magic_defense": 80,
+      "speed": 14
+    },
+    "abilities": [
+      "smash",
+      "flame_wall",
+      "fire",
+      "enrage"
+    ],
+    "exp_reward": 310,
+    "gold_reward": 190,
+    "drop_table": [
+      {
+        "item": "hi_potion",
+        "chance": 0.8
+      },
+      {
+        "item": "hi_ether",
+        "chance": 0.4
+      }
+    ],
+    "weaknesses": [
+      "ice"
+    ],
+    "resistances": [
+      "fire"
+    ],
+    "learns_from": [
+      "abilities"
+    ],
+    "dialogue": {
+      "intro": [
+        "*The plate by the stair is not a statue. It is warm, and it turns its head.*",
+        "Ember Warden: Key. Then credentials. I have seen your key."
+      ],
+      "low_hp": [
+        "*The glow in its seams dims to a coal's. It plants its feet anyway.*"
+      ],
+      "defeat": [
+        "Ember Warden: Pass. He will be harder to impress.",
+        "*The armour cools where it stands, one hand still pointing up the stair.*"
+      ]
+    },
+    "spectrum_ratio": 0.524722
+  },
   "fire_dragon": {
     "id": "fire_dragon",
     "music_track": "boss_dragon_fire",
