@@ -25827,13 +25827,13 @@
       "speaker": "Rogue",
       "line": "You would.",
       "spoken": "You would.",
-      "source_sha": "62ae22cd2ddb8034",
+      "source_sha": "216ec5f3b54dfe23",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
-      "seed": 7,
+      "seed": 21,
       "whisper_heard": "You would.",
-      "gain_db": 6.2
+      "gain_db": -2.8
     },
     "hero_line_mage_0062": {
       "description": "Mage voiced dialogue (world1_chapter7)",
