@@ -1403,17 +1403,17 @@ static func _name_rule(job_ids: Array, ability_ids: Array = []) -> String:
 	return ""
 
 
-## An ability as the menu names it beside its id (`cure "Sanatio"`); the bare id where they agree or it is unknown.
-## "lean into Fire Breath and Magma Eruption." for the abilities a posture raises; "" for none.
+## `lean into fire_breath "Fire Breath" and magma_eruption "Magma Eruption".` for the abilities a posture raises; "" for none.
 static func _intent_lean_text(ability_ids: Variant) -> String:
 	if not (ability_ids is Array) or (ability_ids as Array).is_empty():
 		return ""
-	var named: Array[String] = []
+	var named: PackedStringArray = PackedStringArray()
 	for aid in ability_ids:
 		named.append(_ability_named(str(aid)))
 	return "lean into %s." % " and ".join(named)
 
 
+## An ability as the menu names it beside its id (`cure "Sanatio"`); the bare id where they agree or it is unknown.
 static func _ability_named(ability_id: String) -> String:
 	if ability_id == "" or ability_id == "?":
 		return ability_id
