@@ -98,6 +98,45 @@ const PHASE2C := [
 	"res://data/cutscenes/world2_warden_routine.json",
 ]
 
+## Phase 3: every World 3 scene, every non-Fighter line; their Fighter lines wait on Harry (sfx 2026-12-02).
+const PHASE3 := [
+	"res://data/cutscenes/world3_arbiter_defeat.json",
+	"res://data/cutscenes/world3_arbiter_intro.json",
+	"res://data/cutscenes/world3_brasston_npcs.json",
+	"res://data/cutscenes/world3_chapter1.json",
+	"res://data/cutscenes/world3_chapter2.json",
+	"res://data/cutscenes/world3_chapter3.json",
+	"res://data/cutscenes/world3_chapter4.json",
+	"res://data/cutscenes/world3_chapter5.json",
+	"res://data/cutscenes/world3_chat_clockwork_bard.json",
+	"res://data/cutscenes/world3_chat_sprocket_drift.json",
+	"res://data/cutscenes/world3_chat_teatime_brasston.json",
+	"res://data/cutscenes/world3_curator_defeat.json",
+	"res://data/cutscenes/world3_curator_intro.json",
+	"res://data/cutscenes/world3_epilogue.json",
+	"res://data/cutscenes/world3_fragment_arbiter.json",
+	"res://data/cutscenes/world3_fragment_curator.json",
+	"res://data/cutscenes/world3_fragment_tempo.json",
+	"res://data/cutscenes/world3_fragment_warden.json",
+	"res://data/cutscenes/world3_grand_schedule_defeat.json",
+	"res://data/cutscenes/world3_grand_schedule_intro.json",
+	"res://data/cutscenes/world3_guidance_mechanism.json",
+	"res://data/cutscenes/world3_orrery.json",
+	"res://data/cutscenes/world3_pc_calibration.json",
+	"res://data/cutscenes/world3_prologue.json",
+	"res://data/cutscenes/world3_requisition_defeat.json",
+	"res://data/cutscenes/world3_requisition_intro.json",
+	"res://data/cutscenes/world3_standing_order_defeat.json",
+	"res://data/cutscenes/world3_standing_order_intro.json",
+	"res://data/cutscenes/world3_tempo_defeat.json",
+	"res://data/cutscenes/world3_tempo_intro.json",
+	"res://data/cutscenes/world3_tolerance_limit_defeat.json",
+	"res://data/cutscenes/world3_tolerance_limit_intro.json",
+	"res://data/cutscenes/world3_transition.json",
+	"res://data/cutscenes/world3_warden_defeat.json",
+	"res://data/cutscenes/world3_warden_intro.json",
+]
+
 ## Phase 1b: 11 World 1 event chats (83 hero lines). Fighter Harry approved 2026-11-30.
 const PHASE1B := [
 	"res://data/cutscenes/event_chat_dragon_cave.json",
@@ -313,6 +352,12 @@ func test_phase2c_non_fighter_lines_have_clips() -> void:
 	var r := _non_fighter_gaps(PHASE2C)
 	assert_gt(r[0], 60, "CONTROL: Phase 2c's party lines were read (%d)" % r[0])
 	assert_eq(r[1].size(), 0, "every non-Fighter Phase 2c hero line needs a clip (missing: %s)" % ", ".join(r[1]))
+
+
+func test_phase3_non_fighter_lines_have_clips() -> void:
+	var r := _non_fighter_gaps(PHASE3)
+	assert_gt(r[0], 150, "CONTROL: Phase 3's party lines were read (%d)" % r[0])
+	assert_eq(r[1].size(), 0, "every non-Fighter Phase 3 hero line needs a clip (missing: %s)" % ", ".join(r[1]))
 
 
 func test_fighter_phase1b_lines_have_clips() -> void:
