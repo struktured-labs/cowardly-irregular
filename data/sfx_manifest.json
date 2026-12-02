@@ -25554,6 +25554,48 @@
       "seed": null,
       "whisper_heard": "We sleep at the crystal or we don't sleep.",
       "gain_db": 1.0
+    },
+    "hero_line_rogue_0040": {
+      "description": "Rogue voiced dialogue (world1_tempo_intro)",
+      "file": "assets/audio/sfx/hero_line_rogue_0040.ogg",
+      "speaker": "Rogue",
+      "line": "How generous.",
+      "spoken": "How generous.",
+      "source_sha": "9e1592b4b65742bf",
+      "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
+      "voice_gender": "ambiguous",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
+      "seed": 123,
+      "whisper_heard": "How generous.",
+      "gain_db": -0.2
+    },
+    "hero_line_mage_0057": {
+      "description": "Mage voiced dialogue (world1_tempo_defeat)",
+      "file": "assets/audio/sfx/hero_line_mage_0057.ogg",
+      "speaker": "Mage",
+      "line": "That seems wrong.",
+      "spoken": "That seems wrong.",
+      "source_sha": "38346b3f8aad782d",
+      "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
+      "voice_gender": "male",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
+      "seed": 42,
+      "whisper_heard": "That seems wrong.",
+      "gain_db": -0.1
+    },
+    "hero_line_rogue_0041": {
+      "description": "Rogue voiced dialogue (world1_scriptura_rogue_door)",
+      "file": "assets/audio/sfx/hero_line_rogue_0041.ogg",
+      "speaker": "Rogue",
+      "line": "There. The small door the whole plaza's walking around. Four people gave me directions to it and not one of them looked at it. That's not a shop nobody knows — that's a shop everybody's decided not to mention.",
+      "spoken": "There. The small door the whole plaza's walking around. Four people gave me directions to it and not one of them looked at it. That's not a shop nobody knows — that's a shop everybody's decided not to mention.",
+      "source_sha": "814a9d80ff0dc907",
+      "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
+      "voice_gender": "ambiguous",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
+      "seed": 42,
+      "whisper_heard": "There. The small door, the whole plazas walking around. Four people gave me directions to it, and not one of them looked at it. That's not a shop nobody knows. That's a shop everybody's decided not to mention.",
+      "gain_db": 0.4
     }
   }
 }
