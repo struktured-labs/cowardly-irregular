@@ -1715,7 +1715,9 @@
       "generator": "tools/gen_ember_warden.py",
       "source": "HIS OWN SHEET since 2026-11-30 (cowir-sprites, answering cowir-battle 29855): 2 frames derived at $0 by tools/gen_ember_warden.py from the Cursed Armor's clean standing pose (cursed_armor.png frames 3-4, the range the placeholder alias idled on), re-plated forge-hot: soot-black iron, trim at forge heat, an ember bounce beside each hot seam, the blade left cold. Same silhouette and ground line as the alias. attack / hit / dead -> frame 0, the idle picture, exactly as the alias had them; real motion frames are the next step (paid S4 motion regen from THIS idle). cursed_armor.png is untouched. T1, awaiting artist review.",
       "flip_h": false,
-      "flip_h_reason": "NOT flipped: struktured, playing .758 on 2026-11-01, reported it facing the wrong way with the flip on, and chose the unflipped sheet from a frame-by-frame A/B. The sheet is mixed-facing (idle front-on, death swings the other way), so his reading in play is the ruling. Re-review if the art is redrawn."
+      "flip_h_reason": "NOT flipped: struktured, playing .758 on 2026-11-01, reported it facing the wrong way with the flip on, and chose the unflipped sheet from a frame-by-frame A/B. The sheet is mixed-facing (idle front-on, death swings the other way), so his reading in play is the ruling. Re-review if the art is redrawn.",
+      "drawn_facing": "front",
+      "facing_reviewed": "1be841ca0e35862da953b449db4d47c03c572f3854ea64f368b6ed10562b4ac2"
     },
     "fire_dragon": {
       "path": "res://assets/sprites/monsters/fire_dragon.png",
