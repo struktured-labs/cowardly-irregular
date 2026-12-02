@@ -239,6 +239,8 @@ var _panel_fill: ColorRect = null
 const TILE_SIZE = 6
 const ITEM_HEIGHT = 24
 const MENU_PADDING = 12
+## How far a selected row's cursor and highlight reach past the row on each side; the row window keeps that room.
+const ROW_OVERHANG := 4
 ## Hard ceiling so a tall menu SCROLLS instead of running off the bottom of the screen.
 ## struktured playtest 2026-08-22: "bard menu is cutoff on bottom" — Bard ran 10-11 rows and
 ## menu_height had no cap, so _clamp_to_screen computed a negative y, hit its `y < 0` branch,
@@ -1098,15 +1100,15 @@ func _build_menu() -> void:
 	# Clip to whole rows. The panel's own padding used to show the top of the next row under the frame.
 	var item_clip := Control.new()
 	item_clip.name = "ItemClip"
-	item_clip.position = Vector2(MENU_PADDING + TILE_SIZE, MENU_PADDING + TILE_SIZE + ap_label_height)
-	item_clip.size = Vector2(item_content_width, _window_px if _max_visible_rows == 0 else _row_top(_max_visible_rows))
+	item_clip.position = Vector2(MENU_PADDING + TILE_SIZE - ROW_OVERHANG, MENU_PADDING + TILE_SIZE + ap_label_height)
+	item_clip.size = Vector2(item_content_width + ROW_OVERHANG * 2, _window_px if _max_visible_rows == 0 else _row_top(_max_visible_rows))
 	item_clip.clip_contents = true
 	item_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu_panel.add_child(item_clip)
 
 	var items_container = VBoxContainer.new()
 	items_container.name = "Items"
-	items_container.position = Vector2.ZERO
+	items_container.position = Vector2(ROW_OVERHANG, 0)
 	_items_base_y = 0.0
 	_scroll_offset = 0
 	items_container.add_theme_constant_override("separation", 0)
@@ -1249,8 +1251,8 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 	var highlight_top = ColorRect.new()
 	highlight_top.name = "HighlightTop"
 	highlight_top.color = style.cursor.lightened(0.3)
-	highlight_top.position = Vector2(-4, 0)
-	highlight_top.size = Vector2(content_width + 8, 1)
+	highlight_top.position = Vector2(-ROW_OVERHANG, 0)
+	highlight_top.size = Vector2(content_width + ROW_OVERHANG * 2, 1)
 	highlight_top.visible = false
 	row.add_child(highlight_top)
 
@@ -1258,8 +1260,8 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 	var highlight = ColorRect.new()
 	highlight.name = "Highlight"
 	highlight.color = style.highlight_bg.lightened(0.1)
-	highlight.position = Vector2(-4, 1)
-	highlight.size = Vector2(content_width + 8, row_h - 2)
+	highlight.position = Vector2(-ROW_OVERHANG, 1)
+	highlight.size = Vector2(content_width + ROW_OVERHANG * 2, row_h - 2)
 	highlight.visible = false
 	row.add_child(highlight)
 
@@ -1267,8 +1269,8 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 	var highlight_bottom = ColorRect.new()
 	highlight_bottom.name = "HighlightBottom"
 	highlight_bottom.color = style.cursor.darkened(0.2)
-	highlight_bottom.position = Vector2(-4, row_h - 1)
-	highlight_bottom.size = Vector2(content_width + 8, 1)
+	highlight_bottom.position = Vector2(-ROW_OVERHANG, row_h - 1)
+	highlight_bottom.size = Vector2(content_width + ROW_OVERHANG * 2, 1)
 	highlight_bottom.visible = false
 	row.add_child(highlight_bottom)
 
@@ -1276,7 +1278,7 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 	var cursor = Label.new()
 	cursor.name = "Cursor"
 	cursor.text = "▶"  # Filled triangle for better visibility
-	cursor.position = Vector2(-4, 0)
+	cursor.position = Vector2(-ROW_OVERHANG, 0)
 	cursor.size = Vector2(18, row_h)
 	cursor.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cursor.add_theme_color_override("font_color", style.cursor)
