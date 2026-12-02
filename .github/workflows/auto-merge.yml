@@ -1,0 +1,28 @@
+name: Enable auto-merge
+
+# Standing order from struktured, 2026-12-01: merge ready PRs without his review
+# until he says otherwise. Tests still gate the work: open as a draft, run GUT
+# under flock /tmp/cowir-gut.lock, and only then mark the PR ready. This
+# repository has no required GitHub status checks, so auto-merge will land as
+# soon as the PR is mergeable. Drafts are skipped. Existing stale PRs are not
+# touched, because this workflow does not run on synchronize.
+on:
+  pull_request:
+    types: [opened, ready_for_review, reopened]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  enable-auto-merge:
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enable auto-merge (merge commit)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --merge "$PR_URL"
