@@ -181,10 +181,14 @@ const KNOWN_UNREACHABLE_FORMER_AMBIENT_TRACKS: Array[String] = [
 	"suno_whispering_canopy",
 ]
 
-## Character theme registered for a scene cowir-story is wiring. Unwired here on purpose
-## (Carmelo t32u / lane/music-snary-theme, 2026-12-01). Delete this entry in the same
-## commit that cues it on lane/story-snary-theme.
+## Character themes registered but not yet cued by any scene. Empty since lane/story-snary-theme cued theme_snary
+## (world1_companion_join and the two W1 Snary chats); a future character theme lands here until its scene is wired.
+## (Written as an open and a close on two lines on purpose: test_every_authored_bed_has_a_consumer reads this block from "= [" to the next newline-bracket.)
 const KNOWN_UNREACHABLE_CHARACTER_THEMES: Array[String] = [
+]
+
+## Character themes a scene now cues: each must stay named by a cutscene, or it has gone silent again.
+const WIRED_CHARACTER_THEMES: Array[String] = [
 	"theme_snary",
 ]
 
@@ -204,11 +208,22 @@ func test_the_character_themes_are_named_and_unwired() -> void:
 	var tracks: Dictionary = (JSON.parse_string(raw) as Dictionary).get("tracks", {})
 	var corpus: String = _cutscene_corpus()
 	var all_src: String = _walk_gd("res://src")
-	assert_gt(KNOWN_UNREACHABLE_CHARACTER_THEMES.size(), 0, "SCOPE control: the character-theme pin is empty")
+	assert_gt(corpus.length(), 1000, "SCOPE control: the cutscene corpus read back %d chars" % corpus.length())
 	for k in KNOWN_UNREACHABLE_CHARACTER_THEMES:
 		assert_true(tracks.has(k), "%s is pinned but not in the music manifest — its file would ship unnamed" % k)
 		assert_false(corpus.contains(k), "%s is now named in a cutscene — cowir-story wired it; remove it from KNOWN_UNREACHABLE_CHARACTER_THEMES in the same commit" % k)
 		assert_false(all_src.contains("\"%s\"" % k), "%s is named in src/ — if that is the cue, remove it from this pin" % k)
+
+
+func test_the_wired_character_themes_are_in_the_manifest_and_cued_by_a_scene() -> void:
+	var raw: String = FileAccess.get_file_as_string(MANIFEST)
+	var tracks: Dictionary = (JSON.parse_string(raw) as Dictionary).get("tracks", {})
+	var corpus: String = _cutscene_corpus()
+	assert_gt(WIRED_CHARACTER_THEMES.size(), 0, "SCOPE control: the wired character-theme list is empty")
+	for k in WIRED_CHARACTER_THEMES:
+		assert_true(tracks.has(k), "%s is declared wired but not in the music manifest" % k)
+		assert_true(corpus.contains("\"%s\"" % k), "%s is declared wired but no cutscene names it — it is silent again, and belongs back in KNOWN_UNREACHABLE_CHARACTER_THEMES" % k)
+		assert_false(KNOWN_UNREACHABLE_CHARACTER_THEMES.has(k), "%s is both wired and pinned unreachable" % k)
 
 
 func test_ambient_music_entries_are_all_unreachable_as_pinned() -> void:

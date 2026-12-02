@@ -81,7 +81,6 @@ const KNOWN_UNREACHED := {
 	"cutscene_alt_breaker_speed": "briefed in tools/music_prompts.json shared_tracks (\"Whoever Moves First\"); its scene is the alt_the_breaker novella, which has no cutscene JSON",
 	"cutscene_alt_witness_lament": "briefed (\"For the Guardian Who Did Not Choose the Gate\"); same novella, no scene authored",
 	"cutscene_w5_deprecated_goblin": "briefed (\"The Loop Completed\"); no W5 scene cues it",
-	"theme_snary": "Prince Snary character theme (Carmelo t32u, 2026-12-01); registered unwired by lane/music-snary-theme. cowir-story wires the cutscene/flag cue on lane/story-snary-theme — DELETE THIS ENTRY in that same commit",
 }
 
 
