@@ -86,6 +86,8 @@ PEAK_CEILING_DB = -1.0
 # The game refuses a voice line whose per-line gain exceeds this (test_every_voice_line_lands_at_one_level).
 MAX_GAIN_DB = 6.0
 LEVEL_GUARD = "test/unit/test_every_voice_line_lands_at_one_level.gd"
+# A take may play at most this far below TARGET_LUFS after the gain cap AND the peak ceiling (the boss lines' 1 LU bar).
+LOUD_TOLERANCE_DB = 1.0
 # Dialogue is longer than battle barks. Bounds scale with word count;
 # these are hard caps so a runaway render cannot slip through.
 MIN_SEC = 0.45
@@ -419,12 +421,6 @@ def loudness(path: Path):
     return integ, peak
 
 
-def loud_enough_gain(path: Path) -> float:
-    """The boost a take needs to reach TARGET_LUFS, uncapped: a take needing more than MAX_GAIN_DB is too quiet to ship."""
-    lufs, _peak = loudness(path)
-    return 99.0 if lufs is None else TARGET_LUFS - lufs
-
-
 def guard_max_gain(repo: Path) -> float:
     """MAX_ABS_GAIN as the game's level guard declares it, read from its source."""
     m = re.search(r"const MAX_ABS_GAIN\s*:=\s*([0-9.]+)", (repo / LEVEL_GUARD).read_text(encoding="utf-8"))
@@ -574,8 +570,9 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
                 continue
             sc = score_heard(spoken, heard)
             ok_len = duration_ok(line, dur)
-            need = loud_enough_gain(wav_path)
-            ok_loud = need <= MAX_GAIN_DB
+            t_lufs, t_peak = loudness(wav_path)
+            need = 99.0 if t_lufs is None else TARGET_LUFS - t_lufs
+            ok_loud = t_lufs is not None and short_of_target(t_lufs, t_peak) <= LOUD_TOLERANCE_DB
             print(
                 f"  seed {seed}: {dur:.2f}s heard={heard!r} score={sc:.3f} len_ok={ok_len} needs {need:+.1f} dB",
                 flush=True,
@@ -747,6 +744,8 @@ def selftest() -> int:
         ("a take that reaches the target is not short", short_of_target(-18.0, -8.0) == 0.0),
         ("a too-loud take turned down is not short", short_of_target(-12.0, -2.0) == 0.0),
         ("a take too loud for the cap to tame is not called short", short_of_target(-5.0, -0.5) == 0.0),
+        ("a peaky take the ceiling holds 1.6 dB short is not loud enough", short_of_target(-21.5, -0.9) > LOUD_TOLERANCE_DB),
+        ("a take the ceiling holds 0.4 dB short is within tolerance", 0 < short_of_target(-20.3, -0.9) <= LOUD_TOLERANCE_DB),
         ("one extra word still accepted", score_heard("I'm aware.", "I'm aware, yes.") >= 0.95),
         ("silence scores 0", score_heard("Yes.", "") == 0.0),
     ]
