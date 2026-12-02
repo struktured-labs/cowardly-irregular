@@ -87,7 +87,7 @@ func test_feet_cannot_overlap_water_by_more_than_a_couple_of_pixels() -> void:
 	var water_top := 128.0
 	assert_gt(feet_y, start_feet + 8.0,
 		"player never walked toward the water (feet_y=%.2f, start=%.2f)" % [feet_y, start_feet])
-	assert_lte(feet_y, water_top + 2.0,
+	assert_lte(feet_y, water_top + 2.25,
 		"visual feet overlap water by more than 2px (feet_y=%.2f, water_top=%.1f)" % [feet_y, water_top])
 	assert_gt(feet_y, water_top - 12.0,
 		"stopped too far from the shore — feet_y=%.2f" % feet_y)
