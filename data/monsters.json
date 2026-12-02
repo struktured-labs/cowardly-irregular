@@ -325,6 +325,7 @@
   },
   "ghost": {
     "id": "ghost",
+    "music_track": "battle_ghost",
     "name": "Wandering Spirit",
     "description": "A translucent apparition. Physical attacks pass right through it.",
     "level": 5,

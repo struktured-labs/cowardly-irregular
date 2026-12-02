@@ -619,6 +619,27 @@
       "file": "assets/audio/music/battle_ghost.ogg",
       "tier": "T1",
       "provider": "suno",
+      "title": "Haunted Pulse",
+      "prompt": "Haunted but PROPULSIVE. A ghost fight that grabs you by the collar: urgent driving drums and a relentless pulsing bass from the first beat, staccato strings stabbing in minor, a catchy memorable hook played by harpsichord and church organ, eerie theremin wails and a ghostly choir swelling over the top. Spooky but never slow, never ambient, never a lullaby: no long quiet intros, energy from bar one. A brief breakdown mid-song with creeping harpsichord and whispering choir before the drums slam back in even harder. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental, no vocals or lyrics.",
+      "style": "16-bit SNES JRPG battle, haunted ghost fight, A minor, 152 BPM, driving drums, pulsing bass, staccato strings, harpsichord and organ hook, theremin, ghostly choir pads, urgent, energetic, game OST, instrumental",
+      "model": "suno-v6",
+      "duration": 133.8,
+      "loop": true,
+      "generated_at": "2026-12-01",
+      "pinned": true,
+      "suno_take": "cowir-battle_ghost-9ce89cf1.mp3",
+      "used_by": [
+        "ghost",
+        "specter",
+        "pipe_phantom"
+      ],
+      "replaces": "battle_ghost_v1",
+      "replaces_note": "Carmelo 2026-12-01: ghost battle too slow and passive; redone as a driving haunted theme. Old take kept as battle_ghost_v1."
+    },
+    "battle_ghost_v1": {
+      "file": "assets/audio/music/battle_ghost_v1.ogg",
+      "tier": "T1",
+      "provider": "suno",
       "title": "Phantom Waltz",
       "prompt": "Ethereal haunting battle theme for fighting ghosts, floating reversed reverb tails, ghostly choir whispers, music box melody that drifts in and out, unsettling beauty, like dancing with something that shouldn't exist, slow and otherworldly",
       "style": "JRPG battle, ethereal, G minor, floating reverb, music box, ghostly choir, haunting, 100 BPM",
@@ -626,6 +647,9 @@
       "duration": 121.32,
       "loop": true,
       "generated_at": "2026-03-21",
+      "superseded_by": "battle_ghost",
+      "superseded_note": "Original Phantom Waltz (2026-03-21), kept for revert only. Carmelo 2026-12-01: ghost battle music too slow and passive, redo more engaging. To revert, copy this file back over battle_ghost.ogg.",
+      "desktop_only": true,
       "pinned": true
     },
     "battle_snake": {

@@ -30,6 +30,7 @@ const PROTECTED: Array[String] = [
 	"battle_elemental",
 	"battle_factory",
 	"battle_ghost",
+	"battle_ghost_v1",
 	"battle_glitch",
 	"battle_golem",
 	"battle_imp",
