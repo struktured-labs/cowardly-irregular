@@ -248,27 +248,57 @@ def norm(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+_ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+_TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
+
+
+def int_words(n: int) -> str:
+    """A whole number as Whisper's spelled form would read it ("forty seven"), without "and"."""
+    if n < 20:
+        return _ONES[n]
+    if n < 100:
+        return _TENS[n // 10] + ("" if n % 10 == 0 else " " + _ONES[n % 10])
+    for size, name in ((10**9, "billion"), (10**6, "million"), (1000, "thousand"), (100, "hundred")):
+        if n >= size:
+            rest = n % size
+            return int_words(n // size) + " " + name + ("" if rest == 0 else " " + int_words(rest))
+    return str(n)
+
+
+def spell_numbers(text: str) -> str:
+    """Standalone whole numbers ("47", "11,697") spelled out; decimals, ordinals and codes ("0.3", "1st", "22-B") left as written."""
+    return re.sub(r"(?<![\w.-])(\d{1,3}(?:,\d{3})+|\d+)(?![\w-]|\.\d)", lambda m: int_words(int(m.group(1).replace(",", ""))), text)
+
+
 def score_heard(expected: str, heard: str) -> float:
+    # A number heard as digits is not a different word: also score with both sides spelled, and keep the better.
+    return max(_score_as_written(expected, heard, expected, heard),
+               _score_as_written(spell_numbers(expected), spell_numbers(heard), expected, heard))
+
+
+def _score_as_written(expected: str, heard: str, orig_expected: str, orig_heard: str) -> float:
+    """One comparison of two renderings. Drops are always judged on the originals, so spelling cannot hide one."""
+    from collections import Counter
     a, b = norm(expected), norm(heard)
     if not a or not b:
         return 0.0
     if a == b:
-        return 1.0
+        return 1.0 if not dropped_words(Counter(norm(orig_expected).split()), Counter(norm(orig_heard).split()), number_glue(norm(orig_expected).split()), fused_pairs(norm(orig_expected).split())) else 0.94
     aw, bw = a.split(), b.split()
-    if not aw or not bw:
-        return 0.0
+    ow = norm(orig_expected).split()
+    oc, hc = Counter(ow), Counter(norm(orig_heard).split())
+    dropped = dropped_words(oc, hc, number_glue(ow), fused_pairs(ow))
     # Counts, not sets: as sets, "The same hand as the chart" minus its first "The" still recalled every word.
-    from collections import Counter
     ac, bc = Counter(aw), Counter(bw)
     inter = sum((ac & bc).values())
     rec = inter / len(aw)
     prec = inter / len(bw)
     if rec == 1.0 and prec >= 0.7:
-        return 0.95
+        return 0.94 if dropped else 0.95
     import difflib
     ratio = difflib.SequenceMatcher(None, a, b).ratio()
     # A DROPPED word is never good enough (one missing "The" scored exactly the 0.95 bar); a re-spelled one is fine.
-    return min(ratio, 0.94) if dropped_words(ac, bc, number_glue(aw), fused_pairs(aw)) else ratio
+    return min(ratio, 0.94) if dropped else ratio
 
 
 NUMBER_WORDS = set(
@@ -742,6 +772,11 @@ def selftest() -> int:
         ("a fused possessive is not a drop", _drops("Square's that way.", "Squares that way.") == []),
         ("a misheard word is not a drop", _drops("Court magic.", "Caught magic!") == []),
         ("an unrelated extra word does not excuse a drop", _drops("The same hand as the chart.", "Same hand as the chart. Ha!") == ["the"]),
+        ("a number heard as digits scores as the words it is", score_heard("Forty-seven complaints. Seven flagged red.", "47 complaints. 7 flagged red.") == 1.0),
+        ("a numeral written on both sides still matches", score_heard("You called yourself Unit 7.", "You called yourself Unit 7.") == 1.0),
+        ("a decimal is left as written", spell_numbers("Version 0.3") == "Version 0.3"),
+        ("an ordinal, a fused digit or a hyphenated code is left as written", spell_numbers("1st World1 22-B 13-101") == "1st World1 22-B 13-101"),
+        ("spelling numbers does not hide a dropped word", score_heard("Forty-seven complaints today.", "47 complaints.") < 0.95),
         ("a digit heard as a word is not a drop", _drops("Since day 1.", "Since day one.") == []),
         ("the 'and' of a spelled number heard as digits is not a drop", _drops("My HP is eleven thousand, six hundred and ninety-seven because someone typed it.", "My HP is 11,697 because someone typed it.") == []),
         ("the 'a' and 'and' of 'a hundred and forty-four' heard as 144 are not drops", _drops("A hundred and forty-four individual challenge events.", "144 Individual Challenge Events") == []),
