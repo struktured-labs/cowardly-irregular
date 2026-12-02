@@ -391,6 +391,8 @@ func _place_masterite_tempo() -> void:
 	var tempo = MasteriteScript.new()
 	tempo.archetype = "tempo"
 	tempo.monster_id = "masterite_tempo_medieval"
+	# Its quest is offered only after the Rat King, so the fight waits too (#406: a new game walked into it).
+	tempo.prereq_flag = "cave_rat_king_defeated"
 	tempo.display_name = "Tempo of the Hunt"
 	tempo.cutscene_id = "world1_tempo_encounter"
 	tempo.quest_flag = "quest_w1_eldertree_rangers_house_searched"
