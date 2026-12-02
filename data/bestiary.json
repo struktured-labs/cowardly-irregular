@@ -163,6 +163,10 @@
     "epithet": "The Collector",
     "flavor": "Appears only to parties running permadeath stakes. It does not fight for XP. Whatever you bet, it has already calculated interest."
   },
+  "ember_warden": {
+    "epithet": "Keeper of the Last Stair",
+    "flavor": "Armour that was left too near the caldera and decided to stay. It guards the door below Pyrroth, and it has never once been asked to."
+  },
   "fire_dragon": {
     "epithet": "Pyrroth, the Ember Wyrm",
     "flavor": "Old enough that his name appears in songs three languages back. Flies slow, strikes fast. The cave where he sleeps has become a lamp. Visible from orbit, if orbit existed here."
