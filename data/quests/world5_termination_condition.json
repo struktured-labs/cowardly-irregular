@@ -4,7 +4,7 @@
   "world": 5,
   "giver": {
     "npc_id": "firewall_attendant_w5",
-    "display_name": "The Firewall Attendant",
+    "display_name": "FIREWALL-ALPHA",
     "location": {"map_id": "node_prime_village", "near": "firewall_checkpoint"},
     "spawn_flag": ""
   },

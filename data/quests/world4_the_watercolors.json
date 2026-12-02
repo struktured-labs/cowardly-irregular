@@ -5,7 +5,7 @@
   "world": 4,
   "giver": {
     "npc_id": "foreman_w4",
-    "display_name": "The Foreman",
+    "display_name": "Shift Foreman Grix",
     "location": {"map_id": "rivet_row_village", "near": "foreman_alley"},
     "spawn_flag": ""
   },
