@@ -983,7 +983,12 @@ func _step_play_music(step: Dictionary) -> void:
 	# track out, then warns and plays nothing, leaving the scene in silence.
 	# Keeping the map's music is the better failure — pinned by regression.
 	if SoundManager.has_method("has_music_track") and not SoundManager.has_music_track(track):
-		push_warning("[cutscene] unknown music track '%s' — keeping current music" % track)
+		# The entry fade already took the world's bed, so "keeping current music" means handing it back (as the not-in-build arm below does), not leaving the scene in dead air. A cue wired ahead of its asset (theme_snary before the manifest fold) lands here.
+		if not _music_stopped_by_step and not _pre_cutscene_music.is_empty() and SoundManager.has_method("restore_music_state"):
+			push_warning("[cutscene] unknown music track '%s' — restoring the world's bed the entry fade took" % track)
+			SoundManager.restore_music_state(_pre_cutscene_music)
+		else:
+			push_warning("[cutscene] unknown music track '%s' — keeping current music" % track)
 		return
 	# Web: the manifest lists the id but the preset dropped the OGG (21 authored cues, 2026-09-11). play_music would crossfade the bed out and then play nothing.
 	if not _cue_is_available(track):

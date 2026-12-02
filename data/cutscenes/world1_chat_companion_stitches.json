@@ -11,6 +11,10 @@
       "duration": 0.3
     },
     {
+      "type": "play_music",
+      "track": "theme_snary"
+    },
+    {
       "type": "dialogue",
       "lines": [
         {
