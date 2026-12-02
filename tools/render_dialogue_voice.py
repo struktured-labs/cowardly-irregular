@@ -264,7 +264,7 @@ def score_heard(expected: str, heard: str) -> float:
     import difflib
     ratio = difflib.SequenceMatcher(None, a, b).ratio()
     # A DROPPED word is never good enough (one missing "The" scored exactly the 0.95 bar); a re-spelled one is fine.
-    return min(ratio, 0.94) if dropped_words(ac, bc) else ratio
+    return min(ratio, 0.94) if dropped_words(ac, bc, number_glue(aw), fused_pairs(aw)) else ratio
 
 
 NUMBER_WORDS = set(
@@ -274,9 +274,40 @@ NUMBER_WORDS = set(
 )
 
 
-def dropped_words(expected: "Counter", heard: "Counter") -> list:
+def number_glue(words: list) -> "Counter":
+    """The "and"/"a" inside a spelled number ("a hundred and forty-four"), which a numeral carries."""
+    from collections import Counter
+    glue = Counter()
+    for i, w in enumerate(words):
+        nxt = words[i + 1] if i + 1 < len(words) else ""
+        prv = words[i - 1] if i > 0 else ""
+        if w == "and" and prv in NUMBER_WORDS and nxt in NUMBER_WORDS:
+            glue[w] += 1
+        elif w == "a" and nxt in ("hundred", "thousand"):
+            glue[w] += 1
+    return glue
+
+
+def fused_pairs(words: list) -> dict:
+    """Each expected word -> (one-word spelling with a neighbour, side): "all right" -> "allright"/"alright"."""
+    out = {}
+    for w, v in zip(words, words[1:]):
+        forms = {w + v}
+        if len(w) > 1 and w[-1] == w[-2]:
+            forms.add(w[:-1] + v)
+        if w[-1:] == v[:1]:
+            forms.add(w + v[1:])
+        out.setdefault(w, set()).update((f, 0) for f in forms)
+        out.setdefault(v, set()).update((f, 1) for f in forms)
+    return out
+
+
+def dropped_words(expected: "Counter", heard: "Counter", glue: "Counter" = None, pairs: dict = None) -> list:
     """Expected words Whisper did not hear in ANY form; a variant spelling, a numeral or a split compound is not a drop."""
     import difflib
+    from collections import Counter
+    glue = Counter(glue or {})
+    credit = Counter()
     missing = list((expected - heard).elements())
     extra = list((heard - expected).elements())
     heard_digits = any(any(ch.isdigit() for ch in w) for w in extra)
@@ -286,6 +317,13 @@ def dropped_words(expected: "Counter", heard: "Counter") -> list:
         if len(w) <= 2 and w in ("s", "t", "d", "m", "ll", "re", "ve") or (w == "to" and fused):
             continue
         if w.isdigit() and any(x in NUMBER_WORDS for x in extra):
+            continue
+        hit = next((fs for fs in (pairs or {}).get(w, ()) if heard[fs[0]] > credit[fs]), None)
+        if hit:
+            credit[hit] += 1
+            continue
+        if heard_digits and glue[w] > 0:
+            glue[w] -= 1
             continue
         if any(x.startswith(w) and len(x) > len(w) for x in extra):
             continue
@@ -643,7 +681,8 @@ def parse_args() -> argparse.Namespace:
 
 def _drops(expected: str, heard: str) -> list:
     from collections import Counter
-    return dropped_words(Counter(norm(expected).split()), Counter(norm(heard).split()))
+    aw = norm(expected).split()
+    return dropped_words(Counter(aw), Counter(norm(heard).split()), number_glue(aw), fused_pairs(aw))
 
 
 def selftest() -> int:
@@ -660,6 +699,14 @@ def selftest() -> int:
         ("a misheard word is not a drop", _drops("Court magic.", "Caught magic!") == []),
         ("an unrelated extra word does not excuse a drop", _drops("The same hand as the chart.", "Same hand as the chart. Ha!") == ["the"]),
         ("a digit heard as a word is not a drop", _drops("Since day 1.", "Since day one.") == []),
+        ("the 'and' of a spelled number heard as digits is not a drop", _drops("My HP is eleven thousand, six hundred and ninety-seven because someone typed it.", "My HP is 11,697 because someone typed it.") == []),
+        ("the 'a' and 'and' of 'a hundred and forty-four' heard as 144 are not drops", _drops("A hundred and forty-four individual challenge events.", "144 Individual Challenge Events") == []),
+        ("a digit fused to its word is not a drop", _drops("When I built World 1, they were function calls.", "When I built World1, they were function calls.") == []),
+        ("an 'a' outside a number is still a drop, digits or not", _drops("I have 3 cats and a dog.", "I have 3 cats and dog.") == ["a"]),
+        ("an 'and' outside a number is still a drop, digits or not", _drops("Bread and butter, 2 loaves.", "Bread butter, 2 loaves.") == ["and"]),
+        ("with no digits heard, a number's 'and' is still a drop", _drops("Six hundred and ninety.", "Six hundred ninety.") == ["and"]),
+        ("two words heard as one ('all right' -> 'alright') are not a drop", _drops("Are you going to be all right here?", "Are you going to be alright here?") == []),
+        ("a word that is simply gone is still a drop, fusion or not", _drops("We all agree, all right?", "We agree, alright?") == ["all"]),
         ("a fused prefix is not a drop", _drops("I un-name the light.", "I unname the light.") == []),
         ("one extra word still accepted", score_heard("I'm aware.", "I'm aware, yes.") >= 0.95),
         ("silence scores 0", score_heard("Yes.", "") == 0.0),
