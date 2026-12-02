@@ -442,6 +442,13 @@ def gain_db(lufs, peak) -> float:
     return max(-MAX_GAIN_DB, min(MAX_GAIN_DB, round(want, 1)))
 
 
+def short_of_target(lufs, peak) -> float:
+    """dB a take still plays below TARGET_LUFS once its capped gain is applied: 0.0 when it reaches it."""
+    if lufs is None:
+        return 0.0
+    return max(0.0, round(TARGET_LUFS - lufs - gain_db(lufs, peak), 1))
+
+
 def load_16k(path: Path):
     import numpy as np
     raw = subprocess.check_output([
@@ -593,6 +600,9 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
         encode_ogg(wav_final, ogg_final)
         lufs, peak = loudness(ogg_final)
         g = gain_db(lufs, peak)
+        short = short_of_target(lufs, peak)
+        if short > 0:
+            print(f"  WARNING: plays {short} dB below {TARGET_LUFS} LUFS even at gain {g:+}; no seed was loud enough", flush=True)
         sha = hashlib.sha256(ogg_final.read_bytes()).hexdigest()[:16]
         row = {
             "job": job,
@@ -611,6 +621,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
             "lufs": lufs,
             "peak": peak,
             "gain_db": g,
+            "short_of_target_db": short,
             "source_sha": sha,
             "ogg": str(ogg_final),
             "voice": meta["voice_attr"],
@@ -636,6 +647,12 @@ def write_report(results: list[dict], skipped: list[dict], out: Path) -> None:
             "job", "index", "key", "cutscene_id", "speaker", "line", "duration",
             "seed", "whisper_heard", "whisper_score", "gain_db", "source_sha",
         ]))
+    quiet = [r for r in results if r.get("short_of_target_db", 0) > 0]
+    if quiet:
+        lines.append("")
+        lines.append(f"# below target: these play quieter than {TARGET_LUFS} LUFS even at the capped gain; re-cast or accept")
+        for r in quiet:
+            lines.append(f"{r['key']}\t{r['line']}\tgain {r['gain_db']:+}\tshort {r['short_of_target_db']} dB")
     if skipped:
         lines.append("")
         lines.append("# fighter lines skipped (ElevenLabs Harry; no paid calls)")
@@ -726,6 +743,10 @@ def selftest() -> int:
         ("a fused prefix is not a drop", _drops("I un-name the light.", "I unname the light.") == []),
         ("the tool's gain cap is the game's level guard", guard_max_gain(Path(__file__).resolve().parent.parent) == MAX_GAIN_DB),
         ("a gain is never past the cap, however quiet the take", gain_db(-40.0, -30.0) == MAX_GAIN_DB),
+        ("a take the cap cannot lift says how far short it plays", short_of_target(-40.0, -30.0) == 18.0),
+        ("a take that reaches the target is not short", short_of_target(-18.0, -8.0) == 0.0),
+        ("a too-loud take turned down is not short", short_of_target(-12.0, -2.0) == 0.0),
+        ("a take too loud for the cap to tame is not called short", short_of_target(-5.0, -0.5) == 0.0),
         ("one extra word still accepted", score_heard("I'm aware.", "I'm aware, yes.") >= 0.95),
         ("silence scores 0", score_heard("Yes.", "") == 0.0),
     ]
