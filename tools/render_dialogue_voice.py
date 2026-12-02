@@ -80,6 +80,8 @@ VOICE_META = {
 FIGHTER_JOB = "fighter"
 PARTY_JOBS = ("fighter", "cleric", "mage", "rogue", "bard")
 SEEDS = [42, 10, 7, 21, 100, 123, 3, 17, 99, 256, 1, 77, 8, 11, 2026]
+# After the first take that passes, how many more seeds to try for a better one before keeping the best.
+EXTRA_SEEDS_AFTER_PASS = 4
 TARGET_LUFS = -16.0
 BASE_DB = -4.0
 PEAK_CEILING_DB = -1.0
@@ -268,6 +270,18 @@ def int_words(n: int) -> str:
 def spell_numbers(text: str) -> str:
     """Standalone whole numbers ("47", "11,697") spelled out; decimals, ordinals and codes ("0.3", "1st", "22-B") left as written."""
     return re.sub(r"(?<![\w.-])(\d{1,3}(?:,\d{3})+|\d+)(?![\w-]|\.\d)", lambda m: int_words(int(m.group(1).replace(",", ""))), text)
+
+
+def seed_search_done(score: float, ok_len: bool, ok_loud: bool, extra_tried) -> bool:
+    """Stop at a perfect in-range take; else, once one take has passed, after EXTRA_SEEDS_AFTER_PASS more seeds.
+
+    extra_tried is None until a take passes, 0 on that take, and counts the seeds tried after it.
+    The first passing take used to win outright, and two shipped at 0.985/0.987 saying "breeds"/"marts"
+    where seed 10, the very next one, said "breathes"/"marks" at 1.000.
+    """
+    if score >= 1.0 and ok_len and ok_loud:
+        return True
+    return extra_tried is not None and extra_tried >= EXTRA_SEEDS_AFTER_PASS
 
 
 def score_heard(expected: str, heard: str) -> float:
@@ -595,6 +609,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
         key = variant_key(job, n)
         print(f"\n=== {job} {rec['scene']} [{n}] {line!r} ===", flush=True)
         best = None
+        extra_tried = None
         for seed in SEEDS:
             wav_path = seed_dir / f"{key}_s{seed}.wav"
             if wav_path.exists() and wav_path.stat().st_size > 1000:
@@ -629,7 +644,11 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
                 best["score"] >= 0.95, best["ok_len"], best["ok_loud"], best["score"], -abs(best["dur"] - max(1.0, word_count(line) / 3.0))
             ):
                 best = cand
-            if sc >= 0.95 and ok_len and ok_loud:
+            if extra_tried is not None:
+                extra_tried += 1
+            elif sc >= 0.95 and ok_len and ok_loud:
+                extra_tried = 0
+            if seed_search_done(sc, ok_len, ok_loud, extra_tried):
                 break
         if best is None:
             raise SystemExit(f"no render for {key}")
@@ -772,6 +791,11 @@ def selftest() -> int:
         ("a fused possessive is not a drop", _drops("Square's that way.", "Squares that way.") == []),
         ("a misheard word is not a drop", _drops("Court magic.", "Caught magic!") == []),
         ("an unrelated extra word does not excuse a drop", _drops("The same hand as the chart.", "Same hand as the chart. Ha!") == ["the"]),
+        ("a perfect in-range take ends the search", seed_search_done(1.0, True, True, None)),
+        ("a perfect take out of range does not end it", not seed_search_done(1.0, False, True, None) and not seed_search_done(1.0, True, False, None)),
+        ("the first passing take does not end the search", not seed_search_done(0.985, True, True, 0)),
+        ("a passing take keeps looking for EXTRA_SEEDS_AFTER_PASS more", not seed_search_done(0.97, True, True, EXTRA_SEEDS_AFTER_PASS - 1) and seed_search_done(0.97, True, True, EXTRA_SEEDS_AFTER_PASS)),
+        ("with nothing passed yet, the search goes on", not seed_search_done(0.9, True, True, None)),
         ("a number heard as digits scores as the words it is", score_heard("Forty-seven complaints. Seven flagged red.", "47 complaints. 7 flagged red.") == 1.0),
         ("a numeral written on both sides still matches", score_heard("You called yourself Unit 7.", "You called yourself Unit 7.") == 1.0),
         ("a decimal is left as written", spell_numbers("Version 0.3") == "Version 0.3"),
