@@ -28,7 +28,7 @@
         "weak"
       ],
       "tier": "T2",
-      "source": "artist aseprite drop 2026-08-28 — Bard Base sprite.aseprite, 23 frames / 4 tags (Idle 0-3, Dead 4-8, Weak 9-13, ATK 14-22). Ingested BY TAG (tools/ingest_tagged_aseprite_drop.py). The artist SPLIT the downed state this drop: 'Dead' is now a true collapse to the ground, and 'Weak' is the upright-but-hurt pose that previously occupied the dead slot. Both labels are the artist's and are kept. ⚠️ weak.png is LOADED but NOT YET PLAYED [STALE since 511567be1, 2026-09-03: BattleScene's rest-state provider plays weak below DANGER_HP_THRESHOLD; the rest of this sentence predates it] — HybridSpriteLoader has no weak trigger and BattleScene only ever calls play(\"idle\"); a low-HP hook is an open engine ask to cowir-main. cast <- ATK 14-17 (wind-up), attack <- ATK 18-22 (swing). Remaining anims (walk/hit/defend/item/victory) still T1. | 2026-09-09 ability-animation registration: advance, battle_hymn, defer, discord, inspiring_melody, lullaby were authored, are engine-supported (BattleAnimator.play_named_animation + dedicated AnimStates) and were NOT in this list, so HybridSpriteLoader never loaded them, has_animation() returned false and every one silently fell back to the generic attack. Verified on-model against idle and matching 256px frames before registering. | 2026-09-18 artist drop (gdrive: cowir/assets/sprites/Game graphics - Characters/BARD/Bard Base sprite.aseprite, 35 frames / 5 tags). NEW TAG 'Celebration' (frames 4-14, 11 frames) -> ingested as victory.png, replacing the 4-frame T1 procedural (kept at victory.pre_artist.png). 'Celebration' is the ARTIST's label; 'victory' is the engine's animation slot, same convention as 'Dead'/'Weak'. Inserting Celebration at frame 4 SHIFTED every later tag (Dead 4-8 -> 15-20, Weak 9-13 -> 21-25, ATK 14-22 -> 26-34), which is why ranges are read from the file and never hardcoded. Dead was also reworked 5 -> 6 frames. idle/weak/cast/attack re-exported BYTE-IDENTICAL, so this drop's real content is Celebration + Dead. victory is now T2; walk/hit/defend/item remain T1.",
+      "source": "artist aseprite drop 2026-11-29 (Leo) — Bard Base sprite.aseprite, 39 frames / 6 tags (Idle 0-3, Celebration 4-14, Dead 15-20, get Dmg 21-24, Weak 25-29, ATK 30-38). The new 'get Dmg' tag (the artist's flinch, answering the hit/dead ask logged in 09d1c9026) REPLACES hit.png, which was idle f0 frozen — her pixels, so no pre_artist copy; git keeps it. 2x nearest-neighbor to 256px, the artist's 150/150/150/100ms timing in frame_durations_ms.hit. The other tags re-ingest byte-identical. ⚠️ hit_<world> (5 sheets, T1) were posed from the OLD hit and still show it past World 1. Previous: artist aseprite drop 2026-08-28 — Bard Base sprite.aseprite, 23 frames / 4 tags (Idle 0-3, Dead 4-8, Weak 9-13, ATK 14-22). Ingested BY TAG (tools/ingest_tagged_aseprite_drop.py). The artist SPLIT the downed state this drop: 'Dead' is now a true collapse to the ground, and 'Weak' is the upright-but-hurt pose that previously occupied the dead slot. Both labels are the artist's and are kept. ⚠️ weak.png is LOADED but NOT YET PLAYED [STALE since 511567be1, 2026-09-03: BattleScene's rest-state provider plays weak below DANGER_HP_THRESHOLD; the rest of this sentence predates it] — HybridSpriteLoader has no weak trigger and BattleScene only ever calls play(\"idle\"); a low-HP hook is an open engine ask to cowir-main. cast <- ATK 14-17 (wind-up), attack <- ATK 18-22 (swing). Remaining anims (walk/hit/defend/item/victory) still T1. | 2026-09-09 ability-animation registration: advance, battle_hymn, defer, discord, inspiring_melody, lullaby were authored, are engine-supported (BattleAnimator.play_named_animation + dedicated AnimStates) and were NOT in this list, so HybridSpriteLoader never loaded them, has_animation() returned false and every one silently fell back to the generic attack. Verified on-model against idle and matching 256px frames before registering. | 2026-09-18 artist drop (gdrive: cowir/assets/sprites/Game graphics - Characters/BARD/Bard Base sprite.aseprite, 35 frames / 5 tags). NEW TAG 'Celebration' (frames 4-14, 11 frames) -> ingested as victory.png, replacing the 4-frame T1 procedural (kept at victory.pre_artist.png). 'Celebration' is the ARTIST's label; 'victory' is the engine's animation slot, same convention as 'Dead'/'Weak'. Inserting Celebration at frame 4 SHIFTED every later tag (Dead 4-8 -> 15-20, Weak 9-13 -> 21-25, ATK 14-22 -> 26-34), which is why ranges are read from the file and never hardcoded. Dead was also reworked 5 -> 6 frames. idle/weak/cast/attack re-exported BYTE-IDENTICAL, so this drop's real content is Celebration + Dead. victory is now T2; walk/hit/defend/item remain T1.",
       "frame_durations_ms": {
         "victory": [
           150,
@@ -74,6 +74,12 @@
           190,
           90,
           60
+        ],
+        "hit": [
+          150,
+          150,
+          150,
+          100
         ]
       },
       "secondary_accent": [
@@ -82,7 +88,10 @@
         "#8f2537",
         "#73172d"
       ],
-      "generator": ". COMPOSED 2026-10-30 (tools/gen_ability_from_artist_frames.py): discord only, from her own attack arcs. lullaby / battle_hymn / inspiring_melody are LEFT byte-identical ON PURPOSE -- she has two performance poses (cast, song strip) and they read alike, so offsets cannot tell three songs apart. Composing them would replace artist bytes with near-identical composites AND destroy the SHA256 duplicate signal that marks them as needing real art. They are a standing ARTIST ASK."
+      "generator": ". COMPOSED 2026-10-30 (tools/gen_ability_from_artist_frames.py): discord only, from her own attack arcs. lullaby / battle_hymn / inspiring_melody are LEFT byte-identical ON PURPOSE -- she has two performance poses (cast, song strip) and they read alike, so offsets cannot tell three songs apart. Composing them would replace artist bytes with near-identical composites AND destroy the SHA256 duplicate signal that marks them as needing real art. They are a standing ARTIST ASK.",
+      "frame_durations_from_artist": [
+        "hit"
+      ]
     },
     "bard_sdxl": {
       "path": "res://assets/sprites/jobs/bard_sdxl",
@@ -147,7 +156,7 @@
       ],
       "tier": "T2",
       "generator": "MIXED — contains ARTIST animations (attack, cast, idle, walk) alongside v3 LoRA fills for the rest (15 PNGs total). Tier corrected 2026-07-29: was T1 with a bare LoRA generator string, which described the directory before the artist animations landed and was never updated. Provenance verified via git lineage (first decisive ancestor per file), not via this manifest — tier and generator agreed with each other while both were wrong. T1 here meant 'safe to regenerate', which would have destroyed the artist animations named above. T2, not T3: T3 is struktured's call. COMPOSED 2026-10-30 (tools/gen_ability_from_artist_frames.py): heal, buff, raise were all byte-identical to advance. Each is now composed from a different beat of HER OWN cast strip -- heal the descending orb, buff the building charge, raise the white burst -- by whole-pixel integer translation only. T1 QUALITY, not drawn; flagged for an artist pass.",
-      "source": "artist aseprite drop 2026-09-03 — Cleric Main design.aseprite, 28 frames / 4 tags (Idle 0-6, Weak 7-10, Dead 11-18, Cast 19-27). Ingested BY TAG, 2x nearest-neighbor to 256px. cast and attack both take Cast, matching the pre-existing byte-identical sheets. Backup written for dead.png only — the prior source carried NO tags, so it was never artist-authored. Completes the artist's Weak/Dead split across all five starters (bard 08-28, mage 08-30, fighter 09-02, rogue+cleric 09-03). 🔴 NEITHER weak.png NOR dead.png RENDERS TODAY: BattleScene has no low-HP trigger AND nothing ever enters BattleAnimator's AnimState.DEAD — it is declared and name-mapped but never set, and _on_combatant_died only prints a line. Both are loaded and inert pending one engine change. | 2026-09-09 ability-animation registration: advance, buff, defer, heal, raise were authored, are engine-supported (BattleAnimator.play_named_animation + dedicated AnimStates) and were NOT in this list, so HybridSpriteLoader never loaded them, has_animation() returned false and every one silently fell back to the generic attack. Verified on-model against idle and matching 256px frames before registering. | 2026-09-25 drop (Cleric Main design.aseprite, 39 frames / 5 tags): the artist added Celebration (11 frames, 7-17) -> victory, replacing the April LoRA victory (kept as victory.pre_artist.png). Weak/Dead/Cast shifted +11. Three one-pixel touch-ups also shipped: Idle frames 5 and 6 (one pixel added/removed each) and Dead frame 6 (one pixel recoloured blue -> maroon); Weak and Cast unchanged.",
+      "source": "artist aseprite drop 2026-11-29 (Leo) — Cleric Main design.aseprite, 43 frames / 6 tags (Idle 0-6, Celebration 7-17, Get dmg 18-21, Weak 22-25, Dead 26-33, Cast 34-42). The new 'Get dmg' tag (the artist's flinch) REPLACES hit.png, which was a v3 LoRA fill (68b049d0), so it is kept as hit.pre_artist.png. 2x nearest-neighbor to 256px, the artist's 100ms x4 timing in frame_durations_ms.hit. The other five tags re-ingest byte-identical. ⚠️ hit_<world> (5 sheets, T1) were posed from the OLD hit and still show it past World 1. Previous: artist aseprite drop 2026-09-03 — Cleric Main design.aseprite, 28 frames / 4 tags (Idle 0-6, Weak 7-10, Dead 11-18, Cast 19-27). Ingested BY TAG, 2x nearest-neighbor to 256px. cast and attack both take Cast, matching the pre-existing byte-identical sheets. Backup written for dead.png only — the prior source carried NO tags, so it was never artist-authored. Completes the artist's Weak/Dead split across all five starters (bard 08-28, mage 08-30, fighter 09-02, rogue+cleric 09-03). 🔴 NEITHER weak.png NOR dead.png RENDERS TODAY: BattleScene has no low-HP trigger AND nothing ever enters BattleAnimator's AnimState.DEAD — it is declared and name-mapped but never set, and _on_combatant_died only prints a line. Both are loaded and inert pending one engine change. | 2026-09-09 ability-animation registration: advance, buff, defer, heal, raise were authored, are engine-supported (BattleAnimator.play_named_animation + dedicated AnimStates) and were NOT in this list, so HybridSpriteLoader never loaded them, has_animation() returned false and every one silently fell back to the generic attack. Verified on-model against idle and matching 256px frames before registering. | 2026-09-25 drop (Cleric Main design.aseprite, 39 frames / 5 tags): the artist added Celebration (11 frames, 7-17) -> victory, replacing the April LoRA victory (kept as victory.pre_artist.png). Weak/Dead/Cast shifted +11. Three one-pixel touch-ups also shipped: Idle frames 5 and 6 (one pixel added/removed each) and Dead frame 6 (one pixel recoloured blue -> maroon); Weak and Cast unchanged.",
       "frame_durations_ms": {
         "victory": [
           100,
@@ -161,6 +170,12 @@
           100,
           100,
           250
+        ],
+        "hit": [
+          100,
+          100,
+          100,
+          100
         ]
       },
       "secondary_accent": [
@@ -168,6 +183,9 @@
         "#60a0ff",
         "#639bff",
         "#285cc4"
+      ],
+      "frame_durations_from_artist": [
+        "hit"
       ]
     },
     "fighter": {
