@@ -1788,6 +1788,20 @@ static func spoken_line(line: String) -> String:
 	return s
 
 
+## The reply shape the server enforces: intent_id limited to this phase's listed ids; {} with none listed, so the guard's own schema is sent.
+static func boss_intent_wire_schema(available_intents: Array) -> Dictionary:
+	var ids: Array = []
+	for a in available_intents:
+		ids.append(str(a))
+	if ids.is_empty():
+		return {}
+	return {
+		"type": "object",
+		"properties": {"intent_id": {"enum": ids}, "reason": {"type": "string"}, "taunt": {"type": "string"}},
+		"required": ["intent_id", "reason", "taunt"],
+	}
+
+
 ## The listed id a model's answer names, or "" — case, quotes and an echoed ": description" do not hide it; nothing outside the list passes.
 static func canonical_intent_id(answer: String, available_intents: Array) -> String:
 	var candidates: Array[String] = [_intent_key(answer)]

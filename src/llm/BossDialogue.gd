@@ -414,11 +414,15 @@ func pick_intent_async(ctx: BossIntentContext, opts: Dictionary = {}) -> Diction
 	var display_name: String = get_display_name(ctx.boss_id)
 	var prompt: String = DialoguePromptsScript.build_boss_intent(display_name, ctx.to_dict())
 
+	## The server holds the reply to this phase's listed postures, so a model cannot spend the pick on a name no arm reads.
+	var ask_opts: Dictionary = opts.duplicate()
+	if not ask_opts.has("wire_schema"):
+		ask_opts["wire_schema"] = DialoguePromptsScript.boss_intent_wire_schema(ctx.available_intents)
 	var raw: Variant = await llm.complete_json(
 		prompt,
 		DialoguePromptsScript.SCHEMA_BOSS_INTENT,
 		DialoguePromptsScript.FALLBACK_BOSS_INTENT,
-		opts,
+		ask_opts,
 	)
 	var validated: Dictionary = DialoguePromptsScript.validate_boss_intent(raw, ctx.available_intents)
 	var chosen_id: String = str(validated.get("intent_id", ""))
