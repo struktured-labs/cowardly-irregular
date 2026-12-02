@@ -1597,9 +1597,9 @@ func _create_battle_sprites() -> void:
 		# SIZING decision.
 		if _small_frame:
 			size_bump = ENEMY_SCALE_BUMP
-		# FACING decision — separate on purpose. Manifest "flip_h" wins; frame size is only the
-		# fallback convention (128px artist sheets are authored facing left, 256px facing right).
-		sprite.flip_h = HybridSpriteLoader.monster_faces_party(monster_id, _small_frame)
+		# FACING decision — separate on purpose. The manifest's "drawn_facing" (what the sheet's pixels show) decides, read
+		# for the SHEET WORN (a world costume such as slime_suburban is its own row); frame size is only the fallback.
+		sprite.flip_h = HybridSpriteLoader.monster_faces_party(HybridSpriteLoader.worn_sheet_id(sprite.sprite_frames, monster_id), _small_frame)
 		var slot: int = formation_slot(i, test_enemies.size())
 		var base_enemy_pos = enemy_positions[slot].global_position if slot < enemy_positions.size() else Vector2(200 + i * 100, 300)
 		base_enemy_pos.y += enemy_y_stagger
@@ -9459,7 +9459,7 @@ func _present_summoned_enemy(enemy: Combatant, monster_type: String, new_idx: in
 					ftex.get_height(), ENEMY_SMALL_FRAME_THRESHOLD)
 	if small_frame:
 		size_bump = ENEMY_SCALE_BUMP
-	sprite.flip_h = HybridSpriteLoader.monster_faces_party(monster_type, small_frame)
+	sprite.flip_h = HybridSpriteLoader.monster_faces_party(HybridSpriteLoader.worn_sheet_id(sprite.sprite_frames, monster_type), small_frame)
 	var summon_depth_scale: float = 1.0 - float(new_idx) * 0.05
 	var final_scale: float = summon_depth_scale * size_bump
 
