@@ -35361,13 +35361,13 @@
       "speaker": "Mage",
       "line": "The wear on these is wrong. The deepest marks should be the oldest. They're not.",
       "spoken": "The wear on these is wrong. The deepest marks should be the oldest. They're not.",
-      "source_sha": "dceedbb30bae7292",
+      "source_sha": "56bd0888c4860d80",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "The wear on these is wrong. The deepest marts should be the oldest. They're not.",
-      "gain_db": -1.2
+      "seed": 10,
+      "whisper_heard": "The wear on these is wrong. The deepest marks should be the oldest, they're not.",
+      "gain_db": -0.4
     },
     "hero_line_cleric_0175": {
       "description": "Cleric voiced dialogue (world1_thirty_seven)",
@@ -35487,13 +35487,13 @@
       "speaker": "Mage",
       "line": "Cooler section, older air circulation — the Cogsworth-era construction breathes differently. If we can find it, they could survive there.",
       "spoken": "Cooler section, older air circulation — the Cogsworth-era construction breathes differently. If we can find it, they could survive there.",
-      "source_sha": "a998ff32aee4fb7c",
+      "source_sha": "62886d2d5e1ec824",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "Cooler section, older air circulation, the Cogsworth era, construction, breeds differently. If we can find it, they could survive there.",
-      "gain_db": 0.8
+      "seed": 10,
+      "whisper_heard": "Cooler section, older air circulation, the Cogsworth era construction, breathes differently. If we can find it, they could survive there.",
+      "gain_db": 1.1
     },
     "hero_line_mage_0285": {
       "description": "Mage voiced dialogue (world4_below_specification)",
