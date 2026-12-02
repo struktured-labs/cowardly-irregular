@@ -9,6 +9,7 @@
 #   tools/box_busy.sh --others   exit 0 = another lane has an engine up (count printed) · 1 = none
 #   tools/box_busy.sh --marker   print the BOX_MARKER path every box-protocol script must use
 #   tools/box_busy.sh --slot-marker  print the path tools/box_hold.sh writes a lane's claimed slot to
+#   tools/box_busy.sh --gut-lock print the GUT flock path tools/box_hold.sh takes (BOX_GUT_LOCK overrides)
 #   tools/box_busy.sh --roots    print each _detached dir the publish scan reads (exit 1 = none exist)
 #   tools/box_busy.sh --selftest watch each arm flip (exit 0 = every arm RAN and held;
 #                                the run prints the count it derived, not a literal)
@@ -37,6 +38,10 @@ BOX_MARKER="${BOX_MARKER:-$FOLD_TREE/tmp/BOX_BUSY}"
 ## cowir-adhoc's claimed slot was mid-run, and cowir-battle started an engine on that reading. A slot is invisible BETWEEN
 ## its steps to any process count, so it gets a marker of its own, beside the fold's and resolved the same way.
 BOX_SLOT_MARKER="${BOX_SLOT_MARKER:-$(dirname "$BOX_MARKER")/BOX_SLOT}"
+## THE GUT FLOCK. struktured's 12-01 order (auto-merged PRs) gates every GUT run on `flock /tmp/cowir-gut.lock`, a lock
+## neither marker above could see: play-build-1201's full suite ran beside a held seat that day. A holder is BUSY here,
+## and tools/box_hold.sh takes the same lock for its command, so a flock run waits for a seat and a seat for a flock run.
+GUT_LOCK="${BOX_GUT_LOCK:-/tmp/cowir-gut.lock}"
 ## Is PID $1 this process or one of its ancestors? A slot's own steps (run_publish_selftests, pre_ready_guards) ask
 ## box_busy first, and must not be refused by the hold they run under. Ancestry, not an env var: a variable survives into
 ## a detached child and would exempt it for ever.
@@ -142,7 +147,24 @@ marker_reason() {  # the two markers alone: fast, no /proc walk
       echo "box_busy: stale slot marker (pid ${spid:-?} not alive), ignoring: $BOX_SLOT_MARKER" >&2
     fi
   fi
+  gut_lock_reason && return 0
   return 1
+}
+
+## Who holds GUT_LOCK, from /proc/locks (no probe: taking the lock to test it would block a real taker). The key is the
+## file's major:minor:inode as /proc/locks prints it; a blocked waiter's line carries "->" and is skipped. A holder that is
+## this process or an ancestor (box_hold runs its command under flock(1), so the lock's pid is the command's parent) is
+## our own seat: free. A holder pid that has EXITED still holds the lock through a child's inherited fd: still BUSY.
+gut_lock_reason() {
+  [ -e "$GUT_LOCK" ] || return 1
+  local d ino key pid
+  d="$(stat -c %d "$GUT_LOCK" 2>/dev/null)" && ino="$(stat -c %i "$GUT_LOCK" 2>/dev/null)" || return 1
+  key="$(printf '%02x:%02x:%s' $(( (d >> 8) & 0xfff )) $(( (d & 0xff) | ((d >> 12) & 0xfff00) )) "$ino")"
+  pid="$(awk -v k="$key" '$2 == "FLOCK" && $6 == k { print $5; exit }' /proc/locks 2>/dev/null)"
+  [ -n "$pid" ] || return 1
+  _is_self_or_ancestor "$pid" && return 1
+  echo "GUT lock held ($GUT_LOCK): pid $pid $(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | cut -c1-100)"
+  return 0
 }
 
 busy_reason() {
@@ -203,7 +225,9 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   ## the grouping into arms is a judgement the output cannot settle, which is half of why the old
   ## literal went unexamined for so long.
   arms=0
-  EXPECT_ARMS=21
+  EXPECT_ARMS=22
+  ## every arm reads a SCRATCH GUT lock: the real one is held by any seat or flock run, and must not colour these answers
+  export BOX_GUT_LOCK="$T/gut.lock"
   A() { arms=$((arms + 1)); }
   A  # arm 1  nothing set -> FREE
   BOX_MARKER="$T/m" DEPLOY_DIR="$T/d" FOLD_TREE="$T/none" "$0" >/dev/null || { echo "FAIL: not FREE with nothing set"; fails=1; }
@@ -431,6 +455,17 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   [ "$e" = 0 ] || { echo "FAIL arm21b: CONTROL: with the hook planting nothing it did not read free (ec=$e): $out"; fails=1; }
   kill "$lp" 2>/dev/null; wait "$lp" 2>/dev/null
 
+  A  # arm 22  an outside GUT flock holder reads BUSY naming it; released reads free; held by our OWN ancestor reads free
+  G=(BOX_SLOT_MARKER="$T/none.s" BOX_MARKER="$T/none.m" DEPLOY_DIR="$T/d" FOLD_TREE="$T/none")
+  ## -o: the holder is flock ALONE (its sleep child does not inherit the fd), so killing flock releases the lock
+  flock -o "$T/gut.lock" sleep 30 & gp=$!
+  n=0; until awk '$2 == "FLOCK"' /proc/locks | command grep -a -q " $gp "; do [ "$n" -lt 100 ] || break; sleep 0.1; n=$((n + 1)); done
+  out="$(env "${G[@]}" "$0" 2>/dev/null)"; e=$?
+  case "$e/$out" in "1/BUSY: GUT lock held ($T/gut.lock): pid $gp "*) ;; *) echo "FAIL arm22a: a held GUT lock did not read BUSY naming its pid $gp (ec=$e): $out"; fails=1 ;; esac
+  pkill -P "$gp" sleep 2>/dev/null; kill "$gp" 2>/dev/null; wait "$gp" 2>/dev/null
+  env "${G[@]}" "$0" >/dev/null 2>&1 || { echo "FAIL arm22b: a released GUT lock still blocked"; fails=1; }
+  out="$(env "${G[@]}" flock -n "$T/gut.lock" "$0" 2>&1)"; e=$?
+  [ "$e" = 0 ] || { echo "FAIL arm22c: a process under its own flock read BUSY (ec=$e): $out"; fails=1; }
   A  # arm 19  the tool that WRITES the slot marker passes its own selftest against THIS box_busy (so the pair cannot drift)
   if [ -x "$(dirname "$0")/box_hold.sh" ]; then
     hs="$(BOX_HOLD_BUSY="$(cd "$(dirname "$0")" && pwd)/box_busy.sh" "$(dirname "$0")/box_hold.sh" --selftest 2>&1)" \
@@ -459,6 +494,7 @@ case "${1:-}" in
   --others) n="$(others)"; [ "${n:-0}" -gt 0 ] && { echo "other lanes' engines up: $n"; exit 0; }; exit 1 ;;
   --marker) printf '%s\n' "$BOX_MARKER"; exit 0 ;;
   --slot-marker) printf '%s\n' "$BOX_SLOT_MARKER"; exit 0 ;;
+  --gut-lock) printf '%s\n' "$GUT_LOCK"; exit 0 ;;
   --roots) n=0; for r in $(deploy_roots); do [ -d "$r" ] && { echo "$r"; n=$((n+1)); }; done
            [ "$n" -gt 0 ] || { echo "no existing dir in: $(deploy_roots)"; exit 1; }; exit 0 ;;
   *) echo "usage: tools/box_busy.sh [--wait SECONDS | --publish | --marker | --roots]" >&2; exit 2 ;;

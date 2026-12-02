@@ -21,7 +21,8 @@ BB="${BOX_HOLD_BUSY:-$HERE/box_busy.sh}"
 
 if [ "${1:-}" = "--selftest" ]; then
   mkdir -p "$HERE/../tmp"; T="$(mktemp -d "$HERE/../tmp/box_hold_selftest.XXXXXX")"; T="$(cd "$T" && pwd)"; trap 'rm -rf "$T"' EXIT
-  fails=0; arms=0; EXPECT_ARMS=8; A() { arms=$((arms + 1)); }
+  fails=0; arms=0; EXPECT_ARMS=10; A() { arms=$((arms + 1)); }
+  export BOX_GUT_LOCK="$T/gut.lock"  # a SCRATCH GUT flock: never the real one a seat or a flock run holds
   ## every arm runs against SCRATCH markers and a fold tree that does not exist: nothing here can see or touch a real hold
   E=(BOX_SLOT_MARKER="$T/slot" BOX_MARKER="$T/none.m" DEPLOY_DIR="$T/d" DEPLOY_GLOB="$T/none" FOLD_TREE="$T/none" BOX_BUSY_ENGINE="$T/no-engine")
   A  # arm 1  the command runs, its exit code comes back, and the marker is gone afterwards
@@ -43,6 +44,8 @@ if [ "${1:-}" = "--selftest" ]; then
   command grep -a -q 'cowir-zz' "$T/second.out" || { echo "FAIL arm3c: the refusal did not name the holder: $(cat "$T/second.out")"; fails=1; }
   command grep -a -q 'lane=cowir-zz' "$T/slot" 2>/dev/null || { echo "FAIL arm3d: the refused hold damaged the first holder's marker"; fails=1; }
   n=0; while [ ! -e "$T/inside.ec" ] && [ "$n" -lt 300 ]; do sleep 0.2; n=$((n + 1)); done
+  A  # arm 9  WHILE its command runs, the hold has the GUT flock: an outside `flock -n` fails (a flock-gated run would wait)
+  flock -n "$T/gut.lock" true; [ "$?" = 1 ] || { echo "FAIL arm9: the hold's command ran without the GUT flock"; fails=1; }
   : > "$T/go"; wait "$hp"
   [ "$(cat "$T/inside.ec" 2>/dev/null)" = 0 ] || { echo "FAIL arm2b: a process inside its own hold read BUSY: $(cat "$T/inside.out" 2>/dev/null)"; fails=1; }
   A  # arm 4  CONTROL for arm 3: with the first hold over, the same second hold runs
@@ -69,6 +72,18 @@ if [ "${1:-}" = "--selftest" ]; then
   case "$e/$out" in "1/BUSY: slot cowir-race running"*) ;; *) echo "FAIL arm8a: a sibling read the box mid-check as not BUSY (ec=$e): $out"; fails=1 ;; esac
   { [ "$re" = 0 ] && [ -e "$T/race.ran" ]; } || { echo "FAIL arm8b: the hold did not go on to run once its check said free (ec=$re): $(cat "$T/race.out")"; fails=1; }
   [ ! -e "$T/slot" ] || { echo "FAIL arm8c: the marker outlived the raced hold"; fails=1; }
+  A  # arm 10  an OUTSIDE holder of the GUT flock refuses the hold, runs nothing, names it; and when box_busy misses it
+  ## (a stub that answers FREE), flock -n itself still refuses: the check and the take cannot be raced apart
+  flock -o "$T/gut.lock" sleep 30 & fp=$!
+  n=0; until awk '$2 == "FLOCK"' /proc/locks | command grep -a -q " $fp "; do [ "$n" -lt 100 ] || break; sleep 0.1; n=$((n + 1)); done
+  out="$(env "${E[@]}" "$0" cowir-zz -- sh -c "touch \"$T/gl.ran\"" 2>&1)"; e=$?
+  { [ "$e" = 3 ] && [ ! -e "$T/gl.ran" ]; } || { echo "FAIL arm10a: a hold ran beside an outside GUT flock (ec=$e): $out"; fails=1; }
+  case "$out" in *"GUT lock"*"$fp"*) ;; *) echo "FAIL arm10b: the refusal did not name the GUT lock holder: $out"; fails=1 ;; esac
+  printf '#!/usr/bin/env bash\ncase "${1:-}" in --*) exec "%s" "$@" ;; esac\necho FREE; exit 0\n' "$BB" > "$T/blindbb"; chmod +x "$T/blindbb"
+  out="$(env "${E[@]}" BOX_HOLD_BUSY="$T/blindbb" "$0" cowir-zz -- sh -c "touch \"$T/gl.ran\"" 2>&1)"; e=$?
+  { [ "$e" = 3 ] && [ ! -e "$T/gl.ran" ]; } || { echo "FAIL arm10c: with box_busy blind to it, a hold still ran beside the GUT flock (ec=$e): $out"; fails=1; }
+  pkill -P "$fp" sleep 2>/dev/null; kill "$fp" 2>/dev/null; wait "$fp" 2>/dev/null
+  [ ! -e "$T/slot" ] || { echo "FAIL arm10d: a refused hold left its marker"; fails=1; }
   A  # arm 7  usage: no lane, no --, no command, a lane with a space
   for bad in "" "cowir-zz" "cowir-zz --" "cowir zz -- true"; do
     # shellcheck disable=SC2086
@@ -108,6 +123,17 @@ trap _release EXIT
 trap 'exit 130' INT; trap 'exit 143' TERM
 r="$("$BB" 2>/dev/null)"; bec=$?
 [ "$bec" = 0 ] || { echo "box_hold: REFUSED for $LANE, nothing run: ${r:-box_busy exit $bec with no reason}" >&2; exit 3; }
-echo "box_hold: $LANE holds the box ($MARK) for: $*" >&2
-"$@"
-exit $?
+## THE GUT FLOCK (main 30304): the command runs under flock(1) on the lock the 12-01 auto-merge order gates GUT on, so a
+## flock-gated run waits for this seat. flock stays up as the command's parent, so /proc/locks names an ANCESTOR of every
+## step and the seat's own box_busy checks still read free. -n: an outside holder refuses the hold instead of queueing it
+## behind the channel order. A ran-file tells flock's refusal (75) from a command that itself exits 75.
+GL="$("$BB" --gut-lock)" || { echo "box_hold: REFUSED: $BB --gut-lock failed, cannot name the GUT lock" >&2; exit 3; }
+RAN="$(dirname "$MARK")/.box_hold_ran.$$"; rm -f "$RAN"
+echo "box_hold: $LANE holds the box ($MARK) and the GUT lock ($GL) for: $*" >&2
+flock -n -E 75 "$GL" sh -c ': > "$1"; shift; exec "$@"' sh "$RAN" "$@"; e=$?
+if [ "$e" = 75 ] && [ ! -e "$RAN" ]; then
+  echo "box_hold: REFUSED for $LANE, nothing run: GUT lock held ($GL) by $(BOX_GUT_LOCK="$GL" "$BB" 2>/dev/null | sed -n 's/^BUSY: //p' | head -1)" >&2
+  exit 3
+fi
+rm -f "$RAN"
+exit "$e"
