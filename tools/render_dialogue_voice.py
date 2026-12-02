@@ -427,6 +427,20 @@ def guard_max_gain(repo: Path) -> float:
     return float(m.group(1)) if m else float("nan")
 
 
+def _trim_agrees() -> bool:
+    """voice_level_trim re-levels these same lines as its line class, so its numbers must be ours."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_vlt", Path(__file__).resolve().parent / "voice_level_trim.py")
+    t = importlib.util.module_from_spec(spec); spec.loader.exec_module(t)
+    return (t.LINE_TARGET_LUFS, t.BASE_DB, t.PEAK_CEILING_DB, t.MAX_GAIN_DB) == (TARGET_LUFS, BASE_DB, PEAK_CEILING_DB, MAX_GAIN_DB)
+
+
+def game_voice_base_db(repo: Path) -> float:
+    """SoundManager.VOICE_PLAYER_BASE_DB as the game declares it, read from its source."""
+    m = re.search(r"const VOICE_PLAYER_BASE_DB\s*:\s*float\s*=\s*(-?[0-9.]+)", (repo / "src/audio/SoundManager.gd").read_text(encoding="utf-8"))
+    return float(m.group(1)) if m else float("nan")
+
+
 def gain_db(lufs, peak) -> float:
     if lufs is None:
         return 0.0
@@ -738,6 +752,8 @@ def selftest() -> int:
         ("two words heard as one ('all right' -> 'alright') are not a drop", _drops("Are you going to be all right here?", "Are you going to be alright here?") == []),
         ("a word that is simply gone is still a drop, fusion or not", _drops("We all agree, all right?", "We agree, alright?") == ["all"]),
         ("a fused prefix is not a drop", _drops("I un-name the light.", "I unname the light.") == []),
+        ("BASE_DB is the game's voice-player level", game_voice_base_db(Path(__file__).resolve().parent.parent) == BASE_DB),
+        ("target, base, ceiling and cap agree with voice_level_trim's line class", _trim_agrees()),
         ("the tool's gain cap is the game's level guard", guard_max_gain(Path(__file__).resolve().parent.parent) == MAX_GAIN_DB),
         ("a gain is never past the cap, however quiet the take", gain_db(-40.0, -30.0) == MAX_GAIN_DB),
         ("a take the cap cannot lift says how far short it plays", short_of_target(-40.0, -30.0) == 18.0),
