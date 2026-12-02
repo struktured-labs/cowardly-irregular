@@ -848,7 +848,20 @@ static func _enum_member(spec: Array, val: Variant) -> Variant:
 		for e in spec:
 			if (e is int or e is float) and float(e) == float(val):
 				return e
+	## A string member in the model's own case or separators ("No Change" for no_change) is that member; two that fold alike are left unmatched.
+	if val is String:
+		var hit: Variant = null
+		for e in spec:
+			if e is String and _enum_fold(e) == _enum_fold(val):
+				if hit != null:
+					return null
+				hit = e
+		return hit
 	return null
+
+
+static func _enum_fold(s: String) -> String:
+	return s.strip_edges().to_lower().replace(" ", "_").replace("-", "_")
 
 
 # ── JSON utilities ─────────────────────────────────────────────────────────────

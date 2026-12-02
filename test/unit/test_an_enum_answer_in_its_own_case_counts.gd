@@ -1,0 +1,49 @@
+extends GutTest
+
+## A schema-ignoring server writes "No Change" or "EXP_MULTIPLIER"; the guard and the daemon now read that as the listed member, and nothing outside the list.
+
+const LS := preload("res://src/llm/LLMService.gd")
+const DAEMON := preload("res://src/llm/RebalanceDaemon.gd")
+const VERDICTS := ["nudge_easier", "nudge_harder", "no_change"]
+
+var _svc = null
+
+
+func before_each() -> void:
+	_svc = LS.new()
+	add_child_autofree(_svc)
+
+
+func _verdict(word: String) -> Variant:
+	var got: Variant = _svc._guard_json('{"verdict": "%s"}' % word, {"verdict": VERDICTS}, "FALLBACK")
+	return (got as Dictionary)["verdict"] if got is Dictionary else got
+
+
+func test_an_exact_member_still_passes() -> void:
+	assert_eq(_verdict("no_change"), "no_change", "CONTROL: the authored spelling passes as before")
+
+
+func test_a_member_in_the_models_own_case_is_that_member() -> void:
+	for word in ["No_Change", "NO_CHANGE", "no change", "Nudge-Easier", " nudge_harder "]:
+		var want: String = word.strip_edges().to_lower().replace(" ", "_").replace("-", "_")
+		assert_eq(_verdict(word), want, "the model wrote %s, which is %s" % [word, want])
+
+
+func test_a_non_member_still_falls_back() -> void:
+	for word in ["explode", "no_changes", "nudge", ""]:
+		assert_eq(_verdict(word), "FALLBACK", "%s is not a verdict" % word)
+	assert_eq(_svc._guard_json('{"tier": "2"}', {"tier": [1, 2, 3]}, "FALLBACK"), "FALLBACK", "CONTROL: a string is still not a number")
+
+
+func test_two_members_that_fold_alike_match_neither() -> void:
+	var got: Variant = _svc._guard_json('{"k": "A B"}', {"k": ["a_b", "a-b"]}, "FALLBACK")
+	assert_eq(got, "FALLBACK", "an ambiguous answer is refused, not guessed")
+
+
+func test_a_dial_named_in_its_own_case_is_that_dial() -> void:
+	var deltas: Array = [{"constant": "EXP_MULTIPLIER", "multiplier": 1.1}, {"constant": "gold multiplier", "multiplier": 0.9},
+		{"constant": "Encounter-Rate", "multiplier": 1.0}, {"constant": "damage_multiplier", "multiplier": 2.0}]
+	DAEMON._canonical_constants(deltas)
+	assert_eq(deltas.map(func(d): return d["constant"]), ["exp_multiplier", "gold_multiplier", "encounter_rate", "damage_multiplier"],
+		"listed dials take their listed spelling; an unlisted one is left for the safelist to refuse")
+	assert_false("damage_multiplier" in DAEMON.ALLOWED_CONSTANTS, "CONTROL: the unlisted dial really is unlisted")
