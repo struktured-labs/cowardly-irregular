@@ -11,22 +11,39 @@
   "cave_floor_2": [
     "slime",
     "bat",
+    "cave_rat",
+    "cave_rat",
+    "cave_rat",
+    "cave_rat",
     "cave_rat"
   ],
   "cave_floor_3": [
     "bat",
+    "goblin",
     "cave_rat",
-    "goblin"
+    "cave_rat",
+    "cave_rat",
+    "cave_rat",
+    "cave_rat"
   ],
   "cave_floor_4": [
-    "cave_rat",
     "goblin",
+    "goblin",
+    "cave_rat",
+    "cave_rat",
+    "cave_rat",
+    "rat_guard",
     "rat_guard"
   ],
   "cave_floor_5": [
     "goblin",
+    "ogre",
+    "cave_rat",
     "rat_guard",
-    "diseased_rat", "ogre"],
+    "rat_guard",
+    "diseased_rat",
+    "diseased_rat"
+  ],
   "cave_floor_6": [],
   "forest_dungeon": [
     "wolf",

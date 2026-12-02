@@ -25,8 +25,14 @@ const PANEL_WIDTH: int = 620
 ## was drawn straight through the "Job 2" row — on the second screen a player ever sees, at the
 ## DEFAULT text size. A guard arm computes this requirement from OPTIONS, so adding a twelfth
 ## option reds rather than silently overlapping again.
+## Not taller: any height over 466 caps panel_scale below 1.5 on 720p, and 150% would draw the same size as 200%.
+## The two-line instruction bar fits in this height instead, by ink (see _build_ui).
 const PANEL_HEIGHT: int = 460
 const OPTION_HEIGHT: int = 24
+## The START / SKIP row's distance up from the panel's bottom: 33, not main's 35, so a two-line instruction bar's BOX
+## starts at 389, where the option list's ends (test_a_footer_is_not_drawn_over_the_content_above_it), and its last
+## letters still end above the buttons' capitals. The buttons' own descenders end at 449, inside the 460 panel.
+const BUTTON_ROW_UP: int = 33
 ## The least gap the scaled panel keeps from each screen edge.
 const SCREEN_EDGE := 10.0
 const MAX_NAME_LENGTH: int = 8
@@ -213,18 +219,37 @@ func _build_ui() -> void:
 	instructions.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	instructions.add_theme_color_override("font_color", Color(0.5, 0.5, 0.6))
 	_panel.add_child(instructions)
+	## In the pixel face the six routes are 720 px wide at 100%, and the panel is 620: the last two drew 120 px past its
+	## right edge. So whole routes go on as many lines as the panel holds, and two lines fit the 36 px between the option
+	## list and the buttons BY INK: the face inks rows 4..22 of a line, so lines pitched line - line/6 apart (20 at 100%)
+	## never touch, and the bar's last letters end just above START ADVENTURE's capitals. Applied only when its first
+	## letters still clear the last option row's; otherwise (200% today, where the 3x face makes those rows taller than
+	## their 24 px slots and the screen needs its own rework) the bar stays one line, as on main.
+	var lh: float = instructions.get_minimum_size().y
+	var wrapped: String = _wrap_routes(instructions, float(PANEL_WIDTH - 40))
+	var lines: int = wrapped.count("\n") + 1
+	if lines > 1:
+		var pitch: float = lh - roundf(lh / 6.0)
+		var button_ink_top: float = float(PANEL_HEIGHT - BUTTON_ROW_UP) + lh * 4.0 / 24.0
+		var top: float = button_ink_top - lh * 22.0 / 24.0 - pitch * float(lines - 1)
+		var n: int = OPTIONS.size()
+		var list_ink_bottom: float = 85.0 + float(n * OPTION_HEIGHT + (n - 1) * 4) - lh * 2.0 / 24.0
+		if top + lh * 4.0 / 24.0 >= list_ink_bottom:
+			instructions.text = wrapped
+			instructions.add_theme_constant_override("line_spacing", int(pitch - lh))
+			instructions.position = Vector2(20, floorf(top))
 
 	# Confirm button
 	_confirm_button = Label.new()
 	_confirm_button.text = "[ START ADVENTURE ]"
-	_confirm_button.position = Vector2(20, PANEL_HEIGHT - 35)
+	_confirm_button.position = Vector2(20, PANEL_HEIGHT - BUTTON_ROW_UP)
 	_confirm_button.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_confirm_button.add_theme_color_override("font_color", Color(0.4, 0.8, 0.4))
 	_panel.add_child(_confirm_button)
 
 	# Confirm button click overlay
 	var confirm_container = Control.new()
-	confirm_container.position = Vector2(20, PANEL_HEIGHT - 35)
+	confirm_container.position = Vector2(20, PANEL_HEIGHT - BUTTON_ROW_UP)
 	confirm_container.size = Vector2(200, 20)
 	_panel.add_child(confirm_container)
 	MenuMouseHelper.make_clickable(confirm_container, 0, 200, 20,
@@ -233,18 +258,39 @@ func _build_ui() -> void:
 	# Skip button
 	_skip_button = Label.new()
 	_skip_button.text = "[ SKIP - Use Defaults ]"
-	_skip_button.position = Vector2(300, PANEL_HEIGHT - 35)
+	_skip_button.position = Vector2(300, PANEL_HEIGHT - BUTTON_ROW_UP)
 	_skip_button.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_skip_button.add_theme_color_override("font_color", Color(0.6, 0.6, 0.7))
 	_panel.add_child(_skip_button)
 
 	# Skip button click overlay
 	var skip_container = Control.new()
-	skip_container.position = Vector2(300, PANEL_HEIGHT - 35)
+	skip_container.position = Vector2(300, PANEL_HEIGHT - BUTTON_ROW_UP)
 	skip_container.size = Vector2(200, 20)
 	_panel.add_child(skip_container)
 	MenuMouseHelper.make_clickable(skip_container, 0, 200, 20,
 		_skip_creation, func() -> void: pass)
+
+
+## The bar's routes ("[↑↓] Option", "[X] Next Char", ...) packed onto as few lines as fit `width`, never split inside
+## a route. Measured with the label's own font, so it holds in whatever face draws it.
+static func _wrap_routes(label: Label, width: float) -> String:
+	var f: Font = label.get_theme_font("font")
+	var px: int = label.get_theme_font_size("font_size")
+	if f == null:
+		return label.text
+	var lines: Array = []
+	var line := ""
+	for route in label.text.split("  ", false):
+		var trial: String = route if line == "" else line + "  " + route
+		if line != "" and f.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+			lines.append(line)
+			line = route
+		else:
+			line = trial
+	if line != "":
+		lines.append(line)
+	return "\n".join(lines)
 
 
 func _add_border(parent: Control, size: Vector2) -> void:
