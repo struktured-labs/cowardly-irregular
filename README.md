@@ -16,7 +16,7 @@ Shipped systems include:
 - Autobattle rule scripting (`src/autobattle/`) and Autogrind (`src/autogrind/`)
 - Six worlds (Medieval, Suburban, Steampunk, Industrial, Futuristic/Digital, Abstract) with overworlds, villages and dungeons
 - Save system with corruption mechanics, Scriptweaver game-constant edits
-- Optional LLM-driven dialogue (`src/llm/`, off by default; scripted fallback)
+- Optional LLM-driven dialogue (`src/llm/`; on by default on desktop, off on web; scripted fallback)
 
 ## Quick Start
 
@@ -25,7 +25,7 @@ Shipped systems include:
 
 ### Running
 - Open `project.godot` in Godot and press F5 (main scene: `src/GameLoop.tscn`), or run `./launch.sh`.
-- Headless tests: `godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://test/unit -gexit` (see `test/README.md`).
+- Headless tests: `./tools/run_tests.sh` (canonical runner; see `test/README.md`).
 
 ## Battle Controls (keyboard)
 
@@ -38,7 +38,7 @@ Shipped systems include:
 Full table and the in-battle hint bar rules: `CLAUDE.md` (Controls section).
 
 ### Battle speed
-Ladder: **1x / 1.5x / 2x / 4x / 8x / 16x / 32x / 64x**, default **1.5x**
+Ladder: **1x / 1.5x / 2x / 2.5x / 4x / 8x / 16x / 32x / 64x**, default **1.5x**
 (`BattleScene.BATTLE_SPEED_LABELS`, `DEFAULT_BATTLE_SPEED_INDEX`).
 
 ## Jobs
@@ -58,10 +58,11 @@ via `data/job_aliases.json`. Per-world names: `docs/job_evolutions_by_world.md`.
 project.godot        Godot project (main scene src/GameLoop.tscn)
 CLAUDE.md            Living design + status document (authoritative for agents)
 src/                 battle/, jobs/, autobattle/, autogrind/, exploration/, maps/,
-                     meta/ (GameState, Version), save/, llm/, ui/, audio/, cutscene/, quests/ ...
+                     meta/ (GameState, Version), save/, llm/, ui/, audio/, cutscene/,
+                     companion/, quests/ ...
 data/                JSON data: jobs, abilities, monsters, items, equipment, locations,
                      music_manifest, job_world_names, cutscenes/, quests/, maps/ ...
-assets/              sprites, audio, fonts
+assets/              sprites, audio, fonts (Cowir Pixel 5x7; see `src/ui/UiFont.gd`)
 docs/                design canon, story bible, specs, design proposals
 test/                headless test runner (unit/, smoke/, isolated/)
 tools/, scripts/     build, screenshot and asset tooling

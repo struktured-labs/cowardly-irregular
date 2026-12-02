@@ -80,13 +80,13 @@ The narrative explores:
 
 ## 5. World Structure
 
-The game progresses through phased overworlds, each affecting job evolution, sprite design, dialogue tone, mechanical framing, and narrative abstraction.
+The game progresses through six shipped worlds (medieval, suburban, steampunk, industrial, futuristic, abstract) grouped into phases below. Names and locations live in `data/job_world_names.json` and `data/locations.json`. Each world can affect job evolution, sprite design, dialogue tone, mechanical framing, and narrative abstraction.
 
 ### Phase 1 — Medieval World
 - **Tone:** Classic fantasy
 - **Purpose:** Establish foundational jobs
 - **Visual:** Traditional armor, robes, grounded pixel art
-- **Zones:** Overworld, Cave Dungeon, Forest Dungeon, Harmonia Village
+- **Zones:** Overworld, Whispering Cave, Corrupted Forest, Harmonia Village
 
 ### Phase 2 — 90s Suburban / EarthBound-Inspired World
 - **Tone:** Surreal modern nostalgia
@@ -156,6 +156,8 @@ Personality emerges from:
 ---
 
 ## 8. Core Base Jobs
+
+The shipped roster is `data/jobs.json` (also listed in the README and in `CLAUDE.md` under Job System). The evolution paths below are design explorations, not the unlock tree.
 
 ### Mage (Base Caster)
 
