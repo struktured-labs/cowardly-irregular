@@ -26723,13 +26723,13 @@
       "speaker": "Bard",
       "line": "I have a lot of questions about the bread maker.",
       "spoken": "I have a lot of questions about the bread maker.",
-      "source_sha": "b225a1885a2e7050",
+      "source_sha": "149ef97bb31c1205",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "I have a lot of questions about the Brain Maker.",
-      "gain_db": 1.2
+      "seed": 10,
+      "whisper_heard": "I have a lot of questions about the bread maker.",
+      "gain_db": 0.1
     },
     "hero_line_cleric_0041": {
       "description": "Cleric voiced dialogue (world2_chapter3)",
@@ -26779,13 +26779,13 @@
       "speaker": "Mage",
       "line": "My first question asks me to identify the underlying economic conditions that led to the decline of the merchant class in the transitional period between feudal and proto-capitalist systems.",
       "spoken": "My first question asks me to identify the underlying economic conditions that led to the decline of the merchant class in the transitional period between feudal and proto-capitalist systems.",
-      "source_sha": "901a11e3990d6f9f",
+      "source_sha": "67b56f3899fb6c94",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "My first question asked me to identify the underlying economic conditions that led to the decline of the merchant class in the transitional period between feudal and proto-capitalist systems.",
-      "gain_db": 2.5
+      "seed": 7,
+      "whisper_heard": "My first question asks me to identify the underlying economic conditions that led to the decline of the merchant class in the transitional period between feudal and proto-capitalist systems.",
+      "gain_db": 1.2
     },
     "hero_line_mage_0083": {
       "description": "Mage voiced dialogue (world2_chapter4)",
@@ -26989,13 +26989,13 @@
       "speaker": "Mage",
       "line": "The ceramic rooster is mobile. The bowls have formed up. And the gnome—",
       "spoken": "The ceramic rooster is mobile. The bowls have formed up. And the gnome—",
-      "source_sha": "60e903fd0255e034",
+      "source_sha": "cf1780b099a284ea",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "The ceramic rooster is mobile, the bowls are formed up, and the gnome...",
-      "gain_db": 0.5
+      "seed": 10,
+      "whisper_heard": "The ceramic rooster is mobile, the bowls have formed up, and the gnome!",
+      "gain_db": -2.3
     },
     "hero_line_rogue_0073": {
       "description": "Rogue voiced dialogue (world2_chapter4_garage)",
