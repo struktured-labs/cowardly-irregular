@@ -858,6 +858,7 @@ func _maybe_play_stair_trope_chat() -> void:
 	# so the wiring / flag-graph audits can see the emitter (same pattern
 	# as FirstDungeonLoot).
 	if PartyChatSystem:
+		PartyChatSystem.mark_viewed(STAIR_TROPE_CHAT_ID)  # it plays itself, so it is never NEW in the list and raises no unlock toast
 		PartyChatSystem.fire_event_flag("event_flag_cave_stair_trope")
 	elif GameState and GameState.game_constants is Dictionary:
 		GameState.game_constants[STAIR_TROPE_FLAG] = true

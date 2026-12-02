@@ -206,6 +206,13 @@ func show_win98_command_menu(combatant: Combatant) -> void:
 	if actor_rect.has_area():
 		_scene.active_win98_menu.position = menu_clear_of(actor_rect,
 			Rect2(_scene.active_win98_menu.position, _scene.active_win98_menu.size), viewport_size, 8.0, 30.0, viewport_size.y - floor_y)
+		## Sent left with no room for its width (200% in the pixel face: 512 px against 508), it stood ON the actor by 3 px. Narrow it to the room.
+		var squeezed: int = menu_width_left_of(actor_rect, Rect2(_scene.active_win98_menu.position, _scene.active_win98_menu.size))
+		if squeezed > 0:
+			_scene.active_win98_menu._width_cap = squeezed
+			_scene.active_win98_menu._build_menu()
+			_scene.active_win98_menu.position = menu_clear_of(actor_rect,
+				Rect2(_scene.active_win98_menu.position, _scene.active_win98_menu.size), viewport_size, 8.0, 30.0, viewport_size.y - floor_y)
 	_scene.active_win98_menu.position.y = menu_y_above_floor(_scene.active_win98_menu.position.y, _scene.active_win98_menu.size.y, floor_y)
 	_animate_menu_open(_scene.active_win98_menu)
 
@@ -1121,6 +1128,20 @@ static func menu_clear_of(actor: Rect2, menu: Rect2, vp: Vector2, margin: float 
 	if above >= top:
 		return Vector2(menu.position.x, above)
 	return Vector2(maxf(10.0, actor.position.x - margin - menu.size.x), menu.position.y)
+
+
+## The width a menu standing left of the actor must narrow to so it ends short of them, or 0 when it already stands clear
+## (or no menu could: under MIN_WIDTH of room). SQUEEZE_GAP, not the 8 px margin, so the rows lose as little as they can.
+const SQUEEZE_GAP := 2.0
+const MENU_LEFT_EDGE := 10.0
+const MENU_MIN_WIDTH := 210
+
+
+static func menu_width_left_of(actor: Rect2, menu: Rect2) -> int:
+	if not menu.intersects(actor):
+		return 0
+	var room := int(floor(actor.position.x - SQUEEZE_GAP - MENU_LEFT_EDGE))
+	return room if room >= MENU_MIN_WIDTH and room < int(menu.size.x) else 0
 
 
 ## Where party member i is standing for the target box: home, or stepped out if it is their selection turn. ZERO = no sprite.

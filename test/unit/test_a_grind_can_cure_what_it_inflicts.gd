@@ -13,7 +13,7 @@ extends GutTest
 const ResolverScript := preload("res://src/autogrind/HeadlessBattleResolver.gd")
 ## Expected membership of BattleManager.ESUNA_AILMENTS, the one list both engines read.
 ## A shrink of that const, or a buff added to it, reds here instead of passing quietly.
-const LIVE_AILMENTS: Array[String] = ["poison", "blind", "sleep", "stun", "burning", "curse", "confuse", "fear", "charm", "doom", "silence", "pacify", "static", "memory_leak", "festered"]
+const LIVE_AILMENTS: Array[String] = ["poison", "blind", "sleep", "stun", "burning", "curse", "confuse", "fear", "charm", "doom", "silence", "pacify", "static", "memory_leak", "festered", "ember_brand"]
 
 var _resolver: HeadlessBattleResolver
 

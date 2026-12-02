@@ -21,6 +21,8 @@ const RING_CAPACITY := 10
 const RADIUS := 132.0
 const NODE_RADIUS := 26.0
 const DEADZONE := 0.45
+## Two neighbours this close in the pressed direction count as level (float noise on a symmetric ring).
+const STEP_EPS := 0.0001
 
 const BG_DIM := Color(0.0, 0.0, 0.0, 0.72)
 const RING_COLOR := Color(0.28, 0.30, 0.42)
@@ -124,7 +126,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	# Stick still aims at a spoke by angle (diagonals land on diagonal slots).
 	# A D-pad press is almost always one axis, so the same aim only reached 4 of
-	# 8+ values (t377u). Left/right and up/down step one slot at a time instead.
+	# 8+ values (t377u). A press steps ONE slot instead, to the neighbour that lies the way it points.
 	if event is InputEventJoypadMotion:
 		var dir := _stick_direction(event)
 		if dir != Vector2.ZERO:
@@ -133,13 +135,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_echo():
 		return
-	var step := 0
-	if event.is_action_pressed("ui_right") or event.is_action_pressed("ui_down"):
-		step = 1
-	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_up"):
-		step = -1
-	if step != 0:
-		_step_selection(step)
+	var press := Vector2.ZERO
+	if event.is_action_pressed("ui_right"):
+		press = Vector2.RIGHT
+	elif event.is_action_pressed("ui_left"):
+		press = Vector2.LEFT
+	elif event.is_action_pressed("ui_down"):
+		press = Vector2.DOWN
+	elif event.is_action_pressed("ui_up"):
+		press = Vector2.UP
+	if press != Vector2.ZERO:
+		_step_toward(press)
 		get_viewport().set_input_as_handled()
 
 
@@ -152,16 +158,27 @@ func _stick_direction(event: InputEvent) -> Vector2:
 	return Vector2.ZERO
 
 
-## Walks the current page's options, then the rest of the list, so every ring
-## value is reachable from the D-pad. Wraps.
-func _step_selection(delta: int) -> void:
-	if _options.is_empty() or delta == 0:
+## One slot per press, to the ring neighbour that lies FURTHER the way the press points (clockwise on a tie); at the ring's
+## edge that way it holds. "Down = clockwise" moved the highlight UP on the left half of the ring. Every slot stays reachable:
+## a slot's clockwise neighbour always lies further along some cardinal, and so does its other one. The shoulders turn pages.
+func _step_toward(dir: Vector2) -> void:
+	var n := _page_slice().size()
+	if n < 2:
 		return
-	var next: int = wrapi(_selected + delta, 0, _options.size())
-	if next == _selected:
+	var local := _selected - _page * RING_CAPACITY
+	var here := Vector2.from_angle(_slot_angle(local, n)).dot(dir)
+	var cw := wrapi(local + 1, 0, n)
+	var ccw := wrapi(local - 1, 0, n)
+	var gain_cw := Vector2.from_angle(_slot_angle(cw, n)).dot(dir) - here
+	var gain_ccw := Vector2.from_angle(_slot_angle(ccw, n)).dot(dir) - here
+	var next := local
+	if gain_cw > STEP_EPS and gain_cw >= gain_ccw - STEP_EPS:
+		next = cw
+	elif gain_ccw > STEP_EPS:
+		next = ccw
+	if next == local:
 		return
-	_selected = next
-	_page = _selected / RING_CAPACITY
+	_selected = _page * RING_CAPACITY + next
 	if SoundManager:
 		SoundManager.play_ui("menu_move")
 	queue_redraw()

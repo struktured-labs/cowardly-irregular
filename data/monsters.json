@@ -325,6 +325,7 @@
   },
   "ghost": {
     "id": "ghost",
+    "music_track": "battle_ghost",
     "name": "Wandering Spirit",
     "description": "A translucent apparition. Physical attacks pass right through it.",
     "level": 5,
@@ -1648,7 +1649,7 @@
       "hp_threshold": 524,
       "setup_hint": "Build AP and strike hard."
     },
-    "music_track": "battle_mushroom",
+    "music_track": "boss_mushroom",
     "spectrum_ratio": 0.149667,
     "dialogue": {
       "intro": [
@@ -2014,12 +2015,78 @@
     ],
     "spectrum_ratio": 1.206591
   },
+  "ember_warden": {
+    "id": "ember_warden",
+    "name": "Ember Warden",
+    "description": "Pyrroth's doorkeeper: a suit of plate kept at forge heat, posted at the last stair. It checks keys. It also checks whether you learned anything on the way here. Miniboss.",
+    "level": 15,
+    "hit_spark": "slam",
+    "miniboss": true,
+    "music_track": "boss_castle_warden",
+    "stats": {
+      "max_hp": 2650,
+      "max_mp": 90,
+      "attack": 285,
+      "defense": 205,
+      "magic": 175,
+      "magic_defense": 80,
+      "speed": 14
+    },
+    "abilities": [
+      "smash",
+      "flame_wall",
+      "fire",
+      "enrage"
+    ],
+    "exp_reward": 310,
+    "gold_reward": 190,
+    "drop_table": [
+      {
+        "item": "hi_potion",
+        "chance": 0.8
+      },
+      {
+        "item": "hi_ether",
+        "chance": 0.4
+      }
+    ],
+    "weaknesses": [
+      "ice"
+    ],
+    "resistances": [
+      "fire"
+    ],
+    "learns_from": [
+      "abilities"
+    ],
+    "dialogue": {
+      "intro": [
+        "*The plate by the stair is not a statue. It is warm, and it turns its head.*",
+        "Ember Warden: Key. Then credentials. I have seen your key."
+      ],
+      "low_hp": [
+        "*The glow in its seams dims to a coal's. It plants its feet anyway.*"
+      ],
+      "defeat": [
+        "Ember Warden: Pass. He will be harder to impress.",
+        "*The armour cools where it stands, one hand still pointing up the stair.*"
+      ]
+    },
+    "spectrum_ratio": 0.524722
+  },
   "fire_dragon": {
     "id": "fire_dragon",
     "music_track": "boss_dragon_fire",
     "boss_terrain": "volcanic",
     "fx_signature": "inferno_rage",
     "fx_signature_card": {"title": "Inferno Rage", "subtitle": "The cave was only the warm-up."},
+    "fx_signatures": {
+      "magma_eruption": {"sequence": "sig_fire_dragon_magma", "card": {"title": "Magma Eruption", "subtitle": "The floor was listening. You should have braced."}},
+      "ember_brand": {"sequence": "sig_fire_dragon_brand", "card": {"title": "Ember Brand", "subtitle": "One of you, marked. The next fire has your name on it."}}
+    },
+    "phase_faces": [
+      {"below_pct": 50, "name": "Inferno Rage", "abilities": ["fire_breath", "magma_eruption", "ember_brand", "inferno_rage", "flame_wall"], "stat_scale": {"speed": 1.5}, "signature": "inferno_rage", "sheet_id": "fire_dragon_enraged"}
+    ],
     "name": "Pyrroth, the Ember Wyrm",
     "description": "An ancient fire dragon whose scales radiate unbearable heat. The cave walls glow red in its presence.",
     "boss_llm_persona_id": "pyrroth",
@@ -2037,6 +2104,7 @@
     "abilities": [
       "fire_breath",
       "magma_eruption",
+      "ember_brand",
       "flame_wall",
       "inferno_rage",
       "tail_sweep"

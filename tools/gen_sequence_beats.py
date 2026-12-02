@@ -170,6 +170,69 @@ def beat_raise_halo(rng):
     return mix(chord * bloom, air, .5 * sweep(131, 131, 1.1) * env(n, .05, 3))
 
 
+# --- Pyrroth's signature kit (main 29781, battle 29770): each signature has a TELL (the telegraph turn) and an IMPACT. ---
+def beat_pyrroth_magma_tell(rng):
+    """Magma Eruption's telegraph: a floor rumble that swells for 1.2 s and never resolves, so the turn reads as a warning."""
+    n = N(1.2)
+    grow = np.linspace(0, 1, n) ** 1.6
+    rumble = 1.6 * lp(rng.standard_normal(n), 220) * grow
+    groan = .5 * sweep(38, 52, 1.2) * grow
+    bubbles = mix(*[at(.25 * hp(rng.standard_normal(N(.06)), 900) * env(N(.06), .002, 30), t0)
+                    for t0 in rng.uniform(.3, 1.1, 7)])
+    return mix(rumble, groan, bubbles)
+
+
+def beat_pyrroth_magma_impact(rng):
+    """Magma Eruption landing: a low boom, a spray of rock grit, then a hiss of cooling stone."""
+    boom = mix(2.0 * lp(rng.standard_normal(N(1.0)), 1400) * env(N(1.0), .002, 3.4),
+               1.0 * sweep(70, 24, 1.0) * env(N(1.0), .002, 3.0))
+    grit = mix(*[at(.35 * hp(rng.standard_normal(N(.04)), 1800) * env(N(.04), .001, 40), t0)
+                 for t0 in rng.uniform(.05, .45, 12)])
+    hiss = at(.18 * hp(lp(rng.standard_normal(N(.6)), 6000), 2500) * swell(N(.6), 1.5), .35)
+    return mix(boom, grit, hiss)
+
+
+def beat_pyrroth_brand_tell(rng):
+    """Ember Brand's mark landing on one hero: a short sizzle pressed down like a hot stamp."""
+    n = N(.5)
+    sizzle = .8 * hp(lp(rng.standard_normal(n), 7000), 2200) * env(n, .004, 6)
+    press = .7 * sweep(220, 140, .5) * env(n, .002, 9)
+    return mix(sizzle, press)
+
+
+def _roar(rng, d, f0, f1, rise):
+    """A dragon roar: a growling formant over a falling fundamental, rising in for `rise` of its length."""
+    n = N(d)
+    tt = t(d)
+    f = f0 * (f1 / f0) ** (tt / d)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    growl = (1 + .6 * np.sin(2 * np.pi * 23 * tt)) * sum(np.sin(k * ph) / k for k in range(1, 9))
+    shape = np.minimum(1, tt / max(rise * d, 1e-3)) * np.exp(-2.0 * np.maximum(0, tt - rise * d) / d)
+    breath = .5 * lp(hp(rng.standard_normal(n), 300), 2600)
+    return lp(growl + breath, 1800) * shape
+
+
+def beat_pyrroth_inferno_impact(rng):
+    """Inferno Rage released: the full roar over a firestorm burst."""
+    storm = 1.8 * lp(rng.standard_normal(N(1.1)), 2000) * env(N(1.1), .004, 3.0)
+    return mix(1.2 * _roar(rng, 1.1, 95, 55, .12), storm, .9 * sweep(60, 25, 1.1) * env(N(1.1), .002, 2.8))
+
+
+def status_ember_brand(rng):
+    """The Ember Brand status settling on a hero (play_status, after the sear beat): a low ember pulse that glows twice and holds."""
+    n = N(.4)
+    tt = t(.4)
+    pulse = (.6 + .4 * np.sin(2 * np.pi * 5 * tt - np.pi / 2)) * sweep(150, 118, .4) * env(n, .03, 3.5)
+    over = .35 * sweep(300, 236, .4) * env(n, .03, 5.0)
+    crackle = mix(*[at(.2 * hp(rng.standard_normal(N(.015)), 2500) * env(N(.015), .0005, 60), t0) for t0 in rng.uniform(.04, .3, 4)])
+    return mix(pulse, over, crackle)
+
+
+def pyrroth_roar(rng):
+    """Pyrroth's own voice cue (the Rat King has his squeak): a 1.4 s roar for the intro and his phase change."""
+    return mix(1.4 * _roar(rng, 1.4, 85, 50, .2), .4 * lp(rng.standard_normal(N(1.4)), 300) * env(N(1.4), .05, 2.5))
+
+
 BEATS = {
     "beat_fira_impact": (beat_fira_impact, 11, REF_DB + 1.0),
     "beat_firaga_impact": (beat_firaga_impact, 13, REF_DB + 2.0),
@@ -181,16 +244,24 @@ BEATS = {
     "beat_smoke_bomb_puff": (beat_smoke_bomb_puff, 37, -19.0),
     "beat_scan_lock": (beat_scan_lock, 41, -19.0),
     "beat_raise_halo": (beat_raise_halo, 43, REF_DB),
+    "beat_pyrroth_magma_tell": (beat_pyrroth_magma_tell, 47, REF_DB - 1.5),
+    "beat_pyrroth_magma_impact": (beat_pyrroth_magma_impact, 53, REF_DB + 2.0),
+    "beat_pyrroth_brand_tell": (beat_pyrroth_brand_tell, 59, -18.0),
+    "beat_pyrroth_inferno_impact": (beat_pyrroth_inferno_impact, 71, REF_DB + 2.3),
+    "pyrroth_roar": (pyrroth_roar, 73, REF_DB),
+    "status_ember_brand": (status_ember_brand, 79, -21.0),
 }
 
 
 ## tanh drive: the low body sets the peak, so without it a bigger tier cannot be louder under the -1 dBFS cap.
 DRIVE = {"beat_fira_impact": 1.6, "beat_firaga_impact": 2.2, "beat_firaga_detonate": 2.6,
-         "beat_power_strike_impact": 2.0, "beat_shield_bash_impact": 2.0}
+         "beat_power_strike_impact": 2.0, "beat_shield_bash_impact": 2.0,
+         "beat_pyrroth_magma_impact": 2.2, "beat_pyrroth_inferno_impact": 2.4, "pyrroth_roar": 1.8}
 
 
 ## A two-pole lowpass AFTER the drive: saturation adds harmonics above 4 kHz, and fire must stay a rumble, not a hiss.
-DARKEN = {"beat_fira_impact": 3200.0, "beat_firaga_impact": 3200.0, "beat_firaga_detonate": 2800.0}
+DARKEN = {"beat_fira_impact": 3200.0, "beat_firaga_impact": 3200.0, "beat_firaga_detonate": 2800.0,
+          "beat_pyrroth_magma_impact": 3000.0, "beat_pyrroth_inferno_impact": 3000.0}
 
 
 def render(key):

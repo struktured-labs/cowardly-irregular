@@ -74,6 +74,8 @@ var _scene = null
 var _one_shot_rank: String = ""
 var _snaps: Array[Callable] = []
 var _tweens: Array[Tween] = []
+## A fast win's EXP fills: real-time, outside _tweens, so the built-complete overlay does not snap them away.
+var _quick_tweens: Array[Tween] = []
 var _complete := false
 var _age := 0.0
 
@@ -1176,6 +1178,37 @@ static func fill_seconds(span: float) -> float:
 	return maxf(FILL_SEC_MIN, FILL_SEC_PER_BAR * clampf(span, 0.0, 1.0))
 
 
+## Real seconds a fast win's bar takes from its old EXP to its new, every level's wrap included.
+const QUICK_FILL_SEC := 0.6
+
+
+## struktured 2026-11-30 (autobattle at 8x): a win too fast for the cascade still shows each bar climb, in real time.
+func _quick_fill(meter: PixelExpMeter, plan: Dictionary) -> void:
+	if meter == null:
+		return
+	var wraps: int = int(plan["wraps"])
+	var legs: Array = []
+	var from: float = float(plan["start"])
+	var total := 0.0
+	for k in range(wraps + 1):
+		var to: float = 1.0 if k < wraps else float(plan["end"])
+		legs.append(Vector2(from, to))
+		total += maxf(0.0, to - from)
+		from = 0.0
+	meter.ratio = float(plan["start"])
+	if total <= 0.0:
+		meter.ratio = float(plan["end"])
+		return
+	var tw := create_tween().set_ignore_time_scale(true)
+	_quick_tweens.append(tw)
+	var set_ratio := func(v: float) -> void:
+		if is_instance_valid(meter):
+			meter.ratio = v
+	for leg in legs:
+		var span: float = maxf(0.0, leg.y - leg.x)
+		tw.tween_method(set_ratio, leg.x, leg.y, maxf(0.01, QUICK_FILL_SEC * span / total))
+
+
 func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay: float, flourish: bool) -> void:
 	var alive: bool = bool(cr.get("is_alive", true))
 	var exp_gained: int = int(cr.get("exp_gained", 0))
@@ -1198,11 +1231,11 @@ func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay
 	var ko_mark := "" if alive else "  KO"
 	var final_top := _final_top_text(cr)
 	var final_lv := "LV %d" % int(plan["lv1"])
-	var gauge := {"meter": meter, "filling": false}
+	var gauge := {"meter": meter, "filling": false, "intensity": fill_intensity(plan)}
 	_gauges.append(gauge)
 	_snaps.append(func() -> void:
 		gauge["filling"] = false
-		if is_instance_valid(meter):
+		if is_instance_valid(meter) and flourish:
 			meter.ratio = float(plan["end"])
 			meter.flash = 0.0
 			meter.head_glint = false
@@ -1215,6 +1248,7 @@ func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay
 			gains.text = gains_text
 			gains.visible = true)
 	if not flourish:
+		_quick_fill(meter, plan)
 		return
 
 	## Mutable across the tween's callbacks (a lambda captures a primitive by value).
@@ -1228,7 +1262,7 @@ func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay
 	tw.tween_interval(delay + 0.15)
 	if exp_gained > 0:
 		tw.tween_callback(func() -> void:
-			_play_meter_start())
+			_play_meter_start(float(gauge["intensity"])))
 	var segs: Array = plan["exp"]
 	var wraps: int = int(plan["wraps"])
 	var from_ratio: float = float(plan["start"])
@@ -1282,56 +1316,103 @@ func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay
 
 ## -- The meter's voice ------------------------------------------------------
 ## struktured 2026-11-29: "it should make a noise as the exp bar goes up from the xperience u gained".
+## struktured 2026-12-01: "the exp meters should make a sound when they go up btw and it should be a
+## more intense sound if the exp bump is more drastic".
 ## ONE metronome for the whole column, not one per card: five staggered cards each ticking would be a
-## wall of clicks. While any gauge is filling it ticks every TICK_SEC (real time), voiced by the
-## topmost card still filling, so each bar's climb is heard in turn: the locked ramp set
-## (exp_bar_tick_ramp_lo / _mid / _hi, struktured 2026-08-18) picked by how full that bar is, and
-## pitched up a major-scale step at a time, up to a fifth, so the climb sounds like a climb.
-const TICK_SEC := 0.06
+## wall of clicks. Intensity is the bump as a fraction of one bar (wraps + end - start, capped at 1),
+## not how full the bar already is. A sliver is a soft, short, lower-pitch lo tick; a full bar (or a
+## multi-level award) ticks faster, climbs further, is louder, and layers mid+hi. The locked ramp set
+## (exp_bar_tick_ramp_lo / _mid / _hi, struktured 2026-08-18) still voices it. The level-up jingle is
+## separate and kept. A skipped fill (flourish off, a snap, or a 0-EXP grant) is silent.
+const TICK_SEC := 0.06  # mid-size default; also the first-frame prime
+const TICK_SEC_SLOW := 0.11
+const TICK_SEC_FAST := 0.04
+## The bump size that keeps the original 60 ms metronome, so a typical award still reads as a run of ticks.
+const TICK_INTENSITY_PIN := 0.4
 const TICK_KEYS: Array[String] = ["exp_bar_tick_ramp_lo", "exp_bar_tick_ramp_mid", "exp_bar_tick_ramp_hi"]
 ## Semitones above the tick's own pitch, by fill: up a major scale to the fifth across the bar.
 const TICK_LADDER: Array[int] = [0, 2, 4, 5, 7]
+## Gain on top of the authored per-key trim. Full intensity cancels the lo/mid -3 dB trim; play_exp_tick still caps.
+const TICK_GAIN_DB_MIN := -9.0
+const TICK_GAIN_DB_MAX := 3.0
 var _gauges: Array = []
 var _tick_clock := 0.0
-## Every meter sound this overlay asked for, in order: [key, pitch]. Read by tests; costs nothing in play.
+## Every meter sound this overlay asked for, in order: [key, pitch, gain_db]. Read by tests; costs nothing in play.
 var meter_cues: Array = []
 
 
-static func tick_key(r: float) -> String:
+## The bump as a fraction of one bar. A multi-level award (span > 1) is max intensity.
+static func fill_intensity(plan: Dictionary) -> float:
+	var span := float(int(plan.get("wraps", 0))) + float(plan.get("end", 0.0)) - float(plan.get("start", 0.0))
+	return clampf(span, 0.0, 1.0)
+
+
+static func tick_interval(intensity: float) -> float:
+	var i := clampf(intensity, 0.0, 1.0)
+	if i <= TICK_INTENSITY_PIN:
+		return lerpf(TICK_SEC_SLOW, TICK_SEC, i / TICK_INTENSITY_PIN)
+	return lerpf(TICK_SEC, TICK_SEC_FAST, (i - TICK_INTENSITY_PIN) / (1.0 - TICK_INTENSITY_PIN))
+
+
+static func tick_gain_db(intensity: float) -> float:
+	return lerpf(TICK_GAIN_DB_MIN, TICK_GAIN_DB_MAX, clampf(intensity, 0.0, 1.0))
+
+
+## One metronome beat's layers. Small = soft lo; mid = mid; big = mid + hi (richer, two streams max).
+static func tick_layers(intensity: float) -> Array:
+	var i := clampf(intensity, 0.0, 1.0)
+	if i < 0.25:
+		return ["exp_bar_tick_ramp_lo"]
+	if i < 0.6:
+		return ["exp_bar_tick_ramp_mid"]
+	return ["exp_bar_tick_ramp_mid", "exp_bar_tick_ramp_hi"]
+
+
+static func tick_key(r: float, intensity: float = -1.0) -> String:
+	if intensity >= 0.0:
+		return str(tick_layers(intensity)[0])
 	return TICK_KEYS[0] if r < 0.4 else (TICK_KEYS[1] if r < 0.8 else TICK_KEYS[2])
 
 
-static func tick_pitch(r: float) -> float:
+static func tick_pitch(r: float, intensity: float = 1.0) -> float:
+	var i := clampf(intensity, 0.0, 1.0)
 	var step: int = TICK_LADDER[clampi(int(floorf(clampf(r, 0.0, 0.999) * TICK_LADDER.size())), 0, TICK_LADDER.size() - 1)]
-	return pow(2.0, float(step) / 12.0)
+	var base := lerpf(-3.0, 0.0, i)  # a sliver sits a minor third down; a full bar starts at pitch
+	return pow(2.0, (base + float(step) * i) / 12.0)
 
 
 func _tick_meters(delta: float) -> void:
 	var lead := -1.0
+	var intensity := 0.0
 	for g in _gauges:
 		if g["filling"] and is_instance_valid(g["meter"]):
-			lead = (g["meter"] as PixelExpMeter).ratio
-			break
-	if lead < 0.0:
+			var i: float = float(g.get("intensity", 0.0))
+			if lead < 0.0 or i > intensity:
+				intensity = i
+				lead = (g["meter"] as PixelExpMeter).ratio
+	if lead < 0.0 or intensity <= 0.0:
 		_tick_clock = TICK_SEC  # the next fill ticks on its first frame
 		return
 	_tick_clock += delta / maxf(0.05, Engine.time_scale)  # real seconds, as the fill is
-	if _tick_clock < TICK_SEC:
+	if _tick_clock < tick_interval(intensity):
 		return
 	_tick_clock = 0.0
-	_meter_cue(tick_key(lead), tick_pitch(lead))
+	var pitch := tick_pitch(lead, intensity)
+	var gain := tick_gain_db(intensity)
+	for key in tick_layers(intensity):
+		_meter_cue(str(key), pitch, gain)
 
 
 ## The pip as a card's roll-up begins (the cue the card played once before the meter had a voice).
-func _play_meter_start() -> void:
+func _play_meter_start(intensity: float) -> void:
 	_tick_clock = 0.0  # the metronome waits a beat so the pip is not doubled by a tick
-	_meter_cue("exp_tick", 1.0)
+	_meter_cue("exp_tick", tick_pitch(0.0, intensity), tick_gain_db(intensity))
 
 
-func _meter_cue(key: String, pitch: float) -> void:
-	meter_cues.append([key, pitch])
+func _meter_cue(key: String, pitch: float, gain_db: float = 0.0) -> void:
+	meter_cues.append([key, pitch, gain_db])
 	if SoundManager and SoundManager.has_method("play_exp_tick"):
-		SoundManager.play_exp_tick(key, pitch)
+		SoundManager.play_exp_tick(key, pitch, gain_db)
 
 
 func _level_up_flare(card: PanelContainer, meter: Control, idx: int, celebrate: bool = true) -> void:

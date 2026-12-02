@@ -1597,9 +1597,9 @@ func _create_battle_sprites() -> void:
 		# SIZING decision.
 		if _small_frame:
 			size_bump = ENEMY_SCALE_BUMP
-		# FACING decision — separate on purpose. Manifest "flip_h" wins; frame size is only the
-		# fallback convention (128px artist sheets are authored facing left, 256px facing right).
-		sprite.flip_h = HybridSpriteLoader.monster_faces_party(monster_id, _small_frame)
+		# FACING decision — separate on purpose. The manifest's "drawn_facing" (what the sheet's pixels show) decides, read
+		# for the SHEET WORN (a world costume such as slime_suburban is its own row); frame size is only the fallback.
+		sprite.flip_h = HybridSpriteLoader.monster_faces_party(HybridSpriteLoader.worn_sheet_id(sprite.sprite_frames, monster_id), _small_frame)
 		var slot: int = formation_slot(i, test_enemies.size())
 		var base_enemy_pos = enemy_positions[slot].global_position if slot < enemy_positions.size() else Vector2(200 + i * 100, 300)
 		base_enemy_pos.y += enemy_y_stagger
@@ -3309,6 +3309,10 @@ func _play_signature_windup(seq_id: String, caster_sprite: Node2D, windup: float
 ## Royal Flush's wind-up (t337u): a boss whose ultimate authors vfx.charge_glow throbs that colour for its whole charge
 ## turn while motes of its palette are drawn into it and bubble up at its feet. Off at release, break or battle end.
 const CHARGE_GLOW_PULSE := 0.32
+## The sheet animation a charging boss wears through its charge turn, when its sheet has one (cowir-sprites 29805).
+const CHARGE_POSE: String = "charge"
+
+
 func _boss_charge_glow(boss: Combatant, charging: bool) -> void:
 	var sprite = _get_combatant_sprite(boss)
 	if sprite == null or not is_instance_valid(sprite) or not (sprite is CanvasItem):
@@ -4911,7 +4915,11 @@ func _declared_music_track(monster_id: String) -> String:
 	var rec: Variant = _enemy_spawner.load_monsters_data().get(monster_id, {})
 	if not (rec is Dictionary):
 		return ""
-	return str((rec as Dictionary).get("music_track", ""))
+	var track: String = str((rec as Dictionary).get("music_track", ""))
+	## A theme kept off this build (desktop_only on web) yields to the derivation it replaced, not the procedural arm.
+	if track != "" and SoundManager and SoundManager.has_method("music_file_in_build") and not SoundManager.music_file_in_build(track):
+		return ""
+	return track
 
 
 func _get_terrain_battle_track() -> String:
@@ -7237,6 +7245,9 @@ func _on_action_executed(combatant: Combatant, action: Dictionary, targets: Arra
 ## A charging boss leans the music back (main 23917): only a FULL-tier battle dips, and a release always passes.
 func _on_boss_charge_changed(boss: Combatant, charging: bool) -> void:
 	_boss_charge_glow(boss, charging)
+	var charge_animator := _get_combatant_animator(boss)
+	if charge_animator != null:
+		charge_animator.hold_pose(CHARGE_POSE if charging else "")
 	if charging and not (_intent_tier() == BattleJuice.Tier.FULL):
 		return
 	SoundManager.duck_for_charge(charging, boss)
@@ -8163,9 +8174,16 @@ func _on_hit_negated(target: Combatant, banner: String) -> void:
 
 
 ## A boss drawing its breath is heard once, on the rising edge; the release keeps the signature's own cue.
-func _on_boss_charge_sound(_boss: Combatant, charging: bool) -> void:
+func _on_boss_charge_sound(boss: Combatant, charging: bool) -> void:
 	if charging:
-		SoundManager.play_battle("boss_charge_gather")
+		SoundManager.play_battle(charge_cue_of(BattleManager._ultimate_ability_of(boss)))
+
+
+## The gather cue an ultimate names for itself (boss_ultimate.charge_sfx), else the shared draw-in.
+static func charge_cue_of(ability: Dictionary) -> String:
+	var ult: Variant = ability.get("boss_ultimate", null)
+	var key := str((ult as Dictionary).get("charge_sfx", "")) if ult is Dictionary else ""
+	return key if key != "" else "boss_charge_gather"
 
 
 ## A stun or silence that breaks the charge: the gathered power snaps and spills.
@@ -8582,9 +8600,17 @@ func _boss_bark_allowed() -> bool:
 
 ## A cadence boss's authored charge/break bark is voiced when a recording exists; the bubble follows on boss_taunt.
 func _on_boss_cadence_bark(boss: Combatant, line: String) -> void:
-	if boss == null or not is_instance_valid(boss) or not _boss_bark_allowed():
+	if boss == null or not is_instance_valid(boss):
 		return
-	SoundManager.play_voiced_line(boss.combatant_name, line, self)
+	_speak_boss_line(boss, line)
+
+
+## Speaks a boss line aloud when it has a recording and nothing else holds the voice; the bubble follows a taunt either way.
+func _speak_boss_line(boss: Combatant, line: String) -> void:
+	if not _boss_bark_allowed():
+		return
+	# A signature line is authored as Name: '...' and recorded as its words; the bubble strips the same wrapper.
+	SoundManager.play_voiced_line(boss.combatant_name, DialoguePrompts.spoken_line(line), self)
 
 
 # ── Wave E — Boss dialogue surface ───────────────────────────────────────────
@@ -8605,6 +8631,8 @@ func _on_boss_taunt(boss: Combatant, line: String) -> void:
 		sprite = enemy_sprite_nodes[idx]
 	if sprite == null or not is_instance_valid(sprite):
 		return
+	# Before the bubble: a live bubble blocks the voice, and a charge bark already speaking this line keeps it.
+	_speak_boss_line(boss, line)
 	# Crimson border distinguishes boss taunts from party quips.
 	_spawn_quip_bubble(sprite, boss.combatant_name, DialoguePrompts.spoken_line(line), Color(0.95, 0.25, 0.25), 2.5)
 
@@ -9440,7 +9468,7 @@ func _present_summoned_enemy(enemy: Combatant, monster_type: String, new_idx: in
 					ftex.get_height(), ENEMY_SMALL_FRAME_THRESHOLD)
 	if small_frame:
 		size_bump = ENEMY_SCALE_BUMP
-	sprite.flip_h = HybridSpriteLoader.monster_faces_party(monster_type, small_frame)
+	sprite.flip_h = HybridSpriteLoader.monster_faces_party(HybridSpriteLoader.worn_sheet_id(sprite.sprite_frames, monster_type), small_frame)
 	var summon_depth_scale: float = 1.0 - float(new_idx) * 0.05
 	var final_scale: float = summon_depth_scale * size_bump
 

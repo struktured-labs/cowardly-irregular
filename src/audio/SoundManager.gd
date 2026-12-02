@@ -6,6 +6,8 @@ class_name SoundManagerClass
 
 # Audio players for different channels
 var _ui_player: AudioStreamPlayer
+var _exp_tick_player: AudioStreamPlayer  # dedicated voice: the EXP-bar metronome must not be cut by a menu blip, and a big bump's mid+hi layer must not replace itself on _ui_player
+var _exp_tick_layer_player: AudioStreamPlayer  # the richer layer for a drastic bump; one shared pair, never one player per card
 var _battle_player: AudioStreamPlayer
 var _death_player: AudioStreamPlayer  # dedicated voice: death cries survive the next action's sounds (2026-08-18)
 var _footstep_player: AudioStreamPlayer  # dedicated voice: a step cut every UI cue longer than a step (2026-09-11)
@@ -662,6 +664,19 @@ func _setup_audio_players() -> void:
 	_ui_player.bus = SFX_BUS
 	add_child(_ui_player)
 
+	# The EXP-bar metronome used to share _ui_player, so a menu_select (or the mid layer of a
+	# rich tick, which sets stream then play()) cut the tick it was supposed to voice.
+	_exp_tick_player = AudioStreamPlayer.new()
+	_exp_tick_player.name = "ExpTickPlayer"
+	_exp_tick_player.volume_db = SFX_UI_BASE_DB
+	_exp_tick_player.bus = SFX_BUS
+	add_child(_exp_tick_player)
+	_exp_tick_layer_player = AudioStreamPlayer.new()
+	_exp_tick_layer_player.name = "ExpTickLayerPlayer"
+	_exp_tick_layer_player.volume_db = SFX_UI_BASE_DB
+	_exp_tick_layer_player.bus = SFX_BUS
+	add_child(_exp_tick_layer_player)
+
 	_battle_player = AudioStreamPlayer.new()
 	_battle_player.name = "BattlePlayer"
 	_battle_player.volume_db = SFX_BATTLE_BASE_DB  # Battle SFX: punchy alongside music
@@ -1294,25 +1309,38 @@ func play_victory_letter(n: int, under_key: String) -> void:
 
 
 ## The victory EXP gauge's voice (struktured 2026-11-29: "it should make a noise as the exp bar goes up
-## from the xperience u gained"). VictoryOverlay's one metronome calls this every 60 ms while a bar
-## fills, so the per-key cooldown would eat most ticks: it is erased, as for the VICTORY! letters.
-## Pitch is CONTENT (the climb up the bar), so no jitter. Levels: a tick repeats ~16 times a second,
-## so the ramp sits 3 dB under a one-shot UI cue, and _hi a further 6.4 dB because it measured that
-## much hotter (mean -10.9 dB vs -17.3 / -17.4 for _lo / _mid, ffmpeg volumedetect 2026-11-29).
-## Under the victory bed at -6 they were hard to pick out in the capture, hence -3.
+## from the xperience u gained"; 2026-12-01: intensity follows the bump, not how full the bar is).
+## VictoryOverlay's one metronome calls this while a bar fills, so the per-key cooldown would eat most
+## ticks: it is erased, as for the VICTORY! letters. Pitch is CONTENT (the climb), so no jitter.
+## Levels: a tick can repeat ~25 times a second on a drastic bump, so the ramp sits 3 dB under a
+## one-shot UI cue, and _hi a further 6.4 dB because it measured that much hotter (mean -10.9 dB vs
+## -17.3 / -17.4 for _lo / _mid, ffmpeg volumedetect 2026-11-29). Under the victory bed at -6 they
+## were hard to pick out in the capture, hence -3. gain_db is the bump-intensity offset from
+## VictoryOverlay; the final level is capped at SFX_UI_BASE_DB so a maxed bump (or mid+hi layered)
+## never sits above a UI blip and cannot clip.
 const EXP_TICK_TRIM_DB := {
 	"exp_bar_tick_ramp_lo": -3.0,
 	"exp_bar_tick_ramp_mid": -3.0,
 	"exp_bar_tick_ramp_hi": -9.4,
 	"exp_tick": 0.0,
 }
+const EXP_TICK_LEVEL_CEILING_DB := SFX_UI_BASE_DB
 
 
-func play_exp_tick(sound_key: String, pitch: float = 1.0) -> void:
+func play_exp_tick(sound_key: String, pitch: float = 1.0, gain_db: float = 0.0) -> void:
 	if not _sfx_manifest.has(sound_key):
 		return
 	_sfx_cooldowns.erase(sound_key)
-	_try_play_sfx_from_manifest(_ui_player, sound_key, SFX_UI_BASE_DB + float(EXP_TICK_TRIM_DB.get(sound_key, 0.0)), pitch, false)
+	var level: float = SFX_UI_BASE_DB + float(EXP_TICK_TRIM_DB.get(sound_key, 0.0)) + gain_db
+	level = minf(level, EXP_TICK_LEVEL_CEILING_DB)
+	# Prefer the dedicated tick voice; a big bump's second layer uses the layer player so setting
+	# stream on the first does not cut it. Fall back to _ui_player if setup has not run (tests).
+	var player: AudioStreamPlayer = _exp_tick_player if _exp_tick_player else _ui_player
+	if player == null:
+		return
+	if _exp_tick_player and _exp_tick_layer_player and _exp_tick_player.playing:
+		player = _exp_tick_layer_player
+	_try_play_sfx_from_manifest(player, sound_key, level, pitch, false)
 
 
 ## Semitones the letter ticks shift under `under_key`, from data/victory_letter_transpose.json; unlisted is 0.
@@ -3057,6 +3085,18 @@ func music_is_available(track_id: String) -> bool:
 		return true
 	## Absent from this build. Only ids with a procedural arm still make sound.
 	return track_id.begins_with("battle_") or track_id.begins_with("boss")
+
+
+## Whether the manifest's own FILE for this id is in this build — no procedural-arm rescue, unlike music_is_available. A desktop_only theme on web answers false.
+func music_file_in_build(track_id: String) -> bool:
+	_load_music_manifest()
+	var entry: Variant = _music_manifest.get(track_id, {})
+	if not (entry is Dictionary) or str((entry as Dictionary).get("file", "")) == "":
+		return false
+	var path: String = str((entry as Dictionary).get("file", ""))
+	if not path.begins_with("res://"):
+		path = "res://" + path
+	return load(path) != null
 
 
 ## True when play_music(track) will actually produce audio — a manifest entry

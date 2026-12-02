@@ -7,12 +7,18 @@ extends GutTest
 const DRAGON := "龍"
 
 
+var _saved_tier: String = ""
+
+
+## Restore the tier this file found, never a fixed one: since 96911f7cf the game's default is the pixel tier,
+## and a hard-coded DEFAULT here left every later file measuring the old face (sfx 30152).
 func before_each() -> void:
+	_saved_tier = UiFont.read_tier
 	UiFont.install(UiFont.READ_TIER_DEFAULT)
 
 
 func after_each() -> void:
-	UiFont.install(UiFont.READ_TIER_DEFAULT)
+	UiFont.install(_saved_tier)
 
 
 func _covered(ch: String) -> bool:
