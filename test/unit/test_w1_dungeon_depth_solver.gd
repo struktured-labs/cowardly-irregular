@@ -261,7 +261,22 @@ func _walkable_round2(cave, block_puzzles: Array, timed_puzzles: Array, mirror_l
 ## the floor below's 'U' (floor 1's landing is the authored entrance).
 ## `disabled_puzzles` removes block/timed bits (mutation control); `disabled_mirrors` freezes
 ## a mirror lever at its default state (its toggle transition is never offered).
+var _full_solves := {}
+
+
+## The unrestricted solve is pure and asked for by five arms per cave; keyed by the layout it read, so an edited cave is solved afresh.
 func _solve(cave, allow_portals: bool, disabled_switches: Array = [], disabled_pickups: Array = [], disabled_puzzles: Array = [], disabled_mirrors: Array = []) -> Dictionary:
+	var unrestricted := allow_portals and disabled_switches.is_empty() and disabled_pickups.is_empty() and disabled_puzzles.is_empty() and disabled_mirrors.is_empty()
+	var key := "%s|%d|%d|%d" % [cave.get_script().resource_path, int(cave.total_floors), str(cave.floor_layouts).hash(), str(cave.switch_effects).hash()]
+	if unrestricted and _full_solves.has(key):
+		return _full_solves[key]
+	var result := _solve_uncached(cave, allow_portals, disabled_switches, disabled_pickups, disabled_puzzles, disabled_mirrors)
+	if unrestricted:
+		_full_solves[key] = result
+	return result
+
+
+func _solve_uncached(cave, allow_portals: bool, disabled_switches: Array, disabled_pickups: Array, disabled_puzzles: Array, disabled_mirrors: Array) -> Dictionary:
 	var bit_index := _switch_bit_index(cave)
 	for sw_id in disabled_switches:
 		bit_index.erase(sw_id)
