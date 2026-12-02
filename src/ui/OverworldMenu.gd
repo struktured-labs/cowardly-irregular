@@ -86,6 +86,9 @@ var _advance_axis_held: bool = false
 var _highlight_refs: Array = []
 var _cursor_refs: Array = []
 var _card_bg_refs: Array = []
+## The party list's scroll window and its "▼ 2 more" line, when five or more members outgrow the panel.
+var _party_scroll: ScrollContainer = null
+var _party_more: Label = null
 
 ## Style
 const BG_COLOR = Color(0.05, 0.05, 0.1, 0.95)
@@ -227,6 +230,8 @@ func _build_ui() -> void:
 	_menu_labels.clear()
 	_news_tags.clear()
 	_party_panels.clear()
+	_party_scroll = null
+	_party_more = null
 	_highlight_refs.clear()
 	_cursor_refs.clear()
 	_card_bg_refs.clear()
@@ -406,6 +411,21 @@ func _create_party_panel(panel_size: Vector2) -> Control:
 		var scroll := ScrollContainer.new()
 		scroll.position = Vector2(0, y_offset)
 		scroll.size = Vector2(panel_size.x, panel_size.y - y_offset - 4)
+		## Cards that do not all fit give up one line at the bottom to say how many are out of sight, and which way.
+		if party.size() * card_pitch + 4 > scroll.size.y:
+			var more_px: int = TextScale.scaled(INFO_FONT_SIZE)
+			var more_h: float = mf.get_height(more_px) if mf != null else float(more_px) * 1.36
+			scroll.size.y -= more_h + 2.0
+			_party_more = Label.new()
+			_party_more.name = "PartyMore"
+			_party_more.position = Vector2(8, scroll.position.y + scroll.size.y + 1.0)
+			_party_more.size = Vector2(panel_size.x - 16, more_h)
+			_party_more.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			_party_more.add_theme_font_size_override("font_size", more_px)
+			_party_more.add_theme_color_override("font_color", SUBTITLE_COLOR)
+			panel.add_child(_party_more)
+		_party_scroll = scroll
+		scroll.get_v_scroll_bar().value_changed.connect(func(_v: float) -> void: _update_party_more())
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		var inner := Control.new()
 		inner.custom_minimum_size = Vector2(panel_size.x - 8, party.size() * card_pitch + 4)
@@ -426,7 +446,36 @@ func _create_party_panel(panel_size: Vector2) -> Control:
 		card_host.add_child(card)
 		_party_panels.append(card)
 
+	_update_party_more()
 	return panel
+
+
+## Members whose card is not wholly inside the party window: x above it, y below it.
+func party_out_of_view() -> Vector2i:
+	if _party_scroll == null or not is_instance_valid(_party_scroll):
+		return Vector2i.ZERO
+	var top: float = float(_party_scroll.scroll_vertical)
+	var bottom: float = top + _party_scroll.size.y
+	var out := Vector2i.ZERO
+	for card in _party_panels:
+		var c := card as Control
+		if c.position.y < top - 0.5:
+			out.x += 1
+		elif c.position.y + c.size.y > bottom + 0.5:
+			out.y += 1
+	return out
+
+
+func _update_party_more() -> void:
+	if _party_more == null or not is_instance_valid(_party_more):
+		return
+	var out: Vector2i = party_out_of_view()
+	var parts: Array = []
+	if out.x > 0:
+		parts.append("▲ %d" % out.x)
+	if out.y > 0:
+		parts.append("▼ %d" % out.y)
+	_party_more.text = "" if parts.is_empty() else " ".join(parts) + " more"
 
 
 func _create_character_card(member: Combatant, index: int) -> Control:

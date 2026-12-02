@@ -122,20 +122,20 @@
         {
           "speaker": "Flux",
           "text": "I found this in a batch of old maintenance logs. Harmonia Cave system — I know that doesn't make geographic sense, but the filing code indicated they came from a medieval administration archive. They were misfiled here decades ago and I never knew what to do with them.",
-          "theme": "mysterious",
-          "portrait": "mysterious"
+          "theme": "scholar",
+          "portrait": "scholar"
         },
         {
           "speaker": "Flux",
           "text": "The handwriting on those logs. It's the same hand as on the Grand Mechanism blueprints. I noticed it years ago. I've never known what to make of it.",
-          "theme": "mysterious",
-          "portrait": "mysterious"
+          "theme": "scholar",
+          "portrait": "scholar"
         },
         {
           "speaker": "Flux",
           "text": "The cave logs are dated forty years before the Mechanism was designed. Which means — the same person who designed the Mechanism was maintaining caves in a world that, by my understanding of geography, shouldn't be in the same administrative region as Brasston at all.",
-          "theme": "mysterious",
-          "portrait": "mysterious"
+          "theme": "scholar",
+          "portrait": "scholar"
         }
       ]
     },
