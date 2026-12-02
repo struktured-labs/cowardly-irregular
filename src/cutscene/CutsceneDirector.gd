@@ -613,7 +613,9 @@ func _step_choice(step: Dictionary) -> void:
 		push_warning("CutsceneDirector._step_choice: 'options' array empty — choice has nothing to present, skipping")
 		return
 
-	# Show the prompt as narration first (skipped if empty).
+	# Show the prompt as narration first (skipped if empty). Leave it on
+	# screen under the menu so the player can still read the last words.
+	var dialogue = null
 	if prompt != "":
 		var narration_line: Dictionary = {
 			"speaker": "",
@@ -621,12 +623,15 @@ func _step_choice(step: Dictionary) -> void:
 			"theme": "narrator",
 			"portrait": "narrator",
 		}
-		var dialogue = _get_or_create_dialogue()
-		dialogue.show_dialogue([narration_line])
+		dialogue = _get_or_create_dialogue()
+		var hold_line: bool = not _replay and not _skipping
+		dialogue.show_dialogue([narration_line], hold_line)
 		await dialogue.dialogue_finished
 
 	# A replay keeps the prompt and drops the menu — _set_choice_flag discards the pick, and the menu refuses B.
 	if _replay:
+		if dialogue and is_instance_valid(dialogue) and dialogue.has_method("dismiss_held_line"):
+			dialogue.dismiss_held_line()
 		return
 
 	# Build the choice text list alongside the options that own those texts — an option with no text cannot be the answer.
@@ -636,11 +641,15 @@ func _step_choice(step: Dictionary) -> void:
 		choice_texts.append(str(opt.get("text", "")))
 	if choice_texts.is_empty():
 		push_warning("CutsceneDirector._step_choice: no valid option texts after filtering — skipping")
+		if dialogue and is_instance_valid(dialogue) and dialogue.has_method("dismiss_held_line"):
+			dialogue.dismiss_held_line()
 		return
 
 	# Skip path: answer among the options the player WOULD have been shown, never one filtered out.
 	if _skipping:
 		_set_choice_flag(skip_answer(presented))
+		if dialogue and is_instance_valid(dialogue) and dialogue.has_method("dismiss_held_line"):
+			dialogue.dismiss_held_line()
 		return
 
 	# Present the menu and await selection.
@@ -663,6 +672,8 @@ func _step_choice(step: Dictionary) -> void:
 	var result: String = await menu.present(choice_texts)
 	_choice_menu = null
 	layer.queue_free()
+	if dialogue and is_instance_valid(dialogue) and dialogue.has_method("dismiss_held_line"):
+		dialogue.dismiss_held_line()
 
 	# Find the matched option. Empty (cancel) falls back to the first one shown.
 	var matched: Dictionary = presented[0]
