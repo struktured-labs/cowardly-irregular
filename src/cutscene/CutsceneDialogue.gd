@@ -583,6 +583,10 @@ func _play_voice_blip() -> void:
 	_voice_blip_player.play()
 
 
+## The dialogue body at 100% Text Size; Signpost reads at least this large (struktured 2026-11-30).
+const BODY_FONT: int = 16
+
+
 # Tick 222/223: scale a base font size via the shared TextScale util.
 func _scaled_font_size(base: int) -> int:
 	return TextScale.scaled(base)
@@ -631,7 +635,7 @@ func _build_ui() -> void:
 ## At 100% and 80% every slot is the authored number exactly, so the default panel does not move.
 func _box_metrics() -> Dictionary:
 	var speaker_px := _scaled_font_size(18)
-	var body_px := _scaled_font_size(16)
+	var body_px := _scaled_font_size(BODY_FONT)
 	var hint_px := _scaled_font_size(14)
 	var font: Font = UiFont.display()  # the speaker and hint are Labels
 	var body_font: Font = UiFont.body()  # the body is a RichTextLabel, which draws the reading face
@@ -744,7 +748,7 @@ func _create_dialogue_visuals(theme: Dictionary) -> void:
 	_text_label.scroll_active = false
 	_text_label.clip_contents = true
 	# Tick 222: scale.
-	_text_label.add_theme_font_size_override("normal_font_size", _scaled_font_size(16))
+	_text_label.add_theme_font_size_override("normal_font_size", _scaled_font_size(BODY_FONT))
 	_text_label.add_theme_color_override("default_color", theme["text"])
 	_dialogue_box.add_child(_text_label)
 
