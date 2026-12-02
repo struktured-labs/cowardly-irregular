@@ -67,6 +67,12 @@ const PHASE2A := [
 	"res://data/cutscenes/world2_transition.json",
 ]
 
+## Phase 2b: World 2 chapters 7-8, every non-Fighter line; their 6 Fighter lines wait on Harry (sfx 2026-12-02).
+const PHASE2B := [
+	"res://data/cutscenes/world2_chapter7_infrastructure.json",
+	"res://data/cutscenes/world2_chapter8_memos.json",
+]
+
 ## Phase 1b: 11 World 1 event chats (83 hero lines). Fighter Harry approved 2026-11-30.
 const PHASE1B := [
 	"res://data/cutscenes/event_chat_dragon_cave.json",
@@ -270,6 +276,12 @@ func test_phase2a_non_fighter_lines_have_clips() -> void:
 	var r := _non_fighter_gaps(PHASE2A)
 	assert_gt(r[0], 60, "CONTROL: Phase 2a's party lines were read (%d)" % r[0])
 	assert_eq(r[1].size(), 0, "every non-Fighter Phase 2a hero line needs a clip (missing: %s)" % ", ".join(r[1]))
+
+
+func test_phase2b_non_fighter_lines_have_clips() -> void:
+	var r := _non_fighter_gaps(PHASE2B)
+	assert_gt(r[0], 30, "CONTROL: Phase 2b's party lines were read (%d)" % r[0])
+	assert_eq(r[1].size(), 0, "every non-Fighter Phase 2b hero line needs a clip (missing: %s)" % ", ".join(r[1]))
 
 
 func test_fighter_phase1b_lines_have_clips() -> void:
