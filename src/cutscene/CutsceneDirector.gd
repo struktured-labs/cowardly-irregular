@@ -1593,7 +1593,7 @@ func _begin_pop_staging() -> void:
 ## The jobs in the live party, in party order; [] when no GameLoop party is reachable (tests, headless walkers).
 func _pop_party_jobs() -> Array:
 	var out: Array = []
-	var gl = get_tree().root.get_node_or_null("GameLoop") if get_tree() else null
+	var gl = get_tree().root.get_node_or_null("GameLoop") if is_inside_tree() else null
 	if gl and "party" in gl and gl.party is Array:
 		for member in gl.party:
 			if member != null and is_instance_valid(member) and member.has_method("job_id_key"):
