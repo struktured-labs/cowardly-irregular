@@ -8569,6 +8569,13 @@
       "path": "res://assets/sprites/props/dungeon/lever_on.png",
       "tier": "T1",
       "source": "28x28 the same lever thrown: arm leaning right, green knob (position AND colour change); replaces _lever_texture(true). Drawn by tools/gen_dungeon_keys.py ($0, deterministic) to replace the procedural placeholder named here, which stays as the fallback. T1, awaiting artist review."
+    },
+    "save_crystal": {
+      "path": "res://assets/sprites/props/save/save_crystal.png",
+      "tier": "T1",
+      "frames": 6,
+      "fps": 6,
+      "source": "tools/gen_save_point.py (2026-12-01, art sweep item 3): 6 x 32x32, a faceted crystal over a stone seat, a light band down its facets, a 1 px bob and a turning glint. Same frame and centre as SavePoint's painted diamond, so collision, prompt and press are unchanged. Read by SavePoint._load_drawn_crystal; with no entry the painted diamond and its tint pulse stay. T1: artist veto applies."
     }
   },
   "summon_art": {
