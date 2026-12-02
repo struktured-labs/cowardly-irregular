@@ -1,112 +1,111 @@
 extends GutTest
 
-## Every AUTOBATTLE victory drew "AUTO-BATTLE! / N turns automated / EXP xN!" on top of the VICTORY title and the
-## per-character EXP cards — seen in a watched real battle (GameLoop party vs goblin+slime): for the first second the
-## Fighter and Cleric cards sat on the banner and the title ran through it. VICTORY_BANNER_X/Y_SHIFT (7fc9431d8) moved
-## the EXP-boost banners off the victory POSES, onto the spot the 2026-08-18 revamp now hangs its cards. The banners now
-## read VictoryOverlay.occupied_rects() and take the emptied enemy side instead; the one-shot banner does the same, and
-## the two stack when both show.
-## The overlay here REPORTS the layout measured in that real battle (cards, resting title, docked title, loot strip),
-## scaled to this viewport — the placement's input is the rect list, which is what the real overlay now provides.
+## AUTO-BATTLE! sat 13px on the VICTORY title and first EXP card: since .558 the log walls the banner's band to 154px,
+## and even at its 0.55 floor the headline did not fit beside the results. struktured 2026-11-28: "Play before the
+## cards" — the banners play full size first, and the results arrive once they have faded. This drives the real
+## victory finish on the real scene: nothing to overlap, because the results do not exist while a banner is up.
 
+const BattleSceneFixture := preload("res://test/unit/helpers/battle_scene_fixture.gd")
 const SceneScript := preload("res://src/battle/BattleScene.gd")
-const MEASURED_VP := Vector2(1280, 720)
-const MEASURED := [
-	Rect2(383, 216, 274, 100), Rect2(444.65, 50.5, 150.7, 55),
-	Rect2(564, 149, 210, 58), Rect2(519, 230, 210, 58), Rect2(474, 331, 210, 58),
-	Rect2(429, 432, 210, 58), Rect2(384, 533, 210, 58), Rect2(569, 615, 142, 41),
-]
 
 
-class FakeResults:
-	extends Control
-	var rects: Array[Rect2] = []
+class ProbeScene extends "res://src/battle/BattleScene.gd":
+	var results_at: int = -1
+	var banner_up_at_results: bool = false
+	func _show_victory_results() -> void:
+		results_at = Time.get_ticks_msec()
+		banner_up_at_results = _victory_banner_up()
 
-	func occupied_rects() -> Array[Rect2]:
-		return rects.duplicate()
 
-
-func _scene_with_results() -> Array:
-	var scene: Node = SceneScript.new()
-	add_child_autofree(scene)
+func _scene() -> Node:
+	var s: Node = autofree(BattleSceneFixture.build(ProbeScene))
+	add_child(s)
 	await get_tree().process_frame
-	var vp: Vector2 = scene.get_viewport_rect().size
-	var k := Vector2(vp.x / MEASURED_VP.x, vp.y / MEASURED_VP.y)
-	var results := FakeResults.new()
-	results.name = "VictoryResults"
-	for r in MEASURED:
-		results.rects.append(Rect2(r.position * k, r.size * k))
-	scene.add_child(results)
-	return [scene, results.rects, vp]
+	return s
 
 
-## The text a banner label actually draws: its measured width, centred in its box, at its settled (scale 1) place.
-func _text_rects(flash: Node, vp: Vector2) -> Array:
-	var out: Array = []
-	for c in flash.get_children():
-		if c is Label and (c as Label).text != "":
-			var l := c as Label
-			var box := Rect2(vp.x / 2.0 + l.offset_left, vp.y / 2.0 + l.offset_top, l.offset_right - l.offset_left, l.offset_bottom - l.offset_top)
-			var tw := l.get_minimum_size().x
-			out.append({"text": l.text, "rect": Rect2(box.get_center().x - tw / 2.0, box.position.y, tw, box.size.y)})
-	return out
+func _wait_until(cond: Callable, cap_ms: int) -> bool:
+	var t0: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < cap_ms:
+		if cond.call():
+			return true
+		await get_tree().process_frame
+	return bool(cond.call())
 
 
-func _collisions(texts: Array, occupied: Array, vp: Vector2) -> Array:
-	var bad: Array = []
-	for t in texts:
-		var r: Rect2 = t["rect"]
-		if r.position.x < 0.0 or r.end.x > vp.x or r.position.y < 0.0 or r.end.y > vp.y:
-			bad.append("'%s' leaves the screen %s" % [t["text"], r])
-		for o in occupied:
-			if r.intersects(o):
-				bad.append("'%s' %s lands on %s" % [t["text"], r, o])
-	return bad
+func _cap_ms() -> int:
+	return int((SceneScript.VICTORY_BANNER_SEC / maxf(Engine.time_scale, 0.05) + 3.0) * 1000.0)
 
 
-func test_the_autobattle_banner_lands_on_nothing_the_results_occupy() -> void:
-	var s: Array = await _scene_with_results()
-	var scene: Node = s[0]
-	scene._on_autobattle_victory(2.5, 10)
+func test_control_with_no_banner_the_results_open_at_once() -> void:
+	var s: Node = await _scene()
+	s._finish_victory_after_boss_beat()
+	assert_gt(s.results_at, -1, "CONTROL: an ordinary win shows its results in the same call, with no banner to wait on")
+	assert_false(s.is_holding_for_boss_beat(), "CONTROL: and holds nothing")
+
+
+func _results_wait_for(s: Node, flash_name: String) -> void:
 	await get_tree().process_frame
-	await get_tree().process_frame
-	var flash := scene.get_node_or_null("AutobattleFlash")
-	assert_not_null(flash, "CONTROL: the autobattle banner was built")
-	if flash == null:
-		return
-	var texts := _text_rects(flash, s[2])
-	assert_eq(texts.size(), 3, "CONTROL: AUTO-BATTLE!, the turn count and the EXP bonus")
-	assert_eq(_collisions(texts, s[1], s[2]), [], "the autobattle banner sits on the victory results")
+	assert_not_null(s.get_node_or_null(flash_name), "CONTROL: the %s banner was built" % flash_name)
+	s._finish_victory_after_boss_beat()
+	for i in 3:
+		await get_tree().process_frame
+	assert_eq(s.results_at, -1, "the results opened while the %s banner was still up: they land on it" % flash_name)
+	assert_true(s.is_holding_for_boss_beat(), "GameLoop's confirm must hold while the %s banner plays" % flash_name)
+	assert_true(await _wait_until(func() -> bool: return s.results_at > -1, _cap_ms()), "the results never opened after the %s banner" % flash_name)
+	assert_false(s.banner_up_at_results, "the results opened over a live %s banner" % flash_name)
+	assert_false(s.is_holding_for_boss_beat(), "the hold must release once the %s banner is gone" % flash_name)
 
 
-func test_the_one_shot_banner_lands_on_nothing_the_results_occupy() -> void:
-	var s: Array = await _scene_with_results()
-	var scene: Node = s[0]
-	scene._on_one_shot_achieved("S", 0)
+func test_the_results_wait_for_the_autobattle_banner_which_plays_full_size() -> void:
+	var s: Node = await _scene()
+	var log_panel := s.find_child("BattleLogPanel", true, false) as Control
+	assert_true(log_panel != null and log_panel.is_visible_in_tree(), "CONTROL: the real left column walls the band, as in a played battle")
+	s._on_autobattle_victory(2.5, 10)
 	await get_tree().process_frame
-	await get_tree().process_frame
-	var flash := scene.get_node_or_null("OneShotFlash")
-	assert_not_null(flash, "CONTROL: the one-shot banner was built")
-	if flash == null:
-		return
-	assert_eq(_collisions(_text_rects(flash, s[2]), s[1], s[2]), [], "the one-shot banner sits on the victory results")
+	var head: Label = null
+	for c in s.get_node("AutobattleFlash").get_children():
+		if c is Label and (c as Label).text == "AUTO-BATTLE!":
+			head = c
+	assert_not_null(head, "CONTROL: the AUTO-BATTLE! headline was built")
+	if head != null:
+		assert_eq(head.get_theme_font_size("font_size"), TextScale.scaled(42), "AUTO-BATTLE! must play at its full size, not shrunk to fit")
+	await _results_wait_for(s, "AutobattleFlash")
 
 
-func test_both_banners_stack_without_touching() -> void:
-	var s: Array = await _scene_with_results()
-	var scene: Node = s[0]
-	scene._on_one_shot_achieved("S", 0)
+func test_the_results_wait_for_the_one_shot_banner() -> void:
+	var s: Node = await _scene()
+	s._on_one_shot_achieved("S", 0)
+	await _results_wait_for(s, "OneShotFlash")
+
+
+func _frame_listeners() -> int:
+	return get_tree().process_frame.get_connections().size()
+
+
+## .855 gate GONE 1: the wait awaited process_frame in a loop, so a scene freed mid-banner resumed dead. It now waits on the banner's own exit.
+func test_waiting_on_a_banner_puts_nothing_on_the_frame_signal() -> void:
+	var s: Node = await _scene()
+	s._on_one_shot_achieved("S", 0)
 	await get_tree().process_frame
-	scene._on_autobattle_victory(2.5, 10)
+	var before := _frame_listeners()
+	s._finish_victory_after_boss_beat()
+	assert_true(s.is_holding_for_boss_beat(), "CONTROL: the finish is waiting on the banner")
+	assert_eq(_frame_listeners(), before, "a banner wait must not poll the frame signal: a scene freed mid-wait would resume dead")
+
+
+func test_a_scene_freed_mid_banner_never_opens_its_results() -> void:
+	var s: Node = BattleSceneFixture.build(ProbeScene)
+	add_child(s)
 	await get_tree().process_frame
+	s._on_autobattle_victory(2.5, 10)
 	await get_tree().process_frame
-	var a: Array = _text_rects(scene.get_node("OneShotFlash"), s[2])
-	var b: Array = _text_rects(scene.get_node("AutobattleFlash"), s[2])
-	assert_gt(a.size() + b.size(), 4, "CONTROL: both banners were built")
-	var overlap: Array = []
-	for x in a:
-		for y in b:
-			if (x["rect"] as Rect2).intersects(y["rect"]):
-				overlap.append("'%s' on '%s'" % [x["text"], y["text"]])
-	assert_eq(overlap, [], "the one-shot and autobattle banners overlap each other")
-	assert_eq(_collisions(a + b, s[1], s[2]), [], "a stacked banner sits on the victory results")
+	s._finish_victory_after_boss_beat()
+	assert_true(s.is_holding_for_boss_beat(), "CONTROL: the scene is freed while its results still wait on the banner")
+	var id := s.get_instance_id()
+	s.queue_free()
+	await get_tree().process_frame
+	assert_false(is_instance_valid(instance_from_id(id)), "CONTROL: the scene is gone")
+	var before := _frame_listeners()
+	await _wait_until(func() -> bool: return false, 400)
+	assert_eq(_frame_listeners(), before, "a freed scene leaves nothing behind to resume")

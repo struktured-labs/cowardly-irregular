@@ -18,6 +18,8 @@ signal queue_changed(count: int, max_size: int)
 ## threshold opens the rule editor for the combatant instead. Win98Menu has no scene access, so
 ## it emits the combatant and the caller (BattleCommandMenu) opens the editor.
 signal auto_hold_editor_requested(combatant: Variant)
+## A row that is not a queued action (the battle Formation cycle). The menu and any real queue stay.
+signal turnless_row_activated(item_id: String, item_data: Variant)
 
 
 ## Get currently selected item ID (for hold detection)
@@ -228,6 +230,9 @@ var _auto_hold_start_ms: int = 0
 var _auto_hold_row_idx: int = -1
 const AUTO_HOLD_THRESHOLD_MS: int = 500
 var _tooltip_label: Label = null  # Ability tooltip shown below menu
+## The battle ability list's reading view (design 23190, v2 23219): AbilityZoomCard over a dimmed battle; Up/Down still step, Confirm is inert, Back un-zooms.
+var _zoomed: bool = false
+var _zoom_card: AbilityZoomCard = null
 var _panel_fill: ColorRect = null
 
 ## Pixel tile size (scaled 1.5x for readability)
@@ -249,7 +254,7 @@ const COST_COLOR_UNAFFORDABLE := Color(0.92, 0.45, 0.45, 0.95)
 const COST_COLUMN_WIDTH = 46
 ## Row copy is drawn at these sizes (TextScale.scaled). Width used to be measured at a hardcoded 11.
 const ROW_LABEL_FONT := 16
-const COST_LABEL_FONT := 10
+const COST_LABEL_FONT := 14
 var _cost_column_width: int = COST_COLUMN_WIDTH
 ## A row's "badge" (e.g. NEW on a just-picked-up item) is its own span right of the name, measured like the cost.
 var _badge_column_width: int = 0
@@ -540,18 +545,24 @@ func _update_tooltip() -> void:
 	if not _tooltip_label or not is_instance_valid(_tooltip_label):
 		_tooltip_label = Label.new()
 		_tooltip_label.name = "TooltipLabel"
-		_tooltip_label.add_theme_font_size_override("font_size", TextScale.scaled(13))
+		_tooltip_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		_tooltip_label.add_theme_color_override("font_color", style.get("text", Color.WHITE).lightened(0.2))
 		_tooltip_label.z_index = z_index + 2
 		_tooltip_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_tooltip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		# struktured 2026-10-03: the description "is hard to read" -- it floated bare over sky and grass with double-spaced lines.
 		_tooltip_label.add_theme_stylebox_override("normal", _tooltip_backing())
-		_tooltip_label.add_theme_constant_override("line_spacing", FontFallbacks.line_spacing_correction(_tooltip_label.get_theme_font("font"), TextScale.scaled(13)))
+		_tooltip_label.add_theme_constant_override("line_spacing", FontFallbacks.line_spacing_correction(_tooltip_label.get_theme_font("font"), TextScale.scaled(14)))
 		call_deferred("_add_tooltip_to_parent")
 
 	_tooltip_label.text = tooltip_text
 	_tooltip_label.visible = true
+	_place_zoom_chip()
+	if _zoomed:
+		_tooltip_label.visible = false
+		_refresh_zoom_card()
+		return
+	_tooltip_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_tooltip_label.position = Vector2(position.x, position.y + size.y + 4)
 	_tooltip_label.size = Vector2(maxi(int(size.x), 160), 0)  # height fits the wrapped text
 
@@ -569,6 +580,78 @@ func _tooltip_backing() -> StyleBoxFlat:
 	sb.content_margin_top = 4
 	sb.content_margin_bottom = 4
 	return sb
+
+
+## A battle SUBMENU listing abilities (rows ability_menu_<id>). The root carries quick-slot rows with the same ids, and must stay Repeat's.
+func is_ability_list() -> bool:
+	if not battle_mode or parent_menu == null:
+		return false
+	for item in menu_items:
+		if str(item.get("id", "")).begins_with("ability_menu_"):
+			return true
+	return false
+
+
+func is_zoomed() -> bool:
+	return _zoomed
+
+
+## The derived button that zooms, riding the description's top-right corner on the ability list only.
+func _place_zoom_chip() -> void:
+	var chip := _tooltip_label.get_node_or_null("ZoomChip") as Label
+	if not is_ability_list():
+		if chip:
+			chip.queue_free()
+		return
+	if chip == null:
+		chip = Label.new()
+		chip.name = "ZoomChip"
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.add_theme_color_override("font_color", style.get("text", Color.WHITE).darkened(0.15))
+		_tooltip_label.add_child(chip)
+	chip.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	chip.text = "%s: Zoom" % AbilityZoom.hint()
+	chip.anchor_left = 1.0
+	chip.anchor_right = 1.0
+	chip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	chip.offset_right = 0.0
+	chip.offset_top = -float(TextScale.scaled(14)) - 8.0
+
+
+func _toggle_zoom() -> void:
+	var on := not _zoomed
+	if on and str(menu_items[selected_index].get("tooltip", "") if selected_index >= 0 and selected_index < menu_items.size() else "") == "":
+		return
+	_zoomed = on
+	if not on:
+		_free_zoom_card()
+	print("[ZOOM] %s on '%s' row %s" % ["in" if on else "out", menu_title, str(menu_items[selected_index].get("id", "")) if selected_index >= 0 and selected_index < menu_items.size() else "?"])
+	if SoundManager:
+		SoundManager.play_ui("menu_expand" if on else "menu_close")
+	_update_tooltip()
+
+
+## The card for the highlighted ability, as the acting combatant would cast it; built on the first zoom, re-filled on every step.
+func _refresh_zoom_card() -> void:
+	if selected_index < 0 or selected_index >= menu_items.size():
+		return
+	var row: Dictionary = menu_items[selected_index]
+	if _zoom_card == null or not is_instance_valid(_zoom_card):
+		_zoom_card = AbilityZoomCard.new(style)
+		_zoom_card.z_index = z_index + 20
+		(get_parent() if get_parent() else self).add_child(_zoom_card)
+	var bm = get_tree().root.get_node_or_null("BattleManager") if is_inside_tree() else null
+	_zoom_card.show_for(str(row.get("id", "")).trim_prefix("ability_menu_"), str(row.get("tooltip", "")), bm.current_combatant if bm else null)
+
+
+func zoom_card() -> AbilityZoomCard:
+	return _zoom_card if _zoom_card and is_instance_valid(_zoom_card) else null
+
+
+func _free_zoom_card() -> void:
+	if _zoom_card and is_instance_valid(_zoom_card):
+		_zoom_card.queue_free()
+	_zoom_card = null
 
 
 func _add_tooltip_to_parent() -> void:
@@ -684,6 +767,11 @@ func _play_defer_sound() -> void:
 	SoundManager.play_ui("defer")
 
 
+## Back on the first menu of a round had nowhere to go and was silent; it now says "can't do that".
+func _refuse_go_back() -> void:
+	SoundManager.play_ui("menu_error")
+
+
 func _play_cancel_sound() -> void:
 	"""Play sound when canceling"""
 	SoundManager.play_ui("menu_cancel")
@@ -714,7 +802,7 @@ func _on_submenu_timer_timeout() -> void:
 		return
 
 	var item = menu_items[selected_index]
-	if item.has("submenu") and not item.get("disabled", false):
+	if item.has("submenu") and not _row_blocked(item):
 		_do_open_submenu(selected_index, item)
 
 
@@ -877,6 +965,9 @@ func _build_menu() -> void:
 	if is_inside_tree():
 		viewport_height = int(get_viewport_rect().size.y)
 	var room_for_rows = viewport_height - MENU_SCREEN_MARGIN * 2 - chrome_height
+	## A floored chain (battle: the hint bar) caps its rows to the band above the floor, so a long list scrolls there and never overruns it.
+	if screen_floor_y > 0.0:
+		room_for_rows = int(screen_floor_y) - MENU_SCREEN_MARGIN * 2 - chrome_height
 	if bottom_clearance > 0:
 		var anchor_y := maxi(MENU_SCREEN_MARGIN, int(anchor_position.y))
 		var bottom_limit: int = int(viewport_height) - bottom_clearance
@@ -899,7 +990,7 @@ func _build_menu() -> void:
 		_ap_label.position = Vector2(MENU_PADDING + TILE_SIZE, MENU_PADDING)
 		_ap_label.size = Vector2(menu_width - MENU_PADDING * 2 - TILE_SIZE * 2, 18)
 		_ap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		_ap_label.add_theme_font_size_override("font_size", TextScale.scaled(13))
+		_ap_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		_update_ap_label()
 		menu_panel.add_child(_ap_label)
 
@@ -938,7 +1029,8 @@ func _build_menu() -> void:
 
 	# Ensure menu stays on screen
 	await get_tree().process_frame
-	if not is_instance_valid(self):
+	# Removed with its battle during that frame: valid, but no viewport to clamp to and no tree for the submenu timer.
+	if not is_instance_valid(self) or not is_inside_tree():
 		return
 	_clamp_to_screen()
 
@@ -952,12 +1044,15 @@ func _build_menu() -> void:
 
 	# Allow input after a short delay to prevent stray key presses
 	# Use ignore_time_scale=true to keep consistent regardless of battle speed
+	if not is_inside_tree():
+		return
 	await get_tree().create_timer(0.08, true, false, true).timeout  # Reduced from 0.15 for faster response
-	if not is_instance_valid(self):
+	# Out of the tree is as gone as freed: a battle torn down mid-build left this calling get_tree() on nothing.
+	if not is_instance_valid(self) or not is_inside_tree():
 		return
 	_can_accept_input = true
 	await get_tree().create_timer(0.05, true, false, true).timeout  # Reduced from 0.1 for faster response
-	if not is_instance_valid(self):
+	if not is_instance_valid(self) or not is_inside_tree():
 		return
 	_can_close_on_click = true
 
@@ -1174,6 +1269,7 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 	button.position = Vector2(0, 0)
 	button.size = Vector2(content_width, row_h)
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
+	button.focus_mode = Control.FOCUS_NONE  # a click must not take focus from the menu itself (MenuMouseHelper's rule)
 	button.pressed.connect(_on_item_pressed.bind(index))
 	button.mouse_entered.connect(_on_item_hover.bind(index))
 	row.add_child(button)
@@ -1244,12 +1340,17 @@ func _on_item_pressed(index: int) -> void:
 
 	var item = menu_items[index]
 
-	if _row_unavailable(item):
+	if index != selected_index:
+		_reset_force()
+	selected_index = index
+	if _row_unavailable(item) and not _press_toward_force(item):
 		_reject_selection(item)
 		return
 
 	if item.has("submenu"):
-		# Already showing submenu from hover
+		# Already showing submenu from hover; a just-forced row opens it now.
+		if not submenu:
+			_do_open_submenu(index, item)
 		return
 
 	# Update selection and submit (handles queued actions)
@@ -1291,7 +1392,7 @@ func _auto_expand_submenu() -> void:
 		return
 
 	var item = menu_items[selected_index]
-	if item.has("submenu") and not item.get("disabled", false):
+	if item.has("submenu") and not _row_blocked(item):
 		# Start delay timer before expanding
 		if _submenu_timer:
 			_submenu_timer.wait_time = SUBMENU_DELAY
@@ -1407,6 +1508,7 @@ func _open_submenu(parent_index: int, item: Dictionary) -> void:
 	submenu.expand_up = expand_up
 	submenu.z_index = z_index + 1
 	submenu._width_cap = _submenu_width_cap()
+	submenu.screen_floor_y = screen_floor_y
 
 	# Start with offset and transparent for animation
 	submenu.modulate.a = 0.0
@@ -1449,12 +1551,20 @@ func _get_character_class_from_style() -> String:
 	return "fighter"
 
 
+## The lowest y this menu chain may reach; 0 = the screen's own bottom edge. A battle sets it to the hint bar's top (struktured's
+## 200% frame: the command menu's last row was drawn on the hint bar). Submenus inherit it.
+var screen_floor_y: float = 0.0
+
+
 func _clamp_to_screen() -> void:
 	"""Keep menu on screen"""
 	var viewport_size = get_viewport_rect().size
 	if position.x + size.x > viewport_size.x:
 		position.x = viewport_size.x - size.x - 10
-	if position.y + size.y > viewport_size.y:
+	if screen_floor_y > 0.0:
+		if position.y + size.y > screen_floor_y:
+			position.y = screen_floor_y - size.y
+	elif position.y + size.y > viewport_size.y:
 		position.y = viewport_size.y - size.y - 10
 	if position.x < 0:
 		position.x = 10
@@ -1531,6 +1641,8 @@ func _cleanup_target_highlight() -> void:
 
 func _cleanup_tooltip() -> void:
 	"""Remove tooltip label from scene"""
+	_zoomed = false  # every caller is a teardown; a latched zoom would rebuild the card on the next refresh
+	_free_zoom_card()
 	if _tooltip_label and is_instance_valid(_tooltip_label):
 		_tooltip_label.queue_free()
 		_tooltip_label = null
@@ -1560,6 +1672,28 @@ func _set_chain_dim(dimmed: bool) -> void:
 func _is_autobattle_row(item: Dictionary) -> bool:
 	var data = item.get("data", null)
 	return data is Dictionary and str((data as Dictionary).get("action", "")) == "autobattle"
+
+
+## Rows that hand the turn to the script (Auto: this turn, Trust: every turn). Never a queue slot (struktured 2026-11-12).
+const HANDS_TURN_ACTIONS := ["autobattle", "trust_toggle"]
+## The `data.action` words a personal queue may hold. A NEW word is in neither list, so it cannot be queued until it is classified.
+const QUEUEABLE_ACTIONS := ["attack", "address"]
+const HANDS_TURN_REASON := "Clear the queue first: the script picks the whole turn"
+
+
+## What a command row IS to the queue: submenu / turnless / commits_alone / hands_turn / action / unclassified.
+static func row_kind(item: Dictionary) -> String:
+	if item.has("submenu"):
+		return "submenu"
+	if bool(item.get("turnless", false)):
+		return "turnless"
+	if bool(item.get("commits_alone", false)):
+		return "commits_alone"
+	var data = item.get("data", null)
+	var word := str((data as Dictionary).get("action", "")) if data is Dictionary else ""
+	if word in HANDS_TURN_ACTIONS:
+		return "hands_turn"
+	return "action" if (word == "" or word in QUEUEABLE_ACTIONS) else "unclassified"
 
 
 ## Confirm PRESSED on Auto: do not act yet. _process (below) decides tap vs hold on RELEASE or
@@ -1645,8 +1779,18 @@ func _handle_advance_input() -> void:
 
 	var current_item = menu_items[selected_index] if selected_index >= 0 and selected_index < menu_items.size() else {}
 
-	# Auto can't advance — pressing Advance on it just runs auto, same as Confirm.
-	if _is_autobattle_row(current_item):
+	# Formation cycle costs no turn. Advance used to enqueue it, and the commit then dropped it or deferred the turn.
+	if bool(current_item.get("turnless", false)):
+		_activate_turnless(current_item)
+		return
+
+	# A party move (formation special, all-out, and the rest) is not one slot of a personal queue.
+	if bool(current_item.get("commits_alone", false)):
+		_advance_solo_commit(current_item)
+		return
+
+	# Auto and Trust can't advance — pressing Advance on one does what Confirm does.
+	if row_kind(current_item) == "hands_turn":
 		if _row_unavailable(current_item):
 			_reject_selection(current_item)
 		else:
@@ -1719,6 +1863,38 @@ func _confirm_turn_with_queue() -> void:
 		root._close_entire_tree()
 
 
+func _activate_turnless(item: Dictionary) -> void:
+	_play_select_sound()
+	_get_root_menu().turnless_row_activated.emit(str(item.get("id", "")), item.get("data", null))
+
+
+## Empty personal queue: launch the party move the way Confirm does. A queue already held stays put.
+func _advance_solo_commit(item: Dictionary) -> void:
+	var root = _get_root_menu()
+	if _row_unavailable(item):
+		_reject_selection(item)
+		return
+	if root._queued_actions.size() > 0:
+		_reject_selection({"reject_reason": "That move uses the whole party — clear this queue first"})
+		return
+	_play_select_sound()
+	root.item_selected.emit(str(item.get("id", "")), item.get("data", null))
+	root.force_close()
+
+
+func rename_item(item_id: String, label: String) -> void:
+	for i in range(menu_items.size()):
+		if str(menu_items[i].get("id", "")) != item_id:
+			continue
+		menu_items[i]["label"] = label
+		var container := find_child("Items", true, false)
+		if container and i < container.get_child_count():
+			var text_label := container.get_child(i).get_node_or_null("LabelClip/Label")
+			if text_label:
+				text_label.text = label
+		return
+
+
 func _queue_current_action(item: Dictionary) -> void:
 	"""Add action to queue (Advance mode) - menu stays FULLY open for more actions"""
 	# Always queue to root menu
@@ -1728,16 +1904,24 @@ func _queue_current_action(item: Dictionary) -> void:
 		# Queue full - play error sound or ignore
 		return
 
+	# Fail closed: only an action is a queue slot. A row that hands the turn over, or one nobody classified, never is.
+	if row_kind(item) != "action":
+		_reject_selection(item)
+		return
+
 	## Advance used to queue a cast the turn could not pay for; it then failed at execution and the AP was lost.
-	var shortfall: String = root._queue_shortfall(item.get("data", null))
+	var data = item.get("data", null)
+	var forced: bool = data is Dictionary and bool(data.get("forced", false))
+	## A FORCED cast is exempt from the MP walk ONLY (_queue_shortfall); the queue cap above and item counts stay hard.
+	var shortfall: String = root._queue_shortfall(data)
 	if shortfall != "":
 		_reject_selection({"reject_reason": shortfall})
 		return
 
 	var action = {
 		"id": item.get("id", ""),
-		"data": item.get("data", null),
-		"label": item.get("label", "")
+		"data": data,
+		"label": str(item.get("label", "")) + (" !" if forced else "")
 	}
 	root._queued_actions.append(action)
 	_play_advance_sound(root._queued_actions.size())
@@ -1806,16 +1990,18 @@ func _cancel_all_queued() -> void:
 ## row's `disabled` flag live — `_row_unavailable`/`_step_selection`/`_opening_index` all read it
 ## straight off menu_items, so this is the one place that needs to touch it.
 func _sync_auto_row_disabled() -> void:
-	var auto_idx := -1
-	for i in range(menu_items.size()):
-		if _is_autobattle_row(menu_items[i]):
-			auto_idx = i
-			break
-	if auto_idx < 0:
-		return
 	var disabled: bool = _queued_actions.size() > 0
-	menu_items[auto_idx]["disabled"] = disabled
-	if disabled and selected_index == auto_idx:
+	var found := false
+	var on_one := false
+	for i in range(menu_items.size()):
+		if row_kind(menu_items[i]) != "hands_turn":
+			continue
+		found = true
+		menu_items[i]["disabled"] = disabled
+		on_one = on_one or selected_index == i
+	if not found:
+		return
+	if disabled and on_one:
 		_step_selection(1)
 	_update_selection()
 
@@ -1837,6 +2023,11 @@ func _emit_queue_changed() -> void:
 func _advance_commits_at_limit() -> bool:
 	return GameState != null and "advance_commits_at_limit" in GameState \
 			and bool(GameState.advance_commits_at_limit)
+
+
+## Off unless the player opted in. A missing GameState is off, same as a missing settings key.
+func _left_right_confirm_enabled() -> bool:
+	return GameState != null and "left_right_confirm" in GameState and bool(GameState.left_right_confirm)
 
 
 ## A full queue always holds at least one action — the > 0 clause stops a zero max from reading as full
@@ -1905,12 +2096,24 @@ func _submit_actions() -> void:
 		_reject_selection(current_item)
 		return
 
-	if current_item.has("submenu"):
-		# Can't submit a submenu item directly
+	if bool(current_item.get("turnless", false)):
+		_activate_turnless(current_item)
 		return
 
 	# Get root menu for queued actions
 	var root = _get_root_menu()
+
+	if row_kind(current_item) == "hands_turn" and root._queued_actions.size() > 0:
+		_reject_selection({"reject_reason": HANDS_TURN_REASON})
+		return
+
+	if bool(current_item.get("commits_alone", false)) and root._queued_actions.size() > 0:
+		_reject_selection({"reject_reason": "That move uses the whole party — clear this queue first"})
+		return
+
+	if current_item.has("submenu"):
+		# Can't submit a submenu item directly
+		return
 
 	# Build final action list from root's queue
 	var all_actions = root._queued_actions.duplicate()
@@ -1981,7 +2184,9 @@ func _queue_shortfall(data) -> String:
 		var cost = _queue_cost_fn.call(d)
 		if not (cost is Dictionary):
 			continue
-		if has_mp and cost.has("mp"):
+		## The player FORCED this cast past MP (struktured: forcing overrides the MP check, never an Advance limit).
+		var forced_past_mp: bool = d is Dictionary and bool(d.get("forced", false))
+		if has_mp and cost.has("mp") and not forced_past_mp:
 			mp -= int(cost["mp"])
 			if mp < 0:
 				return "Not enough MP for the queue (%d short)" % -mp
@@ -1993,6 +2198,9 @@ func _queue_shortfall(data) -> String:
 			spent[k] = int(spent.get(k, 0)) + int(cost[k])
 	for k in spent:
 		if _queue_budget.has(k) and spent[k] > int(_queue_budget[k]):
+			## AP is never exempt, forced or not (struktured: "they can't advance more than they are allowed to").
+			if k == "ap":
+				return "Not enough AP for the queue (%d more than the floor allows)" % (spent[k] - int(_queue_budget[k]))
 			return "Only %d of that item to queue" % int(_queue_budget[k])
 	return ""
 
@@ -2139,23 +2347,81 @@ var _hint_showing_reason: bool = false
 ## (cowir-sfx, 21 existing call sites, falls back to menu_cancel if the asset ever fails).
 ## disabled rows are skipped by the cursor. reject_reason rows stay landable: the player can move onto a full-HP ally and hear why confirm did nothing.
 func _row_unavailable(item: Dictionary) -> bool:
-	return bool(item.get("disabled", false)) or str(item.get("reject_reason", "")) != ""
+	return _row_blocked(item) or str(item.get("reject_reason", "")) != ""
+
+
+## A row the player cannot open or confirm yet: disabled, or MP-short and not yet forced (three presses).
+func _row_blocked(item: Dictionary) -> bool:
+	return bool(item.get("disabled", false)) or (bool(item.get("mp_short", false)) and not bool(item.get("force_armed", false)))
+
+
+## FORCE an MP-short row (struktured 2026-11-07: "hit the button 3+ times to say 'screw you computer, I'm doing it
+## anyhow'"). Confirm presses on the SAME row within FORCE_WINDOW_MS of each other count; moving the cursor resets.
+## The third arms the row: its target rows carry `forced`, and it proceeds like any other row. Execution re-checks MP.
+const FORCE_PRESSES := 3
+const FORCE_WINDOW_MS := 1500
+var _force_index := -1
+var _force_count := 0
+var _force_last_ms := 0
+
+
+## Counts a press on an MP-short row; true when THIS press arms it.
+func _press_toward_force(item: Dictionary) -> bool:
+	if not bool(item.get("mp_short", false)) or bool(item.get("force_armed", false)):
+		return false
+	var now := Time.get_ticks_msec()
+	if _force_index != selected_index or now - _force_last_ms > FORCE_WINDOW_MS:
+		_force_count = 0
+	_force_index = selected_index
+	_force_last_ms = now
+	_force_count += 1
+	if _force_count < FORCE_PRESSES:
+		return false
+	_force_count = 0
+	item["force_armed"] = true
+	_mark_forced(item)
+	SoundManager.play_ui("menu_force_queue")
+	return true
+
+
+func _mark_forced(item: Dictionary) -> void:
+	if item.get("data", null) is Dictionary:
+		item["data"]["forced"] = true
+	for sub in item.get("submenu", []):
+		if sub is Dictionary and sub.get("data", null) is Dictionary:
+			sub["data"]["forced"] = true
+
+
+func _reset_force() -> void:
+	_force_index = -1
+	_force_count = 0
 
 
 func _reject_selection(item: Dictionary) -> void:
 	SoundManager.play_ui("menu_error")
-	var reason := "Can't use that right now"
-	var custom := str(item.get("reject_reason", ""))
-	if custom != "":
-		reason = custom
-	elif item.has("cost") and not bool(item.get("cost_affordable", true)):
-		reason = "Not enough MP (%d needed)" % int(item.get("cost", 0))
-	elif item.has("ap_cost"):
-		reason = "Not enough AP"
+	var reason := _reject_text(item)
 	var label := _find_hint_label()
 	if label:
 		label.text = reason
 		_hint_showing_reason = true
+
+
+## What a refused confirm says, so the hint and a test read the same words.
+func _reject_text(item: Dictionary) -> String:
+	var reason := "Can't use that right now"
+	var custom := str(item.get("reject_reason", ""))
+	if custom != "":
+		reason = custom
+	elif row_kind(item) == "hands_turn" and bool(item.get("disabled", false)):
+		reason = HANDS_TURN_REASON
+	elif bool(item.get("mp_short", false)):
+		var left: int = FORCE_PRESSES - _force_count
+		reason = "Not enough MP (%d needed): press %s more to force" % [int(item.get("cost", 0)), "once" if left == 1 else ("twice" if left == 2 else "%d times" % left)]
+	elif item.has("cost") and not bool(item.get("cost_affordable", true)):
+		reason = "Not enough MP (%d needed)" % int(item.get("cost", 0))
+	elif item.has("ap_cost"):
+		reason = "Not enough AP"
+	return reason
 
 
 ## Restore the hint bar as soon as the player moves — no timer, so it cannot drift with
@@ -2285,6 +2551,7 @@ func _step_selection(delta: int) -> void:
 ## One navigation step plus its feedback. Extracted so a HELD direction repeats through
 ## the exact same path a keypress takes — a second implementation would drift.
 func _nav_step(dir: int) -> void:
+	_reset_force()
 	_step_selection(dir)
 	_play_move_sound()
 	_update_selection()
@@ -2366,6 +2633,20 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("battle_toggle_auto"):
 		return
 
+	# The ability list's reading view: the zoom toggles, and while zoomed Confirm is inert and Back un-zooms (design 23190).
+	if is_ability_list():
+		if AbilityZoom.pressed(event):
+			_toggle_zoom()
+			get_viewport().set_input_as_handled()
+			return
+		if _zoomed and (event.is_action_pressed("ui_accept") or event.is_action_pressed("battle_advance")) and not event.is_echo():
+			get_viewport().set_input_as_handled()
+			return
+		if _zoomed and event.is_action_pressed("ui_cancel") and not event.is_echo():
+			_toggle_zoom()
+			get_viewport().set_input_as_handled()
+			return
+
 	# Handle input actions (gamepad + keyboard unified) - only in battle mode
 	if battle_mode:
 		if event.is_action_pressed("battle_advance") and not event.is_echo():
@@ -2433,7 +2714,7 @@ func _input(event: InputEvent) -> void:
 		var current_item = menu_items[selected_index] if selected_index >= 0 and selected_index < menu_items.size() else {}
 		if _queue_is_full():
 			_commit_queue_exactly()
-		elif _row_unavailable(current_item) and not current_item.has("submenu"):
+		elif _row_unavailable(current_item) and (not current_item.has("submenu") or _row_blocked(current_item)) and not _press_toward_force(current_item):
 			_reject_selection(current_item)
 		elif current_item.has("submenu"):
 			_play_expand_sound()
@@ -2472,75 +2753,69 @@ func _input(event: InputEvent) -> void:
 			# Non-battle root menu (shops, etc) - close on cancel
 			_play_cancel_sound()
 			force_close()
-		# In battle mode at root with no queue and can't go back: B is a no-op
+		elif is_root_menu:
+			_refuse_go_back()
 		get_viewport().set_input_as_handled()
 
-	# D-pad LEFT = confirm/accept (for left-expanding menus), back (for right-expanding)
-	elif nav == "ui_left":
-		if expand_left:
-			var current_item = menu_items[selected_index] if selected_index >= 0 and selected_index < menu_items.size() else {}
-			if _queue_is_full():
-				_commit_queue_exactly()
-			elif _row_unavailable(current_item) and not current_item.has("submenu"):
-				_reject_selection(current_item)
-			elif current_item.has("submenu"):
-				# Item has submenu - expand it
-				_play_expand_sound()
-				if not submenu:
-					_do_open_submenu(selected_index, current_item)
-			elif _is_autobattle_row(current_item):
-				_begin_auto_hold(selected_index)
-			else:
-				# No submenu - submit all queued + current
-				_play_select_sound()
-				_submit_actions()
-		else:
-			if parent_menu:
+	# Left confirms and Right goes back on a left-expanding menu, swapped if it expands right. Off unless opted in; the press is still consumed.
+	elif nav == "ui_left" or nav == "ui_right":
+		if _left_right_confirm_enabled() and nav == "ui_left":
+			if expand_left:
+				var current_item = menu_items[selected_index] if selected_index >= 0 and selected_index < menu_items.size() else {}
+				if _queue_is_full():
+					_commit_queue_exactly()
+				elif _row_unavailable(current_item) and not current_item.has("submenu"):
+					_reject_selection(current_item)
+				elif current_item.has("submenu"):
+					_play_expand_sound()
+					if not submenu:
+						_do_open_submenu(selected_index, current_item)
+				elif _is_autobattle_row(current_item):
+					_begin_auto_hold(selected_index)
+				else:
+					_play_select_sound()
+					_submit_actions()
+			elif parent_menu:
 				_play_move_sound()
 				_cleanup_target_highlight()
 				parent_menu.submenu = null
 				queue_free()
-		get_viewport().set_input_as_handled()
-
-	# D-pad RIGHT = back/cancel (for left-expanding menus), confirm (for right-expanding)
-	elif nav == "ui_right":
-		if expand_left:
-			# RIGHT = back for left-expanding menus
-			if parent_menu:
-				_play_move_sound()
-				_cleanup_target_highlight()
-				parent_menu.submenu = null
-				queue_free()
-			elif is_root_menu:
-				# At root - same as cancel
-				var root = _get_root_menu()
-				if root._queued_actions.size() > 0:
-					_undo_last_action()
-					if submenu and is_instance_valid(submenu):
-						submenu.queue_free()
-						submenu = null
-				elif _can_go_back:
-					_play_cancel_sound()
-					go_back_requested.emit()
-					force_close()
-				elif not battle_mode:
-					# Non-battle root menu - close on back
-					_play_cancel_sound()
-					force_close()
-		else:
-			# RIGHT = confirm for right-expanding menus
-			var current_item = menu_items[selected_index] if selected_index >= 0 and selected_index < menu_items.size() else {}
-			if _queue_is_full():
-				_commit_queue_exactly()
-			elif _row_unavailable(current_item) and not current_item.has("submenu"):
-				_reject_selection(current_item)
-			elif current_item.has("submenu"):
-				_play_expand_sound()
-				if not submenu:
-					_do_open_submenu(selected_index, current_item)
+		elif _left_right_confirm_enabled() and nav == "ui_right":
+			if expand_left:
+				if parent_menu:
+					_play_move_sound()
+					_cleanup_target_highlight()
+					parent_menu.submenu = null
+					queue_free()
+				elif is_root_menu:
+					var root = _get_root_menu()
+					if root._queued_actions.size() > 0:
+						_undo_last_action()
+						if submenu and is_instance_valid(submenu):
+							submenu.queue_free()
+							submenu = null
+					elif _can_go_back:
+						_play_cancel_sound()
+						go_back_requested.emit()
+						force_close()
+					elif not battle_mode:
+						_play_cancel_sound()
+						force_close()
+					else:
+						_refuse_go_back()
 			else:
-				_play_select_sound()
-				_submit_actions()
+				var current_item = menu_items[selected_index] if selected_index >= 0 and selected_index < menu_items.size() else {}
+				if _queue_is_full():
+					_commit_queue_exactly()
+				elif _row_unavailable(current_item) and not current_item.has("submenu"):
+					_reject_selection(current_item)
+				elif current_item.has("submenu"):
+					_play_expand_sound()
+					if not submenu:
+						_do_open_submenu(selected_index, current_item)
+				else:
+					_play_select_sound()
+					_submit_actions()
 		get_viewport().set_input_as_handled()
 
 	# Root menus don't close on click outside

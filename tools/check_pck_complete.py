@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+""":"
+echo "$0 is a Python script: run it with python3, not bash" >&2; exit 2
+":"""
 """Prove the web pck contains everything the export OWES, by derivation not by size.
 
 WHY THIS EXISTS
@@ -138,6 +141,28 @@ def _is_excluded(rel, pats):
     return any(fnmatch.fnmatch(rel, p) or rel.startswith(p.rstrip('*')) for p in pats)
 
 
+def _desktop_only(stage, preset):
+    """Music masters the manifest marks `desktop_only`: the Web pck must NOT carry them.
+
+    make_web_stage.sh writes these into the staged Web exclude_filter, but this gate also runs
+    against the repo root (deploy_web.sh), whose cfg never lists them. So the manifest is the
+    one source both read; only the Web preset honours it, and desktop still owes every master.
+    """
+    if preset != "Web":
+        return set()
+    p = os.path.join(stage, "data", "music_manifest.json")
+    if not os.path.isfile(p):
+        return set()
+    import json
+    m = json.load(open(p, encoding="utf-8"))
+    m = m.get("tracks", m) if isinstance(m, dict) else {}
+    out = set()
+    for entry in m.values():
+        if isinstance(entry, dict) and entry.get("desktop_only") is True and entry.get("file"):
+            out.add(str(entry["file"]).replace("res://", ""))
+    return out
+
+
 def _walk(stage):
     """os.walk over what godot itself scans: never .git or .godot, and never a directory that
     holds a .gdignore — godot skips it and everything under it, so it owes nothing.
@@ -164,7 +189,8 @@ def evaluate(stage, logpath, preset="Web"):
         raise Unevaluable("[pck] BLOCKED: the export log lists no stored files at all. That is a "
                          "broken log or a failed export, not a complete build.")
 
-    owed, missing = 0, []
+    owed, missing, leaked = 0, [], []
+    desktop_only = _desktop_only(stage, preset)
 
     # 1. imported assets — godot's own per-source declaration
     for root, files in _walk(stage):
@@ -180,6 +206,10 @@ def evaluate(stage, logpath, preset="Web"):
                 for dest in DEST_RE.findall(block):
                     if dest.startswith('.godot/imported/'):
                         dests.add(dest)
+            if rel[:-7] in desktop_only:
+                # Not owed on web — and if it shipped anyway, the exclusion did not take.
+                leaked += [f"{d}   (desktop_only {rel[:-7]})" for d in sorted(dests) if d in stored]
+                continue
             for dest in sorted(dests):
                 owed += 1
                 if dest not in stored:
@@ -207,6 +237,14 @@ def evaluate(stage, logpath, preset="Web"):
     for ext, (d, p) in counts.items():
         print(f"[pck]   {ext} -> {'.gdc' if ext == '.gd' else '.scn'}: {d} on disk, {p} packed")
     print(f"[pck]   stored entries in the pck: {len(stored)}")
+    if desktop_only:
+        print(f"[pck]   desktop_only music not owed on web: {len(desktop_only)}")
+    if leaked:
+        print(f"[pck] BLOCKED: {len(leaked)} desktop_only track(s) are IN the web pck — the "
+              f"exclusion did not take, and the web budget assumed they were absent.", file=sys.stderr)
+        for m in leaked[:20]:
+            print(f"        {m}", file=sys.stderr)
+        return 4
 
     if missing:
         print(f"[pck] BLOCKED: {len(missing)} thing(s) the export OWED are not in the pck.",
@@ -348,6 +386,43 @@ def selftest():
             lambda: evaluate(stage, write_log(COMPLETE)))
         import shutil as _sh
         _sh.rmtree(os.path.join(stage, "store"))
+
+        # desktop_only music (data/music_manifest.json): not owed on Web, owed on desktop, and
+        # a BLOCK if it shipped on Web anyway. Owed counts again, for the reason given above.
+        os.makedirs(os.path.join(stage, "assets/audio/music"))
+        os.makedirs(os.path.join(stage, "data"))
+        open(os.path.join(stage, "assets/audio/music/boss_x.ogg.import"), "w").write(
+            '[remap]\ndest_files=["res://.godot/imported/boss_x.ogg-ddd.oggvorbisstr"]\n')
+        _man = os.path.join(stage, "data/music_manifest.json")
+        _flag = lambda on: open(_man, "w").write(
+            '{"boss_x": {"file": "res://assets/audio/music/boss_x.ogg"%s}}' % (', "desktop_only": true' if on else ""))
+        BOSS = ".godot/imported/boss_x.ogg-ddd.oggvorbisstr"
+        _flag(True)
+        got_do = _owed(write_log(COMPLETE))
+        if got_do == 2:
+            passed += 1
+            print(f"  ok    {'desktop_only: not owed on Web (2 owed)':52} owed {got_do}")
+        else:
+            failed += 1
+            print(f"  FAIL  {'desktop_only: not owed on Web (2 owed)':52} owed {got_do} (wanted 2)")
+        arm("desktop_only: absent from the Web pck passes", 0,
+            lambda: evaluate(stage, write_log(COMPLETE)))
+        arm("desktop_only: SHIPPED on Web anyway BLOCKS", 4,
+            lambda: evaluate(stage, write_log(COMPLETE + [BOSS])))
+        _cfg = os.path.join(stage, "export_presets.cfg"); _web_cfg = open(_cfg).read()
+        open(_cfg, "w").write(_web_cfg + '[preset.1]\nname="Linux"\nexclude_filter="tools/*, assets/sprites/skip_*.png"\n')
+        arm("desktop_only: desktop still owes it", 4,
+            lambda: evaluate(stage, write_log(COMPLETE), "Linux"))
+        arm("CONTROL: desktop with it shipped passes", 0,
+            lambda: evaluate(stage, write_log(COMPLETE + [BOSS]), "Linux"))
+        open(_cfg, "w").write(_web_cfg)
+        _flag(False)
+        arm("CONTROL: flag removed, absent BLOCKS (owed again)", 4,
+            lambda: evaluate(stage, write_log(COMPLETE)))
+        arm("CONTROL: flag removed, shipped passes", 0,
+            lambda: evaluate(stage, write_log(COMPLETE + [BOSS])))
+        _sh.rmtree(os.path.join(stage, "assets/audio"))
+        _sh.rmtree(os.path.join(stage, "data"))
 
         arm("empty export log", 2, lambda: evaluate(stage, write_log([])))
         arm("export log missing", 2, lambda: evaluate(stage, os.path.join(d, "nope.log")))

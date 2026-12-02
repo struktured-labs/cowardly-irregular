@@ -47,6 +47,7 @@ func _ready() -> void:
 	_setup_player()
 	_setup_camera()
 	_setup_controller()
+	InteriorWalls.build(self, _get_layout(), _get_solid_glyphs())
 	var music_track := _get_music_track()
 	if music_track != "" and SoundManager:
 		SoundManager.play_area_music(music_track, 0.0, _get_music_home_area())
@@ -108,6 +109,11 @@ func _get_layout() -> Array:
 				s += "."
 		rows.append(s)
 	return rows
+
+
+## Virtual: layout glyphs that are furniture the player cannot walk through (its 'W' cells always are). Default: none.
+func _get_solid_glyphs() -> String:
+	return ""
 
 
 ## Virtual: subclass populates spawn_points (entrance + any internal
@@ -239,15 +245,33 @@ func _setup_camera() -> void:
 	camera.zoom = Vector2(2.5, 2.5)
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 8.0
-	camera.limit_left = 0
-	camera.limit_top = 0
-	camera.limit_right = _get_map_width() * TILE_SIZE
-	camera.limit_bottom = _get_map_height() * TILE_SIZE
+	## A room smaller than the screen sits centred, walled on every side, instead of pinned left with the void beside it.
+	var room := Vector2(_get_map_width() * TILE_SIZE, _get_map_height() * TILE_SIZE)
+	var spill: Vector2i = BaseVillage.camera_spill(room, camera.zoom)
+	_wall_past_the_room(spill)
+	camera.limit_left = -spill.x
+	camera.limit_top = -spill.y
+	camera.limit_right = int(room.x) + spill.x
+	camera.limit_bottom = int(room.y) + spill.y
 	if player:
 		player.add_child(camera)
 	else:
 		add_child(camera)
 		camera.position = Vector2(_get_map_width() * TILE_SIZE / 2, _get_map_height() * TILE_SIZE / 2)
+
+
+## Lays the room's own wall tile over the spill, so what the camera shows past the room is masonry and not the void.
+func _wall_past_the_room(spill: Vector2i) -> void:
+	if tilemap == null or spill == Vector2i.ZERO:
+		return
+	var w := _get_map_width()
+	var h := _get_map_height()
+	var pad := Vector2i(ceili(float(spill.x) / TILE_SIZE), ceili(float(spill.y) / TILE_SIZE))
+	for y in range(-pad.y, h + pad.y):
+		for x in range(-pad.x, w + pad.x):
+			if x >= 0 and x < w and y >= 0 and y < h:
+				continue
+			tilemap.set_cell(Vector2i(x, y), 1, InteriorArt.cell_in(tilemap, 1, Vector2i(x, y)))
 
 
 ## Standard controller setup. set_area_config marks the interior as
@@ -345,6 +369,7 @@ func _maybe_apply_night_modulation() -> void:
 ## TavernInterior) all share the same code path (struktured msg 2764).
 func _validate_placements() -> void:
 	InteriorPlacementSweep.sweep(self, npcs, decorations, _get_layout(), _get_area_id())
+	InteriorStroll.assign.call_deferred(self, npcs, decorations, _get_layout())
 
 
 ## ---- Authored examines (data/examine_texts.json) ----
@@ -374,6 +399,8 @@ const _EXAMINE_OFFSETS := {
 	## blacksmith_interior
 	"blacksmith_order_board": Vector2i(-4, -2),
 	"blacksmith_quench_barrel": Vector2i(4, -2),
+	## brasston_redundancy_archive: the index stands at the drawer wall, right of the door, clear of Shelf 7 and the shelves.
+	"brasston_redundancy_index": Vector2i(5, -3),
 	## harmonia_chapel
 	"harmonia_chapel_ledger": Vector2i(3, -1),
 	"harmonia_chapel_requests": Vector2i(-3, -2),

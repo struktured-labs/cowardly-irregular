@@ -326,6 +326,7 @@ const NUMERIC_CONDITIONS := [
 	"party_hp_avg", "party_mp_avg", "party_hp_min", "alive_count", "battles_done",
 	"corruption", "efficiency", "member_hp", "member_mp", "win_streak", "time_elapsed",
 	"inventory_items", "reached_level",
+	"fallen_count",
 ]
 
 ## Conditions that take no value at all — asking for one would reject correct rules.
@@ -797,6 +798,7 @@ var autogrind_profiles: Dictionary = {}
 
 ## Max profiles (GBA-style limit)
 const MAX_AUTOGRIND_PROFILES: int = 8
+const PROFILE_NAME_MAX := 20  # the grind rename keyboard's cap (autobattle's is 16; main 27563 kept both)
 
 ## Max rules per profile
 const MAX_AUTOGRIND_RULES: int = 12
@@ -813,6 +815,7 @@ const PARTY_CONDITION_TYPES = {
 	"party_mp_avg": "Party MP Avg",
 	"party_hp_min": "Lowest HP %",
 	"alive_count": "Alive Count",
+	"fallen_count": "Fallen",
 	"battles_done": "Battles Done",
 	"corruption": "Corruption",
 	"efficiency": "Efficiency",
@@ -845,6 +848,7 @@ const CONDITION_DEFAULTS := {
 	"party_hp_min": {"op": "<", "value": 20},
 	"party_mp_avg": {"op": "<", "value": 20},
 	"alive_count": {"op": "<=", "value": 2},
+	"fallen_count": {"op": ">=", "value": 1},
 	"member_dead": {"op": "==", "value": 0},
 	"member_injured": {"op": "==", "value": 0},
 	"member_hp": {"op": "<", "value": 30},
@@ -910,6 +914,105 @@ func member_display_name(who: String) -> String:
 	if js != null and "jobs" in js and js.jobs.has(js.resolve_job_id(who.to_lower())):
 		return Combatant.job_display_name_for_id(who.to_lower())
 	return who.capitalize()
+
+
+## The one reader of a grind condition: the console, the grid editor, the menu overview and the composer all call it. Grid-cell form ("\n" splits a cell's two lines).
+func describe_condition(condition: Dictionary) -> String:
+	var cond_type := str(condition.get("type", "always"))
+	var op = condition.get("op", "==")
+	var value = condition.get("value", 0)
+	var who := member_display_name(str(condition.get("member", "")))
+	match cond_type:
+		"party_hp_avg":
+			return "Party HP\n%s %d%%" % [op, value]
+		"party_hp_min":
+			return "Lowest HP\n%s %d%%" % [op, value]
+		"party_mp_avg":
+			return "Party MP\n%s %d%%" % [op, value]
+		"alive_count":
+			return "Alive\n%s %d" % [op, value]
+		"fallen_count":
+			return "Fallen\n%s %d" % [op, value]
+		"battles_done":
+			return "Battles\n%s %d" % [op, value]
+		"win_streak":
+			return "Win Streak\n%s %d" % [op, value]
+		"corruption":
+			return "Corruption\n%s %.1f" % [op, value]
+		"efficiency":
+			return "Efficiency\n%s %.1f" % [op, value]
+		"time_elapsed":
+			return "Minutes\n%s %d" % [op, value]
+		"member_dead":
+			return "Member\nDead"
+		"member_injured":
+			return "New\nInjury"
+		"member_hp":
+			return "%s HP\n%s %d" % [who, op, value]
+		"member_mp":
+			return "%s MP\n%s %d" % [who, op, value]
+		"member_status":
+			return "%s\n%s" % [who, StatusNames.display(str(condition.get("value", "status")))]
+		"inventory_items":
+			return "Inv Items\n%s %d" % [op, value]
+		"ability_learned":
+			return "New\nAbility"
+		"reached_level":
+			return "Level\n%s %d" % [op, value]
+		"rare_item_found":
+			return "Rare\nDrop"
+		"always":
+			return "ALWAYS"
+	return cond_type
+
+
+## The one reader of a grind action. switch_profile reads character_id + profile_index, the keys validate_autogrind_rule requires and the executor reads.
+func describe_action(action: Dictionary) -> String:
+	var action_type := str(action.get("type", "stop_grinding"))
+	match action_type:
+		"stop_grinding":
+			return "STOP\nGRINDING"
+		"switch_profile":
+			var char_id := str(action.get("character_id", ""))
+			var idx := int(action.get("profile_index", 0))
+			var who := "Whole party" if char_id == ALL_PARTY else member_display_name(char_id)
+			return "%s\n→ %s" % [who, _profile_label(char_id, idx)]
+		"member_ability":
+			return "%s casts\n%s" % [member_display_name(str(action.get("member", ""))), AbilityIcons.name_of(str(action.get("ability", "?")))]
+		"heal_party":
+			return "Use\nPotions"
+		"restore_mp":
+			return "Use\nEthers"
+		"flee_battle":
+			return "Flee\nNext"
+		"revive_fallen":
+			return "Revive\nFallen"
+	return action_type
+
+
+## One line, for a single Label or the composer: "Party HP < 30% AND Battles >= 50 -> STOP GRINDING".
+func describe_rule(rule: Dictionary) -> String:
+	var conds: Array = []
+	for c in rule.get("conditions", []):
+		if c is Dictionary:
+			conds.append(describe_condition(c).replace("\n", " "))
+	var acts: Array = []
+	for a in rule.get("actions", []):
+		if a is Dictionary:
+			acts.append(describe_action(a).replace("\n", " "))
+	var lhs := " AND ".join(PackedStringArray(conds)) if not conds.is_empty() else "ALWAYS"
+	var rhs := " + ".join(PackedStringArray(acts)) if not acts.is_empty() else "(no actions)"
+	return "%s -> %s" % [lhs, rhs]
+
+
+## A profile's name WITHOUT creating one: get_character_profiles() builds a default set for any id it is asked about, "*" included.
+func _profile_label(char_id: String, idx: int) -> String:
+	var ab: Node = _get_autoload_node("AutobattleSystem")
+	if ab != null and char_id != ALL_PARTY and "character_profiles" in ab:
+		var profiles: Array = (ab.character_profiles.get(char_id, {}) as Dictionary).get("profiles", [])
+		if idx >= 0 and idx < profiles.size():
+			return str((profiles[idx] as Dictionary).get("name", "Profile %d" % (idx + 1)))
+	return "Profile %d" % (idx + 1)
 
 
 ## Default autogrind profile templates
@@ -1391,7 +1494,8 @@ func build_meta_boss_enemy_data(is_collapse_boss: bool = false) -> Dictionary:
 		"is_meta_boss": true,
 		"is_collapse_boss": is_collapse_boss,
 		"can_cause_permadeath": chosen.get("can_cause_permadeath", false),
-		"drop_table": chosen.get("drop_table", [])
+		"drop_table": chosen.get("drop_table", []),
+		"dialogue": chosen.get("dialogue", {})
 	}
 
 	# Scale by corruption level (collapse bosses get extra scaling)
@@ -1465,10 +1569,13 @@ func account_boss_fight_rewards(exp_gained: int, items_gained: Dictionary, grant
 		_grind_stats["total_exp"] += exp_gained
 		for member in grind_party:
 			if member is Combatant and (member.is_alive or _earns_exp_while_dead(member)):
+				var share: int = exp_gained
 				if grant:
-					member.gain_job_exp(exp_gained)
+					## Live halves a boss's EXP per 3 levels over the fight too; the headless boss paid it whole.
+					share = int(exp_gained * ExpRules.over_level_factor(member.job_level, last_area_level))
+					member.gain_job_exp(share)
 				# Watched fights already paid this in battle. The bar still has to show it.
-				track_character_exp(member.combatant_name, exp_gained)
+				track_character_exp(member.combatant_name, share)
 	var gold: int = int(items_gained.get("gold", 0))
 	if gold > 0:
 		_grind_stats["total_gold"] += gold
@@ -2090,6 +2197,16 @@ func set_active_autogrind_profile(index: int) -> bool:
 	return true
 
 
+
+## Every profile-name writer goes through this (create, rename, an installed composition), so a name can never be
+## longer than the rename keyboard allows: an LLM-composed title used to become the profile name uncapped and run off
+## the editor's profile pill. Over the cap it is cut with "…" INSIDE the cap. Names already in a save are not touched.
+static func cap_profile_name(n: String) -> String:
+	if n.length() <= PROFILE_NAME_MAX:
+		return n
+	return n.substr(0, PROFILE_NAME_MAX - 1).strip_edges() + "…"
+
+
 func create_new_autogrind_profile(name: String = "") -> int:
 	"""Create a new autogrind profile, returns index or -1 if at max"""
 	_ensure_autogrind_profiles()
@@ -2103,7 +2220,7 @@ func create_new_autogrind_profile(name: String = "") -> int:
 		name = "Custom %d" % (profiles.size() + 1)
 
 	profiles.append({
-		"name": name,
+		"name": cap_profile_name(name),
 		"rules": _create_empty_autogrind_rules()
 	})
 
@@ -2123,7 +2240,7 @@ func rename_autogrind_profile(index: int, new_name: String) -> bool:
 		push_warning("[AUTOGRIND] rename_autogrind_profile: empty name refused for idx %d — no-op" % index)
 		return false
 
-	profiles[index]["name"] = new_name
+	profiles[index]["name"] = cap_profile_name(new_name)
 	_save_autogrind_profiles()
 	return true
 
@@ -2484,6 +2601,9 @@ func _evaluate_party_condition(party: Array, condition: Dictionary) -> bool:
 			var count = _get_alive_count(party)
 			return _compare_op(count, op, value)
 
+		"fallen_count":
+			return _compare_op(_get_fallen_count(party), op, value)
+
 		"battles_done":
 			return _compare_op(battles_completed, op, value)
 
@@ -2508,14 +2628,16 @@ func _evaluate_party_condition(party: Array, condition: Dictionary) -> bool:
 			return total > alive  # True if any member is dead
 
 		"member_hp":
-			return _member_predicate(party, condition, func(c): return _compare_op(c.get_hp_percentage(), op, value))
+			## A KO'd member reads 0% and is not "low": the row would shadow member_dead below it, and heal_party skips the dead.
+			return _member_predicate(party, condition, func(c): return c.is_alive and _compare_op(c.get_hp_percentage(), op, value))
 
 		"member_mp":
-			return _member_predicate(party, condition, func(c): return _compare_op(c.get_mp_percentage(), op, value))
+			return _member_predicate(party, condition, func(c): return c.is_alive and _compare_op(c.get_mp_percentage(), op, value))
 
 		"member_status":
 			var want_status := Combatant.resolve_status_alias(str(condition.get("value", "")))
-			return _member_predicate(party, condition, func(c): return c.has_status(want_status))
+			## Statuses clear at the NEXT battle's start, so a corpse still wears its poison between fights; the dead are member_dead.
+			return _member_predicate(party, condition, func(c): return c.is_alive and c.has_status(want_status))
 
 		"member_injured":
 			return check_new_injuries() > 0  # True if any new injury this session
@@ -2597,6 +2719,14 @@ func _get_alive_count(party: Array) -> int:
 		if member is Combatant and member.is_alive:
 			count += 1
 	return count
+
+
+func _get_fallen_count(party: Array) -> int:
+	var fallen := 0
+	for member in party:
+		if member is Combatant and not member.is_alive:
+			fallen += 1
+	return fallen
 
 
 func _get_party_unique_item_count(party: Array) -> int:

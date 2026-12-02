@@ -32,7 +32,7 @@ const HEADER_COLOR := Color(0.85, 0.75, 0.40)
 const HEADER_FONT := 18
 const BODY_FONT := 14
 const EMPTY_FONT := 16
-const HINT_FONT := 12
+const HINT_FONT := 14
 ## Gaps the shipped layout spends around the three fixed rows, kept so 100% reproduces exactly.
 const PAD_SIDE := 20.0
 const BODY_INSET := 24.0
@@ -101,7 +101,8 @@ func _build_ui() -> void:
 
 	var header_h: float = _row_box(HEADER_FONT, HEADER_BOX)
 	var hint_h: float = _row_box(HINT_FONT, HINT_BOX)
-	var empty_h: float = _row_box(EMPTY_FONT, HEADER_BOX)
+	## A Label grows down to its line height, so a box shorter than the face would centre 2px low at 200% (pixel face).
+	var empty_h: float = maxf(_row_box(EMPTY_FONT, HEADER_BOX), float(UiFont.display().get_height(TextScale.scaled(EMPTY_FONT))))
 
 	_header_label = Label.new()
 	_header_label.text = "PENDING REBALANCE PROPOSALS"

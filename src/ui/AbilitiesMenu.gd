@@ -68,6 +68,20 @@ func setup(target: Combatant, game_party: Array = []) -> void:
 	call_deferred("_build_ui")
 
 
+func _cycle_character(dir: int) -> void:
+	if party.size() < 2:
+		return
+	var idx: int = party.find(character)
+	if idx == -1:
+		return
+	character = party[wrapi(idx + dir, 0, party.size())]
+	selected_index = 0
+	_build_abilities_list()
+	_build_passives_list()
+	_build_ui()
+	SoundManager.play_ui("menu_move")
+
+
 func _build_abilities_list() -> void:
 	"""Same list battle shows: kit, level unlocks, learned, purchased, secondary kit."""
 	_abilities_list.clear()
@@ -151,9 +165,195 @@ func _sort_passives(a: Dictionary, b: Dictionary) -> bool:
 	return a["data"].get("name", "") < b["data"].get("name", "")
 
 
+## This menu's Text Size factor for its GEOMETRY (fonts go through TextScale): rows, strips and columns sit at authored
+## positions, so they grow with the text. Panel WIDTHS stay viewport-relative. Exactly 1.0 at 100%.
+var _k: float = 1.0
+
+
+func _s(v: float) -> float:
+	return v * _k
+
+
+## The pixel line at this menu's 14px body, never shorter than the authored 16px pitch.
+func _detail_line_h() -> float:
+	var f: Font = UiFont.display()
+	var px: int = TextScale.scaled(14)
+	return maxf(_s(16), f.get_height(px) if f else float(px))
+
+
+## ZOOM (struktured 2026-11-07, v2 per cowir-main 23219): one button turns the highlighted entry into a reading view
+## under the tabs: its name and icon, the description at the LARGEST size that fills its box (never below
+## AbilityZoom.MIN_FACTOR x the unzoomed text, unless the text is too long to fit even then), and the entry's mechanics as
+## fact rows (AbilityFacts for abilities, the passive's own data for passives). Every size is measured off the font.
+var _zoomed := false
+## Share of the zoomed panel (under its header) the description gets; the fact rows take the rest.
+const ZOOM_DESC_SHARE := 0.34
+
+
+## A non-multiplier stat mod as a player reads it: a fraction (crit_chance 0.25, evasion 0.15) is a percent, "+25%",
+## matching the description beside it; a whole-number mod stays a number.
+static func flat_mod_text(v: float) -> String:
+	var sign := "+" if v > 0 else ""
+	if absf(v) < 1.0 and not is_zero_approx(v):
+		return "%s%d%%" % [sign, roundi(v * 100.0)]
+	return "%s%s" % [sign, str(int(v)) if is_equal_approx(v, roundf(v)) else "%.2f" % v]
+
+
+## The fact rows for the highlighted entry: AbilityFacts for an ability, the passive's own status/category/mods for a passive.
+func _zoom_facts() -> Array:
+	if current_tab != Tab.PASSIVES:
+		var a := _selected_ability()
+		return [] if a.is_empty() else AbilityFacts.rows(str(a["id"]), character)
+	if selected_index < 0 or selected_index >= _passives_list.size():
+		return []
+	var passive: Dictionary = _passives_list[selected_index]
+	var data: Dictionary = passive["data"]
+	var category_names = ["Offensive", "Defensive", "Utility", "Trade-off", "Meta"]
+	var cat_idx: int = int(data.get("category", 0))
+	var out: Array = [
+		{"icon": null, "label": "Status", "value": "Equipped" if passive["equipped"] else ("Available" if passive.get("learned", false) else "Not learned")},
+		{"icon": null, "label": "Category", "value": category_names[cat_idx] if cat_idx < category_names.size() else "Unknown"},
+	]
+	for mod_name in data.get("stat_mods", {}):
+		var v = data["stat_mods"][mod_name]
+		if str(mod_name).ends_with("_multiplier"):
+			var pct := int((float(v) - 1.0) * 100)
+			out.append({"icon": null, "label": StatNames.display_name(str(mod_name).replace("_multiplier", "")), "value": "%s%d%%" % ["+" if pct > 0 else "", pct]})
+		else:
+			out.append({"icon": null, "label": StatNames.display_name(str(mod_name)), "value": flat_mod_text(float(v))})
+	return out
+
+
+func _create_zoomed_panel(panel_size: Vector2) -> Control:
+	var panel := Control.new()
+	panel.size = panel_size
+	var panel_bg := ColorRect.new()
+	panel_bg.color = PANEL_COLOR
+	panel_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	panel.add_child(panel_bg)
+	RetroPanel.add_border(panel, panel_size, BORDER_LIGHT, BORDER_SHADOW)
+	var font: Font = ThemeDB.fallback_font
+	var passive := current_tab == Tab.PASSIVES
+	var list: Array = _passives_list if passive else _abilities_list
+	if selected_index < 0 or selected_index >= list.size():
+		return panel
+	var entry: Dictionary = list[selected_index]
+	var data: Dictionary = entry["data"]
+	var pad: float = _s(16)
+	var inner_w: float = panel_size.x - 2.0 * pad
+
+	# Header: the icon and the name, twice the details panel's name size.
+	var head_px: int = TextScale.scaled(28)
+	var head_h: float = font.get_height(head_px)
+	var x: float = pad
+	if not passive:
+		var icon := AbilityIcons.make_rect(str(entry["id"]), int(head_h))
+		icon.name = "ZoomIcon"
+		panel.add_child(icon)
+		icon.position = Vector2(pad, pad)
+		x += head_h + _s(8)
+	var name_label := Label.new()
+	name_label.name = "ZoomName"
+	name_label.add_theme_font_size_override("font_size", head_px)
+	name_label.add_theme_color_override("font_color", PASSIVE_EQUIPPED if passive and entry["equipped"] else (TEXT_COLOR if passive else _get_ability_color(data)))
+	name_label.text = data.get("name", str(entry["id"]).replace("_", " ").capitalize())
+	panel.add_child(name_label)
+	name_label.position = Vector2(x, pad)
+
+	# Description: the largest size that fills its box.
+	var top: float = pad + head_h + _s(10)
+	var body_h: float = panel_size.y - top - pad
+	var desc_box := Vector2(inner_w, floorf(body_h * ZOOM_DESC_SHARE))
+	var desc_text := str(data.get("description", "No description available"))
+	var desc := Label.new()
+	desc.name = "Description"
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD
+	desc.add_theme_font_size_override("font_size", AbilityZoom.fit_px(font, desc_text, desc_box))
+	desc.add_theme_color_override("font_color", TEXT_COLOR)
+	desc.text = desc_text
+	panel.add_child(desc)
+	desc.position = Vector2(pad, top)
+	desc.size = desc_box
+
+	# Fact rows: one per mechanic, label column then value, shrunk only as far as they must to fit what is left.
+	var facts := _zoom_facts()
+	var rows_top: float = top + desc_box.y + _s(12)
+	var rows_h: float = panel_size.y - rows_top - pad
+	var row_px: int = TextScale.scaled(40)   # as large as the rows' share allows (main 23237: rows read small beside the description)
+	var label_w := 0.0
+	while row_px > 1:
+		label_w = 0.0
+		for f in facts:
+			label_w = maxf(label_w, font.get_string_size(str(f.get("label", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, row_px).x)
+		var widest := 0.0
+		for f in facts:
+			widest = maxf(widest, font.get_string_size(str(f.get("value", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, row_px).x)
+		var row_h: float = font.get_height(row_px) * 1.15
+		if facts.size() * row_h <= rows_h and font.get_height(row_px) + _s(8) + label_w + _s(16) + widest <= inner_w:
+			break
+		row_px -= 1
+	var rh: float = font.get_height(row_px) * 1.15
+	for i in facts.size():
+		var f: Dictionary = facts[i]
+		var y: float = rows_top + i * rh
+		var fx: float = pad
+		var tex = f.get("icon", null)
+		if tex is Texture2D:
+			var ic := TextureRect.new()
+			ic.texture = tex
+			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			panel.add_child(ic)
+			ic.position = Vector2(fx, y)
+			ic.size = Vector2.ONE * font.get_height(row_px)
+		fx += font.get_height(row_px) + _s(8)
+		var l := Label.new()
+		l.name = "FactLabel%d" % i
+		l.add_theme_font_size_override("font_size", row_px)
+		l.add_theme_color_override("font_color", SUBTITLE_COLOR)
+		l.text = str(f.get("label", ""))
+		panel.add_child(l)
+		l.position = Vector2(fx, y)
+		var v := Label.new()
+		v.name = "FactValue%d" % i
+		v.add_theme_font_size_override("font_size", row_px)
+		v.add_theme_color_override("font_color", TEXT_COLOR)
+		v.text = str(f.get("value", ""))
+		panel.add_child(v)
+		v.position = Vector2(fx + label_w + _s(16), y)
+	return panel
+
+
+func _set_zoom(on: bool) -> void:
+	_zoomed = on
+	_build_ui()
+	SoundManager.play_ui("menu_expand" if on else "menu_close")
+
+
+## Back from the menu's background: un-zooms first, closes only when not zoomed.
+func _back() -> void:
+	if _zoomed:
+		_set_zoom(false)
+	else:
+		_close_menu()
+
+
+## (The description floors stay at their AUTHORED px: they reproduce 100% exactly, and a scaled floor would push the
+## line after it below a 2.0x panel. Past 100% the next line follows the measured text.)
+## A wrapped label's height measured off its FONT at the width it wraps to (a Label's own minimum lags a pass).
+static func wrapped_height(lbl: Label, width: float) -> float:
+	var f: Font = lbl.get_theme_font("font")
+	if f == null:
+		return 0.0
+	return f.get_multiline_string_size(lbl.text, HORIZONTAL_ALIGNMENT_LEFT, width, lbl.get_theme_font_size("font_size")).y
+
+
 func _build_ui() -> void:
 	"""Build the menu UI"""
+	_k = float(TextScale.scaled(100)) / 100.0
 	for child in get_children():
+		child.name = "Freed%d" % child.get_instance_id()   # so this build's named nodes (Footer, ZoomedDetails) keep their names
 		child.queue_free()
 	_ability_labels.clear()
 	_passive_labels.clear()
@@ -169,61 +369,90 @@ func _build_ui() -> void:
 		viewport_size = Vector2(640, 480)
 
 	# Tab buttons (top)
-	var tabs_panel = _create_tabs_panel(Vector2(viewport_size.x - 32, 40))
-	tabs_panel.position = Vector2(16, 16)
+	var tabs_panel = _create_tabs_panel(Vector2(viewport_size.x - 32, _s(40)))
+	tabs_panel.position = Vector2(16, 16) * _k
 	add_child(tabs_panel)
 
-	# Character info (below tabs)
-	var char_panel = _create_character_panel(Vector2(viewport_size.x - 32, 60))
-	char_panel.position = Vector2(16, 64)
-	add_child(char_panel)
-
-	# Main content (below character info)
-	var content_height = viewport_size.y - 180
-	if current_tab == Tab.ABILITIES and _picking:
-		var abilities_panel = _create_abilities_panel(Vector2(viewport_size.x * 0.5 - 24, content_height))
-		abilities_panel.position = Vector2(16, 132)
-		add_child(abilities_panel)
-
-		var target_panel = _create_target_panel(Vector2(viewport_size.x * 0.5 - 24, content_height))
-		target_panel.position = Vector2(viewport_size.x * 0.5 + 8, 132)
-		add_child(target_panel)
-	elif current_tab == Tab.ABILITIES:
-		var abilities_panel = _create_abilities_panel(Vector2(viewport_size.x * 0.5 - 24, content_height))
-		abilities_panel.position = Vector2(16, 132)
-		add_child(abilities_panel)
-
-		var details_panel = _create_ability_details_panel(Vector2(viewport_size.x * 0.5 - 24, content_height))
-		details_panel.position = Vector2(viewport_size.x * 0.5 + 8, 132)
-		add_child(details_panel)
+	if _zoomed and not _picking:
+		# Zoomed: the list and the character panel step aside; the description takes everything under the tabs.
+		var ztop: float = 16 + _s(48)
+		var zsize := Vector2(viewport_size.x - 32, viewport_size.y - ztop - _s(48))
+		var zpanel: Control = _create_zoomed_panel(zsize)
+		zpanel.name = "ZoomedDetails"
+		zpanel.position = Vector2(16, ztop)
+		add_child(zpanel)
 	else:
-		var passives_panel = _create_passives_panel(Vector2(viewport_size.x * 0.5 - 24, content_height))
-		passives_panel.position = Vector2(16, 132)
-		add_child(passives_panel)
-
-		var details_panel = _create_passive_details_panel(Vector2(viewport_size.x * 0.5 - 24, content_height))
-		details_panel.position = Vector2(viewport_size.x * 0.5 + 8, 132)
-		add_child(details_panel)
+		_build_content(viewport_size)
 
 	# Right-click cancel
-	MenuMouseHelper.add_right_click_cancel(bg, _close_menu)
+	MenuMouseHelper.add_right_click_cancel(bg, _back)
 
 	# Footer
 	var accept_hint := InputProfileManager.hint_for_action("ui_accept")
 	var cancel_hint := InputProfileManager.hint_for_action("ui_cancel")
+	var zoom_hint := AbilityZoom.hint()
 	var footer_text = "←→/Click: Tab  ↑↓: Select  %s/RClick: Back" % cancel_hint
-	if current_tab == Tab.ABILITIES and _picking:
+	if _zoomed and not _picking:
+		footer_text = "↑↓: Next  %s/%s: Back" % [zoom_hint, cancel_hint] if zoom_hint != "" else "↑↓: Next  %s: Back" % cancel_hint
+	elif current_tab == Tab.ABILITIES and _picking:
 		footer_text = "↑↓: Target  %s: Cast  %s: Back" % [accept_hint, cancel_hint]
 	elif current_tab == Tab.ABILITIES and _selected_castable():
 		footer_text = "←→/Click: Tab  ↑↓: Select  %s: Cast  %s/RClick: Back" % [accept_hint, cancel_hint]
 	elif current_tab == Tab.PASSIVES:
 		footer_text = "←→/Click: Tab  ↑↓: Select  %s/Click: Equip/Unequip  %s/RClick: Back" % [accept_hint, cancel_hint]
+	if not _zoomed and not _picking and zoom_hint != "" and _has_selection():
+		footer_text += "  %s: Zoom" % zoom_hint
+	# L/R buttons step the member (the triggers still page); named only where they do.
+	if not _zoomed and not _picking and party.size() > 1:
+		footer_text += "  %s/%s: Member" % [InputProfileManager.hint_for_action("battle_defer"), InputProfileManager.hint_for_action("battle_advance")]
 	var footer = Label.new()
+	footer.name = "Footer"
 	footer.text = footer_text
-	footer.position = Vector2(16, viewport_size.y - 32)
-	footer.add_theme_font_size_override("font_size", 12)
+	footer.position = Vector2(16, viewport_size.y - _s(32))
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	add_child(footer)
+
+
+func _has_selection() -> bool:
+	var list: Array = _passives_list if current_tab == Tab.PASSIVES else _abilities_list
+	return selected_index >= 0 and selected_index < list.size()
+
+
+## The unzoomed layout: character panel, then the list beside its details (or the target picker).
+func _build_content(viewport_size: Vector2) -> void:
+	# Character info (below tabs)
+	var char_panel = _create_character_panel(Vector2(viewport_size.x - 32, _s(60)))
+	char_panel.position = Vector2(16, 16 + _s(48))   # _s already scales; a second * _k pushed it down the screen at 2.0x
+	add_child(char_panel)
+
+	# Main content (below character info)
+	var content_top: float = 16 + _s(48) + _s(68)
+	var content_height = viewport_size.y - content_top - _s(48)
+	if current_tab == Tab.ABILITIES and _picking:
+		var abilities_panel = _create_abilities_panel(Vector2(viewport_size.x * 0.5 - 24, content_height))
+		abilities_panel.position = Vector2(16, content_top)
+		add_child(abilities_panel)
+
+		var target_panel = _create_target_panel(Vector2(viewport_size.x * 0.5 - 24, content_height))
+		target_panel.position = Vector2(viewport_size.x * 0.5 + 8, content_top)
+		add_child(target_panel)
+	elif current_tab == Tab.ABILITIES:
+		var abilities_panel = _create_abilities_panel(Vector2(viewport_size.x * 0.5 - 24, content_height))
+		abilities_panel.position = Vector2(16, content_top)
+		add_child(abilities_panel)
+
+		var details_panel = _create_ability_details_panel(Vector2(viewport_size.x * 0.5 - 24, content_height))
+		details_panel.position = Vector2(viewport_size.x * 0.5 + 8, content_top)
+		add_child(details_panel)
+	else:
+		var passives_panel = _create_passives_panel(Vector2(viewport_size.x * 0.5 - 24, content_height))
+		passives_panel.position = Vector2(16, content_top)
+		add_child(passives_panel)
+
+		var details_panel = _create_passive_details_panel(Vector2(viewport_size.x * 0.5 - 24, content_height))
+		details_panel.position = Vector2(viewport_size.x * 0.5 + 8, content_top)
+		add_child(details_panel)
 
 
 func _create_tabs_panel(panel_size: Vector2) -> Control:
@@ -231,25 +460,25 @@ func _create_tabs_panel(panel_size: Vector2) -> Control:
 	var panel = Control.new()
 	panel.size = panel_size
 
-	var tab_width = 120
+	var tab_width = _s(120)
 	var tabs = ["Abilities", "Passives"]
 
 	for i in range(tabs.size()):
 		var tab = ColorRect.new()
 		tab.color = TAB_ACTIVE if i == current_tab else TAB_INACTIVE
-		tab.position = Vector2(i * (tab_width + 4), 0)
-		tab.size = Vector2(tab_width, 32)
+		tab.position = Vector2(i * (tab_width + _s(4)), 0)
+		tab.size = Vector2(tab_width, _s(32))
 		panel.add_child(tab)
 
 		var tab_label = Label.new()
 		tab_label.text = tabs[i]
-		tab_label.position = Vector2(i * (tab_width + 4) + 10, 8)
-		tab_label.add_theme_font_size_override("font_size", 12)
+		tab_label.position = Vector2(i * (tab_width + _s(4)) + _s(10), _s(8))
+		tab_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		tab_label.add_theme_color_override("font_color", Color.YELLOW if i == current_tab else DISABLED_COLOR)
 		panel.add_child(tab_label)
 
 		# Tab click overlay
-		MenuMouseHelper.make_clickable(tab, i, tab_width, 32,
+		MenuMouseHelper.make_clickable(tab, i, tab_width, _s(32),
 			_on_tab_click.bind(i), func() -> void: pass)
 
 	return panel
@@ -273,25 +502,29 @@ func _create_character_panel(panel_size: Vector2) -> Control:
 	# Name and job
 	var name_label = Label.new()
 	name_label.text = character.combatant_name
-	name_label.position = Vector2(12, 8)
-	name_label.add_theme_font_size_override("font_size", 14)
+	name_label.position = Vector2(12, 8) * _k
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(name_label)
 
 	var job_name = character.job_display_name()
 	var job_label = Label.new()
-	job_label.text = "Lv %d %s" % [character.job_level, job_name]
-	job_label.position = Vector2(12, 26)
-	job_label.add_theme_font_size_override("font_size", 10)
+	job_label.text = ("Lv %d" % character.job_level) if BattleUIManager.job_is_name(character.combatant_name, job_name) else ("Lv %d %s" % [character.job_level, job_name])
+	job_label.position = Vector2(12, 26) * _k
+	job_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	job_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(job_label)
 
 	# Passive slots indicator
 	var slots_label = Label.new()
 	slots_label.text = "Passive Slots: %d/%d" % [character.equipped_passives.size(), character.max_passive_slots]
-	slots_label.position = Vector2(panel_size.x - 140, 16)
-	slots_label.add_theme_font_size_override("font_size", 11)
+	slots_label.position = Vector2(panel_size.x - _s(140), _s(16))
+	slots_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	slots_label.add_theme_color_override("font_color", PASSIVE_EQUIPPED)
+	# The authored x is kept while it fits; a wider drawn line moves left so its right edge stays inside the panel.
+	var sf: Font = UiFont.display()
+	if sf:
+		slots_label.position.x = minf(slots_label.position.x, panel_size.x - sf.get_string_size(slots_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(14)).x - _s(8))
 	panel.add_child(slots_label)
 
 	return panel
@@ -312,23 +545,23 @@ func _create_abilities_panel(panel_size: Vector2) -> Control:
 	# Title
 	var title = Label.new()
 	title.text = "LEARNED ABILITIES"
-	title.position = Vector2(8, 4)
-	title.add_theme_font_size_override("font_size", 12)
+	title.position = Vector2(8, 4) * _k
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(title)
 
 	if _abilities_list.is_empty():
 		var empty_label = Label.new()
 		empty_label.text = "No abilities learned"
-		empty_label.position = Vector2(16, 32)
-		empty_label.add_theme_font_size_override("font_size", 11)
+		empty_label.position = Vector2(16, 32) * _k
+		empty_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		empty_label.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(empty_label)
 		return panel
 
-	var y_offset = 28
-	var item_height = 24
-	var max_visible = int((panel_size.y - 40) / item_height)
+	var y_offset = _s(28)
+	var item_height = _s(24)
+	var max_visible = int((panel_size.y - _s(40)) / item_height)
 
 	# Handle scroll offset so the selected row stays visible
 	_ability_scroll = MenuScroll.window_offset(selected_index, max_visible, _abilities_list.size(), _ability_scroll)
@@ -338,8 +571,8 @@ func _create_abilities_panel(panel_size: Vector2) -> Control:
 		var idx = i + scroll_offset
 		var ability = _abilities_list[idx]
 		var row = _create_ability_row(ability, idx)
-		row.position = Vector2(4, y_offset + i * item_height)
-		row.size = Vector2(panel_size.x - 8, item_height)
+		row.position = Vector2(_s(4), y_offset + i * item_height)
+		row.size = Vector2(panel_size.x - _s(8), item_height)
 		panel.add_child(row)
 		_ability_labels.append(row)
 
@@ -362,15 +595,15 @@ func _create_ability_row(ability: Dictionary, index: int) -> Control:
 	# Cursor
 	var cursor = Label.new()
 	cursor.text = ">" if is_selected else " "
-	cursor.position = Vector2(4, 2)
-	cursor.add_theme_font_size_override("font_size", 12)
+	cursor.position = Vector2(4, 2) * _k
+	cursor.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	cursor.add_theme_color_override("font_color", Color.YELLOW)
 	cursor.name = "Cursor"
 	row.add_child(cursor)
 
 	# The ability's icon at 1x — the 24px row is too short for the 2x the battle menu uses
-	var icon := AbilityIcons.make_rect(str(ability["id"]), 16)
-	icon.position = Vector2(18, 4)
+	var icon := AbilityIcons.make_rect(str(ability["id"]), int(_s(16)))
+	icon.position = Vector2(18, 4) * _k
 	row.add_child(icon)
 
 	# Ability name
@@ -379,8 +612,8 @@ func _create_ability_row(ability: Dictionary, index: int) -> Control:
 	## snake_case ("power_strike" not "Power Strike").
 	var name_label = Label.new()
 	name_label.text = data.get("name", str(ability["id"]).replace("_", " ").capitalize())
-	name_label.position = Vector2(38, 2)
-	name_label.add_theme_font_size_override("font_size", 11)
+	name_label.position = Vector2(38, 2) * _k
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", _get_ability_color(data))
 	row.add_child(name_label)
 
@@ -389,14 +622,20 @@ func _create_ability_row(ability: Dictionary, index: int) -> Control:
 	if mp_cost > 0:
 		var mp_label = Label.new()
 		mp_label.text = "%d MP" % mp_cost
-		mp_label.position = Vector2(184, 2)  # clears the longest name now the icon moved names 18px right
-		mp_label.add_theme_font_size_override("font_size", 10)
+		var name_fs: int = TextScale.scaled(14)
+		var name_font: Font = UiFont.display()
+		var name_end: float = name_label.position.x
+		if name_font != null:
+			name_end += name_font.get_string_size(name_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_fs).x
+		# 184 was measured on the old face; Cowir Pixel draws longer names past that column.
+		mp_label.position = Vector2(maxf(184.0 * _k, name_end + 8.0), 2.0 * _k)
+		mp_label.add_theme_font_size_override("font_size", name_fs)
 		mp_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 		row.add_child(mp_label)
 
-	# Mouse click overlay
-	MenuMouseHelper.make_clickable(row, index, 220, 24,
-		_on_ability_click.bind(index), _on_ability_hover.bind(index))
+	# Mouse click overlay, anchored to the row: a scaled 220 left the MP cost on the right edge deaf to the mouse.
+	MenuMouseHelper.make_clickable(row, index, _s(220), _s(24),
+		_on_ability_click.bind(index), _on_ability_hover.bind(index)).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	return row
 
@@ -438,16 +677,16 @@ func _create_ability_details_panel(panel_size: Vector2) -> Control:
 	# Title
 	var title = Label.new()
 	title.text = "DETAILS"
-	title.position = Vector2(8, 4)
-	title.add_theme_font_size_override("font_size", 12)
+	title.position = Vector2(8, 4) * _k
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(title)
 
 	if _abilities_list.is_empty() or selected_index >= _abilities_list.size():
 		var empty_label = Label.new()
 		empty_label.text = "Select an ability"
-		empty_label.position = Vector2(16, 32)
-		empty_label.add_theme_font_size_override("font_size", 11)
+		empty_label.position = Vector2(16, 32) * _k
+		empty_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		empty_label.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(empty_label)
 		return panel
@@ -458,42 +697,54 @@ func _create_ability_details_panel(panel_size: Vector2) -> Control:
 	# Ability name
 	var name_label = Label.new()
 	name_label.text = data.get("name", str(ability["id"]).replace("_", " ").capitalize())
-	name_label.position = Vector2(12, 28)
-	name_label.add_theme_font_size_override("font_size", 14)
+	name_label.position = Vector2(12, 28) * _k
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", _get_ability_color(data))
 	panel.add_child(name_label)
+
+	# Type / MP / description step by the pixel line (24px at 14), not a 16px pitch the face outgrows.
+	var detail_fs: int = TextScale.scaled(14)
+	var detail_font: Font = UiFont.display()
+	var detail_line: float = float(detail_font.get_height(detail_fs)) if detail_font else 24.0 * _k
+	var detail_y: float = name_label.position.y + detail_line + 2.0
 
 	# Type
 	var type_label = Label.new()
 	type_label.text = "Type: %s" % data.get("type", "physical").capitalize()
-	type_label.position = Vector2(12, 48)
-	type_label.add_theme_font_size_override("font_size", 10)
+	type_label.position = Vector2(12 * _k, detail_y)
+	type_label.add_theme_font_size_override("font_size", detail_fs)
 	type_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(type_label)
+	detail_y += detail_line + 2.0
 
 	# MP Cost
 	var mp_label = Label.new()
 	mp_label.text = "MP Cost: %d" % _charged_mp(ability, data)
-	mp_label.position = Vector2(12, 64)
-	mp_label.add_theme_font_size_override("font_size", 10)
+	mp_label.position = Vector2(12 * _k, detail_y)
+	mp_label.add_theme_font_size_override("font_size", detail_fs)
 	mp_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(mp_label)
+	detail_y += detail_line + 4.0
 
 	# Description
 	var desc_label = Label.new()
-	desc_label.text = data.get("description", "No description available")
-	desc_label.position = Vector2(12, 88)
-	desc_label.add_theme_font_size_override("font_size", 10)
-	desc_label.add_theme_color_override("font_color", TEXT_COLOR)
+	# Wrap BEFORE text: a Label given its text unwrapped caches the whole line as its minimum width, and a later size
+	# cannot shrink it (measured: a 586 px description box held at 777 px, running past its panel's edge).
 	desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	desc_label.size = Vector2(panel_size.x - 24, 100)
+	desc_label.name = "Description"
+	desc_label.text = data.get("description", "No description available")
+	desc_label.position = Vector2(12 * _k, detail_y)
+	desc_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	desc_label.add_theme_color_override("font_color", TEXT_COLOR)
+	var desc_w: float = panel_size.x - _s(24)
+	desc_label.size = Vector2(desc_w, maxf(100.0, wrapped_height(desc_label, desc_w)))
 	panel.add_child(desc_label)
 
 	var field_label = Label.new()
 	field_label.name = "FieldUse"
 	field_label.text = "Usable here" if FieldCast.castable(data) else "Battle only"
-	field_label.position = Vector2(12, 196)
-	field_label.add_theme_font_size_override("font_size", 10)
+	field_label.position = Vector2(_s(12), maxf(196.0, desc_label.position.y + desc_label.size.y + _s(8)))
+	field_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	field_label.add_theme_color_override("font_color", SUPPORT_COLOR if FieldCast.castable(data) else DISABLED_COLOR)
 	panel.add_child(field_label)
 
@@ -511,8 +762,8 @@ func _create_target_panel(panel_size: Vector2) -> Control:
 	RetroPanel.add_border(panel, panel_size, BORDER_LIGHT, BORDER_SHADOW)
 	var title = Label.new()
 	title.text = "CAST ON"
-	title.position = Vector2(8, 4)
-	title.add_theme_font_size_override("font_size", 12)
+	title.position = Vector2(8, 4) * _k
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(title)
 	for i in range(party.size()):
@@ -523,8 +774,8 @@ func _create_target_panel(panel_size: Vector2) -> Control:
 		row.name = "Target%d" % i
 		var state := "KO" if not m.is_alive else "HP %d/%d  MP %d/%d" % [m.current_hp, m.max_hp, m.current_mp, m.max_mp]
 		row.text = "%s %s  %s" % [">" if i == _pick_index else " ", m.combatant_name, state]
-		row.position = Vector2(12, 28 + i * 22)
-		row.add_theme_font_size_override("font_size", 11)
+		row.position = Vector2(12, 28 + i * 22) * _k
+		row.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		row.add_theme_color_override("font_color", Color.YELLOW if i == _pick_index else (DISABLED_COLOR if not m.is_alive else TEXT_COLOR))
 		panel.add_child(row)
 	return panel
@@ -545,23 +796,23 @@ func _create_passives_panel(panel_size: Vector2) -> Control:
 	# Title
 	var title = Label.new()
 	title.text = "PASSIVES"
-	title.position = Vector2(8, 4)
-	title.add_theme_font_size_override("font_size", 12)
+	title.position = Vector2(8, 4) * _k
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(title)
 
 	if _passives_list.is_empty():
 		var empty_label = Label.new()
 		empty_label.text = "No passives available"
-		empty_label.position = Vector2(16, 32)
-		empty_label.add_theme_font_size_override("font_size", 11)
+		empty_label.position = Vector2(16, 32) * _k
+		empty_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		empty_label.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(empty_label)
 		return panel
 
-	var y_offset = 28
-	var item_height = 28
-	var max_visible = int((panel_size.y - 40) / item_height)
+	var y_offset = _s(28)
+	var item_height = _s(28)
+	var max_visible = int((panel_size.y - _s(40)) / item_height)
 
 	# Handle scroll offset so the selected row stays visible
 	_passive_scroll = MenuScroll.window_offset(selected_index, max_visible, _passives_list.size(), _passive_scroll)
@@ -571,8 +822,8 @@ func _create_passives_panel(panel_size: Vector2) -> Control:
 		var idx = i + scroll_offset
 		var passive = _passives_list[idx]
 		var row = _create_passive_row(passive, idx)
-		row.position = Vector2(4, y_offset + i * item_height)
-		row.size = Vector2(panel_size.x - 8, item_height - 2)
+		row.position = Vector2(_s(4), y_offset + i * item_height)
+		row.size = Vector2(panel_size.x - _s(8), item_height - _s(2))
 		panel.add_child(row)
 		_passive_labels.append(row)
 
@@ -595,8 +846,8 @@ func _create_passive_row(passive: Dictionary, index: int) -> Control:
 	# Cursor
 	var cursor = Label.new()
 	cursor.text = ">" if is_selected else " "
-	cursor.position = Vector2(4, 4)
-	cursor.add_theme_font_size_override("font_size", 12)
+	cursor.position = Vector2(4, 4) * _k
+	cursor.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	cursor.add_theme_color_override("font_color", Color.YELLOW)
 	cursor.name = "Cursor"
 	row.add_child(cursor)
@@ -604,25 +855,25 @@ func _create_passive_row(passive: Dictionary, index: int) -> Control:
 	# Equipped indicator
 	var equipped_indicator = Label.new()
 	equipped_indicator.text = "[E]" if passive["equipped"] else "   "
-	equipped_indicator.position = Vector2(20, 4)
-	equipped_indicator.add_theme_font_size_override("font_size", 10)
+	equipped_indicator.position = Vector2(20, 4) * _k
+	equipped_indicator.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	equipped_indicator.add_theme_color_override("font_color", PASSIVE_EQUIPPED)
 	row.add_child(equipped_indicator)
 
 	# Passive name
 	var name_label = Label.new()
 	name_label.text = data.get("name", str(passive["id"]).replace("_", " ").capitalize())
-	name_label.position = Vector2(44, 4)
-	name_label.add_theme_font_size_override("font_size", 11)
+	name_label.position = Vector2(44, 4) * _k
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	var name_color = PASSIVE_EQUIPPED
 	if not passive["equipped"]:
 		name_color = PASSIVE_AVAILABLE if passive.get("learned", false) else DISABLED_COLOR
 	name_label.add_theme_color_override("font_color", name_color)
 	row.add_child(name_label)
 
-	# Mouse click overlay
-	MenuMouseHelper.make_clickable(row, index, 220, 26,
-		_on_passive_click.bind(index), _on_passive_hover.bind(index))
+	# Mouse click overlay, anchored to the row: a scaled 220 left the rest of the row deaf to the mouse.
+	MenuMouseHelper.make_clickable(row, index, _s(220), _s(26),
+		_on_passive_click.bind(index), _on_passive_hover.bind(index)).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	return row
 
@@ -642,16 +893,16 @@ func _create_passive_details_panel(panel_size: Vector2) -> Control:
 	# Title
 	var title = Label.new()
 	title.text = "PASSIVE DETAILS"
-	title.position = Vector2(8, 4)
-	title.add_theme_font_size_override("font_size", 12)
+	title.position = Vector2(8, 4) * _k
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(title)
 
 	if _passives_list.is_empty() or selected_index >= _passives_list.size():
 		var empty_label = Label.new()
 		empty_label.text = "Select a passive"
-		empty_label.position = Vector2(16, 32)
-		empty_label.add_theme_font_size_override("font_size", 11)
+		empty_label.position = Vector2(16, 32) * _k
+		empty_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		empty_label.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(empty_label)
 		return panel
@@ -659,11 +910,12 @@ func _create_passive_details_panel(panel_size: Vector2) -> Control:
 	var passive = _passives_list[selected_index]
 	var data = passive["data"]
 
+	var lh: float = _detail_line_h()
 	# Passive name
 	var name_label = Label.new()
 	name_label.text = data.get("name", str(passive["id"]).replace("_", " ").capitalize())
-	name_label.position = Vector2(12, 28)
-	name_label.add_theme_font_size_override("font_size", 14)
+	name_label.position = Vector2(12, title.position.y + lh + 4.0)
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", PASSIVE_EQUIPPED if passive["equipped"] else TEXT_COLOR)
 	panel.add_child(name_label)
 
@@ -675,8 +927,8 @@ func _create_passive_details_panel(panel_size: Vector2) -> Control:
 		status_label.text = "Available"
 	else:
 		status_label.text = "Not learned"
-	status_label.position = Vector2(12, 48)
-	status_label.add_theme_font_size_override("font_size", 10)
+	status_label.position = Vector2(12, name_label.position.y + lh)
+	status_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	status_label.add_theme_color_override("font_color", PASSIVE_EQUIPPED if passive["equipped"] else DISABLED_COLOR)
 	panel.add_child(status_label)
 
@@ -685,31 +937,33 @@ func _create_passive_details_panel(panel_size: Vector2) -> Control:
 	var cat_idx = data.get("category", 0)
 	var category_label = Label.new()
 	category_label.text = "Category: %s" % (category_names[cat_idx] if cat_idx < category_names.size() else "Unknown")
-	category_label.position = Vector2(12, 64)
-	category_label.add_theme_font_size_override("font_size", 10)
+	category_label.position = Vector2(12, status_label.position.y + lh)
+	category_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	category_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(category_label)
 
 	# Description
 	var desc_label = Label.new()
+	desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD   # before text, as the ability description above
+	desc_label.name = "Description"
 	desc_label.text = data.get("description", "No description available")
-	desc_label.position = Vector2(12, 88)
-	desc_label.add_theme_font_size_override("font_size", 11)
+	desc_label.position = Vector2(12, category_label.position.y + lh + 4.0)
+	desc_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	desc_label.add_theme_color_override("font_color", TEXT_COLOR)
-	desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	desc_label.size = Vector2(panel_size.x - 24, 60)
+	var pdesc_w: float = panel_size.x - _s(24)
+	desc_label.size = Vector2(pdesc_w, maxf(60.0, wrapped_height(desc_label, pdesc_w)))
 	panel.add_child(desc_label)
 
-	# Stat mods breakdown
-	var y_offset = 150
+	# Stat mods breakdown, below the description however far it wrapped
+	var y_offset = desc_label.position.y + desc_label.size.y + 4.0
 	if data.has("stat_mods"):
 		var mods_title = Label.new()
 		mods_title.text = "Effects:"
-		mods_title.position = Vector2(12, y_offset)
-		mods_title.add_theme_font_size_override("font_size", 10)
+		mods_title.position = Vector2(_s(12), y_offset)
+		mods_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		mods_title.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(mods_title)
-		y_offset += 16
+		y_offset += lh
 
 		for mod_name in data["stat_mods"]:
 			var mod_value = data["stat_mods"][mod_name]
@@ -721,24 +975,30 @@ func _create_passive_details_panel(panel_size: Vector2) -> Control:
 				# Tick 211: shared StatNames preserves HP/MP acronyms.
 				mod_text = "%s%d%% %s" % ["+" if pct > 0 else "", pct, StatNames.display_name(stat)]
 			else:
-				mod_text = "%s%.2f %s" % ["+" if mod_value > 0 else "", mod_value, StatNames.display_name(mod_name)]
+				mod_text = "%s %s" % [flat_mod_text(float(mod_value)), StatNames.display_name(mod_name)]
 
 			var mod_label = Label.new()
 			mod_label.text = mod_text
-			mod_label.position = Vector2(20, y_offset)
-			mod_label.add_theme_font_size_override("font_size", 10)
+			mod_label.position = Vector2(_s(20), y_offset)
+			mod_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			mod_label.add_theme_color_override("font_color", SUPPORT_COLOR if mod_value > 1.0 or (not mod_name.ends_with("_multiplier") and mod_value > 0) else PHYSICAL_COLOR)
 			panel.add_child(mod_label)
-			y_offset += 14
+			y_offset += lh
 
 	return panel
 
 
 ## One owner for a row step, shared by both directions.
+## Where the pointer stood when a key, pad or wheel step last rebuilt the rows: the fresh row under a STILL pointer fires
+## mouse_entered, and that hover must not snap the selection back. Null until such a step; cleared once the pointer moves.
+var _hover_hold = null
+
+
 func _nav_step(step: int, list_size: int) -> void:
 	if list_size <= 0:
 		return
 	selected_index = (selected_index + step + list_size) % list_size
+	_hover_hold = get_global_mouse_position()
 	_build_ui()
 	SoundManager.play_ui("menu_move")
 
@@ -769,9 +1029,44 @@ func _input(event: InputEvent) -> void:
 	var nav := MenuNav.step(event)
 	# page_delta CONSUMES the trigger axis, so a second read in the branch paged nothing on L2/R2.
 	var page := MenuPaging.page_delta(event)
+	## struktured 2026-11-29: "let L/R cycle characters in every screen (or L2+R2)". The shoulder
+	## BUTTONS (and the keyboard's Defer/Advance keys) now step the member; the analog TRIGGERS and
+	## PageUp/PageDown keep paging this list, which runs long on a developed character.
+	var member_step := 0
+	if page != 0 and not (event is InputEventJoypadMotion) \
+			and not (event is InputEventKey and (event as InputEventKey).keycode in [KEY_PAGEUP, KEY_PAGEDOWN]):
+		member_step = page
+		page = 0
 
 	if _picking:
 		_picking_input(event, nav)
+		return
+
+	if AbilityZoom.pressed(event):
+		if _zoomed or _has_selection():
+			_set_zoom(not _zoomed)
+		else:
+			SoundManager.play_ui("menu_error")
+		get_viewport().set_input_as_handled()
+		return
+
+	# Zoomed is a READING view: Back un-zooms (never closes), Confirm is refused out loud, the tabs hold still.
+	if _zoomed:
+		if event.is_action_pressed("ui_cancel") and not event.is_echo():
+			_set_zoom(false)
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("ui_accept") and not event.is_echo():
+			SoundManager.play_ui("menu_error")
+			get_viewport().set_input_as_handled()
+			return
+		if nav == "ui_left" or nav == "ui_right" or member_step != 0:
+			get_viewport().set_input_as_handled()
+			return
+
+	if member_step != 0:
+		_cycle_character(member_step)
+		get_viewport().set_input_as_handled()
 		return
 
 	# Tab switching. The 2026-04-30 fix echo-guarded this because holding Left/Right rebuilt the
@@ -798,6 +1093,12 @@ func _input(event: InputEvent) -> void:
 	# List navigation
 	var list_size = _abilities_list.size() if current_tab == Tab.ABILITIES else _passives_list.size()
 
+	## The wheel steps one row through the same owner as Up/Down (wrapping, as they do); the rows took clicks but ignored it.
+	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		_nav_step(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1, list_size)
+		get_viewport().set_input_as_handled()
+		return
+
 	if nav == "ui_up" or nav == "ui_down":
 		_nav_step(-1 if nav == "ui_up" else 1, list_size)
 		get_viewport().set_input_as_handled()
@@ -806,9 +1107,11 @@ func _input(event: InputEvent) -> void:
 		# Ability lists run long on a developed character; clamped rather than wrapped
 		# because a page jump that wraps past the end is disorienting.
 		if list_size > 0:
+			var page_from: int = selected_index
 			selected_index = clampi(selected_index + page * MenuPaging.PAGE_ROWS, 0, list_size - 1)
+			_hover_hold = get_global_mouse_position()
 			_build_ui()
-			SoundManager.play_ui("menu_move")
+			MenuPaging.play_step_cue(page_from, selected_index)
 		get_viewport().set_input_as_handled()
 
 	elif event.is_action_pressed("ui_accept") and not event.is_echo():
@@ -965,7 +1268,7 @@ func _on_ability_click(index: int) -> void:
 
 func _on_ability_hover(index: int) -> void:
 	"""Handle mouse hover on an ability"""
-	if current_tab != Tab.ABILITIES:
+	if current_tab != Tab.ABILITIES or _hover_is_a_still_pointer():
 		return
 	if index != selected_index:
 		selected_index = index
@@ -984,12 +1287,20 @@ func _on_passive_click(index: int) -> void:
 
 func _on_passive_hover(index: int) -> void:
 	"""Handle mouse hover on a passive"""
-	if current_tab != Tab.PASSIVES:
+	if current_tab != Tab.PASSIVES or _hover_is_a_still_pointer():
 		return
 	if index != selected_index:
 		selected_index = index
 		_build_ui()
 		SoundManager.play_ui("menu_move")
+
+
+## True while the pointer has not moved since a non-mouse step rebuilt the rows; a real move clears the hold.
+func _hover_is_a_still_pointer() -> bool:
+	if _hover_hold != null and get_global_mouse_position() == _hover_hold:
+		return true
+	_hover_hold = null
+	return false
 
 
 func _close_menu() -> void:

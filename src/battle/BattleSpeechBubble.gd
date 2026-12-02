@@ -8,17 +8,20 @@ class_name BattleSpeechBubble
 const RESERVED_RIGHT_PX: float = 210.0
 const EDGE_MARGIN: float = 8.0
 const TOP_MARGIN: float = 48.0  # 2026-07-16 smoke: head-anchored bubbles on tall party sprites climbed into the AUTO button row (y 6..36) — keep bubbles below it
-const MAX_TEXT_WIDTH: float = 260.0
+## Quote body size. Was 13; 20 is ~1.5x so battle quips match other readable small text
+## after the font pass (Cowir Pixel is unchanged — it still comes from the theme).
+const QUIP_FONT_SIZE: int = 20
+const MAX_TEXT_WIDTH: float = 400.0
 ## A quip too long for two rows WIDENS before it grows a third. struktured 2026-08-29 and after: a
 ## tall bubble clips the crown of the enemy it is next to, and height is what occludes — width is
 ## already managed (clamped to the viewport, kept off the party panel by RESERVED_RIGHT_PX, slid past
-## the command menu by the keep-out rects). Measured with the shaper at the bubble's own font (13):
+## the command menu by the keep-out rects). Measured with the shaper at the bubble's own font (14, the 2x body face):
 ##   of the 25 scripted party lines at 260px:  1 row 1 · 2 rows 11 · 3 rows 13
 ##                              at 420px:      1 row 11 · 2 rows 14 · 3 rows 0
 ## and a 140-char LLM line (MAX_PARTY_LINE_CHARS) goes 4 rows -> 3. This changes no authored line,
 ## which is the half struktured has open: shortening the Mage/Cleric/Bard lines is still his call,
 ## and this removes the clipping those lines caused without making it.
-const MAX_TEXT_WIDTH_WIDE: float = 420.0
+const MAX_TEXT_WIDTH_WIDE: float = 680.0
 const WIDEN_STEP: float = 40.0
 ## Two rows is the target, not a limit: a line that cannot reach it by WIDTH keeps its rows.
 const WIDEN_TARGET_ROWS: int = 2
@@ -68,6 +71,13 @@ const TAIL_MAX_PX: float = 56.0
 ## True once a voice clip set the hold — that hold is in real seconds, so the tween must be too.
 var _voiced: bool = false
 var _panel: PanelContainer = null
+## The tail and the keep-out rects this bubble was last seated against; a menu that opens later changes them.
+var _pointer: Polygon2D = null
+var _seen_keep_out: Array = []
+## True while a menu covers this bubble and no move clears it: the bubble is not drawn, and returns when the menu leaves.
+var _waiting_behind_menu: bool = false
+## Reads the ceiling as it is now (the round banner's bottom); the banner wraps to a second line after a bubble is seated.
+var _ceiling_now: Callable = Callable()
 ## Returns screen Rect2s the player is reading (the open command menu) — read at layout time, when the menu exists.
 var _keep_out: Callable = Callable()
 
@@ -211,6 +221,10 @@ static func spawn(parent: Node, anchor_global_pos: Vector2, speaker_name: String
 		ceiling_y: float = TOP_MARGIN, keep_out: Callable = Callable(), voice_stream: AudioStream = null) -> BattleSpeechBubble:
 	if parent == null or not is_instance_valid(parent):
 		return null
+	# Autogrind is a watch-or-walk-away loop; quips, barks and their voice must stay off
+	# even when the player leaves engine speed below the 4x suppress (t376u).
+	if AutogrindSystem != null and AutogrindSystem.is_grinding:
+		return null
 	if Engine.time_scale >= SUPPRESS_TIME_SCALE:
 		return null
 	_live = _live.filter(func(e): return is_instance_valid(e["bubble"]) and not e["bubble"].is_queued_for_deletion())
@@ -272,7 +286,7 @@ func _present(anchor_global_pos: Vector2, speaker_name: String, line: String, bo
 
 	var name_label := Label.new()
 	name_label.text = speaker_name
-	name_label.add_theme_font_size_override("font_size", TextScale.scaled(9))
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", border_color)
 	name_label.add_theme_constant_override("outline_size", 3)
 	name_label.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.0, 0.9))
@@ -281,7 +295,7 @@ func _present(anchor_global_pos: Vector2, speaker_name: String, line: String, bo
 
 	var text_label := Label.new()
 	text_label.text = '"%s"' % line
-	text_label.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	text_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	text_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.7))
 	# Outline carries legibility now that the fill is see-through.
 	text_label.add_theme_constant_override("outline_size", 4)
@@ -289,7 +303,7 @@ func _present(anchor_global_pos: Vector2, speaker_name: String, line: String, bo
 	text_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	# SMALLEST width that fits the target rows — a short quip keeps the narrow bubble it has today.
 	text_label.custom_minimum_size = Vector2(wrap_width_for(text_label.text,
-		text_label.get_theme_font("font"), TextScale.scaled(13)), 0)
+		text_label.get_theme_font("font"), TextScale.scaled(14)), 0)
 	text_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(text_label)
 	add_child(bubble)
@@ -301,7 +315,7 @@ func _present(anchor_global_pos: Vector2, speaker_name: String, line: String, bo
 
 	# Height estimate keeps wrapped bubbles clear of the sprite head pre-layout.
 	var est_lines: int = int(ceil(float(line.length()) / 20.0))
-	var est_height: int = est_lines * 16 + 24
+	var est_height: int = est_lines * 24 + 28
 	position = anchor_global_pos + Vector2(SIDE_GAP_PX, -float(est_height + 28))
 	# Top clamp happens HERE (pre-tween) so the float-up tween's captured y never jumps.
 	position.y = maxf(position.y, _ceiling_y)
@@ -314,7 +328,7 @@ func _present(anchor_global_pos: Vector2, speaker_name: String, line: String, bo
 	var anchor_x: float = anchor_global_pos.x
 	_anchor_global = anchor_global_pos
 	# NOT bubble.ready: spawn() adds this node to the tree BEFORE _present runs, so add_child(bubble) above makes the panel ready SYNCHRONOUSLY and a later connect misses the signal forever. Measured 2026-08-22 — is_node_ready() is already true here, so the whole layout pass had been DEAD since the 2026-07-01 extraction.
-	_finalize_layout(bubble, pointer, anchor_x, prefer_right)
+	_settle_next_frame(bubble, pointer, anchor_x, prefer_right)
 
 	_start_float()
 
@@ -335,11 +349,17 @@ func _start_float() -> void:
 	tween.tween_callback(queue_free)
 
 
+## A one-shot frame connection, not an await: a bubble freed before the frame drops it, so nothing resumes dead (.856 GONE).
+func _settle_next_frame(bubble: PanelContainer, pointer: Polygon2D, anchor_x: float, prefer_right: bool) -> void:
+	if not is_inside_tree():
+		return
+	get_tree().process_frame.connect(_finalize_layout.bind(bubble, pointer, anchor_x, prefer_right), CONNECT_ONE_SHOT)
+
+
 ## Runs one frame after build, when the PanelContainer finally has a real size.
 func _finalize_layout(bubble: PanelContainer, pointer: Polygon2D, anchor_x: float, prefer_right: bool) -> void:
 	if not is_inside_tree():
 		return
-	await get_tree().process_frame
 	if not (is_instance_valid(pointer) and is_instance_valid(bubble) and is_instance_valid(self)):
 		return
 	var bw: float = bubble.size.x
@@ -350,7 +370,80 @@ func _finalize_layout(bubble: PanelContainer, pointer: Polygon2D, anchor_x: floa
 		_lift_clear_of(cover, bubble.size)
 	_build_tail(pointer, bubble.size, Vector2(anchor_x - position.x, _anchor_global.y - position.y))
 	_panel = bubble
+	_pointer = pointer
+	_seen_keep_out = _keep_out_now()
+	reclear()
 	_retire_overlapped_elders()
+
+
+## The keep-out rects as they are this frame.
+func _keep_out_now() -> Array:
+	if not _keep_out.is_valid():
+		return []
+	var rects = _keep_out.call()
+	return (rects as Array).duplicate() if rects is Array else []
+
+
+## struktured 2026-11-19 ("the speech bubbles cut off text"): a line spoken at turn start was laid out before the command
+## menu opened, and the menu then drew over its rows. A seated bubble watches the keep-out and steps clear when it changes.
+func _process(_delta: float) -> void:
+	if _panel == null or not is_instance_valid(_panel):
+		return
+	_follow_ceiling()
+	var now := _keep_out_now()
+	if now == _seen_keep_out:
+		return
+	_seen_keep_out = now
+	reclear()
+
+
+## The caller hands over how to read the ceiling, so a banner that grows later still pushes the bubble down off it.
+func watch_ceiling(read: Callable) -> void:
+	_ceiling_now = read
+
+
+## A banner that grew over a seated bubble: the bubble drops to the new ceiling and its float is re-aimed (adhoc 26687, 200%).
+func _follow_ceiling() -> void:
+	if not _ceiling_now.is_valid():
+		return
+	var c = _ceiling_now.call()
+	if not (c is float or c is int):
+		return
+	var ceiling: float = maxf(TOP_MARGIN, float(c))
+	if ceiling <= _ceiling_y + 0.5:
+		return
+	_ceiling_y = ceiling
+	if position.y - _float_px >= ceiling:
+		return
+	position.y = ceiling
+	_float_px = 0.0
+	_start_float()
+	if _pointer != null and is_instance_valid(_pointer):
+		_build_tail(_pointer, _panel.size, Vector2(_anchor_global.x - position.x, _anchor_global.y - position.y))
+
+
+## Seats this bubble against the keep-out rects as they are now: sideways if a side is clear, else above the menu.
+## With neither, its text would sit under the menu (cowir-main 26648: never), so it waits undrawn until the menu leaves.
+func reclear() -> void:
+	if _panel == null or not is_instance_valid(_panel) or _pointer == null or not is_instance_valid(_pointer):
+		return
+	var size: Vector2 = _panel.size
+	if _covering_rect(position.x, size).size != Vector2.ZERO:
+		var anchor_x: float = _anchor_global.x
+		position.x = _clear_keep_out(position.x, size, anchor_x)
+		var cover := _covering_rect(position.x, size)
+		if cover.size != Vector2.ZERO:
+			_lift_clear_of(cover, size)
+		_build_tail(_pointer, size, Vector2(anchor_x - position.x, _anchor_global.y - position.y))
+	var was_waiting := _waiting_behind_menu
+	_waiting_behind_menu = _covering_rect(position.x, size).size != Vector2.ZERO
+	_panel.visible = not _waiting_behind_menu
+	_pointer.visible = not _waiting_behind_menu
+	## An undrawn bubble keeps its hold: the clock stops while the menu covers it and the whole hold plays once it is drawn.
+	if _waiting_behind_menu and _float_tween != null and _float_tween.is_valid():
+		_float_tween.pause()
+	elif was_waiting and not _waiting_behind_menu:
+		_start_float()
 
 
 ## Places the bubble BESIDE the speaker, flipping side when the clamp would drag it back onto them — centring on the anchor is what covered the sprite (struktured 2026-08-22).

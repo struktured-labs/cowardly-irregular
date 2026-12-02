@@ -14,6 +14,8 @@ var TRACKS: Array = []  # [[id, display_name], ...] populated by _load_manifest_
 ## How many rows to show at once in the scroll window
 const VISIBLE_ROWS = 14
 const ROW_HEIGHT = 32
+## The title's authored size at 100%; the subtitle seat measures the title's growth from this.
+const TITLE_BASE_PX := 18
 ## Reserved under the list for the "Now Playing" line and the footer, at 100%.
 const BOTTOM_RESERVE := 56.0
 
@@ -216,14 +218,14 @@ func _build_ui() -> void:
 	var title = Label.new()
 	title.text = "JUKEBOX"
 	title.position = Vector2(16, 8)
-	title.add_theme_font_size_override("font_size", TextScale.scaled(18))
+	title.add_theme_font_size_override("font_size", TextScale.scaled(TITLE_BASE_PX))
 	title.add_theme_color_override("font_color", TEXT_COLOR)
 	_panel.add_child(title)
 
 	var subtitle = Label.new()
 	subtitle.text = "[DEBUG] Music track browser"
-	subtitle.position = Vector2(16, 30.0 * us)
-	subtitle.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	subtitle.position = Vector2(16, _subtitle_y(title, us))
+	subtitle.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	subtitle.add_theme_color_override("font_color", DISABLED_COLOR)
 	_panel.add_child(subtitle)
 
@@ -240,7 +242,7 @@ func _build_ui() -> void:
 
 		var lbl = Label.new()
 		lbl.position = Vector2(10, 6)
-		lbl.add_theme_font_size_override("font_size", TextScale.scaled(13))
+		lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		lbl.add_theme_color_override("font_color", TEXT_COLOR)
 		highlight.add_child(lbl)
 		_row_labels.append(lbl)
@@ -253,7 +255,7 @@ func _build_ui() -> void:
 	scroll_up_lbl.name = "ScrollUp"
 	scroll_up_lbl.text = ""
 	scroll_up_lbl.position = Vector2(_panel.size.x - 24, list_y)
-	scroll_up_lbl.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	scroll_up_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	scroll_up_lbl.add_theme_color_override("font_color", DISABLED_COLOR)
 	_panel.add_child(scroll_up_lbl)
 
@@ -261,7 +263,7 @@ func _build_ui() -> void:
 	scroll_dn_lbl.name = "ScrollDown"
 	scroll_dn_lbl.text = ""
 	scroll_dn_lbl.position = Vector2(_panel.size.x - 24, list_y + float(_rows_shown() - 1) * _row_h())
-	scroll_dn_lbl.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	scroll_dn_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	scroll_dn_lbl.add_theme_color_override("font_color", DISABLED_COLOR)
 	_panel.add_child(scroll_dn_lbl)
 
@@ -269,7 +271,7 @@ func _build_ui() -> void:
 	_now_playing_label = Label.new()
 	_now_playing_label.position = Vector2(16, _panel.size.y - 48.0 * us)
 	_now_playing_label.size = Vector2(_panel.size.x - 32, 18.0 * us)
-	_now_playing_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	_now_playing_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_now_playing_label.add_theme_color_override("font_color", PLAYING_COLOR)
 	_now_playing_label.name = "NowPlaying"
 	_panel.add_child(_now_playing_label)
@@ -279,7 +281,7 @@ func _build_ui() -> void:
 	var footer = Label.new()
 	footer.text = build_footer_text()
 	footer.position = Vector2(16, _panel.size.y - 28.0 * us)
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	_panel.add_child(footer)
 
@@ -408,6 +410,12 @@ func _input(event: InputEvent) -> void:
 	## and an axis carries NO echo flag, so the old guard took every step of a ramp: one nudge moved
 	## FIVE of 161 rows, on the screen whose entire purpose is browsing a long list. The echo check
 	## was written for a held key and a key is the only input it can see (@cowir-controller, .367).
+	## The wheel steps one row, as the arrows do (clamped, silent at an end); the list's 161 rows took clicks but ignored it.
+	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		_nav_step(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+		get_viewport().set_input_as_handled()
+		return
+
 	var nav: String = MenuNav.step(event)
 	# page_delta CONSUMES the trigger axis, so a second read in the branch paged nothing on L2/R2.
 	var page := MenuPaging.page_delta(event)
@@ -417,12 +425,13 @@ func _input(event: InputEvent) -> void:
 
 	elif page != 0:
 		# 153 tracks — one row at a time is unusable.
+		var page_from: int = selected_index
 		selected_index = clampi(selected_index + page * MenuPaging.PAGE_ROWS, 0, TRACKS.size() - 1)
 		_clamp_scroll()
 		_refresh_list()
 		_update_selection()
 		if SoundManager:
-			SoundManager.play_ui("menu_move")
+			MenuPaging.play_step_cue(page_from, selected_index)
 		get_viewport().set_input_as_handled()
 
 	elif event.is_action_pressed("ui_accept") and not event.is_echo():
@@ -433,6 +442,16 @@ func _input(event: InputEvent) -> void:
 ## The layout multiplier: the same factor the fonts take, never below 1.0 so 100% is unchanged.
 func _ui_scale() -> float:
 	return maxf(1.0, float(TextScale.scaled(1000)) / 1000.0)
+
+
+## Seats the subtitle below the title's MEASURED growth: a pixel face steps in whole multiples (18 px is 2x, 23 px is 3x), so 30·us alone lets it crowd.
+func _subtitle_y(title: Label, us: float) -> float:
+	var f: Font = UiFont.of(title)
+	var fs: int = title.get_theme_font_size("font_size")
+	if f == null or fs <= 0:
+		return 30.0 * us
+	var grown: float = (f.get_ascent(fs) + f.get_descent(fs)) - (f.get_ascent(TITLE_BASE_PX) + f.get_descent(TITLE_BASE_PX))
+	return maxf(30.0 * us, 30.0 + grown)
 
 
 ## A row's band, scaled with its label's font.

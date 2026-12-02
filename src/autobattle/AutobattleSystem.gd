@@ -31,6 +31,7 @@ var cancel_all_next_turn: bool = false
 
 ## Max profiles per character (GBA-like limit)
 const MAX_PROFILES_PER_CHARACTER: int = 8
+const PROFILE_NAME_MAX := 16  # the rename keyboard's cap; every profile-name writer applies it via cap_profile_name
 
 ## character_id → job_id for the named starter party. Item 13: used to seed
 ## real Defensive/Aggressive preset profiles from AutobattleRuleTemplates
@@ -97,8 +98,12 @@ const CONDITION_TYPES = {
 	"enemy_has_status": "Enemy Has Status",
 	"not_enemy_has_status": "No Enemy Has Status",
 	"enemy_weak_to": "Enemy Weak To",
+	"enemy_resists": "Enemy Resists",
+	"enemy_charging": "Enemy Charging",
+	"enemy_signature_in": "Enemy Signature In",
 	"ally_mp_percent": "Ally MP %",
 	"ally_dead": "Ally Is Down",
+	"ally_fallen": "Allies Fallen",
 	"is_night": "Is Night",
 	"weather": "Weather Is",
 	"has_buff": "Has Buff",
@@ -113,7 +118,7 @@ const CONDITION_TYPES = {
 ## ⚠️ setup_complete is nullary BY BEHAVIOUR (:392 reads active_buffs and current_ap, never
 ## op or value) but the prompt grammar lists only the other three. Derived from the arms,
 ## not from the grammar, because the arms are what decides at runtime.
-const NULLARY_CONDITIONS: Array[String] = ["ally_dead", "is_night", "always", "setup_complete"]
+const NULLARY_CONDITIONS: Array[String] = ["ally_dead", "is_night", "always", "setup_complete", "enemy_charging"]
 
 ## String-based operators
 const OPERATORS = {
@@ -144,6 +149,8 @@ const TARGET_TYPES = {
 	"weakest_to_ability": "Exploit Weakness",
 	"lowest_hp_ally": "Lowest HP Ally",
 	"all_allies": "All Allies",
+	"single_ally": "One Ally",
+	"dead_ally": "Fallen Ally",
 	"self": "Self"
 }
 
@@ -409,6 +416,34 @@ func _evaluate_grid_condition(combatant: Combatant, condition: Dictionary) -> bo
 					return true
 			return false
 
+		## The other half of the weakness read: don't open with fire when anything on the field shrugs it off.
+		"enemy_resists":
+			var resisted: String = str(condition.get("element", ""))
+			if resisted == "":
+				return false
+			for enemy in _get_enemies_for(combatant):
+				if resisted in enemy.elemental_resistances:
+					return true
+			return false
+
+		## A boss on a cadence clock is gathering its signature right now (BossCadence; the charge turn telegraphs it).
+		"enemy_charging":
+			for enemy in _get_enemies_for(combatant):
+				if BossCadence.is_charging(enemy.get_meta("_cadence", {})):
+					return true
+			return false
+
+		## Boss turns until the soonest signature release among living enemies; false when no enemy keeps a clock.
+		"enemy_signature_in":
+			var bm = get_node_or_null("/root/BattleManager")
+			var soonest := -1
+			for enemy in _get_enemies_for(combatant):
+				var cfg: Dictionary = bm._cadence_config(enemy) if bm != null and bm.has_method("_cadence_config") else {}
+				var t: int = BossCadence.turns_to_release(enemy.get_meta("_cadence", {}), cfg)
+				if t >= 0 and (soonest < 0 or t < soonest):
+					soonest = t
+			return soonest >= 0 and _compare_str(soonest, op, value)
+
 		"enemy_hp_percent":
 			var target = _get_lowest_hp_enemy(combatant)
 			if target:
@@ -443,7 +478,8 @@ func _evaluate_grid_condition(combatant: Combatant, condition: Dictionary) -> bo
 			return _compare_str(enemies.size(), op, value)
 
 		"ally_count":
-			var allies = _get_allies_for(combatant)
+			# Party members only: a guest beside them must not change what "ally count" has always meant (0..5).
+			var allies = _get_allies_for(combatant).filter(func(a): return not a.is_guest)
 			return _compare_str(allies.size(), op, value)
 
 		"item_count":
@@ -486,6 +522,11 @@ func _evaluate_grid_condition(combatant: Combatant, condition: Dictionary) -> bo
 			# rule actually means, and it is party-size independent.
 			return _get_dead_allies_for(combatant).size() > 0
 
+		"ally_fallen":
+			# Count of downed allies, so "if two are down, revive" is expressible without knowing
+			# the party size and inverting ally_count.
+			return _compare_str(_get_dead_allies_for(combatant).size(), op, value)
+
 		"is_night":
 			# msg 2916/2959 (cowir-ai grammar ruling): NULLARY and night-band ONLY — no operator, no value, no dusk. Truth condition is exactly GameState.is_night(), because shipping a rule vocabulary term whose meaning diverges from the identically-named engine method is a lying name: the player reads `is_night`, reasons from observed game behaviour, and gets a rule that fires on a band they didn't expect. If "at dusk" is ever wanted it's a SECOND nullary sibling (is_dusk), never a band parameter — a parameterized band can be malformed by the Rule Composer LLM ("midnight"), a nullary cannot.
 			var gs: Node = get_node_or_null("/root/GameState")
@@ -521,6 +562,7 @@ const CONDITION_REQUIRED_FIELD := {
 	"enemy_has_status": "status",
 	"not_enemy_has_status": "status",
 	"enemy_weak_to": "element",
+	"enemy_resists": "element",
 	"item_count": "item_id",
 	"has_buff": "stat",
 	"not_has_buff": "stat",
@@ -531,8 +573,8 @@ const CONDITION_REQUIRED_FIELD := {
 ## CONDITION_TYPES exactly — a type in neither is one validate_rule waves through unexamined.
 const CONDITION_NO_PAYLOAD := [
 	"hp_percent", "mp_percent", "ap", "enemy_hp_percent", "ally_hp_percent", "ally_mp_percent",
-	"turn", "enemy_count", "ally_count", "setup_complete", "is_night", "ally_dead", "always",
-	"volatility_band",
+	"turn", "enemy_count", "ally_count", "setup_complete", "is_night", "ally_dead", "ally_fallen", "always",
+	"volatility_band", "enemy_charging", "enemy_signature_in",
 ]
 
 
@@ -614,6 +656,12 @@ func validate_rule(rule: Dictionary, deep_check_character_id: String = "") -> Ar
 ## failure mode of that drift is a prompt that confidently teaches rules the
 ## validator then rejects.
 func get_deep_check_kit(character_id: String) -> Dictionary:
+	# He has no job: his kit is the fixed four, all free.
+	if character_id == CompanionData.ID:
+		var guest_costs: Dictionary = {}
+		for aid in CompanionData.KIT:
+			guest_costs[aid] = int(JobSystem.get_ability(aid).get("mp_cost", 0))
+		return {"resolved": true, "job_id": "", "kit": Array(CompanionData.KIT), "full_kit": Array(CompanionData.KIT), "max_mp": CompanionData.MAX_MP, "costs": guest_costs}
 	var job_id: String = _resolve_job_for_character(character_id)
 	var job: Dictionary = JobSystem.get_job(job_id)
 	if job.is_empty():
@@ -900,6 +948,14 @@ func _get_target_by_type(combatant: Combatant, target_type: String) -> Combatant
 			# Single-target fallback: first living ally (used when caller can't expand)
 			var allies = _get_all_alive_allies(combatant)
 			return allies[0] if allies.size() > 0 else combatant
+		"single_ally":
+			# Same subject as a heal without a more specific pick: the most hurt living ally.
+			return _get_lowest_hp_ally(combatant)
+		"dead_ally":
+			var fallen: Array[Combatant] = _get_dead_allies_for(combatant)
+			if fallen.is_empty():
+				fallen = _get_revivable_allies(combatant)
+			return fallen[0] if fallen.size() > 0 else null
 		"self":
 			return combatant
 		_:
@@ -1004,8 +1060,7 @@ func _get_all_alive_allies(combatant: Combatant) -> Array[Combatant]:
 
 func _get_character_id(combatant: Combatant) -> String:
 	"""Get unique character ID for a combatant"""
-	# Use combatant name as ID for now
-	return combatant.combatant_name.to_lower().replace(" ", "_")
+	return combatant.rules_id()
 
 
 func _get_item_count(combatant: Combatant, item_id: String) -> int:
@@ -1050,6 +1105,8 @@ func toggle_autobattle(character_id: String) -> bool:
 
 func get_character_script(character_id: String) -> Dictionary:
 	"""Get active autobattle script for a character"""
+	if character_id == CompanionData.ID:
+		return _companion_script()
 	_ensure_character_profiles(character_id)
 	var data = character_profiles[character_id]
 	var active_idx = data.get("active", 0)
@@ -1083,44 +1140,58 @@ func describe_rules_for_llm(rules: Array, max_rules: int = 6) -> String:
 	return "\n".join(lines)
 
 
+## The same reading for a PLAYER: abilities and items by their display names, not their ids.
+func describe_rules_for_player(rules: Array) -> String:
+	var lines: PackedStringArray = PackedStringArray()
+	for i in range(rules.size()):
+		if rules[i] is Dictionary:
+			lines.append("%d. %s" % [i + 1, describe_rule_for_llm(rules[i] as Dictionary, true)])
+	return "\n".join(lines)
+
+
 ## One rule as "IF <conditions> THEN <actions>". Unknown keys degrade to their raw id.
-func describe_rule_for_llm(rule: Dictionary) -> String:
+func describe_rule_for_llm(rule: Dictionary, display_names: bool = false) -> String:
 	var conds: Array = rule.get("conditions", []) as Array
 	var cond_parts: PackedStringArray = PackedStringArray()
 	for c in conds:
 		if c is Dictionary:
-			cond_parts.append(_describe_condition_for_llm(c as Dictionary))
+			cond_parts.append(_describe_condition_for_llm(c as Dictionary, display_names))
 	var acts: Array = rule.get("actions", []) as Array
 	var act_parts: PackedStringArray = PackedStringArray()
 	for a in acts:
 		if a is Dictionary:
-			act_parts.append(_describe_action_for_llm(a as Dictionary))
+			act_parts.append(_describe_action_for_llm(a as Dictionary, display_names))
 	var cond_text: String = " AND ".join(cond_parts) if cond_parts.size() > 0 else "ALWAYS"
 	var act_text: String = " + ".join(act_parts) if act_parts.size() > 0 else "(no action)"
 	return "IF %s THEN %s" % [cond_text, act_text]
 
 
-func _describe_condition_for_llm(c: Dictionary) -> String:
+func _describe_condition_for_llm(c: Dictionary, display_names: bool = false) -> String:
 	var ctype: String = str(c.get("type", "?"))
 	if ctype == "always":
 		return "ALWAYS"
 	var label: String = str(CONDITION_TYPES.get(ctype, ctype))
-	# The subject key varies by condition type; take whichever identifying one is present.
+	## The subject is the field the validator requires for this type, so the reading cannot drop it.
 	var subject: String = ""
-	for key in ["status", "item_id", "buff", "ability_id"]:
-		if c.has(key):
-			subject = " " + str(c[key])
-			break
+	var key: String = str(CONDITION_REQUIRED_FIELD.get(ctype, ""))
+	if key != "" and c.has(key):
+		var shown: String = str(c[key])
+		if display_names and key == "item_id":
+			shown = str(ItemSystem.get_item(shown).get("name", shown))
+		subject = " " + shown
 	var op: String = str(c.get("op", c.get("compare_op", "")))
 	if op == "" or not c.has("value"):
 		return (label + subject).strip_edges()
 	return "%s%s %s %s" % [label, subject, op, str(c.get("value", ""))]
 
 
-func _describe_action_for_llm(a: Dictionary) -> String:
+func _describe_action_for_llm(a: Dictionary, display_names: bool = false) -> String:
 	var atype: String = str(a.get("type", "?"))
 	var name: String = str(ACTION_TYPES.get(atype, atype)).to_lower()
 	var id: String = str(a.get("id", ""))
+	if display_names and id != "":
+		var row: Dictionary = ItemSystem.get_item(id) if atype == "item" else JobSystem.get_ability(id)
+		id = str(row.get("name", id))
 	var target: String = str(a.get("target", ""))
 	var out: String = name if id == "" else "%s %s" % [name, id]
 	if target != "":
@@ -1134,6 +1205,9 @@ func _describe_action_for_llm(a: Dictionary) -> String:
 ## See the const's own note in AutobattleGridEditor.
 func set_character_script(character_id: String, script: Dictionary) -> void:
 	"""Set active autobattle script for a character"""
+	if character_id == CompanionData.ID:
+		_set_companion_script(script)
+		return
 	_ensure_character_profiles(character_id)
 	var data = character_profiles[character_id]
 	var active_idx = data.get("active", 0)
@@ -1146,6 +1220,26 @@ func set_character_script(character_id: String, script: Dictionary) -> void:
 	reset_rule_fire_counts(character_id)
 	_save_character_profiles()
 	character_script_changed.emit(character_id)
+
+
+## The companion's rules live in the SAVE (GameState.companion.script), not in the machine-wide
+## profiles.json: they are per playthrough, and later they become a boss.
+func _companion_script() -> Dictionary:
+	var gs: Node = get_node_or_null("/root/GameState") if is_inside_tree() else null
+	if gs == null or not ("companion" in gs):
+		return CompanionData.default_script()
+	var stored: Variant = gs.companion.get("script")
+	if not (stored is Dictionary) or not (stored as Dictionary).has("rules"):
+		gs.companion["script"] = CompanionData.default_script()
+	return gs.companion["script"]
+
+
+func _set_companion_script(script: Dictionary) -> void:
+	var gs: Node = get_node_or_null("/root/GameState") if is_inside_tree() else null
+	if gs != null and "companion" in gs:
+		gs.companion["script"] = script
+	reset_rule_fire_counts(CompanionData.ID)
+	character_script_changed.emit(CompanionData.ID)
 
 
 ## Profile Management Functions
@@ -1282,7 +1376,7 @@ func create_new_profile(character_id: String, name: String = "") -> int:
 		name = "Custom %d" % (profiles.size() + 1)
 
 	profiles.append({
-		"name": name,
+		"name": cap_profile_name(name),
 		"script": _create_empty_script(character_id)
 	})
 
@@ -1298,9 +1392,19 @@ func rename_profile(character_id: String, index: int, new_name: String) -> bool:
 	if index < 0 or index >= profiles.size() or new_name.is_empty():
 		return false
 
-	profiles[index]["name"] = new_name
+	profiles[index]["name"] = cap_profile_name(new_name)
 	_save_character_profiles()
 	return true
+
+
+
+## Every profile-name writer goes through this (create, rename, an installed composition), so a name can never be
+## longer than the rename keyboard allows: an LLM-composed title used to become the profile name uncapped and run off
+## the editor's profile pill. Over the cap it is cut with "…" INSIDE the cap. Names already in a save are not touched.
+static func cap_profile_name(n: String) -> String:
+	if n.length() <= PROFILE_NAME_MAX:
+		return n
+	return n.substr(0, PROFILE_NAME_MAX - 1).strip_edges() + "…"
 
 
 func install_composition_as_new_profile(character_id: String, composition: Dictionary) -> int:
@@ -1317,7 +1421,7 @@ func install_composition_as_new_profile(character_id: String, composition: Dicti
 	var raw_rules = composition.get("rules", [])
 	var rules: Array = raw_rules if raw_rules is Array else []
 	profiles.append({
-		"name": comp_name,
+		"name": cap_profile_name(comp_name),  # the full title stays in script.name, and the editor's install line shows it
 		"script": {
 			"character_id": character_id,
 			"name": comp_name,
@@ -2447,7 +2551,11 @@ func _get_enemies_for(combatant: Combatant) -> Array[Combatant]:
 		return []
 	var is_player = combatant in bm.player_party
 	var enemy_party = bm.enemy_party if is_player else bm.player_party
-	return enemy_party.filter(func(e): return e.is_alive)
+	var legal: Array[Combatant] = []
+	for t in DamageRules.legal_hostile_targets(enemy_party.filter(func(e): return e.is_alive), enemy_party):
+		if t is Combatant:
+			legal.append(t)
+	return legal
 
 
 func _get_dead_allies_for(combatant: Combatant) -> Array[Combatant]:

@@ -34,6 +34,11 @@
       {"speaker": "Dorrit", "text": "'Exception granted. Training records flagged for review.' It changes nothing. It's in the record. Both of those are true and the second one is bigger.", "theme": "villager"},
       {"speaker": "Dorrit", "text": "The report says the questions came back after the training. 'The Director's recalibration doesn't hold perfectly. There are always deviations.' They wrote that down. About me. I'm a deviation.", "theme": "villager"},
       {"speaker": "Dorrit", "text": "I've been a deviation my whole life and nobody wrote it down before. I think I'm going to keep this.", "theme": "villager"}
+    ],
+    "idle_after_complete": [
+      "The report's in my locker. I read it on breaks. 'Deviation.' It's a good word.",
+      "Twelve words is optimal. I'm over. I've stopped apologising for it.",
+      "The questions still come back. I write them down now. Someone should."
     ]
   },
   "objectives": [

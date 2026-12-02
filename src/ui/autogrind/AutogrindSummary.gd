@@ -13,7 +13,7 @@ const LABEL_COLOR = Color(0.6, 0.6, 0.7)
 ## Same blue the console uses for advice, so the two surfaces read as one voice.
 const ADVICE_COLOR = Color(0.624, 0.827, 1.0)
 ## One source for the size the header RESERVES and the label DRAWS at -- two numbers drifted here before.
-const ADVICE_FONT_SIZE := 11
+const ADVICE_FONT_SIZE := 14
 const VALUE_COLOR = Color(0.4, 0.9, 0.4)
 const BAD_COLOR = Color(0.9, 0.3, 0.3)
 const BADGE_NEW_COLOR = Color(1.0, 0.85, 0.2)
@@ -184,6 +184,9 @@ func _build_ui() -> void:
 	var badge_row_h: float = _grew(40.0) * badge_rows
 	var badge_header_h := _grew(20.0) if all_badges.size() > 0 else 0.0
 	var advice: String = _interrupt_advice(str(AutogrindSystem.last_interrupt_rule))
+	## A meta-boss that wiped the party speaks here instead: it is why the session stopped.
+	if str(_stats.get("meta_boss_last_word", "")) != "":
+		advice = str(_stats["meta_boss_last_word"])
 	## Header is 68 px bare, 86 with the advice line; every stats offset derives from it so the panel cannot overflow.
 	## Derived from the WRAPPED height, against the NARROW panel width -- 520 is the worst case and
 	## panel_w only ever widens below, so over-reserving is the safe direction and overlap is not.
@@ -197,9 +200,26 @@ func _build_ui() -> void:
 		advice_h = ThemeDB.fallback_font.get_multiline_string_size(
 			advice, HORIZONTAL_ALIGNMENT_LEFT, panel_w - 40.0, TextScale.scaled(ADVICE_FONT_SIZE),
 			-1, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE).y
-	var head_h: float = _grew(68.0) if advice == "" else _grew(56.0) + maxf(advice_h, float(TextScale.scaled(ADVICE_FONT_SIZE))) + _grew(14.0)
+	## The header stacks by the face's own line heights, so a taller line box pushes the next line down instead of under it.
+	var title_y: float = _grew(12.0)
+	var reason_y: float = maxf(_grew(38.0), title_y + UiFont.display().get_height(TextScale.scaled(18)) + 2.0)
+	var advice_y: float = maxf(_grew(56.0), reason_y + UiFont.display().get_height(TextScale.scaled(14)) + 2.0)
+	var head_h: float = maxf(_grew(68.0), advice_y + _grew(12.0)) if advice == "" else advice_y + maxf(advice_h, float(TextScale.scaled(ADVICE_FONT_SIZE))) + _grew(14.0)
 	var rows_per_col: int = stats_data.size()
-	var panel_h = head_h + rows_per_col * row_h + badge_header_h + badge_row_h + 50.0
+	## The value box starts past the widest label the face draws, at the largest row font: VALUE_BOX_LEFT scales by 1.25 where the face doubles.
+	var probe_px: int = TextScale.scaled(14)
+	var label_w: float = 0.0
+	var value_w: float = 0.0
+	for entry in stats_data:
+		if entry.has("fit_reason"):
+			continue
+		label_w = maxf(label_w, UiFont.display().get_string_size(str(entry["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, probe_px).x)
+		if not entry.has("fit_items"):
+			value_w = maxf(value_w, UiFont.display().get_string_size(str(entry["value"]), HORIZONTAL_ALIGNMENT_LEFT, -1, probe_px).x)
+	var value_left: float = maxf(_grew(VALUE_BOX_LEFT), _grew(30.0) + label_w + _grew(8.0))
+	## The footer (separator at -40, prompt at -30) scales with Text Size; a literal 50 reserved 1.0x's footer at 2.0x and overflowed onto it.
+	var footer_h: float = _grew(50.0)
+	var panel_h = head_h + rows_per_col * row_h + badge_header_h + badge_row_h + footer_h
 	## A long session (full party, rule notes, permadeath, badges) stacked past 720 px and hid the grade and the achievements.
 	var max_h: float = vp_size.y - 40
 	if panel_h > max_h:
@@ -211,22 +231,32 @@ func _build_ui() -> void:
 		## ⛔ TWO COLUMNS ONLY IF A COLUMN CAN HOLD A ROW. At 2.0x a 510px column cannot: the value box
 		## starts before the label ends and "Battles Won" draws over "148" (measured). One tall column
 		## is worse vertically and the row cap below handles that; an overlapping row is unreadable.
-		if (panel_w - 20.0) / 2.0 >= _grew(VALUE_BOX_LEFT) + _grew(170.0) + _grew(30.0):
+		if (panel_w - 20.0) / 2.0 >= value_left + maxf(_grew(170.0), value_w + 2.0) + _grew(30.0):
 			rows_per_col = int(ceil(stats_data.size() / 2.0))
 		badge_layout = _layout_badges(all_badges, panel_w)
 		badge_rows = int(badge_layout[badge_layout.size() - 1]["row"]) + 1 if badge_layout.size() > 0 else 0
 		badge_row_h = _grew(40.0) * badge_rows
-		panel_h = head_h + rows_per_col * row_h + badge_header_h + badge_row_h + 50.0
+		panel_h = head_h + rows_per_col * row_h + badge_header_h + badge_row_h + footer_h
+		## Hidden badges are counted in their header, so badge ROWS give way before a stats row shrinks onto the prompt (2.0x).
+		if panel_h > max_h and badge_rows > 0:
+			var spare: float = max_h - (head_h + rows_per_col * row_h + badge_header_h + footer_h)
+			badge_row_h = clampf(floorf(spare / _grew(40.0)), 0.0, float(badge_rows)) * _grew(40.0)
+			panel_h = head_h + rows_per_col * row_h + badge_header_h + badge_row_h + footer_h
 		if panel_h > max_h:
-			row_h = maxf(18.0, (max_h - head_h - badge_header_h - badge_row_h - 50.0) / maxf(rows_per_col, 1))
-			panel_h = head_h + rows_per_col * row_h + badge_header_h + badge_row_h + 50.0
+			row_h = maxf(18.0, (max_h - head_h - badge_header_h - badge_row_h - footer_h) / maxf(rows_per_col, 1))
+			panel_h = head_h + rows_per_col * row_h + badge_header_h + badge_row_h + footer_h
+		## At the 18 px floor the rule notes pushed ACHIEVEMENTS onto the continue prompt (2.0x); they give way first.
+		var two_col: bool = rows_per_col < stats_data.size()
+		while panel_h > max_h and _drop_last_noop_row(stats_data):
+			rows_per_col = int(ceil(stats_data.size() / 2.0)) if two_col else stats_data.size()
+			panel_h = head_h + rows_per_col * row_h + badge_header_h + badge_row_h + footer_h
 	panel_h = min(panel_h, max_h)
 	var col_w: float = panel_w if rows_per_col >= stats_data.size() else (panel_w - 20.0) / 2.0
 	## ⛔ THE ROW FONT FOLLOWS THE ROW. row_h shrinks (floor 18) when a long session will not fit the
 	## screen, and a scaled font in a shrunken row overlaps the row below. Capped here, so the setting
 	## is honoured up to the point the panel can take and every row stays readable past it -- the
 	## boundary is pinned by the guard rather than left to be discovered.
-	var stats_px: int = clampi(int(row_h) - 6, 8, TextScale.scaled(13))
+	var stats_px: int = clampi(int(row_h) - 6, 8, TextScale.scaled(14))
 
 	var panel = Control.new()
 	panel.position = Vector2((vp_size.x - panel_w) / 2, (vp_size.y - panel_h) / 2)
@@ -241,15 +271,15 @@ func _build_ui() -> void:
 
 	var title = Label.new()
 	title.text = "AUTOGRIND COMPLETE"
-	title.position = Vector2(_grew(20.0), _grew(12.0))
+	title.position = Vector2(_grew(20.0), title_y)
 	title.add_theme_font_size_override("font_size", TextScale.scaled(18))
 	title.add_theme_color_override("font_color", HEADER_COLOR)
 	panel.add_child(title)
 
 	var reason_lbl = Label.new()
 	reason_lbl.text = "Stopped: %s" % _reason
-	reason_lbl.position = Vector2(_grew(20.0), _grew(38.0))
-	reason_lbl.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	reason_lbl.position = Vector2(_grew(20.0), reason_y)
+	reason_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	reason_lbl.add_theme_color_override("font_color", LABEL_COLOR)
 	panel.add_child(reason_lbl)
 
@@ -262,7 +292,7 @@ func _build_ui() -> void:
 		advice_lbl.text = advice
 		advice_lbl.add_theme_font_size_override("font_size", TextScale.scaled(ADVICE_FONT_SIZE))
 		advice_lbl.add_theme_color_override("font_color", ADVICE_COLOR)
-		advice_lbl.position = Vector2(_grew(20.0), _grew(56.0))
+		advice_lbl.position = Vector2(_grew(20.0), advice_y)
 		advice_lbl.size = Vector2(panel_w - _grew(40.0), maxf(advice_h, float(TextScale.scaled(ADVICE_FONT_SIZE))))
 		panel.add_child(advice_lbl)
 
@@ -294,13 +324,20 @@ func _build_ui() -> void:
 		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		val.text = s["value"]
 		## The box used to be a fixed 170 px while the panel offers far more, so a long value ran off the SCREEN.
-		var box_w: float = maxf(_grew(170.0), col_w - _grew(VALUE_BOX_LEFT) - _grew(30.0))
+		var box_w: float = maxf(_grew(170.0), col_w - value_left - _grew(30.0))
 		val.position = Vector2(x0 + col_w - _grew(30.0) - box_w, y)
 		val.size = Vector2(box_w, _grew(20.0))
 		panel.add_child(val)
 		if s.has("fit_items"):
 			val.text = _fit_items(val, s["fit_items"], box_w)
 			val.size = Vector2(box_w, _grew(20.0))
+		if s.has("fit_reason"):
+			var font: Font = lbl.get_theme_font("font")
+			## The value's box shrinks to its text, so the reason gets the room up to the drawn value, not up to an empty box.
+			var val_w: float = minf(box_w, ceilf(font.get_string_size(val.text, HORIZONTAL_ALIGNMENT_LEFT, -1, stats_px).x) + 2.0) if font else box_w
+			val.position.x += box_w - val_w
+			val.size = Vector2(val_w, _grew(20.0))
+			lbl.text = fit_noop_reason(str(s["fit_reason"]), font, stats_px, val.position.x - _grew(8.0) - lbl.position.x)
 
 	y = head_h + rows_per_col * row_h
 
@@ -321,13 +358,20 @@ func _build_ui() -> void:
 		badge_header.text = "ACHIEVEMENTS  (%d new)" % newly.size() if newly.size() > 0 else "ACHIEVEMENTS"
 		if not_shown > 0:
 			badge_header.text += "  (+%d not shown)" % not_shown
-		badge_header.position = Vector2(_grew(20.0), y)
-		badge_header.add_theme_font_size_override("font_size", TextScale.scaled(12))
-		badge_header.add_theme_color_override("font_color", BADGE_NEW_COLOR if newly.size() > 0 else LABEL_COLOR)
-		panel.add_child(badge_header)
-		y += badge_header_h
+		# Never let the header print through the continue prompt when the cap has already
+		# spent the reserved badge rows.
+		if y + badge_header_h > panel_h - footer_h:
+			badge_header_h = 0.0
+		else:
+			badge_header.position = Vector2(_grew(20.0), y)
+			badge_header.add_theme_font_size_override("font_size", TextScale.scaled(14))
+			badge_header.add_theme_color_override("font_color", BADGE_NEW_COLOR if newly.size() > 0 else LABEL_COLOR)
+			panel.add_child(badge_header)
+			y += badge_header_h
 
 		for placement in badge_layout:
+			if badge_header_h <= 0.0:
+				break
 			if int(placement["row"]) >= rows_fit:
 				continue
 			var a: Dictionary = placement["badge"]
@@ -369,7 +413,7 @@ func _build_ui() -> void:
 	dismiss_lbl.text = "Press %s or %s to continue" % [g_ok, g_no]
 	dismiss_lbl.position = Vector2(0, panel_h - _grew(30.0))
 	dismiss_lbl.size = Vector2(panel_w, _grew(20.0))
-	dismiss_lbl.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	dismiss_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	dismiss_lbl.add_theme_color_override("font_color", LABEL_COLOR)
 	dismiss_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	panel.add_child(dismiss_lbl)
@@ -399,7 +443,7 @@ func _rules_summary() -> String:
 const VALUE_BOX_LEFT := 150.0
 
 ## The chip font, named once: _measure_badge_width and the chip Label must not drift apart.
-const CHIP_FONT_SIZE := 12
+const CHIP_FONT_SIZE := 14
 
 
 ## Drops trailing entries until the list fits `max_w` in the label's OWN font, so the cap follows the font rather than a guess.
@@ -422,6 +466,16 @@ const RULE_NOOP_ROWS_MAX := 3
 const RULE_NOOP_REASON_CHARS := 36
 
 
+## Too long for the row: drop the generic action prefix ("Member Casts: ") before cutting, so the named spell survives.
+static func noop_reason_label(reason: String) -> String:
+	if reason.length() <= RULE_NOOP_REASON_CHARS:
+		return reason
+	var at := reason.find(": ")
+	if at > 0 and reason.length() - (at + 2) <= RULE_NOOP_REASON_CHARS:
+		return reason.substr(at + 2)
+	return reason.substr(0, RULE_NOOP_REASON_CHARS - 1) + "…"
+
+
 ## A rule that fired and changed nothing (no potions, a silenced healer) counted as fired above; these rows say what stopped it.
 func _rule_noop_rows() -> Array:
 	var noops: Dictionary = _stats.get("rule_noops", {})
@@ -429,11 +483,39 @@ func _rule_noop_rows() -> Array:
 	reasons.sort_custom(func(a, b): return int(noops[a]) > int(noops[b]))
 	var rows: Array = []
 	for reason in reasons.slice(0, RULE_NOOP_ROWS_MAX):
-		var text: String = str(reason)
-		if text.length() > RULE_NOOP_REASON_CHARS:
-			text = text.substr(0, RULE_NOOP_REASON_CHARS - 1) + "…"
-		rows.append({"label": "  " + text, "value": "did nothing ×%d" % int(noops[reason]), "color": BAD_COLOR})
+		var text: String = noop_reason_label(str(reason))
+		rows.append({"label": "  " + text, "value": "did nothing ×%d" % int(noops[reason]), "color": BAD_COLOR, "fit_reason": str(reason)})
 	return rows
+
+
+## Fits a reason, indented, into max_w in the row's own font: the generic "Action: " prefix goes first, then the tail.
+static func fit_noop_reason(reason: String, font: Font, px: int, max_w: float) -> String:
+	if font == null:
+		return "  " + noop_reason_label(reason)
+	var fits := func(t: String) -> bool: return font.get_string_size("  " + t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= max_w
+	if fits.call(reason):
+		return "  " + reason
+	var base := reason
+	var at := reason.find(": ")
+	if at > 0:
+		base = reason.substr(at + 2)
+	for n in range(base.length(), 0, -1):
+		var t: String = base if n == base.length() else base.substr(0, n) + "…"
+		if fits.call(t):
+			return "  " + t
+	return "  …"
+
+
+## Removes the last rule-note row while more than one is left: the most frequent reason always stays.
+static func _drop_last_noop_row(stats_data: Array) -> bool:
+	var at: Array = []
+	for i in stats_data.size():
+		if stats_data[i].has("fit_reason"):
+			at.append(i)
+	if at.size() <= 1:
+		return false
+	stats_data.remove_at(at[at.size() - 1])
+	return true
 
 
 ## Only flag the case that is actually a problem: rules exist, they were evaluated many times, and

@@ -207,6 +207,18 @@
     "cost": 100,
     "flavor": "A rice-paper ball packed with alchemist's smoke. Throws badly, works perfectly. Will not fool any boss who has read the manual."
   },
+  "cowards_clause": {
+    "id": "cowards_clause",
+    "name": "Coward's Clause",
+    "category": 1,
+    "target_type": 1,
+    "description": "Returns the party to the dungeon's entrance. Won't work in towns, battles, or boss rooms.",
+    "effects": {
+      "escape_dungeon": true
+    },
+    "cost": 100,
+    "flavor": "Standard irregular contract, clause 12: any party may withdraw through the door they came in. The shop sells notarized copies cheap, because everyone pretends they will not need one."
+  },
   "tent": {
     "id": "tent",
     "name": "Tent",
@@ -1745,6 +1757,16 @@
     "effects": {},
     "cost": 0,
     "flavor": "'Consider it an investment in your surviving long enough to come back and buy more.' Shields that come back in one piece weren't doing their job."
+  },
+  "unread_briefing": {
+    "id": "unread_briefing",
+    "name": "The Unread Briefing",
+    "category": 4,
+    "target_type": 4,
+    "description": "Elder Theron's briefing on the menace in the cave, with the pauses marked. Never delivered.",
+    "effects": {},
+    "cost": 0,
+    "flavor": "'You'll do.' is underlined twice. In the margin, in a different ink: 'Clearly an action gamer. Revise for next hero.'"
   },
   "waterskin": {
     "id": "waterskin",

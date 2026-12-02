@@ -19,7 +19,7 @@ func _menu() -> Control:
 
 func _headers(m: Control) -> Array:
 	var out: Array = []
-	for c in m._panel.get_children():
+	for c in m._rows_content.get_children():
 		if c is Label and str(c.text) in ["Action", "Gamepad", "Keyboard", "Mouse"]:
 			out.append(c)
 	return out
@@ -30,11 +30,12 @@ func test_no_row_covers_the_footer_lines() -> void:
 	await get_tree().process_frame
 	var rows: Array = m._highlight_refs
 	assert_gt(rows.size(), 10, "CONTROL: the menu built its rows (%d)" % rows.size())
-	var lowest := 0.0
-	for r in rows:
-		lowest = maxf(lowest, (r as Control).position.y + (r as Control).size.y)
+	## The rows scroll in a clipped window (main 26309), so what must clear the bottom labels is the WINDOW.
+	var win: Control = m._rows_clip
+	assert_true(win.clip_contents, "the row window clips, or a scrolled row would draw over the footer")
+	var lowest: float = win.position.y + win.size.y
 	for l in [m._flash_label, m._conflict_label, m._footer_label]:
-		assert_true(lowest <= (l as Label).position.y, "the last row ends at %.0f, above the line at %.0f ('%s')" % [lowest, l.position.y, str(l.text).substr(0, 20)])
+		assert_true(lowest <= (l as Label).position.y, "the row window ends at %.0f, above the line at %.0f ('%s')" % [lowest, l.position.y, str(l.text).substr(0, 20)])
 	assert_true(m._footer_label.position.y + m._footer_label.size.y <= m._panel.size.y, "the footer ends inside the panel")
 
 
@@ -57,4 +58,6 @@ func test_the_footer_is_not_cut_off() -> void:
 	await get_tree().process_frame
 	var f: Label = m._footer_label
 	assert_false(f.clip_text, "the footer wraps rather than clipping its last hints")
-	assert_true(f.get_line_count() <= 2, "the footer fits its two lines (%d)" % f.get_line_count())
+	assert_lte(float(f.get_line_count()) * float(f.get_line_height()), f.size.y + 0.5,
+		"the footer shows all of its lines (%d lines in %.0f px)" % [f.get_line_count(), f.size.y])
+	assert_lte(f.position.y + f.size.y, m._panel.size.y + 0.5, "and ends inside the panel")

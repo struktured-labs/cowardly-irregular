@@ -304,18 +304,136 @@ func _setup_npcs() -> void:
 	])
 	npcs.add_child(archivist)
 
-	# Firewall Guard (blocks path, future content hint)
-	var firewall = _create_npc("FIREWALL-ALPHA", "guard", Vector2(5 * TILE_SIZE,15 * TILE_SIZE), [
-		"HALT. Access to sector twelve is restricted.",
-		"Clearance level required: DELTA.",
-		"Your current clearance level: NONE.",
-		"When you have acquired sufficient system permissions, return.",
-		"...I will be here. I am always here.",
-		"I have been here for four hundred cycles. I am fine. Everything is fine."
-	])
+	# The Race Condition, two processes at the coolant junction they share: gives world5_mutual_exclusion after chapter 2
+	var _pair_gs = get_node_or_null("/root/GameState")
+	if _pair_gs and _pair_gs.has_method("is_story_flag_set") and _pair_gs.is_story_flag_set("cutscene_flag_world5_chapter2_complete"):
+		_place_race_condition()
+
+
+	# Firewall Guard (blocks path, future content hint). After world5_termination_condition step 3 the attendant
+	# speaks to the answer the party sent the stack (QuestSystem choice `sets`); the original message earns the reply
+	# its _wiring_notes authored. Same shape as the W1 dragon villages: lines chosen when the village is built.
+	var firewall = _create_npc("FIREWALL-ALPHA", "guard", Vector2(5 * TILE_SIZE,15 * TILE_SIZE), _attendant_lines())
 	firewall.npc_id = "firewall_attendant_w5"
 	npcs.add_child(firewall)
+	# The answer is sent mid-conversation; re-pick his lines when the quest moves so the next talk already knows it.
+	var _fw_qs = get_node_or_null("/root/QuestSystem")
+	if _fw_qs != null:
+		_fw_qs.objective_advanced.connect(_refresh_attendant.bind(firewall).unbind(2))
+		_fw_qs.quest_state_changed.connect(_refresh_attendant.bind(firewall).unbind(2))
+	# The overflow FIREWALL-ALPHA guards without reading: world5_termination_condition step 2
+	_add_quest_examine_point("world5_termination_condition", "quest_world5_termination_condition_stack_read", "Read the stack",
+		"Frame after frame, one parameter shifting, the same call spells it out: STATUS REPORT. GRAND MECHANISM. ALL FUNCTIONS NOMINAL. AWAITING ACKNOWLEDGEMENT. The first frame is three years old. Nobody ever wrote back.",
+		"A stack overflow, still running. Every frame is the same call, retried. Seventeen smaller processes are sheltering in its noise.", Vector2(2.5 * TILE_SIZE, 15.5 * TILE_SIZE))
+	_place_orrery()
 	_place_masterites()
+	_place_memory_leak()
+
+
+## Orrery_v5, the packet taking the long way round: gives world5_long_way_around (its prereq keeps the W4 step first).
+func _place_orrery() -> void:
+	var orrery = _create_npc("Orrery_v5", "mysterious", Vector2(17 * TILE_SIZE, 16 * TILE_SIZE), [
+		"Transit time: an unreasonable duration. I prefer the scenic route.",
+		"Deprecated nodes only. Nobody inspects a road they think is closed."
+	])
+	orrery.sprite_archetype = "traveler"  # the travelling merchant keeps her look, as in Rivet Row
+	orrery.npc_id = "madame_orrery_w5"
+	npcs.add_child(orrery)
+	# Step 2: the compressed object she carries opens to a compiler's touch; the Mage reads it (no hard gate, per the notes).
+	_add_quest_examine_point("world5_long_way_around", "quest_world5_long_way_around_decrypted", "Decrypt the object",
+		"Your Mage reads the cipher the way a spell is read, and it gives. The object unfolds into a blueprint, every margin crowded with angular notation.",
+		"A compressed data object, humming in an unreasonable number of directions at once.", Vector2(19.5 * TILE_SIZE, 17.5 * TILE_SIZE))
+
+
+
+## world5_allocated_never_freed: the stuttering south-west quarter gives it, two examine points trace it, the Cached Memory hears the answer.
+func _place_memory_leak() -> void:
+	var district = _create_npc("The Stuttering District", "mysterious", Vector2(3 * TILE_SIZE, 19 * TILE_SIZE), [
+		"The floor here renders a beat late, then catches up.",
+		"A held frame. Another. Somewhere underneath, something is keeping more than it can carry."
+	])
+	district.npc_id = "memory_leak_district"
+	npcs.add_child(district)
+	_add_quest_examine_point("world5_allocated_never_freed", "quest_world5_allocated_never_freed_leak_diagnosed", "Trace the stutter",
+		"The hitch keeps time with conversation: one held frame each time someone in the district says hello. Under the floor a single call fires once per encounter, and every call keeps what it took.",
+		"The floor tiles here arrive a frame after the rest of the street.", Vector2(6.5 * TILE_SIZE, 19.5 * TILE_SIZE))
+	_add_quest_examine_point("world5_allocated_never_freed", "quest_world5_allocated_never_freed_origin_found", "Read the process table",
+		"remember_all(), version 0.3. One block per encounter, every detail of the interaction, and no free() anywhere in the file. Whoever wrote it meant to keep everything. They never wrote the part where it lets go.",
+		"A process table, scrolling. One entry near the bottom has been open since World 1.", Vector2(1.5 * TILE_SIZE, 20.5 * TILE_SIZE))
+	var cached = _create_npc("Cached Memory", "mysterious", Vector2(10 * TILE_SIZE, 7 * TILE_SIZE), [
+		"I hold what the world might render again.",
+		"Lately I have been asked to hold a great deal more than that."
+	])
+	cached.npc_id = "cached_memory_w5"
+	npcs.add_child(cached)
+
+
+const ATTENDANT_DEFAULT_LINES: Array = [
+	"HALT. Access to sector twelve is restricted.",
+	"Clearance level required: DELTA.",
+	"Your current clearance level: NONE.",
+	"When you have acquired sufficient system permissions, return.",
+	"...I will be here. I am always here.",
+	"I have been here for four hundred cycles. I am fine. Everything is fine."
+]
+## world5_long_way_around step 3: the notation recognised on delivery (its _wiring_notes), while the quest is still open.
+const ATTENDANT_BLUEPRINT_LINES: Array = [
+	"This is administrative notation. The Calibrant didn't just build the worlds. They annotated them.",
+	"They kept asking why. They kept not answering."
+]
+## The filing line varies with the overflow: the shelter the seventeen left once it is resolved (_wiring_notes).
+const ATTENDANT_FILED_LINE := "I have filed it where the builder does not read. There is one shelf like that. I check it every cycle."
+const ATTENDANT_FILED_IN_SHELTER_LINE := "I have filed it in the shelter the seventeen left empty. It fits. I suspect it was always going to."
+## After the turn-in the first sighting is over: one past-tense line leads instead.
+const ATTENDANT_BLUEPRINT_AFTER_LINE := "The notation you brought me is still on its shelf. It has not answered anything. Neither has the builder."
+
+
+## FIREWALL-ALPHA's lines: the blueprint beat once delivered, then the answer sent the stack, else the post.
+func _attendant_lines() -> Array:
+	var answer: Array = _attendant_answer_lines()
+	var base: Array = (answer if not answer.is_empty() else ATTENDANT_DEFAULT_LINES).duplicate()
+	var gs = get_node_or_null("/root/GameState") if is_inside_tree() else null
+	if gs == null or not gs.is_story_flag_set("quest_world5_long_way_around_delivered"):
+		return base
+	var qs = get_node_or_null("/root/QuestSystem")
+	if qs != null and qs.get_state("world5_long_way_around") == "complete":
+		return [ATTENDANT_BLUEPRINT_AFTER_LINE] + base
+	var resolved: bool = gs.is_story_flag_set("quest_world5_termination_condition_signal_sent")
+	return ATTENDANT_BLUEPRINT_LINES + [ATTENDANT_FILED_IN_SHELTER_LINE if resolved else ATTENDANT_FILED_LINE] + base
+
+
+## FIREWALL-ALPHA's lines for the answer sent the stack (world5_termination_condition `sets`); [] before any answer.
+func _attendant_answer_lines() -> Array:
+	var _fw_gs = get_node_or_null("/root/GameState") if is_inside_tree() else null
+	var _fw_lines: Array = []
+	if _fw_gs != null and _fw_gs.is_story_flag_set("quest_world5_termination_condition_sent_original"):
+		_fw_lines = [
+			"The Mechanism sent me a thank you. In its own notation. I didn't know it could do that.",
+			"It took eleven cycles to compose. I watched every one.",
+			"The seventeen processes have moved out of the noise. They left a forwarding address. Here. With me.",
+			"Access to sector twelve is still restricted. I am telling you that more gently than before."
+		]
+	elif _fw_gs != null and _fw_gs.is_story_flag_set("quest_world5_termination_condition_sent_terminated"):
+		_fw_lines = [
+			"Acknowledged. Awaiting next directive. That was the last thing it said.",
+			"It is still awaiting. I checked. It will be awaiting for a long time.",
+			"The seventeen processes moved out. It is very quiet where the stack was.",
+			"I will be here. Someone should be."
+		]
+	elif _fw_gs != null and _fw_gs.is_story_flag_set("quest_world5_termination_condition_sent_task_complete"):
+		_fw_lines = [
+			"The stack is gone. Every frame, closed, in order. Nothing left over.",
+			"It was a very clean ending. I keep looking at where it was.",
+			"The seventeen processes moved out. They did not say where.",
+			"Access to sector twelve is restricted. That part, at least, did not change."
+		]
+	return _fw_lines
+
+
+func _refresh_attendant(firewall: Node) -> void:
+	if not is_instance_valid(firewall):
+		return
+	firewall.dialogue_lines = _attendant_lines()
 
 
 ## W5's three village Masterites. The Root Process already fights arbiter_futuristic; these are the other
@@ -368,3 +486,39 @@ func _get_ambient_walkers() -> Array:
 		{"name": "GARBAGE.COLLECTOR", "archetype": "monk", "line": "Sweeping unreferenced objects. You are referenced. For now."},
 		{"name": "CRON_JOB_04", "archetype": "guard", "line": "I walk this path every 60 seconds. I have done so 41,000,000 times. I am fulfilled."},
 	]
+
+
+## The quest giver for world5_mutual_exclusion; its JSON gates it on chapter 2, and the call site repeats that gate.
+func _place_race_condition() -> void:
+	var pair = _create_npc("The Race Condition", "villager", Vector2(17 * TILE_SIZE, 13 * TILE_SIZE), [
+		"First: We both reached for the junction at the same instant.",
+		"Second: We both reached for the junction at the same instant. We have been reaching ever since."
+	])
+	pair.npc_id = "race_condition_pair"
+	_refresh_race_condition(pair)
+	npcs.add_child(pair)
+	var _pair_qs = get_node_or_null("/root/QuestSystem")
+	if _pair_qs != null:
+		_pair_qs.objective_advanced.connect(_refresh_race_condition.bind(pair).unbind(2))
+		_pair_qs.quest_state_changed.connect(_refresh_race_condition.bind(pair).unbind(2))
+
+
+## After step 2 the pair speak as what the party made them: idle_after_resolved, keyed by the path flag that answer set.
+func _race_condition_lines() -> Array:
+	var gs = get_node_or_null("/root/GameState")
+	var qs = get_node_or_null("/root/QuestSystem")
+	if gs == null or qs == null:
+		return []
+	var by_path: Dictionary = qs.get_quest("world5_mutual_exclusion").get("idle_after_resolved", {})
+	for path in by_path:
+		if gs.is_story_flag_set(str(path)):
+			return by_path[path]
+	return []
+
+
+func _refresh_race_condition(pair: Node) -> void:
+	if not is_instance_valid(pair):
+		return
+	var lines: Array = _race_condition_lines()
+	if not lines.is_empty():
+		pair.dialogue_lines = lines

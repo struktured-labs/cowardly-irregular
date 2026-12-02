@@ -31,10 +31,6 @@ signal party_leader_changed(new_index: int)
 var _menu_options: Array = []
 
 const BASE_MENU_OPTIONS = [
-	# First on purpose. The controls reference used to be reachable ONLY from the title
-	# screen, so a player who got confused after pressing NEW GAME had no way back to it.
-	# Demo feedback 2026-08-20: "the controls are impossible to figure out."
-	{"id": "controls", "label": "Controls", "enabled": true},
 	{"id": "quest_log", "label": "Quest Log", "enabled": true},
 	{"id": "party", "label": "Party", "enabled": true},
 	{"id": "items", "label": "Items", "enabled": true},
@@ -57,6 +53,8 @@ const BASE_MENU_OPTIONS = [
 	{"id": "world_map", "label": "World Map", "enabled": true},
 	{"id": "save", "label": "Save", "enabled": true},
 	{"id": "load", "label": "Load", "enabled": true},
+	## Top-level so the reference is reachable in game, directly above Settings and never first (struktured 2026-11-19).
+	{"id": "controls", "label": "Controls", "enabled": true},
 	{"id": "settings", "label": "Settings", "enabled": true},
 ]
 
@@ -76,6 +74,10 @@ var _submenu_open: bool = false
 var _hidden_by_submenu: Array[Control] = []
 var _nav_repeat := MenuRepeat.new()
 var _ui_built: bool = false
+## The companion's tip, a child so a submenu hides it with the rest; null before he joins or with the tips off.
+var _companion_popup: CompanionMenuPopup = null
+var _companion_popup_tried: bool = false
+var _menu_panel: Control = null
 # Axis-only: an L2/R2 ramp has no echo flag, so one pull used to lap a 5-person party.
 var _defer_axis_held: bool = false
 var _advance_axis_held: bool = false
@@ -101,11 +103,24 @@ const SUBTITLE_COLOR = Color(0.72, 0.75, 0.85)
 ## derived from it — see _menu_row_h.
 const MENU_FONT_SIZE := 14
 const MENU_LABEL_X := 24.0
+const MENU_CURSOR_X := 4.0
 const NEWS_TAG_GAP := 8.0
 const MENU_ROW_PAD_X := 24.0
 const MENU_ROW_GAP := 4.0
-const INFO_FONT_SIZE := 11
-const INFO_FX_FONT_SIZE := 10
+const MENU_COL_GAP := 8.0
+const STAT_BAR_W := 60.0
+## How the rows are laid out this build (see menu_layout); read by _update_selection and by the guards.
+var _menu_windowed := false
+var _menu_per_col := 0
+## Columns the rows are laid out in (menu_layout "cols"). Left/right step between them; one column, they do nothing.
+var _menu_cols := 1
+var _menu_pitch := 0.0
+var _menu_first := 0
+var _menu_window: Control = null
+var _menu_more_up: Label = null
+var _menu_more_down: Label = null
+const INFO_FONT_SIZE := 14
+const INFO_FX_FONT_SIZE := 14
 
 
 ## The field menu is a real binding since 2026-10-12, so it follows a rebind and the Controls screen
@@ -187,6 +202,9 @@ func setup(game_party: Array) -> void:
 		if opt.get("id", "") == "autobattle_toggle":
 			opt["label"] = "Auto: ON" if any_auto_on else "Auto: OFF"
 			break
+	## The companion's row exists only while he walks with the party; its label is CompanionData's.
+	if CompanionAsk.is_available():
+		_menu_options.insert(1, {"id": "companion_ask", "label": CompanionData.ask_label(), "enabled": true})
 	# struktured 2026-08-22: always visible. Whether it should be player-facing is DEFERRED.
 	_menu_options.append({"id": "teleport", "label": "Teleport", "enabled": true})
 	# Force full rebuild with new party data
@@ -204,7 +222,8 @@ func _build_ui() -> void:
 
 	# Clear existing
 	for child in get_children():
-		child.queue_free()
+		if child != _companion_popup:
+			child.queue_free()
 	_menu_labels.clear()
 	_news_tags.clear()
 	_party_panels.clear()
@@ -236,6 +255,7 @@ func _build_ui() -> void:
 	menu_panel.position = Vector2(viewport_size.x * 0.45 + 8, 16)
 	menu_panel.size = menu_panel_size
 	add_child(menu_panel)
+	_menu_panel = menu_panel
 
 	# Right-click to close menu
 	MenuMouseHelper.add_right_click_cancel(bg, _close_menu)
@@ -251,7 +271,7 @@ func _build_ui() -> void:
 	if not InputProfileManager.input_device_changed.is_connected(_refresh_footer.unbind(1)):
 		InputProfileManager.input_device_changed.connect(_refresh_footer.unbind(1))
 	footer.position = Vector2(16, viewport_size.y - 32)
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	add_child(footer)
 
@@ -264,6 +284,79 @@ func _build_ui() -> void:
 
 	_ui_built = true
 	_update_selection()
+	_show_companion_popup()
+
+
+## Everything the companion's tip must not cover: each row, each party card, and every line of text on the screen.
+func companion_popup_keep_out() -> Array:
+	var out: Array = []
+	var window: Rect2 = _menu_window.get_global_rect() if _menu_windowed and _menu_window != null and is_instance_valid(_menu_window) else Rect2()
+	for item in _menu_labels:
+		if not is_instance_valid(item):
+			continue
+		var rect: Rect2 = (item as Control).get_global_rect()
+		if window.has_area():
+			rect = rect.intersection(window)
+		if rect.has_area():
+			out.append(rect)
+	for card in _party_panels:
+		if is_instance_valid(card):
+			out.append((card as Control).get_global_rect())
+	_collect_label_rects(self, out)
+	return out
+
+
+func _collect_label_rects(node: Node, out: Array) -> void:
+	for child in node.get_children():
+		if child == _companion_popup or _menu_labels.has(child) or _party_panels.has(child):
+			continue
+		if child is Label and (child as Label).visible:
+			var label := child as Label
+			var size_now: Vector2 = label.size.max(label.get_minimum_size())
+			out.append(Rect2(label.global_position, size_now))
+		_collect_label_rects(child, out)
+
+
+## Once per open: the tip slides into a free corner of the menu panel. A rebuild only lifts it back above the new panels.
+func _show_companion_popup() -> void:
+	if _companion_popup != null and is_instance_valid(_companion_popup):
+		move_child(_companion_popup, -1)
+		return
+	if _companion_popup_tried or _menu_panel == null or not CompanionMenuPopup.enabled():
+		return
+	_companion_popup_tried = true
+	var popup := CompanionMenuPopup.new()
+	popup.name = "CompanionMenuPopup"
+	add_child(popup)
+	var line := CompanionMenuPopup.next_suggestion({"party_jobs": CompanionAsk.jobs_of(party)})
+	if line == "" or not popup.present(line, _menu_panel.get_global_rect(), companion_popup_keep_out()):
+		popup.queue_free()
+		return
+	_companion_popup = popup
+
+
+## Backing out to the field lets him slide away after the menu is gone; any other exit takes him with it.
+func _release_companion_popup(animate: bool) -> void:
+	if _companion_popup == null or not is_instance_valid(_companion_popup):
+		_companion_popup = null
+		return
+	var popup := _companion_popup
+	_companion_popup = null
+	if animate and popup.visible and is_inside_tree():
+		popup.dismiss_detached()
+	else:
+		popup.queue_free()
+
+
+## The line height the card's literal offsets were authored around: a 14 px name in the shipped face.
+const CARD_DESIGN_NAME_LINE := 20.0
+
+
+## Party-card geometry factor, from the name's MEASURED line height (a larger Text Size and a taller face both make room), in 5% steps: the card was laid out in literals for a 10-14 px font, so at 200% its lines overprinted. Upward only, like TeleportMenu._tf.
+func _card_k() -> float:
+	var f: Font = _menu_font()
+	var line: float = float(TextScale.scaled(14)) * 1.36 if f == null else f.get_height(TextScale.scaled(14))
+	return maxf(1.0, snappedf(line / CARD_DESIGN_NAME_LINE, 0.05))
 
 
 func _create_party_panel(panel_size: Vector2) -> Control:
@@ -290,23 +383,25 @@ func _create_party_panel(panel_size: Vector2) -> Control:
 	var gold_lbl = Label.new()
 	gold_lbl.name = "GoldLabel"
 	gold_lbl.text = "%d G" % (GameState.get_gold() if GameState and GameState.has_method("get_gold") else 0)
-	gold_lbl.position = Vector2(8, 4)
-	gold_lbl.size = Vector2(panel_size.x - 16, 20)
+	var mf: Font = _menu_font()
+	var title_w: float = mf.get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(14)).x if mf != null else title.get_minimum_size().x
+	gold_lbl.position = Vector2(8 + title_w + 8, 4)
+	gold_lbl.size = Vector2(maxf(0.0, panel_size.x - 24 - title_w), 20.0 * _card_k())
 	gold_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	gold_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	gold_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.2))
 	panel.add_child(gold_lbl)
 
 	# Party member cards
-	var card_height = 100
-	var y_offset = 28
-	var card_pitch = card_height + 8
+	var card_height: float = _card_height()
+	var y_offset: float = 28.0 * _card_k()
+	var card_pitch: float = card_height + 8.0
 
 	# Wrap cards in a ScrollContainer when 5+ party members would overflow the
 	# panel at 480p (5 * 108 + 28 = 568 > 400). The scroll viewport sits below
 	# the PARTY title, so cards still scroll vertically without clipping art.
 	var card_host: Node = panel
-	var needs_scroll: bool = party.size() >= 5
+	var needs_scroll: bool = party.size() >= 5 or y_offset + party.size() * card_pitch > panel_size.y
 	if needs_scroll:
 		var scroll := ScrollContainer.new()
 		scroll.position = Vector2(0, y_offset)
@@ -317,7 +412,7 @@ func _create_party_panel(panel_size: Vector2) -> Control:
 		scroll.add_child(inner)
 		panel.add_child(scroll)
 		card_host = inner
-		y_offset = 0  # cards are now positioned relative to the scroll content
+		y_offset = 0.0  # cards are now positioned relative to the scroll content
 
 	for i in range(party.size()):
 		var member = party[i]
@@ -351,8 +446,13 @@ func _create_character_card(member: Combatant, index: int) -> Control:
 	var leader_label = Label.new()
 	leader_label.name = "LeaderStar"
 	leader_label.text = "★" if is_leader else ""
-	leader_label.position = Vector2(4, 82)
-	leader_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	var k: float = _card_k()
+	var star_px: int = TextScale.scaled(14)
+	var mf: Font = _menu_font()
+	## Seated above the card's bottom border by its DRAWN line: the face steps the star to 2x at 150% while k still follows the name.
+	var star_h: float = mf.get_height(star_px) if mf != null else 18.0 * k
+	leader_label.position = Vector2(4, minf(82.0 * k, 100.0 * k - RetroPanel.TILE_SIZE - star_h))
+	leader_label.add_theme_font_size_override("font_size", star_px)
 	leader_label.add_theme_color_override("font_color", Color.YELLOW)
 	card.add_child(leader_label)
 
@@ -368,35 +468,37 @@ func _create_character_card(member: Combatant, index: int) -> Control:
 	var name_label = Label.new()
 	name_label.name = "NameLabel"
 	name_label.text = member.combatant_name
-	name_label.position = Vector2(58, 4)
+	name_label.position = Vector2(58, 4.0 * k)
 	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", TEXT_COLOR)
 	card.add_child(name_label)
 
 	var job_label = Label.new()
 	job_label.name = "JobLabel"
-	job_label.text = member.job_display_name()
-	job_label.position = Vector2(58, 20)
-	job_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	job_label.text = card_job_text(member)
+	job_label.position = Vector2(58, 22.0 * k)  # 2 below the name's 20-line: a name's g/y touched the job's capitals at 20 (ink-measured)
+	job_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	job_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 	card.add_child(job_label)
 
 	# HP Bar
 	var hp_bar = _create_stat_bar("HP", member.current_hp, member.max_hp, Color.LIME, Color.RED)
 	hp_bar.name = "HPBar"
-	hp_bar.position = Vector2(58, 36)
+	# Seated under the job line it DRAWS: at 150% the face steps the 10 px job to 2x while k still follows the name, and its g reached the HP label.
+	var hp_y: float = _card_hp_y()
+	hp_bar.position = Vector2(58, hp_y)
 	card.add_child(hp_bar)
 
 	# MP Bar
 	var mp_bar = _create_stat_bar("MP", member.current_mp, member.max_mp, Color.CYAN, Color.DARK_CYAN)
 	mp_bar.name = "MPBar"
-	mp_bar.position = Vector2(58, 52)
+	mp_bar.position = Vector2(58, hp_y + _card_row_step())
 	card.add_child(mp_bar)
 
 	# EXP progress indicator
 	var exp_row = _create_exp_indicator(member)
 	exp_row.name = "EXPRow"
-	exp_row.position = Vector2(58, 68)
+	exp_row.position = Vector2(58, hp_y + 2.0 * _card_row_step())
 	card.add_child(exp_row)
 
 	# Dead indicator — always-present, visibility toggled per is_alive so a later Phoenix Down refresh (via _update_party_stats) can clear the overlay without a full rebuild (playtest 2026-07-15: Bard KO status persisted after in-menu revive because the overlay/label were only appended on first build).
@@ -410,8 +512,8 @@ func _create_character_card(member: Combatant, index: int) -> Control:
 	var dead_label = Label.new()
 	dead_label.name = "DeadLabel"
 	dead_label.text = "KO"
-	dead_label.position = Vector2(4, 56)
-	dead_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	dead_label.position = Vector2(4, 56.0 * k)
+	dead_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	dead_label.add_theme_color_override("font_color", Color.RED)
 	dead_label.visible = not member.is_alive
 	card.add_child(dead_label)
@@ -421,34 +523,55 @@ func _create_character_card(member: Combatant, index: int) -> Control:
 	ailment_label.name = "AilmentLabel"
 	ailment_label.text = StatusNames.list_line(member.status_effects)
 	ailment_label.visible = ailment_label.text != ""
-	ailment_label.position = Vector2(58, 84)
-	ailment_label.size = Vector2(180, 14)
+	ailment_label.position = Vector2(58, hp_y + 3.0 * _card_row_step())
+	ailment_label.size = Vector2(180.0 * k, 14.0 * k)
 	ailment_label.clip_text = true
-	ailment_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	ailment_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	ailment_label.add_theme_color_override("font_color", Color(0.85, 0.45, 0.9))
 	card.add_child(ailment_label)
 
 	return card
 
 
+## The 10 px stat line as the face DRAWS it; the stat rows step by it, not by k, which follows the 14 px name.
+func _card_line10() -> float:
+	var f: Font = _menu_font()
+	return f.get_height(TextScale.scaled(14)) if f else 14.0 * _card_k()
+
+
+func _card_hp_y() -> float:
+	return maxf(36.0 * _card_k(), 22.0 * _card_k() + _card_line10())
+
+
+## HP to MP to EXP to ailment: the shipped 16 px step, or the drawn line when the face draws it taller (r7: 4.8 px overlap at 150%).
+func _card_row_step() -> float:
+	return maxf(16.0 * _card_k(), _card_line10())
+
+
+## Tall enough for the ailment row, the last one; 100 px at 100% exactly as shipped.
+func _card_height() -> float:
+	return maxf(100.0 * _card_k(), _card_hp_y() + 3.0 * _card_row_step() + maxf(14.0 * _card_k(), _card_line10()) + 2.0 * _card_k())
+
+
 func _create_stat_bar(label: String, current: int, maximum: int, color_full: Color, color_low: Color) -> Control:
 	"""Create a labeled stat bar"""
+	var k: float = _card_k()
 	var container = Control.new()
-	container.size = Vector2(120, 14)
+	container.size = Vector2(120.0 * k, 14.0 * k)
 
 	# Label
 	var lbl = Label.new()
 	lbl.text = label
 	lbl.position = Vector2(0, 0)
-	lbl.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	lbl.add_theme_color_override("font_color", TEXT_COLOR)
 	container.add_child(lbl)
 
 	# Bar background
 	var bar_bg = ColorRect.new()
 	bar_bg.color = Color(0.1, 0.1, 0.1)
-	bar_bg.position = Vector2(24, 2)
-	bar_bg.size = Vector2(60, 10)
+	bar_bg.position = Vector2(24.0 * k, 2.0 * k)
+	bar_bg.size = Vector2(STAT_BAR_W * k, 10.0 * k)
 	container.add_child(bar_bg)
 
 	# Bar fill
@@ -456,26 +579,32 @@ func _create_stat_bar(label: String, current: int, maximum: int, color_full: Col
 	var bar_fill = ColorRect.new()
 	bar_fill.name = "Fill"
 	bar_fill.color = color_full if fill_pct > 0.3 else color_low
-	bar_fill.position = Vector2(24, 2)
-	bar_fill.size = Vector2(60 * fill_pct, 10)
+	bar_fill.position = Vector2(24.0 * k, 2.0 * k)
+	bar_fill.size = Vector2(STAT_BAR_W * k * fill_pct, 10.0 * k)
 	container.add_child(bar_fill)
 
 	# Value text
 	var value = Label.new()
 	value.name = "Value"
 	value.text = "%d/%d" % [current, maximum]
-	value.position = Vector2(88, 0)
-	value.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	value.position = Vector2(88.0 * k, 0)
+	value.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	value.add_theme_color_override("font_color", TEXT_COLOR)
 	container.add_child(value)
 
 	return container
 
 
+## The card's job line, blank when the job IS the name (W1's "Fighter"), since the name line already says it.
+static func card_job_text(member: Combatant) -> String:
+	var job_name: String = member.job_display_name()
+	return "" if BattleUIManager.job_is_name(member.combatant_name, job_name) else job_name
+
+
 func _create_exp_indicator(member: Combatant) -> Control:
 	"""Create a compact level + EXP pip indicator"""
 	var container = Control.new()
-	container.size = Vector2(160, 14)
+	container.size = Vector2(160.0 * _card_k(), 14.0 * _card_k())
 
 	var job_level = member.job_level if "job_level" in member else 1
 	# Read the REAL Combatant fields. Pre-fix this read member.experience and
@@ -488,7 +617,7 @@ func _create_exp_indicator(member: Combatant) -> Control:
 	var lbl = Label.new()
 	lbl.text = "Lv%d" % job_level
 	lbl.position = Vector2(0, 0)
-	lbl.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	lbl.add_theme_color_override("font_color", Color(0.8, 0.8, 1.0))
 	container.add_child(lbl)
 
@@ -501,8 +630,8 @@ func _create_exp_indicator(member: Combatant) -> Control:
 
 	var pips = Label.new()
 	pips.text = pip_str
-	pips.position = Vector2(30, 0)
-	pips.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	pips.position = Vector2(30.0 * _card_k(), 0)
+	pips.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	pips.add_theme_color_override("font_color", Color(0.6, 0.9, 0.6))
 	container.add_child(pips)
 
@@ -519,7 +648,7 @@ func _create_exp_indicator(member: Combatant) -> Control:
 ##
 ## Mirrors SettingsMenu's `_line_h` / `_row_font` pair rather than inventing a third spelling.
 func _menu_font() -> Font:
-	return ThemeDB.fallback_font
+	return UiFont.display()
 
 
 func _menu_row_h() -> float:
@@ -527,6 +656,14 @@ func _menu_row_h() -> float:
 	var f: Font = _menu_font()
 	var line: float = float(fs) * 1.4 if f == null else f.get_height(fs)
 	return maxf(24.0, line + 6.0)
+
+
+## Where a row's label starts: MENU_LABEL_X, or past the cursor arrow when a larger Text Size makes the arrow wider than that.
+func _menu_label_x() -> float:
+	var f: Font = _menu_font()
+	if f == null:
+		return MENU_LABEL_X
+	return maxf(MENU_LABEL_X, MENU_CURSOR_X + f.get_string_size("▶", HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(MENU_FONT_SIZE)).x + 2.0)
 
 
 ## Wide enough for the longest option at the current scale, bounded by the panel.
@@ -540,11 +677,11 @@ func _menu_row_w(panel_w: float) -> float:
 			if _option_has_news(o):
 				w += NEWS_TAG_GAP + NewItemTag.width(MENU_FONT_SIZE)
 			widest = maxf(widest, w)
-	return clampf(MENU_LABEL_X + widest + MENU_ROW_PAD_X, 200.0, maxf(200.0, panel_w - 16.0))
+	return clampf(_menu_label_x() + widest + MENU_ROW_PAD_X, 200.0, maxf(200.0, panel_w - 16.0))
 
 
 ## Line step for the info block under the rows (play time, location, corruption). Same reason as
-## _menu_row_h: those lines are TextScale.scaled(11) stepped by a literal 16, which the font
+## _menu_row_h: those lines are TextScale.scaled(14) stepped by a literal 16, which the font
 ## outgrows at 150% and above.
 func _info_step() -> float:
 	var fs: int = TextScale.scaled(INFO_FONT_SIZE)
@@ -575,45 +712,71 @@ func _create_menu_panel(panel_size: Vector2) -> Control:
 
 	# Menu items. Pitch and width come from the scaled font, so a larger Text Size moves the rows
 	# apart instead of stacking them on top of each other.
-	var y_offset = 32
 	var row_h: float = _menu_row_h()
+	var y_offset: float = maxf(32.0, 4.0 + row_h)
 	var row_w: float = _menu_row_w(panel_size.x)
 	var item_height: float = row_h + MENU_ROW_GAP
+	var step: float = _info_step()
+	var corr_lines: Array = _corruption_summary(GameState.corruption_level, GameState.corruption_effects)
+
+	## The rows ran past the panel's bottom border (25 at a 28 px floor need 732 px of 640; struktured 2026-11-12): the info block is pinned to the bottom and the rows fit above it.
+	var info_y: float = panel_size.y - (2 + corr_lines.size()) * step - 8.0
+	var layout: Dictionary = menu_layout(_menu_options.size(), item_height, row_w, panel_size.x - 16.0, info_y - 8.0 - y_offset)
+	_menu_windowed = bool(layout["windowed"])
+	_menu_per_col = int(layout["per_col"])
+	_menu_cols = int(layout["cols"])
+	_menu_pitch = item_height
+	_menu_first = 0
+	_menu_window = null
+	_menu_more_up = null
+	_menu_more_down = null
+	var row_host: Control = panel
+	if _menu_windowed:
+		_menu_window = Control.new()
+		_menu_window.name = "MenuWindow"
+		_menu_window.clip_contents = true
+		_menu_window.position = Vector2(8, y_offset)
+		_menu_window.size = Vector2(row_w, _menu_per_col * item_height - MENU_ROW_GAP)
+		panel.add_child(_menu_window)
+		row_host = _menu_window
+		_menu_more_up = _menu_more_marker("▲", Vector2(8.0 + row_w - 18.0, y_offset))
+		_menu_more_down = _menu_more_marker("▼", Vector2(8.0 + row_w - 18.0, y_offset + _menu_window.size.y - row_h))
+		panel.add_child(_menu_more_up)
+		panel.add_child(_menu_more_down)
 
 	for i in range(_menu_options.size()):
 		var option = _menu_options[i]
 		var item = _create_menu_item(option, i, row_w, row_h)
-		item.position = Vector2(8, y_offset + i * item_height)
-		panel.add_child(item)
+		if _menu_windowed:
+			item.position = Vector2(0, i * item_height)
+		else:
+			item.position = Vector2(8.0 + floori(float(i) / _menu_per_col) * (row_w + MENU_COL_GAP), y_offset + (i % _menu_per_col) * item_height)
+		row_host.add_child(item)
 		_menu_labels.append(item)
 
-	# Game info at bottom
-	var info_y = y_offset + _menu_options.size() * item_height + 16
+	# Game info, pinned to the panel's bottom
 	var play_time = Label.new()
 	play_time.text = "Play Time: %s" % _format_play_time()
 	play_time.position = Vector2(8, info_y)
-	play_time.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	play_time.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	play_time.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(play_time)
-
-	var step: float = _info_step()
 
 	var location = Label.new()
 	location.text = "Location: Overworld"
 	location.position = Vector2(8, info_y + step)
-	location.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	location.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	location.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(location)
 
 	# Corruption readout (2026-07-02): outside autogrind UI the player
 	# had NO surface showing corruption — a save-threatening core
 	# mechanic. Hidden at zero so untouched players meet it diegetically.
-	var corr_lines: Array = _corruption_summary(GameState.corruption_level, GameState.corruption_effects)
 	if corr_lines.size() > 0:
 		var corr = Label.new()
 		corr.text = str(corr_lines[0])
 		corr.position = Vector2(8, info_y + step * 2.0)
-		corr.add_theme_font_size_override("font_size", TextScale.scaled(11))
+		corr.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		corr.add_theme_color_override("font_color", Color(0.85, 0.3, 0.45))
 		panel.add_child(corr)
 		if corr_lines.size() > 1:
@@ -684,6 +847,41 @@ func _refresh_news_tags() -> void:
 			tag.visible = _option_has_news(o)
 
 
+## How `count` rows fit a box: balanced COLUMNS when they fit side by side (every option visible), else ONE column in a window `per_col` rows tall.
+static func menu_layout(count: int, pitch: float, row_w: float, avail_w: float, avail_h: float) -> Dictionary:
+	var fit: int = maxi(1, int(floor((avail_h + MENU_ROW_GAP) / maxf(pitch, 1.0))))
+	if count <= fit:
+		return {"windowed": false, "cols": 1, "per_col": maxi(count, 1)}
+	var cols: int = int(ceil(float(count) / float(fit)))
+	if cols * row_w + (cols - 1) * MENU_COL_GAP <= avail_w:
+		return {"windowed": false, "cols": cols, "per_col": int(ceil(float(count) / float(cols)))}
+	return {"windowed": true, "cols": 1, "per_col": fit}
+
+
+func _menu_more_marker(glyph: String, at: Vector2) -> Label:
+	var l := Label.new()
+	l.text = glyph
+	l.position = at
+	l.add_theme_font_size_override("font_size", TextScale.scaled(INFO_FONT_SIZE))
+	l.add_theme_color_override("font_color", DISABLED_COLOR)
+	l.visible = false
+	return l
+
+
+## Windowed only: slide the rows so the selected one is inside the window, and show which way more rows lie.
+func _follow_menu_cursor() -> void:
+	if not _menu_windowed or _menu_window == null or not is_instance_valid(_menu_window):
+		return
+	_menu_first = clampi(_menu_first, selected_index - _menu_per_col + 1, selected_index)
+	_menu_first = clampi(_menu_first, 0, maxi(_menu_labels.size() - _menu_per_col, 0))
+	for i in range(_menu_labels.size()):
+		(_menu_labels[i] as Control).position.y = (i - _menu_first) * _menu_pitch
+	if _menu_more_up != null:
+		_menu_more_up.visible = _menu_first > 0
+	if _menu_more_down != null:
+		_menu_more_down.visible = _menu_first + _menu_per_col < _menu_labels.size()
+
+
 func _create_menu_item(option: Dictionary, index: int, row_w: float, row_h: float) -> Control:
 	"""Create a single menu item. `row_w`/`row_h` are derived from the scaled font by the caller."""
 	var item = Control.new()
@@ -701,8 +899,8 @@ func _create_menu_item(option: Dictionary, index: int, row_w: float, row_h: floa
 	# Cursor indicator
 	var cursor = Label.new()
 	cursor.text = "▶" if index == selected_index else " "
-	cursor.position = Vector2(4, 2)
-	cursor.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	cursor.position = Vector2(MENU_CURSOR_X, 2)
+	cursor.add_theme_font_size_override("font_size", TextScale.scaled(MENU_FONT_SIZE))
 	cursor.add_theme_color_override("font_color", Color.YELLOW if option["enabled"] else DISABLED_COLOR)
 	cursor.name = "Cursor"
 	item.add_child(cursor)
@@ -710,7 +908,7 @@ func _create_menu_item(option: Dictionary, index: int, row_w: float, row_h: floa
 	# Label
 	var label = Label.new()
 	label.text = option["label"]
-	label.position = Vector2(MENU_LABEL_X, 2)
+	label.position = Vector2(_menu_label_x(), 2)
 	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", TEXT_COLOR if option["enabled"] else DISABLED_COLOR)
 	label.name = "Label"
@@ -721,7 +919,7 @@ func _create_menu_item(option: Dictionary, index: int, row_w: float, row_h: floa
 		var fs: int = TextScale.scaled(MENU_FONT_SIZE)
 		var f: Font = _menu_font()
 		var label_w: float = float(str(option["label"]).length() * fs) if f == null else f.get_string_size(str(option["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		tag.position = Vector2(MENU_LABEL_X + label_w + NEWS_TAG_GAP, 2)
+		tag.position = Vector2(_menu_label_x() + label_w + NEWS_TAG_GAP, 2)
 		tag.visible = _option_has_news(option)
 		item.add_child(tag)
 		_news_tags[str(option["id"])] = tag
@@ -767,7 +965,7 @@ func _update_party_stats() -> void:
 
 		var job_lbl = card.get_node_or_null("JobLabel")
 		if job_lbl:
-			job_lbl.text = member.job_display_name()
+			job_lbl.text = card_job_text(member)
 		# Job text refreshes in place; the face was baked at open and kept the previous job.
 		_refresh_card_portrait(card, member)
 
@@ -777,7 +975,7 @@ func _update_party_stats() -> void:
 			var hp_value = hp_bar.get_node_or_null("Value")
 			var hp_pct = float(member.current_hp) / float(member.max_hp) if member.max_hp > 0 else 0.0
 			if hp_fill:
-				hp_fill.size.x = 60 * hp_pct
+				hp_fill.size.x = STAT_BAR_W * _card_k() * hp_pct
 				hp_fill.color = Color.LIME if hp_pct > 0.3 else Color.RED
 			if hp_value:
 				hp_value.text = "%d/%d" % [member.current_hp, member.max_hp]
@@ -788,7 +986,7 @@ func _update_party_stats() -> void:
 			var mp_value = mp_bar.get_node_or_null("Value")
 			var mp_pct = float(member.current_mp) / float(member.max_mp) if member.max_mp > 0 else 0.0
 			if mp_fill:
-				mp_fill.size.x = 60 * mp_pct
+				mp_fill.size.x = STAT_BAR_W * _card_k() * mp_pct
 				mp_fill.color = Color.CYAN if mp_pct > 0.3 else Color.DARK_CYAN
 			if mp_value:
 				mp_value.text = "%d/%d" % [member.current_mp, member.max_mp]
@@ -833,9 +1031,16 @@ func _update_selection() -> void:
 	for i in range(_highlight_refs.size()):
 		_highlight_refs[i].color = SELECTED_COLOR if i == selected_index else Color.TRANSPARENT
 		_cursor_refs[i].text = "▶" if i == selected_index else " "
+	_follow_menu_cursor()
 
 	for i in range(_card_bg_refs.size()):
 		_card_bg_refs[i].color = SELECTED_COLOR if i == selected_character else Color(0.08, 0.08, 0.12)
+	# A party that scrolls keeps the selected card in view.
+	if selected_character >= 0 and selected_character < _party_panels.size():
+		var card: Control = _party_panels[selected_character]
+		var scroller := card.get_parent().get_parent() as ScrollContainer if is_instance_valid(card) and card.get_parent() != null else null
+		if scroller != null:
+			scroller.ensure_control_visible(card)
 
 
 ## One navigation step plus its feedback, shared by a keypress and a held repeat so the
@@ -846,18 +1051,37 @@ func _nav_step(action: String) -> void:
 			selected_index = (selected_index - 1 + _menu_options.size()) % _menu_options.size()
 		"ui_down":
 			selected_index = (selected_index + 1) % _menu_options.size()
-		"ui_left":
-			selected_character = (selected_character - 1 + party.size()) % party.size()
-		"ui_right":
-			selected_character = (selected_character + 1) % party.size()
+		## struktured 2026-11-29: "left/right on dpad need to go back to just left right on menus instead
+		## of cycling the characters … just let L/R cycle characters in every screen". Left/right move
+		## between the row COLUMNS; the character is the shoulders' job (_cycle_character).
+		"ui_left", "ui_right":
+			var to: int = column_step(selected_index, -1 if action == "ui_left" else 1, _menu_options.size(), _menu_cols, _menu_per_col)
+			if to == selected_index:
+				return
+			selected_index = to
 		_:
 			return
 	_update_selection()
 	SoundManager.play_ui("menu_move")
 
 
-## True when this press should move the leader. A trigger ramp is many presses; only the first counts.
-func _leader_axis_step(event: InputEvent, which: String) -> bool:
+## Where left/right land in a column-major grid of `count` rows, `per_col` to a column. One column
+## (or windowed) = no move. Right from a row the last, shorter column does not reach lands on that
+## column's bottom row, as a grid menu does; anything else off the grid holds still.
+static func column_step(index: int, dir: int, count: int, cols: int, per_col: int) -> int:
+	if cols <= 1 or per_col <= 0 or count <= 0:
+		return index
+	var to: int = index + dir * per_col
+	if to < 0:
+		return index
+	if to >= count:
+		var last: int = count - 1
+		return last if dir > 0 and floori(float(last) / per_col) > floori(float(index) / per_col) else index
+	return to
+
+
+## True when this shoulder press should step the character. A trigger ramp is many presses; only the first counts.
+func _shoulder_axis_step(event: InputEvent, which: String) -> bool:
 	if not (event is InputEventJoypadMotion):
 		return true
 	if which == "defer":
@@ -871,12 +1095,23 @@ func _leader_axis_step(event: InputEvent, which: String) -> bool:
 	return true
 
 
-func _cycle_leader(delta: int) -> void:
-	GameState.cycle_party_leader(delta)
-	_ui_built = false
-	call_deferred("_build_ui")
+## L/R: the highlighted party card, i.e. who Equipment / Jobs / Status / Abilities open on. Was the
+## d-pad's job; the shoulders used to cycle the overworld LEADER here, which he called "a waste".
+func _cycle_character(delta: int) -> void:
+	if party.size() < 2:
+		return
+	selected_character = wrapi(selected_character + delta, 0, party.size())
+	_update_selection()
 	SoundManager.play_ui("menu_move")
-	party_leader_changed.emit(GameState.party_leader_index)
+
+
+## The overworld leader now changes from the Party screen (Confirm on a member), not from L/R here.
+func _set_leader(index: int) -> void:
+	if index < 0 or index >= party.size() or index == int(GameState.party_leader_index):
+		return
+	GameState.party_leader_index = index
+	_ui_built = false
+	party_leader_changed.emit(index)
 
 
 ## Hold-to-repeat. These guards MIRROR _input's — without them a hold would keep stepping
@@ -941,16 +1176,16 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_released("battle_advance"):
 		_advance_axis_held = false
 
-	# L shoulder / battle_defer = cycle leader backward. Buttons stay unlatched: one press, one step.
+	# L shoulder / battle_defer = previous character. Buttons stay unlatched: one press, one step.
 	elif event.is_action_pressed("battle_defer") and not event.is_echo():
-		if _leader_axis_step(event, "defer"):
-			_cycle_leader(-1)
+		if _shoulder_axis_step(event, "defer"):
+			_cycle_character(-1)
 		get_viewport().set_input_as_handled()
 
-	# R shoulder / battle_advance = cycle leader forward. Same axis gate as defer.
+	# R shoulder / battle_advance = next character. Same axis gate as defer.
 	elif event.is_action_pressed("battle_advance") and not event.is_echo():
-		if _leader_axis_step(event, "advance"):
-			_cycle_leader(1)
+		if _shoulder_axis_step(event, "advance"):
+			_cycle_character(1)
 		get_viewport().set_input_as_handled()
 
 	# Confirm
@@ -1002,6 +1237,7 @@ func _handle_menu_action(action_id: String) -> void:
 			_open_lens_menu()
 		"autobattle":
 			menu_action.emit("autobattle", target)
+			_release_companion_popup(false)
 			_close_menu()
 		"autobattle_toggle":
 			# Mouse path to the global sticky toggle (same effect as Minus).
@@ -1014,6 +1250,7 @@ func _handle_menu_action(action_id: String) -> void:
 			menu_action.emit("autobattle_toggle", null)
 		"autogrind":
 			menu_action.emit("autogrind", null)
+			_release_companion_popup(false)
 			_close_menu()
 		"save":
 			_open_save_screen(SaveScreenClass.Mode.SAVE)
@@ -1035,6 +1272,8 @@ func _handle_menu_action(action_id: String) -> void:
 			_open_settings()
 		"teleport":
 			_open_teleport_menu()
+		"companion_ask":
+			_open_companion_ask()
 		_:
 			## A row with no arm is a DEAD ROW: the player selects it and nothing happens, silently.
 			## Four lanes hit this shape on 2026-10-12 (a match with no else, a two-branch
@@ -1051,11 +1290,12 @@ func _open_cutscene_gallery() -> void:
 	_hide_main_ui(gallery)
 
 
-## ⛔ FOUR DERIVED CAPTIONS, BUILT ONCE. Leader cycling binds battle_defer/battle_advance, so a
+## ⛔ FOUR DERIVED CAPTIONS, BUILT ONCE. Character cycling binds battle_defer/battle_advance, so a
 ## profile cycle moves the shoulders too — this is not only the face-convention case. ControlsMenu
 ## opens as a child of this screen, so every one of them could go stale while the player watched.
 func _footer_text() -> String:
-	return "↑↓: Select  %s/Click: Confirm  %s/RClick: Close  ←→: Character  %s/%s: Leader" % [
+	## ←→ is named only when there is a second column for it to reach.
+	return ("↑↓: Select" if _menu_cols <= 1 else "↑↓←→: Select") + "  %s/Click: Confirm  %s/RClick: Close  %s/%s: Character" % [
 		InputProfileManager.hint_for_action("ui_accept"),
 		InputProfileManager.hint_for_action("ui_cancel"),
 		InputProfileManager.hint_for_action("battle_defer"),
@@ -1080,6 +1320,15 @@ func _open_controls() -> void:
 	controls.closed.connect(_on_submenu_closed)
 	add_child(controls)
 	_hide_main_ui(controls)
+
+
+func _open_companion_ask() -> void:
+	_submenu_open = true
+	var ask := CompanionAskMenu.new()
+	ask.context = {"party_jobs": CompanionAsk.jobs_of(party)}
+	ask.closed.connect(_on_submenu_closed)
+	add_child(ask)
+	_hide_main_ui(ask)
 
 
 func _open_bestiary() -> void:
@@ -1330,7 +1579,7 @@ func _open_jobs_menu(target: Combatant) -> void:
 	_submenu_open = true
 	var job_menu = JobMenuClass.new()
 	job_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
-	job_menu.setup(target)
+	job_menu.setup(target, party)
 	job_menu.closed.connect(_on_submenu_closed)
 	job_menu.job_changed.connect(_on_job_changed)
 	add_child(job_menu)
@@ -1352,7 +1601,8 @@ func _open_party_status() -> void:
 	_submenu_open = true
 	var screen = PartyStatusScreenClass.new()
 	screen.set_anchors_preset(Control.PRESET_FULL_RECT)
-	screen.setup(party)
+	screen.setup(party, int(GameState.party_leader_index))
+	screen.leader_chosen.connect(_set_leader)
 	screen.closed.connect(_on_submenu_closed)
 	add_child(screen)
 	_hide_main_ui(screen)
@@ -1366,7 +1616,7 @@ func _open_status_menu(target: Combatant) -> void:
 	_submenu_open = true
 	var status_menu = StatusMenuClass.new()
 	status_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
-	status_menu.setup(target)
+	status_menu.setup(target, party)
 	status_menu.closed.connect(_on_submenu_closed)
 	add_child(status_menu)
 	_hide_main_ui(status_menu)
@@ -1494,5 +1744,6 @@ func _on_menu_hover(index: int) -> void:
 func _close_menu() -> void:
 	"""Close the menu"""
 	SoundManager.play_ui("menu_close")
+	_release_companion_popup(true)
 	closed.emit()
 	queue_free()

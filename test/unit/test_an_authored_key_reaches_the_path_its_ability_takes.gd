@@ -115,6 +115,8 @@ const OUT_OF_SCOPE := {
 	"magic_school": "shop shelf grouping",
 	"priority": "consumed by TURN ORDER, before any executor runs — _compute_action_speed subtracts PRIORITY_OFFSET, which is why quick_strike goes first. An executor could not implement it",
 	"vfx": "presentation — AbilityVFX.resolve reads it (type, power, color, shape, sequence); BattleScene._play_ability_sequence plays a named sequence. No executor's arithmetic changes with it (first authored on Fire, 2026-10-31, #399)",
+	"counter_verb": "the battle LOG only — BattleManager._trigger_monster_counter words its 'X <verb> Y!' line with it; no executor runs differently (Royal Spite, struktured 2026-11-14)",
+	"impact_weight": "presentation — BattleScene.counter_impact floors the counter beat's hit weight (hitstop, shake, zoom) with it; damage is the executor's and never reads it",
 	"element": "ASSESSED, not skipped: a weapon strike's element is flavour BY CONSTRUCTION — the physical executor carries the reasoning in its own body and test_weapon_strike_element_is_flavour pins it. The magic path reads it.",
 }
 
@@ -129,16 +131,19 @@ const OUT_OF_SCOPE := {
 ##   next_crit                              shadow_step's guaranteed crit IS wired, by status rather
 ##                                          than by this key (`BattleManager._calculate_crit_chance`) — decorative, not dead
 ##   trigger                                counter, see DECLARED_ORPHANS
-const UNREAD_BY_THE_LIVE_ENGINE := ["bp_cost", "bp_gain", "condition", "damage_reduction",
+const UNREAD_BY_THE_LIVE_ENGINE := ["bark", "bp_cost", "bp_gain", "condition", "damage_reduction",
 	"next_crit", "threshold", "trigger"]
 
 ## key -> ability ids whose own executor does not read it, and who holds the call.
 ## Every entry is a BALANCE decision, not an oversight to fix quietly.
 const DECLARED_ORPHANS := {
+	"boss_ultimate:royal_flush": "magic; the executor deals the damage and the AI decides WHEN: BattleManager._ultimate_action reads it (the charge/release clock, HP gate, chance, cap, cooldown) before any action is queued. Rat King's one spell, struktured 2026-11-30 (t337u)",
+	"boss_ultimate:magma_eruption": "magic; same owner as royal_flush: BattleManager._ultimate_action reads the block (charge turn, chance, cap, cooldown, interrupts) before any action is queued, and the executor deals the damage. Pyrroth's telegraphed eruption, struktured 2026-11-30 (cowir-main 29781)",
 	"secondary_effect:subset_drain": "magic; _apply_secondary_effect runs from support and physical, not from _execute_magic_ability. Description promises 'reducing magic and attack' and only attack lands. magic_down is a design hold. Caster empty_set is POOLED — wiring it makes W6 encounters harder. struktured's call (cowir-autogrind 11595, cowir-battle 11599)",
 	"scales_with:complement": "magic; scales_with is read only in _execute_physical_ability, and `target_defense` has no reader anywhere — it scales from attack in both engines. Caster empty_set is POOLED (cowir-autogrind 11601)",
 	"scales_with:player_knowledge": "magic; same reader, and `most_used_ability` has no reader anywhere either",
 	"drain_percentage:dark_slash": "physical; drain_percentage is read only in _execute_magic_ability, so the one physical drain heals its caster nothing",
+	"bark:cheese_it": "summon; the Cheese It! shout is staged by the boss-line cue boss_line_cave_rat_king_cheese_it, not by this ability key. The executor for type summon never reads `bark`",
 	"effect_chance:bark": "support; effect_chance is read in the physical and magic executors. Support rolls `success_rate` instead, which defaults to 1.0 — so the authored chance is ignored and the effect always lands",
 	"effect_chance:peace_sign": "support; same",
 	"effect_chance:puppy_eyes": "support; same",
@@ -147,6 +152,7 @@ const DECLARED_ORPHANS := {
 	"condition:desperate_bite": "physical; `condition` and `threshold` have NO reader in the battle code, so the 2.0 multiplier applies unconditionally while the description says 'deals double damage when below 30% HP'. ⚠️ THE FIX DIRECTION IS AMBIGUOUS AND THAT IS WHY IT IS HERE: read 2.0 as the CONDITIONAL value and the ability is currently twice as strong as authored; read it as the BASE and the condition should double it to 4.0. Both are grammatical. Measured: 2.0 is 5th of 62 monster physical abilities (median 1.30), and the Rat King's other physical is 0.8. Casters are cave_rat_king — the TUTORIAL BOSS every player fights — and cleric_survive_target, the Cleric's spotlight duel. struktured's call",
 	"threshold:desperate_bite": "physical; the other half of the same key pair. Wiring one without the other is meaningless",
 	"trigger:counter": "physical; `trigger: on_hit` has no reader, so Counter is a normal turn action rather than a reaction. The reactive mechanic EXISTS but is monster-only — _trigger_monster_counter returns early unless the counter-er is in enemy_party — so giving the Ninja a real on_hit reaction is new behaviour, not a repair. Its `target_type: last_attacker` is also read nowhere and degrades to the first alive enemy through the live menu's default arm",
+	"trigger:royal_spite": "physical; same as trigger:counter — the Rat King's Royal Spite is reached only by _trigger_monster_counter, never by `trigger`. Authored so AbilityFacts' Triggers row reads as Counter's does (cowir-adhoc 25474)",
 	"bp_cost:brave": "support; the Guardian's Brave/Default BP stacking is listed in CLAUDE.md under 'Future: Combat System Mutation'. Unbuilt by design — declared so it cannot be mistaken for a regression",
 	"bp_gain:default": "support; see bp_cost:brave",
 	"damage_reduction:default": "support; see bp_cost:brave",

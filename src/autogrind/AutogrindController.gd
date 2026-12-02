@@ -52,6 +52,8 @@ var headless_mode: bool = false
 var _current_battle_is_meta_boss: bool = false
 var _current_battle_is_collapse_boss: bool = false
 var _current_meta_boss_data: Dictionary = {}
+## The meta-boss that ended this session gets the summary's last word; start_grind clears it.
+var _meta_boss_last_word: String = ""
 
 var _auto_advance_regions: bool = true  # Auto-advance to next world when region cracked
 var _next_battle_enemy_boost: float = 0.0
@@ -61,6 +63,12 @@ var _state_before_pause: State = State.IDLE
 ## equal BETWEEN_BATTLES after an ordinary pause there — a value on_battle_ended used to read
 ## as a pending request, pausing a resumed grind one battle later with nothing asking.
 var _pause_requested: bool = false
+
+
+## Read-only: GameLoop reads a meta-boss's last words before on_battle_ended clears this.
+func get_current_meta_boss_data() -> Dictionary:
+	return _current_meta_boss_data
+
 
 func _get_between_battle_delay() -> float:
 	if headless_mode:
@@ -102,6 +110,7 @@ func start_grind(party: Array, config: Dictionary, terrain: String = "plains") -
 	if _state != State.IDLE:
 		print("[AUTOGRIND] Already grinding!")
 		return false
+	_meta_boss_last_word = ""
 
 	# Filter out permadead characters
 	_party = []
@@ -121,6 +130,7 @@ func start_grind(party: Array, config: Dictionary, terrain: String = "plains") -
 
 	_config = config
 	_terrain = terrain
+	_advanced_from_start = false
 	var tier_val = config.get("tier", 0)
 	_current_tier = tier_val as GrindTier
 	headless_mode = config.get("ludicrous_speed", false)
@@ -321,8 +331,28 @@ func _launch_collapse_boss_battle() -> void:
 	grind_battle_requested.emit([boss_data], _terrain)
 
 
-## Resolve the current region's encounter pool as enemy ids ([] = no pool, caller falls back).
+## True once Auto-Advance has moved the grind to another region: the party is no longer "standing" where it started.
+var _advanced_from_start: bool = false
+
+
+## What live play would roll where the party stands: EncounterSystem's current pool ([] = none, e.g. a safe zone).
+func _standing_pool_ids() -> Array:
+	var es: Node = get_node_or_null("/root/EncounterSystem")
+	if es == null or not ("current_enemy_pool" in es):
+		return []
+	var ids: Array = []
+	for id in es.current_enemy_pool:
+		ids.append(str(id))
+	return ids
+
+
+## Resolve the grind's encounter pool as enemy ids ([] = no pool, caller falls back).
+## A fresh party grinding at the first village drew the whole region's union (L1-9); it now draws the zone it stands in (cowir-main 2026-11-11).
 func _region_pool_ids() -> Array:
+	if not _advanced_from_start:
+		var standing := _standing_pool_ids()
+		if not standing.is_empty():
+			return standing
 	var es: Node = get_node_or_null("/root/EncounterSystem")
 	if es == null or not ("enemy_pools" in es):
 		return []
@@ -331,15 +361,17 @@ func _region_pool_ids() -> Array:
 	var region: String = str(AutogrindSystem.current_region_id).to_lower().replace(" ", "_")
 	if region.is_empty() or pools.is_empty():
 		return []
+	var gs: Node = get_node_or_null("/root/GameState")
 	if pools.has(region):
-		return (pools[region] as Array).duplicate()
+		return EncounterSystem.tiered_pool(region, pools[region] as Array, gs)
 	# Subdivided region (W1 "overworld" → overworld_central/forest/ice/…): union the zone pools so grinding a region spans its whole bestiary.
 	var union: Array = []
 	var prefix: String = region + "_"
 	for key in pools:
 		if not str(key).begins_with(prefix):
 			continue
-		for id in pools[key]:
+		## The field's story tier rides the union too, through the same gate live encounters use.
+		for id in EncounterSystem.tiered_pool(str(key), pools[key] as Array, gs):
 			if not (str(id) in union):
 				union.append(str(id))
 	return union
@@ -351,12 +383,35 @@ func _base_data_for_id(enemy_id: String) -> Dictionary:
 	if es == null or not ("monster_database" in es):
 		return {}
 	var db: Dictionary = es.monster_database
+	## A dungeon floor's pool marks the level it wants ("imp@L13"): the species' row, re-levelled as the live spawn is.
+	var marked_level: int = es.spawn_level_of(enemy_id)
+	enemy_id = es.spawn_base_id(enemy_id)
 	if not db.has(enemy_id):
 		return {}
 	var row: Dictionary = db[enemy_id]
 	var stats: Dictionary = row.get("stats", {})
 	if stats.is_empty():
 		return {}
+	if marked_level > 0:
+		var flat: Dictionary = stats.duplicate()
+		for k in ["level", "exp_reward", "gold_reward"]:
+			flat[k] = row.get(k, 1)
+		flat = es.apply_spawn_level(flat, marked_level, db)
+		var relevelled: Dictionary = {}
+		for k in stats:
+			relevelled[k] = flat.get(k, stats[k])
+		return {
+			"id": str(row.get("id", enemy_id)),
+			"name": str(row.get("name", enemy_id.capitalize())),
+			"color": row.get("color", Color.WHITE),
+			"stats": relevelled,
+			"weaknesses": (row.get("weaknesses", []) as Array).duplicate(),
+			"resistances": (row.get("resistances", []) as Array).duplicate(),
+			"abilities": (row.get("abilities", []) as Array).duplicate(),
+			"spawn_level": marked_level,
+			"exp_reward": int(flat["exp_reward"]),
+			"gold_reward": int(flat["gold_reward"]),
+		}
 	# color carried so pool- and roster-drawn dicts are interchangeable — nothing reads it today, and two producers disagreeing on a field nobody reads is how that stops being true quietly (cowir-battle msg 3026).
 	return {
 		"id": str(row.get("id", enemy_id)),
@@ -365,18 +420,22 @@ func _base_data_for_id(enemy_id: String) -> Dictionary:
 		"stats": stats.duplicate(true),
 		"weaknesses": (row.get("weaknesses", []) as Array).duplicate(),
 		"resistances": (row.get("resistances", []) as Array).duplicate(),
+		## The kit rides with the row: without it a grind's monster only ever basic-attacked (GameLoop._combatant_for_headless reads this key).
+		"abilities": (row.get("abilities", []) as Array).duplicate(),
 	}
 
 
 ## Candidate draw pool as base_data dicts — region pool preferred, MONSTER_TYPES const as fallback.
 func _grind_draw_candidates() -> Array:
 	var candidates: Array = []
+	var standing: bool = not _advanced_from_start and not _standing_pool_ids().is_empty()
 	for enemy_id in _region_pool_ids():
 		var data: Dictionary = _base_data_for_id(str(enemy_id))
 		if not data.is_empty():
 			candidates.append(data)
 	if not candidates.is_empty():
-		return candidates
+		## The place's own pool is its own danger; a region-wide union is not, so it is held to the party's reach.
+		return candidates if standing else _within_party_reach(candidates)
 	# Fallback: no pool for this region, unknown region id, or the data layer failed to load.
 	for base_type in BattleEnemySpawner.MONSTER_TYPES:
 		candidates.append({
@@ -387,7 +446,36 @@ func _grind_draw_candidates() -> Array:
 			"weaknesses": base_type.get("weaknesses", []).duplicate(),
 			"resistances": base_type.get("resistances", []).duplicate(),
 		})
-	return candidates
+	return _within_party_reach(candidates)
+
+
+## How far above the party's best level a pool with no place behind it (a village, an unknown region) may reach.
+const FALLBACK_LEVEL_REACH: int = 2
+
+
+## A fallback roster held to the party's level: a grind started in a village drew cave_troll (L10) and shadow_knight (L11) for a L1 party.
+func _within_party_reach(candidates: Array) -> Array:
+	var es: Node = get_node_or_null("/root/EncounterSystem")
+	if es == null or not ("monster_database" in es):
+		return candidates
+	var cap: int = ExpRules.party_top_level(_party) + FALLBACK_LEVEL_REACH
+	var kept: Array = []
+	var lowest: int = 1 << 30
+	var weakest: Array = []
+	for c in candidates:
+		## A level-marked spawn ("imp@L15") fights at its mark, not its catalog row.
+		var lv: int = int(c.get("spawn_level", 0))
+		if lv <= 0:
+			lv = int((es.monster_database.get(str(c.get("id", "")), {}) as Dictionary).get("level", 1))
+		if lv <= cap:
+			kept.append(c)
+		if lv < lowest:
+			lowest = lv
+			weakest = [c]
+		elif lv == lowest:
+			weakest.append(c)
+	## Nothing within reach (a strong region, a weak party): the weakest of what is there, never an empty grind.
+	return kept if not kept.is_empty() else weakest
 
 
 ## Generate enemies with adaptation scaling
@@ -468,6 +556,7 @@ func on_battle_ended(victory: bool, exp_gained: int = 0, items_gained: Dictionar
 				# Collapse will be handled next _request_next_battle call
 				pass
 			else:
+				_meta_boss_last_word = meta_boss_wipe_line(_current_meta_boss_data)
 				stop_grind("Defeated by meta-boss")
 				return
 		# Reset boss tracking
@@ -530,6 +619,7 @@ func _on_region_cracked(region_id: String, crack_level: int) -> void:
 		return
 
 	_terrain = next["region"]
+	_advanced_from_start = true
 	region_advanced.emit(region_id, next["region"], next["world"])
 
 	# Give extra delay for the warp transition to play (~3s animation)
@@ -711,6 +801,15 @@ func _restore_autobattle_states() -> void:
 	print("[AUTOGRIND] Restored autobattle states")
 
 
+## "<name>: <line>" from a meta-boss's `player_wiped` lines, or "" when it has none.
+static func meta_boss_wipe_line(boss_data: Dictionary) -> String:
+	var dlg: Variant = boss_data.get("dialogue", {})
+	var lines: Variant = (dlg as Dictionary).get("player_wiped", []) if dlg is Dictionary else []
+	if not (lines is Array) or (lines as Array).is_empty():
+		return ""
+	return "%s: %s" % [str(boss_data.get("name", "?")), str((lines as Array)[0])]
+
+
 ## Get current grind stats for UI update
 func get_grind_stats() -> Dictionary:
 	var sys_stats := AutogrindSystem.get_grind_stats()
@@ -721,6 +820,7 @@ func get_grind_stats() -> Dictionary:
 		"region_crack": AutogrindSystem.region_crack_levels.get(AutogrindSystem.current_region_id, 0),
 		"meta_boss_chance": AutogrindSystem.meta_boss_spawn_chance,
 		"consecutive_wins": AutogrindSystem.consecutive_wins,
+		"meta_boss_last_word": _meta_boss_last_word,
 		"battles_won": AutogrindSystem.battles_completed,
 		"total_exp": AutogrindSystem.total_exp_gained,
 		"total_gold": sys_stats.get("total_gold", 0),

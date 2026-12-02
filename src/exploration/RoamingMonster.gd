@@ -291,7 +291,23 @@ func _setup_collision() -> void:
 	monitorable = true
 
 
+## Where the player is DRAWN on the ground: Mode 7 shows them over ground this far north of their true point.
+static func seen_offset() -> Vector2:
+	return Vector2(0.0, -InteractGeometry.MODE7_GROUND_DISPLACEMENT_PX) if InteractGeometry.is_mode7() else Vector2.ZERO
+
+
+func _player_seen_pos() -> Vector2:
+	return _player_ref.global_position + seen_offset()
+
+
+## The touch circle sits where it meets the player's true body when the monster is drawn at their feet.
+func _align_touch_to_the_drawn_player() -> void:
+	if _collision:
+		_collision.position = -seen_offset()
+
+
 func _process(delta: float) -> void:
+	_align_touch_to_the_drawn_player()
 	if not _active:
 		if _cannot_step(_player_ref):
 			return  # do not respawn onto a player who still cannot move
@@ -334,6 +350,8 @@ func _tick_mood(delta: float) -> void:
 			return
 		_mood = Mood.AFRAID if _is_outmatched() else Mood.ANGRY
 		_show_tell()
+		if _mood == Mood.AFRAID:
+			_announce_afraid()
 		return
 
 	if not _player_ref or not is_instance_valid(_player_ref):
@@ -342,16 +360,20 @@ func _tick_mood(delta: float) -> void:
 			_show_tell()
 		return
 
-	var dist := global_position.distance_to(_player_ref.global_position)
+	var dist := global_position.distance_to(_player_seen_pos())
 	if _mood == Mood.CALM and dist <= ALERT_RADIUS:
 		_mood = Mood.ALERTED
 		_mood_timer = ALERT_DURATION
 		_dir = Vector2.ZERO
 		_face_player()
 		_show_tell()
+		_announce_spotted()
 	elif _mood != Mood.CALM and dist > ALERT_RADIUS * 1.6:
+		var gave_up: bool = _mood == Mood.ANGRY
 		_mood = Mood.CALM
 		_show_tell()
+		if gave_up:
+			_announce_lost_you()
 
 
 ## Afraid is for monsters much weaker than the party, per the ask. Reads the party's average
@@ -397,7 +419,7 @@ func _monster_level() -> int:
 func _face_player() -> void:
 	if not _player_ref or not is_instance_valid(_player_ref):
 		return
-	_update_row_from_move_dir((_player_ref.global_position - global_position).normalized())
+	_update_row_from_move_dir((_player_seen_pos() - global_position).normalized())
 	_apply_frame(_row, 0)
 
 
@@ -444,7 +466,7 @@ func _tick_state(delta: float) -> void:
 			_state = 0
 			_pick_wander_dir()
 	elif _player_ref and is_instance_valid(_player_ref):
-		var dist = global_position.distance_to(_player_ref.global_position)
+		var dist = global_position.distance_to(_player_seen_pos())
 		# An afraid monster is still in state 2 -- _move reverses it, so fleeing reuses the
 		# chase plumbing (bounds, animation, row) instead of duplicating it.
 		if dist <= CHASE_RADIUS and _state != 2:
@@ -457,7 +479,7 @@ func _tick_state(delta: float) -> void:
 			_state = 0
 			_pick_wander_dir()
 			return
-		var dist = global_position.distance_to(_player_ref.global_position)
+		var dist = global_position.distance_to(_player_seen_pos())
 		if dist > CHASE_RADIUS * 1.5:
 			_state = 0
 			_pick_wander_dir()
@@ -500,7 +522,7 @@ func _move(delta: float) -> void:
 	var speed: float
 
 	if _state == 2 and _player_ref and is_instance_valid(_player_ref):
-		move_dir = ((_player_ref.global_position - global_position).normalized())
+		move_dir = ((_player_seen_pos() - global_position).normalized())
 		speed = CHASE_SPEED
 		if _mood == Mood.AFRAID:
 			move_dir = -move_dir       # same plumbing, opposite sign
@@ -527,7 +549,20 @@ func _move(delta: float) -> void:
 		_update_row_from_dir()
 		return
 
+	if not _ground_ok(next_pos) and _ground_ok(global_position):
+		if _state != 2:
+			_dir = -_dir
+			_update_row_from_dir()
+		return
 	global_position = next_pos
+
+
+## Asked before every step; the spawner answers for the map it stands on. Unset = every step is allowed.
+var ground_check: Callable = Callable()
+
+
+func _ground_ok(pos: Vector2) -> bool:
+	return not ground_check.is_valid() or bool(ground_check.call(pos, monster_id))
 
 
 func _update_row_from_move_dir(move_dir: Vector2) -> void:
@@ -589,8 +624,8 @@ func _repel_active() -> bool:
 	return es != null and int(es.repel_steps_remaining) > 0
 
 
-## Same predicate the player sprite uses: cutscene state, an input lock, or the dialogue flag.
-func _cannot_step(who: Node) -> bool:
+## Same predicate the player sprite uses (cutscene, input lock, dialogue flag); `who` is UNTYPED so a freed player reaches the guard.
+func _cannot_step(who) -> bool:
 	if who == null or not is_instance_valid(who):
 		return false
 	if who.has_method("_can_move"):
@@ -674,21 +709,115 @@ func _tick_elite_watch() -> void:
 		return
 	var near: bool = false
 	if _player_ref and is_instance_valid(_player_ref):
-		near = global_position.distance_to(_player_ref.global_position) <= ALERT_RADIUS
+		near = global_position.distance_to(_player_seen_pos()) <= ALERT_RADIUS
 		if near:
 			_face_player()
 	if near and not _prompt_open:
-		_tell.text = ELITE_PROMPT_TEXT
+		var line := _elite_tell_text()
+		if _tell.text != line:
+			_tell.text = line
+			_tell.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_tell.reset_size()
 		_tell.add_theme_color_override("font_color", Color(0.92, 0.62, 1.0))
-		_tell.position = Vector2(-58, -44)
+		## Centred on the elite, and grown upward so a second line never sinks onto the sprite.
+		var extra: float = float(_tell.get_line_count() - 1) * float(_tell.get_line_height())
+		_tell.position = Vector2(-_tell.size.x / 2.0, -44.0 - extra)
+		if not _tell.visible:
+			_announce_notice()
 		_tell.visible = true
 	elif not _prompt_open:
 		_tell.visible = false
 
 
+## The "!" rose in silence; it now sounds once per spotting, and a pack that spots you in the same moment shares one cue.
+const SPOTTED_SFX := "monster_spotted"
+const SPOTTED_SHARED_GAP_MS := 600
+static var _last_spotted_ms: int = -SPOTTED_SHARED_GAP_MS
+
+
+## Test hook: the gap is script-wide, so it survives between test files unless a file resets it.
+static func _reset_spotted_gap() -> void:
+	_last_spotted_ms = -SPOTTED_SHARED_GAP_MS
+
+
+func _announce_spotted() -> void:
+	var now: int = Time.get_ticks_msec()
+	if now - _last_spotted_ms < SPOTTED_SHARED_GAP_MS:
+		return
+	_last_spotted_ms = now
+	_play_roamer_cue(SPOTTED_SFX)
+
+
+## The "~" turned tail in silence; a frightened roamer now squeaks as it bolts, on the same shared-gap rule as the "!".
+const AFRAID_SFX := "monster_afraid"
+static var _last_afraid_ms: int = -SPOTTED_SHARED_GAP_MS
+
+
+## Test hook: script-wide like the spotted gap, so a test file resets it rather than inheriting another file's squeak.
+static func _reset_afraid_gap() -> void:
+	_last_afraid_ms = -SPOTTED_SHARED_GAP_MS
+
+
+func _announce_afraid() -> void:
+	var now: int = Time.get_ticks_msec()
+	if now - _last_afraid_ms < SPOTTED_SHARED_GAP_MS:
+		return
+	_last_afraid_ms = now
+	_play_roamer_cue(AFRAID_SFX)
+
+
+## A chaser that lost you dropped its "!!" in silence; it now sighs a soft falling pair, on the same shared-gap rule as the "!".
+const LOST_SFX := "monster_lost_you"
+static var _last_lost_ms: int = -SPOTTED_SHARED_GAP_MS
+
+
+## Test hook: script-wide like the spotted gap, so a test file resets it rather than inheriting another file's sigh.
+static func _reset_lost_gap() -> void:
+	_last_lost_ms = -SPOTTED_SHARED_GAP_MS
+
+
+func _announce_lost_you() -> void:
+	var now: int = Time.get_ticks_msec()
+	if now - _last_lost_ms < SPOTTED_SHARED_GAP_MS:
+		return
+	_last_lost_ms = now
+	_play_roamer_cue(LOST_SFX)
+
+
+func _play_roamer_cue(key: String) -> void:
+	var sm: Node = get_tree().root.get_node_or_null("SoundManager") if is_inside_tree() else null
+	if sm != null and sm.has_method("play_ui"):
+		sm.play_ui(key)
+
+
+## The tell rose in silence; it now sounds once as it appears, at most once per NOTICE_COOLDOWN_MS so the edge of the radius cannot chatter.
+const NOTICE_SFX := "elite_notice"
+const NOTICE_COOLDOWN_MS := 4000
+var _last_notice_ms: int = -NOTICE_COOLDOWN_MS
+
+
+func _announce_notice() -> void:
+	var now: int = Time.get_ticks_msec()
+	if now - _last_notice_ms < NOTICE_COOLDOWN_MS:
+		return
+	_last_notice_ms = now
+	var sm: Node = get_tree().root.get_node_or_null("SoundManager") if is_inside_tree() else null
+	if sm != null and sm.has_method("play_alert"):
+		sm.play_alert(NOTICE_SFX)
+
+
 const ELITE_FIGHT := "Fight"
 const ELITE_LEAVE := "Leave it"
 const ELITE_PROMPT_TEXT := "It is watching you."
+
+
+## The elite's own name above its line, so Fight is a choice about something named; an unknown species keeps the line alone.
+func _elite_tell_text() -> String:
+	var es: Node = get_tree().root.get_node_or_null("EncounterSystem") if is_inside_tree() else null
+	var db = es.get("monster_database") if es != null else null
+	var row = db.get(monster_id, {}) if db is Dictionary else {}
+	var shown: String = str(row.get("name", "")) if row is Dictionary else ""
+	return ELITE_PROMPT_TEXT if shown == "" else "%s\n%s" % [shown, ELITE_PROMPT_TEXT]
 
 
 ## Reuses the game's own choice menu so the elite prompt is gamepad-navigable and looks like

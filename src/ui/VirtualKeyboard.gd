@@ -76,6 +76,18 @@ const KEY_SIZE = Vector2(40, 40)
 const KEY_SPACING = 4
 ## Where the key grid starts inside the container — under the title and the input field.
 const KEY_GRID_TOP := 60.0
+## How far the panel overhangs its container, both sides: 20 left/right, and the 40 below (help line) counted above too since the container is what gets centred.
+const PANEL_PAD := Vector2(40, 80)
+const SCREEN_EDGE := 10.0
+
+
+## Text Size reaches the keyboard by scaling its whole panel, capped where the panel still fits the screen.
+static func panel_scale(vp: Vector2, container: Vector2) -> float:
+	var k := float(TextScale.scaled(100)) / 100.0
+	if vp.x <= 0.0 or vp.y <= 0.0:
+		return k
+	var outer := container + PANEL_PAD
+	return minf(k, minf((vp.x - 2.0 * SCREEN_EDGE) / outer.x, (vp.y - 2.0 * SCREEN_EDGE) / outer.y))
 
 
 func _ready() -> void:
@@ -127,11 +139,15 @@ func _build_ui() -> void:
 	## fifth row cannot reintroduce it either.
 	var _rows: int = maxi(1, _get_current_layout().size())
 	var container_height = int(KEY_GRID_TOP + float(_rows) * KEY_SIZE.y + float(_rows - 1) * KEY_SPACING)
-	container.position = Vector2((size.x - container_width) / 2, (size.y - container_height) / 2)
-	container.size = Vector2(container_width, container_height)
+	var box := Vector2(container_width, container_height)
+	var k := panel_scale(size, box)
+	container.scale = Vector2.ONE * k
+	container.position = (size - box * k) / 2
+	container.size = box
 	add_child(container)
 
-	# Panel background
+	# Panel background — height is finished after the help line is measured, so a wrapped
+	# Cowir Pixel hint cannot run out of the painted box.
 	var panel = ColorRect.new()
 	panel.color = Color(0.15, 0.15, 0.2)
 	panel.position = Vector2(-20, -20)
@@ -189,12 +205,46 @@ func _build_ui() -> void:
 		_case_hint(),
 		_done_hint(),
 	]
-	_help_label.position = Vector2(0, container_height + 10)
-	_help_label.size = Vector2(container_width, 20)
+	var help_px: int = TextScale.scaled(14)
+	var help_font: Font = UiFont.display()
+	_help_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_help_label.add_theme_font_size_override("font_size", 10)
+	_help_label.add_theme_font_size_override("font_size", help_px)
 	_help_label.add_theme_color_override("font_color", Color(0.6, 0.6, 0.7))
+	var help_h: float = 20.0
+	if help_font != null:
+		help_h = maxf(help_h, help_font.get_multiline_string_size(
+			_help_label.text, HORIZONTAL_ALIGNMENT_CENTER, float(container_width), help_px).y)
+	_help_label.position = Vector2(0, container_height + 10)
+	_help_label.size = Vector2(container_width, help_h)
 	container.add_child(_help_label)
+	# Panel bottom in container space must clear the help: it starts at y=-20.
+	panel.size = Vector2(container_width + 40, maxf(container_height + 60, container_height + 10 + help_h + 20))
+	# Recap the scale from the FINISHED panel (help wrap can outgrow PANEL_PAD), then re-center.
+	var outer: Vector2 = Vector2(
+		maxf(box.x + PANEL_PAD.x, panel.size.x),
+		maxf(box.y + PANEL_PAD.y, -panel.position.y + panel.size.y))
+	k = panel_scale(size, outer - PANEL_PAD)
+	# Cap k so a CENTRED container keeps the painted panel (offset by panel.position)
+	# inside the viewport. Shifting after center broke the center assert; shrinking k
+	# is what keeps both promises.
+	var cs: Vector2 = container.size
+	var half: Vector2 = size * 0.5 - Vector2(SCREEN_EDGE, SCREEN_EDGE)
+	var top_c: float = panel.position.y - cs.y * 0.5
+	if top_c < 0.0 and half.y > 0.0:
+		k = minf(k, half.y / -top_c)
+	var bot_c: float = panel.position.y + panel.size.y - cs.y * 0.5
+	if bot_c > 0.0 and half.y > 0.0:
+		k = minf(k, half.y / bot_c)
+	var left_c: float = panel.position.x - cs.x * 0.5
+	if left_c < 0.0 and half.x > 0.0:
+		k = minf(k, half.x / -left_c)
+	var right_c: float = panel.position.x + panel.size.x - cs.x * 0.5
+	if right_c > 0.0 and half.x > 0.0:
+		k = minf(k, half.x / right_c)
+	k = maxf(0.05, k)
+	container.scale = Vector2.ONE * k
+	container.position = (size - cs * k) / 2.0
 
 
 func _add_border(panel: ColorRect) -> void:

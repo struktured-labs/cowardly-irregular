@@ -34,6 +34,9 @@ var _stash: Dictionary = {}
 var _stash_order: Array[String] = []
 var _next_token := 0
 var _recent: Dictionary = {}
+## The fill's own ask: cancelled the moment anything else waits for the LLM, so a prefetch never makes a player's ask wait.
+var _fill_token: Dictionary = {"cancelled": false}
+var _asking := false
 
 
 func _ready() -> void:
@@ -45,10 +48,20 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	_yield_to_a_waiting_ask()
 	if can_fill():
 		var slot := next_empty_slot()
 		if not slot.is_empty():
 			fill_slot(slot[0], slot[1])
+
+
+## Prefetch is the lowest priority there is: a queued ask behind it cancels it rather than waiting out its round trip.
+func _yield_to_a_waiting_ask() -> void:
+	if not _asking or _fill_token["cancelled"]:
+		return
+	var llm := get_node_or_null("/root/LLMService")
+	if llm != null and llm.has_queued_request():
+		_fill_token["cancelled"] = true
 
 
 ## The player opted into both LLM party lines and live voice, on desktop.
@@ -100,6 +113,10 @@ func forbidden_names() -> Array[String]:
 	if js != null and "jobs" in js:
 		for j in js.jobs.keys():
 			out.append(str(j).replace("_", " "))
+			out.append(str((js.jobs[j] as Dictionary).get("name", "")))
+	for n in _world_job_names():
+		if n.contains(" "):
+			out.append(n)
 	var gs := get_node_or_null("/root/GameState")
 	if gs != null:
 		for m in gs.player_party:
@@ -112,13 +129,45 @@ func forbidden_names() -> Array[String]:
 	return out
 
 
+## A single-word world job name (Steamknight, Faith, Voice) is a TITLE only when capitalised mid-sentence; as a plain word it is fine.
+func forbidden_titles() -> Array[String]:
+	var out: Array[String] = []
+	for n in _world_job_names():
+		if not n.contains(" "):
+			out.append(n)
+	return out
+
+
+## Every job's name in every world: a pooled line may play in any of them, so none of them may appear in it.
+func _world_job_names() -> Array[String]:
+	var out: Array[String] = []
+	var js := get_node_or_null("/root/JobSystem")
+	if js == null or not ("job_world_names" in js):
+		return out
+	var per_job: Variant = (js.job_world_names as Dictionary).get("jobs", {})
+	if not (per_job is Dictionary):
+		return out
+	for j in per_job:
+		var names: Variant = per_job[j]
+		if names is Dictionary:
+			for theme in names:
+				var n := str(names[theme]).strip_edges()
+				if n != "" and not out.has(n):
+					out.append(n)
+	return out
+
+
 func fill_slot(speaker: String, trigger: String) -> bool:
 	_filling = true
+	_fill_token = {"cancelled": false}
 	var ok := await _fill(speaker, trigger)
 	_filling = false
 	## Set on BOTH outcomes: the gap is about not hogging the channel, and a failed attempt
 	## occupied it just as long as a successful one.
 	_next_fill_msec = Time.get_ticks_msec() + MIN_FILL_GAP_MSEC
+	## A fill that stepped aside did nothing wrong, so it earns no backoff.
+	if not ok and _fill_token["cancelled"]:
+		return false
 	if ok:
 		## A success clears the debt: one blip must never leave prefetch permanently slow.
 		consecutive_failures = 0
@@ -144,11 +193,15 @@ func _fill(speaker: String, trigger: String) -> bool:
 	var key := VoicePoolStore.slot_key(speaker, trigger)
 	var phrases: Array = pp.get_signature_phrases(speaker)
 	var prompt := DialoguePrompts.build_pooled_party_line(str(pp.get_persona(speaker)), phrases, speaker, trigger, _held_lines(speaker).slice(-8))
-	var raw: Variant = await llm.complete_json(prompt, DialoguePrompts.SCHEMA_PARTY_LINE, DialoguePrompts.FALLBACK_PARTY_LINE, {"cache": false})
+	_asking = true
+	var raw: Variant = await llm.complete_json(prompt, DialoguePrompts.SCHEMA_PARTY_LINE, DialoguePrompts.FALLBACK_PARTY_LINE, {"cache": false, llm.CANCEL_TOKEN: _fill_token})
+	_asking = false
+	if _fill_token["cancelled"]:
+		return false
 	var line := str(DialoguePrompts.validate_party_line(raw).get("line", ""))
 	if line == "" or not is_enabled():
 		return false
-	if VoicePoolStore.names_anyone(line, forbidden_names()):
+	if VoicePoolStore.names_anyone(line, forbidden_names()) or VoicePoolStore.names_a_title(line, forbidden_titles()):
 		discarded += 1
 		return false
 	if _repeats_the_pool(speaker, line, phrases):

@@ -68,7 +68,8 @@ func test_a_victory_card_chip_is_resampled() -> void:
 	overlay.build({"char_results": crs, "gold": 0, "items": []}, scene)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var chips: Array = _rects(overlay).filter(func(r: TextureRect) -> bool: return r.custom_minimum_size == Vector2(40, 40))
+	var chip_px := Vector2(OverlayScript.PORTRAIT_PX, OverlayScript.PORTRAIT_PX)
+	var chips: Array = _rects(overlay).filter(func(r: TextureRect) -> bool: return r.custom_minimum_size == chip_px)
 	assert_eq(chips.size(), STARTERS.size(), "CONTROL: one portrait chip per card")
 	var bad: Array = []
 	for i in chips.size():

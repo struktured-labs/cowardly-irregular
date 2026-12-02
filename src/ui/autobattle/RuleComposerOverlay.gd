@@ -39,9 +39,13 @@ const PANEL_MARGIN_WIDEST := 0.02
 
 var _domain: String = ""
 var _character_id: String = ""
+## True while a composition waits on Confirm; it decides which button owns the accept key.
+var _previewing: bool = false
 var _current_rules: Array = []
 var _last_composition: Dictionary = {}
 var _busy: bool = false
+## Shared with LLMService for the compose in flight; Cancel and leaving the tree set it, so a dismissed composer stops holding the one-at-a-time queue.
+var _compose_token: Dictionary = {}
 
 var _prompt_field: LineEdit = null
 var _status_label: Label = null
@@ -53,6 +57,11 @@ var _cancel_button: Button = null
 var _replace_toggle: CheckBox = null
 ## path -> the font size that node drew at before any override, so 100% is provably the shipped look.
 var _base_px: Dictionary = {}
+## How far the preview is scrolled down, in px; the right stick and PageUp/PageDown move it, the Bestiary's way (main 25805).
+var _preview_scroll: float = 0.0
+var _stick_y: float = 0.0
+var _status_base: String = ""
+var _scroll_hint_on: bool = false
 
 
 func _ready() -> void:
@@ -95,14 +104,16 @@ func _on_input_device_changed(_connected = null) -> void:
 ## Each button names the player's own key or pad button. The scene's "(A)"/"(B)" were Nintendo letters: inverted on Xbox, no key at all on a keyboard.
 func _refresh_captions(device_name: String = "") -> void:
 	var accept := _hint("ui_accept", device_name)
+	## One key, one button: Confirm owns accept while a preview is up, Compose otherwise.
 	if _compose_button != null:
-		_compose_button.text = _caption("Compose", accept)
+		_compose_button.text = _caption("Compose", "" if _previewing else accept)
 	if _regen_button != null:
 		_regen_button.text = _caption("Regenerate", _hint("battle_advance", device_name))
 	if _confirm_button != null:
-		_confirm_button.text = _caption("Confirm", accept)
+		_confirm_button.text = _caption("Confirm", accept if _previewing else "")
 	if _cancel_button != null:
 		_cancel_button.text = _caption("Cancel", _hint("ui_cancel", device_name))
+	_refresh_scroll_hint(device_name)
 
 
 func _hint(action: String, device_name: String) -> String:
@@ -165,6 +176,65 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("battle_advance") and not event.is_echo():
 		_on_regen_pressed()
 		get_viewport().set_input_as_handled()
+	elif event is InputEventJoypadMotion and (event as InputEventJoypadMotion).axis == JOY_AXIS_RIGHT_Y:
+		var v: float = (event as InputEventJoypadMotion).axis_value
+		_stick_y = 0.0 if absf(v) < 0.5 else v
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey:
+		# Only MenuPaging's key branch: the shoulders keep their jobs here (R is Regenerate).
+		var page: int = MenuPaging.page_delta(event)
+		if page != 0 and _scroll_preview_by(float(page) * _preview_page()):
+			get_viewport().set_input_as_handled()
+
+
+func _process(delta: float) -> void:
+	if visible and absf(_stick_y) >= 0.5:
+		_scroll_preview_by(_stick_y * 360.0 * delta)
+
+
+func _preview_label() -> Label:
+	return _preview_panel.get_node_or_null("PreviewLabel") as Label if _preview_panel != null else null
+
+
+## How far the composition runs past its box; 0 when it fits.
+func _preview_overflow() -> float:
+	var label := _preview_label()
+	if label == null or not _preview_panel.visible or _preview_panel.size.y <= 0.0:
+		return 0.0
+	return maxf(0.0, label.get_minimum_size().y - _preview_panel.size.y)
+
+
+## A page keeps one line of context.
+func _preview_page() -> float:
+	var label := _preview_label()
+	if label == null:
+		return 0.0
+	return maxf(_preview_panel.size.y - float(label.get_line_height()), float(label.get_line_height()))
+
+
+## Clamped to the composition, like the Bestiary's detail pane; false when there is nothing to scroll.
+func _scroll_preview_by(dy: float) -> bool:
+	var over: float = _preview_overflow()
+	if over <= 0.0:
+		return false
+	_preview_scroll = clampf(_preview_scroll + dy, 0.0, over)
+	_preview_label().position.y = -_preview_scroll
+	return true
+
+
+## The pad's word for the stick is the same on every family; the keys come from the engine, never typed.
+func _scroll_hint_text() -> String:
+	if not Input.get_connected_joypads().is_empty():
+		return "R-Stick"
+	return "%s/%s" % [OS.get_keycode_string(KEY_PAGEUP), OS.get_keycode_string(KEY_PAGEDOWN)]
+
+
+## The scroll hint names the player's own binding and shows while the settled box overflows; a mid-layout size must not latch it.
+func _refresh_scroll_hint(_device_name: String = "") -> void:
+	if _status_label == null or _status_base == "":
+		return
+	_scroll_hint_on = _preview_overflow() > 0.0
+	_status_label.text = _status_base + (" · %s" % _caption("Scroll", _scroll_hint_text()) if _scroll_hint_on else "")
 
 
 func open(domain: String, character_id: String, current_rules: Array) -> void:
@@ -172,6 +242,7 @@ func open(domain: String, character_id: String, current_rules: Array) -> void:
 	_character_id = character_id
 	_current_rules = current_rules
 	_last_composition = {}
+	_previewing = false
 	if _prompt_field != null:
 		_prompt_field.text = ""
 	if _status_label != null:
@@ -183,6 +254,8 @@ func open(domain: String, character_id: String, current_rules: Array) -> void:
 		_confirm_button.disabled = true
 	if _regen_button != null:
 		_regen_button.disabled = true
+	if _compose_button != null:
+		_compose_button.disabled = false
 	_refresh_captions()
 	_apply_text_scale()
 	show()
@@ -217,8 +290,13 @@ func get_character_id() -> String:
 
 
 func cancel() -> void:
+	_compose_token["cancelled"] = true
 	hide()
 	cancelled.emit()
+
+
+func _exit_tree() -> void:
+	_compose_token["cancelled"] = true
 
 
 func compose(prompt_text: String) -> void:
@@ -230,9 +308,13 @@ func compose(prompt_text: String) -> void:
 		return
 	_busy = true
 	_set_thinking(true)
-	var result: Dictionary = await rc.compose_async(_domain, prompt_text, _character_id, _current_rules)
+	var token: Dictionary = {"cancelled": false}
+	_compose_token = token
+	var result: Dictionary = await rc.compose_async(_domain, prompt_text, _character_id, _current_rules, token)
 	_busy = false
 	_set_thinking(false)
+	if bool(token.get("cancelled", false)):
+		return
 	_last_composition = result
 	var errors = result.get("errors", [])
 	if not errors is Array:
@@ -354,9 +436,15 @@ func _show_preview(result: Dictionary) -> void:
 	if _status_label != null:
 		_status_label.remove_theme_color_override("font_color")
 		_status_label.text = "Composed %d rule(s). Confirm to install, or Regenerate." % rule_count
+		_status_base = _status_label.text
 	if _preview_panel != null:
 		_preview_panel.visible = true
 		_populate_preview(result)
+	## Regenerate already re-runs the prompt; a second "do it again" one step from Confirm is a misfire.
+	_previewing = true
+	if _compose_button != null:
+		_compose_button.disabled = true
+	_refresh_captions()
 	if _confirm_button != null:
 		_confirm_button.disabled = false
 		_confirm_button.grab_focus()
@@ -373,6 +461,8 @@ func _populate_preview(result: Dictionary) -> void:
 		label.name = "PreviewLabel"
 		label.set_anchors_preset(Control.PRESET_FULL_RECT)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD
+		# Sentences read on the BODY tier, which scales smoothly (main 25814); the scroll below is the fallback.
+		UiFont.as_body(label)
 		_preview_panel.add_child(label)
 		_apply_text_scale()
 	var preview_rules = result.get("rules", [])
@@ -381,7 +471,17 @@ func _populate_preview(result: Dictionary) -> void:
 	var lines: PackedStringArray = PackedStringArray()
 	if not desc.is_empty():
 		lines.append(desc)
-	lines.append("%d rule(s) composed." % rule_count)
+	## The description is the model's prose; the rules are what gets installed, so the player reads those.
+	var autobattle: Node = get_node_or_null("/root/AutobattleSystem")
+	var autogrind: Node = get_node_or_null("/root/AutogrindSystem")
+	if _domain == RC_DOMAIN_AUTOBATTLE and rule_count > 0 and autobattle != null:
+		lines.append(autobattle.describe_rules_for_player(preview_rules))
+	elif _domain == RC_DOMAIN_AUTOGRIND and rule_count > 0 and autogrind != null:
+		for i in range(preview_rules.size()):
+			if preview_rules[i] is Dictionary:
+				lines.append("%d. %s" % [i + 1, autogrind.describe_rule(preview_rules[i] as Dictionary)])
+	else:
+		lines.append("%d rule(s) composed." % rule_count)
 	# The composer silently edits rules that would fizzle — adding the MP guard the
 	# validator requires. Installing a ruleset that differs from what was asked for
 	# without saying so is the silent-change half of this project's silent-failure
@@ -393,6 +493,12 @@ func _populate_preview(result: Dictionary) -> void:
 		for n in (notes as Array):
 			lines.append("  - %s" % str(n))
 	label.text = "\n".join(lines)
+	_preview_scroll = 0.0
+	label.position.y = 0.0
+	_scroll_hint_on = false
+	if not _preview_panel.resized.is_connected(_refresh_scroll_hint):
+		_preview_panel.resized.connect(_refresh_scroll_hint)
+	_refresh_scroll_hint.call_deferred()
 
 
 func _show_error(errors: Array) -> void:
@@ -404,3 +510,10 @@ func _show_error(errors: Array) -> void:
 		_status_label.add_theme_color_override("font_color", Color.ORANGE_RED)
 	if _confirm_button != null:
 		_confirm_button.disabled = true
+	## A failed compose leaves nothing to confirm, so the stale preview goes and Compose takes accept back.
+	_previewing = false
+	if _preview_panel != null:
+		_preview_panel.visible = false
+	if _compose_button != null:
+		_compose_button.disabled = false
+	_refresh_captions()

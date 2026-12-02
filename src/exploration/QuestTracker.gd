@@ -114,6 +114,9 @@ func setup(parent: Node) -> void:
 	_canvas.add_child(_side_label)
 
 	_update_objective()
+	## A Text Size change in Settings reaches the kept strip now, not on the next map load.
+	if not GameState.text_size_scale_changed.is_connected(_on_text_size_changed):
+		GameState.text_size_scale_changed.connect(_on_text_size_changed)
 
 	# Signal-driven quest feedback (2026-07-02): objective_advanced /
 	# quest_state_changed had NO feedback consumer — mid-quest talk
@@ -185,8 +188,8 @@ const LABEL_RIGHT := 346.0          ## both labels' authored right edge
 const WRAP_W := LABEL_RIGHT - LABEL_LEFT   ## 330 — the side line's bounded wrap width
 const PLATE_LEFT := 12.0
 const PLATE_PAD := 20.0             ## the authored right margin inside the plate
-const MAIN_FONT_SIZE := 12
-const SIDE_FONT_SIZE := 11
+const MAIN_FONT_SIZE := 14
+const SIDE_FONT_SIZE := 14
 const MAIN_TOP := 13.0
 const SIDE_TOP := 37.0
 const PLATE_BOTTOM_COLLAPSED := 36.0
@@ -204,19 +207,23 @@ const WRAP_FLAGS := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | T
 ## main-line-only state — the one a player sees most — does not move at 100%.
 static func plate_metrics(main_text: String, side_text: String, side_shown: bool,
 		main_px: int, side_px: int) -> Dictionary:
-	var font: Font = ThemeDB.fallback_font
+	var font: Font = UiFont.display()
 	var out: Dictionary = {
 		"plate_right": PLATE_LEFT + WRAP_W + PLATE_PAD,
 		"plate_bottom": PLATE_BOTTOM_COLLAPSED,
 		"side_h": SIDE_TOP + 20.0 - SIDE_TOP,
+		"side_top": SIDE_TOP,
 	}
 	if font == null:
 		return out
+	## The side line starts below the main line's own height, which outgrows the authored gap past 125%.
+	var side_top: float = maxf(SIDE_TOP, MAIN_TOP + ceilf(font.get_height(main_px)))
+	out["side_top"] = side_top
 	var main_w: float = font.get_string_size(main_text, HORIZONTAL_ALIGNMENT_LEFT, -1, main_px).x
 	var right: float = LABEL_LEFT + main_w + PLATE_PAD
 	if not side_shown:
 		out["plate_right"] = right
-		out["plate_bottom"] = PLATE_BOTTOM_COLLAPSED
+		out["plate_bottom"] = maxf(PLATE_BOTTOM_COLLAPSED, side_top - SIDE_TOP + PLATE_BOTTOM_COLLAPSED)
 		out["side_h"] = 0.0
 		return out
 	## The side line WRAPS, so its width is bounded and its height is what grows. Measured with the
@@ -227,7 +234,7 @@ static func plate_metrics(main_text: String, side_text: String, side_shown: bool
 	## The plate covers the WIDER of the two lines: the main line's measured text, or the side
 	## line's bounded wrap width. Never narrower than the authored collapsed plate.
 	out["plate_right"] = maxf(right, LABEL_LEFT + WRAP_W + PLATE_PAD)
-	out["plate_bottom"] = SIDE_TOP + float(out["side_h"]) + PLATE_BOTTOM_PAD
+	out["plate_bottom"] = side_top + float(out["side_h"]) + PLATE_BOTTOM_PAD
 	return out
 
 
@@ -246,6 +253,19 @@ func _update_objective() -> void:
 	_apply_plate()
 
 
+func _on_text_size_changed(_scale: float) -> void:
+	if _label == null or _side_label == null:
+		return
+	_label.add_theme_font_size_override("font_size", TextScale.scaled(MAIN_FONT_SIZE))
+	_side_label.add_theme_font_size_override("font_size", TextScale.scaled(SIDE_FONT_SIZE))
+	_apply_plate()
+
+
+func _exit_tree() -> void:
+	if GameState.text_size_scale_changed.is_connected(_on_text_size_changed):
+		GameState.text_size_scale_changed.disconnect(_on_text_size_changed)
+
+
 ## One place that sizes the plate, from both lines. The old derivation lived inline in
 ## `_update_objective` and ran ONLY when the main text changed — so a side line appearing or growing
 ## never resized the plate at all.
@@ -256,7 +276,8 @@ func _apply_plate() -> void:
 		_label.get_theme_font_size("font_size"), _side_label.get_theme_font_size("font_size"))
 	_bg.offset_right = float(m["plate_right"])
 	_bg.offset_bottom = float(m["plate_bottom"])
-	_side_label.size.y = float(m["side_h"])
+	_side_label.offset_top = float(m["side_top"])
+	_side_label.offset_bottom = float(m["side_top"]) + float(m["side_h"])
 
 
 ## First active side quest's current objective, shown under the main line.

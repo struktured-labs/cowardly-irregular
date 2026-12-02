@@ -29,9 +29,18 @@ const GRADE_TINT := {
 var spotlight_duelist: String = ""
 
 ## 340, not 210: at 210 the one-line level-up clipped its own stats and the learned spell ("MP +9 M").
-const CARD_W := 340.0
+## 380 since the 16-bit pass (struktured 2026-11-29 "larger"): the 8px pixel frame and the LV chip beside the gauge.
+const CARD_W := 380.0
 ## Room for the level-up line on EVERY card: at 58 a level-up card grew when its line appeared and overlapped the next.
-const CARD_H := 74.0
+## 82 since the 16-bit pass (was 74): a 60px framed portrait and a 16px gauge. Not more: at 200% the fit cap
+## is room / (5 * CARD_H), and above ~83 it drops under 1.0 so the cards could no longer grow with the text.
+const CARD_H := 82.0
+## The framed portrait chip and the gauge's height, in screen pixels.
+const PORTRAIT_PX := 56.0
+const BAR_PX := 16.0
+## In compact mode (large Text Size, five cards that must still fit) the gauge thins and the LV chip folds
+## away — the top line still names the level reached ("★ Lv.N") — so the text Text Size grew keeps its room.
+const BAR_PX_COMPACT := 12.0
 const CARD_GAP := 8.0
 ## Cards grow with Text Size so the post-tween top line ("Name  +99999 EXP  ★ Lv.11") still fits,
 ## but never past what the screen can stack. Set once per build from the party count.
@@ -40,15 +49,33 @@ const CARD_GAP := 8.0
 ## the width has most of the screen spare to the right of the column.
 var _cscale: float = 1.0
 var _wscale: float = 1.0
+## The tallest a card's own content can draw (a level-up card with its gains line); a card is never shorter, whatever the fit cap allows.
+var _card_min_h: float = 0.0
+## The air between cards: CARD_GAP when the column has room, down to MIN_CARD_GAP when cards at their content height must still fit.
+var _gap: float = CARD_GAP
+const MIN_CARD_GAP := 2.0
+## When cards at their content height still overflow the column, their padding gives way, never the text Text Size grew.
+var _compact := false
+const CARD_PAD := 5
+const COMPACT_PAD := 1
 ## Artist party frames display ~315px centred on the slot; a left flourish reaches ~157px past origin (F12 2026-09-20).
 const CARD_SPRITE_GAP := 200.0
 const LOG_CLEAR_X := 190.0
+## The battle's left column (struktured 2026-11-12: "the exp cards still overlap with the enemy cards"): the cards start right of whichever of these is showing.
+const LEFT_COLUMN: Array[String] = ["EnemyStatusPanel", "BattleLogPanel", "CTBTimeline"]
+const LEFT_COLUMN_GAP := 10.0
 const STRIP_BOTTOM_MARGIN := 64.0
+## The continue prompt: its base size, its resting distance from the bottom, and the air it keeps from the hint bar and the cards.
+const PROMPT_FONT := 14
+const PROMPT_REST := 58.0
+const PROMPT_GAP := 4.0
 
 var _scene = null
 var _one_shot_rank: String = ""
 var _snaps: Array[Callable] = []
 var _tweens: Array[Tween] = []
+## A fast win's EXP fills: real-time, outside _tweens, so the built-complete overlay does not snap them away.
+var _quick_tweens: Array[Tween] = []
 var _complete := false
 var _age := 0.0
 
@@ -73,13 +100,35 @@ func _fit_card_scale(count: int, vp_y: float) -> float:
 	var want: float = maxf(1.0, _raw_text_scale())
 	if count <= 0:
 		return want
-	var room: float = vp_y - _stack_top() - STRIP_BOTTOM_MARGIN - float(maxi(0, count - 1)) * CARD_GAP
+	var room: float = vp_y - _stack_top() - _bottom_margin(vp_y) - float(maxi(0, count - 1)) * CARD_GAP
 	var cap: float = room / (float(count) * CARD_H)
 	return clampf(want, 1.0, maxf(1.0, cap))
 
 
 ## The first y a card may occupy: below the docked title, and below the loot strip if there is one.
 ## Both of those grow with Text Size, which is why this is derived rather than the old literal 150.
+## Where the continue prompt will sit, reserved BEFORE the cards are placed: at its resting line, lifted clear of the hint bar when the text has grown into it.
+var _prompt_rect := Rect2()
+
+
+func _reserve_prompt() -> void:
+	var vp := get_viewport_rect().size
+	var px: int = TextScale.scaled(PROMPT_FONT)
+	var h: float = get_theme_default_font().get_height(px) if get_theme_default_font() else float(px) * 1.4
+	var top: float = vp.y - PROMPT_REST
+	var hint: Control = (_scene as Node).get_node_or_null("UI/InputHintBar") as Control if is_instance_valid(_scene) and _scene is Node else null
+	if hint != null and hint.is_visible_in_tree() and hint.get_global_rect().has_area():
+		top = minf(top, hint.get_global_rect().position.y - PROMPT_GAP - h)
+	_prompt_rect = Rect2((vp.x - 320.0) / 2.0, top, 320.0, h)
+
+
+## How much of the bottom the card column leaves: the shipped margin, or more when the prompt has been lifted.
+func _bottom_margin(vp_y: float) -> float:
+	if not _prompt_rect.has_area():
+		return STRIP_BOTTOM_MARGIN
+	return maxf(STRIP_BOTTOM_MARGIN, vp_y - _prompt_rect.position.y + PROMPT_GAP + 2.0)
+
+
 func _stack_top() -> float:
 	var y := 56.0
 	if _title_docked.has_area():
@@ -97,8 +146,24 @@ func _stack_top() -> float:
 ## that the column still starts clear of the log.
 func _fit_card_width_scale(vp_x: float) -> float:
 	var want: float = maxf(1.0, _raw_text_scale())
-	var cap: float = (vp_x - 8.0 - LOG_CLEAR_X) / CARD_W
+	var cap: float = (vp_x - 8.0 - _left_wall(vp_x)) / CARD_W
 	return clampf(want, 1.0, maxf(1.0, cap))
+
+
+## The first x a card may occupy: past the real right edge of every left-column panel on screen, never left of LOG_CLEAR_X.
+func _left_wall(vp_x: float) -> float:
+	var wall := LOG_CLEAR_X
+	if not is_instance_valid(_scene) or not (_scene is Node):
+		return wall
+	for pname in LEFT_COLUMN:
+		var panel := (_scene as Node).find_child(pname, true, false) as Control
+		if panel == null or not panel.is_visible_in_tree():
+			continue
+		var r: Rect2 = panel.get_global_rect()
+		## A panel that reaches past mid-screen is not a column (a widened log overlay): it is no wall.
+		if r.has_area() and r.end.x <= vp_x * 0.5:
+			wall = maxf(wall, r.end.x + LEFT_COLUMN_GAP)
+	return wall
 
 
 func _cw() -> float:
@@ -106,7 +171,93 @@ func _cw() -> float:
 
 
 func _ch() -> float:
-	return CARD_H * _cscale
+	return maxf(CARD_H * _cscale, _card_min_h)
+
+
+## The tallest card this victory will settle into, measured on each real card built in the tree with its FINAL text (the "★ Lv." top line and the gains line), not a stand-in.
+func _measure_card_min_h(char_results: Array) -> float:
+	var h := 0.0
+	for cr in char_results:
+		if not (cr is Dictionary):
+			continue
+		var probe := _make_card(cr)
+		probe.custom_minimum_size = Vector2.ZERO
+		var top := probe.find_child("TopLine", true, false) as Label
+		if top != null:
+			top.text = _final_top_text(cr)
+		var gains := probe.find_child("GainsLine", true, false) as Label
+		if gains != null and _gains_line(cr) != "":
+			gains.text = _gains_line(cr)
+			gains.visible = true
+		add_child(probe)
+		h = maxf(h, probe.get_combined_minimum_size().y)
+		remove_child(probe)
+		probe.free()
+	return h
+
+
+## The top line a card settles on; the build's roll-up ends here and the snap jumps here.
+func _final_top_text(cr: Dictionary) -> String:
+	var leveled: bool = bool(cr.get("leveled_up", false))
+	var ko_mark := "" if bool(cr.get("is_alive", true)) else "  KO"
+	return "%s  +%d EXP%s%s" % [cr.get("name", "?"), int(cr.get("exp_gained", 0)), "  ★ Lv.%d" % int(cr.get("job_level", 1)) if leveled else "", ko_mark]
+
+
+## True when `count` cards of _ch() at MIN_CARD_GAP cannot fit between the stack top and the bottom margin.
+func _overflows(count: int, vp_y: float) -> bool:
+	return float(count) * _ch() + float(maxi(0, count - 1)) * MIN_CARD_GAP > vp_y - _stack_top() - _bottom_margin(vp_y)
+
+
+## The gap that lets `count` cards of _ch() fit between the stack top and the bottom margin, never above CARD_GAP.
+func _fit_gap(count: int, vp_y: float) -> float:
+	if count <= 1:
+		return CARD_GAP
+	var spare: float = vp_y - _stack_top() - _bottom_margin(vp_y) - float(count) * _ch()
+	return clampf(spare / float(count - 1), MIN_CARD_GAP, CARD_GAP)
+
+
+## Banners that fire BEFORE this overlay exists (it waits for the downbeat), so they could not dodge what it places.
+const STALE_BANNERS: Array[String] = ["OneShotFlash", "AutobattleFlash"]
+
+
+## A banner whose drawn text lands on the title, strip or a card steps aside: the 11-16 .807 still had ONE-SHOT!/Rank: under the Rogue card.
+func _clear_stale_banners() -> void:
+	if _scene == null or not is_instance_valid(_scene):
+		return
+	var vp := get_viewport_rect().size
+	for bname in STALE_BANNERS:
+		var flash := (_scene as Node).get_node_or_null(bname) as Control
+		if flash != null and flash.visible and not banner_text_hits(flash, _occupied, vp).is_empty():
+			flash.visible = false
+	## A tutorial hint open over the title (group_attacks fires on the winning strike) steps aside and re-arms (grokbot 26157).
+	for h in get_tree().get_nodes_in_group(Toast.HINT_GROUP):
+		if h.has_method("step_aside") and h.has_method("panel_rect") and _lands_on_occupied(h.panel_rect()):
+			h.step_aside()
+
+
+func _lands_on_occupied(r: Rect2) -> bool:
+	if not r.has_area():
+		return false
+	for o in _occupied:
+		if o.has_area() and r.intersects(o):
+			return true
+	return false
+
+
+## The drawn text of each label in a centre-anchored banner that lands on any of `rects` (its measured width, not its 400 px box).
+static func banner_text_hits(flash: Node, rects: Array, vp: Vector2) -> Array:
+	var out: Array = []
+	for c in flash.get_children():
+		if not (c is Label) or (c as Label).text == "":
+			continue
+		var l := c as Label
+		var box := Rect2(vp.x / 2.0 + l.offset_left, vp.y / 2.0 + l.offset_top, l.offset_right - l.offset_left, l.offset_bottom - l.offset_top)
+		var tw: float = l.get_minimum_size().x
+		var drawn := Rect2(box.get_center().x - tw / 2.0, box.position.y, tw, box.size.y)
+		for r in rects:
+			if (r as Rect2).has_area() and drawn.intersects(r):
+				out.append("'%s' %s on %s" % [l.text, drawn, r])
+	return out
 
 
 func occupied_rects() -> Array[Rect2]:
@@ -151,8 +302,10 @@ func build(results: Dictionary, scene) -> void:
 	_one_shot_rank = _one_shot_rank_of(results.get("bonuses", []), str(results.get("one_shot_rank", "")))
 	_build_slam(flourish)
 	_build_loot_strip(results, flourish)
+	_reserve_prompt()
 	_build_cards(results.get("char_results", []), flourish)
 	_build_prompt()
+	_clear_stale_banners()
 	if BattleManager and BattleManager.last_post_battle_restore_serial == BattleManager.battle_serial:
 		show_restores(BattleManager.last_post_battle_restore)
 
@@ -186,6 +339,8 @@ func is_complete() -> bool:
 ## A cascade watched to its end is complete too; else the first press "finished" nothing and continuing took a second one.
 func _process(delta: float) -> void:
 	_age += delta
+	if not _complete:
+		_tick_meters(delta)
 	if not _complete and _age > 0.5 and _settled():
 		complete_now()
 
@@ -260,68 +415,227 @@ func _headline_foe() -> String:
 	return ""
 
 
+## struktured 2026-11-07: the yellow sweep line was the wrong language, "make it more SNES-like, similar to the damage numbers".
+## The title is PixelText now: letters drop in one at a time on whole pixels, a pixel starburst lands with the last one,
+## glints play on the letters through the hold, and a one-shot rank is stamped in on the slam's frame.
+const TITLE_TEXT := "VICTORY!"
+const LETTER_STAGGER := 0.05
+const LETTER_DROP := 0.18
+## How far a letter falls, in its own glyph pixels.
+const LETTER_FALL_CELLS := 14
+## Docked, the title steps down to this share of its slam size, in whole glyph pixels.
+const DOCK_SHARE := 0.55
+const STAMP_TINT_S := Color(1.0, 0.85, 0.2)
+const STAMP_TINT := Color(0.92, 0.95, 1.0)
+
+## When the last letter lands: the slam's frame. Everything after the drop is timed from here.
+var _title_land := 0.0
+## The title's glyph pixel at the slam, so the starburst is drawn in the same pixel.
+var _title_px := 4
+var _impact_done := false
+
+
+## Real time at every battle speed, kept across a mid-beat speed change; under a fixed-fps capture it steps 1/fps per frame (adhoc 23963).
+func _wall(t: Tween) -> Tween:
+	return _track(t.set_ignore_time_scale(true))
+
+
+## A row of pixel letters that the overlay's rects, modulate and child lookups treat like the Label it replaced.
+class PixelBanner extends Control:
+	var text: String = ""
+	var glyphs: PixelText = null
+
+	func _init(t: String, px: int, tint: Color) -> void:
+		text = t
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		glyphs = PixelText.new(t, px)
+		glyphs.modulate = tint
+		add_child(glyphs)
+		set_px(px)
+
+	## PixelText centres on its origin, so it sits at half the extent and the glyphs start at this Control's corner.
+	func set_px(px: int) -> void:
+		glyphs.set_pixel_scale(px)
+		var cell: Vector2i = glyphs.base_size()
+		size = Vector2(cell * px)
+		glyphs.position = Vector2(int(cell.x * px / 2), int(cell.y * px / 2))
+
+	func settle() -> void:
+		glyphs.set_pixel_scale(glyphs.pixel_scale.x)
+		for s in glyphs.glyph_sprites:
+			s.visible = true
+
+
+## Rays of chunky square chips, each with its dark rim, flying out on the glyph pixel grid and blinking out at the end.
+class PixelBurst extends Node2D:
+	var px := 4
+	var rays := 8
+	var reach := 160.0
+	var trail := 2
+	var tint := Color.WHITE
+	var progress := 0.0
+
+	func set_progress(v: float) -> void:
+		progress = v
+		queue_redraw()
+
+	func _draw() -> void:
+		for r in rays:
+			var dir := Vector2.from_angle(TAU * float(r) / float(rays) - PI / 2.0)
+			var length: float = reach * (1.0 if r % 2 == 0 else 0.62)
+			for k in trail:
+				var p: float = progress - 0.08 * float(k)
+				if p <= 0.0 or p >= 1.0 or (p > 0.7 and int(p * 24.0) % 2 == 1):
+					continue
+				var cells: int = maxi(1, 3 - k - int(p * 3.0))
+				var mid: Vector2 = (dir * length * (1.0 - pow(1.0 - p, 3.0)) / float(px)).round() * float(px)
+				var at: Vector2 = mid - Vector2(float((cells / 2) * px), float((cells / 2) * px))
+				var side := Vector2(float(cells * px), float(cells * px))
+				draw_rect(Rect2(at - Vector2(px, px), side + Vector2(px, px) * 2.0), PixelText.OUTLINE)
+				draw_rect(Rect2(at, side), Color.WHITE if k == 0 and p < 0.35 else tint)
+
+
+## The glyph pixel for a grade: the old point size over the glyph's cell, never wider than the screen allows.
+func _title_px_for(grade: int, vp_x: float) -> int:
+	var px: int = roundi(float(TextScale.scaled(int(GRADE_FONT[grade]))) / 8.0)
+	return clampi(px, 2, maxi(2, int((vp_x - 64.0) / float(PixelText.measure(TITLE_TEXT).x))))
+
+
 func _build_slam(flourish: bool) -> void:
 	var grade: int = _victory_grade()
 	var vp := get_viewport_rect().size
 	var tint: Color = GRADE_TINT[grade]
+	var px: int = _title_px_for(grade, vp.x)
+	var dock_px: int = maxi(2, roundi(float(px) * DOCK_SHARE))
+	_title_px = px
 
-	var title := Label.new()
-	title.text = "V I C T O R Y"
-	title.add_theme_font_size_override("font_size", TextScale.scaled(int(GRADE_FONT[grade])))
-	title.add_theme_color_override("font_color", tint)
-	title.add_theme_constant_override("outline_size", 3 if grade == Grade.NORMAL else 5)
-	title.add_theme_color_override("font_outline_color", Color(0.15, 0.08, 0.0))
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var title := PixelBanner.new(TITLE_TEXT, px, tint)
+	title.name = "VictoryTitle"
 	add_child(title)
-	title.reset_size()
-	var center := Vector2((vp.x - title.size.x) / 2.0 - 120.0, vp.y * 0.30)
+	var center := Vector2((vp.x - title.size.x) / 2.0 - 120.0, vp.y * 0.30).round()
 	var docked := Vector2(center.x, 28.0)
+	var dock_size := Vector2(PixelText.measure(TITLE_TEXT) * dock_px)
+	var dock_at: Vector2 = (docked + (title.size - dock_size) / 2.0).round()
 	_occupied.append(Rect2(center, title.size))
-	_occupied.append(Rect2(docked, title.size * 0.55))
-	title.pivot_offset = title.size / 2.0
-	_title_docked = Rect2(docked + title.pivot_offset * 0.45, title.size * 0.55)
+	_occupied.append(Rect2(dock_at, dock_size))
+	_title_docked = Rect2(dock_at, dock_size)
+	_title_land = LETTER_STAGGER * float(title.glyphs.glyph_sprites.size() - 1) + LETTER_DROP
 	_snaps.append(func() -> void:
 		if is_instance_valid(title):
-			title.position = docked
-			title.scale = Vector2(0.55, 0.55)
+			title.set_px(dock_px)
+			title.position = dock_at
+			title.settle()
 			title.modulate.a = 1.0)
 
-	var impact_at := title.position + title.pivot_offset if not flourish else center + title.pivot_offset
-	var sub: Label = null
+	var impact_at := title.position + title.size / 2.0 if not flourish else center + title.size / 2.0
+	var sub: Control = null
 	if grade >= Grade.BOSS:
 		sub = _build_subtitle(center, title.size, tint, flourish)
+	var stamp: Control = _build_stamp(center, title.size, px, flourish)
 	if grade >= Grade.ELITE:
 		_build_letterbox(vp, grade, flourish)
 
 	if not flourish:
 		return
 
-	# Slam in (0.20 + 0.09 + 0.11), hold, dock (0.3). The footprint is the rest spot, a boss subtitle beneath it, and the path up to the dock.
-	_title_rest = Rect2(center, title.size).merge(Rect2(docked + title.pivot_offset * 0.45, title.size * 0.55))
+	# Letters drop (stagger x7 + drop), hold, dock (0.3). The footprint is the rest spot, the bill and stamp beside it, and the path up to the dock.
+	_title_rest = Rect2(center, title.size).merge(_title_docked)
 	if sub != null:
 		_title_rest = _title_rest.merge(Rect2(sub.position, sub.size))
-	_title_clear_at = 0.40 + float(GRADE_HOLD[grade]) + 0.3
+	if stamp != null:
+		_title_rest = _title_rest.merge(Rect2(stamp.position, stamp.size))
+	## The beat runs on the wall clock and the cards on game time, so the wait is the real duration in game seconds.
+	_title_clear_at = (_title_land + float(GRADE_HOLD[grade]) + 0.3) * Engine.time_scale
 	title.position = center
-	title.scale = Vector2(2.6 if grade >= Grade.BOSS else 2.2, 2.6 if grade >= Grade.BOSS else 2.2)
-	title.modulate.a = 0.0
+	var letters: Array[Sprite2D] = title.glyphs.glyph_sprites
+	for i in letters.size():
+		var spr: Sprite2D = letters[i]
+		var rest: Vector2 = title.glyphs.rest_position(spr)
+		spr.visible = false
+		var lt := _wall(create_tween())
+		lt.tween_interval(LETTER_STAGGER * float(i))
+		lt.tween_callback(spr.show)
+		lt.tween_method(_drop_letter.bind(spr, rest, px), 0.0, 1.0, LETTER_DROP)
+		if i < letters.size() - 1:
+			lt.tween_callback(_tick_letter.bind(i + 1))
 
-	var tw := _track(create_tween())
-	tw.tween_property(title, "modulate:a", 1.0, 0.07)
-	tw.parallel().tween_property(title, "scale", Vector2(0.92, 1.08), 0.20) \
-		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(title, "scale", Vector2(1.04, 0.96), 0.09).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(title, "scale", Vector2.ONE, 0.11) \
-		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var tw := _wall(create_tween())
+	tw.tween_interval(_title_land)
+	tw.tween_callback(func() -> void: _spawn_impact(impact_at, grade, tint))
 	tw.tween_interval(float(GRADE_HOLD[grade]))
-	tw.tween_property(title, "position", docked, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	tw.parallel().tween_property(title, "scale", Vector2(0.55, 0.55), 0.3)
-	if sub != null:
-		var st := _track(create_tween())
-		st.tween_interval(0.20 + float(GRADE_HOLD[grade]) + 0.30)
-		st.tween_property(sub, "modulate:a", 0.0, 0.25)
+	tw.tween_method(_dock_step.bind(title, center, dock_at, px, dock_px), 0.0, 1.0, 0.3)
+	_snaps.append(func() -> void:
+		if not _impact_done:
+			_play_slam())
+	_spawn_glints(title, grade)
 
-	_spawn_impact(impact_at, grade, tint)
+
+## A tick per landing, rising, for every letter but the last: its landing is the slam's frame and the slam is its voice.
+## Pitched to what is sounding under it (cowir-sfx 23509, music 23503); SoundManager skips a key it does not have.
+func _tick_letter(n: int) -> void:
+	if SoundManager:
+		SoundManager.play_victory_letter(n, _letters_under_key())
+
+
+## What the letters land over, read off the LIVE stream like seconds_until_victory_downbeat: the boss stinger plays for
+## minibosses too (BattleScene._check_for_boss), so the grade cannot say. Nothing playing: the world's victory bed.
+func _letters_under_key() -> String:
+	var mp: AudioStreamPlayer = SoundManager._music_player
+	if mp != null and mp.playing and mp.stream != null and str(mp.stream.resource_path) != "":
+		return str(mp.stream.resource_path).get_file().get_basename()
+	return "victory_" + SoundManager.get_current_world_suffix()
+
+
+## One letter's fall: a bounce eased in whole glyph pixels, so no frame of it sits between pixels.
+func _drop_letter(t: float, spr: Sprite2D, rest: Vector2, px: int) -> void:
+	if not is_instance_valid(spr):
+		return
+	var e: float = Tween.interpolate_value(0.0, 1.0, t, 1.0, Tween.TRANS_BOUNCE, Tween.EASE_OUT)
+	spr.position = rest - Vector2(0.0, float(roundi(float(LETTER_FALL_CELLS) * (1.0 - e)) * px))
+
+
+## The dock steps the glyph pixel down one whole size at a time while the title slides up on whole screen pixels.
+func _dock_step(t: float, title: PixelBanner, from: Vector2, to: Vector2, px0: int, px1: int) -> void:
+	if not is_instance_valid(title):
+		return
+	var e: float = Tween.interpolate_value(0.0, 1.0, t, 1.0, Tween.TRANS_CUBIC, Tween.EASE_IN_OUT)
+	var px: int = roundi(lerpf(float(px0), float(px1), e))
+	if title.glyphs.pixel_scale.x != px:
+		title.set_px(px)
+	title.position = from.lerp(to, e).round()
+
+
+## Glints on the letters through the hold: a pixel "+" pops on a glyph's corner, grows a pixel, shrinks, and goes.
+func _spawn_glints(title: PixelBanner, grade: int) -> void:
+	var letters: Array[Sprite2D] = title.glyphs.glyph_sprites
+	if letters.is_empty():
+		return
+	var gpx: int = maxi(2, _title_px / 2)
+	var count: int = 2 + 2 * grade
+	var step: float = float(GRADE_HOLD[grade]) / float(count)
+	for i in count:
+		var spr: Sprite2D = letters[(i * 3 + 1) % letters.size()]
+		var at: Vector2 = title.glyphs.position + title.glyphs.rest_position(spr) \
+				+ Vector2(float(((i % 2) * 4 + 1) * _title_px), float(((i / 2) % 2) * 5 * _title_px))
+		var glint := PixelText.new("+", gpx)
+		glint.name = "VictoryGlint"
+		glint.position = at.round()
+		glint.visible = false
+		title.add_child(glint)
+		var ref: WeakRef = weakref(glint)
+		_snaps.append(func() -> void:
+			var g: Object = ref.get_ref()
+			if g != null:
+				g.queue_free())
+		var gt := _wall(create_tween())
+		gt.tween_interval(_title_land + step * float(i))
+		gt.tween_callback(glint.show)
+		gt.tween_interval(0.05)
+		gt.tween_callback(glint.set_pixel_scale.bind(gpx + 1))
+		gt.tween_interval(0.06)
+		gt.tween_callback(glint.set_pixel_scale.bind(gpx))
+		gt.tween_interval(0.05)
+		gt.tween_callback(glint.queue_free)
 
 
 ## S-rank earns its own slam; absent that asset the ordinary one still lands.
@@ -339,108 +653,114 @@ func _one_shot_rank_of(bonuses: Array, reported_rank: String = "") -> String:
 	return reported_rank
 
 
-## The sweep + punch that makes the landing read as an IMPACT rather than a fade-in. struktured
-## 2026-10-03: "the victory Circle with victory text in the middle is also amateur imho — we need
-## VISUALS" — replaces the old expanding-ring with a bolder band that sweeps the full screen width.
+## The slam's frame: shake, punch, sparks, a pixel starburst from where the title landed, and its own voice.
+## struktured 2026-10-03 retired the ring ("amateur"), and 2026-11-07 retired the yellow sweep band that replaced it.
 func _spawn_impact(at: Vector2, grade: int, tint: Color) -> void:
 	BattleJuice.add_trauma(float(GRADE_TRAUMA[grade]))
 	BattleJuice.punch_zoom(get_viewport_rect().size / 2.0, float(GRADE_ZOOM[grade]), 0.22)
 	BattleJuice.spawn_burst(at, Vector2(0, -1), 10 + 8 * grade, tint, 180.0 + 60.0 * grade)
-	_spawn_sweep_band(at, tint, grade)
-	## Its OWN voice: on _battle_player this slam replaced the victory fanfare it lands on, and
-	## in W1/W2 (no agreed downbeat, so no wait) it did so in the same frame.
+	_spawn_starburst(at, tint, grade)
+	_play_slam()
+
+
+## Its OWN voice: on _battle_player this slam replaced the victory fanfare it lands on, and
+## in W1/W2 (no agreed downbeat, so no wait) it did so in the same frame.
+func _play_slam() -> void:
+	_impact_done = true
 	var slam := _slam_key()
 	if SoundManager and SoundManager._sfx_manifest.has(slam):
 		SoundManager.play_victory_sfx(slam)
 
 
-## A bolder banner than a ring: a tinted band sweeps the full screen width through the impact
-## point, then narrows and fades as the title finishes its punch-in — a "whoosh", not a circle.
-func _spawn_sweep_band(at: Vector2, tint: Color, grade: int) -> void:
-	var vp := get_viewport_rect().size
-	var h: float = 26.0 + 10.0 * grade
-	var band := ColorRect.new()
-	band.name = "VictorySweepBand"
-	band.color = Color(tint.r, tint.g, tint.b, 0.0)
-	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	band.size = Vector2(vp.x * 1.6, h)
-	band.rotation = deg_to_rad(-3.0)
-	band.pivot_offset = Vector2(band.size.x / 2.0, h / 2.0)
-	band.position = Vector2(-vp.x * 0.8, at.y - h / 2.0)
-	add_child(band)
-	## Same as the old ring: the band frees itself at the tween's end, so the snap uses a WeakRef.
-	var band_ref: WeakRef = weakref(band)
+## Rays of pixel chips from the impact, more and longer per grade, drawn in the title's own glyph pixel.
+func _spawn_starburst(at: Vector2, tint: Color, grade: int) -> void:
+	var burst := PixelBurst.new()
+	burst.name = "VictoryStarburst"
+	burst.px = maxi(2, _title_px / 2)
+	burst.rays = 8 + 4 * mini(grade, Grade.BOSS)
+	burst.trail = int(GRADE_RINGS[grade]) + 1
+	burst.reach = get_viewport_rect().size.y * 0.22 + 40.0 * float(grade)
+	burst.tint = tint
+	burst.position = at.round()
+	add_child(burst)
+	## The burst frees itself at the tween's end, so the snap holds a WeakRef.
+	var burst_ref: WeakRef = weakref(burst)
 	_snaps.append(func() -> void:
-		var b: Object = band_ref.get_ref()
+		var b: Object = burst_ref.get_ref()
 		if b != null:
 			b.queue_free())
-	var t := _track(create_tween())
-	t.tween_property(band, "color:a", 0.85, 0.05)
-	t.parallel().tween_property(band, "position:x", vp.x * 0.5 - band.size.x / 2.0, 0.16) \
-		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	t.tween_property(band, "color:a", 0.0, 0.22 + 0.05 * grade)
-	t.parallel().tween_property(band, "position:x", vp.x * 1.3 - band.size.x / 2.0, 0.26 + 0.05 * grade) \
-		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	t.tween_callback(band.queue_free)
+	var t := _wall(create_tween())
+	t.tween_method(burst.set_progress, 0.0, 1.0, 0.34 + 0.04 * float(grade))
+	t.tween_callback(burst.queue_free)
 
-	# A thinner counter-sweep for elite+ grades, same timing, opposite direction — more banner, less circle.
-	if grade < Grade.ELITE:
-		return
-	var band2 := ColorRect.new()
-	band2.name = "VictorySweepBandCounter"
-	band2.color = Color(1.0, 1.0, 1.0, 0.0)
-	band2.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	band2.size = Vector2(vp.x * 1.6, h * 0.4)
-	band2.rotation = deg_to_rad(3.0)
-	band2.pivot_offset = Vector2(band2.size.x / 2.0, band2.size.y / 2.0)
-	band2.position = Vector2(vp.x * 1.3, at.y - band2.size.y / 2.0)
-	add_child(band2)
-	var band2_ref: WeakRef = weakref(band2)
+
+## A one-shot's rank, stamped above the title's last letters on the slam's frame: it starts three times its size and
+## lands in two whole steps. An S rank stamps in gold with its own burst; the S slam is its voice (_slam_key).
+func _build_stamp(center: Vector2, title_size: Vector2, px: int, flourish: bool) -> Control:
+	if _one_shot_rank == "":
+		return null
+	var spx: int = maxi(2, px / 2)
+	var is_s: bool = _one_shot_rank == "S"
+	var stamp := PixelBanner.new("%s-RANK!" % _one_shot_rank, spx, STAMP_TINT_S if is_s else STAMP_TINT)
+	stamp.name = "VictoryRankStamp"
+	add_child(stamp)
+	var vp := get_viewport_rect().size
+	## Above the title's right end, clear of the word: over the corner it hid "RY!" for the whole hold (2026-11-08 clip).
+	var x: float = minf(center.x + title_size.x - stamp.size.x, vp.x - 8.0 - stamp.size.x)
+	stamp.position = Vector2(x, center.y - stamp.size.y - float(px)).round()
+	var mid: Vector2 = stamp.position + stamp.size / 2.0
 	_snaps.append(func() -> void:
-		var b2: Object = band2_ref.get_ref()
-		if b2 != null:
-			b2.queue_free())
-	var t2 := _track(create_tween())
-	t2.tween_interval(0.05)
-	t2.tween_property(band2, "color:a", 0.6, 0.05)
-	t2.parallel().tween_property(band2, "position:x", vp.x * 0.5 - band2.size.x / 2.0, 0.16) \
-		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	t2.tween_property(band2, "color:a", 0.0, 0.2)
-	t2.parallel().tween_property(band2, "position:x", -vp.x * 0.8, 0.24) \
-		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	t2.tween_callback(band2.queue_free)
+		if is_instance_valid(stamp):
+			stamp.modulate.a = 0.0)
+	stamp.modulate.a = 0.0
+	if not flourish:
+		return stamp
+	var t := _wall(create_tween())
+	t.tween_interval(maxf(0.0, _title_land - 0.08))
+	t.tween_callback(func() -> void:
+		stamp.set_px(spx * 3)
+		stamp.position = (mid - stamp.size / 2.0).round()
+		stamp.modulate.a = 1.0)
+	for k in [2, 1]:
+		t.tween_interval(0.04)
+		t.tween_callback(func() -> void:
+			stamp.set_px(spx * k)
+			stamp.position = (mid - stamp.size / 2.0).round())
+	if is_s:
+		t.tween_callback(func() -> void: _spawn_starburst(mid, STAMP_TINT_S, Grade.NORMAL))
+	t.tween_interval(float(GRADE_HOLD[_victory_grade()]))
+	t.tween_callback(func() -> void: stamp.modulate.a = 0.0)
+	return stamp
 
 
-## Boss kills get billed: the foe's name under the title
-func _build_subtitle(center: Vector2, title_size: Vector2, tint: Color, flourish: bool) -> Label:
+## Boss kills get billed: the foe's name under the title, in the same pixel letters.
+func _build_subtitle(center: Vector2, title_size: Vector2, tint: Color, flourish: bool) -> Control:
 	var foe := _headline_foe()
 	if foe == "" and spotlight_duelist == "":
 		return null
-	var sub := Label.new()
-	sub.text = "%s FELLED" % foe.to_upper()
+	var text := "%s FELLED" % foe.to_upper()
 	if spotlight_duelist != "":
-		sub.text = "%s TAKES THE SPOTLIGHT" % spotlight_duelist.to_upper()
+		text = "%s TAKES THE SPOTLIGHT" % spotlight_duelist.to_upper()
 		if foe != "":
-			sub.text += " — %s FELLED" % foe.to_upper()
-	sub.add_theme_font_size_override("font_size", TextScale.scaled(20))
-	sub.add_theme_color_override("font_color", tint)
-	sub.add_theme_constant_override("outline_size", 4)
-	sub.add_theme_color_override("font_outline_color", Color(0.15, 0.08, 0.0))
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			text += " — %s FELLED" % foe.to_upper()
+	var vp := get_viewport_rect().size
+	var spx: int = clampi(roundi(float(TextScale.scaled(20)) / 8.0), 2,
+			maxi(2, int((vp.x - 32.0) / float(PixelText.measure(text).x))))
+	var sub := PixelBanner.new(text, spx, tint)
+	sub.name = "VictorySubtitle"
 	add_child(sub)
-	sub.reset_size()
-	sub.position = Vector2(center.x + (title_size.x - sub.size.x) / 2.0, center.y + title_size.y + 6.0)
+	sub.position = Vector2(center.x + (title_size.x - sub.size.x) / 2.0, center.y + title_size.y + 6.0).round()
 	_snaps.append(func() -> void:
 		if is_instance_valid(sub):
 			sub.modulate.a = 0.0)
-	if not flourish:
-		sub.modulate.a = 0.0
-		return sub
 	sub.modulate.a = 0.0
-	var t := _track(create_tween())
-	t.tween_interval(0.34)
-	t.tween_property(sub, "modulate:a", 1.0, 0.18)
+	if not flourish:
+		return sub
+	var t := _wall(create_tween())
+	t.tween_interval(_title_land)
+	t.tween_callback(func() -> void: sub.modulate.a = 1.0)
+	t.tween_interval(float(GRADE_HOLD[_victory_grade()]))
+	t.tween_callback(func() -> void: sub.modulate.a = 0.0)
 	return sub
 
 
@@ -464,9 +784,9 @@ func _build_letterbox(vp: Vector2, grade: int, flourish: bool) -> void:
 				b.queue_free())
 		if not flourish:
 			continue
-		var t := _track(create_tween())
+		var t := _wall(create_tween())
 		t.tween_property(bar, "position", shown, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		t.tween_interval(float(GRADE_HOLD[grade]) + 0.30)
+		t.tween_interval(_title_land - 0.18 + float(GRADE_HOLD[grade]) + 0.08)
 		t.tween_property(bar, "position", hidden, 0.26).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 		t.tween_callback(bar.queue_free)
 
@@ -477,6 +797,12 @@ func _build_cards(char_results: Array, flourish: bool) -> void:
 	var _vp_for_scale := get_viewport().get_visible_rect().size if get_viewport() else Vector2(1280, 720)
 	_cscale = _fit_card_scale(char_results.size(), _vp_for_scale.y)
 	_wscale = _fit_card_width_scale(_vp_for_scale.x)
+	_compact = false
+	_card_min_h = _measure_card_min_h(char_results)
+	if _overflows(char_results.size(), _vp_for_scale.y):
+		_compact = true
+		_card_min_h = _measure_card_min_h(char_results)
+	_gap = _fit_gap(char_results.size(), _vp_for_scale.y)
 	var vp := get_viewport_rect().size
 	var column := _column_positions(char_results.size(), vp)
 	## The column enters as ONE cascade, top to bottom. Per-card waits let a card clear of the title slam
@@ -510,7 +836,7 @@ func _build_cards(char_results: Array, flourish: bool) -> void:
 
 ## Card hangs LEFT of its sprite (party faces left). CARD_SPRITE_GAP clears the centred 315px flourish.
 func _card_position(i: int, count: int, vp: Vector2) -> Vector2:
-	var y_fallback := _stack_top() + i * (_ch() + CARD_GAP)
+	var y_fallback := _stack_top() + i * (_ch() + _gap)
 	var pos := Vector2(vp.x * 0.42, y_fallback)
 	if _scene and i < _scene.party_sprite_nodes.size():
 		var sprite = _scene.party_sprite_nodes[i]
@@ -524,7 +850,7 @@ func _card_position(i: int, count: int, vp: Vector2) -> Vector2:
 				if home is Vector2:
 					sp += (home - sprite.position)
 			pos = Vector2(sp.x - _cw() - CARD_SPRITE_GAP, sp.y - _ch() / 2.0)
-	pos.x = clampf(pos.x, LOG_CLEAR_X, vp.x - _cw() - 8.0)
+	pos.x = clampf(pos.x, maxf(LOG_CLEAR_X, _left_wall(vp.x)), vp.x - _cw() - 8.0)
 	## ⚠️ FLOOR STAYS AT 56, NOT _stack_top(). This function PLACES NOTHING — `_column_positions`
 	## calls it only to average the party's anchored ys into the column's centre. Raising this floor
 	## lifted the topmost sprite's y and dragged that average with it, moving the whole 100% column
@@ -549,39 +875,84 @@ func _column_positions(count: int, vp: Vector2) -> Array[Vector2]:
 	for p in raw:
 		mid += p.y
 	mid /= maxf(1.0, float(raw.size()))
-	var block_h := float(count) * _ch() + float(maxi(0, count - 1)) * CARD_GAP
+	var block_h := float(count) * _ch() + float(maxi(0, count - 1)) * _gap
 	var top := mid + _ch() / 2.0 - block_h / 2.0
 	## Never up into the docked title and the loot strip that hangs under it.
 	top = maxf(top, _stack_top())
 	var out: Array[Vector2] = []
 	for i in range(count):
-		out.append(Vector2(x, clampf(top + i * (_ch() + CARD_GAP), _stack_top(), vp.y)))
+		out.append(Vector2(x, clampf(top + i * (_ch() + _gap), _stack_top(), vp.y)))
 	## Pushed past the bottom: lift the whole column, keeping the spacing.
-	var bottom_limit := vp.y - STRIP_BOTTOM_MARGIN - _ch()
+	var bottom_limit := vp.y - _bottom_margin(vp.y) - _ch()
 	if out.size() > 0 and out[out.size() - 1].y > bottom_limit:
-		var lift := out[out.size() - 1].y - bottom_limit
+		## One block, never squeezed: a per-card clamp at the stack top collapsed the upper cards onto each other.
+		var lift := minf(out[out.size() - 1].y - bottom_limit, maxf(0.0, out[0].y - _stack_top()))
 		for i in range(out.size()):
-			out[i].y = maxf(_stack_top(), out[i].y - lift)
+			out[i].y -= lift
 	return out
+
+
+## The card's 16-bit window (struktured 2026-11-29: "want to look more 8/16bit for starters, larger"):
+## a 9-patch drawn in 2px art pixels: black outline with notched corners, a light and a dark bronze
+## rim, and a navy fill whose 8 centre rows stretch into SNES-style gradient bands. A KO's window is
+## the same shape in greys. Built once per kind per overlay; the card draws it nearest-neighbour.
+## Per overlay, not static: a static cache outlived the tree and Godot reported it in use at exit.
+const FRAME_MARGIN := 8
+var _frame_cache: Dictionary = {}
+
+
+func pixel_frame_texture(alive: bool, thin: bool = false) -> Texture2D:
+	var key := ("alive" if alive else "ko") + ("_thin" if thin else "")
+	if _frame_cache.has(key) and _frame_cache[key] != null:
+		return _frame_cache[key]
+	var n := FRAME_MARGIN * 3
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var rim_hi := Color(0.96, 0.8, 0.38) if alive else Color(0.62, 0.58, 0.58)
+	var rim_lo := Color(0.56, 0.4, 0.13) if alive else Color(0.33, 0.3, 0.31)
+	var top_c := Color(0.17, 0.22, 0.52, 0.88) if alive else Color(0.18, 0.16, 0.22, 0.86)
+	var bot_c := Color(0.04, 0.05, 0.19, 0.88) if alive else Color(0.07, 0.06, 0.09, 0.86)
+	for y in range(n):
+		for x in range(n):
+			var cx: int = mini(x, n - 1 - x)
+			var cy: int = mini(y, n - 1 - y)
+			if cx < 2 and cy < 2:
+				continue  # the notch: one art pixel off each corner
+			var d: int = mini(cx, cy)
+			var c: Color
+			if d < 2 or (cx < 4 and cy < 4):
+				c = Color(0, 0, 0, 1)  # outline, stepped round the notch
+			elif d < 4:
+				c = rim_hi
+			elif d < 6 and not thin:
+				c = rim_lo
+			else:
+				c = top_c.lerp(bot_c, clampf(float(y - FRAME_MARGIN) / float(FRAME_MARGIN - 1), 0.0, 1.0))
+			img.set_pixel(x, y, c)
+	var tex := ImageTexture.create_from_image(img)
+	_frame_cache[key] = tex
+	return tex
 
 
 func _make_card(cr: Dictionary) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(_cw(), _ch())
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.06, 0.15, 0.50)
-	style.border_color = Color(0.6, 0.5, 0.2) if cr.get("is_alive", true) else Color(0.35, 0.3, 0.3)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(4)
-	style.content_margin_left = 8
-	style.content_margin_right = 8
-	style.content_margin_top = 5
-	style.content_margin_bottom = 5
+	card.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var alive_card: bool = cr.get("is_alive", true)
+	var style := StyleBoxTexture.new()
+	## Compact: the 4px frame (outline + one rim), so its padding gives way before any text does.
+	style.texture = pixel_frame_texture(alive_card, _compact)
+	style.set_texture_margin_all(FRAME_MARGIN)
+	var ring := 4 if _compact else 6
+	style.content_margin_left = ring + 6
+	style.content_margin_right = ring + 6
+	style.content_margin_top = ring + (COMPACT_PAD if _compact else CARD_PAD)
+	style.content_margin_bottom = ring + (COMPACT_PAD if _compact else CARD_PAD)
 	card.add_theme_stylebox_override("panel", style)
 
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 8)
+	h.add_theme_constant_override("separation", 10)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(h)
 
@@ -590,19 +961,34 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 	var job_key := str(cr.get("job_id", "")) if str(cr.get("job_id", "")) != "" else str(cr.get("job_name", "")).to_lower()
 	var tex_path: String = HybridSpriteLoader.portrait_path(job_key)
 	if tex_path != "" and ResourceLoader.exists(tex_path):
+		## A black-edged inset, the 16-bit status-window portrait box.
+		var chip_box := PanelContainer.new()
+		chip_box.name = "PortraitFrame"
+		chip_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var chip_style := StyleBoxFlat.new()
+		chip_style.bg_color = Color(0.03, 0.03, 0.09, 0.95)
+		chip_style.border_color = Color(0, 0, 0, 1)
+		chip_style.set_border_width_all(2)
+		chip_style.set_corner_radius_all(0)
+		chip_style.set_content_margin_all(2)
+		chip_box.add_theme_stylebox_override("panel", chip_style)
 		var chip := TextureRect.new()
-		chip.custom_minimum_size = Vector2(40, 40)
+		chip.custom_minimum_size = Vector2(PORTRAIT_PX, PORTRAIT_PX)
 		chip.texture = HybridSpriteLoader.fitted_portrait(load(tex_path), chip.custom_minimum_size)
 		chip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		chip.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		chip.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if not cr.get("is_alive", true):
+		if not alive_card:
 			chip.modulate = Color(0.5, 0.5, 0.5)
-		h.add_child(chip)
+		chip_box.add_child(chip)
+		h.add_child(chip_box)
 
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 2)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(v)
 
@@ -633,17 +1019,32 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 	v.add_child(top_row)
 
 	if alive or earned_down:
-		var bar_bg := ColorRect.new()
-		bar_bg.name = "BarBg"
-		bar_bg.color = Color(0.15, 0.12, 0.25)
-		bar_bg.custom_minimum_size = Vector2(0, 8)
-		bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(bar_bg)
-		var fill := ColorRect.new()
-		fill.name = "BarFill"
-		fill.color = Color(0.2, 0.8, 0.5)
-		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bar_bg.add_child(fill)
+		## The bar row: the level it is filling ("LV 5", ticking up on each wrap) and the 16-bit gauge.
+		var bar_row := HBoxContainer.new()
+		bar_row.name = "BarBg"
+		bar_row.add_theme_constant_override("separation", 6)
+		bar_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(bar_row)
+		var lv := Label.new()
+		lv.name = "LvChip"
+		lv.text = "LV %d" % level_before(cr)
+		lv.add_theme_font_size_override("font_size", TextScale.scaled(12))
+		lv.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35) if alive else Color(0.65, 0.6, 0.55))
+		lv.add_theme_color_override("font_outline_color", Color(0, 0, 0, 1))
+		lv.add_theme_constant_override("outline_size", 4)
+		lv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		lv.custom_minimum_size.x = float(TextScale.scaled(40))
+		lv.pivot_offset = Vector2(16, 8)
+		lv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lv.visible = not _compact
+		bar_row.add_child(lv)
+		var meter := PixelExpMeter.new()
+		meter.name = "BarFill"
+		meter.custom_minimum_size = Vector2(0, BAR_PX_COMPACT if _compact else BAR_PX)
+		meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		meter.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		meter.dimmed = not alive
+		bar_row.add_child(meter)
 
 	## What the post-victory rest gave this member, filled by show_restores; empty (and hidden) for a KO
 	## or a full bar, because "+0 MP" is noise.
@@ -675,73 +1076,6 @@ func _make_card(cr: Dictionary) -> PanelContainer:
 	return card
 
 
-func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay: float, flourish: bool) -> void:
-	var alive: bool = bool(cr.get("is_alive", true))
-	var exp_gained: int = int(cr.get("exp_gained", 0))
-	var leveled: bool = bool(cr.get("leveled_up", false))
-	# Posthumous Credit pays this while KO. Show the grant; do not play the victory pose on a corpse.
-	if not alive and exp_gained <= 0 and not leveled:
-		return
-	var top: Label = card.find_child("TopLine", true, false)
-	var bar_bg: ColorRect = card.find_child("BarBg", true, false)
-	var fill: ColorRect = card.find_child("BarFill", true, false)
-	var gains: Label = card.find_child("GainsLine", true, false)
-
-	var exp_before: int = int(cr.get("job_exp_before", 0))
-	var exp_to_next: int = maxi(1, int(cr.get("exp_to_next", 100)))
-	var bar_w := _cw() - 76.0
-	var start_ratio := clampf(float(exp_before) / float(exp_to_next), 0.0, 1.0)
-	var end_ratio: float
-	if leveled:
-		var new_max: int = maxi(1, int(cr.get("job_level", 1)) * 100)
-		end_ratio = clampf(float(int(cr.get("job_exp", 0))) / float(new_max), 0.0, 1.0)
-	else:
-		end_ratio = clampf(float(exp_before + exp_gained) / float(exp_to_next), 0.0, 1.0)
-	fill.size = Vector2(bar_w * start_ratio, 8)
-
-	var gains_text := _gains_line(cr)
-	var ko_mark := "" if alive else "  KO"
-	var final_top := "%s  +%d EXP%s%s" % [cr.get("name", "?"), exp_gained, "  ★ Lv.%d" % int(cr.get("job_level", 1)) if leveled else "", ko_mark]
-	_snaps.append(func() -> void:
-		if is_instance_valid(fill):
-			fill.size = Vector2(bar_w * end_ratio, 8)
-			fill.color = Color(0.2, 0.8, 0.5)
-		if is_instance_valid(top):
-			top.text = final_top
-		if is_instance_valid(gains) and gains_text != "":
-			gains.text = gains_text
-			gains.visible = true)
-	if not flourish:
-		return
-
-	var tw := _track(create_tween())
-	tw.tween_interval(delay + 0.15)
-	tw.tween_callback(func() -> void:
-		if exp_gained > 0:
-			SoundManager.play_ui("exp_tick"))
-	# EXP roll-up on the top line
-	var steps := mini(maxi(exp_gained, 1), 14)
-	for s in range(1, steps + 1):
-		var shown := int(float(exp_gained) * s / steps)
-		tw.tween_callback(func() -> void:
-			if is_instance_valid(top):
-				top.text = "%s  +%d EXP%s" % [cr.get("name", "?"), shown, ko_mark]).set_delay(0.04)
-	if leveled:
-		tw.tween_property(fill, "size:x", bar_w, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tw.tween_callback(func() -> void:
-			if alive:
-				_level_up_flare(card, fill, idx)
-			if is_instance_valid(top):
-				top.text = final_top
-			if is_instance_valid(gains) and gains_text != "":
-				gains.text = gains_text
-				gains.visible = true)
-		tw.tween_property(fill, "size:x", 0.0, 0.05)
-		tw.tween_property(fill, "size:x", bar_w * end_ratio, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	else:
-		tw.tween_property(fill, "size:x", bar_w * end_ratio, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-
-
 func _gains_line(cr: Dictionary) -> String:
 	if not cr.get("leveled_up", false):
 		return ""
@@ -761,25 +1095,330 @@ func _gains_line(cr: Dictionary) -> String:
 	return "LEVEL UP!  " + "  ".join(parts)
 
 
-func _level_up_flare(card: PanelContainer, fill: ColorRect, idx: int) -> void:
-	if is_instance_valid(fill):
-		var flash := _track(create_tween())
-		flash.tween_property(fill, "color", Color(1.0, 0.9, 0.2), 0.12)
-		flash.tween_property(fill, "color", Color(0.2, 0.8, 0.5), 0.18)
+## The level the card starts on. BattleManager reports `job_level_before`; an older result without it
+## (fixtures, saves of the dict) reads as one level below on a level-up, which is what the card showed before.
+static func level_before(cr: Dictionary) -> int:
+	var now: int = int(cr.get("job_level", 1))
+	if cr.has("job_level_before"):
+		return clampi(int(cr["job_level_before"]), 1, now)
+	return maxi(1, now - (1 if bool(cr.get("leveled_up", false)) else 0))
+
+
+## The most wraps a card animates. An autogrind award can cross many levels; past this the card shows
+## the last wrap's jingle and settles, and the LV chip and top line still name the real level.
+const MAX_SHOWN_WRAPS := 4
+
+
+## How the EXP gauge moves for one result, as data (struktured 2026-11-29: "it should go back to 0 if u
+## level"). Pure, so the meter's story is testable without a scene:
+##   start  — the fill before the grant (job_exp_before / exp_to_next)
+##   wraps  — how many times it runs to FULL and drops back to 0 (one per level gained, capped)
+##   end    — the fill it settles on (job_exp / the new level's job_level*100, or before+gained / to_next)
+##   exp    — the EXP each fill segment carries, so the "+N EXP" roll-up runs WITH the bar; sums to exp_gained
+##   levels — the level the LV chip shows after each wrap
+## It reads the numbers BattleManager already paid; it changes none of them.
+static func exp_fill_plan(cr: Dictionary) -> Dictionary:
+	var exp_gained: int = maxi(0, int(cr.get("exp_gained", 0)))
+	var exp_before: int = int(cr.get("job_exp_before", 0))
+	var exp_to_next: int = maxi(1, int(cr.get("exp_to_next", 100)))
+	var leveled: bool = bool(cr.get("leveled_up", false))
+	var lv1: int = int(cr.get("job_level", 1))
+	var lv0: int = level_before(cr)
+	var start := clampf(float(exp_before) / float(exp_to_next), 0.0, 1.0)
+	if not leveled:
+		return {"start": start, "wraps": 0, "end": clampf(float(exp_before + exp_gained) / float(exp_to_next), 0.0, 1.0),
+			"exp": [exp_gained], "levels": [], "lv0": lv0, "lv1": lv1}
+	var gained: int = maxi(1, lv1 - lv0)
+	var end := clampf(float(int(cr.get("job_exp", 0))) / float(maxi(1, lv1 * 100)), 0.0, 1.0)
+	## EXP per segment: the rest of the first level, every whole level between, then the remainder.
+	var raw: Array = [maxi(0, exp_to_next - exp_before)]
+	for k in range(1, gained):
+		raw.append((lv0 + k) * 100)
+	raw.append(maxi(0, int(cr.get("job_exp", 0))))
+	var wraps: int = mini(gained, MAX_SHOWN_WRAPS)
+	## Levels past the shown wraps fold into the last shown one (its EXP rides that segment).
+	while raw.size() > wraps + 1:
+		var tail = raw.pop_back()
+		raw[raw.size() - 1] = int(raw[raw.size() - 1]) + int(tail)
+	var levels: Array = []
+	for k in range(wraps):
+		levels.append(lv1 if k == wraps - 1 else lv0 + k + 1)
+	return {"start": start, "wraps": wraps, "end": end, "exp": _scaled_to(raw, exp_gained),
+		"levels": levels, "lv0": lv0, "lv1": lv1}
+
+
+## `parts` rescaled to sum to exactly `total` (the award is the truth; a hand-built result may not add up).
+static func _scaled_to(parts: Array, total: int) -> Array:
+	var s := 0
+	for p in parts:
+		s += int(p)
+	var out: Array = []
+	if s <= 0:
+		for i in parts.size():
+			out.append(total if i == parts.size() - 1 else 0)
+		return out
+	var acc := 0
+	for i in parts.size():
+		var v: int = total - acc if i == parts.size() - 1 else int(round(float(total) * float(parts[i]) / float(s)))
+		out.append(v)
+		acc += v
+	return out
+
+
+## Seconds a fill of `span` (0..1 of a bar) takes: a full bar is a satisfying second, a sliver still reads.
+const FILL_SEC_PER_BAR := 0.95
+const FILL_SEC_MIN := 0.28
+## The beat at FULL before the drop: the flash and the jingle land here, the bar visibly brimming.
+const FULL_HOLD := 0.34
+## The drop back to empty: fast, but a visible sweep, not a snap.
+const DRAIN_SEC := 0.16
+
+
+static func fill_seconds(span: float) -> float:
+	return maxf(FILL_SEC_MIN, FILL_SEC_PER_BAR * clampf(span, 0.0, 1.0))
+
+
+## Real seconds a fast win's bar takes from its old EXP to its new, every level's wrap included.
+const QUICK_FILL_SEC := 0.6
+
+
+## struktured 2026-11-30 (autobattle at 8x): a win too fast for the cascade still shows each bar climb, in real time.
+func _quick_fill(meter: PixelExpMeter, plan: Dictionary) -> void:
+	if meter == null:
+		return
+	var wraps: int = int(plan["wraps"])
+	var legs: Array = []
+	var from: float = float(plan["start"])
+	var total := 0.0
+	for k in range(wraps + 1):
+		var to: float = 1.0 if k < wraps else float(plan["end"])
+		legs.append(Vector2(from, to))
+		total += maxf(0.0, to - from)
+		from = 0.0
+	meter.ratio = float(plan["start"])
+	if total <= 0.0:
+		meter.ratio = float(plan["end"])
+		return
+	var tw := create_tween().set_ignore_time_scale(true)
+	_quick_tweens.append(tw)
+	var set_ratio := func(v: float) -> void:
+		if is_instance_valid(meter):
+			meter.ratio = v
+	for leg in legs:
+		var span: float = maxf(0.0, leg.y - leg.x)
+		tw.tween_method(set_ratio, leg.x, leg.y, maxf(0.01, QUICK_FILL_SEC * span / total))
+
+
+func _animate_card_content(card: PanelContainer, cr: Dictionary, idx: int, delay: float, flourish: bool) -> void:
+	var alive: bool = bool(cr.get("is_alive", true))
+	var exp_gained: int = int(cr.get("exp_gained", 0))
+	var leveled: bool = bool(cr.get("leveled_up", false))
+	# Posthumous Credit pays this while KO. Show the grant; do not play the victory pose on a corpse.
+	if not alive and exp_gained <= 0 and not leveled:
+		return
+	var top: Label = card.find_child("TopLine", true, false)
+	var meter: PixelExpMeter = card.find_child("BarFill", true, false) as PixelExpMeter
+	var lv: Label = card.find_child("LvChip", true, false)
+	var gains: Label = card.find_child("GainsLine", true, false)
+
+	var plan := exp_fill_plan(cr)
+	meter.ratio = float(plan["start"])
+	## The meter keeps REAL time, like the slam: the default battle speed is a 0.375 engine scale, and at
+	## that rate a two-level card took ~9 s. The entrance delay stays in game time, in step with the cascade.
+	var rt := maxf(0.05, Engine.time_scale)
+
+	var gains_text := _gains_line(cr)
+	var ko_mark := "" if alive else "  KO"
+	var final_top := _final_top_text(cr)
+	var final_lv := "LV %d" % int(plan["lv1"])
+	var gauge := {"meter": meter, "filling": false}
+	_gauges.append(gauge)
+	_snaps.append(func() -> void:
+		gauge["filling"] = false
+		if is_instance_valid(meter) and flourish:
+			meter.ratio = float(plan["end"])
+			meter.flash = 0.0
+			meter.head_glint = false
+		if is_instance_valid(lv):
+			lv.text = final_lv
+			lv.scale = Vector2.ONE
+		if is_instance_valid(top):
+			top.text = final_top
+		if is_instance_valid(gains) and gains_text != "":
+			gains.text = gains_text
+			gains.visible = true)
+	if not flourish:
+		_quick_fill(meter, plan)
+		return
+
+	## Mutable across the tween's callbacks (a lambda captures a primitive by value).
+	var st := {"shown": 0.0, "star": ""}
+	var name_s := str(cr.get("name", "?"))
+	var show_exp := func(v: float) -> void:
+		st["shown"] = v
+		if is_instance_valid(top):
+			top.text = "%s  +%d EXP%s%s" % [name_s, int(round(v)), st["star"], ko_mark]
+	var tw := _track(create_tween())
+	tw.tween_interval(delay + 0.15)
+	if exp_gained > 0:
+		tw.tween_callback(func() -> void:
+			_play_meter_start())
+	var segs: Array = plan["exp"]
+	var wraps: int = int(plan["wraps"])
+	var from_ratio: float = float(plan["start"])
+	var exp_from := 0.0
+	for k in range(wraps + 1):
+		var to_ratio: float = 1.0 if k < wraps else float(plan["end"])
+		var exp_to: float = exp_from + float(segs[k])
+		var dur := fill_seconds(to_ratio - from_ratio) * rt
+		if to_ratio > from_ratio or exp_to > exp_from:
+			tw.tween_callback(func() -> void:
+				gauge["filling"] = to_ratio > from_ratio
+				if is_instance_valid(meter):
+					meter.head_glint = true)
+			tw.tween_property(meter, "ratio", to_ratio, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			tw.parallel().tween_method(show_exp, exp_from, exp_to, dur)
+			tw.tween_callback(func() -> void:
+				gauge["filling"] = false
+				if is_instance_valid(meter):
+					meter.head_glint = false)
+		if k < wraps:
+			var reached: int = int(plan["levels"][k])
+			var first := k == 0
+			tw.tween_callback(func() -> void:
+				st["star"] = "  ★ Lv.%d" % reached
+				show_exp.call(st["shown"])
+				if is_instance_valid(meter):
+					var fl := _track(create_tween().set_ignore_time_scale(true))
+					fl.tween_property(meter, "flash", 1.0, 0.05)
+					fl.tween_property(meter, "flash", 0.0, FULL_HOLD)
+				if is_instance_valid(lv):
+					lv.text = "LV %d" % reached
+					var pop := _track(create_tween().set_ignore_time_scale(true))
+					pop.tween_property(lv, "scale", Vector2(1.45, 1.45), 0.08)
+					pop.tween_property(lv, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				if alive:
+					_level_up_flare(card, meter, idx, first)
+				if is_instance_valid(gains) and gains_text != "":
+					gains.text = gains_text
+					gains.visible = true)
+			tw.tween_interval(FULL_HOLD * rt)
+			tw.tween_property(meter, "ratio", 0.0, DRAIN_SEC * rt).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.tween_interval(0.08 * rt)
+			from_ratio = 0.0
+		exp_from = exp_to
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(top):
+			top.text = final_top
+		if is_instance_valid(lv):
+			lv.text = final_lv)
+
+
+## -- The meter's voice ------------------------------------------------------
+## struktured 2026-11-29: "it should make a noise as the exp bar goes up from the xperience u gained".
+## ONE metronome for the whole column, not one per card: five staggered cards each ticking would be a
+## wall of clicks. While any gauge is filling it ticks every TICK_SEC (real time), voiced by the
+## topmost card still filling, so each bar's climb is heard in turn: the locked ramp set
+## (exp_bar_tick_ramp_lo / _mid / _hi, struktured 2026-08-18) picked by how full that bar is, and
+## pitched up a major-scale step at a time, up to a fifth, so the climb sounds like a climb.
+const TICK_SEC := 0.06
+const TICK_KEYS: Array[String] = ["exp_bar_tick_ramp_lo", "exp_bar_tick_ramp_mid", "exp_bar_tick_ramp_hi"]
+## Semitones above the tick's own pitch, by fill: up a major scale to the fifth across the bar.
+const TICK_LADDER: Array[int] = [0, 2, 4, 5, 7]
+var _gauges: Array = []
+var _tick_clock := 0.0
+## Every meter sound this overlay asked for, in order: [key, pitch]. Read by tests; costs nothing in play.
+var meter_cues: Array = []
+
+
+static func tick_key(r: float) -> String:
+	return TICK_KEYS[0] if r < 0.4 else (TICK_KEYS[1] if r < 0.8 else TICK_KEYS[2])
+
+
+static func tick_pitch(r: float) -> float:
+	var step: int = TICK_LADDER[clampi(int(floorf(clampf(r, 0.0, 0.999) * TICK_LADDER.size())), 0, TICK_LADDER.size() - 1)]
+	return pow(2.0, float(step) / 12.0)
+
+
+func _tick_meters(delta: float) -> void:
+	var lead := -1.0
+	for g in _gauges:
+		if g["filling"] and is_instance_valid(g["meter"]):
+			lead = (g["meter"] as PixelExpMeter).ratio
+			break
+	if lead < 0.0:
+		_tick_clock = TICK_SEC  # the next fill ticks on its first frame
+		return
+	_tick_clock += delta / maxf(0.05, Engine.time_scale)  # real seconds, as the fill is
+	if _tick_clock < TICK_SEC:
+		return
+	_tick_clock = 0.0
+	_meter_cue(tick_key(lead), tick_pitch(lead))
+
+
+## The pip as a card's roll-up begins (the cue the card played once before the meter had a voice).
+func _play_meter_start() -> void:
+	_tick_clock = 0.0  # the metronome waits a beat so the pip is not doubled by a tick
+	_meter_cue("exp_tick", 1.0)
+
+
+func _meter_cue(key: String, pitch: float) -> void:
+	meter_cues.append([key, pitch])
+	if SoundManager and SoundManager.has_method("play_exp_tick"):
+		SoundManager.play_exp_tick(key, pitch)
+
+
+func _level_up_flare(card: PanelContainer, meter: Control, idx: int, celebrate: bool = true) -> void:
+	meter_cues.append(["levelup", 1.0])
 	if SoundManager._sfx_manifest.has("levelup_flourish"):
 		SoundManager.play_flourish("levelup_flourish")
 	else:
 		SoundManager.play_music("stinger_level_up")
 		SoundManager.play_flourish("level_up")
-	# Burst at the sprite + replay its victory pose — the celebration belongs to the CHARACTER
+	if not celebrate:
+		return
+	# The celebration belongs to the CHARACTER: a burst, a "LV UP!" rising off them, and their level-up pose.
 	if _scene and idx < _scene.party_sprite_nodes.size():
 		var sprite = _scene.party_sprite_nodes[idx]
 		if is_instance_valid(sprite):
-			BattleJuice.spawn_burst(sprite.global_position, Vector2(0, -0.6), 16, Color(1.0, 0.9, 0.3))
+			BattleJuice.spawn_burst(sprite.global_position, Vector2(0, -0.6), 22, Color(1.0, 0.9, 0.3))
+			_lv_up_rise(sprite.get_global_transform_with_canvas().origin)
 	if _scene and idx < _scene.party_animators.size():
 		var animator = _scene.party_animators[idx]
-		if is_instance_valid(animator) and animator.has_method("play_victory"):
-			animator.play_victory()
+		if is_instance_valid(animator):
+			if animator.has_method("play_level_up"):
+				animator.play_level_up()
+			elif animator.has_method("play_victory"):
+				animator.play_victory()
+
+
+## "LV UP!" in the pixel face, popping above the character and drifting up as it fades.
+func _lv_up_rise(at: Vector2) -> void:
+	var rise_label := Label.new()
+	rise_label.name = "LvUpRise"
+	rise_label.text = "LV UP!"
+	rise_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rise_label.add_theme_font_size_override("font_size", TextScale.scaled(22))
+	rise_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
+	rise_label.add_theme_color_override("font_outline_color", Color(0.25, 0.1, 0.0, 1.0))
+	rise_label.add_theme_constant_override("outline_size", 6)
+	add_child(rise_label)
+	var sz := rise_label.get_minimum_size()
+	rise_label.pivot_offset = sz / 2.0
+	rise_label.position = at + Vector2(-sz.x / 2.0, -150.0)
+	rise_label.scale = Vector2(0.4, 0.4)
+	var rise := _track(create_tween().set_ignore_time_scale(true))
+	rise.tween_property(rise_label, "scale", Vector2(1.25, 1.25), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	rise.tween_property(rise_label, "scale", Vector2.ONE, 0.1)
+	rise.tween_property(rise_label, "position:y", rise_label.position.y - 34.0, 0.9)
+	rise.parallel().tween_property(rise_label, "modulate:a", 0.0, 0.9).set_delay(0.35)
+	rise.tween_callback(rise_label.queue_free)
+	## It frees itself at the tween's end, so the snap holds a WeakRef (test_a_victory_snap_never_holds_a_node_that_frees_itself).
+	var rise_ref: WeakRef = weakref(rise_label)
+	_snaps.append(func() -> void:
+		var n: Object = rise_ref.get_ref()
+		if n != null:
+			n.queue_free())
 
 
 ## -- Stage 3: loot toast strip ----------------------------------------------
@@ -947,14 +1586,14 @@ func _build_loot_strip(results: Dictionary, flourish: bool) -> void:
 
 ## The prompt a player reads after EVERY battle. `ui_accept` advances it (GameLoop's
 ## _wait_for_confirm_victory), and this game puts Confirm on the EAST face — Ⓐ on a Switch pad, Ⓑ on
-## Xbox, ○ on PlayStation, and Z/Enter/Space on a keyboard. The frozen "A" was right on exactly one
+## Xbox, ○ on PlayStation, and X/Enter/Space on a keyboard. The frozen "A" was right on exactly one
 ## family and named a button keyboard players do not have.
 func _confirm_token() -> String:
 	var ipm = Engine.get_main_loop().root.get_node_or_null("InputProfileManager")
 	if ipm == null:
-		return "Z"
+		return KeyLabel.first_key("ui_accept", "Confirm")
 	var hint: String = ipm.hint_for_action("ui_accept")
-	return hint if hint != "" else "Z"
+	return hint if hint != "" else KeyLabel.first_key("ui_accept", "Confirm")
 
 
 static func tally_prompt(tok: String) -> String:
@@ -965,7 +1604,8 @@ func _build_prompt() -> void:
 	var prompt := Label.new()
 	# One key, one job at a time: the old line named the confirm button twice, for finish and then for continue.
 	prompt.text = tally_prompt(_confirm_token())
-	prompt.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	prompt.name = "ContinuePrompt"
+	prompt.add_theme_font_size_override("font_size", TextScale.scaled(PROMPT_FONT))
 	prompt.add_theme_color_override("font_color", Color(0.92, 0.92, 0.85))
 	prompt.add_theme_constant_override("outline_size", 3)
 	prompt.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
@@ -975,7 +1615,7 @@ func _build_prompt() -> void:
 	var vp := get_viewport_rect().size
 	# Bottom-centre above the hint bar; it sat at 11px grey on the grass under the party panel's corner.
 	prompt.size = Vector2(320.0, 0.0)
-	prompt.position = Vector2((vp.x - 320.0) / 2.0, vp.y - 58.0)
+	prompt.position = Vector2((vp.x - 320.0) / 2.0, _prompt_rect.position.y if _prompt_rect.has_area() else vp.y - PROMPT_REST)
 	_snaps.append(func() -> void:
 		if is_instance_valid(prompt):
 			prompt.text = "%s: continue" % _confirm_token()

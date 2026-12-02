@@ -31,7 +31,9 @@ const AWAITING_HIS_CALL: Array[String] = []
 ## authored 2026-10-28 and sat here unvoiced; all sixty were cut 2026-10-29 — 48 on the free engine
 ## in each job's own cast voice, 12 Fighter lines on ElevenLabs Harry per the ruling above — so this
 ## list is empty and the arms below now check every line against a clip that exists.
-const AWAITING_RECORDING: Array[String] = []
+## 2026-11-13: the enemy_charging Fighter line waits on ElevenLabs Harry (the ruling above); the other four are cut on the free engine.
+## The enemy_charge_broken Fighter line waits on Harry the same way; the other four are cut on the free engine.
+const AWAITING_RECORDING: Array[String] = ["voice_fighter_turn_start_16", "voice_fighter_turn_start_17"]
 
 
 func _sfx() -> Dictionary:
@@ -88,6 +90,28 @@ func test_every_scripted_trigger_line_has_a_voice_clip() -> void:
 		"these clips now EXIST, so the exemption naming them is stale — delete them from AWAITING_HIS_CALL or AWAITING_RECORDING: %s" % [landed])
 
 
+func _advance_talk_clip_keys(sfx: Dictionary) -> Dictionary:
+	## The 2026-11-29 big-Advance barks live on BattleManager.ADVANCE_TRASH_TALK and are
+	## looked up by speaker + line (SoundManager.voiced_line_clip), not job_personas trigger_voices.
+	var expected := {}
+	var BM = load("res://src/battle/BattleManager.gd")
+	var talk: Dictionary = BM.ADVANCE_TRASH_TALK
+	var job_speaker := {
+		"fighter": "Fighter", "cleric": "Cleric", "mage": "Mage", "rogue": "Rogue", "bard": "Bard",
+	}
+	for job_id in job_speaker:
+		if not talk.has(job_id):
+			continue
+		var speaker: String = str(job_speaker[job_id])
+		for line in talk[job_id]:
+			var want: String = str(line).strip_edges()
+			for key in sfx:
+				var e = sfx[key]
+				if e is Dictionary and str(e.get("speaker", "")) == speaker and str(e.get("line", "")).strip_edges() == want:
+					expected[str(key)] = true
+	return expected
+
+
 func test_every_voice_clip_answers_a_real_trigger_line() -> void:
 	## REVERSE: a clip whose trigger was renamed or deleted is dead weight the
 	## dynamic-prefix exemption would hide from the orphan audit forever.
@@ -99,6 +123,7 @@ func test_every_voice_clip_answers_a_real_trigger_line() -> void:
 		for trig in tv:
 			for v in _variants(job_id, trig, tv[trig]):
 				expected[v[0]] = true
+	expected.merge(_advance_talk_clip_keys(sfx))
 	var orphans: Array[String] = []
 	for key in sfx:
 		var k := str(key)
@@ -139,8 +164,9 @@ func test_the_clips_exist_on_disk_and_are_not_empty() -> void:
 	## Minus the clips he has not ruled on yet; AWAITING_HIS_CALL's own arm above proves each of those
 	## is genuinely absent, so this subtraction cannot hide a clip that exists under a wrong key.
 	var awaited := AWAITING_HIS_CALL.size() + AWAITING_RECORDING.size()
-	assert_eq(checked, lines - awaited,
-		"one clip per scripted line (less the %d awaiting struktured's call), found %d clips for %d lines" % [awaited, checked, lines])
+	var advance_clips: int = _advance_talk_clip_keys(sfx).size()
+	assert_eq(checked, lines - awaited + advance_clips,
+		"one clip per scripted line (less the %d awaiting struktured's call) plus %d Advance-talk clips, found %d clips for %d lines" % [awaited, advance_clips, checked, lines])
 
 func test_each_clip_was_generated_from_the_line_that_ships_today() -> void:
 	## THE DRIFT GUARD, and the reason it exists: on 2026-08-22 a spell-rename sweep changed

@@ -127,8 +127,19 @@ func _on_readout_round_started(round_num: int) -> void:
 
 func _on_readout_action_executing(combatant: Combatant, action: Dictionary) -> void:
 	var who: String = combatant.combatant_name if is_instance_valid(combatant) else "?"
-	_readout_action = "%s → %s" % [who, str(action.get("type", "act")).replace("_", " ")]
+	_readout_action = "%s → %s" % [who, readout_action_label(action)]
 	_refresh_battle_readout()
+
+
+## What a watching player wants is WHAT was cast: an ability or item by the menu's name, anything else by its verb.
+static func readout_action_label(action: Dictionary) -> String:
+	var ability_id := str(action.get("ability_id", ""))
+	if ability_id != "":
+		return AbilityIcons.name_of(ability_id)
+	var item_id := str(action.get("item_id", ""))
+	if item_id != "":
+		return ItemNameResolver.resolve(item_id)
+	return str(action.get("type", "act")).replace("_", " ")
 
 
 func _on_readout_damage_dealt(target: Combatant, amount: int, is_crit: bool, _element: String, elemental_mod: float) -> void:
@@ -150,6 +161,7 @@ func _refresh_battle_readout() -> void:
 		return
 	if _readout_round <= 0 and _readout_action.is_empty():
 		_battle_readout.text = _BATTLE_READOUT_IDLE
+		_fit_readout()
 		return
 	var lines: Array[String] = ["Round %d" % _readout_round]
 	if not _readout_action.is_empty():
@@ -159,6 +171,7 @@ func _refresh_battle_readout() -> void:
 	lines.append(_readout_party_line())
 	lines.append(_readout_enemy_line())
 	_battle_readout.text = "\n".join(lines)
+	_fit_readout()
 
 
 func _readout_party_line() -> String:
@@ -189,6 +202,40 @@ func _readout_enemy_line() -> String:
 			if c.is_alive:
 				alive += 1
 	return "Enemies %d/%d" % [alive, total]
+
+
+## Room the header's labels have below y 14 (the header ends at 44); a panel title's band above its first row (y 2..18).
+const HEADER_ROOM_H := 28.0
+const TITLE_BAND_H := 16.0
+## The widest value a stats/projection row shows; the cap is measured on it, not on the "0"/"--" it is built with.
+const VALUE_SAMPLE := "9999999 (+100%)"
+const READOUT_BASE_PX := 11
+## The readout's authored box, kept apart from its size: an unwrapped Label grows its own size to its longest line.
+var _readout_box: Vector2 = Vector2.ZERO
+
+
+## Text Size px for a label in a fixed box: the setting, capped where `sample` still fits `box`; never below its authored px.
+## The Dashboard is a full-screen layout of fixed bands, so text grows only into the room each band already has.
+func _fit_px(sample: String, base: int, box: Vector2) -> int:
+	var px: int = TextScale.scaled(base)
+	var fnt: Font = get_theme_font("font", "Label")
+	if fnt == null:
+		return px
+	while px > base and (fnt.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > box.x or fnt.get_height(px) > box.y):
+		px -= 1
+	return px
+
+
+## The readout's text changes every round. It keeps the Text Size and WRAPS inside its authored box (text grows, wraps or
+## scrolls; it never shrinks). Before, it stepped its px back toward 11 whenever one of the round's lines was wider than its
+## box, so its size changed mid-grind with the text. test_the_grind_readout_wraps_not_shrinks measures that the box holds it.
+func _fit_readout() -> void:
+	if not is_instance_valid(_battle_readout):
+		return
+	_battle_readout.add_theme_font_size_override("font_size", TextScale.scaled(READOUT_BASE_PX))
+	_battle_readout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_battle_readout.size = _readout_box
+	_battle_readout.update_minimum_size()
 
 
 func _build_ui() -> void:
@@ -260,28 +307,28 @@ func _build_header(vp_size: Vector2) -> void:
 	var title = Label.new()
 	title.text = "AUTOGRIND DASHBOARD"
 	title.position = Vector2(16, 14)
-	title.add_theme_font_size_override("font_size", 14)
+	title.add_theme_font_size_override("font_size", _fit_px(title.text, 14, Vector2(240 - 16 - 8, HEADER_ROOM_H)))
 	title.add_theme_color_override("font_color", HEADER_COLOR)
 	add_child(title)
 
 	var tier_lbl = Label.new()
 	tier_lbl.text = "[Tier 2]"
 	tier_lbl.position = Vector2(vp_size.x - 200, 14)
-	tier_lbl.add_theme_font_size_override("font_size", 13)
+	tier_lbl.add_theme_font_size_override("font_size", _fit_px(tier_lbl.text, 13, Vector2(80 - 8, HEADER_ROOM_H)))
 	tier_lbl.add_theme_color_override("font_color", COLOR_WARN)
 	add_child(tier_lbl)
 
 	_ludicrous_label = Label.new()
 	_ludicrous_label.text = ""
 	_ludicrous_label.position = Vector2(vp_size.x - 380, 14)
-	_ludicrous_label.add_theme_font_size_override("font_size", 13)
+	_ludicrous_label.add_theme_font_size_override("font_size", _fit_px("LUDICROUS SPEED", 13, Vector2(180 - 8, HEADER_ROOM_H)))
 	_ludicrous_label.add_theme_color_override("font_color", Color(0.8, 0.4, 1.0))
 	_ludicrous_label.visible = false
 	add_child(_ludicrous_label)
 
 	_paused_label = Label.new()
 	_paused_label.position = Vector2(240, 14)
-	_paused_label.add_theme_font_size_override("font_size", 13)
+	_paused_label.add_theme_font_size_override("font_size", _fit_px("|| PAUSED — %s to resume" % AutogrindInputHelper.hint_for("pause"), 13, Vector2(vp_size.x - 380 - 240 - 8, HEADER_ROOM_H)))
 	_paused_label.add_theme_color_override("font_color", Color(1.0, 0.7, 0.3))
 	add_child(_paused_label)
 	set_paused(_paused)
@@ -289,7 +336,7 @@ func _build_header(vp_size: Vector2) -> void:
 	_elapsed_label = Label.new()
 	_elapsed_label.text = "00:00:00"
 	_elapsed_label.position = Vector2(vp_size.x - 120, 14)
-	_elapsed_label.add_theme_font_size_override("font_size", 13)
+	_elapsed_label.add_theme_font_size_override("font_size", _fit_px("88:88:88", 13, Vector2(120 - 16, HEADER_ROOM_H)))
 	_elapsed_label.add_theme_color_override("font_color", LABEL_COLOR)
 	add_child(_elapsed_label)
 
@@ -309,7 +356,7 @@ func _build_mini_battle_panel(panel_size: Vector2, pos: Vector2) -> void:
 	var title = Label.new()
 	title.text = "BATTLE VIEW"
 	title.position = Vector2(8, 2)
-	title.add_theme_font_size_override("font_size", 10)
+	title.add_theme_font_size_override("font_size", _fit_px(title.text, 10, Vector2(panel_size.x - 16, TITLE_BAND_H)))
 	title.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(title)
 
@@ -332,8 +379,9 @@ func _build_mini_battle_panel(panel_size: Vector2, pos: Vector2) -> void:
 	_battle_readout = Label.new()
 	_battle_readout.position = _battle_viewport_container.position + Vector2(6, 6)
 	_battle_readout.size = _battle_viewport_container.size - Vector2(12, 12)
+	_readout_box = _battle_readout.size
 	_battle_readout.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_battle_readout.add_theme_font_size_override("font_size", 11)
+	_fit_readout()
 	_battle_readout.add_theme_color_override("font_color", TEXT_COLOR)
 	_battle_readout.text = _BATTLE_READOUT_IDLE
 	panel.add_child(_battle_readout)
@@ -408,7 +456,7 @@ func _build_sparkline_panel(panel_size: Vector2, pos: Vector2) -> void:
 	var title = Label.new()
 	title.text = "PERFORMANCE GRAPHS"
 	title.position = Vector2(8, 2)
-	title.add_theme_font_size_override("font_size", 10)
+	title.add_theme_font_size_override("font_size", _fit_px(title.text, 10, Vector2(panel_size.x - 132 - 16, TITLE_BAND_H)))
 	title.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(title)
 
@@ -416,7 +464,7 @@ func _build_sparkline_panel(panel_size: Vector2, pos: Vector2) -> void:
 	var legend = Label.new()
 	legend.text = "| = monsters adapted"
 	legend.position = Vector2(panel_size.x - 132, 2)
-	legend.add_theme_font_size_override("font_size", 9)
+	legend.add_theme_font_size_override("font_size", _fit_px(legend.text, 9, Vector2(132 - 8, TITLE_BAND_H)))
 	legend.add_theme_color_override("font_color", Color(1.0, 0.55, 0.15, 0.85))
 	panel.add_child(legend)
 
@@ -437,7 +485,7 @@ func _build_sparkline_panel(panel_size: Vector2, pos: Vector2) -> void:
 		var lbl = Label.new()
 		lbl.text = data["label"]
 		lbl.position = Vector2(8, y + chart_h * 0.3)
-		lbl.add_theme_font_size_override("font_size", 10)
+		lbl.add_theme_font_size_override("font_size", _fit_px(lbl.text, 10, Vector2(72 - 8 - 4, chart_h * 0.7)))
 		lbl.add_theme_color_override("font_color", LABEL_COLOR)
 		panel.add_child(lbl)
 
@@ -475,7 +523,7 @@ func _build_session_stats_panel(panel_size: Vector2, pos: Vector2) -> void:
 	var title = Label.new()
 	title.text = "SESSION STATS"
 	title.position = Vector2(8, 2)
-	title.add_theme_font_size_override("font_size", 10)
+	title.add_theme_font_size_override("font_size", _fit_px(title.text, 10, Vector2(panel_size.x - 16, TITLE_BAND_H)))
 	title.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(title)
 
@@ -491,7 +539,8 @@ func _build_session_stats_panel(panel_size: Vector2, pos: Vector2) -> void:
 		{"key": "time_mult", "label": "Time Bonus:", "default": "1.0x"},
 	]
 
-	var row_h = (panel_size.y - 20) / stats.size()
+	## The PERMADEATH line is a row of its own: at 4 px past the last stat it started 2 px BELOW the panel and printed into the stats strip.
+	var row_h = (panel_size.y - 20) / (stats.size() + 1)
 	for i in range(stats.size()):
 		var s = stats[i]
 		var y = 18 + i * row_h
@@ -499,14 +548,14 @@ func _build_session_stats_panel(panel_size: Vector2, pos: Vector2) -> void:
 		var lbl = Label.new()
 		lbl.text = s["label"]
 		lbl.position = Vector2(12, y)
-		lbl.add_theme_font_size_override("font_size", 11)
+		lbl.add_theme_font_size_override("font_size", _fit_px(lbl.text, 11, Vector2(panel_size.x * 0.55 - 12 - 4, row_h)))
 		lbl.add_theme_color_override("font_color", LABEL_COLOR)
 		panel.add_child(lbl)
 
 		var val = Label.new()
 		val.text = s["default"]
 		val.position = Vector2(panel_size.x * 0.55, y)
-		val.add_theme_font_size_override("font_size", 11)
+		val.add_theme_font_size_override("font_size", _fit_px(VALUE_SAMPLE, 11, Vector2(panel_size.x * 0.45 - 8, row_h)))
 		val.add_theme_color_override("font_color", TEXT_COLOR)
 		panel.add_child(val)
 
@@ -515,8 +564,8 @@ func _build_session_stats_panel(panel_size: Vector2, pos: Vector2) -> void:
 	var last_y = 18 + stats.size() * row_h
 	_permadeath_label = Label.new()
 	_permadeath_label.text = "PERMADEATH: OFF"
-	_permadeath_label.position = Vector2(12, last_y + 4)
-	_permadeath_label.add_theme_font_size_override("font_size", 12)
+	_permadeath_label.position = Vector2(12, last_y)
+	_permadeath_label.add_theme_font_size_override("font_size", _fit_px(permadeath_label_text(true), 12, Vector2(panel_size.x - 24, row_h)))
 	_permadeath_label.add_theme_color_override("font_color", Color(0.5, 0.5, 0.6))
 	panel.add_child(_permadeath_label)
 
@@ -536,7 +585,7 @@ func _build_projections_panel(panel_size: Vector2, pos: Vector2) -> void:
 	var title = Label.new()
 	title.text = "PROJECTIONS"
 	title.position = Vector2(8, 2)
-	title.add_theme_font_size_override("font_size", 10)
+	title.add_theme_font_size_override("font_size", _fit_px(title.text, 10, Vector2(panel_size.x - 16, TITLE_BAND_H)))
 	title.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(title)
 
@@ -557,14 +606,14 @@ func _build_projections_panel(panel_size: Vector2, pos: Vector2) -> void:
 		var lbl = Label.new()
 		lbl.text = p["label"]
 		lbl.position = Vector2(12, y)
-		lbl.add_theme_font_size_override("font_size", 11)
+		lbl.add_theme_font_size_override("font_size", _fit_px(lbl.text, 11, Vector2(panel_size.x * 0.55 - 12 - 4, row_h)))
 		lbl.add_theme_color_override("font_color", LABEL_COLOR)
 		panel.add_child(lbl)
 
 		var val = Label.new()
 		val.text = p["default"]
 		val.position = Vector2(panel_size.x * 0.55, y)
-		val.add_theme_font_size_override("font_size", 11)
+		val.add_theme_font_size_override("font_size", _fit_px(VALUE_SAMPLE, 11, Vector2(panel_size.x * 0.45 - 8, row_h)))
 		val.add_theme_color_override("font_color", COLOR_GOOD)
 		panel.add_child(val)
 
@@ -597,7 +646,7 @@ func _build_footer(vp_size: Vector2) -> void:
 		lbl.text = btn_data[i]["text"]
 		lbl.position = Vector2(bx, 6)
 		lbl.size = Vector2(btn_w - 4, 16)
-		lbl.add_theme_font_size_override("font_size", 10)
+		lbl.add_theme_font_size_override("font_size", _fit_px(lbl.text, 10, Vector2(btn_w - 4, footer.size.y - 6)))
 		lbl.add_theme_color_override("font_color", TEXT_COLOR)
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		footer.add_child(lbl)
@@ -618,7 +667,7 @@ func _build_battle_log_panel(panel_size: Vector2, pos: Vector2) -> void:
 	var title = Label.new()
 	title.text = "BATTLE LOG"
 	title.position = Vector2(8, 2)
-	title.add_theme_font_size_override("font_size", 10)
+	title.add_theme_font_size_override("font_size", _fit_px(title.text, 10, Vector2(panel_size.x - 16, TITLE_BAND_H)))
 	title.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(title)
 
@@ -649,7 +698,7 @@ func _refresh_battle_log() -> void:
 	for entry in _battle_log_entries:
 		var lbl = Label.new()
 		lbl.text = "%s  %d turns  +%d EXP" % ["WIN" if entry["victory"] else "LOSS", entry["turns"], entry["exp"]]
-		lbl.add_theme_font_size_override("font_size", 11)
+		lbl.add_theme_font_size_override("font_size", _fit_px(lbl.text, 11, _battle_log_scroll.size if _battle_log_scroll else Vector2(1e6, 1e6)))
 		lbl.add_theme_color_override("font_color", Color(0.4, 0.9, 0.4) if entry["victory"] else Color(0.9, 0.3, 0.3))
 		_battle_log_container.add_child(lbl)
 

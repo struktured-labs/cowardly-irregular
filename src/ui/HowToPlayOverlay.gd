@@ -37,9 +37,9 @@ const HELP_SCROLL_STEP_PX: float = 48.0
 const TITLE_PX: int = 24
 const BODY_PX: int = 13
 const BODY_BOLD_PX: int = 14
-## The shipped content top, kept as a floor so 100% renders exactly as before.
-const BASE_CONTENT_Y: float = 75.0
-## 6.0 is the gap the authored 75 ENCODES, recovered by measurement: the title measures 34px at
+## The shipped content top, a floor so 100% never moves: was 75 (old face, 34px title); the dial-9 pixel face draws 36, so 35 + 36 + 6 == 77.
+const BASE_CONTENT_Y: float = 77.0
+## 6.0 is the gap the authored 75 ENCODED, recovered by measurement: the old title measured 34px at
 ## 100%, so 35 + 34 + 6 == 75. A 9 here put the derived value at 78 and moved every shipped F1
 ## screenshot down 3px -- caught by the arm that pins the 100% layout, not by reading the diff.
 const TITLE_TO_CONTENT_GAP: float = 6.0
@@ -65,9 +65,12 @@ static func _bound_rows() -> String:
 		"%s / Escape" % _keys(OverworldMenu.FIELD_MENU_ACTION, OS.get_keycode_string(OverworldMenu.TOGGLE_KEY))] \
 		+ "%-17s %-17s —                [color=lime]Run — hold to move 1.7x faster[/color]\n" % [
 			_face_cell("dash", "West"), _keys("dash", "Shift")] \
+		+ "%-17s %-17s —                Zoom in on an ability (in an ability menu)\n" % [
+			_face_cell(String(AbilityZoom.ACTION), "West"), _keys(String(AbilityZoom.ACTION), "A")] \
 		+ "L Shoulder        %-17s —                Defer (in battle)\n" % _keys("battle_defer", "Q") \
 		+ "L Shoulder        %-17s —                Party Chat (in the field)\n" % _keys("party_chat", "L") \
-		+ "R Shoulder        %-17s —                Advance (queue action)" % _keys("battle_advance", "W")
+		+ "R Shoulder        %-17s —                Advance (queue action)\n" % _keys("battle_advance", "W") \
+		+ "R Shoulder        %-17s —                Ask your companion (in the field, once one joins)" % _keys(CompanionAskMenu.ACTION, "C")
 
 
 ## The reference body. Static so a test can pin the VALUE without building a scene tree,
@@ -230,7 +233,7 @@ static func _face_cell_for_index(button_index: int, fallback_face: String) -> St
 static func _close_glyph() -> String:
 	if InputProfileManager:
 		return InputProfileManager.hint_for_action("ui_cancel")
-	return "X"
+	return KeyLabel.first_key("ui_cancel", "Back")
 
 
 func _gui_input(event: InputEvent) -> void:

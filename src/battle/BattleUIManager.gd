@@ -4,12 +4,39 @@ class_name BattleUIManager
 ## BattleUIManager - Handles battle UI status display (party/enemy status boxes, action buttons, log)
 ## Extracted from BattleScene to reduce god class complexity
 
+## True when the job IS the name (W1 calls the party by class title), so a label says it once; every surface asks this.
+static func job_is_name(member_name: String, job_name: String) -> bool:
+	return member_name.strip_edges().to_lower() == job_name.strip_edges().to_lower()
+
+
+## "Name (Job Lv.N)", with the job said once when it IS the name: "Fighter (Lv.14)".
+static func name_with_job(member_name: String, job_name: String, level_text: String = "") -> String:
+	var inner: String = level_text.strip_edges() if job_is_name(member_name, job_name) else job_name + level_text
+	return member_name if inner == "" else "%s (%s)" % [member_name, inner]
+
+## struktured 2026-11-29: mid-battle summons leave this panel when they die so
+## Cheese It! recasts cannot stack defeated rows over the battle log. Living
+## enemies always show; original encounter KOs may keep a DEFEATED row.
+static func lists_enemy_in_status_panel(enemy: Combatant) -> bool:
+	if enemy == null or not is_instance_valid(enemy):
+		return false
+	if enemy.is_alive:
+		return true
+	return not DamageRules.is_mid_battle_summon(enemy)
+
+
 const CharacterPortraitClass = preload("res://src/ui/CharacterPortrait.gd")
 
 var _scene  # Reference to parent BattleScene (untyped to avoid circular dependency)
 
 ## Dynamic party status UI elements
 var _party_status_boxes: Array = []
+## What the PARTY panel gives up, in order, while it overruns its floor: the StatMods row, AP's own row, then the title and gaps.
+const PARTY_COMPACT_TIERS := ["StatMods", "ap_inline", "tight"]
+## Letters of a member's name that always show beside an inlined AP.
+const PARTY_NAME_MIN_CHARS := 6
+## How many PARTY_COMPACT_TIERS this battle has applied; it only climbs, so the panel never flickers between layouts.
+var party_compact_tier: int = 0
 
 ## Dynamic enemy status UI elements
 var _enemy_status_boxes: Array = []
@@ -270,6 +297,8 @@ func _create_character_status_box(idx: int, member: Combatant) -> VBoxContainer:
 	## actually fits the slot instead of relying on overflow.
 	var hp_bar_h: int = 22 if party_size <= 4 else 16
 	var mp_bar_h: int = 18 if party_size <= 4 else 12
+	hp_bar_h = bar_height_for_text(hp_bar_h, 15)
+	mp_bar_h = bar_height_for_text(mp_bar_h, 13)
 	var box = VBoxContainer.new()
 	box.name = "Character%d" % (idx + 1)
 
@@ -298,7 +327,7 @@ func _create_character_status_box(idx: int, member: Combatant) -> VBoxContainer:
 	if auto_indicator == "" and "player_trust" in member and member.player_trust:
 		auto_indicator = " [T]"
 		tag_color = Color(0.4, 0.85, 1.0)
-	name_label.text = "%s (%s)%s" % [member.combatant_name, job_name, auto_indicator]
+	name_label.text = name_with_job(member.combatant_name, job_name) + auto_indicator
 	name_label.add_theme_font_size_override("font_size", TextScale.scaled(15))
 	if auto_indicator != "":
 		name_label.add_theme_color_override("font_color", tag_color)
@@ -341,22 +370,46 @@ func _create_character_status_box(idx: int, member: Combatant) -> VBoxContainer:
 	var mp_label = Label.new()
 	mp_label.name = "MPLabel"
 	mp_label.text = "MP: %d/%d" % [member.current_mp, member.max_mp]
-	mp_label.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	mp_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_outline_bar_label(mp_label)
 	mp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	mp_bar.add_child(mp_label)
 
-	# AP/Status label
+	# AP/Status row: the value span is its own label so a full-bank pulse (and the
+	# climb-toward-gold outline) cannot also animate the gray cost / queue suffix.
+	var ap_row = HBoxContainer.new()
+	ap_row.name = "AP"
+	ap_row.add_theme_constant_override("separation", 0)
 	var ap_label = RichTextLabel.new()
-	ap_label.name = "AP"
+	ap_label.name = "Value"
 	ap_label.bbcode_enabled = true
 	ap_label.fit_content = true
+	ap_label.scroll_active = false
+	ap_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	ap_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	ap_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ap_label.custom_minimum_size = Vector2(0, 20)
 	ap_label.add_theme_font_size_override("normal_font_size", TextScale.scaled(15))
 	ap_label.add_theme_font_size_override("bold_font_size", TextScale.scaled(15))
 	ap_label.text = "AP: 0"
-	box.add_child(ap_label)
+	ap_row.add_child(ap_label)
+	var ap_suffix = RichTextLabel.new()
+	ap_suffix.name = "Suffix"
+	ap_suffix.bbcode_enabled = true
+	## One clipped line: a status list that wrapped grew every row at once (Guardian Wall, 2026-11-30), and beside the name it wrapped a letter per line.
+	ap_suffix.fit_content = false
+	ap_suffix.autowrap_mode = TextServer.AUTOWRAP_OFF
+	ap_suffix.clip_contents = true
+	ap_suffix.scroll_active = false
+	ap_suffix.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ap_suffix.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ap_suffix.add_theme_font_size_override("normal_font_size", TextScale.scaled(15))
+	ap_suffix.add_theme_font_size_override("bold_font_size", TextScale.scaled(15))
+	ap_suffix.custom_minimum_size = Vector2(0, party_suffix_line_height(ap_suffix))
+	ap_suffix.text = ""
+	ap_row.add_child(ap_suffix)
+	box.add_child(ap_row)
 
 	# Equipment/Buff stat modifiers line
 	var stat_label = RichTextLabel.new()
@@ -364,15 +417,123 @@ func _create_character_status_box(idx: int, member: Combatant) -> VBoxContainer:
 	stat_label.bbcode_enabled = true
 	stat_label.fit_content = true
 	stat_label.custom_minimum_size = Vector2(0, 16)
-	stat_label.add_theme_font_size_override("normal_font_size", TextScale.scaled(12))
+	stat_label.add_theme_font_size_override("normal_font_size", TextScale.scaled(14))
 	stat_label.text = ""
 	box.add_child(stat_label)
 	_update_stat_mods_label(stat_label, member)
+	_apply_party_compaction(box)
 
 	return box
 
 
+func _apply_party_compaction(box: Node) -> void:
+	var tier: int = mini(party_compact_tier, PARTY_COMPACT_TIERS.size())
+	if tier >= 1:
+		var mods := box.get_node_or_null("StatMods") as CanvasItem
+		if mods:
+			mods.visible = false
+	if tier >= 2:
+		_inline_party_ap(box)
+	if tier >= 3:
+		_tighten_party_list(box)
+
+
+## Tier 2 (cowir-main 26471): AP rides on the name row, and the name gives way with an ellipsis; the face never shrinks.
+func _inline_party_ap(box: Node) -> void:
+	var header := box.get_node_or_null("Header") as HBoxContainer
+	var ap := box.get_node_or_null("AP") as Control
+	if header == null or ap == null:
+		return
+	ap.reparent(header, false)
+	ap.size_flags_horizontal = Control.SIZE_SHRINK_END
+	ap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var value := party_ap_label(box)
+	if value is RichTextLabel:
+		value.autowrap_mode = TextServer.AUTOWRAP_OFF
+		value.size_flags_horizontal = Control.SIZE_SHRINK_END
+		value.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var name_label := header.get_node_or_null("Name") as Label
+	if name_label:
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_label.clip_text = true
+		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		name_label.text = compact_party_name(name_label.text)
+		## cowir-main 26507: the row widens before the name is cut below PARTY_NAME_MIN_CHARS letters.
+		var keep: String = name_label.text.left(PARTY_NAME_MIN_CHARS)
+		var px: int = name_label.get_theme_font_size("font_size")
+		name_label.custom_minimum_size.x = ceilf(name_label.get_theme_font("font").get_string_size(keep, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x) + 2.0
+
+
+## The name as it rides beside AP: the job and level in brackets go first, so "Hero" stays whole before any letter is cut.
+static func compact_party_name(full: String) -> String:
+	var at := full.find(" (")
+	if at <= 0:
+		return full
+	var close := full.find(")", at)
+	return full.substr(0, at) + (full.substr(close + 1) if close > at else "")
+
+
+## Tier 3: the PARTY title word goes and the boxes and their rows close up; every member's own rows stay.
+func _tighten_party_list(box: Node) -> void:
+	if box is VBoxContainer:
+		(box as VBoxContainer).add_theme_constant_override("separation", 2)
+	var list := box.get_parent() as VBoxContainer
+	if list == null:
+		return
+	list.add_theme_constant_override("separation", 0)
+	var title := list.get_node_or_null("HeaderRow/Label") as CanvasItem
+	if title:
+		title.visible = false
+
+
+## The AP *value* label (the "AP: +N" span) wherever the compaction tier has seated the row:
+## its own row, or the name row. The row itself may be an HBox with a Value child.
+static func party_ap_label(box: Node) -> Node:
+	if box == null:
+		return null
+	var ap := box.get_node_or_null("AP")
+	if ap == null:
+		ap = box.get_node_or_null("Header/AP")
+	if ap == null:
+		return null
+	var value := ap.get_node_or_null("Value")
+	return value if value else ap
+
+
+## One line of the suffix's own font at its Text Size, never below the ruled 20 px.
+static func party_suffix_line_height(label: RichTextLabel) -> float:
+	var px: int = label.get_theme_font_size("normal_font_size")
+	return maxf(20.0, ceilf(label.get_theme_font("normal_font").get_height(px)))
+
+
+## The cost / queue / status suffix that rides beside the value, or null on a legacy single label.
+static func party_ap_suffix_label(box: Node) -> Node:
+	if box == null:
+		return null
+	var ap := box.get_node_or_null("AP")
+	if ap == null:
+		ap = box.get_node_or_null("Header/AP")
+	return ap.get_node_or_null("Suffix") if ap else null
+
+
+## One compaction step when the panel's bottom passes `limit_y`; true when a row was dropped (the caller re-measures next frame).
+func compact_party_panel_step(panel_bottom: float, limit_y: float) -> bool:
+	if panel_bottom <= limit_y or party_compact_tier >= PARTY_COMPACT_TIERS.size():
+		return false
+	party_compact_tier += 1
+	for box in _party_status_boxes:
+		if is_instance_valid(box):
+			_apply_party_compaction(box)
+	return true
+
+
+## A party bar's ruled height grown with its number's Text Size, never below the ruled height (controller 26234: 200% cut the digits).
+static func bar_height_for_text(ruled: int, base_px: int) -> int:
+	return int(ceil(float(ruled) * maxf(1.0, float(TextScale.scaled(base_px)) / float(base_px))))
+
+
 ## BBCode color for an AP readout. +4 (full bank) is gold so a maxed bar is not more lime.
+## Lane meanings stay here: any ordinary positive is lime, zero white, debt red, cap gold.
 func _ap_bbcode(ap: int) -> String:
 	if ap >= BattleManager.FULL_BANK_AP:
 		return "#ffd94d"
@@ -381,6 +542,37 @@ func _ap_bbcode(ap: int) -> String:
 	if ap < 0:
 		return "red"
 	return "white"
+
+
+## Gold used at full bank (same hex as _ap_bbcode) and as the target of the +1..+3 climb.
+const PARTY_AP_GOLD := Color("ffd94d")
+## Godot's named "lime", which _ap_bbcode returns for ordinary positive AP.
+const PARTY_AP_LIME := Color(0.0, 1.0, 0.0)
+## Same frequency as the battlefield full-bank aura (AdvanceAura.FULL_BANK_PULSE_HZ).
+const PARTY_AP_PULSE_HZ := 3.6
+const _AP_PULSE_META := "ap_max_pulse"
+const _AP_FLASH_META := "ap_flash_tween"
+
+
+## Party-panel color for the "AP: +N" span. _ap_bbcode's lanes are unchanged: +1/+2/+3 stay
+## lime there, and +4 stays gold. This only paints the climb toward gold as current_ap rises.
+func party_ap_value_bbcode(ap: int) -> String:
+	if ap <= 0 or ap >= BattleManager.FULL_BANK_AP:
+		return _ap_bbcode(ap)
+	var t: float = float(ap) / float(BattleManager.FULL_BANK_AP)
+	return _color_to_bbcode(PARTY_AP_LIME.lerp(PARTY_AP_GOLD, t))
+
+
+static func _color_to_bbcode(c: Color) -> String:
+	return "#%02x%02x%02x" % [roundi(c.r * 255.0), roundi(c.g * 255.0), roundi(c.b * 255.0)]
+
+
+## True when this party AP value label currently has a live full-bank pulse tween.
+static func party_ap_pulse_active(ap_label: Node) -> bool:
+	if ap_label == null or not ap_label.has_meta(_AP_PULSE_META):
+		return false
+	var tween = ap_label.get_meta(_AP_PULSE_META)
+	return tween is Tween and tween.is_valid() and tween.is_running()
 
 
 func _update_member_status(idx: int, member: Combatant) -> void:
@@ -416,7 +608,9 @@ func _update_member_status(idx: int, member: Combatant) -> void:
 			auto_indicator = " [T]"
 			name_color = Color(0.4, 0.85, 1.0)
 
-		name_label.text = "%s (%s%s)%s" % [member.combatant_name, job_name, level_text, auto_indicator]
+		name_label.text = name_with_job(member.combatant_name, job_name, level_text) + auto_indicator
+		if party_compact_tier >= 2:
+			name_label.text = compact_party_name(name_label.text)
 		# Color the name based on autobattle state
 		if auto_indicator != "":
 			name_label.add_theme_color_override("font_color", name_color)
@@ -463,10 +657,10 @@ func _update_member_status(idx: int, member: Combatant) -> void:
 	if idx < _scene.party_sprite_nodes.size():
 		var sprite = _scene.party_sprite_nodes[idx]
 		if is_instance_valid(sprite):
-			if not member.is_alive:
-				sprite.modulate = Color(0.3, 0.3, 0.3, 0.7)  # Dark gray, semi-transparent
-			else:
-				sprite.modulate = _get_status_modulate(member.status_effects)
+			## The scene owns the rest colour (KO grey, the status tint, the inactive-party dim). This refresh
+			## used to write its own, from a shorter status table, and wiped the dim and four tints.
+			if _scene.has_method("rest_modulate"):
+				sprite.modulate = _scene.rest_modulate(sprite)
 
 	# Update MP
 	var mp_bar = box.get_node_or_null("MP")
@@ -485,11 +679,11 @@ func _update_member_status(idx: int, member: Combatant) -> void:
 			mp_bar.modulate = Color(1, 1, 1, 0.35) if not member.is_alive else Color(1, 1, 1, 1)
 
 	# Update AP and status - try both RichTextLabel and regular Label
-	var ap_label = box.get_node_or_null("AP")
+	var ap_label = party_ap_label(box)
 	if ap_label:
-		var ap_color = _ap_bbcode(member.current_ap)
-
 		var ap_value = member.current_ap
+		var ap_color = party_ap_value_bbcode(ap_value)
+		var suffix_label = party_ap_suffix_label(box)
 
 		# Check if this member is currently selecting and has queued actions in menu
 		var queued_count = 0
@@ -529,50 +723,30 @@ func _update_member_status(idx: int, member: Combatant) -> void:
 			else:
 				ap_label.text = "--"
 				ap_label.add_theme_color_override("font_color", Color(0.55, 0.55, 0.55))
+			if suffix_label is RichTextLabel:
+				suffix_label.text = ""
+			_sync_party_ap_fx(ap_label, ap_value, false)
 			return
+
+		var suffix_text := _party_ap_suffix_bbcode(member, ap_value, queued_count, queued_billable, committed_count, committed_billable, is_deferring)
 
 		if ap_label is RichTextLabel:
 			# Ensure BBCode is enabled
 			ap_label.bbcode_enabled = true
-
-			var status_text: String
-			if queued_count > 0:
-				# Currently selecting with queue: "AP: +1→-2 [3]"
-				## Full Bank: the fifth action is free, so the preview has to ASK what the turn costs
-				## rather than subtract the count. This panel had the same arithmetic as the menu and
-				## therefore told the same lie, for every party member rather than just the acting one.
-				var billed = BattleManager.billed_ap(ap_value, queued_count, queued_billable)
-				var new_ap = ap_value - billed
-				var new_color = "yellow" if new_ap >= 0 else "orange"
-				var bank_tag = (" [color=%s]★[/color]" % _ap_bbcode(BattleManager.FULL_BANK_AP)) if BattleManager.is_full_bank(ap_value, queued_count) else ""
-				status_text = "[color=%s]AP: %+d[/color][color=%s]→%+d[/color] [color=aqua][%d][/color]%s" % [ap_color, ap_value, new_color, new_ap, queued_count, bank_tag]
-			elif is_deferring:
-				# Deferring keeps +1 natural gain: "AP: +1 (+1)"
-				status_text = "[color=%s]AP: %+d[/color] [color=cyan](+1)[/color]" % [ap_color, ap_value]
-			elif committed_count > 0:
-				# Already committed actions: "AP: +1 (-4)"
-				status_text = "[color=%s]AP: %+d[/color] [color=gray](-%d)[/color]" % [ap_color, ap_value, BattleManager.billed_ap(ap_value, committed_count, committed_billable)]
+			var value_text: String = "[color=%s]AP: %+d[/color]" % [ap_color, ap_value]
+			if suffix_label is RichTextLabel:
+				ap_label.text = value_text
+				suffix_label.bbcode_enabled = true
+				suffix_label.text = suffix_text
 			else:
-				status_text = "[color=%s]AP: %+d[/color]" % [ap_color, ap_value]
-
-			# Add status effects
-			if member.status_effects.size() > 0:
-				status_text += " ["
-				for si in range(member.status_effects.size()):
-					if si > 0:
-						status_text += ", "
-					status_text += _status_label(member, member.status_effects[si])
-				status_text += "]"
-
-			# Set BBCode text directly
-			ap_label.text = status_text
+				# Legacy single label: keep the combined line.
+				ap_label.text = value_text + suffix_text
 		else:
 			# Fallback for regular Label
 			if queued_count > 0:
 				## Third copy of the same subtraction, in the plain-Label fallback. My test caught it
 				## only because it asserted the ABSENCE of the pattern rather than the presence of
 				## the fix — I had already "fixed" this branch by rewriting the line below it.
-				var new_ap = ap_value - BattleManager.billed_ap(ap_value, queued_count, queued_billable)
 				ap_label.text = "AP: %+d→%+d [%d]" % [ap_value, ap_value - BattleManager.billed_ap(ap_value, queued_count, queued_billable), queued_count]
 			elif is_deferring:
 				ap_label.text = "AP: %+d (+1)" % ap_value
@@ -580,6 +754,8 @@ func _update_member_status(idx: int, member: Combatant) -> void:
 				ap_label.text = "AP: %+d (-%d)" % [ap_value, BattleManager.billed_ap(ap_value, committed_count, committed_billable)]
 			else:
 				ap_label.text = "AP: %+d" % ap_value
+
+		_sync_party_ap_fx(ap_label, ap_value, true)
 
 	# Update equipment/buff stat modifiers
 	var stat_label = box.get_node_or_null("StatMods")
@@ -657,26 +833,6 @@ func _enemy_stat_mods_hint(enemy: Combatant) -> String:
 	return (" · " + " ".join(parts)) if parts.size() > 0 else ""
 
 
-func _get_status_modulate(status_effects: Array) -> Color:
-	"""Return sprite modulate color for the highest-priority active status effect.
-	Returns Color.WHITE when no relevant statuses are present."""
-	for effect in status_effects:
-		match effect:
-			"poison":
-				return Color(0.7, 1.0, 0.7)   # Green tint
-			"burning":
-				return Color(1.0, 0.6, 0.4)   # Orange-red
-			"curse":
-				return Color(0.7, 0.4, 0.8)   # Purple
-			"stun":
-				return Color(1.0, 1.0, 0.5)   # Yellow
-			"sleep":
-				return Color(0.8, 0.8, 1.0)   # Pale blue
-			"blind":
-				return Color(0.6, 0.6, 0.7)   # Dark blue-gray
-	return Color.WHITE
-
-
 ## Status name plus its remaining turns ("Poison 3"). Permanent (-1) or absent
 ## durations show just the name. Turn count dimmed so the yellow name stays lead.
 func _status_label(combatant, status: String) -> String:
@@ -688,49 +844,148 @@ func _status_label(combatant, status: String) -> String:
 	return out
 
 
+func _panel_enemies() -> Array:
+	var out: Array = []
+	if _scene == null:
+		return out
+	for e in _scene.test_enemies:
+		if lists_enemy_in_status_panel(e):
+			out.append(e)
+	return out
+
+
 func update_enemy_status() -> void:
-	"""Update enemy status display for all enemies"""
+	"""Update enemy status display for all visible enemies"""
 	if _scene.test_enemies.size() == 0:
 		return
 
-	# Create status boxes if needed
+	# Create status boxes if needed (rebuilds when dead summons leave)
 	_ensure_enemy_status_boxes()
 
-	# Update each enemy's status
-	for i in range(_scene.test_enemies.size()):
+	var roster: Array = _panel_enemies()
+	for i in range(roster.size()):
 		if i >= _enemy_status_boxes.size():
 			break
-		_update_enemy_member_status(i, _scene.test_enemies[i])
+		_update_enemy_member_status(i, roster[i])
+	_fit_enemy_scroll()
+	_follow_acting_enemy()
 
 
 func _ensure_enemy_status_boxes() -> void:
-	"""Ensure we have status boxes for all enemies"""
-	var container = _scene.get_node_or_null("UI/EnemyStatusPanel/VBoxContainer")
+	"""Ensure we have status boxes for enemies that belong on the panel."""
+	var container := _enemy_list()
 	if not container:
 		return
 
-	# Skip if already created for this enemy count
-	if _enemy_status_boxes.size() == _scene.test_enemies.size():
-		var all_valid = true
-		for box in _enemy_status_boxes:
-			if not is_instance_valid(box):
-				all_valid = false
+	var roster: Array = _panel_enemies()
+	var same := _enemy_status_boxes.size() == roster.size()
+	if same:
+		for i in roster.size():
+			var box = _enemy_status_boxes[i]
+			if not is_instance_valid(box) or (box.get_meta("panel_enemy") if box.has_meta("panel_enemy") else null) != roster[i]:
+				same = false
 				break
-		if all_valid:
+		if same:
 			return
 
 	# Clear existing dynamic boxes
 	for box in _enemy_status_boxes:
 		if is_instance_valid(box):
+			## Out of the list now: a queued box still counts toward the list's height until it is freed.
+			if box.get_parent():
+				box.get_parent().remove_child(box)
 			box.queue_free()
 	_enemy_status_boxes.clear()
 
-	# Create status boxes for each enemy
-	for i in range(_scene.test_enemies.size()):
-		var enemy = _scene.test_enemies[i]
+	# Create status boxes for the visible roster only
+	for i in range(roster.size()):
+		var enemy = roster[i]
 		var box = _create_enemy_status_box(i, enemy)
+		box.set_meta("panel_enemy", enemy)
 		container.add_child(box)
 		_enemy_status_boxes.append(box)
+
+
+## The enemy boxes live in a list that scrolls once it reaches the turn-order card, keeping room for one log line (struktured: text grows, wraps or scrolls, never shrinks).
+func _enemy_list() -> VBoxContainer:
+	var column: Node = _scene.get_node_or_null("UI/EnemyStatusPanel/VBoxContainer")
+	if column == null:
+		return null
+	var scroll := column.get_node_or_null("EnemyScroll") as ScrollContainer
+	if scroll == null:
+		scroll = ScrollContainer.new()
+		scroll.name = "EnemyScroll"
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		scroll.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		column.add_child(scroll)
+		var list := VBoxContainer.new()
+		list.name = "EnemyList"
+		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(list)
+		list.minimum_size_changed.connect(_fit_enemy_scroll)
+	return scroll.get_node("EnemyList") as VBoxContainer
+
+
+func _enemy_scroll() -> ScrollContainer:
+	return _scene.get_node_or_null("UI/EnemyStatusPanel/VBoxContainer/EnemyScroll") as ScrollContainer
+
+
+## Tallest the list may stand: down to the turn-order card's resting top, less the gaps and one line of battle log.
+func enemy_list_cap() -> float:
+	var scroll := _enemy_scroll()
+	var panel := _scene.get_node_or_null("UI/EnemyStatusPanel") as Control
+	if scroll == null or panel == null:
+		return INF
+	var chrome: float = panel.get_combined_minimum_size().y - scroll.custom_minimum_size.y
+	var log_need: float = 0.0
+	var log_panel := _scene.get_node_or_null("UI/BattleLogPanel") as Control
+	if log_panel != null and _scene.has_method("_log_panel_chrome"):
+		log_need = _scene._log_panel_chrome(log_panel) + _scene.LOG_PANEL_MIN_TEXT_HEIGHT + _scene.LOG_PANEL_GAP
+	var card_top: float = _scene.get_viewport_rect().size.y - CTB_REST_TOP
+	var first_box: float = 0.0
+	if not _enemy_status_boxes.is_empty() and is_instance_valid(_enemy_status_boxes[0]):
+		first_box = _enemy_status_boxes[0].get_combined_minimum_size().y
+	return maxf(first_box, card_top - _scene.LOG_PANEL_GAP - log_need - panel.offset_top - chrome)
+
+
+func _fit_enemy_scroll() -> void:
+	var scroll := _enemy_scroll()
+	if scroll == null:
+		return
+	var list := scroll.get_node_or_null("EnemyList") as Control
+	if list == null:
+		return
+	var want: float = minf(list.get_combined_minimum_size().y, enemy_list_cap())
+	if not is_equal_approx(scroll.custom_minimum_size.y, want):
+		scroll.custom_minimum_size.y = want
+
+
+## A scrolled list keeps the enemy whose turn it is in view.
+func _follow_acting_enemy() -> void:
+	var scroll := _enemy_scroll()
+	var acting = BattleManager.current_combatant if BattleManager else null
+	if scroll == null or acting == null:
+		return
+	## Boxes are indexed by the visible roster, not raw test_enemies (dead Cheese It!
+	## minions leave the panel). A deferred follow must re-check the box: four mid-ability
+	## summons rebuild the list and queue_free the previous boxes, and ensure_control_visible
+	## on a queued box SIGSEGVs in dynamic_cast (test_an_open_boss_line_never_holds_an_autobattle_fight).
+	var roster: Array = _panel_enemies()
+	var i: int = roster.find(acting)
+	if i >= 0 and i < _enemy_status_boxes.size() and is_instance_valid(_enemy_status_boxes[i]):
+		# Untyped args: this manager is a RefCounted, and a typed Control argument
+		# on call_deferred fails with "Cannot convert argument 2 from Object to Object".
+		_ensure_enemy_box_visible.call_deferred(scroll, _enemy_status_boxes[i])
+
+
+func _ensure_enemy_box_visible(scroll, box) -> void:
+	if not is_instance_valid(scroll) or not is_instance_valid(box):
+		return
+	if not (scroll is ScrollContainer) or not (box is Control):
+		return
+	if scroll.is_inside_tree() and box.is_inside_tree():
+		scroll.ensure_control_visible(box)
 
 
 func _create_enemy_status_box(idx: int, enemy: Combatant) -> VBoxContainer:
@@ -765,8 +1020,8 @@ func _create_enemy_status_box(idx: int, enemy: Combatant) -> VBoxContainer:
 	hp_label.text = "[color=gray]HP: ???[/color]"
 	box.add_child(hp_label)
 
-	# Add separator after each enemy except last
-	if idx < _scene.test_enemies.size() - 1:
+	# Add separator after each enemy except last (caller passes the visible-roster index)
+	if idx < _panel_enemies().size() - 1:
 		var sep = HSeparator.new()
 		sep.custom_minimum_size = Vector2(0, 4)
 		box.add_child(sep)
@@ -925,16 +1180,10 @@ func update_action_buttons() -> void:
 		_scene.btn_bide.disabled = true
 
 
-## Scale to the player's setting, then shrink only if THIS line still does not fit — the same
-## shrink-to-fit shape _place_victory_banner uses, so a short line ("Round 1") keeps the chosen size
-## and only a long one gives any back.
-##
-## Reads the CAPTURED base from meta, never the current override: get_theme_font_size() returns the
-## override once set, so starting from it would shrink cumulatively and never recover when the line
-## gets shorter again. Measured on the shared helper: re-reading takes 16px to 512 in five calls.
-##
-## A font query is correct here rather than a node read: the Label is single-line, so the default
-## break flags are the ones it draws with, and its rect is the thing being fitted TO.
+## Scale to the player's setting and never give it back: a line wider than the strip WIDENS the strip into the room
+## the side panels leave, and only a line wider than that room wraps. The pixel face draws whole steps, so a shrink
+## to fit fell back to the 100% step at 200% and the setting did nothing (adhoc r6: 100%=22 200%=22); main 25819.
+## Reads the CAPTURED base, never the current override (re-reading compounds: 16px reached 512 in five calls).
 func _fit_turn_info() -> void:
 	if _scene == null or not is_instance_valid(_scene):
 		return
@@ -944,31 +1193,42 @@ func _fit_turn_info() -> void:
 	var font := label.get_theme_font(&"font")
 	if font == null:
 		return
-	## ⛔ A PRE-LAYOUT RECT IS NOT A MEASUREMENT. TurnInfoPanel is a PanelContainer that sizes its
-	## child during its own sort step, so on the FIRST call — at scene build, before any layout pass
-	## — label.size.x is the Label's own TEXT minimum (~85px for "Round 1"), not the strip's 400. The
-	## fit shrank against that and hit the `px > 8` floor, and nothing re-fits until the next turn, so
-	## every battle opened with an 8px strip at EVERY Text Size. The panel's width comes from its
-	## anchors at _ready, so it is credible immediately; the inset is derived from its own stylebox
-	## rather than assumed to be zero.
-	var avail: float = label.size.x
-	var strip := label.get_parent() as Control
-	if strip != null:
-		var sb := strip.get_theme_stylebox(&"panel")
-		var inset: float = (sb.get_margin(SIDE_LEFT) + sb.get_margin(SIDE_RIGHT)) if sb != null else 0.0
-		avail = maxf(avail, strip.size.x - inset)
-	if avail <= 0.0:
-		return  ## genuinely sizeless; the next turn update fits it, and turn info updates every turn
-	## ⛔ THE KEY MUST BE THE ONE THE CAPTURE WRITES. This read `text_scale_base_font_size`, which
-	## nothing writes — _scale_themed_font captures `base_font_px` — so the default fired and the
-	## "base" WAS the shrunken override: one long name shrank the strip and no later turn recovered it.
-	## Exactly what the note above forbids, in the line below it.
-	var base: int = int(label.get_meta(&"base_font_px",
-		label.get_theme_font_size(&"font_size")))
+	var base: int = int(label.get_meta(&"base_font_px", label.get_theme_font_size(&"font_size")))
 	var px: int = TextScale.scaled(base)
-	while px > 8 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, -1, px).x > avail:
-		px -= 1
 	label.add_theme_font_size_override(&"font_size", px)
+	var strip := label.get_parent() as Control
+	if strip == null:
+		return
+	if not strip.has_meta(&"base_strip"):
+		strip.set_meta(&"base_strip", Vector2(strip.offset_right - strip.offset_left, strip.offset_bottom - strip.offset_top))
+	var base_strip: Vector2 = strip.get_meta(&"base_strip")
+	var sb := strip.get_theme_stylebox(&"panel")
+	var inset: float = (sb.get_margin(SIDE_LEFT) + sb.get_margin(SIDE_RIGHT)) if sb != null else 0.0
+	var room: float = turn_strip_room()
+	var need: float = font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, -1, px).x + inset
+	var cap: float = room if room > 0.0 else base_strip.x
+	var w: float = clampf(need, minf(base_strip.x, cap), cap)
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF if need <= w + 0.5 else TextServer.AUTOWRAP_WORD_SMART
+	label.update_minimum_size()
+	strip.offset_left = -w * 0.5
+	strip.offset_right = w * 0.5
+	strip.offset_bottom = strip.offset_top + base_strip.y
+	strip.notification(Container.NOTIFICATION_SORT_CHILDREN)  ## the line breaks at the new width now, not on the next frame
+	strip.offset_bottom = strip.offset_top + base_strip.y
+
+
+## The widest centred strip that stays clear of the enemy column and the party panel (8 px each side).
+func turn_strip_room() -> float:
+	var vp_w: float = _scene.get_viewport_rect().size.x
+	var half: float = vp_w * 0.5
+	var left := _scene.get_node_or_null("UI/EnemyStatusPanel") as Control
+	var right := _scene.get_node_or_null("UI/PartyStatusPanel") as Control
+	var room_half: float = half
+	if left != null:
+		room_half = minf(room_half, half - left.get_global_rect().end.x - 8.0)
+	if right != null:
+		room_half = minf(room_half, right.get_global_rect().position.x - half - 8.0)
+	return maxf(0.0, room_half * 2.0)
 
 
 func update_turn_info() -> void:
@@ -996,9 +1256,7 @@ func update_turn_info() -> void:
 	else:
 		_scene.turn_info.text = "Round %d" % BattleManager.current_round
 
-	## The strip is a single-line Label with no autowrap in a 400px panel, so a long line overflows
-	## SIDEWAYS rather than wrapping. "Round 99 - SELECT: Glacius, the Frozen Sovereign (AP: +4)" is
-	## 57 chars and does not fit at the larger presets.
+	## A 57-char line ("Round 99 - SELECT: Glacius, the Frozen Sovereign (AP: +4)") outgrows the 400px strip; the fit widens it, then wraps.
 	_fit_turn_info()
 
 	# Update turn order strip
@@ -1011,6 +1269,8 @@ var _ctb_timeline: VBoxContainer = null
 ## One right edge for the whole left column (Enemies, Log, Turn Order). struktured 2026-10-05: "a bit too wide ... some are different widths than others".
 ## BattleScene.tscn's EnemyStatusPanel and BattleLogPanel use the same 205.
 const LEFT_COLUMN_RIGHT := 205.0
+## The turn-order card rests this far above the bottom edge; the enemy list cap and the log budget both read it.
+const CTB_REST_TOP := 230.0
 var _ctb_panel: PanelContainer = null
 
 func _update_turn_order_strip() -> void:
@@ -1047,7 +1307,7 @@ func _update_turn_order_strip() -> void:
 		# Header
 		var header = Label.new()
 		header.text = "TURN ORDER"
-		header.add_theme_font_size_override("font_size", TextScale.scaled(9))
+		header.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		header.add_theme_color_override("font_color", Color(0.6, 0.55, 0.8))
 		header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		header.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1161,7 +1421,7 @@ func _create_ctb_entry(combatant: Combatant, is_current: bool, is_player: bool, 
 	else:
 		indicator.text = "·"
 		indicator.add_theme_color_override("font_color", Color(0.4, 0.4, 0.4))
-	indicator.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	indicator.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	indicator.custom_minimum_size = Vector2(10, 0)
 	indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(indicator)
@@ -1208,7 +1468,7 @@ func _create_ctb_entry(combatant: Combatant, is_current: bool, is_player: bool, 
 	var spd_label = Label.new()
 	spd_label.name = "SpeedLabel"
 	spd_label.text = "%d" % combatant.get_buffed_stat("speed", combatant.speed)
-	spd_label.add_theme_font_size_override("font_size", TextScale.scaled(9))
+	spd_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	spd_label.add_theme_color_override("font_color", Color(0.5, 0.5, 0.6))
 	spd_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(spd_label)
@@ -1307,21 +1567,149 @@ func _ctb_hp_bar(combatant: Combatant, is_player: bool) -> Control:
 	return bg
 
 
+func _party_ap_suffix_bbcode(member: Combatant, ap_value: int, queued_count: int, queued_billable: int, committed_count: int, committed_billable: int, is_deferring: bool) -> String:
+	var suffix_text := ""
+	if queued_count > 0:
+		# Currently selecting with queue: "AP: +1→-2 [3]" — the arrow sits in the suffix so it does not pulse.
+		## Full Bank: the fifth action is free, so the preview has to ASK what the turn costs
+		## rather than subtract the count. This panel had the same arithmetic as the menu and
+		## therefore told the same lie, for every party member rather than just the acting one.
+		var billed = BattleManager.billed_ap(ap_value, queued_count, queued_billable)
+		var new_ap = ap_value - billed
+		var new_color = "yellow" if new_ap >= 0 else "orange"
+		var bank_tag = (" [color=%s]★[/color]" % _ap_bbcode(BattleManager.FULL_BANK_AP)) if BattleManager.is_full_bank(ap_value, queued_count) else ""
+		suffix_text = "[color=%s]→%+d[/color] [color=aqua][%d][/color]%s" % [new_color, new_ap, queued_count, bank_tag]
+	elif is_deferring:
+		# Deferring keeps +1 natural gain: "AP: +1 (+1)"
+		suffix_text = " [color=cyan](+1)[/color]"
+	elif committed_count > 0:
+		# Already committed actions: "AP: +1 (-4)"
+		suffix_text = " [color=gray](-%d)[/color]" % BattleManager.billed_ap(ap_value, committed_count, committed_billable)
+	if member.status_effects.size() > 0:
+		suffix_text += " ["
+		for si in range(member.status_effects.size()):
+			if si > 0:
+				suffix_text += ", "
+			suffix_text += _status_label(member, member.status_effects[si])
+		suffix_text += "]"
+	return suffix_text
+
+
+func _reduce_party_ap_flashes() -> bool:
+	return GameState != null and ("reduce_flashes" in GameState) and bool(GameState.reduce_flashes)
+
+
+## Integer outline width on the AP value, ramping toward the cap. 0 / debt stay unoutlined.
+func _party_ap_outline_size(ap: int) -> int:
+	if ap <= 0:
+		return 0
+	if ap >= BattleManager.FULL_BANK_AP:
+		return 2
+	return 1 if ap <= 2 else 2
+
+
+func _apply_party_ap_intensity(ap_label: Control, ap: int, alive: bool) -> void:
+	if not alive or ap <= 0:
+		ap_label.remove_theme_constant_override("outline_size")
+		ap_label.remove_theme_color_override("font_outline_color")
+		return
+	var t: float = minf(1.0, float(ap) / float(BattleManager.FULL_BANK_AP))
+	var outline: Color = PARTY_AP_LIME.lerp(PARTY_AP_GOLD, t)
+	outline.a = 0.30 + 0.55 * t
+	if ap >= BattleManager.FULL_BANK_AP:
+		outline = PARTY_AP_GOLD
+		outline.a = 0.90
+	ap_label.add_theme_constant_override("outline_size", _party_ap_outline_size(ap))
+	ap_label.add_theme_color_override("font_outline_color", outline)
+
+
+func _sync_party_ap_fx(ap_label: Node, ap: int, alive: bool) -> void:
+	if ap_label == null or not (ap_label is Control):
+		return
+	var label := ap_label as Control
+	_apply_party_ap_intensity(label, ap, alive)
+	var should_pulse: bool = alive and ap >= BattleManager.FULL_BANK_AP and not _reduce_party_ap_flashes()
+	if should_pulse:
+		if not party_ap_pulse_active(label) and not _party_ap_flash_active(label):
+			_start_party_ap_pulse(label)
+	else:
+		_stop_party_ap_pulse(label, true)
+
+
+func _party_ap_flash_active(ap_label: Node) -> bool:
+	if ap_label == null or not ap_label.has_meta(_AP_FLASH_META):
+		return false
+	var tween = ap_label.get_meta(_AP_FLASH_META)
+	return tween is Tween and tween.is_valid() and tween.is_running()
+
+
+func _start_party_ap_pulse(ap_label: Control) -> void:
+	_stop_party_ap_pulse(ap_label, false)
+	# Brightness only — a looping non-integer scale would blur Cowir Pixel 5x7.
+	var half: float = 0.5 / PARTY_AP_PULSE_HZ
+	var hot := Color(1.45, 1.28, 0.70)
+	var tween: Tween
+	if ap_label.is_inside_tree():
+		tween = ap_label.create_tween()
+	elif _scene and is_instance_valid(_scene) and _scene.is_inside_tree():
+		tween = _scene.create_tween()
+	else:
+		return
+	tween.set_loops()
+	tween.tween_property(ap_label, "modulate", hot, half).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(ap_label, "modulate", Color.WHITE, half).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	ap_label.set_meta(_AP_PULSE_META, tween)
+
+
+func _stop_party_ap_pulse(ap_label: Control, reset_modulate: bool) -> void:
+	if ap_label.has_meta(_AP_PULSE_META):
+		var tween = ap_label.get_meta(_AP_PULSE_META)
+		if tween is Tween and tween.is_valid():
+			tween.kill()
+		ap_label.remove_meta(_AP_PULSE_META)
+	if reset_modulate and not _party_ap_flash_active(ap_label):
+		ap_label.modulate = Color.WHITE
+
+
 ## Round-boundary AP emphasis (struktured 2026-07-16, Bravely Default ref): flash every living member's AP label gold so the +1 grant registers.
 ## v2 same day: "the player AP bars should flash too" — the 0.6s tint read as invisible in play; scale pop + hot gold, unmissable at 1x.
 func flash_ap_labels() -> void:
 	for box in _party_status_boxes:
 		if not is_instance_valid(box):
 			continue
-		var ap_label = box.get_node_or_null("AP")
+		var ap_label = party_ap_label(box)
 		if ap_label == null:
 			continue
+		_stop_party_ap_pulse(ap_label, false)
 		ap_label.pivot_offset = ap_label.size / 2.0
 		ap_label.modulate = Color(2.2, 1.9, 0.45)
 		ap_label.scale = Vector2(1.3, 1.3)
 		var t = _scene.create_tween()
 		t.tween_property(ap_label, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		t.parallel().tween_property(ap_label, "modulate", Color.WHITE, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		ap_label.set_meta(_AP_FLASH_META, t)
+		# A member already at full bank should resume pulsing once the grant flash settles.
+		var label_ref = ap_label
+		t.finished.connect(func() -> void:
+			if not is_instance_valid(label_ref):
+				return
+			if label_ref.has_meta(_AP_FLASH_META):
+				label_ref.remove_meta(_AP_FLASH_META)
+			if party_ap_pulse_active(label_ref):
+				return
+			# Resume only when the label is still a maxed, living readout (gold cap color is the tell).
+			# The next update_character_status will also sync; this covers the gap until then.
+			if label_ref is Control and _label_wants_full_bank_pulse(label_ref):
+				_start_party_ap_pulse(label_ref)
+		)
+
+
+func _label_wants_full_bank_pulse(ap_label: Control) -> bool:
+	if _reduce_party_ap_flashes():
+		return false
+	# The value text itself carries the current AP; parse the cap rather than store a shadow copy.
+	var raw: String = str(ap_label.get("text"))
+	return raw.contains("AP: +%d" % BattleManager.FULL_BANK_AP) or raw.contains("AP: +%d" % Combatant.AP_CEILING)
 
 
 func log_message(message: String) -> void:

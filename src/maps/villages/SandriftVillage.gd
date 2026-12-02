@@ -214,6 +214,8 @@ func _setup_buildings() -> void:
 	_add_prop(VillagePropScript.Kind.FENCE, Vector2i(4, 11))
 	_add_lamp_post(Vector2i(10, 16))
 	_add_lamp_post(Vector2i(17, 16))
+	# The caravan marker stands at the road out; (18,17), not (17,17), whose art would grow over the lamp at (17,16).
+	_add_prop(VillagePropScript.Kind.SIGNPOST, Vector2i(18, 17))
 	## LAST, so it defers to every building above. Adobe; never T, the hidden tent is a secret.
 	_spawn_building_art(BUILDING_ART)
 	_spawn_house_facades(["I", "B"], [Color(0.74, 0.58, 0.38)], "adobe")
@@ -253,7 +255,16 @@ func _setup_npcs() -> void:
 		_after_cave_done = bool(_after_cave_gs.game_constants.get("cutscene_flag_rat_king_defeated", false))
 
 	# Conspiracy Theorist Rex (paranoid) — timeless, no cave hook.
-	var rex = _create_npc("Conspiracy Theorist Rex", "villager", Vector2(9 * TILE_SIZE,8 * TILE_SIZE), [
+	# After Mordaine: the news reaches Sandrift. Reads every flag namespace, like the spine gate.
+	var _chancellor_gs = get_node_or_null("/root/GameState")
+	var _chancellor_gone: bool = _chancellor_gs != null and _chancellor_gs.is_story_flag_set("world1_mordaine_defeated")
+	var _rex_after_chancellor := [
+		"The Chancellor is GONE and NOBODY will tell me where she WENT!",
+		"Official story: 'defeated'. Convenient. No body. No trial. Just a portal that opened the SAME DAY.",
+		"I'm not saying she's in the next world. I'm saying the timing is SUSPICIOUS.",
+		"...Write that down. When she turns up somewhere with a different face, I want credit."
+	]
+	var rex = _create_npc("Conspiracy Theorist Rex", "villager", Vector2(9 * TILE_SIZE,8 * TILE_SIZE), _rex_after_chancellor if _chancellor_gone else [
 		"The encounter rate is RIGGED!",
 		"I've done the math. It's supposed to be 5%...",
 		"But I SWEAR it's higher when you're low on potions!",
@@ -352,7 +363,7 @@ func _setup_npcs() -> void:
 	npcs.add_child(kit)
 
 	# Caravan Master Kes — water_on_the_road giver, east edge of the bazaar.
-	var kes = _create_npc("Caravan Master Kes", "traveler", Vector2(19 * TILE_SIZE,5 * TILE_SIZE), [
+	var kes = _create_npc("Caravan Master Kes", "traveler", Vector2(22 * TILE_SIZE,5 * TILE_SIZE), [
 		"Nine days camped at the edge of a town I was supposed to pass through.",
 		"There's a man on the road east in gold armor. He won't move.",
 		"He doesn't want a toll. He wants PROOF. Of legitimate business.",

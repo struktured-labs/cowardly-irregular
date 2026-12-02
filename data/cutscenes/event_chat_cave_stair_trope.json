@@ -1,0 +1,63 @@
+{
+  "id": "event_chat_cave_stair_trope",
+  "title": "The Stair In The Way",
+  "world": 1,
+  "trigger": "event_chat_cave_stair_trope",
+  "background": "prologue_forest",
+  "description": "Auto-plays once when the player returns to Whispering Cave floor 4 from below with the floor-4 key already collected: the one deliberate leave-and-come-back stair. Dry, like the cave's signs and event_chat_first_dungeon_loot.",
+  "steps": [
+    {
+      "type": "letterbox_in",
+      "duration": 0.3
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Rogue",
+          "theme": "rogue",
+          "portrait": "rogue",
+          "story_key": "event_chat_cave_stair_trope.rogue_past_a_staircase",
+          "text": "We went down a floor to get past a staircase."
+        },
+        {
+          "speaker": "Fighter",
+          "theme": "fighter",
+          "portrait": "fighter",
+          "story_key": "event_chat_cave_stair_trope.fighter_in_the_hallway",
+          "text": "It was standing in the hallway."
+        },
+        {
+          "speaker": "Rogue",
+          "theme": "rogue",
+          "portrait": "rogue",
+          "story_key": "event_chat_cave_stair_trope.rogue_it_was_the_hallway",
+          "text": "It was the hallway. One corridor, one stair, and somebody decided that was a puzzle."
+        },
+        {
+          "speaker": "Fighter",
+          "theme": "fighter",
+          "portrait": "fighter",
+          "story_key": "event_chat_cave_stair_trope.fighter_we_solved_it",
+          "text": "We solved it."
+        },
+        {
+          "speaker": "Rogue",
+          "theme": "rogue",
+          "portrait": "rogue",
+          "story_key": "event_chat_cave_stair_trope.rogue_do_not_tell_the_door",
+          "text": "We walked into it and came back. Do not tell the door."
+        }
+      ]
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_chat_viewed_event_chat_cave_stair_trope",
+      "value": true
+    },
+    {
+      "type": "letterbox_out",
+      "duration": 0.4
+    }
+  ]
+}

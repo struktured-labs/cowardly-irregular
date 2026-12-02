@@ -139,7 +139,9 @@ func test_a_night_freed_mid_beat_gives_input_back() -> void:
 	assert_false(InputLockManager.is_locked(), "a night freed before it ends releases the lock on its way out")
 
 
-const _STUB_GAMELOOP := "extends Node\nvar party: Array = []\n"
+## A whole-enough GameLoop: OverworldPlayer._can_move asks /root/GameLoop for current_state every frame while the night
+## plays, and a stub without it wrote 192 SCRIPT ERRORs into every sweep (cowir-battle 22085).
+const _STUB_GAMELOOP := "extends Node\nenum LoopState { EXPLORATION }\nvar current_state = LoopState.EXPLORATION\nvar party: Array = []\n"
 
 
 func test_the_inn_heals_first_then_plays_the_night() -> void:
@@ -160,11 +162,13 @@ func test_the_inn_heals_first_then_plays_the_night() -> void:
 	add_child_autofree(inn)
 	var gold_before: int = GameState.party_gold
 	GameState.party_gold = 500
+	var older: Array = get_tree().root.get_children().filter(func(n): return n is InnRestSequence)
 	inn._do_rest()
 	assert_eq(member.current_hp, member.max_hp, "the paid rest heals at once, before any fade")
+	## The night THIS rest started: a night another file left running in root is not it (.795 pre-gate, overworld's inn file).
 	var seq: InnRestSequence = null
 	for n in get_tree().root.get_children():
-		if n is InnRestSequence:
+		if n is InnRestSequence and not older.has(n):
 			seq = n
 	assert_not_null(seq, "and the inn starts the night")
 	if seq != null:

@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/credits_abstract.ogg-b6b240010e49e3214f46a631
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0.0
 bpm=0.0
 beat_count=0

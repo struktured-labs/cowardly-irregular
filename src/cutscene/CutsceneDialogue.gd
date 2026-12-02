@@ -32,7 +32,7 @@ var _line_voice_sec: float = 0.0
 static func confirm_glyph(device_name: String = "") -> String:
 	if InputProfileManager:
 		return InputProfileManager.glyph_for_action("ui_accept", device_name)
-	return "A"
+	return "Confirm"  # no autoload, so no pad family to name a cap for: the meaning, not a Nintendo letter
 
 
 ## The pad's share of a hint, empty with no pad so a keyboard player is not shown a cap they do not have.
@@ -44,7 +44,7 @@ static func confirm_pad_segment(device_name: String = "") -> String:
 
 ## The Confirm KEY, from the binding — it was a literal "Z" until Confirm moved to X (emulator layout).
 static func confirm_key() -> String:
-	return InputProfileManager.first_key_label("ui_accept", "X") if InputProfileManager else "X"
+	return KeyLabel.first_key("ui_accept", "Confirm")
 
 
 static func advance_hint_text(device_name: String = "") -> String:
@@ -142,6 +142,8 @@ const THINKING_TICK_SEC: float = 0.25
 ## Styling
 const TILE_SIZE = 4
 const BOX_HEIGHT = 150
+## The name's box starts where the frame's top border ends: at 0 the pixel face's caps stood on the border (his real frame, 2026-11-20).
+const SPEAKER_Y := TILE_SIZE
 const PORTRAIT_SIZE = 80
 const MARGIN = 16
 
@@ -630,22 +632,24 @@ func _build_ui() -> void:
 func _box_metrics() -> Dictionary:
 	var speaker_px := _scaled_font_size(18)
 	var body_px := _scaled_font_size(16)
-	var hint_px := _scaled_font_size(12)
-	var font: Font = ThemeDB.fallback_font
+	var hint_px := _scaled_font_size(14)
+	var font: Font = UiFont.display()  # the speaker and hint are Labels
+	var body_font: Font = UiFont.body()  # the body is a RichTextLabel, which draws the reading face
 	var speaker_h := 26.0
 	var line_h := 23.0
 	var line_base := 23.0
 	var hint_h := 16.0
 	if font:
 		speaker_h = float(font.get_height(speaker_px))
-		line_h = maxf(1.0, float(font.get_height(body_px)))
-		line_base = maxf(1.0, float(font.get_height(16)))
 		hint_h = float(font.get_height(hint_px))
+	if body_font:
+		line_h = maxf(1.0, float(body_font.get_height(body_px)))
+		line_base = maxf(1.0, float(body_font.get_height(16)))
 	var text_y := float(TILE_SIZE * 2 + 22)
 	var text_h := float(BOX_HEIGHT - TILE_SIZE * 4 - 30)
 	var box_h := float(BOX_HEIGHT)
 	var hint_y := box_h - 20.0
-	if speaker_px > 18 or body_px > 16 or hint_px > 12:
+	if speaker_px > 18 or body_px > 16 or hint_px > 14:
 		var hint_block: float = hint_h + 6.0
 		text_y = float(TILE_SIZE * 2 - 8) + speaker_h + 4.0
 		## ⛔ THE RATIO IS SQUARED, AND PROPORTIONAL GROWTH WAS NOT ENOUGH. Measured: growing the
@@ -721,7 +725,7 @@ func _create_dialogue_visuals(theme: Dictionary) -> void:
 	# Speaker name
 	_speaker_label = Label.new()
 	# 2026-07-16 struktured: post-font-bump (+25%) the 18pt speaker name clipped into the body text — raised 8px + taller box, body pushed down to match.
-	_speaker_label.position = Vector2(text_x, TILE_SIZE * 2 - 8)
+	_speaker_label.position = Vector2(text_x, SPEAKER_Y)
 	_speaker_label.size = Vector2(text_width, 26)
 	_speaker_label.clip_text = false
 	_speaker_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
@@ -750,7 +754,7 @@ func _create_dialogue_visuals(theme: Dictionary) -> void:
 	_advance_hint.text = advance_hint_text()
 	_advance_hint.position = Vector2(box_width - 140, float(m["hint_y"]))
 	# Tick 222: scale.
-	_advance_hint.add_theme_font_size_override("font_size", _scaled_font_size(12))
+	_advance_hint.add_theme_font_size_override("font_size", _scaled_font_size(14))
 	_advance_hint.add_theme_color_override("font_color", theme["text"].darkened(0.4))
 	_advance_hint.visible = false
 	_dialogue_box.add_child(_advance_hint)
@@ -843,7 +847,7 @@ func open_backlog() -> void:
 	## line you missed, and a player on 200% text is the one most likely to have missed it. Same
 	## defect family as the dialogue panel itself (`_box_metrics`), one surface over.
 	var title_h: float = 28.0
-	var title_font: Font = ThemeDB.fallback_font
+	var title_font: Font = UiFont.display()
 	if title_font != null:
 		title_h = maxf(28.0, float(title_font.get_height(_scaled_font_size(18))))
 	title.text = "Already said"
@@ -886,10 +890,10 @@ func open_backlog() -> void:
 	## margin left for a font whose metrics differ by a pixel.
 	var hint_h: float = 24.0
 	if title_font != null:
-		hint_h = maxf(24.0, float(title_font.get_height(_scaled_font_size(12))))
+		hint_h = maxf(24.0, float(title_font.get_height(_scaled_font_size(14))))
 	hint.position = Vector2(20, float(BACKLOG_PANEL_H) - hint_h - 10.0)
 	hint.size = Vector2(BACKLOG_PANEL_W - 40, hint_h)
-	hint.add_theme_font_size_override("font_size", _scaled_font_size(12))
+	hint.add_theme_font_size_override("font_size", _scaled_font_size(14))
 	hint.add_theme_color_override("font_color", Color(0.65, 0.65, 0.75))
 	panel.add_child(hint)
 
@@ -1108,8 +1112,7 @@ func _show_current_line() -> void:
 	# A recorded line speaks instead of blipping; the previous line's recording stops either way.
 	_line_voice_sec = 0.0
 	if SoundManager:
-		SoundManager.stop_voiced_line(self)
-		_line_voice_sec = SoundManager.play_voiced_line(str(entry.get("speaker", "")), str(entry.get("text", "")), self)
+		_line_voice_sec = SoundManager.play_dialogue_box_line(str(entry.get("speaker", "")), str(entry.get("text", "")), self)
 
 	# Hide portrait frame for narrator (no-portrait mode)
 	var hide_portrait = entry.get("hide_portrait", false)
@@ -1517,6 +1520,8 @@ const PORTRAIT_SPRITES = {
 	"roy": "res://assets/sprites/portraits/npcs/roy.png",
 	"kid_acrees": "res://assets/sprites/portraits/npcs/kid_acrees.png",
 	"granny_kaya": "res://assets/sprites/portraits/npcs/granny_kaya.png",
+	"bill": "res://assets/sprites/portraits/npcs/bill.png",
+	"village_knight": "res://assets/sprites/portraits/npcs/village_knight.png",
 	"mysterious": "res://assets/sprites/portraits/npcs/mysterious.png",
 	# Name-hash pair targets — OverworldNPC picks these for villager/elder npc_types.
 	"young_man": "res://assets/sprites/portraits/npcs/young_man.png",
@@ -1784,7 +1789,7 @@ func _create_bust_from_monster_sheet(monster_id: String) -> Texture2D:
 	var box := HybridSpriteLoader.bust_region(sheet_path, frame, BUST_CROP_RATIO)
 	var atlas := AtlasTexture.new()
 	atlas.atlas = frame_tex.atlas
-	# bust_region measures frame 0; offset into whichever frame the idle animation starts on.
+	# bust_region measures the frame the idle starts on (figure_rect reads it); offset into that same frame.
 	atlas.region = Rect2(frame_tex.region.position + Vector2(box.position), Vector2(box.size))
 	_portrait_cache[cache_key] = atlas
 	return atlas

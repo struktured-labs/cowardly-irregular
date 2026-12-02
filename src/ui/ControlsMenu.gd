@@ -46,6 +46,12 @@ var _testing: bool = false
 
 ## Node references
 var _panel: Control
+var _rows_clip: Control
+var _rows_content: Control
+var _row_top: Dictionary = {}  # row index -> top in RowsContent
+var _row_hgt: Dictionary = {}  # row index -> its drawn height (a wrapped binding grows its own row)
+var _scroll_px: float = 0.0
+var _more_rows: Label
 var _profile_label: Label
 var _action_labels: Dictionary = {}  # action -> Label showing current button
 var _highlight_refs: Array = []
@@ -66,6 +72,8 @@ const ROW_NINTENDO := 1
 const ROW_HELP := 2
 const ROW_ACTION_FIRST := 3
 const ROW_HEIGHT = 32
+## The row font at 100%; _row_font never fits below it at a larger Text Size.
+const ROW_FONT_DEFAULT := 14
 ## The column header's own band, between the option rows and the action rows.
 ## The air between the action rows and Reset/Test/Map. Named because the row-height cap has to
 ## subtract it: it was a bare 8 in the loop and absent from the cap, so the cap over-budgeted by
@@ -138,11 +146,8 @@ func refresh_footer() -> void:
 
 
 ## A column label must end inside its column: "R / RB / R1 (Right Shoulder)" ran into the Keyboard column. Sized after add_child
-## (a detached Label measures at the default font), the font steps down to 10px to fit, and an ellipsis is the last resort.
-## ⛔ GEOMETRY GROWS WITH THE TEXT OR THE TEXT DOES NOT GROW AT ALL. `_fit_column_label` steps a
-## binding label's font DOWN to a floor of 10 until it fits its column, then clips with an ellipsis
-## -- so scaling those fonts without widening the columns is a SILENT NO-OP: the override rises and
-## the helper takes it straight back off. Two writers, one surface, and the later one wins.
+## (a detached Label measures at the default font), it WRAPS at its own Text Size and its row grows (`_fit_column_label`).
+## Until 2026-11-25 it stepped the font down to 10px and trimmed with an ellipsis, which took any Text Size straight back off.
 ##
 ## Only ever UPWARD (a text size may not shrink a shipped box), which is why the factor is floored
 ## at 1.0 while the FONTS still scale below it: smaller text in unchanged boxes is correct.
@@ -162,7 +167,7 @@ func _title_h() -> float:
 
 func _device_h() -> float:
 	var fnt: Font = get_theme_font("font", "Label")
-	return fnt.get_height(TextScale.scaled(10)) if fnt else 12.0
+	return fnt.get_height(TextScale.scaled(14)) if fnt else 12.0
 
 
 ## ⛔ THE AUTHORED OFFSET SCALED, not the measured height stacked. Stacking `8 + get_height()` put
@@ -175,6 +180,10 @@ func _device_y() -> float:
 	return 30.0 * _tf()
 
 
+func _header_band_h() -> float:
+	return maxf(float(HEADER_BAND) * _tf(), _device_h() + 2.0)
+
+
 func _rows_top() -> float:
 	return maxf(float(ROW_START_Y), _device_y() + _device_h() + 2.0)
 
@@ -184,7 +193,7 @@ func _rows_top() -> float:
 func _rows_avail() -> float:
 	if not (_panel and is_instance_valid(_panel)):
 		return 0.0
-	return _flash_y(_panel.size.y) - _rows_top() - float(HEADER_BAND) * _tf() - ACTION_BLOCK_GAP
+	return _flash_y(_panel.size.y) - _rows_top() - _header_band_h() - ACTION_BLOCK_GAP
 
 
 func _tf() -> float:
@@ -226,43 +235,15 @@ func _panel_w_frac() -> float:
 	return clampf(needed / size.x, 0.6, 0.96)
 
 
-## ⛔ THE ROW FONT IS CAPPED BY THE SPACE, and at 2.0x it really does bind. Measured: 14 rows do
-## not scroll (no ScrollContainer, no clip_contents anywhere in this file), the row font at 2.0x is
-## 28 whose line height ~37 already exceeds the authored 32 row, and 14 of those plus the title
-## band, the column-header band and a derived footer band need ~782px of a 720px viewport. So this
-## screen cannot reach a true 2.0x for its rows, and the honest behaviour is to grow the text as far
-## as it fits and no further -- which is EXACTLY what `_fit_column_label` already does horizontally
-## for a binding label. Same algorithm, vertical axis, so the screen has one policy rather than two.
-## A row the player cannot reach would be worse than text that stops short of the setting.
+## Text grows with the setting and the row step follows its drawn line; the list scrolls when it outgrows the panel (main 26309).
 func _row_font() -> int:
-	var want: int = TextScale.scaled(14)
-	var fnt: Font = get_theme_font("font", "Label")
-	if fnt == null:
-		return want
-	var rows: int = ROW_ACTION_FIRST + InputProfileManager.REMAPPABLE_ACTIONS.size() + 3
-	var avail: float = 0.0
-	if _panel and is_instance_valid(_panel):
-		avail = _rows_avail()
-	if avail <= 0.0 or rows <= 0:
-		return want
-	var cap: float = avail / float(rows)
-	var fs: int = want
-	while fs > 10 and fnt.get_height(fs) + 8.0 > cap:
-		fs -= 1
-	return fs
+	return TextScale.scaled(ROW_FONT_DEFAULT)
 
 
 func _row_h() -> int:
-	## +3, not +1: Reset to Default, Test Buttons and Map This Pad all follow the action rows.
 	var fnt: Font = get_theme_font("font", "Label")
-	var line: float = fnt.get_height(_row_font()) if fnt else float(ROW_HEIGHT)
-	var rows: int = ROW_ACTION_FIRST + InputProfileManager.REMAPPABLE_ACTIONS.size() + 3
-	var avail: float = _rows_avail()
-	var cap: float = (avail / float(rows)) if rows > 0 and avail > 0.0 else float(ROW_HEIGHT)
-	## The authored 32 is preferred, but REACHABILITY outranks it: this screen does not scroll, so a
-	## band that keeps its height at the cost of pushing row 14 under the footer hides a row. The
-	## floor is the text's own line box, never less.
-	return int(clampf(maxf(float(ROW_HEIGHT), line + 8.0), line + 2.0, maxf(line + 2.0, cap)))
+	var line: float = fnt.get_height(_row_font()) if fnt else float(ROW_HEIGHT) - 8.0
+	return int(maxf(float(ROW_HEIGHT), line + 8.0))
 
 
 ## ⛔ DERIVED FROM THE FOOTER, not scaled from 44. Scaling the literal reserved 88px at 2.0x for a
@@ -271,11 +252,11 @@ func _row_h() -> int:
 ## height of the text in it.
 func _footer_line_h() -> float:
 	var fnt: Font = get_theme_font("font", "Label")
-	return fnt.get_height(TextScale.scaled(10)) if fnt else 12.0
+	return fnt.get_height(TextScale.scaled(14)) if fnt else 12.0
 
 
 func _bottom_gap() -> float:
-	return maxf(44.0, _footer_line_h() * 2.0 + 12.0)
+	return maxf(44.0, _footer_line_h() * 3.0 + 12.0)
 
 
 ## The flash line is the topmost of the three stacked bottom labels, so it is what the rows must
@@ -291,19 +272,70 @@ func _panel_h_frac() -> float:
 	if size.y <= 0.0:
 		return 0.88
 	var rows: int = ROW_ACTION_FIRST + InputProfileManager.REMAPPABLE_ACTIONS.size() + 3
-	var needed: float = float(ROW_START_Y) * _tf() + float(rows * ROW_HEIGHT) \
-		+ float(HEADER_BAND) * _tf() + _bottom_gap() + _footer_line_h() * 2.0 + 16.0
+	var needed: float = _rows_top() + float(rows) * maxf(float(ROW_HEIGHT), _device_h() + 8.0) \
+		+ _header_band_h() + _bottom_gap() + _footer_line_h() * 2.0 + 16.0
 	return clampf(needed / size.y, 0.88, 0.96)
 
 
-func _fit_column_label(l: Label, width: float) -> void:
-	var fs: int = l.get_theme_font_size("font_size")
-	while fs > 10 and l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > width:
-		fs -= 1
-		l.add_theme_font_size_override("font_size", fs)
-	l.clip_text = true
-	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+## Wraps at its own Text Size inside its column and returns the wrapped height; its row grows to hold it (never shrink or trim).
+func _fit_column_label(l: Label, width: float) -> float:
+	l.set_meta("col_w", width)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.update_minimum_size()
 	l.size = Vector2(width, l.size.y)
+	## Measured from the font, not the Label's cached minimum: a rebind sets new text on a built label (row stayed 32).
+	var fnt: Font = l.get_theme_font("font")
+	var fs: int = l.get_theme_font_size("font_size")
+	var line: float = fnt.get_height(fs)
+	var lines: int = maxi(1, roundi(fnt.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, width, fs, -1,
+		TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE).y / line))
+	var h: float = line * lines + float(l.get_theme_constant("line_spacing")) * (lines - 1)
+	l.size = Vector2(width, h)
+	l.update_minimum_size()
+	return h
+
+
+## A row is its authored height unless a wrapped binding needs more: 4 above and 4 below its text, as authored.
+func _row_h_of(row: Control) -> float:
+	var rh: float = float(_row_h())
+	for c in row.get_children():
+		if c is Label and c.has_meta("col_w"):
+			rh = maxf(rh, (c as Label).position.y + _fit_column_label(c, float(c.get_meta("col_w"))) + 4.0)
+	return rh
+
+
+## Stacks the rows by their own heights; run after the build and whenever a binding's text changes.
+func _relayout_rows() -> void:
+	var y: float = 0.0
+	for i in range(_highlight_refs.size()):
+		var row: Control = _highlight_refs[i]
+		if not (row and is_instance_valid(row)):
+			continue
+		if i == ROW_ACTION_FIRST:
+			y += _header_band_h()
+		if i == _row_reset:
+			y += ACTION_BLOCK_GAP
+		var rh: float = _row_h_of(row)
+		row.position.y = y
+		row.size.y = rh
+		for c in row.get_children():
+			if c is Button:
+				(c as Button).size.y = rh
+		_row_top[i] = y
+		_row_hgt[i] = rh
+		y += rh
+		if i == ROW_HELP:
+			y += HEADER_BAND * _tf()
+
+
+	if _highlight_refs.size() > ROW_ACTION_FIRST and _highlight_refs[ROW_ACTION_FIRST]:
+		var action_top: float = (_highlight_refs[ROW_ACTION_FIRST] as Control).position.y
+		for n in ["ColHeaderAction", "ColHeaderGamepad", "ColHeaderKeyboard", "ColHeaderMouse"]:
+			var hdr := _rows_content.get_node_or_null(n) as Label
+			if hdr:
+				hdr.position.y = action_top - _header_band_h()
+				hdr.custom_minimum_size.y = _header_band_h()
+				hdr.size.y = _header_band_h()
 
 
 func _footer_text() -> String:
@@ -391,6 +423,7 @@ func _build_ui() -> void:
 
 	# Main panel
 	_panel = Control.new()
+	_panel.name = "Panel"
 	_panel.position = Vector2((size.x - size.x * _panel_w_frac()) * 0.5, size.y * 0.1)
 	## 0.80 until 2026-10-12: the field-menu row made eight remappable rows and the last one
 	## ended 24px BELOW the conflict line. The footer lines are placed from the panel's bottom, so
@@ -407,51 +440,76 @@ func _build_ui() -> void:
 
 	# Title
 	var title = Label.new()
+	title.name = "Title"
 	title.text = "CONTROLS"
 	title.position = Vector2(16, 8)
 	title.add_theme_font_size_override("font_size", TextScale.scaled(18))
 	title.add_theme_color_override("font_color", TEXT_COLOR)
 	_panel.add_child(title)
 
+	## Right end of the title line: which way more rows lie, shown only while the list is scrolled or cut off.
+	_more_rows = Label.new()
+	_more_rows.name = "MoreRows"
+	_more_rows.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_more_rows.position = Vector2(_panel.size.x - 16.0 - 60.0 * _tf(), 8)
+	_more_rows.size = Vector2(60.0 * _tf(), 0)
+	_more_rows.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	_more_rows.add_theme_color_override("font_color", TEXT_COLOR)
+	_more_rows.visible = false
+	_panel.add_child(_more_rows)
+
 	# Subtitle carries LIVE DEVICE TRUTH rather than boilerplate. Nothing on screen used to say
 	# whether SDL had a mapping for the attached pad, and unmapped every index below is a lie —
 	# that absence is what made the 2026-07-25 controller hunt expensive.
 	_device_label = Label.new()
+	_device_label.name = "DeviceLabel"
 	_device_label.position = Vector2(16, _device_y())
-	_device_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	_device_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_panel.add_child(_device_label)
 	refresh_device_label()
 
+	## The rows scroll inside a clipped window between the subtitle and the bottom band, so every row stays reachable at any Text Size.
+	_rows_clip = Control.new()
+	_rows_clip.name = "RowsClip"
+	_rows_clip.clip_contents = true
+	_rows_clip.position = Vector2(0, _rows_top())
+	_rows_clip.size = Vector2(_panel.size.x, maxf(float(ROW_HEIGHT), _flash_y(_panel.size.y) - _rows_top() - 2.0))
+	_rows_clip.mouse_filter = Control.MOUSE_FILTER_PASS
+	_panel.add_child(_rows_clip)
+	_rows_content = Control.new()
+	_rows_content.name = "RowsContent"
+	_rows_content.mouse_filter = Control.MOUSE_FILTER_PASS
+	_rows_clip.add_child(_rows_content)
+	_row_top.clear()
+	_row_hgt.clear()
+
 	# Column header — only shown for the action rows so user knows what
 	# the right-hand columns mean. Drawn just above the first action row.
-	var col_header_pad = Label.new()
-	col_header_pad.text = "Action"
-	col_header_pad.position = Vector2(_col_x()[0], _rows_top() + ROW_ACTION_FIRST * _row_h() + 1)
-	col_header_pad.add_theme_font_size_override("font_size", TextScale.scaled(10))
-	col_header_pad.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
-	_panel.add_child(col_header_pad)
-	var col_header_pad_btn = Label.new()
-	col_header_pad_btn.text = "Gamepad"
-	col_header_pad_btn.position = Vector2(_col_x()[1], _rows_top() + ROW_ACTION_FIRST * _row_h() + 1)
-	col_header_pad_btn.add_theme_font_size_override("font_size", TextScale.scaled(10))
-	col_header_pad_btn.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
-	_panel.add_child(col_header_pad_btn)
-	var col_header_kb = Label.new()
-	col_header_kb.text = "Keyboard"
-	col_header_kb.position = Vector2(_col_x()[2], _rows_top() + ROW_ACTION_FIRST * _row_h() + 1)
-	col_header_kb.add_theme_font_size_override("font_size", TextScale.scaled(10))
-	col_header_kb.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
-	_panel.add_child(col_header_kb)
-	var col_header_mouse = Label.new()
-	col_header_mouse.text = "Mouse"
-	col_header_mouse.position = Vector2(_col_x()[3], _rows_top() + ROW_ACTION_FIRST * _row_h() + 1)
-	col_header_mouse.add_theme_font_size_override("font_size", TextScale.scaled(10))
-	col_header_mouse.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
-	_panel.add_child(col_header_mouse)
+	var xs: Array = _col_x()
+	var ws: Array = _col_w()
+	var col_widths: Array = [
+		float(xs[1]) - float(xs[0]) - 8.0,
+		float(ws[0]),
+		float(ws[1]),
+		float(ws[2]),
+	]
+	for pair in [["ColHeaderAction", "Action", 0], ["ColHeaderGamepad", "Gamepad", 1],
+			["ColHeaderKeyboard", "Keyboard", 2], ["ColHeaderMouse", "Mouse", 3]]:
+		var hdr := Label.new()
+		hdr.name = str(pair[0])
+		hdr.text = str(pair[1])
+		var cw: float = maxf(40.0, float(col_widths[int(pair[2])]))
+		hdr.position = Vector2(float(xs[int(pair[2])]), float(ROW_ACTION_FIRST * _row_h()) - _header_band_h())
+		hdr.custom_minimum_size = Vector2(cw, _header_band_h())
+		hdr.size = Vector2(cw, _header_band_h())
+		hdr.clip_text = true
+		hdr.add_theme_font_size_override("font_size", TextScale.scaled(14))
+		hdr.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
+		_rows_content.add_child(hdr)
 
 	# Build rows
 	_compute_row_indices()
-	var y = _rows_top()
+	var y: float = 0.0
 
 	_add_row(ROW_PROFILE, y, "Profile", _get_profile_display(), true)
 	y += _row_h()
@@ -463,7 +521,7 @@ func _build_ui() -> void:
 	# The full reference, reachable from inside the game. Sits here rather than only on the
 	# title screen because that copy is unreachable once a session starts.
 	_add_row(ROW_HELP, y, "How to Play", "View full reference", true)
-	y += _row_h() + HEADER_BAND * _tf()
+	y += _row_h() + _header_band_h()
 
 	var row_idx = ROW_ACTION_FIRST
 	for action in InputProfileManager.REMAPPABLE_ACTIONS:
@@ -482,11 +540,12 @@ func _build_ui() -> void:
 	y += _row_h()
 
 	_add_row(_row_map_pad, y, "Map This Pad", _map_pad_hint(), false, true)
+	_relayout_rows()
 
 	# Conflict display
 	_conflict_label = Label.new()
 	_conflict_label.position = Vector2(16, _panel.size.y - _bottom_gap() - _footer_line_h())
-	_conflict_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	_conflict_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_conflict_label.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
 	_panel.add_child(_conflict_label)
 	_update_conflict_display()
@@ -494,7 +553,7 @@ func _build_ui() -> void:
 	# Flash message label (for "Switch to Custom" hint)
 	_flash_label = Label.new()
 	_flash_label.position = Vector2(16, _flash_y(_panel.size.y))
-	_flash_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	_flash_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_flash_label.add_theme_color_override("font_color", Color(1.0, 0.6, 0.3))
 	_flash_label.visible = false
 	_panel.add_child(_flash_label)
@@ -505,12 +564,12 @@ func _build_ui() -> void:
 	footer.text = _footer_text()
 	footer.position = Vector2(16, _panel.size.y - _bottom_gap())
 	footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	footer.max_lines_visible = 2
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	footer.max_lines_visible = 3
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	_panel.add_child(footer)
 	## Sized AFTER add_child (a detached Label clamps to its 16px-font minimum); wraps to two lines, since one cut the mouse hints off.
-	footer.size = Vector2(_panel.size.x - 32, _footer_line_h() * 2.0 + 4.0)
+	footer.size = Vector2(_panel.size.x - 32, _footer_line_h() * 3.0 + 4.0)
 
 	# Right-click to cancel
 	MenuMouseHelper.add_right_click_cancel(bg, _close_menu)
@@ -530,7 +589,8 @@ func _add_row(index: int, y: float, label_text: String, value_text: String, is_p
 	highlight.size = Vector2(_panel.size.x - 16, _row_h())
 	highlight.color = Color.TRANSPARENT
 	highlight.name = "Row_%d" % index
-	_panel.add_child(highlight)
+	_rows_content.add_child(highlight)
+	_row_top[index] = y
 	_highlight_refs.append(highlight)
 
 	var label = Label.new()
@@ -562,7 +622,9 @@ func _add_row(index: int, y: float, label_text: String, value_text: String, is_p
 
 		var arrows_right = Label.new()
 		arrows_right.text = ">"
-		arrows_right.position = Vector2(420.0 * _tf(), 4)
+		## After the value's drawn end, never on it: Nintendo Mode's value ran past the authored 420 at 100% (census 116c3b8a8).
+		var value_end: float = 220.0 * _tf() + value.get_theme_font("font").get_string_size(value_text, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(14)).x + 8.0 * _tf()
+		arrows_right.position = Vector2(maxf(420.0 * _tf(), value_end), 4)
 		arrows_right.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		arrows_right.add_theme_color_override("font_color", Color.YELLOW)
 		highlight.add_child(arrows_right)
@@ -571,7 +633,7 @@ func _add_row(index: int, y: float, label_text: String, value_text: String, is_p
 		var dots = Label.new()
 		dots.text = ".".repeat(120)
 		dots.clip_text = true
-		dots.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		dots.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		dots.add_theme_color_override("font_color", Color(0.3, 0.3, 0.4))
 		highlight.add_child(dots)
 		# Runs from the end of the measured name to the binding column (it used to guess 9px a letter and stop short).
@@ -583,7 +645,7 @@ func _add_row(index: int, y: float, label_text: String, value_text: String, is_p
 		value.text = value_text
 		value.position = Vector2(_col_x()[1], 4)
 		value.size = Vector2(_col_w()[0], _row_h() - 8)
-		value.add_theme_font_size_override("font_size", TextScale.scaled(13))
+		value.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		value.add_theme_color_override("font_color", OPTION_SELECTED)
 		value.name = "ValueLabel"
 		highlight.add_child(value)
@@ -599,7 +661,7 @@ func _add_row(index: int, y: float, label_text: String, value_text: String, is_p
 			kb_label.text = kb_label_text
 			kb_label.position = Vector2(_col_x()[2], 4)
 			kb_label.size = Vector2(_col_w()[1], _row_h() - 8)
-			kb_label.add_theme_font_size_override("font_size", TextScale.scaled(13))
+			kb_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			# Slightly muted color since it's not remappable here
 			kb_label.add_theme_color_override("font_color", Color(0.85, 0.85, 0.95))
 			highlight.add_child(kb_label)
@@ -610,7 +672,7 @@ func _add_row(index: int, y: float, label_text: String, value_text: String, is_p
 			mouse_label.text = mouse_label_text
 			mouse_label.position = Vector2(_col_x()[3], 4)
 			mouse_label.size = Vector2(_col_w()[2], _row_h() - 8)
-			mouse_label.add_theme_font_size_override("font_size", TextScale.scaled(13))
+			mouse_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			mouse_label.add_theme_color_override("font_color", Color(0.85, 0.85, 0.95))
 			highlight.add_child(mouse_label)
 			_fit_column_label(mouse_label, _col_w()[2])
@@ -649,13 +711,15 @@ func _build_capture_overlay() -> void:
 	prompt.add_theme_font_size_override("font_size", TextScale.scaled(16))
 	prompt.add_theme_color_override("font_color", Color.YELLOW)
 	prompt.name = "CapturePrompt"
+	prompt.set_meta("stack_y", 30.0)
 	box.add_child(prompt)
 
 	var hint = Label.new()
 	hint.text = _capture_cancel_hint()
 	hint.name = "CaptureHint"
 	hint.position = Vector2(20, 60)
-	hint.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	hint.set_meta("stack_y", 60.0)
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", DISABLED_COLOR)
 	box.add_child(hint)
 
@@ -665,7 +729,10 @@ func _build_capture_overlay() -> void:
 	timer_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	timer_label.add_theme_color_override("font_color", TEXT_COLOR)
 	timer_label.name = "TimerLabel"
+	timer_label.set_meta("stack_y", 90.0)
 	box.add_child(timer_label)
+	box.set_meta("base_size", box.size)
+	_restack_box(box)
 
 
 func _build_test_overlay() -> void:
@@ -692,6 +759,7 @@ func _build_test_overlay() -> void:
 	var title = Label.new()
 	title.text = "BUTTON TEST"
 	title.position = Vector2(20, 16)
+	title.set_meta("stack_y", 16.0)
 	title.add_theme_font_size_override("font_size", TextScale.scaled(18))
 	title.add_theme_color_override("font_color", Color.YELLOW)
 	box.add_child(title)
@@ -702,6 +770,7 @@ func _build_test_overlay() -> void:
 	prompt.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	prompt.add_theme_color_override("font_color", TEXT_COLOR)
 	prompt.name = "TestPrompt"
+	prompt.set_meta("stack_y", 52.0)
 	box.add_child(prompt)
 
 	_test_result_label = Label.new()
@@ -710,14 +779,16 @@ func _build_test_overlay() -> void:
 	_test_result_label.add_theme_font_size_override("font_size", TextScale.scaled(22))
 	_test_result_label.add_theme_color_override("font_color", Color(0.4, 1.0, 0.6))
 	_test_result_label.name = "TestResult"
+	_test_result_label.set_meta("stack_y", 90.0)
 	box.add_child(_test_result_label)
 
 	var raw_label = Label.new()
 	raw_label.text = ""
 	raw_label.position = Vector2(20, 126)
-	raw_label.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	raw_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	raw_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	raw_label.name = "TestRaw"
+	raw_label.set_meta("stack_y", 126.0)
 	box.add_child(raw_label)
 
 	var hint = Label.new()
@@ -726,9 +797,87 @@ func _build_test_overlay() -> void:
 	hint.name = "TestCloseHint"
 	hint.text = _test_close_hint()
 	hint.position = Vector2(20, box.size.y - 36)
-	hint.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	hint.set_meta("stack_foot", 36.0)
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", DISABLED_COLOR)
 	box.add_child(hint)
+	box.set_meta("base_size", box.size)
+	_restack_box(box)
+
+
+## A line's height wrapped to `width`, measured from its font (a Label's cached minimum lags a text change).
+func _wrapped_h(l: Label, width: float) -> float:
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.update_minimum_size()
+	l.size = Vector2(width, l.size.y)
+	var fnt: Font = l.get_theme_font("font")
+	var fs: int = l.get_theme_font_size("font_size")
+	var line: float = fnt.get_height(fs)
+	var lines: int = maxi(1, roundi(fnt.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, width, fs, -1,
+		TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE).y / line))
+	var h: float = line * lines + float(l.get_theme_constant("line_spacing")) * (lines - 1)
+	l.size = Vector2(width, h)
+	return h
+
+
+## Stacks an overlay box's lines under each other by their drawn height (authored y is the floor, so 100% stays as built),
+## keeps the foot line last, and grows the box and its border to hold them, never off screen. Run after any text change.
+func _restack_box(box: Control) -> void:
+	if box == null or not is_instance_valid(box) or not box.has_meta("base_size"):
+		return
+	var base: Vector2 = box.get_meta("base_size")
+	var inner: float = base.x - 40.0
+	var bottom: float = 0.0
+	var foot: Label = null
+	for c in box.get_children():
+		if not (c is Label and (c.has_meta("stack_y") or c.has_meta("stack_foot"))):
+			continue
+		if c.has_meta("stack_foot"):
+			foot = c
+			continue
+		var lh: float = _wrapped_h(c, inner)
+		c.position.y = maxf(float(c.get_meta("stack_y")), bottom + 4.0 if bottom > 0.0 else 0.0)
+		bottom = c.position.y + lh
+	var want_h: float = maxf(base.y, bottom + 12.0)
+	if foot:
+		var fh: float = _wrapped_h(foot, inner)
+		foot.position.y = maxf(base.y - float(foot.get_meta("stack_foot")), bottom + 8.0)
+		want_h = maxf(want_h, foot.position.y + fh + 12.0)
+	var want_w: float = base.x
+	# If the stacked height would leave a 720p screen, widen the box so the same
+	# words wrap to fewer lines, then cap to the screen and clip any remainder.
+	if size.y > 0.0 and want_h > size.y - 16.0 and size.x > base.x + 8.0:
+		want_w = minf(size.x - 16.0, maxf(base.x, size.x - 16.0))
+		inner = want_w - 40.0
+		bottom = 0.0
+		for c in box.get_children():
+			if not (c is Label and (c.has_meta("stack_y") or c.has_meta("stack_foot"))):
+				continue
+			if c.has_meta("stack_foot"):
+				continue
+			var lh2: float = _wrapped_h(c, inner)
+			(c as Control).size.x = inner
+			c.position.y = maxf(float(c.get_meta("stack_y")), bottom + 4.0 if bottom > 0.0 else 0.0)
+			bottom = c.position.y + lh2
+		want_h = maxf(base.y, bottom + 12.0)
+		if foot:
+			var fh2: float = _wrapped_h(foot, inner)
+			(foot as Control).size.x = inner
+			foot.position.y = maxf(base.y - float(foot.get_meta("stack_foot")), bottom + 8.0)
+			want_h = maxf(want_h, foot.position.y + fh2 + 12.0)
+	if size.y > 0.0:
+		want_h = minf(want_h, maxf(base.y, size.y - 16.0))
+	if absf(want_h - box.size.y) < 0.5 and absf(want_w - box.size.x) < 0.5:
+		return
+	box.size = Vector2(want_w, want_h)
+	if size.y > 0.0 and box.position.y + want_h > size.y - 8.0:
+		box.position.y = maxf(8.0, size.y - 8.0 - want_h)
+	box.clip_contents = true
+	for c in box.get_children():
+		if c is ColorRect:
+			box.remove_child(c)
+			c.queue_free()
+	RetroPanel.add_border(box, box.size, BORDER_LIGHT, BORDER_SHADOW)
 
 
 ## ⛔ THREE PAD-ONLY FLOWS ON THIS SCREEN AND ONLY ONE GUARDED. _start_pad_mapping already refuses
@@ -756,6 +905,7 @@ func _refresh_test_close_hint() -> void:
 	var hint := _test_overlay.get_node_or_null("TestBox/TestCloseHint")
 	if hint:
 		hint.text = _test_close_hint()
+	_restack_box(_test_overlay.get_node_or_null("TestBox"))
 
 
 func _start_test() -> void:
@@ -770,6 +920,7 @@ func _start_test() -> void:
 	var raw = _test_overlay.get_node_or_null("TestBox/TestRaw")
 	if raw:
 		raw.text = ""
+	_restack_box(_test_overlay.get_node_or_null("TestBox"))
 	if SoundManager:
 		SoundManager.play_ui("menu_select")
 
@@ -816,6 +967,7 @@ func _handle_test_input(event: InputEvent) -> void:
 				raw.text = "(no action mapped)"
 			else:
 				raw.text = "Mapped to: %s" % " / ".join(mapped_actions)
+		_restack_box(_test_overlay.get_node_or_null("TestBox"))
 
 		get_viewport().set_input_as_handled()
 		return
@@ -831,6 +983,43 @@ func _get_profile_display() -> String:
 func _update_selection() -> void:
 	for i in range(_highlight_refs.size()):
 		_highlight_refs[i].color = SELECTED_COLOR if i == selected_index else Color.TRANSPARENT
+	_scroll_to_selection()
+
+
+## Moves the window only when the selection would leave it (MenuScroll's rule, in pixels: the header band makes rows uneven).
+func _scroll_to_selection() -> void:
+	if not (_rows_clip and is_instance_valid(_rows_clip) and _row_top.has(selected_index)):
+		return
+	var top: float = float(_row_top[selected_index])
+	if selected_index == ROW_ACTION_FIRST:
+		top -= float(HEADER_BAND) * _tf()  # the column header comes into view with its first row
+	var bottom: float = float(_row_top[selected_index]) + float(_row_hgt.get(selected_index, _row_h()))
+	var view: float = _rows_clip.size.y
+	if top < _scroll_px:
+		_scroll_px = top
+	elif bottom > _scroll_px + view:
+		_scroll_px = bottom - view
+	_scroll_px = clampf(_scroll_px, 0.0, maxf(0.0, rows_content_height() - view))
+	_rows_content.position.y = -_scroll_px
+	_refresh_more_rows()
+
+
+## ▲ when rows are hidden above the window, ▼ when below; hidden when every row is in view.
+func _refresh_more_rows() -> void:
+	if not (_more_rows and is_instance_valid(_more_rows)):
+		return
+	var above: bool = _scroll_px > 0.5
+	var below: bool = _scroll_px + _rows_clip.size.y < rows_content_height() - 0.5
+	_more_rows.text = ("▲" if above else "") + ("▼" if below else "")
+	_more_rows.visible = above or below
+
+
+## Height of the whole row list, from the last row's top.
+func rows_content_height() -> float:
+	var h: float = 0.0
+	for k in _row_top:
+		h = maxf(h, float(_row_top[k]) + float(_row_hgt.get(k, _row_h())))
+	return h
 
 
 func _update_all_labels() -> void:
@@ -840,6 +1029,7 @@ func _update_all_labels() -> void:
 	# Update action labels
 	for action in _action_labels:
 		_action_labels[action].text = InputProfileManager.get_action_button_label(action)
+	_relayout_rows()
 
 	_update_conflict_display()
 
@@ -907,6 +1097,7 @@ func _refresh_mapping_prompt() -> void:
 		_mapping_status.text = "%s   ·   %s\nHold any pad button %.0fs = skip this control   ·   Keyboard %s = skip   ·   Keyboard %s = cancel" % [
 			_mapping.pad_name, _mapping.guid, MAPPING_HOLD_SKIP_SEC,
 			OS.get_keycode_string(MAPPING_SKIP_KEY), OS.get_keycode_string(MAPPING_CANCEL_KEY)]
+	_restack_mapping()
 
 
 ## Consumes raw pad events during a mapping walk. Keyboard is NOT bindable here — an SDL
@@ -941,6 +1132,7 @@ func _handle_mapping_input(event: InputEvent) -> void:
 		var owner: String = _mapping.control_using(token)
 		if owner != "":
 			_mapping_status.text = "That input is already '%s'. Use a DIFFERENT control, hold it to skip, or keyboard %s to skip." % [owner, OS.get_keycode_string(MAPPING_SKIP_KEY)]
+			_restack_mapping()
 
 
 func _start_mapping_hold(button: int, bound_control: String, at_index: int) -> void:
@@ -1106,10 +1298,13 @@ func _update_mapping_idle_label() -> void:
 	if _mapping_idle_label == null or not is_instance_valid(_mapping_idle_label):
 		return
 	var left: float = MAPPING_IDLE_LIMIT - _mapping_idle
+	var was: String = _mapping_idle_label.text
 	if _mapping == null or left > MAPPING_IDLE_WARN_AT:
 		_mapping_idle_label.text = ""
-		return
-	_mapping_idle_label.text = "No progress — releasing this screen in %.0fs.\nPress the control the prompt asks for to carry on." % max(0.0, left)
+	else:
+		_mapping_idle_label.text = "No progress — releasing this screen in %.0fs.\nPress the control the prompt asks for to carry on." % max(0.0, left)
+	if _mapping_idle_label.text != was:
+		_restack_mapping()
 
 
 func _cancel_mapping() -> void:
@@ -1135,6 +1330,7 @@ func _build_mapping_overlay() -> void:
 	_mapping_overlay.add_child(bg)
 
 	var title := Label.new()
+	title.name = "MappingTitle"
 	title.text = "MAP THIS PAD"
 	title.position = Vector2(size.x * 0.5 - 80, size.y * 0.32)
 	title.add_theme_font_size_override("font_size", TextScale.scaled(18))
@@ -1151,7 +1347,7 @@ func _build_mapping_overlay() -> void:
 	_mapping_status.position = Vector2(size.x * 0.5 - 240, size.y * 0.52)
 	_mapping_status.size = Vector2(480, 50)
 	_mapping_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_mapping_status.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	_mapping_status.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_mapping_status.add_theme_color_override("font_color", DISABLED_COLOR)
 	_mapping_overlay.add_child(_mapping_status)
 
@@ -1159,9 +1355,38 @@ func _build_mapping_overlay() -> void:
 	_mapping_idle_label.position = Vector2(size.x * 0.5 - 240, size.y * 0.62)
 	_mapping_idle_label.size = Vector2(480, 40)
 	_mapping_idle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_mapping_idle_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	_mapping_idle_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_mapping_idle_label.add_theme_color_override("font_color", WARN_COLOR)
 	_mapping_overlay.add_child(_mapping_idle_label)
+	_restack_mapping()
+
+
+## The walk's four lines, top to bottom, with the screen fraction each was authored at (its floor).
+func _mapping_lines() -> Array:
+	return [[_mapping_overlay.get_node_or_null("MappingTitle"), 0.32], [_mapping_prompt, 0.42], [_mapping_status, 0.52], [_mapping_idle_label, 0.62]]
+
+
+## Wraps the walk's lines to one centred column (480 px at 100%, wider with Text Size, never off screen) and stacks each
+## under the one before, so a long status or a large Text Size cannot run them together or past the edge. Run after any text change.
+func _restack_mapping() -> void:
+	if _mapping_overlay == null or not is_instance_valid(_mapping_overlay) or size.x <= 32.0:
+		return
+	var w: float = minf(480.0 * _tf(), size.x - 32.0)
+	var x: float = (size.x - w) * 0.5
+	var bottom: float = 0.0
+	for pair in _mapping_lines():
+		var l: Label = pair[0]
+		if l == null:
+			continue
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var h: float = _wrapped_h(l, w) if l.text != "" else 0.0
+		l.position = Vector2(x, maxf(size.y * float(pair[1]), bottom + 8.0 if bottom > 0.0 else 0.0))
+		bottom = l.position.y + h
+	if bottom > size.y - 16.0:
+		var lift: float = bottom - (size.y - 16.0)
+		for pair in _mapping_lines():
+			if pair[0] != null:
+				(pair[0] as Label).position.y = maxf(16.0, (pair[0] as Label).position.y - lift)
 
 
 func _toggle_nintendo_mode() -> void:
@@ -1363,7 +1588,7 @@ func _activate_row() -> void:
 ## action they were remapping. button_name_for_index returns "" with no pad; face_glyph_for_index
 ## would hand a keyboard player an xbox glyph instead.
 func _capture_cancel_hint(device_name: String = "") -> String:
-	var keys := "%s/Esc" % (InputProfileManager.first_key_label("ui_cancel", "Z") if InputProfileManager else "Z")
+	var keys := "%s/Esc" % KeyLabel.first_key("ui_cancel", "Back")
 	var secs := "%ds" % int(CAPTURE_TIMEOUT)
 	var pad: String = InputProfileManager.button_name_for_index(0, device_name) if InputProfileManager else ""
 	if pad == "":
@@ -1383,6 +1608,7 @@ func _start_capture(action: String) -> void:
 	var hint_lbl = _capture_overlay.get_node_or_null("CaptureBox/CaptureHint")
 	if hint_lbl:
 		hint_lbl.text = _capture_cancel_hint()   # re-derived: a pad may have arrived since _ready
+	_restack_box(_capture_overlay.get_node_or_null("CaptureBox"))
 	if SoundManager:
 		SoundManager.play_ui("menu_select")
 

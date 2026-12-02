@@ -300,7 +300,7 @@ func _place_wanderers() -> void:
 			"archetype": "blacksmith",
 			"dialogue": "If I stop winding, the whole district stops.",
 			"color": Color(0.55, 0.4, 0.25),
-			"path": [Vector2(25, 20), Vector2(30, 20), Vector2(30, 25), Vector2(25, 25)],
+			"path": [Vector2(20, 17), Vector2(25, 17), Vector2(25, 22), Vector2(20, 22)],
 			"hints": [
 				{"flag": "w3_entered", "text": "Brasston is west of here. The Grand Mechanism runs everything."},
 				{"flag": "tempo_steampunk_defeated", "text": "The mechanism broke. Something opened up... smells like soot and iron."},
@@ -311,7 +311,7 @@ func _place_wanderers() -> void:
 			"archetype": "farmer",
 			"dialogue": "Good steam is hard to find these days.",
 			"color": Color(0.5, 0.5, 0.5),
-			"path": [Vector2(40, 10), Vector2(45, 10), Vector2(45, 15), Vector2(40, 15)],
+			"path": [Vector2(39, 10), Vector2(44, 10), Vector2(44, 15), Vector2(39, 15)],
 			"hints": [
 				{"flag": "w3_entered", "text": "The pipes all lead to the Mechanism. Follow them if you're brave."},
 				{"flag": "tempo_steampunk_defeated", "text": "Beyond the Dominion lies a world of pure industry. No craftsmanship. Just output."},
@@ -461,6 +461,7 @@ func _generate_map() -> void:
 	# str() coercion, not a direct assign: a generic-to-typed assign ABORTS this function
 	for row in MapImageLoader.load_rows(MAP_IMAGE, MAP_WORLD):
 		map_data.append(str(row))
+	map_rows = map_data
 	# no padding: padding turns a failed load into a silent concrete field
 	if map_data.size() != MAP_HEIGHT:
 		push_error("[MAP] %s yielded %d rows, expected %d -- refusing to pad" % [MAP_IMAGE, map_data.size(), MAP_HEIGHT])
@@ -491,6 +492,24 @@ func _generate_map() -> void:
 	spawn_points["default"] = spawn_points["entrance"]
 	# Spawn point for returning from Brasston village (west residential quarter, row 26)
 	spawn_points["brasston_entrance"] = Vector2(11 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2, 26 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2)
+
+
+## The painted rows, kept so a roamer's step can be judged where it is drawn rather than against the displaced collider.
+var map_rows: Array[String] = []
+var _walker_blocked_types: Array = []
+
+
+## Can a roamer stand at this world point? The same rule as the W1 map, read off this world's painted tiles.
+func walker_can_stand(world_pos: Vector2) -> bool:
+	var ty := int(floor(world_pos.y / TILE_SIZE))
+	var tx := int(floor(world_pos.x / TILE_SIZE))
+	if ty < 0 or ty >= map_rows.size() or tx < 0 or tx >= map_rows[ty].length():
+		return false
+	if _walker_blocked_types.is_empty():
+		var gen: Node = SteampunkTileGeneratorScript.new()
+		_walker_blocked_types = gen._get_impassable_types()
+		gen.free()
+	return not _walker_blocked_types.has(_char_to_tile_type(map_rows[ty][tx]))
 
 
 func _char_to_tile_type(char: String) -> int:
@@ -618,14 +637,14 @@ func _setup_npcs() -> void:
 	])
 	npcs.add_child(sprocket)
 
-	# === Cogsworth - plaza clocktower keeper ===
-	var cogsworth = _create_npc("Cogsworth", "guard", Vector2(22 * MAP_SCALE * TILE_SIZE, 17 * MAP_SCALE * TILE_SIZE), [
+	# === Pendle - plaza clocktower keeper (not Cogsworth: that is Brasston's clockwork cat) ===
+	var pendle = _create_npc("Pendle", "guard", Vector2(22 * MAP_SCALE * TILE_SIZE, 17 * MAP_SCALE * TILE_SIZE), [
 		"The fountain plaza runs like clockwork. Literally.",
 		"Every gear, every pipe, every cobblestone — synchronized.",
 		"I maintain the central clock. If it stops, Brasston stops.",
 		"Don't touch the gears. I mean it."
 	])
-	npcs.add_child(cogsworth)
+	npcs.add_child(pendle)
 
 	# === Ember - park area, southern gardens ===
 	var ember = _create_npc("Ember", "villager", Vector2(6 * MAP_SCALE * TILE_SIZE, 35 * MAP_SCALE * TILE_SIZE), [

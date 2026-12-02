@@ -408,6 +408,8 @@ func spawn_from_data(enemy_data_array: Array) -> void:
 		## Rare-encounter bonus (Hero Mimics 2.5x): BattleManager._get_battle_reward_multiplier reads this meta.
 		if data.has("reward_multiplier"):
 			enemy.set_meta("reward_multiplier", float(data["reward_multiplier"]))
+		if data.get("is_mimic", false):
+			enemy.set_meta("is_mimic", true)
 
 		# Add weaknesses/resistances from data
 		for weakness in data.get("weaknesses", []):
@@ -462,6 +464,9 @@ func spawn_forced_enemies() -> void:
 
 	var enemy_names: Array = []
 	var is_boss_battle = false
+	var intro_spoken_by: String = GameState.boss_intro_cutscene_for if GameState else ""
+	if GameState:
+		GameState.boss_intro_cutscene_for = ""
 
 	for i in range(_scene.forced_enemies.size()):
 		var enemy_id = _scene.forced_enemies[i]
@@ -498,6 +503,11 @@ func spawn_forced_enemies() -> void:
 			# Store dialogue data for this boss
 			if monster_data.has("dialogue"):
 				_scene._boss_dialogue_data = monster_data["dialogue"]
+				## A duel retry already heard this intro (spec 2026-06-30: retry drops straight to battle); copy, the row is the cached database.
+				if intro_spoken_by == enemy_id:
+					var dlg: Dictionary = (monster_data["dialogue"] as Dictionary).duplicate(true)
+					dlg.erase("intro")
+					_scene._boss_dialogue_data = dlg
 
 		# Set abilities from monster data so AI can use them
 		if monster_data.has("abilities"):
@@ -576,6 +586,9 @@ func _announce_boss_banner(body: Array[String], title: String = "[color=orange] 
 func _encounter_base_id(enemy_id: String, monsters_data: Dictionary) -> String:
 	if EncounterSystem == null:
 		return ""
+	if EncounterSystem.spawn_level_of(enemy_id) > 0:
+		var species: String = EncounterSystem.spawn_base_id(enemy_id)
+		return species if monsters_data.has(species) else ""
 	var suffix := str(EncounterSystem.ELITE_SUFFIX)
 	if suffix == "" or not enemy_id.ends_with(suffix):
 		return ""
@@ -619,13 +632,19 @@ func spawn_encounter_enemies() -> void:
 	var max_enemies = mini(valid_ids.size(), _scene.enemy_positions.size())
 	var enemy_names: Dictionary = {}
 	var encounter_has_boss: bool = false
+	var intro_spoken_by: String = GameState.boss_intro_cutscene_for
+	GameState.boss_intro_cutscene_for = ""
 
 	for i in range(max_enemies):
 		var enemy_id: String = str(valid_ids[i])
 		var base_id := _encounter_base_id(enemy_id, monsters_data)
 		var elite_data: Dictionary = {}
-		if base_id != "":
+		var is_field_elite := false
+		if base_id != "" and EncounterSystem.spawn_level_of(enemy_id) > 0:
+			elite_data = EncounterSystem._create_enemy_data(enemy_id)   # a floor's re-levelled spawn
+		elif base_id != "":
 			elite_data = _scaled_field_elite_data(base_id)
+			is_field_elite = true
 		else:
 			base_id = enemy_id
 		var monster_data: Dictionary = monsters_data[base_id]
@@ -677,6 +696,8 @@ func spawn_encounter_enemies() -> void:
 		if not elite_data.is_empty():
 			enemy.set_meta("exp_reward", int(elite_data.get("exp_reward", 0)))
 			enemy.set_meta("gold_reward", int(elite_data.get("gold_reward", 0)))
+			if int(elite_data.get("spawn_level", 0)) > 0:
+				enemy.set_meta("spawn_level", int(elite_data["spawn_level"]))
 
 		# Set abilities from monster data so AI can use them
 		var ability_source: Dictionary = elite_data if not elite_data.is_empty() else monster_data
@@ -695,8 +716,22 @@ func spawn_encounter_enemies() -> void:
 				## in-battle intro ALSO skips BattleManager.start_battle at BattleScene:885. Copy, never
 				## erase in place: load_monsters_data returns the cached EncounterSystem.monster_database.
 				var dlg: Dictionary = (monster_data["dialogue"] as Dictionary).duplicate(true)
-				dlg.erase("intro")
+				## Only a door whose cutscene just spoke the intro drops it; a floor re-level or a pool miniboss has no cutscene.
+				if intro_spoken_by == base_id:
+					dlg.erase("intro")
 				_scene._boss_dialogue_data = dlg
+		elif is_field_elite and not encounter_has_boss and EncounterSystem.has_method("field_elite_lines"):
+			## No cutscene precedes an elite, so its intro stays; it speaks without becoming a boss (no banner, no boss music).
+			var elite_lines: Dictionary = EncounterSystem.field_elite_lines(base_id)
+			if not elite_lines.is_empty():
+				enemy.set_meta("field_elite_speaker", true)
+				_scene._boss_dialogue_data = elite_lines
+		elif not is_field_elite and not encounter_has_boss and _scene.get("autogrind_console_mode") != true and _pool_intro_lines(base_id, monster_data).size() > 0:
+			## A pool monster's monsters.json intro plays on its first live sighting only; the fight's first unheard species speaks.
+			var existing = _scene._boss_dialogue_data
+			if not (existing is Dictionary and not (existing as Dictionary).is_empty()):
+				enemy.set_meta("pool_intro_speaker", true)
+				_scene._boss_dialogue_data = _pool_intro_lines(base_id, monster_data)
 
 		# Store Masterite metadata for specialized AI
 		if monster_data.get("masterite", false):
@@ -775,6 +810,20 @@ func load_monsters_data() -> Dictionary:
 	return json.data
 
 
+## intro + low_hp of a non-boss species whose first-sighting intro this save has not heard; {} otherwise.
+func _pool_intro_lines(species: String, monster_data: Dictionary) -> Dictionary:
+	var dlg = monster_data.get("dialogue", {})
+	if not (dlg is Dictionary) or not (dlg as Dictionary).has("intro") or GameState == null:
+		return {}
+	if not GameState.has_method("pool_intro_heard") or GameState.pool_intro_heard(species):
+		return {}
+	var out := {}
+	for key in ["intro", "low_hp"]:
+		if (dlg as Dictionary).has(key):
+			out[key] = (dlg[key] as Array).duplicate()
+	return out
+
+
 func spawn_miniboss() -> void:
 	"""Spawn a single miniboss enemy"""
 	# Pick a random miniboss
@@ -788,6 +837,10 @@ func spawn_miniboss() -> void:
 
 	# Store monster type ID for sprite selection
 	enemy.set_meta("monster_type", boss_type["id"])
+	## This door had no dialogue at all; it speaks its monsters.json row like the pool roll does (no cutscene precedes it).
+	var row: Dictionary = load_monsters_data().get(str(boss_type["id"]), {})
+	if row.get("dialogue", null) is Dictionary:
+		_scene._boss_dialogue_data = (row["dialogue"] as Dictionary).duplicate(true)
 	## BOTH, as the other three spawn paths do for any monster flagged boss or miniboss. These two ARE
 	## flagged miniboss in monsters.json, so the same Cave Troll was a boss through an encounter and an
 	## ordinary enemy through this door -- five is_boss consumers have no is_miniboss fallback.

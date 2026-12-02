@@ -412,7 +412,7 @@ func _build_detail(parent: Control) -> void:
 	_detail_drops = Label.new()
 	_detail_drops.position = Vector2(text_x, margin + 212)
 	_detail_drops.size = Vector2(text_w, 32)
-	_detail_drops.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	_detail_drops.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_detail_drops.add_theme_color_override("font_color", Color(0.85, 0.9, 0.75))
 	_detail_drops.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	host.add_child(_detail_drops)
@@ -420,7 +420,7 @@ func _build_detail(parent: Control) -> void:
 	_detail_tactic = Label.new()
 	_detail_tactic.position = Vector2(text_x, margin + 244)
 	_detail_tactic.size = Vector2(text_w, 44)
-	_detail_tactic.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	_detail_tactic.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_detail_tactic.add_theme_color_override("font_color", Color(0.95, 0.85, 0.6))
 	_detail_tactic.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	host.add_child(_detail_tactic)
@@ -894,12 +894,13 @@ func _input(event: InputEvent) -> void:
 	elif page != 0:
 		## 113 monsters at one row per press. Clamped, not wrapped like the arrows above: a page jump
 		## is "move a screenful", and wrapping from the top to the tail is a different intent.
+		var page_from: int = _selected
 		_selected = clampi(_selected + page * MenuPaging.PAGE_ROWS, 0, _row_nodes.size() - 1)
 		_highlight_row()
 		_scroll_to_selected()
 		_refresh_detail()
 		if SoundManager:
-			SoundManager.play_ui("menu_move")
+			MenuPaging.play_step_cue(page_from, _selected)
 		get_viewport().set_input_as_handled()
 	elif nav == "ui_left":
 		# Tick 267: cycle sort mode (Level → Kills → Name → Level).

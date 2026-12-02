@@ -31,6 +31,13 @@ var forced_encounter_next_step: bool = false  # Force encounter on next step
 var miniboss_chance: float = 0.05  # 5% chance a random encounter is a miniboss instead
 var miniboss_pools: Dictionary = {}  # {area_prefix: [miniboss_ids]}
 var current_area_prefix: String = "cave"  # Used to pick relevant miniboss pool
+## Set by WhisperingCave (and tests) so floor-gated minibosses can be filtered. 0 / "" = not in a gated dungeon.
+var current_dungeon_id: String = ""
+var current_dungeon_floor: int = 0
+## Earliest floor (inclusive) a species may roll from that dungeon's miniboss pool. Stats are not changed here.
+const MINIBOSS_EARLIEST_FLOOR := {
+	"treasure_mimic": {"whispering_cave": 3},
+}
 
 ## Monster database (loaded from JSON)
 var monster_database: Dictionary = {}
@@ -61,7 +68,7 @@ func check_for_encounter() -> bool:
 		return false
 
 	if repel_steps_remaining > 0:
-		repel_steps_remaining -= 1
+		_spend_repel_step()
 		encounter_check_passed.emit()
 		return false
 
@@ -263,12 +270,95 @@ func _generate_enemy_party() -> Array:
 	return enemy_party
 
 
+const W1_TIERS_PATH: String = "res://data/w1_pool_tiers.json"
+
+
+## A W1 overworld pool plus its story tier: after the Rat King, its own species re-levelled by dragons defeated (main 26347).
+static func tiered_pool(pool_id: String, pool: Array, gs: Object) -> Array:
+	var out: Array = pool.duplicate()
+	var tier := w1_tier_for(pool_id, gs)
+	var levels: Array = tier.get("levels", [])
+	if levels.is_empty():
+		return out
+	var species: Array = []
+	for e in pool:
+		var base := spawn_base_id(str(e))
+		if not species.has(base):
+			species.append(base)
+	for i in species.size():
+		out.append("%s%s%d" % [species[i], LEVEL_MARK, int(levels[i % levels.size()])])
+	return out
+
+
+## A roamer's touch group at the pool's story tier: the leader takes the tier's top level; elites and marked ids pass through.
+static func tiered_group(pool_id: String, group: Array, gs: Object) -> Array:
+	var levels: Array = w1_tier_for(pool_id, gs).get("levels", [])
+	var out: Array = []
+	for i in group.size():
+		var id := str(group[i])
+		if levels.is_empty() or id.ends_with(ELITE_SUFFIX) or spawn_level_of(id) > 0:
+			out.append(group[i])
+		else:
+			out.append("%s%s%d" % [id, LEVEL_MARK, int(levels[i % levels.size()])])
+	return out
+
+
+## The tier a W1 pool stands at for this save; {} before the Rat King, for a pool outside W1, or with no save.
+static func w1_tier_for(pool_id: String, gs: Object) -> Dictionary:
+	if gs == null or not gs.has_method("is_story_flag_set"):
+		return {}
+	var cfg: Variant = _read_json(W1_TIERS_PATH)
+	if not (cfg is Dictionary) or not (cfg.get("pools", []) as Array).has(pool_id):
+		return {}
+	if not gs.is_story_flag_set(str(cfg.get("opens_with", ""))):
+		return {}
+	var beaten: int = 0
+	for flag in cfg.get("dragon_flags", []):
+		if gs.is_story_flag_set(str(flag)):
+			beaten += 1
+	for t in cfg.get("tiers", []):
+		if t is Dictionary and int(t.get("dragons_defeated", -1)) == beaten:
+			return t
+	return {}
+
+
+static func _read_json(path: String) -> Variant:
+	if not FileAccess.file_exists(path):
+		return null
+	return JSON.parse_string(FileAccess.get_file_as_string(path))
+
+
+func set_dungeon_depth(dungeon_id: String, floor: int) -> void:
+	current_dungeon_id = dungeon_id
+	current_dungeon_floor = floor
+
+
+func clear_dungeon_depth() -> void:
+	current_dungeon_id = ""
+	current_dungeon_floor = 0
+
+
+## Drops species that are not allowed on this dungeon floor. Unknown / unset depth leaves the pool alone.
+func _filter_depth_gated_minibosses(pool: Array) -> Array:
+	if current_dungeon_id == "" or current_dungeon_floor <= 0:
+		return pool
+	var out: Array = []
+	for id in pool:
+		var gates: Dictionary = MINIBOSS_EARLIEST_FLOOR.get(str(id), {})
+		if gates.is_empty() or not gates.has(current_dungeon_id):
+			out.append(id)
+			continue
+		if current_dungeon_floor >= int(gates[current_dungeon_id]):
+			out.append(id)
+	return out
+
+
 ## Strips permakilled species from a draw pool (permakill's second promise).
 func _filter_permakilled(pool: Array) -> Array:
 	if GameState == null or not ("permakilled_monster_types" in GameState) \
 			or GameState.permakilled_monster_types.is_empty():
 		return pool
-	return pool.filter(func(id): return not str(id) in GameState.permakilled_monster_types)
+	return pool.filter(func(id): return not spawn_base_id(str(id)) in GameState.permakilled_monster_types)
 
 
 func _try_generate_miniboss() -> Array:
@@ -289,6 +379,7 @@ func _try_generate_miniboss() -> Array:
 		return []
 
 	miniboss_pool = _filter_permakilled(miniboss_pool)
+	miniboss_pool = _filter_depth_gated_minibosses(miniboss_pool)
 	if miniboss_pool.is_empty():
 		return []
 	var miniboss_id = miniboss_pool[randi() % miniboss_pool.size()]
@@ -352,6 +443,12 @@ func _generate_hero_mimics_party() -> Array:
 
 func _create_enemy_data(enemy_id: String) -> Dictionary:
 	"""Create enemy data from monster database or fallback"""
+	# A spawn-marked level ("goblin@L14"): build the ordinary species, then re-level it for the floor that asked.
+	var marked_level := spawn_level_of(enemy_id)
+	if marked_level > 0:
+		var relevelled: Dictionary = apply_spawn_level(_create_enemy_data(spawn_base_id(enemy_id)), marked_level, monster_database)
+		relevelled["id"] = enemy_id
+		return relevelled
 	# A spawn-marked elite: strip the marker, build the ordinary species, then scale it.
 	var spawn_is_elite := enemy_id.ends_with(ELITE_SUFFIX)
 	if spawn_is_elite:
@@ -539,7 +636,20 @@ func use_repel(steps: int) -> void:
 ## One field step against a Repel charge. The world map does not roll step encounters, so this is the tick that path can call without starting a fight.
 func consume_repel_step() -> void:
 	if repel_steps_remaining > 0:
-		repel_steps_remaining -= 1
+		_spend_repel_step()
+
+
+## A Repel ran out in silence and the next roamer simply charged; the step that spends the last charge now says so.
+const REPEL_WORN_OFF_SFX := "repel_wears_off"
+
+
+func _spend_repel_step() -> void:
+	repel_steps_remaining -= 1
+	if repel_steps_remaining != 0:
+		return
+	var sm: Node = get_tree().root.get_node_or_null("SoundManager") if is_inside_tree() else null
+	if sm != null and sm.has_method("play_ui"):
+		sm.play_ui(REPEL_WORN_OFF_SFX)
 
 
 ## Enemy pool loading
@@ -658,6 +768,127 @@ func reset_for_new_game() -> void:
 	forced_encounter_next_step = false
 
 
+## An id suffix marking THIS SPAWN's level ("imp@L13"): a dungeon floor re-levels the species it draws so its trash sits near its boss.
+const LEVEL_MARK: String = "@L"
+## A re-levelled spawn's attack and magic, as a share of its band: floor trash must hit well under its own boss (cowir-main 2026-11-11).
+const SPAWN_OFFENSE_DIAL: float = 0.5
+
+
+## The level a spawn id asks for, or 0 when it carries no level mark.
+static func spawn_level_of(enemy_id: String) -> int:
+	var at := enemy_id.rfind(LEVEL_MARK)
+	if at <= 0:
+		return 0
+	var tail := enemy_id.substr(at + LEVEL_MARK.length())
+	return int(tail) if tail.is_valid_int() and int(tail) > 0 else 0
+
+
+## The catalog species of a spawn id: the id with its level mark removed.
+static func spawn_base_id(enemy_id: String) -> String:
+	return enemy_id.substr(0, enemy_id.rfind(LEVEL_MARK)) if spawn_level_of(enemy_id) > 0 else enemy_id
+
+
+## The catalog's own ordinary monsters set what a level's stats are: median stat per unit of the level curve, by authored level.
+const BAND_STATS: Array = ["max_hp", "attack", "defense", "magic", "magic_defense"]
+## Levels above this have no ordinary W1 rows to read (bosses and other worlds' dials), so the band holds its last value.
+const BAND_TOP_LEVEL: int = 15
+## Rewards band as RAW medians per authored level: an L1 slime pays 15 a level where the rest of the catalog pays about 8.5.
+const PAY_KEYS: Array = ["exp_reward", "gold_reward"]
+## How much of the native band's HP a re-levelled spawn carries; the floor fights are tuned with this one number.
+const SPAWN_HP_DIAL: float = 1.0
+
+
+## {stat: {level: median(stat / level_multiplier(level))}} over ordinary rows (no boss, miniboss or elite) up to BAND_TOP_LEVEL.
+static func native_bands(db: Dictionary) -> Dictionary:
+	var samples: Dictionary = {}
+	for id in db:
+		var row: Variant = db[id]
+		if not (row is Dictionary) or row.get("boss", false) or row.get("miniboss", false) or row.get("field_elite", false):
+			continue
+		var lv := int(row.get("level", 0))
+		if lv < 1 or lv > BAND_TOP_LEVEL or spawn_level_of(str(id)) > 0:
+			continue
+		var stats: Dictionary = row.get("stats", {})
+		for stat in BAND_STATS:
+			if stats.has(stat):
+				if not samples.has(stat):
+					samples[stat] = {}
+				if not samples[stat].has(lv):
+					samples[stat][lv] = []
+				samples[stat][lv].append(float(stats[stat]) / Combatant.level_multiplier(lv))
+		for pay in PAY_KEYS:
+			if float(row.get(pay, 0)) > 0.0:
+				if not samples.has(pay):
+					samples[pay] = {}
+				if not samples[pay].has(lv):
+					samples[pay][lv] = []
+				samples[pay][lv].append(float(row[pay]))
+	var bands: Dictionary = {}
+	for stat in samples:
+		bands[stat] = {}
+		for lv in samples[stat]:
+			var vals: Array = samples[stat][lv]
+			vals.sort()
+			var mid := vals.size() / 2
+			bands[stat][lv] = vals[mid] if vals.size() % 2 == 1 else (vals[mid - 1] + vals[mid]) / 2.0
+	return bands
+
+
+## A band's value at any level: linear between the authored levels around it, held flat past either end.
+## `extend` carries the band's own end-to-end slope past its top (HP: the catalog's ordinary rows stop at L11, and party burst does not).
+static func band_at(band: Dictionary, level: int, extend: bool = false) -> float:
+	if band.is_empty():
+		return 0.0
+	var levels: Array = band.keys()
+	levels.sort()
+	if level <= int(levels[0]):
+		return float(band[levels[0]])
+	if level >= int(levels[-1]):
+		var top := float(band[levels[-1]])
+		if not extend or levels.size() < 2:
+			return top
+		var slope := (top - float(band[levels[0]])) / float(int(levels[-1]) - int(levels[0]))
+		return top + maxf(0.0, slope) * float(level - int(levels[-1]))
+	for i in range(1, levels.size()):
+		if level <= int(levels[i]):
+			var lo := int(levels[i - 1])
+			var hi := int(levels[i])
+			return lerpf(float(band[lo]), float(band[hi]), float(level - lo) / float(hi - lo))
+	return float(band[levels[-1]])
+
+
+## What a re-levelled spawn's reward is multiplied by: the target level's median reward over its own level's; linear in level with no band.
+static func spawn_pay_ratio(band: Dictionary, base_level: int, level: int) -> float:
+	var own := band_at(band, base_level, true)
+	var target := band_at(band, level, true)
+	return target / own if own > 0.0 and target > 0.0 else float(level) / float(maxi(1, base_level))
+
+
+## Re-levels built enemy data to the TARGET level's native band: the species keeps its share of its own level's median (cowir-battle 2026-11-11).
+static func apply_spawn_level(data: Dictionary, level: int, db: Dictionary) -> Dictionary:
+	var base_level := maxi(1, int(data.get("level", 1)))
+	if level <= 0 or level == base_level:
+		return data
+	var bands := native_bands(db)
+	for key in BAND_STATS:
+		if not data.has(key):
+			continue
+		var band: Dictionary = bands.get(key, {})
+		var own := band_at(band, base_level, key == "max_hp") * Combatant.level_multiplier(base_level)
+		var target := band_at(band, level, key == "max_hp") * Combatant.level_multiplier(level)
+		var grown: float = float(data[key]) * (target / own if own > 0.0 else Combatant.level_multiplier(level) / Combatant.level_multiplier(base_level))
+		if key in ["attack", "magic"]:
+			grown *= SPAWN_OFFENSE_DIAL
+		elif key == "max_hp":
+			grown *= SPAWN_HP_DIAL
+		data[key] = maxi(1, int(round(grown)))
+	for pay in PAY_KEYS:
+		data[pay] = int(round(float(data.get(pay, 0)) * spawn_pay_ratio(bands.get(pay, {}), base_level, level)))
+	data["level"] = level
+	data["spawn_level"] = level
+	return data
+
+
 ## An id suffix marking THIS SPAWN as a field elite. Elite-ness belongs to the spawn, not the
 ## species: five of six worlds promote an ordinary monster to elite duty, so flagging the
 ## species would make every routine encounter with it an elite fight. The marker rides in the
@@ -685,6 +916,12 @@ func _load_field_elite_cfg() -> Dictionary:
 	else:
 		push_error("[ELITE] %s did not parse as an object" % FIELD_ELITE_DATA)
 	return _field_elite_cfg
+
+
+## A field elite's own lines, keyed by species; {} for a species with none (a boss speaks from monsters.json).
+func field_elite_lines(species: String) -> Dictionary:
+	var lines = _load_field_elite_cfg().get("elite_lines", {}).get(species, {})
+	return (lines as Dictionary).duplicate(true) if lines is Dictionary else {}
 
 
 ## The party average at the moment the fight starts, not the monster's authored level.

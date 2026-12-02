@@ -1127,7 +1127,7 @@ func _read_save_file(slot: int) -> Dictionary:
 ## migrating there multiplied fixtures that were never saves (14 red tests said so).
 ## A file on disk is the only input that can predate the denomination.
 ## The values a load just APPLIED, for the log: a setting is otherwise visible only when changed. Never BYOK.
-const LOGGED_SETTINGS := ["text_size_scale", "color_blind_mode", "reduce_flashes", "screen_shake_enabled", "default_battle_speed", "encounter_rate_multiplier", "dash_always_on", "llm_enabled"]
+const LOGGED_SETTINGS := ["text_size_scale", "color_blind_mode", "reduce_flashes", "screen_shake_enabled", "default_battle_speed", "encounter_rate_multiplier", "dash_always_on", "llm_enabled", "voiced_dialogue_enabled"]
 
 
 static func applied_settings_summary() -> String:
@@ -1237,6 +1237,14 @@ static func migrate_v3_speed_index(v3_index: int) -> int:
 	return BATTLE_SCENE_SCRIPT.BATTLE_SPEEDS.find(legacy[v3_index])
 
 
+## A v4 battle_speed_index on today's ladder: every rung keeps the exact speed the player picked. -1 for an index the v4 ladder lacked.
+static func migrate_v4_speed_index(v4_index: int) -> int:
+	var legacy: Array[float] = BATTLE_SCENE_SCRIPT.LEGACY_V4_BATTLE_SPEEDS
+	if v4_index < 0 or v4_index >= legacy.size():
+		return -1
+	return BATTLE_SCENE_SCRIPT.BATTLE_SPEEDS.find(legacy[v4_index])
+
+
 func save_settings() -> void:
 	"""Save global game settings (battle speed, audio, display options)."""
 	var settings = {
@@ -1244,6 +1252,7 @@ func save_settings() -> void:
 		"speed_scale_v2": true,
 		"speed_scale_v3": true,
 		"speed_scale_v4": true,
+		"speed_scale_v5": true,
 		"battle_speed_index": BATTLE_SCENE_SCRIPT._battle_speed_index,
 		"show_controller_overlay": GameState.show_controller_overlay if GameState else true,
 		"battle_fx_flags": GameState.battle_fx_flags if GameState else {},
@@ -1264,6 +1273,7 @@ func save_settings() -> void:
 	if GameState:
 		settings["music_volume"] = GameState.music_volume
 		settings["sfx_volume"] = GameState.sfx_volume
+		settings["voice_volume"] = GameState.voice_volume
 		settings["text_speed"] = GameState.text_speed
 		# Tick 222: accessibility text scale.
 		if "text_size_scale" in GameState:
@@ -1276,6 +1286,10 @@ func save_settings() -> void:
 		settings["encounter_rate_multiplier"] = GameState.encounter_rate_multiplier
 		settings["screen_shake_enabled"] = GameState.screen_shake_enabled
 		settings["advance_commits_at_limit"] = GameState.advance_commits_at_limit
+		settings["left_right_confirm"] = GameState.left_right_confirm
+		if "voiced_dialogue_enabled" in GameState:
+			settings["voiced_dialogue_enabled"] = GameState.voiced_dialogue_enabled
+		settings["companion_menu_tips"] = GameState.companion_menu_tips
 		settings["default_battle_speed"] = GameState.default_battle_speed
 		settings["debug_log_enabled"] = GameState.debug_log_enabled
 		settings["debug_all_pcs_unlocked"] = GameState.debug_all_pcs_unlocked
@@ -1392,6 +1406,8 @@ func load_settings() -> void:
 		var idx = int(settings["battle_speed_index"])
 		if not settings.get("speed_scale_v4", false):
 			idx = migrate_v3_speed_index(idx)
+		elif not settings.get("speed_scale_v5", false):
+			idx = migrate_v4_speed_index(idx)
 		if idx >= 0 and idx < BATTLE_SCENE_SCRIPT.BATTLE_SPEEDS.size():
 			BATTLE_SCENE_SCRIPT._battle_speed_index = idx
 			applied_speed_index = idx
@@ -1433,6 +1449,10 @@ func load_settings() -> void:
 			GameState.sfx_volume = clampi(int(settings["sfx_volume"]), 0, 100)
 			if SoundManager and SoundManager.has_method("set_sfx_volume"):
 				SoundManager.set_sfx_volume(GameState.sfx_volume / 100.0)
+		if settings.has("voice_volume"):
+			GameState.voice_volume = clampi(int(settings["voice_volume"]), 0, 100)
+			if SoundManager and SoundManager.has_method("set_voice_volume"):
+				SoundManager.set_voice_volume(GameState.voice_volume / 100.0)
 		if settings.has("text_speed"):
 			var ts = str(settings["text_speed"])
 			GameState.text_speed = ts if ts in VALID_TEXT_SPEEDS else "normal"
@@ -1453,6 +1473,18 @@ func load_settings() -> void:
 			GameState.screen_shake_enabled = bool(settings["screen_shake_enabled"])
 		if settings.has("advance_commits_at_limit"):
 			GameState.advance_commits_at_limit = bool(settings["advance_commits_at_limit"])
+		# Absent key stays off. An old settings.json must not inherit confirm-on-Left.
+		if settings.has("left_right_confirm"):
+			GameState.left_right_confirm = bool(settings["left_right_confirm"])
+		elif "left_right_confirm" in GameState:
+			GameState.left_right_confirm = false
+		# Absent key stays off until struktured rules a default.
+		if settings.has("voiced_dialogue_enabled") and "voiced_dialogue_enabled" in GameState:
+			GameState.voiced_dialogue_enabled = bool(settings["voiced_dialogue_enabled"])
+		elif "voiced_dialogue_enabled" in GameState:
+			GameState.voiced_dialogue_enabled = false
+		# Absent key is ON: a settings.json from before the tips existed gets them.
+		GameState.companion_menu_tips = bool(settings.get("companion_menu_tips", true))
 		# v3-gated: a pre-v3 file's stale engine value silently UNDID the speed migration 40 lines above
 		if settings.has("default_battle_speed") and settings.get("speed_scale_v3", false):
 			# Validate against actual BATTLE_SPEEDS — fall back to the default if drift.
@@ -1463,10 +1495,15 @@ func load_settings() -> void:
 		# Index is what the next battle applies; a stale default lit the wrong chip after save.
 		if applied_speed_index >= 0:
 			GameState.default_battle_speed = BATTLE_SCENE_SCRIPT.BATTLE_SPEEDS[applied_speed_index]
+		# Absent key stays off. An old settings.json that never set this must not turn the overlay on.
 		if settings.has("debug_log_enabled"):
 			GameState.debug_log_enabled = bool(settings["debug_log_enabled"])
 			if DebugLogOverlay and DebugLogOverlay.has_method("set_enabled"):
 				DebugLogOverlay.set_enabled(GameState.debug_log_enabled)
+		elif "debug_log_enabled" in GameState:
+			GameState.debug_log_enabled = false
+			if DebugLogOverlay and DebugLogOverlay.has_method("set_enabled"):
+				DebugLogOverlay.set_enabled(false)
 		if settings.has("debug_all_pcs_unlocked"):
 			GameState.debug_all_pcs_unlocked = bool(settings["debug_all_pcs_unlocked"])
 		# Wave C: dynamic-dialogue preference. Push to LLMService so the

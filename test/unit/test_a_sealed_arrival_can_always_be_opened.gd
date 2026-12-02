@@ -6,8 +6,8 @@ const SoundState := preload("res://test/unit/helpers/sound_state.gd")
 ## VISIBLE IN THE GEOMETRY. Three dungeon arrivals land on a cell sealed in the floor's initial
 ## state — driven with the real `_transition_to_floor` and the real body, every direction blocked:
 ##
-##     whispering f3  stairs_up (11,11)   gate (11,10), lever `sw0` at (5,10)
-##     whispering f4  stairs_up  (6,11)   `G` lock gate between D(6,9) and U(6,11)
+##     whispering f3  stairs_up   gate flipped by lever `sw0` at (5,10); U is at the far end
+##     whispering f4  stairs_up   `G` lock gate is the maze chokepoint; U is at the far end
 ##     ice f2         stairs_up (17,13)   gate (16,13), lever `sw2`
 ##
 ## I first reported those four as soft-locks. They are the unsolved state of the Zelda-style gates
@@ -29,6 +29,12 @@ const CASES := [
 ]
 
 var _vp: SubViewport = null
+var _saved_constants: Dictionary = {}
+
+
+## The real `_transition_to_floor` persists `<cave_id>_floor`, so the file restores every constant it found (a saved floor 3 fired the chain test's mage).
+func before_all() -> void:
+	_saved_constants = GameState.game_constants.duplicate(true)
 
 
 ## \u26d4 BOTH PERSISTED KEYS, AND THE SECOND ONE CAUGHT ME. Puzzle switches live under
@@ -216,3 +222,4 @@ func test_every_sealed_arrival_rests_on_a_named_limb() -> void:
 
 func after_all() -> void:
 	SoundState.restore()
+	GameState.game_constants = _saved_constants.duplicate(true)

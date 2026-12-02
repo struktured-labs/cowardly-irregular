@@ -157,6 +157,13 @@ static func _manifest_section(section: String) -> Dictionary:
 	return {}
 
 
+## The sheet path an overworld section DECLARES for an id, or "" when it declares none.
+static func overworld_sheet_path(section: String, id: String) -> String:
+	_load_manifest()
+	var entry = _manifest_section(section).get(id, {})
+	return str(entry.get("path", "")) if entry is Dictionary else ""
+
+
 ## The same question for any overworld section — players, npcs, monsters all declare walk rows.
 ##
 ## ⛔ ONE OWNER, NOT ONE PER SECTION. A third near-identical copy is how this fleet ended up
@@ -255,7 +262,7 @@ static func load_battle_effect_texture(key: String) -> Texture2D:
 	return tex if tex is Texture2D else null
 
 
-## Where the FIGURE sits inside frame 0, not where the frame is. Job sheets place their
+## Where the FIGURE sits inside the frame a sheet idles on (frame 0, or a monster's idle start), not where the frame is. Job sheets place their
 ## figures very differently — measured 2026-09-16, the Fighter fills 0.38 of its 256px frame
 ## with its head at y=66, the Cleric's head at y=10 — so any geometry cut from the FRAME is
 ## framing empty space for some jobs and the character for others.
@@ -284,15 +291,31 @@ static func figure_rect(sheet_path: String) -> Rect2i:
 	if frame <= 0 or img.get_width() < frame:
 		_figure_rect_cache[sheet_path] = empty
 		return empty
-	var used: Rect2i = img.get_region(Rect2i(0, 0, frame, frame)).get_used_rect()
+	var at: int = clampi(_idle_start_frame(sheet_path), 0, img.get_width() / frame - 1)
+	var used: Rect2i = img.get_region(Rect2i(at * frame, 0, frame, frame)).get_used_rect()
 	_figure_rect_cache[sheet_path] = used
 	return used
+
+
+## The frame a monster sheet's idle starts on, which a bust is offset into; 0 for any other sheet.
+static func _idle_start_frame(sheet_path: String) -> int:
+	_load_manifest()
+	for id in _monster_manifest:
+		var e = _monster_manifest[id]
+		if e is Dictionary and str(e.get("path", "")) == sheet_path:
+			var idle = (e.get("animations", {}) as Dictionary).get("idle", {}) if e.get("animations", {}) is Dictionary else {}
+			return int(idle.get("start", 0)) if idle is Dictionary else 0
+	return 0
 
 
 ## A head-and-shoulders box around the FIGURE, square so every job renders at one aspect.
 ## `ratio` is the fraction of the FIGURE's height the bust keeps (0.55 = head + torso).
 ## Falls back to the old frame-relative crop when the sheet has no opaque pixels to measure.
+## A monster sheet may declare `bust_rect` [x, y, w, h]: a wide boss's figure square is its whole body (storm dragon, .774).
 static func bust_region(sheet_path: String, frame: int, ratio: float) -> Rect2i:
+	var declared := declared_bust_rect(sheet_path)
+	if declared.size.x > 0:
+		return declared
 	var fig := figure_rect(sheet_path)
 	if fig.size.x <= 0 or fig.size.y <= 0:
 		return Rect2i(0, 0, frame, int(float(frame) * ratio))
@@ -302,6 +325,19 @@ static func bust_region(sheet_path: String, frame: int, ratio: float) -> Rect2i:
 	var x: int = clampi(fig.position.x + fig.size.x / 2 - side / 2, 0, frame - side)
 	var y: int = clampi(fig.position.y - headroom, 0, frame - side)
 	return Rect2i(x, y, side, side)
+
+
+## The monster_sheets entry whose path is `sheet_path` and its `bust_rect`, or an empty rect.
+static func declared_bust_rect(sheet_path: String) -> Rect2i:
+	_load_manifest()
+	for id in _monster_manifest:
+		var e = _monster_manifest[id]
+		if e is Dictionary and str(e.get("path", "")) == sheet_path:
+			var r = e.get("bust_rect", [])
+			if r is Array and r.size() == 4:
+				return Rect2i(int(r[0]), int(r[1]), int(r[2]), int(r[3]))
+			return Rect2i()
+	return Rect2i()
 
 
 static func has_artist_sheet(job_id: String) -> bool:
@@ -500,6 +536,9 @@ static func load_monster_sprite_frames(monster_id: String, base_id: String = "")
 				base_anims = ba
 
 	var sprite_frames = SpriteFrames.new()
+	## An animation's optional "impact": the frame (0-based, within the animation) its hit lands on.
+	## BattleAnimator.impact_time reads it; absent = the hit lands on the first frame, as it always has.
+	var impact_frames: Dictionary = {}
 	# maxi() floors a NARROW sheet at one column; a ZERO declaration is refused above, because this division runs first.
 	var cols_per_row: int = maxi(1, texture.get_width() / frame_width)
 
@@ -507,6 +546,8 @@ static func load_monster_sprite_frames(monster_id: String, base_id: String = "")
 		var anim_data = animations[anim_name]
 		var start_frame: int = anim_data.get("start", 0)
 		var end_frame: int = anim_data.get("end", start_frame)
+		if anim_data.has("impact"):
+			impact_frames[anim_name] = int(anim_data["impact"])
 
 		sprite_frames.add_animation(anim_name)
 		var anim_fps: float = fps
@@ -529,6 +570,7 @@ static func load_monster_sprite_frames(monster_id: String, base_id: String = "")
 
 	if not has_usable_frames(sprite_frames):
 		return null
+	sprite_frames.set_meta("impact_frames", impact_frames)
 
 	print("[SPRITES] Loaded monster sheet for '%s' (%d animations)" % [monster_id, usable_animation_count(sprite_frames)])
 	return sprite_frames
@@ -752,4 +794,10 @@ static func _load_external_sheet(sheet_data: Dictionary, job_id: String) -> Spri
 
 		loaded_any = true
 
+	## The sheet's optional "impact_frames": {animation: the frame its hit lands on}. See BattleAnimator.impact_time.
+	var impacts = sheet_data.get("impact_frames", {})
+	sprite_frames.set_meta("impact_frames", impacts if impacts is Dictionary else {})
+	## "second_impact_frames": a swing's second hit (the Rogue's bolt). See BattleAnimator.second_impact_time.
+	var seconds = sheet_data.get("second_impact_frames", {})
+	sprite_frames.set_meta("second_impact_frames", seconds if seconds is Dictionary else {})
 	return sprite_frames if loaded_any else null

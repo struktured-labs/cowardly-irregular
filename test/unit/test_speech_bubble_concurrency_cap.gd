@@ -7,9 +7,17 @@ extends GutTest
 ## own still-showing bubble instead of double-bubbling them.
 
 
+var _saved_scale: float = 1.0
+
+
 func before_each() -> void:
 	BattleSpeechBubble._live.clear()
+	_saved_scale = Engine.time_scale
 	Engine.time_scale = BattleSpeechBubble.SUPPRESS_TIME_SCALE * 0.5
+
+
+func after_each() -> void:
+	Engine.time_scale = _saved_scale
 
 
 func _host() -> Control:

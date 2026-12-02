@@ -57,7 +57,7 @@ func has_llm() -> bool:
 ## build + LLMService.complete_json call, second-pass parse, and every
 ## fallback branch. Every branch emits composition_ready; failure branches
 ## additionally emit composition_failed(reason, details) first.
-func compose_async(domain: String, prompt_text: String, character_id: String = "", current_rules: Array = []) -> Dictionary:
+func compose_async(domain: String, prompt_text: String, character_id: String = "", current_rules: Array = [], cancel_token: Dictionary = {}) -> Dictionary:
 	if not domain in _VALID_DOMAINS:
 		var err = _empty_result(domain, character_id, "fallback")
 		err["errors"] = ["invalid domain: '%s'" % domain]
@@ -97,7 +97,9 @@ func compose_async(domain: String, prompt_text: String, character_id: String = "
 	var prompt: String = DialoguePromptsScript.build_rule_composition(
 		domain, prompt_text, current_rules, kit_context)
 	var svc = get_node_or_null("/root/LLMService")
-	var raw: Variant = await svc.complete_json(prompt, DialoguePromptsScript.SCHEMA_RULE_COMPOSITION, DialoguePromptsScript.FALLBACK_RULE_COMPOSITION)
+	## Plain JSON mode: under a schema llama3 wrote rules_json as one object, or fewer rules than the ask named.
+	var raw: Variant = await svc.complete_json(prompt, DialoguePromptsScript.SCHEMA_RULE_COMPOSITION, DialoguePromptsScript.FALLBACK_RULE_COMPOSITION,
+		{svc.PLAIN_JSON: true, svc.CANCEL_TOKEN: cancel_token})
 
 	var reply: Dictionary = raw if typeof(raw) == TYPE_DICTIONARY else DialoguePromptsScript.FALLBACK_RULE_COMPOSITION.duplicate(true)
 
@@ -356,7 +358,11 @@ func _drop_unusable_rules(rules: Array, character_id: String, domain_system) -> 
 		if errs.is_empty():
 			kept.append(r)
 		else:
-			dropped.append(str(errs[0]))
+			## The note reaches the player; the deep check's text is the model's repair hint, so translate rather than reword it.
+			var said: String = str(errs[0])
+			if character_id != "" and r is Dictionary:
+				said = ScriptShareManager.player_text_for_finding(said, r, character_id)
+			dropped.append(said)
 	if dropped.is_empty():
 		return notes
 	# SUBSTANTIVE FLOOR — and it subsumes the empty case: an empty `kept` has no
@@ -889,6 +895,12 @@ func _normalise_autobattle_shapes(rules: Array, kit_context: Dictionary) -> Arra
 			if typeof(a) != TYPE_DICTIONARY:
 				continue
 			var atype: String = str(a.get("type", ""))
+			## An item action naming a spell of this kit and no item ("item: cure", "item: channel") is that spell.
+			var aid: String = str(a.get("id", ""))
+			if atype == "item" and kit.has(aid) and ItemSystem.get_item(aid).is_empty():
+				a["type"] = "ability"
+				notes.append("Read item '%s' as the ability it names — %s is not an item." % [aid, aid])
+				continue
 			if actions_ok.has(atype) or not kit.has(atype):
 				continue
 			a["type"] = "ability"

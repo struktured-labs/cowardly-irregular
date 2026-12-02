@@ -84,7 +84,15 @@ VOICE_TIER_FILE="tmp/web_stage.voice_tier"
 rm -f "$VOICE_TIER_FILE"
 if [ "$VOICE_KBPS" -ne 0 ]; then
     echo "[stage] 1b voice tier @ ${VOICE_KBPS} kbps / ${VOICE_AR} Hz"
-    VOICE_TIER="$(./tools/make_web_voice.sh "$VOICE_KBPS" "$VOICE_AR" | tail -1)"
+    # ⛔ PRINT THE TOOL'S LINES, KEEP ONLY THE LAST AS THE PATH. This was `$(… | tail -1)`, which
+    # threw away every other stdout line, including make_web_voice.sh's own decode gate verdict
+    # `[audio-decode] N track(s) decoded and matched their master`. The gate ran on every publish
+    # and no publish log ever showed it, so on 2026-11-13 deploy concluded the shipped web voice
+    # was never decoded and main built on that (25112/25116, both withdrawn). A gate FAIL still
+    # stops here: under `set -euo pipefail` a failing substitution in a plain assignment exits.
+    _VOICE_OUT="$(./tools/make_web_voice.sh "$VOICE_KBPS" "$VOICE_AR")"
+    printf '%s\n' "$_VOICE_OUT" | sed '$d'
+    VOICE_TIER="$(printf '%s\n' "$_VOICE_OUT" | tail -1)"
     V_TIER_N=$(find "$VOICE_TIER" -name '*.ogg' | wc -l)
     # The corpus is make_web_voice.sh's own --list: one definition, so this count cannot drift
     # from the tier when the corpus grows (it did: boss_line_* joined voice_* on 2026-11-01).
@@ -216,6 +224,17 @@ for x in pats:
     kept.append(x)
 print(f"[stage]     dropped {len(dropped)} live music exclusion(s), kept {len(kept)}")
 for d in dropped: print(f"[stage]       - {d}")
+# desktop_only (data/music_manifest.json) is the ONE music exclusion the stage adds rather than
+# drops: tracks struktured keeps off web for size. check_pck_complete.py reads the same flag.
+import json as _json
+_m = _json.load(open("data/music_manifest.json")); _m = _m.get("tracks", _m)
+_do = sorted({str(v["file"]).replace("res://", "") for v in _m.values()
+              if isinstance(v, dict) and v.get("desktop_only") is True and v.get("file")})
+for f in _do:
+    if not os.path.isfile(f):
+        sys.exit(f"[stage] BLOCKED: desktop_only names {f}, which is not on disk.")
+kept += _do
+print(f"[stage]     desktop_only: {len(_do)} music master(s) kept off web")
 open(p, "w").write(s[:j+16] + ", ".join(kept) + s[k:])
 
 # DERIVE how many masters should survive the SURVIVING filters. Comparing against

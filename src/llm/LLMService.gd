@@ -33,6 +33,12 @@ signal inference_succeeded(mode: String)
 
 # ── Constants ─────────────────────────────────────────────────────────────────
 const QUEUE_CAP:          int    = 16    # Max queued (waiting) requests.
+## opts key: this request belongs to no scene, so a scene change does not cancel it.
+const OUTLIVES_SCENE_CHANGE := "outlives_scene_change"
+## A JSON request with this opt goes out in plain JSON mode, with no schema: measured, the Rule Composer reads 12/12 that way and 10/12 under any schema.
+const PLAIN_JSON := "plain_json"
+## opts key: a Dictionary the caller shares; setting its "cancelled" true abandons the request like a timeout, so a dismissed screen does not keep the single queue busy.
+const CANCEL_TOKEN := "cancel_token"
 const CACHE_TTL_SECONDS:  float  = 300.0 # 5-minute TTL on cached responses.
 const MAX_TEXT_CHARS:     int    = 2000  # Hard cap on free-text responses.
 const MAX_CHOICE_TOKENS:  int    = 120   # Guard for choice-string length.
@@ -78,6 +84,8 @@ var _cache: Dictionary = {}
 
 # Single in-flight slot: id of the current request, or "" if idle.
 var _inflight_id: String = ""
+## The opts of the request in flight; cancel_all reads whether it outlives a scene change.
+var _inflight_opts: Dictionary = {}
 
 # Queue of pending requests: Array of { id, resolve_signal, prompt, mode, opts, valid_options, fallback }
 var _queue: Array[Dictionary] = []
@@ -341,6 +349,11 @@ func is_idle() -> bool:
 	return _inflight_id == "" and _queue.is_empty()
 
 
+## Someone is waiting behind the request in flight.
+func has_queued_request() -> bool:
+	return not _queue.is_empty()
+
+
 ## JSON-mode completion validated against `schema`.
 ## `schema` keys are required; primitive type and enum constraints are checked.
 ## Returns `fallback` on any failure.
@@ -369,6 +382,13 @@ func complete_json(prompt: String, schema: Dictionary, fallback: Variant, opts: 
 	# JSON responses are not cached (high variance + ephemeral by design).
 	var merged_opts: Dictionary = opts.duplicate()
 	merged_opts["json_mode"] = true
+	## A feature whose guard leaves a key optional sends its own fuller schema: one built from the guard forbids that key on the wire.
+	var wire: Variant = merged_opts.get("wire_schema")
+	merged_opts.erase("wire_schema")
+	merged_opts["json_schema"] = wire if wire is Dictionary and not (wire as Dictionary).is_empty() else to_json_schema(schema)
+	if bool(merged_opts.get(PLAIN_JSON, false)):
+		merged_opts.erase("json_schema")
+	merged_opts.erase(PLAIN_JSON)
 
 	var raw: Variant = await _submit_and_wait(prompt, merged_opts)
 	if raw == null:
@@ -461,31 +481,40 @@ func abort_all_conversations() -> void:
 ## _process_queue so re-entrancy is double-safe.
 func cancel_all(reason: String = "scene_change") -> void:
 	_draining = true
+	## A scene change spares a request that belongs to no scene (opts.outlives_scene_change); any other reason cancels everything.
+	var spare: bool = reason == "scene_change"
 
 	# Snapshot the in-flight id so we can mark + resolve it without leaving
 	# state observably half-cleared while we resolve.
 	var in_id: String = _inflight_id
-	_inflight_id = ""
-	if in_id != "":
-		## No _cancelled_ids entry: an in-flight id is never in _queue, so
-		## _process_queue — the only reader — can never see it.
-		_resolve_box(in_id, null)
-		_pending_boxes.erase(in_id)
+	var keep_inflight: bool = spare and in_id != "" and bool(_inflight_opts.get(OUTLIVES_SCENE_CHANGE, false))
+	if not keep_inflight:
+		_inflight_id = ""
+		if in_id != "":
+			## No _cancelled_ids entry: an in-flight id is never in _queue, so
+			## _process_queue — the only reader — can never see it.
+			_resolve_box(in_id, null)
+			_pending_boxes.erase(in_id)
 
 	# Drain the queue — resolve each box with null so awaiting callers unblock.
-	## No _cancelled_ids entries: _queue is cleared below, so nothing marked
-	## here could ever reach the reader.
+	## No _cancelled_ids entries: a drained id leaves _queue below, so nothing marked here could ever reach the reader.
+	var kept: Array[Dictionary] = []
 	for item in _queue:
+		if spare and bool((item["opts"] as Dictionary).get(OUTLIVES_SCENE_CHANGE, false)):
+			kept.append(item)
+			continue
 		var id: String = item["id"]
 		_resolve_box(id, null)
 		_pending_boxes.erase(id)
 	_queue.clear()
+	_queue.append_array(kept)
 
 	# Now tell the backend to abort its HTTPRequest.  Any synchronously emitted
 	# request_finished will hit the stale-id guard cleanly (in_id != _inflight_id="")
 	# and the _draining flag below means even if it did reach _process_queue,
 	# it would no-op.
-	if _active_backend != null:
+	## The service sends one request at a time, so a spared in-flight request is the backend's only one: nothing to abort.
+	if _active_backend != null and not keep_inflight:
 		_active_backend.cancel_all()
 
 	## The response cache is scene-scoped by contract — _get_cache's own severity
@@ -494,6 +523,8 @@ func cancel_all(reason: String = "scene_change") -> void:
 
 	_draining = false
 	print("[LLMService] cancel_all: %s" % reason)
+	## A spared request that was waiting behind a cancelled one goes out now.
+	_process_queue()
 
 
 # ── Internal: request dispatch ────────────────────────────────────────────────
@@ -536,6 +567,7 @@ func _submit_and_wait(prompt: String, opts: Dictionary) -> Variant:
 
 	# No in-flight — submit immediately.
 	_inflight_id = id
+	_inflight_opts = opts
 	_active_backend.submit(id, prompt, opts)
 	await _await_box(id, opts)
 	# B1 (robust return): capture before returning — see note above.
@@ -557,6 +589,9 @@ func _await_box(id: String, opts: Dictionary = {}) -> void:
 		# No client guard — fall back to legacy unbounded poll.
 		while _pending_boxes.has(id) and not _pending_boxes[id][0]:
 			await get_tree().process_frame
+			if _token_cancelled(opts) and _pending_boxes.has(id) and not _pending_boxes[id][0]:
+				_abandon(id, opts, false)
+				return
 		return
 
 	# Wave F B4 fix — use wall-clock ticks instead of get_process_delta_time().
@@ -568,6 +603,9 @@ func _await_box(id: String, opts: Dictionary = {}) -> void:
 	while _pending_boxes.has(id) and not _pending_boxes[id][0]:
 		await get_tree().process_frame
 		var elapsed: float = float(Time.get_ticks_msec() - t0_msec) / 1000.0
+		if _token_cancelled(opts) and _pending_boxes.has(id) and not _pending_boxes[id][0]:
+			_abandon(id, opts, false)
+			return
 		if elapsed >= timeout and _pending_boxes.has(id) and not _pending_boxes[id][0]:
 			# Client timeout. Resolve the box with null so the awaiting
 			# caller's fallback path fires immediately. Mark the id
@@ -580,32 +618,43 @@ func _await_box(id: String, opts: Dictionary = {}) -> void:
 			#       cleanly without re-resolving the box.
 			# The _pending_boxes entry is erased here so the orphan can't
 			# accidentally resolve into a re-used dict key later.
-			_cancelled_ids[id] = true
-			_resolve_box(id, null)
-			_pending_boxes.erase(id)
-			if _inflight_id == id:
-				_inflight_id = ""
-			# R6 (no orphan requests): now that _inflight_id no longer points at
-			# this id, ask the backend to abort the still-running HTTPRequest so
-			# the node doesn't linger until the server (or the 30s HTTPRequest
-			# timeout) replies. HTTPBackend.cancel(id) frees the HTTPRequest and
-			# emits request_finished(id, ...) — possibly SYNCHRONOUSLY. That is
-			# safe, and MEASURED which defence carries it (see
-			# test_a_late_reply_cannot_overwrite_the_fallback):
-			#   - LOAD-BEARING: _pending_boxes.erase(id) above. Remove it and the
-			#     sync emit revives the request — that arm reds.
-			#   - BELT AND BRACES: clearing _inflight_id before this call makes the
-			#     stale-id guard hold too. Moving it AFTER the cancel reds nothing,
-			#     so do not treat the ordering as the protection; the erase is.
-			# This is independent of the cancel_all() path: _draining stays false
-			# here, but the stale-id guard alone makes the sync emit harmless.
-			if _active_backend != null and _active_backend.has_method("cancel"):
-				_active_backend.cancel(id)
-			var mode_label: String = MODE_JSON if opts.get("json_mode", false) else MODE_TEXT
-			inference_failed.emit(mode_label, "client_timeout")
-			# Kick the queue so any pending request runs immediately.
-			_process_queue()
+			_abandon(id, opts, true)
 			return
+
+
+## Shared by the client timeout and a caller's cancel token: resolve the caller with null, free the queue, abort the backend. A cancel reports no failure.
+func _abandon(id: String, opts: Dictionary, timed_out: bool) -> void:
+	_cancelled_ids[id] = true
+	_resolve_box(id, null)
+	_pending_boxes.erase(id)
+	if _inflight_id == id:
+		_inflight_id = ""
+	# R6 (no orphan requests): now that _inflight_id no longer points at
+	# this id, ask the backend to abort the still-running HTTPRequest so
+	# the node doesn't linger until the server (or the 30s HTTPRequest
+	# timeout) replies. HTTPBackend.cancel(id) frees the HTTPRequest and
+	# emits request_finished(id, ...) — possibly SYNCHRONOUSLY. That is
+	# safe, and MEASURED which defence carries it (see
+	# test_a_late_reply_cannot_overwrite_the_fallback):
+	#   - LOAD-BEARING: _pending_boxes.erase(id) above. Remove it and the
+	#     sync emit revives the request — that arm reds.
+	#   - BELT AND BRACES: clearing _inflight_id before this call makes the
+	#     stale-id guard hold too. Moving it AFTER the cancel reds nothing,
+	#     so do not treat the ordering as the protection; the erase is.
+	# This is independent of the cancel_all() path: _draining stays false
+	# here, but the stale-id guard alone makes the sync emit harmless.
+	if _active_backend != null and _active_backend.has_method("cancel"):
+		_active_backend.cancel(id)
+	if timed_out:
+		var mode_label: String = MODE_JSON if opts.get("json_mode", false) else MODE_TEXT
+		inference_failed.emit(mode_label, "client_timeout")
+	# Kick the queue so any pending request runs immediately.
+	_process_queue()
+
+
+static func _token_cancelled(opts: Dictionary) -> bool:
+	var t: Variant = opts.get(CANCEL_TOKEN)
+	return t is Dictionary and bool((t as Dictionary).get("cancelled", false))
 
 
 func _resolve_box(id: String, value: Variant) -> void:
@@ -660,6 +709,7 @@ func _process_queue() -> void:
 		return
 
 	_inflight_id = id
+	_inflight_opts = next["opts"]
 	_active_backend.submit(id, next["prompt"], next["opts"])
 
 
@@ -763,12 +813,42 @@ func _guard_json(raw: String, schema: Dictionary, fallback: Variant) -> Variant:
 				push_warning("[LLMService][guard/json] Key '%s' type mismatch (expected %s)." % [key, spec])
 				return fallback
 		elif spec is Array:
-			# Treat spec as an enum of valid values.
-			if not (val in spec):
+			# Treat spec as an enum of valid values; the caller receives the AUTHORED member, never JSON's float.
+			var member: Variant = _enum_member(spec, val)
+			if member == null:
 				push_warning("[LLMService][guard/json] Key '%s' value '%s' not in enum %s." % [key, val, spec])
 				return fallback
+			parsed[key] = member
 
 	return parsed
+
+
+const _JSON_TYPES := {"String": "string", "int": "integer", "float": "number", "bool": "boolean", "Array": "array", "Dictionary": "object"}
+
+
+## The guard's schema as a JSON Schema the server can constrain to; an unknown type name constrains nothing, as in the guard.
+static func to_json_schema(schema: Dictionary) -> Dictionary:
+	var props := {}
+	for key in schema.keys():
+		var spec: Variant = schema[key]
+		if spec is Array:
+			props[key] = {"enum": spec}
+		elif spec is String and _JSON_TYPES.has(spec):
+			props[key] = {"type": _JSON_TYPES[spec]}
+		else:
+			props[key] = {}
+	return {"type": "object", "properties": props, "required": schema.keys()}
+
+
+## The enum entry `val` names, or null. JSON parses every number as a float and `2.0 in [1, 2, 3]` is false in Godot 4.
+static func _enum_member(spec: Array, val: Variant) -> Variant:
+	if val in spec:
+		return spec[spec.find(val)]
+	if val is float or val is int:
+		for e in spec:
+			if (e is int or e is float) and float(e) == float(val):
+				return e
+	return null
 
 
 # ── JSON utilities ─────────────────────────────────────────────────────────────

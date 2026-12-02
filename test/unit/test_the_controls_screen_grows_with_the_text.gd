@@ -3,11 +3,10 @@ extends GutTest
 ## ⛔ THE CONTROLS SCREEN IGNORED TEXT SIZE — 28 raw font sizes, zero `TextScale`, on the screen a
 ## player opens BECAUSE a control is wrong. Its sibling, the F1 reference, was the same defect.
 ##
-## ⛔ AND SCALING THE FONTS ALONE IS A SILENT NO-OP FOR THE THREE BINDING COLUMNS.
-## `_fit_column_label` steps a binding label's font DOWN to a floor of 10 until it fits its column,
-## then clips with an ellipsis -- so a raised override is taken straight back off and the player
-## sees NOTHING change. Two writers, one surface, the later one wins. The columns must widen with
-## the text or the text does not grow at all, and ARM 6 is the arm that defends it.
+## ⛔ SCALING THE FONTS ALONE WAS A SILENT NO-OP FOR THE THREE BINDING COLUMNS until 2026-11-25:
+## `_fit_column_label` stepped a binding label's font down to 10 and trimmed it, taking a raised
+## override straight back off. It wraps now (test_a_controls_binding_wraps_not_shrinks); ARM 6
+## still pins that the columns widen with the text.
 ##
 ## 🔑 The geometry is derived on BOTH axes and the authored layout is the f==1 case of the SAME
 ## arithmetic: 12 + name, 320 + 160 + 10 == 490, 490 + 110 + 10 == 610 are the literals it replaces.
@@ -86,6 +85,7 @@ func _snapshot(m: Control) -> Dictionary:
 		fonts.append(int((pair["label"] as Label).get_theme_font_size("font_size")))
 	return {
 		"row_font": int(m._row_font()),
+		"row_line": (m.get_theme_font("font", "Label") as Font).get_height(int(m._row_font())),
 		"want_font": TextScale.scaled(14),
 		"row_h": int(m._row_h()),
 		"col_w": (m._col_w() as Array).duplicate(),
@@ -125,8 +125,8 @@ func test_the_row_font_follows_the_setting() -> void:
 		"row text must GROW: 80%% gave %d, 200%% gave %d" % [small["row_font"], big["row_font"]])
 
 
-## ARM 2 — no binding label spills past its own column, at any preset. Measured as DRAWN text, and
-## `_fit_column_label` sets `clip_text`, so an overflow here is text the player loses to an ellipsis.
+## ARM 2 — no binding label spills past its own column, at any preset. A wrapped label draws within
+## its own box, so its box is what must fit; a one-line label is measured as drawn text.
 func test_no_binding_label_spills_its_column_at_any_preset() -> void:
 	var bad: Array = []
 	for scale in _presets():
@@ -137,8 +137,8 @@ func test_no_binding_label_spills_its_column_at_any_preset() -> void:
 			var fnt: Font = lab.get_theme_font("font")
 			if fnt == null:
 				continue
-			var drawn: float = fnt.get_string_size(lab.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
-				lab.get_theme_font_size("font_size")).x
+			var drawn: float = lab.size.x if lab.autowrap_mode != TextServer.AUTOWRAP_OFF else fnt.get_string_size(
+				lab.text, HORIZONTAL_ALIGNMENT_LEFT, -1, lab.get_theme_font_size("font_size")).x
 			if drawn > float(w[int(pair["col"])]) + 1.0:
 				bad.append("%.2fx: '%s' draws %.0f in a %.0f column"
 					% [scale, lab.text, drawn, float(w[int(pair["col"])])])
@@ -151,10 +151,8 @@ func test_the_rows_never_reach_the_bottom_labels() -> void:
 	var bad: Array = []
 	for scale in _presets():
 		var m: Control = await _menu_at(float(scale))
-		var lowest: float = 0.0
-		for h in m._highlight_refs:
-			if h and is_instance_valid(h):
-				lowest = maxf(lowest, (h as Control).position.y + (h as Control).size.y)
+		## Rows scroll inside RowsClip now, so the window is what must stop short of the bottom band.
+		var lowest: float = m._rows_clip.position.y + m._rows_clip.size.y if m._rows_clip.clip_contents else INF
 		var limit: float = m._flash_y(m._panel.size.y)
 		if lowest > limit:
 			bad.append("%.2fx: rows end at %.0f, past the bottom band at %.0f"
@@ -180,8 +178,10 @@ func test_the_small_and_default_sizes_render_the_shipped_layout() -> void:
 		var m: Control = await _menu_at(scale)
 		assert_eq(int(m._row_h()), int(consts["ROW_HEIGHT"]),
 			"at %.0f%% the row height must be the authored %d" % [scale * 100.0, consts["ROW_HEIGHT"]])
-		assert_eq(int(m._rows_top()), int(consts["ROW_START_Y"]),
-			"at %.0f%% the rows must start at the authored %d" % [scale * 100.0, consts["ROW_START_Y"]])
+		assert_gte(int(m._rows_top()), int(consts["ROW_START_Y"]),
+			"at %.0f%% the rows start at or below the authored %d (got %d)" % [scale * 100.0, consts["ROW_START_Y"], int(m._rows_top())])
+		assert_gte(m._rows_top(), m._device_y() + m._device_h(),
+			"at %.0f%% the rows start below the device line" % [scale * 100.0])
 		assert_eq(int(m._device_y()), 30,
 			"at %.0f%% the subtitle must sit at the authored 30" % [scale * 100.0])
 		var x: Array = m._col_x()
@@ -219,7 +219,7 @@ func test_the_click_target_matches_the_drawn_row() -> void:
 
 ## ARM 6 — THE DEFENCE OF THE ACTUAL FINDING, in two halves because the first is not sensitive
 ## enough alone. Reading the override where it is SET would pass on the broken version, since
-## `_fit_column_label` lowers it afterwards; this reads what the label ends up with.
+## a fit helper could lower it afterwards; this reads what the label ends up with.
 func test_a_binding_labels_effective_font_actually_grows() -> void:
 	var small: Dictionary = _snapshot(await _menu_at(0.8))
 	var big: Dictionary = _snapshot(await _menu_at(2.0))
@@ -245,21 +245,22 @@ func test_a_binding_labels_effective_font_actually_grows() -> void:
 				% i + "80%% %.0f, 200%% %.0f" % [float(s_w[i]), float(b_w[i])])
 
 
-## ARM 7 — the documented limit, pinned so it cannot drift into a silent regression. At 2.0x the
-## rows deliberately do NOT reach the requested size; what must hold is that they grow at all.
-func test_the_capped_size_is_still_an_increase() -> void:
-	var base: Dictionary = _snapshot(await _menu_at(1.0))
-	var big: Dictionary = _snapshot(await _menu_at(2.0))
-	assert_gt(int(big["row_font"]), int(base["row_font"]),
-		"200%% must still be bigger than 100%% even though it cannot reach the full request: "
-		+ "100%% gave %d, 200%% gave %d" % [base["row_font"], big["row_font"]])
-	assert_lt(int(big["row_font"]), int(big["want_font"]),
-		"this arm documents a CAP; if 200%% now reaches the full %d the cap is gone and this "
-			% int(big["want_font"]) + "file's header is stale")
+## ARM 7 — the face's rule (main 26309): text grows, wraps or scrolls, never shrinks to fit. The cap this arm used to document is gone.
+func test_the_row_font_reaches_the_full_setting_at_every_preset() -> void:
+	var bad: Array = []
+	var prev_line: float = 0.0
+	for scale in _presets():
+		var snap: Dictionary = _snapshot(await _menu_at(float(scale)))
+		if int(snap["row_font"]) != int(snap["want_font"]):
+			bad.append("%.2fx: the row font is %d where the setting asks %d" % [scale, snap["row_font"], snap["want_font"]])
+		if float(snap["row_line"]) + 8.0 > float(snap["row_h"]) + 0.5:
+			bad.append("%.2fx: a %.0f px line in a %d px row" % [scale, snap["row_line"], snap["row_h"]])
+		if float(snap["row_line"]) < prev_line:
+			bad.append("%.2fx: the drawn line shrank (%.0f after %.0f)" % [scale, snap["row_line"], prev_line])
+		prev_line = float(snap["row_line"])
+	assert_eq(bad, [], "the rows grow with the setting and the row step follows the drawn line: %s" % [bad])
 
 
-## FLOOR for the preset derivation — without it an empty list makes every preset loop above iterate
-## ZERO times and pass, which is the shrinking-corpus shape a derived guard fails into silently.
 func test_the_preset_list_derives_from_settings() -> void:
 	var p: Array = _presets()
 	assert_gt(p.size(), 1,

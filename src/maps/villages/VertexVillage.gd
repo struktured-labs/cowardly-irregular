@@ -151,7 +151,8 @@ func _setup_buildings() -> void:
 	recall.shop_name = "The Recall"
 	recall.shop_type = VillageShopScript.ShopType.WHITE_MAGIC
 	recall.keeper_name = "The Archivist"
-	recall.position = Vector2(7.5 * TILE_SIZE, 4 * TILE_SIZE)
+	## One cell clear of the Rest: at 7.5 its stall reached into that building, so the Rest's one drawn door had two claimants and stood between them.
+	recall.position = Vector2(8.5 * TILE_SIZE, 4 * TILE_SIZE)
 	buildings.add_child(recall)
 
 	# === THE REMAINDER (Equipment) ===
@@ -226,6 +227,23 @@ func _setup_npcs() -> void:
 		"Thank you. That's an odd kind of gift."
 	])
 	npcs.add_child(absence)
+
+	# The Shopkeeper, at the Exchange's corner: gives world6_the_last_thing
+	var shopkeeper = _create_npc("The Shopkeeper", "shopkeeper", Vector2(13 * TILE_SIZE, 2 * TILE_SIZE), [
+		"...",
+		"I'll be here. Being here is the part I've always been good at."
+	])
+	shopkeeper.npc_id = "last_shopkeeper_w6"
+	npcs.add_child(shopkeeper)
+
+	# The Traveler, by the way out toward the Calibrant: gives world6_before_she_left once the Shopkeeper's quest is done
+	var traveler = _create_npc("The Traveler", "mysterious", Vector2(14 * TILE_SIZE, 13 * TILE_SIZE), [
+		"I've walked through every world you have. After you, mostly.",
+		"Walking is always still available. That's been the whole problem."
+	])
+	traveler.sprite_archetype = "traveler"  # draws her own traveler sheet in each world; plain "mysterious" is the hooded figure
+	traveler.npc_id = "traveler_w6"
+	npcs.add_child(traveler)
 	_place_masterites()
 
 
@@ -271,7 +289,7 @@ func _place_masterites() -> void:
 	npcs.add_child(arbiter)
 
 
-## No ambient walkers, by measurement: four shops, a door, four NPCs and three masterites fill every floor island,
+## No ambient walkers, by measurement: four shops, a door, five NPCs and three masterites fill every floor island,
 ## so no 5-cell line clears them. Vertex stays sparse by design; anyone added here would stand in someone's way.
 func _get_ambient_walkers() -> Array:
 	return []

@@ -16,6 +16,11 @@
       "strip": "res://docs/art/facing/overworld_monster_sheets/goblin.png",
       "reviewed": "2026-11-01, cowir-sprites, at 6x: goblin/skeleton/snake/troll/wolf in profile toward travel; bat/ghost/imp/slime/spider are drawn front-on, so facing is not defined for them and the pin only stops an unreviewed redraw"
     },
+    "overworld_monster_sheets/prince_snary": {
+      "sheet_sha256": "ca19c9171d7c44abbc6560bfd8d82289ef552153e7320a8557e70b876f0af17a",
+      "strip": "res://docs/art/facing/overworld_monster_sheets/prince_snary.png",
+      "reviewed": "2026-11-30, cowir-sprites, by eye at 3x: DOWN the face with both eyes, LEFT snout and eye to the left, RIGHT to the right, UP the back of the head (lava spine, no eyes)"
+    },
     "overworld_monster_sheets/imp": {
       "sheet_sha256": "1c27fd47586393e924f637908903bd21cc00536ce02ffd3323ee40b1d8377e27",
       "strip": "res://docs/art/facing/overworld_monster_sheets/imp.png",
@@ -55,6 +60,11 @@
       "sheet_sha256": "d9dfa9ebf9fec8a307fe5a540147008382b000b855ec4479eeca718d585aedcf",
       "strip": "res://docs/art/facing/overworld_npc_sheets/arbiter.png",
       "reviewed": "2026-11-01, cowir-sprites, contact sheets of every sheet's DOWN/LEFT/RIGHT at 2x, the 22 ambiguous ones (named villagers, kings, queens, hooded and abstract variants) heads at 5x: every LEFT row shows its face on the left edge"
+    },
+    "overworld_npc_sheets/bill": {
+      "sheet_sha256": "970a2542cf43fdfc9c26c89997d444329ca2c50f8cd94e023e96b0bca7da8822",
+      "strip": "res://docs/art/facing/overworld_npc_sheets/bill.png",
+      "reviewed": "2026-11-15, cowir-sprites, by eye at 2x strip + 4x sheet: DOWN face, UP back of head (knight: plume centred, no visor), LEFT/RIGHT profile toward travel (knight: halberd leads, plume trails)"
     },
     "overworld_npc_sheets/blacksmith": {
       "sheet_sha256": "9a00cfc4a863d4dafb8c88d0d5ca45f9db438e762ba8bb9a3829e1d264dd3a53",
@@ -741,6 +751,11 @@
       "strip": "res://docs/art/facing/overworld_npc_sheets/traveler_suburban.png",
       "reviewed": "2026-11-01, cowir-sprites, contact sheets of every sheet's DOWN/LEFT/RIGHT at 2x, the 22 ambiguous ones (named villagers, kings, queens, hooded and abstract variants) heads at 5x: every LEFT row shows its face on the left edge"
     },
+    "overworld_npc_sheets/village_knight": {
+      "sheet_sha256": "d68a987946de2364a5df3f0e555c995ecb21c44a1d4db748a828ce0af2eac2b5",
+      "strip": "res://docs/art/facing/overworld_npc_sheets/village_knight.png",
+      "reviewed": "2026-11-15, cowir-sprites, by eye at 2x strip + 4x sheet: DOWN face, UP back of head (knight: plume centred, no visor), LEFT/RIGHT profile toward travel (knight: halberd leads, plume trails)"
+    },
     "overworld_npc_sheets/warden": {
       "sheet_sha256": "6ad1355831581ec7b41229ad72c963f882795a43e47d711bb50ca38a33d40c59",
       "strip": "res://docs/art/facing/overworld_npc_sheets/warden.png",
@@ -822,9 +837,9 @@
       "reviewed": "2026-11-01, cowir-sprites, by eye at 4x (guardian/summoner/rogue at 8-12x): DOWN face, UP back of head, LEFT/RIGHT profile toward travel"
     },
     "overworld_player_sheets/fighter": {
-      "sheet_sha256": "8929fd845a86dc59b92a9ad1d51819f6133c680c17b1bd955fb92ad630e00ef6",
+      "sheet_sha256": "3217399dd9adb8c569ce29e8f3e8e6d12080fd070969dfbf1c24cf0adc5dc7ae",
       "strip": "res://docs/art/facing/overworld_player_sheets/fighter.png",
-      "reviewed": "2026-11-01, cowir-sprites, by eye at 4x (guardian/summoner/rogue at 8-12x): DOWN face, UP back of head, LEFT/RIGHT profile toward travel"
+      "reviewed": "2026-11-30, knight-walk seam polish (v2), by eye at 4x: DOWN face, UP back of head, LEFT/RIGHT profile toward travel (RIGHT = mirror of LEFT)"
     },
     "overworld_player_sheets/guardian": {
       "sheet_sha256": "52a477570bb1924e19fe2beb27f9fcc9ba1806a7a446dd935ca8059891632cb0",

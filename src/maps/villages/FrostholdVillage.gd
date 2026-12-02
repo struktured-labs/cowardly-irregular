@@ -200,8 +200,8 @@ func _setup_buildings() -> void:
 	_add_interior_door("WardenHutDoor", "frosthold_warden_hut", "Enter Warden's Hut", Vector2(6 * TILE_SIZE,13 * TILE_SIZE))
 	# === MELTWATER CLOCK DOOR ===
 	# South face of the CCC building (cols 12-14, rows 2-4) — Frosthold's timekeeping.
-	spawn_points["clock_exit"] = Vector2(15 * TILE_SIZE,7.5 * TILE_SIZE)
-	_add_interior_door("MeltwaterClockDoor", "frosthold_meltwater_clock", "Enter Meltwater Clock", Vector2(15 * TILE_SIZE,6.5 * TILE_SIZE))
+	spawn_points["clock_exit"] = Vector2(13 * TILE_SIZE,7.5 * TILE_SIZE)
+	_add_interior_door("MeltwaterClockDoor", "frosthold_meltwater_clock", "Enter Meltwater Clock", Vector2(13 * TILE_SIZE,6.5 * TILE_SIZE))  ## beside the chapel, not on its facade: the chapel's drawn door is the chapel's
 
 
 	# Snow: warm lamps read hardest against the ice, and a wind break along the west wall.
@@ -259,7 +259,7 @@ func _setup_npcs() -> void:
 		"Keep that Ice Scale somewhere cold. Out of respect."
 	]
 	# Old Man Björn (exposition)
-	var bjorn = _create_npc("Old Man Björn", "elder", Vector2(8 * TILE_SIZE,8 * TILE_SIZE), _bjorn_post_dragon if _glacius_down else [
+	var bjorn = _create_npc("Old Man Björn", "elder", Vector2(8 * TILE_SIZE,9 * TILE_SIZE), _bjorn_post_dragon if _glacius_down else [
 		"The ice dragon Glacius has been here since the first compile...",
 		"I mean, the first winter.",
 		"It guards the frozen peak with breath that freezes code— er, BONE.",
@@ -284,7 +284,7 @@ func _setup_npcs() -> void:
 		"Turn back from THOSE. Not this one. This one you earned."
 	]
 	# Beside the exit, not on it: (10,16) stood on the gate once the gate sat on its X tiles (BaseVillage.exit_centre_of).
-	var ingrid = _create_npc("Guard Ingrid", "guard", Vector2(7 * TILE_SIZE,16 * TILE_SIZE), _ingrid_post if _after_cave_done else _ingrid_pre)
+	var ingrid = _create_npc("Guard Ingrid", "guard", Vector2(8 * TILE_SIZE,16 * TILE_SIZE), _ingrid_post if _after_cave_done else _ingrid_pre)
 	npcs.add_child(ingrid)
 
 	# Hermit Kael (autobattle)
@@ -307,12 +307,21 @@ func _setup_npcs() -> void:
 		"Automate the combat. Keep the walking-back-out-alive part manual. That is my new advice.",
 		"It is the first advice I have changed in eleven years."
 	]
-	var kael = _create_npc("Hermit Kael", "villager", Vector2(12 * TILE_SIZE,12 * TILE_SIZE), _kael_post if _after_cave_done else _kael_pre)
+	var kael = _create_npc("Hermit Kael", "villager", Vector2(12 * TILE_SIZE,13 * TILE_SIZE), _kael_post if _after_cave_done else _kael_pre)
 	kael.sprite_archetype = "young_man"  ## pinned: the name-hash pair drew the other sex
 	npcs.add_child(kael)
 
 	# Merchant Helga (shivering)
-	var helga = _create_npc("Merchant Helga", "merchant", Vector2(18 * TILE_SIZE,13 * TILE_SIZE), [
+	# After Mordaine: the news reaches Frosthold. Reads every flag namespace, like the spine gate.
+	var _chancellor_gs = get_node_or_null("/root/GameState")
+	var _chancellor_gone: bool = _chancellor_gs != null and _chancellor_gs.is_story_flag_set("world1_mordaine_defeated")
+	var _helga_after_chancellor := [
+		"The Chancellor's gone. Word came up the pass with the last caravan.",
+		"First thing they did in the capital? Lit every hearth in the castle. Every one.",
+		"N-nobody's sent any of that heat up here yet.",
+		"I'll wait. I'm v-very good at waiting. It's the only skill this tile has."
+	]
+	var helga = _create_npc("Merchant Helga", "merchant", Vector2(18 * TILE_SIZE,13 * TILE_SIZE), _helga_after_chancellor if _chancellor_gone else [
 		"B-buy something warm, please.",
 		"The d-developer forgot to add heating.",
 		"I've been standing here since the scene loaded.",

@@ -57,7 +57,7 @@ const GROUP_ATTACK_COOLDOWN = 3
 ## RETIREMENT CONDITION, so this note cannot quietly become permanent (@cowir-music's form): the day
 ## the two engines' per-battle state is genuinely the same set, these two collapse into one and this
 ## comment goes with them. Until then the lists disagree BY CONSTRUCTION, not by drift.
-const PER_BATTLE_METAS: Array[String] = ["_next_attack_multiplier", "_regen_per_turn", "_damage_absorb_budget", "_shadow_step_unswung"]
+const PER_BATTLE_METAS: Array[String] = ["_next_attack_multiplier", "_regen_per_turn", "_damage_absorb_budget", "_shadow_step_unswung", "counter_round", "counters_this_round", "counter_miss_bonus", "_drain_base"]
 var _rounds_since_group_attack: int = 99
 
 var _player_party: Array = []
@@ -99,6 +99,7 @@ func resolve_battle(player_party: Array, enemy_party: Array) -> Dictionary:
 	## battle live had already disarmed. Enemies are rebuilt per battle, so only the party accumulated.
 	## NOT cleared, because live does not: HP, MP, permanent_injuries, and the permakilled marker.
 	## A grind that healed the party between fights would be a worse bug than the leak it replaced.
+	BattleManager.undo_stat_drain(_player_party)  # an unfinished battle's drain is given back, not dropped with its record
 	for combatant in (_player_party + _enemy_party):
 		if combatant == null or not is_instance_valid(combatant):
 			continue
@@ -238,6 +239,8 @@ func resolve_battle(player_party: Array, enemy_party: Array) -> Dictionary:
 
 
 func _restore_bm(bm, player_backup: Array, enemy_backup: Array, round_backup: int = 0) -> void:
+	if bm.has_method("undo_stat_drain"):
+		bm.undo_stat_drain(_player_party)
 	bm.current_round = round_backup
 	bm.player_party.clear()
 	bm.enemy_party.clear()
@@ -263,6 +266,10 @@ func _tick_round_start() -> void:
 		## NO DEBT PAYMENT HERE. Live pays it inside the SELECTION loop (BattleManager:1604), where the
 		## same branch also forfeits the turn. Paying at round start AND granting the natural +1 below
 		## made debt recover at 2 AP/round and cost nothing — @cowir-battle, 2026-09-16.
+	## Live's own corruption tick (time_distortion, stat_drain) on the parties resolve_battle lent BattleManager.
+	var bm: Object = _get_autoload("BattleManager")
+	if bm != null and bm.has_method("_apply_corruption_effects_on_round_start"):
+		bm._apply_corruption_effects_on_round_start()
 
 
 func _selection_phase() -> Array[Dictionary]:
@@ -301,15 +308,9 @@ func _selection_phase() -> Array[Dictionary]:
 			var skip = _check_status_skip(enemy)
 			if skip != "":
 				if skip == "confuse_attack":
-					var confused_action = _confused_attack(enemy)
-					confused_action["combatant"] = enemy
-					confused_action["speed"] = _speed_for(confused_action, enemy)
-					actions.append(confused_action)
+					_append_single(actions, enemy, _confused_attack(enemy))
 				continue
-			var a = _select_enemy_action(enemy)
-			a["combatant"] = enemy
-			a["speed"] = _speed_for(a, enemy)
-			actions.append(a)
+			_append_single(actions, enemy, _select_enemy_action(enemy))
 		return actions
 
 	for combatant in _player_party:
@@ -345,10 +346,7 @@ func _selection_phase() -> Array[Dictionary]:
 		if skip != "":
 			if skip == "confuse_attack":
 				# Confused: attack random target (ally or enemy)
-				var confused_action = _confused_attack(combatant)
-				confused_action["combatant"] = combatant
-				confused_action["speed"] = _speed_for(confused_action, combatant)
-				actions.append(confused_action)
+				_append_single(actions, combatant, _confused_attack(combatant))
 			continue
 
 		var abs_node = _get_autoload("AutobattleSystem")
@@ -359,10 +357,7 @@ func _selection_phase() -> Array[Dictionary]:
 			raw = [_default_attack_action(combatant, _enemy_party)]
 
 		if raw.size() == 1:
-			var a = raw[0].duplicate()
-			a["combatant"] = combatant
-			a["speed"] = _speed_for(a, combatant)
-			actions.append(a)
+			_append_single(actions, combatant, raw[0].duplicate())
 		elif raw.size() > 1:
 			## ASK the live rule, never restate it. BattleManager.billed_ap is declared the one
 			## authority ("Every readout must ask this rather than computing `queued` itself") after
@@ -379,8 +374,9 @@ func _selection_phase() -> Array[Dictionary]:
 			raw = kept
 			## A queued defer costs no AP in the live engine, so the lump must not bill it either:
 			## this charged 2 for [attack, defer] where live charges 1.
-			var ap_cost: int = BattleManager.billed_ap(combatant.current_ap, raw.size(),
-					BattleManager.billable_actions(raw))
+			var billable: int = BattleManager.billable_actions(raw)
+			var ap_cost: int = BattleManager.billed_ap(combatant.current_ap, raw.size(), billable) - billable \
+					+ _slots_ap(combatant, raw, billable)
 			if combatant.can_brave(ap_cost):
 				combatant.spend_ap(ap_cost)
 				for sub in raw:
@@ -389,10 +385,7 @@ func _selection_phase() -> Array[Dictionary]:
 					a["speed"] = _speed_for(a, combatant)
 					actions.append(a)
 			else:
-				var a = raw[0].duplicate()
-				a["combatant"] = combatant
-				a["speed"] = _speed_for(a, combatant)
-				actions.append(a)
+				_append_single(actions, combatant, raw[0].duplicate())
 
 	for enemy in _enemy_party:
 		if not enemy.is_alive:
@@ -411,18 +404,20 @@ func _selection_phase() -> Array[Dictionary]:
 		var skip = _check_status_skip(enemy)
 		if skip != "":
 			if skip == "confuse_attack":
-				var confused_action = _confused_attack(enemy)
-				confused_action["combatant"] = enemy
-				confused_action["speed"] = _speed_for(confused_action, enemy)
-				actions.append(confused_action)
+				_append_single(actions, enemy, _confused_attack(enemy))
 			continue
 
-		var a = _select_enemy_action(enemy)
-		a["combatant"] = enemy
-		a["speed"] = _speed_for(a, enemy)
-		actions.append(a)
+		_append_single(actions, enemy, _select_enemy_action(enemy))
 
 	return actions
+
+
+## One action for its turn, tagged with what live's executor charges for it: slot_ap (attack/item 1, ability 1 + ap_cost, defer 0).
+func _append_single(actions: Array[Dictionary], combatant, a: Dictionary) -> void:
+	a["ap_bill"] = AbilityCost.slot_ap(combatant, a)
+	a["combatant"] = combatant
+	a["speed"] = _speed_for(a, combatant)
+	actions.append(a)
 
 
 func _speed_for(action: Dictionary, combatant) -> int:
@@ -471,7 +466,7 @@ func _try_group_attack() -> Dictionary:
 	# Check for all-out attack (any 2+ alive party, 1 AP each)
 	if alive.size() >= 2 and alive.all(func(c): return c.current_ap >= 1):
 		# Only use all-out if multiple enemies alive (AoE value)
-		var alive_enemies = _enemy_party.filter(func(e): return e.is_alive)
+		var alive_enemies = _legal_hostile(_enemy_party.filter(func(e): return e.is_alive), _enemy_party)
 		if alive_enemies.size() >= 2:
 			_rounds_since_group_attack = 0
 			return _execute_group_physical(alive, "all_out_attack")
@@ -544,7 +539,7 @@ func _execute_group_physical(participants: Array, group_type: String) -> Diction
 			total_power += p.get_buffed_stat("attack", p.attack)
 
 	var scale = pow(maxi(1, _living(participants).size()), 1.0)
-	var alive_enemies = _enemy_party.filter(func(e): return e.is_alive)
+	var alive_enemies = _legal_hostile(_enemy_party.filter(func(e): return e.is_alive), _enemy_party)
 
 	for enemy in alive_enemies:
 		var raw_damage = int(total_power * scale)
@@ -563,7 +558,7 @@ func _execute_group_formation(participants: Array, formation: Dictionary) -> Dic
 		return {"type": "group_done", "combatant": null, "speed": -99}
 	var formation_id = formation["id"]
 	var ap_cost = formation["ap_cost"]
-	var alive_enemies = _enemy_party.filter(func(e): return e.is_alive)
+	var alive_enemies = _legal_hostile(_enemy_party.filter(func(e): return e.is_alive), _enemy_party)
 
 	for p in participants:
 		if p is Combatant and p.is_alive:
@@ -770,7 +765,8 @@ func _confused_attack(combatant) -> Dictionary:
 
 
 func _default_attack_action(combatant, enemies: Array) -> Dictionary:
-	var alive = enemies.filter(func(e): return e.is_alive)
+	var side: Array = _enemy_party if combatant in _player_party else _player_party
+	var alive = _legal_hostile(enemies.filter(func(e): return e.is_alive), side)
 	if alive.is_empty():
 		return {"type": "defer"}
 	alive.sort_custom(func(a, b): return a.current_hp < b.current_hp)
@@ -781,6 +777,12 @@ func _select_enemy_action(enemy) -> Dictionary:
 	var alive_players = _player_party.filter(func(p): return p.is_alive)
 	if alive_players.is_empty():
 		return {"type": "defer"}
+
+	## ONE picker: the live ladder's own choice (cowir-battle, main 23910). The rules below are the fallback for a choice
+	## this engine cannot play (a summon) or a tree with no BattleManager.
+	var live: Dictionary = _live_choice(enemy, alive_players)
+	if not live.is_empty():
+		return live
 
 	if enemy.current_hp < enemy.max_hp * 0.30:
 		var heal_ability = _find_heal_ability(enemy)
@@ -803,6 +805,36 @@ func _select_enemy_action(enemy) -> Dictionary:
 				return {"type": "ability", "ability_id": atk_ability, "targets": _foe_ability_targets(atk_ability, focus, alive_players)}
 
 	return {"type": "attack", "target": focus}
+
+
+## False plays this file's own rules alone: the fallback's tests drive it, and a parity table can show both columns.
+var use_live_enemy_ladder: bool = true
+
+
+## The live engine's pick, in this engine's action shape; {} when there is none to play here.
+func _live_choice(enemy, alive_players: Array) -> Dictionary:
+	var bm = _get_autoload("BattleManager")
+	if not use_live_enemy_ladder or bm == null or not bm.has_method("enemy_choice"):
+		return {}
+	var allies: Array = _enemy_party.filter(func(e): return e.is_alive)
+	var pick: Dictionary = bm.enemy_choice(enemy, allies, alive_players)
+	match str(pick.get("type", "")):
+		"attack":
+			var target = pick.get("target")
+			return {"type": "attack", "target": target} if target != null and is_instance_valid(target) and target.is_alive else {}
+		"defer":
+			return {"type": "defer"}
+		"charge":
+			return {"type": "charge"}   # a cadence boss spends the turn gathering, as live does
+		"ability":
+			var ability_id := str(pick.get("ability_id", ""))
+			var targets: Array = pick.get("targets", [])
+			if ability_id == "" or targets.is_empty() or targets[0] == null or not is_instance_valid(targets[0]):
+				return {}
+			## The live pick names ONE target; an all-enemies ability reaches the whole party here as it does there.
+			var reach: Array = _foe_ability_targets(ability_id, targets[0], alive_players) if targets[0] in alive_players else targets
+			return {"type": "ability", "ability_id": ability_id, "targets": reach}
+	return {}
 
 
 ## ⛔ THIS FILE BUILT A ONE-ELEMENT TARGET LIST WHATEVER `target_type` SAID, SO EVERY ENEMY AoE HIT
@@ -904,20 +936,27 @@ func _execute_action(action: Dictionary) -> void:
 	var combatant = action.get("combatant")
 	if not combatant or not combatant.is_alive:
 		return
+	## A single action pays at execution, as live's executors do; an Advance's slots were billed in the lump.
+	var bill: int = int(action.get("ap_bill", 0))
+	if bill > 1 and not combatant.can_brave(bill):
+		_log("%s doesn't have the AP for that (needs %d)" % [combatant.combatant_name, bill])
+		return
+	if bill > 0:
+		combatant.spend_ap(bill)
 
 	var acted := false
 	match action.get("type", "attack"):
 		"attack":
 			acted = true
-			var target = action.get("target")
+			var target = _retarget_foe(combatant, action.get("target"))
 			if target and target.is_alive:
 				var dmg = _resolve_attack(combatant, target)
-				_log("%s attacks %s for %d" % [combatant.combatant_name, target.combatant_name, dmg])
+				_log("%s attacks %s for %d%s" % [combatant.combatant_name, target.combatant_name, dmg, _strike_parts_text()])
 
 		"ability":
 			acted = true
 			var ability_id = action.get("ability_id", "")
-			var targets = action.get("targets", [])
+			var targets = _retarget_ability_targets(combatant, ability_id, action.get("targets", []))
 			if ability_id != "" and targets.size() > 0:
 				_resolve_ability(combatant, ability_id, targets)
 
@@ -933,12 +972,23 @@ func _execute_action(action: Dictionary) -> void:
 			combatant.is_defending = true
 			_log("%s defers" % combatant.combatant_name)
 
+		"charge":
+			acted = true
+			_log("%s gathers power" % combatant.combatant_name)
+
 		"group_done":
 			pass  # Already executed during selection phase
 	# Silence and pacify were read inside the action. A fear swing that was not skipped was halved there too.
 	if acted and is_instance_valid(combatant):
 		combatant.spend_restriction_clocks()
 
+
+## What live's executors charge for the billed slots, each its AbilityCost.slot_ap (1 + an ability's own ap_cost).
+func _slots_ap(combatant, raw: Array, billable: int) -> int:
+	var total := 0
+	for i in mini(billable, raw.size()):
+		total += AbilityCost.slot_ap(combatant, raw[i])
+	return total
 
 ## Twin of Combatant._has_equipment_resistance. PRESENCE across the three slots, not a sum: live
 ## tests `> 0.0` and multiplies by a flat 0.5, and both authoring pieces carry `true`, so a sum
@@ -999,6 +1049,10 @@ func _sum_equipment_special_effect(combatant, key: String) -> float:
 	return total
 
 
+## Each strike's dealt number from the latest _resolve_attack, in strike order; read by _strike_parts_text.
+var _last_strike_parts: Array = []
+
+
 func _resolve_attack(attacker, target) -> int:
 	if not target or not target.is_alive:
 		return 0
@@ -1034,22 +1088,64 @@ func _resolve_attack(attacker, target) -> int:
 		_log("%s is immune to physical — %s's attack passes through!" % [target.combatant_name, attacker.combatant_name])
 		return 0
 
+	## The same strikes live loops over (Combatant.basic_attack_strikes), each with its own miss and crit roll.
+	## Defence meets the attack ONCE: each strike meets the share of it that its raw is of the attack's (twin of live).
+	var total: int = 0
+	_last_strike_parts.clear()
+	var rolls: Array = []
+	var barrier_left: bool = target.has_status("barrier")
+	var reflecting: bool = target.has_status("reflect") or target.has_status("physical_reflect")
+	## One stored charge for the whole attack, spent only if a strike connects (twin of live).
+	var charge: float = float(attacker.get_meta("_next_attack_multiplier", 0.0)) if attacker.has_method("get_meta") else 0.0
+	for st in attacker.basic_attack_strikes():
+		var roll: Dictionary = _roll_attack_strike(attacker, target, float(st["scale"]), charge)
+		if roll["fate"] == "hit" and barrier_left:
+			roll["fate"] = "barrier"
+			barrier_left = false
+		elif roll["fate"] == "hit" and reflecting:
+			roll["fate"] = "reflect"
+		rolls.append(roll)
+	if charge > 0.0 and rolls.any(func(r): return r["fate"] != "miss"):
+		_take_charged_multiplier(attacker)
+	var raw_total: int = 0
+	for roll in rolls:
+		if roll["fate"] == "hit":
+			raw_total += int(roll["damage"])
+	for i in rolls.size():
+		if i > 0 and not target.is_alive:
+			break
+		var share: float = float(rolls[i]["damage"]) / raw_total if raw_total > 0 and rolls[i]["fate"] == "hit" else 1.0
+		var dealt_i: int = _land_attack_strike(attacker, target, rolls[i], share)
+		_last_strike_parts.append(dealt_i)
+		total += dealt_i
+	return total
+
+
+## " (18 + 13)" after a multi-strike attack's total, so a grind log shows each strike as live shows each number; "" for one strike.
+func _strike_parts_text() -> String:
+	if _last_strike_parts.size() < 2:
+		return ""
+	return " (%s)" % " + ".join(PackedStringArray(_last_strike_parts.map(func(n): return str(n))))
+
+
+## One strike's rolls, before it meets the target. Twin of BattleManager._roll_attack_strike.
+func _roll_attack_strike(attacker, target, scale: float, charge: float = 0.0) -> Dictionary:
 	var base_miss: float = 0.10
 	if attacker.has_status("blind"):
 		base_miss += 0.40
 	var miss_chance = max(0.02, min(0.60, base_miss - (attacker.speed - target.speed) * 0.05))
 	if randf() < miss_chance:
 		_log("%s misses %s!" % [attacker.combatant_name, target.combatant_name])
-		return 0
+		return {"fate": "miss", "damage": 0}
 
 	var damage = float(attacker.get_buffed_stat("attack", attacker.attack))
 	## A feared swing that was not skipped still happens, at half. Live halves the base stat before variance.
 	if attacker.has_status("fear"):
 		damage = float(int(damage * 0.5))
-	## ONE-SHOT, consumed as live consumes it (BattleManager:4374-4377) — a charged strike pays off
-	## once, not on every swing for the rest of the battle.
-	damage *= _take_charged_multiplier(attacker)
-	damage *= randf_range(0.85, 1.15)
+	## The attack's stored charge, spent once by _resolve_attack (twin of live): every strike of that attack carries it.
+	if charge > 0.0:
+		damage *= charge
+	damage *= randf_range(0.85, 1.15) * scale
 
 	## SHADOW_STEP on the ATTACKER: a guaranteed crit live (_calculate_crit_chance returns 1.0 up
 	## front). The Ninja's whole setup move is "step into the shadows so the next swing crits", and
@@ -1057,8 +1153,7 @@ func _resolve_attack(attacker, target) -> int:
 	## equipment critical_bonus, clamped at 0.50 on its own and then folded in UNDER the same total
 	## cap live applies (BattleManager:5423 caps base+speed+passive+equip+buff at 0.50) — added after
 	## the min would let gear exceed a ceiling live never lets it cross.
-	var equip_crit: float = clampf(_sum_equipment_special_effect(attacker, "critical_bonus"), 0.0, 0.50)
-	var crit_chance = min(0.50, 0.05 + attacker.speed * 0.01 + equip_crit)
+	var crit_chance: float = _swing_crit_chance(attacker)
 	var is_crit = randf() < crit_chance
 	if attacker.has_status("shadow_step"):
 		is_crit = true
@@ -1073,34 +1168,36 @@ func _resolve_attack(attacker, target) -> int:
 	## damage, exactly where live applies it, because this file's defense formula is quadratic and
 	## scaling `actual` instead would give a different number for the same gear.
 	damage = float(_apply_familiar_weight_bonus(attacker, target, int(damage)))
+	## reality_bending, last in the roll as in live's _roll_attack_strike: the hit carries the target's defence.
+	if attacker.has_meta("corruption_effects") and "reality_bending" in attacker.get_meta("corruption_effects", []):
+		damage += float(target.defense)
+	return {"fate": "hit", "damage": int(damage)}
+
+
+## Land one rolled strike; `defence_share` is the share of the target's defence it meets. Twin of BattleManager._land_attack_strike.
+func _land_attack_strike(attacker, target, roll: Dictionary, defence_share: float) -> int:
+	if roll["fate"] == "miss":
+		return 0
+	var damage: float = float(roll["damage"])
 
 	## guardian_wall nullifies this one swing and breaks. Checked after the number exists, before
 	## take_damage, and the on-hit riders below do not run — same place live returns.
-	if target.has_status("barrier"):
+	if roll["fate"] == "barrier":
 		target.remove_status("barrier")
 		_log("%s's Barrier absorbs the attack!" % target.combatant_name)
+		_maybe_monster_counter(target, attacker)
 		return 0
 
 	## reflect and physical_reflect bounce the pre-defense swing onto the attacker. Live does not
 	## remove them here; the duration tick does. A spell is not bounced — that is prismatic_reflect.
-	if target.has_status("reflect") or target.has_status("physical_reflect"):
+	if roll["fate"] == "reflect":
 		var bounced: int = attacker.take_damage(int(damage), false)
 		_log("%s's Reflect bounces %d damage back to %s!" % [target.combatant_name, bounced, attacker.combatant_name])
+		_maybe_monster_counter(target, attacker)
 		return 0
 
-	var def_val = float(target.get_buffed_stat("defense", target.defense))
-	# Guard divisor (mirrors Combatant.take_damage). attack 0 + defense 0
-	# combinations are reachable: get_buffed_stat returns 0 for base 0
-	# (the maxi(1, …) clamp only applies when base > 0), so a base-0
-	# attack stat × base-0 defense produces a 0/0 NaN that int() casts
-	# to a sentinel — silent garbage damage in autogrind sims.
-	var denom = maxf(1.0, damage + def_val)
-	var actual = int((damage * damage) / denom)
-	actual = max(1, actual)
-	if target.is_defending:
-		actual = actual / 2
-
-	var dealt: int = target.take_damage(actual)
+	## take_damage owns the one defence formula (and defending, vulnerability, exposed), as in live's _execute_attack. This file used to run the formula here AND there, so every swing in a grind met the defence twice.
+	var dealt: int = target.take_damage(int(damage), false, defence_share)
 	## the_absence authors heals_from_damage. Live heals from the number that landed, after the hit.
 	_maybe_heal_from_damage(target, dealt, "")
 	## Live calls this from _execute_attack ONLY — the BASIC attack. Deliberately NOT added to
@@ -1108,7 +1205,86 @@ func _resolve_attack(attacker, target) -> int:
 	## deal physical damage does not proc a weapon's on-hit status in live, and wiring it there would
 	## be the axis-2 error this lane's ledger exists to catch — a key read on the wrong executor.
 	_apply_equipment_on_hit_status(attacker, target)
-	return actual
+	_maybe_monster_counter(target, attacker)
+	return dealt
+
+
+## Live's chance that a struck monster with counter_abilities strikes back (BattleManager._trigger_monster_counter).
+const COUNTER_CHANCE := 0.4
+
+
+## Shared by live and grind: clamp((COUNTER_CHANCE + miss bonus) * counter_decay^n, 0, 1),
+## where n is counters already this round. cave_rat_king authors counter_miss_bonus 0.1 so
+## each failed roll adds +10 percentage points; a successful counter resets the bonus.
+static func counter_chance(decay: float, monster: Object, round_no: int) -> float:
+	var n := int(monster.get_meta("counters_this_round", 0)) if int(monster.get_meta("counter_round", -1)) == round_no else 0
+	var bonus := float(monster.get_meta("counter_miss_bonus", 0.0))
+	return clampf((COUNTER_CHANCE + bonus) * pow(clampf(decay, 0.0, 1.0), n), 0.0, 1.0)
+
+
+## Records one fired counter against the round it fired in (counter_chance reads it back).
+## A successful counter clears the miss bonus, so the next check starts from the 40% base again.
+static func note_counter(monster: Object, round_no: int) -> void:
+	var n := int(monster.get_meta("counters_this_round", 0)) if int(monster.get_meta("counter_round", -1)) == round_no else 0
+	monster.set_meta("counter_round", round_no)
+	monster.set_meta("counters_this_round", n + 1)
+	monster.set_meta("counter_miss_bonus", 0.0)
+
+
+## Adds the authored counter_miss_bonus (0 for monsters that omit the field) after a failed roll.
+## The bonus lives on the combatant, so it persists across rounds until a counter fires.
+static func note_counter_miss(monster: Object, increment: float) -> void:
+	if monster == null or increment <= 0.0:
+		return
+	var bonus := float(monster.get_meta("counter_miss_bonus", 0.0)) + increment
+	monster.set_meta("counter_miss_bonus", bonus)
+
+
+## Twin of BattleManager._trigger_monster_counter: per landed strike, a monster's authored counter fires free at the attacker.
+func _maybe_monster_counter(monster, attacker) -> void:
+	if monster == null or not is_instance_valid(monster) or not monster.is_alive:
+		return
+	if attacker == null or not is_instance_valid(attacker) or not attacker.is_alive:
+		return
+	if not (monster in _enemy_party):
+		return
+	if not monster.has_method("get_meta") or not monster.has_meta("monster_type"):
+		return
+	var enc = _get_autoload("EncounterSystem")
+	if enc == null or not ("monster_database" in enc):
+		return
+	var db: Variant = enc.monster_database
+	var row: Variant = (db as Dictionary).get(str(monster.get_meta("monster_type", "")), {}) if db is Dictionary else {}
+	var counters: Variant = (row as Dictionary).get("counter_abilities", []) if row is Dictionary else []
+	if not (counters is Array) or (counters as Array).is_empty():
+		return
+	var ability_id := str(counters[randi() % counters.size()])
+	if randf() > counter_chance(float((row as Dictionary).get("counter_decay", 1.0)), monster, _current_round):
+		note_counter_miss(monster, float((row as Dictionary).get("counter_miss_bonus", 0.0)))
+		return
+	note_counter(monster, _current_round)
+	var js = _get_autoload("JobSystem")
+	var ability: Dictionary = js.get_ability(ability_id) if js and js.has_method("get_ability") else {}
+	if ability.is_empty():
+		return
+	## The verb is the ability's own (`counter_verb`, cowir-battle's Royal Spite), as live reads it.
+	_log("%s %s %s!" % [monster.combatant_name, str(ability.get("counter_verb", "counters with")), str(ability.get("name", ability_id.replace("_", " ").capitalize()))])
+	_resolve_ability(monster, ability_id, _counter_targets(monster, attacker, ability), true)
+
+
+## Twin of BattleManager._counter_targets: a self/ally buff lands on the monster's side, a strike on the attacker.
+func _counter_targets(monster, attacker, ability: Dictionary) -> Array:
+	match str(ability.get("target_type", "single_enemy")):
+		"self", "single_ally":
+			return [monster]
+		"all_allies":
+			var allies: Array = _enemy_party.filter(func(e): return e != null and is_instance_valid(e) and e.is_alive)
+			return allies if not allies.is_empty() else [monster]
+		"all_enemies":
+			var foes: Array = _player_party.filter(func(p): return p != null and is_instance_valid(p) and p.is_alive)
+			return foes if not foes.is_empty() else [attacker]
+		_:
+			return [attacker]
 
 
 ## Twin of BattleManager._apply_familiar_weight_bonus (:3120). returned_sword's "Familiar Weight":
@@ -1342,7 +1518,58 @@ func _is_same_side(a, b) -> bool:
 	return (a in _player_party) == (b in _player_party)
 
 
-func _resolve_ability(caster, ability_id: String, targets: Array) -> void:
+## A plain swing's crit chance by the rule both engines read (DamageRules); gear's share is clamped on its own first.
+func _swing_crit_chance(attacker) -> float:
+	var equip_crit: float = clampf(_sum_equipment_special_effect(attacker, "critical_bonus"), 0.0, 0.50)
+	var bm = _get_autoload("BattleManager")
+	var level: int = int(bm._archetype_level(attacker)) if bm != null and bm.has_method("_archetype_level") else int(attacker.job_level)
+	## A passive's crit_chance and a crit_rate buff count too, as live counts them (critical_strike; an enraged boss's spike).
+	var passive_crit: float = 0.0
+	var ps = _get_autoload("PassiveSystem")
+	if ps != null and ps.has_method("get_passive_mods"):
+		passive_crit = clampf(float((ps.get_passive_mods(attacker) as Dictionary).get("crit_chance", 0.0)), 0.0, 0.50)
+	var buff_crit: float = 0.0
+	if "active_buffs" in attacker:
+		for b in attacker.active_buffs:
+			if str(b.get("stat", "")) == "crit_rate":
+				buff_crit += float(b.get("modifier", 1.0)) - 1.0
+	return minf(DamageRules.crit_cap(), DamageRules.CRIT_BASE + DamageRules.speed_crit_bonus(float(attacker.speed), level) + passive_crit + equip_crit + buff_crit)
+
+
+func _legal_hostile(candidates: Array, side: Array) -> Array:
+	return DamageRules.legal_hostile_targets(candidates, side)
+
+
+## Live's _retarget_enemy: a blow whose target fell earlier this round goes to the lowest-HP foe still standing.
+func _retarget_foe(attacker, original):
+	var foes: Array = _enemy_party if attacker in _player_party else _player_party
+	if original != null and is_instance_valid(original) and original.is_alive \
+			and not DamageRules.covered_by_cheese_wall(original, foes):
+		return original
+	var best = null
+	for f in _legal_hostile(foes, foes):
+		if best == null or f.current_hp < best.current_hp:
+			best = f
+	if best != null and original != null and is_instance_valid(original):
+		_log("%s's target %s is gone, retargeting to %s" % [attacker.combatant_name, original.combatant_name, best.combatant_name])
+	return best
+
+
+## Only a one-target move aimed at a foe follows it; a heal, a revive and a pre-expanded list keep their own rules.
+func _retarget_ability_targets(caster, ability_id: String, targets: Array) -> Array:
+	if targets.size() != 1:
+		return targets
+	var js = _get_autoload("JobSystem")
+	var ability: Dictionary = js.get_ability(ability_id) if js and js.has_method("get_ability") else {}
+	var offensive: bool = str(ability.get("type", "")) in ["physical", "magic"]
+	var at_foes: bool = str(ability.get("target_type", "")) in ["single_enemy", "all_enemies"]
+	if not (offensive or at_foes):
+		return targets
+	var one = _retarget_foe(caster, targets[0])
+	return [one] if one != null else []
+
+
+func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = false) -> void:
 	var js = _get_autoload("JobSystem")
 	var ability: Dictionary = {}
 	if js and js.has_method("get_ability"):
@@ -1360,11 +1587,12 @@ func _resolve_ability(caster, ability_id: String, targets: Array) -> void:
 	## silenced character kept casting while live refuses at BattleManager:4669. Mirrors live exactly,
 	## including that the TURN IS CONSUMED and no MP is spent: live logs and returns before its own
 	## spend. Checked here rather than at selection because this is the one point every cast passes.
-	if caster.has_status("silence"):
+	## A counter is free and unsilenceable, as live's _trigger_monster_counter calls the executor directly.
+	if not free and caster.has_status("silence"):
 		_log("%s is silenced — %s won't come out" % [caster.combatant_name, ability_id])
 		return
 
-	var mp_cost = ability.get("mp_cost", 5)
+	var mp_cost = 0 if free else ability.get("mp_cost", 5)
 	if not caster.spend_mp(mp_cost):
 		_log("%s has no MP for %s" % [caster.combatant_name, ability_id])
 		return
@@ -1440,8 +1668,9 @@ func _resolve_ability(caster, ability_id: String, targets: Array) -> void:
 					if target.has_status("magic_block"):
 						target.remove_status("magic_block")
 						_log("%s's Magic Block cancels the spell!" % target.combatant_name)
+						_maybe_monster_counter(target, caster)
 						continue
-					var base_dmg = int(caster.get_buffed_stat("magic", caster.magic) * power)
+					var base_dmg = int(caster.get_buffed_stat("magic", caster.magic) * power * DamageRules.spread_factor(targets.size(), caster in _enemy_party))
 					## Doubles, mirroring BattleManager:5054 — live's own comment calls it "a rough
 					## compensation for take_damage's defense formula" rather than a true-damage path, and
 					## the grind must compensate the same way or phantom_byte lands at half strength here.
@@ -1475,19 +1704,29 @@ func _resolve_ability(caster, ability_id: String, targets: Array) -> void:
 					## 1.5 is a 1.5x scale rather than +150%. Skipped for element-less abilities, matching
 					## live's "no fire scroll, no fire bonus" intent.
 					if element != "":
+						var elem_scale: float = 1.0
 						var elem_bonus: float = _sum_equipment_special_effect(caster, element + "_damage_bonus")
 						if elem_bonus > 0.0:
-							base_dmg = int(base_dmg * elem_bonus)
+							elem_scale *= elem_bonus
+						## A passive's own <element>_damage_bonus (undead_affinity's dark) times the gear's, as BattleManager._element_damage_bonus does.
+						if caster.has_method("_get_passive_meta_effect_sum"):
+							var passive_bonus: float = caster._get_passive_meta_effect_sum(element + "_damage_bonus")
+							if passive_bonus > 0.0:
+								elem_scale *= passive_bonus
+						if elem_scale != 1.0:
+							base_dmg = int(base_dmg * elem_scale)
 					## Same one-hit ward as the basic swing. A blocked spell does not reach elemental math.
 					if target.has_status("barrier"):
 						target.remove_status("barrier")
 						_log("%s's Barrier absorbs the spell!" % target.combatant_name)
+						_maybe_monster_counter(target, caster)
 						continue
 					## prismatic_reflect bounces this spell onto the caster and stays up. Live sends it
 					## to the caster, not to a random combatant, and does not bounce a physical swing.
 					if target.has_status("prismatic_reflect"):
 						var bounced: int = caster.take_damage(base_dmg, true)
 						_log("%s's Prismatic Reflect bounces %d magic damage to %s!" % [target.combatant_name, bounced, caster.combatant_name])
+						_maybe_monster_counter(target, caster)
 						continue
 					var elem_mod = target.calculate_elemental_modifier(element) if element != "" else 1.0
 					## ⛔ EQUIPMENT RESISTANCE, mirroring Combatant.take_elemental_damage:  live's magic
@@ -1502,6 +1741,8 @@ func _resolve_ability(caster, ability_id: String, targets: Array) -> void:
 						elem_mod *= 0.5
 					var actual = int(base_dmg * elem_mod)
 					actual = max(1, actual)
+					if elem_mod > 0.0:
+						target.spend_ember_brand(element)
 					if target.is_defending:
 						actual = actual / 2
 					## ONE HIT, deliberately. Live reads `hits` only in _execute_physical_ability, so
@@ -1512,11 +1753,11 @@ func _resolve_ability(caster, ability_id: String, targets: Array) -> void:
 					## PER TARGET and gated on damage landing, mirroring BattleManager:5085-5090 — so
 					## memory_drain (all_enemies) stacks its restore across the party exactly as live does.
 					_siphon_mp(caster, ability, dealt, ability_id)
-					## Same conversion as the basic swing. Holy skips inside the helper, matching live.
-					_maybe_heal_from_damage(target, dealt, str(element))
+					## No heal-from-damage on a spell: the_absence feeds on physical damage only, as live.
 					_log("%s casts %s on %s for %d" % [caster.combatant_name, ability_id, target.combatant_name, dealt])
 					total_for_recoil += dealt
 					_maybe_inflict_status(caster, target, ability, ability_id)
+					_maybe_monster_counter(target, caster)
 			_recoil_to(caster, ability, total_for_recoil, ability_id)
 
 		"physical":
@@ -1547,7 +1788,7 @@ func _resolve_ability(caster, ability_id: String, targets: Array) -> void:
 					var scaled: int = _scaled_base(caster, ability)
 					if caster.has_status("fear"):
 						scaled = int(scaled * 0.5)
-					var base_dmg = int(scaled * power)
+					var base_dmg = int(scaled * power * DamageRules.spread_factor(targets.size(), caster in _enemy_party))
 					## Second call site, mirroring BattleManager:4915. Live applies Familiar Weight to a
 					## physical ABILITY's damage as well as a basic swing, and wiring only one site is
 					## the mistake this file's dodge fix was written for an hour ago.
@@ -1570,7 +1811,7 @@ func _resolve_ability(caster, ability_id: String, targets: Array) -> void:
 					## a repair: it changes party strength and therefore the reward economy, which is
 					## struktured's call — the same reasoning that left summon_* declared.
 					## Shadow Step forces a crit on top of the authored roll, matching the basic swing's guarantee.
-					if randf() < float(ability.get("crit_chance", 0.0)) or caster.has_status("shadow_step"):
+					if randf() < DamageRules.ability_crit_chance(ability, _swing_crit_chance(caster)) or caster.has_status("shadow_step"):
 						base_dmg = int(base_dmg * 1.5)
 						_log("%s crits with %s" % [caster.combatant_name, ability_id])
 					## One barrier eats the whole ability, including a multi-hit, then breaks. Live checks
@@ -2097,9 +2338,8 @@ func _apply_secondary_effect(caster, ability: Dictionary, primary_targets: Array
 	var allies: Array = _player_party if caster_is_player else _enemy_party
 	match str(ability.get("secondary_target", "")):
 		"all_enemies":
-			for c in foes:
-				if c != null and c.is_alive:
-					sec_targets.append(c)
+			for c in _legal_hostile(foes, foes):
+				sec_targets.append(c)
 		"all_allies":
 			for c in allies:
 				if c != null and c.is_alive:
@@ -2255,16 +2495,8 @@ func _resolve_attack_with_power(attacker, target, base_damage: int) -> int:
 		return 0
 	## Live's _execute_physical_ability applies it to the pre-mitigation damage; this file's defense
 	## formula is quadratic, so scaling the mitigated number would not be the same port.
-	var def_val = float(target.get_buffed_stat("defense", target.defense))
-	var dmg = float(_apply_lens_execute_bonus(attacker, target, base_damage))
-	# Same divisor guard as _resolve_attack — see comment there.
-	var denom = maxf(1.0, dmg + def_val)
-	var actual = int((dmg * dmg) / denom)
-	actual = max(1, actual)
-	if target.is_defending:
-		actual = actual / 2
-	target.take_damage(actual)
-	return actual
+	## One defence formula, take_damage's, as in live's _execute_physical_ability; see _resolve_attack.
+	return target.take_damage(int(_apply_lens_execute_bonus(attacker, target, base_damage)))
 
 
 func _grind_item_revives(item_id: String) -> bool:
@@ -2415,8 +2647,12 @@ func _build_results(victory: bool, termination_reason: String = "") -> Dictionar
 		for enemy in _enemy_party:
 			var mt_key: String = str(enemy.get_meta("monster_type", "")) if enemy.has_method("get_meta") and enemy.has_meta("monster_type") else ""
 			var mrow: Dictionary = mdb.get(mt_key, {})
-			exp += int(float(mrow.get("exp_reward", 25)) * reward_multiplier)
-			gold += int(float(mrow.get("gold_reward", int(enemy.max_hp * 0.3 + enemy.defense))) * reward_multiplier)
+			## A spawn's own reward meta (a re-levelled floor spawn) outranks its catalog row, as live's _authored_reward reads it.
+			var has_meta_fn: bool = enemy.has_method("has_meta")
+			var exp_row: float = float(enemy.get_meta("exp_reward")) if has_meta_fn and enemy.has_meta("exp_reward") else float(mrow.get("exp_reward", 25))
+			var gold_row: float = float(enemy.get_meta("gold_reward")) if has_meta_fn and enemy.has_meta("gold_reward") else float(mrow.get("gold_reward", int(enemy.max_hp * 0.3 + enemy.defense)))
+			exp += int(exp_row * reward_multiplier)
+			gold += int(gold_row * reward_multiplier)
 			## Tick 146: mark defeated. mark_seen happened at the top
 			## of resolve_battle (tick 145); this is the kill credit.
 			# Tick 260: forward location through the defeat call too.

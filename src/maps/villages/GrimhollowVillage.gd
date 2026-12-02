@@ -195,8 +195,8 @@ func _setup_buildings() -> void:
 	_add_interior_door("WitchHutDoor", "grimhollow_witch_hut", "Enter Witch's Hut", Vector2(6 * TILE_SIZE,11 * TILE_SIZE))
 	# === LANTERN DEBT OFFICE DOOR ===
 	# South face of the CCC building (cols 13-15, rows 6-8) — where the swamp's light is loaned.
-	spawn_points["lantern_exit"] = Vector2(16 * TILE_SIZE,11.5 * TILE_SIZE)
-	_add_interior_door("LanternDebtDoor", "grimhollow_lantern_debt", "Enter Lantern Debt Office", Vector2(16 * TILE_SIZE,10.5 * TILE_SIZE))
+	spawn_points["lantern_exit"] = Vector2(19 * TILE_SIZE,9.5 * TILE_SIZE)
+	_add_interior_door("LanternDebtDoor", "grimhollow_lantern_debt", "Enter Lantern Debt Office", Vector2(19 * TILE_SIZE,8.5 * TILE_SIZE))  ## beside Cursed Curios, not on its facade; this side clears Swamp Witch Murk and every walker's line
 
 
 	# The dark one: lamps are the character here, and the pit head is where the gear sits.
@@ -211,6 +211,8 @@ func _setup_buildings() -> void:
 	_add_prop(VillagePropScript.Kind.BARREL, Vector2i(9, 11))
 	_add_prop(VillagePropScript.Kind.FENCE, Vector2i(4, 16))
 	_add_prop(VillagePropScript.Kind.FENCE, Vector2i(5, 16))
+	# The waterside notice stands at the swamp's edge, read from the path below it.
+	_add_prop(VillagePropScript.Kind.SIGNPOST, Vector2i(10, 10))
 	## LAST, so it defers to every building above. Rotten slate.
 	_spawn_building_art(BUILDING_ART)
 	_spawn_house_facades(["R", "C", "D"], [Color(0.30, 0.24, 0.36), Color(0.26, 0.30, 0.26)], "timber")
@@ -267,7 +269,16 @@ func _setup_npcs() -> void:
 		"Fifty gold for what comes next. Free preview: another boss fight.",
 		"It is always another boss fight. I have raised my prices accordingly."
 	]
-	var hex = _create_npc("Madame Hex", "elder", Vector2(10 * TILE_SIZE,7 * TILE_SIZE), _hex_post if _after_cave_done else _hex_pre)
+	# After Mordaine: the news reaches Grimhollow. Reads every flag namespace, like the spine gate.
+	var _chancellor_gs = get_node_or_null("/root/GameState")
+	var _chancellor_gone: bool = _chancellor_gs != null and _chancellor_gs.is_story_flag_set("world1_mordaine_defeated")
+	var _hex_after_chancellor := [
+		"The cards told me the Chancellor would fall. I said nothing. Nobody pays for good news.",
+		"*turns a card* The Tower. Of course it's the Tower. It's always the Tower.",
+		"*turns another* ...That one I don't recognise. It has the same face as the first one.",
+		"Go on through your portal. I'll keep reading. Someone should."
+	]
+	var hex = _create_npc("Madame Hex", "elder", Vector2(10 * TILE_SIZE,7 * TILE_SIZE), _hex_after_chancellor if _chancellor_gone else (_hex_post if _after_cave_done else _hex_pre))
 	npcs.add_child(hex)
 
 	# Undead Shopkeeper Mort (deadpan)
@@ -307,7 +318,7 @@ func _setup_npcs() -> void:
 		"And things that are bigger have more room in them for other things.",
 		"...Congratulations, probably? That is usually what a bigger file means."
 	]
-	var wednesday = _create_npc("Creepy Child Wednesday", "child", Vector2(8 * TILE_SIZE,11 * TILE_SIZE), _wednesday_post if _after_cave_done else _wednesday_pre)
+	var wednesday = _create_npc("Creepy Child Wednesday", "child", Vector2(8 * TILE_SIZE,12 * TILE_SIZE), _wednesday_post if _after_cave_done else _wednesday_pre)
 	npcs.add_child(wednesday)
 
 	# Ghost Barkeep Claude (friendly)

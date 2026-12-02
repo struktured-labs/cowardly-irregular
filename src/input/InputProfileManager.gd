@@ -219,11 +219,27 @@ func _on_joy_connection_changed(_device: int, connected: bool) -> void:
 	input_device_changed.emit(connected)
 
 
+const PAD_CONNECTED_SFX := "pad_connected"
+const PAD_DISCONNECTED_SFX := "pad_disconnected"
+## Pads already plugged in at launch report as connects once the joypad thread enumerates them; that is not a pad coming back.
+const PAD_BOOT_GRACE_MS := 2000
+
+
+## The toast sat in a corner a player watching the fight never looks at; the cue is heard. Same rule as the toast: only the LAST pad leaving.
+static func pad_change_cue(connected: bool, pads_left: int, since_boot_ms: int) -> String:
+	if connected:
+		return PAD_CONNECTED_SFX if since_boot_ms >= PAD_BOOT_GRACE_MS else ""
+	return PAD_DISCONNECTED_SFX if pads_left == 0 else ""
+
+
 ## Four systems listened for this signal and NONE told the player. A wireless pad that sleeps
 ## mid-battle left them watching a fight they could not control, with nothing on screen saying why.
 func _announce_pad_change(connected: bool) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
+	var cue := pad_change_cue(connected, Input.get_connected_joypads().size(), Time.get_ticks_msec())
+	if cue != "" and SoundManager:
+		SoundManager.play_ui(cue)
 	if connected:
 		Toast.show_success(self, "Controller connected")
 		return
@@ -320,6 +336,17 @@ func face_family_for_device(device_name: String) -> String:
 	return "xbox"
 
 
+## The pad buttons an action fires from. A profile action reads its profile row, with the face convention applied
+## (the table stores PRE-convention indices). An action the profile does not carry (dash, ability_zoom) reads its live
+## InputMap binding, which IS the physical button: it had NO pad answer here, so every hint fell to the keyboard key
+## and a pad player was told "A: Zoom" (struktured's .788 playtest, 2026-11-07).
+func _pad_indices_for(action: String) -> Array:
+	var bindings := get_profile_bindings(active_profile)
+	if bindings.has(action):
+		return face_convention_indices(action, bindings[action])
+	return get_current_button_indices(action)
+
+
 ## The glyph printed on the physical button an action currently fires from.
 func glyph_for_action(action: String, device_name: String = "") -> String:
 	var name := device_name
@@ -327,10 +354,7 @@ func glyph_for_action(action: String, device_name: String = "") -> String:
 		var pads := Input.get_connected_joypads()
 		name = Input.get_joy_name(pads[0]) if not pads.is_empty() else ""
 	var family: String = face_family_for_device(name)
-	var bindings := get_profile_bindings(active_profile)
-	if not bindings.has(action):
-		return "?"
-	var indices := face_convention_indices(action, bindings[action])
+	var indices := _pad_indices_for(action)
 	if indices.is_empty():
 		return "?"
 	var table: Dictionary = FACE_GLYPHS[family]
@@ -386,13 +410,7 @@ func button_name_for_action(action: String, device_name: String = "") -> String:
 	if name == "":
 		var pads := Input.get_connected_joypads()
 		name = Input.get_joy_name(pads[0]) if not pads.is_empty() else ""
-	var bindings := get_profile_bindings(active_profile)
-	if not bindings.has(action):
-		return ""
-	## ⛔ THE CONVENTION, LIKE ITS TWIN glyph_for_action DIRECTLY ABOVE. The table stores
-	## PRE-convention indices; without this the name is the button the player would press only
-	## while nintendo_mode is on. Two siblings reading one table, one of them applying the swap.
-	var indices: Array = face_convention_indices(action, bindings[action])
+	var indices: Array = _pad_indices_for(action)
 	if indices.is_empty():
 		return ""
 	var table: Dictionary = BUTTON_NAMES[face_family_for_device(name)]
@@ -697,23 +715,7 @@ func first_key_label(action: String, fallback: String) -> String:
 ## Returns "—" if the action has no key event. Joins multiple keys with
 ## " / " (matches the gamepad label format).
 func get_action_key_label(action: String) -> String:
-	if not InputMap.has_action(action):
-		return "—"
-	var events := InputMap.action_get_events(action)
-	var labels: Array[String] = []
-	for ev in events:
-		if ev is InputEventKey:
-			var ke := ev as InputEventKey
-			# Prefer keycode (logical) over physical_keycode for display so
-			# users see the printed key name, e.g. "L" instead of "OS-keycode-76".
-			var kc: Key = ke.keycode if ke.keycode != 0 else ke.physical_keycode
-			if kc == 0:
-				continue
-			var name := OS.get_keycode_string(kc)
-			if name == "":
-				continue
-			labels.append(name)
-	return " / ".join(labels) if labels.size() > 0 else "—"
+	return KeyLabel.all_keys(action)
 
 
 ## Read-only: same idea for mouse bindings. Returns "—" if no mouse event

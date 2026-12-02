@@ -16,7 +16,35 @@ var flags: Dictionary = {}
 
 ## Shortest gap between two rumbles — a flurry of hits must not restart the motors every frame.
 const RUMBLE_MIN_GAP := 0.06
+## Emitted when a rumble passed every gate, before the pad lookup: headless has no pads, so this is what a test can see.
+signal rumble_wanted(amount: float)
 var _last_rumble_at: float = -1.0
+var _last_rumble_amount: float = 0.0
+
+## A boss drawing its breath is felt as well as seen: a soft pulse when the charge starts, a sharper tick when the
+## party breaks it (the payoff). The release needs nothing here; the signature's own hit already rumbles.
+const CHARGE_RUMBLE := 0.25
+const BREAK_RUMBLE := 0.5
+
+
+## BattleManager is an earlier autoload, so its charge signals exist here; listening here keeps every rumble in one owner.
+func _ready() -> void:
+	var bm: Node = get_node_or_null("/root/BattleManager")
+	if bm == null:
+		return
+	if bm.has_signal("boss_charge_changed") and not bm.boss_charge_changed.is_connected(_on_boss_charge_changed):
+		bm.boss_charge_changed.connect(_on_boss_charge_changed)
+	if bm.has_signal("boss_charge_broken") and not bm.boss_charge_broken.is_connected(_on_boss_charge_broken):
+		bm.boss_charge_broken.connect(_on_boss_charge_broken)
+
+
+func _on_boss_charge_changed(_boss: Node, charging: bool) -> void:
+	if charging:
+		rumble(CHARGE_RUMBLE)
+
+
+func _on_boss_charge_broken(_boss: Node, _status: String) -> void:
+	rumble(BREAK_RUMBLE)
 
 
 func flag(feature: String) -> bool:
@@ -62,16 +90,20 @@ func should_rumble(amount: float, now: float = -1.0) -> bool:
 	if battle_tier() == Tier.OFF:
 		return false
 	var t: float = now if now >= 0.0 else Time.get_ticks_msec() / 1000.0
-	return t - _last_rumble_at >= RUMBLE_MIN_GAP
+	## Inside the gap a HEAVIER hit still rumbles: the gap dropped everything after a combo's first hit,
+	## so its big finisher was the silent one (cowir-controller 23764).
+	return t - _last_rumble_at >= RUMBLE_MIN_GAP or (_last_rumble_amount > 0.0 and amount > _last_rumble_amount + 0.05)
 
 
 func rumble(amount: float) -> void:
 	if not should_rumble(amount):
 		return
+	rumble_wanted.emit(amount)
 	var pads := Input.get_connected_joypads()
 	if pads.is_empty():
 		return
 	_last_rumble_at = Time.get_ticks_msec() / 1000.0
+	_last_rumble_amount = clampf(amount, 0.0, 1.0)
 	var a := clampf(amount, 0.0, 1.0)
 	for device in pads:
 		Input.start_joy_vibration(device, a * 0.35, a * 0.7, clampf(0.08 + a * 0.18, 0.08, 0.3))
@@ -81,9 +113,13 @@ func add_trauma(amount: float, dir: Vector2 = Vector2.ZERO, sustain: float = 0.0
 	rumble(amount)
 	if camera_rig:
 		camera_rig.add_trauma(amount, dir, sustain)
-	# Heavy hits thump the arena itself (bass-thump pulse; struktured "try it" 2026-08-14)
-	if amount >= 0.3 and env_background and is_instance_valid(env_background) and flag("env_pulse") and battle_tier() != Tier.OFF:
+	# Heavy hits thump the arena itself (bass-thump pulse; struktured "try it" 2026-08-14). Whole-screen motion, so it follows Screen Shake (main 23982).
+	if amount >= 0.3 and _shake_allowed() and env_background and is_instance_valid(env_background) and flag("env_pulse") and battle_tier() != Tier.OFF:
 		env_background.pulse(amount)
+
+
+func _shake_allowed() -> bool:
+	return not (GameState and "screen_shake_enabled" in GameState and not GameState.screen_shake_enabled)
 
 
 func punch_zoom(pivot: Vector2, strength: float = 0.03, duration: float = 0.14) -> void:
