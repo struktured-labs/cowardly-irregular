@@ -137,6 +137,32 @@ const SCHEMA_PARTY_LINE: Dictionary = {
 	"mood": "String",
 }
 
+## What the JSON guard requires of a party line: the line. validate_party_line already makes a missing mood neutral.
+const PARTY_LINE_GUARD: Dictionary = {"line": "String"}
+
+
+## The server is still asked for SCHEMA_PARTY_LINE in full (mood stays generated, per its pinned gap); only the guard is lighter.
+static func party_line_wire_schema() -> Dictionary:
+	return _wire_for(SCHEMA_PARTY_LINE)
+
+
+## What the JSON guard requires of a composition: the rules. validate_rule_composition already reads a missing name or description as empty.
+const RULE_COMPOSITION_GUARD: Dictionary = {"rules_json": "Variant"}
+
+
+## What the JSON guard requires of a combined reply: the reply. validate_combined_reply already supplies default choices when they are missing.
+const COMBINED_REPLY_GUARD: Dictionary = {"reply": "String"}
+
+
+## The server is still asked for both keys; only the guard stops discarding a reply that came without choices.
+static func combined_reply_wire_schema() -> Dictionary:
+	return _wire_for(SCHEMA_COMBINED_REPLY)
+
+
+## LLMService's own schema translation, so the wire a light guard sends is exactly what the full guard would have sent.
+static func _wire_for(schema: Dictionary) -> Dictionary:
+	return load("res://src/llm/LLMService.gd").to_json_schema(schema)
+
 ## Schema for the rule-composition assistant (autobattle/autogrind). Flat
 ## shape only — LLMService's _guard_json only validates top-level primitive
 ## types, so the nested rule list travels as a JSON string in rules_json
