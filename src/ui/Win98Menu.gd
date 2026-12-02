@@ -1574,7 +1574,8 @@ func _submenu_width_cap(names_whole: bool = false) -> int:
 ## Where this menu's text begins on screen (its first shown row's label), or its own left edge before rows exist.
 func _text_left() -> float:
 	var row := find_child("Item%d" % _scroll_offset, true, false)
-	var lbl: Control = row.get_node_or_null("Label") as Control if row else null
+	## The label sits inside the row's LabelClip, so a direct-child lookup never found it and every caller got the menu's own edge.
+	var lbl: Control = row.find_child("Label", true, false) as Control if row else null
 	return lbl.get_global_rect().position.x if lbl else global_position.x
 
 
