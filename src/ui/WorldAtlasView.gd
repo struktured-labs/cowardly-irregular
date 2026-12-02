@@ -6,8 +6,8 @@ class_name WorldAtlasView
 
 signal closed()
 
-const FOG := Color(0.05, 0.05, 0.09)
-const FOG_EDGE := Color(0.10, 0.10, 0.16)
+const FOG := Color8(13, 13, 23)  ## 8-bit exact, so an RGBA8 map pixel equals it
+const FOG_EDGE := Color8(26, 26, 41)
 const BG := Color(0.03, 0.03, 0.06, 0.97)
 const TITLE_COLOR := Color(0.7, 0.85, 1.0)
 const DIM := Color(0.55, 0.6, 0.75)
