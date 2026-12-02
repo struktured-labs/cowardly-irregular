@@ -197,6 +197,29 @@ const PHASE5 := [
 	"res://data/cutscenes/world5_warden_intro.json",
 ]
 
+## Phase 6: every World 6 scene, every non-Fighter line; their Fighter lines wait on Harry (sfx 2026-12-02).
+const PHASE6 := [
+	"res://data/cutscenes/world6_calibrant_defeat.json",
+	"res://data/cutscenes/world6_calibrant_intro.json",
+	"res://data/cutscenes/world6_chapter1.json",
+	"res://data/cutscenes/world6_chapter2.json",
+	"res://data/cutscenes/world6_chapter3.json",
+	"res://data/cutscenes/world6_chat_the_color.json",
+	"res://data/cutscenes/world6_chat_the_player.json",
+	"res://data/cutscenes/world6_chat_the_remainder.json",
+	"res://data/cutscenes/world6_ending.json",
+	"res://data/cutscenes/world6_fragment_arbiter.json",
+	"res://data/cutscenes/world6_fragment_curator.json",
+	"res://data/cutscenes/world6_fragment_tempo.json",
+	"res://data/cutscenes/world6_fragment_warden.json",
+	"res://data/cutscenes/world6_guidance_question.json",
+	"res://data/cutscenes/world6_null_chamber_boss.json",
+	"res://data/cutscenes/world6_orrery.json",
+	"res://data/cutscenes/world6_pc_negative_space.json",
+	"res://data/cutscenes/world6_prologue.json",
+	"res://data/cutscenes/world6_vertex_npcs.json",
+]
+
 ## Phase 1b: 11 World 1 event chats (83 hero lines). Fighter Harry approved 2026-11-30.
 const PHASE1B := [
 	"res://data/cutscenes/event_chat_dragon_cave.json",
@@ -430,6 +453,12 @@ func test_phase5_non_fighter_lines_have_clips() -> void:
 	var r := _non_fighter_gaps(PHASE5)
 	assert_gt(r[0], 90, "CONTROL: Phase 5's party lines were read (%d)" % r[0])
 	assert_eq(r[1].size(), 0, "every non-Fighter Phase 5 hero line needs a clip (missing: %s)" % ", ".join(r[1]))
+
+
+func test_phase6_non_fighter_lines_have_clips() -> void:
+	var r := _non_fighter_gaps(PHASE6)
+	assert_gt(r[0], 65, "CONTROL: Phase 6's party lines were read (%d)" % r[0])
+	assert_eq(r[1].size(), 0, "every non-Fighter Phase 6 hero line needs a clip (missing: %s)" % ", ".join(r[1]))
 
 
 func test_fighter_phase1b_lines_have_clips() -> void:
