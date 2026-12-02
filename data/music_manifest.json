@@ -2801,6 +2801,20 @@
       ],
       "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_bard_hostile_courtier",
       "desktop_only": true
+    },
+    "theme_snary": {
+      "file": "assets/audio/music/theme_snary.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Prince Snary Theme",
+      "prompt": "Full-length extended arrangement of about three minutes. Theme of a knee-high stitched dragon-goblin, Prince Snary, Last Ember of the Sky Lords, who hides behind the hero and takes credit for every win. Section A: grand brass fanfare puffs itself up, a bassoon deflates it. Section B: strutting march melody with proud ornaments over tiptoeing pizzicato strings. Section C: warm sincere woodwind and strings phrase, loyal underneath, faint minor shadow of future betrayal. Section D: key change, bigger pompous march reprise, full intensity at the very end, no outro. Comic, bouncy, never passive. Instrumental only, no vocals.",
+      "style": "mock-heroic comic march, 108 BPM, wobbly major with a minor-key twist, pompous piccolo trumpet and french horn fanfare slightly too small for its grandeur, tuba oom-pah, snare roll, bouncy pizzicato strings tiptoeing, glockenspiel, bassoon, quirky Mother 3 / Paper Mario / Breath of Fire goblin-prince character theme, instrumental, loopable",
+      "model": "suno-v6",
+      "duration": 172.5,
+      "loop": true,
+      "generated_at": "2026-12-01",
+      "suno_take": "cowir-theme_snary-095c59a8.mp3",
+      "note": "Prince Snary (party companion) character theme. Registered unwired: cowir-story wires the cue on lane/story-snary-theme. Folded loop (crossfade_loop --body-end 176.472) from the 187.9 s take."
     }
   },
   "tier_priority": [
