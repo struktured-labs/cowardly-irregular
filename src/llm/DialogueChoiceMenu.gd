@@ -140,6 +140,13 @@ var _result:      String        = CHOICE_CANCELLED
 ## Same field lock as the dialogue box. The prompt appears after the line closes, and Enter is also Settings.
 var _field_lock_id: String = ""
 var _holds_field_lock: bool = false
+## Confirm is ignored for this long after the menu appears, and until the
+## player has released accept or click. The press that closed the NPC's last
+## line — or a held / buffered one — must not pick option 1.
+const CONFIRM_LOCKOUT_SEC: float = 0.35
+var _lockout_until_msec: int = 0
+var _accept_released: bool = false
+var _mouse_released: bool = false
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
@@ -169,6 +176,7 @@ func present(choices: Array) -> String:
 	_build_ui()
 	_highlight()
 	_hold_field_lock()
+	_arm_confirm_guard()
 
 	# Wait for the player to make a choice or cancel.
 	await _wait_for_resolution()
@@ -197,6 +205,7 @@ func _exit_tree() -> void:
 func _process(_delta: float) -> void:
 	if _active:
 		_hold_field_lock()
+		_tick_confirm_guard()
 	else:
 		_drop_field_lock()
 
@@ -389,7 +398,8 @@ func _input(event: InputEvent) -> void:
 		_move_selection(1)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_accept"):
-		_confirm()
+		if _accept_is_ready():
+			_confirm()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_cancel"):
 		if cancellable:
@@ -422,6 +432,45 @@ func _highlight() -> void:
 		else:
 			row.add_theme_color_override("font_color", COL_ROW_NORMAL)
 			row.text = "  " + _choices[i]
+
+
+func _arm_confirm_guard() -> void:
+	_lockout_until_msec = Time.get_ticks_msec() + int(round(CONFIRM_LOCKOUT_SEC * 1000.0))
+	_accept_released = not Input.is_action_pressed("ui_accept")
+	_mouse_released = not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	_set_row_clicks_enabled(false)
+
+
+func _confirm_lockout_elapsed() -> bool:
+	return Time.get_ticks_msec() >= _lockout_until_msec
+
+
+func _accept_is_ready() -> bool:
+	return _confirm_lockout_elapsed() and _accept_released
+
+
+func _mouse_is_ready() -> bool:
+	return _confirm_lockout_elapsed() and _mouse_released
+
+
+func _set_row_clicks_enabled(enabled: bool) -> void:
+	for row in _row_nodes:
+		if not is_instance_valid(row):
+			continue
+		for child in row.get_children():
+			if child is BaseButton:
+				(child as BaseButton).disabled = not enabled
+				(child as BaseButton).mouse_filter = (
+					Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
+				)
+
+
+func _tick_confirm_guard() -> void:
+	if not Input.is_action_pressed("ui_accept"):
+		_accept_released = true
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_mouse_released = true
+	_set_row_clicks_enabled(_mouse_is_ready())
 
 
 func _confirm() -> void:
@@ -462,6 +511,8 @@ func _on_row_hover(idx: int) -> void:
 
 
 func _on_row_click(idx: int) -> void:
+	if not _mouse_is_ready():
+		return
 	if idx < 0 or idx >= _choices.size():
 		return
 	_selection = idx
