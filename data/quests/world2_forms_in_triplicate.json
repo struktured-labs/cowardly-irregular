@@ -57,7 +57,7 @@
     },
     {
       "step": 4,
-      "description": "Show the mail carrier the receipt stamps.",
+      "description": "Show Reg the receipt stamps.",
       "type": "talk",
       "target_npc": "mail_carrier_w2",
       "required_flag": "quest_world2_forms_in_triplicate_complaints_processed"

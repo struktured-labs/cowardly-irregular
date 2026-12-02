@@ -84,7 +84,7 @@
   "objectives": [
     {
       "step": 1,
-      "description": "Take the teenager's documentation job.",
+      "description": "Take the Surplus Teen's documentation job.",
       "type": "talk",
       "target_npc": "surplus_teen_w2",
       "flag_on_complete": "quest_world2_configuration_pending_accepted"
@@ -106,7 +106,7 @@
     },
     {
       "step": 4,
-      "description": "Bring everything back for the teenager's model.",
+      "description": "Bring everything back for the Surplus Teen's model.",
       "type": "talk",
       "target_npc": "surplus_teen_w2",
       "required_flag": "quest_world2_configuration_pending_maps_obtained"

@@ -160,3 +160,59 @@ func test_the_speaker_rule_tells_a_short_name_from_a_drift() -> void:
 	assert_false(_speaker_drift("Mage", "Carriers Reg"), "an unrelated speaker is not judged")
 	assert_true(_speaker_drift("Mail Carrier", "Carriers Reg"), "a title the world never draws is caught")
 	assert_true(_speaker_drift("Firewall Attendant", "FIREWALL-ALPHA"), "a renamed role is caught")
+
+
+## The tracker's step text: "Show the mail carrier the receipt stamps" sent you to Reg by a title his sign doesn't carry.
+## A talk step to a placed NPC names them by a word of their name, unless its wording is deliberate prose (pinned here).
+const PROSE_STEPS := {
+	"Return the notebook to its author.": "the author's name is the reveal",
+	"Wait with him. That part matters too.": "Voss is named by the step before",
+	"Interact with the packet taking the long way around.": "Orrery_v5 is met as a packet first",
+	"Sit with the processes that stopped fighting.": "the Race Condition is two processes here",
+	"See what they became.": "same scene, its last beat",
+}
+
+
+## Whole words, no plural trimming: "carrier" is not a word of "Carriers Reg".
+func _plain_words(s: String) -> PackedStringArray:
+	return RegEx.create_from_string("[a-z0-9]+").search_all(s.to_lower()).map(func(m): return m.get_string())
+
+
+func _step_misses_name(desc: String, placed: String) -> bool:
+	var said := _plain_words(desc)
+	for w in _plain_words(placed):
+		if w != "the" and said.has(w):
+			return false
+	return true
+
+
+func test_a_talk_step_names_who_you_are_looking_for() -> void:
+	var sources := {}
+	for r in ROOTS:
+		_walk(r, sources)
+	var placed := _placed_names(sources)
+	var bad: Array = []
+	var judged := 0
+	for f in DirAccess.get_files_at(QUESTS):
+		if not f.ends_with(".json"):
+			continue
+		var q = JSON.parse_string(FileAccess.get_file_as_string(QUESTS + "/" + f))
+		if not q is Dictionary:
+			continue
+		for o in (q as Dictionary).get("objectives", []):
+			var t := str((o as Dictionary).get("target_npc", "")) if o is Dictionary else ""
+			if str(o.get("type", "")) != "talk" or not placed.has(t):
+				continue
+			judged += 1
+			var desc := str(o.get("description", ""))
+			if not PROSE_STEPS.has(desc) and _step_misses_name(desc, placed[t]):
+				bad.append("%s: \"%s\" never names %s" % [f.get_basename(), desc, placed[t]])
+	bad.sort()
+	assert_gt(judged, 50, "FLOOR: talk steps to placed NPCs were read (%d)" % judged)
+	assert_eq(bad, [], "a talk step names who you are looking for")
+
+
+func test_the_step_rule_tells_a_name_from_a_title() -> void:
+	assert_false(_step_misses_name("Show Reg the receipt stamps.", "Carriers Reg"), "a word of the name passes")
+	assert_true(_step_misses_name("Show the mail carrier the receipt stamps.", "Carriers Reg"), "a title the sign doesn't carry is caught")
+	assert_false(_step_misses_name("Ask FIREWALL-ALPHA.", "FIREWALL-ALPHA"), "a hyphenated name passes")

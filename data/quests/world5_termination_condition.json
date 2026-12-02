@@ -37,7 +37,7 @@
   "objectives": [
     {
       "step": 1,
-      "description": "Ask the attendant what's actually in the stack.",
+      "description": "Ask FIREWALL-ALPHA what's actually in the stack.",
       "type": "talk",
       "target_npc": "firewall_attendant_w5",
       "flag_on_complete": "quest_world5_termination_condition_accepted"
@@ -75,7 +75,7 @@
     },
     {
       "step": 4,
-      "description": "Stand with the attendant while the stack unwinds.",
+      "description": "Stand with FIREWALL-ALPHA while the stack unwinds.",
       "type": "talk",
       "target_npc": "firewall_attendant_w5",
       "required_flag": "quest_world5_termination_condition_signal_sent"

@@ -90,7 +90,7 @@
   "objectives": [
     {
       "step": 1,
-      "description": "Hear the mail carrier out about the six transfers.",
+      "description": "Hear Reg out about the six transfers.",
       "type": "talk",
       "target_npc": "mail_carrier_w2",
       "flag_on_complete": "quest_world2_relocated_accepted"
@@ -111,7 +111,7 @@
     },
     {
       "step": 4,
-      "description": "Tell the mail carrier they're coming home.",
+      "description": "Tell Reg they're coming home.",
       "type": "talk",
       "target_npc": "mail_carrier_w2",
       "required_flag": "quest_world2_relocated_kids_freed"
