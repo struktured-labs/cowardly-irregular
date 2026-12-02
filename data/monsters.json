@@ -1648,7 +1648,7 @@
       "hp_threshold": 524,
       "setup_hint": "Build AP and strike hard."
     },
-    "music_track": "battle_mushroom",
+    "music_track": "boss_mushroom",
     "spectrum_ratio": 0.149667,
     "dialogue": {
       "intro": [

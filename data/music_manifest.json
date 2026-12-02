@@ -2801,6 +2801,23 @@
       ],
       "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_bard_hostile_courtier",
       "desktop_only": true
+    },
+    "boss_mushroom": {
+      "file": "assets/audio/music/boss_mushroom.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Spore Funk",
+      "prompt": "A giant hallucinogenic mushroom boss fight that is a funky trip, not a horror scene. A bouncing slap bass groove and tight drums lock in under chicken-scratch wah guitar and clavinet stabs, with swirling phaser-and-flanger synth pads and a wobbly detuned lead singing a catchy playful hook. The mood is weird, groovy and fun: spores as disco confetti. Brass hits and a short trippy breakdown with bubbling synth arpeggios before the groove slams back in even harder. Energetic, danceable, boss-battle intensity, not dark, not creepy, not slow, not dramatic. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "funk boss battle, psychedelic, 16-bit JRPG, 122 BPM, E minor dorian groove, slap bass, wah-wah guitar, clavinet, phaser and flanger synths, wobbly detuned lead, tight funky drums, playful and weird, upbeat",
+      "model": "suno-v6",
+      "duration": 178.3,
+      "loop": true,
+      "generated_at": "2026-12-01",
+      "pinned": true,
+      "suno_take": "cowir-boss_mushroom-84d7aed5.mp3",
+      "used_by": [
+        "elder_mushroom"
+      ]
     }
   },
   "tier_priority": [
