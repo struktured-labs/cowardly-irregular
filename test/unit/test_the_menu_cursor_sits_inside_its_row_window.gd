@@ -47,7 +47,7 @@ func _parts(menu: Win98Menu) -> Array:
 
 
 func test_the_floor_names_what_this_file_drives() -> void:
-	assert_true("ROW_OVERHANG" in Win98MenuScript.get_script_constant_map(), "FLOOR: Win98Menu.ROW_OVERHANG")
+	assert_true("ROW_OVERHANG" in (load("res://src/ui/Win98Menu.gd") as GDScript).get_script_constant_map(), "FLOOR: Win98Menu.ROW_OVERHANG")
 	var menu: Win98Menu = await _open(1.0)
 	assert_true(menu.has_method("_get_items_container"), "FLOOR: Win98Menu._get_items_container")
 	assert_eq(_parts(menu).size(), 3, "FLOOR: the menu builds an ItemClip and a selected row with Cursor and Highlight")
