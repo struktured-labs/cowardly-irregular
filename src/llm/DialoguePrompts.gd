@@ -146,6 +146,10 @@ static func party_line_wire_schema() -> Dictionary:
 	return _wire_for(SCHEMA_PARTY_LINE)
 
 
+## What the JSON guard requires of a composition: the rules. validate_rule_composition already reads a missing name or description as empty.
+const RULE_COMPOSITION_GUARD: Dictionary = {"rules_json": "Variant"}
+
+
 ## What the JSON guard requires of a combined reply: the reply. validate_combined_reply already supplies default choices when they are missing.
 const COMBINED_REPLY_GUARD: Dictionary = {"reply": "String"}
 

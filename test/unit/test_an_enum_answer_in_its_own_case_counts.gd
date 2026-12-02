@@ -84,3 +84,15 @@ func test_a_combined_reply_without_choices_keeps_the_reply() -> void:
 	var src: String = FileAccess.get_file_as_string("res://src/llm/DynamicConversation.gd")
 	assert_false(src.contains("SCHEMA_COMBINED_REPLY"), "the merged ask no longer guards with the choices-requiring schema")
 	assert_true(src.contains("COMBINED_REPLY_GUARD") and src.contains("combined_reply_wire_schema()"), "it guards lightly and sends the full wire schema")
+
+
+## Rule Composer (plain JSON, no server schema): rules with no name or description were refused as an unreadable reply.
+func test_a_composition_without_its_labels_keeps_its_rules() -> void:
+	var DP = load("res://src/llm/DialoguePrompts.gd")
+	var raw := '{"rules_json": [{"conditions": [{"type": "always"}], "actions": [{"type": "attack"}]}]}'
+	assert_eq(_svc._guard_json(raw, DP.SCHEMA_RULE_COMPOSITION, "FALLBACK"), "FALLBACK", "CONTROL: the full schema refuses it, which is the defect")
+	var got: Variant = _svc._guard_json(raw, DP.RULE_COMPOSITION_GUARD, "FALLBACK")
+	assert_true(got is Dictionary, "the composer's guard keeps a reply that carries its rules")
+	assert_eq(_svc._guard_json('{"name": "n", "description": "d"}', DP.RULE_COMPOSITION_GUARD, "FALLBACK"), "FALLBACK", "a reply with no rules still falls back")
+	var src: String = FileAccess.get_file_as_string("res://src/llm/RuleComposer.gd")
+	assert_true(src.contains("RULE_COMPOSITION_GUARD") and not src.contains("complete_json(prompt, DialoguePromptsScript.SCHEMA_RULE_COMPOSITION"), "the composer asks with the light guard")
