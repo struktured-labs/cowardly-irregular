@@ -29,6 +29,10 @@ const PANEL_WIDTH: int = 620
 ## The two-line instruction bar fits in this height instead, by ink (see _build_ui).
 const PANEL_HEIGHT: int = 460
 const OPTION_HEIGHT: int = 24
+## The START / SKIP row's distance up from the panel's bottom: 33, not main's 35, so a two-line instruction bar's BOX
+## starts at 389, where the option list's ends (test_a_footer_is_not_drawn_over_the_content_above_it), and its last
+## letters still end above the buttons' capitals. The buttons' own descenders end at 449, inside the 460 panel.
+const BUTTON_ROW_UP: int = 33
 ## The least gap the scaled panel keeps from each screen edge.
 const SCREEN_EDGE := 10.0
 const MAX_NAME_LENGTH: int = 8
@@ -226,7 +230,7 @@ func _build_ui() -> void:
 	var lines: int = wrapped.count("\n") + 1
 	if lines > 1:
 		var pitch: float = lh - roundf(lh / 6.0)
-		var button_ink_top: float = float(PANEL_HEIGHT - 35) + lh * 4.0 / 24.0
+		var button_ink_top: float = float(PANEL_HEIGHT - BUTTON_ROW_UP) + lh * 4.0 / 24.0
 		var top: float = button_ink_top - lh * 22.0 / 24.0 - pitch * float(lines - 1)
 		var n: int = OPTIONS.size()
 		var list_ink_bottom: float = 85.0 + float(n * OPTION_HEIGHT + (n - 1) * 4) - lh * 2.0 / 24.0
@@ -238,14 +242,14 @@ func _build_ui() -> void:
 	# Confirm button
 	_confirm_button = Label.new()
 	_confirm_button.text = "[ START ADVENTURE ]"
-	_confirm_button.position = Vector2(20, PANEL_HEIGHT - 35)
+	_confirm_button.position = Vector2(20, PANEL_HEIGHT - BUTTON_ROW_UP)
 	_confirm_button.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_confirm_button.add_theme_color_override("font_color", Color(0.4, 0.8, 0.4))
 	_panel.add_child(_confirm_button)
 
 	# Confirm button click overlay
 	var confirm_container = Control.new()
-	confirm_container.position = Vector2(20, PANEL_HEIGHT - 35)
+	confirm_container.position = Vector2(20, PANEL_HEIGHT - BUTTON_ROW_UP)
 	confirm_container.size = Vector2(200, 20)
 	_panel.add_child(confirm_container)
 	MenuMouseHelper.make_clickable(confirm_container, 0, 200, 20,
@@ -254,14 +258,14 @@ func _build_ui() -> void:
 	# Skip button
 	_skip_button = Label.new()
 	_skip_button.text = "[ SKIP - Use Defaults ]"
-	_skip_button.position = Vector2(300, PANEL_HEIGHT - 35)
+	_skip_button.position = Vector2(300, PANEL_HEIGHT - BUTTON_ROW_UP)
 	_skip_button.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_skip_button.add_theme_color_override("font_color", Color(0.6, 0.6, 0.7))
 	_panel.add_child(_skip_button)
 
 	# Skip button click overlay
 	var skip_container = Control.new()
-	skip_container.position = Vector2(300, PANEL_HEIGHT - 35)
+	skip_container.position = Vector2(300, PANEL_HEIGHT - BUTTON_ROW_UP)
 	skip_container.size = Vector2(200, 20)
 	_panel.add_child(skip_container)
 	MenuMouseHelper.make_clickable(skip_container, 0, 200, 20,
