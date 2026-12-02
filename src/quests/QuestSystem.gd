@@ -548,8 +548,9 @@ func run_giver_dialogue(npc_id: String, npc: Node) -> void:
 		var other_qid := notify_talk(npc_id)
 		if other_qid != "":
 			await run_completion_dialogue(other_qid, npc)
-		await _play_lines(npc, dlg.get("offer", []))
+		var held: Node = await _play_lines(npc, dlg.get("offer", []), true)
 		var accepted := await _prompt_accept(npc, q)
+		_dismiss_held_dialogue(held)
 		if accepted:
 			accept(qid)
 			await _play_lines(npc, dlg.get("accept", []))
@@ -610,9 +611,9 @@ func _play_site_job_beat(quest_id: String, npc: Node) -> void:
 		await _play_lines(npc, [{"text": beat, "theme": "villager"}])
 
 
-func _play_lines(npc: Node, lines: Array) -> void:
+func _play_lines(npc: Node, lines: Array, keep_visible: bool = false) -> Node:
 	if lines.is_empty():
-		return
+		return null
 	var NPCDialogueClass = load("res://src/cutscene/NPCDialogue.gd")
 	var dlg = NPCDialogueClass.new()
 	npc.add_child(dlg)
@@ -626,7 +627,18 @@ func _play_lines(npc: Node, lines: Array) -> void:
 			# eating any authored portrait before story ever wrote one.
 			"portrait": l.get("portrait", l.get("theme", "villager")),
 		})
-	await dlg.say_lines(shaped)
+	await dlg.say_lines(shaped, keep_visible)
+	if not keep_visible:
+		dlg.queue_free()
+		return null
+	return dlg
+
+
+func _dismiss_held_dialogue(dlg: Node) -> void:
+	if dlg == null or not is_instance_valid(dlg):
+		return
+	if dlg.has_method("dismiss_held_line"):
+		dlg.dismiss_held_line()
 	dlg.queue_free()
 
 

@@ -266,6 +266,10 @@ func run(player: Node) -> void:
 	## stored here was a real mid-conversation choice; remember() no-ops on an empty list.
 	ConversationMemory.remember(get_node_or_null("/root/GameState"), _npc_id, _player_lines)
 
+	# A farewell / cancel leaves the last NPC line held for the menu; hide it now.
+	if _npc_dialogue != null and is_instance_valid(_npc_dialogue) and _npc_dialogue.has_method("dismiss_held_line"):
+		_npc_dialogue.dismiss_held_line()
+
 	# Unfreeze the player.
 	_set_player_movement(player, true)
 
@@ -344,7 +348,7 @@ func _do_opening() -> void:
 	var opening_line: String = await _fetch_npc_opening()
 	_last_npc_line = opening_line
 
-	await _show_npc_line(opening_line)
+	await _show_npc_line(opening_line, true)
 
 	_exchange_count += 1
 	_state = State.PLAYER_TURN
@@ -426,7 +430,7 @@ func _do_npc_reply() -> void:
 		reply = DialoguePrompts._fallback_reply_line(_exchange_count)
 
 	_last_npc_line = reply
-	await _show_npc_line(reply)
+	await _show_npc_line(reply, true)
 
 	_exchange_count += 1
 	_state = State.PLAYER_TURN
@@ -642,7 +646,7 @@ func _fetch_combined_reply() -> Dictionary:
 
 # ── UI helpers ────────────────────────────────────────────────────────────────
 
-func _show_npc_line(line: String) -> void:
+func _show_npc_line(line: String, keep_visible: bool = false) -> void:
 	_ensure_npc_dialogue()
 	if _npc_dialogue == null or not is_instance_valid(_npc_dialogue):
 		return
@@ -657,6 +661,7 @@ func _show_npc_line(line: String) -> void:
 		LLMService.escape_markup(line),
 		theme_key,
 		portrait_key,
+		keep_visible,
 	)
 
 
@@ -742,6 +747,8 @@ func _cleanup_ui() -> void:
 		_choice_menu = null
 	# Do NOT free _npc_dialogue — the NPCDialogue may be mid-sentence.
 	# NPCDialogue teardown is handled by its own lifecycle.
+	if _npc_dialogue != null and is_instance_valid(_npc_dialogue) and _npc_dialogue.has_method("dismiss_held_line"):
+		_npc_dialogue.dismiss_held_line()
 
 
 # ── Utility ───────────────────────────────────────────────────────────────────

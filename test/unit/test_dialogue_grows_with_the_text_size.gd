@@ -46,12 +46,26 @@ func _lines() -> Array:
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("%s/%s" % [CUTSCENES, f]))
 		if not (parsed is Dictionary):
 			continue
-		for s in (parsed as Dictionary).get("steps", []):
-			if s is Dictionary and str(s.get("type", "")) in ["dialogue", "narration"]:
-				var t: String = str(s.get("text", "")).strip_edges()
-				if t != "":
-					out.append({"text": t, "file": str(f)})
+		_collect_lines((parsed as Dictionary).get("steps", []), str(f), out)
 	return out
+
+
+## Every line a dialogue or narration step shows: its own text and each of its lines[], at any depth (branch cases nest steps).
+func _collect_lines(node: Variant, file: String, out: Array) -> void:
+	if node is Array:
+		for v in node:
+			_collect_lines(v, file, out)
+	elif node is Dictionary:
+		if str(node.get("type", "")) in ["dialogue", "narration"]:
+			var t: String = str(node.get("text", "")).strip_edges()
+			if t != "":
+				out.append({"text": t, "file": file})
+			for l in node.get("lines", []):
+				if l is Dictionary and str(l.get("text", "")).strip_edges() != "":
+					out.append({"text": str(l["text"]).strip_edges(), "file": file})
+		for k in node:
+			if k != "lines":
+				_collect_lines(node[k], file, out)
 
 
 ## The live panel at one Text Size: its own box, text rect and hint, read after a layout pass.
@@ -69,8 +83,15 @@ func _panel(scale: float) -> Dictionary:
 
 func test_the_corpus_is_real() -> void:
 	var rows: Array = _lines()
-	assert_gt(rows.size(), 400, "CONTROL: only %d authored dialogue steps read — the arms below judge nothing without the pack" % rows.size())
-	gut.p("  authored dialogue/narration steps: %d" % rows.size())
+	assert_gt(rows.size(), 2500, "CONTROL: only %d authored dialogue lines read; a walk of top-level steps alone found ~560 and missed every lines[] entry" % rows.size())
+	gut.p("  authored dialogue/narration lines: %d" % rows.size())
+
+
+func test_the_walk_reaches_nested_lines() -> void:
+	var out: Array = []
+	_collect_lines([{"type": "narration", "text": "a"}, {"type": "dialogue", "lines": [{"text": "b"}, {"text": " "}]},
+		{"type": "branch", "cases": {"x": [{"type": "dialogue", "lines": [{"text": "c"}]}]}}, {"type": "wait"}], "t.json", out)
+	assert_eq(out.map(func(r): return r["text"]), ["a", "b", "c"], "top-level text, lines[] and a branch case's lines are all read; blanks are not")
 
 
 ## THE ARM THE DEFECT FAILED: at every Text Size the player can pick, every authored line must fit
