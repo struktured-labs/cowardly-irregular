@@ -25,9 +25,9 @@ const PANEL_WIDTH: int = 620
 ## was drawn straight through the "Job 2" row — on the second screen a player ever sees, at the
 ## DEFAULT text size. A guard arm computes this requirement from OPTIONS, so adding a twelfth
 ## option reds rather than silently overlapping again.
-## 484 = 460 + one 24 px line: in the pixel face the six-route instruction bar is 720 px wide at 100%,
-## 120 past this 620 panel's right edge, so it wraps to two lines (_wrap_routes) and the panel grows by one.
-const PANEL_HEIGHT: int = 484
+## Not taller: any height over 466 caps panel_scale below 1.5 on 720p, and 150% would draw the same size as 200%.
+## The two-line instruction bar fits in this height instead, by ink (see _build_ui).
+const PANEL_HEIGHT: int = 460
 const OPTION_HEIGHT: int = 24
 ## The least gap the scaled panel keeps from each screen edge.
 const SCREEN_EDGE := 10.0
@@ -211,19 +211,29 @@ func _build_ui() -> void:
 		## Only reachable when an action has NO key event, so it was latent rather than live
 		## once _route derives; left inverted it would resurface the defect on an unbound action.
 		_route("ui_accept", "X"), _route("ui_cancel", "Z"), _route("ui_menu", "Enter"), _skip_route()]
+	instructions.position = Vector2(20, PANEL_HEIGHT - 60)
 	instructions.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	instructions.add_theme_color_override("font_color", Color(0.5, 0.5, 0.6))
 	_panel.add_child(instructions)
-	## Whole routes per line, as many as the panel holds; the LAST line keeps the old one-line bar's place, so a bar
-	## that fits stays exactly where it was and a wrapped one grows upward into the room PANEL_HEIGHT added.
-	var one_line_h: float = instructions.get_minimum_size().y
-	## PANEL_HEIGHT holds ONE extra line. At 200% the panel's own scale and the 3x face both grow the bar, it needs
-	## three lines, and a third would land on the Job rows; there it stays one line (as on main) until that screen's
-	## 200% layout is reworked.
+	## In the pixel face the six routes are 720 px wide at 100%, and the panel is 620: the last two drew 120 px past its
+	## right edge. So whole routes go on as many lines as the panel holds, and two lines fit the 36 px between the option
+	## list and the buttons BY INK: the face inks rows 4..22 of a line, so lines pitched line - line/6 apart (20 at 100%)
+	## never touch, and the bar's last letters end just above START ADVENTURE's capitals. Applied only when its first
+	## letters still clear the last option row's; otherwise (200% today, where the 3x face makes those rows taller than
+	## their 24 px slots and the screen needs its own rework) the bar stays one line, as on main.
+	var lh: float = instructions.get_minimum_size().y
 	var wrapped: String = _wrap_routes(instructions, float(PANEL_WIDTH - 40))
-	if wrapped.count("\n") <= 1:
-		instructions.text = wrapped
-	instructions.position = Vector2(20, PANEL_HEIGHT - 60 + one_line_h - instructions.get_minimum_size().y)
+	var lines: int = wrapped.count("\n") + 1
+	if lines > 1:
+		var pitch: float = lh - roundf(lh / 6.0)
+		var button_ink_top: float = float(PANEL_HEIGHT - 35) + lh * 4.0 / 24.0
+		var top: float = button_ink_top - lh * 22.0 / 24.0 - pitch * float(lines - 1)
+		var n: int = OPTIONS.size()
+		var list_ink_bottom: float = 85.0 + float(n * OPTION_HEIGHT + (n - 1) * 4) - lh * 2.0 / 24.0
+		if top + lh * 4.0 / 24.0 >= list_ink_bottom:
+			instructions.text = wrapped
+			instructions.add_theme_constant_override("line_spacing", int(pitch - lh))
+			instructions.position = Vector2(20, floorf(top))
 
 	# Confirm button
 	_confirm_button = Label.new()

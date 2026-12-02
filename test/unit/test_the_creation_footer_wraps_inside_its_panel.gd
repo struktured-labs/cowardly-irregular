@@ -3,14 +3,17 @@ extends GutTest
 ## The New Game screen's instruction bar names six routes ("[↑↓] Option  [←→] Change  [X] Next Char  [Z] Back
 ## [Enter] Confirm  [Tab] Skip"). In the pixel face that one line is 720 px wide at 100%, and the panel is 620: the
 ## last two routes drew 120 px past the panel's right edge, on the second screen a new player sees (adhoc's text-fit
-## sweep on a69d53bca, 100% and 200%). Now the bar packs whole routes onto as many lines as the panel holds, its last
-## line keeps the old bar's place, and the panel is one line taller to make the room.
+## sweep on a69d53bca, 100% and 200%). Now the bar packs whole routes onto as many lines as the panel holds, pitched
+## by the face's ink so two lines fit between the option list and the buttons; the panel keeps its height (a taller one
+## would cap 150% at 200%'s size, which test_new_game_follows_text_size reds).
 
 const CreationScript = preload("res://src/ui/CharacterCreationScreen.gd")
-## 200% is NOT judged here: there the panel's scale and the 3x face both grow the bar, it would need three lines, and
-## PANEL_HEIGHT holds one extra. It stays one line, as on main (test_at_200_the_bar_is_left_as_it_was).
+## The ladder is PARTITIONED: 200% is the known-open case. There the 3x face makes the option rows taller than their
+## 24 px slots, two bar lines would land on them, and the bar stays one line as on main until that screen is reworked
+## (test_at_200_the_bar_is_left_as_it_was pins it, so it cannot change silently).
 const PRESETS: Array = [0.8, 1.0, 1.25, 1.5]
 const LABELS: Array = ["80%", "100%", "125%", "150%"]
+const NOT_FIXED: Array = [2.0]
 
 var _orig_scale: float = 1.0
 
@@ -72,18 +75,20 @@ func test_the_bar_sits_between_the_last_option_and_the_buttons() -> void:
 	for i in PRESETS.size():
 		var cc: Control = await _build_at(PRESETS[i])
 		var bar := _bar(cc)
+		var lh: float = float(bar.get_line_height())
 		var box: Control = cc._options_container
 		var lowest := -9999.0
 		for c in box.get_children():
 			if c is Control:
 				lowest = maxf(lowest, box.position.y + (c as Control).position.y + (c as Control).size.y)
 		assert_gt(lowest, -9998.0, "CONTROL: option rows exist at %s" % LABELS[i])
-		assert_lte(lowest, bar.position.y,
-			"Text Size %s: the last option ends at %.0f and the bar starts at %.0f" % [LABELS[i], lowest, bar.position.y])
+		var option_ink_bottom: float = lowest - lh * 2.0 / 24.0
+		var bar_ink_top: float = bar.position.y + lh * 4.0 / 24.0
+		assert_lte(option_ink_bottom, bar_ink_top,
+			"Text Size %s: the last option's letters end at %.0f and the bar's begin at %.0f" % [LABELS[i], option_ink_bottom, bar_ink_top])
 		var button: Label = cc._confirm_button
-		## Ink, not boxes: the pixel face inks rows 4..22 of its line, so the bar's last descender ends 2/24 of a line
-		## above its box and the button's capitals start 4/24 below its own.
-		var lh: float = bar.get_minimum_size().y / float(bar.text.count("\n") + 1)
+		## Ink, not boxes: the pixel face inks rows 4..22 of its line, so a line's letters start 4/24 of a line below its
+		## box and end 2/24 above it. The bar's lines may be pitched closer than a line, so its own line height is read.
 		var bar_ink_bottom: float = bar.position.y + bar.get_minimum_size().y - lh * 2.0 / 24.0
 		var button_ink_top: float = button.position.y + button.get_minimum_size().y * 4.0 / 24.0
 		assert_lte(bar_ink_bottom, button_ink_top,
@@ -92,8 +97,9 @@ func test_the_bar_sits_between_the_last_option_and_the_buttons() -> void:
 
 func test_at_200_the_bar_is_left_as_it_was() -> void:
 	## The known-open case, pinned so it cannot change silently: one line, all six routes, starting where it did.
-	var cc: Control = await _build_at(2.0)
-	var bar := _bar(cc)
-	assert_not_null(bar, "CONTROL: the instruction bar exists at 200%")
-	assert_eq(bar.text.count("\n"), 0, "at 200% the bar stays one line (three would land on the Job rows)")
-	assert_eq(bar.position.y, float(CreationScript.PANEL_HEIGHT - 60), "and keeps the one-line bar's place")
+	for s in NOT_FIXED:
+		var cc: Control = await _build_at(s)
+		var bar := _bar(cc)
+		assert_not_null(bar, "CONTROL: the instruction bar exists at %s" % s)
+		assert_eq(bar.text.count("\n"), 0, "at %s the bar stays one line (two would land on the option rows)" % s)
+		assert_eq(bar.position.y, float(CreationScript.PANEL_HEIGHT - 60), "and keeps the one-line bar's place")
