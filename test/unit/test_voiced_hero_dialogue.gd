@@ -165,6 +165,38 @@ const PHASE4 := [
 	"res://data/cutscenes/world4_warden_intro.json",
 ]
 
+## Phase 5: every World 5 scene, every non-Fighter line; their Fighter lines wait on Harry (sfx 2026-12-02).
+const PHASE5 := [
+	"res://data/cutscenes/world5_arbiter_defeat.json",
+	"res://data/cutscenes/world5_arbiter_intro.json",
+	"res://data/cutscenes/world5_chapter1.json",
+	"res://data/cutscenes/world5_chapter2.json",
+	"res://data/cutscenes/world5_chapter3.json",
+	"res://data/cutscenes/world5_chapter4.json",
+	"res://data/cutscenes/world5_chapter5.json",
+	"res://data/cutscenes/world5_chat_memory_leak_npc.json",
+	"res://data/cutscenes/world5_chat_packet_pharmacy.json",
+	"res://data/cutscenes/world5_chat_root_access.json",
+	"res://data/cutscenes/world5_curator_defeat.json",
+	"res://data/cutscenes/world5_curator_intro.json",
+	"res://data/cutscenes/world5_epilogue.json",
+	"res://data/cutscenes/world5_fragment_arbiter.json",
+	"res://data/cutscenes/world5_fragment_curator.json",
+	"res://data/cutscenes/world5_fragment_tempo.json",
+	"res://data/cutscenes/world5_fragment_warden.json",
+	"res://data/cutscenes/world5_guidance_core.json",
+	"res://data/cutscenes/world5_node_prime_npcs.json",
+	"res://data/cutscenes/world5_orrery.json",
+	"res://data/cutscenes/world5_pc_login.json",
+	"res://data/cutscenes/world5_prologue.json",
+	"res://data/cutscenes/world5_root_process_boss.json",
+	"res://data/cutscenes/world5_tempo_defeat.json",
+	"res://data/cutscenes/world5_tempo_intro.json",
+	"res://data/cutscenes/world5_transition.json",
+	"res://data/cutscenes/world5_warden_defeat.json",
+	"res://data/cutscenes/world5_warden_intro.json",
+]
+
 ## Phase 1b: 11 World 1 event chats (83 hero lines). Fighter Harry approved 2026-11-30.
 const PHASE1B := [
 	"res://data/cutscenes/event_chat_dragon_cave.json",
@@ -392,6 +424,12 @@ func test_phase4_non_fighter_lines_have_clips() -> void:
 	var r := _non_fighter_gaps(PHASE4)
 	assert_gt(r[0], 120, "CONTROL: Phase 4's party lines were read (%d)" % r[0])
 	assert_eq(r[1].size(), 0, "every non-Fighter Phase 4 hero line needs a clip (missing: %s)" % ", ".join(r[1]))
+
+
+func test_phase5_non_fighter_lines_have_clips() -> void:
+	var r := _non_fighter_gaps(PHASE5)
+	assert_gt(r[0], 90, "CONTROL: Phase 5's party lines were read (%d)" % r[0])
+	assert_eq(r[1].size(), 0, "every non-Fighter Phase 5 hero line needs a clip (missing: %s)" % ", ".join(r[1]))
 
 
 func test_fighter_phase1b_lines_have_clips() -> void:
