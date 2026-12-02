@@ -111,6 +111,10 @@ func intent_bias(boss_id: String, intent_id: String) -> Dictionary:
 	return {}
 
 
+## What the JSON guard requires of a boss-intent reply; the wire schema still asks the server for all three keys.
+const BOSS_INTENT_GUARD := {"intent_id": "String"}
+
+
 ## {intent_id: [ability ids its bias raises above 1.0]} for the listed postures; a posture that raises nothing is absent.
 func intent_leans(boss_id: String, intent_ids: Array) -> Dictionary:
 	var out: Dictionary = {}
@@ -386,7 +390,7 @@ func taunt_for_intent(boss_id: String, intent_id: String) -> String:
 
 ## pick_intent_async — LLM-aware variant. Builds the
 ## DialoguePrompts.build_boss_intent prompt off the given context,
-## awaits LLMService.complete_json with SCHEMA_BOSS_INTENT, and validates
+## awaits LLMService.complete_json guarded by BOSS_INTENT_GUARD, and validates
 ## the result with DialoguePrompts.validate_boss_intent (which gates
 ## intent_id ∈ ctx.available_intents).
 ##
@@ -436,9 +440,10 @@ func pick_intent_async(ctx: BossIntentContext, opts: Dictionary = {}) -> Diction
 	var ask_opts: Dictionary = opts.duplicate()
 	if not ask_opts.has("wire_schema"):
 		ask_opts["wire_schema"] = DialoguePromptsScript.boss_intent_wire_schema(ctx.available_intents)
+	## The guard needs only the pick: a reply without reason or taunt is still a posture, and validate_boss_intent already tolerates both missing.
 	var raw: Variant = await llm.complete_json(
 		prompt,
-		DialoguePromptsScript.SCHEMA_BOSS_INTENT,
+		BOSS_INTENT_GUARD,
 		DialoguePromptsScript.FALLBACK_BOSS_INTENT,
 		ask_opts,
 	)

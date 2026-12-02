@@ -110,3 +110,14 @@ func test_a_described_posture_keeps_its_words_and_adds_the_lean() -> void:
 	assert_true(line.contains("press the attack"), "CONTROL: the measured description stays")
 	assert_true(line.contains("desperate_bite"), "and the boss's own lean is added, got: %s" % line)
 	assert_false(_intent_line(p, "turtle").contains("lean into"), "a posture with no lean gets none")
+
+
+func test_a_reply_with_only_the_pick_is_not_thrown_away() -> void:
+	var failures: Array = []
+	var on_fail := func(_mode: String, reason: String) -> void: failures.append(reason)
+	_llm.inference_failed.connect(on_fail)
+	var got: Dictionary = await _ask('{"intent_id": "turtle"}', ["aggress", "turtle"])
+	_llm.inference_failed.disconnect(on_fail)
+	assert_ne(_be.last_prompt, "", "CONTROL: the ask reached the model")
+	assert_eq(failures, [], "THE DEFECT: the guard required reason and taunt, so a bare pick fell back")
+	assert_eq(str(got.get("intent_id", "")), "turtle", "the bare pick is the posture the boss takes")
