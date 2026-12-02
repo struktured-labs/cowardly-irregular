@@ -352,6 +352,15 @@ run_gut() {
       fi
       ;;
   esac
+  # A SIGNAL DEATH UNDER BUDGET IS NOT "NOTHING RAN": the .862 gate's godot was OOM-killed at 29 GB and this said "fresh worktree?".
+  if [ "$ec" -gt 128 ] && [ "$_totals_present" -eq 0 ]; then
+    echo "run_tests.sh: KILLED — godot died by signal $((ec - 128)) after ${_elapsed}s with no Totals (EC=$ec); not judged, and not an import problem." >&2
+    echo "  signal 9 under budget is usually the OOM killer:  journalctl -k --since '-${_elapsed}s' | grep -a 'Out of memory'" >&2
+    echo "  last file the log reached:" >&2
+    sed 's/\x1b\[[0-9;]*m//g' "$RUN_LOG" | command grep -aE '^res://' | tail -1 | sed 's/^/    /' >&2
+    echo "  logs kept for inspection: $RUN_LOG $GUT_LOG" >&2
+    exit 3
+  fi
   # `command grep`: the session grep is a ugrep shim carrying -I, and it SILENTLY skips a file it
   # judges binary. Godot logs can carry NUL bytes, which made a 150KB log read as zero matches —
   # a false zero on the artifact this assertion depends on.
