@@ -63,6 +63,7 @@ const PROTECTED: Array[String] = [
 	"boss_examiner",
 	"boss_margin",
 	"boss_meta_knight",
+	"boss_mushroom",
 	"boss_operator",
 	"boss_optimization_itself",
 	"boss_permadeath_reaper",
