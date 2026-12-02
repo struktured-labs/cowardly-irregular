@@ -504,6 +504,7 @@ def sheet_prompt(monster_id: str, ref_name: str) -> str:
         f"tiles — same silhouette, same palette, same size, same lineart weight. "
         f"Fully transparent background between tiles, no scenery, no shadows. "
         f"Character: {desc}. "
+        f"Every tile shows the monster in side view FACING RIGHT (toward the viewer's right, where the party stands), the same way in all four. "
         f"{poses_txt} "
         f"Style-match the reference sprite: same clean pixel-art discipline, bold "
         f"outlines, soft cel shading, no anti-aliasing artifacts, no floating pixels, "

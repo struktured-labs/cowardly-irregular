@@ -29,6 +29,8 @@ const W2_GIVERS := {
 const LATE_GIVERS := {
 	"world3_delay_in_everything": "sprocket_brasston",
 	"world3_lamplighters_logic": "clem_lamplighter",
+	## Flux (npc_id from his name): "the pipes... someone else's problem now", after you found his old colleague. 2026-11-30.
+	"world3_before_the_regulator": "brigadier_flux",
 	"world6_before_she_left": "traveler_w6",
 	## Node Prime's district: "keeping more than it can carry", true of neither ending. 2026-11-30.
 	"world5_allocated_never_freed": "memory_leak_district",

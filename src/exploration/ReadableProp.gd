@@ -139,6 +139,8 @@ func _setup_label() -> void:
 
 ## ROW_ACTION, not ROW_INFO: this is a thing you press, so it stacks with signs rather than over them.
 func _process(_delta: float) -> void:
+	if _holds_lock and is_open() and InputLockManager:
+		InputLockManager.push_lock(LOCK_NAME)  # heartbeat: reading has no time limit, and the stale reaper drops a lock at 10s
 	if _label == null:
 		return
 	if InteractGeometry.is_mode7():
