@@ -4,6 +4,7 @@
 #   tools/fold_gate/queue_tip.sh NNN <branch> <sha>   (branch with or without the lane/ prefix)
 #   tools/fold_gate/queue_tip.sh NNN --list
 #   tools/fold_gate/queue_tip.sh NNN --couple <branch> <branch> ...   (all fold together or none do)
+#   tools/fold_gate/queue_tip.sh NNN --drop <branch>   (out of BOTH files; a hand edit of one made --list refuse, .862)
 #   tools/fold_gate/queue_tip.sh --selftest
 #
 # Until now each tip was checked with `git ls-remote` by hand and appended to tmp/fold_args_NNN.txt
@@ -108,6 +109,17 @@ list() {
   return "$gone"
 }
 
+drop() {
+  local nnn="$1" b="${2#lane/}" dir args ver old; dir="$(dest_dir)"
+  [ -n "$b" ] || { echo "usage: queue_tip.sh NNN --drop <branch>" >&2; return 2; }
+  args="$dir/fold_args_$nnn.txt"; ver="$dir/fold_verified_$nnn.txt"
+  old="$(awk -F: -v b="$b" '$1==b{print $2}' "$args" 2>/dev/null)"
+  [ -n "$old" ] || { echo "queue_tip: NOT QUEUED: $b is not in $args" >&2; return 1; }
+  awk -F: -v b="$b" '$1!=b' "$args" > "$args.new" && mv "$args.new" "$args"
+  grep -vxF "$old" "$ver" > "$ver.new"; mv "$ver.new" "$ver"
+  echo "dropped $b:$old from $args and $ver"
+}
+
 couple() {
   local nnn="$1" dir; shift; dir="$(dest_dir)"
   [ "$#" -ge 2 ] || { echo "usage: queue_tip.sh NNN --couple <branch> <branch> ..." >&2; return 2; }
@@ -157,6 +169,12 @@ selftest() {
   arm "a base that names nothing is said"      1 "BASE: 'zz-no-such-ref' names no commit"   env QUEUE_BASE=zz-no-such-ref "$REPO/tools/fold_gate/queue_tip.sh" 992 --list
   arm "a sha on the named base is refused"     1 "already on $c1"                           env QUEUE_BASE="$c1" "$REPO/tools/fold_gate/queue_tip.sh" 992 zz-queue-c1 "${c1:0:9}"
   git -C "$REPO" update-ref -d refs/remotes/origin/lane/zz-queue-c1; git -C "$REPO" update-ref -d refs/remotes/origin/lane/zz-queue-c2
+  QUEUE_DIR="$d" QUEUE_NO_FETCH=1 queue 993 zz-queue-selftest "${t2:0:9}" >/dev/null
+  printf 'zz-other:%s\n' "${t1:0:9}" >> "$d/fold_args_993.txt"; echo "${t1:0:9}" >> "$d/fold_verified_993.txt"
+  arm "a dropped tip leaves both files"        0 "dropped zz-queue-selftest:${t2:0:9}"   drop 993 lane/zz-queue-selftest
+  [ "$(cat "$d/fold_args_993.txt")" = "zz-other:${t1:0:9}" ] && [ "$(cat "$d/fold_verified_993.txt")" = "${t1:0:9}" ] \
+    && echo "ok   the drop kept the other tip in both files" || { echo "FAIL after drop: $(cat "$d/fold_args_993.txt") / $(cat "$d/fold_verified_993.txt")"; fails=1; }
+  arm "a branch not queued is NOT QUEUED"      1 "NOT QUEUED: zz-queue-selftest"          drop 993 zz-queue-selftest
   arm "a couple is recorded"                   0 "coupled: zz-queue-selftest zz-partner"  couple 990 lane/zz-queue-selftest zz-partner
   arm "a half-queued couple is BROKEN"         1 "COUPLE BROKEN: queued zz-queue-selftest but not zz-partner" list 990
   echo "zz-partner:${t2:0:9}" >> "$d/fold_args_990.txt"; echo "${t2:0:9}" >> "$d/fold_verified_990.txt"
@@ -173,5 +191,5 @@ selftest() {
 case "${1:-}" in
   --source-only) return 0 2>/dev/null || exit 0 ;;
   --selftest) selftest ;;
-  *) [ "${2:-}" = "--list" ] && { list "$1"; exit; }; [ "${2:-}" = "--couple" ] && { n="$1"; shift 2; couple "$n" "$@"; exit; }; [ "$#" = 3 ] || { sed -n 3,5p "$0" >&2; exit 2; }; queue "$@" ;;
+  *) [ "${2:-}" = "--list" ] && { list "$1"; exit; }; [ "${2:-}" = "--drop" ] && { drop "$1" "${3:-}"; exit; }; [ "${2:-}" = "--couple" ] && { n="$1"; shift 2; couple "$n" "$@"; exit; }; [ "$#" = 3 ] || { sed -n 3,5p "$0" >&2; exit 2; }; queue "$@" ;;
 esac
