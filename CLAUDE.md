@@ -634,6 +634,15 @@ cowardly-irregular/
 
 ## Artist Collaboration & Sprite Pipeline Rules
 
+### Monster facing: which way a sheet is drawn is DECLARED, never guessed (struktured 2026-12-01: "WHY DOES THIS KEEP HAPPENING")
+
+The party stands on the right, so every enemy must face RIGHT on screen. Each `monster_sheets` row in `data/sprite_manifest.json` carries `drawn_facing` (`left` = the pixels face left and the battle flips them, `right`, or `front`) and `facing_reviewed` (sha256 of the PNG that was looked at). `HybridSpriteLoader.monster_faces_party` reads `drawn_facing`; the frame-size guess is only a last resort and no monster sheet reaches it.
+- **Draw and prompt new monsters FACING RIGHT**, in every frame including the attack lunge. An image model asked for "the same direction as the reference" will happily turn a creature round inside the attack strip (specter, ice_dragon, shadow_dragon and rogue_mailbox did).
+- A new sheet, a regen or a redraw turns `test_every_monster_sheet_declares_the_way_it_faces` red on purpose. Do: `python3 tools/monster_facing_audit.py contact <id>` and LOOK (idle and attack must both face right as the battle flips them); `mirror <id> <frame>...` bakes a fix into any frame that faces the wrong way; `declare <id> left|right|front` writes the declaration and the pin; then `git add` the PNG and run `tools/update_artist_ledger.py`. Never pin without looking.
+- `tools/monster_facing_shots.sh [id...]` renders enemies through a real battle (private Xvfb) so you can see what the player sees; it also builds `tmp/facing_shots/`.
+- Do not add per-enemy `flip_h` special cases in BattleScene. Facing lives in the manifest and nowhere else.
+
+
 **Pioneering a fair AI-artist collaboration model. We may be the first game to do this right — AI as the artist's force multiplier, not their replacement. The artist stays in the creative loop AND the financial loop.**
 
 ### Core Principles
