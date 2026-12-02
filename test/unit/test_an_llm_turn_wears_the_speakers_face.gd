@@ -4,7 +4,7 @@ extends GutTest
 ## chatting with him (I think it's the LLM prompts now)". The first talk is scripted and asks the NPC for its face
 ## (OverworldNPC._portrait_key); later talks go through DynamicConversation, which passed a hardcoded "villager".
 
-const STUB_SRC := "extends Node\nvar said: Array = []\nfunc say(speaker: String, text: String, theme: String = \"narrator\", portrait: String = \"narrator\") -> void:\n\tsaid.append({\"speaker\": speaker, \"text\": text, \"theme\": theme, \"portrait\": portrait})\n"
+const STUB_SRC := "extends Node\nvar said: Array = []\nfunc say(speaker: String, text: String, theme: String = \"narrator\", portrait: String = \"narrator\", keep_visible: bool = false) -> void:\n\tsaid.append({\"speaker\": speaker, \"text\": text, \"theme\": theme, \"portrait\": portrait})\n"
 
 
 func _stub() -> Node:
