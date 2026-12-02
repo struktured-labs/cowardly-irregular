@@ -253,14 +253,50 @@ def score_heard(expected: str, heard: str) -> float:
     aw, bw = a.split(), b.split()
     if not aw or not bw:
         return 0.0
-    aset, bset = set(aw), set(bw)
-    inter = len(aset & bset)
-    rec = inter / len(aset)
-    prec = inter / len(bset)
+    # Counts, not sets: as sets, "The same hand as the chart" minus its first "The" still recalled every word.
+    from collections import Counter
+    ac, bc = Counter(aw), Counter(bw)
+    inter = sum((ac & bc).values())
+    rec = inter / len(aw)
+    prec = inter / len(bw)
     if rec == 1.0 and prec >= 0.7:
         return 0.95
     import difflib
-    return difflib.SequenceMatcher(None, a, b).ratio()
+    ratio = difflib.SequenceMatcher(None, a, b).ratio()
+    # A DROPPED word is never good enough (one missing "The" scored exactly the 0.95 bar); a re-spelled one is fine.
+    return min(ratio, 0.94) if dropped_words(ac, bc) else ratio
+
+
+NUMBER_WORDS = set(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
+    "seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand percent "
+    "first second third fourth fifth sixth seventh eighth ninth tenth thirtieth fortieth ninetieth".split()
+)
+
+
+def dropped_words(expected: "Counter", heard: "Counter") -> list:
+    """Expected words Whisper did not hear in ANY form; a variant spelling, a numeral or a split compound is not a drop."""
+    import difflib
+    missing = list((expected - heard).elements())
+    extra = list((heard - expected).elements())
+    heard_digits = any(any(ch.isdigit() for ch in w) for w in extra)
+    out = []
+    fused = {"gonna", "wanna", "gotta"} & set(heard)
+    for w in missing:
+        if len(w) <= 2 and w in ("s", "t", "d", "m", "ll", "re", "ve") or (w == "to" and fused):
+            continue
+        if w.isdigit() and any(x in NUMBER_WORDS for x in extra):
+            continue
+        if any(x.startswith(w) and len(x) > len(w) for x in extra):
+            continue
+        if heard_digits and (w in NUMBER_WORDS or w.rstrip("th") in NUMBER_WORDS or w.endswith("ty") or w.endswith("tieth")):
+            continue
+        best = max(extra, key=lambda x: difflib.SequenceMatcher(None, w, x).ratio(), default=None)
+        if best is not None and difflib.SequenceMatcher(None, w, best).ratio() >= 0.5:
+            extra.remove(best)
+            continue
+        out.append(w)
+    return out
 
 
 def word_count(text: str) -> int:
@@ -605,7 +641,37 @@ def parse_args() -> argparse.Namespace:
     return p.parse_args()
 
 
+def _drops(expected: str, heard: str) -> list:
+    from collections import Counter
+    return dropped_words(Counter(norm(expected).split()), Counter(norm(heard).split()))
+
+
+def selftest() -> int:
+    """Arms for score_heard: each must hold, or a take that drops words can be accepted."""
+    arms = [
+        ("exact", score_heard("The same hand as the chart.", "the same hand as the chart,") == 1.0),
+        ("dropped word stays under the bar", score_heard("The same hand as the chart.", "Same hand as the chart. Ha!") < 0.95),
+        ("dropped word, nothing added, stays under", score_heard("The same hand as the chart.", "Same hand as the chart.") < 0.95),
+        ("a long line missing one short word stays under", score_heard("They wanted to see how we handled being disoriented. There's a difference between lost and observed.", "They wanted to see how we handled being disoriented. There's difference between lost and observed.") < 0.95),
+        ("a British spelling is not a drop", score_heard("You shuffle your favorite to the back.", "You shuffle your favourite to the back.") >= 0.95),
+        ("a numeral is not a drop", _drops("We've had about forty percent of each, so far.", "We've had about 40% of each, so far.") == []),
+        ("a misheard name is not a drop", score_heard("Mordaine wrote a guide to defeating her?", "Mordain wrote a guide to defeating her?") >= 0.95),
+        ("a fused possessive is not a drop", _drops("Square's that way.", "Squares that way.") == []),
+        ("a misheard word is not a drop", _drops("Court magic.", "Caught magic!") == []),
+        ("an unrelated extra word does not excuse a drop", _drops("The same hand as the chart.", "Same hand as the chart. Ha!") == ["the"]),
+        ("a digit heard as a word is not a drop", _drops("Since day 1.", "Since day one.") == []),
+        ("a fused prefix is not a drop", _drops("I un-name the light.", "I unname the light.") == []),
+        ("one extra word still accepted", score_heard("I'm aware.", "I'm aware, yes.") >= 0.95),
+        ("silence scores 0", score_heard("Yes.", "") == 0.0),
+    ]
+    for name, ok in arms:
+        print(f"  {'ok  ' if ok else 'FAIL'} {name}")
+    return 0 if all(ok for _, ok in arms) else 1
+
+
 def main() -> int:
+    if sys.argv[1:] == ["--selftest"]:
+        return selftest()
     args = parse_args()
     repo = args.repo.resolve()
     files = []
