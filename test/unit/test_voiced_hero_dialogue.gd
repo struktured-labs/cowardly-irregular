@@ -34,6 +34,9 @@ const PHASE1 := [
 	"res://data/cutscenes/world1_orrery.json",
 	"res://data/cutscenes/world1_epilogue.json",
 	"res://data/cutscenes/world1_transition.json",
+	"res://data/cutscenes/world1_tempo_intro.json",
+	"res://data/cutscenes/world1_tempo_defeat.json",
+	"res://data/cutscenes/world1_scriptura_rogue_door.json",
 ]
 
 ## Phase 1b: 11 World 1 event chats (83 hero lines). Fighter Harry approved 2026-11-30.
