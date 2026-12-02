@@ -83,7 +83,9 @@ SEEDS = [42, 10, 7, 21, 100, 123, 3, 17, 99, 256, 1, 77, 8, 11, 2026]
 TARGET_LUFS = -16.0
 BASE_DB = -4.0
 PEAK_CEILING_DB = -1.0
-MAX_GAIN_DB = 8.0
+# The game refuses a voice line whose per-line gain exceeds this (test_every_voice_line_lands_at_one_level).
+MAX_GAIN_DB = 6.0
+LEVEL_GUARD = "test/unit/test_every_voice_line_lands_at_one_level.gd"
 # Dialogue is longer than battle barks. Bounds scale with word count;
 # these are hard caps so a runaway render cannot slip through.
 MIN_SEC = 0.45
@@ -417,6 +419,18 @@ def loudness(path: Path):
     return integ, peak
 
 
+def loud_enough_gain(path: Path) -> float:
+    """The boost a take needs to reach TARGET_LUFS, uncapped: a take needing more than MAX_GAIN_DB is too quiet to ship."""
+    lufs, _peak = loudness(path)
+    return 99.0 if lufs is None else TARGET_LUFS - lufs
+
+
+def guard_max_gain(repo: Path) -> float:
+    """MAX_ABS_GAIN as the game's level guard declares it, read from its source."""
+    m = re.search(r"const MAX_ABS_GAIN\s*:=\s*([0-9.]+)", (repo / LEVEL_GUARD).read_text(encoding="utf-8"))
+    return float(m.group(1)) if m else float("nan")
+
+
 def gain_db(lufs, peak) -> float:
     if lufs is None:
         return 0.0
@@ -553,19 +567,21 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
                 continue
             sc = score_heard(spoken, heard)
             ok_len = duration_ok(line, dur)
+            need = loud_enough_gain(wav_path)
+            ok_loud = need <= MAX_GAIN_DB
             print(
-                f"  seed {seed}: {dur:.2f}s heard={heard!r} score={sc:.3f} len_ok={ok_len}",
+                f"  seed {seed}: {dur:.2f}s heard={heard!r} score={sc:.3f} len_ok={ok_len} needs {need:+.1f} dB",
                 flush=True,
             )
             cand = {
                 "seed": seed, "dur": dur, "heard": heard, "score": sc,
-                "wav": wav_path, "ok_len": ok_len,
+                "wav": wav_path, "ok_len": ok_len, "ok_loud": ok_loud,
             }
-            if best is None or (sc, ok_len, -abs(dur - max(1.0, word_count(line) / 3.0))) > (
-                best["score"], best["ok_len"], -abs(best["dur"] - max(1.0, word_count(line) / 3.0))
+            if best is None or (sc >= 0.95, ok_len, ok_loud, sc, -abs(dur - max(1.0, word_count(line) / 3.0))) > (
+                best["score"] >= 0.95, best["ok_len"], best["ok_loud"], best["score"], -abs(best["dur"] - max(1.0, word_count(line) / 3.0))
             ):
                 best = cand
-            if sc >= 0.95 and ok_len:
+            if sc >= 0.95 and ok_len and ok_loud:
                 break
         if best is None:
             raise SystemExit(f"no render for {key}")
@@ -708,6 +724,8 @@ def selftest() -> int:
         ("two words heard as one ('all right' -> 'alright') are not a drop", _drops("Are you going to be all right here?", "Are you going to be alright here?") == []),
         ("a word that is simply gone is still a drop, fusion or not", _drops("We all agree, all right?", "We agree, alright?") == ["all"]),
         ("a fused prefix is not a drop", _drops("I un-name the light.", "I unname the light.") == []),
+        ("the tool's gain cap is the game's level guard", guard_max_gain(Path(__file__).resolve().parent.parent) == MAX_GAIN_DB),
+        ("a gain is never past the cap, however quiet the take", gain_db(-40.0, -30.0) == MAX_GAIN_DB),
         ("one extra word still accepted", score_heard("I'm aware.", "I'm aware, yes.") >= 0.95),
         ("silence scores 0", score_heard("Yes.", "") == 0.0),
     ]
