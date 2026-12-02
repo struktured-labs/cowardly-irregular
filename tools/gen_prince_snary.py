@@ -345,13 +345,16 @@ def portrait(idle: Image.Image) -> Image.Image:
 
 
 def main() -> None:
-    OUT_OW.parent.mkdir(parents=True, exist_ok=True)
-    build_overworld().save(OUT_OW)
+    # The walk sheet is no longer derived: it is the 48px redraw in tools/prince_snary_walk/ (this composite was 32px and crude).
+    # Opt back in with --derived-overworld; it would overwrite the redraw with the 128x128 stand-in.
+    if "--derived-overworld" in sys.argv:
+        OUT_OW.parent.mkdir(parents=True, exist_ok=True)
+        build_overworld().save(OUT_OW)
     frames = build_battle()
     strip(frames).save(OUT_BATTLE)
     if "--derived-portrait" in sys.argv:  # the shipped portrait is tools/gen_prince_snary_portrait.py's; this is the $0 fallback
         portrait(frames[0]).save(OUT_PORTRAIT)
-    for p in (OUT_OW, OUT_BATTLE):
+    for p in ((OUT_OW,) if "--derived-overworld" in sys.argv else ()) + (OUT_BATTLE,):
         print(f"wrote {p.relative_to(ROOT)}")
 
 

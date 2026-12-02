@@ -3,7 +3,10 @@ class_name CompanionFollower
 ## The companion on the field: trails the player by one tile along the path the player actually walked.
 ## No collision, no input. A new one is made per exploration scene, so a map change starts him beside the player.
 
+## The smallest cell he will wear and the stand-in's size. His own sheet is 48px like the party's; the cell is read from
+## the texture (cell_of), not assumed, so a sheet of either size is cut at its own grid.
 const CELL := 32
+const MIN_CELL := 16
 const COLUMNS := 4
 const ROWS := 4
 ## Sheet rows, as OverworldPlayer and the overworld monster sheets order them.
@@ -17,11 +20,18 @@ const TRAIL_SPACING := 2.0
 ## One frame of movement longer than this is a warp (floor change, door), not a walk.
 const SNAP_DISTANCE := OverworldPlayer.STEP_DISTANCE * 3.0
 const CUTSCENE_LOCK := "cutscene"
+const MODE7_GAP_X := 2.4
+const MODE7_GAP_Y := 1.5
 
 var follow_distance: float = OverworldPlayer.STEP_DISTANCE
 var facing_row: int = ROW_DOWN
 ## True when the companion's own art was missing and the stand-in sheet is showing.
 var using_fallback_sheet: bool = false
+## The cell of the sheet showing now; set by _ready from the texture.
+var _cell: int = CELL
+## Mode 7 draws the player as a 2D overlay sprite and hides the world one; he gets the same treatment or he
+## is a speck in the warped world, behind the trees (struktured 2026-12-01: "snary sprite work on the overworld is terrible").
+var _ow_sprite: Sprite2D = null
 
 var _scene: Node = null
 var _player: Node2D = null
@@ -55,19 +65,34 @@ func _ready() -> void:
 		tex = load_sheet(CompanionData.overworld_fallback_sheet())
 		using_fallback_sheet = tex != null
 	_sprite.texture = tex
+	_cell = maxi(cell_of(tex), MIN_CELL)
+	## Foot-align as OverworldPlayer does: a frame taller than SPRITE_SIZE is lifted by half the extra, so his feet
+	## stand where a 32px figure's would, level with the leader's.
+	_sprite.offset.y = -(_cell - OverworldPlayer.SPRITE_SIZE) / 2.0
 	_show_frame(0)
 	visible = false
 
 
-## A 4x4 sheet of 32px cells, or null. A sheet that is not that exact grid is refused rather than mis-sliced.
+## The cell of a square 4x4 sheet (its width / 4), or 0 when it is not one.
+static func cell_of(tex: Texture2D) -> int:
+	if tex == null:
+		return 0
+	var w: int = tex.get_width()
+	if w != tex.get_height() or w % COLUMNS != 0:
+		return 0
+	return w / COLUMNS
+
+
+## A square 4x4 sheet of cells at least MIN_CELL wide (the party's are 48, the stand-in's 32), or null.
+## A sheet that is not that exact grid is refused rather than mis-sliced.
 static func load_sheet(path: String) -> Texture2D:
 	if not ResourceLoader.exists(path):
 		return null
 	var tex := load(path) as Texture2D
 	if tex == null:
 		return null
-	if tex.get_width() != CELL * COLUMNS or tex.get_height() != CELL * ROWS:
-		push_warning("[COMPANION] '%s' is %dx%d, not a %dx%d grid of %dpx cells; refusing it" % [path, tex.get_width(), tex.get_height(), COLUMNS, ROWS, CELL])
+	if cell_of(tex) < MIN_CELL:
+		push_warning("[COMPANION] '%s' is %dx%d, not a square %dx%d grid of cells at least %dpx wide; refusing it" % [path, tex.get_width(), tex.get_height(), COLUMNS, ROWS, MIN_CELL])
 		return null
 	return tex
 
@@ -78,6 +103,7 @@ func _process(delta: float) -> void:
 		return
 	visible = _player.visible and not _cutscene_is_playing()
 	follow(_player.global_position, delta)
+	_sync_mode7_overlay()
 
 
 ## Advances the trail to `player_pos` and moves him to the point one tile back along it.
@@ -137,7 +163,57 @@ func _point_behind(player_pos: Vector2) -> Vector2:
 func _show_frame(column: int) -> void:
 	if _sprite == null:
 		return
-	_sprite.region_rect = Rect2(column * CELL, facing_row * CELL, CELL, CELL)
+	_sprite.region_rect = Rect2(column * _cell, facing_row * _cell, _cell, _cell)
+
+
+## Where he stands on the Mode 7 screen, as an offset from the player's overlay sprite: the world gap, stretched so he
+## clears the player's 2.5x sprite (a one-tile gap is 16px sideways at billboard scale, which hides him behind the leader).
+static func mode7_screen_offset(world_gap: Vector2) -> Vector2:
+	return Vector2(world_gap.x * MODE7_GAP_X, world_gap.y * MODE7_GAP_Y)
+
+
+func _mode7_overlay() -> Mode7Overlay:
+	if _scene == null or not is_instance_valid(_scene):
+		return null
+	var overlay := _scene.get("_mode7") as Mode7Overlay
+	if overlay == null or not is_instance_valid(overlay) or not Mode7Overlay.is_active or not overlay.enabled:
+		return null
+	return overlay
+
+
+## In Mode 7 the world sprite hides and an overlay copy stands beside the player's, drawn at the player's scale.
+func _sync_mode7_overlay() -> void:
+	var overlay := _mode7_overlay()
+	var layer: Node = overlay.get("_player_overlay_layer") as Node if overlay != null else null
+	if layer == null or not is_instance_valid(layer):
+		if _ow_sprite != null and is_instance_valid(_ow_sprite):
+			_ow_sprite.visible = false
+		if _sprite != null:
+			_sprite.visible = true
+		return
+	if _ow_sprite == null or not is_instance_valid(_ow_sprite) or _ow_sprite.get_parent() != layer:
+		if _ow_sprite != null and is_instance_valid(_ow_sprite):
+			_ow_sprite.queue_free()
+		_ow_sprite = Sprite2D.new()
+		_ow_sprite.name = "CompanionSprite"
+		_ow_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_ow_sprite.region_enabled = true
+		layer.add_child(_ow_sprite)
+	_sprite.visible = false
+	_ow_sprite.visible = visible
+	_ow_sprite.texture = _sprite.texture
+	_ow_sprite.region_rect = _sprite.region_rect
+	var scale_to_player: float = float(overlay.player_display_size) / float(_cell)
+	_ow_sprite.scale = Vector2(scale_to_player, scale_to_player)
+	var gap: Vector2 = global_position - _player.global_position
+	_ow_sprite.position = overlay.player_screen_pos + mode7_screen_offset(gap)
+	# Nearer to the camera (south of the player) draws over him, farther draws behind.
+	_ow_sprite.z_index = 101 if gap.y > 0.5 else 99
+
+
+func _exit_tree() -> void:
+	if _ow_sprite != null and is_instance_valid(_ow_sprite):
+		_ow_sprite.queue_free()
 
 
 ## The scene's live player; he re-parents beside it so the map's Y-sort treats them alike.
