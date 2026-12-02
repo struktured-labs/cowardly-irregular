@@ -33,7 +33,7 @@ func _role(cave: Node, role: String) -> Array:
 
 
 func test_the_timed_plate_and_its_closed_gate_read() -> void:
-	var cave = await _cave_on(FireCave, 3)
+	var cave = await _cave_on(FireCave, 4)  # the timed plate moved to floor 4 in the 2026-11-30 rebuild
 	var plates := _role(cave, "timed_plate")
 	assert_eq(plates.size(), 1, "the timed plate is marked as a plate")
 	if plates.size() == 1:
