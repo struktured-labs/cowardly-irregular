@@ -1,8 +1,9 @@
 extends GutTest
 
-## Items, Settings, Fast Travel and Teleport page on L1/R1 like every other long list, but the mouse wheel did nothing in
-## them. A notch is now an Up/Down step, the same three lines the boss, Jobs and Equipment lists carry. Fixture shape from
-## test_every_paging_menu_pages_from_the_players_side: the same members fill the same lists past their early returns.
+## Settings, Fast Travel and Teleport page on L1/R1 like every other long list, but the mouse wheel did nothing in them.
+## A notch is now an Up/Down step, so it does what the arrows do there: Settings stops at its ends, the two travel lists
+## wrap. Items already took the wheel (MenuMouseHelper.handle_scroll_wheel, wrapping like its arrows) and is judged here
+## by the same parity. Fixture shape from test_every_paging_menu_pages_from_the_players_side.
 
 const FILL := 40
 
@@ -50,16 +51,17 @@ func _wheel(m: Node, up: bool, pressed: bool = true) -> void:
 	m.call(_handler(m), ev)
 
 
-## Rows this menu really has, so a step is judged inside its own list rather than against FILL.
-func _moved_by_dpad(m: Node, spec: Dictionary) -> int:
-	m.set(spec["sel"], 2)
+## Where one d-pad press from `start` leaves the cursor: the reference a notch is judged against.
+func _after_dpad(m: Node, spec: Dictionary, start: int, up: bool) -> int:
+	m.set(spec["sel"], start)
 	var e := InputEventJoypadButton.new()
-	e.button_index = JOY_BUTTON_DPAD_DOWN
+	e.button_index = JOY_BUTTON_DPAD_UP if up else JOY_BUTTON_DPAD_DOWN
 	e.pressed = true
-	Input.action_press("ui_down", 1.0)
+	var action := "ui_up" if up else "ui_down"
+	Input.action_press(action, 1.0)
 	m.call(_handler(m), e)
-	Input.action_release("ui_down")
-	return int(m.get(spec["sel"])) - 2
+	Input.action_release(action)
+	return int(m.get(spec["sel"]))
 
 
 func test_the_floor_names_what_this_file_drives() -> void:
@@ -76,7 +78,7 @@ func test_a_notch_steps_one_row_each_way() -> void:
 	for spec in MENUS:
 		var m: Node = await _open(spec)
 		## LIVENESS: a d-pad press steps one row, so a still cursor below means the wheel, not an early return or a short fixture.
-		assert_eq(_moved_by_dpad(m, spec), 1, "LIVENESS: %s steps one row on the d-pad" % spec["name"])
+		assert_eq(_after_dpad(m, spec, 2, false), 3, "LIVENESS: %s steps one row on the d-pad" % spec["name"])
 		m.set(spec["sel"], 2)
 		_wheel(m, false)
 		assert_eq(int(m.get(spec["sel"])), 3, "%s: a notch down is one row down" % spec["name"])
@@ -86,13 +88,13 @@ func test_a_notch_steps_one_row_each_way() -> void:
 	assert_eq(checked, MENUS.size(), "every listed menu reached the wheel asserts")
 
 
-func test_a_release_or_a_notch_past_the_top_moves_nothing() -> void:
+func test_a_release_moves_nothing_and_a_notch_at_the_top_does_what_the_arrow_does() -> void:
 	for spec in MENUS:
 		var m: Node = await _open(spec)
 		m.set(spec["sel"], 2)
 		_wheel(m, false, false)
 		assert_eq(int(m.get(spec["sel"])), 2, "%s: the wheel's release is not a second step" % spec["name"])
+		var by_arrow: int = _after_dpad(m, spec, 0, true)
 		m.set(spec["sel"], 0)
 		_wheel(m, true)
-		assert_lte(int(m.get(spec["sel"])), 1, "%s: a notch up at the top does not jump far (%d)" % [spec["name"], int(m.get(spec["sel"]))])
-		assert_gte(int(m.get(spec["sel"])), 0, "%s: and never leaves the list" % spec["name"])
+		assert_eq(int(m.get(spec["sel"])), by_arrow, "%s: a notch up at the top lands where the arrow does (%d vs %d)" % [spec["name"], int(m.get(spec["sel"])), by_arrow])
