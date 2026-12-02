@@ -111,6 +111,20 @@ func intent_bias(boss_id: String, intent_id: String) -> Dictionary:
 	return {}
 
 
+## {intent_id: [ability ids its bias raises above 1.0]} for the listed postures; a posture that raises nothing is absent.
+func intent_leans(boss_id: String, intent_ids: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for iid in intent_ids:
+		var bias: Dictionary = intent_bias(boss_id, str(iid))
+		var up: Array = []
+		for aid in bias:
+			if float(bias[aid]) > 1.0:
+				up.append(str(aid))
+		if not up.is_empty():
+			out[str(iid)] = up
+	return out
+
+
 func has_entry(boss_id: String) -> bool:
 	"""True iff data/boss_dialogue.json declares a section for this boss."""
 	if not _loaded:
@@ -412,7 +426,11 @@ func pick_intent_async(ctx: BossIntentContext, opts: Dictionary = {}) -> Diction
 		return det_envelope
 
 	var display_name: String = get_display_name(ctx.boss_id)
-	var prompt: String = DialoguePromptsScript.build_boss_intent(display_name, ctx.to_dict())
+	var ctx_dict: Dictionary = ctx.to_dict()
+	var leans: Dictionary = intent_leans(ctx.boss_id, ctx.available_intents)
+	if not leans.is_empty():
+		ctx_dict["intent_leans"] = leans
+	var prompt: String = DialoguePromptsScript.build_boss_intent(display_name, ctx_dict)
 
 	## The server holds the reply to this phase's listed postures, so a model cannot spend the pick on a name no arm reads.
 	var ask_opts: Dictionary = opts.duplicate()

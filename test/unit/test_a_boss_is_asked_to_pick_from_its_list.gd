@@ -15,11 +15,13 @@ var _orig_enabled: bool = true
 class RecordingModel extends LLMBackend:
 	var reply: String = ""
 	var last_opts: Dictionary = {}
+	var last_prompt: String = ""
 	func backend_id() -> String: return "recording_model"
 	func is_ready() -> bool: return true
 	func supports_json() -> bool: return true
-	func submit(id: String, _p: String, o: Dictionary = {}) -> void:
+	func submit(id: String, p: String, o: Dictionary = {}) -> void:
 		last_opts = o.duplicate(true)
+		last_prompt = p
 		_emit.call_deferred(id)
 	func _emit(id: String) -> void:
 		request_finished.emit(id, true, reply, "")
@@ -54,10 +56,10 @@ func after_each() -> void:
 	_llm.clear_cache()
 
 
-func _ask(reply: String, available: Array) -> Dictionary:
+func _ask(reply: String, available: Array, boss_id: String = "chancellor_mordaine") -> Dictionary:
 	_be.reply = reply
 	var ctx = CTX.new()
-	ctx.boss_id = "chancellor_mordaine"
+	ctx.boss_id = boss_id
 	ctx.phase = 1
 	ctx.available_intents = available
 	var boss_dlg: Node = get_tree().root.get_node("BossDialogue")
@@ -83,3 +85,28 @@ func test_the_wire_schema_names_exactly_the_list() -> void:
 	assert_eq(s["properties"]["intent_id"]["enum"], ["scorch", "eruption"], "the enum is the phase's list, in order")
 	assert_eq(s["required"], ["intent_id", "reason", "taunt"], "the required keys match the guard's schema")
 	assert_eq(DP.boss_intent_wire_schema([]), {}, "with nothing listed the guard's own schema goes out instead")
+
+
+func _intent_line(prompt: String, id: String) -> String:
+	for line in prompt.split("\n"):
+		if line.strip_edges().begins_with("- %s" % id):
+			return line
+	return ""
+
+
+func test_a_posture_with_a_lean_says_which_attacks_it_favours() -> void:
+	await _ask('{"intent_id": "eruption", "reason": "", "taunt": "Burn."}', ["scorch", "eruption", "fire_resist"], "pyrroth")
+	var p: String = _be.last_prompt
+	assert_ne(p, "", "CONTROL: the boss ask reached the recording model")
+	var scorch: String = _intent_line(p, "scorch")
+	assert_true(scorch.contains("lean into") and scorch.contains("fire_breath") and scorch.contains("magma_eruption"), "scorch must name the attacks its bias raises, got: %s" % scorch)
+	assert_true(_intent_line(p, "eruption").contains("magma_eruption"), "eruption must name Magma Eruption")
+	assert_eq(_intent_line(p, "fire_resist").strip_edges(), "- fire_resist", "a posture that raises nothing gets no invented meaning")
+
+
+func test_a_described_posture_keeps_its_words_and_adds_the_lean() -> void:
+	var p: String = DP.build_boss_intent("Rat King", {"available_intents": ["aggress", "turtle"], "intent_leans": {"aggress": ["desperate_bite"]}})
+	var line: String = _intent_line(p, "aggress")
+	assert_true(line.contains("press the attack"), "CONTROL: the measured description stays")
+	assert_true(line.contains("desperate_bite"), "and the boss's own lean is added, got: %s" % line)
+	assert_false(_intent_line(p, "turtle").contains("lean into"), "a posture with no lean gets none")

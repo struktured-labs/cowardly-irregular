@@ -800,8 +800,14 @@ static func build_boss_intent(
 		recent_lines.append("  - [%s] %s used %s%s%s" % [kind, actor, _ability_named(ability), tgt_tag, dmg_tag])
 
 	var intent_block: String = ""
+	var leans_raw: Variant = ctx.get("intent_leans", {})
+	var leans: Dictionary = leans_raw if leans_raw is Dictionary else {}
 	for id in intents:
 		var desc: String = str(INTENT_DESCRIPTIONS.get(str(id), ""))
+		## A posture whose authored bias raises abilities says which; derived from the same bias the battle reads.
+		var lean: String = _intent_lean_text(leans.get(str(id), []))
+		if lean != "":
+			desc = ("%s Here: %s" % [desc, lean]) if desc != "" else lean
 		intent_block += ("  - %s: %s\n" % [str(id), desc]) if desc != "" else ("  - %s\n" % str(id))
 	if intent_block.is_empty():
 		intent_block = "  - (no scripted intents available — return empty intent_id)\n"
@@ -1398,6 +1404,16 @@ static func _name_rule(job_ids: Array, ability_ids: Array = []) -> String:
 
 
 ## An ability as the menu names it beside its id (`cure "Sanatio"`); the bare id where they agree or it is unknown.
+## "lean into Fire Breath and Magma Eruption." for the abilities a posture raises; "" for none.
+static func _intent_lean_text(ability_ids: Variant) -> String:
+	if not (ability_ids is Array) or (ability_ids as Array).is_empty():
+		return ""
+	var named: Array[String] = []
+	for aid in ability_ids:
+		named.append(_ability_named(str(aid)))
+	return "lean into %s." % " and ".join(named)
+
+
 static func _ability_named(ability_id: String) -> String:
 	if ability_id == "" or ability_id == "?":
 		return ability_id
