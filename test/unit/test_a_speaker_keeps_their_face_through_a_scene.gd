@@ -148,3 +148,66 @@ func test_the_colour_rule_tells_a_change_from_a_reveal() -> void:
 	assert_eq(_theme_changes(change).size(), 1, "one speaker in two box colours is a change")
 	assert_eq(_theme_changes(reveal).size(), 0, "a hood then their own colours is a reveal")
 	assert_eq(_theme_changes(two).size(), 0, "two speakers in two colours is not a change")
+
+
+## Across scenes. 2026-12-01 (cowir-story): Brigadier Flux has his own face (scholar) in world3_chapter2, but at Orrery's turn-in
+## (world3_orrery) he spoke all three of his lines under the stock hood "mysterious", as a stranger, after you had walked his letter to him.
+## The per-scene rule above can't see it, because his face and his hood are in different files, and there he's "Flux".
+## Rule: a speaker who wears their own face in any scene never wears the hood in another. A bare name that ends exactly one titled
+## speaker's name ("Flux" in "Brigadier Flux") is that speaker; the corpus writes short names on purpose ("Orrery").
+const HOOD_FACE := "mysterious"
+
+
+func _identity(speaker: String, names: Dictionary) -> String:
+	var titled: Array = []
+	for n in names:
+		if n != speaker and (n as String).ends_with(" " + speaker):
+			titled.append(n)
+	return titled[0] if titled.size() == 1 else speaker
+
+
+func _hooded_elsewhere(scenes: Dictionary, stock: Dictionary) -> Array:
+	var names := {}
+	for f in scenes:
+		for l in scenes[f]:
+			names[l["speaker"]] = true
+	var own := {}
+	var hood := {}
+	for f in scenes:
+		for l in scenes[f]:
+			var who := _identity(l["speaker"], names)
+			if l["portrait"] == HOOD_FACE:
+				if not hood.has(who):
+					hood[who] = {}
+				hood[who][f] = true
+			elif not _is_stock(l["portrait"], stock):
+				if not own.has(who):
+					own[who] = {}
+				own[who][f] = true
+	var out: Array = []
+	for who in hood:
+		if own.has(who):
+			for f in hood[who]:
+				if not (own[who] as Dictionary).has(f):
+					out.append("%s: %s wears the hood, but has their own face in %s" % [f, who, (own[who] as Dictionary).keys()])
+	out.sort()
+	return out
+
+
+func test_a_known_speaker_is_not_hooded_in_another_scene() -> void:
+	var scenes := _scenes()
+	var stock := _stock(scenes)
+	assert_true(stock.has(HOOD_FACE), "CONTROL: the hood derives as a stock face")
+	assert_eq(_hooded_elsewhere(scenes, stock), [], "a speaker who has shown their own face is never a hooded stranger in another scene")
+
+
+func test_the_hood_rule_tells_a_stranger_from_a_known_face() -> void:
+	var stock := {"mysterious": true}
+	var known := {"a.json": [{"speaker": "brigadier flux", "portrait": "scholar"}], "b.json": [{"speaker": "flux", "portrait": "mysterious"}]}
+	var reveal := {"a.json": [{"speaker": "warden", "portrait": "mysterious"}, {"speaker": "warden", "portrait": "masterite_warden_medieval"}]}
+	var stranger := {"a.json": [{"speaker": "stranger", "portrait": "mysterious"}]}
+	var two := {"a.json": [{"speaker": "brigadier flux", "portrait": "scholar"}, {"speaker": "lady flux", "portrait": "scholar"}], "b.json": [{"speaker": "flux", "portrait": "mysterious"}]}
+	assert_eq(_hooded_elsewhere(known, stock).size(), 1, "a short name hooded in another scene is the titled speaker, hooded")
+	assert_eq(_hooded_elsewhere(reveal, stock).size(), 0, "a hood then the own face in ONE scene is a reveal, not this rule's")
+	assert_eq(_hooded_elsewhere(stranger, stock).size(), 0, "a speaker with no face of their own may stay hooded")
+	assert_eq(_hooded_elsewhere(two, stock).size(), 0, "a short name two titled speakers share stays its own speaker")
