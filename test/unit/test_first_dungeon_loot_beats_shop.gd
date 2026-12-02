@@ -137,7 +137,8 @@ func test_event_chat_uses_the_ruled_lines() -> void:
 	for step in parsed.get("steps", []):
 		if not (step is Dictionary):
 			continue
-		if str(step.get("type", "")) != "dialogue":
+		# The beat plays IN PLACE as a party_pop (the party steps out where it stands); same ruled lines as the old dialogue step.
+		if not (str(step.get("type", "")) in ["dialogue", "party_pop"]):
 			continue
 		for line in step.get("lines", []):
 			if line is Dictionary:

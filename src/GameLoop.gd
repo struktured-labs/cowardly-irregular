@@ -4454,6 +4454,7 @@ func _on_battle_ended(victory: bool) -> void:
 		return
 	if victory:
 		battles_won += 1
+		PartyPop.note_battle_won(_last_battle_enemies)  # a post_battle party pop fires once exploration is rebuilt
 		## Tick 418: sync to GameState's persistent counter so SaveSystem
 		## and CutsceneDirector can read across save+quit. GameLoop's
 		## battles_won stays as a session-local mirror — convenient for
@@ -5324,6 +5325,8 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 	# Fire the gated story cutscene ON the freshly-built map (see top-of-function note) — director owns state/locks from here; finish path light-resumes via _resume_exploration_after_cutscene.
 	if pending_story_cutscene != "":
 		_play_story_cutscene(pending_story_cutscene)
+	else:
+		PartyPop.on_map_ready(_current_map_id, exploration_scene)  # in-place party pops: post_battle / map_enter rows, and the region/tile watcher
 
 
 ## Day/night band-change fan-out — every consumer guarded so fold order can't break boot.
