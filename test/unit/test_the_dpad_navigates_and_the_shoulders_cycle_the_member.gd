@@ -7,7 +7,7 @@ extends GutTest
 ## Before: OverworldMenu's d-pad ←→ cycled the selected party card and L/R cycled the overworld LEADER;
 ## Status/Jobs/Abilities had no member cycle at all (Abilities spent L/R on paging).
 ## After: d-pad ←→ moves between the menu's row columns; L/R step the member on the overworld menu,
-## Party, Equipment (already did), Jobs (slot screen), Status and Abilities (buttons; triggers page).
+## Party, Equipment (already did), Jobs (slot screen), Status and Abilities (triggers; its buttons page, 2026-11-30).
 ## The leader is set by Confirm on the Party screen.
 
 const OverworldScript = preload("res://src/ui/OverworldMenu.gd")
@@ -199,19 +199,20 @@ func test_jobs_slot_screen_shoulders_cycle_the_member() -> void:
 	assert_eq(j.character, p[2], "L on the Jobs slot screen wraps to the previous member")
 
 
-func test_abilities_buttons_cycle_the_member_and_the_trigger_still_pages() -> void:
+func test_abilities_triggers_cycle_the_member_and_the_buttons_page() -> void:
+	## struktured 2026-11-30 reversed this screen's split: L2/R2 switch the member on every member screen; L1/R1 page a list.
 	var p := _party(3)
 	var a = AbilitiesScript.new()
 	add_child_autofree(a)
 	a.setup(p[0], p)
 	a._input(_button("battle_advance"))
-	assert_eq(a.character, p[1], "the R BUTTON steps the member on Abilities now")
+	assert_eq(a.character, p[0], "the R BUTTON pages Abilities; it does not step the member")
 	var pull := InputEventJoypadMotion.new()
 	pull.axis = JOY_AXIS_TRIGGER_RIGHT
 	pull.axis_value = 1.0
 	assert_true(pull.is_action_pressed("battle_advance"), "PRECONDITION: R2 binds battle_advance")
 	a._input(pull)
-	assert_eq(a.character, p[1], "the R2 TRIGGER pages; it does not step the member")
+	assert_eq(a.character, p[1], "the R2 TRIGGER steps the member")
 	var back := InputEventJoypadMotion.new()
 	back.axis = JOY_AXIS_TRIGGER_RIGHT
 	back.axis_value = 0.0

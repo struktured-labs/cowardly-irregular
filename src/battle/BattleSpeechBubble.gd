@@ -526,6 +526,13 @@ func _screen_rect() -> Rect2:
 	return Rect2(global_position, _panel.size)
 
 
+## The panel's screen rect while it is drawn; empty while it waits behind a menu or before layout.
+func drawn_rect() -> Rect2:
+	if _panel == null or not is_instance_valid(_panel) or not _panel.visible or modulate.a <= 0.0:
+		return Rect2()
+	return _screen_rect()
+
+
 ## Two stacked bubbles are unreadable (store capture v3.33.345) — the newer line wins; the older is already in the battle log.
 func _retire_overlapped_elders() -> void:
 	var mine := _screen_rect()

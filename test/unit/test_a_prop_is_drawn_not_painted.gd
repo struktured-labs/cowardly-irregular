@@ -148,6 +148,8 @@ func test_every_shipped_entry_names_a_real_prop_world_and_file() -> void:
 			kinds.append(str(k).to_lower())
 	for t in VillageShop.ShopType.values():
 		kinds.append("shop_stall_" + VillageShop.stall_key_for(t))
+	## Dungeon readers (2026-11-30): each layer names the kinds it reads, so a key nothing reads still reds.
+	kinds.append_array(DungeonFire.ART_KINDS + DungeonMechanics.ART_KINDS + DungeonPuzzleLayer.ART_KINDS)
 	## A third reader (2026-11-12): CutsceneDirector's `show_prop` step draws a prop_art strip over a panel scene.
 	var scene_props := _props_shown_by_cutscenes()
 	for key in sec:

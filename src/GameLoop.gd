@@ -4292,6 +4292,9 @@ func start_solo_battle(job_id: String, enemy_id: String, _opts: Dictionary = {})
 		push_warning("GameLoop.start_solo_battle: '%s' is still down after restore — duel not started" % job_id)
 		return "unavailable"
 	_spotlight_saved_party = party.duplicate()
+	# struktured 2026-12-02: "you shouldn't lose items when spotlight resets". Every retry of a duel re-enters here, so this is the state the failed attempt must hand back.
+	var bag_snapshot: Array = snapshot_party_inventories(_spotlight_saved_party)
+	var gold_snapshot: int = int(GameState.party_gold) if GameState and "party_gold" in GameState else -1
 	party = [spotlight_pc]
 	# struktured 2026-07-18: "auto battle should be forced off in spotlight by default" — the duel showcases MANUAL play of that kit; restore the player's setting afterward.
 	var duel_char_id: String = spotlight_pc.combatant_name.to_lower().replace(" ", "_")
@@ -4334,6 +4337,12 @@ func start_solo_battle(job_id: String, enemy_id: String, _opts: Dictionary = {})
 		push_warning("[SPOTLIGHT] battle entry was suppressed — duel not started, party and win_condition restored")
 		return "unavailable"
 	var result: bool = await spotlight_battle_ended
+	if not result:
+		# A lost attempt costs nothing: consumables spent (or drops picked up) during it return to the bag, and gold with them.
+		restore_party_inventories(bag_snapshot)
+		if gold_snapshot >= 0 and GameState and "party_gold" in GameState:
+			GameState.party_gold = gold_snapshot
+		print("[SPOTLIGHT] battle lost → bag and gold restored to the duel's start")
 	party = _spotlight_saved_party.duplicate()
 	_spotlight_saved_party.clear()
 	AutobattleSystem.set_autobattle_enabled(duel_char_id, _spotlight_saved_autobattle)
@@ -4344,6 +4353,23 @@ func start_solo_battle(job_id: String, enemy_id: String, _opts: Dictionary = {})
 		_cutscene_cooldown = true  # skip pending-story re-fire from _start_exploration
 		await _return_to_exploration(true)  # force: BattleManager is still VICTORY inside this emit stack
 	return "victory" if result else "defeat"
+
+
+## One entry per member: the Combatant and a deep copy of its bag. Static so tests need no GameLoop.
+static func snapshot_party_inventories(members: Array) -> Array:
+	var out: Array = []
+	for m in members:
+		if m != null and is_instance_valid(m) and "inventory" in m:
+			out.append({"member": m, "inventory": (m.inventory as Dictionary).duplicate(true)})
+	return out
+
+
+## Puts every snapshotted bag back exactly as it was. A member freed since is skipped.
+static func restore_party_inventories(snapshot: Array) -> void:
+	for e in snapshot:
+		var m: Variant = e.get("member")
+		if m != null and is_instance_valid(m):
+			m.inventory = (e.get("inventory") as Dictionary).duplicate(true)
 
 
 ## Live tile and cave floor for the victory rebuild. No-op when the map is already gone, so a retry keeps the first attempt's tile.
