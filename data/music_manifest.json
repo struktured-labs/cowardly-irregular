@@ -560,7 +560,7 @@
       "file": "assets/audio/music/battle_mushroom_v1.ogg",
       "tier": "T1",
       "provider": "suno",
-      "title": "Spore Cloud",
+      "title": "Creeping Spores",
       "prompt": "Creepy slow battle theme for fighting mushroom monsters, psychedelic detuned synths, spore-cloud atmosphere, hypnotic and unsettling, like the music itself is poisoned, droning bass underneath warbling melodic fragments",
       "style": "JRPG battle, creepy, E minor, slow drone, psychedelic, detuned, eerie, 90 BPM",
       "model": "suno-v4",
@@ -569,7 +569,7 @@
       "generated_at": "2026-03-21",
       "pinned": true,
       "superseded_by": "battle_mushroom",
-      "superseded_note": "Original Spore Cloud (2026-03-21, 90 BPM creepy drone), kept for revert only. Carmelo 2026-12-02: regular mushroom fight redone in the funky/trippy direction of Spore Funk. To revert, copy this file back over battle_mushroom.ogg. Preview copy: /workspace/cowir_themes/spore_cloud_old.mp3.",
+      "superseded_note": "Original Creeping Spores (2026-03-21, 90 BPM creepy drone, originally listed as Spore Cloud), kept for revert only. Carmelo 2026-12-02: regular mushroom fight redone in the funky/trippy direction of Spore Funk. To revert, copy this file back over battle_mushroom.ogg. Preview copy: /workspace/cowir_themes/spore_cloud_old.mp3.",
       "desktop_only": true
     },
     "battle_imp": {
