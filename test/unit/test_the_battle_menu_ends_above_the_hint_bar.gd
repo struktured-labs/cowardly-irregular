@@ -137,9 +137,17 @@ func test_a_name_tag_under_an_open_menu_is_not_drawn() -> void:
 		return
 	var menu := b[1] as Control
 	var rect: Rect2 = tag.get_global_transform() * Rect2(Vector2.ZERO, tag.size)
+	## The tooltip (a sibling, so it stays put when the menu moves) and any start-of-battle bubble also cover a tag; this arm judges the menu alone.
+	var tip = menu.get("_tooltip_label")
+	if is_instance_valid(tip):
+		(tip as Control).visible = false
+	for c in b[0].get_children():
+		if c is BattleSpeechBubble:
+			b[0].remove_child(c)
+			c.free()
 	menu.global_position = Vector2(-4000, -4000)
 	b[0]._hide_name_plates_under_menus()
-	assert_eq(tag.self_modulate.a, 1.0, "CONTROL: with the menu away the tag is drawn")
+	assert_eq(tag.self_modulate.a, 1.0, "CONTROL: with the menu away the tag %s is drawn; still covering it: %s" % [str(rect), str(b[0]._bubble_keep_out_rects().filter(func(r): return r is Rect2 and (r as Rect2).intersects(rect)))])
 	menu.global_position = rect.position - Vector2(10, 10)
 	b[0]._hide_name_plates_under_menus()
 	assert_eq(tag.self_modulate.a, 0.0, "under the menu %s the tag %s is not drawn" % [str(menu.get_global_rect()), str(rect)])
