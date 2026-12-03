@@ -170,6 +170,34 @@ def _existing_max(repo: Path, job: str) -> int:
     return mx
 
 
+def _manifest_sfx(repo: Path) -> dict:
+    path = repo / "data" / "sfx_manifest.json"
+    return json.loads(path.read_text()).get("sfx", {}) if path.exists() else {}
+
+
+# A re-cast replaces only the take; the line, its respelling and its description stay as recorded.
+RECAST_FIELDS = ("source_sha", "seed", "whisper_heard", "gain_db", "voice", "voice_gender", "model")
+
+
+def recast_record(rec: dict, existing: str, sfx: dict) -> dict:
+    """A line already recorded, set up to render again under its own key and its recorded respelling."""
+    out = dict(rec)
+    out["existing_key"] = existing
+    out["recast"] = True
+    out["index"] = int(existing.rsplit("_", 1)[-1])
+    recorded = sfx.get(existing, {})
+    if recorded.get("spoken"):
+        out["spoken"] = recorded["spoken"]
+    return out
+
+
+def recast_entry(old: dict, new: dict) -> dict:
+    """The recorded entry with only the take's own fields replaced."""
+    entry = dict(old)
+    entry.update({k: new[k] for k in RECAST_FIELDS if k in new})
+    return entry
+
+
 def _already_recorded(repo: Path, speaker: str, text: str) -> str:
     path = repo / "data" / "sfx_manifest.json"
     if not path.exists():
@@ -185,7 +213,7 @@ def _already_recorded(repo: Path, speaker: str, text: str) -> str:
     return ""
 
 
-def extract_jobs(files: list[Path], repo: Path) -> tuple[list[dict], list[dict]]:
+def extract_jobs(files: list[Path], repo: Path, recast: frozenset = frozenset()) -> tuple[list[dict], list[dict]]:
     names = load_party_speakers(repo)
     seen: set[tuple[str, str]] = set()
     renderable: list[dict] = []
@@ -227,8 +255,12 @@ def extract_jobs(files: list[Path], repo: Path) -> tuple[list[dict], list[dict]]
     # later batch (Phase 1b, etc.) does not collide with hero_line_<job>_0001.
     job_n = {j: _existing_max(repo, j) for j in PARTY_JOBS}
     kept = []
+    recasts = []
     for rec in renderable:
         existing = _already_recorded(repo, rec["speaker"], rec["text"])
+        if existing and existing in recast:
+            recasts.append(recast_record(rec, existing, _manifest_sfx(repo)))
+            continue
         if existing:
             rec["existing_key"] = existing
             rec["index"] = 0
@@ -240,6 +272,11 @@ def extract_jobs(files: list[Path], repo: Path) -> tuple[list[dict], list[dict]]
     for rec in skipped_fighter:
         job_n[rec["job"]] += 1
         rec["index"] = job_n[rec["job"]]
+    if recast:
+        unknown = sorted(recast - {r["existing_key"] for r in recasts})
+        if unknown:
+            raise SystemExit(f"--recast names keys no given file speaks: {', '.join(unknown)}")
+        return recasts, skipped_fighter
     return kept, skipped_fighter
 
 
@@ -702,6 +739,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
             "source_file": rec["file"],
             "line": line,
             "spoken": rec.get("spoken") or spoken_form(line),
+            "recast": bool(rec.get("recast")),
             "seed": best["seed"],
             "duration": round(best["dur"], 3),
             "whisper_heard": best["heard"],
@@ -782,7 +820,8 @@ def apply_to_repo(results: list[dict], repo: Path) -> None:
         dest = sfx_dir / f"{r['key']}.ogg"
         src = Path(r["ogg"])
         dest.write_bytes(src.read_bytes())
-        sfx[r["key"]] = manifest_entry(r)
+        new = manifest_entry(r)
+        sfx[r["key"]] = recast_entry(sfx[r["key"]], new) if r.get("recast") and r["key"] in sfx else new
         print(f"  wrote {dest.relative_to(repo)}  manifest key {r['key']}", flush=True)
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
     print(f"  updated {manifest_path.relative_to(repo)}", flush=True)
@@ -796,6 +835,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--apply-only", action="store_true", help="Merge already-rendered --out results into the repo without synthesizing again")
     p.add_argument("--out", type=Path, default=Path("/tmp/dialogue-voice-out"), help="Working directory for wav/ogg/reports")
     p.add_argument("--repo", type=Path, default=REPO, help="Repo root (defaults to the tree this tool lives in)")
+    p.add_argument("--recast", default="", metavar="KEY[,KEY...]", help="Render these already-recorded keys again under their own keys (and only these); --apply replaces the take, keeping the line and its respelling")
     p.add_argument("--cap", type=int, default=150, help="Refuse to render more than this many clips (Phase 1 budget is 107)")
     return p.parse_args()
 
@@ -824,6 +864,13 @@ def selftest() -> int:
         ("ordinals spell by their own rule", spell_numbers("1st 2nd 3rd 12th 21st 90th 111th") == "first second third twelfth twenty first ninetieth one hundred eleventh"),
         ("a suffix that does not fit its number stays as written", spell_numbers("1th 2st 3x 22-B 0.3") == "1th 2st 3x 22-B 0.3"),
         ("only a number's own 'and' is dropped", _number_and("bread and butter, a hundred and one, a hundred and the rest") == "bread and butter, a hundred one, a hundred and the rest"),
+        ("a re-cast keeps its own key and its recorded respelling",
+         (lambda r: r["index"] == 167 and r["recast"] and r["spoken"] == "Squeak!" and r["existing_key"] == "hero_line_mage_0167")(
+             recast_record({"job": "mage", "text": "SQUEAK!", "spoken": "SQUEAK!"}, "hero_line_mage_0167", {"hero_line_mage_0167": {"spoken": "Squeak!"}}))),
+        ("a re-cast replaces the take and nothing else",
+         recast_entry({"line": "L", "spoken": "S", "description": "D", "seed": 42, "gain_db": 3.9, "whisper_heard": "old"},
+                      {"line": "X", "spoken": "Y", "description": "Z", "seed": 10, "gain_db": 0.1, "whisper_heard": "new"})
+         == {"line": "L", "spoken": "S", "description": "D", "seed": 10, "gain_db": 0.1, "whisper_heard": "new"}),
         ("a perfect in-range take ends the search", seed_search_done(1.0, True, True, None)),
         ("a perfect take out of range does not end it", not seed_search_done(1.0, False, True, None) and not seed_search_done(1.0, True, False, None)),
         ("the first passing take does not end the search", not seed_search_done(0.985, True, True, 0)),
@@ -873,7 +920,7 @@ def main() -> int:
         if not path.exists():
             raise SystemExit(f"missing dialogue file: {raw}")
         files.append(path.resolve())
-    renderable, skipped = extract_jobs(files, repo)
+    renderable, skipped = extract_jobs(files, repo, frozenset(k for k in args.recast.split(",") if k))
     print(
         f"extract: {len(renderable)} chatterbox clips, {len(skipped)} fighter lines skipped, "
         f"from {len(files)} file(s)",
