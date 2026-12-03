@@ -900,8 +900,11 @@ def look_alikes(expected: str, heard: str) -> list:
     from collections import Counter
     aw = norm(spell_numbers(expected)).split()
     credited: list = []
-    dropped_words(Counter(aw), Counter(norm(spell_numbers(heard)).split()), number_glue(aw), fused_pairs(aw), credited)
-    return [c for c in credited if c[2] < AUDIT_BELOW]
+    hw = norm(spell_numbers(heard)).split()
+    dropped_words(Counter(aw), Counter(hw), number_glue(aw), fused_pairs(aw), credited)
+    # A compound heard as two words ("birdsong" as "bird song") is Whisper's spacing, not a swap.
+    split = {(x + y).rstrip("s") for x, y in zip(hw, hw[1:])}
+    return [c for c in credited if c[2] < AUDIT_BELOW and c[0].rstrip("s") not in split]
 
 
 def sound_of_pair(a: str, b: str, pron: dict) -> str:
@@ -983,6 +986,10 @@ def selftest() -> int:
          recast_entry({"line": "L", "spoken": "S", "seed": 42}, {"line": "X", "spoken": "NEW", "seed": 10}, True) == {"line": "L", "spoken": "NEW", "seed": 10}),
         ("a number respelled in words and heard as digits is clean", score_heard("Being zero point zero zero zero one four.", "Being 0.00014.") == 1.0),
         ("a respelled number heard with a zero missing is not", score_heard("Being zero point zero zero zero one four.", "Being 0.0014.") < 0.95),
+        ("a compound heard as two words is not a look-alike",
+         look_alikes("The birdsong loops. The Scriptweavers guild.", "The bird song loops. The script weavers guild.") == []),
+        ("a compound heard as two DIFFERENT words still is",
+         [c[0] for c in look_alikes("The Masterites are here.", "The master rights are here.")] == ["masterites"]),
         ("--say parses KEY=TEXT, splitting on the first =", parse_say(["k=a = b"]) == {"k": "a = b"}),
         ("a re-cast keeps its own key and its recorded respelling",
          (lambda r: r["index"] == 167 and r["recast"] and r["spoken"] == "Squeak!" and r["existing_key"] == "hero_line_mage_0167")(
