@@ -100,3 +100,11 @@ func test_a_chained_scene_that_opens_from_black_keeps_it() -> void:
 	var lowest := await _until_step("fade_from_black")
 	assert_gt(lowest, 0.99, "the black stays up every frame until the chained scene's own fade takes it: no flash of the map between them")
 	await _let_the_chain_finish()
+
+
+func test_a_chained_scene_that_opens_by_fading_to_black_does_not_flash() -> void:
+	_chain = _scene([{"type": "stop_music"}, {"type": "fade_to_black", "duration": 0.2}, {"type": "wait", "duration": 0.1}])
+	await _play(_scene([{"type": "fade_to_black", "duration": 0.05}]))
+	var lowest := await _until_step("wait")
+	assert_gt(lowest, 0.99, "a chained scene that opens like the epilogues (fade_to_black) starts from the held black, not from clear")
+	await _let_the_chain_finish()
