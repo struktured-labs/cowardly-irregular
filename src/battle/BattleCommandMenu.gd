@@ -206,6 +206,13 @@ func show_win98_command_menu(combatant: Combatant) -> void:
 	if actor_rect.has_area():
 		_scene.active_win98_menu.position = menu_clear_of(actor_rect,
 			Rect2(_scene.active_win98_menu.position, _scene.active_win98_menu.size), viewport_size, 8.0, 30.0, viewport_size.y - floor_y)
+		## Sent left onto the enemy/log/turn-order column (200% with a two-line hint bar, cowir-adhoc 30794), it stays below the actor and its rows scroll above the floor instead.
+		var placed: Rect2 = Rect2(_scene.active_win98_menu.position, _scene.active_win98_menu.size)
+		if menu_covers_left_column(placed):
+			var band: Vector2 = menu_scroll_band(actor_rect, floor_y, 8.0, 30.0)
+			_scene.active_win98_menu.anchor_position = Vector2(menu_pos.x, band.x)
+			_scene.active_win98_menu.bottom_clearance = int(ceilf(viewport_size.y - band.y))
+			_scene.active_win98_menu._build_menu()
 		## Sent left with no room for its width (200% in the pixel face: 512 px against 508), it stood ON the actor by 3 px. Narrow it to the room.
 		var squeezed: int = menu_width_left_of(actor_rect, Rect2(_scene.active_win98_menu.position, _scene.active_win98_menu.size))
 		if squeezed > 0:
@@ -1128,6 +1135,18 @@ static func menu_clear_of(actor: Rect2, menu: Rect2, vp: Vector2, margin: float 
 	if above >= top:
 		return Vector2(menu.position.x, above)
 	return Vector2(maxf(10.0, actor.position.x - margin - menu.size.x), menu.position.y)
+
+
+## True when the menu starts inside the left column (enemy list, log, turn order); it opens at 42% of the screen, so only the push-left fallback gets there.
+static func menu_covers_left_column(menu: Rect2) -> bool:
+	return menu.position.x < BattleUIManager.LEFT_COLUMN_RIGHT
+
+
+## The taller of the bands below and above the actor, as (top, bottom): a menu kept there scrolls its rows to fit.
+static func menu_scroll_band(actor: Rect2, floor_y: float, margin: float = 8.0, top: float = 30.0) -> Vector2:
+	var below := Vector2(actor.end.y + margin, floor_y)
+	var above := Vector2(top, actor.position.y - margin)
+	return below if below.y - below.x >= above.y - above.x else above
 
 
 ## The width a menu standing left of the actor must narrow to so it ends short of them, or 0 when it already stands clear
