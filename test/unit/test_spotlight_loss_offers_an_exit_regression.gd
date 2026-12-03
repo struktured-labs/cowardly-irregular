@@ -14,6 +14,16 @@ func test_spotlight_loss_screen_names_return_to_last_save() -> void:
 	assert_eq(screen.second_option_label(), "Title", "with no save, Title is still the way out (#406)")
 
 
+func test_retry_is_the_default_selection_on_the_loss_screen() -> void:
+	# struktured: Retry stays the default. The second row is the way out, not the first pick.
+	var screen := GameOverScreen.new()
+	add_child_autofree(screen)
+	screen.second_row_when_save = "Return to last save"
+	screen.show_game_over(true)
+	assert_eq(screen._selected_index, 0, "Retry is selected when the loss screen opens")
+	assert_eq(screen.second_option_label(), "Return to last save")
+
+
 func test_regular_game_over_still_says_continue() -> void:
 	var screen := GameOverScreen.new()
 	add_child_autofree(screen)

@@ -5087,7 +5087,7 @@ func _show_game_over_screen() -> void:
 		await _continue_from_most_recent_save()
 
 
-## Continue from game over (and from a spotlight "Return to last save"): load the most recent slot and rebuild exploration.
+## Continue from game over (and from a spotlight "Return to last save"): Load most recent save and rehydrate the live party from it.
 func _continue_from_most_recent_save() -> void:
 	var loaded = false
 	var slot: int = -1
