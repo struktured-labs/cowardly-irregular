@@ -323,8 +323,13 @@ def _spell_ordinal(m: "re.Match") -> str:
     return ordinal_words(n) if m.group(2).lower() == _ordinal_suffix(n) else m.group(0)
 
 
+def _spell_decimal(m: "re.Match") -> str:
+    return int_words(int(m.group(1))) + " point " + " ".join(_ONES[int(d)] for d in m.group(2))
+
+
 def spell_numbers(text: str) -> str:
-    """Standalone whole numbers ("47", "11,697") and ordinals ("743rd") spelled out; decimals and codes ("0.3", "22-B", "3x") left as written."""
+    """Whole numbers ("47", "11,697"), ordinals ("743rd") and decimals ("0.00014", read digit by digit) spelled out; codes ("22-B", "3x") left as written."""
+    text = re.sub(r"(?<![\w.-])(\d+)\.(\d+)(?![\w-]|\.\d)", _spell_decimal, text)
     text = re.sub(r"(?<![\w.-])(\d{1,3}(?:,\d{3})+|\d+)(st|nd|rd|th)(?![\w-])", _spell_ordinal, text, flags=re.I)
     return re.sub(r"(?<![\w.-])(\d{1,3}(?:,\d{3})+|\d+)(?![\w-]|\.\d)", lambda m: int_words(int(m.group(1).replace(",", ""))), text)
 
@@ -351,8 +356,22 @@ def _number_and(text: str) -> str:
 
 def score_heard(expected: str, heard: str) -> float:
     # A number heard as digits is not a different word: also score with both sides spelled, and keep the better.
-    return max(_score_as_written(expected, heard, expected, heard),
+    best = max(_score_as_written(expected, heard, expected, heard),
                _score_as_written(_number_and(spell_numbers(expected)), _number_and(spell_numbers(heard)), expected, heard))
+    # A missing digit is a dropped word too, but as written "00014" and "0014" look alike, so count the digits.
+    return min(best, 0.94) if digits_dropped(expected, heard) else best
+
+
+def digits_dropped(expected: str, heard: str) -> bool:
+    """True when the take writes digits yet lacks one the line has: "Page 144" heard "Page 104", "0.00014" heard "0.014".
+
+    Only digits are counted, so Whisper's punctuation ("4/4" as "4-4", "World 1" as "World1") is not a drop; a take
+    that spells its numbers out has no digits to count and is judged by the spelled comparison instead.
+    """
+    from collections import Counter
+    if not any(ch.isdigit() for ch in heard):
+        return False
+    return bool(Counter(ch for ch in expected if ch.isdigit()) - Counter(ch for ch in heard if ch.isdigit()))
 
 
 def _score_as_written(expected: str, heard: str, orig_expected: str, orig_heard: str) -> float:
@@ -926,7 +945,13 @@ def selftest() -> int:
         ("an ordinal heard as digits scores as the words it is", score_heard("We're the seven hundred and forty-third.", "We're the 743rd.") == 1.0),
         ("the right ordinal outscores a misheard word beside it", score_heard("We're the seven hundred and forty-third.", "We're the 743rd.") > score_heard("We're the seven hundred and forty-third.", "where the seven hundred and forty third")),
         ("ordinals spell by their own rule", spell_numbers("1st 2nd 3rd 12th 21st 90th 111th") == "first second third twelfth twenty first ninetieth one hundred eleventh"),
-        ("a suffix that does not fit its number stays as written", spell_numbers("1th 2st 3x 22-B 0.3") == "1th 2st 3x 22-B 0.3"),
+        ("a suffix that does not fit its number stays as written", spell_numbers("1th 2st 3x 22-B") == "1th 2st 3x 22-B"),
+        ("a decimal is read digit by digit", spell_numbers("version 0.3, being 0.00014, 12.5 percent") == "version zero point three, being zero point zero zero zero one four, twelve point five percent"),
+        ("a version or dotted code is not a decimal", spell_numbers("v1.2.3 and 1.2.3") == "v1.2.3 and 1.2.3"),
+        ("a number heard with a digit swapped is a drop", score_heard("Page 144 of the civic appendix.", "Page 104 of the civic appendix.") < 0.95),
+        ("a number's punctuation is not a drop", score_heard("This one's in 4/4 and I like it.", "This one's in 4-4 and I like it.") >= 0.95 and score_heard("When I built World 1.", "When I built World1.") >= 0.95),
+        ("a decimal heard with a zero missing is a drop", score_heard("Does it hurt. Being 0.00014.", "Does it hurt? Being 0.0014.") < 0.95),
+        ("a decimal heard as digits or as words scores the same", score_heard("Does it hurt. Being 0.00014.", "Does it hurt? Being 0.00014.") == 1.0 == score_heard("Does it hurt. Being 0.00014.", "Does it hurt? Being zero point zero zero zero one four.")),
         ("only a number's own 'and' is dropped", _number_and("bread and butter, a hundred and one, a hundred and the rest") == "bread and butter, a hundred one, a hundred and the rest"),
         ("a re-cast keeps its own key and its recorded respelling",
          (lambda r: r["index"] == 167 and r["recast"] and r["spoken"] == "Squeak!" and r["existing_key"] == "hero_line_mage_0167")(
@@ -955,7 +980,7 @@ def selftest() -> int:
         ("with nothing passed yet, the search goes on", not seed_search_done(0.9, True, True, None)),
         ("a number heard as digits scores as the words it is", score_heard("Forty-seven complaints. Seven flagged red.", "47 complaints. 7 flagged red.") == 1.0),
         ("a numeral written on both sides still matches", score_heard("You called yourself Unit 7.", "You called yourself Unit 7.") == 1.0),
-        ("a decimal is left as written", spell_numbers("Version 0.3") == "Version 0.3"),
+        ("a decimal is no longer left as written", spell_numbers("0.3") == "zero point three"),
         ("a fused digit or a hyphenated code is left as written", spell_numbers("World1 22-B 13-101 1st-class") == "World1 22-B 13-101 1st-class"),
         ("spelling numbers does not hide a dropped word", score_heard("Forty-seven complaints today.", "47 complaints.") < 0.95),
         ("a digit heard as a word is not a drop", _drops("Since day 1.", "Since day one.") == []),
