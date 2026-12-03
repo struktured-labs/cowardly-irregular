@@ -209,9 +209,9 @@ func test_an_inlined_ap_is_whole_and_the_face_did_not_shrink() -> void:
 					var nm := box.get_node("Header/Name") as Label
 					assert_eq(nm.get_theme_font_size("font_size"), TextScale.scaled(15), "@%s x%d: the name's face did not shrink" % [s, n])
 					assert_false(nm.text.contains("("), "@%s x%d: the job is dropped from '%s' before any letter is cut" % [s, n, nm.text])
-					var keep: String = nm.text.left(UIM.PARTY_NAME_MIN_CHARS)
+					var keep: String = nm.text if nm.text.length() <= UIM.PARTY_NAME_MIN_CHARS else nm.text.left(UIM.PARTY_NAME_MIN_CHARS) + "…"
 					var need: float = nm.get_theme_font("font").get_string_size(keep, HORIZONTAL_ALIGNMENT_LEFT, -1, nm.get_theme_font_size("font_size")).x
-					assert_gte(nm.size.x, need - 0.5, "@%s x%d: '%s' has room for its first %d letters (%d px of %d)" % [s, n, nm.text, UIM.PARTY_NAME_MIN_CHARS, int(nm.size.x), int(need)])
+					assert_gte(nm.size.x, need - 0.5, "@%s x%d: '%s' has room for its first %d letters AND the trim's ellipsis (%d px of %d)" % [s, n, nm.text, UIM.PARTY_NAME_MIN_CHARS, int(nm.size.x), int(need)])
 			b[0].queue_free()
 			await get_tree().process_frame
 	assert_gt(inlined, 0, "CONTROL: some Text Size inlined AP, so the arm judged something")
