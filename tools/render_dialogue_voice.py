@@ -875,6 +875,7 @@ def apply_to_repo(results: list[dict], repo: Path) -> None:
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("files", nargs="*", type=Path, help="Dialogue JSON files (cutscenes, etc.)")
+    p.add_argument("--audit-base", default="", metavar="REF", help="With --audit: mark each line shipped (REF holds this take), replaced or new, e.g. origin/main")
     p.add_argument("--audit", action="store_true", help="List recorded lines whose take was passed on a look-alike word (the listening list), and exit")
     p.add_argument("--list", action="store_true", help="Print extractable lines and exit")
     p.add_argument("--apply", action="store_true", help="Copy oggs into assets/audio/sfx and merge data/sfx_manifest.json")
@@ -941,7 +942,23 @@ def cmu_pronunciations(words: set) -> dict:
         return {}
 
 
-def audit_manifest(sfx: dict, pron: dict = None) -> list:
+def take_status(key: str, sfx: dict, base: dict) -> str:
+    """"shipped" when base holds this exact take, "replaced" when base holds another take of the key, "new" when base lacks it."""
+    if key not in base:
+        return "new"
+    return "shipped" if base[key] == sfx.get(key) else "replaced"
+
+
+def manifest_at(repo: Path, ref: str) -> dict:
+    """data/sfx_manifest.json's sfx table at a git ref. An unknown ref is refused, never read as an empty manifest."""
+    import subprocess
+    got = subprocess.run(["git", "-C", str(repo), "show", f"{ref}:data/sfx_manifest.json"], capture_output=True, text=True)
+    if got.returncode != 0:
+        raise SystemExit(f"--audit-base {ref}: cannot read data/sfx_manifest.json there ({got.stderr.strip()})")
+    return json.loads(got.stdout).get("sfx", {})
+
+
+def audit_manifest(sfx: dict, pron: dict = None, base: dict = None) -> list:
     """Every recorded line with a look-alike credit: lines with a different-sounding word first, homophone-only lines last."""
     rows = []
     for key, e in sfx.items():
@@ -953,6 +970,8 @@ def audit_manifest(sfx: dict, pron: dict = None) -> list:
     for r in rows:
         r["sounds"] = [sound_of_pair(w, h, pron or {}) for w, h, _ in r["pairs"]]
         r["homophones_only"] = all(x == "same" for x in r["sounds"])
+        if base is not None:
+            r["status"] = take_status(r["key"], sfx, base)
     return sorted(rows, key=lambda r: (r["homophones_only"], r["weakest"], r["key"]))
 
 
@@ -1000,6 +1019,9 @@ def selftest() -> int:
          look_alikes("I have been here. I am going to stay.", "I've been here. I'm gonna stay.") == []),
         ("a contraction of a DIFFERENT word still is",
          [c[0] for c in look_alikes("That little save file.", "That'll save file.")] == ["little"]),
+        ("a take the base holds is shipped, another take replaced, an absent key new",
+         [take_status(k, {"a": {"seed": 1}, "b": {"seed": 2}, "c": {"seed": 3}}, {"a": {"seed": 1}, "b": {"seed": 42}})
+          for k in "abc"] == ["shipped", "replaced", "new"]),
         ("--say parses KEY=TEXT, splitting on the first =", parse_say(["k=a = b"]) == {"k": "a = b"}),
         ("a re-cast keeps its own key and its recorded respelling",
          (lambda r: r["index"] == 167 and r["recast"] and r["spoken"] == "Squeak!" and r["existing_key"] == "hero_line_mage_0167")(
@@ -1071,13 +1093,20 @@ def main() -> int:
         pron = cmu_pronunciations(words)
         if not pron:
             print("WARNING: no pronouncing dictionary (cmudict not importable and uv failed); no line is marked as homophones-only", flush=True)
-        rows = audit_manifest(sfx, pron)
+        base = manifest_at(repo, args.audit_base) if args.audit_base else None
+        rows = audit_manifest(sfx, pron, base)
         for r in rows:
             pairs = ", ".join(f"{w}->{h} {x:.2f} {snd}" for (w, h, x), snd in zip(r["pairs"], r["sounds"]))
-            print(f"{'homophones' if r['homophones_only'] else 'LISTEN    '}  {r['key']:44}  {pairs}  | heard: {r['heard']}")
+            status = f"{r['status']:9} " if base is not None else ""
+            print(f"{'homophones' if r['homophones_only'] else 'LISTEN    '}  {status}{r['key']:44}  {pairs}  | heard: {r['heard']}")
         listen = sum(not r["homophones_only"] for r in rows)
         print(f"{len(rows)} line(s) passed on a look-alike word: {listen} with a word that may sound different (listen to these), "
               f"{len(rows) - listen} where every swap is a dictionary homophone.")
+        if base is not None:
+            from collections import Counter
+            by = Counter(r["status"] for r in rows if not r["homophones_only"])
+            print(f"of the {listen} to listen to, against {args.audit_base}: {by['shipped']} shipped (this take is there), "
+                  f"{by['replaced']} replaced (another take is there), {by['new']} new (not there).")
         return 0
     if not args.files:
         raise SystemExit("name the dialogue files to read (or pass --audit)")
