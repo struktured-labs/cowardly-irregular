@@ -415,7 +415,7 @@ def fused_pairs(words: list) -> dict:
     return out
 
 
-def dropped_words(expected: "Counter", heard: "Counter", glue: "Counter" = None, pairs: dict = None) -> list:
+def dropped_words(expected: "Counter", heard: "Counter", glue: "Counter" = None, pairs: dict = None, credited: list = None) -> list:
     """Expected words Whisper did not hear in ANY form; a variant spelling, a numeral or a split compound is not a drop."""
     import difflib
     from collections import Counter
@@ -443,8 +443,11 @@ def dropped_words(expected: "Counter", heard: "Counter", glue: "Counter" = None,
         if heard_digits and (w in NUMBER_WORDS or w.rstrip("th") in NUMBER_WORDS or w.endswith("ty") or w.endswith("tieth")):
             continue
         best = max(extra, key=lambda x: difflib.SequenceMatcher(None, w, x).ratio(), default=None)
-        if best is not None and difflib.SequenceMatcher(None, w, best).ratio() >= 0.5:
+        ratio = difflib.SequenceMatcher(None, w, best).ratio() if best is not None else 0.0
+        if ratio >= 0.5:
             extra.remove(best)
+            if credited is not None:
+                credited.append((w, best, round(ratio, 2)))
             continue
         out.append(w)
     return out
@@ -829,7 +832,8 @@ def apply_to_repo(results: list[dict], repo: Path) -> None:
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("files", nargs="+", type=Path, help="Dialogue JSON files (cutscenes, etc.)")
+    p.add_argument("files", nargs="*", type=Path, help="Dialogue JSON files (cutscenes, etc.)")
+    p.add_argument("--audit", action="store_true", help="List recorded lines whose take was passed on a look-alike word (the listening list), and exit")
     p.add_argument("--list", action="store_true", help="Print extractable lines and exit")
     p.add_argument("--apply", action="store_true", help="Copy oggs into assets/audio/sfx and merge data/sfx_manifest.json")
     p.add_argument("--apply-only", action="store_true", help="Merge already-rendered --out results into the repo without synthesizing again")
@@ -838,6 +842,35 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--recast", default="", metavar="KEY[,KEY...]", help="Render these already-recorded keys again under their own keys (and only these); --apply replaces the take, keeping the line and its respelling")
     p.add_argument("--cap", type=int, default=150, help="Refuse to render more than this many clips (Phase 1 budget is 107)")
     return p.parse_args()
+
+
+# A word credited as heard because a look-alike was close enough. Above this it is a spelling variant.
+AUDIT_BELOW = 0.85
+
+
+def look_alikes(expected: str, heard: str) -> list:
+    """(script word, heard word, similarity) pairs the drop check accepted as the same word, below AUDIT_BELOW.
+
+    Each is either a re-spelling Whisper chose (wyrm/worm, court/caught) or a different word the take
+    really says (breathes/breeds, bread/brain); only a listen tells them apart, so the audit lists them.
+    """
+    from collections import Counter
+    aw = norm(spell_numbers(expected)).split()
+    credited: list = []
+    dropped_words(Counter(aw), Counter(norm(spell_numbers(heard)).split()), number_glue(aw), fused_pairs(aw), credited)
+    return [c for c in credited if c[2] < AUDIT_BELOW]
+
+
+def audit_manifest(sfx: dict) -> list:
+    """Every recorded line with a look-alike credit, weakest match first: the list to listen to."""
+    rows = []
+    for key, e in sfx.items():
+        if not (isinstance(e, dict) and e.get("whisper_heard") and e.get("line")):
+            continue
+        pairs = look_alikes(e.get("spoken") or e["line"], e["whisper_heard"])
+        if pairs:
+            rows.append({"key": key, "pairs": pairs, "weakest": min(p[2] for p in pairs), "heard": e["whisper_heard"]})
+    return sorted(rows, key=lambda r: (r["weakest"], r["key"]))
 
 
 def _drops(expected: str, heard: str) -> list:
@@ -871,6 +904,10 @@ def selftest() -> int:
          recast_entry({"line": "L", "spoken": "S", "description": "D", "seed": 42, "gain_db": 3.9, "whisper_heard": "old"},
                       {"line": "X", "spoken": "Y", "description": "Z", "seed": 10, "gain_db": 0.1, "whisper_heard": "new"})
          == {"line": "L", "spoken": "S", "description": "D", "seed": 10, "gain_db": 0.1, "whisper_heard": "new"}),
+        ("the audit lists a word the take really swapped", look_alikes("The construction breathes differently.", "The construction breeds differently.") == [("breathes", "breeds", 0.71)]),
+        ("the audit leaves a spelling variant off the list", look_alikes("The neighborhood is quiet.", "The neighbourhood is quiet.") == []),
+        ("the audit leaves an exact take off the list", look_alikes("Trace first, judge later.", "Trace first, judge later.") == []),
+        ("auditing does not change what counts as dropped", _drops("The construction breathes differently.", "The construction breeds differently.") == []),
         ("a perfect in-range take ends the search", seed_search_done(1.0, True, True, None)),
         ("a perfect take out of range does not end it", not seed_search_done(1.0, False, True, None) and not seed_search_done(1.0, True, False, None)),
         ("the first passing take does not end the search", not seed_search_done(0.985, True, True, 0)),
@@ -914,6 +951,15 @@ def main() -> int:
         return selftest()
     args = parse_args()
     repo = args.repo.resolve()
+    if args.audit:
+        rows = audit_manifest(_manifest_sfx(repo))
+        for r in rows:
+            pairs = ", ".join(f"{w}->{h} {x:.2f}" for w, h, x in r["pairs"])
+            print(f"{r['weakest']:.2f}  {r['key']:44}  {pairs}  | heard: {r['heard']}")
+        print(f"{len(rows)} line(s) passed on a look-alike word; each is a re-spelling or a different word, and only a listen tells which.")
+        return 0
+    if not args.files:
+        raise SystemExit("name the dialogue files to read (or pass --audit)")
     files = []
     for raw in args.files:
         path = raw if raw.is_absolute() else (Path.cwd() / raw)
