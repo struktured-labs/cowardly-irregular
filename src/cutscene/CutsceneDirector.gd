@@ -479,6 +479,11 @@ func _execute_step(step: Dictionary) -> void:
 	var step_type = step.get("type", "")
 	_step_before = _step_now
 	_step_now = str(step_type)
+	if _black_held_for_chain and not STEPS_THAT_SHOW_NOTHING.has(_step_now):
+		_black_held_for_chain = false
+		if _step_now != "fade_from_black" and _step_now != "fade_to_black":
+			_effects_rect.visible = false
+			_effects_rect.color = Color(0, 0, 0, 0)
 	match step_type:
 		"dialogue":
 			await _step_dialogue(step)
@@ -736,8 +741,9 @@ func _step_fade_to_black(step: Dictionary) -> void:
 		_effects_rect.color = Color(0, 0, 0, 1)
 		return
 
+	if not (_effects_rect.visible and _effects_rect.color.a >= 0.99):  # already black (a held curtain): fading from clear would flash the map
+		_effects_rect.color = Color(0, 0, 0, 0)
 	_effects_rect.visible = true
-	_effects_rect.color = Color(0, 0, 0, 0)
 	var tween = create_tween()
 	tween.tween_property(_effects_rect, "color", Color(0, 0, 0, 1), duration)
 	await _await_tween_hold(tween)
@@ -2742,6 +2748,14 @@ const SKIP_DIP_OUT_SEC: float = 0.12
 const SKIP_DIP_IN_SEC: float = 0.25
 
 
+## Set while a finished scene's black waits for the scene chained after it: its first visible step either fades (keeps it) or clears it.
+var _black_held_for_chain: bool = false
+## Steps that put nothing on screen, so a held black stays up through them.
+const STEPS_THAT_SHOW_NOTHING := ["stop_music", "play_music", "play_sfx", "set_flag"]
+## A scene that ends on black lifts it at this pace once nothing chains, instead of snapping to the map.
+const END_ON_BLACK_FADE_IN_SEC: float = 0.5
+
+
 func _fade_effects_rect(to_alpha: float, sec: float) -> void:
 	_effects_rect.visible = true
 	var t := create_tween()
@@ -2752,7 +2766,10 @@ func _fade_effects_rect(to_alpha: float, sec: float) -> void:
 
 
 func _end_cutscene() -> void:
+	_black_held_for_chain = false  # a chained scene that showed nothing leaves the black to the ended_black check below
 	var dip: bool = _skipping and not _aborted and is_inside_tree() and not _pop  # a pop never cut away, so its skip has no cut to hide
+	var ended_black: bool = _effects_rect != null and _effects_rect.visible and _effects_rect.color.a >= 0.99
+	var hold_black: bool = ended_black and not dip and not _aborted and is_inside_tree() and not _pop  # an authored fade_to_black nothing lifted
 	if dip:
 		await _fade_effects_rect(1.0, SKIP_DIP_OUT_SEC)
 
@@ -2761,7 +2778,7 @@ func _end_cutscene() -> void:
 		await _step_letterbox_out({"duration": 0.3 if not _skipping else 0.0})
 
 	# Clear effects and background (under black when dipping — the rect is the curtain until the fade-in below)
-	if not dip:
+	if not dip and not hold_black:
 		_effects_rect.visible = false
 		_effects_rect.color = Color(0, 0, 0, 0)
 	_clear_background()
@@ -2809,13 +2826,22 @@ func _end_cutscene() -> void:
 	_last_finished_aborted = _aborted
 	_replay = false
 	_active = false
-	if not dip:
+	if not dip and not hold_black:
 		visible = false
 	_cutscene_id = ""
 	_skipping = false
 	_battle_in_flight = false
 	_aborted = false
+	_black_held_for_chain = hold_black  # set BEFORE the emit, so a chained scene's first step sees it
 	cutscene_finished.emit(finished_id)
+	if hold_black:
+		if not _active:
+			_black_held_for_chain = false
+			await _fade_effects_rect(0.0, END_ON_BLACK_FADE_IN_SEC)
+			if not _active:
+				_effects_rect.visible = false
+				visible = false
+		return
 	# The fade-in runs AFTER the emit, and only if no listener chained a new scene into this layer.
 	if dip and not _active:
 		await _fade_effects_rect(0.0, SKIP_DIP_IN_SEC)
