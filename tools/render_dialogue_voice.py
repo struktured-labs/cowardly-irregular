@@ -861,8 +861,36 @@ def look_alikes(expected: str, heard: str) -> list:
     return [c for c in credited if c[2] < AUDIT_BELOW]
 
 
-def audit_manifest(sfx: dict) -> list:
-    """Every recorded line with a look-alike credit, weakest match first: the list to listen to."""
+def sound_of_pair(a: str, b: str, pron: dict) -> str:
+    """"same" when the two words share a pronunciation (queue/cue), "differs" when both are known and none
+    match (bread/brain), "?" when either is unknown. pron maps a word to its pronunciations."""
+    pa, pb = pron.get(a), pron.get(b)
+    if not pa or not pb:
+        return "?"
+    return "same" if set(pa) & set(pb) else "differs"
+
+
+_CMU_SCRIPT = "import cmudict,json,sys;d=cmudict.dict();w=json.load(sys.stdin);json.dump({x:[' '.join(p) for p in d.get(x,[])] for x in w},sys.stdout)"
+
+
+def cmu_pronunciations(words: set) -> dict:
+    """CMU pronouncing dictionary entries for these words: imported if installed, else through uv; {} if neither."""
+    try:
+        import cmudict
+        d = cmudict.dict()
+        return {w: [" ".join(p) for p in d.get(w, [])] for w in words}
+    except ImportError:
+        pass
+    try:
+        out = subprocess.run(["uv", "run", "--no-project", "--with", "cmudict", "python", "-c", _CMU_SCRIPT],
+                             input=json.dumps(sorted(words)), capture_output=True, text=True, timeout=300, check=True)
+        return json.loads(out.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return {}
+
+
+def audit_manifest(sfx: dict, pron: dict = None) -> list:
+    """Every recorded line with a look-alike credit: lines with a different-sounding word first, homophone-only lines last."""
     rows = []
     for key, e in sfx.items():
         if not (isinstance(e, dict) and e.get("whisper_heard") and e.get("line")):
@@ -870,7 +898,10 @@ def audit_manifest(sfx: dict) -> list:
         pairs = look_alikes(e.get("spoken") or e["line"], e["whisper_heard"])
         if pairs:
             rows.append({"key": key, "pairs": pairs, "weakest": min(p[2] for p in pairs), "heard": e["whisper_heard"]})
-    return sorted(rows, key=lambda r: (r["weakest"], r["key"]))
+    for r in rows:
+        r["sounds"] = [sound_of_pair(w, h, pron or {}) for w, h, _ in r["pairs"]]
+        r["homophones_only"] = all(x == "same" for x in r["sounds"])
+    return sorted(rows, key=lambda r: (r["homophones_only"], r["weakest"], r["key"]))
 
 
 def _drops(expected: str, heard: str) -> list:
@@ -908,6 +939,15 @@ def selftest() -> int:
         ("the audit leaves a spelling variant off the list", look_alikes("The neighborhood is quiet.", "The neighbourhood is quiet.") == []),
         ("the audit leaves an exact take off the list", look_alikes("Trace first, judge later.", "Trace first, judge later.") == []),
         ("auditing does not change what counts as dropped", _drops("The construction breathes differently.", "The construction breeds differently.") == []),
+        ("a shared pronunciation is a homophone", sound_of_pair("queue", "cue", {"queue": ["K Y UW1"], "cue": ["K Y UW1"]}) == "same"),
+        ("two known words that sound apart differ", sound_of_pair("bread", "brain", {"bread": ["B R EH1 D"], "brain": ["B R EY1 N"]}) == "differs"),
+        ("an unknown word is never called a homophone", sound_of_pair("wyrm", "worm", {"worm": ["W ER1 M"]}) == "?"),
+        ("a line with any different-sounding swap is listed before homophone-only lines",
+         [r["key"] for r in audit_manifest({"a": {"line": "The queue is yours.", "whisper_heard": "The cue is yours."},
+                                            "b": {"line": "Bread maker.", "whisper_heard": "Brain maker."}},
+                                           {"queue": ["K Y UW1"], "cue": ["K Y UW1"], "bread": ["B R EH1 D"], "brain": ["B R EY1 N"]})] == ["b", "a"]),
+        ("without a dictionary no line is marked homophones-only",
+         not any(r["homophones_only"] for r in audit_manifest({"a": {"line": "The queue is yours.", "whisper_heard": "The cue is yours."}}, {}))),
         ("a perfect in-range take ends the search", seed_search_done(1.0, True, True, None)),
         ("a perfect take out of range does not end it", not seed_search_done(1.0, False, True, None) and not seed_search_done(1.0, True, False, None)),
         ("the first passing take does not end the search", not seed_search_done(0.985, True, True, 0)),
@@ -952,11 +992,19 @@ def main() -> int:
     args = parse_args()
     repo = args.repo.resolve()
     if args.audit:
-        rows = audit_manifest(_manifest_sfx(repo))
+        sfx = _manifest_sfx(repo)
+        words = {w for e in sfx.values() if isinstance(e, dict) and e.get("whisper_heard") and e.get("line")
+                 for p in look_alikes(e.get("spoken") or e["line"], e["whisper_heard"]) for w in p[:2]}
+        pron = cmu_pronunciations(words)
+        if not pron:
+            print("WARNING: no pronouncing dictionary (cmudict not importable and uv failed); no line is marked as homophones-only", flush=True)
+        rows = audit_manifest(sfx, pron)
         for r in rows:
-            pairs = ", ".join(f"{w}->{h} {x:.2f}" for w, h, x in r["pairs"])
-            print(f"{r['weakest']:.2f}  {r['key']:44}  {pairs}  | heard: {r['heard']}")
-        print(f"{len(rows)} line(s) passed on a look-alike word; each is a re-spelling or a different word, and only a listen tells which.")
+            pairs = ", ".join(f"{w}->{h} {x:.2f} {snd}" for (w, h, x), snd in zip(r["pairs"], r["sounds"]))
+            print(f"{'homophones' if r['homophones_only'] else 'LISTEN    '}  {r['key']:44}  {pairs}  | heard: {r['heard']}")
+        listen = sum(not r["homophones_only"] for r in rows)
+        print(f"{len(rows)} line(s) passed on a look-alike word: {listen} with a word that may sound different (listen to these), "
+              f"{len(rows) - listen} where every swap is a dictionary homophone.")
         return 0
     if not args.files:
         raise SystemExit("name the dialogue files to read (or pass --audit)")
