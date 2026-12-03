@@ -50,9 +50,15 @@ static var _h_axis_held: bool = false
 ##
 ## The direction this event steps, or "" for nothing. Buttons and keys pass straight through;
 ## an analog push steps ONCE until it returns past the deadzone.
-static func step(event: InputEvent) -> String:
+## `wheel` opts a menu in to a wheel notch reading as Up/Down; off by default, since many menus run their own wheel branch below this call.
+static func step(event: InputEvent, wheel: bool = false) -> String:
 	if event == null or event.is_echo():
 		return ""
+	if wheel and event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			return "ui_up"
+		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			return "ui_down"
 
 	# Self-heal: a menu closing mid-push must not strand a latch and swallow the next menu's
 	# first step. Same shape as MenuPaging's and EquipmentMenu's.

@@ -96,6 +96,43 @@ func test_he_never_calls_himself_by_the_short_name() -> void:
 	assert_gt(named, 4, "CONTROL: some of his lines do name him")
 
 
+## 2026-12-01 (cowir-story): the three lead-in pools were written to run straight into a fragment ("It is called ", "we must "),
+## but the code joins a lead-in and a whole sentence with one space, so he said "It is called  This is Whispering Cave."
+func test_a_lead_in_reads_as_a_sentence_before_what_the_code_adds() -> void:
+	var lines := _json(CompanionData.LINES_PATH)
+	var ends := {"objective_prefix": [":"], "enemy_prefix": [":"], "area_prefix": [".", "!", "?"]}
+	var judged := 0
+	for pool in ends:
+		for line in lines.get(pool, []):
+			judged += 1
+			var text := str(line)
+			assert_eq(text, text.strip_edges(), "%s: a lead-in must not carry its own spacing: '%s'" % [pool, text])
+			assert_true((ends[pool] as Array).has(text.right(1)), "%s: '%s' must end %s, since a whole sentence follows it" % [pool, text, ends[pool]])
+	assert_gt(judged, 6, "PRECONDITION: the three pools were read")
+	var area := {"lines": lines, "rng": _rng(), "area_name": "Whispering Cave"}
+	for seed_value in 12:
+		area["rng"] = _rng(seed_value)
+		var said := CompanionAsk._answer_this_area(CompanionAsk._resolved(area, false))
+		assert_false(said.contains("  "), "no doubled space in: %s" % said)
+		assert_false(said.contains("called This is") or said.contains(", This is") or said.contains(": This is"), "the lead-in must not run into the area sentence: %s" % said)
+
+
+## 2026-12-01 (cowir-story): five fallbacks had him call himself "Snary" ({name}). His own lines say "Prince Snary" ({self}).
+func test_he_never_calls_himself_plain_snary() -> void:
+	var own: Array = _every_line(_json(CompanionData.LINES_PATH))
+	own.append_array(CompanionAsk.FALLBACKS.values())
+	own.append_array([CompanionAsk.NO_OBJECTIVE, CompanionAsk.NO_SPAWNS, CompanionAsk.NO_ENEMIES])
+	assert_gt(own.size(), 40, "PRECONDITION: pools, fallbacks and the three empty answers were read")
+	assert_ne(CompanionData.DISPLAY_NAME, CompanionData.SELF_NAME, "CONTROL: the two names differ, so the rule can be judged")
+	var named := 0
+	for line in own:
+		var shown := CompanionData.format_line(str(line))
+		if shown.contains(CompanionData.DISPLAY_NAME):
+			named += 1
+		assert_eq(shown.replace(CompanionData.SELF_NAME, "").count(CompanionData.DISPLAY_NAME), 0, "in his own words he is %s: '%s'" % [CompanionData.SELF_NAME, shown])
+	assert_gt(named, 4, "CONTROL: some of his lines do name him")
+
+
 func test_every_token_in_the_line_file_is_known() -> void:
 	assert_true(CompanionData.format_line("{no_such_token}").contains("{"), "CONTROL: an unknown token survives format_line")
 	var all := _every_line(_json(CompanionData.LINES_PATH))
