@@ -6,6 +6,8 @@ extends GutTest
 
 const GdSource := preload("res://test/unit/helpers/gd_source.gd")
 const CUTSCENE_DIR := "res://data/cutscenes/"
+## The Theater names its own exclusions; that is not a caller, so the reach scan skips this one file.
+const GALLERY := "res://src/ui/CutsceneGallery.gd"
 const PARTY_CHAT := "res://src/cutscene/PartyChatSystem.gd"
 const PARTY_CHAT_REASON := "Party Chat replays"
 const UNPLAYED_REASON := "nothing plays it"
@@ -57,7 +59,7 @@ func _src_code_blob() -> String:
 			if dir.current_is_dir():
 				if not f.begins_with("."):
 					stack.append(d + f + "/")
-			elif f.ends_with(".gd"):
+			elif f.ends_with(".gd") and d + f != GALLERY:
 				parts.append(GdSource.code_of(d + f))
 			f = dir.get_next()
 		dir.list_dir_end()
@@ -238,4 +240,5 @@ func test_an_unplayed_reason_is_still_true() -> void:
 		checked += 1
 		assert_false(blob.contains("\"%s\"" % id) or data.has(id), "%s is left out as unplayed, but src/ or data/ now names it: let it into the Theater" % id)
 	assert_gt(checked, 0, "CONTROL: at least one unplayed exclusion was checked")
+	assert_false(blob.contains("NOT_IN_THEATER := {"), "CONTROL: the Theater's own list is not read as a caller")
 
