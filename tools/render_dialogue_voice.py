@@ -179,23 +179,39 @@ def _manifest_sfx(repo: Path) -> dict:
 RECAST_FIELDS = ("source_sha", "seed", "whisper_heard", "gain_db", "voice", "voice_gender", "model")
 
 
-def recast_record(rec: dict, existing: str, sfx: dict) -> dict:
-    """A line already recorded, set up to render again under its own key and its recorded respelling."""
+def recast_record(rec: dict, existing: str, sfx: dict, say: str = "") -> dict:
+    """A line already recorded, set up to render again under its own key: its recorded respelling, or a new one from --say."""
     out = dict(rec)
     out["existing_key"] = existing
     out["recast"] = True
     out["index"] = int(existing.rsplit("_", 1)[-1])
     recorded = sfx.get(existing, {})
-    if recorded.get("spoken"):
+    if say:
+        out["spoken"] = say
+        out["respelled"] = True
+    elif recorded.get("spoken"):
         out["spoken"] = recorded["spoken"]
     return out
 
 
-def recast_entry(old: dict, new: dict) -> dict:
-    """The recorded entry with only the take's own fields replaced."""
+def recast_entry(old: dict, new: dict, respelled: bool = False) -> dict:
+    """The recorded entry with only the take's own fields replaced, plus its respelling when --say gave a new one."""
     entry = dict(old)
     entry.update({k: new[k] for k in RECAST_FIELDS if k in new})
+    if respelled:
+        entry["spoken"] = new["spoken"]
     return entry
+
+
+def parse_say(items: list) -> dict:
+    """--say KEY=TEXT, repeatable: the respelling the engine reads for a re-cast key. The line itself never changes."""
+    out = {}
+    for item in items or []:
+        key, sep, text = item.partition("=")
+        if not sep or not key.strip() or not text.strip():
+            raise SystemExit(f"--say wants KEY=TEXT, got {item!r}")
+        out[key.strip()] = text.strip()
+    return out
 
 
 def _already_recorded(repo: Path, speaker: str, text: str) -> str:
@@ -213,7 +229,10 @@ def _already_recorded(repo: Path, speaker: str, text: str) -> str:
     return ""
 
 
-def extract_jobs(files: list[Path], repo: Path, recast: frozenset = frozenset()) -> tuple[list[dict], list[dict]]:
+def extract_jobs(files: list[Path], repo: Path, recast: frozenset = frozenset(), say: dict = None) -> tuple[list[dict], list[dict]]:
+    say = say or {}
+    if set(say) - set(recast):
+        raise SystemExit(f"--say names keys not being re-cast: {', '.join(sorted(set(say) - set(recast)))}")
     names = load_party_speakers(repo)
     seen: set[tuple[str, str]] = set()
     renderable: list[dict] = []
@@ -259,7 +278,7 @@ def extract_jobs(files: list[Path], repo: Path, recast: frozenset = frozenset())
     for rec in renderable:
         existing = _already_recorded(repo, rec["speaker"], rec["text"])
         if existing and existing in recast:
-            recasts.append(recast_record(rec, existing, _manifest_sfx(repo)))
+            recasts.append(recast_record(rec, existing, _manifest_sfx(repo), say.get(existing, "")))
             continue
         if existing:
             rec["existing_key"] = existing
@@ -356,8 +375,11 @@ def _number_and(text: str) -> str:
 
 def score_heard(expected: str, heard: str) -> float:
     # A number heard as digits is not a different word: also score with both sides spelled, and keep the better.
+    se, sh = _number_and(spell_numbers(expected)), _number_and(spell_numbers(heard))
+    # Drops are judged on the originals, and also on the spelled forms: a respelling ("zero point zero one") heard as digits drops nothing.
     best = max(_score_as_written(expected, heard, expected, heard),
-               _score_as_written(_number_and(spell_numbers(expected)), _number_and(spell_numbers(heard)), expected, heard))
+               _score_as_written(se, sh, expected, heard),
+               _score_as_written(se, sh, se, sh))
     # A missing digit is a dropped word too, but as written "00014" and "0014" look alike, so count the digits.
     return min(best, 0.94) if digits_dropped(expected, heard) else best
 
@@ -762,6 +784,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
             "line": line,
             "spoken": rec.get("spoken") or spoken_form(line),
             "recast": bool(rec.get("recast")),
+            "respelled": bool(rec.get("respelled")),
             "seed": best["seed"],
             "duration": round(best["dur"], 3),
             "whisper_heard": best["heard"],
@@ -843,7 +866,7 @@ def apply_to_repo(results: list[dict], repo: Path) -> None:
         src = Path(r["ogg"])
         dest.write_bytes(src.read_bytes())
         new = manifest_entry(r)
-        sfx[r["key"]] = recast_entry(sfx[r["key"]], new) if r.get("recast") and r["key"] in sfx else new
+        sfx[r["key"]] = recast_entry(sfx[r["key"]], new, bool(r.get("respelled"))) if r.get("recast") and r["key"] in sfx else new
         print(f"  wrote {dest.relative_to(repo)}  manifest key {r['key']}", flush=True)
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
     print(f"  updated {manifest_path.relative_to(repo)}", flush=True)
@@ -859,6 +882,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--out", type=Path, default=Path("/tmp/dialogue-voice-out"), help="Working directory for wav/ogg/reports")
     p.add_argument("--repo", type=Path, default=REPO, help="Repo root (defaults to the tree this tool lives in)")
     p.add_argument("--recast", default="", metavar="KEY[,KEY...]", help="Render these already-recorded keys again under their own keys (and only these); --apply replaces the take, keeping the line and its respelling")
+    p.add_argument("--say", action="append", default=[], metavar="KEY=TEXT", help="With --recast: the engine reads TEXT for KEY instead of its recorded respelling (the take is scored against TEXT; --apply records it as the key's spoken)")
     p.add_argument("--cap", type=int, default=150, help="Refuse to render more than this many clips (Phase 1 budget is 107)")
     return p.parse_args()
 
@@ -953,6 +977,13 @@ def selftest() -> int:
         ("a decimal heard with a zero missing is a drop", score_heard("Does it hurt. Being 0.00014.", "Does it hurt? Being 0.0014.") < 0.95),
         ("a decimal heard as digits or as words scores the same", score_heard("Does it hurt. Being 0.00014.", "Does it hurt? Being 0.00014.") == 1.0 == score_heard("Does it hurt. Being 0.00014.", "Does it hurt? Being zero point zero zero zero one four.")),
         ("only a number's own 'and' is dropped", _number_and("bread and butter, a hundred and one, a hundred and the rest") == "bread and butter, a hundred one, a hundred and the rest"),
+        ("--say gives a re-cast a new respelling",
+         recast_record({"job": "cleric", "text": "Being 0.00014.", "spoken": "Being 0.00014."}, "hero_line_cleric_0170", {"hero_line_cleric_0170": {"spoken": "Being 0.00014."}}, "Being zero point zero zero zero one four.")["spoken"] == "Being zero point zero zero zero one four."),
+        ("a respelled re-cast records its new spoken and keeps its line",
+         recast_entry({"line": "L", "spoken": "S", "seed": 42}, {"line": "X", "spoken": "NEW", "seed": 10}, True) == {"line": "L", "spoken": "NEW", "seed": 10}),
+        ("a number respelled in words and heard as digits is clean", score_heard("Being zero point zero zero zero one four.", "Being 0.00014.") == 1.0),
+        ("a respelled number heard with a zero missing is not", score_heard("Being zero point zero zero zero one four.", "Being 0.0014.") < 0.95),
+        ("--say parses KEY=TEXT, splitting on the first =", parse_say(["k=a = b"]) == {"k": "a = b"}),
         ("a re-cast keeps its own key and its recorded respelling",
          (lambda r: r["index"] == 167 and r["recast"] and r["spoken"] == "Squeak!" and r["existing_key"] == "hero_line_mage_0167")(
              recast_record({"job": "mage", "text": "SQUEAK!", "spoken": "SQUEAK!"}, "hero_line_mage_0167", {"hero_line_mage_0167": {"spoken": "Squeak!"}}))),
@@ -1039,7 +1070,7 @@ def main() -> int:
         if not path.exists():
             raise SystemExit(f"missing dialogue file: {raw}")
         files.append(path.resolve())
-    renderable, skipped = extract_jobs(files, repo, frozenset(k for k in args.recast.split(",") if k))
+    renderable, skipped = extract_jobs(files, repo, frozenset(k for k in args.recast.split(",") if k), parse_say(args.say))
     print(
         f"extract: {len(renderable)} chatterbox clips, {len(skipped)} fighter lines skipped, "
         f"from {len(files)} file(s)",
