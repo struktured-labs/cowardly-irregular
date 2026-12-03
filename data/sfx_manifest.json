@@ -35010,14 +35010,14 @@
       "file": "assets/audio/sfx/hero_line_cleric_0170.ogg",
       "speaker": "Faith",
       "line": "Does it hurt. Being 0.00014.",
-      "spoken": "Does it hurt. Being 0.00014.",
-      "source_sha": "8ee71fe2ab5d2b21",
+      "spoken": "Does it hurt. Being zero point zero zero zero one four.",
+      "source_sha": "e7d5da327533c1b0",
       "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
       "seed": 42,
-      "whisper_heard": "Does it hurt? Being 0.014.",
-      "gain_db": 1.2
+      "whisper_heard": "Does it hurt? Being 0.00014.",
+      "gain_db": 0.0
     },
     "hero_line_rogue_0212": {
       "description": "Edge voiced dialogue (world6_chat_the_remainder)",
