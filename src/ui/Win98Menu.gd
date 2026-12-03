@@ -2863,6 +2863,9 @@ func _input(event: InputEvent) -> void:
 	# ui_up/ui_down bind the left stick's Y axis and an axis carries no echo flag, so one push used
 	# to step five rows — in the menu a player touches on every turn of every battle.
 	var nav := MenuNav.step(event)
+	## The wheel is an Up/Down step, behind the same gates a d-pad press passes; the battle lists took clicks but ignored it.
+	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		nav = "ui_up" if event.button_index == MOUSE_BUTTON_WHEEL_UP else "ui_down"
 	if nav == "ui_up" or nav == "ui_down":
 		_nav_step(-1 if nav == "ui_up" else 1)
 		get_viewport().set_input_as_handled()

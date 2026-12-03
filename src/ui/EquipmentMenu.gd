@@ -784,7 +784,7 @@ func _handle_slot_input(event: InputEvent) -> void:
 	"""Handle input in slot selection mode"""
 	# MenuNav, not a raw read: ui_up/ui_down bind the left stick's Y axis as well as the d-pad, and
 	# an axis has no echo flag — so one stick push used to step the cursor five rows.
-	var nav := MenuNav.step(event)
+	var nav := MenuNav.step(event, true)
 	if nav == "ui_up" or nav == "ui_down":
 		_nav_step(nav)
 		get_viewport().set_input_as_handled()
@@ -888,7 +888,7 @@ func _handle_item_input(event: InputEvent) -> void:
 	"""Handle input in item selection mode"""
 	var items = _get_available_items_for_slot()
 
-	var nav := MenuNav.step(event)
+	var nav := MenuNav.step(event, true)
 	if nav == "ui_up" or nav == "ui_down":
 		_nav_step(nav)
 		get_viewport().set_input_as_handled()

@@ -1480,6 +1480,9 @@ func _input(event: InputEvent) -> void:
 	# MenuNav, not a raw read: the stick's Y axis carries no echo flag, so one push stepped five
 	# rows — and on left/right cycled the profile setting five times.
 	var nav := MenuNav.step(event)
+	## The wheel is an Up/Down step (clamped, after the capture and mapping modes have had the event); the rows scroll but ignored it.
+	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		nav = "ui_up" if event.button_index == MOUSE_BUTTON_WHEEL_UP else "ui_down"
 
 	if nav == "ui_up":
 		selected_index = max(0, selected_index - 1)

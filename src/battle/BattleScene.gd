@@ -1597,9 +1597,9 @@ func _create_battle_sprites() -> void:
 		# SIZING decision.
 		if _small_frame:
 			size_bump = ENEMY_SCALE_BUMP
-		# FACING decision — separate on purpose. Manifest "flip_h" wins; frame size is only the
-		# fallback convention (128px artist sheets are authored facing left, 256px facing right).
-		sprite.flip_h = HybridSpriteLoader.monster_faces_party(monster_id, _small_frame)
+		# FACING decision — separate on purpose. The manifest's "drawn_facing" (what the sheet's pixels show) decides, read
+		# for the SHEET WORN (a world costume such as slime_suburban is its own row); frame size is only the fallback.
+		sprite.flip_h = HybridSpriteLoader.monster_faces_party(HybridSpriteLoader.worn_sheet_id(sprite.sprite_frames, monster_id), _small_frame)
 		var slot: int = formation_slot(i, test_enemies.size())
 		var base_enemy_pos = enemy_positions[slot].global_position if slot < enemy_positions.size() else Vector2(200 + i * 100, 300)
 		base_enemy_pos.y += enemy_y_stagger
@@ -8602,7 +8602,14 @@ func _boss_bark_allowed() -> bool:
 
 ## A cadence boss's authored charge/break bark is voiced when a recording exists; the bubble follows on boss_taunt.
 func _on_boss_cadence_bark(boss: Combatant, line: String) -> void:
-	if boss == null or not is_instance_valid(boss) or not _boss_bark_allowed():
+	if boss == null or not is_instance_valid(boss):
+		return
+	_speak_boss_line(boss, line)
+
+
+## Speaks a boss line aloud when it has a recording and nothing else holds the voice; the bubble follows a taunt either way.
+func _speak_boss_line(boss: Combatant, line: String) -> void:
+	if not _boss_bark_allowed():
 		return
 	# A signature line is authored as Name: '...' and recorded as its words; the bubble strips the same wrapper.
 	SoundManager.play_voiced_line(boss.combatant_name, DialoguePrompts.spoken_line(line), self)
@@ -8626,6 +8633,8 @@ func _on_boss_taunt(boss: Combatant, line: String) -> void:
 		sprite = enemy_sprite_nodes[idx]
 	if sprite == null or not is_instance_valid(sprite):
 		return
+	# Before the bubble: a live bubble blocks the voice, and a charge bark already speaking this line keeps it.
+	_speak_boss_line(boss, line)
 	# Crimson border distinguishes boss taunts from party quips.
 	_spawn_quip_bubble(sprite, boss.combatant_name, DialoguePrompts.spoken_line(line), Color(0.95, 0.25, 0.25), 2.5)
 
@@ -9015,8 +9024,14 @@ func _hold_menu_left_of_party_panel() -> void:
 
 
 ## A name tag under an open menu reads through its translucent face as a stray word on a row (200% frame, cowir-main 26666).
+## A drawn speech bubble hides one the same way: a plate sits where the next speaker down puts its bubble (cowir-adhoc 200%).
 func _hide_name_plates_under_menus() -> void:
 	var menus: Array = _bubble_keep_out_rects()
+	for child in get_children():
+		if child is BattleSpeechBubble and not child.is_queued_for_deletion():
+			var drawn: Rect2 = (child as BattleSpeechBubble).drawn_rect()
+			if drawn.has_area():
+				menus.append(drawn)
 	for group in [enemy_sprite_nodes, party_sprite_nodes]:
 		for sprite in group:
 			if not is_instance_valid(sprite):
@@ -9480,7 +9495,7 @@ func _present_summoned_enemy(enemy: Combatant, monster_type: String, new_idx: in
 					ftex.get_height(), ENEMY_SMALL_FRAME_THRESHOLD)
 	if small_frame:
 		size_bump = ENEMY_SCALE_BUMP
-	sprite.flip_h = HybridSpriteLoader.monster_faces_party(monster_type, small_frame)
+	sprite.flip_h = HybridSpriteLoader.monster_faces_party(HybridSpriteLoader.worn_sheet_id(sprite.sprite_frames, monster_type), small_frame)
 	var summon_depth_scale: float = 1.0 - float(new_idx) * 0.05
 	var final_scale: float = summon_depth_scale * size_bump
 
