@@ -5052,7 +5052,11 @@ func _on_battle_ended(victory: bool) -> void:
 	else:
 		# Tick 239: penalty BBCode (defeat header).
 		log_message("\n[color=%s]=== DEFEAT ===[/color]" % AccessibilityPalette.penalty_bbcode())
-		log_message("[color=gray]%s to restart...[/color]" % _accept_token())
+		# Spotlight losses open a real Retry / Return-to-last-save screen. "press to restart" would tell them they have no exit.
+		var _gl_for_prompt: Node = get_node_or_null("/root/GameLoop")
+		var _in_spotlight_prompt: bool = _gl_for_prompt != null and "_spotlight_duel_active" in _gl_for_prompt and bool(_gl_for_prompt._spotlight_duel_active)
+		if not _in_spotlight_prompt:
+			log_message("[color=gray]%s to restart...[/color]" % _accept_token())
 		_play_boss_beat(false)
 		# Play defeat animation for all party members
 		for animator in party_animators:

@@ -274,6 +274,7 @@ var _game_over_retry_against: String = ""
 var _spotlight_duel_active: bool = false
 var _pending_spotlight_unlock: String = ""  # PC job id ("fighter", etc.); "" when no unlock target
 var _pending_spotlight_unlock_toast: String = ""  # deferred to _resume_exploration_after_cutscene — an immediate toast rendered under the aftermath dialogue
+var _spotlight_loss_exit: String = ""  # "continue" | "title" — taken after the cutscene tears down so a load is not fighting a still-live director
 var _spotlight_saved_autobattle: bool = false  # duelist's pre-duel autobattle toggle, restored after (duels force manual)
 var _stashed_boss_defeat: Dictionary = {}  # boss spec parked across a game-over retry (defeat clears the live spec)
 var _spotlight_saved_party: Array[Combatant] = []
@@ -4372,6 +4373,44 @@ static func restore_party_inventories(snapshot: Array) -> void:
 			m.inventory = (e.get("inventory") as Dictionary).duplicate(true)
 
 
+## After a spotlight loss: Retry the duel, or leave. Never auto-retries.
+## Returns "retry" | "continue" | "title". Continue is "Return to last save" on the screen.
+func offer_spotlight_loss_choice() -> String:
+	var game_over := GameOverScreen.new()
+	if _last_battle_enemies.size() > 0 and has_method("_encounter_label"):
+		game_over.retry_against = _encounter_label(_last_battle_enemies)
+	game_over.second_row_when_save = "Return to last save"
+	add_child(game_over)
+	var has_save: bool = SaveSystem != null and SaveSystem.has_method("has_save") and SaveSystem.has_save()
+	var choice_made: Array[bool] = [false]
+	var choice: Array[String] = [""]
+	game_over.retry_selected.connect(func():
+		choice_made[0] = true
+		choice[0] = "retry"
+	)
+	game_over.continue_selected.connect(func():
+		choice_made[0] = true
+		choice[0] = "continue"
+	)
+	game_over.title_selected.connect(func():
+		choice_made[0] = true
+		choice[0] = "title"
+	)
+	await game_over.show_game_over(has_save)
+	## Same unbounded wait as _show_game_over_screen: this is a human choice. A deadline would pick for them.
+	while not choice_made[0]:
+		await get_tree().process_frame
+	game_over.queue_free()
+	print("[SPOTLIGHT] loss choice → %s (save=%s)" % [choice[0], has_save])
+	return choice[0]
+
+
+## Stash the leave so _end_cutscene can finish first. The load runs from _resume_exploration_after_cutscene.
+func take_spotlight_loss_exit(choice: String) -> void:
+	if choice == "continue" or choice == "title":
+		_spotlight_loss_exit = choice
+
+
 ## Live tile and cave floor for the victory rebuild. No-op when the map is already gone, so a retry keeps the first attempt's tile.
 func _capture_duel_return_position() -> bool:
 	if _exploration_scene == null or not is_instance_valid(_exploration_scene):
@@ -5045,28 +5084,32 @@ func _show_game_over_screen() -> void:
 			_spawn_point = "default"
 			await _start_exploration()
 	else:
-		# Continue: Load most recent save and rehydrate the live party from it.
-		var loaded = false
-		var slot: int = -1
-		if SaveSystem and SaveSystem.has_method("load_game"):
-			slot = SaveSystem.get_most_recent_slot() if SaveSystem.has_method("get_most_recent_slot") else -1
-			if slot >= 0:
-				loaded = SaveSystem.load_game(slot)
-		if not (loaded and _restore_party_from_save_data()):
-			## ⛔ THE SILENT FALLBACK _title_load_slot ALREADY CALLS A UX TRAP, IN WORDS: "the
-			## player clicks Continue expecting to resume, gets a brand-new party with no
-			## explanation, and assumes their progress is gone." That repair reached the TITLE
-			## screen's Continue and not this one — and this one is worse. The game-over screen
-			## only OFFERS Continue when has_save() is true, so the player picked it knowing a
-			## save exists, having just been wiped, and landed in a fresh game with no sentence
-			## anywhere saying the save is still on disk.
-			var why: String = "no save to continue from" if slot < 0 \
-				else _load_failure_reason(slot) if not loaded \
-				else ("the save loaded but its party data was empty (slot %d)" % slot)
-			print("[GAME] Game over Continue: %s — creating default party" % why)
-			Toast.show_warning(self, "Continue: %s. Starting fresh." % why)
-			_create_party()
-		await _start_exploration()
+		await _continue_from_most_recent_save()
+
+
+## Continue from game over (and from a spotlight "Return to last save"): load the most recent slot and rebuild exploration.
+func _continue_from_most_recent_save() -> void:
+	var loaded = false
+	var slot: int = -1
+	if SaveSystem and SaveSystem.has_method("load_game"):
+		slot = SaveSystem.get_most_recent_slot() if SaveSystem.has_method("get_most_recent_slot") else -1
+		if slot >= 0:
+			loaded = SaveSystem.load_game(slot)
+	if not (loaded and _restore_party_from_save_data()):
+		## ⛔ THE SILENT FALLBACK _title_load_slot ALREADY CALLS A UX TRAP, IN WORDS: "the
+		## player clicks Continue expecting to resume, gets a brand-new party with no
+		## explanation, and assumes their progress is gone." That repair reached the TITLE
+		## screen's Continue and not this one — and this one is worse. The game-over screen
+		## only OFFERS Continue when has_save() is true, so the player picked it knowing a
+		## save exists, having just been wiped, and landed in a fresh game with no sentence
+		## anywhere saying the save is still on disk.
+		var why: String = "no save to continue from" if slot < 0 \
+			else _load_failure_reason(slot) if not loaded \
+			else ("the save loaded but its party data was empty (slot %d)" % slot)
+		print("[GAME] Game over Continue: %s — creating default party" % why)
+		Toast.show_warning(self, "Continue: %s. Starting fresh." % why)
+		_create_party()
+	await _start_exploration()
 
 
 ## #406: Game Over's no-save exit. Tears the lost battle down, then takes the same road as
@@ -5370,7 +5413,22 @@ func _refresh_companion_follower() -> void:
 		CompanionFollower.attach_if_joined(_exploration_scene)
 
 
+func _take_pending_spotlight_loss_exit() -> bool:
+	var choice: String = _spotlight_loss_exit
+	_spotlight_loss_exit = ""
+	if choice == "continue":
+		await _continue_from_most_recent_save()
+		return true
+	if choice == "title":
+		await _game_over_to_title()
+		return true
+	return false
+
+
 func _resume_exploration_after_cutscene() -> void:
+	# A spotlight "Return to last save" / Title waits until the director has finished tearing down.
+	if await _take_pending_spotlight_loss_exit():
+		return
 	_cutscene_cooldown = false  # consume — the old rebuild path consumed it at _start_exploration's top
 	# Deferred spotlight-unlock toast: per-job dedupe key so bard/mage/etc each get their moment (the shared key only ever fired once per save)
 	if _pending_spotlight_unlock_toast != "":

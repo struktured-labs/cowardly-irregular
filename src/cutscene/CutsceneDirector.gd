@@ -2923,14 +2923,41 @@ func _step_battle(step: Dictionary) -> void:
 			return
 		match on_defeat:
 			"retry":
+				# struktured 2026-12-02: "instead of forcing player to keep doing the fight".
+				# A loss used to sting and loop straight back in; there was no way out, which is the soft lock.
+				# Offer Retry or Return to last save (Title if no save) and only relaunch on an explicit Retry.
+				var choice: String = ""
+				if game_loop.has_method("offer_spotlight_loss_choice"):
+					choice = str(await game_loop.offer_spotlight_loss_choice())
+				if choice != "retry":
+					# Missing method or any non-retry answer must leave the duel — never default to another attempt.
+					var why: String = "spotlight loss with no exit choice"
+					if choice == "continue":
+						why = "player returned to last save from the spotlight"
+					elif choice == "title":
+						why = "player left the spotlight for the title"
+					abort_current(why)
+					if game_loop.has_method("take_spotlight_loss_exit"):
+						game_loop.take_spotlight_loss_exit(choice)
+					return
 				# Silent 0.9s read as a glitch (struktured playtest 2026-07-12); sting: SFX + shake + red flash → black on the director's effects rect.
 				await _play_spotlight_retry_sting()
 				continue
 			"fail_forward", "skip":
 				return
 			_:
-				push_warning("CutsceneDirector: unknown on_defeat '%s' — defaulting to retry" % on_defeat)
-				continue
+				# A typo here used to retry forever. Same rule as "retry": the player has to choose to go again, or they leave.
+				push_warning("CutsceneDirector: unknown on_defeat '%s' — offering the same exit as retry, not looping" % on_defeat)
+				var typo_choice: String = ""
+				if game_loop.has_method("offer_spotlight_loss_choice"):
+					typo_choice = str(await game_loop.offer_spotlight_loss_choice())
+				if typo_choice == "retry":
+					await _play_spotlight_retry_sting()
+					continue
+				abort_current("unknown on_defeat '%s'" % on_defeat)
+				if game_loop.has_method("take_spotlight_loss_exit"):
+					game_loop.take_spotlight_loss_exit(typo_choice)
+				return
 
 
 ## A refused retry never spawned, so nothing consumed its note; it must not silence a later fight's intro.

@@ -73,6 +73,9 @@ func test_retry_loop_has_a_beat() -> void:
 	var src: String = FileAccess.get_file_as_string("res://src/cutscene/CutsceneDirector.gd")
 	var idx: int = src.find("\"retry\":")
 	assert_gt(idx, -1)
-	var window: String = src.substr(idx, 400)
+	var fail_i: int = src.find("fail_forward", idx)
+	var window: String = src.substr(idx, (fail_i - idx) if fail_i > idx else 2000)
+	assert_true(window.contains("offer_spotlight_loss_choice"),
+		"retry must offer a way out (Return to last save) rather than looping straight back in")
 	assert_true(window.contains("_play_spotlight_retry_sting()"),
-		"retry must breathe before relaunching the duel — the sting owns the pacing now")
+		"once the player chooses retry, the sting still owns the pacing before relaunching")
