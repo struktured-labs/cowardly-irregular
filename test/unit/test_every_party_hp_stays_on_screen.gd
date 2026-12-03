@@ -25,6 +25,7 @@ func after_each() -> void:
 	GameState.text_size_scale = _saved_scale
 	TextServerManager.get_primary_interface().font_set_global_oversampling(_saved_oversampling)
 	_guard.restore()
+	_names = ["Hero", "Mira", "Zack", "Vex", "Lyra"]
 
 
 func _presets() -> Array:
@@ -33,9 +34,12 @@ func _presets() -> Array:
 	return p
 
 
+var _names: Array = ["Hero", "Mira", "Zack", "Vex", "Lyra"]
+
+
 func _party(n: int) -> Array[Combatant]:
 	var out: Array[Combatant] = []
-	for nm in ["Hero", "Mira", "Zack", "Vex", "Lyra"].slice(0, n):
+	for nm in _names.slice(0, n):
 		var c := Combatant.new()
 		c.initialize({"name": nm, "max_hp": 1948, "max_mp": 132, "attack": 25, "defense": 15, "magic": 12, "speed": 12})
 		autofree(c)
@@ -215,3 +219,27 @@ func test_an_inlined_ap_is_whole_and_the_face_did_not_shrink() -> void:
 			b[0].queue_free()
 			await get_tree().process_frame
 	assert_gt(inlined, 0, "CONTROL: some Text Size inlined AP, so the arm judged something")
+
+
+## The 26507 floor with names that reach it: a trimmed name keeps PARTY_NAME_MIN_CHARS letters plus its "…" ("Fight…" was the bug).
+func test_a_trimmed_name_keeps_six_letters_and_its_ellipsis() -> void:
+	_names = ["Fighter", "Clerical", "Magician", "Rogueish", "Bardolph"]
+	var trimmed := 0
+	for s in _presets():
+		var b: Array = await _battle(float(s), 5)
+		var uim = b[0].get("_ui_manager")
+		if uim.party_compact_tier >= 2:
+			for box in uim.get("_party_status_boxes"):
+				var nm := box.get_node("Header/Name") as Label
+				var font: Font = nm.get_theme_font("font")
+				var px: int = nm.get_theme_font_size("font_size")
+				var whole: float = font.get_string_size(nm.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+				if nm.size.x + 0.5 >= whole:
+					continue
+				trimmed += 1
+				var keep: String = nm.text.left(UIM.PARTY_NAME_MIN_CHARS) + "…"
+				var need: float = font.get_string_size(keep, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+				assert_gte(nm.size.x, need - 0.5, "@%s: trimmed '%s' must still show '%s' (%d px of %d)" % [s, nm.text, keep, int(nm.size.x), int(need)])
+		b[0].queue_free()
+		await get_tree().process_frame
+	assert_gt(trimmed, 0, "CONTROL: some Text Size trimmed a long name, so the floor was judged")
