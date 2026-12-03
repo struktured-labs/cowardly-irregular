@@ -28,6 +28,7 @@ check_templates() {
   grep -q 'authored: @AUTHORED@' "$HERE/gate.sh.tmpl" || { echo "make.sh: gate.sh.tmpl has no @AUTHORED@ placeholder" >&2; bad=1; }
   # A gate run without a chain pre-gate must SAY so: .702 was tagged over a broken tools/ corpus
   # because rungate was invoked directly, skipping chain's import/smoke/selftests/sweep.
+  grep -q 'rungate waiting' "$HERE/rungate.sh.tmpl" || { echo "make.sh: rungate.sh.tmpl no longer says what its box wait is waiting for (.866 waited 35 min silently)" >&2; bad=1; }
   grep -q 'PRE-GATE:' "$HERE/rungate.sh.tmpl" || { echo "make.sh: rungate.sh.tmpl no longer reports whether a chain pre-gate covered this tree" >&2; bad=1; }
   grep -q 'run_publish_selftests' "$HERE/chain.sh.tmpl" || { echo "make.sh: chain.sh.tmpl no longer runs the publish selftest corpus" >&2; bad=1; }
   # The runner is NOT in the derived corpus -- publish_all's closure never names it -- so the chain
