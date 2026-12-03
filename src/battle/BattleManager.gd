@@ -11533,9 +11533,9 @@ func _run_party_line_async(combatant: Combatant, event_kind: String, event_data:
 	var prompt: String = DialoguePromptsScript.build_party_line(persona, sig, ctx.to_dict())
 	var raw: Variant = await llm.complete_json(
 		prompt,
-		DialoguePromptsScript.SCHEMA_PARTY_LINE,
+		DialoguePromptsScript.PARTY_LINE_GUARD,
 		DialoguePromptsScript.FALLBACK_PARTY_LINE,
-		{"cancel_token": _llm_token_for(event_kind, asked_live)},
+		{"cancel_token": _llm_token_for(event_kind, asked_live), "wire_schema": DialoguePromptsScript.party_line_wire_schema()},
 	)
 	if not is_instance_valid(combatant):
 		return

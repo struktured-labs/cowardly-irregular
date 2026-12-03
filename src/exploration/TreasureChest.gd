@@ -551,6 +551,7 @@ func _open_chest(player: Node2D) -> void:
 	_set_loot_icon(contents_id if contents_type == "item" or contents_type == "equipment" else "")
 
 	chest_opened.emit({"type": contents_type, "id": contents_id, "amount": contents_amount})
+	PartyPop.notify("chest_open", {"chest": chest_id, "map": MapSystem.current_map_id if MapSystem else ""})  # in-place party pop rows (data/party_pops.json)
 	# Content-aware "loot received" cue. Pre-fix this also played
 	# "chest_open" — the same sound the opening at line 331 already fired,
 	# so every chest played chest_open TWICE. Gold gets the canonical

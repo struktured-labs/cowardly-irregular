@@ -10,6 +10,7 @@
 > - **Name:** Prince Snary. Everyone else, all narration, UI and speaker tags say **Snary**; his own lines always say **Prince Snary**. Stable id `prince_snary`. The name keeps a sound-alike echo of the genre's fairy guide; no line names another game.
 > - **No Grut in new work.** His W4 record label is **`goblin (2)`** (cowir-story's proposal, 29591, pending his yes): the second copy of a stock monster. He is still built from the version 0.3 goblin code, but no line names Grut.
 > - **The party knows, out loud, from the first scene, and doesn't care.** "You're going to betray us." / "Prince Snary would never." / "World 4, probably. Bring snacks." The joke is total indifference, not hiding. This replaces the slow suspicion ladder in section 7: the W1-W4 jabs below are now said to his face, and W3's blueprint and W4's monitors confirm what everyone already said. The W4 flip and W5 rejoin are unchanged; what changes is that the party's rules for him are written knowing they'll face them.
+> - **W5 rejoin (ruled, main 29710):** it keeps Snary walking Grut's patrol beside Grut, as written in section 10. Grut's own W5 canon is not "new Grut text".
 > - Drafts: `lane/companion-story-intro` (join scene, two party chats, line pools).
 
 ---
