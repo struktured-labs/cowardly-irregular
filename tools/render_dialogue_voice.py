@@ -891,6 +891,11 @@ def parse_args() -> argparse.Namespace:
 AUDIT_BELOW = 0.85
 
 
+# A heard contraction and the full word it stands for ("I have" heard "I've") are one word, not a swap.
+CONTRACTION_OF = {"m": {"am"}, "ve": {"have"}, "ll": {"will", "shall"}, "re": {"are"}, "d": {"would", "had", "did"},
+                  "s": {"is", "has", "us"}, "t": {"not"}, "gonna": {"going"}, "wanna": {"want"}, "gotta": {"got"}}
+
+
 def look_alikes(expected: str, heard: str) -> list:
     """(script word, heard word, similarity) pairs the drop check accepted as the same word, below AUDIT_BELOW.
 
@@ -904,7 +909,8 @@ def look_alikes(expected: str, heard: str) -> list:
     dropped_words(Counter(aw), Counter(hw), number_glue(aw), fused_pairs(aw), credited)
     # A compound heard as two words ("birdsong" as "bird song") is Whisper's spacing, not a swap.
     split = {(x + y).rstrip("s") for x, y in zip(hw, hw[1:])}
-    return [c for c in credited if c[2] < AUDIT_BELOW and c[0].rstrip("s") not in split]
+    return [c for c in credited if c[2] < AUDIT_BELOW and c[0].rstrip("s") not in split
+            and c[0] not in CONTRACTION_OF.get(c[1], ())]
 
 
 def sound_of_pair(a: str, b: str, pron: dict) -> str:
@@ -990,6 +996,10 @@ def selftest() -> int:
          look_alikes("The birdsong loops. The Scriptweavers guild.", "The bird song loops. The script weavers guild.") == []),
         ("a compound heard as two DIFFERENT words still is",
          [c[0] for c in look_alikes("The Masterites are here.", "The master rights are here.")] == ["masterites"]),
+        ("a contraction of the script word is not a look-alike",
+         look_alikes("I have been here. I am going to stay.", "I've been here. I'm gonna stay.") == []),
+        ("a contraction of a DIFFERENT word still is",
+         [c[0] for c in look_alikes("That little save file.", "That'll save file.")] == ["little"]),
         ("--say parses KEY=TEXT, splitting on the first =", parse_say(["k=a = b"]) == {"k": "a = b"}),
         ("a re-cast keeps its own key and its recorded respelling",
          (lambda r: r["index"] == 167 and r["recast"] and r["spoken"] == "Squeak!" and r["existing_key"] == "hero_line_mage_0167")(
