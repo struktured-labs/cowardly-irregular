@@ -27829,13 +27829,13 @@
       "speaker": "Cleric",
       "line": "I kept it because I liked the embroidered bear.",
       "spoken": "I kept it because I liked the embroidered bear.",
-      "source_sha": "6903e0099589a331",
+      "source_sha": "9594328060f77401",
       "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "I kept it because I likes the embroidered bear.",
-      "gain_db": 2.2
+      "seed": 10,
+      "whisper_heard": "I kept it because I liked the embroidered bear.",
+      "gain_db": 3.1
     },
     "hero_line_mage_0099": {
       "description": "Mage voiced dialogue (world2_chapter8_memos)",
@@ -29803,13 +29803,13 @@
       "speaker": "Busker",
       "line": "Tell that to the clock tower.",
       "spoken": "Tell that to the clock tower.",
-      "source_sha": "c8f0336984641159",
+      "source_sha": "fe8bac3abb8468be",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "Till that, to the clock tower.",
-      "gain_db": 3.7
+      "seed": 10,
+      "whisper_heard": "Tell that to the clock tower.",
+      "gain_db": 1.8
     },
     "hero_line_bard_0113": {
       "description": "Busker voiced dialogue (world3_chat_clockwork_bard)",
@@ -31049,13 +31049,13 @@
       "speaker": "Rogue",
       "line": "Lockpicks became access cards. Same principle. Different interface.",
       "spoken": "Lockpicks became access cards. Same principle. Different interface.",
-      "source_sha": "6949ef3b2aff3941",
+      "source_sha": "681c54f28602f748",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
-      "seed": 42,
-      "whisper_heard": "Lobpicks became access cards, same principle, different interface.",
-      "gain_db": 2.5
+      "seed": 10,
+      "whisper_heard": "Lockpicks became access cards, same principle, different interface.",
+      "gain_db": 1.4
     },
     "hero_line_bard_0133": {
       "description": "Bard voiced dialogue (world3_transition)",
@@ -31665,13 +31665,13 @@
       "speaker": "Bard",
       "line": "The Director doesn't need one. Rivet Row doesn't need a villain. It needs a process that enforces itself, and calls that enforcement progress, and runs the progress numbers on a screen in every corridor so that anyone who might have objected can see, at all times, how much is being achieved.",
       "spoken": "The Director doesn't need one. Rivet Row doesn't need a villain. It needs a process that enforces itself, and calls that enforcement progress, and runs the progress numbers on a screen in every corridor so that anyone who might have objected can see, at all times, how much is being achieved.",
-      "source_sha": "4bf5396962433e43",
+      "source_sha": "e667192979b0bb4a",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "The director doesn't need one. River Row doesn't need a villain. It needs a process that enforces itself and calls that enforcement progress and runs the progress numbers on a screen in every corridor so that anyone who might have objected can see, at all times, how much is being achieved.",
-      "gain_db": 1.0
+      "seed": 7,
+      "whisper_heard": "The director doesn't need one. Rivet Row doesn't need a villain. It needs a process that enforces itself and calls that enforcement progress and runs the progress numbers on a screen in every corridor so that anyone who might have objected can see, at all times, how much is being achieved.",
+      "gain_db": 1.3
     },
     "hero_line_rogue_0151": {
       "description": "Rogue voiced dialogue (world4_chapter3)",
@@ -35249,13 +35249,13 @@
       "speaker": "Bard",
       "line": "So this is the venue. Five of us, one light, no acoustics. Fine. I've played worse.",
       "spoken": "So this is the venue. Five of us, one light, no acoustics. Fine. I've played worse.",
-      "source_sha": "48ce8ce02d8847af",
+      "source_sha": "71493be01441ff68",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "So this is the venue. Five of us, one light, no acoustics. Fine. I play worse.",
-      "gain_db": 0.9
+      "seed": 10,
+      "whisper_heard": "So this is the venue. Five of us. One light, no acoustics. Fine. I've played worse.",
+      "gain_db": 1.5
     },
     "hero_line_mage_0277": {
       "description": "Mage voiced dialogue (world6_vertex_npcs)",
