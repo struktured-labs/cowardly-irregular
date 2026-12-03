@@ -901,16 +901,6 @@ func _input(event: InputEvent) -> void:
 	if not visible:
 		return
 
-	## The wheel steps the slot or job list one row through its own step owner, as Up/Down do; the rows took clicks but ignored it.
-	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
-		var notch: int = -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1
-		if mode == Mode.SLOT_SELECT:
-			_nav_step_slot(notch)
-		else:
-			_nav_step_job(notch, _get_available_jobs())
-		get_viewport().set_input_as_handled()
-		return
-
 	if mode == Mode.SLOT_SELECT:
 		_handle_slot_input(event)
 	else:

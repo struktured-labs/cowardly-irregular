@@ -768,12 +768,6 @@ func _input(event: InputEvent) -> void:
 	if not visible:
 		return
 
-	## The wheel steps the slot or item list one row through _nav_step, as Up/Down do; the rows took clicks but ignored it.
-	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
-		_nav_step("ui_up" if event.button_index == MOUSE_BUTTON_WHEEL_UP else "ui_down")
-		get_viewport().set_input_as_handled()
-		return
-
 	if mode == Mode.SLOT_SELECT:
 		_handle_slot_input(event)
 	else:
