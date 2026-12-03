@@ -34017,13 +34017,13 @@
       "speaker": "Mage",
       "line": "We're the seven hundred and forty-third.",
       "spoken": "We're the seven hundred and forty-third.",
-      "source_sha": "2d858751a47b5cc0",
+      "source_sha": "97bfb75dacad3c91",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "where the seven hundred and forty third",
-      "gain_db": 0.6
+      "seed": 10,
+      "whisper_heard": "We're the 743rd.",
+      "gain_db": 0.2
     },
     "hero_line_rogue_0195": {
       "description": "Rogue voiced dialogue (world5_tempo_defeat)",
