@@ -267,8 +267,28 @@ def int_words(n: int) -> str:
     return str(n)
 
 
+_ORDINAL_WORDS = {"one": "first", "two": "second", "three": "third", "five": "fifth", "eight": "eighth", "nine": "ninth", "twelve": "twelfth"}
+
+
+def ordinal_words(n: int) -> str:
+    """An ordinal as Whisper's spelled form would read it ("seven hundred forty third")."""
+    *head, last = int_words(n).split()
+    last = _ORDINAL_WORDS.get(last) or (last[:-1] + "ieth" if last.endswith("y") else last + "th")
+    return " ".join(head + [last])
+
+
+def _ordinal_suffix(n: int) -> str:
+    return "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+
+
+def _spell_ordinal(m: "re.Match") -> str:
+    n = int(m.group(1).replace(",", ""))
+    return ordinal_words(n) if m.group(2).lower() == _ordinal_suffix(n) else m.group(0)
+
+
 def spell_numbers(text: str) -> str:
-    """Standalone whole numbers ("47", "11,697") spelled out; decimals, ordinals and codes ("0.3", "1st", "22-B") left as written."""
+    """Standalone whole numbers ("47", "11,697") and ordinals ("743rd") spelled out; decimals and codes ("0.3", "22-B", "3x") left as written."""
+    text = re.sub(r"(?<![\w.-])(\d{1,3}(?:,\d{3})+|\d+)(st|nd|rd|th)(?![\w-])", _spell_ordinal, text, flags=re.I)
     return re.sub(r"(?<![\w.-])(\d{1,3}(?:,\d{3})+|\d+)(?![\w-]|\.\d)", lambda m: int_words(int(m.group(1).replace(",", ""))), text)
 
 
@@ -284,10 +304,18 @@ def seed_search_done(score: float, ok_len: bool, ok_loud: bool, extra_tried) -> 
     return extra_tried is not None and extra_tried >= EXTRA_SEEDS_AFTER_PASS
 
 
+_NUMBER_AND = re.compile(r"\b(hundred|thousand|million|billion) and (?=(?:" + "|".join(_ONES[1:] + _TENS[2:]) + r")\b)", re.I)
+
+
+def _number_and(text: str) -> str:
+    """ "seven hundred and forty-third" -> "seven hundred forty-third": the "and" is spoken style, not a word Whisper's digits carry."""
+    return _NUMBER_AND.sub(r"\1 ", text)
+
+
 def score_heard(expected: str, heard: str) -> float:
     # A number heard as digits is not a different word: also score with both sides spelled, and keep the better.
     return max(_score_as_written(expected, heard, expected, heard),
-               _score_as_written(spell_numbers(expected), spell_numbers(heard), expected, heard))
+               _score_as_written(_number_and(spell_numbers(expected)), _number_and(spell_numbers(heard)), expected, heard))
 
 
 def _score_as_written(expected: str, heard: str, orig_expected: str, orig_heard: str) -> float:
@@ -791,6 +819,11 @@ def selftest() -> int:
         ("a fused possessive is not a drop", _drops("Square's that way.", "Squares that way.") == []),
         ("a misheard word is not a drop", _drops("Court magic.", "Caught magic!") == []),
         ("an unrelated extra word does not excuse a drop", _drops("The same hand as the chart.", "Same hand as the chart. Ha!") == ["the"]),
+        ("an ordinal heard as digits scores as the words it is", score_heard("We're the seven hundred and forty-third.", "We're the 743rd.") == 1.0),
+        ("the right ordinal outscores a misheard word beside it", score_heard("We're the seven hundred and forty-third.", "We're the 743rd.") > score_heard("We're the seven hundred and forty-third.", "where the seven hundred and forty third")),
+        ("ordinals spell by their own rule", spell_numbers("1st 2nd 3rd 12th 21st 90th 111th") == "first second third twelfth twenty first ninetieth one hundred eleventh"),
+        ("a suffix that does not fit its number stays as written", spell_numbers("1th 2st 3x 22-B 0.3") == "1th 2st 3x 22-B 0.3"),
+        ("only a number's own 'and' is dropped", _number_and("bread and butter, a hundred and one, a hundred and the rest") == "bread and butter, a hundred one, a hundred and the rest"),
         ("a perfect in-range take ends the search", seed_search_done(1.0, True, True, None)),
         ("a perfect take out of range does not end it", not seed_search_done(1.0, False, True, None) and not seed_search_done(1.0, True, False, None)),
         ("the first passing take does not end the search", not seed_search_done(0.985, True, True, 0)),
@@ -799,7 +832,7 @@ def selftest() -> int:
         ("a number heard as digits scores as the words it is", score_heard("Forty-seven complaints. Seven flagged red.", "47 complaints. 7 flagged red.") == 1.0),
         ("a numeral written on both sides still matches", score_heard("You called yourself Unit 7.", "You called yourself Unit 7.") == 1.0),
         ("a decimal is left as written", spell_numbers("Version 0.3") == "Version 0.3"),
-        ("an ordinal, a fused digit or a hyphenated code is left as written", spell_numbers("1st World1 22-B 13-101") == "1st World1 22-B 13-101"),
+        ("a fused digit or a hyphenated code is left as written", spell_numbers("World1 22-B 13-101 1st-class") == "World1 22-B 13-101 1st-class"),
         ("spelling numbers does not hide a dropped word", score_heard("Forty-seven complaints today.", "47 complaints.") < 0.95),
         ("a digit heard as a word is not a drop", _drops("Since day 1.", "Since day one.") == []),
         ("the 'and' of a spelled number heard as digits is not a drop", _drops("My HP is eleven thousand, six hundred and ninety-seven because someone typed it.", "My HP is 11,697 because someone typed it.") == []),
