@@ -68,15 +68,35 @@ func test_a_scene_that_lifts_its_own_black_is_unchanged() -> void:
 	assert_eq(_rect_at_emit, [false, 0.0], "CONTROL: a scene that faded back finishes clear, as before")
 
 
+func _until_step(step_type: String, budget: int = 240) -> float:
+	var lowest := 1.0
+	var frames := 0
+	while _d._step_now != step_type and frames < budget:
+		lowest = minf(lowest, _d._effects_rect.color.a if _d._effects_rect.visible else 0.0)
+		await get_tree().process_frame
+		frames += 1
+	assert_eq(_d._step_now, step_type, "CONTROL: the chained scene reached its first step")
+	return lowest
+
+
+func _let_the_chain_finish() -> void:
+	var frames := 0
+	while _d._active and frames < 600:
+		await get_tree().process_frame
+		frames += 1
+
+
 func test_a_chained_scene_without_a_fade_plays_over_the_map() -> void:
-	_chain = _scene([{"type": "wait", "duration": 0.2}])
+	_chain = _scene([{"type": "stop_music"}, {"type": "wait", "duration": 0.2}])
 	await _play(_scene([{"type": "fade_to_black", "duration": 0.05}]))
-	assert_true(_d._active, "CONTROL: the chained scene is running")
-	assert_false(_d._effects_rect.visible, "a chained scene that opens without a fade is not left under the old scene's black")
+	await _until_step("wait")
+	assert_false(_d._effects_rect.visible, "a chained scene whose first visible step is not a fade plays over the map, not under the old black")
+	await _let_the_chain_finish()
 
 
 func test_a_chained_scene_that_opens_from_black_keeps_it() -> void:
-	_chain = _scene([{"type": "fade_from_black", "duration": 0.3}, {"type": "wait", "duration": 0.1}])
+	_chain = _scene([{"type": "stop_music"}, {"type": "fade_from_black", "duration": 0.3}, {"type": "wait", "duration": 0.1}])
 	await _play(_scene([{"type": "fade_to_black", "duration": 0.05}]))
-	assert_true(_d._active, "CONTROL: the chained scene is running")
-	assert_true(_d._effects_rect.visible and _d._effects_rect.color.a > 0.5, "the chained scene's own fade_from_black owns the black: no flash of the map between them (alpha %.2f)" % _d._effects_rect.color.a)
+	var lowest := await _until_step("fade_from_black")
+	assert_gt(lowest, 0.99, "the black stays up every frame until the chained scene's own fade takes it: no flash of the map between them")
+	await _let_the_chain_finish()
