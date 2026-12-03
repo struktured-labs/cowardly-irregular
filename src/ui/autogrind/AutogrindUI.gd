@@ -221,6 +221,7 @@ var _undo_snapshot: Dictionary = {}
 var _footer_label: Label = null
 var _footer_bottom: float = 0.0
 var _grid_scroll: float = 0.0
+var _cell_width: float = 0.0
 var _scrolling: bool = false
 var _status_panel: Control
 ## The party rows the status panel holds, so a rebuild removes exactly these and nothing it happens to share a y band with.
@@ -958,6 +959,8 @@ func _refresh_grid() -> void:
 		child.name = "Freed%d" % child.get_instance_id()
 		child.queue_free()
 
+	_cell_width = 0.0
+	_cell_width = _measure_cell_w()
 	var row_h := _grid_row_height()
 	var y_offset: float = -_grid_scroll
 	for row_idx in range(rules.size()):
@@ -1173,7 +1176,7 @@ func _grid_row_height() -> float:
 	var h := floor_h
 	for rule in rules:
 		for c in rule.get("conditions", []):
-			h = max(h, _wrapped_cell_text_height(f, _format_condition(c), float(CELL_WIDTH - 8)))
+			h = max(h, _wrapped_cell_text_height(f, _format_condition(c), _cell_w() - 8.0))
 		for a in rule.get("actions", []):
 			# An action with an icon gets a narrower text box, so it wraps into MORE lines -- measure
 			# each action at the width IT will be given, not at one nominal inner width.
@@ -1199,10 +1202,42 @@ func _label_face() -> Font:
 	return f
 
 
+## A rule cell is as wide as its longest word needs, never under 120: at 200% "GRINDING" split mid-word in a fixed 120.
+func _cell_w() -> float:
+	return _cell_width if _cell_width > 0.0 else _measure_cell_w()
+
+
+## Measured once per grid build (`_refresh_grid`), since every cell, label and click area asks for it.
+func _measure_cell_w() -> float:
+	var w := float(CELL_WIDTH)
+	var f: Font = _label_face()
+	if f == null:
+		return w
+	var px: int = TextScale.scaled(14)
+	for rule in rules:
+		for c in rule.get("conditions", []):
+			w = maxf(w, _longest_word_w(f, px, _format_condition(c)) + 8.0)
+		for a in rule.get("actions", []):
+			w = maxf(w, _longest_word_w(f, px, _format_action(a)) + float(CELL_WIDTH) - _action_text_width_at(a, float(CELL_WIDTH)))
+	return ceilf(w)
+
+
+## One face for the whole pass: `_text_width_in_tree` parents a probe Label per call, which per word made a rebuild slow enough to miss a frame.
+func _longest_word_w(f: Font, px: int, text: String) -> float:
+	var w := 0.0
+	for word in text.replace("\n", " ").split(" ", false):
+		w = maxf(w, f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+	return w
+
+
 ## The inner width an action cell's label is given: insetting past the icon costs 20px of it.
 func _action_text_width(action: Dictionary) -> float:
+	return _action_text_width_at(action, _cell_w())
+
+
+func _action_text_width_at(action: Dictionary, cell_w: float) -> float:
 	var has_icon: bool = action.get("type", "") == "member_ability" and str(action.get("ability", "")) != ""
-	return float(CELL_WIDTH) - (24.0 if has_icon else 4.0) - 4.0
+	return cell_w - (24.0 if has_icon else 4.0) - 4.0
 
 
 ## Measured off the FONT at the width the cell will give it, never off a node's rect: a Label's
@@ -1232,7 +1267,7 @@ func _draw_rule_row(row_idx: int, rule: Dictionary, y_offset: float, row_h: floa
 		if not is_enabled:
 			cell.modulate.a = 0.4
 		_grid_container.add_child(cell)
-		x_offset += CELL_WIDTH
+		x_offset += _cell_w()
 
 		# AND connector
 		if i < conditions.size() - 1:
@@ -1277,7 +1312,7 @@ func _draw_rule_row(row_idx: int, rule: Dictionary, y_offset: float, row_h: floa
 		if not is_enabled:
 			cell.modulate.a = 0.4
 		_grid_container.add_child(cell)
-		x_offset += CELL_WIDTH + CELL_PADDING
+		x_offset += _cell_w() + CELL_PADDING
 
 	# Empty action hint
 	if actions.size() < MAX_ACTIONS:
@@ -1299,17 +1334,17 @@ func _create_condition_cell(row_idx: int, cond_idx: int, condition: Dictionary, 
 	if h < 0.0:
 		h = _grid_row_height()
 	var cell = Control.new()
-	cell.custom_minimum_size = Vector2(CELL_WIDTH, h)
+	cell.custom_minimum_size = Vector2(_cell_w(), h)
 	cell.set_meta("cell_type", "condition")
 	cell.set_meta("row", row_idx)
 	cell.set_meta("index", cond_idx)
 
 	var bg = ColorRect.new()
 	bg.color = CONDITION_COLOR
-	bg.size = Vector2(CELL_WIDTH, h)
+	bg.size = Vector2(_cell_w(), h)
 	cell.add_child(bg)
 
-	_add_pixel_border(cell, Vector2(CELL_WIDTH, h))
+	_add_pixel_border(cell, Vector2(_cell_w(), h))
 
 	var label = Label.new()
 	label.text = _format_condition(condition)
@@ -1327,11 +1362,11 @@ func _create_condition_cell(row_idx: int, cond_idx: int, condition: Dictionary, 
 	# (160, 49) one line later -- the recompute happens on a later pass, so an immediate assignment
 	# clamps against the unwrapped width and a 112px box became 160px inside a 120px cell. Reading
 	# the minimum first does not force it either (same 160). Applied after the pass, the box holds.
-	label.set_deferred("size", Vector2(CELL_WIDTH - 8, h - 8.0))
+	label.set_deferred("size", Vector2(_cell_w() - 8, h - 8.0))
 	cell.add_child(label)
 
 	# Mouse: click to edit, hover to highlight
-	MenuMouseHelper.make_clickable(cell, cond_idx, CELL_WIDTH, h,
+	MenuMouseHelper.make_clickable(cell, cond_idx, _cell_w(), h,
 		func() -> void: _on_grid_cell_clicked(cell),
 		func() -> void: _on_grid_cell_hover(cell))
 
@@ -1343,17 +1378,17 @@ func _create_action_cell(row_idx: int, act_idx: int, action: Dictionary, h: floa
 	if h < 0.0:
 		h = _grid_row_height()
 	var cell = Control.new()
-	cell.custom_minimum_size = Vector2(CELL_WIDTH, h)
+	cell.custom_minimum_size = Vector2(_cell_w(), h)
 	cell.set_meta("cell_type", "action")
 	cell.set_meta("row", row_idx)
 	cell.set_meta("index", act_idx)
 
 	var bg = ColorRect.new()
 	bg.color = ACTION_COLOR
-	bg.size = Vector2(CELL_WIDTH, h)
+	bg.size = Vector2(_cell_w(), h)
 	cell.add_child(bg)
 
-	_add_pixel_border(cell, Vector2(CELL_WIDTH, h))
+	_add_pixel_border(cell, Vector2(_cell_w(), h))
 
 	# An ability action carries an icon at x=4..20, so the text box starts clear of it -- a centred
 	# line in a box that overlaps the icon draws over it (test_no_cell_text_starts_under_its_icon).
@@ -1396,7 +1431,7 @@ func _create_action_cell(row_idx: int, act_idx: int, action: Dictionary, h: floa
 		AbilityIcons.attach_to_cell(cell, str(action.get("ability", "")))
 
 	# Mouse: click to edit, hover to highlight
-	MenuMouseHelper.make_clickable(cell, act_idx, CELL_WIDTH, h,
+	MenuMouseHelper.make_clickable(cell, act_idx, _cell_w(), h,
 		func() -> void: _on_grid_cell_clicked(cell),
 		func() -> void: _on_grid_cell_hover(cell))
 
@@ -1677,7 +1712,7 @@ func _update_cursor() -> void:
 		cell_size = _start_button.size
 	else:
 		cell_pos = target_cell.global_position - _grid_container.global_position + _grid_container.position
-		cell_size = target_cell.custom_minimum_size if target_cell.custom_minimum_size.x > 0 else Vector2(CELL_WIDTH, _grid_row_height())
+		cell_size = target_cell.custom_minimum_size if target_cell.custom_minimum_size.x > 0 else Vector2(_cell_w(), _grid_row_height())
 
 	var border_width = 3
 	var cursor_color = CURSOR_COLOR if not is_editing else Color.CYAN

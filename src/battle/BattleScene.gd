@@ -9003,8 +9003,14 @@ func menu_floor_y() -> float:
 
 
 ## A name tag under an open menu reads through its translucent face as a stray word on a row (200% frame, cowir-main 26666).
+## A drawn speech bubble hides one the same way: a plate sits where the next speaker down puts its bubble (cowir-adhoc 200%).
 func _hide_name_plates_under_menus() -> void:
 	var menus: Array = _bubble_keep_out_rects()
+	for child in get_children():
+		if child is BattleSpeechBubble and not child.is_queued_for_deletion():
+			var drawn: Rect2 = (child as BattleSpeechBubble).drawn_rect()
+			if drawn.has_area():
+				menus.append(drawn)
 	for group in [enemy_sprite_nodes, party_sprite_nodes]:
 		for sprite in group:
 			if not is_instance_valid(sprite):
