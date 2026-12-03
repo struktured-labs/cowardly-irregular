@@ -27829,13 +27829,13 @@
       "speaker": "Cleric",
       "line": "I kept it because I liked the embroidered bear.",
       "spoken": "I kept it because I liked the embroidered bear.",
-      "source_sha": "6903e0099589a331",
+      "source_sha": "9594328060f77401",
       "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "I kept it because I likes the embroidered bear.",
-      "gain_db": 2.2
+      "seed": 10,
+      "whisper_heard": "I kept it because I liked the embroidered bear.",
+      "gain_db": 3.1
     },
     "hero_line_mage_0099": {
       "description": "Mage voiced dialogue (world2_chapter8_memos)",
