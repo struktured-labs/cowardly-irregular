@@ -616,6 +616,22 @@ func _ready() -> void:
 	_start_test_battle()
 
 
+## The party's Combatants outlive every battle scene. A retried duel frees the old scene in the same stack that builds the new one, so
+## the old (out-of-tree) scene was still wired to the duelist when the new battle's first AP gain fired: its handler ran on a scene with
+## no viewport (the "!is_inside_tree()" Rect2() error on every retry). Cut every connection that targets this scene.
+func _disconnect_party_signals() -> void:
+	for member in party_members:
+		if member == null or not is_instance_valid(member):
+			continue
+		for sig_name in ["hp_changed", "ap_changed", "status_added", "status_removed", "status_tick_damage", "status_tick_heal"]:
+			if not member.has_signal(sig_name):
+				continue
+			for conn in member.get_signal_connection_list(sig_name):
+				var cb: Callable = conn["callable"]
+				if cb.get_object() == self:
+					member.disconnect(sig_name, cb)
+
+
 func _exit_tree() -> void:
 	"""Cleanup signal connections when scene is freed"""
 	_clear_advance_aura()
@@ -628,6 +644,7 @@ func _exit_tree() -> void:
 		EffectSystem.battle_background = null
 	if SoundManager:
 		SoundManager.stop_voiced_line(self)
+	_disconnect_party_signals()
 	# Disconnect from BattleManager signals to prevent memory leaks
 	if BattleManager.battle_started.is_connected(_on_battle_started):
 		BattleManager.battle_started.disconnect(_on_battle_started)
