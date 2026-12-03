@@ -1,63 +1,14 @@
 extends GutTest
 
-## The Theater's roster is every cutscene on disk MINUS three ID SUBSTRINGS, at
-## CutsceneGallery.gd: `if "guidance" in id or "encounter" in id or "npcs" in id: continue`,
-## commented "Guidance hints + encounter barks aren't story beats".
-##
-## ⛔ MEASURED 2026-09-16: that line drops 18 scenes and 12 OF THEM ARE LIVE — content a player
-## reaches in the ordinary way and can then never replay. They are not barks:
-##     4 x world1_*_encounter   titled beats ("The Arbiter of Steel"), letterboxed, music-cued,
-##                              assigned as an NPC's cutscene_id in three villages + TallyWall
-##     8 x world*_guidance_*    PartyChatSystem.REGISTRY, player-initiated from PartyChatMenu
-##     6 x world*_npcs          WERE the only unplayed ones; wired 2026-10-12 (struktured: "wire
-##                              all six") to fire once on first entry, so all 18 are now LIVE
-##
-## ⚠️ THIS GUARD DOES NOT RULE ON THAT. Whether the twelve belong in the Theater is struktured's
-## and cowir-story's call, not a test's. What it refuses is the SILENCE: a substring over ids
-## captures whatever happens to be named that way, and nothing on screen says which scenes it
-## took. The roster below is the deliverable version of that comment — you cannot silence this
-## green, only explain it green, and the explanation is the fix (CLAUDE.md's rule for a guard
-## over two sources where the author cannot see which wins).
-##
-## 🔑 THE TERMS ARE READ OUT OF THE GALLERY, NOT COPIED HERE. A guard that hardcodes the three
-## strings passes intact while the filter it defends says something else entirely — the same
-## defect as a scanner whose step-type list is written from memory rather than derived from the
-## dispatcher, which this lane shipped twice in one evening.
+## The Theater dropped every scene whose id contained "guidance", "encounter" or "npcs", commented "encounter barks aren't story beats".
+## Measured 2026-12-03 on e6cb544ec: 24 dropped, 23 of them played, and 15 (4 Masterite encounters, 11 village intros) replayable nowhere.
+## Now NOT_IN_THEATER names the only scenes left out, each with its reason, and these arms keep each reason true.
 
 const GdSource := preload("res://test/unit/helpers/gd_source.gd")
-
-const GALLERY := "res://src/ui/CutsceneGallery.gd"
 const CUTSCENE_DIR := "res://data/cutscenes/"
-
-## Every scene the filter hides, and whether anything can play it. LIVE means a real caller
-## exists in src/; UNPLAYED means none does. Both halves are asserted below, so an entry that
-## goes stale reds instead of sitting here as decoration.
-const HIDDEN := {
-	"world1_arbiter_encounter": "LIVE",       # GrimhollowVillage NPC cutscene_id
-	"world1_curator_encounter": "LIVE",       # IronhavenVillage NPC cutscene_id
-	"world1_tempo_encounter": "LIVE",         # EldertreeVillage NPC cutscene_id
-	"world1_warden_encounter": "LIVE",        # TallyWall
-	"world1_guidance_capital": "LIVE",        # PartyChatSystem.REGISTRY
-	"world1_guidance_cave": "LIVE",
-	"world1_guidance_forest": "LIVE",
-	"world2_guidance_explore": "LIVE",
-	"world3_guidance_mechanism": "LIVE",
-	"world4_guidance_director": "LIVE",
-	"world5_guidance_core": "LIVE",
-	"world6_guidance_question": "LIVE",
-	"world1_eldertree_npcs": "LIVE",             # GameLoop._VILLAGE_INTROS, first entry to eldertree_village
-	"world1_sandrift_npcs": "LIVE",              # GameLoop._VILLAGE_INTROS, first entry to sandrift_village
-	"world1_frosthold_npcs": "LIVE",             # GameLoop._VILLAGE_INTROS, first entry to frosthold_village
-	"world1_grimhollow_npcs": "LIVE",            # GameLoop._VILLAGE_INTROS, first entry to grimhollow_village
-	"world1_ironhaven_npcs": "LIVE",             # GameLoop._VILLAGE_INTROS, first entry to ironhaven_village
-	"world1_harmonia_npcs": "LIVE",              # GameLoop._VILLAGE_INTROS, first entry to harmonia_village
-	"world2_maple_heights_npcs": "LIVE",         # GameLoop._VILLAGE_INTROS, maple_heights_village
-	"world2_oak_street_npcs": "UNPLAYED",        # Oak St has no map; an intro on suburban_overworld reds the W2 transition guard
-	"world3_brasston_npcs": "LIVE",              # GameLoop._VILLAGE_INTROS, brasston_village
-	"world4_rivet_row_npcs": "LIVE",             # GameLoop._VILLAGE_INTROS, rivet_row_village
-	"world5_node_prime_npcs": "LIVE",            # GameLoop._VILLAGE_INTROS, node_prime_village
-	"world6_vertex_npcs": "LIVE",                # GameLoop._VILLAGE_INTROS, vertex_village
-}
+const PARTY_CHAT := "res://src/cutscene/PartyChatSystem.gd"
+const PARTY_CHAT_REASON := "Party Chat replays"
+const UNPLAYED_REASON := "nothing plays it"
 
 const SRC_DIRS := ["res://src/"]
 
@@ -67,26 +18,6 @@ const SRC_DIRS := ["res://src/"]
 ## steps is not a dispatch, and including it would read cross-references as callers.
 const DATA_DIRS := ["res://data/"]
 const DATA_EXCLUDE := "res://data/cutscenes/"
-
-
-## The filter's own terms, parsed out of the line that applies them.
-func _filter_terms() -> Array:
-	var code: String = GdSource.code_of(GALLERY)
-	var terms: Array = []
-	for raw in code.split("\n"):
-		var line: String = (raw as String).strip_edges()
-		if not line.begins_with("if ") or not line.ends_with(" in id:"):
-			continue
-		if line.count(" in id") < 2:
-			continue
-		# `if "a" in id or "b" in id or "c" in id:` — every quoted literal on the line.
-		var parts: PackedStringArray = line.split("\"")
-		var i := 1
-		while i < parts.size():
-			terms.append(parts[i])
-			i += 2
-		break
-	return terms
 
 
 func _scene_ids() -> Array:
@@ -103,25 +34,13 @@ func _scene_ids() -> Array:
 				var json := JSON.new()
 				if json.parse(fh.get_as_text()) == OK and json.data is Dictionary:
 					var d: Dictionary = json.data
-					# The Gallery drops these before the substring test — match it exactly.
+					# The Gallery skips these before its exclusion list — match it exactly.
 					if str(d.get("id", "")) != "" and int(d.get("world", 0)) > 0:
 						ids.append(str(d["id"]))
 				fh.close()
 		f = dir.get_next()
 	dir.list_dir_end()
 	return ids
-
-
-func _hidden_by_filter() -> Array:
-	var terms := _filter_terms()
-	var out: Array = []
-	for id in _scene_ids():
-		for t in terms:
-			if str(id).contains(str(t)):
-				out.append(id)
-				break
-	out.sort()
-	return out
 
 
 func _src_code_blob() -> String:
@@ -231,62 +150,11 @@ func _play_cutscene_arguments() -> Array:
 	return out
 
 
-## ANTI-VACUITY: if the line moves or changes shape, every arm below compares empty sets.
-func test_the_filter_terms_are_read_out_of_the_gallery() -> void:
-	var terms := _filter_terms()
-	assert_eq(terms.size(), 3,
-		"expected three id substrings on the Gallery's filter line, parsed %s — if that line " % [terms] +
-		"changed shape this guard is measuring nothing")
-	for t in terms:
-		assert_gt(str(t).length(), 3, "a filter term must be a real substring, got %s" % [t])
-
-
 ## ANTI-VACUITY: an empty corpus makes "every exclusion is declared" true by construction.
 func test_the_cutscene_corpus_is_really_scanned() -> void:
 	var ids := _scene_ids()
 	assert_gt(ids.size(), 150, "expected the full cutscene corpus, read %d ids" % ids.size())
 	assert_true(ids.has("world1_prologue"), "a known scene must be among them")
-
-
-func test_every_scene_the_theater_hides_is_declared_here() -> void:
-	var hidden := _hidden_by_filter()
-	var declared: Array = HIDDEN.keys()
-	declared.sort()
-	assert_eq(hidden, declared,
-		"the Theater hides a scene this roster does not name (or names one it no longer hides). " +
-		"A new id containing 'guidance', 'encounter' or 'npcs' leaves the Theater SILENTLY — " +
-		"add it above with LIVE or UNPLAYED and say which caller reaches it. hidden=%s" % [hidden])
-
-
-## The reciprocal pin: the status column is only worth having if it cannot quietly become a lie.
-## ⚠️ WHAT EXCLUDES PROSE HERE IS THE QUOTED FORM, NOT THE STRIP. MapleHeightsVillage.gd:323
-## names world2_maple_heights_npcs in a comment, UNQUOTED, recording a voice migrated off it.
-## MEASURED 2026-09-16: swap code_of() for a raw read and all four arms stay green, so the strip
-## is belt-and-braces against a quoted id inside a comment — a shape src/ does not contain today.
-## The first version of this header claimed the strip was what caught it; the mutation said no.
-func test_every_status_in_the_roster_still_holds() -> void:
-	var blob := _src_code_blob()
-	assert_gt(blob.length(), 200000, "src/ looks truncated: %d chars of code" % blob.length())
-	assert_true(blob.contains("_get_pending_story_cutscene"), "control: a known src symbol survives the strip")
-
-	var data := _data_values()
-	assert_gt(data.size(), 2000, "data/ string values look truncated: %d collected" % data.size())
-	assert_true(data.has("world1_orrery"),
-		"LIVENESS: a real quest cutscene_on_complete value must be among them, or the route this " +
-		"was added for is unscanned and every UNPLAYED verdict is about src/ alone. An empty " +
-		"collection cannot tell 'no data names it' from 'the walk saw nothing'")
-
-	for id in HIDDEN:
-		# Code OR data: QuestSystem plays an id it reads from JSON, so src/ alone under-reports reach.
-		var referenced: bool = blob.contains("\"%s\"" % id) or data.has(id)
-		if HIDDEN[id] == "LIVE":
-			assert_true(referenced,
-				"%s is declared LIVE but neither src/ nor data/ names it — if it was unwired, " % id +
-				"change it to UNPLAYED; it is now hidden from the Theater AND unreachable")
-		else:
-			assert_false(referenced,
-				"%s is declared UNPLAYED but src/ or data/ names it now. If it was wired up, it is " % id +
-				"a scene a player can see and cannot replay — mark it LIVE and raise it with struktured")
 
 
 ## ⛔ THE VERDICTS ABOVE REST ON EVERY ID BEING WRITTEN OUT. @cowir-battle's DERIVED KEY shape:
@@ -315,3 +183,59 @@ func test_no_cutscene_id_is_assembled_at_the_dispatch_site() -> void:
 		"a cutscene id is being ASSEMBLED at the call, so it exists as a string nowhere and this " +
 		"guard's LIVE/UNPLAYED column cannot see it. Either dispatch a whole id, or teach " +
 		"_data_blob/_src_code_blob about the construction: %s" % [assembled])
+
+
+func _theater_ids() -> Array:
+	var g := CutsceneGallery.new()
+	g._scan_cutscenes()
+	var out: Array = []
+	for world in g._items_by_world:
+		for e in g._items_by_world[world]:
+			out.append(str(e["id"]))
+	g.free()
+	out.sort()
+	return out
+
+
+func test_every_exclusion_is_a_real_scene_with_a_reason() -> void:
+	var ids := _scene_ids()
+	assert_gt(CutsceneGallery.NOT_IN_THEATER.size(), 0, "CONTROL: the exclusion list is read")
+	for id in CutsceneGallery.NOT_IN_THEATER:
+		assert_true(ids.has(id), "NOT_IN_THEATER names %s, which is not a scene on disk: strike it" % id)
+		assert_gt(str(CutsceneGallery.NOT_IN_THEATER[id]).length(), 10, "%s is left out with no reason" % id)
+
+
+func test_the_theater_lists_every_scene_it_does_not_name() -> void:
+	var expected: Array = []
+	for id in _scene_ids():
+		if not CutsceneGallery.NOT_IN_THEATER.has(id):
+			expected.append(id)
+	expected.sort()
+	var listed := _theater_ids()
+	assert_true(listed.has("world1_arbiter_encounter"), "CONTROL: a Masterite encounter is in the Theater")
+	assert_true(listed.has("world1_harmonia_npcs"), "CONTROL: a village intro is in the Theater")
+	assert_false(listed.has("world1_guidance_cave"), "CONTROL: a Party Chat tip is not")
+	assert_eq(listed, expected, "the Theater leaves out a scene NOT_IN_THEATER does not name (or lists one it does): a silent exclusion is back")
+
+
+func test_a_party_chat_reason_is_true() -> void:
+	var registry: Dictionary = load(PARTY_CHAT).get_script_constant_map().get("REGISTRY", {})
+	assert_gt(registry.size(), 8, "CONTROL: Party Chat's REGISTRY is read")
+	for id in CutsceneGallery.NOT_IN_THEATER:
+		if str(CutsceneGallery.NOT_IN_THEATER[id]).contains(PARTY_CHAT_REASON):
+			assert_true(registry.has(id), "%s is left out because Party Chat replays it, but Party Chat's REGISTRY does not have it" % id)
+
+
+func test_an_unplayed_reason_is_still_true() -> void:
+	var blob := _src_code_blob()
+	var data := _data_values()
+	assert_true(blob.contains("_get_pending_story_cutscene"), "CONTROL: src/ was read")
+	assert_true(data.has("world1_orrery"), "CONTROL: data/ string values were read (a quest's cutscene_on_complete)")
+	var checked := 0
+	for id in CutsceneGallery.NOT_IN_THEATER:
+		if not str(CutsceneGallery.NOT_IN_THEATER[id]).begins_with(UNPLAYED_REASON):
+			continue
+		checked += 1
+		assert_false(blob.contains("\"%s\"" % id) or data.has(id), "%s is left out as unplayed, but src/ or data/ now names it: let it into the Theater" % id)
+	assert_gt(checked, 0, "CONTROL: at least one unplayed exclusion was checked")
+
