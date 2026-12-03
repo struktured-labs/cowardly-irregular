@@ -30041,13 +30041,13 @@
       "speaker": "Alchemist",
       "line": "The Schedule is very thorough. Page 144 of the civic appendix, I'd assume.",
       "spoken": "The Schedule is very thorough. Page 144 of the civic appendix, I'd assume.",
-      "source_sha": "de643d1e574b0a89",
+      "source_sha": "78c67d04823763d6",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "The schedule is very thorough. Page 104 of the Civic Appendix, I'd assume.",
-      "gain_db": 0.0
+      "seed": 256,
+      "whisper_heard": "The schedule is very thorough. Page 144 of the Civic Appendix, I'd assume.",
+      "gain_db": 1.0
     },
     "hero_line_cleric_0092": {
       "description": "Steampriest voiced dialogue (world3_chat_teatime_brasston)",
