@@ -81,9 +81,10 @@ func _until_step(step_type: String, budget: int = 240) -> float:
 
 func _let_the_chain_finish() -> void:
 	var frames := 0
-	while _d._active and frames < 600:
+	while (_d._active or _d._effects_rect.visible) and frames < 600:  # a chain that itself ends on black is still fading back; freeing the director mid-fade logs an engine error
 		await get_tree().process_frame
 		frames += 1
+	assert_false(_d._effects_rect.visible, "CONTROL: the chain and any fade it started are done before the director is freed")
 
 
 func test_a_chained_scene_without_a_fade_plays_over_the_map() -> void:
