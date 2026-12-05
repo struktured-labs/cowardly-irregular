@@ -247,15 +247,17 @@ func _build_ui() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
-	# Party panel (left side - 45% of screen)
-	var party_panel_size = Vector2(viewport_size.x * 0.45 - 24, viewport_size.y - 80)
+	# Party panel (left side - 45% of screen). Height used to be viewport-80, which left a
+	# 32 px dead band above the footer (at y-32) while five cards overflowed the 640 px panel
+	# at 720p. End 8 px above the footer instead (viewport-56) so the packer has 24 px more.
+	var party_panel_size = Vector2(viewport_size.x * 0.45 - 24, viewport_size.y - PARTY_FOOTER_RESERVE)
 	var party_panel = _create_party_panel(party_panel_size)
 	party_panel.position = Vector2(16, 16)
 	party_panel.size = party_panel_size
 	add_child(party_panel)
 
 	# Menu options (right side - 55% of screen)
-	var menu_panel_size = Vector2(viewport_size.x * 0.55 - 24, viewport_size.y - 80)
+	var menu_panel_size = Vector2(viewport_size.x * 0.55 - 24, viewport_size.y - PARTY_FOOTER_RESERVE)
 	var menu_panel = _create_menu_panel(menu_panel_size)
 	menu_panel.position = Vector2(viewport_size.x * 0.45 + 8, 16)
 	menu_panel.size = menu_panel_size
@@ -397,22 +399,26 @@ func _create_party_panel(panel_size: Vector2) -> Control:
 	gold_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.2))
 	panel.add_child(gold_lbl)
 
-	# Party member cards
-	var card_height: float = _card_height()
-	var y_offset: float = 28.0 * _card_k()
-	var card_pitch: float = card_height + 8.0
+	# Party member cards. Pack five into the panel when the natural 148.8 px
+	# cards (24 px line at 100%) would overflow: shrink the 8 px gap, then the
+	# title slack, then drop the empty ailment band. Font and row steps stay.
+	# Scroll only when even that compact stack still overflows (200% at 720p).
+	var packed: Dictionary = _pack_party_cards(party.size(), panel_size.y)
+	var card_height: float = packed.height
+	var y_offset: float = packed.title
+	var card_gap: float = packed.gap
+	var card_pitch: float = card_height + card_gap
 
-	# Wrap cards in a ScrollContainer when 5+ party members would overflow the
-	# panel at 480p (5 * 108 + 28 = 568 > 400). The scroll viewport sits below
-	# the PARTY title, so cards still scroll vertically without clipping art.
 	var card_host: Node = panel
-	var needs_scroll: bool = party.size() >= 5 or y_offset + party.size() * card_pitch > panel_size.y
+	var content_h: float = y_offset + party.size() * card_height + maxf(0.0, float(party.size() - 1)) * card_gap
+	var needs_scroll: bool = party.size() > 0 and content_h > panel_size.y - 4.0
 	if needs_scroll:
 		var scroll := ScrollContainer.new()
 		scroll.position = Vector2(0, y_offset)
 		scroll.size = Vector2(panel_size.x, panel_size.y - y_offset - 4)
+		var inner_h: float = party.size() * card_height + maxf(0.0, float(party.size() - 1)) * card_gap + 4.0
 		## Cards that do not all fit give up one line at the bottom to say how many are out of sight, and which way.
-		if party.size() * card_pitch + 4 > scroll.size.y:
+		if inner_h > scroll.size.y:
 			var more_px: int = TextScale.scaled(INFO_FONT_SIZE)
 			var more_h: float = mf.get_height(more_px) if mf != null else float(more_px) * 1.36
 			scroll.size.y -= more_h + 2.0
@@ -428,7 +434,7 @@ func _create_party_panel(panel_size: Vector2) -> Control:
 		scroll.get_v_scroll_bar().value_changed.connect(func(_v: float) -> void: _update_party_more())
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		var inner := Control.new()
-		inner.custom_minimum_size = Vector2(panel_size.x - 8, party.size() * card_pitch + 4)
+		inner.custom_minimum_size = Vector2(panel_size.x - 8, inner_h)
 		scroll.add_child(inner)
 		panel.add_child(scroll)
 		card_host = inner
@@ -436,7 +442,7 @@ func _create_party_panel(panel_size: Vector2) -> Control:
 
 	for i in range(party.size()):
 		var member = party[i]
-		var card = _create_character_card(member, i)
+		var card = _create_character_card(member, i, card_height)
 		card.position = Vector2(4, y_offset + i * card_pitch)
 		card.size = Vector2(panel_size.x - 8, card_height)
 		# Beveled border using job color
@@ -478,7 +484,7 @@ func _update_party_more() -> void:
 	_party_more.text = "" if parts.is_empty() else " ".join(parts) + " more"
 
 
-func _create_character_card(member: Combatant, index: int) -> Control:
+func _create_character_card(member: Combatant, index: int, card_h: float = -1.0) -> Control:
 	"""Create a character status card"""
 	var card = Control.new()
 
@@ -568,12 +574,24 @@ func _create_character_card(member: Combatant, index: int) -> Control:
 	card.add_child(dead_label)
 
 	# Poison and silence stay on the combatant after the fight. The card already says KO; this names the rest.
+	# When five cards pack to the body height (no reserved ailment band), the line sits under
+	# the 48 px portrait so it stays inside the card without growing the row.
 	var ailment_label := Label.new()
 	ailment_label.name = "AilmentLabel"
 	ailment_label.text = StatusNames.list_line(member.status_effects)
 	ailment_label.visible = ailment_label.text != ""
-	ailment_label.position = Vector2(58, hp_y + 3.0 * _card_row_step())
-	ailment_label.size = Vector2(180.0 * k, 14.0 * k)
+	var ailment_y: float = hp_y + 3.0 * _card_row_step()
+	var ailment_x: float = 58.0
+	var ailment_w: float = 180.0 * k
+	if card_h > 0.0 and ailment_y + maxf(14.0 * k, _card_line10()) > card_h + 0.5:
+		ailment_y = 4.0 + 48.0 + 2.0
+		if not member.is_alive:
+			ailment_y = maxf(ailment_y, 56.0 * k + maxf(14.0 * k, _card_line10()))
+		ailment_y = minf(ailment_y, maxf(0.0, card_h - maxf(14.0 * k, _card_line10()) - 2.0))
+		ailment_x = 4.0
+		ailment_w = 50.0
+	ailment_label.position = Vector2(ailment_x, ailment_y)
+	ailment_label.size = Vector2(ailment_w, 14.0 * k)
 	ailment_label.clip_text = true
 	ailment_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	ailment_label.add_theme_color_override("font_color", Color(0.85, 0.45, 0.9))
@@ -600,6 +618,61 @@ func _card_row_step() -> float:
 ## Tall enough for the ailment row, the last one; 100 px at 100% exactly as shipped.
 func _card_height() -> float:
 	return maxf(100.0 * _card_k(), _card_hp_y() + 3.0 * _card_row_step() + maxf(14.0 * _card_k(), _card_line10()) + 2.0 * _card_k())
+
+
+const CARD_GAP := 8.0
+const CARD_GAP_MIN := 2.0
+## Dead pixels under the footer that the party panel used to leave unused. Panel height is viewport minus this.
+const PARTY_FOOTER_RESERVE := 56.0
+
+
+## Title row: the shipped 28 px times k, or just under the drawn PARTY/gold line when that is taller.
+func _party_title_h() -> float:
+	var f: Font = _menu_font()
+	var px: int = TextScale.scaled(14)
+	var line: float = f.get_height(px) if f != null else 20.0 * _card_k()
+	return maxf(28.0 * _card_k(), 4.0 + line + 2.0)
+
+
+## Name, job, HP, MP, and EXP — the rows a card always shows. Used when five members must
+## fit the panel: the empty ailment band is dropped and the line moves under the portrait.
+func _card_body_height() -> float:
+	return _card_hp_y() + 2.0 * _card_row_step() + maxf(14.0 * _card_k(), _card_line10()) + 2.0 * _card_k()
+
+
+## Shrink gap, then title slack, then the empty ailment band, just enough for `count` cards
+## to sit in `panel_h`. If even the compact stack cannot fit, return that compact stack and
+## let the caller scroll (200% at 720p). Four members keep the shipped card at every size.
+func _pack_party_cards(count: int, panel_h: float) -> Dictionary:
+	var title: float = _party_title_h()
+	var height: float = _card_height()
+	var gap: float = CARD_GAP
+	if count <= 0:
+		return {"title": title, "height": height, "gap": gap}
+	# Four or fewer keep the shipped card, even if a large Text Size has to scroll.
+	# Compact packing is only how five members fit the panel without scrolling.
+	if count < 5:
+		return {"title": title, "height": height, "gap": gap}
+	var avail: float = panel_h - 4.0
+	var need: float = title + float(count) * height + maxf(0.0, float(count - 1)) * gap
+	if need <= avail:
+		return {"title": title, "height": height, "gap": gap}
+	gap = CARD_GAP_MIN
+	need = title + float(count) * height + maxf(0.0, float(count - 1)) * gap
+	if need <= avail:
+		return {"title": title, "height": height, "gap": gap}
+	var f: Font = _menu_font()
+	var line: float = f.get_height(TextScale.scaled(14)) if f != null else 20.0 * _card_k()
+	var title_min: float = 4.0 + line
+	title = title_min
+	need = title + float(count) * height + maxf(0.0, float(count - 1)) * gap
+	if need <= avail:
+		return {"title": title, "height": height, "gap": gap}
+	var body: float = _card_body_height()
+	var leftover: float = avail - title - maxf(0.0, float(count - 1)) * gap
+	if leftover >= float(count) * body:
+		return {"title": title, "height": leftover / float(count), "gap": gap}
+	return {"title": title, "height": body, "gap": gap}
 
 
 func _create_stat_bar(label: String, current: int, maximum: int, color_full: Color, color_low: Color) -> Control:
