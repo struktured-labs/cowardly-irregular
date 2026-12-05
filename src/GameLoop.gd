@@ -1584,12 +1584,8 @@ func _input(event: InputEvent) -> void:
 			if (InputLockManager and InputLockManager.is_locked()) or _transition_in_progress:
 				return
 			var heal_result: Dictionary = AutoHeal.run(party)
-			if bool(heal_result.get("ok", false)):
-				SoundManager.play_ui("heal")
-				Toast.show_success(self, str(heal_result["text"]))
-			else:
-				SoundManager.play_ui("menu_error")
-				Toast.show_warning(self, str(heal_result["text"]))
+			SoundManager.play_ui("heal" if bool(heal_result.get("ok", false)) else "menu_error")
+			AutoHeal.announce(self, heal_result)
 			get_viewport().set_input_as_handled()
 
 	# R shoulder / C = Ask the companion (exploration only, once he is with the party). A save crystal's warp consumes R first.

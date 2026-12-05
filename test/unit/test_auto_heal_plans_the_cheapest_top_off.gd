@@ -233,18 +233,6 @@ func test_a_silenced_healer_does_not_auto_heal() -> void:
 	assert_eq(cleric.current_mp, 60)
 
 
-func test_run_never_revives() -> void:
-	var cleric := _pc("Cleric", "cleric", 1000, 60)
-	cleric.learned_abilities.append("cure")
-	cleric.learned_abilities.append("raise")
-	var down := _pc("Rogue", "rogue", 1000, 0)
-	down.current_hp = 0
-	down.is_alive = false
-	var r := AutoHeal.run([cleric, down])
-	assert_false(down.is_alive)
-	assert_eq(cleric.current_mp, 60)
-
-
 func test_the_field_menu_has_an_auto_heal_row_with_a_dispatch_arm() -> void:
 	var rows: Array = OverworldMenu.BASE_MENU_OPTIONS
 	var ids: Array = rows.map(func(r): return str(r["id"]))
@@ -274,3 +262,311 @@ func test_a_spell_that_cannot_reach_is_not_reported_as_out_of_mp() -> void:
 	assert_string_contains(str(r["text"]), "reaches")
 	assert_eq(cleric.current_mp, 60)
 	assert_eq(fighter.current_hp, 500)
+
+
+# ------------------------------------------------------------ healer choice (struktured 2026-12-05)
+
+func _cand(cost: int, mp: int, max_mp: int = 100) -> Dictionary:
+	return {"cost": cost, "mp": mp, "max_mp": max_mp}
+
+
+func test_the_cheapest_healer_casts_when_the_costs_are_not_close() -> void:
+	## 100 vs 120: well outside the 10% band, so the lower MP fraction does not matter.
+	assert_eq(AutoHeal.choose_healer([_cand(120, 90), _cand(100, 10)]), 1)
+
+
+func test_costs_within_ten_percent_go_to_the_higher_mp_fraction() -> void:
+	## 100 vs 110 is inside the band (exactly 10%): the healer at 90% beats the cheaper one at 10%.
+	assert_eq(AutoHeal.choose_healer([_cand(100, 10), _cand(110, 90)]), 1)
+	## 100 vs 111 is outside it.
+	assert_eq(AutoHeal.choose_healer([_cand(100, 10), _cand(111, 90)]), 0)
+
+
+func test_the_fraction_is_of_each_healers_own_max_mp() -> void:
+	## 60 of 200 (30%) loses to 50 of 100 (50%) even though it holds more raw MP.
+	assert_eq(AutoHeal.choose_healer([_cand(10, 60, 200), _cand(10, 50, 100)]), 1)
+
+
+func test_a_choice_is_deterministic_and_breaks_a_full_tie_on_list_order() -> void:
+	var c := [_cand(10, 50), _cand(10, 50), _cand(10, 50)]
+	for i in 5:
+		assert_eq(AutoHeal.choose_healer(c), 0)
+	assert_eq(AutoHeal.choose_healer([]), -1)
+
+
+func test_plan_lets_the_healthier_of_two_equal_healers_cast() -> void:
+	var a := {"member": 0, "mp": 30, "max_mp": 100, "spells": [_cure(3)]}
+	var b := {"member": 1, "mp": 90, "max_mp": 100, "spells": [_cure(3)]}
+	var p := AutoHeal.plan([_m(1000), _m(1000), _m(950)], [a, b])
+	assert_eq(_spells_used(p), ["cure"])
+	assert_eq(int(p["casts"][0]["healer"]), 1, "the 90% healer pays, the 30% one is spared")
+	var q := AutoHeal.plan([_m(1000), _m(1000), _m(950)], [b, a])
+	assert_eq(int(q["casts"][0]["healer"]), 0, "same answer with the list reversed: it is the healer, not the slot")
+
+
+func test_plan_prefers_the_clearly_cheaper_healer_even_at_low_mp() -> void:
+	var dear := {"member": 0, "mp": 90, "max_mp": 100, "spells": [{"id": "cure", "cost": 12, "mode": "one", "amounts": _fill(3, 80)}]}
+	var cheap := {"member": 1, "mp": 20, "max_mp": 100, "spells": [{"id": "cure", "cost": 6, "mode": "one", "amounts": _fill(3, 80)}]}
+	var p := AutoHeal.plan([_m(1000), _m(1000), _m(950)], [dear, cheap])
+	assert_eq(int(p["casts"][0]["healer"]), 1)
+	assert_eq(int(p["mp_spent"]), 6)
+
+
+# ------------------------------------------------------------ consumables: which, and never an elixir
+
+func _item(id: String) -> Dictionary:
+	return ItemSystem.get_item(id)
+
+
+func test_item_kinds_are_derived_from_what_the_item_does() -> void:
+	assert_eq(AutoHeal.item_kind("potion", _item("potion")), "heal")
+	assert_eq(AutoHeal.item_kind("hi_potion", _item("hi_potion")), "heal")
+	assert_eq(AutoHeal.item_kind("mega_potion", _item("mega_potion")), "heal")
+	assert_eq(AutoHeal.item_kind("phoenix_down", _item("phoenix_down")), "revive")
+	assert_eq(AutoHeal.item_kind("antidote", _item("antidote")), "cure")
+	assert_eq(AutoHeal.item_kind("remedy", _item("remedy")), "cure")
+
+
+func test_an_elixir_or_any_mp_item_is_never_a_fallback() -> void:
+	for id in ["elixir", "megalixir", "ether", "hi_ether", "mega_ether", "tent"]:
+		assert_ne(_item(id).size(), 0, "CONTROL: %s exists in the item table" % id)
+		assert_eq(AutoHeal.item_kind(id, _item(id)), "", "%s must never be spent by auto-heal" % id)
+
+
+func test_no_item_that_touches_mp_or_is_named_elixir_ever_qualifies() -> void:
+	## DERIVED over the whole table: a future elixir, or any new MP restorer, is excluded without anyone listing it.
+	var checked := 0
+	for id in ItemSystem.items.keys():
+		var item: Dictionary = ItemSystem.items[id]
+		var fx: Dictionary = item.get("effects", {}) if item.get("effects", {}) is Dictionary else {}
+		var mp_item: bool = fx.has("heal_mp") or fx.has("heal_mp_percent")
+		if mp_item or str(id).to_lower().contains("elixir"):
+			checked += 1
+			assert_eq(AutoHeal.item_kind(str(id), item), "", "%s restores MP or is an elixir" % id)
+	assert_gt(checked, 3, "CONTROL: the table really holds several MP items / elixirs")
+
+
+func _heal_item(id: String, price: int, amt: int, stock: int = 9, n: int = 1) -> Dictionary:
+	return {"id": id, "kind": "heal", "price": price, "stock": stock, "mode": "one", "amounts": _fill(n, amt), "cures": [], "cure_all": false}
+
+
+func test_the_cheapest_potion_that_covers_the_gap_is_used_first() -> void:
+	var items := [_heal_item("hi_potion", 120, 400), _heal_item("potion", 50, 100)]
+	var p := AutoHeal.plan_items([_m(950)], items, ["heal"])
+	assert_eq((p["uses"] as Array).size(), 1)
+	assert_eq(p["uses"][0]["item"], "potion", "50 missing: the 50-gold potion covers it")
+	var q := AutoHeal.plan_items([_m(700)], items, ["heal"])
+	assert_eq(q["uses"][0]["item"], "hi_potion", "300 missing: one 120-gold big one beats three 50-gold small ones (150)")
+	assert_eq((q["uses"] as Array).size(), 1)
+
+
+func test_two_cheap_potions_beat_one_dear_one_when_they_cost_less() -> void:
+	var items := [_heal_item("hi_potion", 200, 400), _heal_item("potion", 50, 100)]
+	var p := AutoHeal.plan_items([_m(700)], items, ["heal"])
+	assert_eq((p["uses"] as Array).size(), 3, "300 missing: three potions (150 gold) beat one 200-gold hi-potion")
+	for u in p["uses"]:
+		assert_eq(u["item"], "potion")
+
+
+func test_potions_stop_when_the_bag_runs_out() -> void:
+	var p := AutoHeal.plan_items([_m(500)], [_heal_item("potion", 50, 100, 2)], ["heal"])
+	assert_eq((p["uses"] as Array).size(), 2)
+	assert_eq(int(p["hp_after"][0]), 700)
+
+
+func test_potions_go_to_the_lowest_hp_percent_first() -> void:
+	var p := AutoHeal.plan_items([_m(600), _m(100)], [_heal_item("potion", 50, 100, 1, 2)], ["heal"])
+	assert_eq(p["uses"][0]["targets"], [1])
+
+
+func test_a_revive_item_comes_before_the_potions_and_the_revived_member_is_then_topped_off() -> void:
+	var down := {"hp": 0, "max_hp": 1000, "alive": false, "revivable": true}
+	var phoenix := {"id": "phoenix_down", "kind": "revive", "price": 500, "stock": 1, "mode": "one", "amounts": [250], "cures": [], "cure_all": false}
+	var p := AutoHeal.plan_items([down], [phoenix, _heal_item("potion", 50, 400)])
+	assert_eq(p["uses"][0]["item"], "phoenix_down")
+	assert_eq(p["uses"][1]["item"], "potion", "the revived member's missing HP is next")
+	assert_true(p["alive_after"][0])
+
+
+func test_a_member_who_cannot_be_revived_is_left_alone() -> void:
+	var down := {"hp": 0, "max_hp": 1000, "alive": false, "revivable": false}
+	var phoenix := {"id": "phoenix_down", "kind": "revive", "price": 500, "stock": 5, "mode": "one", "amounts": [0], "cures": [], "cure_all": false}
+	assert_eq((AutoHeal.plan_items([down], [phoenix])["uses"] as Array).size(), 0)
+
+
+func _cure_item(id: String, price: int, cures: Array, all: bool = false) -> Dictionary:
+	return {"id": id, "kind": "cure", "price": price, "stock": 5, "mode": "one", "amounts": [1], "cures": cures, "cure_all": all}
+
+
+func test_the_cheapest_cure_that_lifts_the_ailment_is_used() -> void:
+	var items := [_cure_item("remedy", 300, [], true), _cure_item("antidote", 80, ["poison"])]
+	var m := {"hp": 1000, "max_hp": 1000, "alive": true, "ailments": ["poison"]}
+	var p := AutoHeal.plan_items([m], items, ["cure"])
+	assert_eq(p["uses"][0]["item"], "antidote")
+	assert_eq((p["uses"] as Array).size(), 1)
+
+
+func test_a_cure_all_beats_several_singles_when_it_costs_less() -> void:
+	var items := [_cure_item("remedy", 150, [], true), _cure_item("antidote", 80, ["poison"]), _cure_item("echo_herbs", 100, ["silence"])]
+	var m := {"hp": 1000, "max_hp": 1000, "alive": true, "ailments": ["poison", "silence"]}
+	var p := AutoHeal.plan_items([m], items, ["cure"])
+	assert_eq(p["uses"][0]["item"], "remedy", "150 < 80 + 100")
+	var pricey := [_cure_item("remedy", 300, [], true), _cure_item("antidote", 80, ["poison"]), _cure_item("echo_herbs", 100, ["silence"])]
+	var q := AutoHeal.plan_items([m], pricey, ["cure"])
+	assert_eq((q["uses"] as Array).size(), 2, "300 > 180: the two singles")
+
+
+# ------------------------------------------------------------ the real party: revive, cure, potions
+
+func _give(c: Combatant, id: String, n: int) -> void:
+	c.inventory[id] = int(c.inventory.get(id, 0)) + n
+
+
+func _down(c: Combatant) -> void:
+	c.current_hp = 0
+	c.is_alive = false
+
+
+func test_run_revives_a_fallen_member_with_the_cheapest_revival_spell() -> void:
+	var cleric := _pc("Cleric", "cleric", 1000, 100)
+	cleric.learned_abilities.append("raise")
+	cleric.learned_abilities.append("cure")
+	var rogue := _pc("Rogue", "rogue", 1000, 0)
+	_down(rogue)
+	var raise_cost := int(JobSystem.get_ability_mp_cost(cleric, "raise"))
+	assert_gt(raise_cost, 0, "PRECONDITION: Raise costs MP")
+	var r := AutoHeal.run([cleric, rogue])
+	assert_true(r["ok"], str(r["text"]))
+	assert_true(rogue.is_alive, "Rogue stands up")
+	assert_has(r["revived"], "Rogue")
+	assert_gte(int(r["mp_spent"]), raise_cost)
+	assert_string_contains(str(r["text"]), "revived Rogue")
+
+
+func test_run_revives_with_an_item_when_no_one_has_the_mp() -> void:
+	var cleric := _pc("Cleric", "cleric", 1000, 0)
+	cleric.learned_abilities.append("raise")
+	var rogue := _pc("Rogue", "rogue", 1000, 0)
+	_down(rogue)
+	_give(cleric, "phoenix_down", 2)
+	var r := AutoHeal.run([cleric, rogue])
+	assert_true(r["ok"], str(r["text"]))
+	assert_true(rogue.is_alive)
+	assert_eq(int(cleric.inventory.get("phoenix_down", 0)), 1, "exactly one feather spent")
+	assert_eq(cleric.current_mp, 0, "no MP was available to spend")
+	assert_string_contains(str(r["text"]), "Resurgo Plume")
+
+
+func test_run_never_revives_someone_permanently_dead() -> void:
+	var cleric := _pc("Cleric", "cleric", 1000, 100)
+	cleric.learned_abilities.append("raise")
+	var rogue := _pc("Rogue", "rogue", 1000, 0)
+	_down(rogue)
+	rogue.status_effects.append("permakilled")
+	_give(cleric, "phoenix_down", 1)
+	var r := AutoHeal.run([cleric, rogue])
+	assert_false(rogue.is_alive)
+	assert_eq(cleric.current_mp, 100)
+	assert_eq(int(cleric.inventory.get("phoenix_down", 0)), 1)
+
+
+func test_run_cures_a_lingering_poison_with_the_cheapest_cleanse() -> void:
+	var cleric := _pc("Cleric", "cleric", 1000, 60)
+	cleric.learned_abilities.append("esuna")
+	var fighter := _pc("Fighter", "fighter", 1000, 0)
+	fighter.add_status("poison", 3)
+	assert_true(fighter.has_status("poison"), "PRECONDITION: poisoned")
+	var cost := int(JobSystem.get_ability_mp_cost(cleric, "esuna"))
+	var r := AutoHeal.run([cleric, fighter])
+	assert_true(r["ok"], str(r["text"]))
+	assert_false(fighter.has_status("poison"))
+	assert_eq(cleric.current_mp, 60 - cost)
+	assert_string_contains(str(r["text"]), "cured Fighter (poison)")
+
+
+func test_run_cures_with_an_antidote_when_there_is_no_mp() -> void:
+	var cleric := _pc("Cleric", "cleric", 1000, 0)
+	cleric.learned_abilities.append("esuna")
+	var fighter := _pc("Fighter", "fighter", 1000, 0)
+	fighter.add_status("poison", 3)
+	_give(cleric, "antidote", 2)
+	_give(cleric, "remedy", 1)
+	var r := AutoHeal.run([cleric, fighter])
+	assert_true(r["ok"], str(r["text"]))
+	assert_false(fighter.has_status("poison"))
+	assert_eq(int(cleric.inventory.get("antidote", 0)), 1, "the cheaper antidote, not the remedy")
+	assert_eq(int(cleric.inventory.get("remedy", 0)), 1)
+
+
+func test_run_falls_back_to_potions_when_mp_is_out() -> void:
+	var cleric := _pc("Cleric", "cleric", 1000, 0)
+	cleric.learned_abilities.append("cure")
+	var fighter := _pc("Fighter", "fighter", 500, 0)
+	_give(cleric, "potion", 5)
+	var r := AutoHeal.run([cleric, fighter])
+	assert_true(r["ok"], str(r["text"]))
+	assert_gt(fighter.current_hp, 500, "a potion landed")
+	assert_lt(int(cleric.inventory.get("potion", 0)), 5, "and was taken from the bag")
+	assert_string_contains(str(r["text"]), "Potion")
+
+
+func test_run_prefers_spells_over_potions_when_the_mp_is_there() -> void:
+	var cleric := _pc("Cleric", "cleric", 1000, 60)
+	cleric.learned_abilities.append("cure")
+	var fighter := _pc("Fighter", "fighter", 1000, 0)
+	var one := int(fighter.heal_preview(BattleManager.heal_cast_amount(cleric, JobSystem.get_ability("cure"))))
+	fighter.current_hp = fighter.max_hp - one
+	_give(cleric, "potion", 3)
+	var r := AutoHeal.run([cleric, fighter])
+	assert_true(r["ok"], str(r["text"]))
+	assert_eq(int(cleric.inventory.get("potion", 0)), 3, "no potion is spent while MP covers it")
+
+
+func test_run_never_drinks_an_elixir_even_with_nothing_else() -> void:
+	var cleric := _pc("Cleric", "cleric", 1000, 0)
+	cleric.learned_abilities.append("cure")
+	var fighter := _pc("Fighter", "fighter", 300, 0)
+	for id in ["elixir", "megalixir", "ether", "tent"]:
+		_give(cleric, id, 3)
+	var r := AutoHeal.run([cleric, fighter])
+	assert_false(r["ok"], str(r["text"]))
+	assert_eq(fighter.current_hp, 300)
+	for id in ["elixir", "megalixir", "ether", "tent"]:
+		assert_eq(int(cleric.inventory.get(id, 0)), 3, "%s untouched" % id)
+	assert_eq(cleric.current_mp, 0)
+
+
+func test_run_balances_the_drain_between_two_equal_healers() -> void:
+	var a := _pc("Ana", "cleric", 1000, 30)
+	var b := _pc("Bea", "cleric", 1000, 90)
+	for h in [a, b]:
+		h.learned_abilities.append("cure")
+	var fighter := _pc("Fighter", "fighter", 1000, 0)
+	var one := int(fighter.heal_preview(BattleManager.heal_cast_amount(a, JobSystem.get_ability("cure"))))
+	fighter.current_hp = fighter.max_hp - one
+	var cost := int(JobSystem.get_ability_mp_cost(b, "cure"))
+	var r := AutoHeal.run([a, b, fighter])
+	assert_true(r["ok"], str(r["text"]))
+	assert_eq(a.current_mp, 30, "the 30% healer is spared")
+	assert_eq(b.current_mp, 90 - cost, "the 90% healer pays")
+
+
+func test_the_readout_lines_name_the_revive_the_heal_and_the_cost() -> void:
+	var cleric := _pc("Cleric", "cleric", 1000, 100)
+	cleric.max_mp = 2000
+	cleric.current_mp = 2000
+	for id in ["raise", "cure", "esuna"]:
+		cleric.learned_abilities.append(id)
+	var rogue := _pc("Rogue", "rogue", 1000, 0)
+	_down(rogue)
+	var fighter := _pc("Fighter", "fighter", 800, 0)
+	fighter.add_status("poison", 3)
+	var r := AutoHeal.run([cleric, rogue, fighter])
+	assert_true(r["ok"], str(r["text"]))
+	var lines: Array = r["lines"]
+	assert_gt(lines.size(), 2)
+	assert_string_contains(str(lines[0]), "MP spent")
+	var joined := " ".join(lines.map(func(l): return str(l)))
+	assert_string_contains(joined, "Revived Rogue")
+	assert_string_contains(joined, "Fighter")
+	assert_string_contains(joined, "poison")

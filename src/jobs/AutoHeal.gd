@@ -8,8 +8,13 @@ class_name AutoHeal
 ##  - plan()  — PURE. Plain numbers in, a list of casts out. No Combatant, no autoload.
 ##  - run()   — reads the real party into plan()'s shape, then casts each step through FieldCast.cast,
 ##              so the MP spent and HP added are exactly what casting by hand from Abilities would do.
-## Uses the authored costs and heal formulas as they are (no balance change): only FieldCast's "heal"
-## kind is planned — a revival, MP restore, cleanse or regen is never chosen. KO'd members are skipped.
+## Uses the authored costs and heal formulas as they are (no balance change).
+##
+## struktured 2026-12-05 (design answers on PR #528): one tap does, in this order, REVIVE the fallen,
+## HEAL the hurt, CURE the ailments that outlast a battle — each by spell first (the cheapest, from the
+## most MP-economic healer), then by consumable when MP can't cover it (cheapest first, NEVER an elixir
+## or any item that restores MP). Healer choice is deterministic: lowest cost wins; costs within 10% of
+## the cheapest are a tie, and the tie goes to the healer with the higher MP fraction, so the drain balances.
 
 const INF := 1 << 40
 ## A group heal is never cast more times than this in one plan (keeps the search bounded).
@@ -36,41 +41,122 @@ static func plan(members: Array, healers: Array) -> Dictionary:
 	var mp_after: Array = []
 	for hl in healers:
 		mp_after.append(int(hl.get("mp", 0)))
-	var order: Array = range(healers.size())
-	order.sort_custom(func(a, b): return mp_after[a] > mp_after[b] if mp_after[a] != mp_after[b] else a < b)
 	var casts: Array = []
 	var spent := 0
-	for hi in order:
-		if _sum(deficit) == 0:
+	var used := {}
+	## Phase 1: while some unused healer can afford to finish what they can reach ALONE, the most
+	## MP-economic one does it (ties within TIE_BAND go to the higher MP fraction). Only healers who reach
+	## the same most members are compared, so a self-only heal's tiny bill never "beats" a party heal.
+	while _sum(deficit) > 0:
+		var cands: Array = []
+		for hi in range(healers.size()):
+			if used.has(hi) or not _can_cast(members, healers[hi]):
+				continue
+			var spells := _usable_spells(healers[hi], n)
+			var hm := int(healers[hi].get("member", -1))
+			var reach := _reach_count(spells, hm, deficit)
+			if spells.is_empty() or reach == 0 or _cost_floor(spells, hm, deficit) > int(mp_after[hi]):
+				continue
+			var full := _min_cost_full(spells, hm, deficit)
+			if (full["casts"] as Array).is_empty() or int(full["cost"]) > int(mp_after[hi]):
+				continue
+			cands.append({"idx": hi, "cost": int(full["cost"]), "mp": int(mp_after[hi]),
+				"max_mp": int(healers[hi].get("max_mp", mp_after[hi])), "casts": full["casts"], "reach": reach})
+		if cands.is_empty():
 			break
-		var healer: Dictionary = healers[hi]
-		## A downed healer casts nothing.
-		var hm := int(healer.get("member", -1))
-		if hm >= 0 and hm < n and not (bool(members[hm].get("alive", true)) and int(members[hm].get("hp", 0)) > 0):
-			continue
-		var spells := _usable_spells(healer, n)
-		if spells.is_empty():
-			continue
-		## The exact search is skipped when even a perfect-ratio plan is more than this healer's MP.
-		var full := {"cost": INF, "casts": []}
-		if _cost_floor(spells, hm, deficit) <= int(mp_after[hi]):
-			full = _min_cost_full(spells, hm, deficit)
-		var step_casts: Array
-		if int(full["cost"]) <= int(mp_after[hi]):
-			step_casts = full["casts"]
-		else:
-			step_casts = _budget_casts(spells, hm, deficit, int(mp_after[hi]), members)
-		for c in step_casts:
-			var sp: Dictionary = c["spell"]
-			var amounts: Array = sp["amounts"]
-			for t in c["targets"]:
-				var add: int = min(int(amounts[t]), int(deficit[t]))
-				deficit[t] = int(deficit[t]) - add
-				hp[t] = int(hp[t]) + add
-			mp_after[hi] = int(mp_after[hi]) - int(sp["cost"])
-			spent += int(sp["cost"])
-			casts.append({"healer": hi, "spell": str(sp["id"]), "targets": c["targets"], "cost": int(sp["cost"])})
+		var best_reach := 0
+		for c in cands:
+			best_reach = max(best_reach, int(c["reach"]))
+		var pool: Array = cands.filter(func(c): return int(c["reach"]) == best_reach)
+		var chosen: Dictionary = pool[choose_healer(pool)]
+		var pick_hi: int = chosen["idx"]
+		used[pick_hi] = true
+		_apply_casts(chosen["casts"], pick_hi, deficit, hp, mp_after, casts)
+		spent += int(chosen["cost"])
+	## Phase 2, MP is short: the rest spend what they have, most MP first, lowest HP% first, never below 0.
+	if _sum(deficit) > 0:
+		var order: Array = range(healers.size())
+		order.sort_custom(func(a, b): return mp_after[a] > mp_after[b] if mp_after[a] != mp_after[b] else a < b)
+		for hi in order:
+			if _sum(deficit) == 0:
+				break
+			if used.has(hi) or not _can_cast(members, healers[hi]):
+				continue
+			var spells2 := _usable_spells(healers[hi], n)
+			if spells2.is_empty():
+				continue
+			var step_casts := _budget_casts(spells2, int(healers[hi].get("member", -1)), deficit, int(mp_after[hi]), members)
+			var before_mp := int(mp_after[hi])
+			_apply_casts(step_casts, hi, deficit, hp, mp_after, casts)
+			spent += before_mp - int(mp_after[hi])
 	return {"casts": casts, "mp_spent": spent, "full": _sum(deficit) == 0, "hp_after": hp, "mp_after": mp_after}
+
+
+## Within this share of the cheapest bill, two healers cost "the same" and the MP fraction decides.
+const TIE_BAND_PERCENT := 10
+
+
+## candidates: [{"cost": int, "mp": int, "max_mp": int}, ...] -> the index of the healer who should cast.
+## The cheapest wins; anyone within TIE_BAND_PERCENT of the cheapest is tied with it and the tie goes to the
+## higher remaining MP fraction (balancing the drain), then more MP, then the lower cost, then list order.
+## Deterministic on purpose: the same party and the same tap always pick the same healer.
+static func choose_healer(candidates: Array) -> int:
+	if candidates.is_empty():
+		return -1
+	var cheapest := INF
+	for c in candidates:
+		cheapest = min(cheapest, int(c["cost"]))
+	var pick := -1
+	var pick_frac := -1.0
+	for i in range(candidates.size()):
+		var c: Dictionary = candidates[i]
+		if int(c["cost"]) * 100 > int(cheapest) * (100 + TIE_BAND_PERCENT):
+			continue
+		var frac := float(int(c["mp"])) / float(max(1, int(c.get("max_mp", c["mp"]))))
+		var better := pick < 0
+		if not better:
+			var p: Dictionary = candidates[pick]
+			if frac > pick_frac + 1e-9:
+				better = true
+			elif absf(frac - pick_frac) <= 1e-9:
+				if int(c["mp"]) > int(p["mp"]) or (int(c["mp"]) == int(p["mp"]) and int(c["cost"]) < int(p["cost"])):
+					better = true
+		if better:
+			pick = i
+			pick_frac = frac
+	return pick
+
+
+static func _can_cast(members: Array, healer: Dictionary) -> bool:
+	## A downed healer casts nothing.
+	var hm := int(healer.get("member", -1))
+	if hm >= 0 and hm < members.size():
+		return bool(members[hm].get("alive", true)) and int(members[hm].get("hp", 0)) > 0
+	return true
+
+
+static func _reach_count(spells: Array, healer_member: int, deficit: Array) -> int:
+	var k := 0
+	for i in range(deficit.size()):
+		if int(deficit[i]) <= 0:
+			continue
+		for sp in spells:
+			if _reach(sp, healer_member, i):
+				k += 1
+				break
+	return k
+
+
+static func _apply_casts(step_casts: Array, hi: int, deficit: Array, hp: Array, mp_after: Array, out: Array) -> void:
+	for c in step_casts:
+		var sp: Dictionary = c["spell"]
+		var amounts: Array = sp["amounts"]
+		for t in c["targets"]:
+			var add: int = min(int(amounts[t]), int(deficit[t]))
+			deficit[t] = int(deficit[t]) - add
+			hp[t] = int(hp[t]) + add
+		mp_after[hi] = int(mp_after[hi]) - int(sp["cost"])
+		out.append({"healer": hi, "spell": str(sp["id"]), "targets": c["targets"], "cost": int(sp["cost"])})
 
 
 ## A lower bound on _min_cost_full's cost: every HP this healer can reach, at the best MP-per-HP any spell offers.
@@ -415,68 +501,515 @@ static func gather(party: Array) -> Dictionary:
 				"amounts": amounts,
 			})
 		if not spells.is_empty():
-			healers.append({"member": hi, "mp": int(c.current_mp), "spells": spells})
+			healers.append({"member": hi, "mp": int(c.current_mp), "max_mp": int(c.max_mp), "spells": spells})
 	return {"members": members, "healers": healers}
 
 
-## Plan, then cast each step for real. Returns {"ok", "text", "mp_spent", "healed": {name: hp}}.
-## Never called in battle: the callers are the field menu row and the overworld hotkey.
+# ------------------------------------------------------------ consumables (the fallback when MP runs short)
+
+## Items the fallback may EVER use. Whitelisted by what an item DOES, so a new restorative potion is picked up
+## the day it is authored and anything that touches MP can never be: an item qualifies only if every effect it
+## carries is one of these. Elixirs (heal_mp_percent), Ethers (heal_mp), Tents (save_point_only), the party-wide
+## Elixir Communis (all_party) and every buff or bomb fall outside it by construction.
+const ITEM_EFFECTS_ALLOWED := ["heal_hp", "heal_hp_percent", "revive", "cure_status", "cure_all_status"]
+## ...and belt and braces, by id: struktured 2026-12-05 "don't use elixirs tho". Matched as a substring so
+## elixir / megalixir and any future "*elixir*" stay out even if one were authored without an MP effect.
+const ITEM_ID_NEVER := ["elixir"]
+
+
+## "heal" / "revive" / "cure" when auto-heal may spend this item, "" when it never may.
+static func item_kind(item_id: String, item: Dictionary) -> String:
+	for bad in ITEM_ID_NEVER:
+		if item_id.to_lower().contains(bad):
+			return ""
+	if item.is_empty():
+		return ""
+	## Consumables and curatives only (ItemSystem.ItemCategory: 0 CONSUMABLE, 2 CURATIVE).
+	var cat := int(item.get("category", 0))
+	if cat != 0 and cat != 2:
+		return ""
+	var fx = item.get("effects", {})
+	if typeof(fx) != TYPE_DICTIONARY or (fx as Dictionary).is_empty():
+		return ""
+	for k in (fx as Dictionary).keys():
+		if not ITEM_EFFECTS_ALLOWED.has(str(k)):
+			return ""
+	var revives := bool((fx as Dictionary).get("revive", false))
+	var heals: bool = (fx as Dictionary).has("heal_hp") or (fx as Dictionary).has("heal_hp_percent")
+	var cures: bool = (fx as Dictionary).has("cure_status") or bool((fx as Dictionary).get("cure_all_status", false))
+	if revives:
+		return "revive" if not cures else ""
+	if heals and not cures:
+		return "heal"
+	if cures and not heals:
+		return "cure"
+	return ""
+
+
+## PURE. Which consumables to spend, cheapest first. members: [{"hp","max_hp","alive","revivable","ailments":[ids]}].
+## items: [{"id","kind":"heal"|"revive"|"cure","price":int,"stock":int,"mode":"one"|"all",
+##          "amounts":[int per member — HP a heal adds / the HP a revive stands them up with, 0 = can't],
+##          "cures":[status ids], "cure_all":bool}].
+## kinds picks which stages run, in the fixed order revive -> heal -> cure.
+## Returns {"uses": [{"item": id, "targets": [member idx]}], "hp_after": [int], "alive_after": [bool]}.
+static func plan_items(members: Array, items: Array, kinds: Array = ["revive", "heal", "cure"]) -> Dictionary:
+	var n := members.size()
+	var stock := {}
+	for it in items:
+		stock[str(it["id"])] = int(it.get("stock", 0))
+	var hp: Array = []
+	var alive: Array = []
+	for m in members:
+		hp.append(int(m.get("hp", 0)))
+		alive.append(bool(m.get("alive", true)) and int(m.get("hp", 0)) > 0)
+	var uses: Array = []
+	if kinds.has("revive"):
+		for i in range(n):
+			if alive[i] or not bool(members[i].get("revivable", true)):
+				continue
+			var best: Dictionary = {}
+			for it in items:
+				if str(it["kind"]) != "revive" or int(stock[str(it["id"])]) <= 0 or int((it["amounts"] as Array)[i]) <= 0:
+					continue
+				if best.is_empty() or int(it["price"]) < int(best["price"]) or (int(it["price"]) == int(best["price"]) and str(it["id"]) < str(best["id"])):
+					best = it
+			if best.is_empty():
+				continue
+			stock[str(best["id"])] = int(stock[str(best["id"])]) - 1
+			alive[i] = true
+			hp[i] = min(int(members[i]["max_hp"]), int((best["amounts"] as Array)[i]))
+			uses.append({"item": str(best["id"]), "targets": [i]})
+	if kinds.has("heal"):
+		var d: Array = []
+		for i in range(n):
+			d.append(max(0, int(members[i]["max_hp"]) - int(hp[i])) if alive[i] else 0)
+		var guard := 0
+		while guard < 256 and _sum(d) > 0:
+			guard += 1
+			var live_items: Array = []
+			for it in items:
+				if str(it["kind"]) == "heal" and int(stock[str(it["id"])]) > 0:
+					## Priced in gold, not MP: _best_for reads "cost", and "cheapest first" is the item's own price.
+					var priced: Dictionary = it.duplicate()
+					priced["cost"] = int(it["price"])
+					live_items.append(priced)
+			if live_items.is_empty():
+				break
+			var picked := false
+			var has_group := false
+			for it in live_items:
+				if str(it["mode"]) == "all":
+					has_group = true
+			for t in _by_hp_pct(state_with_hp(members, hp, d), d):
+				## No party-wide item in the bag: the exact cheapest-gold way to cover this member's gap
+				## (two small potions beat one big one when they cost less), if the bag holds enough of them.
+				if not has_group:
+					var reach_items: Array = live_items.filter(func(x): return int((x["amounts"] as Array)[t]) > 0)
+					var table := _cover_table(reach_items, t, int(d[t]))
+					if not reach_items.is_empty() and int(table["cost"][int(d[t])]) < INF:
+						var counts := {}
+						var seq: Array = _unwind(table, int(d[t]))
+						for sp2 in seq:
+							counts[str(sp2["id"])] = int(counts.get(str(sp2["id"]), 0)) + 1
+						var fits := true
+						for k in counts:
+							if int(counts[k]) > int(stock[k]):
+								fits = false
+						if fits:
+							for sp2 in seq:
+								uses.append({"item": str(sp2["id"]), "targets": [t]})
+								stock[str(sp2["id"])] = int(stock[str(sp2["id"])]) - 1
+							hp[t] = int(hp[t]) + min(int(d[t]), _sum_amounts(seq, t))
+							d[t] = 0
+							picked = true
+							break
+				var choice := _best_for(live_items, -1, d, t, INF)
+				if choice.is_empty():
+					continue
+				var sp: Dictionary = choice["spell"]
+				for i in choice["targets"]:
+					var add: int = min(int((sp["amounts"] as Array)[i]), int(d[i]))
+					d[i] = int(d[i]) - add
+					hp[i] = int(hp[i]) + add
+				stock[str(sp["id"])] = int(stock[str(sp["id"])]) - 1
+				uses.append({"item": str(sp["id"]), "targets": choice["targets"]})
+				picked = true
+				break
+			if not picked:
+				break
+	if kinds.has("cure"):
+		for i in range(n):
+			if not alive[i]:
+				continue
+			var remaining: Array = []
+			for s2 in members[i].get("ailments", []):
+				remaining.append(str(s2))
+			var guard2 := 0
+			while not remaining.is_empty() and guard2 < 16:
+				guard2 += 1
+				## Cheapest single item per remaining ailment, and the cheapest cure-all.
+				var singles_total := 0
+				var all_single := true
+				var single_pick := {}
+				for st in remaining:
+					var b: Dictionary = {}
+					for it in items:
+						if str(it["kind"]) == "cure" and int(stock[str(it["id"])]) > 0 and (it.get("cures", []) as Array).has(st):
+							if b.is_empty() or int(it["price"]) < int(b["price"]) or (int(it["price"]) == int(b["price"]) and str(it["id"]) < str(b["id"])):
+								b = it
+					if b.is_empty():
+						all_single = false
+					else:
+						single_pick[st] = b
+				var picked_set := {}
+				for st in single_pick:
+					picked_set[str(single_pick[st]["id"])] = single_pick[st]
+				for k in picked_set:
+					singles_total += int(picked_set[k]["price"])
+				var cure_all: Dictionary = {}
+				for it in items:
+					if str(it["kind"]) == "cure" and bool(it.get("cure_all", false)) and int(stock[str(it["id"])]) > 0:
+						if cure_all.is_empty() or int(it["price"]) < int(cure_all["price"]):
+							cure_all = it
+				var use_all := not cure_all.is_empty() and (not all_single or (int(cure_all["price"]) <= singles_total and remaining.size() > 1))
+				if use_all:
+					stock[str(cure_all["id"])] = int(stock[str(cure_all["id"])]) - 1
+					uses.append({"item": str(cure_all["id"]), "targets": [i]})
+					remaining.clear()
+				elif not single_pick.is_empty():
+					for k in picked_set:
+						if int(stock[k]) <= 0:
+							continue
+						stock[k] = int(stock[k]) - 1
+						uses.append({"item": str(k), "targets": [i]})
+						var cured: Array = picked_set[k].get("cures", [])
+						remaining = remaining.filter(func(x): return not cured.has(x))
+					## Anything no item can lift stays as it is.
+					remaining.clear()
+				else:
+					break
+	return {"uses": uses, "hp_after": hp, "alive_after": alive}
+
+
+static func _sum_amounts(seq: Array, t: int) -> int:
+	var total := 0
+	for sp in seq:
+		total += int((sp["amounts"] as Array)[t])
+	return total
+
+
+static func state_with_hp(members: Array, hp: Array, d: Array) -> Array:
+	var out: Array = []
+	for i in range(members.size()):
+		out.append({"max_hp": int(members[i]["max_hp"]), "hp": int(hp[i])})
+	return out
+
+
+# ------------------------------------------------------------ the real party
+
+static func _alive(c) -> bool:
+	return c is Combatant and is_instance_valid(c) and c.is_alive
+
+
+static func _can_use_magic(c) -> bool:
+	## Silence stays on between fights and blocks casting (JobSystem.can_use_ability): no casts from them.
+	return _alive(c) and not c.has_status("silence")
+
+
+## Ailments an item can lift out of battle: FieldCast's own list minus doom (only a cleanse spell zeroes the counter).
+static func _item_ailments(c: Combatant) -> Array[String]:
+	var out: Array[String] = []
+	for s in FieldCast._ailments(c):
+		if str(s) != "doom":
+			out.append(str(s))
+	return out
+
+
+## The cheapest known spell of this FieldCast kind that `healer` can pay for and aim at `target` -> {"id","cost"} or {}.
+static func _cheapest_spell(healer: Combatant, kind: String, target: Combatant) -> Dictionary:
+	if not _can_use_magic(healer):
+		return {}
+	var best: Dictionary = {}
+	for id in healer.get_known_abilities():
+		var ability: Dictionary = JobSystem.get_ability(str(id))
+		if ability.is_empty() or FieldCast.kind(ability) != kind:
+			continue
+		var mode := FieldCast.target_mode(ability)
+		if mode == "self" and healer != target:
+			continue
+		var cost := int(JobSystem.get_ability_mp_cost(healer, str(id)))
+		if cost > int(healer.current_mp):
+			continue
+		if FieldCast.refusal(ability, target) != "":
+			continue
+		if best.is_empty() or cost < int(best["cost"]) or (cost == int(best["cost"]) and str(id) < str(best["id"])):
+			best = {"id": str(id), "cost": cost, "mode": mode}
+	return best
+
+
+## Revive or cure ONE member with the most MP-economic healer's cheapest spell. Returns the caster's name or "".
+static func _cast_for(party: Array, kind: String, target: Combatant) -> Dictionary:
+	var cands: Array = []
+	var picks: Array = []
+	for c in party:
+		var sp := _cheapest_spell(c, kind, target)
+		if sp.is_empty():
+			continue
+		cands.append({"cost": int(sp["cost"]), "mp": int(c.current_mp), "max_mp": int(c.max_mp)})
+		picks.append({"caster": c, "spell": sp})
+	if cands.is_empty():
+		return {}
+	var w: Dictionary = picks[choose_healer(cands)]
+	var caster: Combatant = w["caster"]
+	var spell_id: String = w["spell"]["id"]
+	var targets: Array = party if str(w["spell"]["mode"]) == "all" else [target]
+	var r: Dictionary = FieldCast.cast(caster, spell_id, targets)
+	if not bool(r.get("ok", false)):
+		return {}
+	return {"caster": str(caster.combatant_name), "spell": str(JobSystem.get_ability(spell_id).get("name", spell_id))}
+
+
+## Item inputs for plan_items, read from the party's shared bag through ItemSystem's own estimates.
+static func _gather_items(party: Array, members: Array) -> Array:
+	var out: Array = []
+	var bag: Dictionary = ItemSystem.party_inventory(party)
+	var ids: Array = bag.keys()
+	ids.sort()
+	for id in ids:
+		var item: Dictionary = ItemSystem.get_item(str(id))
+		var kind := item_kind(str(id), item)
+		if kind == "":
+			continue
+		var fx: Dictionary = item.get("effects", {})
+		var mode := "all" if int(item.get("target_type", 0)) == ItemSystem.TargetType.ALL_ALLIES else "one"
+		if mode == "all" and kind != "heal":
+			continue
+		var amounts: Array = []
+		for t in party:
+			var amt := 0
+			if t is Combatant and is_instance_valid(t):
+				amt = int(ItemSystem.estimate_item_revive(str(id), t)) if kind == "revive" else (int(ItemSystem.estimate_item_heal(str(id), t)) if kind == "heal" else 1)
+			amounts.append(amt)
+		var cures: Array = []
+		for s in fx.get("cure_status", []):
+			cures.append(str(s))
+		out.append({"id": str(id), "kind": kind, "price": int(item.get("cost", 0)), "stock": int(bag[id]), "mode": mode,
+			"amounts": amounts, "cures": cures, "cure_all": bool(fx.get("cure_all_status", false)), "name": str(item.get("name", id))})
+	return out
+
+
+static func _member_states(party: Array) -> Array:
+	var out: Array = []
+	for m in party:
+		var ok: bool = m is Combatant and is_instance_valid(m)
+		out.append({
+			"hp": int(m.current_hp) if ok else 0,
+			"max_hp": int(m.max_hp) if ok else 0,
+			"alive": bool(m.is_alive) if ok else false,
+			"revivable": ok and not m.is_alive and m.can_be_revived(),
+			"ailments": _item_ailments(m) if ok and m.is_alive else [],
+		})
+	return out
+
+
+## Spend consumables for ONE stage (revive, heal or cure). Every use is re-checked by ItemSystem's own
+## no-op guard first, so the bag is never spent on something that would do nothing.
+static func _use_items(party: Array, kind: String, ctx: Dictionary) -> void:
+	if party.is_empty():
+		return
+	var members := _member_states(party)
+	var items := _gather_items(party, members)
+	if items.is_empty():
+		return
+	var p := plan_items(members, items, [kind])
+	var by_id := {}
+	for it in items:
+		by_id[str(it["id"])] = it
+	var user = party[0]
+	for u in p["uses"]:
+		var id := str(u["item"])
+		var targets: Array[Combatant] = []
+		for t in u["targets"]:
+			targets.append(party[int(t)])
+		if ItemSystem.party_item_count(party, id) <= 0:
+			continue
+		if str(ItemSystem.ineffective_use_reason(id, targets)) != "":
+			continue
+		if ItemSystem.use_item(user, id, targets):
+			ItemSystem.take_party_item(user, party, id)
+			var nm := str(by_id[id]["name"])
+			ctx["items"][nm] = int(ctx["items"].get(nm, 0)) + 1
+
+
+## One tap: revive, heal, cure — spells first, consumables when MP can't cover it. Field only: the callers are
+## the field menu row and the overworld hotkey, never battle.
+## Returns {"ok", "text", "lines": [readout lines, headline first], "mp_spent", "healed": {name: hp},
+##          "revived": [names], "cured": [names], "items": {item name: count}}.
 static func run(party: Array) -> Dictionary:
-	var input := gather(party)
-	var healers: Array = input["healers"]
-	var injured := 0
-	for m in input["members"]:
-		if bool(m["alive"]) and int(m["hp"]) < int(m["max_hp"]):
-			injured += 1
-	if injured == 0:
-		return {"ok": false, "text": "Everyone is already at full HP.", "mp_spent": 0, "healed": {}}
-	if healers.is_empty():
-		return {"ok": false, "text": "No one in the party can cast a healing spell.", "mp_spent": 0, "healed": {}}
-	var p := plan(input["members"], healers)
-	if (p["casts"] as Array).is_empty():
-		var why := "Not enough MP to heal anyone." if _any_reach(input["members"], healers) else "No one's healing spell reaches who is hurt."
-		return {"ok": false, "text": why, "mp_spent": 0, "healed": {}}
+	var down0 := 0
+	var hurt0 := 0
+	var ailing0 := 0
+	for m in party:
+		if not (m is Combatant and is_instance_valid(m)):
+			continue
+		if not m.is_alive:
+			if m.can_be_revived():
+				down0 += 1
+		else:
+			if m.current_hp < m.max_hp:
+				hurt0 += 1
+			if not FieldCast._ailments(m).is_empty():
+				ailing0 += 1
+	if down0 + hurt0 + ailing0 == 0:
+		return _result(false, "Everyone is already at full HP, up and clear of ailments.", [], 0, {}, [], [], {})
 	var before_hp: Array = []
 	var before_mp: Dictionary = {}
 	for m in party:
 		before_hp.append(int(m.current_hp) if m is Combatant else 0)
-	for h in healers:
-		var c: Combatant = party[int(h["member"])]
-		before_mp[c] = int(c.current_mp)
-	var spell_counts: Dictionary = {}
-	for step in p["casts"]:
-		var caster: Combatant = party[int(healers[int(step["healer"])]["member"])]
-		var targets: Array = []
-		for t in step["targets"]:
-			targets.append(party[int(t)])
-		var r: Dictionary = FieldCast.cast(caster, str(step["spell"]), targets)
-		if not bool(r.get("ok", false)):
-			continue
-		var key := "%s|%s" % [caster.combatant_name, str(JobSystem.get_ability(str(step["spell"])).get("name", step["spell"]))]
-		spell_counts[key] = int(spell_counts.get(key, 0)) + 1
+		if m is Combatant:
+			before_mp[m] = int(m.current_mp)
+	var ctx := {"items": {}, "casts": {}}
+	var revived: Array[String] = []
+	var cured: Array[String] = []
+
+	## 1. REVIVE the fallen: the cheapest revival spell from the most economic healer, else a revive item.
+	for t in party:
+		if t is Combatant and is_instance_valid(t) and not t.is_alive and t.can_be_revived():
+			var r := _cast_for(party, "revive", t)
+			if not r.is_empty() and t.is_alive:
+				revived.append(str(t.combatant_name))
+				ctx["casts"]["%s: %s" % [r["caster"], r["spell"]]] = 1 + int(ctx["casts"].get("%s: %s" % [r["caster"], r["spell"]], 0))
+	var down_names := {}
+	for t in party:
+		if t is Combatant and not t.is_alive:
+			down_names[str(t.combatant_name)] = true
+	_use_items(party, "revive", ctx)
+	for t in party:
+		if t is Combatant and t.is_alive and down_names.has(str(t.combatant_name)) and not revived.has(str(t.combatant_name)):
+			revived.append(str(t.combatant_name))
+
+	## 2. HEAL the hurt with the planner, then consumables for what MP couldn't cover.
+	var input := gather(party)
+	if not (input["healers"] as Array).is_empty():
+		var p := plan(input["members"], input["healers"])
+		for step in p["casts"]:
+			var caster: Combatant = party[int(input["healers"][int(step["healer"])]["member"])]
+			var targets: Array = []
+			for t in step["targets"]:
+				targets.append(party[int(t)])
+			var rr: Dictionary = FieldCast.cast(caster, str(step["spell"]), targets)
+			if bool(rr.get("ok", false)):
+				var key := "%s: %s" % [caster.combatant_name, str(JobSystem.get_ability(str(step["spell"])).get("name", step["spell"]))]
+				ctx["casts"][key] = 1 + int(ctx["casts"].get(key, 0))
+	_use_items(party, "heal", ctx)
+
+	## 3. CURE what outlasts a battle: the cheapest cleanse spell, else a curative item.
+	for t in party:
+		if t is Combatant and is_instance_valid(t) and t.is_alive and not FieldCast._ailments(t).is_empty():
+			var had := FieldCast._ailments(t)
+			var cr := _cast_for(party, "cleanse", t)
+			if not cr.is_empty():
+				cured.append("%s (%s)" % [t.combatant_name, ", ".join(had)])
+				ctx["casts"]["%s: %s" % [cr["caster"], cr["spell"]]] = 1 + int(ctx["casts"].get("%s: %s" % [cr["caster"], cr["spell"]], 0))
+	var ail_before := {}
+	for t in party:
+		if t is Combatant and t.is_alive:
+			ail_before[str(t.combatant_name)] = _item_ailments(t)
+	_use_items(party, "cure", ctx)
+	for t in party:
+		if t is Combatant and t.is_alive and ail_before.has(str(t.combatant_name)):
+			var was: Array = ail_before[str(t.combatant_name)]
+			var now := _item_ailments(t)
+			var lifted: Array = was.filter(func(s): return not now.has(s))
+			if not lifted.is_empty():
+				cured.append("%s (%s)" % [t.combatant_name, ", ".join(lifted)])
+
 	var spent := 0
 	for c in before_mp:
 		spent += int(before_mp[c]) - int(c.current_mp)
 	var healed: Dictionary = {}
-	var parts: Array[String] = []
+	var heal_parts: Array[String] = []
 	for i in range(party.size()):
 		var m = party[i]
-		if m is Combatant and int(m.current_hp) > int(before_hp[i]):
+		if m is Combatant and m.is_alive and not revived.has(str(m.combatant_name)) and int(m.current_hp) > int(before_hp[i]):
 			healed[str(m.combatant_name)] = int(m.current_hp) - int(before_hp[i])
-			parts.append("%s +%d" % [m.combatant_name, int(m.current_hp) - int(before_hp[i])])
-	if parts.is_empty():
-		return {"ok": false, "text": "No one needed healing.", "mp_spent": spent, "healed": {}}
-	var cast_parts: Array[String] = []
-	for key in spell_counts:
-		var bits: PackedStringArray = str(key).split("|")
-		cast_parts.append("%s: %s x%d" % [bits[0], bits[1], int(spell_counts[key])])
-	## The toast stays one short line (who, how much, what it cost); the spell breakdown goes to the log.
-	var text := "Auto-Heal (%d MP): %s." % [spent, ", ".join(parts)]
-	print("[AutoHeal] %s | casts: %s" % [text, "; ".join(cast_parts)])
-	var still := 0
+			heal_parts.append("%s +%d" % [m.combatant_name, int(m.current_hp) - int(before_hp[i])])
+	var changed: bool = not heal_parts.is_empty() or not revived.is_empty() or not cured.is_empty() or not (ctx["items"] as Dictionary).is_empty()
+	if not changed:
+		var injured_only: bool = down0 == 0 and ailing0 == 0
+		var why := "Not enough MP, and no usable items, to help anyone."
+		var gi := gather(party)
+		if (gi["healers"] as Array).is_empty() and (ItemSystem.party_inventory(party)).is_empty():
+			why = "No one in the party can cast a healing spell, and there are no healing items."
+		elif injured_only and not (gi["healers"] as Array).is_empty() and not _any_reach(gi["members"], gi["healers"]):
+			why = "No one's healing spell reaches who is hurt."
+		elif injured_only:
+			why = "Not enough MP to heal anyone."
+		return _result(false, why, [], spent, {}, [], [], {})
+	var item_parts: Array[String] = []
+	for nm in ctx["items"]:
+		item_parts.append("%s x%d" % [nm, int(ctx["items"][nm])])
+	var detail: Array[String] = []
+	if not revived.is_empty():
+		var rv: Array[String] = []
+		for m in party:
+			if m is Combatant and revived.has(str(m.combatant_name)):
+				rv.append("%s (%d/%d HP)" % [m.combatant_name, m.current_hp, m.max_hp])
+		detail.append("revived %s" % ", ".join(rv))
+	if not heal_parts.is_empty():
+		detail.append(", ".join(heal_parts))
+	if not cured.is_empty():
+		detail.append("cured %s" % ", ".join(cured))
+	if not item_parts.is_empty():
+		detail.append("used %s" % ", ".join(item_parts))
+	var left: Array[String] = []
+	var still_hurt := 0
+	var still_down := 0
+	var still_ailing := 0
 	for m in party:
-		if m is Combatant and m.is_alive and int(m.current_hp) < int(m.max_hp):
-			still += 1
-	if still > 0:
-		text += " Out of MP, %d still hurt." % still
-	return {"ok": true, "text": text, "mp_spent": spent, "healed": healed, "casts": cast_parts}
+		if not (m is Combatant and is_instance_valid(m)):
+			continue
+		if not m.is_alive:
+			if m.can_be_revived():
+				still_down += 1
+		else:
+			if m.current_hp < m.max_hp:
+				still_hurt += 1
+			if not _item_ailments(m).is_empty():
+				still_ailing += 1
+	if still_down > 0:
+		left.append("%d still down" % still_down)
+	if still_hurt > 0:
+		left.append("%d still hurt" % still_hurt)
+	if still_ailing > 0:
+		left.append("%d still ailing" % still_ailing)
+	var text := "Auto-Heal (%d MP): %s." % [spent, "; ".join(detail)]
+	if not left.is_empty():
+		text += " Out of MP and items, %s." % ", ".join(left)
+	var lines: Array[String] = ["Auto-Heal: %d MP spent" % spent]
+	for d in detail:
+		lines.append(d.substr(0, 1).to_upper() + d.substr(1))
+	if not left.is_empty():
+		lines.append("Out of MP and items: %s" % ", ".join(left))
+	var casts: Array[String] = []
+	for k in ctx["casts"]:
+		casts.append("%s x%d" % [k, int(ctx["casts"][k])])
+	print("[AutoHeal] %s | casts: %s" % [text, "; ".join(casts)])
+	return _result(true, text, lines, spent, healed, revived, cured, ctx["items"])
+
+
+static func _result(ok: bool, text: String, lines: Array, spent: int, healed: Dictionary, revived: Array, cured: Array, items: Dictionary) -> Dictionary:
+	var out_lines: Array = lines if not lines.is_empty() else [text]
+	return {"ok": ok, "text": text, "lines": out_lines, "mp_spent": spent, "healed": healed, "revived": revived, "cured": cured, "items": items}
+
+
+## The overworld hotkey's feedback: no menu is open, so the lines go up as a short stack of toasts
+## (headline green, one line per thing that happened) — each one short enough to read at a glance.
+static func announce(parent: Node, r: Dictionary) -> void:
+	var lines: Array = r.get("lines", [str(r.get("text", ""))])
+	if not bool(r.get("ok", false)):
+		Toast.show_warning(parent, str(lines[0]) if not lines.is_empty() else "")
+		return
+	Toast.show_success(parent, str(lines[0]))
+	for i in range(1, lines.size()):
+		Toast.show(parent, str(lines[i]), Toast.DEFAULT_COLOR, 4.0)
