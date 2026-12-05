@@ -137,6 +137,32 @@ const SCHEMA_PARTY_LINE: Dictionary = {
 	"mood": "String",
 }
 
+## What the JSON guard requires of a party line: the line. validate_party_line already makes a missing mood neutral.
+const PARTY_LINE_GUARD: Dictionary = {"line": "String"}
+
+
+## The server is still asked for SCHEMA_PARTY_LINE in full (mood stays generated, per its pinned gap); only the guard is lighter.
+static func party_line_wire_schema() -> Dictionary:
+	return _wire_for(SCHEMA_PARTY_LINE)
+
+
+## What the JSON guard requires of a composition: the rules. validate_rule_composition already reads a missing name or description as empty.
+const RULE_COMPOSITION_GUARD: Dictionary = {"rules_json": "Variant"}
+
+
+## What the JSON guard requires of a combined reply: the reply. validate_combined_reply already supplies default choices when they are missing.
+const COMBINED_REPLY_GUARD: Dictionary = {"reply": "String"}
+
+
+## The server is still asked for both keys; only the guard stops discarding a reply that came without choices.
+static func combined_reply_wire_schema() -> Dictionary:
+	return _wire_for(SCHEMA_COMBINED_REPLY)
+
+
+## LLMService's own schema translation, so the wire a light guard sends is exactly what the full guard would have sent.
+static func _wire_for(schema: Dictionary) -> Dictionary:
+	return load("res://src/llm/LLMService.gd").to_json_schema(schema)
+
 ## Schema for the rule-composition assistant (autobattle/autogrind). Flat
 ## shape only — LLMService's _guard_json only validates top-level primitive
 ## types, so the nested rule list travels as a JSON string in rules_json
@@ -800,8 +826,14 @@ static func build_boss_intent(
 		recent_lines.append("  - [%s] %s used %s%s%s" % [kind, actor, _ability_named(ability), tgt_tag, dmg_tag])
 
 	var intent_block: String = ""
+	var leans_raw: Variant = ctx.get("intent_leans", {})
+	var leans: Dictionary = leans_raw if leans_raw is Dictionary else {}
 	for id in intents:
 		var desc: String = str(INTENT_DESCRIPTIONS.get(str(id), ""))
+		## A posture whose authored bias raises abilities says which; derived from the same bias the battle reads.
+		var lean: String = _intent_lean_text(leans.get(str(id), []))
+		if lean != "":
+			desc = ("%s Here: %s" % [desc, lean]) if desc != "" else lean
 		intent_block += ("  - %s: %s\n" % [str(id), desc]) if desc != "" else ("  - %s\n" % str(id))
 	if intent_block.is_empty():
 		intent_block = "  - (no scripted intents available — return empty intent_id)\n"
@@ -1397,6 +1429,16 @@ static func _name_rule(job_ids: Array, ability_ids: Array = []) -> String:
 	return ""
 
 
+## `lean into fire_breath "Fire Breath" and magma_eruption "Magma Eruption".` for the abilities a posture raises; "" for none.
+static func _intent_lean_text(ability_ids: Variant) -> String:
+	if not (ability_ids is Array) or (ability_ids as Array).is_empty():
+		return ""
+	var named: PackedStringArray = PackedStringArray()
+	for aid in ability_ids:
+		named.append(_ability_named(str(aid)))
+	return "lean into %s." % " and ".join(named)
+
+
 ## An ability as the menu names it beside its id (`cure "Sanatio"`); the bare id where they agree or it is unknown.
 static func _ability_named(ability_id: String) -> String:
 	if ability_id == "" or ability_id == "?":
@@ -1788,6 +1830,48 @@ static func spoken_line(line: String) -> String:
 	return s
 
 
+## The reply shape the server enforces: intent_id limited to this phase's listed ids; {} with none listed, so the guard's own schema is sent.
+static func boss_intent_wire_schema(available_intents: Array) -> Dictionary:
+	var ids: Array = []
+	for a in available_intents:
+		ids.append(str(a))
+	if ids.is_empty():
+		return {}
+	return {
+		"type": "object",
+		"properties": {"intent_id": {"enum": ids}, "reason": {"type": "string"}, "taunt": {"type": "string"}},
+		"required": ["intent_id", "reason", "taunt"],
+	}
+
+
+## The listed id a model's answer names, or "" — case, quotes and an echoed ": description" do not hide it; nothing outside the list passes.
+static func canonical_intent_id(answer: String, available_intents: Array) -> String:
+	var candidates: Array[String] = [_intent_key(answer)]
+	var colon: int = answer.find(":")
+	if colon > 0:
+		candidates.append(_intent_key(answer.left(colon)))
+	for key in candidates:
+		if key.is_empty():
+			continue
+		for a in available_intents:
+			if _intent_key(str(a)) == key:
+				return str(a)
+	return ""
+
+
+## Lower-case, outer punctuation off, spaces and hyphens as underscores: "`Ember-Judge`." and "ember_judge" are one key.
+static func _intent_key(s: String) -> String:
+	var k: String = s.strip_edges().to_lower()
+	while not k.is_empty() and k.left(1) in INTENT_ID_TRIM:
+		k = k.substr(1)
+	while not k.is_empty() and k.right(1) in INTENT_ID_TRIM:
+		k = k.left(k.length() - 1)
+	return k.strip_edges().replace(" ", "_").replace("-", "_")
+
+
+const INTENT_ID_TRIM := ["\"", "'", "`", ".", ",", "!", "*", "-", " ", "[", "]", "(", ")", "<", ">"]
+
+
 static func validate_boss_intent(raw: Variant, available_intents: Array) -> Dictionary:
 	if not (raw is Dictionary):
 		return FALLBACK_BOSS_INTENT.duplicate()
@@ -1802,12 +1886,8 @@ static func validate_boss_intent(raw: Variant, available_intents: Array) -> Dict
 
 	# Gate: intent_id MUST be in the boss's pre-filtered intent list.
 	# This is the stakes guardrail — the LLM never invents an intent.
-	var allowed: bool = false
-	for a in available_intents:
-		if str(a) == intent_id:
-			allowed = true
-			break
-	if not allowed:
+	intent_id = canonical_intent_id(intent_id, available_intents)
+	if intent_id.is_empty():
 		return FALLBACK_BOSS_INTENT.duplicate()
 
 	var reason: String = ""

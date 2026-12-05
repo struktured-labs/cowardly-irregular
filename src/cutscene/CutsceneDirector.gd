@@ -132,6 +132,10 @@ var _timer_flag: String = ""
 
 ## Staged-mode state (presentation:"staged" — CT-style live-world scene direction).
 var _staged: bool = false
+## presentation:"pop" — the lightweight in-place party pop (see PartyPop). Implies _staged for the puppet steps, but hides nothing but the player, and only while the pop is open.
+var _pop: bool = false
+## What the last pop did, in order ("expand", "step_out:rogue", "dialogue", "step_back:rogue", "collapse", "restored"). The tests read it; nothing else does.
+var pop_trace: Array[String] = []
 var _actors: Dictionary = {}
 var _stage_hidden: Array = []
 var _stage_cam_base_offset: Vector2 = Vector2.INF
@@ -277,6 +281,10 @@ func _process(delta: float) -> void:
 		ilm_hb.push_lock("cutscene")
 		_holds_input_lock = true
 
+	# A pop is a one-line aside, not a story beat: a single tap of cancel passes it (the hold-to-skip bar is for scenes you can lose).
+	if _pop and not _skipping and not _battle_in_flight and Input.is_action_just_pressed("ui_cancel"):
+		_trigger_skip()
+
 	# Handle skip input (hold B/X/Escape) — inert while a duel owns the screen, and the hold resets at that boundary
 	var skip_pressed = Input.is_action_pressed("ui_cancel") and not _battle_in_flight
 	if skip_pressed and not _skipping:
@@ -351,8 +359,11 @@ func play_cutscene(cutscene_id: String, replay: bool = false) -> void:
 	visible = true
 
 	# Staged mode: live world stays visible — no backdrop, no dim, puppets act in-scene.
-	_staged = str(data.get("presentation", "")) == "staged" and not _replay  # a replay has no authored stage under it — overlay
-	if _staged:
+	_pop = str(data.get("presentation", "")) == PartyPop.PRESENTATION and not _replay  # a replay has no live map under it — plain dialogue over a backdrop
+	_staged = (str(data.get("presentation", "")) == "staged" or _pop) and not _replay  # a replay has no authored stage under it — overlay
+	if _pop:
+		_begin_pop_staging()
+	elif _staged:
 		var cn = data.get("conscript_nearby", null)
 		_conscript_spec = cn if cn is Dictionary else ({} if cn == null else {"radius": CONSCRIPT_RADIUS_DEFAULT})
 		_begin_staging(_scene_spawns_party_puppet(data))
@@ -417,8 +428,11 @@ func play_cutscene_from_data(cutscene_id: String, data: Dictionary, replay: bool
 	visible = true
 
 	# Same staged-mode gate as play_cutscene — keep the two entry points in sync.
-	_staged = str(data.get("presentation", "")) == "staged" and not _replay  # a replay has no authored stage under it — overlay
-	if _staged:
+	_pop = str(data.get("presentation", "")) == PartyPop.PRESENTATION and not _replay  # a replay has no live map under it — plain dialogue over a backdrop
+	_staged = (str(data.get("presentation", "")) == "staged" or _pop) and not _replay  # a replay has no authored stage under it — overlay
+	if _pop:
+		_begin_pop_staging()
+	elif _staged:
 		var cn = data.get("conscript_nearby", null)
 		_conscript_spec = cn if cn is Dictionary else ({} if cn == null else {"radius": CONSCRIPT_RADIUS_DEFAULT})
 		_begin_staging(_scene_spawns_party_puppet(data))
@@ -465,6 +479,11 @@ func _execute_step(step: Dictionary) -> void:
 	var step_type = step.get("type", "")
 	_step_before = _step_now
 	_step_now = str(step_type)
+	if _black_held_for_chain and not STEPS_THAT_SHOW_NOTHING.has(_step_now):
+		_black_held_for_chain = false
+		if _step_now != "fade_from_black" and _step_now != "fade_to_black":
+			_effects_rect.visible = false
+			_effects_rect.color = Color(0, 0, 0, 0)
 	match step_type:
 		"dialogue":
 			await _step_dialogue(step)
@@ -534,6 +553,8 @@ func _execute_step(step: Dictionary) -> void:
 			await _step_hop(step)
 		"say":
 			await _step_say(step)
+		"party_pop":
+			await _step_party_pop(step)
 		"nearby_face":
 			_step_nearby_face(step)
 		"nearby_scatter":
@@ -613,7 +634,9 @@ func _step_choice(step: Dictionary) -> void:
 		push_warning("CutsceneDirector._step_choice: 'options' array empty — choice has nothing to present, skipping")
 		return
 
-	# Show the prompt as narration first (skipped if empty).
+	# Show the prompt as narration first (skipped if empty). Leave it on
+	# screen under the menu so the player can still read the last words.
+	var dialogue = null
 	if prompt != "":
 		var narration_line: Dictionary = {
 			"speaker": "",
@@ -621,12 +644,15 @@ func _step_choice(step: Dictionary) -> void:
 			"theme": "narrator",
 			"portrait": "narrator",
 		}
-		var dialogue = _get_or_create_dialogue()
-		dialogue.show_dialogue([narration_line])
+		dialogue = _get_or_create_dialogue()
+		var hold_line: bool = not _replay and not _skipping
+		dialogue.show_dialogue([narration_line], hold_line)
 		await dialogue.dialogue_finished
 
 	# A replay keeps the prompt and drops the menu — _set_choice_flag discards the pick, and the menu refuses B.
 	if _replay:
+		if dialogue and is_instance_valid(dialogue) and dialogue.has_method("dismiss_held_line"):
+			dialogue.dismiss_held_line()
 		return
 
 	# Build the choice text list alongside the options that own those texts — an option with no text cannot be the answer.
@@ -636,11 +662,15 @@ func _step_choice(step: Dictionary) -> void:
 		choice_texts.append(str(opt.get("text", "")))
 	if choice_texts.is_empty():
 		push_warning("CutsceneDirector._step_choice: no valid option texts after filtering — skipping")
+		if dialogue and is_instance_valid(dialogue) and dialogue.has_method("dismiss_held_line"):
+			dialogue.dismiss_held_line()
 		return
 
 	# Skip path: answer among the options the player WOULD have been shown, never one filtered out.
 	if _skipping:
 		_set_choice_flag(skip_answer(presented))
+		if dialogue and is_instance_valid(dialogue) and dialogue.has_method("dismiss_held_line"):
+			dialogue.dismiss_held_line()
 		return
 
 	# Present the menu and await selection.
@@ -663,6 +693,8 @@ func _step_choice(step: Dictionary) -> void:
 	var result: String = await menu.present(choice_texts)
 	_choice_menu = null
 	layer.queue_free()
+	if dialogue and is_instance_valid(dialogue) and dialogue.has_method("dismiss_held_line"):
+		dialogue.dismiss_held_line()
 
 	# Find the matched option. Empty (cancel) falls back to the first one shown.
 	var matched: Dictionary = presented[0]
@@ -709,8 +741,9 @@ func _step_fade_to_black(step: Dictionary) -> void:
 		_effects_rect.color = Color(0, 0, 0, 1)
 		return
 
+	if not (_effects_rect.visible and _effects_rect.color.a >= 0.99):  # already black (a held curtain): fading from clear would flash the map
+		_effects_rect.color = Color(0, 0, 0, 0)
 	_effects_rect.visible = true
-	_effects_rect.color = Color(0, 0, 0, 0)
 	var tween = create_tween()
 	tween.tween_property(_effects_rect, "color", Color(0, 0, 0, 1), duration)
 	await _await_tween_hold(tween)
@@ -735,6 +768,13 @@ func _step_fade_from_black(step: Dictionary) -> void:
 
 ## Held confirm runs the scene's holds this many times faster — the same hold that fast-forwards the dialogue box, so "hold A" means one thing across a scene.
 const FAST_FORWARD_RATE: float = 4.0
+## A beat counts at most this much of one frame, so a load hitch cannot end a pause or a speech bubble on its first tick.
+const MAX_BEAT_STEP_SEC: float = 0.25
+
+
+static func beat_step(delta: float) -> float:
+	return minf(delta, MAX_BEAT_STEP_SEC)
+
 
 
 ## A tween-driven hold with the same contract as _sleep: a skip cuts it the same frame (caller snaps the end state), a held confirm runs it FAST_FORWARD_RATE faster. The fades, flash and shakes were the last holds that ignored both.
@@ -758,7 +798,7 @@ func _sleep(duration: float, on_tick: Callable = Callable()) -> void:
 		var rate: float = FAST_FORWARD_RATE if Input.is_action_pressed("ui_accept") else 1.0
 		if on_tick.is_valid():
 			on_tick.call(rate)
-		elapsed += get_process_delta_time() * rate
+		elapsed += beat_step(get_process_delta_time()) * rate
 
 
 func _step_wait(step: Dictionary) -> void:
@@ -935,11 +975,26 @@ func _armed_bed() -> Dictionary:
 
 
 func _should_fade_music_for(data: Dictionary) -> bool:
+	# A pop is an aside on the live map: the bed keeps playing unless the scene opts in with keep_music:false.
+	if str(data.get("presentation", "")) == PartyPop.PRESENTATION and not data.has("keep_music"):
+		return false
 	if not SoundManager or (not SoundManager._music_playing and _armed_bed().is_empty()):
 		return false
 	if _scene_only_names_the_playing_bed(data):
 		return false
+	## The gallery never puts its bed back, so a replay that names its own track keeps the snapshot even when the scene keeps the world's.
+	if _replay and _names_a_track(data):
+		return true
 	return not bool(data.get("keep_music", false))
+
+
+func _names_a_track(data: Dictionary) -> bool:
+	var steps: Array = []
+	_collect_steps(data.get("steps", []), steps)
+	for step in steps:
+		if str(step.get("type", "")) == "play_music":
+			return true
+	return false
 
 
 ## world1_chapter3 asks for dungeon_medieval on cave entry while the cave bed already plays it: fading, replaying and restoring started it three times.
@@ -1430,6 +1485,7 @@ func _end_staging() -> void:
 	_conscripted.clear()
 	_conscript_spec = {}
 	_staged = false
+	_pop = false
 
 
 func _get_actor(id: String) -> CutsceneActor:
@@ -1535,6 +1591,142 @@ func _step_face_actor(step: Dictionary) -> void:
 		a.face_toward(pos)
 		return
 	a.set_facing_name(str(step.get("dir", "down")))
+
+
+## Pop entry: the live world stays exactly as it is. No NPC/HUD hiding, no conscription, no camera move.
+func _begin_pop_staging() -> void:
+	_actors.clear()
+	_stage_hidden.clear()
+	_stage_cam_base_offset = Vector2.INF
+	_conscript_spec = {}
+	_conscripted.clear()
+	pop_trace.clear()
+
+
+## The jobs in the live party, in party order; [] when no GameLoop party is reachable (tests, headless walkers).
+func _pop_party_jobs() -> Array:
+	var out: Array = []
+	var gl = get_tree().root.get_node_or_null("GameLoop") if is_inside_tree() else null
+	if gl and "party" in gl and gl.party is Array:
+		for member in gl.party:
+			if member != null and is_instance_valid(member) and member.has_method("job_id_key"):
+				var jid: String = str(member.job_id_key())
+				if jid != "" and not out.has(jid):
+					out.append(jid)
+	return out
+
+
+## {"type":"party_pop","speaker":"rogue","lines":[{speaker,text,theme,portrait,story_key}],
+##  optional: party[], fallback "box"|"skip", expand_sec, collapse_sec, step_out_px, spacing_px}
+## The party expands into puppets where the player stands, the speaker(s) step out, `lines` play in the
+## normal dialogue panel, everyone steps back and collapses into the player. Skip/headless resolve to the end state.
+func _step_party_pop(step: Dictionary) -> void:
+	var lines: Array = step.get("lines", []) if step.get("lines", []) is Array else []
+	if lines.is_empty():
+		push_warning("CutsceneDirector party_pop: no lines")
+		return
+	var problems := PartyPop.validate_step(step)
+	if not problems.is_empty():
+		push_warning("CutsceneDirector party_pop: %s" % "; ".join(problems))
+	var puppets: Array = PartyPop.puppet_jobs(step, _pop_party_jobs() if _pop else [])  # a replay has no stage: everyone is 'present' and it plays as plain dialogue
+	var plan: Dictionary = PartyPop.resolve(step, puppets)
+	lines = plan["lines"]
+	var stage := _get_live_stage()
+	var player := _get_live_player()
+	# An absent opener (no speaker_fallback), no stage, no player, a replay, or a skip already underway: nothing is staged.
+	# The lines still reach the player in the plain panel when the step says fallback "box"; otherwise the pop is dropped.
+	if _skipping:
+		return
+	if plan["mode"] == "skip":
+		pop_trace.append("fallback_skip")
+		return
+	if plan["mode"] == "box" or not (_pop and stage != null and player != null):
+		pop_trace.append("box")
+		await _step_dialogue({"lines": lines})
+		return
+	var spacing: float = float(step.get("spacing_px", PartyPop.DEFAULT_SPACING_PX))
+	var out_px: float = float(step.get("step_out_px", PartyPop.DEFAULT_STEP_OUT_PX))
+	var expand_sec: float = float(step.get("expand_sec", PartyPop.DEFAULT_EXPAND_SEC))
+	var collapse_sec: float = float(step.get("collapse_sec", PartyPop.DEFAULT_COLLAPSE_SEC))
+	var speakers: Array = plan["speakers"]
+	var center: Vector2 = player.global_position
+	var player_was_visible: bool = player.visible
+	var offsets := PartyPop.formation_offsets(puppets.size(), spacing)
+	var ids: Array = []
+	if player_was_visible:
+		player.visible = false
+		_stage_hidden.append(player)  # teardown restores it even if this step never gets to
+	for i in puppets.size():
+		var id := "pop_%s" % str(puppets[i])
+		ids.append(id)
+		_step_spawn_actor({"id": id, "kind": "party", "job": str(puppets[i]), "at": [center.x, center.y], "facing": "down"})
+	pop_trace.append("expand")
+	var row := {}
+	for i in puppets.size():
+		row["pop_%s" % str(puppets[i])] = center + offsets[i]
+	await _pop_walk(row, expand_sec)
+	var forward := {}
+	for job in speakers:
+		var id := "pop_%s" % str(job)
+		forward[id] = (row[id] as Vector2) + Vector2(0.0, out_px)
+		var a := _get_actor(id)
+		if a:
+			a.set_facing_name("down")
+		pop_trace.append("step_out:%s" % str(job))
+	await _pop_walk(forward, expand_sec * 0.5)
+	if not _skipping:
+		pop_trace.append("dialogue")
+		await _step_dialogue({"lines": lines})
+	if not _skipping:
+		var back := {}
+		for job in speakers:
+			var id := "pop_%s" % str(job)
+			back[id] = row[id]
+			pop_trace.append("step_back:%s" % str(job))
+		await _pop_walk(back, expand_sec * 0.5)
+		var gather := {}
+		for id in ids:
+			gather[id] = center
+		pop_trace.append("collapse")
+		await _pop_walk(gather, collapse_sec)
+	# Always: puppets gone, player back — a skip lands here too, before the scene's own teardown.
+	for id in ids:
+		_step_despawn_actor({"id": id})
+	if player_was_visible and is_instance_valid(player):
+		player.visible = true
+		_stage_hidden.erase(player)
+	pop_trace.append("restored")
+
+
+## Walk several puppets at once to {actor_id: global target}. Skip, a freed puppet or the phase timeout snaps everyone to their target — never leaves one mid-stride.
+func _pop_walk(targets: Dictionary, seconds: float) -> void:
+	var walking: Array = []
+	for id in targets:
+		var a := _get_actor(str(id))
+		if a == null:
+			continue
+		var target: Vector2 = targets[id]
+		if _skipping or a.global_position.distance_to(target) < 1.0:
+			a.global_position = target
+			a.stand()
+			continue
+		var speed: float = maxf(1.0, a.global_position.distance_to(target) / maxf(0.05, seconds))
+		a.walk_to(target, speed)  # unawaited, like move_actor: a skip must land it now
+		walking.append(a)
+	var waited: float = 0.0
+	while not _skipping and waited < PartyPop.PHASE_TIMEOUT_SEC:
+		var any := false
+		for a in walking:
+			if is_instance_valid(a) and a._walking:
+				any = true
+				a.set_walk_rate(FAST_FORWARD_RATE if Input.is_action_pressed("ui_accept") else 1.0)
+		if not any:
+			break
+		waited += get_process_delta_time()
+		await get_tree().process_frame
+	for a in walking:
+		if is_instance_valid(a):
+			a.snap_walk()
 
 
 func _step_emote(step: Dictionary) -> void:
@@ -2556,6 +2748,14 @@ const SKIP_DIP_OUT_SEC: float = 0.12
 const SKIP_DIP_IN_SEC: float = 0.25
 
 
+## Set while a finished scene's black waits for the scene chained after it: its first visible step either fades (keeps it) or clears it.
+var _black_held_for_chain: bool = false
+## Steps that put nothing on screen, so a held black stays up through them.
+const STEPS_THAT_SHOW_NOTHING := ["stop_music", "play_music", "play_sfx", "set_flag"]
+## A scene that ends on black lifts it at this pace once nothing chains, instead of snapping to the map.
+const END_ON_BLACK_FADE_IN_SEC: float = 0.5
+
+
 func _fade_effects_rect(to_alpha: float, sec: float) -> void:
 	_effects_rect.visible = true
 	var t := create_tween()
@@ -2566,7 +2766,10 @@ func _fade_effects_rect(to_alpha: float, sec: float) -> void:
 
 
 func _end_cutscene() -> void:
-	var dip: bool = _skipping and not _aborted and is_inside_tree()
+	_black_held_for_chain = false  # a chained scene that showed nothing leaves the black to the ended_black check below
+	var dip: bool = _skipping and not _aborted and is_inside_tree() and not _pop  # a pop never cut away, so its skip has no cut to hide
+	var ended_black: bool = _effects_rect != null and _effects_rect.visible and _effects_rect.color.a >= 0.99
+	var hold_black: bool = ended_black and not dip and not _aborted and is_inside_tree() and not _pop  # an authored fade_to_black nothing lifted
 	if dip:
 		await _fade_effects_rect(1.0, SKIP_DIP_OUT_SEC)
 
@@ -2575,7 +2778,7 @@ func _end_cutscene() -> void:
 		await _step_letterbox_out({"duration": 0.3 if not _skipping else 0.0})
 
 	# Clear effects and background (under black when dipping — the rect is the curtain until the fade-in below)
-	if not dip:
+	if not dip and not hold_black:
 		_effects_rect.visible = false
 		_effects_rect.color = Color(0, 0, 0, 0)
 	_clear_background()
@@ -2623,13 +2826,22 @@ func _end_cutscene() -> void:
 	_last_finished_aborted = _aborted
 	_replay = false
 	_active = false
-	if not dip:
+	if not dip and not hold_black:
 		visible = false
 	_cutscene_id = ""
 	_skipping = false
 	_battle_in_flight = false
 	_aborted = false
+	_black_held_for_chain = hold_black  # set BEFORE the emit, so a chained scene's first step sees it
 	cutscene_finished.emit(finished_id)
+	if hold_black:
+		if not _active:
+			_black_held_for_chain = false
+			await _fade_effects_rect(0.0, END_ON_BLACK_FADE_IN_SEC)
+			if not _active:
+				_effects_rect.visible = false
+				visible = false
+		return
 	# The fade-in runs AFTER the emit, and only if no listener chained a new scene into this layer.
 	if dip and not _active:
 		await _fade_effects_rect(0.0, SKIP_DIP_IN_SEC)
@@ -2737,14 +2949,41 @@ func _step_battle(step: Dictionary) -> void:
 			return
 		match on_defeat:
 			"retry":
+				# struktured 2026-12-02: "instead of forcing player to keep doing the fight".
+				# A loss used to sting and loop straight back in; there was no way out, which is the soft lock.
+				# Offer Retry or Return to last save (Title if no save) and only relaunch on an explicit Retry.
+				var choice: String = ""
+				if game_loop.has_method("offer_spotlight_loss_choice"):
+					choice = str(await game_loop.offer_spotlight_loss_choice())
+				if choice != "retry":
+					# Missing method or any non-retry answer must leave the duel — never default to another attempt.
+					var why: String = "spotlight loss with no exit choice"
+					if choice == "continue":
+						why = "player returned to last save from the spotlight"
+					elif choice == "title":
+						why = "player left the spotlight for the title"
+					abort_current(why)
+					if game_loop.has_method("take_spotlight_loss_exit"):
+						game_loop.take_spotlight_loss_exit(choice)
+					return
 				# Silent 0.9s read as a glitch (struktured playtest 2026-07-12); sting: SFX + shake + red flash → black on the director's effects rect.
 				await _play_spotlight_retry_sting()
 				continue
 			"fail_forward", "skip":
 				return
 			_:
-				push_warning("CutsceneDirector: unknown on_defeat '%s' — defaulting to retry" % on_defeat)
-				continue
+				# A typo here used to retry forever. Same rule as "retry": the player has to choose to go again, or they leave.
+				push_warning("CutsceneDirector: unknown on_defeat '%s' — offering the same exit as retry, not looping" % on_defeat)
+				var typo_choice: String = ""
+				if game_loop.has_method("offer_spotlight_loss_choice"):
+					typo_choice = str(await game_loop.offer_spotlight_loss_choice())
+				if typo_choice == "retry":
+					await _play_spotlight_retry_sting()
+					continue
+				abort_current("unknown on_defeat '%s'" % on_defeat)
+				if game_loop.has_method("take_spotlight_loss_exit"):
+					game_loop.take_spotlight_loss_exit(typo_choice)
+				return
 
 
 ## A refused retry never spawned, so nothing consumed its note; it must not silence a later fight's intro.

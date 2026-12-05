@@ -144,9 +144,15 @@ func _pull(m: Node, action: String, axis: int) -> void:
 		_send(m, _motion(axis, v))
 
 
+## AbilitiesMenu's TRIGGERS step the party member, not the page (struktured 29739-29743: "L2/R2 switch the member on
+## every member screen"; there L1/R1 and PgUp/PgDn page). test_the_triggers_switch_the_member_on_every_member_screen pins it.
+const TRIGGER_CYCLES_MEMBER := ["AbilitiesMenu"]
+
 func test_one_trigger_pull_moves_every_menu_exactly_one_page() -> void:
 	var checked := 0
 	for spec in MENUS:
+		if spec["name"] in TRIGGER_CYCLES_MEMBER:
+			continue
 		var m: Node = await _open(spec)
 		if not _assert_live(m, spec):
 			continue
@@ -158,12 +164,14 @@ func test_one_trigger_pull_moves_every_menu_exactly_one_page() -> void:
 			"%s moved %d rows on one trigger pull, not %d — a second read of page_delta returns 0 "
 			% [spec["name"], moved, MenuPaging.PAGE_ROWS] + "on an axis, so the branch runs and pages nothing")
 		checked += 1
-	assert_eq(checked, MENUS.size(),
-		"every listed menu must reach the page assertion; %d of %d did" % [checked, MENUS.size()])
+	assert_eq(checked, MENUS.size() - TRIGGER_CYCLES_MEMBER.size(),
+		"every paging menu must reach the page assertion; %d of %d did" % [checked, MENUS.size() - TRIGGER_CYCLES_MEMBER.size()])
 
 
 func test_the_other_trigger_pages_the_other_way() -> void:
 	for spec in MENUS:
+		if spec["name"] in TRIGGER_CYCLES_MEMBER:
+			continue
 		var m: Node = await _open(spec)
 		if not _assert_live(m, spec):
 			continue
@@ -178,10 +186,9 @@ func test_the_other_trigger_pages_the_other_way() -> void:
 ## CONTROL, and the reason the defect survived nine deploys: buttons are NOT latched, so both reads
 ## agree and this route worked throughout. A red HERE is a new defect, not the one above.
 ##
-## ⛔ EXCEPT AbilitiesMenu, by request (struktured 2026-11-29: "let L/R cycle characters in every
-## screen"): its shoulder BUTTON now steps the party member, and its TRIGGERS (the two arms above)
-## and PageUp/PageDown keep paging. test_the_dpad_navigates_and_the_shoulders_cycle_the_member pins it.
-const SHOULDER_BUTTON_CYCLES_MEMBER := ["AbilitiesMenu"]
+## AbilitiesMenu is judged here too since struktured's 29739-29743 ruling: its shoulder BUTTON pages (it has pages),
+## and its triggers step the member (TRIGGER_CYCLES_MEMBER above). No menu's shoulder button cycles the member any more.
+const SHOULDER_BUTTON_CYCLES_MEMBER := []
 
 func test_the_shoulder_button_route_was_never_broken() -> void:
 	for spec in MENUS:

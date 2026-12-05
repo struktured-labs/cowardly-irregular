@@ -5,16 +5,18 @@ extends GutTest
 ## RichTextLabel, which draws the READING face, so the grown panel was sized from the wrong font's lines.
 
 var _saved_scale := 1.0
+var _saved_tier: String = ""
 
 
 func before_each() -> void:
 	_saved_scale = float(GameState.text_size_scale)
+	# Restore the tier this file found, never a fixed one (see test_a_model_line_draws_in_the_face).
+	_saved_tier = UiFont.read_tier
 
 
 func after_each() -> void:
 	GameState.text_size_scale = _saved_scale
-	UiFont.read_tier = UiFont.READ_TIER_DEFAULT
-	UiFont.install(UiFont.READ_TIER_DEFAULT)
+	UiFont.install(_saved_tier)
 
 
 ## The text height _box_metrics must give when its body lines come from `f` (same arithmetic, same viewport cap).

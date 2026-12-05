@@ -359,6 +359,7 @@ func request_llm_proposal(proposal_idx: int, recent_events: Array = []) -> bool:
 		proposal["fail_reason"] = "deltas not a list"
 		print(outcome_line(str(trigger), str(proposal["status"]), proposal))
 		return false
+	_canonical_constants(deltas as Array)
 	var kept: Array = boss_safe_deltas(deltas as Array, boss_fight)
 	if kept.size() < (deltas as Array).size():
 		_log("[REBALANCE] %s dropped an encounter_rate cut: a boss wall keeps its grind" % trigger)
@@ -369,6 +370,18 @@ func request_llm_proposal(proposal_idx: int, recent_events: Array = []) -> bool:
 	proposal["status"]     = "proposed"
 	print(outcome_line(str(trigger), str(proposal["status"]), proposal))
 	return true
+
+
+## A delta naming a dial in its own case or separators ("EXP_MULTIPLIER", "gold multiplier") names that dial; anything else is left for the safelist to refuse.
+static func _canonical_constants(deltas: Array) -> void:
+	for d in deltas:
+		if not (d is Dictionary) or not (d as Dictionary).has("constant"):
+			continue
+		var said: String = str(d["constant"]).strip_edges().to_lower().replace(" ", "_").replace("-", "_")
+		for c in ALLOWED_CONSTANTS:
+			if c == said:
+				d["constant"] = c
+				break
 
 
 ## Compress the context dict into a short string for logs + tests.

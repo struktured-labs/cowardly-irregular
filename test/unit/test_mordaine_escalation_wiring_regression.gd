@@ -241,7 +241,11 @@ func test_keep_music_defaults_off_for_every_other_scene() -> void:
 	## plaza bed for a single remark would announce it louder than the remark itself.
 	## world1_prologue joined 2026-11-02 (#764): it keeps the bed so the conscription song plays once and
 	## then crossfades to the town theme via music_after, instead of a restart when the scene ends.
+	## The three W1 masterite beats joined 2026-12-01: each names its fight's own theme and goes straight into
+	## that fight, so restoring the village bed at the end restarted the theme from 0 under the battle flash.
 	assert_eq(opted, [
+			"world1_arbiter_encounter.json",
+			"world1_curator_encounter.json",
 			"world1_eldertree_npcs.json",
 			"world1_frosthold_npcs.json",
 			"world1_grimhollow_npcs.json",
@@ -251,6 +255,7 @@ func test_keep_music_defaults_off_for_every_other_scene() -> void:
 			"world1_prologue.json",
 			"world1_sandrift_npcs.json",
 			"world1_scriptura_rogue_door.json",
+			"world1_tempo_encounter.json",
 			"world2_maple_heights_npcs.json",
 			"world2_oak_street_npcs.json",
 			"world3_brasston_npcs.json",
