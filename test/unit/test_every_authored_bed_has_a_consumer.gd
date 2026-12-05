@@ -86,6 +86,7 @@ const KNOWN_UNREACHED := {
 	"boss_spotlight_cleric_survive_target": "same decision",
 	"boss_spotlight_rogue_lockward": "same decision",
 	"boss_spotlight_bard_hostile_courtier": "same decision",
+	"theme_snary": "Prince Snary character theme (Carmelo, 2026-12-02 redo); registered unwired by lane/music-snary-theme. cowir-story wires the cutscene/flag cue — DELETE THIS ENTRY in that same commit",
 }
 
 
@@ -1088,7 +1089,7 @@ func _peer_pins() -> Array[String]:
 	assert_gt(src.length(), 2000,
 		"SCOPE control: %s read back %d chars — if it was renamed or retired, this agreement arm is measuring nothing and must be re-pointed, not deleted" % [PEER_GUARD, src.length()])
 	var out: Array[String] = []
-	for name in ["KNOWN_UNREACHABLE_CUTSCENE_TRACKS", "KNOWN_UNREACHABLE_AMBIENT_TRACKS", "KNOWN_UNREACHABLE_FORMER_AMBIENT_TRACKS"]:
+	for name in ["KNOWN_UNREACHABLE_CUTSCENE_TRACKS", "KNOWN_UNREACHABLE_AMBIENT_TRACKS", "KNOWN_UNREACHABLE_FORMER_AMBIENT_TRACKS", "KNOWN_UNREACHABLE_CHARACTER_THEMES"]:
 		var at: int = src.find(name)
 		assert_gt(at, 0, "SCOPE control: %s no longer declares %s" % [PEER_GUARD, name])
 		if at < 0:

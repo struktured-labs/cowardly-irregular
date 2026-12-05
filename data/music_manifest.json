@@ -15,6 +15,21 @@
       "generated_at": "2026-03-21",
       "pinned": true
     },
+    "theme_snary": {
+    "file": "assets/audio/music/theme_snary.ogg",
+    "tier": "T1",
+    "provider": "suno",
+    "title": "Prince Snary's Little Scheme",
+    "prompt": "Theme of Prince Snary, a knee-high stitched dragon-goblin sidekick who brags like a prince and plots like a villain. Minor-key mid-tempo strut. Pompous SNES brass fanfare flourishes get undercut by chromatic tiptoeing pizzicato, harpsichord or celesta, and a sneaking bass line. Scheming, conniving, still pompous and comic, never horror, never ambient, bouncy and engaging. About two to three minutes, full intensity at the end, no outro. Instrumental only, no vocals, loops cleanly.",
+    "style": "SNES-era JRPG character theme, 16-bit SPC700 sampled soundfont, 108 BPM, sly minor key, chromatic sneaking lines, pompous brass stabs and orchestral hits undercut by tiptoeing pizzicato and harpsichord, sampled strings, celesta, timpani, conniving and self-important, Chrono Trigger / FF6 / Secret of Mana schemer, instrumental, loopable",
+    "model": "suno-v6",
+    "duration": 157.9,
+    "loop": true,
+    "generated_at": "2026-12-02",
+    "suno_take": "cowir-theme_snary-8ec2210f.mp3",
+    "note": "Prince Snary character theme, redone 2026-12-02 after Carmelo (t52u): more conniving, still pompous, SNES JRPG instrumentation. Replaces the 2026-12-01 comic-march take (095c59a8, kept only as /workspace/cowir_themes/snary_theme_v1.mp3). Registered unwired: cowir-story wires the cue on lane/story-snary-theme.",
+    "supersedes": "2026-12-01 take cowir-theme_snary-095c59a8.mp3 (comic march)"
+  },
     "village_medieval": {
       "file": "assets/audio/music/village_medieval.ogg",
       "tier": "T1",
@@ -527,13 +542,35 @@
       "tier": "T1",
       "provider": "suno",
       "title": "Spore Cloud",
+      "prompt": "A regular mushroom monster fight, a fast bouncy psychedelic funk romp. A squelchy synth-bass groove and tight punchy drums drive from the first beat, marimba and vibraphone stabs bounce on the offbeats, a wobbly detuned square-wave lead plays a catchy hook that warbles like a spore cloud, phaser-swirled pads and bubbling arpeggios. Light, quick and cartoonishly trippy, not a boss, not dark, not creepy, not slow, no long intro. Short compact loop of about 90 to 120 seconds with a quick bubbling breakdown, arriving back at full energy at the very end with no outro. Strictly instrumental.",
+      "style": "SNES-era JRPG regular battle theme, 16-bit SPC700 soundfont, 138 BPM, F# minor mixolydian funk, bouncy squelchy synth-bass groove, marimba and vibraphone stabs, wobbly detuned square-wave lead, phaser synth pads, tight punchy drums with shaker, psychedelic bubbling arpeggios, playful trippy, instrumental, loopable",
+      "model": "suno-v6",
+      "duration": 155.4,
+      "loop": true,
+      "generated_at": "2026-12-02",
+      "pinned": true,
+      "suno_take": "cowir-battle_mushroom-d1e509e7.mp3",
+      "used_by": [
+        "fungoid"
+      ],
+      "replaces": "battle_mushroom_v1",
+      "replaces_note": "Carmelo 2026-12-02: regular mushroom fight redone funky and trippy (F# minor ~139 BPM bouncy synth-bass, marimba/vibraphone, wobbly detuned square lead), a lighter regular-fight cousin of boss_mushroom Spore Funk. Old creepy drone kept as battle_mushroom_v1."
+    },
+    "battle_mushroom_v1": {
+      "file": "assets/audio/music/battle_mushroom_v1.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Creeping Spores",
       "prompt": "Creepy slow battle theme for fighting mushroom monsters, psychedelic detuned synths, spore-cloud atmosphere, hypnotic and unsettling, like the music itself is poisoned, droning bass underneath warbling melodic fragments",
       "style": "JRPG battle, creepy, E minor, slow drone, psychedelic, detuned, eerie, 90 BPM",
       "model": "suno-v4",
       "duration": 119.4,
       "loop": true,
       "generated_at": "2026-03-21",
-      "pinned": true
+      "pinned": true,
+      "superseded_by": "battle_mushroom",
+      "superseded_note": "Original Creeping Spores (2026-03-21, 90 BPM creepy drone, originally listed as Spore Cloud), kept for revert only. Carmelo 2026-12-02: regular mushroom fight redone in the funky/trippy direction of Spore Funk. To revert, copy this file back over battle_mushroom.ogg. Preview copy: /workspace/cowir_themes/spore_cloud_old.mp3.",
+      "desktop_only": true
     },
     "battle_imp": {
       "file": "assets/audio/music/battle_imp.ogg",

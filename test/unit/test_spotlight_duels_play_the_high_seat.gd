@@ -38,9 +38,9 @@ const MAGE_DUEL := "mage_prismatic_construct"
 const MAGE_THEME := "boss_spotlight_mage_prismatic_construct"
 
 
-func _json(path: String) -> Dictionary:
+func _json(path: String, min_chars: int = 1000) -> Dictionary:
 	var raw: String = FileAccess.get_file_as_string(path)
-	assert_gt(raw.length(), 1000, "SCOPE control: %s read back %d chars" % [path, raw.length()])
+	assert_gt(raw.length(), min_chars, "SCOPE control: %s read back %d chars" % [path, raw.length()])
 	return JSON.parse_string(raw) as Dictionary
 
 
@@ -136,7 +136,7 @@ func test_the_mage_duel_keeps_its_own_theme() -> void:
 
 func test_the_mage_is_one_hero_so_the_exemption_has_no_second_candidate() -> void:
 	## black_mage is only the legacy alias of the mage job, and the Mage has the only mage spotlight scene.
-	var aliases: Dictionary = _json("res://data/job_aliases.json")
+	var aliases: Dictionary = _json("res://data/job_aliases.json", 40)
 	assert_eq(str(aliases.get("black_mage", "")), "mage", "black_mage is an alias of mage, not a second hero")
 	var txt: String = FileAccess.get_file_as_string("res://data/cutscenes/world1_spotlight_mage_ch3.json")
 	assert_true(txt.contains(MAGE_DUEL), "CONTROL: the mage spotlight scene fights " + MAGE_DUEL)

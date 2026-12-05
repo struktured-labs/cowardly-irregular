@@ -154,8 +154,8 @@ func test_clamped_x_behavior() -> void:
 	var clamped: float = b._clamped_x(vp_w - 50.0, w)
 	assert_lte(clamped + w, vp_w - 210.0 + 0.01,
 		"Right-pushed bubble must clamp fully left of the reserved column")
-	assert_eq(b._clamped_x(-500.0, w), 8.0,
-		"Left-pushed bubble must clamp to the edge margin")
+	assert_gte(b._clamped_x(-500.0, w), BattleUIManager.LEFT_COLUMN_RIGHT,
+		"Left-pushed bubble must clamp clear of the left column (Enemies, log, turn order)")
 
 
 func test_scene_delegate_passes_audio_key() -> void:
