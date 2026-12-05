@@ -1581,6 +1581,8 @@ const PORTRAIT_SPRITES = {
 	"mysterious": "res://assets/sprites/portraits/npcs/mysterious.png",
 	# Name-hash pair targets — OverworldNPC picks these for villager/elder npc_types.
 	"young_man": "res://assets/sprites/portraits/npcs/young_man.png",
+	# The Race Condition walks as two young men (one sheet drawn twice); either one speaks with this face.
+	"race_condition": "res://assets/sprites/portraits/npcs/young_man.png",
 	"young_woman": "res://assets/sprites/portraits/npcs/young_woman.png",
 	"old_man": "res://assets/sprites/portraits/npcs/old_man.png",
 	"old_woman": "res://assets/sprites/portraits/npcs/old_woman.png",

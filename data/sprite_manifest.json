@@ -6447,6 +6447,58 @@
         }
       },
       "source": "gpt-image-2 redraw in the artist villagers' proportions (Rotha, Roy, Kid Acrees as style guide; the NPC's portrait as identity), 48px cells -- tools/gen_npc_artist_walker.py, struktured 2026-10-16. T1: artist veto applies."
+    },
+    "race_condition": {
+      "path": "res://assets/sprites/npcs/race_condition/overworld.png",
+      "frame_width": 48,
+      "frame_height": 48,
+      "fps": 8,
+      "tier": "T1",
+      "animations": {
+        "walk_down": {
+          "row": 0,
+          "frames": 4
+        },
+        "walk_left": {
+          "row": 1,
+          "frames": 4
+        },
+        "walk_right": {
+          "row": 2,
+          "frames": 4
+        },
+        "walk_up": {
+          "row": 3,
+          "frames": 4
+        }
+      },
+      "source": "Derived T1 (no API spend): young_man drawn twice per cell, the echo hue-shifted half a turn and stood one pixel behind -- tools/gen_race_condition_pair.py, struktured 2026-11-30 ('you decide'; main picked a figure that reads as two). T1: artist veto applies."
+    },
+    "race_condition_digital": {
+      "path": "res://assets/sprites/npcs/race_condition_digital/overworld.png",
+      "frame_width": 48,
+      "frame_height": 48,
+      "fps": 8,
+      "tier": "T1",
+      "animations": {
+        "walk_down": {
+          "row": 0,
+          "frames": 4
+        },
+        "walk_left": {
+          "row": 1,
+          "frames": 4
+        },
+        "walk_right": {
+          "row": 2,
+          "frames": 4
+        },
+        "walk_up": {
+          "row": 3,
+          "frames": 4
+        }
+      },
+      "source": "Derived T1 (no API spend): young_man_digital drawn twice per cell, the echo hue-shifted half a turn and stood one pixel behind -- tools/gen_race_condition_pair.py, struktured 2026-11-30 ('you decide'; main picked a figure that reads as two). T1: artist veto applies."
     }
   },
   "overworld_player_sheets": {
