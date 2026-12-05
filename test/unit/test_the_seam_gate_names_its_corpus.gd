@@ -143,15 +143,42 @@ func test_the_gate_can_be_pointed_at_a_corpus_other_than_the_masters() -> void:
 ## I read a source scan and called seven Jukebox rows "never played". This guard
 ## defends the tool whose number I quote at the top of every hourly report, and
 ## it was the last register-only claim I had left.
+func _uv_bin() -> String:
+	## Resolve `uv` even when Godot's PATH does not include ~/.local/bin (the usual
+	## install on this box). Return "" if no executable exists — execute-arms must
+	## pending() in that case, not fail the suite for a missing tool. When uv is
+	## present the arms still run and still assert.
+	var home: String = OS.get_environment("HOME")
+	for c in [home.path_join(".local/bin/uv"), "/usr/bin/uv", "/usr/local/bin/uv"]:
+		if c != "" and FileAccess.file_exists(c):
+			return c
+	var which: Array = []
+	if OS.execute("bash", ["-lc", "command -v uv"], which, true) == 0 and not which.is_empty():
+		var found: String = str(which[0]).strip_edges().get_slice("\n", 0)
+		if found != "" and FileAccess.file_exists(found):
+			return found
+	return ""
+
+
+func _run_audit(from_dir: String, output: Array) -> int:
+	var uv: String = _uv_bin()
+	if uv == "":
+		return -1
+	return OS.execute(uv, ["run", "tools/audit_wrap_seams.py", "--from", from_dir], output, true)
+
+
 func test_the_tool_actually_prints_the_corpus_it_read() -> void:
 	## An EMPTY directory is enough: the corpus line prints before the too-small
 	## refusal, so this costs ~1s instead of the 30s a full walk takes.
+	if _uv_bin() == "":
+		pending("uv is not installed — cannot execute tools/audit_wrap_seams.py")
+		return
 	var probe: String = OS.get_user_data_dir() + "/seam_corpus_probe"
 	DirAccess.make_dir_recursive_absolute(probe)
 	assert_true(DirAccess.dir_exists_absolute(probe), "SCOPE control: the probe directory was not created")
 
 	var redirected: Array = []
-	var ec_redirected: int = OS.execute("uv", ["run", "tools/audit_wrap_seams.py", "--from", probe], redirected, true)
+	var ec_redirected: int = _run_audit(probe, redirected)
 	assert_gt(redirected.size(), 0,
 		"CONTROL FAILED: running the tool produced no output at all — the probe cannot distinguish anything below")
 	var said: String = str(redirected[0])
@@ -163,7 +190,7 @@ func test_the_tool_actually_prints_the_corpus_it_read() -> void:
 	## And the default must say MASTERS, or the two runs are indistinguishable and
 	## naming the corpus buys nothing.
 	var masters: Array = []
-	OS.execute("uv", ["run", "tools/audit_wrap_seams.py", "--from", "assets/audio/music"], masters, true)
+	_run_audit("assets/audio/music", masters)
 	assert_gt(masters.size(), 0, "CONTROL FAILED: the masters run produced no output")
 	var m: String = str(masters[0])
 	assert_true(m.contains("corpus: assets/audio/music"),
@@ -189,7 +216,8 @@ func test_the_report_names_the_audio_it_measured() -> void:
 ## A shipped tier outside this list has no measurement behind it, and the verdict would
 ## again describe audio nobody hears — the exact defect this file exists to prevent.
 ## 32 measured 2026-11-02 for the .761 ruling: 146 beds, 0 cross 12 dB, 4 under 1 dB (closest 0.3).
-const MEASURED_TIERS: Array[int] = [48, 44, 40, 32]
+## 24 measured 2026-12-05 after the web default moved to 24k (#424): 152 beds (33 desktop_only skipped), 0 cross 12 dB, 3 under 1 dB (closest danger_suburban 0.5).
+const MEASURED_TIERS: Array[int] = [48, 44, 40, 32, 24]
 
 
 ## Derived, never restated: a second copy of the number here would go stale the next
@@ -442,12 +470,15 @@ func test_the_handover_check_reads_the_reference_not_the_spelling() -> void:
 
 ## The call site, not the logic: delete `if not controls():` and all seven arms go dead.
 func test_the_detectors_own_controls_actually_run() -> void:
+	if _uv_bin() == "":
+		pending("uv is not installed — cannot execute tools/audit_wrap_seams.py")
+		return
 	var probe: String = OS.get_user_data_dir() + "/seam_controls_probe"
 	DirAccess.make_dir_recursive_absolute(probe)
 	assert_true(DirAccess.dir_exists_absolute(probe), "SCOPE control: the probe directory was not created")
 
 	var out: Array = []
-	var ec: int = OS.execute("uv", ["run", "tools/audit_wrap_seams.py", "--from", probe], out, true)
+	var ec: int = _run_audit(probe, out)
 	assert_gt(out.size(), 0, "CONTROL FAILED: running the tool produced no output at all")
 	var said: String = str(out[0])
 	assert_true(said.contains("CONTROL"),
