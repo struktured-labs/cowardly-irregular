@@ -584,6 +584,7 @@ static func plan_items(members: Array, items: Array, kinds: Array = ["revive", "
 		for i in range(n):
 			d.append(max(0, int(members[i]["max_hp"]) - int(hp[i])) if alive[i] else 0)
 		var guard := 0
+		var no_cover := {}
 		while guard < 256 and _sum(d) > 0:
 			guard += 1
 			var live_items: Array = []
@@ -601,28 +602,21 @@ static func plan_items(members: Array, items: Array, kinds: Array = ["revive", "
 				if str(it["mode"]) == "all":
 					has_group = true
 			for t in _by_hp_pct(state_with_hp(members, hp, d), d):
-				## No party-wide item in the bag: the exact cheapest-gold way to cover this member's gap
-				## (two small potions beat one big one when they cost less), if the bag holds enough of them.
-				if not has_group:
-					var reach_items: Array = live_items.filter(func(x): return int((x["amounts"] as Array)[t]) > 0)
-					var table := _cover_table(reach_items, t, int(d[t]))
-					if not reach_items.is_empty() and int(table["cost"][int(d[t])]) < INF:
-						var counts := {}
-						var seq: Array = _unwind(table, int(d[t]))
+				## No party-wide item in the bag: the cheapest-gold way to cover this member's gap from what the
+				## bag actually HOLDS (two small potions beat one big one when they cost less). A gap the whole bag
+				## can't close stays uncloseable as items are spent, so it is solved once, never per pick.
+				if not has_group and not no_cover.has(t):
+					var seq: Array = _bounded_cover(live_items, t, int(d[t]), stock)
+					if seq.is_empty():
+						no_cover[t] = true
+					else:
 						for sp2 in seq:
-							counts[str(sp2["id"])] = int(counts.get(str(sp2["id"]), 0)) + 1
-						var fits := true
-						for k in counts:
-							if int(counts[k]) > int(stock[k]):
-								fits = false
-						if fits:
-							for sp2 in seq:
-								uses.append({"item": str(sp2["id"]), "targets": [t]})
-								stock[str(sp2["id"])] = int(stock[str(sp2["id"])]) - 1
-							hp[t] = int(hp[t]) + min(int(d[t]), _sum_amounts(seq, t))
-							d[t] = 0
-							picked = true
-							break
+							uses.append({"item": str(sp2["id"]), "targets": [t]})
+							stock[str(sp2["id"])] = int(stock[str(sp2["id"])]) - 1
+						hp[t] = int(hp[t]) + min(int(d[t]), _sum_amounts(seq, t))
+						d[t] = 0
+						picked = true
+						break
 				var choice := _best_for(live_items, -1, d, t, INF)
 				if choice.is_empty():
 					continue
@@ -689,6 +683,69 @@ static func plan_items(members: Array, items: Array, kinds: Array = ["revive", "
 				else:
 					break
 	return {"uses": uses, "hp_after": hp, "alive_after": alive}
+
+
+## Cheapest-gold set of items, within `stock`, adding AT LEAST d HP to member t; [] when the bag can't.
+## Ties go to less overheal. Bounded 0/1 cover knapsack: each item's useful copies split into 1,2,4,... bundles.
+static func _bounded_cover(items: Array, t: int, d: int, stock: Dictionary) -> Array:
+	if d <= 0:
+		return []
+	var amt := PackedInt64Array()
+	var cost := PackedInt64Array()
+	var src := PackedInt32Array()
+	var cnt := PackedInt32Array()
+	for ii in range(items.size()):
+		var a := int((items[ii]["amounts"] as Array)[t])
+		if a <= 0:
+			continue
+		## More copies than it takes to close the gap alone can never be part of a cheapest cover.
+		var s: int = min(int(stock.get(str(items[ii]["id"]), 0)), int(ceil(float(d) / float(a))))
+		var k := 1
+		while s > 0:
+			var take: int = min(k, s)
+			amt.append(a * take)
+			cost.append(int(items[ii]["price"]) * take)
+			src.append(ii)
+			cnt.append(take)
+			s -= take
+			k *= 2
+	var m := amt.size()
+	var w := d + 1
+	var best := PackedInt64Array()
+	var got := PackedInt64Array()
+	best.resize(w)
+	got.resize(w)
+	best.fill(INF)
+	got.fill(0)
+	best[0] = 0
+	var took := PackedByteArray()
+	took.resize(m * w)
+	took.fill(0)
+	for j in range(m):
+		var aj: int = amt[j]
+		var cj: int = cost[j]
+		for h in range(d, 0, -1):
+			var pv: int = h - aj
+			if pv < 0:
+				pv = 0
+			if best[pv] >= INF:
+				continue
+			var c: int = best[pv] + cj
+			var g: int = got[pv] + aj
+			if c < best[h] or (c == best[h] and g < got[h]):
+				best[h] = c
+				got[h] = g
+				took[j * w + h] = 1
+	if best[d] >= INF:
+		return []
+	var out: Array = []
+	var h := d
+	for j in range(m - 1, -1, -1):
+		if h > 0 and took[j * w + h] == 1:
+			for _c in range(cnt[j]):
+				out.append(items[src[j]])
+			h = max(0, h - int(amt[j]))
+	return out
 
 
 static func _sum_amounts(seq: Array, t: int) -> int:
