@@ -121,11 +121,19 @@ static func _min_cost_full(spells: Array, healer_member: int, deficit: Array) ->
 			for i in range(n):
 				if _reach(sp, healer_member, i):
 					singles_for[i].append(sp)
+	## A member none of these spells reaches is left for the next healer, not a reason to fall back to the greedy.
+	var d: Array = deficit.duplicate()
+	for i in range(n):
+		var reached: bool = not (singles_for[i] as Array).is_empty()
+		for g in groups:
+			reached = reached or int(g["amounts"][i]) > 0
+		if not reached:
+			d[i] = 0
 	var tables: Array = []
 	for i in range(n):
-		tables.append(_cover_table(singles_for[i], i, int(deficit[i])))
+		tables.append(_cover_table(singles_for[i], i, int(d[i])))
 	var best := {"cost": INF, "waste": INF, "count": INF, "casts": []}
-	_search_groups(groups, 0, [], deficit, tables, singles_for, best)
+	_search_groups(groups, 0, [], d, tables, singles_for, best)
 	return best
 
 
@@ -295,6 +303,18 @@ static func _best_for(spells: Array, healer_member: int, d: Array, t: int, budge
 	return ratio_best
 
 
+## Whether any living healer has a spell that reaches an injured, living member (MP aside).
+static func _any_reach(members: Array, healers: Array) -> bool:
+	for hl in healers:
+		var hm := int(hl.get("member", -1))
+		for sp in _usable_spells(hl, members.size()):
+			for i in range(members.size()):
+				var m: Dictionary = members[i]
+				if bool(m["alive"]) and int(m["hp"]) > 0 and int(m["hp"]) < int(m["max_hp"]) and _reach(sp, hm, i):
+					return true
+	return false
+
+
 # ---------------------------------------------------------------- the real party
 
 ## Every alive member who knows a field "heal" spell, in plan()'s shape. Amounts are what the cast
@@ -352,7 +372,8 @@ static func run(party: Array) -> Dictionary:
 		return {"ok": false, "text": "No one in the party can cast a healing spell.", "mp_spent": 0, "healed": {}}
 	var p := plan(input["members"], healers)
 	if (p["casts"] as Array).is_empty():
-		return {"ok": false, "text": "Not enough MP to heal anyone.", "mp_spent": 0, "healed": {}}
+		var why := "Not enough MP to heal anyone." if _any_reach(input["members"], healers) else "No one's healing spell reaches who is hurt."
+		return {"ok": false, "text": why, "mp_spent": 0, "healed": {}}
 	var before_hp: Array = []
 	var before_mp: Dictionary = {}
 	for m in party:
@@ -387,11 +408,13 @@ static func run(party: Array) -> Dictionary:
 	for key in spell_counts:
 		var bits: PackedStringArray = str(key).split("|")
 		cast_parts.append("%s: %s x%d" % [bits[0], bits[1], int(spell_counts[key])])
-	var text := "Auto-Heal (%d MP): %s. %s." % [spent, ", ".join(parts), "; ".join(cast_parts)]
+	## The toast stays one short line (who, how much, what it cost); the spell breakdown goes to the log.
+	var text := "Auto-Heal (%d MP): %s." % [spent, ", ".join(parts)]
+	print("[AutoHeal] %s | casts: %s" % [text, "; ".join(cast_parts)])
 	var still := 0
 	for m in party:
 		if m is Combatant and m.is_alive and int(m.current_hp) < int(m.max_hp):
 			still += 1
 	if still > 0:
-		text += " Out of MP — %d still hurt." % still
-	return {"ok": true, "text": text, "mp_spent": spent, "healed": healed}
+		text += " Out of MP, %d still hurt." % still
+	return {"ok": true, "text": text, "mp_spent": spent, "healed": healed, "casts": cast_parts}
