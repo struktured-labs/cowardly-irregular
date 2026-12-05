@@ -3,8 +3,10 @@
 # Usage: tools/fx_clip.sh [seq ...] [--speed=0.375]   (default: every sequence, at the 1.5x default)
 # Needs xvfb-run + a GL driver + ffmpeg. Deterministic: --write-movie at a fixed fps, seeded RNG.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/xvfb_guard.sh"  # /tmp-space + WAYLAND guard (cowardly-irregular#515)
 cd "$(dirname "$0")/.."
 command -v xvfb-run >/dev/null || { echo "[fx] xvfb-run missing"; exit 3; }
+xvfb_guard "[fx]" || exit 3
 command -v ffmpeg >/dev/null || { echo "[fx] ffmpeg missing"; exit 3; }
 SPEED=0.375
 EXTRA=()
