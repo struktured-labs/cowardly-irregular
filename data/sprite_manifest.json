@@ -922,8 +922,8 @@
     },
     "prince_snary": {
       "path": "res://assets/sprites/companion/prince_snary_overworld.png",
-      "frame_width": 32,
-      "frame_height": 32,
+      "frame_width": 48,
+      "frame_height": 48,
       "fps": 6,
       "tier": "T1",
       "animations": {

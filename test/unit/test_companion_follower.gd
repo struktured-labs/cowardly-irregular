@@ -172,3 +172,84 @@ func test_the_exploration_scene_hook_calls_the_spawner() -> void:
 	assert_gt(at, -1)
 	assert_true(src.substr(at, src.find("\nfunc ", at + 1) - at).contains("_refresh_companion_follower()"),
 		"every exploration scene is installed by _start_exploration; the follower hook belongs after its player spawn")
+
+
+func test_his_own_sheet_is_the_partys_48px_grid() -> void:
+	var own: Texture2D = CompanionFollower.load_sheet(CompanionData.SPRITE_OVERWORLD)
+	assert_not_null(own, "his own sheet loads")
+	if own != null:
+		assert_eq(CompanionFollower.cell_of(own), 48, "his cell matches the party walkers' 48px, so he is not a head shorter than the leader")
+
+
+func test_cell_of_reads_square_4x4_grids_only() -> void:
+	assert_eq(CompanionFollower.cell_of(ImageTexture.create_from_image(Image.create(192, 192, false, Image.FORMAT_RGBA8))), 48)
+	assert_eq(CompanionFollower.cell_of(ImageTexture.create_from_image(Image.create(128, 128, false, Image.FORMAT_RGBA8))), 32)
+	assert_eq(CompanionFollower.cell_of(ImageTexture.create_from_image(Image.create(768, 128, false, Image.FORMAT_RGBA8))), 0, "a strip is not a grid")
+	assert_eq(CompanionFollower.cell_of(ImageTexture.create_from_image(Image.create(190, 190, false, Image.FORMAT_RGBA8))), 0, "a width that is not 4 cells is refused")
+	assert_eq(CompanionFollower.cell_of(null), 0)
+	var tiny := ImageTexture.create_from_image(Image.create(32, 32, false, Image.FORMAT_RGBA8))
+	assert_eq(CompanionFollower.cell_of(tiny), 8)
+	assert_null(CompanionFollower.load_sheet("res://assets/sprites/monsters/goblin.png"), "the strip stays refused")
+
+
+func test_a_frame_is_cut_at_the_sheets_own_cell_and_stands_foot_level_with_the_leader() -> void:
+	var f := _follower()
+	assert_eq(f._cell, CompanionFollower.cell_of(f._sprite.texture), "the cell comes from the texture, not a constant")
+	f.facing_row = CompanionFollower.ROW_UP
+	f._show_frame(3)
+	assert_eq(f._sprite.region_rect, Rect2(3 * f._cell, 3 * f._cell, f._cell, f._cell))
+	assert_almost_eq(f._sprite.offset.y, -(f._cell - OverworldPlayer.SPRITE_SIZE) / 2.0, 0.001, "a taller frame is lifted by half the extra, as OverworldPlayer does")
+
+
+func test_his_frames_are_registered_and_the_idle_frames_match() -> void:
+	var own: Texture2D = CompanionFollower.load_sheet(CompanionData.SPRITE_OVERWORLD)
+	if own == null:
+		pending("his own sheet is missing")
+		return
+	var img: Image = own.get_image()
+	var cell: int = CompanionFollower.cell_of(own)
+	for row in 4:
+		var idle_a: Image = img.get_region(Rect2i(0, row * cell, cell, cell))
+		var idle_b: Image = img.get_region(Rect2i(2 * cell, row * cell, cell, cell))
+		assert_eq(idle_a.get_data(), idle_b.get_data(), "row %d: stand frames 1 and 3 are the same picture, so the idle never jitters" % row)
+		for col in 4:
+			var frame: Image = img.get_region(Rect2i(col * cell, row * cell, cell, cell))
+			var feet := -1
+			for y in cell:
+				for x in cell:
+					if frame.get_pixel(x, y).a > 0.0:
+						feet = maxi(feet, y)
+			assert_eq(feet, 46, "row %d col %d: feet on the party's baseline (y 46)" % [row, col])
+
+
+func test_his_east_row_is_the_west_row_mirrored() -> void:
+	var own: Texture2D = CompanionFollower.load_sheet(CompanionData.SPRITE_OVERWORLD)
+	if own == null:
+		pending("his own sheet is missing")
+		return
+	var img: Image = own.get_image()
+	var cell: int = CompanionFollower.cell_of(own)
+	for col in 4:
+		var west: Image = img.get_region(Rect2i(col * cell, CompanionFollower.ROW_LEFT * cell, cell, cell))
+		var east: Image = img.get_region(Rect2i(col * cell, CompanionFollower.ROW_RIGHT * cell, cell, cell))
+		west.flip_x()
+		assert_eq(west.get_data(), east.get_data(), "col %d: east is west mirrored" % col)
+
+
+func test_the_mode7_gap_clears_the_leader_on_the_side_he_trails() -> void:
+	var left := CompanionFollower.mode7_screen_offset(Vector2(-STEP, 0.0))
+	assert_lt(left.x, -60.0, "trailing a leader who walks right, he stands well left of the 120px overlay")
+	assert_eq(left.y, 0.0)
+	assert_gt(CompanionFollower.mode7_screen_offset(Vector2(STEP, 0.0)).x, 60.0)
+	assert_gt(CompanionFollower.mode7_screen_offset(Vector2(0.0, STEP)).y, 30.0, "trailing a leader who walks up, he is below him on screen")
+	assert_lt(CompanionFollower.mode7_screen_offset(Vector2(0.0, -STEP)).y, -30.0)
+
+
+func test_outside_mode7_the_world_sprite_shows_and_no_overlay_is_made() -> void:
+	GameState.join_companion()
+	var scene := _scene_with_player(Vector2(64, 64))
+	var f: CompanionFollower = CompanionFollower.attach_if_joined(scene)
+	assert_not_null(f)
+	f._process(0.016)
+	assert_true(f._sprite.visible, "a flat map shows the world sprite")
+	assert_null(f._ow_sprite, "and makes no Mode 7 overlay")
