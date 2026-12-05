@@ -9,7 +9,7 @@ const GdSource := preload("res://test/unit/helpers/gd_source.gd")
 ##
 ## Rows are DERIVED from the live menu, and each row's kind is observed, not listed: it opens a screen
 ## (_submenu_open), hands off to GameLoop (the menu closes itself), emits menu_action, or answers in place
-## with a Toast on the menu (Auto-Heal, #525). A new row is covered the day it is added, and one that does
+## with a Toast on the menu or a line in the menu's own readout (Auto-Heal, #525). A new row is covered the day it is added, and one that does
 ## none of those four is a dead row.
 ##
 ## Measured on main @ 01d614ee7 before this file existed: all 19 screens close on ONE real Back and
@@ -55,6 +55,11 @@ func _toasts(m) -> int:
 		if str(c.name).begins_with("Toast"):
 			n += 1
 	return n
+
+
+## The menu's own readout (Auto-Heal writes its result there): a row that answers in place says so in it.
+func _readout_shown(m) -> bool:
+	return m.get("_readout_box") != null and is_instance_valid(m._readout_box) and m._readout_box.visible
 
 
 func _alive(m) -> bool:
@@ -135,7 +140,7 @@ func test_every_screen_the_menu_opens_closes_on_one_back() -> void:
 		if not _alive(menu):
 			continue   # hand-off to GameLoop: the menu closed itself on purpose
 		if not menu._submenu_open:
-			if not emitted[0] and _toasts(menu) <= toasts_before:
+			if not emitted[0] and _toasts(menu) <= toasts_before and not _readout_shown(menu):
 				dead.append(id)
 			menu.queue_free()
 			await _frames(1)

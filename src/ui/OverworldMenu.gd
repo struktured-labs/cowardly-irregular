@@ -65,6 +65,10 @@ var party: Array = []
 
 ## UI state
 var _footer: Label = null
+## #525: the Auto-Heal result, shown in the info block at the bottom of the menu panel (no toast over the rows).
+var _readout_lines: Array = []
+var _readout_ok: bool = true
+var _readout_box: Control = null
 var selected_index: int = 0
 var selected_character: int = 0
 var _menu_labels: Array = []
@@ -125,6 +129,7 @@ var _menu_window: Control = null
 var _menu_more_up: Label = null
 var _menu_more_down: Label = null
 const INFO_FONT_SIZE := 14
+const HEAL_READOUT_COLOR := Color(0.55, 1.0, 0.55)
 const INFO_FX_FONT_SIZE := 14
 
 
@@ -920,7 +925,62 @@ func _create_menu_panel(panel_size: Vector2) -> Control:
 			fx_label.add_theme_color_override("font_color", Color(0.7, 0.35, 0.45))
 			panel.add_child(fx_label)
 
+	## Auto-Heal's readout: sits where the info lines are (and in the free space above them when the rows leave
+	## any), drawn over play time / location while it is up, gone when the cursor leaves the row.
+	var rows_bottom: float = info_y if _menu_windowed else y_offset + _menu_per_col * item_height
+	_readout_box = _build_readout_box(panel, panel_size, minf(rows_bottom + 6.0, info_y), step)
+	_apply_readout()
 	return panel
+
+
+func _build_readout_box(panel: Control, panel_size: Vector2, top: float, step: float) -> Control:
+	var box := Control.new()
+	box.name = "AutoHealReadout"
+	box.position = Vector2(8, top)
+	box.size = Vector2(panel_size.x - 16.0, maxf(step, panel_size.y - 8.0 - top))
+	box.clip_contents = true
+	box.visible = false
+	var bg := ColorRect.new()
+	bg.color = PANEL_COLOR
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.add_child(bg)
+	var lbl := Label.new()
+	lbl.name = "Lines"
+	lbl.position = Vector2(0, 0)
+	lbl.size = box.size
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.clip_text = true
+	lbl.max_lines_visible = maxi(1, int(floor(box.size.y / step)))
+	lbl.add_theme_font_size_override("font_size", TextScale.scaled(INFO_FONT_SIZE))
+	box.add_child(lbl)
+	panel.add_child(box)
+	return box
+
+
+## Show the readout lines (headline first). Green headline on success, orange on a refusal.
+func show_readout(lines: Array, ok: bool = true) -> void:
+	_readout_lines = lines.duplicate()
+	_readout_ok = ok
+	_apply_readout()
+
+
+func clear_readout() -> void:
+	_readout_lines.clear()
+	_apply_readout()
+
+
+func _apply_readout() -> void:
+	if _readout_box == null or not is_instance_valid(_readout_box):
+		return
+	_readout_box.visible = not _readout_lines.is_empty()
+	var lbl := _readout_box.get_node_or_null("Lines") as Label
+	if lbl == null:
+		return
+	var texts: Array[String] = []
+	for l in _readout_lines:
+		texts.append(str(l))
+	lbl.text = "\n".join(texts)
+	lbl.add_theme_color_override("font_color", HEAL_READOUT_COLOR if _readout_ok else Color(1.0, 0.6, 0.3))
 
 
 ## [] at zero corruption; ["Corruption: N% (k effects)"] plus an
@@ -1152,6 +1212,8 @@ func _refresh_card_portrait(card: Control, member: Combatant) -> void:
 
 func _update_selection() -> void:
 	"""Update visual selection state using cached references"""
+	if not _readout_lines.is_empty() and (selected_index < 0 or selected_index >= _menu_options.size() or str(_menu_options[selected_index].get("id", "")) != "auto_heal"):
+		clear_readout()
 	for i in range(_highlight_refs.size()):
 		_highlight_refs[i].color = SELECTED_COLOR if i == selected_index else Color.TRANSPARENT
 		_cursor_refs[i].text = "▶" if i == selected_index else " "
@@ -1407,15 +1469,13 @@ func _handle_menu_action(action_id: String) -> void:
 			push_warning("[OverworldMenu] no dispatch arm for menu row '%s' — the row does nothing" % action_id)
 
 
-## #525: cast the plan, refresh the cards in place, say who got what and what it cost. The menu stays open.
+## #525: cast the plan, refresh the cards in place, and write the result into the menu's info block
+## (struktured 2026-12-05: no toast over the rows). The menu stays open.
 func _auto_heal() -> void:
 	var r: Dictionary = AutoHeal.run(party)
-	if bool(r.get("ok", false)):
-		SoundManager.play_ui("heal")
-		Toast.show_success(self, str(r["text"]))
-	else:
-		SoundManager.play_ui("menu_error")
-		Toast.show_warning(self, str(r["text"]))
+	var ok: bool = bool(r.get("ok", false))
+	SoundManager.play_ui("heal" if ok else "menu_error")
+	show_readout(r.get("lines", [str(r.get("text", ""))]), ok)
 	_update_party_stats()
 
 

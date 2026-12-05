@@ -69,6 +69,42 @@ func test_the_menu_row_heals_spends_the_real_cost_and_refreshes_the_cards() -> v
 	assert_eq(mp_lbl.text, "%d/%d" % [60 - cost, cleric.max_mp], "the cleric's card shows the MP spent")
 
 
+func test_the_menu_row_writes_its_result_into_the_info_block_not_a_toast() -> void:
+	var p := _party()
+	var menu = load("res://src/ui/OverworldMenu.gd").new()
+	add_child_autofree(menu)
+	menu.setup([p[0], p[1]])
+	for i in 3:
+		await get_tree().process_frame
+	var box: Control = menu._readout_box
+	assert_not_null(box, "PRECONDITION: the menu built a readout box")
+	assert_false(box.visible, "CONTROL: hidden before the row fires")
+	var kids_before: int = menu.get_child_count()
+	menu._handle_menu_action("auto_heal")
+	assert_true(box.visible, "the readout shows after the row fires")
+	var lbl := box.get_node("Lines") as Label
+	assert_string_contains(lbl.text, "MP spent")
+	assert_string_contains(lbl.text, "Fighter")
+	assert_eq(menu.get_child_count(), kids_before, "and no toast node was added over the menu rows")
+	var panel_rect := Rect2(Vector2.ZERO, box.get_parent().size)
+	assert_true(panel_rect.encloses(Rect2(box.position, box.size)), "the readout stays inside the menu panel")
+	menu.selected_index = 0
+	menu._update_selection()
+	assert_false(box.visible, "moving the cursor off the Auto-Heal row clears it")
+
+
+func test_a_refusal_also_reads_in_the_info_block() -> void:
+	var cleric := _pc("Cleric", "cleric", 1000, 60)
+	var menu = load("res://src/ui/OverworldMenu.gd").new()
+	add_child_autofree(menu)
+	menu.setup([cleric])
+	for i in 3:
+		await get_tree().process_frame
+	menu._handle_menu_action("auto_heal")
+	assert_true(menu._readout_box.visible)
+	assert_string_contains((menu._readout_box.get_node("Lines") as Label).text, "full HP")
+
+
 # ------------------------------------------------------------ the overworld hotkey
 
 func _make_gl(members: Array) -> void:
