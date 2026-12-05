@@ -34,6 +34,196 @@ const PHASE1 := [
 	"res://data/cutscenes/world1_orrery.json",
 	"res://data/cutscenes/world1_epilogue.json",
 	"res://data/cutscenes/world1_transition.json",
+	"res://data/cutscenes/world1_tempo_intro.json",
+	"res://data/cutscenes/world1_tempo_defeat.json",
+	"res://data/cutscenes/world1_scriptura_rogue_door.json",
+]
+
+## Phase 1c: 12 more World 1 scenes, every non-Fighter line; their 18 Fighter lines wait on Harry (sfx 2026-12-02).
+const PHASE1C := [
+	"res://data/cutscenes/world1_arbiter_defeat.json",
+	"res://data/cutscenes/world1_arbiter_intro.json",
+	"res://data/cutscenes/world1_chapter5.json",
+	"res://data/cutscenes/world1_chapter5_forest.json",
+	"res://data/cutscenes/world1_chapter7.json",
+	"res://data/cutscenes/world1_chapter8.json",
+	"res://data/cutscenes/world1_chapter9.json",
+	"res://data/cutscenes/world1_chat_companion_loyal.json",
+	"res://data/cutscenes/world1_chat_companion_stitches.json",
+	"res://data/cutscenes/world1_companion_join.json",
+	"res://data/cutscenes/world1_curator_intro.json",
+	"res://data/cutscenes/world1_spotlight_bard_ch7.json",
+]
+
+## Phase 2a: World 2's opening scenes, every non-Fighter line; their 14 Fighter lines wait on Harry (sfx 2026-12-02).
+const PHASE2A := [
+	"res://data/cutscenes/world2_chapter1.json",
+	"res://data/cutscenes/world2_chapter2.json",
+	"res://data/cutscenes/world2_chapter3.json",
+	"res://data/cutscenes/world2_chapter4.json",
+	"res://data/cutscenes/world2_chapter4_garage.json",
+	"res://data/cutscenes/world2_chapter5.json",
+	"res://data/cutscenes/world2_tempo_intro.json",
+	"res://data/cutscenes/world2_transition.json",
+]
+
+## Phase 2b: World 2 chapters 7-8, every non-Fighter line; their 6 Fighter lines wait on Harry (sfx 2026-12-02).
+const PHASE2B := [
+	"res://data/cutscenes/world2_chapter7_infrastructure.json",
+	"res://data/cutscenes/world2_chapter8_memos.json",
+]
+
+## Phase 2c: the rest of World 2, every non-Fighter line; their 16 Fighter lines wait on Harry (sfx 2026-12-02).
+const PHASE2C := [
+	"res://data/cutscenes/world2_arbiter_defeat.json",
+	"res://data/cutscenes/world2_arbiter_intro.json",
+	"res://data/cutscenes/world2_chapter11.json",
+	"res://data/cutscenes/world2_curator_defeat.json",
+	"res://data/cutscenes/world2_curator_intro.json",
+	"res://data/cutscenes/world2_epilogue.json",
+	"res://data/cutscenes/world2_fragment_arbiter.json",
+	"res://data/cutscenes/world2_fragment_curator.json",
+	"res://data/cutscenes/world2_fragment_tempo.json",
+	"res://data/cutscenes/world2_fragment_warden.json",
+	"res://data/cutscenes/world2_guidance_explore.json",
+	"res://data/cutscenes/world2_maple_heights_npcs.json",
+	"res://data/cutscenes/world2_oak_street_npcs.json",
+	"res://data/cutscenes/world2_orrery.json",
+	"res://data/cutscenes/world2_pc_association.json",
+	"res://data/cutscenes/world2_pc_maintenance.json",
+	"res://data/cutscenes/world2_pc_zoning.json",
+	"res://data/cutscenes/world2_prologue.json",
+	"res://data/cutscenes/world2_tempo_defeat.json",
+	"res://data/cutscenes/world2_warden_defeat.json",
+	"res://data/cutscenes/world2_warden_routine.json",
+]
+
+## Phase 3: every World 3 scene, every non-Fighter line; their Fighter lines wait on Harry (sfx 2026-12-02).
+const PHASE3 := [
+	"res://data/cutscenes/world3_arbiter_defeat.json",
+	"res://data/cutscenes/world3_arbiter_intro.json",
+	"res://data/cutscenes/world3_brasston_npcs.json",
+	"res://data/cutscenes/world3_chapter1.json",
+	"res://data/cutscenes/world3_chapter2.json",
+	"res://data/cutscenes/world3_chapter3.json",
+	"res://data/cutscenes/world3_chapter4.json",
+	"res://data/cutscenes/world3_chapter5.json",
+	"res://data/cutscenes/world3_chat_clockwork_bard.json",
+	"res://data/cutscenes/world3_chat_sprocket_drift.json",
+	"res://data/cutscenes/world3_chat_teatime_brasston.json",
+	"res://data/cutscenes/world3_curator_defeat.json",
+	"res://data/cutscenes/world3_curator_intro.json",
+	"res://data/cutscenes/world3_epilogue.json",
+	"res://data/cutscenes/world3_fragment_arbiter.json",
+	"res://data/cutscenes/world3_fragment_curator.json",
+	"res://data/cutscenes/world3_fragment_tempo.json",
+	"res://data/cutscenes/world3_fragment_warden.json",
+	"res://data/cutscenes/world3_grand_schedule_defeat.json",
+	"res://data/cutscenes/world3_grand_schedule_intro.json",
+	"res://data/cutscenes/world3_guidance_mechanism.json",
+	"res://data/cutscenes/world3_orrery.json",
+	"res://data/cutscenes/world3_pc_calibration.json",
+	"res://data/cutscenes/world3_prologue.json",
+	"res://data/cutscenes/world3_requisition_defeat.json",
+	"res://data/cutscenes/world3_requisition_intro.json",
+	"res://data/cutscenes/world3_standing_order_defeat.json",
+	"res://data/cutscenes/world3_standing_order_intro.json",
+	"res://data/cutscenes/world3_tempo_defeat.json",
+	"res://data/cutscenes/world3_tempo_intro.json",
+	"res://data/cutscenes/world3_tolerance_limit_defeat.json",
+	"res://data/cutscenes/world3_tolerance_limit_intro.json",
+	"res://data/cutscenes/world3_transition.json",
+	"res://data/cutscenes/world3_warden_defeat.json",
+	"res://data/cutscenes/world3_warden_intro.json",
+]
+
+## Phase 4: every World 4 scene, every non-Fighter line; their Fighter lines wait on Harry (sfx 2026-12-02).
+const PHASE4 := [
+	"res://data/cutscenes/world4_arbiter_defeat.json",
+	"res://data/cutscenes/world4_arbiter_intro.json",
+	"res://data/cutscenes/world4_assembly_boss.json",
+	"res://data/cutscenes/world4_chapter1.json",
+	"res://data/cutscenes/world4_chapter2.json",
+	"res://data/cutscenes/world4_chapter3.json",
+	"res://data/cutscenes/world4_chapter4.json",
+	"res://data/cutscenes/world4_chapter5.json",
+	"res://data/cutscenes/world4_chat_manifest_denial.json",
+	"res://data/cutscenes/world4_chat_signal_tender.json",
+	"res://data/cutscenes/world4_chat_union_pamphlet.json",
+	"res://data/cutscenes/world4_curator_defeat.json",
+	"res://data/cutscenes/world4_curator_intro.json",
+	"res://data/cutscenes/world4_epilogue.json",
+	"res://data/cutscenes/world4_guidance_director.json",
+	"res://data/cutscenes/world4_orrery.json",
+	"res://data/cutscenes/world4_pc_shift_change.json",
+	"res://data/cutscenes/world4_prologue.json",
+	"res://data/cutscenes/world4_rivet_row_npcs.json",
+	"res://data/cutscenes/world4_tempo_defeat.json",
+	"res://data/cutscenes/world4_tempo_intro.json",
+	"res://data/cutscenes/world4_transition.json",
+	"res://data/cutscenes/world4_warden_defeat.json",
+	"res://data/cutscenes/world4_warden_intro.json",
+]
+
+## Phase 5: every World 5 scene, every non-Fighter line; their Fighter lines wait on Harry (sfx 2026-12-02).
+const PHASE5 := [
+	"res://data/cutscenes/world5_arbiter_defeat.json",
+	"res://data/cutscenes/world5_arbiter_intro.json",
+	"res://data/cutscenes/world5_chapter1.json",
+	"res://data/cutscenes/world5_chapter2.json",
+	"res://data/cutscenes/world5_chapter3.json",
+	"res://data/cutscenes/world5_chapter4.json",
+	"res://data/cutscenes/world5_chapter5.json",
+	"res://data/cutscenes/world5_chat_memory_leak_npc.json",
+	"res://data/cutscenes/world5_chat_packet_pharmacy.json",
+	"res://data/cutscenes/world5_chat_root_access.json",
+	"res://data/cutscenes/world5_curator_defeat.json",
+	"res://data/cutscenes/world5_curator_intro.json",
+	"res://data/cutscenes/world5_epilogue.json",
+	"res://data/cutscenes/world5_fragment_arbiter.json",
+	"res://data/cutscenes/world5_fragment_curator.json",
+	"res://data/cutscenes/world5_fragment_tempo.json",
+	"res://data/cutscenes/world5_fragment_warden.json",
+	"res://data/cutscenes/world5_guidance_core.json",
+	"res://data/cutscenes/world5_node_prime_npcs.json",
+	"res://data/cutscenes/world5_orrery.json",
+	"res://data/cutscenes/world5_pc_login.json",
+	"res://data/cutscenes/world5_prologue.json",
+	"res://data/cutscenes/world5_root_process_boss.json",
+	"res://data/cutscenes/world5_tempo_defeat.json",
+	"res://data/cutscenes/world5_tempo_intro.json",
+	"res://data/cutscenes/world5_transition.json",
+	"res://data/cutscenes/world5_warden_defeat.json",
+	"res://data/cutscenes/world5_warden_intro.json",
+]
+
+## Phase 6: every World 6 scene, every non-Fighter line; their Fighter lines wait on Harry (sfx 2026-12-02).
+const PHASE6 := [
+	"res://data/cutscenes/world6_calibrant_defeat.json",
+	"res://data/cutscenes/world6_calibrant_intro.json",
+	"res://data/cutscenes/world6_chapter1.json",
+	"res://data/cutscenes/world6_chapter2.json",
+	"res://data/cutscenes/world6_chapter3.json",
+	"res://data/cutscenes/world6_chat_the_color.json",
+	"res://data/cutscenes/world6_chat_the_player.json",
+	"res://data/cutscenes/world6_chat_the_remainder.json",
+	"res://data/cutscenes/world6_ending.json",
+	"res://data/cutscenes/world6_fragment_arbiter.json",
+	"res://data/cutscenes/world6_fragment_curator.json",
+	"res://data/cutscenes/world6_fragment_tempo.json",
+	"res://data/cutscenes/world6_fragment_warden.json",
+	"res://data/cutscenes/world6_guidance_question.json",
+	"res://data/cutscenes/world6_null_chamber_boss.json",
+	"res://data/cutscenes/world6_orrery.json",
+	"res://data/cutscenes/world6_pc_negative_space.json",
+	"res://data/cutscenes/world6_prologue.json",
+	"res://data/cutscenes/world6_vertex_npcs.json",
+]
+
+## Phase 1d: the two event chats #425 added, every non-Fighter line; their Fighter lines wait on Harry (sfx 2026-12-02).
+const PHASE1D := [
+	"res://data/cutscenes/event_chat_cave_stair_trope.json",
+	"res://data/cutscenes/event_chat_first_dungeon_loot.json",
 ]
 
 ## Phase 1b: 11 World 1 event chats (83 hero lines). Fighter Harry approved 2026-11-30.
@@ -210,6 +400,77 @@ func test_phase1b_non_fighter_lines_have_clips() -> void:
 				missing.append("%s: %s" % [speaker, entry["text"]])
 	assert_gt(seen, 0, "Phase 1b must contain party lines")
 	assert_eq(missing.size(), 0, "every non-Fighter Phase 1b hero line needs a clip (missing: %s)" % ", ".join(missing))
+
+
+## [lines seen, missing] for every non-Fighter, non-"..." party line in the given scenes.
+func _non_fighter_gaps(paths: Array) -> Array:
+	var missing: PackedStringArray = []
+	var seen := 0
+	for path in paths:
+		for entry in _lines_in(path):
+			var speaker := str(entry["speaker"])
+			if not SoundManager.is_party_speaker(speaker) or SoundManager.party_job_id(speaker) == "fighter":
+				continue
+			if SoundManager.is_ellipsis_only_line(str(entry["text"])):
+				continue
+			seen += 1
+			if SoundManager.voiced_line_clip(speaker, str(entry["text"])) == "":
+				missing.append("%s: %s" % [speaker, entry["text"]])
+	return [seen, missing]
+
+
+func test_phase1c_non_fighter_lines_have_clips() -> void:
+	var r := _non_fighter_gaps(PHASE1C)
+	assert_gt(r[0], 50, "CONTROL: Phase 1c's party lines were read (%d)" % r[0])
+	assert_eq(r[1].size(), 0, "every non-Fighter Phase 1c hero line needs a clip (missing: %s)" % ", ".join(r[1]))
+
+
+func test_phase2a_non_fighter_lines_have_clips() -> void:
+	var r := _non_fighter_gaps(PHASE2A)
+	assert_gt(r[0], 60, "CONTROL: Phase 2a's party lines were read (%d)" % r[0])
+	assert_eq(r[1].size(), 0, "every non-Fighter Phase 2a hero line needs a clip (missing: %s)" % ", ".join(r[1]))
+
+
+func test_phase2b_non_fighter_lines_have_clips() -> void:
+	var r := _non_fighter_gaps(PHASE2B)
+	assert_gt(r[0], 30, "CONTROL: Phase 2b's party lines were read (%d)" % r[0])
+	assert_eq(r[1].size(), 0, "every non-Fighter Phase 2b hero line needs a clip (missing: %s)" % ", ".join(r[1]))
+
+
+func test_phase2c_non_fighter_lines_have_clips() -> void:
+	var r := _non_fighter_gaps(PHASE2C)
+	assert_gt(r[0], 60, "CONTROL: Phase 2c's party lines were read (%d)" % r[0])
+	assert_eq(r[1].size(), 0, "every non-Fighter Phase 2c hero line needs a clip (missing: %s)" % ", ".join(r[1]))
+
+
+func test_phase3_non_fighter_lines_have_clips() -> void:
+	var r := _non_fighter_gaps(PHASE3)
+	assert_gt(r[0], 150, "CONTROL: Phase 3's party lines were read (%d)" % r[0])
+	assert_eq(r[1].size(), 0, "every non-Fighter Phase 3 hero line needs a clip (missing: %s)" % ", ".join(r[1]))
+
+
+func test_phase4_non_fighter_lines_have_clips() -> void:
+	var r := _non_fighter_gaps(PHASE4)
+	assert_gt(r[0], 120, "CONTROL: Phase 4's party lines were read (%d)" % r[0])
+	assert_eq(r[1].size(), 0, "every non-Fighter Phase 4 hero line needs a clip (missing: %s)" % ", ".join(r[1]))
+
+
+func test_phase5_non_fighter_lines_have_clips() -> void:
+	var r := _non_fighter_gaps(PHASE5)
+	assert_gt(r[0], 90, "CONTROL: Phase 5's party lines were read (%d)" % r[0])
+	assert_eq(r[1].size(), 0, "every non-Fighter Phase 5 hero line needs a clip (missing: %s)" % ", ".join(r[1]))
+
+
+func test_phase6_non_fighter_lines_have_clips() -> void:
+	var r := _non_fighter_gaps(PHASE6)
+	assert_gt(r[0], 65, "CONTROL: Phase 6's party lines were read (%d)" % r[0])
+	assert_eq(r[1].size(), 0, "every non-Fighter Phase 6 hero line needs a clip (missing: %s)" % ", ".join(r[1]))
+
+
+func test_phase1d_non_fighter_lines_have_clips() -> void:
+	var r := _non_fighter_gaps(PHASE1D)
+	assert_gt(r[0], 4, "CONTROL: Phase 1d's party lines were read (%d)" % r[0])
+	assert_eq(r[1].size(), 0, "every non-Fighter Phase 1d hero line needs a clip (missing: %s)" % ", ".join(r[1]))
 
 
 func test_fighter_phase1b_lines_have_clips() -> void:

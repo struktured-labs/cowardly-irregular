@@ -48,6 +48,8 @@ tools/fold_gate/fold_selftest.sh > tmp/foldself@NNN@.log 2>&1
 FE=$?; echo "fold selftest EC=$FE"; tail -1 tmp/foldself@NNN@.log
 tools/fold_gate/queue_tip.sh --selftest > tmp/queueself@NNN@.log 2>&1
 QE=$?; echo "queue_tip selftest EC=$QE"; tail -1 tmp/queueself@NNN@.log
+python3 tools/fold_gate/red_summary.py --selftest > tmp/redsumself@NNN@.log 2>&1
+SE2=$?; echo "red_summary selftest EC=$SE2"; tail -1 tmp/redsumself@NNN@.log
 
 others_busy() { local r e=0; r="$(tools/box_busy.sh --others 2>/dev/null)" || e=$?; case "$e" in 0) echo "$r"; return 0 ;; 1) return 1 ;; *) echo "(box_busy --others could not answer, exit $e)"; return 0 ;; esac; }
 ow=0
@@ -92,7 +94,7 @@ PE=$?; echo "pre_ready EC=$PE"
 command grep -a -E 'distinct guards|^ *(Passing|Failing)' tmp/preready@NNN@.log
 if [ "$PE" -ne 0 ]; then
   echo "failing guards:"
-  sed 's/\x1b\[[0-9;]*m//g' tmp/preready@NNN@.log | command grep -a -B6 '\[Failed\]' | command grep -a -E '^res://|\[Failed\]' | head -20
+  python3 tools/fold_gate/red_summary.py tmp/preready@NNN@.log
 fi
 
 WHY=""
@@ -102,6 +104,7 @@ WHY=""
 [ "$BE" -eq 0 ] || WHY="$WHY box_busy-selftest"
 [ "$FE" -eq 0 ] || WHY="$WHY fold-selftest"
 [ "$QE" -eq 0 ] || WHY="$WHY queue_tip-selftest"
+[ "$SE2" -eq 0 ] || WHY="$WHY red_summary-selftest"
 [ "$RE" -eq 0 ] || WHY="$WHY runner-selftest"
 [ "$TE" -eq 0 ] || WHY="$WHY selftests"
 [ "$AE" -eq 0 ] || WHY="$WHY ambient-pitch"

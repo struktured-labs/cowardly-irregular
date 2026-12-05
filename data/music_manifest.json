@@ -15,6 +15,21 @@
       "generated_at": "2026-03-21",
       "pinned": true
     },
+    "theme_snary": {
+    "file": "assets/audio/music/theme_snary.ogg",
+    "tier": "T1",
+    "provider": "suno",
+    "title": "Prince Snary's Little Scheme",
+    "prompt": "Theme of Prince Snary, a knee-high stitched dragon-goblin sidekick who brags like a prince and plots like a villain. Minor-key mid-tempo strut. Pompous SNES brass fanfare flourishes get undercut by chromatic tiptoeing pizzicato, harpsichord or celesta, and a sneaking bass line. Scheming, conniving, still pompous and comic, never horror, never ambient, bouncy and engaging. About two to three minutes, full intensity at the end, no outro. Instrumental only, no vocals, loops cleanly.",
+    "style": "SNES-era JRPG character theme, 16-bit SPC700 sampled soundfont, 108 BPM, sly minor key, chromatic sneaking lines, pompous brass stabs and orchestral hits undercut by tiptoeing pizzicato and harpsichord, sampled strings, celesta, timpani, conniving and self-important, Chrono Trigger / FF6 / Secret of Mana schemer, instrumental, loopable",
+    "model": "suno-v6",
+    "duration": 157.9,
+    "loop": true,
+    "generated_at": "2026-12-02",
+    "suno_take": "cowir-theme_snary-8ec2210f.mp3",
+    "note": "Prince Snary character theme, redone 2026-12-02 after Carmelo (t52u): more conniving, still pompous, SNES JRPG instrumentation. Replaces the 2026-12-01 comic-march take (095c59a8, kept only as /workspace/cowir_themes/snary_theme_v1.mp3). Registered unwired: cowir-story wires the cue on lane/story-snary-theme.",
+    "supersedes": "2026-12-01 take cowir-theme_snary-095c59a8.mp3 (comic march)"
+  },
     "village_medieval": {
       "file": "assets/audio/music/village_medieval.ogg",
       "tier": "T1",
@@ -527,13 +542,35 @@
       "tier": "T1",
       "provider": "suno",
       "title": "Spore Cloud",
+      "prompt": "A regular mushroom monster fight, a fast bouncy psychedelic funk romp. A squelchy synth-bass groove and tight punchy drums drive from the first beat, marimba and vibraphone stabs bounce on the offbeats, a wobbly detuned square-wave lead plays a catchy hook that warbles like a spore cloud, phaser-swirled pads and bubbling arpeggios. Light, quick and cartoonishly trippy, not a boss, not dark, not creepy, not slow, no long intro. Short compact loop of about 90 to 120 seconds with a quick bubbling breakdown, arriving back at full energy at the very end with no outro. Strictly instrumental.",
+      "style": "SNES-era JRPG regular battle theme, 16-bit SPC700 soundfont, 138 BPM, F# minor mixolydian funk, bouncy squelchy synth-bass groove, marimba and vibraphone stabs, wobbly detuned square-wave lead, phaser synth pads, tight punchy drums with shaker, psychedelic bubbling arpeggios, playful trippy, instrumental, loopable",
+      "model": "suno-v6",
+      "duration": 155.4,
+      "loop": true,
+      "generated_at": "2026-12-02",
+      "pinned": true,
+      "suno_take": "cowir-battle_mushroom-d1e509e7.mp3",
+      "used_by": [
+        "fungoid"
+      ],
+      "replaces": "battle_mushroom_v1",
+      "replaces_note": "Carmelo 2026-12-02: regular mushroom fight redone funky and trippy (F# minor ~139 BPM bouncy synth-bass, marimba/vibraphone, wobbly detuned square lead), a lighter regular-fight cousin of boss_mushroom Spore Funk. Old creepy drone kept as battle_mushroom_v1."
+    },
+    "battle_mushroom_v1": {
+      "file": "assets/audio/music/battle_mushroom_v1.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Creeping Spores",
       "prompt": "Creepy slow battle theme for fighting mushroom monsters, psychedelic detuned synths, spore-cloud atmosphere, hypnotic and unsettling, like the music itself is poisoned, droning bass underneath warbling melodic fragments",
       "style": "JRPG battle, creepy, E minor, slow drone, psychedelic, detuned, eerie, 90 BPM",
       "model": "suno-v4",
       "duration": 119.4,
       "loop": true,
       "generated_at": "2026-03-21",
-      "pinned": true
+      "pinned": true,
+      "superseded_by": "battle_mushroom",
+      "superseded_note": "Original Creeping Spores (2026-03-21, 90 BPM creepy drone, originally listed as Spore Cloud), kept for revert only. Carmelo 2026-12-02: regular mushroom fight redone in the funky/trippy direction of Spore Funk. To revert, copy this file back over battle_mushroom.ogg. Preview copy: /workspace/cowir_themes/spore_cloud_old.mp3.",
+      "desktop_only": true
     },
     "battle_imp": {
       "file": "assets/audio/music/battle_imp.ogg",
@@ -619,6 +656,27 @@
       "file": "assets/audio/music/battle_ghost.ogg",
       "tier": "T1",
       "provider": "suno",
+      "title": "Haunted Pulse",
+      "prompt": "Haunted but PROPULSIVE. A ghost fight that grabs you by the collar: urgent driving drums and a relentless pulsing bass from the first beat, staccato strings stabbing in minor, a catchy memorable hook played by harpsichord and church organ, eerie theremin wails and a ghostly choir swelling over the top. Spooky but never slow, never ambient, never a lullaby: no long quiet intros, energy from bar one. A brief breakdown mid-song with creeping harpsichord and whispering choir before the drums slam back in even harder. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental, no vocals or lyrics.",
+      "style": "16-bit SNES JRPG battle, haunted ghost fight, A minor, 152 BPM, driving drums, pulsing bass, staccato strings, harpsichord and organ hook, theremin, ghostly choir pads, urgent, energetic, game OST, instrumental",
+      "model": "suno-v6",
+      "duration": 133.8,
+      "loop": true,
+      "generated_at": "2026-12-01",
+      "pinned": true,
+      "suno_take": "cowir-battle_ghost-9ce89cf1.mp3",
+      "used_by": [
+        "ghost",
+        "specter",
+        "pipe_phantom"
+      ],
+      "replaces": "battle_ghost_v1",
+      "replaces_note": "Carmelo 2026-12-01: ghost battle too slow and passive; redone as a driving haunted theme. Old take kept as battle_ghost_v1."
+    },
+    "battle_ghost_v1": {
+      "file": "assets/audio/music/battle_ghost_v1.ogg",
+      "tier": "T1",
+      "provider": "suno",
       "title": "Phantom Waltz",
       "prompt": "Ethereal haunting battle theme for fighting ghosts, floating reversed reverb tails, ghostly choir whispers, music box melody that drifts in and out, unsettling beauty, like dancing with something that shouldn't exist, slow and otherworldly",
       "style": "JRPG battle, ethereal, G minor, floating reverb, music box, ghostly choir, haunting, 100 BPM",
@@ -626,6 +684,9 @@
       "duration": 121.32,
       "loop": true,
       "generated_at": "2026-03-21",
+      "superseded_by": "battle_ghost",
+      "superseded_note": "Original Phantom Waltz (2026-03-21), kept for revert only. Carmelo 2026-12-01: ghost battle music too slow and passive, redo more engaging. To revert, copy this file back over battle_ghost.ogg.",
+      "desktop_only": true,
       "pinned": true
     },
     "battle_snake": {
@@ -2720,9 +2781,9 @@
       "generated_at": "2026-11-30",
       "pinned": true,
       "suno_take": "cowir-boss_spotlight_fighter_skeleton_knight-78989627.mp3",
-      "used_by": [
-        "fighter_skeleton_knight"
-      ],
+      "used_by": [],
+      "alternate_for": "boss_medieval",
+      "alternate_note": "Carmelo 2026-12-01: the spotlight duels used to play boss_medieval (The High Seat) and he missed it (\"not sure if I don't like the replacements or that prev song is just really good\"). The 2026-11-30 theme is kept, pinned, as an alternate: Jukebox row only; to A/B it in play, set music_track in data/monsters.json back to this id.",
       "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_fighter_skeleton_knight",
       "desktop_only": true
     },
@@ -2739,9 +2800,9 @@
       "generated_at": "2026-11-30",
       "pinned": true,
       "suno_take": "cowir-boss_spotlight_cleric_survive_target-69f9f046.mp3",
-      "used_by": [
-        "cleric_survive_target"
-      ],
+      "used_by": [],
+      "alternate_for": "boss_medieval",
+      "alternate_note": "Carmelo 2026-12-01: the spotlight duels used to play boss_medieval (The High Seat) and he missed it (\"not sure if I don't like the replacements or that prev song is just really good\"). The 2026-11-30 theme is kept, pinned, as an alternate: Jukebox row only; to A/B it in play, set music_track in data/monsters.json back to this id.",
       "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_cleric_survive_target",
       "desktop_only": true
     },
@@ -2758,9 +2819,9 @@
       "generated_at": "2026-11-30",
       "pinned": true,
       "suno_take": "cowir-boss_spotlight_rogue_lockward-ed9bbd21.mp3",
-      "used_by": [
-        "rogue_lockward"
-      ],
+      "used_by": [],
+      "alternate_for": "boss_medieval",
+      "alternate_note": "Carmelo 2026-12-01: the spotlight duels used to play boss_medieval (The High Seat) and he missed it (\"not sure if I don't like the replacements or that prev song is just really good\"). The 2026-11-30 theme is kept, pinned, as an alternate: Jukebox row only; to A/B it in play, set music_track in data/monsters.json back to this id.",
       "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_rogue_lockward",
       "desktop_only": true
     },
@@ -2796,11 +2857,28 @@
       "generated_at": "2026-11-30",
       "pinned": true,
       "suno_take": "cowir-boss_spotlight_bard_hostile_courtier-55fc2fbf.mp3",
-      "used_by": [
-        "bard_hostile_courtier"
-      ],
+      "used_by": [],
+      "alternate_for": "boss_medieval",
+      "alternate_note": "Carmelo 2026-12-01: the spotlight duels used to play boss_medieval (The High Seat) and he missed it (\"not sure if I don't like the replacements or that prev song is just really good\"). The 2026-11-30 theme is kept, pinned, as an alternate: Jukebox row only; to A/B it in play, set music_track in data/monsters.json back to this id.",
       "brief": "tools/music_prompts.json worlds.1.tracks.spotlight_bard_hostile_courtier",
       "desktop_only": true
+    },
+    "boss_mushroom": {
+      "file": "assets/audio/music/boss_mushroom.ogg",
+      "tier": "T1",
+      "provider": "suno",
+      "title": "Spore Funk",
+      "prompt": "A giant hallucinogenic mushroom boss fight that is a funky trip, not a horror scene. A bouncing slap bass groove and tight drums lock in under chicken-scratch wah guitar and clavinet stabs, with swirling phaser-and-flanger synth pads and a wobbly detuned lead singing a catchy playful hook. The mood is weird, groovy and fun: spores as disco confetti. Brass hits and a short trippy breakdown with bubbling synth arpeggios before the groove slams back in even harder. Energetic, danceable, boss-battle intensity, not dark, not creepy, not slow, not dramatic. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental.",
+      "style": "funk boss battle, psychedelic, 16-bit JRPG, 122 BPM, E minor dorian groove, slap bass, wah-wah guitar, clavinet, phaser and flanger synths, wobbly detuned lead, tight funky drums, playful and weird, upbeat",
+      "model": "suno-v6",
+      "duration": 178.3,
+      "loop": true,
+      "generated_at": "2026-12-01",
+      "pinned": true,
+      "suno_take": "cowir-boss_mushroom-84d7aed5.mp3",
+      "used_by": [
+        "elder_mushroom"
+      ]
     }
   },
   "tier_priority": [

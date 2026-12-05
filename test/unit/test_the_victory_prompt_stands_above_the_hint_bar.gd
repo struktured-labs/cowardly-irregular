@@ -42,6 +42,8 @@ func _settled(scale: float, members: int) -> Array:
 	scene.encounter_enemies = ["goblin", "goblin", "goblin"]
 	add_child_autofree(scene)
 	await wait_frames(6)
+	## The game retires the HUD (hint bar included) in _on_battle_ended before any results show; the fixture does the same.
+	scene.retire_battle_hud()
 	var cr: Array = []
 	for i in members:
 		cr.append({"name": "Scriptweaver", "job_name": "fighter", "is_alive": true, "exp_gained": 99999,
@@ -63,31 +65,26 @@ func _cards(o: Node, out: Array) -> void:
 
 
 func test_the_prompt_and_the_cards_stay_off_the_hint_bar_and_each_other() -> void:
-	var lifted := 0
 	for scale in _presets():
 		var s: Array = await _settled(float(scale), 5)
 		var o: Control = s[1]
 		var hint := (s[0] as Node).get_node_or_null("UI/InputHintBar") as Control
-		assert_true(hint != null and hint.is_visible_in_tree() and hint.get_global_rect().has_area(), "CONTROL: the hint bar is showing at %s" % scale)
+		assert_not_null(hint, "CONTROL: the hint bar exists at %s" % scale)
+		assert_false(hint != null and hint.is_visible_in_tree(), "CONTROL: as in the game, the results open with the hint bar retired (%s)" % scale)
 		var prompt := o.get_node_or_null("ContinuePrompt") as Label
 		assert_not_null(prompt, "CONTROL: the continue prompt was built at %s" % scale)
 		if hint == null or prompt == null:
 			continue
 		var pr: Rect2 = prompt.get_global_rect()
-		var hr: Rect2 = hint.get_global_rect()
 		assert_gt(pr.size.y, 0.0, "CONTROL: the prompt has a height to judge (%s)" % scale)
-		assert_false(pr.intersects(hr), "Text Size %s: the prompt %s is on the hint bar %s" % [scale, pr, hr])
-		assert_gte(pr.position.y, 0.0, "and it is on the screen")
+		assert_gte(pr.position.y, 0.0, "Text Size %s: the prompt %s is on the screen" % [scale, pr])
+		assert_lte(pr.end.y, o.get_viewport_rect().size.y, "Text Size %s: the prompt %s ends on the screen" % [scale, pr])
 		var cards: Array = []
 		_cards(o, cards)
 		assert_eq(cards.size(), 5, "CONTROL: five cards at %s" % scale)
 		for card in cards:
 			var cr: Rect2 = (card as Control).get_global_rect()
 			assert_false(cr.intersects(pr), "Text Size %s: a card %s is on the prompt %s" % [scale, cr, pr])
-			assert_false(cr.intersects(hr), "Text Size %s: a card %s is on the hint bar %s" % [scale, cr, hr])
-		if pr.position.y < o.get_viewport_rect().size.y - OverlayScript.PROMPT_REST - 0.5:
-			lifted += 1
-	assert_gt(lifted, 0, "CONTROL: at some Text Size the hint bar, not the resting line, is what places the prompt")
 
 
 ## At 200% a level-up card's content (89 px) outgrew the fit cap's card height, so each card drew taller than the column spaced it.

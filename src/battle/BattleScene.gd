@@ -616,6 +616,22 @@ func _ready() -> void:
 	_start_test_battle()
 
 
+## The party's Combatants outlive every battle scene. A retried duel frees the old scene in the same stack that builds the new one, so
+## the old (out-of-tree) scene was still wired to the duelist when the new battle's first AP gain fired: its handler ran on a scene with
+## no viewport (the "!is_inside_tree()" Rect2() error on every retry). Cut every connection that targets this scene.
+func _disconnect_party_signals() -> void:
+	for member in party_members:
+		if member == null or not is_instance_valid(member):
+			continue
+		for sig_name in ["hp_changed", "ap_changed", "status_added", "status_removed", "status_tick_damage", "status_tick_heal"]:
+			if not member.has_signal(sig_name):
+				continue
+			for conn in member.get_signal_connection_list(sig_name):
+				var cb: Callable = conn["callable"]
+				if cb.get_object() == self:
+					member.disconnect(sig_name, cb)
+
+
 func _exit_tree() -> void:
 	"""Cleanup signal connections when scene is freed"""
 	_clear_advance_aura()
@@ -628,6 +644,7 @@ func _exit_tree() -> void:
 		EffectSystem.battle_background = null
 	if SoundManager:
 		SoundManager.stop_voiced_line(self)
+	_disconnect_party_signals()
 	# Disconnect from BattleManager signals to prevent memory leaks
 	if BattleManager.battle_started.is_connected(_on_battle_started):
 		BattleManager.battle_started.disconnect(_on_battle_started)
@@ -1597,9 +1614,9 @@ func _create_battle_sprites() -> void:
 		# SIZING decision.
 		if _small_frame:
 			size_bump = ENEMY_SCALE_BUMP
-		# FACING decision — separate on purpose. Manifest "flip_h" wins; frame size is only the
-		# fallback convention (128px artist sheets are authored facing left, 256px facing right).
-		sprite.flip_h = HybridSpriteLoader.monster_faces_party(monster_id, _small_frame)
+		# FACING decision — separate on purpose. The manifest's "drawn_facing" (what the sheet's pixels show) decides, read
+		# for the SHEET WORN (a world costume such as slime_suburban is its own row); frame size is only the fallback.
+		sprite.flip_h = HybridSpriteLoader.monster_faces_party(HybridSpriteLoader.worn_sheet_id(sprite.sprite_frames, monster_id), _small_frame)
 		var slot: int = formation_slot(i, test_enemies.size())
 		var base_enemy_pos = enemy_positions[slot].global_position if slot < enemy_positions.size() else Vector2(200 + i * 100, 300)
 		base_enemy_pos.y += enemy_y_stagger
@@ -2508,7 +2525,7 @@ func _reposition_battle_log_panel_now() -> void:
 			ctb.offset_top = desired_top - vp_h
 			ctb.offset_bottom = desired_top + card_h - vp_h
 	var top: float = enemy_bottom + LOG_PANEL_GAP
-	var ctb_top_at_current_height: float = get_viewport_rect().size.y - BattleUIManager.CTB_REST_TOP
+	var ctb_top_at_current_height: float = get_viewport_rect().size.y - (_ui_manager.ctb_rest_top() if _ui_manager else BattleUIManager.CTB_REST_TOP)
 	var hard_bottom_cap: float = ctb_top_at_current_height - LOG_PANEL_GAP
 	var available: float = hard_bottom_cap - top
 	var chrome: float = _log_panel_chrome(log_panel)
@@ -2558,6 +2575,7 @@ func _refresh_input_hint_bar(_connected: bool = true) -> void:
 	var lbl := find_child("HintLabel", true, false)
 	if lbl and lbl is Label:
 		(lbl as Label).text = Win98Menu.hint_text()
+		_fit_input_hint_bar()
 
 
 func _build_input_hint_bar() -> void:
@@ -2587,8 +2605,7 @@ func _build_input_hint_bar() -> void:
 	## the battle view, which is an overlay and has the room.
 	hint_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	## 520px held SIX tokens edge to edge; Repeat (2026-10-12) makes seven, so the bar is 600 wide.
-	## Measured on a rendered 1280x720 frame, not computed: seven fit on ONE line, which is why the
-	## 28px height is unchanged. Do not add autowrap — a second line cannot be shown at this height.
+	## At a large Text Size _fit_input_hint_bar slides it off the left column and wraps it; it grows upward.
 	hint_panel.offset_left = -300
 	hint_panel.offset_right = 300
 	hint_panel.offset_top = -34
@@ -2622,6 +2639,39 @@ func _build_input_hint_bar() -> void:
 	hint_panel.add_child(label)
 
 	ui_root.add_child(hint_panel)
+	_fit_input_hint_bar()
+
+
+## Gap kept between the hint bar and the left column (enemy list, log, turn order) or the screen edge.
+const HINT_BAR_EDGE_GAP := 6.0
+const HINT_BAR_MIN_WIDTH := 600.0
+
+## Centred when it fits; else slid right of the left column, and wrapped when even that is too narrow (cowir-adhoc 200%).
+func _fit_input_hint_bar() -> void:
+	var bar := get_node_or_null("UI/InputHintBar") as PanelContainer
+	var label := bar.get_node_or_null("HintLabel") as Label if bar else null
+	if label == null:
+		return
+	var vp_w: float = bar.get_parent_area_size().x
+	var left: float = BattleUIManager.LEFT_COLUMN_RIGHT + HINT_BAR_EDGE_GAP
+	var right: float = vp_w - HINT_BAR_EDGE_GAP
+	var chrome: float = bar.get_theme_stylebox("panel").get_minimum_size().x
+	var px: int = label.get_theme_font_size("font_size")
+	var text_w: float = label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var w: float = maxf(HINT_BAR_MIN_WIDTH, ceilf(text_w + chrome) + 2.0)
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.custom_minimum_size.x = 0.0
+	if w > right - left:
+		w = right - left
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size.x = w - chrome
+	var centre: float = clampf(vp_w * 0.5, left + w * 0.5, right - w * 0.5)
+	bar.offset_left = centre - vp_w * 0.5 - w * 0.5
+	bar.offset_right = centre - vp_w * 0.5 + w * 0.5
+	## Height set now, not on the next sort: the menu and party panel read this bar's top the same frame.
+	var box := bar.get_theme_stylebox("panel")
+	var text_h: float = label.get_theme_font("font").get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, w - chrome, px).y
+	bar.offset_top = bar.offset_bottom - maxf(28.0, ceilf(text_h + box.get_minimum_size().y))
 
 
 ## Weather v2 (2026-09-04): battle reflects the live overworld weather. Overlay tint +
@@ -5035,7 +5085,11 @@ func _on_battle_ended(victory: bool) -> void:
 	else:
 		# Tick 239: penalty BBCode (defeat header).
 		log_message("\n[color=%s]=== DEFEAT ===[/color]" % AccessibilityPalette.penalty_bbcode())
-		log_message("[color=gray]%s to restart...[/color]" % _accept_token())
+		# Spotlight losses open a real Retry / Return-to-last-save screen. "press to restart" would tell them they have no exit.
+		var _gl_for_prompt: Node = get_node_or_null("/root/GameLoop")
+		var _in_spotlight_prompt: bool = _gl_for_prompt != null and "_spotlight_duel_active" in _gl_for_prompt and bool(_gl_for_prompt._spotlight_duel_active)
+		if not _in_spotlight_prompt:
+			log_message("[color=gray]%s to restart...[/color]" % _accept_token())
 		_play_boss_beat(false)
 		# Play defeat animation for all party members
 		for animator in party_animators:
@@ -8600,7 +8654,14 @@ func _boss_bark_allowed() -> bool:
 
 ## A cadence boss's authored charge/break bark is voiced when a recording exists; the bubble follows on boss_taunt.
 func _on_boss_cadence_bark(boss: Combatant, line: String) -> void:
-	if boss == null or not is_instance_valid(boss) or not _boss_bark_allowed():
+	if boss == null or not is_instance_valid(boss):
+		return
+	_speak_boss_line(boss, line)
+
+
+## Speaks a boss line aloud when it has a recording and nothing else holds the voice; the bubble follows a taunt either way.
+func _speak_boss_line(boss: Combatant, line: String) -> void:
+	if not _boss_bark_allowed():
 		return
 	# A signature line is authored as Name: '...' and recorded as its words; the bubble strips the same wrapper.
 	SoundManager.play_voiced_line(boss.combatant_name, DialoguePrompts.spoken_line(line), self)
@@ -8624,6 +8685,8 @@ func _on_boss_taunt(boss: Combatant, line: String) -> void:
 		sprite = enemy_sprite_nodes[idx]
 	if sprite == null or not is_instance_valid(sprite):
 		return
+	# Before the bubble: a live bubble blocks the voice, and a charge bark already speaking this line keeps it.
+	_speak_boss_line(boss, line)
 	# Crimson border distinguishes boss taunts from party quips.
 	_spawn_quip_bubble(sprite, boss.combatant_name, DialoguePrompts.spoken_line(line), Color(0.95, 0.25, 0.25), 2.5)
 
@@ -8994,8 +9057,14 @@ func menu_floor_y() -> float:
 
 
 ## A name tag under an open menu reads through its translucent face as a stray word on a row (200% frame, cowir-main 26666).
+## A drawn speech bubble hides one the same way: a plate sits where the next speaker down puts its bubble (cowir-adhoc 200%).
 func _hide_name_plates_under_menus() -> void:
 	var menus: Array = _bubble_keep_out_rects()
+	for child in get_children():
+		if child is BattleSpeechBubble and not child.is_queued_for_deletion():
+			var drawn: Rect2 = (child as BattleSpeechBubble).drawn_rect()
+			if drawn.has_area():
+				menus.append(drawn)
 	for group in [enemy_sprite_nodes, party_sprite_nodes]:
 		for sprite in group:
 			if not is_instance_valid(sprite):
@@ -9459,7 +9528,7 @@ func _present_summoned_enemy(enemy: Combatant, monster_type: String, new_idx: in
 					ftex.get_height(), ENEMY_SMALL_FRAME_THRESHOLD)
 	if small_frame:
 		size_bump = ENEMY_SCALE_BUMP
-	sprite.flip_h = HybridSpriteLoader.monster_faces_party(monster_type, small_frame)
+	sprite.flip_h = HybridSpriteLoader.monster_faces_party(HybridSpriteLoader.worn_sheet_id(sprite.sprite_frames, monster_type), small_frame)
 	var summon_depth_scale: float = 1.0 - float(new_idx) * 0.05
 	var final_scale: float = summon_depth_scale * size_bump
 
