@@ -409,7 +409,10 @@ func line_voice_end_msec() -> int:
 func join_live_voice(stream: AudioStream) -> bool:
 	if not visible or _line_voice_sec > 0.0 or stream == null or SoundManager == null:
 		return false
-	var sec: float = SoundManager.play_line_stream(stream, self)
+	var line_text := ""
+	if _current_index >= 0 and _current_index < _dialogue_queue.size() and _dialogue_queue[_current_index] is Dictionary:
+		line_text = str((_dialogue_queue[_current_index] as Dictionary).get("text", ""))
+	var sec: float = SoundManager.play_line_stream(stream, self, line_text)
 	if sec <= 0.0:
 		return false
 	_line_voice_sec = sec
@@ -522,7 +525,7 @@ func _show_current_line() -> void:
 		var live: AudioStream = entry.get("voice_stream") as AudioStream
 		if live != null:
 			SoundManager.stop_voiced_line(self)
-			_line_voice_sec = SoundManager.play_line_stream(live, self)
+			_line_voice_sec = SoundManager.play_line_stream(live, self, str(entry.get("text", "")))
 		else:
 			_line_voice_sec = SoundManager.play_dialogue_box_line(str(entry.get("speaker", "")), str(entry.get("text", "")), self)
 	_line_voice_end_ms = Time.get_ticks_msec() + int(_line_voice_sec * 1000.0) if _line_voice_sec > 0.0 else 0
