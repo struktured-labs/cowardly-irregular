@@ -884,6 +884,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--repo", type=Path, default=REPO, help="Repo root (defaults to the tree this tool lives in)")
     p.add_argument("--recast", default="", metavar="KEY[,KEY...]", help="Render these already-recorded keys again under their own keys (and only these); --apply replaces the take, keeping the line and its respelling")
     p.add_argument("--say", action="append", default=[], metavar="KEY=TEXT", help="With --recast: the engine reads TEXT for KEY instead of its recorded respelling (the take is scored against TEXT; --apply records it as the key's spoken)")
+    p.add_argument("--playlist", type=Path, default=None, metavar="FILE.m3u", help="With --audit: also write the lines still to listen to as a playlist, in audit order, titled with what each should say")
+    p.add_argument("--cleared", default="", metavar="KEY[,KEY...]", help="Record that you listened to these keys' current takes and they say the line; --audit stops listing them until the take changes")
     p.add_argument("--cap", type=int, default=150, help="Refuse to render more than this many clips (Phase 1 budget is 107)")
     return p.parse_args()
 
@@ -994,6 +996,34 @@ def unreached_lines(sfx: dict, texts: set) -> list:
                   and _panel_text(e["line"]) not in texts)
 
 
+def heard_ok(entry: dict) -> bool:
+    """True when someone listened to THIS take and cleared it: the clearance names the take's own source_sha, so a re-record reopens it."""
+    return bool(entry.get("listened_ok")) and entry.get("listened_ok") == entry.get("source_sha")
+
+
+def clear_listened(sfx: dict, keys: list) -> list:
+    """Mark each key's current take as listened to. Refuses a key with no recorded take rather than clearing nothing."""
+    missing = [k for k in keys if not (isinstance(sfx.get(k), dict) and sfx[k].get("source_sha"))]
+    if missing:
+        raise SystemExit(f"--cleared: no recorded take for {', '.join(missing)}")
+    for k in keys:
+        sfx[k]["listened_ok"] = sfx[k]["source_sha"]
+    return keys
+
+
+def audit_playlist(rows: list, sfx: dict, repo: Path) -> str:
+    """An extended M3U of the lines still to listen to, in audit order: each title is the key, the line and what Whisper heard."""
+    out = ["#EXTM3U"]
+    for r in rows:
+        if r["homophones_only"] or r["cleared"]:
+            continue
+        e = sfx[r["key"]]
+        line = " ".join((e.get("spoken") or e["line"]).split())
+        out.append(f"#EXTINF:-1,{r['key']} | says: {line} | heard: {' '.join(r['heard'].split())}")
+        out.append(str((repo / e["file"]).resolve()))
+    return "\n".join(out) + "\n"
+
+
 def audit_manifest(sfx: dict, pron: dict = None, base: dict = None) -> list:
     """Every recorded line with a look-alike credit: lines with a different-sounding word first, homophone-only lines last."""
     rows = []
@@ -1006,15 +1036,42 @@ def audit_manifest(sfx: dict, pron: dict = None, base: dict = None) -> list:
     for r in rows:
         r["sounds"] = [sound_of_pair(w, h, pron or {}) for w, h, _ in r["pairs"]]
         r["homophones_only"] = all(x == "same" for x in r["sounds"])
+        r["cleared"] = heard_ok(sfx[r["key"]])
         if base is not None:
             r["status"] = take_status(r["key"], sfx, base)
-    return sorted(rows, key=lambda r: (r["homophones_only"], r["weakest"], r["key"]))
+    return sorted(rows, key=lambda r: (r["cleared"], r["homophones_only"], r["weakest"], r["key"]))
 
 
 def _drops(expected: str, heard: str) -> list:
     from collections import Counter
     aw = norm(expected).split()
     return dropped_words(Counter(aw), Counter(norm(heard).split()), number_glue(aw), fused_pairs(aw))
+
+
+def _audit_after_clear() -> tuple:
+    sfx = {"k": {"line": "Bread for the road.", "whisper_heard": "Brain for the road.", "source_sha": "aaaa"}}
+    before = audit_manifest(sfx, {})[0]["cleared"]
+    clear_listened(sfx, ["k"])
+    after = audit_manifest(sfx, {})[0]["cleared"]
+    sfx["k"] = recast_entry(sfx["k"], {"source_sha": "bbbb", "whisper_heard": "Brain for the road."})
+    return (not before and after, not audit_manifest(sfx, {})[0]["cleared"])
+
+
+def _playlist_holds_the_listen_list() -> bool:
+    sfx = {"swap": {"line": "Bread for the road.", "whisper_heard": "Brain for the road.", "source_sha": "a", "file": "a.ogg"},
+           "done": {"line": "Bread for the road.", "whisper_heard": "Brain for the road.", "source_sha": "b", "file": "b.ogg", "listened_ok": "b"},
+           "homo": {"line": "The queue is yours.", "whisper_heard": "The cue is yours.", "source_sha": "c", "file": "c.ogg"}}
+    pron = {"queue": ["K Y UW1"], "cue": ["K Y UW1"], "bread": ["B R EH1 D"], "brain": ["B R EY1 N"]}
+    paths = [x for x in audit_playlist(audit_manifest(sfx, pron), sfx, Path("/r")).splitlines() if not x.startswith("#")]
+    return paths == [str(Path("/r/a.ogg").resolve())]
+
+
+def _clear_refuses() -> bool:
+    try:
+        clear_listened({"k": {"line": "x"}}, ["k"])
+    except SystemExit:
+        return True
+    return False
 
 
 def selftest() -> int:
@@ -1113,6 +1170,10 @@ def selftest() -> int:
         ("silence scores 0", score_heard("Yes.", "") == 0.0),
         ("a recording whose line was split is unreached", unreached_lines({"hero_line_a_0001": {"line": "One. Two."}}, {"One.", "Two."}) == ["hero_line_a_0001"]),
         ("a doubled space does not unreach a recording", unreached_lines({"hero_line_a_0001": {"line": "One  two."}}, authored_from({"x": ["One two."]})) == []),
+        ("a cleared take leaves the listen list", _audit_after_clear()[0]),
+        ("a re-recorded take is listed again though its old take was cleared", _audit_after_clear()[1]),
+        ("clearing a key with no take is refused, not ignored", _clear_refuses()),
+        ("the playlist holds exactly the lines still to listen to", _playlist_holds_the_listen_list()),
     ]
     for name, ok in arms:
         print(f"  {'ok  ' if ok else 'FAIL'} {name}")
@@ -1124,6 +1185,13 @@ def main() -> int:
         return selftest()
     args = parse_args()
     repo = args.repo.resolve()
+    if args.cleared:
+        path = repo / "data" / "sfx_manifest.json"
+        manifest = json.loads(path.read_text())
+        done = clear_listened(manifest.get("sfx", {}), [k.strip() for k in args.cleared.split(",") if k.strip()])
+        path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
+        print(f"cleared {len(done)} take(s) as listened to: {', '.join(done)}")
+        return 0
     if args.audit:
         sfx = _manifest_sfx(repo)
         words = {w for e in sfx.values() if isinstance(e, dict) and e.get("whisper_heard") and e.get("line")
@@ -1136,13 +1204,18 @@ def main() -> int:
         for r in rows:
             pairs = ", ".join(f"{w}->{h} {x:.2f} {snd}" for (w, h, x), snd in zip(r["pairs"], r["sounds"]))
             status = f"{r['status']:9} " if base is not None else ""
-            print(f"{'homophones' if r['homophones_only'] else 'LISTEN    '}  {status}{r['key']:44}  {pairs}  | heard: {r['heard']}")
-        listen = sum(not r["homophones_only"] for r in rows)
+            label = "cleared   " if r["cleared"] else ("homophones" if r["homophones_only"] else "LISTEN    ")
+            print(f"{label}  {status}{r['key']:44}  {pairs}  | heard: {r['heard']}")
+        listen = sum(not r["homophones_only"] and not r["cleared"] for r in rows)
+        cleared = sum(r["cleared"] for r in rows)
         print(f"{len(rows)} line(s) passed on a look-alike word: {listen} with a word that may sound different (listen to these), "
-              f"{len(rows) - listen} where every swap is a dictionary homophone.")
+              f"{len(rows) - listen - cleared} where every swap is a dictionary homophone, {cleared} already listened to.")
+        if args.playlist:
+            args.playlist.write_text(audit_playlist(rows, sfx, repo))
+            print(f"wrote {listen} line(s) to listen to into {args.playlist}; clear each with --cleared KEY")
         if base is not None:
             from collections import Counter
-            by = Counter(r["status"] for r in rows if not r["homophones_only"])
+            by = Counter(r["status"] for r in rows if not r["homophones_only"] and not r["cleared"])
             print(f"of the {listen} to listen to, against {args.audit_base}: {by['shipped']} shipped (this take is there), "
                   f"{by['replaced']} replaced (another take is there), {by['new']} new (not there).")
         gone = unreached_lines(sfx, authored_texts(repo))
