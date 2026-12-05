@@ -325,6 +325,7 @@
   },
   "ghost": {
     "id": "ghost",
+    "music_track": "battle_ghost",
     "name": "Wandering Spirit",
     "description": "A translucent apparition. Physical attacks pass right through it.",
     "level": 5,
@@ -1648,7 +1649,7 @@
       "hp_threshold": 524,
       "setup_hint": "Build AP and strike hard."
     },
-    "music_track": "battle_mushroom",
+    "music_track": "boss_mushroom",
     "spectrum_ratio": 0.149667,
     "dialogue": {
       "intro": [
@@ -2013,6 +2014,65 @@
       "counter"
     ],
     "spectrum_ratio": 1.206591
+  },
+  "ember_warden": {
+    "id": "ember_warden",
+    "name": "Ember Warden",
+    "description": "Pyrroth's doorkeeper: a suit of plate kept at forge heat, posted at the last stair. It checks keys. It also checks whether you learned anything on the way here. Miniboss.",
+    "level": 15,
+    "hit_spark": "slam",
+    "miniboss": true,
+    "music_track": "boss_castle_warden",
+    "stats": {
+      "max_hp": 2650,
+      "max_mp": 90,
+      "attack": 285,
+      "defense": 205,
+      "magic": 175,
+      "magic_defense": 80,
+      "speed": 14
+    },
+    "abilities": [
+      "smash",
+      "flame_wall",
+      "fire",
+      "enrage"
+    ],
+    "exp_reward": 310,
+    "gold_reward": 190,
+    "drop_table": [
+      {
+        "item": "hi_potion",
+        "chance": 0.8
+      },
+      {
+        "item": "hi_ether",
+        "chance": 0.4
+      }
+    ],
+    "weaknesses": [
+      "ice"
+    ],
+    "resistances": [
+      "fire"
+    ],
+    "learns_from": [
+      "abilities"
+    ],
+    "dialogue": {
+      "intro": [
+        "*The plate by the stair is not a statue. It is warm, and it turns its head.*",
+        "Ember Warden: Key. Then credentials. I have seen your key."
+      ],
+      "low_hp": [
+        "*The glow in its seams dims to a coal's. It plants its feet anyway.*"
+      ],
+      "defeat": [
+        "Ember Warden: Pass. He will be harder to impress.",
+        "*The armour cools where it stands, one hand still pointing up the stair.*"
+      ]
+    },
+    "spectrum_ratio": 0.524722
   },
   "fire_dragon": {
     "id": "fire_dragon",
@@ -5262,7 +5322,7 @@
   },
   "fighter_skeleton_knight": {
     "id": "fighter_skeleton_knight",
-    "music_track": "boss_spotlight_fighter_skeleton_knight",
+    "music_track": "boss_medieval",
     "name": "Skeleton Knight",
     "description": "A chivalric plate-armored skeleton who insists on an honorable duel. Alternates advance and defend in a telegraphed tempo. The Fighter's stand-in-front resolve is the answer.",
     "level": 5,
@@ -5330,7 +5390,7 @@
   },
   "cleric_survive_target": {
     "id": "cleric_survive_target",
-    "music_track": "boss_spotlight_cleric_survive_target",
+    "music_track": "boss_medieval",
     "name": "The Grinding Wound",
     "description": "A slow, relentless miasma that presses on the wounded villager. It cannot be defeated — only outlasted. The Cleric's grace-under-pressure is the answer. Faith as endurance, not violence.",
     "level": 2,
@@ -5404,7 +5464,7 @@
   },
   "rogue_lockward": {
     "id": "rogue_lockward",
-    "music_track": "boss_spotlight_rogue_lockward",
+    "music_track": "boss_medieval",
     "name": "The Lockward",
     "description": "A treasure-guardian construct that ambushes any who reach for the vault. Every round it briefly exposes its flank — the Rogue's Steal, Backstab, and speed are the answer.",
     "level": 6,
@@ -5557,7 +5617,7 @@
   },
   "bard_hostile_courtier": {
     "id": "bard_hostile_courtier",
-    "music_track": "boss_spotlight_bard_hostile_courtier",
+    "music_track": "boss_medieval",
     "name": "The Sneering Courtier",
     "description": "A haughty capital-city functionary who refuses to yield. He cannot be killed — only talked down. The Bard's listen-first-then-speak-once is the answer. Voice as the naming of what is true.",
     "level": 7,

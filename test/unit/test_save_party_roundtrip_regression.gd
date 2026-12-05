@@ -299,8 +299,24 @@ func test_game_over_continue_loads_save_before_restoring() -> void:
 	# The pattern we expect after the "Load most recent save" comment in
 	# the game-over continue branch: load_game, then _restore_party_from_save_data,
 	# then fallback _create_party only on failure.
-	var idx = src.find("Load most recent save and rehydrate")
+	# #492 moved the Continue arm into _continue_from_most_recent_save; pin the call and the order, not a comment.
+	var screen_at: int = src.find("func _show_game_over_screen(")
+	assert_gt(screen_at, -1, "_show_game_over_screen must exist")
+	var screen_end: int = src.find("\nfunc ", screen_at + 1)
+	var screen: String = src.substr(screen_at, (screen_end - screen_at) if screen_end > screen_at else -1)
+	assert_gt(screen.find("_continue_from_most_recent_save()"), -1,
+		"Game Over → Continue must call _continue_from_most_recent_save() inside _show_game_over_screen")
+	var idx: int = src.find("func _continue_from_most_recent_save(")
 	assert_gt(idx, -1,
-		"Game Over → Continue must use the rehydrate path with a comment " +
-		"explaining the bug fix. (Pre-fix the path did SaveSystem.load_game " +
-		"followed by _create_party() unconditionally, ignoring the save.)")
+		"Game Over → Continue must use the rehydrate path. (Pre-fix the path did " +
+		"SaveSystem.load_game followed by _create_party() unconditionally, ignoring the save.)")
+	if idx < 0:
+		return
+	var end: int = src.find("\nfunc ", idx + 1)
+	var body: String = src.substr(idx, (end - idx) if end > idx else -1)
+	var load_at: int = body.find("SaveSystem.load_game(")
+	var restore_at: int = body.find("_restore_party_from_save_data()")
+	var create_at: int = body.find("_create_party()")
+	assert_gt(load_at, -1, "the helper must load the save")
+	assert_gt(restore_at, load_at, "and rehydrate the party from it after loading")
+	assert_gt(create_at, restore_at, "and fall back to _create_party only after the restore guard")

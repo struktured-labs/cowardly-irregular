@@ -39,6 +39,9 @@ TARGET_FRAME = 256
 
 # Every .png this run wrote. Checked at the end -- see report_missing_sidecars().
 WROTE: list[Path] = []
+# --only: the anims a run may write. Empty = every anim in the map. A drop that answers ONE ask
+# (e.g. the 2026-11-29 flinch) must not silently re-ingest tags whose frames also moved.
+ONLY: set[str] = set()
 
 
 def sidecar_for(png: Path) -> Path:
@@ -300,11 +303,13 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--target", choices=["rat", "bard", "mage", "fighter", "rogue", "cleric", "drop30", "drop03", "all"], default="all")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--only", default="", help="comma list of anims to write, e.g. hit; others are reported, not written")
     ap.add_argument("--selftest", action="store_true",
                     help="check sidecar_for() and exit; opens nothing, needs no aseprite")
     a = ap.parse_args()
     if a.selftest:
         return selftest()
+    ONLY.update(x for x in a.only.split(",") if x)
     if not Path(ASEPRITE).exists():
         print(f"ERROR: aseprite not at {ASEPRITE}", file=sys.stderr)
         return 1
@@ -335,12 +340,16 @@ DROPS_20260830 = {
         "src": "Bard Base sprite.aseprite",
         "dir": "assets/sprites/jobs/bard",
         "backup": True,
+        # hit was idle f0 frozen (09d1c9026): HER pixels, so a pre_artist copy would misfile it; git keeps it.
+        "no_backup_anims": {"hit"},
         # "Celebration" is the ARTIST's label for the victory pose; the engine's
         # animation slot is "victory". Their word is kept in the manifest source note,
         # the same way "Dead"/"Weak" were when they split the downed state.
         "map": {"idle": ("Idle", 0, 0), "dead": ("Dead", 0, 0), "weak": ("Weak", 0, 0),
                 "victory": ("Celebration", 0, 0),
-                "cast": ("ATK", 0, 3), "attack": ("ATK", 4, 99)},
+                "cast": ("ATK", 0, 3), "attack": ("ATK", 4, 99),
+                # 2026-11-29 drop added "get Dmg" (her flinch, frames 21-24); it replaces hit.
+                "hit": ("get Dmg", 0, 0)},
     },
     "mage": {
         "src": "Mage Main design.aseprite",
@@ -370,6 +379,8 @@ def ingest_drop(name: str, dry: bool) -> None:
         frames = export_frames(src, Path(td))
         print(f"    frames={len(frames)}")
         for anim, (tag, lo, hi) in cfg["map"].items():
+            if ONLY and anim not in ONLY:
+                continue
             if tag not in tags:
                 raise RuntimeError(f"{name}: source has no tag {tag!r}; got {list(tags)}")
             t0, t1 = tags[tag]
@@ -380,7 +391,7 @@ def ingest_drop(name: str, dry: bool) -> None:
             if dry:
                 continue
             out = out_dir / f"{anim}.png"
-            if cfg["backup"] or anim in cfg.get("backup_anims", ()):
+            if (cfg["backup"] and anim not in cfg.get("no_backup_anims", ())) or anim in cfg.get("backup_anims", ()):
                 backup(out)
             save_png(build_strip(frames, (a, b), False, 2.0, 0, 0), out)
             print(f"      -> {out.name}")
@@ -418,6 +429,8 @@ def ingest_drop2(name: str, dry: bool) -> None:
         frames = export_frames(src, Path(td))
         print(f"    frames={len(frames)}")
         for anim, (tag, lo, hi) in cfg["map"].items():
+            if ONLY and anim not in ONLY:
+                continue
             if tag not in tags:
                 raise RuntimeError(f"{name}: source has no tag {tag!r}; got {list(tags)}")
             t0, t1 = tags[tag]
@@ -453,12 +466,14 @@ DROPS_20260903 = {
         "dir": "assets/sprites/jobs/cleric",
         # victory joins dead: until the 2026-09-25 drop it was April LoRA art, so it gets the
         # .pre_artist backup. (dead's backup already exists and backup() never overwrites one.)
-        "backup_anims": {"dead", "victory"},
+        "backup_anims": {"dead", "victory", "hit"},
         # 2026-09-25 drop added "Celebration" (11 frames) after Idle; Weak/Dead/Cast shifted +11,
         # byte-identical. Idle frames 5-6 each changed ONE pixel -- an artist touch-up, shipped.
         "map": {"idle": ("Idle", 0, 0), "weak": ("Weak", 0, 0), "dead": ("Dead", 0, 0),
                 "victory": ("Celebration", 0, 0),
-                "cast": ("Cast", 0, 0), "attack": ("Cast", 0, 0)},
+                "cast": ("Cast", 0, 0), "attack": ("Cast", 0, 0),
+                # 2026-11-29 drop added "Get dmg" (frames 18-21); it replaces hit, a v3 LoRA fill, so hit is backed up.
+                "hit": ("Get dmg", 0, 0)},
     },
 }
 
@@ -473,6 +488,8 @@ def ingest_drop3(name: str, dry: bool) -> None:
         frames = export_frames(src, Path(td), cfg.get("ignore_layers"))
         print(f"    frames={len(frames)} ignore_layers={cfg.get('ignore_layers') or 'none'}")
         for anim, (tag, lo, hi) in cfg["map"].items():
+            if ONLY and anim not in ONLY:
+                continue
             if tag not in tags:
                 raise RuntimeError(f"{name}: source has no tag {tag!r}; got {list(tags)}")
             t0, t1 = tags[tag]
