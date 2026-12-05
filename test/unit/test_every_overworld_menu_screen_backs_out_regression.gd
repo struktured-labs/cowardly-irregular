@@ -8,8 +8,9 @@ const GdSource := preload("res://test/unit/helpers/gd_source.gd")
 ## This sweeps the other place a player gets stuck: every SCREEN the overworld menu opens.
 ##
 ## Rows are DERIVED from the live menu, and each row's kind is observed, not listed: it opens a screen
-## (_submenu_open), hands off to GameLoop (the menu closes itself), or emits menu_action. A new row is
-## covered the day it is added, and one that does none of those three is a dead row.
+## (_submenu_open), hands off to GameLoop (the menu closes itself), emits menu_action, or answers in place
+## with a Toast on the menu (Auto-Heal, #525). A new row is covered the day it is added, and one that does
+## none of those four is a dead row.
 ##
 ## Measured on main @ 01d614ee7 before this file existed: all 19 screens close on ONE real Back and
 ## leave the menu open behind them. A ratchet, not a repair — it exists so a twentieth screen that
@@ -45,6 +46,15 @@ func _open_menu(party: Array) -> OverworldMenu:
 		waited += 1
 	assert_eq(m.modulate.a, 1.0, "PRECONDITION: the menu finished fading in, so it takes input")
 	return m
+
+
+## Toasts the menu is showing: a row that answers in place (no screen, no hand-off) says so with one.
+func _toasts(m) -> int:
+	var n := 0
+	for c in m.get_children():
+		if str(c.name).begins_with("Toast"):
+			n += 1
+	return n
 
 
 func _alive(m) -> bool:
@@ -119,12 +129,13 @@ func test_every_screen_the_menu_opens_closes_on_one_back() -> void:
 		var menu := await _open_menu(party)
 		var emitted := [false]
 		menu.menu_action.connect(func(_a, _t): emitted[0] = true)
+		var toasts_before := _toasts(menu)
 		menu._handle_menu_action(id)
 		await get_tree().create_timer(0.25).timeout   # past every screen's slide-in
 		if not _alive(menu):
 			continue   # hand-off to GameLoop: the menu closed itself on purpose
 		if not menu._submenu_open:
-			if not emitted[0]:
+			if not emitted[0] and _toasts(menu) <= toasts_before:
 				dead.append(id)
 			menu.queue_free()
 			await _frames(1)
