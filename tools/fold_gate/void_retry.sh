@@ -19,7 +19,7 @@ void_only_tools() {  # <log>: prints "name kind" per failing tool; exit 1 if any
       if (!voidonly) bad = 1; else print name, kind
       name = ""
     }
-    /^FAIL  / { close_block(); name = $2; kind = $NF; sub(/\)$/, "", kind); voidonly = 0; next }
+    /^FAIL  / { close_block(); name = $2; kind = $(NF); sub(/\)$/, "", kind); voidonly = 0; next }
     /^(ok|FAIL|SKIP) / || /^run_publish_selftests:/ { close_block(); next }
     name != "" && match($0, /([0-9]+) failed \(([0-9]+) of them VOID/, m) { voidonly = (m[1] == m[2] && m[1] > 0) }
     END { close_block(); exit bad }
