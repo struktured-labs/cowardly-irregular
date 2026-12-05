@@ -377,6 +377,9 @@ static func chain_drop_factor(groups: int) -> float:
 
 ## Permanent injury tracking — party members who were KO'd during battle
 var _ko_this_battle: Array[Combatant] = []
+## Actors whose remaining queued / Advance actions were dropped when they fell this round.
+## Cleared at the next round so a raise can take a NEW action; a mid-round raise cannot resume the old queue.
+var _ko_dropped_actors: Array[Combatant] = []
 
 ## Adaptive AI - Action logging
 var _battle_action_log: Array[Dictionary] = []  # Log every player action per battle
@@ -717,6 +720,7 @@ func start_battle(players: Array[Combatant], enemies: Array[Combatant]) -> void:
 	_c3_clutch_crit = false
 	_battle_results = {}
 	_ko_this_battle.clear()
+	_ko_dropped_actors.clear()
 	_battle_low_water_pct = 100.0
 	# Warden Lens floor is once per BATTLE — clear on both sides so a party member and a lens-holding ally alike start each fight with it available.
 	for _c in (players + enemies):
@@ -1743,6 +1747,7 @@ func _start_new_round() -> void:
 	selection_index = 0
 	pending_actions.clear()
 	execution_order.clear()
+	_ko_dropped_actors.clear()
 	_apply_weakness_cycles()
 	_rearm_lens_ap_echo()
 
@@ -2862,6 +2867,33 @@ func _commit_recipe_choices() -> void:
 		for rid in earned:
 			var r := RecipeCatalog.find(rid)
 			print("[RECIPE] %s learned '%s' (%s)" % [str(rc.get("actor_id", "")), str(r.get("name", rid)), rid])
+
+
+## Drop one combatant's remaining queued actions (pending + execution order + their
+## own queued_actions). Unplayed swings were never charged; already-spent AP stays.
+## The actor is remembered until the next round so an in-flight Advance cannot resume
+## after a mid-round raise.
+func _drop_remaining_actions_for(combatant: Combatant) -> void:
+	if combatant == null or not is_instance_valid(combatant):
+		return
+	if combatant not in _ko_dropped_actors:
+		_ko_dropped_actors.append(combatant)
+	var dropped := 0
+	for bucket in [pending_actions, execution_order]:
+		for i in range(bucket.size() - 1, -1, -1):
+			var action = bucket[i]
+			if action is Dictionary and action.get("combatant") == combatant:
+				bucket.remove_at(i)
+				dropped += 1
+	if "queued_actions" in combatant and not combatant.queued_actions.is_empty():
+		dropped += combatant.queued_actions.size()
+		combatant.queued_actions.clear()
+	if dropped > 0:
+		battle_log_message.emit("[color=gray]%s's remaining actions are cancelled.[/color]" % combatant.combatant_name)
+
+
+func _actor_actions_dropped(combatant: Combatant) -> bool:
+	return combatant != null and is_instance_valid(combatant) and combatant in _ko_dropped_actors
 
 
 func clear_pending_player_actions() -> void:
@@ -4776,8 +4808,9 @@ func _execute_next_action() -> void:
 	var action = execution_order.pop_front()
 	var combatant = action.get("combatant") as Combatant
 
-	# Skip if combatant died or action is invalid
-	if not combatant or not combatant.is_alive:
+	# Skip if combatant died or action is invalid. Also skip if they fell earlier this
+	# round and were raised — their old queue was dropped and must not resume.
+	if not combatant or not combatant.is_alive or _actor_actions_dropped(combatant):
 		_execute_next_action()
 		return
 
@@ -6051,7 +6084,7 @@ func _execute_advance(combatant: Combatant, advance_action: Dictionary) -> void:
 		## Validity first: the loop awaits between steps, and an actor freed meanwhile (battle torn down,
 		## a test's teardown) made `.is_alive` a SCRIPT ERROR that killed this coroutine before
 		## _execute_next_action, stalling the queue. A freed actor ends its Advance like a fallen one.
-		if not is_instance_valid(combatant) or not combatant.is_alive:
+		if not is_instance_valid(combatant) or not combatant.is_alive or _actor_actions_dropped(combatant):
 			break
 
 		if _check_victory_conditions():
@@ -9776,6 +9809,8 @@ func _roll_permanent_injury(combatant: Combatant) -> Dictionary:
 
 
 func _on_combatant_died(combatant: Combatant) -> void:
+	# Every death path (counter, Reflect, status, a normal blow) emits died, so this is the shared flush.
+	_drop_remaining_actions_for(combatant)
 	if combatant.has_meta("_cadence") and BossCadence.is_charging(combatant.get_meta("_cadence", {})):
 		combatant.set_meta("_cadence", BossCadence.fresh_state())
 		boss_charge_changed.emit(combatant, false)
