@@ -86,6 +86,11 @@ PCK_CACHE_LINE=167772160
 # @cowir-music on all 162 masters (82.54 -> 72.56 MiB of tier, ~10 MiB back on web) to fit the W1 interiors.
 # THIS LINE IS THE ONE HOME: publish_all.sh and make_web_audio.sh both READ it, neither carries its own.
 WEB_AUDIO_KBPS="${WEB_AUDIO_KBPS:-32}"
+# Music tier SAMPLE RATE. Empty = the masters' own rate, which is every tier shipped so far. Below 32
+# kbps libvorbis needs one (22050): make_web_audio.sh refuses the bitrate alone and says so. Exported
+# so make_web_stage.sh and make_web_audio.sh see the same value; publish_all.sh reads this default.
+WEB_AUDIO_AR="${WEB_AUDIO_AR:-}"
+export WEB_AUDIO_AR
 # The web-only VOICE tier (tools/make_web_voice.sh): party voice lines re-encoded for the web pck.
 # 0 = OFF — voice ships at master quality, as it always has. The encoding is @cowir-sfx's call;
 # it is set HERE and nowhere else. Measured on 211 clips: 24000 Hz at 32 or 40 kbps decode clean;
@@ -564,7 +569,7 @@ fi
 # ones (cowir-sfx, 2026-09-16) — a leftover directory from a previous bitrate stages clean. This
 # reads the shipped artifact instead of the staging inputs, and blocks on identity. The cache
 # line stays ADVISORY here, as it has always been: what to cut is struktured's call.
-_TIER_DIR="tmp/web_audio/music_${WEB_AUDIO_KBPS}k"
+_TIER_DIR="$(./tools/make_web_audio.sh --tier-dir "$WEB_AUDIO_KBPS" "$WEB_AUDIO_AR")"
 _TIER_CHECK="$(cd "$(dirname "$0")" && pwd)/check_web_audio_tier.py"
 if [ "${WEB_STAGE:-1}" = "1" ]; then
   [ -x "$_TIER_CHECK" ] || {

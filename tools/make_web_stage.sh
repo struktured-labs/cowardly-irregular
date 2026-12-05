@@ -41,7 +41,9 @@ STAGE="tmp/web_stage"
 [ "${1:-}" = "--clean" ] && { rm -rf "$STAGE" tmp/web_stage.id; echo "[stage] removed $STAGE (+ its reuse marker)"; exit 0; }
 
 BITRATE="${1:-48}"
-TIER="tmp/web_audio/music_${BITRATE}k"
+# The music tier's sample rate rides in the environment (deploy_web.sh exports WEB_AUDIO_AR), and the
+# directory comes from make_web_audio.sh itself, so this script never spells the path a second way.
+TIER="$(./tools/make_web_audio.sh --tier-dir "$BITRATE" "${WEB_AUDIO_AR:-}")"
 # VOICE: $2 = kbps, $3 = sample rate (deploy_web.sh's WEB_VOICE_KBPS / WEB_VOICE_AR). 0 = no voice
 # tier: the stage keeps the voice masters, byte-for-byte what shipped before this existed.
 VOICE_KBPS="${2:-0}"
@@ -135,7 +137,7 @@ _stage_id() {
     printf '%s %s %s %s' \
         "$(git rev-parse HEAD 2>/dev/null || echo nogit)" \
         "$(git status --porcelain 2>/dev/null | sort | md5sum | cut -d' ' -f1)" \
-        "$BITRATE" "voice=${VOICE_KBPS}k@${VOICE_AR}"
+        "${BITRATE}${WEB_AUDIO_AR:+@${WEB_AUDIO_AR}}" "voice=${VOICE_KBPS}k@${VOICE_AR}"
 }
 WANT_ID="$(_stage_id)"
 REUSE=0
