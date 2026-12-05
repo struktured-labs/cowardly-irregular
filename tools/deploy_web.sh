@@ -20,6 +20,7 @@
 # the thing that pushes to itch.io; struktured's standing rule is that a publish needs
 # explicit per-deploy approval, and a default that publishes puts that rule one typo away.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/xvfb_guard.sh"  # /tmp-space + WAYLAND guard (cowardly-irregular#515)
 cd "$(cd "$(dirname "$0")/.." && pwd)"
 
 # --gates-only runs every LOCAL gate and stops before anything outward-facing. Parsed before
@@ -757,6 +758,7 @@ fi
 ## .746: his live pad reached the smoke and opened the field menu mid-leg; hide pads like run_tests.sh.
 _SMOKE_JAIL=(); if command -v bwrap > /dev/null && bwrap --dev-bind / / --tmpfs /dev/input true 2>/dev/null; then _SMOKE_JAIL=(bwrap --dev-bind / / --tmpfs /dev/input); fi
 if [ ${#_SMOKE_JAIL[@]} -gt 0 ]; then echo "[deploy] smoke pads: hidden"; else echo "[deploy] smoke pads: VISIBLE (no usable bwrap)"; fi
+xvfb_guard "[deploy]" || { echo "[deploy] BLOCKED: render smoke refused (no /tmp space for Xvfb / would fall back to Wayland)" >&2; exit 3; }
 SMOKE_CMD=(env "XDG_DATA_HOME=$_SMOKE_XDG" "COWIR_SFX_LOG_CUES=1" "${_SMOKE_JAIL[@]}" xvfb-run -a timeout 300 godot --rendering-driver opengl3 --audio-driver Dummy -- --render-smoke)
 ## One smoke attempt with its redirect PROVEN: a watcher records the XDG_DATA_HOME the smoke process
 ## itself carried, then the verdict requires it to equal the sandbox, the engine's own boot log to have
