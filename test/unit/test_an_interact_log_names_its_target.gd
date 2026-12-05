@@ -44,3 +44,27 @@ func test_an_unnamed_plain_area_still_says_where_it_is() -> void:
 	var label := OverworldController.interact_label(area)
 	assert_false(label.begins_with("@"), "a bare Area2D must not print its generated name: %s" % label)
 	assert_string_contains(label, "48")
+
+
+## His 2026-12-05 log printed "Found:  at (272.0, 432.0)" six times for one locked door: an inner class has no path to name it by.
+func test_an_unnamed_locked_door_says_it_is_a_lock_and_which() -> void:
+	var door := DungeonMechanics.LockTrigger.new()
+	door.lock_id = "lk_ilog_3"
+	_anon(door)
+	assert_eq(door.get_script().resource_path.get_file(), "", "CONTROL: an inner class carries no file name to fall back on")
+	var label := OverworldController.interact_label(door)
+	assert_false(label.begins_with(" "), "the kind must not be blank: '%s'" % label)
+	assert_string_contains(label, "lk_ilog_3")
+
+
+func test_every_inner_dungeon_trigger_names_its_id() -> void:
+	var cases := [
+		[DungeonMechanics.MirrorTrigger.new(), "mirror_id", "mr_ilog"],
+		[DungeonPuzzleLayer.LeverTrigger.new(), "switch_id", "sw_ilog"],
+		[DungeonFire.BrazierTrigger.new(), "brazier_id", "bz_ilog"],
+	]
+	for c in cases:
+		c[0].set(c[1], c[2])
+		_anon(c[0])
+		assert_string_contains(OverworldController.interact_label(c[0]), "%s=%s" % [c[1], c[2]])
+	assert_eq(cases.size(), 3, "floor: every case ran")
