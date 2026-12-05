@@ -69,8 +69,15 @@ else
     exit 5
 fi
 ITCH_TARGET="struktured/cowardly-irregular:web"
-PCK_LIMIT=199000000   # itch refuses HTML5 embeds with any file >= 200 MB
+# itch.io official HTML5 ZIP limits (https://itch.io/docs/creators/html5):
+#   * no single extracted file greater than 200 MB
+#   * all extracted content not greater than 500 MB
+#   * not more than 1,000 extracted files
+# PCK_LIMIT stays the per-file gate (199,000,000 B safety margin). The 500 MB
+# total is what lets 96k music live in sibling index.music.N.pck files.
+PCK_LIMIT=199000000   # itch refuses HTML5 embeds with any extracted file >= 200 MB
 PCK_WARN=180000000    # early-warning band: plan the next diet before it bites
+TOTAL_LIMIT=490000000 # 500 MB official total, 10 MB safety margin
 # The threshold a returning PLAYER feels, and it is BELOW both of the above: chromium serves a
 # resource of 167,772,160 B from cache on reload and re-fetches anything larger (measured
 # 2026-09-11/12 at default and 2 GB disk cache; a synthetic file at the pck's exact size behaves
@@ -87,9 +94,11 @@ PCK_CACHE_LINE=167772160
 # @cowir-music on all 162 masters (82.54 -> 72.56 MiB of tier, ~10 MiB back on web) to fit the W1 interiors.
 # THIS LINE IS THE ONE HOME: publish_all.sh and make_web_audio.sh both READ it, neither carries its own.
 # 2026-12-01 (struktured approved, cowir-main): 32 -> 24 for the WEB tier only, to fit .861 + boss voice
-# lines under PCK_LIMIT. Desktop still ships the 96k masters; assets/ is never touched. 24k needs the
-# 22050 Hz leg in make_web_audio.sh (libvorbis refuses 24k mono at 44.1/48 kHz).
-WEB_AUDIO_KBPS="${WEB_AUDIO_KBPS:-24}"
+# lines under PCK_LIMIT (single-pck era). 2026-12-05 (struktured: pack as much quality as itch
+# allows): music is split into index.music.N.pck so the 200 MB cap is per file and the ZIP can
+# use the 500 MB total; the default is the 96k desktop masters (copied, not re-encoded). Desktop
+# is untouched. 24k @ 22050 remains the last rung of the ladder if a future library overflows.
+WEB_AUDIO_KBPS="${WEB_AUDIO_KBPS:-96}"
 # The web-only VOICE tier (tools/make_web_voice.sh): party voice lines re-encoded for the web pck.
 # 0 = OFF — voice ships at master quality, as it always has. The encoding is @cowir-sfx's call;
 # it is set HERE and nowhere else. Measured on 211 clips: 24000 Hz at 32 or 40 kbps decode clean;
@@ -543,6 +552,28 @@ _PCK_REPORT="$(cd "$(dirname "$0")" && pwd)/pck_cache_report.sh"
 ## audio 63%, textures 26%), so a release that eats headroom names its own culprit. A REPORT, never a gate:
 ## PCK_LIMIT/PCK_WARN own the verdicts. Its --selftest runs in the publish corpus because this line names it.
 python3 "$(cd "$(dirname "$0")" && pwd)/pck_budget.py" --summary builds/web/index.pck 2>&1 | head -18 | sed 's/^/[budget] /' || true
+# Per-file cap applies to EVERY extracted file (index.pck, index.music.N.pck, wasm, …).
+_OVER=""
+_TOTAL=0
+_NFILES=0
+while IFS= read -r -d '' _f; do
+  _s=$(stat -c%s "$_f")
+  _TOTAL=$(( _TOTAL + _s ))
+  _NFILES=$(( _NFILES + 1 ))
+  if [ "$_s" -ge "${PCK_LIMIT}" ]; then
+    _OVER="${_OVER}  ${_f} (${_s} B)"$'\n'
+  fi
+done < <(find builds/web -type f -print0)
+if [ -n "${_OVER}" ]; then
+  echo "[deploy] BLOCKED: an extracted file is >= 200 MB — itch will refuse the HTML5 embed." >&2
+  printf '%s' "${_OVER}" >&2
+  exit 2
+fi
+if [ "${_TOTAL}" -ge "${TOTAL_LIMIT}" ]; then
+  echo "[deploy] BLOCKED: extracted total ${_TOTAL} B >= ${TOTAL_LIMIT} B (itch HTML5 total is 500 MB)." >&2
+  exit 2
+fi
+echo "[deploy] extracted ${_NFILES} files, ${_TOTAL} B = $(( _TOTAL / 1048576 )) MiB (under ${TOTAL_LIMIT} B total, ${PCK_LIMIT} B per file)"
 if [ "${PCK}" -ge "${PCK_LIMIT}" ]; then
   echo "[deploy] BLOCKED: pck >= 200 MB — itch will refuse the HTML5 embed." >&2
   echo "[deploy] check export_presets.cfg exclude_filter and recent large assets." >&2
