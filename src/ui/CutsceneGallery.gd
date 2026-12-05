@@ -7,8 +7,8 @@ class_name CutsceneGallery
 ##
 ## Discovery tracking: a cutscene's `set_flag` step names the flag it sets
 ## on completion. We look up `cutscene_flag_<flag>` in GameState and show
-## the entry only when that flag is true. Story-internal guidance hints
-## and NPC chatter are excluded.
+## the entry only when that flag is true. NOT_IN_THEATER names the few
+## scenes left out, each with its reason.
 ##
 ## Replay: selecting an entry plays the cutscene inline via CutsceneDirector
 ## and returns focus to the Theater when it finishes.
@@ -23,6 +23,19 @@ const TEXT_COLOR := Color(1.0, 1.0, 1.0)
 const DIM_COLOR := Color(0.55, 0.55, 0.65)
 const ACCENT := Color(1.0, 0.92, 0.55)
 const LOCKED_COLOR := Color(0.46, 0.46, 0.54)
+
+## The only scenes the Theater leaves out, each with why. Every other scene is listed, locked until seen.
+const NOT_IN_THEATER := {
+	"world1_guidance_capital": "a Party Chat tip, which Party Chat replays",
+	"world1_guidance_cave": "a Party Chat tip, which Party Chat replays",
+	"world1_guidance_forest": "a Party Chat tip, which Party Chat replays",
+	"world2_guidance_explore": "a Party Chat tip, which Party Chat replays",
+	"world3_guidance_mechanism": "a Party Chat tip, which Party Chat replays",
+	"world4_guidance_director": "a Party Chat tip, which Party Chat replays",
+	"world5_guidance_core": "a Party Chat tip, which Party Chat replays",
+	"world6_guidance_question": "a Party Chat tip, which Party Chat replays",
+	"world2_oak_street_npcs": "nothing plays it: Oak Street has no map",
+}
 
 const WORLD_NAMES := {
 	1: "Medieval", 2: "Suburban", 3: "Steampunk",
@@ -101,8 +114,7 @@ func _scan_cutscenes() -> void:
 
 		if id == "" or world <= 0:
 			continue
-		# Guidance hints + encounter barks aren't story beats
-		if "guidance" in id or "encounter" in id or "npcs" in id:
+		if NOT_IN_THEATER.has(id):
 			continue
 
 		var flags: Array[String] = []
