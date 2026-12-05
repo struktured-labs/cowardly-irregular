@@ -29,6 +29,8 @@ const W2_GIVERS := {
 const LATE_GIVERS := {
 	"world3_delay_in_everything": "sprocket_brasston",
 	"world3_lamplighters_logic": "clem_lamplighter",
+	## Flux (npc_id from his name): "the pipes... someone else's problem now", after you found his old colleague. 2026-11-30.
+	"world3_before_the_regulator": "brigadier_flux",
 	"world6_before_she_left": "traveler_w6",
 	## Node Prime's district: "keeping more than it can carry", true of neither ending. 2026-11-30.
 	"world5_allocated_never_freed": "memory_leak_district",
@@ -109,3 +111,17 @@ func test_every_w1_giver_with_an_open_problem_has_after_lines() -> void:
 		for l in lines:
 			assert_true(l is String and not (l as String).strip_edges().is_empty(), "%s: a blank or non-string after-line" % qid)
 	assert_eq(gaps, [], "W1 givers whose problem still reads as open after the turn-in")
+
+
+## SteampunkOverworld places Flux by name alone (no npc_id), so his after-lines must reach him through the derived id.
+func test_a_giver_named_but_not_ided_hears_the_ending() -> void:
+	var qid := "world3_before_the_regulator"
+	var flux: Node = NPCScript.new()
+	flux.npc_name = "Brigadier Flux"
+	flux.dialogue_lines = [OPEN_LINE]
+	add_child_autofree(flux)
+	assert_eq(flux.get_npc_id(), "brigadier_flux", "CONTROL: the name derives the quest's giver id")
+	_set_state(qid, "complete")
+	assert_eq(flux._static_source_lines(QuestSystem), _authored(qid), "Flux speaks his after-lines once Hartwick is found")
+	_set_state(qid, "active")
+	assert_eq(flux._static_source_lines(QuestSystem), [OPEN_LINE], "and his own lines before")

@@ -68,6 +68,21 @@ func setup(target: Combatant, game_party: Array = []) -> void:
 	call_deferred("_build_ui")
 
 
+## The pad's trigger names, or the keyboard's member keys with no pad.
+func _member_hint() -> String:
+	var t: String = InputProfileManager.trigger_pair_hint()
+	if t != "":
+		return t
+	return "%s/%s" % [InputProfileManager.hint_for_action("battle_defer"), InputProfileManager.hint_for_action("battle_advance")]
+
+
+## The pad's shoulder buttons, or PgUp/PgDn with no pad (the keyboard's Q/W step the member here).
+func _page_hint() -> String:
+	if InputProfileManager.trigger_pair_hint() != "":
+		return "%s/%s" % [InputProfileManager.hint_for_action("battle_defer"), InputProfileManager.hint_for_action("battle_advance")]
+	return "PgUp/PgDn"
+
+
 func _cycle_character(dir: int) -> void:
 	if party.size() < 2:
 		return
@@ -402,9 +417,9 @@ func _build_ui() -> void:
 		footer_text = "←→/Click: Tab  ↑↓: Select  %s/Click: Equip/Unequip  %s/RClick: Back" % [accept_hint, cancel_hint]
 	if not _zoomed and not _picking and zoom_hint != "" and _has_selection():
 		footer_text += "  %s: Zoom" % zoom_hint
-	# L/R buttons step the member (the triggers still page); named only where they do.
+	# The triggers step the member and L1/R1 page (Q/W and PgUp/PgDn on keys); named only where they do.
 	if not _zoomed and not _picking and party.size() > 1:
-		footer_text += "  %s/%s: Member" % [InputProfileManager.hint_for_action("battle_defer"), InputProfileManager.hint_for_action("battle_advance")]
+		footer_text += "  %s: Page  %s: Member" % [_page_hint(), _member_hint()]
 	var footer = Label.new()
 	footer.name = "Footer"
 	footer.text = footer_text
@@ -1029,11 +1044,10 @@ func _input(event: InputEvent) -> void:
 	var nav := MenuNav.step(event)
 	# page_delta CONSUMES the trigger axis, so a second read in the branch paged nothing on L2/R2.
 	var page := MenuPaging.page_delta(event)
-	## struktured 2026-11-29: "let L/R cycle characters in every screen (or L2+R2)". The shoulder
-	## BUTTONS (and the keyboard's Defer/Advance keys) now step the member; the analog TRIGGERS and
-	## PageUp/PageDown keep paging this list, which runs long on a developed character.
+	## struktured 2026-11-30: the triggers switch the member on every member screen, and a screen that pages keeps L1/R1 for
+	## the page. So L2/R2 (and the keyboard's Q/W) step the member here; L1/R1 and PageUp/PageDown page the list.
 	var member_step := 0
-	if page != 0 and not (event is InputEventJoypadMotion) \
+	if page != 0 and not (event is InputEventJoypadButton) \
 			and not (event is InputEventKey and (event as InputEventKey).keycode in [KEY_PAGEUP, KEY_PAGEDOWN]):
 		member_step = page
 		page = 0

@@ -1,5 +1,6 @@
 {
   "id": "world1_arbiter_encounter",
+  "keep_music": true,
   "title": "The Arbiter of Steel",
   "world": 1,
   "trigger": "world1_arbiter_pre_fight",
