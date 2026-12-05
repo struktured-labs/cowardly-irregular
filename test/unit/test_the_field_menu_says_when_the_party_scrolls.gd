@@ -1,8 +1,9 @@
 extends GutTest
 
-## struktured: "can't see all 5 any more". In the pixel face the field menu's PARTY cards grew, so a five-member party
-## scrolls inside the panel and the last card sat below it with nothing saying it was there. The panel now gives up one
-## line under the cards to say how many members are out of sight and which way ("▼ 1 more", "▲ 1 more").
+## struktured: "can't see all 5 any more", then asked for all five visible without scrolling.
+## At 100–150% the five cards now pack into the 720p panel (gap, title slack, empty ailment band).
+## At 200% they still overflow, and the panel still gives up one line under the cards to say how
+## many members are out of sight and which way ("▼ 1 more", "▲ 1 more").
 ## Judged by the test's own geometry (card rects against the scroll window), never by the menu's own count.
 
 const FIELD := "res://src/ui/OverworldMenu.gd"
@@ -101,12 +102,14 @@ func test_the_floor_names_every_member_this_file_drives() -> void:
 	assert_eq(m._party_panels.size(), 5, "PRECONDITION: one card per member")
 
 
-## CONTROL, his setting: at 100% five cards do not all fit the panel, so there is something for the cue to say.
-func test_control_five_members_outgrow_the_panel_at_100_percent() -> void:
+## CONTROL, his setting: at 100% all five cards sit fully in the panel, so no one is out of sight.
+func test_control_five_members_fit_the_panel_at_100_percent() -> void:
 	var m: Control = await _menu(1.0)
 	var h: Vector2i = _hidden(m)
 	gut.p("100%%: card %.1f tall, hidden above %d below %d" % [(m._party_panels[0] as Control).size.y, h.x, h.y])
-	assert_gt(h.y, 0, "CONTROL: at 100% the last card starts out of sight below the window")
+	assert_eq(h, Vector2i.ZERO, "CONTROL: at 100% every card is fully inside the visible list")
+	var cue: Label = _cue(m)
+	assert_true(cue == null or cue.text == "", "no overflow cue when all five fit")
 
 
 ## Every Text Size: opened on the first member, the cue says how many are below; moved to the last, how many are above.
