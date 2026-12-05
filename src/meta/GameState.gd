@@ -579,6 +579,7 @@ func _create_save_data() -> Dictionary:
 		"dash_always_on": dash_always_on,
 		"activated_crystals": activated_crystals.duplicate(),
 		"quests": quests.duplicate(true),
+		"world_atlas": world_atlas.duplicate(true),
 		"companion": companion.duplicate(true),
 		"event_log": event_log.serialize() if event_log != null else [],
 		"rebalance_daemon": rebalance_daemon.to_dict() if rebalance_daemon != null else {},
@@ -907,6 +908,8 @@ func _apply_save_data(save_data: Dictionary) -> void:
 		quests = save_data["quests"].duplicate(true)
 	else:
 		quests = {}
+	# Absent means that playthrough explored nothing yet; WorldAtlas reveals a finished world whole on its own.
+	world_atlas = save_data["world_atlas"].duplicate(true) if save_data.get("world_atlas") is Dictionary else {}
 	# A save from before the companion has no key: sanitize_state hands back the "absent" defaults.
 	companion = CompanionData.sanitize_state(save_data.get("companion"))
 	# Wave D: restore EventLog. We lazily instantiate if _ready() somehow
@@ -1275,6 +1278,9 @@ var activated_crystals: Dictionary = {}
 ## QuestSystem owns transitions; story flags mirror key milestones.
 var quests: Dictionary = {}
 
+## World Map fog: {"<world>": {"chunks": [chunk index], "places": {spawn key: [tx, ty]}, "at": [tx, ty]}}. WorldAtlas owns it.
+var world_atlas: Dictionary = {}
+
 
 func activate_crystal(map_id: String) -> void:
 	if map_id == "":
@@ -1421,6 +1427,7 @@ func reset_game_state() -> void:
 	quests.clear()
 	companion = CompanionData.default_state()
 	activated_crystals.clear()
+	world_atlas.clear()
 	permakilled_monster_types.clear()
 	# Same leak class: a New Game would otherwise inherit last run's gear.
 	equipment_pool = {"weapons": [], "armors": [], "accessories": []}
