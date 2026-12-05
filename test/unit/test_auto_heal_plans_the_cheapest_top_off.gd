@@ -570,3 +570,29 @@ func test_the_readout_lines_name_the_revive_the_heal_and_the_cost() -> void:
 	assert_string_contains(joined, "Revived Rogue")
 	assert_string_contains(joined, "Fighter")
 	assert_string_contains(joined, "poison")
+
+
+func test_short_mp_cures_before_it_heals() -> void:
+	## struktured 2026-12-05: when MP is short, spells go revive, then CURE, then heal.
+	## Esuna costs more than Cure; with only enough MP for Esuna, poison lifts and HP stays put.
+	## If heal still ran first, Cure would spend the MP and the poison would remain.
+	var cleric := _pc("Cleric", "cleric", 1000, 100)
+	cleric.learned_abilities.append("cure")
+	cleric.learned_abilities.append("esuna")
+	var esuna_cost := int(JobSystem.get_ability_mp_cost(cleric, "esuna"))
+	var cure_cost := int(JobSystem.get_ability_mp_cost(cleric, "cure"))
+	assert_gt(esuna_cost, 0, "PRECONDITION: Esuna costs MP")
+	assert_gt(cure_cost, 0, "PRECONDITION: Cure costs MP")
+	assert_true(esuna_cost + cure_cost > esuna_cost, "PRECONDITION: both together cost more than Esuna alone")
+	cleric.current_mp = esuna_cost
+	assert_true(cleric.current_mp < esuna_cost + cure_cost, "PRECONDITION: not enough MP for both")
+	assert_true(cleric.current_mp >= cure_cost, "PRECONDITION: Cure would be affordable if it ran first")
+	var fighter := _pc("Fighter", "fighter", 500, 0)
+	fighter.add_status("poison", 3)
+	var hp_before := fighter.current_hp
+	var r := AutoHeal.run([cleric, fighter])
+	assert_true(r["ok"], str(r["text"]))
+	assert_false(fighter.has_status("poison"), "the poison is cured first")
+	assert_eq(fighter.current_hp, hp_before, "no HP was healed: the MP went to Esuna")
+	assert_eq(cleric.current_mp, 0)
+	assert_string_contains(str(r["text"]), "poison")

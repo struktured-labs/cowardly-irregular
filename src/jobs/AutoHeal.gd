@@ -11,7 +11,7 @@ class_name AutoHeal
 ## Uses the authored costs and heal formulas as they are (no balance change).
 ##
 ## struktured 2026-12-05 (design answers on PR #528): one tap does, in this order, REVIVE the fallen,
-## HEAL the hurt, CURE the ailments that outlast a battle — each by spell first (the cheapest, from the
+## CURE the ailments that outlast a battle, then HEAL the hurt — each by spell first (the cheapest, from the
 ## most MP-economic healer), then by consumable when MP can't cover it (cheapest first, NEVER an elixir
 ## or any item that restores MP). Healer choice is deterministic: lowest cost wins; costs within 10% of
 ## the cheapest are a tie, and the tie goes to the healer with the higher MP fraction, so the drain balances.
@@ -552,7 +552,7 @@ static func item_kind(item_id: String, item: Dictionary) -> String:
 ##          "cures":[status ids], "cure_all":bool}].
 ## kinds picks which stages run, in the fixed order revive -> heal -> cure.
 ## Returns {"uses": [{"item": id, "targets": [member idx]}], "hp_after": [int], "alive_after": [bool]}.
-static func plan_items(members: Array, items: Array, kinds: Array = ["revive", "heal", "cure"]) -> Dictionary:
+static func plan_items(members: Array, items: Array, kinds: Array = ["revive", "cure", "heal"]) -> Dictionary:
 	var n := members.size()
 	var stock := {}
 	for it in items:
@@ -888,22 +888,7 @@ static func run(party: Array) -> Dictionary:
 		if t is Combatant and t.is_alive and down_names.has(str(t.combatant_name)) and not revived.has(str(t.combatant_name)):
 			revived.append(str(t.combatant_name))
 
-	## 2. HEAL the hurt with the planner, then consumables for what MP couldn't cover.
-	var input := gather(party)
-	if not (input["healers"] as Array).is_empty():
-		var p := plan(input["members"], input["healers"])
-		for step in p["casts"]:
-			var caster: Combatant = party[int(input["healers"][int(step["healer"])]["member"])]
-			var targets: Array = []
-			for t in step["targets"]:
-				targets.append(party[int(t)])
-			var rr: Dictionary = FieldCast.cast(caster, str(step["spell"]), targets)
-			if bool(rr.get("ok", false)):
-				var key := "%s: %s" % [caster.combatant_name, str(JobSystem.get_ability(str(step["spell"])).get("name", step["spell"]))]
-				ctx["casts"][key] = 1 + int(ctx["casts"].get(key, 0))
-	_use_items(party, "heal", ctx)
-
-	## 3. CURE what outlasts a battle: the cheapest cleanse spell, else a curative item.
+	## 2. CURE what outlasts a battle (before heal when MP is short; struktured 2026-12-05): the cheapest cleanse spell, else a curative item.
 	for t in party:
 		if t is Combatant and is_instance_valid(t) and t.is_alive and not FieldCast._ailments(t).is_empty():
 			var had := FieldCast._ailments(t)
@@ -923,6 +908,21 @@ static func run(party: Array) -> Dictionary:
 			var lifted: Array = was.filter(func(s): return not now.has(s))
 			if not lifted.is_empty():
 				cured.append("%s (%s)" % [t.combatant_name, ", ".join(lifted)])
+
+	## 3. HEAL the hurt with the planner, then consumables for what MP couldn't cover.
+	var input := gather(party)
+	if not (input["healers"] as Array).is_empty():
+		var p := plan(input["members"], input["healers"])
+		for step in p["casts"]:
+			var caster: Combatant = party[int(input["healers"][int(step["healer"])]["member"])]
+			var targets: Array = []
+			for t in step["targets"]:
+				targets.append(party[int(t)])
+			var rr: Dictionary = FieldCast.cast(caster, str(step["spell"]), targets)
+			if bool(rr.get("ok", false)):
+				var key := "%s: %s" % [caster.combatant_name, str(JobSystem.get_ability(str(step["spell"])).get("name", step["spell"]))]
+				ctx["casts"][key] = 1 + int(ctx["casts"].get(key, 0))
+	_use_items(party, "heal", ctx)
 
 	var spent := 0
 	for c in before_mp:
