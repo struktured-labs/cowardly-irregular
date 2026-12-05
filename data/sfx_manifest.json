@@ -37865,6 +37865,62 @@
       "whisper_heard": "You're within tolerance.  I hate that.",
       "whisper_score": 1.0,
       "gain_db": 0.8
+    },
+    "hero_line_cleric_0177": {
+      "description": "Cleric voiced dialogue (world5_chapter3)",
+      "file": "assets/audio/sfx/hero_line_cleric_0177.ogg",
+      "speaker": "Cleric",
+      "line": "'They're getting better at this faster than the curve predicted. Not at combat — though they are — but at noticing.'",
+      "spoken": "'They're getting better at this faster than the curve predicted. Not at combat — though they are — but at noticing.'",
+      "source_sha": "0cb8c4cc2553bde2",
+      "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
+      "voice_gender": "female",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5 · sentence cut from hero_line_cleric_0146",
+      "seed": 100,
+      "whisper_heard": "They're getting better at this faster than the curve predicted, not at combat, though they are, but at noticing.",
+      "gain_db": 2.9
+    },
+    "hero_line_cleric_0178": {
+      "description": "Cleric voiced dialogue (world5_chapter3)",
+      "file": "assets/audio/sfx/hero_line_cleric_0178.ogg",
+      "speaker": "Cleric",
+      "line": "'Every world I have built around a system that should be invisible, and they walk in and within hours they are explaining the system to each other in the break rooms. I designed the workers without names as a practical optimization.'",
+      "spoken": "'Every world I have built around a system that should be invisible, and they walk in and within hours they are explaining the system to each other in the break rooms. I designed the workers without names as a practical optimization.'",
+      "source_sha": "bf4ecf4eafbfc6f5",
+      "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
+      "voice_gender": "female",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5 · sentence cut from hero_line_cleric_0146",
+      "seed": 100,
+      "whisper_heard": "every world i have built around a system that should be invisible and they walk in and within hours they are explaining the system to each other in the breakrooms i designed the workers without names as a practical optimization",
+      "gain_db": 2.8
+    },
+    "hero_line_cleric_0179": {
+      "description": "Cleric voiced dialogue (world5_chapter3)",
+      "file": "assets/audio/sfx/hero_line_cleric_0179.ogg",
+      "speaker": "Cleric",
+      "line": "'They noticed in forty minutes. They stood in front of a person who'd had her name removed and they were angry about it. I did not design for that response.'",
+      "spoken": "'They noticed in forty minutes. They stood in front of a person who'd had her name removed and they were angry about it. I did not design for that response.'",
+      "source_sha": "1f37f32888630de8",
+      "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
+      "voice_gender": "female",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5 · sentence cut from hero_line_cleric_0146",
+      "seed": 100,
+      "whisper_heard": "they noticed in forty minutes they stood in front of a person who'd had her name removed and they were angry about it i did not design for that response",
+      "gain_db": 2.6
+    },
+    "hero_line_cleric_0180": {
+      "description": "Cleric voiced dialogue (world5_chapter3)",
+      "file": "assets/audio/sfx/hero_line_cleric_0180.ogg",
+      "speaker": "Cleric",
+      "line": "'I do not know what I designed for, now, when I try to reconstruct the original intent. The original intent was mastery evaluation. But you cannot get angry at a mastery evaluation on behalf of an NPC. That is not a mastery metric. That is—'",
+      "spoken": "'I do not know what I designed for, now, when I try to reconstruct the original intent. The original intent was mastery evaluation. But you cannot get angry at a mastery evaluation on behalf of an NPC. That is not a mastery metric. That is—'",
+      "source_sha": "8ae67db917fbaa2f",
+      "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
+      "voice_gender": "female",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5 · sentence cut from hero_line_cleric_0146",
+      "seed": 100,
+      "whisper_heard": "i do not know what i designed for now when i try to reconstruct the original intent the original intent was mastery evaluation but you cannot get angry at a mastery evaluation on behalf of an npc that is not a mastery metric that is",
+      "gain_db": 2.7
     }
   }
 }
