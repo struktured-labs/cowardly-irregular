@@ -2525,7 +2525,7 @@ func _reposition_battle_log_panel_now() -> void:
 			ctb.offset_top = desired_top - vp_h
 			ctb.offset_bottom = desired_top + card_h - vp_h
 	var top: float = enemy_bottom + LOG_PANEL_GAP
-	var ctb_top_at_current_height: float = get_viewport_rect().size.y - BattleUIManager.CTB_REST_TOP
+	var ctb_top_at_current_height: float = get_viewport_rect().size.y - (_ui_manager.ctb_rest_top() if _ui_manager else BattleUIManager.CTB_REST_TOP)
 	var hard_bottom_cap: float = ctb_top_at_current_height - LOG_PANEL_GAP
 	var available: float = hard_bottom_cap - top
 	var chrome: float = _log_panel_chrome(log_panel)
