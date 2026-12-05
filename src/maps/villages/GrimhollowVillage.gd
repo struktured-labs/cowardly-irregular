@@ -388,6 +388,8 @@ func _place_masterite_arbiter() -> void:
 	var arbiter = MasteriteScript.new()
 	arbiter.archetype = "arbiter"
 	arbiter.monster_id = "masterite_arbiter_medieval"
+	# Its quest is offered only after the Rat King, so the fight waits too (#406: a new game walked into it).
+	arbiter.prereq_flag = "cave_rat_king_defeated"
 	arbiter.display_name = "Arbiter of Steel"
 	arbiter.cutscene_id = "world1_arbiter_encounter"
 	arbiter.quest_flag = "quest_w1_grimhollow_ledger_read"
