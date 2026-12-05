@@ -4,7 +4,7 @@
   "world": 1,
   "giver": {
     "npc_id": "miner_trude",
-    "display_name": "Trude",
+    "display_name": "Miner Trude",
     "location": {
       "map_id": "grimhollow_village",
       "near": "mine_gate"

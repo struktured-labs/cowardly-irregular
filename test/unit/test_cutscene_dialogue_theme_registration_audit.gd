@@ -100,9 +100,9 @@ const NAMED_CANON_THEMES := {
 	# W2-W5 (2026-07-25 sweep). Canon = the character's roster/dedicated file
 	# (*_npcs.json, *_guidance_*.json); drift consistently appeared in chapter
 	# and orrery scenes where the NPC inherited the scene's dominant tone.
-	"Mail Carrier": "elder",          # canon: world2_maple_heights_npcs
+	"Carriers Reg": "elder",          # canon: world2_maple_heights_npcs (was "Mail Carrier" until 2026-12-02)
 	"Union Rep": "elder",             # canon: world4_rivet_row_npcs
-	"Firewall Attendant": "system",   # canon: world5_guidance_core
+	"FIREWALL-ALPHA": "system",       # canon: world5_guidance_core (was "Firewall Attendant" until 2026-12-02)
 }
 
 

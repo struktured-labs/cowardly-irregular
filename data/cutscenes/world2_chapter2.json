@@ -65,10 +65,10 @@
           "portrait": "fighter"
         },
         {
-          "speaker": "Mail Carrier",
+          "speaker": "Carriers Reg",
           "text": "It's been like this for months. Appliances going rogue. Kids disappearing — not missing, just 'relocated.' The HOA says it's 'community restructuring.'",
           "theme": "elder",
-          "portrait": "elder"
+          "portrait": "guard"
         },
         {
           "speaker": "Mage",
@@ -77,10 +77,10 @@
           "portrait": "mage"
         },
         {
-          "speaker": "Mail Carrier",
+          "speaker": "Carriers Reg",
           "text": "Have you MET the Coordinator?",
           "theme": "elder",
-          "portrait": "elder"
+          "portrait": "guard"
         }
       ]
     },
