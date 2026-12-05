@@ -100,14 +100,17 @@ PCK_CACHE_LINE=167772160
 # is untouched. 24k @ 22050 remains the last rung of the ladder if a future library overflows.
 WEB_AUDIO_KBPS="${WEB_AUDIO_KBPS:-96}"
 # The web-only VOICE tier (tools/make_web_voice.sh): party voice lines re-encoded for the web pck.
-# 0 = OFF — voice ships at master quality, as it always has. The encoding is @cowir-sfx's call;
+# 0 = OFF — voice ships at master quality. The encoding is @cowir-sfx's call;
 # it is set HERE and nowhere else. Measured on 211 clips: 24000 Hz at 32 or 40 kbps decode clean;
 # 32000/48000 Hz at 48 kbps put bad granule positions in 11-13 clips and are refused by the tool.
-# ON since this commit: @cowir-sfx's pick, 2026-09-25 — 24 kHz / 40 kbps (codec SNR 21.9 dB vs the
-# master, worst 21.0; the Chatterbox engine outputs 24 kHz, so nothing above 12 kHz exists to keep).
-# 2026-12-01 (struktured approved): 40 -> 32 at 24 kHz, the other measured-clean tier above (0/211 dts warnings).
-WEB_VOICE_KBPS="${WEB_VOICE_KBPS:-32}"
+# 2026-09-25 @cowir-sfx: 24 kHz / 40 kbps. 2026-12-01 (struktured approved): 40 -> 32 at 24 kHz.
+# 2026-12-05 (struktured: pack as much quality as itch allows): default is 0, master quality,
+# now that music lives in sibling pcks and the ZIP can use itch's 500 MB total (measured
+# master-voice export: 390,687,346 B / 372.59 MiB extracted, under the 490 MB gate).
+# 32k @ 24000 remains the diet rung if a future library overflows the total.
+WEB_VOICE_KBPS="${WEB_VOICE_KBPS:-0}"
 WEB_VOICE_AR="${WEB_VOICE_AR:-24000}"
+
 # Gate 3b-voice's bands: packed .oggvorbisstr bytes / staged tier bytes, per clip and median.
 # MEASURED, not borrowed from music: a real stage export of .490 with a 32 kbps / 24 kHz tier gave
 # 205 clips at min 1.102 · median 1.113 · max 1.134 (music at 40k: median 1.064). The stage-vs-tier
