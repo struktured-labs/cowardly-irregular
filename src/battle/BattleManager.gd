@@ -2215,7 +2215,10 @@ func _process_next_selection() -> void:
 	# Later allies get their AP above, then the remembered action; the first enemy clears this and selects.
 	if _filling_repeat:
 		if current_combatant in player_party:
-			_queue_repeated_action(current_combatant)
+			## Already pooled into a repeated group strike queued earlier this round: that is their turn
+			## (the menu's group path skips them the same way), so no second action.
+			if not _is_pooled_by_pending_group(current_combatant):
+				_queue_repeated_action(current_combatant)
 			selection_index += 1
 			_process_next_selection()
 			return
@@ -4466,6 +4469,23 @@ func _queue_repeated_action(combatant: Combatant) -> void:
 				action["full_bank"] = ruled["full_bank"]
 			if str(action.get("type", "")) == "advance":
 				action["actions"] = _repeat_retarget_advance_subs(action.get("actions", []))
+		elif str(action.get("type", "")) == "group":
+			## ⛔ A REPEATED POOLED STRIKE WAS QUEUED BLIND. It carried last round's participant list and was
+			## never re-gated, so Y in a fresh battle (everyone at 1 AP) launched Limit Break, and execution's
+			## spend_ap(4) pushed the whole party into debt (struktured 2026-12-05). It now meets the same
+			## gates the command menu applies to the live pool; failing them, the member swings instead.
+			var group_why: String = _repeat_group_refusal(combatant, action)
+			if group_why != "":
+				var group_foes = _get_alive_enemies()
+				action = {"combatant": combatant, "type": "attack",
+					"target": group_foes[0] if group_foes.size() > 0 else null,
+					"speed": _compute_action_speed(combatant, "attack")}
+				_announce_repeat_substitution(combatant, group_why)
+			else:
+				## Pool whoever is still choosing NOW, not last round's bodies.
+				action["participants"] = group_participants()
+				if str(action.get("group_type", "")) == "formation":
+					_formation_last_round = current_round
 		elif str(action.get("type", "")) in ["ability", "item"]:
 			## A single repeated cast or item gets the same rule: unaffordable now, it swings instead of
 			## failing at execution with "can't use that right now" and spending the turn on nothing.
@@ -4524,6 +4544,57 @@ func _queue_repeated_action(combatant: Combatant) -> void:
 
 		_queue_action(action)
 		print("[REPEAT] %s: queued %s" % [combatant.combatant_name, action["type"]])
+
+
+func _is_pooled_by_pending_group(c: Combatant) -> bool:
+	for a in pending_actions:
+		if str(a.get("type", "")) == "group" and a.get("combatant") != c and c in a.get("participants", []):
+			return true
+	return false
+
+
+## The same composition test BattleCommandMenu._detect_formation applies, for one named formation.
+func _pool_forms_formation(formation_id: String, pool: Array) -> bool:
+	var jobs: Array[String] = []
+	for m in pool:
+		var job_id: String = str(m.job.get("id", "")) if m.job else ""
+		if job_id != "" and job_id not in jobs:
+			jobs.append(job_id)
+	for f in BattleCommandMenu.FORMATIONS:
+		if str(f.get("id", "")) != formation_id:
+			continue
+		if pool.size() < int(f.get("min_members", 1)):
+			return false
+		for req in f.get("required_jobs", []):
+			if req not in jobs:
+				return false
+		return true
+	return false
+
+
+## Why a remembered group strike cannot be launched right now, or "" when it can. Mirrors the gates in
+## player_group_attack (pool AP via group_ap_shortfall, formation cooldown, combo-magic elements) so Repeat
+## and the command menu cannot disagree. The pool is whoever is still choosing, starting at `combatant`.
+func _repeat_group_refusal(combatant: Combatant, action: Dictionary) -> String:
+	if combatant != current_combatant:
+		return "the group attack can only be launched from the front of the line"
+	var group_type: String = str(action.get("group_type", "all_out_attack"))
+	var participants: Array[Combatant] = group_participants()
+	if group_type == "formation" and formation_cooldown_remaining() > 0:
+		return "the formation needs %d more round(s) to re-form" % formation_cooldown_remaining()
+	var need: int = int(GROUP_AP_COST.get(group_type, 1))
+	if group_type == "formation":
+		var fid: String = str(action.get("formation_id", ""))
+		need = _formation_ap_cost(fid)
+		## The menu only offers a formation the live pool's jobs still form; last battle's party may not.
+		if not _pool_forms_formation(fid, participants):
+			return "the party no longer has the jobs for that formation"
+	var short: Combatant = group_ap_shortfall(group_type, need)
+	if short != null:
+		return "%s needs %d AP for the group attack (has %d)" % [short.combatant_name, need, short.current_ap]
+	if group_type == "combo_magic" and _get_party_elements(participants).size() < 2:
+		return "Combo Magic needs at least 2 different magic elements"
+	return ""
 
 
 ## A repeated Advance's sub-attacks name LAST round's bodies — across a battle boundary, freed ones.
