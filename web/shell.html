@@ -220,6 +220,11 @@ $GODOT_HEAD_INCLUDE
 		<script>
 const GODOT_CONFIG = $GODOT_CONFIG;
 const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+// Extra packs (music) split out of index.pck so each extracted file stays under
+// itch.io's 200 MB cap while the ZIP can use the 500 MB total
+// (https://itch.io/docs/creators/html5). make_web_stage.sh rewrites this array
+// and adds the sizes to GODOT_CONFIG.fileSizes after the split.
+const GODOT_EXTRA_PACKS = [];
 const engine = new Engine(GODOT_CONFIG);
 
 (function () {
@@ -553,18 +558,32 @@ const engine = new Engine(GODOT_CONFIG);
 			}).catch(function () {});
 		}
 		// <<< update-notice <<<
-		engine.startGame({
-			'onProgress': function (current, total) {
-				const known = total > 0 ? total : declaredTotal;
-				if (known > 0 && current >= known) {
-					markStarting();
-					return;
+		const onProgress = function (current, total) {
+			const known = total > 0 ? total : declaredTotal;
+			if (known > 0 && current >= known) {
+				markStarting();
+				return;
+			}
+			if (!sawCompletion) {
+				showDownloadProgress(current, total);
+			}
+		};
+		// startGame only preloads index.pck. Extra music packs must be in the
+		// Emscripten FS before callMain, or load_resource_pack cannot see them.
+		const startPromise = (GODOT_EXTRA_PACKS.length === 0)
+			? engine.startGame({ 'onProgress': onProgress })
+			: (function () {
+				const exe = GODOT_CONFIG.executable;
+				const pack = GODOT_CONFIG.mainPack || (exe + '.pck');
+				engine.config.update({ 'onProgress': onProgress });
+				engine.config.args = ['--main-pack', pack].concat(engine.config.args);
+				const jobs = [engine.init(exe), engine.preloadFile(pack, pack)];
+				for (let i = 0; i < GODOT_EXTRA_PACKS.length; i++) {
+					jobs.push(engine.preloadFile(GODOT_EXTRA_PACKS[i], GODOT_EXTRA_PACKS[i]));
 				}
-				if (!sawCompletion) {
-					showDownloadProgress(current, total);
-				}
-			},
-		}).then(async () => {
+				return Promise.all(jobs).then(function () { return engine.start(); });
+			})();
+		startPromise.then(async () => {
 			setStatusMode('hidden');
 			// Never let the update check take the game down with it.
 			try {

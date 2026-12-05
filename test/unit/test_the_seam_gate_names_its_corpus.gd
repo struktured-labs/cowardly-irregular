@@ -217,7 +217,10 @@ func test_the_report_names_the_audio_it_measured() -> void:
 ## again describe audio nobody hears — the exact defect this file exists to prevent.
 ## 32 measured 2026-11-02 for the .761 ruling: 146 beds, 0 cross 12 dB, 4 under 1 dB (closest 0.3).
 ## 24 measured 2026-12-05 after the web default moved to 24k (#424): 152 beds (33 desktop_only skipped), 0 cross 12 dB, 3 under 1 dB (closest danger_suburban 0.5).
-const MEASURED_TIERS: Array[int] = [48, 44, 40, 32, 24]
+## 96 measured 2026-12-05 on tmp/web_audio/music_96k (copy of the 96 kbps mono
+## desktop masters; make_web_audio.sh copies at >=96): 152 beds, 0 jump more
+## than 12 dB, 2 under 1 dB (closest 0.5, danger_suburban).
+const MEASURED_TIERS: Array[int] = [96, 48, 44, 40, 32, 24]
 
 
 ## Derived, never restated: a second copy of the number here would go stale the next
