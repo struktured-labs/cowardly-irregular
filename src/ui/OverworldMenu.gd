@@ -38,6 +38,8 @@ const BASE_MENU_OPTIONS = [
 	{"id": "jobs", "label": "Jobs", "enabled": true},
 	{"id": "status", "label": "Status", "enabled": true},
 	{"id": "abilities", "label": "Abilities", "enabled": true},
+	## #525 (struktured 2026-12-05): one tap, the healers top the party off for the least MP. AutoHeal owns the math.
+	{"id": "auto_heal", "label": "Auto-Heal", "enabled": true},
 	{"id": "lenses", "label": "Lenses", "enabled": true},
 	# Auto Toggle = sticky global on/off (mouse path to the same thing
 	# Minus button does — added per user feedback 2026-05-03 for mouse
@@ -1282,6 +1284,8 @@ func _handle_menu_action(action_id: String) -> void:
 			_open_status_menu(target)
 		"abilities":
 			_open_abilities_menu(target)
+		"auto_heal":
+			_auto_heal()
 		"lenses":
 			_open_lens_menu()
 		"autobattle":
@@ -1328,6 +1332,18 @@ func _handle_menu_action(action_id: String) -> void:
 			## Four lanes hit this shape on 2026-10-12 (a match with no else, a two-branch
 			## classifier, a positive-match set, a shared `_:`); this one was correct and unguarded.
 			push_warning("[OverworldMenu] no dispatch arm for menu row '%s' — the row does nothing" % action_id)
+
+
+## #525: cast the plan, refresh the cards in place, say who got what and what it cost. The menu stays open.
+func _auto_heal() -> void:
+	var r: Dictionary = AutoHeal.run(party)
+	if bool(r.get("ok", false)):
+		SoundManager.play_ui("heal")
+		Toast.show_success(self, str(r["text"]))
+	else:
+		SoundManager.play_ui("menu_error")
+		Toast.show_warning(self, str(r["text"]))
+	_update_party_stats()
 
 
 func _open_cutscene_gallery() -> void:
