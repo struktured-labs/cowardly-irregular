@@ -636,7 +636,7 @@ func _ensure_sfx_bus() -> void:
 	if AudioServer.get_bus_index(SFX_BUS) != -1:
 		return  # already added (autoload re-init safety)
 	var idx: int = AudioServer.bus_count
-	AudioServer.add_bus(idx)
+	AudioServer.bus_count = idx + 1
 	AudioServer.set_bus_name(idx, SFX_BUS)
 	AudioServer.set_bus_send(idx, "Master")
 
@@ -645,7 +645,7 @@ func _ensure_voice_bus() -> void:
 	if AudioServer.get_bus_index(VOICE_BUS) != -1:
 		return  # already added (autoload re-init safety)
 	var idx: int = AudioServer.bus_count
-	AudioServer.add_bus(idx)
+	AudioServer.bus_count = idx + 1
 	AudioServer.set_bus_name(idx, VOICE_BUS)
 	AudioServer.set_bus_send(idx, "Master")
 
@@ -2049,7 +2049,7 @@ func _ensure_music_night_bus() -> void:
 	var duck_idx: int = AudioServer.get_bus_index(MUSIC_DUCK_BUS)
 	var send_target: String = MUSIC_DUCK_BUS if duck_idx != -1 else "Master"
 	var idx: int = AudioServer.bus_count
-	AudioServer.add_bus(idx)
+	AudioServer.bus_count = idx + 1
 	AudioServer.set_bus_name(idx, MUSIC_NIGHT_BUS)
 	AudioServer.set_bus_send(idx, send_target)
 	var lpf := AudioEffectLowPassFilter.new()
@@ -2177,7 +2177,7 @@ func _ensure_music_duck_bus() -> void:
 	if AudioServer.get_bus_index(MUSIC_DUCK_BUS) != -1:
 		return  # already added (autoload re-init safety)
 	var idx: int = AudioServer.bus_count
-	AudioServer.add_bus(idx)
+	AudioServer.bus_count = idx + 1
 	AudioServer.set_bus_name(idx, MUSIC_DUCK_BUS)
 	AudioServer.set_bus_send(idx, "Master")
 	var amp := AudioEffectAmplify.new()
