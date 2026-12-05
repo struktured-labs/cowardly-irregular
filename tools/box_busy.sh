@@ -114,6 +114,7 @@ argv_is_player() {  # <cmdline file> <cwd of that process>
   case "${a[2]}" in /*) d="${a[2]}" ;; "") return 1 ;; *) d="$2/${a[2]}" ;; esac
   [ -d "$d" ] || return 1
   d="$(realpath "$d")"
+  [ "$d" = "$(realpath -m "$FOLD_TREE")" ] && return 0  # his `godot --path .` from the fold tree's root (12-05: read as "fold-tree godot" for hours); no lane works here
   case "$d/" in "$(realpath -m "$FOLD_TREE")"/tmp/preview*/*) return 0 ;; esac
   return 1
 }
@@ -386,7 +387,14 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   _pl preview_sub     yes "$G" --path "$TA/fold/tmp/preview760/sub"
   _pl preview_rel     yes "$G" --path rel
   _pl lane_tree       no  "$G" --path "$TA/lanes/cowir-sprites"
-  _pl fold_root       no  "$G" --path "$TA/fold"
+  _pl fold_root       yes "$G" --path "$TA/fold"
+  mkdir -p "$TA/pv/foldcwd"; ln -sfn "$TA/fold" "$TA/pv/foldcwd/f"
+  _pl_cwd() { local label="$1" want="$2" cwd="$3" f got; shift 3; f="$(_argv "$label" "$@")"
+    if FOLD_TREE="$TA/fold" argv_is_player "$f" "$cwd"; then got=yes; else got=no; fi
+    [ "$got" = "$want" ] || { echo "FAIL arm15 $label: player=$got, want $want (cwd $cwd, argv: $*)"; fails=1; }; }
+  _pl_cwd fold_root_dot   yes "$TA/fold" "$G" --path .
+  _pl_cwd fold_sub_dot    no  "$TA/fold/tmp/notpreview" "$G" --path .
+  _pl_cwd fold_root_flags no  "$TA/fold" "$G" --path . --headless
   _pl fold_tmp_other  no  "$G" --path "$TA/fold/tmp/notpreview"
   _pl preview_symlink_to_lane no "$G" --path "$TA/fold/tmp/preview999"
   _pl preview_missing no  "$G" --path "$TA/fold/tmp/preview404"
