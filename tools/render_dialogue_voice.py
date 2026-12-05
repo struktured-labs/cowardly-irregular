@@ -958,6 +958,42 @@ def manifest_at(repo: Path, ref: str) -> dict:
     return json.loads(got.stdout).get("sfx", {})
 
 
+def _panel_text(t: str) -> str:
+    """Spaces collapsed, as SoundManager.voiced_line_key does (its quote strip applies to both sides, so it changes no match)."""
+    return " ".join(x for x in t.strip().split(" ") if x)
+
+
+def authored_texts(repo: Path) -> set:
+    """Every string in data/**/*.json except the manifest itself, in the form the game matches a recording by."""
+    out: set = set()
+    for f in sorted((repo / "data").rglob("*.json")):
+        if f.name != "sfx_manifest.json":
+            out |= authored_from(json.loads(f.read_text()))
+    return out
+
+
+def authored_from(doc) -> set:
+    out: set = set()
+
+    def walk(o):
+        if isinstance(o, str):
+            out.add(_panel_text(o))
+        elif isinstance(o, dict):
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    walk(doc)
+    return out
+
+
+def unreached_lines(sfx: dict, texts: set) -> list:
+    """hero_line keys whose recorded line no authored text matches: the game finds a clip by its text, so an edit leaves it unplayed."""
+    return sorted(k for k, e in sfx.items() if k.startswith("hero_line_") and isinstance(e, dict) and e.get("line")
+                  and _panel_text(e["line"]) not in texts)
+
+
 def audit_manifest(sfx: dict, pron: dict = None, base: dict = None) -> list:
     """Every recorded line with a look-alike credit: lines with a different-sounding word first, homophone-only lines last."""
     rows = []
@@ -1075,6 +1111,8 @@ def selftest() -> int:
         ("a take the ceiling holds 0.4 dB short is within tolerance", 0 < short_of_target(-20.3, -0.9) <= LOUD_TOLERANCE_DB),
         ("one extra word still accepted", score_heard("I'm aware.", "I'm aware, yes.") >= 0.95),
         ("silence scores 0", score_heard("Yes.", "") == 0.0),
+        ("a recording whose line was split is unreached", unreached_lines({"hero_line_a_0001": {"line": "One. Two."}}, {"One.", "Two."}) == ["hero_line_a_0001"]),
+        ("a doubled space does not unreach a recording", unreached_lines({"hero_line_a_0001": {"line": "One  two."}}, authored_from({"x": ["One two."]})) == []),
     ]
     for name, ok in arms:
         print(f"  {'ok  ' if ok else 'FAIL'} {name}")
@@ -1107,6 +1145,10 @@ def main() -> int:
             by = Counter(r["status"] for r in rows if not r["homophones_only"])
             print(f"of the {listen} to listen to, against {args.audit_base}: {by['shipped']} shipped (this take is there), "
                   f"{by['replaced']} replaced (another take is there), {by['new']} new (not there).")
+        gone = unreached_lines(sfx, authored_texts(repo))
+        for k in gone:
+            print(f"UNREACHED  {k:44}  no dialogue says: {sfx[k]['line'][:90]}")
+        print(f"{len(gone)} recorded hero line(s) no authored dialogue reaches (the text was edited or split after recording).")
         return 0
     if not args.files:
         raise SystemExit("name the dialogue files to read (or pass --audit)")
