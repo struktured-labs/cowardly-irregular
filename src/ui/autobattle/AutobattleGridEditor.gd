@@ -90,7 +90,13 @@ const MAX_ACTIONS = 5  # Max actions per rule  # fifth slot fires only at a full
 ## failure cowir-ai fixed in .455, where one bad condition cost the player the entire set.
 ## Raising the number is the cheap move if a real bound is ever needed; a clamp is not.
 const MAX_RULES = 32  # Cap OR rule rows so scripts stay bounded (still scrollable)
-const GRID_BASE_POS = Vector2(120, 50)  # Anchor for _grid_container before scroll offset
+const GRID_BASE_POS = Vector2(120, 50)  # Anchor for _grid_container before scroll offset; x is the 100% value, _grid_x() is live
+const PORTRAIT_BOX := Vector2(40, 40)
+const STATS_PAD := 4.0
+const STATS_COL_GAP := 8.0
+const STATS_GRID_GAP := 7.0
+const STATS_MIN_W := 105.0
+const STATS_MIN_H := 180.0
 const STATUS_RIGHT_MARGIN := 8.0  # "AUTO: ON/OFF" ends at least this far inside the right edge
 const LEGEND_H := 48.0  # the legend strip at Text Size 1.0; _legend_h is what it is now (it grows up when its lines wrap)
 const GRID_BOTTOM_GAP := 24.0  # F12 2026-09-20: 2px of air left the selected card truncated into the help strip
@@ -376,8 +382,8 @@ func _build_ui() -> void:
 
 	# Grid container (shifted right to make room for stats)
 	_grid_container = Control.new()
-	_grid_container.position = GRID_BASE_POS
-	_grid_container.size = Vector2(size.x - 136, _grid_view_h())
+	_grid_container.position = Vector2(_grid_x(), GRID_BASE_POS.y)
+	_grid_container.size = Vector2(maxf(100.0, size.x - _grid_x() - 16.0), _grid_view_h())
 	# Clip scrolled-out rows so they don't bleed over the stats panel / legend strip
 	_grid_container.clip_contents = true
 	add_child(_grid_container)
@@ -397,7 +403,7 @@ func _build_ui() -> void:
 	var help_label1 = Label.new()
 	## Pad halves derived, keyboard halves kept — this row sits six lines above help_label2 and both
 	## are on screen at once, so a half-derived pair reads as two contradicting legends in one glance.
-	help_label1.text = "\u2191\u2193\u2190\u2192/D-pad:Navigate  %s:Edit  %s/Esc:Back  %s:Delete  -/=/RStick:Value  %s:Split/AND  \u25c0:Switch Char  \u25c0\u25c0:More Actions  Click:Edit  RClick:Close" % [
+	help_label1.text = "\u2191\u2193\u2190\u2192/D-pad:Navigate  %s:Edit  %s/Esc:Back  %s:Delete  -/=/RStick:Value  %s:Split/AND  %s:Switch Char  \u25c0\u25c0:More Actions  Click:Edit  RClick:Close" % [
 		InputProfileManager.hint_for_action("ui_accept"),
 		InputProfileManager.hint_for_action("ui_cancel"),
 		## ⛔ WAS hint_for_action("ui_menu") — the WRONG ACTION, not a shadowed one. Delete is raw
@@ -407,6 +413,7 @@ func _build_ui() -> void:
 		## Whole token, not a slash-plus-slot: with no pad the helper is empty and "Del/" dangles.
 		_delete_token(),
 		InputProfileManager.hint_for_action("battle_defer"),
+		"\u25c0" + ("/" + InputProfileManager.trigger_pair_hint() if InputProfileManager.trigger_pair_hint() != "" else ""),
 	]
 	help_label1.position = Vector2(16, size.y - 44)
 	help_label1.add_theme_font_size_override("font_size", TextScale.scaled(14))
@@ -426,7 +433,7 @@ func _build_ui() -> void:
 	help_label2.add_theme_color_override("font_color", style.text.darkened(0.2))
 	add_child(help_label2)
 	_lay_out_legend(legend_bg, help_label1, help_label2)
-	_grid_container.size = Vector2(size.x - 136, _grid_view_h())
+	_grid_container.size = Vector2(maxf(100.0, size.x - _grid_x() - 16.0), _grid_view_h())
 
 	# Transient status flash (export/import feedback), centered above the legend strip
 	_flash_label = Label.new()
@@ -499,15 +506,13 @@ func _place_profile_pill() -> void:
 
 
 func _build_stats_panel() -> void:
-	"""Build character stats panel on left side"""
+	"""Build character stats panel on left side, sized to its own text so a grown Text Size cannot spill it"""
 	_stats_panel = Control.new()
 	_stats_panel.position = Vector2(8, 50)
-	_stats_panel.size = Vector2(105, 180)
 	add_child(_stats_panel)
 
 	var panel_bg = ColorRect.new()
 	panel_bg.color = Color(0.1, 0.1, 0.15, 0.9)
-	panel_bg.size = _stats_panel.size
 	_stats_panel.add_child(panel_bg)
 
 	# Character portrait - use CharacterPortrait widget if customization available
@@ -521,86 +526,72 @@ func _build_stats_panel() -> void:
 		var portrait_bg = ColorRect.new()
 		portrait_bg.color = style.highlight_bg
 		portrait_bg.position = Vector2(4, 4)
-		portrait_bg.size = Vector2(40, 40)
+		portrait_bg.size = PORTRAIT_BOX
 		_stats_panel.add_child(portrait_bg)
 
+		# A picture stand-in, not a line of text: it stays inside the 40 px box the focus cursor frames.
 		var portrait_label = Label.new()
 		portrait_label.text = character_name.substr(0, 1)
-		portrait_label.position = Vector2(14, 8)
-		portrait_label.add_theme_font_size_override("font_size", TextScale.scaled(24))
+		portrait_label.position = Vector2(4, 4)
+		portrait_label.size = PORTRAIT_BOX
+		portrait_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		portrait_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		portrait_label.add_theme_font_size_override("font_size", 24)
 		portrait_label.add_theme_color_override("font_color", style.text)
 		_stats_panel.add_child(portrait_label)
 
-	# Job name
-	var job_label = Label.new()
-	job_label.text = _get_job_name()
-	job_label.position = Vector2(48, 4)
-	job_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	job_label.add_theme_color_override("font_color", style.text.darkened(0.2))
-	_stats_panel.add_child(job_label)
-
-	# Character name
-	var name_label = Label.new()
-	name_label.text = character_name
-	name_label.position = Vector2(48, 18)
-	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	name_label.add_theme_color_override("font_color", style.text)
-	_stats_panel.add_child(name_label)
-
-	# Stats (if combatant available)
+	# Every row below the portrait: one label, or a left/right pair sharing a measured column split.
+	var rows: Array = [
+		[_stats_label(_get_job_name(), style.text.darkened(0.2))],
+		[_stats_label(character_name, style.text)],
+	]
 	if combatant:
-		var stats_y = 50
-		var stat_size = TextScale.scaled(14)
+		rows.append([_stats_label("HP: %d/%d" % [combatant.current_hp, combatant.max_hp], Color.LIME if combatant.current_hp > combatant.max_hp * 0.3 else Color.RED)])
+		rows.append([_stats_label("MP: %d/%d" % [combatant.current_mp, combatant.max_mp], Color.CYAN)])
+		rows.append([_stats_label("ATK: %d" % combatant.attack, Color.ORANGE), _stats_label("DEF: %d" % combatant.defense, Color.GRAY)])
+		rows.append([_stats_label("MAG: %d" % combatant.magic, Color.MAGENTA), _stats_label("SPD: %d" % combatant.speed, Color.YELLOW)])
+		rows.append([_stats_label("MDF: %d" % combatant.magic_defense, Color(0.65, 0.8, 1.0))])
+	_stats_panel.size = _lay_out_stats_rows(rows)
+	panel_bg.size = _stats_panel.size
 
-		var hp_label = Label.new()
-		hp_label.text = "HP: %d/%d" % [combatant.current_hp, combatant.max_hp]
-		hp_label.position = Vector2(4, stats_y)
-		hp_label.add_theme_font_size_override("font_size", stat_size)
-		hp_label.add_theme_color_override("font_color", Color.LIME if combatant.current_hp > combatant.max_hp * 0.3 else Color.RED)
-		_stats_panel.add_child(hp_label)
 
-		var mp_label = Label.new()
-		mp_label.text = "MP: %d/%d" % [combatant.current_mp, combatant.max_mp]
-		mp_label.position = Vector2(4, stats_y + 14)
-		mp_label.add_theme_font_size_override("font_size", stat_size)
-		mp_label.add_theme_color_override("font_color", Color.CYAN)
-		_stats_panel.add_child(mp_label)
+## A stats-card label at the card's text size, parented to the card.
+func _stats_label(text: String, color: Color) -> Label:
+	var card_line := Label.new()
+	card_line.text = text
+	card_line.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	card_line.add_theme_color_override("font_color", color)
+	_stats_panel.add_child(card_line)
+	return card_line
 
-		var atk_label = Label.new()
-		atk_label.text = "ATK: %d" % combatant.attack
-		atk_label.position = Vector2(4, stats_y + 32)
-		atk_label.add_theme_font_size_override("font_size", stat_size)
-		atk_label.add_theme_color_override("font_color", Color.ORANGE)
-		_stats_panel.add_child(atk_label)
 
-		var def_label = Label.new()
-		def_label.text = "DEF: %d" % combatant.defense
-		def_label.position = Vector2(52, stats_y + 32)
-		def_label.add_theme_font_size_override("font_size", stat_size)
-		def_label.add_theme_color_override("font_color", Color.GRAY)
-		_stats_panel.add_child(def_label)
+## Places each row under the portrait at its measured height, pairs on one split; returns the card size that holds them.
+func _lay_out_stats_rows(rows: Array) -> Vector2:
+	var left_w := 0.0
+	for row in rows:
+		if (row as Array).size() == 2:
+			left_w = maxf(left_w, (row[0] as Label).get_minimum_size().x)
+	var right_x := STATS_PAD + left_w + STATS_COL_GAP
+	var y := STATS_PAD + PORTRAIT_BOX.y + STATS_PAD
+	var right_edge := STATS_PAD + PORTRAIT_BOX.x
+	for row in rows:
+		var h := 0.0
+		for i in (row as Array).size():
+			var l: Label = row[i]
+			var m := l.get_minimum_size()
+			l.position = Vector2(STATS_PAD if i == 0 else right_x, y)
+			l.size = m
+			right_edge = maxf(right_edge, l.position.x + m.x)
+			h = maxf(h, m.y)
+		y += h
+	return Vector2(maxf(STATS_MIN_W, right_edge + STATS_PAD), maxf(STATS_MIN_H, y + STATS_PAD))
 
-		var mag_label = Label.new()
-		mag_label.text = "MAG: %d" % combatant.magic
-		mag_label.position = Vector2(4, stats_y + 46)
-		mag_label.add_theme_font_size_override("font_size", stat_size)
-		mag_label.add_theme_color_override("font_color", Color.MAGENTA)
-		_stats_panel.add_child(mag_label)
 
-		var spd_label = Label.new()
-		spd_label.text = "SPD: %d" % combatant.speed
-		spd_label.position = Vector2(52, stats_y + 46)
-		spd_label.add_theme_font_size_override("font_size", stat_size)
-		spd_label.add_theme_color_override("font_color", Color.YELLOW)
-		_stats_panel.add_child(spd_label)
-
-		# Below MAG/SPD. Those rows are 14px apart; this one clears a full line so it does not sit on SPD.
-		var mdf_label = Label.new()
-		mdf_label.text = "MDF: %d" % combatant.magic_defense
-		mdf_label.position = Vector2(4, stats_y + 70)
-		mdf_label.add_theme_font_size_override("font_size", stat_size)
-		mdf_label.add_theme_color_override("font_color", Color(0.65, 0.8, 1.0))
-		_stats_panel.add_child(mdf_label)
+## Where the grid starts: right of the stats card, which grows with Text Size.
+func _grid_x() -> float:
+	if _stats_panel and is_instance_valid(_stats_panel):
+		return _stats_panel.position.x + _stats_panel.size.x + STATS_GRID_GAP
+	return GRID_BASE_POS.x
 
 
 ## The job as THIS world names it (School Nurse in W2; the base name in W1). Keyed on the id, so the portrait key is untouched.
@@ -1464,7 +1455,7 @@ func _grid_view_h() -> float:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and _grid_container and is_instance_valid(_grid_container):
-		_grid_container.size = Vector2(maxf(100.0, size.x - 136.0), _grid_view_h())
+		_grid_container.size = Vector2(maxf(100.0, size.x - _grid_x() - 16.0), _grid_view_h())
 		if not _portrait_focused:
 			_update_scroll_offset()
 
@@ -1511,7 +1502,7 @@ func _update_cursor() -> void:
 	if _portrait_focused:
 		_cursor.visible = true
 		var portrait_pos = _stats_panel.position + Vector2(4, 4)
-		var portrait_size = Vector2(40, 40)
+		var portrait_size = PORTRAIT_BOX
 		var border_width = 3
 		var cursor_color = Color.CYAN
 
@@ -2063,6 +2054,15 @@ func _input(event: InputEvent) -> void:
 
 	if is_editing:
 		# Edit modal handles input
+		return
+
+	## struktured 2026-11-30: the L2/R2 triggers switch the member on every member screen; the L1/R1 buttons keep add-AND and Simulate.
+	## Before every arm that reads battle_defer/battle_advance, which carry the trigger axes too. One step per pull (MenuPaging's latch).
+	if event is InputEventJoypadMotion and (event.axis == JOY_AXIS_TRIGGER_LEFT or event.axis == JOY_AXIS_TRIGGER_RIGHT):
+		var pull: int = MenuPaging.page_delta(event)
+		if pull != 0:
+			_cycle_character(pull)
+		get_viewport().set_input_as_handled()
 		return
 
 	## With the portrait focused no cell is shown, so a press that edits a cell would edit the hidden one under the grid cursor: refuse it.

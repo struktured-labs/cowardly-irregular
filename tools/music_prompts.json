@@ -199,6 +199,11 @@
     }
   },
   "shared_tracks": {
+    "theme_snary": {
+    "title_template": "Prince Snary's Little Scheme",
+    "style": "SNES-era JRPG character theme, 16-bit SPC700 sampled soundfont, 108 BPM, sly minor key, chromatic sneaking lines, pompous brass stabs and orchestral hits undercut by tiptoeing pizzicato and harpsichord, sampled strings, celesta, timpani, conniving and self-important, Chrono Trigger / FF6 / Secret of Mana schemer, instrumental, loopable",
+    "prompt": "Theme of Prince Snary, a knee-high stitched dragon-goblin sidekick who brags like a prince and plots like a villain. Minor-key mid-tempo strut. Pompous SNES brass fanfare flourishes get undercut by chromatic tiptoeing pizzicato, harpsichord or celesta, and a sneaking bass line. Scheming, conniving, still pompous and comic, never horror, never ambient, bouncy and engaging. About two to three minutes, full intensity at the end, no outro. Instrumental only, no vocals, loops cleanly."
+  },
     "victory": {
       "title_template": "Victory Fanfare",
       "style": "JRPG victory fanfare, triumphant brass, Final Fantasy, celebratory, short",
@@ -296,8 +301,8 @@
     },
     "battle_mushroom": {
       "title_template": "Spore Cloud",
-      "style": "JRPG battle, creepy, E minor, slow drone, psychedelic, detuned, eerie, 90 BPM",
-      "prompt": "Creepy slow battle theme for fighting mushroom monsters, psychedelic detuned synths, spore-cloud atmosphere, hypnotic and unsettling, like the music itself is poisoned, droning bass underneath warbling melodic fragments"
+      "style": "SNES-era JRPG regular battle theme, 16-bit SPC700 soundfont, 138 BPM, F# minor mixolydian funk, bouncy squelchy synth-bass groove, marimba and vibraphone stabs, wobbly detuned square-wave lead, phaser synth pads, tight punchy drums with shaker, psychedelic bubbling arpeggios, playful trippy, instrumental, loopable",
+      "prompt": "A regular mushroom monster fight, a fast bouncy psychedelic funk romp. A squelchy synth-bass groove and tight punchy drums drive from the first beat, marimba and vibraphone stabs bounce on the offbeats, a wobbly detuned square-wave lead plays a catchy hook that warbles like a spore cloud, phaser-swirled pads and bubbling arpeggios. Light, quick and cartoonishly trippy, not a boss, not dark, not creepy, not slow, no long intro. Short compact loop of about 90 to 120 seconds with a quick bubbling breakdown, arriving back at full energy at the very end with no outro. Strictly instrumental."
     },
     "battle_imp": {
       "title_template": "Infernal Mischief",
@@ -320,9 +325,9 @@
       "prompt": "Tense hunting battle theme for fighting wolves, prowling bass line stalking underneath, feral aggressive strings, the feeling of being circled by a wolf pack, building tension and bursts of ferocious attack, primal and dangerous"
     },
     "battle_ghost": {
-      "title_template": "Phantom Waltz",
-      "style": "JRPG battle, ethereal, G minor, floating reverb, music box, ghostly choir, haunting, 100 BPM",
-      "prompt": "Ethereal haunting battle theme for fighting ghosts, floating reversed reverb tails, ghostly choir whispers, music box melody that drifts in and out, unsettling beauty, like dancing with something that shouldn't exist, slow and otherworldly"
+      "title_template": "Haunted Pulse",
+      "style": "16-bit SNES JRPG battle, haunted ghost fight, A minor, 152 BPM, driving drums, pulsing bass, staccato strings, harpsichord and organ hook, theremin, ghostly choir pads, urgent, energetic, game OST, instrumental",
+      "prompt": "Haunted but PROPULSIVE. A ghost fight that grabs you by the collar: urgent driving drums and a relentless pulsing bass from the first beat, staccato strings stabbing in minor, a catchy memorable hook played by harpsichord and church organ, eerie theremin wails and a ghostly choir swelling over the top. Spooky but never slow, never ambient, never a lullaby: no long quiet intros, energy from bar one. A brief breakdown mid-song with creeping harpsichord and whispering choir before the drums slam back in even harder. Built to LOOP: it must arrive back at full intensity at the very end and stop there, as if the next bar were about to begin. Strictly instrumental, no vocals or lyrics."
     },
     "battle_snake": {
       "title_template": "Serpent Strike",

@@ -26,6 +26,7 @@ var _caves: Dictionary = {}
 
 func before_each() -> void:
 	_caves.clear()
+	_crust_cache.clear()
 	for id in DUNGEONS:
 		var cave = load(DUNGEON_DIR + DUNGEONS[id]).new()
 		autofree(cave)
@@ -153,8 +154,40 @@ func _puzzle_bit_index(cave) -> Dictionary:
 	for tp in DungeonMechanics.timed_puzzles(cave.floor_layouts):
 		out[str(tp["id"])] = i
 		i += 1
-	assert_lt(i, 20, "sanity: puzzle bitmask assumes a small block/timed-plate count")
+	# DungeonFire cold braziers ("br%d") share this mask: lit once, lit for good.
+	for br in DungeonFire.scan_braziers(cave.floor_layouts):
+		if not bool(br["eternal"]):
+			out[str(br["id"])] = i
+			i += 1
+	assert_lt(i, 20, "sanity: puzzle bitmask assumes a small block/timed-plate/brazier count")
 	return out
+
+
+## "f:x:y" -> [cold brazier ids whose light crusts that lava cell], scanned once per cave.
+var _crust_cache: Dictionary = {}
+
+func _crust_index(cave) -> Dictionary:
+	var key: int = cave.get_instance_id()
+	if _crust_cache.has(key):
+		return _crust_cache[key]
+	var out := {}
+	for br in DungeonFire.scan_braziers(cave.floor_layouts):
+		if bool(br["eternal"]):
+			continue
+		for q in DungeonFire.crust_of(cave.floor_layouts, cave.brazier_effects, br):
+			var k := "%d:%d:%d" % [int(br["floor"]), q.x, q.y]
+			if not out.has(k):
+				out[k] = []
+			out[k].append(str(br["id"]))
+	_crust_cache[key] = out
+	return out
+
+
+func _crusted(cave, f: int, n: Vector2i, puzzle_active: Dictionary) -> bool:
+	for id in (_crust_index(cave).get("%d:%d:%d" % [f, n.x, n.y], []) as Array):
+		if bool(puzzle_active.get(id, false)):
+			return true
+	return false
 
 
 ## One bit per mirror lever ("mr%d") -- NOT monotonic, toggled by XOR (see the lever-visit
@@ -197,6 +230,10 @@ func _walkable_round2(cave, block_puzzles: Array, timed_puzzles: Array, mirror_l
 	if bool(mirror_state[0]):
 		return bool(mirror_state[1])
 	var ch := _char_here(cave, f, n)
+	if ch == DungeonFire.ETERNAL_CHAR or ch == DungeonFire.COLD_CHAR:
+		return false
+	if ch == "l" and _crusted(cave, f, n, puzzle_active):
+		return true
 	if ch == DungeonMechanics.BLOCK_CHAR:
 		for bp in block_puzzles:
 			if int(bp["floor"]) == f and (bp["block_cell"] as Vector2i) == n:
@@ -224,7 +261,22 @@ func _walkable_round2(cave, block_puzzles: Array, timed_puzzles: Array, mirror_l
 ## the floor below's 'U' (floor 1's landing is the authored entrance).
 ## `disabled_puzzles` removes block/timed bits (mutation control); `disabled_mirrors` freezes
 ## a mirror lever at its default state (its toggle transition is never offered).
+var _full_solves := {}
+
+
+## The unrestricted solve is pure and asked for by five arms per cave; keyed by the layout it read, so an edited cave is solved afresh.
 func _solve(cave, allow_portals: bool, disabled_switches: Array = [], disabled_pickups: Array = [], disabled_puzzles: Array = [], disabled_mirrors: Array = []) -> Dictionary:
+	var unrestricted := allow_portals and disabled_switches.is_empty() and disabled_pickups.is_empty() and disabled_puzzles.is_empty() and disabled_mirrors.is_empty()
+	var key := "%s|%d|%d|%d" % [cave.get_script().resource_path, int(cave.total_floors), str(cave.floor_layouts).hash(), str(cave.switch_effects).hash()]
+	if unrestricted and _full_solves.has(key):
+		return _full_solves[key]
+	var result := _solve_uncached(cave, allow_portals, disabled_switches, disabled_pickups, disabled_puzzles, disabled_mirrors)
+	if unrestricted:
+		_full_solves[key] = result
+	return result
+
+
+func _solve_uncached(cave, allow_portals: bool, disabled_switches: Array, disabled_pickups: Array, disabled_puzzles: Array, disabled_mirrors: Array) -> Dictionary:
 	var bit_index := _switch_bit_index(cave)
 	for sw_id in disabled_switches:
 		bit_index.erase(sw_id)
@@ -243,6 +295,7 @@ func _solve(cave, allow_portals: bool, disabled_switches: Array = [], disabled_p
 	var timed_puzzles_list := DungeonMechanics.timed_puzzles(cave.floor_layouts)
 	var mirror_levers_list := DungeonMechanics.scan_mirror_levers(cave.floor_layouts)
 	var switches_list := DungeonPuzzleLayer.scan_switches(cave.floor_layouts)
+	var braziers_list := DungeonFire.scan_braziers(cave.floor_layouts)
 	var start_cell := _entrance_cell(cave)
 	var seen := {"1:%d:%d:0:0:0:0" % [start_cell.x, start_cell.y]: true}
 	var queue: Array = [[1, start_cell.x, start_cell.y, 0, 0, 0, 0]]
@@ -270,7 +323,7 @@ func _solve(cave, allow_portals: bool, disabled_switches: Array = [], disabled_p
 		var mirror_active := _active_dict(mirror_mask, mirror_bits)
 		var ch_here := _char_here(cave, f, cell)
 
-		if ch_here == DungeonMechanics.SLIDE_ICE_CHAR or ch_here == "l":
+		if ch_here == DungeonMechanics.SLIDE_ICE_CHAR or (ch_here == "l" and not _crusted(cave, f, cell, puzzle_active)):
 			# Can't take a partial step on ice -- every direction is a full slide to its landing.
 			for d in DIRS:
 				var landing := DungeonMechanics.ice_slide_landing(cave.floor_layouts, f, cell, d)
@@ -340,6 +393,19 @@ func _solve(cave, allow_portals: bool, disabled_switches: Array = [], disabled_p
 				continue
 			if cell == (tp["plate_cell"] as Vector2i):
 				_offer(queue, seen, [f, cell.x, cell.y, mask, mech_mask, puzzle_mask | (1 << int(puzzle_bits[tid])), mirror_mask])
+
+		# A cold brazier lights from beside it once some brazier on its floor burns (the flame's reach is its own test below).
+		for br in braziers_list:
+			if int(br["floor"]) != f or bool(br["eternal"]):
+				continue
+			var brid: String = str(br["id"])
+			var bcell2: Vector2i = br["cell"]
+			if not puzzle_bits.has(brid) or (puzzle_mask & (1 << int(puzzle_bits[brid]))) or absi(cell.x - bcell2.x) + absi(cell.y - bcell2.y) != 1:
+				continue
+			for src in braziers_list:
+				if int(src["floor"]) == f and DungeonFire.is_lit(src, puzzle_active):
+					_offer(queue, seen, [f, cell.x, cell.y, mask, mech_mask, puzzle_mask | (1 << int(puzzle_bits[brid])), mirror_mask])
+					break
 
 		for mr in mirror_levers_list:
 			if int(mr["floor"]) != f or (mr["cell"] as Vector2i) != cell:
@@ -435,19 +501,94 @@ func test_every_marker_sits_on_a_real_floor_tile() -> void:
 	assert_gt(checked, 20, "CONTROL: too few markers scanned -- the sweep itself is probably broken")
 
 
-func test_every_marker_is_in_bounds_and_shape_is_20x16() -> void:
+## A floor may be its own size since 2026-11-30 (DragonCave.floor_size); what it may not be is ragged or smaller than a screen.
+func test_every_floor_is_a_rectangle_at_least_one_screen_big() -> void:
 	var offenders: Array = []
+	var floors := 0
 	for id in DUNGEONS:
 		var cave = _caves[id]
 		for f in (cave.floor_layouts as Dictionary):
+			floors += 1
 			var rows: Array = cave.floor_layouts[f]
-			if rows.size() != cave.MAP_HEIGHT:
-				offenders.append("%s floor %s has %d rows, expected %d" % [id, str(f), rows.size(), cave.MAP_HEIGHT])
+			var sz: Vector2i = cave.floor_size(int(f))
+			if sz.x < cave.MAP_WIDTH or sz.y < cave.MAP_HEIGHT:
+				offenders.append("%s floor %s is %dx%d, under %dx%d" % [id, str(f), sz.x, sz.y, cave.MAP_WIDTH, cave.MAP_HEIGHT])
 			for y in range(rows.size()):
-				var row: String = rows[y]
-				if row.length() != cave.MAP_WIDTH:
-					offenders.append("%s floor %s row %d has %d chars, expected %d" % [id, str(f), y, row.length(), cave.MAP_WIDTH])
-	assert_eq(offenders, [], "every floor must be a real 20x16 grid: %s" % str(offenders))
+				if (rows[y] as String).length() != sz.x:
+					offenders.append("%s floor %s row %d has %d chars, its floor is %d wide" % [id, str(f), y, (rows[y] as String).length(), sz.x])
+	assert_gt(floors, 20, "CONTROL: the walk saw real floors (%d)" % floors)
+	assert_eq(offenders, [], "every floor must be a full rectangle: %s" % str(offenders))
+
+
+## Mutation control for the Fire rebuild: each new mechanic gates the boss. Take it away and Pyrroth is out of reach.
+func test_fires_braziers_and_its_cross_floor_lever_each_gate_the_boss() -> void:
+	var cave = _caves["fire_dragon_cave"]
+	var cold: Array = []
+	for br in DungeonFire.scan_braziers(cave.floor_layouts):
+		if not bool(br["eternal"]):
+			cold.append(str(br["id"]))
+	assert_gt(cold.size(), 2, "CONTROL: Fire authors cold braziers (%d)" % cold.size())
+	assert_true(bool(_solve(cave, true)["reached_boss"]), "CONTROL: with everything, the boss is reachable")
+	assert_false(bool(_solve(cave, true, [], [], cold)["reached_boss"]), "with no brazier lightable the lava holds and the boss is out of reach")
+	var remote: Array = []
+	for sw_id in (cave.switch_effects as Dictionary):
+		if (cave.switch_effects[sw_id] as Dictionary).has("floor"):
+			remote.append(sw_id)
+	assert_eq(remote.size(), 1, "CONTROL: Fire has one lever that opens another floor")
+	assert_false(bool(_solve(cave, true, remote)["reached_boss"]), "without that lever the Big Key stays sealed and the great door shut")
+
+
+## A carried flame lasts DungeonFire.FLAME_SECONDS: every cold brazier must stand within a fair walk of another on its floor.
+func test_a_cold_brazier_is_within_a_flames_walk_of_a_source() -> void:
+	var checked := 0
+	for id in DUNGEONS:
+		var cave = _caves[id]
+		var all := DungeonFire.scan_braziers(cave.floor_layouts)
+		for br in all:
+			if bool(br["eternal"]):
+				continue
+			checked += 1
+			var best := -1
+			for src in all:
+				if int(src["floor"]) != int(br["floor"]) or str(src["id"]) == str(br["id"]):
+					continue
+				var d := _flame_walk(cave, int(br["floor"]), src["cell"], br["cell"])
+				if d >= 0 and (best < 0 or d < best):
+					best = d
+			assert_true(best >= 0 and best <= DungeonFire.FLAME_BUDGET_TILES,
+				"%s: cold brazier %s is %d tiles from the nearest flame, over the %d a %.0fs flame fairly covers" % [id, str(br["id"]), best, DungeonFire.FLAME_BUDGET_TILES, DungeonFire.FLAME_SECONDS])
+	assert_gt(checked, 0, "CONTROL: some dungeon authors a cold brazier")
+
+
+## Steps from a cell beside `from_b` to a cell beside `to_b`; lava counts as open only where some brazier's crust bridges it.
+func _flame_walk(cave, f: int, from_b: Vector2i, to_b: Vector2i) -> int:
+	var crust := _crust_index(cave)
+	var dist := {}
+	var queue: Array = []
+	for d in DIRS:
+		var s: Vector2i = from_b + d
+		if _flame_open(cave, f, s, crust):
+			dist[s] = 0
+			queue.append(s)
+	var head := 0
+	while head < queue.size():
+		var cur: Vector2i = queue[head]
+		head += 1
+		if absi(cur.x - to_b.x) + absi(cur.y - to_b.y) == 1:
+			return int(dist[cur])
+		for d in DIRS:
+			var n: Vector2i = cur + d
+			if not dist.has(n) and _flame_open(cave, f, n, crust):
+				dist[n] = int(dist[cur]) + 1
+				queue.append(n)
+	return -1
+
+
+func _flame_open(cave, f: int, c: Vector2i, crust: Dictionary) -> bool:
+	var ch := _char_here(cave, f, c)
+	if ch == "l":
+		return crust.has("%d:%d:%d" % [f, c.x, c.y])
+	return ch != "" and not (ch in ["M", "F", "N", "G", "Z", "V", "O", "W"])
 
 
 func test_every_dungeon_declares_a_portal_pair_a_flip_switch_and_a_trap() -> void:
@@ -569,7 +710,7 @@ func test_every_forced_item_chest_id_resolves() -> void:
 ## that mechanic and proves the floor's own exit stairs (U) drops OUT of the visited set, while
 ## the full solve keeps it IN.
 const REQUIRED_GATE_KIND := {
-	"fire_dragon_cave": {2: "lock", 3: "timed", 4: "lever"},
+	"fire_dragon_cave": {2: "lock", 3: "brazier", 4: "timed", 5: "brazier"},  # rebuilt 2026-11-30: six floors
 	"ice_dragon_cave": {2: "lever", 3: "ice", 4: "lock"},
 	"lightning_dragon_cave": {2: "block", 3: "lock", 4: "lever"},
 	"shadow_dragon_cave": {2: "mirror", 3: "lock", 4: "lever"},
@@ -634,6 +775,13 @@ func test_every_w1_dragon_cave_floor_from_2_to_the_boss_floor_requires_its_puzzl
 							tp_ids.append(str(tp["id"]))
 					assert_gt(tp_ids.size(), 0, "%s floor %s: expected a timed plate/gate but found none on this floor" % [cave_id, str(floor_num)])
 					blocked = _solve(cave, true, [], [], tp_ids)
+				"brazier":
+					var br_ids: Array = []
+					for br in DungeonFire.scan_braziers(cave.floor_layouts):
+						if int(br["floor"]) == int(floor_num) and not bool(br["eternal"]):
+							br_ids.append(str(br["id"]))
+					assert_gt(br_ids.size(), 0, "%s floor %s: expected a cold brazier but found none on this floor" % [cave_id, str(floor_num)])
+					blocked = _solve(cave, true, [], [], br_ids)
 				"mirror":
 					var mr_ids: Array = []
 					for mr in DungeonMechanics.scan_mirror_levers(cave.floor_layouts):
@@ -863,7 +1011,7 @@ func test_every_w1_dragon_cave_required_floor_is_a_real_maze() -> void:
 			assert_gt(dist, -1, "%s floor %d: D cannot reach U at all even with puzzles solved" % [cave_id, f])
 			assert_gte(float(dist), 1.5 * float(man),
 				"%s floor %d: shortest solved path is %d tiles, Manhattan is %d -- ratio %.2f is below the 1.5x maze-complexity floor" % [cave_id, f, dist, man, float(dist) / float(man) if man > 0 else 0.0])
-	assert_eq(checked, 12, "CONTROL: expected exactly 12 required floors (4 caves x floors 2-4), checked %d" % checked)
+	assert_eq(checked, 13, "CONTROL: expected exactly 13 required floors (Fire 2-5, the other three caves 2-4), checked %d" % checked)
 
 
 ## Standing on a floor cell is not being reachable: a chest, crystal, sign or quest point placed on the nearest open
