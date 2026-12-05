@@ -18,30 +18,39 @@ class_name ReadableProp
 ## the right of the inn" bug was a Control under a Node2D reading screen-center
 ## pixels as WORLD coords, so the camera left it behind (InnInterior:1487).
 
-const PANEL_W: float = 420.0
+const PANEL_W: float = 560.0
 ## ⛔ 240 UNTIL 2026-10-14, AND THE 17 px IT LACKED REWROTE HIS TEXT. Headings did not autowrap
 ## against a fixed 22 px band, so a 460 px authored heading drew 68 px past the panel onto the map
 ## behind it. The W2 Taped Notice was TRIMMED instead (`W2Landmarks.taped_notice`) because a second
-## heading line needs ~17 px and the panel had 14 px of slack. The panel carries the text now: +17
-## here, the body band stays 166 px because `body_box` derives from BODY_TOP rather than a literal.
-const PANEL_H: float = 257.0
-const HEADING_FONT: int = 13
-const HEADING_TOP: float = 10.0
+## heading line needs ~17 px and the panel had 14 px of slack. The panel carries the text now.
+## 2026-12-05: BODY_FONT was 12 against CutsceneDialogue's body 16, so landmark/examine pages
+## (shared ReadableProp path, including The Crossroads Fire) were a third smaller than normal
+## NPC dialogue and unreadable at the default size. Geometry scales with the new body face
+## (was 420x257 / heading 13 / band 39 / body band 166 at font 12) so existing pages still fit
+## without rewriting any prose. `body_box` still derives from BODY_TOP and FOOTER_RESERVE.
+const PANEL_H: float = 372.0
+const HEADING_FONT: int = 18
+const HEADING_TOP: float = 13.0
 ## Two lines at HEADING_FONT. One was 22, and one line is what forced the rewrite.
-const HEADING_H: float = 39.0
+const HEADING_H: float = 56.0
 const BODY_TOP: float = HEADING_TOP + HEADING_H + 6.0
 ## ⛔ THE BODY BOX AND ITS FONT, NAMED ONCE. `test_every_readable_page_fits_its_panel` has to
 ## render every authored examine at exactly this geometry to know whether its tail is reachable, and
-## a guard that copied `PANEL_W - 28` and `12` would keep measuring the old box after a resize and
-## pass prose that no longer fits. Both are read, not duplicated.
-const BODY_FONT: int = 12
-const FOOTER_FONT: int = 10
+## a guard that copied `PANEL_W - 28` and a literal font size would keep measuring the old box
+## after a resize and pass prose that no longer fits. Both are read, not duplicated.
+## Body matches CutsceneDialogue's authored 16 px dialogue face; heading matches its speaker 18;
+## footer matches its hint 14.
+const BODY_FONT: int = 16
+const FOOTER_FONT: int = 14
+const FOOTER_RESERVE: float = 48.0
+const FOOTER_TOP_INSET: float = 40.0
+const FOOTER_H: float = 28.0
 
 
 ## The panel scales by the BODY font's own rounded ratio, so a page that fits at 100% still fits: exactly 1.0 at 100%.
 static func panel_scale() -> float:
 	# Grow with the face's drawn line, never shrink below 100%: the pixel face can jump a snap
-	# that TextScale.scaled(12)/12 understates, and it does not shrink in proportion at 0.8x.
+	# that TextScale.scaled(BODY_FONT)/BODY_FONT understates, and it does not shrink in proportion at 0.8x.
 	var font: Font = UiFont.body()
 	var px: int = TextScale.scaled(BODY_FONT)
 	if font == null:
@@ -55,7 +64,7 @@ static func heading_box() -> Vector2:
 
 
 static func body_box() -> Vector2:
-	return Vector2(PANEL_W - 28.0, PANEL_H - BODY_TOP - 36.0) * panel_scale()
+	return Vector2(PANEL_W - 28.0, PANEL_H - BODY_TOP - FOOTER_RESERVE) * panel_scale()
 const LOCK_NAME: String = "readable_prop"
 ## ⛔ NOT Signpost's recipe — this copied its two CONSTANTS and not its LAYOUT, and the comment here
 ## used to claim "verbatim", which is what hid the gap. Signpost's `_layout_flat` sets a width and
@@ -261,7 +270,7 @@ func _open_panel() -> void:
 	_body_label.position = Vector2(14, BODY_TOP) * k
 	_body_label.size = body_box()
 	_body_label.add_theme_font_size_override("font_size", TextScale.scaled(BODY_FONT))
-	## Prose reads in the BODY tier (main 25808): continuous, so body_box()'s scaled(12)/12 is what draws; the heading stays DISPLAY.
+	## Prose reads in the BODY tier (main 25808): continuous, so body_box()'s scaled(BODY_FONT)/BODY_FONT is what draws; the heading stays DISPLAY.
 	UiFont.as_body(_body_label)
 	_body_label.add_theme_color_override("font_color", Color(0.88, 0.86, 0.80))
 	_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -269,8 +278,8 @@ func _open_panel() -> void:
 	panel.add_child(_body_label)
 
 	_footer_label = Label.new()
-	_footer_label.position = Vector2(14, PANEL_H - 30) * k
-	_footer_label.size = Vector2(PANEL_W - 28, 20) * k
+	_footer_label.position = Vector2(14, PANEL_H - FOOTER_TOP_INSET) * k
+	_footer_label.size = Vector2(PANEL_W - 28, FOOTER_H) * k
 	_footer_label.add_theme_font_size_override("font_size", TextScale.scaled(FOOTER_FONT))
 	_footer_label.add_theme_color_override("font_color", Color(0.62, 0.58, 0.48))
 	_footer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
