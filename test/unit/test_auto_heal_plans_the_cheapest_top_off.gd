@@ -60,6 +60,15 @@ func test_an_mp_tie_breaks_on_less_overheal() -> void:
 	assert_eq(_spells_used(p), ["cure", "cure"])
 
 
+func test_mp_exactly_at_the_minimum_still_gets_the_exact_plan() -> void:
+	## The exact search is skipped only when a lower bound already exceeds MP. At exactly 12 MP the tie
+	## must still break to Cure x2; the greedy fallback would answer Cura.
+	var p := AutoHeal.plan([_m(850)], [{"member": 0, "mp": 12, "spells": [_cure(1), _cura(1)]}])
+	assert_true(p["full"])
+	assert_eq(_spells_used(p), ["cure", "cure"])
+	assert_eq(int(p["mp_after"][0]), 0)
+
+
 func test_a_group_heal_is_cast_when_it_beats_the_single_casts() -> void:
 	## Four members 90 down each: 4 x Cure-x2 = 48, or Cure x4 can't cover 90... one Curaga (20, +100 each) covers all.
 	var p := AutoHeal.plan([_m(910), _m(910), _m(910), _m(910)], [{"member": 0, "mp": 99, "spells": [_cure(4), _curaga(4)]}])
@@ -141,6 +150,31 @@ func test_per_target_amounts_are_respected() -> void:
 	var cure := {"id": "cure", "cost": 6, "mode": "one", "amounts": [80, 40]}
 	var p := AutoHeal.plan([_m(1000), _m(930)], [{"member": 0, "mp": 50, "spells": [cure]}])
 	assert_eq(_spells_used(p), ["cure", "cure"])
+
+
+func test_an_unreachable_member_does_not_make_the_reachable_heal_cost_more() -> void:
+	## Review of #525: the healer's self-only spells can't reach member 1, which made the exact plan
+	## "impossible" and dropped to the greedy, which took the 12 MP cover spell where 5+5 does it.
+	var small := {"id": "small", "cost": 5, "mode": "self", "amounts": [60, 60]}
+	var big := {"id": "big", "cost": 12, "mode": "self", "amounts": [120, 120]}
+	var p := AutoHeal.plan([_m(890), _m(500)], [{"member": 0, "mp": 50, "spells": [small, big]}])
+	assert_eq(int(p["mp_spent"]), 10, "the healer's own 110 gap costs 5+5, not 12")
+	assert_eq(_spells_used(p), ["small", "small"])
+	assert_eq(int(p["hp_after"][1]), 500, "the member no spell reaches is untouched")
+	assert_false(p["full"])
+
+
+func test_a_second_healer_reaches_who_the_first_could_not() -> void:
+	## The richer healer heals only themself; the other healer's Cure finishes the party.
+	var self_heal := {"id": "crystal_heal", "cost": 8, "mode": "self", "amounts": [600, 600]}
+	var healers := [
+		{"member": 0, "mp": 90, "spells": [self_heal]},
+		{"member": 1, "mp": 30, "spells": [_cure(2)]},
+	]
+	var p := AutoHeal.plan([_m(500), _m(950)], healers)
+	assert_true(p["full"])
+	assert_eq(int(p["mp_spent"]), 14)
+	assert_eq(_spells_used(p), ["crystal_heal", "cure"])
 
 
 # ------------------------------------------------------------ the real party
@@ -226,3 +260,17 @@ func test_the_overworld_hotkey_is_an_input_action() -> void:
 		if ev is InputEventKey:
 			keys.append((ev as InputEventKey).keycode)
 	assert_has(keys, KEY_H)
+
+
+func test_a_spell_that_cannot_reach_is_not_reported_as_out_of_mp() -> void:
+	## Review of #525: a healer whose only heal is self-only, at full HP, with someone else hurt,
+	## used to be told "Not enough MP" with 60 MP on hand.
+	var cleric := _pc("Cleric", "cleric", 1000, 60)
+	cleric.learned_abilities.append("crystal_heal")
+	assert_eq(FieldCast.target_mode(JobSystem.get_ability("crystal_heal")), "self", "PRECONDITION: crystal_heal is self-only")
+	var fighter := _pc("Fighter", "fighter", 500, 0)
+	var r := AutoHeal.run([cleric, fighter])
+	assert_false(r["ok"])
+	assert_string_contains(str(r["text"]), "reaches")
+	assert_eq(cleric.current_mp, 60)
+	assert_eq(fighter.current_hp, 500)

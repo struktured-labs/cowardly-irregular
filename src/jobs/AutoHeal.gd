@@ -51,7 +51,10 @@ static func plan(members: Array, healers: Array) -> Dictionary:
 		var spells := _usable_spells(healer, n)
 		if spells.is_empty():
 			continue
-		var full := _min_cost_full(spells, hm, deficit)
+		## The exact search is skipped when even a perfect-ratio plan is more than this healer's MP.
+		var full := {"cost": INF, "casts": []}
+		if _cost_floor(spells, hm, deficit) <= int(mp_after[hi]):
+			full = _min_cost_full(spells, hm, deficit)
 		var step_casts: Array
 		if int(full["cost"]) <= int(mp_after[hi]):
 			step_casts = full["casts"]
@@ -68,6 +71,30 @@ static func plan(members: Array, healers: Array) -> Dictionary:
 			spent += int(sp["cost"])
 			casts.append({"healer": hi, "spell": str(sp["id"]), "targets": c["targets"], "cost": int(sp["cost"])})
 	return {"casts": casts, "mp_spent": spent, "full": _sum(deficit) == 0, "hp_after": hp, "mp_after": mp_after}
+
+
+## A lower bound on _min_cost_full's cost: every HP this healer can reach, at the best MP-per-HP any spell offers.
+static func _cost_floor(spells: Array, healer_member: int, deficit: Array) -> int:
+	var reachable := 0
+	for i in range(deficit.size()):
+		for sp in spells:
+			if int(deficit[i]) > 0 and _reach(sp, healer_member, i):
+				reachable += int(deficit[i])
+				break
+	var best_ratio := INF * 1.0
+	for sp in spells:
+		## Most HP one cast can usefully add: a group heal's sum over the injured, a single's best target.
+		var group: bool = str(sp.get("mode", "one")) == "all"
+		var total := 0
+		for i in range(deficit.size()):
+			if int(deficit[i]) > 0 and _reach(sp, healer_member, i):
+				var a := int(sp["amounts"][i])
+				total = total + a if group else max(total, a)
+		if total > 0:
+			best_ratio = min(best_ratio, float(sp["cost"]) / float(total))
+	if reachable == 0 or best_ratio >= INF:
+		return 0
+	return int(floor(float(reachable) * best_ratio))
 
 
 static func _sum(a: Array) -> int:
@@ -182,13 +209,13 @@ static func _score(groups: Array, counts: Array, deficit: Array, tables: Array, 
 		if d <= 0:
 			continue
 		var left: int = max(0, d - int(given[i]))
-		var row: Dictionary = tables[i][left]
-		if int(row["cost"]) >= INF:
+		var tb: Dictionary = tables[i]
+		if int(tb["cost"][left]) >= INF:
 			return
-		cost += int(row["cost"])
-		count += int(row["count"])
-		waste += int(given[i]) + int(row["amount"]) - d
-		for sp in _unwind(tables[i], left):
+		cost += int(tb["cost"][left])
+		count += int(tb["count"][left])
+		waste += int(given[i]) + int(tb["amount"][left]) - d
+		for sp in _unwind(tb, left):
 			casts.append({"spell": sp, "targets": [i]})
 	if cost < int(best["cost"]) or (cost == int(best["cost"]) and (waste < int(best["waste"]) or (waste == int(best["waste"]) and count < int(best["count"])))):
 		best["cost"] = cost
@@ -197,32 +224,67 @@ static func _score(groups: Array, counts: Array, deficit: Array, tables: Array, 
 		best["casts"] = casts
 
 
-## table[h] = cheapest way to add AT LEAST h HP to member i: {"cost", "amount" (HP the casts add), "count", "pick", "prev"}.
-static func _cover_table(spells: Array, i: int, d: int) -> Array:
-	var table: Array = [{"cost": 0, "amount": 0, "count": 0, "pick": null, "prev": 0}]
+## Cheapest way to add AT LEAST h HP to member i, for every h in 0..d. Packed columns indexed by h:
+## "cost", "amount" (HP the casts add), "count", "pick" (spell index, -1 = none), "prev" (h before that cast).
+## Packed rather than a Dictionary per h: a late-game deficit is thousands of rows per member.
+static func _cover_table(spells: Array, i: int, d: int) -> Dictionary:
+	var cost := PackedInt64Array()
+	var amount := PackedInt64Array()
+	var count := PackedInt64Array()
+	var pick := PackedInt32Array()
+	var prev := PackedInt32Array()
+	for col in [cost, amount, count]:
+		col.resize(d + 1)
+	pick.resize(d + 1)
+	prev.resize(d + 1)
+	cost[0] = 0
+	amount[0] = 0
+	count[0] = 0
+	pick[0] = -1
+	prev[0] = 0
+	var amts := PackedInt64Array()
+	var costs := PackedInt64Array()
+	for sp in spells:
+		amts.append(int(sp["amounts"][i]))
+		costs.append(int(sp["cost"]))
+	var ns := spells.size()
 	for h in range(1, d + 1):
-		var best := {"cost": INF, "amount": INF, "count": INF, "pick": null, "prev": 0}
-		for sp in spells:
-			var a := int(sp["amounts"][i])
-			var prev: int = max(0, h - a)
-			var base: Dictionary = table[prev]
-			if int(base["cost"]) >= INF:
+		var bc: int = INF
+		var ba: int = INF
+		var bn: int = INF
+		var bp := -1
+		var bprev := 0
+		for s in range(ns):
+			var pv: int = h - amts[s]
+			if pv < 0:
+				pv = 0
+			var base: int = cost[pv]
+			if base >= INF:
 				continue
-			var c := int(base["cost"]) + int(sp["cost"])
-			var amt := int(base["amount"]) + a
-			var cnt := int(base["count"]) + 1
-			if c < int(best["cost"]) or (c == int(best["cost"]) and (amt < int(best["amount"]) or (amt == int(best["amount"]) and cnt < int(best["count"])))):
-				best = {"cost": c, "amount": amt, "count": cnt, "pick": sp, "prev": prev}
-		table.append(best)
-	return table
+			var c: int = base + costs[s]
+			var amt: int = amount[pv] + amts[s]
+			var cnt: int = count[pv] + 1
+			if c < bc or (c == bc and (amt < ba or (amt == ba and cnt < bn))):
+				bc = c
+				ba = amt
+				bn = cnt
+				bp = s
+				bprev = pv
+		cost[h] = bc
+		amount[h] = ba
+		count[h] = bn
+		pick[h] = bp
+		prev[h] = bprev
+	return {"cost": cost, "amount": amount, "count": count, "pick": pick, "prev": prev, "spells": spells}
 
 
-static func _unwind(table: Array, h: int) -> Array:
+static func _unwind(table: Dictionary, h: int) -> Array:
 	var out: Array = []
 	var cur := h
-	while cur > 0 and table[cur]["pick"] != null:
-		out.append(table[cur]["pick"])
-		cur = int(table[cur]["prev"])
+	var spells: Array = table["spells"]
+	while cur > 0 and int(table["pick"][cur]) >= 0:
+		out.append(spells[int(table["pick"][cur])])
+		cur = int(table["prev"][cur])
 	return out
 
 
