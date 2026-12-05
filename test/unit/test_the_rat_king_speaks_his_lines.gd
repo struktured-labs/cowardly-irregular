@@ -38,6 +38,23 @@ func _cutscene_lines(node: Variant, out: Array) -> void:
 
 
 ## Every Rat King line a panel can show, as the panel shows it.
+## The pools a fight speaks aloud (test_a_voiced_boss_has_no_silent_line.BATTLE_POOLS) beyond the ones above; their recordings
+## landed in #424, so the "recording belongs to a line that still exists" guard has to read them too.
+const EXTRA_BATTLE_POOLS := ["automation_lines", "phase_transition_lines", "steal_success_lines", "counter_first_line", "phase_barks", "p3_mirror_barks"]
+
+
+func _pool_strings(node: Variant, out: Array) -> void:
+	if node is String:
+		out.append(node)
+	elif node is Array:
+		for v in node:
+			_pool_strings(v, out)
+	elif node is Dictionary:
+		for k in node:
+			if not str(k).begins_with("_") and str(k) not in ["id", "name", "bias", "description"]:
+				_pool_strings(node[k], out)
+
+
 func _authored_lines() -> Array:
 	var out: Array = []
 	var mon: Dictionary = _json("res://data/monsters.json")["cave_rat_king"]["dialogue"]
@@ -66,6 +83,13 @@ func _authored_lines() -> Array:
 	for it in bd.get("scripted_intents", []):
 		for l in it.get("taunt_lines", []):
 			out.append(DialoguePrompts.spoken_line(str(l)))
+	for pool in EXTRA_BATTLE_POOLS:
+		var extra: Array = []
+		_pool_strings(bd.get(pool), extra)
+		for l in extra:
+			var t := str(l).strip_edges()
+			if t != "" and not t.begins_with("*"):
+				out.append(DialoguePrompts.spoken_line(t))
 	return out
 
 

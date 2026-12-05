@@ -118,10 +118,11 @@
       "frame_height": 256,
       "fps": 8,
       "animations": [
-        "idle"
+        "idle",
+        "hit"
       ],
       "tier": "T1",
-      "_note": "AI-generated (gpt-image-1, artist fighter idle as style anchor). idle only — no walk/attack/cast yet, so BattleScene falls back per-animation. Flagged for artist review before any T2 promotion.",
+      "_note": "AI-generated (gpt-image-1, artist fighter idle as style anchor). idle only — no walk/attack/cast yet, so BattleScene falls back per-animation. Flagged for artist review before any T2 promotion. HIT added 2026-12-01 (tools/compose_hit_from_artist_frames.py, $0): idle 0 translated and squashed 8%, so a hit no longer plays nothing; still idle+hit only.",
       "secondary_accent": [
         "#612223",
         "#742623",
@@ -317,7 +318,7 @@
       ],
       "tier": "T2",
       "generator": "MIXED — contains ARTIST animations (attack, cast, idle) alongside v3 LoRA fills for the rest (16 PNGs total). Tier corrected 2026-07-29: was T1 with a bare LoRA generator string, which described the directory before the artist animations landed and was never updated. Provenance verified via git lineage (first decisive ancestor per file), not via this manifest — tier and generator agreed with each other while both were wrong. T1 here meant 'safe to regenerate', which would have destroyed the artist animations named above. T2, not T3: T3 is struktured's call.",
-      "source": "artist aseprite drop 2026-08-30 — Mage Main design.aseprite, 26 frames / 4 tags (IDLE 0-5, Weak 6-9, Atk 1 10-19, Dead 20-25). Ingested BY TAG (tools/ingest_tagged_aseprite_drop.py). The artist SPLIT the downed state this drop: 'Dead' is now a true collapse to the ground, and 'Weak' is the upright-but-hurt pose that previously occupied the dead slot. Both labels are the artist's and are kept. ⚠️ weak.png is LOADED but NOT YET PLAYED [STALE since 511567be1, 2026-09-03: BattleScene's rest-state provider plays weak below DANGER_HP_THRESHOLD; the rest of this sentence predates it] — HybridSpriteLoader has no weak trigger and BattleScene only ever calls play(\"idle\"); a low-HP hook is an open engine ask to cowir-main. cast and attack both take the whole Atk 1 range, matching the pre-existing sheets which were byte-identical. No .pre_artist backup written: the prior mage sheets were ALREADY artist art from this same source, so that filename would misfile artist pixels as pre-artist; git history holds them. | 2026-09-09: mage advance/defer/cast_fire/cast_ice/cast_lightning/cast_fira exist on disk and are engine-supported, but are DELIBERATELY LEFT UNREGISTERED — they render a crude blue-cone wizard, a different character from the artist mage in idle/attack/cast/dead/weak. Registering them would make the mage visibly change identity mid-battle. ARTIST ASK: on-model element casts. | 2026-09-23 drop (Mage Main design.aseprite, 42 frames / 5 tags): the artist added Celebration (16 frames, 10-25) -> victory, replacing the April LoRA victory (kept as victory.pre_artist.png). Celebration is the artist's label, victory the engine slot, as with bard and rogue. IDLE/Weak/Atk 1/Dead are byte-identical to the 2026-08-30 file and shifted +16 (Atk 1 26-35, Dead 36-41); re-ingested sheets unchanged. victory is now artist art (T2).",
+      "source": "artist aseprite drop 2026-08-30 — Mage Main design.aseprite, 26 frames / 4 tags (IDLE 0-5, Weak 6-9, Atk 1 10-19, Dead 20-25). Ingested BY TAG (tools/ingest_tagged_aseprite_drop.py). The artist SPLIT the downed state this drop: 'Dead' is now a true collapse to the ground, and 'Weak' is the upright-but-hurt pose that previously occupied the dead slot. Both labels are the artist's and are kept. ⚠️ weak.png is LOADED but NOT YET PLAYED [STALE since 511567be1, 2026-09-03: BattleScene's rest-state provider plays weak below DANGER_HP_THRESHOLD; the rest of this sentence predates it] — HybridSpriteLoader has no weak trigger and BattleScene only ever calls play(\"idle\"); a low-HP hook is an open engine ask to cowir-main. cast and attack both take the whole Atk 1 range, matching the pre-existing sheets which were byte-identical. No .pre_artist backup written: the prior mage sheets were ALREADY artist art from this same source, so that filename would misfile artist pixels as pre-artist; git history holds them. | 2026-09-09: mage advance/defer/cast_fire/cast_ice/cast_lightning/cast_fira exist on disk and are engine-supported, but are DELIBERATELY LEFT UNREGISTERED — they render a crude blue-cone wizard, a different character from the artist mage in idle/attack/cast/dead/weak. Registering them would make the mage visibly change identity mid-battle. ARTIST ASK: on-model element casts. | 2026-09-23 drop (Mage Main design.aseprite, 42 frames / 5 tags): the artist added Celebration (16 frames, 10-25) -> victory, replacing the April LoRA victory (kept as victory.pre_artist.png). Celebration is the artist's label, victory the engine slot, as with bard and rogue. IDLE/Weak/Atk 1/Dead are byte-identical to the 2026-08-30 file and shifted +16 (Atk 1 26-35, Dead 36-41); re-ingested sheets unchanged. victory is now artist art (T2). HIT recomposed 2026-12-01 (tools/compose_hit_from_artist_frames.py, $0): the T1 LoRA hit of the OLD design swapped the figure for a different character on every hit; now idle 0 + the artist's own weak strip, whole-pixel translation only, no new pixels.",
       "frame_durations_ms": {
         "victory": [
           100,
@@ -369,10 +370,11 @@
       "frame_height": 256,
       "fps": 8,
       "animations": [
-        "idle"
+        "idle",
+        "hit"
       ],
       "tier": "T1",
-      "_note": "AI-generated (gpt-image-1, artist fighter idle as style anchor). idle only — no walk/attack/cast yet, so BattleScene falls back per-animation. Flagged for artist review before any T2 promotion.",
+      "_note": "AI-generated (gpt-image-1, artist fighter idle as style anchor). idle only — no walk/attack/cast yet, so BattleScene falls back per-animation. Flagged for artist review before any T2 promotion. HIT added 2026-12-01 (tools/compose_hit_from_artist_frames.py, $0): idle 0 translated and squashed 8%, so a hit no longer plays nothing; still idle+hit only.",
       "secondary_accent": [
         "#5f6745",
         "#454f37",
@@ -494,10 +496,11 @@
       "frame_height": 256,
       "fps": 8,
       "animations": [
-        "idle"
+        "idle",
+        "hit"
       ],
       "tier": "T1",
-      "_note": "AI-generated (gpt-image-1, artist fighter idle as style anchor). idle only — no walk/attack/cast yet, so BattleScene falls back per-animation. Flagged for artist review before any T2 promotion.",
+      "_note": "AI-generated (gpt-image-1, artist fighter idle as style anchor). idle only — no walk/attack/cast yet, so BattleScene falls back per-animation. Flagged for artist review before any T2 promotion. HIT added 2026-12-01 (tools/compose_hit_from_artist_frames.py, $0): idle 0 translated and squashed 8%, so a hit no longer plays nothing; still idle+hit only.",
       "secondary_accent": [
         "#8fa46c",
         "#849866",
@@ -512,10 +515,11 @@
       "frame_height": 256,
       "fps": 8,
       "animations": [
-        "idle"
+        "idle",
+        "hit"
       ],
       "tier": "T1",
-      "_note": "AI-generated (gpt-image-1, artist fighter idle as style anchor). idle only — no walk/attack/cast yet, so BattleScene falls back per-animation. Flagged for artist review before any T2 promotion.",
+      "_note": "AI-generated (gpt-image-1, artist fighter idle as style anchor). idle only — no walk/attack/cast yet, so BattleScene falls back per-animation. Flagged for artist review before any T2 promotion. HIT added 2026-12-01 (tools/compose_hit_from_artist_frames.py, $0): idle 0 translated and squashed 8%, so a hit no longer plays nothing; still idle+hit only.",
       "secondary_accent": [
         "#536684",
         "#4e5f76"
@@ -568,10 +572,11 @@
       "frame_height": 256,
       "fps": 8,
       "animations": [
-        "idle"
+        "idle",
+        "hit"
       ],
       "tier": "T1",
-      "_note": "AI-generated (gpt-image-1, artist fighter idle as style anchor). idle only — no walk/attack/cast yet, so BattleScene falls back per-animation. Flagged for artist review before any T2 promotion.",
+      "_note": "AI-generated (gpt-image-1, artist fighter idle as style anchor). idle only — no walk/attack/cast yet, so BattleScene falls back per-animation. Flagged for artist review before any T2 promotion. HIT added 2026-12-01 (tools/compose_hit_from_artist_frames.py, $0): idle 0 translated and squashed 8%, so a hit no longer plays nothing; still idle+hit only.",
       "secondary_accent": [
         "#d39a41",
         "#905926",
@@ -8778,6 +8783,26 @@
       "path": "res://assets/sprites/interiors/harmonia/forge_flames_shop_blacksmith.png",
       "tier": "T1",
       "source": "forge_flames: 256x64 strip of four 64x64 frames laid over forge_shop_blacksmith.png at the same centre; tongues of fire off the coal bed, clipped to the body's arched mouth (0 pixels outside it) -- placed by tools/gen_shop_blacksmith_furniture.py (no image model; --check compares the PNG to the generator), ember tones from the body's own coal bed; cowir-main 24590; T1, artist veto applies."
+    },
+    "chest_closed_medieval": {
+      "path": "res://assets/sprites/props/chest/chest_closed.png",
+      "tier": "T1",
+      "source": "Hand-drawn pixel pair, $0, deterministic (tools/gen_dungeon_chest.py; struktured 2026-11-30 via cowir-main: 'the treasure [chest, in dungeons] needs a sprite rework'). Banded wood, iron straps, gold rim/lock plate and a lid glint so it reads as loot in a dark cave; the open frame shows a gold heap with sparkles. Palette sampled from the artist's fighter/cleric/mage/rogue idle sheets. Same 32x32 cell and bottom row (25) as the old objects/chest_*.png, which stay on disk untouched: delete these two keys to revert. Sized against the 44 px fighter overworld figure. T1, awaiting artist review."
+    },
+    "chest_open_medieval": {
+      "path": "res://assets/sprites/props/chest/chest_open.png",
+      "tier": "T1",
+      "source": "Hand-drawn pixel pair, $0, deterministic (tools/gen_dungeon_chest.py; struktured 2026-11-30 via cowir-main: 'the treasure [chest, in dungeons] needs a sprite rework'). Banded wood, iron straps, gold rim/lock plate and a lid glint so it reads as loot in a dark cave; the open frame shows a gold heap with sparkles. Palette sampled from the artist's fighter/cleric/mage/rogue idle sheets. Same 32x32 cell and bottom row (25) as the old objects/chest_*.png, which stay on disk untouched: delete these two keys to revert. Sized against the 44 px fighter overworld figure. T1, awaiting artist review."
+    },
+    "chest_closed": {
+      "path": "res://assets/sprites/props/chest/chest_closed.png",
+      "tier": "T1",
+      "source": "Same hand-drawn pair as chest_*_medieval (tools/gen_dungeon_chest.py, $0), registered with no world suffix so every world's village and dungeon chest draws one consistent chest instead of falling back to the April objects/chest_*.png (struktured 2026-12-01: 'treasure chest in village look like crap still I thought I asked for a sprite rewrite'). Same 32x32 cell and bottom row as the old pair, which stays on disk: delete these two keys to revert. T1, awaiting artist review."
+    },
+    "chest_open": {
+      "path": "res://assets/sprites/props/chest/chest_open.png",
+      "tier": "T1",
+      "source": "Same hand-drawn pair as chest_*_medieval (tools/gen_dungeon_chest.py, $0), registered with no world suffix so every world's village and dungeon chest draws one consistent chest instead of falling back to the April objects/chest_*.png (struktured 2026-12-01: 'treasure chest in village look like crap still I thought I asked for a sprite rewrite'). Same 32x32 cell and bottom row as the old pair, which stays on disk: delete these two keys to revert. T1, awaiting artist review."
     },
     "brazier_cold": {
       "path": "res://assets/sprites/props/fire_cave/brazier_cold.png",
