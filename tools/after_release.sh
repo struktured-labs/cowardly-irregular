@@ -11,12 +11,14 @@
 #   2. then the box must read FREE (tools/box_busy.sh exit 0), and only then does <command> run.
 # The command is not run under box_hold; wrap it yourself (`-- tools/box_hold.sh <you> -- ...`) if it is a lane seat.
 # Env: INTERCOM_DB (default ~/.local/share/session-intercom/intercom.db), AFTER_RELEASE_POLL (seconds, default 30),
-#      AFTER_RELEASE_BUSY (the free-box check, default tools/box_busy.sh).
-# Exit: the command's exit code · 2 usage.
+#      AFTER_RELEASE_BUSY (the free-box check, default tools/box_busy.sh), AFTER_RELEASE_MAX (seconds both waits may
+#      take together, default 43200 = 12 h; publish_all's check_polling_bounded refuses an unbounded wait).
+# Exit: the command's exit code · 2 usage · 124 gave up waiting (the command did not run).
 set -u
 DB="${INTERCOM_DB:-$HOME/.local/share/session-intercom/intercom.db}"
 POLL="${AFTER_RELEASE_POLL:-30}"
 BUSY="${AFTER_RELEASE_BUSY:-tools/box_busy.sh}"
+MAX="${AFTER_RELEASE_MAX:-43200}"
 
 released() {  # <lane> <since>: prints the count of matching posts
   local lane="$1" since="$2"
@@ -25,11 +27,13 @@ released() {  # <lane> <since>: prints the count of matching posts
 }
 
 wait_then_run() {
-  local lane="$1" since="$2"; shift 2
+  local lane="$1" since="$2" n=0 cap; shift 2
+  cap="$(awk -v m="$MAX" -v p="$POLL" 'BEGIN { c = (p > 0) ? int(m / p) : int(m); print (c < 1) ? 1 : c }')"
   echo "after_release: waiting for a post beginning '$lane RELEASE' from $lane after $since"
-  until [ "$(released "$lane" "$since")" -gt 0 ] 2>/dev/null; do sleep "$POLL"; done
+  while [ "$n" -lt "$cap" ] && ! [ "$(released "$lane" "$since")" -gt 0 ] 2>/dev/null; do sleep "$POLL"; n=$((n + 1)); done
   echo "after_release: $lane released; waiting for a free box"
-  until $BUSY >/dev/null 2>&1; do sleep "$POLL"; done
+  while [ "$n" -lt "$cap" ] && ! $BUSY >/dev/null 2>&1; do sleep "$POLL"; n=$((n + 1)); done
+  [ "$n" -lt "$cap" ] || { echo "after_release: gave up after ${MAX}s without a RELEASE and a free box; NOT running: $*"; exit 124; }
   echo "after_release: box free at $(date -u +%H:%M:%SZ); running: $*"
   "$@"
 }
@@ -51,6 +55,8 @@ selftest() {
   sqlite3 "$db" "insert into messages values(4,'a','cowir-sfx RELEASE 12:00Z, box free','2026-12-02T12:00:00Z')"
   run "$T/busy" >/dev/null; check "a real RELEASE on a BUSY box still waits" held
   run "$T/free" >/dev/null; check "a real RELEASE on a FREE box runs the command" ran
+  out="$(AFTER_RELEASE_MAX=1 run "$T/busy")"; e=$?; check "a wait past AFTER_RELEASE_MAX gives up" held
+  case "$e:$out" in 124:*"gave up after 1s"*) echo "ok   giving up says so and exits 124 (timeout 3 also exits 124, hence the message)" ;; *) echo "FAIL giving up: exit $e, output: $out"; fails=1 ;; esac
   out="$(bash "$0" 'x;drop' -- true 2>&1)"; [ $? = 2 ] && echo "ok   a lane name outside [a-z0-9_-] is refused" || { echo "FAIL bad lane name: $out"; fails=1; }
   rm -rf "$T"
   [ "$fails" = 0 ] && { echo "after_release selftest: every arm as expected"; exit 0; }
