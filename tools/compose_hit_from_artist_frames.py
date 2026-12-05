@@ -24,7 +24,7 @@ Sheet facing: artist/party sheets face LEFT (the enemy side) with no flip_h, so 
   "hurt pose" = the artist's own `weak` strip when the job has one (mage, cleric, bard); otherwise idle 0
   squashed to 92% height, feet pinned to the same ground line.
 
-Usage:  python3 tools/compose_hit_from_artist_frames.py [--dry-run]
+Usage:  python3 tools/compose_hit_from_artist_frames.py [--dry-run] [--job JOB] [--suffix WORLD]
 """
 import argparse
 import sys
@@ -72,11 +72,19 @@ def squash(img: Image.Image, factor: float) -> Image.Image:
     return out
 
 
-def compose(job: str, own_weak: bool) -> Image.Image:
-    idle = Image.open(JOBS / job / "idle.png").convert("RGBA")
+def compose(job: str, own_weak: bool, suffix: str = "") -> Image.Image:
+    """Compose a 4-frame hit strip from this job's own idle (and weak, when present).
+
+    suffix="" writes the base artist sheet. A world suffix (e.g. "suburban") reads
+    idle_<suffix>.png and, if it exists, weak_<suffix>.png, so a world costume
+    flinches facing the same way as its (already correct) idle.
+    """
+    tag = f"_{suffix}" if suffix else ""
+    idle = Image.open(JOBS / job / f"idle{tag}.png").convert("RGBA")
     i0 = frame(idle, 0)
-    if own_weak:
-        weak = Image.open(JOBS / job / "weak.png").convert("RGBA")
+    weak_path = JOBS / job / f"weak{tag}.png"
+    if own_weak and weak_path.exists():
+        weak = Image.open(weak_path).convert("RGBA")
         hurt = [frame(weak, 0), frame(weak, 1 if weak.width // FRAME > 1 else 0)]
     else:
         hurt = [squash(i0, SQUASH), squash(i0, SQUASH)]
@@ -90,14 +98,31 @@ def compose(job: str, own_weak: bool) -> Image.Image:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--job", action="append", dest="jobs", default=None,
+                    help="Only this job (repeatable). Default: every TARGETS job.")
+    ap.add_argument("--suffix", action="append", dest="suffixes", default=None,
+                    help="World costume suffix (e.g. suburban). Repeatable. Empty default is the base hit.png.")
     args = ap.parse_args()
-    for job, own_weak in TARGETS:
-        out = JOBS / job / "hit.png"
-        sheet = compose(job, own_weak)
-        print(f"{job}: hit.png 4f ({'own weak strip' if own_weak else 'idle squash'})")
-        if not args.dry_run:
-            assert_writable(str(out.relative_to(ROOT)))
-            sheet.save(out)
+    jobs = args.jobs or [j for j, _ in TARGETS]
+    known = {j: own for j, own in TARGETS}
+    suffixes = args.suffixes if args.suffixes is not None else [""]
+    for job in jobs:
+        if job not in known:
+            raise SystemExit(f"unknown job {job}; known: {', '.join(known)}")
+        own_weak = known[job]
+        for suffix in suffixes:
+            name = f"hit_{suffix}.png" if suffix else "hit.png"
+            out = JOBS / job / name
+            idle_name = f"idle_{suffix}.png" if suffix else "idle.png"
+            idle_path = JOBS / job / idle_name
+            if not idle_path.exists():
+                raise SystemExit(f"missing source {idle_path}")
+            sheet = compose(job, own_weak, suffix)
+            src = "own weak strip" if own_weak and (JOBS / job / (f"weak_{suffix}.png" if suffix else "weak.png")).exists() else "idle squash"
+            print(f"{job}: {name} 4f ({src})")
+            if not args.dry_run:
+                assert_writable(str(out.relative_to(ROOT)))
+                sheet.save(out)
 
 
 if __name__ == "__main__":
