@@ -79,6 +79,11 @@ RE=$?; echo "runner selftest EC=$RE"; tail -1 tmp/rpsself@NNN@.log
 
 tools/run_publish_selftests.sh > tmp/selftests@NNN@.log 2>&1
 TE=$?; echo "selftests EC=$TE"; tail -1 tmp/selftests@NNN@.log
+# A failure that is ONLY a VOID arm (origin answered short) is re-measured once; any real failure stays red (.863/.865).
+if [ "$TE" -ne 0 ]; then
+  tools/fold_gate/void_retry.sh --selftest > tmp/voidretry@NNN@.log 2>&1 || echo "void_retry selftest RED: no re-measure (tmp/voidretry@NNN@.log)"
+  [ -n "$(tail -1 tmp/voidretry@NNN@.log | command grep -a '6/6 arms')" ] && tools/fold_gate/void_retry.sh tmp/selftests@NNN@.log && { echo "selftests: VOID-only, re-measured clean"; TE=0; }
+fi
 
 # An ambient bed plays UNDER music, so a pitched one is a second key (2026-10-30: three Suno "ambience" beds were songs).
 python3 tools/check_ambient_is_unpitched.py --selftest > tmp/ambientpitch@NNN@.log 2>&1 && python3 tools/check_ambient_is_unpitched.py >> tmp/ambientpitch@NNN@.log 2>&1
