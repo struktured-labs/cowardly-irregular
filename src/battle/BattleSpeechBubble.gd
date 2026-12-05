@@ -7,6 +7,8 @@ class_name BattleSpeechBubble
 ## Right column reserved for UI/PartyStatusPanel (200px) + margin — never occlude it.
 const RESERVED_RIGHT_PX: float = 210.0
 const EDGE_MARGIN: float = 8.0
+## The left column (Enemies, log, turn order) is kept clear the way RESERVED_RIGHT_PX keeps the party panel clear (cowir-adhoc 100%).
+const LEFT_COLUMN_CLEAR: float = BattleUIManager.LEFT_COLUMN_RIGHT + EDGE_MARGIN
 const TOP_MARGIN: float = 48.0  # 2026-07-16 smoke: head-anchored bubbles on tall party sprites climbed into the AUTO button row (y 6..36) — keep bubbles below it
 ## Quote body size. Was 13; 20 is ~1.5x so battle quips match other readable small text
 ## after the font pass (Cowir Pixel is unchanged — it still comes from the theme).
@@ -368,6 +370,7 @@ func _finalize_layout(bubble: PanelContainer, pointer: Polygon2D, anchor_x: floa
 	var cover := _covering_rect(position.x, bubble.size)
 	if cover.size != Vector2.ZERO:
 		_lift_clear_of(cover, bubble.size)
+	_onto_the_column_last(bubble.size, anchor_x)
 	_build_tail(pointer, bubble.size, Vector2(anchor_x - position.x, _anchor_global.y - position.y))
 	_panel = bubble
 	_pointer = pointer
@@ -434,6 +437,7 @@ func reclear() -> void:
 		var cover := _covering_rect(position.x, size)
 		if cover.size != Vector2.ZERO:
 			_lift_clear_of(cover, size)
+		_onto_the_column_last(size, anchor_x)
 		_build_tail(_pointer, size, Vector2(anchor_x - position.x, _anchor_global.y - position.y))
 	var was_waiting := _waiting_behind_menu
 	_waiting_behind_menu = _covering_rect(position.x, size).size != Vector2.ZERO
@@ -465,7 +469,7 @@ func _covers_anchor(x: float, bubble_width: float, anchor_x: float) -> bool:
 
 
 ## Slides past the open command menu, away from the speaker; if it cannot fit on screen it stays put and the menu (z 100) draws over it.
-func _clear_keep_out(x: float, size: Vector2, anchor_x: float) -> float:
+func _clear_keep_out(x: float, size: Vector2, anchor_x: float, left: float = LEFT_COLUMN_CLEAR) -> float:
 	if not _keep_out.is_valid():
 		return x
 	var rects = _keep_out.call()
@@ -484,11 +488,17 @@ func _clear_keep_out(x: float, size: Vector2, anchor_x: float) -> float:
 		if hit.size == Vector2.ZERO:
 			return candidate
 		var next: float = (hit.position.x - off.x - SIDE_GAP_PX - size.x) if go_left else (hit.end.x - off.x + SIDE_GAP_PX)
-		var clamped: float = _clamped_x(next, size.x)
+		var clamped: float = _clamped_x(next, size.x, left)
 		if absf(clamped - next) > 0.5:
 			return x
 		candidate = clamped
 	return x
+
+
+## Last resort: still under the menu after the slide and the rise, it may slide onto the column; the menu hides a line, the column only covers status text.
+func _onto_the_column_last(size: Vector2, anchor_x: float) -> void:
+	if _covering_rect(position.x, size).size != Vector2.ZERO:
+		position.x = _clear_keep_out(position.x, size, anchor_x, EDGE_MARGIN)
 
 
 ## The keep-out rect this bubble would sit under at x, or an empty rect.
@@ -590,7 +600,7 @@ func _play_voice(audio_key: String, voice_stream: AudioStream = null) -> void:
 
 
 ## Clamp so the bubble stays on-screen AND out of the reserved right column.
-func _clamped_x(desired_x: float, bubble_width: float) -> float:
+func _clamped_x(desired_x: float, bubble_width: float, left: float = LEFT_COLUMN_CLEAR) -> float:
 	var vp_w: float = 1280.0
 	var vp := get_viewport()
 	if vp:
@@ -598,4 +608,4 @@ func _clamped_x(desired_x: float, bubble_width: float) -> float:
 		if r.x > 0:
 			vp_w = r.x
 	var max_x: float = vp_w - RESERVED_RIGHT_PX - bubble_width
-	return clampf(desired_x, EDGE_MARGIN, maxf(EDGE_MARGIN, max_x))
+	return clampf(desired_x, left, maxf(left, max_x))

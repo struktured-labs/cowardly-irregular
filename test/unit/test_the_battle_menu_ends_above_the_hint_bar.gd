@@ -123,6 +123,43 @@ func test_the_live_command_menu_ends_above_the_hint_bar_at_every_text_size() -> 
 	assert_eq(bad, [], "the command menu ends above the hint bar:\n%s" % "\n".join(PackedStringArray(bad)))
 
 
+
+## cowir-adhoc 30794: with a tall hint bar the menu fit neither below nor above the actor, fell left onto the enemy/log/turn-order column and narrowed to trim its rows.
+func test_a_menu_with_no_room_round_the_actor_keeps_off_the_left_column() -> void:
+	var b: Array = await _battle_with_menu(2.0)
+	assert_not_null(b[1], "CONTROL: a command menu opened")
+	if b[1] == null:
+		return
+	var scene = b[0]
+	var member = BattleManager.player_party[0]
+	var bar := scene.get_node("UI/InputHintBar") as Control
+	## A bar this tall leaves no full-height band round the top actor: the state a two-line bar reached at 200% in his frame.
+	bar.offset_top = bar.offset_bottom - 160.0
+	await get_tree().process_frame
+	scene._command_menu.close_win98_menu()
+	scene._show_win98_command_menu(member)
+	for f in 6:
+		await get_tree().process_frame
+	var menu := scene.active_win98_menu as Control
+	assert_not_null(menu, "CONTROL: the menu reopened over the tall bar")
+	if menu == null:
+		return
+	var floor_y: float = scene.menu_floor_y()
+	var actor: Rect2 = scene._command_menu.actor_rect_for_menu(scene.party_sprite_nodes[0], 0)
+	var vp: Vector2 = scene.get_viewport_rect().size
+	var shown: int = int(menu.get("_max_visible_rows"))
+	var full_h: float = menu.size.y + float(maxi(0, (menu.get("menu_items") as Array).size() - shown) if shown > 0 else 0) * float(menu.call("_row_height"))
+	var fallback: Vector2 = BCM.menu_clear_of(actor, Rect2(Vector2(menu.position.x, actor.position.y), Vector2(menu.size.x, full_h)), vp, 8.0, 30.0, vp.y - floor_y)
+	assert_lt(fallback.x, float(BattleUIManager.LEFT_COLUMN_RIGHT), "CONTROL: the full %d px menu fits neither band, so the old fallback sends it to x %d" % [int(full_h), int(fallback.x)])
+	var r: Rect2 = menu.get_global_rect()
+	gut.p("    menu %s actor %s floor %d" % [str(r), str(actor), int(floor_y)])
+	assert_gte(r.position.x, float(BattleUIManager.LEFT_COLUMN_RIGHT), "the menu %s keeps off the left column (ends at x %d)" % [str(r), int(BattleUIManager.LEFT_COLUMN_RIGHT)])
+	assert_false(r.intersects(actor), "the menu %s still keeps off the one choosing %s" % [str(r), str(actor)])
+	assert_lte(r.end.y, floor_y + 0.5, "the menu ends at %d, above the bar's floor %d" % [int(r.end.y), int(floor_y)])
+	assert_gt(int(menu.get("_max_visible_rows")), 0, "its rows scroll to fit the band rather than the menu narrowing")
+	scene.queue_free()
+	await get_tree().process_frame
+
 ## A name tag under an open menu is not drawn; it comes back when the menu moves off it.
 func test_a_name_tag_under_an_open_menu_is_not_drawn() -> void:
 	var b: Array = await _battle_with_menu(1.0)

@@ -131,9 +131,14 @@ func _judge(s: float, enc: Array) -> Array:
 ## CONTROL: the plate comes back once the bubble is gone, so hiding is never permanent.
 func test_a_plate_returns_when_the_bubble_leaves() -> void:
 	var scene: Node = await _scene(2.0)
+	## Close the command menu: a plate under it stays hidden by design, and this arm judges only the bubble's cover.
+	if is_instance_valid(scene.active_win98_menu):
+		scene.active_win98_menu.free()
+	scene.active_win98_menu = null
 	for s in scene.enemy_sprite_nodes:
 		scene._spawn_quip_bubble(s, "Speaker", LONG)
 	await wait_frames(5)
+	assert_true(_plates(scene).any(func(p): return (p[1] as Control).self_modulate.a == 0.0), "CONTROL: a bubble hid some plate, so its return is judged")
 	_clear_bubbles(scene)
 	await wait_frames(3)
 	for pair in _plates(scene):

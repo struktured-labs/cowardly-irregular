@@ -234,8 +234,11 @@ func test_the_game_over_continue_fallback_is_not_silent() -> void:
 	## THE LIVE DEFECT. Per branch, not per file: GameLoop reports on the title-screen Continue
 	## and on quick-load, so a file-level scan was green while this branch said nothing.
 	var code: String = _code_of(GAMELOOP_SRC)
-	var body: String = _body_of(code, "func _show_game_over_screen(")
-	assert_ne(body, "", "CONTROL: _show_game_over_screen must still be a func of that name")
+	var screen: String = _body_of(code, "func _show_game_over_screen(")
+	assert_true(screen.find("_continue_from_most_recent_save()") != -1,
+		"CONTROL: the game-over Continue arm must route through _continue_from_most_recent_save (#492)")
+	var body: String = _body_of(code, "func _continue_from_most_recent_save(")
+	assert_ne(body, "", "CONTROL: _continue_from_most_recent_save must still be a func of that name")
 	if body == "":
 		return
 	assert_true(body.find("SaveSystem.load_game(") != -1,
