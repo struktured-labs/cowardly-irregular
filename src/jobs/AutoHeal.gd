@@ -1055,18 +1055,24 @@ static func run(party: Array) -> Dictionary:
 	var down0 := 0
 	var hurt0 := 0
 	var ailing0 := 0
+	var gone: Array[String] = []
 	for m in party:
 		if not (m is Combatant and is_instance_valid(m)):
 			continue
 		if not m.is_alive:
 			if m.can_be_revived():
 				down0 += 1
+			else:
+				gone.append(str(m.combatant_name))
 		else:
 			if m.current_hp < m.max_hp:
 				hurt0 += 1
 			if not FieldCast._ailments(m).is_empty():
 				ailing0 += 1
 	if down0 + hurt0 + ailing0 == 0:
+		## Someone permanently dead is not "up": say who is beyond reach instead of claiming the whole party is fine.
+		if not gone.is_empty():
+			return _result(false, "Nothing to do: %s can't be brought back; everyone else is at full HP and clear of ailments." % ", ".join(gone), [], 0, {}, [], [], {})
 		return _result(false, "Everyone is already at full HP, up and clear of ailments.", [], 0, {}, [], [], {})
 	var before_hp: Array = []
 	var before_mp: Dictionary = {}
