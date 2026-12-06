@@ -1311,8 +1311,11 @@ static func run(party: Array) -> Dictionary:
 	if not left.is_empty():
 		hushed_left = _silenced_who_could_help(party)
 	var stuck := "Out of MP and items" if hushed_left.is_empty() else "%s %s silenced and nothing cures it" % [", ".join(hushed_left), "is" if hushed_left.size() == 1 else "are"]
+	## Only the fallen are left and nobody knows a revival spell: that, not MP, is why.
+	if hushed_left.is_empty() and still_down > 0 and still_hurt == 0 and still_ailing == 0 and not _anyone_knows_a_revive(party):
+		stuck = "Nobody knows a revival spell, and no item revives"
 	if not left.is_empty():
-		text += " %s%s %s." % [stuck, "," if hushed_left.is_empty() else ";", ", ".join(left)]
+		text += " %s%s %s." % [stuck, "," if stuck == "Out of MP and items" else ";", ", ".join(left)]
 	var lines: Array[String] = ["Auto-Heal: %d MP spent" % spent]
 	for d in detail:
 		lines.append(d.substr(0, 1).to_upper() + d.substr(1))
