@@ -979,8 +979,37 @@ func _apply_readout() -> void:
 	var texts: Array[String] = []
 	for l in _readout_lines:
 		texts.append(str(l))
-	lbl.text = "\n".join(texts)
+	lbl.text = "\n".join(_readout_fit(lbl, texts))
 	lbl.add_theme_color_override("font_color", HEAL_READOUT_COLOR if _readout_ok else Color(1.0, 0.6, 0.3))
+
+
+## The lines that fit the box, whole. At a large Text Size the box holds only a few: the headline (MP spent)
+## and the last line (who is still hurt) are kept, the detail between fills what room is left, in order.
+## Everything stays in the log, where AutoHeal.run prints the full result.
+func _readout_fit(lbl: Label, texts: Array[String]) -> Array[String]:
+	var room: int = lbl.max_lines_visible if lbl.max_lines_visible > 0 else 1 << 20
+	lbl.text = "\n".join(texts)
+	if texts.size() <= 1 or lbl.get_line_count() <= room:
+		return texts
+	var head: String = texts[0]
+	var last: String = texts[texts.size() - 1]
+	var middle: Array[String] = []
+	var kept: Array[String] = [head, last]
+	lbl.text = "\n".join(kept)
+	if lbl.get_line_count() > room:
+		var only: Array[String] = [head]
+		return only
+	for i in range(1, texts.size() - 1):
+		var trial: Array[String] = [head]
+		trial.append_array(middle)
+		trial.append(texts[i])
+		trial.append(last)
+		lbl.text = "\n".join(trial)
+		if lbl.get_line_count() > room:
+			break
+		middle.append(texts[i])
+		kept = trial
+	return kept
 
 
 ## [] at zero corruption; ["Corruption: N% (k effects)"] plus an
