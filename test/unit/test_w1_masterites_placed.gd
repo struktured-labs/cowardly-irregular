@@ -23,7 +23,7 @@ const MASTERITES := [
 		"monster": "masterite_tempo_medieval",
 		"village": "res://src/maps/villages/EldertreeVillage.gd",
 		"placer": "_place_masterite_tempo",
-		"prereq_flag": "",
+		"prereq_flag": "quest_w1_eldertree_rangers_house_searched",
 	},
 	{
 		"archetype": "arbiter",
