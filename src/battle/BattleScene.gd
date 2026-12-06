@@ -9059,6 +9059,10 @@ func menu_floor_y() -> float:
 ## A name tag under an open menu reads through its translucent face as a stray word on a row (200% frame, cowir-main 26666).
 ## A drawn speech bubble hides one the same way: a plate sits where the next speaker down puts its bubble (cowir-adhoc 200%).
 func _hide_name_plates_under_menus() -> void:
+	## Cover-test the visible tag and fade the label and plate together. The NameLabel is a
+	## NAME_LABEL_WIDTH centred box, wider than the text-sized plate, so a nearby menu can
+	## overlap the label's empty margin without touching the plate — the text vanished and the
+	## empty plate stayed (struktured's 3-slime capture on moonshot, 2026-12-01).
 	var menus: Array = _bubble_keep_out_rects()
 	for child in get_children():
 		if child is BattleSpeechBubble and not child.is_queued_for_deletion():
@@ -9069,17 +9073,22 @@ func _hide_name_plates_under_menus() -> void:
 		for sprite in group:
 			if not is_instance_valid(sprite):
 				continue
-			for tag_name in ["NameLabel", "NamePlate"]:
-				var tag := sprite.get_node_or_null(tag_name) as Control
-				if tag == null:
-					continue
-				var rect: Rect2 = tag.get_global_transform() * Rect2(Vector2.ZERO, tag.size)
-				var covered := false
-				for m in menus:
-					if m is Rect2 and (m as Rect2).intersects(rect):
-						covered = true
-						break
-				tag.self_modulate.a = 0.0 if covered else 1.0
+			var label := sprite.get_node_or_null("NameLabel") as Control
+			var plate := sprite.get_node_or_null("NamePlate") as Control
+			if label == null and plate == null:
+				continue
+			var probe: Control = plate if plate != null else label
+			var rect: Rect2 = probe.get_global_transform() * Rect2(Vector2.ZERO, probe.size)
+			var covered := false
+			for m in menus:
+				if m is Rect2 and (m as Rect2).intersects(rect):
+					covered = true
+					break
+			var a := 0.0 if covered else 1.0
+			if label != null:
+				label.self_modulate.a = a
+			if plate != null:
+				plate.self_modulate.a = a
 
 
 func _bubble_keep_out_rects() -> Array:
