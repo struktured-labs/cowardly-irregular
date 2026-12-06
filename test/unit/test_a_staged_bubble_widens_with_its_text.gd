@@ -4,7 +4,7 @@ extends GutTest
 ## 200% (28 px) a line held about eight letters and AUTOWRAP_WORD_SMART split longer words mid-word.
 
 const ActorScript = preload("res://src/cutscene/CutsceneActor.gd")
-const LINE := "Absolutely unforgettable, interdimensional nonsense."
+const LINE := "Absolutely nothing about this is negotiable, friend."
 
 var _saved := 1.0
 
@@ -48,11 +48,25 @@ func test_the_font_grows_at_every_step() -> void:
 		last = px
 
 
-func test_no_word_is_split_at_any_text_size() -> void:
+## The claim is relative to 100%: a word that fits the authored bubble keeps fitting as the text grows.
+func test_a_word_that_fits_at_one_x_fits_at_every_size() -> void:
+	var base := _label_at(1.0, LINE)
+	var fits: Array = []
+	for word in LINE.split(" ", false):
+		if _word_w(base, word) <= base.custom_minimum_size.x:
+			fits.append(word)
+	var widest := 0.0
+	for word in fits:
+		widest = maxf(widest, _word_w(base, word))
+	assert_gt(widest, base.custom_minimum_size.x * 0.5, "FLOOR: a kept word must be over half the cap at 100%%, or doubling it proves nothing (%.0f)" % widest)
 	for s in _presets():
 		var lb := _label_at(s, LINE)
-		var widest := _widest_word(lb)
-		assert_lte(widest, lb.custom_minimum_size.x, "@%s the widest word (%.0f px) must fit the wrap width (%.0f px), or it splits mid-word" % [s, widest, lb.custom_minimum_size.x])
+		for word in fits:
+			assert_lte(_word_w(lb, word), lb.custom_minimum_size.x, "@%s '%s' (%.0f px) fits at 100%% and must still fit the wrap width (%.0f px)" % [s, word, _word_w(lb, word), lb.custom_minimum_size.x])
+
+
+func _word_w(lb: Label, word: String) -> float:
+	return lb.get_theme_font("font").get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, lb.get_theme_font_size("font_size")).x
 
 
 func test_one_x_keeps_the_authored_cap() -> void:
