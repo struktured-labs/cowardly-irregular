@@ -158,6 +158,34 @@ func test_a_menu_with_no_room_round_the_actor_keeps_off_the_left_column() -> voi
 	scene.queue_free()
 	await get_tree().process_frame
 
+
+func test_a_menu_x_ends_short_of_the_party_column() -> void:
+	assert_eq(BCM.menu_x_left_of_party(537.6, 512.0, 993.0), 475.0, "adhoc 200% frame: a 512 px menu at 537.6 slides to end 6 px short of 993")
+	assert_eq(BCM.menu_x_left_of_party(537.6, 284.0, 993.0), 537.6, "CONTROL: a menu that already ends short of the panel is not moved")
+	assert_eq(BCM.menu_x_left_of_party(537.6, 900.0, 993.0), BattleUIManager.LEFT_COLUMN_RIGHT + 6.0, "a menu too wide for the gap stops at the left column")
+
+
+## cowir-adhoc 30805: at 200% the command menu ran ~45 px into the PARTY column, over names and HP bars.
+func test_the_live_command_menu_keeps_off_the_party_column_at_every_text_size() -> void:
+	var bad: Array = []
+	var crossed := 0
+	for s in _presets():
+		var b: Array = await _battle_with_menu(float(s))
+		if b[1] != null:
+			var m := b[1] as Control
+			var panel := b[0].get_node_or_null("UI/PartyStatusPanel") as Control
+			assert_true(panel != null and panel.is_visible_in_tree(), "CONTROL @%s: the party panel shows" % s)
+			var left: float = panel.get_global_rect().position.x if panel else 0.0
+			var r: Rect2 = m.get_global_rect()
+			if b[0].get_viewport_rect().size.x * 0.42 + r.size.x > left:
+				crossed += 1
+			if r.end.x > left + 0.5:
+				bad.append("@%s menu %s ends %d, party column starts %d" % [s, str(r), int(r.end.x), int(left)])
+		b[0].queue_free()
+		await get_tree().process_frame
+	assert_gt(crossed, 0, "CONTROL: at some Text Size the menu at its opening x would reach the party column")
+	assert_eq(bad, [], "the command menu keeps off the party column:\n%s" % "\n".join(PackedStringArray(bad)))
+
 ## A name tag under an open menu is not drawn; it comes back when the menu moves off it.
 func test_a_name_tag_under_an_open_menu_is_not_drawn() -> void:
 	var b: Array = await _battle_with_menu(1.0)
@@ -174,9 +202,17 @@ func test_a_name_tag_under_an_open_menu_is_not_drawn() -> void:
 		return
 	var menu := b[1] as Control
 	var rect: Rect2 = tag.get_global_transform() * Rect2(Vector2.ZERO, tag.size)
+	## The tooltip (a sibling, so it stays put when the menu moves) and any start-of-battle bubble also cover a tag; this arm judges the menu alone.
+	var tip = menu.get("_tooltip_label")
+	if is_instance_valid(tip):
+		(tip as Control).visible = false
+	for c in b[0].get_children():
+		if c is BattleSpeechBubble:
+			b[0].remove_child(c)
+			c.free()
 	menu.global_position = Vector2(-4000, -4000)
 	b[0]._hide_name_plates_under_menus()
-	assert_eq(tag.self_modulate.a, 1.0, "CONTROL: with the menu away the tag is drawn")
+	assert_eq(tag.self_modulate.a, 1.0, "CONTROL: with the menu away the tag %s is drawn; still covering it: %s" % [str(rect), str(b[0]._bubble_keep_out_rects().filter(func(r): return r is Rect2 and (r as Rect2).intersects(rect)))])
 	menu.global_position = rect.position - Vector2(10, 10)
 	b[0]._hide_name_plates_under_menus()
 	assert_eq(tag.self_modulate.a, 0.0, "under the menu %s the tag %s is not drawn" % [str(menu.get_global_rect()), str(rect)])

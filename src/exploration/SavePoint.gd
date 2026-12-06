@@ -193,7 +193,7 @@ func _input(event: InputEvent) -> void:
 	# The "save_crystal" tutorial hint fires on _on_body_entered — without this gate the dismiss A-press ALSO fires a save.
 	if TutorialHint.is_any_active():
 		return
-	if _player_in_zone and not _is_saving and event.is_action_pressed("ui_accept"):
+	if _player_in_zone and not _is_saving and event.is_action_pressed("ui_accept") and not InteractGeometry.press_yields_to_nearer(self):
 		_is_saving = true
 		SoundManager.play_ui("save_crystal_activate")
 		# Attune this crystal for fast travel the first time it's used.

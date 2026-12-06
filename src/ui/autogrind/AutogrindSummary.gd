@@ -155,7 +155,8 @@ func _build_ui() -> void:
 	var grade = _compute_grade()
 	stats_data.append({"label": "SESSION GRADE", "value": grade["letter"], "color": grade["color"]})
 
-	var permadead = _stats.get("permadead", [])
+	# Belt-and-suspenders: even a stale stats dict with TestChar0 must not reach the PERMADEAD row.
+	var permadead = AutogrindSystem.filter_runtime_character_names(_stats.get("permadead", []))
 	if permadead.size() > 0:
 		stats_data.append({"label": "PERMADEAD", "value": ", ".join(permadead), "color": BAD_COLOR})
 

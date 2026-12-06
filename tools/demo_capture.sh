@@ -19,6 +19,8 @@
 # recognise the literal command, so a launch through a variable is invisible to them (measured: 29 -> 29 invocations).
 # Exit 0 ok · 1 the segment/stitch failed (log says why) · 2 usage / refused · 3 a host side effect was seen.
 set -u
+. "$(dirname "${BASH_SOURCE[0]}")/xvfb_guard.sh"  # /tmp-space + WAYLAND guard (cowardly-irregular#515)
+xvfb_guard "[demo]" || exit 3
 REPO="$(cd "$(dirname "$0")/.." && pwd)"; RAW="$REPO"; APP="Cowardly Irregular"
 CMD="${1:-}"; TAG="${2:-}"
 [ "$CMD" = --selftest ] && { TAG=v3.33.0-alpha; }

@@ -122,10 +122,16 @@ for src in "${SRCS[@]}"; do
     if [ -s "$out" ] && [ "$out" -nt "$src" ]; then
         reused=$(( reused + 1 ))
     else
-        # -map_metadata -1: strip tags. They are a rounding error per file but
-        # they are also pure waste in a build nobody reads metadata from.
-        ffmpeg -v error -y -i "$src" -map 0:a:0 -vn -c:a libvorbis -b:a "${BITRATE}k" -ac 1 \
-               "${AR_ARGS[@]}" -map_metadata -1 "$out"
+        # 96k (and above) IS the desktop master rate. Re-encoding does not add
+        # quality. struktured: pack as much quality as itch allows — so copy.
+        if [ "$BITRATE" -ge 96 ]; then
+            cp -f -- "$src" "$out"
+        else
+            # -map_metadata -1: strip tags. They are a rounding error per file but
+            # they are also pure waste in a build nobody reads metadata from.
+            ffmpeg -v error -y -i "$src" -map 0:a:0 -vn -c:a libvorbis -b:a "${BITRATE}k" -ac 1 \
+                   "${AR_ARGS[@]}" -map_metadata -1 "$out"
+        fi
         transcoded=$(( transcoded + 1 ))
     fi
 
