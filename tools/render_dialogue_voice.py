@@ -884,6 +884,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--repo", type=Path, default=REPO, help="Repo root (defaults to the tree this tool lives in)")
     p.add_argument("--recast", default="", metavar="KEY[,KEY...]", help="Render these already-recorded keys again under their own keys (and only these); --apply replaces the take, keeping the line and its respelling")
     p.add_argument("--say", action="append", default=[], metavar="KEY=TEXT", help="With --recast: the engine reads TEXT for KEY instead of its recorded respelling (the take is scored against TEXT; --apply records it as the key's spoken)")
+    p.add_argument("--audit-barks", action="store_true", help="Transcribe every party bark (cached in tmp/bark_heard.json by take) and list those that do not say the text their key shows")
     p.add_argument("--playlist", type=Path, default=None, metavar="FILE.m3u", help="With --audit: also write the lines still to listen to as a playlist, in audit order, titled with what each should say")
     p.add_argument("--cleared", default="", metavar="KEY[,KEY...]", help="Record that you listened to these keys' current takes and they say the line; --audit stops listing them until the take changes")
     p.add_argument("--cap", type=int, default=150, help="Refuse to render more than this many clips (Phase 1 budget is 107)")
@@ -994,6 +995,46 @@ def unreached_lines(sfx: dict, texts: set) -> list:
     """hero_line keys whose recorded line no authored text matches: the game finds a clip by its text, so an edit leaves it unplayed."""
     return sorted(k for k, e in sfx.items() if k.startswith("hero_line_") and isinstance(e, dict) and e.get("line")
                   and _panel_text(e["line"]) not in texts)
+
+
+def bark_texts(personas: dict) -> dict:
+    """voice_<job>_<trigger>[_n] -> the text the bubble shows, from job_personas.json's trigger_voices (VoiceLines.variant_key)."""
+    out = {}
+    for job, d in (personas.get("jobs") or {}).items():
+        for event, raw in (d.get("trigger_voices") or {}).items():
+            for n, e in enumerate(raw if isinstance(raw, list) else [raw]):
+                text = str(e.get("line", "")) if isinstance(e, dict) else ("" if e is None else str(e))
+                if text:
+                    out[f"voice_{job}_{event if n == 0 else f'{event}_{n}'}"] = text
+    return out
+
+
+def audit_barks(sfx: dict, texts: dict, heard: dict) -> tuple:
+    """(low, voiceless): barks whose take scores under the bar against the text their key shows, worst first, and texts with no clip.
+
+    A bark carrying its own `line` is left to --audit, which already judges it."""
+    low = []
+    for key, want in texts.items():
+        e = sfx.get(key)
+        if isinstance(e, dict) and not e.get("line") and key in heard:
+            got = score_heard(want, heard[key])
+            if got < 0.95:
+                low.append((round(got, 2), key, want, heard[key]))
+    return sorted(low), sorted(k for k in texts if k not in sfx)
+
+
+def bark_heard(repo: Path, sfx: dict, keys: list, cache: Path) -> dict:
+    """What Whisper hears in each bark, cached by the take's source_sha so only a new take is transcribed again."""
+    old = json.loads(cache.read_text()) if cache.exists() else {}
+    out = {}
+    for k in keys:
+        sha = sfx[k].get("source_sha", "")
+        hit = old.get(k)
+        out[k] = hit["heard"] if hit and hit.get("sha") == sha else whisper(repo / sfx[k]["file"])
+        old[k] = {"sha": sha, "heard": out[k]}
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps(old, indent=1, ensure_ascii=False) + "\n")
+    return out
 
 
 def heard_ok(entry: dict) -> bool:
@@ -1174,6 +1215,10 @@ def selftest() -> int:
         ("a re-recorded take is listed again though its old take was cleared", _audit_after_clear()[1]),
         ("clearing a key with no take is refused, not ignored", _clear_refuses()),
         ("the playlist holds exactly the lines still to listen to", _playlist_holds_the_listen_list()),
+        ("a bark's key is its trigger and index, the first without a suffix", bark_texts({"jobs": {"rogue": {"trigger_voices": {"victory": ["Yes.", "", {"line": "Mine.", "when": "x"}]}}}}) == {"voice_rogue_victory": "Yes.", "voice_rogue_victory_2": "Mine."}),
+        ("a bark that says its line twice is listed", [x[1] for x in audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note that hit a sour note"})[0]] == ["voice_a_b"]),
+        ("a bark that says its line is not listed", audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note!"})[0] == []),
+        ("a bark text with no clip is named", audit_barks({}, {"voice_a_b": "Hi."}, {})[1] == ["voice_a_b"]),
     ]
     for name, ok in arms:
         print(f"  {'ok  ' if ok else 'FAIL'} {name}")
@@ -1191,6 +1236,17 @@ def main() -> int:
         done = clear_listened(manifest.get("sfx", {}), [k.strip() for k in args.cleared.split(",") if k.strip()])
         path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
         print(f"cleared {len(done)} take(s) as listened to: {', '.join(done)}")
+        return 0
+    if args.audit_barks:
+        sfx = _manifest_sfx(repo)
+        texts = bark_texts(json.loads((repo / "data" / "job_personas.json").read_text()))
+        keys = sorted(k for k in texts if isinstance(sfx.get(k), dict) and not sfx[k].get("line"))
+        low, voiceless = audit_barks(sfx, texts, bark_heard(repo, sfx, keys, repo / "tmp" / "bark_heard.json"))
+        for got, key, want, h in low:
+            print(f"{got:.2f}  {key:42}  says: {want}  | heard: {h}")
+        for key in voiceless:
+            print(f"NO CLIP  {key:42}  says: {texts[key]}")
+        print(f"{len(keys)} bark(s) heard: {len(low)} under the bar (listen to these), {len(voiceless)} line(s) with no clip.")
         return 0
     if args.audit:
         sfx = _manifest_sfx(repo)
