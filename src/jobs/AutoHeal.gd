@@ -601,11 +601,16 @@ static func plan_items(members: Array, items: Array, kinds: Array = ["revive", "
 			for it in live_items:
 				if str(it["mode"]) == "all":
 					has_group = true
+			## With one member hurt, a party-wide item heals only them: it is one more single-target item at its price.
+			var hurt := 0
+			for v in d:
+				if int(v) > 0:
+					hurt += 1
 			for t in _by_hp_pct(state_with_hp(members, hp, d), d):
-				## No party-wide item in the bag: the cheapest-gold way to cover this member's gap from what the
+				## No party-wide choice to weigh: the cheapest-gold way to cover this member's gap from what the
 				## bag actually HOLDS (two small potions beat one big one when they cost less). A gap the whole bag
 				## can't close stays uncloseable as items are spent, so it is solved once, never per pick.
-				if not has_group and not no_cover.has(t):
+				if (not has_group or hurt == 1) and not no_cover.has(t):
 					var seq: Array = _bounded_cover(live_items, t, int(d[t]), stock)
 					if seq.is_empty():
 						no_cover[t] = true
