@@ -208,15 +208,11 @@ func _build_ui() -> void:
 	var head_h: float = maxf(_grew(68.0), advice_y + _grew(12.0)) if advice == "" else advice_y + maxf(advice_h, float(TextScale.scaled(ADVICE_FONT_SIZE))) + _grew(14.0)
 	var rows_per_col: int = stats_data.size()
 	## The value box starts past the widest label the face draws, at the largest row font: VALUE_BOX_LEFT scales by 1.25 where the face doubles.
-	var probe_px: int = TextScale.scaled(14)
-	var label_w: float = 0.0
-	var value_w: float = 0.0
-	for entry in stats_data:
-		if entry.has("fit_reason"):
-			continue
-		label_w = maxf(label_w, UiFont.display().get_string_size(str(entry["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, probe_px).x)
-		if not entry.has("fit_items"):
-			value_w = maxf(value_w, UiFont.display().get_string_size(str(entry["value"]), HORIZONTAL_ALIGNMENT_LEFT, -1, probe_px).x)
+	_row_px_cap = 0
+	var probe_px: int = TextScale.scaled(ROW_FONT_SIZE)
+	var widest: Vector2 = _widest_row(stats_data, probe_px)
+	var label_w: float = widest.x
+	var value_w: float = widest.y
 	var value_left: float = maxf(_grew(VALUE_BOX_LEFT), _grew(30.0) + label_w + _grew(8.0))
 	## The footer (separator at -40, prompt at -30) scales with Text Size; a literal 50 reserved 1.0x's footer at 2.0x and overflowed onto it.
 	var footer_h: float = _grew(50.0)
@@ -234,6 +230,18 @@ func _build_ui() -> void:
 		## is worse vertically and the row cap below handles that; an overlapping row is unreadable.
 		if (panel_w - 20.0) / 2.0 >= value_left + maxf(_grew(170.0), value_w + 2.0) + _grew(30.0):
 			rows_per_col = int(ceil(stats_data.size() / 2.0))
+		else:
+			## One column shrank a long session's rows to 9 px, half the authored size, at 1.0x and 2.0x: two columns on the widest panel, at the largest font that fits, never below the authored row. If even that cannot fit, the one-column shrink below still applies.
+			var wide: float = maxf(panel_w, vp_size.x - 80.0)
+			for px in range(probe_px, ROW_FONT_SIZE - 1, -1):
+				var w: Vector2 = _widest_row(stats_data, px)
+				var left: float = maxf(_row_grew(VALUE_BOX_LEFT, px), _row_grew(30.0, px) + w.x + _row_grew(8.0, px))
+				if (wide - 20.0) / 2.0 >= left + maxf(_row_grew(170.0, px), w.y + 2.0) + _row_grew(30.0, px):
+					_row_px_cap = px if px < probe_px else 0
+					panel_w = wide
+					value_left = left if px < probe_px else value_left
+					rows_per_col = int(ceil(stats_data.size() / 2.0))
+					break
 		badge_layout = _layout_badges(all_badges, panel_w)
 		badge_rows = int(badge_layout[badge_layout.size() - 1]["row"]) + 1 if badge_layout.size() > 0 else 0
 		badge_row_h = _grew(40.0) * badge_rows
@@ -257,7 +265,7 @@ func _build_ui() -> void:
 	## screen, and a scaled font in a shrunken row overlaps the row below. Capped here, so the setting
 	## is honoured up to the point the panel can take and every row stays readable past it -- the
 	## boundary is pinned by the guard rather than left to be discovered.
-	var stats_px: int = clampi(int(row_h) - 6, 8, TextScale.scaled(14))
+	var stats_px: int = clampi(int(row_h) - 6, 8, TextScale.scaled(ROW_FONT_SIZE) if _row_px_cap == 0 else _row_px_cap)
 
 	var panel = Control.new()
 	panel.position = Vector2((vp_size.x - panel_w) / 2, (vp_size.y - panel_h) / 2)
@@ -311,7 +319,7 @@ func _build_ui() -> void:
 		y = head_h + (i % maxi(rows_per_col, 1)) * row_h
 		var lbl = Label.new()
 		lbl.text = s["label"]
-		lbl.position = Vector2(x0 + _grew(30.0), y)
+		lbl.position = Vector2(x0 + _rg(30.0), y)
 		lbl.add_theme_font_size_override("font_size", stats_px)
 		lbl.add_theme_color_override("font_color", LABEL_COLOR)
 		panel.add_child(lbl)
@@ -325,20 +333,20 @@ func _build_ui() -> void:
 		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		val.text = s["value"]
 		## The box used to be a fixed 170 px while the panel offers far more, so a long value ran off the SCREEN.
-		var box_w: float = maxf(_grew(170.0), col_w - value_left - _grew(30.0))
-		val.position = Vector2(x0 + col_w - _grew(30.0) - box_w, y)
-		val.size = Vector2(box_w, _grew(20.0))
+		var box_w: float = maxf(_rg(170.0), col_w - value_left - _rg(30.0))
+		val.position = Vector2(x0 + col_w - _rg(30.0) - box_w, y)
+		val.size = Vector2(box_w, _rg(20.0))
 		panel.add_child(val)
 		if s.has("fit_items"):
 			val.text = _fit_items(val, s["fit_items"], box_w)
-			val.size = Vector2(box_w, _grew(20.0))
+			val.size = Vector2(box_w, _rg(20.0))
 		if s.has("fit_reason"):
 			var font: Font = lbl.get_theme_font("font")
 			## The value's box shrinks to its text, so the reason gets the room up to the drawn value, not up to an empty box.
 			var val_w: float = minf(box_w, ceilf(font.get_string_size(val.text, HORIZONTAL_ALIGNMENT_LEFT, -1, stats_px).x) + 2.0) if font else box_w
 			val.position.x += box_w - val_w
-			val.size = Vector2(val_w, _grew(20.0))
-			lbl.text = fit_noop_reason(str(s["fit_reason"]), font, stats_px, val.position.x - _grew(8.0) - lbl.position.x)
+			val.size = Vector2(val_w, _rg(20.0))
+			lbl.text = fit_noop_reason(str(s["fit_reason"]), font, stats_px, val.position.x - _rg(8.0) - lbl.position.x)
 
 	y = head_h + rows_per_col * row_h
 
@@ -442,6 +450,30 @@ func _rules_summary() -> String:
 
 ## Where a value box may start, measured from the column's left edge: clear of the longest authored row label.
 const VALUE_BOX_LEFT := 150.0
+const ROW_FONT_SIZE := 14
+
+## Non-zero when the stats rows took a font below the scaled one so two columns fit; their geometry then follows that font.
+var _row_px_cap: int = 0
+
+
+func _row_grew(base: float, px: int) -> float:
+	return maxf(base, base * float(px) / float(ROW_FONT_SIZE))
+
+
+func _rg(base: float) -> float:
+	return _grew(base) if _row_px_cap == 0 else _row_grew(base, _row_px_cap)
+
+
+## Widest label and widest measured value at `px`, as the face draws them; skip reasons and item lists fit themselves.
+func _widest_row(stats_data: Array, px: int) -> Vector2:
+	var out := Vector2.ZERO
+	for entry in stats_data:
+		if entry.has("fit_reason"):
+			continue
+		out.x = maxf(out.x, UiFont.display().get_string_size(str(entry["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+		if not entry.has("fit_items"):
+			out.y = maxf(out.y, UiFont.display().get_string_size(str(entry["value"]), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+	return out
 
 ## The chip font, named once: _measure_badge_width and the chip Label must not drift apart.
 const CHIP_FONT_SIZE := 14

@@ -347,7 +347,11 @@ def _spell_decimal(m: "re.Match") -> str:
 
 
 def spell_numbers(text: str) -> str:
-    """Whole numbers ("47", "11,697"), ordinals ("743rd") and decimals ("0.00014", read digit by digit) spelled out; codes ("22-B", "3x") left as written."""
+    """Whole numbers ("47", "11,697"), ordinals ("743rd") and decimals ("0.00014", read digit by digit) spelled out; codes ("22-B", "3x") left as written.
+
+    "25%" is said "twenty five percent", and a number joined to a word ("3-frame") is said as one; a capital or digit after the hyphen stays a code."""
+    text = re.sub(r"(?<=\d)%", " percent", text)
+    text = re.sub(r"(?<![\w.-])(\d{1,3}(?:,\d{3})+|\d+)-(?=[a-z]{2})", lambda m: int_words(int(m.group(1).replace(",", ""))) + "-", text)
     text = re.sub(r"(?<![\w.-])(\d+)\.(\d+)(?![\w-]|\.\d)", _spell_decimal, text)
     text = re.sub(r"(?<![\w.-])(\d{1,3}(?:,\d{3})+|\d+)(st|nd|rd|th)(?![\w-])", _spell_ordinal, text, flags=re.I)
     return re.sub(r"(?<![\w.-])(\d{1,3}(?:,\d{3})+|\d+)(?![\w-]|\.\d)", lambda m: int_words(int(m.group(1).replace(",", ""))), text)
@@ -975,12 +979,30 @@ def authored_texts(repo: Path) -> set:
     return out
 
 
+def _spoken_line(s: str) -> str:
+    """DialoguePrompts.spoken_line: a `Name: '...'` signature line is voiced as its quoted words."""
+    s = s.strip()
+    colon = s.find(": ")
+    if colon <= 0 or colon > 40:
+        return s
+    body = s[colon + 2:].strip()
+    return body[1:-1] if len(body) >= 2 and body[0] == body[-1] and body[0] in "'\"" else s
+
+
+def _shown_forms(s: str) -> set:
+    """Every text a string can reach the voice as: whole, BattleDialogue.show_boss_intro's split on the first colon, and spoken_line."""
+    out = {_panel_text(s), _panel_text(_spoken_line(s))}
+    if ":" in s:
+        out.add(_panel_text(s.split(":", 1)[1]))
+    return out
+
+
 def authored_from(doc) -> set:
     out: set = set()
 
     def walk(o):
         if isinstance(o, str):
-            out.add(_panel_text(o))
+            out.update(_shown_forms(o))
         elif isinstance(o, dict):
             for v in o.values():
                 walk(v)
@@ -992,8 +1014,8 @@ def authored_from(doc) -> set:
 
 
 def unreached_lines(sfx: dict, texts: set) -> list:
-    """hero_line keys whose recorded line no authored text matches: the game finds a clip by its text, so an edit leaves it unplayed."""
-    return sorted(k for k, e in sfx.items() if k.startswith("hero_line_") and isinstance(e, dict) and e.get("line")
+    """hero_line and boss_line keys whose recorded line no authored text matches: the game finds a clip by its text, so an edit leaves it unplayed."""
+    return sorted(k for k, e in sfx.items() if k.startswith(("hero_line_", "boss_line_")) and isinstance(e, dict) and e.get("line")
                   and _panel_text(e["line"]) not in texts)
 
 
@@ -1012,11 +1034,11 @@ def bark_texts(personas: dict) -> dict:
 def audit_barks(sfx: dict, texts: dict, heard: dict) -> tuple:
     """(low, voiceless): barks whose take scores under the bar against the text their key shows, worst first, and texts with no clip.
 
-    A bark carrying its own `line` is left to --audit, which already judges it."""
+    A bark carrying its own `line` is left to --audit, which already judges it; a take someone --cleared is left out until it changes."""
     low = []
     for key, want in texts.items():
         e = sfx.get(key)
-        if isinstance(e, dict) and not e.get("line") and key in heard:
+        if isinstance(e, dict) and not e.get("line") and key in heard and not heard_ok(e):
             got = score_heard(want, heard[key])
             if got < 0.95:
                 low.append((round(got, 2), key, want, heard[key]))
@@ -1050,6 +1072,15 @@ def clear_listened(sfx: dict, keys: list) -> list:
     for k in keys:
         sfx[k]["listened_ok"] = sfx[k]["source_sha"]
     return keys
+
+
+def bark_playlist(low: list, sfx: dict, repo: Path) -> str:
+    """The barks still to listen to as an extended M3U, worst first, titled like audit_playlist's."""
+    out = ["#EXTM3U"]
+    for _got, key, want, h in low:
+        out.append(f"#EXTINF:-1,{key} | says: {' '.join(want.split())} | heard: {' '.join(h.split())}")
+        out.append(str((repo / sfx[key]["file"]).resolve()))
+    return "\n".join(out) + "\n"
 
 
 def audit_playlist(rows: list, sfx: dict, repo: Path) -> str:
@@ -1105,6 +1136,23 @@ def _playlist_holds_the_listen_list() -> bool:
     pron = {"queue": ["K Y UW1"], "cue": ["K Y UW1"], "bread": ["B R EH1 D"], "brain": ["B R EY1 N"]}
     paths = [x for x in audit_playlist(audit_manifest(sfx, pron), sfx, Path("/r")).splitlines() if not x.startswith("#")]
     return paths == [str(Path("/r/a.ogg").resolve())]
+
+
+def _bark_after_clear() -> bool:
+    sfx = {"voice_a_b": {"file": "f", "source_sha": "aa"}}
+    texts, heard = {"voice_a_b": "Hi. Bye."}, {"voice_a_b": "Bye."}
+    before = audit_barks(sfx, texts, heard)[0]
+    clear_listened(sfx, ["voice_a_b"])
+    after = audit_barks(sfx, texts, heard)[0]
+    sfx["voice_a_b"]["source_sha"] = "bb"
+    return len(before) == 1 and after == [] and len(audit_barks(sfx, texts, heard)[0]) == 1
+
+
+def _bark_playlist_order() -> bool:
+    sfx = {"voice_a_b": {"file": "a.ogg"}, "voice_a_c": {"file": "c.ogg"}}
+    low, _ = audit_barks(sfx, {"voice_a_b": "Hi. Bye.", "voice_a_c": "Surprise."}, {"voice_a_b": "Bye.", "voice_a_c": "Guzz."})
+    paths = [x for x in bark_playlist(low, sfx, Path("/r")).splitlines() if not x.startswith("#")]
+    return paths == [str(Path("/r/c.ogg").resolve()), str(Path("/r/a.ogg").resolve())]
 
 
 def _clear_refuses() -> bool:
@@ -1185,6 +1233,9 @@ def selftest() -> int:
         ("a number heard as digits scores as the words it is", score_heard("Forty-seven complaints. Seven flagged red.", "47 complaints. 7 flagged red.") == 1.0),
         ("a numeral written on both sides still matches", score_heard("You called yourself Unit 7.", "You called yourself Unit 7.") == 1.0),
         ("a decimal is no longer left as written", spell_numbers("0.3") == "zero point three"),
+        ("a percent sign is said", spell_numbers("25% and 12.5%") == "twenty five percent and twelve point five percent"),
+        ("a number joined to a word is said", spell_numbers("3-frame, 22-b4, 22-B") == "three-frame, 22-b4, 22-B"),
+        ("a spelled-out take of a figure scores whole", score_heard("Twenty-five percent. Three-frame window.", "25%. 3-frame window.") >= 0.99),
         ("a fused digit or a hyphenated code is left as written", spell_numbers("World1 22-B 13-101 1st-class") == "World1 22-B 13-101 1st-class"),
         ("spelling numbers does not hide a dropped word", score_heard("Forty-seven complaints today.", "47 complaints.") < 0.95),
         ("a digit heard as a word is not a drop", _drops("Since day 1.", "Since day one.") == []),
@@ -1210,6 +1261,9 @@ def selftest() -> int:
         ("one extra word still accepted", score_heard("I'm aware.", "I'm aware, yes.") >= 0.95),
         ("silence scores 0", score_heard("Yes.", "") == 0.0),
         ("a recording whose line was split is unreached", unreached_lines({"hero_line_a_0001": {"line": "One. Two."}}, {"One.", "Two."}) == ["hero_line_a_0001"]),
+        ("a boss line authored as `Name: text` reaches its recording", unreached_lines({"boss_line_a_00": {"line": "...Another group."}}, authored_from({"d": ["Pyrroth: ...Another group."]})) == []),
+        ("a boss signature line `Name: 'text'` reaches its recording", unreached_lines({"boss_line_a_01": {"line": "Burn."}}, authored_from({"d": ["Pyrroth: 'Burn.'"]})) == []),
+        ("a rewritten boss line is unreached", unreached_lines({"boss_line_a_02": {"line": "Burn."}}, authored_from({"d": ["Pyrroth: Freeze."]})) == ["boss_line_a_02"]),
         ("a doubled space does not unreach a recording", unreached_lines({"hero_line_a_0001": {"line": "One  two."}}, authored_from({"x": ["One two."]})) == []),
         ("a cleared take leaves the listen list", _audit_after_clear()[0]),
         ("a re-recorded take is listed again though its old take was cleared", _audit_after_clear()[1]),
@@ -1219,6 +1273,8 @@ def selftest() -> int:
         ("a bark that says its line twice is listed", [x[1] for x in audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note that hit a sour note"})[0]] == ["voice_a_b"]),
         ("a bark that says its line is not listed", audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note!"})[0] == []),
         ("a bark text with no clip is named", audit_barks({}, {"voice_a_b": "Hi."}, {})[1] == ["voice_a_b"]),
+        ("a cleared bark leaves the list until its take changes", _bark_after_clear()),
+        ("the bark playlist holds the barks under the bar, worst first", _bark_playlist_order()),
     ]
     for name, ok in arms:
         print(f"  {'ok  ' if ok else 'FAIL'} {name}")
@@ -1246,7 +1302,11 @@ def main() -> int:
             print(f"{got:.2f}  {key:42}  says: {want}  | heard: {h}")
         for key in voiceless:
             print(f"NO CLIP  {key:42}  says: {texts[key]}")
-        print(f"{len(keys)} bark(s) heard: {len(low)} under the bar (listen to these), {len(voiceless)} line(s) with no clip.")
+        cleared = sum(heard_ok(sfx[k]) for k in keys)
+        print(f"{len(keys)} bark(s) heard: {len(low)} under the bar (listen to these), {cleared} already listened to, {len(voiceless)} line(s) with no clip.")
+        if args.playlist:
+            args.playlist.write_text(bark_playlist(low, sfx, repo))
+            print(f"wrote {len(low)} bark(s) to listen to into {args.playlist}; clear each with --cleared KEY")
         return 0
     if args.audit:
         sfx = _manifest_sfx(repo)
@@ -1277,7 +1337,7 @@ def main() -> int:
         gone = unreached_lines(sfx, authored_texts(repo))
         for k in gone:
             print(f"UNREACHED  {k:44}  no dialogue says: {sfx[k]['line'][:90]}")
-        print(f"{len(gone)} recorded hero line(s) no authored dialogue reaches (the text was edited or split after recording).")
+        print(f"{len(gone)} recorded line(s) no authored dialogue reaches (the text was edited or split after recording).")
         return 0
     if not args.files:
         raise SystemExit("name the dialogue files to read (or pass --audit)")
