@@ -1258,6 +1258,9 @@ static func run(party: Array) -> Dictionary:
 			why = "No one's healing spell reaches who is hurt."
 		elif injured_only:
 			why = "Not enough MP to heal anyone."
+		var hushed := _silenced_who_could_help(party)
+		if not hushed.is_empty():
+			why = "%s %s silenced, and there's nothing to cure it with." % [", ".join(hushed), "is" if hushed.size() == 1 else "are"]
 		return _result(false, why, [], spent, {}, [], [], {})
 	var item_parts: Array[String] = []
 	for nm in ctx["items"]:
@@ -1309,6 +1312,28 @@ static func run(party: Array) -> Dictionary:
 		casts.append("%s x%d" % [k, int(ctx["casts"][k])])
 	print("[AutoHeal] %s | casts: %s" % [text, "; ".join(casts)])
 	return _result(true, text, lines, spent, healed, revived, cured, ctx["items"])
+
+
+## Living silenced members holding a field spell, and the MP for it, that would help someone right now: the
+## real blocker when Auto-Heal does nothing, so the refusal names them rather than MP.
+static func _silenced_who_could_help(party: Array) -> Array[String]:
+	var out: Array[String] = []
+	for c in party:
+		if not (_alive(c) and c.has_status("silence")):
+			continue
+		var helps := false
+		for id in c.get_known_abilities():
+			var ability: Dictionary = JobSystem.get_ability(str(id))
+			var k := FieldCast.kind(ability) if not ability.is_empty() else ""
+			if not (k in ["heal", "revive", "cleanse"]) or int(JobSystem.get_ability_mp_cost(c, str(id))) > int(c.current_mp):
+				continue
+			for t in party:
+				if t is Combatant and is_instance_valid(t) and (FieldCast.target_mode(ability) != "self" or t == c) \
+						and FieldCast.refusal(ability, t) == "" and not (k == "cleanse" and t == c and FieldCast._ailments(c).size() == 1):
+					helps = true
+		if helps:
+			out.append(str(c.combatant_name))
+	return out
 
 
 static func _result(ok: bool, text: String, lines: Array, spent: int, healed: Dictionary, revived: Array, cured: Array, items: Dictionary) -> Dictionary:
