@@ -19,6 +19,10 @@ const _PACK_MAX := 8
 func _init() -> void:
 	if not OS.has_feature("web"):
 		return
+	## A streaming build ships no music pck at all; WebMusicStreamer fetches each track instead.
+	if FileAccess.file_exists("res://data/web_music_stream.json"):
+		print("[WebPackLoader] music is streamed per track — no music pck to mount")
+		return
 	var r := mount_all(
 		func(p: String) -> bool: return FileAccess.file_exists(p),
 		func(p: String) -> bool: return ProjectSettings.load_resource_pack(p))
