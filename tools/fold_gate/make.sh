@@ -43,6 +43,7 @@ check_templates() {
     grep -q 'box_busy.sh --marker' "$HERE/$f.sh.tmpl" || { echo "make.sh: $f.sh.tmpl no longer takes its marker path from tools/box_busy.sh --marker" >&2; bad=1; }
     if grep -q '_detached/v3' "$HERE/$f.sh.tmpl"; then echo "make.sh: $f.sh.tmpl scans a _detached directory itself; ask tools/box_busy.sh --publish" >&2; bad=1; fi
   done
+  grep -q 'SCRIPTS MISMATCH' "$HERE/chain.sh.tmpl" || { echo "make.sh: chain.sh.tmpl no longer refuses a gate whose Scripts differ from authored" >&2; bad=1; }
   # A typed budget goes stale as the suite grows: 1200 wedged .692 when green runs reached 1119s.
   if grep -q 'RUN_TESTS_TIMEOUT=' "$HERE/gate.sh.tmpl"; then echo "make.sh: gate.sh.tmpl types its own RUN_TESTS_TIMEOUT; leave the budget to run_tests.sh" >&2; bad=1; fi
   return "$bad"

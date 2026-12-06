@@ -124,5 +124,12 @@ tail -14 tmp/rungate@NNN@.out
 ## rungate always exits 0 (its last line is an echo): the verdict is the gate's own EC line.
 GE=$(sed -n 's/^GATE@NNN@ EC=\([0-9]*\).*/\1/p' tmp/gate@NNN@.out 2>/dev/null | tail -1)
 [ -n "$GE" ] || { echo "GATE VERDICT MISSING — no 'GATE@NNN@ EC=' line in tmp/gate@NNN@.out"; exit 3; }
+## A script that fails to PARSE is skipped by GUT and the run still exits 0 (.862: 3460 of 3462, two stubs off #414).
+AU=$(sed -n 's/^authored: \([0-9]*\).*/\1/p' tmp/gate@NNN@.out | tail -1)
+SC=$(sed -n 's/^Scripts[[:space:]]\{1,\}\([0-9]\{1,\}\)$/\1/p' tmp/gate@NNN@.out | tail -1)
+if [ "$GE" -eq 0 ] && { [ -z "$AU" ] || [ -z "$SC" ] || [ "$SC" != "$AU" ]; }; then
+  echo "SCRIPTS MISMATCH: Scripts ${SC:-?} vs authored ${AU:-?} — a test file did not run (parse error?): grep -a 'Failed to load script' tmp/gate@NNN@.raw"
+  GE=5
+fi
 echo "GATE VERDICT EC=$GE"
 exit "$GE"
