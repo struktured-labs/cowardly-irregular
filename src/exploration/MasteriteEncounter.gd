@@ -53,6 +53,7 @@ const FRAME_H: int = 32
 @export var defeat_flag_name: String = ""
 
 var _fired: bool = false
+var _active: bool = false
 
 
 func _ready() -> void:
@@ -73,6 +74,16 @@ func _ready() -> void:
 		monitoring = false
 		return
 
+	_activate()
+
+
+## Live because a quest-step prereq can open while the player stands in the village (#406: Tempo waits for the search).
+func _activate() -> void:
+	if _active:
+		return
+	_active = true
+	visible = true
+	set_deferred("monitoring", true)
 	_build_collision()
 	_build_silhouette()
 	body_entered.connect(_on_body_entered)
@@ -84,7 +95,7 @@ func defeat_flag() -> String:
 
 ## Re-notify when the quest moves onto this step. The load catch-up already ran, and a one-shot fight will not.
 func _listen_for_the_step() -> void:
-	if quest_flag == "":
+	if quest_flag == "" and prereq_flag == "":
 		return
 	var qs = get_node_or_null("/root/QuestSystem")
 	if qs == null:
@@ -98,6 +109,8 @@ func _listen_for_the_step() -> void:
 func _on_quest_progress(_a = null, _b = null) -> void:
 	if _defeat_flag_set():
 		_notify_quest()
+	elif not _active and not _fired and _prereq_met():
+		_activate()
 
 
 ## notify_flag advances only a CURRENT custom objective whose required_flag
