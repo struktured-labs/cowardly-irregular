@@ -1300,13 +1300,18 @@ static func run(party: Array) -> Dictionary:
 	if still_ailing > 0:
 		left.append("%d still ailing" % still_ailing)
 	var text := "Auto-Heal (%d MP): %s." % [spent, "; ".join(detail)]
+	## A silenced healer with the MP for a spell is why the rest is left, not MP: name them, as the refusal does.
+	var hushed_left: Array[String] = []
 	if not left.is_empty():
-		text += " Out of MP and items, %s." % ", ".join(left)
+		hushed_left = _silenced_who_could_help(party)
+	var stuck := "Out of MP and items" if hushed_left.is_empty() else "%s %s silenced and nothing cures it" % [", ".join(hushed_left), "is" if hushed_left.size() == 1 else "are"]
+	if not left.is_empty():
+		text += " %s%s %s." % [stuck, "," if hushed_left.is_empty() else ";", ", ".join(left)]
 	var lines: Array[String] = ["Auto-Heal: %d MP spent" % spent]
 	for d in detail:
 		lines.append(d.substr(0, 1).to_upper() + d.substr(1))
 	if not left.is_empty():
-		lines.append("Out of MP and items: %s" % ", ".join(left))
+		lines.append("%s: %s" % [stuck, ", ".join(left)])
 	var casts: Array[String] = []
 	for k in ctx["casts"]:
 		casts.append("%s x%d" % [k, int(ctx["casts"][k])])
