@@ -1012,11 +1012,11 @@ def bark_texts(personas: dict) -> dict:
 def audit_barks(sfx: dict, texts: dict, heard: dict) -> tuple:
     """(low, voiceless): barks whose take scores under the bar against the text their key shows, worst first, and texts with no clip.
 
-    A bark carrying its own `line` is left to --audit, which already judges it."""
+    A bark carrying its own `line` is left to --audit, which already judges it; a take someone --cleared is left out until it changes."""
     low = []
     for key, want in texts.items():
         e = sfx.get(key)
-        if isinstance(e, dict) and not e.get("line") and key in heard:
+        if isinstance(e, dict) and not e.get("line") and key in heard and not heard_ok(e):
             got = score_heard(want, heard[key])
             if got < 0.95:
                 low.append((round(got, 2), key, want, heard[key]))
@@ -1050,6 +1050,15 @@ def clear_listened(sfx: dict, keys: list) -> list:
     for k in keys:
         sfx[k]["listened_ok"] = sfx[k]["source_sha"]
     return keys
+
+
+def bark_playlist(low: list, sfx: dict, repo: Path) -> str:
+    """The barks still to listen to as an extended M3U, worst first, titled like audit_playlist's."""
+    out = ["#EXTM3U"]
+    for _got, key, want, h in low:
+        out.append(f"#EXTINF:-1,{key} | says: {' '.join(want.split())} | heard: {' '.join(h.split())}")
+        out.append(str((repo / sfx[key]["file"]).resolve()))
+    return "\n".join(out) + "\n"
 
 
 def audit_playlist(rows: list, sfx: dict, repo: Path) -> str:
@@ -1105,6 +1114,23 @@ def _playlist_holds_the_listen_list() -> bool:
     pron = {"queue": ["K Y UW1"], "cue": ["K Y UW1"], "bread": ["B R EH1 D"], "brain": ["B R EY1 N"]}
     paths = [x for x in audit_playlist(audit_manifest(sfx, pron), sfx, Path("/r")).splitlines() if not x.startswith("#")]
     return paths == [str(Path("/r/a.ogg").resolve())]
+
+
+def _bark_after_clear() -> bool:
+    sfx = {"voice_a_b": {"file": "f", "source_sha": "aa"}}
+    texts, heard = {"voice_a_b": "Hi. Bye."}, {"voice_a_b": "Bye."}
+    before = audit_barks(sfx, texts, heard)[0]
+    clear_listened(sfx, ["voice_a_b"])
+    after = audit_barks(sfx, texts, heard)[0]
+    sfx["voice_a_b"]["source_sha"] = "bb"
+    return len(before) == 1 and after == [] and len(audit_barks(sfx, texts, heard)[0]) == 1
+
+
+def _bark_playlist_order() -> bool:
+    sfx = {"voice_a_b": {"file": "a.ogg"}, "voice_a_c": {"file": "c.ogg"}}
+    low, _ = audit_barks(sfx, {"voice_a_b": "Hi. Bye.", "voice_a_c": "Surprise."}, {"voice_a_b": "Bye.", "voice_a_c": "Guzz."})
+    paths = [x for x in bark_playlist(low, sfx, Path("/r")).splitlines() if not x.startswith("#")]
+    return paths == [str(Path("/r/c.ogg").resolve()), str(Path("/r/a.ogg").resolve())]
 
 
 def _clear_refuses() -> bool:
@@ -1219,6 +1245,8 @@ def selftest() -> int:
         ("a bark that says its line twice is listed", [x[1] for x in audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note that hit a sour note"})[0]] == ["voice_a_b"]),
         ("a bark that says its line is not listed", audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note!"})[0] == []),
         ("a bark text with no clip is named", audit_barks({}, {"voice_a_b": "Hi."}, {})[1] == ["voice_a_b"]),
+        ("a cleared bark leaves the list until its take changes", _bark_after_clear()),
+        ("the bark playlist holds the barks under the bar, worst first", _bark_playlist_order()),
     ]
     for name, ok in arms:
         print(f"  {'ok  ' if ok else 'FAIL'} {name}")
@@ -1246,7 +1274,11 @@ def main() -> int:
             print(f"{got:.2f}  {key:42}  says: {want}  | heard: {h}")
         for key in voiceless:
             print(f"NO CLIP  {key:42}  says: {texts[key]}")
-        print(f"{len(keys)} bark(s) heard: {len(low)} under the bar (listen to these), {len(voiceless)} line(s) with no clip.")
+        cleared = sum(heard_ok(sfx[k]) for k in keys)
+        print(f"{len(keys)} bark(s) heard: {len(low)} under the bar (listen to these), {cleared} already listened to, {len(voiceless)} line(s) with no clip.")
+        if args.playlist:
+            args.playlist.write_text(bark_playlist(low, sfx, repo))
+            print(f"wrote {len(low)} bark(s) to listen to into {args.playlist}; clear each with --cleared KEY")
         return 0
     if args.audit:
         sfx = _manifest_sfx(repo)
