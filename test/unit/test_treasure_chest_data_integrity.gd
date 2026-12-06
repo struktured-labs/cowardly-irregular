@@ -72,6 +72,34 @@ func _extract(pattern: String, text: String) -> Array:
 	return out
 
 
+## [id, source] for every dungeon chest, mirroring WhisperingCave and DragonCave._place_floor_treasure.
+func _dungeon_chest_ids() -> Array:
+	var out: Array = []
+	var authored: Dictionary = FirstDungeonLoot.floor_chests()
+	for f in authored:
+		for c in authored[f]:
+			if c is Dictionary and str(c.get("id", "")) != "":
+				out.append([str(c["id"]), "FirstDungeonLoot floor %s" % str(f)])
+	var caves := 0
+	for path in _dir_gd_files(DUNGEON_DIR):
+		if not RegEx.create_from_string("cave_id\\s*=\\s*\"").search(_read(path)):
+			continue
+		var cave = load(path).new()
+		autofree(cave)
+		caves += 1
+		for f in (cave.floor_layouts as Dictionary):
+			var n := 0
+			for row in (cave.floor_layouts[f] as Array):
+				n += str(row).count("T")
+			## No T marker: the base drops one fallback chest on every non-final floor.
+			if n == 0 and int(f) < int(cave.total_floors):
+				n = 1
+			for i in n:
+				out.append(["%s_f%d_c%d" % [cave.cave_id, int(f), i], path.get_file()])
+	assert_gt(caves, 12, "CONTROL: only %d DragonCave subclasses instantiated" % caves)
+	return out
+
+
 func test_every_overworld_has_at_least_8_chests() -> void:
 	for world in OVERWORLDS:
 		var ids := _extract("\\{\"id\": \"([a-z0-9_]+)\"", _read(OVERWORLDS[world]))
@@ -96,6 +124,15 @@ func test_all_chest_ids_are_globally_unique() -> void:
 			if seen.has(id):
 				dupes.append("%s (in %s and %s)" % [id, seen[id], path])
 			seen[id] = path
+	## Dungeon chests write the same "chest_<id>" flag but are built at runtime, so no literal above sees them.
+	var dungeon := _dungeon_chest_ids()
+	var dungeon_ids: Array = dungeon.map(func(p): return p[0])
+	assert_has(dungeon_ids, "cave_f3", "CONTROL: Whispering Cave's authored chests must be in the corpus")
+	assert_has(dungeon_ids, "fire_dragon_cave_f1_c0", "CONTROL: DragonCave's T-marker keys must be in the corpus")
+	for pair in dungeon:
+		if seen.has(pair[0]):
+			dupes.append("%s (in %s and %s)" % [pair[0], seen[pair[0]], pair[1]])
+		seen[pair[0]] = pair[1]
 	assert_eq(dupes.size(), 0,
 		"chest_id collision = two chests share one opened-flag (silent double-open). Dupes: %s" % str(dupes.slice(0, 8)))
 
