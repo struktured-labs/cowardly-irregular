@@ -98,5 +98,6 @@ func test_the_card_still_spans_the_screen() -> void:
 	assert_gt(at, -1, "CONTROL: the chapter card's step is found")
 	var body := src.substr(at, 2500)
 	assert_true(body.contains("title_label.size = Vector2(screen_size.x"), "the title label is no longer screen-wide: re-derive this file's box")
+	assert_true(body.contains("sub_label.size = Vector2(screen_size.x"), "the subtitle label is no longer screen-wide: re-derive this file's box")
 	assert_true(body.contains("TextScale.scaled(%d)" % TITLE_BASE) and body.contains("TextScale.scaled(%d)" % SUB_BASE),
 		"the card's base font sizes changed: update TITLE_BASE / SUB_BASE")
