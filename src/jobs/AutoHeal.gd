@@ -1036,12 +1036,42 @@ static func _unsilence_a_reviver(party: Array, ctx: Dictionary, cured: Array) ->
 		if not cr.is_empty():
 			ctx["casts"]["%s: %s" % [cr["caster"], cr["spell"]]] = 1 + int(ctx["casts"].get("%s: %s" % [cr["caster"], cr["spell"]], 0))
 		else:
-			_use_items(party, "cure", ctx, m)
+			_use_items(party, "cure", ctx, m, ["silence"])
 		var now := FieldCast._ailments(m)
 		var lifted: Array = had.filter(func(s): return not now.has(s))
 		if not lifted.is_empty():
 			cured.append("%s (%s)" % [m.combatant_name, ", ".join(lifted)])
 		if not m.has_status("silence"):
+			return
+
+
+## When someone is ailing and nobody can cast a cleanse spell, but a living member who knows one (with the MP for it)
+## is only silenced: lift just their silence with an item, so step 2's spells cure the rest for MP instead of items.
+static func _unsilence_a_cleanser(party: Array, ctx: Dictionary, cured: Array) -> void:
+	var ailing: Array = []
+	for t in party:
+		if _alive(t) and not FieldCast._ailments(t).is_empty():
+			ailing.append(t)
+	for c in party:
+		for t in ailing:
+			if not _cheapest_spell(c, "cleanse", t).is_empty():
+				return
+	for m in party:
+		if not (_alive(m) and m.has_status("silence")):
+			continue
+		var useful := false
+		for id in m.get_known_abilities():
+			var ability: Dictionary = JobSystem.get_ability(str(id))
+			if ability.is_empty() or FieldCast.kind(ability) != "cleanse" or int(JobSystem.get_ability_mp_cost(m, str(id))) > int(m.current_mp):
+				continue
+			for t in ailing:
+				if (t == m and FieldCast._ailments(m).size() > 1) or (t != m and FieldCast.target_mode(ability) != "self"):
+					useful = true
+		if not useful:
+			continue
+		_use_items(party, "cure", ctx, m, ["silence"])
+		if not m.has_status("silence"):
+			cured.append("%s (silence)" % m.combatant_name)
 			return
 
 
@@ -1071,7 +1101,7 @@ static func _fallen_reviver(party: Array):
 
 ## Spend consumables for ONE stage (revive, heal or cure). Every use is re-checked by ItemSystem's own
 ## no-op guard first, so the bag is never spent on something that would do nothing.
-static func _use_items(party: Array, kind: String, ctx: Dictionary, only = null) -> void:
+static func _use_items(party: Array, kind: String, ctx: Dictionary, only = null, ailments_only: Array = []) -> void:
 	if party.is_empty():
 		return
 	var members := _member_states(party)
@@ -1080,6 +1110,8 @@ static func _use_items(party: Array, kind: String, ctx: Dictionary, only = null)
 			if party[i] != only:
 				members[i]["revivable"] = false
 				members[i]["ailments"] = []
+			elif not ailments_only.is_empty():
+				members[i]["ailments"] = (members[i]["ailments"] as Array).filter(func(s): return ailments_only.has(s))
 	var items := _gather_items(party, members)
 	if items.is_empty():
 		return
@@ -1168,6 +1200,8 @@ static func run(party: Array) -> Dictionary:
 			revived.append(str(t.combatant_name))
 
 	## 2. CURE what outlasts a battle (before heal when MP is short; struktured 2026-12-05): the cheapest cleanse spell, else a curative item.
+	## A silenced Esuna caster gets the item first, so their spell (not the bag) covers everyone else.
+	_unsilence_a_cleanser(party, ctx, cured)
 	for t in party:
 		if t is Combatant and is_instance_valid(t) and t.is_alive and not FieldCast._ailments(t).is_empty():
 			var had := FieldCast._ailments(t)
