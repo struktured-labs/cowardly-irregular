@@ -162,3 +162,40 @@ func test_h_with_the_overworld_menu_open_does_nothing() -> void:
 	_press_h()
 	assert_eq((p[1] as Combatant).current_hp, hp_before, "H over the open field menu must not heal")
 	assert_eq((p[0] as Combatant).current_mp, 60, "H over the open field menu must not spend MP")
+
+
+## The other gates on H: an input lock (dialogue, cutscene), a map transition, the party-chat menu. Each would
+## otherwise heal and spend MP behind whatever holds the screen.
+func _assert_h_refused(why: String, p: Array) -> void:
+	var hp_before := (p[1] as Combatant).current_hp
+	_press_h()
+	assert_eq((p[1] as Combatant).current_hp, hp_before, "H %s must not heal" % why)
+	assert_eq((p[0] as Combatant).current_mp, 60, "H %s must not spend MP" % why)
+
+
+func test_h_during_an_input_lock_does_nothing() -> void:
+	var p := _party()
+	await _make_gl([p[0], p[1]])
+	InputLockManager.push_lock("test_auto_heal_dialogue")
+	assert_true(InputLockManager.is_locked(), "PRECONDITION: the lock took")
+	_assert_h_refused("under a dialogue lock", p)
+	InputLockManager.pop_lock("test_auto_heal_dialogue")
+	assert_false(InputLockManager.is_locked(), "the lock is released for later tests")
+
+
+func test_h_mid_transition_does_nothing() -> void:
+	var p := _party()
+	await _make_gl([p[0], p[1]])
+	_gl._transition_in_progress = true
+	_assert_h_refused("mid-transition", p)
+	_gl._transition_in_progress = false
+
+
+func test_h_with_party_chat_open_does_nothing() -> void:
+	var p := _party()
+	await _make_gl([p[0], p[1]])
+	var chat := Control.new()
+	add_child_autofree(chat)
+	_gl._party_chat_menu = chat
+	_assert_h_refused("over the party-chat menu", p)
+	_gl._party_chat_menu = null
