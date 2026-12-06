@@ -459,9 +459,14 @@ func _inline_party_ap(box: Node) -> void:
 		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_label.text = compact_party_name(name_label.text)
 		## cowir-main 26507: the row widens before the name is cut below PARTY_NAME_MIN_CHARS letters.
-		var keep: String = name_label.text.left(PARTY_NAME_MIN_CHARS)
+		var keep: String = party_name_floor_text(name_label.text)
 		var px: int = name_label.get_theme_font_size("font_size")
 		name_label.custom_minimum_size.x = ceilf(name_label.get_theme_font("font").get_string_size(keep, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x) + 2.0
+
+
+## The narrowest the name may draw: its first PARTY_NAME_MIN_CHARS letters plus the "…" a trim adds, or the whole name if shorter.
+static func party_name_floor_text(full: String) -> String:
+	return full if full.length() <= PARTY_NAME_MIN_CHARS else full.left(PARTY_NAME_MIN_CHARS) + "…"
 
 
 ## The name as it rides beside AP: the job and level in brackets go first, so "Hero" stays whole before any letter is cut.
