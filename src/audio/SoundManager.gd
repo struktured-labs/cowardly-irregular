@@ -842,6 +842,18 @@ func _setup_audio_players() -> void:
 	_ambient_player.bus = "Master"
 	add_child(_ambient_player)
 	_ambient_player.finished.connect(_on_ambient_finished)
+	## Web plays SAMPLES by default: each track is decoded whole into tab memory (~35 MB for 3 min); beds stream instead (Tesla OOM, 2026-12-06).
+	apply_bed_playback(OS.has_feature("web"))
+
+
+func apply_bed_playback(is_web: bool) -> void:
+	for p in [_music_player, _music_player_b, _ambient_player]:
+		p.playback_type = bed_playback_type(is_web)
+
+
+## Music and ambient beds: streamed on web, where SAMPLE would hold every played track decoded in the tab.
+static func bed_playback_type(is_web: bool) -> AudioServer.PlaybackType:
+	return AudioServer.PLAYBACK_TYPE_STREAM if is_web else AudioServer.PLAYBACK_TYPE_DEFAULT
 
 
 func _setup_default_ability_sounds() -> void:
