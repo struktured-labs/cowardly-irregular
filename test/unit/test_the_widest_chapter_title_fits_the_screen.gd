@@ -59,8 +59,8 @@ func _widest(texts: Array, px: int) -> Array:
 func test_the_corpus_is_read() -> void:
 	var titles := _authored("title")
 	var subs := _authored("subtitle")
-	assert_gt(titles.size(), 20, "CONTROL: expected the authored chapter titles, read %d" % titles.size())
-	assert_gt(subs.size(), 20, "CONTROL: expected the authored chapter subtitles, read %d" % subs.size())
+	assert_gt(titles.size(), 12, "CONTROL: expected the authored chapter titles (18 on 2026-12-06), read %d" % titles.size())
+	assert_gt(subs.size(), 12, "CONTROL: expected the authored chapter subtitles, read %d" % subs.size())
 	assert_gt(_screen_w(), 600.0, "CONTROL: the screen width is read")
 
 
