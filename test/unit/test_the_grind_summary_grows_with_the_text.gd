@@ -200,6 +200,7 @@ func test_no_text_size_draws_a_stats_row_below_the_authored_size() -> void:
 			if str(l.text) != "Battles Won":
 				continue
 			var f: Font = l.get_theme_font("font")
+			assert_eq(f, UiFont.display(), "at %sx the row draws in a face the Summary does not measure its columns with" % scale)
 			var drawn: float = f.get_string_size("Battles Won", HORIZONTAL_ALIGNMENT_LEFT, -1, int(l.get_theme_font_size("font_size"))).x
 			var authored: float = f.get_string_size("Battles Won", HORIZONTAL_ALIGNMENT_LEFT, -1, SummaryScript.ROW_FONT_SIZE).x
 			judged += 1

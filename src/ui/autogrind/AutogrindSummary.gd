@@ -231,7 +231,7 @@ func _build_ui() -> void:
 		if (panel_w - 20.0) / 2.0 >= value_left + maxf(_grew(170.0), value_w + 2.0) + _grew(30.0):
 			rows_per_col = int(ceil(stats_data.size() / 2.0))
 		else:
-			## One column shrank a long session's rows to 9 px, half the authored size, at 1.0x and 2.0x: two columns on the widest panel, at the largest font that fits, never below the authored row.
+			## One column shrank a long session's rows to 9 px, half the authored size, at 1.0x and 2.0x: two columns on the widest panel, at the largest font that fits, never below the authored row. If even that cannot fit, the one-column shrink below still applies.
 			var wide: float = maxf(panel_w, vp_size.x - 80.0)
 			for px in range(probe_px, ROW_FONT_SIZE - 1, -1):
 				var w: Vector2 = _widest_row(stats_data, px)
