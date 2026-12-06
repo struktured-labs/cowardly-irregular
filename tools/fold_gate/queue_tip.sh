@@ -2,6 +2,7 @@
 # queue_tip.sh — record one READY tip for fold NNN, checked against origin, in both files fold.sh is fed from.
 #
 #   tools/fold_gate/queue_tip.sh NNN <branch> <sha>   (branch with or without the lane/ prefix)
+#   tools/fold_gate/queue_tip.sh NNN --first <branch> <sha>   (queued, then moved to the head: it folds before every other tip)
 #   tools/fold_gate/queue_tip.sh NNN --list
 #   tools/fold_gate/queue_tip.sh NNN --couple <branch> <branch> ...   (all fold together or none do)
 #   tools/fold_gate/queue_tip.sh NNN --drop <branch>   (out of BOTH files; a hand edit of one made --list refuse, .862)
@@ -120,6 +121,13 @@ drop() {
   echo "dropped $b:$old from $args and $ver"
 }
 
+first() {
+  local nnn="$1" b="${2#lane/}" args; queue "$1" "$2" "${3:-}" || return
+  args="$(dest_dir)/fold_args_$nnn.txt"
+  { awk -F: -v b="$b" '$1==b' "$args"; awk -F: -v b="$b" '$1!=b' "$args"; } > "$args.new" && mv "$args.new" "$args"
+  echo "moved $b to the head of $args"
+}
+
 couple() {
   local nnn="$1" dir; shift; dir="$(dest_dir)"
   [ "$#" -ge 2 ] || { echo "usage: queue_tip.sh NNN --couple <branch> <branch> ..." >&2; return 2; }
@@ -145,6 +153,14 @@ selftest() {
   arm "the re-queue replaced, not appended"     0 "1 tip(s), 1 verified"              list 990
   [ "$(cat "$d/fold_verified_990.txt")" = "${t1:0:9}" ] && echo "ok   the verified file holds the bare sha" \
     || { echo "FAIL the verified file holds: $(cat "$d/fold_verified_990.txt")"; fails=1; }
+  QUEUE_DIR="$d" QUEUE_NO_FETCH=1 queue 994 zz-queue-selftest "${t1:0:9}" >/dev/null
+  echo "zz-later:${t2:0:9}" >> "$d/fold_args_994.txt"; echo "${t2:0:9}" >> "$d/fold_verified_994.txt"
+  arm "--first moves a re-queued tip to the head" 0 "moved zz-queue-selftest to the head" first 994 zz-queue-selftest "${t2:0:9}"
+  [ "$(head -1 "$d/fold_args_994.txt")" = "zz-queue-selftest:${t2:0:9}" ] && [ "$(wc -l < "$d/fold_args_994.txt")" = 2 ] \
+    && echo "ok   the head is the --first tip, listed once" || { echo "FAIL --first order: $(tr '\n' ' ' < "$d/fold_args_994.txt")"; fails=1; }
+  arm "--first refuses what queue refuses"     1 "is not on origin/lane/zz-queue-selftest" first 994 zz-queue-selftest "${t3:0:9}"
+  [ "$(head -1 "$d/fold_args_994.txt")" = "zz-queue-selftest:${t2:0:9}" ] && echo "ok   a refused --first left the order alone" \
+    || { echo "FAIL a refused --first changed the order"; fails=1; }
   arm "a sha off the branch is refused"        1 "is not on origin/lane/zz-queue-selftest" queue 990 zz-queue-selftest "${t3:0:9}"
   arm "a sha already on main is refused"       1 "already on origin/main"             queue 990 zz-queue-selftest "${base:0:9}"
   arm "a sha that names nothing is refused"    1 "names no commit"                    queue 990 zz-queue-selftest 0000000feedface
@@ -191,5 +207,5 @@ selftest() {
 case "${1:-}" in
   --source-only) return 0 2>/dev/null || exit 0 ;;
   --selftest) selftest ;;
-  *) [ "${2:-}" = "--list" ] && { list "$1"; exit; }; [ "${2:-}" = "--drop" ] && { drop "$1" "${3:-}"; exit; }; [ "${2:-}" = "--couple" ] && { n="$1"; shift 2; couple "$n" "$@"; exit; }; [ "$#" = 3 ] || { sed -n 3,5p "$0" >&2; exit 2; }; queue "$@" ;;
+  *) [ "${2:-}" = "--list" ] && { list "$1"; exit; }; [ "${2:-}" = "--drop" ] && { drop "$1" "${3:-}"; exit; }; [ "${2:-}" = "--first" ] && { first "$1" "${3:-}" "${4:-}"; exit; }; [ "${2:-}" = "--couple" ] && { n="$1"; shift 2; couple "$n" "$@"; exit; }; [ "$#" = 3 ] || { sed -n 3,5p "$0" >&2; exit 2; }; queue "$@" ;;
 esac
