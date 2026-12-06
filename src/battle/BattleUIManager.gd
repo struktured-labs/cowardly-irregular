@@ -297,8 +297,8 @@ func _create_character_status_box(idx: int, member: Combatant) -> VBoxContainer:
 	## actually fits the slot instead of relying on overflow.
 	var hp_bar_h: int = 22 if party_size <= 4 else 16
 	var mp_bar_h: int = 18 if party_size <= 4 else 12
-	hp_bar_h = bar_height_for_text(hp_bar_h, 15)
-	mp_bar_h = bar_height_for_text(mp_bar_h, 13)
+	hp_bar_h = bar_height_for_text(hp_bar_h, HP_NUMBER_PX)
+	mp_bar_h = bar_height_for_text(mp_bar_h, MP_NUMBER_PX)
 	var box = VBoxContainer.new()
 	box.name = "Character%d" % (idx + 1)
 
@@ -350,7 +350,7 @@ func _create_character_status_box(idx: int, member: Combatant) -> VBoxContainer:
 	var hp_label = Label.new()
 	hp_label.name = "HPLabel"
 	hp_label.text = "HP: %d/%d" % [member.current_hp, member.max_hp]
-	hp_label.add_theme_font_size_override("font_size", TextScale.scaled(15))
+	hp_label.add_theme_font_size_override("font_size", TextScale.scaled(HP_NUMBER_PX))
 	_outline_bar_label(hp_label)
 	hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -370,7 +370,7 @@ func _create_character_status_box(idx: int, member: Combatant) -> VBoxContainer:
 	var mp_label = Label.new()
 	mp_label.name = "MPLabel"
 	mp_label.text = "MP: %d/%d" % [member.current_mp, member.max_mp]
-	mp_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	mp_label.add_theme_font_size_override("font_size", TextScale.scaled(MP_NUMBER_PX))
 	_outline_bar_label(mp_label)
 	mp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -459,9 +459,14 @@ func _inline_party_ap(box: Node) -> void:
 		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_label.text = compact_party_name(name_label.text)
 		## cowir-main 26507: the row widens before the name is cut below PARTY_NAME_MIN_CHARS letters.
-		var keep: String = name_label.text.left(PARTY_NAME_MIN_CHARS)
+		var keep: String = party_name_floor_text(name_label.text)
 		var px: int = name_label.get_theme_font_size("font_size")
 		name_label.custom_minimum_size.x = ceilf(name_label.get_theme_font("font").get_string_size(keep, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x) + 2.0
+
+
+## The narrowest the name may draw: its first PARTY_NAME_MIN_CHARS letters plus the "…" a trim adds, or the whole name if shorter.
+static func party_name_floor_text(full: String) -> String:
+	return full if full.length() <= PARTY_NAME_MIN_CHARS else full.left(PARTY_NAME_MIN_CHARS) + "…"
 
 
 ## The name as it rides beside AP: the job and level in brackets go first, so "Hero" stays whole before any letter is cut.
@@ -527,9 +532,23 @@ func compact_party_panel_step(panel_bottom: float, limit_y: float) -> bool:
 	return true
 
 
-## A party bar's ruled height grown with its number's Text Size, never below the ruled height (controller 26234: 200% cut the digits).
+## The party bars' numbers, in requested px; the bar heights are derived from these.
+const HP_NUMBER_PX := 15
+const MP_NUMBER_PX := 14
+## Pixels kept clear above and below a bar's drawn digits.
+const BAR_INK_MARGIN := 1
+
+
+## A party bar's ruled height grown with its number's Text Size (controller 26234), and never shorter than the digits the pixel face draws (.862: 14 px of MP digits in a 12 px bar).
 static func bar_height_for_text(ruled: int, base_px: int) -> int:
-	return int(ceil(float(ruled) * maxf(1.0, float(TextScale.scaled(base_px)) / float(base_px))))
+	var px: int = TextScale.scaled(base_px)
+	var grown := int(ceil(float(ruled) * maxf(1.0, float(px) / float(base_px))))
+	return maxi(grown, digits_ink_height(px) + 2 * BAR_INK_MARGIN)
+
+
+## How tall the pixel face draws a line of digits at a requested size: its rows times the whole-multiple scale it snaps to.
+static func digits_ink_height(px: int) -> int:
+	return UiFont.ROWS * UiFont.scale_for(px)
 
 
 ## BBCode color for an AP readout. +4 (full bank) is gold so a maxed bar is not more lime.
@@ -942,7 +961,7 @@ func enemy_list_cap() -> float:
 	var log_panel := _scene.get_node_or_null("UI/BattleLogPanel") as Control
 	if log_panel != null and _scene.has_method("_log_panel_chrome"):
 		log_need = _scene._log_panel_chrome(log_panel) + _scene.LOG_PANEL_MIN_TEXT_HEIGHT + _scene.LOG_PANEL_GAP
-	var card_top: float = _scene.get_viewport_rect().size.y - CTB_REST_TOP
+	var card_top: float = _scene.get_viewport_rect().size.y - ctb_rest_top()
 	var first_box: float = 0.0
 	if not _enemy_status_boxes.is_empty() and is_instance_valid(_enemy_status_boxes[0]):
 		first_box = _enemy_status_boxes[0].get_combined_minimum_size().y
@@ -1273,6 +1292,21 @@ const LEFT_COLUMN_RIGHT := 205.0
 const CTB_REST_TOP := 230.0
 var _ctb_panel: PanelContainer = null
 
+
+## How far above the bottom edge the turn-order card's top really sits: its resting 230, or higher when five rows (or a bigger Text Size) make it grow upward past that. Capped at half the screen so a first-layout wrap cannot steal the whole column.
+func ctb_rest_top() -> float:
+	var rest: float = CTB_REST_TOP
+	if _ctb_panel != null and is_instance_valid(_ctb_panel):
+		rest = maxf(rest, _ctb_panel.get_combined_minimum_size().y + 10.0)
+	return minf(rest, _scene.get_viewport_rect().size.y * 0.5) if _scene != null else rest
+
+
+## The card grew or shrank upward: the enemy list and the log both budget against its top, so refit them.
+func _on_ctb_card_resized() -> void:
+	_fit_enemy_scroll()
+	if _scene != null and is_instance_valid(_scene) and _scene.has_method("_reposition_battle_log_panel"):
+		_scene._reposition_battle_log_panel()
+
 func _update_turn_order_strip() -> void:
 	"""Show upcoming turn order as a vertical CTB timeline on the right"""
 	# Create timeline panel on first call
@@ -1303,6 +1337,7 @@ func _update_turn_order_strip() -> void:
 		_ctb_panel.grow_horizontal = Control.GROW_DIRECTION_END
 		_ctb_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		_scene.get_node("UI").add_child(_ctb_panel)
+		_ctb_panel.minimum_size_changed.connect(_on_ctb_card_resized)
 
 		# Header
 		var header = Label.new()

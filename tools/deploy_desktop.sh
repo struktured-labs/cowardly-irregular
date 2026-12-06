@@ -35,6 +35,7 @@
 #   tools/deploy_linux.sh                      build + verify only  (default)
 #   tools/deploy_linux.sh --publish [version]  build + verify + butler push
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/xvfb_guard.sh"  # /tmp-space + WAYLAND guard (cowardly-irregular#515)
 cd "$(cd "$(dirname "$0")/.." && pwd)"
 
 PUBLISH=0
@@ -726,6 +727,7 @@ if [ "$PLAT" = "linux" ] || [ "$PLAT" = "windows" ]; then
         echo "[${PLAT}] gate 3b: SKIPPED — wine absent, combat is UNVERIFIED" >&2
     else
         echo "[${PLAT}] gate 3b: combat smoke (isolated profile)"
+        xvfb_guard "[${PLAT}]" || exit 3
         # THE ISOLATOR DIFFERS BY PLATFORM, and that is the whole reason windows was skipped.
         # A linux build resolves user:// from $HOME, so redirecting HOME relocates the profile.
         # A wine build resolves it through %APPDATA% INSIDE THE WINEPREFIX, so HOME redirection

@@ -95,12 +95,20 @@ def line_keys(man):
 
 
 def classes(man):
-    """(name, keys, target). Disjoint by construction, checked rather than assumed."""
-    party, lines = voice_keys(man), line_keys(man)
-    overlap = set(party) & set(lines)
+    """(name, keys, target). The class is the PLAYER, not the key's prefix.
+
+    An entry with a `line` field is reached by play_voiced_line and levelled as a line, whatever its
+    key starts with. The party's Advance barks (voice_<job>_big_advance*, 2026-11-30) are keyed
+    voice_ and carry `line`: this used to REFUSE on them as ambiguous, which stopped every re-level
+    on main. Their own author had levelled all 12 to the line target (measured: each lands at
+    -16.0), so the data already answered the question the refusal asked. Disjoint by construction,
+    and still checked."""
+    lines = line_keys(man)
+    line_set = set(lines)
+    party = [k for k in voice_keys(man) if k not in line_set]
+    overlap = set(party) & line_set
     if overlap:
-        raise SystemExit("REFUSING: %d entries are both a party voice and a recorded line, so their "
-                         "target is ambiguous: %s" % (len(overlap), sorted(overlap)[:5]))
+        raise SystemExit("REFUSING: %d entries are in both classes: %s" % (len(overlap), sorted(overlap)[:5]))
     return [("party", party, TARGET_LUFS), ("line", lines, LINE_TARGET_LUFS)]
 
 
@@ -219,11 +227,16 @@ def selftest():
     chk("the line class is exactly the entries play_voiced_line can select (has `line`)",
         cl["line"] == (["boss_line_b_1"], LINE_TARGET_LUFS))
     chk("CONTROL: the party class keeps blips and non-voice cues out", cl["party"] == (["voice_a_1"], TARGET_LUFS))
-    try:
-        classes({"voice_x": {"file": "x", "line": "Hi."}})
-        chk("an entry in BOTH classes is refused rather than given one target silently", False)
-    except SystemExit:
-        chk("an entry in BOTH classes is refused rather than given one target silently", True)
+    bark = {"voice_x_big_advance": {"file": "x", "line": "Hi.", "speaker": "X"}, "voice_x_1": {"file": "y"}}
+    cb = {n: (k, t) for n, k, t in classes(bark)}
+    chk("a voice_ key that carries `line` (an Advance bark) is levelled as a LINE, by its player",
+        cb["line"] == (["voice_x_big_advance"], LINE_TARGET_LUFS))
+    chk("...and is NOT also in the party class, so it gets one target", cb["party"] == (["voice_x_1"], TARGET_LUFS))
+    chk("CONTROL: the two classes never share a key", not (set(cb["party"][0]) & set(cb["line"][0])))
+
+    ## BASE_DB is a copy of the game's voice-player level; every headroom figure above rests on it.
+    m = re.search(r"const VOICE_PLAYER_BASE_DB\s*:\s*float\s*=\s*(-?[0-9.]+)", io.open("src/audio/SoundManager.gd", encoding="utf-8").read())
+    chk("BASE_DB is SoundManager.VOICE_PLAYER_BASE_DB", m is not None and abs(float(m.group(1)) - BASE_DB) < 0.001)
 
     ## The refusals. A clip that will not measure must not receive a gain computed from a default.
     chk("loudness() returns None rather than a number for a non-file",

@@ -114,6 +114,7 @@ argv_is_player() {  # <cmdline file> <cwd of that process>
   case "${a[2]}" in /*) d="${a[2]}" ;; "") return 1 ;; *) d="$2/${a[2]}" ;; esac
   [ -d "$d" ] || return 1
   d="$(realpath "$d")"
+  [ "$d" = "$(realpath -m "$FOLD_TREE")" ] && return 0  # his `godot --path .` from the fold tree's root (12-05: read as "fold-tree godot" for hours); no lane works here
   case "$d/" in "$(realpath -m "$FOLD_TREE")"/tmp/preview*/*) return 0 ;; esac
   return 1
 }
@@ -125,6 +126,24 @@ is_player() { argv_is_player "/proc/$1/cmdline" "$(readlink "/proc/$1/cwd" 2>/de
 ## and is still counted as an engine.
 PREVIEW_GLOB="${BOX_PREVIEW_GLOB:-$(dirname "$FOLD_TREE")/$(basename "$FOLD_TREE" | sed 's/-[^-]*$//')-preview*}"
 in_preview_tree() { case "$1/" in $PREVIEW_GLOB/*) return 0 ;; esac; return 1; }  # <cwd>; the glob is meant to expand as a pattern
+
+## WHO STARTED IT. "fold-tree godot running" named only the tree, so on 2026-12-02 cowir-autogrind read a full suite that
+## struktured's ssh/flock tooling had started under tmp/ as cowir-main's chain and asked main to stand down. Walk the
+## ancestors (at most 12) and name the launcher when it is one we know; print nothing when it is not.
+owner_of() {  # <pid>: matches what each ancestor RUNS (argv 0-1), never words anywhere in its argv
+  local p="$1" i a0 a1
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    p="$(sed -n 's/^PPid:[[:space:]]*//p' "/proc/$p/status" 2>/dev/null)"
+    case "$p" in ''|0|1) return 0 ;; esac
+    { IFS= read -r -d '' a0; IFS= read -r -d '' a1; } < "/proc/$p/cmdline" 2>/dev/null
+    case "${a0##*/} ${a1:-}" in
+      "bash "*tmp/chain[0-9]*.sh|"bash "*tmp/rungate[0-9]*.sh|"bash "*tmp/gate[0-9]*.sh) echo "cowir-main fold chain"; return 0 ;;
+      "bash "*box_hold.sh) echo "a lane seat (box_hold)"; return 0 ;;
+      "flock "*cowir-gut.lock|"bash "*gut-wrapper.sh) echo "a cowir-gut.lock run, not a lane seat or a cowir-main chain"; return 0 ;;
+    esac
+    a0=""; a1=""
+  done
+}
 
 marker_reason() {  # the two markers alone: fast, no /proc walk
   if [ -f "$BOX_MARKER" ]; then
@@ -165,7 +184,8 @@ busy_reason() {
       if in_preview_tree "$c" && is_player "$pid"; then PLAYER_PIDS="${PLAYER_PIDS}${PLAYER_PIDS:+ }$pid"; fi
       continue ;; esac
     if is_player "$pid"; then PLAYER_PIDS="${PLAYER_PIDS}${PLAYER_PIDS:+ }$pid"; continue; fi
-    echo "fold-tree godot running: pid $pid cwd=$c"; return 0
+    local own; own="$(owner_of "$pid")"
+    echo "fold-tree godot running: pid $pid cwd=$c${own:+ (started by $own)}"; return 0
   done
   publish_reason && return 0
   ## ⛔ RE-READ THE MARKERS AFTER THE SCAN. They were read first, then /proc was walked (~4 s on this box), and a hold or
@@ -176,15 +196,15 @@ busy_reason() {
   return 1
 }
 
-others() {  # other lanes' engines: reported, not judged
-  local n=0 p c
+others() {  # other lanes' engines: reported, not judged. With --who, one "pid N in <cwd>, up <elapsed>" per engine instead of the count
+  local n=0 p c who=""
   for p in /proc/[0-9]*; do
     [ "$(readlink "$p/exe" 2>/dev/null)" = "$ENGINE_EXE" ] || continue
     c="$(readlink "$p/cwd" 2>/dev/null)"; case "$c" in "$FOLD_TREE"|"$FOLD_TREE"/*) continue ;; esac
     in_preview_tree "$c" && is_player "${p#/proc/}" && continue  # his game in a preview tree is not a lane's engine
-    n=$((n+1))
+    n=$((n+1)); who="${who}${who:+; }pid ${p#/proc/} in ${c:-?}, up $(ps -o etime= -p "${p#/proc/}" 2>/dev/null | tr -d ' ')"
   done
-  echo "$n"
+  if [ "${1:-}" = --who ]; then echo "$who"; else echo "$n"; fi
 }
 
 if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is never trusted unseen
@@ -203,7 +223,7 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   ## the grouping into arms is a judgement the output cannot settle, which is half of why the old
   ## literal went unexamined for so long.
   arms=0
-  EXPECT_ARMS=21
+  EXPECT_ARMS=22
   A() { arms=$((arms + 1)); }
   A  # arm 1  nothing set -> FREE
   BOX_MARKER="$T/m" DEPLOY_DIR="$T/d" FOLD_TREE="$T/none" "$0" >/dev/null || { echo "FAIL: not FREE with nothing set"; fails=1; }
@@ -307,6 +327,7 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   "$STANDIN" 25 & SLEEPER=$!
   sleep 1
   out="$(BOX_BUSY_ENGINE="$STANDIN" DEPLOY_DIR="$T/d" BOX_MARKER="$T/m" FOLD_TREE="$T/none" "$0" --others)"; e=$?
+  case "$out" in *"pid $SLEEPER in "*) ;; *) echo "FAIL: --others did not name the stand-in engine (pid $SLEEPER): $out"; fails=1 ;; esac
   case "$out" in "other lanes' engines up: "*) [ "$e" = 0 ] || { echo "FAIL: --others printed a count but exited $e"; fails=1; } ;;
                  *) echo "FAIL: --others did not see a running stand-in engine (ec=$e): $out"; fails=1 ;; esac
   kill "$SLEEPER" 2>/dev/null; wait "$SLEEPER" 2>/dev/null
@@ -367,7 +388,14 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   _pl preview_sub     yes "$G" --path "$TA/fold/tmp/preview760/sub"
   _pl preview_rel     yes "$G" --path rel
   _pl lane_tree       no  "$G" --path "$TA/lanes/cowir-sprites"
-  _pl fold_root       no  "$G" --path "$TA/fold"
+  _pl fold_root       yes "$G" --path "$TA/fold"
+  mkdir -p "$TA/pv/foldcwd"; ln -sfn "$TA/fold" "$TA/pv/foldcwd/f"
+  _pl_cwd() { local label="$1" want="$2" cwd="$3" f got; shift 3; f="$(_argv "$label" "$@")"
+    if FOLD_TREE="$TA/fold" argv_is_player "$f" "$cwd"; then got=yes; else got=no; fi
+    [ "$got" = "$want" ] || { echo "FAIL arm15 $label: player=$got, want $want (cwd $cwd, argv: $*)"; fails=1; }; }
+  _pl_cwd fold_root_dot   yes "$TA/fold" "$G" --path .
+  _pl_cwd fold_sub_dot    no  "$TA/fold/tmp/notpreview" "$G" --path .
+  _pl_cwd fold_root_flags no  "$TA/fold" "$G" --path . --headless
   _pl fold_tmp_other  no  "$G" --path "$TA/fold/tmp/notpreview"
   _pl preview_symlink_to_lane no "$G" --path "$TA/fold/tmp/preview999"
   _pl preview_missing no  "$G" --path "$TA/fold/tmp/preview404"
@@ -437,6 +465,18 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
       || { echo "FAIL arm19: tools/box_hold.sh --selftest failed: $(printf '%s' "$hs" | tail -3)"; fails=1; }
   else echo "FAIL arm19: tools/box_hold.sh is missing or not executable beside box_busy.sh"; fails=1; fi
 
+  A  # arm 22  a busy engine names WHO started it: a gut-lock wrapper, a fold chain, and nothing for an unknown parent
+  mkdir -p "$T/own"; printf 'sleep 30\n' > "$T/own/gut-wrapper.sh"; printf 'sleep 30\n' > "$T/own/tmp_chain.sh"
+  bash "$T/own/gut-wrapper.sh" & ow=$!
+  ( cd "$T/own" && mkdir -p tmp && cp tmp_chain.sh tmp/chain999.sh && exec bash tmp/chain999.sh ) & oc=$!
+  ( sleep 30 & echo $! > "$T/own/plain.pid" ); on="$(cat "$T/own/plain.pid")"  # orphaned to init: no ancestor of ours to match
+  sleep 0.5
+  ow_c="$(pgrep -P "$ow" | head -1)"; oc_c="$(pgrep -P "$oc" | head -1)"
+  out="$("$0" --owner "${ow_c:-0}")"; case "$out" in *"cowir-gut.lock run"*) ;; *) echo "FAIL arm22a: a gut-wrapper child was not named: '$out'"; fails=1 ;; esac
+  out="$("$0" --owner "${oc_c:-0}")"; case "$out" in "cowir-main fold chain") ;; *) echo "FAIL arm22b: a chain child was not named: '$out'"; fails=1 ;; esac
+  out="$("$0" --owner "$on")"; [ -z "$out" ] || { echo "FAIL arm22c: CONTROL: a plain child was given an owner: '$out'"; fails=1; }
+  kill "$ow" "$oc" "$on" $ow_c $oc_c 2>/dev/null; wait "$ow" "$oc" "$on" 2>/dev/null
+
   [ "$arms" = "$EXPECT_ARMS" ] \
     || { echo "FAIL: $arms of $EXPECT_ARMS arms ran — one was dropped, never wired, or an earlier arm exited"; fails=1; }
   [ "$fails" = 0 ] && echo "box_busy selftest: $arms/$EXPECT_ARMS arms ran, every assertion held"
@@ -456,7 +496,8 @@ case "${1:-}" in
   ## had its own godot scan, and it held the .746 gate 35 min on struktured's game after this file
   ## had already learned to tell a player from a gate. Two scans, one fact, and only one was fixed.
   --is-player) [ -n "${2:-}" ] && is_player "$2" && exit 0; exit 1 ;;
-  --others) n="$(others)"; [ "${n:-0}" -gt 0 ] && { echo "other lanes' engines up: $n"; exit 0; }; exit 1 ;;
+  --owner) [ -n "${2:-}" ] && owner_of "$2"; exit 0 ;;
+  --others) n="$(others)"; [ "${n:-0}" -gt 0 ] && { echo "other lanes' engines up: $n ($(others --who))"; exit 0; }; exit 1 ;;
   --marker) printf '%s\n' "$BOX_MARKER"; exit 0 ;;
   --slot-marker) printf '%s\n' "$BOX_SLOT_MARKER"; exit 0 ;;
   --roots) n=0; for r in $(deploy_roots); do [ -d "$r" ] && { echo "$r"; n=$((n+1)); }; done

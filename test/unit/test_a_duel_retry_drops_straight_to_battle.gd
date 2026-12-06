@@ -12,6 +12,12 @@ class StubGameLoop extends Node:
 	var results: Array = []
 	var notes_seen: Array = []
 
+	func offer_spotlight_loss_choice() -> String:
+		# Tests that walk the retry loop pick Retry explicitly; the production path never defaults to this.
+		await get_tree().process_frame
+		return "retry"
+
+
 	func start_solo_battle(_job: String, _enemy: String, _opts: Dictionary = {}) -> String:
 		notes_seen.append(GameState.boss_intro_cutscene_for)
 		await get_tree().process_frame

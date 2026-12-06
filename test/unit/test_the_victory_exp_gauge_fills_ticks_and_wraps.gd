@@ -164,6 +164,72 @@ func test_a_huge_multi_level_award_caps_the_wraps_not_the_level() -> void:
 	assert_eq(sum, 7000)
 
 
+func _plan_for_span(span: float) -> Dictionary:
+	## A no-level fill whose bump is exactly `span` of the bar (start 0, end = span, exp matches).
+	var to_next := 200
+	var gained: int = int(round(span * float(to_next)))
+	return OverlayScript.exp_fill_plan({
+		"name": "Rogue", "is_alive": true, "job_level": 2, "job_level_before": 2,
+		"exp_gained": gained, "job_exp_before": 0, "exp_to_next": to_next, "leveled_up": false,
+		"job_exp": gained, "stat_gains": {}, "learned_abilities": [],
+	})
+
+
+func test_fill_intensity_is_monotonic_in_the_bump() -> void:
+	## struktured 2026-12-01: a more drastic EXP bump must be a more intense sound.
+	var spans: Array = [0.0, 0.05, 0.15, 0.25, 0.4, 0.6, 0.85, 1.0, 1.4]
+	var prev_i := -1.0
+	var prev_interval := 99.0
+	var prev_gain := -99.0
+	var prev_layers := -1
+	for span in spans:
+		var plan: Dictionary
+		if span <= 1.0:
+			plan = _plan_for_span(span)
+		else:
+			## A two-level award is bigger than one bar and must still cap at 1, not drop.
+			plan = OverlayScript.exp_fill_plan(TWO)
+		var i: float = OverlayScript.fill_intensity(plan)
+		if span <= 1.0:
+			assert_almost_eq(i, clampf(span, 0.0, 1.0), 0.02, "span %.2f should map to itself, got %.3f" % [span, i])
+		else:
+			assert_eq(i, 1.0, "a multi-level award is max intensity, got %.3f" % i)
+		assert_true(i >= prev_i - 0.0001, "intensity must not fall as the bump grows (%.3f -> %.3f at span %.2f)" % [prev_i, i, span])
+		var interval: float = OverlayScript.tick_interval(i)
+		var gain: float = OverlayScript.tick_gain_db(i)
+		var layers: int = OverlayScript.tick_layers(i).size()
+		if prev_i >= 0.0:
+			assert_true(interval <= prev_interval + 0.0001, "a bigger bump must not tick slower (%.3f -> %.3f at span %.2f)" % [prev_interval, interval, span])
+			assert_true(gain >= prev_gain - 0.0001, "a bigger bump must not be quieter (%.2f -> %.2f dB at span %.2f)" % [prev_gain, gain, span])
+			assert_true(layers >= prev_layers, "a bigger bump must not lose its layer ( %d -> %d at span %.2f)" % [prev_layers, layers, span])
+		# Pitch at the same ratio: a bigger bump is never lower.
+		if prev_i >= 0.0:
+			assert_true(OverlayScript.tick_pitch(0.5, i) >= OverlayScript.tick_pitch(0.5, prev_i) - 0.0001,
+				"a bigger bump must not sit lower in pitch at the same fill")
+		prev_i = i
+		prev_interval = interval
+		prev_gain = gain
+		prev_layers = layers
+	assert_eq(OverlayScript.fill_intensity(_plan_for_span(0.0)), 0.0, "a zero bump is intensity 0")
+	assert_lt(OverlayScript.tick_interval(1.0), OverlayScript.tick_interval(0.05), "a full bar ticks faster than a sliver")
+	assert_gt(OverlayScript.tick_gain_db(1.0), OverlayScript.tick_gain_db(0.05), "a full bar is louder than a sliver")
+	assert_eq(OverlayScript.tick_layers(0.1), ["exp_bar_tick_ramp_lo"], "a sliver is the soft lo tick")
+	assert_eq(OverlayScript.tick_layers(1.0), ["exp_bar_tick_ramp_mid", "exp_bar_tick_ramp_hi"], "a drastic bump layers mid+hi")
+	## Mid-size (0.4) keeps the original 60 ms metronome so a typical award still has a run of ticks.
+	assert_almost_eq(OverlayScript.tick_interval(0.4), OverlayScript.TICK_SEC, 0.0001)
+
+
+func test_a_zero_gain_is_silent() -> void:
+	var zero := {"name": "Rogue", "is_alive": true, "job_name": "rogue", "job_level": 2, "job_level_before": 2,
+		"exp_gained": 0, "job_exp_before": 60, "exp_to_next": 200, "leveled_up": false, "job_exp": 60,
+		"stat_gains": {}, "learned_abilities": []}
+	assert_eq(OverlayScript.fill_intensity(OverlayScript.exp_fill_plan(zero)), 0.0)
+	var o := _build([zero])
+	_run(o, 3.0)
+	assert_eq(o.meter_cues.size(), 0, "a 0-EXP grant must not voice the meter (got %s)" % str(o.meter_cues))
+	assert_almost_eq(_meter(_cards(o)[0]).ratio, 0.3, 0.0001, "the bar stays where it was")
+
+
 # ---- driven ---------------------------------------------------------------------------------
 
 func test_a_plain_fill_starts_where_it_was_and_ticks_only_while_it_fills() -> void:

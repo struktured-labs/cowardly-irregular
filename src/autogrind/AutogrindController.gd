@@ -842,7 +842,7 @@ func get_grind_stats() -> Dictionary:
 		"meta_bosses_spawned": AutogrindSystem.meta_bosses_spawned,
 		"meta_bosses_defeated": AutogrindSystem.meta_bosses_defeated,
 		"post_collapse_debuff_battles": AutogrindSystem.post_collapse_debuff_battles,
-		"permadead": AutogrindSystem.permadead_characters.duplicate(),
+		"permadead": AutogrindSystem.runtime_permadead_names(),
 		"time_multiplier": AutogrindSystem.get_time_multiplier(),
 		"fatigue_events_triggered": AutogrindSystem.fatigue_events_triggered,
 		"per_character_exp": AutogrindSystem.per_character_exp.duplicate(),

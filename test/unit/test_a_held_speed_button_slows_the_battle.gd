@@ -173,6 +173,19 @@ func test_the_speed_key_is_named_as_the_keyboard_prints_it() -> void:
 	assert_string_contains(Win98Menu._keyboard_hint_text(), "[%s] Speed" % Win98Menu.speed_key_label(), "the bar names that key")
 
 
+## His 12-05 log: on Wayland the hint bar's keyboard form asked anyway, and the engine logged "Not supported by this display server" each time.
+func test_only_a_server_that_names_keys_is_asked() -> void:
+	for server in ["X11", "Windows", "macOS"]:
+		assert_true(Win98Menu.display_server_names_keys(server), "%s names a physical key, so a QWERTZ desktop reads ^" % server)
+	for server in ["Wayland", "Web", "headless", "Android", "iOS", ""]:
+		assert_false(Win98Menu.display_server_names_keys(server), "%s cannot, so it must never be asked" % server)
+	var src: String = FileAccess.get_file_as_string("res://src/ui/Win98Menu.gd")
+	var body: String = src.substr(src.find("static func speed_key_label()"), 400)
+	var gate: int = body.find("display_server_names_keys(DisplayServer.get_name())")
+	assert_gt(gate, 0, "speed_key_label asks the gate")
+	assert_lt(gate, body.find("keyboard_get_label_from_physical"), "and asks it BEFORE the display server")
+
+
 ## The reference names the key the way the hint bar does. Headless always answers `, so the WIRING is pinned in source.
 func test_the_reference_names_the_speed_key_as_the_bar_does() -> void:
 	var row := ""

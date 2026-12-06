@@ -17,6 +17,10 @@ const TRAIL_SPACING := 2.0
 ## One frame of movement longer than this is a warp (floor change, door), not a walk.
 const SNAP_DISTANCE := OverworldPlayer.STEP_DISTANCE * 3.0
 const CUTSCENE_LOCK := "cutscene"
+## He counts as standing in front of the player once he is this far past him along the way the player is heading.
+const AHEAD_MARGIN := 4.0
+## How fast he walks back to the rear after a reversal, on top of the player's own speed so a dash cannot outrun him.
+const RESLOT_SPEED := 300.0
 
 var follow_distance: float = OverworldPlayer.STEP_DISTANCE
 var facing_row: int = ROW_DOWN
@@ -29,6 +33,11 @@ var _sprite: Sprite2D = null
 ## Player positions, oldest first; the last entry is where the player is now.
 var _trail: Array[Vector2] = []
 var _anim_time: float = 0.0
+## The way the player last walked (unit vector, zero before any step); a standstill keeps it.
+var _heading: Vector2 = Vector2.ZERO
+var _player_last: Vector2 = Vector2.ZERO
+## True while he is walking back to the rear after the player reversed over the path he was trailing.
+var _reslotting: bool = false
 
 
 ## Puts a follower into `scene` when he is with the party; returns it, or null when he is not.
@@ -80,14 +89,48 @@ func _process(delta: float) -> void:
 	follow(_player.global_position, delta)
 
 
-## Advances the trail to `player_pos` and moves him to the point one tile back along it.
+## Advances the trail to `player_pos` and moves him to the point one tile back along it. When the player has
+## doubled back, that point is in front of the player, so he walks round to the rear instead (see _reslot).
 func follow(player_pos: Vector2, delta: float) -> void:
 	if _trail.is_empty() or _trail[-1].distance_to(player_pos) > SNAP_DISTANCE:
 		snap_to(player_pos)
 		return
+	var player_speed: float = _player_last.distance_to(player_pos) / maxf(delta, 0.0001)
+	_player_last = player_pos
 	if _trail[-1].distance_to(player_pos) >= TRAIL_SPACING:
+		_heading = (player_pos - _trail[-1]).normalized()
 		_trail.append(player_pos)
-	var target: Vector2 = _point_behind(player_pos)
+	var target: Vector2
+	if _reslotting:
+		target = _reslot(player_pos, delta, player_speed)
+	else:
+		target = _point_behind(player_pos)
+		if _is_ahead_of_player(target, player_pos):
+			# A quick 180: the walked path now runs back through him to a point ahead of the player, and when the
+			# player stops there he would stay parked in front. Leave the path and re-slot behind.
+			_reslotting = true
+			target = _reslot(player_pos, delta, player_speed)
+	_move_to(target, delta)
+
+
+## Walks him toward the rear slot (one tile behind the player's heading); once there he rejoins the trail.
+func _reslot(player_pos: Vector2, delta: float, player_speed: float) -> Vector2:
+	var rear: Vector2 = player_pos - _heading * follow_distance
+	var reach: float = (RESLOT_SPEED + player_speed) * delta
+	if global_position.distance_to(rear) <= reach:
+		_reslotting = false
+		_trail.clear()
+		_trail.append(rear)
+		_trail.append(player_pos)
+		return rear
+	return global_position.move_toward(rear, reach)
+
+
+func _is_ahead_of_player(point: Vector2, player_pos: Vector2) -> bool:
+	return _heading != Vector2.ZERO and (point - player_pos).dot(_heading) > AHEAD_MARGIN
+
+
+func _move_to(target: Vector2, delta: float) -> void:
 	var step: Vector2 = target - global_position
 	global_position = target
 	if step.length() > 0.01:
@@ -103,6 +146,9 @@ func follow(player_pos: Vector2, delta: float) -> void:
 func snap_to(player_pos: Vector2) -> void:
 	_trail.clear()
 	_trail.append(player_pos)
+	_player_last = player_pos
+	_heading = Vector2.ZERO
+	_reslotting = false
 	global_position = player_pos
 	_anim_time = 0.0
 	_show_frame(0)

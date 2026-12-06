@@ -110,6 +110,8 @@ func test_every_placement_resolves_its_monster_scene_and_prereq() -> void:
 	assert_gt(mons.size(), 0, "FLOOR: monsters.json must parse")
 	var gameloop := _source(GAMELOOP)
 	var dungeons := _dir_source(DUNGEON_DIR)
+	var quest_steps := _quest_step_flags()
+	assert_gt(quest_steps.size(), 0, "FLOOR: data/quests must yield step flags, or a quest-gated placement reads as unwritten")
 	var d := DirAccess.open(VILLAGE_DIR)
 	assert_not_null(d, "FLOOR: %s must be listable" % VILLAGE_DIR)
 	if d == null:
@@ -130,11 +132,26 @@ func test_every_placement_resolves_its_monster_scene_and_prereq() -> void:
 				"%s names cutscene %s, which is not on disk" % [f, m.get_string(1)])
 		for m in RegEx.create_from_string('\\.prereq_flag\\s*=\\s*"([a-z0-9_]+)"').search_all(src):
 			var flag: String = m.get_string(1)
-			var written: bool = gameloop.contains('"%s"' % flag) or dungeons.contains('"%s"' % flag)
+			## A quest step's flag_on_complete is written by QuestSystem, and MasteriteEncounter re-checks on that event (#406).
+			var written: bool = gameloop.contains('"%s"' % flag) or dungeons.contains('"%s"' % flag) or quest_steps.has(flag)
 			assert_true(written,
-				("%s gates a Masterite on %s, which nothing in GameLoop or any dungeon writes —\n" +
+				("%s gates a Masterite on %s, which nothing in GameLoop, any dungeon or any quest step writes —\n" +
 				"the encounter hides itself on _ready and never comes back.") % [f, flag])
 	assert_gt(checked, 18, "CONTROL: only %d placements parsed; all 24 Masterites should be reachable, 19 of them from villages" % checked)
+
+
+func _quest_step_flags() -> Dictionary:
+	var out := {}
+	var d := DirAccess.open("res://data/quests")
+	if d == null:
+		return out
+	for f in d.get_files():
+		if f.ends_with(".json"):
+			for o in _json("res://data/quests/" + f).get("objectives", []):
+				var flag := str((o as Dictionary).get("flag_on_complete", ""))
+				if flag != "":
+					out[flag] = true
+	return out
 
 
 func _json(path: String) -> Dictionary:
