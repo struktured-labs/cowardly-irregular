@@ -1584,7 +1584,7 @@ func _input(event: InputEvent) -> void:
 			if (InputLockManager and InputLockManager.is_locked()) or _transition_in_progress:
 				return
 			var heal_result: Dictionary = AutoHeal.run(party)
-			SoundManager.play_ui("heal" if bool(heal_result.get("ok", false)) else "menu_error")
+			AutoHeal.play_feedback(heal_result)
 			AutoHeal.announce(self, heal_result)
 			get_viewport().set_input_as_handled()
 

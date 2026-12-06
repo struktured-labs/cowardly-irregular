@@ -162,3 +162,87 @@ func test_h_with_the_overworld_menu_open_does_nothing() -> void:
 	_press_h()
 	assert_eq((p[1] as Combatant).current_hp, hp_before, "H over the open field menu must not heal")
 	assert_eq((p[0] as Combatant).current_mp, 60, "H over the open field menu must not spend MP")
+
+
+func _auto_row(menu) -> Dictionary:
+	for o in menu._menu_options:
+		if str(o.get("id", "")) == "auto_heal":
+			return o
+	return {}
+
+
+func _auto_label(menu) -> Label:
+	for i in menu._menu_options.size():
+		if str(menu._menu_options[i].get("id", "")) == "auto_heal":
+			return menu._menu_labels[i].get_node("Label") as Label
+	return null
+
+
+func test_the_row_is_greyed_when_everyone_is_fine() -> void:
+	var cleric := _pc("Cleric", "cleric", 1000, 60)
+	cleric.learned_abilities.append("cure")
+	var menu = load("res://src/ui/OverworldMenu.gd").new()
+	add_child_autofree(menu)
+	menu.setup([cleric, _pc("Fighter", "fighter", 1000, 0)])
+	for i in 3:
+		await get_tree().process_frame
+	var row := _auto_row(menu)
+	assert_false(bool(row.get("enabled", true)), "full party greys the Auto-Heal row")
+	var label := _auto_label(menu)
+	assert_not_null(label, "PRECONDITION: the row has a label")
+	assert_eq(label.get_theme_color("font_color"), menu.DISABLED_COLOR, "the label uses the same disabled grey as other rows")
+
+
+func test_the_row_is_greyed_when_hurt_but_only_elixirs_remain() -> void:
+	var cleric := _pc("Cleric", "cleric", 1000, 0)
+	cleric.learned_abilities.append("cure")
+	var fighter := _pc("Fighter", "fighter", 500, 0)
+	cleric.inventory["elixir"] = 2
+	var menu = load("res://src/ui/OverworldMenu.gd").new()
+	add_child_autofree(menu)
+	menu.setup([cleric, fighter])
+	for i in 3:
+		await get_tree().process_frame
+	assert_false(bool(_auto_row(menu).get("enabled", true)), "elixirs must not light the row")
+	assert_eq(_auto_label(menu).get_theme_color("font_color"), menu.DISABLED_COLOR)
+
+
+func test_the_row_is_live_when_a_healer_can_help_and_greys_after_the_top_off() -> void:
+	var p := _party()
+	var menu = load("res://src/ui/OverworldMenu.gd").new()
+	add_child_autofree(menu)
+	menu.setup([p[0], p[1]])
+	for i in 3:
+		await get_tree().process_frame
+	assert_true(bool(_auto_row(menu).get("enabled", false)), "a hurt party with MP lights the row")
+	assert_eq(_auto_label(menu).get_theme_color("font_color"), menu.TEXT_COLOR)
+	menu._handle_menu_action("auto_heal")
+	assert_false(bool(_auto_row(menu).get("enabled", true)), "after a full top-off the row greys in place")
+	assert_eq(_auto_label(menu).get_theme_color("font_color"), menu.DISABLED_COLOR)
+
+
+func test_pressing_the_greyed_row_plays_the_soft_idle_sound() -> void:
+	SoundManager._sfx_cooldowns.clear()
+	var cleric := _pc("Cleric", "cleric", 1000, 60)
+	cleric.learned_abilities.append("cure")
+	var menu = load("res://src/ui/OverworldMenu.gd").new()
+	add_child_autofree(menu)
+	menu.setup([cleric, _pc("Fighter", "fighter", 1000, 0)])
+	for i in 3:
+		await get_tree().process_frame
+	assert_false(bool(_auto_row(menu).get("enabled", true)), "PRECONDITION: the row is greyed")
+	menu._handle_menu_action("auto_heal")
+	assert_true(SoundManager._sfx_cooldowns.has("menu_cancel"), "greyed press plays the soft nothing-to-do cue")
+	assert_false(SoundManager._sfx_cooldowns.has("ability_heal"))
+	assert_false(SoundManager._sfx_cooldowns.has("menu_error"))
+
+
+func test_h_when_nothing_can_be_done_plays_the_soft_idle_sound() -> void:
+	SoundManager._sfx_cooldowns.clear()
+	var cleric := _pc("Cleric", "cleric", 1000, 60)
+	cleric.learned_abilities.append("cure")
+	await _make_gl([cleric, _pc("Fighter", "fighter", 1000, 0)])
+	_press_h()
+	assert_true(SoundManager._sfx_cooldowns.has("menu_cancel"), "H on a full party plays the soft nothing-to-do cue")
+	assert_false(SoundManager._sfx_cooldowns.has("ability_heal"))
+	assert_false(SoundManager._sfx_cooldowns.has("menu_error"))

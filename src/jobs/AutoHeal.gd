@@ -861,7 +861,7 @@ static func run(party: Array) -> Dictionary:
 			if not FieldCast._ailments(m).is_empty():
 				ailing0 += 1
 	if down0 + hurt0 + ailing0 == 0:
-		return _result(false, "Everyone is already at full HP, up and clear of ailments.", [], 0, {}, [], [], {})
+		return _result(false, "Everyone is already at full HP, up and clear of ailments.", [], 0, {}, [], [], {}, "idle")
 	var before_hp: Array = []
 	var before_mp: Dictionary = {}
 	for m in party:
@@ -945,7 +945,7 @@ static func run(party: Array) -> Dictionary:
 			why = "No one's healing spell reaches who is hurt."
 		elif injured_only:
 			why = "Not enough MP to heal anyone."
-		return _result(false, why, [], spent, {}, [], [], {})
+		return _result(false, why, [], spent, {}, [], [], {}, "short")
 	var item_parts: Array[String] = []
 	for nm in ctx["items"]:
 		item_parts.append("%s x%d" % [nm, int(ctx["items"][nm])])
@@ -995,16 +995,91 @@ static func run(party: Array) -> Dictionary:
 	for k in ctx["casts"]:
 		casts.append("%s x%d" % [k, int(ctx["casts"][k])])
 	print("[AutoHeal] %s | casts: %s" % [text, "; ".join(casts)])
-	return _result(true, text, lines, spent, healed, revived, cured, ctx["items"])
+	return _result(true, text, lines, spent, healed, revived, cured, ctx["items"], "ok")
 
 
-static func _result(ok: bool, text: String, lines: Array, spent: int, healed: Dictionary, revived: Array, cured: Array, items: Dictionary) -> Dictionary:
+static func _result(ok: bool, text: String, lines: Array, spent: int, healed: Dictionary, revived: Array, cured: Array, items: Dictionary, reason: String = "short") -> Dictionary:
 	var out_lines: Array = lines if not lines.is_empty() else [text]
-	return {"ok": ok, "text": text, "lines": out_lines, "mp_spent": spent, "healed": healed, "revived": revived, "cured": cured, "items": items}
+	return {"ok": ok, "text": text, "lines": out_lines, "mp_spent": spent, "healed": healed, "revived": revived, "cured": cured, "items": items, "reason": reason}
 
 
 ## The overworld hotkey's feedback: no menu is open, so the lines go up as a short stack of toasts
 ## (headline green, one line per thing that happened) — each one short enough to read at a glance.
+## True when someone is hurt, down (and revivable), or carrying an ailment that outlasts a battle.
+static func needed(party: Array) -> bool:
+	for m in party:
+		if not (m is Combatant and is_instance_valid(m)):
+			continue
+		if not m.is_alive:
+			if m.can_be_revived():
+				return true
+		elif int(m.current_hp) < int(m.max_hp) or not FieldCast._ailments(m).is_empty():
+			return true
+	return false
+
+
+## True when run() can actually help: there is something to do, and a payable heal/revive/cleanse
+## spell or an eligible item (never an elixir) can do it.
+static func can_act(party: Array) -> bool:
+	if not needed(party):
+		return false
+	for c in party:
+		if not _can_use_magic(c):
+			continue
+		for id in c.get_known_abilities():
+			var ability: Dictionary = JobSystem.get_ability(str(id))
+			var kind := FieldCast.kind(ability)
+			if kind != "heal" and kind != "revive" and kind != "cleanse":
+				continue
+			if int(JobSystem.get_ability_mp_cost(c, str(id))) > int(c.current_mp):
+				continue
+			var mode := FieldCast.target_mode(ability)
+			for t in party:
+				if not (t is Combatant and is_instance_valid(t)):
+					continue
+				if mode == "self" and t != c:
+					continue
+				if FieldCast.refusal(ability, t) == "":
+					return true
+	var bag: Dictionary = ItemSystem.party_inventory(party)
+	for id in bag:
+		if int(bag[id]) <= 0:
+			continue
+		var item: Dictionary = ItemSystem.get_item(str(id))
+		if item_kind(str(id), item) == "":
+			continue
+		var all_allies: bool = int(item.get("target_type", 0)) == ItemSystem.TargetType.ALL_ALLIES
+		if all_allies:
+			var group: Array = []
+			for t in party:
+				if t is Combatant:
+					group.append(t)
+			if str(ItemSystem.ineffective_use_reason(str(id), group)) == "":
+				return true
+		else:
+			for t in party:
+				if t is Combatant and str(ItemSystem.ineffective_use_reason(str(id), [t])) == "":
+					return true
+	return false
+
+
+## Field feedback. Battle Cure plays ability_heal (play_ability maps cure/cura/curaga there);
+## play_ui looks up the same world variant. A short soft_chime layers on top when two or more
+## members were healed or revived. Nothing to do is a soft menu_cancel; no MP and no items is the
+## existing cast_fizzle "Not enough MP" cue — never the harsh menu_error blip.
+static func play_feedback(r: Dictionary) -> void:
+	if bool(r.get("ok", false)):
+		SoundManager.play_ui("ability_heal")
+		var n: int = (r.get("healed", {}) as Dictionary).size() + (r.get("revived", []) as Array).size()
+		if n >= 2:
+			SoundManager.play_ui_payoff("soft_chime")
+		return
+	if str(r.get("reason", "")) == "idle":
+		SoundManager.play_ui("menu_cancel")
+	else:
+		SoundManager.play_ui("cast_fizzle")
+
+
 static func announce(parent: Node, r: Dictionary) -> void:
 	var lines: Array = r.get("lines", [str(r.get("text", ""))])
 	if not bool(r.get("ok", false)):
