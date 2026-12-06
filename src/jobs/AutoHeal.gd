@@ -1188,6 +1188,17 @@ static func announce(parent: Node, r: Dictionary) -> void:
 	if not bool(r.get("ok", false)):
 		Toast.show_warning(parent, str(lines[0]) if not lines.is_empty() else "")
 		return
+	lines = toast_lines(lines)
 	Toast.show_success(parent, str(lines[0]))
 	for i in range(1, lines.size()):
 		Toast.show(parent, str(lines[i]), Toast.DEFAULT_COLOR, 4.0)
+
+
+## At most Toast.MAX_STACK lines, since one more hides the oldest (the headline) at once: the headline and the last
+## line (who is still hurt) always, the detail between in order. The full result is in the [AutoHeal] log line.
+static func toast_lines(lines: Array) -> Array:
+	if lines.size() <= Toast.MAX_STACK:
+		return lines
+	var out: Array = lines.slice(0, Toast.MAX_STACK - 1)
+	out.append(lines[lines.size() - 1])
+	return out
