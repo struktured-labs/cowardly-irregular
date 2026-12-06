@@ -223,6 +223,13 @@ func show_win98_command_menu(combatant: Combatant) -> void:
 			_scene.active_win98_menu._build_menu()
 			_scene.active_win98_menu.position = menu_clear_of(actor_rect,
 				Rect2(_scene.active_win98_menu.position, _scene.active_win98_menu.size), viewport_size, 8.0, 30.0, viewport_size.y - floor_y)
+	## At 200% a 512 px menu at 42% ran 45 px into the PARTY column, over names and HP bars (cowir-adhoc 30805): slide it left of the panel.
+	var party_panel := _scene.get_node_or_null("UI/PartyStatusPanel") as Control
+	if party_panel and party_panel.is_visible_in_tree():
+		var m_rect := Rect2(_scene.active_win98_menu.position, _scene.active_win98_menu.size)
+		var x: float = menu_x_left_of_party(m_rect.position.x, m_rect.size.x, party_panel.get_global_rect().position.x)
+		if not (actor_rect.has_area() and Rect2(Vector2(x, m_rect.position.y), m_rect.size).intersects(actor_rect)):
+			_scene.active_win98_menu.position.x = x
 	_scene.active_win98_menu.position.y = menu_y_above_floor(_scene.active_win98_menu.position.y, _scene.active_win98_menu.size.y, floor_y)
 	_animate_menu_open(_scene.active_win98_menu)
 
@@ -1143,6 +1150,11 @@ static func menu_clear_of(actor: Rect2, menu: Rect2, vp: Vector2, margin: float 
 	if above >= top:
 		return Vector2(menu.position.x, above)
 	return Vector2(maxf(10.0, actor.position.x - margin - menu.size.x), menu.position.y)
+
+
+## The menu's x so it ends short of the party column, never moving right and never past the left column.
+static func menu_x_left_of_party(x: float, w: float, party_left: float, gap: float = 6.0) -> float:
+	return maxf(minf(x, BattleUIManager.LEFT_COLUMN_RIGHT + gap), minf(x, party_left - gap - w))
 
 
 ## True when the menu starts inside the left column (enemy list, log, turn order); it opens at 42% of the screen, so only the push-left fallback gets there.

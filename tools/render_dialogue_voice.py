@@ -80,10 +80,16 @@ VOICE_META = {
 FIGHTER_JOB = "fighter"
 PARTY_JOBS = ("fighter", "cleric", "mage", "rogue", "bard")
 SEEDS = [42, 10, 7, 21, 100, 123, 3, 17, 99, 256, 1, 77, 8, 11, 2026]
+# After the first take that passes, how many more seeds to try for a better one before keeping the best.
+EXTRA_SEEDS_AFTER_PASS = 4
 TARGET_LUFS = -16.0
 BASE_DB = -4.0
 PEAK_CEILING_DB = -1.0
-MAX_GAIN_DB = 8.0
+# The game refuses a voice line whose per-line gain exceeds this (test_every_voice_line_lands_at_one_level).
+MAX_GAIN_DB = 6.0
+LEVEL_GUARD = "test/unit/test_every_voice_line_lands_at_one_level.gd"
+# A take may play at most this far below TARGET_LUFS after the gain cap AND the peak ceiling (the boss lines' 1 LU bar).
+LOUD_TOLERANCE_DB = 1.0
 # Dialogue is longer than battle barks. Bounds scale with word count;
 # these are hard caps so a runaway render cannot slip through.
 MIN_SEC = 0.45
@@ -164,6 +170,50 @@ def _existing_max(repo: Path, job: str) -> int:
     return mx
 
 
+def _manifest_sfx(repo: Path) -> dict:
+    path = repo / "data" / "sfx_manifest.json"
+    return json.loads(path.read_text()).get("sfx", {}) if path.exists() else {}
+
+
+# A re-cast replaces only the take; the line, its respelling and its description stay as recorded.
+RECAST_FIELDS = ("source_sha", "seed", "whisper_heard", "gain_db", "voice", "voice_gender", "model")
+
+
+def recast_record(rec: dict, existing: str, sfx: dict, say: str = "") -> dict:
+    """A line already recorded, set up to render again under its own key: its recorded respelling, or a new one from --say."""
+    out = dict(rec)
+    out["existing_key"] = existing
+    out["recast"] = True
+    out["index"] = int(existing.rsplit("_", 1)[-1])
+    recorded = sfx.get(existing, {})
+    if say:
+        out["spoken"] = say
+        out["respelled"] = True
+    elif recorded.get("spoken"):
+        out["spoken"] = recorded["spoken"]
+    return out
+
+
+def recast_entry(old: dict, new: dict, respelled: bool = False) -> dict:
+    """The recorded entry with only the take's own fields replaced, plus its respelling when --say gave a new one."""
+    entry = dict(old)
+    entry.update({k: new[k] for k in RECAST_FIELDS if k in new})
+    if respelled:
+        entry["spoken"] = new["spoken"]
+    return entry
+
+
+def parse_say(items: list) -> dict:
+    """--say KEY=TEXT, repeatable: the respelling the engine reads for a re-cast key. The line itself never changes."""
+    out = {}
+    for item in items or []:
+        key, sep, text = item.partition("=")
+        if not sep or not key.strip() or not text.strip():
+            raise SystemExit(f"--say wants KEY=TEXT, got {item!r}")
+        out[key.strip()] = text.strip()
+    return out
+
+
 def _already_recorded(repo: Path, speaker: str, text: str) -> str:
     path = repo / "data" / "sfx_manifest.json"
     if not path.exists():
@@ -179,7 +229,10 @@ def _already_recorded(repo: Path, speaker: str, text: str) -> str:
     return ""
 
 
-def extract_jobs(files: list[Path], repo: Path) -> tuple[list[dict], list[dict]]:
+def extract_jobs(files: list[Path], repo: Path, recast: frozenset = frozenset(), say: dict = None) -> tuple[list[dict], list[dict]]:
+    say = say or {}
+    if set(say) - set(recast):
+        raise SystemExit(f"--say names keys not being re-cast: {', '.join(sorted(set(say) - set(recast)))}")
     names = load_party_speakers(repo)
     seen: set[tuple[str, str]] = set()
     renderable: list[dict] = []
@@ -221,8 +274,12 @@ def extract_jobs(files: list[Path], repo: Path) -> tuple[list[dict], list[dict]]
     # later batch (Phase 1b, etc.) does not collide with hero_line_<job>_0001.
     job_n = {j: _existing_max(repo, j) for j in PARTY_JOBS}
     kept = []
+    recasts = []
     for rec in renderable:
         existing = _already_recorded(repo, rec["speaker"], rec["text"])
+        if existing and existing in recast:
+            recasts.append(recast_record(rec, existing, _manifest_sfx(repo), say.get(existing, "")))
+            continue
         if existing:
             rec["existing_key"] = existing
             rec["index"] = 0
@@ -234,6 +291,11 @@ def extract_jobs(files: list[Path], repo: Path) -> tuple[list[dict], list[dict]]
     for rec in skipped_fighter:
         job_n[rec["job"]] += 1
         rec["index"] = job_n[rec["job"]]
+    if recast:
+        unknown = sorted(recast - {r["existing_key"] for r in recasts})
+        if unknown:
+            raise SystemExit(f"--recast names keys no given file speaks: {', '.join(unknown)}")
+        return recasts, skipped_fighter
     return kept, skipped_fighter
 
 
@@ -244,23 +306,192 @@ def norm(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+_ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+_TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
+
+
+def int_words(n: int) -> str:
+    """A whole number as Whisper's spelled form would read it ("forty seven"), without "and"."""
+    if n < 20:
+        return _ONES[n]
+    if n < 100:
+        return _TENS[n // 10] + ("" if n % 10 == 0 else " " + _ONES[n % 10])
+    for size, name in ((10**9, "billion"), (10**6, "million"), (1000, "thousand"), (100, "hundred")):
+        if n >= size:
+            rest = n % size
+            return int_words(n // size) + " " + name + ("" if rest == 0 else " " + int_words(rest))
+    return str(n)
+
+
+_ORDINAL_WORDS = {"one": "first", "two": "second", "three": "third", "five": "fifth", "eight": "eighth", "nine": "ninth", "twelve": "twelfth"}
+
+
+def ordinal_words(n: int) -> str:
+    """An ordinal as Whisper's spelled form would read it ("seven hundred forty third")."""
+    *head, last = int_words(n).split()
+    last = _ORDINAL_WORDS.get(last) or (last[:-1] + "ieth" if last.endswith("y") else last + "th")
+    return " ".join(head + [last])
+
+
+def _ordinal_suffix(n: int) -> str:
+    return "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+
+
+def _spell_ordinal(m: "re.Match") -> str:
+    n = int(m.group(1).replace(",", ""))
+    return ordinal_words(n) if m.group(2).lower() == _ordinal_suffix(n) else m.group(0)
+
+
+def _spell_decimal(m: "re.Match") -> str:
+    return int_words(int(m.group(1))) + " point " + " ".join(_ONES[int(d)] for d in m.group(2))
+
+
+def spell_numbers(text: str) -> str:
+    """Whole numbers ("47", "11,697"), ordinals ("743rd") and decimals ("0.00014", read digit by digit) spelled out; codes ("22-B", "3x") left as written."""
+    text = re.sub(r"(?<![\w.-])(\d+)\.(\d+)(?![\w-]|\.\d)", _spell_decimal, text)
+    text = re.sub(r"(?<![\w.-])(\d{1,3}(?:,\d{3})+|\d+)(st|nd|rd|th)(?![\w-])", _spell_ordinal, text, flags=re.I)
+    return re.sub(r"(?<![\w.-])(\d{1,3}(?:,\d{3})+|\d+)(?![\w-]|\.\d)", lambda m: int_words(int(m.group(1).replace(",", ""))), text)
+
+
+def seed_search_done(score: float, ok_len: bool, ok_loud: bool, extra_tried) -> bool:
+    """Stop at a perfect in-range take; else, once one take has passed, after EXTRA_SEEDS_AFTER_PASS more seeds.
+
+    extra_tried is None until a take passes, 0 on that take, and counts the seeds tried after it.
+    The first passing take used to win outright, and two shipped at 0.985/0.987 saying "breeds"/"marts"
+    where seed 10, the very next one, said "breathes"/"marks" at 1.000.
+    """
+    if score >= 1.0 and ok_len and ok_loud:
+        return True
+    return extra_tried is not None and extra_tried >= EXTRA_SEEDS_AFTER_PASS
+
+
+_NUMBER_AND = re.compile(r"\b(hundred|thousand|million|billion) and (?=(?:" + "|".join(_ONES[1:] + _TENS[2:]) + r")\b)", re.I)
+
+
+def _number_and(text: str) -> str:
+    """ "seven hundred and forty-third" -> "seven hundred forty-third": the "and" is spoken style, not a word Whisper's digits carry."""
+    return _NUMBER_AND.sub(r"\1 ", text)
+
+
 def score_heard(expected: str, heard: str) -> float:
+    # A number heard as digits is not a different word: also score with both sides spelled, and keep the better.
+    se, sh = _number_and(spell_numbers(expected)), _number_and(spell_numbers(heard))
+    # Drops are judged on the originals, and also on the spelled forms: a respelling ("zero point zero one") heard as digits drops nothing.
+    best = max(_score_as_written(expected, heard, expected, heard),
+               _score_as_written(se, sh, expected, heard),
+               _score_as_written(se, sh, se, sh))
+    # A missing digit is a dropped word too, but as written "00014" and "0014" look alike, so count the digits.
+    return min(best, 0.94) if digits_dropped(expected, heard) else best
+
+
+def digits_dropped(expected: str, heard: str) -> bool:
+    """True when the take writes digits yet lacks one the line has: "Page 144" heard "Page 104", "0.00014" heard "0.014".
+
+    Only digits are counted, so Whisper's punctuation ("4/4" as "4-4", "World 1" as "World1") is not a drop; a take
+    that spells its numbers out has no digits to count and is judged by the spelled comparison instead.
+    """
+    from collections import Counter
+    if not any(ch.isdigit() for ch in heard):
+        return False
+    return bool(Counter(ch for ch in expected if ch.isdigit()) - Counter(ch for ch in heard if ch.isdigit()))
+
+
+def _score_as_written(expected: str, heard: str, orig_expected: str, orig_heard: str) -> float:
+    """One comparison of two renderings. Drops are always judged on the originals, so spelling cannot hide one."""
+    from collections import Counter
     a, b = norm(expected), norm(heard)
     if not a or not b:
         return 0.0
     if a == b:
-        return 1.0
+        return 1.0 if not dropped_words(Counter(norm(orig_expected).split()), Counter(norm(orig_heard).split()), number_glue(norm(orig_expected).split()), fused_pairs(norm(orig_expected).split())) else 0.94
     aw, bw = a.split(), b.split()
-    if not aw or not bw:
-        return 0.0
-    aset, bset = set(aw), set(bw)
-    inter = len(aset & bset)
-    rec = inter / len(aset)
-    prec = inter / len(bset)
+    ow = norm(orig_expected).split()
+    oc, hc = Counter(ow), Counter(norm(orig_heard).split())
+    dropped = dropped_words(oc, hc, number_glue(ow), fused_pairs(ow))
+    # Counts, not sets: as sets, "The same hand as the chart" minus its first "The" still recalled every word.
+    ac, bc = Counter(aw), Counter(bw)
+    inter = sum((ac & bc).values())
+    rec = inter / len(aw)
+    prec = inter / len(bw)
     if rec == 1.0 and prec >= 0.7:
-        return 0.95
+        return 0.94 if dropped else 0.95
     import difflib
-    return difflib.SequenceMatcher(None, a, b).ratio()
+    ratio = difflib.SequenceMatcher(None, a, b).ratio()
+    # A DROPPED word is never good enough (one missing "The" scored exactly the 0.95 bar); a re-spelled one is fine.
+    return min(ratio, 0.94) if dropped else ratio
+
+
+NUMBER_WORDS = set(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
+    "seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand percent "
+    "first second third fourth fifth sixth seventh eighth ninth tenth thirtieth fortieth ninetieth".split()
+)
+
+
+def number_glue(words: list) -> "Counter":
+    """The "and"/"a" inside a spelled number ("a hundred and forty-four"), which a numeral carries."""
+    from collections import Counter
+    glue = Counter()
+    for i, w in enumerate(words):
+        nxt = words[i + 1] if i + 1 < len(words) else ""
+        prv = words[i - 1] if i > 0 else ""
+        if w == "and" and prv in NUMBER_WORDS and nxt in NUMBER_WORDS:
+            glue[w] += 1
+        elif w == "a" and nxt in ("hundred", "thousand"):
+            glue[w] += 1
+    return glue
+
+
+def fused_pairs(words: list) -> dict:
+    """Each expected word -> (one-word spelling with a neighbour, side): "all right" -> "allright"/"alright"."""
+    out = {}
+    for w, v in zip(words, words[1:]):
+        forms = {w + v}
+        if len(w) > 1 and w[-1] == w[-2]:
+            forms.add(w[:-1] + v)
+        if w[-1:] == v[:1]:
+            forms.add(w + v[1:])
+        out.setdefault(w, set()).update((f, 0) for f in forms)
+        out.setdefault(v, set()).update((f, 1) for f in forms)
+    return out
+
+
+def dropped_words(expected: "Counter", heard: "Counter", glue: "Counter" = None, pairs: dict = None, credited: list = None) -> list:
+    """Expected words Whisper did not hear in ANY form; a variant spelling, a numeral or a split compound is not a drop."""
+    import difflib
+    from collections import Counter
+    glue = Counter(glue or {})
+    credit = Counter()
+    missing = list((expected - heard).elements())
+    extra = list((heard - expected).elements())
+    heard_digits = any(any(ch.isdigit() for ch in w) for w in extra)
+    out = []
+    fused = {"gonna", "wanna", "gotta"} & set(heard)
+    for w in missing:
+        if len(w) <= 2 and w in ("s", "t", "d", "m", "ll", "re", "ve") or (w == "to" and fused):
+            continue
+        if w.isdigit() and any(x in NUMBER_WORDS for x in extra):
+            continue
+        hit = next((fs for fs in (pairs or {}).get(w, ()) if heard[fs[0]] > credit[fs]), None)
+        if hit:
+            credit[hit] += 1
+            continue
+        if heard_digits and glue[w] > 0:
+            glue[w] -= 1
+            continue
+        if any(x.startswith(w) and len(x) > len(w) for x in extra):
+            continue
+        if heard_digits and (w in NUMBER_WORDS or w.rstrip("th") in NUMBER_WORDS or w.endswith("ty") or w.endswith("tieth")):
+            continue
+        best = max(extra, key=lambda x: difflib.SequenceMatcher(None, w, x).ratio(), default=None)
+        ratio = difflib.SequenceMatcher(None, w, best).ratio() if best is not None else 0.0
+        if ratio >= 0.5:
+            extra.remove(best)
+            if credited is not None:
+                credited.append((w, best, round(ratio, 2)))
+            continue
+        out.append(w)
+    return out
 
 
 def word_count(text: str) -> int:
@@ -343,6 +574,26 @@ def loudness(path: Path):
     return integ, peak
 
 
+def guard_max_gain(repo: Path) -> float:
+    """MAX_ABS_GAIN as the game's level guard declares it, read from its source."""
+    m = re.search(r"const MAX_ABS_GAIN\s*:=\s*([0-9.]+)", (repo / LEVEL_GUARD).read_text(encoding="utf-8"))
+    return float(m.group(1)) if m else float("nan")
+
+
+def _trim_agrees() -> bool:
+    """voice_level_trim re-levels these same lines as its line class, so its numbers must be ours."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_vlt", Path(__file__).resolve().parent / "voice_level_trim.py")
+    t = importlib.util.module_from_spec(spec); spec.loader.exec_module(t)
+    return (t.LINE_TARGET_LUFS, t.BASE_DB, t.PEAK_CEILING_DB, t.MAX_GAIN_DB) == (TARGET_LUFS, BASE_DB, PEAK_CEILING_DB, MAX_GAIN_DB)
+
+
+def game_voice_base_db(repo: Path) -> float:
+    """SoundManager.VOICE_PLAYER_BASE_DB as the game declares it, read from its source."""
+    m = re.search(r"const VOICE_PLAYER_BASE_DB\s*:\s*float\s*=\s*(-?[0-9.]+)", (repo / "src/audio/SoundManager.gd").read_text(encoding="utf-8"))
+    return float(m.group(1)) if m else float("nan")
+
+
 def gain_db(lufs, peak) -> float:
     if lufs is None:
         return 0.0
@@ -352,6 +603,13 @@ def gain_db(lufs, peak) -> float:
         if want > max_gain:
             want = max_gain
     return max(-MAX_GAIN_DB, min(MAX_GAIN_DB, round(want, 1)))
+
+
+def short_of_target(lufs, peak) -> float:
+    """dB a take still plays below TARGET_LUFS once its capped gain is applied: 0.0 when it reaches it."""
+    if lufs is None:
+        return 0.0
+    return max(0.0, round(TARGET_LUFS - lufs - gain_db(lufs, peak), 1))
 
 
 def load_16k(path: Path):
@@ -460,6 +718,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
         key = variant_key(job, n)
         print(f"\n=== {job} {rec['scene']} [{n}] {line!r} ===", flush=True)
         best = None
+        extra_tried = None
         for seed in SEEDS:
             wav_path = seed_dir / f"{key}_s{seed}.wav"
             if wav_path.exists() and wav_path.stat().st_size > 1000:
@@ -479,19 +738,26 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
                 continue
             sc = score_heard(spoken, heard)
             ok_len = duration_ok(line, dur)
+            t_lufs, t_peak = loudness(wav_path)
+            need = 99.0 if t_lufs is None else TARGET_LUFS - t_lufs
+            ok_loud = t_lufs is not None and short_of_target(t_lufs, t_peak) <= LOUD_TOLERANCE_DB
             print(
-                f"  seed {seed}: {dur:.2f}s heard={heard!r} score={sc:.3f} len_ok={ok_len}",
+                f"  seed {seed}: {dur:.2f}s heard={heard!r} score={sc:.3f} len_ok={ok_len} needs {need:+.1f} dB",
                 flush=True,
             )
             cand = {
                 "seed": seed, "dur": dur, "heard": heard, "score": sc,
-                "wav": wav_path, "ok_len": ok_len,
+                "wav": wav_path, "ok_len": ok_len, "ok_loud": ok_loud,
             }
-            if best is None or (sc, ok_len, -abs(dur - max(1.0, word_count(line) / 3.0))) > (
-                best["score"], best["ok_len"], -abs(best["dur"] - max(1.0, word_count(line) / 3.0))
+            if best is None or (sc >= 0.95, ok_len, ok_loud, sc, -abs(dur - max(1.0, word_count(line) / 3.0))) > (
+                best["score"] >= 0.95, best["ok_len"], best["ok_loud"], best["score"], -abs(best["dur"] - max(1.0, word_count(line) / 3.0))
             ):
                 best = cand
-            if sc >= 0.95 and ok_len:
+            if extra_tried is not None:
+                extra_tried += 1
+            elif sc >= 0.95 and ok_len and ok_loud:
+                extra_tried = 0
+            if seed_search_done(sc, ok_len, ok_loud, extra_tried):
                 break
         if best is None:
             raise SystemExit(f"no render for {key}")
@@ -503,6 +769,9 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
         encode_ogg(wav_final, ogg_final)
         lufs, peak = loudness(ogg_final)
         g = gain_db(lufs, peak)
+        short = short_of_target(lufs, peak)
+        if short > 0:
+            print(f"  WARNING: plays {short} dB below {TARGET_LUFS} LUFS even at gain {g:+}; no seed was loud enough", flush=True)
         sha = hashlib.sha256(ogg_final.read_bytes()).hexdigest()[:16]
         row = {
             "job": job,
@@ -514,6 +783,8 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
             "source_file": rec["file"],
             "line": line,
             "spoken": rec.get("spoken") or spoken_form(line),
+            "recast": bool(rec.get("recast")),
+            "respelled": bool(rec.get("respelled")),
             "seed": best["seed"],
             "duration": round(best["dur"], 3),
             "whisper_heard": best["heard"],
@@ -521,6 +792,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
             "lufs": lufs,
             "peak": peak,
             "gain_db": g,
+            "short_of_target_db": short,
             "source_sha": sha,
             "ogg": str(ogg_final),
             "voice": meta["voice_attr"],
@@ -546,6 +818,12 @@ def write_report(results: list[dict], skipped: list[dict], out: Path) -> None:
             "job", "index", "key", "cutscene_id", "speaker", "line", "duration",
             "seed", "whisper_heard", "whisper_score", "gain_db", "source_sha",
         ]))
+    quiet = [r for r in results if r.get("short_of_target_db", 0) > 0]
+    if quiet:
+        lines.append("")
+        lines.append(f"# below target: these play quieter than {TARGET_LUFS} LUFS even at the capped gain; re-cast or accept")
+        for r in quiet:
+            lines.append(f"{r['key']}\t{r['line']}\tgain {r['gain_db']:+}\tshort {r['short_of_target_db']} dB")
     if skipped:
         lines.append("")
         lines.append("# fighter lines skipped (ElevenLabs Harry; no paid calls)")
@@ -587,7 +865,8 @@ def apply_to_repo(results: list[dict], repo: Path) -> None:
         dest = sfx_dir / f"{r['key']}.ogg"
         src = Path(r["ogg"])
         dest.write_bytes(src.read_bytes())
-        sfx[r["key"]] = manifest_entry(r)
+        new = manifest_entry(r)
+        sfx[r["key"]] = recast_entry(sfx[r["key"]], new, bool(r.get("respelled"))) if r.get("recast") and r["key"] in sfx else new
         print(f"  wrote {dest.relative_to(repo)}  manifest key {r['key']}", flush=True)
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
     print(f"  updated {manifest_path.relative_to(repo)}", flush=True)
@@ -595,26 +874,249 @@ def apply_to_repo(results: list[dict], repo: Path) -> None:
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("files", nargs="+", type=Path, help="Dialogue JSON files (cutscenes, etc.)")
+    p.add_argument("files", nargs="*", type=Path, help="Dialogue JSON files (cutscenes, etc.)")
+    p.add_argument("--audit-base", default="", metavar="REF", help="With --audit: mark each line shipped (REF holds this take), replaced or new, e.g. origin/main")
+    p.add_argument("--audit", action="store_true", help="List recorded lines whose take was passed on a look-alike word (the listening list), and exit")
     p.add_argument("--list", action="store_true", help="Print extractable lines and exit")
     p.add_argument("--apply", action="store_true", help="Copy oggs into assets/audio/sfx and merge data/sfx_manifest.json")
     p.add_argument("--apply-only", action="store_true", help="Merge already-rendered --out results into the repo without synthesizing again")
     p.add_argument("--out", type=Path, default=Path("/tmp/dialogue-voice-out"), help="Working directory for wav/ogg/reports")
     p.add_argument("--repo", type=Path, default=REPO, help="Repo root (defaults to the tree this tool lives in)")
+    p.add_argument("--recast", default="", metavar="KEY[,KEY...]", help="Render these already-recorded keys again under their own keys (and only these); --apply replaces the take, keeping the line and its respelling")
+    p.add_argument("--say", action="append", default=[], metavar="KEY=TEXT", help="With --recast: the engine reads TEXT for KEY instead of its recorded respelling (the take is scored against TEXT; --apply records it as the key's spoken)")
     p.add_argument("--cap", type=int, default=150, help="Refuse to render more than this many clips (Phase 1 budget is 107)")
     return p.parse_args()
 
 
+# A word credited as heard because a look-alike was close enough. Above this it is a spelling variant.
+AUDIT_BELOW = 0.85
+
+
+# A heard contraction and the full word it stands for ("I have" heard "I've") are one word, not a swap.
+CONTRACTION_OF = {"m": {"am"}, "ve": {"have"}, "ll": {"will", "shall"}, "re": {"are"}, "d": {"would", "had", "did"},
+                  "s": {"is", "has", "us"}, "t": {"not"}, "gonna": {"going"}, "wanna": {"want"}, "gotta": {"got"}}
+
+
+def look_alikes(expected: str, heard: str) -> list:
+    """(script word, heard word, similarity) pairs the drop check accepted as the same word, below AUDIT_BELOW.
+
+    Each is either a re-spelling Whisper chose (wyrm/worm, court/caught) or a different word the take
+    really says (breathes/breeds, bread/brain); only a listen tells them apart, so the audit lists them.
+    """
+    from collections import Counter
+    aw = norm(spell_numbers(expected)).split()
+    credited: list = []
+    hw = norm(spell_numbers(heard)).split()
+    dropped_words(Counter(aw), Counter(hw), number_glue(aw), fused_pairs(aw), credited)
+    # A compound heard as two words ("birdsong" as "bird song") is Whisper's spacing, not a swap.
+    split = {(x + y).rstrip("s") for x, y in zip(hw, hw[1:])}
+    return [c for c in credited if c[2] < AUDIT_BELOW and c[0].rstrip("s") not in split
+            and c[0] not in CONTRACTION_OF.get(c[1], ())]
+
+
+def sound_of_pair(a: str, b: str, pron: dict) -> str:
+    """"same" when the two words share a pronunciation (queue/cue), "differs" when both are known and none
+    match (bread/brain), "?" when either is unknown. pron maps a word to its pronunciations."""
+    pa, pb = pron.get(a), pron.get(b)
+    if not pa or not pb:
+        return "?"
+    return "same" if set(pa) & set(pb) else "differs"
+
+
+_CMU_SCRIPT = "import cmudict,json,sys;d=cmudict.dict();w=json.load(sys.stdin);json.dump({x:[' '.join(p) for p in d.get(x,[])] for x in w},sys.stdout)"
+
+
+def cmu_pronunciations(words: set) -> dict:
+    """CMU pronouncing dictionary entries for these words: imported if installed, else through uv; {} if neither."""
+    try:
+        import cmudict
+        d = cmudict.dict()
+        return {w: [" ".join(p) for p in d.get(w, [])] for w in words}
+    except ImportError:
+        pass
+    try:
+        out = subprocess.run(["uv", "run", "--no-project", "--with", "cmudict", "python", "-c", _CMU_SCRIPT],
+                             input=json.dumps(sorted(words)), capture_output=True, text=True, timeout=300, check=True)
+        return json.loads(out.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return {}
+
+
+def take_status(key: str, sfx: dict, base: dict) -> str:
+    """"shipped" when base holds this exact take, "replaced" when base holds another take of the key, "new" when base lacks it."""
+    if key not in base:
+        return "new"
+    return "shipped" if base[key] == sfx.get(key) else "replaced"
+
+
+def manifest_at(repo: Path, ref: str) -> dict:
+    """data/sfx_manifest.json's sfx table at a git ref. An unknown ref is refused, never read as an empty manifest."""
+    import subprocess
+    got = subprocess.run(["git", "-C", str(repo), "show", f"{ref}:data/sfx_manifest.json"], capture_output=True, text=True)
+    if got.returncode != 0:
+        raise SystemExit(f"--audit-base {ref}: cannot read data/sfx_manifest.json there ({got.stderr.strip()})")
+    return json.loads(got.stdout).get("sfx", {})
+
+
+def audit_manifest(sfx: dict, pron: dict = None, base: dict = None) -> list:
+    """Every recorded line with a look-alike credit: lines with a different-sounding word first, homophone-only lines last."""
+    rows = []
+    for key, e in sfx.items():
+        if not (isinstance(e, dict) and e.get("whisper_heard") and e.get("line")):
+            continue
+        pairs = look_alikes(e.get("spoken") or e["line"], e["whisper_heard"])
+        if pairs:
+            rows.append({"key": key, "pairs": pairs, "weakest": min(p[2] for p in pairs), "heard": e["whisper_heard"]})
+    for r in rows:
+        r["sounds"] = [sound_of_pair(w, h, pron or {}) for w, h, _ in r["pairs"]]
+        r["homophones_only"] = all(x == "same" for x in r["sounds"])
+        if base is not None:
+            r["status"] = take_status(r["key"], sfx, base)
+    return sorted(rows, key=lambda r: (r["homophones_only"], r["weakest"], r["key"]))
+
+
+def _drops(expected: str, heard: str) -> list:
+    from collections import Counter
+    aw = norm(expected).split()
+    return dropped_words(Counter(aw), Counter(norm(heard).split()), number_glue(aw), fused_pairs(aw))
+
+
+def selftest() -> int:
+    """Arms for score_heard: each must hold, or a take that drops words can be accepted."""
+    arms = [
+        ("exact", score_heard("The same hand as the chart.", "the same hand as the chart,") == 1.0),
+        ("dropped word stays under the bar", score_heard("The same hand as the chart.", "Same hand as the chart. Ha!") < 0.95),
+        ("dropped word, nothing added, stays under", score_heard("The same hand as the chart.", "Same hand as the chart.") < 0.95),
+        ("a long line missing one short word stays under", score_heard("They wanted to see how we handled being disoriented. There's a difference between lost and observed.", "They wanted to see how we handled being disoriented. There's difference between lost and observed.") < 0.95),
+        ("a British spelling is not a drop", score_heard("You shuffle your favorite to the back.", "You shuffle your favourite to the back.") >= 0.95),
+        ("a numeral is not a drop", _drops("We've had about forty percent of each, so far.", "We've had about 40% of each, so far.") == []),
+        ("a misheard name is not a drop", score_heard("Mordaine wrote a guide to defeating her?", "Mordain wrote a guide to defeating her?") >= 0.95),
+        ("a fused possessive is not a drop", _drops("Square's that way.", "Squares that way.") == []),
+        ("a misheard word is not a drop", _drops("Court magic.", "Caught magic!") == []),
+        ("an unrelated extra word does not excuse a drop", _drops("The same hand as the chart.", "Same hand as the chart. Ha!") == ["the"]),
+        ("an ordinal heard as digits scores as the words it is", score_heard("We're the seven hundred and forty-third.", "We're the 743rd.") == 1.0),
+        ("the right ordinal outscores a misheard word beside it", score_heard("We're the seven hundred and forty-third.", "We're the 743rd.") > score_heard("We're the seven hundred and forty-third.", "where the seven hundred and forty third")),
+        ("ordinals spell by their own rule", spell_numbers("1st 2nd 3rd 12th 21st 90th 111th") == "first second third twelfth twenty first ninetieth one hundred eleventh"),
+        ("a suffix that does not fit its number stays as written", spell_numbers("1th 2st 3x 22-B") == "1th 2st 3x 22-B"),
+        ("a decimal is read digit by digit", spell_numbers("version 0.3, being 0.00014, 12.5 percent") == "version zero point three, being zero point zero zero zero one four, twelve point five percent"),
+        ("a version or dotted code is not a decimal", spell_numbers("v1.2.3 and 1.2.3") == "v1.2.3 and 1.2.3"),
+        ("a number heard with a digit swapped is a drop", score_heard("Page 144 of the civic appendix.", "Page 104 of the civic appendix.") < 0.95),
+        ("a number's punctuation is not a drop", score_heard("This one's in 4/4 and I like it.", "This one's in 4-4 and I like it.") >= 0.95 and score_heard("When I built World 1.", "When I built World1.") >= 0.95),
+        ("a decimal heard with a zero missing is a drop", score_heard("Does it hurt. Being 0.00014.", "Does it hurt? Being 0.0014.") < 0.95),
+        ("a decimal heard as digits or as words scores the same", score_heard("Does it hurt. Being 0.00014.", "Does it hurt? Being 0.00014.") == 1.0 == score_heard("Does it hurt. Being 0.00014.", "Does it hurt? Being zero point zero zero zero one four.")),
+        ("only a number's own 'and' is dropped", _number_and("bread and butter, a hundred and one, a hundred and the rest") == "bread and butter, a hundred one, a hundred and the rest"),
+        ("--say gives a re-cast a new respelling",
+         recast_record({"job": "cleric", "text": "Being 0.00014.", "spoken": "Being 0.00014."}, "hero_line_cleric_0170", {"hero_line_cleric_0170": {"spoken": "Being 0.00014."}}, "Being zero point zero zero zero one four.")["spoken"] == "Being zero point zero zero zero one four."),
+        ("a respelled re-cast records its new spoken and keeps its line",
+         recast_entry({"line": "L", "spoken": "S", "seed": 42}, {"line": "X", "spoken": "NEW", "seed": 10}, True) == {"line": "L", "spoken": "NEW", "seed": 10}),
+        ("a number respelled in words and heard as digits is clean", score_heard("Being zero point zero zero zero one four.", "Being 0.00014.") == 1.0),
+        ("a respelled number heard with a zero missing is not", score_heard("Being zero point zero zero zero one four.", "Being 0.0014.") < 0.95),
+        ("a compound heard as two words is not a look-alike",
+         look_alikes("The birdsong loops. The Scriptweavers guild.", "The bird song loops. The script weavers guild.") == []),
+        ("a compound heard as two DIFFERENT words still is",
+         [c[0] for c in look_alikes("The Masterites are here.", "The master rights are here.")] == ["masterites"]),
+        ("a contraction of the script word is not a look-alike",
+         look_alikes("I have been here. I am going to stay.", "I've been here. I'm gonna stay.") == []),
+        ("a contraction of a DIFFERENT word still is",
+         [c[0] for c in look_alikes("That little save file.", "That'll save file.")] == ["little"]),
+        ("a take the base holds is shipped, another take replaced, an absent key new",
+         [take_status(k, {"a": {"seed": 1}, "b": {"seed": 2}, "c": {"seed": 3}}, {"a": {"seed": 1}, "b": {"seed": 42}})
+          for k in "abc"] == ["shipped", "replaced", "new"]),
+        ("--say parses KEY=TEXT, splitting on the first =", parse_say(["k=a = b"]) == {"k": "a = b"}),
+        ("a re-cast keeps its own key and its recorded respelling",
+         (lambda r: r["index"] == 167 and r["recast"] and r["spoken"] == "Squeak!" and r["existing_key"] == "hero_line_mage_0167")(
+             recast_record({"job": "mage", "text": "SQUEAK!", "spoken": "SQUEAK!"}, "hero_line_mage_0167", {"hero_line_mage_0167": {"spoken": "Squeak!"}}))),
+        ("a re-cast replaces the take and nothing else",
+         recast_entry({"line": "L", "spoken": "S", "description": "D", "seed": 42, "gain_db": 3.9, "whisper_heard": "old"},
+                      {"line": "X", "spoken": "Y", "description": "Z", "seed": 10, "gain_db": 0.1, "whisper_heard": "new"})
+         == {"line": "L", "spoken": "S", "description": "D", "seed": 10, "gain_db": 0.1, "whisper_heard": "new"}),
+        ("the audit lists a word the take really swapped", look_alikes("The construction breathes differently.", "The construction breeds differently.") == [("breathes", "breeds", 0.71)]),
+        ("the audit leaves a spelling variant off the list", look_alikes("The neighborhood is quiet.", "The neighbourhood is quiet.") == []),
+        ("the audit leaves an exact take off the list", look_alikes("Trace first, judge later.", "Trace first, judge later.") == []),
+        ("auditing does not change what counts as dropped", _drops("The construction breathes differently.", "The construction breeds differently.") == []),
+        ("a shared pronunciation is a homophone", sound_of_pair("queue", "cue", {"queue": ["K Y UW1"], "cue": ["K Y UW1"]}) == "same"),
+        ("two known words that sound apart differ", sound_of_pair("bread", "brain", {"bread": ["B R EH1 D"], "brain": ["B R EY1 N"]}) == "differs"),
+        ("an unknown word is never called a homophone", sound_of_pair("wyrm", "worm", {"worm": ["W ER1 M"]}) == "?"),
+        ("a line with any different-sounding swap is listed before homophone-only lines",
+         [r["key"] for r in audit_manifest({"a": {"line": "The queue is yours.", "whisper_heard": "The cue is yours."},
+                                            "b": {"line": "Bread maker.", "whisper_heard": "Brain maker."}},
+                                           {"queue": ["K Y UW1"], "cue": ["K Y UW1"], "bread": ["B R EH1 D"], "brain": ["B R EY1 N"]})] == ["b", "a"]),
+        ("without a dictionary no line is marked homophones-only",
+         not any(r["homophones_only"] for r in audit_manifest({"a": {"line": "The queue is yours.", "whisper_heard": "The cue is yours."}}, {}))),
+        ("a perfect in-range take ends the search", seed_search_done(1.0, True, True, None)),
+        ("a perfect take out of range does not end it", not seed_search_done(1.0, False, True, None) and not seed_search_done(1.0, True, False, None)),
+        ("the first passing take does not end the search", not seed_search_done(0.985, True, True, 0)),
+        ("a passing take keeps looking for EXTRA_SEEDS_AFTER_PASS more", not seed_search_done(0.97, True, True, EXTRA_SEEDS_AFTER_PASS - 1) and seed_search_done(0.97, True, True, EXTRA_SEEDS_AFTER_PASS)),
+        ("with nothing passed yet, the search goes on", not seed_search_done(0.9, True, True, None)),
+        ("a number heard as digits scores as the words it is", score_heard("Forty-seven complaints. Seven flagged red.", "47 complaints. 7 flagged red.") == 1.0),
+        ("a numeral written on both sides still matches", score_heard("You called yourself Unit 7.", "You called yourself Unit 7.") == 1.0),
+        ("a decimal is no longer left as written", spell_numbers("0.3") == "zero point three"),
+        ("a fused digit or a hyphenated code is left as written", spell_numbers("World1 22-B 13-101 1st-class") == "World1 22-B 13-101 1st-class"),
+        ("spelling numbers does not hide a dropped word", score_heard("Forty-seven complaints today.", "47 complaints.") < 0.95),
+        ("a digit heard as a word is not a drop", _drops("Since day 1.", "Since day one.") == []),
+        ("the 'and' of a spelled number heard as digits is not a drop", _drops("My HP is eleven thousand, six hundred and ninety-seven because someone typed it.", "My HP is 11,697 because someone typed it.") == []),
+        ("the 'a' and 'and' of 'a hundred and forty-four' heard as 144 are not drops", _drops("A hundred and forty-four individual challenge events.", "144 Individual Challenge Events") == []),
+        ("a digit fused to its word is not a drop", _drops("When I built World 1, they were function calls.", "When I built World1, they were function calls.") == []),
+        ("an 'a' outside a number is still a drop, digits or not", _drops("I have 3 cats and a dog.", "I have 3 cats and dog.") == ["a"]),
+        ("an 'and' outside a number is still a drop, digits or not", _drops("Bread and butter, 2 loaves.", "Bread butter, 2 loaves.") == ["and"]),
+        ("with no digits heard, a number's 'and' is still a drop", _drops("Six hundred and ninety.", "Six hundred ninety.") == ["and"]),
+        ("two words heard as one ('all right' -> 'alright') are not a drop", _drops("Are you going to be all right here?", "Are you going to be alright here?") == []),
+        ("a word that is simply gone is still a drop, fusion or not", _drops("We all agree, all right?", "We agree, alright?") == ["all"]),
+        ("a fused prefix is not a drop", _drops("I un-name the light.", "I unname the light.") == []),
+        ("BASE_DB is the game's voice-player level", game_voice_base_db(Path(__file__).resolve().parent.parent) == BASE_DB),
+        ("target, base, ceiling and cap agree with voice_level_trim's line class", _trim_agrees()),
+        ("the tool's gain cap is the game's level guard", guard_max_gain(Path(__file__).resolve().parent.parent) == MAX_GAIN_DB),
+        ("a gain is never past the cap, however quiet the take", gain_db(-40.0, -30.0) == MAX_GAIN_DB),
+        ("a take the cap cannot lift says how far short it plays", short_of_target(-40.0, -30.0) == 18.0),
+        ("a take that reaches the target is not short", short_of_target(-18.0, -8.0) == 0.0),
+        ("a too-loud take turned down is not short", short_of_target(-12.0, -2.0) == 0.0),
+        ("a take too loud for the cap to tame is not called short", short_of_target(-5.0, -0.5) == 0.0),
+        ("a peaky take the ceiling holds 1.6 dB short is not loud enough", short_of_target(-21.5, -0.9) > LOUD_TOLERANCE_DB),
+        ("a take the ceiling holds 0.4 dB short is within tolerance", 0 < short_of_target(-20.3, -0.9) <= LOUD_TOLERANCE_DB),
+        ("one extra word still accepted", score_heard("I'm aware.", "I'm aware, yes.") >= 0.95),
+        ("silence scores 0", score_heard("Yes.", "") == 0.0),
+    ]
+    for name, ok in arms:
+        print(f"  {'ok  ' if ok else 'FAIL'} {name}")
+    return 0 if all(ok for _, ok in arms) else 1
+
+
 def main() -> int:
+    if sys.argv[1:] == ["--selftest"]:
+        return selftest()
     args = parse_args()
     repo = args.repo.resolve()
+    if args.audit:
+        sfx = _manifest_sfx(repo)
+        words = {w for e in sfx.values() if isinstance(e, dict) and e.get("whisper_heard") and e.get("line")
+                 for p in look_alikes(e.get("spoken") or e["line"], e["whisper_heard"]) for w in p[:2]}
+        pron = cmu_pronunciations(words)
+        if not pron:
+            print("WARNING: no pronouncing dictionary (cmudict not importable and uv failed); no line is marked as homophones-only", flush=True)
+        base = manifest_at(repo, args.audit_base) if args.audit_base else None
+        rows = audit_manifest(sfx, pron, base)
+        for r in rows:
+            pairs = ", ".join(f"{w}->{h} {x:.2f} {snd}" for (w, h, x), snd in zip(r["pairs"], r["sounds"]))
+            status = f"{r['status']:9} " if base is not None else ""
+            print(f"{'homophones' if r['homophones_only'] else 'LISTEN    '}  {status}{r['key']:44}  {pairs}  | heard: {r['heard']}")
+        listen = sum(not r["homophones_only"] for r in rows)
+        print(f"{len(rows)} line(s) passed on a look-alike word: {listen} with a word that may sound different (listen to these), "
+              f"{len(rows) - listen} where every swap is a dictionary homophone.")
+        if base is not None:
+            from collections import Counter
+            by = Counter(r["status"] for r in rows if not r["homophones_only"])
+            print(f"of the {listen} to listen to, against {args.audit_base}: {by['shipped']} shipped (this take is there), "
+                  f"{by['replaced']} replaced (another take is there), {by['new']} new (not there).")
+        return 0
+    if not args.files:
+        raise SystemExit("name the dialogue files to read (or pass --audit)")
     files = []
     for raw in args.files:
         path = raw if raw.is_absolute() else (Path.cwd() / raw)
         if not path.exists():
             raise SystemExit(f"missing dialogue file: {raw}")
         files.append(path.resolve())
-    renderable, skipped = extract_jobs(files, repo)
+    renderable, skipped = extract_jobs(files, repo, frozenset(k for k in args.recast.split(",") if k), parse_say(args.say))
     print(
         f"extract: {len(renderable)} chatterbox clips, {len(skipped)} fighter lines skipped, "
         f"from {len(files)} file(s)",

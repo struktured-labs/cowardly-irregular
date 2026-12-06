@@ -2,8 +2,10 @@
 # A party's tier-3 glory spells recorded in a REAL battle at low/mid/high intensity -> tmp/glory/<spell>_<tier>.mp4.
 # Usage: tools/glory_spell_shots.sh [spell ...] [--speed=0.375] [--tiers=low,mid,high]  (summons work too: summon_ifrit ...)
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/xvfb_guard.sh"  # /tmp-space + WAYLAND guard (cowardly-irregular#515)
 cd "$(dirname "$0")/.."
 command -v xvfb-run >/dev/null || { echo "[glory] xvfb-run missing"; exit 3; }
+xvfb_guard "[glory]" || exit 3
 command -v ffmpeg >/dev/null || { echo "[glory] ffmpeg missing"; exit 3; }
 SPEED=0.375
 SPELLS=()

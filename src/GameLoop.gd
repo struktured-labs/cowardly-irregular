@@ -1577,6 +1577,17 @@ func _input(event: InputEvent) -> void:
 				_open_party_chat_menu()
 				get_viewport().set_input_as_handled()
 
+	# H = Auto-Heal (#525): the healers top the party off for the least MP. Field only, never in battle,
+	# never over a menu or mid-transition. Keyboard only: every pad button is already spoken for.
+	if InputMap.has_action("field_auto_heal") and event.is_action_pressed("field_auto_heal") and not event.is_echo():
+		if current_state == LoopState.EXPLORATION and not _overworld_menu and not _party_chat_menu and not _field_editor_open() and not _field_modal_open():
+			if (InputLockManager and InputLockManager.is_locked()) or _transition_in_progress:
+				return
+			var heal_result: Dictionary = AutoHeal.run(party)
+			AutoHeal.play_feedback(heal_result)
+			AutoHeal.announce(self, heal_result)
+			get_viewport().set_input_as_handled()
+
 	# R shoulder / C = Ask the companion (exploration only, once he is with the party). A save crystal's warp consumes R first.
 	if InputMap.has_action(CompanionAskMenu.ACTION) and event.is_action_pressed(CompanionAskMenu.ACTION):
 		if current_state == LoopState.EXPLORATION and not _overworld_menu and not _field_editor_open() and not _field_modal_open():

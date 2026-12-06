@@ -29,6 +29,16 @@ fi
 # sandbox, which a later Continue test loaded: the .760 gate's leak. Tests save on purpose; never on a timer.
 export COWIR_HOLD_AUTOSAVE_TIMER=1
 
+# Godot's OS.execute("uv") uses this process PATH, which often lacks ~/.local/bin
+# (the usual uv install). Keep the check when uv exists; tests that need it should
+# still pending() if it is truly missing.
+if [ -d "${HOME:-}/.local/bin" ]; then
+  case ":${PATH:-}:" in
+    *":$HOME/.local/bin:"*) ;;
+    *) export PATH="$HOME/.local/bin:${PATH:-}" ;;
+  esac
+fi
+
 # PER-PROCESS LOG PATHS. These were shared (tmp/gut_manual_godot.log and tmp/run_tests_last.log),
 # and up to 6 lanes/agents run this concurrently. A neighbour's run truncates the file between our
 # write and our read, so the outcome assertion below finds no "Tests" line and reports exit 3 —

@@ -409,7 +409,10 @@ func line_voice_end_msec() -> int:
 func join_live_voice(stream: AudioStream) -> bool:
 	if not visible or _line_voice_sec > 0.0 or stream == null or SoundManager == null:
 		return false
-	var sec: float = SoundManager.play_line_stream(stream, self)
+	var line_text := ""
+	if _current_index >= 0 and _current_index < _dialogue_queue.size() and _dialogue_queue[_current_index] is Dictionary:
+		line_text = str((_dialogue_queue[_current_index] as Dictionary).get("text", ""))
+	var sec: float = SoundManager.play_line_stream(stream, self, line_text)
 	if sec <= 0.0:
 		return false
 	_line_voice_sec = sec
@@ -522,14 +525,18 @@ func _show_current_line() -> void:
 		var live: AudioStream = entry.get("voice_stream") as AudioStream
 		if live != null:
 			SoundManager.stop_voiced_line(self)
-			_line_voice_sec = SoundManager.play_line_stream(live, self)
+			_line_voice_sec = SoundManager.play_line_stream(live, self, str(entry.get("text", "")))
 		else:
 			_line_voice_sec = SoundManager.play_dialogue_box_line(str(entry.get("speaker", "")), str(entry.get("text", "")), self)
 	_line_voice_end_ms = Time.get_ticks_msec() + int(_line_voice_sec * 1000.0) if _line_voice_sec > 0.0 else 0
 
 	# Set portrait - the face cutscenes give this character first, then party custom portraits
-	var portrait_type = entry.get("portrait", "narrator")
+	var portrait_type = CutsceneDialogue.resolve_portrait_type(str(entry.get("speaker", "")), str(entry.get("portrait", "")), str(entry.get("theme", "narrator")))
+	if portrait_type == "":
+		portrait_type = "narrator"
 	var art: Texture2D = _boss_art_for(str(entry.get("boss_art", ""))) if entry.has("boss_art") else _art_for(str(entry.get("art", "")))
+	if art == null:
+		art = _art_for(portrait_type)
 	var custom_portrait = null if art else _get_party_member_portrait(portrait_type)
 	if custom_portrait:
 		# Remove the default portrait_image and add custom portrait widget
