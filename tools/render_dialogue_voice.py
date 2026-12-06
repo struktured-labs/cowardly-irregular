@@ -1050,6 +1050,36 @@ def silent_boss_scene_lines(sfx: dict, scenes: dict) -> dict:
     return out
 
 
+def near_name_speakers(sfx: dict, scenes: dict, cutoff: float = 0.9) -> dict:
+    """{shown speaker: (recorded boss, line count)}: a cutscene speaker no recording answers to, spelled almost like a voiced boss, so its lines play as blips."""
+    import difflib
+    voiced = {str(e.get("speaker", "")) for k, e in sfx.items() if k.startswith("boss_line_") and isinstance(e, dict) and e.get("line")}
+    voiced.discard("")
+    loose = lambda n: " ".join(w for w in re.findall(r"[a-z0-9]+", n.lower()) if w not in ("the", "a", "an"))
+    counts: dict = {}
+
+    def walk(o):
+        if isinstance(o, dict):
+            sp, text = o.get("speaker"), o.get("text")
+            if isinstance(sp, str) and sp.strip() and isinstance(text, str):
+                counts[sp] = counts.get(sp, 0) + 1
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    for doc in scenes.values():
+        walk(doc)
+    out: dict = {}
+    for sp, n in counts.items():
+        if any(_speaks_as(r, sp) for r in voiced):
+            continue
+        best = max(voiced, key=lambda r: (loose(r) == loose(sp), difflib.SequenceMatcher(None, r.lower(), sp.lower()).ratio()), default=None)
+        if best is not None and (loose(best) == loose(sp) or difflib.SequenceMatcher(None, best.lower(), sp.lower()).ratio() >= cutoff):
+            out[sp] = (best, n)
+    return out
+
+
 def shadowed_lines(sfx: dict) -> list:
     """(key, winner): recordings whose own speaker and line resolve to an EARLIER entry, so SoundManager.voiced_line_clip never plays them."""
     seen: list = []
@@ -1318,6 +1348,9 @@ def selftest() -> int:
         ("a second take of the same speaker and line is shadowed", shadowed_lines({"a": {"speaker": "Mage", "line": "Go."}, "b": {"speaker": "Mage", "line": " 'Go.' "}}) == [("b", "a")]),
         ("a voiced boss's unrecorded scene line is silent", silent_boss_scene_lines({"boss_line_w_00": {"speaker": "Warden", "line": "Halt."}}, {"s": {"steps": [{"speaker": "Warden", "text": "Halt."}, {"speaker": "Warden", "text": "Pass."}]}}) == {"Warden": [("s", "Pass.")]}),
         ("an unvoiced speaker and an ellipsis are not counted", silent_boss_scene_lines({"boss_line_w_00": {"speaker": "Warden", "line": "Halt."}}, {"s": [{"speaker": "Guard", "text": "Pass."}, {"speaker": "Warden", "text": "..."}]}) == {}),
+        ("a dropped article is a near name", near_name_speakers({"boss_line_t_00": {"speaker": "Tempo of the Rush Hour", "line": "Go."}}, {"s": [{"speaker": "Tempo of Rush Hour", "text": "Hurry."}, {"speaker": "Tempo of Rush Hour", "text": "Now."}]}) == {"Tempo of Rush Hour": ("Tempo of the Rush Hour", 2)}),
+        ("a short name missing its article is a near name", near_name_speakers({"boss_line_w_00": {"speaker": "The Warden", "line": "Go."}}, {"s": [{"speaker": "Warden", "text": "Halt."}]}) == {"Warden": ("The Warden", 1)}),
+        ("the exact name, a titled name and a stranger are not near names", near_name_speakers({"boss_line_t_00": {"speaker": "Tempo", "line": "Go."}}, {"s": [{"speaker": "Tempo", "text": "a"}, {"speaker": "Old Tempo", "text": "b"}, {"speaker": "Milo", "text": "c"}]}) == {}),
         ("the same line from another speaker is not shadowed", shadowed_lines({"a": {"speaker": "Mage", "line": "Go."}, "b": {"speaker": "Bard", "line": "Go."}}) == []),
         ("a rewritten boss line is unreached", unreached_lines({"boss_line_a_02": {"line": "Burn."}}, authored_from({"d": ["Pyrroth: Freeze."]})) == ["boss_line_a_02"]),
         ("a doubled space does not unreach a recording", unreached_lines({"hero_line_a_0001": {"line": "One  two."}}, authored_from({"x": ["One two."]})) == []),
@@ -1403,6 +1436,10 @@ def main() -> int:
         for who, rows in sorted(silent.items(), key=lambda x: (-len(x[1]), x[0])):
             print(f"SILENT     {len(rows):4}  {who:32}  e.g. {rows[0][0]}: {rows[0][1][:70]}")
         print(f"{sum(len(v) for v in silent.values())} cutscene line(s) from {len(silent)} voiced boss(es) with no recording (they play as blips).")
+        near = near_name_speakers(sfx, scenes)
+        for sp, (who, n) in sorted(near.items()):
+            print(f"NEAR-NAME  {n:4}  {sp!r} is spelled almost like the voiced {who!r}")
+        print(f"{len(near)} cutscene speaker(s) one spelling away from a voiced boss ({sum(n for _, n in near.values())} line(s) play as blips).")
         return 0
     if not args.files:
         raise SystemExit("name the dialogue files to read (or pass --audit)")
