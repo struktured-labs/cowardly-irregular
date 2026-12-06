@@ -377,6 +377,9 @@ static func chain_drop_factor(groups: int) -> float:
 
 ## Permanent injury tracking — party members who were KO'd during battle
 var _ko_this_battle: Array[Combatant] = []
+## Actors whose remaining queued / Advance actions were dropped when they fell this round.
+## Cleared at the next round so a raise can take a NEW action; a mid-round raise cannot resume the old queue.
+var _ko_dropped_actors: Array[Combatant] = []
 
 ## Adaptive AI - Action logging
 var _battle_action_log: Array[Dictionary] = []  # Log every player action per battle
@@ -717,6 +720,7 @@ func start_battle(players: Array[Combatant], enemies: Array[Combatant]) -> void:
 	_c3_clutch_crit = false
 	_battle_results = {}
 	_ko_this_battle.clear()
+	_ko_dropped_actors.clear()
 	_battle_low_water_pct = 100.0
 	# Warden Lens floor is once per BATTLE — clear on both sides so a party member and a lens-holding ally alike start each fight with it available.
 	for _c in (players + enemies):
@@ -1743,6 +1747,7 @@ func _start_new_round() -> void:
 	selection_index = 0
 	pending_actions.clear()
 	execution_order.clear()
+	_ko_dropped_actors.clear()
 	_apply_weakness_cycles()
 	_rearm_lens_ap_echo()
 
@@ -2215,7 +2220,10 @@ func _process_next_selection() -> void:
 	# Later allies get their AP above, then the remembered action; the first enemy clears this and selects.
 	if _filling_repeat:
 		if current_combatant in player_party:
-			_queue_repeated_action(current_combatant)
+			## Already pooled into a repeated group strike queued earlier this round: that is their turn
+			## (the menu's group path skips them the same way), so no second action.
+			if not _is_pooled_by_pending_group(current_combatant):
+				_queue_repeated_action(current_combatant)
 			selection_index += 1
 			_process_next_selection()
 			return
@@ -2859,6 +2867,33 @@ func _commit_recipe_choices() -> void:
 		for rid in earned:
 			var r := RecipeCatalog.find(rid)
 			print("[RECIPE] %s learned '%s' (%s)" % [str(rc.get("actor_id", "")), str(r.get("name", rid)), rid])
+
+
+## Drop one combatant's remaining queued actions (pending + execution order + their
+## own queued_actions). Unplayed swings were never charged; already-spent AP stays.
+## The actor is remembered until the next round so an in-flight Advance cannot resume
+## after a mid-round raise.
+func _drop_remaining_actions_for(combatant: Combatant) -> void:
+	if combatant == null or not is_instance_valid(combatant):
+		return
+	if combatant not in _ko_dropped_actors:
+		_ko_dropped_actors.append(combatant)
+	var dropped := 0
+	for bucket in [pending_actions, execution_order]:
+		for i in range(bucket.size() - 1, -1, -1):
+			var action = bucket[i]
+			if action is Dictionary and action.get("combatant") == combatant:
+				bucket.remove_at(i)
+				dropped += 1
+	if "queued_actions" in combatant and not combatant.queued_actions.is_empty():
+		dropped += combatant.queued_actions.size()
+		combatant.queued_actions.clear()
+	if dropped > 0:
+		battle_log_message.emit("[color=gray]%s's remaining actions are cancelled.[/color]" % combatant.combatant_name)
+
+
+func _actor_actions_dropped(combatant: Combatant) -> bool:
+	return combatant != null and is_instance_valid(combatant) and combatant in _ko_dropped_actors
 
 
 func clear_pending_player_actions() -> void:
@@ -4466,6 +4501,23 @@ func _queue_repeated_action(combatant: Combatant) -> void:
 				action["full_bank"] = ruled["full_bank"]
 			if str(action.get("type", "")) == "advance":
 				action["actions"] = _repeat_retarget_advance_subs(action.get("actions", []))
+		elif str(action.get("type", "")) == "group":
+			## ⛔ A REPEATED POOLED STRIKE WAS QUEUED BLIND. It carried last round's participant list and was
+			## never re-gated, so Y in a fresh battle (everyone at 1 AP) launched Limit Break, and execution's
+			## spend_ap(4) pushed the whole party into debt (struktured 2026-12-05). It now meets the same
+			## gates the command menu applies to the live pool; failing them, the member swings instead.
+			var group_why: String = _repeat_group_refusal(combatant, action)
+			if group_why != "":
+				var group_foes = _get_alive_enemies()
+				action = {"combatant": combatant, "type": "attack",
+					"target": group_foes[0] if group_foes.size() > 0 else null,
+					"speed": _compute_action_speed(combatant, "attack")}
+				_announce_repeat_substitution(combatant, group_why)
+			else:
+				## Pool whoever is still choosing NOW, not last round's bodies.
+				action["participants"] = group_participants()
+				if str(action.get("group_type", "")) == "formation":
+					_formation_last_round = current_round
 		elif str(action.get("type", "")) in ["ability", "item"]:
 			## A single repeated cast or item gets the same rule: unaffordable now, it swings instead of
 			## failing at execution with "can't use that right now" and spending the turn on nothing.
@@ -4524,6 +4576,57 @@ func _queue_repeated_action(combatant: Combatant) -> void:
 
 		_queue_action(action)
 		print("[REPEAT] %s: queued %s" % [combatant.combatant_name, action["type"]])
+
+
+func _is_pooled_by_pending_group(c: Combatant) -> bool:
+	for a in pending_actions:
+		if str(a.get("type", "")) == "group" and a.get("combatant") != c and c in a.get("participants", []):
+			return true
+	return false
+
+
+## The same composition test BattleCommandMenu._detect_formation applies, for one named formation.
+func _pool_forms_formation(formation_id: String, pool: Array) -> bool:
+	var jobs: Array[String] = []
+	for m in pool:
+		var job_id: String = str(m.job.get("id", "")) if m.job else ""
+		if job_id != "" and job_id not in jobs:
+			jobs.append(job_id)
+	for f in BattleCommandMenu.FORMATIONS:
+		if str(f.get("id", "")) != formation_id:
+			continue
+		if pool.size() < int(f.get("min_members", 1)):
+			return false
+		for req in f.get("required_jobs", []):
+			if req not in jobs:
+				return false
+		return true
+	return false
+
+
+## Why a remembered group strike cannot be launched right now, or "" when it can. Mirrors the gates in
+## player_group_attack (pool AP via group_ap_shortfall, formation cooldown, combo-magic elements) so Repeat
+## and the command menu cannot disagree. The pool is whoever is still choosing, starting at `combatant`.
+func _repeat_group_refusal(combatant: Combatant, action: Dictionary) -> String:
+	if combatant != current_combatant:
+		return "the group attack can only be launched from the front of the line"
+	var group_type: String = str(action.get("group_type", "all_out_attack"))
+	var participants: Array[Combatant] = group_participants()
+	if group_type == "formation" and formation_cooldown_remaining() > 0:
+		return "the formation needs %d more round(s) to re-form" % formation_cooldown_remaining()
+	var need: int = int(GROUP_AP_COST.get(group_type, 1))
+	if group_type == "formation":
+		var fid: String = str(action.get("formation_id", ""))
+		need = _formation_ap_cost(fid)
+		## The menu only offers a formation the live pool's jobs still form; last battle's party may not.
+		if not _pool_forms_formation(fid, participants):
+			return "the party no longer has the jobs for that formation"
+	var short: Combatant = group_ap_shortfall(group_type, need)
+	if short != null:
+		return "%s needs %d AP for the group attack (has %d)" % [short.combatant_name, need, short.current_ap]
+	if group_type == "combo_magic" and _get_party_elements(participants).size() < 2:
+		return "Combo Magic needs at least 2 different magic elements"
+	return ""
 
 
 ## A repeated Advance's sub-attacks name LAST round's bodies — across a battle boundary, freed ones.
@@ -4705,8 +4808,9 @@ func _execute_next_action() -> void:
 	var action = execution_order.pop_front()
 	var combatant = action.get("combatant") as Combatant
 
-	# Skip if combatant died or action is invalid
-	if not combatant or not combatant.is_alive:
+	# Skip if combatant died or action is invalid. Also skip if they fell earlier this
+	# round and were raised — their old queue was dropped and must not resume.
+	if not combatant or not combatant.is_alive or _actor_actions_dropped(combatant):
 		_execute_next_action()
 		return
 
@@ -5980,7 +6084,7 @@ func _execute_advance(combatant: Combatant, advance_action: Dictionary) -> void:
 		## Validity first: the loop awaits between steps, and an actor freed meanwhile (battle torn down,
 		## a test's teardown) made `.is_alive` a SCRIPT ERROR that killed this coroutine before
 		## _execute_next_action, stalling the queue. A freed actor ends its Advance like a fallen one.
-		if not is_instance_valid(combatant) or not combatant.is_alive:
+		if not is_instance_valid(combatant) or not combatant.is_alive or _actor_actions_dropped(combatant):
 			break
 
 		if _check_victory_conditions():
@@ -9705,6 +9809,8 @@ func _roll_permanent_injury(combatant: Combatant) -> Dictionary:
 
 
 func _on_combatant_died(combatant: Combatant) -> void:
+	# Every death path (counter, Reflect, status, a normal blow) emits died, so this is the shared flush.
+	_drop_remaining_actions_for(combatant)
 	if combatant.has_meta("_cadence") and BossCadence.is_charging(combatant.get_meta("_cadence", {})):
 		combatant.set_meta("_cadence", BossCadence.fresh_state())
 		boss_charge_changed.emit(combatant, false)
@@ -11533,9 +11639,9 @@ func _run_party_line_async(combatant: Combatant, event_kind: String, event_data:
 	var prompt: String = DialoguePromptsScript.build_party_line(persona, sig, ctx.to_dict())
 	var raw: Variant = await llm.complete_json(
 		prompt,
-		DialoguePromptsScript.SCHEMA_PARTY_LINE,
+		DialoguePromptsScript.PARTY_LINE_GUARD,
 		DialoguePromptsScript.FALLBACK_PARTY_LINE,
-		{"cancel_token": _llm_token_for(event_kind, asked_live)},
+		{"cancel_token": _llm_token_for(event_kind, asked_live), "wire_schema": DialoguePromptsScript.party_line_wire_schema()},
 	)
 	if not is_instance_valid(combatant):
 		return

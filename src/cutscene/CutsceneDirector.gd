@@ -479,6 +479,11 @@ func _execute_step(step: Dictionary) -> void:
 	var step_type = step.get("type", "")
 	_step_before = _step_now
 	_step_now = str(step_type)
+	if _black_held_for_chain and not STEPS_THAT_SHOW_NOTHING.has(_step_now):
+		_black_held_for_chain = false
+		if _step_now != "fade_from_black" and _step_now != "fade_to_black":
+			_effects_rect.visible = false
+			_effects_rect.color = Color(0, 0, 0, 0)
 	match step_type:
 		"dialogue":
 			await _step_dialogue(step)
@@ -629,7 +634,9 @@ func _step_choice(step: Dictionary) -> void:
 		push_warning("CutsceneDirector._step_choice: 'options' array empty — choice has nothing to present, skipping")
 		return
 
-	# Show the prompt as narration first (skipped if empty).
+	# Show the prompt as narration first (skipped if empty). Leave it on
+	# screen under the menu so the player can still read the last words.
+	var dialogue = null
 	if prompt != "":
 		var narration_line: Dictionary = {
 			"speaker": "",
@@ -637,12 +644,15 @@ func _step_choice(step: Dictionary) -> void:
 			"theme": "narrator",
 			"portrait": "narrator",
 		}
-		var dialogue = _get_or_create_dialogue()
-		dialogue.show_dialogue([narration_line])
+		dialogue = _get_or_create_dialogue()
+		var hold_line: bool = not _replay and not _skipping
+		dialogue.show_dialogue([narration_line], hold_line)
 		await dialogue.dialogue_finished
 
 	# A replay keeps the prompt and drops the menu — _set_choice_flag discards the pick, and the menu refuses B.
 	if _replay:
+		if dialogue and is_instance_valid(dialogue) and dialogue.has_method("dismiss_held_line"):
+			dialogue.dismiss_held_line()
 		return
 
 	# Build the choice text list alongside the options that own those texts — an option with no text cannot be the answer.
@@ -652,11 +662,15 @@ func _step_choice(step: Dictionary) -> void:
 		choice_texts.append(str(opt.get("text", "")))
 	if choice_texts.is_empty():
 		push_warning("CutsceneDirector._step_choice: no valid option texts after filtering — skipping")
+		if dialogue and is_instance_valid(dialogue) and dialogue.has_method("dismiss_held_line"):
+			dialogue.dismiss_held_line()
 		return
 
 	# Skip path: answer among the options the player WOULD have been shown, never one filtered out.
 	if _skipping:
 		_set_choice_flag(skip_answer(presented))
+		if dialogue and is_instance_valid(dialogue) and dialogue.has_method("dismiss_held_line"):
+			dialogue.dismiss_held_line()
 		return
 
 	# Present the menu and await selection.
@@ -679,6 +693,8 @@ func _step_choice(step: Dictionary) -> void:
 	var result: String = await menu.present(choice_texts)
 	_choice_menu = null
 	layer.queue_free()
+	if dialogue and is_instance_valid(dialogue) and dialogue.has_method("dismiss_held_line"):
+		dialogue.dismiss_held_line()
 
 	# Find the matched option. Empty (cancel) falls back to the first one shown.
 	var matched: Dictionary = presented[0]
@@ -725,8 +741,9 @@ func _step_fade_to_black(step: Dictionary) -> void:
 		_effects_rect.color = Color(0, 0, 0, 1)
 		return
 
+	if not (_effects_rect.visible and _effects_rect.color.a >= 0.99):  # already black (a held curtain): fading from clear would flash the map
+		_effects_rect.color = Color(0, 0, 0, 0)
 	_effects_rect.visible = true
-	_effects_rect.color = Color(0, 0, 0, 0)
 	var tween = create_tween()
 	tween.tween_property(_effects_rect, "color", Color(0, 0, 0, 1), duration)
 	await _await_tween_hold(tween)
@@ -751,6 +768,13 @@ func _step_fade_from_black(step: Dictionary) -> void:
 
 ## Held confirm runs the scene's holds this many times faster — the same hold that fast-forwards the dialogue box, so "hold A" means one thing across a scene.
 const FAST_FORWARD_RATE: float = 4.0
+## A beat counts at most this much of one frame, so a load hitch cannot end a pause or a speech bubble on its first tick.
+const MAX_BEAT_STEP_SEC: float = 0.25
+
+
+static func beat_step(delta: float) -> float:
+	return minf(delta, MAX_BEAT_STEP_SEC)
+
 
 
 ## A tween-driven hold with the same contract as _sleep: a skip cuts it the same frame (caller snaps the end state), a held confirm runs it FAST_FORWARD_RATE faster. The fades, flash and shakes were the last holds that ignored both.
@@ -774,7 +798,7 @@ func _sleep(duration: float, on_tick: Callable = Callable()) -> void:
 		var rate: float = FAST_FORWARD_RATE if Input.is_action_pressed("ui_accept") else 1.0
 		if on_tick.is_valid():
 			on_tick.call(rate)
-		elapsed += get_process_delta_time() * rate
+		elapsed += beat_step(get_process_delta_time()) * rate
 
 
 func _step_wait(step: Dictionary) -> void:
@@ -958,7 +982,19 @@ func _should_fade_music_for(data: Dictionary) -> bool:
 		return false
 	if _scene_only_names_the_playing_bed(data):
 		return false
+	## The gallery never puts its bed back, so a replay that names its own track keeps the snapshot even when the scene keeps the world's.
+	if _replay and _names_a_track(data):
+		return true
 	return not bool(data.get("keep_music", false))
+
+
+func _names_a_track(data: Dictionary) -> bool:
+	var steps: Array = []
+	_collect_steps(data.get("steps", []), steps)
+	for step in steps:
+		if str(step.get("type", "")) == "play_music":
+			return true
+	return false
 
 
 ## world1_chapter3 asks for dungeon_medieval on cave entry while the cave bed already plays it: fading, replaying and restoring started it three times.
@@ -1570,7 +1606,7 @@ func _begin_pop_staging() -> void:
 ## The jobs in the live party, in party order; [] when no GameLoop party is reachable (tests, headless walkers).
 func _pop_party_jobs() -> Array:
 	var out: Array = []
-	var gl = get_tree().root.get_node_or_null("GameLoop") if get_tree() else null
+	var gl = get_tree().root.get_node_or_null("GameLoop") if is_inside_tree() else null
 	if gl and "party" in gl and gl.party is Array:
 		for member in gl.party:
 			if member != null and is_instance_valid(member) and member.has_method("job_id_key"):
@@ -2712,6 +2748,14 @@ const SKIP_DIP_OUT_SEC: float = 0.12
 const SKIP_DIP_IN_SEC: float = 0.25
 
 
+## Set while a finished scene's black waits for the scene chained after it: its first visible step either fades (keeps it) or clears it.
+var _black_held_for_chain: bool = false
+## Steps that put nothing on screen, so a held black stays up through them.
+const STEPS_THAT_SHOW_NOTHING := ["stop_music", "play_music", "play_sfx", "set_flag"]
+## A scene that ends on black lifts it at this pace once nothing chains, instead of snapping to the map.
+const END_ON_BLACK_FADE_IN_SEC: float = 0.5
+
+
 func _fade_effects_rect(to_alpha: float, sec: float) -> void:
 	_effects_rect.visible = true
 	var t := create_tween()
@@ -2722,7 +2766,10 @@ func _fade_effects_rect(to_alpha: float, sec: float) -> void:
 
 
 func _end_cutscene() -> void:
+	_black_held_for_chain = false  # a chained scene that showed nothing leaves the black to the ended_black check below
 	var dip: bool = _skipping and not _aborted and is_inside_tree() and not _pop  # a pop never cut away, so its skip has no cut to hide
+	var ended_black: bool = _effects_rect != null and _effects_rect.visible and _effects_rect.color.a >= 0.99
+	var hold_black: bool = ended_black and not dip and not _aborted and is_inside_tree() and not _pop  # an authored fade_to_black nothing lifted
 	if dip:
 		await _fade_effects_rect(1.0, SKIP_DIP_OUT_SEC)
 
@@ -2731,7 +2778,7 @@ func _end_cutscene() -> void:
 		await _step_letterbox_out({"duration": 0.3 if not _skipping else 0.0})
 
 	# Clear effects and background (under black when dipping — the rect is the curtain until the fade-in below)
-	if not dip:
+	if not dip and not hold_black:
 		_effects_rect.visible = false
 		_effects_rect.color = Color(0, 0, 0, 0)
 	_clear_background()
@@ -2779,13 +2826,22 @@ func _end_cutscene() -> void:
 	_last_finished_aborted = _aborted
 	_replay = false
 	_active = false
-	if not dip:
+	if not dip and not hold_black:
 		visible = false
 	_cutscene_id = ""
 	_skipping = false
 	_battle_in_flight = false
 	_aborted = false
+	_black_held_for_chain = hold_black  # set BEFORE the emit, so a chained scene's first step sees it
 	cutscene_finished.emit(finished_id)
+	if hold_black:
+		if not _active:
+			_black_held_for_chain = false
+			await _fade_effects_rect(0.0, END_ON_BLACK_FADE_IN_SEC)
+			if not _active:
+				_effects_rect.visible = false
+				visible = false
+		return
 	# The fade-in runs AFTER the emit, and only if no listener chained a new scene into this layer.
 	if dip and not _active:
 		await _fade_effects_rect(0.0, SKIP_DIP_IN_SEC)
@@ -2893,14 +2949,41 @@ func _step_battle(step: Dictionary) -> void:
 			return
 		match on_defeat:
 			"retry":
+				# struktured 2026-12-02: "instead of forcing player to keep doing the fight".
+				# A loss used to sting and loop straight back in; there was no way out, which is the soft lock.
+				# Offer Retry or Return to last save (Title if no save) and only relaunch on an explicit Retry.
+				var choice: String = ""
+				if game_loop.has_method("offer_spotlight_loss_choice"):
+					choice = str(await game_loop.offer_spotlight_loss_choice())
+				if choice != "retry":
+					# Missing method or any non-retry answer must leave the duel — never default to another attempt.
+					var why: String = "spotlight loss with no exit choice"
+					if choice == "continue":
+						why = "player returned to last save from the spotlight"
+					elif choice == "title":
+						why = "player left the spotlight for the title"
+					abort_current(why)
+					if game_loop.has_method("take_spotlight_loss_exit"):
+						game_loop.take_spotlight_loss_exit(choice)
+					return
 				# Silent 0.9s read as a glitch (struktured playtest 2026-07-12); sting: SFX + shake + red flash → black on the director's effects rect.
 				await _play_spotlight_retry_sting()
 				continue
 			"fail_forward", "skip":
 				return
 			_:
-				push_warning("CutsceneDirector: unknown on_defeat '%s' — defaulting to retry" % on_defeat)
-				continue
+				# A typo here used to retry forever. Same rule as "retry": the player has to choose to go again, or they leave.
+				push_warning("CutsceneDirector: unknown on_defeat '%s' — offering the same exit as retry, not looping" % on_defeat)
+				var typo_choice: String = ""
+				if game_loop.has_method("offer_spotlight_loss_choice"):
+					typo_choice = str(await game_loop.offer_spotlight_loss_choice())
+				if typo_choice == "retry":
+					await _play_spotlight_retry_sting()
+					continue
+				abort_current("unknown on_defeat '%s'" % on_defeat)
+				if game_loop.has_method("take_spotlight_loss_exit"):
+					game_loop.take_spotlight_loss_exit(typo_choice)
+				return
 
 
 ## A refused retry never spawned, so nothing consumed its note; it must not silence a later fight's intro.

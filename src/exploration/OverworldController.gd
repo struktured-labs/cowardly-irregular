@@ -214,6 +214,24 @@ func _on_menu_requested() -> void:
 
 ## Runtime lookup helper — DebugLogOverlay as a global identifier
 ## doesn't resolve in preload() parse contexts used by the test suite.
+## A generated name ("@Area2D@114750") says nothing in a play log; name the kind and what it leads to.
+static func interact_label(n: Node) -> String:
+	var label := str(n.name)
+	if not label.begins_with("@"):
+		return label
+	var script: Script = n.get_script()
+	var kind: String = script.get_global_name() if script != null else ""
+	if kind == "" and script != null:
+		kind = script.resource_path.get_file().get_basename()
+	if kind == "":
+		kind = n.get_class()  # an inner class (LockTrigger, MirrorTrigger...) has neither a global name nor a path
+	for key in ["target_map", "chest_id", "npc_id", "npc_name", "prop_id", "lock_id", "mirror_id", "switch_id", "brazier_id"]:
+		var v = n.get(key)
+		if v != null and str(v) != "":
+			return "%s %s=%s" % [kind, key, v]
+	return "%s at %s" % [kind, (n as Node2D).global_position if n is Node2D else Vector2.ZERO]
+
+
 func _dlog(msg: String) -> void:
 	var overlay = get_tree().root.get_node_or_null("DebugLogOverlay") if is_inside_tree() else null
 	if overlay:
@@ -235,7 +253,7 @@ func _on_interaction_requested() -> void:
 	var clicked: Node = player.pending_click_target
 	player.pending_click_target = null
 	if clicked != null and is_instance_valid(clicked) and clicked is Node2D and clicked.has_method("interact"):
-		_dlog("[INTERACT] Found: %s (clicked target)" % clicked.name)
+		_dlog("[INTERACT] Found: %s (clicked target)" % interact_label(clicked))
 		clicked.interact(player)
 		return
 
@@ -267,7 +285,7 @@ func _on_interaction_requested() -> void:
 	# 2026-07-13: was first-hit-wins — but overworld portals with overlapping AABBs (Castle Harmonia + Cave Entrance 2 tiles apart, dragon caves next to their villages) let the earlier sibling steal every ui_accept. Pick the NEAREST interactable to the player, not the first iteration hit.
 	var nearest = _pick_nearest_interactable(results, player.global_position)
 	if nearest:
-		_dlog("[INTERACT] Found: %s (physics, nearest)" % nearest.name)
+		_dlog("[INTERACT] Found: %s (physics, nearest)" % interact_label(nearest))
 		nearest.interact(player)
 		return
 
@@ -276,7 +294,7 @@ func _on_interaction_requested() -> void:
 	results = space.intersect_point(query)
 	nearest = _pick_nearest_interactable(results, player.global_position)
 	if nearest:
-		_dlog("[INTERACT] Found: %s (standing, nearest)" % nearest.name)
+		_dlog("[INTERACT] Found: %s (standing, nearest)" % interact_label(nearest))
 		nearest.interact(player)
 		return
 
@@ -291,7 +309,7 @@ func _on_interaction_requested() -> void:
 				best_fd = dist
 				best_fallback = interactable
 	if best_fallback:
-		_dlog("[INTERACT] Found: %s (fallback nearest, dist: %.0f)" % [best_fallback.name, best_fd])
+		_dlog("[INTERACT] Found: %s (fallback nearest, dist: %.0f)" % [interact_label(best_fallback), best_fd])
 		best_fallback.interact(player)
 		return
 

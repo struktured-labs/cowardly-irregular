@@ -2,7 +2,7 @@
 # fold_selftest.sh — prove fold.sh's refusal/accept arms on a throwaway worktree. Pushes nothing.
 #
 # Arms: an unpushed sha is skipped · an older READYed commit on the branch is folded (not the tip) · a missing branch is skipped · an undeclared file
-# deletion is skipped · the same deletion, declared in FOLD_ALLOW_DELETE, merges · a tip whose HISTORY holds an [UNVERIFIED] commit is skipped · a branch:sha vouch counts · a vouch naming no commit exits 2. Probe tips are
+# deletion is skipped · the same deletion, declared in FOLD_ALLOW_DELETE, merges · a tip whose HISTORY holds an [UNVERIFIED] commit is skipped · a branch:sha vouch counts · a vouch naming no commit exits 2 · a stale fold in the tree still bumps. Probe tips are
 # LOCAL refs under refs/remotes/origin/lane/zz-selftest-*, removed on exit with the worktree.
 # Exit 0 = every arm behaved; 1 = an arm did not.
 set -uo pipefail
@@ -57,5 +57,12 @@ env FOLD_REPO="$WT" FOLD_ALLOW_DELETE="$VICTIM" "$F" 997 "zz-selftest-del:${DEL:
 P2="$(git -C "$WT" log -1 --format=%P fold/v3.33.997~1 2>/dev/null | wc -w)"
 git checkout -q --detach origin/main; git branch -D fold/v3.33.997 >/dev/null 2>&1
 if [ "$P2" = 2 ]; then echo "ok   a fast-forwardable first tip lands as a merge commit"; else echo "FAIL a fast-forwardable first tip lands as a merge commit (parents=$P2, want 2)"; FAILS=1; fi
+## The tree is still the LAST fold, whose SEMVER main never got (.865: tree said .864, main .863): the bump must still apply.
+git checkout -q --detach origin/main; sed -i 's/^const SEMVER := ".*"$/const SEMVER := "3.33.996-alpha"/' src/meta/Version.gd
+git commit -qam "selftest: a stale fold's version bump"
+env FOLD_REPO="$WT" FOLD_ALLOW_DELETE="$VICTIM" "$F" 997 "zz-selftest-del:${DEL:0:9}" >/dev/null 2>&1; SEC=$?
+SV="$(git -C "$WT" show fold/v3.33.997:src/meta/Version.gd 2>/dev/null | grep -c '"3.33.997-alpha"')"
+git checkout -q --detach origin/main; git branch -D fold/v3.33.997 >/dev/null 2>&1
+if [ "$SEC" = 0 ] && [ "$SV" = 1 ]; then echo "ok   a stale last fold in the tree does not stop the version bump"; else echo "FAIL a stale last fold in the tree does not stop the version bump (ec=$SEC, bumped=$SV)"; FAILS=1; fi
 rm -f "$WT"/tmp/chain997.sh tmp/gate997.sh tmp/rungate997.sh tmp/wedgewatch997.sh
 exit "$FAILS"

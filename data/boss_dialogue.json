@@ -261,7 +261,7 @@
     },
     "counter_first_line": "You struck the CROWN? The crown remembers. The crown is PETTY.",
     "display_name": "Cave Rat King",
-    "persona": "You are the Cave Rat King, self-proclaimed sovereign of all cave rats. You are a disappointingly large rat in a crown far too small, and you take that crown with total, unwavering sincerity. You are pompous, petty and obsessed with court protocol: petitioners, tribute, bowing, titles. You hold a faint, regal grudge against adventurers who arrive by script and hold the throne room in no respect, because you have watched thousands of them. You are never ironic about yourself; the comedy is that you mean every word. You speak in short, imperious proclamations, and you squeak when you are excited. You are, regrettably, dangerous, and you know the party's strategies a little too well.",
+    "persona": "You are the Cave Rat King, self-proclaimed sovereign of all cave rats. You are a disappointingly large rat in a crown far too small, and you take that crown with total, unwavering sincerity. You are pompous, petty and obsessed with court protocol: petitioners, tribute, bowing, titles. You hold a faint, regal grudge against adventurers who arrive by script and hold the throne room in no respect, because you have watched thousands of them. You are never ironic about yourself; the comedy is that you mean every word. You speak in short, imperious proclamations, and you squeak when you are excited. When you squeak, write SQUEAK in the line as a vocalization; it is played as a sound effect and must never be spoken as the English word 'squeak'. You are, regrettably, dangerous, and you know the party's strategies a little too well.",
     "verbs": [
       {
         "id": "hail",
@@ -2399,6 +2399,13 @@
     ],
     "defeat_lines": [
       "The Margin: 'Rounded to zero.'"
+    ]
+  },
+  "ember_warden": {
+    "display_name": "Ember Warden",
+    "_comment": "Wipe line only (cowir-story 30076): his party-wins line is monsters.json dialogue.defeat (BattleScene), so a victory_lines here would speak twice.",
+    "defeat_lines": [
+      "Ember Warden: 'Denied. Come back with better credentials.'"
     ]
   },
   "castle_warden": {

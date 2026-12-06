@@ -61,6 +61,13 @@ const BUTTON_NAMES := {
 	"playstation": {4: "Share", 6: "Options", 7: "L3", 9: "L1", 10: "R1"},
 }
 
+## The triggers are axes 4/5, not buttons, so no index table can name them; this is what each family prints.
+const TRIGGER_NAMES := {
+	"nintendo": ["ZL", "ZR"],
+	"xbox": ["LT", "RT"],
+	"playstation": ["L2", "R2"],
+}
+
 ## Face glyphs keyed by BUTTON INDEX (position) — SDL numbers by position, the silkscreen
 ## differs per family. All verified to render through FontFallbacks; squared 🅰/🅱 are tofu.
 const FACE_GLYPHS := {
@@ -435,6 +442,18 @@ func hint_for_action(action: String, device_name: String = "") -> String:
 		return ""
 	# First binding only; a legend is a reminder, not the full list.
 	return keys.split(" / ")[0]
+
+
+## "LT/RT" for the live pad's family, or "" with no pad (the caller names the key instead, as button_name_for_index).
+func trigger_pair_hint(device_name: String = "") -> String:
+	var name := device_name
+	if name == "":
+		var pads := Input.get_connected_joypads()
+		if pads.is_empty():
+			return ""
+		name = Input.get_joy_name(pads[0])
+	var pair: Array = TRIGGER_NAMES.get(face_family_for_device(name), [])
+	return "%s/%s" % pair if pair.size() == 2 else ""
 
 
 ## The face a button sits on, which is the ONLY name that is true on every pad. Indices match

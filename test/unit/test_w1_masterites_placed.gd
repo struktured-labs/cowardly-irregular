@@ -23,7 +23,7 @@ const MASTERITES := [
 		"monster": "masterite_tempo_medieval",
 		"village": "res://src/maps/villages/EldertreeVillage.gd",
 		"placer": "_place_masterite_tempo",
-		"prereq_flag": "cave_rat_king_defeated",
+		"prereq_flag": "quest_w1_eldertree_rangers_house_searched",
 	},
 	{
 		"archetype": "arbiter",
@@ -133,7 +133,8 @@ func test_masterite_aabb_fits_reachability_framework() -> void:
 
 ## #406 (2026-11-29 playtest, fixed 2026-12-02 cowir-story): a NEW game walked north into Eldertree and was put in an
 ## escape-disabled L7 boss fight with Tempo, and Retry re-launched it 31 times. Its quest (and Arbiter's, Curator's) is
-## offered only after the Rat King, but the fight itself had no gate; only the Warden waited.
+## offered only after the Rat King, but the fight itself had no gate; only the Warden waited. Tempo now waits for its own
+## quest step (#540); Arbiter and Curator wait for the Rat King here.
 ## Rule, derived from data: a Masterite that RESOLVES a quest step (its quest_flag is some quest's required_flag)
 ## is gated whenever that quest is, so the fight is never reachable before the quest can be offered.
 const VILLAGE_DIR := "res://src/maps/villages"

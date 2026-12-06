@@ -32,6 +32,11 @@
       {"speaker": "Cornelius Hartwick", "text": "I was waiting for someone to ask. Not the Regulator — someone else. You'll do.", "theme": "villager"},
       {"speaker": "Cornelius Hartwick", "text": "They didn't take my life. They just... displaced me. Made it so there wasn't space for me to be the engineer anymore. So I fix clocks now, under a name that isn't mine, and honestly the clocks are grateful and the name doesn't mind.", "theme": "villager"},
       {"speaker": "Cornelius Hartwick", "text": "Take the master key. There's a restricted section in the Mechanism they never rekeyed — they assumed nobody remembered it existed. I remember everything that exists. It's my whole problem.", "theme": "villager"}
+    ],
+    "idle_after_complete": [
+      "Hartwick's alive. Fixing clocks. I said I missed him out loud once, and look what it got me.",
+      "Retired men say 'someone else's problem'. I said it about him. I'll not say it again.",
+      "He has his notebook back. Good. He'll be explaining every page of it to a clock by now."
     ]
   },
   "objectives": [

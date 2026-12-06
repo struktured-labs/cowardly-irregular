@@ -239,6 +239,11 @@ var _panel_fill: ColorRect = null
 const TILE_SIZE = 6
 const ITEM_HEIGHT = 24
 const MENU_PADDING = 12
+## How far a selected row's cursor and highlight reach past the row on each side; the row window keeps that room.
+const ROW_OVERHANG := 4
+## The row's left gutter at 100%, where the cursor glyph already fits.
+const LABEL_GUTTER_MIN := 10
+const CURSOR_GLYPH := "▶"
 ## Hard ceiling so a tall menu SCROLLS instead of running off the bottom of the screen.
 ## struktured playtest 2026-08-22: "bard menu is cutoff on bottom" — Bard ran 10-11 rows and
 ## menu_height had no cap, so _clamp_to_screen computed a negative y, hit its `y < 0` branch,
@@ -906,6 +911,15 @@ func _icon_side() -> int:
 	return mini(room, maxi(_drawn_line_height(_row_label_font_size()), 16))
 
 
+## Room left of a row's icon and label: the cursor glyph grows with Text Size and must not reach the first letter.
+func _label_gutter() -> int:
+	return maxi(LABEL_GUTTER_MIN, _text_px(CURSOR_GLYPH, _cursor_font_size()) - ROW_OVERHANG + 2)
+
+
+func _cursor_font_size() -> int:
+	return TextScale.scaled(15)
+
+
 func _icon_advance(item: Dictionary) -> int:
 	if str(item.get("icon_id", "")) == "":
 		return 0
@@ -929,7 +943,7 @@ func _build_menu() -> void:
 		return
 
 	# Measured at the drawn size. The old 11px measure ellipsized "~N dmg [KILL]" on a target row.
-	var content_padding = MENU_PADDING * 2 + TILE_SIZE * 2 + 20  # borders + cursor + gap
+	var content_padding = MENU_PADDING * 2 + TILE_SIZE * 2 + _label_gutter() + 10  # borders + cursor + gap
 	var row_font := _row_label_font_size()
 	var cost_font := _cost_label_font_size()
 	var cost_column := COST_COLUMN_WIDTH
@@ -1000,15 +1014,15 @@ func _build_menu() -> void:
 	# Clip to whole rows. The panel's own padding used to show the top of the next row under the frame.
 	var item_clip := Control.new()
 	item_clip.name = "ItemClip"
-	item_clip.position = Vector2(MENU_PADDING + TILE_SIZE, MENU_PADDING + TILE_SIZE + ap_label_height)
-	item_clip.size = Vector2(item_content_width, shown_rows * row_h)
+	item_clip.position = Vector2(MENU_PADDING + TILE_SIZE - ROW_OVERHANG, MENU_PADDING + TILE_SIZE + ap_label_height)
+	item_clip.size = Vector2(item_content_width + ROW_OVERHANG * 2, shown_rows * row_h)
 	item_clip.clip_contents = true
 	item_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu_panel.add_child(item_clip)
 
 	var items_container = VBoxContainer.new()
 	items_container.name = "Items"
-	items_container.position = Vector2.ZERO
+	items_container.position = Vector2(ROW_OVERHANG, 0)
 	_items_base_y = 0.0
 	_scroll_offset = 0
 	items_container.add_theme_constant_override("separation", 0)
@@ -1144,8 +1158,8 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 	var highlight_top = ColorRect.new()
 	highlight_top.name = "HighlightTop"
 	highlight_top.color = style.cursor.lightened(0.3)
-	highlight_top.position = Vector2(-4, 0)
-	highlight_top.size = Vector2(content_width + 8, 1)
+	highlight_top.position = Vector2(-ROW_OVERHANG, 0)
+	highlight_top.size = Vector2(content_width + ROW_OVERHANG * 2, 1)
 	highlight_top.visible = false
 	row.add_child(highlight_top)
 
@@ -1153,8 +1167,8 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 	var highlight = ColorRect.new()
 	highlight.name = "Highlight"
 	highlight.color = style.highlight_bg.lightened(0.1)
-	highlight.position = Vector2(-4, 1)
-	highlight.size = Vector2(content_width + 8, row_h - 2)
+	highlight.position = Vector2(-ROW_OVERHANG, 1)
+	highlight.size = Vector2(content_width + ROW_OVERHANG * 2, row_h - 2)
 	highlight.visible = false
 	row.add_child(highlight)
 
@@ -1162,20 +1176,20 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 	var highlight_bottom = ColorRect.new()
 	highlight_bottom.name = "HighlightBottom"
 	highlight_bottom.color = style.cursor.darkened(0.2)
-	highlight_bottom.position = Vector2(-4, row_h - 1)
-	highlight_bottom.size = Vector2(content_width + 8, 1)
+	highlight_bottom.position = Vector2(-ROW_OVERHANG, row_h - 1)
+	highlight_bottom.size = Vector2(content_width + ROW_OVERHANG * 2, 1)
 	highlight_bottom.visible = false
 	row.add_child(highlight_bottom)
 
 	# Cursor arrow (animated)
 	var cursor = Label.new()
 	cursor.name = "Cursor"
-	cursor.text = "▶"  # Filled triangle for better visibility
-	cursor.position = Vector2(-4, 0)
+	cursor.text = CURSOR_GLYPH
+	cursor.position = Vector2(-ROW_OVERHANG, 0)
 	cursor.size = Vector2(18, row_h)
 	cursor.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cursor.add_theme_color_override("font_color", style.cursor)
-	cursor.add_theme_font_size_override("font_size", TextScale.scaled(15))
+	cursor.add_theme_font_size_override("font_size", _cursor_font_size())
 	cursor.visible = false
 	row.add_child(cursor)
 
@@ -1184,7 +1198,8 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 	var has_submenu = item.has("submenu")
 
 	var icon_advance := _icon_advance(item)
-	var label_w := content_width - 14 - icon_advance
+	var gutter := _label_gutter()
+	var label_w := content_width - gutter - 4 - icon_advance
 	if item.has("cost"):
 		label_w -= _cost_column_width
 	var badge_text := str(item.get("badge", ""))
@@ -1194,7 +1209,7 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 		var icon_id := str(item.get("icon_id", ""))
 		# icon_kind picks the resolver: an ability id through ItemIcons would draw the generic item scroll.
 		var icon := AbilityIcons.make_rect(icon_id, _icon_side()) if str(item.get("icon_kind", "")) == "ability" else ItemIcons.make_rect(icon_id, _icon_side())
-		icon.position = Vector2(8, (row_h - _icon_side()) * 0.5)
+		icon.position = Vector2(gutter - 2, (row_h - _icon_side()) * 0.5)
 		if _row_unavailable(item):
 			icon.modulate = Color(0.45, 0.45, 0.45)
 		row.add_child(icon)
@@ -1214,7 +1229,7 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 	# A Label will not shrink below font.get_height(), which includes leading the glyph does not use. The clip is the visible row.
 	var label_clip := Control.new()
 	label_clip.name = "LabelClip"
-	label_clip.position = Vector2(10 + icon_advance, 0)
+	label_clip.position = Vector2(gutter + icon_advance, 0)
 	label_clip.size = Vector2(label_w, row_h)
 	label_clip.clip_contents = true
 	label_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1236,7 +1251,7 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 		cost_label.add_theme_color_override("font_color", COST_COLOR if affordable else COST_COLOR_UNAFFORDABLE)
 		var cost_clip := Control.new()
 		cost_clip.name = "CostClip"
-		cost_clip.position = Vector2(10 + icon_advance + label_w, 0)
+		cost_clip.position = Vector2(gutter + icon_advance + label_w, 0)
 		cost_clip.size = Vector2(_cost_column_width - 4, row_h)
 		cost_clip.clip_contents = true
 		cost_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1250,7 +1265,7 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 		badge_label.add_theme_font_size_override("font_size", _cost_label_font_size())
 		badge_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		badge_label.size = Vector2(_badge_column_width - 4, row_h)
-		badge_label.position = Vector2(10 + icon_advance + label_w, FontFallbacks.row_label_y(_menu_font(), _cost_label_font_size(), row_h))
+		badge_label.position = Vector2(gutter + icon_advance + label_w, FontFallbacks.row_label_y(_menu_font(), _cost_label_font_size(), row_h))
 		badge_label.add_theme_color_override("font_color", AccessibilityPalette.new_item())
 		badge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(badge_label)
@@ -2279,11 +2294,19 @@ static func speed_hint() -> String:
 
 
 ## The speed key is matched by POSITION (left of 1), so name it as THIS keyboard prints it: ` on US, ^ on QWERTZ,
-## ² on AZERTY. Only desktop display servers can answer; headless and web keep the US glyph.
+## ² on AZERTY. Only the servers in KEY_LABEL_SERVERS can answer; every other one keeps the US glyph.
 static func speed_key_label() -> String:
-	if DisplayServer.get_name() == "headless" or not (OS.get_name() in ["Windows", "Linux", "macOS", "FreeBSD", "NetBSD", "OpenBSD", "BSD"]):
+	if not display_server_names_keys(DisplayServer.get_name()):
 		return "`"
 	return speed_key_glyph(int(DisplayServer.keyboard_get_label_from_physical(KEY_QUOTELEFT)))
+
+
+## Display servers that implement keyboard_get_label_from_physical in 4.4.1. Wayland logs an engine ERROR instead (his 12-05 log, on a pad disconnect).
+const KEY_LABEL_SERVERS := ["Windows", "macOS", "X11"]
+
+
+static func display_server_names_keys(server: String) -> bool:
+	return server in KEY_LABEL_SERVERS
 
 
 ## A printable key's own character, else the US backtick.
@@ -2707,6 +2730,9 @@ func _input(event: InputEvent) -> void:
 	# ui_up/ui_down bind the left stick's Y axis and an axis carries no echo flag, so one push used
 	# to step five rows — in the menu a player touches on every turn of every battle.
 	var nav := MenuNav.step(event)
+	## The wheel is an Up/Down step, behind the same gates a d-pad press passes; the battle lists took clicks but ignored it.
+	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		nav = "ui_up" if event.button_index == MOUSE_BUTTON_WHEEL_UP else "ui_down"
 	if nav == "ui_up" or nav == "ui_down":
 		_nav_step(-1 if nav == "ui_up" else 1)
 		get_viewport().set_input_as_handled()

@@ -1010,7 +1010,7 @@
 					"Still here. Still humming."
 				],
 				"big_hit_taken": [
-					"OOF — note to self, work that bridge into the eulogy. Still standing. Still in key.",
+					"Oof — note to self, work that bridge into the eulogy. Still standing. Still in key.",
 					"Ow! Rude. I'm writing that down.",
 					"That hit a sour note.",
 					"Oof. Off the beat, but effective.",
@@ -1101,7 +1101,7 @@
 						"when": "one_shot_win"
 					},
 					{
-						"line": "I was composing an elegy! For US!",
+						"line": "I was composing an elegy! For us!",
 						"when": "won_barely"
 					},
 					{
@@ -1110,7 +1110,7 @@
 					}
 				],
 				"crit_landed": [
-					"CRESCENDO!",
+					"Crescendo!",
 					"Did everyone see that?",
 					"Put that one in the chorus!"
 				],
