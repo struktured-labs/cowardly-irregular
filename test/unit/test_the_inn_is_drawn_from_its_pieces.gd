@@ -15,8 +15,10 @@ func after_each() -> void:
 
 
 func test_harmonias_inn_resolves_every_piece_to_its_own_art() -> void:
+	## The hearth is the open-mouthed redraw since 2026-11-30, so the animated fire burns in it (test_a_hearth_burns_drawn_fire).
+	var files := {"hearth": "hearth_inn_open.png"}
 	for kind in KINDS:
-		assert_eq(InteriorArt.path(kind, "inn", "harmonia"), "res://assets/sprites/interiors/harmonia/%s_inn.png" % kind, "the inn's %s is not drawn" % kind)
+		assert_eq(InteriorArt.path(kind, "inn", "harmonia"), "res://assets/sprites/interiors/harmonia/%s" % files.get(kind, kind + "_inn.png"), "the inn's %s is not drawn" % kind)
 	assert_eq(InteriorArt.path("hearth", "inn", "frosthold"), "", "another village was handed Harmonia's hearth")
 
 

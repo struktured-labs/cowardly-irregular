@@ -51,6 +51,26 @@ func test_a_snary_speaker_uses_his_bust_even_when_the_line_says_goblin() -> void
 			"speaker '%s' showed %s, not his bust" % [speaker, face.resource_path if face else "nothing"])
 
 
+## Swapping in his face must not drop the line's authored mood: every other speaker keeps "_angry".
+func test_a_snary_line_keeps_its_authored_expression() -> void:
+	assert_gt(Dialogue.EXPRESSION_TINTS.size(), 3, "CONTROL: the expression table is read")
+	for expr in Dialogue.EXPRESSION_TINTS.keys():
+		for authored in ["goblin_" + str(expr), CompanionData.ID + "_" + str(expr)]:
+			var key := Dialogue.resolve_portrait_type("Snary", authored, "enemy")
+			assert_eq(key, CompanionData.ID + "_" + str(expr), "'%s' on a Snary line must keep its mood, got '%s'" % [authored, key])
+	assert_eq(Dialogue.resolve_portrait_type("Snary", "goblin", "enemy"), CompanionData.ID, "CONTROL: no suffix, plain face")
+	assert_eq(Dialogue.resolve_portrait_type("Fighter", "fighter_angry", "fighter"), "fighter_angry", "CONTROL: other speakers are untouched")
+
+
+
+## Battle dialogue has no tint, so it must strip the mood before it looks up a face, or a "_angry" line loses his bust.
+func test_battle_dialogue_finds_his_face_under_a_mood() -> void:
+	var key := Dialogue.resolve_portrait_type("Snary", "goblin_angry", "enemy")
+	assert_eq(BattleDialogue.face_key(key), CompanionData.ID, "battle must load his face for '%s'" % key)
+	assert_eq(BattleDialogue.face_key("fighter_sad"), "fighter", "a party mood strips the same way")
+	assert_eq(BattleDialogue.face_key("prince_snary"), "prince_snary", "CONTROL: a key with no mood is left whole")
+
+
 func test_a_goblin_speaker_keeps_the_goblin_face() -> void:
 	assert_eq(Dialogue.resolve_portrait_type("Goblin", "goblin", "villager"), "goblin")
 	assert_eq(Dialogue.resolve_portrait_type("Grut", "goblin", "goblin"), "goblin")

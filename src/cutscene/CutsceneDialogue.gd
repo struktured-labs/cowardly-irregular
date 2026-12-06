@@ -1659,11 +1659,14 @@ static func is_snary_speaker(speaker: String) -> bool:
 
 ## The portrait key a dialogue line should load. Prince Snary's speaker tag
 ## always wins, including when an authored line still asks for "goblin"
-## (the regular monster face, not his dragon-goblin bust).
+## (the regular monster face, not his dragon-goblin bust). An authored expression suffix is kept.
 static func resolve_portrait_type(speaker: String, portrait_type: String, theme_name: String = "") -> String:
-	if is_snary_speaker(speaker):
-		return CompanionData.ID
 	var raw := portrait_type.strip_edges()
+	if is_snary_speaker(speaker):
+		for expr in EXPRESSION_TINTS.keys():
+			if raw.ends_with("_" + expr):
+				return CompanionData.ID + "_" + expr  # his face, the line's authored mood
+		return CompanionData.ID
 	if raw != "":
 		return raw
 	return theme_name

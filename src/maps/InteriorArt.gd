@@ -9,7 +9,7 @@ const TILE := 32
 ## Tile kinds a room asks for by name; anything else a room passes is furniture.
 const TILE_KINDS := ["floor", "wall", "counter", "shelf", "hearth", "carpet"]
 ## Furniture kinds wired to the seam so far (each one names its own place_or_paint call).
-const FURNITURE_KINDS := ["shelf_goods", "back_wall", "armchair", "table_things", "table", "desk", "coat_rack", "rug", "bench", "barrel", "crate", "round_table", "stool", "door_mat", "gear_pile", "barrels", "sacks", "crate_produce", "mat", "anvil", "weapon_crates", "bellows", "quench_barrel", "coal_bin", "forge", "forge_flames"]
+const FURNITURE_KINDS := ["shelf_goods", "back_wall", "armchair", "table_things", "table", "desk", "coat_rack", "rug", "bench", "barrel", "crate", "round_table", "stool", "door_mat", "gear_pile", "barrels", "sacks", "crate_produce", "mat", "anvil", "weapon_crates", "bellows", "quench_barrel", "coal_bin", "forge", "forge_flames", "hearth_fire"]
 const WORLDS := ["medieval", "suburban", "steampunk", "industrial", "futuristic", "abstract"]
 const INTERIORS_DIR := "res://src/maps/interiors"
 ## Shared rooms, keyed by what they ARE; a village-specific variant adds "_<village>" (e.g. counter_shop_item_harmonia).
@@ -18,6 +18,28 @@ const SHOP_ROOMS := ["shop_item", "shop_black_magic", "shop_white_magic", "shop_
 
 ## The art path for a kind in a room, most specific first; "" when nothing on disk answers.
 static func path(kind: String, room: String, village: String = "", world: String = "") -> String:
+	return str(entry(kind, room, village, world).get("path", ""))
+
+
+## A drawn animated strip for a kind in a room: {"frames": its cells cut at width / "frames", "heat": each cell's manifest heat (1.0 if unlisted)}; {} when none.
+static func strip(kind: String, room: String, village: String = "", world: String = "") -> Dictionary:
+	var e := entry(kind, room, village, world)
+	if e.is_empty():
+		return {}
+	var img := (load(str(e["path"])) as Texture2D).get_image()
+	var n := maxi(1, int(e.get("frames", 1)))
+	var fw := img.get_width() / n
+	var frames: Array[ImageTexture] = []
+	var heat: Array[float] = []
+	var listed: Array = e.get("heat", []) if e.get("heat", []) is Array else []
+	for f in range(n):
+		frames.append(ImageTexture.create_from_image(img.get_region(Rect2i(f * fw, 0, fw, img.get_height()))))
+		heat.append(float(listed[f]) if f < listed.size() else 1.0)
+	return {"frames": frames, "heat": heat}
+
+
+## The manifest entry for a kind in a room, most specific first; {} when nothing on disk answers.
+static func entry(kind: String, room: String, village: String = "", world: String = "") -> Dictionary:
 	var sec := VillageProp._prop_art_section()
 	var keys: Array = []
 	if room != "" and village != "":
@@ -30,8 +52,8 @@ static func path(kind: String, room: String, village: String = "", world: String
 	for k in keys:
 		var e: Variant = sec.get(k, null)
 		if e is Dictionary and ResourceLoader.exists(str((e as Dictionary).get("path", ""))):
-			return str((e as Dictionary)["path"])
-	return ""
+			return e
+	return {}
 
 
 ## A village id as rooms see it: "harmonia_village" -> "harmonia".

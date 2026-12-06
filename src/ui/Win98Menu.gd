@@ -2451,11 +2451,19 @@ static func speed_hint() -> String:
 
 
 ## The speed key is matched by POSITION (left of 1), so name it as THIS keyboard prints it: ` on US, ^ on QWERTZ,
-## ² on AZERTY. Only desktop display servers can answer; headless and web keep the US glyph.
+## ² on AZERTY. Only the servers in KEY_LABEL_SERVERS can answer; every other one keeps the US glyph.
 static func speed_key_label() -> String:
-	if DisplayServer.get_name() == "headless" or not (OS.get_name() in ["Windows", "Linux", "macOS", "FreeBSD", "NetBSD", "OpenBSD", "BSD"]):
+	if not display_server_names_keys(DisplayServer.get_name()):
 		return "`"
 	return speed_key_glyph(int(DisplayServer.keyboard_get_label_from_physical(KEY_QUOTELEFT)))
+
+
+## Display servers that implement keyboard_get_label_from_physical in 4.4.1. Wayland logs an engine ERROR instead (his 12-05 log, on a pad disconnect).
+const KEY_LABEL_SERVERS := ["Windows", "macOS", "X11"]
+
+
+static func display_server_names_keys(server: String) -> bool:
+	return server in KEY_LABEL_SERVERS
 
 
 ## A printable key's own character, else the US backtick.
