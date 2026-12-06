@@ -1013,6 +1013,33 @@ def authored_from(doc) -> set:
     return out
 
 
+def _line_key(text: str) -> str:
+    """SoundManager.voiced_line_key's text half: whitespace collapsed, one pair of wrapping quotes dropped."""
+    t = " ".join(text.split())
+    return t[1:-1].strip() if len(t) >= 2 and t[0] == t[-1] and t[0] in "'\"" else t
+
+
+def _speaks_as(recorded: str, shown: str) -> bool:
+    """SoundManager.speaks_as: the recorded speaker, or a shown name that starts "<it>," or ends " <it>"."""
+    r, s = recorded.strip().lower(), shown.strip().lower()
+    return r != "" and (s == r or s.startswith(r + ",") or s.endswith(" " + r))
+
+
+def shadowed_lines(sfx: dict) -> list:
+    """(key, winner): recordings whose own speaker and line resolve to an EARLIER entry, so SoundManager.voiced_line_clip never plays them."""
+    seen: list = []
+    out = []
+    for key, e in sfx.items():
+        if not (isinstance(e, dict) and e.get("line")):
+            continue
+        want, who = _line_key(str(e["line"])), str(e.get("speaker", ""))
+        winner = next((k for k, t, sp in seen if t == want and _speaks_as(sp, who)), None)
+        if winner is not None:
+            out.append((key, winner))
+        seen.append((key, want, who))
+    return out
+
+
 def unreached_lines(sfx: dict, texts: set) -> list:
     """hero_line and boss_line keys whose recorded line no authored text matches: the game finds a clip by its text, so an edit leaves it unplayed."""
     return sorted(k for k, e in sfx.items() if k.startswith(("hero_line_", "boss_line_")) and isinstance(e, dict) and e.get("line")
@@ -1263,6 +1290,8 @@ def selftest() -> int:
         ("a recording whose line was split is unreached", unreached_lines({"hero_line_a_0001": {"line": "One. Two."}}, {"One.", "Two."}) == ["hero_line_a_0001"]),
         ("a boss line authored as `Name: text` reaches its recording", unreached_lines({"boss_line_a_00": {"line": "...Another group."}}, authored_from({"d": ["Pyrroth: ...Another group."]})) == []),
         ("a boss signature line `Name: 'text'` reaches its recording", unreached_lines({"boss_line_a_01": {"line": "Burn."}}, authored_from({"d": ["Pyrroth: 'Burn.'"]})) == []),
+        ("a second take of the same speaker and line is shadowed", shadowed_lines({"a": {"speaker": "Mage", "line": "Go."}, "b": {"speaker": "Mage", "line": " 'Go.' "}}) == [("b", "a")]),
+        ("the same line from another speaker is not shadowed", shadowed_lines({"a": {"speaker": "Mage", "line": "Go."}, "b": {"speaker": "Bard", "line": "Go."}}) == []),
         ("a rewritten boss line is unreached", unreached_lines({"boss_line_a_02": {"line": "Burn."}}, authored_from({"d": ["Pyrroth: Freeze."]})) == ["boss_line_a_02"]),
         ("a doubled space does not unreach a recording", unreached_lines({"hero_line_a_0001": {"line": "One  two."}}, authored_from({"x": ["One two."]})) == []),
         ("a cleared take leaves the listen list", _audit_after_clear()[0]),
@@ -1338,6 +1367,10 @@ def main() -> int:
         for k in gone:
             print(f"UNREACHED  {k:44}  no dialogue says: {sfx[k]['line'][:90]}")
         print(f"{len(gone)} recorded line(s) no authored dialogue reaches (the text was edited or split after recording).")
+        shadowed = shadowed_lines(sfx)
+        for k, w in shadowed:
+            print(f"SHADOWED   {k:44}  never plays: {w} has the same speaker and line and comes first")
+        print(f"{len(shadowed)} recording(s) shadowed by an earlier one.")
         return 0
     if not args.files:
         raise SystemExit("name the dialogue files to read (or pass --audit)")
