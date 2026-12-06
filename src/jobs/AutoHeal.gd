@@ -1316,6 +1316,9 @@ static func run(party: Array) -> Dictionary:
 	## Only the fallen are left and nobody knows a revival spell: that, not MP, is why.
 	if hushed_left.is_empty() and still_down > 0 and still_hurt == 0 and still_ailing == 0 and not _anyone_knows_a_revive(party):
 		stuck = "Nobody knows a revival spell, and no item revives"
+	## Only ailments are left and nobody knows a cleansing spell: that, not MP, is why.
+	if hushed_left.is_empty() and still_ailing > 0 and still_hurt == 0 and still_down == 0 and not _anyone_knows(party, "cleanse"):
+		stuck = "Nobody knows a cleansing spell, and no item cures it"
 	if not left.is_empty():
 		text += " %s%s %s." % [stuck, "," if stuck == "Out of MP and items" else ";", ", ".join(left)]
 	var lines: Array[String] = ["Auto-Heal: %d MP spent" % spent]
