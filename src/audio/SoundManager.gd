@@ -189,6 +189,11 @@ static var _area_wav_cache: Dictionary = {}
 
 # Music manifest - file-based tracks take priority over procedural generation
 static var _music_manifest: Dictionary = {}
+## Web builds stream music per track (WebMusicStreamer); null elsewhere, where load() serves it.
+var _web_music: WebMusicStreamer = null
+## The track / ambient key a pending web fetch should start; cleared by a newer request or a stop.
+var _web_wanted_track: String = ""
+var _web_wanted_ambient: String = ""
 static var _manifest_loaded: bool = false
 
 # SFX manifest - file-based SFX take priority over procedural generation
@@ -284,6 +289,7 @@ var _silent_cast_abilities: Dictionary = {}
 func _ready() -> void:
 	if OS.get_environment("COWIR_SFX_LOG_CUES") == "1":
 		log_cues = true
+	_setup_web_music()
 	_load_sfx_manifest()
 	_setup_audio_players()
 	_setup_default_ability_sounds()
@@ -2037,7 +2043,11 @@ func play_ambient(sound_key: String, trim_db: float = 0.0) -> void:
 		return
 	if not path.begins_with("res://"):
 		path = "res://" + path
-	var stream = load(path) as AudioStream
+	_web_wanted_ambient = ""
+	if _web_music_pending(path, func() -> void: _web_ambient_arrived(sound_key, trim_db)):
+		_web_wanted_ambient = sound_key
+		return
+	var stream = _music_stream(path)
 	if not stream:
 		push_warning("[AMBIENT] '%s' names %s, which failed to load — no bed" % [sound_key, path])
 		return
@@ -2063,6 +2073,7 @@ func play_ambient(sound_key: String, trim_db: float = 0.0) -> void:
 
 func stop_ambient() -> void:
 	"""Stop the current ambient loop."""
+	_web_wanted_ambient = ""
 	## A latched headless mix never returns the driver mutex stop() takes (issue #224); the key still clears.
 	if not wav_commit_refused():
 		_ambient_player.stop()
@@ -3163,7 +3174,7 @@ func music_is_available(track_id: String) -> bool:
 	##
 	## load() stays, because this function wants the authoritative answer and Godot caches by path,
 	## so the check is a hit the caller was going to take anyway -- NOT because exists() is broken.
-	if load(path) != null:
+	if _music_file_present(path):
 		return true
 	## Absent from this build. Only ids with a procedural arm still make sound.
 	return track_id.begins_with("battle_") or track_id.begins_with("boss")
@@ -3178,7 +3189,7 @@ func music_file_in_build(track_id: String) -> bool:
 	var path: String = str((entry as Dictionary).get("file", ""))
 	if not path.begins_with("res://"):
 		path = "res://" + path
-	return load(path) != null
+	return _music_file_present(path)
 
 
 ## True when play_music(track) will actually produce audio — a manifest entry
@@ -3251,7 +3262,11 @@ func _try_play_from_manifest(track_id: String) -> bool:
 	## ⛔ This comment used to say ResourceLoader.exists() fails the same way. It does not:
 	## it reads the packed .import sidecar and answers correctly. That half was never measured and
 	## was cited as fact for six months.
-	var stream = load(path) as AudioStream
+	_web_wanted_track = ""
+	if _web_music_pending(path, func() -> void: _web_track_arrived(track_id)):
+		_web_wanted_track = track_id
+		return true
+	var stream = _music_stream(path)
 	if not stream:
 		push_warning("[MUSIC] Failed to load audio: %s (track_id: %s)" % [path, track_id])
 		return false
@@ -3310,6 +3325,51 @@ func _try_play_from_manifest(track_id: String) -> bool:
 ## Public entry point for this file's world vocabulary — it exists to stop a FOURTH re-derivation of the area→suffix map (three were built in one day), NOT because visual lanes should call it: sprites and cutscenes deliberately resolve costume identity from GameState.current_world instead, which after the interior fix has no known hole while this serves a CACHE, not a live read, whenever play_music has cleared _current_area — menu, battle AND victory, not battle alone: play_area_music is the cache's ONLY writer, so the fallthrough reports the last AREA's world, which is correct-by-design for battle music but diverges from GameState.current_world until area music plays for a newly-entered world; restore_music_state re-calls play_area_music, which rewrites the cache; it no longer clears _current_area itself (2026-09-11 — the clear defeated play_area_music's own early-out and restarted a bed nothing had taken over). Correct for audio-adjacent callers wanting the suffix STRING; returns "medieval" where sheets want "" — translate at your consumer. See test_world_suffix_vocabulary_regression.gd.
 ## The stem actually PLAYING, which differs from _current_music: that keeps the REQUESTED id, so a
 ## battle_<monster> with no bed of its own reports the monster while the world bed is what is heard.
+func _setup_web_music() -> void:
+	if not OS.has_feature("web") or not WebMusicStreamer.index_present():
+		return
+	var streamer := WebMusicStreamer.new()
+	streamer.name = "WebMusicStreamer"
+	add_child(streamer)
+	var href := str(JavaScriptBridge.eval("window.location.href", true))
+	if streamer.configure_from_index(href):
+		_web_music = streamer
+
+
+## Web-streamed music lives outside every pck, so load() cannot answer for it; the stage's index can.
+func _music_file_present(path: String) -> bool:
+	if _web_music != null and path.begins_with("res://assets/audio/music/"):
+		return _web_music.ships(path)
+	return load(path) != null
+
+
+## The stream for a music path, from the web cache when streaming, else from load().
+func _music_stream(path: String) -> AudioStream:
+	if _web_music != null and _web_music.ships(path):
+		return _web_music.cached(path)
+	return load(path) as AudioStream
+
+
+## True when `path` is streamed and not cached yet: the fetch is started and `then` runs when it lands.
+func _web_music_pending(path: String, then: Callable) -> bool:
+	if _web_music == null or not _web_music.ships(path) or _web_music.cached(path) != null:
+		return false
+	_web_music.request(path, func(s: AudioStream) -> void:
+		if s != null:
+			then.call())
+	return true
+
+
+func _web_track_arrived(track_id: String) -> void:
+	if _web_wanted_track == track_id:
+		_try_play_from_manifest(track_id)
+
+
+func _web_ambient_arrived(sound_key: String, trim_db: float) -> void:
+	if _web_wanted_ambient == sound_key:
+		play_ambient(sound_key, trim_db)
+
+
 func playing_track_stem() -> String:
 	if _music_player == null or _music_player.stream == null or not _music_player.playing:
 		return ""
@@ -3816,6 +3876,7 @@ func stop_music(keep_outgoing: bool = false) -> void:
 	_kill_fade_in()
 	_music_playing = false
 	_current_music = ""
+	_web_wanted_track = ""
 	if not keep_outgoing and _crossfade_tween and _crossfade_tween.is_valid():
 		_crossfade_tween.kill()
 	## stop means "and do not come back": a pending stinger resume would otherwise fire on the NEXT track's finish, and a parked field position would seek a later visit.
