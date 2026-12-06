@@ -531,8 +531,12 @@ func _show_current_line() -> void:
 	_line_voice_end_ms = Time.get_ticks_msec() + int(_line_voice_sec * 1000.0) if _line_voice_sec > 0.0 else 0
 
 	# Set portrait - the face cutscenes give this character first, then party custom portraits
-	var portrait_type = entry.get("portrait", "narrator")
+	var portrait_type = CutsceneDialogue.resolve_portrait_type(str(entry.get("speaker", "")), str(entry.get("portrait", "")), str(entry.get("theme", "narrator")))
+	if portrait_type == "":
+		portrait_type = "narrator"
 	var art: Texture2D = _boss_art_for(str(entry.get("boss_art", ""))) if entry.has("boss_art") else _art_for(str(entry.get("art", "")))
+	if art == null:
+		art = _art_for(portrait_type)
 	var custom_portrait = null if art else _get_party_member_portrait(portrait_type)
 	if custom_portrait:
 		# Remove the default portrait_image and add custom portrait widget
