@@ -7848,7 +7848,10 @@
     "_why": "Fields the census cannot see as READ because the key is supplied by a VARIABLE rather than a literal, so no get(\"key\") appears anywhere. Recorded so a zero here is never mistaken for an unwired promise — the opposite error to _field_provenance's.",
     "cliff": "READ. TileSheetManifest.region(key, section, name) takes the section as a PARAMETER; EnvironmentTileSets passes \"cliff\" at its _art_or call sites for the edge and face tiles. The literal lives in the caller, which is not a file that parses the manifest.",
     "overlay": "READ, same path: EnvironmentTileSets passes \"overlay\" to TileSheetManifest.region(key, section, name) for the fringe tiles, so the literal lives in the caller rather than in a file that parses the manifest.",
-    "tiles": "READ, same path as cliff/overlay: BaseTileGenerator._artist_tile passes \"tiles\" to TileSheetManifest.region(key, section, name) for terrain tiles named by TileType (e.g. FOREST, FOREST:1), so the literal lives in the caller rather than in a file that parses the manifest. test_a_tree_is_drawn_not_painted reads it back."
+    "tiles": "READ, same path as cliff/overlay: BaseTileGenerator._artist_tile passes \"tiles\" to TileSheetManifest.region(key, section, name) for terrain tiles named by TileType (e.g. FOREST, FOREST:1), so the literal lives in the caller rather than in a file that parses the manifest. test_a_tree_is_drawn_not_painted reads it back.",
+    "fire_base": "READ. prop_art hearth entries reach the rooms through InteriorArt.entry(kind, room, village), which returns the dictionary VillageProp parsed, so the literal sits in a file that never parses the manifest: InnInterior._hearth_fire_base reads entry(\"hearth\", \"inn\", ...).get(\"fire_base\") to stand the fire light and flame in the drawn opening.",
+    "heat": "READ, same path: InteriorArt.strip(kind, room, village) reads the entry's \"heat\" list into its {frames, heat} result, and InnInterior, TavernInterior and HarmoniaLibraryInterior pulse the hearth light with drawn[\"heat\"] in their fireplace animation.",
+    "open_mouth": "READ, same path: InnInterior._hearth_takes_fire reads entry(\"hearth\", \"inn\", ...).get(\"open_mouth\") to decide whether a drawn hearth takes the animated fire or stands alone with its fire painted in."
   },
   "ability_icons": {
     "tier": "T1",

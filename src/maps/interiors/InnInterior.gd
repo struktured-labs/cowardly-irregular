@@ -600,7 +600,9 @@ func _setup_fireplace_anim() -> void:
 	# Fireplace light
 	_fire_light = PointLight2D.new()
 	_fire_light.name = "FireLight"
-	_fire_light.position = _hearth_fire_base()
+	_fire_light.position = Vector2(13.5 * TILE_SIZE, 4.0 * TILE_SIZE)
+	if _hearth_takes_fire():
+		_fire_light.position = _hearth_fire_base()
 	_fire_light.color = Color(1.0, 0.55, 0.15, 0.8)
 	_fire_light.energy = FIRE_LIGHT_ENERGY
 	_fire_light.texture = _create_light_texture(160)
