@@ -1078,7 +1078,8 @@ func _build_menu() -> void:
 	if bottom_clearance > 0:
 		var anchor_y := maxi(MENU_SCREEN_MARGIN, int(anchor_position.y))
 		var bottom_limit: int = int(viewport_height) - bottom_clearance
-		room_for_rows = bottom_limit - anchor_y - chrome_height
+		## The clamp keeps the description's room above the floor; budget it here too, or the clamp lifts the rows back over the actor (200% Spread, Mira).
+		room_for_rows = bottom_limit - anchor_y - chrome_height - _description_room
 	var all_rows_px := _row_top(menu_items.size())
 	_max_visible_rows = 0  # fits; no scrolling
 	_window_px = all_rows_px
