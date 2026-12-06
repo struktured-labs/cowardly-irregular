@@ -1264,6 +1264,8 @@ static func run(party: Array) -> Dictionary:
 				fallen.append(str(m.combatant_name))
 		if hurt0 == 0 and ailing0 == 0 and not fallen.is_empty() and not _anyone_knows_a_revive(party):
 			why = "Nobody knows a revival spell, and there's nothing in the bag to revive %s." % ", ".join(fallen)
+		if hurt0 == 0 and down0 == 0 and ailing0 > 0 and not _anyone_knows(party, "cleanse"):
+			why = "Nobody knows a cleansing spell, and there's nothing in the bag to cure %s." % _ailing_list(party)
 		var hushed := _silenced_who_could_help(party)
 		if not hushed.is_empty():
 			why = "%s %s silenced, and there's nothing to cure it with." % [", ".join(hushed), "is" if hushed.size() == 1 else "are"]
@@ -1330,14 +1332,28 @@ static func run(party: Array) -> Dictionary:
 
 ## Whether any living member knows a field revival spell, MP and silence aside.
 static func _anyone_knows_a_revive(party: Array) -> bool:
+	return _anyone_knows(party, "revive")
+
+
+## Whether any living member knows a field spell of this FieldCast kind, MP and silence aside.
+static func _anyone_knows(party: Array, spell_kind: String) -> bool:
 	for c in party:
 		if not _alive(c):
 			continue
 		for id in c.get_known_abilities():
 			var ability: Dictionary = JobSystem.get_ability(str(id))
-			if not ability.is_empty() and FieldCast.kind(ability) == "revive":
+			if not ability.is_empty() and FieldCast.kind(ability) == spell_kind:
 				return true
 	return false
+
+
+## "Fighter (poison), Mage (blind)": every living member with an ailment, and what it is.
+static func _ailing_list(party: Array) -> String:
+	var parts: Array[String] = []
+	for m in party:
+		if _alive(m) and not FieldCast._ailments(m).is_empty():
+			parts.append("%s (%s)" % [m.combatant_name, ", ".join(FieldCast._ailments(m))])
+	return ", ".join(parts)
 
 
 ## Living silenced members holding a field spell, and the MP for it, that would help someone right now: the
