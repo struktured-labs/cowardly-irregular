@@ -1,0 +1,455 @@
+{
+ "_comment": "Village library field guides (Harmonia). One entry per book; each page is {heading, body}. Control tokens like {confirm} resolve through TutorialHints.resolve_tokens at read time. A page with \"requires\" is dropped when that res:// file is missing (the recipe-book page, until the G recipe book ships). Voice: cowir-story to review.",
+ "shelves": [
+  {
+   "id": "index",
+   "name": "Index",
+   "color": "#d8b040"
+  },
+  {
+   "id": "battle",
+   "name": "Battle Craft",
+   "color": "#b83a3a"
+  },
+  {
+   "id": "party",
+   "name": "Party & Jobs",
+   "color": "#3a64b8"
+  },
+  {
+   "id": "town",
+   "name": "Town & Travel",
+   "color": "#3a9a58"
+  },
+  {
+   "id": "walkthrough",
+   "name": "Walkthrough",
+   "color": "#8a4ab0"
+  },
+  {
+   "id": "automation",
+   "name": "Automation",
+   "color": "#2a9aa0"
+  }
+ ],
+ "books": [
+  {
+   "id": "guide_index",
+   "shelf": "index",
+   "title": "Guide to the Guides",
+   "cell": [
+    11,
+    12
+   ],
+   "pages": [
+    {
+     "heading": "Cantor Vell's Field Guides",
+     "body": "Stand beside any guide in this room and press {confirm} to open it. The arrow keys turn the page. {cancel} closes it.\n\nEach title starts with its shelf, so you always know what you are holding. There are no spoilers past the Whispering Cave, and no page is required reading. Cantor Vell would prefer you read them anyway."
+    },
+    {
+     "heading": "Where Things Are",
+     "body": "Back wall, left: BATTLE CRAFT. AP, elements, ailments, formations.\nBack wall, middle: PARTY & JOBS.\nWest stacks: TOWN & TRAVEL on the west face, WALKTHROUGH on the east face.\nEast stacks: AUTOMATION, from the editor to autogrind.\nThis book lives by the door, so you can always find the rest."
+    }
+   ]
+  },
+  {
+   "id": "battle_advance_defer",
+   "shelf": "battle",
+   "title": "Battle Craft: Advance & Defer",
+   "cell": [
+    3,
+    2
+   ],
+   "pages": [
+    {
+     "heading": "AP: the only currency that matters",
+     "body": "Every fighter carries AP (Action Points) from -4 to +4. You begin each battle at 0 and gain +1 at the start of every one of your turns.\n\nAn Attack, an ability or an item costs 1 AP, which the +1 you just gained pays for. So a plain turn leaves your AP where it was. Defer costs nothing, so it is how AP grows."
+    },
+    {
+     "heading": "Defer: bank it",
+     "body": "Press {defer} to Defer. You skip your action, you take half damage until your next turn, and the +1 stays in the bank.\n\nDefer on three turns running and your fourth turn opens at +4. Some turns are for hitting. Some turns are for being the one who did not get hit. The title of this game is not ironic."
+    },
+    {
+     "heading": "Advance: spend it",
+     "body": "Press {advance} to Advance: queue extra actions in one turn. Each queued action costs 1 AP, plus any AP an ability charges on its own. You can queue up to 4.\n\nThe AP can run negative, down to -4. Each point of debt is one turn your fighter sits out while the debt is paid at +1 per turn. The battle log says how many turns are still owed."
+    },
+    {
+     "heading": "Full Bank",
+     "body": "At +4 AP an Advance can hold FIVE actions for four AP. The fifth is free, which is enough for one fighter to cover a whole party of five.\n\nThe AP readout over the menu says FULL BANK when you are there. If you see it, ask whether this is the turn the boss has been waiting for."
+    }
+   ]
+  },
+  {
+   "id": "battle_advance_tutorial",
+   "shelf": "battle",
+   "title": "Tutorial: Advance Safely",
+   "cell": [
+    4,
+    2
+   ],
+   "pages": [
+    {
+     "heading": "Using Advance safely (1 of 2)",
+     "body": "1. Look at the AP readout above the command menu. It shows your AP now, for example +2 AP.\n2. Highlight an action: Attack, an ability or an item.\n3. Press {advance}. The action joins the queue and the readout previews the AP you will end the turn with, such as +2 -> -1.\n4. Repeat for each action you want. The menu stops you at the queue limit."
+    },
+    {
+     "heading": "Using Advance safely (2 of 2)",
+     "body": "5. Commit. {confirm} adds the highlighted action and commits. Hold {defer} to commit only what is already queued.\n6. Changed your mind? Tap {defer} or {cancel} to take back the last queued action.\n\nThe safe rule: end the turn at 0 AP or better unless the fight is nearly won. Debt is turns you do not get, and the boss does not wait for them."
+    }
+   ]
+  },
+  {
+   "id": "battle_elements",
+   "shelf": "battle",
+   "title": "Battle Craft: Elements & Weaknesses",
+   "cell": [
+    5,
+    2
+   ],
+   "pages": [
+    {
+     "heading": "The rule of the elements",
+     "body": "Spells and some items carry an element. Foes list the elements they are weak to, resist, or ignore:\n\nWeak to it: 1.5x damage.\nResists it: 0.5x damage.\nImmune: 0 damage.\n\nThe Mage's starter spells are fire, ice and lightning. Dark, poison, earth, holy and wind turn up on other abilities and foes."
+    },
+    {
+     "heading": "Finding the weakness",
+     "body": "The Rogue's Scan costs 3 MP and reveals a foe's weaknesses, resistances and immunities for the rest of the battle. The Bestiary in the field menu keeps what you have already seen.\n\nIn the first cave, rats are weak to fire, Rat Guards to lightning, and Diseased Rats to fire and holy. Diseased Rats shrug off poison, naturally."
+    },
+    {
+     "heading": "Bosses learn",
+     "body": "Some bosses adapt. The third time you hit one with the same element, it becomes resistant to that element. This happens once per battle.\n\nSo a boss that is weak to two elements is a puzzle with an answer: alternate. Fire, lightning, fire, lightning. Two hits each, and the boss never learns."
+    }
+   ]
+  },
+  {
+   "id": "battle_status",
+   "shelf": "battle",
+   "title": "Battle Craft: Status Ailments",
+   "cell": [
+    8,
+    2
+   ],
+   "pages": [
+    {
+     "heading": "Damage over time",
+     "body": "Poison: 5% of max HP every turn. If the victim is also Festered, double.\nBurning: 8% of max HP every turn.\nStatic: 4% of max HP every turn.\nMemory Leak: 3% of max HP every turn.\nRegen is the friendly one: it restores 5% of max HP a turn.\n\nPercentages mean that the fix is the same for a Fighter and for a Boss: fix it."
+    },
+    {
+     "heading": "Losing the turn",
+     "body": "Stun: skips an action. Sleep: a 30% chance each turn to wake, otherwise the turn is lost. Confuse: a 40% chance each turn to snap out of it, and until then you may hit your friends.\nBlind: adds 40 points to the miss chance, which starts at 10%.\nFear: halves the damage you deal.\nSilence: no abilities."
+    },
+    {
+     "heading": "The remedies",
+     "body": "Antidote cures poison. Eye Drops cure blindness. Echo Herbs cure silence. A Remedy cures every ailment. So does a night at the inn.\n\nYou can inflict them too: the Bard's Lullaby puts a single foe to sleep 60% of the time for 2 turns."
+    }
+   ]
+  },
+  {
+   "id": "battle_formations",
+   "shelf": "battle",
+   "title": "Battle Craft: Formations & Group Attacks",
+   "cell": [
+    7,
+    2
+   ],
+   "pages": [
+    {
+     "heading": "Standing in a formation",
+     "body": "Press F in battle, or use the Formation row in the command menu, to cycle the party through five stances. The choice stays between battles.\n\nFront Line: +10% ATK, -10% DEF.\nBack Row: +10% DEF, -10% ATK.\nV-Formation, Diamond and Spread rearrange where you stand. They change no numbers, so pick the one you like looking at."
+    },
+    {
+     "heading": "Group attacks",
+     "body": "Group attacks pool the whole party. The acting fighter and everyone after them in the turn order join in, and each must hold enough AP:\n\nAll-Out Attack: 1 AP each.\nCombo Magic: 2 AP each, with at least two different magic elements in the party.\nLimit Break: 4 AP each.\n\nThe rest of the party skips its own turns."
+    },
+    {
+     "heading": "Formation Specials",
+     "body": "Certain jobs standing together unlock a Formation Special:\nFour Heroes: Fighter, Cleric, Mage, Rogue. Strikes and heals the party 25%.\nArcane Tempest: Mage, Cleric, Bard. Ignores resistances.\nBlade Storm: Fighter, Rogue, Ninja.\nIron Wall: Fighter, Guardian, Cleric.\nShadow Strike: Rogue, Ninja.\nChaos Theory: Speculator, Bard.\n\nA Special needs 2 or 3 AP from each member and 3 rounds between uses."
+    }
+   ]
+  },
+  {
+   "id": "party_jobs",
+   "shelf": "party",
+   "title": "Party & Jobs: Jobs & Secondary Job",
+   "cell": [
+    9,
+    2
+   ],
+   "pages": [
+    {
+     "heading": "Five starting jobs",
+     "body": "Fighter: sturdy, the most HP. Power Strike, Provoke, Cleave; Shield Bash at level 4, Slash at level 7.\nCleric: heals and shields. Cure, Protect.\nMage: fire, ice, thunder. Fragile, with the biggest MP pool.\nRogue: the fastest. Steal, Flee, Backstab, Mug, Scan.\nBard: Battle Hymn (+25% ATK to everyone for 3 turns) and Lullaby."
+    },
+    {
+     "heading": "Changing jobs",
+     "body": "Open the field menu ({field_menu}) and choose Jobs. Each fighter has a Primary and a Secondary slot. More jobs, such as the Guardian and Ninja, open as the story and its achievements unlock them.\n\nSpells you buy from the magic shops are yours for good, whatever job you wear next."
+    },
+    {
+     "heading": "The Secondary job",
+     "body": "Until the first boss falls, the Secondary slot reads (locked): \"Unlocks after defeating the first boss.\" The first boss is the Cave Rat King.\n\nAfter that, a Secondary job lends you its starting abilities, its passives, and 10% of its stat bonuses. A Fighter with a Mage secondary stays a Fighter, but can finally cast Fire."
+    }
+   ]
+  },
+  {
+   "id": "party_manual_auto",
+   "shelf": "party",
+   "title": "Party & Jobs: Who Takes the Turn?",
+   "cell": [
+    10,
+    2
+   ],
+   "pages": [
+    {
+     "heading": "Only the Fighter, at first",
+     "body": "At the start only the Fighter takes manual turns. The Cleric, Mage, Rogue and Bard follow their autobattle rules until you win their Spotlight Duel, a one-on-one miniboss built around the thing that character does best. Look for their scenes in the villages and in the cave.\n\nWin the duel and that fighter's turn is yours."
+    },
+    {
+     "heading": "Handing a turn back",
+     "body": "Press {auto} to switch autobattle on and off for everyone, or F6 anywhere in the game. In battle you can also hold Auto on a single character to open their rules.\n\nA fighter on autobattle follows their rules from the top. The Autobattle Editor is one keypress away, F5."
+    }
+   ]
+  },
+  {
+   "id": "auto_editor",
+   "shelf": "automation",
+   "title": "Automation: The Autobattle Editor",
+   "cell": [
+    12,
+    4
+   ],
+   "pages": [
+    {
+     "heading": "What it is",
+     "body": "The Autobattle Editor is a grid. Each row is one rule: conditions on the left, actions on the right. On a fighter's turn the rules are read from the top, and the first row whose conditions all hold is used. If none match, the fighter makes a basic attack.\n\nOpen it with F5 anywhere, or {field_menu} then Auto Rules. In battle, hold Auto on a character. On a pad, {menu_pad}."
+    },
+    {
+     "heading": "Rows, conditions, actions",
+     "body": "A rule holds up to 3 conditions (all must be true) and up to 5 actions (the fifth fires only at a full bank). A grid holds up to 32 rules. There is no OR inside a rule: write two rules instead, since the first match wins.\n\nConditions read HP, MP and AP, foes' HP, weaknesses and statuses, items in the bag, the turn number, the enemy count, night and weather. Actions are Attack, Ability, Item and Defer."
+    },
+    {
+     "heading": "Keys in the editor",
+     "body": "Arrows: move. {confirm}: edit a cell. - and = : change a number. C: cycle the operator. T: pick a target. {defer}: add an AND condition. Delete: remove a cell. Tab: switch a rule on or off. W: Simulate, a plain-words report of what the grid does. {cancel}: save and close. Ctrl+Z: undo.\n\nE exports and I imports a script. Shift+E copies a share code, Shift+I pastes one. Shift+Tab cycles profiles, Shift+R renames one."
+    }
+   ]
+  },
+  {
+   "id": "auto_first_rule",
+   "shelf": "automation",
+   "title": "Tutorial: Your First Autobattle Rule",
+   "cell": [
+    12,
+    5
+   ],
+   "pages": [
+    {
+     "heading": "Goal: drink a Potion when hurt",
+     "body": "We will write: IF my HP is under 40% AND I have a Potion THEN drink one.\n\n1. Press F5 to open the editor.\n2. Put the cursor on the rule row ABOVE your catch-all row (the one that says ALWAYS), move right to its [++] and press {confirm}. A new row appears below, set to ALWAYS, Attack.\n3. On ALWAYS, press {confirm} and pick HP %. Press - until it reads 40, and C until the operator is <."
+    },
+    {
+     "heading": "Finish it, then test it",
+     "body": "4. A +AND slot appears. Press {confirm} on it and pick the Potion item count. Set it to > 0, so the rule cannot fire on an empty bag.\n5. On the Attack action, press {confirm}, choose Item, then Potion. Press T and pick Self for the target.\n\nWhy the row above? New rules are read in order, and anything under an ALWAYS row never runs.\n\n6. Press W. Simulate lists what the grid does in a few sample situations. Fix anything surprising."
+    },
+    {
+     "heading": "Turn it on",
+     "body": "7. {cancel} saves and closes.\n8. Press {auto} or F6 to switch autobattle on for the party.\n\nWatch one fight. A rule that never fires usually sits under a rule that always does. Move broad rules down and careful rules up.\n\nA mistake? Ctrl+Z undoes it. Tab switches a rule off without deleting it, which is handy for testing."
+    }
+   ]
+  },
+  {
+   "id": "auto_recipes",
+   "shelf": "automation",
+   "title": "Automation: Recipe Cards",
+   "cell": [
+    12,
+    6
+   ],
+   "pages": [
+    {
+     "heading": "Recipes are earned",
+     "body": "Play by hand, make the same smart choice ten times, and a Recipe Learned card appears. There are nine:\n\nTriage: healed with an ally below half HP.\nBedside Manner: cured an ailment with the right remedy.\nRead the Room: hit a weakness you already knew about.\nMercy Rule: finished a foe below 25% with a plain attack.\nStrategic Cowardice: deferred with no AP to spare."
+    },
+    {
+     "heading": "The other four",
+     "body": "All In: spent a full AP bank in one turn.\nHeckler: riffed at an enemy who could still see.\nPockets First: stole from a foe nobody had hit yet.\nNot Today: brought a fallen ally back.\n\nOnly your own manual choices count. Autobattle and autogrind turns do not. Every card is one finished rule, written the way you would write it in the editor."
+    },
+    {
+     "heading": "Installing a card",
+     "body": "In the Autobattle Editor, press G to open the recipe book for that character. It lists every card, earned or locked, with your progress.\n\nSelect an earned card and press {confirm} to Install. It becomes a new rule just above your first catch-all row, or at the bottom if you have none. It refuses if the card is not earned, is already installed, the grid is full, or the fighter has not learned an ability the card uses. {cancel} or G closes the book.",
+     "requires": "res://src/autobattle/RecipeInstaller.gd"
+    }
+   ]
+  },
+  {
+   "id": "auto_autogrind",
+   "shelf": "automation",
+   "title": "Automation: Autogrind",
+   "cell": [
+    12,
+    7
+   ],
+   "pages": [
+    {
+     "heading": "What autogrind is",
+     "body": "Autogrind fights battle after battle for you, to farm EXP, gold and drops. Open it from the field menu, then press START GRINDING.\n\nAutobattle rules belong to one fighter: IF this fighter is hurt THEN heal. Grind rules belong to the party: IF the party is hurt THEN heal the party, or stop. They are read between battles.\n\nThe longer a grind runs, the more it pays, and the more it risks."
+    },
+    {
+     "heading": "Risk and reward",
+     "body": "Efficiency climbs by 0.1 per battle (0.15 when staking permadeath), up to 10x. Corruption climbs too. At 5.0 the system collapses and the efficiency ceiling is halved for ten battles. A region you win 20 fights in also cracks, and every crack cuts its rewards by 15%.\n\nBy default a grind stops when anyone is under 20% HP, anyone dies, healing items run out, corruption reaches 4.5, or after 100 battles."
+    },
+    {
+     "heading": "Rules and keys",
+     "body": "A grind profile holds up to 12 rules; each has up to 3 conditions and 4 actions. Conditions are party-level: average HP and MP, lowest HP, fallen count, battles done, win streak, corruption, efficiency, time, items in the bag, level. Actions: switch profile, stop, heal party, restore MP, flee, member casts, revive.\n\nWhile grinding: P pauses, R adjusts rules, T shows the dashboard, Y is turbo, Z stops. O opens options: Permadeath, Presets, Resume, Files."
+    }
+   ]
+  },
+  {
+   "id": "auto_grind_tutorial",
+   "shelf": "automation",
+   "title": "Tutorial: Your First Safe Grind",
+   "cell": [
+    14,
+    4
+   ],
+   "pages": [
+    {
+     "heading": "Before you press Start",
+     "body": "1. Autobattle first. Give every fighter a heal rule and an attack rule. A fighter with no matching rule just attacks.\n2. Stock up. Buy Potions and Antidotes at Mystic Remedies. A grind that runs out of healing items stops itself by default.\n3. Open Autogrind from the field menu."
+    },
+    {
+     "heading": "Set the brakes",
+     "body": "4. Open Presets. Safe Grind stops at 30% HP, on any death, or when corruption reaches 4.0. EXP Rush runs until a single fighter is left. Gold Farm stops when your bag holds 30 items.\n5. Add one rule of your own: IF lowest HP is under 40% THEN heal party. Rules read top to bottom and the first match wins.\n6. Press START GRINDING."
+    },
+    {
+     "heading": "While it runs",
+     "body": "7. Watch the first few battles. If the dashboard looks calm, let it run.\n8. P pauses, R edits rules mid-grind, Z stops and brings you back.\n9. Check the Permadeath option before you leave. Staking it grows efficiency faster, but a death is then final.\n\nA stopped grind can be picked up again from the options with Resume."
+    }
+   ]
+  },
+  {
+   "id": "town_rest_save",
+   "shelf": "town",
+   "title": "Town & Travel: Inns, Crystals, Saves",
+   "cell": [
+    5,
+    4
+   ],
+   "pages": [
+    {
+     "heading": "The inn",
+     "body": "The Sleepy Slime Inn in Harmonia charges 50 gold. A night there revives fallen allies, restores HP and MP, clears ailments, and sets everyone's AP back to 0. An ally lost to permadeath stays lost."
+    },
+    {
+     "heading": "Save crystals",
+     "body": "Save crystals stand in dungeons. Press {confirm} on one to save. Saving does not heal you. If you have attuned more than one crystal, pressing {advance} at a crystal opens the warp menu.\n\nQuick save is F2, quick load is F3. The Save and Load entries in the field menu give you full slots."
+    },
+    {
+     "heading": "Resting in a dungeon",
+     "body": "A Tent restores half of everyone's HP and MP. Outside a dungeon you can use it anywhere; deep inside one, only beside a save crystal. Camp at a crystal, save, and go on.\n\nRepel keeps random battles away for 50 steps. Use it to cross a floor you have already cleared."
+    }
+   ]
+  },
+  {
+   "id": "town_shops_items",
+   "shelf": "town",
+   "title": "Town & Travel: Shops and Items",
+   "cell": [
+    5,
+    5
+   ],
+   "pages": [
+    {
+     "heading": "Where to shop",
+     "body": "Harmonia has four shops. Ironclad Arms (Brutus the blacksmith) sells weapons and armour. Mystic Remedies (Willow) sells items. The Chapel of Light (Sister Lenora) sells white magic and Mortimer's Arcana sells black magic. The Dancing Lantern is a bar, not a shop.\n\nSpells you buy are learned for good, whatever job you wear next."
+    },
+    {
+     "heading": "Items worth carrying",
+     "body": "Potion and Potio Maior restore HP. Antidote cures poison, Eye Drops blindness, Echo Herbs silence, and Remedy cures them all. A Resurgo Plume revives a fallen ally at 25% HP.\n\nSmoke Bomb guarantees an escape from any battle except a boss fight. Repel stops random battles for 50 steps."
+    },
+    {
+     "heading": "The Coward's Clause",
+     "body": "The Coward's Clause returns the party to the dungeon's entrance. Use it from the Items menu in the field.\n\nIt will not work in towns, in battle, or in a boss room. Fight the boss, or leave before the door.\n\nBuy one before every long delve. It is cheaper than a wipe."
+    }
+   ]
+  },
+  {
+   "id": "town_chat_companions",
+   "shelf": "town",
+   "title": "Town & Travel: Talk to Your Party",
+   "cell": [
+    5,
+    6
+   ],
+   "pages": [
+    {
+     "heading": "Party chat",
+     "body": "The party talks among themselves. When something new has been said, an indicator appears in the field. Press L in the field to listen. Chats become available as you play and wait for you until you have watched them.\n\nA chat you missed is not lost: replay it in the Theater from the field menu."
+    },
+    {
+     "heading": "Companions",
+     "body": "When a companion joins you, press C in the field to ask them a question.\n\nThe field menu also has a Bestiary of the foes you have met, a Quest Log, Records, and a Controls page if you forget a key. F1 opens the How-to-Play any time."
+    }
+   ]
+  },
+  {
+   "id": "walk_harmonia",
+   "shelf": "walkthrough",
+   "title": "Walkthrough: Harmonia Village",
+   "cell": [
+    7,
+    4
+   ],
+   "pages": [
+    {
+     "heading": "Your first hour",
+     "body": "You start in Harmonia with five fighters: a Fighter, a Bard, a Cleric, a Mage and a Rogue. Talk to Elder Theron for the briefing. Scholar Milo introduces autobattle.\n\nWalk the town before you leave. The Chapel, this Library and the Cartographer's Attic are all worth a visit."
+    },
+    {
+     "heading": "Get ready",
+     "body": "Before the south gate: sleep at the inn if anyone is hurt, buy Antidotes and a few Potions at Mystic Remedies, and read the Battle Craft shelf. Boris at the south gate hints at what waits in the cave.\n\nThe cave is marked C on the overworld."
+    }
+   ]
+  },
+  {
+   "id": "walk_cave",
+   "shelf": "walkthrough",
+   "title": "Walkthrough: The Whispering Cave",
+   "cell": [
+    7,
+    5
+   ],
+   "pages": [
+    {
+     "heading": "Floors 1 to 3",
+     "body": "The cave has six floors, and the last has no random battles. Each floor has a chest; floor 1 has two. Cave Rats are weak to fire. Rat Guards are weak to lightning and shrug off physical hits. Diseased Rats are weak to fire and holy, resist poison, and poison you.\n\nOn floor 3, find the lever and the save crystal west of the down stairs. An optional stair leads to an annex."
+    },
+    {
+     "heading": "Floors 4 to 6",
+     "body": "Floor 4: the key lies west of the down stairs, and the locked door is to the east. Floor 5: read the Warden's tally wall.\n\nFloor 6 holds only the boss, and the Coward's Clause fails in a boss room. Bring Antidotes, and heal and save before the last stairs."
+    }
+   ]
+  },
+  {
+   "id": "walk_rat_king",
+   "shelf": "walkthrough",
+   "title": "Walkthrough: The Cave Rat King",
+   "cell": [
+    7,
+    6
+   ],
+   "pages": [
+    {
+     "heading": "Know your enemy",
+     "body": "The Cave Rat King is level 12 and has 1650 HP. He is weak to fire and lightning, and resists poison, so skip the poison. He summons rats, sprays filth and may counterattack when struck.\n\nHe also learns: after the third hit of one element in a battle he becomes resistant to it. Switch between fire and lightning."
+    },
+    {
+     "heading": "A plan",
+     "body": "1. Cast Scan with the Rogue (3 MP) to confirm weaknesses.\n2. Keep the Cleric healing and the Bard's Battle Hymn running.\n3. Defer to bank AP, then spend a full bank with Advance.\n\nIf every enemy falls in the same round you first hurt them, it is a One-Shot: bonus EXP and gold, and a boss gives a Boss Trophy. The fight's own hint: stack attack buffs, defer for max AP, then unleash it all at once."
+    },
+    {
+     "heading": "After the crown",
+     "body": "Defeating him unlocks the secondary job slot: open Jobs in the field menu and see the Party & Jobs shelf. Your fighters borrow a tenth of its stats and its abilities.\n\nThe road beyond is long. Come back to the shelves whenever a system confuses you."
+    }
+   ]
+  }
+ ]
+}
