@@ -95,6 +95,8 @@ list() {
     while IFS=: read -r b sha; do
       [ -n "$b" ] || continue
       if tree="$(git -C "$REPO" merge-tree --write-tree "$base" "$sha" 2>/dev/null)"; then
+        # Said, not refused: a tip whose content reached main another way (.867: #519 via a direct merge) adds nothing here.
+        [ "$(printf '%s' "$tree" | head -1)" = "$(git -C "$REPO" rev-parse "$base^{tree}")" ] && echo "NO-OP: $b $sha changes nothing on top of the tips above it (its content is already there)"
         base="$(git -C "$REPO" commit-tree "$(printf '%s' "$tree" | head -1)" -p "$base" -p "$sha" -m "queue_tip preview")"
       else
         prior=""
@@ -175,9 +177,11 @@ selftest() {
   c1="$(git -C "$REPO" commit-tree "$tr1" -p "$base" -m "queue selftest conflict 1")"; c2="$(git -C "$REPO" commit-tree "$tr2" -p "$base" -m "queue selftest conflict 2")"
   git -C "$REPO" update-ref refs/remotes/origin/lane/zz-queue-c1 "$c1"; git -C "$REPO" update-ref refs/remotes/origin/lane/zz-queue-c2 "$c2"
   arm "a clean pair passes the merge check"   0 "1 tip(s)"                                 list 990
+  arm "a tip that adds nothing is named NO-OP" 0 "NO-OP: zz-queue-selftest"               list 990
   queue 991 zz-queue-c1 "${c1:0:9}" >/dev/null 2>&1; QUEUE_DIR="$d" QUEUE_NO_FETCH=1 queue 991 zz-queue-c1 "${c1:0:9}" >/dev/null
   QUEUE_DIR="$d" QUEUE_NO_FETCH=1 queue 991 zz-queue-c2 "${c2:0:9}" >/dev/null
   arm "a tip that cannot apply is a CONFLICT"  1 "CONFLICT: zz-queue-c2 .* (collides with: zz-queue-c1)" list 991
+  QUEUE_DIR="$d" QUEUE_NO_FETCH=1 list 991 2>&1 | grep -q "NO-OP: zz-queue-c1" && { echo "FAIL a tip that changes a file was called NO-OP"; fails=1; } || echo "ok   a tip that changes a file is not NO-OP"
   printf 'zz-queue-c2:%s\n' "${c2:0:9}" > "$d/fold_args_992.txt"; echo "${c2:0:9}" > "$d/fold_verified_992.txt"
   arm "CONTROL the same tip alone applies to main" 0 "1 tip(s), 1 verified"                 list 992
   arm "a named base is the one checked against" 1 "CONFLICT: zz-queue-c2 .* (collides with: the base $c1)" env QUEUE_BASE="$c1" "$REPO/tools/fold_gate/queue_tip.sh" 992 --list
