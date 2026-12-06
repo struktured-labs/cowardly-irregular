@@ -990,12 +990,40 @@ static func _member_states(party: Array) -> Array:
 	return out
 
 
+## A fallen member worth one revive item first: stood up, they could cast a revival spell they know, with the MP
+## they still hold, on another of the fallen. null when nobody is.
+static func _fallen_reviver(party: Array):
+	var fallen: Array = []
+	for m in party:
+		if m is Combatant and is_instance_valid(m) and not m.is_alive and m.can_be_revived():
+			fallen.append(m)
+	if fallen.size() < 2:
+		return null
+	for m in fallen:
+		if m.has_status("silence"):
+			continue
+		for id in m.get_known_abilities():
+			var ability: Dictionary = JobSystem.get_ability(str(id))
+			if ability.is_empty() or FieldCast.kind(ability) != "revive" or FieldCast.target_mode(ability) == "self":
+				continue
+			if int(JobSystem.get_ability_mp_cost(m, str(id))) > int(m.current_mp):
+				continue
+			for o in fallen:
+				if o != m and FieldCast.refusal(ability, o) == "":
+					return m
+	return null
+
+
 ## Spend consumables for ONE stage (revive, heal or cure). Every use is re-checked by ItemSystem's own
 ## no-op guard first, so the bag is never spent on something that would do nothing.
-static func _use_items(party: Array, kind: String, ctx: Dictionary) -> void:
+static func _use_items(party: Array, kind: String, ctx: Dictionary, only = null) -> void:
 	if party.is_empty():
 		return
 	var members := _member_states(party)
+	if only != null:
+		for i in range(party.size()):
+			if party[i] != only:
+				members[i]["revivable"] = false
 	var items := _gather_items(party, members)
 	if items.is_empty():
 		return
@@ -1050,13 +1078,22 @@ static func run(party: Array) -> Dictionary:
 	var revived: Array[String] = []
 	var cured: Array[String] = []
 
-	## 1. REVIVE the fallen: the cheapest revival spell from the most economic healer, else a revive item.
-	for t in party:
-		if t is Combatant and is_instance_valid(t) and not t.is_alive and t.can_be_revived():
-			var r := _cast_for(party, "revive", t)
-			if not r.is_empty() and t.is_alive:
-				revived.append(str(t.combatant_name))
-				ctx["casts"]["%s: %s" % [r["caster"], r["spell"]]] = 1 + int(ctx["casts"].get("%s: %s" % [r["caster"], r["spell"]], 0))
+	## 1. REVIVE the fallen: the cheapest revival spell from the most economic healer, else a revive item. When the
+	## only ones who know a revival spell are down too, one item stands a reviver up and their MP raises the rest.
+	for _round in range(party.size() + 1):
+		for t in party:
+			if t is Combatant and is_instance_valid(t) and not t.is_alive and t.can_be_revived():
+				var r := _cast_for(party, "revive", t)
+				if not r.is_empty() and t.is_alive:
+					revived.append(str(t.combatant_name))
+					ctx["casts"]["%s: %s" % [r["caster"], r["spell"]]] = 1 + int(ctx["casts"].get("%s: %s" % [r["caster"], r["spell"]], 0))
+		var reviver = _fallen_reviver(party)
+		if reviver == null:
+			break
+		_use_items(party, "revive", ctx, reviver)
+		if not reviver.is_alive:
+			break
+		revived.append(str(reviver.combatant_name))
 	var down_names := {}
 	for t in party:
 		if t is Combatant and not t.is_alive:
