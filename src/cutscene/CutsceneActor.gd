@@ -277,7 +277,7 @@ func say(text: String, duration: float = 1.5) -> void:
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.custom_minimum_size = Vector2(minf(BUBBLE_MAX_WIDTH, maxf(36.0, text.length() * 5.5)), 0)
+	label.custom_minimum_size = Vector2(bubble_wrap_width(text), 0)
 	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_constant_override("line_spacing", -6)  # the fallback font chain inflates line height; pull wrapped lines together
 	label.add_theme_color_override("font_color", Color(0.95, 0.95, 0.9))
@@ -292,6 +292,12 @@ func say(text: String, duration: float = 1.5) -> void:
 	## Counted in _process through beat_step, not a tween: a tween takes a whole hitch in one step and the line vanishes unread.
 	if duration > 0.0 and is_inside_tree():
 		_bubble_left = duration
+
+
+## The bubble's wrap width, grown by the same Text Size factor as its font, or a long word splits mid-word at 200%.
+static func bubble_wrap_width(text: String) -> float:
+	var k: float = TextScale.scaled(14) / 14.0
+	return minf(BUBBLE_MAX_WIDTH * k, maxf(36.0, text.length() * 5.5) * k)
 
 
 func clear_bubble() -> void:
