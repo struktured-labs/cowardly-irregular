@@ -217,3 +217,35 @@ func test_every_party_wide_bag_closes_the_gaps_at_its_brute_force_cheapest() -> 
 			bad.append("case %d gaps %s stock %s: %dg full=%s, cheapest %dg" % [case_i, str(gaps), str(stocks), _gold(p, items), str(full), want])
 	assert_gt(checked, 100, "CONTROL: most random bags can close every gap, or this checked little")
 	assert_eq(bad, [], "with a party-wide item and several hurt, the bag's cheapest full cover must win")
+
+
+## The cover is sized in steps of the item amounts' gcd, not single HP. A gap that is not a whole number of steps
+## rounds UP: one HP past a Potion's worth still takes a second one.
+func test_one_hp_past_a_potion_takes_a_second_potion() -> void:
+	var items := [_item("potion", 500, 50, 3), _item("hi_potion", 2000, 200, 1)]
+	var p := AutoHeal.plan_items([{"hp": 2499, "max_hp": 3000, "alive": true}], items, ["heal"])
+	assert_eq(int(p["hp_after"][0]), 3000)
+	assert_eq(_used(p, "potion"), 2, "501 missing: two Potions (100g), not one")
+	assert_eq(_gold(p, items), 100)
+
+
+## Gaps on any HP, not multiples of the step, against the brute force: the rounding never costs a coin.
+func test_every_odd_gap_spends_its_brute_force_cheapest() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5250
+	var checked := 0
+	var bad: Array = []
+	for case_i in range(300):
+		var items: Array = []
+		for k in range(rng.randi_range(1, 3)):
+			items.append(_item("i%d" % k, rng.randi_range(1, 12) * [50, 120, 300][k % 3], rng.randi_range(1, 20) * 10, rng.randi_range(0, 4)))
+		var gap := rng.randi_range(1, 2400)
+		var p := AutoHeal.plan_items([{"hp": 3000 - gap, "max_hp": 3000, "alive": true}], items, ["heal"])
+		var want := _brute(items, gap)
+		if want < 0:
+			continue
+		checked += 1
+		if int(p["hp_after"][0]) != 3000 or _gold(p, items) != want:
+			bad.append("case %d gap %d: %dg to %d HP, cheapest %dg %s" % [case_i, gap, _gold(p, items), int(p["hp_after"][0]), want, str(items)])
+	assert_gt(checked, 100, "CONTROL: most random bags can close their gap")
+	assert_eq(bad, [], "a gap off the step must still get the bag's cheapest cover")

@@ -830,6 +830,15 @@ static func _bounded_cover(items: Array, t: int, d: int, stock: Dictionary) -> A
 			cnt.append(take)
 			s -= take
 			k *= 2
+	## Sized in steps of the amounts' gcd (500 for the shop's potions), not single HP: every reachable sum is a multiple
+	## of it, so covering d is covering ceil(d / g) steps, and the cost and overheal order are unchanged.
+	var step := 0
+	for a in amt:
+		step = _gcd(step, int(a))
+	if step > 1:
+		d = int(ceil(float(d) / float(step)))
+		for j in range(amt.size()):
+			amt[j] = int(amt[j]) / step
 	var m := amt.size()
 	var w := d + 1
 	var best := PackedInt64Array()
@@ -867,6 +876,14 @@ static func _bounded_cover(items: Array, t: int, d: int, stock: Dictionary) -> A
 				out.append(items[src[j]])
 			h = max(0, h - int(amt[j]))
 	return out
+
+
+static func _gcd(a: int, b: int) -> int:
+	while b != 0:
+		var r := a % b
+		a = b
+		b = r
+	return absi(a)
 
 
 static func _sum_amounts(seq: Array, t: int) -> int:
