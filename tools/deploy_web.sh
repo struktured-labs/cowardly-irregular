@@ -100,6 +100,10 @@ PCK_CACHE_LINE=167772160
 # is untouched. 24k @ 22050 remains the last rung of the ladder if a future library overflows.
 # 2026-12-06 (cowir-main, Tesla tab crash): back to 24 — every web pck is preloaded into tab memory, and 96k (+182 MB) killed New Game under a ~1.75 GB cap.
 WEB_AUDIO_KBPS="${WEB_AUDIO_KBPS:-24}"
+# WEB_MUSIC_STREAM=1: music ships as loose 96k masters beside index.html, fetched per track (no music pck).
+WEB_MUSIC_STREAM="${WEB_MUSIC_STREAM:-0}"
+_STAGE_MUSIC_ARG="$WEB_AUDIO_KBPS"
+[ "$WEB_MUSIC_STREAM" = "1" ] && _STAGE_MUSIC_ARG="stream"
 # The web-only VOICE tier (tools/make_web_voice.sh): party voice lines re-encoded for the web pck.
 # 0 = OFF — voice ships at master quality. The encoding is @cowir-sfx's call;
 # it is set HERE and nowhere else. Measured on 211 clips: 24000 Hz at 32 or 40 kbps decode clean;
@@ -485,7 +489,7 @@ PYDROPS
 )"
 [ -n "$_WEB_DROPS" ] || _WEB_DROPS="the masters matched by export_presets.cfg's Web exclude_filter"
 if [ "${WEB_STAGE:-1}" = "1" ]; then
-  ./tools/make_web_stage.sh "$WEB_AUDIO_KBPS" "$WEB_VOICE_KBPS" "$WEB_VOICE_AR" || {
+  ./tools/make_web_stage.sh "$_STAGE_MUSIC_ARG" "$WEB_VOICE_KBPS" "$WEB_VOICE_AR" || {
     echo "[deploy] BLOCKED: staged web build failed — see its own BLOCKED line above." >&2
     echo "        WEB_STAGE=0 exports directly, but then ships without ${_WEB_DROPS}." >&2
     exit 2; }
@@ -619,11 +623,20 @@ if [ "${WEB_STAGE:-1}" = "1" ]; then
   # this pck's own file table. make_web_audio.sh used to derive them by subtracting a tier
   # DIRECTORY from a hardcoded reference pck, which is how it subtracted a 40k tier from a
   # 48k-era build for thirteen releases. A record written here cannot be from another era.
+  if [ "$WEB_MUSIC_STREAM" = "1" ]; then
+    _idx_n=$(command grep -c . tmp/web_stage/.streamed_music 2>/dev/null || echo 0)
+    _out_n=$(find builds/web/music -name '*.ogg' 2>/dev/null | wc -l)
+    [ "$_idx_n" -gt 0 ] && [ "$_out_n" -eq "$_idx_n" ] || {
+      echo "[deploy] BLOCKED: streaming build has ${_out_n} music files beside index.html, the index names ${_idx_n}." >&2
+      exit 2; }
+    echo "[deploy] music streamed: ${_out_n} master(s) beside index.html, none in any pck"
+  else
   python3 "$_TIER_CHECK" builds/web/index.pck "$_TIER_DIR" \
           --stage=tmp/web_stage --cache-line="$PCK_CACHE_LINE" \
           --record="${WEB_REF_RECORD:-$HOME/.cache/cowir_web_audio/reference.txt}" || {
     echo "[deploy] BLOCKED: the shipped pck does not carry the ${WEB_AUDIO_KBPS} kbps tier." >&2
     exit 2; }
+  fi
   # GATE 3b-VOICE: the same identity check for the voice tier, when it is on. The tier dir comes
   # from the marker make_web_stage.sh wrote — never re-derived here. No --record: that file is
   # the MUSIC reference and the checker refuses to let another corpus overwrite it.
