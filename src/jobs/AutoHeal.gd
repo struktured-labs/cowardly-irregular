@@ -583,59 +583,24 @@ static func plan_items(members: Array, items: Array, kinds: Array = ["revive", "
 		var d: Array = []
 		for i in range(n):
 			d.append(max(0, int(members[i]["max_hp"]) - int(hp[i])) if alive[i] else 0)
-		var guard := 0
-		var no_cover := {}
-		while guard < 256 and _sum(d) > 0:
-			guard += 1
-			var live_items: Array = []
-			for it in items:
-				if str(it["kind"]) == "heal" and int(stock[str(it["id"])]) > 0:
-					## Priced in gold, not MP: _best_for reads "cost", and "cheapest first" is the item's own price.
-					var priced: Dictionary = it.duplicate()
-					priced["cost"] = int(it["price"])
-					live_items.append(priced)
-			if live_items.is_empty():
-				break
-			var picked := false
-			var has_group := false
-			for it in live_items:
-				if str(it["mode"]) == "all":
-					has_group = true
-			## With one member hurt, a party-wide item heals only them: it is one more single-target item at its price.
-			var hurt := 0
-			for v in d:
-				if int(v) > 0:
-					hurt += 1
-			for t in _by_hp_pct(state_with_hp(members, hp, d), d):
-				## No party-wide choice to weigh: the cheapest-gold way to cover this member's gap from what the
-				## bag actually HOLDS (two small potions beat one big one when they cost less). A gap the whole bag
-				## can't close stays uncloseable as items are spent, so it is solved once, never per pick.
-				if (not has_group or hurt == 1) and not no_cover.has(t):
-					var seq: Array = _bounded_cover(live_items, t, int(d[t]), stock)
-					if seq.is_empty():
-						no_cover[t] = true
-					else:
-						for sp2 in seq:
-							uses.append({"item": str(sp2["id"]), "targets": [t]})
-							stock[str(sp2["id"])] = int(stock[str(sp2["id"])]) - 1
-						hp[t] = int(hp[t]) + min(int(d[t]), _sum_amounts(seq, t))
-						d[t] = 0
-						picked = true
-						break
-				var choice := _best_for(live_items, -1, d, t, INF)
-				if choice.is_empty():
-					continue
-				var sp: Dictionary = choice["spell"]
-				for i in choice["targets"]:
-					var add: int = min(int((sp["amounts"] as Array)[i]), int(d[i]))
-					d[i] = int(d[i]) - add
-					hp[i] = int(hp[i]) + add
-				stock[str(sp["id"])] = int(stock[str(sp["id"])]) - 1
-				uses.append({"item": str(sp["id"]), "targets": choice["targets"]})
-				picked = true
-				break
-			if not picked:
-				break
+		## Two candidates, the cheaper full cover wins: the pick-by-pick loop, run on copies, and (when a party-wide
+		## item could help two or more of the hurt) the best mix of party-wide counts and per-member covers.
+		var g_hp: Array = hp.duplicate()
+		var g_d: Array = d.duplicate()
+		var g_stock: Dictionary = stock.duplicate()
+		var g_uses := _heal_items_loop(members, items, g_hp, g_d, g_stock)
+		var mix := _group_mix(items, d, stock)
+		if not mix.is_empty() and (_sum(g_d) > 0 or int(mix["gold"]) < _uses_gold(g_uses, items)):
+			for u in mix["uses"]:
+				uses.append(u)
+			for i in range(n):
+				hp[i] = int(hp[i]) + int(d[i])
+			stock = mix["stock"]
+		else:
+			uses.append_array(g_uses)
+			for i in range(n):
+				hp[i] = g_hp[i]
+			stock = g_stock
 	if kinds.has("cure"):
 		for i in range(n):
 			if not alive[i]:
@@ -688,6 +653,157 @@ static func plan_items(members: Array, items: Array, kinds: Array = ["revive", "
 				else:
 					break
 	return {"uses": uses, "hp_after": hp, "alive_after": alive}
+
+
+## Heal with consumables pick by pick (mutates hp, d and stock), returning the uses. Lowest HP% first; the exact
+## stock-aware cover per member where no party-wide item is in play, else the best HP-per-gold pick.
+static func _heal_items_loop(members: Array, items: Array, hp: Array, d: Array, stock: Dictionary) -> Array:
+	var uses: Array = []
+	var guard := 0
+	var no_cover := {}
+	while guard < 256 and _sum(d) > 0:
+		guard += 1
+		var live_items: Array = []
+		for it in items:
+			if str(it["kind"]) == "heal" and int(stock[str(it["id"])]) > 0:
+				## Priced in gold, not MP: _best_for reads "cost", and "cheapest first" is the item's own price.
+				var priced: Dictionary = it.duplicate()
+				priced["cost"] = int(it["price"])
+				live_items.append(priced)
+		if live_items.is_empty():
+			break
+		var picked := false
+		var has_group := false
+		for it in live_items:
+			if str(it["mode"]) == "all":
+				has_group = true
+		## With one member hurt, a party-wide item heals only them: it is one more single-target item at its price.
+		var hurt := 0
+		for v in d:
+			if int(v) > 0:
+				hurt += 1
+		for t in _by_hp_pct(state_with_hp(members, hp, d), d):
+			## No party-wide choice to weigh: the cheapest-gold way to cover this member's gap from what the
+			## bag actually HOLDS (two small potions beat one big one when they cost less). A gap the whole bag
+			## can't close stays uncloseable as items are spent, so it is solved once, never per pick.
+			if (not has_group or hurt == 1) and not no_cover.has(t):
+				var seq: Array = _bounded_cover(live_items, t, int(d[t]), stock)
+				if seq.is_empty():
+					no_cover[t] = true
+				else:
+					for sp2 in seq:
+						uses.append({"item": str(sp2["id"]), "targets": [t]})
+						stock[str(sp2["id"])] = int(stock[str(sp2["id"])]) - 1
+					hp[t] = int(hp[t]) + min(int(d[t]), _sum_amounts(seq, t))
+					d[t] = 0
+					picked = true
+					break
+			var choice := _best_for(live_items, -1, d, t, INF)
+			if choice.is_empty():
+				continue
+			var sp: Dictionary = choice["spell"]
+			for i in choice["targets"]:
+				var add: int = min(int((sp["amounts"] as Array)[i]), int(d[i]))
+				d[i] = int(d[i]) - add
+				hp[i] = int(hp[i]) + add
+			stock[str(sp["id"])] = int(stock[str(sp["id"])]) - 1
+			uses.append({"item": str(sp["id"]), "targets": choice["targets"]})
+			picked = true
+			break
+		if not picked:
+			break
+	return uses
+
+
+## Gold the uses cost, at each item's price.
+static func _uses_gold(uses: Array, items: Array) -> int:
+	var price := {}
+	for it in items:
+		price[str(it["id"])] = int(it["price"])
+	var g := 0
+	for u in uses:
+		g += int(price.get(str(u["item"]), 0))
+	return g
+
+
+## Party-wide count combinations _group_mix will try before leaving it to the pick-by-pick loop.
+const MAX_GROUP_MIXES := 64
+
+
+## Cheapest way to close EVERY gap when party-wide items are in the bag and two or more members are hurt:
+## each count of the party-wide items, then each member's stock-aware cover from what is left, members taken
+## smallest gap first and again largest first. {} when that doesn't apply or nothing closes every gap.
+## Returns {"gold", "uses", "stock"}.
+static func _group_mix(items: Array, d: Array, stock: Dictionary) -> Dictionary:
+	var hurt: Array = []
+	for i in range(d.size()):
+		if int(d[i]) > 0:
+			hurt.append(i)
+	if hurt.size() < 2:
+		return {}
+	var groups: Array = []
+	var singles: Array = []
+	for it in items:
+		if str(it["kind"]) != "heal" or int(stock.get(str(it["id"]), 0)) <= 0:
+			continue
+		if str(it["mode"]) == "all":
+			groups.append(it)
+		else:
+			singles.append(it)
+	if groups.is_empty():
+		return {}
+	## Count ranges per party-wide item: never more than its stock or than it takes to close the biggest gap alone.
+	var caps: Array = []
+	var combos := 1
+	for g in groups:
+		var need := 0
+		for i in hurt:
+			var a := int((g["amounts"] as Array)[i])
+			if a > 0:
+				need = max(need, int(ceil(float(d[i]) / float(a))))
+		var cap: int = min(int(stock[str(g["id"])]), need)
+		caps.append(cap)
+		combos *= cap + 1
+	if combos > MAX_GROUP_MIXES:
+		return {}
+	var best: Dictionary = {}
+	for c in range(combos):
+		var counts: Array = []
+		var rest := c
+		for cap in caps:
+			counts.append(rest % (int(cap) + 1))
+			rest = (rest - rest % (int(cap) + 1)) / (int(cap) + 1)
+		var rem: Array = d.duplicate()
+		var base_stock: Dictionary = stock.duplicate()
+		var gold := 0
+		var base_uses: Array = []
+		for gi in range(groups.size()):
+			var g: Dictionary = groups[gi]
+			for _k in range(int(counts[gi])):
+				base_uses.append({"item": str(g["id"]), "targets": hurt.duplicate()})
+				gold += int(g["price"])
+				base_stock[str(g["id"])] = int(base_stock[str(g["id"])]) - 1
+				for i in hurt:
+					rem[i] = max(0, int(rem[i]) - int((g["amounts"] as Array)[i]))
+		for smallest_first in [true, false]:
+			var order: Array = hurt.filter(func(i): return int(rem[i]) > 0)
+			order.sort_custom(func(x, y): return (int(rem[x]) < int(rem[y]) if smallest_first else int(rem[x]) > int(rem[y])) if int(rem[x]) != int(rem[y]) else x < y)
+			var st: Dictionary = base_stock.duplicate()
+			var u: Array = base_uses.duplicate()
+			var total := gold
+			var ok := true
+			for i in order:
+				var seq: Array = _bounded_cover(singles, i, int(rem[i]), st)
+				if seq.is_empty():
+					ok = false
+					break
+				for it in seq:
+					u.append({"item": str(it["id"]), "targets": [i]})
+					total += int(it["price"])
+					st[str(it["id"])] = int(st[str(it["id"])]) - 1
+			if ok and (best.is_empty() or total < int(best["gold"])):
+				best = {"gold": total, "uses": u, "stock": st}
+	return best
 
 
 ## Cheapest-gold set of items, within `stock`, adding AT LEAST d HP to member t; [] when the bag can't.

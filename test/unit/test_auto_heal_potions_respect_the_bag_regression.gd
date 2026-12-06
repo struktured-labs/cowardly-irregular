@@ -134,3 +134,86 @@ func test_every_lone_wounded_bag_with_a_party_item_spends_its_brute_force_cheape
 			bad.append("case %d gap %d: %dg, cheapest %dg, stock %s" % [case_i, gap, _gold(p, items), want, str(flat.map(func(x): return x["stock"]))])
 	assert_gt(checked, 100, "CONTROL: most random bags can close their gap, or this checked little")
 	assert_eq(bad, [], "a party-wide item must not switch off the cheapest cover for a lone wounded member")
+
+
+## Least gold closing EVERY gap: each Mega count, then the singles shared across members. -1 when nothing does.
+func _brute_party(gaps: Array, singles: Array, mega: Dictionary) -> int:
+	var best := -1
+	for k in range(int(mega["stock"]) + 1):
+		var rem: Array = gaps.map(func(g): return max(0, int(g) - k * int(mega["amounts"][0])))
+		var st: Array = singles.map(func(it): return int(it["stock"]))
+		var r := _brute_members(rem, 0, singles, st)
+		if r >= 0 and (best < 0 or r + k * int(mega["price"]) < best):
+			best = r + k * int(mega["price"])
+	return best
+
+
+func _brute_members(rem: Array, i: int, singles: Array, st: Array) -> int:
+	if i == rem.size():
+		return 0
+	var best := -1
+	for a in range(int(st[0]) + 1):
+		for b in range(int(st[1]) + 1):
+			if a * int(singles[0]["amounts"][0]) + b * int(singles[1]["amounts"][0]) < int(rem[i]):
+				continue
+			var r := _brute_members(rem, i + 1, singles, [int(st[0]) - a, int(st[1]) - b])
+			if r < 0:
+				continue
+			var g: int = r + a * int(singles[0]["price"]) + b * int(singles[1]["price"])
+			if best < 0 or g < best:
+				best = g
+	return best
+
+
+func _party_gaps(gaps: Array) -> Array:
+	return gaps.map(func(g): return {"hp": 3000 - int(g), "max_hp": 3000, "alive": true})
+
+
+func _shop(n: int, potions: int, his: int, megas: int) -> Array:
+	var amt := func(a): return range(n).map(func(_i): return a)
+	return [
+		{"id": "potion", "kind": "heal", "price": 50, "stock": potions, "mode": "one", "amounts": amt.call(500)},
+		{"id": "hi_potion", "kind": "heal", "price": 200, "stock": his, "mode": "one", "amounts": amt.call(2000)},
+		{"id": "mega_potion", "kind": "heal", "price": 400, "stock": megas, "mode": "all", "amounts": amt.call(1000)},
+	]
+
+
+func test_two_hurt_with_a_mega_potion_spend_the_cheapest_mix() -> void:
+	## 150 and 800 missing, bag of 5 Potions, 3 Hi-Potions, 1 Mega. Three Potions close both for 150g; the
+	## pick-by-pick loop spent 250g.
+	var items := _shop(2, 5, 3, 1)
+	assert_eq(_brute_party([150, 800], [_item("potion", 500, 50, 5), _item("hi_potion", 2000, 200, 3)], _item("mega_potion", 1000, 400, 1)), 150,
+		"CONTROL: the brute force agrees on the cheapest mix")
+	var p := AutoHeal.plan_items(_party_gaps([150, 800]), items, ["heal"])
+	assert_eq(p["hp_after"], [3000, 3000])
+	assert_eq(_gold(p, items), 150)
+	assert_eq(_used(p, "potion"), 3)
+
+
+func test_every_party_wide_bag_closes_the_gaps_at_its_brute_force_cheapest() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 52525
+	var checked := 0
+	var bad: Array = []
+	for case_i in range(200):
+		var n := rng.randi_range(2, 3)
+		var gaps: Array = []
+		for i in n:
+			gaps.append(rng.randi_range(1, 30) * 50)
+		var stocks := [rng.randi_range(0, 5), rng.randi_range(0, 3), rng.randi_range(1, 3)]
+		var items := _shop(n, stocks[0], stocks[1], stocks[2])
+		var want := _brute_party(gaps, [_item("potion", 500, 50, stocks[0]), _item("hi_potion", 2000, 200, stocks[1])], _item("mega_potion", 1000, 400, stocks[2]))
+		var p := AutoHeal.plan_items(_party_gaps(gaps), items, ["heal"])
+		for it in items:
+			if _used(p, str(it["id"])) > int(it["stock"]):
+				bad.append("case %d overspent the bag on %s" % [case_i, it["id"]])
+		if want < 0:
+			continue
+		checked += 1
+		var full := true
+		for i in n:
+			full = full and int(p["hp_after"][i]) == 3000
+		if not full or _gold(p, items) != want:
+			bad.append("case %d gaps %s stock %s: %dg full=%s, cheapest %dg" % [case_i, str(gaps), str(stocks), _gold(p, items), str(full), want])
+	assert_gt(checked, 100, "CONTROL: most random bags can close every gap, or this checked little")
+	assert_eq(bad, [], "with a party-wide item and several hurt, the bag's cheapest full cover must win")
