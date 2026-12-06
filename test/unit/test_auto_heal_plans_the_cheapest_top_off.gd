@@ -596,3 +596,98 @@ func test_short_mp_cures_before_it_heals() -> void:
 	assert_eq(fighter.current_hp, hp_before, "no HP was healed: the MP went to Esuna")
 	assert_eq(cleric.current_mp, 0)
 	assert_string_contains(str(r["text"]), "poison")
+
+
+func test_can_act_is_false_when_everyone_is_fine() -> void:
+	var cleric := _pc("Cleric", "cleric", 1000, 60)
+	cleric.learned_abilities.append("cure")
+	assert_false(AutoHeal.needed([cleric, _pc("Fighter", "fighter", 1000, 0)]))
+	assert_false(AutoHeal.can_act([cleric, _pc("Fighter", "fighter", 1000, 0)]))
+
+
+func test_can_act_is_true_when_a_healer_can_cover_a_hurt_member() -> void:
+	var cleric := _pc("Cleric", "cleric", 1000, 60)
+	cleric.learned_abilities.append("cure")
+	var fighter := _pc("Fighter", "fighter", 500, 0)
+	assert_true(AutoHeal.needed([cleric, fighter]))
+	assert_true(AutoHeal.can_act([cleric, fighter]))
+
+
+func test_can_act_is_false_when_hurt_but_no_mp_and_only_elixirs() -> void:
+	var cleric := _pc("Cleric", "cleric", 1000, 0)
+	cleric.learned_abilities.append("cure")
+	var fighter := _pc("Fighter", "fighter", 500, 0)
+	_give(cleric, "elixir", 2)
+	_give(cleric, "megalixir", 1)
+	assert_true(AutoHeal.needed([cleric, fighter]))
+	assert_false(AutoHeal.can_act([cleric, fighter]), "elixirs must not make the row live")
+
+
+func test_can_act_is_true_when_a_potion_can_cover_a_hurt_member() -> void:
+	var cleric := _pc("Cleric", "cleric", 1000, 0)
+	cleric.learned_abilities.append("cure")
+	var fighter := _pc("Fighter", "fighter", 500, 0)
+	_give(cleric, "potion", 1)
+	assert_true(AutoHeal.can_act([cleric, fighter]))
+
+
+func _stamp(key: String) -> bool:
+	return SoundManager._sfx_cooldowns.has(key)
+
+
+func test_a_successful_heal_requests_the_battle_cure_sound() -> void:
+	SoundManager._sfx_cooldowns.clear()
+	var cleric := _pc("Cleric", "cleric", 1000, 60)
+	cleric.learned_abilities.append("cure")
+	var fighter := _pc("Fighter", "fighter", 1000, 0)
+	var one := int(fighter.heal_preview(BattleManager.heal_cast_amount(cleric, JobSystem.get_ability("cure"))))
+	fighter.current_hp = fighter.max_hp - one
+	var r := AutoHeal.run([cleric, fighter])
+	assert_true(r["ok"], str(r["text"]))
+	AutoHeal.play_feedback(r)
+	assert_true(_stamp("ability_heal"), "auto-heal must request the same cue battle Cure uses")
+	assert_false(_stamp("soft_chime"), "one member healed: no chime layer")
+	assert_false(_stamp("menu_error"))
+	assert_false(_stamp("menu_cancel"))
+	assert_false(_stamp("cast_fizzle"))
+
+
+func test_healing_two_members_adds_the_soft_chime() -> void:
+	SoundManager._sfx_cooldowns.clear()
+	var cleric := _pc("Cleric", "cleric", 1000, 100)
+	cleric.learned_abilities.append("cure")
+	var a := _pc("Fighter", "fighter", 500, 0)
+	var b := _pc("Rogue", "rogue", 500, 0)
+	var r := AutoHeal.run([cleric, a, b])
+	assert_true(r["ok"], str(r["text"]))
+	assert_gte((r["healed"] as Dictionary).size(), 2, "PRECONDITION: two members were healed")
+	AutoHeal.play_feedback(r)
+	assert_true(_stamp("ability_heal"))
+	assert_true(_stamp("soft_chime"), "a bigger top-off layers the soft chime")
+
+
+func test_nothing_to_do_requests_the_soft_idle_sound() -> void:
+	SoundManager._sfx_cooldowns.clear()
+	var cleric := _pc("Cleric", "cleric", 1000, 60)
+	cleric.learned_abilities.append("cure")
+	var r := AutoHeal.run([cleric, _pc("Fighter", "fighter", 1000, 0)])
+	assert_false(r["ok"])
+	assert_eq(str(r["reason"]), "idle")
+	AutoHeal.play_feedback(r)
+	assert_true(_stamp("menu_cancel"), "already topped off uses the soft nothing-to-do cue")
+	assert_false(_stamp("ability_heal"))
+	assert_false(_stamp("menu_error"))
+	assert_false(_stamp("cast_fizzle"))
+
+
+func test_out_of_mp_requests_the_fizzle() -> void:
+	SoundManager._sfx_cooldowns.clear()
+	var cleric := _pc("Cleric", "cleric", 1000, 0)
+	cleric.learned_abilities.append("cure")
+	var r := AutoHeal.run([cleric, _pc("Fighter", "fighter", 500, 0)])
+	assert_false(r["ok"])
+	assert_eq(str(r["reason"]), "short")
+	AutoHeal.play_feedback(r)
+	assert_true(_stamp("cast_fizzle"), "no MP and no items uses the existing Not-enough-MP cue")
+	assert_false(_stamp("ability_heal"))
+	assert_false(_stamp("menu_error"))
