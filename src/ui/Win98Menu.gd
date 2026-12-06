@@ -241,6 +241,9 @@ const ITEM_HEIGHT = 24
 const MENU_PADDING = 12
 ## How far a selected row's cursor and highlight reach past the row on each side; the row window keeps that room.
 const ROW_OVERHANG := 4
+## The row's left gutter at 100%, where the cursor glyph already fits.
+const LABEL_GUTTER_MIN := 10
+const CURSOR_GLYPH := "▶"
 ## Hard ceiling so a tall menu SCROLLS instead of running off the bottom of the screen.
 ## struktured playtest 2026-08-22: "bard menu is cutoff on bottom" — Bard ran 10-11 rows and
 ## menu_height had no cap, so _clamp_to_screen computed a negative y, hit its `y < 0` branch,
@@ -908,6 +911,15 @@ func _icon_side() -> int:
 	return mini(room, maxi(_drawn_line_height(_row_label_font_size()), 16))
 
 
+## Room left of a row's icon and label: the cursor glyph grows with Text Size and must not reach the first letter.
+func _label_gutter() -> int:
+	return maxi(LABEL_GUTTER_MIN, _text_px(CURSOR_GLYPH, _cursor_font_size()) - ROW_OVERHANG + 2)
+
+
+func _cursor_font_size() -> int:
+	return TextScale.scaled(15)
+
+
 func _icon_advance(item: Dictionary) -> int:
 	if str(item.get("icon_id", "")) == "":
 		return 0
@@ -931,7 +943,7 @@ func _build_menu() -> void:
 		return
 
 	# Measured at the drawn size. The old 11px measure ellipsized "~N dmg [KILL]" on a target row.
-	var content_padding = MENU_PADDING * 2 + TILE_SIZE * 2 + 20  # borders + cursor + gap
+	var content_padding = MENU_PADDING * 2 + TILE_SIZE * 2 + _label_gutter() + 10  # borders + cursor + gap
 	var row_font := _row_label_font_size()
 	var cost_font := _cost_label_font_size()
 	var cost_column := COST_COLUMN_WIDTH
@@ -1172,12 +1184,12 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 	# Cursor arrow (animated)
 	var cursor = Label.new()
 	cursor.name = "Cursor"
-	cursor.text = "▶"  # Filled triangle for better visibility
+	cursor.text = CURSOR_GLYPH
 	cursor.position = Vector2(-ROW_OVERHANG, 0)
 	cursor.size = Vector2(18, row_h)
 	cursor.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cursor.add_theme_color_override("font_color", style.cursor)
-	cursor.add_theme_font_size_override("font_size", TextScale.scaled(15))
+	cursor.add_theme_font_size_override("font_size", _cursor_font_size())
 	cursor.visible = false
 	row.add_child(cursor)
 
@@ -1186,7 +1198,8 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 	var has_submenu = item.has("submenu")
 
 	var icon_advance := _icon_advance(item)
-	var label_w := content_width - 14 - icon_advance
+	var gutter := _label_gutter()
+	var label_w := content_width - gutter - 4 - icon_advance
 	if item.has("cost"):
 		label_w -= _cost_column_width
 	var badge_text := str(item.get("badge", ""))
@@ -1196,7 +1209,7 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 		var icon_id := str(item.get("icon_id", ""))
 		# icon_kind picks the resolver: an ability id through ItemIcons would draw the generic item scroll.
 		var icon := AbilityIcons.make_rect(icon_id, _icon_side()) if str(item.get("icon_kind", "")) == "ability" else ItemIcons.make_rect(icon_id, _icon_side())
-		icon.position = Vector2(8, (row_h - _icon_side()) * 0.5)
+		icon.position = Vector2(gutter - 2, (row_h - _icon_side()) * 0.5)
 		if _row_unavailable(item):
 			icon.modulate = Color(0.45, 0.45, 0.45)
 		row.add_child(icon)
@@ -1216,7 +1229,7 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 	# A Label will not shrink below font.get_height(), which includes leading the glyph does not use. The clip is the visible row.
 	var label_clip := Control.new()
 	label_clip.name = "LabelClip"
-	label_clip.position = Vector2(10 + icon_advance, 0)
+	label_clip.position = Vector2(gutter + icon_advance, 0)
 	label_clip.size = Vector2(label_w, row_h)
 	label_clip.clip_contents = true
 	label_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1238,7 +1251,7 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 		cost_label.add_theme_color_override("font_color", COST_COLOR if affordable else COST_COLOR_UNAFFORDABLE)
 		var cost_clip := Control.new()
 		cost_clip.name = "CostClip"
-		cost_clip.position = Vector2(10 + icon_advance + label_w, 0)
+		cost_clip.position = Vector2(gutter + icon_advance + label_w, 0)
 		cost_clip.size = Vector2(_cost_column_width - 4, row_h)
 		cost_clip.clip_contents = true
 		cost_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1252,7 +1265,7 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 		badge_label.add_theme_font_size_override("font_size", _cost_label_font_size())
 		badge_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		badge_label.size = Vector2(_badge_column_width - 4, row_h)
-		badge_label.position = Vector2(10 + icon_advance + label_w, FontFallbacks.row_label_y(_menu_font(), _cost_label_font_size(), row_h))
+		badge_label.position = Vector2(gutter + icon_advance + label_w, FontFallbacks.row_label_y(_menu_font(), _cost_label_font_size(), row_h))
 		badge_label.add_theme_color_override("font_color", AccessibilityPalette.new_item())
 		badge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(badge_label)
