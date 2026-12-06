@@ -324,7 +324,7 @@ func _collect_label_rects(node: Node, out: Array) -> void:
 	for child in node.get_children():
 		if child == _companion_popup or _menu_labels.has(child) or _party_panels.has(child):
 			continue
-		if child is Label and (child as Label).visible:
+		if child is Label and (child as Label).is_visible_in_tree():
 			var label := child as Label
 			var size_now: Vector2 = label.size.max(label.get_minimum_size())
 			out.append(Rect2(label.global_position, size_now))
