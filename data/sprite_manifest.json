@@ -9063,6 +9063,17 @@
       "windows": "res://assets/sprites/vista/castle_harmonia_vista_hand_windows.png",
       "tier": "T1",
       "source": "STAND-IN, NOT ARTIST. FALLBACK/ALT for castle_harmonia (drawn when that art is missing; kept for comparison). Hand-authored procedural pixel art by tools/gen_castle_vista.py (no image model, $0), 300x200 at the village's 1:1 density: round towers shaded as cylinders lit from the upper left, coursed brick, corbelled crenellations, conical slate roofs, gold finials, red pennants, arched windows, gatehouse with portcullis, 1px dark outline; 21 colours. Replaces CastleVista's draw_rect castle (struktured 2026-11-30, after_cave castle reveal: 'its a joke'); that castle survives as _draw_castle_pre_rework(), the missing-art fallback. 'windows' is a white mask CastleVista tints warm at night. Listed for the artist in docs/art/leo-request-list-2026-09-07.md; artist veto applies."
+    },
+    "castle_harmonia_trees": {
+      "paths": [
+        "res://assets/sprites/vista/castle_harmonia_tree_0.png",
+        "res://assets/sprites/vista/castle_harmonia_tree_1.png",
+        "res://assets/sprites/vista/castle_harmonia_tree_2.png",
+        "res://assets/sprites/vista/castle_harmonia_tree_3.png",
+        "res://assets/sprites/vista/castle_harmonia_tree_4.png"
+      ],
+      "tier": "T1",
+      "source": "STAND-IN, NOT ARTIST. Distant treeline for CastleVista (the row between Castle Harmonia and Harmonia Village's brick wall on the after_cave pan). gpt-image-2 via tools/gen_castle_treeline.py (medium, 1536x1024, candidate v2), keyed off magenta, box-downscaled to 1:1 village density (16-22 x 24-40 px), 10-colour ramp around the old TREE_DAY fill, 1px outline, binary alpha. Replaces CastleVista._draw_treeline()'s solid green triangles; those survive as _draw_treeline_triangles(), the missing-art fallback. Listed for the artist in docs/art/leo-request-list-2026-09-07.md; artist veto applies."
     }
   }
 }
