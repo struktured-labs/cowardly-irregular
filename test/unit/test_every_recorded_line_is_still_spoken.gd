@@ -95,3 +95,19 @@ func test_an_edited_line_strands_its_recording() -> void:
 	_walk({"steps": [{"speaker": "Mage", "text": "One. Two."}], "intro": ["Pyrroth: Freeze."]}, authored)
 	var m := {"hero_line_x_0001": {"line": "One."}, "boss_line_x_00": {"line": "Burn."}, "voice_x": {"line": "Gone."}}
 	assert_eq(_stranded(m, authored), ["boss_line_x_00", "hero_line_x_0001"], "a split hero line and a rewritten boss line are stranded; other prefixes are not this test's")
+
+
+## voiced_line_clip plays the FIRST entry matching speaker and line, so a second take of one line never plays; bosses had this arm alone.
+func test_every_hero_and_bark_recording_plays_as_itself() -> void:
+	SoundManager.voiced_line_clip("", "")
+	var seen := 0
+	var shadowed: Array = []
+	for key in SoundManager._sfx_manifest:
+		var e = SoundManager._sfx_manifest[key]
+		if (str(key).begins_with("hero_line_") or str(key).begins_with("voice_")) and e is Dictionary and e.has("line"):
+			seen += 1
+			var got := SoundManager.voiced_line_clip(str(e.get("speaker", "")), str(e["line"]))
+			if got != str(key):
+				shadowed.append("%s -> %s" % [key, got])
+	assert_gt(seen, 900, "PREMISE: the manifest must carry the hero recordings and the line-carrying barks, found %d" % seen)
+	assert_eq(shadowed, [], "these recordings never play: their own speaker and line reach another entry (a duplicate take, or a missing speaker): %s" % [shadowed])
