@@ -204,7 +204,12 @@ func _build_ui() -> void:
 	## The header stacks by the face's own line heights, so a taller line box pushes the next line down instead of under it.
 	var title_y: float = _grew(12.0)
 	var reason_y: float = maxf(_grew(38.0), title_y + UiFont.display().get_height(TextScale.scaled(18)) + 2.0)
-	var advice_y: float = maxf(_grew(56.0), reason_y + UiFont.display().get_height(TextScale.scaled(14)) + 2.0)
+	## The stop reason wraps: at 1.0x the panel is 520 px and "Nothing left to grind..." drew 710 px, past its right edge.
+	var reason_text: String = "Stopped: %s" % _reason
+	var reason_h: float = maxf(UiFont.display().get_height(TextScale.scaled(14)), UiFont.display().get_multiline_string_size(
+			reason_text, HORIZONTAL_ALIGNMENT_LEFT, panel_w - 2.0 * _grew(20.0), TextScale.scaled(14),
+			-1, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE).y)
+	var advice_y: float = maxf(_grew(56.0), reason_y + reason_h + 2.0)
 	var head_h: float = maxf(_grew(68.0), advice_y + _grew(12.0)) if advice == "" else advice_y + maxf(advice_h, float(TextScale.scaled(ADVICE_FONT_SIZE))) + _grew(14.0)
 	var rows_per_col: int = stats_data.size()
 	## The value box starts past the widest label the face draws, at the largest row font: VALUE_BOX_LEFT scales by 1.25 where the face doubles.
@@ -286,10 +291,12 @@ func _build_ui() -> void:
 	panel.add_child(title)
 
 	var reason_lbl = Label.new()
-	reason_lbl.text = "Stopped: %s" % _reason
+	reason_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	reason_lbl.text = reason_text
 	reason_lbl.position = Vector2(_grew(20.0), reason_y)
 	reason_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	reason_lbl.add_theme_color_override("font_color", LABEL_COLOR)
+	reason_lbl.size = Vector2(panel_w - 2.0 * _grew(20.0), reason_h)
 	panel.add_child(reason_lbl)
 
 	if advice != "":
