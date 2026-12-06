@@ -975,12 +975,30 @@ def authored_texts(repo: Path) -> set:
     return out
 
 
+def _spoken_line(s: str) -> str:
+    """DialoguePrompts.spoken_line: a `Name: '...'` signature line is voiced as its quoted words."""
+    s = s.strip()
+    colon = s.find(": ")
+    if colon <= 0 or colon > 40:
+        return s
+    body = s[colon + 2:].strip()
+    return body[1:-1] if len(body) >= 2 and body[0] == body[-1] and body[0] in "'\"" else s
+
+
+def _shown_forms(s: str) -> set:
+    """Every text a string can reach the voice as: whole, BattleDialogue.show_boss_intro's split on the first colon, and spoken_line."""
+    out = {_panel_text(s), _panel_text(_spoken_line(s))}
+    if ":" in s:
+        out.add(_panel_text(s.split(":", 1)[1]))
+    return out
+
+
 def authored_from(doc) -> set:
     out: set = set()
 
     def walk(o):
         if isinstance(o, str):
-            out.add(_panel_text(o))
+            out.update(_shown_forms(o))
         elif isinstance(o, dict):
             for v in o.values():
                 walk(v)
@@ -992,8 +1010,8 @@ def authored_from(doc) -> set:
 
 
 def unreached_lines(sfx: dict, texts: set) -> list:
-    """hero_line keys whose recorded line no authored text matches: the game finds a clip by its text, so an edit leaves it unplayed."""
-    return sorted(k for k, e in sfx.items() if k.startswith("hero_line_") and isinstance(e, dict) and e.get("line")
+    """hero_line and boss_line keys whose recorded line no authored text matches: the game finds a clip by its text, so an edit leaves it unplayed."""
+    return sorted(k for k, e in sfx.items() if k.startswith(("hero_line_", "boss_line_")) and isinstance(e, dict) and e.get("line")
                   and _panel_text(e["line"]) not in texts)
 
 
@@ -1236,6 +1254,9 @@ def selftest() -> int:
         ("one extra word still accepted", score_heard("I'm aware.", "I'm aware, yes.") >= 0.95),
         ("silence scores 0", score_heard("Yes.", "") == 0.0),
         ("a recording whose line was split is unreached", unreached_lines({"hero_line_a_0001": {"line": "One. Two."}}, {"One.", "Two."}) == ["hero_line_a_0001"]),
+        ("a boss line authored as `Name: text` reaches its recording", unreached_lines({"boss_line_a_00": {"line": "...Another group."}}, authored_from({"d": ["Pyrroth: ...Another group."]})) == []),
+        ("a boss signature line `Name: 'text'` reaches its recording", unreached_lines({"boss_line_a_01": {"line": "Burn."}}, authored_from({"d": ["Pyrroth: 'Burn.'"]})) == []),
+        ("a rewritten boss line is unreached", unreached_lines({"boss_line_a_02": {"line": "Burn."}}, authored_from({"d": ["Pyrroth: Freeze."]})) == ["boss_line_a_02"]),
         ("a doubled space does not unreach a recording", unreached_lines({"hero_line_a_0001": {"line": "One  two."}}, authored_from({"x": ["One two."]})) == []),
         ("a cleared take leaves the listen list", _audit_after_clear()[0]),
         ("a re-recorded take is listed again though its old take was cleared", _audit_after_clear()[1]),
@@ -1309,7 +1330,7 @@ def main() -> int:
         gone = unreached_lines(sfx, authored_texts(repo))
         for k in gone:
             print(f"UNREACHED  {k:44}  no dialogue says: {sfx[k]['line'][:90]}")
-        print(f"{len(gone)} recorded hero line(s) no authored dialogue reaches (the text was edited or split after recording).")
+        print(f"{len(gone)} recorded line(s) no authored dialogue reaches (the text was edited or split after recording).")
         return 0
     if not args.files:
         raise SystemExit("name the dialogue files to read (or pass --audit)")
