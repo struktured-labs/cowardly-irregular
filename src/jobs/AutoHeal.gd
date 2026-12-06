@@ -1054,9 +1054,9 @@ static func _fallen_reviver(party: Array):
 			fallen.append(m)
 	if fallen.size() < 2:
 		return null
+	## Silence survives death and revive; a silenced reviver still goes first, since _unsilence_a_reviver lifts it on the
+	## next round and they needed the item anyway.
 	for m in fallen:
-		if m.has_status("silence"):
-			continue
 		for id in m.get_known_abilities():
 			var ability: Dictionary = JobSystem.get_ability(str(id))
 			if ability.is_empty() or FieldCast.kind(ability) != "revive" or FieldCast.target_mode(ability) == "self":
@@ -1142,9 +1142,9 @@ static func run(party: Array) -> Dictionary:
 
 	## 1. REVIVE the fallen: the cheapest revival spell from the most economic healer, else a revive item. When the
 	## only ones who know a revival spell are down too, one item stands a reviver up and their MP raises the rest.
-	## A reviver kept quiet by silence is cured first: that cure is spent in step 2 anyway, and it saves the items.
-	_unsilence_a_reviver(party, ctx, cured)
+	## A reviver kept quiet by silence is cured first, each round: that cure is spent in step 2 anyway, and it saves items.
 	for _round in range(party.size() + 1):
+		_unsilence_a_reviver(party, ctx, cured)
 		for t in party:
 			if t is Combatant and is_instance_valid(t) and not t.is_alive and t.can_be_revived():
 				var r := _cast_for(party, "revive", t)

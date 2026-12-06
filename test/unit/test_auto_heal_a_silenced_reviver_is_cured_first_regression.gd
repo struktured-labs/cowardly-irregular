@@ -73,3 +73,23 @@ func test_with_nobody_down_only_the_silence_is_cured() -> void:
 	assert_false((p[1] as Combatant).has_status("silence"), str(r["text"]))
 	assert_eq(_count(p, "phoenix_down"), 1)
 	assert_eq((p[1] as Combatant).current_mp, 60)
+
+
+## Silence survives death: a cleric who fell silenced and the fighter beside them. One feather on the cleric, Echo
+## Herbs on the cleric, and the cleric's Raise for the fighter (600g); not a feather each plus the herbs (1100g).
+func test_a_fallen_silenced_cleric_is_stood_up_cured_and_raises_the_rest() -> void:
+	var mage := _pc("Mage", "mage", 50)
+	var cleric := _pc("Cleric", "cleric", 60)
+	cleric.learned_abilities.append("raise")
+	cleric.add_status("silence")
+	var fighter := _pc("Fighter", "fighter", 0)
+	_down(cleric)
+	_down(fighter)
+	mage.inventory["phoenix_down"] = 2
+	mage.inventory["echo_herbs"] = 1
+	var cost := int(JobSystem.get_ability_mp_cost(cleric, "raise"))
+	var r := AutoHeal.run([mage, cleric, fighter])
+	assert_true(cleric.is_alive and fighter.is_alive, str(r["text"]))
+	assert_false(cleric.has_status("silence"), "the cleric's silence is lifted")
+	assert_eq(_count([mage, cleric, fighter], "phoenix_down"), 1, "one feather, for the cleric: " + str(r["text"]))
+	assert_eq(cleric.current_mp, 60 - cost, "the cleric's MP raised the fighter")
