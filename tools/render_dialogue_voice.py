@@ -1025,6 +1025,31 @@ def _speaks_as(recorded: str, shown: str) -> bool:
     return r != "" and (s == r or s.startswith(r + ",") or s.endswith(" " + r))
 
 
+def silent_boss_scene_lines(sfx: dict, scenes: dict) -> dict:
+    """{recorded boss speaker: [(scene, text)]}: cutscene lines a voiced boss speaks that have no recording, so they play as blips."""
+    voiced: dict = {}
+    for key, e in sfx.items():
+        if key.startswith("boss_line_") and isinstance(e, dict) and e.get("line"):
+            voiced.setdefault(str(e.get("speaker", "")), set()).add(_line_key(str(e["line"])))
+    out: dict = {}
+
+    def walk(o, name):
+        if isinstance(o, dict):
+            sp, text = o.get("speaker"), o.get("text")
+            if isinstance(sp, str) and isinstance(text, str) and text.strip().strip("."):
+                who = next((r for r in voiced if _speaks_as(r, sp)), None)
+                if who is not None and _line_key(text) not in voiced[who]:
+                    out.setdefault(who, []).append((name, text))
+            for v in o.values():
+                walk(v, name)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v, name)
+    for name, doc in scenes.items():
+        walk(doc, name)
+    return out
+
+
 def shadowed_lines(sfx: dict) -> list:
     """(key, winner): recordings whose own speaker and line resolve to an EARLIER entry, so SoundManager.voiced_line_clip never plays them."""
     seen: list = []
@@ -1291,6 +1316,8 @@ def selftest() -> int:
         ("a boss line authored as `Name: text` reaches its recording", unreached_lines({"boss_line_a_00": {"line": "...Another group."}}, authored_from({"d": ["Pyrroth: ...Another group."]})) == []),
         ("a boss signature line `Name: 'text'` reaches its recording", unreached_lines({"boss_line_a_01": {"line": "Burn."}}, authored_from({"d": ["Pyrroth: 'Burn.'"]})) == []),
         ("a second take of the same speaker and line is shadowed", shadowed_lines({"a": {"speaker": "Mage", "line": "Go."}, "b": {"speaker": "Mage", "line": " 'Go.' "}}) == [("b", "a")]),
+        ("a voiced boss's unrecorded scene line is silent", silent_boss_scene_lines({"boss_line_w_00": {"speaker": "Warden", "line": "Halt."}}, {"s": {"steps": [{"speaker": "Warden", "text": "Halt."}, {"speaker": "Warden", "text": "Pass."}]}}) == {"Warden": [("s", "Pass.")]}),
+        ("an unvoiced speaker and an ellipsis are not counted", silent_boss_scene_lines({"boss_line_w_00": {"speaker": "Warden", "line": "Halt."}}, {"s": [{"speaker": "Guard", "text": "Pass."}, {"speaker": "Warden", "text": "..."}]}) == {}),
         ("the same line from another speaker is not shadowed", shadowed_lines({"a": {"speaker": "Mage", "line": "Go."}, "b": {"speaker": "Bard", "line": "Go."}}) == []),
         ("a rewritten boss line is unreached", unreached_lines({"boss_line_a_02": {"line": "Burn."}}, authored_from({"d": ["Pyrroth: Freeze."]})) == ["boss_line_a_02"]),
         ("a doubled space does not unreach a recording", unreached_lines({"hero_line_a_0001": {"line": "One  two."}}, authored_from({"x": ["One two."]})) == []),
@@ -1371,6 +1398,11 @@ def main() -> int:
         for k, w in shadowed:
             print(f"SHADOWED   {k:44}  never plays: {w} has the same speaker and line and comes first")
         print(f"{len(shadowed)} recording(s) shadowed by an earlier one.")
+        scenes = {p.stem: json.loads(p.read_text()) for p in sorted((repo / "data" / "cutscenes").glob("*.json"))}
+        silent = silent_boss_scene_lines(sfx, scenes)
+        for who, rows in sorted(silent.items(), key=lambda x: (-len(x[1]), x[0])):
+            print(f"SILENT     {len(rows):4}  {who:32}  e.g. {rows[0][0]}: {rows[0][1][:70]}")
+        print(f"{sum(len(v) for v in silent.values())} cutscene line(s) from {len(silent)} voiced boss(es) with no recording (they play as blips).")
         return 0
     if not args.files:
         raise SystemExit("name the dialogue files to read (or pass --audit)")
