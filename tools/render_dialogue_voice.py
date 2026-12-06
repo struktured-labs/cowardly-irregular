@@ -347,7 +347,11 @@ def _spell_decimal(m: "re.Match") -> str:
 
 
 def spell_numbers(text: str) -> str:
-    """Whole numbers ("47", "11,697"), ordinals ("743rd") and decimals ("0.00014", read digit by digit) spelled out; codes ("22-B", "3x") left as written."""
+    """Whole numbers ("47", "11,697"), ordinals ("743rd") and decimals ("0.00014", read digit by digit) spelled out; codes ("22-B", "3x") left as written.
+
+    "25%" is said "twenty five percent", and a number joined to a word ("3-frame") is said as one; a capital or digit after the hyphen stays a code."""
+    text = re.sub(r"(?<=\d)%", " percent", text)
+    text = re.sub(r"(?<![\w.-])(\d{1,3}(?:,\d{3})+|\d+)-(?=[a-z]{2})", lambda m: int_words(int(m.group(1).replace(",", ""))) + "-", text)
     text = re.sub(r"(?<![\w.-])(\d+)\.(\d+)(?![\w-]|\.\d)", _spell_decimal, text)
     text = re.sub(r"(?<![\w.-])(\d{1,3}(?:,\d{3})+|\d+)(st|nd|rd|th)(?![\w-])", _spell_ordinal, text, flags=re.I)
     return re.sub(r"(?<![\w.-])(\d{1,3}(?:,\d{3})+|\d+)(?![\w-]|\.\d)", lambda m: int_words(int(m.group(1).replace(",", ""))), text)
@@ -1229,6 +1233,9 @@ def selftest() -> int:
         ("a number heard as digits scores as the words it is", score_heard("Forty-seven complaints. Seven flagged red.", "47 complaints. 7 flagged red.") == 1.0),
         ("a numeral written on both sides still matches", score_heard("You called yourself Unit 7.", "You called yourself Unit 7.") == 1.0),
         ("a decimal is no longer left as written", spell_numbers("0.3") == "zero point three"),
+        ("a percent sign is said", spell_numbers("25% and 12.5%") == "twenty five percent and twelve point five percent"),
+        ("a number joined to a word is said", spell_numbers("3-frame, 22-b4, 22-B") == "three-frame, 22-b4, 22-B"),
+        ("a spelled-out take of a figure scores whole", score_heard("Twenty-five percent. Three-frame window.", "25%. 3-frame window.") >= 0.99),
         ("a fused digit or a hyphenated code is left as written", spell_numbers("World1 22-B 13-101 1st-class") == "World1 22-B 13-101 1st-class"),
         ("spelling numbers does not hide a dropped word", score_heard("Forty-seven complaints today.", "47 complaints.") < 0.95),
         ("a digit heard as a word is not a drop", _drops("Since day 1.", "Since day one.") == []),
