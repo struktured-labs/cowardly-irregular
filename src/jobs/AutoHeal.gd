@@ -1268,6 +1268,16 @@ static func run(party: Array) -> Dictionary:
 			why = "Not enough MP to revive %s." % ", ".join(fallen)
 		if hurt0 == 0 and fallen.is_empty() and ailing0 > 0 and _anyone_knows(party, "cleanse"):
 			why = "Not enough MP to cure %s." % _ailing_list(party)
+		## The fallen and the ailing both need help and no one is hurt: MP for the spell known, the other spell named.
+		if hurt0 == 0 and not fallen.is_empty() and ailing0 > 0:
+			var rv := _anyone_knows_a_revive(party)
+			var cl := _anyone_knows(party, "cleanse")
+			if rv and cl:
+				why = "Not enough MP to revive %s or cure %s." % [", ".join(fallen), _ailing_list(party)]
+			elif rv:
+				why = "Not enough MP to revive %s, and nobody knows a cleansing spell to cure %s." % [", ".join(fallen), _ailing_list(party)]
+			elif cl:
+				why = "Not enough MP to cure %s, and nobody knows a revival spell for %s." % [_ailing_list(party), ", ".join(fallen)]
 		if hurt0 == 0 and ailing0 == 0 and not fallen.is_empty() and not _anyone_knows_a_revive(party):
 			why = "Nobody knows a revival spell, and there's nothing in the bag to revive %s." % ", ".join(fallen)
 		if hurt0 == 0 and down0 == 0 and ailing0 > 0 and not _anyone_knows(party, "cleanse"):
