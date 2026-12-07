@@ -1327,6 +1327,17 @@ static func run(party: Array) -> Dictionary:
 	## Only wounds are left and nobody knows a healing spell: that, not MP, is why.
 	if hushed_left.is_empty() and still_hurt > 0 and still_down == 0 and still_ailing == 0 and not _anyone_knows(party, "heal"):
 		stuck = "Nobody knows a healing spell, and no item heals"
+	## Wounds and something else are left, and nobody knows a spell for any of it: name every missing spell.
+	var unknown: Array[String] = []
+	var needs := 0
+	for need in [[still_hurt, "heal", "healing"], [still_down, "revive", "revival"], [still_ailing, "cleanse", "cleansing"]]:
+		if int(need[0]) > 0:
+			needs += 1
+			if not _anyone_knows(party, str(need[1])):
+				unknown.append(str(need[2]))
+	if hushed_left.is_empty() and still_hurt > 0 and needs >= 2 and unknown.size() == needs:
+		var named := unknown[0] if unknown.size() == 1 else "%s or %s" % [", ".join(unknown.slice(0, unknown.size() - 1)), unknown.back()]
+		stuck = "Nobody knows a %s spell, and no item helps" % named
 	if not left.is_empty():
 		text += " %s%s %s." % [stuck, "," if stuck == "Out of MP and items" else ";", ", ".join(left)]
 	var lines: Array[String] = ["Auto-Heal: %d MP spent" % spent]
