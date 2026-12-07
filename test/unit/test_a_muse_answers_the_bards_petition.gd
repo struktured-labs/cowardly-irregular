@@ -109,3 +109,24 @@ func test_every_muse_says_which_side_it_touches() -> void:
 	assert_gt(all.size(), 0, "floor: the roster loaded")
 	for id in all:
 		assert_true(str(all[id].get("target", "")) in ["party", "enemies"], "%s names party or enemies" % id)
+
+
+## Riff is physical, not a song: a petition is only heard if its ability type reaches _muse_answer (cowir-story 31246).
+func test_every_petition_takes_a_path_that_asks_the_muse() -> void:
+	var src := FileAccess.get_file_as_string("res://src/battle/BattleManager.gd")
+	var start := src.find("func _execute_ability_resolve(")
+	assert_gt(start, -1, "floor: the resolver exists")
+	var body := src.substr(start, src.find("\nfunc ", start + 10) - start)
+	var heard := {}
+	for arm in ["\"physical\":", "\"support\", \"song\", \"status\":"]:
+		var at := body.find(arm)
+		var next_arm := body.find("\n\t\t\"", at + arm.length())
+		if at > -1 and body.substr(at, next_arm - at).contains("_muse_answer("):
+			for t in arm.replace(":", "").replace("\"", "").split(", "):
+				heard[t] = true
+	assert_true(heard.has("song"), "CONTROL: the song arm asks the Muse")
+	var all := MuseSystem.roster()
+	for id in all:
+		for song in all[id].get("petitions", []):
+			var type := str(JobSystem.get_ability(str(song)).get("type", ""))
+			assert_true(heard.has(type), "%s's petition %s is type %s, which asks the Muse" % [id, song, type])

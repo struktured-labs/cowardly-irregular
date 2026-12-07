@@ -6799,6 +6799,7 @@ func _execute_ability_resolve(caster: Combatant, ability_id: String, ability, ab
 	match ability_type:
 		"physical":
 			_execute_physical_ability(caster, ability, retargeted)
+			_muse_answer(caster, ability)
 			# mug ("attack and steal in one action") authors success_rate + a
 			# steals flag, but the physical path never stole — the steal half was
 			# dead. Wire it here (same contained pattern as smoke_bomb's escape):

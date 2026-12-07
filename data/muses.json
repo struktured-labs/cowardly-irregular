@@ -10,7 +10,7 @@
 			"duration": 2,
 			"answer_chance": 0.25,
 			"instrument": "celesta",
-			"line": "A music box hums somewhere. Everyone feels like a second helping. (placeholder; cowir-story owns the line)"
+			"line": "Dolce yawns. Everyone feels oddly well-fed."
 		},
 		"brava": {
 			"name": "Brava",
@@ -21,7 +21,7 @@
 			"duration": 2,
 			"answer_chance": 0.25,
 			"instrument": "brass",
-			"line": ""
+			"line": "Brava insists on an entrance. Everyone gets one."
 		},
 		"glissy": {
 			"name": "Glissy",
