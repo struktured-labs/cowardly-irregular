@@ -38,6 +38,7 @@ import json
 import struct
 import subprocess
 import sys
+from collections import namedtuple
 from datetime import datetime
 from pathlib import Path
 
@@ -182,6 +183,22 @@ def is_tracked(p: Path) -> bool:
     return p in _TRACKED
 
 
+
+def local_time(p: Path, tracked: bool) -> datetime:
+    """When OUR copy last changed. A tracked master is dated by its last commit:
+    a checkout stamps every file with the checkout time, so by mtime a fresh
+    worktree reads every stale master as "ours newer" (a false clean, 2026-12-07).
+    Falls back to mtime for scratch copies, or if git cannot date the file."""
+    if tracked:
+        r = subprocess.run(["git", "-C", str(p.parent), "log", "-1", "--format=%ct",
+                            "--", p.name], capture_output=True, text=True, timeout=60)
+        if r.returncode == 0 and r.stdout.strip().isdigit():
+            return datetime.fromtimestamp(int(r.stdout.strip()))
+    return datetime.fromtimestamp(p.stat().st_mtime)
+
+
+superseded_row = namedtuple("superseded_row", "name path rel usize udt lsize ldt rpath tracked")
+
 def aseprite_header(p: Path) -> str:
     """frames/canvas, so a report says what actually differs rather than
     just that the bytes do. Bad magic is reported, never silently skipped."""
@@ -222,6 +239,43 @@ def self_check() -> int:
     solo = index_by_basename([row("a/z.aseprite", "CCC")])
     if list(solo) != ["z.aseprite"]:
         print(f"FAIL a non-colliding file must pass through: {list(solo)}")
+        ok = False
+
+    # A TRACKED master is dated by its last commit, not its mtime. A checkout
+    # stamps every file with the checkout time, so by mtime a fresh worktree
+    # read all four April job masters as "ours newer" against the artist's
+    # 11-23..12-03 files: a false clean (found 2026-12-07). Built in a scratch
+    # repo with a 2020 commit date and a fresh mtime, so the two must disagree.
+    import os, tempfile
+    scratch = Path(__file__).resolve().parent.parent / "tmp"
+    scratch.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=scratch) as td:
+        repo = Path(td)
+        env = dict(os.environ, GIT_AUTHOR_DATE="2020-01-02T03:04:05Z",
+                   GIT_COMMITTER_DATE="2020-01-02T03:04:05Z",
+                   GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
+                   GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+        f = repo / "m.aseprite"
+        f.write_bytes(b"x")
+        for cmd in (["init", "-q"], ["add", "m.aseprite"], ["commit", "-q", "-m", "m"]):
+            subprocess.run(["git", "-C", str(repo), *cmd], env=env, check=True,
+                           capture_output=True)
+        got = local_time(f, tracked=True)
+        if got.year != 2020:
+            print(f"FAIL a tracked master must be dated by its commit (2020), got {got:%Y-%m-%d}")
+            ok = False
+        # Control: an untracked copy has no commit, so it keeps its mtime (today).
+        if local_time(f, tracked=False).year == 2020:
+            print("FAIL an untracked copy must keep its mtime")
+            ok = False
+
+    # --pull reads the remote path from a SUPERSEDED row. It used row[-1], which
+    # is the tracked flag, so it asked rclone for "gdrive: cowir/True".
+    r = superseded_row("x.aseprite", Path("/a/x.aseprite"), Path("x.aseprite"),
+                       1, datetime(2026, 1, 1), 1, datetime(2025, 1, 1),
+                       "JOB/x.aseprite", True)
+    if r.rpath != "JOB/x.aseprite":
+        print(f"FAIL --pull must read the remote path, got {r.rpath!r}")
         ok = False
 
     print("self-check PASSED" if ok else "self-check FAILED")
@@ -283,11 +337,11 @@ def main() -> int:
                 continue
         elif any(p.stat().st_size == usize for p in candidates):
             continue
-        p = max(candidates, key=lambda x: x.stat().st_mtime)
-        ldt = datetime.fromtimestamp(p.stat().st_mtime)
+        p = max(candidates, key=lambda x: local_time(x, bool(tracked)))
+        ldt = local_time(p, bool(tracked))
         rel = p.relative_to(GAME if GAME in p.parents else SPRITES)
-        row = (name, p, rel, usize, udt, p.stat().st_size, ldt, rpath,
-               bool(tracked))
+        row = superseded_row(name, p, rel, usize, udt, p.stat().st_size, ldt,
+                             rpath, bool(tracked))
         (newer if udt > ldt else diverged).append(row)
 
     if absent:
@@ -313,7 +367,7 @@ def main() -> int:
         dest = Path(args.pull)
         dest.mkdir(parents=True, exist_ok=True)
         for row in newer:
-            rpath = row[-1]
+            rpath = row.rpath
             subprocess.run(["rclone", "copy", f"{DRIVE}/{rpath}", str(dest)],
                            timeout=300)
         for name, udt, rpath in absent:
