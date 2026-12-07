@@ -42,6 +42,8 @@ signal healing_done(target: Combatant, amount: int)
 signal mp_restored(target: Combatant, amount: int)
 signal ap_granted(target: Combatant, amount: int)
 signal battle_log_message(message: String)
+## A Muse cameo (#502, MusicMechanics): BattleScene shows a small popup. muse has id, name, creature, instrument, effect, line.
+signal music_cameo(muse: Dictionary)
 signal monster_summoned(monster_type: String, summoner: Combatant)
 ## Tick 409: meta_autobattle_editor_requested fires when the
 ## Scriptweaver create_autobattle_script ability lands. BattleScene
@@ -605,6 +607,7 @@ func start_battle(players: Array[Combatant], enemies: Array[Combatant]) -> void:
 	_release_llm_asks(false)
 	current_state = BattleState.STARTING
 	current_round = 0
+	MusicMechanics.begin_battle()  # #502: forget the last fight's mood and cameo
 	autogrind_retreat = false
 	_retreat_escape_round = -1
 	## A carried-over minimum would read the previous battle's progress as this one's.
@@ -1811,6 +1814,7 @@ func _start_new_round() -> void:
 	# Calculate selection order (players first, then enemies, sorted by speed)
 	_calculate_selection_order()
 
+	_music_mechanics_round_start()  # #502: latch this round's music mood, maybe a Muse cameo
 	round_started.emit(current_round)
 	_start_selection_phase()
 
@@ -3290,7 +3294,7 @@ func _make_ai_decision(combatant: Combatant, alive_allies: Array, alive_enemies:
 
 	# Determine AI archetype from stats and abilities
 	var archetype = _get_ai_archetype(combatant, available_abilities)
-	return _execute_archetype_ai(combatant, archetype, available_abilities, alive_allies, alive_enemies)
+	return _apply_music_aggro(combatant, _execute_archetype_ai(combatant, archetype, available_abilities, alive_allies, alive_enemies), alive_enemies, quiet)
 
 
 ## The stat each self-buff effect raises, as `_execute_support_ability` applies it.
@@ -6407,7 +6411,7 @@ func _roll_attack_strike(attacker: Combatant, actual_target: Combatant, scale: f
 	if attacker.has_status("fear"):
 		base_damage = int(base_damage * 0.5)
 	var vrange = volatility.get_variance_range(attacker) if volatility else Vector2(0.85, 1.15)
-	var variance = randf_range(vrange.x, vrange.y)
+	var variance = MusicMechanics.skewed_roll(vrange.x, vrange.y, randf(), is_autobattle_enabled)  # #502 music damage skew; uniform when neutral
 	var damage = int(base_damage * variance * scale)
 
 	# Critical hit calculation (physical attacks can crit)
@@ -6957,7 +6961,7 @@ func _execute_physical_ability(caster: Combatant, ability: Dictionary, targets: 
 				_c3_clutch_crit = true
 
 		var phys_vrange = volatility.get_variance_range(caster) if volatility else Vector2(0.9, 1.1)
-		damage = int(damage * randf_range(phys_vrange.x, phys_vrange.y))
+		damage = int(damage * MusicMechanics.skewed_roll(phys_vrange.x, phys_vrange.y, randf(), is_autobattle_enabled))  # #502 music damage skew
 		damage = _apply_market_sense(caster, damage)
 		damage = _apply_lens_execute_bonus(caster, target, damage)
 
@@ -7703,7 +7707,103 @@ func _calculate_crit_chance(attacker: Combatant) -> float:
 				crit_buff += (float(b.get("modifier", 1.0)) - 1.0)
 
 	# Cap at 50% crit chance
-	return min(base_crit + speed_bonus + passive_bonus + equip_bonus + crit_buff, DamageRules.crit_cap())
+	## #502: the battle music's mood shifts everyone's crit chance (negative on mellow tracks), floored at 0.
+	var music_shift: float = MusicMechanics.crit_shift(is_autobattle_enabled)
+	return maxf(0.0, min(base_crit + speed_bonus + passive_bonus + equip_bonus + crit_buff + music_shift, DamageRules.crit_cap()))
+
+
+# ---- #502 music-driven mechanics (numbers in data/music_mechanics.json, rules in MusicMechanics.gd) ----
+
+## Lean an enemy's own AI pick by the battle music: intense turns a Default/support turn into an attack,
+## mellow turns a plain attack into a Default. Never invents abilities; a non-enemy is left alone.
+func _apply_music_aggro(combatant: Combatant, action: Dictionary, alive_enemies: Array, quiet: bool = false) -> Dictionary:
+	if action.is_empty() or combatant == null or not (combatant in enemy_party):
+		return action
+	var kind: String = ""
+	if str(action.get("type", "")) == "ability":
+		kind = str(JobSystem.get_ability(str(action.get("ability_id", ""))).get("type", ""))
+	var is_boss: bool = bool(combatant.get_meta("is_boss", false))
+	var lean: String = MusicMechanics.aggro_lean(str(action.get("type", "")), kind, is_boss, randf(), is_autobattle_enabled)
+	if lean == "attack":
+		var foes: Array = alive_enemies.filter(func(e): return e != null and is_instance_valid(e) and e.is_alive)
+		if foes.is_empty():
+			return action
+		if not quiet:
+			battle_log_message.emit("[color=#ff9a6b]The music riles %s up: it attacks![/color]" % combatant.combatant_name)
+		return _lock_action_to_taunter(combatant, {"type": "attack", "combatant": combatant, "target": _choose_target(combatant, foes, {}), "speed": _compute_action_speed(combatant, "attack"), "music_lean": "attack"}, foes)
+	if lean == "defer":
+		if not quiet:
+			battle_log_message.emit("[color=#8fc7ff]The music calms %s: it holds back.[/color]" % combatant.combatant_name)
+		return {"type": "defer", "combatant": combatant, "speed": _compute_action_speed(combatant, "defer"), "music_lean": "defer"}
+	return action
+
+
+func _party_has_bard() -> bool:
+	for m in player_party:
+		if m != null and is_instance_valid(m) and m.is_alive and m.has_method("job_id_key") and str(m.job_id_key()) == "bard":
+			return true
+	return false
+
+
+## Round start: latch the audible track's mood (logged when it changes), then roll a Muse cameo.
+func _music_mechanics_round_start() -> void:
+	if not MusicMechanics.is_enabled(is_autobattle_enabled):
+		return
+	if MusicMechanics.latch_round():
+		var i: float = MusicMechanics.intensity(is_autobattle_enabled)
+		var crit_pts: int = int(round(MusicMechanics.crit_shift(is_autobattle_enabled) * 100.0))
+		var what: String = "foes press the attack" if i > 0.0 else ("foes hang back" if i < 0.0 else "no sway")
+		battle_log_message.emit("[color=#d7b8ff]Music: %s (%s) - %s, crit %+d%%.[/color]" % [MusicMechanics.mood_label(i), MusicMechanics.latched_instrument(), what, crit_pts])
+		print("[MUSIC-MECH] round %d mood stem=%s intensity=%.2f instrument=%s crit_shift=%.3f" % [current_round, MusicMechanics.latched_stem(), i, MusicMechanics.latched_instrument(), MusicMechanics.crit_shift(is_autobattle_enabled)])
+	var muse: Dictionary = MusicMechanics.roll_cameo(current_round, _party_has_bard(), randf(), is_autobattle_enabled)
+	if not muse.is_empty():
+		apply_music_cameo(muse)
+
+
+## Apply a Muse cameo's effect (always helps the party) and announce it. Public so tests and debug can fire one.
+func apply_music_cameo(muse: Dictionary) -> void:
+	var turns: int = int(MusicMechanics.balance("cameo_status_turns", 2))
+	var buff_mod: float = float(MusicMechanics.balance("cameo_buff_modifier", 1.15))
+	var debuff_mod: float = float(MusicMechanics.balance("cameo_debuff_modifier", 0.85))
+	var heal_pct: float = float(MusicMechanics.balance("cameo_heal_pct", 0.10))
+	var party: Array = player_party.filter(func(c): return c != null and is_instance_valid(c) and c.is_alive)
+	var foes: Array = enemy_party.filter(func(c): return c != null and is_instance_valid(c) and c.is_alive)
+	battle_log_message.emit("[color=#ffd76b]Cameo! %s the %s plays the %s.[/color]" % [str(muse.get("name", "?")), str(muse.get("creature", "musician")), str(muse.get("instrument", "music"))])
+	var line: String = str(muse.get("line", ""))
+	if line != "":
+		battle_log_message.emit("[color=#ffd76b]%s[/color]" % line.replace("[PLACEHOLDER] ", ""))
+	var effect: String = str(muse.get("effect", ""))
+	match effect:
+		"heal_party":
+			for c in party:
+				var healed: int = c.heal(maxi(1, int(c.max_hp * heal_pct)))
+				healing_done.emit(c, healed)
+		"party_regen":
+			for c in party:
+				c.add_status("regen", turns + 1)
+		"party_attack_up":
+			for c in party:
+				c.add_buff("muse_cameo_attack", "attack", buff_mod, turns)
+		"party_magic_up":
+			for c in party:
+				c.add_buff("muse_cameo_magic", "magic", buff_mod, turns)
+		"enemy_speed_down":
+			for c in foes:
+				c.add_debuff("muse_cameo_slow", "speed", debuff_mod, turns)
+		"enemy_defense_down":
+			for c in foes:
+				c.add_debuff("muse_cameo_guard", "defense", debuff_mod, turns)
+		"enemy_blind", "enemy_silence":
+			if not foes.is_empty():
+				var t: Combatant = foes[randi() % foes.size()]
+				if bool(t.get_meta("is_boss", false)):
+					t.add_debuff("muse_cameo_guard", "defense", debuff_mod, turns)  # bosses shrug statuses; soften their guard instead
+				else:
+					t.add_status(effect.trim_prefix("enemy_"), turns)
+		_:
+			push_warning("[MUSIC-MECH] unknown cameo effect '%s'" % effect)
+	print("[MUSIC-MECH] cameo muse=%s instrument=%s effect=%s round=%d" % [str(muse.get("id", "")), str(muse.get("instrument", "")), effect, current_round])
+	music_cameo.emit(muse)
 
 
 ## Tick 457: walk the attacker's three equipment slots, look up
