@@ -1081,6 +1081,17 @@ def near_name_speakers(sfx: dict, scenes: dict, cutoff: float = 0.9) -> dict:
     return out
 
 
+def below_bar_lines(sfx: dict, bar: float = 0.95) -> list:
+    """[(key, score)] for recorded lines whose stored transcript scores under the bar and nobody has cleared: a repeat or a restart swaps no word, so --audit's look-alike list never shows them."""
+    out = []
+    for key, e in sfx.items():
+        if isinstance(e, dict) and e.get("line") and e.get("whisper_heard") and not heard_ok(e):
+            sc = score_heard(str(e.get("spoken") or e["line"]), str(e["whisper_heard"]))
+            if sc < bar:
+                out.append((key, sc))
+    return sorted(out, key=lambda x: (x[1], x[0]))
+
+
 def shadowed_lines(sfx: dict) -> list:
     """(key, winner): recordings whose own speaker and line resolve to an EARLIER entry, so SoundManager.voiced_line_clip never plays them."""
     seen: list = []
@@ -1349,6 +1360,8 @@ def selftest() -> int:
         ("a second take of the same speaker and line is shadowed", shadowed_lines({"a": {"speaker": "Mage", "line": "Go."}, "b": {"speaker": "Mage", "line": " 'Go.' "}}) == [("b", "a")]),
         ("a voiced boss's unrecorded scene line is silent", silent_boss_scene_lines({"boss_line_w_00": {"speaker": "Warden", "line": "Halt."}}, {"s": {"steps": [{"speaker": "Warden", "text": "Halt."}, {"speaker": "Warden", "text": "Pass."}]}}) == {"Warden": [("s", "Pass.")]}),
         ("an unvoiced speaker and an ellipsis are not counted", silent_boss_scene_lines({"boss_line_w_00": {"speaker": "Warden", "line": "Halt."}}, {"s": [{"speaker": "Guard", "text": "Pass."}, {"speaker": "Warden", "text": "..."}]}) == {}),
+        ("a take that repeats its line is below the bar", below_bar_lines({"a": {"line": "That happens.", "whisper_heard": "That happens. That happens."}, "b": {"line": "Go.", "whisper_heard": "Go."}}) == [("a", score_heard("That happens.", "That happens. That happens."))]),
+        ("a cleared take is not listed again", below_bar_lines({"a": {"line": "That happens.", "whisper_heard": "That happens. That happens.", "source_sha": "ab12", "listened_ok": "ab12"}}) == []),
         ("a long take with one misheard name still passes", score_heard('I built everything. Every world, every system, every npc with their small lives and their small purposes. I built the goblin with two behaviors. I built the Warden who waited three hundred years. I built Mordaine, who ran the numbers, who believed in the numbers, who dissolved when the numbers ran out.', 'I built everything. Every world, every system, every npc with their small lives and their small purposes. I built the goblin with two behaviors. I built the Warden who waited three hundred years. I built Mordane, who ran the numbers, who believed in the numbers, who dissolved when the numbers ran out.') >= 0.95),
         ("a dropped article is a near name", near_name_speakers({"boss_line_t_00": {"speaker": "Tempo of the Rush Hour", "line": "Go."}}, {"s": [{"speaker": "Tempo of Rush Hour", "text": "Hurry."}, {"speaker": "Tempo of Rush Hour", "text": "Now."}]}) == {"Tempo of Rush Hour": ("Tempo of the Rush Hour", 2)}),
         ("a short name missing its article is a near name", near_name_speakers({"boss_line_w_00": {"speaker": "The Warden", "line": "Go."}}, {"s": [{"speaker": "Warden", "text": "Halt."}]}) == {"Warden": ("The Warden", 1)}),
@@ -1425,6 +1438,10 @@ def main() -> int:
             by = Counter(r["status"] for r in rows if not r["homophones_only"] and not r["cleared"])
             print(f"of the {listen} to listen to, against {args.audit_base}: {by['shipped']} shipped (this take is there), "
                   f"{by['replaced']} replaced (another take is there), {by['new']} new (not there).")
+        under = below_bar_lines(sfx)
+        for k, sc in under:
+            print(f"BELOW BAR  {k:44}  {sc:.2f}  {sfx[k].get('spoken') or sfx[k]['line']!r:.60}  | heard: {sfx[k]['whisper_heard'][:60]}")
+        print(f"{len(under)} recorded line(s) whose transcript scores under 0.95 (a repeat or restart swaps no word; listen, then --cleared KEY).")
         gone = unreached_lines(sfx, authored_texts(repo))
         for k in gone:
             print(f"UNREACHED  {k:44}  no dialogue says: {sfx[k]['line'][:90]}")
