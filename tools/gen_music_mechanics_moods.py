@@ -2,14 +2,15 @@
 """Derive the per-track battle mood table for music-driven mechanics (#502).
 
 Reads data/music_manifest.json (each track's Suno prompt/style/title) and writes the
-"tracks" section of data/music_mechanics.json, keyed by the audio FILE STEM because
+"moods" section of assets/audio/battle_moods.json, keyed by the audio FILE STEM because
 SoundManager.playing_track_stem() is what the game can see actually playing.
 
 - intensity: -1.0 (mellow) .. +1.0 (intense), from mood keywords in prompt/style/title.
 - instrument: the most-mentioned lead instrument family (drives which Muse cameos).
 
 Rows with "manual": true are kept as-is, so hand tuning survives a re-run.
-The "balance" and "muses" sections are never touched by this tool.
+Balance numbers and muses live in data/music_mechanics.json and are never touched by this tool.
+The table lives outside data/ on purpose: data/*.json is the bed-consumer corpus, and a mood row is not a consumer.
 
 Usage: python3 tools/gen_music_mechanics_moods.py [--check]
 """
@@ -20,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "data" / "music_manifest.json"
-TABLE = ROOT / "data" / "music_mechanics.json"
+TABLE = ROOT / "assets" / "audio" / "battle_moods.json"
 
 INTENSE = ["intense", "urgent", "driving", "aggressive", "frantic", "heavy", "metal", "rock",
            "pounding", "fierce", "menacing", "epic", "energetic", "chaotic", "furious", "relentless",
@@ -70,7 +71,7 @@ def is_battle_track(track_id: str) -> bool:
 
 
 def build(manifest: dict, table: dict) -> dict:
-    old = table.get("tracks", {})
+    old = table.get("moods", {})
     out = {}
     for track_id, entry in sorted(manifest.get("tracks", {}).items()):
         if not isinstance(entry, dict) or not is_battle_track(track_id) or entry.get("stinger"):
@@ -84,7 +85,7 @@ def build(manifest: dict, table: dict) -> dict:
         row = classify(entry)
         row["id"] = track_id
         out[stem] = row
-    table["tracks"] = out
+    table["moods"] = out
     return table
 
 
@@ -95,11 +96,11 @@ def main() -> int:
     text = json.dumps(new, indent="\t", ensure_ascii=False) + "\n"
     if "--check" in sys.argv:
         if text != TABLE.read_text():
-            print("data/music_mechanics.json tracks are stale; run tools/gen_music_mechanics_moods.py")
+            print("assets/audio/battle_moods.json is stale; run tools/gen_music_mechanics_moods.py")
             return 1
         return 0
     TABLE.write_text(text)
-    print("wrote %d battle tracks" % len(new["tracks"]))
+    print("wrote %d battle tracks" % len(new["moods"]))
     return 0
 
 

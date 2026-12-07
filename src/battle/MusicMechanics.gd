@@ -34,8 +34,11 @@ extends RefCounted
 ## Debug: env COWIR_FORCE_CAMEO=1 makes a cameo fire on the first eligible round.
 
 const TABLE_PATH := "res://data/music_mechanics.json"
+## Per-stem moods, outside data/ so a mood row never reads as a bed consumer (test_every_authored_bed_has_a_consumer).
+const MOODS_PATH := "res://assets/audio/battle_moods.json"
 
 static var _table: Dictionary = {}
+static var _moods: Dictionary = {}
 ## Test/debug: when set, used instead of the audible stem.
 static var forced_stem: String = ""
 ## -1 follow table/env, 0 force off, 1 force on.
@@ -53,6 +56,16 @@ static func table() -> Dictionary:
 		var parsed: Variant = JSON.parse_string(text) if text != "" else null
 		_table = parsed if parsed is Dictionary else {"enabled": false}
 	return _table
+
+
+## stem -> {intensity, instrument, ...}. Mutable so tests can add rows.
+static func moods() -> Dictionary:
+	if _moods.is_empty():
+		var text := FileAccess.get_file_as_string(MOODS_PATH)
+		var parsed: Variant = JSON.parse_string(text) if text != "" else null
+		var rows: Variant = (parsed as Dictionary).get("moods", {}) if parsed is Dictionary else {}
+		_moods = rows if rows is Dictionary else {}
+	return _moods
 
 
 static func balance(key: String, fallback: Variant) -> Variant:
@@ -101,7 +114,7 @@ static func audible_stem() -> String:
 
 ## {intensity, instrument, id} for a stem, or {} when the stem is not a mood-bearing battle track.
 static func mood_for_stem(stem: String) -> Dictionary:
-	var row: Variant = (table().get("tracks", {}) as Dictionary).get(stem, null)
+	var row: Variant = moods().get(stem, null)
 	return (row as Dictionary) if row is Dictionary else {}
 
 
@@ -221,6 +234,7 @@ static func roll_cameo(round_num: int, has_bard: bool, roll: float, autobattle: 
 ## Test helper: drop the cached table and all state.
 static func reset_for_tests() -> void:
 	_table = {}
+	_moods = {}
 	forced_stem = ""
 	enabled_override = -1
 	force_cameo_override = -1

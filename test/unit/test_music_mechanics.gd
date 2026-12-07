@@ -17,7 +17,7 @@ func before_each() -> void:
 	MusicMechanics.reset_for_tests()
 	MusicMechanics.enabled_override = 1
 	MusicMechanics.force_cameo_override = 0
-	var tracks: Dictionary = MusicMechanics.table()["tracks"]
+	var tracks: Dictionary = MusicMechanics.moods()
 	tracks[INTENSE] = {"intensity": 1.0, "instrument": "brass"}
 	tracks[MELLOW] = {"intensity": -1.0, "instrument": "bells"}
 	tracks[NEUTRAL] = {"intensity": 0.05, "instrument": "strings"}
@@ -49,7 +49,7 @@ func _body(who: String, hp: int = 500) -> Combatant:
 
 func test_every_battle_track_in_the_manifest_has_a_mood_row() -> void:
 	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST))["tracks"]
-	var rows: Dictionary = MusicMechanics.table()["tracks"]
+	var rows: Dictionary = MusicMechanics.moods()
 	var missing: Array = []
 	for id in manifest:
 		var e: Dictionary = manifest[id]
@@ -62,8 +62,8 @@ func test_every_battle_track_in_the_manifest_has_a_mood_row() -> void:
 
 
 func test_every_row_is_in_range_and_every_instrument_has_a_muse() -> void:
-	for stem in MusicMechanics.table()["tracks"]:
-		var row: Dictionary = MusicMechanics.table()["tracks"][stem]
+	for stem in MusicMechanics.moods():
+		var row: Dictionary = MusicMechanics.moods()[stem]
 		assert_between(float(row["intensity"]), -1.0, 1.0, stem)
 		assert_false(MusicMechanics.muse_for_instrument(str(row["instrument"])).is_empty(), "%s's %s has a muse" % [stem, row["instrument"]])
 
@@ -71,11 +71,11 @@ func test_every_row_is_in_range_and_every_instrument_has_a_muse() -> void:
 func test_very_few_battle_tracks_are_mellow() -> void:
 	var mellow := 0
 	var total := 0
-	for stem in MusicMechanics.table()["tracks"]:
+	for stem in MusicMechanics.moods():
 		if str(stem).begins_with("__test"):
 			continue
 		total += 1
-		if float(MusicMechanics.table()["tracks"][stem]["intensity"]) < 0.0:
+		if float(MusicMechanics.moods()[stem]["intensity"]) < 0.0:
 			mellow += 1
 	assert_lt(float(mellow) / float(total), 0.2, "Carmelo: very few battle songs should be passive")
 
