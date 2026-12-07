@@ -1,0 +1,111 @@
+extends GutTest
+
+## Muses v1 slice (DRAFT, issue #502): Dolce may answer a player Bard's Lullaby with Regen on the party, only while MuseSystem.enabled is on.
+
+const BattleStateGuard := preload("res://test/unit/helpers/battle_state.gd")
+const MUSE_SRC := "res://src/battle/MuseSystem.gd"
+
+var _guard
+var _answers: Array = []
+
+
+func _unit(n: String, job_id: String) -> Combatant:
+	var c := Combatant.new()
+	c.initialize({"name": n, "max_hp": 500, "max_mp": 200, "attack": 20, "defense": 20, "magic": 20, "magic_defense": 20, "speed": 10})
+	c.job = {"id": job_id}
+	add_child_autofree(c)
+	return c
+
+
+func before_each() -> void:
+	AutobattleSystem._test_disable_persistence = true
+	_guard = BattleStateGuard.new()
+	_guard.snapshot()
+	_answers = []
+	MuseSystem.enabled = false
+	MuseSystem.forced_roll = -1.0
+	BattleManager.muse_answered.connect(_on_answer)
+
+
+func after_each() -> void:
+	if BattleManager.muse_answered.is_connected(_on_answer):
+		BattleManager.muse_answered.disconnect(_on_answer)
+	MuseSystem.enabled = false
+	MuseSystem.forced_roll = -1.0
+	_guard.restore()
+
+
+func _on_answer(muse_id: String, targets: Array) -> void:
+	_answers.append([muse_id, targets.size()])
+
+
+## A bard (or a fighter in the bard's place) sings Lullaby at a slime while a cleric stands beside them.
+func _sing(singer_job: String) -> Array:
+	var singer := _unit("Singer", singer_job)
+	var ally := _unit("Ally", "cleric")
+	var slime := _unit("Slime", "")
+	BattleManager.player_party.assign([singer, ally] as Array[Combatant])
+	BattleManager.enemy_party.assign([slime] as Array[Combatant])
+	BattleManager.turbo_mode = true
+	var lullaby: Dictionary = JobSystem.get_ability("lullaby")
+	await BattleManager._execute_ability_resolve(singer, "lullaby", lullaby, "song", [slime])
+	return [singer, ally, slime]
+
+
+func test_the_feature_ships_switched_off() -> void:
+	var src := FileAccess.get_file_as_string(MUSE_SRC)
+	assert_true(src.contains("static var enabled: bool = false"), "MuseSystem.enabled defaults to false in source")
+	MuseSystem.forced_roll = 0.0
+	var field: Array = await _sing("bard")
+	assert_false(field[0].has_status("regen"), "OFF: a sure roll still brings no Muse")
+	assert_eq(_answers.size(), 0, "OFF: nothing answered")
+
+
+func test_dolce_answers_a_bards_lullaby_with_regen_on_the_party() -> void:
+	MuseSystem.enabled = true
+	MuseSystem.forced_roll = 0.0
+	var field: Array = await _sing("bard")
+	assert_true(field[0].has_status("regen"), "the Bard is in Dolce's regen")
+	assert_true(field[1].has_status("regen"), "so is the rest of the party")
+	assert_false(field[2].has_status("regen"), "the enemy is not")
+	assert_eq(_answers, [["dolce", 2]], "Dolce answered once, for both party members")
+
+
+func test_only_a_bard_has_pull() -> void:
+	MuseSystem.enabled = true
+	MuseSystem.forced_roll = 0.0
+	var field: Array = await _sing("fighter")
+	assert_false(field[1].has_status("regen"), "a non-Bard singing Lullaby gets no Muse")
+	assert_eq(_answers.size(), 0, "nothing answered")
+
+
+func test_a_missed_roll_is_no_answer() -> void:
+	MuseSystem.enabled = true
+	var chance := float(MuseSystem.roster()["dolce"]["answer_chance"])
+	assert_between(chance, 0.0, 1.0, "Dolce's chance is a probability")
+	MuseSystem.forced_roll = chance
+	var field: Array = await _sing("bard")
+	assert_false(field[1].has_status("regen"), "a roll at the chance misses")
+	assert_eq(_answers.size(), 0, "nothing answered")
+
+
+func test_every_muse_names_a_status_the_game_already_applies() -> void:
+	var known := ["regen", "attack_up", "blind", "defense_down", "sleep"]
+	var all := MuseSystem.roster()
+	assert_gt(all.size(), 0, "floor: the roster loaded")
+	var live := 0
+	for id in all:
+		var m: Dictionary = all[id]
+		assert_true(str(m.get("status", "")) in known, "%s's status %s is one the game already has" % [id, m.get("status")])
+		for song in m.get("petitions", []):
+			assert_false(JobSystem.get_ability(str(song)).is_empty(), "%s petitions a real ability: %s" % [id, song])
+		if bool(m.get("live", false)):
+			live += 1
+	assert_eq(live, 1, "v1 has exactly one live Muse")
+
+
+func test_every_muse_says_which_side_it_touches() -> void:
+	var all := MuseSystem.roster()
+	assert_gt(all.size(), 0, "floor: the roster loaded")
+	for id in all:
+		assert_true(str(all[id].get("target", "")) in ["party", "enemies"], "%s names party or enemies" % id)
