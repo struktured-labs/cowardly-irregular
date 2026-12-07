@@ -5,6 +5,10 @@ extends RefCounted
 ## sprite: the overlay sits above the struck figure, the artist's frames stay exactly as authored.
 ## Every node frees itself by AttackFxProfiles.overlay_seconds(profile) (+ a frame of slack).
 
+## The shapes are authored at the weapon spark's scale; the battle draws 256 px figures, so the class mark is
+## drawn this much bigger to read as the hit's headline rather than a detail of it (measured on the render).
+const BASE_SCALE := 1.6
+
 
 ## `dir` = the way the target is knocked (-1 left, +1 right). `w` = the hit's weight (0-1).
 ## `reduced` = Reduce Flashes (smaller, dimmer, no core flare). `brief` = the MINIMAL tier's short read.
@@ -26,7 +30,7 @@ static func play(host: Node, profile: Dictionary, at: Vector2, dir: float, w: fl
 	var alpha: float = 0.7 if reduced else 1.0
 	c.a = alpha
 	a.a = alpha
-	var k: float = float(profile.get("size", 1.0)) * (1.0 + 0.35 * w) * (0.75 if reduced else 1.0)
+	var k: float = BASE_SCALE * float(profile.get("size", 1.0)) * (1.0 + 0.35 * w) * (0.75 if reduced else 1.0)
 	var life: float = float(profile.get("life", 0.2)) * (0.7 if brief else 1.0)
 	var freeze: float = 0.0 if brief else float(profile.get("freeze", 0.0))
 	var strokes: int = 1 if brief else maxi(1, int(profile.get("strokes", 1)))

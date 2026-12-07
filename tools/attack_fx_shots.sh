@@ -16,20 +16,23 @@ if command -v bwrap >/dev/null && bwrap --dev-bind / / --tmpfs /dev/input true 2
   JAIL=(bwrap --dev-bind / / --tmpfs /dev/input)
 fi
 FPS=30
-D="tmp/attack_fx/raw_$TAG"; rm -rf "$D"; mkdir -p "$D"
-LOG="tmp/attack_fx/run_$TAG.log"
-EC=0
-XDG_DATA_HOME="$_XDG" timeout 900 nice -n 19 "${JAIL[@]}" xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy \
-  --rendering-driver opengl3 --resolution 1280x720 --fixed-fps "$FPS" --write-movie "$D/f.png" \
-  -s tools/attack_fx_shots.gd -- "${ARGS[@]}" > "$LOG" 2>&1 || EC=$?
-command grep -a -E '^\[ATKFX\]' "$LOG" || true
-N=$(find "$D" -name 'f*.png' | wc -l)
-if [ "$EC" -ne 0 ] || [ "$N" -lt 60 ]; then echo "[atkfx] FAILED (exit $EC, $N frames) — $LOG" >&2; exit 1; fi
+MARKS=()
+for PASS in before after; do
+  D="tmp/attack_fx/raw_${TAG}_$PASS"; rm -rf "$D"; mkdir -p "$D"
+  LOG="tmp/attack_fx/run_${TAG}_$PASS.log"
+  EC=0
+  XDG_DATA_HOME="$_XDG" timeout 900 nice -n 19 "${JAIL[@]}" xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy \
+    --rendering-driver opengl3 --resolution 1280x720 --fixed-fps "$FPS" --write-movie "$D/f.png" \
+    -s tools/attack_fx_shots.gd -- "--pass=$PASS" "${ARGS[@]}" > "$LOG" 2>&1 || EC=$?
+  command grep -a -E '^\[ATKFX\]' "$LOG" || true
+  N=$(find "$D" -name 'f*.png' | wc -l)
+  if [ "$EC" -ne 0 ] || [ "$N" -lt 60 ]; then echo "[atkfx] $PASS FAILED (exit $EC, $N frames) — $LOG" >&2; exit 1; fi
+  mapfile -t -O "${#MARKS[@]}" MARKS < <(command grep -a -E '^\[ATKFX\] (before|after) ' "$LOG")
+done
 ## One clip per class and pass: from its swing's frame for 2.2 s of movie time.
-mapfile -t MARKS < <(command grep -a -E '^\[ATKFX\] (before|after) ' "$LOG")
 for line in "${MARKS[@]}"; do
   read -r _ pass job fr <<<"$line"; fr="${fr#frame=}"
-  ffmpeg -loglevel error -y -framerate "$FPS" -start_number "$((fr > 3 ? fr - 3 : 1))" -i "$D/f%08d.png" -frames:v 66 \
+  ffmpeg -loglevel error -y -framerate "$FPS" -start_number "$((fr > 3 ? fr - 3 : 1))" -i "tmp/attack_fx/raw_${TAG}_$pass/f%08d.png" -frames:v 66 \
     -vf "crop=1280:560:0:40" -c:v libx264 -pix_fmt yuv420p -crf 18 "tmp/attack_fx/${job}_${pass}.mp4"
   ffmpeg -loglevel error -y -i "tmp/attack_fx/${job}_${pass}.mp4" -vf "fps=15,scale=640:-1:flags=neighbor,split[a][b];[a]palettegen[p];[b][p]paletteuse" "tmp/attack_fx/${job}_${pass}.gif"
 done
@@ -42,5 +45,5 @@ for job in $(printf '%s\n' "${MARKS[@]}" | awk '{print $3}' | sort -u); do
     echo "[atkfx] $job -> tmp/attack_fx/${job}_compare.mp4"
   fi
 done
-rm -rf "$D"
+rm -rf "tmp/attack_fx/raw_${TAG}_before" "tmp/attack_fx/raw_${TAG}_after"
 exit 0

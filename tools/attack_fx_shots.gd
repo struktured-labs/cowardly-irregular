@@ -4,11 +4,13 @@ extends SceneTree
 ## class signature (data/attack_fx_profiles.json) is judged in motion against the same swing. The party's art is
 ## the game's own sheets, untouched; only the overlay differs between the passes.
 ##   tools/attack_fx_shots.sh [--jobs=fighter,cleric,rogue,mage,bard] [--assign] [--enemy=goblin] [--speed=0.375]
+## --pass=before|after records one pass (the wrapper runs each in its own process so both start on the same stage).
 ## Prints "[ATKFX] <pass> <job> frame=<n>" at each swing so the wrapper can cut one clip per class.
 
 func _init() -> void:
 	var jobs: Array = ["fighter", "cleric", "rogue", "mage", "bard"]
 	var assign := false
+	var passes: Array = ["before", "after"]
 	var enemy_id := "goblin"
 	var speed := 0.375
 	var weight := 0.35
@@ -19,6 +21,8 @@ func _init() -> void:
 			enemy_id = a.get_slice("=", 1)
 		elif a.begins_with("--speed="):
 			speed = float(a.get_slice("=", 1))
+		elif a.begins_with("--pass="):
+			passes = [a.get_slice("=", 1)]
 		elif a == "--assign":
 			assign = true
 		elif a.begins_with("--weight="):
@@ -71,13 +75,17 @@ func _init() -> void:
 	if scene._command_menu:
 		scene._command_menu.close_win98_menu()
 	await create_timer(0.5, true, false, true).timeout
-	for pass_name in ["before", "after"]:
+	for pass_name in passes:
 		gs.battle_fx_flags["class_attack_fx"] = pass_name == "after"
 		for m in bm.player_party:
 			var job_id: String = str(m.job.get("id", "")) if m.job is Dictionary else ""
 			if not jobs.has(job_id):
 				continue
 			bm.current_combatant = m
+			## Keep the stage clear: a later round's command menu must not cover the swing.
+			bm.current_state = bm.BattleState.PROCESSING_ACTION
+			if scene._command_menu:
+				scene._command_menu.close_win98_menu()
 			print("[ATKFX] %s %s frame=%d" % [pass_name, job_id, Engine.get_frames_drawn()])
 			scene._on_action_executing(m, {"type": "attack", "target": foe})
 			## A real hit's weight (no HP moves: the note is the picture's input, not the damage).
