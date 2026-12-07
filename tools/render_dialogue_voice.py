@@ -420,7 +420,8 @@ def _score_as_written(expected: str, heard: str, orig_expected: str, orig_heard:
     if rec == 1.0 and prec >= 0.7:
         return 0.94 if dropped else 0.95
     import difflib
-    ratio = difflib.SequenceMatcher(None, a, b).ratio()
+    # autojunk off: from 200 chars difflib drops frequent chars (spaces, "e"), and a 293-char take with one misheard name scored 0.69.
+    ratio = difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
     # A DROPPED word is never good enough (one missing "The" scored exactly the 0.95 bar); a re-spelled one is fine.
     return min(ratio, 0.94) if dropped else ratio
 
@@ -1348,6 +1349,7 @@ def selftest() -> int:
         ("a second take of the same speaker and line is shadowed", shadowed_lines({"a": {"speaker": "Mage", "line": "Go."}, "b": {"speaker": "Mage", "line": " 'Go.' "}}) == [("b", "a")]),
         ("a voiced boss's unrecorded scene line is silent", silent_boss_scene_lines({"boss_line_w_00": {"speaker": "Warden", "line": "Halt."}}, {"s": {"steps": [{"speaker": "Warden", "text": "Halt."}, {"speaker": "Warden", "text": "Pass."}]}}) == {"Warden": [("s", "Pass.")]}),
         ("an unvoiced speaker and an ellipsis are not counted", silent_boss_scene_lines({"boss_line_w_00": {"speaker": "Warden", "line": "Halt."}}, {"s": [{"speaker": "Guard", "text": "Pass."}, {"speaker": "Warden", "text": "..."}]}) == {}),
+        ("a long take with one misheard name still passes", score_heard('I built everything. Every world, every system, every npc with their small lives and their small purposes. I built the goblin with two behaviors. I built the Warden who waited three hundred years. I built Mordaine, who ran the numbers, who believed in the numbers, who dissolved when the numbers ran out.', 'I built everything. Every world, every system, every npc with their small lives and their small purposes. I built the goblin with two behaviors. I built the Warden who waited three hundred years. I built Mordane, who ran the numbers, who believed in the numbers, who dissolved when the numbers ran out.') >= 0.95),
         ("a dropped article is a near name", near_name_speakers({"boss_line_t_00": {"speaker": "Tempo of the Rush Hour", "line": "Go."}}, {"s": [{"speaker": "Tempo of Rush Hour", "text": "Hurry."}, {"speaker": "Tempo of Rush Hour", "text": "Now."}]}) == {"Tempo of Rush Hour": ("Tempo of the Rush Hour", 2)}),
         ("a short name missing its article is a near name", near_name_speakers({"boss_line_w_00": {"speaker": "The Warden", "line": "Go."}}, {"s": [{"speaker": "Warden", "text": "Halt."}]}) == {"Warden": ("The Warden", 1)}),
         ("the exact name, a titled name and a stranger are not near names", near_name_speakers({"boss_line_t_00": {"speaker": "Tempo", "line": "Go."}}, {"s": [{"speaker": "Tempo", "text": "a"}, {"speaker": "Old Tempo", "text": "b"}, {"speaker": "Milo", "text": "c"}]}) == {}),
