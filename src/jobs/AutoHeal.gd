@@ -1351,11 +1351,11 @@ static func run(party: Array) -> Dictionary:
 	## Only wounds are left and nobody knows a healing spell: that, not MP, is why.
 	if hushed_left.is_empty() and still_hurt > 0 and still_down == 0 and still_ailing == 0 and not _anyone_knows(party, "heal"):
 		stuck = "Nobody knows a healing spell, and no item heals"
-	## Only wounds are left and the healing spells known are self-only on someone else: reach, not MP, is why.
-	elif hushed_left.is_empty() and still_hurt > 0 and still_down == 0 and still_ailing == 0:
+	## Wounds are left and the healing spells known are self-only on someone else: reach, not MP, is why; then the rest.
+	elif hushed_left.is_empty() and still_hurt > 0:
 		var gl := gather(party)
 		if not (gl["healers"] as Array).is_empty() and not _any_reach(gl["members"], gl["healers"]):
-			stuck = "No one's healing spell reaches who is hurt"
+			stuck = "No one's healing spell reaches who is hurt" + _rest_after_reach(party, still_down, still_ailing)
 	## Wounds and something else are left, and nobody knows a spell for any of it: name every missing spell.
 	var unknown_left := _every_spell_unknown(party, still_hurt, still_down, still_ailing)
 	if hushed_left.is_empty() and unknown_left != "":
@@ -1451,6 +1451,24 @@ static func _missing_spells_left(party: Array, hurt: int, down: int, ailing: int
 	if needs < 2 or missing.is_empty() or missing.size() == needs:
 		return ""
 	return _or_list(missing)
+
+
+## ", out of MP and items for the rest, and nobody knows a cleansing spell" for what is left beside the wounds.
+static func _rest_after_reach(party: Array, down: int, ailing: int) -> String:
+	var known := false
+	var missing: Array[String] = []
+	for need in [[down, "revive", "revival"], [ailing, "cleanse", "cleansing"]]:
+		if int(need[0]) > 0:
+			if _anyone_knows(party, str(need[1])):
+				known = true
+			else:
+				missing.append(str(need[2]))
+	var out := ""
+	if known:
+		out += (", out of MP and items for the rest" if not missing.is_empty() else ", and out of MP and items for the rest")
+	if not missing.is_empty():
+		out += ", and nobody knows a %s spell" % _or_list(missing)
+	return out
 
 
 static func _or_list(parts: Array[String]) -> String:
