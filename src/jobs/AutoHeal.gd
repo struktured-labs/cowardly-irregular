@@ -1263,6 +1263,11 @@ static func run(party: Array) -> Dictionary:
 		for m in party:
 			if m is Combatant and is_instance_valid(m) and not m.is_alive and m.can_be_revived():
 				fallen.append(str(m.combatant_name))
+		## Only the fallen or only the ailing need help and the spell is known: say who MP leaves as they are.
+		if hurt0 == 0 and ailing0 == 0 and not fallen.is_empty() and _anyone_knows_a_revive(party):
+			why = "Not enough MP to revive %s." % ", ".join(fallen)
+		if hurt0 == 0 and fallen.is_empty() and ailing0 > 0 and _anyone_knows(party, "cleanse"):
+			why = "Not enough MP to cure %s." % _ailing_list(party)
 		if hurt0 == 0 and ailing0 == 0 and not fallen.is_empty() and not _anyone_knows_a_revive(party):
 			why = "Nobody knows a revival spell, and there's nothing in the bag to revive %s." % ", ".join(fallen)
 		if hurt0 == 0 and down0 == 0 and ailing0 > 0 and not _anyone_knows(party, "cleanse"):
