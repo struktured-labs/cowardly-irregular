@@ -1269,6 +1269,9 @@ static func run(party: Array) -> Dictionary:
 			why = "Nobody knows a cleansing spell, and there's nothing in the bag to cure %s." % _ailing_list(party)
 		if hurt0 == 0 and not fallen.is_empty() and ailing0 > 0 and not _anyone_knows(party, "revive") and not _anyone_knows(party, "cleanse"):
 			why = "Nobody knows a revival or cleansing spell, and there's nothing in the bag to revive %s or cure %s." % [", ".join(fallen), _ailing_list(party)]
+		var unknown0 := _every_spell_unknown(party, hurt0, fallen.size(), ailing0)
+		if unknown0 != "":
+			why = "Nobody knows a %s spell, and there's nothing in the bag that helps." % unknown0
 		var hushed := _silenced_who_could_help(party)
 		if not hushed.is_empty():
 			why = "%s %s silenced, and there's nothing to cure it with." % [", ".join(hushed), "is" if hushed.size() == 1 else "are"]
@@ -1328,16 +1331,9 @@ static func run(party: Array) -> Dictionary:
 	if hushed_left.is_empty() and still_hurt > 0 and still_down == 0 and still_ailing == 0 and not _anyone_knows(party, "heal"):
 		stuck = "Nobody knows a healing spell, and no item heals"
 	## Wounds and something else are left, and nobody knows a spell for any of it: name every missing spell.
-	var unknown: Array[String] = []
-	var needs := 0
-	for need in [[still_hurt, "heal", "healing"], [still_down, "revive", "revival"], [still_ailing, "cleanse", "cleansing"]]:
-		if int(need[0]) > 0:
-			needs += 1
-			if not _anyone_knows(party, str(need[1])):
-				unknown.append(str(need[2]))
-	if hushed_left.is_empty() and still_hurt > 0 and needs >= 2 and unknown.size() == needs:
-		var named := unknown[0] if unknown.size() == 1 else "%s or %s" % [", ".join(unknown.slice(0, unknown.size() - 1)), unknown.back()]
-		stuck = "Nobody knows a %s spell, and no item helps" % named
+	var unknown_left := _every_spell_unknown(party, still_hurt, still_down, still_ailing)
+	if hushed_left.is_empty() and unknown_left != "":
+		stuck = "Nobody knows a %s spell, and no item helps" % unknown_left
 	if not left.is_empty():
 		text += " %s%s %s." % [stuck, "," if stuck == "Out of MP and items" else ";", ", ".join(left)]
 	var lines: Array[String] = ["Auto-Heal: %d MP spent" % spent]
@@ -1367,6 +1363,21 @@ static func _anyone_knows(party: Array, spell_kind: String) -> bool:
 			if not ability.is_empty() and FieldCast.kind(ability) == spell_kind:
 				return true
 	return false
+
+
+## "healing or cleansing" when wounds and at least one other need are left and nobody knows a spell for any of
+## them, MP and silence aside; "" otherwise (one missing spell has its own wording).
+static func _every_spell_unknown(party: Array, hurt: int, down: int, ailing: int) -> String:
+	var unknown: Array[String] = []
+	var needs := 0
+	for need in [[hurt, "heal", "healing"], [down, "revive", "revival"], [ailing, "cleanse", "cleansing"]]:
+		if int(need[0]) > 0:
+			needs += 1
+			if not _anyone_knows(party, str(need[1])):
+				unknown.append(str(need[2]))
+	if hurt == 0 or needs < 2 or unknown.size() != needs:
+		return ""
+	return "%s or %s" % [", ".join(unknown.slice(0, unknown.size() - 1)), unknown.back()]
 
 
 ## Whether the party's bag holds an item Auto-Heal may spend of this item_kind ("heal" / "revive" / "cure").
