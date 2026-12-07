@@ -876,6 +876,11 @@ def apply_to_repo(results: list[dict], repo: Path) -> None:
     print(f"  updated {manifest_path.relative_to(repo)}", flush=True)
 
 
+def work_dir(out, repo: Path, name: str) -> Path:
+    """--out if given, else <repo>/tmp/<name>: the repo's gitignored tmp, never /tmp."""
+    return Path(out) if out is not None else Path(repo) / "tmp" / name
+
+
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("files", nargs="*", type=Path, help="Dialogue JSON files (cutscenes, etc.)")
@@ -884,7 +889,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--list", action="store_true", help="Print extractable lines and exit")
     p.add_argument("--apply", action="store_true", help="Copy oggs into assets/audio/sfx and merge data/sfx_manifest.json")
     p.add_argument("--apply-only", action="store_true", help="Merge already-rendered --out results into the repo without synthesizing again")
-    p.add_argument("--out", type=Path, default=Path("/tmp/dialogue-voice-out"), help="Working directory for wav/ogg/reports")
+    p.add_argument("--out", type=Path, default=None, help="Working directory for wav/ogg/reports (default: tmp/dialogue-voice-out in --repo)")
     p.add_argument("--repo", type=Path, default=REPO, help="Repo root (defaults to the tree this tool lives in)")
     p.add_argument("--recast", default="", metavar="KEY[,KEY...]", help="Render these already-recorded keys again under their own keys (and only these); --apply replaces the take, keeping the line and its respelling")
     p.add_argument("--say", action="append", default=[], metavar="KEY=TEXT", help="With --recast: the engine reads TEXT for KEY instead of its recorded respelling (the take is scored against TEXT; --apply records it as the key's spoken)")
@@ -1287,6 +1292,8 @@ def selftest() -> int:
         ("a peaky take the ceiling holds 1.6 dB short is not loud enough", short_of_target(-21.5, -0.9) > LOUD_TOLERANCE_DB),
         ("a take the ceiling holds 0.4 dB short is within tolerance", 0 < short_of_target(-20.3, -0.9) <= LOUD_TOLERANCE_DB),
         ("one extra word still accepted", score_heard("I'm aware.", "I'm aware, yes.") >= 0.95),
+        ("the default work dir is the repo's tmp, not /tmp", work_dir(None, Path("/r"), "x") == Path("/r/tmp/x")),
+        ("an explicit --out is kept", work_dir(Path("/w/o"), Path("/r"), "x") == Path("/w/o")),
         ("silence scores 0", score_heard("Yes.", "") == 0.0),
         ("a recording whose line was split is unreached", unreached_lines({"hero_line_a_0001": {"line": "One. Two."}}, {"One.", "Two."}) == ["hero_line_a_0001"]),
         ("a boss line authored as `Name: text` reaches its recording", unreached_lines({"boss_line_a_00": {"line": "...Another group."}}, authored_from({"d": ["Pyrroth: ...Another group."]})) == []),
@@ -1317,6 +1324,7 @@ def main() -> int:
     args = parse_args()
     repo = args.repo.resolve()
     TAKE_ROOT = repo
+    args.out = work_dir(args.out, repo, "dialogue-voice-out")
     if args.cleared:
         path = repo / "data" / "sfx_manifest.json"
         manifest = json.loads(path.read_text())
