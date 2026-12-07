@@ -16,10 +16,9 @@ test/fixtures/sfx_whoop_baseline.json (see the paragraph above for why NOT data/
 asserts the shipped bytes still hash to what was measured. Change a pinned cue and the test reds,
 naming this tool -- you must re-measure rather than silently re-roll.
 """
-import argparse, hashlib, json, os, subprocess, tempfile
+import argparse, hashlib, json, os, subprocess, tempfile, wave
 from pathlib import Path
 import numpy as np
-import soundfile as sf
 
 from repo_scratch import run_selftest, scratch_dir
 
@@ -140,7 +139,15 @@ def measure(path, nwin=16, gate_db=-18.0):
     try:
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(path), "-ac", "1", "-ar", "22050", wav],
                        check=True)
-        x, sr = sf.read(wav)
+        # stdlib wave, not soundfile: the gate's python3 has no soundfile, so this instrument never ran there.
+        # ffmpeg writes 16-bit PCM here, and int16/32768 is exactly what soundfile returned (82 pinned cues, max diff 0).
+        with wave.open(wav) as w:
+            if w.getsampwidth() != 2:
+                raise RuntimeError("expected 16-bit PCM from ffmpeg, got %d-byte samples: %s" % (w.getsampwidth(), path))
+            sr = w.getframerate()
+            x = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(np.float64) / 32768.0
+            if w.getnchannels() > 1:
+                x = x.reshape(-1, w.getnchannels())
     finally:
         os.unlink(wav)
     if x.ndim > 1:
