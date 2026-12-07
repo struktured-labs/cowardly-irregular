@@ -6274,7 +6274,7 @@ func _delayed_play_hit_fx(target_anim, target_sprite) -> void:
 				_:
 					EffectSystem.spawn_hit_spark(struck, spark, spark_w, kb_dir, _hit_spark_tint(by), jt == BattleJuice.Tier.MINIMAL, crit)
 		_apply_hit_knockback(target_sprite, kb_dir, lerpf(HIT_KNOCKBACK.x, HIT_KNOCKBACK.y, w))
-		_apply_hit_flash(target_sprite)
+		_apply_hit_flash(target_sprite, _class_flash_hold(by, jt))
 		if jt <= BattleJuice.Tier.REDUCED:
 			BattleJuice.squash(target_sprite, 1.12 + HIT_SQUASH * w, 0.88 - HIT_SQUASH * 0.75 * w)
 			if BattleJuice.flag("hit_sparks"):
@@ -6287,6 +6287,60 @@ func _delayed_play_hit_fx(target_anim, target_sprite) -> void:
 		## chip hit is as quiet as it was. The camera rig honours the Screen Shake setting, BattleJuice the rumble one.
 		if jt == BattleJuice.Tier.FULL and w >= HIT_TRAUMA_FROM:
 			BattleJuice.add_trauma(hit_trauma(w), Vector2(kb_dir, -0.3))
+		_play_class_attack_fx(by, target_sprite, w, kb_dir, jt)
+
+
+## ---- A CLASS'S OWN ATTACK STYLE (data/attack_fx_profiles.json, AttackFxProfiles): a hero's PLAIN attack draws its
+## class signature on top of the weapon spark — the Fighter's held heavy arc, the Rogue's crossing streaks, the Mage's
+## glyph at the staff's point, the Cleric's radiant ring, the Bard's ripple and notes — with the class's burst, shake
+## and afterimages. OVERLAY ONLY: it adds nodes under the effects layer, flashes through the shader parameter, and
+## never touches an actor's texture or frames. It holds no timer the turn waits on and changes no damage: hit-stop,
+## the stage hold and the lunge stay exactly the hit's own (BattleScene's HIT_* ranges). Off with FX: Class Attack Style,
+## and at the OFF tier (4x+, turbo, the console). Abilities keep their own pictures (_current_ability_id) for now.
+func _class_attack_profile(by: Combatant, jt: int) -> Dictionary:
+	if jt == BattleJuice.Tier.OFF or str(_current_ability_id) != "" or not BattleJuice.flag("class_attack_fx"):
+		return {}
+	var job_id: String = AttackFxProfiles.job_id_of(by)
+	if job_id == "":
+		return {}
+	return AttackFxProfiles.profile_for(job_id)
+
+
+func _class_flash_hold(by: Combatant, jt: int) -> float:
+	var profile: Dictionary = _class_attack_profile(by, jt)
+	if profile.is_empty() or jt > BattleJuice.Tier.REDUCED:
+		return 0.0
+	return AttackFxProfiles.flash_hold(profile, _flashes_suppressed())
+
+
+func _play_class_attack_fx(by: Combatant, target_sprite: Node2D, w: float, kb_dir: float, jt: int) -> Node2D:
+	var profile: Dictionary = _class_attack_profile(by, jt)
+	if profile.is_empty() or not is_instance_valid(target_sprite):
+		return null
+	var reduced: bool = _flashes_suppressed()
+	## Offset toward the ATTACKER (against the knock): the Mage's glyph sits at the staff's point, between the two.
+	var at: Vector2 = _figure_anchor(target_sprite) + Vector2(-kb_dir * float(profile.get("offset_x", 0.0)), 0.0)
+	var host: Node = self
+	if EffectSystem and "_effects_container" in EffectSystem and is_instance_valid(EffectSystem._effects_container):
+		host = EffectSystem._effects_container
+	var node: Node2D = AttackSignatureFx.play(host, profile, at, kb_dir, w, reduced, jt == BattleJuice.Tier.MINIMAL)
+	var color: Color = AttackFxProfiles.color_of(profile, "color")
+	var burst: int = AttackFxProfiles.burst_count(profile, jt, reduced)
+	if burst > 0 and BattleJuice.flag("hit_sparks"):
+		BattleJuice.spawn_burst(at, Vector2(kb_dir, -0.6), burst, color, float(profile.get("burst_speed", 220.0)))
+	var shake: float = AttackFxProfiles.shake_amount(profile, w, jt, AttackFxProfiles.shake_allowed(), HIT_TRAUMA_FROM)
+	if shake > 0.0:
+		BattleJuice.add_trauma(shake, Vector2(kb_dir, -0.3))
+	var tint: float = AttackFxProfiles.screen_tint(profile, jt, reduced)
+	if tint > 0.0:
+		_spawn_screen_flash(Color(color.r, color.g, color.b, tint), 0.18)
+	var ghosts: int = int(profile.get("afterimages", 0))
+	if ghosts > 0 and jt <= BattleJuice.Tier.REDUCED and BattleJuice.flag("afterimages"):
+		var attacker_sprite: Node2D = _get_combatant_sprite(by)
+		if attacker_sprite is AnimatedSprite2D:
+			for gi in ghosts:
+				get_tree().create_timer(0.03 * float(gi)).timeout.connect(_spawn_lunge_ghost.bind(attacker_sprite))
+	return node
 
 
 func _delayed_play_victory(animator) -> void:
@@ -6976,9 +7030,10 @@ func _tier() -> BattleJuice.Tier:
 	return BattleJuice.battle_tier()
 
 
-func _apply_hit_flash(sprite: Node2D) -> void:
-	# Delegates to the shared shader flash (true white; modulate fallback for material-less sprites)
-	BattleJuice.flash_sprite(sprite)
+func _apply_hit_flash(sprite: Node2D, hold: float = 0.0) -> void:
+	# Delegates to the shared shader flash (true white; modulate fallback for material-less sprites). `hold` = a class's
+	# white-out (AttackFxProfiles.flash_hold): the shader parameter stays up that long, no timer the turn waits on.
+	BattleJuice.flash_sprite(sprite, Color.WHITE, hold)
 
 
 ## msg 2787 cycle 16 — weakness-hit visuals. Struktured: "if you hit monsters with weaknesses, they should have very specific palette swaps or reactions or special frames to indicate it hurt more than usual." Cut 1 (engine, no per-sheet art): on elemental_mod > 1.0, over-flash the target in the ELEMENT color (deeper hue + longer settle than white hit flash), and bigger knockback so the hit LANDS. Cut 2 (per-sheet special frames) is a cowir-sprites follow-up if this isn't enough.
