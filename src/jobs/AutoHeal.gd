@@ -1289,6 +1289,10 @@ static func run(party: Array) -> Dictionary:
 			why = "Nobody knows a %s spell, and there's nothing in the bag that helps." % unknown0
 		elif hurt0 > 0 and (not fallen.is_empty() or ailing0 > 0) and not (_anyone_knows(party, "heal") and not (gi["healers"] as Array).is_empty() and not _any_reach(gi["members"], gi["healers"])):
 			why = _mp_short_and_unknown(party, fallen)
+		## Wounds and more, and the healing spells known are self-only on someone else: reach first, then the rest.
+		elif hurt0 > 0 and (not fallen.is_empty() or ailing0 > 0):
+			var rest := _mp_short_and_unknown(party, fallen, false)
+			why = "No one's healing spell reaches who is hurt; %s" % (rest.left(1).to_lower() + rest.substr(1))
 		var hushed := _silenced_who_could_help(party)
 		if not hushed.is_empty():
 			why = "%s %s silenced, and there's nothing to cure it with." % [", ".join(hushed), "is" if hushed.size() == 1 else "are"]
@@ -1410,12 +1414,12 @@ static func _every_spell_unknown(party: Array, hurt: int, down: int, ailing: int
 ## Whether the party's bag holds an item Auto-Heal may spend of this item_kind ("heal" / "revive" / "cure").
 ## Wounds and more need help, one spell at least is known: "Not enough MP to heal anyone or revive X, and nobody
 ## knows a cleansing spell to cure Y."
-static func _mp_short_and_unknown(party: Array, fallen: Array[String]) -> String:
+static func _mp_short_and_unknown(party: Array, fallen: Array[String], with_heal: bool = true) -> String:
 	var can: Array[String] = []
 	var cannot: Array[String] = []
-	if _anyone_knows(party, "heal"):
+	if with_heal and _anyone_knows(party, "heal"):
 		can.append("heal anyone")
-	else:
+	elif with_heal:
 		cannot.append("a healing spell")
 	if not fallen.is_empty():
 		if _anyone_knows(party, "revive"):
@@ -1427,6 +1431,8 @@ static func _mp_short_and_unknown(party: Array, fallen: Array[String]) -> String
 			can.append("cure %s" % _ailing_list(party))
 		else:
 			cannot.append("a cleansing spell to cure %s" % _ailing_list(party))
+	if can.is_empty():
+		return "Nobody knows %s." % _or_list(cannot)
 	var why := "Not enough MP to %s" % _or_list(can)
 	if not cannot.is_empty():
 		why += ", and nobody knows %s" % _or_list(cannot)
