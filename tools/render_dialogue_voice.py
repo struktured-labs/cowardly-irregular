@@ -1064,9 +1064,20 @@ def bark_heard(repo: Path, sfx: dict, keys: list, cache: Path) -> dict:
     return out
 
 
+TAKE_ROOT = REPO
+
+
+def take_of(entry: dict) -> str:
+    """The take's own id: a hash of its audio bytes. source_sha hashes the TEXT for boss lines and barks, so a re-record keeps it."""
+    f = TAKE_ROOT / str(entry.get("file") or "")
+    if entry.get("file") and f.is_file():
+        return hashlib.sha256(f.read_bytes()).hexdigest()[:16]
+    return str(entry.get("source_sha") or "")
+
+
 def heard_ok(entry: dict) -> bool:
-    """True when someone listened to THIS take and cleared it: the clearance names the take's own source_sha, so a re-record reopens it."""
-    return bool(entry.get("listened_ok")) and entry.get("listened_ok") == entry.get("source_sha")
+    """True when someone listened to THIS take and cleared it: the clearance names the take's audio, so a re-record reopens it."""
+    return bool(entry.get("listened_ok")) and entry.get("listened_ok") == take_of(entry)
 
 
 def clear_listened(sfx: dict, keys: list) -> list:
@@ -1075,7 +1086,7 @@ def clear_listened(sfx: dict, keys: list) -> list:
     if missing:
         raise SystemExit(f"--cleared: no recorded take for {', '.join(missing)}")
     for k in keys:
-        sfx[k]["listened_ok"] = sfx[k]["source_sha"]
+        sfx[k]["listened_ok"] = take_of(sfx[k])
     return keys
 
 
@@ -1158,6 +1169,23 @@ def _bark_playlist_order() -> bool:
     low, _ = audit_barks(sfx, {"voice_a_b": "Hi. Bye.", "voice_a_c": "Surprise."}, {"voice_a_b": "Bye.", "voice_a_c": "Guzz."})
     paths = [x for x in bark_playlist(low, sfx, Path("/r")).splitlines() if not x.startswith("#")]
     return paths == [str(Path("/r/c.ogg").resolve()), str(Path("/r/a.ogg").resolve())]
+
+
+def _rerecord_same_text_reopens() -> bool:
+    global TAKE_ROOT
+    keep, root = TAKE_ROOT, REPO / "tmp" / "selftest_take"
+    root.mkdir(parents=True, exist_ok=True)
+    try:
+        TAKE_ROOT = root
+        (root / "t.ogg").write_bytes(b"take one")
+        sfx = {"k": {"line": "Burn.", "whisper_heard": "Bird.", "source_sha": "text-hash", "file": "t.ogg"}}
+        clear_listened(sfx, ["k"])
+        first = heard_ok(sfx["k"])
+        (root / "t.ogg").write_bytes(b"take two")
+        return first and not heard_ok(sfx["k"])
+    finally:
+        TAKE_ROOT = keep
+        (root / "t.ogg").unlink(missing_ok=True)
 
 
 def _clear_refuses() -> bool:
@@ -1274,6 +1302,7 @@ def selftest() -> int:
         ("a doubled space does not unreach a recording", unreached_lines({"hero_line_a_0001": {"line": "One  two."}}, authored_from({"x": ["One two."]})) == []),
         ("a cleared take leaves the listen list", _audit_after_clear()[0]),
         ("a re-recorded take is listed again though its old take was cleared", _audit_after_clear()[1]),
+        ("a re-recorded take whose source_sha hashes the text is listed again", _rerecord_same_text_reopens()),
         ("clearing a key with no take is refused, not ignored", _clear_refuses()),
         ("the playlist holds exactly the lines still to listen to", _playlist_holds_the_listen_list()),
         ("a bark's key is its trigger and index, the first without a suffix", bark_texts({"jobs": {"rogue": {"trigger_voices": {"victory": ["Yes.", "", {"line": "Mine.", "when": "x"}]}}}}) == {"voice_rogue_victory": "Yes.", "voice_rogue_victory_2": "Mine."}),
@@ -1291,8 +1320,10 @@ def selftest() -> int:
 def main() -> int:
     if sys.argv[1:] == ["--selftest"]:
         return selftest()
+    global TAKE_ROOT
     args = parse_args()
     repo = args.repo.resolve()
+    TAKE_ROOT = repo
     args.out = work_dir(args.out, repo, "dialogue-voice-out")
     if args.cleared:
         path = repo / "data" / "sfx_manifest.json"
