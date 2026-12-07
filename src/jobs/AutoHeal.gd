@@ -1287,6 +1287,8 @@ static func run(party: Array) -> Dictionary:
 		var unknown0 := _every_spell_unknown(party, hurt0, fallen.size(), ailing0)
 		if unknown0 != "":
 			why = "Nobody knows a %s spell, and there's nothing in the bag that helps." % unknown0
+		elif hurt0 > 0 and (not fallen.is_empty() or ailing0 > 0) and not (_anyone_knows(party, "heal") and not (gi["healers"] as Array).is_empty() and not _any_reach(gi["members"], gi["healers"])):
+			why = _mp_short_and_unknown(party, fallen)
 		var hushed := _silenced_who_could_help(party)
 		if not hushed.is_empty():
 			why = "%s %s silenced, and there's nothing to cure it with." % [", ".join(hushed), "is" if hushed.size() == 1 else "are"]
@@ -1396,6 +1398,37 @@ static func _every_spell_unknown(party: Array, hurt: int, down: int, ailing: int
 
 
 ## Whether the party's bag holds an item Auto-Heal may spend of this item_kind ("heal" / "revive" / "cure").
+## Wounds and more need help, one spell at least is known: "Not enough MP to heal anyone or revive X, and nobody
+## knows a cleansing spell to cure Y."
+static func _mp_short_and_unknown(party: Array, fallen: Array[String]) -> String:
+	var can: Array[String] = []
+	var cannot: Array[String] = []
+	if _anyone_knows(party, "heal"):
+		can.append("heal anyone")
+	else:
+		cannot.append("a healing spell")
+	if not fallen.is_empty():
+		if _anyone_knows(party, "revive"):
+			can.append("revive %s" % ", ".join(fallen))
+		else:
+			cannot.append("a revival spell for %s" % ", ".join(fallen))
+	if _ailing_list(party) != "":
+		if _anyone_knows(party, "cleanse"):
+			can.append("cure %s" % _ailing_list(party))
+		else:
+			cannot.append("a cleansing spell to cure %s" % _ailing_list(party))
+	var why := "Not enough MP to %s" % _or_list(can)
+	if not cannot.is_empty():
+		why += ", and nobody knows %s" % _or_list(cannot)
+	return why + "."
+
+
+static func _or_list(parts: Array[String]) -> String:
+	if parts.size() < 2:
+		return "".join(parts)
+	return "%s or %s" % [", ".join(parts.slice(0, parts.size() - 1)), parts.back()]
+
+
 static func _bag_has(party: Array, kind: String) -> bool:
 	var bag: Dictionary = ItemSystem.party_inventory(party)
 	for id in bag:
