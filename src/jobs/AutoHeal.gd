@@ -1351,6 +1351,11 @@ static func run(party: Array) -> Dictionary:
 	var unknown_left := _every_spell_unknown(party, still_hurt, still_down, still_ailing)
 	if hushed_left.is_empty() and unknown_left != "":
 		stuck = "Nobody knows a %s spell, and no item helps" % unknown_left
+	## Two or more needs are left, some spell is known and some is not: MP is short for one, the other spell is named.
+	elif hushed_left.is_empty() and stuck == "Out of MP and items":
+		var missing := _missing_spells_left(party, still_hurt, still_down, still_ailing)
+		if missing != "":
+			stuck = "Out of MP and items, and nobody knows a %s spell" % missing
 	if not left.is_empty():
 		text += " %s%s %s." % [stuck, "," if stuck == "Out of MP and items" else ";", ", ".join(left)]
 	var lines: Array[String] = ["Auto-Heal: %d MP spent" % spent]
@@ -1421,6 +1426,20 @@ static func _mp_short_and_unknown(party: Array, fallen: Array[String]) -> String
 	if not cannot.is_empty():
 		why += ", and nobody knows %s" % _or_list(cannot)
 	return why + "."
+
+
+## "revival" when two or more needs are left and at least one, not all, has no known spell; "" otherwise.
+static func _missing_spells_left(party: Array, hurt: int, down: int, ailing: int) -> String:
+	var missing: Array[String] = []
+	var needs := 0
+	for need in [[hurt, "heal", "healing"], [down, "revive", "revival"], [ailing, "cleanse", "cleansing"]]:
+		if int(need[0]) > 0:
+			needs += 1
+			if not _anyone_knows(party, str(need[1])):
+				missing.append(str(need[2]))
+	if needs < 2 or missing.is_empty() or missing.size() == needs:
+		return ""
+	return _or_list(missing)
 
 
 static func _or_list(parts: Array[String]) -> String:
