@@ -26,6 +26,7 @@ INSTRUMENT NOTES -- these cost real time to establish, do not re-derive them:
 Usage:
   tools/sfx_family_levels.py ability_fire ability_ice ability_lightning ability_heal
   tools/sfx_family_levels.py --spread 3.0 ability_fire ability_ice ability_lightning
+  tools/sfx_family_levels.py --selftest   decode a planted tone and read back what was planted
 """
 
 import argparse
@@ -38,11 +39,13 @@ from pathlib import Path
 
 import numpy as np
 
+from repo_scratch import run_selftest, scratch_dir
+
 SFX_DIR = Path(__file__).resolve().parent.parent / "assets" / "audio" / "sfx"
 
 
 def decode(ogg: Path) -> tuple[np.ndarray, int]:
-    with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
+    with tempfile.NamedTemporaryFile(suffix=".wav", dir=scratch_dir()) as tmp:
         subprocess.run(
             ["ffmpeg", "-y", "-v", "error", "-i", str(ogg), "-ar", "48000", tmp.name],
             check=True,
@@ -105,12 +108,44 @@ def centroid_hz(d: np.ndarray, sr: int) -> float:
     return float((freqs * mag).sum() / mag.sum()) if mag.sum() > 0 else 0.0
 
 
+def _selftest() -> int:
+    """Decode a planted 1 kHz tone at 44.1 kHz and read back its rate, level and centroid.
+
+    Reaches ffmpeg and one .wav, both in the repo's tmp/, and deletes the .wav.
+    """
+    p = f = 0
+
+    def chk(name, cond, detail=""):
+        nonlocal p, f
+        p, f = (p + 1, f) if cond else (p, f + 1)
+        print("  %s  %s%s" % ("ok  " if cond else "FAIL", name, ("  " + detail) if detail else ""))
+
+    with tempfile.NamedTemporaryFile(suffix=".wav", dir=scratch_dir()) as src:
+        # ffmpeg's sine source is 1/8 of full scale: -18.06 dBFS peak, -21.07 dB RMS.
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+                        "-i", "sine=f=1000:d=1:sample_rate=44100", src.name], check=True)
+        d, sr = decode(Path(src.name))
+    chk("decode resamples to the 48 kHz the K-weighting needs", sr == 48000, "%d Hz" % sr)
+    rms = db((d ** 2).mean())
+    chk("the planted level reads back", abs(rms - (-21.07)) < 0.2, "%.2f dB" % rms)
+    c = centroid_hz(d, sr)
+    chk("the planted pitch reads back as the centroid", abs(c - 1000) < 30, "%.0f Hz" % c)
+    print("selftest: %d passed, %d failed" % (p, f))
+    return 1 if f else 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("keys", nargs="+", help="SFX basenames, no .ogg")
+    ap.add_argument("keys", nargs="*", help="SFX basenames, no .ogg")
     ap.add_argument("--spread", type=float, default=3.0,
                     help="max acceptable RMS spread across the family, dB (default 3.0)")
+    ap.add_argument("--selftest", action="store_true",
+                    help="decode a planted tone and read back what was planted")
     args = ap.parse_args()
+    if args.selftest:
+        return run_selftest(_selftest)
+    if not args.keys:
+        ap.error("name at least one SFX key")
 
     # Resolve each key through the MANIFEST's declared `file`, never by assuming
     # <key>.ogg. advance_queue -> advance_queue_arcade.ogg is a legitimate, deliberate

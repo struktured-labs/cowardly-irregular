@@ -21,6 +21,15 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
+from repo_scratch import run_selftest, scratch_dir
+
+
+def _scratch_wav():
+    """An empty .wav path in the repo's tmp/, never /tmp; the caller unlinks it."""
+    fd, path = tempfile.mkstemp(suffix=".wav", dir=scratch_dir())
+    os.close(fd)
+    return path
+
 # Cues struktured rejected by ear, plus every slot their rotation can reach.
 # ------------------------------------------------------------------------------------------------
 # A CORPUS FLAG IS A REVIEW ITEM, NOT A DEFECT. Triaged all 5 flags on main 2026-09-09 (v3.33.246):
@@ -127,10 +136,13 @@ def _rho(a, b):
 
 
 def measure(path, nwin=16, gate_db=-18.0):
-    wav = tempfile.mktemp(suffix=".wav")
-    subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "1", "-ar", "22050", wav], check=True)
-    x, sr = sf.read(wav)
-    os.unlink(wav)
+    wav = _scratch_wav()
+    try:
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(path), "-ac", "1", "-ar", "22050", wav],
+                       check=True)
+        x, sr = sf.read(wav)
+    finally:
+        os.unlink(wav)
     if x.ndim > 1:
         x = x.mean(1)
     peak = np.max(np.abs(x)) + 1e-12
@@ -201,6 +213,10 @@ def _synth(f0, f1, decay, dur=1.0, sr=22050, width=0.25, seed=5):
 
 
 def selftest():
+    return run_selftest(_selftest)
+
+
+def _selftest():
     """Prove the detector still catches the defect it exists for. `--selftest` before trusting a run.
 
     Every arm is REQUIRED to have a reason it is here; a control that merely exercises the code
@@ -220,7 +236,7 @@ def selftest():
     print("  %-46s %8s %8s %9s   %s" % ("arm", "sweep", "rho_t", "rho_e", "verdict"))
     for label, (f0, f1, dec), expect in arms:
         y, sr = _synth(f0, f1, dec)
-        tmp = tempfile.mktemp(suffix=".wav")
+        tmp = _scratch_wav()
         with wave.open(tmp, "wb") as w:
             w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
             w.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
@@ -233,7 +249,7 @@ def selftest():
             "WHOOP" if m["whoops"] else "ok", "PASS" if good else "*** FAIL ***"))
     # The held arm must READ BACK its construction value, or nothing above means anything.
     y, sr = _synth(3000, 3000, 0.0)
-    tmp = tempfile.mktemp(suffix=".wav")
+    tmp = _scratch_wav()
     with wave.open(tmp, "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
         w.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
