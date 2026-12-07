@@ -1267,7 +1267,7 @@ static func run(party: Array) -> Dictionary:
 		if hurt0 == 0 and ailing0 == 0 and not fallen.is_empty() and _anyone_knows_a_revive(party):
 			why = "Not enough MP to revive %s." % ", ".join(fallen)
 		if hurt0 == 0 and fallen.is_empty() and ailing0 > 0 and _anyone_knows(party, "cleanse"):
-			why = "Not enough MP to cure %s." % _ailing_list(party)
+			why = "Not enough MP to cure %s." % _ailing_list(party) if _cleanse_reaches(party) else "No one's cleansing spell reaches %s." % _ailing_list(party)
 		## The fallen and the ailing both need help and no one is hurt: MP for the spell known, the other spell named.
 		if hurt0 == 0 and not fallen.is_empty() and ailing0 > 0:
 			var rv := _anyone_knows_a_revive(party)
@@ -1346,6 +1346,9 @@ static func run(party: Array) -> Dictionary:
 	## Only ailments are left and nobody knows a cleansing spell: that, not MP, is why.
 	if hushed_left.is_empty() and still_ailing > 0 and still_hurt == 0 and still_down == 0 and not _anyone_knows(party, "cleanse"):
 		stuck = "Nobody knows a cleansing spell, and no item cures it"
+	## Only ailments are left and the cleansing spells known are self-only on someone else: reach, not MP, is why.
+	if hushed_left.is_empty() and still_ailing > 0 and still_hurt == 0 and still_down == 0 and _anyone_knows(party, "cleanse") and not _cleanse_reaches(party):
+		stuck = "No one's cleansing spell reaches who is ailing"
 	if hushed_left.is_empty() and still_down > 0 and still_ailing > 0 and still_hurt == 0 and not _anyone_knows(party, "revive") and not _anyone_knows(party, "cleanse"):
 		stuck = "Nobody knows a revival or cleansing spell, and no item helps"
 	## Only wounds are left and nobody knows a healing spell: that, not MP, is why.
@@ -1469,6 +1472,21 @@ static func _rest_after_reach(party: Array, down: int, ailing: int) -> String:
 	if not missing.is_empty():
 		out += ", and nobody knows a %s spell" % _or_list(missing)
 	return out
+
+
+## Whether a living member knows a cleansing spell that lands on a living ailing member (self-only on themselves), MP and silence aside.
+static func _cleanse_reaches(party: Array) -> bool:
+	for c in party:
+		if not _alive(c):
+			continue
+		for id in c.get_known_abilities():
+			var ability: Dictionary = JobSystem.get_ability(str(id))
+			if ability.is_empty() or FieldCast.kind(ability) != "cleanse":
+				continue
+			for t in party:
+				if _alive(t) and not FieldCast._ailments(t).is_empty() and (FieldCast.target_mode(ability) != "self" or t == c):
+					return true
+	return false
 
 
 static func _or_list(parts: Array[String]) -> String:
