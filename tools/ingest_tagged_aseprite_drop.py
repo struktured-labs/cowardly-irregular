@@ -364,7 +364,9 @@ DROPS_20260830 = {
         # shifted +16 and stayed byte-identical. Their word, our slot -- same as bard and rogue.
         "map": {"idle": ("IDLE", 0, 0), "weak": ("Weak", 0, 0), "dead": ("Dead", 0, 0),
                 "victory": ("Celebration", 0, 0),
-                "cast": ("Atk 1", 0, 0), "attack": ("Atk 1", 0, 0)},
+                "cast": ("Atk 1", 0, 0), "attack": ("Atk 1", 0, 0),
+                # 2026-12-03 drop added "Get dmg" (frames 10-13); it replaces hit, composed from idle+weak (9bf53fa5c), her pixels, so no backup.
+                "hit": ("Get dmg", 0, 0)},
     },
 }
 
@@ -460,6 +462,8 @@ DROPS_20260903 = {
         "map": {"idle": ("Idle", 0, 0), "weak": ("Weak", 0, 0), "dead": ("Dead", 0, 0),
                 "victory": ("Celebration", 0, 0),
                 "attack": ("ATK", 0, 0), "stab": ("ATK", 0, 0)},
+                # 2026-12-03 drop added "get dmg" (5 frames, 15-19) but it is NOT mapped yet: hit_<world> are 4 frames and
+                # test_a_battle_move_keeps_its_world_costume requires the artist's count, so they must be rebuilt with it.
     },
     "cleric": {
         "src": "Cleric Main design.aseprite",
