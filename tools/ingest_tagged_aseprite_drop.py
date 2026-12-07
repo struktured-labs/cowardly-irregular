@@ -116,7 +116,20 @@ def selftest() -> int:
         print("FAIL the control is vacuous: append and with_suffix agree here, so "
               "these cases cannot tell the right call from the wrong one")
         bad += 1
-    print(f"\n{len(cases)} cases, {bad} failed")
+    # A missing source must be named before aseprite runs: aseprite exits 0 on a
+    # path that does not exist, so it surfaced as a bare JSONDecodeError (2026-12-07).
+    ghost = Path("no/such/drop/Ghost.aseprite")
+    try:
+        read_tags(ghost)
+        msg = "returned"
+    except FileNotFoundError as e:
+        msg = str(e)
+    except Exception as e:  # noqa: BLE001 -- the old failure shape is the thing judged
+        msg = f"{type(e).__name__}: {e}"
+    ok = "DROP_DIR" in msg and ghost.name in msg
+    bad += not ok
+    print(f"{'ok  ' if ok else 'FAIL'} missing source names itself and DROP_DIR  -> {msg[:70]}")
+    print(f"\n{len(cases) + 1} cases, {bad} failed")
     return 1 if bad else 0
 
 
@@ -143,6 +156,10 @@ def export_frames(src: Path, out_dir: Path, ignore_layers: list[str] | None = No
 
 def read_tags(src: Path) -> dict[str, tuple[int, int]]:
     """Frame ranges per tag, straight from the .aseprite via a JSON data export."""
+    if not src.is_file():
+        raise FileNotFoundError(
+            f"{src.name}: no such source at {src} -- point DROP_DIR at the drop folder "
+            f"(default {REPO / 'tmp/drop_20260827'}; it resolves inside the checkout you run from)")
     with tempfile.TemporaryDirectory() as td:
         data = Path(td) / "d.json"
         # --list-tags is what puts frameTags in the JSON; without it the export
