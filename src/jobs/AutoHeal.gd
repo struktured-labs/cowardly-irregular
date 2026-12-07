@@ -1252,7 +1252,8 @@ static func run(party: Array) -> Dictionary:
 		var injured_only: bool = down0 == 0 and ailing0 == 0
 		var why := "Not enough MP, and no usable items, to help anyone."
 		var gi := gather(party)
-		if (gi["healers"] as Array).is_empty() and (ItemSystem.party_inventory(party)).is_empty():
+		## An Antidote or a Tent in the bag heals no one: "no healing items" is about what heals, not about an empty bag.
+		if (gi["healers"] as Array).is_empty() and not _bag_has(party, "heal"):
 			why = "No one in the party can cast a healing spell, and there are no healing items."
 		elif injured_only and not (gi["healers"] as Array).is_empty() and not _any_reach(gi["members"], gi["healers"]):
 			why = "No one's healing spell reaches who is hurt."
@@ -1351,6 +1352,15 @@ static func _anyone_knows(party: Array, spell_kind: String) -> bool:
 			var ability: Dictionary = JobSystem.get_ability(str(id))
 			if not ability.is_empty() and FieldCast.kind(ability) == spell_kind:
 				return true
+	return false
+
+
+## Whether the party's bag holds an item Auto-Heal may spend of this item_kind ("heal" / "revive" / "cure").
+static func _bag_has(party: Array, kind: String) -> bool:
+	var bag: Dictionary = ItemSystem.party_inventory(party)
+	for id in bag:
+		if item_kind(str(id), ItemSystem.get_item(str(id))) == kind:
+			return true
 	return false
 
 
