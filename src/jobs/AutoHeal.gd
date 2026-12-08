@@ -1295,7 +1295,9 @@ static func run(party: Array) -> Dictionary:
 		## Wounds and more, and the healing spells known are self-only on someone else: reach first, then the rest.
 		elif hurt0 > 0 and (not fallen.is_empty() or ailing0 > 0):
 			var rest := _mp_short_and_unknown(party, fallen, false)
-			why = "No one's healing spell reaches who is hurt; %s" % (rest.left(1).to_lower() + rest.substr(1))
+			## Both reaches lead: joined by "and", so the semicolon is left to separate MP or a missing spell.
+			var join := ", and " if rest.begins_with("No one's cleansing spell reaches") else "; "
+			why = "No one's healing spell reaches who is hurt%s%s" % [join, rest.left(1).to_lower() + rest.substr(1)]
 		var hushed := _silenced_who_could_help(party)
 		if not hushed.is_empty():
 			why = "%s %s silenced, and there's nothing to cure it with." % [", ".join(hushed), "is" if hushed.size() == 1 else "are"]
