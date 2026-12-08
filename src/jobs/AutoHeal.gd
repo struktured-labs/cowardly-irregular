@@ -1272,7 +1272,10 @@ static func run(party: Array) -> Dictionary:
 		if hurt0 == 0 and not fallen.is_empty() and ailing0 > 0:
 			var rv := _anyone_knows_a_revive(party)
 			var cl := _anyone_knows(party, "cleanse")
-			if rv and cl:
+			## The cleansing spells known are self-only on someone else: reach first, then the revival.
+			if cl and not _cleanse_reaches(party):
+				why = "No one's cleansing spell reaches %s; %s" % [_ailing_list(party), ("not enough MP to revive %s." if rv else "nobody knows a revival spell for %s.") % ", ".join(fallen)]
+			elif rv and cl:
 				why = "Not enough MP to revive %s or cure %s." % [", ".join(fallen), _ailing_list(party)]
 			elif rv:
 				why = "Not enough MP to revive %s, and nobody knows a cleansing spell to cure %s." % [", ".join(fallen), _ailing_list(party)]
