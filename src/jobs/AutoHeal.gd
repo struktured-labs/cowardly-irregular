@@ -1306,7 +1306,7 @@ static func run(party: Array) -> Dictionary:
 				unknown.append("a healing spell")
 			if not fallen.is_empty() and not _anyone_knows(party, "revive"):
 				unknown.append("a revival spell for %s" % ", ".join(fallen))
-			var ailing_too := _ailing_beyond_the_hush(party, hushed, false)
+			var ailing_too := _ailing_beyond_the_hush(party, hushed)
 			if not ailing_too.is_empty() and not _anyone_knows(party, "cleanse"):
 				unknown.append("a cleansing spell for %s" % ", ".join(ailing_too))
 			var tail := "" if unknown.is_empty() else "; nobody knows %s" % _or_list(unknown)
@@ -1341,7 +1341,8 @@ static func run(party: Array) -> Dictionary:
 		else:
 			if m.current_hp < m.max_hp:
 				still_hurt += 1
-			if not _item_ailments(m).is_empty():
+			## Doom counts: no item lifts it, but it is still left, and it kills.
+			if not FieldCast._ailments(m).is_empty():
 				still_ailing += 1
 	if still_down > 0:
 		left.append("%d still down" % still_down)
@@ -1362,7 +1363,7 @@ static func run(party: Array) -> Dictionary:
 			unknown_hushed.append("healing")
 		if still_down > 0 and not _anyone_knows(party, "revive"):
 			unknown_hushed.append("revival")
-		if not _ailing_beyond_the_hush(party, hushed_left, true).is_empty() and not _anyone_knows(party, "cleanse"):
+		if not _ailing_beyond_the_hush(party, hushed_left).is_empty() and not _anyone_knows(party, "cleanse"):
 			unknown_hushed.append("cleansing")
 		if not unknown_hushed.is_empty():
 			stuck += ", and nobody knows a %s spell" % _or_list(unknown_hushed)
@@ -1538,12 +1539,12 @@ static func _cleanse_reaches(party: Array) -> bool:
 
 
 ## Who is ailing with more than a hushed healer's own silence, which the silenced line already names.
-static func _ailing_beyond_the_hush(party: Array, hushed: Array[String], item_only: bool) -> Array[String]:
+static func _ailing_beyond_the_hush(party: Array, hushed: Array[String]) -> Array[String]:
 	var out: Array[String] = []
 	for c in party:
 		if not _alive(c):
 			continue
-		var left: Array = (_item_ailments(c) if item_only else FieldCast._ailments(c)).duplicate()
+		var left: Array = FieldCast._ailments(c).duplicate()
 		if hushed.has(str(c.combatant_name)):
 			left.erase("silence")
 		if not left.is_empty():
