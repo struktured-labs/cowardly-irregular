@@ -34,7 +34,9 @@ import argparse
 import json
 import os
 import re
+import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 
@@ -238,6 +240,8 @@ def patch_web_shell(build_dir, music_packs):
     open(html_path, "w", encoding="utf-8").write(html)
     print(f"[pck-split] patched {html_path} extra packs {names} fileSizes {sizes}")
 
+    patch_release_packs(build_dir)
+
     sw_path = os.path.join(build_dir, "index.service.worker.js")
     if os.path.isfile(sw_path):
         sw = open(sw_path, encoding="utf-8").read()
@@ -259,6 +263,33 @@ def patch_web_shell(build_dir, music_packs):
         sw, nsub = re.subn(r"const CACHE_VERSION = '([^']*)';", _bump, sw, count=1)
         open(sw_path, "w", encoding="utf-8").write(sw)
         print(f"[pck-split] patched {sw_path} CACHEABLE_FILES {listed}")
+
+
+# #578: the shell frees the packs' MEMFS copies on pagehide; FS is not exported,
+# so give Module one function that can. Measured on .873 under a 1950 MB cap:
+# reload x2 then New Game 3 survived 3/3 with it, 1/3 without.
+RELEASE_ANCHOR = 'Module["copyToFS"]=GodotFS.copy_to_fs;'
+RELEASE_FN = ('Module["releasePacks"]=function(paths){let n=0;for(const p of paths){try{'
+              'const nd=FS.lookupPath(p).node;if(nd&&nd.contents){n+=nd.usedBytes||nd.contents.length;'
+              'nd.contents=null;nd.usedBytes=0}}catch(e){}}return n};')
+
+
+def patch_release_packs(build_dir):
+    """Add Module.releasePacks to the exported index.js (idempotent)."""
+    js_path = os.path.join(build_dir, "index.js")
+    if not os.path.isfile(js_path):
+        return False
+    js = open(js_path, encoding="utf-8").read()
+    if RELEASE_FN in js:
+        return True
+    if js.count(RELEASE_ANCHOR) != 1:
+        raise Error(f"index.js has {js.count(RELEASE_ANCHOR)} copies of {RELEASE_ANCHOR!r}, "
+                    "expected 1 -- did the Godot web runtime change? The pagehide pack "
+                    "release (#578) cannot be installed.")
+    js = js.replace(RELEASE_ANCHOR, RELEASE_ANCHOR + RELEASE_FN)
+    open(js_path, "w", encoding="utf-8").write(js)
+    print(f"[pck-split] patched {js_path} Module.releasePacks (#578)")
+    return True
 
 
 def extracted_budget(build_dir, file_limit=PCK_LIMIT, total_limit=TOTAL_LIMIT,
@@ -489,6 +520,56 @@ def selftest():
             raise AssertionError("expected per-file cap error")
 
         arm("extracted_budget blocks a file at/over the cap", _budget_blocks)
+
+        def _release_patch():
+            js = os.path.join(d, "index.js")
+            open(js, "w").write('a;' + RELEASE_ANCHOR + 'b;')
+            assert patch_release_packs(d) is True
+            out = open(js).read()
+            assert out.count(RELEASE_FN) == 1, out
+            assert out.index(RELEASE_ANCHOR) < out.index(RELEASE_FN)
+            patch_release_packs(d)
+            assert open(js).read().count(RELEASE_FN) == 1, "not idempotent"
+
+        arm("patch_release_packs installs Module.releasePacks once", _release_patch)
+
+        def _release_refuses():
+            js = os.path.join(d, "index.js")
+            open(js, "w").write('runtime without the anchor;')
+            try:
+                patch_release_packs(d)
+            except Error as e:
+                if "copyToFS" in str(e):
+                    return
+                raise
+            raise AssertionError("a runtime without the anchor was accepted")
+
+        arm("patch_release_packs refuses a runtime it cannot patch", _release_refuses)
+
+        def _shell_calls_release():
+            shell = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "shell.html")
+            src = open(shell, encoding="utf-8").read()
+            i = src.find("addEventListener('pagehide'")
+            assert i >= 0, "web/shell.html has no pagehide handler"
+            assert "releasePacks(" in src[i:i + 1200], "the pagehide handler does not call releasePacks"
+            assert "GODOT_EXTRA_PACKS" in src[i:i + 1200], "the pagehide handler skips the music packs"
+
+        arm("web/shell.html releases the packs on pagehide", _shell_calls_release)
+
+        def _release_frees():
+            node_bin = shutil.which("node")
+            if node_bin is None:
+                return
+            js = ("const FS={files:{'/index.pck':{contents:new Uint8Array(10),usedBytes:10},"
+                  "'/m.pck':{contents:new Uint8Array(4),usedBytes:4}},lookupPath(p){"
+                  "const nd=this.files[p];if(!nd)throw new Error('ENOENT');return {node:nd};}};"
+                  "const Module={};" + RELEASE_FN +
+                  "const n=Module.releasePacks(['index.pck','/index.pck','/m.pck','/nope']);"
+                  "if(n!==14||FS.files['/index.pck'].contents!==null)process.exit(1);")
+            r = subprocess.run([node_bin, "-e", js], capture_output=True, text=True, timeout=30)
+            assert r.returncode == 0, f"releasePacks did not free 14 B: {r.stderr[:300]}"
+
+        arm("Module.releasePacks frees what it finds and skips what it cannot", _release_frees)
 
     print(f"[pck-split] selftest {passed} passed, {failed} failed")
     return 0 if failed == 0 else 4
