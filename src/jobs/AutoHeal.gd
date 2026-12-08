@@ -1306,6 +1306,9 @@ static func run(party: Array) -> Dictionary:
 				unknown.append("a healing spell")
 			if not fallen.is_empty() and not _anyone_knows(party, "revive"):
 				unknown.append("a revival spell for %s" % ", ".join(fallen))
+			var ailing_too := _ailing_beyond_the_hush(party, hushed, false)
+			if not ailing_too.is_empty() and not _anyone_knows(party, "cleanse"):
+				unknown.append("a cleansing spell for %s" % ", ".join(ailing_too))
 			var tail := "" if unknown.is_empty() else "; nobody knows %s" % _or_list(unknown)
 			why = "%s %s silenced, and there's nothing to cure it with%s." % [", ".join(hushed), "is" if hushed.size() == 1 else "are", tail]
 		return _result(false, why, [], spent, {}, [], [], {})
@@ -1359,6 +1362,8 @@ static func run(party: Array) -> Dictionary:
 			unknown_hushed.append("healing")
 		if still_down > 0 and not _anyone_knows(party, "revive"):
 			unknown_hushed.append("revival")
+		if not _ailing_beyond_the_hush(party, hushed_left, true).is_empty() and not _anyone_knows(party, "cleanse"):
+			unknown_hushed.append("cleansing")
 		if not unknown_hushed.is_empty():
 			stuck += ", and nobody knows a %s spell" % _or_list(unknown_hushed)
 	## Only the fallen are left and nobody knows a revival spell: that, not MP, is why.
@@ -1530,6 +1535,20 @@ static func _cleanse_reaches(party: Array) -> bool:
 				if _alive(t) and not FieldCast._ailments(t).is_empty() and (FieldCast.target_mode(ability) != "self" or t == c):
 					return true
 	return false
+
+
+## Who is ailing with more than a hushed healer's own silence, which the silenced line already names.
+static func _ailing_beyond_the_hush(party: Array, hushed: Array[String], item_only: bool) -> Array[String]:
+	var out: Array[String] = []
+	for c in party:
+		if not _alive(c):
+			continue
+		var left: Array = (_item_ailments(c) if item_only else FieldCast._ailments(c)).duplicate()
+		if hushed.has(str(c.combatant_name)):
+			left.erase("silence")
+		if not left.is_empty():
+			out.append(str(c.combatant_name))
+	return out
 
 
 static func _or_list(parts: Array[String]) -> String:
