@@ -1300,7 +1300,14 @@ static func run(party: Array) -> Dictionary:
 			why = "No one's healing spell reaches who is hurt%s%s" % [join, rest.left(1).to_lower() + rest.substr(1)]
 		var hushed := _silenced_who_could_help(party)
 		if not hushed.is_empty():
-			why = "%s %s silenced, and there's nothing to cure it with." % [", ".join(hushed), "is" if hushed.size() == 1 else "are"]
+			## Curing the silence would still leave a need no one has the spell for: name that spell too.
+			var unknown: Array[String] = []
+			if hurt0 > 0 and not _anyone_knows(party, "heal"):
+				unknown.append("a healing spell")
+			if not fallen.is_empty() and not _anyone_knows(party, "revive"):
+				unknown.append("a revival spell for %s" % ", ".join(fallen))
+			var tail := "" if unknown.is_empty() else "; nobody knows %s" % _or_list(unknown)
+			why = "%s %s silenced, and there's nothing to cure it with%s." % [", ".join(hushed), "is" if hushed.size() == 1 else "are", tail]
 		return _result(false, why, [], spent, {}, [], [], {})
 	var item_parts: Array[String] = []
 	for nm in ctx["items"]:
