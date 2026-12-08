@@ -1438,17 +1438,26 @@ static func _mp_short_and_unknown(party: Array, fallen: Array[String], with_heal
 			can.append("revive %s" % ", ".join(fallen))
 		else:
 			cannot.append("a revival spell for %s" % ", ".join(fallen))
+	## A cleansing spell known but self-only on someone else: reach, not MP, is why the ailing are left.
+	var unreached := ""
 	if _ailing_list(party) != "":
-		if _anyone_knows(party, "cleanse"):
+		if _anyone_knows(party, "cleanse") and _cleanse_reaches(party):
 			can.append("cure %s" % _ailing_list(party))
+		elif _anyone_knows(party, "cleanse"):
+			unreached = "No one's cleansing spell reaches %s" % _ailing_list(party)
 		else:
 			cannot.append("a cleansing spell to cure %s" % _ailing_list(party))
-	if can.is_empty():
-		return "Nobody knows %s." % _or_list(cannot)
-	var why := "Not enough MP to %s" % _or_list(can)
-	if not cannot.is_empty():
-		why += ", and nobody knows %s" % _or_list(cannot)
-	return why + "."
+	var why := ""
+	if can.is_empty() and not cannot.is_empty():
+		why = "Nobody knows %s." % _or_list(cannot)
+	elif not can.is_empty():
+		why = "Not enough MP to %s" % _or_list(can)
+		if not cannot.is_empty():
+			why += ", and nobody knows %s" % _or_list(cannot)
+		why += "."
+	if unreached == "":
+		return why
+	return unreached + "." if why == "" else "%s; %s" % [unreached, why.left(1).to_lower() + why.substr(1)]
 
 
 ## "revival" when two or more needs are left and at least one, not all, has no known spell; "" otherwise.
