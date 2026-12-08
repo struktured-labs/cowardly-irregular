@@ -1352,6 +1352,9 @@ static func run(party: Array) -> Dictionary:
 	## Only ailments are left and the cleansing spells known are self-only on someone else: reach, not MP, is why.
 	if hushed_left.is_empty() and still_ailing > 0 and still_hurt == 0 and still_down == 0 and _anyone_knows(party, "cleanse") and not _cleanse_reaches(party):
 		stuck = "No one's cleansing spell reaches who is ailing"
+	## The fallen and ailments are left and the cleansing spells known cannot reach: reach first, then the fallen.
+	if hushed_left.is_empty() and still_ailing > 0 and still_down > 0 and still_hurt == 0 and _anyone_knows(party, "cleanse") and not _cleanse_reaches(party):
+		stuck = "No one's cleansing spell reaches who is ailing" + _rest_after_reach(party, still_down, 0)
 	if hushed_left.is_empty() and still_down > 0 and still_ailing > 0 and still_hurt == 0 and not _anyone_knows(party, "revive") and not _anyone_knows(party, "cleanse"):
 		stuck = "Nobody knows a revival or cleansing spell, and no item helps"
 	## Only wounds are left and nobody knows a healing spell: that, not MP, is why.
