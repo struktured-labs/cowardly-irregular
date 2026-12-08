@@ -1478,18 +1478,25 @@ static func _missing_spells_left(party: Array, hurt: int, down: int, ailing: int
 static func _rest_after_reach(party: Array, down: int, ailing: int) -> String:
 	var known := false
 	var missing: Array[String] = []
+	## A cleansing spell known but self-only on someone else: reach, not MP, is why the ailing are left.
+	var unreached := ailing > 0 and _anyone_knows(party, "cleanse") and not _cleanse_reaches(party)
 	for need in [[down, "revive", "revival"], [ailing, "cleanse", "cleansing"]]:
 		if int(need[0]) > 0:
 			if _anyone_knows(party, str(need[1])):
-				known = true
+				known = known or not (unreached and str(need[1]) == "cleanse")
 			else:
 				missing.append(str(need[2]))
-	var out := ""
+	var clauses: Array[String] = []
+	if unreached:
+		clauses.append("no one's cleansing spell reaches who is ailing")
 	if known:
-		out += (", out of MP and items for the rest" if not missing.is_empty() else ", and out of MP and items for the rest")
+		clauses.append("out of MP and items for the rest")
 	if not missing.is_empty():
-		out += ", and nobody knows a %s spell" % _or_list(missing)
-	return out
+		clauses.append("nobody knows a %s spell" % _or_list(missing))
+	if clauses.is_empty():
+		return ""
+	clauses[-1] = "and " + clauses[-1]
+	return ", " + ", ".join(clauses)
 
 
 ## Whether a living member knows a cleansing spell that lands on a living ailing member (self-only on themselves), MP and silence aside.
