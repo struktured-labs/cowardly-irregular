@@ -254,6 +254,7 @@ def patch_web_shell(build_dir, music_packs):
                 listed.append(n)
         new = "const CACHEABLE_FILES = " + json.dumps(listed) + ";"
         sw = sw[:m.start()] + new + sw[m.end():]
+        sw = patch_worker_low_memory(sw)
         # Bump CACHE_VERSION so a tab with the old worker refetchs.
         def _bump(mm):
             v = mm.group(1)
@@ -263,6 +264,28 @@ def patch_web_shell(build_dir, music_packs):
         sw, nsub = re.subn(r"const CACHE_VERSION = '([^']*)';", _bump, sw, count=1)
         open(sw_path, "w", encoding="utf-8").write(sw)
         print(f"[pck-split] patched {sw_path} CACHEABLE_FILES {listed}")
+
+
+# #578 Option B (struktured 2026-12-08): web/shell.html registers the worker as
+# index.service.worker.js?lowmem=1 on a Tesla or a <= 4 GB device. There the worker
+# must not hold the big files (pck, music packs, wasm): served out of Cache Storage
+# they killed the first reload on a 1950 MB tab. Desktop keeps the cache.
+LOW_MEMORY_MARK = "COWIR_LOW_MEMORY"
+LOW_MEMORY_JS = ("const COWIR_LOW_MEMORY = new URL(self.location.href).searchParams.get('lowmem') === '1';\n"
+                 "if (COWIR_LOW_MEMORY) { CACHEABLE_FILES.length = 0; } // #578: a low-memory tab streams the big files\n")
+
+
+def patch_worker_low_memory(sw):
+    """Make CACHEABLE_FILES empty when the worker was registered with ?lowmem=1 (idempotent)."""
+    if LOW_MEMORY_MARK in sw:
+        return sw
+    m = re.search(r"const CACHEABLE_FILES = \[[^\]]*\];\n", sw)
+    if not m:
+        raise Error("service worker has no CACHEABLE_FILES line to gate for low-memory devices (#578)")
+    if sw.find("FULL_CACHE", m.end()) < 0:
+        raise Error("service worker has no FULL_CACHE after CACHEABLE_FILES -- the low-memory gate "
+                    "(#578) must run before FULL_CACHE is built")
+    return sw[:m.end()] + LOW_MEMORY_JS + sw[m.end():]
 
 
 # #578: the shell frees the packs' MEMFS copies on pagehide; FS is not exported,
@@ -570,6 +593,67 @@ def selftest():
             assert r.returncode == 0, f"releasePacks did not free 14 B: {r.stderr[:300]}"
 
         arm("Module.releasePacks frees what it finds and skips what it cannot", _release_frees)
+
+        worker_head = (
+            "const CACHED_FILES = [\"index.html\",\"index.js\"];\n"
+            "const CACHEABLE_FILES = [\"index.wasm\",\"index.pck\"];\n"
+            "const FULL_CACHE = CACHED_FILES.concat(CACHEABLE_FILES);\n")
+
+        def _worker_gate():
+            sw = patch_worker_low_memory(worker_head)
+            assert sw.count(LOW_MEMORY_MARK) == 2, sw
+            assert patch_worker_low_memory(sw) == sw, "not idempotent"
+            assert sw.index("COWIR_LOW_MEMORY") < sw.index("const FULL_CACHE"), \
+                "the gate runs after FULL_CACHE is built, so it changes nothing"
+            node_bin = shutil.which("node")
+            if node_bin is None:
+                return
+            for query, want in (("?lowmem=1", "index.html,index.js"),
+                                ("", "index.html,index.js,index.wasm,index.pck")):
+                js = ("const self={location:{href:'https://x.test/index.service.worker.js" + query + "'}};"
+                      + sw + "process.stdout.write(FULL_CACHE.join(','));")
+                r = subprocess.run([node_bin, "-e", js], capture_output=True, text=True, timeout=30)
+                assert r.returncode == 0, r.stderr[:300]
+                assert r.stdout == want, f"query {query!r}: FULL_CACHE={r.stdout!r}, want {want!r}"
+
+        arm("the worker drops the big files only when registered with ?lowmem=1", _worker_gate)
+
+        def _worker_gate_refuses():
+            try:
+                patch_worker_low_memory("const CACHED_FILES = [];\n")
+            except Error as e:
+                if "CACHEABLE_FILES" in str(e):
+                    return
+                raise
+            raise AssertionError("a worker without CACHEABLE_FILES was accepted")
+
+        arm("the low-memory gate refuses a worker it cannot patch", _worker_gate_refuses)
+
+        def _shell_low_memory_rule():
+            shell = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "shell.html")
+            src = open(shell, encoding="utf-8").read()
+            i = src.find("function cowirLowMemoryDevice()")
+            j = src.find("const engine = new Engine(GODOT_CONFIG);")
+            assert 0 <= i < j, "web/shell.html does not decide low memory before the Engine is built"
+            node_bin = shutil.which("node")
+            if node_bin is None:
+                return
+            block = src[i:j]
+            tesla = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                     "Chrome/140.0.7339.207 Safari/537.36 Tesla/2026.26.100.1")
+            desk = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/140.0 Safari/537.36"
+            cases = ((tesla, "undefined", True), (tesla, "8", True), (desk, "8", False),
+                     (desk, "4", True), (desk, "2", True), (desk, "undefined", False))
+            for ua, dm, want in cases:
+                js = ("const navigator={userAgent:" + json.dumps(ua) + ",deviceMemory:" + dm + "};"
+                      "const GODOT_CONFIG={serviceWorker:'index.service.worker.js'};" + block +
+                      "process.stdout.write(GODOT_CONFIG.serviceWorker);")
+                r = subprocess.run([node_bin, "-e", js], capture_output=True, text=True, timeout=30)
+                assert r.returncode == 0, r.stderr[:300]
+                got = r.stdout.endswith("?lowmem=1")
+                assert got == want, f"ua={ua[-24:]!r} deviceMemory={dm}: lowmem={got}, want {want}"
+
+        arm("web/shell.html flags a Tesla or a <= 4 GB device for the worker", _shell_low_memory_rule)
 
     print(f"[pck-split] selftest {passed} passed, {failed} failed")
     return 0 if failed == 0 else 4
