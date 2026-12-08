@@ -1365,6 +1365,9 @@ static func run(party: Array) -> Dictionary:
 		var gl := gather(party)
 		if not (gl["healers"] as Array).is_empty() and not _any_reach(gl["members"], gl["healers"]):
 			stuck = "No one's healing spell reaches who is hurt" + _rest_after_reach(party, still_down, still_ailing)
+	## Wounds are left beside ailments the cleansing spells known cannot reach: reach for the ailing, MP for the rest.
+	if hushed_left.is_empty() and still_hurt > 0 and still_ailing > 0 and stuck == "Out of MP and items" and _anyone_knows(party, "heal") and _anyone_knows(party, "cleanse") and not _cleanse_reaches(party):
+		stuck = "No one's cleansing spell reaches who is ailing" + (", out of MP and items for the rest, and nobody knows a revival spell" if still_down > 0 and not _anyone_knows(party, "revive") else ", and out of MP and items for the rest")
 	## Wounds and something else are left, and nobody knows a spell for any of it: name every missing spell.
 	var unknown_left := _every_spell_unknown(party, still_hurt, still_down, still_ailing)
 	if hushed_left.is_empty() and unknown_left != "":
