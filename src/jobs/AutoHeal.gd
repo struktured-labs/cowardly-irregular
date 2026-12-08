@@ -1311,6 +1311,9 @@ static func run(party: Array) -> Dictionary:
 				unknown.append("a cleansing spell for %s" % ", ".join(ailing_too))
 			var tail := "" if unknown.is_empty() else "; nobody knows %s" % _or_list(unknown)
 			why = "%s %s silenced, and there's nothing to cure it with%s." % [", ".join(hushed), "is" if hushed.size() == 1 else "are", tail]
+		## Someone permanently dead is not left for want of MP: say so, as the nothing-to-do refusal does.
+		if not gone.is_empty():
+			why += " %s can't be brought back." % ", ".join(gone)
 		return _result(false, why, [], spent, {}, [], [], {})
 	var item_parts: Array[String] = []
 	for nm in ctx["items"]:
@@ -1406,6 +1409,10 @@ static func run(party: Array) -> Dictionary:
 	var lines: Array[String] = ["Auto-Heal: %d MP spent" % spent]
 	for d in detail:
 		lines.append(d.substr(0, 1).to_upper() + d.substr(1))
+	## Someone permanently dead was never on the list: name them, so the summary does not read as if they were missed.
+	if not gone.is_empty():
+		text += " %s can't be brought back." % ", ".join(gone)
+		lines.append("%s can't be brought back" % ", ".join(gone))
 	if not left.is_empty():
 		lines.append("%s: %s" % [stuck, ", ".join(left)])
 	var casts: Array[String] = []
