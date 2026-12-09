@@ -854,7 +854,7 @@ func _rebuild_rule_display() -> void:
 		bar_area_w = _rule_panel.size.x - 24
 
 	for r in sorted_rules:
-		var row = _create_rule_trigger_row(r["desc"], r["count"], max_count, bar_area_w)
+		var row = _create_rule_trigger_row(r["desc"], r["count"], max_count, bar_area_w, _text_w("x%d" % max_count, 14))
 		_rule_container.add_child(row)
 		## ⛔ ONLY NOW. A width given while the row was still off the tree was replaced by the text's full
 		## width as the row entered it (measured: 638 px for a 282 px slot), so the ellipsis never fired and
@@ -863,7 +863,7 @@ func _rebuild_rule_display() -> void:
 
 
 func _create_rule_trigger_row(desc: String, count: int, max_count: int,
-		bar_area_w: float) -> Control:
+		bar_area_w: float, count_w: float = 0.0) -> Control:
 	"""Create a single rule trigger row with label, count, and frequency bar."""
 	## The row is the face's line plus the bar under it; it was a typed 22 px, two short of the pixel face's line.
 	var lh: float = _line_h(14)
@@ -892,8 +892,8 @@ func _create_rule_trigger_row(desc: String, count: int, max_count: int,
 	count_lbl.add_theme_color_override("font_color", LABEL_COLOR)
 	row.add_child(count_lbl)
 
-	# Frequency bar background: past the count, however wide the face draws it
-	var bar_x = maxf(bar_area_w * 0.65, count_lbl.position.x + _text_w(count_lbl.text, 14) + 6.0)
+	# Frequency bar background: past the WIDEST count (the largest has the most digits), so every row's bar starts in one column
+	var bar_x = maxf(bar_area_w * 0.65, count_lbl.position.x + maxf(count_w, _text_w(count_lbl.text, 14)) + 6.0)
 	var bar_w = maxf(0.0, bar_area_w * 0.99 - bar_x)
 
 	var bar_bg = ColorRect.new()
