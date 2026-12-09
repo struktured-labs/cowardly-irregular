@@ -1,0 +1,69 @@
+extends SceneTree
+
+## The key-item popup and the recipe card at 100% and 200% Text Size, worst authored text and a short one.
+## Run through tools/story_popup_shots.sh; frames land in tmp/story_popups/.
+
+const OUT := "res://tmp/story_popups"
+const SIZES := [1.0, 2.0]
+const ITEM_WORST := {"item_id": "arbiter_fragment", "name": "Arbiter's Stopped Question",
+	"description": "A question mark that has stopped asking. Grants +12 MP and the passive Sufficient: the bearer's spells always meet their minimum damage threshold regardless of resistance. The Arbiter found the function. She stopped asking whether it was enough. Tooltip: \"Evaluation: suspended. Reason: unnecessary.\""}
+const ITEM_SHORT := {"item_id": "luck_charm_minor", "name": "Luck Charm", "description": "A chip of amber."}
+const RECIPE_WORST := {"icon_key": "icon_defer_at_low_ap", "name": "Strategic Cowardice", "line": "Deferred at 0 AP or less 10 times",
+	"flavour": "The title was never ironic.", "rarity": "rare", "progress": 10, "threshold": 10}
+
+
+func _init() -> void:
+	await process_frame
+	await process_frame
+	var gs = root.get_node_or_null("GameState")
+	if gs == null:
+		print("[SHOT] FAIL: no GameState")
+		quit(1)
+		return
+	DirAccess.make_dir_recursive_absolute(OUT)
+	var bg := ColorRect.new()
+	bg.color = Color(0.18, 0.3, 0.2)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(bg)
+	## Loaded at run time: a SceneTree script compiles before the autoloads these classes name exist.
+	var item_cls: GDScript = load("res://src/ui/KeyItemPopup.gd")
+	var recipe_cls: GDScript = load("res://src/ui/RecipeReveal.gd")
+	var ok := true
+	for s in SIZES:
+		gs.text_size_scale = float(s)
+		var tag := "%d" % int(round(float(s) * 100.0))
+		ok = await _shoot(item_cls.show_item(root, ITEM_WORST), "item_worst_" + tag) and ok
+		ok = await _shoot(item_cls.show_item(root, ITEM_SHORT), "item_short_" + tag) and ok
+		ok = await _shoot(recipe_cls.show_recipe(root, RECIPE_WORST), "recipe_worst_" + tag) and ok
+	gs.text_size_scale = 1.0
+	print("[SHOT] %s" % ("DONE" if ok else "FAIL"))
+	quit(0 if ok else 1)
+
+
+## Waits out the entrance on the wall clock, saves one frame, then frees the popup.
+func _shoot(node: Node, label: String) -> bool:
+	if node == null:
+		print("[SHOT] FAIL: %s did not build" % label)
+		return false
+	var t0: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 3500:
+		await process_frame
+	## The popup dims the whole screen, so shot_guard's colour floor reads it as empty; prove it drew text instead.
+	var texts := _drawn_text(node)
+	var ok: bool = texts > 0
+	if ok:
+		root.get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path(OUT + "/%s.png" % label))
+	print("[SHOT] %s %s (%d visible labels)" % [label, "ok" if ok else "FAIL: nothing drawn", texts])
+	node.queue_free()
+	await process_frame
+	await process_frame
+	return ok
+
+
+func _drawn_text(n: Node) -> int:
+	var c := 0
+	if n is Label and (n as Label).is_visible_in_tree() and (n as Label).text.strip_edges() != "":
+		c += 1
+	for k in n.get_children():
+		c += _drawn_text(k)
+	return c
