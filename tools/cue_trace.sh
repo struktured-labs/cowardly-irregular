@@ -311,7 +311,7 @@ selftest() {
     # a quote, so the bound is structural; an imperative `find(quote, i)` has no bound unless you
     # give it one, and that form imported an unrelated string 40 lines away in @cowir-battle's
     # _literals (measured on a reimplementation, not read).
-    local prod="src/audio/SoundManager.gd"
+    local prod; prod="$(dirname "$_REPO_TMP")/src/audio/SoundManager.gd"
     if [ -f "$prod" ]; then
         local shapes=0 unmatched=0 line probe
         while IFS= read -r line; do
@@ -389,7 +389,7 @@ selftest() {
             fail=$((fail+1)); printf '  FAIL  %-56s (%s unreadable)\n' "a print I cannot read may emit an [SFX] shape" "$nonlit"
             command grep -anE 'print\([^"]' "$prod" | head -3 | sed 's/^/          /'
         fi
-    elif git rev-parse --show-toplevel >/dev/null 2>&1; then
+    elif git -C "$(dirname "$_REPO_TMP")" rev-parse --show-toplevel >/dev/null 2>&1; then
         # ⛔ A SKIP THAT SHARES ITS VERDICT WITH A PASS. Measured: with the producer RENAMED this
         # arm printed SKIP and the selftest reported "30 passed, 0 failed" — a vacuous green on the
         # one arm that runs in the publish corpus. @cowir-sfx hit the identical shape (an arm
@@ -411,6 +411,17 @@ selftest() {
         pass=$((pass+1)); printf '  ok    %-56s\n' "run from outside the repo, scratch is the repo's tmp/"
     else
         fail=$((fail+1)); keep=1; printf '  FAIL  %-56s (exit %s)\n' "run from outside the repo, scratch left the repo's tmp/" "$ec3"
+    fi
+
+    # The whole selftest, run from a folder that is not the repo root, must judge the same producer.
+    if [ -z "${CUE_TRACE_NESTED:-}" ]; then
+        out="$(cd "$dir/elsewhere" && CUE_TRACE_NESTED=1 "$self" --selftest 2>&1)"; local ec4=$?
+        if [ "$ec4" -eq 0 ] && [[ $out == *"every [SFX] shape the producer emits is classified"* ]]; then
+            pass=$((pass+1)); printf '  ok    %-56s\n' "the selftest finds the producer from any cwd"
+        else
+            fail=$((fail+1)); keep=1; printf '  FAIL  %-56s (exit %s)\n' "the selftest lost the producer outside the repo root" "$ec4"
+            command grep -a 'FAIL' <<<"$out" | head -3 | sed 's/^/          /'
+        fi
     fi
 
     out="$("$self" "$dir/nope.log" 2>&1)"; local ec2=$?
