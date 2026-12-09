@@ -89,7 +89,7 @@ static func apply(m: Dictionary, party: Array, foes: Array, heal_pct: float = 0.
 	var debuff_mod := float(MusicMechanics.balance("cameo_debuff_modifier", 0.85))
 	var touched: Array = []
 	for c in side:
-		if not (c is Combatant) or not is_instance_valid(c) or not c.is_alive:
+		if not is_instance_valid(c) or not (c is Combatant) or not c.is_alive:
 			continue
 		if status == "heal":
 			c.heal(maxi(1, int(c.max_hp * heal_pct)))
