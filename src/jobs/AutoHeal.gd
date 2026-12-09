@@ -714,56 +714,16 @@ static func plan_items(members: Array, items: Array, kinds: Array = ["revive", "
 				hp[i] = g_hp[i]
 			stock = g_stock
 	if kinds.has("cure"):
-		for i in range(n):
-			if not alive[i]:
-				continue
-			var remaining: Array = []
-			for s2 in members[i].get("ailments", []):
-				remaining.append(str(s2))
-			var guard2 := 0
-			while not remaining.is_empty() and guard2 < 16:
-				guard2 += 1
-				## Cheapest single item per remaining ailment, and the cheapest cure-all.
-				var singles_total := 0
-				var all_single := true
-				var single_pick := {}
-				for st in remaining:
-					var b: Dictionary = {}
-					for it in items:
-						if str(it["kind"]) == "cure" and int(stock[str(it["id"])]) > 0 and (it.get("cures", []) as Array).has(st):
-							if b.is_empty() or int(it["price"]) < int(b["price"]) or (int(it["price"]) == int(b["price"]) and str(it["id"]) < str(b["id"])):
-								b = it
-					if b.is_empty():
-						all_single = false
-					else:
-						single_pick[st] = b
-				var picked_set := {}
-				for st in single_pick:
-					picked_set[str(single_pick[st]["id"])] = single_pick[st]
-				for k in picked_set:
-					singles_total += int(picked_set[k]["price"])
-				var cure_all: Dictionary = {}
-				for it in items:
-					if str(it["kind"]) == "cure" and bool(it.get("cure_all", false)) and int(stock[str(it["id"])]) > 0:
-						if cure_all.is_empty() or int(it["price"]) < int(cure_all["price"]):
-							cure_all = it
-				var use_all := not cure_all.is_empty() and (not all_single or (int(cure_all["price"]) <= singles_total and remaining.size() > 1))
-				if use_all:
-					stock[str(cure_all["id"])] = int(stock[str(cure_all["id"])]) - 1
-					uses.append({"item": str(cure_all["id"]), "targets": [i]})
-					remaining.clear()
-				elif not single_pick.is_empty():
-					for k in picked_set:
-						if int(stock[k]) <= 0:
-							continue
-						stock[k] = int(stock[k]) - 1
-						uses.append({"item": str(k), "targets": [i]})
-						var cured: Array = picked_set[k].get("cures", [])
-						remaining = remaining.filter(func(x): return not cured.has(x))
-					## Anything no item can lift stays as it is.
-					remaining.clear()
-				else:
-					break
+		## The member-by-member pick, then the exact best (most ailments lifted, then least gold) when it does better.
+		var greedy_stock: Dictionary = stock.duplicate()
+		var greedy := _cure_items_greedy(members, items, alive, greedy_stock)
+		var exact := _cure_items_exact(members, items, alive, stock, _cure_score(members, items, greedy))
+		if exact.is_empty():
+			uses.append_array(greedy)
+			stock = greedy_stock
+		else:
+			uses.append_array(exact["uses"])
+			stock = exact["stock"]
 	return {"uses": uses, "hp_after": hp, "alive_after": alive}
 
 
@@ -838,6 +798,166 @@ static func _items_bnb(d: Array, stock: Dictionary, heals: Array, gold: int, pat
 		path.append({"item": id, "targets": targets})
 		_items_bnb(nd, ns, heals, gold + int(it["price"]), path, ctx)
 		path.pop_back()
+
+
+## The cure stage pick by pick (mutates stock), returning the uses: each living member in turn, the cheapest single
+## item per ailment, or the cheapest cure-all when singles can't cover it or it costs no more.
+static func _cure_items_greedy(members: Array, items: Array, alive: Array, stock: Dictionary) -> Array:
+	var uses: Array = []
+	var n := members.size()
+	for i in range(n):
+		if not alive[i]:
+			continue
+		var remaining: Array = []
+		for s2 in members[i].get("ailments", []):
+			remaining.append(str(s2))
+		var guard2 := 0
+		while not remaining.is_empty() and guard2 < 16:
+			guard2 += 1
+			## Cheapest single item per remaining ailment, and the cheapest cure-all.
+			var singles_total := 0
+			var all_single := true
+			var single_pick := {}
+			for st in remaining:
+				var b: Dictionary = {}
+				for it in items:
+					if str(it["kind"]) == "cure" and int(stock[str(it["id"])]) > 0 and (it.get("cures", []) as Array).has(st):
+						if b.is_empty() or int(it["price"]) < int(b["price"]) or (int(it["price"]) == int(b["price"]) and str(it["id"]) < str(b["id"])):
+							b = it
+				if b.is_empty():
+					all_single = false
+				else:
+					single_pick[st] = b
+			var picked_set := {}
+			for st in single_pick:
+				picked_set[str(single_pick[st]["id"])] = single_pick[st]
+			for k in picked_set:
+				singles_total += int(picked_set[k]["price"])
+			var cure_all: Dictionary = {}
+			for it in items:
+				if str(it["kind"]) == "cure" and bool(it.get("cure_all", false)) and int(stock[str(it["id"])]) > 0:
+					if cure_all.is_empty() or int(it["price"]) < int(cure_all["price"]):
+						cure_all = it
+			var use_all := not cure_all.is_empty() and (not all_single or (int(cure_all["price"]) <= singles_total and remaining.size() > 1))
+			if use_all:
+				stock[str(cure_all["id"])] = int(stock[str(cure_all["id"])]) - 1
+				uses.append({"item": str(cure_all["id"]), "targets": [i]})
+				remaining.clear()
+			elif not single_pick.is_empty():
+				for k in picked_set:
+					if int(stock[k]) <= 0:
+						continue
+					stock[k] = int(stock[k]) - 1
+					uses.append({"item": str(k), "targets": [i]})
+					var cured: Array = picked_set[k].get("cures", [])
+					remaining = remaining.filter(func(x): return not cured.has(x))
+				## Anything no item can lift stays as it is.
+				remaining.clear()
+			else:
+				break
+	return uses
+
+
+## [ailments these uses lift, -gold]: what the cure stage is scored on, most lifted first, then least gold.
+static func _cure_score(members: Array, items: Array, uses: Array) -> Array:
+	var by_id := {}
+	for it in items:
+		by_id[str(it["id"])] = it
+	var lifted := {}
+	var gold := 0
+	for u in uses:
+		var it: Dictionary = by_id.get(str(u["item"]), {})
+		gold += int(it.get("price", 0))
+		var t := int(u["targets"][0])
+		for s in members[t].get("ailments", []):
+			if bool(it.get("cure_all", false)) or (it.get("cures", []) as Array).has(str(s)):
+				lifted["%d:%s" % [t, s]] = true
+	return [lifted.size(), -gold]
+
+
+## Search states _cure_items_exact may visit before the pick-by-pick stands.
+const CURE_EXACT_STATES := 2000
+
+
+## The best cure plan over every member's choice (a cure-all, single items for any of their ailments, or nothing),
+## within stock: {"uses", "stock"} when it lifts more than `to_beat` or as much for less gold; else {} (the
+## pick-by-pick stands: no better, or the search grew past CURE_EXACT_STATES).
+static func _cure_items_exact(members: Array, items: Array, alive: Array, stock: Dictionary, to_beat: Array) -> Dictionary:
+	var cures: Array = []
+	for it in items:
+		if str(it["kind"]) == "cure" and int(stock.get(str(it["id"]), 0)) > 0:
+			cures.append(it)
+	cures.sort_custom(func(a, b): return int(a["price"]) < int(b["price"]) if int(a["price"]) != int(b["price"]) else str(a["id"]) < str(b["id"]))
+	var who: Array = []
+	for i in range(members.size()):
+		if alive[i] and not (members[i].get("ailments", []) as Array).is_empty():
+			who.append(i)
+	if who.is_empty() or cures.is_empty():
+		return {}
+	var ctx := {"states": 0, "best": to_beat, "plan": null, "seen": {}}
+	_cure_dfs(members, cures, who, 0, stock.duplicate(), [], 0, 0, ctx)
+	if int(ctx["states"]) > CURE_EXACT_STATES or ctx["plan"] == null:
+		return {}
+	var st: Dictionary = stock.duplicate()
+	var out: Array = []
+	for u in ctx["plan"]:
+		st[str(u["item"])] = int(st[str(u["item"])]) - 1
+		out.append({"item": str(u["item"]), "targets": u["targets"]})
+	return {"uses": out, "stock": st}
+
+
+static func _cure_dfs(members: Array, cures: Array, who: Array, wi: int, stock: Dictionary, path: Array, lifted: int, gold: int, ctx: Dictionary) -> void:
+	ctx["states"] = int(ctx["states"]) + 1
+	if int(ctx["states"]) > CURE_EXACT_STATES:
+		return
+	var key := "%d|%s" % [wi, str(stock)]
+	var mine := [lifted, -gold]
+	if (ctx["seen"] as Dictionary).has(key):
+		var was: Array = ctx["seen"][key]
+		if int(was[0]) > lifted or (int(was[0]) == lifted and int(was[1]) >= -gold):
+			return
+	ctx["seen"][key] = mine
+	if wi >= who.size():
+		var b: Array = ctx["best"]
+		if lifted > int(b[0]) or (lifted == int(b[0]) and -gold > int(b[1])):
+			ctx["best"] = mine
+			ctx["plan"] = path.duplicate(true)
+		return
+	var i: int = who[wi]
+	var ails: Array = members[i].get("ailments", [])
+	## This member's options: every set of cure items (at most one of each) from what is left, cheapest first.
+	var options: Array = [[]]
+	for it in cures:
+		if int(stock[str(it["id"])]) <= 0:
+			continue
+		var helps := bool(it.get("cure_all", false))
+		for s in ails:
+			helps = helps or (it.get("cures", []) as Array).has(str(s))
+		if not helps:
+			continue
+		var more: Array = []
+		for o in options:
+			var o2: Array = (o as Array).duplicate()
+			o2.append(it)
+			more.append(o2)
+		options.append_array(more)
+		if options.size() > 64:
+			break
+	for o in options:
+		var got := {}
+		var g := 0
+		var st: Dictionary = stock.duplicate()
+		var step: Array = []
+		for it in o:
+			g += int(it["price"])
+			st[str(it["id"])] = int(st[str(it["id"])]) - 1
+			step.append({"item": str(it["id"]), "targets": [i], "price": int(it["price"]), "cures": it.get("cures", []), "cure_all": bool(it.get("cure_all", false))})
+			for s in ails:
+				if bool(it.get("cure_all", false)) or (it.get("cures", []) as Array).has(str(s)):
+					got[str(s)] = true
+		var p2: Array = path.duplicate()
+		p2.append_array(step)
+		_cure_dfs(members, cures, who, wi + 1, st, p2, lifted + got.size(), gold + g, ctx)
 
 
 ## Heal with consumables pick by pick (mutates hp, d and stock), returning the uses. Lowest HP% first; the exact
