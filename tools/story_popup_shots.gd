@@ -1,6 +1,6 @@
 extends SceneTree
 
-## The key-item popup, the recipe card, Party Chat and the Theater at 100% and 200% Text Size, worst case each.
+## The key-item popup, the recipe card, the dialogue box, Party Chat and the Theater at 100% and 200% Text Size, worst case each.
 ## Run through tools/story_popup_shots.sh; frames land in tmp/story_popups/.
 
 const OUT := "res://tmp/story_popups"
@@ -8,6 +8,10 @@ const SIZES := [1.0, 2.0]
 const ITEM_WORST := {"item_id": "arbiter_fragment", "name": "Arbiter's Stopped Question",
 	"description": "A question mark that has stopped asking. Grants +12 MP and the passive Sufficient: the bearer's spells always meet their minimum damage threshold regardless of resistance. The Arbiter found the function. She stopped asking whether it was enough. Tooltip: \"Evaluation: suspended. Reason: unnecessary.\""}
 const ITEM_SHORT := {"item_id": "luck_charm_minor", "name": "Luck Charm", "description": "A chip of amber."}
+## The longest spoken line and the longest narration line authored in data/cutscenes.
+const LINE_SPOKEN := {"speaker": "No One", "portrait": "mysterious", "theme": "mysterious",
+	"text": "The Calibrant is a remainder too. They'd never admit it \u2014 they've been building since before you arrived and they'd say they're still building. But they're not. They're remainder. The system outlasted its purpose. The challenge outlasted the reason for challenging. What's left of them, after five worlds of you exceeding everything they could construct, is the question of what the construction was for."}
+const LINE_NARRATION := {"speaker": "", "text": "The cycle remained paused. The timing layer around it had already adjusted \u2014 systems downstream compensating, adding small delays, redistributing the gap that one stopped pulse had left. The rest of the digital world had absorbed the absence of this one cycle and continued without it. It hadn't been noticed. It hadn't been missed. It had only been here, still, for a moment that the system had no category for."}
 const RECIPE_WORST := {"icon_key": "icon_defer_at_low_ap", "name": "Strategic Cowardice", "line": "Deferred at 0 AP or less 10 times",
 	"flavour": "The title was never ironic.", "rarity": "rare", "progress": 10, "threshold": 10}
 
@@ -35,6 +39,13 @@ func _init() -> void:
 		ok = await _shoot(item_cls.show_item(root, ITEM_WORST), "item_worst_" + tag) and ok
 		ok = await _shoot(item_cls.show_item(root, ITEM_SHORT), "item_short_" + tag) and ok
 		ok = await _shoot(recipe_cls.show_recipe(root, RECIPE_WORST), "recipe_worst_" + tag) and ok
+	if "text_speed" in gs:
+		gs.text_speed = "instant"
+	for s in SIZES:
+		gs.text_size_scale = float(s)
+		var tag := "%d" % int(round(float(s) * 100.0))
+		ok = await _shoot(_dialogue([LINE_SPOKEN]), "dialogue_spoken_" + tag) and ok
+		ok = await _shoot(_dialogue([LINE_NARRATION]), "dialogue_narration_" + tag) and ok
 	## Worst case for the two lists: every chat offered and every scene seen.
 	_unlock_everything(gs)
 	for s in SIZES:
@@ -92,3 +103,10 @@ func _unlock_everything(gs: Node) -> void:
 	for f in DirAccess.get_files_at("res://data/cutscenes"):
 		if f.ends_with(".json"):
 			gs.game_constants["cutscene_seen_" + f.get_basename()] = true
+
+
+func _dialogue(lines: Array) -> Node:
+	var d: CanvasLayer = load("res://src/cutscene/CutsceneDialogue.gd").new()
+	root.add_child(d)
+	d.show_dialogue(lines.duplicate(true), true)
+	return d

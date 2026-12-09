@@ -762,7 +762,10 @@ func _create_dialogue_visuals(theme: Dictionary) -> void:
 	# what works. (Pre-2026-05-03 only mentioned gamepad/keyboard.)
 	_advance_hint = Label.new()
 	_advance_hint.text = advance_hint_text()
-	_advance_hint.position = Vector2(box_width - 140, float(m["hint_y"]))
+	## Right-aligned to the body's right margin: a fixed 140px ran past the border at 200%, or with a pad, page counter or Log key.
+	_advance_hint.position = Vector2(TILE_SIZE * 4, float(m["hint_y"]))
+	_advance_hint.size = Vector2(box_width - TILE_SIZE * 7, 0)
+	_advance_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	# Tick 222: scale.
 	_advance_hint.add_theme_font_size_override("font_size", _scaled_font_size(14))
 	_advance_hint.add_theme_color_override("font_color", theme["text"].darkened(0.4))
