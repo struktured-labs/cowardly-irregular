@@ -550,6 +550,8 @@ func _ready() -> void:
 	if BattleManager.has_signal("trust_interrupt_window_closed"):
 		BattleManager.trust_interrupt_window_closed.connect(_on_trust_interrupt_window_closed)
 	BattleManager.battle_log_message.connect(_on_battle_log_message)
+	if BattleManager.has_signal("muse_answered"):
+		BattleManager.muse_answered.connect(_on_muse_answered)  # #502 Muse banner (petition or cameo)
 	BattleManager.monster_summoned.connect(_on_monster_summoned)
 	BattleManager.boss_charge_changed.connect(_on_boss_charge_sound)
 	BattleManager.boss_charge_broken.connect(_on_boss_charge_broken)
@@ -702,6 +704,8 @@ func _exit_tree() -> void:
 		BattleManager.full_bank_unleashed.disconnect(_on_full_bank_unleashed)
 	if BattleManager.battle_log_message.is_connected(_on_battle_log_message):
 		BattleManager.battle_log_message.disconnect(_on_battle_log_message)
+	if BattleManager.has_signal("muse_answered") and BattleManager.muse_answered.is_connected(_on_muse_answered):
+		BattleManager.muse_answered.disconnect(_on_muse_answered)
 	if BattleManager.monster_summoned.is_connected(_on_monster_summoned):
 		BattleManager.monster_summoned.disconnect(_on_monster_summoned)
 	if BattleManager.boss_charge_changed.is_connected(_on_boss_charge_sound):
@@ -10397,3 +10401,38 @@ func _freest_enemy_slot() -> int:
 			best_d = nearest
 			best = s
 	return best
+
+
+## #502 Muse cameo: a small banner, top-centre, naming the musician and its instrument. Wall-clock
+## tween (ignores battle speed) so it is readable at any speed. Placeholder look until real cameo art.
+const MUSIC_CAMEO_SHOW_SEC := 2.4
+
+func _on_muse_answered(muse_id: String, _targets: Array) -> void:
+	var muse: Dictionary = MuseSystem.muse(muse_id)
+	if muse.is_empty():
+		return
+	var panel := PanelContainer.new()
+	panel.name = "MusicCameoBanner"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.12, 0.08, 0.2, 0.88)
+	sb.border_color = Color(1.0, 0.84, 0.42)
+	sb.set_border_width_all(2)
+	sb.set_content_margin_all(8)
+	panel.add_theme_stylebox_override("panel", sb)
+	var label := Label.new()
+	label.text = "%s the %s plays the %s!" % [str(muse.get("name", "?")), str(muse.get("creature", "musician")), str(muse.get("instrument", "music")).replace("_", " ")]
+	label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.6))
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	panel.add_child(label)
+	panel.z_index = 50
+	add_child(panel)
+	panel.reset_size()
+	panel.position = Vector2((size.x - panel.size.x) * 0.5, size.y * 0.12)
+	panel.modulate.a = 0.0
+	var tw := panel.create_tween()
+	tw.set_ignore_time_scale(true)
+	tw.tween_property(panel, "modulate:a", 1.0, 0.25)
+	tw.tween_interval(MUSIC_CAMEO_SHOW_SEC)
+	tw.tween_property(panel, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(panel.queue_free)
