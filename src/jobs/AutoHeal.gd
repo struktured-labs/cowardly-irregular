@@ -1069,9 +1069,14 @@ static func _unsilence_a_cleanser(party: Array, ctx: Dictionary, cured: Array) -
 					useful = true
 		if not useful:
 			continue
+		## A Remedy lifts everything it touches, not only the silence: report what actually came off.
+		var had := FieldCast._ailments(m)
 		_use_items(party, "cure", ctx, m, ["silence"])
+		var now := FieldCast._ailments(m)
+		var lifted: Array = had.filter(func(s): return not now.has(s))
+		if not lifted.is_empty():
+			_note_cured(cured, str(m.combatant_name), lifted)
 		if not m.has_status("silence"):
-			_note_cured(cured, str(m.combatant_name), ["silence"])
 			return
 
 
