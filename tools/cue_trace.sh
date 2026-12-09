@@ -60,6 +60,11 @@ report() {
     local tmp; mkdir -p "$_REPO_TMP" && tmp="$(mktemp -d "$_REPO_TMP/cuetrace.XXXXXX")" \
         || { echo "[cue] BLOCKED: cannot make scratch under $_REPO_TMP" >&2; return 2; }
     trap 'rm -rf "$tmp"' RETURN
+    # RETURN does not fire on a signal; without these a stopped run leaves its scratch in tmp/.
+    _CT_SCRATCH="$tmp"
+    trap 'rm -rf "$_CT_SCRATCH"; exit 143' TERM
+    trap 'rm -rf "$_CT_SCRATCH"; exit 130' INT
+    trap 'rm -rf "$_CT_SCRATCH"; exit 129' HUP
     : > "$tmp/pairs"; : > "$tmp/supp"; : > "$tmp/unknown"
     for f in "$@"; do
         [ -f "$f" ] || { echo "[cue] BLOCKED: ${f} does not exist" >&2; return 2; }
@@ -422,6 +427,25 @@ selftest() {
             fail=$((fail+1)); keep=1; printf '  FAIL  %-56s (exit %s)\n' "the selftest lost the producer outside the repo root" "$ec4"
             command grep -a 'FAIL' <<<"$out" | head -3 | sed 's/^/          /'
         fi
+    fi
+
+    # A run stopped by SIGTERM mid-report must not leave its scratch behind.
+    awk 'BEGIN{for(i=0;i<500000;i++) printf "[SFX] k%d -> k%d pitch=1.00 (P1)\n", i%5000, i%5000}' > "$dir/big.log"
+    local before after newdir="" bgpid i ec5
+    before="$(ls -d "$_REPO_TMP"/cuetrace.* 2>/dev/null | sort)"
+    "$self" "$dir/big.log" >/dev/null 2>&1 & bgpid=$!
+    for i in $(seq 1 250); do
+        after="$(ls -d "$_REPO_TMP"/cuetrace.* 2>/dev/null | sort)"
+        newdir="$(printf '%s\n' "$after" | command grep -vxF -f <(printf '%s\n' "$before") | head -1)"
+        [ -n "$newdir" ] && break
+        sleep 0.02
+    done
+    kill -TERM "$bgpid" 2>/dev/null; wait "$bgpid"; ec5=$?
+    rm -f "$dir/big.log"
+    if [ -n "$newdir" ] && [ "$ec5" -eq 143 ] && [ ! -e "$newdir" ]; then
+        pass=$((pass+1)); printf '  ok    %-56s\n' "a run stopped by SIGTERM removes its scratch"
+    else
+        fail=$((fail+1)); keep=1; printf '  FAIL  %-56s (dir %s, exit %s, still there: %s)\n' "a stopped run left its scratch" "${newdir:-none seen}" "$ec5" "$([ -n "$newdir" ] && [ -e "$newdir" ] && echo yes || echo no)"
     fi
 
     out="$("$self" "$dir/nope.log" 2>&1)"; local ec2=$?
