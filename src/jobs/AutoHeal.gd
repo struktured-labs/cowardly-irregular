@@ -1385,6 +1385,33 @@ static func _unsilence_a_cleanser(party: Array, ctx: Dictionary, cured: Array) -
 			return
 
 
+## The living ailing, silenced members who could then cleanse another first: a cleanse on them is not the last one.
+static func _cleansers_first(party: Array) -> Array:
+	var ailing: Array = []
+	for t in party:
+		if _alive(t) and not FieldCast._ailments(t).is_empty():
+			ailing.append(t)
+	var first: Array = []
+	var rest: Array = []
+	for m in ailing:
+		(first if m.has_status("silence") and _could_cleanse_another(m, ailing) else rest).append(m)
+	return first + rest
+
+
+## Whether `m` knows a cleanse spell for someone else in `ailing` and holds the MP for it. Silence aside.
+static func _could_cleanse_another(m: Combatant, ailing: Array) -> bool:
+	for id in m.get_known_abilities():
+		var ability: Dictionary = JobSystem.get_ability(str(id))
+		if ability.is_empty() or FieldCast.kind(ability) != "cleanse" or FieldCast.target_mode(ability) == "self":
+			continue
+		if int(JobSystem.get_ability_mp_cost(m, str(id))) > int(m.current_mp):
+			continue
+		for o in ailing:
+			if o != m and FieldCast.refusal(ability, o) == "":
+				return true
+	return false
+
+
 ## A fallen member worth one revive item first: stood up, they could cast a revival spell they know, with the MP
 ## they still hold, on another of the fallen. null when nobody is.
 static func _fallen_reviver(party: Array):
@@ -1540,8 +1567,8 @@ static func run(party: Array) -> Dictionary:
 	## 2. CURE what outlasts a battle (before heal when MP is short; struktured 2026-12-05): the cheapest cleanse spell, else a curative item.
 	## A silenced Esuna caster gets the item first, so their spell (not the bag) covers everyone else.
 	_unsilence_a_cleanser(party, ctx, cured)
-	for t in party:
-		if t is Combatant and is_instance_valid(t) and t.is_alive and not FieldCast._ailments(t).is_empty():
+	for t in _cleansers_first(party):
+		if not FieldCast._ailments(t).is_empty():
 			var had := FieldCast._ailments(t)
 			var cr := _cast_for(party, "cleanse", t)
 			if not cr.is_empty():
