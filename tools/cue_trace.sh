@@ -422,9 +422,14 @@ selftest() {
     if [ -z "${CUE_TRACE_NESTED:-}" ]; then
         out="$(cd "$dir/elsewhere" && CUE_TRACE_NESTED=1 "$self" --selftest 2>&1)"; local ec4=$?
         if [ "$ec4" -eq 0 ] && [[ $out == *"every [SFX] shape the producer emits is classified"* ]]; then
-            pass=$((pass+1)); printf '  ok    %-56s\n' "the selftest finds the producer from any cwd"
+            pass=$((pass+1)); printf '  ok    %-56s\n' "the selftest passes from any cwd"
         else
-            fail=$((fail+1)); keep=1; printf '  FAIL  %-56s (exit %s)\n' "the selftest lost the producer outside the repo root" "$ec4"
+            fail=$((fail+1)); keep=1
+            if [[ $out != *"every [SFX] shape the producer emits is classified"* ]]; then
+                printf '  FAIL  %-56s (exit %s)\n' "the selftest lost the producer outside the repo root" "$ec4"
+            else
+                printf '  FAIL  %-56s (exit %s)\n' "the selftest failed outside the repo root (below)" "$ec4"
+            fi
             command grep -a 'FAIL' <<<"$out" | head -3 | sed 's/^/          /'
         fi
     fi
