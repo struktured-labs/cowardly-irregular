@@ -1,6 +1,6 @@
 extends SceneTree
 
-## The key-item popup and the recipe card at 100% and 200% Text Size, worst authored text and a short one.
+## The key-item popup, the recipe card, Party Chat and the Theater at 100% and 200% Text Size, worst case each.
 ## Run through tools/story_popup_shots.sh; frames land in tmp/story_popups/.
 
 const OUT := "res://tmp/story_popups"
@@ -35,6 +35,13 @@ func _init() -> void:
 		ok = await _shoot(item_cls.show_item(root, ITEM_WORST), "item_worst_" + tag) and ok
 		ok = await _shoot(item_cls.show_item(root, ITEM_SHORT), "item_short_" + tag) and ok
 		ok = await _shoot(recipe_cls.show_recipe(root, RECIPE_WORST), "recipe_worst_" + tag) and ok
+	## Worst case for the two lists: every chat offered and every scene seen.
+	_unlock_everything(gs)
+	for s in SIZES:
+		gs.text_size_scale = float(s)
+		var tag := "%d" % int(round(float(s) * 100.0))
+		ok = await _shoot(_screen(load("res://src/ui/PartyChatMenu.gd")), "party_chat_" + tag) and ok
+		ok = await _shoot(_screen(load("res://src/ui/CutsceneGallery.gd")), "theater_" + tag) and ok
 	gs.text_size_scale = 1.0
 	print("[SHOT] %s" % ("DONE" if ok else "FAIL"))
 	quit(0 if ok else 1)
@@ -67,3 +74,21 @@ func _drawn_text(n: Node) -> int:
 	for k in n.get_children():
 		c += _drawn_text(k)
 	return c
+
+
+func _screen(script: GDScript) -> Control:
+	var c: Control = script.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(c)
+	return c
+
+
+func _unlock_everything(gs: Node) -> void:
+	var pcs = root.get_node_or_null("PartyChatSystem")
+	if pcs != null:
+		for id in pcs.REGISTRY:
+			for flag in pcs.REGISTRY[id].get("unlock", []):
+				gs.game_constants[str(flag)] = true
+	for f in DirAccess.get_files_at("res://data/cutscenes"):
+		if f.ends_with(".json"):
+			gs.game_constants["cutscene_seen_" + f.get_basename()] = true
