@@ -99,23 +99,34 @@ func _build_ui() -> void:
 	# Right-click to exit
 	MenuMouseHelper.add_right_click_cancel(bg, func() -> void: exit_requested.emit())
 
-	# Header bar
-	_build_header(vp_size)
+	## ⛔ EVERY HEIGHT BELOW IS THE FACE'S OWN LINE, not a typed pixel count. The fixed layout (38 px header,
+	## 52 px cells with the value at y 16, a 42 px strip, 22 px rule rows, a 28 px footer) was authored for
+	## the old face; the pixel face's 14 px line is 24 px tall, so at the DEFAULT 100% the strip printed
+	## "Corrup0.35", each metric value sat on its label and the footer ran off the screen (.874).
+	## Each box keeps its authored size as a floor and grows to hold the text it carries.
+	var lh: float = _line_h(14)
+	var header_h: float = maxf(38.0, lh + 12.0)
+	_build_header(vp_size, header_h)
 
 	# Layout:
 	# Top area: Performance Dashboard (full width, 2 rows of 3 metrics)
 	# Middle: Rule Monitor (left ~45%) | Highlight Window (right ~55%)
 	# Bottom strip: CSI/Yield bar + Footer controls
 
-	var content_y = 52.0
-	var content_h = vp_size.y - content_y - 64.0  # leave room for footer
+	var content_y = 6.0 + header_h + 8.0
+	var footer_h: float = maxf(28.0, lh + 8.0)
+	var footer_y: float = vp_size.y - footer_h - 4.0
+	var csi_h: float = maxf(42.0, 2.0 * lh + 10.0)
+	var csi_y: float = footer_y - 6.0 - csi_h
 
 	# Performance Dashboard (top)
-	var dash_h = METRIC_CELL_H * 2 + 20
-	_build_performance_dashboard(vp_size, content_y, dash_h)
+	var cell_h: float = maxf(METRIC_CELL_H, lh + _line_h(16) + 14.0)
+	var cells_y: float = maxf(16.0, lh + 4.0)
+	var dash_h = cells_y + cell_h * 2 + 4.0
+	_build_performance_dashboard(vp_size, content_y, dash_h, cells_y, cell_h)
 	content_y += dash_h + 4
 
-	var mid_h = content_h - dash_h - 52  # remaining height minus CSI strip
+	var mid_h = csi_y - 4.0 - content_y
 
 	# Rule Monitor (middle-left)
 	var rule_w = int(vp_size.x * 0.42)
@@ -127,24 +138,41 @@ func _build_ui() -> void:
 	content_y += mid_h + 4
 
 	# CSI / Yield strip
-	_build_csi_strip(vp_size, content_y)
+	_build_csi_strip(vp_size, csi_y, csi_h)
 
 	# Footer
-	_build_footer(vp_size)
+	_build_footer(vp_size, footer_y, footer_h)
 
 
-func _build_header(vp_size: Vector2) -> void:
+## The face's line height at a base size, at the current Text Size.
+func _line_h(base: int) -> float:
+	var fnt: Font = get_theme_font("font", "Label")
+	return fnt.get_height(TextScale.scaled(base)) if fnt else float(TextScale.scaled(base)) + 4.0
+
+
+## The width the face draws `text` at a base size, at the current Text Size.
+func _text_w(text: String, base: int) -> float:
+	var fnt: Font = get_theme_font("font", "Label")
+	return fnt.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(base)).x if fnt else float(text.length() * TextScale.scaled(base))
+
+
+func _tf() -> float:
+	return maxf(1.0, float(TextScale.scaled(100)) / 100.0)
+
+
+func _build_header(vp_size: Vector2, header_h: float) -> void:
 	var header = ColorRect.new()
 	header.color = PANEL_BG
 	header.position = Vector2(8, 6)
-	header.size = Vector2(vp_size.x - 16, 38)
+	header.size = Vector2(vp_size.x - 16, header_h)
 	add_child(header)
 	_add_border(header, header.size)
 
 	var title = Label.new()
 	title.text = "AUTOGRIND MONITOR"
-	title.position = Vector2(16, 14)
-	title.add_theme_font_size_override("font_size", 14)
+	var text_y: float = 6.0 + (header_h - _line_h(14)) / 2.0
+	title.position = Vector2(16, text_y)
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", HEADER_COLOR)
 	add_child(title)
 
@@ -152,7 +180,9 @@ func _build_header(vp_size: Vector2) -> void:
 	var elapsed_lbl = Label.new()
 	elapsed_lbl.name = "ElapsedLabel"
 	elapsed_lbl.text = "00:00:00"
-	elapsed_lbl.position = Vector2(vp_size.x - 120, 14)
+	## Right-aligned by the widest clock and tier text the face draws, so neither runs off the bar or into the other.
+	var elapsed_x: float = vp_size.x - 20.0 - _text_w("00:00:00", 14)
+	elapsed_lbl.position = Vector2(elapsed_x, text_y)
 	elapsed_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	elapsed_lbl.add_theme_color_override("font_color", LABEL_COLOR)
 	add_child(elapsed_lbl)
@@ -160,13 +190,13 @@ func _build_header(vp_size: Vector2) -> void:
 	var tier_lbl = Label.new()
 	tier_lbl.name = "TierLabel"
 	tier_lbl.text = "[Tier 1]"
-	tier_lbl.position = Vector2(vp_size.x - 220, 14)
+	tier_lbl.position = Vector2(elapsed_x - 16.0 - _text_w("[Tier 1]", 14), text_y)
 	tier_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	tier_lbl.add_theme_color_override("font_color", COLOR_WARN)
 	add_child(tier_lbl)
 
 
-func _build_performance_dashboard(vp_size: Vector2, y_start: float, dash_h: float) -> void:
+func _build_performance_dashboard(vp_size: Vector2, y_start: float, dash_h: float, cells_y: float, cell_h: float) -> void:
 	_metrics_panel = Control.new()
 	_metrics_panel.position = Vector2(8, y_start)
 	_metrics_panel.size = Vector2(vp_size.x - 16, dash_h)
@@ -196,11 +226,10 @@ func _build_performance_dashboard(vp_size: Vector2, y_start: float, dash_h: floa
 	]
 
 	var cell_w = (_metrics_panel.size.x - 24) / 3.0
-	var cell_h = METRIC_CELL_H
 
 	for m in metrics:
 		var cell_x = 8 + m["col"] * cell_w
-		var cell_y = 16 + m["row"] * cell_h
+		var cell_y = cells_y + m["row"] * cell_h
 		_build_metric_cell(m["key"], m["label"], m["format"], Vector2(cell_x, cell_y), Vector2(cell_w - 4, cell_h - 4))
 
 
@@ -228,16 +257,17 @@ func _build_metric_cell(key: String, label_text: String, _fmt: String,
 	# Metric value
 	var val_lbl = Label.new()
 	val_lbl.text = "--"
-	val_lbl.position = Vector2(6, 16)
-	val_lbl.add_theme_font_size_override("font_size", 16)
+	val_lbl.position = Vector2(6, 2.0 + _line_h(14))
+	val_lbl.add_theme_font_size_override("font_size", TextScale.scaled(16))
 	val_lbl.add_theme_color_override("font_color", COLOR_GOOD)
 	cell.add_child(val_lbl)
 
 	# Trend indicator
 	var trend_lbl = Label.new()
 	trend_lbl.text = ""
-	trend_lbl.position = Vector2(cell_size.x - 24, 16)
-	trend_lbl.add_theme_font_size_override("font_size", 14)
+	var arrow_w: float = maxf(_text_w("^", 14), maxf(_text_w("v", 14), _text_w("-", 14)))
+	trend_lbl.position = Vector2(cell_size.x - 8.0 - arrow_w, 2.0 + _line_h(14))
+	trend_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	trend_lbl.add_theme_color_override("font_color", COLOR_NEUTRAL)
 	cell.add_child(trend_lbl)
 
@@ -283,8 +313,9 @@ func _build_highlight_window(panel_size: Vector2, pos: Vector2) -> void:
 	_highlight_panel.add_child(title)
 
 	_highlight_scroll = ScrollContainer.new()
-	_highlight_scroll.position = Vector2(4, 18)
-	_highlight_scroll.size = Vector2(panel_size.x - 8, panel_size.y - 22)
+	var list_y: float = _line_h(14) + 4.0
+	_highlight_scroll.position = Vector2(4, list_y)
+	_highlight_scroll.size = Vector2(panel_size.x - 8, panel_size.y - list_y - 4.0)
 	_highlight_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_highlight_panel.add_child(_highlight_scroll)
 
@@ -316,8 +347,9 @@ func _build_rule_monitor(panel_size: Vector2, pos: Vector2) -> void:
 	_rule_panel.add_child(title)
 
 	var scroll = ScrollContainer.new()
-	scroll.position = Vector2(4, 18)
-	scroll.size = Vector2(panel_size.x - 8, panel_size.y - 22)
+	var list_y: float = _line_h(14) + 4.0
+	scroll.position = Vector2(4, list_y)
+	scroll.size = Vector2(panel_size.x - 8, panel_size.y - list_y - 4.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_rule_panel.add_child(scroll)
 
@@ -327,10 +359,10 @@ func _build_rule_monitor(panel_size: Vector2, pos: Vector2) -> void:
 	_rule_container.add_theme_constant_override("separation", 2)
 
 
-func _build_csi_strip(vp_size: Vector2, y_pos: float) -> void:
+func _build_csi_strip(vp_size: Vector2, y_pos: float, strip_h: float) -> void:
 	_csi_panel = Control.new()
 	_csi_panel.position = Vector2(8, y_pos)
-	_csi_panel.size = Vector2(vp_size.x - 16, 42)
+	_csi_panel.size = Vector2(vp_size.x - 16, strip_h)
 	add_child(_csi_panel)
 
 	var panel_bg = ColorRect.new()
@@ -339,117 +371,80 @@ func _build_csi_strip(vp_size: Vector2, y_pos: float) -> void:
 	_csi_panel.add_child(panel_bg)
 	_add_border(_csi_panel, _csi_panel.size)
 
-	# CSI label and bar
-	var csi_title = Label.new()
-	csi_title.text = "CSI"
-	csi_title.position = Vector2(8, 4)
-	csi_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	csi_title.add_theme_color_override("font_color", LABEL_COLOR)
-	_csi_panel.add_child(csi_title)
+	## ⛔ FLOWED BY MEASURED WIDTH, not typed x. The values sat at x 76 / 210 / 360, which the old face's
+	## "Corruption:" cleared and the pixel face's does not: at 100% the strip printed "Corrup0.35" (.874).
+	## Each value reserves the widest text its formatter emits, so a growing number cannot reach the next title.
+	var lh: float = _line_h(14)
+	var row1_y: float = 4.0
+	var row2_y: float = 6.0 + lh
+	var x: float = 8.0
+
+	var csi_title := _strip_label("CSI", LABEL_COLOR, x, row1_y)
+	x += _text_w(csi_title.text, 14) + 6.0
+	var bar_w: float = 140.0 * _tf()
+	var bar_h: float = 12.0 * _tf()
+	var bar_y: float = row1_y + (lh - bar_h) / 2.0
 
 	# CSI bar background
 	var bar_bg = ColorRect.new()
 	bar_bg.color = Color(0.1, 0.1, 0.15)
-	bar_bg.position = Vector2(30, 4)
-	bar_bg.size = Vector2(140, 12)
+	bar_bg.position = Vector2(x, bar_y)
+	bar_bg.size = Vector2(bar_w, bar_h)
 	_csi_panel.add_child(bar_bg)
 
 	# CSI bar fill
 	_csi_bar_fill = ColorRect.new()
 	_csi_bar_fill.color = CSI_COLOR_LOW
-	_csi_bar_fill.position = Vector2(30, 4)
-	_csi_bar_fill.size = Vector2(0, 12)
+	_csi_bar_fill.position = Vector2(x, bar_y)
+	_csi_bar_fill.size = Vector2(0, bar_h)
 	_csi_panel.add_child(_csi_bar_fill)
+	x += bar_w + 6.0
 
 	# CSI numeric
-	_csi_label = Label.new()
-	_csi_label.text = "0.000"
-	_csi_label.position = Vector2(176, 2)
-	_csi_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	_csi_label.add_theme_color_override("font_color", TEXT_COLOR)
-	_csi_panel.add_child(_csi_label)
-
+	_csi_label = _strip_label("0.000", TEXT_COLOR, x, row1_y)
+	x += _text_w("0.000", 14) + 20.0
 	# Yield multiplier
-	var yield_title = Label.new()
-	yield_title.text = "Yield:"
-	yield_title.position = Vector2(240, 4)
-	yield_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	yield_title.add_theme_color_override("font_color", LABEL_COLOR)
-	_csi_panel.add_child(yield_title)
-
-	_yield_label = Label.new()
-	_yield_label.text = "100%"
-	_yield_label.position = Vector2(280, 4)
-	_yield_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	_yield_label.add_theme_color_override("font_color", COLOR_GOOD)
-	_csi_panel.add_child(_yield_label)
-
+	x = _strip_pair("Yield:", x, row1_y)
+	_yield_label = _strip_label("100%", COLOR_GOOD, x, row1_y)
+	x += _text_w("999%", 14) + 20.0
 	# Automation Affinity
-	var aa_title = Label.new()
-	aa_title.text = "Affinity:"
-	aa_title.position = Vector2(340, 4)
-	aa_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	aa_title.add_theme_color_override("font_color", LABEL_COLOR)
-	_csi_panel.add_child(aa_title)
-
-	_aa_label = Label.new()
-	_aa_label.text = "0.000"
-	_aa_label.position = Vector2(396, 4)
-	_aa_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	_aa_label.add_theme_color_override("font_color", COLOR_NEUTRAL)
-	_csi_panel.add_child(_aa_label)
+	x = _strip_pair("Affinity:", x, row1_y)
+	_aa_label = _strip_label("0.000", COLOR_NEUTRAL, x, row1_y)
 
 	# Second row: corruption + adaptation + region crack
-	var corr_title = Label.new()
-	corr_title.text = "Corruption:"
-	corr_title.position = Vector2(8, 22)
-	corr_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	corr_title.add_theme_color_override("font_color", LABEL_COLOR)
-	_csi_panel.add_child(corr_title)
-
-	var corr_val = Label.new()
+	x = _strip_pair("Corruption:", 8.0, row2_y)
+	var corr_val := _strip_label("0.00", COLOR_GOOD, x, row2_y)
 	corr_val.name = "CorruptionVal"
-	corr_val.text = "0.00"
-	corr_val.position = Vector2(76, 22)
-	corr_val.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	corr_val.add_theme_color_override("font_color", COLOR_GOOD)
-	_csi_panel.add_child(corr_val)
-
-	var adapt_title = Label.new()
-	adapt_title.text = "Adaptation:"
-	adapt_title.position = Vector2(140, 22)
-	adapt_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	adapt_title.add_theme_color_override("font_color", LABEL_COLOR)
-	_csi_panel.add_child(adapt_title)
-
-	var adapt_val = Label.new()
+	x += _text_w("99.99", 14) + 20.0
+	x = _strip_pair("Adaptation:", x, row2_y)
+	var adapt_val := _strip_label("0.00", COLOR_NEUTRAL, x, row2_y)
 	adapt_val.name = "AdaptationVal"
-	adapt_val.text = "0.00"
-	adapt_val.position = Vector2(210, 22)
-	adapt_val.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	adapt_val.add_theme_color_override("font_color", COLOR_NEUTRAL)
-	_csi_panel.add_child(adapt_val)
-
-	var crack_title = Label.new()
-	crack_title.text = "Region Crack:"
-	crack_title.position = Vector2(280, 22)
-	crack_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	crack_title.add_theme_color_override("font_color", LABEL_COLOR)
-	_csi_panel.add_child(crack_title)
-
-	var crack_val = Label.new()
+	x += _text_w("99.99", 14) + 20.0
+	x = _strip_pair("Region Crack:", x, row2_y)
+	var crack_val := _strip_label("Lv.0", COLOR_NEUTRAL, x, row2_y)
 	crack_val.name = "CrackVal"
-	crack_val.text = "Lv.0"
-	crack_val.position = Vector2(360, 22)
-	crack_val.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	crack_val.add_theme_color_override("font_color", COLOR_NEUTRAL)
-	_csi_panel.add_child(crack_val)
 
 
-func _build_footer(vp_size: Vector2) -> void:
+func _strip_label(text: String, color: Color, x: float, y: float) -> Label:
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.position = Vector2(x, y)
+	lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	lbl.add_theme_color_override("font_color", color)
+	_csi_panel.add_child(lbl)
+	return lbl
+
+
+## A title in the label colour; returns where its value starts.
+func _strip_pair(title: String, x: float, y: float) -> float:
+	_strip_label(title, LABEL_COLOR, x, y)
+	return x + _text_w(title, 14) + 6.0
+
+
+func _build_footer(vp_size: Vector2, footer_y: float, footer_h: float) -> void:
 	_footer_panel = Control.new()
-	_footer_panel.position = Vector2(8, vp_size.y - 32)
-	_footer_panel.size = Vector2(vp_size.x - 16, 28)
+	_footer_panel.position = Vector2(8, footer_y)
+	_footer_panel.size = Vector2(vp_size.x - 16, footer_h)
 	add_child(_footer_panel)
 
 	var footer_bg = ColorRect.new()
@@ -470,15 +465,15 @@ func _build_footer(vp_size: Vector2) -> void:
 	for i in range(btn_data.size()):
 		var data = btn_data[i]
 		var bx = 4 + i * btn_w
-		var btn_ctrl = _create_footer_button(data["text"], data["action"], bx, btn_w - 4)
+		var btn_ctrl = _create_footer_button(data["text"], data["action"], bx, btn_w - 4, footer_h - 4.0)
 		_footer_panel.add_child(btn_ctrl)
 
 
 func _create_footer_button(text: String, action_name: String,
-		x_pos: float, width: float) -> Control:
+		x_pos: float, width: float, height: float = 24.0) -> Control:
 	var ctrl = Control.new()
 	ctrl.position = Vector2(x_pos, 2)
-	ctrl.size = Vector2(width, 24)
+	ctrl.size = Vector2(width, height)
 
 	var bg = ColorRect.new()
 	bg.color = Color(0.12, 0.10, 0.18)
@@ -493,18 +488,20 @@ func _create_footer_button(text: String, action_name: String,
 
 	var bot_b = ColorRect.new()
 	bot_b.color = BORDER_SHADOW
-	bot_b.position = Vector2(0, 23)
+	bot_b.position = Vector2(0, height - 1.0)
 	bot_b.size = Vector2(width, 1)
 	ctrl.add_child(bot_b)
 
 	var lbl = Label.new()
 	lbl.text = text
-	lbl.position = Vector2(4, 4)
-	lbl.size = Vector2(width - 8, 16)
+	lbl.position = Vector2(4, 1)
 	lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	lbl.add_theme_color_override("font_color", TEXT_COLOR)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	ctrl.add_child(lbl)
+	## A no-wrap Label resets an earlier-assigned size when it enters the tree; assign it after add_child.
+	lbl.size = Vector2(width - 8, height - 2.0)
 
 	# Mouse click support
 	var callback = func() -> void:
@@ -518,7 +515,7 @@ func _create_footer_button(text: String, action_name: String,
 			"exit":
 				exit_requested.emit()
 
-	MenuMouseHelper.make_clickable(ctrl, 0, width, 24, callback, func() -> void: pass)
+	MenuMouseHelper.make_clickable(ctrl, 0, width, height, callback, func() -> void: pass)
 
 	return ctrl
 
@@ -712,7 +709,7 @@ func _update_csi_strip(region_id: String, stats: Dictionary) -> void:
 
 	# CSI bar fill
 	if _csi_bar_fill:
-		_csi_bar_fill.size.x = 140.0 * clampf(csi, 0.0, 1.0)
+		_csi_bar_fill.size.x = 140.0 * _tf() * clampf(csi, 0.0, 1.0)
 		# Color gradient: green at low CSI, yellow mid, red high
 		if csi < 0.33:
 			_csi_bar_fill.color = CSI_COLOR_LOW.lerp(CSI_COLOR_MID, csi / 0.33)
@@ -859,24 +856,33 @@ func _rebuild_rule_display() -> void:
 	for r in sorted_rules:
 		var row = _create_rule_trigger_row(r["desc"], r["count"], max_count, bar_area_w)
 		_rule_container.add_child(row)
+		## ⛔ ONLY NOW. A width given while the row was still off the tree was replaced by the text's full
+		## width as the row entered it (measured: 638 px for a 282 px slot), so the ellipsis never fired and
+		## a long rule drew through its own count ("...wait for the party" over "x2"), at every Text Size.
+		row.get_node("Desc").size = Vector2(bar_area_w * 0.55, _line_h(14))
 
 
 func _create_rule_trigger_row(desc: String, count: int, max_count: int,
 		bar_area_w: float) -> Control:
 	"""Create a single rule trigger row with label, count, and frequency bar."""
+	## The row is the face's line plus the bar under it; it was a typed 22 px, two short of the pixel face's line.
+	var lh: float = _line_h(14)
+	var row_h: float = maxf(22.0, lh + 8.0)
 	var row = Control.new()
-	row.custom_minimum_size = Vector2(bar_area_w, 22)
-	row.size = Vector2(bar_area_w, 22)
+	row.custom_minimum_size = Vector2(bar_area_w, row_h)
+	row.size = Vector2(bar_area_w, row_h)
 
 	# Rule description
 	var lbl = Label.new()
 	lbl.text = desc
 	lbl.position = Vector2(0, 0)
-	lbl.size = Vector2(bar_area_w * 0.55, 12)
 	lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	lbl.add_theme_color_override("font_color", TEXT_COLOR)
+	lbl.name = "Desc"
 	lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	lbl.clip_text = true
 	row.add_child(lbl)
+	## Its width is assigned by _rebuild_rule_display once the ROW is in the tree; see there.
 
 	# Count label
 	var count_lbl = Label.new()
@@ -886,13 +892,13 @@ func _create_rule_trigger_row(desc: String, count: int, max_count: int,
 	count_lbl.add_theme_color_override("font_color", LABEL_COLOR)
 	row.add_child(count_lbl)
 
-	# Frequency bar background
-	var bar_x = bar_area_w * 0.65
-	var bar_w = bar_area_w * 0.34
+	# Frequency bar background: past the count, however wide the face draws it
+	var bar_x = maxf(bar_area_w * 0.65, count_lbl.position.x + _text_w(count_lbl.text, 14) + 6.0)
+	var bar_w = maxf(0.0, bar_area_w * 0.99 - bar_x)
 
 	var bar_bg = ColorRect.new()
 	bar_bg.color = Color(0.08, 0.08, 0.12)
-	bar_bg.position = Vector2(bar_x, 12)
+	bar_bg.position = Vector2(bar_x, lh + 1.0)
 	bar_bg.size = Vector2(bar_w, 6)
 	row.add_child(bar_bg)
 
@@ -900,7 +906,7 @@ func _create_rule_trigger_row(desc: String, count: int, max_count: int,
 	var fill_pct = float(count) / float(max_count) if max_count > 0 else 0.0
 	var bar_fill = ColorRect.new()
 	bar_fill.color = Color(0.3, 0.6, 0.9) if fill_pct < 0.7 else Color(0.9, 0.6, 0.2)
-	bar_fill.position = Vector2(bar_x, 12)
+	bar_fill.position = Vector2(bar_x, lh + 1.0)
 	bar_fill.size = Vector2(bar_w * fill_pct, 6)
 	row.add_child(bar_fill)
 
