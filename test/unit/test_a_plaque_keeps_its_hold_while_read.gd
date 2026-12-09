@@ -7,6 +7,9 @@ extends GutTest
 
 const W1 := "res://src/exploration/OverworldScene.gd"
 const LOCK := "readable_prop"
+## A second under the limit so a slow frame at gate load cannot reap it; PAST_LIMIT_S outlasts it.
+const MARGIN_MS := 1000
+const PAST_LIMIT_S := 1.5
 
 var _vp: SubViewport = null
 var _w: Node2D = null
@@ -44,7 +47,7 @@ func _plaque(prop_name: String) -> ReadableProp:
 
 ## Age the held lock to just under the reaper's limit, as ten seconds of reading would.
 func _age_lock() -> void:
-	InputLockManager._locks[LOCK] = Time.get_ticks_msec() - InputLockManager.STALE_TIMEOUT_MS + 100
+	InputLockManager._locks[LOCK] = Time.get_ticks_msec() - InputLockManager.STALE_TIMEOUT_MS + MARGIN_MS
 
 
 func _frames(n: int) -> void:
@@ -65,7 +68,7 @@ func test_the_second_ring_holds_the_player_for_as_long_as_he_reads() -> void:
 	await _frames(3)
 	var age: int = Time.get_ticks_msec() - int(InputLockManager._locks.get(LOCK, 0))
 	assert_lt(age, 1000, "the heartbeat must refresh the lock while the panel is open (age %d ms)" % age)
-	await get_tree().create_timer(0.2).timeout
+	await get_tree().create_timer(PAST_LIMIT_S).timeout
 	assert_true(InputLockManager.has_lock(LOCK), "a read past the reaper's limit must not free the player under the panel")
 	assert_true(InputLockManager.is_locked(), "and the movement gate must agree")
 
@@ -86,5 +89,5 @@ func test_a_closed_plaque_lets_the_lock_go() -> void:
 func test_an_aged_lock_with_no_heartbeat_is_reaped() -> void:
 	InputLockManager.push_lock(LOCK)
 	_age_lock()
-	await get_tree().create_timer(0.2).timeout
+	await get_tree().create_timer(PAST_LIMIT_S).timeout
 	assert_false(InputLockManager.has_lock(LOCK), "CONTROL: nothing refreshing it, the reaper drops an aged lock")
