@@ -27,10 +27,17 @@ BANDS = [(40, 250), (250, 1000), (1000, 2000), (2000, 8000)]
 SR = 44100
 
 
+class DecodeError(Exception):
+    """ffmpeg could not read the file; carries ffmpeg's own reason."""
+
+
 def decode(path):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(SR),
-                          "-f", "s16le", "-"], capture_output=True).stdout
-    return np.frombuffer(raw, dtype="<i2").astype(np.float64) / 32768.0
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(SR),
+                        "-f", "s16le", "-"], capture_output=True)
+    if r.returncode != 0:
+        why = (r.stderr.decode(errors="replace").strip().splitlines() or ["exit %d" % r.returncode])[-1]
+        raise DecodeError(why)
+    return np.frombuffer(r.stdout, dtype="<i2").astype(np.float64) / 32768.0
 
 
 def shares(x):
@@ -51,13 +58,20 @@ def shares(x):
 
 
 def report(path):
-    sh, dom, peak = shares(decode(path))
+    """0 when measured (silence included), 1 when the file cannot be read at all."""
+    try:
+        x = decode(path)
+    except DecodeError as e:
+        print("%-34s CANNOT DECODE: %s" % (os.path.basename(path), e))
+        return 1
+    sh, dom, peak = shares(x)
     if sh is None:
-        print("%-34s (decoded 0 samples, or silent)" % os.path.basename(path))
-        return
+        print("%-34s (silent: no energy in 20 Hz-20 kHz)" % os.path.basename(path))
+        return 0
     parts = "  ".join("%d-%d %5.1f%%" % (lo, hi, sh[(lo, hi)]) for lo, hi in BANDS)
     print("%-34s %s   dominant %d-%d   peak %.0f Hz"
           % (os.path.basename(path), parts, dom[0], dom[1], peak))
+    return 0
 
 
 def _tone(path, freq, seconds=0.30, amp=0.4):
@@ -121,7 +135,13 @@ def selftest():
         silent = os.path.join(d, "silent.wav")
         _tone(silent, 500, amp=0.0)
         chk("silence returns None rather than a fabricated band", shares(decode(silent))[0] is None)
-        chk("a non-audio file decodes to nothing", decode(os.path.abspath(__file__)).size == 0)
+        try:
+            decode(os.path.abspath(__file__))
+            chk("a non-audio file is refused, not read as silence", False)
+        except DecodeError as e:
+            chk("a non-audio file is refused, not read as silence", True, str(e)[:60])
+        chk("an unreadable file exits 1", main(["x", os.path.join(d, "missing.ogg")]) == 1)
+        chk("a silent file is a measurement and exits 0", main(["x", silent]) == 0)
     finally:
         for fn in os.listdir(d):
             os.unlink(os.path.join(d, fn))
@@ -137,9 +157,8 @@ def main(argv):
         return 2
     if argv[1] == "--selftest":
         return selftest()
-    for path in argv[1:]:
-        report(path)
-    return 0
+    bad = sum(report(path) for path in argv[1:])
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":
