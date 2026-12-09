@@ -1632,12 +1632,19 @@ static func _result(ok: bool, text: String, lines: Array, spent: int, healed: Di
 static func announce(parent: Node, r: Dictionary) -> void:
 	var lines: Array = r.get("lines", [str(r.get("text", ""))])
 	if not bool(r.get("ok", false)):
-		Toast.show_warning(parent, str(lines[0]) if not lines.is_empty() else "")
+		## The refusal is the whole explanation, often a long sentence: held at least as long as a detail line, longer to read.
+		var why := str(lines[0]) if not lines.is_empty() else ""
+		Toast.show(parent, why, Toast.WARNING_COLOR, refusal_hold(why))
 		return
 	lines = toast_lines(lines, int(r.get("tail", 1)))
 	Toast.show_success(parent, str(lines[0]))
 	for i in range(1, lines.size()):
 		Toast.show(parent, str(lines[i]), Toast.DEFAULT_COLOR, 4.0)
+
+
+## Seconds a refusal toast stays up: the 4 s a detail line gets, plus time to read a long sentence (~15 chars/s), at most 10.
+static func refusal_hold(text: String) -> float:
+	return clampf(float(text.length()) / 15.0, 4.0, 10.0)
 
 
 ## At most Toast.MAX_STACK lines, since one more hides the oldest (the headline) at once: the headline and the last
