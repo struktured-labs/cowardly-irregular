@@ -1040,7 +1040,7 @@ static func _unsilence_a_reviver(party: Array, ctx: Dictionary, cured: Array) ->
 		var now := FieldCast._ailments(m)
 		var lifted: Array = had.filter(func(s): return not now.has(s))
 		if not lifted.is_empty():
-			cured.append("%s (%s)" % [m.combatant_name, ", ".join(lifted)])
+			_note_cured(cured, str(m.combatant_name), lifted)
 		if not m.has_status("silence"):
 			return
 
@@ -1071,7 +1071,7 @@ static func _unsilence_a_cleanser(party: Array, ctx: Dictionary, cured: Array) -
 			continue
 		_use_items(party, "cure", ctx, m, ["silence"])
 		if not m.has_status("silence"):
-			cured.append("%s (silence)" % m.combatant_name)
+			_note_cured(cured, str(m.combatant_name), ["silence"])
 			return
 
 
@@ -1207,7 +1207,7 @@ static func run(party: Array) -> Dictionary:
 			var had := FieldCast._ailments(t)
 			var cr := _cast_for(party, "cleanse", t)
 			if not cr.is_empty():
-				cured.append("%s (%s)" % [t.combatant_name, ", ".join(had)])
+				_note_cured(cured, str(t.combatant_name), had)
 				ctx["casts"]["%s: %s" % [cr["caster"], cr["spell"]]] = 1 + int(ctx["casts"].get("%s: %s" % [cr["caster"], cr["spell"]], 0))
 	var ail_before := {}
 	for t in party:
@@ -1220,7 +1220,7 @@ static func run(party: Array) -> Dictionary:
 			var now := _item_ailments(t)
 			var lifted: Array = was.filter(func(s): return not now.has(s))
 			if not lifted.is_empty():
-				cured.append("%s (%s)" % [t.combatant_name, ", ".join(lifted)])
+				_note_cured(cured, str(t.combatant_name), lifted)
 
 	## 3. HEAL the hurt with the planner, then consumables for what MP couldn't cover.
 	var input := gather(party)
@@ -1557,6 +1557,21 @@ static func _ailing_beyond_the_hush(party: Array, hushed: Array[String]) -> Arra
 		if not left.is_empty():
 			out.append(str(c.combatant_name))
 	return out
+
+
+## One "Name (a, b)" entry per member: a silence lifted first and a poison cured later read as one cure, not two.
+static func _note_cured(cured: Array, who: String, lifted: Array) -> void:
+	var head := who + " ("
+	for i in range(cured.size()):
+		var e := str(cured[i])
+		if e.begins_with(head) and e.ends_with(")"):
+			var had: Array = Array(e.substr(head.length(), e.length() - head.length() - 1).split(", "))
+			for s in lifted:
+				if not had.has(str(s)):
+					had.append(str(s))
+			cured[i] = "%s%s)" % [head, ", ".join(had)]
+			return
+	cured.append("%s%s)" % [head, ", ".join(lifted)])
 
 
 static func _or_list(parts: Array[String]) -> String:
