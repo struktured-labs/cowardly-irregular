@@ -1419,7 +1419,10 @@ static func run(party: Array) -> Dictionary:
 	for k in ctx["casts"]:
 		casts.append("%s x%d" % [k, int(ctx["casts"][k])])
 	print("[AutoHeal] %s | casts: %s" % [text, "; ".join(casts)])
-	return _result(true, text, lines, spent, healed, revived, cured, ctx["items"])
+	var res := _result(true, text, lines, spent, healed, revived, cured, ctx["items"])
+	## Who can't be brought back and what is still left both close the readout: the hotkey's toasts keep them all.
+	res["tail"] = max(1, int(not gone.is_empty()) + int(not left.is_empty()))
+	return res
 
 
 ## Whether any living member knows a field revival spell, MP and silence aside.
@@ -1631,17 +1634,19 @@ static func announce(parent: Node, r: Dictionary) -> void:
 	if not bool(r.get("ok", false)):
 		Toast.show_warning(parent, str(lines[0]) if not lines.is_empty() else "")
 		return
-	lines = toast_lines(lines)
+	lines = toast_lines(lines, int(r.get("tail", 1)))
 	Toast.show_success(parent, str(lines[0]))
 	for i in range(1, lines.size()):
 		Toast.show(parent, str(lines[i]), Toast.DEFAULT_COLOR, 4.0)
 
 
 ## At most Toast.MAX_STACK lines, since one more hides the oldest (the headline) at once: the headline and the last
-## line (who is still hurt) always, the detail between in order. The full result is in the [AutoHeal] log line.
-static func toast_lines(lines: Array) -> Array:
+## `tail` lines (who can't be brought back, who is still hurt) always, the detail between in order. The full result is
+## in the [AutoHeal] log line.
+static func toast_lines(lines: Array, tail: int = 1) -> Array:
 	if lines.size() <= Toast.MAX_STACK:
 		return lines
-	var out: Array = lines.slice(0, Toast.MAX_STACK - 1)
-	out.append(lines[lines.size() - 1])
+	var keep_tail: int = clampi(tail, 1, Toast.MAX_STACK - 1)
+	var out: Array = lines.slice(0, Toast.MAX_STACK - keep_tail)
+	out.append_array(lines.slice(lines.size() - keep_tail))
 	return out
