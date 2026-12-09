@@ -26,6 +26,8 @@
 #         tools/cue_trace.sh --selftest
 # Exit:   0 reported · 2 usage / unreadable · 3 no log carried cue tracing
 set -uo pipefail
+# Scratch lives in the repo's own tmp/, found from this script, never the caller's cwd nor /tmp.
+_REPO_TMP="$(cd "$(dirname "$0")/.." && pwd)/tmp"
 
 # Prose in a scanned file is input. ONE shared stripper, never a private copy — see
 # tools/gd_code_lines.sh for the measurements and for what it does not close.
@@ -55,7 +57,8 @@ _BOOT='^\[SFX\] (Loaded sfx manifest|Derived [0-9]+ (ability|item) cues)'
 
 report() {
     local traced=0 logs=0 f
-    local tmp; tmp="$(mktemp -d "$PWD/tmp/cuetrace.XXXXXX" 2>/dev/null || mktemp -d)"
+    local tmp; mkdir -p "$_REPO_TMP" && tmp="$(mktemp -d "$_REPO_TMP/cuetrace.XXXXXX")" \
+        || { echo "[cue] BLOCKED: cannot make scratch under $_REPO_TMP" >&2; return 2; }
     trap 'rm -rf "$tmp"' RETURN
     : > "$tmp/pairs"; : > "$tmp/supp"; : > "$tmp/unknown"
     for f in "$@"; do
@@ -168,11 +171,11 @@ report() {
 selftest() {
     local pass=0 fail=0 self dir out
     self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
-    mkdir -p tmp
+    mkdir -p "$_REPO_TMP"
     # Inside the repo on purpose: a fixture under ${TMPDIR:-/tmp} is how reap_probe.sh came to pass
     # 17/17 by hand and fail 3 arms in the chain — my own TMPDIR had supplied a precondition.
     # [[the-harness-supplies-what-the-file-lacks]]
-    dir="$(mktemp -d "$PWD/tmp/cuetrace_test.XXXXXX")"
+    dir="$(mktemp -d "$_REPO_TMP/cuetrace_test.XXXXXX")"
         keep=0
     # $dir expands NOW (it is gone from scope by EXIT); $keep is read at EXIT, so a failed run keeps its scratch.
     trap "[ \"\$keep\" = 1 ] || rm -rf '$dir'" EXIT
@@ -347,7 +350,7 @@ selftest() {
         # A COMMENT MUST NOT INVENT A SHAPE — and the control must show the same text UNcommented
         # IS extracted, or the arm passes on anything. Synthetic producer, because the real one
         # has no prose of that form today, which is exactly why it needs an arm not an inspection.
-        local cdir; cdir="$(mktemp -d "$PWD/tmp/cue_cmt.XXXXXX")"
+        local cdir; cdir="$(mktemp -d "$_REPO_TMP/cue_cmt.XXXXXX")"
         mkdir -p "$cdir/src/audio"
         {   printf 'func _play(k):\n'
             printf '\tprint("[SFX] %%s -> %%s pitch=%%.2f (%%s)" %% [k, r, p, n])\n'
@@ -399,6 +402,15 @@ selftest() {
         printf '  FAIL  %-56s\n' "the producer MOVED — $prod is gone from this tree"
     else
         printf '  SKIP  %-56s (not in a git tree; the chain always is)\n' "producer shapes vs my patterns"
+    fi
+
+    # Run from a folder with no tmp/ and an unusable TMPDIR: scratch must still come from the repo.
+    mkdir -p "$dir/elsewhere"
+    out="$(cd "$dir/elsewhere" && TMPDIR="$dir/elsewhere/no_such_dir" "$self" "$dir/traced.log" 2>&1)"; local ec3=$?
+    if [ "$ec3" -eq 0 ] && [ ! -e "$dir/elsewhere/tmp" ] && [[ $out == *"OBSERVED in"* && $out == *"menu_select"* && $out != *"denied"* ]]; then
+        pass=$((pass+1)); printf '  ok    %-56s\n' "run from outside the repo, scratch is the repo's tmp/"
+    else
+        fail=$((fail+1)); keep=1; printf '  FAIL  %-56s (exit %s)\n' "run from outside the repo, scratch left the repo's tmp/" "$ec3"
     fi
 
     out="$("$self" "$dir/nope.log" 2>&1)"; local ec2=$?
