@@ -1,6 +1,6 @@
 extends SceneTree
 
-## The key-item popup, the recipe card, the dialogue box, Party Chat and the Theater at 100% and 200% Text Size, worst case each.
+## The key-item popup, the recipe card, the dialogue box, the choice menu, Party Chat and the Theater at 100% and 200% Text Size, worst case each.
 ## Run through tools/story_popup_shots.sh; frames land in tmp/story_popups/.
 
 const OUT := "res://tmp/story_popups"
@@ -12,6 +12,10 @@ const ITEM_SHORT := {"item_id": "luck_charm_minor", "name": "Luck Charm", "descr
 const LINE_SPOKEN := {"speaker": "No One", "portrait": "mysterious", "theme": "mysterious",
 	"text": "The Calibrant is a remainder too. They'd never admit it \u2014 they've been building since before you arrived and they'd say they're still building. But they're not. They're remainder. The system outlasted its purpose. The challenge outlasted the reason for challenging. What's left of them, after five worlds of you exceeding everything they could construct, is the question of what the construction was for."}
 const LINE_NARRATION := {"speaker": "", "text": "The cycle remained paused. The timing layer around it had already adjusted \u2014 systems downstream compensating, adding small delays, redistributing the gap that one stopped pulse had left. The rest of the digital world had absorbed the absence of this one cycle and continued without it. It hadn't been noticed. It hadn't been missed. It had only been here, still, for a moment that the system had no category for."}
+## The longest authored answers (world6_orrery, under its prompt) and the most answers (Theron's sparring offer).
+const CHOICE_PROMPT := {"speaker": "", "theme": "narrator", "portrait": "narrator", "text": "Her voice doesn't expect an answer. It expects company."}
+const CHOICE_LONGEST := ["I don't know. But I don't think they went away.", "Wherever they went, they knew you were looking.", "Maybe they went to be where they could finally stop too.", "...I'm sorry."]
+const CHOICE_MOST := ["The Cleric's trial", "The Rogue's trial", "The Mage's trial", "The Fighter's trial", "The Bard's trial", "Not today."]
 const RECIPE_WORST := {"icon_key": "icon_defer_at_low_ap", "name": "Strategic Cowardice", "line": "Deferred at 0 AP or less 10 times",
 	"flavour": "The title was never ironic.", "rarity": "rare", "progress": 10, "threshold": 10}
 
@@ -46,6 +50,11 @@ func _init() -> void:
 		var tag := "%d" % int(round(float(s) * 100.0))
 		ok = await _shoot(_dialogue([LINE_SPOKEN]), "dialogue_spoken_" + tag) and ok
 		ok = await _shoot(_dialogue([LINE_NARRATION]), "dialogue_narration_" + tag) and ok
+	for s in SIZES:
+		gs.text_size_scale = float(s)
+		var tag := "%d" % int(round(float(s) * 100.0))
+		ok = await _shoot(_choice(CHOICE_LONGEST, true), "choice_longest_" + tag) and ok
+		ok = await _shoot(_choice(CHOICE_MOST, false), "choice_most_" + tag) and ok
 	## Worst case for the two lists: every chat offered and every scene seen.
 	_unlock_everything(gs)
 	for s in SIZES:
@@ -110,3 +119,23 @@ func _dialogue(lines: Array) -> Node:
 	root.add_child(d)
 	d.show_dialogue(lines.duplicate(true), true)
 	return d
+
+
+## The menu on its own layer over a held prompt line, as CutsceneDirector._step_choice builds it.
+func _choice(options: Array, with_prompt: bool) -> Node:
+	var holder := Node.new()
+	root.add_child(holder)
+	var prompt: Node = null
+	if with_prompt:
+		prompt = _dialogue([CHOICE_PROMPT])
+		prompt.reparent(holder)
+	var layer := CanvasLayer.new()
+	layer.layer = 96
+	holder.add_child(layer)
+	var menu: Node = load("res://src/llm/DialogueChoiceMenu.gd").new()
+	layer.add_child(menu)
+	if "cancellable" in menu:
+		menu.cancellable = false
+	load("res://src/cutscene/CutsceneDirector.gd").place_choice_menu.call_deferred(menu, prompt)
+	menu.present(options.duplicate())
+	return holder

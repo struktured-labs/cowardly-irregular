@@ -1017,6 +1017,15 @@ func skip_all() -> void:
 
 
 ## Hide a line that was left up for a choice menu. No-op if the box is already down.
+## Where the shown line's text sits on screen (its drawn height, not the box's): what a menu over a held line must not cover.
+func held_text_rect() -> Rect2:
+	if not visible or _text_label == null or not is_instance_valid(_text_label) or not _text_label.is_visible_in_tree():
+		return Rect2()
+	var r: Rect2 = _text_label.get_global_rect()
+	r.size.y = minf(r.size.y, float(_text_label.get_content_height()))
+	return r
+
+
 func dismiss_held_line() -> void:
 	keep_visible_on_finish = false
 	_holding_last_line = false

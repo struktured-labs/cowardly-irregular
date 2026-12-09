@@ -690,6 +690,7 @@ func _step_choice(step: Dictionary) -> void:
 	if "cancellable" in menu:
 		menu.cancellable = false
 	_choice_menu = menu
+	place_choice_menu.call_deferred(menu, dialogue)
 	var result: String = await menu.present(choice_texts)
 	_choice_menu = null
 	layer.queue_free()
@@ -704,6 +705,28 @@ func _step_choice(step: Dictionary) -> void:
 				matched = opt
 				break
 	_set_choice_flag(matched)
+
+
+## Gap between a held prompt's last line and a choice menu moved below it.
+const CHOICE_MENU_GAP := 8.0
+
+
+## Where a choice menu's top goes so it does not cover the held prompt: its default unless that overlaps, then just under the text, kept on screen.
+static func choice_menu_top(default_top: float, menu_h: float, prompt: Rect2, viewport_h: float) -> float:
+	if prompt.size.y <= 0.0 or default_top + menu_h <= prompt.position.y or default_top >= prompt.end.y:
+		return default_top
+	return maxf(default_top, minf(prompt.end.y + CHOICE_MENU_GAP, viewport_h - CHOICE_MENU_GAP - menu_h))
+
+
+## At 200% Text Size the held prompt's box reaches the menu's default top, and the menu was drawn over the line it answers.
+static func place_choice_menu(menu: Node, dialogue: Node) -> void:
+	if menu == null or not is_instance_valid(menu) or dialogue == null or not is_instance_valid(dialogue):
+		return
+	var panel = menu.get("_panel")
+	if not (panel is Control) or not dialogue.has_method("held_text_rect"):
+		return
+	var vp_h: float = (panel as Control).get_viewport_rect().size.y
+	(panel as Control).position.y = choice_menu_top((panel as Control).position.y, (panel as Control).size.y, dialogue.held_text_rect(), vp_h)
 
 
 ## Apply a choice option's flag to GameState.game_constants. Safe-noop
