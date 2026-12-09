@@ -18,29 +18,44 @@ an **intensity** from -1 (mellow) to +1 (intense) and a **lead instrument**.
 
 All effects scale with |intensity|; |intensity| below `mood_deadzone` (0.15) counts as neutral.
 
-Cameo effects (all help the party; `cameo_heal_pct` 0.10, `cameo_buff_modifier` 1.15, `cameo_debuff_modifier` 0.85, `cameo_status_turns` 2):
+## Muses: one system, two ways in
 
-| Instrument | Muse (placeholder) | Effect |
-|---|---|---|
-| bells | Dolce | heal party 10% max HP |
-| drums | Stacc | all foes speed down |
-| brass | Brava | party attack up |
-| bass | Basso | all foes defense down |
-| synth, guitar | Glissy | blind one foe (boss: defense down) |
-| piano, strings | Rubato | party regen |
-| choir | Tutti | party magic up |
-| winds | Caesura | silence one foe (boss: defense down) |
+The Muse roster lives only in `data/muses.json` (names, lines, effects, petitions). `src/battle/MuseSystem.gd` applies
+every Muse effect, and `BattleManager.muse_answered(muse_id, targets)` is the single event (the cameo banner listens to it).
+A Muse shows up in one of two ways:
+
+- **Petition (from lane/main-muses):** when a player **Bard** casts a petition, its Muse answers 25% of the time.
+  The petitions are Lullaby, Battle Hymn, Discord and Riff. Riff is a physical ability, and that slice's fix makes it heard too.
+- **Cameo (music lane):** at round start the battle track's lead-instrument family may bring its Muse on its own
+  (`instrument_muse` in `data/music_mechanics.json`).
+
+Any appearance, petition or cameo, uses up the battle's cameo (`cameo_max_per_battle`). A petition answer therefore never
+gets a second, stacked cameo. Petitions themselves are not capped: casting them is the Bard's choice.
+
+| Muse | Brought by family | Petition | Effect (`status`, PROVISIONAL) | Line |
+|---|---|---|---|---|
+| Dolce | bells | Lullaby | party regen, 2 turns | cowir-story |
+| Brava | brass | Battle Hymn | party attack buff ×1.15, 2 turns | cowir-story |
+| Glissy | synth, guitar | Riff | blind all foes, 2 turns | placeholder |
+| Basso | bass | Discord | foes defense ×0.85, 2 turns | placeholder |
+| Stacc | drums | none | foes speed ×0.85, 2 turns | placeholder |
+| Rubato | piano, strings | none | party heal 10% max HP | placeholder |
+| Tutti | choir | none | party magic buff ×1.15, 2 turns | placeholder |
+| Caesura | winds | none | silence all foes, 2 turns | placeholder |
+
+A status Muse aimed at a boss lowers its defense instead. `attack_up` / `magic_up` / `defense_down` / `speed_down` are
+real buffs and debuffs, not inert status labels.
 
 ## Reading it in play
 
 - Battle log: `Music: intense (brass) - foes press the attack, crit +5%.` whenever the mood changes.
 - Battle log when an enemy is leaned: `The music riles X up: it attacks!` / `The music calms X: it holds back.`
-- Cameo: a gold banner top-centre plus two log lines.
+- Muse: a gold banner top-centre (petition or cameo) plus log lines (`♪ Dolce answers the petition. …` or `Cameo! …`).
 - Godot log: `[MUSIC-MECH] ...` lines for each mood latch and cameo.
 
 ## Switches
 
-- `"enabled": false` in the table, or env `COWIR_MUSIC_MECHANICS=0`: all off.
+- `"enabled": false` in the table, or env `COWIR_MUSIC_MECHANICS=0`: all off, Muses included.
 - `"active_in_autobattle": false`: off while autobattle is on.
 - Env `COWIR_FORCE_CAMEO=1`: a cameo fires on the first eligible round (debug/testing).
 - Under GUT everything is off unless a test sets `MusicMechanics.enabled_override = 1`.
@@ -53,3 +68,20 @@ Cameo effects (all help the party; `cameo_heal_pct` 0.10, `cameo_buff_modifier` 
 4. **Lean, don't rewrite.** The aggro lean only post-processes the archetype AI's own pick. Boss cadences, ultimates, Cheese It!, counters and Masterite AI are untouched; bosses lean at half strength.
 5. **Mood from the prompt.** Track moods come from keywords in each track's Suno prompt/style, which put 8 of 100 battle tracks mellow, 12 neutral and 80 intense, in line with "very few battle songs should be passive".
 6. **Not built, because #502 marks them shelved:** per-song stingers, beat-synced attacks and the passive rhythm reward (these also need beat-marker data), and muse lore and story.
+
+## Merge with lane/main-muses (2026-12-09)
+
+lane/main-muses @ 3bb26bce5 (a Claude session's Muses v1 slice) and this lane both built Muse appearances. Decisions:
+
+1. **Kept from main-muses:** `data/muses.json` as THE roster, `MuseSystem` (petitions, `answer()`, Bard-only pull),
+   the `muse_answered` signal, the Riff (physical) hearing fix, the story's Dolce and Brava lines, the story's mappings
+   (Dolce=regen, Brava=attack up, Glissy=blind, Basso=defense down), its tests, and `docs/design/muses_v1.md`.
+2. **Kept from music-mechanics:** per-round mood, aggro lean, crit shift, damage skew, the music cameo,
+   `data/music_mechanics.json` with its kill switches, buff/debuff realisation of stat statuses, and the boss rule.
+3. **Dropped duplicates:** the music lane's own muse roster (moved into `data/muses.json` as Stacc, Rubato, Tutti
+   and Caesura, with Rubato changed to heal so it does not duplicate Dolce's regen), the `music_cameo` signal
+   (folded into `muse_answered`), and the second effect-application path (`apply_music_cameo` now goes through
+   `MuseSystem.apply`).
+4. **Switch:** `MuseSystem.enabled` (off by default) became `enabled_override`, and the Muses follow
+   `MusicMechanics.is_enabled()`. So they are ON in the game for the playtest, OFF under GUT, and off with the same kill switch.
+5. **All four petition Muses are live** (the slice had only Dolce), so every petition can be tested tonight.

@@ -28,7 +28,8 @@ extends RefCounted
 ## - BOSSES lean at aggro_boss_scale strength, and a status cameo on a boss becomes a defense-down.
 ## - DEADZONE. |intensity| under mood_deadzone counts as neutral: no lean, no shift.
 ## - SHELVED IN #502 AND NOT BUILT: per-song stingers, beat-synced attacks/rhythm reward, muse lore.
-## - Muse names and cameo lines are PLACEHOLDERS from the story lane's draft, pending Carmelo.
+## - ONE Muse system: the roster, effects and the muse_answered event are MuseSystem's (data/muses.json).
+##   A cameo and a Bard's petition share them; any appearance uses up the per-battle cameo.
 ##
 ## Off switches: "enabled": false in the table, env COWIR_MUSIC_MECHANICS=0, or MusicMechanics.enabled_override = 0.
 ## Debug: env COWIR_FORCE_CAMEO=1 makes a cameo fire on the first eligible round.
@@ -193,16 +194,18 @@ static func aggro_lean(action_type: String, ability_kind: String, is_boss: bool,
 	return "defer" if action_type == "attack" else ""
 
 
-## The muse row (with "id") for an instrument family, or {} if none is mapped.
-static func muse_for_instrument(instrument: String) -> Dictionary:
-	var muse_id := str((table().get("instrument_muse", {}) as Dictionary).get(instrument, ""))
-	var row: Variant = (table().get("muses", {}) as Dictionary).get(muse_id, null)
-	if not (row is Dictionary):
-		return {}
-	var out: Dictionary = (row as Dictionary).duplicate()
-	out["id"] = muse_id
-	out["instrument"] = instrument
+## The Muse (MuseSystem roster row, with "id" and "family") whose cameo this instrument family brings, or {}.
+static func muse_for_instrument(family: String) -> Dictionary:
+	var muse_id := str((table().get("instrument_muse", {}) as Dictionary).get(family, ""))
+	var out := MuseSystem.muse(muse_id) if muse_id != "" else {}
+	if not out.is_empty():
+		out["family"] = family
 	return out
+
+
+## Any Muse appearance (a petition answer too) uses up this battle's cameo, so a Muse never doubles up.
+static func note_muse_appeared() -> void:
+	_cameos_this_battle += 1
 
 
 static func _force_cameo() -> bool:
@@ -211,7 +214,7 @@ static func _force_cameo() -> bool:
 	return OS.get_environment("COWIR_FORCE_CAMEO") == "1"
 
 
-## Roll this round's cameo. Returns the muse row or {}. Counts it against the per-battle cap.
+## Roll this round's cameo. Returns the muse row or {}. Applying it counts against the per-battle cap.
 static func roll_cameo(round_num: int, has_bard: bool, roll: float, autobattle: bool = false) -> Dictionary:
 	if not is_enabled(autobattle) or _latched.is_empty():
 		return {}
@@ -224,11 +227,8 @@ static func roll_cameo(round_num: int, has_bard: bool, roll: float, autobattle: 
 		chance *= float(balance("cameo_bard_multiplier", 1.5))
 	if not _force_cameo() and roll >= chance:
 		return {}
-	var muse := muse_for_instrument(latched_instrument())
-	if muse.is_empty():
-		return {}
-	_cameos_this_battle += 1
-	return muse
+	## The caller applies it through BattleManager._muse_appear, which counts it (note_muse_appeared).
+	return muse_for_instrument(latched_instrument())
 
 
 ## Test helper: drop the cached table and all state.

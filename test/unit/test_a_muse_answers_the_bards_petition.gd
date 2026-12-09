@@ -21,8 +21,9 @@ func before_each() -> void:
 	AutobattleSystem._test_disable_persistence = true
 	_guard = BattleStateGuard.new()
 	_guard.snapshot()
+	MuseSystem.reset_for_tests()
 	_answers = []
-	MuseSystem.enabled = false
+	MuseSystem.enabled_override = 0
 	MuseSystem.forced_roll = -1.0
 	BattleManager.muse_answered.connect(_on_answer)
 
@@ -30,7 +31,7 @@ func before_each() -> void:
 func after_each() -> void:
 	if BattleManager.muse_answered.is_connected(_on_answer):
 		BattleManager.muse_answered.disconnect(_on_answer)
-	MuseSystem.enabled = false
+	MuseSystem.enabled_override = 0
 	MuseSystem.forced_roll = -1.0
 	_guard.restore()
 
@@ -52,9 +53,13 @@ func _sing(singer_job: String) -> Array:
 	return [singer, ally, slime]
 
 
-func test_the_feature_ships_switched_off() -> void:
+## Merged 2026-12-09 with the music lane: the Muses follow the music-mechanics kill switch (on in game, OFF under GUT).
+func test_the_feature_follows_the_kill_switch_and_is_off_under_gut() -> void:
 	var src := FileAccess.get_file_as_string(MUSE_SRC)
-	assert_true(src.contains("static var enabled: bool = false"), "MuseSystem.enabled defaults to false in source")
+	assert_true(src.contains("return MusicMechanics.is_enabled(autobattle)"), "MuseSystem follows the music-mechanics switch")
+	MuseSystem.enabled_override = -1
+	assert_false(MuseSystem.is_enabled(), "OFF under GUT unless a test opts in")
+	MuseSystem.enabled_override = 0
 	MuseSystem.forced_roll = 0.0
 	var field: Array = await _sing("bard")
 	assert_false(field[0].has_status("regen"), "OFF: a sure roll still brings no Muse")
@@ -62,7 +67,7 @@ func test_the_feature_ships_switched_off() -> void:
 
 
 func test_dolce_answers_a_bards_lullaby_with_regen_on_the_party() -> void:
-	MuseSystem.enabled = true
+	MuseSystem.enabled_override = 1
 	MuseSystem.forced_roll = 0.0
 	var field: Array = await _sing("bard")
 	assert_true(field[0].has_status("regen"), "the Bard is in Dolce's regen")
@@ -72,7 +77,7 @@ func test_dolce_answers_a_bards_lullaby_with_regen_on_the_party() -> void:
 
 
 func test_only_a_bard_has_pull() -> void:
-	MuseSystem.enabled = true
+	MuseSystem.enabled_override = 1
 	MuseSystem.forced_roll = 0.0
 	var field: Array = await _sing("fighter")
 	assert_false(field[1].has_status("regen"), "a non-Bard singing Lullaby gets no Muse")
@@ -80,7 +85,7 @@ func test_only_a_bard_has_pull() -> void:
 
 
 func test_a_missed_roll_is_no_answer() -> void:
-	MuseSystem.enabled = true
+	MuseSystem.enabled_override = 1
 	var chance := float(MuseSystem.roster()["dolce"]["answer_chance"])
 	assert_between(chance, 0.0, 1.0, "Dolce's chance is a probability")
 	MuseSystem.forced_roll = chance
@@ -90,7 +95,7 @@ func test_a_missed_roll_is_no_answer() -> void:
 
 
 func test_every_muse_names_a_status_the_game_already_applies() -> void:
-	var known := ["regen", "attack_up", "blind", "defense_down", "sleep"]
+	var known := ["regen", "attack_up", "magic_up", "blind", "silence", "defense_down", "speed_down", "heal", "sleep"]
 	var all := MuseSystem.roster()
 	assert_gt(all.size(), 0, "floor: the roster loaded")
 	var live := 0
@@ -101,7 +106,8 @@ func test_every_muse_names_a_status_the_game_already_applies() -> void:
 			assert_false(JobSystem.get_ability(str(song)).is_empty(), "%s petitions a real ability: %s" % [id, song])
 		if bool(m.get("live", false)):
 			live += 1
-	assert_eq(live, 1, "v1 has exactly one live Muse")
+			assert_gt(m.get("petitions", []).size(), 0, "%s is live, so a song can reach it" % id)
+	assert_eq(live, 4, "the four petition Muses (Dolce, Brava, Glissy, Basso) are live for the playtest")
 
 
 func test_every_muse_says_which_side_it_touches() -> void:

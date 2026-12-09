@@ -25,7 +25,7 @@ signal boss_face_changed(combatant: Combatant, face_name: String, face: Dictiona
 signal boss_combat_line(combatant: Combatant, line: String, voice_trigger: String)
 signal round_started(round_num: int)
 signal round_ended(round_num: int)
-## Muses v1 (DRAFT, #502): a Muse answered a Bard's song; staging and cameo art listen here.
+## #502 Muses: a Muse appeared (a Bard's petition answered, or a music cameo); the cameo banner and staging listen here.
 signal muse_answered(muse_id: String, targets: Array)
 signal damage_dealt(target: Combatant, amount: int, is_crit: bool, element: String, elemental_mod: float)
 signal attack_missed(target: Combatant)
@@ -44,8 +44,6 @@ signal healing_done(target: Combatant, amount: int)
 signal mp_restored(target: Combatant, amount: int)
 signal ap_granted(target: Combatant, amount: int)
 signal battle_log_message(message: String)
-## A Muse cameo (#502, MusicMechanics): BattleScene shows a small popup. muse has id, name, creature, instrument, effect, line.
-signal music_cameo(muse: Dictionary)
 signal monster_summoned(monster_type: String, summoner: Combatant)
 ## Tick 409: meta_autobattle_editor_requested fires when the
 ## Scriptweaver create_autobattle_script ability lands. BattleScene
@@ -6787,16 +6785,26 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 	_ability_exec_depth -= 1
 
 
-## Muses v1 (DRAFT, #502): a player Bard's song may be answered by its Muse. MuseSystem.enabled is OFF by default.
+## #502 Muses: a player Bard's petition (Lullaby, Battle Hymn, Discord, Riff) may be answered by its Muse.
 func _muse_answer(caster: Combatant, ability: Dictionary) -> void:
 	if not (caster in player_party):
 		return
-	var ans: Dictionary = MuseSystem.answer(caster, ability, MuseSystem.next_roll())
+	var ans: Dictionary = MuseSystem.answer(caster, ability, MuseSystem.next_roll(), is_autobattle_enabled)
 	if ans.is_empty():
 		return
-	var touched: Array = MuseSystem.apply(ans, enemy_party if ans["target"] == "enemies" else player_party)
-	battle_log_message.emit("[color=violet]♪ %s answers the petition. %s[/color]" % [ans["name"], ans["line"]])
-	muse_answered.emit(str(ans["muse"]), touched)
+	battle_log_message.emit("[color=violet]♪ %s answers the petition. %s[/color]" % [str(ans.get("name", "?")), MuseSystem.line_of(ans)])
+	_muse_appear(ans, "petition")
+
+
+## The one place a Muse's effect lands, for a petition and a cameo alike.
+func _muse_appear(m: Dictionary, how: String) -> void:
+	MusicMechanics.note_muse_appeared()
+	var touched: Array = MuseSystem.apply(m, player_party, enemy_party, float(MusicMechanics.balance("cameo_heal_pct", 0.10)))
+	for c in touched:
+		if str(m.get("status", "")) == "heal":
+			healing_done.emit(c, maxi(1, int(c.max_hp * float(MusicMechanics.balance("cameo_heal_pct", 0.10)))))
+	print("[MUSIC-MECH] muse=%s via=%s status=%s target=%s touched=%d round=%d" % [str(m.get("id", "")), how, str(m.get("status", "")), str(m.get("target", "")), touched.size(), current_round])
+	muse_answered.emit(str(m.get("id", "")), touched)
 
 
 func _execute_ability_resolve(caster: Combatant, ability_id: String, ability, ability_type, retargeted: Array) -> void:
@@ -7777,50 +7785,15 @@ func _music_mechanics_round_start() -> void:
 		apply_music_cameo(muse)
 
 
-## Apply a Muse cameo's effect (always helps the party) and announce it. Public so tests and debug can fire one.
+## A music cameo: the lead instrument's Muse turns up on its own. Public so tests and debug can fire one.
 func apply_music_cameo(muse: Dictionary) -> void:
-	var turns: int = int(MusicMechanics.balance("cameo_status_turns", 2))
-	var buff_mod: float = float(MusicMechanics.balance("cameo_buff_modifier", 1.15))
-	var debuff_mod: float = float(MusicMechanics.balance("cameo_debuff_modifier", 0.85))
-	var heal_pct: float = float(MusicMechanics.balance("cameo_heal_pct", 0.10))
-	var party: Array = player_party.filter(func(c): return c != null and is_instance_valid(c) and c.is_alive)
-	var foes: Array = enemy_party.filter(func(c): return c != null and is_instance_valid(c) and c.is_alive)
-	battle_log_message.emit("[color=#ffd76b]Cameo! %s the %s plays the %s.[/color]" % [str(muse.get("name", "?")), str(muse.get("creature", "musician")), str(muse.get("instrument", "music"))])
-	var line: String = str(muse.get("line", ""))
+	if muse.is_empty():
+		return
+	battle_log_message.emit("[color=#ffd76b]Cameo! %s the %s plays the %s.[/color]" % [str(muse.get("name", "?")), str(muse.get("creature", "musician")), str(muse.get("instrument", "music")).replace("_", " ")])
+	var line: String = MuseSystem.line_of(muse)
 	if line != "":
-		battle_log_message.emit("[color=#ffd76b]%s[/color]" % line.replace("[PLACEHOLDER] ", ""))
-	var effect: String = str(muse.get("effect", ""))
-	match effect:
-		"heal_party":
-			for c in party:
-				var healed: int = c.heal(maxi(1, int(c.max_hp * heal_pct)))
-				healing_done.emit(c, healed)
-		"party_regen":
-			for c in party:
-				c.add_status("regen", turns + 1)
-		"party_attack_up":
-			for c in party:
-				c.add_buff("muse_cameo_attack", "attack", buff_mod, turns)
-		"party_magic_up":
-			for c in party:
-				c.add_buff("muse_cameo_magic", "magic", buff_mod, turns)
-		"enemy_speed_down":
-			for c in foes:
-				c.add_debuff("muse_cameo_slow", "speed", debuff_mod, turns)
-		"enemy_defense_down":
-			for c in foes:
-				c.add_debuff("muse_cameo_guard", "defense", debuff_mod, turns)
-		"enemy_blind", "enemy_silence":
-			if not foes.is_empty():
-				var t: Combatant = foes[randi() % foes.size()]
-				if bool(t.get_meta("is_boss", false)):
-					t.add_debuff("muse_cameo_guard", "defense", debuff_mod, turns)  # bosses shrug statuses; soften their guard instead
-				else:
-					t.add_status(effect.trim_prefix("enemy_"), turns)
-		_:
-			push_warning("[MUSIC-MECH] unknown cameo effect '%s'" % effect)
-	print("[MUSIC-MECH] cameo muse=%s instrument=%s effect=%s round=%d" % [str(muse.get("id", "")), str(muse.get("instrument", "")), effect, current_round])
-	music_cameo.emit(muse)
+		battle_log_message.emit("[color=#ffd76b]%s[/color]" % line)
+	_muse_appear(muse, "cameo")
 
 
 ## Tick 457: walk the attacker's three equipment slots, look up
