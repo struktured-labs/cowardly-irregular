@@ -1177,6 +1177,11 @@ static func run(party: Array) -> Dictionary:
 	var revived: Array[String] = []
 	var cured: Array[String] = []
 
+	## Who is down before any revival: a party-wide spell stands up more than the one it was aimed at.
+	var down_names := {}
+	for t in party:
+		if t is Combatant and not t.is_alive:
+			down_names[str(t.combatant_name)] = true
 	## 1. REVIVE the fallen: the cheapest revival spell from the most economic healer, else a revive item. When the
 	## only ones who know a revival spell are down too, one item stands a reviver up and their MP raises the rest.
 	## A reviver kept quiet by silence is cured first, each round: that cure is spent in step 2 anyway, and it saves items.
@@ -1195,10 +1200,6 @@ static func run(party: Array) -> Dictionary:
 		if not reviver.is_alive:
 			break
 		revived.append(str(reviver.combatant_name))
-	var down_names := {}
-	for t in party:
-		if t is Combatant and not t.is_alive:
-			down_names[str(t.combatant_name)] = true
 	_use_items(party, "revive", ctx)
 	for t in party:
 		if t is Combatant and t.is_alive and down_names.has(str(t.combatant_name)) and not revived.has(str(t.combatant_name)):
