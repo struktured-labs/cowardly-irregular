@@ -757,8 +757,8 @@ func _create_ability_details_panel(panel_size: Vector2) -> Control:
 
 	var field_label = Label.new()
 	field_label.name = "FieldUse"
-	## A castable spell this member can't cast right now (silenced, fallen) says why instead of "Usable here".
-	var who_cant := FieldCast.caster_refusal(character) if FieldCast.castable(data) else ""
+	## A castable spell this member can't cast right now (silenced, fallen, short of MP) says why instead of "Usable here".
+	var who_cant := _why_cant_cast_now(str(ability["id"])) if FieldCast.castable(data) else ""
 	field_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	field_label.text = ("Usable here" if who_cant == "" else who_cant) if FieldCast.castable(data) else "Battle only"
 	field_label.position = Vector2(_s(12), maxf(196.0, desc_label.position.y + desc_label.size.y + _s(8)))
@@ -1152,7 +1152,16 @@ func _selected_ability() -> Dictionary:
 
 func _selected_castable() -> bool:
 	var a := _selected_ability()
-	return not a.is_empty() and FieldCast.castable(a["data"]) and FieldCast.caster_refusal(character) == ""
+	return not a.is_empty() and FieldCast.castable(a["data"]) and _why_cant_cast_now(str(a["id"])) == ""
+
+
+## Why this member can't cast that spell right now, in FieldCast.cast's own words; "" when they can.
+func _why_cant_cast_now(ability_id: String) -> String:
+	var who_cant := FieldCast.caster_refusal(character)
+	if who_cant != "":
+		return who_cant
+	var cost := int(JobSystem.get_ability_mp_cost(character, ability_id))
+	return "Not enough MP (%d needed)." % cost if int(character.current_mp) < cost else ""
 
 
 ## Accept on an ability: battle-only says so; self and party casts land now; one target opens the picker.
@@ -1164,7 +1173,7 @@ func _begin_cast() -> void:
 		SoundManager.play_ui("menu_error")
 		Toast.show_warning(self, "%s only works in battle." % a["data"].get("name", a["id"]))
 		return
-	var who_cant := FieldCast.caster_refusal(character)
+	var who_cant := _why_cant_cast_now(str(a["id"]))
 	if who_cant != "":
 		SoundManager.play_ui("menu_error")
 		Toast.show_warning(self, who_cant)
