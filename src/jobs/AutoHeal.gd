@@ -1320,6 +1320,7 @@ static func run(party: Array) -> Dictionary:
 		## Someone permanently dead is not left for want of MP: say so, as the nothing-to-do refusal does.
 		if not gone.is_empty():
 			why += " %s can't be brought back." % ", ".join(gone)
+		why = _standing_wording(party, why)
 		return _result(false, why, [], spent, {}, [], [], {})
 	var item_parts: Array[String] = []
 	for nm in ctx["items"]:
@@ -1410,8 +1411,10 @@ static func run(party: Array) -> Dictionary:
 		var missing := _missing_spells_left(party, still_hurt, still_down, still_ailing)
 		if missing != "":
 			stuck = "Out of MP and items, and nobody knows a %s spell" % missing
+	var sep := "," if stuck == "Out of MP and items" else ";"
+	stuck = _standing_wording(party, stuck)
 	if not left.is_empty():
-		text += " %s%s %s." % [stuck, "," if stuck == "Out of MP and items" else ";", ", ".join(left)]
+		text += " %s%s %s." % [stuck, sep, ", ".join(left)]
 	var lines: Array[String] = ["Auto-Heal: %d MP spent" % spent]
 	for d in detail:
 		lines.append(d.substr(0, 1).to_upper() + d.substr(1))
@@ -1434,6 +1437,26 @@ static func run(party: Array) -> Dictionary:
 ## Whether any living member knows a field revival spell, MP and silence aside.
 static func _anyone_knows_a_revive(party: Array) -> bool:
 	return _anyone_knows(party, "revive")
+
+
+const SPELL_WORDS := {"heal": "healing", "revive": "revival", "cleanse": "cleansing"}
+
+## "Nobody knows a revival spell" counts only who is standing: when a fallen member knows a spell of a kind the
+## sentence names, it says "no one standing knows" instead, which is true either way.
+static func _standing_wording(party: Array, s: String) -> String:
+	var at := s.to_lower().find("nobody knows")
+	if at < 0:
+		return s
+	var named := s.to_lower().substr(at)
+	for c in party:
+		if not (c is Combatant and is_instance_valid(c)) or c.is_alive:
+			continue
+		for id in c.get_known_abilities():
+			var ability: Dictionary = JobSystem.get_ability(str(id))
+			var k := FieldCast.kind(ability) if not ability.is_empty() else ""
+			if SPELL_WORDS.has(k) and named.contains(SPELL_WORDS[k]):
+				return s.replace("Nobody knows", "No one standing knows").replace("nobody knows", "no one standing knows")
+	return s
 
 
 ## Whether any living member knows a field spell of this FieldCast kind, MP and silence aside.
