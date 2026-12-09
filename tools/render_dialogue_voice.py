@@ -876,7 +876,7 @@ def apply_to_repo(results: list[dict], repo: Path) -> None:
     print(f"  updated {manifest_path.relative_to(repo)}", flush=True)
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("files", nargs="*", type=Path, help="Dialogue JSON files (cutscenes, etc.)")
     p.add_argument("--audit-base", default="", metavar="REF", help="With --audit: mark each line shipped (REF holds this take), replaced or new, e.g. origin/main")
@@ -884,7 +884,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--list", action="store_true", help="Print extractable lines and exit")
     p.add_argument("--apply", action="store_true", help="Copy oggs into assets/audio/sfx and merge data/sfx_manifest.json")
     p.add_argument("--apply-only", action="store_true", help="Merge already-rendered --out results into the repo without synthesizing again")
-    p.add_argument("--out", type=Path, default=Path("/tmp/dialogue-voice-out"), help="Working directory for wav/ogg/reports")
+    p.add_argument("--out", type=Path, default=None, help="Working directory for wav/ogg/reports (default: the repo's tmp/dialogue-voice-out)")
     p.add_argument("--repo", type=Path, default=REPO, help="Repo root (defaults to the tree this tool lives in)")
     p.add_argument("--recast", default="", metavar="KEY[,KEY...]", help="Render these already-recorded keys again under their own keys (and only these); --apply replaces the take, keeping the line and its respelling")
     p.add_argument("--say", action="append", default=[], metavar="KEY=TEXT", help="With --recast: the engine reads TEXT for KEY instead of its recorded respelling (the take is scored against TEXT; --apply records it as the key's spoken)")
@@ -892,7 +892,14 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--playlist", type=Path, default=None, metavar="FILE.m3u", help="With --audit: also write the lines still to listen to as a playlist, in audit order, titled with what each should say")
     p.add_argument("--cleared", default="", metavar="KEY[,KEY...]", help="Record that you listened to these keys' current takes and they say the line; --audit stops listing them until the take changes")
     p.add_argument("--cap", type=int, default=150, help="Refuse to render more than this many clips (Phase 1 budget is 107)")
-    return p.parse_args()
+    args = p.parse_args(argv)
+    args.out = args.out or default_out(args.repo, "dialogue-voice-out")
+    return args
+
+
+def default_out(repo: Path, name: str) -> Path:
+    """Where a render works when --out is not given: under the repo's own tmp/, never the system /tmp."""
+    return repo.resolve() / "tmp" / name
 
 
 # A word credited as heard because a look-alike was close enough. Above this it is a spelling variant.
@@ -1270,6 +1277,9 @@ def selftest() -> int:
         ("clearing a key with no take is refused, not ignored", _clear_refuses()),
         ("the playlist holds exactly the lines still to listen to", _playlist_holds_the_listen_list()),
         ("a bark's key is its trigger and index, the first without a suffix", bark_texts({"jobs": {"rogue": {"trigger_voices": {"victory": ["Yes.", "", {"line": "Mine.", "when": "x"}]}}}}) == {"voice_rogue_victory": "Yes.", "voice_rogue_victory_2": "Mine."}),
+        ("with no --out, renders work under the repo's tmp/", parse_args([]).out == REPO / "tmp" / "dialogue-voice-out"),
+        ("with no --out, a --repo's renders work under that repo's tmp/", parse_args(["--repo", str(REPO / "tmp")]).out == REPO / "tmp" / "tmp" / "dialogue-voice-out"),
+        ("an explicit --out is kept", parse_args(["--out", "elsewhere"]).out == Path("elsewhere")),
         ("a bark that says its line twice is listed", [x[1] for x in audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note that hit a sour note"})[0]] == ["voice_a_b"]),
         ("a bark that says its line is not listed", audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note!"})[0] == []),
         ("a bark text with no clip is named", audit_barks({}, {"voice_a_b": "Hi."}, {})[1] == ["voice_a_b"]),

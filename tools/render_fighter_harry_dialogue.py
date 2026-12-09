@@ -17,8 +17,8 @@ Fighter lines. Later-world files are not approved. Keep this job under $10.
 Usage:
   source /path/to/setenv.sh   # sets ELEVENLABS_API_KEY
   tools/render_fighter_harry_dialogue.py --list data/cutscenes/world1_prologue.json ...
-  tools/render_fighter_harry_dialogue.py --out /tmp/dialogue-voice-fighter-out DATA...
-  tools/render_fighter_harry_dialogue.py --apply-only --out /tmp/dialogue-voice-fighter-out DATA...
+  tools/render_fighter_harry_dialogue.py --out tmp/dialogue-voice-fighter-out DATA...
+  tools/render_fighter_harry_dialogue.py --apply-only --out tmp/dialogue-voice-fighter-out DATA...
 """
 from __future__ import annotations
 
@@ -259,12 +259,14 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("files", nargs="+", type=Path)
     p.add_argument("--list", action="store_true")
     p.add_argument("--apply-only", action="store_true")
-    p.add_argument("--out", type=Path, default=Path("/tmp/dialogue-voice-fighter-out"))
+    p.add_argument("--out", type=Path, default=None, help="default: the repo's tmp/dialogue-voice-fighter-out")
     p.add_argument("--repo", type=Path, default=REPO)
     p.add_argument("--cap", type=int, default=56, help="Refuse to call ElevenLabs for more than this many new clips")
     p.add_argument("--synth-only", action="store_true",
                    help="Download mp3s only; skip Whisper, loudness, and apply")
-    return p.parse_args()
+    args = p.parse_args()
+    args.out = args.out or base.default_out(args.repo, "dialogue-voice-fighter-out")
+    return args
 
 
 def main() -> int:
