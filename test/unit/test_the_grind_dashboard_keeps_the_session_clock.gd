@@ -3,8 +3,8 @@ extends GutTest
 ## The Dashboard timed itself from its own _ready. GameLoop builds it on a tier toggle (and frees it on the way back), so
 ## it opens mid-grind: the header read 00:00:00 two hours in, and the first rates divided the session's battles by about
 ## one second (148 battles -> "Battles/min 8880.0", rendered on .874). The stats it is handed carry the session's
-## elapsed_seconds. Arms: opened mid-session it shows the session clock · its rate uses the session window · a stats
-## dict without the field still falls back to its own clock.
+## elapsed_seconds. Arms: opened mid-session it shows the session clock · its rate uses the session window · it counts on
+## between battles · a stats dict without the field still falls back to its own clock.
 
 const DASHBOARD := "res://src/ui/autogrind/AutogrindDashboard.gd"
 const AutogrindState := preload("res://test/unit/helpers/autogrind_state.gd")
@@ -73,3 +73,17 @@ func test_without_the_field_it_falls_back_to_its_own_clock() -> void:
 	var d: Control = await _opened_mid_session(stats)
 	assert_eq(_clock(d), "00:00:00", "with no session time handed in, the panel's own just-started clock is all it has")
 	assert_ne(_battles_per_min(d), "--", "and it still reports a rate rather than going blank")
+
+
+## refresh() runs only when a battle ends, so the header sat frozen through a whole normal-speed battle. Five seconds on
+## from the last refresh, with no battle ending, it must read five seconds later.
+func test_the_clock_counts_on_between_battles() -> void:
+	var d: Control = await _opened_mid_session(MID_SESSION)
+	assert_eq(_clock(d), "02:03:02", "FLOOR: the session clock was handed in")
+	## Fails exactly where the next line would abort: with no tick base there is nothing for the header to count on from.
+	assert_true("_clock_base_tick" in d, "the Dashboard must keep the tick its last session time was handed at")
+	if not ("_clock_base_tick" in d):
+		return
+	d.set("_clock_base_tick", float(d.get("_clock_base_tick")) - 5.0)
+	await wait_frames(2)
+	assert_eq(_clock(d), "02:03:07", "five seconds after the last battle ended, the header must have counted on")

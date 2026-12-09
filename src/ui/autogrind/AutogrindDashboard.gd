@@ -62,6 +62,9 @@ var _paused: bool = false
 
 ## Tracking for projections
 var _session_start_time: float = 0.0
+## The session time last handed in, and the tick it was handed at, so the header can count on between battles.
+var _clock_base_sec: float = 0.0
+var _clock_base_tick: float = 0.0
 var _battles_completed: int = 0
 var _total_exp: int = 0
 var _total_gold: int = 0
@@ -93,6 +96,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_session_start_time = Time.get_ticks_msec() / 1000.0
 	_last_refresh_time = _session_start_time
+	_clock_base_tick = _session_start_time
 	call_deferred("_build_ui")
 
 
@@ -737,11 +741,9 @@ func refresh(stats: Dictionary, region_id: String) -> void:
 	## The SESSION's time, not this panel's: a tier toggle opens it mid-grind, so its own clock read 00:00:00 and 148 battles / 1 s = 8880/min.
 	var elapsed: float = float(stats.get("elapsed_seconds", now - _session_start_time))
 
-	if _elapsed_label:
-		var hours = int(elapsed) / 3600
-		var mins = (int(elapsed) % 3600) / 60
-		var secs = int(elapsed) % 60
-		_elapsed_label.text = "%02d:%02d:%02d" % [hours, mins, secs]
+	_clock_base_sec = elapsed
+	_clock_base_tick = now
+	_show_clock()
 
 	# Track per-battle EXP delta for rolling average
 	if current_battles > _last_battle_count and _last_battle_count > 0:
@@ -881,6 +883,20 @@ func refresh(stats: Dictionary, region_id: String) -> void:
 		_stats_strip.refresh(stats, region_id)
 
 	_update_corruption_tint(stats)
+
+
+## The header ticks every frame from the last session time handed in: refresh() only runs when a battle ends, so it sat frozen for a whole normal-speed battle.
+func _process(_delta: float) -> void:
+	_show_clock()
+
+
+func _show_clock() -> void:
+	if _elapsed_label == null or not is_instance_valid(_elapsed_label):
+		return
+	var t: int = int(_clock_base_sec + Time.get_ticks_msec() / 1000.0 - _clock_base_tick)
+	var text := "%02d:%02d:%02d" % [t / 3600, (t % 3600) / 60, t % 60]
+	if _elapsed_label.text != text:
+		_elapsed_label.text = text
 
 
 ## Names this screen's own pause binding, the one its footer and _input use.
