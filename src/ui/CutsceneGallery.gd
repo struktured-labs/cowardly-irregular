@@ -39,6 +39,7 @@ var _item_rows: Array[Label] = []
 var _title_label: Label
 var _count_label: Label
 var _footer: Label
+const FOOTER_GAP := "   "
 var _item_scroll: ScrollContainer
 var _item_container: VBoxContainer
 var _playing: bool = false
@@ -230,10 +231,8 @@ func _build_ui() -> void:
 	## Two frozen Nintendo letters: Replay sits on the EAST face (Xbox Ⓑ, PS ○) and Close on the
 	## SOUTH (Xbox Ⓐ, PS ✕), so both were inverted on an Xbox pad. Derived (2026-09-16).
 	## A control the footer does not advertise is a control nobody finds, so paging is named here too — derived, since MenuPaging binds battle_defer/battle_advance and L/L1/LB are three families' names for one button.
-	_footer.text = "←/→: World   ↑/↓ / Wheel: Select   %s/%s: Page   %s / Enter / Click: Replay   %s / Esc / RClick: Close" % [
-		InputProfileManager.hint_for_action("battle_defer"), InputProfileManager.hint_for_action("battle_advance"),
-		InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
 	var foot_px := TextScale.scaled(14)
+	_footer.text = pack_footer(footer_entries(), viewport.x - 48, foot_px)
 	var foot_h: float = maxf(20.0, wrapped_h(_footer.text, viewport.x - 48, foot_px))
 	_footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_footer.add_theme_font_size_override("font_size", foot_px)
@@ -243,6 +242,29 @@ func _build_ui() -> void:
 	_footer.position = Vector2(24, viewport.y - 12 - foot_h)
 	_footer.size = Vector2(viewport.x - 48, foot_h)
 	_item_scroll.size = Vector2(viewport.x - 48, _footer.position.y - 8 - _item_scroll.position.y)
+
+
+static func footer_entries() -> Array:
+	return ["←/→: World", "↑/↓ / Wheel: Select",
+		"%s/%s: Page" % [InputProfileManager.hint_for_action("battle_defer"), InputProfileManager.hint_for_action("battle_advance")],
+		"%s / Enter / Click: Replay" % InputProfileManager.hint_for_action("ui_accept"),
+		"%s / Esc / RClick: Close" % InputProfileManager.hint_for_action("ui_cancel")]
+
+
+## A wrapped footer breaks only between entries, so no control is split from its verb across lines.
+static func pack_footer(entries: Array, width: float, px: int) -> String:
+	var lines: Array = []
+	var line := ""
+	for e in entries:
+		var cand: String = str(e) if line == "" else line + FOOTER_GAP + str(e)
+		if line != "" and _text_w(cand, px) > width:
+			lines.append(line)
+			line = str(e)
+		else:
+			line = cand
+	if line != "":
+		lines.append(line)
+	return "\n".join(lines)
 
 
 static func _font() -> Font:
