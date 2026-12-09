@@ -734,7 +734,8 @@ func refresh(stats: Dictionary, region_id: String) -> void:
 	_wins = stats.get("consecutive_wins", _wins)
 
 	var now = Time.get_ticks_msec() / 1000.0
-	var elapsed = now - _session_start_time
+	## The SESSION's time, not this panel's: a tier toggle opens it mid-grind, so its own clock read 00:00:00 and 148 battles / 1 s = 8880/min.
+	var elapsed: float = float(stats.get("elapsed_seconds", now - _session_start_time))
 
 	if _elapsed_label:
 		var hours = int(elapsed) / 3600
