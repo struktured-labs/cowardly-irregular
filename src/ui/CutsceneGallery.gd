@@ -23,6 +23,7 @@ const TEXT_COLOR := Color(1.0, 1.0, 1.0)
 const DIM_COLOR := Color(0.55, 0.55, 0.65)
 const ACCENT := Color(1.0, 0.92, 0.55)
 const LOCKED_COLOR := Color(0.46, 0.46, 0.54)
+const FOOTER_GAP := "   "  # between footer entries; pack_footer wraps only here
 
 const WORLD_NAMES := {
 	1: "Medieval", 2: "Suburban", 3: "Steampunk",
@@ -39,7 +40,6 @@ var _item_rows: Array[Label] = []
 var _title_label: Label
 var _count_label: Label
 var _footer: Label
-const FOOTER_GAP := "   "
 var _item_scroll: ScrollContainer
 var _item_container: VBoxContainer
 var _playing: bool = false
