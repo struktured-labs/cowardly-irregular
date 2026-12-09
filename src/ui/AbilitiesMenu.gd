@@ -757,10 +757,14 @@ func _create_ability_details_panel(panel_size: Vector2) -> Control:
 
 	var field_label = Label.new()
 	field_label.name = "FieldUse"
-	field_label.text = "Usable here" if FieldCast.castable(data) else "Battle only"
+	## A castable spell this member can't cast right now (silenced, fallen) says why instead of "Usable here".
+	var who_cant := FieldCast.caster_refusal(character) if FieldCast.castable(data) else ""
+	field_label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	field_label.text = ("Usable here" if who_cant == "" else who_cant) if FieldCast.castable(data) else "Battle only"
 	field_label.position = Vector2(_s(12), maxf(196.0, desc_label.position.y + desc_label.size.y + _s(8)))
 	field_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
-	field_label.add_theme_color_override("font_color", SUPPORT_COLOR if FieldCast.castable(data) else DISABLED_COLOR)
+	field_label.add_theme_color_override("font_color", SUPPORT_COLOR if FieldCast.castable(data) and who_cant == "" else DISABLED_COLOR)
+	field_label.size = Vector2(desc_w, wrapped_height(field_label, desc_w))
 	panel.add_child(field_label)
 
 	return panel
@@ -1148,7 +1152,7 @@ func _selected_ability() -> Dictionary:
 
 func _selected_castable() -> bool:
 	var a := _selected_ability()
-	return not a.is_empty() and FieldCast.castable(a["data"])
+	return not a.is_empty() and FieldCast.castable(a["data"]) and FieldCast.caster_refusal(character) == ""
 
 
 ## Accept on an ability: battle-only says so; self and party casts land now; one target opens the picker.
