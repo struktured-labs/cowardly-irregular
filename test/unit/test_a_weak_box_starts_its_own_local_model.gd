@@ -1,0 +1,77 @@
+extends GutTest
+
+## The game starts a capped local llama-server when settings.json names one (moonshot: 0.5B, 1.3 GB), and talks to it when BYOK is off.
+
+var _svc: Node = null
+var _gs: Node = null
+var _saved_plan: Dictionary = {}
+var _saved_byok: bool = false
+
+
+func _exists_all(_p: String) -> bool:
+	return true
+
+
+func _exists_none(_p: String) -> bool:
+	return false
+
+
+func _ok_plan() -> Dictionary:
+	return LocalModelServer.launch_plan("/opt/llama/llama-server", "/m/qwen.gguf", false, _exists_all, true)
+
+
+func before_each() -> void:
+	_svc = get_node_or_null("/root/LLMService")
+	_gs = get_node_or_null("/root/GameState")
+	if _svc != null and _svc.get("_local_model") != null:
+		_saved_plan = _svc._local_model.plan.duplicate(true)
+	if _gs != null:
+		_saved_byok = _gs.llm_custom_backend_enabled
+
+
+func after_each() -> void:
+	if _svc != null and _svc.get("_local_model") != null:
+		_svc._local_model.plan = _saved_plan
+	if _gs != null:
+		_gs.llm_custom_backend_enabled = _saved_byok
+	if _svc != null:
+		_svc.apply_byok_config()
+
+
+func test_nothing_starts_unless_settings_name_a_model() -> void:
+	var p := LocalModelServer.launch_plan("", "", false, _exists_all, true)
+	assert_false(p["ok"], "empty paths must never start a server")
+	assert_true(str(p["reason"]).begins_with("off"), "empty paths read as off, not as an error: %s" % p["reason"])
+	assert_false(LocalModelServer.launch_plan("/s", "/m", true, _exists_all, true)["ok"], "a web build must never start one")
+	assert_false(LocalModelServer.launch_plan("/s", "/m", false, _exists_none, true)["ok"], "a missing binary or model must not start")
+	assert_false(LocalModelServer.launch_plan("/s", "/m", false, _exists_all, false)["ok"], "without systemd-run there is no memory cap, so no start")
+
+
+func test_the_server_is_capped_and_loopback_only() -> void:
+	var p := _ok_plan()
+	assert_true(p["ok"], "a full config plans a start: %s" % p.get("reason", ""))
+	var args: PackedStringArray = p["args"]
+	assert_eq(p["cmd"], "systemd-run")
+	assert_has(args, "--user")
+	assert_has(args, "MemoryMax=" + LocalModelServer.MEMORY_MAX)
+	assert_has(args, "--setenv=LD_LIBRARY_PATH=/opt/llama")
+	assert_eq(args[args.find("--host") + 1], "127.0.0.1", "never listens beyond this machine")
+	assert_eq(args[args.find("-c") + 1], "2048", "4096 context OOMed on moonshot")
+	assert_eq(args[args.find("--alias") + 1], p["model"], "the server answers to the model name the game asks for")
+	assert_eq(p["base_url"], "http://127.0.0.1:%d" % LocalModelServer.PORT)
+
+
+func test_byok_off_talks_to_the_local_model_when_one_is_planned() -> void:
+	if _svc == null or _gs == null or _svc.get("_local_model") == null:
+		fail_test("LLMService or its LocalModelServer is missing")
+		return
+	var http: Node = _svc.get_node("HTTPBackend")
+	_gs.llm_custom_backend_enabled = false
+	_svc._local_model.plan = {"ok": false, "reason": "off"}
+	_svc.apply_byok_config()
+	assert_eq(http.base_url, "http://localhost:11434", "control: with no local model, BYOK off still means Ollama")
+	_svc._local_model.plan = _ok_plan()
+	_svc.apply_byok_config()
+	assert_eq(http.base_url, "http://127.0.0.1:%d" % LocalModelServer.PORT, "BYOK off must point at the started local model")
+	assert_eq(http.api_format, "openai")
+	assert_eq(http.model, LocalModelServer.MODEL_ALIAS)
