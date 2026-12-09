@@ -75,14 +75,14 @@
 		},
 		"tutti": {
 			"name": "Tutti",
-			"creature": "three choristers",
+			"creature": "chorister trio",
 			"target": "party",
 			"live": false,
 			"petitions": [],
 			"status": "magic_up",
 			"duration": 2,
 			"answer_chance": 0.0,
-			"instrument": "choir",
+			"instrument": "anthem",
 			"line": "Tutti insists everybody joins in. The spells do."
 		},
 		"caesura": {
