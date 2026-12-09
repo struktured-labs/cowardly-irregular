@@ -725,8 +725,15 @@ static func place_choice_menu(menu: Node, dialogue: Node) -> void:
 	var panel = menu.get("_panel")
 	if not (panel is Control) or not dialogue.has_method("held_text_rect"):
 		return
-	var vp_h: float = (panel as Control).get_viewport_rect().size.y
-	(panel as Control).position.y = choice_menu_top((panel as Control).position.y, (panel as Control).size.y, dialogue.held_text_rect(), vp_h)
+	var p := panel as Control
+	var vp_h: float = p.get_viewport_rect().size.y
+	var text: Rect2 = dialogue.held_text_rect()
+	var top: float = choice_menu_top(p.position.y, p.size.y, text, vp_h)
+	if text.size.y > 0.0 and top < text.end.y and top + p.size.y > text.position.y and dialogue.has_method("lift_held_box"):
+		dialogue.lift_held_box()  # no room under the text: the prompt goes to the top and the menu under it
+		text = dialogue.held_text_rect()
+		top = choice_menu_top(p.position.y, p.size.y, text, vp_h)
+	p.position.y = top
 
 
 ## Apply a choice option's flag to GameState.game_constants. Safe-noop

@@ -1002,6 +1002,7 @@ func show_dialogue(dialogue_lines: Array, keep_visible: bool = false) -> void:
 	_accept_hold = 0.0  # a button still held from closing the last box must not blow through this one
 	_ff_line_timer = 0.0
 	visible = true
+	_seat_box()
 	# Music duck for modal dialogue — thinking indicator lives inside this panel so it composes safely (idempotent same-state). Forward-compat: no-op until cowir-music's SoundManager fold lands (feature/cowardly-irregular-music, msg 2707).
 	_duck_music_for_dialogue(true)
 	_show_current_line()
@@ -1016,7 +1017,6 @@ func skip_all() -> void:
 	_finish_dialogue()
 
 
-## Hide a line that was left up for a choice menu. No-op if the box is already down.
 ## Where the shown line's text sits on screen (its drawn height, not the box's): what a menu over a held line must not cover.
 func held_text_rect() -> Rect2:
 	if not visible or _text_label == null or not is_instance_valid(_text_label) or not _text_label.is_visible_in_tree():
@@ -1026,6 +1026,18 @@ func held_text_rect() -> Rect2:
 	return r
 
 
+## Move the held box to the top of the screen, for a choice menu too tall to fit under it; the next show_dialogue seats it again.
+func lift_held_box() -> void:
+	if _dialogue_box != null and is_instance_valid(_dialogue_box):
+		_dialogue_box.position.y = float(MARGIN)
+
+
+func _seat_box() -> void:
+	if _dialogue_box != null and is_instance_valid(_dialogue_box):
+		_dialogue_box.position.y = get_viewport().get_visible_rect().size.y - _dialogue_box.size.y - float(MARGIN)
+
+
+## Hide a line that was left up for a choice menu. No-op if the box is already down.
 func dismiss_held_line() -> void:
 	keep_visible_on_finish = false
 	_holding_last_line = false

@@ -15,6 +15,7 @@ const LINE_NARRATION := {"speaker": "", "text": "The cycle remained paused. The 
 ## The longest authored answers (world6_orrery, under its prompt) and the most answers (Theron's sparring offer).
 const CHOICE_PROMPT := {"speaker": "", "theme": "narrator", "portrait": "narrator", "text": "Her voice doesn't expect an answer. It expects company."}
 const CHOICE_LONGEST := ["I don't know. But I don't think they went away.", "Wherever they went, they knew you were looking.", "Maybe they went to be where they could finally stop too.", "...I'm sorry."]
+const CHOICE_MOST_PROMPT := {"speaker": "Elder Theron", "theme": "elder", "portrait": "theron", "text": "Changed your mind? The trials are where I left them. Pick one. I will pretend this was the plan."}
 const CHOICE_MOST := ["The Cleric's trial", "The Rogue's trial", "The Mage's trial", "The Fighter's trial", "The Bard's trial", "Not today."]
 const RECIPE_WORST := {"icon_key": "icon_defer_at_low_ap", "name": "Strategic Cowardice", "line": "Deferred at 0 AP or less 10 times",
 	"flavour": "The title was never ironic.", "rarity": "rare", "progress": 10, "threshold": 10}
@@ -53,8 +54,8 @@ func _init() -> void:
 	for s in SIZES:
 		gs.text_size_scale = float(s)
 		var tag := "%d" % int(round(float(s) * 100.0))
-		ok = await _shoot(_choice(CHOICE_LONGEST, true), "choice_longest_" + tag) and ok
-		ok = await _shoot(_choice(CHOICE_MOST, false), "choice_most_" + tag) and ok
+		ok = await _shoot(_choice(CHOICE_LONGEST, CHOICE_PROMPT), "choice_longest_" + tag) and ok
+		ok = await _shoot(_choice(CHOICE_MOST, CHOICE_MOST_PROMPT), "choice_most_" + tag) and ok
 	## Worst case for the two lists: every chat offered and every scene seen.
 	_unlock_everything(gs)
 	for s in SIZES:
@@ -122,12 +123,12 @@ func _dialogue(lines: Array) -> Node:
 
 
 ## The menu on its own layer over a held prompt line, as CutsceneDirector._step_choice builds it.
-func _choice(options: Array, with_prompt: bool) -> Node:
+func _choice(options: Array, prompt_line: Dictionary) -> Node:
 	var holder := Node.new()
 	root.add_child(holder)
 	var prompt: Node = null
-	if with_prompt:
-		prompt = _dialogue([CHOICE_PROMPT])
+	if not prompt_line.is_empty():
+		prompt = _dialogue([prompt_line])
 		prompt.reparent(holder)
 	var layer := CanvasLayer.new()
 	layer.layer = 96
