@@ -78,7 +78,7 @@ func _panel(scale: float) -> Dictionary:
 	var box: Control = dlg.get("_dialogue_box")
 	var lbl: RichTextLabel = dlg.get("_text_label")
 	var hint = dlg.get("_advance_hint")
-	return {"box": box, "lbl": lbl, "hint": hint}
+	return {"box": box, "lbl": lbl, "hint": hint, "dlg": dlg}
 
 
 func test_the_corpus_is_real() -> void:
@@ -183,3 +183,25 @@ func test_the_advance_hint_ends_inside_the_right_border() -> void:
 				outside.append("%.0f%% '%s' ends at %.0f, border at %.0f" % [scale * 100.0, text, right, box.size.x - 4.0])
 	assert_eq(measured, PRESETS.size() * 2, "CONTROL: every preset built a panel with a hint to measure")
 	assert_eq(outside, [], "the advance hint ran past the panel's right border: %s" % [outside])
+
+
+## Rendered at .874: at 100% the prompt sat a fixed 20px above the box's bottom and its letters drew on the bottom border.
+func test_the_advance_hint_ends_above_the_bottom_border() -> void:
+	var outside: Array = []
+	var measured := 0
+	for scale in PRESETS:
+		var p: Dictionary = await _panel(scale)
+		var box: Control = p["box"]
+		var hint = p["hint"]
+		if box == null or hint == null:
+			continue
+		hint.text = _widest_hint()
+		p["dlg"]._place_advance_hint()  # what the dialogue runs after every prompt text change
+		await get_tree().process_frame
+		measured += 1
+		## Top-aligned, so the text ends at its own height below the label's top whatever the rect's height.
+		var bottom: float = hint.position.y + hint.get_minimum_size().y
+		if bottom > box.size.y - 4.0:
+			outside.append("%.0f%%: hint ends at %.1f, border starts at %.1f" % [scale * 100.0, bottom, box.size.y - 4.0])
+	assert_eq(measured, PRESETS.size(), "CONTROL: every preset built a panel with a hint to measure")
+	assert_eq(outside, [], "the advance hint ran onto the panel's bottom border: %s" % [outside])
