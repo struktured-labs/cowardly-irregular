@@ -695,7 +695,14 @@ static func plan_items(members: Array, items: Array, kinds: Array = ["revive", "
 		var g_stock: Dictionary = stock.duplicate()
 		var g_uses := _heal_items_loop(members, items, g_hp, g_d, g_stock)
 		var mix := _group_mix(items, d, stock)
-		if not mix.is_empty() and (_sum(g_d) > 0 or int(mix["gold"]) < _uses_gold(g_uses, items)):
+		## A third, which wins when it is cheaper or the only full cover: the exact least-gold cover within stock.
+		var use_mix: bool = not mix.is_empty() and (_sum(g_d) > 0 or int(mix["gold"]) < _uses_gold(g_uses, items))
+		var to_beat: int = int(mix["gold"]) if use_mix else (_uses_gold(g_uses, items) if _sum(g_d) == 0 else INF)
+		var exact := _items_exact(items, d, stock, to_beat)
+		if not exact.is_empty():
+			mix = exact
+			use_mix = true
+		if use_mix:
 			for u in mix["uses"]:
 				uses.append(u)
 			for i in range(n):
@@ -758,6 +765,77 @@ static func plan_items(members: Array, items: Array, kinds: Array = ["revive", "
 				else:
 					break
 	return {"uses": uses, "hp_after": hp, "alive_after": alive}
+
+
+## Search states _items_exact may visit before the other covers stand.
+const ITEMS_EXACT_STATES := 1000
+
+
+## The least-gold set of heal items, within stock, that closes every gap, if it costs less than `to_beat`:
+## {"gold", "uses", "stock"}, else {} (none cheaper, no full cover, or the search grew past ITEMS_EXACT_STATES).
+static func _items_exact(items: Array, d: Array, stock: Dictionary, to_beat: int) -> Dictionary:
+	var heals: Array = []
+	var ratio := INF * 1.0
+	for it in items:
+		if str(it["kind"]) != "heal" or int(stock.get(str(it["id"]), 0)) <= 0:
+			continue
+		var most := 0
+		for a in it["amounts"]:
+			most = most + int(a) if str(it.get("mode", "one")) == "all" else max(most, int(a))
+		if most <= 0:
+			continue
+		heals.append({"it": it, "r": float(max(int(it["price"]), 1)) / float(most)})
+		ratio = min(ratio, float(max(int(it["price"]), 1)) / float(most))
+	if heals.is_empty() or _sum(d) == 0:
+		return {}
+	heals.sort_custom(func(a, b): return float(a["r"]) < float(b["r"]))
+	var ctx := {"seen": {}, "states": 0, "best": to_beat, "plan": [], "ratio": ratio}
+	_items_bnb(d.duplicate(), stock.duplicate(), heals, 0, [], ctx)
+	if int(ctx["states"]) > ITEMS_EXACT_STATES or (ctx["plan"] as Array).is_empty():
+		return {}
+	var st: Dictionary = stock.duplicate()
+	for u in ctx["plan"]:
+		st[str(u["item"])] = int(st[str(u["item"])]) - 1
+	return {"gold": int(ctx["best"]), "uses": ctx["plan"], "stock": st}
+
+
+## Branch and bound, as phase 1.5 does for spells: some item must reach the first hurt member, so branch on that.
+static func _items_bnb(d: Array, stock: Dictionary, heals: Array, gold: int, path: Array, ctx: Dictionary) -> void:
+	var t := -1
+	for i in range(d.size()):
+		if int(d[i]) > 0:
+			t = i
+			break
+	if t < 0:
+		if gold < int(ctx["best"]):
+			ctx["best"] = gold
+			ctx["plan"] = path.duplicate(true)
+		return
+	if gold + int(ceil(float(_sum(d)) * float(ctx["ratio"]))) >= int(ctx["best"]):
+		return
+	var key := str(d) + str(stock)
+	if (ctx["seen"] as Dictionary).has(key) and int(ctx["seen"][key]) <= gold:
+		return
+	ctx["seen"][key] = gold
+	ctx["states"] = int(ctx["states"]) + 1
+	if int(ctx["states"]) > ITEMS_EXACT_STATES:
+		return
+	for h in heals:
+		var it: Dictionary = h["it"]
+		var id := str(it["id"])
+		if int(stock[id]) <= 0 or int(it["amounts"][t]) <= 0:
+			continue
+		var nd: Array = d.duplicate()
+		var targets: Array = []
+		for i in range(nd.size()):
+			if (i == t or str(it.get("mode", "one")) == "all") and int(nd[i]) > 0 and int(it["amounts"][i]) > 0:
+				nd[i] = max(0, int(nd[i]) - int(it["amounts"][i]))
+				targets.append(i)
+		var ns: Dictionary = stock.duplicate()
+		ns[id] = int(ns[id]) - 1
+		path.append({"item": id, "targets": targets})
+		_items_bnb(nd, ns, heals, gold + int(it["price"]), path, ctx)
+		path.pop_back()
 
 
 ## Heal with consumables pick by pick (mutates hp, d and stock), returning the uses. Lowest HP% first; the exact
