@@ -1397,16 +1397,39 @@ static func _fallen_reviver(party: Array):
 	## Silence survives death and revive; a silenced reviver still goes first, since _unsilence_a_reviver lifts it on the
 	## next round and they needed the item anyway.
 	for m in fallen:
-		for id in m.get_known_abilities():
-			var ability: Dictionary = JobSystem.get_ability(str(id))
-			if ability.is_empty() or FieldCast.kind(ability) != "revive" or FieldCast.target_mode(ability) == "self":
-				continue
-			if int(JobSystem.get_ability_mp_cost(m, str(id))) > int(m.current_mp):
-				continue
-			for o in fallen:
-				if o != m and FieldCast.refusal(ability, o) == "":
-					return m
+		if _could_raise_another(m, fallen):
+			return m
 	return null
+
+
+## Whether `m`, once standing, knows a revival spell for someone else in `fallen` and holds the MP for it. Silence aside.
+static func _could_raise_another(m: Combatant, fallen: Array) -> bool:
+	for id in m.get_known_abilities():
+		var ability: Dictionary = JobSystem.get_ability(str(id))
+		if ability.is_empty() or FieldCast.kind(ability) != "revive" or FieldCast.target_mode(ability) == "self":
+			continue
+		if int(JobSystem.get_ability_mp_cost(m, str(id))) > int(m.current_mp):
+			continue
+		for o in fallen:
+			if o != m and FieldCast.refusal(ability, o) == "":
+				return true
+	return false
+
+
+## The revivable fallen, those who could raise another once standing first: a Raise on them is not the last one.
+static func _revivers_first(party: Array) -> Array:
+	var fallen: Array = []
+	for m in party:
+		if m is Combatant and is_instance_valid(m) and not m.is_alive and m.can_be_revived():
+			fallen.append(m)
+	var first: Array = []
+	var rest: Array = []
+	for m in fallen:
+		if _could_raise_another(m, fallen):
+			first.append(m)
+		else:
+			rest.append(m)
+	return first + rest
 
 
 ## Spend consumables for ONE stage (revive, heal or cure). Every use is re-checked by ItemSystem's own
@@ -1492,14 +1515,18 @@ static func run(party: Array) -> Dictionary:
 	## A reviver kept quiet by silence is cured first, each round: that cure is spent in step 2 anyway, and it saves items.
 	for _round in range(party.size() + 1):
 		_unsilence_a_reviver(party, ctx, cured)
-		for t in party:
-			if t is Combatant and is_instance_valid(t) and not t.is_alive and t.can_be_revived():
-				var r := _cast_for(party, "revive", t)
-				if not r.is_empty() and t.is_alive:
-					revived.append(str(t.combatant_name))
-					ctx["casts"]["%s: %s" % [r["caster"], r["spell"]]] = 1 + int(ctx["casts"].get("%s: %s" % [r["caster"], r["spell"]], 0))
+		var raised := false
+		for t in _revivers_first(party):
+			var r := _cast_for(party, "revive", t)
+			if not r.is_empty() and t.is_alive:
+				raised = true
+				revived.append(str(t.combatant_name))
+				ctx["casts"]["%s: %s" % [r["caster"], r["spell"]]] = 1 + int(ctx["casts"].get("%s: %s" % [r["caster"], r["spell"]], 0))
 		var reviver = _fallen_reviver(party)
 		if reviver == null:
+			## A raised reviver kept quiet by silence is cured next round, and their MP may raise the rest.
+			if raised:
+				continue
 			break
 		_use_items(party, "revive", ctx, reviver)
 		if not reviver.is_alive:
