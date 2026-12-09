@@ -173,6 +173,31 @@ func test_every_label_stays_in_its_panel_and_on_screen_at_any_text_size() -> voi
 		await wait_frames(1)
 
 
+## ⛔ A CLIPPED LABEL CAN PASS EVERY ARM ABOVE BY SHOWING NOTHING. The rule text clips and trims; given no
+## width it sits at its 1 px minimum, so it overlaps nothing and leaves nothing (measured: deleting the
+## width assignment stayed green). Each such label must show its whole text, or at least its first eight
+## characters and the ellipsis.
+func test_a_trimmed_label_still_shows_its_text_at_any_text_size() -> void:
+	for scale in SettingsMenuScript.TEXT_SIZE_PRESETS:
+		var m: Control = await _screen(scale)
+		var cut: Array = []
+		var trimmed: int = 0
+		for l in _labels(m, []):
+			if not (l.clip_text or l.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING):
+				continue
+			trimmed += 1
+			var f: Font = l.get_theme_font("font")
+			var px: int = l.get_theme_font_size("font_size")
+			var full: float = f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+			var least: float = minf(full, f.get_string_size(str(l.text).left(8) + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+			if l.size.x + 0.5 < least:
+				cut.append("%s is %d px wide, needs %d" % [_tag(l), l.size.x, least])
+		assert_gt(trimmed, 3, "FLOOR at %.2fx: only %d trimming labels (the four rule rows trim)" % [scale, trimmed])
+		assert_eq(cut.size(), 0, "at %.2fx %d trimmed labels show too little: %s" % [scale, cut.size(), "; ".join(cut)])
+		m.queue_free()
+		await wait_frames(1)
+
+
 ## Pairs labels by their order in the tree walk: the builds are identical but for Text Size, and Godot's
 ## auto-generated node names (@Label@123) differ between them, so a path would match almost nothing.
 ## A pair whose text differs is skipped and counted, so a reordering cannot pass silently.
