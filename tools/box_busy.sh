@@ -130,19 +130,30 @@ in_preview_tree() { case "$1/" in $PREVIEW_GLOB/*) return 0 ;; esac; return 1; }
 ## WHO STARTED IT. "fold-tree godot running" named only the tree, so on 2026-12-02 cowir-autogrind read a full suite that
 ## struktured's ssh/flock tooling had started under tmp/ as cowir-main's chain and asked main to stand down. Walk the
 ## ancestors (at most 12) and name the launcher when it is one we know; print nothing when it is not.
+## 2026-12-09 (cowir-adhoc 31549): a plain `tools/run_tests.sh` in cowir-main/tmp/wt-auto-heal named no owner, so it read as
+## "fold-tree godot running" and lanes took it for a fold. A gate's own suite ALSO runs under run_tests.sh, so seeing it is
+## not an answer: keep walking, and name it only when nothing above it is a chain, gate, seat or gut-lock run. A run_tests.sh
+## with NO file args is the whole suite, which is how a gate runs (cowir-main 31559), so it is never called "not a fold". Still BUSY:
+## this changes the NAME, not the verdict (an unmarked engine in the fold tree keeps the box closed).
 owner_of() {  # <pid>: matches what each ancestor RUNS (argv 0-1), never words anywhere in its argv
-  local p="$1" i a0 a1
+  local p="$1" i a0 a1 rt=""
   for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
     p="$(sed -n 's/^PPid:[[:space:]]*//p' "/proc/$p/status" 2>/dev/null)"
-    case "$p" in ''|0|1) return 0 ;; esac
+    case "$p" in ''|0|1) break ;; esac
     { IFS= read -r -d '' a0; IFS= read -r -d '' a1; } < "/proc/$p/cmdline" 2>/dev/null
     case "${a0##*/} ${a1:-}" in
       "bash "*tmp/chain[0-9]*.sh|"bash "*tmp/rungate[0-9]*.sh|"bash "*tmp/gate[0-9]*.sh) echo "cowir-main fold chain"; return 0 ;;
       "bash "*box_hold.sh) echo "a lane seat (box_hold)"; return 0 ;;
       "flock "*cowir-gut.lock|"bash "*gut-wrapper.sh) echo "a cowir-gut.lock run, not a lane seat or a cowir-main chain"; return 0 ;;
+      "bash "*tools/run_tests.sh) [ "$(tr -cd '\0' < "/proc/$p/cmdline" 2>/dev/null | wc -c)" -gt 2 ] && rt=files || rt=suite ;;
     esac
     a0=""; a1=""
   done
+  case "$rt" in
+    files) echo "tools/run_tests.sh with file args and no fold chain or gate above it: a test run in this tree, not a fold" ;;
+    suite) echo "tools/run_tests.sh with NO file args (the whole suite, the shape of a fold gate) and no chain above it" ;;
+  esac
+  return 0
 }
 
 marker_reason() {  # the two markers alone: fast, no /proc walk
@@ -223,7 +234,7 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   ## the grouping into arms is a judgement the output cannot settle, which is half of why the old
   ## literal went unexamined for so long.
   arms=0
-  EXPECT_ARMS=22
+  EXPECT_ARMS=23
   A() { arms=$((arms + 1)); }
   A  # arm 1  nothing set -> FREE
   BOX_MARKER="$T/m" DEPLOY_DIR="$T/d" FOLD_TREE="$T/none" "$0" >/dev/null || { echo "FAIL: not FREE with nothing set"; fails=1; }
@@ -476,6 +487,18 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   out="$("$0" --owner "${oc_c:-0}")"; case "$out" in "cowir-main fold chain") ;; *) echo "FAIL arm22b: a chain child was not named: '$out'"; fails=1 ;; esac
   out="$("$0" --owner "$on")"; [ -z "$out" ] || { echo "FAIL arm22c: CONTROL: a plain child was given an owner: '$out'"; fails=1; }
   kill "$ow" "$oc" "$on" $ow_c $oc_c 2>/dev/null; wait "$ow" "$oc" "$on" 2>/dev/null
+
+  A  # arm 23  run_tests.sh <file> is named a test run, bare run_tests.sh the whole suite (a gate's shape), and under a chain the chain
+  mkdir -p "$T/rt/tools" "$T/rt/tmp"; printf 'sleep 30\n' > "$T/rt/tools/run_tests.sh"; printf 'bash tools/run_tests.sh\n' > "$T/rt/tmp/chain998.sh"
+  ( cd "$T/rt" && exec bash tools/run_tests.sh res://test/unit/x.gd ) & rr=$!
+  ( cd "$T/rt" && exec bash tools/run_tests.sh ) & rs=$!
+  ( cd "$T/rt" && exec bash tmp/chain998.sh ) & rc=$!
+  sleep 0.5
+  rr_c="$(pgrep -P "$rr" | head -1)"; rs_c="$(pgrep -P "$rs" | head -1)"; rc_r="$(pgrep -P "$rc" | head -1)"; rc_c="$(pgrep -P "${rc_r:-0}" | head -1)"
+  out="$("$0" --owner "${rr_c:-0}")"; case "$out" in "tools/run_tests.sh with file args and no fold chain"*) ;; *) echo "FAIL arm23a: a run_tests.sh <file> child was not named as a test run: '$out'"; fails=1 ;; esac
+  out="$("$0" --owner "${rs_c:-0}")"; case "$out" in "tools/run_tests.sh with NO file args"*) ;; *) echo "FAIL arm23c: a whole-suite run_tests.sh (a gate's shape) was not named as one: '$out'"; fails=1 ;; esac
+  out="$("$0" --owner "${rc_c:-0}")"; case "$out" in "cowir-main fold chain") ;; *) echo "FAIL arm23b: run_tests.sh under a chain was not named as the chain: '$out'"; fails=1 ;; esac
+  kill "$rr" "$rs" "$rc" $rr_c $rs_c $rc_r $rc_c 2>/dev/null; wait "$rr" "$rs" "$rc" 2>/dev/null
 
   [ "$arms" = "$EXPECT_ARMS" ] \
     || { echo "FAIL: $arms of $EXPECT_ARMS arms ran — one was dropped, never wired, or an earlier arm exited"; fails=1; }
