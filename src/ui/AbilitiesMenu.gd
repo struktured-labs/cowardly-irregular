@@ -1160,6 +1160,11 @@ func _begin_cast() -> void:
 		SoundManager.play_ui("menu_error")
 		Toast.show_warning(self, "%s only works in battle." % a["data"].get("name", a["id"]))
 		return
+	var who_cant := FieldCast.caster_refusal(character)
+	if who_cant != "":
+		SoundManager.play_ui("menu_error")
+		Toast.show_warning(self, who_cant)
+		return
 	match FieldCast.target_mode(a["data"]):
 		"self":
 			_finish_cast([character])
