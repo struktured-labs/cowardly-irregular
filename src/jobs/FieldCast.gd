@@ -75,6 +75,9 @@ static func cast(caster: Combatant, ability_id: String, targets: Array) -> Dicti
 		return {"ok": false, "text": "That only works in battle."}
 	if caster == null or not is_instance_valid(caster) or not caster.is_alive:
 		return {"ok": false, "text": "A fallen caster can't cast."}
+	## Silence stays on after a fight and blocks casting (JobSystem.can_use_ability), here as in battle and in Auto-Heal.
+	if caster.has_status("silence"):
+		return {"ok": false, "text": "%s is silenced and can't cast." % caster.combatant_name}
 	var cost: int = int(JobSystem.get_ability_mp_cost(caster, ability_id))
 	if caster.current_mp < cost:
 		return {"ok": false, "text": "Not enough MP (%d needed)." % cost}
