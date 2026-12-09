@@ -69,6 +69,8 @@ var _footer: Label = null
 var _readout_lines: Array = []
 var _readout_ok: bool = true
 var _readout_box: Control = null
+## Which box-height page of an overflowing readout is up: a refusal is one sentence, so at a large Text Size it pages.
+var _readout_page: int = 0
 var selected_index: int = 0
 var selected_character: int = 0
 var _menu_labels: Array = []
@@ -130,6 +132,8 @@ var _menu_more_up: Label = null
 var _menu_more_down: Label = null
 const INFO_FONT_SIZE := 14
 const HEAL_READOUT_COLOR := Color(0.55, 1.0, 0.55)
+## Seconds each page of an overflowing readout stays up before the next.
+const READOUT_PAGE_SECONDS := 3.0
 const INFO_FX_FONT_SIZE := 14
 
 
@@ -981,6 +985,41 @@ func _apply_readout() -> void:
 		texts.append(str(l))
 	lbl.text = "\n".join(_readout_fit(lbl, texts))
 	lbl.add_theme_color_override("font_color", HEAL_READOUT_COLOR if _readout_ok else Color(1.0, 0.6, 0.3))
+	## What still overflows after the fit (one long refusal) is paged, never cut: every page comes round in turn.
+	_readout_page = 0
+	lbl.lines_skipped = 0
+	var pager := _readout_box.get_node_or_null("Pager") as Timer
+	if readout_pages() > 1:
+		if pager == null:
+			pager = Timer.new()
+			pager.name = "Pager"
+			pager.wait_time = READOUT_PAGE_SECONDS
+			pager.timeout.connect(readout_next_page)
+			_readout_box.add_child(pager)
+		pager.start()
+	elif pager != null:
+		pager.stop()
+
+
+## How many box-height pages the readout's wrapped text takes; 1 when it all fits.
+func readout_pages() -> int:
+	var lbl := _readout_box.get_node_or_null("Lines") as Label if _readout_box != null and is_instance_valid(_readout_box) else null
+	if lbl == null or lbl.text == "" or lbl.max_lines_visible <= 0:
+		return 1
+	lbl.lines_skipped = 0
+	var total := lbl.get_line_count()
+	lbl.lines_skipped = _readout_page * lbl.max_lines_visible
+	return maxi(1, ceili(float(total) / float(lbl.max_lines_visible)))
+
+
+## Show the next page of an overflowing readout, back to the first after the last.
+func readout_next_page() -> void:
+	var pages := readout_pages()
+	var lbl := _readout_box.get_node_or_null("Lines") as Label if _readout_box != null and is_instance_valid(_readout_box) else null
+	if lbl == null:
+		return
+	_readout_page = (_readout_page + 1) % pages
+	lbl.lines_skipped = _readout_page * lbl.max_lines_visible
 
 
 ## The lines that fit the box, whole. At a large Text Size the box holds only a few: the headline (MP spent)
