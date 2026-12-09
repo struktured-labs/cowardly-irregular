@@ -1443,20 +1443,34 @@ static func _could_raise_another(m: Combatant, fallen: Array) -> bool:
 	return false
 
 
-## The revivable fallen, those who could raise another once standing first: a Raise on them is not the last one.
+## The revivable fallen: those who could raise another once standing first, then those who could heal or cleanse another.
 static func _revivers_first(party: Array) -> Array:
 	var fallen: Array = []
 	for m in party:
 		if m is Combatant and is_instance_valid(m) and not m.is_alive and m.can_be_revived():
 			fallen.append(m)
 	var first: Array = []
+	var helpers: Array = []
 	var rest: Array = []
 	for m in fallen:
 		if _could_raise_another(m, fallen):
 			first.append(m)
+		elif _could_tend_another(m):
+			helpers.append(m)
 		else:
 			rest.append(m)
-	return first + rest
+	return first + helpers + rest
+
+
+## Whether `m`, once standing, knows a heal or cleanse spell for someone else and holds the MP for it. Silence aside.
+static func _could_tend_another(m: Combatant) -> bool:
+	for id in m.get_known_abilities():
+		var ability: Dictionary = JobSystem.get_ability(str(id))
+		if ability.is_empty() or not (FieldCast.kind(ability) in ["heal", "cleanse"]) or FieldCast.target_mode(ability) == "self":
+			continue
+		if int(JobSystem.get_ability_mp_cost(m, str(id))) <= int(m.current_mp):
+			return true
+	return false
 
 
 ## Spend consumables for ONE stage (revive, heal or cure). Every use is re-checked by ItemSystem's own
