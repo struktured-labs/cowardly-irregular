@@ -694,14 +694,14 @@ static func plan_items(members: Array, items: Array, kinds: Array = ["revive", "
 		var g_d: Array = d.duplicate()
 		var g_stock: Dictionary = stock.duplicate()
 		var g_uses := _heal_items_loop(members, items, g_hp, g_d, g_stock)
-		var mix := _group_mix(items, d, stock)
-		## A third, which wins when it is cheaper or the only full cover: the exact least-gold cover within stock.
-		var use_mix: bool = not mix.is_empty() and (_sum(g_d) > 0 or int(mix["gold"]) < _uses_gold(g_uses, items))
-		var to_beat: int = int(mix["gold"]) if use_mix else (_uses_gold(g_uses, items) if _sum(g_d) == 0 else INF)
-		var exact := _items_exact(items, d, stock, to_beat)
-		if not exact.is_empty():
-			mix = exact
-			use_mix = true
+		## The exact least-gold cover within stock; only when that search runs out of room is the party-wide mix
+		## (slow on a bag of big potions) weighed. The pick-by-pick plan keeps any tie, as it always has.
+		var g_gold := _uses_gold(g_uses, items)
+		var exact := _items_exact(items, d, stock, g_gold if _sum(g_d) == 0 else INF)
+		var mix: Dictionary = exact if exact.has("gold") else {}
+		if exact.has("capped"):
+			mix = _group_mix(items, d, stock)
+		var use_mix: bool = not mix.is_empty() and (_sum(g_d) > 0 or int(mix["gold"]) < g_gold)
 		if use_mix:
 			for u in mix["uses"]:
 				uses.append(u)
@@ -772,7 +772,7 @@ const ITEMS_EXACT_STATES := 1000
 
 
 ## The least-gold set of heal items, within stock, that closes every gap, if it costs less than `to_beat`:
-## {"gold", "uses", "stock"}, else {} (none cheaper, no full cover, or the search grew past ITEMS_EXACT_STATES).
+## {"gold", "uses", "stock"}; {"capped": true} when the search grew past ITEMS_EXACT_STATES; else {} (none cheaper).
 static func _items_exact(items: Array, d: Array, stock: Dictionary, to_beat: int) -> Dictionary:
 	var heals: Array = []
 	var ratio := INF * 1.0
@@ -791,7 +791,9 @@ static func _items_exact(items: Array, d: Array, stock: Dictionary, to_beat: int
 	heals.sort_custom(func(a, b): return float(a["r"]) < float(b["r"]))
 	var ctx := {"seen": {}, "states": 0, "best": to_beat, "plan": [], "ratio": ratio}
 	_items_bnb(d.duplicate(), stock.duplicate(), heals, 0, [], ctx)
-	if int(ctx["states"]) > ITEMS_EXACT_STATES or (ctx["plan"] as Array).is_empty():
+	if int(ctx["states"]) > ITEMS_EXACT_STATES:
+		return {"capped": true}
+	if (ctx["plan"] as Array).is_empty():
 		return {}
 	var st: Dictionary = stock.duplicate()
 	for u in ctx["plan"]:
