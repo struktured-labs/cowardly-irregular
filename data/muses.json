@@ -1,0 +1,49 @@
+{
+	"_comment": "Muses v1 (DRAFT, issue #502). Names and lore are cowir-story's proposal; every number is PROVISIONAL. Only entries with live=true do anything, and only while MuseSystem.enabled is on (off by default).",
+	"muses": {
+		"dolce": {
+			"name": "Dolce",
+			"target": "party",
+			"live": true,
+			"petitions": ["lullaby"],
+			"status": "regen",
+			"duration": 2,
+			"answer_chance": 0.25,
+			"instrument": "celesta",
+			"line": "Dolce yawns. Everyone feels oddly well-fed."
+		},
+		"brava": {
+			"name": "Brava",
+			"target": "party",
+			"live": false,
+			"petitions": ["battle_hymn"],
+			"status": "attack_up",
+			"duration": 2,
+			"answer_chance": 0.25,
+			"instrument": "brass",
+			"line": "Brava insists on an entrance. Everyone gets one."
+		},
+		"glissy": {
+			"name": "Glissy",
+			"target": "enemies",
+			"live": false,
+			"petitions": ["riff"],
+			"status": "blind",
+			"duration": 2,
+			"answer_chance": 0.25,
+			"instrument": "slide_whistle",
+			"line": ""
+		},
+		"basso": {
+			"name": "Basso",
+			"target": "enemies",
+			"live": false,
+			"petitions": ["discord"],
+			"status": "defense_down",
+			"duration": 2,
+			"answer_chance": 0.25,
+			"instrument": "tuba",
+			"line": ""
+		}
+	}
+}

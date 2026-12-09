@@ -25,6 +25,8 @@ signal boss_face_changed(combatant: Combatant, face_name: String, face: Dictiona
 signal boss_combat_line(combatant: Combatant, line: String, voice_trigger: String)
 signal round_started(round_num: int)
 signal round_ended(round_num: int)
+## Muses v1 (DRAFT, #502): a Muse answered a Bard's song; staging and cameo art listen here.
+signal muse_answered(muse_id: String, targets: Array)
 signal damage_dealt(target: Combatant, amount: int, is_crit: bool, element: String, elemental_mod: float)
 signal attack_missed(target: Combatant)
 ## A basic attack's strike `index` (0-based) of `count` is about to resolve; the scene times each strike's number to its own beat.
@@ -6785,10 +6787,23 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 	_ability_exec_depth -= 1
 
 
+## Muses v1 (DRAFT, #502): a player Bard's song may be answered by its Muse. MuseSystem.enabled is OFF by default.
+func _muse_answer(caster: Combatant, ability: Dictionary) -> void:
+	if not (caster in player_party):
+		return
+	var ans: Dictionary = MuseSystem.answer(caster, ability, MuseSystem.next_roll())
+	if ans.is_empty():
+		return
+	var touched: Array = MuseSystem.apply(ans, enemy_party if ans["target"] == "enemies" else player_party)
+	battle_log_message.emit("[color=violet]♪ %s answers the petition. %s[/color]" % [ans["name"], ans["line"]])
+	muse_answered.emit(str(ans["muse"]), touched)
+
+
 func _execute_ability_resolve(caster: Combatant, ability_id: String, ability, ability_type, retargeted: Array) -> void:
 	match ability_type:
 		"physical":
 			_execute_physical_ability(caster, ability, retargeted)
+			_muse_answer(caster, ability)
 			# mug ("attack and steal in one action") authors success_rate + a
 			# steals flag, but the physical path never stole — the steal half was
 			# dead. Wire it here (same contained pattern as smoke_bomb's escape):
@@ -6818,6 +6833,8 @@ func _execute_ability_resolve(caster: Combatant, ability_id: String, ability, ab
 			# fizzled. Same authored-but-unimplemented class as the
 			# evasion_up gap in tick 350.
 			_execute_support_ability(caster, ability, retargeted)
+			if str(ability_type) == "song":
+				_muse_answer(caster, ability)
 			# smoke_bomb authors guaranteed_escape alongside its blind effect —
 			# "guarantee escape or blind enemies". The support handler applied the
 			# blind but the escape half was dead (guaranteed_escape is only read in
