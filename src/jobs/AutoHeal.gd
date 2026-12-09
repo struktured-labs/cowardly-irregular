@@ -73,23 +73,128 @@ static func plan(members: Array, healers: Array) -> Dictionary:
 		used[pick_hi] = true
 		_apply_casts(chosen["casts"], pick_hi, deficit, hp, mp_after, casts)
 		spent += int(chosen["cost"])
+	## Phase 1.5, no one can finish alone: the least MP that clears it all with the healers pooling casts, each
+	## paying from their own MP. Phase 2, deciding who casts what one cast at a time, overspent or fell short.
+	if _sum(deficit) > 0:
+		var g_d: Array = deficit.duplicate()
+		var g_spent := _greedy_rest(members, healers, g_d, hp.duplicate(), mp_after.duplicate(), used, [])
+		for c in _together_full(members, healers, deficit, mp_after, used, g_spent if _sum(g_d) == 0 else INF):
+			var before := int(mp_after[int(c["hi"])])
+			_apply_casts([c], int(c["hi"]), deficit, hp, mp_after, casts)
+			spent += before - int(mp_after[int(c["hi"])])
 	## Phase 2, MP is short: the rest spend what they have, most MP first, lowest HP% first, never below 0.
 	if _sum(deficit) > 0:
-		var order: Array = range(healers.size())
-		order.sort_custom(func(a, b): return mp_after[a] > mp_after[b] if mp_after[a] != mp_after[b] else a < b)
-		for hi in order:
-			if _sum(deficit) == 0:
-				break
-			if used.has(hi) or not _can_cast(members, healers[hi]):
-				continue
-			var spells2 := _usable_spells(healers[hi], n)
-			if spells2.is_empty():
-				continue
-			var step_casts := _budget_casts(spells2, int(healers[hi].get("member", -1)), deficit, int(mp_after[hi]), members)
-			var before_mp := int(mp_after[hi])
-			_apply_casts(step_casts, hi, deficit, hp, mp_after, casts)
-			spent += before_mp - int(mp_after[hi])
+		spent += _greedy_rest(members, healers, deficit, hp, mp_after, used, casts)
 	return {"casts": casts, "mp_spent": spent, "full": _sum(deficit) == 0, "hp_after": hp, "mp_after": mp_after}
+
+
+## Phase 2 on these arrays: each unused healer, most MP first, spends what they have on the lowest HP% first. The MP spent.
+static func _greedy_rest(members: Array, healers: Array, deficit: Array, hp: Array, mp_after: Array, used: Dictionary, casts: Array) -> int:
+	var spent := 0
+	var order: Array = range(healers.size())
+	order.sort_custom(func(a, b): return mp_after[a] > mp_after[b] if mp_after[a] != mp_after[b] else a < b)
+	for hi in order:
+		if _sum(deficit) == 0:
+			break
+		if used.has(hi) or not _can_cast(members, healers[hi]):
+			continue
+		var spells2 := _usable_spells(healers[hi], members.size())
+		if spells2.is_empty():
+			continue
+		var step_casts := _budget_casts(spells2, int(healers[hi].get("member", -1)), deficit, int(mp_after[hi]), members)
+		var before_mp := int(mp_after[hi])
+		_apply_casts(step_casts, hi, deficit, hp, mp_after, casts)
+		spent += before_mp - int(mp_after[hi])
+	return spent
+
+
+## Search states phase 1.5 may visit before it gives the party to the greedy phase 2.
+const TOGETHER_STATES := 1000
+
+
+## The casts, across every healer phase 1 left unused, that clear every deficit they can reach for the least MP; []
+## when that cannot be done within each healer's own MP, or the search grows past TOGETHER_STATES.
+static func _together_full(members: Array, healers: Array, deficit: Array, mp_after: Array, used: Dictionary, to_beat: int = INF) -> Array:
+	var who: Array = []
+	for hi in range(healers.size()):
+		if not used.has(hi) and _can_cast(members, healers[hi]) and not _usable_spells(healers[hi], members.size()).is_empty():
+			who.append(hi)
+	if who.size() < 2:
+		return []
+	var d: Array = deficit.duplicate()
+	for i in range(d.size()):
+		var reached := false
+		for hi in who:
+			for sp in _usable_spells(healers[hi], members.size()):
+				reached = reached or _reach(sp, int(healers[hi].get("member", -1)), i)
+		if not reached:
+			d[i] = 0
+	if _sum(d) == 0:
+		return []
+	var mp: Array = []
+	for hi in who:
+		mp.append(int(mp_after[hi]))
+	## Every (healer, spell), most HP per MP first, so a good plan is found early and bounds the rest.
+	var moves: Array = []
+	var ratio := INF * 1.0
+	for k in range(who.size()):
+		for sp in _usable_spells(healers[who[k]], members.size()):
+			var most := 0
+			for a in sp["amounts"]:
+				most = most + int(a) if str(sp.get("mode", "one")) == "all" else max(most, int(a))
+			if most <= 0:
+				continue
+			var r := float(max(int(sp["cost"]), 1)) / float(most)
+			ratio = min(ratio, r)
+			moves.append({"k": k, "hi": who[k], "spell": sp, "r": r})
+	moves.sort_custom(func(a, b): return float(a["r"]) < float(b["r"]))
+	## Only a plan cheaper than phase 2's own full plan (when it has one) is worth taking: that bounds the search.
+	var ctx := {"seen": {}, "states": 0, "best": to_beat, "plan": [], "ratio": ratio}
+	_together(d, mp, healers, moves, 0, [], ctx)
+	if int(ctx["states"]) > TOGETHER_STATES or (ctx["plan"] as Array).is_empty():
+		return []
+	return ctx["plan"]
+
+
+## Branch and bound: some cast must reach the first hurt member (casts commute), so branch on that; prune a branch
+## that cannot beat the best full plan found (HP left x the best MP per HP any spell offers) or a state reached cheaper.
+static func _together(d: Array, mp: Array, healers: Array, moves: Array, cost: int, path: Array, ctx: Dictionary) -> void:
+	var t := -1
+	for i in range(d.size()):
+		if int(d[i]) > 0:
+			t = i
+			break
+	if t < 0:
+		if cost < int(ctx["best"]):
+			ctx["best"] = cost
+			ctx["plan"] = path.duplicate()
+		return
+	if cost + int(ceil(float(_sum(d)) * float(ctx["ratio"]))) >= int(ctx["best"]):
+		return
+	var key := str(d) + str(mp)
+	if (ctx["seen"] as Dictionary).has(key) and int(ctx["seen"][key]) <= cost:
+		return
+	ctx["seen"][key] = cost
+	ctx["states"] = int(ctx["states"]) + 1
+	if int(ctx["states"]) > TOGETHER_STATES:
+		return
+	for mv in moves:
+		var sp: Dictionary = mv["spell"]
+		var k: int = mv["k"]
+		var hm := int(healers[int(mv["hi"])].get("member", -1))
+		if int(sp["cost"]) > int(mp[k]) or not _reach(sp, hm, t):
+			continue
+		var nd: Array = d.duplicate()
+		var targets: Array = []
+		for i in range(nd.size()):
+			if (i == t or str(sp.get("mode", "one")) == "all") and int(nd[i]) > 0 and _reach(sp, hm, i):
+				nd[i] = max(0, int(nd[i]) - int(sp["amounts"][i]))
+				targets.append(i)
+		var nm: Array = mp.duplicate()
+		nm[k] = int(nm[k]) - int(sp["cost"])
+		path.append({"hi": int(mv["hi"]), "spell": sp, "targets": targets})
+		_together(nd, nm, healers, moves, cost + int(sp["cost"]), path, ctx)
+		path.pop_back()
 
 
 ## Within this share of the cheapest bill, two healers cost "the same" and the MP fraction decides.
