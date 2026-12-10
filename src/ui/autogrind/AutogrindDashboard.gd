@@ -684,12 +684,19 @@ func _build_battle_log_panel(panel_size: Vector2, pos: Vector2) -> void:
 	_battle_log_scroll.position = Vector2(4, 18)
 	_battle_log_scroll.size = Vector2(panel_size.x - 8, panel_size.y - 22)
 	_battle_log_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_battle_log_scroll.get_v_scroll_bar().changed.connect(_show_newest_battle)
 	panel.add_child(_battle_log_scroll)
 
 	_battle_log_container = VBoxContainer.new()
 	_battle_log_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_battle_log_container.add_theme_constant_override("separation", 2)
 	_battle_log_scroll.add_child(_battle_log_container)
+
+
+## The strip is one row tall, so it follows the bottom (newest) whenever the list's height changes, after layout.
+func _show_newest_battle() -> void:
+	if is_instance_valid(_battle_log_scroll):
+		_battle_log_scroll.scroll_vertical = int(_battle_log_scroll.get_v_scroll_bar().max_value)
 
 
 func add_battle_result(victory: bool, turns: int, exp_gained: int) -> void:
