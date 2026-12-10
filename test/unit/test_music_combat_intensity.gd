@@ -249,3 +249,28 @@ func test_rhythm_is_off_under_gut_and_with_the_music_switch() -> void:
 	MusicMechanics.enabled_override = 1
 	assert_eq(str(MusicRhythm.judge_now()["kind"]), "beat", "control: on when opted in")
 	assert_eq(str(MusicRhythm.judge_now(true)["kind"]), "", "off under autobattle by default")
+
+
+func test_an_off_or_neutral_bed_draws_no_extra_random_number_for_aggression() -> void:
+	## #502's intensity lean always draws one number; aggression must add none unless the bed leans, or seeded battles shift.
+	var foe := _body("Foe")
+	var hero := _body("Hero")
+	BattleManager.enemy_party = [foe]
+	BattleManager.player_party = [hero]
+	seed(0xBEA7)
+	randf()
+	var after_one := randf()
+	for mode in ["off", "neutral"]:
+		MusicMechanics.enabled_override = 0 if mode == "off" else 1
+		_latch(NEUTRAL)
+		seed(0xBEA7)
+		BattleManager._apply_music_aggro(foe, {"type": "defer", "combatant": foe}, [hero], true)
+		assert_eq(randf(), after_one, "%s: the hook draws exactly #502's one number, no more" % mode)
+	MusicMechanics.enabled_override = 1
+	var bal: Dictionary = MusicMechanics.table()["balance"]
+	bal["aggr_offense_weight"] = 0.0001  # leaning but never swapping, so only the extra draw differs
+	bal["aggro_max_shift"] = 0.0
+	_latch(INTENSE)
+	seed(0xBEA7)
+	BattleManager._apply_music_aggro(foe, {"type": "defer", "combatant": foe}, [hero], true)
+	assert_ne(randf(), after_one, "CONTROL: a leaning bed draws its own roll, so the arms above are not blind")

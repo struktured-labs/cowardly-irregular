@@ -7759,7 +7759,10 @@ func _apply_music_aggro(combatant: Combatant, action: Dictionary, alive_enemies:
 		target_type = str(row.get("target_type", ""))
 	var is_boss: bool = bool(combatant.get_meta("is_boss", false))
 	## Aggression re-weights offense vs defense first; the intensity lean below is unchanged.
-	var lean: String = MusicMechanics.aggression_swap(str(action.get("type", "")), kind, target_type, is_boss, randf(), is_autobattle_enabled)
+	## Roll only when the music actually leans, so an off or neutral bed never shifts the battle's random sequence.
+	var lean: String = ""
+	if MusicMechanics.aggression(is_autobattle_enabled) != 0.0:
+		lean = MusicMechanics.aggression_swap(str(action.get("type", "")), kind, target_type, is_boss, randf(), is_autobattle_enabled)
 	if lean == "":
 		lean = MusicMechanics.aggro_lean(str(action.get("type", "")), kind, is_boss, randf(), is_autobattle_enabled)
 	if lean == "attack":
