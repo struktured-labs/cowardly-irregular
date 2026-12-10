@@ -8,7 +8,10 @@ SoundManager.playing_track_stem() is what the game can see actually playing.
 - intensity: -1.0 (mellow) .. +1.0 (intense), from mood keywords in prompt/style/title.
 - instrument: the most-mentioned lead instrument family (drives which Muse cameos).
 
-Rows with "manual": true are kept as-is, so hand tuning survives a re-run.
+Rows with "manual": true are kept as-is, so hand tuning survives a re-run. An optional
+"aggression" (-1..1, with "aggression_note" saying why) survives on any row: it overrides
+intensity where the keywords misread how hard monsters should press (consumers default it to
+intensity).
 Balance numbers and muses live in data/music_mechanics.json and are never touched by this tool.
 The table lives outside data/ on purpose: data/*.json is the bed-consumer corpus, and a mood row is not a consumer.
 
@@ -48,6 +51,11 @@ INSTRUMENTS = {
 INSTRUMENT_ORDER = ["brass", "guitar", "synth", "strings", "piano", "choir", "winds", "bells", "bass", "drums"]
 
 
+## Optional per-row overrides that are not derived from the prompt, so a re-run keeps them.
+## aggression (-1..1): how hard monsters press under this track; consumers default it to intensity.
+KEPT_KEYS = ["aggression", "aggression_note"]
+
+
 def _count(text: str, words) -> int:
     return sum(len(re.findall(r"(?<![a-z])" + re.escape(w), text)) for w in words)
 
@@ -84,6 +92,10 @@ def build(manifest: dict, table: dict) -> dict:
             continue
         row = classify(entry)
         row["id"] = track_id
+        # A hand-set aggression (and its reason) survives a re-run; intensity is re-derived.
+        for key in KEPT_KEYS:
+            if isinstance(old.get(stem), dict) and key in old[stem]:
+                row[key] = old[stem][key]
         out[stem] = row
     table["moods"] = out
     return table
@@ -94,6 +106,11 @@ def main() -> int:
     table = json.loads(TABLE.read_text())
     new = build(manifest, json.loads(json.dumps(table)))
     text = json.dumps(new, indent="\t", ensure_ascii=False) + "\n"
+    bad = [s for s, r in new["moods"].items() if "aggression" in r
+           and not (isinstance(r["aggression"], (int, float)) and -1.0 <= r["aggression"] <= 1.0)]
+    if bad:
+        print("aggression must be a number in -1..1: %s" % ", ".join(bad))
+        return 1
     if "--check" in sys.argv:
         if text != TABLE.read_text():
             print("assets/audio/battle_moods.json is stale; run tools/gen_music_mechanics_moods.py")
