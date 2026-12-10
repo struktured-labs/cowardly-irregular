@@ -1625,14 +1625,21 @@ static func _regen_holds_back(party: Array) -> bool:
 	return true
 
 
+## No one is down who can be raised, and no one carries an ailment: what Regen waits for.
+static func _nothing_urgent(party: Array) -> bool:
+	for t in party:
+		if t is Combatant and is_instance_valid(t) and not t.is_alive and t.can_be_revived():
+			return false
+		if _alive(t) and not FieldCast._ailments(t).is_empty():
+			return false
+	return true
+
+
 ## struktured 2026-12-10: Regen only when nothing more urgent is pending (no one down who can be raised, no ailment
 ## left) and only on whoever is below REGEN_BELOW_PERCENT of max HP, lowest HP share first.
 static func _regen_the_low(party: Array, ctx: Dictionary) -> void:
-	for t in party:
-		if t is Combatant and is_instance_valid(t) and not t.is_alive and t.can_be_revived():
-			return
-		if _alive(t) and not FieldCast._ailments(t).is_empty():
-			return
+	if not _nothing_urgent(party):
+		return
 	for _i in range(party.size() * 8):
 		var low = null
 		for t in party:
@@ -2249,13 +2256,15 @@ static func needed(party: Array) -> bool:
 static func can_act(party: Array) -> bool:
 	if not needed(party):
 		return false
+	## Regen counts only where run() would cast it: nothing more urgent pending, and its target below the line.
+	var regen_ok := _nothing_urgent(party)
 	for c in party:
 		if not _can_use_magic(c):
 			continue
 		for id in c.get_known_abilities():
 			var ability: Dictionary = JobSystem.get_ability(str(id))
 			var kind := FieldCast.kind(ability)
-			if kind != "heal" and kind != "revive" and kind != "cleanse":
+			if kind != "heal" and kind != "revive" and kind != "cleanse" and not (kind == "regen" and regen_ok):
 				continue
 			var cost := int(JobSystem.get_ability_mp_cost(c, str(id)))
 			## A free Pray or Channel tops the caster up first (struktured 2026-12-10), so the cap is their max MP.
@@ -2266,6 +2275,8 @@ static func can_act(party: Array) -> bool:
 				if not (t is Combatant and is_instance_valid(t)):
 					continue
 				if mode == "self" and t != c:
+					continue
+				if kind == "regen" and int(t.current_hp) * 100 >= int(t.max_hp) * REGEN_BELOW_PERCENT:
 					continue
 				if FieldCast.refusal(ability, t) == "":
 					return true
