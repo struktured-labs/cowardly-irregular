@@ -490,15 +490,18 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
 
   A  # arm 23  run_tests.sh <file> is named a test run, bare run_tests.sh the whole suite (a gate's shape), and under a chain the chain
   mkdir -p "$T/rt/tools" "$T/rt/tmp"; printf 'sleep 30\n' > "$T/rt/tools/run_tests.sh"; printf 'bash tools/run_tests.sh\n' > "$T/rt/tmp/chain998.sh"
-  ( cd "$T/rt" && exec bash tools/run_tests.sh res://test/unit/x.gd ) & rr=$!
-  ( cd "$T/rt" && exec bash tools/run_tests.sh ) & rs=$!
+  # 23a/23c are ORPHANED to init (as arm 22c's control is): their verdict must not depend on who runs this selftest.
+  # As our own children they inherited our ancestry, and inside a fold chain the walk found the REAL chain (.876 pre-gate red).
+  rtd="$(cd "$T/rt" && pwd)"  # absolute: $T is relative when this script is called by a relative path, and we cd below
+  ( cd "$rtd" && { bash tools/run_tests.sh res://test/unit/x.gd & echo $! > "$rtd/rr.pid"; } ); rr="$(cat "$rtd/rr.pid")"
+  ( cd "$rtd" && { bash tools/run_tests.sh & echo $! > "$rtd/rs.pid"; } ); rs="$(cat "$rtd/rs.pid")"
   ( cd "$T/rt" && exec bash tmp/chain998.sh ) & rc=$!
   sleep 0.5
   rr_c="$(pgrep -P "$rr" | head -1)"; rs_c="$(pgrep -P "$rs" | head -1)"; rc_r="$(pgrep -P "$rc" | head -1)"; rc_c="$(pgrep -P "${rc_r:-0}" | head -1)"
   out="$("$0" --owner "${rr_c:-0}")"; case "$out" in "tools/run_tests.sh with file args and no fold chain"*) ;; *) echo "FAIL arm23a: a run_tests.sh <file> child was not named as a test run: '$out'"; fails=1 ;; esac
   out="$("$0" --owner "${rs_c:-0}")"; case "$out" in "tools/run_tests.sh with NO file args"*) ;; *) echo "FAIL arm23c: a whole-suite run_tests.sh (a gate's shape) was not named as one: '$out'"; fails=1 ;; esac
   out="$("$0" --owner "${rc_c:-0}")"; case "$out" in "cowir-main fold chain") ;; *) echo "FAIL arm23b: run_tests.sh under a chain was not named as the chain: '$out'"; fails=1 ;; esac
-  kill "$rr" "$rs" "$rc" $rr_c $rs_c $rc_r $rc_c 2>/dev/null; wait "$rr" "$rs" "$rc" 2>/dev/null
+  kill "$rr" "$rs" "$rc" $rr_c $rs_c $rc_r $rc_c 2>/dev/null; wait "$rc" 2>/dev/null
 
   [ "$arms" = "$EXPECT_ARMS" ] \
     || { echo "FAIL: $arms of $EXPECT_ARMS arms ran — one was dropped, never wired, or an earlier arm exited"; fails=1; }
