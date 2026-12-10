@@ -129,6 +129,7 @@ var _portrait_theme_bg: Color = Color(0.05, 0.05, 0.08)
 var _speaker_label: Label
 var _text_label: RichTextLabel
 var _advance_hint: Label
+var _hint_base_y: float = 0.0
 
 ## Wave C: thinking indicator. Renders animated dots ("·", "··", "···") in
 ## place of the dialogue body while the LLM is fetching a line. The advance
@@ -762,12 +763,17 @@ func _create_dialogue_visuals(theme: Dictionary) -> void:
 	# what works. (Pre-2026-05-03 only mentioned gamepad/keyboard.)
 	_advance_hint = Label.new()
 	_advance_hint.text = advance_hint_text()
-	_advance_hint.position = Vector2(box_width - 140, float(m["hint_y"]))
+	## Right-aligned to the body's right margin: a fixed 140px ran past the border at 200%, or with a pad, page counter or Log key.
+	_advance_hint.position = Vector2(TILE_SIZE * 4, float(m["hint_y"]))
+	_advance_hint.size = Vector2(box_width - TILE_SIZE * 7, 0)
+	_advance_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	# Tick 222: scale.
 	_advance_hint.add_theme_font_size_override("font_size", _scaled_font_size(14))
 	_advance_hint.add_theme_color_override("font_color", theme["text"].darkened(0.4))
 	_advance_hint.visible = false
 	_dialogue_box.add_child(_advance_hint)
+	_hint_base_y = float(m["hint_y"])
+	_place_advance_hint()
 
 	# Wave C: thinking indicator. Same anchor + size as _text_label so the
 	# animated dots replace the body content without re-flowing the panel.
@@ -808,6 +814,13 @@ func is_backlog_open() -> bool:
 
 
 ## The backlog affordance is only advertised once there is something behind the current line.
+## The fixed 20px at 80-100% was shorter than the label (taller still with a pad glyph), whose last rows drew on the bottom border.
+func _place_advance_hint() -> void:
+	if _advance_hint == null or not is_instance_valid(_advance_hint) or _dialogue_box == null:
+		return
+	_advance_hint.position.y = minf(_hint_base_y, _dialogue_box.size.y - TILE_SIZE - _advance_hint.get_minimum_size().y)
+
+
 func _backlog_hint_fragment() -> String:
 	if _backlog.size() < 2:
 		return ""
@@ -989,6 +1002,7 @@ func show_dialogue(dialogue_lines: Array, keep_visible: bool = false) -> void:
 	_accept_hold = 0.0  # a button still held from closing the last box must not blow through this one
 	_ff_line_timer = 0.0
 	visible = true
+	_seat_box()
 	# Music duck for modal dialogue — thinking indicator lives inside this panel so it composes safely (idempotent same-state). Forward-compat: no-op until cowir-music's SoundManager fold lands (feature/cowardly-irregular-music, msg 2707).
 	_duck_music_for_dialogue(true)
 	_show_current_line()
@@ -1001,6 +1015,26 @@ func skip_all() -> void:
 	keep_visible_on_finish = false
 	_holding_last_line = false
 	_finish_dialogue()
+
+
+## Where the shown line's text sits on screen (its drawn height, not the box's): what a menu over a held line must not cover.
+func held_text_rect() -> Rect2:
+	if not visible or _text_label == null or not is_instance_valid(_text_label) or not _text_label.is_visible_in_tree():
+		return Rect2()
+	var r: Rect2 = _text_label.get_global_rect()
+	r.size.y = minf(r.size.y, float(_text_label.get_content_height()))
+	return r
+
+
+## Move the held box to the top of the screen, for a choice menu too tall to fit under it; the next show_dialogue seats it again.
+func lift_held_box() -> void:
+	if _dialogue_box != null and is_instance_valid(_dialogue_box):
+		_dialogue_box.position.y = float(MARGIN)
+
+
+func _seat_box() -> void:
+	if _dialogue_box != null and is_instance_valid(_dialogue_box):
+		_dialogue_box.position.y = get_viewport().get_visible_rect().size.y - _dialogue_box.size.y - float(MARGIN)
 
 
 ## Hide a line that was left up for a choice menu. No-op if the box is already down.
@@ -1048,6 +1082,7 @@ func set_thinking(active: bool) -> void:
 				_thinking_label.visible = false
 			if _advance_hint and is_instance_valid(_advance_hint):
 				_advance_hint.text = THINKING_FRAMES[0]
+				_place_advance_hint()
 				_advance_hint.visible = true
 		else:
 			# Blank the body and hide the advance hint.
@@ -1083,6 +1118,7 @@ func _on_thinking_tick() -> void:
 	var frame: String = THINKING_FRAMES[_thinking_dots_step]
 	if _holding_last_line and _advance_hint and is_instance_valid(_advance_hint):
 		_advance_hint.text = frame
+		_place_advance_hint()
 	elif _thinking_label and is_instance_valid(_thinking_label):
 		_thinking_label.text = frame
 
@@ -1294,6 +1330,7 @@ func _finish_typing() -> void:
 		if _pages.size() > 1:
 			_advance_hint.text = "%s  (%d/%d)" % [_advance_hint.text, _page_index + 1, _pages.size()]
 		_advance_hint.text += _backlog_hint_fragment()
+		_place_advance_hint()
 		_advance_hint.visible = true
 
 

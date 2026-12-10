@@ -140,6 +140,8 @@ func _build_panel() -> void:
 		_hint_label.size = Vector2(hint_w, maxf(k(24), hh))
 		if _hint_label.size.y > k(24):
 			_hint_label.position.y = _ph - _hint_label.size.y - k(8)
+	## A hint that wrapped moved up, so the list gives up that height rather than scrolling rows under it.
+	_scroll.size.y = minf(_scroll.size.y, _hint_label.position.y - _scroll.position.y - k(4))
 
 
 func _populate() -> void:
