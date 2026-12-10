@@ -27,7 +27,10 @@ extends RefCounted
 ##   A Bard in the party makes a cameo more likely (cameo_bard_multiplier).
 ## - BOSSES lean at aggro_boss_scale strength, and a status cameo on a boss becomes a defense-down.
 ## - DEADZONE. |intensity| under mood_deadzone counts as neutral: no lean, no shift.
-## - SHELVED IN #502 AND NOT BUILT: per-song stingers, beat-synced attacks/rhythm reward, muse lore.
+## - SHELVED IN #502 AND NOT BUILT: per-song stingers, muse lore. Beat-timed crits are MusicRhythm.gd (2026-12-10).
+## - AGGRESSION (2026-12-10): enemies only. The AI's own pick is kept with chance factor/max(factors) and otherwise
+##   swapped to the other side (attack <-> Default), which re-weights offense by 1 +/- a*aggr_offense_weight. Enemy
+##   damage x (1 + a*aggr_damage_max). Bosses at aggro_boss_scale. Runs before the intensity aggro lean, which stays.
 ## - ONE Muse system: the roster, effects and the muse_answered event are MuseSystem's (data/muses.json).
 ##   A cameo and a Bard's petition share them; any appearance uses up the per-battle cameo.
 ##
@@ -192,6 +195,64 @@ static func aggro_lean(action_type: String, ability_kind: String, is_boss: bool,
 		var passive := action_type == "defer" or (action_type == "ability" and ability_kind in ["healing", "support", "buff"])
 		return "attack" if passive else ""
 	return "defer" if action_type == "attack" else ""
+
+
+## ---- Monster aggression (Carmelo 2026-12-10): enemies only, from the mood row's "aggression" else its intensity ----
+
+## Latched aggression -1..1, deadzoned like intensity, and 0 when off.
+static func aggression(autobattle: bool = false) -> float:
+	if not is_enabled(autobattle) or _latched.is_empty():
+		return 0.0
+	var a := clampf(float(_latched.get("aggression", _latched.get("intensity", 0.0))), -1.0, 1.0)
+	if absf(a) < float(balance("mood_deadzone", 0.15)):
+		return 0.0
+	return a
+
+
+static func _scaled_aggression(is_boss: bool, autobattle: bool) -> float:
+	var a := aggression(autobattle)
+	return a * float(balance("aggro_boss_scale", 0.5)) if is_boss else a
+
+
+## True for an enemy pick that hurts the party: an attack, a damage ability, or a support ability aimed at foes (a debuff).
+static func is_offensive_pick(action_type: String, ability_kind: String, target_type: String) -> bool:
+	if action_type == "attack":
+		return true
+	if action_type != "ability":
+		return false
+	if ability_kind in ["physical", "magic"]:
+		return true
+	return ability_kind == "support" and (target_type == "single_enemy" or target_type.contains("enemies"))
+
+
+## The weight factor on an offensive (or defensive) enemy choice: 1 +/- a * aggr_offense_weight, floored so nothing hits zero.
+static func offense_weight_factor(offensive: bool, is_boss: bool, autobattle: bool = false) -> float:
+	var a := _scaled_aggression(is_boss, autobattle) * float(balance("aggr_offense_weight", 0.40))
+	return maxf(float(balance("aggr_weight_floor", 0.1)), 1.0 + a if offensive else 1.0 - a)
+
+
+## Chance the AI's pick survives the re-weighting: its factor over the larger of the two, so the favoured side always stays.
+static func aggression_keep_chance(offensive: bool, is_boss: bool, autobattle: bool = false) -> float:
+	var mine := offense_weight_factor(offensive, is_boss, autobattle)
+	var other := offense_weight_factor(not offensive, is_boss, autobattle)
+	return clampf(mine / maxf(mine, other), 0.0, 1.0)
+
+
+## What an enemy pick becomes under the music's aggression: "attack", "defer" or "" (keep it).
+static func aggression_swap(action_type: String, ability_kind: String, target_type: String, is_boss: bool, roll: float, autobattle: bool = false) -> String:
+	if aggression(autobattle) == 0.0:
+		return ""
+	if not (action_type in ["attack", "defer", "ability"]):
+		return ""
+	var offensive := is_offensive_pick(action_type, ability_kind, target_type)
+	if roll < aggression_keep_chance(offensive, is_boss, autobattle):
+		return ""
+	return "defer" if offensive else "attack"
+
+
+## Enemy outgoing damage factor: 1 + a * aggr_damage_max (bosses at aggro_boss_scale).
+static func enemy_damage_factor(is_boss: bool, autobattle: bool = false) -> float:
+	return maxf(0.0, 1.0 + _scaled_aggression(is_boss, autobattle) * float(balance("aggr_damage_max", 0.08)))
 
 
 ## The Muse (MuseSystem roster row, with "id" and "family") whose cameo this instrument family brings, or {}.

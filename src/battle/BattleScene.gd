@@ -552,6 +552,8 @@ func _ready() -> void:
 	BattleManager.battle_log_message.connect(_on_battle_log_message)
 	if BattleManager.has_signal("muse_answered"):
 		BattleManager.muse_answered.connect(_on_muse_answered)  # #502 Muse banner (petition or cameo)
+	if BattleManager.has_signal("beat_hit"):
+		BattleManager.beat_hit.connect(_on_beat_hit)  # beat-timed crit popup
 	BattleManager.monster_summoned.connect(_on_monster_summoned)
 	BattleManager.boss_charge_changed.connect(_on_boss_charge_sound)
 	BattleManager.boss_charge_broken.connect(_on_boss_charge_broken)
@@ -706,6 +708,8 @@ func _exit_tree() -> void:
 		BattleManager.battle_log_message.disconnect(_on_battle_log_message)
 	if BattleManager.has_signal("muse_answered") and BattleManager.muse_answered.is_connected(_on_muse_answered):
 		BattleManager.muse_answered.disconnect(_on_muse_answered)
+	if BattleManager.has_signal("beat_hit") and BattleManager.beat_hit.is_connected(_on_beat_hit):
+		BattleManager.beat_hit.disconnect(_on_beat_hit)
 	if BattleManager.monster_summoned.is_connected(_on_monster_summoned):
 		BattleManager.monster_summoned.disconnect(_on_monster_summoned)
 	if BattleManager.boss_charge_changed.is_connected(_on_boss_charge_sound):
@@ -10401,6 +10405,42 @@ func _freest_enemy_slot() -> int:
 			best_d = nearest
 			best = s
 	return best
+
+
+## Beat-timed crit: a short "On beat!" / "Downbeat!" over the attacker, wall-clock so speed cannot rush it.
+const BEAT_POPUP_SEC := 0.7
+
+func _on_beat_hit(combatant: Combatant, kind: String) -> void:
+	if turbo_mode or autogrind_console_mode:
+		return
+	var label := Label.new()
+	label.name = "BeatPopup"
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.text = "Downbeat!" if kind == "downbeat" else "On beat!"
+	label.add_theme_font_size_override("font_size", TextScale.scaled(16))
+	label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	label.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.15))
+	label.add_theme_constant_override("outline_size", 4)
+	label.z_index = 60
+	add_child(label)
+	label.reset_size()
+	label.position = _beat_popup_position(combatant, label.size)
+	var tw := label.create_tween()
+	tw.set_ignore_time_scale(true)
+	tw.set_parallel(true)
+	tw.tween_property(label, "position:y", label.position.y - 18.0, BEAT_POPUP_SEC)
+	tw.tween_property(label, "modulate:a", 0.0, BEAT_POPUP_SEC).set_delay(BEAT_POPUP_SEC * 0.4)
+	tw.chain().tween_callback(label.queue_free)
+
+
+## Above the attacker's sprite when it is on the field, else top-centre; clamped so the text stays on screen.
+func _beat_popup_position(combatant: Combatant, box: Vector2) -> Vector2:
+	var at := Vector2(size.x * 0.5, size.y * 0.2)
+	var sprite: Node2D = _get_combatant_sprite(combatant)
+	if sprite != null and is_instance_valid(sprite):
+		at = get_global_transform_with_canvas().affine_inverse() * (sprite.get_global_transform_with_canvas().origin + Vector2(0, -64))
+	var pos := at - Vector2(box.x * 0.5, box.y)
+	return Vector2(clampf(pos.x, 0.0, maxf(0.0, size.x - box.x)), clampf(pos.y, 0.0, maxf(0.0, size.y - box.y)))
 
 
 ## #502 Muse cameo: a small banner, top-centre, naming the musician and its instrument. Wall-clock

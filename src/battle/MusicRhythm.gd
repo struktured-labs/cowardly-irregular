@@ -1,0 +1,174 @@
+class_name MusicRhythm
+extends RefCounted
+## Beat-timed crits (Carmelo 2026-12-10): a player attack CONFIRMED on the battle music's beat gets a small crit bonus.
+##
+## Per-track timing is measured data in assets/audio/music_rhythm.json (cowir-music owns it): bpm, offset_ms (first
+## downbeat), beats_per_bar, optional tempo_map [[start_s, bpm], ...] for tracks that drift, downbeat_confidence.
+## The global knobs are MusicMechanics balance keys rhythm_* so they sit with the rest of #502's numbers.
+##
+## DESIGN DECISIONS (provisional, Carmelo playtests):
+## - Sampled at the moment the player CONFIRMS the command, not when the hit lands, so animation speed is irrelevant.
+## - Only player-controlled members, only physical attacks and physical abilities. Off under autobattle by default.
+## - Position = stream position + time since the last mix - output latency (latency_comp), all converted to stream
+##   time with the bed's pitch_scale (danger speeds a bed up to 1.15, so a real-time window is window_ms * pitch).
+## - Loop-aware: near the end of a loop the first beat of the next pass counts too.
+## - A downbeat only counts where downbeat_confidence >= rhythm_downbeat_min_confidence (bars are unreliable).
+## - No track row, no bpm, or nothing playing: no window, bonus 0, no error.
+## - Follows MusicMechanics.is_enabled (table, env COWIR_MUSIC_MECHANICS=0, forced off under GUT unless a test opts in).
+
+const TABLE_PATH := "res://assets/audio/music_rhythm.json"
+
+static var _tracks: Dictionary = {}
+static var _clock: Callable = Callable()
+
+
+static func tracks() -> Dictionary:
+	if _tracks.is_empty():
+		var text := FileAccess.get_file_as_string(TABLE_PATH)
+		var parsed: Variant = JSON.parse_string(text) if text != "" else null
+		var rows: Variant = (parsed as Dictionary).get("tracks", {}) if parsed is Dictionary else {}
+		_tracks = rows if rows is Dictionary else {}
+	return _tracks
+
+
+static func set_clock_for_tests(clock: Callable) -> void:
+	_clock = clock
+
+
+static func reset_for_tests() -> void:
+	_tracks = {}
+	_clock = Callable()
+
+
+static func is_enabled(autobattle: bool = false) -> bool:
+	if not MusicMechanics.is_enabled(autobattle):
+		return false
+	if not bool(MusicMechanics.balance("rhythm_enabled", true)):
+		return false
+	if autobattle and not bool(MusicMechanics.balance("rhythm_autobattle", false)):
+		return false
+	return true
+
+
+## {stem, position_s, pitch_scale, length_s} of the audible bed, or {}.
+static func clock() -> Dictionary:
+	if _clock.is_valid():
+		var c: Variant = _clock.call()
+		return c if c is Dictionary else {}
+	var loop := Engine.get_main_loop()
+	var sm: Node = (loop as SceneTree).root.get_node_or_null("SoundManager") if loop is SceneTree else null
+	if sm == null or not sm.has_method("playing_track_clock"):
+		return {}
+	var c2: Dictionary = sm.playing_track_clock()
+	if c2.is_empty():
+		return c2
+	## Audio clock correction (real seconds), applied in stream time below.
+	var lag := AudioServer.get_time_since_last_mix()
+	if bool(MusicMechanics.balance("rhythm_latency_comp", true)):
+		lag -= AudioServer.get_output_latency()
+	c2["correction_s"] = lag
+	return c2
+
+
+## Beats elapsed since offset at stream time t_ms, following tempo_map when present. Also returns the local bpm.
+static func _beats_at(row: Dictionary, t_ms: float) -> Vector2:
+	var offset := float(row.get("offset_ms", 0.0))
+	var segs: Array = []
+	var tm: Variant = row.get("tempo_map", null)
+	if tm is Array and not (tm as Array).is_empty():
+		for s in tm:
+			if s is Array and (s as Array).size() >= 2 and float(s[1]) > 0.0:
+				segs.append(Vector2(float(s[0]) * 1000.0, float(s[1])))
+	if segs.is_empty():
+		var bpm := float(row.get("bpm", 0.0))
+		return Vector2((t_ms - offset) * bpm / 60000.0, bpm)
+	## Integrate bpm from 0 to t, then subtract the beats before offset.
+	var integrate := func(x: float) -> Vector2:
+		var beats := 0.0
+		var local := float(segs[0].y)
+		for i in segs.size():
+			var start: float = 0.0 if i == 0 else float(segs[i].x)
+			var end: float = float(segs[i + 1].x) if i + 1 < segs.size() else INF
+			if x <= start:
+				break
+			local = float(segs[i].y)
+			beats += (minf(x, end) - start) * local / 60000.0
+		if x < 0.0:
+			beats = x * float(segs[0].y) / 60000.0
+		return Vector2(beats, local)
+	var at_t: Vector2 = integrate.call(t_ms)
+	var at_off: Vector2 = integrate.call(offset)
+	return Vector2(at_t.x - at_off.x, at_t.y)
+
+
+## Distance in stream ms from t_ms to the nearest grid line every `per` beats (1/subdivision for beats, bpb for bars).
+static func _distance_ms(row: Dictionary, t_ms: float, per: float) -> float:
+	var b := _beats_at(row, t_ms)
+	if b.y <= 0.0:
+		return INF
+	var units := b.x / per
+	return absf(units - roundf(units)) * per * 60000.0 / b.y
+
+
+## Loop-aware distance: this pass's grid, the next pass's first line, and the previous pass's last line (0 = no loop).
+static func _wrapped_distance_ms(row: Dictionary, t_ms: float, per: float, length_ms: float) -> float:
+	var d := _distance_ms(row, t_ms, per)
+	if length_ms <= 0.0:
+		return d
+	var start := _beats_at(row, 0.0)
+	if start.y > 0.0:
+		var u0 := start.x / per
+		var first_ms := (ceilf(u0) - u0) * per * 60000.0 / start.y
+		d = minf(d, (length_ms - t_ms) + first_ms)
+	var end := _beats_at(row, length_ms)
+	if end.y > 0.0:
+		var ul := end.x / per
+		var last_back_ms := (ul - floorf(ul)) * per * 60000.0 / end.y
+		d = minf(d, t_ms + last_back_ms)
+	return d
+
+
+## The beat judgement at a clock sample: {kind: "downbeat"|"beat"|"", bonus, miss_ms}. Pure, so tests pin it.
+static func judge(stem: String, position_s: float, pitch_scale: float = 1.0, length_s: float = 0.0, correction_s: float = 0.0) -> Dictionary:
+	var none := {"kind": "", "bonus": 0.0, "miss_ms": INF}
+	var row: Variant = tracks().get(stem, null)
+	if not (row is Dictionary) or float((row as Dictionary).get("bpm", 0.0)) <= 0.0 or position_s < 0.0:
+		return none
+	var r := row as Dictionary
+	var pitch := maxf(pitch_scale, 0.01)
+	var t := (position_s + correction_s * pitch) * 1000.0
+	var sub := maxi(1, int(MusicMechanics.balance("rhythm_subdivision", 1)))
+	var bpb := maxf(1.0, float(r.get("beats_per_bar", 4)))
+	var length_ms := length_s * 1000.0
+	if length_ms <= 0.0:
+		length_ms = float(r.get("length_s", 0.0)) * 1000.0
+	if length_ms > 0.0:
+		t = fposmod(t, length_ms)
+	var beat_d := _wrapped_distance_ms(r, t, 1.0 / float(sub), length_ms)
+	var bar_d := _wrapped_distance_ms(r, t, bpb, length_ms)
+	## Windows are REAL milliseconds; stream time runs pitch times faster.
+	var beat_win := float(MusicMechanics.balance("rhythm_window_ms", 80)) * pitch
+	var bar_win := float(MusicMechanics.balance("rhythm_downbeat_window_ms", 110)) * pitch
+	var bar_ok := float(r.get("downbeat_confidence", 0.0)) >= float(MusicMechanics.balance("rhythm_downbeat_min_confidence", 0.5))
+	if bar_ok and bar_d <= bar_win:
+		return {"kind": "downbeat", "bonus": float(MusicMechanics.balance("rhythm_downbeat_bonus", 0.15)), "miss_ms": bar_d / pitch}
+	if beat_d <= beat_win:
+		return {"kind": "beat", "bonus": float(MusicMechanics.balance("rhythm_beat_bonus", 0.08)), "miss_ms": beat_d / pitch}
+	return {"kind": "", "bonus": 0.0, "miss_ms": beat_d / pitch}
+
+
+## The judgement right now, from the live (or injected) clock. {} kind when off.
+static func judge_now(autobattle: bool = false) -> Dictionary:
+	if not is_enabled(autobattle):
+		return {"kind": "", "bonus": 0.0, "miss_ms": INF}
+	var c := clock()
+	if c.is_empty():
+		return {"kind": "", "bonus": 0.0, "miss_ms": INF}
+	return judge(str(c.get("stem", "")), float(c.get("position_s", -1.0)), float(c.get("pitch_scale", 1.0)), float(c.get("length_s", 0.0)), float(c.get("correction_s", 0.0)))
+
+
+## crit_shift + beat bonus, capped at music_crit_total_cap (DamageRules.crit_cap() still applies after).
+static func music_crit_total(crit_shift: float, beat_bonus: float) -> float:
+	if beat_bonus <= 0.0:
+		return crit_shift
+	return minf(crit_shift + beat_bonus, float(MusicMechanics.balance("music_crit_total_cap", 0.15)))
