@@ -1,6 +1,6 @@
 # The Muses: lore, voice rules, roster (Phase 0)
 
-**Status: DRAFT for struktured's ruling.** Nothing here is canon until he approves it. This seeds issue #502 (battle cameo musician). Spoiler-light on purpose because the repo is public: "later worlds" means W4 and beyond.
+**Status: Phase 0, adopted by the story lane under the 2026-12-10 rule** (lanes decide and log; this call is on cowir-decisions). Where this doc and `data/muses.json` disagree, the data wins. This seeds issue #502 (battle cameo musician). Spoiler-light on purpose because the repo is public: "later worlds" means W4 and beyond.
 
 ## 1. Cosmology
 
@@ -24,7 +24,7 @@ The leak follows the game's per-world meta scale. **This list is a voice rule: a
 | W1 medieval | 1-2% | Folk superstition. Villagers leave crumbs on windowsills for "the Little Choir". | Theatre, weather and feelings only. **Never** "soundtrack", "track", "BGM", "loop" or "cue". |
 | W2 suburban | 5-10% | The Muses live in jingles, radio static and ice-cream trucks, and are mildly embarrassed about it. | Jingles, radio, being stuck in your head. |
 | W3 steampunk | ~20% | They start noticing loops, bars and cues ("47/38 is *mine*"). | Bars, time signatures, "from the top". |
-| Later worlds | open | They stop pretending the world isn't scored. | Held for a later ruling. |
+| Later worlds | open | They stop pretending the world isn't scored. | Not written yet: the story lane sets it when a later-world line needs it. |
 
 ## 3. The Bard's pull
 
