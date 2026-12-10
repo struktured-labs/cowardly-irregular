@@ -46,8 +46,9 @@ func _refresh_input_hints(device_name: String = "") -> void:
 ## name buttons no PlayStation or Xbox pad carries. Guarded because test bootstrap can reach
 ## here before the autoload exists; the fallback letters are only seen in that window.
 static func dismiss_text(device_name: String = "") -> String:
-	var g_ok: String = "Z"
-	var g_no: String = "X"
+	## project.godot binds ui_accept to X and ui_cancel to Z (the emulator layout since 2026-09-29).
+	var g_ok: String = "X"
+	var g_no: String = "Z"
 	if InputProfileManager:
 		g_ok = InputProfileManager.hint_for_action("ui_accept", device_name)
 		g_no = InputProfileManager.hint_for_action("ui_cancel", device_name)
