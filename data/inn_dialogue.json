@@ -3,6 +3,8 @@
   "schema_version": 1,
   "villages": {
     "harmonia": {
+      "keeper_name": "Marta",
+      "keeper_sprite": "marta",
       "greeting": "Welcome to the Sleepy Slime, travelers. The hearth is lit and the beds are turned.",
       "rest_prompt": "A clean room and a warm meal — %d gold, and worth every piece.",
       "rest_confirm": "Rest easy. I'll keep the lanterns low.",
