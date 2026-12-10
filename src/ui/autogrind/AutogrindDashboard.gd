@@ -20,6 +20,8 @@ const LABEL_COLOR = Color(0.6, 0.6, 0.7)
 const DISABLED_COLOR = Color(0.4, 0.4, 0.4)
 const COLOR_GOOD = Color(0.4, 0.9, 0.4)
 const COLOR_WARN = Color(0.9, 0.8, 0.2)
+## The footer strip is 28 px tall and its labels sit 6 px down, so text has 22 px to fit in.
+const FOOTER_LABEL_H := 22.0
 const COLOR_BAD = Color(0.9, 0.3, 0.3)
 const COLOR_NEUTRAL = Color(0.7, 0.7, 0.8)
 
@@ -90,6 +92,8 @@ var _predictions: Array[Dictionary] = []
 var _battle_log_entries: Array = []
 var _battle_log_container: VBoxContainer = null
 var _battle_log_scroll: ScrollContainer = null
+## The footer's four labels, kept so a pad plugged in mid-grind re-derives them without a rebuild.
+var _footer_labels: Array[Label] = []
 
 
 func _ready() -> void:
@@ -98,6 +102,40 @@ func _ready() -> void:
 	_last_refresh_time = _session_start_time
 	_clock_base_tick = _session_start_time
 	call_deferred("_build_ui")
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+
+
+## A pad arriving or leaving changes every derived button name; a full rebuild would drop the battle log.
+func _on_joy_connection_changed(_device: int, _connected: bool) -> void:
+	_refresh_input_hints()
+
+
+## `device_name` is the test hook the lane's helpers share: it stands in for the pad in the player's hands.
+func _refresh_input_hints(device_name: String = "") -> void:
+	var rows: Array = footer_rows(device_name)
+	for i in range(mini(rows.size(), _footer_labels.size())):
+		var lbl: Label = _footer_labels[i]
+		if not is_instance_valid(lbl):
+			continue
+		lbl.text = rows[i]
+		var w: float = (lbl.get_parent().size.x - 16) / _footer_labels.size() - 4
+		lbl.add_theme_font_size_override("font_size", _fit_px(lbl.text, 10, Vector2(w, FOOTER_LABEL_H)))
+	if _paused and _paused_label and is_instance_valid(_paused_label):
+		_paused_label.text = paused_text(device_name)
+
+
+## Derived from AutogrindInputHelper, which owns the bindings these rows describe.
+static func footer_rows(device_name: String = "") -> Array:
+	return [
+		"%s: Pause" % AutogrindInputHelper.hint_for("pause", device_name),
+		"%s: Rules" % AutogrindInputHelper.hint_for("adjust_rules", device_name),
+		"%s: %s" % [AutogrindInputHelper.hint_for("tier_cycle", device_name), AutogrindInputHelper.tier_control_label()],
+		"%s: Exit" % AutogrindInputHelper.hint_for("exit", device_name),
+	]
+
+
+static func paused_text(device_name: String = "") -> String:
+	return "|| PAUSED — %s to resume" % AutogrindInputHelper.hint_for("pause", device_name)
 
 
 func get_battle_viewport() -> SubViewport:
@@ -341,7 +379,7 @@ func _build_header(vp_size: Vector2) -> void:
 
 	_paused_label = Label.new()
 	_paused_label.position = Vector2(240, 14)
-	_paused_label.add_theme_font_size_override("font_size", _fit_px("|| PAUSED — %s to resume" % AutogrindInputHelper.hint_for("pause"), 13, Vector2(vp_size.x - 380 - 240 - 8, HEADER_ROOM_H)))
+	_paused_label.add_theme_font_size_override("font_size", _fit_px(paused_text(), 13, Vector2(vp_size.x - 380 - 240 - 8, HEADER_ROOM_H)))
 	_paused_label.add_theme_color_override("font_color", Color(1.0, 0.7, 0.3))
 	add_child(_paused_label)
 	set_paused(_paused)
@@ -644,22 +682,17 @@ func _build_footer(vp_size: Vector2) -> void:
 	footer_bg.size = footer.size
 	footer.add_child(footer_bg)
 
-	# Derived from AutogrindInputHelper, which owns the bindings these rows describe.
-	var btn_data = [
-		{"text": "%s: Pause" % AutogrindInputHelper.hint_for("pause"), "x": 0},
-		{"text": "%s: Rules" % AutogrindInputHelper.hint_for("adjust_rules"), "x": 1},
-		{"text": "%s: %s" % [AutogrindInputHelper.hint_for("tier_cycle"), AutogrindInputHelper.tier_control_label()], "x": 2},
-		{"text": "%s: Exit" % AutogrindInputHelper.hint_for("exit"), "x": 3},
-	]
-
+	var btn_data: Array = footer_rows()
+	_footer_labels.clear()
 	var btn_w = (footer.size.x - 16) / btn_data.size()
 	for i in range(btn_data.size()):
 		var bx = 4 + i * btn_w
 		var lbl = Label.new()
-		lbl.text = btn_data[i]["text"]
+		lbl.text = btn_data[i]
 		lbl.position = Vector2(bx, 6)
 		lbl.size = Vector2(btn_w - 4, 16)
-		lbl.add_theme_font_size_override("font_size", _fit_px(lbl.text, 10, Vector2(btn_w - 4, footer.size.y - 6)))
+		lbl.add_theme_font_size_override("font_size", _fit_px(lbl.text, 10, Vector2(btn_w - 4, FOOTER_LABEL_H)))
+		_footer_labels.append(lbl)
 		lbl.add_theme_color_override("font_color", TEXT_COLOR)
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		footer.add_child(lbl)
@@ -905,7 +938,7 @@ func _show_clock() -> void:
 func set_paused(paused: bool) -> void:
 	_paused = paused
 	if _paused_label and is_instance_valid(_paused_label):
-		_paused_label.text = "|| PAUSED — %s to resume" % AutogrindInputHelper.hint_for("pause") if paused else ""
+		_paused_label.text = paused_text() if paused else ""
 		_paused_label.visible = paused
 
 

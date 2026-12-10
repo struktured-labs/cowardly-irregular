@@ -25,6 +25,34 @@ const AutogrindAchievementsScript = preload("res://src/autogrind/AutogrindAchiev
 
 var _stats: Dictionary = {}
 var _reason: String = ""
+var _dismiss_label: Label = null
+
+
+## The prompt is derived once at build; a pad plugged in while the summary is up must re-derive it.
+func _ready() -> void:
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+
+
+func _on_joy_connection_changed(_device: int, _connected: bool) -> void:
+	_refresh_input_hints()
+
+
+func _refresh_input_hints(device_name: String = "") -> void:
+	if _dismiss_label and is_instance_valid(_dismiss_label):
+		_dismiss_label.text = dismiss_text(device_name)
+
+
+## Derived, not frozen: this screen accepts ui_accept OR ui_cancel (see _input), and "A"/"B"
+## name buttons no PlayStation or Xbox pad carries. Guarded because test bootstrap can reach
+## here before the autoload exists; the fallback letters are only seen in that window.
+static func dismiss_text(device_name: String = "") -> String:
+	## project.godot binds ui_accept to X and ui_cancel to Z (the emulator layout since 2026-09-29).
+	var g_ok: String = "X"
+	var g_no: String = "Z"
+	if InputProfileManager:
+		g_ok = InputProfileManager.hint_for_action("ui_accept", device_name)
+		g_no = InputProfileManager.hint_for_action("ui_cancel", device_name)
+	return "Press %s or %s to continue" % [g_ok, g_no]
 
 
 ## Heartbeat the "autogrind_summary" input lock GameLoop pushes for us. This is a modal the player
@@ -418,15 +446,8 @@ func _build_ui() -> void:
 	panel.add_child(footer_sep)
 
 	var dismiss_lbl = Label.new()
-	## Derived, not frozen: this screen accepts ui_accept OR ui_cancel (see _input), and "A"/"B"
-	## name buttons no PlayStation or Xbox pad carries. Guarded because test bootstrap can reach
-	## here before the autoload exists; the fallback letters are only seen in that window.
-	var g_ok: String = "Z"
-	var g_no: String = "X"
-	if InputProfileManager:
-		g_ok = InputProfileManager.hint_for_action("ui_accept")
-		g_no = InputProfileManager.hint_for_action("ui_cancel")
-	dismiss_lbl.text = "Press %s or %s to continue" % [g_ok, g_no]
+	dismiss_lbl.text = dismiss_text()
+	_dismiss_label = dismiss_lbl
 	dismiss_lbl.position = Vector2(0, panel_h - _grew(30.0))
 	dismiss_lbl.size = Vector2(panel_w, _grew(20.0))
 	dismiss_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
