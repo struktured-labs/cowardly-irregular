@@ -10406,6 +10406,7 @@ func _freest_enemy_slot() -> int:
 ## #502 Muse cameo: a small banner, top-centre, naming the musician and its instrument. Wall-clock
 ## tween (ignores battle speed) so it is readable at any speed. Placeholder look until real cameo art.
 const MUSIC_CAMEO_SHOW_SEC := 2.4
+const MUSIC_CAMEO_FONT_PX := 16  # the engine default it drew at before it followed Text Size, so 100% is unchanged
 
 func _on_muse_answered(muse_id: String, _targets: Array) -> void:
 	var muse: Dictionary = MuseSystem.muse(muse_id)
@@ -10423,6 +10424,7 @@ func _on_muse_answered(muse_id: String, _targets: Array) -> void:
 	var label := Label.new()
 	label.text = "%s the %s plays the %s!" % [str(muse.get("name", "?")), str(muse.get("creature", "musician")), str(muse.get("instrument", "music")).replace("_", " ")]
 	label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.6))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(MUSIC_CAMEO_FONT_PX))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	panel.add_child(label)
 	panel.z_index = 50
