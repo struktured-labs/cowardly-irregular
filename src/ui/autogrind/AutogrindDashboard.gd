@@ -712,7 +712,9 @@ func _refresh_battle_log() -> void:
 		return
 	for child in _battle_log_container.get_children():
 		child.queue_free()
-	for entry in _battle_log_entries:
+	## Newest first: the box shows about one line from the top, so oldest-first hid the latest battle at 100%.
+	for idx in range(_battle_log_entries.size() - 1, -1, -1):
+		var entry: Dictionary = _battle_log_entries[idx]
 		var lbl = Label.new()
 		lbl.text = "%s  %d turns  +%d EXP" % ["WIN" if entry["victory"] else "LOSS", entry["turns"], entry["exp"]]
 		lbl.add_theme_font_size_override("font_size", _fit_px(lbl.text, 11, _battle_log_scroll.size if _battle_log_scroll else Vector2(1e6, 1e6)))
