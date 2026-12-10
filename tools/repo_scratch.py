@@ -94,6 +94,20 @@ def _selftest() -> int:
         tempfile.mkdtemp = real
     left = [d for d in made if Path(d).exists()]
     chk("every folder the render made is gone afterwards: %s" % left, made and not left)
+    import gen_chiptune_sfx
+    made.clear()
+    tempfile.mkdtemp = lambda *a, **k: made.append(real(*a, **k)) or made[-1]
+    argv = sys.argv
+    try:
+        with scratch_file("chip.ogg") as out:
+            sys.argv = ["gen_chiptune_sfx.py", "advance_flourish_2", str(out)]
+            with without_system_tmp():
+                gen_chiptune_sfx.main()
+            chk("gen_chiptune_sfx renders a cue with no system temp", out.stat().st_size > 0)
+    finally:
+        sys.argv, tempfile.mkdtemp = argv, real
+    left = [d for d in made if Path(d).exists()]
+    chk("its scratch folder is gone afterwards: %s" % left, made and not left)
     return 0 if ok else 1
 
 
