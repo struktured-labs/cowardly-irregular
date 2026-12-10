@@ -962,10 +962,13 @@ func enemy_list_cap() -> float:
 	if log_panel != null and _scene.has_method("_log_panel_chrome"):
 		log_need = _scene._log_panel_chrome(log_panel) + _scene.LOG_PANEL_MIN_TEXT_HEIGHT + _scene.LOG_PANEL_GAP
 	var card_top: float = _scene.get_viewport_rect().size.y - ctb_rest_top()
-	var first_box: float = 0.0
+	## Never below the first enemy's name; a box grown taller than the room scrolls inside the list like the rest.
+	var first_name: float = 0.0
 	if not _enemy_status_boxes.is_empty() and is_instance_valid(_enemy_status_boxes[0]):
-		first_box = _enemy_status_boxes[0].get_combined_minimum_size().y
-	return maxf(first_box, card_top - _scene.LOG_PANEL_GAP - log_need - panel.offset_top - chrome)
+		var name_line := _enemy_status_boxes[0].get_node_or_null("Name") as Control
+		if name_line != null:
+			first_name = name_line.get_combined_minimum_size().y
+	return maxf(first_name, card_top - _scene.LOG_PANEL_GAP - log_need - panel.offset_top - chrome)
 
 
 func _fit_enemy_scroll() -> void:
@@ -1141,26 +1144,12 @@ func _enemy_intel_hint(enemy: Combatant) -> String:
 		return ""
 	var out: String = ""
 	if not enemy.elemental_weaknesses.is_empty():
-		out += " · [color=orange]Weak%s[/color]" % _intel_elements(enemy.elemental_weaknesses)
+		out += " · [color=orange]Weak: %s[/color]" % ", ".join(_capitalized(enemy.elemental_weaknesses))
 	if not immunities.is_empty():
-		out += " · [color=#88aaff]Immune%s[/color]" % _intel_elements(immunities)
+		out += " · [color=#88aaff]Immune: %s[/color]" % ", ".join(_capitalized(immunities))
 	if not enemy.elemental_resistances.is_empty():
-		out += " · [color=#bbbb77]Resist%s[/color]" % _intel_elements(enemy.elemental_resistances)
+		out += " · [color=#bbbb77]Resist: %s[/color]" % ", ".join(_capitalized(enemy.elemental_resistances))
 	return out
-
-
-## Above this Text Size the intel names elements by the Scan badges' symbols: worded, one worst-case box outgrows the room above the turn-order card.
-const ENEMY_INTEL_SYMBOLS_ABOVE := 1.25
-
-
-## ": Fire, Ice" as words, or " 🔥❄" as symbols once the text is large; an element with no symbol keeps its word.
-func _intel_elements(elements: Array) -> String:
-	if float(GameState.text_size_scale) <= ENEMY_INTEL_SYMBOLS_ABOVE:
-		return ": " + ", ".join(_capitalized(elements))
-	var parts: Array = []
-	for e in elements:
-		parts.append(str(BattleCommandMenu.ELEMENT_SYMBOLS.get(str(e), str(e).capitalize())))
-	return " " + "".join(parts)
 
 
 ## Union the combatant's elemental_immunities with monsters.json immunities, once each.

@@ -1,6 +1,6 @@
 extends GutTest
 
-## The ENEMIES panel's name and AP/HP lines stayed at the default 16 px at every Text Size; they must grow and still wrap inside the left column.
+## The ENEMIES panel's name and AP/HP lines stayed at the default 16 px at every Text Size; they must grow, wrap inside the left column and stay above the turn-order card with the log kept.
 
 const BattleStateHelper := preload("res://test/unit/helpers/battle_state.gd")
 const SoundState := preload("res://test/unit/helpers/sound_state.gd")
@@ -133,13 +133,3 @@ func test_the_grown_panel_ends_above_the_turn_order_card_and_keeps_the_log() -> 
 		var card_top: float = _scene.get_viewport_rect().size.y - _scene._ui_manager.ctb_rest_top()
 		assert_lt(bottom, card_top, "%.2f: five of the worst enemies end at %.0f, into the turn-order card at %.0f" % [scale, bottom, card_top])
 		assert_true((_scene.get_node("UI/BattleLogPanel") as Control).visible, "%.2f: the battle log lost its last line to the enemy list" % scale)
-
-
-func test_100_percent_keeps_the_worded_intel() -> void:
-	var boxes: Array = await _open_at(1.0)
-	var worded := 0
-	for b in boxes:
-		var t: String = (b.get_node("AP") as RichTextLabel).get_parsed_text()
-		if t.contains("Weak: ") or t.contains("Immune: ") or t.contains("Resist: "):
-			worded += 1
-	assert_gt(worded, 0, "at 100% the intel still names its elements in words")
