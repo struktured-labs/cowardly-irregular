@@ -4,9 +4,7 @@ extends GutTest
 ## The reverse orphan audit exempts both prefixes, and only the Rat King had this arm (test_the_rat_king_speaks_his_lines).
 
 ## Stranded on purpose, each naming why; an entry that is reached again reds so the exemption cannot outlive its reason.
-const KNOWN := {
-	"hero_line_cleric_0146": "the whole World 5 chapter 3 Cleric speech as one clip, superseded by 0177-0180 when the scene split into four boxes; removal awaits struktured's ruling (cowir-sfx, cowir-story 31024)",
-}
+const KNOWN := {}
 
 
 func _walk(node: Variant, out: Dictionary) -> void:
