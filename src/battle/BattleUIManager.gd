@@ -1018,6 +1018,8 @@ func _create_enemy_status_box(idx: int, enemy: Combatant) -> VBoxContainer:
 	name_label.bbcode_enabled = true
 	name_label.fit_content = true
 	name_label.custom_minimum_size = Vector2(0, 18)
+	name_label.add_theme_font_size_override("normal_font_size", TextScale.scaled(16))
+	name_label.add_theme_font_size_override("bold_font_size", TextScale.scaled(16))
 	name_label.text = enemy.combatant_name
 	box.add_child(name_label)
 
@@ -1027,6 +1029,8 @@ func _create_enemy_status_box(idx: int, enemy: Combatant) -> VBoxContainer:
 	ap_label.bbcode_enabled = true
 	ap_label.fit_content = true
 	ap_label.custom_minimum_size = Vector2(0, 16)
+	ap_label.add_theme_font_size_override("normal_font_size", TextScale.scaled(16))
+	ap_label.add_theme_font_size_override("bold_font_size", TextScale.scaled(16))
 	ap_label.text = "AP: 0"
 	box.add_child(ap_label)
 
@@ -1036,6 +1040,8 @@ func _create_enemy_status_box(idx: int, enemy: Combatant) -> VBoxContainer:
 	hp_label.bbcode_enabled = true
 	hp_label.fit_content = true
 	hp_label.custom_minimum_size = Vector2(0, 14)
+	hp_label.add_theme_font_size_override("normal_font_size", TextScale.scaled(16))
+	hp_label.add_theme_font_size_override("bold_font_size", TextScale.scaled(16))
 	hp_label.text = "[color=gray]HP: ???[/color]"
 	box.add_child(hp_label)
 
