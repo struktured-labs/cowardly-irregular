@@ -29,7 +29,10 @@ const AREA := "cave"
 
 
 func before_each() -> void:
+	## Start from silence: an earlier file can leave the cave bed playing, and play_area_music's "already playing" return then makes the CONTROL read before == after.
+	SoundManager.stop_music()
 	SoundManager.discard_interrupted_area_bed()
+	await get_tree().process_frame
 
 
 func after_each() -> void:
