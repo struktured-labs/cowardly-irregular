@@ -1413,7 +1413,7 @@ static func _unsilence_a_cleanser(party: Array, ctx: Dictionary, cured: Array) -
 			return
 
 
-## The living ailing: silenced members who could then cleanse another first, then those who could heal the hurt, then the doomed.
+## The living ailing (struktured 2026-12-10): the doomed first, then silenced members who could cleanse or heal another, then the rest.
 static func _cleansers_first(party: Array) -> Array:
 	var ailing: Array = []
 	var anyone_hurt := false
@@ -1427,16 +1427,16 @@ static func _cleansers_first(party: Array) -> Array:
 	var doomed: Array = []
 	var rest: Array = []
 	for m in ailing:
-		if m.has_status("silence") and _could_cleanse_another(m, ailing):
+		if int(m.doom_counter) > 0:
+			## No item lifts doom, and it kills: a short-MP Esuna goes there, the bag takes the rest.
+			doomed.append(m)
+		elif m.has_status("silence") and _could_cleanse_another(m, ailing):
 			first.append(m)
 		elif m.has_status("silence") and anyone_hurt and _could_heal_another(m):
 			healers.append(m)
-		elif int(m.doom_counter) > 0:
-			## No item lifts doom, and it kills: a short-MP Esuna goes there, the bag takes the rest.
-			doomed.append(m)
 		else:
 			rest.append(m)
-	return first + healers + doomed + rest
+	return doomed + first + healers + rest
 
 
 ## Whether `m` knows a heal spell that reaches beyond themselves and holds the MP for it. Silence aside.
@@ -1536,6 +1536,94 @@ static func _could_tend_another(m: Combatant) -> bool:
 	return false
 
 
+## The free MP restores `c` knows, the job's free move included (Pray, Channel): an "mp" spell that costs nothing.
+static func _free_mp_spells(c: Combatant) -> Array:
+	var ids: Array = c.get_known_abilities().duplicate()
+	var fm: Variant = (c.job as Dictionary).get("free_move", {}) if c.job is Dictionary else {}
+	if fm is Dictionary and str((fm as Dictionary).get("ability_id", "")) != "" and not ids.has(str(fm["ability_id"])):
+		ids.append(str(fm["ability_id"]))
+	var out: Array = []
+	for id in ids:
+		var ability: Dictionary = JobSystem.get_ability(str(id))
+		if ability.is_empty() or FieldCast.kind(ability) != "mp" or int(JobSystem.get_ability_mp_cost(c, str(id))) > 0:
+			continue
+		out.append({"id": str(id), "mode": FieldCast.target_mode(ability)})
+	return out
+
+
+## Whether `m` knows a spell Auto-Heal pays MP for (heal, revive, cleanse or regen): only their MP is worth topping up.
+static func _knows_a_paid_spell(m: Combatant) -> bool:
+	for id in m.get_known_abilities():
+		var ability: Dictionary = JobSystem.get_ability(str(id))
+		if not ability.is_empty() and FieldCast.kind(ability) in ["heal", "revive", "cleanse", "regen"] \
+				and int(JobSystem.get_ability_mp_cost(m, str(id))) > 0:
+			return true
+	return false
+
+
+## struktured 2026-12-10: Pray and Channel stay free out of battle, so they are the cheapest MP there is. Before a stage
+## spends MP, every living caster is topped up with them; ctx["restored"] counts the MP they gave, ctx["free"] the casts.
+static func _top_up_mp(party: Array, ctx: Dictionary) -> void:
+	for t in party:
+		if not _alive(t) or int(t.current_mp) >= int(t.max_mp) or not _knows_a_paid_spell(t):
+			continue
+		for _i in range(int(t.max_mp) - int(t.current_mp) + 1):
+			if int(t.current_mp) >= int(t.max_mp):
+				break
+			var gave := 0
+			for c in party:
+				if not _can_use_magic(c):
+					continue
+				for sp in _free_mp_spells(c):
+					if str(sp["mode"]) == "self" and c != t:
+						continue
+					var before := 0
+					for m in party:
+						before += int(m.current_mp) if _alive(m) else 0
+					var r: Dictionary = FieldCast.cast(c, str(sp["id"]), party if str(sp["mode"]) == "all" else [t])
+					var after := 0
+					for m in party:
+						after += int(m.current_mp) if _alive(m) else 0
+					if bool(r.get("ok", false)) and after > before:
+						gave = after - before
+						var key := "%s: %s" % [c.combatant_name, str(JobSystem.get_ability(str(sp["id"])).get("name", sp["id"]))]
+						ctx["free"][key] = 1 + int(ctx["free"].get(key, 0))
+						break
+				if gave > 0:
+					break
+			if gave <= 0:
+				break
+			ctx["restored"] = int(ctx["restored"]) + gave
+
+
+## Below this share of max HP a member is worth a Regen (struktured 2026-12-10).
+const REGEN_BELOW_PERCENT := 70
+
+
+## struktured 2026-12-10: Regen only when nothing more urgent is pending (no one down who can be raised, no ailment
+## left) and only on whoever is below REGEN_BELOW_PERCENT of max HP, lowest HP share first.
+static func _regen_the_low(party: Array, ctx: Dictionary) -> void:
+	for t in party:
+		if t is Combatant and is_instance_valid(t) and not t.is_alive and t.can_be_revived():
+			return
+		if _alive(t) and not FieldCast._ailments(t).is_empty():
+			return
+	for _i in range(party.size() * 8):
+		var low = null
+		for t in party:
+			if not _alive(t) or int(t.current_hp) * 100 >= int(t.max_hp) * REGEN_BELOW_PERCENT:
+				continue
+			if low == null or int(t.current_hp) * int(low.max_hp) < int(low.current_hp) * int(t.max_hp):
+				low = t
+		if low == null:
+			return
+		var r := _cast_for(party, "regen", low)
+		if r.is_empty():
+			return
+		var key := "%s: %s" % [r["caster"], r["spell"]]
+		ctx["casts"][key] = 1 + int(ctx["casts"].get(key, 0))
+
+
 ## Spend consumables for ONE stage (revive, heal or cure). Every use is re-checked by ItemSystem's own
 ## no-op guard first, so the bag is never spent on something that would do nothing.
 static func _use_items(party: Array, kind: String, ctx: Dictionary, only = null, ailments_only: Array = []) -> void:
@@ -1605,7 +1693,7 @@ static func run(party: Array) -> Dictionary:
 		before_hp.append(int(m.current_hp) if m is Combatant else 0)
 		if m is Combatant:
 			before_mp[m] = int(m.current_mp)
-	var ctx := {"items": {}, "casts": {}}
+	var ctx := {"items": {}, "casts": {}, "free": {}, "restored": 0}
 	var revived: Array[String] = []
 	var cured: Array[String] = []
 
@@ -1618,6 +1706,7 @@ static func run(party: Array) -> Dictionary:
 	## only ones who know a revival spell are down too, one item stands a reviver up and their MP raises the rest.
 	## A reviver kept quiet by silence is cured first, each round: that cure is spent in step 2 anyway, and it saves items.
 	for _round in range(party.size() + 1):
+		_top_up_mp(party, ctx)
 		_unsilence_a_reviver(party, ctx, cured)
 		var raised := false
 		for t in _revivers_first(party):
@@ -1637,6 +1726,7 @@ static func run(party: Array) -> Dictionary:
 			break
 		revived.append(str(reviver.combatant_name))
 	## Revive items in the spell's order: whoever, standing, can raise, heal or cleanse another gets the first one.
+	## (struktured 2026-12-10: Raise goes before heal when a member is down; this whole stage runs before step 3.)
 	for t in _revivers_first(party):
 		_use_items(party, "revive", ctx, t)
 	for t in party:
@@ -1645,6 +1735,7 @@ static func run(party: Array) -> Dictionary:
 
 	## 2. CURE what outlasts a battle (before heal when MP is short; struktured 2026-12-05): the cheapest cleanse spell, else a curative item.
 	## A silenced Esuna caster gets the item first, so their spell (not the bag) covers everyone else.
+	_top_up_mp(party, ctx)
 	_unsilence_a_cleanser(party, ctx, cured)
 	for t in _cleansers_first(party):
 		if not FieldCast._ailments(t).is_empty():
@@ -1671,6 +1762,7 @@ static func run(party: Array) -> Dictionary:
 				_note_cured(cured, str(t.combatant_name), lifted)
 
 	## 3. HEAL the hurt with the planner, then consumables for what MP couldn't cover.
+	_top_up_mp(party, ctx)
 	var input := gather(party)
 	if not (input["healers"] as Array).is_empty():
 		var p := plan(input["members"], input["healers"])
@@ -1683,9 +1775,13 @@ static func run(party: Array) -> Dictionary:
 			if bool(rr.get("ok", false)):
 				var key := "%s: %s" % [caster.combatant_name, str(JobSystem.get_ability(str(step["spell"])).get("name", step["spell"]))]
 				ctx["casts"][key] = 1 + int(ctx["casts"].get(key, 0))
+	## 4. REGEN whoever is still low, once nothing more urgent is pending; spells before the bag, as everywhere.
+	_top_up_mp(party, ctx)
+	_regen_the_low(party, ctx)
 	_use_items(party, "heal", ctx)
 
-	var spent := 0
+	## MP spent on spells: Pray and Channel put some back for free, so what they gave is added back in.
+	var spent := int(ctx["restored"])
 	for c in before_mp:
 		spent += int(before_mp[c]) - int(c.current_mp)
 	var healed: Dictionary = {}
@@ -1780,6 +1876,11 @@ static func run(party: Array) -> Dictionary:
 		detail.append("cured %s" % ", ".join(cured))
 	if not item_parts.is_empty():
 		detail.append("used %s" % ", ".join(item_parts))
+	if int(ctx["restored"]) > 0:
+		var free_parts: Array[String] = []
+		for k in ctx["free"]:
+			free_parts.append("%s x%d" % [k, int(ctx["free"][k])])
+		detail.append("restored %d MP free (%s)" % [int(ctx["restored"]), ", ".join(free_parts)])
 	var left: Array[String] = []
 	var still_hurt := 0
 	var still_down := 0
