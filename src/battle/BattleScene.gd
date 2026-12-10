@@ -8513,11 +8513,13 @@ func _build_log_overlay() -> void:
 	var title := Label.new()
 	title.name = "FullLogTitle"
 	title.text = "BATTLE LOG"
+	title.add_theme_font_size_override("font_size", TextScale.scaled(16))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	var close_btn := Button.new()
 	close_btn.name = "CloseButton"
 	close_btn.text = "✕ Close (L)"
+	close_btn.add_theme_font_size_override("font_size", TextScale.scaled(16))
 	close_btn.pressed.connect(_toggle_log_overlay)
 	header.add_child(close_btn)
 
@@ -8530,11 +8532,14 @@ func _build_log_overlay() -> void:
 	full_log.bbcode_enabled = true
 	full_log.fit_content = true
 	full_log.custom_minimum_size = Vector2(720, 0)
+	full_log.add_theme_font_size_override("normal_font_size", TextScale.scaled(16))
+	full_log.add_theme_font_size_override("bold_font_size", TextScale.scaled(16))
 	full_log.text = "\n".join(_log_history)
 	scroller.add_child(full_log)
 
 	ui_root.add_child(overlay)
-	panel.position = (get_viewport_rect().size - panel.custom_minimum_size) / 2.0
+	panel.reset_size()
+	panel.position = ((get_viewport_rect().size - panel.size) / 2.0).max(Vector2.ZERO)  # centred on its grown size, not the 760x560 floor
 	_log_overlay = overlay
 	await get_tree().process_frame
 	if is_instance_valid(scroller) and is_instance_valid(full_log):
