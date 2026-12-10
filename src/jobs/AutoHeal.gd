@@ -1259,8 +1259,9 @@ static func _cast_for(party: Array, kind: String, target: Combatant) -> Dictiona
 		picks.append({"caster": c, "spell": sp})
 	if cands.is_empty():
 		return {}
-	## A cleanse while anyone is hurt: whoever cannot heal casts it, so a healer's MP is left for the wounds.
-	if kind == "cleanse" and _anyone_hurt(party):
+	## A revival (the raised stand up hurt), or a cleanse while anyone is hurt: whoever cannot heal casts it, so a
+	## healer's MP is left for the wounds.
+	if kind == "revive" or (kind == "cleanse" and _anyone_hurt(party)):
 		var spare_c: Array = []
 		var spare_p: Array = []
 		for i in range(picks.size()):
