@@ -82,6 +82,7 @@ const BATTLE_FX_FLAGS := [
 	["audio_kill_duck", "Death Duck", "The music steps back when something dies"],
 	["full_render_on_autobattle", "Autobattle Spectacle", "Automated turns get the full cinematic too"],
 	["advance_aura", "Advance Aura", "Your ambition glows brighter with every queued action"],
+	["class_attack_fx", "Class Attack Style", "Every class hits in its own handwriting"],
 ]
 var dash_always_on: bool = false  # Item 9: dash without holding the button
 var llm_enabled: bool = not OS.has_feature("web")  # Wave C: dynamic dialogue toggle (off by default on web)

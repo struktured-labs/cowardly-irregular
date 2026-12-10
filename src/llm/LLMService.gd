@@ -129,8 +129,36 @@ func _ready() -> void:
 	# awaiting coroutine (and its CLIENT_TIMEOUT_SEC guard) would freeze until
 	# unpause. PROCESS_MODE_ALWAYS makes the timeout fire regardless of pause.
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_start_local_model()
 	_build_backends()
 	_select_backend()
+
+
+var _local_model: LocalModelServer = null
+
+
+## Starts the player's local model (if settings.json names one) before the backends read their endpoint.
+func _start_local_model() -> void:
+	_local_model = LocalModelServer.new()
+	_local_model.name = "LocalModelServer"
+	add_child(_local_model)
+	_local_model.plan_from_settings()
+	if _local_model.start():
+		# The model takes a few seconds to load; reprobe then instead of waiting out the 30 s interval.
+		get_tree().create_timer(8.0).timeout.connect(_reprobe_http)
+
+
+## Only a server that actually came up redirects the endpoint; a failed start leaves Ollama in place.
+func _local_model_plan() -> Dictionary:
+	if _local_model == null or not _local_model.serving:
+		return {}
+	return _local_model.plan
+
+
+func _reprobe_http() -> void:
+	for be in _backends:
+		if be is HTTPBackend and be.has_method("invalidate_and_reprobe"):
+			be.invalidate_and_reprobe()
 
 
 func _build_backends() -> void:
@@ -208,6 +236,12 @@ func apply_byok_config() -> bool:
 		http.api_format = "ollama"
 		http.model = "llama3"
 		http.api_key = ""
+		# A local model the game started itself (LocalModelServer) outranks the Ollama default.
+		var local: Dictionary = _local_model_plan()
+		if bool(local.get("ok", false)):
+			http.base_url = str(local["base_url"])
+			http.api_format = str(local["api_format"])
+			http.model = str(local["model"])
 	# Probe the new endpoint NOW — the interval gate would otherwise block it for 30s.
 	if http.has_method("invalidate_and_reprobe"):
 		http.invalidate_and_reprobe()

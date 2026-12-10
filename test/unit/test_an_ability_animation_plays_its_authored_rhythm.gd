@@ -170,8 +170,8 @@ func test_an_artist_timing_exemption_names_artist_art_it_times() -> void:
 				"%s/%s claims the ARTIST's timing on a %s sheet -- only his art can be exempt" % [job, anim, e.get("tier", "?")])
 			assert_true(declared.has(str(anim)), "%s/%s is exempt but carries no frame_durations_ms to exempt" % [job, anim])
 	assert_has(exempt, "fighter/hit", "Leo's flinch must be declared his timing, or the arms above red on it")
-	for named in ["cleric/hit", "bard/hit"]:
-		assert_has(exempt, named, "%s is the artist's own flinch timing (2026-11-29 drop) and must be declared so" % named)
+	for named in ["cleric/hit", "bard/hit", "mage/hit"]:
+		assert_has(exempt, named, "%s is the artist's own flinch timing (2026-11-29 / 12-03 drops) and must be declared so" % named)
 	var rows: Array = []
 	for r in _authored():
 		rows.append("%s/%s" % [r[0], r[1]])

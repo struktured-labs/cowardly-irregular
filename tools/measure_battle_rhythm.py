@@ -1,0 +1,260 @@
+#!/usr/bin/env python3
+"""Measure tempo and first-downbeat offset of every battle/boss bed (music-driven combat intensity).
+
+Writes assets/audio/music_rhythm.json: "tracks": {stem: {bpm, offset_ms, beats_per_bar, ...}},
+keyed by the audio FILE STEM, the same key as assets/audio/battle_moods.json, because
+SoundManager.playing_track_stem() is what the game can see playing.
+
+WHY NOT data/: test_every_authored_bed_has_a_consumer walks data/*.json and reds on any
+"tracks": { block (it would make every stem look consumed). battle_moods.json moved out of
+data/ for the same reason (commit 884222058).
+
+METHOD (measurement only; nothing writes to an audio file)
+  1. Decode mono 22.05 kHz; onset envelope at a 128-sample hop (5.8 ms).
+  2. Local tempo per 20 s window: the beat-grid comb (period + phase) whose teeth sit on the
+     most onset strength, 70-210 bpm. Every window is folded to the prompt's "NNN BPM" octave
+     when the prompt has one (a sparse track's comb prefers half time).
+     Without a prompt bpm the octave is folded into 85-170 bpm.
+  3. STEADY when the windows agree within 1% (the first window is left out of that judgement
+     when there are three or more, since it is often an intro in another feel): bpm = the
+     whole-file comb within +-0.5% of the median, snapped to the prompt's own number when within 0.3% of it; offset_ms is the
+     downbeat PHASE (the first bar line at or after 0 ms), so a clock can use
+     (pos - offset_ms) / beat_ms from the top of the file.
+     DRIFTING otherwise (some renders slide several bpm): bpm is the median, tempo_map lists
+     [window_start_s, bpm] per window, and offset_ms is the first downbeat itself.
+  4. Downbeat: per beats_per_bar phase, half the LOW-band (<200 Hz) accent plus half the
+     harmonic change INTO the beat (beat-synced chroma: chords move on bar lines).
+     downbeat_confidence = (best - runner-up) / best.
+  beats_per_bar is 3 when the prompt says waltz / 3/4 / 6/8, else 4.
+  grid_strength = onset strength on the grid / the track's mean (1.0 = chance).
+  length_s / loop_beats: the file loops back to 0 (stream.loop), so a beat clock jumps by
+  loop_beats' fractional part at the wrap.
+
+Every number is PROVISIONAL (Carmelo waived a ruling). Rows flagged "check" are where the
+measured bpm disagrees with the prompt's by more than 6% (after octave folding), the tempo
+drifts, or the grid / downbeat is weak: listen to those before trusting them.
+
+Usage (needs numpy + librosa, via uv; never pip):
+  OMP_NUM_THREADS=1 nice -n 19 uv run --no-project --with librosa --with numpy \
+      python3 tools/measure_battle_rhythm.py             (100 beds, about a minute)
+  ... --only battle_bat,boss_rat_king     measure a subset and print, write nothing
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+MANIFEST = ROOT / "data" / "music_manifest.json"
+MOODS = ROOT / "assets" / "audio" / "battle_moods.json"
+OUT = ROOT / "assets" / "audio" / "music_rhythm.json"
+MUSIC = ROOT / "assets" / "audio" / "music"
+SR = 22050
+HOP = 512
+FINE_HOP = 128
+WINDOW_S = 20.0
+BPM_LO, BPM_HI = 70.0, 210.0
+STEADY_SPREAD = 0.01
+OCTAVE_LO = 85.0
+BPM_AGREE = 0.06
+WEAK_GRID = 1.5
+WEAK_DOWNBEAT = 0.05
+
+
+def prompt_bpm(entry: dict):
+    text = " ".join(str(entry.get(k, "")) for k in ("prompt", "style", "title"))
+    hits = [int(b) for b in re.findall(r"(\d{2,3})\s*-?\s*bpm", text, re.I) if 50 <= int(b) <= 240]
+    return hits[0] if hits else None
+
+
+def beats_per_bar(entry: dict) -> int:
+    text = " ".join(str(entry.get(k, "")) for k in ("prompt", "style", "title")).lower()
+    return 3 if re.search(r"waltz|\b3/4\b|\b6/8\b|triple meter", text) else 4
+
+
+def fold_to(measured: float, ref):
+    """Return measured folded by x2 / x0.5 toward ref (tracker octave errors)."""
+    if not ref:
+        return measured
+    best = measured
+    for f in (0.5, 2.0 / 3.0, 1.0, 1.5, 2.0):
+        cand = measured * f
+        if abs(cand - ref) < abs(best - ref):
+            best = cand
+    return best
+
+
+def comb(env: np.ndarray, period: float, frames_per_s: float):
+    """Best phase (s) and mean onset strength of a beat grid with this period (env frames)."""
+    n = int((len(env) - 1 - period) // period)
+    if n < 4:
+        return 0.0, -1.0
+    phases = np.arange(0.0, period, 1.0)
+    idx = np.round(phases[:, None] + np.arange(n)[None, :] * period).astype(int)
+    v = env[np.clip(idx, 0, len(env) - 1)].mean(axis=1)
+    i = int(np.argmax(v))
+    return float(phases[i] / frames_per_s), float(v[i])
+
+
+def best_tempo(env, fps, lo, hi, step):
+    best = (0.0, 0.0, -1.0)
+    for b in np.arange(lo, hi, step):
+        ph, v = comb(env, fps * 60.0 / b, fps)
+        if v > best[2]:
+            best = (float(b), ph, v)
+    return best
+
+
+def measure(path: Path, entry: dict) -> dict:
+    import librosa
+
+    y, sr = librosa.load(str(path), sr=SR, mono=True)
+    prior = prompt_bpm(entry)
+    fps = sr / FINE_HOP
+    env = librosa.onset.onset_strength(y=y, sr=sr, hop_length=FINE_HOP)
+    env = env / (env.max() + 1e-9)
+    # 1. Local tempo per window: these renders are mostly on a fixed grid, but some DRIFT
+    #    (battle_new_age_retro_hippie slides 113 -> 108 over 3.5 min), and the beat tracker can
+    #    lock onto 2/3 of the tempo (boss_rat_king: tracker 103, every window 155).
+    w = int(WINDOW_S * fps)
+    local = []
+    for st in range(0, max(1, len(env) - w + 1), w):
+        seg = env[st:st + w]
+        coarse, _, _ = best_tempo(seg, fps, BPM_LO, BPM_HI, 0.5)
+        fine, ph, _ = best_tempo(seg, fps, coarse - 0.5, coarse + 0.5, 0.02)
+        local.append((st / fps, fine, ph + st / fps))
+    if not local:
+        return {"error": "too short"}
+    tempos = np.array([t for _, t, _ in local])
+    med = float(np.median(tempos))
+    folded = fold_to(med, float(prior)) if prior else med
+    if prior and abs(folded - prior) / prior < 0.03:
+        # The prompt names the octave; the comb can prefer half time on sparse tracks.
+        tempos = tempos * (folded / med)
+        med = folded
+    else:
+        # No prompt to name the octave: fold into the range battle music is written in.
+        while med < OCTAVE_LO:
+            med *= 2.0
+            tempos = tempos * 2.0
+        while med >= OCTAVE_LO * 2.0:
+            med /= 2.0
+            tempos = tempos / 2.0
+    # Fold every window to the median's octave before judging spread.
+    tempos = np.array([fold_to(t, med) for t in tempos])
+    # The first window is often an intro in another feel (boss_curator_suburban: 114, then a
+    # steady 120); judge steadiness on the body when there are at least three windows.
+    body = tempos[1:] if len(tempos) >= 3 else tempos
+    med = float(np.median(body))
+    spread = float((body.max() - body.min()) / med)
+    steady = spread <= STEADY_SPREAD
+    if steady:
+        bpm, phase_s, strength = best_tempo(env, fps, med * 0.995, med * 1.005, 0.01)
+        if prior and abs(float(prior) - bpm) / bpm < 0.003:
+            phase_s, strength = comb(env, fps * 60.0 / float(prior), fps)
+            bpm = float(prior)
+        beat_s = 60.0 / bpm
+        grid_t = np.arange(phase_s, len(y) / sr - beat_s, beat_s)
+    else:
+        bpm = med
+        # A drifting track's grid is stitched window by window from its own local tempi.
+        grid = []
+        for (t0, _, ph), tb in zip(local, tempos):
+            bs = 60.0 / tb
+            t = ph
+            while t < t0 + WINDOW_S and t < len(y) / sr - bs:
+                if not grid or t - grid[-1] > bs * 0.5:
+                    grid.append(t)
+                t += bs
+        grid_t = np.array(grid)
+        strength = float(np.mean(env[np.clip(np.round(grid_t * fps).astype(int), 0, len(env) - 1)]))
+    # grid_strength: onset strength on the grid relative to the track's average (1 = chance).
+    grid_strength = strength / (float(np.mean(env)) + 1e-9)
+    bpb = beats_per_bar(entry)
+    grid_f = np.clip(librosa.time_to_frames(grid_t, sr=sr, hop_length=HOP), 0, None)
+    low = librosa.onset.onset_strength(y=y, sr=sr, hop_length=HOP, fmax=200.0, n_mels=32)
+    grid_f = np.clip(grid_f, 0, len(low) - 1)
+    low_at = low[grid_f]
+    chroma = librosa.feature.chroma_stft(y=y, sr=sr, hop_length=HOP)
+    sync = librosa.util.sync(chroma, grid_f, aggregate=np.median)
+    sync = sync / (np.linalg.norm(sync, axis=0, keepdims=True) + 1e-9)
+    change = 1.0 - np.sum(sync[:, 1:] * sync[:, :-1], axis=0)
+    change_at = np.zeros(len(grid_f))
+    m = min(len(change), len(grid_f))
+    change_at[:m] = change[:m]
+    phase = np.arange(len(grid_f)) % bpb
+
+    def phase_scores(v):
+        sc = np.array([float(np.mean(v[phase == p])) if np.any(phase == p) else 0.0 for p in range(bpb)])
+        return sc / (sc.sum() + 1e-9)
+
+    scores = 0.5 * phase_scores(low_at) + 0.5 * phase_scores(change_at)
+    order = np.argsort(scores)[::-1]
+    best = int(order[0])
+    conf = 0.0 if scores[best] <= 0 else float((scores[best] - scores[int(order[1])]) / scores[best])
+    first_t = float(grid_t[best]) if best < len(grid_t) else float(grid_t[0])
+    bar_s = 60.0 / bpm * bpb
+    row = {
+        "bpm": round(bpm, 2),
+        "offset_ms": int(round((first_t % bar_s) * 1000.0)) if steady else int(round(first_t * 1000.0)),
+        "beats_per_bar": bpb,
+        "steady": steady,
+        "tempo_spread_pct": round(spread * 100.0, 2),
+        "grid_strength": round(grid_strength, 2),
+        "downbeat_confidence": round(conf, 2),
+        "prompt_bpm": prior,
+        "length_s": round(len(y) / sr, 3),
+        # Beats in one pass of the file; a fractional part is the phase jump at the loop wrap.
+        "loop_beats": round(len(y) / sr * bpm / 60.0, 2),
+    }
+    if not steady:
+        row["tempo_map"] = [[round(t0, 2), round(float(tb), 2)] for (t0, _, _), tb in zip(local, tempos)]
+    check = []
+    if prior:
+        folded = fold_to(bpm, prior)
+        if abs(folded - prior) / prior > BPM_AGREE:
+            check.append("bpm %.1f vs prompt %d" % (bpm, prior))
+        elif abs(bpm - prior) / prior > BPM_AGREE:
+            check.append("octave: measured %.1f, prompt %d" % (bpm, prior))
+    if not steady:
+        check.append("tempo drifts %.1f%%" % (spread * 100.0))
+    if grid_strength < WEAK_GRID:
+        check.append("weak grid %.2f" % grid_strength)
+    if conf < WEAK_DOWNBEAT:
+        check.append("weak downbeat %.2f" % conf)
+    if check:
+        row["check"] = "; ".join(check)
+    return row
+
+
+def main() -> int:
+    manifest = json.loads(MANIFEST.read_text())["tracks"]
+    moods = json.loads(MOODS.read_text())["moods"]
+    only = None
+    if "--only" in sys.argv:
+        only = set(sys.argv[sys.argv.index("--only") + 1].split(","))
+    out = {}
+    for stem in sorted(moods):
+        if only and stem not in only:
+            continue
+        entry = manifest.get(moods[stem].get("id", ""), {})
+        path = MUSIC / (stem + ".ogg")
+        row = measure(path, entry) if path.exists() else {"error": "no file"}
+        out[stem] = row
+        print("%-40s %s" % (stem, json.dumps(row)), flush=True)
+    if only:
+        return 0
+    doc = {
+        "_comment": "Per-bed rhythm for music-driven combat intensity, keyed by audio file stem (same key as battle_moods.json). MEASURED from the oggs by tools/measure_battle_rhythm.py (per-20s-window beat-grid comb; method in its docstring). steady: bpm is exact and offset_ms is the downbeat phase from 0, so beat = (pos_ms - offset_ms) / (60000 / bpm). Not steady: bpm is the median, tempo_map lists [window_start_s, bpm], offset_ms is the first downbeat. The file loops to 0, so the clock jumps by loop_beats' fraction at the wrap. Danger raises music pitch_scale up to 1.15, so a real-time beat lasts beat_ms / pitch_scale. beats_per_bar is 3 only where the prompt says waltz/3-4/6-8. grid_strength, downbeat_confidence, tempo_spread_pct, prompt_bpm and check are diagnostics; a row with check wants a listen. PROVISIONAL. Kept out of data/ so its tracks block is not read as bed consumers.",
+        "tracks": out,
+    }
+    OUT.write_text(json.dumps(doc, indent="\t", ensure_ascii=False) + "\n")
+    bad = sum(1 for r in out.values() if "check" in r or "error" in r)
+    print("wrote %d tracks to %s (%d flagged)" % (len(out), OUT.relative_to(ROOT), bad))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

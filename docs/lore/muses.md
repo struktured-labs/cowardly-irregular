@@ -1,0 +1,90 @@
+# The Muses: lore, voice rules, roster (Phase 0)
+
+**Status: Phase 0, adopted by the story lane under the 2026-12-10 rule** (lanes decide and log; this call is on cowir-decisions). Where this doc and `data/muses.json` disagree, the data wins. This seeds issue #502 (battle cameo musician). Spoiler-light on purpose because the repo is public: "later worlds" means W4 and beyond.
+
+## 1. Cosmology
+
+The Calibrant tunes everything: numbers, encounters, difficulty curves. The one thing it never tuned is the **mood**. That belongs to the **Muses**: small, vain, easily bored gods of *accompaniment*. Every place has a bed of music, and a Muse is sitting under it with opinions.
+
+- **Scale:** not elemental and not cosmic. Each Muse owns one small, silly corner of feeling (Naps, Grudges, Entrances). Think of a spirit who runs a corner shop rather than a mountain. Personality decides the instrument, the look and the status the Muse causes.
+- **What they are not:**
+  - Not combatants. They have no HP, can't be targeted, and are never defeated.
+  - Not summons. The Summoner's recursion has nothing to do with them.
+  - Not under the Calibrant's control.
+- **Origin:** deliberately open. They were either here before the Calibrant or below its notice. A later reveal can pick one. Until then, no line may settle it.
+- **How they act:** only through mood. A Muse never hits anything. It makes a moment sleepy, brave, slippery or sulky, and statuses follow from that.
+- **The solo:** when a track has a standout moment, that is a Muse stepping forward for a solo. The instrument leading at that moment is the Muse who is present.
+
+## 2. How much the world knows (meta leak per world)
+
+The leak follows the game's per-world meta scale. **This list is a voice rule: a line may not leak more than its world allows.**
+
+| World | Leak | What people believe | What Muses may say |
+|---|---|---|---|
+| W1 medieval | 1-2% | Folk superstition. Villagers leave crumbs on windowsills for "the Little Choir". | Theatre, weather and feelings only. **Never** "soundtrack", "track", "BGM", "loop" or "cue". |
+| W2 suburban | 5-10% | The Muses live in jingles, radio static and ice-cream trucks, and are mildly embarrassed about it. | Jingles, radio, being stuck in your head. |
+| W3 steampunk | ~20% | They start noticing loops, bars and cues ("47/38 is *mine*"). | Bars, time signatures, "from the top". |
+| Later worlds | open | They stop pretending the world isn't scored. | Not written yet: the story lane sets it when a later-world line needs it. |
+
+## 3. The Bard's pull
+
+The Bard (she) is the one who listens. She narrates, scores the disaster, and remembers everyone's name. Muses are vain, and they answer to someone who gets their name right and plays them a request.
+
+- **Patronage, not power.** Her songs are petitions, and her existing kit already reads that way:
+
+  | Ability | Muse |
+  |---|---|
+  | Lullaby | Dolce |
+  | Battle Hymn | Brava |
+  | Discord | Basso |
+  | Riff | Glissy |
+  | Inspiring Melody | Tutti |
+
+  No ability is renamed. This is flavor and description text only. In game (main @ 32739df15), only the first four are petitions in `data/muses.json`; Inspiring Melody does not call Tutti yet.
+- **Everyone else** runs on their own engine: the Mage on formula, the Cleric on faith, the Fighter on steel, the Rogue on shortcuts. To them a Muse is weather. To the Bard it is a relationship. The Mage insists the small thing on his shoulder is "a thermal artifact".
+- **Growth rides her per-world rename** (`data/job_world_names.json`):
+
+  | World | Name | Her relationship to the Muses |
+  |---|---|---|
+  | W1 | Bard | *hears* them |
+  | W2 | Band Kid | *names* them |
+  | W3 | Busker | *asks* them (the hat is an offering plate) |
+  | Later worlds | PA Announcer, Broadcaster, Voice | held |
+
+## 4. Voice rules
+
+1. **Short.** A cameo line fits a speech bubble: about 8 words, never more than 12.
+2. **Vain, not cute.** Each Muse thinks the battle is about them. The comedy is a god of something tiny taking it very seriously.
+3. **One register per Muse.** Lines for one Muse must never be reusable by another.
+4. **They talk to the Bard and about everyone else.** In W1 and W2 a Muse never addresses a non-Bard party member directly.
+5. **The leak cap applies** (section 2).
+6. **No exposition.** A Muse never explains what a Muse is. The Bard may, once per world, and badly.
+7. **They never beg and never lose.** When they leave, it is their decision.
+
+## 5. Roster (8)
+
+All drafts. Each status uses an effect that already exists in `data/abilities.json`.
+**Candidate statuses** are this doc's phase-0 brainstorm. **In game** is what `data/muses.json` applies on main @ 32739df15 (v3.33.875): one status per Muse. The music lane chose it, and only Dolce, Brava, Glissy and Basso can answer a petition today. Read `data/muses.json`, not this column, when they disagree.
+
+| Muse | Personality | Domain | Look | Instrument | Candidate statuses | In game | Typical beds |
+|---|---|---|---|---|---|---|---|
+| **Dolce** | Drowsy, hospitable, guilt-trips you into seconds | Naps & Second Helpings | Plump moon-bun in a nightcap | Celesta / music box | `sleep` (foes), `regen` | `regen` (party) | Inns, villages, mellow beds |
+| **Stacc** | Caffeinated, jumpy, finishes your sentences | Hiccups & Last-Second Dodges | Cricket-sprite, permanently mid-startle | Pizzicato strings, snare | `stun`, `fear` | `speed_down` (foes) | Fast battles, clockwork W3 |
+| **Brava** | Pompous diva, upstages everyone | Entrances & Curtain Calls | Tiny plumed bird in a ruff | Brass fanfare | `taunt`, `attack_up` | `attack_up` (party) | Boss intros, victory, castles |
+| **Basso** | Grumpy, holds grudges for centuries | Rumbles & Long Grievances | Waistcoated mossy toad | Tuba / contrabassoon | `defense_down`, `speed_down` | `defense_down` (foes) | Dungeons, drone-heavy beds |
+| **Glissy** | Prankster, cannot resist a banana peel | Wrong Notes & Slippery Things | Ribbon-eel with a monocle | Slide whistle / trombone | `blind`, `silence`, `random_debuff` | `blind` (foes) | Comic battles, funk bosses, suburbs |
+| **Rubato** | Wistful, never quite ready to leave | Goodbyes & Porch Lights | Moth in a shawl | Solo piano / cello | `pacify`, `attack_down`, gentle `regen` | `heal` (party) | Dusk, credits, quiet beds |
+| **Tutti** | Peppy, bossy, "everybody now!" | Sing-alongs & Peer Pressure | Three identical choristers, one always off-model | Choir, claps, tambourine | `attack_up` (party), `charm` | `magic_up` (party) | Festivals, market beds, victory |
+| **Caesura** | Smug minimalist, proud of exactly four seconds | Rests & Awkward Pauses | Owl librarian, finger to lips | One triangle, struck once | `silence`, a free "pause" | `silence` (foes) | Sparse beds, later worlds |
+
+One cast across all worlds. Each world re-costumes them the way it renames the jobs: Brava wears a ruff in W1, sequins in W2 and brass goggles in W3.
+
+## 6. Story hooks (Phase 1, low scope, nothing built yet)
+
+- **W1:** Elder Theron gets a one-liner about the Little Choir. The Bard sees something small on the inn roof, and everyone else sees a pigeon.
+- **Optional W1 chore, *A Crumb for the Choir*:** it ends with Dolce humming the inn's rest ditty.
+- **"Chain D":** one cross-world side-quest chain in the A/B/C format of `docs/side_quests.md`. One small favor per world unlocks one Muse and one line of Bard flavor.
+- **Party pops:**
+  - Use `skip_if_absent` Bard lines. With the Bard present she gets the joke; without her, the others get a bemused line.
+  - `world3_chat_clockwork_bard` ("Tea at Unreasonable", 47/38) becomes a Muse beat with one added line.
+- **Snary:** he has a theme now and is insufferable about it. Brava is outraged ("an *understudy*"). One line, no new plot.

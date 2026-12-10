@@ -16,10 +16,18 @@ test/fixtures/sfx_whoop_baseline.json (see the paragraph above for why NOT data/
 asserts the shipped bytes still hash to what was measured. Change a pinned cue and the test reds,
 naming this tool -- you must re-measure rather than silently re-roll.
 """
-import argparse, hashlib, json, os, subprocess, tempfile
+import argparse, hashlib, json, os, subprocess, tempfile, wave
 from pathlib import Path
 import numpy as np
-import soundfile as sf
+
+from repo_scratch import run_selftest, scratch_dir
+
+
+def _scratch_wav():
+    """An empty .wav path in the repo's tmp/, never /tmp; the caller unlinks it."""
+    fd, path = tempfile.mkstemp(suffix=".wav", dir=scratch_dir())
+    os.close(fd)
+    return path
 
 # Cues struktured rejected by ear, plus every slot their rotation can reach.
 # ------------------------------------------------------------------------------------------------
@@ -127,10 +135,21 @@ def _rho(a, b):
 
 
 def measure(path, nwin=16, gate_db=-18.0):
-    wav = tempfile.mktemp(suffix=".wav")
-    subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "1", "-ar", "22050", wav], check=True)
-    x, sr = sf.read(wav)
-    os.unlink(wav)
+    wav = _scratch_wav()
+    try:
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(path), "-ac", "1", "-ar", "22050", wav],
+                       check=True)
+        # stdlib wave, not soundfile: the gate's python3 has no soundfile, so this instrument never ran there.
+        # ffmpeg writes 16-bit PCM here, and int16/32768 is exactly what soundfile returned (82 pinned cues, max diff 0).
+        with wave.open(wav) as w:
+            if w.getsampwidth() != 2:
+                raise RuntimeError("expected 16-bit PCM from ffmpeg, got %d-byte samples: %s" % (w.getsampwidth(), path))
+            sr = w.getframerate()
+            x = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(np.float64) / 32768.0
+            if w.getnchannels() > 1:
+                x = x.reshape(-1, w.getnchannels())
+    finally:
+        os.unlink(wav)
     if x.ndim > 1:
         x = x.mean(1)
     peak = np.max(np.abs(x)) + 1e-12
@@ -201,6 +220,10 @@ def _synth(f0, f1, decay, dur=1.0, sr=22050, width=0.25, seed=5):
 
 
 def selftest():
+    return run_selftest(_selftest)
+
+
+def _selftest():
     """Prove the detector still catches the defect it exists for. `--selftest` before trusting a run.
 
     Every arm is REQUIRED to have a reason it is here; a control that merely exercises the code
@@ -220,7 +243,7 @@ def selftest():
     print("  %-46s %8s %8s %9s   %s" % ("arm", "sweep", "rho_t", "rho_e", "verdict"))
     for label, (f0, f1, dec), expect in arms:
         y, sr = _synth(f0, f1, dec)
-        tmp = tempfile.mktemp(suffix=".wav")
+        tmp = _scratch_wav()
         with wave.open(tmp, "wb") as w:
             w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
             w.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
@@ -233,7 +256,7 @@ def selftest():
             "WHOOP" if m["whoops"] else "ok", "PASS" if good else "*** FAIL ***"))
     # The held arm must READ BACK its construction value, or nothing above means anything.
     y, sr = _synth(3000, 3000, 0.0)
-    tmp = tempfile.mktemp(suffix=".wav")
+    tmp = _scratch_wav()
     with wave.open(tmp, "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
         w.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())

@@ -47,11 +47,12 @@ func test_a_taller_sheet_pushes_the_emote_higher() -> void:
 		"and higher by exactly half the extra frame — 8px for 32->48")
 
 
-## CONTROL: the conventional sheet is unchanged, which is every authored actor today.
+## CONTROL: on the conventional sheet the emote's bottom sits exactly on the head line, not inside the head.
 func test_the_conventional_sheet_is_where_it_always_was() -> void:
 	var a := _actor_at(ActorScript.FRAME_SIZE)
-	assert_almost_eq(_emote_y(a), -float(ActorScript.FRAME_SIZE) * 0.5 - 22.0, 0.01,
-		"159 of 159 overworld sheets are 32px and none of them may move")
+	var y: float = _emote_y(a)
+	assert_almost_eq(y + a._emote_label.size.y, -float(ActorScript.FRAME_SIZE) * 0.5, 0.01,
+		"a 32px sheet's emote sits with its bottom on the head line (top %.1f, height %.1f)" % [y, a._emote_label.size.y])
 
 
 ## The aside bubble reads the same frame, or it overlaps the head the emote just cleared.

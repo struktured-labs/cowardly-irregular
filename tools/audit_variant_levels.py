@@ -55,12 +55,17 @@ member's channel count is a content change, not a level fix.
     tools/audit_variant_levels.py --selftest   prove the detector still sees a planted gap
 """
 import argparse
+import hashlib
 import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
+
+from repo_scratch import run_selftest, scratch_dir
 
 MANIFEST = "data/sfx_manifest.json"
 FIXTURE = "test/fixtures/sfx_variant_levels.json"
@@ -156,7 +161,9 @@ def measure():
             ch = channels(f)
             r, div = rms(f)
             ## mono input is already its own downmix; running the filter on it is the -6.02 dB bug
-            rows[m] = {"lufs": lufs(f), "ch": ch,
+            ## the file it measured, so a test can tell a re-cut member from the one in this fixture
+            rows[m] = {"file": f, "md5": hashlib.md5(open(f, "rb").read()).hexdigest(),
+                       "lufs": lufs(f), "ch": ch,
                        "lufs_mono": lufs(f) if ch == 1 else lufs(f, downmix=True),
                        "rms": r, "ch_div": div}
         vals = [r["lufs"] for r in rows.values() if r["lufs"] is not None]
@@ -223,6 +230,9 @@ def cmd_check():
         elif l is None:
             print("family gone from the manifest but still pinned: %s" % k)
             bad += 1
+        elif {m: r.get("md5") for m, r in p["members"].items()} != {m: r.get("md5") for m, r in l["members"].items()}:
+            print("%-22s a member's file changed since it was measured — re-run --write" % k)
+            bad += 1
         elif p.get("spread") != l.get("spread"):
             print("%-22s pinned spread %s, now %s" % (k, p.get("spread"), l.get("spread")))
             bad += 1
@@ -237,7 +247,18 @@ def cmd_check():
 
 def selftest():
     """A detector that has not been watched finding a gap is not a detector."""
-    import tempfile
+    return run_selftest(_selftest)
+
+
+def _selftest():
+    d = tempfile.mkdtemp(prefix="varlvl_", dir=scratch_dir())
+    try:
+        return _selftest_in(d)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def _selftest_in(d):
     p = f = 0
 
     def chk(name, cond):
@@ -249,7 +270,6 @@ def selftest():
             f += 1
             print("  FAIL  %s" % name)
 
-    d = tempfile.mkdtemp(prefix="varlvl_")
     loud, quiet, short = (os.path.join(d, n) for n in ("loud.wav", "quiet.wav", "short.wav"))
     # 2s tones 8 dB apart, and a 0.1s blip R128 cannot measure
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=440:d=2",
