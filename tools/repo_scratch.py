@@ -10,6 +10,7 @@ writing to /tmp. Each tool's self-check runs inside it, which is what keeps the 
 """
 
 import contextlib
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -21,6 +22,16 @@ def scratch_dir() -> str:
     """The repo's tmp/, created if absent. Pass it as `dir=` to every tempfile call."""
     REPO_TMP.mkdir(exist_ok=True)
     return str(REPO_TMP)
+
+
+@contextlib.contextmanager
+def scratch_file(name: str):
+    """A path called `name` in a fresh folder under the repo's tmp/. The folder goes on exit, even on error."""
+    d = tempfile.mkdtemp(dir=scratch_dir())
+    try:
+        yield Path(d) / name
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
 
 
 @contextlib.contextmanager
@@ -45,3 +56,50 @@ def run_selftest(body) -> int:
         print("  FAIL  a scratch file was made with no dir=, so outside the self-check it lands in "
               "/tmp, not the repo's tmp/: %s" % e)
         return 1
+
+
+def _selftest() -> int:
+    """`python3 tools/repo_scratch.py --selftest`: scratch_file lands in tmp/ and leaves nothing behind."""
+    import subprocess
+    import sys
+    ok = True
+
+    def chk(name, cond):
+        nonlocal ok
+        ok &= bool(cond)
+        print(("  ok    " if cond else "  FAIL  ") + name)
+
+    with scratch_file("probe.wav") as p:
+        p.write_bytes(b"x")
+        chk("a scratch file is made under the repo's tmp/, not /tmp", REPO_TMP in p.parents)
+    chk("its folder is gone once the block ends", not p.parent.exists())
+    try:
+        with scratch_file("probe.wav") as q:
+            q.write_bytes(b"x")
+            raise RuntimeError("planted")
+    except RuntimeError:
+        pass
+    chk("its folder is gone when the block raises (a failed ffmpeg used to leave the wav)", not q.parent.exists())
+    ## A real cue generator, end to end: under the tripwire a scratch call without dir= raises here.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import gen_scene_cues
+    made, real = [], tempfile.mkdtemp
+    tempfile.mkdtemp = lambda *a, **k: made.append(real(*a, **k)) or made[-1]
+    try:
+        with scratch_file("out.ogg") as out:
+            with without_system_tmp():
+                gen_scene_cues.write("scene_tiny_crown_lands", str(out))
+            chk("gen_scene_cues renders a cue through scratch_file", out.stat().st_size > 0)
+    finally:
+        tempfile.mkdtemp = real
+    left = [d for d in made if Path(d).exists()]
+    chk("every folder the render made is gone afterwards: %s" % left, made and not left)
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(run_selftest(_selftest))
+    print("usage: python3 tools/repo_scratch.py --selftest", file=sys.stderr)
+    sys.exit(2)
