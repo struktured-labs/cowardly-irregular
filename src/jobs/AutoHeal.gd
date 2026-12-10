@@ -1413,7 +1413,7 @@ static func _unsilence_a_cleanser(party: Array, ctx: Dictionary, cured: Array) -
 			return
 
 
-## The living ailing, silenced members who could then cleanse another first, then those who could heal the hurt.
+## The living ailing: silenced members who could then cleanse another first, then those who could heal the hurt, then the doomed.
 static func _cleansers_first(party: Array) -> Array:
 	var ailing: Array = []
 	var anyone_hurt := false
@@ -1424,15 +1424,19 @@ static func _cleansers_first(party: Array) -> Array:
 			anyone_hurt = true
 	var first: Array = []
 	var healers: Array = []
+	var doomed: Array = []
 	var rest: Array = []
 	for m in ailing:
 		if m.has_status("silence") and _could_cleanse_another(m, ailing):
 			first.append(m)
 		elif m.has_status("silence") and anyone_hurt and _could_heal_another(m):
 			healers.append(m)
+		elif int(m.doom_counter) > 0:
+			## No item lifts doom, and it kills: a short-MP Esuna goes there, the bag takes the rest.
+			doomed.append(m)
 		else:
 			rest.append(m)
-	return first + healers + rest
+	return first + healers + doomed + rest
 
 
 ## Whether `m` knows a heal spell that reaches beyond themselves and holds the MP for it. Silence aside.
