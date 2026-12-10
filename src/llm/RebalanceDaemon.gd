@@ -364,12 +364,20 @@ func request_llm_proposal(proposal_idx: int, recent_events: Array = []) -> bool:
 	if kept.size() < (deltas as Array).size():
 		_log("[REBALANCE] %s dropped an encounter_rate cut: a boss wall keeps its grind" % trigger)
 	proposal["verdict"]    = str(r.get("verdict", "no_change")) if not (kept.is_empty() and not (deltas as Array).is_empty()) else "no_change"
-	proposal["confidence"] = float(r.get("confidence", 0.0))
+	proposal["confidence"] = confidence_share(r.get("confidence", 0.0))
 	proposal["deltas"]     = kept
 	proposal["reason"]     = str(r.get("reason", ""))
 	proposal["status"]     = "proposed"
 	print(outcome_line(str(trigger), str(proposal["status"]), proposal))
 	return true
+
+
+## A confidence above 1 was given out of 100 ("40" is 40%, not 4000% that clears the auto-apply bar); anything outside 0..100 is no confidence.
+static func confidence_share(said: Variant) -> float:
+	var c: float = float(said) if (said is int or said is float or (said is String and (said as String).is_valid_float())) else 0.0
+	if c > 1.0 and c <= 100.0:
+		c /= 100.0
+	return c if c >= 0.0 and c <= 1.0 else 0.0
 
 
 ## A delta naming a dial in its own case or separators ("EXP_MULTIPLIER", "gold multiplier") names that dial; anything else is left for the safelist to refuse.
