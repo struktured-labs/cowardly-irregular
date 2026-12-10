@@ -40,7 +40,7 @@ The Bard (she) is the one who listens. She narrates, scores the disaster, and re
   | Riff | Glissy |
   | Inspiring Melody | Tutti |
 
-  No ability is renamed. This is flavor and description text only.
+  No ability is renamed. This is flavor and description text only. In game (main @ 32739df15), only the first four are petitions in `data/muses.json`; Inspiring Melody does not call Tutti yet.
 - **Everyone else** runs on their own engine: the Mage on formula, the Cleric on faith, the Fighter on steel, the Rogue on shortcuts. To them a Muse is weather. To the Bard it is a relationship. The Mage insists the small thing on his shoulder is "a thermal artifact".
 - **Growth rides her per-world rename** (`data/job_world_names.json`):
 
@@ -64,17 +64,18 @@ The Bard (she) is the one who listens. She narrates, scores the disaster, and re
 ## 5. Roster (8)
 
 All drafts. Each status uses an effect that already exists in `data/abilities.json`.
+**Candidate statuses** are this doc's phase-0 brainstorm. **In game** is what `data/muses.json` applies on main @ 32739df15 (v3.33.875): one status per Muse. The music lane chose it, and only Dolce, Brava, Glissy and Basso can answer a petition today. Read `data/muses.json`, not this column, when they disagree.
 
-| Muse | Personality | Domain | Look | Instrument | Statuses | Typical beds |
-|---|---|---|---|---|---|---|
-| **Dolce** | Drowsy, hospitable, guilt-trips you into seconds | Naps & Second Helpings | Plump moon-bun in a nightcap | Celesta / music box | `sleep` (foes), `regen` | Inns, villages, mellow beds |
-| **Stacc** | Caffeinated, jumpy, finishes your sentences | Hiccups & Last-Second Dodges | Cricket-sprite, permanently mid-startle | Pizzicato strings, snare | `stun`, `fear` | Fast battles, clockwork W3 |
-| **Brava** | Pompous diva, upstages everyone | Entrances & Curtain Calls | Tiny plumed bird in a ruff | Brass fanfare | `taunt`, `attack_up` | Boss intros, victory, castles |
-| **Basso** | Grumpy, holds grudges for centuries | Rumbles & Long Grievances | Waistcoated mossy toad | Tuba / contrabassoon | `defense_down`, `speed_down` | Dungeons, drone-heavy beds |
-| **Glissy** | Prankster, cannot resist a banana peel | Wrong Notes & Slippery Things | Ribbon-eel with a monocle | Slide whistle / trombone | `blind`, `silence`, `random_debuff` | Comic battles, funk bosses, suburbs |
-| **Rubato** | Wistful, never quite ready to leave | Goodbyes & Porch Lights | Moth in a shawl | Solo piano / cello | `pacify`, `attack_down`, gentle `regen` | Dusk, credits, quiet beds |
-| **Tutti** | Peppy, bossy, "everybody now!" | Sing-alongs & Peer Pressure | Three identical choristers, one always off-model | Choir, claps, tambourine | `attack_up` (party), `charm` | Festivals, market beds, victory |
-| **Caesura** | Smug minimalist, proud of exactly four seconds | Rests & Awkward Pauses | Owl librarian, finger to lips | One triangle, struck once | `silence`, a free "pause" | Sparse beds, later worlds |
+| Muse | Personality | Domain | Look | Instrument | Candidate statuses | In game | Typical beds |
+|---|---|---|---|---|---|---|---|
+| **Dolce** | Drowsy, hospitable, guilt-trips you into seconds | Naps & Second Helpings | Plump moon-bun in a nightcap | Celesta / music box | `sleep` (foes), `regen` | `regen` (party) | Inns, villages, mellow beds |
+| **Stacc** | Caffeinated, jumpy, finishes your sentences | Hiccups & Last-Second Dodges | Cricket-sprite, permanently mid-startle | Pizzicato strings, snare | `stun`, `fear` | `speed_down` (foes) | Fast battles, clockwork W3 |
+| **Brava** | Pompous diva, upstages everyone | Entrances & Curtain Calls | Tiny plumed bird in a ruff | Brass fanfare | `taunt`, `attack_up` | `attack_up` (party) | Boss intros, victory, castles |
+| **Basso** | Grumpy, holds grudges for centuries | Rumbles & Long Grievances | Waistcoated mossy toad | Tuba / contrabassoon | `defense_down`, `speed_down` | `defense_down` (foes) | Dungeons, drone-heavy beds |
+| **Glissy** | Prankster, cannot resist a banana peel | Wrong Notes & Slippery Things | Ribbon-eel with a monocle | Slide whistle / trombone | `blind`, `silence`, `random_debuff` | `blind` (foes) | Comic battles, funk bosses, suburbs |
+| **Rubato** | Wistful, never quite ready to leave | Goodbyes & Porch Lights | Moth in a shawl | Solo piano / cello | `pacify`, `attack_down`, gentle `regen` | `heal` (party) | Dusk, credits, quiet beds |
+| **Tutti** | Peppy, bossy, "everybody now!" | Sing-alongs & Peer Pressure | Three identical choristers, one always off-model | Choir, claps, tambourine | `attack_up` (party), `charm` | `magic_up` (party) | Festivals, market beds, victory |
+| **Caesura** | Smug minimalist, proud of exactly four seconds | Rests & Awkward Pauses | Owl librarian, finger to lips | One triangle, struck once | `silence`, a free "pause" | `silence` (foes) | Sparse beds, later worlds |
 
 One cast across all worlds. Each world re-costumes them the way it renames the jobs: Brava wears a ruff in W1, sequins in W2 and brass goggles in W3.
 
