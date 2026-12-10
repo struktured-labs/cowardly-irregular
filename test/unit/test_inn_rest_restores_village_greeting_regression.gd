@@ -1,6 +1,6 @@
 extends GutTest
 
-## Harmonia's innkeeper opens with the Silver Harp greeting from inn_dialogue.json.
+## Harmonia's innkeeper opens with her authored greeting from inn_dialogue.json (read from the data, not pinned).
 ## Cancel, a paid rest, and a short purse all call _set_keeper_lines(_keeper_greeting).
 ## _setup_npcs stored the generic world register instead of the lines just given to
 ## the NPC, so the next talk was "Welcome to The Traveler's Rest!" in every village.
@@ -67,17 +67,26 @@ func _joined(lines: Array) -> String:
 	return "\n".join(parts)
 
 
+func _harmonia_greeting() -> String:
+	var data = JSON.parse_string(FileAccess.get_file_as_string("res://data/inn_dialogue.json"))
+	if not data is Dictionary:
+		return ""
+	return str(((data as Dictionary).get("villages", {}) as Dictionary).get("harmonia", {}).get("greeting", ""))
+
+
 func test_a_paid_rest_puts_the_village_greeting_back() -> void:
 	var inn: Node2D = load(INN_PATH).new()
 	add_child_autofree(inn)
 	assert_not_null(inn._keeper_npc, "the innkeeper must be in the tree before a rest can replace her lines")
+	var greeting := _harmonia_greeting()
+	assert_ne(greeting, "", "PRECONDITION: inn_dialogue.json authors a Harmonia greeting")
 	var before: String = _joined(inn._keeper_npc.dialogue_lines)
-	assert_true(before.contains("Silver Harp"),
+	assert_true(before.contains(greeting),
 		"PRECONDITION: the first talk must be the authored Harmonia greeting, got: %s" % before)
 	inn._do_rest()
 	var after: String = _joined(inn._keeper_npc.dialogue_lines)
-	assert_true(after.contains("Silver Harp"),
-		"after paying for a room the next talk must still be the Silver Harp, got: %s" % after)
+	assert_true(after.contains(greeting),
+		"after paying for a room the next talk must still be the authored greeting, got: %s" % after)
 	assert_false(after.contains("Traveler's Rest"),
 		"a rest must not swap in the generic world register, got: %s" % after)
 	await get_tree().create_timer(1.8).timeout

@@ -3,7 +3,7 @@
   "schema_version": 1,
   "villages": {
     "harmonia": {
-      "greeting": "Welcome to the Silver Harp, travelers. The hearth is lit and the beds are turned.",
+      "greeting": "Welcome to the Sleepy Slime, travelers. The hearth is lit and the beds are turned.",
       "rest_prompt": "A clean room and a warm meal — %d gold, and worth every piece.",
       "rest_confirm": "Rest easy. I'll keep the lanterns low.",
       "rest_complete": [
@@ -81,7 +81,7 @@
       "farewell": "Water's at the well. Next town's three days. Budget accordingly."
     },
     "maple_heights": {
-      "greeting": "Welcome to Maple Heights Extended Stay! Please sign in at the desk. No exceptions.",
+      "greeting": "Welcome to Mom's Guest Room! Please sign in at the desk. No exceptions.",
       "rest_prompt": "Room rate: %d gold per night. Amenities include a continental breakfast. Emphasis on continental.",
       "rest_confirm": "Quiet hours are strictly enforced from 9 PM to 6 AM. That includes sighing.",
       "rest_complete": [
@@ -94,7 +94,7 @@
       "farewell": "Please complete our exit survey. It is not optional. Have a blessed day."
     },
     "brasston": {
-      "greeting": "Welcome to the Brass Cog. Sleep is allotted in standardized increments. You've arrived at 11:47.",
+      "greeting": "Welcome to the Cog & Pillow. Sleep is allotted in standardized increments. You've arrived at 11:47.",
       "rest_prompt": "Rest cycle: 8 hours, 14 minutes. Fee: %d gold. Surcharge for irregular sleep patterns.",
       "rest_confirm": "Your bed is calibrated. The mattress has a schedule. Do not argue with it.",
       "rest_complete": [
