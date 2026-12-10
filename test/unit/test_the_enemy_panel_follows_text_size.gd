@@ -123,3 +123,23 @@ func test_the_grown_lines_wrap_inside_the_left_column() -> void:
 				var r: Rect2 = l.get_global_rect()
 				assert_true(r.position.x >= panel.position.x - 0.5 and r.end.x <= panel.end.x + 0.5, "%.2f: %s '%s' %s must sit across the panel %s" % [scale, part, l.get_parsed_text().left(20), r, panel])
 				assert_lte(float(l.get_content_width()), l.size.x + 0.5, "%.2f: %s '%s' text (%d px) must wrap inside its line (%.0f px)" % [scale, part, l.get_parsed_text().left(20), l.get_content_width(), l.size.x])
+
+
+func test_the_grown_panel_ends_above_the_turn_order_card_and_keeps_the_log() -> void:
+	for scale in _presets():
+		var boxes: Array = await _open_at(scale)
+		assert_gt(boxes.size(), 0, "FLOOR: the panel built its boxes at %.2f" % scale)
+		var bottom: float = (_scene.get_node("UI/EnemyStatusPanel") as Control).get_global_rect().end.y
+		var card_top: float = _scene.get_viewport_rect().size.y - _scene._ui_manager.ctb_rest_top()
+		assert_lt(bottom, card_top, "%.2f: five of the worst enemies end at %.0f, into the turn-order card at %.0f" % [scale, bottom, card_top])
+		assert_true((_scene.get_node("UI/BattleLogPanel") as Control).visible, "%.2f: the battle log lost its last line to the enemy list" % scale)
+
+
+func test_100_percent_keeps_the_worded_intel() -> void:
+	var boxes: Array = await _open_at(1.0)
+	var worded := 0
+	for b in boxes:
+		var t: String = (b.get_node("AP") as RichTextLabel).get_parsed_text()
+		if t.contains("Weak: ") or t.contains("Immune: ") or t.contains("Resist: "):
+			worded += 1
+	assert_gt(worded, 0, "at 100% the intel still names its elements in words")

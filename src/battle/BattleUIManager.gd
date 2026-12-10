@@ -1141,12 +1141,26 @@ func _enemy_intel_hint(enemy: Combatant) -> String:
 		return ""
 	var out: String = ""
 	if not enemy.elemental_weaknesses.is_empty():
-		out += " · [color=orange]Weak: %s[/color]" % ", ".join(_capitalized(enemy.elemental_weaknesses))
+		out += " · [color=orange]Weak%s[/color]" % _intel_elements(enemy.elemental_weaknesses)
 	if not immunities.is_empty():
-		out += " · [color=#88aaff]Immune: %s[/color]" % ", ".join(_capitalized(immunities))
+		out += " · [color=#88aaff]Immune%s[/color]" % _intel_elements(immunities)
 	if not enemy.elemental_resistances.is_empty():
-		out += " · [color=#bbbb77]Resist: %s[/color]" % ", ".join(_capitalized(enemy.elemental_resistances))
+		out += " · [color=#bbbb77]Resist%s[/color]" % _intel_elements(enemy.elemental_resistances)
 	return out
+
+
+## Above this Text Size the intel names elements by the Scan badges' symbols: worded, one worst-case box outgrows the room above the turn-order card.
+const ENEMY_INTEL_SYMBOLS_ABOVE := 1.25
+
+
+## ": Fire, Ice" as words, or " 🔥❄" as symbols once the text is large; an element with no symbol keeps its word.
+func _intel_elements(elements: Array) -> String:
+	if float(GameState.text_size_scale) <= ENEMY_INTEL_SYMBOLS_ABOVE:
+		return ": " + ", ".join(_capitalized(elements))
+	var parts: Array = []
+	for e in elements:
+		parts.append(str(BattleCommandMenu.ELEMENT_SYMBOLS.get(str(e), str(e).capitalize())))
+	return " " + "".join(parts)
 
 
 ## Union the combatant's elemental_immunities with monsters.json immunities, once each.
