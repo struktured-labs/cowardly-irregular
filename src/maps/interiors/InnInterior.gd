@@ -1248,10 +1248,17 @@ func _keeper_lines_for(origin_map_id: String, keeper: Dictionary) -> Array:
 
 
 func _innkeeper() -> Dictionary:
+	return _innkeeper_for(_origin_map_id())
+
+
+## Split from the node lookup so a village's own keeper is testable without a live GameLoop.
+func _innkeeper_for(origin_map_id: String) -> Dictionary:
 	var w: int = 1
 	if GameState and "current_world" in GameState:
 		w = clampi(int(GameState.current_world), 1, 6)
-	return INNKEEPERS.get(w, INNKEEPERS[1])
+	var keeper: Dictionary = (INNKEEPERS.get(w, INNKEEPERS[1]) as Dictionary).duplicate()
+	keeper.merge(InnDialogue.keeper_override(origin_map_id), true)
+	return keeper
 
 
 func _setup_npcs() -> void:
@@ -1265,7 +1272,7 @@ func _setup_npcs() -> void:
 	var keeper := _innkeeper()
 	# Cancel, a paid rest, and a short purse all put _keeper_greeting back, so it has to be the lines just handed to her.
 	var greeting: Array = _keeper_lines_for(_origin_map_id(), keeper)
-	_create_npc(keeper["name"], "innkeeper", Vector2(1.5, 3.5), greeting)
+	_create_npc(keeper["name"], "innkeeper", Vector2(1.5, 3.5), greeting, str(keeper.get("sprite", "")))
 	var keeper_npc: Node = null
 	for child in npcs.get_children():
 		if child.get("npc_name") == keeper["name"]:
