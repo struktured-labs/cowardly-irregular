@@ -368,6 +368,10 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 
+	## The wheel is an Up/Down step (clamped, silent at an end); the rows took clicks but ignored it.
+	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		nav = "ui_up" if event.button_index == MOUSE_BUTTON_WHEEL_UP else "ui_down"
+
 	if nav == "ui_up":
 		if selected_index > 0:
 			selected_index -= 1
