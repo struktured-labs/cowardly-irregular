@@ -31,7 +31,7 @@ func before_each() -> void:
 	tracks[BEAT] = {"bpm": 120.0, "offset_ms": 60, "beats_per_bar": 4, "downbeat_confidence": 0.1}
 	tracks[BEAT_BARS] = {"bpm": 120.0, "offset_ms": 60, "beats_per_bar": 4, "downbeat_confidence": 0.9}
 	## 120 bpm for the first second, then 60 bpm: beats at 0, 500, 1000, 2000, 3000.
-	tracks[DRIFT] = {"bpm": 90.0, "offset_ms": 0, "beats_per_bar": 4, "downbeat_confidence": 0.1, "tempo_map": [[0.0, 120.0], [1.0, 60.0]]}
+	tracks[DRIFT] = {"bpm": 120.0, "offset_ms": 0, "beats_per_bar": 4, "downbeat_confidence": 0.1, "tempo_map": [[0.0, 120.0], [1.0, 60.0]]}
 	_was_party = BattleManager.player_party
 	_was_foes = BattleManager.enemy_party
 	_was_round = BattleManager.current_round
