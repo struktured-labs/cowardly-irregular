@@ -1594,6 +1594,10 @@ static func run(party: Array) -> Dictionary:
 	for t in party:
 		if t is Combatant and t.is_alive:
 			ail_before[str(t.combatant_name)] = _item_ailments(t)
+	## Cure items first to the silenced who, speaking again, can heal or cleanse another; then everyone else.
+	for t in party:
+		if _alive(t) and t.has_status("silence") and _could_tend_another(t):
+			_use_items(party, "cure", ctx, t)
 	_use_items(party, "cure", ctx)
 	for t in party:
 		if t is Combatant and t.is_alive and ail_before.has(str(t.combatant_name)):
