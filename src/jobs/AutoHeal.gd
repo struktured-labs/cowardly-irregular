@@ -1267,10 +1267,13 @@ static func _cast_for(party: Array, kind: String, target: Combatant) -> Dictiona
 			for t in party:
 				if _alive(t) and not FieldCast._ailments(t).is_empty():
 					ailing.append(t)
+		## The fallen keep their ailments: the one being raised may need the Esuna next.
+		var raised_ails: bool = kind == "revive" and not FieldCast._ailments(target).is_empty()
 		var spare_c: Array = []
 		var spare_p: Array = []
 		for i in range(picks.size()):
-			if not _could_heal_another(picks[i]["caster"]) and not _could_cleanse_another(picks[i]["caster"], ailing):
+			var m: Combatant = picks[i]["caster"]
+			if not _could_heal_another(m) and not _could_cleanse_another(m, ailing) and not (raised_ails and _knows_cleanse_for_others(m)):
 				spare_c.append(cands[i])
 				spare_p.append(picks[i])
 		if not spare_p.is_empty():
@@ -1437,6 +1440,17 @@ static func _could_heal_another(m: Combatant) -> bool:
 	for id in m.get_known_abilities():
 		var ability: Dictionary = JobSystem.get_ability(str(id))
 		if ability.is_empty() or FieldCast.kind(ability) != "heal" or FieldCast.target_mode(ability) == "self":
+			continue
+		if int(JobSystem.get_ability_mp_cost(m, str(id))) <= int(m.current_mp):
+			return true
+	return false
+
+
+## Whether `m` knows a cleanse spell that reaches beyond themselves and holds the MP for it. Silence aside.
+static func _knows_cleanse_for_others(m: Combatant) -> bool:
+	for id in m.get_known_abilities():
+		var ability: Dictionary = JobSystem.get_ability(str(id))
+		if ability.is_empty() or FieldCast.kind(ability) != "cleanse" or FieldCast.target_mode(ability) == "self":
 			continue
 		if int(JobSystem.get_ability_mp_cost(m, str(id))) <= int(m.current_mp):
 			return true
