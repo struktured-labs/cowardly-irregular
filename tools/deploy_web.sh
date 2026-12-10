@@ -98,7 +98,8 @@ PCK_CACHE_LINE=167772160
 # allows): music is split into index.music.N.pck so the 200 MB cap is per file and the ZIP can
 # use the 500 MB total; the default is the 96k desktop masters (copied, not re-encoded). Desktop
 # is untouched. 24k @ 22050 remains the last rung of the ladder if a future library overflows.
-WEB_AUDIO_KBPS="${WEB_AUDIO_KBPS:-96}"
+# 2026-12-06 (cowir-main, Tesla tab crash): back to 24 — every web pck is preloaded into tab memory, and 96k (+182 MB) killed New Game under a ~1.75 GB cap.
+WEB_AUDIO_KBPS="${WEB_AUDIO_KBPS:-24}"
 # The web-only VOICE tier (tools/make_web_voice.sh): party voice lines re-encoded for the web pck.
 # 0 = OFF — voice ships at master quality. The encoding is @cowir-sfx's call;
 # it is set HERE and nowhere else. Measured on 211 clips: 24000 Hz at 32 or 40 kbps decode clean;
