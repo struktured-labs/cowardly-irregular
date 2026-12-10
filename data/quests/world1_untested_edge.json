@@ -5,7 +5,7 @@
   "prereq_flag": "cutscene_flag_rat_king_defeated",
   "giver": {
     "npc_id": "bram_smith",
-    "display_name": "Bram",
+    "display_name": "Bram Smith",
     "location": {
       "map_id": "harmonia_village",
       "near": "weapon_shop"

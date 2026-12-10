@@ -4,7 +4,7 @@
   "world": 4,
   "giver": {
     "npc_id": "union_rep_w4",
-    "display_name": "The Union Rep",
+    "display_name": "Union Rep Voss",
     "location": {"map_id": "rivet_row_village", "near": "union_office"},
     "spawn_flag": ""
   },

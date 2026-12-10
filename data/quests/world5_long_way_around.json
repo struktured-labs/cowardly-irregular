@@ -103,7 +103,7 @@
     },
     {
       "step": 3,
-      "description": "Deliver the blueprint to the firewall attendant.",
+      "description": "Deliver the blueprint to FIREWALL-ALPHA.",
       "type": "talk",
       "target_npc": "firewall_attendant_w5",
       "required_flag": "quest_world5_long_way_around_decrypted",

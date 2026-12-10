@@ -4,7 +4,7 @@
   "world": 2,
   "giver": {
     "npc_id": "surplus_teen_w2",
-    "display_name": "Medieval Surplus Teenager",
+    "display_name": "Surplus Teen",
     "location": {
       "map_id": "maple_heights_strip_mall",
       "near": "medieval_surplus_counter"
@@ -84,7 +84,7 @@
   "objectives": [
     {
       "step": 1,
-      "description": "Take the teenager's documentation job.",
+      "description": "Take the Surplus Teen's documentation job.",
       "type": "talk",
       "target_npc": "surplus_teen_w2",
       "flag_on_complete": "quest_world2_configuration_pending_accepted"
@@ -106,7 +106,7 @@
     },
     {
       "step": 4,
-      "description": "Bring everything back for the teenager's model.",
+      "description": "Bring everything back for the Surplus Teen's model.",
       "type": "talk",
       "target_npc": "surplus_teen_w2",
       "required_flag": "quest_world2_configuration_pending_maps_obtained"

@@ -132,7 +132,7 @@ func _serve() -> void:
 				SoundManager.play_pickup("item_obtain")
 			_toast("The receptionist waves the Cleric through. Nobody questions this. The assumption has never been challenged.")
 		else:
-			_toast("'Credentials?' You have none. The mail carrier might owe a favor. Or bring a healthcare professional.")
+			_toast("'Credentials?' You have none. Reg, the mail carrier, might owe a favor. Or bring a healthcare professional.")
 		return
 
 	# 4. The form itself (fine_print step 3, credential in hand).

@@ -10,25 +10,25 @@
 
     {"type": "dialogue", "lines": [
       {
-        "speaker": "Firewall Attendant",
+        "speaker": "FIREWALL-ALPHA",
         "text": "You're looking for the core. Everyone who gets this far is looking for the core.",
         "theme": "system",
         "portrait": "system"
       },
       {
-        "speaker": "Firewall Attendant",
+        "speaker": "FIREWALL-ALPHA",
         "text": "Navigate deeper into the network. Past the processing nodes. Past the encounter engine. Past everything that was designed to keep you out.",
         "theme": "system",
         "portrait": "system"
       },
       {
-        "speaker": "Firewall Attendant",
+        "speaker": "FIREWALL-ALPHA",
         "text": "At the end of it all, there's a desk. Just a desk. That's where the one who built everything works.",
         "theme": "system",
         "portrait": "system"
       },
       {
-        "speaker": "Firewall Attendant",
+        "speaker": "FIREWALL-ALPHA",
         "text": "Fair warning — the Masterites here don't just fight. They measure. The Arbiter benchmarks you. The Tempo lives in the gaps between clock cycles. The Curator tries to delete your memories.",
         "theme": "system",
         "portrait": "system"
