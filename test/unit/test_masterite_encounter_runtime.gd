@@ -495,6 +495,8 @@ func test_encounter_prereq_opens_with_its_quest_prereq() -> void:
 		if epre == "":
 			continue
 		gated += 1
+		if epre == str(s["required_flag"]):
+			continue  # the encounter opens on the very flag that opens its kill step, so neither can wait on the other
 		var qpre := _quest_prereq(s["quest"])
 		assert_ne(qpre, "",
 			"%s gates its %s encounter on '%s' but the quest itself has no prereq — it is acceptable while the encounter is invisible" % [s["quest"], arch, epre])

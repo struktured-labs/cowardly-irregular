@@ -221,6 +221,7 @@ func setup(game_party: Array) -> void:
 		_menu_options.insert(1, {"id": "companion_ask", "label": CompanionData.ask_label(), "enabled": true})
 	# struktured 2026-08-22: always visible. Whether it should be player-facing is DEFERRED.
 	_menu_options.append({"id": "teleport", "label": "Teleport", "enabled": true})
+	_refresh_auto_heal_row()
 	# Force full rebuild with new party data
 	_ui_built = false
 	call_deferred("_build_ui")
@@ -328,7 +329,7 @@ func _collect_label_rects(node: Node, out: Array) -> void:
 	for child in node.get_children():
 		if child == _companion_popup or _menu_labels.has(child) or _party_panels.has(child):
 			continue
-		if child is Label and (child as Label).visible:
+		if child is Label and (child as Label).is_visible_in_tree():
 			var label := child as Label
 			var size_now: Vector2 = label.size.max(label.get_minimum_size())
 			out.append(Rect2(label.global_position, size_now))
@@ -591,6 +592,7 @@ func _create_character_card(member: Combatant, index: int, card_h: float = -1.0)
 	ailment_label.name = "AilmentLabel"
 	ailment_label.text = StatusNames.list_line(member.status_effects)
 	ailment_label.visible = ailment_label.text != ""
+
 	var ailment_y: float = hp_y + 3.0 * _card_row_step()
 	var ailment_x: float = 58.0
 	var ailment_w: float = 180.0 * k
@@ -1254,6 +1256,7 @@ func _update_party_stats() -> void:
 		if ailment_label:
 			ailment_label.text = StatusNames.list_line(member.status_effects)
 			ailment_label.visible = ailment_label.text != ""
+	_refresh_auto_heal_row()
 
 
 ## The card is rebuilt only when the menu opens. A job change closes back onto that card, so the face has to follow the job the label already reads.
@@ -1445,7 +1448,9 @@ func _input(event: InputEvent) -> void:
 	# Confirm
 	elif event.is_action_pressed("ui_accept") and not event.is_echo():
 		var option = _menu_options[selected_index]
-		if option["enabled"]:
+		if str(option.get("id", "")) == "auto_heal":
+			_handle_menu_action("auto_heal")
+		elif option["enabled"]:
 			_handle_menu_action(option["id"])
 			SoundManager.play_ui("menu_select")
 		else:
@@ -1539,10 +1544,30 @@ func _handle_menu_action(action_id: String) -> void:
 
 ## #525: cast the plan, refresh the cards in place, and write the result into the menu's info block
 ## (struktured 2026-12-05: no toast over the rows). The menu stays open.
+## Grey the Auto-Heal row when it cannot help (already topped off, or no payable spell and no eligible item).
+## Called when the menu opens and whenever party HP/MP/inventory is refreshed in place.
+func _refresh_auto_heal_row() -> void:
+	var usable: bool = AutoHeal.can_act(party)
+	for i in range(_menu_options.size()):
+		if str(_menu_options[i].get("id", "")) != "auto_heal":
+			continue
+		_menu_options[i]["enabled"] = usable
+		if i < _menu_labels.size() and is_instance_valid(_menu_labels[i]):
+			var item: Control = _menu_labels[i]
+			var label := item.get_node_or_null("Label") as Label
+			var cursor := item.get_node_or_null("Cursor") as Label
+			var color: Color = TEXT_COLOR if usable else DISABLED_COLOR
+			if label:
+				label.add_theme_color_override("font_color", color)
+			if cursor:
+				cursor.add_theme_color_override("font_color", Color.YELLOW if usable else DISABLED_COLOR)
+		break
+
+
 func _auto_heal() -> void:
 	var r: Dictionary = AutoHeal.run(party)
 	var ok: bool = bool(r.get("ok", false))
-	SoundManager.play_ui("heal" if ok else "menu_error")
+	AutoHeal.play_feedback(r)
 	show_readout(r.get("lines", [str(r.get("text", ""))]), ok)
 	_update_party_stats()
 
@@ -1990,7 +2015,9 @@ func _on_menu_click(index: int) -> void:
 	selected_index = index
 	_update_selection()
 	var option = _menu_options[selected_index]
-	if option["enabled"]:
+	if str(option.get("id", "")) == "auto_heal":
+		_handle_menu_action("auto_heal")
+	elif option["enabled"]:
 		_handle_menu_action(option["id"])
 		SoundManager.play_ui("menu_select")
 	else:

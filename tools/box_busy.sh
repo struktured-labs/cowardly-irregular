@@ -114,6 +114,7 @@ argv_is_player() {  # <cmdline file> <cwd of that process>
   case "${a[2]}" in /*) d="${a[2]}" ;; "") return 1 ;; *) d="$2/${a[2]}" ;; esac
   [ -d "$d" ] || return 1
   d="$(realpath "$d")"
+  [ "$d" = "$(realpath -m "$FOLD_TREE")" ] && return 0  # his `godot --path .` from the fold tree's root (12-05: read as "fold-tree godot" for hours); no lane works here
   case "$d/" in "$(realpath -m "$FOLD_TREE")"/tmp/preview*/*) return 0 ;; esac
   return 1
 }
@@ -195,15 +196,15 @@ busy_reason() {
   return 1
 }
 
-others() {  # other lanes' engines: reported, not judged
-  local n=0 p c
+others() {  # other lanes' engines: reported, not judged. With --who, one "pid N in <cwd>, up <elapsed>" per engine instead of the count
+  local n=0 p c who=""
   for p in /proc/[0-9]*; do
     [ "$(readlink "$p/exe" 2>/dev/null)" = "$ENGINE_EXE" ] || continue
     c="$(readlink "$p/cwd" 2>/dev/null)"; case "$c" in "$FOLD_TREE"|"$FOLD_TREE"/*) continue ;; esac
     in_preview_tree "$c" && is_player "${p#/proc/}" && continue  # his game in a preview tree is not a lane's engine
-    n=$((n+1))
+    n=$((n+1)); who="${who}${who:+; }pid ${p#/proc/} in ${c:-?}, up $(ps -o etime= -p "${p#/proc/}" 2>/dev/null | tr -d ' ')"
   done
-  echo "$n"
+  if [ "${1:-}" = --who ]; then echo "$who"; else echo "$n"; fi
 }
 
 if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is never trusted unseen
@@ -326,6 +327,7 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   "$STANDIN" 25 & SLEEPER=$!
   sleep 1
   out="$(BOX_BUSY_ENGINE="$STANDIN" DEPLOY_DIR="$T/d" BOX_MARKER="$T/m" FOLD_TREE="$T/none" "$0" --others)"; e=$?
+  case "$out" in *"pid $SLEEPER in "*) ;; *) echo "FAIL: --others did not name the stand-in engine (pid $SLEEPER): $out"; fails=1 ;; esac
   case "$out" in "other lanes' engines up: "*) [ "$e" = 0 ] || { echo "FAIL: --others printed a count but exited $e"; fails=1; } ;;
                  *) echo "FAIL: --others did not see a running stand-in engine (ec=$e): $out"; fails=1 ;; esac
   kill "$SLEEPER" 2>/dev/null; wait "$SLEEPER" 2>/dev/null
@@ -386,7 +388,14 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   _pl preview_sub     yes "$G" --path "$TA/fold/tmp/preview760/sub"
   _pl preview_rel     yes "$G" --path rel
   _pl lane_tree       no  "$G" --path "$TA/lanes/cowir-sprites"
-  _pl fold_root       no  "$G" --path "$TA/fold"
+  _pl fold_root       yes "$G" --path "$TA/fold"
+  mkdir -p "$TA/pv/foldcwd"; ln -sfn "$TA/fold" "$TA/pv/foldcwd/f"
+  _pl_cwd() { local label="$1" want="$2" cwd="$3" f got; shift 3; f="$(_argv "$label" "$@")"
+    if FOLD_TREE="$TA/fold" argv_is_player "$f" "$cwd"; then got=yes; else got=no; fi
+    [ "$got" = "$want" ] || { echo "FAIL arm15 $label: player=$got, want $want (cwd $cwd, argv: $*)"; fails=1; }; }
+  _pl_cwd fold_root_dot   yes "$TA/fold" "$G" --path .
+  _pl_cwd fold_sub_dot    no  "$TA/fold/tmp/notpreview" "$G" --path .
+  _pl_cwd fold_root_flags no  "$TA/fold" "$G" --path . --headless
   _pl fold_tmp_other  no  "$G" --path "$TA/fold/tmp/notpreview"
   _pl preview_symlink_to_lane no "$G" --path "$TA/fold/tmp/preview999"
   _pl preview_missing no  "$G" --path "$TA/fold/tmp/preview404"
@@ -488,7 +497,7 @@ case "${1:-}" in
   ## had already learned to tell a player from a gate. Two scans, one fact, and only one was fixed.
   --is-player) [ -n "${2:-}" ] && is_player "$2" && exit 0; exit 1 ;;
   --owner) [ -n "${2:-}" ] && owner_of "$2"; exit 0 ;;
-  --others) n="$(others)"; [ "${n:-0}" -gt 0 ] && { echo "other lanes' engines up: $n"; exit 0; }; exit 1 ;;
+  --others) n="$(others)"; [ "${n:-0}" -gt 0 ] && { echo "other lanes' engines up: $n ($(others --who))"; exit 0; }; exit 1 ;;
   --marker) printf '%s\n' "$BOX_MARKER"; exit 0 ;;
   --slot-marker) printf '%s\n' "$BOX_SLOT_MARKER"; exit 0 ;;
   --roots) n=0; for r in $(deploy_roots); do [ -d "$r" ] && { echo "$r"; n=$((n+1)); }; done

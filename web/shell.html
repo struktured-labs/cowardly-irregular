@@ -220,7 +220,45 @@ $GODOT_HEAD_INCLUDE
 		<script>
 const GODOT_CONFIG = $GODOT_CONFIG;
 const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+// Extra packs (music) split out of index.pck so each extracted file stays under
+// itch.io's 200 MB cap while the ZIP can use the 500 MB total
+// (https://itch.io/docs/creators/html5). make_web_stage.sh rewrites this array
+// and adds the sizes to GODOT_CONFIG.fileSizes after the split.
+const GODOT_EXTRA_PACKS = [];
+// #578 (Option B, struktured 2026-12-08): on a Tesla or a device reporting <= 4 GB the
+// service worker must not hold the big files -- serving ~300 MB out of Cache Storage is
+// what killed the first reload on a 2 GB tab. The page decides and tells the worker
+// through its script URL; pck_split_web_music.py teaches the worker to read it.
+function cowirLowMemoryDevice() {
+	const ua = navigator.userAgent || '';
+	if (/\bTesla\//i.test(ua)) {
+		return true;
+	}
+	const dm = navigator.deviceMemory;
+	return typeof dm === 'number' && dm <= 4;
+}
+if (GODOT_CONFIG.serviceWorker && cowirLowMemoryDevice()) {
+	GODOT_CONFIG.serviceWorker += (GODOT_CONFIG.serviceWorker.indexOf('?') < 0 ? '?' : '&') + 'lowmem=1';
+}
 const engine = new Engine(GODOT_CONFIG);
+// #578: free the packs' Emscripten-FS copies on the way out. Chromium can keep a
+// reloaded page's old heap alive for a while, and on a 2 GB tab (Tesla) the old
+// ~265 MB of packs plus the new ones is what killed the third New Game.
+// pck_split_web_music.py adds Module.releasePacks to index.js; absent, this is a no-op.
+window.addEventListener('pagehide', function () {
+	try {
+		const rt = engine.rtenv;
+		if (!rt || typeof rt.releasePacks !== 'function') {
+			return;
+		}
+		const main = GODOT_CONFIG.mainPack || (GODOT_CONFIG.executable + '.pck');
+		const names = [main].concat(GODOT_EXTRA_PACKS);
+		const freed = rt.releasePacks(names.concat(names.map(function (n) { return '/' + n; })));
+		console.log('[shell] released ' + freed + ' B of packs on pagehide');
+	} catch (err) {
+		// Leaving the page must never throw.
+	}
+});
 
 (function () {
 	const statusOverlay = document.getElementById('status');
@@ -553,18 +591,32 @@ const engine = new Engine(GODOT_CONFIG);
 			}).catch(function () {});
 		}
 		// <<< update-notice <<<
-		engine.startGame({
-			'onProgress': function (current, total) {
-				const known = total > 0 ? total : declaredTotal;
-				if (known > 0 && current >= known) {
-					markStarting();
-					return;
+		const onProgress = function (current, total) {
+			const known = total > 0 ? total : declaredTotal;
+			if (known > 0 && current >= known) {
+				markStarting();
+				return;
+			}
+			if (!sawCompletion) {
+				showDownloadProgress(current, total);
+			}
+		};
+		// startGame only preloads index.pck. Extra music packs must be in the
+		// Emscripten FS before callMain, or load_resource_pack cannot see them.
+		const startPromise = (GODOT_EXTRA_PACKS.length === 0)
+			? engine.startGame({ 'onProgress': onProgress })
+			: (function () {
+				const exe = GODOT_CONFIG.executable;
+				const pack = GODOT_CONFIG.mainPack || (exe + '.pck');
+				engine.config.update({ 'onProgress': onProgress });
+				engine.config.args = ['--main-pack', pack].concat(engine.config.args);
+				const jobs = [engine.init(exe), engine.preloadFile(pack, pack)];
+				for (let i = 0; i < GODOT_EXTRA_PACKS.length; i++) {
+					jobs.push(engine.preloadFile(GODOT_EXTRA_PACKS[i], GODOT_EXTRA_PACKS[i]));
 				}
-				if (!sawCompletion) {
-					showDownloadProgress(current, total);
-				}
-			},
-		}).then(async () => {
+				return Promise.all(jobs).then(function () { return engine.start(); });
+			})();
+		startPromise.then(async () => {
 			setStatusMode('hidden');
 			// Never let the update check take the game down with it.
 			try {

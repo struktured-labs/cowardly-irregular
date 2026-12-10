@@ -62,3 +62,24 @@ func test_the_sprite_matches_the_height_the_framing_tests_assume() -> void:
 	assert_eq(s.CASTLE_SCALE, 1.0, "1 art px = 1 world px, like the village facades")
 	var view_w: float = 1280.0 / 2.0
 	assert_true(tex.get_width() <= view_w, "the whole castle must fit the pan's view width")
+
+
+func test_the_treeline_art_loads_and_says_stand_in() -> void:
+	var s: GDScript = load(CASTLE_VISTA)
+	var e: Dictionary = s.vista_art_entry(s.TREE_ART_KEY)
+	assert_false(e.is_empty(), "manifest vista_art.%s must exist" % s.TREE_ART_KEY)
+	assert_true(str(e.get("source", "")).begins_with("STAND-IN, NOT ARTIST"),
+		"the treeline is a stand-in, not the artist's; its provenance must say so up front")
+	var paths: Variant = e.get("paths", [])
+	assert_true(paths is Array and (paths as Array).size() >= 2,
+		"the treeline needs more than one tree so the row does not comb")
+	for path in paths:
+		assert_true(ResourceLoader.exists(str(path)), "treeline art must be on disk: %s" % path)
+		var tex: Texture2D = load(str(path))
+		assert_not_null(tex, "treeline texture must load: %s" % path)
+		assert_true(tex.get_height() <= 48, "a distant tree should stay inside the old triangle band: %s is %d px tall" % [path, tex.get_height()])
+		assert_true(tex.get_width() <= 28, "a distant tree should stay skinny enough to tile: %s is %d px wide" % [path, tex.get_width()])
+	var v = _vista()
+	assert_true(v.has_drawn_treeline(), "the live village must draw the treeline sprites, not the triangle fallback")
+	assert_eq(v.tree_art_count(), (paths as Array).size(), "every listed tree must load")
+	assert_eq(s.TREE_SPACING, 16.0, "sprite trees are wider than the old triangles; they need tighter spacing")

@@ -186,3 +186,23 @@ func test_nothing_is_drawn_outside_the_panel() -> void:
 		for l in _labels(s, []):
 			assert_true(box.grow(0.5).encloses(_rect(l)),
 				"at %sx '%s' %s is drawn outside the %s panel" % [scale, _short(l), str(_rect(l)), str(box)])
+
+
+
+## A long session fell to one column and its rows shrank to 9 px, half the authored row, at 1.0x and 2.0x; measured as drawn, since the face snaps.
+func test_no_text_size_draws_a_stats_row_below_the_authored_size() -> void:
+	var judged := 0
+	for scale in SettingsMenuScript.TEXT_SIZE_PRESETS:
+		if float(scale) < 1.0:
+			continue
+		var s: Node = await _screen(float(scale))
+		for l in _labels(s, []):
+			if str(l.text) != "Battles Won":
+				continue
+			var f: Font = l.get_theme_font("font")
+			assert_eq(f, UiFont.display(), "at %sx the row draws in a face the Summary does not measure its columns with" % scale)
+			var drawn: float = f.get_string_size("Battles Won", HORIZONTAL_ALIGNMENT_LEFT, -1, int(l.get_theme_font_size("font_size"))).x
+			var authored: float = f.get_string_size("Battles Won", HORIZONTAL_ALIGNMENT_LEFT, -1, SummaryScript.ROW_FONT_SIZE).x
+			judged += 1
+			assert_gte(drawn, authored, "at %sx 'Battles Won' is drawn %.0f px wide, below the %.0f px of the authored row" % [scale, drawn, authored])
+	assert_eq(judged, 4, "FLOOR: 'Battles Won' judged at each preset from 1.0x up")

@@ -394,6 +394,7 @@ func _place_masterite_tempo() -> void:
 	tempo.display_name = "Tempo of the Hunt"
 	tempo.cutscene_id = "world1_tempo_encounter"
 	tempo.quest_flag = "quest_w1_eldertree_rangers_house_searched"
+	tempo.prereq_flag = "quest_w1_eldertree_rangers_house_searched"  # #406: a new game's first walk north met an L9 boss with no escape
 	tempo.position = Vector2(14 * TILE_SIZE,14 * TILE_SIZE)
 	npcs.add_child(tempo)
 

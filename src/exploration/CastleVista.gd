@@ -15,6 +15,8 @@ const SPAN_X := 1500.0
 const SKY_HEIGHT := 440.0
 const SKY_BANDS := 44
 ## The drawn castle's foot sits just above the horizon so the treeline (drawn after it) hides the hard bottom edge.
+## The treeline is a row of drawn evergreens (manifest vista_art.castle_harmonia_trees, STAND-IN T1 from
+## tools/gen_castle_treeline.py). The original solid-triangle row survives as _draw_treeline_triangles().
 const CASTLE_BASE := -6.0
 ## Drawn castle: 1 art px = 1 world px (the village facades' density), so scale stays 1 and pixels stay square.
 const CASTLE_SCALE := 1.0
@@ -23,11 +25,12 @@ const CASTLE_HEIGHT := 200.0
 const VISTA_ART_KEY := "castle_harmonia"
 ## Tried in order when VISTA_ART_KEY's art is missing, before the pre-rework rect castle.
 const VISTA_ART_FALLBACKS := ["castle_harmonia_hand"]
+const TREE_ART_KEY := "castle_harmonia_trees"
 const MANIFEST := "res://data/sprite_manifest.json"
 ## Night: the stone drops into the sky's blue and only the windows (drawn on top) stay warm.
 const CASTLE_NIGHT_TINT := Color(0.30, 0.32, 0.52)
 const RIDGE_HEIGHT := 58.0
-const TREE_SPACING := 26.0
+const TREE_SPACING := 16.0
 const HAZE := 0.22
 
 const SKY_TOP_DAY := Color(0.36, 0.58, 0.85)
@@ -38,6 +41,8 @@ const RIDGE_DAY := Color(0.57, 0.66, 0.73)
 const RIDGE_NIGHT := Color(0.11, 0.13, 0.25)
 const TREE_DAY := Color(0.15, 0.30, 0.19)
 const TREE_NIGHT := Color(0.04, 0.08, 0.11)
+## Multiply tint for the drawn treeline at night (triangles still use TREE_NIGHT as a fill).
+const TREE_NIGHT_TINT := Color(0.24, 0.32, 0.46)
 
 const STONE := Color(0.52, 0.54, 0.66)
 const STONE_DARK := Color(0.42, 0.44, 0.56)
@@ -51,6 +56,7 @@ var _poll: float = 0.0
 var _castle_tex: Texture2D = null
 var _windows_tex: Texture2D = null
 var _art_key: String = ""
+var _tree_texs: Array[Texture2D] = []
 
 
 func _ready() -> void:
@@ -60,8 +66,10 @@ func _ready() -> void:
 		if use_vista_art(str(key)):
 			if key != VISTA_ART_KEY:
 				push_warning("[VISTA] castle art '%s' missing; drawing fallback '%s'" % [VISTA_ART_KEY, key])
+			_load_tree_art()
 			return
 	push_warning("[VISTA] no castle art loaded; drawing the pre-rework rect castle")
+	_load_tree_art()
 
 
 ## Point the vista at one manifest vista_art entry; false (and nothing changed) when its art isn't on disk.
@@ -82,6 +90,31 @@ func use_vista_art(key: String) -> bool:
 
 func art_key() -> String:
 	return _art_key
+
+
+func has_drawn_treeline() -> bool:
+	return not _tree_texs.is_empty()
+
+
+func tree_art_count() -> int:
+	return _tree_texs.size()
+
+
+func _load_tree_art() -> void:
+	_tree_texs.clear()
+	var entry: Dictionary = vista_art_entry(TREE_ART_KEY)
+	var paths: Variant = entry.get("paths", [])
+	if paths is Array:
+		for p in paths:
+			var path := str(p)
+			if path == "" or not ResourceLoader.exists(path):
+				continue
+			var tex := load(path) as Texture2D
+			if tex != null:
+				_tree_texs.append(tex)
+	if _tree_texs.is_empty():
+		push_warning("[VISTA] no treeline art loaded; drawing the pre-rework triangles")
+	queue_redraw()
 
 
 ## manifest vista_art: key -> its entry (path, windows, tier, source).
@@ -151,16 +184,43 @@ func _draw_ridge() -> void:
 
 
 func _draw_treeline() -> void:
+	if _tree_texs.is_empty():
+		_draw_treeline_triangles()
+		return
+	var tint: Color = TREE_NIGHT_TINT if _night else Color.WHITE
+	var half: float = SPAN_X * 0.5
+	var x: float = -half
+	var n: int = _tree_texs.size()
+	while x <= half:
+		# Irregular index + flip so a 5-tree set doesn't repeat as a comb.
+		var slot: int = int(floor((x + half) / TREE_SPACING))
+		var tex: Texture2D = _tree_texs[posmod(slot * 3 + int(slot / 5.0), n)]
+		var flip: bool = posmod(slot, 2) == 1
+		var tw: float = float(tex.get_width())
+		var th: float = float(tex.get_height())
+		# Integer origin, feet just below the horizon, same as the old triangles.
+		var origin := Vector2(floorf(x - tw * 0.5), 2.0 - th)
+		if flip:
+			draw_texture_rect(tex, Rect2(origin.x + tw, origin.y, -tw, th), false, tint)
+		else:
+			draw_texture(tex, origin, tint)
+		x += TREE_SPACING
+
+
+## The original solid-triangle treeline (kept only as the missing-art fallback).
+func _draw_treeline_triangles() -> void:
 	var tree: Color = TREE_NIGHT if _night else TREE_DAY
 	var half: float = SPAN_X * 0.5
 	var x: float = -half
+	# Original 26 px spacing — the triangles are narrower than the sprite trees.
+	var spacing := 26.0
 	while x <= half:
 		# Two incommensurate frequencies so the ridge doesn't read as a comb.
 		var h: float = 20.0 + 14.0 * abs(sin(x * 0.037)) + 6.0 * sin(x * 0.0091)
 		var w: float = 9.0 + 4.0 * abs(cos(x * 0.023))
 		draw_colored_polygon(PackedVector2Array([
 			Vector2(x - w, 2), Vector2(x + w, 2), Vector2(x, -h)]), tree)
-		x += TREE_SPACING
+		x += spacing
 
 
 func _draw_castle() -> void:

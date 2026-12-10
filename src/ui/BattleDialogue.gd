@@ -531,8 +531,13 @@ func _show_current_line() -> void:
 	_line_voice_end_ms = Time.get_ticks_msec() + int(_line_voice_sec * 1000.0) if _line_voice_sec > 0.0 else 0
 
 	# Set portrait - the face cutscenes give this character first, then party custom portraits
-	var portrait_type = entry.get("portrait", "narrator")
+	var portrait_type = CutsceneDialogue.resolve_portrait_type(str(entry.get("speaker", "")), str(entry.get("portrait", "")), str(entry.get("theme", "narrator")))
+	if portrait_type == "":
+		portrait_type = "narrator"
+	portrait_type = face_key(portrait_type)
 	var art: Texture2D = _boss_art_for(str(entry.get("boss_art", ""))) if entry.has("boss_art") else _art_for(str(entry.get("art", "")))
+	if art == null:
+		art = _art_for(portrait_type)
 	var custom_portrait = null if art else _get_party_member_portrait(portrait_type)
 	if custom_portrait:
 		# Remove the default portrait_image and add custom portrait widget
@@ -740,6 +745,14 @@ func _lead_member() -> Combatant:
 		if m.combatant_name == lead_name:
 			return m
 	return alive[0]
+
+
+## The face to load for a portrait key: an authored mood suffix ("_angry") names a tint, not a face, as in cutscenes.
+static func face_key(portrait_type: String) -> String:
+	for expr in CutsceneDialogue.EXPRESSION_TINTS.keys():
+		if portrait_type.ends_with("_" + str(expr)):
+			return portrait_type.substr(0, portrait_type.length() - str(expr).length() - 1)
+	return portrait_type
 
 
 func _art_for(job_id: String) -> Texture2D:

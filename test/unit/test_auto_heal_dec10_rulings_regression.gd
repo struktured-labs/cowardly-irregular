@@ -150,3 +150,13 @@ func test_raise_goes_before_heal() -> void:
 	assert_false(mage.is_alive, "PRECONDITION: the Mage is down")
 	var r := _run([fighter, mage, cleric])
 	assert_true(mage.is_alive, "the Raise went first: " + str(r.get("text", "")))
+
+
+## The field row and H ask can_act first: a dry Cleric with Pray can still help, so the row stays live.
+func test_can_act_counts_a_free_pray() -> void:
+	assert_true(AutoHeal.can_act(_dry_cleric(true)), "Pray refills the Cleric, so Auto-Heal can act")
+
+
+## Control: without Pray the same dry Cleric cannot act.
+func test_can_act_without_pray_is_false() -> void:
+	assert_false(AutoHeal.can_act(_dry_cleric(false)), "no MP, no free refill, no items: nothing can act")

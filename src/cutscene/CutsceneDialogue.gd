@@ -1127,7 +1127,8 @@ func _show_current_line() -> void:
 	_speaker_label.text = speaker_label(str(entry.get("speaker", "")))
 
 	# Set portrait (supports expression suffix: "fighter_angry", "cleric_sad")
-	var portrait_raw = entry.get("portrait", theme_name)
+	# Snary's speaker tag wins over an authored "goblin" portrait key.
+	var portrait_raw = resolve_portrait_type(str(entry.get("speaker", "")), str(entry.get("portrait", "")), str(theme_name))
 	var portrait_type = portrait_raw
 	var expression = ""
 	# Parse expression suffix
@@ -1513,6 +1514,11 @@ const PORTRAIT_SPRITES = {
 	# Story-tier figures — major recurring speakers with >30 dialogue lines each. Root path per Masterite convention (PR #154). Interim: fall through to mysterious procedural via named-principal prefix arm.
 	"calibrant": "res://assets/sprites/portraits/calibrant.png",
 	"the_calibrant": "res://assets/sprites/portraits/calibrant.png",  # the monster id her boss intro asks by: one character, one face
+	# Companion. His authored join/chat lines used portrait "goblin" (the regular
+	# monster face). Every speaker alias points at the #505 dragon-goblin bust.
+	"prince_snary": CompanionData.PORTRAIT,
+	"snary": CompanionData.PORTRAIT,
+	"cinderhorn": CompanionData.PORTRAIT,
 	"orrery": "res://assets/sprites/portraits/orrery.png",
 	"mordaine": "res://assets/sprites/portraits/npcs/chancellor_mordaine.png",  # was the Batch-A knight placeholder; her real face lived under the chancellor_ key only
 	# Named W1 principals (currently appear in cutscenes) — cowir-sprites Batch B target.
@@ -1638,6 +1644,32 @@ const PORTRAIT_PROCEDURAL_FALLBACK := {
 
 ## Cache loaded portrait textures to avoid repeated disk reads
 var _portrait_cache: Dictionary = {}
+
+
+## True when this speaker is Prince Snary, including retired working names.
+static func is_snary_speaker(speaker: String) -> bool:
+	var k := speaker.strip_edges().to_lower().replace(" ", "_")
+	return (
+		k == CompanionData.ID
+		or k == CompanionData.DISPLAY_NAME.to_lower()
+		or k == CompanionData.SELF_NAME.to_lower().replace(" ", "_")
+		or k == "cinderhorn"
+	)
+
+
+## The portrait key a dialogue line should load. Prince Snary's speaker tag
+## always wins, including when an authored line still asks for "goblin"
+## (the regular monster face, not his dragon-goblin bust). An authored expression suffix is kept.
+static func resolve_portrait_type(speaker: String, portrait_type: String, theme_name: String = "") -> String:
+	var raw := portrait_type.strip_edges()
+	if is_snary_speaker(speaker):
+		for expr in EXPRESSION_TINTS.keys():
+			if raw.ends_with("_" + expr):
+				return CompanionData.ID + "_" + expr  # his face, the line's authored mood
+		return CompanionData.ID
+	if raw != "":
+		return raw
+	return theme_name
 
 
 ## The face this dialogue would show for `portrait_type`, for other screens that must show the same one.
