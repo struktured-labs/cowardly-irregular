@@ -1259,6 +1259,17 @@ static func _cast_for(party: Array, kind: String, target: Combatant) -> Dictiona
 		picks.append({"caster": c, "spell": sp})
 	if cands.is_empty():
 		return {}
+	## A cleanse while anyone is hurt: whoever cannot heal casts it, so a healer's MP is left for the wounds.
+	if kind == "cleanse" and _anyone_hurt(party):
+		var spare_c: Array = []
+		var spare_p: Array = []
+		for i in range(picks.size()):
+			if not _could_heal_another(picks[i]["caster"]):
+				spare_c.append(cands[i])
+				spare_p.append(picks[i])
+		if not spare_p.is_empty():
+			cands = spare_c
+			picks = spare_p
 	var w: Dictionary = picks[choose_healer(cands)]
 	var caster: Combatant = w["caster"]
 	var spell_id: String = w["spell"]["id"]
@@ -1267,6 +1278,14 @@ static func _cast_for(party: Array, kind: String, target: Combatant) -> Dictiona
 	if not bool(r.get("ok", false)):
 		return {}
 	return {"caster": str(caster.combatant_name), "spell": str(JobSystem.get_ability(spell_id).get("name", spell_id))}
+
+
+## Whether a living member is below full HP.
+static func _anyone_hurt(party: Array) -> bool:
+	for t in party:
+		if _alive(t) and int(t.current_hp) < int(t.max_hp):
+			return true
+	return false
 
 
 ## Item inputs for plan_items, read from the party's shared bag through ItemSystem's own estimates.
