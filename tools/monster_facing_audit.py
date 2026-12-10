@@ -19,8 +19,8 @@ test_every_monster_sheet_declares_the_way_it_faces fails on a missing declaratio
 changed since its facing was reviewed -- which is exactly what a regen or redraw does.
 
 WORKFLOW when that test goes red for a sheet you drew:
-  1. python3 tools/monster_facing_audit.py contact <id>      (renders the sheet's idle + attack frames AS BATTLE FLIPS THEM)
-  2. LOOK at it. Idle AND the attack lunge must face right. If a frame faces the wrong way:
+  1. python3 tools/monster_facing_audit.py contact <id>      (renders EVERY animation frame -- idle, attack, hit, dead -- AS BATTLE FLIPS IT)
+  2. LOOK at it. Every frame must face right, the death frames too. If a frame faces the wrong way:
         python3 tools/monster_facing_audit.py mirror <id> <frame> [<frame> ...]    (bakes a per-frame mirror, once)
   3. python3 tools/monster_facing_audit.py declare <id> left|right|front     (writes drawn_facing + the review pin)
   4. git add the PNG, python3 tools/update_artist_ledger.py (the sprite ledger pins the bytes too).
@@ -28,6 +28,7 @@ Never `pin` blind: the pin is the claim that somebody looked.
 
   python3 tools/monster_facing_audit.py table            every sheet: declared facing, the flip battle applies, pin state
   python3 tools/monster_facing_audit.py check            exit 1 on anything the GUT test would refuse
+  python3 tools/monster_facing_audit.py selftest         the contact render draws every frame battle can play
 """
 import hashlib, json, sys
 from pathlib import Path
@@ -108,27 +109,69 @@ def mirror(m, sid, idx):
     print(f"{sid}: mirrored frames {idx}; now declare it again")
 
 
+def contact_frames(e) -> list:
+    """[(frame, "idle+hit"), ...] for EVERY frame any animation names, in frame order.
+
+    It used to render idle start/end + attack start/end only. Death and hit frames were never on the sheet, so a pass
+    that looked at every contact render still left Glacius, Umbraxis and Voltharion dying facing AWAY from the party
+    (main's 12-01 facing pass; fixed on #456). Whatever battle can play is what a reviewer has to see."""
+    named = {}
+    for anim, rng in e.get("animations", {}).items():
+        lo = int(rng.get("start", 0))
+        hi = int(rng.get("end", lo))
+        for i in range(lo, hi + 1):
+            named.setdefault(i, []).append(anim)
+    return [(i, "+".join(named[i])) for i in sorted(named)]
+
+
 def contact(m, ids):
     from PIL import Image, ImageDraw, ImageOps
     out = ROOT / "tmp" / "facing_contact.png"
     out.parent.mkdir(exist_ok=True)
-    size = 160
-    c = Image.new("RGBA", (size * 4, (size + 14) * len(ids)), (70, 70, 80, 255))
+    size, head, label = 128, 14, 12
+    rows = [(sid, contact_frames(m["monster_sheets"][sid])) for sid in ids]
+    width = max(4, max((len(fr) for _, fr in rows), default=4))
+    row_h = head + size + label
+    c = Image.new("RGBA", (size * width, row_h * len(rows)), (70, 70, 80, 255))
     d = ImageDraw.Draw(c)
-    for row, sid in enumerate(ids):
+    for row, (sid, picks) in enumerate(rows):
         e = m["monster_sheets"][sid]
         im, fw, fh, cols = frames_of(e)
-        an = e.get("animations", {})
-        pick = [an.get("idle", {}).get("start", 0), an.get("idle", {}).get("end", 0),
-                an.get("attack", {}).get("start", 2), an.get("attack", {}).get("end", 3)]
-        for k, i in enumerate(pick):
+        y = row * row_h
+        for k, (i, anims) in enumerate(picks):
             f = im.crop(((i % cols) * fw, (i // cols) * fh, (i % cols + 1) * fw, (i // cols + 1) * fh))
             if flip_for(e):
                 f = ImageOps.mirror(f)
-            c.alpha_composite(f.resize((size, size), Image.NEAREST), (k * size, row * (size + 14) + 14))
-        d.text((2, row * (size + 14)), f"{sid} as battle flips it (drawn_facing={e.get('drawn_facing')}): idle idle atk atk -- all must face RIGHT", fill=(255, 255, 0, 255))
+            c.alpha_composite(f.resize((size, size), Image.NEAREST), (k * size, y + head))
+            d.text((k * size + 2, y + head + size), f"{i} {anims}"[:20], fill=(200, 220, 255, 255))
+        d.text((2, y), f"{sid} as battle flips it (drawn_facing={e.get('drawn_facing')}): EVERY frame must face RIGHT, dead too",
+               fill=(255, 255, 0, 255))
     c.save(out)
     print(out)
+
+
+def selftest():
+    fails = []
+    def check(name, ok):
+        print(("  ok   " if ok else "  FAIL ") + name)
+        if not ok:
+            fails.append(name)
+    shipped = {"animations": {"idle": {"start": 0, "end": 1}, "attack": {"start": 2, "end": 3},
+                              "hit": {"start": 4, "end": 5}, "dead": {"start": 6, "end": 7}}}
+    got = [i for i, _ in contact_frames(shipped)]
+    check("the dragon layout renders all 8 frames, dead 6-7 included", got == list(range(8)))
+    shared = {"animations": {"idle": {"start": 0, "end": 3}, "attack": {"start": 4, "end": 10},
+                             "hit": {"start": 8, "end": 10}, "dead": {"start": 10, "end": 10}}}
+    lab = dict(contact_frames(shared))
+    check("a frame shared by attack, hit and dead is drawn once and says so", lab.get(10) == "attack+hit+dead")
+    check("a one-frame animation (no end) is still drawn", [i for i, _ in contact_frames({"animations": {"dead": {"start": 5}}})] == [5])
+    m = load()
+    old_pick_misses = [sid for sid, e in m["monster_sheets"].items()
+                       if {i for i, a in contact_frames(e) if "dead" in a.split("+")} -
+                       {int(e["animations"].get(k, {}).get(x, -1)) for k in ("idle", "attack") for x in ("start", "end")}]
+    check(f"CONTROL: on the real manifest the old 4-frame pick hid a death frame on {len(old_pick_misses)} of "
+          f"{len(m['monster_sheets'])} sheets (so this render matters)", len(old_pick_misses) > 0)
+    sys.exit(1 if fails else 0)
 
 
 def main(argv):
@@ -153,6 +196,8 @@ def main(argv):
         mirror(m, argv[2], [int(x) for x in argv[3:]])
     elif cmd == "contact":
         contact(m, argv[2:])
+    elif cmd in ("selftest", "--selftest"):
+        selftest()
     else:
         sys.exit(__doc__)
 
