@@ -16,6 +16,8 @@ var plan: Dictionary = {}
 var started_unit: bool = false
 ## True only once start() saw the unit come up (or already running); a planned-but-failed start stays false.
 var serving: bool = false
+## Runs a command and returns its exit code; tests swap it to drive start() without systemctl.
+var run_cmd: Callable = func(cmd: String, args: PackedStringArray, out: Array) -> int: return OS.execute(cmd, args, out, true)
 
 
 static func base_url() -> String:
@@ -83,13 +85,13 @@ func start() -> bool:
 			return false
 		push_warning("[LocalModelServer] not starting: %s" % plan.get("reason", "?"))
 		return false
-	if OS.execute("systemctl", PackedStringArray(["--user", "is-active", "--quiet", UNIT])) == 0:
+	if int(run_cmd.call("systemctl", PackedStringArray(["--user", "is-active", "--quiet", UNIT]), [])) == 0:
 		print("[LocalModelServer] %s already running; using it" % UNIT)
 		serving = true
 		return true
-	OS.execute("systemctl", PackedStringArray(["--user", "reset-failed", UNIT]))
+	run_cmd.call("systemctl", PackedStringArray(["--user", "reset-failed", UNIT]), [])
 	var out: Array = []
-	var ec := OS.execute(str(plan["cmd"]), plan["args"], out, true)
+	var ec := int(run_cmd.call(str(plan["cmd"]), plan["args"], out))
 	if ec != 0:
 		push_warning("[LocalModelServer] systemd-run failed (%d): %s" % [ec, "".join(out).strip_edges()])
 		return false
@@ -104,7 +106,7 @@ func stop() -> void:
 		return
 	started_unit = false
 	serving = false
-	OS.execute("systemctl", PackedStringArray(["--user", "stop", UNIT]))
+	run_cmd.call("systemctl", PackedStringArray(["--user", "stop", UNIT]), [])
 
 
 func _exit_tree() -> void:

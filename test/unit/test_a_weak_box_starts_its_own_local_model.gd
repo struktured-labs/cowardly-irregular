@@ -95,3 +95,43 @@ func test_a_start_that_failed_leaves_ollama_in_place() -> void:
 	_svc.apply_byok_config()
 	assert_eq(http.base_url, "http://localhost:11434", "a planned start that never came up must not point the game at a dead port")
 	assert_eq(http.model, "llama3")
+
+
+## A fake run_cmd: is-active answers `active_ec`, systemd-run answers `run_ec`, everything else 0.
+func _fake_runner(active_ec: int, run_ec: int, calls: Array) -> Callable:
+	return func(cmd: String, args: PackedStringArray, _out: Array) -> int:
+		calls.append(cmd + " " + " ".join(args))
+		if cmd == "systemctl" and args.has("is-active"):
+			return active_ec
+		if cmd == "systemd-run":
+			return run_ec
+		return 0
+
+
+func test_start_marks_serving_only_when_the_server_came_up() -> void:
+	var calls: Array = []
+	var ok := LocalModelServer.new()
+	ok.plan = _ok_plan()
+	ok.run_cmd = _fake_runner(3, 0, calls)
+	assert_true(ok.start(), "systemd-run exit 0 is a start")
+	assert_true(ok.serving, "a start that came up must be marked serving, or the game never uses it")
+	assert_true(ok.started_unit, "the game owns a unit it started")
+	assert_true(calls.any(func(c): return str(c).begins_with("systemd-run ")), "control: start() really reached systemd-run")
+	ok.stop()
+	assert_false(ok.serving, "stop() ends serving")
+	ok.free()
+
+	var failed := LocalModelServer.new()
+	failed.plan = _ok_plan()
+	failed.run_cmd = _fake_runner(3, 1, [])
+	assert_false(failed.start(), "systemd-run exit 1 is not a start")
+	assert_false(failed.serving, "a failed start must not be marked serving")
+	failed.free()
+
+	var already := LocalModelServer.new()
+	already.plan = _ok_plan()
+	already.run_cmd = _fake_runner(0, 1, [])
+	assert_true(already.start(), "an already-running unit is used")
+	assert_true(already.serving, "an already-running unit is serving")
+	assert_false(already.started_unit, "and not ours to stop")
+	already.free()
