@@ -1260,12 +1260,17 @@ static func _cast_for(party: Array, kind: String, target: Combatant) -> Dictiona
 	if cands.is_empty():
 		return {}
 	## A revival (the raised stand up hurt), or a cleanse while anyone is hurt: whoever cannot heal casts it, so a
-	## healer's MP is left for the wounds.
+	## healer's MP is left for the wounds. A Raise also spares whoever could cleanse the ailing.
 	if kind == "revive" or (kind == "cleanse" and _anyone_hurt(party)):
+		var ailing: Array = []
+		if kind == "revive":
+			for t in party:
+				if _alive(t) and not FieldCast._ailments(t).is_empty():
+					ailing.append(t)
 		var spare_c: Array = []
 		var spare_p: Array = []
 		for i in range(picks.size()):
-			if not _could_heal_another(picks[i]["caster"]):
+			if not _could_heal_another(picks[i]["caster"]) and not _could_cleanse_another(picks[i]["caster"], ailing):
 				spare_c.append(cands[i])
 				spare_p.append(picks[i])
 		if not spare_p.is_empty():
