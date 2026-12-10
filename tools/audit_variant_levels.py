@@ -59,8 +59,12 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
+
+from repo_scratch import run_selftest, scratch_dir
 
 MANIFEST = "data/sfx_manifest.json"
 FIXTURE = "test/fixtures/sfx_variant_levels.json"
@@ -237,7 +241,18 @@ def cmd_check():
 
 def selftest():
     """A detector that has not been watched finding a gap is not a detector."""
-    import tempfile
+    return run_selftest(_selftest)
+
+
+def _selftest():
+    d = tempfile.mkdtemp(prefix="varlvl_", dir=scratch_dir())
+    try:
+        return _selftest_in(d)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def _selftest_in(d):
     p = f = 0
 
     def chk(name, cond):
@@ -249,7 +264,6 @@ def selftest():
             f += 1
             print("  FAIL  %s" % name)
 
-    d = tempfile.mkdtemp(prefix="varlvl_")
     loud, quiet, short = (os.path.join(d, n) for n in ("loud.wav", "quiet.wav", "short.wav"))
     # 2s tones 8 dB apart, and a 0.1s blip R128 cannot measure
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=440:d=2",
