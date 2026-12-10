@@ -1573,7 +1573,9 @@ static func run(party: Array) -> Dictionary:
 		if not reviver.is_alive:
 			break
 		revived.append(str(reviver.combatant_name))
-	_use_items(party, "revive", ctx)
+	## Revive items in the spell's order: whoever, standing, can raise, heal or cleanse another gets the first one.
+	for t in _revivers_first(party):
+		_use_items(party, "revive", ctx, t)
 	for t in party:
 		if t is Combatant and t.is_alive and down_names.has(str(t.combatant_name)) and not revived.has(str(t.combatant_name)):
 			revived.append(str(t.combatant_name))
