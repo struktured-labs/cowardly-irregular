@@ -6,6 +6,7 @@ var _svc: Node = null
 var _gs: Node = null
 var _saved_plan: Dictionary = {}
 var _saved_byok: bool = false
+var _saved_serving: bool = false
 
 
 func _exists_all(_p: String) -> bool:
@@ -25,6 +26,7 @@ func before_each() -> void:
 	_gs = get_node_or_null("/root/GameState")
 	if _svc != null and _svc.get("_local_model") != null:
 		_saved_plan = _svc._local_model.plan.duplicate(true)
+		_saved_serving = _svc._local_model.serving
 	if _gs != null:
 		_saved_byok = _gs.llm_custom_backend_enabled
 
@@ -32,6 +34,7 @@ func before_each() -> void:
 func after_each() -> void:
 	if _svc != null and _svc.get("_local_model") != null:
 		_svc._local_model.plan = _saved_plan
+		_svc._local_model.serving = _saved_serving
 	if _gs != null:
 		_gs.llm_custom_backend_enabled = _saved_byok
 	if _svc != null:
@@ -71,7 +74,24 @@ func test_byok_off_talks_to_the_local_model_when_one_is_planned() -> void:
 	_svc.apply_byok_config()
 	assert_eq(http.base_url, "http://localhost:11434", "control: with no local model, BYOK off still means Ollama")
 	_svc._local_model.plan = _ok_plan()
+	_svc._local_model.serving = true
 	_svc.apply_byok_config()
 	assert_eq(http.base_url, "http://127.0.0.1:%d" % LocalModelServer.PORT, "BYOK off must point at the started local model")
 	assert_eq(http.api_format, "openai")
 	assert_eq(http.model, LocalModelServer.MODEL_ALIAS)
+
+
+func test_a_start_that_failed_leaves_ollama_in_place() -> void:
+	if _svc == null or _gs == null or _svc.get("_local_model") == null:
+		fail_test("LLMService or its LocalModelServer is missing")
+		return
+	var http: Node = _svc.get_node("HTTPBackend")
+	_gs.llm_custom_backend_enabled = false
+	_svc._local_model.plan = _ok_plan()
+	_svc._local_model.serving = true
+	_svc.apply_byok_config()
+	assert_eq(http.base_url, "http://127.0.0.1:%d" % LocalModelServer.PORT, "control: a serving local model is used")
+	_svc._local_model.serving = false
+	_svc.apply_byok_config()
+	assert_eq(http.base_url, "http://localhost:11434", "a planned start that never came up must not point the game at a dead port")
+	assert_eq(http.model, "llama3")

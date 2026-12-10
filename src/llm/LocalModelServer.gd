@@ -14,6 +14,8 @@ const MODEL_ALIAS := "cowir-local"
 
 var plan: Dictionary = {}
 var started_unit: bool = false
+## True only once start() saw the unit come up (or already running); a planned-but-failed start stays false.
+var serving: bool = false
 
 
 static func base_url() -> String:
@@ -83,6 +85,7 @@ func start() -> bool:
 		return false
 	if OS.execute("systemctl", PackedStringArray(["--user", "is-active", "--quiet", UNIT])) == 0:
 		print("[LocalModelServer] %s already running; using it" % UNIT)
+		serving = true
 		return true
 	OS.execute("systemctl", PackedStringArray(["--user", "reset-failed", UNIT]))
 	var out: Array = []
@@ -91,6 +94,7 @@ func start() -> bool:
 		push_warning("[LocalModelServer] systemd-run failed (%d): %s" % [ec, "".join(out).strip_edges()])
 		return false
 	started_unit = true
+	serving = true
 	print("[LocalModelServer] %s at %s" % [plan["reason"], plan["base_url"]])
 	return true
 
@@ -99,6 +103,7 @@ func stop() -> void:
 	if not started_unit:
 		return
 	started_unit = false
+	serving = false
 	OS.execute("systemctl", PackedStringArray(["--user", "stop", UNIT]))
 
 

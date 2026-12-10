@@ -148,8 +148,11 @@ func _start_local_model() -> void:
 		get_tree().create_timer(8.0).timeout.connect(_reprobe_http)
 
 
+## Only a server that actually came up redirects the endpoint; a failed start leaves Ollama in place.
 func _local_model_plan() -> Dictionary:
-	return _local_model.plan if _local_model != null else {}
+	if _local_model == null or not _local_model.serving:
+		return {}
+	return _local_model.plan
 
 
 func _reprobe_http() -> void:
