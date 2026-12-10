@@ -1385,17 +1385,37 @@ static func _unsilence_a_cleanser(party: Array, ctx: Dictionary, cured: Array) -
 			return
 
 
-## The living ailing, silenced members who could then cleanse another first: a cleanse on them is not the last one.
+## The living ailing, silenced members who could then cleanse another first, then those who could heal the hurt.
 static func _cleansers_first(party: Array) -> Array:
 	var ailing: Array = []
+	var anyone_hurt := false
 	for t in party:
 		if _alive(t) and not FieldCast._ailments(t).is_empty():
 			ailing.append(t)
+		if _alive(t) and int(t.current_hp) < int(t.max_hp):
+			anyone_hurt = true
 	var first: Array = []
+	var healers: Array = []
 	var rest: Array = []
 	for m in ailing:
-		(first if m.has_status("silence") and _could_cleanse_another(m, ailing) else rest).append(m)
-	return first + rest
+		if m.has_status("silence") and _could_cleanse_another(m, ailing):
+			first.append(m)
+		elif m.has_status("silence") and anyone_hurt and _could_heal_another(m):
+			healers.append(m)
+		else:
+			rest.append(m)
+	return first + healers + rest
+
+
+## Whether `m` knows a heal spell that reaches beyond themselves and holds the MP for it. Silence aside.
+static func _could_heal_another(m: Combatant) -> bool:
+	for id in m.get_known_abilities():
+		var ability: Dictionary = JobSystem.get_ability(str(id))
+		if ability.is_empty() or FieldCast.kind(ability) != "heal" or FieldCast.target_mode(ability) == "self":
+			continue
+		if int(JobSystem.get_ability_mp_cost(m, str(id))) <= int(m.current_mp):
+			return true
+	return false
 
 
 ## Whether `m` knows a cleanse spell for someone else in `ailing` and holds the MP for it. Silence aside.
