@@ -50,7 +50,7 @@ func _frames(n: int) -> void:
 		await get_tree().process_frame
 
 
-## One turbo autobattle fight with the mechanics forced ON under `stem`. Returns {ended, won, mood_rounds, cameos, ms, watchdog}.
+## One turbo autobattle fight with the mechanics forced ON under `stem`. Returns {ended, won, latched, cameos, ms, watchdog}.
 func _fight(enemies: Array, stem: String, cameo: bool) -> Dictionary:
 	MusicMechanics.enabled_override = 1
 	MuseSystem.enabled_override = 1
@@ -68,11 +68,7 @@ func _fight(enemies: Array, stem: String, cameo: bool) -> Dictionary:
 		member.attack = 200
 		member.max_hp = 9999
 		member.current_hp = 9999
-	var out := {"ended": false, "won": false, "mood_rounds": 0, "cameos": 0, "ms": 0, "watchdog": 0}
-	var count_mood := func(text: String) -> void:
-		if text.contains("Music: "):
-			out["mood_rounds"] += 1
-	BattleManager.battle_log_message.connect(count_mood)
+	var out := {"ended": false, "won": false, "latched": "", "cameos": 0, "ms": 0, "watchdog": 0}
 	var ids: Array = []
 	for member in scene.party_members:
 		ids.append(member.combatant_name.to_lower().replace(" ", "_"))
@@ -82,8 +78,8 @@ func _fight(enemies: Array, stem: String, cameo: bool) -> Dictionary:
 		out["watchdog"] = maxi(out["watchdog"], scene._menu_wd_retries)
 		await get_tree().process_frame
 	out["ms"] = Time.get_ticks_msec() - t0
-	if BattleManager.battle_log_message.is_connected(count_mood):
-		BattleManager.battle_log_message.disconnect(count_mood)
+	## begin_battle clears the latch at battle start, so a match was latched by this fight.
+	out["latched"] = MusicMechanics.latched_stem()
 	out["cameos"] = MusicMechanics._cameos_this_battle
 	if is_instance_valid(scene):
 		out["ended"] = scene._battle_ended
@@ -97,9 +93,9 @@ func _fight(enemies: Array, stem: String, cameo: bool) -> Dictionary:
 	return out
 
 
-func _judge(r: Dictionary, label: String) -> void:
+func _judge(r: Dictionary, label: String, stem: String) -> void:
 	gut.p("%s: %s" % [label, r])
-	assert_gt(r["mood_rounds"], 0, "CONTROL %s: the mechanics latched a mood, so this fight ran the ON path" % label)
+	assert_eq(r["latched"], stem, "CONTROL %s: the mechanics latched this bed's mood, so the fight ran the ON path" % label)
 	assert_true(r["ended"], "%s: the fight never ended with the music mechanics on (%d ms)" % [label, r["ms"]])
 	assert_true(r["won"], "%s: the fight ended without every foe down" % label)
 	assert_eq(r["watchdog"], 0, "%s: no turn waited on the menu watchdog" % label)
@@ -115,14 +111,14 @@ func test_the_stems_are_still_the_two_ends_of_the_mood_table() -> void:
 
 
 func test_a_fight_under_an_intense_bed_plays_out() -> void:
-	_judge(await _fight(["goblin", "goblin", "goblin"], INTENSE, false), "intense")
+	_judge(await _fight(["goblin", "goblin", "goblin"], INTENSE, false), "intense", INTENSE)
 
 
 func test_a_fight_under_a_mellow_bed_plays_out() -> void:
-	_judge(await _fight(["goblin", "goblin", "goblin"], MELLOW, false), "mellow")
+	_judge(await _fight(["goblin", "goblin", "goblin"], MELLOW, false), "mellow", MELLOW)
 
 
 func test_a_boss_fight_with_a_cameo_plays_out() -> void:
 	var r: Dictionary = await _fight(["cave_rat_king"], INTENSE, true)
-	_judge(r, "boss + cameo")
+	_judge(r, "boss + cameo", INTENSE)
 	assert_gt(r["cameos"], 0, "CONTROL boss + cameo: the forced cameo appeared")
