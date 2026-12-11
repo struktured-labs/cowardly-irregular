@@ -15,6 +15,9 @@ func _make() -> Node:
 
 func _tell_rect_for(mood: int) -> Array:
 	var m := _make()
+	## No player in a test, so the monster's own tick would drop the mood back to calm.
+	m.set_process(false)
+	m.set_physics_process(false)
 	m._mood = mood
 	m._show_tell()
 	await get_tree().process_frame
