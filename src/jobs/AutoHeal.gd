@@ -1664,10 +1664,12 @@ static func _nothing_urgent(party: Array) -> bool:
 static func _regen_the_low(party: Array, ctx: Dictionary) -> void:
 	if not _nothing_urgent(party):
 		return
+	## Whoever no one's Regen reaches is passed over, not the end of the stage: a self-only Regen still lands on its caster.
+	var out_of_reach := {}
 	for _i in range(party.size() * 8):
 		var low = null
 		for t in party:
-			if not _alive(t) or int(t.current_hp) * 100 >= int(t.max_hp) * REGEN_BELOW_PERCENT:
+			if not _alive(t) or out_of_reach.has(t) or int(t.current_hp) * 100 >= int(t.max_hp) * REGEN_BELOW_PERCENT:
 				continue
 			if low == null or int(t.current_hp) * int(low.max_hp) < int(low.current_hp) * int(t.max_hp):
 				low = t
@@ -1676,7 +1678,8 @@ static func _regen_the_low(party: Array, ctx: Dictionary) -> void:
 		_top_up_mp(party, ctx)
 		var r := _cast_for(party, "regen", low)
 		if r.is_empty():
-			return
+			out_of_reach[low] = true
+			continue
 		var key := "%s: %s" % [r["caster"], r["spell"]]
 		ctx["casts"][key] = 1 + int(ctx["casts"].get(key, 0))
 
