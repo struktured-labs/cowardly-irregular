@@ -69,7 +69,7 @@ origin_newest_tag() {
     local label="${1:-tags}" want="${2:-}" floor="${3:-}"
     local tries="${OT_RETRIES:-6}" delay="${OT_RETRY_DELAY:-${PUB_STALE_RETRY_DELAY:-2}}"
     local cap="${OT_RETRY_CAP:-30}"
-    local raw refs ec t try why term
+    local raw refs ec t try why term errf err
     # ⛔ TERMINUS — WANT and FLOOR both ask "is a tag I KNOW listed / not undercut", and a
     # truncated reply passes both whenever the cut falls AFTER the known tag. ls-remote prints
     # refs in BYTE order, so ".745" sorts before ".75"/".8"/".9": measured 2026-10-31 on the live
@@ -92,13 +92,24 @@ origin_newest_tag() {
     fi
     [ "$term" = "-" ] && term=""
     for try in $(seq 1 "$tries"); do
-        raw="$("${OT_GIT:-git}" ls-remote --tags "${OT_REMOTE:-origin}" 'refs/tags/v3.33.*' 2>&1)"; ec=$?
+        # ⛔ NEVER `2>&1` HERE (2026-12-11, measured). ssh dup()s its stderr and sets O_NONBLOCK on it, and
+        # O_NONBLOCK lives on the SHARED open file description. With 2>&1 into this $(...) pipe, ssh's
+        # stderr IS git's stdout, so once the 64 KiB pipe fills git's writes get EAGAIN and the reply is
+        # cut short: exit 0, no error text, a PREFIX of the list. This exact line with 2>&1, run in a
+        # script: 5/5 short (388-744 of 1472 lines). With stderr anywhere else: 1472 lines, 5/5.
+        # strace: ssh `dup(2) = 6`, `fcntl(6, F_SETFL, O_WRONLY|O_NONBLOCK)`. That is the "bursty
+        # short reply" this file was written for, and why it was worse under load (a slower reader
+        # fills the pipe). stderr goes to a FILE (a file never fills), read back for the messages.
+        errf="$(mktemp "${TMPDIR:-/tmp}/ot_lsr.XXXXXX")" || { echo "[${label}] origin UNREACHABLE: cannot make a temp file for ls-remote's stderr" >&2; return 1; }
+        raw="$("${OT_GIT:-git}" ls-remote --tags "${OT_REMOTE:-origin}" 'refs/tags/v3.33.*' 2>"$errf")"; ec=$?
+        err="$(head -c 4000 "$errf")"; rm -f "$errf"
         if [ "$ec" -ne 0 ]; then
-            echo "[${label}] origin UNREACHABLE: git ls-remote exited ${ec}: $(printf '%s' "$raw" | head -2 | tr '\n' ' ')" >&2
+            echo "[${label}] origin UNREACHABLE: git ls-remote exited ${ec}: $(printf '%s\n%s' "$err" "$raw" | grep -v '^$' | head -2 | tr '\n' ' ')" >&2
             return 1
         fi
-        # ⛔ SHAPE BEFORE ORDER. `raw` is captured with 2>&1, so a `remote: warning ...` line sits
-        # in it beside the refs, and the old parse (`awk '{print $2}' | sort -V | tail -1`) took
+        # ⛔ SHAPE BEFORE ORDER. `raw` WAS captured with 2>&1 (until 2026-12-11, see above), so a `remote:
+        # warning ...` line sat in it beside the refs. The filter stays: a fake or a wrapper can still
+        # print junk on stdout, and the old parse (`awk '{print $2}' | sort -V | tail -1`) took
         # ANY second field. "warning" sorts above every v3.33 tag, so it came back as the newest
         # with ec 0 -- and neither invariant could see it: WANT found its tag elsewhere in the
         # reply, and FLOOR can only catch junk that sorts BELOW it. Measured by @cowir-main on
@@ -118,7 +129,7 @@ origin_newest_tag() {
         # what classifies "answered but unparseable" rather than the pipeline's own code.
         t="$(printf '%s\n' "$refs" | sed 's#refs/tags/##' | sort -V | tail -1)"
         if [ -z "$t" ]; then
-            echo "[${label}] origin ANSWERED but no line of its reply is a v3.33.<N>-alpha tag ref: $(printf '%s' "$raw" | head -2 | tr '\n' ' ')" >&2
+            echo "[${label}] origin ANSWERED but no line of its reply is a v3.33.<N>-alpha tag ref: $(printf '%s\n%s' "$raw" "$err" | grep -v '^$' | head -2 | tr '\n' ' ')" >&2
             return 2
         fi
         why=""
@@ -287,6 +298,26 @@ FAKE
               OT_TERMINUS=- OT_GIT="$fake" OT_RETRY_DELAY=2 origin_newest_tag selftest "$T" "" 2>/dev/null )"
     if [ "$waits" = "2 4 8 16 30 " ]; then pass=$((pass+1)); printf '  ok    %-46s %s\n' "waits double from 2s, capped at 30s" "$waits"
     else fail=$((fail+1)); printf '  FAIL  %-46s waits were "%s" (wanted "2 4 8 16 30 ")\n' "waits double from 2s, capped at 30s" "$waits"; fi
+
+    # SHARED STREAM (2026-12-11): the fake answers like the real ssh transport does. When its stdout and
+    # stderr are ONE open file (the caller used 2>&1), the reply is cut short; otherwise it is whole. The
+    # old capture (2>&1) read 6 short replies and gave up (exit 3); stderr to a file resolves on the 1st ask.
+    : > "$ctr"
+    cat > "$fake" <<FAKE
+#!/usr/bin/env bash
+n=\$(( \$(cat "$ctr" 2>/dev/null || echo 0) + 1 )); echo "\$n" > "$ctr"
+echo "remote: a line on stderr" >&2
+if [ "\$(readlink /proc/\$\$/fd/1)" = "\$(readlink /proc/\$\$/fd/2)" ]; then cat "$dir/short674"; else cat "$dir/full"; fi
+FAKE
+    chmod +x "$fake"
+    bout="$(OT_TERMINUS=- OT_GIT="$fake" OT_RETRY_DELAY=0 origin_newest_tag selftest "$T" "" 2>/dev/null)"; bec=$?
+    if [ "$bec" -eq 0 ] && [ "$bout" = "$T" ] && [ "$(cat "$ctr")" -eq 1 ]; then pass=$((pass+1)); printf '  ok    %-46s 1 call(s), %s\n' "stderr kept off stdout: whole reply" "$bout"
+    else fail=$((fail+1)); printf '  FAIL  %-46s ec %s, out %s, %s call(s) (2>&1 is back?)\n' "stderr kept off stdout: whole reply" "$bec" "$bout" "$(cat "$ctr")"; fi
+    # and the UNREACHABLE message still quotes ls-remote's own stderr, now read from the file
+    _mkgit fail
+    bout="$(OT_TERMINUS=- OT_GIT="$fake" OT_RETRY_DELAY=0 origin_newest_tag selftest "$T" "" 2>&1 >/dev/null)"
+    case "$bout" in *"exited 128: fatal: Could not read from remote repository."*) pass=$((pass+1)); printf '  ok    %-46s\n' "UNREACHABLE quotes ls-remote's stderr" ;;
+         *) fail=$((fail+1)); printf '  FAIL  %-46s got: %s\n' "UNREACHABLE quotes ls-remote's stderr" "$bout" ;; esac
 
     echo
     echo "selftest: ${pass} passed, ${fail} failed"

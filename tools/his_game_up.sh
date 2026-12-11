@@ -64,14 +64,15 @@ if [ "${1:-}" = "--selftest" ]; then
   # only comm is left readable — the exact state the comm fallback exists for. Not a copied python: a
   # relocated standalone build cannot find its stdlib and dies before the arm can run.
   PY="$(command -v /usr/bin/python3 || command -v python3)" || { echo "FAIL: python3 needed for the non-dumpable arm"; exit 1; }
-  fails=0
+  fails=0; FAKE_LIFE="${HIS_GAME_FAKE_LIFE:-3600}"
   # spawn NAME ENV... : a fake that stays alive as that exe. ⛔ It must not leave a child behind: the
   # first version ran `sleep 60; :`, killing the fake orphaned its sleep, and the orphan held the
   # CALLER's stdout open — so `out=$(his_game_up.sh --selftest)` (run_publish_selftests.sh's form)
   # blocked up to 60s after the selftest had exited. The fake now waits on its own sleep, kills it on
   # TERM, and has no stdio of the caller's to hold.
+  # A fake lives until cleanup kills it: one scan took 146 s at load 130 (2026-12-10), so a 60 s fake died first.
   spawn() { local b="$1"; shift; FN="$b"
-    env -i PATH=/usr/bin "$@" "$T/bin/$b" -c 'trap "kill \$s 2>/dev/null; exit 0" TERM; sleep 60 & s=$!; wait $s' \
+    env -i PATH=/usr/bin FAKE_LIFE="$FAKE_LIFE" "$@" "$T/bin/$b" -c 'trap "kill \$s 2>/dev/null; exit 0" TERM; sleep $FAKE_LIFE & s=$!; wait $s' \
       < /dev/null > /dev/null 2>&1 & pids+=("$!"); FP=$!; }
   arm() {  # LABEL EXPECT(listed|absent)
     # Wait for the EXACT name: right after the fork comm still reads "bash" (pre-exec), and a scan
@@ -79,6 +80,7 @@ if [ "${1:-}" = "--selftest" ]; then
     local i; for i in $(seq 1 30); do [ "$(cat /proc/$FP/comm 2>/dev/null)" = "${FN:0:15}" ] && break; sleep 0.1; done
     [ "$(cat /proc/$FP/comm 2>/dev/null)" = "${FN:0:15}" ] || { echo "FAIL  $1: the fake never came alive as ${FN:0:15} (control)"; fails=1; return; }
     local out got; out="$(scan 2>&1)"
+    [ "$(cat /proc/$FP/comm 2>/dev/null)" = "${FN:0:15}" ] || { echo "FAIL  $1: the fake died during the scan, so the verdict tests nothing (control)"; fails=1; return; }
     case "$out" in *"HIS_GAME pid=$FP "*) got=listed ;; *) got=absent ;; esac
     if [ "$got" = "$2" ]; then echo "ok    $1 -> $got"; else echo "FAIL  $1 -> $got, expected $2: $out"; fails=1; fi
     kill "$FP" 2>/dev/null; wait "$FP" 2>/dev/null
@@ -90,8 +92,8 @@ if [ "${1:-}" = "--selftest" ]; then
   spawn godot HOME="$T/sbx";                                      arm "godot, HOME redirected (desktop smoke)" absent
   spawn cowardly-irregular.x86_64 HOME="$home";                   arm "exported binary, HOME=his"             listed
   spawn notgame HOME="$home";                                     arm "non-game exe, HOME=his (vacuity)"      absent
-  env -i PATH=/usr/bin HOME="$T/sbx" XDG_DATA_HOME="$T/sbx" "$PY" -I -c \
-    'import ctypes,time; c=ctypes.CDLL(None); c.prctl(15,b"godot-py",0,0,0); c.prctl(4,0,0,0,0); time.sleep(60)' < /dev/null > /dev/null 2>&1 &
+  env -i PATH=/usr/bin FAKE_LIFE="$FAKE_LIFE" HOME="$T/sbx" XDG_DATA_HOME="$T/sbx" "$PY" -I -c \
+    'import ctypes,time; c=ctypes.CDLL(None); c.prctl(15,b"godot-py",0,0,0); c.prctl(4,0,0,0,0); time.sleep(int(__import__("os").environ["FAKE_LIFE"]))' < /dev/null > /dev/null 2>&1 &
   pids+=("$!"); FP=$!; FN=godot-py
   for i in $(seq 1 30); do [ "$(cat /proc/$FP/comm 2>/dev/null)" = godot-py ] && [ -z "$(readlink /proc/$FP/exe 2>/dev/null)" ] && break; sleep 0.1; done
   # A DEAD process also has no readable exe or environ, so the arm must first prove the fake is alive.

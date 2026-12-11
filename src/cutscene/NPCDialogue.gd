@@ -68,6 +68,12 @@ func lift_held_box() -> void:
 		_dialogue.lift_held_box()
 
 
+## Put a lifted held line back at the bottom after its menu closes.
+func seat_held_box() -> void:
+	if _dialogue and is_instance_valid(_dialogue) and _dialogue.has_method("seat_held_box"):
+		_dialogue.seat_held_box()
+
+
 func is_active() -> bool:
 	return _active
 
