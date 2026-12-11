@@ -218,6 +218,12 @@
       "prompt_influence": 0.8,
       "source": "tools/gen_chiptune_sfx.py song"
     },
+    "muse_cameo": {
+      "file": "assets/audio/sfx/muse_cameo.ogg",
+      "prompt": "SYNTHESISED, not generated — a Muse appearing (#502), for a Bard's petition and a music cameo alike; the banner had no sound. A quick plucked climb up a D major 7 (D5 F#5 A5 C#6) to a held top D with light vibrato and a soft octave shimmer: something arriving, not an attack. Stepped, never slid, low-passed under 2.4 kHz. Plays on the flourish voice so it never cuts the Bard's own song cue. Measured -13.8 LUFS, 1.2 LU under ability_song.",
+      "duration_seconds": 0.95,
+      "source": "tools/gen_chiptune_sfx.py muse_cameo"
+    },
     "ability_summon": {
       "file": "assets/audio/sfx/ability_summon.ogg",
       "prompt": "SYNTHESISED, not generated — held low root+fifth drone with a noise swell and a sub thump. All seven summons (summon_ifrit/summon_shiva/summon_ramuh/summon_bahamut by ability id, now Overclock/Cold Storage/Surge Protector/Legacy System, plus rat_swarm/royal_summon/pack_call) played the melee thump. Weight comes from held low pitch, NOT a descending glide — a fall is a sweep too. Run the tool.",
