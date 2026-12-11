@@ -2509,8 +2509,7 @@ func _reposition_battle_log_panel_now() -> void:
 	## The enemy list's cap reserves this log's chrome: refit it first so a grown header takes its room back from the list.
 	if _ui_manager and _ui_manager.has_method("_fit_enemy_scroll"):
 		_ui_manager._fit_enemy_scroll()
-	## The height the refit leaves; .size lags a layout pass behind it.
-	var enemy_bottom: float = enemy_panel.position.y + maxf(enemy_panel.offset_bottom - enemy_panel.offset_top, enemy_panel.get_combined_minimum_size().y)
+	var enemy_bottom: float = enemy_panel.position.y + enemy_panel.size.y
 	if enemy_bottom <= 0.0:
 		return  # layout not settled yet
 	## A tall roster grows the enemy panel past the turn-order card's default top: slide the
