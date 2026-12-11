@@ -1649,6 +1649,30 @@ static func _regen_holds_back(party: Array) -> bool:
 	return true
 
 
+static func _regen_unreached() -> String:
+	return "Regen is kept for anyone below %d%% HP, and no one's Regen reaches who is." % REGEN_BELOW_PERCENT
+
+
+## Whether the only healing anyone knows is Regen, someone is below REGEN_BELOW_PERCENT, and no one's Regen reaches
+## them (Recreatio is self-only): reach, not MP or a missing spell, is why they are left. Silence and MP aside.
+static func _regen_misses_the_low(party: Array) -> bool:
+	if _anyone_knows(party, "heal") or not _anyone_knows(party, "regen"):
+		return false
+	var low := false
+	for t in party:
+		if not _alive(t) or int(t.current_hp) * 100 >= int(t.max_hp) * REGEN_BELOW_PERCENT:
+			continue
+		low = true
+		for c in party:
+			if not _alive(c):
+				continue
+			for id in c.get_known_abilities():
+				var ability: Dictionary = JobSystem.get_ability(str(id))
+				if FieldCast.kind(ability) == "regen" and (FieldCast.target_mode(ability) != "self" or c == t):
+					return false
+	return low
+
+
 ## No one is down who can be raised, and no one carries an ailment: what Regen waits for.
 static func _nothing_urgent(party: Array) -> bool:
 	for t in party:
@@ -1873,6 +1897,8 @@ static func run(party: Array) -> Dictionary:
 		## Only Regen is known and no one is low enough for it: that threshold, not a missing spell, is why.
 		if injured_only and _regen_holds_back(party):
 			why = _regen_held()
+		elif injured_only and _regen_misses_the_low(party):
+			why = _regen_unreached()
 		var fallen: Array[String] = []
 		for m in party:
 			if m is Combatant and is_instance_valid(m) and not m.is_alive and m.can_be_revived():
@@ -2007,6 +2033,8 @@ static func run(party: Array) -> Dictionary:
 	## Only wounds are left and nobody knows a healing spell: that, not MP, is why.
 	if hushed_left.is_empty() and still_hurt > 0 and still_down == 0 and still_ailing == 0 and _regen_holds_back(party):
 		stuck = _regen_held().trim_suffix(".")
+	elif hushed_left.is_empty() and still_hurt > 0 and still_down == 0 and still_ailing == 0 and _regen_misses_the_low(party):
+		stuck = _regen_unreached().trim_suffix(".")
 	elif hushed_left.is_empty() and still_hurt > 0 and still_down == 0 and still_ailing == 0 and not _anyone_knows(party, "heal"):
 		stuck = "Nobody knows a healing spell, and no item heals"
 	## Wounds are left and the healing spells known are self-only on someone else: reach, not MP, is why; then the rest.
