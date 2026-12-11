@@ -1,8 +1,6 @@
 extends GutTest
 
-## #397 (struktured 2026-10-03, the Dark Knight case): when a queued Cure's target no longer needs it,
-## the redirect picks the lowest-HP% ally. An ally wearing Last Stand WANTS to stay low, so the
-## redirect must skip them. Aiming at them on purpose is the player's call and still heals them.
+## #397 Dark Knight case: a redirected Cure skips a Last Stand ally above the danger floor; an aimed Cure still heals them.
 
 const BattleManagerScript = preload("res://src/battle/BattleManager.gd")
 
@@ -57,11 +55,11 @@ func test_the_premise_last_stand_is_the_passive_that_rewards_low_hp() -> void:
 func test_a_redirected_cure_skips_the_last_stand_ally_for_the_next_one_hurt() -> void:
 	var caster := _member("Cleric", 400, 400)
 	var guessed_full := _member("Topped Off", 400, 400)
-	var knight := _last_stand(_member("Knight", 40, 400))
+	var knight := _last_stand(_member("Knight", 60, 400))
 	var hurt := _member("Rogue", 200, 400)
 	_parties([caster, guessed_full, knight, hurt])
 	_bm._execute_ability(caster, "cure", [guessed_full])
-	assert_eq(knight.current_hp, 40, "the redirect must not heal away the low HP Last Stand wants")
+	assert_eq(knight.current_hp, 60, "the redirect must not heal away the low HP Last Stand wants")
 	assert_gt(hurt.current_hp, 200, "the redirect must land on the next ally who needs it")
 
 
@@ -78,18 +76,28 @@ func test_control_without_last_stand_the_lowest_ally_is_healed() -> void:
 
 func test_a_cure_aimed_at_the_last_stand_ally_still_heals_them() -> void:
 	var caster := _member("Cleric", 400, 400)
-	var knight := _last_stand(_member("Knight", 40, 400))
+	var knight := _last_stand(_member("Knight", 60, 400))
 	_parties([caster, knight])
 	_bm._execute_ability(caster, "cure", [knight])
-	assert_gt(knight.current_hp, 40, "the player aimed at them on purpose, so the heal lands")
+	assert_gt(knight.current_hp, 60, "the player aimed at them on purpose, so the heal lands")
 
 
 func test_a_redirect_with_only_the_last_stand_ally_hurt_holds_and_spends_no_mp() -> void:
 	var caster := _member("Cleric", 400, 400)
 	var guessed_full := _member("Topped Off", 400, 400)
-	var knight := _last_stand(_member("Knight", 40, 400))
+	var knight := _last_stand(_member("Knight", 60, 400))
 	_parties([caster, guessed_full, knight])
 	var mp_before := caster.current_mp
 	_bm._execute_ability(caster, "cure", [guessed_full])
-	assert_eq(knight.current_hp, 40, "the only hurt ally wants to stay low, so the heal must not land on them")
+	assert_eq(knight.current_hp, 60, "the only hurt ally wants to stay low, so the heal must not land on them")
 	assert_eq(caster.current_mp, mp_before, "a held heal spends nothing, as when nobody needs it")
+
+
+func test_a_last_stand_ally_near_death_is_healed_by_the_redirect() -> void:
+	var caster := _member("Cleric", 400, 400)
+	var guessed_full := _member("Topped Off", 400, 400)
+	var knight := _last_stand(_member("Knight", 1, 400))
+	_parties([caster, guessed_full, knight])
+	assert_lte(knight.get_hp_percentage(), BattleManagerScript.LOW_HP_KIT_REDIRECT_FLOOR_PCT, "premise: the knight is at or below the danger floor")
+	_bm._execute_ability(caster, "cure", [guessed_full])
+	assert_gt(knight.current_hp, 1, "a Last Stand ally at 1 HP is about to die, so the redirect must heal them")

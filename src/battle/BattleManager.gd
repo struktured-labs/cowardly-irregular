@@ -6290,6 +6290,10 @@ func _smart_retarget_revive(caster: Combatant, original_target: Variant) -> Comb
 	return null
 
 
+## At or below this HP%, a Last Stand ally is in danger and a redirected heal may land on them again.
+const LOW_HP_KIT_REDIRECT_FLOOR_PCT: float = 10.0
+
+
 ## CTB inference (struktured ruling 2026-10-03): a queued single-ally heal is chosen at
 ## SELECTION time without knowing execution-time state. If the target is still alive and hurt,
 ## the premise held. Otherwise — they died, OR they're at full HP, OR they're missing — the one
@@ -6305,8 +6309,9 @@ func _smart_retarget_heal(caster: Combatant, original_target: Variant) -> Combat
 	if original_valid and original_target.is_alive and original_target.current_hp < original_target.max_hp:
 		return original_target
 	var needing: Array = ally_party.filter(func(m): return is_instance_valid(m) and m.is_alive and m.current_hp < m.max_hp)
-	## #397: a redirect never lands on an ally whose kit wants low HP (Last Stand); aiming at them still heals them.
-	needing = needing.filter(func(m): return not PassiveSystem.rewards_low_hp(m))
+	## #397: a redirect skips an ally whose kit wants low HP (Last Stand) unless they are near death; aiming still heals.
+	needing = needing.filter(func(m): return not (PassiveSystem.rewards_low_hp(m) \
+			and m.get_hp_percentage() > LOW_HP_KIT_REDIRECT_FLOOR_PCT))
 	if needing.is_empty():
 		return null
 	needing.sort_custom(func(a, b): return a.get_hp_percentage() < b.get_hp_percentage())
