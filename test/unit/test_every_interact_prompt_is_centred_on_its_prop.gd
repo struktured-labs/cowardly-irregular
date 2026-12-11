@@ -61,3 +61,24 @@ func test_a_prompt_relabelled_wider_stays_centred() -> void:
 			off.append("%s ('%s', centre %.1f)" % [f, l.text, c])
 	assert_gte(checked, 11, "SCOPE: every derived interactable built its prompt")
 	assert_eq(off, [] as Array[String], "a relabelled prompt left its prop: %s" % [off])
+
+
+func test_a_save_prompt_back_from_mode7_is_centred_and_outlined() -> void:
+	## Leaving Mode 7 dropped the prompt left-anchored at its flat offset with no outline (cowir-adhoc on #647).
+	var sp = load(DIR + "SavePoint.gd").new()
+	add_child_autofree(sp)
+	await get_tree().process_frame
+	sp.set_process(false)
+	var l: Label = sp._indicator
+	assert_not_null(l, "SavePoint built its prompt")
+	l.visible = true
+	sp._prompt_layer = Mode7Prompt.lift(sp, l)
+	Mode7Prompt.place(l, Vector2(640, 480), Mode7Prompt.ROW_ACTION)
+	await get_tree().process_frame
+	assert_eq(l.get_parent(), sp._prompt_layer, "CONTROL: the prompt was lifted onto the Mode 7 layer")
+	sp._drive_save_prompt()
+	await get_tree().process_frame
+	assert_eq(l.get_parent(), sp, "CONTROL: the prompt dropped back into the world")
+	var c: float = l.position.x + l.size.x / 2.0
+	assert_almost_eq(c, 0.0, 1.0, "the dropped prompt's centre (box x %.1f w %.1f)" % [l.position.x, l.size.x])
+	assert_eq(l.get_theme_constant("outline_size"), 3, "the dropped prompt keeps the interact outline")
