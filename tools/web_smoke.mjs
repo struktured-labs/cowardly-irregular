@@ -324,67 +324,71 @@ if (booted && errors.length === 0 && saved) {
     errors.push('stage4: engine never re-booted after page reload');
   }
 }
-// Stage 4c: the OTHER direction of 4b (#578, Option B, struktured 2026-12-08). On a Tesla
-// the worker must NOT hold the big files: ~300 MB served out of Cache Storage killed the
-// first reload on a 1950 MB tab. 4b proves desktop still caches; this proves a Tesla UA
-// gets a worker registered with ?lowmem=1 that controls the reload and stores no pck/wasm.
+// Stage 4c (#578, made opt-in in .879): a Tesla UA no longer gets the low-memory worker. With it the
+// pck and wasm were never cached, every visit re-downloaded ~308 MB, and the car froze on the load
+// screen. 4c-tesla: a Tesla UA at the plain URL gets the normal caching worker and keeps the big files.
+// 4c-optin: the same UA at ?lowmem=1 still gets the ?lowmem=1 worker, which stores no pck/wasm.
 const TESLA_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) '
   + 'Chrome/140.0.7339.207 Safari/537.36 Tesla/2026.26.100.1';
 if (errors.length === 0 && booted && loaded) {
   await page.close();
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, userAgent: TESLA_UA });
-  const tp = await ctx.newPage();
-  if (!SEE_PADS) {
-    await tp.addInitScript(() => {
-      window.addEventListener('gamepadconnected', (e) => e.stopImmediatePropagation(), true);
-      Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [] });
-    });
-  }
-  let up = false;
-  tp.on('console', (m) => { if (m.text().includes('Godot Engine v')) up = true; });
-  tp.on('pageerror', (e) => errors.push('stage4c pageerror: ' + String(e).slice(0, 300)));
-  const waitUp = async () => {
-    const t = Date.now();
-    while (!up && Date.now() - t < BOOT_BUDGET_MS) await tp.waitForTimeout(500);
-    return up;
-  };
-  await tp.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
-  const first = await waitUp();
-  const ready = await tp.evaluate(async (budget) => Promise.race([
-    navigator.serviceWorker.ready.then(() => 'ready'),
-    new Promise((r) => setTimeout(() => r('timeout'), budget)),
-  ]), SW_BUDGET_MS);
-  up = false;
-  await tp.reload({ waitUntil: 'domcontentloaded' });
-  const second = await waitUp();
-  await tp.waitForTimeout(3000);
-  const t = await tp.evaluate(async () => {
-    const reg = await navigator.serviceWorker.getRegistration();
-    const out = { controlled: !!navigator.serviceWorker.controller,
-      script: (reg && reg.active && reg.active.scriptURL) || '', big: [] };
-    for (const name of await caches.keys()) {
-      const cache = await caches.open(name);
-      for (const req of await cache.keys()) {
-        if (/\.(pck|wasm)$/.test(req.url)) out.big.push(req.url.split('/').pop());
-      }
+  const optUrl = url + (url.indexOf('?') < 0 ? '?' : '&') + 'lowmem=1';
+  for (const [stage, target, wantLow] of [['4c-tesla', url, false], ['4c-optin', optUrl, true]]) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, userAgent: TESLA_UA });
+    const tp = await ctx.newPage();
+    if (!SEE_PADS) {
+      await tp.addInitScript(() => {
+        window.addEventListener('gamepadconnected', (e) => e.stopImmediatePropagation(), true);
+        Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [] });
+      });
     }
-    return out;
-  });
-  await ctx.close();
-  console.log('[WEB-SMOKE] tesla worker: booted=' + first + '/' + second + ' ready=' + ready
-    + ' controls-reload=' + t.controlled + ' lowmem=' + /[?&]lowmem=1\b/.test(t.script)
-    + ' big-files-cached=[' + t.big.join(',') + ']');
-  if (!first || !second) {
-    errors.push('stage4c: the game did not boot ' + (first ? 'after the reload' : 'at all')
-      + ' under a Tesla user agent');
-  } else if (ready !== 'ready' || !t.controlled || !/[?&]lowmem=1\b/.test(t.script)) {
-    errors.push('stage4c: under a Tesla user agent the worker is not a ?lowmem=1 worker controlling '
-      + 'the reload (ready=' + ready + ', controlled=' + t.controlled + ', script=' + t.script + '). '
-      + 'web/shell.html cowirLowMemoryDevice() decides this before the Engine is built.');
-  } else if (t.big.length) {
-    errors.push('stage4c: a Tesla tab holds ' + t.big.join(', ') + ' in Cache Storage. Serving those '
-      + 'from the cache is what killed the first reload on a 1950 MB tab (#578) -- check the '
-      + 'COWIR_LOW_MEMORY gate pck_split_web_music.py writes into index.service.worker.js.');
+    let up = false;
+    tp.on('console', (m) => { if (m.text().includes('Godot Engine v')) up = true; });
+    tp.on('pageerror', (e) => errors.push(stage + ' pageerror: ' + String(e).slice(0, 300)));
+    const waitUp = async () => {
+      const t = Date.now();
+      while (!up && Date.now() - t < BOOT_BUDGET_MS) await tp.waitForTimeout(500);
+      return up;
+    };
+    await tp.goto(target, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    const first = await waitUp();
+    const ready = await tp.evaluate(async (budget) => Promise.race([
+      navigator.serviceWorker.ready.then(() => 'ready'),
+      new Promise((r) => setTimeout(() => r('timeout'), budget)),
+    ]), SW_BUDGET_MS);
+    up = false;
+    await tp.reload({ waitUntil: 'domcontentloaded' });
+    const second = await waitUp();
+    await tp.waitForTimeout(3000);
+    const t = await tp.evaluate(async () => {
+      const reg = await navigator.serviceWorker.getRegistration();
+      const out = { controlled: !!navigator.serviceWorker.controller,
+        script: (reg && reg.active && reg.active.scriptURL) || '', big: [] };
+      for (const name of await caches.keys()) {
+        const cache = await caches.open(name);
+        for (const req of await cache.keys()) {
+          if (/\.(pck|wasm)$/.test(req.url)) out.big.push(req.url.split('/').pop());
+        }
+      }
+      return out;
+    });
+    await ctx.close();
+    const low = /[?&]lowmem=1\b/.test(t.script);
+    console.log('[WEB-SMOKE] ' + stage + ' worker: booted=' + first + '/' + second + ' ready=' + ready
+      + ' controls-reload=' + t.controlled + ' lowmem=' + low + ' big-files-cached=[' + t.big.join(',') + ']');
+    if (!first || !second) {
+      errors.push(stage + ': the game did not boot ' + (first ? 'after the reload' : 'at all') + ' under a Tesla user agent');
+    } else if (ready !== 'ready' || !t.controlled || low !== wantLow) {
+      errors.push(stage + ': want a ' + (wantLow ? '?lowmem=1' : 'normal caching') + ' worker controlling the reload '
+        + '(ready=' + ready + ', controlled=' + t.controlled + ', script=' + t.script + '). '
+        + 'web/shell.html cowirLowMemoryDevice() decides this from the page URL before the Engine is built.');
+    } else if (wantLow && t.big.length) {
+      errors.push(stage + ': a ?lowmem=1 tab holds ' + t.big.join(', ') + ' in Cache Storage -- check the '
+        + 'COWIR_LOW_MEMORY gate pck_split_web_music.py writes into index.service.worker.js.');
+    } else if (!wantLow && t.big.indexOf('index.pck') < 0) {
+      errors.push(stage + ': a Tesla tab at the plain URL did not cache index.pck, so every visit re-downloads '
+        + 'it (big-files-cached=[' + t.big.join(',') + ']). That is the .878 Tesla load-screen freeze.');
+    }
   }
 }
 await browser.close();
