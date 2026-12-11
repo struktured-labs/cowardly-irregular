@@ -5,6 +5,9 @@ set -euo pipefail
 if [ $# -lt 7 ]; then echo "usage: $0 LANE AREA DECISION VALUE WHY REF REVERT" >&2; exit 2; fi
 REPO="${COWIR_DECISIONS_DIR:-$HOME/projects/cowir-decisions}"
 cd "$REPO"
+# Never prompt: an HTTPS origin popped a ksshaskpass dialog on his desktop and hung lanes (intercom 31975).
+export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false SSH_ASKPASS=/bin/false SSH_ASKPASS_REQUIRE=never GIT_SSH_COMMAND="ssh -o BatchMode=yes"
+case "$(git remote get-url origin)" in https://*) echo "log_decision: origin is HTTPS; set it to git@github.com:... (SSH only)" >&2; exit 3 ;; esac
 # Serialize concurrent lanes sharing one checkout (pull/commit/push raced, intercom 31717).
 exec 9>"$REPO/.git/log_decision.lock"
 flock -w 120 9

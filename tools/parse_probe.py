@@ -191,23 +191,24 @@ def selftest():
             e = dict(os.environ, BOX_SLOT_MARKER=os.path.join(t, "slot"), BOX_MARKER=os.path.join(t, "none.m"), DEPLOY_DIR=os.path.join(t, "d"),
                      DEPLOY_GLOB=os.path.join(t, "none"), FOLD_TREE=os.path.join(t, "none"), BOX_BUSY_ENGINE=os.path.join(t, "no-engine"))
             me = os.path.abspath(__file__)
-            inner = 'python3 "%s" --box > "%s/in.out" 2>&1; echo $? > "%s/in.ec"; n=0; while [ ! -e "%s/go" ] && [ $n -lt 600 ]; do sleep 0.2; n=$((n+1)); done' % (me, t, t, t)
+            inner = 'python3 "%s" --box > "%s/in.out" 2>&1; echo $? > "%s/in.ec"; n=0; while [ ! -e "%s/go" ] && [ $n -lt 9000 ]; do sleep 0.2; n=$((n+1)); done' % (me, t, t, t)
             check("CONTROL: with no hold anywhere, the real box_busy lets a probe through", subprocess.run([sys.executable, me, "--box"], env=e, capture_output=True, text=True).returncode, 0)
             h = subprocess.Popen(["bash", hold, "cowir-zz", "--", "sh", "-c", inner], env=e, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
             try:
                 import time
                 n = 0
-                while not os.path.exists(os.path.join(t, "in.ec")) and n < 600:
+                ## One box_busy scan took 146 s at load 130 (2026-12-10), so a 120 s bound read a slow probe as "never ran".
+                while not os.path.exists(os.path.join(t, "in.ec")) and h.poll() is None and n < 9000:
                     time.sleep(0.2)
                     n += 1
                 out = subprocess.run([sys.executable, me, "--box"], env=e, capture_output=True, text=True)
                 check("a REAL hold by another lane refuses a probe from outside it", out.returncode, 4)
                 check("and that refusal names the lane holding", "cowir-zz" in (out.stdout + out.stderr), True)
-                got = open(os.path.join(t, "in.ec")).read().strip() if os.path.exists(os.path.join(t, "in.ec")) else "never ran"
+                got = open(os.path.join(t, "in.ec")).read().strip() if os.path.exists(os.path.join(t, "in.ec")) else ("never ran (hold exited %s)" % h.poll() if h.poll() is not None else "still running after %d s" % (n // 5))
                 check("the SAME question from inside that hold is allowed (your own slot)", got, "0")
             finally:
                 open(os.path.join(t, "go"), "w").write("")
-                h.wait(timeout=180)
+                h.wait(timeout=1800)
             check("the hold's marker is gone afterwards", os.path.exists(os.path.join(t, "slot")), False)
         else:
             fails.append("tools/box_hold.sh is missing: the real-hold arms did not run")
