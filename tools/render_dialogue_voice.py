@@ -1151,14 +1151,42 @@ def bark_heard(repo: Path, sfx: dict, keys: list, cache: Path) -> dict:
     if any(old.get(k, {}).get("sha") != sfx[k].get("source_sha", "") for k in keys):
         ensure_whisper_runtime()
     out = {}
+    cache.parent.mkdir(parents=True, exist_ok=True)
     for k in keys:
         sha = sfx[k].get("source_sha", "")
         hit = old.get(k)
-        out[k] = hit["heard"] if hit and hit.get("sha") == sha else whisper(repo / sfx[k]["file"])
+        if hit and hit.get("sha") == sha:
+            out[k] = hit["heard"]
+            continue
+        out[k] = whisper(repo / sfx[k]["file"])
         old[k] = {"sha": sha, "heard": out[k]}
-    cache.parent.mkdir(parents=True, exist_ok=True)
-    cache.write_text(json.dumps(old, indent=1, ensure_ascii=False) + "\n")
+        cache.write_text(json.dumps(old, indent=1, ensure_ascii=False) + "\n")
     return out
+
+
+def _bark_cache_survives_a_cut() -> bool:
+    """A run cut off after one transcription keeps that one: the next run does not hear it again."""
+    g, heard = globals(), []
+    saved = g["ensure_whisper_runtime"], g["whisper"]
+    g["ensure_whisper_runtime"] = lambda: None
+
+    def cut(path):
+        if heard:
+            raise KeyboardInterrupt
+        heard.append(path.name)
+        return "Hi."
+    g["whisper"] = cut
+    try:
+        with tempfile.TemporaryDirectory(dir=REPO / "tmp") as d:
+            cache = Path(d) / "heard.json"
+            sfx = {"voice_a_b": {"file": "b.ogg", "source_sha": "s1"}, "voice_a_c": {"file": "c.ogg", "source_sha": "s2"}}
+            try:
+                bark_heard(Path(d), sfx, ["voice_a_b", "voice_a_c"], cache)
+            except KeyboardInterrupt:
+                pass
+            return cache.exists() and "voice_a_b" in json.loads(cache.read_text())
+    finally:
+        g["ensure_whisper_runtime"], g["whisper"] = saved
 
 
 def _bark_heard_runtime() -> tuple:
@@ -1435,6 +1463,7 @@ def selftest() -> int:
         ("a bark text with no clip is named", audit_barks({}, {"voice_a_b": "Hi."}, {})[1] == ["voice_a_b"]),
         ("a bark audit with a take to transcribe finds Whisper first", _bark_heard_runtime()[0]),
         ("a bark audit served from its cache needs no Whisper", _bark_heard_runtime()[1]),
+        ("a bark audit cut off keeps what it already heard", _bark_cache_survives_a_cut()),
         ("a cleared bark leaves the list until its take changes", _bark_after_clear()),
         ("the bark playlist holds the barks under the bar, worst first", _bark_playlist_order()),
     ]
