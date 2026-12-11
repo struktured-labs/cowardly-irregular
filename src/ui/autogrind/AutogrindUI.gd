@@ -936,7 +936,7 @@ func _build_footer(vp_size: Vector2) -> void:
 	_add_pixel_border(pd_btn, pd_btn.size)
 
 	_permadeath_toggle_label = Label.new()
-	_permadeath_toggle_label.text = "OPTIONS / [P] PERMADEATH: %s" % ("ON" if _staking_on() else "OFF")
+	_permadeath_toggle_label.text = _permadeath_caption(_staking_on())
 	_permadeath_toggle_label.position = Vector2(_grew(8), tog_pad)
 	_permadeath_toggle_label.add_theme_font_size_override("font_size", tog_px)
 	_permadeath_toggle_label.add_theme_color_override(
@@ -1036,7 +1036,7 @@ func _toggle_px() -> int:
 func _toggle_w() -> float:
 	var ls_key: String = _pad_or_key(InputProfileManager.button_name_for_index(JOY_BUTTON_X), "H")
 	return maxf(_grew(200), maxf(_text_width_in_tree("%s LUDICROUS: OFF" % ls_key, _toggle_px()),
-		_text_width_in_tree("OPTIONS / [P] PERMADEATH: OFF", _toggle_px())) + 2.0 * _grew(8))
+		_text_width_in_tree(_permadeath_caption(false), _toggle_px())) + 2.0 * _grew(8))
 
 
 func _toggle_h() -> float:
@@ -2214,6 +2214,16 @@ func _options_row_name(id: String) -> String:
 			var paren := label.rfind("(")
 			return (label.substr(0, paren) if paren > 0 else label).strip_edges()
 	return ""
+
+
+## A pad has no P key: it reaches permadeath through the options ring its shoulders open, so name those.
+func _permadeath_caption(on: bool, device_name: String = "") -> String:
+	var state: String = "ON" if on else "OFF"
+	var l_sh: String = InputProfileManager.button_name_for_index(JOY_BUTTON_LEFT_SHOULDER, device_name)
+	if l_sh == "":
+		return "OPTIONS / [P] PERMADEATH: %s" % state
+	var r_sh: String = InputProfileManager.button_name_for_index(JOY_BUTTON_RIGHT_SHOULDER, device_name)
+	return "%s/%s OPTIONS / PERMADEATH: %s" % [l_sh, r_sh, state]
 
 
 ## Pad name AND keyboard key when a pad is present; the key alone when it is not.

@@ -10512,6 +10512,7 @@ func _on_muse_answered(muse_id: String, _targets: Array) -> void:
 	var muse: Dictionary = MuseSystem.muse(muse_id)
 	if muse.is_empty():
 		return
+	SoundManager.play_flourish("muse_cameo")  # own voice, so a petition never cuts the Bard's song cue
 	var panel := PanelContainer.new()
 	panel.name = "MusicCameoBanner"
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE

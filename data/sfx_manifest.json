@@ -218,6 +218,12 @@
       "prompt_influence": 0.8,
       "source": "tools/gen_chiptune_sfx.py song"
     },
+    "muse_cameo": {
+      "file": "assets/audio/sfx/muse_cameo.ogg",
+      "prompt": "SYNTHESISED, not generated — a Muse appearing (#502), for a Bard's petition and a music cameo alike; the banner had no sound. A quick plucked climb up a D major 7 (D5 F#5 A5 C#6) to a held top D with light vibrato and a soft octave shimmer: something arriving, not an attack. Stepped, never slid, low-passed under 2.4 kHz. Plays on the flourish voice so it never cuts the Bard's own song cue. Measured -13.8 LUFS, 1.2 LU under ability_song.",
+      "duration_seconds": 0.95,
+      "source": "tools/gen_chiptune_sfx.py muse_cameo"
+    },
     "ability_summon": {
       "file": "assets/audio/sfx/ability_summon.ogg",
       "prompt": "SYNTHESISED, not generated — held low root+fifth drone with a noise swell and a sub thump. All seven summons (summon_ifrit/summon_shiva/summon_ramuh/summon_bahamut by ability id, now Overclock/Cold Storage/Surge Protector/Legacy System, plus rat_swarm/royal_summon/pack_call) played the melee thump. Weight comes from held low pitch, NOT a descending glide — a fall is a sweep too. Run the tool.",
@@ -22645,13 +22651,13 @@
       "speaker": "Bard",
       "line": "I'll take it.",
       "spoken": "I'll take it.",
-      "source_sha": "682ec6df1c02d2ae",
+      "source_sha": "52e4c66dc860c688",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "I'll take it. I'll...",
-      "gain_db": -0.4
+      "seed": 7,
+      "whisper_heard": "I'll take it.",
+      "gain_db": 1.0
     },
     "hero_line_rogue_0005": {
       "description": "Rogue voiced dialogue (world1_chapter2)",
@@ -24577,13 +24583,13 @@
       "speaker": "Rogue",
       "line": "That happens.",
       "spoken": "That happens.",
-      "source_sha": "eee18c3412f56b3f",
+      "source_sha": "a8d346536ea73dd7",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
-      "seed": 10,
-      "whisper_heard": "That happens. That happens.",
-      "gain_db": 2.8
+      "seed": 7,
+      "whisper_heard": "That happens",
+      "gain_db": -0.6
     },
     "hero_line_mage_0054": {
       "description": "Mage voiced dialogue (event_chat_first_party_wipe)",
