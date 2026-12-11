@@ -267,7 +267,7 @@ def patch_web_shell(build_dir, music_packs):
 
 
 # #578 Option B (struktured 2026-12-08): web/shell.html registers the worker as
-# index.service.worker.js?lowmem=1 on a Tesla or a <= 4 GB device. There the worker
+# index.service.worker.js?lowmem=1 only when the page URL has ?lowmem=1 (opt-in since .879). There the worker
 # must not hold the big files (pck, music packs, wasm): served out of Cache Storage
 # they killed the first reload on a 1950 MB tab. Desktop keeps the cache.
 LOW_MEMORY_MARK = "COWIR_LOW_MEMORY"
@@ -642,18 +642,20 @@ def selftest():
             tesla = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
                      "Chrome/140.0.7339.207 Safari/537.36 Tesla/2026.26.100.1")
             desk = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/140.0 Safari/537.36"
-            cases = ((tesla, "undefined", True), (tesla, "8", True), (desk, "8", False),
-                     (desk, "4", True), (desk, "2", True), (desk, "undefined", False))
-            for ua, dm, want in cases:
+            cases = ((tesla, "undefined", "", False), (tesla, "2", "", False), (desk, "2", "", False),
+                     (desk, "8", "", False), (tesla, "undefined", "?lowmem=1", True), (desk, "8", "?x=1&lowmem=1", True),
+                     (desk, "8", "?lowmem=0", False))
+            for ua, dm, search, want in cases:
                 js = ("const navigator={userAgent:" + json.dumps(ua) + ",deviceMemory:" + dm + "};"
+                      "const location={search:" + json.dumps(search) + "};"
                       "const GODOT_CONFIG={serviceWorker:'index.service.worker.js'};" + block +
                       "process.stdout.write(GODOT_CONFIG.serviceWorker);")
                 r = subprocess.run([node_bin, "-e", js], capture_output=True, text=True, timeout=30)
                 assert r.returncode == 0, r.stderr[:300]
                 got = r.stdout.endswith("?lowmem=1")
-                assert got == want, f"ua={ua[-24:]!r} deviceMemory={dm}: lowmem={got}, want {want}"
+                assert got == want, f"ua={ua[-24:]!r} deviceMemory={dm} search={search!r}: lowmem={got}, want {want}"
 
-        arm("web/shell.html flags a Tesla or a <= 4 GB device for the worker", _shell_low_memory_rule)
+        arm("web/shell.html asks for the low-memory worker only on a ?lowmem=1 page URL", _shell_low_memory_rule)
 
     print(f"[pck-split] selftest {passed} passed, {failed} failed")
     return 0 if failed == 0 else 4

@@ -29,7 +29,11 @@ const AREA := "cave"
 
 
 func before_each() -> void:
+	## Start from silence: stop_music keeps the old .stream, so an earlier file's cave bed made the CONTROL read before == after.
+	SoundManager.stop_music()
 	SoundManager.discard_interrupted_area_bed()
+	SoundManager._music_player.stream = null
+	await get_tree().process_frame
 
 
 func after_each() -> void:

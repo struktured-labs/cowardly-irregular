@@ -1032,6 +1032,11 @@ func lift_held_box() -> void:
 		_dialogue_box.position.y = float(MARGIN)
 
 
+## Put a lifted held box back where a dialogue line sits, once the menu that needed the room is gone.
+func seat_held_box() -> void:
+	_seat_box()
+
+
 func _seat_box() -> void:
 	if _dialogue_box != null and is_instance_valid(_dialogue_box):
 		_dialogue_box.position.y = get_viewport().get_visible_rect().size.y - _dialogue_box.size.y - float(MARGIN)

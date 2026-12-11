@@ -81,6 +81,7 @@ func setup(target: Combatant, game_party: Array = []) -> void:
 
 func _build_ui() -> void:
 	"""Build the menu UI"""
+	PadCaptionRefresh.watch(self, _build_ui)  # footer names the pad; rebuild when it comes, goes or is rebound
 	for child in get_children():
 		child.queue_free()
 	_slot_labels.clear()
