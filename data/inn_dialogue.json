@@ -57,7 +57,7 @@
       "farewell": "Keep to the path. Don't follow the lights. Especially the kind ones."
     },
     "ironhaven": {
-      "greeting": "Inn's above the forge. Warm year-round, whether you asked for warm or not.",
+      "greeting": "Ironclad Inn, Miner's Tavern: two signs, same beds. The forge keeps them warm whether you asked or not.",
       "rest_prompt": "%d gold. Room's sooted. Bed's iron-framed. Comes with earplugs.",
       "rest_confirm": "Forge runs through the night shift. You'll sleep through it. Or you won't.",
       "rest_complete": [
