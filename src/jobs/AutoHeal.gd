@@ -1563,8 +1563,10 @@ static func _free_mp_reaches(party: Array, t: Combatant) -> bool:
 
 
 ## Whether `m` knows a spell Auto-Heal pays MP for (heal, revive, cleanse or regen) that has someone to land on right
-## now: only then is their MP worth topping up, so a refill never happens with nothing in the readout to show for it.
+## now and `m` can cast (not silenced): only then is their MP worth topping up, so a refill never happens with nothing in the readout to show for it.
 static func _has_paid_work(m: Combatant, party: Array) -> bool:
+	if not _can_use_magic(m):
+		return false
 	var regen_ok := _nothing_urgent(party)
 	for id in m.get_known_abilities():
 		var ability: Dictionary = JobSystem.get_ability(str(id))
@@ -1616,6 +1618,17 @@ static func _top_up_mp(party: Array, ctx: Dictionary) -> void:
 			if gave <= 0:
 				break
 			ctx["restored"] = int(ctx["restored"]) + gave
+
+
+## Heal rounds per run: each needs HP to rise, so this only bounds a party whose free refills never run dry.
+const MAX_HEAL_ROUNDS := 64
+
+
+static func _party_hp(party: Array) -> int:
+	var n := 0
+	for m in party:
+		n += int(m.current_hp) if _alive(m) else 0
+	return n
 
 
 ## Below this share of max HP a member is worth a Regen (struktured 2026-12-10).
@@ -1804,10 +1817,14 @@ static func run(party: Array) -> Dictionary:
 			if not lifted.is_empty():
 				_note_cured(cured, str(t.combatant_name), lifted)
 
-	## 3. HEAL the hurt with the planner, then consumables for what MP couldn't cover.
-	_top_up_mp(party, ctx)
-	var input := gather(party)
-	if not (input["healers"] as Array).is_empty():
+	## 3. HEAL the hurt with the planner, then consumables for what MP couldn't cover. Free Pray/Channel refill between
+	## rounds, so the planner runs again while a round still raises someone's HP.
+	for _heal_round in range(MAX_HEAL_ROUNDS):
+		_top_up_mp(party, ctx)
+		var hp_before := _party_hp(party)
+		var input := gather(party)
+		if (input["healers"] as Array).is_empty():
+			break
 		var p := plan(input["members"], input["healers"])
 		for step in p["casts"]:
 			var caster: Combatant = party[int(input["healers"][int(step["healer"])]["member"])]
@@ -1818,6 +1835,8 @@ static func run(party: Array) -> Dictionary:
 			if bool(rr.get("ok", false)):
 				var key := "%s: %s" % [caster.combatant_name, str(JobSystem.get_ability(str(step["spell"])).get("name", step["spell"]))]
 				ctx["casts"][key] = 1 + int(ctx["casts"].get(key, 0))
+		if _party_hp(party) <= hp_before:
+			break
 	## 4. REGEN whoever is still low, once nothing more urgent is pending; spells before the bag, as everywhere.
 	_top_up_mp(party, ctx)
 	_regen_the_low(party, ctx)
