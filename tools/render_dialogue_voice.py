@@ -30,6 +30,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import urllib.request
 from pathlib import Path
 
@@ -707,6 +708,18 @@ def ensure_whisper_runtime() -> None:
         os.execve(WHISPER_PY, [WHISPER_PY, str(entry), *sys.argv[1:]], env)
 
 
+def job_key(rec: dict) -> str:
+    """The manifest key a render lands under: a re-cast bark keeps its own, a dialogue line takes the next hero_line number."""
+    return rec.get("key") or variant_key(rec["job"], rec["index"])
+
+
+def take_source_sha(rec: dict, line: str, ogg: Path) -> str:
+    """A bark's source_sha hashes the TEXT the bubble shows (test_party_voice_pack_regression compares it); a cutscene line's hashes its audio."""
+    if rec.get("scene") == "party_barks":
+        return hashlib.sha256(line.encode("utf-8")).hexdigest()[:16]
+    return hashlib.sha256(ogg.read_bytes()).hexdigest()[:16]
+
+
 def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
     ensure_whisper_runtime()
     wav_dir = out / "wav"
@@ -720,7 +733,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
         n = rec["index"]
         line = rec["text"]
         spoken = rec.get("spoken") or spoken_form(line)
-        key = variant_key(job, n)
+        key = job_key(rec)
         print(f"\n=== {job} {rec['scene']} [{n}] {line!r} ===", flush=True)
         best = None
         extra_tried = None
@@ -777,7 +790,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
         short = short_of_target(lufs, peak)
         if short > 0:
             print(f"  WARNING: plays {short} dB below {TARGET_LUFS} LUFS even at gain {g:+}; no seed was loud enough", flush=True)
-        sha = hashlib.sha256(ogg_final.read_bytes()).hexdigest()[:16]
+        sha = take_source_sha(rec, line, ogg_final)
         row = {
             "job": job,
             "index": n,
@@ -1130,6 +1143,22 @@ def bark_texts(personas: dict) -> dict:
     return out
 
 
+def bark_recast_jobs(keys: list, texts: dict, sfx: dict) -> list:
+    """Render jobs for already-recorded party barks, under their own keys, saying the text their bubble shows."""
+    jobs = []
+    for key in keys:
+        if key not in texts or not isinstance(sfx.get(key), dict):
+            raise SystemExit(f"--recast names a bark with no text or no recording: {key}")
+        job = key.split("_")[1]
+        if job not in VOICE_META:
+            raise SystemExit(f"--recast cannot render {key}: no free-engine voice for the {job} (Fighter waits on the Harry ruling)")
+        text = texts[key]
+        jobs.append({"job": job, "key": key, "existing_key": key, "recast": True, "speaker": VOICE_META[job]["speaker"],
+                     "text": text, "spoken": sfx[key].get("spoken") or spoken_form(text), "file": "data/job_personas.json",
+                     "scene": "party_barks", "cutscene_id": "party_barks", "index": 0})
+    return jobs
+
+
 def audit_barks(sfx: dict, texts: dict, heard: dict) -> tuple:
     """(low, voiceless): barks whose take scores under the bar against the text their key shows, worst first, and texts with no clip.
 
@@ -1246,6 +1275,24 @@ def _playlist_holds_the_listen_list() -> bool:
     pron = {"queue": ["K Y UW1"], "cue": ["K Y UW1"], "bread": ["B R EH1 D"], "brain": ["B R EY1 N"]}
     paths = [x for x in audit_playlist(audit_manifest(sfx, pron), sfx, Path("/r")).splitlines() if not x.startswith("#")]
     return paths == [str(Path("/r/a.ogg").resolve())]
+
+
+def _bark_sha_is_its_text() -> bool:
+    with tempfile.TemporaryDirectory() as d:
+        ogg = Path(d) / "a.ogg"
+        ogg.write_bytes(b"take audio")
+        line = "Mercy, delivered firmly."
+        bark = take_source_sha({"scene": "party_barks"}, line, ogg)
+        scene = take_source_sha({"scene": "w1_intro"}, line, ogg)
+        return bark == hashlib.sha256(line.encode()).hexdigest()[:16] == "78c46fc3844f7d8f" and scene == hashlib.sha256(b"take audio").hexdigest()[:16]
+
+
+def _refuses(fn) -> bool:
+    try:
+        fn()
+    except SystemExit:
+        return True
+    return False
 
 
 def _bark_after_clear() -> bool:
@@ -1415,6 +1462,11 @@ def selftest() -> int:
         ("a bark text with no clip is named", audit_barks({}, {"voice_a_b": "Hi."}, {})[1] == ["voice_a_b"]),
         ("a cleared bark leaves the list until its take changes", _bark_after_clear()),
         ("the bark playlist holds the barks under the bar, worst first", _bark_playlist_order()),
+        ("a re-cast bark keeps its own key and says its bubble's text", [(j["key"], j["job"], j["text"]) for j in bark_recast_jobs(["voice_rogue_victory_2"], {"voice_rogue_victory_2": "Mine."}, {"voice_rogue_victory_2": {"file": "f"}})] == [("voice_rogue_victory_2", "rogue", "Mine.")]),
+        ("a bark with no recording is refused, not rendered new", _refuses(lambda: bark_recast_jobs(["voice_rogue_x"], {"voice_rogue_x": "Hi."}, {}))),
+        ("a re-cast bark renders under its own key, a line under its hero_line number", [job_key(j) for j in bark_recast_jobs(["voice_rogue_victory_2"], {"voice_rogue_victory_2": "Mine."}, {"voice_rogue_victory_2": {"file": "f"}})] + [job_key({"job": "rogue", "index": 7})] == ["voice_rogue_victory_2", variant_key("rogue", 7)]),
+        ("a re-recorded bark keeps the text sha the game compares, not its audio's", _bark_sha_is_its_text()),
+        ("a Fighter bark is refused", _refuses(lambda: bark_recast_jobs(["voice_fighter_x"], {"voice_fighter_x": "Hi."}, {"voice_fighter_x": {"file": "f"}}))),
     ]
     for name, ok in arms:
         print(f"  {'ok  ' if ok else 'FAIL'} {name}")
@@ -1499,7 +1551,11 @@ def main() -> int:
             print(f"NEAR-NAME  {n:4}  {sp!r} is spelled almost like the voiced {who!r}")
         print(f"{len(near)} cutscene speaker(s) one spelling away from a voiced boss ({sum(n for _, n in near.values())} line(s) play as blips).")
         return 0
-    if not args.files:
+    recast = frozenset(k for k in args.recast.split(",") if k)
+    texts = bark_texts(json.loads((repo / "data" / "job_personas.json").read_text()))
+    barks = bark_recast_jobs(sorted(k for k in recast if k.startswith("voice_")), texts, _manifest_sfx(repo))
+    recast -= {b["key"] for b in barks}
+    if not args.files and not barks:
         raise SystemExit("name the dialogue files to read (or pass --audit)")
     files = []
     for raw in args.files:
@@ -1507,7 +1563,8 @@ def main() -> int:
         if not path.exists():
             raise SystemExit(f"missing dialogue file: {raw}")
         files.append(path.resolve())
-    renderable, skipped = extract_jobs(files, repo, frozenset(k for k in args.recast.split(",") if k), parse_say(args.say))
+    renderable, skipped = extract_jobs(files, repo, recast, parse_say(args.say)) if files or recast else ([], [])
+    renderable += barks
     print(
         f"extract: {len(renderable)} chatterbox clips, {len(skipped)} fighter lines skipped, "
         f"from {len(files)} file(s)",
