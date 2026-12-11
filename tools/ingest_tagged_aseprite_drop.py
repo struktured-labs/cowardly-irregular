@@ -478,9 +478,11 @@ DROPS_20260903 = {
         # "Celebration" is the ARTIST's label for the victory pose; the engine's slot is "victory".
         "map": {"idle": ("Idle", 0, 0), "weak": ("Weak", 0, 0), "dead": ("Dead", 0, 0),
                 "victory": ("Celebration", 0, 0),
-                "attack": ("ATK", 0, 0), "stab": ("ATK", 0, 0)},
-                # 2026-12-03 drop added "get dmg" (5 frames, 15-19) but it is NOT mapped yet: hit_<world> are 4 frames and
-                # test_a_battle_move_keeps_its_world_costume requires the artist's count, so they must be rebuilt with it.
+                "attack": ("ATK", 0, 0), "stab": ("ATK", 0, 0),
+                # 2026-12-03 drop added "get dmg" (5 frames, 15-19, his lower-case name). It replaces hit, the artist's
+                # idle used as a placeholder (35d0be193): his pixels, so no backup. hit_<world> still show the OLD pose,
+                # padded 4 -> 5 frames (last repeated) for test_a_battle_move_keeps_its_world_costume; regen when credits return.
+                "hit": ("get dmg", 0, 0)},
     },
     "cleric": {
         "src": "Cleric Main design.aseprite",

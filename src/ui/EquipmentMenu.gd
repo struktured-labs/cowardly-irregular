@@ -101,6 +101,7 @@ func _all_catalog_ids(catalog: Dictionary) -> Array:
 
 func _build_ui() -> void:
 	"""Build the menu UI"""
+	PadCaptionRefresh.watch(self, _build_ui)  # footer names the pad; rebuild when it comes, goes or is rebound
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()

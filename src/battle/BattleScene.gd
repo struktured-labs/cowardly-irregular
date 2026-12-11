@@ -2506,6 +2506,9 @@ func _reposition_battle_log_panel_now() -> void:
 	var enemy_panel := get_node_or_null("UI/EnemyStatusPanel")
 	if not log_panel or not enemy_panel or not is_instance_valid(enemy_panel):
 		return
+	## The enemy list's cap reserves this log's chrome: refit it first so a grown header takes its room back from the list.
+	if _ui_manager and _ui_manager.has_method("_fit_enemy_scroll"):
+		_ui_manager._fit_enemy_scroll()
 	var enemy_bottom: float = enemy_panel.position.y + enemy_panel.size.y
 	if enemy_bottom <= 0.0:
 		return  # layout not settled yet
