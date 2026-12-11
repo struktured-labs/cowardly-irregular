@@ -271,7 +271,7 @@ func _place_signposts() -> void:
 		# The Threshold (north)
 		{"pos": Vector2(19, 6), "text": "↑ The Threshold — geometry dissolves"},
 		# The Question (center — no arrow; it's a marker)
-		{"pos": Vector2(16, 19), "text": "The Question ? one spot of color"},
+		{"pos": Vector2(16, 19), "text": "The Question — one spot of color"},
 	]
 	for s in signs:
 		var post = Signpost.new()

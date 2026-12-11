@@ -5,6 +5,8 @@
     "ability_fire": {
       "members": {
         "ability_fire": {
+          "file": "assets/audio/sfx/ability_fire.ogg",
+          "md5": "78a5027bc650724a5fa515b56ef31a40",
           "lufs": -15.7,
           "ch": 1,
           "lufs_mono": -15.7,
@@ -12,6 +14,8 @@
           "ch_div": 0.0
         },
         "ability_fire_v2": {
+          "file": "assets/audio/sfx/ability_fire_v2.ogg",
+          "md5": "8f0246c32ca2bdcec1e424933eae2ade",
           "lufs": -17.8,
           "ch": 1,
           "lufs_mono": -17.8,
@@ -19,6 +23,8 @@
           "ch_div": 0.0
         },
         "ability_fire_v3": {
+          "file": "assets/audio/sfx/ability_fire_v3.ogg",
+          "md5": "e5b001cc3b61b39155304ef201f1e3e0",
           "lufs": -15.0,
           "ch": 1,
           "lufs_mono": -15.0,
@@ -36,6 +42,8 @@
     "ability_heal": {
       "members": {
         "ability_heal": {
+          "file": "assets/audio/sfx/ability_heal.ogg",
+          "md5": "c827a4cb62e68cc3b2c9ea7b62a5c343",
           "lufs": -17.8,
           "ch": 1,
           "lufs_mono": -17.8,
@@ -43,13 +51,17 @@
           "ch_div": 0.0
         },
         "ability_heal_v2": {
-          "lufs": -10.6,
+          "file": "assets/audio/sfx/ability_heal_v2.ogg",
+          "md5": "743259fc2ff3b1992cbd73da09626a7b",
+          "lufs": -15.9,
           "ch": 2,
-          "lufs_mono": -16.1,
-          "rms": -13.79,
-          "ch_div": 1.64
+          "lufs_mono": -21.5,
+          "rms": -19.16,
+          "ch_div": 1.63
         },
         "ability_heal_v3": {
+          "file": "assets/audio/sfx/ability_heal_v3.ogg",
+          "md5": "c07ba5816a83908667642d203c412bc9",
           "lufs": -11.4,
           "ch": 2,
           "lufs_mono": -14.4,
@@ -57,16 +69,18 @@
           "ch_div": 0.02
         }
       },
-      "spread": 7.2,
-      "spread_mono": 3.4,
-      "spread_rms": 4.0,
-      "ch_div_max": 1.64,
+      "spread": 6.4,
+      "spread_mono": 7.1,
+      "spread_rms": 5.1,
+      "ch_div_max": 1.63,
       "unmeasurable": false,
       "mixed_channels": true
     },
     "ability_ice": {
       "members": {
         "ability_ice": {
+          "file": "assets/audio/sfx/ability_ice.ogg",
+          "md5": "d2bde9497a8e0a3de4c11878aec66868",
           "lufs": -15.4,
           "ch": 1,
           "lufs_mono": -15.4,
@@ -74,6 +88,8 @@
           "ch_div": 0.0
         },
         "ability_ice_v2": {
+          "file": "assets/audio/sfx/ability_ice_v2.ogg",
+          "md5": "dec050491822b4a8e03a77a20fa02f3d",
           "lufs": -17.8,
           "ch": 1,
           "lufs_mono": -17.8,
@@ -81,6 +97,8 @@
           "ch_div": 0.0
         },
         "ability_ice_v3": {
+          "file": "assets/audio/sfx/ability_ice_v3.ogg",
+          "md5": "4449319bee1538461fbf0bbde4dbd259",
           "lufs": -12.6,
           "ch": 1,
           "lufs_mono": -12.6,
@@ -98,6 +116,8 @@
     "ability_lightning": {
       "members": {
         "ability_lightning": {
+          "file": "assets/audio/sfx/ability_lightning.ogg",
+          "md5": "3333d87fb7545457402280e37ec59a12",
           "lufs": -16.4,
           "ch": 1,
           "lufs_mono": -16.4,
@@ -105,6 +125,8 @@
           "ch_div": 0.0
         },
         "ability_lightning_v2": {
+          "file": "assets/audio/sfx/ability_lightning_v2.ogg",
+          "md5": "e3f0c4edd9e29f87d8857e75d6ae1619",
           "lufs": -17.8,
           "ch": 1,
           "lufs_mono": -17.8,
@@ -112,6 +134,8 @@
           "ch_div": 0.0
         },
         "ability_lightning_v3": {
+          "file": "assets/audio/sfx/ability_lightning_v3.ogg",
+          "md5": "f60c6ed5fa3e0cbe42fe5ed29aa5576f",
           "lufs": -15.7,
           "ch": 1,
           "lufs_mono": -15.7,
@@ -129,6 +153,8 @@
     "buff": {
       "members": {
         "buff": {
+          "file": "assets/audio/sfx/buff.ogg",
+          "md5": "ea27a872b0b0057281b98f0f40e68faa",
           "lufs": -11.1,
           "ch": 2,
           "lufs_mono": -14.2,
@@ -136,6 +162,8 @@
           "ch_div": 0.01
         },
         "buff_v2": {
+          "file": "assets/audio/sfx/buff_v2.ogg",
+          "md5": "a5eabea9687b372b7a99d84fbcb464fe",
           "lufs": -18.1,
           "ch": 1,
           "lufs_mono": -18.1,
@@ -143,6 +171,8 @@
           "ch_div": 0.0
         },
         "buff_v3": {
+          "file": "assets/audio/sfx/buff_v3.ogg",
+          "md5": "60e21362f43bf23d39cb582e4a404c92",
           "lufs": -16.1,
           "ch": 1,
           "lufs_mono": -16.1,
@@ -160,13 +190,17 @@
     "debuff": {
       "members": {
         "debuff": {
-          "lufs": -10.0,
+          "file": "assets/audio/sfx/debuff.ogg",
+          "md5": "9c77550e4ac99a3dd9630e06bdeed928",
+          "lufs": -15.3,
           "ch": 2,
-          "lufs_mono": -13.1,
-          "rms": -16.58,
-          "ch_div": 0.17
+          "lufs_mono": -21.3,
+          "rms": -19.41,
+          "ch_div": 0.08
         },
         "debuff_v2": {
+          "file": "assets/audio/sfx/debuff_v2.ogg",
+          "md5": "6cbfcc9801c0575e4311b5beed4b5c97",
           "lufs": -15.9,
           "ch": 1,
           "lufs_mono": -15.9,
@@ -174,6 +208,8 @@
           "ch_div": 0.0
         },
         "debuff_v3": {
+          "file": "assets/audio/sfx/debuff_v3.ogg",
+          "md5": "65e0431a5376e80a385042a221252e83",
           "lufs": -16.1,
           "ch": 1,
           "lufs_mono": -16.1,
@@ -181,16 +217,18 @@
           "ch_div": 0.0
         }
       },
-      "spread": 6.1,
-      "spread_mono": 3.0,
-      "spread_rms": 3.0,
-      "ch_div_max": 0.17,
+      "spread": 0.8,
+      "spread_mono": 5.4,
+      "spread_rms": 4.1,
+      "ch_div_max": 0.08,
       "unmeasurable": false,
       "mixed_channels": true
     },
     "footstep_grass": {
       "members": {
         "footstep_grass": {
+          "file": "assets/audio/sfx/footstep_grass.ogg",
+          "md5": "667835471fddb9d468f0b79f7d1e6f10",
           "lufs": null,
           "ch": 2,
           "lufs_mono": null,
@@ -198,6 +236,8 @@
           "ch_div": 0.0
         },
         "footstep_grass_v2": {
+          "file": "assets/audio/sfx/footstep_grass_v2.ogg",
+          "md5": "aff8cad0e1a9b89802bdace1def65304",
           "lufs": null,
           "ch": 2,
           "lufs_mono": null,
@@ -205,6 +245,8 @@
           "ch_div": 0.0
         },
         "footstep_grass_v3": {
+          "file": "assets/audio/sfx/footstep_grass_v3.ogg",
+          "md5": "90a2def48d7d11f50abe1a76bac70d68",
           "lufs": null,
           "ch": 2,
           "lufs_mono": null,
@@ -222,6 +264,8 @@
     "footstep_metal": {
       "members": {
         "footstep_metal": {
+          "file": "assets/audio/sfx/footstep_metal.ogg",
+          "md5": "8a4db8205833f630df74481cdf2d13df",
           "lufs": null,
           "ch": 2,
           "lufs_mono": null,
@@ -229,6 +273,8 @@
           "ch_div": 0.0
         },
         "footstep_metal_v2": {
+          "file": "assets/audio/sfx/footstep_metal_v2.ogg",
+          "md5": "21902556cb979d2d96fb731ca0bd2ec8",
           "lufs": null,
           "ch": 2,
           "lufs_mono": null,
@@ -236,6 +282,8 @@
           "ch_div": 0.0
         },
         "footstep_metal_v3": {
+          "file": "assets/audio/sfx/footstep_metal_v3.ogg",
+          "md5": "93f91f5114894ae8c6c8abc4b347317c",
           "lufs": null,
           "ch": 2,
           "lufs_mono": null,
@@ -253,6 +301,8 @@
     "footstep_sand": {
       "members": {
         "footstep_sand": {
+          "file": "assets/audio/sfx/footstep_sand.ogg",
+          "md5": "1b4bf93b49f606e0398cf15fe38725b6",
           "lufs": null,
           "ch": 2,
           "lufs_mono": null,
@@ -260,6 +310,8 @@
           "ch_div": 0.0
         },
         "footstep_sand_v2": {
+          "file": "assets/audio/sfx/footstep_sand_v2.ogg",
+          "md5": "1381f700114014abda718e33e79d618b",
           "lufs": null,
           "ch": 2,
           "lufs_mono": null,
@@ -267,6 +319,8 @@
           "ch_div": 0.0
         },
         "footstep_sand_v3": {
+          "file": "assets/audio/sfx/footstep_sand_v3.ogg",
+          "md5": "a8be979dd9444c2057484e1d1005f0b7",
           "lufs": null,
           "ch": 2,
           "lufs_mono": null,
@@ -284,6 +338,8 @@
     "footstep_snow": {
       "members": {
         "footstep_snow": {
+          "file": "assets/audio/sfx/footstep_snow.ogg",
+          "md5": "30ff4a43c4554ec23253e10df5fabb59",
           "lufs": null,
           "ch": 2,
           "lufs_mono": null,
@@ -291,6 +347,8 @@
           "ch_div": 0.0
         },
         "footstep_snow_v2": {
+          "file": "assets/audio/sfx/footstep_snow_v2.ogg",
+          "md5": "b26c4ebb592642b3a0251702d3b28ebe",
           "lufs": null,
           "ch": 2,
           "lufs_mono": null,
@@ -298,6 +356,8 @@
           "ch_div": 0.0
         },
         "footstep_snow_v3": {
+          "file": "assets/audio/sfx/footstep_snow_v3.ogg",
+          "md5": "93561fc2d0791dea75baea8414948a34",
           "lufs": null,
           "ch": 2,
           "lufs_mono": null,
@@ -315,6 +375,8 @@
     "footstep_stone": {
       "members": {
         "footstep_stone": {
+          "file": "assets/audio/sfx/footstep_stone.ogg",
+          "md5": "6f1cbc71708f6a87e84774845a10348d",
           "lufs": null,
           "ch": 2,
           "lufs_mono": null,
@@ -322,6 +384,8 @@
           "ch_div": 0.0
         },
         "footstep_stone_v2": {
+          "file": "assets/audio/sfx/footstep_stone_v2.ogg",
+          "md5": "25b8f46976ac6c3abb483ab3abdf829f",
           "lufs": null,
           "ch": 2,
           "lufs_mono": null,
@@ -329,6 +393,8 @@
           "ch_div": 0.0
         },
         "footstep_stone_v3": {
+          "file": "assets/audio/sfx/footstep_stone_v3.ogg",
+          "md5": "f39a3383e3a7db461c918181ce476512",
           "lufs": null,
           "ch": 2,
           "lufs_mono": null,
@@ -346,6 +412,8 @@
     "footstep_wood": {
       "members": {
         "footstep_wood": {
+          "file": "assets/audio/sfx/footstep_wood.ogg",
+          "md5": "abe7e869edd83bdaa4705137d3d4c3fd",
           "lufs": null,
           "ch": 2,
           "lufs_mono": null,
@@ -353,6 +421,8 @@
           "ch_div": 0.0
         },
         "footstep_wood_v2": {
+          "file": "assets/audio/sfx/footstep_wood_v2.ogg",
+          "md5": "c36d90d3b3e408938024d76aac113ad6",
           "lufs": null,
           "ch": 2,
           "lufs_mono": null,
@@ -360,6 +430,8 @@
           "ch_div": 0.0
         },
         "footstep_wood_v3": {
+          "file": "assets/audio/sfx/footstep_wood_v3.ogg",
+          "md5": "d4656afcc68543e252b1a138bb09f7b5",
           "lufs": null,
           "ch": 2,
           "lufs_mono": null,
@@ -377,20 +449,26 @@
     "heal": {
       "members": {
         "heal": {
-          "lufs": -6.7,
+          "file": "assets/audio/sfx/heal_v4.ogg",
+          "md5": "7620c1f4d475f5c3f07d9e445e099469",
+          "lufs": -15.9,
           "ch": 2,
-          "lufs_mono": -12.0,
-          "rms": -9.81,
+          "lufs_mono": -21.2,
+          "rms": -19.01,
           "ch_div": 0.72
         },
         "heal_v2": {
-          "lufs": -9.9,
+          "file": "assets/audio/sfx/heal_v2.ogg",
+          "md5": "67849ba38c41f1962cfa132e416f5c8d",
+          "lufs": -16.0,
           "ch": 2,
-          "lufs_mono": -15.1,
-          "rms": -14.02,
+          "lufs_mono": -21.2,
+          "rms": -20.1,
           "ch_div": 2.05
         },
         "heal_v3": {
+          "file": "assets/audio/sfx/heal_v3.ogg",
+          "md5": "5cf573930fc093678ce8ebae40ae0d38",
           "lufs": -11.9,
           "ch": 2,
           "lufs_mono": -21.9,
@@ -398,9 +476,9 @@
           "ch_div": 0.79
         }
       },
-      "spread": 5.2,
-      "spread_mono": 9.9,
-      "spread_rms": 5.2,
+      "spread": 4.1,
+      "spread_mono": 0.7,
+      "spread_rms": 5.1,
       "ch_div_max": 2.05,
       "unmeasurable": false,
       "mixed_channels": false

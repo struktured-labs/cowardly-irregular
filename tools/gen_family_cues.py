@@ -14,7 +14,6 @@ numpy synthesis at 44.1 kHz mono, deterministic seeds; it reads no master and re
 import math
 import subprocess
 import sys
-import tempfile
 import wave
 from pathlib import Path
 
@@ -22,6 +21,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gen_sequence_beats import SR, N, at, bell, env, hp, lp, mix, sweep, t  # noqa: E402
+from repo_scratch import scratch_file  # noqa: E402
 
 
 def _click(rng, n, hpf, tau):
@@ -194,15 +194,14 @@ def render(key):
 
 def write(key, out):
     y = render(key)
-    wav = Path(tempfile.mkdtemp()) / "cue.wav"
-    with wave.open(str(wav), "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(SR)
-        w.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
-    Path(out).parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(wav), "-c:a", "libvorbis", "-q:a", "5", str(out)], check=True)
-    wav.unlink()
+    with scratch_file("cue.wav") as wav:
+        with wave.open(str(wav), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(SR)
+            w.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
+        Path(out).parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(wav), "-c:a", "libvorbis", "-q:a", "5", str(out)], check=True)
     print("wrote %s (%.2fs)" % (out, len(y) / SR))
 
 

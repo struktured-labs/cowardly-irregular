@@ -112,3 +112,17 @@ func test_the_default_size_is_the_authored_menu() -> void:
 	GameState.text_size_scale = 1.0
 	for v in [12.0, 20.0, 28.0, 36.0, 420.0, 520.0]:
 		assert_eq(MENU.k(v), v, "%.0f is unchanged at 1.0x" % v)
+
+
+## Rendered at .874: at 100% the hint wraps to two lines, moves up, and drew over the last chat row because the list kept its full height.
+func test_the_list_ends_above_the_hint_at_every_preset() -> void:
+	var wrapped := 0
+	for p in _presets():
+		var menu = await _open(float(p))
+		var hint: Label = menu._hint_label
+		var list_bottom: float = menu._scroll.position.y + menu._scroll.size.y
+		if hint.get_line_count() > 1:
+			wrapped += 1
+		assert_lte(list_bottom, hint.position.y,
+			"the chat list must end above the hint at Text Size %s (list bottom %.0f, hint top %.0f, %d hint lines)" % [p, list_bottom, hint.position.y, hint.get_line_count()])
+	assert_gt(wrapped, 0, "CONTROL: at some preset the hint wraps, so the arm meets the case that overlapped")

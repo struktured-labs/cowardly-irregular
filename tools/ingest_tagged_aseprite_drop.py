@@ -116,7 +116,20 @@ def selftest() -> int:
         print("FAIL the control is vacuous: append and with_suffix agree here, so "
               "these cases cannot tell the right call from the wrong one")
         bad += 1
-    print(f"\n{len(cases)} cases, {bad} failed")
+    # A missing source must be named before aseprite runs: aseprite exits 0 on a
+    # path that does not exist, so it surfaced as a bare JSONDecodeError (2026-12-07).
+    ghost = Path("no/such/drop/Ghost.aseprite")
+    try:
+        read_tags(ghost)
+        msg = "returned"
+    except FileNotFoundError as e:
+        msg = str(e)
+    except Exception as e:  # noqa: BLE001 -- the old failure shape is the thing judged
+        msg = f"{type(e).__name__}: {e}"
+    ok = "DROP_DIR" in msg and ghost.name in msg
+    bad += not ok
+    print(f"{'ok  ' if ok else 'FAIL'} missing source names itself and DROP_DIR  -> {msg[:70]}")
+    print(f"\n{len(cases) + 1} cases, {bad} failed")
     return 1 if bad else 0
 
 
@@ -143,6 +156,10 @@ def export_frames(src: Path, out_dir: Path, ignore_layers: list[str] | None = No
 
 def read_tags(src: Path) -> dict[str, tuple[int, int]]:
     """Frame ranges per tag, straight from the .aseprite via a JSON data export."""
+    if not src.is_file():
+        raise FileNotFoundError(
+            f"{src.name}: no such source at {src} -- point DROP_DIR at the drop folder "
+            f"(default {REPO / 'tmp/drop_20260827'}; it resolves inside the checkout you run from)")
     with tempfile.TemporaryDirectory() as td:
         data = Path(td) / "d.json"
         # --list-tags is what puts frameTags in the JSON; without it the export
@@ -364,7 +381,9 @@ DROPS_20260830 = {
         # shifted +16 and stayed byte-identical. Their word, our slot -- same as bard and rogue.
         "map": {"idle": ("IDLE", 0, 0), "weak": ("Weak", 0, 0), "dead": ("Dead", 0, 0),
                 "victory": ("Celebration", 0, 0),
-                "cast": ("Atk 1", 0, 0), "attack": ("Atk 1", 0, 0)},
+                "cast": ("Atk 1", 0, 0), "attack": ("Atk 1", 0, 0),
+                # 2026-12-03 drop added "Get dmg" (frames 10-13); it replaces hit, composed from idle+weak (9bf53fa5c), her pixels, so no backup.
+                "hit": ("Get dmg", 0, 0)},
     },
 }
 
@@ -460,6 +479,8 @@ DROPS_20260903 = {
         "map": {"idle": ("Idle", 0, 0), "weak": ("Weak", 0, 0), "dead": ("Dead", 0, 0),
                 "victory": ("Celebration", 0, 0),
                 "attack": ("ATK", 0, 0), "stab": ("ATK", 0, 0)},
+                # 2026-12-03 drop added "get dmg" (5 frames, 15-19) but it is NOT mapped yet: hit_<world> are 4 frames and
+                # test_a_battle_move_keeps_its_world_costume requires the artist's count, so they must be rebuilt with it.
     },
     "cleric": {
         "src": "Cleric Main design.aseprite",

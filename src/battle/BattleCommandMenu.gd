@@ -1823,7 +1823,7 @@ func _show_scan_popup(enemy: Combatant) -> void:
 	# Name header
 	var name_label = Label.new()
 	name_label.text = enemy.combatant_name
-	name_label.add_theme_font_size_override("font_size", 16)
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(16))
 	name_label.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3))
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1891,12 +1891,18 @@ func _show_scan_popup(enemy: Combatant) -> void:
 			drop_label.add_theme_color_override("font_color", Color(0.6, 0.9, 0.6))
 			drop_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			vbox.add_child(drop_label)
+			var drop_px: int = TextScale.scaled(14)
+			var drop_w: float = drop_label.get_theme_font("font").get_string_size(drop_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, drop_px).x
+			var drop_cap: float = _scene.get_viewport_rect().size.x - 64.0  # screen less the popup's margins
+			if drop_w > drop_cap:
+				drop_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				drop_label.custom_minimum_size.x = drop_cap
 
-	# Position centered on screen
-	popup.position = Vector2(440, 250)
 	popup.z_index = 150
 	popup.modulate.a = 0.0
 	_scene.add_child(popup)
+	popup.reset_size()
+	popup.position = Vector2(440, 250).min(_scene.get_viewport_rect().size - popup.size).max(Vector2.ZERO)  # its usual spot, pulled back so a grown popup stays on screen
 
 	# Animate: fade in, hold, fade out
 	var tween = _scene.create_tween()

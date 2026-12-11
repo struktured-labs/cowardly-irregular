@@ -25,6 +25,34 @@ const AutogrindAchievementsScript = preload("res://src/autogrind/AutogrindAchiev
 
 var _stats: Dictionary = {}
 var _reason: String = ""
+var _dismiss_label: Label = null
+
+
+## The prompt is derived once at build; a pad plugged in while the summary is up must re-derive it.
+func _ready() -> void:
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+
+
+func _on_joy_connection_changed(_device: int, _connected: bool) -> void:
+	_refresh_input_hints()
+
+
+func _refresh_input_hints(device_name: String = "") -> void:
+	if _dismiss_label and is_instance_valid(_dismiss_label):
+		_dismiss_label.text = dismiss_text(device_name)
+
+
+## Derived, not frozen: this screen accepts ui_accept OR ui_cancel (see _input), and "A"/"B"
+## name buttons no PlayStation or Xbox pad carries. Guarded because test bootstrap can reach
+## here before the autoload exists; the fallback letters are only seen in that window.
+static func dismiss_text(device_name: String = "") -> String:
+	## project.godot binds ui_accept to X and ui_cancel to Z (the emulator layout since 2026-09-29).
+	var g_ok: String = "X"
+	var g_no: String = "Z"
+	if InputProfileManager:
+		g_ok = InputProfileManager.hint_for_action("ui_accept", device_name)
+		g_no = InputProfileManager.hint_for_action("ui_cancel", device_name)
+	return "Press %s or %s to continue" % [g_ok, g_no]
 
 
 ## Heartbeat the "autogrind_summary" input lock GameLoop pushes for us. This is a modal the player
@@ -204,7 +232,12 @@ func _build_ui() -> void:
 	## The header stacks by the face's own line heights, so a taller line box pushes the next line down instead of under it.
 	var title_y: float = _grew(12.0)
 	var reason_y: float = maxf(_grew(38.0), title_y + UiFont.display().get_height(TextScale.scaled(18)) + 2.0)
-	var advice_y: float = maxf(_grew(56.0), reason_y + UiFont.display().get_height(TextScale.scaled(14)) + 2.0)
+	## The stop reason wraps: at 1.0x the panel is 520 px and "Nothing left to grind..." drew 710 px, past its right edge.
+	var reason_text: String = "Stopped: %s" % _reason
+	var reason_h: float = maxf(UiFont.display().get_height(TextScale.scaled(14)), UiFont.display().get_multiline_string_size(
+			reason_text, HORIZONTAL_ALIGNMENT_LEFT, panel_w - 2.0 * _grew(20.0), TextScale.scaled(14),
+			-1, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE).y)
+	var advice_y: float = maxf(_grew(56.0), reason_y + reason_h + 2.0)
 	var head_h: float = maxf(_grew(68.0), advice_y + _grew(12.0)) if advice == "" else advice_y + maxf(advice_h, float(TextScale.scaled(ADVICE_FONT_SIZE))) + _grew(14.0)
 	var rows_per_col: int = stats_data.size()
 	## The value box starts past the widest label the face draws, at the largest row font: VALUE_BOX_LEFT scales by 1.25 where the face doubles.
@@ -286,10 +319,12 @@ func _build_ui() -> void:
 	panel.add_child(title)
 
 	var reason_lbl = Label.new()
-	reason_lbl.text = "Stopped: %s" % _reason
+	reason_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	reason_lbl.text = reason_text
 	reason_lbl.position = Vector2(_grew(20.0), reason_y)
 	reason_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	reason_lbl.add_theme_color_override("font_color", LABEL_COLOR)
+	reason_lbl.size = Vector2(panel_w - 2.0 * _grew(20.0), reason_h)
 	panel.add_child(reason_lbl)
 
 	if advice != "":
@@ -411,15 +446,8 @@ func _build_ui() -> void:
 	panel.add_child(footer_sep)
 
 	var dismiss_lbl = Label.new()
-	## Derived, not frozen: this screen accepts ui_accept OR ui_cancel (see _input), and "A"/"B"
-	## name buttons no PlayStation or Xbox pad carries. Guarded because test bootstrap can reach
-	## here before the autoload exists; the fallback letters are only seen in that window.
-	var g_ok: String = "Z"
-	var g_no: String = "X"
-	if InputProfileManager:
-		g_ok = InputProfileManager.hint_for_action("ui_accept")
-		g_no = InputProfileManager.hint_for_action("ui_cancel")
-	dismiss_lbl.text = "Press %s or %s to continue" % [g_ok, g_no]
+	dismiss_lbl.text = dismiss_text()
+	_dismiss_label = dismiss_lbl
 	dismiss_lbl.position = Vector2(0, panel_h - _grew(30.0))
 	dismiss_lbl.size = Vector2(panel_w, _grew(20.0))
 	dismiss_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))

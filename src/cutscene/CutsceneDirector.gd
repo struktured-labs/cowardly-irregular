@@ -690,6 +690,7 @@ func _step_choice(step: Dictionary) -> void:
 	if "cancellable" in menu:
 		menu.cancellable = false
 	_choice_menu = menu
+	place_choice_menu.call_deferred(menu, dialogue)
 	var result: String = await menu.present(choice_texts)
 	_choice_menu = null
 	layer.queue_free()
@@ -704,6 +705,35 @@ func _step_choice(step: Dictionary) -> void:
 				matched = opt
 				break
 	_set_choice_flag(matched)
+
+
+## Gap between a held prompt's last line and a choice menu moved below it.
+const CHOICE_MENU_GAP := 8.0
+
+
+## Where a choice menu's top goes so it does not cover the held prompt: its default unless that overlaps, then just under the text, kept on screen.
+static func choice_menu_top(default_top: float, menu_h: float, prompt: Rect2, viewport_h: float) -> float:
+	if prompt.size.y <= 0.0 or default_top + menu_h <= prompt.position.y or default_top >= prompt.end.y:
+		return default_top
+	return maxf(default_top, minf(prompt.end.y + CHOICE_MENU_GAP, viewport_h - CHOICE_MENU_GAP - menu_h))
+
+
+## At 200% Text Size the held prompt's box reaches the menu's default top, and the menu was drawn over the line it answers.
+static func place_choice_menu(menu: Node, dialogue: Node) -> void:
+	if menu == null or not is_instance_valid(menu) or dialogue == null or not is_instance_valid(dialogue):
+		return
+	var panel = menu.get("_panel")
+	if not (panel is Control) or not dialogue.has_method("held_text_rect"):
+		return
+	var p := panel as Control
+	var vp_h: float = p.get_viewport_rect().size.y
+	var text: Rect2 = dialogue.held_text_rect()
+	var top: float = choice_menu_top(p.position.y, p.size.y, text, vp_h)
+	if text.size.y > 0.0 and top < text.end.y and top + p.size.y > text.position.y and dialogue.has_method("lift_held_box"):
+		dialogue.lift_held_box()  # no room under the text: the prompt goes to the top and the menu under it
+		text = dialogue.held_text_rect()
+		top = choice_menu_top(p.position.y, p.size.y, text, vp_h)
+	p.position.y = top
 
 
 ## Apply a choice option's flag to GameState.game_constants. Safe-noop

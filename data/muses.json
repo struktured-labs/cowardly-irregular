@@ -1,5 +1,5 @@
 {
-	"_comment": "THE Muse roster (issue #502), shared by both ways a Muse shows up: a Bard's petition (MuseSystem.answer, after a petition song/Riff resolves) and the music cameo (MusicMechanics.roll_cameo, picked from the battle track's lead instrument via data/music_mechanics.json instrument_muse). Names and the Dolce/Brava lines are cowir-story's. Lines starting [PLACEHOLDER] are the music lane's stand-ins (prefix is stripped in game) pending cowir-story/Carmelo. Every number is PROVISIONAL. live=true means a petition can be answered. status is applied by MuseSystem.apply: regen/blind/silence as statuses, attack_up/magic_up as party buffs, defense_down/speed_down as debuffs, heal as a % max-HP heal; a status on a boss becomes defense_down.",
+	"_comment": "THE Muse roster (issue #502), shared by both ways a Muse shows up: a Bard's petition (MuseSystem.answer, after a petition song/Riff resolves) and the music cameo (MusicMechanics.roll_cameo, picked from the battle track's lead instrument via data/music_mechanics.json instrument_muse). Names and the Dolce/Brava lines are cowir-story's. Every number is PROVISIONAL. live=true means a petition can be answered. status is applied by MuseSystem.apply: regen/blind/silence as statuses, attack_up/magic_up as party buffs, defense_down/speed_down as debuffs, heal as a % max-HP heal; a status on a boss becomes defense_down.",
 	"muses": {
 		"dolce": {
 			"name": "Dolce",
@@ -35,7 +35,7 @@
 			"duration": 2,
 			"answer_chance": 0.25,
 			"instrument": "slide_whistle",
-			"line": "[PLACEHOLDER] A ribbon-eel slides a wrong note. The foes can't see straight."
+			"line": "Glissy plays one wrong note. Nobody sees it coming."
 		},
 		"basso": {
 			"name": "Basso",
@@ -47,7 +47,7 @@
 			"duration": 2,
 			"answer_chance": 0.25,
 			"instrument": "tuba",
-			"line": "[PLACEHOLDER] A grumpy toad honks a low note. The foes' guard sags."
+			"line": "Basso is still annoyed. The foes' guard sags."
 		},
 		"stacc": {
 			"name": "Stacc",
@@ -59,7 +59,7 @@
 			"duration": 2,
 			"answer_chance": 0.0,
 			"instrument": "snare",
-			"line": "[PLACEHOLDER] A jittery cricket rattles a snare. The foes lose their footing."
+			"line": "Stacc finishes the foes' sentence. They trip over the rest."
 		},
 		"rubato": {
 			"name": "Rubato",
@@ -71,19 +71,19 @@
 			"duration": 0,
 			"answer_chance": 0.0,
 			"instrument": "piano",
-			"line": "[PLACEHOLDER] A shawled moth plays something slow. The party breathes easier."
+			"line": "Rubato lingers a little longer. The party breathes easier."
 		},
 		"tutti": {
 			"name": "Tutti",
-			"creature": "three choristers",
+			"creature": "chorister trio",
 			"target": "party",
 			"live": false,
 			"petitions": [],
 			"status": "magic_up",
 			"duration": 2,
 			"answer_chance": 0.0,
-			"instrument": "choir",
-			"line": "[PLACEHOLDER] Three tiny choristers sing along. The party's spells ring out."
+			"instrument": "anthem",
+			"line": "Tutti insists everybody joins in. The spells do."
 		},
 		"caesura": {
 			"name": "Caesura",
@@ -95,7 +95,7 @@
 			"duration": 2,
 			"answer_chance": 0.0,
 			"instrument": "triangle",
-			"line": "[PLACEHOLDER] An owl strikes a single triangle. The foes forget their words."
+			"line": "Caesura strikes the triangle once. The foes forget their lines."
 		}
 	}
 }

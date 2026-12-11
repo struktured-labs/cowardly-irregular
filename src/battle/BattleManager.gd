@@ -608,6 +608,7 @@ func start_battle(players: Array[Combatant], enemies: Array[Combatant]) -> void:
 	current_state = BattleState.STARTING
 	current_round = 0
 	MusicMechanics.begin_battle()  # #502: forget the last fight's mood and cameo
+	_beat_bonus.clear()
 	autogrind_retreat = false
 	_retreat_escape_round = -1
 	## A carried-over minimum would read the previous battle's progress as this one's.
@@ -2437,6 +2438,7 @@ func player_attack(target: Combatant) -> void:
 		"speed": _compute_action_speed(current_combatant, "attack")
 	}
 	_stamp_recipe_choice(action, current_combatant, [action])
+	_stamp_beat(current_combatant, true)
 	_queue_action(action)
 	_end_selection_turn()
 
@@ -2457,6 +2459,7 @@ func player_use_ability(ability_id: String, targets: Array, forced: bool = false
 		"forced": forced   # the player pressed past "Not enough MP"; execution re-checks it
 	}
 	_stamp_recipe_choice(action, current_combatant, [action])
+	_stamp_beat(current_combatant, str(ability.get("type", "")) == "physical")
 	_queue_action(action)
 	# Track MRU so this ability surfaces in the top-level quick-access slots next turn.
 	# Free-Move abilities (channel/pray/riff) and basic attacks are not tracked
@@ -2570,6 +2573,7 @@ func player_advance(actions: Array[Dictionary]) -> void:
 		"speed": _compute_action_speed(current_combatant, "attack")  # Use attack speed as base
 	}
 	_stamp_recipe_choice(advance_action, current_combatant, ruled["actions"])
+	_stamp_beat(current_combatant, (ruled["actions"] as Array).any(func(a): return _is_beat_eligible(a)))
 	_queue_action(advance_action)
 	var n: int = (ruled["actions"] as Array).size()
 	print("%s chooses to advance (%d actions, will cost %d AP)" % [current_combatant.combatant_name, n, n - (1 if ruled["full_bank"] else 0)])
@@ -6416,7 +6420,7 @@ func _roll_attack_strike(attacker: Combatant, actual_target: Combatant, scale: f
 
 	# Critical hit calculation (physical attacks can crit)
 	var is_crit = false
-	var crit_chance = _calculate_crit_chance(attacker)
+	var crit_chance = _calculate_crit_chance(attacker, _beat_bonus_for(attacker))
 	if randf() < crit_chance:
 		is_crit = true
 		var crit_multiplier = _get_crit_multiplier(attacker)
@@ -6426,6 +6430,7 @@ func _roll_attack_strike(attacker: Combatant, actual_target: Combatant, scale: f
 
 	# Market Sense passive: scaling damage bonus based on volatility band
 	damage = _apply_market_sense(attacker, damage)
+	damage = _apply_music_aggression_damage(attacker, damage)
 	damage = _apply_lens_execute_bonus(attacker, actual_target, damage)
 
 	## Tick 435: the attack's stored charge (burrow), read and spent once by _execute_attack, multiplies every strike.
@@ -6933,7 +6938,7 @@ func _execute_physical_ability(caster: Combatant, ability: Dictionary, targets: 
 	## tank's signature stat.
 	## One owner for the pre-crit amount, so estimate_ability_breakdown quotes the stat this strike uses.
 	var pre_crit: int = int(_physical_ability_amount(caster, ability) * DamageRules.spread_factor(targets.size(), caster in enemy_party))
-	var crit_chance = DamageRules.ability_crit_chance(ability, _calculate_crit_chance(caster))
+	var crit_chance = DamageRules.ability_crit_chance(ability, _calculate_crit_chance(caster, _beat_bonus_for(caster)))
 	# Shadow Step guarantees the next attack, including a physical ability. A basic swing already does this.
 	if caster != null and caster.has_status("shadow_step"):
 		crit_chance = 1.0
@@ -6988,6 +6993,7 @@ func _execute_physical_ability(caster: Combatant, ability: Dictionary, targets: 
 		var phys_vrange = volatility.get_variance_range(caster) if volatility else Vector2(0.9, 1.1)
 		damage = int(damage * MusicMechanics.skewed_roll(phys_vrange.x, phys_vrange.y, randf(), is_autobattle_enabled))  # #502 music damage skew
 		damage = _apply_market_sense(caster, damage)
+		damage = _apply_music_aggression_damage(caster, damage)
 		damage = _apply_lens_execute_bonus(caster, target, damage)
 
 		## NO elemental modifier here, deliberately — and the evidence is THIS FUNCTION, not a
@@ -7343,6 +7349,7 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 		if dmg_variance > 0.0:
 			damage = int(damage * randf_range(0.0, dmg_variance))
 		damage = _apply_market_sense(caster, damage)
+		damage = _apply_music_aggression_damage(caster, damage)
 		damage = _apply_lens_execute_bonus(caster, target, damage)
 
 		# Apply terrain + weather modifiers for elemental damage
@@ -7676,7 +7683,7 @@ func estimate_ability_breakdown(attacker: Combatant, target: Combatant, ability:
 	return {"damage": landed * hits, "formula": formula}
 
 
-func _calculate_crit_chance(attacker: Combatant) -> float:
+func _calculate_crit_chance(attacker: Combatant, beat_bonus: float = 0.0) -> float:
 	"""Calculate critical hit chance based on speed and equipment"""
 	## Tick 381: shadow_step status → guaranteed crit. Return 1.0 up
 	## front and skip the rest of the calc. The swing does not remove the
@@ -7733,7 +7740,7 @@ func _calculate_crit_chance(attacker: Combatant) -> float:
 
 	# Cap at 50% crit chance
 	## #502: the battle music's mood shifts everyone's crit chance (negative on mellow tracks), floored at 0.
-	var music_shift: float = MusicMechanics.crit_shift(is_autobattle_enabled)
+	var music_shift: float = MusicRhythm.music_crit_total(MusicMechanics.crit_shift(is_autobattle_enabled), beat_bonus)  # beat-timed bonus, capped
 	return maxf(0.0, min(base_crit + speed_bonus + passive_bonus + equip_bonus + crit_buff + music_shift, DamageRules.crit_cap()))
 
 
@@ -7745,10 +7752,19 @@ func _apply_music_aggro(combatant: Combatant, action: Dictionary, alive_enemies:
 	if action.is_empty() or combatant == null or not (combatant in enemy_party):
 		return action
 	var kind: String = ""
+	var target_type: String = ""
 	if str(action.get("type", "")) == "ability":
-		kind = str(JobSystem.get_ability(str(action.get("ability_id", ""))).get("type", ""))
+		var row: Dictionary = JobSystem.get_ability(str(action.get("ability_id", "")))
+		kind = str(row.get("type", ""))
+		target_type = str(row.get("target_type", ""))
 	var is_boss: bool = bool(combatant.get_meta("is_boss", false))
-	var lean: String = MusicMechanics.aggro_lean(str(action.get("type", "")), kind, is_boss, randf(), is_autobattle_enabled)
+	## Aggression re-weights offense vs defense first; the intensity lean below is unchanged.
+	## Roll only when the music actually leans, so an off or neutral bed never shifts the battle's random sequence.
+	var lean: String = ""
+	if MusicMechanics.aggression(is_autobattle_enabled) != 0.0:
+		lean = MusicMechanics.aggression_swap(str(action.get("type", "")), kind, target_type, is_boss, randf(), is_autobattle_enabled)
+	if lean == "":
+		lean = MusicMechanics.aggro_lean(str(action.get("type", "")), kind, is_boss, randf(), is_autobattle_enabled)
 	if lean == "attack":
 		var foes: Array = alive_enemies.filter(func(e): return e != null and is_instance_valid(e) and e.is_alive)
 		if foes.is_empty():
@@ -7761,6 +7777,52 @@ func _apply_music_aggro(combatant: Combatant, action: Dictionary, alive_enemies:
 			battle_log_message.emit("[color=#8fc7ff]The music calms %s: it holds back.[/color]" % combatant.combatant_name)
 		return {"type": "defer", "combatant": combatant, "speed": _compute_action_speed(combatant, "defer"), "music_lean": "defer"}
 	return action
+
+
+## Music aggression scales an ENEMY's outgoing damage (party untouched). 1.0 when off or neutral.
+func _apply_music_aggression_damage(attacker: Combatant, damage: int) -> int:
+	if attacker == null or not (attacker in enemy_party) or damage <= 0:
+		return damage
+	var f: float = MusicMechanics.enemy_damage_factor(bool(attacker.get_meta("is_boss", false)), is_autobattle_enabled)
+	return damage if f == 1.0 else maxi(1, int(round(damage * f)))
+
+
+## ---- Beat-timed crits (MusicRhythm.gd): sampled when the player CONFIRMS, spent by that round's physical hits ----
+
+signal beat_hit(combatant: Combatant, kind: String)
+var _beat_bonus: Dictionary = {}  # instance_id -> {round, bonus}
+
+
+func _is_beat_eligible(action: Dictionary) -> bool:
+	var t: String = str(action.get("type", ""))
+	if t == "attack":
+		return true
+	return t == "ability" and str(JobSystem.get_ability(str(action.get("ability_id", ""))).get("type", "")) == "physical"
+
+
+func _stamp_beat(combatant: Combatant, eligible: bool) -> void:
+	if combatant == null:
+		return
+	_beat_bonus.erase(combatant.get_instance_id())
+	if not eligible or not (combatant in player_party):
+		return
+	var j: Dictionary = MusicRhythm.judge_now(false)
+	if str(j.get("kind", "")) == "":
+		return
+	_beat_bonus[combatant.get_instance_id()] = {"round": current_round, "bonus": float(j.get("bonus", 0.0))}
+	battle_log_message.emit("[color=#ffe07a]%s strikes %s![/color]" % [combatant.combatant_name, "on the downbeat" if j["kind"] == "downbeat" else "on the beat"])
+	print("[MUSIC-RHYTHM] %s %s miss=%.0fms bonus=%.2f" % [combatant.combatant_name, j["kind"], float(j.get("miss_ms", 0.0)), float(j.get("bonus", 0.0))])
+	beat_hit.emit(combatant, str(j["kind"]))
+
+
+## This round's beat bonus for a party attacker, 0 otherwise.
+func _beat_bonus_for(attacker: Combatant) -> float:
+	if attacker == null or not (attacker in player_party):
+		return 0.0
+	var b: Variant = _beat_bonus.get(attacker.get_instance_id(), null)
+	if not (b is Dictionary) or int((b as Dictionary).get("round", -1)) != current_round:
+		return 0.0
+	return float((b as Dictionary).get("bonus", 0.0))
 
 
 func _party_has_bard() -> bool:

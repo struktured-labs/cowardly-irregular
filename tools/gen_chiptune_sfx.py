@@ -11,7 +11,7 @@ FF1's fire is the NES noise channel with a falling period. Ours: that, plus a su
 rumble, bitcrushed for the era, with a short reversed pre-swell as the twist so it still reads as
 magic being cast rather than an explosion.
 """
-import argparse, math, subprocess, sys, tempfile
+import argparse, math, subprocess, sys
 from pathlib import Path
 import numpy as np
 
@@ -871,15 +871,16 @@ def main():
     a = ap.parse_args()
     y = VOICES[a.voice](seed=a.seed)
     _refuse_if_degenerate(a.voice, y)
-    wav = Path(tempfile.mktemp(suffix=".wav"))
     import wave
-    with wave.open(str(wav), "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
-        w.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from repo_scratch import scratch_file
     out = Path(a.out); out.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-c:a", "libvorbis",
-                    "-q:a", "4", "-ac", "1", str(out)], check=True)
-    wav.unlink(missing_ok=True)
+    with scratch_file("cue.wav") as wav:
+        with wave.open(str(wav), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+            w.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-c:a", "libvorbis",
+                        "-q:a", "4", "-ac", "1", str(out)], check=True)
     print("wrote %s (%.2fs, %d bytes)" % (out, len(y) / SR, out.stat().st_size))
 
 
