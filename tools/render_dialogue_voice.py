@@ -1130,12 +1130,6 @@ def bark_texts(personas: dict) -> dict:
     return out
 
 
-def split_voiceless(voiceless: list) -> tuple:
-    """(to_record, waiting): barks with no clip that this tool can record, and those whose job has no free-engine voice (the Fighter waits on the Harry ruling)."""
-    waits = [k for k in voiceless if k.split("_")[1] not in VOICE_META]
-    return [k for k in voiceless if k not in waits], waits
-
-
 def audit_barks(sfx: dict, texts: dict, heard: dict) -> tuple:
     """(low, voiceless): barks whose take scores under the bar against the text their key shows, worst first, and texts with no clip.
 
@@ -1178,6 +1172,12 @@ def take_of(entry: dict) -> str:
 def heard_ok(entry: dict) -> bool:
     """True when someone listened to THIS take and cleared it: the clearance names the take's audio, so a re-record reopens it."""
     return bool(entry.get("listened_ok")) and entry.get("listened_ok") == take_of(entry)
+
+
+def split_voiceless(voiceless: list) -> tuple:
+    """(to_record, waiting): barks with no clip that this tool can record, and those whose job has no free-engine voice (the Fighter waits on the Harry ruling)."""
+    waits = [k for k in voiceless if k.split("_")[1] not in VOICE_META]
+    return [k for k in voiceless if k not in waits], waits
 
 
 def clear_listened(sfx: dict, keys: list) -> list:
