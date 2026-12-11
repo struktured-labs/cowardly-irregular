@@ -167,6 +167,7 @@ func setup() -> void:
 
 
 func _build_ui() -> void:
+	PadCaptionRefresh.watch(self, _build_ui)  # footer names the pad; rebuild when it comes, goes or is rebound
 	for child in get_children():
 		child.queue_free()
 
