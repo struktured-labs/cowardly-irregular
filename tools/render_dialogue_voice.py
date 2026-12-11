@@ -1130,6 +1130,12 @@ def bark_texts(personas: dict) -> dict:
     return out
 
 
+def split_voiceless(voiceless: list) -> tuple:
+    """(to_record, waiting): barks with no clip that this tool can record, and those whose job has no free-engine voice (the Fighter waits on the Harry ruling)."""
+    waits = [k for k in voiceless if k.split("_")[1] not in VOICE_META]
+    return [k for k in voiceless if k not in waits], waits
+
+
 def audit_barks(sfx: dict, texts: dict, heard: dict) -> tuple:
     """(low, voiceless): barks whose take scores under the bar against the text their key shows, worst first, and texts with no clip.
 
@@ -1142,12 +1148,6 @@ def audit_barks(sfx: dict, texts: dict, heard: dict) -> tuple:
             if got < 0.95:
                 low.append((round(got, 2), key, want, heard[key]))
     return sorted(low), sorted(k for k in texts if k not in sfx)
-
-
-def split_voiceless(voiceless: list) -> tuple:
-    """(to_record, waiting): barks with no clip that this tool can record, and those whose job has no free-engine voice (the Fighter waits on the Harry ruling)."""
-    waits = [k for k in voiceless if k.split("_")[1] not in VOICE_META]
-    return [k for k in voiceless if k not in waits], waits
 
 
 def bark_heard(repo: Path, sfx: dict, keys: list, cache: Path) -> dict:
@@ -1416,10 +1416,10 @@ def selftest() -> int:
         ("clearing a key with no take is refused, not ignored", _clear_refuses()),
         ("the playlist holds exactly the lines still to listen to", _playlist_holds_the_listen_list()),
         ("a bark's key is its trigger and index, the first without a suffix", bark_texts({"jobs": {"rogue": {"trigger_voices": {"victory": ["Yes.", "", {"line": "Mine.", "when": "x"}]}}}}) == {"voice_rogue_victory": "Yes.", "voice_rogue_victory_2": "Mine."}),
+        ("a Fighter bark with no clip waits, a Rogue one is to record", split_voiceless(["voice_fighter_x", "voice_rogue_y"]) == (["voice_rogue_y"], ["voice_fighter_x"])),
         ("a bark that says its line twice is listed", [x[1] for x in audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note that hit a sour note"})[0]] == ["voice_a_b"]),
         ("a bark that says its line is not listed", audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note!"})[0] == []),
         ("a bark text with no clip is named", audit_barks({}, {"voice_a_b": "Hi."}, {})[1] == ["voice_a_b"]),
-        ("a Fighter bark with no clip waits, a Rogue one is to record", split_voiceless(["voice_fighter_x", "voice_rogue_y"]) == (["voice_rogue_y"], ["voice_fighter_x"])),
         ("a cleared bark leaves the list until its take changes", _bark_after_clear()),
         ("the bark playlist holds the barks under the bar, worst first", _bark_playlist_order()),
     ]
