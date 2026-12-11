@@ -1173,15 +1173,23 @@ def audit_barks(sfx: dict, texts: dict, heard: dict) -> tuple:
     return sorted(low), sorted(k for k in texts if k not in sfx)
 
 
+def bark_take(repo: Path, entry: dict) -> str:
+    """A hash of the take's audio bytes, or its source_sha when the clip is not on disk."""
+    f = repo / str(entry.get("file") or "")
+    if entry.get("file") and f.is_file():
+        return hashlib.sha256(f.read_bytes()).hexdigest()[:16]
+    return str(entry.get("source_sha") or "")
+
+
 def bark_heard(repo: Path, sfx: dict, keys: list, cache: Path) -> dict:
-    """What Whisper hears in each bark, cached by the take's source_sha so only a new take is transcribed again."""
+    """What Whisper hears in each bark, cached by the take's audio so a re-record is transcribed again (source_sha is the TEXT)."""
     old = json.loads(cache.read_text()) if cache.exists() else {}
-    if any(old.get(k, {}).get("sha") != sfx[k].get("source_sha", "") for k in keys):
+    if any(old.get(k, {}).get("sha") != bark_take(repo, sfx[k]) for k in keys):
         ensure_whisper_runtime()
     out = {}
     cache.parent.mkdir(parents=True, exist_ok=True)
     for k in keys:
-        sha = sfx[k].get("source_sha", "")
+        sha = bark_take(repo, sfx[k])
         hit = old.get(k)
         if hit and hit.get("sha") == sha:
             out[k] = hit["heard"]
@@ -1213,6 +1221,26 @@ def _bark_cache_survives_a_cut() -> bool:
             except KeyboardInterrupt:
                 pass
             return cache.exists() and "voice_a_b" in json.loads(cache.read_text())
+    finally:
+        g["ensure_whisper_runtime"], g["whisper"] = saved
+
+
+def _bark_rerecord_is_heard_again() -> bool:
+    """A re-recorded bark keeps its text source_sha, so only its audio can tell the cache it is a new take."""
+    g, heard = globals(), []
+    saved = g["ensure_whisper_runtime"], g["whisper"]
+    g["ensure_whisper_runtime"] = lambda: None
+    g["whisper"] = lambda path: heard.append(path.read_bytes()) or path.read_bytes().decode()
+    try:
+        with tempfile.TemporaryDirectory(dir=REPO / "tmp") as d:
+            cache, clip = Path(d) / "heard.json", Path(d) / "b.ogg"
+            sfx = {"voice_a_b": {"file": "b.ogg", "source_sha": "text-hash"}}
+            clip.write_bytes(b"Hi. Hi.")
+            first = bark_heard(Path(d), sfx, ["voice_a_b"], cache)["voice_a_b"]
+            clip.write_bytes(b"Hi.")
+            second = bark_heard(Path(d), sfx, ["voice_a_b"], cache)["voice_a_b"]
+            third = bark_heard(Path(d), sfx, ["voice_a_b"], cache)["voice_a_b"]
+            return (first, second, third, len(heard)) == ("Hi. Hi.", "Hi.", "Hi.", 2)
     finally:
         g["ensure_whisper_runtime"], g["whisper"] = saved
 
@@ -1518,6 +1546,7 @@ def selftest() -> int:
         ("a bark audit with a take to transcribe finds Whisper first", _bark_heard_runtime()[0]),
         ("a bark audit served from its cache needs no Whisper", _bark_heard_runtime()[1]),
         ("a bark audit cut off keeps what it already heard", _bark_cache_survives_a_cut()),
+        ("a re-recorded bark is heard again though its text sha is unchanged", _bark_rerecord_is_heard_again()),
         ("a cleared bark leaves the list until its take changes", _bark_after_clear()),
         ("the bark playlist holds the barks under the bar, worst first", _bark_playlist_order()),
         ("a re-cast bark keeps its own key and says its bubble's text", [(j["key"], j["job"], j["text"]) for j in bark_recast_jobs(["voice_rogue_victory_2"], {"voice_rogue_victory_2": "Mine."}, {"voice_rogue_victory_2": {"file": "f"}})] == [("voice_rogue_victory_2", "rogue", "Mine.")]),
