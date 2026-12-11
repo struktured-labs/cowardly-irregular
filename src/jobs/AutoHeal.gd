@@ -1673,6 +1673,7 @@ static func _regen_the_low(party: Array, ctx: Dictionary) -> void:
 				low = t
 		if low == null:
 			return
+		_top_up_mp(party, ctx)
 		var r := _cast_for(party, "regen", low)
 		if r.is_empty():
 			return
@@ -1791,11 +1792,13 @@ static func run(party: Array) -> Dictionary:
 
 	## 2. CURE what outlasts a battle (before heal when MP is short; struktured 2026-12-05): the cheapest cleanse spell, else a curative item.
 	## A silenced Esuna caster gets the item first, so their spell (not the bag) covers everyone else.
+	## Free Pray/Channel refill before every Esuna, as between heal rounds, so a small bar is not spent after one cast.
 	_top_up_mp(party, ctx)
 	_unsilence_a_cleanser(party, ctx, cured)
 	for t in _cleansers_first(party):
 		if not FieldCast._ailments(t).is_empty():
 			var had := FieldCast._ailments(t)
+			_top_up_mp(party, ctx)
 			var cr := _cast_for(party, "cleanse", t)
 			if not cr.is_empty():
 				_note_cured(cured, str(t.combatant_name), had)
@@ -1838,7 +1841,6 @@ static func run(party: Array) -> Dictionary:
 		if _party_hp(party) <= hp_before:
 			break
 	## 4. REGEN whoever is still low, once nothing more urgent is pending; spells before the bag, as everywhere.
-	_top_up_mp(party, ctx)
 	_regen_the_low(party, ctx)
 	_use_items(party, "heal", ctx)
 
