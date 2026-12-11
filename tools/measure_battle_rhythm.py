@@ -24,7 +24,9 @@ METHOD (measurement only; nothing writes to an audio file)
      [window_start_s, bpm] per window, and offset_ms is the first downbeat itself.
   4. Downbeat: per beats_per_bar phase, half the LOW-band (<200 Hz) accent plus half the
      harmonic change INTO the beat (beat-synced chroma: chords move on bar lines).
-     downbeat_confidence = (best - runner-up) / best.
+     downbeat_margin = (best - runner-up) / best over the whole file; downbeat_agreement =
+     the share of 8-bar sections where that same phase wins on its own;
+     downbeat_confidence = margin x agreement, so a bar that flips between sections cannot score high.
   beats_per_bar is 3 when the prompt says waltz / 3/4 / 6/8, else 4.
   grid_strength = onset strength on the grid / the track's mean (1.0 = chance).
   length_s / loop_beats: the file loops back to 0 (stream.loop), so a beat clock jumps by
@@ -61,6 +63,7 @@ OCTAVE_LO = 85.0
 BPM_AGREE = 0.06
 WEAK_GRID = 1.5
 WEAK_DOWNBEAT = 0.05
+AGREE_BARS = 8
 
 
 def prompt_bpm(entry: dict):
@@ -193,7 +196,20 @@ def measure(path: Path, entry: dict) -> dict:
     scores = 0.5 * phase_scores(low_at) + 0.5 * phase_scores(change_at)
     order = np.argsort(scores)[::-1]
     best = int(order[0])
-    conf = 0.0 if scores[best] <= 0 else float((scores[best] - scores[int(order[1])]) / scores[best])
+    margin = 0.0 if scores[best] <= 0 else float((scores[best] - scores[int(order[1])]) / scores[best])
+    # Agreement: the same bar phase must win in each ~8-bar section, else the whole-file margin is luck.
+    sec = AGREE_BARS * bpb
+    votes = []
+    for s0 in range(0, len(grid_f) - sec + 1, sec):
+        sl = slice(s0, s0 + sec)
+        ph_s = phase[sl]
+        def sc_of(v):
+            a = np.array([float(np.mean(v[sl][ph_s == p])) for p in range(bpb)])
+            return a / (a.sum() + 1e-9)
+        votes.append(int(np.argmax(0.5 * sc_of(low_at) + 0.5 * sc_of(change_at))) == best)
+    agreement = float(np.mean(votes)) if votes else 0.0
+    # Agreement can only LOWER confidence: a bonus on a misread bar rewards off-beat presses.
+    conf = margin * agreement
     first_t = float(grid_t[best]) if best < len(grid_t) else float(grid_t[0])
     bar_s = 60.0 / bpm * bpb
     row = {
@@ -204,6 +220,8 @@ def measure(path: Path, entry: dict) -> dict:
         "tempo_spread_pct": round(spread * 100.0, 2),
         "grid_strength": round(grid_strength, 2),
         "downbeat_confidence": round(conf, 2),
+        "downbeat_margin": round(margin, 2),
+        "downbeat_agreement": round(agreement, 2),
         "prompt_bpm": prior,
         "length_s": round(len(y) / sr, 3),
         # Beats in one pass of the file; a fractional part is the phase jump at the loop wrap.
