@@ -121,3 +121,36 @@ func test_a_freed_screen_stops_listening() -> void:
 	m.free()
 	assert_eq(InputProfileManager.input_device_changed.get_connections().size(), before,
 		"freeing the screen must take its watcher's connection with it")
+
+
+func _enum(path: String, enum_name: String, key: String) -> int:
+	return int((load(path) as GDScript).get_script_constant_map()[enum_name][key])
+
+
+## The rebuild is the screen's own redraw, so the player's place must survive it: a pad change mid-pick
+## leaves the same sub-mode, the same row and a footer for that sub-mode (cowir-adhoc's #629 question).
+func test_a_pad_change_keeps_the_players_place() -> void:
+	var specs := [
+		["res://src/ui/EquipmentMenu.gd", {"mode": _enum("res://src/ui/EquipmentMenu.gd", "Mode", "ITEM_SELECT"), "selected_slot": 2}],
+		["res://src/ui/ItemsMenu.gd", {"mode": 1, "selected_target_index": 0}],
+		["res://src/ui/JobMenu.gd", {"mode": _enum("res://src/ui/JobMenu.gd", "Mode", "JOB_SELECT"), "selected_slot": 1}],
+		["res://src/ui/AbilitiesMenu.gd", {"current_tab": 1, "selected_index": 0}],
+	]
+	for spec in specs:
+		var m = await _open(spec[0])
+		for k in spec[1]:
+			m.set(k, spec[1][k])
+		m._build_ui()
+		for _i in 3:
+			await get_tree().process_frame
+		var before: Label = _footer(m)
+		assert_not_null(before, "CONTROL: %s must have a footer in the chosen sub-mode" % spec[0])
+		var before_text: String = before.text if before else ""
+		InputProfileManager.input_device_changed.emit(false)
+		for _i in 3:
+			await get_tree().process_frame
+		for k in spec[1]:
+			assert_eq(m.get(k), spec[1][k], "%s: a pad change moved the player's %s" % [spec[0], k])
+		var after: Label = _footer(m)
+		assert_eq(after.text if after else "", before_text,
+			"%s: after a pad change the footer must still describe the sub-mode the player is in" % spec[0])
