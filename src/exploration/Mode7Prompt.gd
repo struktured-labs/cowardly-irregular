@@ -88,6 +88,10 @@ static func style_interact_prompt(label: Label) -> void:
 	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
 	label.add_theme_constant_override("shadow_offset_x", 1)
 	label.add_theme_constant_override("shadow_offset_y", 1)
+	## Text wider than the fixed box grew it to the RIGHT, so 8 of 12 prompts sat 10-31 px off their prop.
+	label.size = Vector2(0, label.size.y)
+	label.position.x = -label.size.x / 2.0
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	pin_above_sprites(label)
 
 
