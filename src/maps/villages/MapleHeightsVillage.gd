@@ -306,7 +306,7 @@ func _setup_npcs() -> void:
 	# forms_in_triplicate turn-in (quest data npc_id mail_carrier_w2). Her
 	# route sees everything; QuestSystem owns her dialogue when quest
 	# business exists, these lines are the idle fallback.
-	var mailman = _create_npc("Carriers Reg", "guard", Vector2(21 * TILE_SIZE,6 * TILE_SIZE), [
+	var mailman = _create_npc("Mail Carrier Reg", "guard", Vector2(21 * TILE_SIZE,6 * TILE_SIZE), [
 		"Mail call! Uh... none for you, actually.",
 		"But I heard some things on my route today.",
 		"Old Mrs. Petrov says the caves north of here started HUMMING.",
@@ -337,7 +337,7 @@ func _setup_npcs() -> void:
 	# caller. Every other speaker in it turned out to be a live NPC under a new name; this one had no
 	# roster entry at all, so recovering the beat meant authoring the character rather than
 	# re-speakering. He sells medieval surplus off a folding table beside the HOA-approved Mart, and
-	# Carriers Reg already NAMES the Coordinator; Ray is the first to say they are coming for you.
+	# Mail Carrier Reg already NAMES the Coordinator; Ray is the first to say they are coming for you.
 	var surplus = _create_npc("Surplus Ray", "villager", Vector2(11 * TILE_SIZE,10 * TILE_SIZE), [
 		"Everything's half off. We got a huge shipment in from... I don't know, the warehouse?",
 		"It just shows up. You want to know where it comes from? So do I. I just ring them up.",

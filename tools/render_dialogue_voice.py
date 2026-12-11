@@ -1173,15 +1173,23 @@ def audit_barks(sfx: dict, texts: dict, heard: dict) -> tuple:
     return sorted(low), sorted(k for k in texts if k not in sfx)
 
 
+def bark_take(repo: Path, entry: dict) -> str:
+    """A hash of the take's audio bytes, or its source_sha when the clip is not on disk."""
+    f = repo / str(entry.get("file") or "")
+    if entry.get("file") and f.is_file():
+        return hashlib.sha256(f.read_bytes()).hexdigest()[:16]
+    return str(entry.get("source_sha") or "")
+
+
 def bark_heard(repo: Path, sfx: dict, keys: list, cache: Path) -> dict:
-    """What Whisper hears in each bark, cached by the take's source_sha so only a new take is transcribed again."""
+    """What Whisper hears in each bark, cached by the take's audio so a re-record is transcribed again (source_sha is the TEXT)."""
     old = json.loads(cache.read_text()) if cache.exists() else {}
-    if any(old.get(k, {}).get("sha") != sfx[k].get("source_sha", "") for k in keys):
+    if any(old.get(k, {}).get("sha") != bark_take(repo, sfx[k]) for k in keys):
         ensure_whisper_runtime()
     out = {}
     cache.parent.mkdir(parents=True, exist_ok=True)
     for k in keys:
-        sha = sfx[k].get("source_sha", "")
+        sha = bark_take(repo, sfx[k])
         hit = old.get(k)
         if hit and hit.get("sha") == sha:
             out[k] = hit["heard"]
@@ -1217,6 +1225,26 @@ def _bark_cache_survives_a_cut() -> bool:
         g["ensure_whisper_runtime"], g["whisper"] = saved
 
 
+def _bark_rerecord_is_heard_again() -> bool:
+    """A re-recorded bark keeps its text source_sha, so only its audio can tell the cache it is a new take."""
+    g, heard = globals(), []
+    saved = g["ensure_whisper_runtime"], g["whisper"]
+    g["ensure_whisper_runtime"] = lambda: None
+    g["whisper"] = lambda path: heard.append(path.read_bytes()) or path.read_bytes().decode()
+    try:
+        with tempfile.TemporaryDirectory(dir=REPO / "tmp") as d:
+            cache, clip = Path(d) / "heard.json", Path(d) / "b.ogg"
+            sfx = {"voice_a_b": {"file": "b.ogg", "source_sha": "text-hash"}}
+            clip.write_bytes(b"Hi. Hi.")
+            first = bark_heard(Path(d), sfx, ["voice_a_b"], cache)["voice_a_b"]
+            clip.write_bytes(b"Hi.")
+            second = bark_heard(Path(d), sfx, ["voice_a_b"], cache)["voice_a_b"]
+            third = bark_heard(Path(d), sfx, ["voice_a_b"], cache)["voice_a_b"]
+            return (first, second, third, len(heard)) == ("Hi. Hi.", "Hi.", "Hi.", 2)
+    finally:
+        g["ensure_whisper_runtime"], g["whisper"] = saved
+
+
 def _bark_heard_runtime() -> tuple:
     """(a cache miss sets up the Whisper runtime before transcribing, a full cache hit sets up nothing)."""
     g, calls = globals(), []
@@ -1248,6 +1276,11 @@ def take_of(entry: dict) -> str:
 def heard_ok(entry: dict) -> bool:
     """True when someone listened to THIS take and cleared it: the clearance names the take's audio, so a re-record reopens it."""
     return bool(entry.get("listened_ok")) and entry.get("listened_ok") == take_of(entry)
+
+
+def recast_arg(low: list) -> str:
+    """The --recast value that re-records every under-the-bar bark this tool can voice, worst first; a Fighter bark is left out."""
+    return ",".join(key for _got, key, _want, _h in low if key.split("_")[1] in VOICE_META)
 
 
 def split_voiceless(voiceless: list) -> tuple:
@@ -1512,12 +1545,15 @@ def selftest() -> int:
         ("a bark's key is its trigger and index, the first without a suffix", bark_texts({"jobs": {"rogue": {"trigger_voices": {"victory": ["Yes.", "", {"line": "Mine.", "when": "x"}]}}}}) == {"voice_rogue_victory": "Yes.", "voice_rogue_victory_2": "Mine."}),
         ("a Fighter bark with no clip waits, a Rogue one is to record", split_voiceless(["voice_fighter_x", "voice_rogue_y"]) == (["voice_rogue_y"], ["voice_fighter_x"])),
         ("a bark just under the bar never prints as the bar", audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That ran well past the projected duration. Noted."}, {"voice_a_b": "That ran well past the projected duration. Loaded."})[0][0][0] < 0.95),
+        ("the audit's --recast names the voiced barks under the bar, worst first, and leaves the Fighter out",
+         recast_arg([(0.4, "voice_rogue_hit_1", "", ""), (0.5, "voice_fighter_hit", "", ""), (0.9, "voice_bard_hit", "", "")]) == "voice_rogue_hit_1,voice_bard_hit"),
         ("a bark that says its line twice is listed", [x[1] for x in audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note that hit a sour note"})[0]] == ["voice_a_b"]),
         ("a bark that says its line is not listed", audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note!"})[0] == []),
         ("a bark text with no clip is named", audit_barks({}, {"voice_a_b": "Hi."}, {})[1] == ["voice_a_b"]),
         ("a bark audit with a take to transcribe finds Whisper first", _bark_heard_runtime()[0]),
         ("a bark audit served from its cache needs no Whisper", _bark_heard_runtime()[1]),
         ("a bark audit cut off keeps what it already heard", _bark_cache_survives_a_cut()),
+        ("a re-recorded bark is heard again though its text sha is unchanged", _bark_rerecord_is_heard_again()),
         ("a cleared bark leaves the list until its take changes", _bark_after_clear()),
         ("the bark playlist holds the barks under the bar, worst first", _bark_playlist_order()),
         ("a re-cast bark keeps its own key and says its bubble's text", [(j["key"], j["job"], j["text"]) for j in bark_recast_jobs(["voice_rogue_victory_2"], {"voice_rogue_victory_2": "Mine."}, {"voice_rogue_victory_2": {"file": "f"}})] == [("voice_rogue_victory_2", "rogue", "Mine.")]),
@@ -1563,6 +1599,8 @@ def main() -> int:
         if args.playlist:
             args.playlist.write_text(bark_playlist(low, sfx, repo))
             print(f"wrote {len(low)} bark(s) to listen to into {args.playlist}; clear each with --cleared KEY")
+        if recast_arg(low):
+            print(f"re-record the ones that are wrong (drop a key you cleared by ear): --recast {recast_arg(low)}")
         return 0
     if args.audit:
         sfx = _manifest_sfx(repo)
