@@ -5,14 +5,18 @@ extends GutTest
 ## Headless has no pads, so each arm writes a SENTINEL over the footer and asserts the screen re-derived it.
 
 const SENTINEL := "ZZZ_STALE_SENTINEL"
-const MARKER := "RClick"
 const SCREENS := [
 	"res://src/ui/AbilitiesMenu.gd",
 	"res://src/ui/EquipmentMenu.gd",
 	"res://src/ui/ItemsMenu.gd",
 	"res://src/ui/JobMenu.gd",
 	"res://src/ui/QuestLog.gd",
+	"res://src/ui/BossSelectorMenu.gd",
+	"res://src/ui/PartyStatusScreen.gd",
+	"res://src/ui/StatusMenu.gd",
 ]
+## A word only the footer carries, per screen; most say RClick, two do not.
+const MARKERS := {"BossSelectorMenu.gd": "Navigate", "PartyStatusScreen.gd": "Switch member"}
 
 
 func _labels(n: Node, out: Array) -> void:
@@ -25,10 +29,11 @@ func _labels(n: Node, out: Array) -> void:
 
 
 func _footer(menu: Node) -> Label:
+	var marker: String = MARKERS.get((menu.get_script() as Script).resource_path.get_file(), "RClick")
 	var found: Array = []
 	_labels(menu, found)
 	for l in found:
-		if MARKER in (l as Label).text:
+		if marker in (l as Label).text:
 			return l
 	return null
 
@@ -42,6 +47,12 @@ func _any_label_says(menu: Node, text: String) -> bool:
 	return false
 
 
+func _second() -> Combatant:
+	var c := Combatant.new()
+	c.combatant_name = "Beta"
+	return c
+
+
 func _open(path: String) -> Node:
 	var sv := SubViewport.new()
 	sv.size = Vector2i(1280, 720)
@@ -53,7 +64,8 @@ func _open(path: String) -> Node:
 	m.set_anchors_preset(Control.PRESET_FULL_RECT)
 	sv.add_child(m)
 	match path.get_file():
-		"AbilitiesMenu.gd", "JobMenu.gd": m.setup(pc, [pc])
+		"AbilitiesMenu.gd", "JobMenu.gd", "StatusMenu.gd": m.setup(pc, [pc])
+		"PartyStatusScreen.gd": m.setup([pc, autofree(_second())], 0)
 		"EquipmentMenu.gd": m.setup(pc, [], [], [])
 		"ItemsMenu.gd": m.setup([pc], {})
 		"QuestLog.gd": m.setup()
@@ -135,6 +147,7 @@ func test_a_pad_change_keeps_the_players_place() -> void:
 		["res://src/ui/ItemsMenu.gd", {"mode": 1, "selected_target_index": 0}],
 		["res://src/ui/JobMenu.gd", {"mode": _enum("res://src/ui/JobMenu.gd", "Mode", "JOB_SELECT"), "selected_slot": 1}],
 		["res://src/ui/AbilitiesMenu.gd", {"current_tab": 1, "selected_index": 0}],
+		["res://src/ui/PartyStatusScreen.gd", {"focused_index": 1}],
 	]
 	for spec in specs:
 		var m = await _open(spec[0])
