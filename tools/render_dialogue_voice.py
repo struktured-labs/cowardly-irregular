@@ -1140,7 +1140,7 @@ def audit_barks(sfx: dict, texts: dict, heard: dict) -> tuple:
         if isinstance(e, dict) and not e.get("line") and key in heard and not heard_ok(e):
             got = score_heard(want, heard[key])
             if got < 0.95:
-                low.append((round(got, 2), key, want, heard[key]))
+                low.append((int(got * 100) / 100, key, want, heard[key]))  # truncate: a 0.949 must not print as the 0.95 bar
     return sorted(low), sorted(k for k in texts if k not in sfx)
 
 
@@ -1417,6 +1417,7 @@ def selftest() -> int:
         ("the playlist holds exactly the lines still to listen to", _playlist_holds_the_listen_list()),
         ("a bark's key is its trigger and index, the first without a suffix", bark_texts({"jobs": {"rogue": {"trigger_voices": {"victory": ["Yes.", "", {"line": "Mine.", "when": "x"}]}}}}) == {"voice_rogue_victory": "Yes.", "voice_rogue_victory_2": "Mine."}),
         ("a Fighter bark with no clip waits, a Rogue one is to record", split_voiceless(["voice_fighter_x", "voice_rogue_y"]) == (["voice_rogue_y"], ["voice_fighter_x"])),
+        ("a bark just under the bar never prints as the bar", audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That ran well past the projected duration. Noted."}, {"voice_a_b": "That ran well past the projected duration. Loaded."})[0][0][0] < 0.95),
         ("a bark that says its line twice is listed", [x[1] for x in audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note that hit a sour note"})[0]] == ["voice_a_b"]),
         ("a bark that says its line is not listed", audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note!"})[0] == []),
         ("a bark text with no clip is named", audit_barks({}, {"voice_a_b": "Hi."}, {})[1] == ["voice_a_b"]),
