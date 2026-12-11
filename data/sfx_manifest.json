@@ -3286,7 +3286,7 @@
     "voice_cleric_used_signature_ability_2": {
       "description": "Cleric party voice line — used signature ability (variant 2)",
       "file": "assets/audio/sfx/voice_cleric_used_signature_ability_2.ogg",
-      "source_sha": "ef734668d63b091e",
+      "source_sha": "00b7f68e1c587b04",
       "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
@@ -4227,7 +4227,7 @@
     "voice_rogue_used_signature_ability_6": {
       "description": "Rogue party voice line — used signature ability (variant 6)",
       "file": "assets/audio/sfx/voice_rogue_used_signature_ability_6.ogg",
-      "source_sha": "deabe08e2fca6761",
+      "source_sha": "41d47d75b0b15c2a",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
@@ -4918,7 +4918,7 @@
     "voice_rogue_big_hit_taken_11": {
       "description": "Rogue party voice line — big hit taken (variant 11)",
       "file": "assets/audio/sfx/voice_rogue_big_hit_taken_11.ogg",
-      "source_sha": "46b9b7ba95359723",
+      "source_sha": "934babb8e94bb5e4",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
@@ -5059,7 +5059,7 @@
     "voice_rogue_used_signature_ability_10": {
       "description": "Rogue party voice line — used signature ability (variant 10)",
       "file": "assets/audio/sfx/voice_rogue_used_signature_ability_10.ogg",
-      "source_sha": "8293f9b18d499507",
+      "source_sha": "1214418baac28228",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
@@ -5120,7 +5120,7 @@
     "voice_rogue_used_signature_ability_16": {
       "description": "Rogue party voice line — used signature ability (variant 16)",
       "file": "assets/audio/sfx/voice_rogue_used_signature_ability_16.ogg",
-      "source_sha": "b4e3ae88d9cec6ed",
+      "source_sha": "55ae99706e5408e0",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
@@ -6051,7 +6051,7 @@
     "voice_bard_big_hit_taken_2": {
       "description": "Bard party voice line — big hit taken (variant 2)",
       "file": "assets/audio/sfx/voice_bard_big_hit_taken_2.ogg",
-      "source_sha": "38e5c79b89d869de",
+      "source_sha": "4d33beb3eb7d4944",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
@@ -9081,7 +9081,7 @@
     "voice_cleric_crit_landed_1": {
       "file": "assets/audio/sfx/voice_cleric_crit_landed_1.ogg",
       "description": "Cleric party voice line — crit landed (variant 1)",
-      "source_sha": "12b8454029a02a0f",
+      "source_sha": "78c46fc3844f7d8f",
       "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
@@ -9092,7 +9092,7 @@
     "voice_cleric_crit_landed_2": {
       "file": "assets/audio/sfx/voice_cleric_crit_landed_2.ogg",
       "description": "Cleric party voice line — crit landed (variant 2)",
-      "source_sha": "02a1b452062c6449",
+      "source_sha": "2d15af506d87210f",
       "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",

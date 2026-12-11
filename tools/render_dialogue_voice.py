@@ -30,6 +30,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import urllib.request
 from pathlib import Path
 
@@ -712,6 +713,13 @@ def job_key(rec: dict) -> str:
     return rec.get("key") or variant_key(rec["job"], rec["index"])
 
 
+def take_source_sha(rec: dict, line: str, ogg: Path) -> str:
+    """A bark's source_sha hashes the TEXT the bubble shows (test_party_voice_pack_regression compares it); a cutscene line's hashes its audio."""
+    if rec.get("scene") == "party_barks":
+        return hashlib.sha256(line.encode("utf-8")).hexdigest()[:16]
+    return hashlib.sha256(ogg.read_bytes()).hexdigest()[:16]
+
+
 def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
     ensure_whisper_runtime()
     wav_dir = out / "wav"
@@ -782,7 +790,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
         short = short_of_target(lufs, peak)
         if short > 0:
             print(f"  WARNING: plays {short} dB below {TARGET_LUFS} LUFS even at gain {g:+}; no seed was loud enough", flush=True)
-        sha = hashlib.sha256(ogg_final.read_bytes()).hexdigest()[:16]
+        sha = take_source_sha(rec, line, ogg_final)
         row = {
             "job": job,
             "index": n,
@@ -1269,6 +1277,16 @@ def _playlist_holds_the_listen_list() -> bool:
     return paths == [str(Path("/r/a.ogg").resolve())]
 
 
+def _bark_sha_is_its_text() -> bool:
+    with tempfile.TemporaryDirectory() as d:
+        ogg = Path(d) / "a.ogg"
+        ogg.write_bytes(b"take audio")
+        line = "Mercy, delivered firmly."
+        bark = take_source_sha({"scene": "party_barks"}, line, ogg)
+        scene = take_source_sha({"scene": "w1_intro"}, line, ogg)
+        return bark == hashlib.sha256(line.encode()).hexdigest()[:16] == "78c46fc3844f7d8f" and scene == hashlib.sha256(b"take audio").hexdigest()[:16]
+
+
 def _refuses(fn) -> bool:
     try:
         fn()
@@ -1447,6 +1465,7 @@ def selftest() -> int:
         ("a re-cast bark keeps its own key and says its bubble's text", [(j["key"], j["job"], j["text"]) for j in bark_recast_jobs(["voice_rogue_victory_2"], {"voice_rogue_victory_2": "Mine."}, {"voice_rogue_victory_2": {"file": "f"}})] == [("voice_rogue_victory_2", "rogue", "Mine.")]),
         ("a bark with no recording is refused, not rendered new", _refuses(lambda: bark_recast_jobs(["voice_rogue_x"], {"voice_rogue_x": "Hi."}, {}))),
         ("a re-cast bark renders under its own key, a line under its hero_line number", [job_key(j) for j in bark_recast_jobs(["voice_rogue_victory_2"], {"voice_rogue_victory_2": "Mine."}, {"voice_rogue_victory_2": {"file": "f"}})] + [job_key({"job": "rogue", "index": 7})] == ["voice_rogue_victory_2", variant_key("rogue", 7)]),
+        ("a re-recorded bark keeps the text sha the game compares, not its audio's", _bark_sha_is_its_text()),
         ("a Fighter bark is refused", _refuses(lambda: bark_recast_jobs(["voice_fighter_x"], {"voice_fighter_x": "Hi."}, {"voice_fighter_x": {"file": "f"}}))),
     ]
     for name, ok in arms:
