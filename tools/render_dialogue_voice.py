@@ -1278,6 +1278,11 @@ def heard_ok(entry: dict) -> bool:
     return bool(entry.get("listened_ok")) and entry.get("listened_ok") == take_of(entry)
 
 
+def recast_arg(low: list) -> str:
+    """The --recast value that re-records every under-the-bar bark this tool can voice, worst first; a Fighter bark is left out."""
+    return ",".join(key for _got, key, _want, _h in low if key.split("_")[1] in VOICE_META)
+
+
 def split_voiceless(voiceless: list) -> tuple:
     """(to_record, waiting): barks with no clip that this tool can record, and those whose job has no free-engine voice (the Fighter waits on the Harry ruling)."""
     waits = [k for k in voiceless if k.split("_")[1] not in VOICE_META]
@@ -1540,6 +1545,8 @@ def selftest() -> int:
         ("a bark's key is its trigger and index, the first without a suffix", bark_texts({"jobs": {"rogue": {"trigger_voices": {"victory": ["Yes.", "", {"line": "Mine.", "when": "x"}]}}}}) == {"voice_rogue_victory": "Yes.", "voice_rogue_victory_2": "Mine."}),
         ("a Fighter bark with no clip waits, a Rogue one is to record", split_voiceless(["voice_fighter_x", "voice_rogue_y"]) == (["voice_rogue_y"], ["voice_fighter_x"])),
         ("a bark just under the bar never prints as the bar", audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That ran well past the projected duration. Noted."}, {"voice_a_b": "That ran well past the projected duration. Loaded."})[0][0][0] < 0.95),
+        ("the audit's --recast names the voiced barks under the bar, worst first, and leaves the Fighter out",
+         recast_arg([(0.4, "voice_rogue_hit_1", "", ""), (0.5, "voice_fighter_hit", "", ""), (0.9, "voice_bard_hit", "", "")]) == "voice_rogue_hit_1,voice_bard_hit"),
         ("a bark that says its line twice is listed", [x[1] for x in audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note that hit a sour note"})[0]] == ["voice_a_b"]),
         ("a bark that says its line is not listed", audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note!"})[0] == []),
         ("a bark text with no clip is named", audit_barks({}, {"voice_a_b": "Hi."}, {})[1] == ["voice_a_b"]),
@@ -1592,6 +1599,8 @@ def main() -> int:
         if args.playlist:
             args.playlist.write_text(bark_playlist(low, sfx, repo))
             print(f"wrote {len(low)} bark(s) to listen to into {args.playlist}; clear each with --cleared KEY")
+        if recast_arg(low):
+            print(f"re-record the ones that are wrong (drop a key you cleared by ear): --recast {recast_arg(low)}")
         return 0
     if args.audit:
         sfx = _manifest_sfx(repo)
