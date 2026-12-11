@@ -30,6 +30,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import urllib.request
 from pathlib import Path
 
@@ -1147,6 +1148,8 @@ def audit_barks(sfx: dict, texts: dict, heard: dict) -> tuple:
 def bark_heard(repo: Path, sfx: dict, keys: list, cache: Path) -> dict:
     """What Whisper hears in each bark, cached by the take's source_sha so only a new take is transcribed again."""
     old = json.loads(cache.read_text()) if cache.exists() else {}
+    if any(old.get(k, {}).get("sha") != sfx[k].get("source_sha", "") for k in keys):
+        ensure_whisper_runtime()
     out = {}
     for k in keys:
         sha = sfx[k].get("source_sha", "")
@@ -1290,6 +1293,23 @@ def _clear_refuses() -> bool:
     return False
 
 
+def _bark_heard_runtime() -> tuple:
+    """(a cache miss sets up the Whisper runtime before transcribing, a full cache hit sets up nothing)."""
+    g, calls = globals(), []
+    saved = g["ensure_whisper_runtime"], g["whisper"]
+    g["ensure_whisper_runtime"] = lambda: calls.append("runtime")
+    g["whisper"] = lambda path: calls.append("whisper") or "Hi."
+    try:
+        with tempfile.TemporaryDirectory(dir=REPO / "tmp") as d:
+            cache, sfx = Path(d) / "heard.json", {"voice_a_b": {"file": "f.ogg", "source_sha": "s1"}}
+            bark_heard(Path(d), sfx, ["voice_a_b"], cache)
+            miss, calls[:] = calls[:], []
+            bark_heard(Path(d), sfx, ["voice_a_b"], cache)
+            return miss == ["runtime", "whisper"], calls == []
+    finally:
+        g["ensure_whisper_runtime"], g["whisper"] = saved
+
+
 def selftest() -> int:
     """Arms for score_heard: each must hold, or a take that drops words can be accepted."""
     arms = [
@@ -1415,6 +1435,8 @@ def selftest() -> int:
         ("a bark text with no clip is named", audit_barks({}, {"voice_a_b": "Hi."}, {})[1] == ["voice_a_b"]),
         ("a cleared bark leaves the list until its take changes", _bark_after_clear()),
         ("the bark playlist holds the barks under the bar, worst first", _bark_playlist_order()),
+        ("a bark audit with a take to transcribe finds Whisper first", _bark_heard_runtime()[0]),
+        ("a bark audit served from its cache needs no Whisper", _bark_heard_runtime()[1]),
     ]
     for name, ok in arms:
         print(f"  {'ok  ' if ok else 'FAIL'} {name}")
