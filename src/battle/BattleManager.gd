@@ -6305,6 +6305,8 @@ func _smart_retarget_heal(caster: Combatant, original_target: Variant) -> Combat
 	if original_valid and original_target.is_alive and original_target.current_hp < original_target.max_hp:
 		return original_target
 	var needing: Array = ally_party.filter(func(m): return is_instance_valid(m) and m.is_alive and m.current_hp < m.max_hp)
+	## #397: a redirect never lands on an ally whose kit wants low HP (Last Stand); aiming at them still heals them.
+	needing = needing.filter(func(m): return not PassiveSystem.rewards_low_hp(m))
 	if needing.is_empty():
 		return null
 	needing.sort_custom(func(a, b): return a.get_hp_percentage() < b.get_hp_percentage())
