@@ -1169,7 +1169,7 @@ def audit_barks(sfx: dict, texts: dict, heard: dict) -> tuple:
         if isinstance(e, dict) and not e.get("line") and key in heard and not heard_ok(e):
             got = score_heard(want, heard[key])
             if got < 0.95:
-                low.append((round(got, 2), key, want, heard[key]))
+                low.append((int(got * 100) / 100, key, want, heard[key]))  # truncate: a 0.949 must not print as the 0.95 bar
     return sorted(low), sorted(k for k in texts if k not in sfx)
 
 
@@ -1248,6 +1248,12 @@ def take_of(entry: dict) -> str:
 def heard_ok(entry: dict) -> bool:
     """True when someone listened to THIS take and cleared it: the clearance names the take's audio, so a re-record reopens it."""
     return bool(entry.get("listened_ok")) and entry.get("listened_ok") == take_of(entry)
+
+
+def split_voiceless(voiceless: list) -> tuple:
+    """(to_record, waiting): barks with no clip that this tool can record, and those whose job has no free-engine voice (the Fighter waits on the Harry ruling)."""
+    waits = [k for k in voiceless if k.split("_")[1] not in VOICE_META]
+    return [k for k in voiceless if k not in waits], waits
 
 
 def clear_listened(sfx: dict, keys: list) -> list:
@@ -1504,6 +1510,8 @@ def selftest() -> int:
         ("clearing a key with no take is refused, not ignored", _clear_refuses()),
         ("the playlist holds exactly the lines still to listen to", _playlist_holds_the_listen_list()),
         ("a bark's key is its trigger and index, the first without a suffix", bark_texts({"jobs": {"rogue": {"trigger_voices": {"victory": ["Yes.", "", {"line": "Mine.", "when": "x"}]}}}}) == {"voice_rogue_victory": "Yes.", "voice_rogue_victory_2": "Mine."}),
+        ("a Fighter bark with no clip waits, a Rogue one is to record", split_voiceless(["voice_fighter_x", "voice_rogue_y"]) == (["voice_rogue_y"], ["voice_fighter_x"])),
+        ("a bark just under the bar never prints as the bar", audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That ran well past the projected duration. Noted."}, {"voice_a_b": "That ran well past the projected duration. Loaded."})[0][0][0] < 0.95),
         ("a bark that says its line twice is listed", [x[1] for x in audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note that hit a sour note"})[0]] == ["voice_a_b"]),
         ("a bark that says its line is not listed", audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note!"})[0] == []),
         ("a bark text with no clip is named", audit_barks({}, {"voice_a_b": "Hi."}, {})[1] == ["voice_a_b"]),
@@ -1545,10 +1553,13 @@ def main() -> int:
         low, voiceless = audit_barks(sfx, texts, bark_heard(repo, sfx, keys, repo / "tmp" / "bark_heard.json"))
         for got, key, want, h in low:
             print(f"{got:.2f}  {key:42}  says: {want}  | heard: {h}")
-        for key in voiceless:
+        to_record, waiting = split_voiceless(voiceless)
+        for key in to_record:
             print(f"NO CLIP  {key:42}  says: {texts[key]}")
+        for key in waiting:
+            print(f"WAITS    {key:42}  says: {texts[key]}  (no free-engine voice for this job; do not record it here)")
         cleared = sum(heard_ok(sfx[k]) for k in keys)
-        print(f"{len(keys)} bark(s) heard: {len(low)} under the bar (listen to these), {cleared} already listened to, {len(voiceless)} line(s) with no clip.")
+        print(f"{len(keys)} bark(s) heard: {len(low)} under the bar (listen to these), {cleared} already listened to, {len(to_record)} line(s) with no clip, {len(waiting)} waiting on a voice ruling.")
         if args.playlist:
             args.playlist.write_text(bark_playlist(low, sfx, repo))
             print(f"wrote {len(low)} bark(s) to listen to into {args.playlist}; clear each with --cleared KEY")
