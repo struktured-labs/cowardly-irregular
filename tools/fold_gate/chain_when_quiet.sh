@@ -52,10 +52,15 @@ selftest() ( # a subshell, so the EXIT trap cleans up and no RETURN trap fires o
   out="$(CWQ_TMP="$T" CWQ_LOADAVG="$T/loud" "$0" 991 2>&1)"; ec=$?
   if [ $ec = 2 ] && printf '%s' "$out" | grep -q "already armed (pid $w)"; then echo "ok   second arming: refused while pid $w waits"; else echo "FAIL second arming: ec=$ec ($out)"; fails=1; fi
   kill "$w" 2>/dev/null
+  # Arm 7: a pid file naming a live process that is NOT a waiter (a recycled pid after a reboot) does not block arming.
+  rm -f "$T/chain991.out"; sleep 30 & local stranger=$!; echo "$stranger" > "$T/chain991.cwq.pid"
+  CWQ_TMP="$T" CWQ_LOADAVG="$T/quiet" CWQ_STEP=0.2 "$0" 991 >/dev/null 2>&1; ec=$?
+  if [ $ec = 0 ] && wait_for "$T/chain991.out" "CHAIN991 EC=7"; then echo "ok   recycled pid: a live non-waiter pid does not block arming"; else echo "FAIL recycled pid: arming ec=$ec with an unrelated pid $stranger in the file"; fails=1; fi
+  kill "$stranger" 2>/dev/null
   # Arm 4: no chain script -> refused at once, attached, exit 2.
   out="$(CWQ_TMP="$T" "$0" 992 2>&1)"; ec=$?
   if [ $ec = 2 ] && printf '%s' "$out" | grep -q "no .*chain992.sh"; then echo "ok   missing chain: refused with exit 2"; else echo "FAIL missing chain: ec=$ec"; fails=1; fi
-  [ $fails = 0 ] && echo "chain_when_quiet selftest: 7/7 arms as expected"
+  [ $fails = 0 ] && echo "chain_when_quiet selftest: 8/8 arms as expected"
   exit $fails
 )
 
@@ -67,7 +72,10 @@ CHAIN="$TMPD/chain$NNN.sh"; OUT="$TMPD/chain$NNN.out"
 
 if [ -z "${CWQ_DETACHED:-}" ]; then
   old="$(cat "$TMPD/chain$NNN.cwq.pid" 2>/dev/null)"
-  if [ -n "$old" ] && kill -0 "$old" 2>/dev/null; then echo "chain_when_quiet: $NNN is already armed (pid $old); refusing a second" >&2; exit 2; fi
+  # A recycled pid (after a reboot) is not a waiter: only a live chain_when_quiet for this NNN counts.
+  if [ -n "$old" ] && tr "\0" " " < "/proc/$old/cmdline" 2>/dev/null | grep -q "chain_when_quiet.sh $NNN"; then
+    echo "chain_when_quiet: $NNN is already armed (pid $old); refusing a second" >&2; exit 2
+  fi
   CWQ_DETACHED=1 setsid nohup "$0" "$NNN" </dev/null >/dev/null 2>&1 &
   echo "chain_when_quiet: launched for $NNN (load<$MAX_LOAD, wait<=${MAX_WAIT}s); log $OUT"
   exit 0
