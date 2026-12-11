@@ -33,6 +33,8 @@ const OPTION_HEIGHT: int = 24
 ## starts at 389, where the option list's ends (test_a_footer_is_not_drawn_over_the_content_above_it), and its last
 ## letters still end above the buttons' capitals. The buttons' own descenders end at 449, inside the 460 panel.
 const BUTTON_ROW_UP: int = 33
+## Every panel font, at every Text Size: panel_scale is the only growth (a scaled font here grew twice).
+const PANEL_TEXT_PX: int = 14
 ## The least gap the scaled panel keeps from each screen edge.
 const SCREEN_EDGE := 10.0
 const MAX_NAME_LENGTH: int = 8
@@ -162,7 +164,7 @@ func _build_ui() -> void:
 		tab.text = party_customizations[i].name
 		tab.custom_minimum_size = Vector2(tab_width, 24)
 		tab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tab.add_theme_font_size_override("font_size", TextScale.scaled(14))
+		tab.add_theme_font_size_override("font_size", PANEL_TEXT_PX)
 		tab_container.add_child(tab)
 
 		# Tab click overlay
@@ -196,7 +198,7 @@ func _build_ui() -> void:
 	preview_label.position = Vector2(400, 85)
 	preview_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	preview_label.custom_minimum_size = Vector2(180, 20)
-	preview_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	preview_label.add_theme_font_size_override("font_size", PANEL_TEXT_PX)
 	preview_label.add_theme_color_override("font_color", Color(0.6, 0.6, 0.7))
 	_panel.add_child(preview_label)
 
@@ -216,15 +218,15 @@ func _build_ui() -> void:
 		## once _route derives; left inverted it would resurface the defect on an unbound action.
 		_route("ui_accept", "X"), _route("ui_cancel", "Z"), _route("ui_menu", "Enter"), _skip_route()]
 	instructions.position = Vector2(20, PANEL_HEIGHT - 60)
-	instructions.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	instructions.add_theme_font_size_override("font_size", PANEL_TEXT_PX)
 	instructions.add_theme_color_override("font_color", Color(0.5, 0.5, 0.6))
 	_panel.add_child(instructions)
 	## In the pixel face the six routes are 720 px wide at 100%, and the panel is 620: the last two drew 120 px past its
 	## right edge. So whole routes go on as many lines as the panel holds, and two lines fit the 36 px between the option
 	## list and the buttons BY INK: the face inks rows 4..22 of a line, so lines pitched line - line/6 apart (20 at 100%)
 	## never touch, and the bar's last letters end just above START ADVENTURE's capitals. Applied only when its first
-	## letters still clear the last option row's; otherwise (200% today, where the 3x face makes those rows taller than
-	## their 24 px slots and the screen needs its own rework) the bar stays one line, as on main.
+	## letters still clear the last option row's (they do at every Text Size, since the panel's text is one size);
+	## otherwise the bar would stay one line.
 	var lh: float = instructions.get_minimum_size().y
 	var wrapped: String = _wrap_routes(instructions, float(PANEL_WIDTH - 40))
 	var lines: int = wrapped.count("\n") + 1
@@ -243,7 +245,7 @@ func _build_ui() -> void:
 	_confirm_button = Label.new()
 	_confirm_button.text = "[ START ADVENTURE ]"
 	_confirm_button.position = Vector2(20, PANEL_HEIGHT - BUTTON_ROW_UP)
-	_confirm_button.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	_confirm_button.add_theme_font_size_override("font_size", PANEL_TEXT_PX)
 	_confirm_button.add_theme_color_override("font_color", Color(0.4, 0.8, 0.4))
 	_panel.add_child(_confirm_button)
 
@@ -259,7 +261,7 @@ func _build_ui() -> void:
 	_skip_button = Label.new()
 	_skip_button.text = "[ SKIP - Use Defaults ]"
 	_skip_button.position = Vector2(300, PANEL_HEIGHT - BUTTON_ROW_UP)
-	_skip_button.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	_skip_button.add_theme_font_size_override("font_size", PANEL_TEXT_PX)
 	_skip_button.add_theme_color_override("font_color", Color(0.6, 0.6, 0.7))
 	_panel.add_child(_skip_button)
 
@@ -338,7 +340,7 @@ func _create_option_row(option: String) -> Control:
 	label.name = "Label"
 	label.text = _get_option_label(option)
 	label.position = Vector2(0, 4)
-	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	label.add_theme_font_size_override("font_size", PANEL_TEXT_PX)
 	row.add_child(label)
 
 	# Value
@@ -348,7 +350,7 @@ func _create_option_row(option: String) -> Control:
 	value.position = Vector2(120, 4)
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	value.custom_minimum_size = Vector2(200, 20)
-	value.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	value.add_theme_font_size_override("font_size", PANEL_TEXT_PX)
 	row.add_child(value)
 
 	# Selection indicator
@@ -356,7 +358,7 @@ func _create_option_row(option: String) -> Control:
 	cursor.name = "Cursor"
 	cursor.text = "▶"
 	cursor.position = Vector2(-15, 4)
-	cursor.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	cursor.add_theme_font_size_override("font_size", PANEL_TEXT_PX)
 	cursor.add_theme_color_override("font_color", Color(0.9, 0.8, 0.3))
 	cursor.visible = false
 	row.add_child(cursor)
@@ -366,7 +368,7 @@ func _create_option_row(option: String) -> Control:
 	left_arrow.name = "LeftArrow"
 	left_arrow.text = "◀"
 	left_arrow.position = Vector2(105, 4)
-	left_arrow.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	left_arrow.add_theme_font_size_override("font_size", PANEL_TEXT_PX)
 	left_arrow.add_theme_color_override("font_color", Color(0.7, 0.7, 0.8))
 	left_arrow.visible = false
 	row.add_child(left_arrow)
@@ -375,7 +377,7 @@ func _create_option_row(option: String) -> Control:
 	right_arrow.name = "RightArrow"
 	right_arrow.text = "▶"
 	right_arrow.position = Vector2(300, 4)
-	right_arrow.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	right_arrow.add_theme_font_size_override("font_size", PANEL_TEXT_PX)
 	right_arrow.add_theme_color_override("font_color", Color(0.7, 0.7, 0.8))
 	right_arrow.visible = false
 	row.add_child(right_arrow)
@@ -624,7 +626,7 @@ func _update_preview(custom) -> void:
 	name_label.position = Vector2(-40, 75)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.custom_minimum_size = Vector2(80, 20)
-	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	name_label.add_theme_font_size_override("font_size", PANEL_TEXT_PX)
 	_preview_sprite.add_child(name_label)
 
 	# Job info
@@ -636,7 +638,7 @@ func _update_preview(custom) -> void:
 	job_label.position = Vector2(-50, 95)
 	job_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	job_label.custom_minimum_size = Vector2(100, 20)
-	job_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	job_label.add_theme_font_size_override("font_size", PANEL_TEXT_PX)
 	job_label.add_theme_color_override("font_color", Color(0.6, 0.8, 0.6))
 	_preview_sprite.add_child(job_label)
 
@@ -825,7 +827,7 @@ func _show_name_grid() -> void:
 	## The 14px pixel face draws a ~24px line, taller than NAME_GRID_ROW_H (18), so the pitch is
 	## measured from the face rather than left as a constant the letters then overflow.
 	var rows: int = (NAME_CHARS.length() + NAME_GRID_COLS - 1) / NAME_GRID_COLS
-	var letter_px: int = TextScale.scaled(14)
+	var letter_px: int = PANEL_TEXT_PX
 	var row_h: int = NAME_GRID_ROW_H
 	var grid_font: Font = UiFont.display()
 	if grid_font != null:
