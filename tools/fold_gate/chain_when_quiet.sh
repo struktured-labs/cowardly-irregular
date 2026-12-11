@@ -4,13 +4,13 @@
 # Why: .880's chain was armed as a background job of cowir-main's session that waited on load; the session
 # ended (and the box rebooted) before load fell, so the chain never ran and nothing said so (2026-12-11).
 # This re-execs itself under setsid+nohup, so the wait and the chain outlive the session that armed them.
-# A reboot still kills it: the log's first line says it started, and a missing CHAINNNN EC line says it died.
+# A reboot still kills it: the log is written at once ("waiting since …"), so a missing CHAINNNN EC line says it died.
 #
 #   tools/fold_gate/chain_when_quiet.sh 880                  # 5-min load < 25, wait at most 4 h
 #   CWQ_MAX_LOAD=20 CWQ_MAX_WAIT=7200 tools/fold_gate/chain_when_quiet.sh 880
 #   tools/fold_gate/chain_when_quiet.sh --selftest
 #
-# Writes tmp/chainNNN.out (first line "start load=… waited=…s", last line "CHAINNNN EC=<n>") and
+# Writes tmp/chainNNN.out ("waiting since …" at once, then "start load=… waited=…s", last line "CHAINNNN EC=<n>") and
 # tmp/chainNNN.cwq.pid. Exit (attached part): 0 launched · 2 bad use or no tmp/chainNNN.sh.
 # Exit (detached part, in the log): the chain's own EC, or 3 if the box never got quiet (chain NOT run).
 set -uo pipefail
@@ -43,10 +43,19 @@ selftest() ( # a subshell, so the EXIT trap cleans up and no RETURN trap fires o
   rm -f "$T/ran" "$T/chain991.out" "$T/chain991.cwq.pid"
   CWQ_TMP="$T" CWQ_LOADAVG="$T/loud" CWQ_STEP=0.2 CWQ_MAX_WAIT=1 "$0" 991 >/dev/null 2>&1
   if wait_for "$T/chain991.out" "CHAIN991 EC=3" && [ ! -f "$T/ran" ] && grep -q "never quiet" "$T/chain991.out"; then echo "ok   loud: gives up with EC=3 and never runs the chain"; else echo "FAIL loud: wanted EC=3, never quiet, chain not run"; fails=1; fi
+  # Arm 5: a waiter that dies mid-wait still leaves a log saying it was waiting (.880's silent case).
+  rm -f "$T/chain991.out" "$T/chain991.cwq.pid"
+  CWQ_TMP="$T" CWQ_LOADAVG="$T/loud" CWQ_STEP=0.2 "$0" 991 >/dev/null 2>&1
+  wait_for "$T/chain991.cwq.pid" "[0-9]"; local w; w="$(cat "$T/chain991.cwq.pid")"
+  if wait_for "$T/chain991.out" "waiting since"; then echo "ok   mid-wait: the log says it is waiting before the box is quiet"; else echo "FAIL mid-wait: no 'waiting since' line while waiting"; fails=1; fi
+  # Arm 6: arming the same NNN while that waiter lives is refused, attached, exit 2.
+  out="$(CWQ_TMP="$T" CWQ_LOADAVG="$T/loud" "$0" 991 2>&1)"; ec=$?
+  if [ $ec = 2 ] && printf '%s' "$out" | grep -q "already armed (pid $w)"; then echo "ok   second arming: refused while pid $w waits"; else echo "FAIL second arming: ec=$ec ($out)"; fails=1; fi
+  kill "$w" 2>/dev/null
   # Arm 4: no chain script -> refused at once, attached, exit 2.
   out="$(CWQ_TMP="$T" "$0" 992 2>&1)"; ec=$?
   if [ $ec = 2 ] && printf '%s' "$out" | grep -q "no .*chain992.sh"; then echo "ok   missing chain: refused with exit 2"; else echo "FAIL missing chain: ec=$ec"; fails=1; fi
-  [ $fails = 0 ] && echo "chain_when_quiet selftest: 5/5 arms as expected"
+  [ $fails = 0 ] && echo "chain_when_quiet selftest: 7/7 arms as expected"
   exit $fails
 )
 
@@ -57,16 +66,19 @@ CHAIN="$TMPD/chain$NNN.sh"; OUT="$TMPD/chain$NNN.out"
 [ -f "$CHAIN" ] || { echo "chain_when_quiet: no $CHAIN (run fold.sh $NNN first)" >&2; exit 2; }
 
 if [ -z "${CWQ_DETACHED:-}" ]; then
+  old="$(cat "$TMPD/chain$NNN.cwq.pid" 2>/dev/null)"
+  if [ -n "$old" ] && kill -0 "$old" 2>/dev/null; then echo "chain_when_quiet: $NNN is already armed (pid $old); refusing a second" >&2; exit 2; fi
   CWQ_DETACHED=1 setsid nohup "$0" "$NNN" </dev/null >/dev/null 2>&1 &
   echo "chain_when_quiet: launched for $NNN (load<$MAX_LOAD, wait<=${MAX_WAIT}s); log $OUT"
   exit 0
 fi
 
 echo $$ > "$TMPD/chain$NNN.cwq.pid"
+echo "waiting since $(date -u +%FT%TZ) for 5-min load < $MAX_LOAD (now $(cut -d' ' -f1-3 "$LOADAVG")); no EC line below = this waiter died" > "$OUT"
 start=$SECONDS
 while :; do
   l="$(cut -d' ' -f2 "$LOADAVG")"
-  awk -v l="$l" -v m="$MAX_LOAD" 'BEGIN{exit !(l<m)}' && break
+  [[ "$l" =~ ^[0-9.]+$ ]] && awk -v l="$l" -v m="$MAX_LOAD" 'BEGIN{exit !(l<m)}' && break  # an unreadable load is never quiet
   if [ $((SECONDS - start)) -ge "$MAX_WAIT" ]; then
     { echo "start: never quiet (5-min load $l >= $MAX_LOAD for ${MAX_WAIT}s); chain NOT run"; echo "CHAIN$NNN EC=3"; } > "$OUT"
     exit 3
