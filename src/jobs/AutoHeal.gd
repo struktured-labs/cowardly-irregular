@@ -1562,13 +1562,24 @@ static func _free_mp_reaches(party: Array, t: Combatant) -> bool:
 	return false
 
 
-## Whether `m` knows a spell Auto-Heal pays MP for (heal, revive, cleanse or regen): only their MP is worth topping up.
-static func _knows_a_paid_spell(m: Combatant) -> bool:
+## Whether `m` knows a spell Auto-Heal pays MP for (heal, revive, cleanse or regen) that has someone to land on right
+## now: only then is their MP worth topping up, so a refill never happens with nothing in the readout to show for it.
+static func _has_paid_work(m: Combatant, party: Array) -> bool:
+	var regen_ok := _nothing_urgent(party)
 	for id in m.get_known_abilities():
 		var ability: Dictionary = JobSystem.get_ability(str(id))
-		if not ability.is_empty() and FieldCast.kind(ability) in ["heal", "revive", "cleanse", "regen"] \
-				and int(JobSystem.get_ability_mp_cost(m, str(id))) > 0:
-			return true
+		var kind := FieldCast.kind(ability)
+		if ability.is_empty() or not (kind in ["heal", "revive", "cleanse", "regen"]) or int(JobSystem.get_ability_mp_cost(m, str(id))) <= 0:
+			continue
+		if kind == "regen" and not regen_ok:
+			continue
+		for t in party:
+			if not (t is Combatant and is_instance_valid(t)) or (FieldCast.target_mode(ability) == "self" and t != m):
+				continue
+			if kind == "regen" and int(t.current_hp) * 100 >= int(t.max_hp) * REGEN_BELOW_PERCENT:
+				continue
+			if FieldCast.refusal(ability, t) == "":
+				return true
 	return false
 
 
@@ -1576,7 +1587,7 @@ static func _knows_a_paid_spell(m: Combatant) -> bool:
 ## spends MP, every living caster is topped up with them; ctx["restored"] counts the MP they gave, ctx["free"] the casts.
 static func _top_up_mp(party: Array, ctx: Dictionary) -> void:
 	for t in party:
-		if not _alive(t) or int(t.current_mp) >= int(t.max_mp) or not _knows_a_paid_spell(t):
+		if not _alive(t) or int(t.current_mp) >= int(t.max_mp) or not _has_paid_work(t, party):
 			continue
 		for _i in range(int(t.max_mp) - int(t.current_mp) + 1):
 			if int(t.current_mp) >= int(t.max_mp):
