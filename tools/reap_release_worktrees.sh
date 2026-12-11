@@ -132,9 +132,15 @@ _newest_tag_on_origin() {
 }
 
 _origin_tags() {
-    local out ec
-    out="$(git ls-remote --tags "$ORIGIN" 'refs/tags/*' 2>&1)"; ec=$?
-    [ "$ec" -eq 0 ] || { _remote_unreachable "$out" "$ec"; return 3; }
+    local out ec errf err
+    # ⛔ stderr to a FILE, never 2>&1 into this $(...): ssh sets O_NONBLOCK on its stderr, which with 2>&1
+    # IS git's stdout pipe, and the reply comes back with HOLES (whole chunks dropped, ec 0). Measured
+    # 2026-12-11; see tools/origin_tags.sh at its ls-remote line. Here a hole only fails safe (a tag
+    # missing from the list keeps its tree), but a short list is still the wrong input.
+    errf="$(mktemp "${TMPDIR:-/tmp}/reap_lsr.XXXXXX")" || { _remote_unreachable "cannot make a temp file for ls-remote's stderr" 1; return 3; }
+    out="$(git ls-remote --tags "$ORIGIN" 'refs/tags/*' 2>"$errf")"; ec=$?
+    err="$(head -c 4000 "$errf")"; rm -f "$errf"
+    [ "$ec" -eq 0 ] || { _remote_unreachable "${err:-$out}" "$ec"; return 3; }
     printf '%s\n' "$out" | grep -v '\^{}' | awk '{print $2}' | sed 's#refs/tags/##'
 }
 

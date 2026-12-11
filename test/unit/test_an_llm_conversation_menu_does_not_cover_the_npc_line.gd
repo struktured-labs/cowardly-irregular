@@ -79,3 +79,19 @@ func test_the_conversation_menu_does_not_cover_the_npc_line_at_any_text_size() -
 		for _i in 2:
 			await get_tree().process_frame
 	assert_eq(covered, [], "the conversation's choice menu covered the NPC line it answers: %s" % [covered])
+
+
+## cowir-cutscenes 31915: a line lifted for a tall menu stayed at the top after the pick, under the thinking dots, until the reply came.
+func test_a_lifted_npc_line_sits_back_down_once_the_menu_closes() -> void:
+	GameState.text_size_scale = 2.0
+	var conv := _conversation_holding_the_line()
+	await get_tree().process_frame
+	var seated: float = conv._npc_dialogue.held_text_rect().position.y
+	conv._show_choice_menu(OPTIONS.duplicate())
+	for _i in 3:
+		await get_tree().process_frame
+	assert_lt(conv._npc_dialogue.held_text_rect().position.y, seated, "CONTROL: at 200% the menu needed the line lifted")
+	conv._choice_menu.dismiss()
+	for _i in 3:
+		await get_tree().process_frame
+	assert_almost_eq(conv._npc_dialogue.held_text_rect().position.y, seated, 0.5, "the NPC line went back to where a dialogue line sits")

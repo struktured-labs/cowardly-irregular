@@ -230,12 +230,8 @@ const GODOT_EXTRA_PACKS = [];
 // what killed the first reload on a 2 GB tab. The page decides and tells the worker
 // through its script URL; pck_split_web_music.py teaches the worker to read it.
 function cowirLowMemoryDevice() {
-	const ua = navigator.userAgent || '';
-	if (/\bTesla\//i.test(ua)) {
-		return true;
-	}
-	const dm = navigator.deviceMemory;
-	return typeof dm === 'number' && dm <= 4;
+	// Opt-in only (.879): a Tesla UA re-downloaded 308 MB every visit and froze on the load screen.
+	return new URLSearchParams(location.search || '').get('lowmem') === '1';
 }
 if (GODOT_CONFIG.serviceWorker && cowirLowMemoryDevice()) {
 	GODOT_CONFIG.serviceWorker += (GODOT_CONFIG.serviceWorker.indexOf('?') < 0 ? '?' : '&') + 'lowmem=1';

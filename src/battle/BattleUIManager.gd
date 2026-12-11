@@ -962,10 +962,13 @@ func enemy_list_cap() -> float:
 	if log_panel != null and _scene.has_method("_log_panel_chrome"):
 		log_need = _scene._log_panel_chrome(log_panel) + _scene.LOG_PANEL_MIN_TEXT_HEIGHT + _scene.LOG_PANEL_GAP
 	var card_top: float = _scene.get_viewport_rect().size.y - ctb_rest_top()
-	var first_box: float = 0.0
+	## Never below the first enemy's name; a box grown taller than the room scrolls inside the list like the rest.
+	var first_name: float = 0.0
 	if not _enemy_status_boxes.is_empty() and is_instance_valid(_enemy_status_boxes[0]):
-		first_box = _enemy_status_boxes[0].get_combined_minimum_size().y
-	return maxf(first_box, card_top - _scene.LOG_PANEL_GAP - log_need - panel.offset_top - chrome)
+		var name_line := _enemy_status_boxes[0].get_node_or_null("Name") as Control
+		if name_line != null:
+			first_name = name_line.get_combined_minimum_size().y
+	return maxf(first_name, card_top - _scene.LOG_PANEL_GAP - log_need - panel.offset_top - chrome)
 
 
 func _fit_enemy_scroll() -> void:
@@ -1018,6 +1021,8 @@ func _create_enemy_status_box(idx: int, enemy: Combatant) -> VBoxContainer:
 	name_label.bbcode_enabled = true
 	name_label.fit_content = true
 	name_label.custom_minimum_size = Vector2(0, 18)
+	name_label.add_theme_font_size_override("normal_font_size", TextScale.scaled(16))
+	name_label.add_theme_font_size_override("bold_font_size", TextScale.scaled(16))
 	name_label.text = enemy.combatant_name
 	box.add_child(name_label)
 
@@ -1027,6 +1032,8 @@ func _create_enemy_status_box(idx: int, enemy: Combatant) -> VBoxContainer:
 	ap_label.bbcode_enabled = true
 	ap_label.fit_content = true
 	ap_label.custom_minimum_size = Vector2(0, 16)
+	ap_label.add_theme_font_size_override("normal_font_size", TextScale.scaled(16))
+	ap_label.add_theme_font_size_override("bold_font_size", TextScale.scaled(16))
 	ap_label.text = "AP: 0"
 	box.add_child(ap_label)
 
@@ -1036,6 +1043,8 @@ func _create_enemy_status_box(idx: int, enemy: Combatant) -> VBoxContainer:
 	hp_label.bbcode_enabled = true
 	hp_label.fit_content = true
 	hp_label.custom_minimum_size = Vector2(0, 14)
+	hp_label.add_theme_font_size_override("normal_font_size", TextScale.scaled(16))
+	hp_label.add_theme_font_size_override("bold_font_size", TextScale.scaled(16))
 	hp_label.text = "[color=gray]HP: ???[/color]"
 	box.add_child(hp_label)
 
