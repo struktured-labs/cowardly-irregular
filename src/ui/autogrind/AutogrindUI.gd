@@ -2216,6 +2216,16 @@ func _options_row_name(id: String) -> String:
 	return ""
 
 
+## A refusal's way to a verb: the key and the ring row on a keyboard; with a pad, the shoulders that open the ring instead of a key it lacks.
+func _options_route(key: String, row_id: String, device_name: String = "") -> String:
+	var row: String = _options_row_name(row_id)
+	var l_sh: String = InputProfileManager.button_name_for_index(JOY_BUTTON_LEFT_SHOULDER, device_name)
+	if l_sh == "":
+		return "[%s], or OPTIONS ▸ %s" % [key, row]
+	var r_sh: String = InputProfileManager.button_name_for_index(JOY_BUTTON_RIGHT_SHOULDER, device_name)
+	return "%s/%s OPTIONS ▸ %s" % [l_sh, r_sh, row]
+
+
 ## A pad has no P key: it reaches permadeath through the options ring its shoulders open, so name those.
 func _permadeath_caption(on: bool, device_name: String = "") -> String:
 	var state: String = "ON" if on else "OFF"
@@ -3637,7 +3647,7 @@ func _import_scripts() -> void:
 
 	var files = ScriptShareManager.list_exports()
 	if files.is_empty():
-		_log_message("[color=yellow]No export files found. Export first: [E], or OPTIONS ▸ %s.[/color]" % _options_row_name("export"))
+		_log_message("[color=yellow]No export files found. Export first: %s.[/color]" % _options_route("E", "export"))
 		return
 
 	## ⛔ EVERY FILE HERE CAME FROM list_exports(), SO NO REFUSAL ON THIS PATH IS A DESIGNED
@@ -4370,7 +4380,7 @@ func _save_current_as_preset() -> void:
 
 	var slot = _custom_presets.size()
 	if slot >= MAX_CUSTOM_PRESETS:
-		_log_message("[color=yellow]Max %d custom presets. Delete one first: [D], or OPTIONS ▸ %s.[/color]" % [MAX_CUSTOM_PRESETS, _options_row_name("delete_preset")])
+		_log_message("[color=yellow]Max %d custom presets. Delete one first: %s.[/color]" % [MAX_CUSTOM_PRESETS, _options_route("D", "delete_preset")])
 		return
 
 	var preset = {
