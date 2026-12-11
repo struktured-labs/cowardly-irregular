@@ -1,7 +1,7 @@
 extends GutTest
 
 ## world5_termination_condition was withheld: nothing could read the stack (step 2) or send it an answer (step 3).
-## The overflow is now an examine point beside FIREWALL-ALPHA, and the attendant offers the three kinds of answer.
+## The overflow is now an examine point beside the Firewall Attendant, and the attendant offers the three kinds of answer.
 
 const QID := "world5_termination_condition"
 const NPC_ID := "firewall_attendant_w5"
@@ -51,7 +51,7 @@ func _arm_send() -> Node2D:
 	assert_eq(_qs.get_objective_index(QID), 2, "CONTROL: the send step is current")
 	assert_false(_qs._flag(SENT_FLAG), "CONTROL: nothing has been sent yet")
 	var npc := Node2D.new()
-	npc.set("npc_name", "FIREWALL-ALPHA")
+	npc.set("npc_name", "Firewall Attendant")
 	add_child_autofree(npc)
 	return npc
 
