@@ -33,12 +33,7 @@ const OPTION_HEIGHT: int = 24
 ## starts at 389, where the option list's ends (test_a_footer_is_not_drawn_over_the_content_above_it), and its last
 ## letters still end above the buttons' capitals. The buttons' own descenders end at 449, inside the 460 panel.
 const BUTTON_ROW_UP: int = 33
-## Every font on the panel is this size at EVERY Text Size: the panel itself scales by Text Size (panel_scale), so a
-## font that also grew with it was scaled twice. 96911f7cf (11-30) turned the panel's literals into
-## TextScale.scaled(14); at 200% that drew the 3x face inside a 1.52x panel (4.56x where the title, still a literal,
-## drew 3x), and the hint bar, the preview's "Fighter / Rogue" and the START / SKIP pair ran out of their places; at 80%
-## it drew the 1x face in a 0.8x panel, half the size it should be. Laid out at one size, the panel looks at every Text
-## Size exactly as it does at 100%, only bigger or smaller.
+## Every panel font, at every Text Size: panel_scale is the only growth (a scaled font here grew twice).
 const PANEL_TEXT_PX: int = 14
 ## The least gap the scaled panel keeps from each screen edge.
 const SCREEN_EDGE := 10.0
