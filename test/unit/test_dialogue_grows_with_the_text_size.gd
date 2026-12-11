@@ -78,7 +78,7 @@ func _panel(scale: float) -> Dictionary:
 	var box: Control = dlg.get("_dialogue_box")
 	var lbl: RichTextLabel = dlg.get("_text_label")
 	var hint = dlg.get("_advance_hint")
-	return {"box": box, "lbl": lbl, "hint": hint}
+	return {"box": box, "lbl": lbl, "hint": hint, "dlg": dlg}
 
 
 func test_the_corpus_is_real() -> void:
@@ -143,3 +143,65 @@ func test_the_advance_hint_stays_inside_the_panel() -> void:
 		if hint.position.y >= box.size.y:
 			outside.append("%.0f%% (hint y %.0f, box %.0f)" % [scale * 100.0, hint.position.y, box.size.y])
 	assert_eq(outside, [], "the advance hint fell outside the panel: %s" % [outside])
+
+
+## The prompt's widest form: a pad's button, a page counter and the Log key, as _finish_typing builds it.
+func _widest_hint() -> String:
+	return "%s  (10/12)   [%s] Log" % [load("res://src/cutscene/CutsceneDialogue.gd").advance_hint_text("Xbox Wireless Controller"),
+		InputProfileManager.hint_for_action("ui_up")]
+
+
+## Where the label's text ends on screen, from its alignment and the measured string.
+func _drawn_right(hint: Label) -> float:
+	var w: float = hint.get_theme_font("font").get_string_size(hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, hint.get_theme_font_size("font_size")).x
+	var span: float = maxf(hint.size.x, w)
+	match hint.horizontal_alignment:
+		HORIZONTAL_ALIGNMENT_RIGHT:
+			return hint.position.x + span
+		HORIZONTAL_ALIGNMENT_CENTER:
+			return hint.position.x + (span + w) / 2.0
+		_:
+			return hint.position.x + w
+
+
+## Rendered at .874: at 200% the prompt sat a fixed 140px from the edge and its arrow drew over the right border.
+func test_the_advance_hint_ends_inside_the_right_border() -> void:
+	var outside: Array = []
+	var measured := 0
+	for scale in PRESETS:
+		var p: Dictionary = await _panel(scale)
+		var box: Control = p["box"]
+		var hint = p["hint"]
+		if box == null or hint == null:
+			continue
+		for text in [load("res://src/cutscene/CutsceneDialogue.gd").advance_hint_text(), _widest_hint()]:
+			hint.text = text
+			await get_tree().process_frame
+			measured += 1
+			var right: float = _drawn_right(hint)
+			if right > box.size.x - 4.0:
+				outside.append("%.0f%% '%s' ends at %.0f, border at %.0f" % [scale * 100.0, text, right, box.size.x - 4.0])
+	assert_eq(measured, PRESETS.size() * 2, "CONTROL: every preset built a panel with a hint to measure")
+	assert_eq(outside, [], "the advance hint ran past the panel's right border: %s" % [outside])
+
+
+## Rendered at .874: at 100% the prompt sat a fixed 20px above the box's bottom and its letters drew on the bottom border.
+func test_the_advance_hint_ends_above_the_bottom_border() -> void:
+	var outside: Array = []
+	var measured := 0
+	for scale in PRESETS:
+		var p: Dictionary = await _panel(scale)
+		var box: Control = p["box"]
+		var hint = p["hint"]
+		if box == null or hint == null:
+			continue
+		hint.text = _widest_hint()
+		p["dlg"]._place_advance_hint()  # what the dialogue runs after every prompt text change
+		await get_tree().process_frame
+		measured += 1
+		## Top-aligned, so the text ends at its own height below the label's top whatever the rect's height.
+		var bottom: float = hint.position.y + hint.get_minimum_size().y
+		if bottom > box.size.y - 4.0:
+			outside.append("%.0f%%: hint ends at %.1f, border starts at %.1f" % [scale * 100.0, bottom, box.size.y - 4.0])
+	assert_eq(measured, PRESETS.size(), "CONTROL: every preset built a panel with a hint to measure")
+	assert_eq(outside, [], "the advance hint ran onto the panel's bottom border: %s" % [outside])

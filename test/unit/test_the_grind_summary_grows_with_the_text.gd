@@ -59,14 +59,14 @@ func _widest_noops() -> Dictionary:
 	return out
 
 
-func _screen(scale: float, rule: String = "hp_threshold") -> Node:
+func _screen(scale: float, rule: String = "hp_threshold", reason: String = "Party HP dropped below your 30% stop") -> Node:
 	if "text_size_scale" in GameState:
 		GameState.text_size_scale = scale
 	if "last_interrupt_rule" in AutogrindSystem:
 		AutogrindSystem.last_interrupt_rule = rule
 	var s: Node = SummaryScript.new()
 	add_child_autofree(s)
-	s.setup(_fixture_stats(), "Party HP dropped below your 30% stop")
+	s.setup(_fixture_stats(), reason)
 	await wait_frames(3)
 	return s
 
@@ -186,3 +186,75 @@ func test_nothing_is_drawn_outside_the_panel() -> void:
 		for l in _labels(s, []):
 			assert_true(box.grow(0.5).encloses(_rect(l)),
 				"at %sx '%s' %s is drawn outside the %s panel" % [scale, _short(l), str(_rect(l)), str(box)])
+
+
+
+## A long session fell to one column and its rows shrank to 9 px, half the authored row, at 1.0x and 2.0x; measured as drawn, since the face snaps.
+func test_no_text_size_draws_a_stats_row_below_the_authored_size() -> void:
+	var judged := 0
+	for scale in SettingsMenuScript.TEXT_SIZE_PRESETS:
+		if float(scale) < 1.0:
+			continue
+		var s: Node = await _screen(float(scale))
+		for l in _labels(s, []):
+			if str(l.text) != "Battles Won":
+				continue
+			var f: Font = l.get_theme_font("font")
+			assert_eq(f, UiFont.display(), "at %sx the row draws in a face the Summary does not measure its columns with" % scale)
+			var drawn: float = f.get_string_size("Battles Won", HORIZONTAL_ALIGNMENT_LEFT, -1, int(l.get_theme_font_size("font_size"))).x
+			var authored: float = f.get_string_size("Battles Won", HORIZONTAL_ALIGNMENT_LEFT, -1, SummaryScript.ROW_FONT_SIZE).x
+			judged += 1
+			assert_gte(drawn, authored, "at %sx 'Battles Won' is drawn %.0f px wide, below the %.0f px of the authored row" % [scale, drawn, authored])
+	assert_eq(judged, 4, "FLOOR: 'Battles Won' judged at each preset from 1.0x up")
+
+
+## The longest reason the controller stops a grind with, read from its source rather than invented.
+func _longest_stop_reason() -> String:
+	var src := FileAccess.get_file_as_string("res://src/autogrind/AutogrindController.gd")
+	var re := RegEx.new()
+	re.compile('stop_grind\\("([^"]+)"\\)')
+	var best := ""
+	for m in re.search_all(src):
+		if m.get_string(1).length() > best.length():
+			best = m.get_string(1)
+	return best
+
+
+## "Stopped: Nothing left to grind -- every species here has been unwritten." drew 710 px on the 520 px panel at 1.0x, past its right edge.
+func test_the_stop_reason_stays_on_the_panel_and_clear_of_the_next_line() -> void:
+	var reason := _longest_stop_reason()
+	assert_gte(reason.length(), 60, "FLOOR: the longest stop_grind literal is read from AutogrindController (got '%s')" % reason)
+	var judged := 0
+	var wrapped_narrow := 0
+	## "" has no advice line, so the panel stays 520 and the reason really draws on two lines; hp_threshold's advice widens it.
+	for rule in ["", "hp_threshold"]:
+		for scale in SettingsMenuScript.TEXT_SIZE_PRESETS:
+			## A SHORT session: the long fixture widens the panel to the viewport, where the line always fit.
+			if "text_size_scale" in GameState:
+				GameState.text_size_scale = float(scale)
+			if "last_interrupt_rule" in AutogrindSystem:
+				AutogrindSystem.last_interrupt_rule = rule
+			var s: Node = SummaryScript.new()
+			add_child_autofree(s)
+			s.setup({"battles_won": 3, "total_exp": 120, "total_gold": 40, "elapsed_seconds": 95.0}, reason)
+			await wait_frames(3)
+			var all: Array = _labels(s, [])
+			var lbl: Label = null
+			for l in all:
+				if str(l.text).begins_with("Stopped:"):
+					lbl = l
+			assert_not_null(lbl, "at %sx the Summary shows no 'Stopped:' line" % scale)
+			if lbl == null:
+				continue
+			judged += 1
+			var panel: Control = lbl.get_parent()
+			var r: Rect2 = _rect(lbl)
+			var pr := Rect2(panel.global_position, panel.size)
+			if float(scale) == 1.0 and rule == "" and panel.size.x <= 520.0 and lbl.get_line_count() > 1:
+				wrapped_narrow += 1
+			assert_true(pr.encloses(r), "at %sx the stop reason %s runs off its %s panel" % [scale, str(r), str(pr)])
+			for o in all:
+				if o != lbl and o.get_parent() == panel and _rect(o).intersects(r):
+					assert_true(false, "at %sx the stop reason %s overlaps '%s' %s" % [scale, str(r), _short(o), str(_rect(o))])
+	assert_eq(judged, 2 * SettingsMenuScript.TEXT_SIZE_PRESETS.size(), "FLOOR: the stop reason judged at every preset, with and without advice")
+	assert_eq(wrapped_narrow, 1, "CONTROL: at 1.0x with no advice the panel stays 520 px and the reason draws on more than one line")

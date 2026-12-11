@@ -121,6 +121,9 @@ var llm_custom_api_key: String = ""  ## SENSITIVE — never log, never print
 var tts_live_enabled: bool = false
 var tts_server_url: String = "http://127.0.0.1:8004"
 var tts_model: String = "chatterbox"
+## Local model the game starts itself (LocalModelServer); both empty = off. Desktop only, like llm_custom_*.
+var llm_local_server_path: String = ""
+var llm_local_model_path: String = ""
 ## Prerendered hero dialogue (Settings: "Voiced Dialogue"). Off until the player
 ## turns it on — struktured has not ruled a default, so it follows the same opt-in
 ## pattern as left_right_confirm and tts_live_enabled. Boss and NPC clips already

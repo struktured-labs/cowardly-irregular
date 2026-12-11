@@ -83,6 +83,8 @@ const FACE_FAMILY_HINTS := [
 	["ps4", "playstation"], ["playstation", "playstation"], ["sony", "playstation"],
 	["switch", "nintendo"], ["nintendo", "nintendo"], ["pro controller", "nintendo"],
 	["snes", "nintendo"], ["sn30", "nintendo"], ["8bitdo", "nintendo"],
+	## A browser names a pad by gamepad.id (Chrome "Wireless Controller (... Vendor: 054c ...)", Firefox "054c-09cc-..."), so match the USB vendor too.
+	["vendor: 054c", "playstation"], ["054c-", "playstation"], ["vendor: 057e", "nintendo"], ["057e-", "nintendo"],
 ]
 
 ## Built-in profile definitions: action -> button index(es)

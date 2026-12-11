@@ -388,7 +388,8 @@ func test_one_owner_names_the_tier_control() -> void:
 ## most one family either way.
 func test_the_dashboard_legend_is_derived() -> void:
 	var dash := FileAccess.get_file_as_string("res://src/ui/autogrind/AutogrindDashboard.gd")
-	assert_true(dash.contains("AutogrindInputHelper.hint_for(\"pause\")"),
+	## Prefix, not the whole call: the footer passes a device name so a pad plugged in mid-grind re-derives it.
+	assert_true(dash.contains("AutogrindInputHelper.hint_for(\"pause\""),
 		"the dashboard's pause legend must be DERIVED from the dispatch table, not typed")
 	assert_false(dash.contains("KEY_ZZQ"), "CONTROL: the source read can report absence")
 

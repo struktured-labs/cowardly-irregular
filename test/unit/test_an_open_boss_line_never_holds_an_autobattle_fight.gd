@@ -63,8 +63,15 @@ func _fight(turbo: bool, speed_index: int) -> Dictionary:
 		if is_instance_valid(foe):
 			foe.attack = 1
 			foe.magic = 1
-			## 35% of 1650: about five hits, and no single hit (84-209 measured) can skip past the 25% low_hp line.
+			## .878 pre-gate: one 200-attack blow killed him from 35% (ms 82), so he gets HP no blow can take before he speaks.
+			foe.max_hp = 1000000
 			foe.current_hp = int(foe.max_hp * 0.35)
+	## .876 pre-gate: the line speaks only on a hit that leaves him alive under 25%, so the first surviving hit tips him there.
+	var tip := func(target, _amount, _crit, _el, _mod) -> void:
+		if not scene._boss_low_hp_spoken and target in BattleManager.enemy_party and target.is_alive and target.get_hp_percentage() >= 25.0:
+			target.current_hp = int(target.max_hp * 0.24)
+			BattleManager.damage_dealt.emit(target, 1, false, "", 1.0)
+	BattleManager.damage_dealt.connect(tip)
 	var ids: Array = []
 	for member in scene.party_members:
 		ids.append(member.combatant_name.to_lower().replace(" ", "_"))
@@ -75,6 +82,11 @@ func _fight(turbo: bool, speed_index: int) -> Dictionary:
 	while Time.get_ticks_msec() - t0 < CAP_MS and is_instance_valid(scene) and not scene._battle_ended:
 		if scene._boss_low_hp_spoken and scene._battle_dialogue.visible:
 			out["low_hp_panel"] = true
+		## Once he has spoken, 1 HP lets the next blow end it (from here, not the tip: the flag can land after the tip's emit returns).
+		if scene._boss_low_hp_spoken:
+			for foe in BattleManager.enemy_party:
+				if is_instance_valid(foe) and foe.is_alive and foe.current_hp > 1 and foe.has_meta("is_boss"):
+					foe.current_hp = 1
 		out["watchdog"] = maxi(out["watchdog"], scene._menu_wd_retries)
 		await get_tree().process_frame
 	out["ms"] = Time.get_ticks_msec() - t0
@@ -89,6 +101,8 @@ func _fight(turbo: bool, speed_index: int) -> Dictionary:
 			if is_instance_valid(foe) and foe.is_alive:
 				living += 1
 		out["won"] = living == 0
+	if BattleManager.damage_dealt.is_connected(tip):
+		BattleManager.damage_dealt.disconnect(tip)
 	for id in ids:
 		AutobattleSystem.set_autobattle_enabled(id, false)
 	return out

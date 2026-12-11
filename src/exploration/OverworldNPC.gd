@@ -1153,6 +1153,8 @@ func _setup_quest_marker() -> void:
 	_quest_marker.add_theme_constant_override("shadow_offset_x", 1)
 	_quest_marker.add_theme_constant_override("shadow_offset_y", 1)
 	_quest_marker.visible = false
+	## Like the name label: the player or a prop standing in front of the giver drew over the "!".
+	Mode7Prompt.pin_above_sprites(_quest_marker)
 	add_child(_quest_marker)
 	var qs = get_node_or_null("/root/QuestSystem")
 	if qs != null:

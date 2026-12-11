@@ -698,6 +698,8 @@ func _show_choice_menu(choices: Array[String]) -> String:
 	_choice_menu.name = "DynConvChoiceMenu"
 	ui_layer.add_child(_choice_menu)
 
+	# At 200% Text Size the menu's default top covered the NPC line it answers; same rule as story choices.
+	_place_choice_menu.call_deferred(_choice_menu)
 	var chosen: String = await _choice_menu.present(choices)
 
 	if _choice_menu != null and is_instance_valid(_choice_menu):
@@ -705,8 +707,16 @@ func _show_choice_menu(choices: Array[String]) -> String:
 		_choice_menu = null
 	if is_instance_valid(ui_layer):
 		ui_layer.queue_free()
+	# A line lifted to make room for the menu stayed at the top, under the thinking dots, until the reply re-seated it.
+	if _npc_dialogue != null and is_instance_valid(_npc_dialogue) and _npc_dialogue.has_method("seat_held_box"):
+		_npc_dialogue.seat_held_box()
 
 	return chosen
+
+
+## Runs once present() has built the panel: moves it off the held NPC line, or lifts the line if the menu cannot fit under it.
+func _place_choice_menu(menu: Node) -> void:
+	CutsceneDirector.place_choice_menu(menu, _npc_dialogue)
 
 
 func _ensure_npc_dialogue() -> void:
