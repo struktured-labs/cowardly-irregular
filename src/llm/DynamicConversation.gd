@@ -707,6 +707,9 @@ func _show_choice_menu(choices: Array[String]) -> String:
 		_choice_menu = null
 	if is_instance_valid(ui_layer):
 		ui_layer.queue_free()
+	# A line lifted to make room for the menu stayed at the top, under the thinking dots, until the reply re-seated it.
+	if _npc_dialogue != null and is_instance_valid(_npc_dialogue) and _npc_dialogue.has_method("seat_held_box"):
+		_npc_dialogue.seat_held_box()
 
 	return chosen
 
