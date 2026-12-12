@@ -18,6 +18,7 @@ const SCREENS := [
 	"res://src/ui/LensMenu.gd",
 	"res://src/ui/WorldMapMenu.gd",
 	"res://src/ui/FastTravelMenu.gd",
+	"res://src/ui/TeleportMenu.gd",
 ]
 ## A word only the footer carries, per screen; most say RClick, four do not.
 const MARKERS := {"BossSelectorMenu.gd": "Navigate", "PartyStatusScreen.gd": "Switch member", "LensMenu.gd": "] Assign", "FastTravelMenu.gd": "to page"}
@@ -158,6 +159,7 @@ func test_a_pad_change_keeps_the_players_place() -> void:
 		["res://src/ui/CutsceneGallery.gd", {"_selected_world_idx": 1, "_selected_item_idx": 0}],
 		["res://src/ui/LensMenu.gd", {"_selected": 1}],
 		["res://src/ui/WorldMapMenu.gd", {"_selected": 3}],
+		["res://src/ui/TeleportMenu.gd", {"_selected": 3}],
 	]
 	for spec in specs:
 		var m = await _open(spec[0])
