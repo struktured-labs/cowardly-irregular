@@ -235,6 +235,8 @@ func _build_silhouette() -> void:
 		label.add_theme_font_size_override("font_size", 10)
 		label.add_theme_color_override("font_color", Color(0.92, 0.88, 0.72))
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		## The fixed box was set before the font, so a longer title grew it to the RIGHT, off the masterite.
+		Mode7Prompt.centre_on_owner(label)
 		add_child(label)
 
 
