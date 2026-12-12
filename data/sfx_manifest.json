@@ -20868,10 +20868,10 @@
       "voice": "Chatterbox clone of LibriTTS-R 4992, reference -3 st formants shifted, voice_refs/the_calibrant.wav (CC BY 4.0)",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.35 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "I made the conditions for you.  I made the world that made you.  I gave the fighter a disposition toward standing between harm and others.  I gave the mage a habit of asking why.  I gave the cleric the thing that makes someone choose to heal instead of fight.  I gave the robe the instinct for where a system has its seams.",
+      "seed": 3,
+      "whisper_heard": "I made the conditions for you. I made the world that made you. I gave the fighter a disposition towards standing between harm and others. I gave the mage a habit of asking why. I gave the cleric the thing that makes someone choose to heal instead of fight. I gave the rogue the instinct for where a system has its seams.",
       "whisper_score": 0.984,
-      "gain_db": 0.2
+      "gain_db": 3.9
     },
     "boss_line_the_calibrant_67": {
       "description": "Calibrant voiced line (cutscene world6_calibrant_intro)",
@@ -36574,30 +36574,30 @@
       "file": "assets/audio/sfx/boss_line_lockward_20.ogg",
       "speaker": "Lockward",
       "line": "The Lockward locks mid-stance. 'You did not attack. You... you took. The protocol has no answer for that.'",
-      "spoken": "The Lockward locks mid-stance. 'You did not attack. You... You took. The protocol has no answer for that.",
+      "spoken": "You did not attack. You... you took. The protocol has no answer for that.",
       "source_sha": "b3d133c3b33e5493",
       "voice": "Chatterbox clone of VCTK p276 (Oxford), reference -2 st formants shifted, voice_refs/lockward.wav (CC BY 4.0)",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.4 cfg 0.5",
-      "seed": 7,
-      "whisper_heard": "The Lockwood locks mid stance. You did not attack. You. You took. The protocol has no answer for that.",
+      "seed": 42,
+      "whisper_heard": "You did not attack, you, you took. The protocol has no answer for that.",
       "whisper_score": 0.947,
-      "gain_db": 0.3
+      "gain_db": 4.7
     },
     "boss_line_lockward_21": {
       "description": "Lockward voiced line (boss_dialogue.rogue_lockward.steal_success_lines)",
       "file": "assets/audio/sfx/boss_line_lockward_21.ogg",
       "speaker": "Lockward",
       "line": "The Lockward's sigil dims. 'A thief does not fight. A thief unwrites the fight. — Correction: precise.'",
-      "spoken": "The Lockward's sigil dims. 'A thief does not fight. A thief unwrites the fight., Correction: precise.",
+      "spoken": "A thief does not fight. A thief unwrites the fight. Correction: precise.",
       "source_sha": "287a3251c2e44d76",
       "voice": "Chatterbox clone of VCTK p276 (Oxford), reference -2 st formants shifted, voice_refs/lockward.wav (CC BY 4.0)",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.4 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "The Lockwood sigil dims. A thief does not fight. A thief unwrites the fight. Correction precise.",
+      "seed": 10,
+      "whisper_heard": "A thief does not fight, a thief unrights the fight. Correction, precise.",
       "whisper_score": 0.938,
-      "gain_db": 0.3
+      "gain_db": 5.5
     },
     "boss_line_prismatic_construct_18": {
       "description": "Prismatic Construct voiced line (boss_dialogue.mage_prismatic_construct.phase_transition_lines)",
@@ -37417,10 +37417,10 @@
       "voice": "Chatterbox clone of LibriTTS-R 4992, reference -3 st formants shifted, voice_refs/the_calibrant.wav (CC BY 4.0)",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.35 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "Unclamped variants. Is this what the game feels like? No wonder you automated.",
+      "seed": 7,
+      "whisper_heard": "Unclamped Variance. Is this what the game feels like? No wonder you automated.",
       "whisper_score": 0.923,
-      "gain_db": 0.1
+      "gain_db": 2.9
     },
     "boss_line_the_calibrant_b_51": {
       "description": "Calibrant voiced line (boss_dialogue.the_calibrant.phase_barks)",
