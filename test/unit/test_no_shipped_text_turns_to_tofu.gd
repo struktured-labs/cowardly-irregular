@@ -13,7 +13,8 @@ const MIN_GD_FILES := 300
 const MIN_JSON_FILES := 250
 const MIN_DISTINCT := 60
 
-var _literal := RegEx.create_from_string("\"((?:\\\\.|[^\"\\\\])*)\"")
+## Double- or single-quoted; a string that opens first wins, so an apostrophe inside "it's" is not a quote.
+var _literal := RegEx.create_from_string("\"((?:\\\\.|[^\"\\\\])*)\"|'((?:\\\\.|[^'\\\\])*)'")
 
 
 func _files(root: String, ext: String, out: Array) -> void:
@@ -59,6 +60,7 @@ func _walk_json(v: Variant, where: String, seen: Dictionary) -> void:
 		_note(v, where, seen)
 	elif v is Dictionary:
 		for k in v:
+			_note(str(k), where, seen)  # a key can be display text (a label table)
 			_walk_json(v[k], where, seen)
 	elif v is Array:
 		for x in v:
@@ -75,7 +77,7 @@ func _corpus() -> Dictionary:
 			if line.strip_edges().begins_with("#"):
 				continue
 			for m in _literal.search_all(line):
-				_note(m.get_string(1), p, seen)
+				_note(m.get_string(1) + m.get_string(2), p, seen)
 	var js: Array = []
 	_files(DATA_ROOT, ".json", js)
 	var parsed := 0
