@@ -2104,7 +2104,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
       "seed": 42,
-      "gain_db": 2.7,
+      "gain_db": 0.7,
       "whisper_heard": "Oof! Note to self, work that bridge into the eulogy, still standing, still in key.",
       "whisper_score": 1.0
     },
@@ -2125,7 +2125,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
       "seed": 10,
-      "gain_db": 1.0,
+      "gain_db": -1.0,
       "whisper_heard": "Cue the bard. And a one, and a two, and a try not to die on beat."
     },
     "voice_bard_used_signature_ability": {
@@ -3070,7 +3070,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
       "seed": 42,
-      "gain_db": 1.6,
+      "gain_db": -0.4,
       "whisper_heard": "The loop turns. So do I."
     },
     "voice_cleric_turn_start_7": {
@@ -3299,7 +3299,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
       "seed": 42,
-      "gain_db": 1.7,
+      "gain_db": -0.3,
       "whisper_heard": "Sanatio. The bruise forgets it happened."
     },
     "voice_cleric_used_signature_ability_3": {
@@ -3380,7 +3380,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
       "seed": 42,
-      "gain_db": 3.6,
+      "gain_db": 1.6,
       "whisper_heard": "Verse complete. Everyone accounted for."
     },
     "voice_cleric_victory_2": {
@@ -3681,7 +3681,7 @@
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
       "seed": 123,
-      "gain_db": -0.2,
+      "gain_db": -2.2,
       "whisper_heard": "Crit Variance Lazy Painful Lazy"
     },
     "voice_mage_big_hit_taken_5": {
@@ -3732,7 +3732,7 @@
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
       "seed": 7,
-      "gain_db": -0.2,
+      "gain_db": -2.2,
       "whisper_heard": "Logged as a bug. Filed under OWL."
     },
     "voice_mage_used_signature_ability_1": {
@@ -3893,7 +3893,7 @@
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
       "seed": 42,
-      "gain_db": 0.8,
+      "gain_db": -1.2,
       "whisper_heard": "Fighter, you swung out of spec. It worked. Annoying."
     },
     "voice_mage_victory_8": {
@@ -3994,7 +3994,7 @@
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
       "seed": 3,
-      "gain_db": 1.3,
+      "gain_db": -0.7,
       "whisper_heard": "Cue's mine. Try to keep up."
     },
     "voice_rogue_turn_start_9": {
@@ -4245,7 +4245,7 @@
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
       "seed": 7,
-      "gain_db": -1.5,
+      "gain_db": -3.5,
       "whisper_heard": "Hi. Bye."
     },
     "voice_rogue_used_signature_ability_7": {
@@ -4556,7 +4556,7 @@
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
       "seed": 42,
-      "gain_db": -0.3,
+      "gain_db": -2.3,
       "whisper_heard": "Bored. Fixing that now."
     },
     "voice_rogue_turn_start_29": {
@@ -4687,7 +4687,7 @@
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
       "seed": 77,
-      "gain_db": 4.4,
+      "gain_db": 4.2,
       "whisper_heard": "Shh."
     },
     "voice_rogue_turn_start_42": {
@@ -4788,7 +4788,7 @@
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
       "seed": 42,
-      "gain_db": -0.1,
+      "gain_db": -2.1,
       "whisper_heard": "Ow! Keep that between us."
     },
     "voice_rogue_low_hp_12": {
@@ -4939,7 +4939,7 @@
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
       "seed": 42,
-      "gain_db": -0.6,
+      "gain_db": -2.6,
       "whisper_heard": "Rude also missed my good side."
     },
     "voice_rogue_big_hit_taken_12": {
@@ -5080,7 +5080,7 @@
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
       "seed": 10,
-      "gain_db": 1.7,
+      "gain_db": -0.3,
       "whisper_heard": "Surprise!"
     },
     "voice_rogue_used_signature_ability_11": {
@@ -5141,7 +5141,7 @@
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
       "seed": 42,
-      "gain_db": 3.0,
+      "gain_db": 1.0,
       "whisper_heard": "Quick and quiet, like I promised."
     },
     "voice_rogue_used_signature_ability_17": {
@@ -5162,7 +5162,7 @@
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
       "seed": 7,
-      "gain_db": -1.6,
+      "gain_db": -3.6,
       "whisper_heard": "Point of entry, you."
     },
     "voice_rogue_used_signature_ability_19": {
@@ -5363,7 +5363,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
       "seed": 42,
-      "gain_db": 1.7,
+      "gain_db": -0.3,
       "whisper_heard": "And a one, and a two, eh? Let's just go."
     },
     "voice_bard_turn_start_5": {
@@ -5544,7 +5544,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
       "seed": 10,
-      "gain_db": 1.2,
+      "gain_db": -0.8,
       "whisper_heard": "Key of victory. Tempo. Urgent."
     },
     "voice_bard_turn_start_23": {
@@ -5805,7 +5805,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
       "seed": 42,
-      "gain_db": 3.8,
+      "gain_db": 1.8,
       "whisper_heard": "Strings sing. Enemies wince."
     },
     "voice_bard_turn_start_49": {
@@ -5926,7 +5926,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
       "seed": 42,
-      "gain_db": -0.2,
+      "gain_db": -2.2,
       "whisper_heard": "The show must go on. Ow!"
     },
     "voice_bard_low_hp_12": {
@@ -5937,7 +5937,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
       "seed": 42,
-      "gain_db": 0.1,
+      "gain_db": -1.9,
       "whisper_heard": "bruised, not muted."
     },
     "voice_bard_low_hp_13": {
@@ -6078,7 +6078,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
       "seed": 42,
-      "gain_db": 2.7,
+      "gain_db": 0.7,
       "whisper_heard": "That hit a sour note."
     },
     "voice_bard_big_hit_taken_3": {
@@ -6488,7 +6488,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
       "seed": 2026,
-      "gain_db": -0.7,
+      "gain_db": -2.7,
       "whisper_heard": "morale boost fresh from the loot"
     },
     "voice_bard_victory_1": {
@@ -6499,7 +6499,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
       "seed": 42,
-      "gain_db": 1.1,
+      "gain_db": -0.9,
       "whisper_heard": "And scene. Take a bow, everyone."
     },
     "voice_bard_victory_2": {
@@ -6650,7 +6650,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
       "seed": 42,
-      "gain_db": 4.2,
+      "gain_db": 2.2,
       "whisper_heard": "That one's getting a sequel."
     },
     "voice_bard_victory_17": {
@@ -6911,7 +6911,7 @@
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
       "seed": 42,
-      "gain_db": -0.2,
+      "gain_db": -2.2,
       "whisper_heard": "The gods left no comments. I'll improvise."
     },
     "voice_mage_turn_start_28": {
@@ -7181,7 +7181,7 @@
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
       "seed": 42,
-      "gain_db": 0.9,
+      "gain_db": -1.1,
       "whisper_heard": "Survival, Odds, Updating, Downward"
     },
     "voice_mage_low_hp_15": {
@@ -7302,7 +7302,6 @@
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
       "seed": 8,
-      "gain_db": 2.0,
       "whisper_heard": "UNACCEPTABLE VARIANCE DAH!"
     },
     "voice_mage_big_hit_taken_12": {
@@ -7323,7 +7322,7 @@
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
       "seed": 42,
-      "gain_db": 1.1,
+      "gain_db": -0.9,
       "whisper_heard": "That number was rude."
     },
     "voice_mage_big_hit_taken_14": {
@@ -7474,7 +7473,7 @@
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
       "seed": 7,
-      "gain_db": 1.2,
+      "gain_db": -0.8,
       "whisper_heard": "Proof by incineration."
     },
     "voice_mage_used_signature_ability_14": {
@@ -7485,7 +7484,7 @@
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
       "seed": 7,
-      "gain_db": -1.7,
+      "gain_db": -3.7,
       "whisper_heard": "Quod erat demonstrandum. Also burning."
     },
     "voice_mage_used_signature_ability_15": {
@@ -7586,7 +7585,7 @@
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
       "seed": 42,
-      "gain_db": 1.5,
+      "gain_db": -0.5,
       "whisper_heard": "Adding this to my dataset"
     },
     "voice_mage_victory_15": {
@@ -7857,7 +7856,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
       "seed": 42,
-      "gain_db": -0.1,
+      "gain_db": -2.1,
       "whisper_heard": "Calm. Always calm."
     },
     "voice_cleric_turn_start_27": {
@@ -8057,7 +8056,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
       "seed": 42,
-      "gain_db": 2.5,
+      "gain_db": 0.5,
       "whisper_heard": "Firm hands, gentle work."
     },
     "voice_cleric_turn_start_47": {
@@ -8308,7 +8307,6 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
       "seed": 42,
-      "gain_db": 2.0,
       "whisper_heard": "Ow. Pardon me. Ow."
     },
     "voice_cleric_big_hit_taken_17": {
@@ -8409,7 +8407,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
       "seed": 10,
-      "gain_db": 3.2,
+      "gain_db": 1.2,
       "whisper_heard": "Mended. Next."
     },
     "voice_cleric_used_signature_ability_12": {
@@ -8420,7 +8418,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
       "seed": 42,
-      "gain_db": 2.3,
+      "gain_db": 0.3,
       "whisper_heard": "Sanatio. The loop provides. Again."
     },
     "voice_cleric_used_signature_ability_13": {
@@ -8801,7 +8799,7 @@
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
       "seed": 42,
-      "gain_db": 2.4,
+      "gain_db": 0.4,
       "whisper_heard": "Just me. Classic heist, then."
     },
     "voice_rogue_turn_start_54": {
@@ -9012,7 +9010,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
       "seed": 42,
-      "gain_db": 1.9,
+      "gain_db": -0.1,
       "whisper_heard": "Put that one in the chorus."
     },
     "voice_bard_enemy_felled": {
@@ -9125,7 +9123,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
       "seed": 42,
-      "gain_db": 3.0,
+      "gain_db": 1.0,
       "whisper_heard": "Mercy, delivered firmly."
     },
     "voice_cleric_crit_landed_2": {
@@ -9136,7 +9134,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
       "seed": 42,
-      "gain_db": 0.5,
+      "gain_db": -1.5,
       "whisper_heard": "That was louder than I meant."
     },
     "voice_cleric_enemy_felled": {
@@ -9157,7 +9155,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
       "seed": 10,
-      "gain_db": 3.3,
+      "gain_db": 1.3,
       "whisper_heard": "Rest now. Honestly."
     },
     "voice_cleric_enemy_felled_2": {
@@ -9218,7 +9216,7 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
       "seed": 42,
-      "gain_db": 1.6,
+      "gain_db": -0.4,
       "whisper_heard": "That verse nearly ended badly. Sit down, all of you."
     },
     "voice_cleric_victory_30": {
@@ -9239,7 +9237,7 @@
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
       "seed": 2026,
-      "gain_db": -1.2,
+      "gain_db": -3.2,
       "whisper_heard": "Variance, in my favor."
     },
     "voice_mage_crit_landed_1": {
@@ -9280,7 +9278,7 @@
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
       "seed": 7,
-      "gain_db": -0.6,
+      "gain_db": -2.6,
       "whisper_heard": "Removed from the dataset."
     },
     "voice_mage_enemy_felled_2": {
@@ -9321,7 +9319,7 @@
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
       "seed": 42,
-      "gain_db": 0.1,
+      "gain_db": -1.9,
       "whisper_heard": "That ran well past the projected duration noted."
     },
     "voice_mage_victory_28": {
@@ -9372,7 +9370,7 @@
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
       "seed": 42,
-      "gain_db": 0.6,
+      "gain_db": -1.4,
       "whisper_heard": "Told you I aim."
     },
     "voice_rogue_crit_landed_2": {
@@ -9423,7 +9421,7 @@
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
       "seed": 100,
-      "gain_db": 0.1,
+      "gain_db": -1.9,
       "whisper_heard": "Leveled. Don't tell the others they'll want a cut."
     },
     "voice_rogue_victory_26": {
