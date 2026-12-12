@@ -1594,7 +1594,7 @@ func _item_holds(caster, item_id: String, targets: Array) -> bool:
 	return _retarget_item_target(caster, item_id, targets[0]) == null
 
 
-## True when a one-ally heal or a one-ally revive lost its premise and nobody else qualifies, so it holds.
+## True when a one-ally heal, revive or cleanse lost its premise and nobody else qualifies, so it holds.
 func _premise_holds(caster, ability_id: String, targets: Array) -> bool:
 	if targets.size() != 1 or _premise_kind(ability_id) == "":
 		return false
