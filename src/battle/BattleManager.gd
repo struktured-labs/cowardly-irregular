@@ -6306,24 +6306,61 @@ const LOW_HP_KIT_REDIRECT_FLOOR_PCT: float = 10.0
 ## for a party that is dead-or-full. A dead original target is NOT special-cased to skip the
 ## needs-it filter — struktured 2026-10-03 follow-up: "if nobody needs it, it holds, with no
 ## cost" applies the same whether the premise broke via death or via a full-HP party.
-func _smart_retarget_heal(caster: Combatant, original_target: Variant) -> Combatant:
-	return smart_heal_target(original_target, player_party if caster in player_party else enemy_party)
+func _smart_retarget_heal(caster: Combatant, original_target: Variant, item_id: String = "") -> Combatant:
+	return smart_heal_target(original_target, player_party if caster in player_party else enemy_party, item_id)
 
 
 ## The heal-premise rule itself, shared with the grind's HeadlessBattleResolver so the two cannot drift.
-func smart_heal_target(original_target: Variant, ally_party: Array) -> Combatant:
+## An item's premise is whatever it mends (HP, MP or a status), read from ItemSystem, so an Ether is not judged on HP.
+func smart_heal_target(original_target: Variant, ally_party: Array, item_id: String = "") -> Combatant:
 	var original_valid: bool = original_target != null and is_instance_valid(original_target) \
 			and original_target is Combatant and original_target in ally_party
-	if original_valid and original_target.is_alive and original_target.current_hp < original_target.max_hp:
+	if original_valid and _heal_would_help(original_target, item_id):
 		return original_target
-	var needing: Array = ally_party.filter(func(m): return is_instance_valid(m) and m.is_alive and m.current_hp < m.max_hp)
+	var needing: Array = ally_party.filter(func(m): return is_instance_valid(m) and _heal_would_help(m, item_id))
 	## #397: a redirect skips an ally whose kit wants low HP (Last Stand) unless they are near death; aiming still heals.
 	needing = needing.filter(func(m): return not (PassiveSystem.rewards_low_hp(m) \
-			and m.get_hp_percentage() > LOW_HP_KIT_REDIRECT_FLOOR_PCT))
+			and m.get_hp_percentage() > LOW_HP_KIT_REDIRECT_FLOOR_PCT and not _item_helps_besides_hp(m, item_id)))
 	if needing.is_empty():
 		return null
-	needing.sort_custom(func(a, b): return a.get_hp_percentage() < b.get_hp_percentage())
+	var mends_hp: bool = item_id == "" or _item_effect_set(item_id, ["heal_hp", "heal_hp_percent"])
+	var mends_mp: bool = item_id != "" and _item_effect_set(item_id, ["heal_mp", "heal_mp_percent"])
+	if mends_hp:
+		needing.sort_custom(func(a, b): return a.get_hp_percentage() < b.get_hp_percentage())
+	elif mends_mp:
+		needing.sort_custom(func(a, b): return _mp_fraction(a) < _mp_fraction(b))
 	return needing[0]
+
+
+## True when this heal would do something for this living ally: HP for an ability, whatever the item mends for an item.
+func _heal_would_help(m: Combatant, item_id: String) -> bool:
+	if not m.is_alive:
+		return false
+	if item_id == "":
+		return m.current_hp < m.max_hp
+	return ItemSystem.ineffective_use_reason(item_id, [m], true) == ""
+
+
+## True when the item would mend this ally's MP or a status, which a Last Stand ally may still want.
+func _item_helps_besides_hp(m: Combatant, item_id: String) -> bool:
+	if item_id == "":
+		return false
+	var effects: Dictionary = ItemSystem.get_item(item_id).get("effects", {})
+	if _item_effect_set(item_id, ["heal_mp", "heal_mp_percent"]) and m.current_mp < m.max_mp:
+		return true
+	for status_id in (effects.get("cure_status", []) if effects.get("cure_status", []) is Array else []):
+		if m.has_status(str(status_id)):
+			return true
+	return bool(effects.get("cure_all_status", false)) and m.status_effects.any(func(sid): return str(sid) != "permakilled")
+
+
+func _item_effect_set(item_id: String, keys: Array) -> bool:
+	var effects: Dictionary = ItemSystem.get_item(item_id).get("effects", {})
+	return keys.any(func(k): return float(effects.get(k, 0)) > 0.0)
+
+
+func _mp_fraction(m: Combatant) -> float:
+	return float(m.current_mp) / float(m.max_mp) if m.max_mp > 0 else 1.0
 
 
 ## `target` is UNTYPED on purpose. A typed `Combatant` parameter makes Godot reject a FREED object at
@@ -9658,7 +9695,7 @@ func _execute_item(user: Combatant, item_id: String, targets: Array) -> void:
 				if new_enemy and not retargeted.has(new_enemy):
 					retargeted.append(new_enemy)
 			elif is_heal_item:
-				var smart_heal_target = _smart_retarget_heal(user, t)
+				var smart_heal_target = _smart_retarget_heal(user, t, item_id)
 				if smart_heal_target:
 					retargeted.append(smart_heal_target)
 			else:
