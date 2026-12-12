@@ -86,6 +86,7 @@ func _process(delta: float) -> void:
 		visible = false
 		return
 	visible = _player.visible and not _cutscene_is_playing()
+	_stay_under_player()
 	follow(_player.global_position, delta)
 
 
@@ -123,7 +124,18 @@ func _reslot(player_pos: Vector2, delta: float, player_speed: float) -> Vector2:
 		_trail.append(rear)
 		_trail.append(player_pos)
 		return rear
-	return global_position.move_toward(rear, reach)
+	return global_position.move_toward(_reslot_aim(player_pos, rear), reach)
+
+
+## While he is in front, he heads for the player's side first; a straight line to the rear ran him through the player.
+func _reslot_aim(player_pos: Vector2, rear: Vector2) -> Vector2:
+	var from_player: Vector2 = global_position - player_pos
+	if from_player.dot(_heading) <= AHEAD_MARGIN:
+		return rear
+	var side := Vector2(-_heading.y, _heading.x)
+	if from_player.dot(side) < 0.0:
+		side = -side
+	return player_pos + side * follow_distance
 
 
 func _is_ahead_of_player(point: Vector2, player_pos: Vector2) -> bool:
@@ -201,8 +213,19 @@ func _find_player() -> bool:
 	if beside != null and beside != get_parent():
 		reparent(beside, false)
 	z_index = _player.z_index
+	_stay_under_player()
 	snap_to(_player.global_position)
 	return true
+
+
+## A Y-sort tie (a snap stands him on the player) is broken by tree order; just before the player, the player draws over him.
+func _stay_under_player() -> void:
+	var parent: Node = get_parent()
+	if _player == null or parent == null or _player.get_parent() != parent:
+		return
+	var at: int = _player.get_index()
+	if get_index() > at:
+		parent.move_child(self, at)
 
 
 func _cutscene_is_playing() -> bool:
