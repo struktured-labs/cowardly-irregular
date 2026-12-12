@@ -9707,7 +9707,10 @@ func _execute_item(user: Combatant, item_id: String, targets: Array) -> void:
 
 	## Single-ally heal items get the same CTB smart-retarget inference as abilities
 	## (struktured 2026-10-03); other single-ally items (pure buffs) keep the plain retarget.
-	var is_heal_item: bool = not is_revival_item and not targets_enemies and _item_effects_heal(item_effects)
+	var all_ally_item: bool = item_target_type == ItemSystem.TargetType.ALL_ALLIES
+	var is_heal_item: bool = not is_revival_item and not targets_enemies and not all_ally_item and _item_effects_heal(item_effects)
+	## A Mega Potion reaches every ally once; re-aiming each full one used to stack its heal on the most hurt.
+	var is_group_heal_item: bool = not is_revival_item and all_ally_item and _item_effects_heal(item_effects)
 
 	# Auto-retarget: revival items need dead allies; damage items need
 	# alive enemies; everything else (heals/cures/buffs) needs alive allies.
@@ -9730,6 +9733,15 @@ func _execute_item(user: Combatant, item_id: String, targets: Array) -> void:
 				var new_target = _retarget_ally(user, t, false)
 				if new_target:
 					retargeted.append(new_target)
+
+	## An all-ally heal reaches the user's whole living side once, whatever list was queued: autobattle names one ally.
+	if is_group_heal_item:
+		retargeted.clear()
+		for m in (player_party if user in player_party else enemy_party):
+			if is_instance_valid(m) and m is Combatant and m.is_alive:
+				retargeted.append(m)
+		if not retargeted.any(func(m): return _heal_would_help(m, item_id)):
+			retargeted.clear()
 
 	# Cheese It! wall: an all-enemy item can hit the minions, but not the covered Rat King.
 	if targets_enemies and not retargeted.is_empty():
@@ -9770,7 +9782,7 @@ func _execute_item(user: Combatant, item_id: String, targets: Array) -> void:
 			print("%s holds %s - everyone is standing" % [user.combatant_name, item_display])
 			battle_log_message.emit("[color=gray]%s holds %s — everyone is standing.[/color]" % [user.combatant_name, item_display])
 			return
-		if is_heal_item:
+		if is_heal_item or is_group_heal_item:
 			print("%s holds %s - no one needs it" % [user.combatant_name, item_display])
 			battle_log_message.emit("[color=gray]%s holds %s — no one needs it.[/color]" % [user.combatant_name, item_display])
 			return
