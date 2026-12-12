@@ -474,7 +474,7 @@ func _place_masterites() -> void:
 	arbiter.monster_id = "masterite_arbiter_suburban"
 	arbiter.defeat_flag_name = "cutscene_flag_arbiter_suburban_defeated"
 	arbiter.prereq_flag = "cutscene_flag_arbiter_suburban_intro_complete"
-	arbiter.display_name = "Masterite Arbiter"
+	arbiter.display_name = "Arbiter of the Grade"
 	## NO cutscene_id, DELIBERATELY. world2_arbiter_intro writes
 	## cutscene_flag_arbiter_suburban_intro_complete, which is the flag world2_chapter4 is gated on
 	## NOT having -- so wiring that scene lets it cancel chapter4 permanently. ChapterTitles already
@@ -490,7 +490,7 @@ func _place_masterites() -> void:
 	curator.monster_id = "masterite_curator_suburban"
 	curator.defeat_flag_name = "cutscene_flag_curator_suburban_defeated"
 	curator.prereq_flag = "cutscene_flag_world2_chapter5_complete"
-	curator.display_name = "Masterite Curator"
+	curator.display_name = "Curator of the Budget"
 	curator.cutscene_id = "world2_curator_intro"
 	curator.position = Vector2(21 * TILE_SIZE,16 * TILE_SIZE)
 	npcs.add_child(curator)
@@ -503,7 +503,7 @@ func _place_masterites() -> void:
 	tempo.monster_id = "masterite_tempo_suburban"
 	tempo.defeat_flag_name = "cutscene_flag_tempo_suburban_defeated"
 	tempo.prereq_flag = "cutscene_flag_world2_chapter3_complete"
-	tempo.display_name = "Masterite Tempo"
+	tempo.display_name = "Tempo of the Rush Hour"
 	tempo.cutscene_id = "world2_tempo_intro"
 	tempo.position = Vector2(11 * TILE_SIZE,7 * TILE_SIZE)
 	npcs.add_child(tempo)
