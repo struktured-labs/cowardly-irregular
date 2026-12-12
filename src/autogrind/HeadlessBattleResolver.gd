@@ -936,9 +936,9 @@ func _execute_action(action: Dictionary) -> void:
 	var combatant = action.get("combatant")
 	if not combatant or not combatant.is_alive:
 		return
-	## A held one-ally heal costs nothing, AP included: live returns at "holds — no one needs it" before spend_ap.
+	## A held one-ally heal or revive costs nothing, AP included: live returns at "holds" before spend_ap.
 	var held: bool = str(action.get("type", "")) == "ability" \
-			and _heal_holds(combatant, str(action.get("ability_id", "")), action.get("targets", []))
+			and _premise_holds(combatant, str(action.get("ability_id", "")), action.get("targets", []))
 	## A single action pays at execution, as live's executors do; an Advance's slots were billed in the lump.
 	var bill: int = 0 if held else int(action.get("ap_bill", 0))
 	if bill > 1 and not combatant.can_brave(bill):
@@ -960,7 +960,7 @@ func _execute_action(action: Dictionary) -> void:
 			acted = true
 			var ability_id = action.get("ability_id", "")
 			if held:
-				_log("%s holds %s — no one needs it" % [combatant.combatant_name, ability_id])
+				_log("%s holds %s — %s" % [combatant.combatant_name, ability_id, "everyone is standing" if _premise_kind(ability_id) == "revive" else "no one needs it"])
 			var targets = [] if held else _retarget_ability_targets(combatant, ability_id, action.get("targets", []))
 			if ability_id != "" and targets.size() > 0:
 				_resolve_ability(combatant, ability_id, targets)
@@ -1560,27 +1560,37 @@ func _retarget_foe(attacker, original):
 	return best
 
 
-## True when a one-ally heal's premise broke and nobody else needs it, so it holds.
-func _heal_holds(caster, ability_id: String, targets: Array) -> bool:
-	var js = _get_autoload("JobSystem")
-	var ability: Dictionary = js.get_ability(ability_id) if js and js.has_method("get_ability") else {}
-	if targets.size() != 1 or str(ability.get("type", "")) != "healing" or str(ability.get("target_type", "")) != "single_ally":
+## True when a one-ally heal or a one-ally revive lost its premise and nobody else qualifies, so it holds.
+func _premise_holds(caster, ability_id: String, targets: Array) -> bool:
+	if targets.size() != 1 or _premise_kind(ability_id) == "":
 		return false
 	return _retarget_ability_targets(caster, ability_id, targets).is_empty()
 
 
-## A one-target move aimed at a foe follows it; a one-ally heal takes live's premise rule; a revive and a list keep theirs.
+## "heal" or "revive" for the one-ally moves live re-aims at resolution (struktured 2026-10-03); "" otherwise.
+func _premise_kind(ability_id: String) -> String:
+	var js = _get_autoload("JobSystem")
+	var ability: Dictionary = js.get_ability(ability_id) if js and js.has_method("get_ability") else {}
+	if str(ability.get("type", "")) == "revival":
+		return "revive"
+	if str(ability.get("type", "")) == "healing" and str(ability.get("target_type", "")) == "single_ally":
+		return "heal"
+	return ""
+
+
+## A one-target move aimed at a foe follows it; a one-ally heal or revive takes live's premise rule; a list keeps its own.
 func _retarget_ability_targets(caster, ability_id: String, targets: Array) -> Array:
 	if targets.size() != 1:
 		return targets
 	var js = _get_autoload("JobSystem")
 	var ability: Dictionary = js.get_ability(ability_id) if js and js.has_method("get_ability") else {}
-	## A queued Cure whose ally is now full or dead spent MP on nobody here; live redirects it or holds at no cost.
-	if str(ability.get("type", "")) == "healing" and str(ability.get("target_type", "")) == "single_ally":
-		var bm = _get_autoload("BattleManager")
-		if bm and bm.has_method("smart_heal_target"):
-			var mended = bm.smart_heal_target(targets[0], _player_party if caster in _player_party else _enemy_party)
-			return [mended] if mended != null else []
+	## A queued Cure or Raise whose premise broke spent MP on nobody here; live re-aims it or holds at no cost.
+	var kind: String = _premise_kind(ability_id)
+	var bm = _get_autoload("BattleManager") if kind != "" else null
+	if bm and bm.has_method("smart_heal_target") and bm.has_method("smart_revive_target"):
+		var side: Array = _player_party if caster in _player_party else _enemy_party
+		var aimed = bm.smart_heal_target(targets[0], side) if kind == "heal" else bm.smart_revive_target(targets[0], side)
+		return [aimed] if aimed != null else []
 	var offensive: bool = str(ability.get("type", "")) in ["physical", "magic"]
 	var at_foes: bool = str(ability.get("target_type", "")) in ["single_enemy", "all_enemies"]
 	if not (offensive or at_foes):

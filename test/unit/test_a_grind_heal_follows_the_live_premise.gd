@@ -1,6 +1,6 @@
 extends GutTest
 
-## A grind Cure whose ally is full or dead spent MP on nobody; live redirects it to who needs it, or holds at no cost.
+## A grind Cure or Raise whose premise broke spent MP on nobody; live re-aims it, or holds at no cost (MP or AP).
 
 const ResolverScript = preload("res://src/autogrind/HeadlessBattleResolver.gd")
 
@@ -42,7 +42,7 @@ func _field(heroes: Array) -> void:
 
 func test_the_subject_exposes_what_these_arms_drive() -> void:
 	assert_true(_res.has_method("_execute_action") and _res.has_method("_retarget_ability_targets"), "the grind's executor and retarget are driven below")
-	assert_true(BattleManager.has_method("smart_heal_target"), "live's shared premise rule, which the grind calls")
+	assert_true(BattleManager.has_method("smart_heal_target") and BattleManager.has_method("smart_revive_target"), "live's shared premise rules, which the grind calls")
 	var cure: Dictionary = JobSystem.get_ability("cure")
 	assert_eq([str(cure.get("type", "")), str(cure.get("target_type", ""))], ["healing", "single_ally"], "CONTROL: cure is a one-ally heal")
 
@@ -107,3 +107,40 @@ func test_a_held_cure_keeps_its_ap_and_a_cast_one_pays_it() -> void:
 	_res._execute_action({"type": "ability", "combatant": caster, "ability_id": "cure", "targets": [full], "ap_bill": 1})
 	assert_eq(caster.current_ap, 1, "CONTROL: a Cure that lands pays its AP bill")
 	assert_gt(full.current_hp, 1000, "CONTROL: and it healed")
+
+
+func test_a_raise_at_an_ally_already_standing_lifts_the_one_still_down() -> void:
+	var caster := _body("Cleric", 4000)
+	var up_again := _body("Up Again", 3000)
+	var down := _body("Down", 0)
+	_field([caster, up_again, down])
+	_res._execute_action({"type": "ability", "combatant": caster, "ability_id": "raise", "targets": [up_again]})
+	assert_true(down.is_alive, "the Raise re-aimed at the ally still down, as live does")
+
+
+func test_a_raise_with_everyone_standing_holds_and_spends_no_mp_or_ap() -> void:
+	var caster := _body("Cleric", 4000)
+	var up_again := _body("Up Again", 3000)
+	_field([caster, up_again])
+	caster.current_ap = 2
+	_res._execute_action({"type": "ability", "combatant": caster, "ability_id": "raise", "targets": [up_again], "ap_bill": 1})
+	assert_eq(caster.current_mp, caster.max_mp, "everyone is standing, so the Raise holds and spends no MP")
+	assert_eq(caster.current_ap, 2, "and no AP, as live returns before spend_ap")
+
+
+func test_the_grind_raises_who_live_raises() -> void:
+	var caster := _body("Cleric", 4000)
+	var up_again := _body("Up Again", 3000)
+	var first_down := _body("First Down", 0)
+	var second_down := _body("Second Down", 0)
+	_field([caster, up_again, first_down, second_down])
+	var was_party: Array = BattleManager.player_party
+	var was_foes: Array = BattleManager.enemy_party
+	BattleManager.player_party = [caster, up_again, first_down, second_down]
+	BattleManager.enemy_party = _res._enemy_party
+	var live = BattleManager._smart_retarget_revive(caster, up_again)
+	BattleManager.player_party = was_party
+	BattleManager.enemy_party = was_foes
+	assert_true(live == first_down, "CONTROL: live raises the first ally down in party order")
+	var grind: Array = _res._retarget_ability_targets(caster, "raise", [up_again])
+	assert_true(grind.size() == 1 and grind[0] == live, "both engines raise the same ally")

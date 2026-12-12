@@ -6277,7 +6277,11 @@ func _item_effects_heal(effects: Dictionary) -> bool:
 ## first KO'd ally in party order instead of wasting the action. Null if nobody is down. Shared
 ## by manual and in-battle autobattle execution (both resolve through this same path).
 func _smart_retarget_revive(caster: Combatant, original_target: Variant) -> Combatant:
-	var ally_party: Array = player_party if caster in player_party else enemy_party
+	return smart_revive_target(original_target, player_party if caster in player_party else enemy_party)
+
+
+## The revive-premise rule itself, shared with the grind's HeadlessBattleResolver so the two cannot drift.
+func smart_revive_target(original_target: Variant, ally_party: Array) -> Combatant:
 	## can_be_revived, not just !is_alive: a permakilled ally used to satisfy both branches, so a
 	## Phoenix Down was CONSUMED on a corpse it could never raise. Fall through to one it can.
 	if original_target != null and is_instance_valid(original_target) and original_target is Combatant \
