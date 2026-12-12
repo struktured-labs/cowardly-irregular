@@ -1,0 +1,130 @@
+extends GutTest
+
+## The LLM Connection row read "UNREACHABLE (cowir-local)" while the local model the game started was still loading, and never said which model it was once it answered.
+
+const SETTINGS_SRC := "res://src/ui/SettingsMenu.gd"
+const LLMSvc := preload("res://src/llm/LLMService.gd")
+
+
+## Answers what LLMService.get_backend_status passes through; must extend LLMBackend or the typed array refuses it.
+class StubBackend extends LLMBackend:
+	var info: Dictionary = {}
+	var base_url: String = ""
+	func backend_id() -> String: return "stub"
+	func is_ready() -> bool: return bool(info.get("available", false))
+	func get_availability_info() -> Dictionary: return info.duplicate()
+
+
+var _svc: Node = null
+var _saved_plan: Dictionary = {}
+var _saved_serving: bool = false
+var _saved_loading: bool = false
+
+
+func _exists_all(_p: String) -> bool:
+	return true
+
+
+func _ok_plan() -> Dictionary:
+	return LocalModelServer.launch_plan("/opt/llama/llama-server", "/m/qwen-0.5b.gguf", false, _exists_all, true)
+
+
+func before_each() -> void:
+	_svc = get_node_or_null("/root/LLMService")
+	if _svc != null and _svc.get("_local_model") != null:
+		_saved_plan = _svc._local_model.plan.duplicate(true)
+		_saved_serving = _svc._local_model.serving
+		_saved_loading = _svc._local_model_loading
+
+
+func after_each() -> void:
+	if _svc != null and _svc.get("_local_model") != null:
+		_svc._local_model.plan = _saved_plan
+		_svc._local_model.serving = _saved_serving
+		_svc._local_model_loading = _saved_loading
+
+
+func _subtitle(base_url: String, available: bool, loading: bool) -> String:
+	assert_not_null(_svc, "CONTROL: LLMService autoload must exist")
+	if _svc == null:
+		return ""
+	_svc._local_model.plan = _ok_plan()
+	_svc._local_model.serving = true
+	_svc._local_model_loading = loading
+	var stub := StubBackend.new()
+	add_child_autofree(stub)
+	stub.base_url = base_url
+	stub.info = {"available": available, "probed": true, "model": LocalModelServer.MODEL_ALIAS,
+		"probe_interval_sec": 30.0, "probe_code": 200 if available else 0,
+		"model_present": true, "kind": "" if available else "unreachable"}
+	var saved: Array = _svc._backends.duplicate()
+	var saved_active = _svc._active_backend
+	var saved_on: bool = _svc.llm_enabled
+	_svc._backends.clear()
+	_svc._backends.append(stub)
+	assert_eq(_svc._backends.size(), 1, "PREMISE: the stub backend must actually be in _backends")
+	_svc._active_backend = stub
+	_svc.llm_enabled = true
+	var menu = load(SETTINGS_SRC).new()
+	add_child_autofree(menu)
+	var out: String = menu._get_llm_status_subtitle()
+	_svc._backends.assign(saved)
+	_svc._active_backend = saved_active
+	_svc.llm_enabled = saved_on
+	return out
+
+
+func test_a_loading_local_model_says_it_is_loading() -> void:
+	var local := LocalModelServer.base_url()
+	var loading := _subtitle(local, false, true)
+	assert_string_contains(loading, "LOCAL MODEL LOADING", "a model still loading is not an outage")
+	assert_string_contains(loading, "qwen-0.5b.gguf", "the row names the model file the game started")
+	var gave_up := _subtitle(local, false, false)
+	assert_true(gave_up.begins_with("UNREACHABLE"), "control: once the wait is over, a silent model is unreachable: %s" % gave_up)
+
+
+func test_a_connected_local_model_says_it_is_the_one_the_game_started() -> void:
+	var ours := _subtitle(LocalModelServer.base_url(), true, false)
+	assert_string_contains(ours, "the local model this game started", "the row says whose model is answering")
+	assert_string_contains(ours, "qwen-0.5b.gguf")
+	var ollama := _subtitle("http://localhost:11434", true, false)
+	assert_eq(ollama, "Connected — %s. Select to re-check." % LocalModelServer.MODEL_ALIAS, "control: another endpoint keeps the plain line")
+
+
+func test_another_endpoint_is_never_called_the_local_model() -> void:
+	var byok := _subtitle("http://byok.example:1", false, true)
+	assert_false(byok.contains("LOCAL MODEL"), "a BYOK endpoint in use is not the local model, even mid-load: %s" % byok)
+	assert_true(byok.begins_with("UNREACHABLE"), "control: it reads as the endpoint it is")
+
+
+func test_the_loading_flag_clears_once_the_model_answers() -> void:
+	if _svc == null or _svc.get_node_or_null("HTTPBackend") == null:
+		fail_test("LLMService or its HTTPBackend is missing")
+		return
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs == null:
+		fail_test("GameState is missing")
+		return
+	var http: Node = _svc.get_node("HTTPBackend")
+	var was_ready: bool = http._ready_flag
+	var saved_byok: bool = gs.llm_custom_backend_enabled
+	var last := LLMSvc.LOCAL_MODEL_WAIT_SEC - LLMSvc.LOCAL_MODEL_POLL_SEC
+	_svc._local_model.plan = _ok_plan()
+	_svc._local_model.serving = true
+	gs.llm_custom_backend_enabled = false
+	_svc.apply_byok_config()
+	assert_eq(http.base_url, LocalModelServer.base_url(), "PREMISE: the game is pointed at the local model")
+	http._cleanup_probe()
+	_svc._local_model_loading = true
+	http._ready_flag = false
+	_svc._on_local_model_poll(last)
+	assert_true(_svc._local_model_loading, "control: a model not answering yet is still loading")
+	http._cleanup_probe()
+	http._ready_flag = true
+	_svc._on_local_model_poll(last)
+	assert_false(_svc._local_model_loading, "a model that answered is no longer loading")
+	http._ready_flag = was_ready
+	gs.llm_custom_backend_enabled = saved_byok
+	_svc._local_model.plan = _saved_plan
+	_svc._local_model.serving = _saved_serving
+	_svc.apply_byok_config()
