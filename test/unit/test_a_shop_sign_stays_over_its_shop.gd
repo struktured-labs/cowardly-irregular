@@ -9,6 +9,7 @@ const BUILDINGS := [
 	["VillageInn.gd", "inn_name", "name_label", 80.0],
 	["VillageFountain.gd", "fountain_name", "name_label", 100.0],
 	["VillageBar.gd", "bar_name", "enter_label", 60.0],
+	["VillageBar.gd", "bar_name", "name_label", 140.0],
 ]
 
 
