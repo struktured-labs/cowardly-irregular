@@ -11,6 +11,7 @@ var wall_color: Color = Color(0.75, 0.65, 0.5)
 
 var _label: Label
 var _banner_bg: ColorRect
+const BANNER_PAD: float = 8.0
 
 
 func _ready() -> void:
@@ -76,23 +77,33 @@ func _draw_buildings() -> void:
 
 
 func _draw_banner() -> void:
-	# Floating name banner above the village
-	_banner_bg = ColorRect.new()
-	_banner_bg.color = Color(0.0, 0.0, 0.0, 0.5)
-	_banner_bg.size = Vector2(village_name.length() * 8 + 16, 20)
-	_banner_bg.position = Vector2(-_banner_bg.size.x / 2, -50)
-	_banner_bg.z_index = 5
-	add_child(_banner_bg)
-
+	## Measure the name first: the backdrop was length*8+16 (a guess) and the label's box was set before its font.
 	_label = Label.new()
 	_label.text = village_name
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_label.position = Vector2(-_banner_bg.size.x / 2 + 2, -50)
-	_label.size = Vector2(_banner_bg.size.x, 20)
+	_label.position = Vector2(0, -50)
+	_label.size = Vector2(0, 20)
 	_label.add_theme_font_size_override("font_size", 13)
 	_label.add_theme_color_override("font_color", Color(0.95, 0.85, 0.5))
 	_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	_label.add_theme_constant_override("shadow_offset_x", 1)
 	_label.add_theme_constant_override("shadow_offset_y", 1)
 	_label.z_index = 6
+	Mode7Prompt.centre_on_owner(_label)
+
+	# Floating name banner above the village
+	_banner_bg = ColorRect.new()
+	_banner_bg.color = Color(0.0, 0.0, 0.0, 0.5)
+	_banner_bg.z_index = 5
+	add_child(_banner_bg)
 	add_child(_label)
+	_fit_banner()
+	_label.resized.connect(_fit_banner)
+
+
+## The backdrop follows the measured name, so the in-tree font (or a later rename) can never leave text off it.
+func _fit_banner() -> void:
+	if _banner_bg == null or _label == null:
+		return
+	_banner_bg.size = Vector2(_label.size.x + BANNER_PAD * 2.0, 20)
+	_banner_bg.position = Vector2(-_banner_bg.size.x / 2, -50)
