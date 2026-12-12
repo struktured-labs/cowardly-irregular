@@ -31,6 +31,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -525,25 +526,42 @@ def duration_ok(text: str, dur: float) -> bool:
     return lo <= dur <= hi
 
 
-def synthesize(text: str, voice: str, seed: int) -> bytes:
-    body = json.dumps({
-        "model": "chatterbox",
-        "input": text,
-        "voice": voice,
-        "response_format": "wav",
-        "seed": seed,
-    }).encode()
+def tts_request(text: str, voice: str, seed: int, delivery: dict | None = None) -> tuple:
+    """(url, body): the player route, delivered by the server's own tuning, or with delivery given the dev-only /tts route."""
+    if not delivery:
+        return TTS_URL, {"model": "chatterbox", "input": text, "voice": voice, "response_format": "wav", "seed": seed}
+    url = TTS_URL.split("/v1/", 1)[0] + "/tts"
+    return url, {"text": text, "voice_mode": "predefined", "predefined_voice_id": voice, "output_format": "wav",
+                 "split_text": True, "chunk_size": 120, "seed": seed,
+                 "exaggeration": delivery["exaggeration"], "cfg_weight": delivery["cfg_weight"]}
+
+
+def synthesize(text: str, voice: str, seed: int, delivery: dict | None = None) -> bytes:
+    url, payload = tts_request(text, voice, seed, delivery)
+    body = json.dumps(payload).encode()
     req = urllib.request.Request(
-        TTS_URL,
+        url,
         data=body,
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=120) as resp:
+    try:
+        resp = urllib.request.urlopen(req, timeout=120)
+    except urllib.error.HTTPError as e:
+        if delivery and e.code == 404:
+            raise SystemExit(f"{voice} needs the dev-only /tts route: start the voice server with COWIR_TTS_DEV=1 "
+                             f"(and {voice} in its voices/), or this line cannot be rendered in its recorded delivery") from e
+        raise
+    with resp:
         data = resp.read()
     if not data.startswith(b"RIFF"):
         raise RuntimeError(f"not a wav (seed {seed}): {data[:40]!r}")
     return data
+
+
+def synthesize_take(meta: dict, text: str, seed: int, synth=None) -> bytes:
+    """One take in this voice: through the server's own tuning, or in the delivery the voice's meta carries."""
+    return (synth or synthesize)(text, meta["voice"], seed, meta.get("delivery"))
 
 
 def wav_duration(path: Path) -> float:
@@ -769,7 +787,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
                 print(f"  seed {seed}: reuse {wav_path.name}", flush=True)
             else:
                 try:
-                    data = synthesize(spoken, meta["voice"], seed)
+                    data = synthesize_take(meta, spoken, seed)
                 except Exception as e:
                     print(f"  seed {seed}: SYNTH FAIL {e}", flush=True)
                     continue
@@ -1242,10 +1260,9 @@ def boss_recast_jobs(keys: list, sfx: dict, tuning: dict) -> list:
         if not ref or not got:
             raise SystemExit(f"--recast cannot render {key}: its entry names no voice_refs/ file or no exaggeration/cfg")
         tune = tuning.get(ref.group(1), {})
-        if (tune.get("exaggeration"), tune.get("cfg_weight")) != (float(got[1]), float(got[2])):
-            raise SystemExit(f"--recast cannot render {key}: it was recorded at exaggeration {got[1]} cfg {got[2]}, but the voice server "
-                             f"tunes {ref.group(1)} to {tune.get('exaggeration')}/{tune.get('cfg_weight')} (tools/tts_server/voice_tuning.json)")
         meta = {"voice": ref.group(1), "voice_attr": e["voice"], "gender": e.get("voice_gender", ""), "exag": got[1], "cfg": got[2]}
+        if (tune.get("exaggeration"), tune.get("cfg_weight")) != (float(got[1]), float(got[2])):
+            meta["delivery"] = {"exaggeration": float(got[1]), "cfg_weight": float(got[2])}
         jobs.append({"job": key[len("boss_line_"):].rsplit("_", 1)[0], "key": key, "existing_key": key, "recast": True,
                      "speaker": e.get("speaker", ""), "text": e["line"], "spoken": e.get("spoken") or e["line"],
                      "file": "data/sfx_manifest.json", "scene": "boss_lines", "cutscene_id": "boss_lines", "index": 0, "meta": meta})
@@ -1727,9 +1744,20 @@ def selftest() -> int:
         ("a re-cast boss line keeps its key, line and voice file, and asks for the delivery it was recorded with",
          [(j["key"], j["text"], j["meta"]["voice"], j["meta"]["exag"], j["meta"]["cfg"], job_key(j)) for j in boss_recast_jobs(["boss_line_pyrroth_31"], _BOSS_SFX, _BOSS_TUNE)]
          == [("boss_line_pyrroth_31", "Burn.", "pyrroth.wav", "0.6", "0.4", "boss_line_pyrroth_31")]),
-        ("a boss line the voice server would deliver differently is refused, not re-voiced",
-         _refuses(lambda: boss_recast_jobs(["boss_line_pyrroth_31"], _BOSS_SFX, {"pyrroth.wav": {"exaggeration": 0.5, "cfg_weight": 0.4}}))),
-        ("a boss voice the server has no tuning for is refused", _refuses(lambda: boss_recast_jobs(["boss_line_pyrroth_31"], _BOSS_SFX, {}))),
+        ("a boss line whose voice the server tunes as recorded takes the player route, with no delivery of its own",
+         [j["meta"].get("delivery") for j in boss_recast_jobs(["boss_line_pyrroth_31"], _BOSS_SFX, _BOSS_TUNE)] == [None]),
+        ("a boss line the server would deliver differently carries the delivery it was recorded with",
+         [j["meta"].get("delivery") for j in boss_recast_jobs(["boss_line_pyrroth_31"], _BOSS_SFX, {"pyrroth.wav": {"exaggeration": 0.5, "cfg_weight": 0.4}})]
+         == [{"exaggeration": 0.6, "cfg_weight": 0.4}]),
+        ("a boss voice the server has no tuning for carries its recorded delivery too",
+         [j["meta"].get("delivery") for j in boss_recast_jobs(["boss_line_pyrroth_31"], _BOSS_SFX, {})] == [{"exaggeration": 0.6, "cfg_weight": 0.4}]),
+        ("with no delivery the request is the player route; with one, /tts names the voice, the delivery and the seed",
+         tts_request("Hi.", "v.wav", 7) == (TTS_URL, {"model": "chatterbox", "input": "Hi.", "voice": "v.wav", "response_format": "wav", "seed": 7})
+         and (lambda u, b: u.endswith("/tts") and (b["predefined_voice_id"], b["exaggeration"], b["cfg_weight"], b["seed"], b["voice_mode"]) == ("v.wav", 0.35, 0.5, 7, "predefined"))(
+             *tts_request("Hi.", "v.wav", 7, {"exaggeration": 0.35, "cfg_weight": 0.5}))),
+        ("a take is asked for in the delivery its voice carries, and with none when the server's tuning is the recording's",
+         [synthesize_take(m, "Hi.", 3, lambda *a: a) for m in ({"voice": "v.wav"}, {"voice": "v.wav", "delivery": {"exaggeration": 0.4, "cfg_weight": 0.5}})]
+         == [("Hi.", "v.wav", 3, None), ("Hi.", "v.wav", 3, {"exaggeration": 0.4, "cfg_weight": 0.5})]),
         ("a Glacius line is refused, by key or by voice file", _refuses(lambda: boss_recast_jobs(["boss_line_glacius_02"], _BOSS_SFX, _BOSS_TUNE))
          and _refuses(lambda: boss_recast_jobs(["boss_line_frost_03"], _BOSS_SFX, _BOSS_TUNE))),
         ("a boss line with no recording is refused", _refuses(lambda: boss_recast_jobs(["boss_line_nobody_00"], _BOSS_SFX, _BOSS_TUNE))),
