@@ -20,9 +20,10 @@ const SCREENS := [
 	"res://src/ui/FastTravelMenu.gd",
 	"res://src/ui/TeleportMenu.gd",
 	"res://src/ui/BestiaryMenu.gd",
+	"res://src/ui/JukeboxMenu.gd",
 ]
-## A word only the footer carries, per screen; most say RClick, four do not.
-const MARKERS := {"BossSelectorMenu.gd": "Navigate", "PartyStatusScreen.gd": "Switch member", "LensMenu.gd": "] Assign", "FastTravelMenu.gd": "to page"}
+## A word only the footer carries, per screen; most say RClick, five do not.
+const MARKERS := {"BossSelectorMenu.gd": "Navigate", "PartyStatusScreen.gd": "Switch member", "LensMenu.gd": "] Assign", "FastTravelMenu.gd": "to page", "JukeboxMenu.gd": "Stop & Back"}
 ## The action each footer derives a button from; most name Back, Crystal Warp names only its paging shoulders.
 const DERIVED_FROM := {"FastTravelMenu.gd": "battle_defer"}
 
@@ -161,6 +162,7 @@ func test_a_pad_change_keeps_the_players_place() -> void:
 		["res://src/ui/LensMenu.gd", {"_selected": 1}],
 		["res://src/ui/WorldMapMenu.gd", {"_selected": 3}],
 		["res://src/ui/TeleportMenu.gd", {"_selected": 3}],
+		["res://src/ui/JukeboxMenu.gd", {"selected_index": 2, "scroll_offset": 0}],
 	]
 	for spec in specs:
 		var m = await _open(spec[0])
