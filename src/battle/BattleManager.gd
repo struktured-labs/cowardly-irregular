@@ -6310,6 +6310,18 @@ func _smart_retarget_heal(caster: Combatant, original_target: Variant, item_id: 
 	return smart_heal_target(original_target, player_party if caster in player_party else enemy_party, item_id)
 
 
+## The MP-restore premise rule: the aimed ally if still below max MP, else the living ally lowest on MP, else null.
+func smart_mp_target(original_target: Variant, ally_party: Array) -> Combatant:
+	var short_of_mp := func(m): return is_instance_valid(m) and m is Combatant and m.is_alive and m.current_mp < m.max_mp
+	if original_target != null and original_target in ally_party and short_of_mp.call(original_target):
+		return original_target
+	var needing: Array = ally_party.filter(short_of_mp)
+	if needing.is_empty():
+		return null
+	needing.sort_custom(func(a, b): return _mp_fraction(a) < _mp_fraction(b))
+	return needing[0]
+
+
 ## The cleanse-premise rule: the aimed ally if they still carry an ailment, else the first in party order who does.
 func smart_cleanse_target(original_target: Variant, ally_party: Array) -> Combatant:
 	if original_target != null and is_instance_valid(original_target) and original_target is Combatant \
@@ -6745,6 +6757,8 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 	var is_smart_heal: bool = (ability_type == "healing" and target_type == "single_ally")
 	## A one-ally cleanse is aimed at an ailment, which an earlier action can lift: same premise rule as a heal.
 	var is_smart_cleanse: bool = (str(ability.get("effect", "")) == "cleanse" and target_type == "single_ally")
+	## A one-ally MP restore (Pray) is aimed at an MP shortfall an earlier action can refill: same premise rule.
+	var is_smart_mp: bool = (ability_type == "mp_restore" and target_type == "single_ally")
 
 	for target in targets:
 		if is_offensive:
@@ -6767,6 +6781,10 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 			var ailing = smart_cleanse_target(target, player_party if caster in player_party else enemy_party)
 			if ailing:
 				retargeted.append(ailing)
+		elif is_smart_mp:
+			var drained = smart_mp_target(target, player_party if caster in player_party else enemy_party)
+			if drained:
+				retargeted.append(drained)
 		else:
 			# Healing/support targets allies
 			var new_target = _retarget_ally(caster, target, is_revival)
@@ -6802,6 +6820,10 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 		if is_smart_cleanse:
 			print("%s holds %s - no one is ailing" % [caster.combatant_name, ability["name"]])
 			battle_log_message.emit("[color=gray]%s holds %s — no one is ailing.[/color]" % [caster.combatant_name, ability["name"]])
+			return
+		if is_smart_mp:
+			print("%s holds %s - no one needs MP" % [caster.combatant_name, ability["name"]])
+			battle_log_message.emit("[color=gray]%s holds %s — no one needs MP.[/color]" % [caster.combatant_name, ability["name"]])
 			return
 		## Tick 173: ability fizzle in the log. Common scenario:
 		## party member queues an attack on an enemy, that enemy
