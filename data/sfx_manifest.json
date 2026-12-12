@@ -9811,9 +9811,9 @@
       "voice": "Chatterbox clone of VCTK p227 (CC BY 4.0), reference +7 st formants shifted, voice_refs/cave_rat_king.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.85 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "If I knew that, I'd be a king of something more impressive than Rax.",
-      "gain_db": 0.8
+      "seed": 10,
+      "whisper_heard": "If I knew that, I'd be a king of something more impressive than rats.",
+      "gain_db": 2.6
     },
     "boss_line_cave_rat_king_15": {
       "description": "Cave Rat King voiced line (boss_dialogue opening_lines)",
@@ -9849,13 +9849,13 @@
       "speaker": "Cave Rat King",
       "line": "SQUEAK! Guards! ...Oh. I am the guards. Very well, THE CROWN will handle you.",
       "spoken": "Guards! ...Oh. I am the guards. Very well, the crown will handle you.",
-      "source_sha": "5c91e2dba50a1174",
+      "source_sha": "9816f963f85398ac",
       "voice": "Chatterbox clone of VCTK p227 (CC BY 4.0), reference +7 st formants shifted, voice_refs/cave_rat_king.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.85 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "Gods? Oh, I am the gods. Very well, the crown will handle you.",
-      "gain_db": -0.6
+      "seed": 10,
+      "whisper_heard": "Guards? Oh, I am the guards. Very well, the crown will handle you.",
+      "gain_db": 1.0
     },
     "boss_line_cave_rat_king_18": {
       "description": "Cave Rat King voiced line (boss_dialogue victory_lines)",
@@ -12392,9 +12392,9 @@
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.95 cfg 0.3",
       "seed": 42,
-      "whisper_heard": "Code is just a debuff I haven't bothered to read!",
+      "whisper_heard": "Cold is just a debuff I haven't bothered to read!",
       "whisper_score": 0.9,
-      "gain_db": 1.0
+      "gain_db": 3.7
     },
     "boss_line_voltharion_34": {
       "description": "Voltharion voiced line (boss_dialogue voltharion.taunt.lightning_resist)",
@@ -12421,10 +12421,10 @@
       "voice": "Chatterbox clone of VCTK p243 (London), reference +2 st formants shifted, voice_refs/voltharion.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.95 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "You throw vaults at a Volk Dragon, I absorb it and go faster!",
+      "seed": 21,
+      "whisper_heard": "You throw bolts at a Volt Dragon, I absorb it and go faster!",
       "whisper_score": 0.846,
-      "gain_db": 0.1
+      "gain_db": 0.3
     },
     "boss_line_voltharion_36": {
       "description": "Voltharion voiced line (boss_dialogue voltharion.taunt.lightning_resist)",
@@ -12450,10 +12450,10 @@
       "voice": "Chatterbox clone of VCTK p243 (London), reference +2 st formants shifted, voice_refs/voltharion.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.95 cfg 0.3",
-      "seed": 777,
-      "whisper_heard": "You will huddle round one battery. Unplug it first.",
+      "seed": 7,
+      "whisper_heard": "You all huddle round one battery. Unplug it first.",
       "whisper_score": 0.889,
-      "gain_db": 0.5
+      "gain_db": 0.4
     },
     "boss_line_voltharion_38": {
       "description": "Voltharion voiced line (boss_dialogue voltharion.taunt.focus_healer)",
@@ -12510,9 +12510,10 @@
       "voice": "Chatterbox clone of VCTK p243 (London), reference +2 st formants shifted, voice_refs/voltharion.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.95 cfg 0.3",
-      "seed": 7,
-      "whisper_heard": "Armor's just resistant. I'm current. I find a way through!",
-      "whisper_score": 0.9
+      "seed": 42,
+      "whisper_heard": "Armor's just resistance. I'm current. I find a way through.",
+      "whisper_score": 0.9,
+      "gain_db": 1.8
     },
     "boss_line_voltharion_42": {
       "description": "Voltharion voiced line (boss_dialogue voltharion.taunt.defense_boost)",
@@ -12928,9 +12929,9 @@
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.4 cfg 0.5",
       "seed": 42,
-      "whisper_heard": "Do not mourn. You are always going to be deallocated. Today merely scheduled it.",
+      "whisper_heard": "Do not mourn. You were always going to be deallocated. Today merely scheduled it.",
       "whisper_score": 0.929,
-      "gain_db": 0.3
+      "gain_db": 2.2
     },
     "boss_line_umbraxis_24": {
       "description": "Umbraxis voiced line (boss_dialogue umbraxis.taunt.null_strike)",
@@ -13242,10 +13243,10 @@
       "voice": "Chatterbox clone of VCTK p232 (Southern England), reference -4 st formants shifted, voice_refs/umbraxis.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.4 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "You raise a shape called defense. I do not fight shapes. I unnamed them one field at a time",
+      "seed": 7,
+      "whisper_heard": "You raise a shape called defense. I do not fight shapes. I unname them one field at a time.",
       "whisper_score": 0.923,
-      "gain_db": 0.8
+      "gain_db": 3.6
     },
     "boss_line_umbraxis_45": {
       "description": "Umbraxis voiced line (boss_dialogue umbraxis.taunt.defense_boost)",
@@ -13603,9 +13604,9 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.45 cfg 0.5",
       "seed": 42,
-      "whisper_heard": "I track everything that moves through this kingdom, population flow, trade route efficiency,  spell corruption propagation rates.  You are entered as an anomalous variable at the cave mouth.  Day 1",
+      "whisper_heard": "I track everything that moves through this kingdom. Population flow, trade route efficiency, spell corruption, propagation rates. You were entered as an anomalous variable at the cave mouth. Day one.",
       "whisper_score": 0.95,
-      "gain_db": 0.5
+      "gain_db": 4.0
     },
     "boss_line_mordaine_19": {
       "description": "Mordaine voiced line (cutscene world1_mordaine_intro)",
