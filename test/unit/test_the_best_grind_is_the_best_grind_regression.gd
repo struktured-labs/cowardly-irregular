@@ -51,7 +51,7 @@ func _history() -> Array:
 		{"battles": 2, "total_exp": 913, "exp_per_min": 48737.4, "duration_sec": 1.124, "reason": "HP threshold reached (20%)"},
 		{"battles": 15, "total_exp": 5539, "exp_per_min": 35676.8, "duration_sec": 9.315, "reason": "HP threshold reached (20%)"},
 		{"battles": 0, "total_exp": 0, "exp_per_min": 0.0, "duration_sec": 0.0003, "reason": "Manual stop"},
-	])
+	]
 
 
 func test_the_longer_grind_wins_over_a_faster_sprint() -> void:
