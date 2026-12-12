@@ -2,6 +2,8 @@ extends GutTest
 
 ## The game starts a capped local llama-server when settings.json names one (moonshot: 0.5B, 1.3 GB), and talks to it when BYOK is off.
 
+const LLMSvc := preload("res://src/llm/LLMService.gd")
+
 var _svc: Node = null
 var _gs: Node = null
 var _saved_plan: Dictionary = {}
@@ -135,3 +137,50 @@ func test_start_marks_serving_only_when_the_server_came_up() -> void:
 	assert_true(already.serving, "an already-running unit is serving")
 	assert_false(already.started_unit, "and not ours to stop")
 	already.free()
+
+
+func test_a_model_slower_than_one_wait_is_still_looked_for() -> void:
+	var step := LLMSvc.LOCAL_MODEL_POLL_SEC
+	assert_eq(LLMSvc.local_model_poll_delay(step, false), step, "a model not up yet is asked again")
+	assert_eq(LLMSvc.local_model_poll_delay(step, true), -1.0, "control: a model that answered is not asked again")
+	assert_eq(LLMSvc.local_model_poll_delay(LLMSvc.LOCAL_MODEL_WAIT_SEC, false), -1.0, "the looking is bounded")
+	var waited := step
+	var looks := 0
+	while LLMSvc.local_model_poll_delay(waited, false) > 0.0 and looks < 1000:
+		waited += step
+		looks += 1
+	assert_gt(waited, 60.0, "a model taking a minute to load is still found before the 30 s interval would take over")
+	assert_gt(looks, 1, "more than the one fixed wait the game used to give it")
+
+
+func test_each_look_really_asks_the_server() -> void:
+	if _svc == null or _gs == null or _svc.get("_local_model") == null or _svc.get_node_or_null("HTTPBackend") == null:
+		fail_test("LLMService, GameState, LocalModelServer or HTTPBackend is missing")
+		return
+	var http: Node = _svc.get_node("HTTPBackend")
+	var was_ready: bool = http._ready_flag
+	var last := LLMSvc.LOCAL_MODEL_WAIT_SEC - LLMSvc.LOCAL_MODEL_POLL_SEC
+	http._cleanup_probe()
+	http._ready_flag = false
+	_svc._local_model.serving = false
+	_svc._on_local_model_poll(last)
+	assert_null(http._probe_request, "control: with no local model serving there is nothing to look for")
+	_svc._local_model.plan = _ok_plan()
+	_svc._local_model.serving = true
+	_gs.llm_custom_backend_enabled = true
+	http.base_url = "http://byok.example:1"
+	http._cleanup_probe()
+	_svc._on_local_model_poll(last)
+	assert_null(http._probe_request, "control: a BYOK endpoint in use is not the local model, so nothing is looked for")
+	_gs.llm_custom_backend_enabled = false
+	_svc.apply_byok_config()
+	assert_eq(http.base_url, LocalModelServer.base_url(), "control: BYOK off points the game at the local model")
+	http._cleanup_probe()
+	http._ready_flag = true
+	_svc._on_local_model_poll(last)
+	assert_null(http._probe_request, "control: a model that already answered is left alone")
+	http._ready_flag = false
+	_svc._on_local_model_poll(last)
+	assert_not_null(http._probe_request, "a model not up yet gets a probe now, not after the 30 s interval")
+	http._cleanup_probe()
+	http._ready_flag = was_ready
