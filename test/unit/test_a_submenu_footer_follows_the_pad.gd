@@ -21,6 +21,7 @@ const SCREENS := [
 	"res://src/ui/TeleportMenu.gd",
 	"res://src/ui/BestiaryMenu.gd",
 	"res://src/ui/JukeboxMenu.gd",
+	"res://src/ui/PartyChatMenu.gd",
 ]
 ## A word only the footer carries, per screen; most say RClick, five do not.
 const MARKERS := {"BossSelectorMenu.gd": "Navigate", "PartyStatusScreen.gd": "Switch member", "LensMenu.gd": "] Assign", "FastTravelMenu.gd": "to page", "JukeboxMenu.gd": "Stop & Back"}
@@ -282,3 +283,20 @@ func test_the_bestiary_refreshes_its_footer_in_place() -> void:
 	assert_same(m._footer, footer_before, "a pad change rebuilt the Bestiary instead of re-deriving its footer")
 	assert_same(m._detail_scroll, detail_before, "a pad change rebuilt the Bestiary's detail pane")
 	assert_eq(_live_labels_saying(m, m._footer.text), 1, "a pad change left the Bestiary with a second footer")
+
+
+## Party Chat re-derives its hint IN PLACE: the same hint node, the list still ending above it, and the list rows untouched.
+func test_party_chat_refits_its_hint_in_place() -> void:
+	var m = await _open("res://src/ui/PartyChatMenu.gd")
+	var hint_before = m._hint_label
+	var rows_before = m._rows_container
+	assert_not_null(hint_before, "CONTROL: Party Chat must build its hint")
+	assert_true(m._hint_label.position.y >= 0.0 and m._scroll.size.y > 0.0,
+		"CONTROL: as built, Party Chat's hint sits inside its panel and the list has height (hint y %s, list h %s)" % [m._hint_label.position.y, m._scroll.size.y])
+	InputProfileManager.input_device_changed.emit(false)
+	for _i in 3:
+		await get_tree().process_frame
+	assert_same(m._hint_label, hint_before, "a pad change rebuilt Party Chat instead of re-deriving its hint")
+	assert_same(m._rows_container, rows_before, "a pad change rebuilt Party Chat's list")
+	assert_true(m._scroll.position.y + m._scroll.size.y <= m._hint_label.position.y and m._scroll.size.y > 0.0,
+		"after a pad change Party Chat's list must still end above its hint and keep its height")
