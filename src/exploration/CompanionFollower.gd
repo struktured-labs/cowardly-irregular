@@ -38,6 +38,8 @@ var _heading: Vector2 = Vector2.ZERO
 var _player_last: Vector2 = Vector2.ZERO
 ## True while he is walking back to the rear after the player reversed over the path he was trailing.
 var _reslotting: bool = false
+## His copy on the Mode 7 player-overlay layer; the world sprite there is warped to a speck at his true spot, in front of the drawn player.
+var _mode7_sprite: Sprite2D = null
 
 
 ## Puts a follower into `scene` when he is with the party; returns it, or null when he is not.
@@ -84,10 +86,56 @@ static func load_sheet(path: String) -> Texture2D:
 func _process(delta: float) -> void:
 	if not _find_player():
 		visible = false
+		if _mode7_sprite != null and is_instance_valid(_mode7_sprite):
+			_mode7_sprite.visible = false
 		return
 	visible = _player.visible and not _cutscene_is_playing()
 	_stay_under_player()
 	follow(_player.global_position, delta)
+	_sync_mode7()
+
+
+func _exit_tree() -> void:
+	if _mode7_sprite != null and is_instance_valid(_mode7_sprite):
+		_mode7_sprite.queue_free()
+	_mode7_sprite = null
+
+
+func _mode7_overlay() -> Mode7Overlay:
+	if _scene == null or not is_instance_valid(_scene) or not ("_mode7" in _scene) or not Mode7Overlay.is_active:
+		return null
+	var overlay := _scene.get("_mode7") as Mode7Overlay
+	if overlay == null or not is_instance_valid(overlay) or not overlay.enabled:
+		return null
+	return overlay
+
+
+## Mode 7 draws the player as a screen overlay 140.6 px north of his true spot; he stands beside that, his world gap at the sprites' scale.
+func _sync_mode7() -> void:
+	var overlay := _mode7_overlay()
+	var drawn: Sprite2D = overlay.get("_player_overlay_sprite") if overlay != null else null
+	var layer: Node = overlay.get("_player_overlay_layer") if overlay != null else null
+	if drawn == null or layer == null or not is_instance_valid(drawn) or drawn.texture == null:
+		_sprite.visible = true
+		if _mode7_sprite != null and is_instance_valid(_mode7_sprite):
+			_mode7_sprite.visible = false
+		return
+	if _mode7_sprite == null or not is_instance_valid(_mode7_sprite):
+		_mode7_sprite = Sprite2D.new()
+		_mode7_sprite.name = "CompanionMode7"
+		_mode7_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_mode7_sprite.region_enabled = true
+		layer.add_child(_mode7_sprite)
+	_sprite.visible = false
+	_mode7_sprite.visible = visible
+	_mode7_sprite.texture = _sprite.texture
+	_mode7_sprite.region_rect = _sprite.region_rect
+	_mode7_sprite.scale = drawn.scale
+	var gap: Vector2 = (global_position - _player.global_position) * drawn.scale
+	var feet: float = (drawn.texture.get_height() - CELL) * drawn.scale.y / 2.0
+	_mode7_sprite.position = drawn.position + gap + Vector2(0.0, feet)
+	## Below the player on screen is nearer the camera, so he draws over the player there and under him above.
+	_mode7_sprite.z_index = drawn.z_index + (1 if gap.y > 0.0 else -1)
 
 
 ## Advances the trail to `player_pos` and moves him to the point one tile back along it. When the player has

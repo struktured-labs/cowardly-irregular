@@ -16,6 +16,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	Mode7Overlay.is_active = false
 	InputLockManager.pop_lock(CompanionFollower.CUTSCENE_LOCK)
 	_state.restore()
 
@@ -155,3 +156,72 @@ func test_after_a_snap_the_player_draws_over_him_not_under() -> void:
 	layer.move_child(f, layer.get_child_count() - 1)
 	f._process(0.016)
 	assert_lt(f.get_index(), scene.player.get_index(), "and he goes back under the player whenever the layer is reordered")
+
+
+class FakeOverworld extends Node2D:
+	var player: Node2D = null
+	var _mode7: Mode7Overlay = null
+
+
+## A Mode 7 field as the overlay leaves it: the player drawn as a screen sprite on its own layer, his world sprite hidden.
+func _mode7_field() -> FakeOverworld:
+	var scene := FakeOverworld.new()
+	add_child_autofree(scene)
+	scene.player = Node2D.new()
+	scene.add_child(scene.player)
+	scene.player.global_position = Vector2(400, 400)
+	scene._mode7 = Mode7Overlay.new()
+	scene.add_child(scene._mode7)
+	var layer := CanvasLayer.new()
+	scene._mode7._player_overlay_layer = layer
+	scene.add_child(layer)
+	var drawn := Sprite2D.new()
+	drawn.texture = ImageTexture.create_from_image(Image.create(32, 48, false, Image.FORMAT_RGBA8))
+	drawn.position = Vector2(640, 540)
+	drawn.scale = Vector2(2.5, 2.5)
+	drawn.z_index = 100
+	layer.add_child(drawn)
+	scene._mode7._player_overlay_sprite = drawn
+	Mode7Overlay.is_active = true
+	return scene
+
+
+## Walks the Mode 7 player `frames` x 2px in `dir` and returns Snary's on-screen offset from the drawn player.
+func _mode7_walk(scene: FakeOverworld, f: CompanionFollower, dir: Vector2, frames: int) -> Vector2:
+	for _i in frames:
+		scene.player.global_position += dir * 2.0
+		f._process(0.016)
+	return f._mode7_sprite.position - scene._mode7._player_overlay_sprite.position
+
+
+func test_in_mode7_he_stands_behind_the_drawn_player_whichever_way_he_walks() -> void:
+	var scene := _mode7_field()
+	GameState.set_story_flag(CompanionData.FLAG_WITH_PARTY, true)
+	var f: CompanionFollower = CompanionFollower.attach_if_joined(scene)
+	f._process(0.016)
+	assert_not_null(f._mode7_sprite, "in Mode 7 he gets a copy on the player's overlay layer")
+	if f._mode7_sprite == null:
+		Mode7Overlay.is_active = false
+		return
+	assert_eq(f._mode7_sprite.get_parent(), scene._mode7._player_overlay_layer, "beside the drawn player, not in the warped world")
+	assert_false(f._sprite.visible, "his world sprite, a speck at his true spot, is hidden")
+	var down := _mode7_walk(scene, f, Vector2.DOWN, 60)
+	assert_lt(down.y, -20.0, "walking down (toward the camera) he is above the player on screen, behind him (%s)" % down)
+	assert_lt(f._mode7_sprite.z_index, scene._mode7._player_overlay_sprite.z_index, "and drawn under the player")
+	var right := _mode7_walk(scene, f, Vector2.RIGHT, 60)
+	assert_lt(right.x, -20.0, "walking right he is to the player's left (%s)" % right)
+	var up := _mode7_walk(scene, f, Vector2.UP, 60)
+	assert_gt(up.y, 20.0, "walking up he is below the player on screen, behind him (%s)" % up)
+	assert_gt(f._mode7_sprite.z_index, scene._mode7._player_overlay_sprite.z_index, "and nearer the camera, so drawn over the player")
+	assert_lt(up.y, 150.0, "and close behind, not off the bottom of the screen (%s)" % up)
+	Mode7Overlay.is_active = false
+
+
+func test_off_mode7_he_keeps_his_world_sprite() -> void:
+	var scene := _mode7_field()
+	Mode7Overlay.is_active = false
+	GameState.set_story_flag(CompanionData.FLAG_WITH_PARTY, true)
+	var f: CompanionFollower = CompanionFollower.attach_if_joined(scene)
+	f._process(0.016)
+	assert_true(f._sprite.visible, "CONTROL: in a village or dungeon he is his world sprite")
+	assert_true(f._mode7_sprite == null or not f._mode7_sprite.visible, "with no overlay copy showing")
