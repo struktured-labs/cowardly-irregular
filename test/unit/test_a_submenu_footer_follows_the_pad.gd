@@ -22,6 +22,7 @@ const SCREENS := [
 	"res://src/ui/BestiaryMenu.gd",
 	"res://src/ui/JukeboxMenu.gd",
 	"res://src/ui/PartyChatMenu.gd",
+	"res://src/ui/SaveScreen.gd",
 ]
 ## A word only the footer carries, per screen; most say RClick, five do not.
 const MARKERS := {"BossSelectorMenu.gd": "Navigate", "PartyStatusScreen.gd": "Switch member", "LensMenu.gd": "] Assign", "FastTravelMenu.gd": "to page", "JukeboxMenu.gd": "Stop & Back"}
@@ -300,3 +301,21 @@ func test_party_chat_refits_its_hint_in_place() -> void:
 	assert_same(m._rows_container, rows_before, "a pad change rebuilt Party Chat's list")
 	assert_true(m._scroll.position.y + m._scroll.size.y <= m._hint_label.position.y and m._scroll.size.y > 0.0,
 		"after a pad change Party Chat's list must still end above its hint and keep its height")
+
+
+## The Save screen re-derives its captions IN PLACE, so a pad change while "Overwrite?" is open keeps the dialog and re-names its buttons.
+func test_a_pad_change_keeps_the_overwrite_dialog_and_renames_it() -> void:
+	var m = await _open("res://src/ui/SaveScreen.gd")
+	m._show_overwrite_confirmation(0)
+	var overlay = m._confirm_overlay
+	var hint: Label = m._confirm_hint
+	assert_not_null(hint, "CONTROL: the overwrite dialog must carry a hint naming Confirm and Cancel")
+	if hint == null:
+		return
+	hint.text = SENTINEL
+	InputProfileManager.input_device_changed.emit(false)
+	for _i in 3:
+		await get_tree().process_frame
+	assert_true(is_instance_valid(overlay) and not overlay.is_queued_for_deletion(), "a pad change closed the overwrite dialog")
+	assert_same(m._confirm_overlay, overlay, "a pad change replaced the overwrite dialog")
+	assert_ne(hint.text, SENTINEL, "a pad change left the overwrite dialog naming the old buttons")
