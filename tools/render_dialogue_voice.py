@@ -873,6 +873,44 @@ def manifest_entry(r: dict) -> dict:
     }
 
 
+def current_heard(repo: Path, entry: dict, cached: dict) -> str | None:
+    """What Whisper heard in the take the manifest ships now: the bark audit's transcript of these very bytes, else the render's whisper_heard."""
+    if cached and cached.get("sha") == bark_take(repo, entry):
+        return str(cached.get("heard") or "")
+    if entry.get("whisper_heard"):
+        return str(entry["whisper_heard"])
+    return None
+
+
+def recast_keeps(results: list, olds: dict) -> tuple:
+    """(keep, held): a re-recorded take replaces the shipped one only when Whisper scores it higher.
+
+    olds maps a key to what the shipped take was heard saying (None when unknown). A respelled take (--say) is
+    scored against new text, so it is kept; so is any new line, and any take whose old one was never heard."""
+    keep, held = [], []
+    for r in results:
+        heard = olds.get(r["key"])
+        if not r.get("recast") or r.get("respelled") or heard is None:
+            keep.append(r)
+            continue
+        old = round(score_heard(str(r.get("spoken") or r["line"]), heard), 3)
+        (keep if r["whisper_score"] > old else held).append(r)
+    return keep, held
+
+
+def keep_better_takes(results: list, repo: Path) -> list:
+    """The results worth applying: prints each re-record that did not beat the take it would replace, and leaves that take alone."""
+    sfx = _manifest_sfx(repo)
+    cache_path = repo / "tmp" / "bark_heard.json"
+    cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
+    olds = {r["key"]: current_heard(repo, sfx[r["key"]], cache.get(r["key"])) for r in results
+            if r.get("recast") and isinstance(sfx.get(r["key"]), dict)}
+    keep, held = recast_keeps(results, olds)
+    for r in held:
+        print(f"  HELD {r['key']}: new take scores {r['whisper_score']:.2f}, no better than the shipped one; left as it is", flush=True)
+    return keep
+
+
 def apply_to_repo(results: list[dict], repo: Path) -> None:
     sfx_dir = repo / "assets" / "audio" / "sfx"
     sfx_dir.mkdir(parents=True, exist_ok=True)
@@ -1550,6 +1588,16 @@ def selftest() -> int:
         ("a bark that says its line twice is listed", [x[1] for x in audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note that hit a sour note"})[0]] == ["voice_a_b"]),
         ("a bark that says its line is not listed", audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note!"})[0] == []),
         ("a bark text with no clip is named", audit_barks({}, {"voice_a_b": "Hi."}, {})[1] == ["voice_a_b"]),
+        ("a re-take that does not beat the shipped one is held back",
+         recast_keeps([{"key": "k", "line": "Amen. And loot.", "recast": True, "whisper_score": 0.88}], {"k": "Amen. And Lut."})[0] == []),
+        ("a re-take that beats the shipped one is applied",
+         len(recast_keeps([{"key": "k", "line": "Amen. And loot.", "recast": True, "whisper_score": 1.0}], {"k": "Amen. And Lut."})[0]) == 1),
+        ("a respelled re-take is applied however it scores, since it is judged on new text",
+         len(recast_keeps([{"key": "k", "line": "Amen. And loot.", "recast": True, "respelled": True, "whisper_score": 0.5}], {"k": "Amen. And loot."})[0]) == 1),
+        ("a re-take whose shipped take was never heard is applied",
+         len(recast_keeps([{"key": "k", "line": "Hi.", "recast": True, "whisper_score": 0.5}], {"k": None})[0]) == 1),
+        ("a new line is applied even when the key already exists in olds",
+         len(recast_keeps([{"key": "k", "line": "Hi.", "whisper_score": 0.5}], {"k": "Hi."})[0]) == 1),
         ("a bark audit with a take to transcribe finds Whisper first", _bark_heard_runtime()[0]),
         ("a bark audit served from its cache needs no Whisper", _bark_heard_runtime()[1]),
         ("a bark audit cut off keeps what it already heard", _bark_cache_survives_a_cut()),
@@ -1686,7 +1734,7 @@ def main() -> int:
         if not results_path.exists():
             raise SystemExit(f"no {results_path}; render first")
         results = json.loads(results_path.read_text())
-        apply_to_repo(results, repo)
+        apply_to_repo(keep_better_takes(results, repo), repo)
         return 0
     if not renderable:
         print("nothing to render", flush=True)
@@ -1695,7 +1743,7 @@ def main() -> int:
     write_report(results, skipped, args.out)
     print(f"\nDONE {len(results)} clips -> {args.out}", flush=True)
     if args.apply:
-        apply_to_repo(results, repo)
+        apply_to_repo(keep_better_takes(results, repo), repo)
     return 0
 
 
