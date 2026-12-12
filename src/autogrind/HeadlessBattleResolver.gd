@@ -1555,12 +1555,18 @@ func _retarget_foe(attacker, original):
 	return best
 
 
-## Only a one-target move aimed at a foe follows it; a heal, a revive and a pre-expanded list keep their own rules.
+## A one-target move aimed at a foe follows it; a one-ally heal takes live's premise rule; a revive and a list keep theirs.
 func _retarget_ability_targets(caster, ability_id: String, targets: Array) -> Array:
 	if targets.size() != 1:
 		return targets
 	var js = _get_autoload("JobSystem")
 	var ability: Dictionary = js.get_ability(ability_id) if js and js.has_method("get_ability") else {}
+	## A queued Cure whose ally is now full or dead spent MP on nobody here; live redirects it or holds at no cost.
+	if str(ability.get("type", "")) == "healing" and str(ability.get("target_type", "")) == "single_ally":
+		var bm = _get_autoload("BattleManager")
+		if bm and bm.has_method("smart_heal_target"):
+			var mended = bm.smart_heal_target(targets[0], _player_party if caster in _player_party else _enemy_party)
+			return [mended] if mended != null else []
 	var offensive: bool = str(ability.get("type", "")) in ["physical", "magic"]
 	var at_foes: bool = str(ability.get("target_type", "")) in ["single_enemy", "all_enemies"]
 	if not (offensive or at_foes):

@@ -1,0 +1,95 @@
+extends GutTest
+
+## A grind Cure whose ally is full or dead spent MP on nobody; live redirects it to who needs it, or holds at no cost.
+
+const ResolverScript = preload("res://src/autogrind/HeadlessBattleResolver.gd")
+
+var _res
+var _saved_corruption: Array = []
+
+
+func before_each() -> void:
+	_saved_corruption = GameState.corruption_effects.duplicate()
+	GameState.corruption_effects.clear()
+	_res = ResolverScript.new()
+	_res.use_live_enemy_ladder = false
+
+
+func after_each() -> void:
+	GameState.corruption_effects.clear()
+	for e in _saved_corruption:
+		GameState.corruption_effects.append(str(e))
+
+
+func _body(who: String, hp: int) -> Combatant:
+	var c := Combatant.new()
+	c.initialize({"name": who, "max_hp": 4000, "max_mp": 200, "attack": 10, "defense": 10, "magic": 40, "speed": 10})
+	add_child_autofree(c)
+	c.current_hp = hp
+	c.current_mp = c.max_mp
+	c.is_alive = hp > 0
+	return c
+
+
+func _cure(caster: Combatant, at: Combatant) -> void:
+	_res._execute_action({"type": "ability", "combatant": caster, "ability_id": "cure", "targets": [at]})
+
+
+func _field(heroes: Array) -> void:
+	_res._player_party = heroes
+	_res._enemy_party = [_body("Foe", 4000)]
+
+
+func test_the_subject_exposes_what_these_arms_drive() -> void:
+	assert_true(_res.has_method("_execute_action") and _res.has_method("_retarget_ability_targets"), "the grind's executor and retarget are driven below")
+	assert_true(BattleManager.has_method("smart_heal_target"), "live's shared premise rule, which the grind calls")
+	var cure: Dictionary = JobSystem.get_ability("cure")
+	assert_eq([str(cure.get("type", "")), str(cure.get("target_type", ""))], ["healing", "single_ally"], "CONTROL: cure is a one-ally heal")
+
+
+func test_a_cure_at_a_now_full_ally_goes_to_the_one_who_needs_it() -> void:
+	var caster := _body("Cleric", 4000)
+	var topped := _body("Topped Off", 4000)
+	var hurt := _body("Rogue", 1000)
+	_field([caster, topped, hurt])
+	_cure(caster, topped)
+	assert_gt(hurt.current_hp, 1000, "the Cure redirected to the ally who needs it, as live does")
+	assert_lt(caster.current_mp, caster.max_mp, "it was a real cast: the MP was paid")
+
+
+func test_a_cure_with_nobody_hurt_holds_and_spends_no_mp() -> void:
+	var caster := _body("Cleric", 4000)
+	var fallen := _body("Fallen", 0)
+	var full := _body("Full", 4000)
+	_field([caster, fallen, full])
+	_cure(caster, fallen)
+	assert_eq(caster.current_mp, caster.max_mp, "nobody standing needs it, so the Cure holds and spends nothing")
+	assert_false(fallen.is_alive, "and a Cure never raises the fallen")
+
+
+func test_control_a_cure_at_a_hurt_ally_stays_on_them() -> void:
+	var caster := _body("Cleric", 4000)
+	var aimed := _body("Aimed", 3000)
+	var lower := _body("Lower", 500)
+	_field([caster, aimed, lower])
+	_cure(caster, aimed)
+	assert_gt(aimed.current_hp, 3000, "CONTROL: the premise held, so the aimed ally is healed")
+	assert_eq(lower.current_hp, 500, "CONTROL: and a lower ally does not steal it")
+
+
+func test_the_grind_picks_who_live_picks() -> void:
+	var caster := _body("Cleric", 4000)
+	var topped := _body("Topped Off", 4000)
+	var hurt := _body("Rogue", 1000)
+	var worse := _body("Bard", 400)
+	_field([caster, topped, hurt, worse])
+	var was_party: Array = BattleManager.player_party
+	var was_foes: Array = BattleManager.enemy_party
+	BattleManager.player_party = [caster, topped, hurt, worse]
+	BattleManager.enemy_party = _res._enemy_party
+	var live = BattleManager._smart_retarget_heal(caster, topped)
+	BattleManager.player_party = was_party
+	BattleManager.enemy_party = was_foes
+	assert_true(live == worse, "CONTROL: live sends it to the lowest-HP% ally")
+	var grind: Array = _res._retarget_ability_targets(caster, "cure", [topped])
+	assert_true(grind.size() == 1 and grind[0] == live, "both engines send the Cure to the same ally")

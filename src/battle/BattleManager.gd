@@ -6303,7 +6303,11 @@ const LOW_HP_KIT_REDIRECT_FLOOR_PCT: float = 10.0
 ## needs-it filter — struktured 2026-10-03 follow-up: "if nobody needs it, it holds, with no
 ## cost" applies the same whether the premise broke via death or via a full-HP party.
 func _smart_retarget_heal(caster: Combatant, original_target: Variant) -> Combatant:
-	var ally_party: Array = player_party if caster in player_party else enemy_party
+	return smart_heal_target(original_target, player_party if caster in player_party else enemy_party)
+
+
+## The heal-premise rule itself, shared with the grind's HeadlessBattleResolver so the two cannot drift.
+func smart_heal_target(original_target: Variant, ally_party: Array) -> Combatant:
 	var original_valid: bool = original_target != null and is_instance_valid(original_target) \
 			and original_target is Combatant and original_target in ally_party
 	if original_valid and original_target.is_alive and original_target.current_hp < original_target.max_hp:
