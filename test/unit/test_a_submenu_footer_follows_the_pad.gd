@@ -18,6 +18,8 @@ const SCREENS := [
 	"res://src/ui/LensMenu.gd",
 	"res://src/ui/WorldMapMenu.gd",
 	"res://src/ui/FastTravelMenu.gd",
+	"res://src/ui/TeleportMenu.gd",
+	"res://src/ui/BestiaryMenu.gd",
 ]
 ## A word only the footer carries, per screen; most say RClick, four do not.
 const MARKERS := {"BossSelectorMenu.gd": "Navigate", "PartyStatusScreen.gd": "Switch member", "LensMenu.gd": "] Assign", "FastTravelMenu.gd": "to page"}
@@ -158,6 +160,7 @@ func test_a_pad_change_keeps_the_players_place() -> void:
 		["res://src/ui/CutsceneGallery.gd", {"_selected_world_idx": 1, "_selected_item_idx": 0}],
 		["res://src/ui/LensMenu.gd", {"_selected": 1}],
 		["res://src/ui/WorldMapMenu.gd", {"_selected": 3}],
+		["res://src/ui/TeleportMenu.gd", {"_selected": 3}],
 	]
 	for spec in specs:
 		var m = await _open(spec[0])
@@ -263,3 +266,17 @@ func _live_labels_saying(m: Node, text: String) -> int:
 		if (l as Label).text == text:
 			n += 1
 	return n
+
+
+## The Bestiary re-derives its footer IN PLACE rather than rebuilding: the same footer node, the same detail pane, one footer.
+func test_the_bestiary_refreshes_its_footer_in_place() -> void:
+	var m = await _open("res://src/ui/BestiaryMenu.gd")
+	var footer_before = m._footer
+	var detail_before = m._detail_scroll
+	assert_not_null(footer_before, "CONTROL: the Bestiary must build a footer")
+	InputProfileManager.input_device_changed.emit(false)
+	for _i in 3:
+		await get_tree().process_frame
+	assert_same(m._footer, footer_before, "a pad change rebuilt the Bestiary instead of re-deriving its footer")
+	assert_same(m._detail_scroll, detail_before, "a pad change rebuilt the Bestiary's detail pane")
+	assert_eq(_live_labels_saying(m, m._footer.text), 1, "a pad change left the Bestiary with a second footer")
