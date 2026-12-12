@@ -2001,7 +2001,12 @@ func _get_llm_status_subtitle() -> String:
 		# which carries no model, so a bogus one read as "Connected" while every line fell back.
 		if not bool(info.get("model_present", true)):
 			return "SERVER IS UP but it has no model called %s (it listed %d) — pick one in Configure BYOK." % [model, int(info.get("server_model_count", 0))]
+		if bool(info.get("local_model", false)):
+			return "Connected — the local model this game started (%s). Select to re-check." % str(info.get("local_model_file", model))
 		return "Connected — %s. Select to re-check." % model
+	# A model the game just started answers only once it has loaded; that wait is not an outage.
+	if bool(info.get("local_model_loading", false)):
+		return "LOCAL MODEL LOADING (%s) — checking every %ds." % [str(info.get("local_model_file", model)), int(info.get("local_poll_sec", 4))]
 	# Naming the retry is the point: the player must know this self-heals — EXCEPT
 	# where it cannot. A rejected key retried forever is the one case where the old
 	# single "UNREACHABLE" line sent the player to wait instead of to the key field.
