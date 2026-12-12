@@ -55,6 +55,8 @@ func _drive_save_prompt() -> void:
 			Mode7Prompt.place(_indicator, get_viewport_rect().size, Mode7Prompt.ROW_ACTION)
 	elif _prompt_layer != null:
 		Mode7Prompt.drop(self, _prompt_layer, _indicator, FLAT_INDICATOR_OFFSET, FLAT_INDICATOR_FONT)
+		## drop left-anchors the box at the offset and strips the outline; restyle re-centres and re-outlines it.
+		Mode7Prompt.style_interact_prompt(_indicator)
 		_prompt_layer = null
 
 
