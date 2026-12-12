@@ -936,8 +936,11 @@ func _execute_action(action: Dictionary) -> void:
 	var combatant = action.get("combatant")
 	if not combatant or not combatant.is_alive:
 		return
+	## A held one-ally heal costs nothing, AP included: live returns at "holds — no one needs it" before spend_ap.
+	var held: bool = str(action.get("type", "")) == "ability" \
+			and _heal_holds(combatant, str(action.get("ability_id", "")), action.get("targets", []))
 	## A single action pays at execution, as live's executors do; an Advance's slots were billed in the lump.
-	var bill: int = int(action.get("ap_bill", 0))
+	var bill: int = 0 if held else int(action.get("ap_bill", 0))
 	if bill > 1 and not combatant.can_brave(bill):
 		_log("%s doesn't have the AP for that (needs %d)" % [combatant.combatant_name, bill])
 		return
@@ -956,7 +959,9 @@ func _execute_action(action: Dictionary) -> void:
 		"ability":
 			acted = true
 			var ability_id = action.get("ability_id", "")
-			var targets = _retarget_ability_targets(combatant, ability_id, action.get("targets", []))
+			if held:
+				_log("%s holds %s — no one needs it" % [combatant.combatant_name, ability_id])
+			var targets = [] if held else _retarget_ability_targets(combatant, ability_id, action.get("targets", []))
 			if ability_id != "" and targets.size() > 0:
 				_resolve_ability(combatant, ability_id, targets)
 
@@ -1553,6 +1558,15 @@ func _retarget_foe(attacker, original):
 	if best != null and original != null and is_instance_valid(original):
 		_log("%s's target %s is gone, retargeting to %s" % [attacker.combatant_name, original.combatant_name, best.combatant_name])
 	return best
+
+
+## True when a one-ally heal's premise broke and nobody else needs it, so it holds.
+func _heal_holds(caster, ability_id: String, targets: Array) -> bool:
+	var js = _get_autoload("JobSystem")
+	var ability: Dictionary = js.get_ability(ability_id) if js and js.has_method("get_ability") else {}
+	if targets.size() != 1 or str(ability.get("type", "")) != "healing" or str(ability.get("target_type", "")) != "single_ally":
+		return false
+	return _retarget_ability_targets(caster, ability_id, targets).is_empty()
 
 
 ## A one-target move aimed at a foe follows it; a one-ally heal takes live's premise rule; a revive and a list keep theirs.

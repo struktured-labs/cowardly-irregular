@@ -93,3 +93,17 @@ func test_the_grind_picks_who_live_picks() -> void:
 	assert_true(live == worse, "CONTROL: live sends it to the lowest-HP% ally")
 	var grind: Array = _res._retarget_ability_targets(caster, "cure", [topped])
 	assert_true(grind.size() == 1 and grind[0] == live, "both engines send the Cure to the same ally")
+
+
+func test_a_held_cure_keeps_its_ap_and_a_cast_one_pays_it() -> void:
+	var caster := _body("Cleric", 4000)
+	var fallen := _body("Fallen", 0)
+	var full := _body("Full", 4000)
+	_field([caster, fallen, full])
+	caster.current_ap = 2
+	_res._execute_action({"type": "ability", "combatant": caster, "ability_id": "cure", "targets": [fallen], "ap_bill": 1})
+	assert_eq(caster.current_ap, 2, "a held Cure costs no AP, as live returns before spend_ap")
+	full.current_hp = 1000
+	_res._execute_action({"type": "ability", "combatant": caster, "ability_id": "cure", "targets": [full], "ap_bill": 1})
+	assert_eq(caster.current_ap, 1, "CONTROL: a Cure that lands pays its AP bill")
+	assert_gt(full.current_hp, 1000, "CONTROL: and it healed")
