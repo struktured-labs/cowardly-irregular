@@ -13,15 +13,29 @@ const RecordsMenuScript = preload("res://src/ui/RecordsMenu.gd")
 const AutogrindState := preload("res://test/unit/helpers/autogrind_state.gd")
 
 var _ag: Dictionary
+var _saved_seconds: float = 0.0
+var _saved_best: Dictionary = {}
 
 
 func before_each() -> void:
 	_ag = AutogrindState.snapshot()
 	AutogrindSystem._test_disable_persistence = true
+	_saved_seconds = GameState.autogrind_seconds
+	_saved_best = GameState.autogrind_best.duplicate()
 
 
 func after_each() -> void:
 	AutogrindState.restore(_ag)
+	GameState.autogrind_seconds = _saved_seconds
+	GameState.autogrind_best = _saved_best
+
+
+## This run's sessions, finished one by one through the same fold _record_session uses (#193).
+func _run(sessions: Array) -> void:
+	GameState.autogrind_seconds = 0.0
+	GameState.autogrind_best = {}
+	for e in sessions:
+		AutogrindSystem.fold_session_into_run(e)
 
 
 func _menu() -> Node:
@@ -37,11 +51,11 @@ func _history() -> Array:
 		{"battles": 2, "total_exp": 913, "exp_per_min": 48737.4, "duration_sec": 1.124, "reason": "HP threshold reached (20%)"},
 		{"battles": 15, "total_exp": 5539, "exp_per_min": 35676.8, "duration_sec": 9.315, "reason": "HP threshold reached (20%)"},
 		{"battles": 0, "total_exp": 0, "exp_per_min": 0.0, "duration_sec": 0.0003, "reason": "Manual stop"},
-	]
+	])
 
 
 func test_the_longer_grind_wins_over_a_faster_sprint() -> void:
-	AutogrindSystem.session_history = _history()
+	_run(_history())
 	var h: Dictionary = _menu()._grind_highlights()
 	var best: Dictionary = h["best"]
 	assert_false(best.is_empty(), "FLOOR: a session with battles must be selectable")
@@ -62,10 +76,10 @@ func test_the_sprint_would_have_won_on_the_rate() -> void:
 
 ## A session that fought nothing is an aborted start, not a grind.
 func test_a_session_that_fought_nothing_is_never_the_best() -> void:
-	AutogrindSystem.session_history = [
+	_run([
 		{"battles": 0, "total_exp": 0, "exp_per_min": 0.0, "duration_sec": 0.0001, "reason": "Manual stop"},
 		{"battles": 0, "total_exp": 0, "exp_per_min": 0.0, "duration_sec": 0.0002, "reason": "Manual stop"},
-	]
+	])
 	var h: Dictionary = _menu()._grind_highlights()
 	assert_true((h["best"] as Dictionary).is_empty(),
 		"with nothing but aborted starts there is no best grind, and the page says so")
@@ -73,17 +87,17 @@ func test_a_session_that_fought_nothing_is_never_the_best() -> void:
 
 ## CONTROL: a single real session is still selected -- the filter must not empty the pool.
 func test_one_real_session_is_still_the_best() -> void:
-	AutogrindSystem.session_history = [
+	_run([
 		{"battles": 0, "total_exp": 0, "exp_per_min": 0.0, "duration_sec": 0.0001, "reason": "Manual stop"},
 		{"battles": 3, "total_exp": 120, "exp_per_min": 900.0, "duration_sec": 8.0, "reason": "Max battles reached (3)"},
-	]
+	])
 	var best: Dictionary = _menu()._grind_highlights()["best"]
 	assert_eq(int(float(best.get("battles", 0))), 3, "CONTROL: the one real session must be chosen")
 
 
 ## Time Automated counts EVERY session, aborted or not -- that is time the player left it running.
 func test_time_automated_still_counts_every_session() -> void:
-	AutogrindSystem.session_history = _history()
+	_run(_history())
 	var total: float = float(_menu()._grind_highlights()["total_sec"])
 	assert_almost_eq(total, 10.4394, 0.01,
 		"the duration row sums all four entries, including the aborted starts")
