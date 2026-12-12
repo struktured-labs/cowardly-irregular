@@ -84,6 +84,8 @@ SEEDS = [42, 10, 7, 21, 100, 123, 3, 17, 99, 256, 1, 77, 8, 11, 2026]
 # After the first take that passes, how many more seeds to try for a better one before keeping the best.
 EXTRA_SEEDS_AFTER_PASS = 4
 TARGET_LUFS = -16.0
+# A party bark (no `line` field) sits at the party packs' level, which voice_level_trim keeps one class below the lines.
+BARK_TARGET_LUFS = -18.0
 BASE_DB = -4.0
 PEAK_CEILING_DB = -1.0
 # The game refuses a voice line whose per-line gain exceeds this (test_every_voice_line_lands_at_one_level).
@@ -591,7 +593,7 @@ def _trim_agrees() -> bool:
     import importlib.util
     spec = importlib.util.spec_from_file_location("_vlt", Path(__file__).resolve().parent / "voice_level_trim.py")
     t = importlib.util.module_from_spec(spec); spec.loader.exec_module(t)
-    return (t.LINE_TARGET_LUFS, t.BASE_DB, t.PEAK_CEILING_DB, t.MAX_GAIN_DB) == (TARGET_LUFS, BASE_DB, PEAK_CEILING_DB, MAX_GAIN_DB)
+    return (t.LINE_TARGET_LUFS, t.TARGET_LUFS, t.BASE_DB, t.PEAK_CEILING_DB, t.MAX_GAIN_DB) == (TARGET_LUFS, BARK_TARGET_LUFS, BASE_DB, PEAK_CEILING_DB, MAX_GAIN_DB)
 
 
 def game_voice_base_db(repo: Path) -> float:
@@ -600,10 +602,15 @@ def game_voice_base_db(repo: Path) -> float:
     return float(m.group(1)) if m else float("nan")
 
 
-def gain_db(lufs, peak) -> float:
+def level_target(rec: dict) -> float:
+    """The loudness a take is levelled to: a bark at the party level, a dialogue line at the lines' own."""
+    return BARK_TARGET_LUFS if rec.get("scene") == "party_barks" else TARGET_LUFS
+
+
+def gain_db(lufs, peak, target: float = TARGET_LUFS) -> float:
     if lufs is None:
         return 0.0
-    want = TARGET_LUFS - lufs
+    want = target - lufs
     if peak is not None:
         max_gain = PEAK_CEILING_DB - BASE_DB - peak
         if want > max_gain:
@@ -611,11 +618,17 @@ def gain_db(lufs, peak) -> float:
     return max(-MAX_GAIN_DB, min(MAX_GAIN_DB, round(want, 1)))
 
 
-def short_of_target(lufs, peak) -> float:
-    """dB a take still plays below TARGET_LUFS once its capped gain is applied: 0.0 when it reaches it."""
+def take_level(rec: dict, lufs, peak) -> tuple:
+    """(gain_db, short_of_target_db) for a finished take, against the target its kind is levelled to."""
+    target = level_target(rec)
+    return gain_db(lufs, peak, target), short_of_target(lufs, peak, target)
+
+
+def short_of_target(lufs, peak, target: float = TARGET_LUFS) -> float:
+    """dB a take still plays below its target once its capped gain is applied: 0.0 when it reaches it."""
     if lufs is None:
         return 0.0
-    return max(0.0, round(TARGET_LUFS - lufs - gain_db(lufs, peak), 1))
+    return max(0.0, round(target - lufs - gain_db(lufs, peak, target), 1))
 
 
 def load_16k(path: Path):
@@ -760,6 +773,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
         line = rec["text"]
         spoken = rec.get("spoken") or spoken_form(line)
         key = job_key(rec)
+        target = level_target(rec)
         print(f"\n=== {job} {rec['scene']} [{n}] {line!r} ===", flush=True)
         best = None
         extra_tried = None
@@ -783,8 +797,8 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
             sc = score_heard(spoken, heard)
             ok_len = duration_ok(line, dur)
             t_lufs, t_peak = loudness(wav_path)
-            need = 99.0 if t_lufs is None else TARGET_LUFS - t_lufs
-            ok_loud = t_lufs is not None and short_of_target(t_lufs, t_peak) <= LOUD_TOLERANCE_DB
+            need = 99.0 if t_lufs is None else target - t_lufs
+            ok_loud = t_lufs is not None and short_of_target(t_lufs, t_peak, target) <= LOUD_TOLERANCE_DB
             print(
                 f"  seed {seed}: {dur:.2f}s heard={heard!r} score={sc:.3f} len_ok={ok_len} needs {need:+.1f} dB",
                 flush=True,
@@ -812,10 +826,9 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
         wav_final.write_bytes(best["wav"].read_bytes())
         encode_ogg(wav_final, ogg_final)
         lufs, peak = loudness(ogg_final)
-        g = gain_db(lufs, peak)
-        short = short_of_target(lufs, peak)
+        g, short = take_level(rec, lufs, peak)
         if short > 0:
-            print(f"  WARNING: plays {short} dB below {TARGET_LUFS} LUFS even at gain {g:+}; no seed was loud enough", flush=True)
+            print(f"  WARNING: plays {short} dB below {target} LUFS even at gain {g:+}; no seed was loud enough", flush=True)
         sha = take_source_sha(rec, line, ogg_final)
         row = {
             "job": job,
@@ -1606,7 +1619,11 @@ def selftest() -> int:
         ("a word that is simply gone is still a drop, fusion or not", _drops("We all agree, all right?", "We agree, alright?") == ["all"]),
         ("a fused prefix is not a drop", _drops("I un-name the light.", "I unname the light.") == []),
         ("BASE_DB is the game's voice-player level", game_voice_base_db(Path(__file__).resolve().parent.parent) == BASE_DB),
-        ("target, base, ceiling and cap agree with voice_level_trim's line class", _trim_agrees()),
+        ("target, base, ceiling and cap agree with voice_level_trim's line and party classes", _trim_agrees()),
+        ("a re-cast bark is levelled to the party target, a dialogue line to the lines' own",
+         (level_target({"scene": "party_barks"}), level_target({"scene": "world1_x"})) == (BARK_TARGET_LUFS, TARGET_LUFS) and BARK_TARGET_LUFS < TARGET_LUFS),
+        ("a bark take already at the party level needs no gain; the same take as a line is lifted to the lines' level",
+         (take_level({"scene": "party_barks"}, -18.0, -10.0), take_level({"scene": "world1_x"}, -18.0, -10.0)) == ((0.0, 0.0), (2.0, 0.0))),
         ("the tool's gain cap is the game's level guard", guard_max_gain(Path(__file__).resolve().parent.parent) == MAX_GAIN_DB),
         ("a gain is never past the cap, however quiet the take", gain_db(-40.0, -30.0) == MAX_GAIN_DB),
         ("a take the cap cannot lift says how far short it plays", short_of_target(-40.0, -30.0) == 18.0),
