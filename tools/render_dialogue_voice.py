@@ -1246,7 +1246,7 @@ TUNING = Path("tools") / "tts_server" / "voice_tuning.json"
 BOSS_RECAST_BARRED = ("glacius", "ice_dragon")
 
 
-def boss_recast_jobs(keys: list, sfx: dict, tuning: dict) -> list:
+def boss_recast_jobs(keys: list, sfx: dict, tuning: dict, say: dict | None = None) -> list:
     """Render jobs for recorded boss lines, under their own keys, in the voice and delivery each was recorded with."""
     jobs = []
     for key in keys:
@@ -1264,7 +1264,7 @@ def boss_recast_jobs(keys: list, sfx: dict, tuning: dict) -> list:
         if (tune.get("exaggeration"), tune.get("cfg_weight")) != (float(got[1]), float(got[2])):
             meta["delivery"] = {"exaggeration": float(got[1]), "cfg_weight": float(got[2])}
         jobs.append({"job": key[len("boss_line_"):].rsplit("_", 1)[0], "key": key, "existing_key": key, "recast": True,
-                     "speaker": e.get("speaker", ""), "text": e["line"], "spoken": e.get("spoken") or e["line"],
+                     "speaker": e.get("speaker", ""), "text": e["line"], "spoken": (say or {}).get(key) or e.get("spoken") or e["line"], "respelled": bool((say or {}).get(key)),
                      "file": "data/sfx_manifest.json", "scene": "boss_lines", "cutscene_id": "boss_lines", "index": 0, "meta": meta})
     return jobs
 
@@ -1758,6 +1758,9 @@ def selftest() -> int:
         ("a take is asked for in the delivery its voice carries, and with none when the server's tuning is the recording's",
          [synthesize_take(m, "Hi.", 3, lambda *a: a) for m in ({"voice": "v.wav"}, {"voice": "v.wav", "delivery": {"exaggeration": 0.4, "cfg_weight": 0.5}})]
          == [("Hi.", "v.wav", 3, None), ("Hi.", "v.wav", 3, {"exaggeration": 0.4, "cfg_weight": 0.5})]),
+        ("--say gives a boss line its new respelling, marked so the take is kept on its own score; without it the recorded one stands",
+         [(j["spoken"], j["respelled"]) for k in ({"boss_line_pyrroth_31": "Burrn."}, {}) for j in boss_recast_jobs(["boss_line_pyrroth_31"], _BOSS_SFX, _BOSS_TUNE, k)]
+         == [("Burrn.", True), ("Burn.", False)]),
         ("a Glacius line is refused, by key or by voice file", _refuses(lambda: boss_recast_jobs(["boss_line_glacius_02"], _BOSS_SFX, _BOSS_TUNE))
          and _refuses(lambda: boss_recast_jobs(["boss_line_frost_03"], _BOSS_SFX, _BOSS_TUNE))),
         ("a boss line with no recording is refused", _refuses(lambda: boss_recast_jobs(["boss_line_nobody_00"], _BOSS_SFX, _BOSS_TUNE))),
@@ -1862,7 +1865,7 @@ def main() -> int:
     texts = bark_texts(json.loads((repo / "data" / "job_personas.json").read_text()))
     barks = bark_recast_jobs(sorted(k for k in recast if k.startswith("voice_")), texts, _manifest_sfx(repo))
     tuning = json.loads((repo / TUNING).read_text()).get("voices", {}) if (repo / TUNING).exists() else {}
-    barks += boss_recast_jobs(sorted(k for k in recast if k.startswith("boss_line_")), _manifest_sfx(repo), tuning)
+    barks += boss_recast_jobs(sorted(k for k in recast if k.startswith("boss_line_")), _manifest_sfx(repo), tuning, parse_say(args.say))
     recast -= {b["key"] for b in barks}
     if not args.files and not barks:
         raise SystemExit("name the dialogue files to read (or pass --audit)")
