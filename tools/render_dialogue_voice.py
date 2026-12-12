@@ -1278,6 +1278,26 @@ def heard_ok(entry: dict) -> bool:
     return bool(entry.get("listened_ok")) and entry.get("listened_ok") == take_of(entry)
 
 
+def bark_look_alike_words(low: list) -> set:
+    """Every script word and heard word that an under-the-bar bark swapped, for one pronouncing-dictionary lookup."""
+    return {w for _got, _key, want, h in low for p in look_alikes(want, h) for w in p[:2]}
+
+
+def split_homophones(low: list, pron: dict) -> tuple:
+    """(listen, homophones): a bark goes to homophones when writing each dictionary homophone Whisper chose (lute heard
+    as loot) as the script's word brings it up to the bar; anything else, or no dictionary, stays to listen to."""
+    listen, homophones = [], []
+    for row in low:
+        _got, _key, want, h = row
+        hw = norm(spell_numbers(h)).split()
+        swapped = False
+        for w, hh, _x in look_alikes(want, h):
+            if sound_of_pair(w, hh, pron) == "same":
+                hw, swapped = [w if x == hh else x for x in hw], True
+        (homophones if swapped and score_heard(want, " ".join(hw)) >= 0.95 else listen).append(row)
+    return listen, homophones
+
+
 def recast_arg(low: list) -> str:
     """The --recast value that re-records every under-the-bar bark this tool can voice, worst first; a Fighter bark is left out."""
     return ",".join(key for _got, key, _want, _h in low if key.split("_")[1] in VOICE_META)
@@ -1550,6 +1570,15 @@ def selftest() -> int:
         ("a bark that says its line twice is listed", [x[1] for x in audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note that hit a sour note"})[0]] == ["voice_a_b"]),
         ("a bark that says its line is not listed", audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note!"})[0] == []),
         ("a bark text with no clip is named", audit_barks({}, {"voice_a_b": "Hi."}, {})[1] == ["voice_a_b"]),
+        ("a bark under the bar only by a dictionary homophone is not sent to re-record",
+         split_homophones([(0.93, "voice_a_b", "Morale boost, fresh from the lute.", "Morale boost fresh from the loot")],
+                          {"lute": ["L UW1 T"], "loot": ["L UW1 T"]}) == ([], [(0.93, "voice_a_b", "Morale boost, fresh from the lute.", "Morale boost fresh from the loot")])),
+        ("a bark whose swap is not a known homophone stays to listen to",
+         split_homophones([(0.88, "voice_a_b", "Amen. And loot.", "Amen. And Lut.")], {"loot": ["L UW1 T"]})[1] == []),
+        ("a homophone does not excuse another miss in the same bark",
+         split_homophones([(0.6, "voice_a_b", "Queue's mine. Try to keep up.", "Cue's mine.")], {"queue": ["K Y UW1"], "cue": ["K Y UW1"]})[1] == []),
+        ("without a dictionary no bark is marked homophones-only",
+         split_homophones([(0.93, "voice_a_b", "Morale boost, fresh from the lute.", "Morale boost fresh from the loot")], {})[1] == []),
         ("a bark audit with a take to transcribe finds Whisper first", _bark_heard_runtime()[0]),
         ("a bark audit served from its cache needs no Whisper", _bark_heard_runtime()[1]),
         ("a bark audit cut off keeps what it already heard", _bark_cache_survives_a_cut()),
@@ -1587,15 +1616,21 @@ def main() -> int:
         texts = bark_texts(json.loads((repo / "data" / "job_personas.json").read_text()))
         keys = sorted(k for k in texts if isinstance(sfx.get(k), dict) and not sfx[k].get("line"))
         low, voiceless = audit_barks(sfx, texts, bark_heard(repo, sfx, keys, repo / "tmp" / "bark_heard.json"))
+        pron = cmu_pronunciations(bark_look_alike_words(low)) if low else {}
+        if low and not pron:
+            print("WARNING: no pronouncing dictionary (cmudict not importable and uv failed); no bark is marked as homophones-only", flush=True)
+        low, homophones = split_homophones(low, pron)
         for got, key, want, h in low:
             print(f"{got:.2f}  {key:42}  says: {want}  | heard: {h}")
+        for got, key, want, h in homophones:
+            print(f"homophones  {key:42}  says: {want}  | heard: {h}")
         to_record, waiting = split_voiceless(voiceless)
         for key in to_record:
             print(f"NO CLIP  {key:42}  says: {texts[key]}")
         for key in waiting:
             print(f"WAITS    {key:42}  says: {texts[key]}  (no free-engine voice for this job; do not record it here)")
         cleared = sum(heard_ok(sfx[k]) for k in keys)
-        print(f"{len(keys)} bark(s) heard: {len(low)} under the bar (listen to these), {cleared} already listened to, {len(to_record)} line(s) with no clip, {len(waiting)} waiting on a voice ruling.")
+        print(f"{len(keys)} bark(s) heard: {len(low)} under the bar (listen to these), {len(homophones)} under it only by a dictionary homophone, {cleared} already listened to, {len(to_record)} line(s) with no clip, {len(waiting)} waiting on a voice ruling.")
         if args.playlist:
             args.playlist.write_text(bark_playlist(low, sfx, repo))
             print(f"wrote {len(low)} bark(s) to listen to into {args.playlist}; clear each with --cleared KEY")
