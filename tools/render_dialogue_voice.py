@@ -549,8 +549,8 @@ def synthesize(text: str, voice: str, seed: int, delivery: dict | None = None) -
         resp = urllib.request.urlopen(req, timeout=120)
     except urllib.error.HTTPError as e:
         if delivery and e.code == 404:
-            raise SystemExit(f"{voice} needs the dev-only /tts route: start the voice server with COWIR_TTS_DEV=1 "
-                             f"(and {voice} in its voices/), or this line cannot be rendered in its recorded delivery") from e
+            raise SystemExit(f"{voice} needs the dev-only /tts route, which cowir_tts.py start never opens (it drops COWIR_TTS_DEV): "
+                             f"run the install's server.py yourself with COWIR_TTS_DEV=1, and {voice} in its voices/") from e
         raise
     with resp:
         data = resp.read()
