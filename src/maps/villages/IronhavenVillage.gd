@@ -412,6 +412,8 @@ func _place_masterite_curator() -> void:
 	var curator = MasteriteScript.new()
 	curator.archetype = "curator"
 	curator.monster_id = "masterite_curator_medieval"
+	# Its quest is offered only after the Rat King, so the fight waits too (#406: a new game walked into it).
+	curator.prereq_flag = "cave_rat_king_defeated"
 	curator.display_name = "Curator of the Flame"
 	curator.cutscene_id = "world1_curator_encounter"
 	curator.quest_flag = "quest_w1_ironhaven_flame_heard"
