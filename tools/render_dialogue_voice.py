@@ -84,6 +84,8 @@ SEEDS = [42, 10, 7, 21, 100, 123, 3, 17, 99, 256, 1, 77, 8, 11, 2026]
 # After the first take that passes, how many more seeds to try for a better one before keeping the best.
 EXTRA_SEEDS_AFTER_PASS = 4
 TARGET_LUFS = -16.0
+# A party bark (no `line` field) sits at the party packs' level, which voice_level_trim keeps one class below the lines.
+BARK_TARGET_LUFS = -18.0
 BASE_DB = -4.0
 PEAK_CEILING_DB = -1.0
 # The game refuses a voice line whose per-line gain exceeds this (test_every_voice_line_lands_at_one_level).
@@ -591,7 +593,7 @@ def _trim_agrees() -> bool:
     import importlib.util
     spec = importlib.util.spec_from_file_location("_vlt", Path(__file__).resolve().parent / "voice_level_trim.py")
     t = importlib.util.module_from_spec(spec); spec.loader.exec_module(t)
-    return (t.LINE_TARGET_LUFS, t.BASE_DB, t.PEAK_CEILING_DB, t.MAX_GAIN_DB) == (TARGET_LUFS, BASE_DB, PEAK_CEILING_DB, MAX_GAIN_DB)
+    return (t.LINE_TARGET_LUFS, t.TARGET_LUFS, t.BASE_DB, t.PEAK_CEILING_DB, t.MAX_GAIN_DB) == (TARGET_LUFS, BARK_TARGET_LUFS, BASE_DB, PEAK_CEILING_DB, MAX_GAIN_DB)
 
 
 def game_voice_base_db(repo: Path) -> float:
@@ -600,10 +602,15 @@ def game_voice_base_db(repo: Path) -> float:
     return float(m.group(1)) if m else float("nan")
 
 
-def gain_db(lufs, peak) -> float:
+def level_target(rec: dict) -> float:
+    """The loudness a take is levelled to: a bark at the party level, a dialogue line at the lines' own."""
+    return BARK_TARGET_LUFS if rec.get("scene") == "party_barks" else TARGET_LUFS
+
+
+def gain_db(lufs, peak, target: float = TARGET_LUFS) -> float:
     if lufs is None:
         return 0.0
-    want = TARGET_LUFS - lufs
+    want = target - lufs
     if peak is not None:
         max_gain = PEAK_CEILING_DB - BASE_DB - peak
         if want > max_gain:
@@ -611,11 +618,17 @@ def gain_db(lufs, peak) -> float:
     return max(-MAX_GAIN_DB, min(MAX_GAIN_DB, round(want, 1)))
 
 
-def short_of_target(lufs, peak) -> float:
-    """dB a take still plays below TARGET_LUFS once its capped gain is applied: 0.0 when it reaches it."""
+def take_level(rec: dict, lufs, peak) -> tuple:
+    """(gain_db, short_of_target_db) for a finished take, against the target its kind is levelled to."""
+    target = level_target(rec)
+    return gain_db(lufs, peak, target), short_of_target(lufs, peak, target)
+
+
+def short_of_target(lufs, peak, target: float = TARGET_LUFS) -> float:
+    """dB a take still plays below its target once its capped gain is applied: 0.0 when it reaches it."""
     if lufs is None:
         return 0.0
-    return max(0.0, round(TARGET_LUFS - lufs - gain_db(lufs, peak), 1))
+    return max(0.0, round(target - lufs - gain_db(lufs, peak, target), 1))
 
 
 def load_16k(path: Path):
@@ -740,8 +753,8 @@ def job_key(rec: dict) -> str:
 
 
 def take_source_sha(rec: dict, line: str, ogg: Path) -> str:
-    """A bark's source_sha hashes the TEXT the bubble shows (test_party_voice_pack_regression compares it); a cutscene line's hashes its audio."""
-    if rec.get("scene") == "party_barks":
+    """A bark's or boss line's source_sha hashes the TEXT it shows (test_party_voice_pack_regression compares it); a cutscene line's hashes its audio."""
+    if rec.get("scene") in ("party_barks", "boss_lines"):
         return hashlib.sha256(line.encode("utf-8")).hexdigest()[:16]
     return hashlib.sha256(ogg.read_bytes()).hexdigest()[:16]
 
@@ -755,11 +768,12 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
     results: list[dict] = []
     for rec in jobs:
         job = rec["job"]
-        meta = VOICE_META[job]
+        meta = rec.get("meta") or VOICE_META[job]
         n = rec["index"]
         line = rec["text"]
         spoken = rec.get("spoken") or spoken_form(line)
         key = job_key(rec)
+        target = level_target(rec)
         print(f"\n=== {job} {rec['scene']} [{n}] {line!r} ===", flush=True)
         best = None
         extra_tried = None
@@ -783,8 +797,8 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
             sc = score_heard(spoken, heard)
             ok_len = duration_ok(line, dur)
             t_lufs, t_peak = loudness(wav_path)
-            need = 99.0 if t_lufs is None else TARGET_LUFS - t_lufs
-            ok_loud = t_lufs is not None and short_of_target(t_lufs, t_peak) <= LOUD_TOLERANCE_DB
+            need = 99.0 if t_lufs is None else target - t_lufs
+            ok_loud = t_lufs is not None and short_of_target(t_lufs, t_peak, target) <= LOUD_TOLERANCE_DB
             print(
                 f"  seed {seed}: {dur:.2f}s heard={heard!r} score={sc:.3f} len_ok={ok_len} needs {need:+.1f} dB",
                 flush=True,
@@ -812,10 +826,9 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
         wav_final.write_bytes(best["wav"].read_bytes())
         encode_ogg(wav_final, ogg_final)
         lufs, peak = loudness(ogg_final)
-        g = gain_db(lufs, peak)
-        short = short_of_target(lufs, peak)
+        g, short = take_level(rec, lufs, peak)
         if short > 0:
-            print(f"  WARNING: plays {short} dB below {TARGET_LUFS} LUFS even at gain {g:+}; no seed was loud enough", flush=True)
+            print(f"  WARNING: plays {short} dB below {target} LUFS even at gain {g:+}; no seed was loud enough", flush=True)
         sha = take_source_sha(rec, line, ogg_final)
         row = {
             "job": job,
@@ -1223,6 +1236,35 @@ def bark_recast_jobs(keys: list, texts: dict, sfx: dict) -> list:
     return jobs
 
 
+TUNING = Path("tools") / "tts_server" / "voice_tuning.json"
+# Glacius is not to be recorded (struktured); his clips keep the ice_dragon voice file.
+BOSS_RECAST_BARRED = ("glacius", "ice_dragon")
+
+
+def boss_recast_jobs(keys: list, sfx: dict, tuning: dict) -> list:
+    """Render jobs for recorded boss lines, under their own keys, in the voice and delivery each was recorded with."""
+    jobs = []
+    for key in keys:
+        e = sfx.get(key)
+        if not isinstance(e, dict) or not e.get("line"):
+            raise SystemExit(f"--recast names a boss line with no recording: {key}")
+        ref = re.search(r"voice_refs/(\S+?\.wav)", str(e.get("voice", "")))
+        if any(b in key or (ref and b in ref.group(1)) for b in BOSS_RECAST_BARRED):
+            raise SystemExit(f"--recast will not render {key}: Glacius is not to be recorded")
+        got = re.search(r"exaggeration ([\d.]+) cfg ([\d.]+)", str(e.get("model", "")))
+        if not ref or not got:
+            raise SystemExit(f"--recast cannot render {key}: its entry names no voice_refs/ file or no exaggeration/cfg")
+        tune = tuning.get(ref.group(1), {})
+        if (tune.get("exaggeration"), tune.get("cfg_weight")) != (float(got[1]), float(got[2])):
+            raise SystemExit(f"--recast cannot render {key}: it was recorded at exaggeration {got[1]} cfg {got[2]}, but the voice server "
+                             f"tunes {ref.group(1)} to {tune.get('exaggeration')}/{tune.get('cfg_weight')} (tools/tts_server/voice_tuning.json)")
+        meta = {"voice": ref.group(1), "voice_attr": e["voice"], "gender": e.get("voice_gender", ""), "exag": got[1], "cfg": got[2]}
+        jobs.append({"job": key[len("boss_line_"):].rsplit("_", 1)[0], "key": key, "existing_key": key, "recast": True,
+                     "speaker": e.get("speaker", ""), "text": e["line"], "spoken": e.get("spoken") or e["line"],
+                     "file": "data/sfx_manifest.json", "scene": "boss_lines", "cutscene_id": "boss_lines", "index": 0, "meta": meta})
+    return jobs
+
+
 def audit_barks(sfx: dict, texts: dict, heard: dict) -> tuple:
     """(low, voiceless): barks whose take scores under the bar against the text their key shows, worst first, and texts with no clip.
 
@@ -1470,6 +1512,23 @@ def _bark_sha_is_its_text() -> bool:
         return bark == hashlib.sha256(line.encode()).hexdigest()[:16] == "78c46fc3844f7d8f" and scene == hashlib.sha256(b"take audio").hexdigest()[:16]
 
 
+_BOSS_TUNE = {"pyrroth.wav": {"exaggeration": 0.6, "cfg_weight": 0.4}, "glacius.wav": {"exaggeration": 0.5, "cfg_weight": 0.5}}
+_BOSS_SFX = {
+    "boss_line_pyrroth_31": {"line": "Burn.", "speaker": "Pyrroth", "voice": "Chatterbox clone, voice_refs/pyrroth.wav (CC BY 4.0)",
+                             "voice_gender": "male", "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4"},
+    "boss_line_glacius_02": {"line": "Freeze.", "voice": "voice_refs/glacius.wav", "model": "local · exaggeration 0.5 cfg 0.5"},
+    "boss_line_frost_03": {"line": "Freeze.", "voice": "voice_refs/glacius.wav", "model": "local · exaggeration 0.5 cfg 0.5"},
+}
+
+
+def _boss_take_sha() -> str:
+    """take_source_sha for a boss take whose audio is NOT its line, so hashing the wrong one shows."""
+    with tempfile.TemporaryDirectory() as d:
+        ogg = Path(d) / "t.ogg"
+        ogg.write_bytes(b"not the line")
+        return take_source_sha({"scene": "boss_lines"}, "Burn.", ogg)
+
+
 def _refuses(fn) -> bool:
     try:
         fn()
@@ -1606,7 +1665,11 @@ def selftest() -> int:
         ("a word that is simply gone is still a drop, fusion or not", _drops("We all agree, all right?", "We agree, alright?") == ["all"]),
         ("a fused prefix is not a drop", _drops("I un-name the light.", "I unname the light.") == []),
         ("BASE_DB is the game's voice-player level", game_voice_base_db(Path(__file__).resolve().parent.parent) == BASE_DB),
-        ("target, base, ceiling and cap agree with voice_level_trim's line class", _trim_agrees()),
+        ("target, base, ceiling and cap agree with voice_level_trim's line and party classes", _trim_agrees()),
+        ("a re-cast bark is levelled to the party target, a dialogue line to the lines' own",
+         (level_target({"scene": "party_barks"}), level_target({"scene": "world1_x"})) == (BARK_TARGET_LUFS, TARGET_LUFS) and BARK_TARGET_LUFS < TARGET_LUFS),
+        ("a bark take already at the party level needs no gain; the same take as a line is lifted to the lines' level",
+         (take_level({"scene": "party_barks"}, -18.0, -10.0), take_level({"scene": "world1_x"}, -18.0, -10.0)) == ((0.0, 0.0), (2.0, 0.0))),
         ("the tool's gain cap is the game's level guard", guard_max_gain(Path(__file__).resolve().parent.parent) == MAX_GAIN_DB),
         ("a gain is never past the cap, however quiet the take", gain_db(-40.0, -30.0) == MAX_GAIN_DB),
         ("a take the cap cannot lift says how far short it plays", short_of_target(-40.0, -30.0) == 18.0),
@@ -1678,6 +1741,17 @@ def selftest() -> int:
         ("a re-cast bark renders under its own key, a line under its hero_line number", [job_key(j) for j in bark_recast_jobs(["voice_rogue_victory_2"], {"voice_rogue_victory_2": "Mine."}, {"voice_rogue_victory_2": {"file": "f"}})] + [job_key({"job": "rogue", "index": 7})] == ["voice_rogue_victory_2", variant_key("rogue", 7)]),
         ("a re-recorded bark keeps the text sha the game compares, not its audio's", _bark_sha_is_its_text()),
         ("a Fighter bark is refused", _refuses(lambda: bark_recast_jobs(["voice_fighter_x"], {"voice_fighter_x": "Hi."}, {"voice_fighter_x": {"file": "f"}}))),
+        ("a re-cast boss line keeps its key, line and voice file, and asks for the delivery it was recorded with",
+         [(j["key"], j["text"], j["meta"]["voice"], j["meta"]["exag"], j["meta"]["cfg"], job_key(j)) for j in boss_recast_jobs(["boss_line_pyrroth_31"], _BOSS_SFX, _BOSS_TUNE)]
+         == [("boss_line_pyrroth_31", "Burn.", "pyrroth.wav", "0.6", "0.4", "boss_line_pyrroth_31")]),
+        ("a boss line the voice server would deliver differently is refused, not re-voiced",
+         _refuses(lambda: boss_recast_jobs(["boss_line_pyrroth_31"], _BOSS_SFX, {"pyrroth.wav": {"exaggeration": 0.5, "cfg_weight": 0.4}}))),
+        ("a boss voice the server has no tuning for is refused", _refuses(lambda: boss_recast_jobs(["boss_line_pyrroth_31"], _BOSS_SFX, {}))),
+        ("a Glacius line is refused, by key or by voice file", _refuses(lambda: boss_recast_jobs(["boss_line_glacius_02"], _BOSS_SFX, _BOSS_TUNE))
+         and _refuses(lambda: boss_recast_jobs(["boss_line_frost_03"], _BOSS_SFX, _BOSS_TUNE))),
+        ("a boss line with no recording is refused", _refuses(lambda: boss_recast_jobs(["boss_line_nobody_00"], _BOSS_SFX, _BOSS_TUNE))),
+        ("a boss take's source_sha hashes its line, as the recorded ones do",
+         _boss_take_sha() == hashlib.sha256(b"Burn.").hexdigest()[:16]),
     ]
     for name, ok in arms:
         print(f"  {'ok  ' if ok else 'FAIL'} {name}")
@@ -1776,6 +1850,8 @@ def main() -> int:
     recast = frozenset(k for k in args.recast.split(",") if k)
     texts = bark_texts(json.loads((repo / "data" / "job_personas.json").read_text()))
     barks = bark_recast_jobs(sorted(k for k in recast if k.startswith("voice_")), texts, _manifest_sfx(repo))
+    tuning = json.loads((repo / TUNING).read_text()).get("voices", {}) if (repo / TUNING).exists() else {}
+    barks += boss_recast_jobs(sorted(k for k in recast if k.startswith("boss_line_")), _manifest_sfx(repo), tuning)
     recast -= {b["key"] for b in barks}
     if not args.files and not barks:
         raise SystemExit("name the dialogue files to read (or pass --audit)")

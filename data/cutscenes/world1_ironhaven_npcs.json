@@ -5,7 +5,7 @@
   "keep_music": true,
   "trigger": "world1_ironhaven_entry",
   "background": "prologue_village",
-  "description": "Forge town built over its own furnace, where nothing cools down, including the people. Magda wants dragon scales, with receipts. Koss has seen past the southern gate and will only say 'streetlights'. Dr. Cog cannot tell whether you walked in or something walked you in.",
+  "description": "Forge town built over its own furnace, where nothing cools down, including the people. Magda wants dragon scales, with receipts. Koss has seen past the western gate and will only say 'streetlights'. Dr. Cog cannot tell whether you walked in or something walked you in.",
   "steps": [
     {
       "type": "letterbox_in",
@@ -57,7 +57,7 @@
         },
         {
           "speaker": "War Veteran Koss",
-          "text": "I fought past the southern gate, once. I won't tell you what's out there.",
+          "text": "I fought past the western gate, once. I won't tell you what's out there.",
           "theme": "guard",
           "portrait": "guard"
         },
