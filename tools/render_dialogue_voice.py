@@ -671,6 +671,31 @@ def _nvidia_lib_path(python_exe: str) -> str:
     return ":".join(paths)
 
 
+# ctranslate2 dlopens these by soname; each carries RUNPATH $ORIGIN, so loading it by full path brings its siblings.
+CUDA_PRELOAD = ("libcublas.so.12", "libcudnn.so.9")
+
+
+def _preload_cuda_libs(lib_path: str, load=None) -> list[str]:
+    """Load cuBLAS/cuDNN by full path into THIS process: the loader read LD_LIBRARY_PATH at start, so setting it now finds nothing."""
+    if load is None:
+        import ctypes
+        load = lambda p: ctypes.CDLL(p, mode=ctypes.RTLD_GLOBAL)  # noqa: E731
+    loaded: list[str] = []
+    for name in CUDA_PRELOAD:
+        for d in (x for x in lib_path.split(":") if x):
+            path = Path(d) / name
+            if not path.is_file():
+                continue
+            try:
+                load(str(path))
+            except OSError as e:
+                print(f"  cuda preload: {path} would not load: {e}", flush=True)
+                continue
+            loaded.append(name)
+            break
+    return loaded
+
+
 def _ensure_cublas_on_path() -> None:
     if os.environ.get("COWIR_SKIP_CUBLAS_PATH"):
         return
@@ -680,6 +705,7 @@ def _ensure_cublas_on_path() -> None:
     cur = os.environ.get("LD_LIBRARY_PATH", "")
     if extra not in cur:
         os.environ["LD_LIBRARY_PATH"] = extra + ((":" + cur) if cur else "")
+    _preload_cuda_libs(extra)
 
 
 def ensure_whisper_runtime() -> None:
@@ -1238,6 +1264,19 @@ def bark_heard(repo: Path, sfx: dict, keys: list, cache: Path) -> dict:
     return out
 
 
+def _cuda_preload_by_path() -> bool:
+    """cuBLAS and cuDNN are loaded by FULL path from the first lib dir holding each; a dir without them is skipped."""
+    with tempfile.TemporaryDirectory(dir=REPO / "tmp") as d:
+        empty, cublas, cudnn = (Path(d) / n for n in ("empty", "cublas", "cudnn"))
+        for x in (empty, cublas, cudnn):
+            x.mkdir()
+        (cublas / "libcublas.so.12").write_bytes(b"")
+        (cudnn / "libcudnn.so.9").write_bytes(b"")
+        seen: list[str] = []
+        got = _preload_cuda_libs(f"{empty}:{cublas}:{cudnn}", load=seen.append)
+        return got == list(CUDA_PRELOAD) and seen == [str(cublas / "libcublas.so.12"), str(cudnn / "libcudnn.so.9")]
+
+
 def _bark_cache_survives_a_cut() -> bool:
     """A run cut off after one transcription keeps that one: the next run does not hear it again."""
     g, heard = globals(), []
@@ -1630,6 +1669,7 @@ def selftest() -> int:
         ("a bark audit with a take to transcribe finds Whisper first", _bark_heard_runtime()[0]),
         ("a bark audit served from its cache needs no Whisper", _bark_heard_runtime()[1]),
         ("a bark audit cut off keeps what it already heard", _bark_cache_survives_a_cut()),
+        ("Whisper's CUDA libraries are loaded by path, since LD_LIBRARY_PATH set in-process is never read", _cuda_preload_by_path()),
         ("a re-recorded bark is heard again though its text sha is unchanged", _bark_rerecord_is_heard_again()),
         ("a cleared bark leaves the list until its take changes", _bark_after_clear()),
         ("the bark playlist holds the barks under the bar, worst first", _bark_playlist_order()),
