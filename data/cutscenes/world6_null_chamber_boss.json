@@ -1,6 +1,6 @@
 {
   "id": "world6_null_chamber_boss",
-  "title": "Curator of the Null Chamber",
+  "title": "The Null Chamber",
   "world": 6,
   "trigger": "boss_null_chamber_curator",
   "background": "vertex_village",
@@ -15,7 +15,7 @@
     },
     {
       "type": "boss_intro",
-      "name": "Curator of the Null Chamber",
+      "name": "Curator of Entropy",
       "title": "Dungeon Boss — Abstract"
     },
     {
@@ -30,7 +30,7 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Curator of the Null Chamber",
+          "speaker": "Curator of Entropy",
           "text": "Welcome to the null chamber. It is, as you can see, within budget.",
           "theme": "enemy",
           "portrait": "masterite_curator_abstract"
@@ -42,7 +42,7 @@
           "portrait": "bard"
         },
         {
-          "speaker": "Curator of the Null Chamber",
+          "speaker": "Curator of Entropy",
           "text": "Correct. The budget was zero. The results are consistent.",
           "theme": "enemy",
           "portrait": "masterite_curator_abstract"
@@ -54,7 +54,7 @@
           "portrait": "cleric"
         },
         {
-          "speaker": "Curator of the Null Chamber",
+          "speaker": "Curator of Entropy",
           "text": "I am not fighting for this. I am closing the audit. You are, unfortunately, an open item.",
           "theme": "enemy",
           "portrait": "masterite_curator_abstract"
