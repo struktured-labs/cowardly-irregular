@@ -17,9 +17,12 @@ const SCREENS := [
 	"res://src/ui/CutsceneGallery.gd",
 	"res://src/ui/LensMenu.gd",
 	"res://src/ui/WorldMapMenu.gd",
+	"res://src/ui/FastTravelMenu.gd",
 ]
-## A word only the footer carries, per screen; most say RClick, three do not.
-const MARKERS := {"BossSelectorMenu.gd": "Navigate", "PartyStatusScreen.gd": "Switch member", "LensMenu.gd": "] Assign"}
+## A word only the footer carries, per screen; most say RClick, four do not.
+const MARKERS := {"BossSelectorMenu.gd": "Navigate", "PartyStatusScreen.gd": "Switch member", "LensMenu.gd": "] Assign", "FastTravelMenu.gd": "to page"}
+## The action each footer derives a button from; most name Back, Crystal Warp names only its paging shoulders.
+const DERIVED_FROM := {"FastTravelMenu.gd": "battle_defer"}
 
 
 func _labels(n: Node, out: Array) -> void:
@@ -98,7 +101,8 @@ func test_each_footer_is_derived_to_begin_with() -> void:
 		var f: Label = _footer(m)
 		assert_not_null(f, "CONTROL: %s must build a footer naming Back/Close" % path)
 		if f:
-			assert_true(f.text.contains(InputProfileManager.hint_for_action("ui_cancel")),
+			var action: String = DERIVED_FROM.get(path.get_file(), "ui_cancel")
+			assert_true(f.text.contains(InputProfileManager.hint_for_action(action)),
 				"CONTROL: %s's footer must be derived, got '%s'" % [path, f.text])
 
 
@@ -227,3 +231,35 @@ func test_the_world_map_keeps_its_highlight_after_a_pad_change() -> void:
 	assert_eq(m._selected, 3, "a pad change moved the World Map's selection")
 	assert_eq((m._world_cards[3].get_node("CardBG") as ColorRect).color, lit_before,
 		"a pad change left the World Map's selected card unlit")
+
+
+## Crystal Warp's _build_ui appends without clearing, so a pad rebuild must leave ONE copy of each row, with the selection still lit.
+func test_crystal_warp_keeps_one_list_after_a_pad_change() -> void:
+	var m = await _open("res://src/ui/FastTravelMenu.gd")
+	m._rows = [
+		{"id": "a", "label": "Alpha", "spawn": "default", "cost": 50, "affordable": true},
+		{"id": "b", "label": "Beta", "spawn": "default", "cost": 150, "affordable": true},
+		{"id": "c", "label": "Gamma", "spawn": "default", "cost": 250, "affordable": false},
+	]
+	m._selected = 2
+	m._refresh_for_pad()
+	for _i in 3:
+		await get_tree().process_frame
+	assert_eq(_live_labels_saying(m, "Gamma"), 1, "CONTROL: a rebuilt Crystal Warp must list each crystal once")
+	InputProfileManager.input_device_changed.emit(false)
+	for _i in 3:
+		await get_tree().process_frame
+	assert_eq(_live_labels_saying(m, "Gamma"), 1, "a pad change stacked a second copy of Crystal Warp's list")
+	assert_eq(m._highlight_refs.size(), 3, "a pad change left Crystal Warp holding stale row highlights")
+	assert_eq(m._selected, 2, "a pad change moved Crystal Warp's selection")
+	assert_eq((m._highlight_refs[2] as ColorRect).color, m.SELECTED_COLOR, "a pad change left the selected crystal unlit")
+
+
+func _live_labels_saying(m: Node, text: String) -> int:
+	var found: Array = []
+	_labels(m, found)
+	var n := 0
+	for l in found:
+		if (l as Label).text == text:
+			n += 1
+	return n
