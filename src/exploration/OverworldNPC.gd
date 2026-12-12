@@ -1123,6 +1123,8 @@ func _setup_name_label() -> void:
 	name_label.add_theme_constant_override("shadow_offset_y", 1)
 	name_label.visible = false
 	Mode7Prompt.pin_above_sprites(name_label)
+	## The authored box was narrower than many lines, and a longer text grew it to the RIGHT, off its owner.
+	Mode7Prompt.centre_on_owner(name_label)
 	add_child(name_label)
 
 
