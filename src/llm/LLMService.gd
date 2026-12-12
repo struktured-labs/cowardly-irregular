@@ -144,8 +144,34 @@ func _start_local_model() -> void:
 	add_child(_local_model)
 	_local_model.plan_from_settings()
 	if _local_model.start():
-		# The model takes a few seconds to load; reprobe then instead of waiting out the 30 s interval.
-		get_tree().create_timer(8.0).timeout.connect(_reprobe_http)
+		# A weak box can take longer than one fixed wait to load the model; keep asking until it answers.
+		get_tree().create_timer(LOCAL_MODEL_POLL_SEC).timeout.connect(_on_local_model_poll.bind(LOCAL_MODEL_POLL_SEC))
+
+
+const LOCAL_MODEL_POLL_SEC := 4.0
+const LOCAL_MODEL_WAIT_SEC := 90.0
+
+
+## Pure: seconds until the next look at a loading local model, or -1 to stop looking.
+static func local_model_poll_delay(waited_sec: float, reached: bool) -> float:
+	if reached or waited_sec >= LOCAL_MODEL_WAIT_SEC:
+		return -1.0
+	return LOCAL_MODEL_POLL_SEC
+
+
+func _on_local_model_poll(waited_sec: float) -> void:
+	var http: Node = get_node_or_null("HTTPBackend")
+	if http == null or not http.has_method("refresh_availability") or _local_model_plan().is_empty():
+		return
+	if str(http.get("base_url")) != str(_local_model_plan().get("base_url", "")):
+		return
+	var delay := local_model_poll_delay(waited_sec, bool(http.get("_ready_flag")))
+	if delay < 0.0:
+		if not bool(http.get("_ready_flag")):
+			push_warning("[LLMService] the local model did not answer within %ds; still checking every %ds." % [int(LOCAL_MODEL_WAIT_SEC), int(HTTPBackend.PROBE_INTERVAL_SEC)])
+		return
+	http.refresh_availability()
+	get_tree().create_timer(delay).timeout.connect(_on_local_model_poll.bind(waited_sec + delay))
 
 
 ## Only a server that actually came up redirects the endpoint; a failed start leaves Ollama in place.
@@ -153,12 +179,6 @@ func _local_model_plan() -> Dictionary:
 	if _local_model == null or not _local_model.serving:
 		return {}
 	return _local_model.plan
-
-
-func _reprobe_http() -> void:
-	for be in _backends:
-		if be is HTTPBackend and be.has_method("invalidate_and_reprobe"):
-			be.invalidate_and_reprobe()
 
 
 func _build_backends() -> void:

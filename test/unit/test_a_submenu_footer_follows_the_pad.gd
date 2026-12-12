@@ -14,9 +14,11 @@ const SCREENS := [
 	"res://src/ui/BossSelectorMenu.gd",
 	"res://src/ui/PartyStatusScreen.gd",
 	"res://src/ui/StatusMenu.gd",
+	"res://src/ui/CutsceneGallery.gd",
+	"res://src/ui/LensMenu.gd",
 ]
-## A word only the footer carries, per screen; most say RClick, two do not.
-const MARKERS := {"BossSelectorMenu.gd": "Navigate", "PartyStatusScreen.gd": "Switch member"}
+## A word only the footer carries, per screen; most say RClick, three do not.
+const MARKERS := {"BossSelectorMenu.gd": "Navigate", "PartyStatusScreen.gd": "Switch member", "LensMenu.gd": "] Assign"}
 
 
 func _labels(n: Node, out: Array) -> void:
@@ -67,7 +69,7 @@ func _open(path: String) -> Node:
 		"AbilitiesMenu.gd", "JobMenu.gd", "StatusMenu.gd": m.setup(pc, [pc])
 		"PartyStatusScreen.gd": m.setup([pc, autofree(_second())], 0)
 		"EquipmentMenu.gd": m.setup(pc, [], [], [])
-		"ItemsMenu.gd": m.setup([pc], {})
+		"ItemsMenu.gd": m.setup([pc], {"potion": 3})  # one item, so target-select has a row to build rather than aborting
 		"QuestLog.gd": m.setup()
 	for _i in 3:
 		await get_tree().process_frame
@@ -144,10 +146,12 @@ func _enum(path: String, enum_name: String, key: String) -> int:
 func test_a_pad_change_keeps_the_players_place() -> void:
 	var specs := [
 		["res://src/ui/EquipmentMenu.gd", {"mode": _enum("res://src/ui/EquipmentMenu.gd", "Mode", "ITEM_SELECT"), "selected_slot": 2}],
-		["res://src/ui/ItemsMenu.gd", {"mode": 1, "selected_target_index": 0}],
+		["res://src/ui/ItemsMenu.gd", {"mode": 1, "selected_item_index": 0, "selected_target_index": 0}],
 		["res://src/ui/JobMenu.gd", {"mode": _enum("res://src/ui/JobMenu.gd", "Mode", "JOB_SELECT"), "selected_slot": 1}],
 		["res://src/ui/AbilitiesMenu.gd", {"current_tab": 1, "selected_index": 0}],
 		["res://src/ui/PartyStatusScreen.gd", {"focused_index": 1}],
+		["res://src/ui/CutsceneGallery.gd", {"_selected_world_idx": 1, "_selected_item_idx": 0}],
+		["res://src/ui/LensMenu.gd", {"_selected": 1}],
 	]
 	for spec in specs:
 		var m = await _open(spec[0])
@@ -167,3 +171,42 @@ func test_a_pad_change_keeps_the_players_place() -> void:
 		var after: Label = _footer(m)
 		assert_eq(after.text if after else "", before_text,
 			"%s: after a pad change the footer must still describe the sub-mode the player is in" % spec[0])
+
+
+## The Theater fills its list and count outside _build_ui, so a pad rebuild that redraws only the frame shows an empty Theater.
+func test_the_theater_keeps_its_list_after_a_pad_change() -> void:
+	var m = await _open("res://src/ui/CutsceneGallery.gd")
+	var rows_before: int = m._item_rows.size()
+	var count_before: String = m._count_label.text
+	assert_gt(rows_before, 0, "CONTROL: the Theater must list entries to begin with")
+	assert_ne(count_before, "", "CONTROL: the Theater must show its unlock count to begin with")
+	InputProfileManager.input_device_changed.emit(false)
+	for _i in 3:
+		await get_tree().process_frame
+	assert_eq(m._item_rows.size(), rows_before, "a pad change emptied the Theater's list")
+	assert_eq(m._count_label.text, count_before, "a pad change blanked the Theater's unlock count")
+
+
+## The Lens screen adds its right-click Back inside _build_ui, so a rebuild must leave ONE live handler, not one per pad change.
+## Counted by behaviour: one right-click must close the screen exactly once (a rebuilt blocker is auto-renamed, so a name count reads 0).
+func test_a_lens_rebuild_keeps_one_right_click_back() -> void:
+	var fresh = await _open("res://src/ui/LensMenu.gd")
+	assert_eq(_closes_per_right_click(fresh), 1, "CONTROL: one right-click must close a fresh Lens screen exactly once")
+	var m = await _open("res://src/ui/LensMenu.gd")
+	for _n in 3:
+		InputProfileManager.input_device_changed.emit(false)
+		for _i in 3:
+			await get_tree().process_frame
+	assert_eq(_closes_per_right_click(m), 1, "after three pad changes one right-click must still close the Lens screen exactly once")
+
+
+func _closes_per_right_click(m: Node) -> int:
+	var fired := [0]
+	m.closed.connect(func(): fired[0] += 1)
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_RIGHT
+	ev.pressed = true
+	for c in m.get_children():
+		if c is Control and not c.is_queued_for_deletion() and not c.gui_input.get_connections().is_empty():
+			c.gui_input.emit(ev)
+	return fired[0]
