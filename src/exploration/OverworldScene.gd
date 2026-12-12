@@ -419,15 +419,15 @@ const SPINE_SEAL_NAMES := {
 ## The post-Rat-King line promised an open castle; the spine gate makes that false until all five fall.
 func _spine_telegraph_text(gs: Node) -> String:
 	if gs == null:
-		return "The castle showed itself on the eastern ridge, then sealed itself just as fast."
+		return "The castle showed itself on the northern ridge, then sealed itself just as fast."
 	var left: Array[String] = w1_spine_remaining(gs)
 	left.erase("rat_king_defeated")
 	if left.is_empty():
-		return "Every seal is broken. The castle stands open on the eastern ridge — I'd think twice before walking in."
+		return "Every seal is broken. The castle stands open on the northern ridge — I'd think twice before walking in."
 	var names: Array[String] = []
 	for flag in left:
 		names.append(str(SPINE_SEAL_NAMES.get(flag, flag)))
-	return "The castle showed itself on the eastern ridge, then sealed itself just as fast. Still burning: %s." % ", ".join(names)
+	return "The castle showed itself on the northern ridge, then sealed itself just as fast. Still burning: %s." % ", ".join(names)
 
 
 ## Rewrites the rat-king line in place so it keeps its slot in the last-match-wins order.
@@ -718,7 +718,7 @@ func _place_wanderers() -> void:
 				{"flag": "", "text": "Head west across the bridges — Harmonia Village is just past them."},
 				{"flag": "prologue_complete", "text": "Elder Theron mentioned a cave northwest of the village. Sounds dangerous."},
 				{"flag": "chapter1_complete", "text": "The Whispering Cave? Northwest of here. Bring potions."},
-				{"flag": "rat_king_defeated", "text": "That castle on the eastern ridge... I'd swear it wasn't there last week."},
+				{"flag": "rat_king_defeated", "text": "That castle on the northern ridge... I'd swear it wasn't there last week."},
 				{"flag": "world1_mordaine_defeated", "text": "That portal south of the bridge leads somewhere... different."},
 			],
 		},
@@ -745,7 +745,7 @@ func _place_wanderers() -> void:
 				{"flag": "", "text": "Harmonia Village is just south of here. Talk to Elder Theron."},
 				{"flag": "prologue_complete", "text": "The cave northwest of the village... it whispers at night."},
 				{"flag": "chapter1_complete", "text": "That cave goes deep. Five floors, they say. A king of rats at the bottom."},
-				{"flag": "rat_king_defeated", "text": "You actually beat it? Then look east — the castle is showing itself now. That's not a coincidence."},
+				{"flag": "rat_king_defeated", "text": "You actually beat it? Then look past the cave — the castle is showing itself now. That's not a coincidence."},
 				{"flag": "world1_mordaine_defeated", "text": "Beyond the portal... they say the world looks completely different."},
 			],
 		},
