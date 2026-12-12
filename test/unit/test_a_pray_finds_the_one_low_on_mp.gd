@@ -31,6 +31,7 @@ func _member(cname: String, mp: int) -> Combatant:
 	add_child_autofree(c)
 	c.current_mp = mp
 	c.current_ap = 2
+	c.learned_abilities.append("pray")
 	return c
 
 
