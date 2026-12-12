@@ -16,6 +16,7 @@ const SCREENS := [
 	"res://src/ui/StatusMenu.gd",
 	"res://src/ui/CutsceneGallery.gd",
 	"res://src/ui/LensMenu.gd",
+	"res://src/ui/WorldMapMenu.gd",
 ]
 ## A word only the footer carries, per screen; most say RClick, three do not.
 const MARKERS := {"BossSelectorMenu.gd": "Navigate", "PartyStatusScreen.gd": "Switch member", "LensMenu.gd": "] Assign"}
@@ -152,6 +153,7 @@ func test_a_pad_change_keeps_the_players_place() -> void:
 		["res://src/ui/PartyStatusScreen.gd", {"focused_index": 1}],
 		["res://src/ui/CutsceneGallery.gd", {"_selected_world_idx": 1, "_selected_item_idx": 0}],
 		["res://src/ui/LensMenu.gd", {"_selected": 1}],
+		["res://src/ui/WorldMapMenu.gd", {"_selected": 3}],
 	]
 	for spec in specs:
 		var m = await _open(spec[0])
@@ -210,3 +212,18 @@ func _closes_per_right_click(m: Node) -> int:
 		if c is Control and not c.is_queued_for_deletion() and not c.gui_input.get_connections().is_empty():
 			c.gui_input.emit(ev)
 	return fired[0]
+
+
+## The World Map highlights its card outside _build_ui, so a pad rebuild that redraws only the cards leaves none lit.
+func test_the_world_map_keeps_its_highlight_after_a_pad_change() -> void:
+	var m = await _open("res://src/ui/WorldMapMenu.gd")
+	m._selected = 3
+	m._highlight()
+	var lit_before: Color = (m._world_cards[3].get_node("CardBG") as ColorRect).color
+	assert_ne(lit_before, m.PANEL_COLOR, "CONTROL: the selected card must be lit before the pad changes")
+	InputProfileManager.input_device_changed.emit(false)
+	for _i in 3:
+		await get_tree().process_frame
+	assert_eq(m._selected, 3, "a pad change moved the World Map's selection")
+	assert_eq((m._world_cards[3].get_node("CardBG") as ColorRect).color, lit_before,
+		"a pad change left the World Map's selected card unlit")
