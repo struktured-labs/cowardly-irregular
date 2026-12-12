@@ -40,6 +40,8 @@ func test_the_clouds_are_drawn_by_the_rows_with_no_ground() -> void:
 	var helper_body := src.substr(helper, src.find("\n}\n", helper) - helper)
 	assert_true(helper_body.contains("cloud_fbm("), "the sky the empty rows draw carries the preset's clouds")
 	var body := _fragment_body()
-	assert_true(body.contains("result = mix(sky_behind(uv, h_raw), result, edge);"),
-		"a ground row with no texture behind it shows the sky, not a fog slab")
+	assert_true(body.contains("result = mix(sky_behind(uv, h_raw), result, edge_y);"),
+		"a row above the seam, with no texture behind it, shows the sky, not a fog slab")
+	assert_true(body.contains("result = mix(fog_color, result, edge_x);"),
+		"past the sides the far ground still fades to fog (cowir-adhoc: sky there reads as holes in a dark-sky world)")
 	assert_false(body.contains("mix(fog_color, tex, edge)"), "the off-texture fog slab is gone")

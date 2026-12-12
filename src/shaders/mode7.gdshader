@@ -126,8 +126,9 @@ void fragment() {
 			float band = smoothstep(0.0, 1.0, t) + (1.0 - smoothstep(0.0, 1.0, t)) * (1.0 - fog_strength);
 			result = mix(fog_color, result, band);
 		}
-		// Off-texture rows (above the seam, past the sides) had no world and drew a flat fog slab; they show the sky.
-		result = mix(sky_behind(uv, h_raw), result, edge);
+		// Past the sides the far ground still fades to fog, as before; only rows above the seam had no world and show the sky.
+		result = mix(fog_color, result, edge_x);
+		result = mix(sky_behind(uv, h_raw), result, edge_y);
 	}
 
 	// Scanline effect (W5 Digital: CRT/terminal aesthetic)
