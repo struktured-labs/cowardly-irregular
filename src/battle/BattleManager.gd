@@ -6310,6 +6310,24 @@ func _smart_retarget_heal(caster: Combatant, original_target: Variant, item_id: 
 	return smart_heal_target(original_target, player_party if caster in player_party else enemy_party, item_id)
 
 
+## The cleanse-premise rule: the aimed ally if they still carry an ailment, else the first in party order who does.
+func smart_cleanse_target(original_target: Variant, ally_party: Array) -> Combatant:
+	if original_target != null and is_instance_valid(original_target) and original_target is Combatant \
+			and original_target in ally_party and _has_cleansable_ailment(original_target):
+		return original_target
+	for m in ally_party:
+		if is_instance_valid(m) and _has_cleansable_ailment(m):
+			return m
+	return null
+
+
+## True when a living ally carries something the cleanse executor would lift (ESUNA_AILMENTS or a doom count).
+func _has_cleansable_ailment(m: Combatant) -> bool:
+	if not m.is_alive:
+		return false
+	return m.doom_counter > 0 or ESUNA_AILMENTS.any(func(st): return m.has_status(st))
+
+
 ## The heal-premise rule itself, shared with the grind's HeadlessBattleResolver so the two cannot drift.
 ## An item's premise is whatever it mends (HP, MP or a status), read from ItemSystem, so an Ether is not judged on HP.
 func smart_heal_target(original_target: Variant, ally_party: Array, item_id: String = "") -> Combatant:
@@ -6725,6 +6743,8 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 	## single_ally heals get the CTB smart-retarget inference (struktured 2026-10-03); other
 	## single_ally abilities (protect/shell/esuna/pray/etc) keep the plain alive-only retarget.
 	var is_smart_heal: bool = (ability_type == "healing" and target_type == "single_ally")
+	## A one-ally cleanse is aimed at an ailment, which an earlier action can lift: same premise rule as a heal.
+	var is_smart_cleanse: bool = (str(ability.get("effect", "")) == "cleanse" and target_type == "single_ally")
 
 	for target in targets:
 		if is_offensive:
@@ -6743,6 +6763,10 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 			var smart_heal_target = _smart_retarget_heal(caster, target)
 			if smart_heal_target:
 				retargeted.append(smart_heal_target)
+		elif is_smart_cleanse:
+			var ailing = smart_cleanse_target(target, player_party if caster in player_party else enemy_party)
+			if ailing:
+				retargeted.append(ailing)
 		else:
 			# Healing/support targets allies
 			var new_target = _retarget_ally(caster, target, is_revival)
@@ -6774,6 +6798,10 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 		if is_smart_heal:
 			print("%s holds %s - no one needs it" % [caster.combatant_name, ability["name"]])
 			battle_log_message.emit("[color=gray]%s holds %s — no one needs it.[/color]" % [caster.combatant_name, ability["name"]])
+			return
+		if is_smart_cleanse:
+			print("%s holds %s - no one is ailing" % [caster.combatant_name, ability["name"]])
+			battle_log_message.emit("[color=gray]%s holds %s — no one is ailing.[/color]" % [caster.combatant_name, ability["name"]])
 			return
 		## Tick 173: ability fizzle in the log. Common scenario:
 		## party member queues an attack on an enemy, that enemy

@@ -1,6 +1,6 @@
 extends GutTest
 
-## Every non-ASCII character in a src string literal or a data/ JSON string is drawn by the face or its fallback chain.
+## Every non-ASCII character in a src string literal, a src scene string or a data/ JSON string is drawn by the face or its fallback chain.
 
 const SRC_ROOT := "res://src"
 const DATA_ROOT := "res://data"
@@ -12,6 +12,7 @@ const NOT_SHOWN := {
 const MIN_GD_FILES := 300
 const MIN_JSON_FILES := 250
 const MIN_DISTINCT := 60
+const MIN_SCENE_FILES := 5
 
 ## Double- or single-quoted; a string that opens first wins, so an apostrophe inside "it's" is not a quote.
 var _literal := RegEx.create_from_string("\"((?:\\\\.|[^\"\\\\])*)\"|'((?:\\\\.|[^'\\\\])*)'")
@@ -86,7 +87,14 @@ func _corpus() -> Dictionary:
 		if v != null:
 			parsed += 1
 			_walk_json(v, p, seen)
-	return {"seen": seen, "gd": gd.size(), "json": parsed}
+	## A scene's button and label text never passes through a .gd literal; a quoted value may span lines, so read the file whole.
+	var scenes: Array = []
+	_files(SRC_ROOT, ".tscn", scenes)
+	_files(SRC_ROOT, ".tres", scenes)
+	for p in scenes:
+		for m in _literal.search_all(FileAccess.get_file_as_string(p)):
+			_note(m.get_string(1) + m.get_string(2), p, seen)
+	return {"seen": seen, "gd": gd.size(), "json": parsed, "scenes": scenes.size()}
 
 
 func test_the_instrument_tells_drawn_from_tofu() -> void:
@@ -100,6 +108,7 @@ func test_every_shipped_character_is_drawn() -> void:
 	var seen: Dictionary = c["seen"]
 	assert_gte(int(c["gd"]), MIN_GD_FILES, "src .gd files read (%d)" % c["gd"])
 	assert_gte(int(c["json"]), MIN_JSON_FILES, "data .json files parsed (%d)" % c["json"])
+	assert_gte(int(c["scenes"]), MIN_SCENE_FILES, "src .tscn/.tres files read (%d)" % c["scenes"])
 	assert_gte(seen.size(), MIN_DISTINCT, "distinct non-ASCII characters checked (%d)" % seen.size())
 	var tofu: Array = []
 	var excused := {}
