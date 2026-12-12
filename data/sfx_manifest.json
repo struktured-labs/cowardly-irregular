@@ -22642,14 +22642,14 @@
       "file": "assets/audio/sfx/hero_line_mage_0005.ogg",
       "speaker": "Mage",
       "line": "The DESIGN is clever. Don't hit it with the sword again. Use fire. Area effects. Force them to converge rather than divide.",
-      "spoken": "The DESIGN is clever. Don't hit it with the sword again. Use fire. Area effects. Force them to converge rather than divide.",
-      "source_sha": "8a56740eb21fcc31",
+      "spoken": "The design is clever. Don't hit it with the sword again. Use fire. Area effects. Force them to converge rather than divide.",
+      "source_sha": "00b9ef2284b7e387",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
       "seed": 42,
-      "whisper_heard": "The DES sign is clever. Don't hit it with the sword again. Use fire. Area effects. Force them to converge rather than divide.",
-      "gain_db": 0.6
+      "whisper_heard": "The design is clever. Don't hit it with the sword again. Use fire. Area effects. Force them to converge rather than divide.",
+      "gain_db": 1.0
     },
     "hero_line_rogue_0004": {
       "description": "Rogue voiced dialogue (world1_chapter2)",
@@ -22993,12 +22993,12 @@
       "speaker": "Bard",
       "line": "We skipped the first act. It's a bold structure. I'm defending it.",
       "spoken": "We skipped the first act. It's a bold structure. I'm defending it.",
-      "source_sha": "cda219dcbeac0b26",
+      "source_sha": "cfac81a0c2e72e39",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "We skip the first act. It's a bold structure. I'm defending it.",
+      "seed": 7,
+      "whisper_heard": "We skipped the first act. It's a bold structure. I'm defending it.",
       "gain_db": 1.6
     },
     "hero_line_bard_0017": {
@@ -33325,13 +33325,13 @@
       "speaker": "Mage",
       "line": "Every fight. World 1 through World 4. Every battle in the Whispering Cave, every encounter in Maple Heights, every Masterite. All of it. Annotated.",
       "spoken": "Every fight. World 1 through World 4. Every battle in the Whispering Cave, every encounter in Maple Heights, every Masterite. All of it. Annotated.",
-      "source_sha": "3db3df2dd9a6c491",
+      "source_sha": "8547303ba3c60ef7",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "Every fight, world one through world four, every battle in the Whispering Cave, every encounter in Maple Heights, every master right, all of it, annotated.",
-      "gain_db": 2.1
+      "seed": 100,
+      "whisper_heard": "Every fight, world one through world four, every battle in the Whispering Cave, every encounter in Maple Heights, every masterite, all of it, annotated.",
+      "gain_db": 1.5
     },
     "hero_line_mage_0232": {
       "description": "Mage voiced dialogue (world5_chapter3)",
@@ -35285,13 +35285,13 @@
       "speaker": "Mage",
       "line": "The mana is perfectly still. Like it's waiting for us to say something true.",
       "spoken": "The mana is perfectly still. Like it's waiting for us to say something true.",
-      "source_sha": "b1a4b27e2ac3cc45",
+      "source_sha": "cd177dc3566d0c95",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
-      "seed": 10,
-      "whisper_heard": "The manor is perfectly still, like it's waiting for us to say something true.",
-      "gain_db": 1.9
+      "seed": 21,
+      "whisper_heard": "The manna is perfectly still, like it's waiting for us to say something true.",
+      "gain_db": 2.7
     },
     "hero_line_bard_0198": {
       "description": "Bard voiced dialogue (world6_pc_negative_space)",
