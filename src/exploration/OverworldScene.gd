@@ -1134,7 +1134,7 @@ func _place_signposts() -> void:
 	var signs = [
 		# Near default spawn — point toward village and cave
 		{"pos": Vector2(35, 24), "text": "← Harmonia Village"},
-		{"pos": Vector2(35, 20), "text": "↑ Whispering Cave"},
+		{"pos": Vector2(35, 20), "text": "← Whispering Cave"},
 		# Central crossroads
 		{"pos": Vector2(30, 15), "text": "↑ Eldertree / ← Frosthold"},
 		# (50,15) was unreachable — no cell within two tiles of it lets a body stand, so the sign could
@@ -1148,12 +1148,12 @@ func _place_signposts() -> void:
 		# Dragon cave warnings
 		{"pos": Vector2(13, 9), "text": "⚠ Glacial Sanctum — Ice Dragon"},
 		{"pos": Vector2(72, 14), "text": "⚠ Abyssal Hollow — Shadow Dragon"},
-		{"pos": Vector2(60, 58), "text": "⚠ Stormspire — Lightning Dragon"},
+		{"pos": Vector2(8, 57), "text": "⚠ Stormspire — Lightning Dragon"},
 		{"pos": Vector2(81, 51), "text": "⚠ Infernal Grotto — Fire Dragon"},
 		# Ironhaven approach
 		{"pos": Vector2(79, 57), "text": "→ Ironhaven Village"},
 		# World portal signpost (appears regardless — context clue)
-		{"pos": Vector2(88, 30), "text": "→ World Portal  ⚙ Mundane Sprawl"},
+		{"pos": Vector2(88, 30), "text": "← World Portal  ⚙ Mundane Sprawl"},
 		# Deep Sandrift: the only thing out here, and it is pointing at the only other thing out here.
 		{"pos": Vector2(11, 65), "text": "↦ nothing this way (surveyed twice)"},
 		# Scriptura and the Warren were the only two W1 destinations with a transition and NO sign
