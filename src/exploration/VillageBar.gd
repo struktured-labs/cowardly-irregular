@@ -517,6 +517,8 @@ func _setup_enter_label() -> void:
 	enter_label.add_theme_constant_override("shadow_offset_x", 1)
 	enter_label.add_theme_constant_override("shadow_offset_y", 1)
 	enter_label.visible = false
+	## The fixed box was set before the font, so a longer name grew it to the RIGHT, off the building.
+	Mode7Prompt.centre_on_owner(enter_label)
 	add_child(enter_label)
 
 
