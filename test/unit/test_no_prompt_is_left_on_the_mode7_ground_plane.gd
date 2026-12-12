@@ -178,7 +178,10 @@ func test_the_chest_puts_its_loot_where_the_player_who_opened_it_is_looking() ->
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert_eq(chest.name_label.get_parent(), chest, "the chest prompt never came back for flat maps")
-	assert_eq(chest.name_label.position, TreasureChest.FLAT_NAME_OFFSET, "it came back to the wrong offset")
+	## The flat row, centred on the chest: the raw x of FLAT_NAME_OFFSET left-anchored "Treasure" 7 px off it.
+	assert_eq(chest.name_label.position.y, TreasureChest.FLAT_NAME_OFFSET.y, "it came back to the wrong row")
+	assert_almost_eq(chest.name_label.position.x + chest.name_label.size.x / 2.0, 0.0, 1.0,
+		"it came back off-centre on the chest")
 
 
 func test_a_flat_map_leaves_every_prompt_in_the_world_where_it_was_authored() -> void:
