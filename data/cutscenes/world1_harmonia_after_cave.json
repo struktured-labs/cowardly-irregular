@@ -311,6 +311,31 @@
       "dir": "right"
     },
     {
+      "type": "face_actor",
+      "id": "fighter",
+      "dir": "left"
+    },
+    {
+      "type": "face_actor",
+      "id": "cleric",
+      "dir": "left"
+    },
+    {
+      "type": "face_actor",
+      "id": "mage",
+      "dir": "left"
+    },
+    {
+      "type": "face_actor",
+      "id": "rogue",
+      "dir": "left"
+    },
+    {
+      "type": "face_actor",
+      "id": "bard",
+      "dir": "left"
+    },
+    {
       "type": "dialogue",
       "lines": [
         {
