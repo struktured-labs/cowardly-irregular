@@ -740,8 +740,8 @@ def job_key(rec: dict) -> str:
 
 
 def take_source_sha(rec: dict, line: str, ogg: Path) -> str:
-    """A bark's source_sha hashes the TEXT the bubble shows (test_party_voice_pack_regression compares it); a cutscene line's hashes its audio."""
-    if rec.get("scene") == "party_barks":
+    """A bark's or boss line's source_sha hashes the TEXT it shows (test_party_voice_pack_regression compares it); a cutscene line's hashes its audio."""
+    if rec.get("scene") in ("party_barks", "boss_lines"):
         return hashlib.sha256(line.encode("utf-8")).hexdigest()[:16]
     return hashlib.sha256(ogg.read_bytes()).hexdigest()[:16]
 
@@ -755,7 +755,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
     results: list[dict] = []
     for rec in jobs:
         job = rec["job"]
-        meta = VOICE_META[job]
+        meta = rec.get("meta") or VOICE_META[job]
         n = rec["index"]
         line = rec["text"]
         spoken = rec.get("spoken") or spoken_form(line)
@@ -1223,6 +1223,35 @@ def bark_recast_jobs(keys: list, texts: dict, sfx: dict) -> list:
     return jobs
 
 
+TUNING = Path("tools") / "tts_server" / "voice_tuning.json"
+# Glacius is not to be recorded (struktured); his clips keep the ice_dragon voice file.
+BOSS_RECAST_BARRED = ("glacius", "ice_dragon")
+
+
+def boss_recast_jobs(keys: list, sfx: dict, tuning: dict) -> list:
+    """Render jobs for recorded boss lines, under their own keys, in the voice and delivery each was recorded with."""
+    jobs = []
+    for key in keys:
+        e = sfx.get(key)
+        if not isinstance(e, dict) or not e.get("line"):
+            raise SystemExit(f"--recast names a boss line with no recording: {key}")
+        ref = re.search(r"voice_refs/(\S+?\.wav)", str(e.get("voice", "")))
+        if any(b in key or (ref and b in ref.group(1)) for b in BOSS_RECAST_BARRED):
+            raise SystemExit(f"--recast will not render {key}: Glacius is not to be recorded")
+        got = re.search(r"exaggeration ([\d.]+) cfg ([\d.]+)", str(e.get("model", "")))
+        if not ref or not got:
+            raise SystemExit(f"--recast cannot render {key}: its entry names no voice_refs/ file or no exaggeration/cfg")
+        tune = tuning.get(ref.group(1), {})
+        if (tune.get("exaggeration"), tune.get("cfg_weight")) != (float(got[1]), float(got[2])):
+            raise SystemExit(f"--recast cannot render {key}: it was recorded at exaggeration {got[1]} cfg {got[2]}, but the voice server "
+                             f"tunes {ref.group(1)} to {tune.get('exaggeration')}/{tune.get('cfg_weight')} (tools/tts_server/voice_tuning.json)")
+        meta = {"voice": ref.group(1), "voice_attr": e["voice"], "gender": e.get("voice_gender", ""), "exag": got[1], "cfg": got[2]}
+        jobs.append({"job": key[len("boss_line_"):].rsplit("_", 1)[0], "key": key, "existing_key": key, "recast": True,
+                     "speaker": e.get("speaker", ""), "text": e["line"], "spoken": e.get("spoken") or e["line"],
+                     "file": "data/sfx_manifest.json", "scene": "boss_lines", "cutscene_id": "boss_lines", "index": 0, "meta": meta})
+    return jobs
+
+
 def audit_barks(sfx: dict, texts: dict, heard: dict) -> tuple:
     """(low, voiceless): barks whose take scores under the bar against the text their key shows, worst first, and texts with no clip.
 
@@ -1470,6 +1499,23 @@ def _bark_sha_is_its_text() -> bool:
         return bark == hashlib.sha256(line.encode()).hexdigest()[:16] == "78c46fc3844f7d8f" and scene == hashlib.sha256(b"take audio").hexdigest()[:16]
 
 
+_BOSS_TUNE = {"pyrroth.wav": {"exaggeration": 0.6, "cfg_weight": 0.4}, "glacius.wav": {"exaggeration": 0.5, "cfg_weight": 0.5}}
+_BOSS_SFX = {
+    "boss_line_pyrroth_31": {"line": "Burn.", "speaker": "Pyrroth", "voice": "Chatterbox clone, voice_refs/pyrroth.wav (CC BY 4.0)",
+                             "voice_gender": "male", "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4"},
+    "boss_line_glacius_02": {"line": "Freeze.", "voice": "voice_refs/glacius.wav", "model": "local · exaggeration 0.5 cfg 0.5"},
+    "boss_line_frost_03": {"line": "Freeze.", "voice": "voice_refs/glacius.wav", "model": "local · exaggeration 0.5 cfg 0.5"},
+}
+
+
+def _boss_take_sha() -> str:
+    """take_source_sha for a boss take whose audio is NOT its line, so hashing the wrong one shows."""
+    with tempfile.TemporaryDirectory() as d:
+        ogg = Path(d) / "t.ogg"
+        ogg.write_bytes(b"not the line")
+        return take_source_sha({"scene": "boss_lines"}, "Burn.", ogg)
+
+
 def _refuses(fn) -> bool:
     try:
         fn()
@@ -1678,6 +1724,17 @@ def selftest() -> int:
         ("a re-cast bark renders under its own key, a line under its hero_line number", [job_key(j) for j in bark_recast_jobs(["voice_rogue_victory_2"], {"voice_rogue_victory_2": "Mine."}, {"voice_rogue_victory_2": {"file": "f"}})] + [job_key({"job": "rogue", "index": 7})] == ["voice_rogue_victory_2", variant_key("rogue", 7)]),
         ("a re-recorded bark keeps the text sha the game compares, not its audio's", _bark_sha_is_its_text()),
         ("a Fighter bark is refused", _refuses(lambda: bark_recast_jobs(["voice_fighter_x"], {"voice_fighter_x": "Hi."}, {"voice_fighter_x": {"file": "f"}}))),
+        ("a re-cast boss line keeps its key, line and voice file, and asks for the delivery it was recorded with",
+         [(j["key"], j["text"], j["meta"]["voice"], j["meta"]["exag"], j["meta"]["cfg"], job_key(j)) for j in boss_recast_jobs(["boss_line_pyrroth_31"], _BOSS_SFX, _BOSS_TUNE)]
+         == [("boss_line_pyrroth_31", "Burn.", "pyrroth.wav", "0.6", "0.4", "boss_line_pyrroth_31")]),
+        ("a boss line the voice server would deliver differently is refused, not re-voiced",
+         _refuses(lambda: boss_recast_jobs(["boss_line_pyrroth_31"], _BOSS_SFX, {"pyrroth.wav": {"exaggeration": 0.5, "cfg_weight": 0.4}}))),
+        ("a boss voice the server has no tuning for is refused", _refuses(lambda: boss_recast_jobs(["boss_line_pyrroth_31"], _BOSS_SFX, {}))),
+        ("a Glacius line is refused, by key or by voice file", _refuses(lambda: boss_recast_jobs(["boss_line_glacius_02"], _BOSS_SFX, _BOSS_TUNE))
+         and _refuses(lambda: boss_recast_jobs(["boss_line_frost_03"], _BOSS_SFX, _BOSS_TUNE))),
+        ("a boss line with no recording is refused", _refuses(lambda: boss_recast_jobs(["boss_line_nobody_00"], _BOSS_SFX, _BOSS_TUNE))),
+        ("a boss take's source_sha hashes its line, as the recorded ones do",
+         _boss_take_sha() == hashlib.sha256(b"Burn.").hexdigest()[:16]),
     ]
     for name, ok in arms:
         print(f"  {'ok  ' if ok else 'FAIL'} {name}")
@@ -1776,6 +1833,8 @@ def main() -> int:
     recast = frozenset(k for k in args.recast.split(",") if k)
     texts = bark_texts(json.loads((repo / "data" / "job_personas.json").read_text()))
     barks = bark_recast_jobs(sorted(k for k in recast if k.startswith("voice_")), texts, _manifest_sfx(repo))
+    tuning = json.loads((repo / TUNING).read_text()).get("voices", {}) if (repo / TUNING).exists() else {}
+    barks += boss_recast_jobs(sorted(k for k in recast if k.startswith("boss_line_")), _manifest_sfx(repo), tuning)
     recast -= {b["key"] for b in barks}
     if not args.files and not barks:
         raise SystemExit("name the dialogue files to read (or pass --audit)")
