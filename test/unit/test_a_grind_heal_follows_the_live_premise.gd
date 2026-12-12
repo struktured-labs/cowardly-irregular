@@ -40,6 +40,18 @@ func _field(heroes: Array) -> void:
 	_res._enemy_party = [_body("Foe", 4000)]
 
 
+## Asks live with these parties in place; the typed party arrays are filled in place and always restored.
+func _as_live(party: Array, ask: Callable):
+	var was_party: Array = BattleManager.player_party.duplicate()
+	var was_foes: Array = BattleManager.enemy_party.duplicate()
+	BattleManager.player_party.assign(party)
+	BattleManager.enemy_party.assign(_res._enemy_party)
+	var picked = ask.call()
+	BattleManager.player_party.assign(was_party)
+	BattleManager.enemy_party.assign(was_foes)
+	return picked
+
+
 func test_the_subject_exposes_what_these_arms_drive() -> void:
 	assert_true(_res.has_method("_execute_action") and _res.has_method("_retarget_ability_targets"), "the grind's executor and retarget are driven below")
 	assert_true(BattleManager.has_method("smart_heal_target") and BattleManager.has_method("smart_revive_target"), "live's shared premise rules, which the grind calls")
@@ -83,13 +95,7 @@ func test_the_grind_picks_who_live_picks() -> void:
 	var hurt := _body("Rogue", 1000)
 	var worse := _body("Bard", 400)
 	_field([caster, topped, hurt, worse])
-	var was_party: Array = BattleManager.player_party
-	var was_foes: Array = BattleManager.enemy_party
-	BattleManager.player_party = [caster, topped, hurt, worse]
-	BattleManager.enemy_party = _res._enemy_party
-	var live = BattleManager._smart_retarget_heal(caster, topped)
-	BattleManager.player_party = was_party
-	BattleManager.enemy_party = was_foes
+	var live = _as_live([caster, topped, hurt, worse], func(): return BattleManager._smart_retarget_heal(caster, topped))
 	assert_true(live == worse, "CONTROL: live sends it to the lowest-HP% ally")
 	var grind: Array = _res._retarget_ability_targets(caster, "cure", [topped])
 	assert_true(grind.size() == 1 and grind[0] == live, "both engines send the Cure to the same ally")
@@ -134,13 +140,7 @@ func test_the_grind_raises_who_live_raises() -> void:
 	var first_down := _body("First Down", 0)
 	var second_down := _body("Second Down", 0)
 	_field([caster, up_again, first_down, second_down])
-	var was_party: Array = BattleManager.player_party
-	var was_foes: Array = BattleManager.enemy_party
-	BattleManager.player_party = [caster, up_again, first_down, second_down]
-	BattleManager.enemy_party = _res._enemy_party
-	var live = BattleManager._smart_retarget_revive(caster, up_again)
-	BattleManager.player_party = was_party
-	BattleManager.enemy_party = was_foes
+	var live = _as_live([caster, up_again, first_down, second_down], func(): return BattleManager._smart_retarget_revive(caster, up_again))
 	assert_true(live == first_down, "CONTROL: live raises the first ally down in party order")
 	var grind: Array = _res._retarget_ability_targets(caster, "raise", [up_again])
 	assert_true(grind.size() == 1 and grind[0] == live, "both engines raise the same ally")
