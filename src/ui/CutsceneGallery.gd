@@ -54,6 +54,13 @@ func _ready() -> void:
 	_scan_cutscenes()
 	_build_ui()
 	_update_display()
+	PadCaptionRefresh.watch(self, _refresh_for_pad)  # footer names the pad; rebuild when it comes, goes or is rebound
+
+
+## A pad rebuild redraws the frame AND refills it: _build_ui alone leaves the list and count empty.
+func _refresh_for_pad() -> void:
+	_build_ui()
+	_update_display()
 
 
 func _scan_cutscenes() -> void:

@@ -14,6 +14,7 @@ const SCREENS := [
 	"res://src/ui/BossSelectorMenu.gd",
 	"res://src/ui/PartyStatusScreen.gd",
 	"res://src/ui/StatusMenu.gd",
+	"res://src/ui/CutsceneGallery.gd",
 ]
 ## A word only the footer carries, per screen; most say RClick, two do not.
 const MARKERS := {"BossSelectorMenu.gd": "Navigate", "PartyStatusScreen.gd": "Switch member"}
@@ -148,6 +149,7 @@ func test_a_pad_change_keeps_the_players_place() -> void:
 		["res://src/ui/JobMenu.gd", {"mode": _enum("res://src/ui/JobMenu.gd", "Mode", "JOB_SELECT"), "selected_slot": 1}],
 		["res://src/ui/AbilitiesMenu.gd", {"current_tab": 1, "selected_index": 0}],
 		["res://src/ui/PartyStatusScreen.gd", {"focused_index": 1}],
+		["res://src/ui/CutsceneGallery.gd", {"_selected_world_idx": 1, "_selected_item_idx": 0}],
 	]
 	for spec in specs:
 		var m = await _open(spec[0])
@@ -167,3 +169,17 @@ func test_a_pad_change_keeps_the_players_place() -> void:
 		var after: Label = _footer(m)
 		assert_eq(after.text if after else "", before_text,
 			"%s: after a pad change the footer must still describe the sub-mode the player is in" % spec[0])
+
+
+## The Theater fills its list and count outside _build_ui, so a pad rebuild that redraws only the frame shows an empty Theater.
+func test_the_theater_keeps_its_list_after_a_pad_change() -> void:
+	var m = await _open("res://src/ui/CutsceneGallery.gd")
+	var rows_before: int = m._item_rows.size()
+	var count_before: String = m._count_label.text
+	assert_gt(rows_before, 0, "CONTROL: the Theater must list entries to begin with")
+	assert_ne(count_before, "", "CONTROL: the Theater must show its unlock count to begin with")
+	InputProfileManager.input_device_changed.emit(false)
+	for _i in 3:
+		await get_tree().process_frame
+	assert_eq(m._item_rows.size(), rows_before, "a pad change emptied the Theater's list")
+	assert_eq(m._count_label.text, count_before, "a pad change blanked the Theater's unlock count")
