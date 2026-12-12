@@ -9,7 +9,7 @@ func _authored_banner_names() -> Array[String]:
 	var direct := RegEx.new()
 	direct.compile("village_name\\s*=\\s*\"([^\"]+)\"")
 	var tabled := RegEx.new()
-	tabled.compile("\"name\"\\s*:\\s*\"([^\"]+)\"")
+	tabled.compile("\"key\"\\s*:\\s*\"\\w+_entrance\"\\s*,\\s*\"name\"\\s*:\\s*\"([^\"]+)\"")
 	var seen := {}
 	for f in DirAccess.get_files_at(DIR):
 		if not f.ends_with(".gd") or f == "VillageMarker.gd":
@@ -19,7 +19,7 @@ func _authored_banner_names() -> Array[String]:
 			continue
 		for m in direct.search_all(src):
 			seen[m.get_string(1)] = true
-		## A builder that sets village_name from a table row names its villages in that table.
+		## A builder that sets village_name from a table row names its villages in that table, keyed by their entrance.
 		if src.contains("village_name = v[\"name\"]"):
 			for m in tabled.search_all(src):
 				seen[m.get_string(1)] = true
