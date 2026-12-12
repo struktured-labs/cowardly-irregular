@@ -1,6 +1,6 @@
 class_name CastleVista
 extends Node2D
-## Distant Castle Harmonia skyline for the after_cave "look east" pan.
+## Distant Castle Harmonia skyline for the after_cave "look north" pan.
 ## Origin sits ON the horizon; EVERYTHING draws above it (negative y), in the
 ## void beyond the map's top edge, so the village tilemap can never occlude it.
 ## Pinned by test_castle_vista_visibility_regression.
