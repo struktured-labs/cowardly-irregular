@@ -160,7 +160,9 @@ func _build_ui() -> void:
 
 	# Footer help
 	var footer = Label.new()
-	footer.text = "↑↓/D-pad:Select  %s/Click:Confirm  %s/RClick:Cancel" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
+	_footer = footer
+	_set_footer_text(footer)
+	PadCaptionRefresh.watch(self, _refresh_captions_for_pad)  # footer + confirm hint name the pad; re-derive them in place
 	footer.position = Vector2(32, footer_y)
 	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
@@ -632,6 +634,28 @@ func _input(event: InputEvent) -> void:
 
 
 var _confirm_overlay: Control = null  # Overwrite confirmation dialog
+var _footer: Label = null
+var _confirm_hint: Label = null
+
+
+## Each legend is written as one `.text = "…"` literal, which is the form test_legend_claims_are_wired reads.
+func _set_footer_text(footer: Label) -> void:
+	footer.text = "↑↓/D-pad:Select  %s/Click:Confirm  %s/RClick:Cancel" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
+
+
+func _set_confirm_hint_text(hint: Label) -> void:
+	hint.text = "%s/Enter: Confirm    %s/Esc: Cancel" % [
+		InputProfileManager.hint_for_action("ui_accept"),
+		InputProfileManager.hint_for_action("ui_cancel"),
+	]
+
+
+## A pad change re-derives the two captions IN PLACE: a rebuild frees every child, the open overwrite dialog with it.
+func _refresh_captions_for_pad() -> void:
+	if _footer != null and is_instance_valid(_footer) and not _footer.is_queued_for_deletion():
+		_set_footer_text(_footer)
+	if _confirm_hint != null and is_instance_valid(_confirm_hint) and not _confirm_hint.is_queued_for_deletion():
+		_set_confirm_hint_text(_confirm_hint)
 
 
 func _handle_confirm() -> void:
@@ -712,10 +736,8 @@ func _show_overwrite_confirmation(slot: int) -> void:
 	_confirm_overlay.add_child(msg)
 
 	var hint = Label.new()
-	hint.text = "%s/Enter: Confirm    %s/Esc: Cancel" % [
-		InputProfileManager.hint_for_action("ui_accept"),
-		InputProfileManager.hint_for_action("ui_cancel"),
-	]
+	_confirm_hint = hint
+	_set_confirm_hint_text(hint)
 	hint.position = Vector2(box.position.x + 40, box.position.y + 70)
 	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", DISABLED_COLOR)
