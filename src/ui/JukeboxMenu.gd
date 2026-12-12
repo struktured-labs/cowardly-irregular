@@ -186,6 +186,7 @@ static func _titlecase(s: String) -> String:
 
 
 func _build_ui() -> void:
+	PadCaptionRefresh.watch(self, _build_ui)  # footer names the pad (or PgUp/PgDn without one); rebuild when it comes, goes or is rebound
 	for child in get_children():
 		child.queue_free()
 	_row_highlights.clear()
