@@ -141,9 +141,16 @@ func _consumed_by_the_element_bonus_read(key: String, src: String) -> bool:
 	return false
 
 
+## Parsed once per file: the loop below calls this per entry, and a parse each time is the .892 leak's shape (cowir-main 33449).
+var _passives_parsed = null
+
+
 func _passives() -> Dictionary:
+	if _passives_parsed != null:
+		return _passives_parsed
 	var d = JSON.parse_string(FileAccess.get_file_as_string(PASSIVES))
-	return d.get("passives", d) if d is Dictionary else {}
+	_passives_parsed = d.get("passives", d) if d is Dictionary else {}
+	return _passives_parsed
 
 
 ## Every .gd under src/, flattened once — the corpus a consumer would have to live in.
