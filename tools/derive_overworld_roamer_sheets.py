@@ -8,18 +8,20 @@ report. This fills every roaming-capable id mechanically from its battle sheet:
 no generation cost, T1 placeholder quality, superseded whenever real walk grids
 land.
 
-Facing: on-disk battle art faces RIGHT when frame_height > 128 and LEFT when
-<= 128 (the engine flips those in battle). The right-facing row mirrors
-accordingly; down/up rows use the frames as-is.
+Facing: read from the battle sheet's DECLARED drawn_facing (left/right/front), never guessed.
+This used to infer it from frame size (> 128 = right), which mirrored 22 left-drawn 256px
+sheets the wrong way, so they walked left while facing right. A front-drawn sheet is used
+as-is for the right row and mirrored for the left; down/up rows use the frames as-is.
 
 Usage: uv run python tools/derive_overworld_roamer_sheets.py [--dry-run] [--refresh ID ... | --refresh-all]
 
-A derived roamer records what it was cut from (overworld_monster_sheets.<id>.derived_from_idle:
-the idle range and the battle PNG's sha256). test_a_roamer_is_cut_from_its_battle_sheet reds when
+A derived roamer records what it was cut from in data/overworld_roamer_provenance.json (the
+battle idle range and the battle PNG's sha256). It stays OUT of overworld_monster_sheets, which
+is the ledger of the hand-made walk grids and the guards that review them. test_a_roamer_is_cut_from_its_battle_sheet reds when
 the battle art moves on without it: 64 of 74 roamers were stale on 2026-12-13, 21 of them still
 showing a slash arc the battle sheet had dropped. --refresh re-derives named ids; --refresh-all
-re-derives every derived roamer. A hand-made walk grid (registered with no derived_from_idle) is
-refused, because a refresh would overwrite it with the derived glide.
+re-derives every derived roamer. A hand-made walk grid (any id registered in overworld_monster_sheets)
+is refused, because a refresh would overwrite it with the derived glide.
 """
 
 from __future__ import annotations
@@ -37,6 +39,7 @@ OUT = REPO / "assets/sprites/monsters/overworld"
 CELL = 32
 GRID = 128
 ROW_DOWN, ROW_LEFT, ROW_RIGHT, ROW_UP = 0, 1, 2, 3
+PROVENANCE = REPO / "data/overworld_roamer_provenance.json"
 
 
 def roaming_ids() -> list[str]:
@@ -84,6 +87,14 @@ def shrink(cell: Image.Image) -> Image.Image:
     return tile
 
 
+def drawn_faces_right(entry: dict) -> bool:
+    """The battle sheet's declared facing; only an undeclared sheet falls back to the frame-size convention."""
+    facing = entry.get("drawn_facing")
+    if facing in ("left", "right", "front"):
+        return facing != "left"
+    return int(entry.get("frame_height", 256)) > 128
+
+
 def build_grid(tiles: list[Image.Image], faces_right: bool) -> Image.Image:
     grid = Image.new("RGBA", (GRID, GRID), (0, 0, 0, 0))
     mirrored = [t.transpose(Image.FLIP_LEFT_RIGHT) for t in tiles]
@@ -96,28 +107,20 @@ def build_grid(tiles: list[Image.Image], faces_right: bool) -> Image.Image:
     return grid
 
 
-def record_provenance(manifest: dict, mid: str, battle_entry: dict, battle_png: Path) -> None:
-    """Register the derived roamer with the idle range and battle-sheet hash it was cut from."""
+def record_provenance(prov: dict, mid: str, battle_entry: dict, battle_png: Path) -> None:
+    """Record the idle range and battle-sheet hash the derived roamer was cut from."""
     idle = battle_entry.get("animations", {}).get("idle", {})
     a = int(idle.get("start", 0))
-    section = manifest.setdefault("overworld_monster_sheets", {})
-    entry = section.setdefault(mid, {
-        "path": "res://assets/sprites/monsters/overworld/%s.png" % mid,
-        "frame_width": CELL,
-        "frame_height": CELL,
-        "tier": "T1",
-        "source": "tools/derive_overworld_roamer_sheets.py: autocrop + BOX downscale of the battle idle",
-    })
-    entry["derived_from_idle"] = {
+    prov.setdefault("roamers", {})[mid] = {
         "start": a,
         "end": int(idle.get("end", a)),
         "battle_sha256": hashlib.sha256(battle_png.read_bytes()).hexdigest(),
+        "drawn_facing": str(battle_entry.get("drawn_facing", "")),
     }
 
 
 def hand_made(manifest: dict, mid: str) -> bool:
-    e = manifest.get("overworld_monster_sheets", {}).get(mid)
-    return isinstance(e, dict) and "derived_from_idle" not in e
+    return isinstance(manifest.get("overworld_monster_sheets", {}).get(mid), dict)
 
 
 def main() -> int:
@@ -126,10 +129,9 @@ def main() -> int:
     ap.add_argument("--refresh", nargs="+", default=[], metavar="ID")
     ap.add_argument("--refresh-all", action="store_true")
     args = ap.parse_args()
-    manifest_path = REPO / "data/sprite_manifest.json"
-    raw = manifest_path.read_text()
-    manifest = json.loads(raw)
+    manifest = json.loads((REPO / "data/sprite_manifest.json").read_text())
     sheets = manifest["monster_sheets"]
+    prov = json.loads(PROVENANCE.read_text()) if PROVENANCE.exists() else {}
     refused = [m for m in args.refresh if hand_made(manifest, m)]
     if refused:
         print("refusing --refresh on hand-made walk grids:", ", ".join(refused))
@@ -148,14 +150,14 @@ def main() -> int:
             continue
         sheet = Image.open(path).convert("RGBA")
         tiles = [shrink(c) for c in idle_cells(entry, sheet)]
-        faces_right = int(entry.get("frame_height", 256)) > 128
+        faces_right = drawn_faces_right(entry)
         if not args.dry_run:
             build_grid(tiles, faces_right).save(out)
-            record_provenance(manifest, mid, entry, path)
+            record_provenance(prov, mid, entry, path)
         made.append(mid)
     if made and not args.dry_run:
-        indent = 2 if raw.startswith("{\n  ") else (1 if raw.startswith("{\n ") else "\t")
-        manifest_path.write_text(json.dumps(manifest, indent=indent, ensure_ascii=False) + ("\n" if raw.endswith("\n") else ""))
+        prov["roamers"] = dict(sorted(prov.get("roamers", {}).items()))
+        PROVENANCE.write_text(json.dumps(prov, indent=2) + "\n")
     print("derived %d · kept existing %d · no battle sheet %d" % (len(made), len(kept), len(skipped)))
     if skipped:
         print("still squares (no source):", ", ".join(skipped))
