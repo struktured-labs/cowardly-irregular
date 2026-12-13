@@ -93,20 +93,29 @@ func test_a_retreat_on_the_players_rule_names_the_player_rule() -> void:
 	assert_eq(str(sys.last_interrupt_rule), "player_rule", "the retreat keys the edit-your-rule advice")
 
 
-## A watched fight can record a retreat's rule mid-battle and then be stopped by hand before it ends.
-func test_a_manual_stop_after_a_retreat_gives_no_advice() -> void:
+## A watched fight records a retreat's rule mid-battle; a stop for any OTHER reason before it lands must not wear that advice.
+func _sys_after_a_recorded_retreat() -> Node:
 	var sys := _system()
-	sys.last_interrupt_rule = "hp_threshold"
-	sys.stop_autogrind("Manual stop")
-	assert_false(sys.is_grinding, "CONTROL: the stop ran")
-	assert_eq(str(sys.last_interrupt_rule), "", "the Summary of a manual stop shows no retreat advice")
+	sys.interrupt_rules["hp_threshold"] = 50
+	assert_true(sys.set_autogrind_rules(sys._create_empty_autogrind_rules()), "CONTROL: a rule set with no stop rule was accepted")
+	(sys.grind_party[0] as Combatant).current_hp = 5
+	sys.set_meta("retreat_reason", str(sys.safety_retreat_reason(sys.grind_party)))
+	assert_eq(str(sys.last_interrupt_rule), "hp_threshold", "CONTROL: the retreat recorded its rule")
+	return sys
 
 
-func test_a_rule_stop_keeps_its_rule() -> void:
-	var sys := _system()
-	sys.last_interrupt_rule = "hp_threshold"
-	sys.stop_autogrind("Safety stop: retreated at LossTest 10% HP")
-	assert_eq(str(sys.last_interrupt_rule), "hp_threshold", "CONTROL: only a manual stop clears the key")
+func test_a_stop_for_another_reason_after_a_retreat_gives_no_advice() -> void:
+	for other in ["Manual stop", "Battle timed out — this encounter cannot be resolved", "No party available"]:
+		var sys := _sys_after_a_recorded_retreat()
+		sys.stop_autogrind(other)
+		assert_false(sys.is_grinding, "CONTROL: the stop ran")
+		assert_eq(str(sys.last_interrupt_rule), "", "'%s' after a retreat shows no retreat advice" % other)
+
+
+func test_the_retreats_own_stop_keeps_its_rule() -> void:
+	var sys := _sys_after_a_recorded_retreat()
+	sys.stop_autogrind(str(sys.get_meta("retreat_reason")))
+	assert_eq(str(sys.last_interrupt_rule), "hp_threshold", "CONTROL: the stop the retreat recorded keeps its advice")
 
 
 func test_the_players_stop_rule_names_its_own_rule() -> void:

@@ -781,7 +781,7 @@ func on_battle_defeat() -> void:
 	# Update automation affinity (still autogrinding even on defeat)
 	update_automation_affinity("autogrind")
 
-	last_interrupt_rule = "party_defeated"
+	_record_stop_rule("party_defeated", "Party defeated")
 	if permadeath_staking_enabled:
 		_trigger_permadeath()
 		return  # _trigger_permadeath calls stop_autogrind
@@ -1036,6 +1036,7 @@ func start_autogrind(party: Array[Combatant], enemy_template: Dictionary, config
 		return false
 	## A stop clears this, but a session that never reached a check would inherit the previous one's rule.
 	last_interrupt_rule = ""
+	_stop_rule_reason = ""
 	## Same reason, and it also puts the field in a set the symmetry ratchet can SEE -- in zero sets it is invisible there.
 	last_fired_rule_index = -1
 	# Empty-party guard — a session with 0 alive members has no meaningful loop and would trip fatigue/collapse math with div-by-zero-shaped defaults.
@@ -1147,8 +1148,8 @@ func stop_autogrind(reason: String = "Manual stop") -> void:
 	is_grinding = false
 	_automation_paused = false
 	_unwire_smart_interrupt_signals()
-	## The player chose this stop; a rule a mid-battle retreat recorded before it is not why the grind ended.
-	if reason == "Manual stop":
+	## The advice key belongs to the stop that recorded it; any other reason (manual, timeout, permadeath...) gets none.
+	if reason != _stop_rule_reason:
 		last_interrupt_rule = ""
 
 	# Finalize grind stats elapsed time
@@ -1306,7 +1307,7 @@ func _process_battle_results(result: Dictionary) -> void:
 		consecutive_wins = 0
 
 		# Check permadeath
-		last_interrupt_rule = "party_defeated"
+		_record_stop_rule("party_defeated", "Party defeated")
 		if permadeath_staking_enabled:
 			_trigger_permadeath()
 		stop_autogrind("Party defeated")
@@ -1341,6 +1342,15 @@ func _increase_efficiency() -> void:
 ## Which rule produced the last reason -- the dict carries it, the String return drops it, so no consumer could key advice on it.
 ## Beside the interrupt_rules keys: "party_defeated" (a lost battle ended it) and "player_rule" (one of the player's own rules did).
 var last_interrupt_rule: String = ""
+## The stop reason last_interrupt_rule was recorded for; stop_autogrind keeps the key only for that reason.
+var _stop_rule_reason: String = ""
+
+
+## Records which rule produced a stop reason, for the Summary's advice, and returns the reason.
+func _record_stop_rule(rule: String, reason: String) -> String:
+	last_interrupt_rule = rule
+	_stop_rule_reason = reason
+	return reason
 
 
 ## Shared with stop_before_first_battle so the two cannot disagree about what they just reported.
@@ -1354,11 +1364,9 @@ func _check_interrupt_conditions() -> String:
 	"""Check if any interrupt conditions are met, returns reason or empty string"""
 	var party_stop: Dictionary = _party_interrupt(grind_party, _party_bag(null))
 	if not party_stop.is_empty():
-		last_interrupt_rule = str(party_stop.get("rule", ""))
-		return str(party_stop["reason"])
+		return _record_stop_rule(str(party_stop.get("rule", "")), str(party_stop["reason"]))
 	var session_reason: String = _session_interrupt_reason(meta_corruption_level, battles_completed)
-	last_interrupt_rule = _session_rule_for(session_reason)
-	return session_reason
+	return _record_stop_rule(_session_rule_for(session_reason), session_reason)
 
 
 ## Why a grind would stop before its FIRST battle, read with the rules and filtering a real start uses; {} means it would fight.
@@ -1645,7 +1653,7 @@ func on_meta_boss_defeat(boss_data: Dictionary) -> void:
 	_add_meta_corruption(corruption_increase)
 	consecutive_wins = 0
 	## A loss that ends the grind ("Defeated by meta-boss") keys the Summary's advice; a collapse that continues it is re-checked next battle.
-	last_interrupt_rule = "party_defeated"
+	_record_stop_rule("party_defeated", "Defeated by meta-boss")
 	print("[AUTOGRIND] Meta-boss defeated the party! Corruption increased by %.1f (now %.2f)" % [
 		corruption_increase, meta_corruption_level
 	])
@@ -2380,8 +2388,7 @@ func safety_retreat_reason(party: Array) -> String:
 	if threshold > 0.0:
 		for m in party:
 			if m is Combatant and m.is_alive and m.get_hp_percentage() < threshold:
-				last_interrupt_rule = "hp_threshold"
-				return "Safety stop: retreated at %s %d%% HP" % [m.combatant_name, int(m.get_hp_percentage())]
+				return _record_stop_rule("hp_threshold", "Safety stop: retreated at %s %d%% HP" % [m.combatant_name, int(m.get_hp_percentage())])
 	var rules: Array = get_autogrind_rules()
 	for i in rules.size():
 		var rule: Dictionary = rules[i]
@@ -2392,8 +2399,7 @@ func safety_retreat_reason(party: Array) -> String:
 			if a is Dictionary and str((a as Dictionary).get("type", "")) == "stop_grinding":
 				stops = true
 		if stops and _evaluate_party_rule(party, rule):
-			last_interrupt_rule = "player_rule"
-			return "Safety stop: retreated — your rule #%d fired" % (i + 1)
+			return _record_stop_rule("player_rule", "Safety stop: retreated — your rule #%d fired" % (i + 1))
 	return ""
 
 
@@ -2936,8 +2942,7 @@ func apply_autogrind_actions(actions: Array) -> void:
 					print("[AUTOGRIND] Switched %s to profile %d" % [char_id, profile_idx])
 
 			"stop_grinding":
-				last_interrupt_rule = "player_rule"
-				stop_autogrind(stop_rule_reason())
+				stop_autogrind(_record_stop_rule("player_rule", stop_rule_reason()))
 
 			"member_ability":
 				## struktured 2026-09-06: "if mage is dead, have cleric [use] restorative". The
