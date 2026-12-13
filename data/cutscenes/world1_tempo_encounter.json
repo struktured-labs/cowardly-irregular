@@ -1,5 +1,6 @@
 {
   "id": "world1_tempo_encounter",
+  "keep_music": true,
   "title": "The Tempo of the Hunt",
   "world": 1,
   "trigger": "world1_tempo_pre_fight",

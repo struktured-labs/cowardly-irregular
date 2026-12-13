@@ -74,6 +74,17 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_collect_rows()
 	_build_ui()
+	PadCaptionRefresh.watch(self, _refresh_for_pad)  # the paging hint names the pad; rebuild when it comes, goes or is rebound
+
+
+## _build_ui appends to the panel and the row refs without clearing, so a pad rebuild clears them first. Rows and selection stay.
+func _refresh_for_pad() -> void:
+	for c in get_children():
+		c.queue_free()
+	_highlight_refs.clear()
+	_cursor_refs.clear()
+	_scroll = null
+	_build_ui()
 
 
 func _collect_rows() -> void:
@@ -293,6 +304,9 @@ func _input(event: InputEvent) -> void:
 	var nav := MenuNav.step(event)
 	# page_delta CONSUMES the trigger axis, so a second read in the branch paged nothing on L2/R2.
 	var page := MenuPaging.page_delta(event)
+	## The wheel is an Up/Down step (clamped, silent at an end), as in the other long lists; it did nothing here.
+	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		nav = "ui_up" if event.button_index == MOUSE_BUTTON_WHEEL_UP else "ui_down"
 	if nav == "ui_up" or nav == "ui_down":
 		_move(-1 if nav == "ui_up" else 1)
 		get_viewport().set_input_as_handled()

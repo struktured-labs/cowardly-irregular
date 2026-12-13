@@ -82,6 +82,7 @@ const BATTLE_FX_FLAGS := [
 	["audio_kill_duck", "Death Duck", "The music steps back when something dies"],
 	["full_render_on_autobattle", "Autobattle Spectacle", "Automated turns get the full cinematic too"],
 	["advance_aura", "Advance Aura", "Your ambition glows brighter with every queued action"],
+	["class_attack_fx", "Class Attack Style", "Every class hits in its own handwriting"],
 ]
 var dash_always_on: bool = false  # Item 9: dash without holding the button
 var llm_enabled: bool = not OS.has_feature("web")  # Wave C: dynamic dialogue toggle (off by default on web)
@@ -1471,6 +1472,9 @@ func _input(event: InputEvent) -> void:
 	var nav := MenuNav.step(event)
 	# page_delta CONSUMES the trigger axis, so a second read in the branch paged nothing on L2/R2.
 	var page := MenuPaging.page_delta(event)
+	## The wheel is an Up/Down step (clamped, silent at an end), as in the other long lists; it did nothing here.
+	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		nav = "ui_up" if event.button_index == MOUSE_BUTTON_WHEEL_UP else "ui_down"
 	if nav == "ui_up" or nav == "ui_down":
 		_nav_step(nav)
 		get_viewport().set_input_as_handled()
@@ -1997,7 +2001,14 @@ func _get_llm_status_subtitle() -> String:
 		# which carries no model, so a bogus one read as "Connected" while every line fell back.
 		if not bool(info.get("model_present", true)):
 			return "SERVER IS UP but it has no model called %s (it listed %d) — pick one in Configure BYOK." % [model, int(info.get("server_model_count", 0))]
+		if bool(info.get("local_model", false)):
+			return "Connected — the local model this game started (%s). Select to re-check." % str(info.get("local_model_file", model))
 		return "Connected — %s. Select to re-check." % model
+	if bool(info.get("local_model_exited", false)):
+		return "LOCAL MODEL STOPPED (%s) before it answered — see journalctl --user -u %s." % [str(info.get("local_model_file", model)), LocalModelServer.UNIT]
+	# A model the game just started answers only once it has loaded; that wait is not an outage.
+	if bool(info.get("local_model_loading", false)):
+		return "LOCAL MODEL LOADING (%s) — checking every %ds." % [str(info.get("local_model_file", model)), int(info.get("local_poll_sec", 4))]
 	# Naming the retry is the point: the player must know this self-heals — EXCEPT
 	# where it cannot. A rejected key retried forever is the one case where the old
 	# single "UNREACHABLE" line sent the player to wait instead of to the key field.

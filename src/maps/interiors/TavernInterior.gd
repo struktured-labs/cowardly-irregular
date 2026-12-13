@@ -32,6 +32,8 @@ var _fire_frame: int = 0
 var _fire_timer: float = 0.0
 const FIRE_ANIM_SPEED: float = 0.08
 var _fireplace_light: PointLight2D
+## Each drawn fire frame's heat (manifest), so the light pulses with the drawing; empty for the procedural flame.
+var _fire_heat: Array[float] = []
 
 ## Sleeping dog breathing
 var _dog_sprite: Sprite2D
@@ -1009,6 +1011,12 @@ func _create_fireplace() -> void:
 	_fire_sprite.position = Vector2(11.5 * TILE_SIZE, 12.0 * TILE_SIZE)
 	_fire_sprite.z_index = 5
 	_generate_fire_frames()
+	var drawn := InteriorArt.strip("hearth_fire", "tavern")
+	if not drawn.is_empty():
+		_fire_frames.assign(drawn["frames"])
+		_fire_heat.assign(drawn["heat"])
+		# Bottom row on the ash bed (the mantle's firebox floor, 12.5 tiles down).
+		_fire_sprite.position = Vector2(11.5 * TILE_SIZE, 12.5 * TILE_SIZE - _fire_frames[0].get_height() / 2.0)
 	if _fire_frames.size() > 0:
 		_fire_sprite.texture = _fire_frames[0]
 	fp_node.add_child(_fire_sprite)
@@ -1106,6 +1114,8 @@ func _flicker_fireplace_light(delta: float) -> void:
 	_flicker_time += delta
 	var base_energy = 0.8
 	var flicker = sin(_flicker_time * 11.3) * 0.1 + sin(_flicker_time * 7.1) * 0.06
+	if _fire_frame < _fire_heat.size():
+		flicker = base_energy * 1.5 * (_fire_heat[_fire_frame] - 1.0) + sin(_flicker_time * 11.3) * 0.03
 	_fireplace_light.energy = base_energy + flicker
 
 

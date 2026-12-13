@@ -32,7 +32,7 @@ class AbortingConversation:
 	var abort_after_line: int = -1
 	var _choice_idx: int = 0
 
-	func _show_npc_line(line: String) -> void:
+	func _show_npc_line(line: String, _keep_visible: bool = false) -> void:
 		shown_lines.append(line)
 		if abort_after_line >= 0 and shown_lines.size() >= abort_after_line:
 			abort()

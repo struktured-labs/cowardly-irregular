@@ -172,3 +172,78 @@ func test_the_exploration_scene_hook_calls_the_spawner() -> void:
 	assert_gt(at, -1)
 	assert_true(src.substr(at, src.find("\nfunc ", at + 1) - at).contains("_refresh_companion_follower()"),
 		"every exploration scene is installed by _start_exploration; the follower hook belongs after its player spawn")
+
+
+## Walks the player from `pos` by `dir` * 2px for `frames` frames at 60fps, following each step.
+func _walk(f: CompanionFollower, pos: Vector2, dir: Vector2, frames: int) -> Vector2:
+	for _i in frames:
+		pos += dir * 2.0
+		f.follow(pos, 0.016)
+	return pos
+
+
+func test_a_quick_180_does_not_leave_him_parked_in_front() -> void:
+	var f := _follower()
+	var pos := Vector2(200, 100)
+	f.follow(pos, 0.016)
+	pos = _walk(f, pos, Vector2.RIGHT, 60)
+	assert_almost_eq(f.global_position.x, pos.x - STEP, 0.01, "precondition: one tile behind")
+	# A quick tap back: the player reverses and walks only a few pixels before stopping again.
+	pos = _walk(f, pos, Vector2.LEFT, 5)
+	for _i in 120:
+		f.follow(pos, 0.016)
+	assert_almost_eq(f.global_position.x, pos.x + STEP, 0.5, "he ends up behind the player (the right side of a left-walker), not ahead of him")
+	assert_almost_eq(f.global_position.distance_to(pos), STEP, 0.5, "and a tile from him, not on top of him")
+	assert_almost_eq(f.global_position.y, pos.y, 0.5)
+
+
+func test_a_longer_reversal_also_ends_behind_and_follows_on() -> void:
+	var f := _follower()
+	var pos := Vector2(200, 100)
+	f.follow(pos, 0.016)
+	pos = _walk(f, pos, Vector2.RIGHT, 60)
+	pos = _walk(f, pos, Vector2.LEFT, 60)
+	for _i in 60:
+		f.follow(pos, 0.016)
+	assert_almost_eq(f.global_position.x, pos.x + STEP, 0.5, "behind a left-walking player is to his right")
+	pos = _walk(f, pos, Vector2.LEFT, 40)
+	assert_almost_eq(f.global_position.x, pos.x + STEP, 0.01, "and he trails normally afterwards")
+
+
+func test_reslotting_is_smooth_with_no_pop_and_no_jitter() -> void:
+	var f := _follower()
+	var pos := Vector2(200, 100)
+	f.follow(pos, 0.016)
+	pos = _walk(f, pos, Vector2.RIGHT, 60)
+	pos = _walk(f, pos, Vector2.LEFT, 5)
+	var last: Vector2 = f.global_position
+	var biggest := 0.0
+	for _i in 120:
+		f.follow(pos, 0.016)
+		biggest = maxf(biggest, f.global_position.distance_to(last))
+		last = f.global_position
+	assert_lt(biggest, 9.0, "he walks round at a speed (no single-frame jump of a tile)")
+	var rest: Vector2 = f.global_position
+	for _i in 30:
+		f.follow(pos, 0.016)
+	assert_eq(f.global_position, rest, "once re-slotted he stands still while the player stands")
+
+
+func test_a_ninety_degree_turn_does_not_trigger_a_reslot() -> void:
+	var f := _follower()
+	var pos := Vector2(200, 100)
+	f.follow(pos, 0.016)
+	pos = _walk(f, pos, Vector2.RIGHT, 60)
+	pos = _walk(f, pos, Vector2.DOWN, 40)
+	assert_false(f._reslotting, "a corner is followed along the path, as before")
+
+
+func test_the_reslot_is_a_tile_behind_in_the_down_direction_too() -> void:
+	var f := _follower()
+	var pos := Vector2(200, 100)
+	f.follow(pos, 0.016)
+	pos = _walk(f, pos, Vector2.UP, 60)
+	pos = _walk(f, pos, Vector2.DOWN, 4)
+	for _i in 120:
+		f.follow(pos, 0.016)
+	assert_lt(f.global_position.y, pos.y - STEP + 0.5, "behind a south-walking player is to his north")

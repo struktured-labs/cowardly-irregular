@@ -17,7 +17,7 @@
           "speaker": "Snary",
           "text": "Prince Snary wishes it known that he is completely loyal.",
           "theme": "enemy",
-          "portrait": "goblin"
+          "portrait": "prince_snary"
         },
         {
           "speaker": "Fighter",
@@ -35,7 +35,7 @@
           "speaker": "Snary",
           "text": "There will be no turning.",
           "theme": "enemy",
-          "portrait": "goblin"
+          "portrait": "prince_snary"
         },
         {
           "speaker": "Cleric",
@@ -59,7 +59,7 @@
           "speaker": "Snary",
           "text": "I am standing right here.",
           "theme": "enemy",
-          "portrait": "goblin"
+          "portrait": "prince_snary"
         },
         {
           "speaker": "Fighter",
@@ -71,7 +71,7 @@
           "speaker": "Snary",
           "text": "Prince Snary is deeply hurt. Prince Snary will guide you anyway.",
           "theme": "enemy",
-          "portrait": "goblin"
+          "portrait": "prince_snary"
         },
         {
           "speaker": "Rogue",

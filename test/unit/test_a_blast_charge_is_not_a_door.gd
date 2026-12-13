@@ -153,8 +153,9 @@ func test_the_two_lock_kinds_do_not_share_a_cue() -> void:
 	var body: String = code.substr(at, nxt - at) if nxt > at else code.substr(at)
 	assert_true(body.contains("wall_blast"),
 		"try_open no longer plays wall_blast, so a blast charge sounds like a wooden door again")
-	assert_true(body.contains("resource == \"key\""),
-		"try_open plays a cue without branching on the lock kind — the two kinds would share it")
+	## The Fire cave added a third kind (the great door), so the branch reads `resource != "bomb"` or names each kind; either way it must branch on `resource`.
+	assert_true(body.contains(" if resource "),
+		"try_open plays a cue without branching on the lock kind — the kinds would share it")
 
 
 func test_the_blast_cue_is_authored_and_plays() -> void:

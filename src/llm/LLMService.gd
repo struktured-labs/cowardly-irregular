@@ -129,8 +129,69 @@ func _ready() -> void:
 	# awaiting coroutine (and its CLIENT_TIMEOUT_SEC guard) would freeze until
 	# unpause. PROCESS_MODE_ALWAYS makes the timeout fire regardless of pause.
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_start_local_model()
 	_build_backends()
 	_select_backend()
+
+
+var _local_model: LocalModelServer = null
+
+
+## Starts the player's local model (if settings.json names one) before the backends read their endpoint.
+func _start_local_model() -> void:
+	_local_model = LocalModelServer.new()
+	_local_model.name = "LocalModelServer"
+	add_child(_local_model)
+	_local_model.plan_from_settings()
+	if _local_model.start():
+		_local_model_loading = true
+		# A weak box can take longer than one fixed wait to load the model; keep asking until it answers.
+		get_tree().create_timer(LOCAL_MODEL_POLL_SEC).timeout.connect(_on_local_model_poll.bind(LOCAL_MODEL_POLL_SEC))
+
+
+const LOCAL_MODEL_POLL_SEC := 4.0
+const LOCAL_MODEL_WAIT_SEC := 90.0
+## True from a successful start until the model answers or the wait runs out.
+var _local_model_loading: bool = false
+## True once the server the game started exited before its model ever answered.
+var _local_model_exited: bool = false
+
+
+## Pure: seconds until the next look at a loading local model, or -1 to stop looking.
+static func local_model_poll_delay(waited_sec: float, reached: bool) -> float:
+	if reached or waited_sec >= LOCAL_MODEL_WAIT_SEC:
+		return -1.0
+	return LOCAL_MODEL_POLL_SEC
+
+
+func _on_local_model_poll(waited_sec: float) -> void:
+	var http: Node = get_node_or_null("HTTPBackend")
+	if http == null or not http.has_method("refresh_availability") or _local_model_plan().is_empty():
+		_local_model_loading = false
+		return
+	if str(http.get("base_url")) != str(_local_model_plan().get("base_url", "")):
+		_local_model_loading = false
+		return
+	if not bool(http.get("_ready_flag")) and _local_model.unit_state() == "stopped":
+		_local_model_loading = false
+		_local_model_exited = true
+		push_warning("[LLMService] the local model server stopped before it answered; see journalctl --user -u %s" % LocalModelServer.UNIT)
+		return
+	var delay := local_model_poll_delay(waited_sec, bool(http.get("_ready_flag")))
+	if delay < 0.0:
+		_local_model_loading = false
+		if not bool(http.get("_ready_flag")):
+			push_warning("[LLMService] the local model did not answer within %ds; still checking every %ds." % [int(LOCAL_MODEL_WAIT_SEC), int(HTTPBackend.PROBE_INTERVAL_SEC)])
+		return
+	http.refresh_availability()
+	get_tree().create_timer(delay).timeout.connect(_on_local_model_poll.bind(waited_sec + delay))
+
+
+## Only a server that actually came up redirects the endpoint; a failed start leaves Ollama in place.
+func _local_model_plan() -> Dictionary:
+	if _local_model == null or not _local_model.serving:
+		return {}
+	return _local_model.plan
 
 
 func _build_backends() -> void:
@@ -208,6 +269,12 @@ func apply_byok_config() -> bool:
 		http.api_format = "ollama"
 		http.model = "llama3"
 		http.api_key = ""
+		# A local model the game started itself (LocalModelServer) outranks the Ollama default.
+		var local: Dictionary = _local_model_plan()
+		if bool(local.get("ok", false)):
+			http.base_url = str(local["base_url"])
+			http.api_format = str(local["api_format"])
+			http.model = str(local["model"])
 	# Probe the new endpoint NOW — the interval gate would otherwise block it for 30s.
 	if http.has_method("invalidate_and_reprobe"):
 		http.invalidate_and_reprobe()
@@ -298,8 +365,23 @@ func get_backend_status() -> Dictionary:
 		if be.backend_id() != "null" and be.has_method("get_availability_info"):
 			var info: Dictionary = be.get_availability_info()
 			info["llm_enabled"] = llm_enabled
+			info.merge(local_model_status(str(be.get("base_url")) if "base_url" in be else ""), true)
 			return info
 	return {}
+
+
+## What the Settings row needs about a local model this game started, keyed to the endpoint in use.
+func local_model_status(base_url: String) -> Dictionary:
+	var plan := _local_model_plan()
+	var ours := not plan.is_empty() and base_url != "" and base_url == str(plan.get("base_url", ""))
+	var file := ""
+	if ours:
+		var args: PackedStringArray = plan.get("args", PackedStringArray())
+		var at := args.find("-m")
+		file = args[at + 1].get_file() if at >= 0 and at + 1 < args.size() else str(plan.get("model", ""))
+	return {"local_model": ours, "local_model_loading": ours and _local_model_loading,
+		"local_model_exited": ours and _local_model_exited,
+		"local_model_file": file, "local_poll_sec": LOCAL_MODEL_POLL_SEC}
 
 
 ## Force an immediate reachability re-probe (Settings "test connection").
@@ -848,7 +930,20 @@ static func _enum_member(spec: Array, val: Variant) -> Variant:
 		for e in spec:
 			if (e is int or e is float) and float(e) == float(val):
 				return e
+	## A string member in the model's own case or separators ("No Change" for no_change) is that member; two that fold alike are left unmatched.
+	if val is String:
+		var hit: Variant = null
+		for e in spec:
+			if e is String and _enum_fold(e) == _enum_fold(val):
+				if hit != null:
+					return null
+				hit = e
+		return hit
 	return null
+
+
+static func _enum_fold(s: String) -> String:
+	return s.strip_edges().to_lower().replace(" ", "_").replace("-", "_")
 
 
 # ── JSON utilities ─────────────────────────────────────────────────────────────

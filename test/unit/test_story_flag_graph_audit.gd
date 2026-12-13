@@ -232,6 +232,10 @@ func _quest_gate_flags() -> Dictionary:
 		var qid: String = str(q.get("id", f))
 		if str(q.get("prereq_flag", "")) != "":
 			out[str(q["prereq_flag"])] = "%s prereq_flag" % qid
+		## A giver gated on a flag nothing writes never stands anywhere, so its quest cannot even be seen.
+		var giver = q.get("giver", {})
+		if giver is Dictionary and str(giver.get("spawn_flag", "")) != "":
+			out[str(giver["spawn_flag"])] = "%s giver spawn_flag" % qid
 		for o in q.get("objectives", []):
 			if o is Dictionary and str(o.get("required_flag", "")) != "":
 				out[str(o["required_flag"])] = "%s step %s required_flag" % [qid, o.get("step", "?")]

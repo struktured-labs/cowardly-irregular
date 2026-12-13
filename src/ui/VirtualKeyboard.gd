@@ -79,6 +79,8 @@ const KEY_GRID_TOP := 60.0
 ## How far the panel overhangs its container, both sides: 20 left/right, and the 40 below (help line) counted above too since the container is what gets centred.
 const PANEL_PAD := Vector2(40, 80)
 const SCREEN_EDGE := 10.0
+## The help line's authored size; the panel scale carries Text Size.
+const HELP_FONT_PX := 14
 
 
 ## Text Size reaches the keyboard by scaling its whole panel, capped where the panel still fits the screen.
@@ -205,7 +207,8 @@ func _build_ui() -> void:
 		_case_hint(),
 		_done_hint(),
 	]
-	var help_px: int = TextScale.scaled(14)
+	## Authored px: Text Size reaches this line through the panel scale; a scaled px grew it twice (1.75x its share at 200%).
+	var help_px: int = HELP_FONT_PX
 	var help_font: Font = UiFont.display()
 	_help_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

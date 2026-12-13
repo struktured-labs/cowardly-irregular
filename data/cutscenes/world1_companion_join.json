@@ -28,7 +28,7 @@
           "speaker": "Snary",
           "text": "Halt, mortals. You stand before Prince Snary, Last Ember of the Sky Lords.",
           "theme": "enemy",
-          "portrait": "goblin"
+          "portrait": "prince_snary"
         }
       ]
     },
@@ -43,7 +43,7 @@
           "speaker": "Snary",
           "text": "I shall join you. As a guide. A loyal guide. The most loyal.",
           "theme": "enemy",
-          "portrait": "goblin"
+          "portrait": "prince_snary"
         },
         {
           "speaker": "Fighter",
@@ -55,7 +55,7 @@
           "speaker": "Snary",
           "text": "Prince Snary would never.",
           "theme": "enemy",
-          "portrait": "goblin"
+          "portrait": "prince_snary"
         },
         {
           "speaker": "Rogue",
@@ -79,7 +79,7 @@
           "speaker": "Snary",
           "text": "I do not think you heard me. I said never.",
           "theme": "enemy",
-          "portrait": "goblin"
+          "portrait": "prince_snary"
         }
       ]
     },
@@ -109,7 +109,7 @@
           "speaker": "Snary",
           "text": "Slimes drop potions. Three times in ten. Do not ask how I know. Prince Snary is ancient.",
           "theme": "enemy",
-          "portrait": "goblin"
+          "portrait": "prince_snary"
         },
         {
           "speaker": "Fighter",
@@ -121,7 +121,7 @@
           "speaker": "Snary",
           "text": "Prince Snary is useful forever.",
           "theme": "enemy",
-          "portrait": "goblin"
+          "portrait": "prince_snary"
         },
         {
           "speaker": "Rogue",
@@ -139,7 +139,7 @@
           "speaker": "Snary",
           "text": "I will guard the rear. From behind you. Strategically.",
           "theme": "enemy",
-          "portrait": "goblin"
+          "portrait": "prince_snary"
         },
         {
           "speaker": "Mage",

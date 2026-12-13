@@ -111,6 +111,24 @@ func intent_bias(boss_id: String, intent_id: String) -> Dictionary:
 	return {}
 
 
+## What the JSON guard requires of a boss-intent reply; the wire schema still asks the server for all three keys.
+const BOSS_INTENT_GUARD := {"intent_id": "String"}
+
+
+## {intent_id: [ability ids its bias raises above 1.0]} for the listed postures; a posture that raises nothing is absent.
+func intent_leans(boss_id: String, intent_ids: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for iid in intent_ids:
+		var bias: Dictionary = intent_bias(boss_id, str(iid))
+		var up: Array = []
+		for aid in bias:
+			if float(bias[aid]) > 1.0:
+				up.append(str(aid))
+		if not up.is_empty():
+			out[str(iid)] = up
+	return out
+
+
 func has_entry(boss_id: String) -> bool:
 	"""True iff data/boss_dialogue.json declares a section for this boss."""
 	if not _loaded:
@@ -372,7 +390,7 @@ func taunt_for_intent(boss_id: String, intent_id: String) -> String:
 
 ## pick_intent_async — LLM-aware variant. Builds the
 ## DialoguePrompts.build_boss_intent prompt off the given context,
-## awaits LLMService.complete_json with SCHEMA_BOSS_INTENT, and validates
+## awaits LLMService.complete_json guarded by BOSS_INTENT_GUARD, and validates
 ## the result with DialoguePrompts.validate_boss_intent (which gates
 ## intent_id ∈ ctx.available_intents).
 ##
@@ -412,13 +430,22 @@ func pick_intent_async(ctx: BossIntentContext, opts: Dictionary = {}) -> Diction
 		return det_envelope
 
 	var display_name: String = get_display_name(ctx.boss_id)
-	var prompt: String = DialoguePromptsScript.build_boss_intent(display_name, ctx.to_dict())
+	var ctx_dict: Dictionary = ctx.to_dict()
+	var leans: Dictionary = intent_leans(ctx.boss_id, ctx.available_intents)
+	if not leans.is_empty():
+		ctx_dict["intent_leans"] = leans
+	var prompt: String = DialoguePromptsScript.build_boss_intent(display_name, ctx_dict)
 
+	## The server holds the reply to this phase's listed postures, so a model cannot spend the pick on a name no arm reads.
+	var ask_opts: Dictionary = opts.duplicate()
+	if not ask_opts.has("wire_schema"):
+		ask_opts["wire_schema"] = DialoguePromptsScript.boss_intent_wire_schema(ctx.available_intents)
+	## The guard needs only the pick: a reply without reason or taunt is still a posture, and validate_boss_intent already tolerates both missing.
 	var raw: Variant = await llm.complete_json(
 		prompt,
-		DialoguePromptsScript.SCHEMA_BOSS_INTENT,
+		BOSS_INTENT_GUARD,
 		DialoguePromptsScript.FALLBACK_BOSS_INTENT,
-		opts,
+		ask_opts,
 	)
 	var validated: Dictionary = DialoguePromptsScript.validate_boss_intent(raw, ctx.available_intents)
 	var chosen_id: String = str(validated.get("intent_id", ""))

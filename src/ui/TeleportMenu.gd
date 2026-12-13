@@ -109,6 +109,7 @@ func _ready() -> void:
 
 
 func _build_ui() -> void:
+	PadCaptionRefresh.watch(self, _build_ui)  # the instructions name the pad; rebuild when it comes, goes or is rebound
 	for child in get_children():
 		child.queue_free()
 	_row_refs.clear()
@@ -348,6 +349,9 @@ func _input(event: InputEvent) -> void:
 	var nav := MenuNav.step(event)
 	# page_delta CONSUMES the trigger axis, so a second read in the branch paged nothing on L2/R2.
 	var page := MenuPaging.page_delta(event)
+	## The wheel is an Up/Down step (clamped, silent at an end), as in the other long lists; it did nothing here.
+	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		nav = "ui_up" if event.button_index == MOUSE_BUTTON_WHEEL_UP else "ui_down"
 	if nav == "ui_up" or nav == "ui_down":
 		_move(-1 if nav == "ui_up" else 1)
 		get_viewport().set_input_as_handled()

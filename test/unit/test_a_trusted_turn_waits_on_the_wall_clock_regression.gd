@@ -49,7 +49,10 @@ func _close_ms(scale: float) -> int:
 	Engine.time_scale = scale
 	var t0 := Time.get_ticks_msec()
 	bm._run_trust_interrupt_window(pc)
-	assert_between(bm._trust_window_deadline_ms - t0, 1000, 1001, "the deadline is one second past arming at engine %.2f" % scale)
+	var t1 := Time.get_ticks_msec()
+	## Arming read the clock somewhere in [t0, t1], so a stall between the reads cannot red a correct deadline.
+	assert_gte(bm._trust_window_deadline_ms - t0, 1000, "the deadline is at least one second past t0 at engine %.2f" % scale)
+	assert_lte(bm._trust_window_deadline_ms - t1, 1000, "and at most one second past t1, so it was armed then, at engine %.2f" % scale)
 	while closed.is_empty() and Time.get_ticks_msec() - t0 < 6000:
 		await get_tree().process_frame
 	Engine.time_scale = _saved_scale

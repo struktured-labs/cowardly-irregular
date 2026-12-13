@@ -160,8 +160,11 @@ func test_the_floor_pickup_has_its_own_voice() -> void:
 	assert_false(body.contains(CUE),
 		"the floor pickup plays %s again" % CUE)
 	## the resource branch is what makes ONE cue defensible: the toast names which was found
-	assert_true(body.contains("Found a small key.") and body.contains("Found a blast charge."),
+	## The texts moved into PICKUP_TEXT when the Big Key joined them; the pickup must still read its toast per resource, and the table must still tell the two apart.
+	assert_true(body.contains("PICKUP_TEXT.get(resource"),
 		"CONTROL: the toast no longer names the resource, so a single cue for both stops being justified by the text carrying the difference")
+	assert_true(code.contains("\"key\": \"Found a small key.\"") and code.contains("\"bomb\": \"Found a blast charge.\""),
+		"CONTROL: PICKUP_TEXT no longer gives the key and the blast charge their own words")
 
 
 func test_the_pickup_cue_is_authored_and_plays() -> void:

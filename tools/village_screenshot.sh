@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Render a village (default harmonia) at dawn/noon/night into tmp/screens/. Needs xvfb-run + a GL driver.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/xvfb_guard.sh"  # /tmp-space + WAYLAND guard (cowardly-irregular#515)
 cd "$(dirname "$0")/.."
 V="${1:-harmonia}"
 command -v xvfb-run >/dev/null || { echo "xvfb-run missing — launch the game instead and take a cap (F12)"; exit 3; }
+xvfb_guard "[xvfb]" || exit 3
 mkdir -p tmp/screens
 # ⛔ SANDBOXED user://. These scripts run the GAME, not a headless export, so godot resolves
 # user:// by APPLICATION NAME and lands in ~/.local/share/godot/app_userdata/Cowardly Irregular

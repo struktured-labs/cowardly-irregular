@@ -29,6 +29,16 @@ fi
 # sandbox, which a later Continue test loaded: the .760 gate's leak. Tests save on purpose; never on a timer.
 export COWIR_HOLD_AUTOSAVE_TIMER=1
 
+# Godot's OS.execute("uv") uses this process PATH, which often lacks ~/.local/bin
+# (the usual uv install). Keep the check when uv exists; tests that need it should
+# still pending() if it is truly missing.
+if [ -d "${HOME:-}/.local/bin" ]; then
+  case ":${PATH:-}:" in
+    *":$HOME/.local/bin:"*) ;;
+    *) export PATH="$HOME/.local/bin:${PATH:-}" ;;
+  esac
+fi
+
 # PER-PROCESS LOG PATHS. These were shared (tmp/gut_manual_godot.log and tmp/run_tests_last.log),
 # and up to 6 lanes/agents run this concurrently. A neighbour's run truncates the file between our
 # write and our read, so the outcome assertion below finds no "Tests" line and reports exit 3 —
@@ -352,6 +362,15 @@ run_gut() {
       fi
       ;;
   esac
+  # A SIGNAL DEATH UNDER BUDGET IS NOT "NOTHING RAN": the .862 gate's godot was OOM-killed at 29 GB and this said "fresh worktree?".
+  if [ "$ec" -gt 128 ] && [ "$_totals_present" -eq 0 ]; then
+    echo "run_tests.sh: KILLED — godot died by signal $((ec - 128)) after ${_elapsed}s with no Totals (EC=$ec); not judged, and not an import problem." >&2
+    echo "  signal 9 under budget is usually the OOM killer:  journalctl -k --since '-${_elapsed}s' | grep -a 'Out of memory'" >&2
+    echo "  last file the log reached:" >&2
+    sed 's/\x1b\[[0-9;]*m//g' "$RUN_LOG" | command grep -aE '^res://' | tail -1 | sed 's/^/    /' >&2
+    echo "  logs kept for inspection: $RUN_LOG $GUT_LOG" >&2
+    exit 3
+  fi
   # `command grep`: the session grep is a ugrep shim carrying -I, and it SILENTLY skips a file it
   # judges binary. Godot logs can carry NUL bytes, which made a 150KB log read as zero matches —
   # a false zero on the artifact this assertion depends on.

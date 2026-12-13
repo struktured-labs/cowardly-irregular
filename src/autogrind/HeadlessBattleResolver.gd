@@ -936,8 +936,12 @@ func _execute_action(action: Dictionary) -> void:
 	var combatant = action.get("combatant")
 	if not combatant or not combatant.is_alive:
 		return
+	## A held one-ally heal or revive costs nothing, AP included: live returns at "holds" before spend_ap.
+	var held: bool = (str(action.get("type", "")) == "ability" \
+			and _premise_holds(combatant, str(action.get("ability_id", "")), action.get("targets", []))) \
+			or (str(action.get("type", "")) == "item" and _item_holds(combatant, str(action.get("item_id", "")), action.get("targets", [])))
 	## A single action pays at execution, as live's executors do; an Advance's slots were billed in the lump.
-	var bill: int = int(action.get("ap_bill", 0))
+	var bill: int = 0 if held else int(action.get("ap_bill", 0))
 	if bill > 1 and not combatant.can_brave(bill):
 		_log("%s doesn't have the AP for that (needs %d)" % [combatant.combatant_name, bill])
 		return
@@ -956,7 +960,9 @@ func _execute_action(action: Dictionary) -> void:
 		"ability":
 			acted = true
 			var ability_id = action.get("ability_id", "")
-			var targets = _retarget_ability_targets(combatant, ability_id, action.get("targets", []))
+			if held:
+				_log("%s holds %s — %s" % [combatant.combatant_name, ability_id, {"revive": "everyone is standing", "cleanse": "no one is ailing", "mp": "no one needs MP"}.get(_premise_kind(ability_id), "no one needs it")])
+			var targets = [] if held else _retarget_ability_targets(combatant, ability_id, action.get("targets", []))
 			if ability_id != "" and targets.size() > 0:
 				_resolve_ability(combatant, ability_id, targets)
 
@@ -964,8 +970,10 @@ func _execute_action(action: Dictionary) -> void:
 			acted = true
 			var item_id = action.get("item_id", "")
 			var targets = action.get("targets", [])
-			if item_id != "" and targets.size() > 0:
-				_resolve_item(combatant, item_id, targets[0])
+			if held:
+				_log("%s holds %s — %s" % [combatant.combatant_name, item_id, "everyone is standing" if _item_premise_kind(item_id) == "revive" else "no one needs it"])
+			elif item_id != "" and targets.size() > 0:
+				_resolve_item(combatant, item_id, _retarget_item_target(combatant, item_id, targets[0]))
 
 		"defer":
 			acted = true
@@ -1555,12 +1563,103 @@ func _retarget_foe(attacker, original):
 	return best
 
 
-## Only a one-target move aimed at a foe follows it; a heal, a revive and a pre-expanded list keep their own rules.
+## "heal" or "revive" for the one-ally items live re-aims at resolution, by live's own tests; "" otherwise.
+func _item_premise_kind(item_id: String) -> String:
+	var item: Dictionary = ItemSystem.get_item(item_id)
+	var effects: Dictionary = item.get("effects", {})
+	if int(item.get("target_type", ItemSystem.TargetType.SINGLE_ALLY)) != ItemSystem.TargetType.SINGLE_ALLY:
+		return ""
+	if bool(effects.get("revive", false)):
+		return "revive"
+	var bm = _get_autoload("BattleManager")
+	if bm and bm.has_method("_item_effects_heal") and bm._item_effects_heal(effects):
+		return "heal"
+	return ""
+
+
+## Live's re-aim for a one-ally item (what it mends, or who is down); the original target for any other item.
+func _retarget_item_target(caster, item_id: String, target):
+	var kind: String = _item_premise_kind(item_id)
+	var bm = _get_autoload("BattleManager") if kind != "" else null
+	if bm == null or not bm.has_method("smart_heal_target") or not bm.has_method("smart_revive_target"):
+		return target
+	var side: Array = _player_party if caster in _player_party else _enemy_party
+	return bm.smart_heal_target(target, side, item_id) if kind == "heal" else bm.smart_revive_target(target, side)
+
+
+## Mega Potion, Mega Ether, Megalixir: an all-ally heal reaches the user's living side once, as live's does.
+func _is_group_heal_item(item_id: String) -> bool:
+	var item: Dictionary = ItemSystem.get_item(item_id)
+	var effects: Dictionary = item.get("effects", {})
+	if int(item.get("target_type", ItemSystem.TargetType.SINGLE_ALLY)) != ItemSystem.TargetType.ALL_ALLIES or bool(effects.get("revive", false)):
+		return false
+	var bm = _get_autoload("BattleManager")
+	return bm != null and bm.has_method("_item_effects_heal") and bm._item_effects_heal(effects)
+
+
+## The living members of the caster's side, in party order.
+func _living_side(caster) -> Array[Combatant]:
+	var side: Array[Combatant] = []
+	for m in (_player_party if caster in _player_party else _enemy_party):
+		if is_instance_valid(m) and m is Combatant and m.is_alive:
+			side.append(m)
+	return side
+
+
+## True when a one-ally item lost its premise and nobody else qualifies, or an all-ally heal would help nobody: it holds and stays in the bag.
+func _item_holds(caster, item_id: String, targets: Array) -> bool:
+	if _is_group_heal_item(item_id):
+		var bm = _get_autoload("BattleManager")
+		return bm != null and bm.has_method("_heal_would_help") and not _living_side(caster).any(func(m): return bm._heal_would_help(m, item_id))
+	if targets.size() != 1 or _item_premise_kind(item_id) == "":
+		return false
+	return _retarget_item_target(caster, item_id, targets[0]) == null
+
+
+## True when a one-ally heal, revive, cleanse or MP restore lost its premise and nobody else qualifies, so it holds.
+func _premise_holds(caster, ability_id: String, targets: Array) -> bool:
+	if targets.size() != 1 or _premise_kind(ability_id) == "":
+		return false
+	return _retarget_ability_targets(caster, ability_id, targets).is_empty()
+
+
+## "heal", "revive", "cleanse" or "mp" for the one-ally moves live re-aims at resolution (struktured 2026-10-03); "" otherwise.
+func _premise_kind(ability_id: String) -> String:
+	var js = _get_autoload("JobSystem")
+	var ability: Dictionary = js.get_ability(ability_id) if js and js.has_method("get_ability") else {}
+	if str(ability.get("type", "")) == "revival":
+		return "revive"
+	if str(ability.get("type", "")) == "healing" and str(ability.get("target_type", "")) == "single_ally":
+		return "heal"
+	if str(ability.get("effect", "")) == "cleanse" and str(ability.get("target_type", "")) == "single_ally":
+		return "cleanse"
+	if str(ability.get("type", "")) == "mp_restore" and str(ability.get("target_type", "")) == "single_ally":
+		return "mp"
+	return ""
+
+
+## A one-target move aimed at a foe follows it; a one-ally heal, revive, cleanse or MP restore takes live's premise rule; a list keeps its own.
 func _retarget_ability_targets(caster, ability_id: String, targets: Array) -> Array:
 	if targets.size() != 1:
 		return targets
 	var js = _get_autoload("JobSystem")
 	var ability: Dictionary = js.get_ability(ability_id) if js and js.has_method("get_ability") else {}
+	## A queued Cure or Raise whose premise broke spent MP on nobody here; live re-aims it or holds at no cost.
+	var kind: String = _premise_kind(ability_id)
+	var bm = _get_autoload("BattleManager") if kind != "" else null
+	if bm and bm.has_method("smart_heal_target") and bm.has_method("smart_revive_target") and bm.has_method("smart_cleanse_target") and bm.has_method("smart_mp_target"):
+		var side: Array = _player_party if caster in _player_party else _enemy_party
+		var aimed
+		match kind:
+			"heal":
+				aimed = bm.smart_heal_target(targets[0], side)
+			"revive":
+				aimed = bm.smart_revive_target(targets[0], side)
+			"mp":
+				aimed = bm.smart_mp_target(targets[0], side)
+			_:
+				aimed = bm.smart_cleanse_target(targets[0], side)
+		return [aimed] if aimed != null else []
 	var offensive: bool = str(ability.get("type", "")) in ["physical", "magic"]
 	var at_foes: bool = str(ability.get("target_type", "")) in ["single_enemy", "all_enemies"]
 	if not (offensive or at_foes):
@@ -2530,6 +2629,13 @@ func _resolve_item(user, item_id: String, target) -> void:
 			if its_revive.use_item(user, item_id, revive_targets):
 				ItemSystem.take_party_item(user, bag, item_id)
 				_log("%s uses %s on %s" % [user.combatant_name, item_id, corpse.combatant_name])
+		return
+	## A Mega Potion healed only the one ally a rule named; live's reaches the whole living side once.
+	if _is_group_heal_item(item_id):
+		var side_targets: Array[Combatant] = _living_side(user)
+		if not side_targets.is_empty() and ItemSystem.use_item(user, item_id, side_targets):
+			ItemSystem.take_party_item(user, bag, item_id)
+			_log("%s uses %s on the party" % [user.combatant_name, item_id])
 		return
 	## A potion aimed at a member who died earlier in the round was spent and healed nobody.
 	if target == null or not is_instance_valid(target) or not target.is_alive:

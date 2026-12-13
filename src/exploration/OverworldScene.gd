@@ -419,15 +419,15 @@ const SPINE_SEAL_NAMES := {
 ## The post-Rat-King line promised an open castle; the spine gate makes that false until all five fall.
 func _spine_telegraph_text(gs: Node) -> String:
 	if gs == null:
-		return "The castle showed itself on the eastern ridge, then sealed itself just as fast."
+		return "The castle showed itself on the northern ridge, then sealed itself just as fast."
 	var left: Array[String] = w1_spine_remaining(gs)
 	left.erase("rat_king_defeated")
 	if left.is_empty():
-		return "Every seal is broken. The castle stands open on the eastern ridge — I'd think twice before walking in."
+		return "Every seal is broken. The castle stands open on the northern ridge — I'd think twice before walking in."
 	var names: Array[String] = []
 	for flag in left:
 		names.append(str(SPINE_SEAL_NAMES.get(flag, flag)))
-	return "The castle showed itself on the eastern ridge, then sealed itself just as fast. Still burning: %s." % ", ".join(names)
+	return "The castle showed itself on the northern ridge, then sealed itself just as fast. Still burning: %s." % ", ".join(names)
 
 
 ## Rewrites the rat-king line in place so it keeps its slot in the last-match-wins order.
@@ -718,7 +718,7 @@ func _place_wanderers() -> void:
 				{"flag": "", "text": "Head west across the bridges — Harmonia Village is just past them."},
 				{"flag": "prologue_complete", "text": "Elder Theron mentioned a cave northwest of the village. Sounds dangerous."},
 				{"flag": "chapter1_complete", "text": "The Whispering Cave? Northwest of here. Bring potions."},
-				{"flag": "rat_king_defeated", "text": "That castle on the eastern ridge... I'd swear it wasn't there last week."},
+				{"flag": "rat_king_defeated", "text": "That castle on the ridge past Harmonia... I'd swear it wasn't there last week."},
 				{"flag": "world1_mordaine_defeated", "text": "That portal south of the bridge leads somewhere... different."},
 			],
 		},
@@ -730,7 +730,7 @@ func _place_wanderers() -> void:
 			"path": [Vector2(30, 9), Vector2(33, 9), Vector2(33, 13), Vector2(30, 13)],
 			"hints": [
 				{"flag": "", "text": "I heard there's a village to the west. Follow the bridges!"},
-				{"flag": "prologue_complete", "text": "Frosthold is up north in the ice fields. Eldertree is in the forest."},
+				{"flag": "prologue_complete", "text": "Frosthold is out west, up in the ice fields. Eldertree is in the forest."},
 				{"flag": "chapter3_complete", "text": "Something terrible lurks in that cave... the ground shakes at night."},
 				{"flag": "world1_mordaine_defeated", "text": "The world feels... wider now. Like a door opened somewhere."},
 			],
@@ -742,10 +742,10 @@ func _place_wanderers() -> void:
 			"archetype": "guard",
 			"path": [Vector2(12, 20), Vector2(12, 24), Vector2(8, 24), Vector2(8, 20)],
 			"hints": [
-				{"flag": "", "text": "Harmonia Village is just south of here. Talk to Elder Theron."},
+				{"flag": "", "text": "Harmonia Village is just southwest of here. Talk to Elder Theron."},
 				{"flag": "prologue_complete", "text": "The cave northwest of the village... it whispers at night."},
 				{"flag": "chapter1_complete", "text": "That cave goes deep. Five floors, they say. A king of rats at the bottom."},
-				{"flag": "rat_king_defeated", "text": "You actually beat it? Then look east — the castle is showing itself now. That's not a coincidence."},
+				{"flag": "rat_king_defeated", "text": "You actually beat it? Then look past the cave — the castle is showing itself now. That's not a coincidence."},
 				{"flag": "world1_mordaine_defeated", "text": "Beyond the portal... they say the world looks completely different."},
 			],
 		},
@@ -1134,7 +1134,7 @@ func _place_signposts() -> void:
 	var signs = [
 		# Near default spawn — point toward village and cave
 		{"pos": Vector2(35, 24), "text": "← Harmonia Village"},
-		{"pos": Vector2(35, 20), "text": "↑ Whispering Cave"},
+		{"pos": Vector2(35, 20), "text": "← Whispering Cave"},
 		# Central crossroads
 		{"pos": Vector2(30, 15), "text": "↑ Eldertree / ← Frosthold"},
 		# (50,15) was unreachable — no cell within two tiles of it lets a body stand, so the sign could
@@ -1148,12 +1148,12 @@ func _place_signposts() -> void:
 		# Dragon cave warnings
 		{"pos": Vector2(13, 9), "text": "⚠ Glacial Sanctum — Ice Dragon"},
 		{"pos": Vector2(72, 14), "text": "⚠ Abyssal Hollow — Shadow Dragon"},
-		{"pos": Vector2(60, 58), "text": "⚠ Stormspire — Lightning Dragon"},
+		{"pos": Vector2(8, 57), "text": "⚠ Stormspire — Lightning Dragon"},
 		{"pos": Vector2(81, 51), "text": "⚠ Infernal Grotto — Fire Dragon"},
 		# Ironhaven approach
 		{"pos": Vector2(79, 57), "text": "→ Ironhaven Village"},
 		# World portal signpost (appears regardless — context clue)
-		{"pos": Vector2(88, 30), "text": "→ World Portal  ⚙ Mundane Sprawl"},
+		{"pos": Vector2(88, 30), "text": "← World Portal  ⚙ Mundane Sprawl"},
 		# Deep Sandrift: the only thing out here, and it is pointing at the only other thing out here.
 		{"pos": Vector2(11, 65), "text": "↦ nothing this way (surveyed twice)"},
 		# Scriptura and the Warren were the only two W1 destinations with a transition and NO sign

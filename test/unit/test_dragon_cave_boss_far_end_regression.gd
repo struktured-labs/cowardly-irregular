@@ -61,6 +61,10 @@ func _flood_reach(cave, floor_num: int, start: Vector2i, goal: Vector2i) -> bool
 	var active := {}
 	for sw_id in (cave.switch_effects as Dictionary):
 		active[sw_id] = true
+	# "Solved" also means every cold brazier lit (DungeonFire): its crust is floor.
+	var lit := {}
+	for br in DungeonFire.scan_braziers(cave.floor_layouts):
+		lit[str(br["id"])] = true
 	var layout: Array = cave.floor_layouts[floor_num]
 	var seen := {}
 	var stack: Array = [start]
@@ -78,7 +82,7 @@ func _flood_reach(cave, floor_num: int, start: Vector2i, goal: Vector2i) -> bool
 			var r: String = str(layout[q.y])
 			if q.x < 0 or q.x >= r.length():
 				continue
-			if not DungeonPuzzleLayer.is_walkable(cave.floor_layouts, cave.switch_effects, floor_num, q, active):
+			if not DungeonPuzzleLayer.is_walkable(cave.floor_layouts, cave.switch_effects, floor_num, q, active) and not DungeonFire.is_crusted(cave.floor_layouts, cave.brazier_effects, floor_num, q, lit):
 				continue
 			stack.append(q)
 	return false

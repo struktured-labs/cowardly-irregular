@@ -146,10 +146,13 @@ def call_gpt(client, prompt, refs, quality, max_retries=3):
             return Image.open(io.BytesIO(base64.b64decode(resp.data[0].b64_json)))
         except Exception as e:
             msg = str(e).lower()
-            if "rate" in msg or "429" in msg:
-                time.sleep(30 * (attempt + 1))
-            elif any(k in msg for k in ("billing", "quota", "insufficient")):
+            # Billing FIRST: an empty account also answers 429 ("no credits remaining"), so the rate arm
+            # below slept on it 3x and died as a reasonless "failed after retries". Same fix as
+            # regen_archetype_portraits.call_gpt, whose own self-test pins the order.
+            if any(k in msg for k in ("billing", "quota", "insufficient", "credit")):
                 raise
+            elif "rate" in msg or "429" in msg:
+                time.sleep(30 * (attempt + 1))
             else:
                 print(f"  Error: {e}; retry"); time.sleep(5)
     raise RuntimeError("failed after retries")

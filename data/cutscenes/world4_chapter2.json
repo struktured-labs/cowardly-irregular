@@ -175,7 +175,11 @@
     },
     {
       "type": "narration",
-      "text": "The PA Announcer stood in front of the station's speaker panel. The PA system ran through every corridor, every cafeteria, every break room. The Announcer could feel its frequency the way you feel a draft under a door. She had a broadcast access code \u2014 they'd issued it to her the moment she became a PA Announcer, because the PA system needed operators, and operators needed access, and the Director had not anticipated that an operator might decide what to broadcast."
+      "text": "The PA Announcer stood in front of the station's speaker panel. The PA system ran through every corridor, every cafeteria, every break room. The Announcer could feel its frequency the way you feel a draft under a door."
+    },
+    {
+      "type": "narration",
+      "text": "She had a broadcast access code \u2014 they'd issued it to her the moment she became a PA Announcer, because the PA system needed operators, and operators needed access, and the Director had not anticipated that an operator might decide what to broadcast."
     },
     {
       "type": "wait",

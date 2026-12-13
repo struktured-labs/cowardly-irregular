@@ -253,6 +253,7 @@ def main():
     w = int(SEAM_S * SR)
     rows = []
     padded = []
+    skipped_desktop_only = []
     for key, meta in sorted(tracks.items()):
         ## ⛔ TWO QUESTIONS, TWO CORPORA — and I fixed the FIXER first and left
         ## this behind, which is the exact shape @cowir-sfx measured across the
@@ -270,6 +271,12 @@ def main():
         ## so the tool fixed a population its own detector could not report.
         is_stinger = bool(meta.get("stinger"))
         if not meta.get("loop") and not is_stinger:
+            continue
+        ## A WEB TIER (--from) does not carry a desktop_only track: make_web_stage.sh keeps it out of the
+        ## pck. Auditing its transcode warned on audio no web player hears (2026-12-02: all five
+        ## crossings on a 24k run were desktop_only themes). The masters run still measures them.
+        if CORPUS_DIR and meta.get("desktop_only"):
+            skipped_desktop_only.append(key)
             continue
         path = meta.get("file", "")
         if path and CORPUS_DIR:
@@ -322,6 +329,8 @@ def main():
     ## different audio, and both print the same sentence.
     print("\n  corpus: %s" % (CORPUS_DIR if CORPUS_DIR else "assets/audio/music (MASTERS — not what the web build ships)"))
     print("  %d looping beds measured, %d jump more than %.0f dB" % (len(rows), len(jumps), JUMP_DB))
+    if skipped_desktop_only:
+        print("  %d desktop_only track(s) skipped: the web build does not ship them" % len(skipped_desktop_only))
 
     ## 🔑 A CLEAN REPORT MUST STATE ITS MARGIN. "0 jump more than 12 dB" is true of a
     ## corpus whose worst bed sits at 3 dB and of one sitting at 11.99, and those are

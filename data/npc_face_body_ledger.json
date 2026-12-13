@@ -102,7 +102,7 @@
     "body_sha256": "ece38b6bdf0a244bf587b66c82a2726d96ae1150b0989c8f34146b229e45e886",
     "verdict": "match",
     "reason": "Both are adult males with no facial hair, similar helmet, and matching blue outfit.",
-    "who": "Compliance Officer @ EnrichmentAnnexInterior.gd, Warden Trygg @ FrostholdWardenHutInterior.gd, Drogal the Watcher @ IronhavenWatchtowerInterior.gd, Clem the Lamplighter @ BrasstonVillage.gd, Ranger Ivy @ EldertreeVillage.gd, Guard Ingrid @ FrostholdVillage.gd, Guard Boris @ HarmoniaVillage.gd, War Veteran Koss @ IronhavenVillage.gd, Carriers Reg @ MapleHeightsVillage.gd, Crossing Guard @ MapleHeightsVillage.gd, ADMIN-01 @ NodePrimeVillage.gd, FIREWALL-ALPHA @ NodePrimeVillage.gd, Shift Foreman Grix @ RivetRowVillage.gd, Plaza Warden @ ScripturaPlaza.gd, Patroller Sven @ HarmoniaVillage.gd, CRON_JOB_04 @ NodePrimeVillage.gd"
+    "who": "Compliance Officer @ EnrichmentAnnexInterior.gd, Warden Trygg @ FrostholdWardenHutInterior.gd, Drogal the Watcher @ IronhavenWatchtowerInterior.gd, Clem the Lamplighter @ BrasstonVillage.gd, Ranger Ivy @ EldertreeVillage.gd, Guard Ingrid @ FrostholdVillage.gd, Guard Boris @ HarmoniaVillage.gd, War Veteran Koss @ IronhavenVillage.gd, Mail Carrier Reg @ MapleHeightsVillage.gd, Crossing Guard @ MapleHeightsVillage.gd, ADMIN-01 @ NodePrimeVillage.gd, Firewall Attendant @ NodePrimeVillage.gd, Shift Foreman Grix @ RivetRowVillage.gd, Plaza Warden @ ScripturaPlaza.gd, Patroller Sven @ HarmoniaVillage.gd, CRON_JOB_04 @ NodePrimeVillage.gd"
   },
   "herbalist|priestess": {
     "face_sha256": "bc214e6096ddd45044eee1eb11fbd3fc5610df2a181bc0f0ea524972c3060eca",

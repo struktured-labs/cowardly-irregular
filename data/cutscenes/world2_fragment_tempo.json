@@ -5,7 +5,7 @@
   "trigger": "tempo_rush_defeated",
   "background": "maple_heights_street",
   "location": "maple_heights_outroad",
-  "description": "Found on the road outside Maple Heights after defeating the Tempo of Rush Hour. A delivery receipt, crumpled in the way of something that was in a pocket through every stop on a route that never ended, with an address that doesn't exist on any map.",
+  "description": "Found on the road outside Maple Heights after defeating the Tempo of the Rush Hour. A delivery receipt, crumpled in the way of something that was in a pocket through every stop on a route that never ended, with an address that doesn't exist on any map.",
   "steps": [
     {
       "type": "letterbox_in",
@@ -43,13 +43,13 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Tempo of Rush Hour",
+          "speaker": "Tempo of the Rush Hour",
           "text": "Every delivery on time. Every route optimized. I could run the whole district in under forty minutes if the lights cooperated.",
           "theme": "enemy",
           "portrait": "masterite_tempo_suburban"
         },
         {
-          "speaker": "Tempo of Rush Hour",
+          "speaker": "Tempo of the Rush Hour",
           "text": "I never once stopped to read what I was carrying.",
           "theme": "enemy",
           "portrait": "masterite_tempo_suburban"
@@ -64,13 +64,13 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Tempo of Rush Hour",
+          "speaker": "Tempo of the Rush Hour",
           "text": "There was always another stop. Always a window closing. Always a reason why reading it was a problem for the next leg.",
           "theme": "enemy",
           "portrait": "masterite_tempo_suburban"
         },
         {
-          "speaker": "Tempo of Rush Hour",
+          "speaker": "Tempo of the Rush Hour",
           "text": "I ran every route in this district. And I have no idea what any of it was for.",
           "theme": "enemy",
           "portrait": "masterite_tempo_suburban"
@@ -85,7 +85,7 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Tempo of Rush Hour",
+          "speaker": "Tempo of the Rush Hour",
           "text": "I hope whatever it was got where it needed to go.",
           "theme": "enemy",
           "portrait": "masterite_tempo_suburban"

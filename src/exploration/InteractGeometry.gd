@@ -190,6 +190,59 @@ static func facing_allows(player: Node2D, target: Node2D) -> bool:
 	return facing.dot(to_target.normalized()) >= FACING_COS_MIN
 
 
+## Where the player is looking, as a unit vector (OverworldPlayer.Direction {DOWN, UP, LEFT, RIGHT} = 0..3).
+static func facing_vector(player: Node2D) -> Vector2:
+	if "current_direction" in player:
+		match player.current_direction:
+			0, "down": return Vector2.DOWN
+			1, "up": return Vector2.UP
+			2, "left": return Vector2.LEFT
+			3, "right": return Vector2.RIGHT
+	elif "facing_direction" in player and player.facing_direction is Vector2:
+		return player.facing_direction
+	return Vector2.DOWN
+
+
+## ⛔ A ZONE LISTENER MUST NOT EAT A PRESS THAT THE PRESS PROBE WOULD HAVE LANDED ON SOMETHING NEARER.
+## Press-zone classes (TallyWall, QuestExaminePoint, BulletinBoard, SavePoint ...) read ui_accept in `_input`
+## and mark it handled, which runs BEFORE OverworldPlayer's `_unhandled_input` ever emits
+## `interaction_requested` — so OverworldController's nearest-anchor arbitration never saw the press at all.
+## TallyWall's grab circle is 96px (3 tiles) and it was parked "beside the treasure chamber" on Whispering
+## Cave floor 5: standing IN or beside the chest and pressing confirm examined the tally wall instead,
+## and the chest could not be opened from anywhere inside that circle.
+##
+## The zone class asks here first. This mirrors the controller's physics probe (facing point at the probe
+## reach, then the feet) and answers true when something with `interact()` — a chest, an NPC — is hit there
+## AND its anchor is strictly nearer the player than the zone's own. Strictly-nearer is asymmetric, so two
+## contenders can never both yield and leave the press dead; the zone still wins when it is the closer thing.
+static func press_yields_to_nearer(zone: Node2D, player: Node2D = null) -> bool:
+	if zone == null or not zone.is_inside_tree():
+		return false
+	if player == null:
+		player = zone.get_tree().get_first_node_in_group("player") as Node2D
+	if player == null or not player.is_inside_tree():
+		return false
+	var space := player.get_world_2d().direct_space_state
+	if space == null:
+		return false
+	var from: Vector2 = feet(player)
+	var reach: float = PROBE_REACH_MODE7 if is_mode7() else PROBE_REACH_FLAT
+	var zone_d2: float = anchor(zone).distance_squared_to(from)
+	for point in [from + facing_vector(player) * reach, from]:
+		var q := PhysicsPointQueryParameters2D.new()
+		q.position = point
+		q.collide_with_areas = true
+		q.collide_with_bodies = false
+		q.collision_mask = LAYER_INTERACTABLE
+		for hit in space.intersect_point(q):
+			var c = hit.get("collider", null)
+			if c == null or c == zone or not is_instance_valid(c) or not (c is Node2D) or not c.has_method("interact"):
+				continue
+			if anchor(c).distance_squared_to(from) < zone_d2:
+				return true
+	return false
+
+
 ## Shared trigger-collision builder (replaces 9 copy-pasted helpers + inline blocks).
 static func setup_trigger_collision(area: Area2D, size: Vector2, offset: Vector2 = Vector2.ZERO) -> void:
 	var collision := CollisionShape2D.new()

@@ -155,8 +155,8 @@ func test_unauthored_reentry_is_not_inside_a_wall_or_on_a_stair() -> void:
 		var fallback := _fallback_for(cave)
 		for floor_num in floors:
 			var rows: Array = cave.floor_layouts[floor_num]
-			var map_w: int = cave.MAP_WIDTH
-			var map_h: int = cave.MAP_HEIGHT
+			var map_w: int = _floor_size(cave, floor_num).x
+			var map_h: int = _floor_size(cave, floor_num).y
 			cave._generate_map_for_floor(floor_num)
 			var spawn: Vector2 = cave.spawn_points["default"]
 			var expected: Vector2 = DragonCave.entrance_spawn_px(rows, Vector2(-1, -1), map_w, map_h, TILE, fallback)
@@ -197,11 +197,11 @@ func test_penultimate_crystal_floor_reentry_stands_on_open_ground() -> void:
 		assert_eq(cave.player.position, spawn, "%s player is not standing on the floor's default spawn" % path.get_file())
 		var rows: Array = cave.floor_layouts[floor_num]
 		var cell := Vector2i(int(floor(spawn.x / float(TILE))), int(floor(spawn.y / float(TILE))))
-		var ch := _char_at(rows, cell.x, cell.y, cave.MAP_WIDTH, cave.MAP_HEIGHT)
+		var ch := _char_at(rows, cell.x, cell.y, _floor_size(cave, floor_num).x, _floor_size(cave, floor_num).y)
 		assert_false(_blocked(ch), "%s floor %d re-entry cell %s is '%s'" % [path.get_file(), floor_num, cell, ch])
 		var radius := _player_radius(cave.player)
 		assert_gt(radius, 0.0, "the player body has a circle — otherwise the wall check is not about the body that moves")
-		assert_false(_in_stair(spawn.x, spawn.y, _last_stairs(rows, cave.MAP_WIDTH, cave.MAP_HEIGHT)),
+		assert_false(_in_stair(spawn.x, spawn.y, _last_stairs(rows, _floor_size(cave, floor_num).x, _floor_size(cave, floor_num).y)),
 			"%s floor %d re-entry is inside a stair sensor" % [path.get_file(), floor_num])
 		cave.free()
 
@@ -211,3 +211,10 @@ func _player_radius(player: Node) -> float:
 		if c is CollisionShape2D and (c as CollisionShape2D).shape is CircleShape2D:
 			return ((c as CollisionShape2D).shape as CircleShape2D).radius
 	return -1.0
+
+
+## A DragonCave floor may be its own size; WhisperingCave is not a DragonCave and keeps one size.
+func _floor_size(cave, floor_num: int) -> Vector2i:
+	if cave.has_method("floor_size"):
+		return cave.floor_size(floor_num)
+	return Vector2i(cave.MAP_WIDTH, cave.MAP_HEIGHT)

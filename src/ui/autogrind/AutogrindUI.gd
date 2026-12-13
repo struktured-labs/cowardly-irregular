@@ -221,6 +221,7 @@ var _undo_snapshot: Dictionary = {}
 var _footer_label: Label = null
 var _footer_bottom: float = 0.0
 var _grid_scroll: float = 0.0
+var _cell_width: float = 0.0
 var _scrolling: bool = false
 var _status_panel: Control
 ## The party rows the status panel holds, so a rebuild removes exactly these and nothing it happens to share a y band with.
@@ -398,8 +399,8 @@ func _build_ui() -> void:
 	# Content starts below the header, which is as tall as its own text.
 	# Reserve the footer from its measured toggle + hint height, never a scaled 104 that
 	# starves the grid at 2.0x (rows were 296px in a 256px viewport).
-	var content_y: float = 16.0 + _grew(40)
-	var content_h: float = vp_size.y - content_y - _footer_reserve()
+	var content_y: float = 16.0 + _header_h()
+	var content_h: float = vp_size.y - content_y - _footer_reserve(vp_size)
 	var grid_width = vp_size.x * 0.65
 	var status_width = vp_size.x * 0.35 - 24
 
@@ -439,19 +440,39 @@ func _header_stat_width(font: Font, px: int, text: String, reserve: String) -> f
 		font.get_string_size(reserve, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
 
 
+## The header band holds one line: its own text plus 8 px a side, never under the 40 px it was at 100% (a scaled 80 took row 2 off the grid at 200%).
+func _header_h() -> float:
+	return maxf(40.0, _header_line_h() + 16.0)
+
+
+## The taller of the stats' face and the title's theme face, so neither line leaves the band.
+func _header_line_h() -> float:
+	var px: int = TextScale.scaled(14)
+	var h := float(px)
+	for f in [UiFont.display(), _label_face()]:
+		if f is Font:
+			h = maxf(h, (f as Font).get_height(px))
+	return h
+
+
+## Where the header's text starts: centred in the band, but no lower than it sat at 100%.
+func _header_text_y() -> float:
+	return minf(_grew(16), 8.0 + (_header_h() - _header_line_h()) / 2.0)
+
+
 func _build_header(vp_size: Vector2) -> void:
 	"""Build header with title and stats"""
 	var header_bg = ColorRect.new()
 	header_bg.color = PANEL_COLOR
 	header_bg.name = "Header"
 	header_bg.position = Vector2(8, 8)
-	header_bg.size = Vector2(vp_size.x - 16, _grew(40))
+	header_bg.size = Vector2(vp_size.x - 16, _header_h())
 	add_child(header_bg)
 	_add_pixel_border(header_bg, header_bg.size)
 
 	var title = Label.new()
 	title.text = "AUTOGRIND RULES - %s" % _region_name
-	title.position = Vector2(16, _grew(16))
+	title.position = Vector2(16, _header_text_y())
 	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", HEADER_COLOR)
 	add_child(title)
@@ -468,7 +489,7 @@ func _build_header(vp_size: Vector2) -> void:
 	var corr_w: float = _header_stat_width(stat_font, stat_px, corr_text, "Corr: 9.9")
 	var battles_w: float = _header_stat_width(stat_font, stat_px, battles_text, "Battles: 9999")
 	var stats_x: float = vp_size.x - 24.0 - (eff_w + stat_gap + corr_w + stat_gap + battles_w)
-	var stat_y: float = _grew(16)
+	var stat_y: float = _header_text_y()
 	var stat_h: float = float(stat_font.get_height(stat_px)) if stat_font else _grew(24)
 
 	var eff_label = Label.new()
@@ -742,15 +763,15 @@ func _build_status_panel(panel_size: Vector2) -> Control:
 			var entry = history[history.size() - show_count + i]
 			var dur_min = int(entry.get("duration_sec", 0)) / 60
 			var dur_sec = int(entry.get("duration_sec", 0)) % 60
-			var line_text = "#%d  %db  %dxp  %d:%02d  %s" % [
-				history.size() - show_count + i + 1,
+			var line_text = "%s  %db  %dxp  %d:%02d  %s" % [
+				_session_when(entry),
 				entry.get("battles", 0),
 				entry.get("total_exp", 0),
 				dur_min, dur_sec,
 				entry.get("reason", "?"),
 			]
 			var line = Label.new()
-			line.text = line_text
+			line.text = _fit_session_row(line_text, _session_row_width(panel_size))
 			line.position = Vector2(12, y)
 			line.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			line.add_theme_color_override("font_color", Color(0.6, 0.6, 0.7))
@@ -860,19 +881,17 @@ func _build_footer(vp_size: Vector2) -> void:
 	footer.text = _hint_strip_text()
 	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
-	var tog_px: int = TextScale.scaled(14)
+	var tog_px: int = _toggle_px()
 	var ls_key: String = _pad_or_key(InputProfileManager.button_name_for_index(JOY_BUTTON_X), "H")
-	## Each toggle is as wide as its own widest caption ("OFF") in the face: 200 held 304 px of PERMADEATH at 1.25x.
-	var tog_w: float = maxf(_grew(200), maxf(_text_width_in_tree("%s LUDICROUS: OFF" % ls_key, tog_px),
-		_text_width_in_tree("OPTIONS / [P] PERMADEATH: OFF", tog_px)) + 2.0 * _grew(8))
+	var plan := _footer_plan(vp_size)
+	var tog_w: float = plan["tog_w"]
 	var tog_pad := _grew(6)
-	var tog_line: float = UiFont.display().get_height(tog_px) if UiFont.display() else float(tog_px)
-	var tog_h := maxf(_grew(28), tog_line + 2.0 * tog_pad)
+	var tog_h: float = plan["tog_h"]
 	# One line at 1.0x, three at 2.0x: anchor the strip by its own height or it leaves the screen.
 	footer.autowrap_mode = TextServer.AUTOWRAP_WORD
 	add_child(footer)
-	footer.size = Vector2(vp_size.x - 16.0 - (tog_w * 2.0 + 20.0), 0.0)
-	_footer_bottom = vp_size.y
+	footer.size = Vector2(float(plan["strip_w"]), 0.0)
+	_footer_bottom = float(plan["bottom"])
 	_anchor_footer()
 
 	# Ludicrous speed toggle button
@@ -917,7 +936,7 @@ func _build_footer(vp_size: Vector2) -> void:
 	_add_pixel_border(pd_btn, pd_btn.size)
 
 	_permadeath_toggle_label = Label.new()
-	_permadeath_toggle_label.text = "OPTIONS / [P] PERMADEATH: %s" % ("ON" if _staking_on() else "OFF")
+	_permadeath_toggle_label.text = _permadeath_caption(_staking_on())
 	_permadeath_toggle_label.position = Vector2(_grew(8), tog_pad)
 	_permadeath_toggle_label.add_theme_font_size_override("font_size", tog_px)
 	_permadeath_toggle_label.add_theme_color_override(
@@ -940,6 +959,8 @@ func _refresh_grid() -> void:
 		child.name = "Freed%d" % child.get_instance_id()
 		child.queue_free()
 
+	_cell_width = 0.0
+	_cell_width = _measure_cell_w()
 	var row_h := _grid_row_height()
 	var y_offset: float = -_grid_scroll
 	for row_idx in range(rules.size()):
@@ -1003,12 +1024,67 @@ func _grid_top() -> float:
 
 
 ## Footer toggles plus the hint strip, measured from the face, not a scaled 104.
-func _footer_reserve() -> float:
-	var tog_px: int = TextScale.scaled(14)
+func _footer_reserve(vp_size: Vector2) -> float:
+	return float(_footer_plan(vp_size)["reserve"])
+
+
+func _toggle_px() -> int:
+	return TextScale.scaled(14)
+
+
+## Each toggle is as wide as its own widest caption ("OFF") in the face: 200 held 304 px of PERMADEATH at 1.25x.
+func _toggle_w() -> float:
+	var ls_key: String = _pad_or_key(InputProfileManager.button_name_for_index(JOY_BUTTON_X), "H")
+	return maxf(_grew(200), maxf(_text_width_in_tree("%s LUDICROUS: OFF" % ls_key, _toggle_px()),
+		_text_width_in_tree(_permadeath_caption(false), _toggle_px())) + 2.0 * _grew(8))
+
+
+func _toggle_h() -> float:
 	var f: Font = UiFont.display()
-	var tog_line: float = f.get_height(tog_px) if f else float(tog_px)
-	var tog_h := maxf(_grew(28), tog_line + 2.0 * _grew(6))
-	return tog_h + 8.0 + maxf(_grew(24), tog_line + 4.0)
+	var tog_line: float = f.get_height(_toggle_px()) if f else float(_toggle_px())
+	return maxf(_grew(28), tog_line + 2.0 * _grew(6))
+
+
+## The strip's tallest wording (Delete / Operator / Undo / none) at width w, measured as _anchor_footer measures it.
+func _strip_height_at(probe: Label, w: float) -> float:
+	probe.size = Vector2(w, 0.0)
+	var h := 0.0
+	for word in ["Delete", "Operator", "Undo", ""]:
+		probe.text = _hint_strip_text("", word)
+		h = maxf(h, float(probe.get_line_count() * probe.get_line_height()))
+	return h
+
+
+## Beside the toggles while that is shorter, else a full-width row above them: at 200% the side column was 268 px and 9 lines tall, over the grid.
+func _footer_plan(vp_size: Vector2) -> Dictionary:
+	var tog_w := _toggle_w()
+	var tog_h := _toggle_h()
+	var f: Font = UiFont.display()
+	var tog_line: float = f.get_height(_toggle_px()) if f else float(_toggle_px())
+	var side_w := vp_size.x - 16.0 - (tog_w * 2.0 + 20.0)
+	var full_w := vp_size.x - 16.0
+	var floor_reserve := tog_h + 8.0 + maxf(_grew(24), tog_line + 4.0)
+	var plan := {"stacked": false, "tog_w": tog_w, "tog_h": tog_h, "strip_w": side_w, "bottom": vp_size.y, "reserve": floor_reserve}
+	if not is_inside_tree():
+		return plan
+	var probe := Label.new()
+	probe.add_theme_font_size_override("font_size", _toggle_px())
+	probe.autowrap_mode = TextServer.AUTOWRAP_WORD
+	add_child(probe)
+	var side_h := _strip_height_at(probe, maxf(1.0, side_w))
+	var full_h := _strip_height_at(probe, full_w)
+	remove_child(probe)
+	probe.free()
+	var side_total := maxf(tog_h + 8.0, maxf(_grew(24), side_h + 4.0))
+	var stacked_total := tog_h + 8.0 + maxf(_grew(24), full_h + 4.0)
+	if stacked_total < side_total:
+		plan["stacked"] = true
+		plan["strip_w"] = full_w
+		plan["bottom"] = vp_size.y - tog_h - 8.0
+		plan["reserve"] = maxf(floor_reserve, stacked_total)
+	else:
+		plan["reserve"] = maxf(floor_reserve, side_total)
+	return plan
 
 
 ## A row is as tall as its own wrapped text: a literal CELL_HEIGHT cut 5px off every condition cell
@@ -1100,7 +1176,7 @@ func _grid_row_height() -> float:
 	var h := floor_h
 	for rule in rules:
 		for c in rule.get("conditions", []):
-			h = max(h, _wrapped_cell_text_height(f, _format_condition(c), float(CELL_WIDTH - 8)))
+			h = max(h, _wrapped_cell_text_height(f, _format_condition(c), _cell_w() - 8.0))
 		for a in rule.get("actions", []):
 			# An action with an icon gets a narrower text box, so it wraps into MORE lines -- measure
 			# each action at the width IT will be given, not at one nominal inner width.
@@ -1126,10 +1202,42 @@ func _label_face() -> Font:
 	return f
 
 
+## A rule cell is as wide as its longest word needs, never under 120: at 200% "GRINDING" split mid-word in a fixed 120.
+func _cell_w() -> float:
+	return _cell_width if _cell_width > 0.0 else _measure_cell_w()
+
+
+## Measured once per grid build (`_refresh_grid`), since every cell, label and click area asks for it.
+func _measure_cell_w() -> float:
+	var w := float(CELL_WIDTH)
+	var f: Font = _label_face()
+	if f == null:
+		return w
+	var px: int = TextScale.scaled(14)
+	for rule in rules:
+		for c in rule.get("conditions", []):
+			w = maxf(w, _longest_word_w(f, px, _format_condition(c)) + 8.0)
+		for a in rule.get("actions", []):
+			w = maxf(w, _longest_word_w(f, px, _format_action(a)) + float(CELL_WIDTH) - _action_text_width_at(a, float(CELL_WIDTH)))
+	return ceilf(w)
+
+
+## One face for the whole pass: `_text_width_in_tree` parents a probe Label per call, which per word made a rebuild slow enough to miss a frame.
+func _longest_word_w(f: Font, px: int, text: String) -> float:
+	var w := 0.0
+	for word in text.replace("\n", " ").split(" ", false):
+		w = maxf(w, f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+	return w
+
+
 ## The inner width an action cell's label is given: insetting past the icon costs 20px of it.
 func _action_text_width(action: Dictionary) -> float:
+	return _action_text_width_at(action, _cell_w())
+
+
+func _action_text_width_at(action: Dictionary, cell_w: float) -> float:
 	var has_icon: bool = action.get("type", "") == "member_ability" and str(action.get("ability", "")) != ""
-	return float(CELL_WIDTH) - (24.0 if has_icon else 4.0) - 4.0
+	return cell_w - (24.0 if has_icon else 4.0) - 4.0
 
 
 ## Measured off the FONT at the width the cell will give it, never off a node's rect: a Label's
@@ -1159,7 +1267,7 @@ func _draw_rule_row(row_idx: int, rule: Dictionary, y_offset: float, row_h: floa
 		if not is_enabled:
 			cell.modulate.a = 0.4
 		_grid_container.add_child(cell)
-		x_offset += CELL_WIDTH
+		x_offset += _cell_w()
 
 		# AND connector
 		if i < conditions.size() - 1:
@@ -1204,7 +1312,7 @@ func _draw_rule_row(row_idx: int, rule: Dictionary, y_offset: float, row_h: floa
 		if not is_enabled:
 			cell.modulate.a = 0.4
 		_grid_container.add_child(cell)
-		x_offset += CELL_WIDTH + CELL_PADDING
+		x_offset += _cell_w() + CELL_PADDING
 
 	# Empty action hint
 	if actions.size() < MAX_ACTIONS:
@@ -1226,17 +1334,17 @@ func _create_condition_cell(row_idx: int, cond_idx: int, condition: Dictionary, 
 	if h < 0.0:
 		h = _grid_row_height()
 	var cell = Control.new()
-	cell.custom_minimum_size = Vector2(CELL_WIDTH, h)
+	cell.custom_minimum_size = Vector2(_cell_w(), h)
 	cell.set_meta("cell_type", "condition")
 	cell.set_meta("row", row_idx)
 	cell.set_meta("index", cond_idx)
 
 	var bg = ColorRect.new()
 	bg.color = CONDITION_COLOR
-	bg.size = Vector2(CELL_WIDTH, h)
+	bg.size = Vector2(_cell_w(), h)
 	cell.add_child(bg)
 
-	_add_pixel_border(cell, Vector2(CELL_WIDTH, h))
+	_add_pixel_border(cell, Vector2(_cell_w(), h))
 
 	var label = Label.new()
 	label.text = _format_condition(condition)
@@ -1254,11 +1362,11 @@ func _create_condition_cell(row_idx: int, cond_idx: int, condition: Dictionary, 
 	# (160, 49) one line later -- the recompute happens on a later pass, so an immediate assignment
 	# clamps against the unwrapped width and a 112px box became 160px inside a 120px cell. Reading
 	# the minimum first does not force it either (same 160). Applied after the pass, the box holds.
-	label.set_deferred("size", Vector2(CELL_WIDTH - 8, h - 8.0))
+	label.set_deferred("size", Vector2(_cell_w() - 8, h - 8.0))
 	cell.add_child(label)
 
 	# Mouse: click to edit, hover to highlight
-	MenuMouseHelper.make_clickable(cell, cond_idx, CELL_WIDTH, h,
+	MenuMouseHelper.make_clickable(cell, cond_idx, _cell_w(), h,
 		func() -> void: _on_grid_cell_clicked(cell),
 		func() -> void: _on_grid_cell_hover(cell))
 
@@ -1270,17 +1378,17 @@ func _create_action_cell(row_idx: int, act_idx: int, action: Dictionary, h: floa
 	if h < 0.0:
 		h = _grid_row_height()
 	var cell = Control.new()
-	cell.custom_minimum_size = Vector2(CELL_WIDTH, h)
+	cell.custom_minimum_size = Vector2(_cell_w(), h)
 	cell.set_meta("cell_type", "action")
 	cell.set_meta("row", row_idx)
 	cell.set_meta("index", act_idx)
 
 	var bg = ColorRect.new()
 	bg.color = ACTION_COLOR
-	bg.size = Vector2(CELL_WIDTH, h)
+	bg.size = Vector2(_cell_w(), h)
 	cell.add_child(bg)
 
-	_add_pixel_border(cell, Vector2(CELL_WIDTH, h))
+	_add_pixel_border(cell, Vector2(_cell_w(), h))
 
 	# An ability action carries an icon at x=4..20, so the text box starts clear of it -- a centred
 	# line in a box that overlaps the icon draws over it (test_no_cell_text_starts_under_its_icon).
@@ -1323,7 +1431,7 @@ func _create_action_cell(row_idx: int, act_idx: int, action: Dictionary, h: floa
 		AbilityIcons.attach_to_cell(cell, str(action.get("ability", "")))
 
 	# Mouse: click to edit, hover to highlight
-	MenuMouseHelper.make_clickable(cell, act_idx, CELL_WIDTH, h,
+	MenuMouseHelper.make_clickable(cell, act_idx, _cell_w(), h,
 		func() -> void: _on_grid_cell_clicked(cell),
 		func() -> void: _on_grid_cell_hover(cell))
 
@@ -1604,7 +1712,7 @@ func _update_cursor() -> void:
 		cell_size = _start_button.size
 	else:
 		cell_pos = target_cell.global_position - _grid_container.global_position + _grid_container.position
-		cell_size = target_cell.custom_minimum_size if target_cell.custom_minimum_size.x > 0 else Vector2(CELL_WIDTH, _grid_row_height())
+		cell_size = target_cell.custom_minimum_size if target_cell.custom_minimum_size.x > 0 else Vector2(_cell_w(), _grid_row_height())
 
 	var border_width = 3
 	var cursor_color = CURSOR_COLOR if not is_editing else Color.CYAN
@@ -1996,6 +2104,33 @@ func _options_ring_spec() -> Dictionary:
 	}
 
 
+## A RECENT SESSIONS row's width: the status panel less its 12 px indent and a 4 px right margin.
+func _session_row_width(panel_size: Vector2) -> float:
+	return maxf(1.0, panel_size.x - 16.0)
+
+
+## The panel does not clip and a Label grows to its text, so a long row's END (the stop reason) is cut to "…" until it fits.
+func _fit_session_row(text: String, width: float) -> String:
+	var f: Font = UiFont.display()
+	var px: int = TextScale.scaled(14)
+	if f == null or f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= width:
+		return text
+	var cut: String = text
+	while cut.length() > 1 and f.get_string_size(cut + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+		cut = cut.left(cut.length() - 1)
+	return cut.strip_edges(false, true) + "…"
+
+
+## When a session ran, as "MM-DD HH:MM" off its timestamp; "#N" was its slot in a history capped at 10, so the newest always read #10.
+func _session_when(entry: Dictionary) -> String:
+	var ts: String = str(entry.get("timestamp", ""))
+	var m := RegEx.create_from_string("^\\d{4}-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})")
+	var r: RegExMatch = m.search(ts)
+	if r == null:
+		return "—"
+	return "%s-%s %s:%s" % [r.get_string(1), r.get_string(2), r.get_string(3), r.get_string(4)]
+
+
 ## Slots 1-3 always (an empty one says so), plus a row for every further slot that holds a preset.
 ## The saved slot a number key loads ([4]..[9]), or -1; each key is spelled out so the binding guards can read it.
 func _custom_slot_for_key(keycode: int) -> int:
@@ -2078,13 +2213,13 @@ func _commit_autogrind_option(chosen_id: String) -> void:
 ## swaps here too rather than hardcoding a face letter that is wrong on half the pads.
 ## `device_name` is a TEST SEAM: without it the pad branch is unreachable headless (no joypads), so
 ## a mutation deleting every derivation would render the keyboard strip and stay green.
-func _hint_strip_text(device_name: String = "") -> String:
+func _hint_strip_text(device_name: String = "", del_word_override: Variant = null) -> String:
 	var confirm: String = InputProfileManager.hint_for_action("ui_accept", device_name)
 	var cancel: String = InputProfileManager.hint_for_action("ui_cancel", device_name)
 	## Keyboard half is the KEY_PLUS arm, NOT ui_menu's own Enter/Escape -- ui_accept and ui_cancel
 	## consume both earlier in the same elif chain, so naming them would name keys that edit a cell.
 	var start: String = _pad_or_key(_pad_name_for_action("ui_menu", device_name), "+")
-	var del_word := _delete_button_word()
+	var del_word: String = _delete_button_word() if del_word_override == null else str(del_word_override)
 	var del_key: String = {"Delete": "Del", "Operator": "C"}.get(del_word, "Ctrl+Z")
 	var del: String = "" if del_word == "" else "%s %s   " % [_pad_or_key(InputProfileManager.button_name_for_index(DELETE_BUTTON, device_name), del_key), del_word]
 	var ludi: String = _pad_or_key(InputProfileManager.button_name_for_index(JOY_BUTTON_X, device_name), "H")
@@ -2106,6 +2241,26 @@ func _options_row_name(id: String) -> String:
 			var paren := label.rfind("(")
 			return (label.substr(0, paren) if paren > 0 else label).strip_edges()
 	return ""
+
+
+## A refusal's way to a verb: the key and the ring row on a keyboard; with a pad, the shoulders that open the ring instead of a key it lacks.
+func _options_route(key: String, row_id: String, device_name: String = "") -> String:
+	var row: String = _options_row_name(row_id)
+	var l_sh: String = InputProfileManager.button_name_for_index(JOY_BUTTON_LEFT_SHOULDER, device_name)
+	if l_sh == "":
+		return "[%s], or OPTIONS ▸ %s" % [key, row]
+	var r_sh: String = InputProfileManager.button_name_for_index(JOY_BUTTON_RIGHT_SHOULDER, device_name)
+	return "%s/%s OPTIONS ▸ %s" % [l_sh, r_sh, row]
+
+
+## A pad has no P key: it reaches permadeath through the options ring its shoulders open, so name those.
+func _permadeath_caption(on: bool, device_name: String = "") -> String:
+	var state: String = "ON" if on else "OFF"
+	var l_sh: String = InputProfileManager.button_name_for_index(JOY_BUTTON_LEFT_SHOULDER, device_name)
+	if l_sh == "":
+		return "OPTIONS / [P] PERMADEATH: %s" % state
+	var r_sh: String = InputProfileManager.button_name_for_index(JOY_BUTTON_RIGHT_SHOULDER, device_name)
+	return "%s/%s OPTIONS / PERMADEATH: %s" % [l_sh, r_sh, state]
 
 
 ## Pad name AND keyboard key when a pad is present; the key alone when it is not.
@@ -3519,7 +3674,7 @@ func _import_scripts() -> void:
 
 	var files = ScriptShareManager.list_exports()
 	if files.is_empty():
-		_log_message("[color=yellow]No export files found. Export first: [E], or OPTIONS ▸ %s.[/color]" % _options_row_name("export"))
+		_log_message("[color=yellow]No export files found. Export first: %s.[/color]" % _options_route("E", "export"))
 		return
 
 	## ⛔ EVERY FILE HERE CAME FROM list_exports(), SO NO REFUSAL ON THIS PATH IS A DESIGNED
@@ -4252,7 +4407,7 @@ func _save_current_as_preset() -> void:
 
 	var slot = _custom_presets.size()
 	if slot >= MAX_CUSTOM_PRESETS:
-		_log_message("[color=yellow]Max %d custom presets. Delete one first: [D], or OPTIONS ▸ %s.[/color]" % [MAX_CUSTOM_PRESETS, _options_row_name("delete_preset")])
+		_log_message("[color=yellow]Max %d custom presets. Delete one first: %s.[/color]" % [MAX_CUSTOM_PRESETS, _options_route("D", "delete_preset")])
 		return
 
 	var preset = {
@@ -4352,6 +4507,31 @@ func _write_presets_atomic(path: String, payload: Variant, what: String) -> bool
 
 
 
+## Keep each entry the console can draw and load (a Dictionary with a rules Array), up to MAX_CUSTOM_PRESETS; warn per drop.
+## One hand-edited bad entry used to reach preset.get() in _build_status_panel, aborting it and taking the whole panel with it.
+func _presets_from_json(data: Array) -> Array:
+	var kept: Array = []
+	for i in data.size():
+		var e: Variant = data[i]
+		if typeof(e) != TYPE_DICTIONARY or typeof((e as Dictionary).get("rules")) != TYPE_ARRAY:
+			push_warning("[AUTOGRIND] Custom preset #%d in %s is not a preset with a rules list (%s); skipped, the rest load" % [i + 1, CUSTOM_PRESETS_PATH, str(e).left(60)])
+			continue
+		if kept.size() >= MAX_CUSTOM_PRESETS:
+			push_warning("[AUTOGRIND] %s holds more than %d presets; #%d and later have no number key and were not loaded" % [CUSTOM_PRESETS_PATH, MAX_CUSTOM_PRESETS, i + 1])
+			break
+		var p: Dictionary = (e as Dictionary).duplicate(true)
+		p["name"] = str(p.get("name", "Custom %d" % (kept.size() + 1)))
+		kept.append(p)
+	return kept
+
+
+## Every entry the file held, junk included, kept beside it before a load drops any, so the next save cannot lose them; "" if not kept.
+func _keep_dropped_presets_copy(entries: Array, path: String) -> String:
+	if AutogrindSystem._test_disable_persistence: return ""
+	var copy_path: String = path + ".dropped"
+	return copy_path if _write_presets_atomic(copy_path, entries, "_keep_dropped_presets_copy") else ""
+
+
 func _load_custom_presets() -> void:
 	"""Load custom presets from user://.
 
@@ -4378,5 +4558,8 @@ func _load_custom_presets() -> void:
 	if not (json.data is Array):
 		push_warning("[AUTOGRIND] Custom presets parsed but root is not an Array (got %s) — file shape changed or hand-edited to wrong root; presets will not load this session" % typeof(json.data))
 		return
-	_custom_presets = json.data
+	_custom_presets = _presets_from_json(json.data)
+	if _custom_presets.size() < (json.data as Array).size():
+		var kept_at: String = _keep_dropped_presets_copy(json.data, CUSTOM_PRESETS_PATH)
+		push_warning("[AUTOGRIND] %d of %d entries in %s were not loaded; your next preset save rewrites the file without them. The original is kept at %s" % [(json.data as Array).size() - _custom_presets.size(), (json.data as Array).size(), CUSTOM_PRESETS_PATH, kept_at if kept_at != "" else "(copy FAILED)"])
 	print("[AUTOGRIND] Loaded %d custom presets" % _custom_presets.size())

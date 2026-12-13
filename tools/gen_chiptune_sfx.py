@@ -11,7 +11,7 @@ FF1's fire is the NES noise channel with a falling period. Ours: that, plus a su
 rumble, bitcrushed for the era, with a short reversed pre-swell as the twist so it still reads as
 magic being cast rather than an explosion.
 """
-import argparse, math, subprocess, sys, tempfile
+import argparse, math, subprocess, sys
 from pathlib import Path
 import numpy as np
 
@@ -805,13 +805,36 @@ def party_ko(dur=0.52, seed=241):
     out /= max(np.max(np.abs(out)), 1e-9); return (out * 0.72).astype(np.float32)
 
 
+def muse_cameo(dur=0.95, seed=229):
+    """muse_cameo — a Muse appearing (#502), for a Bard's petition and a music cameo alike. The
+    banner had no sound at all. A quick plucked climb up a D major 7 (D5 F#5 A5 C#6 D6), each note
+    a short harp-like decay, then the top D held with light vibrato under a high octave shimmer:
+    something arriving, not an attack. Stepped, never slid, and low-passed under 2.4 kHz so the top
+    notes ring without the bright band struktured rejected. Distinct from ability_song, which is a
+    slower held C major triad on a reedy pulse."""
+    rng = np.random.default_rng(seed); n = int(SR * dur)
+    out = np.zeros(n)
+    notes = (587.33, 739.99, 880.00, 1108.73)
+    gap = int(SR * 0.055)
+    for i, f in enumerate(notes):
+        start = i * gap + int(SR * rng.uniform(0.0, 0.004))
+        _place(out, _held(int(SR * 0.22), f, 4.5, 0.50, duty=0.30), start)
+    top = len(notes) * gap
+    tail = n - top
+    _place(out, _held(tail, 1174.66, 1.6, 0.55, duty=0.30, vib_hz=5.5, vib_cents=18.0), top)
+    _place(out, _held(tail, 587.33, 1.8, 0.28, duty=0.5), top)
+    _place(out, _held(tail, 2349.32, 2.4, 0.10, duty=0.5), top)
+    out = _bitcrush(out, bits=6, hold=3); out = _sweep_lowpass(out, 2400.0, 1700.0)
+    out /= max(np.max(np.abs(out)), 1e-9); return (out * 0.80).astype(np.float32)
+
+
 VOICES = {"ui_toggle_on": ui_toggle_on, "staff_hit": staff_hit, "ui_confirm": ui_confirm, "ui_open": ui_open, "portal_hum": portal_hum,
           "scythe_crit": scythe_crit, "strike_dark_hit": strike_dark_hit, "strike_lightning_hit": strike_lightning_hit,
           "shadow_strike": shadow_strike, "fire": fire, "fire_burst": fire_burst, "fire_roar": fire_roar,
           "lightning": lightning, "lightning_snap": lightning_snap, "lightning_chain": lightning_chain,
           "ice": ice, "ice_shatter": ice_shatter, "ice_freeze": ice_freeze,
           "dark": dark,
-          "song": song, "summon": summon, "revive": revive, "riff": riff,
+          "song": song, "summon": summon, "revive": revive, "riff": riff, "muse_cameo": muse_cameo,
           "poison": poison, "earth": earth, "wind": wind, "arcane": arcane,
           "mp_restore": mp_restore, "flee": flee, "cure": cure,
           "escape_run": escape_run,
@@ -871,15 +894,16 @@ def main():
     a = ap.parse_args()
     y = VOICES[a.voice](seed=a.seed)
     _refuse_if_degenerate(a.voice, y)
-    wav = Path(tempfile.mktemp(suffix=".wav"))
     import wave
-    with wave.open(str(wav), "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
-        w.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from repo_scratch import scratch_file
     out = Path(a.out); out.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-c:a", "libvorbis",
-                    "-q:a", "4", "-ac", "1", str(out)], check=True)
-    wav.unlink(missing_ok=True)
+    with scratch_file("cue.wav") as wav:
+        with wave.open(str(wav), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+            w.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-c:a", "libvorbis",
+                        "-q:a", "4", "-ac", "1", str(out)], check=True)
     print("wrote %s (%.2fs, %d bytes)" % (out, len(y) / SR, out.stat().st_size))
 
 

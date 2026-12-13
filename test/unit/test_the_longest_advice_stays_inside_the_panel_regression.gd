@@ -49,8 +49,22 @@ func _render(rule: String) -> Array:
 	return []
 
 
-func test_every_advice_sentence_stays_inside_the_panel() -> void:
+## Every rule the Summary can advise on: the interrupt rules, plus the endings AutogrindSummary lists beside its advice.
+func _advice_rules() -> Array:
 	var rules: Array = AutogrindSystem.interrupt_rules.keys()
+	rules.append_array(Array((load(SUMMARY) as GDScript).get_script_constant_map().get("ADVICE_BEYOND_INTERRUPT_RULES", [])))
+	return rules
+
+
+func test_the_corpus_includes_the_endings_beyond_the_interrupt_rules() -> void:
+	var extra: Array = (load(SUMMARY) as GDScript).get_script_constant_map().get("ADVICE_BEYOND_INTERRUPT_RULES", [])
+	assert_gt(extra.size(), 0, "FLOOR: AutogrindSummary.ADVICE_BEYOND_INTERRUPT_RULES must exist, or a lost battle's advice is never measured")
+	for r in extra:
+		assert_has(_advice_rules(), r, "'%s' is in the measured set" % r)
+
+
+func test_every_advice_sentence_stays_inside_the_panel() -> void:
+	var rules: Array = _advice_rules()
 	assert_gt(rules.size(), 3, "FLOOR: the live rule set must have been read")
 	var checked: int = 0
 	for rule in rules:
@@ -77,7 +91,7 @@ func test_the_longest_sentence_is_in_the_measured_set() -> void:
 	if not s.has_method("_interrupt_advice"):
 		return
 	var longest: int = 0
-	for rule in AutogrindSystem.interrupt_rules.keys():
+	for rule in _advice_rules():
 		longest = maxi(longest, str(s._interrupt_advice(str(rule))).length())
 	assert_gt(longest, 80,
 		"CONTROL: the measured set must contain a sentence long enough to overflow 520px, or the arm above is vacuous")

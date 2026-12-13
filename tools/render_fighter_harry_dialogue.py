@@ -17,8 +17,8 @@ Fighter lines. Later-world files are not approved. Keep this job under $10.
 Usage:
   source /path/to/setenv.sh   # sets ELEVENLABS_API_KEY
   tools/render_fighter_harry_dialogue.py --list data/cutscenes/world1_prologue.json ...
-  tools/render_fighter_harry_dialogue.py --out /tmp/dialogue-voice-fighter-out DATA...
-  tools/render_fighter_harry_dialogue.py --apply-only --out /tmp/dialogue-voice-fighter-out DATA...
+  tools/render_fighter_harry_dialogue.py --out tmp/dialogue-voice-fighter-out DATA...
+  tools/render_fighter_harry_dialogue.py --apply-only --out tmp/dialogue-voice-fighter-out DATA...
 """
 from __future__ import annotations
 
@@ -259,7 +259,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("files", nargs="+", type=Path)
     p.add_argument("--list", action="store_true")
     p.add_argument("--apply-only", action="store_true")
-    p.add_argument("--out", type=Path, default=Path("/tmp/dialogue-voice-fighter-out"))
+    p.add_argument("--out", type=Path, default=None, help="default: tmp/dialogue-voice-fighter-out in --repo")
     p.add_argument("--repo", type=Path, default=REPO)
     p.add_argument("--cap", type=int, default=56, help="Refuse to call ElevenLabs for more than this many new clips")
     p.add_argument("--synth-only", action="store_true",
@@ -270,6 +270,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     args = parse_args()
     repo = args.repo.resolve()
+    args.out = base.work_dir(args.out, repo, "dialogue-voice-fighter-out")
     files = []
     for raw in args.files:
         path = raw if raw.is_absolute() else (Path.cwd() / raw)

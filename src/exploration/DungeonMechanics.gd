@@ -12,8 +12,12 @@ const KEY_CHAR := "K"
 const BOMB_CHAR := "Q"
 const DOOR_CHAR := "G"
 const CRACK_CHAR := "Z"
-const RESOURCE_FOR_PICKUP := {"K": "key", "Q": "bomb"}
-const RESOURCE_FOR_LOCK := {"G": "key", "Z": "bomb"}
+const BIG_KEY_CHAR := "E"
+const BIG_DOOR_CHAR := "V"
+const RESOURCE_FOR_PICKUP := {"K": "key", "Q": "bomb", "E": "big_key"}
+const RESOURCE_FOR_LOCK := {"G": "key", "Z": "bomb", "V": "big_key"}
+## A cave's one Big Key is kept, not spent: it opens every big door in the cave, Zelda style.
+const KEPT_RESOURCES := ["big_key"]
 const TileGeneratorScript = preload("res://src/exploration/TileGenerator.gd")
 
 var _cave: Node = null
@@ -69,6 +73,8 @@ static func resource_available(resource: String, pickups: Array, locks: Array, c
 	for pk in pickups:
 		if str(pk["resource"]) == resource and bool(collected.get(str(pk["id"]), false)):
 			have += 1
+	if resource in KEPT_RESOURCES:
+		return have > 0
 	var spent := 0
 	for lk in locks:
 		if str(lk["resource"]) == resource and bool(opened.get(str(lk["id"]), false)):
@@ -158,16 +164,16 @@ func _on_pickup_entered(body: Node2D, pid: String, marker: Node2D) -> void:
 	_save_persisted_state()
 	if is_instance_valid(marker):
 		marker.queue_free()
-	var sm := get_node_or_null("/root/SoundManager")
-	if sm:
-		# A key on the floor is not a chest: no box, no lid, no latch.
-		sm.play_ui("pickup_small")
 	var resource := ""
 	for pk in scan_pickups(_cave.floor_layouts):
 		if str(pk["id"]) == pid:
 			resource = str(pk["resource"])
+	var sm := get_node_or_null("/root/SoundManager")
+	if sm:
+		# A key on the floor is not a chest: no box, no lid, no latch. The Big Key is the one kept key and rings like it.
+		sm.play_ui("big_key_obtain" if resource == "big_key" else "pickup_small")
 	if _cave and is_instance_valid(_cave):
-		Toast.show_success(_cave, "Found a small key." if resource == "key" else "Found a blast charge.")
+		Toast.show_success(_cave, PICKUP_TEXT.get(resource, "Found something."))
 
 
 func _spawn_locks(floor_num: int) -> void:
@@ -190,6 +196,10 @@ func _spawn_locks(floor_num: int) -> void:
 		_container.add_child(trigger)
 
 
+const PICKUP_TEXT := {"key": "Found a small key.", "bomb": "Found a blast charge.", "big_key": "Found the Big Key! It opens the great door."}
+const LOCKED_TEXT := {"key": "It's locked. You need a key.", "bomb": "Cracked, but solid. You need a blast charge.", "big_key": "A great door with a great lock. Small keys need not apply."}
+
+
 ## Public so LockTrigger.interact() can call it.
 func try_open(lock_id: String) -> void:
 	if _cave == null or bool(_opened.get(lock_id, false)):
@@ -206,25 +216,47 @@ func try_open(lock_id: String) -> void:
 		if sm_fail:
 			sm_fail.play_ui("menu_error")
 		if _cave and is_instance_valid(_cave):
-			Toast.show_warning(_cave, "It's locked. You need a key." if resource == "key" else "Cracked, but solid. You need a blast charge.")
+			Toast.show_warning(_cave, LOCKED_TEXT.get(resource, "It won't open."))
 		return
 	_opened[lock_id] = true
 	_save_persisted_state()
 	var sm := get_node_or_null("/root/SoundManager")
 	if sm:
 		# A blast charge is not a door. The failure toast and the sprite already differentiate the lock kinds; this is the third surface.
-		sm.play_ui("door_open" if resource == "key" else "wall_blast")
+		sm.play_ui("door_open" if resource == "key" else ("great_door_open" if resource == "big_key" else "wall_blast"))
 	rebuild_floor(int(_cave.current_floor))
 
 
 ## Procedural diamond (key) / circle-with-fuse (bomb) marker -- no letters.
 ## Pickups that read on any cave floor: an outlined gold key, a round black bomb with a lit fuse. Each bobs and glints.
+## Drawn art by resource (cowir-sprites, manifest prop_art); a missing key keeps the painted texture, and the Big Key its scale and tint.
+const PICKUP_ART := {"key": "small_key", "big_key": "big_key"}
+const LOCK_ART := {"key": "locked_door", "big_key": "great_door"}
+const TIMED_PLATE_ART := "timed_plate"
+const BARRIER_ART := "barrier"
+## Every prop_art kind this layer reads (test_a_prop_is_drawn_not_painted asks).
+const ART_KINDS := ["small_key", "big_key", "locked_door", "great_door", "timed_plate", "barrier"]
+
+static func drawn_art(kind: String) -> Texture2D:
+	if kind == "":
+		return null
+	var e: Dictionary = VillageProp.prop_art_entry(kind, "dungeon")
+	return null if e.is_empty() else load(str(e["path"])) as Texture2D
+
+
 func _create_pickup_marker(pos: Vector2, resource: String) -> Node2D:
 	var marker := Node2D.new()
 	marker.position = pos
 	marker.set_meta(&"dm_role", "pickup_" + resource)
 	var spr := Sprite2D.new()
-	spr.texture = _key_texture() if resource == "key" else _bomb_texture()
+	spr.texture = _bomb_texture() if resource == "bomb" else _key_texture()
+	var drawn := drawn_art(PICKUP_ART.get(resource, ""))
+	spr.set_meta(&"dm_drawn", drawn != null)
+	if drawn != null:
+		spr.texture = drawn
+	elif resource == "big_key":
+		spr.scale = Vector2(1.5, 1.5)
+		spr.self_modulate = Color(1.0, 0.55, 0.35)
 	spr.position = Vector2(0, -6)
 	marker.add_child(spr)
 	marker.ready.connect(func():
@@ -296,7 +328,13 @@ func _create_lock_marker(pos: Vector2, resource: String) -> Node2D:
 	marker.position = pos
 	marker.set_meta(&"dm_role", "lock_" + resource)
 	var spr := Sprite2D.new()
-	spr.texture = _door_texture() if resource == "key" else _crack_texture()
+	spr.texture = _crack_texture() if resource == "bomb" else _door_texture()
+	var drawn := drawn_art(LOCK_ART.get(resource, ""))
+	spr.set_meta(&"dm_drawn", drawn != null)
+	if drawn != null:
+		spr.texture = drawn
+	elif resource == "big_key":
+		spr.self_modulate = Color(1.0, 0.6, 0.45)
 	marker.add_child(spr)
 	return marker
 
@@ -354,7 +392,7 @@ class LockTrigger extends Area2D:
 
 	func interact(_player: Node2D) -> void:
 		if layer and is_instance_valid(layer):
-			layer.try_open(lock_id)
+			layer.try_open.call_deferred(lock_id)  # interact runs inside a physics query flush; open after it
 
 
 ## ---- round 2 (struktured 2026-10-07 ruling: required Zelda-style puzzles) ----
@@ -377,6 +415,7 @@ const TIMED_PLATE_SECONDS := 6.0
 var _block_pushed: Dictionary = {}   ## block_id -> true, permanent once the block has touched its target
 var _mirror_state: Dictionary = {}   ## lever_id -> bool, persisted toggle
 var _timed_open_until: Dictionary = {}  ## floor_num -> engine msec the timed gate(s) on that floor stay open; never persisted
+var _timed_gate_beat := Vector2i(-1, 0)  ## (floor, whole seconds left last sounded): the timed gate's audible clock
 
 
 static func scan_blocks(floor_layouts: Dictionary) -> Array:
@@ -540,7 +579,29 @@ var _ice_sliding: bool = false
 ## sit over a lava pass-through, which a CharacterBody2D would otherwise collide with). While
 ## standing on a slide-ice cell with a direction held, the player is teleported to the landing
 ## cell computed by DungeonMechanics.ice_slide_landing instead of moving normally.
+## Which cue the timed gate's clock owes when its whole seconds left go from `last` to `now`: a tick per second lost, a slam at zero.
+static func timed_gate_cue(last: int, now: int) -> String:
+	if last > 0 and now == 0:
+		return "timed_gate_shut"
+	return "timed_gate_tick" if now > 0 and now < last else ""
+
+
+## The timed gate heard: its bar is 28 px over a gate that is off-screen for most of the run to it.
+func _sound_timed_gate() -> void:
+	if _cave == null or not is_instance_valid(_cave):
+		return
+	var floor_num := int(_cave.current_floor)
+	var left_ms: int = int(_timed_open_until.get(floor_num, 0)) - int(Time.get_ticks_msec())
+	var now: int = int(ceil(left_ms / 1000.0)) if left_ms > 0 else 0
+	var cue := timed_gate_cue(_timed_gate_beat.y, now) if _timed_gate_beat.x == floor_num else ""
+	_timed_gate_beat = Vector2i(floor_num, now)
+	var sm := get_node_or_null("/root/SoundManager")
+	if cue != "" and sm:
+		sm.play_ui(cue)
+
+
 func _process(_delta: float) -> void:
+	_sound_timed_gate()
 	if _cave == null or not is_instance_valid(_cave) or _ice_sliding:
 		return
 	var player: Node2D = _cave.player
@@ -675,7 +736,7 @@ func _create_block_gate_marker(pos: Vector2) -> Node2D:
 	marker.set_meta(&"dm_role", "block_gate")
 	marker.position = pos
 	var spr := Sprite2D.new()
-	spr.texture = _barrier_texture()
+	spr.texture = barrier_look()
 	marker.add_child(spr)
 	marker.ready.connect(func():
 		var t := marker.create_tween()
@@ -683,6 +744,12 @@ func _create_block_gate_marker(pos: Vector2) -> Node2D:
 		t.tween_property(spr, "modulate", Color(1.3, 1.3, 1.6), 0.25)
 		t.tween_property(spr, "modulate", Color(1, 1, 1), 0.45))
 	return marker
+
+
+## The drawn barrier when its art is on disk, else the painted one.
+static func barrier_look() -> Texture2D:
+	var art := drawn_art(BARRIER_ART)
+	return art if art != null else _barrier_texture()
 
 
 static func _barrier_texture() -> ImageTexture:
@@ -739,7 +806,7 @@ func _on_timed_plate_entered(body: Node2D, floor_num: int) -> void:
 		# A stone plate underfoot is not a wooden door. Second of the four door_open sites to get its own voice.
 		sm.play_ui("plate_engage")
 	if not was_open and int(_cave.current_floor) == floor_num:
-		rebuild_floor(floor_num)
+		rebuild_floor.call_deferred(floor_num)  # rebuild adds areas; never inside the plate's physics callback
 
 
 func _spawn_mirror_lever(floor_num: int) -> void:
@@ -810,7 +877,8 @@ func _create_timed_plate_marker(pos: Vector2) -> Node2D:
 	marker.position = pos
 	marker.set_meta(&"dm_role", "timed_plate")
 	var spr := Sprite2D.new()
-	spr.texture = _timed_plate_texture()
+	var plate_art := drawn_art(TIMED_PLATE_ART)
+	spr.texture = plate_art if plate_art != null else _timed_plate_texture()
 	marker.add_child(spr)
 	return marker
 
@@ -880,7 +948,7 @@ class MirrorTrigger extends Area2D:
 
 	func interact(_player: Node2D) -> void:
 		if layer and is_instance_valid(layer):
-			layer.toggle_mirror(mirror_id)
+			layer.toggle_mirror.call_deferred(mirror_id)  # same flush as LockTrigger
 
 
 ## Countdown ring over a timed gate -- pure visual, no letters; ticks down while the window is open.
@@ -894,7 +962,7 @@ class TimedGateRing extends Node2D:
 		set_meta(&"dm_role", "timed_gate")
 		# Closed, the gate read as plain wall; it now burns as a barrier until the plate opens it.
 		_barrier = Sprite2D.new()
-		_barrier.texture = DungeonMechanics._barrier_texture()
+		_barrier.texture = DungeonMechanics.barrier_look()
 		_barrier.modulate = Color(1.6, 0.7, 0.3)
 		add_child(_barrier)
 		var track := ColorRect.new()

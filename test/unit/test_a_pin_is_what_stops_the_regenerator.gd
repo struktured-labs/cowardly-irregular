@@ -38,6 +38,7 @@ const PROTECTED: Array[String] = [
 	"battle_malware",
 	"battle_medieval",
 	"battle_mushroom",
+	"battle_mushroom_v1",
 	"battle_ogre",
 	"battle_rat",
 	"battle_skeleton",

@@ -46,12 +46,26 @@ func _lines() -> Array:
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("%s/%s" % [CUTSCENES, f]))
 		if not (parsed is Dictionary):
 			continue
-		for s in (parsed as Dictionary).get("steps", []):
-			if s is Dictionary and str(s.get("type", "")) in ["dialogue", "narration"]:
-				var t: String = str(s.get("text", "")).strip_edges()
-				if t != "":
-					out.append({"text": t, "file": str(f)})
+		_collect_lines((parsed as Dictionary).get("steps", []), str(f), out)
 	return out
+
+
+## Every line a dialogue or narration step shows: its own text and each of its lines[], at any depth (branch cases nest steps).
+func _collect_lines(node: Variant, file: String, out: Array) -> void:
+	if node is Array:
+		for v in node:
+			_collect_lines(v, file, out)
+	elif node is Dictionary:
+		if str(node.get("type", "")) in ["dialogue", "narration"]:
+			var t: String = str(node.get("text", "")).strip_edges()
+			if t != "":
+				out.append({"text": t, "file": file})
+			for l in node.get("lines", []):
+				if l is Dictionary and str(l.get("text", "")).strip_edges() != "":
+					out.append({"text": str(l["text"]).strip_edges(), "file": file})
+		for k in node:
+			if k != "lines":
+				_collect_lines(node[k], file, out)
 
 
 ## The live panel at one Text Size: its own box, text rect and hint, read after a layout pass.
@@ -64,13 +78,20 @@ func _panel(scale: float) -> Dictionary:
 	var box: Control = dlg.get("_dialogue_box")
 	var lbl: RichTextLabel = dlg.get("_text_label")
 	var hint = dlg.get("_advance_hint")
-	return {"box": box, "lbl": lbl, "hint": hint}
+	return {"box": box, "lbl": lbl, "hint": hint, "dlg": dlg}
 
 
 func test_the_corpus_is_real() -> void:
 	var rows: Array = _lines()
-	assert_gt(rows.size(), 400, "CONTROL: only %d authored dialogue steps read — the arms below judge nothing without the pack" % rows.size())
-	gut.p("  authored dialogue/narration steps: %d" % rows.size())
+	assert_gt(rows.size(), 2500, "CONTROL: only %d authored dialogue lines read; a walk of top-level steps alone found ~560 and missed every lines[] entry" % rows.size())
+	gut.p("  authored dialogue/narration lines: %d" % rows.size())
+
+
+func test_the_walk_reaches_nested_lines() -> void:
+	var out: Array = []
+	_collect_lines([{"type": "narration", "text": "a"}, {"type": "dialogue", "lines": [{"text": "b"}, {"text": " "}]},
+		{"type": "branch", "cases": {"x": [{"type": "dialogue", "lines": [{"text": "c"}]}]}}, {"type": "wait"}], "t.json", out)
+	assert_eq(out.map(func(r): return r["text"]), ["a", "b", "c"], "top-level text, lines[] and a branch case's lines are all read; blanks are not")
 
 
 ## THE ARM THE DEFECT FAILED: at every Text Size the player can pick, every authored line must fit
@@ -122,3 +143,65 @@ func test_the_advance_hint_stays_inside_the_panel() -> void:
 		if hint.position.y >= box.size.y:
 			outside.append("%.0f%% (hint y %.0f, box %.0f)" % [scale * 100.0, hint.position.y, box.size.y])
 	assert_eq(outside, [], "the advance hint fell outside the panel: %s" % [outside])
+
+
+## The prompt's widest form: a pad's button, a page counter and the Log key, as _finish_typing builds it.
+func _widest_hint() -> String:
+	return "%s  (10/12)   [%s] Log" % [load("res://src/cutscene/CutsceneDialogue.gd").advance_hint_text("Xbox Wireless Controller"),
+		InputProfileManager.hint_for_action("ui_up")]
+
+
+## Where the label's text ends on screen, from its alignment and the measured string.
+func _drawn_right(hint: Label) -> float:
+	var w: float = hint.get_theme_font("font").get_string_size(hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, hint.get_theme_font_size("font_size")).x
+	var span: float = maxf(hint.size.x, w)
+	match hint.horizontal_alignment:
+		HORIZONTAL_ALIGNMENT_RIGHT:
+			return hint.position.x + span
+		HORIZONTAL_ALIGNMENT_CENTER:
+			return hint.position.x + (span + w) / 2.0
+		_:
+			return hint.position.x + w
+
+
+## Rendered at .874: at 200% the prompt sat a fixed 140px from the edge and its arrow drew over the right border.
+func test_the_advance_hint_ends_inside_the_right_border() -> void:
+	var outside: Array = []
+	var measured := 0
+	for scale in PRESETS:
+		var p: Dictionary = await _panel(scale)
+		var box: Control = p["box"]
+		var hint = p["hint"]
+		if box == null or hint == null:
+			continue
+		for text in [load("res://src/cutscene/CutsceneDialogue.gd").advance_hint_text(), _widest_hint()]:
+			hint.text = text
+			await get_tree().process_frame
+			measured += 1
+			var right: float = _drawn_right(hint)
+			if right > box.size.x - 4.0:
+				outside.append("%.0f%% '%s' ends at %.0f, border at %.0f" % [scale * 100.0, text, right, box.size.x - 4.0])
+	assert_eq(measured, PRESETS.size() * 2, "CONTROL: every preset built a panel with a hint to measure")
+	assert_eq(outside, [], "the advance hint ran past the panel's right border: %s" % [outside])
+
+
+## Rendered at .874: at 100% the prompt sat a fixed 20px above the box's bottom and its letters drew on the bottom border.
+func test_the_advance_hint_ends_above_the_bottom_border() -> void:
+	var outside: Array = []
+	var measured := 0
+	for scale in PRESETS:
+		var p: Dictionary = await _panel(scale)
+		var box: Control = p["box"]
+		var hint = p["hint"]
+		if box == null or hint == null:
+			continue
+		hint.text = _widest_hint()
+		p["dlg"]._place_advance_hint()  # what the dialogue runs after every prompt text change
+		await get_tree().process_frame
+		measured += 1
+		## Top-aligned, so the text ends at its own height below the label's top whatever the rect's height.
+		var bottom: float = hint.position.y + hint.get_minimum_size().y
+		if bottom > box.size.y - 4.0:
+			outside.append("%.0f%%: hint ends at %.1f, border starts at %.1f" % [scale * 100.0, bottom, box.size.y - 4.0])
+	assert_eq(measured, PRESETS.size(), "CONTROL: every preset built a panel with a hint to measure")
+	assert_eq(outside, [], "the advance hint ran onto the panel's bottom border: %s" % [outside])

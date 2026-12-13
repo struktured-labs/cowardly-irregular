@@ -278,14 +278,14 @@ func _setup_npcs() -> void:
 	var _koss_after_chancellor := [
 		"So she's gone. The Chancellor.",
 		"Twenty years I took orders from a desk I never saw. Turns out it was hers.",
-		"And now you've opened the southern gate for real. I can hear the saxophone from here.",
+		"And now you've opened the western gate for real. I can hear the saxophone from here.",
 		"Bring earplugs. I said that already. I'm saying it louder now."
 	]
 	var koss = _create_npc("War Veteran Koss", "guard", Vector2(20 * TILE_SIZE,12 * TILE_SIZE), _koss_after_chancellor if _chancellor_gone else [
-		"I've seen what lies beyond the southern gate.",
+		"I've seen what lies beyond the western gate.",
 		"Concrete. Streetlights. ...Saxophone music.",
 		"The future is WEIRD.",
-		"If you go south, bring earplugs.",
+		"If you go west, bring earplugs.",
 		"And maybe a map. The streets don't make sense."
 	])
 	npcs.add_child(koss)
@@ -376,7 +376,7 @@ func _setup_npcs() -> void:
 
 	# Mysterious Stranger (foreshadowing)
 	var stranger = _create_npc("Mysterious Stranger", "villager", Vector2(22 * TILE_SIZE,18 * TILE_SIZE), [
-		"The portal to the south...",
+		"The portal to the west...",
 		"It leads to a place where magic runs on coal...",
 		"And dreams run on rails.",
 		"Are you ready?",
@@ -412,6 +412,8 @@ func _place_masterite_curator() -> void:
 	var curator = MasteriteScript.new()
 	curator.archetype = "curator"
 	curator.monster_id = "masterite_curator_medieval"
+	# Its quest is offered only after the Rat King, so the fight waits too (#406: a new game walked into it).
+	curator.prereq_flag = "cave_rat_king_defeated"
 	curator.display_name = "Curator of the Flame"
 	curator.cutscene_id = "world1_curator_encounter"
 	curator.quest_flag = "quest_w1_ironhaven_flame_heard"

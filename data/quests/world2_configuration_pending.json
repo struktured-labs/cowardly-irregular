@@ -4,7 +4,7 @@
   "world": 2,
   "giver": {
     "npc_id": "surplus_teen_w2",
-    "display_name": "Medieval Surplus Teenager",
+    "display_name": "Surplus Teen",
     "location": {
       "map_id": "maple_heights_strip_mall",
       "near": "medieval_surplus_counter"

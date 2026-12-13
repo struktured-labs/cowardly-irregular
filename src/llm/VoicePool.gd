@@ -194,7 +194,7 @@ func _fill(speaker: String, trigger: String) -> bool:
 	var phrases: Array = pp.get_signature_phrases(speaker)
 	var prompt := DialoguePrompts.build_pooled_party_line(str(pp.get_persona(speaker)), phrases, speaker, trigger, _held_lines(speaker).slice(-8))
 	_asking = true
-	var raw: Variant = await llm.complete_json(prompt, DialoguePrompts.SCHEMA_PARTY_LINE, DialoguePrompts.FALLBACK_PARTY_LINE, {"cache": false, llm.CANCEL_TOKEN: _fill_token})
+	var raw: Variant = await llm.complete_json(prompt, DialoguePrompts.PARTY_LINE_GUARD, DialoguePrompts.FALLBACK_PARTY_LINE, {"cache": false, llm.CANCEL_TOKEN: _fill_token, "wire_schema": DialoguePrompts.party_line_wire_schema()})
 	_asking = false
 	if _fill_token["cancelled"]:
 		return false

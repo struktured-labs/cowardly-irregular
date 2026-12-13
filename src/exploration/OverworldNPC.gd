@@ -1123,6 +1123,8 @@ func _setup_name_label() -> void:
 	name_label.add_theme_constant_override("shadow_offset_y", 1)
 	name_label.visible = false
 	Mode7Prompt.pin_above_sprites(name_label)
+	## The authored box was narrower than many lines, and a longer text grew it to the RIGHT, off its owner.
+	Mode7Prompt.centre_on_owner(name_label)
 	add_child(name_label)
 
 
@@ -1153,6 +1155,8 @@ func _setup_quest_marker() -> void:
 	_quest_marker.add_theme_constant_override("shadow_offset_x", 1)
 	_quest_marker.add_theme_constant_override("shadow_offset_y", 1)
 	_quest_marker.visible = false
+	## Like the name label: the player or a prop standing in front of the giver drew over the "!".
+	Mode7Prompt.pin_above_sprites(_quest_marker)
 	add_child(_quest_marker)
 	var qs = get_node_or_null("/root/QuestSystem")
 	if qs != null:

@@ -35,7 +35,18 @@ const MASTERITE_WORLD := {"medieval": "medieval", "suburban": "suburban", "steam
 
 ## Intentional exceptions: id -> why it has no dedicated theme. Keep this EMPTY unless a
 ## row genuinely should share the world bed; every entry here is silence nobody hears.
-const KNOWN_WITHOUT_THEME := {}
+const KNOWN_WITHOUT_THEME := {
+	## Carmelo 2026-12-01, playing the moonshot build: "I missed the epic battle music the
+	## spotlights used to have ... lockward fight feels weaker especially", then "not sure if its
+	## that I don't like the replacements or that prev song is just really good". Until the
+	## 2026-11-30 themes (c67d9cef5 and four siblings) the five duels played boss_medieval (four are restored; the Mage keeps its own, his call), "The
+	## High Seat". The four replacements stay in the manifest as pinned alternates. His ruling, so this
+	## is deliberate; test_spotlight_duels_play_the_high_seat pins it.
+	"fighter_skeleton_knight": "spotlight duel: boss_medieval (The High Seat), Carmelo 2026-12-01",
+	"cleric_survive_target": "spotlight duel: boss_medieval (The High Seat), Carmelo 2026-12-01",
+	"rogue_lockward": "spotlight duel: boss_medieval (The High Seat), Carmelo 2026-12-01",
+	"bard_hostile_courtier": "spotlight duel: boss_medieval (The High Seat), Carmelo 2026-12-01",
+}
 
 
 func _json(path: String) -> Dictionary:

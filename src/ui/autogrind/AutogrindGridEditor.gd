@@ -273,7 +273,7 @@ func _build_ui() -> void:
 	## @cowir-battle's resolution, matched so the two editors do not disagree: a pad-only affordance
 	## GOES with no pad rather than borrowing someone else's key. help1 already names Esc for Back,
 	## and ui_cancel's arm is what saves here (it calls _save_rules), so no way to save is lost.
-	help2.text = "C:Cycle  -/= or RStick:Adjust  Tab:Toggle  Sh+Tab:Profile  Sh+D:Defaults  K:Compose%s" % _pad_only_token("ui_menu", "Save")
+	help2.text = "%s:Cycle  -/= or RStick:Adjust  %s:Toggle  Sh+Tab:Profile  Sh+D:Defaults  K:Compose%s" % [_key_and_pad("C", JOY_BUTTON_Y), _key_and_pad("Tab", JOY_BUTTON_Y), _pad_only_token("ui_menu", "Save")]
 	help2.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	help2.add_theme_color_override("font_color", style.text.darkened(0.2))
 	add_child(help2)
@@ -2185,6 +2185,12 @@ func _pad_only_token(action: String, label: String) -> String:
 	if Input.get_connected_joypads().is_empty():
 		return ""
 	return "  %s:%s" % [InputProfileManager.hint_for_action(action), label]
+
+
+## The pad's top face (JOY_BUTTON_Y) cycles a cell and toggles a row (_input), so a pad player is told that button beside the key.
+func _key_and_pad(key: String, button: int, device_name: String = "") -> String:
+	var pad: String = InputProfileManager.button_name_for_index(button, device_name)
+	return key if pad == "" else "%s/%s" % [key, pad]
 
 
 ## Whole token, not a slash-plus-slot: with no pad the pad name is empty and "Del/" would dangle.

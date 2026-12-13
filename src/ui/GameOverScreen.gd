@@ -211,9 +211,13 @@ func _apply_world_flavor() -> void:
 	_update_selection()
 
 
-## The second row's word: Continue loads the save; Title is the exit when there is none (#406).
+## When a save exists, this is the second-row word. Regular game over stays "Continue"; a spotlight loss uses "Return to last save" so the way out is explicit.
+var second_row_when_save: String = "Continue"
+
+
+## The second row's word: Continue (or "Return to last save") loads the save; Title is the exit when there is none (#406).
 func second_option_label() -> String:
-	return "Continue" if _has_save else "Title"
+	return second_row_when_save if _has_save else "Title"
 
 
 func _update_selection() -> void:

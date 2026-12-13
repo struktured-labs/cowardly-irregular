@@ -300,7 +300,7 @@ func _setup_npcs() -> void:
 		"One-shot setups. Very efficient.",
 		"...Totally not stolen from the dev console.",
 		"50 gold each. No refunds. No questions.",
-		"And definitely don't tell the Scriptweaver Guild."
+		"And definitely don't tell the Scriptweaver's Guild."
 	])
 	npcs.add_child(shifty)
 

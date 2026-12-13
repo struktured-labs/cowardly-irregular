@@ -215,7 +215,25 @@
         },
         {
           "speaker": "Cleric",
-          "text": "'They're getting better at this faster than the curve predicted. Not at combat \u2014 though they are \u2014 but at noticing. Every world I have built around a system that should be invisible, and they walk in and within hours they are explaining the system to each other in the break rooms. I designed the workers without names as a practical optimization. They noticed in forty minutes. They stood in front of a person who'd had her name removed and they were angry about it. I did not design for that response. I do not know what I designed for, now, when I try to reconstruct the original intent. The original intent was mastery evaluation. But you cannot get angry at a mastery evaluation on behalf of an NPC. That is not a mastery metric. That is\u2014'",
+          "text": "'They're getting better at this faster than the curve predicted. Not at combat \u2014 though they are \u2014 but at noticing.'",
+          "theme": "cleric",
+          "portrait": "cleric"
+        },
+        {
+          "speaker": "Cleric",
+          "text": "'Every world I have built around a system that should be invisible, and they walk in and within hours they are explaining the system to each other in the break rooms. I designed the workers without names as a practical optimization.'",
+          "theme": "cleric",
+          "portrait": "cleric"
+        },
+        {
+          "speaker": "Cleric",
+          "text": "'They noticed in forty minutes. They stood in front of a person who'd had her name removed and they were angry about it. I did not design for that response.'",
+          "theme": "cleric",
+          "portrait": "cleric"
+        },
+        {
+          "speaker": "Cleric",
+          "text": "'I do not know what I designed for, now, when I try to reconstruct the original intent. The original intent was mastery evaluation. But you cannot get angry at a mastery evaluation on behalf of an NPC. That is not a mastery metric. That is\u2014'",
           "theme": "cleric",
           "portrait": "cleric"
         }
@@ -280,7 +298,19 @@
       "lines": [
         {
           "speaker": "",
-          "text": "NOTE TO SELF (current): they let the deprecated goblin finish its loop. I wrote that goblin in version 0.3. Two behaviors. I don't know where the preference about its own loop came from. I've reviewed the code seventeen times. There is no condition that should produce a preference about completion. But it wanted to complete its loop, and they let it. The goblin is still running, in the deprecated sector, in the space I forgot to clean up. I keep meaning to issue the removal command. I keep not issuing it.",
+          "text": "NOTE TO SELF (current): they let the deprecated goblin finish its loop. I wrote that goblin in version 0.3. Two behaviors. I don't know where the preference about its own loop came from.",
+          "theme": "system",
+          "portrait": "system"
+        },
+        {
+          "speaker": "",
+          "text": "I've reviewed the code seventeen times. There is no condition that should produce a preference about completion. But it wanted to complete its loop, and they let it.",
+          "theme": "system",
+          "portrait": "system"
+        },
+        {
+          "speaker": "",
+          "text": "The goblin is still running, in the deprecated sector, in the space I forgot to clean up. I keep meaning to issue the removal command. I keep not issuing it.",
           "theme": "system",
           "portrait": "system"
         },
