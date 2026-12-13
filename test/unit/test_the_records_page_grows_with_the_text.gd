@@ -9,7 +9,8 @@ extends GutTest
 const RECORDS := "res://src/ui/RecordsMenu.gd"
 
 var _saved_scale = null
-var _saved_history: Array = []
+var _saved_seconds: float = 0.0
+var _saved_best: Dictionary = {}
 
 
 func _presets() -> Array:
@@ -21,16 +22,20 @@ func _presets() -> Array:
 
 func before_each() -> void:
 	_saved_scale = GameState.text_size_scale if "text_size_scale" in GameState else null
-	_saved_history = AutogrindSystem.session_history.duplicate(true)
-	## The longest value and quip the page can write: a graded session with a long stop reason.
-	AutogrindSystem.session_history = [{"battles": 999, "exp_per_min": 99999.0, "duration_sec": 35999.0,
-		"reason": "HP threshold reached (30%) — Scriptweaver at 12%", "total_exp": 59997000}]
+	_saved_seconds = GameState.autogrind_seconds
+	_saved_best = GameState.autogrind_best.duplicate()
+	## The longest value and quip the page can write: this run's graded session with a long stop reason.
+	GameState.autogrind_seconds = 0.0
+	GameState.autogrind_best = {}
+	AutogrindSystem.fold_session_into_run({"battles": 999, "exp_per_min": 99999.0, "duration_sec": 35999.0,
+		"reason": "HP threshold reached (30%) — Scriptweaver at 12%", "total_exp": 59997000})
 
 
 func after_each() -> void:
 	if _saved_scale != null:
 		GameState.text_size_scale = _saved_scale
-	AutogrindSystem.session_history = _saved_history
+	GameState.autogrind_seconds = _saved_seconds
+	GameState.autogrind_best = _saved_best
 
 
 func _built_at(scale: float) -> Node:

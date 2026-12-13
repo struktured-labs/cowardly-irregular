@@ -185,6 +185,9 @@ var full_banks_unleashed: int = 0
 
 ## Autogrind sessions finished on THIS run (#193). AutogrindSystem.session_history is machine-global and capped, so the Records page counts here instead.
 var autogrind_sessions: int = 0
+## Seconds this run spent grinding, and its best grind (most EXP; 0-battle starts never count). Per-run like the count above (#193).
+var autogrind_seconds: float = 0.0
+var autogrind_best: Dictionary = {}
 
 ## Spotlight duels won — the five 1v1 fights that unlock each party member.
 ##
@@ -593,6 +596,8 @@ func _create_save_data() -> Dictionary:
 		"battles_won": battles_won,
 		"full_banks_unleashed": full_banks_unleashed,
 		"autogrind_sessions": autogrind_sessions,
+		"autogrind_seconds": autogrind_seconds,
+		"autogrind_best": autogrind_best.duplicate(),
 		"spotlight_duels_won": spotlight_duels_won,
 		## Tick 453: persist the boss-memory list so the pattern_
 		## recognition bonus survives a save+load.
@@ -947,6 +952,9 @@ func _apply_save_data(save_data: Dictionary) -> void:
 	full_banks_unleashed = max(0, int(save_data.get("full_banks_unleashed", 0)))
 	## Absent on saves written before #193: those runs were never counted, so 0, never the global history.
 	autogrind_sessions = max(0, int(save_data.get("autogrind_sessions", 0)))
+	autogrind_seconds = maxf(0.0, float(save_data.get("autogrind_seconds", 0.0)))
+	var ag_best: Variant = save_data.get("autogrind_best", {})
+	autogrind_best = (ag_best as Dictionary).duplicate() if typeof(ag_best) == TYPE_DICTIONARY else {}
 
 	## Tick 453: restore boss memory. Explicit Array[String] coercion
 	## via str() in a per-entry loop dodges the typed-array silent-
@@ -1439,6 +1447,8 @@ func reset_game_state() -> void:
 	battles_won = 0
 	full_banks_unleashed = 0
 	autogrind_sessions = 0
+	autogrind_seconds = 0.0
+	autogrind_best = {}
 	spotlight_duels_won = 0
 	previously_fought_bosses.clear()
 	boss_splits.clear()
