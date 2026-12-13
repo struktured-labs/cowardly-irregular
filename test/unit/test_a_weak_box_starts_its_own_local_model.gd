@@ -9,6 +9,7 @@ var _gs: Node = null
 var _saved_plan: Dictionary = {}
 var _saved_byok: bool = false
 var _saved_serving: bool = false
+var _saved_runner: Callable
 
 
 func _exists_all(_p: String) -> bool:
@@ -29,6 +30,8 @@ func before_each() -> void:
 	if _svc != null and _svc.get("_local_model") != null:
 		_saved_plan = _svc._local_model.plan.duplicate(true)
 		_saved_serving = _svc._local_model.serving
+		_saved_runner = _svc._local_model.run_cmd
+		_svc._local_model.run_cmd = func(_c: String, _a: PackedStringArray, _o: Array) -> int: return 0
 	if _gs != null:
 		_saved_byok = _gs.llm_custom_backend_enabled
 
@@ -37,6 +40,7 @@ func after_each() -> void:
 	if _svc != null and _svc.get("_local_model") != null:
 		_svc._local_model.plan = _saved_plan
 		_svc._local_model.serving = _saved_serving
+		_svc._local_model.run_cmd = _saved_runner
 	if _gs != null:
 		_gs.llm_custom_backend_enabled = _saved_byok
 	if _svc != null:

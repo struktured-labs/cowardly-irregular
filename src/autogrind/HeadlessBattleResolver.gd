@@ -1587,8 +1587,30 @@ func _retarget_item_target(caster, item_id: String, target):
 	return bm.smart_heal_target(target, side, item_id) if kind == "heal" else bm.smart_revive_target(target, side)
 
 
-## True when a one-ally item lost its premise and nobody else qualifies, so it holds and stays in the bag.
+## Mega Potion, Mega Ether, Megalixir: an all-ally heal reaches the user's living side once, as live's does.
+func _is_group_heal_item(item_id: String) -> bool:
+	var item: Dictionary = ItemSystem.get_item(item_id)
+	var effects: Dictionary = item.get("effects", {})
+	if int(item.get("target_type", ItemSystem.TargetType.SINGLE_ALLY)) != ItemSystem.TargetType.ALL_ALLIES or bool(effects.get("revive", false)):
+		return false
+	var bm = _get_autoload("BattleManager")
+	return bm != null and bm.has_method("_item_effects_heal") and bm._item_effects_heal(effects)
+
+
+## The living members of the caster's side, in party order.
+func _living_side(caster) -> Array[Combatant]:
+	var side: Array[Combatant] = []
+	for m in (_player_party if caster in _player_party else _enemy_party):
+		if is_instance_valid(m) and m is Combatant and m.is_alive:
+			side.append(m)
+	return side
+
+
+## True when a one-ally item lost its premise and nobody else qualifies, or an all-ally heal would help nobody: it holds and stays in the bag.
 func _item_holds(caster, item_id: String, targets: Array) -> bool:
+	if _is_group_heal_item(item_id):
+		var bm = _get_autoload("BattleManager")
+		return bm != null and bm.has_method("_heal_would_help") and not _living_side(caster).any(func(m): return bm._heal_would_help(m, item_id))
 	if targets.size() != 1 or _item_premise_kind(item_id) == "":
 		return false
 	return _retarget_item_target(caster, item_id, targets[0]) == null
@@ -2607,6 +2629,13 @@ func _resolve_item(user, item_id: String, target) -> void:
 			if its_revive.use_item(user, item_id, revive_targets):
 				ItemSystem.take_party_item(user, bag, item_id)
 				_log("%s uses %s on %s" % [user.combatant_name, item_id, corpse.combatant_name])
+		return
+	## A Mega Potion healed only the one ally a rule named; live's reaches the whole living side once.
+	if _is_group_heal_item(item_id):
+		var side_targets: Array[Combatant] = _living_side(user)
+		if not side_targets.is_empty() and ItemSystem.use_item(user, item_id, side_targets):
+			ItemSystem.take_party_item(user, bag, item_id)
+			_log("%s uses %s on the party" % [user.combatant_name, item_id])
 		return
 	## A potion aimed at a member who died earlier in the round was spent and healed nobody.
 	if target == null or not is_instance_valid(target) or not target.is_alive:

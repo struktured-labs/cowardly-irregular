@@ -763,15 +763,15 @@ func _build_status_panel(panel_size: Vector2) -> Control:
 			var entry = history[history.size() - show_count + i]
 			var dur_min = int(entry.get("duration_sec", 0)) / 60
 			var dur_sec = int(entry.get("duration_sec", 0)) % 60
-			var line_text = "#%d  %db  %dxp  %d:%02d  %s" % [
-				history.size() - show_count + i + 1,
+			var line_text = "%s  %db  %dxp  %d:%02d  %s" % [
+				_session_when(entry),
 				entry.get("battles", 0),
 				entry.get("total_exp", 0),
 				dur_min, dur_sec,
 				entry.get("reason", "?"),
 			]
 			var line = Label.new()
-			line.text = line_text
+			line.text = _fit_session_row(line_text, _session_row_width(panel_size))
 			line.position = Vector2(12, y)
 			line.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			line.add_theme_color_override("font_color", Color(0.6, 0.6, 0.7))
@@ -2102,6 +2102,33 @@ func _options_ring_spec() -> Dictionary:
 			{"id": "restore_defaults", "label": "Restore Shipped Profiles"},
 		],
 	}
+
+
+## A RECENT SESSIONS row's width: the status panel less its 12 px indent and a 4 px right margin.
+func _session_row_width(panel_size: Vector2) -> float:
+	return maxf(1.0, panel_size.x - 16.0)
+
+
+## The panel does not clip and a Label grows to its text, so a long row's END (the stop reason) is cut to "…" until it fits.
+func _fit_session_row(text: String, width: float) -> String:
+	var f: Font = UiFont.display()
+	var px: int = TextScale.scaled(14)
+	if f == null or f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= width:
+		return text
+	var cut: String = text
+	while cut.length() > 1 and f.get_string_size(cut + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+		cut = cut.left(cut.length() - 1)
+	return cut.strip_edges(false, true) + "…"
+
+
+## When a session ran, as "MM-DD HH:MM" off its timestamp; "#N" was its slot in a history capped at 10, so the newest always read #10.
+func _session_when(entry: Dictionary) -> String:
+	var ts: String = str(entry.get("timestamp", ""))
+	var m := RegEx.create_from_string("^\\d{4}-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})")
+	var r: RegExMatch = m.search(ts)
+	if r == null:
+		return "—"
+	return "%s-%s %s:%s" % [r.get_string(1), r.get_string(2), r.get_string(3), r.get_string(4)]
 
 
 ## Slots 1-3 always (an empty one says so), plus a row for every further slot that holds a preset.
