@@ -1641,6 +1641,8 @@ func on_meta_boss_defeat(boss_data: Dictionary) -> void:
 	var corruption_increase := 1.5
 	_add_meta_corruption(corruption_increase)
 	consecutive_wins = 0
+	## A loss that ends the grind ("Defeated by meta-boss") keys the Summary's advice; a collapse that continues it is re-checked next battle.
+	last_interrupt_rule = "party_defeated"
 	print("[AUTOGRIND] Meta-boss defeated the party! Corruption increased by %.1f (now %.2f)" % [
 		corruption_increase, meta_corruption_level
 	])

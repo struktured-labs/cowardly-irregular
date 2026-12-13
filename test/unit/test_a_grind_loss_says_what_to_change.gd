@@ -45,7 +45,7 @@ func _advice(rule: String) -> String:
 
 func test_the_floor_names_what_this_file_drives() -> void:
 	var sys := _system()
-	for m in ["on_battle_defeat", "apply_autogrind_actions"]:
+	for m in ["on_battle_defeat", "on_meta_boss_defeat", "apply_autogrind_actions"]:
 		assert_true(sys.has_method(m), "AutogrindSystem.%s must exist" % m)
 	assert_true("last_interrupt_rule" in sys, "AutogrindSystem.last_interrupt_rule must exist")
 	var s: Node = load(SUMMARY).new()
@@ -61,6 +61,14 @@ func test_a_lost_battle_names_its_own_rule() -> void:
 	sys.on_battle_defeat()
 	assert_false(sys.is_grinding, "CONTROL: the defeat ended the grind")
 	assert_eq(str(sys.last_interrupt_rule), "party_defeated", "the Summary can key advice on a lost battle")
+
+
+func test_a_meta_boss_loss_names_the_same_rule() -> void:
+	var sys := _system()
+	sys.meta_corruption_level = 0.0
+	sys.on_meta_boss_defeat({})
+	assert_gt(float(sys.meta_corruption_level), 0.0, "CONTROL: the meta-boss loss was processed")
+	assert_eq(str(sys.last_interrupt_rule), "party_defeated", "a meta-boss loss ends the grind with the same advice as any lost battle")
 
 
 func test_the_players_stop_rule_names_its_own_rule() -> void:
