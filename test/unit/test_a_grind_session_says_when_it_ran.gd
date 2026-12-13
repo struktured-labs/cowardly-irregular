@@ -4,8 +4,8 @@ extends GutTest
 ## capped at MAX_SESSION_HISTORY (10). Once the history was full, the newest session always read "#10" and the five rows
 ## read #6..#10 forever, so it looked like a session count that never moved (his own history is at the cap). Each row now
 ## begins with when its session ran, "MM-DD HH:MM", read off the timestamp every recorded session carries.
-## The rows are Labels in a panel that does not clip, and the date makes them longer, so they now wrap at the panel's width
-## and push the next row down (cowir-adhoc 33077): text grows or wraps, it never runs out of its panel.
+## The rows are Labels in a panel that does not clip, and the date makes them longer, so a long row now trims its end with
+## an ellipsis at the panel's width (cowir-adhoc 33077); wrapping was tried and a Label's line count is stale at build time.
 
 const AutogrindState := preload("res://test/unit/helpers/autogrind_state.gd")
 const UI := "res://src/ui/autogrind/AutogrindUI.gd"
@@ -50,7 +50,7 @@ func _console() -> Control:
 
 ## The session row Labels under the status panel, top to bottom.
 func _session_labels(ui: Control) -> Array:
-	var re := RegEx.create_from_string("  \\d+b  \\d+xp  ")
+	var re := RegEx.create_from_string("  \\d+b  \\d+xp")
 	var rows: Array = []
 	var panel: Node = ui.get("_status_panel")
 	var stack: Array = [panel] if panel != null else []
@@ -101,7 +101,7 @@ func test_a_full_history_names_each_new_session_not_slot_ten() -> void:
 		assert_false(str(row).begins_with("#"), "no row is labelled by its slot in the capped history: %s" % row)
 
 
-func test_a_long_row_wraps_inside_the_panel_at_the_largest_text_size() -> void:
+func test_a_long_row_stays_inside_the_panel_at_the_largest_text_size() -> void:
 	var presets: Array = (load("res://src/ui/SettingsMenu.gd") as GDScript).get_script_constant_map().get("TEXT_SIZE_PRESETS", [])
 	assert_gt(presets.size(), 1, "FLOOR: SettingsMenu.TEXT_SIZE_PRESETS must resolve")
 	if presets.is_empty():
@@ -110,27 +110,21 @@ func test_a_long_row_wraps_inside_the_panel_at_the_largest_text_size() -> void:
 	var long := _entry(30, 23, 99)
 	long["total_exp"] = 9999
 	long["reason"] = "HP threshold reached (30%) — Scriptweaver at 12%"
-	var short_a := _entry(1, 9, 2)
-	short_a["reason"] = "Stop"
-	var short_b := _entry(2, 9, 3)
-	short_b["reason"] = "Stop"
-	AutogrindSystem.session_history = [long, short_a, short_b]
+	AutogrindSystem.session_history = [long]
 	var ui: Control = await _console()
+	await wait_frames(2)
 	var labels: Array = _session_labels(ui)
-	assert_eq(labels.size(), 3, "CONTROL: all three sessions are drawn")
-	if labels.size() < 3:
+	assert_eq(labels.size(), 1, "CONTROL: the session is drawn")
+	if labels.is_empty():
 		return
 	var panel: Control = ui.get("_status_panel")
 	var row: Label = labels[0]
-	var px: int = TextScale.scaled(14)
-	var one_line_w: float = UiFont.display().get_string_size(row.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	assert_gt(one_line_w, panel.size.x - row.position.x, "CONTROL: unwrapped, this row is wider than the panel at %sx" % GameState.text_size_scale)
-	assert_gt(row.get_line_count(), 1, "so it wraps onto more lines")
-	assert_lte(row.position.x + row.size.x, panel.size.x, "and its box stays inside the panel: %s + %s > %s" % [row.position.x, row.size.x, panel.size.x])
-	var short: Label = labels[1]
-	assert_gt(row.get_line_count(), short.get_line_count(), "CONTROL: the long row wraps to more lines than a short one")
-	var per_line: float = float(row.get_line_height() + row.get_theme_constant("line_spacing"))
-	var wrapped_step: float = short.position.y - row.position.y
-	var plain_step: float = (labels[2] as Label).position.y - short.position.y
-	assert_almost_eq(wrapped_step - plain_step, float(row.get_line_count() - short.get_line_count()) * per_line, 0.5,
-		"each extra line a row wraps to pushes the next row down by one drawn line (%d vs %d lines)" % [row.get_line_count(), short.get_line_count()])
+	var font: Font = row.get_theme_font("font")
+	var px: int = row.get_theme_font_size("font_size")
+	var full: String = "11-30 23:15  99b  9999xp  1:05  " + str(long["reason"])
+	assert_gt(font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x, panel.size.x - row.position.x,
+		"CONTROL: in full, this row is wider than the panel at %sx" % GameState.text_size_scale)
+	var drawn_w: float = font.get_string_size(row.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	assert_lte(row.position.x + drawn_w, panel.size.x, "the row's text, as drawn, ends inside the panel: %s + %s > %s [%s]" % [row.position.x, drawn_w, panel.size.x, row.text])
+	assert_true(row.text.ends_with("…"), "and says it was cut: %s" % row.text)
+	assert_true(row.text.begins_with("11-30 23:15  99b"), "the date and battle count lead, so the cut only ever takes the stop reason: %s" % row.text)

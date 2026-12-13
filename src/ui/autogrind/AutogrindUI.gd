@@ -771,16 +771,12 @@ func _build_status_panel(panel_size: Vector2) -> Control:
 				entry.get("reason", "?"),
 			]
 			var line = Label.new()
-			line.text = line_text
+			line.text = _fit_session_row(line_text, _session_row_width(panel_size))
 			line.position = Vector2(12, y)
 			line.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			line.add_theme_color_override("font_color", Color(0.6, 0.6, 0.7))
-			## Wraps inside the panel (it does not clip); a row that fits one line steps exactly as before.
-			line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			line.custom_minimum_size.x = _session_row_width(panel_size)
-			line.size = Vector2(_session_row_width(panel_size), 0.0)
 			panel.add_child(line)
-			y += _grew(12) + _session_row_extra(line)
+			y += _grew(12)
 
 	# Battle log
 	y += _grew(8)
@@ -2113,9 +2109,16 @@ func _session_row_width(panel_size: Vector2) -> float:
 	return maxf(1.0, panel_size.x - 16.0)
 
 
-## The height a wrapped session row adds below its first line, asked of the Label in the font and spacing it draws with.
-func _session_row_extra(line: Label) -> float:
-	return float(maxi(0, line.get_line_count() - 1)) * float(line.get_line_height() + line.get_theme_constant("line_spacing"))
+## The panel does not clip and a Label grows to its text, so a long row's END (the stop reason) is cut to "…" until it fits.
+func _fit_session_row(text: String, width: float) -> String:
+	var f: Font = ThemeDB.fallback_font
+	var px: int = TextScale.scaled(14)
+	if f == null or f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= width:
+		return text
+	var cut: String = text
+	while cut.length() > 1 and f.get_string_size(cut + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+		cut = cut.left(cut.length() - 1)
+	return cut.strip_edges(false, true) + "…"
 
 
 ## When a session ran, as "MM-DD HH:MM" off its timestamp; "#N" was its slot in a history capped at 10, so the newest always read #10.
