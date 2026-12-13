@@ -101,6 +101,11 @@ func start() -> bool:
 	return true
 
 
+## True while the systemd unit is active; a unit killed at its memory cap reads false.
+func is_active() -> bool:
+	return int(run_cmd.call("systemctl", PackedStringArray(["--user", "is-active", "--quiet", UNIT]), [])) == 0
+
+
 func stop() -> void:
 	if not started_unit:
 		return

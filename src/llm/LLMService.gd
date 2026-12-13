@@ -153,6 +153,8 @@ const LOCAL_MODEL_POLL_SEC := 4.0
 const LOCAL_MODEL_WAIT_SEC := 90.0
 ## True from a successful start until the model answers or the wait runs out.
 var _local_model_loading: bool = false
+## True once the server the game started exited before its model ever answered.
+var _local_model_exited: bool = false
 
 
 ## Pure: seconds until the next look at a loading local model, or -1 to stop looking.
@@ -169,6 +171,11 @@ func _on_local_model_poll(waited_sec: float) -> void:
 		return
 	if str(http.get("base_url")) != str(_local_model_plan().get("base_url", "")):
 		_local_model_loading = false
+		return
+	if not bool(http.get("_ready_flag")) and not _local_model.is_active():
+		_local_model_loading = false
+		_local_model_exited = true
+		push_warning("[LLMService] the local model server stopped before it answered; see journalctl --user -u %s" % LocalModelServer.UNIT)
 		return
 	var delay := local_model_poll_delay(waited_sec, bool(http.get("_ready_flag")))
 	if delay < 0.0:
@@ -373,6 +380,7 @@ func local_model_status(base_url: String) -> Dictionary:
 		var at := args.find("-m")
 		file = args[at + 1].get_file() if at >= 0 and at + 1 < args.size() else str(plan.get("model", ""))
 	return {"local_model": ours, "local_model_loading": ours and _local_model_loading,
+		"local_model_exited": ours and _local_model_exited,
 		"local_model_file": file, "local_poll_sec": LOCAL_MODEL_POLL_SEC}
 
 

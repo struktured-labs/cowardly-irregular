@@ -19,6 +19,9 @@ var _svc: Node = null
 var _saved_plan: Dictionary = {}
 var _saved_serving: bool = false
 var _saved_loading: bool = false
+var _saved_exited: bool = false
+var _saved_runner: Callable
+var _unit_active: bool = true
 
 
 func _exists_all(_p: String) -> bool:
@@ -35,6 +38,10 @@ func before_each() -> void:
 		_saved_plan = _svc._local_model.plan.duplicate(true)
 		_saved_serving = _svc._local_model.serving
 		_saved_loading = _svc._local_model_loading
+		_saved_exited = _svc._local_model_exited
+		_saved_runner = _svc._local_model.run_cmd
+		_unit_active = true
+		_svc._local_model.run_cmd = func(_c: String, _a: PackedStringArray, _o: Array) -> int: return 0 if _unit_active else 3
 
 
 func after_each() -> void:
@@ -42,15 +49,18 @@ func after_each() -> void:
 		_svc._local_model.plan = _saved_plan
 		_svc._local_model.serving = _saved_serving
 		_svc._local_model_loading = _saved_loading
+		_svc._local_model_exited = _saved_exited
+		_svc._local_model.run_cmd = _saved_runner
 
 
-func _subtitle(base_url: String, available: bool, loading: bool) -> String:
+func _subtitle(base_url: String, available: bool, loading: bool, exited: bool = false) -> String:
 	assert_not_null(_svc, "CONTROL: LLMService autoload must exist")
 	if _svc == null:
 		return ""
 	_svc._local_model.plan = _ok_plan()
 	_svc._local_model.serving = true
 	_svc._local_model_loading = loading
+	_svc._local_model_exited = exited
 	var stub := StubBackend.new()
 	add_child_autofree(stub)
 	stub.base_url = base_url
@@ -123,6 +133,51 @@ func test_the_loading_flag_clears_once_the_model_answers() -> void:
 	http._ready_flag = true
 	_svc._on_local_model_poll(last)
 	assert_false(_svc._local_model_loading, "a model that answered is no longer loading")
+	http._ready_flag = was_ready
+	gs.llm_custom_backend_enabled = saved_byok
+	_svc._local_model.plan = _saved_plan
+	_svc._local_model.serving = _saved_serving
+	_svc.apply_byok_config()
+
+
+func test_a_server_that_died_while_loading_says_it_stopped() -> void:
+	var local := LocalModelServer.base_url()
+	var died := _subtitle(local, false, false, true)
+	assert_true(died.begins_with("LOCAL MODEL STOPPED"), "a server killed before it answered is not still loading: %s" % died)
+	assert_string_contains(died, "qwen-0.5b.gguf")
+	assert_false(_subtitle("http://byok.example:1", false, false, true).contains("LOCAL MODEL"), "control: another endpoint is never called the local model")
+
+
+func test_a_look_at_a_dead_server_stops_looking() -> void:
+	if _svc == null or _svc.get_node_or_null("HTTPBackend") == null:
+		fail_test("LLMService or its HTTPBackend is missing")
+		return
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs == null:
+		fail_test("GameState is missing")
+		return
+	var http: Node = _svc.get_node("HTTPBackend")
+	var was_ready: bool = http._ready_flag
+	var saved_byok: bool = gs.llm_custom_backend_enabled
+	_svc._local_model.plan = _ok_plan()
+	_svc._local_model.serving = true
+	gs.llm_custom_backend_enabled = false
+	_svc.apply_byok_config()
+	assert_eq(http.base_url, LocalModelServer.base_url(), "PREMISE: the game is pointed at the local model")
+	http._ready_flag = false
+	_svc._local_model_loading = true
+	_svc._local_model_exited = false
+	http._cleanup_probe()
+	_svc._on_local_model_poll(LLMSvc.LOCAL_MODEL_WAIT_SEC - LLMSvc.LOCAL_MODEL_POLL_SEC)
+	assert_not_null(http._probe_request, "control: a live server still loading is looked at")
+	assert_true(_svc._local_model_loading, "control: and is still loading")
+	assert_false(_svc._local_model_exited)
+	http._cleanup_probe()
+	_unit_active = false
+	_svc._on_local_model_poll(LLMSvc.LOCAL_MODEL_WAIT_SEC - LLMSvc.LOCAL_MODEL_POLL_SEC)
+	assert_true(_svc._local_model_exited, "a unit that is no longer active has exited")
+	assert_false(_svc._local_model_loading, "and is no longer called loading")
+	assert_null(http._probe_request, "nobody is listening, so no probe is sent")
 	http._ready_flag = was_ready
 	gs.llm_custom_backend_enabled = saved_byok
 	_svc._local_model.plan = _saved_plan
