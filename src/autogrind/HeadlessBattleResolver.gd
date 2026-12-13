@@ -1070,6 +1070,7 @@ func _resolve_attack(attacker, target) -> int:
 		_log("%s is pacified and cannot attack!" % attacker.combatant_name)
 		return 0
 
+	_note_struck_by(target, attacker)
 	## A real swing retires Shadow Step's grace, matching live. The status stays until the next round tick.
 	if attacker.has_method("note_shadow_step_swung"):
 		attacker.note_shadow_step_swung()
@@ -1246,6 +1247,15 @@ static func note_counter_miss(monster: Object, increment: float) -> void:
 		return
 	var bonus := float(monster.get_meta("counter_miss_bonus", 0.0)) + increment
 	monster.set_meta("counter_miss_bonus", bonus)
+
+
+## Twin of BattleManager._note_struck_by on this engine's sides: the live ladder's last_attacker pick reads it (adaptive_slime's Counter).
+func _note_struck_by(target, attacker) -> void:
+	var bm = _get_autoload("BattleManager")
+	if bm == null or not is_instance_valid(target) or not (target is Combatant) or attacker == null:
+		return
+	if (target in _enemy_party) != (attacker in _enemy_party):
+		target.set_meta(bm.STRUCK_BY_META, attacker)
 
 
 ## Twin of BattleManager._trigger_monster_counter: per landed strike, a monster's authored counter fires free at the attacker.
@@ -1729,6 +1739,9 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 	var drain_pct: float = float(ability.get("drain_percentage", 0))
 	## Multiplies the POWER, so it must land before either damage arm reads it.
 	power = float(power) * _missing_hp_multiplier(caster, ability)
+	if category in ["physical", "magic"]:
+		for struck in targets:
+			_note_struck_by(struck, caster)
 
 	match category:
 		"healing":
