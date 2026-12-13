@@ -110,10 +110,10 @@ func _fight(enemies: Array, stem: String, cameo: bool) -> Dictionary:
 ## What a live fight changes as it goes: the round, the battle state and every combatant's HP/MP/AP. A wedge holds all of it still.
 func _progress_sig(scene) -> String:
 	var parts: Array = [BattleManager.current_round, BattleManager.current_state]
-	## A boss line holds every stat still for its whole clip (Calibrant's run past 20 s, sfx 33100), so a playing voice counts as movement.
-	var vp: AudioStreamPlayer = SoundManager._voice_player
-	if vp != null and vp.playing:
-		parts.append("voice@%.1f" % vp.get_playback_position())
+	## A boss line (_line_player) holds every stat still for its whole clip (Calibrant's run past 20 s, sfx 33100/33102), so a playing voice counts as movement.
+	for vp in [SoundManager._line_player, SoundManager._voice_player]:
+		if vp != null and vp.playing:
+			parts.append("%s@%.1f" % [vp.name, vp.get_playback_position()])
 	if is_instance_valid(scene):
 		parts.append(scene._battle_ended)
 	for side in [BattleManager.player_party, BattleManager.enemy_party]:
