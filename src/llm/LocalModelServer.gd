@@ -101,7 +101,7 @@ func start() -> bool:
 	return true
 
 
-## Pure: "active", "stopped" (inactive 3 / no such unit 4), or "unknown" when systemctl could not answer.
+## Pure: "active", "stopped" (3 / 4), or "unknown"; exit 3 also means "activating", safe only while launch_plan stays Type=simple with no restart policy.
 static func unit_state_for(exit_code: int) -> String:
 	if exit_code == 0:
 		return "active"

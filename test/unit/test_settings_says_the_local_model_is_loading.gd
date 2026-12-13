@@ -198,3 +198,7 @@ func test_only_inactive_or_missing_reads_as_stopped() -> void:
 	assert_eq(LocalModelServer.unit_state_for(4), "stopped", "no such unit: --collect removed it")
 	for ec in [1, 2, 5, -1, 127]:
 		assert_eq(LocalModelServer.unit_state_for(ec), "unknown", "exit %d is systemctl failing to answer, not a dead server" % ec)
+	var args: PackedStringArray = _ok_plan()["args"]
+	for a in args:
+		assert_false(a.begins_with("--service-type") or a.begins_with("Restart") or a.begins_with("--property=Restart"),
+			"exit 3 reads as stopped only because a Type=simple unit is never 'activating'; %s would make a starting unit read as dead" % a)
