@@ -84,6 +84,10 @@ func setup(stats: Dictionary, reason: String) -> void:
 
 
 ## Standalone wording, NOT the start refusal's clauses -- those follow a situation sentence and do not read alone.
+## Endings with advice that are not AutogrindSystem.interrupt_rules keys; the panel-fit guard measures these as well.
+const ADVICE_BEYOND_INTERRUPT_RULES: Array[String] = ["party_defeated", "player_rule"]
+
+
 func _interrupt_advice(rule: String) -> String:
 	match rule:
 		"hp_threshold":

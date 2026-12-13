@@ -51,6 +51,9 @@ func test_the_floor_names_what_this_file_drives() -> void:
 	var s: Node = load(SUMMARY).new()
 	add_child_autofree(s)
 	assert_true(s.has_method("_interrupt_advice"), "AutogrindSummary._interrupt_advice must exist")
+	var extra: Array = (load(SUMMARY) as GDScript).get_script_constant_map().get("ADVICE_BEYOND_INTERRUPT_RULES", [])
+	for r in ["party_defeated", "player_rule"]:
+		assert_has(extra, r, "'%s' is listed beside the advice, so the shared panel-fit guard measures it too" % r)
 
 
 func test_a_lost_battle_names_its_own_rule() -> void:
