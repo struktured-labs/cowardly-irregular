@@ -73,9 +73,10 @@ func test_the_fragment_scan_finds_the_whole_set() -> void:
 
 func test_every_fragment_bed_belongs_to_its_own_world() -> void:
 	var offenders: Array = []
-	for id in _fragment_scenes():
+	var scenes_once := _fragment_scenes()
+	for id in scenes_once:
 		var w := _world_of(id)
-		var bed := _bed(_fragment_scenes()[id])
+		var bed := _bed(scenes_once[id])
 		assert_ne(bed, "", "%s must name a music bed" % id)
 		if not bed.begins_with("cutscene_w%d_" % w):
 			offenders.append("%s (world %d) plays %s, expected a cutscene_w%d_* bed" % [id, w, bed, w])
@@ -92,9 +93,10 @@ func test_every_fragment_backdrop_belongs_to_its_own_world() -> void:
 	assert_true(worlds.get(5, {}).has("node_prime") and not worlds.get(5, {}).has("industrial_factory"),
 		"CONTROL: W5's derived set holds its own backdrop and not W4's: %s" % str(worlds.get(5, {}).keys()))
 	var offenders: Array = []
-	for id in _fragment_scenes():
+	var scenes_once := _fragment_scenes()
+	for id in scenes_once:
 		var w := _world_of(id)
-		var bg := str(_fragment_scenes()[id].get("background", ""))
+		var bg := str(scenes_once[id].get("background", ""))
 		if not worlds.get(w, {}).has(bg):
 			offenders.append("%s (world %d) shows %s, not one of world %d's %s" % [id, w, bg, w, str(worlds.get(w, {}).keys())])
 	offenders.sort()
@@ -111,8 +113,9 @@ func test_every_fragment_bed_resolves_in_the_music_manifest() -> void:
 		tracks = (raw as Dictionary).get("tracks", raw)
 	assert_gt(tracks.size(), 50, "CONTROL: the music manifest should hold many tracks, got %d" % tracks.size())
 	var missing: Array = []
-	for id in _fragment_scenes():
-		var bed := _bed(_fragment_scenes()[id])
+	var scenes_once := _fragment_scenes()
+	for id in scenes_once:
+		var bed := _bed(scenes_once[id])
 		if bed != "" and not tracks.has(bed):
 			missing.append("%s -> %s" % [id, bed])
 	assert_eq(missing, [],
