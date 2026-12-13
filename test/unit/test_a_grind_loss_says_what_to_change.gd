@@ -45,7 +45,7 @@ func _advice(rule: String) -> String:
 
 func test_the_floor_names_what_this_file_drives() -> void:
 	var sys := _system()
-	for m in ["on_battle_defeat", "on_meta_boss_defeat", "apply_autogrind_actions", "safety_retreat_reason", "set_autogrind_rules", "_create_empty_autogrind_rules"]:
+	for m in ["on_battle_defeat", "on_meta_boss_defeat", "apply_autogrind_actions", "safety_retreat_reason", "stop_autogrind", "set_autogrind_rules", "_create_empty_autogrind_rules"]:
 		assert_true(sys.has_method(m), "AutogrindSystem.%s must exist" % m)
 	assert_true("last_interrupt_rule" in sys, "AutogrindSystem.last_interrupt_rule must exist")
 	var s: Node = load(SUMMARY).new()
@@ -91,6 +91,22 @@ func test_a_retreat_on_the_players_rule_names_the_player_rule() -> void:
 	assert_true(sys.set_autogrind_rules([{"enabled": true, "conditions": [{"type": "always"}], "actions": [{"type": "stop_grinding"}]}]), "CONTROL: the stop rule was accepted")
 	assert_ne(str(sys.safety_retreat_reason(sys.grind_party)), "", "CONTROL: the player's stop rule turns the party to retreat")
 	assert_eq(str(sys.last_interrupt_rule), "player_rule", "the retreat keys the edit-your-rule advice")
+
+
+## A watched fight can record a retreat's rule mid-battle and then be stopped by hand before it ends.
+func test_a_manual_stop_after_a_retreat_gives_no_advice() -> void:
+	var sys := _system()
+	sys.last_interrupt_rule = "hp_threshold"
+	sys.stop_autogrind("Manual stop")
+	assert_false(sys.is_grinding, "CONTROL: the stop ran")
+	assert_eq(str(sys.last_interrupt_rule), "", "the Summary of a manual stop shows no retreat advice")
+
+
+func test_a_rule_stop_keeps_its_rule() -> void:
+	var sys := _system()
+	sys.last_interrupt_rule = "hp_threshold"
+	sys.stop_autogrind("Safety stop: retreated at LossTest 10% HP")
+	assert_eq(str(sys.last_interrupt_rule), "hp_threshold", "CONTROL: only a manual stop clears the key")
 
 
 func test_the_players_stop_rule_names_its_own_rule() -> void:

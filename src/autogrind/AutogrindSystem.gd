@@ -1147,6 +1147,9 @@ func stop_autogrind(reason: String = "Manual stop") -> void:
 	is_grinding = false
 	_automation_paused = false
 	_unwire_smart_interrupt_signals()
+	## The player chose this stop; a rule a mid-battle retreat recorded before it is not why the grind ended.
+	if reason == "Manual stop":
+		last_interrupt_rule = ""
 
 	# Finalize grind stats elapsed time
 	if _grind_stats["start_time"] > 0.0:
