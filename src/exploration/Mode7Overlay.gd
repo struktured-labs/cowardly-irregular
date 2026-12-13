@@ -121,11 +121,10 @@ var _shader_mat: ShaderMaterial
 
 ## Billboard system — render nearby world objects upright on the overlay layer
 ## instead of letting them get warped by the Mode 7 shader.
-var _billboard_sources: Array = []
 var _billboard_sprites: Dictionary = {}  # instance_id -> Sprite2D on overlay
+## Members draw upright where the shader puts their ground; the warp alone hid every sign and chest on the map.
+const BILLBOARD_GROUP := &"mode7_billboard"
 const BILLBOARD_MAX_DIST: float = 400.0
-const BILLBOARD_MIN_SCALE: float = 0.3
-const BILLBOARD_BASE_SIZE: float = 96.0
 
 ## Compass HUD
 var _compass_container: Control
@@ -466,77 +465,79 @@ func play_dissolve_in(duration: float = 0.8) -> void:
 	await _await_dissolve(tween, duration)
 
 
+## Where the shader draws a point of the flat render (screen UV 0..1): x, y in screen UV and z its horizontal magnification.
+static func ground_to_screen(f: Vector2, p_near: float, p_ground: float, p_horizon: float, p_curve: float) -> Vector3:
+	var h: float = exp((f.y - p_ground) / maxf(p_near, 0.001))
+	var x_width: float = p_near / maxf(h, 0.001)
+	var planet: float = 1.0 - p_curve * (1.0 - h) * (1.0 - h)
+	var mag: float = 1.0 / maxf(x_width * planet, 0.001)
+	return Vector3((f.x - 0.5) * mag + 0.5, h + p_horizon, mag)
+
+
+## The flat-render row the shader draws at screen row `uv_y`; the inverse of ground_to_screen's y.
+static func flat_row_for(uv_y: float, p_near: float, p_ground: float, p_horizon: float) -> float:
+	return p_ground + p_near * log(maxf(uv_y - p_horizon, 0.001))
+
+
 func _update_billboards() -> void:
-	if not _player_ref or not _player_overlay_layer:
+	if not _player_ref or not _player_overlay_layer or not _player_ref.is_inside_tree():
 		return
-
-	var player_pos = _player_ref.global_position
+	var vp: Vector2 = _player_ref.get_viewport_rect().size
+	if vp.x <= 0.0 or vp.y <= 0.0:
+		return
+	var player_pos: Vector2 = _player_ref.global_position
+	## The drawn player stands MODE7_GROUND_DISPLACEMENT_PX north of his true spot; props shift with him so they agree.
+	var feet_uv_y: float = (_player_overlay_sprite.position.y + player_display_size * 0.5) / vp.y if _player_overlay_sprite else 0.75
+	var player_flat: Vector2 = _player_ref.get_global_transform_with_canvas().origin / vp
+	var shift_y: float = player_flat.y - flat_row_for(feet_uv_y, near_scale, ground_y, horizon)
 	var active_ids: Dictionary = {}
-
-	# Collect visible billboards sorted far-to-near for z-ordering
 	var entries: Array = []
-	for obj in _billboard_sources:
-		if not is_instance_valid(obj) or not obj.visible:
+	for obj in _player_ref.get_tree().get_nodes_in_group(BILLBOARD_GROUP):
+		if not (obj is Node2D) or not is_instance_valid(obj) or not obj.is_visible_in_tree():
 			continue
-		var offset = obj.global_position - player_pos
-		var dist = offset.length()
-		if dist < 8.0 or dist > BILLBOARD_MAX_DIST:
+		var src: Sprite2D = obj.get_node_or_null("Sprite") as Sprite2D
+		if src == null or src.texture == null:
 			continue
-		# Rotate offset to camera-relative screen space
-		var screen_offset = offset.rotated(-_current_rotation)
-		# Only show objects in front of player (negative Y = forward in top-down)
-		if screen_offset.y > 0:
+		if obj.global_position.distance_to(player_pos) > BILLBOARD_MAX_DIST:
 			continue
-		entries.append({"obj": obj, "dist": dist, "sx": screen_offset.x, "sy": screen_offset.y})
-
-	entries.sort_custom(func(a, b): return a["dist"] > b["dist"])
-
+		var tex_h: float = src.region_rect.size.y if src.region_enabled else float(src.texture.get_height())
+		var base_world: Vector2 = src.global_position + Vector2(0.0, (src.offset.y + tex_h * 0.5) * src.global_scale.y)
+		var canvas: Transform2D = obj.get_global_transform_with_canvas()
+		var base_flat: Vector2 = (canvas * obj.to_local(base_world)) / vp - Vector2(0.0, shift_y)
+		var g: Vector3 = ground_to_screen(base_flat, near_scale, ground_y, horizon, curvature)
+		if g.y < horizon_band or g.y > 1.05 or g.x < -0.1 or g.x > 1.1:
+			continue
+		entries.append({"obj": obj, "src": src, "g": g, "zoom": absf(canvas.get_scale().y)})
+	entries.sort_custom(func(a, b): return a["g"].y < b["g"].y)
 	for i in range(entries.size()):
-		var e = entries[i]
+		var e: Dictionary = entries[i]
 		var obj: Node2D = e["obj"]
-		var dist: float = e["dist"]
-		var obj_id = obj.get_instance_id()
+		var src: Sprite2D = e["src"]
+		var g: Vector3 = e["g"]
+		var obj_id: int = obj.get_instance_id()
 		active_ids[obj_id] = true
-
-		# Perspective scaling
-		var t = clampf(dist / BILLBOARD_MAX_DIST, 0.0, 1.0)
-		var perspective = lerpf(1.0, BILLBOARD_MIN_SCALE, t)
-
-		# Screen position: lateral offset compressed by perspective,
-		# Y offset maps forward distance to horizon approach
-		var scr_x = player_screen_pos.x + e["sx"] * perspective * 0.5
-		var scr_y = player_screen_pos.y + e["sy"] * perspective * 0.3
-
-		# Get or create billboard sprite
-		var bb: Sprite2D
-		if _billboard_sprites.has(obj_id):
-			bb = _billboard_sprites[obj_id]
-		else:
+		var bb: Sprite2D = _billboard_sprites.get(obj_id) as Sprite2D
+		if bb == null or not is_instance_valid(bb):
 			bb = Sprite2D.new()
 			bb.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			_player_overlay_layer.add_child(bb)
 			_billboard_sprites[obj_id] = bb
-
-		# Copy texture from source
-		var src_sprite = obj.get_node_or_null("Sprite") as Sprite2D
-		if src_sprite and src_sprite.texture:
-			bb.texture = src_sprite.texture
-			bb.region_enabled = src_sprite.region_enabled
-			if src_sprite.region_enabled:
-				bb.region_rect = src_sprite.region_rect
-			bb.flip_h = src_sprite.flip_h
-			src_sprite.visible = false
-
-		bb.position = Vector2(scr_x, scr_y)
-		var tex_h = float(bb.texture.get_height()) if bb.texture else 32.0
-		var s = BILLBOARD_BASE_SIZE / max(tex_h, 1.0) * perspective
+		bb.texture = src.texture
+		bb.region_enabled = src.region_enabled
+		bb.region_rect = src.region_rect
+		bb.flip_h = src.flip_h
+		var tex_h: float = src.region_rect.size.y if src.region_enabled else float(src.texture.get_height())
+		bb.centered = true
+		bb.offset = Vector2(0.0, -tex_h * 0.5)
+		src.visible = false
+		bb.position = Vector2(g.x * vp.x, g.y * vp.y)
+		var s: float = e["zoom"] * g.z
 		bb.scale = Vector2(s, s)
-		bb.z_index = i  # Far objects first (low z), near objects last (high z)
+		## Far first; a prop nearer the camera than the drawn player's feet draws over him.
+		bb.z_index = i if g.y < feet_uv_y else 101 + i
 		bb.visible = true
-
-	# Hide billboards no longer in range
 	for obj_id in _billboard_sprites:
-		if not active_ids.has(obj_id):
+		if not active_ids.has(obj_id) and is_instance_valid(_billboard_sprites[obj_id]):
 			_billboard_sprites[obj_id].visible = false
 
 
@@ -550,7 +551,6 @@ func cleanup() -> void:
 		if is_instance_valid(_billboard_sprites[obj_id]):
 			_billboard_sprites[obj_id].queue_free()
 	_billboard_sprites.clear()
-	_billboard_sources.clear()
 	if _mode7_layer:
 		var overlay = _mode7_layer.get_node_or_null("Mode7Screen")
 		if overlay:
