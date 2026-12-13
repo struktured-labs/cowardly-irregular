@@ -101,9 +101,18 @@ func start() -> bool:
 	return true
 
 
-## True while the systemd unit is active; a unit killed at its memory cap reads false.
-func is_active() -> bool:
-	return int(run_cmd.call("systemctl", PackedStringArray(["--user", "is-active", "--quiet", UNIT]), [])) == 0
+## Pure: "active", "stopped" (inactive 3 / no such unit 4), or "unknown" when systemctl could not answer.
+static func unit_state_for(exit_code: int) -> String:
+	if exit_code == 0:
+		return "active"
+	if exit_code == 3 or exit_code == 4:
+		return "stopped"
+	return "unknown"
+
+
+## The unit's state as systemctl reports it; a unit killed at its memory cap reads "stopped".
+func unit_state() -> String:
+	return unit_state_for(int(run_cmd.call("systemctl", PackedStringArray(["--user", "is-active", "--quiet", UNIT]), [])))
 
 
 func stop() -> void:

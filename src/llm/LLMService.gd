@@ -172,7 +172,7 @@ func _on_local_model_poll(waited_sec: float) -> void:
 	if str(http.get("base_url")) != str(_local_model_plan().get("base_url", "")):
 		_local_model_loading = false
 		return
-	if not bool(http.get("_ready_flag")) and not _local_model.is_active():
+	if not bool(http.get("_ready_flag")) and _local_model.unit_state() == "stopped":
 		_local_model_loading = false
 		_local_model_exited = true
 		push_warning("[LLMService] the local model server stopped before it answered; see journalctl --user -u %s" % LocalModelServer.UNIT)

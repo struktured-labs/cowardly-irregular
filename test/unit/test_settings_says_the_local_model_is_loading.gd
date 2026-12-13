@@ -21,7 +21,7 @@ var _saved_serving: bool = false
 var _saved_loading: bool = false
 var _saved_exited: bool = false
 var _saved_runner: Callable
-var _unit_active: bool = true
+var _unit_ec: int = 0
 
 
 func _exists_all(_p: String) -> bool:
@@ -40,8 +40,8 @@ func before_each() -> void:
 		_saved_loading = _svc._local_model_loading
 		_saved_exited = _svc._local_model_exited
 		_saved_runner = _svc._local_model.run_cmd
-		_unit_active = true
-		_svc._local_model.run_cmd = func(_c: String, _a: PackedStringArray, _o: Array) -> int: return 0 if _unit_active else 3
+		_unit_ec = 0
+		_svc._local_model.run_cmd = func(_c: String, _a: PackedStringArray, _o: Array) -> int: return _unit_ec
 
 
 func after_each() -> void:
@@ -172,8 +172,15 @@ func test_a_look_at_a_dead_server_stops_looking() -> void:
 	assert_not_null(http._probe_request, "control: a live server still loading is looked at")
 	assert_true(_svc._local_model_loading, "control: and is still loading")
 	assert_false(_svc._local_model_exited)
+	for ec in [1, -1, 127]:
+		_unit_ec = ec
+		http._cleanup_probe()
+		_svc._on_local_model_poll(LLMSvc.LOCAL_MODEL_WAIT_SEC - LLMSvc.LOCAL_MODEL_POLL_SEC)
+		assert_false(_svc._local_model_exited, "control: systemctl that cannot answer (%d) is unknown, not dead" % ec)
+		assert_true(_svc._local_model_loading, "control: so the model is still loading (%d)" % ec)
+		assert_not_null(http._probe_request, "control: and is still looked at (%d)" % ec)
 	http._cleanup_probe()
-	_unit_active = false
+	_unit_ec = 3
 	_svc._on_local_model_poll(LLMSvc.LOCAL_MODEL_WAIT_SEC - LLMSvc.LOCAL_MODEL_POLL_SEC)
 	assert_true(_svc._local_model_exited, "a unit that is no longer active has exited")
 	assert_false(_svc._local_model_loading, "and is no longer called loading")
@@ -183,3 +190,11 @@ func test_a_look_at_a_dead_server_stops_looking() -> void:
 	_svc._local_model.plan = _saved_plan
 	_svc._local_model.serving = _saved_serving
 	_svc.apply_byok_config()
+
+
+func test_only_inactive_or_missing_reads_as_stopped() -> void:
+	assert_eq(LocalModelServer.unit_state_for(0), "active")
+	assert_eq(LocalModelServer.unit_state_for(3), "stopped", "inactive")
+	assert_eq(LocalModelServer.unit_state_for(4), "stopped", "no such unit: --collect removed it")
+	for ec in [1, 2, 5, -1, 127]:
+		assert_eq(LocalModelServer.unit_state_for(ec), "unknown", "exit %d is systemctl failing to answer, not a dead server" % ec)
