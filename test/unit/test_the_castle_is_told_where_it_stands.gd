@@ -103,6 +103,49 @@ func test_the_reveal_turns_the_party_the_way_the_line_says() -> void:
 	assert_eq(_castle_word(), "north", "and up on the village is north on the W1 map")
 
 
+## Harmonia landmark -> its cell row, read from HarmoniaVillage.gd (WELL_CELL and the fountain's position).
+func _landmark_rows() -> Dictionary:
+	var src := FileAccess.get_file_as_string("res://src/maps/villages/HarmoniaVillage.gd")
+	var out := {}
+	var well := RegEx.create_from_string("WELL_CELL := Vector2i\\(\\s*\\d+\\s*,\\s*(\\d+)\\s*\\)").search(src)
+	if well != null:
+		out["well"] = int(well.get_string(1))
+	var fountain := RegEx.create_from_string("fountain\\.position = Vector2\\(\\s*\\d+ \\* TILE_SIZE,\\s*(\\d+) \\* TILE_SIZE\\)").search(src)
+	if fountain != null:
+		out["fountain"] = int(fountain.get_string(1))
+	return out
+
+
+## One message per landmark the "Look north" line walks the eye past that does not stand north of the party's top row.
+func _behind_the_party(line: String, rows: Dictionary, party_row: int) -> Array:
+	var out: Array = []
+	for mark in rows:
+		if line.to_lower().contains("past the " + mark) and int(rows[mark]) >= party_row:
+			out.append("'%s' looks north past the %s, which stands on row %d, behind the party on row %d" % [line, mark, rows[mark], party_row])
+	return out
+
+
+func test_the_reveal_looks_past_what_stands_north() -> void:
+	var d = JSON.parse_string(FileAccess.get_file_as_string(REVEAL))
+	var party_row := 1 << 30
+	var texts: Array = []
+	_texts_in(d, texts)
+	for s in (d as Dictionary).get("steps", []):
+		if s is Dictionary and str(s.get("type", "")) == "spawn_actor" and str(s.get("kind", "")) == "party":
+			party_row = mini(party_row, int(float(s["at"][1]) / 32.0))
+	var rows := _landmark_rows()
+	assert_eq(rows.size(), 2, "FLOOR: the well and the fountain are found in HarmoniaVillage.gd (%s)" % str(rows))
+	assert_lt(party_row, 1 << 30, "FLOOR: the reveal spawns the party")
+	var looks: Array = texts.filter(func(t): return (t as String).contains("Look north"))
+	assert_eq(looks.size(), 1, "FLOOR: Theron's 'Look north' line is found")
+	var wrong: Array = []
+	for t in looks:
+		wrong.append_array(_behind_the_party(t, rows, party_row))
+	assert_eq(wrong, [], "Theron points the party past what stands north of them")
+	assert_eq(_behind_the_party("Look north. Past the well.", {"well": 20}, 16).size(), 1, "CONTROL: a well behind the party is caught")
+	assert_eq(_behind_the_party("Look north. Past the fountain.", {"fountain": 12}, 16).size(), 0, "CONTROL: a fountain ahead passes")
+
+
 func test_the_rule_sees_a_wrong_direction() -> void:
 	assert_eq(_wrong_way(["That castle on the eastern ridge..."], "north").size(), 1, "an eastern castle is caught")
 	assert_eq(_wrong_way(["Turn around. Look east."], "north").size(), 1, "a look east is caught")
