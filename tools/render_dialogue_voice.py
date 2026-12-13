@@ -1246,6 +1246,22 @@ TUNING = Path("tools") / "tts_server" / "voice_tuning.json"
 BOSS_RECAST_BARRED = ("glacius", "ice_dragon")
 
 
+_NARRATION = re.compile(r"^(.+?[.!?])\s+(['\"‘“])(?=[A-Z])(.*)$", re.S)
+
+
+def stage_narration(line: str, speaker: str) -> tuple:
+    """(narration, speech) when a line opens with a sentence ABOUT its speaker before the quoted speech, else ("", line).
+
+    "The Lockward locks mid-stance. 'You did not attack.'" -> the first sentence is a stage direction, not something said."""
+    got = _NARRATION.match(line or "")
+    names = [w for w in re.findall(r"[a-z]+", re.sub(r"[_\s]+", " ", speaker or "").lower()) if w not in ("the", "of")]
+    if not got or not any(w in got[1].lower() for w in names):
+        return "", line
+    speech = got[3].strip()
+    close = {"'": "'", '"': '"', "‘": "’", "“": "”"}[got[2]]
+    return got[1], speech[:-1] if speech.endswith(close) else speech
+
+
 def boss_recast_jobs(keys: list, sfx: dict, tuning: dict, say: dict | None = None) -> list:
     """Render jobs for recorded boss lines, under their own keys, in the voice and delivery each was recorded with."""
     jobs = []
@@ -1263,8 +1279,13 @@ def boss_recast_jobs(keys: list, sfx: dict, tuning: dict, say: dict | None = Non
         meta = {"voice": ref.group(1), "voice_attr": e["voice"], "gender": e.get("voice_gender", ""), "exag": got[1], "cfg": got[2]}
         if (tune.get("exaggeration"), tune.get("cfg_weight")) != (float(got[1]), float(got[2])):
             meta["delivery"] = {"exaggeration": float(got[1]), "cfg_weight": float(got[2])}
+        spoken = (say or {}).get(key) or e.get("spoken") or e["line"]
+        narration, speech = stage_narration(e["line"], e.get("speaker", ""))
+        if narration and spoken.startswith(narration):
+            raise SystemExit(f"--recast will not render {key}: it would say its stage direction aloud ({narration!r}); "
+                             f"give the speech alone with --say \"{key}={speech}\"")
         jobs.append({"job": key[len("boss_line_"):].rsplit("_", 1)[0], "key": key, "existing_key": key, "recast": True,
-                     "speaker": e.get("speaker", ""), "text": e["line"], "spoken": (say or {}).get(key) or e.get("spoken") or e["line"], "respelled": bool((say or {}).get(key)),
+                     "speaker": e.get("speaker", ""), "text": e["line"], "spoken": spoken, "respelled": bool((say or {}).get(key)),
                      "file": "data/sfx_manifest.json", "scene": "boss_lines", "cutscene_id": "boss_lines", "index": 0, "meta": meta})
     return jobs
 
@@ -1525,6 +1546,19 @@ _BOSS_SFX = {
 }
 
 
+_LOCK = {"line": "The Lockward locks mid-stance. 'You did not attack. You took.'", "speaker": "Lockward",
+         "voice": "voice_refs/lockward.wav", "model": "local · exaggeration 0.4 cfg 0.5"}
+
+
+def _narrated_refusal(spoken=None, say=None) -> str:
+    e = dict(_LOCK, **({"spoken": spoken} if spoken else {}))
+    try:
+        boss_recast_jobs(["boss_line_lockward_20"], {"boss_line_lockward_20": e}, {}, say)
+    except SystemExit as x:
+        return str(x)
+    return ""
+
+
 def _boss_take_sha() -> str:
     """take_source_sha for a boss take whose audio is NOT its line, so hashing the wrong one shows."""
     with tempfile.TemporaryDirectory() as d:
@@ -1761,6 +1795,17 @@ def selftest() -> int:
         ("--say gives a boss line its new respelling, marked so the take is kept on its own score; without it the recorded one stands",
          [(j["spoken"], j["respelled"]) for k in ({"boss_line_pyrroth_31": "Burrn."}, {}) for j in boss_recast_jobs(["boss_line_pyrroth_31"], _BOSS_SFX, _BOSS_TUNE, k)]
          == [("Burrn.", True), ("Burn.", False)]),
+        ("a boss line's opening stage direction is told from its speech, possessive included; a quote inside speech is not one",
+         [stage_narration(_LOCK["line"], "Lockward"),
+          stage_narration("The Lockward's sigil dims. 'A thief does not fight.'", "Lockward")[0],
+          stage_narration("The same words. 'Order.' 'Purpose.'", "Mage")[0],
+          stage_narration("Burn.", "Pyrroth")]
+         == [("The Lockward locks mid-stance.", "You did not attack. You took."), "The Lockward's sigil dims.", "", ("", "Burn.")]),
+        ("a recast that would speak a stage direction is refused with the --say that drops it; the speech alone renders",
+         "stage direction aloud" in _narrated_refusal() and '--say "boss_line_lockward_20=You did not attack. You took."' in _narrated_refusal()
+         and "stage direction" in _narrated_refusal(spoken=_LOCK["line"])
+         and _narrated_refusal(say={"boss_line_lockward_20": "You did not attack. You took."}) == ""
+         and _narrated_refusal(spoken="You did not attack. You took.") == ""),
         ("a Glacius line is refused, by key or by voice file", _refuses(lambda: boss_recast_jobs(["boss_line_glacius_02"], _BOSS_SFX, _BOSS_TUNE))
          and _refuses(lambda: boss_recast_jobs(["boss_line_frost_03"], _BOSS_SFX, _BOSS_TUNE))),
         ("a boss line with no recording is refused", _refuses(lambda: boss_recast_jobs(["boss_line_nobody_00"], _BOSS_SFX, _BOSS_TUNE))),
