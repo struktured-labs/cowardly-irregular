@@ -86,8 +86,9 @@ func test_the_corpus_was_read() -> void:
 func test_every_authored_reveal_fits_its_card_at_every_size() -> void:
 	var bad: Array = []
 	var judged := 0
+	var reveals := _reveals()
 	for p in _presets():
-		for it in _reveals():
+		for it in reveals:
 			var pop = await _show(float(p), it)
 			var panel: Control = pop.get("_panel")
 			var hint: Label = pop.get("_hint")
