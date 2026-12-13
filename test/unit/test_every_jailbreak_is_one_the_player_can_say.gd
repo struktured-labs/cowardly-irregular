@@ -29,10 +29,16 @@ func before_each() -> void:
 	assert_not_null(_bd, "CONTROL: BossDialogue autoload must be reachable")
 
 
+var _bosses_cache: Variant = null
+
+
+## Parsed once per instance; the loop below used to re-parse the file per boss.
 func _bosses() -> Dictionary:
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(BOSS_DATA))
-	assert_not_null(parsed, "CONTROL: boss_dialogue.json must parse")
-	return (parsed as Dictionary).get("bosses", parsed)
+	if _bosses_cache == null:
+		var parsed = JSON.parse_string(FileAccess.get_file_as_string(BOSS_DATA))
+		assert_not_null(parsed, "CONTROL: boss_dialogue.json must parse")
+		_bosses_cache = (parsed as Dictionary).get("bosses", parsed) if parsed is Dictionary else {}
+	return _bosses_cache
 
 
 ## vulnerability_id -> the verb id whose directive trips it, via the LIVE matcher.
