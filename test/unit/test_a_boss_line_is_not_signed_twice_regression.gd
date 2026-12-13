@@ -52,6 +52,46 @@ func test_every_wrapped_boss_line_reads_as_just_its_words() -> void:
 	assert_eq(still, [] as Array[String], "these lines would still be signed twice: %s" % ", ".join(still.slice(0, 5)))
 
 
+## Lines a boss signs with its own display name (or a word of it) but does not wrap, so spoken_line leaves the label in.
+func _unwrapped_self_signed(d: Dictionary) -> Array:
+	var out: Array = []
+	for boss in d:
+		var v = d[boss]
+		if not (v is Dictionary):
+			continue
+		var display := str((v as Dictionary).get("display_name", ""))
+		var names := {}
+		if display != "":
+			names[display] = true
+		for w in display.replace(",", " ").split(" ", false):
+			if w.length() > 3:
+				names[w] = true
+		var stack: Array = [v]
+		while not stack.is_empty():
+			var x = stack.pop_back()
+			if x is Dictionary:
+				stack.append_array((x as Dictionary).values())
+			elif x is Array:
+				stack.append_array(x)
+			elif x is String:
+				var c := (x as String).find(": ")
+				if c > 0 and c <= 40 and names.has((x as String).substr(0, c)) and _wrapped().search(x) == null:
+					out.append("%s: %s" % [boss, (x as String).substr(0, 60)])
+	return out
+
+
+## 2026-12-13 cowir-adhoc via cowir-sfx: Shadow Knight, Cursed Armor and Meta Knight defeat lines were signed but unquoted, so the log read `Shadow Knight: "Shadow Knight: Now you know the road."`.
+func test_a_line_a_boss_signs_is_wrapped_so_the_signature_comes_off() -> void:
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/boss_dialogue.json"))
+	assert_true(d is Dictionary, "CONTROL: boss_dialogue.json parses")
+	assert_eq(_unwrapped_self_signed(d), [], "a boss line signed with the boss's own name must wrap its words, or spoken_line keeps the name in")
+	var probe := {"shadow_knight": {"display_name": "Shadow Knight", "defeat_lines": ["Shadow Knight: Now you know the road."]}}
+	assert_eq(_unwrapped_self_signed(probe).size(), 1, "CONTROL: an unwrapped signed line is caught")
+	probe["shadow_knight"]["defeat_lines"] = ["Shadow Knight: 'Now you know the road.'"]
+	assert_eq(_unwrapped_self_signed(probe).size(), 0, "CONTROL: the wrapped line passes")
+	assert_eq(DialoguePrompts.spoken_line("Shadow Knight: 'Now you know the road.'"), "Now you know the road.", "and the wrapped line loses its signature")
+
+
 func test_control_an_ordinary_line_is_left_alone() -> void:
 	for line in ["Note: the ward holds.", "Stand in the heat.", "", "A: b"]:
 		assert_eq(DialoguePrompts.spoken_line(line), line.strip_edges(), "an unwrapped line was changed: %s" % line)
