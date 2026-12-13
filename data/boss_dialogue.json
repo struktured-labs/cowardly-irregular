@@ -2433,7 +2433,7 @@
     "display_name": "Shadow Knight",
     "_comment": "Miniboss wipe line (cowir-story 2026-11-25): plays when it wipes the party; its intro/low_hp/defeat live in monsters.json.",
     "defeat_lines": [
-      "Shadow Knight: Now you know the road. Lie down on it a while."
+      "Shadow Knight: 'Now you know the road. Lie down on it a while.'"
     ]
   },
   "treasure_mimic": {
@@ -2454,7 +2454,7 @@
     "display_name": "Cursed Armor",
     "_comment": "Miniboss wipe line (cowir-story 2026-11-25): plays when it wipes the party; its intro/low_hp/defeat live in monsters.json.",
     "defeat_lines": [
-      "Cursed Armor: Not strong enough... to wear me. No one ever is."
+      "Cursed Armor: 'Not strong enough... to wear me. No one ever is.'"
     ]
   },
   "blood_wolf_alpha": {
@@ -2489,7 +2489,7 @@
     "display_name": "Meta Knight",
     "_comment": "Wipe line (cowir-story 2026-11-25): it is boss-flagged in the steampunk pool and Castle Harmonia F3, so it fights as a boss; its intro/low_hp/defeat live in monsters.json.",
     "defeat_lines": [
-      "Meta Knight: Game over. Not mine. I don't get one. I just go back in the table."
+      "Meta Knight: 'Game over. Not mine. I don't get one. I just go back in the table.'"
     ]
   }
 }
