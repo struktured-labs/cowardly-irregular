@@ -1524,6 +1524,23 @@ def recast_arg(low: list) -> str:
     return ",".join(key for _got, key, _want, _h in low if key.split("_")[1] in VOICE_META)
 
 
+def audit_recast_arg(rows: list, sfx: dict) -> str:
+    """The --recast value for the audit's lines still to listen to that this tool can re-record: free-engine heroes and barks, and boss lines but Glacius."""
+    keys = []
+    for r in rows:
+        k = r["key"]
+        if r["homophones_only"] or r["cleared"]:
+            continue
+        if k.startswith(("hero_line_", "voice_")):
+            if k.split("_")[2 if k.startswith("hero_line_") else 1] in VOICE_META:
+                keys.append(k)
+        elif k.startswith("boss_line_"):
+            ref = re.search(r"voice_refs/(\S+?\.wav)", str((sfx.get(k) or {}).get("voice", "")))
+            if not any(b in k or (ref and b in ref.group(1)) for b in BOSS_RECAST_BARRED):
+                keys.append(k)
+    return ",".join(keys)
+
+
 def split_voiceless(voiceless: list) -> tuple:
     """(to_record, waiting): barks with no clip that this tool can record, and those whose job has no free-engine voice (the Fighter waits on the Harry ruling)."""
     waits = [k for k in voiceless if k.split("_")[1] not in VOICE_META]
@@ -1945,6 +1962,12 @@ def selftest() -> int:
          _sources_probe()[0] == ["cutscenes/a.json", "quests/q.json"]),
         ("a hero line no cutscene or quest speaks is refused by name, not rendered from nothing",
          "hero_line_mage_0003" in _sources_probe()[1]),
+        ("the audit's re-record line names the free-engine hero, bark and boss lines to listen to, and nothing cleared, homophone-only, Fighter or Glacius",
+         audit_recast_arg([{"key": k, "homophones_only": h, "cleared": c} for k, h, c in (
+             ("hero_line_mage_0010", False, False), ("voice_bard_victory_1", False, False), ("boss_line_pyrroth_31", False, False),
+             ("hero_line_fighter_0001", False, False), ("voice_fighter_x", False, False), ("boss_line_glacius_02", False, False),
+             ("boss_line_frost_03", False, False), ("hero_line_mage_0020", True, False), ("hero_line_mage_0030", False, True))], _BOSS_SFX)
+         == "hero_line_mage_0010,voice_bard_victory_1,boss_line_pyrroth_31"),
         ("a Glacius line is refused, by key or by voice file", _refuses(lambda: boss_recast_jobs(["boss_line_glacius_02"], _BOSS_SFX, _BOSS_TUNE))
          and _refuses(lambda: boss_recast_jobs(["boss_line_frost_03"], _BOSS_SFX, _BOSS_TUNE))),
         ("a boss line with no recording is refused", _refuses(lambda: boss_recast_jobs(["boss_line_nobody_00"], _BOSS_SFX, _BOSS_TUNE))),
@@ -2018,6 +2041,8 @@ def main() -> int:
         if args.playlist:
             args.playlist.write_text(audit_playlist(rows, sfx, repo))
             print(f"wrote {listen} line(s) to listen to into {args.playlist}; clear each with --cleared KEY")
+        if audit_recast_arg(rows, sfx):
+            print(f"re-record the ones that are wrong (drop a key you cleared by ear): --recast {audit_recast_arg(rows, sfx)}")
         if base is not None:
             from collections import Counter
             by = Counter(r["status"] for r in rows if not r["homophones_only"] and not r["cleared"])
