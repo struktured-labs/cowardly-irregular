@@ -775,8 +775,11 @@ func _build_status_panel(panel_size: Vector2) -> Control:
 			line.position = Vector2(12, y)
 			line.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			line.add_theme_color_override("font_color", Color(0.6, 0.6, 0.7))
+			## Wraps inside the panel (it does not clip); a row that fits one line steps exactly as before.
+			line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			line.size = Vector2(_session_row_width(panel_size), 0.0)
 			panel.add_child(line)
-			y += _grew(12)
+			y += _grew(12) + float(_session_row_lines(line_text, panel_size) - 1) * _session_row_line_h()
 
 	# Battle log
 	y += _grew(8)
@@ -2102,6 +2105,27 @@ func _options_ring_spec() -> Dictionary:
 			{"id": "restore_defaults", "label": "Restore Shipped Profiles"},
 		],
 	}
+
+
+## A RECENT SESSIONS row's width: the status panel less its 12 px indent and a 4 px right margin.
+func _session_row_width(panel_size: Vector2) -> float:
+	return maxf(1.0, panel_size.x - 16.0)
+
+
+func _session_row_line_h() -> float:
+	var f: Font = UiFont.display()
+	return f.get_height(TextScale.scaled(14)) if f else float(TextScale.scaled(14))
+
+
+## How many lines a session row wraps to at the current Text Size, measured with the font the Label draws with.
+func _session_row_lines(text: String, panel_size: Vector2) -> int:
+	var f: Font = UiFont.display()
+	if f == null:
+		return 1
+	var px: int = TextScale.scaled(14)
+	var h: float = f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, _session_row_width(panel_size), px, -1,
+		TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE).y
+	return maxi(1, int(round(h / maxf(1.0, f.get_height(px)))))
 
 
 ## When a session ran, as "MM-DD HH:MM" off its timestamp; "#N" was its slot in a history capped at 10, so the newest always read #10.

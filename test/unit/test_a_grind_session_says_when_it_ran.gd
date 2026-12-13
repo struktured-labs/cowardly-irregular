@@ -4,12 +4,15 @@ extends GutTest
 ## capped at MAX_SESSION_HISTORY (10). Once the history was full, the newest session always read "#10" and the five rows
 ## read #6..#10 forever, so it looked like a session count that never moved (his own history is at the cap). Each row now
 ## begins with when its session ran, "MM-DD HH:MM", read off the timestamp every recorded session carries.
+## The rows are Labels in a panel that does not clip, and the date makes them longer, so they now wrap at the panel's width
+## and push the next row down (cowir-adhoc 33077): text grows or wraps, it never runs out of its panel.
 
 const AutogrindState := preload("res://test/unit/helpers/autogrind_state.gd")
 const UI := "res://src/ui/autogrind/AutogrindUI.gd"
 
 var _ag: Dictionary
 var _history_was: Array = []
+var _scale_was: float = 1.0
 
 
 func before_each() -> void:
@@ -17,9 +20,11 @@ func before_each() -> void:
 	AutogrindSystem._test_disable_persistence = true
 	AutobattleSystem._test_disable_persistence = true
 	_history_was = AutogrindSystem.session_history.duplicate(true)
+	_scale_was = float(GameState.text_size_scale)
 
 
 func after_each() -> void:
+	GameState.text_size_scale = _scale_was
 	AutogrindSystem.session_history = _history_was
 	AutogrindState.restore(_ag)
 
@@ -43,8 +48,8 @@ func _console() -> Control:
 	return ui
 
 
-## The session rows under the status panel, top to bottom.
-func _session_rows(ui: Control) -> Array:
+## The session row Labels under the status panel, top to bottom.
+func _session_labels(ui: Control) -> Array:
 	var re := RegEx.create_from_string("  \\d+b  \\d+xp  ")
 	var rows: Array = []
 	var panel: Node = ui.get("_status_panel")
@@ -55,7 +60,11 @@ func _session_rows(ui: Control) -> Array:
 			rows.append(node)
 		stack.append_array(node.get_children())
 	rows.sort_custom(func(a, b): return (a as Label).position.y < (b as Label).position.y)
-	return rows.map(func(l): return (l as Label).text)
+	return rows
+
+
+func _session_rows(ui: Control) -> Array:
+	return _session_labels(ui).map(func(l): return (l as Label).text)
 
 
 func test_a_timestamp_reads_as_month_day_and_time() -> void:
@@ -90,3 +99,30 @@ func test_a_full_history_names_each_new_session_not_slot_ten() -> void:
 		"a new session's row is labelled differently from the last one's; \"#10\" both times was the defect")
 	for row in before + after:
 		assert_false(str(row).begins_with("#"), "no row is labelled by its slot in the capped history: %s" % row)
+
+
+func test_a_long_row_wraps_inside_the_panel_at_the_largest_text_size() -> void:
+	var presets: Array = (load("res://src/ui/SettingsMenu.gd") as GDScript).get_script_constant_map().get("TEXT_SIZE_PRESETS", [])
+	assert_gt(presets.size(), 1, "FLOOR: SettingsMenu.TEXT_SIZE_PRESETS must resolve")
+	if presets.is_empty():
+		return
+	GameState.text_size_scale = float(presets.max())
+	var long := _entry(30, 23, 99)
+	long["total_exp"] = 9999
+	long["reason"] = "HP threshold reached (30%) — Scriptweaver at 12%"
+	AutogrindSystem.session_history = [long, _entry(1, 9, 2)]
+	var ui: Control = await _console()
+	var labels: Array = _session_labels(ui)
+	assert_eq(labels.size(), 2, "CONTROL: both sessions are drawn")
+	if labels.size() < 2:
+		return
+	var panel: Control = ui.get("_status_panel")
+	var row: Label = labels[0]
+	var px: int = TextScale.scaled(14)
+	var one_line_w: float = UiFont.display().get_string_size(row.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	assert_gt(one_line_w, panel.size.x - row.position.x, "CONTROL: unwrapped, this row is wider than the panel at %sx" % GameState.text_size_scale)
+	assert_gt(row.get_line_count(), 1, "so it wraps onto more lines")
+	assert_lte(row.position.x + row.size.x, panel.size.x, "and its box stays inside the panel: %s + %s > %s" % [row.position.x, row.size.x, panel.size.x])
+	var line_h: float = UiFont.display().get_height(px)
+	assert_gte((labels[1] as Label).position.y - row.position.y, float(row.get_line_count() - 1) * line_h,
+		"the next row starts below the wrapped row's extra lines, not on top of them")
