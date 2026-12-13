@@ -329,8 +329,8 @@ func _place_wanderers() -> void:
 			"color": Color(0.6, 0.45, 0.3),
 			"path": [Vector2(15, 15), Vector2(20, 15), Vector2(20, 20), Vector2(15, 20)],
 			"hints": [
-				{"flag": "w2_entered", "text": "Maple Heights is up north — nice neighborhood if you like picket fences."},
-				{"flag": "warden_suburban_defeated", "text": "Something weird opened up south of the park. Like a... gear-shaped hole?"},
+				{"flag": "w2_entered", "text": "Maple Heights is out east, at the end of the main road — nice neighborhood if you like picket fences."},
+				{"flag": "warden_suburban_defeated", "text": "Something weird opened up out east, past the mall. Like a... gear-shaped hole?"},
 			],
 		},
 		{
