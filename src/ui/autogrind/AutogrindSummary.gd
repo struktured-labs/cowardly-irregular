@@ -96,6 +96,10 @@ func _interrupt_advice(rule: String) -> String:
 			return "Raise \"Stop after\" in Options to grind longer."
 		"corruption_limit":
 			return "No Options row changes this one -- it guards system collapse. Corruption clears with a fresh session."
+		"party_defeated":
+			return "Raise \"Stop at HP\" in Options so the grind ends before a wipe."
+		"player_rule":
+			return "That was your own rule: edit it in the rules grid to grind longer."
 	return ""
 
 
