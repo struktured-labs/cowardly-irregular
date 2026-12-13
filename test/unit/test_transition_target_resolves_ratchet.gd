@@ -25,7 +25,17 @@ const GAMELOOP := "res://src/GameLoop.gd"
 ## id and a line-number citation, and by the time anyone re-read it the line
 ## had moved 41 lines. A new sentinel would have read as a typo and gone red
 ## on a correct change.
+## Parsed once per file: the loops below call it per entry, and re-reading the data each time grew memory (main 33449).
+var _sentinel_targets_once: Variant = null
+
+
 func _sentinel_targets() -> Array:
+	if _sentinel_targets_once == null:
+		_sentinel_targets_once = _sentinel_targets_raw()
+	return _sentinel_targets_once
+
+
+func _sentinel_targets_raw() -> Array:
 	var src := FileAccess.get_file_as_string(GAMELOOP)
 	var start := src.find("func _on_area_transition(")
 	assert_gt(start, 0, "the transition entry point still exists — every target_map arrives through it")

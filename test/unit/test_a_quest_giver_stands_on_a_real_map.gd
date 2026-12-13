@@ -64,7 +64,17 @@ func _map_ids() -> Array[String]:
 
 
 ## {quest file -> the map id its giver stands on}; a quest with no authored location is not a row.
+## Parsed once per file: the loops below call it per entry, and re-reading the data each time grew memory (main 33449).
+var _giver_maps_once: Variant = null
+
+
 func _giver_maps() -> Dictionary:
+	if _giver_maps_once == null:
+		_giver_maps_once = _giver_maps_raw()
+	return _giver_maps_once
+
+
+func _giver_maps_raw() -> Dictionary:
 	var out: Dictionary = {}
 	var d := DirAccess.open(QUESTS)
 	assert_not_null(d, "CONTROL: %s must be readable" % QUESTS)
