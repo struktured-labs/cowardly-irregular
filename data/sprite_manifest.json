@@ -969,6 +969,226 @@
         }
       },
       "source": "Derived T1 for the companion Prince Snary (final name, struktured 2026-11-30; was Cinderhorn, the W4 \"goblin (2)\"), struktured 2026-11-30 via cowir-main (t344u); brief: docs/character-profiles/snary.md (was cinderhorn.md) section 3 on lane/story-companion-snary. tools/gen_prince_snary.py, $0: the goblin overworld body (walk frames 0,1,0,1) with a hand-inked fire_dragon-palette head (one stubby horn, a tiny coronet) and lava wings on 4 frames; 1 px neutral seam with 4 staples at the neck; walk_right is walk_left mirrored. T1: artist veto applies."
+    },
+    "cursed_armor": {
+      "path": "res://assets/sprites/monsters/overworld/cursed_armor.png",
+      "frame_width": 32,
+      "frame_height": 32,
+      "tier": "T1",
+      "source": "tools/derive_overworld_roamer_sheets.py: autocrop + BOX downscale of the battle idle",
+      "derived_from_idle": {
+        "start": 3,
+        "end": 4
+      }
+    },
+    "crystal_golem": {
+      "path": "res://assets/sprites/monsters/overworld/crystal_golem.png",
+      "frame_width": 32,
+      "frame_height": 32,
+      "tier": "T1",
+      "source": "tools/derive_overworld_roamer_sheets.py: autocrop + BOX downscale of the battle idle",
+      "derived_from_idle": {
+        "start": 3,
+        "end": 4
+      }
+    },
+    "masterite_tempo_futuristic": {
+      "path": "res://assets/sprites/monsters/overworld/masterite_tempo_futuristic.png",
+      "frame_width": 32,
+      "frame_height": 32,
+      "tier": "T1",
+      "source": "tools/derive_overworld_roamer_sheets.py: autocrop + BOX downscale of the battle idle",
+      "derived_from_idle": {
+        "start": 3,
+        "end": 3
+      }
+    },
+    "null_entity": {
+      "path": "res://assets/sprites/monsters/overworld/null_entity.png",
+      "frame_width": 32,
+      "frame_height": 32,
+      "tier": "T1",
+      "source": "tools/derive_overworld_roamer_sheets.py: autocrop + BOX downscale of the battle idle",
+      "derived_from_idle": {
+        "start": 5,
+        "end": 5
+      }
+    },
+    "rogue_process": {
+      "path": "res://assets/sprites/monsters/overworld/rogue_process.png",
+      "frame_width": 32,
+      "frame_height": 32,
+      "tier": "T1",
+      "source": "tools/derive_overworld_roamer_sheets.py: autocrop + BOX downscale of the battle idle",
+      "derived_from_idle": {
+        "start": 5,
+        "end": 5
+      }
+    },
+    "masterite_warden_abstract": {
+      "path": "res://assets/sprites/monsters/overworld/masterite_warden_abstract.png",
+      "frame_width": 32,
+      "frame_height": 32,
+      "tier": "T1",
+      "source": "tools/derive_overworld_roamer_sheets.py: autocrop + BOX downscale of the battle idle",
+      "derived_from_idle": {
+        "start": 3,
+        "end": 4
+      }
+    },
+    "masterite_warden_futuristic": {
+      "path": "res://assets/sprites/monsters/overworld/masterite_warden_futuristic.png",
+      "frame_width": 32,
+      "frame_height": 32,
+      "tier": "T1",
+      "source": "tools/derive_overworld_roamer_sheets.py: autocrop + BOX downscale of the battle idle",
+      "derived_from_idle": {
+        "start": 3,
+        "end": 4
+      }
+    },
+    "memory_leak": {
+      "path": "res://assets/sprites/monsters/overworld/memory_leak.png",
+      "frame_width": 32,
+      "frame_height": 32,
+      "tier": "T1",
+      "source": "tools/derive_overworld_roamer_sheets.py: autocrop + BOX downscale of the battle idle",
+      "derived_from_idle": {
+        "start": 5,
+        "end": 5
+      }
+    },
+    "masterite_arbiter_futuristic": {
+      "path": "res://assets/sprites/monsters/overworld/masterite_arbiter_futuristic.png",
+      "frame_width": 32,
+      "frame_height": 32,
+      "tier": "T1",
+      "source": "tools/derive_overworld_roamer_sheets.py: autocrop + BOX downscale of the battle idle",
+      "derived_from_idle": {
+        "start": 3,
+        "end": 4
+      }
+    },
+    "optimization_itself": {
+      "path": "res://assets/sprites/monsters/overworld/optimization_itself.png",
+      "frame_width": 32,
+      "frame_height": 32,
+      "tier": "T1",
+      "source": "tools/derive_overworld_roamer_sheets.py: autocrop + BOX downscale of the battle idle",
+      "derived_from_idle": {
+        "start": 5,
+        "end": 5
+      }
+    },
+    "the_absence": {
+      "path": "res://assets/sprites/monsters/overworld/the_absence.png",
+      "frame_width": 32,
+      "frame_height": 32,
+      "tier": "T1",
+      "source": "tools/derive_overworld_roamer_sheets.py: autocrop + BOX downscale of the battle idle",
+      "derived_from_idle": {
+        "start": 3,
+        "end": 3
+      }
+    },
+    "glitch_entity": {
+      "path": "res://assets/sprites/monsters/overworld/glitch_entity.png",
+      "frame_width": 32,
+      "frame_height": 32,
+      "tier": "T1",
+      "source": "tools/derive_overworld_roamer_sheets.py: autocrop + BOX downscale of the battle idle",
+      "derived_from_idle": {
+        "start": 4,
+        "end": 5
+      }
+    },
+    "corrupted_sprite": {
+      "path": "res://assets/sprites/monsters/overworld/corrupted_sprite.png",
+      "frame_width": 32,
+      "frame_height": 32,
+      "tier": "T1",
+      "source": "tools/derive_overworld_roamer_sheets.py: autocrop + BOX downscale of the battle idle",
+      "derived_from_idle": {
+        "start": 3,
+        "end": 4
+      }
+    },
+    "specter": {
+      "path": "res://assets/sprites/monsters/overworld/specter.png",
+      "frame_width": 32,
+      "frame_height": 32,
+      "tier": "T1",
+      "source": "tools/derive_overworld_roamer_sheets.py: autocrop + BOX downscale of the battle idle",
+      "derived_from_idle": {
+        "start": 4,
+        "end": 5
+      }
+    },
+    "forgotten_variable": {
+      "path": "res://assets/sprites/monsters/overworld/forgotten_variable.png",
+      "frame_width": 32,
+      "frame_height": 32,
+      "tier": "T1",
+      "source": "tools/derive_overworld_roamer_sheets.py: autocrop + BOX downscale of the battle idle",
+      "derived_from_idle": {
+        "start": 4,
+        "end": 4
+      }
+    },
+    "pipe_phantom": {
+      "path": "res://assets/sprites/monsters/overworld/pipe_phantom.png",
+      "frame_width": 32,
+      "frame_height": 32,
+      "tier": "T1",
+      "source": "tools/derive_overworld_roamer_sheets.py: autocrop + BOX downscale of the battle idle",
+      "derived_from_idle": {
+        "start": 5,
+        "end": 5
+      }
+    },
+    "empty_set": {
+      "path": "res://assets/sprites/monsters/overworld/empty_set.png",
+      "frame_width": 32,
+      "frame_height": 32,
+      "tier": "T1",
+      "source": "tools/derive_overworld_roamer_sheets.py: autocrop + BOX downscale of the battle idle",
+      "derived_from_idle": {
+        "start": 3,
+        "end": 4
+      }
+    },
+    "ironback_beetle": {
+      "path": "res://assets/sprites/monsters/overworld/ironback_beetle.png",
+      "frame_width": 32,
+      "frame_height": 32,
+      "tier": "T1",
+      "source": "tools/derive_overworld_roamer_sheets.py: autocrop + BOX downscale of the battle idle",
+      "derived_from_idle": {
+        "start": 3,
+        "end": 4
+      }
+    },
+    "spiteful_crow": {
+      "path": "res://assets/sprites/monsters/overworld/spiteful_crow.png",
+      "frame_width": 32,
+      "frame_height": 32,
+      "tier": "T1",
+      "source": "tools/derive_overworld_roamer_sheets.py: autocrop + BOX downscale of the battle idle",
+      "derived_from_idle": {
+        "start": 3,
+        "end": 4
+      }
+    },
+    "masterite_tempo_suburban": {
+      "path": "res://assets/sprites/monsters/overworld/masterite_tempo_suburban.png",
+      "frame_width": 32,
+      "frame_height": 32,
+      "tier": "T1",
+      "source": "tools/derive_overworld_roamer_sheets.py: autocrop + BOX downscale of the battle idle",
+      "derived_from_idle": {
+        "start": 3,
+        "end": 4
+      }
     }
   },
   "monster_sheets": {
@@ -1397,8 +1617,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 3,
+          "end": 4
         },
         "attack": {
           "start": 2,
@@ -1427,8 +1647,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 3,
+          "end": 4
         },
         "attack": {
           "start": 2,
@@ -1487,8 +1707,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 3,
+          "end": 4
         },
         "attack": {
           "start": 2,
@@ -1663,8 +1883,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 3,
+          "end": 4
         },
         "attack": {
           "start": 2,
@@ -1835,8 +2055,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 4,
+          "end": 4
         },
         "attack": {
           "start": 2,
@@ -1951,8 +2171,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 4,
+          "end": 5
         },
         "attack": {
           "start": 2,
@@ -2232,8 +2452,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 3,
+          "end": 4
         },
         "attack": {
           "start": 2,
@@ -2578,8 +2798,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 3,
+          "end": 3
         },
         "attack": {
           "start": 2,
@@ -2722,8 +2942,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 3,
+          "end": 4
         },
         "attack": {
           "start": 2,
@@ -2751,8 +2971,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 3,
+          "end": 4
         },
         "attack": {
           "start": 2,
@@ -2895,8 +3115,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 5,
+          "end": 5
         },
         "attack": {
           "start": 2,
@@ -3013,8 +3233,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 5,
+          "end": 5
         },
         "attack": {
           "start": 2,
@@ -3042,8 +3262,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 5,
+          "end": 5
         },
         "attack": {
           "start": 2,
@@ -3100,8 +3320,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 3,
+          "end": 3
         },
         "attack": {
           "start": 2,
@@ -3276,8 +3496,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 5,
+          "end": 5
         },
         "attack": {
           "start": 2,
@@ -3747,8 +3967,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 4,
+          "end": 5
         },
         "attack": {
           "start": 2,
@@ -3865,8 +4085,8 @@
       "fps": 8,
       "animations": {
         "idle": {
-          "start": 0,
-          "end": 1
+          "start": 5,
+          "end": 5
         },
         "attack": {
           "start": 2,
