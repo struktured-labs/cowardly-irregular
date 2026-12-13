@@ -6,7 +6,9 @@ extends GutTest
 const SCENE := preload("res://src/battle/BattleScene.tscn")
 const BattleStateGuard := preload("res://test/unit/helpers/battle_state.gd")
 const SoundState := preload("res://test/unit/helpers/sound_state.gd")
-const CAP_MS := 30000
+## A fight fails only when NOTHING moves for STALL_MS (a wedge); a slow one under a loaded gate keeps going up to CEILING_MS (.888 red: flat 30 s cut a won fight).
+const STALL_MS := 20000
+const CEILING_MS := 120000
 ## Real stems at the two ends of assets/audio/battle_moods.json; the premise arm checks they still are.
 const INTENSE := "danger"
 const MELLOW := "battle_ghost_v1"
@@ -74,10 +76,22 @@ func _fight(enemies: Array, stem: String, cameo: bool) -> Dictionary:
 		ids.append(member.combatant_name.to_lower().replace(" ", "_"))
 	scene._enable_all_autobattle()
 	var t0: int = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < CAP_MS and is_instance_valid(scene) and not scene._battle_ended:
+	var last_move: int = t0
+	var last_sig: String = _progress_sig(scene)
+	while is_instance_valid(scene) and not scene._battle_ended:
+		var now: int = Time.get_ticks_msec()
+		if now - last_move >= STALL_MS or now - t0 >= CEILING_MS:
+			break
 		out["watchdog"] = maxi(out["watchdog"], scene._menu_wd_retries)
 		await get_tree().process_frame
+		if not is_instance_valid(scene):
+			break
+		var sig: String = _progress_sig(scene)
+		if sig != last_sig:
+			last_sig = sig
+			last_move = Time.get_ticks_msec()
 	out["ms"] = Time.get_ticks_msec() - t0
+	out["stalled_ms"] = Time.get_ticks_msec() - last_move
 	## begin_battle clears the latch at battle start, so a match was latched by this fight.
 	out["latched"] = MusicMechanics.latched_stem()
 	out["cameos"] = MusicMechanics._cameos_this_battle
@@ -93,10 +107,22 @@ func _fight(enemies: Array, stem: String, cameo: bool) -> Dictionary:
 	return out
 
 
+## What a live fight changes as it goes: the round, the battle state and every combatant's HP/MP/AP. A wedge holds all of it still.
+func _progress_sig(scene) -> String:
+	var parts: Array = [BattleManager.current_round, BattleManager.current_state]
+	if is_instance_valid(scene):
+		parts.append(scene._battle_ended)
+	for side in [BattleManager.player_party, BattleManager.enemy_party]:
+		for c in side:
+			if is_instance_valid(c):
+				parts.append("%d/%d/%d" % [c.current_hp, c.current_mp, c.current_ap])
+	return str(parts)
+
+
 func _judge(r: Dictionary, label: String, stem: String) -> void:
 	gut.p("%s: %s" % [label, r])
 	assert_eq(r["latched"], stem, "CONTROL %s: the mechanics latched this bed's mood, so the fight ran the ON path" % label)
-	assert_true(r["ended"], "%s: the fight never ended with the music mechanics on (%d ms)" % [label, r["ms"]])
+	assert_true(r["ended"], "%s: the fight never ended with the music mechanics on (%d ms, nothing moved for the last %d ms)" % [label, r["ms"], r.get("stalled_ms", 0)])
 	assert_true(r["won"], "%s: the fight ended without every foe down" % label)
 	assert_eq(r["watchdog"], 0, "%s: no turn waited on the menu watchdog" % label)
 
