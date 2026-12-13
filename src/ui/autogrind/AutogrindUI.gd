@@ -4480,6 +4480,24 @@ func _write_presets_atomic(path: String, payload: Variant, what: String) -> bool
 
 
 
+## Keep each entry the console can draw and load (a Dictionary with a rules Array), up to MAX_CUSTOM_PRESETS; warn per drop.
+## One hand-edited bad entry used to reach preset.get() in _build_status_panel, aborting it and taking the whole panel with it.
+func _presets_from_json(data: Array) -> Array:
+	var kept: Array = []
+	for i in data.size():
+		var e: Variant = data[i]
+		if typeof(e) != TYPE_DICTIONARY or typeof((e as Dictionary).get("rules")) != TYPE_ARRAY:
+			push_warning("[AUTOGRIND] Custom preset #%d in %s is not a preset with a rules list (%s); skipped, the rest load" % [i + 1, CUSTOM_PRESETS_PATH, str(e).left(60)])
+			continue
+		if kept.size() >= MAX_CUSTOM_PRESETS:
+			push_warning("[AUTOGRIND] %s holds more than %d presets; #%d and later have no number key and were not loaded" % [CUSTOM_PRESETS_PATH, MAX_CUSTOM_PRESETS, i + 1])
+			break
+		var p: Dictionary = (e as Dictionary).duplicate(true)
+		p["name"] = str(p.get("name", "Custom %d" % (kept.size() + 1)))
+		kept.append(p)
+	return kept
+
+
 func _load_custom_presets() -> void:
 	"""Load custom presets from user://.
 
@@ -4506,5 +4524,5 @@ func _load_custom_presets() -> void:
 	if not (json.data is Array):
 		push_warning("[AUTOGRIND] Custom presets parsed but root is not an Array (got %s) — file shape changed or hand-edited to wrong root; presets will not load this session" % typeof(json.data))
 		return
-	_custom_presets = json.data
+	_custom_presets = _presets_from_json(json.data)
 	print("[AUTOGRIND] Loaded %d custom presets" % _custom_presets.size())
