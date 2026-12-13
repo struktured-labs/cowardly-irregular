@@ -718,7 +718,7 @@ func _place_wanderers() -> void:
 				{"flag": "", "text": "Head west across the bridges — Harmonia Village is just past them."},
 				{"flag": "prologue_complete", "text": "Elder Theron mentioned a cave northwest of the village. Sounds dangerous."},
 				{"flag": "chapter1_complete", "text": "The Whispering Cave? Northwest of here. Bring potions."},
-				{"flag": "rat_king_defeated", "text": "That castle on the northern ridge... I'd swear it wasn't there last week."},
+				{"flag": "rat_king_defeated", "text": "That castle on the ridge past Harmonia... I'd swear it wasn't there last week."},
 				{"flag": "world1_mordaine_defeated", "text": "That portal south of the bridge leads somewhere... different."},
 			],
 		},
@@ -730,7 +730,7 @@ func _place_wanderers() -> void:
 			"path": [Vector2(30, 9), Vector2(33, 9), Vector2(33, 13), Vector2(30, 13)],
 			"hints": [
 				{"flag": "", "text": "I heard there's a village to the west. Follow the bridges!"},
-				{"flag": "prologue_complete", "text": "Frosthold is up north in the ice fields. Eldertree is in the forest."},
+				{"flag": "prologue_complete", "text": "Frosthold is out west, up in the ice fields. Eldertree is in the forest."},
 				{"flag": "chapter3_complete", "text": "Something terrible lurks in that cave... the ground shakes at night."},
 				{"flag": "world1_mordaine_defeated", "text": "The world feels... wider now. Like a door opened somewhere."},
 			],
@@ -742,7 +742,7 @@ func _place_wanderers() -> void:
 			"archetype": "guard",
 			"path": [Vector2(12, 20), Vector2(12, 24), Vector2(8, 24), Vector2(8, 20)],
 			"hints": [
-				{"flag": "", "text": "Harmonia Village is just south of here. Talk to Elder Theron."},
+				{"flag": "", "text": "Harmonia Village is just southwest of here. Talk to Elder Theron."},
 				{"flag": "prologue_complete", "text": "The cave northwest of the village... it whispers at night."},
 				{"flag": "chapter1_complete", "text": "That cave goes deep. Five floors, they say. A king of rats at the bottom."},
 				{"flag": "rat_king_defeated", "text": "You actually beat it? Then look past the cave — the castle is showing itself now. That's not a coincidence."},
