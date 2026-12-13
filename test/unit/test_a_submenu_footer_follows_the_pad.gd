@@ -23,9 +23,10 @@ const SCREENS := [
 	"res://src/ui/JukeboxMenu.gd",
 	"res://src/ui/PartyChatMenu.gd",
 	"res://src/ui/SaveScreen.gd",
+	"res://src/ui/FormationsMenu.gd",
 ]
 ## A word only the footer carries, per screen; most say RClick, five do not.
-const MARKERS := {"BossSelectorMenu.gd": "Navigate", "PartyStatusScreen.gd": "Switch member", "LensMenu.gd": "] Assign", "FastTravelMenu.gd": "to page", "JukeboxMenu.gd": "Stop & Back"}
+const MARKERS := {"BossSelectorMenu.gd": "Navigate", "PartyStatusScreen.gd": "Switch member", "LensMenu.gd": "] Assign", "FastTravelMenu.gd": "to page", "JukeboxMenu.gd": "Stop & Back", "FormationsMenu.gd": "Browse"}
 ## The action each footer derives a button from; most name Back, Crystal Warp names only its paging shoulders.
 const DERIVED_FROM := {"FastTravelMenu.gd": "battle_defer"}
 
@@ -319,3 +320,17 @@ func test_a_pad_change_keeps_the_overwrite_dialog_and_renames_it() -> void:
 	assert_true(is_instance_valid(overlay) and not overlay.is_queued_for_deletion(), "a pad change closed the overwrite dialog")
 	assert_same(m._confirm_overlay, overlay, "a pad change replaced the overwrite dialog")
 	assert_ne(hint.text, SENTINEL, "a pad change left the overwrite dialog naming the old buttons")
+
+
+## Formations re-derives its hint IN PLACE: one hint, one page, and still exactly one right-click close.
+func test_formations_refreshes_its_hint_in_place() -> void:
+	var m = await _open("res://src/ui/FormationsMenu.gd")
+	var hint_before = m._hint
+	var list_before = m._list
+	assert_not_null(hint_before, "CONTROL: Formations must build its hint")
+	InputProfileManager.input_device_changed.emit(false)
+	for _i in 3:
+		await get_tree().process_frame
+	assert_same(m._hint, hint_before, "a pad change rebuilt Formations instead of re-deriving its hint")
+	assert_same(m._list, list_before, "a pad change rebuilt Formations' list")
+	assert_eq(_closes_per_right_click(m), 1, "after a pad change one right-click must still close Formations exactly once")
