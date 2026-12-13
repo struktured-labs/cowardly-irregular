@@ -268,3 +268,19 @@ func test_the_cursor_wraps_onto_a_shown_row() -> void:
 		await get_tree().process_frame
 	assert_eq(faults, [], "cursor wrap:\n%s" % "\n".join(PackedStringArray(faults)))
 
+
+
+## CONTROL: the cut check sees a name its LabelClip hides, though the Label itself grew to hold it.
+func test_control_a_name_its_clip_hides_is_reported_cut() -> void:
+	var opened: Array = await _open(_rogue("scriptweaver"), 1.0)
+	assert_eq(opened.size(), 2, "CONTROL: the list opened")
+	if opened.size() != 2:
+		return
+	var sub: Win98Menu = opened[1]
+	var l: Label = _name_labels(sub)[0]
+	assert_eq(_cut(sub, l), "", "CONTROL: '%s' reads whole before the clip shrinks" % l.text)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	(l.get_parent() as Control).size.x = l.position.x + _one_line_px(l) * 0.5
+	assert_gte(l.size.x, _one_line_px(l) - 0.5, "CONTROL: the Label still holds its whole text (%d of %d)" % [int(l.size.x), int(_one_line_px(l))])
+	assert_ne(_cut(sub, l), "", "a clip half the name's width is reported as a cut")
+	(opened[0] as Win98Menu).force_close()
