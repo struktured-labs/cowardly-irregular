@@ -104,10 +104,21 @@
       "kind": "npc",
       "archetype": "old_man",
       "at": [
-        432,
-        512
+        784,
+        656
       ],
-      "facing": "right"
+      "facing": "up"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "stoop_villager",
+      "kind": "npc",
+      "archetype": "old_woman",
+      "at": [
+        880,
+        656
+      ],
+      "facing": "up"
     },
     {
       "type": "spawn_actor",
@@ -157,8 +168,8 @@
     {
       "type": "camera_focus",
       "target": [
-        432,
-        512
+        784,
+        640
       ],
       "duration": 0.6
     },
@@ -261,8 +272,8 @@
     {
       "type": "camera_focus",
       "target": [
-        640,
-        528
+        832,
+        608
       ],
       "duration": 0.6
     },
