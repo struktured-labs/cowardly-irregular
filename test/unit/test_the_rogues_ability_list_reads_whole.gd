@@ -105,15 +105,17 @@ func _one_line_px(l: Label) -> float:
 
 ## What is wrong with one built name label, or "" when the whole label shows.
 func _cut(m: Win98Menu, l: Label) -> String:
+	## A Label grows to its text, so the room is its LabelClip's when that is narrower.
+	var room: float = minf(l.size.x, (l.get_parent() as Control).size.x - l.position.x)
 	if l.autowrap_mode == TextServer.AUTOWRAP_OFF:
-		return "" if _one_line_px(l) <= l.size.x + 0.5 else "'%s' needs %d px on one line, has %d" % [l.text, int(_one_line_px(l)), int(l.size.x)]
+		return "" if _one_line_px(l) <= room + 0.5 else "'%s' needs %d px on one line, has %d" % [l.text, int(_one_line_px(l)), int(room)]
 	if l.get_line_count() > m._row_lines:
 		return "'%s' wraps to %d lines, the row holds %d" % [l.text, l.get_line_count(), m._row_lines]
 	var f: Font = l.get_theme_font("font")
 	var px: int = l.get_theme_font_size("font_size")
 	for w in l.text.split(" ", false):
-		if f.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > l.size.x + 0.5:
-			return "'%s': the word '%s' is wider than the name column (%d)" % [l.text, w, int(l.size.x)]
+		if f.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room + 0.5:
+			return "'%s': the word '%s' is wider than the name column (%d)" % [l.text, w, int(room)]
 	return ""
 
 
@@ -177,7 +179,7 @@ func _faults(root: Win98Menu, sub: Win98Menu, tag: String) -> Array:
 func test_the_floor_names_every_member_this_file_drives() -> void:
 	var m := Win98Menu.new()
 	autofree(m)
-	for p in ["_row_lines", "_names_whole", "submenu", "selected_index", "_scroll_offset", "_max_visible_rows", "menu_items"]:
+	for p in ["_row_lines", "_names_whole", "_panel_fill", "style", "submenu", "selected_index", "_scroll_offset", "_max_visible_rows", "menu_items"]:
 		assert_true(p in m, "FLOOR: Win98Menu.%s" % p)
 	for f in ["setup", "_open_submenu", "_text_left", "_nav_step", "_get_items_container", "_row_top", "force_close"]:
 		assert_true(m.has_method(f), "FLOOR: Win98Menu.%s()" % f)
@@ -231,8 +233,9 @@ func test_each_target_list_opens_on_screen_beside_the_ability_list() -> void:
 				var tag := "%d%% rogue+%s '%s'" % [int(roundf(float(s) * 100.0)), sec if sec != "" else "none", item.get("label", "")]
 				if t.position.x < -0.5 or t.end.x > vp.x + 0.5 or t.position.y < -0.5 or t.end.y > vp.y + 0.5:
 					faults.append("%s: the target list runs off the screen (%s)" % [tag, t])
-				if t.intersects(a.grow(-1.0)):
-					faults.append("%s: the target list lands on the Ability list (%d..%d over %d..%d)" % [tag, int(t.position.x), int(t.end.x), int(a.position.x), int(a.end.x)])
+				## A third-level list may rest on its dimmed parent (6e0dea31a), but opaque, so the names under it do not read through.
+				if t.intersects(a.grow(-1.0)) and tl._panel_fill.color.a < tl.style.bg.a:
+					faults.append("%s: the target list lies over the Ability list see-through (%.2f of %.2f)" % [tag, tl._panel_fill.color.a, tl.style.bg.a])
 				tl.queue_free()
 				sub.submenu = null
 				await get_tree().process_frame
