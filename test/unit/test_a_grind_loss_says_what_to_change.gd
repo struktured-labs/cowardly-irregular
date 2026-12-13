@@ -45,7 +45,7 @@ func _advice(rule: String) -> String:
 
 func test_the_floor_names_what_this_file_drives() -> void:
 	var sys := _system()
-	for m in ["on_battle_defeat", "on_meta_boss_defeat", "apply_autogrind_actions", "safety_retreat_reason", "set_autogrind_rules"]:
+	for m in ["on_battle_defeat", "on_meta_boss_defeat", "apply_autogrind_actions", "safety_retreat_reason", "set_autogrind_rules", "_create_empty_autogrind_rules"]:
 		assert_true(sys.has_method(m), "AutogrindSystem.%s must exist" % m)
 	assert_true("last_interrupt_rule" in sys, "AutogrindSystem.last_interrupt_rule must exist")
 	var s: Node = load(SUMMARY).new()
@@ -75,6 +75,8 @@ func test_a_meta_boss_loss_names_the_same_rule() -> void:
 func test_a_retreat_at_low_hp_names_the_hp_rule() -> void:
 	var sys := _system()
 	sys.interrupt_rules["hp_threshold"] = 50
+	## The shipped rules stop at alive_count <= 2, which a party of one always meets; only the HP stop is under test here.
+	assert_true(sys.set_autogrind_rules(sys._create_empty_autogrind_rules()), "CONTROL: a rule set with no stop rule was accepted")
 	var c: Combatant = sys.grind_party[0]
 	assert_eq(str(sys.safety_retreat_reason(sys.grind_party)), "", "CONTROL: a healthy party does not retreat")
 	assert_eq(str(sys.last_interrupt_rule), "", "CONTROL: and a check that finds nothing records nothing")
