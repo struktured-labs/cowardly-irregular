@@ -2111,7 +2111,7 @@ func _session_row_width(panel_size: Vector2) -> float:
 
 ## The panel does not clip and a Label grows to its text, so a long row's END (the stop reason) is cut to "…" until it fits.
 func _fit_session_row(text: String, width: float) -> String:
-	var f: Font = ThemeDB.fallback_font
+	var f: Font = UiFont.display()
 	var px: int = TextScale.scaled(14)
 	if f == null or f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= width:
 		return text
