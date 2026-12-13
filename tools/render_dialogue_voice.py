@@ -1275,6 +1275,18 @@ def stage_narration(line: str, speaker: str) -> tuple:
     return got[1], speech[:-1] if speech.endswith(close) else speech
 
 
+def dropped_label(speech: str, spoken: str, speaker: str) -> str:
+    """The opening "X:" a take leaves unsaid when X is words of the line, not its speaker's name; "" when nothing is dropped or X names them.
+
+    "Shadow Knight: Now you know the road." may be spoken without its label; "Purpose: unclear." may not."""
+    words = lambda t: re.findall(r"[a-z0-9]+", (t or "").lower())
+    i = speech.find(":")
+    if i < 0 or not words(spoken) or words(spoken) != words(speech[i + 1:]):
+        return ""
+    names = [w for w in words(re.sub(r"_", " ", speaker or "")) if w not in ("the", "of")]
+    return "" if any(n in words(speech[:i]) for n in names) else speech[:i + 1]
+
+
 def boss_recast_jobs(keys: list, sfx: dict, tuning: dict, say: dict | None = None) -> list:
     """Render jobs for recorded boss lines, under their own keys, in the voice and delivery each was recorded with."""
     jobs = []
@@ -1297,6 +1309,10 @@ def boss_recast_jobs(keys: list, sfx: dict, tuning: dict, say: dict | None = Non
         if narration and spoken.startswith(narration):
             raise SystemExit(f"--recast will not render {key}: it would say its stage direction aloud ({narration!r}); "
                              f"give the speech alone with --say \"{key}={speech}\"")
+        label = dropped_label(speech, spoken, e.get("speaker", ""))
+        if label:
+            raise SystemExit(f"--recast will not render {key}: it would leave {label!r} unsaid, which is part of the line, "
+                             f"not its speaker; give the whole speech with --say \"{key}={speech}\"")
         jobs.append({"job": key[len("boss_line_"):].rsplit("_", 1)[0], "key": key, "existing_key": key, "recast": True,
                      "speaker": e.get("speaker", ""), "text": e["line"], "spoken": spoken, "respelled": bool((say or {}).get(key)),
                      "file": "data/sfx_manifest.json", "scene": "boss_lines", "cutscene_id": "boss_lines", "index": 0, "meta": meta})
@@ -1572,6 +1588,16 @@ def _narrated_refusal(spoken=None, say=None) -> str:
     return ""
 
 
+def _label_refusal(say=None) -> str:
+    e = {"line": "Purpose: unclear.", "spoken": "Unclear.", "speaker": "Calibrant",
+         "voice": "voice_refs/the_calibrant.wav", "model": "local · exaggeration 0.35 cfg 0.5"}
+    try:
+        boss_recast_jobs(["boss_line_x_1"], {"boss_line_x_1": e}, {}, say)
+    except SystemExit as x:
+        return str(x)
+    return ""
+
+
 def _boss_take_sha() -> str:
     """take_source_sha for a boss take whose audio is NOT its line, so hashing the wrong one shows."""
     with tempfile.TemporaryDirectory() as d:
@@ -1823,6 +1849,16 @@ def selftest() -> int:
          and "stage direction" in _narrated_refusal(spoken=_LOCK["line"])
          and _narrated_refusal(say={"boss_line_lockward_20": "You did not attack. You took."}) == ""
          and _narrated_refusal(spoken="You did not attack. You took.") == ""),
+        ("an opening label is dropped only when it names the speaker; a readout's own words are not a label",
+         [dropped_label("Purpose: unclear. Output: consistent.", "Unclear. Output: consistent.", "Calibrant"),
+          dropped_label("Four queued. Assessed: reckless.", "Reckless.", "Calibrant"),
+          dropped_label("Shadow Knight: Now you know the road.", "Now you know the road.", "shadow_knight"),
+          dropped_label("Purpose: unclear.", "Purpose: unclear.", "Calibrant"),
+          dropped_label("Burn.", "Burn.", "Pyrroth")]
+         == ["Purpose:", "Four queued. Assessed:", "", "", ""]),
+        ("a recast that would drop a readout's label is refused with the --say that keeps it; the whole speech renders",
+         "'Purpose:' unsaid" in _label_refusal() and '--say "boss_line_x_1=Purpose: unclear."' in _label_refusal()
+         and _label_refusal(say={"boss_line_x_1": "Purpose: unclear."}) == ""),
         ("a Glacius line is refused, by key or by voice file", _refuses(lambda: boss_recast_jobs(["boss_line_glacius_02"], _BOSS_SFX, _BOSS_TUNE))
          and _refuses(lambda: boss_recast_jobs(["boss_line_frost_03"], _BOSS_SFX, _BOSS_TUNE))),
         ("a boss line with no recording is refused", _refuses(lambda: boss_recast_jobs(["boss_line_nobody_00"], _BOSS_SFX, _BOSS_TUNE))),
