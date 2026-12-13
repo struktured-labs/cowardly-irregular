@@ -115,7 +115,7 @@
       "kind": "npc",
       "archetype": "old_woman",
       "at": [
-        848,
+        880,
         656
       ],
       "facing": "up"
@@ -272,7 +272,7 @@
     {
       "type": "camera_focus",
       "target": [
-        800,
+        832,
         608
       ],
       "duration": 0.6
