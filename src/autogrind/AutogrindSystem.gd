@@ -3657,9 +3657,24 @@ func _record_session(results: Dictionary, stats: Dictionary) -> void:
 	## The per-run tally the Records page shows (#193); the history above stays machine-global for the history browser.
 	if GameState:
 		GameState.autogrind_sessions += 1
+	fold_session_into_run(entry)
 	if session_history.size() > MAX_SESSION_HISTORY:
 		session_history.remove_at(0)
 	_save_session_history()
+
+
+## Adds one finished session to THIS run's Records totals (#193): the time it ran, and whether it is the run's best grind.
+## Best is the most total EXP, never the rate (a 1s sprint's rate outranks real grinds); a session that fought nothing is not a grind.
+func fold_session_into_run(entry: Dictionary) -> void:
+	if GameState == null:
+		return
+	GameState.autogrind_seconds += maxf(0.0, float(entry.get("duration_sec", 0.0)))
+	if int(float(entry.get("battles", 0))) < 1:
+		return
+	var best: Dictionary = GameState.autogrind_best
+	if best.is_empty() or float(entry.get("total_exp", 0.0)) > float(best.get("total_exp", 0.0)):
+		GameState.autogrind_best = {"battles": entry.get("battles", 0), "total_exp": entry.get("total_exp", 0),
+			"exp_per_min": entry.get("exp_per_min", 0.0), "reason": entry.get("reason", "Unknown")}
 
 
 func get_session_history() -> Array:
