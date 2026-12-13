@@ -550,6 +550,10 @@ func _ready() -> void:
 	if BattleManager.has_signal("trust_interrupt_window_closed"):
 		BattleManager.trust_interrupt_window_closed.connect(_on_trust_interrupt_window_closed)
 	BattleManager.battle_log_message.connect(_on_battle_log_message)
+	if BattleManager.has_signal("muse_answered"):
+		BattleManager.muse_answered.connect(_on_muse_answered)  # #502 Muse banner (petition or cameo)
+	if BattleManager.has_signal("beat_hit"):
+		BattleManager.beat_hit.connect(_on_beat_hit)  # beat-timed crit popup
 	BattleManager.monster_summoned.connect(_on_monster_summoned)
 	BattleManager.boss_charge_changed.connect(_on_boss_charge_sound)
 	BattleManager.boss_charge_broken.connect(_on_boss_charge_broken)
@@ -702,6 +706,10 @@ func _exit_tree() -> void:
 		BattleManager.full_bank_unleashed.disconnect(_on_full_bank_unleashed)
 	if BattleManager.battle_log_message.is_connected(_on_battle_log_message):
 		BattleManager.battle_log_message.disconnect(_on_battle_log_message)
+	if BattleManager.has_signal("muse_answered") and BattleManager.muse_answered.is_connected(_on_muse_answered):
+		BattleManager.muse_answered.disconnect(_on_muse_answered)
+	if BattleManager.has_signal("beat_hit") and BattleManager.beat_hit.is_connected(_on_beat_hit):
+		BattleManager.beat_hit.disconnect(_on_beat_hit)
 	if BattleManager.monster_summoned.is_connected(_on_monster_summoned):
 		BattleManager.monster_summoned.disconnect(_on_monster_summoned)
 	if BattleManager.boss_charge_changed.is_connected(_on_boss_charge_sound):
@@ -2498,6 +2506,9 @@ func _reposition_battle_log_panel_now() -> void:
 	var enemy_panel := get_node_or_null("UI/EnemyStatusPanel")
 	if not log_panel or not enemy_panel or not is_instance_valid(enemy_panel):
 		return
+	## The enemy list's cap reserves this log's chrome: refit it first so a grown header takes its room back from the list.
+	if _ui_manager and _ui_manager.has_method("_fit_enemy_scroll"):
+		_ui_manager._fit_enemy_scroll()
 	var enemy_bottom: float = enemy_panel.position.y + enemy_panel.size.y
 	if enemy_bottom <= 0.0:
 		return  # layout not settled yet
@@ -6274,7 +6285,7 @@ func _delayed_play_hit_fx(target_anim, target_sprite) -> void:
 				_:
 					EffectSystem.spawn_hit_spark(struck, spark, spark_w, kb_dir, _hit_spark_tint(by), jt == BattleJuice.Tier.MINIMAL, crit)
 		_apply_hit_knockback(target_sprite, kb_dir, lerpf(HIT_KNOCKBACK.x, HIT_KNOCKBACK.y, w))
-		_apply_hit_flash(target_sprite)
+		_apply_hit_flash(target_sprite, _class_flash_hold(by, jt))
 		if jt <= BattleJuice.Tier.REDUCED:
 			BattleJuice.squash(target_sprite, 1.12 + HIT_SQUASH * w, 0.88 - HIT_SQUASH * 0.75 * w)
 			if BattleJuice.flag("hit_sparks"):
@@ -6287,6 +6298,60 @@ func _delayed_play_hit_fx(target_anim, target_sprite) -> void:
 		## chip hit is as quiet as it was. The camera rig honours the Screen Shake setting, BattleJuice the rumble one.
 		if jt == BattleJuice.Tier.FULL and w >= HIT_TRAUMA_FROM:
 			BattleJuice.add_trauma(hit_trauma(w), Vector2(kb_dir, -0.3))
+		_play_class_attack_fx(by, target_sprite, w, kb_dir, jt)
+
+
+## ---- A CLASS'S OWN ATTACK STYLE (data/attack_fx_profiles.json, AttackFxProfiles): a hero's PLAIN attack draws its
+## class signature on top of the weapon spark — the Fighter's held heavy arc, the Rogue's crossing streaks, the Mage's
+## glyph at the staff's point, the Cleric's radiant ring, the Bard's ripple and notes — with the class's burst, shake
+## and afterimages. OVERLAY ONLY: it adds nodes under the effects layer, flashes through the shader parameter, and
+## never touches an actor's texture or frames. It holds no timer the turn waits on and changes no damage: hit-stop,
+## the stage hold and the lunge stay exactly the hit's own (BattleScene's HIT_* ranges). Off with FX: Class Attack Style,
+## and at the OFF tier (4x+, turbo, the console). Abilities keep their own pictures (_current_ability_id) for now.
+func _class_attack_profile(by: Combatant, jt: int) -> Dictionary:
+	if jt == BattleJuice.Tier.OFF or str(_current_ability_id) != "" or not BattleJuice.flag("class_attack_fx"):
+		return {}
+	var job_id: String = AttackFxProfiles.job_id_of(by)
+	if job_id == "":
+		return {}
+	return AttackFxProfiles.profile_for(job_id)
+
+
+func _class_flash_hold(by: Combatant, jt: int) -> float:
+	var profile: Dictionary = _class_attack_profile(by, jt)
+	if profile.is_empty() or jt > BattleJuice.Tier.REDUCED:
+		return 0.0
+	return AttackFxProfiles.flash_hold(profile, _flashes_suppressed())
+
+
+func _play_class_attack_fx(by: Combatant, target_sprite: Node2D, w: float, kb_dir: float, jt: int) -> Node2D:
+	var profile: Dictionary = _class_attack_profile(by, jt)
+	if profile.is_empty() or not is_instance_valid(target_sprite):
+		return null
+	var reduced: bool = _flashes_suppressed()
+	## Offset toward the ATTACKER (against the knock): the Mage's glyph sits at the staff's point, between the two.
+	var at: Vector2 = _figure_anchor(target_sprite) + Vector2(-kb_dir * float(profile.get("offset_x", 0.0)), 0.0)
+	var host: Node = self
+	if EffectSystem and "_effects_container" in EffectSystem and is_instance_valid(EffectSystem._effects_container):
+		host = EffectSystem._effects_container
+	var node: Node2D = AttackSignatureFx.play(host, profile, at, kb_dir, w, reduced, jt == BattleJuice.Tier.MINIMAL)
+	var color: Color = AttackFxProfiles.color_of(profile, "color")
+	var burst: int = AttackFxProfiles.burst_count(profile, jt, reduced)
+	if burst > 0 and BattleJuice.flag("hit_sparks"):
+		BattleJuice.spawn_burst(at, Vector2(kb_dir, -0.6), burst, color, float(profile.get("burst_speed", 220.0)))
+	var shake: float = AttackFxProfiles.shake_amount(profile, w, jt, AttackFxProfiles.shake_allowed(), HIT_TRAUMA_FROM)
+	if shake > 0.0:
+		BattleJuice.add_trauma(shake, Vector2(kb_dir, -0.3))
+	var tint: float = AttackFxProfiles.screen_tint(profile, jt, reduced)
+	if tint > 0.0:
+		_spawn_screen_flash(Color(color.r, color.g, color.b, tint), 0.18)
+	var ghosts: int = int(profile.get("afterimages", 0))
+	if ghosts > 0 and jt <= BattleJuice.Tier.REDUCED and BattleJuice.flag("afterimages"):
+		var attacker_sprite: Node2D = _get_combatant_sprite(by)
+		if attacker_sprite is AnimatedSprite2D:
+			for gi in ghosts:
+				get_tree().create_timer(0.03 * float(gi)).timeout.connect(_spawn_lunge_ghost.bind(attacker_sprite))
+	return node
 
 
 func _delayed_play_victory(animator) -> void:
@@ -6976,9 +7041,10 @@ func _tier() -> BattleJuice.Tier:
 	return BattleJuice.battle_tier()
 
 
-func _apply_hit_flash(sprite: Node2D) -> void:
-	# Delegates to the shared shader flash (true white; modulate fallback for material-less sprites)
-	BattleJuice.flash_sprite(sprite)
+func _apply_hit_flash(sprite: Node2D, hold: float = 0.0) -> void:
+	# Delegates to the shared shader flash (true white; modulate fallback for material-less sprites). `hold` = a class's
+	# white-out (AttackFxProfiles.flash_hold): the shader parameter stays up that long, no timer the turn waits on.
+	BattleJuice.flash_sprite(sprite, Color.WHITE, hold)
 
 
 ## msg 2787 cycle 16 — weakness-hit visuals. Struktured: "if you hit monsters with weaknesses, they should have very specific palette swaps or reactions or special frames to indicate it hurt more than usual." Cut 1 (engine, no per-sheet art): on elemental_mod > 1.0, over-flash the target in the ELEMENT color (deeper hue + longer settle than white hit flash), and bigger knockback so the hit LANDS. Cut 2 (per-sheet special frames) is a cowir-sprites follow-up if this isn't enough.
@@ -8509,11 +8575,13 @@ func _build_log_overlay() -> void:
 	var title := Label.new()
 	title.name = "FullLogTitle"
 	title.text = "BATTLE LOG"
+	title.add_theme_font_size_override("font_size", TextScale.scaled(16))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	var close_btn := Button.new()
 	close_btn.name = "CloseButton"
 	close_btn.text = "✕ Close (L)"
+	close_btn.add_theme_font_size_override("font_size", TextScale.scaled(16))
 	close_btn.pressed.connect(_toggle_log_overlay)
 	header.add_child(close_btn)
 
@@ -8526,11 +8594,14 @@ func _build_log_overlay() -> void:
 	full_log.bbcode_enabled = true
 	full_log.fit_content = true
 	full_log.custom_minimum_size = Vector2(720, 0)
+	full_log.add_theme_font_size_override("normal_font_size", TextScale.scaled(16))
+	full_log.add_theme_font_size_override("bold_font_size", TextScale.scaled(16))
 	full_log.text = "\n".join(_log_history)
 	scroller.add_child(full_log)
 
 	ui_root.add_child(overlay)
-	panel.position = (get_viewport_rect().size - panel.custom_minimum_size) / 2.0
+	panel.reset_size()
+	panel.position = ((get_viewport_rect().size - panel.size) / 2.0).max(Vector2.ZERO)  # centred on its grown size, not the 760x560 floor
 	_log_overlay = overlay
 	await get_tree().process_frame
 	if is_instance_valid(scroller) and is_instance_valid(full_log):
@@ -10397,3 +10468,77 @@ func _freest_enemy_slot() -> int:
 			best_d = nearest
 			best = s
 	return best
+
+
+## Beat-timed crit: a short "On beat!" / "Downbeat!" over the attacker, wall-clock so speed cannot rush it.
+const BEAT_POPUP_SEC := 0.7
+
+func _on_beat_hit(combatant: Combatant, kind: String) -> void:
+	if turbo_mode or autogrind_console_mode:
+		return
+	var label := Label.new()
+	label.name = "BeatPopup"
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.text = "Downbeat!" if kind == "downbeat" else "On beat!"
+	label.add_theme_font_size_override("font_size", TextScale.scaled(16))
+	label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	label.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.15))
+	label.add_theme_constant_override("outline_size", 4)
+	label.z_index = 60
+	add_child(label)
+	label.reset_size()
+	label.position = _beat_popup_position(combatant, label.size)
+	var tw := label.create_tween()
+	tw.set_ignore_time_scale(true)
+	tw.set_parallel(true)
+	tw.tween_property(label, "position:y", label.position.y - 18.0, BEAT_POPUP_SEC)
+	tw.tween_property(label, "modulate:a", 0.0, BEAT_POPUP_SEC).set_delay(BEAT_POPUP_SEC * 0.4)
+	tw.chain().tween_callback(label.queue_free)
+
+
+## Above the attacker's sprite when it is on the field, else top-centre; clamped so the text stays on screen.
+func _beat_popup_position(combatant: Combatant, box: Vector2) -> Vector2:
+	var at := Vector2(size.x * 0.5, size.y * 0.2)
+	var sprite: Node2D = _get_combatant_sprite(combatant)
+	if sprite != null and is_instance_valid(sprite):
+		at = get_global_transform_with_canvas().affine_inverse() * (sprite.get_global_transform_with_canvas().origin + Vector2(0, -64))
+	var pos := at - Vector2(box.x * 0.5, box.y)
+	return Vector2(clampf(pos.x, 0.0, maxf(0.0, size.x - box.x)), clampf(pos.y, 0.0, maxf(0.0, size.y - box.y)))
+
+
+## #502 Muse cameo: a small banner, top-centre, naming the musician and its instrument. Wall-clock
+## tween (ignores battle speed) so it is readable at any speed. Placeholder look until real cameo art.
+const MUSIC_CAMEO_SHOW_SEC := 2.4
+const MUSIC_CAMEO_FONT_PX := 16  # the engine default it drew at before it followed Text Size, so 100% is unchanged
+
+func _on_muse_answered(muse_id: String, _targets: Array) -> void:
+	var muse: Dictionary = MuseSystem.muse(muse_id)
+	if muse.is_empty():
+		return
+	SoundManager.play_flourish("muse_cameo")  # own voice, so a petition never cuts the Bard's song cue
+	var panel := PanelContainer.new()
+	panel.name = "MusicCameoBanner"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.12, 0.08, 0.2, 0.88)
+	sb.border_color = Color(1.0, 0.84, 0.42)
+	sb.set_border_width_all(2)
+	sb.set_content_margin_all(8)
+	panel.add_theme_stylebox_override("panel", sb)
+	var label := Label.new()
+	label.text = "%s the %s plays the %s!" % [str(muse.get("name", "?")), str(muse.get("creature", "musician")), str(muse.get("instrument", "music")).replace("_", " ")]
+	label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.6))
+	label.add_theme_font_size_override("font_size", TextScale.scaled(MUSIC_CAMEO_FONT_PX))
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	panel.add_child(label)
+	panel.z_index = 50
+	add_child(panel)
+	panel.reset_size()
+	panel.position = Vector2((size.x - panel.size.x) * 0.5, size.y * 0.12)
+	panel.modulate.a = 0.0
+	var tw := panel.create_tween()
+	tw.set_ignore_time_scale(true)
+	tw.tween_property(panel, "modulate:a", 1.0, 0.25)
+	tw.tween_interval(MUSIC_CAMEO_SHOW_SEC)
+	tw.tween_property(panel, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(panel.queue_free)

@@ -318,7 +318,7 @@
       ],
       "tier": "T2",
       "generator": "MIXED — contains ARTIST animations (attack, cast, idle) alongside v3 LoRA fills for the rest (16 PNGs total). Tier corrected 2026-07-29: was T1 with a bare LoRA generator string, which described the directory before the artist animations landed and was never updated. Provenance verified via git lineage (first decisive ancestor per file), not via this manifest — tier and generator agreed with each other while both were wrong. T1 here meant 'safe to regenerate', which would have destroyed the artist animations named above. T2, not T3: T3 is struktured's call.",
-      "source": "artist aseprite drop 2026-08-30 — Mage Main design.aseprite, 26 frames / 4 tags (IDLE 0-5, Weak 6-9, Atk 1 10-19, Dead 20-25). Ingested BY TAG (tools/ingest_tagged_aseprite_drop.py). The artist SPLIT the downed state this drop: 'Dead' is now a true collapse to the ground, and 'Weak' is the upright-but-hurt pose that previously occupied the dead slot. Both labels are the artist's and are kept. ⚠️ weak.png is LOADED but NOT YET PLAYED [STALE since 511567be1, 2026-09-03: BattleScene's rest-state provider plays weak below DANGER_HP_THRESHOLD; the rest of this sentence predates it] — HybridSpriteLoader has no weak trigger and BattleScene only ever calls play(\"idle\"); a low-HP hook is an open engine ask to cowir-main. cast and attack both take the whole Atk 1 range, matching the pre-existing sheets which were byte-identical. No .pre_artist backup written: the prior mage sheets were ALREADY artist art from this same source, so that filename would misfile artist pixels as pre-artist; git history holds them. | 2026-09-09: mage advance/defer/cast_fire/cast_ice/cast_lightning/cast_fira exist on disk and are engine-supported, but are DELIBERATELY LEFT UNREGISTERED — they render a crude blue-cone wizard, a different character from the artist mage in idle/attack/cast/dead/weak. Registering them would make the mage visibly change identity mid-battle. ARTIST ASK: on-model element casts. | 2026-09-23 drop (Mage Main design.aseprite, 42 frames / 5 tags): the artist added Celebration (16 frames, 10-25) -> victory, replacing the April LoRA victory (kept as victory.pre_artist.png). Celebration is the artist's label, victory the engine slot, as with bard and rogue. IDLE/Weak/Atk 1/Dead are byte-identical to the 2026-08-30 file and shifted +16 (Atk 1 26-35, Dead 36-41); re-ingested sheets unchanged. victory is now artist art (T2). HIT recomposed 2026-12-01 (tools/compose_hit_from_artist_frames.py, $0): the T1 LoRA hit of the OLD design swapped the figure for a different character on every hit; now idle 0 + the artist's own weak strip, whole-pixel translation only, no new pixels.",
+      "source": "artist aseprite drop 2026-12-03 (Leo) — Mage Main design.aseprite, 46 frames / 6 tags (IDLE 0-5, Weak 6-9, Get dmg 10-13, Celebration 14-29, Atk 1 30-39, Dead 40-45). The new 'Get dmg' tag (his flinch) REPLACES hit.png, which was composed from idle 0 + his weak strip (9bf53fa5c) -- his pixels, so no pre_artist copy; git keeps it. Ingested BY TAG with --only hit, 2x nearest-neighbor to 256px, his 100 ms timing in frame_durations_ms.hit. Other tags were not re-ingested. ⚠️ hit_<world> sheets were composed from the old hit and still show it past World 1. Previous: artist aseprite drop 2026-08-30 — Mage Main design.aseprite, 26 frames / 4 tags (IDLE 0-5, Weak 6-9, Atk 1 10-19, Dead 20-25). Ingested BY TAG (tools/ingest_tagged_aseprite_drop.py). The artist SPLIT the downed state this drop: 'Dead' is now a true collapse to the ground, and 'Weak' is the upright-but-hurt pose that previously occupied the dead slot. Both labels are the artist's and are kept. ⚠️ weak.png is LOADED but NOT YET PLAYED [STALE since 511567be1, 2026-09-03: BattleScene's rest-state provider plays weak below DANGER_HP_THRESHOLD; the rest of this sentence predates it] — HybridSpriteLoader has no weak trigger and BattleScene only ever calls play(\"idle\"); a low-HP hook is an open engine ask to cowir-main. cast and attack both take the whole Atk 1 range, matching the pre-existing sheets which were byte-identical. No .pre_artist backup written: the prior mage sheets were ALREADY artist art from this same source, so that filename would misfile artist pixels as pre-artist; git history holds them. | 2026-09-09: mage advance/defer/cast_fire/cast_ice/cast_lightning/cast_fira exist on disk and are engine-supported, but are DELIBERATELY LEFT UNREGISTERED — they render a crude blue-cone wizard, a different character from the artist mage in idle/attack/cast/dead/weak. Registering them would make the mage visibly change identity mid-battle. ARTIST ASK: on-model element casts. | 2026-09-23 drop (Mage Main design.aseprite, 42 frames / 5 tags): the artist added Celebration (16 frames, 10-25) -> victory, replacing the April LoRA victory (kept as victory.pre_artist.png). Celebration is the artist's label, victory the engine slot, as with bard and rogue. IDLE/Weak/Atk 1/Dead are byte-identical to the 2026-08-30 file and shifted +16 (Atk 1 26-35, Dead 36-41); re-ingested sheets unchanged. victory is now artist art (T2). HIT recomposed 2026-12-01 (tools/compose_hit_from_artist_frames.py, $0): the T1 LoRA hit of the OLD design swapped the figure for a different character on every hit; now idle 0 + the artist's own weak strip, whole-pixel translation only, no new pixels.",
       "frame_durations_ms": {
         "victory": [
           100,
@@ -337,12 +337,21 @@
           60,
           80,
           500
+        ],
+        "hit": [
+          100,
+          100,
+          100,
+          100
         ]
       },
       "secondary_accent": [
         "#385857",
         "#1a3838",
         "#264a48"
+      ],
+      "frame_durations_from_artist": [
+        "hit"
       ]
     },
     "mage_sdxl": {
@@ -439,7 +448,7 @@
       ],
       "tier": "T2",
       "generator": "MIXED — contains ARTIST animations (attack, idle, stab, victory) alongside v3 LoRA fills for the rest. Tier corrected 2026-07-29: was T1 with a bare LoRA generator string, which described the directory before the artist animations landed and was never updated. Provenance verified via git lineage (first decisive ancestor per file), not via this manifest — tier and generator agreed with each other while both were wrong. T1 here meant 'safe to regenerate', which would have destroyed the artist animations named above. T2, not T3: T3 is struktured's call. COMPOSED 2026-10-30 (tools/gen_ability_from_artist_frames.py): backstab, mug, steal, flee were byte-identical copies of walk/idle and are now composed from THIS job's own artist frames (attack, idle, walk) by whole-pixel integer translation -- no resample, no rotation, no palette change, so every opaque pixel is the artist's. T1 QUALITY, not drawn: a re-staging of his poses, flagged for an artist pass. stab is UNTOUCHED (artist_guard refuses it: it is his attack).",
-      "source": "artist aseprite drop 2026-09-03 — Rogue Main design.aseprite, 20 frames / 4 tags (Idle 0-3, Weak 4-7, Dead 8-12, ATK 13-19). Ingested BY TAG, 2x nearest-neighbor to 256px. attack and stab both take ATK, matching the pre-existing byte-identical sheets. Backup written for dead.png only — the prior source carried NO tags, so it was never artist-authored. Completes the artist's Weak/Dead split across all five starters (bard 08-28, mage 08-30, fighter 09-02, rogue+cleric 09-03). 🔴 NEITHER weak.png NOR dead.png RENDERS TODAY: BattleScene has no low-HP trigger AND nothing ever enters BattleAnimator's AnimState.DEAD — it is declared and name-mapped but never set, and _on_combatant_died only prints a line. Both are loaded and inert pending one engine change. | 2026-09-18 artist drop (gdrive: cowir/assets/sprites/Game graphics - Characters/ROGUE/Rogue Main design.aseprite, 31 frames / 5 tags). NEW TAG 'Celebration' (frames 4-14, 11 frames) -> ingested as victory.png, replacing the 4-frame T1 procedural (kept at victory.pre_artist.png). 'Celebration' is the ARTIST's label; 'victory' is the engine's animation slot, same convention as bard's 09-18 drop. Inserting Celebration at frame 4 SHIFTED every later tag (Weak 4-7 -> 15-18, Dead 8-12 -> 19-23, ATK 13-19 -> 24-30), which is why ranges are read from the file and never hardcoded. idle/dead re-exported BYTE-IDENTICAL; weak 8px tweak; attack/stab reworked (~1900px). victory is now T2.",
+      "source": "artist aseprite drop 2026-12-03 (Leo) — Rogue Main design.aseprite, 36 frames / 6 tags (Idle 0-3, Celebration 4-14, get dmg 15-19, Weak 20-23, Dead 24-28, ATK 29-35). The new 'get dmg' tag (his flinch, his lower-case name) REPLACES hit.png, which was his idle reused as a placeholder (35d0be193) -- his pixels, so no pre_artist copy; git keeps it. Ingested BY TAG with --only hit, 2x nearest-neighbor to 256px; 5 frames at his 190 ms each (950 ms, longer than the other starters' flinches; artist timing wins) in frame_durations_ms.hit. ⚠️ hit_<world> (5 sheets, T1) still show the OLD placeholder pose past World 1: padded 4 -> 5 frames (frame 3 repeated, no new pixels) so they keep the artist's count; a gpt-image rebuild from this flinch was refused 2026-12-10 (OpenAI account out of credits). Previous: artist aseprite drop 2026-09-03 — Rogue Main design.aseprite, 20 frames / 4 tags (Idle 0-3, Weak 4-7, Dead 8-12, ATK 13-19). Ingested BY TAG, 2x nearest-neighbor to 256px. attack and stab both take ATK, matching the pre-existing byte-identical sheets. Backup written for dead.png only — the prior source carried NO tags, so it was never artist-authored. Completes the artist's Weak/Dead split across all five starters (bard 08-28, mage 08-30, fighter 09-02, rogue+cleric 09-03). 🔴 NEITHER weak.png NOR dead.png RENDERS TODAY: BattleScene has no low-HP trigger AND nothing ever enters BattleAnimator's AnimState.DEAD — it is declared and name-mapped but never set, and _on_combatant_died only prints a line. Both are loaded and inert pending one engine change. | 2026-09-18 artist drop (gdrive: cowir/assets/sprites/Game graphics - Characters/ROGUE/Rogue Main design.aseprite, 31 frames / 5 tags). NEW TAG 'Celebration' (frames 4-14, 11 frames) -> ingested as victory.png, replacing the 4-frame T1 procedural (kept at victory.pre_artist.png). 'Celebration' is the ARTIST's label; 'victory' is the engine's animation slot, same convention as bard's 09-18 drop. Inserting Celebration at frame 4 SHIFTED every later tag (Weak 4-7 -> 15-18, Dead 8-12 -> 19-23, ATK 13-19 -> 24-30), which is why ranges are read from the file and never hardcoded. idle/dead re-exported BYTE-IDENTICAL; weak 8px tweak; attack/stab reworked (~1900px). victory is now T2.",
       "frame_durations_ms": {
         "victory": [
           90,
@@ -453,11 +462,21 @@
           100,
           100,
           100
+        ],
+        "hit": [
+          190,
+          190,
+          190,
+          190,
+          190
         ]
       },
       "secondary_accent": [
         "#6d1a22",
         "#ac3232"
+      ],
+      "frame_durations_from_artist": [
+        "hit"
       ]
     },
     "rogue_artist": {
@@ -3128,9 +3147,9 @@
           "end": 7
         }
       },
-      "generator": "legacy AI-gen (pre-2026-07-02 bulk regen; identity preserved via mass revert of homogenizing regen — cowir-main msg 2516/user feedback)",
+      "generator": "T1 gpt-image-2, one edit call anchored on the Cave Rat King's idle frame (tools/gen_rat_guard_sprites.py; struktured 2026-11-15 via cowir-main 26105: the minions looked much worse than the King). His grey fur, purple and gold livery, a helm and the bestiary's small spear. Six poses in one call at one scale and one palette; hit 4-5 = the flinch then idle; dead 6-7 = a kneel, upright by prompt. Faces right, no flip. Replaces the legacy olive sheet.",
       "drawn_facing": "right",
-      "facing_reviewed": "45ee2137470f39f528ce6e66fbab306e3751a2c35f68abc05a4e6f9d15bc9aef"
+      "facing_reviewed": "8b4dcbe0c8f4dc6e2484f98c5b011e9ba3b6a971a65de4c3a71b4ddf7e43be79"
     },
     "recursive_loop": {
       "path": "res://assets/sprites/monsters/recursive_loop.png",

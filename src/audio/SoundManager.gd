@@ -842,6 +842,18 @@ func _setup_audio_players() -> void:
 	_ambient_player.bus = "Master"
 	add_child(_ambient_player)
 	_ambient_player.finished.connect(_on_ambient_finished)
+	## Web plays SAMPLES by default: each track is decoded whole into tab memory (~35 MB for 3 min); beds stream instead (Tesla OOM, 2026-12-06).
+	apply_bed_playback(OS.has_feature("web"))
+
+
+func apply_bed_playback(is_web: bool) -> void:
+	for p in [_music_player, _music_player_b, _ambient_player]:
+		p.playback_type = bed_playback_type(is_web)
+
+
+## Music and ambient beds: streamed on web, where SAMPLE would hold every played track decoded in the tab.
+static func bed_playback_type(is_web: bool) -> AudioServer.PlaybackType:
+	return AudioServer.PLAYBACK_TYPE_STREAM if is_web else AudioServer.PLAYBACK_TYPE_DEFAULT
 
 
 func _setup_default_ability_sounds() -> void:
@@ -3314,6 +3326,21 @@ func playing_track_stem() -> String:
 	if _music_player == null or _music_player.stream == null or not _music_player.playing:
 		return ""
 	return str(_music_player.stream.resource_path).get_file().get_basename()
+
+
+## Stream-time position of the audible bed, or -1.0 when nothing plays. Stream time, so pitch_scale does not change it.
+func playing_track_position() -> float:
+	if _music_player == null or _music_player.stream == null or not _music_player.playing:
+		return -1.0
+	return _music_player.get_playback_position()
+
+
+## {stem, position_s, pitch_scale, length_s} for the audible bed (the beat-window clock), or {} when silent.
+func playing_track_clock() -> Dictionary:
+	var pos := playing_track_position()
+	if pos < 0.0:
+		return {}
+	return {"stem": playing_track_stem(), "position_s": pos, "pitch_scale": _music_player.pitch_scale, "length_s": _music_player.stream.get_length()}
 
 
 ## True when manifest id `track` names the file audibly playing now, whichever API started it (an area bed leaves _current_music empty).

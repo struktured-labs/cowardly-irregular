@@ -218,6 +218,12 @@
       "prompt_influence": 0.8,
       "source": "tools/gen_chiptune_sfx.py song"
     },
+    "muse_cameo": {
+      "file": "assets/audio/sfx/muse_cameo.ogg",
+      "prompt": "SYNTHESISED, not generated — a Muse appearing (#502), for a Bard's petition and a music cameo alike; the banner had no sound. A quick plucked climb up a D major 7 (D5 F#5 A5 C#6) to a held top D with light vibrato and a soft octave shimmer: something arriving, not an attack. Stepped, never slid, low-passed under 2.4 kHz. Plays on the flourish voice so it never cuts the Bard's own song cue. Measured -13.8 LUFS, 1.2 LU under ability_song.",
+      "duration_seconds": 0.95,
+      "source": "tools/gen_chiptune_sfx.py muse_cameo"
+    },
     "ability_summon": {
       "file": "assets/audio/sfx/ability_summon.ogg",
       "prompt": "SYNTHESISED, not generated — held low root+fifth drone with a noise swell and a sub thump. All seven summons (summon_ifrit/summon_shiva/summon_ramuh/summon_bahamut by ability id, now Overclock/Cold Storage/Surge Protector/Legacy System, plus rat_swarm/royal_summon/pack_call) played the melee thump. Weight comes from held low pitch, NOT a descending glide — a fall is a sweep too. Run the tool.",
@@ -2097,9 +2103,9 @@
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
-      "seed": 189388509,
-      "gain_db": -1.5,
-      "whisper_heard": "Oof.  Note to self, work that bridge into the eulogy.  Still standing.  Still in key.",
+      "seed": 42,
+      "gain_db": 0.7,
+      "whisper_heard": "Oof! Note to self, work that bridge into the eulogy, still standing, still in key.",
       "whisper_score": 1.0
     },
     "voice_bard_low_hp": {
@@ -2117,9 +2123,10 @@
       "source_sha": "5d9fe0e133d5ab45",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.9 cfg 0.3",
-      "seed": 1191469898,
-      "gain_db": -1.8
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
+      "seed": 10,
+      "gain_db": -1.0,
+      "whisper_heard": "Cue the bard. And a one, and a two, and a try not to die on beat."
     },
     "voice_bard_used_signature_ability": {
       "file": "assets/audio/sfx/voice_bard_used_signature_ability.ogg",
@@ -3061,9 +3068,10 @@
       "source_sha": "3a332050ab4452e7",
       "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.5 cfg 0.5",
-      "seed": 216099807,
-      "gain_db": -1.5
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
+      "seed": 42,
+      "gain_db": -0.4,
+      "whisper_heard": "The loop turns. So do I."
     },
     "voice_cleric_turn_start_7": {
       "description": "Cleric party voice line — turn start (variant 7)",
@@ -3289,9 +3297,10 @@
       "source_sha": "00b7f68e1c587b04",
       "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.5 cfg 0.5",
-      "seed": 1955814156,
-      "gain_db": -0.7
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
+      "seed": 42,
+      "gain_db": -0.3,
+      "whisper_heard": "Sanatio. The bruise forgets it happened."
     },
     "voice_cleric_used_signature_ability_3": {
       "description": "Cleric party voice line — used signature ability (variant 3)",
@@ -3369,9 +3378,10 @@
       "source_sha": "34f5207b68900d4a",
       "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.5 cfg 0.5",
-      "seed": 1740480319,
-      "gain_db": 1.1
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
+      "seed": 42,
+      "gain_db": 1.6,
+      "whisper_heard": "Verse complete. Everyone accounted for."
     },
     "voice_cleric_victory_2": {
       "description": "Cleric party voice line — victory (variant 2)",
@@ -3669,9 +3679,10 @@
       "source_sha": "f68749d0892973d1",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.8 cfg 0.3",
-      "seed": 107601878,
-      "gain_db": -1.8
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
+      "seed": 123,
+      "gain_db": -2.2,
+      "whisper_heard": "Crit Variance Lazy Painful Lazy"
     },
     "voice_mage_big_hit_taken_5": {
       "description": "Mage party voice line — big hit taken (variant 5)",
@@ -3719,9 +3730,10 @@
       "source_sha": "6f31723d984cac6e",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.8 cfg 0.3",
-      "seed": 947256720,
-      "gain_db": -2.8
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
+      "seed": 7,
+      "gain_db": -2.2,
+      "whisper_heard": "Logged as a bug. Filed under OWL."
     },
     "voice_mage_used_signature_ability_1": {
       "description": "Mage party voice line — used signature ability (variant 1)",
@@ -3879,9 +3891,10 @@
       "source_sha": "43339fea70c88660",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.8 cfg 0.3",
-      "seed": 1245384846,
-      "gain_db": -1.7
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
+      "seed": 42,
+      "gain_db": -1.2,
+      "whisper_heard": "Fighter, you swung out of spec. It worked. Annoying."
     },
     "voice_mage_victory_8": {
       "description": "Mage party voice line — victory (variant 8)",
@@ -3979,9 +3992,10 @@
       "source_sha": "ab4867c7add46efa",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.55 cfg 0.4",
-      "seed": 1677511571,
-      "gain_db": -0.7
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
+      "seed": 3,
+      "gain_db": -0.7,
+      "whisper_heard": "Cue's mine. Try to keep up."
     },
     "voice_rogue_turn_start_9": {
       "description": "Rogue party voice line — turn start (variant 9)",
@@ -4229,9 +4243,10 @@
       "source_sha": "41d47d75b0b15c2a",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.55 cfg 0.4",
-      "seed": 1763308282,
-      "gain_db": -0.5
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
+      "seed": 7,
+      "gain_db": -3.5,
+      "whisper_heard": "Hi. Bye."
     },
     "voice_rogue_used_signature_ability_7": {
       "description": "Rogue party voice line — used signature ability (variant 7)",
@@ -4539,9 +4554,10 @@
       "source_sha": "b8914dc1a922cf2e",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.55 cfg 0.4",
-      "seed": 668733394,
-      "gain_db": 0.4
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
+      "seed": 42,
+      "gain_db": -2.3,
+      "whisper_heard": "Bored. Fixing that now."
     },
     "voice_rogue_turn_start_29": {
       "description": "Rogue party voice line — turn start (variant 29)",
@@ -4669,9 +4685,10 @@
       "source_sha": "abe579a962452374",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.55 cfg 0.4",
-      "seed": 870876977,
-      "gain_db": -0.7
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
+      "seed": 77,
+      "gain_db": 4.2,
+      "whisper_heard": "Shh."
     },
     "voice_rogue_turn_start_42": {
       "description": "Rogue party voice line — turn start (variant 42)",
@@ -4769,9 +4786,10 @@
       "source_sha": "a0b7e97bc7e50362",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.55 cfg 0.4",
-      "seed": 782820560,
-      "gain_db": -0.9
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
+      "seed": 42,
+      "gain_db": -2.1,
+      "whisper_heard": "Ow! Keep that between us."
     },
     "voice_rogue_low_hp_12": {
       "description": "Rogue party voice line — low hp (variant 12)",
@@ -4919,9 +4937,10 @@
       "source_sha": "934babb8e94bb5e4",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.55 cfg 0.4",
-      "seed": 443110578,
-      "gain_db": -0.3
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
+      "seed": 42,
+      "gain_db": -2.6,
+      "whisper_heard": "Rude also missed my good side."
     },
     "voice_rogue_big_hit_taken_12": {
       "description": "Rogue party voice line — big hit taken (variant 12)",
@@ -5059,9 +5078,10 @@
       "source_sha": "1214418baac28228",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.55 cfg 0.4",
-      "seed": 1078177318,
-      "gain_db": -1.3
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
+      "seed": 10,
+      "gain_db": -0.3,
+      "whisper_heard": "Surprise!"
     },
     "voice_rogue_used_signature_ability_11": {
       "description": "Rogue party voice line — used signature ability (variant 11)",
@@ -5119,9 +5139,10 @@
       "source_sha": "55ae99706e5408e0",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.55 cfg 0.4",
-      "seed": 1496269357,
-      "gain_db": 0.7
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
+      "seed": 42,
+      "gain_db": 1.0,
+      "whisper_heard": "Quick and quiet, like I promised."
     },
     "voice_rogue_used_signature_ability_17": {
       "description": "Rogue party voice line — used signature ability (variant 17)",
@@ -5139,9 +5160,10 @@
       "source_sha": "f024a80ff38115cf",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.55 cfg 0.4",
-      "seed": 710745108,
-      "gain_db": -2.8
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
+      "seed": 7,
+      "gain_db": -3.6,
+      "whisper_heard": "Point of entry, you."
     },
     "voice_rogue_used_signature_ability_19": {
       "description": "Rogue party voice line — used signature ability (variant 19)",
@@ -5339,9 +5361,10 @@
       "source_sha": "189e304d8cdd9ac2",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.9 cfg 0.3",
-      "seed": 1869243624,
-      "gain_db": 0.7
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
+      "seed": 42,
+      "gain_db": -0.3,
+      "whisper_heard": "And a one, and a two, eh? Let's just go."
     },
     "voice_bard_turn_start_5": {
       "description": "Bard party voice line — turn start (variant 5)",
@@ -5519,9 +5542,10 @@
       "source_sha": "8b223c03c88e78c0",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.9 cfg 0.3",
-      "seed": 1751841787,
-      "gain_db": -1.4
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
+      "seed": 10,
+      "gain_db": -0.8,
+      "whisper_heard": "Key of victory. Tempo. Urgent."
     },
     "voice_bard_turn_start_23": {
       "description": "Bard party voice line — turn start (variant 23)",
@@ -5779,9 +5803,10 @@
       "source_sha": "844599e44c4f07b9",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.9 cfg 0.3",
-      "seed": 1872726765,
-      "gain_db": 0.1
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
+      "seed": 42,
+      "gain_db": 1.8,
+      "whisper_heard": "Strings sing. Enemies wince."
     },
     "voice_bard_turn_start_49": {
       "description": "Bard party voice line — turn start (variant 49)",
@@ -5899,9 +5924,10 @@
       "source_sha": "c0e64b29f4639e05",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.9 cfg 0.3",
-      "seed": 995597480,
-      "gain_db": -1.1
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
+      "seed": 42,
+      "gain_db": -2.2,
+      "whisper_heard": "The show must go on. Ow!"
     },
     "voice_bard_low_hp_12": {
       "description": "Bard party voice line — low hp (variant 12)",
@@ -5909,9 +5935,10 @@
       "source_sha": "29bd3f62125989cc",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.9 cfg 0.3",
-      "seed": 1760386291,
-      "gain_db": -1.3
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
+      "seed": 42,
+      "gain_db": -1.9,
+      "whisper_heard": "bruised, not muted."
     },
     "voice_bard_low_hp_13": {
       "description": "Bard party voice line — low hp (variant 13)",
@@ -6049,9 +6076,10 @@
       "source_sha": "4d33beb3eb7d4944",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.9 cfg 0.3",
-      "seed": 1414241343,
-      "gain_db": -0.8
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
+      "seed": 42,
+      "gain_db": 0.7,
+      "whisper_heard": "That hit a sour note."
     },
     "voice_bard_big_hit_taken_3": {
       "description": "Bard party voice line — big hit taken (variant 3)",
@@ -6458,9 +6486,10 @@
       "source_sha": "d1f7c48bab7cd968",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.9 cfg 0.3",
-      "seed": 1905700543,
-      "gain_db": -1.0
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
+      "seed": 2026,
+      "gain_db": -2.7,
+      "whisper_heard": "morale boost fresh from the loot"
     },
     "voice_bard_victory_1": {
       "description": "Bard party voice line — victory (variant 1)",
@@ -6468,9 +6497,10 @@
       "source_sha": "2f7ae8198748b7a6",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.9 cfg 0.3",
-      "seed": 1760080641,
-      "gain_db": 1.9
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
+      "seed": 42,
+      "gain_db": -0.9,
+      "whisper_heard": "And scene. Take a bow, everyone."
     },
     "voice_bard_victory_2": {
       "description": "Bard party voice line — victory (variant 2)",
@@ -6618,9 +6648,10 @@
       "source_sha": "afc7c97d1ddb453a",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.9 cfg 0.3",
-      "seed": 1184593868,
-      "gain_db": 1.4
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
+      "seed": 42,
+      "gain_db": 2.2,
+      "whisper_heard": "That one's getting a sequel."
     },
     "voice_bard_victory_17": {
       "description": "Bard party voice line — victory (variant 17)",
@@ -6878,9 +6909,10 @@
       "source_sha": "97175e284e551f33",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.8 cfg 0.3",
-      "seed": 238229298,
-      "gain_db": -1.0
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
+      "seed": 42,
+      "gain_db": -2.2,
+      "whisper_heard": "The gods left no comments. I'll improvise."
     },
     "voice_mage_turn_start_28": {
       "description": "Mage party voice line — turn start (variant 28)",
@@ -7147,9 +7179,10 @@
       "source_sha": "68ff6cf1877e8a97",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.8 cfg 0.3",
-      "seed": 898523248,
-      "gain_db": -2.2
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
+      "seed": 42,
+      "gain_db": -1.1,
+      "whisper_heard": "Survival, Odds, Updating, Downward"
     },
     "voice_mage_low_hp_15": {
       "description": "Mage party voice line — low hp (variant 15)",
@@ -7267,9 +7300,9 @@
       "source_sha": "0b1e25fa7b027a0e",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.8 cfg 0.3",
-      "seed": 1075398513,
-      "gain_db": -2.1
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
+      "seed": 8,
+      "whisper_heard": "UNACCEPTABLE VARIANCE DAH!"
     },
     "voice_mage_big_hit_taken_12": {
       "description": "Mage party voice line — big hit taken (variant 12)",
@@ -7287,9 +7320,10 @@
       "source_sha": "bf143925f3d4dba7",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.8 cfg 0.3",
-      "seed": 302756038,
-      "gain_db": -0.4
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
+      "seed": 42,
+      "gain_db": -0.9,
+      "whisper_heard": "That number was rude."
     },
     "voice_mage_big_hit_taken_14": {
       "description": "Mage party voice line — big hit taken (variant 14)",
@@ -7437,9 +7471,10 @@
       "source_sha": "a87ae1228547bf65",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.8 cfg 0.3",
-      "seed": 1495098104,
-      "gain_db": -0.5
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
+      "seed": 7,
+      "gain_db": -0.8,
+      "whisper_heard": "Proof by incineration."
     },
     "voice_mage_used_signature_ability_14": {
       "description": "Mage party voice line — used signature ability (variant 14)",
@@ -7447,9 +7482,10 @@
       "source_sha": "0972cffa9041d9ed",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.8 cfg 0.3",
-      "seed": 2062480132,
-      "gain_db": -2.1
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
+      "seed": 7,
+      "gain_db": -3.7,
+      "whisper_heard": "Quod erat demonstrandum. Also burning."
     },
     "voice_mage_used_signature_ability_15": {
       "description": "Mage party voice line — used signature ability (variant 15)",
@@ -7547,9 +7583,10 @@
       "source_sha": "33d3fdf33ebda133",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.8 cfg 0.3",
-      "seed": 1515843818,
-      "gain_db": -1.8
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
+      "seed": 42,
+      "gain_db": -0.5,
+      "whisper_heard": "Adding this to my dataset"
     },
     "voice_mage_victory_15": {
       "description": "Mage party voice line — victory (variant 15)",
@@ -7817,9 +7854,10 @@
       "source_sha": "c87279704f967ab7",
       "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.5 cfg 0.5",
-      "seed": 293879628,
-      "gain_db": -0.3
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
+      "seed": 42,
+      "gain_db": -2.1,
+      "whisper_heard": "Calm. Always calm."
     },
     "voice_cleric_turn_start_27": {
       "description": "Cleric party voice line — turn start (variant 27)",
@@ -8016,9 +8054,10 @@
       "source_sha": "23c4df502f3ca1b5",
       "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.5 cfg 0.5",
-      "seed": 2145028653,
-      "gain_db": 0.8
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
+      "seed": 42,
+      "gain_db": 0.5,
+      "whisper_heard": "Firm hands, gentle work."
     },
     "voice_cleric_turn_start_47": {
       "description": "Cleric party voice line — turn start (variant 47)",
@@ -8266,9 +8305,9 @@
       "source_sha": "c998629bf6c3310a",
       "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.5 cfg 0.5",
-      "seed": 1967688893,
-      "gain_db": -0.9
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
+      "seed": 42,
+      "whisper_heard": "Ow. Pardon me. Ow."
     },
     "voice_cleric_big_hit_taken_17": {
       "description": "Cleric party voice line — big hit taken (variant 17)",
@@ -8366,9 +8405,10 @@
       "source_sha": "a89b591ecb6ee097",
       "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.5 cfg 0.5",
-      "seed": 1213409823,
-      "gain_db": 1.4
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
+      "seed": 10,
+      "gain_db": 1.2,
+      "whisper_heard": "Mended. Next."
     },
     "voice_cleric_used_signature_ability_12": {
       "description": "Cleric party voice line — used signature ability (variant 12)",
@@ -8376,9 +8416,10 @@
       "source_sha": "440fdb4e6456dd33",
       "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.5 cfg 0.5",
-      "seed": 1330048257,
-      "gain_db": 3.1
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
+      "seed": 42,
+      "gain_db": 0.3,
+      "whisper_heard": "Sanatio. The loop provides. Again."
     },
     "voice_cleric_used_signature_ability_13": {
       "description": "Cleric party voice line — used signature ability (variant 13)",
@@ -8756,9 +8797,10 @@
       "source_sha": "5c74445b200b5ebd",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.55 cfg 0.4",
-      "seed": 339785042,
-      "gain_db": 0.2
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
+      "seed": 42,
+      "gain_db": 0.4,
+      "whisper_heard": "Just me. Classic heist, then."
     },
     "voice_rogue_turn_start_54": {
       "description": "Rogue party voice line — turn start (variant 54)",
@@ -8966,9 +9008,10 @@
       "source_sha": "86b9bf0a77c600a3",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.9 cfg 0.3",
-      "seed": 1971712780,
-      "gain_db": -2.0
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
+      "seed": 42,
+      "gain_db": -0.1,
+      "whisper_heard": "Put that one in the chorus."
     },
     "voice_bard_enemy_felled": {
       "file": "assets/audio/sfx/voice_bard_enemy_felled.ogg",
@@ -9078,9 +9121,10 @@
       "source_sha": "78c46fc3844f7d8f",
       "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.5 cfg 0.5",
-      "seed": 2032127108,
-      "gain_db": -6.0
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
+      "seed": 42,
+      "gain_db": 1.0,
+      "whisper_heard": "Mercy, delivered firmly."
     },
     "voice_cleric_crit_landed_2": {
       "file": "assets/audio/sfx/voice_cleric_crit_landed_2.ogg",
@@ -9088,9 +9132,10 @@
       "source_sha": "2d15af506d87210f",
       "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.5 cfg 0.5",
-      "seed": 225126550,
-      "gain_db": -5.3
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
+      "seed": 42,
+      "gain_db": -1.5,
+      "whisper_heard": "That was louder than I meant."
     },
     "voice_cleric_enemy_felled": {
       "file": "assets/audio/sfx/voice_cleric_enemy_felled.ogg",
@@ -9108,9 +9153,10 @@
       "source_sha": "d9b8f110fbe9f268",
       "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.5 cfg 0.5",
-      "seed": 826902834,
-      "gain_db": -1.9
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
+      "seed": 10,
+      "gain_db": 1.3,
+      "whisper_heard": "Rest now. Honestly."
     },
     "voice_cleric_enemy_felled_2": {
       "file": "assets/audio/sfx/voice_cleric_enemy_felled_2.ogg",
@@ -9168,9 +9214,10 @@
       "source_sha": "408879009ec91310",
       "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
       "voice_gender": "female",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.5 cfg 0.5",
-      "seed": 1138808612,
-      "gain_db": -3.9
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
+      "seed": 42,
+      "gain_db": -0.4,
+      "whisper_heard": "That verse nearly ended badly. Sit down, all of you."
     },
     "voice_cleric_victory_30": {
       "file": "assets/audio/sfx/voice_cleric_victory_30.ogg",
@@ -9188,9 +9235,10 @@
       "source_sha": "b46eca06a8c2244d",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.8 cfg 0.3",
-      "seed": 113254919,
-      "gain_db": -5.2
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
+      "seed": 2026,
+      "gain_db": -3.2,
+      "whisper_heard": "Variance, in my favor."
     },
     "voice_mage_crit_landed_1": {
       "file": "assets/audio/sfx/voice_mage_crit_landed_1.ogg",
@@ -9228,9 +9276,10 @@
       "source_sha": "5b1751d6bc7969dc",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.8 cfg 0.3",
-      "seed": 390913914,
-      "gain_db": -4.4
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
+      "seed": 7,
+      "gain_db": -2.6,
+      "whisper_heard": "Removed from the dataset."
     },
     "voice_mage_enemy_felled_2": {
       "file": "assets/audio/sfx/voice_mage_enemy_felled_2.ogg",
@@ -9268,9 +9317,10 @@
       "source_sha": "5f2912d25e825d8f",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.8 cfg 0.3",
-      "seed": 1543102098,
-      "gain_db": -2.9
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
+      "seed": 42,
+      "gain_db": -1.9,
+      "whisper_heard": "That ran well past the projected duration noted."
     },
     "voice_mage_victory_28": {
       "file": "assets/audio/sfx/voice_mage_victory_28.ogg",
@@ -9318,9 +9368,10 @@
       "source_sha": "12e0d4cb61cc13e8",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.55 cfg 0.4",
-      "seed": 1072217960,
-      "gain_db": -4.0
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
+      "seed": 42,
+      "gain_db": -1.4,
+      "whisper_heard": "Told you I aim."
     },
     "voice_rogue_crit_landed_2": {
       "file": "assets/audio/sfx/voice_rogue_crit_landed_2.ogg",
@@ -9368,9 +9419,10 @@
       "source_sha": "8d53afc12fa94da5",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
-      "model": "chatterbox (original) via devnen 915ae28 + cowir patch · exaggeration 0.55 cfg 0.4",
-      "seed": 1419273286,
-      "gain_db": -2.1
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
+      "seed": 100,
+      "gain_db": -1.9,
+      "whisper_heard": "Leveled. Don't tell the others they'll want a cut."
     },
     "voice_rogue_victory_26": {
       "file": "assets/audio/sfx/voice_rogue_victory_26.ogg",
@@ -9757,9 +9809,9 @@
       "voice": "Chatterbox clone of VCTK p227 (CC BY 4.0), reference +7 st formants shifted, voice_refs/cave_rat_king.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.85 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "If I knew that, I'd be a king of something more impressive than Rax.",
-      "gain_db": 0.8
+      "seed": 10,
+      "whisper_heard": "If I knew that, I'd be a king of something more impressive than rats.",
+      "gain_db": 2.6
     },
     "boss_line_cave_rat_king_15": {
       "description": "Cave Rat King voiced line (boss_dialogue opening_lines)",
@@ -9795,13 +9847,13 @@
       "speaker": "Cave Rat King",
       "line": "SQUEAK! Guards! ...Oh. I am the guards. Very well, THE CROWN will handle you.",
       "spoken": "Guards! ...Oh. I am the guards. Very well, the crown will handle you.",
-      "source_sha": "5c91e2dba50a1174",
+      "source_sha": "9816f963f85398ac",
       "voice": "Chatterbox clone of VCTK p227 (CC BY 4.0), reference +7 st formants shifted, voice_refs/cave_rat_king.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.85 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "Gods? Oh, I am the gods. Very well, the crown will handle you.",
-      "gain_db": -0.6
+      "seed": 10,
+      "whisper_heard": "Guards? Oh, I am the guards. Very well, the crown will handle you.",
+      "gain_db": 1.0
     },
     "boss_line_cave_rat_king_18": {
       "description": "Cave Rat King voiced line (boss_dialogue victory_lines)",
@@ -12338,9 +12390,9 @@
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.95 cfg 0.3",
       "seed": 42,
-      "whisper_heard": "Code is just a debuff I haven't bothered to read!",
+      "whisper_heard": "Cold is just a debuff I haven't bothered to read!",
       "whisper_score": 0.9,
-      "gain_db": 1.0
+      "gain_db": 3.7
     },
     "boss_line_voltharion_34": {
       "description": "Voltharion voiced line (boss_dialogue voltharion.taunt.lightning_resist)",
@@ -12367,10 +12419,10 @@
       "voice": "Chatterbox clone of VCTK p243 (London), reference +2 st formants shifted, voice_refs/voltharion.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.95 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "You throw vaults at a Volk Dragon, I absorb it and go faster!",
+      "seed": 21,
+      "whisper_heard": "You throw bolts at a Volt Dragon, I absorb it and go faster!",
       "whisper_score": 0.846,
-      "gain_db": 0.1
+      "gain_db": 0.3
     },
     "boss_line_voltharion_36": {
       "description": "Voltharion voiced line (boss_dialogue voltharion.taunt.lightning_resist)",
@@ -12396,10 +12448,10 @@
       "voice": "Chatterbox clone of VCTK p243 (London), reference +2 st formants shifted, voice_refs/voltharion.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.95 cfg 0.3",
-      "seed": 777,
-      "whisper_heard": "You will huddle round one battery. Unplug it first.",
+      "seed": 7,
+      "whisper_heard": "You all huddle round one battery. Unplug it first.",
       "whisper_score": 0.889,
-      "gain_db": 0.5
+      "gain_db": 0.4
     },
     "boss_line_voltharion_38": {
       "description": "Voltharion voiced line (boss_dialogue voltharion.taunt.focus_healer)",
@@ -12456,9 +12508,10 @@
       "voice": "Chatterbox clone of VCTK p243 (London), reference +2 st formants shifted, voice_refs/voltharion.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.95 cfg 0.3",
-      "seed": 7,
-      "whisper_heard": "Armor's just resistant. I'm current. I find a way through!",
-      "whisper_score": 0.9
+      "seed": 42,
+      "whisper_heard": "Armor's just resistance. I'm current. I find a way through.",
+      "whisper_score": 0.9,
+      "gain_db": 1.8
     },
     "boss_line_voltharion_42": {
       "description": "Voltharion voiced line (boss_dialogue voltharion.taunt.defense_boost)",
@@ -12874,9 +12927,9 @@
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.4 cfg 0.5",
       "seed": 42,
-      "whisper_heard": "Do not mourn. You are always going to be deallocated. Today merely scheduled it.",
+      "whisper_heard": "Do not mourn. You were always going to be deallocated. Today merely scheduled it.",
       "whisper_score": 0.929,
-      "gain_db": 0.3
+      "gain_db": 2.2
     },
     "boss_line_umbraxis_24": {
       "description": "Umbraxis voiced line (boss_dialogue umbraxis.taunt.null_strike)",
@@ -13188,10 +13241,10 @@
       "voice": "Chatterbox clone of VCTK p232 (Southern England), reference -4 st formants shifted, voice_refs/umbraxis.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.4 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "You raise a shape called defense. I do not fight shapes. I unnamed them one field at a time",
+      "seed": 7,
+      "whisper_heard": "You raise a shape called defense. I do not fight shapes. I unname them one field at a time.",
       "whisper_score": 0.923,
-      "gain_db": 0.8
+      "gain_db": 3.6
     },
     "boss_line_umbraxis_45": {
       "description": "Umbraxis voiced line (boss_dialogue umbraxis.taunt.defense_boost)",
@@ -13549,9 +13602,9 @@
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.45 cfg 0.5",
       "seed": 42,
-      "whisper_heard": "I track everything that moves through this kingdom, population flow, trade route efficiency,  spell corruption propagation rates.  You are entered as an anomalous variable at the cave mouth.  Day 1",
+      "whisper_heard": "I track everything that moves through this kingdom. Population flow, trade route efficiency, spell corruption, propagation rates. You were entered as an anomalous variable at the cave mouth. Day one.",
       "whisper_score": 0.95,
-      "gain_db": 0.5
+      "gain_db": 4.0
     },
     "boss_line_mordaine_19": {
       "description": "Mordaine voiced line (cutscene world1_mordaine_intro)",
@@ -20813,10 +20866,10 @@
       "voice": "Chatterbox clone of LibriTTS-R 4992, reference -3 st formants shifted, voice_refs/the_calibrant.wav (CC BY 4.0)",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.35 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "I made the conditions for you.  I made the world that made you.  I gave the fighter a disposition toward standing between harm and others.  I gave the mage a habit of asking why.  I gave the cleric the thing that makes someone choose to heal instead of fight.  I gave the robe the instinct for where a system has its seams.",
+      "seed": 3,
+      "whisper_heard": "I made the conditions for you. I made the world that made you. I gave the fighter a disposition towards standing between harm and others. I gave the mage a habit of asking why. I gave the cleric the thing that makes someone choose to heal instead of fight. I gave the rogue the instinct for where a system has its seams.",
       "whisper_score": 0.984,
-      "gain_db": 0.2
+      "gain_db": 3.9
     },
     "boss_line_the_calibrant_67": {
       "description": "Calibrant voiced line (cutscene world6_calibrant_intro)",
@@ -21718,9 +21771,9 @@
       "description": "Meta Knight voiced line (boss_dialogue meta_knight.defeat_lines)",
       "file": "assets/audio/sfx/boss_line_meta_knight_04.ogg",
       "speaker": "Meta Knight",
-      "line": "Meta Knight: Game over. Not mine. I don't get one. I just go back in the table.",
+      "line": "Game over. Not mine. I don't get one. I just go back in the table.",
       "spoken": "Meta Knight: Game over. Not mine. I don't get one. I just go back in the table.",
-      "source_sha": "60cd9e96da246877",
+      "source_sha": "643882dee6be6b10",
       "voice": "Chatterbox clone of LibriTTS-R 8230, reference -1 st formants shifted, voice_refs/meta_knight.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
@@ -22108,7 +22161,7 @@
       "description": "Shadow Knight voiced line (boss_dialogue shadow_knight.defeat_lines)",
       "file": "assets/audio/sfx/boss_line_shadow_knight_03.ogg",
       "speaker": "Shadow Knight",
-      "line": "Shadow Knight: Now you know the road. Lie down on it a while.",
+      "line": "Now you know the road. Lie down on it a while.",
       "spoken": "Now you know the road. Lie down on it a while.",
       "source_sha": "68dcc3864884ca7c",
       "voice": "Chatterbox clone of LibriTTS-R 7021, reference -2 st formants shifted, voice_refs/shadow_knight.wav (CC BY 4.0)",
@@ -22153,7 +22206,7 @@
       "description": "Cursed Armor voiced line (boss_dialogue cursed_armor.defeat_lines)",
       "file": "assets/audio/sfx/boss_line_cursed_armor_02.ogg",
       "speaker": "Cursed Armor",
-      "line": "Cursed Armor: Not strong enough... to wear me. No one ever is.",
+      "line": "Not strong enough... to wear me. No one ever is.",
       "spoken": "Not strong enough... To wear me. No one ever is.",
       "source_sha": "ed8596b0bafe31f2",
       "voice": "Chatterbox clone of LibriTTS-R 4077, reference -3 st formants shifted, voice_refs/cursed_armor.wav (CC BY 4.0)",
@@ -22588,14 +22641,14 @@
       "file": "assets/audio/sfx/hero_line_mage_0005.ogg",
       "speaker": "Mage",
       "line": "The DESIGN is clever. Don't hit it with the sword again. Use fire. Area effects. Force them to converge rather than divide.",
-      "spoken": "The DESIGN is clever. Don't hit it with the sword again. Use fire. Area effects. Force them to converge rather than divide.",
-      "source_sha": "8a56740eb21fcc31",
+      "spoken": "The design is clever. Don't hit it with the sword again. Use fire. Area effects. Force them to converge rather than divide.",
+      "source_sha": "00b9ef2284b7e387",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
       "seed": 42,
-      "whisper_heard": "The DES sign is clever. Don't hit it with the sword again. Use fire. Area effects. Force them to converge rather than divide.",
-      "gain_db": 0.6
+      "whisper_heard": "The design is clever. Don't hit it with the sword again. Use fire. Area effects. Force them to converge rather than divide.",
+      "gain_db": 1.0
     },
     "hero_line_rogue_0004": {
       "description": "Rogue voiced dialogue (world1_chapter2)",
@@ -22645,13 +22698,13 @@
       "speaker": "Bard",
       "line": "I'll take it.",
       "spoken": "I'll take it.",
-      "source_sha": "682ec6df1c02d2ae",
+      "source_sha": "52e4c66dc860c688",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "I'll take it. I'll...",
-      "gain_db": -0.4
+      "seed": 7,
+      "whisper_heard": "I'll take it.",
+      "gain_db": 1.0
     },
     "hero_line_rogue_0005": {
       "description": "Rogue voiced dialogue (world1_chapter2)",
@@ -22939,12 +22992,12 @@
       "speaker": "Bard",
       "line": "We skipped the first act. It's a bold structure. I'm defending it.",
       "spoken": "We skipped the first act. It's a bold structure. I'm defending it.",
-      "source_sha": "cda219dcbeac0b26",
+      "source_sha": "cfac81a0c2e72e39",
       "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "We skip the first act. It's a bold structure. I'm defending it.",
+      "seed": 7,
+      "whisper_heard": "We skipped the first act. It's a bold structure. I'm defending it.",
       "gain_db": 1.6
     },
     "hero_line_bard_0017": {
@@ -24577,13 +24630,13 @@
       "speaker": "Rogue",
       "line": "That happens.",
       "spoken": "That happens.",
-      "source_sha": "eee18c3412f56b3f",
+      "source_sha": "a8d346536ea73dd7",
       "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
-      "seed": 10,
-      "whisper_heard": "That happens. That happens.",
-      "gain_db": 2.8
+      "seed": 7,
+      "whisper_heard": "That happens",
+      "gain_db": -0.6
     },
     "hero_line_mage_0054": {
       "description": "Mage voiced dialogue (event_chat_first_party_wipe)",
@@ -33271,13 +33324,13 @@
       "speaker": "Mage",
       "line": "Every fight. World 1 through World 4. Every battle in the Whispering Cave, every encounter in Maple Heights, every Masterite. All of it. Annotated.",
       "spoken": "Every fight. World 1 through World 4. Every battle in the Whispering Cave, every encounter in Maple Heights, every Masterite. All of it. Annotated.",
-      "source_sha": "3db3df2dd9a6c491",
+      "source_sha": "8547303ba3c60ef7",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "Every fight, world one through world four, every battle in the Whispering Cave, every encounter in Maple Heights, every master right, all of it, annotated.",
-      "gain_db": 2.1
+      "seed": 100,
+      "whisper_heard": "Every fight, world one through world four, every battle in the Whispering Cave, every encounter in Maple Heights, every masterite, all of it, annotated.",
+      "gain_db": 1.5
     },
     "hero_line_mage_0232": {
       "description": "Mage voiced dialogue (world5_chapter3)",
@@ -33390,20 +33443,6 @@
       "seed": 77,
       "whisper_heard": "Here. After the assembly line. After the workers who'd forgotten their names. The official notation is a single line. Subject group progress. Nominal. Masterite deployment sequence. Active. And then, almost the entire page. In handwriting so compressed it must have been written fast, or late, or both.",
       "gain_db": 2.9
-    },
-    "hero_line_cleric_0146": {
-      "description": "Cleric voiced dialogue (world5_chapter3)",
-      "file": "assets/audio/sfx/hero_line_cleric_0146.ogg",
-      "speaker": "Cleric",
-      "line": "'They're getting better at this faster than the curve predicted. Not at combat — though they are — but at noticing. Every world I have built around a system that should be invisible, and they walk in and within hours they are explaining the system to each other in the break rooms. I designed the workers without names as a practical optimization. They noticed in forty minutes. They stood in front of a person who'd had her name removed and they were angry about it. I did not design for that response. I do not know what I designed for, now, when I try to reconstruct the original intent. The original intent was mastery evaluation. But you cannot get angry at a mastery evaluation on behalf of an NPC. That is not a mastery metric. That is—'",
-      "spoken": "'They're getting better at this faster than the curve predicted. Not at combat — though they are — but at noticing. Every world I have built around a system that should be invisible, and they walk in and within hours they are explaining the system to each other in the break rooms. I designed the workers without names as a practical optimization. They noticed in forty minutes. They stood in front of a person who'd had her name removed and they were angry about it. I did not design for that response. I do not know what I designed for, now, when I try to reconstruct the original intent. The original intent was mastery evaluation. But you cannot get angry at a mastery evaluation on behalf of an NPC. That is not a mastery metric. That is—'",
-      "source_sha": "f7f5925a0d32944c",
-      "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
-      "voice_gender": "female",
-      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
-      "seed": 100,
-      "whisper_heard": "They're getting better at this faster than the curve predicted, not at combat, though they are, but at noticing. Every world I have built around a system that should be invisible, and they walk in, and within hours they are explaining the system to each other in the break rooms. I designed the workers without names as a practical optimisation. They noticed in forty minutes. They stood in front of a person who'd had her name removed, and they were angry about it. I did not design for that response. I do not know what I designed for, now, when I try to reconstruct the original intent. The original intent was mastery evaluation. But you cannot get angry at a mastery evaluation on behalf of an NPC. That is not a mastery metric, that is...",
-      "gain_db": 2.7
     },
     "hero_line_cleric_0147": {
       "description": "Cleric voiced dialogue (world5_chapter3)",
@@ -35245,13 +35284,13 @@
       "speaker": "Mage",
       "line": "The mana is perfectly still. Like it's waiting for us to say something true.",
       "spoken": "The mana is perfectly still. Like it's waiting for us to say something true.",
-      "source_sha": "b1a4b27e2ac3cc45",
+      "source_sha": "cd177dc3566d0c95",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
-      "seed": 10,
-      "whisper_heard": "The manor is perfectly still, like it's waiting for us to say something true.",
-      "gain_db": 1.9
+      "seed": 21,
+      "whisper_heard": "The manna is perfectly still, like it's waiting for us to say something true.",
+      "gain_db": 2.7
     },
     "hero_line_bard_0198": {
       "description": "Bard voiced dialogue (world6_pc_negative_space)",
@@ -36533,30 +36572,30 @@
       "file": "assets/audio/sfx/boss_line_lockward_20.ogg",
       "speaker": "Lockward",
       "line": "The Lockward locks mid-stance. 'You did not attack. You... you took. The protocol has no answer for that.'",
-      "spoken": "The Lockward locks mid-stance. 'You did not attack. You... You took. The protocol has no answer for that.",
+      "spoken": "You did not attack. You... you took. The protocol has no answer for that.",
       "source_sha": "b3d133c3b33e5493",
       "voice": "Chatterbox clone of VCTK p276 (Oxford), reference -2 st formants shifted, voice_refs/lockward.wav (CC BY 4.0)",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.4 cfg 0.5",
-      "seed": 7,
-      "whisper_heard": "The Lockwood locks mid stance. You did not attack. You. You took. The protocol has no answer for that.",
+      "seed": 42,
+      "whisper_heard": "You did not attack, you, you took. The protocol has no answer for that.",
       "whisper_score": 0.947,
-      "gain_db": 0.3
+      "gain_db": 4.7
     },
     "boss_line_lockward_21": {
       "description": "Lockward voiced line (boss_dialogue.rogue_lockward.steal_success_lines)",
       "file": "assets/audio/sfx/boss_line_lockward_21.ogg",
       "speaker": "Lockward",
       "line": "The Lockward's sigil dims. 'A thief does not fight. A thief unwrites the fight. — Correction: precise.'",
-      "spoken": "The Lockward's sigil dims. 'A thief does not fight. A thief unwrites the fight., Correction: precise.",
+      "spoken": "A thief does not fight. A thief unwrites the fight. Correction: precise.",
       "source_sha": "287a3251c2e44d76",
       "voice": "Chatterbox clone of VCTK p276 (Oxford), reference -2 st formants shifted, voice_refs/lockward.wav (CC BY 4.0)",
       "voice_gender": "female",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.4 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "The Lockwood sigil dims. A thief does not fight. A thief unwrites the fight. Correction precise.",
+      "seed": 10,
+      "whisper_heard": "A thief does not fight, a thief unrights the fight. Correction, precise.",
       "whisper_score": 0.938,
-      "gain_db": 0.3
+      "gain_db": 5.5
     },
     "boss_line_prismatic_construct_18": {
       "description": "Prismatic Construct voiced line (boss_dialogue.mage_prismatic_construct.phase_transition_lines)",
@@ -36638,15 +36677,15 @@
       "file": "assets/audio/sfx/boss_line_the_calibrant_b_01.ogg",
       "speaker": "Calibrant",
       "line": "Projected duration: eleven rounds. You're ahead of schedule. You always are.",
-      "spoken": "Eleven rounds. You're ahead of schedule. You always are.",
+      "spoken": "Projected duration: eleven rounds. You're ahead of schedule. You always are.",
       "source_sha": "9472b15803b39228",
       "voice": "Chatterbox clone of LibriTTS-R 4992, reference -3 st formants shifted, voice_refs/the_calibrant.wav (CC BY 4.0)",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.35 cfg 0.5",
       "seed": 42,
-      "whisper_heard": "11 rounds. You're ahead of schedule. You always are.",
+      "whisper_heard": "Projected duration, 11 rounds. You're ahead of schedule. You always are.",
       "whisper_score": 0.941,
-      "gain_db": 0.4
+      "gain_db": 2.7
     },
     "boss_line_the_calibrant_b_02": {
       "description": "Calibrant voiced line (boss_dialogue.the_calibrant.phase_barks)",
@@ -37206,15 +37245,15 @@
       "file": "assets/audio/sfx/boss_line_the_calibrant_b_39.ogg",
       "speaker": "Calibrant",
       "line": "Evaluating. Function: wins anyway. Insufficient data. Sufficient result.",
-      "spoken": "Wins anyway. Insufficient data. Sufficient result.",
+      "spoken": "Evaluating. Function: wins anyway. Insufficient data. Sufficient result.",
       "source_sha": "2af60e993c2a2d56",
       "voice": "Chatterbox clone of LibriTTS-R 4992, reference -3 st formants shifted, voice_refs/the_calibrant.wav (CC BY 4.0)",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.35 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "Wins anyway. Insufficient data. Sufficient result.",
+      "seed": 10,
+      "whisper_heard": "Evaluating. Function wins anyway. Insufficient data. Sufficient result.",
       "whisper_score": 1.0,
-      "gain_db": 0.1
+      "gain_db": 3.1
     },
     "boss_line_the_calibrant_b_40": {
       "description": "Calibrant voiced line (boss_dialogue.the_calibrant.phase_barks)",
@@ -37266,30 +37305,30 @@
       "file": "assets/audio/sfx/boss_line_the_calibrant_b_43.ogg",
       "speaker": "Calibrant",
       "line": "Purpose: unclear. Output: consistent. I cannot file that.",
-      "spoken": "Unclear. Output: consistent. I cannot file that.",
+      "spoken": "Purpose: unclear. Output: consistent. I cannot file that.",
       "source_sha": "40464c919bc55359",
       "voice": "Chatterbox clone of LibriTTS-R 4992, reference -3 st formants shifted, voice_refs/the_calibrant.wav (CC BY 4.0)",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.35 cfg 0.5",
       "seed": 42,
-      "whisper_heard": "Unclear. Output consistent. I cannot file that.",
+      "whisper_heard": "Purpose. Unclear. Output. Consistent. I cannot file that.",
       "whisper_score": 1.0,
-      "gain_db": 0.5
+      "gain_db": 4.5
     },
     "boss_line_the_calibrant_b_44": {
       "description": "Calibrant voiced line (boss_dialogue.the_calibrant.phase_barks)",
       "file": "assets/audio/sfx/boss_line_the_calibrant_b_44.ogg",
       "speaker": "Calibrant",
       "line": "Four queued. Assessed: reckless. Reassessed: correct. Again.",
-      "spoken": "Reckless. Reassessed: correct. Again.",
+      "spoken": "Four queued. Assessed: reckless. Reassessed: correct. Again.",
       "source_sha": "bed48680509a7630",
       "voice": "Chatterbox clone of LibriTTS-R 4992, reference -3 st formants shifted, voice_refs/the_calibrant.wav (CC BY 4.0)",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.35 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "Reckless. Reassessed. Correct. Again.",
+      "seed": 7,
+      "whisper_heard": "4 queued. Assessed, reckless. Reassessed, correct. Again.",
       "whisper_score": 1.0,
-      "gain_db": 0.7
+      "gain_db": 4.5
     },
     "boss_line_the_calibrant_b_45": {
       "description": "Calibrant voiced line (boss_dialogue.the_calibrant.phase_barks)",
@@ -37376,10 +37415,10 @@
       "voice": "Chatterbox clone of LibriTTS-R 4992, reference -3 st formants shifted, voice_refs/the_calibrant.wav (CC BY 4.0)",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.35 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "Unclamped variants. Is this what the game feels like? No wonder you automated.",
+      "seed": 7,
+      "whisper_heard": "Unclamped Variance. Is this what the game feels like? No wonder you automated.",
       "whisper_score": 0.923,
-      "gain_db": 0.1
+      "gain_db": 2.9
     },
     "boss_line_the_calibrant_b_51": {
       "description": "Calibrant voiced line (boss_dialogue.the_calibrant.phase_barks)",
@@ -37491,15 +37530,15 @@
       "file": "assets/audio/sfx/boss_line_the_calibrant_b_58.ogg",
       "speaker": "Calibrant",
       "line": "Condition: ally HP under half. Action: heal, then worry. I know your rules. I archived them.",
-      "spoken": "Ally HP under half. Action: heal, then worry. I know your rules. I archived them.",
+      "spoken": "Condition: ally HP under half. Action: heal, then worry. I know your rules. I archived them.",
       "source_sha": "a9459e5ea2fe45a2",
       "voice": "Chatterbox clone of LibriTTS-R 4992, reference -3 st formants shifted, voice_refs/the_calibrant.wav (CC BY 4.0)",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.35 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "Ally HP under half action heal then worry. I know your rules. I archive them",
+      "seed": 7,
+      "whisper_heard": "Condition, ally HP, under half. Action, heal, then worry. I know your rules. I archived them.",
       "whisper_score": 0.933,
-      "gain_db": 0.1
+      "gain_db": 3.7
     },
     "boss_line_the_calibrant_b_59": {
       "description": "Calibrant voiced line (boss_dialogue.the_calibrant.p3_mirror_barks)",

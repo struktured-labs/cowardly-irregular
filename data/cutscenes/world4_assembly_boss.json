@@ -1,6 +1,6 @@
 {
   "id": "world4_assembly_boss",
-  "title": "Warden of the Assembly Core",
+  "title": "The Assembly Core",
   "world": 4,
   "trigger": "boss_assembly_core_warden",
   "background": "industrial_factory",
@@ -15,7 +15,7 @@
     },
     {
       "type": "boss_intro",
-      "name": "Warden of the Assembly Core",
+      "name": "Warden of the Assembly Line",
       "title": "Dungeon Boss — Assembly"
     },
     {
@@ -30,7 +30,7 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Warden of the Assembly Core",
+          "speaker": "Warden of the Assembly Line",
           "text": "You are off-manifest. I will require a variance form.",
           "theme": "enemy",
           "portrait": "masterite_warden_industrial"
@@ -42,7 +42,7 @@
           "portrait": "fighter"
         },
         {
-          "speaker": "Warden of the Assembly Core",
+          "speaker": "Warden of the Assembly Line",
           "text": "Then we will fill one out together. The form has fourteen sections. The last section is combat.",
           "theme": "enemy",
           "portrait": "masterite_warden_industrial"
@@ -54,7 +54,7 @@
           "portrait": "mage"
         },
         {
-          "speaker": "Warden of the Assembly Core",
+          "speaker": "Warden of the Assembly Line",
           "text": "Also combat. The paperwork and the process are the same thing here.",
           "theme": "enemy",
           "portrait": "masterite_warden_industrial"

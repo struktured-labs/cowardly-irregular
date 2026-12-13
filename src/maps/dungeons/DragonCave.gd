@@ -673,6 +673,16 @@ func _add_stair_visuals() -> void:
 		stair_sprites.add_child(_create_boss_marker(spawn_points["boss"]))
 
 
+## A marker glyph is centred on its tile; a fixed (-8,-12) offset left the 24 px arrow's box hanging below it.
+func _center_label_on_tile(label: Label) -> void:
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	label.grow_vertical = Control.GROW_DIRECTION_BOTH
+	label.position = Vector2(-TILE_SIZE / 2.0, -TILE_SIZE / 2.0)
+	label.size = Vector2(TILE_SIZE, TILE_SIZE)
+
+
 func _create_stair_marker(pos: Vector2, is_up: bool) -> Node2D:
 	var marker = Node2D.new()
 	marker.position = pos
@@ -685,7 +695,7 @@ func _create_stair_marker(pos: Vector2, is_up: bool) -> Node2D:
 
 	var label = Label.new()
 	label.text = "▲" if is_up else "▼"
-	label.position = Vector2(-8, -12)
+	_center_label_on_tile(label)
 	label.add_theme_font_size_override("font_size", 24)
 	label.add_theme_color_override("font_color", Color.WHITE)
 	marker.add_child(label)
@@ -736,7 +746,7 @@ func _create_boss_marker(pos: Vector2) -> Node2D:
 		# No sheet for this id — keep a readable marker rather than an empty tile.
 		var label := Label.new()
 		label.text = "!"
-		label.position = Vector2(-8, -12)
+		_center_label_on_tile(label)
 		label.add_theme_font_size_override("font_size", 32)
 		label.add_theme_color_override("font_color", Color.YELLOW)
 		marker.add_child(label)

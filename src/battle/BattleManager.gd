@@ -25,6 +25,8 @@ signal boss_face_changed(combatant: Combatant, face_name: String, face: Dictiona
 signal boss_combat_line(combatant: Combatant, line: String, voice_trigger: String)
 signal round_started(round_num: int)
 signal round_ended(round_num: int)
+## #502 Muses: a Muse appeared (a Bard's petition answered, or a music cameo); the cameo banner and staging listen here.
+signal muse_answered(muse_id: String, targets: Array)
 signal damage_dealt(target: Combatant, amount: int, is_crit: bool, element: String, elemental_mod: float)
 signal attack_missed(target: Combatant)
 ## A basic attack's strike `index` (0-based) of `count` is about to resolve; the scene times each strike's number to its own beat.
@@ -605,6 +607,8 @@ func start_battle(players: Array[Combatant], enemies: Array[Combatant]) -> void:
 	_release_llm_asks(false)
 	current_state = BattleState.STARTING
 	current_round = 0
+	MusicMechanics.begin_battle()  # #502: forget the last fight's mood and cameo
+	_beat_bonus.clear()
 	autogrind_retreat = false
 	_retreat_escape_round = -1
 	## A carried-over minimum would read the previous battle's progress as this one's.
@@ -1811,6 +1815,7 @@ func _start_new_round() -> void:
 	# Calculate selection order (players first, then enemies, sorted by speed)
 	_calculate_selection_order()
 
+	_music_mechanics_round_start()  # #502: latch this round's music mood, maybe a Muse cameo
 	round_started.emit(current_round)
 	_start_selection_phase()
 
@@ -2433,6 +2438,7 @@ func player_attack(target: Combatant) -> void:
 		"speed": _compute_action_speed(current_combatant, "attack")
 	}
 	_stamp_recipe_choice(action, current_combatant, [action])
+	_stamp_beat(current_combatant, true)
 	_queue_action(action)
 	_end_selection_turn()
 
@@ -2453,6 +2459,7 @@ func player_use_ability(ability_id: String, targets: Array, forced: bool = false
 		"forced": forced   # the player pressed past "Not enough MP"; execution re-checks it
 	}
 	_stamp_recipe_choice(action, current_combatant, [action])
+	_stamp_beat(current_combatant, str(ability.get("type", "")) == "physical")
 	_queue_action(action)
 	# Track MRU so this ability surfaces in the top-level quick-access slots next turn.
 	# Free-Move abilities (channel/pray/riff) and basic attacks are not tracked
@@ -2566,6 +2573,7 @@ func player_advance(actions: Array[Dictionary]) -> void:
 		"speed": _compute_action_speed(current_combatant, "attack")  # Use attack speed as base
 	}
 	_stamp_recipe_choice(advance_action, current_combatant, ruled["actions"])
+	_stamp_beat(current_combatant, (ruled["actions"] as Array).any(func(a): return _is_beat_eligible(a)))
 	_queue_action(advance_action)
 	var n: int = (ruled["actions"] as Array).size()
 	print("%s chooses to advance (%d actions, will cost %d AP)" % [current_combatant.combatant_name, n, n - (1 if ruled["full_bank"] else 0)])
@@ -3290,7 +3298,7 @@ func _make_ai_decision(combatant: Combatant, alive_allies: Array, alive_enemies:
 
 	# Determine AI archetype from stats and abilities
 	var archetype = _get_ai_archetype(combatant, available_abilities)
-	return _execute_archetype_ai(combatant, archetype, available_abilities, alive_allies, alive_enemies)
+	return _apply_music_aggro(combatant, _execute_archetype_ai(combatant, archetype, available_abilities, alive_allies, alive_enemies), alive_enemies, quiet)
 
 
 ## The stat each self-buff effect raises, as `_execute_support_ability` applies it.
@@ -6269,7 +6277,11 @@ func _item_effects_heal(effects: Dictionary) -> bool:
 ## first KO'd ally in party order instead of wasting the action. Null if nobody is down. Shared
 ## by manual and in-battle autobattle execution (both resolve through this same path).
 func _smart_retarget_revive(caster: Combatant, original_target: Variant) -> Combatant:
-	var ally_party: Array = player_party if caster in player_party else enemy_party
+	return smart_revive_target(original_target, player_party if caster in player_party else enemy_party)
+
+
+## The revive-premise rule itself, shared with the grind's HeadlessBattleResolver so the two cannot drift.
+func smart_revive_target(original_target: Variant, ally_party: Array) -> Combatant:
 	## can_be_revived, not just !is_alive: a permakilled ally used to satisfy both branches, so a
 	## Phoenix Down was CONSUMED on a corpse it could never raise. Fall through to one it can.
 	if original_target != null and is_instance_valid(original_target) and original_target is Combatant \
@@ -6282,6 +6294,10 @@ func _smart_retarget_revive(caster: Combatant, original_target: Variant) -> Comb
 	return null
 
 
+## At or below this HP%, a Last Stand ally is in danger and a redirected heal may land on them again.
+const LOW_HP_KIT_REDIRECT_FLOOR_PCT: float = 10.0
+
+
 ## CTB inference (struktured ruling 2026-10-03): a queued single-ally heal is chosen at
 ## SELECTION time without knowing execution-time state. If the target is still alive and hurt,
 ## the premise held. Otherwise — they died, OR they're at full HP, OR they're missing — the one
@@ -6290,17 +6306,91 @@ func _smart_retarget_revive(caster: Combatant, original_target: Variant) -> Comb
 ## for a party that is dead-or-full. A dead original target is NOT special-cased to skip the
 ## needs-it filter — struktured 2026-10-03 follow-up: "if nobody needs it, it holds, with no
 ## cost" applies the same whether the premise broke via death or via a full-HP party.
-func _smart_retarget_heal(caster: Combatant, original_target: Variant) -> Combatant:
-	var ally_party: Array = player_party if caster in player_party else enemy_party
-	var original_valid: bool = original_target != null and is_instance_valid(original_target) \
-			and original_target is Combatant and original_target in ally_party
-	if original_valid and original_target.is_alive and original_target.current_hp < original_target.max_hp:
+func _smart_retarget_heal(caster: Combatant, original_target: Variant, item_id: String = "") -> Combatant:
+	return smart_heal_target(original_target, player_party if caster in player_party else enemy_party, item_id)
+
+
+## The MP-restore premise rule: the aimed ally if still below max MP, else the living ally lowest on MP, else null.
+func smart_mp_target(original_target: Variant, ally_party: Array) -> Combatant:
+	var short_of_mp := func(m): return is_instance_valid(m) and m is Combatant and m.is_alive and m.current_mp < m.max_mp
+	if original_target != null and original_target in ally_party and short_of_mp.call(original_target):
 		return original_target
-	var needing: Array = ally_party.filter(func(m): return is_instance_valid(m) and m.is_alive and m.current_hp < m.max_hp)
+	var needing: Array = ally_party.filter(short_of_mp)
 	if needing.is_empty():
 		return null
-	needing.sort_custom(func(a, b): return a.get_hp_percentage() < b.get_hp_percentage())
+	needing.sort_custom(func(a, b): return _mp_fraction(a) < _mp_fraction(b))
 	return needing[0]
+
+
+## The cleanse-premise rule: the aimed ally if they still carry an ailment, else the first in party order who does.
+func smart_cleanse_target(original_target: Variant, ally_party: Array) -> Combatant:
+	if original_target != null and is_instance_valid(original_target) and original_target is Combatant \
+			and original_target in ally_party and _has_cleansable_ailment(original_target):
+		return original_target
+	for m in ally_party:
+		if is_instance_valid(m) and _has_cleansable_ailment(m):
+			return m
+	return null
+
+
+## True when a living ally carries something the cleanse executor would lift (ESUNA_AILMENTS or a doom count).
+func _has_cleansable_ailment(m: Combatant) -> bool:
+	if not m.is_alive:
+		return false
+	return m.doom_counter > 0 or ESUNA_AILMENTS.any(func(st): return m.has_status(st))
+
+
+## The heal-premise rule itself, shared with the grind's HeadlessBattleResolver so the two cannot drift.
+## An item's premise is whatever it mends (HP, MP or a status), read from ItemSystem, so an Ether is not judged on HP.
+func smart_heal_target(original_target: Variant, ally_party: Array, item_id: String = "") -> Combatant:
+	var original_valid: bool = original_target != null and is_instance_valid(original_target) \
+			and original_target is Combatant and original_target in ally_party
+	if original_valid and _heal_would_help(original_target, item_id):
+		return original_target
+	var needing: Array = ally_party.filter(func(m): return is_instance_valid(m) and _heal_would_help(m, item_id))
+	## #397: a redirect skips an ally whose kit wants low HP (Last Stand) unless they are near death; aiming still heals.
+	needing = needing.filter(func(m): return not (PassiveSystem.rewards_low_hp(m) \
+			and m.get_hp_percentage() > LOW_HP_KIT_REDIRECT_FLOOR_PCT and not _item_helps_besides_hp(m, item_id)))
+	if needing.is_empty():
+		return null
+	var mends_hp: bool = item_id == "" or _item_effect_set(item_id, ["heal_hp", "heal_hp_percent"])
+	var mends_mp: bool = item_id != "" and _item_effect_set(item_id, ["heal_mp", "heal_mp_percent"])
+	if mends_hp:
+		needing.sort_custom(func(a, b): return a.get_hp_percentage() < b.get_hp_percentage())
+	elif mends_mp:
+		needing.sort_custom(func(a, b): return _mp_fraction(a) < _mp_fraction(b))
+	return needing[0]
+
+
+## True when this heal would do something for this living ally: HP for an ability, whatever the item mends for an item.
+func _heal_would_help(m: Combatant, item_id: String) -> bool:
+	if not m.is_alive:
+		return false
+	if item_id == "":
+		return m.current_hp < m.max_hp
+	return ItemSystem.ineffective_use_reason(item_id, [m], true) == ""
+
+
+## True when the item would mend this ally's MP or a status, which a Last Stand ally may still want.
+func _item_helps_besides_hp(m: Combatant, item_id: String) -> bool:
+	if item_id == "":
+		return false
+	var effects: Dictionary = ItemSystem.get_item(item_id).get("effects", {})
+	if _item_effect_set(item_id, ["heal_mp", "heal_mp_percent"]) and m.current_mp < m.max_mp:
+		return true
+	for status_id in (effects.get("cure_status", []) if effects.get("cure_status", []) is Array else []):
+		if m.has_status(str(status_id)):
+			return true
+	return bool(effects.get("cure_all_status", false)) and m.status_effects.any(func(sid): return str(sid) != "permakilled")
+
+
+func _item_effect_set(item_id: String, keys: Array) -> bool:
+	var effects: Dictionary = ItemSystem.get_item(item_id).get("effects", {})
+	return keys.any(func(k): return float(effects.get(k, 0)) > 0.0)
+
+
+func _mp_fraction(m: Combatant) -> float:
+	return float(m.current_mp) / float(m.max_mp) if m.max_mp > 0 else 1.0
 
 
 ## `target` is UNTYPED on purpose. A typed `Combatant` parameter makes Godot reject a FREED object at
@@ -6407,12 +6497,12 @@ func _roll_attack_strike(attacker: Combatant, actual_target: Combatant, scale: f
 	if attacker.has_status("fear"):
 		base_damage = int(base_damage * 0.5)
 	var vrange = volatility.get_variance_range(attacker) if volatility else Vector2(0.85, 1.15)
-	var variance = randf_range(vrange.x, vrange.y)
+	var variance = MusicMechanics.skewed_roll(vrange.x, vrange.y, randf(), is_autobattle_enabled)  # #502 music damage skew; uniform when neutral
 	var damage = int(base_damage * variance * scale)
 
 	# Critical hit calculation (physical attacks can crit)
 	var is_crit = false
-	var crit_chance = _calculate_crit_chance(attacker)
+	var crit_chance = _calculate_crit_chance(attacker, _beat_bonus_for(attacker))
 	if randf() < crit_chance:
 		is_crit = true
 		var crit_multiplier = _get_crit_multiplier(attacker)
@@ -6422,6 +6512,7 @@ func _roll_attack_strike(attacker: Combatant, actual_target: Combatant, scale: f
 
 	# Market Sense passive: scaling damage bonus based on volatility band
 	damage = _apply_market_sense(attacker, damage)
+	damage = _apply_music_aggression_damage(attacker, damage)
 	damage = _apply_lens_execute_bonus(attacker, actual_target, damage)
 
 	## Tick 435: the attack's stored charge (burrow), read and spent once by _execute_attack, multiplies every strike.
@@ -6664,6 +6755,10 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 	## single_ally heals get the CTB smart-retarget inference (struktured 2026-10-03); other
 	## single_ally abilities (protect/shell/esuna/pray/etc) keep the plain alive-only retarget.
 	var is_smart_heal: bool = (ability_type == "healing" and target_type == "single_ally")
+	## A one-ally cleanse is aimed at an ailment, which an earlier action can lift: same premise rule as a heal.
+	var is_smart_cleanse: bool = (str(ability.get("effect", "")) == "cleanse" and target_type == "single_ally")
+	## A one-ally MP restore (Pray) is aimed at an MP shortfall an earlier action can refill: same premise rule.
+	var is_smart_mp: bool = (ability_type == "mp_restore" and target_type == "single_ally")
 
 	for target in targets:
 		if is_offensive:
@@ -6682,6 +6777,14 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 			var smart_heal_target = _smart_retarget_heal(caster, target)
 			if smart_heal_target:
 				retargeted.append(smart_heal_target)
+		elif is_smart_cleanse:
+			var ailing = smart_cleanse_target(target, player_party if caster in player_party else enemy_party)
+			if ailing:
+				retargeted.append(ailing)
+		elif is_smart_mp:
+			var drained = smart_mp_target(target, player_party if caster in player_party else enemy_party)
+			if drained:
+				retargeted.append(drained)
 		else:
 			# Healing/support targets allies
 			var new_target = _retarget_ally(caster, target, is_revival)
@@ -6713,6 +6816,14 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 		if is_smart_heal:
 			print("%s holds %s - no one needs it" % [caster.combatant_name, ability["name"]])
 			battle_log_message.emit("[color=gray]%s holds %s — no one needs it.[/color]" % [caster.combatant_name, ability["name"]])
+			return
+		if is_smart_cleanse:
+			print("%s holds %s - no one is ailing" % [caster.combatant_name, ability["name"]])
+			battle_log_message.emit("[color=gray]%s holds %s — no one is ailing.[/color]" % [caster.combatant_name, ability["name"]])
+			return
+		if is_smart_mp:
+			print("%s holds %s - no one needs MP" % [caster.combatant_name, ability["name"]])
+			battle_log_message.emit("[color=gray]%s holds %s — no one needs MP.[/color]" % [caster.combatant_name, ability["name"]])
 			return
 		## Tick 173: ability fizzle in the log. Common scenario:
 		## party member queues an attack on an enemy, that enemy
@@ -6781,10 +6892,33 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 	_ability_exec_depth -= 1
 
 
+## #502 Muses: a player Bard's petition (Lullaby, Battle Hymn, Discord, Riff) may be answered by its Muse.
+func _muse_answer(caster: Combatant, ability: Dictionary) -> void:
+	if not (caster in player_party):
+		return
+	var ans: Dictionary = MuseSystem.answer(caster, ability, MuseSystem.next_roll(), is_autobattle_enabled)
+	if ans.is_empty():
+		return
+	battle_log_message.emit("[color=violet]♪ %s answers the petition. %s[/color]" % [str(ans.get("name", "?")), MuseSystem.line_of(ans)])
+	_muse_appear(ans, "petition")
+
+
+## The one place a Muse's effect lands, for a petition and a cameo alike.
+func _muse_appear(m: Dictionary, how: String) -> void:
+	MusicMechanics.note_muse_appeared()
+	var touched: Array = MuseSystem.apply(m, player_party, enemy_party, float(MusicMechanics.balance("cameo_heal_pct", 0.10)))
+	for c in touched:
+		if str(m.get("status", "")) == "heal":
+			healing_done.emit(c, maxi(1, int(c.max_hp * float(MusicMechanics.balance("cameo_heal_pct", 0.10)))))
+	print("[MUSIC-MECH] muse=%s via=%s status=%s target=%s touched=%d round=%d" % [str(m.get("id", "")), how, str(m.get("status", "")), str(m.get("target", "")), touched.size(), current_round])
+	muse_answered.emit(str(m.get("id", "")), touched)
+
+
 func _execute_ability_resolve(caster: Combatant, ability_id: String, ability, ability_type, retargeted: Array) -> void:
 	match ability_type:
 		"physical":
 			_execute_physical_ability(caster, ability, retargeted)
+			_muse_answer(caster, ability)
 			# mug ("attack and steal in one action") authors success_rate + a
 			# steals flag, but the physical path never stole — the steal half was
 			# dead. Wire it here (same contained pattern as smoke_bomb's escape):
@@ -6814,6 +6948,8 @@ func _execute_ability_resolve(caster: Combatant, ability_id: String, ability, ab
 			# fizzled. Same authored-but-unimplemented class as the
 			# evasion_up gap in tick 350.
 			_execute_support_ability(caster, ability, retargeted)
+			if str(ability_type) == "song":
+				_muse_answer(caster, ability)
 			# smoke_bomb authors guaranteed_escape alongside its blind effect —
 			# "guarantee escape or blind enemies". The support handler applied the
 			# blind but the escape half was dead (guaranteed_escape is only read in
@@ -6904,7 +7040,7 @@ func _execute_physical_ability(caster: Combatant, ability: Dictionary, targets: 
 	## tank's signature stat.
 	## One owner for the pre-crit amount, so estimate_ability_breakdown quotes the stat this strike uses.
 	var pre_crit: int = int(_physical_ability_amount(caster, ability) * DamageRules.spread_factor(targets.size(), caster in enemy_party))
-	var crit_chance = DamageRules.ability_crit_chance(ability, _calculate_crit_chance(caster))
+	var crit_chance = DamageRules.ability_crit_chance(ability, _calculate_crit_chance(caster, _beat_bonus_for(caster)))
 	# Shadow Step guarantees the next attack, including a physical ability. A basic swing already does this.
 	if caster != null and caster.has_status("shadow_step"):
 		crit_chance = 1.0
@@ -6957,8 +7093,9 @@ func _execute_physical_ability(caster: Combatant, ability: Dictionary, targets: 
 				_c3_clutch_crit = true
 
 		var phys_vrange = volatility.get_variance_range(caster) if volatility else Vector2(0.9, 1.1)
-		damage = int(damage * randf_range(phys_vrange.x, phys_vrange.y))
+		damage = int(damage * MusicMechanics.skewed_roll(phys_vrange.x, phys_vrange.y, randf(), is_autobattle_enabled))  # #502 music damage skew
 		damage = _apply_market_sense(caster, damage)
+		damage = _apply_music_aggression_damage(caster, damage)
 		damage = _apply_lens_execute_bonus(caster, target, damage)
 
 		## NO elemental modifier here, deliberately — and the evidence is THIS FUNCTION, not a
@@ -7314,6 +7451,7 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 		if dmg_variance > 0.0:
 			damage = int(damage * randf_range(0.0, dmg_variance))
 		damage = _apply_market_sense(caster, damage)
+		damage = _apply_music_aggression_damage(caster, damage)
 		damage = _apply_lens_execute_bonus(caster, target, damage)
 
 		# Apply terrain + weather modifiers for elemental damage
@@ -7647,7 +7785,7 @@ func estimate_ability_breakdown(attacker: Combatant, target: Combatant, ability:
 	return {"damage": landed * hits, "formula": formula}
 
 
-func _calculate_crit_chance(attacker: Combatant) -> float:
+func _calculate_crit_chance(attacker: Combatant, beat_bonus: float = 0.0) -> float:
 	"""Calculate critical hit chance based on speed and equipment"""
 	## Tick 381: shadow_step status → guaranteed crit. Return 1.0 up
 	## front and skip the rest of the calc. The swing does not remove the
@@ -7703,7 +7841,123 @@ func _calculate_crit_chance(attacker: Combatant) -> float:
 				crit_buff += (float(b.get("modifier", 1.0)) - 1.0)
 
 	# Cap at 50% crit chance
-	return min(base_crit + speed_bonus + passive_bonus + equip_bonus + crit_buff, DamageRules.crit_cap())
+	## #502: the battle music's mood shifts everyone's crit chance (negative on mellow tracks), floored at 0.
+	var music_shift: float = MusicRhythm.music_crit_total(MusicMechanics.crit_shift(is_autobattle_enabled), beat_bonus)  # beat-timed bonus, capped
+	return maxf(0.0, min(base_crit + speed_bonus + passive_bonus + equip_bonus + crit_buff + music_shift, DamageRules.crit_cap()))
+
+
+# ---- #502 music-driven mechanics (numbers in data/music_mechanics.json, rules in MusicMechanics.gd) ----
+
+## Lean an enemy's own AI pick by the battle music: intense turns a Default/support turn into an attack,
+## mellow turns a plain attack into a Default. Never invents abilities; a non-enemy is left alone.
+func _apply_music_aggro(combatant: Combatant, action: Dictionary, alive_enemies: Array, quiet: bool = false) -> Dictionary:
+	if action.is_empty() or combatant == null or not (combatant in enemy_party):
+		return action
+	var kind: String = ""
+	var target_type: String = ""
+	if str(action.get("type", "")) == "ability":
+		var row: Dictionary = JobSystem.get_ability(str(action.get("ability_id", "")))
+		kind = str(row.get("type", ""))
+		target_type = str(row.get("target_type", ""))
+	var is_boss: bool = bool(combatant.get_meta("is_boss", false))
+	## Aggression re-weights offense vs defense first; the intensity lean below is unchanged.
+	## Roll only when the music actually leans, so an off or neutral bed never shifts the battle's random sequence.
+	var lean: String = ""
+	if MusicMechanics.aggression(is_autobattle_enabled) != 0.0:
+		lean = MusicMechanics.aggression_swap(str(action.get("type", "")), kind, target_type, is_boss, randf(), is_autobattle_enabled)
+	if lean == "":
+		lean = MusicMechanics.aggro_lean(str(action.get("type", "")), kind, is_boss, randf(), is_autobattle_enabled)
+	if lean == "attack":
+		var foes: Array = alive_enemies.filter(func(e): return e != null and is_instance_valid(e) and e.is_alive)
+		if foes.is_empty():
+			return action
+		if not quiet:
+			battle_log_message.emit("[color=#ff9a6b]The music riles %s up: it attacks![/color]" % combatant.combatant_name)
+		return _lock_action_to_taunter(combatant, {"type": "attack", "combatant": combatant, "target": _choose_target(combatant, foes, {}), "speed": _compute_action_speed(combatant, "attack"), "music_lean": "attack"}, foes)
+	if lean == "defer":
+		if not quiet:
+			battle_log_message.emit("[color=#8fc7ff]The music calms %s: it holds back.[/color]" % combatant.combatant_name)
+		return {"type": "defer", "combatant": combatant, "speed": _compute_action_speed(combatant, "defer"), "music_lean": "defer"}
+	return action
+
+
+## Music aggression scales an ENEMY's outgoing damage (party untouched). 1.0 when off or neutral.
+func _apply_music_aggression_damage(attacker: Combatant, damage: int) -> int:
+	if attacker == null or not (attacker in enemy_party) or damage <= 0:
+		return damage
+	var f: float = MusicMechanics.enemy_damage_factor(bool(attacker.get_meta("is_boss", false)), is_autobattle_enabled)
+	return damage if f == 1.0 else maxi(1, int(round(damage * f)))
+
+
+## ---- Beat-timed crits (MusicRhythm.gd): sampled when the player CONFIRMS, spent by that round's physical hits ----
+
+signal beat_hit(combatant: Combatant, kind: String)
+var _beat_bonus: Dictionary = {}  # instance_id -> {round, bonus}
+
+
+func _is_beat_eligible(action: Dictionary) -> bool:
+	var t: String = str(action.get("type", ""))
+	if t == "attack":
+		return true
+	return t == "ability" and str(JobSystem.get_ability(str(action.get("ability_id", ""))).get("type", "")) == "physical"
+
+
+func _stamp_beat(combatant: Combatant, eligible: bool) -> void:
+	if combatant == null:
+		return
+	_beat_bonus.erase(combatant.get_instance_id())
+	if not eligible or not (combatant in player_party):
+		return
+	var j: Dictionary = MusicRhythm.judge_now(false)
+	if str(j.get("kind", "")) == "":
+		return
+	_beat_bonus[combatant.get_instance_id()] = {"round": current_round, "bonus": float(j.get("bonus", 0.0))}
+	battle_log_message.emit("[color=#ffe07a]%s strikes %s![/color]" % [combatant.combatant_name, "on the downbeat" if j["kind"] == "downbeat" else "on the beat"])
+	print("[MUSIC-RHYTHM] %s %s miss=%.0fms bonus=%.2f" % [combatant.combatant_name, j["kind"], float(j.get("miss_ms", 0.0)), float(j.get("bonus", 0.0))])
+	beat_hit.emit(combatant, str(j["kind"]))
+
+
+## This round's beat bonus for a party attacker, 0 otherwise.
+func _beat_bonus_for(attacker: Combatant) -> float:
+	if attacker == null or not (attacker in player_party):
+		return 0.0
+	var b: Variant = _beat_bonus.get(attacker.get_instance_id(), null)
+	if not (b is Dictionary) or int((b as Dictionary).get("round", -1)) != current_round:
+		return 0.0
+	return float((b as Dictionary).get("bonus", 0.0))
+
+
+func _party_has_bard() -> bool:
+	for m in player_party:
+		if m != null and is_instance_valid(m) and m.is_alive and m.has_method("job_id_key") and str(m.job_id_key()) == "bard":
+			return true
+	return false
+
+
+## Round start: latch the audible track's mood (logged when it changes), then roll a Muse cameo.
+func _music_mechanics_round_start() -> void:
+	if not MusicMechanics.is_enabled(is_autobattle_enabled):
+		return
+	if MusicMechanics.latch_round():
+		var i: float = MusicMechanics.intensity(is_autobattle_enabled)
+		var crit_pts: int = int(round(MusicMechanics.crit_shift(is_autobattle_enabled) * 100.0))
+		var what: String = "foes press the attack" if i > 0.0 else ("foes hang back" if i < 0.0 else "no sway")
+		battle_log_message.emit("[color=#d7b8ff]Music: %s (%s) - %s, crit %+d%%.[/color]" % [MusicMechanics.mood_label(i), MusicMechanics.latched_instrument(), what, crit_pts])
+		print("[MUSIC-MECH] round %d mood stem=%s intensity=%.2f instrument=%s crit_shift=%.3f" % [current_round, MusicMechanics.latched_stem(), i, MusicMechanics.latched_instrument(), MusicMechanics.crit_shift(is_autobattle_enabled)])
+	var muse: Dictionary = MusicMechanics.roll_cameo(current_round, _party_has_bard(), randf(), is_autobattle_enabled)
+	if not muse.is_empty():
+		apply_music_cameo(muse)
+
+
+## A music cameo: the lead instrument's Muse turns up on its own. Public so tests and debug can fire one.
+func apply_music_cameo(muse: Dictionary) -> void:
+	if muse.is_empty():
+		return
+	battle_log_message.emit("[color=#ffd76b]Cameo! %s the %s plays the %s.[/color]" % [str(muse.get("name", "?")), str(muse.get("creature", "musician")), str(muse.get("instrument", "music")).replace("_", " ")])
+	var line: String = MuseSystem.line_of(muse)
+	if line != "":
+		battle_log_message.emit("[color=#ffd76b]%s[/color]" % line)
+	_muse_appear(muse, "cameo")
 
 
 ## Tick 457: walk the attacker's three equipment slots, look up
@@ -9475,7 +9729,10 @@ func _execute_item(user: Combatant, item_id: String, targets: Array) -> void:
 
 	## Single-ally heal items get the same CTB smart-retarget inference as abilities
 	## (struktured 2026-10-03); other single-ally items (pure buffs) keep the plain retarget.
-	var is_heal_item: bool = not is_revival_item and not targets_enemies and _item_effects_heal(item_effects)
+	var all_ally_item: bool = item_target_type == ItemSystem.TargetType.ALL_ALLIES
+	var is_heal_item: bool = not is_revival_item and not targets_enemies and not all_ally_item and _item_effects_heal(item_effects)
+	## A Mega Potion reaches every ally once; re-aiming each full one used to stack its heal on the most hurt.
+	var is_group_heal_item: bool = not is_revival_item and all_ally_item and _item_effects_heal(item_effects)
 
 	# Auto-retarget: revival items need dead allies; damage items need
 	# alive enemies; everything else (heals/cures/buffs) needs alive allies.
@@ -9491,13 +9748,22 @@ func _execute_item(user: Combatant, item_id: String, targets: Array) -> void:
 				if new_enemy and not retargeted.has(new_enemy):
 					retargeted.append(new_enemy)
 			elif is_heal_item:
-				var smart_heal_target = _smart_retarget_heal(user, t)
+				var smart_heal_target = _smart_retarget_heal(user, t, item_id)
 				if smart_heal_target:
 					retargeted.append(smart_heal_target)
 			else:
 				var new_target = _retarget_ally(user, t, false)
 				if new_target:
 					retargeted.append(new_target)
+
+	## An all-ally heal reaches the user's whole living side once, whatever list was queued: autobattle names one ally.
+	if is_group_heal_item:
+		retargeted.clear()
+		for m in (player_party if user in player_party else enemy_party):
+			if is_instance_valid(m) and m is Combatant and m.is_alive:
+				retargeted.append(m)
+		if not retargeted.any(func(m): return _heal_would_help(m, item_id)):
+			retargeted.clear()
 
 	# Cheese It! wall: an all-enemy item can hit the minions, but not the covered Rat King.
 	if targets_enemies and not retargeted.is_empty():
@@ -9538,7 +9804,7 @@ func _execute_item(user: Combatant, item_id: String, targets: Array) -> void:
 			print("%s holds %s - everyone is standing" % [user.combatant_name, item_display])
 			battle_log_message.emit("[color=gray]%s holds %s — everyone is standing.[/color]" % [user.combatant_name, item_display])
 			return
-		if is_heal_item:
+		if is_heal_item or is_group_heal_item:
 			print("%s holds %s - no one needs it" % [user.combatant_name, item_display])
 			battle_log_message.emit("[color=gray]%s holds %s — no one needs it.[/color]" % [user.combatant_name, item_display])
 			return

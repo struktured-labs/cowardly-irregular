@@ -781,6 +781,7 @@ func on_battle_defeat() -> void:
 	# Update automation affinity (still autogrinding even on defeat)
 	update_automation_affinity("autogrind")
 
+	last_interrupt_rule = "party_defeated"
 	if permadeath_staking_enabled:
 		_trigger_permadeath()
 		return  # _trigger_permadeath calls stop_autogrind
@@ -1302,6 +1303,7 @@ func _process_battle_results(result: Dictionary) -> void:
 		consecutive_wins = 0
 
 		# Check permadeath
+		last_interrupt_rule = "party_defeated"
 		if permadeath_staking_enabled:
 			_trigger_permadeath()
 		stop_autogrind("Party defeated")
@@ -1334,6 +1336,7 @@ func _increase_efficiency() -> void:
 
 
 ## Which rule produced the last reason -- the dict carries it, the String return drops it, so no consumer could key advice on it.
+## Beside the interrupt_rules keys: "party_defeated" (a lost battle ended it) and "player_rule" (one of the player's own rules did).
 var last_interrupt_rule: String = ""
 
 
@@ -1638,6 +1641,8 @@ func on_meta_boss_defeat(boss_data: Dictionary) -> void:
 	var corruption_increase := 1.5
 	_add_meta_corruption(corruption_increase)
 	consecutive_wins = 0
+	## A loss that ends the grind ("Defeated by meta-boss") keys the Summary's advice; a collapse that continues it is re-checked next battle.
+	last_interrupt_rule = "party_defeated"
 	print("[AUTOGRIND] Meta-boss defeated the party! Corruption increased by %.1f (now %.2f)" % [
 		corruption_increase, meta_corruption_level
 	])
@@ -2925,6 +2930,7 @@ func apply_autogrind_actions(actions: Array) -> void:
 					print("[AUTOGRIND] Switched %s to profile %d" % [char_id, profile_idx])
 
 			"stop_grinding":
+				last_interrupt_rule = "player_rule"
 				stop_autogrind(stop_rule_reason())
 
 			"member_ability":
@@ -3657,9 +3663,24 @@ func _record_session(results: Dictionary, stats: Dictionary) -> void:
 	## The per-run tally the Records page shows (#193); the history above stays machine-global for the history browser.
 	if GameState:
 		GameState.autogrind_sessions += 1
+	fold_session_into_run(entry)
 	if session_history.size() > MAX_SESSION_HISTORY:
 		session_history.remove_at(0)
 	_save_session_history()
+
+
+## Adds one finished session to THIS run's Records totals (#193): the time it ran, and whether it is the run's best grind.
+## Best is the most total EXP, never the rate (a 1s sprint's rate outranks real grinds); a session that fought nothing is not a grind.
+func fold_session_into_run(entry: Dictionary) -> void:
+	if GameState == null:
+		return
+	GameState.autogrind_seconds += maxf(0.0, float(entry.get("duration_sec", 0.0)))
+	if int(float(entry.get("battles", 0))) < 1:
+		return
+	var best: Dictionary = GameState.autogrind_best
+	if best.is_empty() or float(entry.get("total_exp", 0.0)) > float(best.get("total_exp", 0.0)):
+		GameState.autogrind_best = {"battles": entry.get("battles", 0), "total_exp": entry.get("total_exp", 0),
+			"exp_per_min": entry.get("exp_per_min", 0.0), "reason": entry.get("reason", "Unknown")}
 
 
 func get_session_history() -> Array:

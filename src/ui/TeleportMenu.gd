@@ -109,6 +109,7 @@ func _ready() -> void:
 
 
 func _build_ui() -> void:
+	PadCaptionRefresh.watch(self, _build_ui)  # the instructions name the pad; rebuild when it comes, goes or is rebound
 	for child in get_children():
 		child.queue_free()
 	_row_refs.clear()

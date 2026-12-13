@@ -240,15 +240,16 @@ func show_emote(kind: String, duration: float = 1.0) -> void:
 	_emote_label = Label.new()
 	_emote_label.text = EMOTE_GLYPHS.get(kind, str(kind))
 	_emote_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_emote_label.position = Vector2(-40, -float(_frame_px) * scale.y * 0.5 - 22.0)
-	_emote_label.size = Vector2(80, 22)
-	_emote_label.add_theme_font_size_override("font_size", 18)
+	_emote_label.add_theme_font_size_override("font_size", TextScale.scaled(18))
 	_emote_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.4))
 	_emote_label.add_theme_color_override("font_shadow_color", Color.BLACK)
 	_emote_label.add_theme_constant_override("shadow_offset_x", 1)
 	_emote_label.add_theme_constant_override("shadow_offset_y", 1)
 	_emote_label.z_index = 20
 	add_child(_emote_label)
+	var k: float = TextScale.scaled(18) / 18.0  # the box grows with its glyph; Godot clamps it up if the glyph is taller still
+	_emote_label.size = Vector2(80.0 * k, 22.0 * k)
+	_emote_label.position = Vector2(-_emote_label.size.x * 0.5, -float(_frame_px) * scale.y * 0.5 - _emote_label.size.y)
 	if duration > 0.0 and is_inside_tree():
 		var tween := create_tween()
 		tween.tween_property(_emote_label, "position:y", _emote_label.position.y - 6.0, 0.15)

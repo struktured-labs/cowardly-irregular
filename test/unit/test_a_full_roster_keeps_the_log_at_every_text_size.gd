@@ -2,9 +2,9 @@ extends GutTest
 
 ## PRE-CHECK TURNED GUARD. EnemyStatusPanel's height is an INPUT to the battle log panel's budget:
 ## `available = 474 - enemy_panel_bottom`, and the log HIDES once available drops below its chrome
-## plus one line. The enemy panel's per-enemy box already contains a `TextScale.scaled(12)` stat
-## label, so it ALREADY grows with Text Size today — before anything in BattleScene's themed-node
-## batch touches it.
+## plus one line. The enemy panel's per-enemy name and AP lines use `TextScale.scaled(16)`, so
+## it grows with Text Size (until 2026-12-10 it did not, and this line said it did) — before
+## anything in BattleScene's themed-node batch touches it.
 ##
 ## So the question this file answers, with the real panel rather than a synthetic height: at the
 ## field ceiling of five enemies, does the log survive every preset? If it does not, that is a LIVE

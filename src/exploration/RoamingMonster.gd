@@ -441,6 +441,15 @@ func _show_tell() -> void:
 			_tell.visible = true
 		_:
 			_tell.visible = false
+	if _tell.visible:
+		_place_mood_tell()
+
+
+## Centred over the monster and resting on its head: a fixed (-8,-34) put "!" 5 px left of centre and its box 4 px into the sprite.
+func _place_mood_tell() -> void:
+	_tell.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tell.reset_size()
+	_tell.position = Vector2(-_tell.size.x / 2.0, -FRAME_H / 2.0 - _tell.size.y)
 
 
 func _tick_anim(delta: float) -> void:

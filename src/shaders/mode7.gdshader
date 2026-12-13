@@ -52,6 +52,27 @@ float cloud_fbm(vec2 p) {
 	return v;
 }
 
+// Screen fraction below the horizon where the ground's first texel lands (sy == 0); every row above it has no world to sample.
+float ground_seam() {
+	return exp(-ground_y / max(near_scale, 0.001));
+}
+
+// What a row with no ground behind it shows: the preset's sky and clouds, hazing into fog only as it nears the seam.
+vec4 sky_behind(vec2 uv, float h_raw) {
+	float sky_t = clamp(uv.y / max(horizon + ground_seam(), 0.001), 0.0, 1.0);
+	vec4 c = mix(sky_top, sky_bottom, sky_t);
+	if (cloud_density > 0.0) {
+		vec2 cloud_uv = vec2(uv.x * 4.0 + cloud_scroll * 0.1, sky_t * 2.0 + cloud_scroll * 0.02);
+		float clouds = cloud_fbm(cloud_uv);
+		float cloud_mask = smoothstep(0.4, 0.7, clouds) * cloud_density;
+		cloud_mask *= smoothstep(0.0, 0.3, sky_t) * smoothstep(1.0, 0.7, sky_t);
+		c = mix(c, cloud_color, cloud_mask * 0.6);
+	}
+	float seam = ground_seam();
+	float fog_t = smoothstep(seam - horizon_band, seam, h_raw) * fog_strength;
+	return mix(c, fog_color, fog_t);
+}
+
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	vec4 result;
@@ -59,25 +80,10 @@ void fragment() {
 	float h_raw = uv.y - horizon;
 
 	if (h_raw <= 0.0) {
-		float sky_t = uv.y / max(horizon, 0.001);
-		result = mix(sky_top, sky_bottom, sky_t);
-		// Parallax clouds in sky region
-		if (cloud_density > 0.0) {
-			vec2 cloud_uv = vec2(uv.x * 4.0 + cloud_scroll * 0.1, sky_t * 2.0 + cloud_scroll * 0.02);
-			float clouds = cloud_fbm(cloud_uv);
-			float cloud_mask = smoothstep(0.4, 0.7, clouds) * cloud_density;
-			cloud_mask *= smoothstep(0.0, 0.3, sky_t) * smoothstep(1.0, 0.7, sky_t);
-			result = mix(result, cloud_color, cloud_mask * 0.6);
-		}
+		result = sky_behind(uv, h_raw);
 	} else if (h_raw < horizon_band) {
-		// Thin atmospheric haze strip. Height = horizon_band (0.18), decoupled
-		// from near_scale — that coupling made this a ~55% opaque slab. The
-		// smoothstep now spans the SLIM band so the sky→fog gradient reads over
-		// 18% not 55%. Still * fog_strength: cowir-main's dial (v3.32.61) keeps a
-		// clear world's strip faint. The receding fogged ground below supplies
-		// the atmosphere; this is just the sky-to-ground seam.
-		float fog_t = smoothstep(0.0, horizon_band, h_raw) * fog_strength;
-		result = mix(sky_bottom, fog_color, fog_t);
+		// Thin atmospheric haze strip, decoupled from near_scale. Its rows sit above the ground seam, so they show the sky.
+		result = sky_behind(uv, h_raw);
 	} else {
 		float h = max(h_raw, 0.001);
 
@@ -100,7 +106,7 @@ void fragment() {
 		vec2 sample_uv = clamp(vec2(sx, sy), vec2(0.0), vec2(1.0));
 		vec4 tex = texture(screen_tex, sample_uv);
 
-		result = mix(fog_color, tex, edge);
+		result = tex;
 
 		// Distance fog: far ground (small h, near horizon) fades toward fog_color
 		// h ranges from near_scale (horizon) to ~1.0 (camera feet)
@@ -120,6 +126,9 @@ void fragment() {
 			float band = smoothstep(0.0, 1.0, t) + (1.0 - smoothstep(0.0, 1.0, t)) * (1.0 - fog_strength);
 			result = mix(fog_color, result, band);
 		}
+		// Past the sides the far ground still fades to fog, as before; only rows above the seam had no world and show the sky.
+		result = mix(fog_color, result, edge_x);
+		result = mix(sky_behind(uv, h_raw), result, edge_y);
 	}
 
 	// Scanline effect (W5 Digital: CRT/terminal aesthetic)

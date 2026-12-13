@@ -61,6 +61,7 @@ func _ready() -> void:
 	_entries = BestiarySystem.get_seen_entries_sorted(_SORT_CYCLE[_sort_mode_idx])
 	_build_ui()
 	_refresh_detail()
+	PadCaptionRefresh.watch(self, _refresh_footer_for_pad)  # footer names the pad; re-derive it when it comes, goes or is rebound
 	# Sizes aren't valid during _build_ui, so defer the first scroll-to-selected
 	# until after layout settles to avoid scrolling against zero-size rows.
 	call_deferred("_scroll_to_selected")
@@ -132,10 +133,7 @@ func _build_ui() -> void:
 	# Footer is measured before the panes so a two-line hint at 200% does not cover them.
 	_footer = Label.new()
 	_footer.name = "ScreenFooter"
-	_footer_base = "↑↓ / Wheel: Select    %s/%s: Page    %s / RClick: Close    (hover to preview)" % [
-		InputProfileManager.hint_for_action("battle_defer"),
-		InputProfileManager.hint_for_action("battle_advance"),
-		InputProfileManager.hint_for_action("ui_cancel")]
+	_footer_base = _footer_base_text()
 	_footer.text = _footer_base + "    Shift+↑↓ / R-Stick: Scroll"
 	_footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_footer.add_theme_color_override("font_color", DIM_COLOR)
@@ -680,6 +678,22 @@ func _detail_overflows() -> bool:
 	if _detail_scroll == null or _detail_content == null:
 		return false
 	return _detail_content.custom_minimum_size.y > _detail_scroll.size.y + 1.0
+
+
+func _footer_base_text() -> String:
+	return "↑↓ / Wheel: Select    %s/%s: Page    %s / RClick: Close    (hover to preview)" % [
+		InputProfileManager.hint_for_action("battle_defer"),
+		InputProfileManager.hint_for_action("battle_advance"),
+		InputProfileManager.hint_for_action("ui_cancel")]
+
+
+## Only the footer names the pad, so a pad change re-derives it in place: no rebuild, so the list, detail and scroll stay put.
+func _refresh_footer_for_pad() -> void:
+	if _footer == null or not is_instance_valid(_footer):
+		return
+	_footer_base = _footer_base_text()
+	_footer.text = ""
+	_sync_scroll_hint()
 
 
 func _sync_scroll_hint() -> void:

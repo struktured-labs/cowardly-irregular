@@ -30,6 +30,8 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -83,6 +85,8 @@ SEEDS = [42, 10, 7, 21, 100, 123, 3, 17, 99, 256, 1, 77, 8, 11, 2026]
 # After the first take that passes, how many more seeds to try for a better one before keeping the best.
 EXTRA_SEEDS_AFTER_PASS = 4
 TARGET_LUFS = -16.0
+# A party bark (no `line` field) sits at the party packs' level, which voice_level_trim keeps one class below the lines.
+BARK_TARGET_LUFS = -18.0
 BASE_DB = -4.0
 PEAK_CEILING_DB = -1.0
 # The game refuses a voice line whose per-line gain exceeds this (test_every_voice_line_lands_at_one_level).
@@ -420,7 +424,8 @@ def _score_as_written(expected: str, heard: str, orig_expected: str, orig_heard:
     if rec == 1.0 and prec >= 0.7:
         return 0.94 if dropped else 0.95
     import difflib
-    ratio = difflib.SequenceMatcher(None, a, b).ratio()
+    # autojunk off: from 200 chars difflib drops frequent chars (spaces, "e"), and a 293-char take with one misheard name scored 0.69.
+    ratio = difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
     # A DROPPED word is never good enough (one missing "The" scored exactly the 0.95 bar); a re-spelled one is fine.
     return min(ratio, 0.94) if dropped else ratio
 
@@ -523,25 +528,42 @@ def duration_ok(text: str, dur: float) -> bool:
     return lo <= dur <= hi
 
 
-def synthesize(text: str, voice: str, seed: int) -> bytes:
-    body = json.dumps({
-        "model": "chatterbox",
-        "input": text,
-        "voice": voice,
-        "response_format": "wav",
-        "seed": seed,
-    }).encode()
+def tts_request(text: str, voice: str, seed: int, delivery: dict | None = None) -> tuple:
+    """(url, body): the player route, delivered by the server's own tuning, or with delivery given the dev-only /tts route."""
+    if not delivery:
+        return TTS_URL, {"model": "chatterbox", "input": text, "voice": voice, "response_format": "wav", "seed": seed}
+    url = TTS_URL.split("/v1/", 1)[0] + "/tts"
+    return url, {"text": text, "voice_mode": "predefined", "predefined_voice_id": voice, "output_format": "wav",
+                 "split_text": True, "chunk_size": 120, "seed": seed,
+                 "exaggeration": delivery["exaggeration"], "cfg_weight": delivery["cfg_weight"]}
+
+
+def synthesize(text: str, voice: str, seed: int, delivery: dict | None = None) -> bytes:
+    url, payload = tts_request(text, voice, seed, delivery)
+    body = json.dumps(payload).encode()
     req = urllib.request.Request(
-        TTS_URL,
+        url,
         data=body,
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=120) as resp:
+    try:
+        resp = urllib.request.urlopen(req, timeout=120)
+    except urllib.error.HTTPError as e:
+        if delivery and e.code == 404:
+            raise SystemExit(f"{voice} needs the dev-only /tts route, which cowir_tts.py start never opens (it drops COWIR_TTS_DEV): "
+                             f"run the install's server.py yourself with COWIR_TTS_DEV=1, and {voice} in its voices/") from e
+        raise
+    with resp:
         data = resp.read()
     if not data.startswith(b"RIFF"):
         raise RuntimeError(f"not a wav (seed {seed}): {data[:40]!r}")
     return data
+
+
+def synthesize_take(meta: dict, text: str, seed: int, synth=None) -> bytes:
+    """One take in this voice: through the server's own tuning, or in the delivery the voice's meta carries."""
+    return (synth or synthesize)(text, meta["voice"], seed, meta.get("delivery"))
 
 
 def wav_duration(path: Path) -> float:
@@ -589,7 +611,7 @@ def _trim_agrees() -> bool:
     import importlib.util
     spec = importlib.util.spec_from_file_location("_vlt", Path(__file__).resolve().parent / "voice_level_trim.py")
     t = importlib.util.module_from_spec(spec); spec.loader.exec_module(t)
-    return (t.LINE_TARGET_LUFS, t.BASE_DB, t.PEAK_CEILING_DB, t.MAX_GAIN_DB) == (TARGET_LUFS, BASE_DB, PEAK_CEILING_DB, MAX_GAIN_DB)
+    return (t.LINE_TARGET_LUFS, t.TARGET_LUFS, t.BASE_DB, t.PEAK_CEILING_DB, t.MAX_GAIN_DB) == (TARGET_LUFS, BARK_TARGET_LUFS, BASE_DB, PEAK_CEILING_DB, MAX_GAIN_DB)
 
 
 def game_voice_base_db(repo: Path) -> float:
@@ -598,10 +620,15 @@ def game_voice_base_db(repo: Path) -> float:
     return float(m.group(1)) if m else float("nan")
 
 
-def gain_db(lufs, peak) -> float:
+def level_target(rec: dict) -> float:
+    """The loudness a take is levelled to: a bark at the party level, a dialogue line at the lines' own."""
+    return BARK_TARGET_LUFS if rec.get("scene") == "party_barks" else TARGET_LUFS
+
+
+def gain_db(lufs, peak, target: float = TARGET_LUFS) -> float:
     if lufs is None:
         return 0.0
-    want = TARGET_LUFS - lufs
+    want = target - lufs
     if peak is not None:
         max_gain = PEAK_CEILING_DB - BASE_DB - peak
         if want > max_gain:
@@ -609,11 +636,17 @@ def gain_db(lufs, peak) -> float:
     return max(-MAX_GAIN_DB, min(MAX_GAIN_DB, round(want, 1)))
 
 
-def short_of_target(lufs, peak) -> float:
-    """dB a take still plays below TARGET_LUFS once its capped gain is applied: 0.0 when it reaches it."""
+def take_level(rec: dict, lufs, peak) -> tuple:
+    """(gain_db, short_of_target_db) for a finished take, against the target its kind is levelled to."""
+    target = level_target(rec)
+    return gain_db(lufs, peak, target), short_of_target(lufs, peak, target)
+
+
+def short_of_target(lufs, peak, target: float = TARGET_LUFS) -> float:
+    """dB a take still plays below its target once its capped gain is applied: 0.0 when it reaches it."""
     if lufs is None:
         return 0.0
-    return max(0.0, round(TARGET_LUFS - lufs - gain_db(lufs, peak), 1))
+    return max(0.0, round(target - lufs - gain_db(lufs, peak, target), 1))
 
 
 def load_16k(path: Path):
@@ -669,6 +702,31 @@ def _nvidia_lib_path(python_exe: str) -> str:
     return ":".join(paths)
 
 
+# ctranslate2 dlopens these by soname; each carries RUNPATH $ORIGIN, so loading it by full path brings its siblings.
+CUDA_PRELOAD = ("libcublas.so.12", "libcudnn.so.9")
+
+
+def _preload_cuda_libs(lib_path: str, load=None) -> list[str]:
+    """Load cuBLAS/cuDNN by full path into THIS process: the loader read LD_LIBRARY_PATH at start, so setting it now finds nothing."""
+    if load is None:
+        import ctypes
+        load = lambda p: ctypes.CDLL(p, mode=ctypes.RTLD_GLOBAL)  # noqa: E731
+    loaded: list[str] = []
+    for name in CUDA_PRELOAD:
+        for d in (x for x in lib_path.split(":") if x):
+            path = Path(d) / name
+            if not path.is_file():
+                continue
+            try:
+                load(str(path))
+            except OSError as e:
+                print(f"  cuda preload: {path} would not load: {e}", flush=True)
+                continue
+            loaded.append(name)
+            break
+    return loaded
+
+
 def _ensure_cublas_on_path() -> None:
     if os.environ.get("COWIR_SKIP_CUBLAS_PATH"):
         return
@@ -678,6 +736,7 @@ def _ensure_cublas_on_path() -> None:
     cur = os.environ.get("LD_LIBRARY_PATH", "")
     if extra not in cur:
         os.environ["LD_LIBRARY_PATH"] = extra + ((":" + cur) if cur else "")
+    _preload_cuda_libs(extra)
 
 
 def ensure_whisper_runtime() -> None:
@@ -706,6 +765,18 @@ def ensure_whisper_runtime() -> None:
         os.execve(WHISPER_PY, [WHISPER_PY, str(entry), *sys.argv[1:]], env)
 
 
+def job_key(rec: dict) -> str:
+    """The manifest key a render lands under: a re-cast bark keeps its own, a dialogue line takes the next hero_line number."""
+    return rec.get("key") or variant_key(rec["job"], rec["index"])
+
+
+def take_source_sha(rec: dict, line: str, ogg: Path) -> str:
+    """A bark's or boss line's source_sha hashes the TEXT it shows (test_party_voice_pack_regression compares it); a cutscene line's hashes its audio."""
+    if rec.get("scene") in ("party_barks", "boss_lines"):
+        return hashlib.sha256(line.encode("utf-8")).hexdigest()[:16]
+    return hashlib.sha256(ogg.read_bytes()).hexdigest()[:16]
+
+
 def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
     ensure_whisper_runtime()
     wav_dir = out / "wav"
@@ -715,11 +786,12 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
     results: list[dict] = []
     for rec in jobs:
         job = rec["job"]
-        meta = VOICE_META[job]
+        meta = rec.get("meta") or VOICE_META[job]
         n = rec["index"]
         line = rec["text"]
         spoken = rec.get("spoken") or spoken_form(line)
-        key = variant_key(job, n)
+        key = job_key(rec)
+        target = level_target(rec)
         print(f"\n=== {job} {rec['scene']} [{n}] {line!r} ===", flush=True)
         best = None
         extra_tried = None
@@ -729,7 +801,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
                 print(f"  seed {seed}: reuse {wav_path.name}", flush=True)
             else:
                 try:
-                    data = synthesize(spoken, meta["voice"], seed)
+                    data = synthesize_take(meta, spoken, seed)
                 except Exception as e:
                     print(f"  seed {seed}: SYNTH FAIL {e}", flush=True)
                     continue
@@ -743,8 +815,8 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
             sc = score_heard(spoken, heard)
             ok_len = duration_ok(line, dur)
             t_lufs, t_peak = loudness(wav_path)
-            need = 99.0 if t_lufs is None else TARGET_LUFS - t_lufs
-            ok_loud = t_lufs is not None and short_of_target(t_lufs, t_peak) <= LOUD_TOLERANCE_DB
+            need = 99.0 if t_lufs is None else target - t_lufs
+            ok_loud = t_lufs is not None and short_of_target(t_lufs, t_peak, target) <= LOUD_TOLERANCE_DB
             print(
                 f"  seed {seed}: {dur:.2f}s heard={heard!r} score={sc:.3f} len_ok={ok_len} needs {need:+.1f} dB",
                 flush=True,
@@ -772,11 +844,10 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
         wav_final.write_bytes(best["wav"].read_bytes())
         encode_ogg(wav_final, ogg_final)
         lufs, peak = loudness(ogg_final)
-        g = gain_db(lufs, peak)
-        short = short_of_target(lufs, peak)
+        g, short = take_level(rec, lufs, peak)
         if short > 0:
-            print(f"  WARNING: plays {short} dB below {TARGET_LUFS} LUFS even at gain {g:+}; no seed was loud enough", flush=True)
-        sha = hashlib.sha256(ogg_final.read_bytes()).hexdigest()[:16]
+            print(f"  WARNING: plays {short} dB below {target} LUFS even at gain {g:+}; no seed was loud enough", flush=True)
+        sha = take_source_sha(rec, line, ogg_final)
         row = {
             "job": job,
             "index": n,
@@ -859,6 +930,44 @@ def manifest_entry(r: dict) -> dict:
     }
 
 
+def current_heard(repo: Path, entry: dict, cached: dict) -> str | None:
+    """What Whisper heard in the take the manifest ships now: the bark audit's transcript of these very bytes, else the render's whisper_heard."""
+    if cached and cached.get("sha") == bark_take(repo, entry):
+        return str(cached.get("heard") or "")
+    if entry.get("whisper_heard"):
+        return str(entry["whisper_heard"])
+    return None
+
+
+def recast_keeps(results: list, olds: dict) -> tuple:
+    """(keep, held): a re-recorded take replaces the shipped one only when Whisper scores it higher.
+
+    olds maps a key to what the shipped take was heard saying (None when unknown). A respelled take (--say) is
+    scored against new text, so it is kept; so is any new line, and any take whose old one was never heard."""
+    keep, held = [], []
+    for r in results:
+        heard = olds.get(r["key"])
+        if not r.get("recast") or r.get("respelled") or heard is None:
+            keep.append(r)
+            continue
+        old = round(score_heard(str(r.get("spoken") or r["line"]), heard), 3)
+        (keep if r["whisper_score"] > old else held).append(r)
+    return keep, held
+
+
+def keep_better_takes(results: list, repo: Path) -> list:
+    """The results worth applying: prints each re-record that did not beat the take it would replace, and leaves that take alone."""
+    sfx = _manifest_sfx(repo)
+    cache_path = repo / "tmp" / "bark_heard.json"
+    cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
+    olds = {r["key"]: current_heard(repo, sfx[r["key"]], cache.get(r["key"])) for r in results
+            if r.get("recast") and isinstance(sfx.get(r["key"]), dict)}
+    keep, held = recast_keeps(results, olds)
+    for r in held:
+        print(f"  HELD {r['key']}: new take scores {r['whisper_score']:.2f}, no better than the shipped one; left as it is", flush=True)
+    return keep
+
+
 def apply_to_repo(results: list[dict], repo: Path) -> None:
     sfx_dir = repo / "assets" / "audio" / "sfx"
     sfx_dir.mkdir(parents=True, exist_ok=True)
@@ -876,6 +985,11 @@ def apply_to_repo(results: list[dict], repo: Path) -> None:
     print(f"  updated {manifest_path.relative_to(repo)}", flush=True)
 
 
+def work_dir(out, repo: Path, name: str) -> Path:
+    """--out if given, else <repo>/tmp/<name>: the repo's gitignored tmp, never /tmp."""
+    return Path(out) if out is not None else Path(repo) / "tmp" / name
+
+
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("files", nargs="*", type=Path, help="Dialogue JSON files (cutscenes, etc.)")
@@ -884,7 +998,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--list", action="store_true", help="Print extractable lines and exit")
     p.add_argument("--apply", action="store_true", help="Copy oggs into assets/audio/sfx and merge data/sfx_manifest.json")
     p.add_argument("--apply-only", action="store_true", help="Merge already-rendered --out results into the repo without synthesizing again")
-    p.add_argument("--out", type=Path, default=Path("/tmp/dialogue-voice-out"), help="Working directory for wav/ogg/reports")
+    p.add_argument("--out", type=Path, default=None, help="Working directory for wav/ogg/reports (default: tmp/dialogue-voice-out in --repo)")
     p.add_argument("--repo", type=Path, default=REPO, help="Repo root (defaults to the tree this tool lives in)")
     p.add_argument("--recast", default="", metavar="KEY[,KEY...]", help="Render these already-recorded keys again under their own keys (and only these); --apply replaces the take, keeping the line and its respelling")
     p.add_argument("--say", action="append", default=[], metavar="KEY=TEXT", help="With --recast: the engine reads TEXT for KEY instead of its recorded respelling (the take is scored against TEXT; --apply records it as the key's spoken)")
@@ -1013,6 +1127,99 @@ def authored_from(doc) -> set:
     return out
 
 
+def _line_key(text: str) -> str:
+    """SoundManager.voiced_line_key's text half: whitespace collapsed, one pair of wrapping quotes dropped."""
+    t = " ".join(text.split())
+    return t[1:-1].strip() if len(t) >= 2 and t[0] == t[-1] and t[0] in "'\"" else t
+
+
+def _speaks_as(recorded: str, shown: str) -> bool:
+    """SoundManager.speaks_as: the recorded speaker, or a shown name that starts "<it>," or ends " <it>"."""
+    r, s = recorded.strip().lower(), shown.strip().lower()
+    return r != "" and (s == r or s.startswith(r + ",") or s.endswith(" " + r))
+
+
+def silent_boss_scene_lines(sfx: dict, scenes: dict) -> dict:
+    """{recorded boss speaker: [(scene, text)]}: cutscene lines a voiced boss speaks that have no recording, so they play as blips."""
+    voiced: dict = {}
+    for key, e in sfx.items():
+        if key.startswith("boss_line_") and isinstance(e, dict) and e.get("line"):
+            voiced.setdefault(str(e.get("speaker", "")), set()).add(_line_key(str(e["line"])))
+    out: dict = {}
+
+    def walk(o, name):
+        if isinstance(o, dict):
+            sp, text = o.get("speaker"), o.get("text")
+            if isinstance(sp, str) and isinstance(text, str) and text.strip().strip("."):
+                who = next((r for r in voiced if _speaks_as(r, sp)), None)
+                if who is not None and _line_key(text) not in voiced[who]:
+                    out.setdefault(who, []).append((name, text))
+            for v in o.values():
+                walk(v, name)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v, name)
+    for name, doc in scenes.items():
+        walk(doc, name)
+    return out
+
+
+def near_name_speakers(sfx: dict, scenes: dict, cutoff: float = 0.9) -> dict:
+    """{shown speaker: (recorded boss, line count)}: a cutscene speaker no recording answers to, spelled almost like a voiced boss, so its lines play as blips."""
+    import difflib
+    voiced = {str(e.get("speaker", "")) for k, e in sfx.items() if k.startswith("boss_line_") and isinstance(e, dict) and e.get("line")}
+    voiced.discard("")
+    loose = lambda n: " ".join(w for w in re.findall(r"[a-z0-9]+", n.lower()) if w not in ("the", "a", "an"))
+    counts: dict = {}
+
+    def walk(o):
+        if isinstance(o, dict):
+            sp, text = o.get("speaker"), o.get("text")
+            if isinstance(sp, str) and sp.strip() and isinstance(text, str):
+                counts[sp] = counts.get(sp, 0) + 1
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    for doc in scenes.values():
+        walk(doc)
+    out: dict = {}
+    for sp, n in counts.items():
+        if any(_speaks_as(r, sp) for r in voiced):
+            continue
+        best = max(voiced, key=lambda r: (loose(r) == loose(sp), difflib.SequenceMatcher(None, r.lower(), sp.lower()).ratio()), default=None)
+        if best is not None and (loose(best) == loose(sp) or difflib.SequenceMatcher(None, best.lower(), sp.lower()).ratio() >= cutoff):
+            out[sp] = (best, n)
+    return out
+
+
+def below_bar_lines(sfx: dict, bar: float = 0.95) -> list:
+    """[(key, score)] for recorded lines whose stored transcript scores under the bar and nobody has cleared: a repeat or a restart swaps no word, so --audit's look-alike list never shows them."""
+    out = []
+    for key, e in sfx.items():
+        if isinstance(e, dict) and e.get("line") and e.get("whisper_heard") and not heard_ok(e):
+            sc = score_heard(str(e.get("spoken") or e["line"]), str(e["whisper_heard"]))
+            if sc < bar:
+                out.append((key, sc))
+    return sorted(out, key=lambda x: (x[1], x[0]))
+
+
+def shadowed_lines(sfx: dict) -> list:
+    """(key, winner): recordings whose own speaker and line resolve to an EARLIER entry, so SoundManager.voiced_line_clip never plays them."""
+    seen: list = []
+    out = []
+    for key, e in sfx.items():
+        if not (isinstance(e, dict) and e.get("line")):
+            continue
+        want, who = _line_key(str(e["line"])), str(e.get("speaker", ""))
+        winner = next((k for k, t, sp in seen if t == want and _speaks_as(sp, who)), None)
+        if winner is not None:
+            out.append((key, winner))
+        seen.append((key, want, who))
+    return out
+
+
 def unreached_lines(sfx: dict, texts: set) -> list:
     """hero_line and boss_line keys whose recorded line no authored text matches: the game finds a clip by its text, so an edit leaves it unplayed."""
     return sorted(k for k, e in sfx.items() if k.startswith(("hero_line_", "boss_line_")) and isinstance(e, dict) and e.get("line")
@@ -1031,6 +1238,107 @@ def bark_texts(personas: dict) -> dict:
     return out
 
 
+def bark_recast_jobs(keys: list, texts: dict, sfx: dict) -> list:
+    """Render jobs for already-recorded party barks, under their own keys, saying the text their bubble shows."""
+    jobs = []
+    for key in keys:
+        if key not in texts or not isinstance(sfx.get(key), dict):
+            raise SystemExit(f"--recast names a bark with no text or no recording: {key}")
+        job = key.split("_")[1]
+        if job not in VOICE_META:
+            raise SystemExit(f"--recast cannot render {key}: no free-engine voice for the {job} (Fighter waits on the Harry ruling)")
+        text = texts[key]
+        jobs.append({"job": job, "key": key, "existing_key": key, "recast": True, "speaker": VOICE_META[job]["speaker"],
+                     "text": text, "spoken": sfx[key].get("spoken") or spoken_form(text), "file": "data/job_personas.json",
+                     "scene": "party_barks", "cutscene_id": "party_barks", "index": 0})
+    return jobs
+
+
+TUNING = Path("tools") / "tts_server" / "voice_tuning.json"
+# Glacius is not to be recorded (struktured); his clips keep the ice_dragon voice file.
+BOSS_RECAST_BARRED = ("glacius", "ice_dragon")
+
+
+_NARRATION = re.compile(r"^(.+?[.!?])\s+(['\"‘“])(?=[A-Z])(.*)$", re.S)
+
+
+def stage_narration(line: str, speaker: str) -> tuple:
+    """(narration, speech) when a line opens with a sentence ABOUT its speaker before the quoted speech, else ("", line).
+
+    "The Lockward locks mid-stance. 'You did not attack.'" -> the first sentence is a stage direction, not something said."""
+    got = _NARRATION.match(line or "")
+    names = [w for w in re.findall(r"[a-z]+", re.sub(r"[_\s]+", " ", speaker or "").lower()) if w not in ("the", "of")]
+    if not got or not any(w in got[1].lower() for w in names):
+        return "", line
+    speech = got[3].strip()
+    close = {"'": "'", '"': '"', "‘": "’", "“": "”"}[got[2]]
+    return got[1], speech[:-1] if speech.endswith(close) else speech
+
+
+def _words(t: str) -> list:
+    return re.findall(r"[a-z0-9]+", (t or "").lower())
+
+
+def is_speaker_label(label: str, speaker: str) -> bool:
+    """True when every word of an opening "X:" is a word of the speaker's name: "Shadow Knight" is, "Clock cycle allocation" is not."""
+    words = [w for w in _words(label) if w not in ("the", "of")]
+    return bool(words) and set(words) <= set(_words(re.sub(r"_", " ", speaker or "")))
+
+
+def spoken_label(speech: str, spoken: str, speaker: str) -> str:
+    """The speaker's own "Name:" a take says aloud before its speech; "" when it does not. Read off the take, so an unsigned line still catches it."""
+    i = spoken.find(":")
+    return spoken[:i + 1] if i >= 0 and is_speaker_label(spoken[:i], speaker) else ""
+
+
+def dropped_label(speech: str, spoken: str, speaker: str) -> str:
+    """The opening "X:" a take leaves unsaid when X is words of the line, not its speaker's name; "" when nothing is dropped or X names them.
+
+    "Shadow Knight: Now you know the road." may be spoken without its label; "Purpose: unclear." may not."""
+    i = speech.find(":")
+    if i < 0 or not _words(spoken) or _words(spoken) != _words(speech[i + 1:]):
+        return ""
+    return "" if is_speaker_label(speech[:i], speaker) else speech[:i + 1]
+
+
+def boss_recast_jobs(keys: list, sfx: dict, tuning: dict, say: dict | None = None) -> list:
+    """Render jobs for recorded boss lines, under their own keys, in the voice and delivery each was recorded with."""
+    jobs = []
+    for key in keys:
+        e = sfx.get(key)
+        if not isinstance(e, dict) or not e.get("line"):
+            raise SystemExit(f"--recast names a boss line with no recording: {key}")
+        ref = re.search(r"voice_refs/(\S+?\.wav)", str(e.get("voice", "")))
+        if any(b in key or (ref and b in ref.group(1)) for b in BOSS_RECAST_BARRED):
+            raise SystemExit(f"--recast will not render {key}: Glacius is not to be recorded")
+        got = re.search(r"exaggeration ([\d.]+) cfg ([\d.]+)", str(e.get("model", "")))
+        if not ref or not got:
+            raise SystemExit(f"--recast cannot render {key}: its entry names no voice_refs/ file or no exaggeration/cfg")
+        tune = tuning.get(ref.group(1), {})
+        meta = {"voice": ref.group(1), "voice_attr": e["voice"], "gender": e.get("voice_gender", ""), "exag": got[1], "cfg": got[2]}
+        if (tune.get("exaggeration"), tune.get("cfg_weight")) != (float(got[1]), float(got[2])):
+            meta["delivery"] = {"exaggeration": float(got[1]), "cfg_weight": float(got[2])}
+        spoken = (say or {}).get(key) or e.get("spoken") or e["line"]
+        narration, speech = stage_narration(e["line"], e.get("speaker", ""))
+        if narration and spoken.startswith(narration):
+            raise SystemExit(f"--recast will not render {key}: it would say its stage direction aloud ({narration!r}); "
+                             f"give the speech alone with --say \"{key}={speech}\"")
+        said = spoken_label(speech, spoken, e.get("speaker", ""))
+        if said:
+            rest = speech[len(said):] if speech.startswith(said) else speech
+            rest = rest.strip().strip("'\"‘’“”")
+            raise SystemExit(f"--recast will not render {key}: it would say its speaker's label {said!r} aloud; "
+                             f"give the speech alone with --say \"{key}={rest}\"")
+        label = dropped_label(speech, spoken, e.get("speaker", ""))
+        if label:
+            raise SystemExit(f"--recast will not render {key}: it would leave {label!r} unsaid, which is part of the line, "
+                             f"not its speaker; give the whole speech with --say \"{key}={speech}\"")
+        jobs.append({"job": key[len("boss_line_"):].rsplit("_", 1)[0], "key": key, "existing_key": key, "recast": True,
+                     "speaker": e.get("speaker", ""), "text": e["line"], "spoken": spoken, "respelled": bool((say or {}).get(key)),
+                     "file": "data/sfx_manifest.json", "scene": "boss_lines", "cutscene_id": "boss_lines", "index": 0, "meta": meta})
+    return jobs
+
+
 def audit_barks(sfx: dict, texts: dict, heard: dict) -> tuple:
     """(low, voiceless): barks whose take scores under the bar against the text their key shows, worst first, and texts with no clip.
 
@@ -1041,27 +1349,157 @@ def audit_barks(sfx: dict, texts: dict, heard: dict) -> tuple:
         if isinstance(e, dict) and not e.get("line") and key in heard and not heard_ok(e):
             got = score_heard(want, heard[key])
             if got < 0.95:
-                low.append((round(got, 2), key, want, heard[key]))
+                low.append((int(got * 100) / 100, key, want, heard[key]))  # truncate: a 0.949 must not print as the 0.95 bar
     return sorted(low), sorted(k for k in texts if k not in sfx)
 
 
+def bark_take(repo: Path, entry: dict) -> str:
+    """A hash of the take's audio bytes, or its source_sha when the clip is not on disk."""
+    f = repo / str(entry.get("file") or "")
+    if entry.get("file") and f.is_file():
+        return hashlib.sha256(f.read_bytes()).hexdigest()[:16]
+    return str(entry.get("source_sha") or "")
+
+
 def bark_heard(repo: Path, sfx: dict, keys: list, cache: Path) -> dict:
-    """What Whisper hears in each bark, cached by the take's source_sha so only a new take is transcribed again."""
+    """What Whisper hears in each bark, cached by the take's audio so a re-record is transcribed again (source_sha is the TEXT)."""
     old = json.loads(cache.read_text()) if cache.exists() else {}
+    if any(old.get(k, {}).get("sha") != bark_take(repo, sfx[k]) for k in keys):
+        ensure_whisper_runtime()
     out = {}
-    for k in keys:
-        sha = sfx[k].get("source_sha", "")
-        hit = old.get(k)
-        out[k] = hit["heard"] if hit and hit.get("sha") == sha else whisper(repo / sfx[k]["file"])
-        old[k] = {"sha": sha, "heard": out[k]}
     cache.parent.mkdir(parents=True, exist_ok=True)
-    cache.write_text(json.dumps(old, indent=1, ensure_ascii=False) + "\n")
+    for k in keys:
+        sha = bark_take(repo, sfx[k])
+        hit = old.get(k)
+        if hit and hit.get("sha") == sha:
+            out[k] = hit["heard"]
+            continue
+        out[k] = whisper(repo / sfx[k]["file"])
+        old[k] = {"sha": sha, "heard": out[k]}
+        cache.write_text(json.dumps(old, indent=1, ensure_ascii=False) + "\n")
     return out
 
 
+def _cuda_preload_by_path() -> bool:
+    """cuBLAS and cuDNN are loaded by FULL path from the first lib dir holding each; a dir without them is skipped."""
+    with tempfile.TemporaryDirectory(dir=REPO / "tmp") as d:
+        empty, cublas, cudnn = (Path(d) / n for n in ("empty", "cublas", "cudnn"))
+        for x in (empty, cublas, cudnn):
+            x.mkdir()
+        (cublas / "libcublas.so.12").write_bytes(b"")
+        (cudnn / "libcudnn.so.9").write_bytes(b"")
+        seen: list[str] = []
+        got = _preload_cuda_libs(f"{empty}:{cublas}:{cudnn}", load=seen.append)
+        return got == list(CUDA_PRELOAD) and seen == [str(cublas / "libcublas.so.12"), str(cudnn / "libcudnn.so.9")]
+
+
+def _bark_cache_survives_a_cut() -> bool:
+    """A run cut off after one transcription keeps that one: the next run does not hear it again."""
+    g, heard = globals(), []
+    saved = g["ensure_whisper_runtime"], g["whisper"]
+    g["ensure_whisper_runtime"] = lambda: None
+
+    def cut(path):
+        if heard:
+            raise KeyboardInterrupt
+        heard.append(path.name)
+        return "Hi."
+    g["whisper"] = cut
+    try:
+        with tempfile.TemporaryDirectory(dir=REPO / "tmp") as d:
+            cache = Path(d) / "heard.json"
+            sfx = {"voice_a_b": {"file": "b.ogg", "source_sha": "s1"}, "voice_a_c": {"file": "c.ogg", "source_sha": "s2"}}
+            try:
+                bark_heard(Path(d), sfx, ["voice_a_b", "voice_a_c"], cache)
+            except KeyboardInterrupt:
+                pass
+            return cache.exists() and "voice_a_b" in json.loads(cache.read_text())
+    finally:
+        g["ensure_whisper_runtime"], g["whisper"] = saved
+
+
+def _bark_rerecord_is_heard_again() -> bool:
+    """A re-recorded bark keeps its text source_sha, so only its audio can tell the cache it is a new take."""
+    g, heard = globals(), []
+    saved = g["ensure_whisper_runtime"], g["whisper"]
+    g["ensure_whisper_runtime"] = lambda: None
+    g["whisper"] = lambda path: heard.append(path.read_bytes()) or path.read_bytes().decode()
+    try:
+        with tempfile.TemporaryDirectory(dir=REPO / "tmp") as d:
+            cache, clip = Path(d) / "heard.json", Path(d) / "b.ogg"
+            sfx = {"voice_a_b": {"file": "b.ogg", "source_sha": "text-hash"}}
+            clip.write_bytes(b"Hi. Hi.")
+            first = bark_heard(Path(d), sfx, ["voice_a_b"], cache)["voice_a_b"]
+            clip.write_bytes(b"Hi.")
+            second = bark_heard(Path(d), sfx, ["voice_a_b"], cache)["voice_a_b"]
+            third = bark_heard(Path(d), sfx, ["voice_a_b"], cache)["voice_a_b"]
+            return (first, second, third, len(heard)) == ("Hi. Hi.", "Hi.", "Hi.", 2)
+    finally:
+        g["ensure_whisper_runtime"], g["whisper"] = saved
+
+
+def _bark_heard_runtime() -> tuple:
+    """(a cache miss sets up the Whisper runtime before transcribing, a full cache hit sets up nothing)."""
+    g, calls = globals(), []
+    saved = g["ensure_whisper_runtime"], g["whisper"]
+    g["ensure_whisper_runtime"] = lambda: calls.append("runtime")
+    g["whisper"] = lambda path: calls.append("whisper") or "Hi."
+    try:
+        with tempfile.TemporaryDirectory(dir=REPO / "tmp") as d:
+            cache, sfx = Path(d) / "heard.json", {"voice_a_b": {"file": "f.ogg", "source_sha": "s1"}}
+            bark_heard(Path(d), sfx, ["voice_a_b"], cache)
+            miss, calls[:] = calls[:], []
+            bark_heard(Path(d), sfx, ["voice_a_b"], cache)
+            return miss == ["runtime", "whisper"], calls == []
+    finally:
+        g["ensure_whisper_runtime"], g["whisper"] = saved
+
+
+TAKE_ROOT = REPO
+
+
+def take_of(entry: dict) -> str:
+    """The take's own id: a hash of its audio bytes. source_sha hashes the TEXT for boss lines and barks, so a re-record keeps it."""
+    f = TAKE_ROOT / str(entry.get("file") or "")
+    if entry.get("file") and f.is_file():
+        return hashlib.sha256(f.read_bytes()).hexdigest()[:16]
+    return str(entry.get("source_sha") or "")
+
+
 def heard_ok(entry: dict) -> bool:
-    """True when someone listened to THIS take and cleared it: the clearance names the take's own source_sha, so a re-record reopens it."""
-    return bool(entry.get("listened_ok")) and entry.get("listened_ok") == entry.get("source_sha")
+    """True when someone listened to THIS take and cleared it: the clearance names the take's audio, so a re-record reopens it."""
+    return bool(entry.get("listened_ok")) and entry.get("listened_ok") == take_of(entry)
+
+
+def bark_look_alike_words(low: list) -> set:
+    """Every script word and heard word that an under-the-bar bark swapped, for one pronouncing-dictionary lookup."""
+    return {w for _got, _key, want, h in low for p in look_alikes(want, h) for w in p[:2]}
+
+
+def split_homophones(low: list, pron: dict) -> tuple:
+    """(listen, homophones): a bark goes to homophones when writing each dictionary homophone Whisper chose (lute heard
+    as loot) as the script's word brings it up to the bar; anything else, or no dictionary, stays to listen to."""
+    listen, homophones = [], []
+    for row in low:
+        _got, _key, want, h = row
+        hw = norm(spell_numbers(h)).split()
+        swapped = False
+        for w, hh, _x in look_alikes(want, h):
+            if sound_of_pair(w, hh, pron) == "same":
+                hw, swapped = [w if x == hh else x for x in hw], True
+        (homophones if swapped and score_heard(want, " ".join(hw)) >= 0.95 else listen).append(row)
+    return listen, homophones
+
+
+def recast_arg(low: list) -> str:
+    """The --recast value that re-records every under-the-bar bark this tool can voice, worst first; a Fighter bark is left out."""
+    return ",".join(key for _got, key, _want, _h in low if key.split("_")[1] in VOICE_META)
+
+
+def split_voiceless(voiceless: list) -> tuple:
+    """(to_record, waiting): barks with no clip that this tool can record, and those whose job has no free-engine voice (the Fighter waits on the Harry ruling)."""
+    waits = [k for k in voiceless if k.split("_")[1] not in VOICE_META]
+    return [k for k in voiceless if k not in waits], waits
 
 
 def clear_listened(sfx: dict, keys: list) -> list:
@@ -1070,7 +1508,7 @@ def clear_listened(sfx: dict, keys: list) -> list:
     if missing:
         raise SystemExit(f"--cleared: no recorded take for {', '.join(missing)}")
     for k in keys:
-        sfx[k]["listened_ok"] = sfx[k]["source_sha"]
+        sfx[k]["listened_ok"] = take_of(sfx[k])
     return keys
 
 
@@ -1138,6 +1576,64 @@ def _playlist_holds_the_listen_list() -> bool:
     return paths == [str(Path("/r/a.ogg").resolve())]
 
 
+def _bark_sha_is_its_text() -> bool:
+    with tempfile.TemporaryDirectory() as d:
+        ogg = Path(d) / "a.ogg"
+        ogg.write_bytes(b"take audio")
+        line = "Mercy, delivered firmly."
+        bark = take_source_sha({"scene": "party_barks"}, line, ogg)
+        scene = take_source_sha({"scene": "w1_intro"}, line, ogg)
+        return bark == hashlib.sha256(line.encode()).hexdigest()[:16] == "78c46fc3844f7d8f" and scene == hashlib.sha256(b"take audio").hexdigest()[:16]
+
+
+_BOSS_TUNE = {"pyrroth.wav": {"exaggeration": 0.6, "cfg_weight": 0.4}, "glacius.wav": {"exaggeration": 0.5, "cfg_weight": 0.5}}
+_BOSS_SFX = {
+    "boss_line_pyrroth_31": {"line": "Burn.", "speaker": "Pyrroth", "voice": "Chatterbox clone, voice_refs/pyrroth.wav (CC BY 4.0)",
+                             "voice_gender": "male", "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4"},
+    "boss_line_glacius_02": {"line": "Freeze.", "voice": "voice_refs/glacius.wav", "model": "local · exaggeration 0.5 cfg 0.5"},
+    "boss_line_frost_03": {"line": "Freeze.", "voice": "voice_refs/glacius.wav", "model": "local · exaggeration 0.5 cfg 0.5"},
+}
+
+
+_LOCK = {"line": "The Lockward locks mid-stance. 'You did not attack. You took.'", "speaker": "Lockward",
+         "voice": "voice_refs/lockward.wav", "model": "local · exaggeration 0.4 cfg 0.5"}
+
+
+def _narrated_refusal(spoken=None, say=None) -> str:
+    e = dict(_LOCK, **({"spoken": spoken} if spoken else {}))
+    try:
+        boss_recast_jobs(["boss_line_lockward_20"], {"boss_line_lockward_20": e}, {}, say)
+    except SystemExit as x:
+        return str(x)
+    return ""
+
+
+def _label_refusal(say=None, line="Purpose: unclear.", spoken="Unclear.", speaker="Calibrant") -> str:
+    e = {"line": line, "spoken": spoken, "speaker": speaker,
+         "voice": "voice_refs/the_calibrant.wav", "model": "local · exaggeration 0.35 cfg 0.5"}
+    try:
+        boss_recast_jobs(["boss_line_x_1"], {"boss_line_x_1": e}, {}, say)
+    except SystemExit as x:
+        return str(x)
+    return ""
+
+
+def _boss_take_sha() -> str:
+    """take_source_sha for a boss take whose audio is NOT its line, so hashing the wrong one shows."""
+    with tempfile.TemporaryDirectory() as d:
+        ogg = Path(d) / "t.ogg"
+        ogg.write_bytes(b"not the line")
+        return take_source_sha({"scene": "boss_lines"}, "Burn.", ogg)
+
+
+def _refuses(fn) -> bool:
+    try:
+        fn()
+    except SystemExit:
+        return True
+    return False
+
+
 def _bark_after_clear() -> bool:
     sfx = {"voice_a_b": {"file": "f", "source_sha": "aa"}}
     texts, heard = {"voice_a_b": "Hi. Bye."}, {"voice_a_b": "Bye."}
@@ -1153,6 +1649,23 @@ def _bark_playlist_order() -> bool:
     low, _ = audit_barks(sfx, {"voice_a_b": "Hi. Bye.", "voice_a_c": "Surprise."}, {"voice_a_b": "Bye.", "voice_a_c": "Guzz."})
     paths = [x for x in bark_playlist(low, sfx, Path("/r")).splitlines() if not x.startswith("#")]
     return paths == [str(Path("/r/c.ogg").resolve()), str(Path("/r/a.ogg").resolve())]
+
+
+def _rerecord_same_text_reopens() -> bool:
+    global TAKE_ROOT
+    keep, root = TAKE_ROOT, REPO / "tmp" / "selftest_take"
+    root.mkdir(parents=True, exist_ok=True)
+    try:
+        TAKE_ROOT = root
+        (root / "t.ogg").write_bytes(b"take one")
+        sfx = {"k": {"line": "Burn.", "whisper_heard": "Bird.", "source_sha": "text-hash", "file": "t.ogg"}}
+        clear_listened(sfx, ["k"])
+        first = heard_ok(sfx["k"])
+        (root / "t.ogg").write_bytes(b"take two")
+        return first and not heard_ok(sfx["k"])
+    finally:
+        TAKE_ROOT = keep
+        (root / "t.ogg").unlink(missing_ok=True)
 
 
 def _clear_refuses() -> bool:
@@ -1249,7 +1762,11 @@ def selftest() -> int:
         ("a word that is simply gone is still a drop, fusion or not", _drops("We all agree, all right?", "We agree, alright?") == ["all"]),
         ("a fused prefix is not a drop", _drops("I un-name the light.", "I unname the light.") == []),
         ("BASE_DB is the game's voice-player level", game_voice_base_db(Path(__file__).resolve().parent.parent) == BASE_DB),
-        ("target, base, ceiling and cap agree with voice_level_trim's line class", _trim_agrees()),
+        ("target, base, ceiling and cap agree with voice_level_trim's line and party classes", _trim_agrees()),
+        ("a re-cast bark is levelled to the party target, a dialogue line to the lines' own",
+         (level_target({"scene": "party_barks"}), level_target({"scene": "world1_x"})) == (BARK_TARGET_LUFS, TARGET_LUFS) and BARK_TARGET_LUFS < TARGET_LUFS),
+        ("a bark take already at the party level needs no gain; the same take as a line is lifted to the lines' level",
+         (take_level({"scene": "party_barks"}, -18.0, -10.0), take_level({"scene": "world1_x"}, -18.0, -10.0)) == ((0.0, 0.0), (2.0, 0.0))),
         ("the tool's gain cap is the game's level guard", guard_max_gain(Path(__file__).resolve().parent.parent) == MAX_GAIN_DB),
         ("a gain is never past the cap, however quiet the take", gain_db(-40.0, -30.0) == MAX_GAIN_DB),
         ("a take the cap cannot lift says how far short it plays", short_of_target(-40.0, -30.0) == 18.0),
@@ -1259,22 +1776,125 @@ def selftest() -> int:
         ("a peaky take the ceiling holds 1.6 dB short is not loud enough", short_of_target(-21.5, -0.9) > LOUD_TOLERANCE_DB),
         ("a take the ceiling holds 0.4 dB short is within tolerance", 0 < short_of_target(-20.3, -0.9) <= LOUD_TOLERANCE_DB),
         ("one extra word still accepted", score_heard("I'm aware.", "I'm aware, yes.") >= 0.95),
+        ("the default work dir is the repo's tmp, not /tmp", work_dir(None, Path("/r"), "x") == Path("/r/tmp/x")),
+        ("an explicit --out is kept", work_dir(Path("/w/o"), Path("/r"), "x") == Path("/w/o")),
         ("silence scores 0", score_heard("Yes.", "") == 0.0),
         ("a recording whose line was split is unreached", unreached_lines({"hero_line_a_0001": {"line": "One. Two."}}, {"One.", "Two."}) == ["hero_line_a_0001"]),
         ("a boss line authored as `Name: text` reaches its recording", unreached_lines({"boss_line_a_00": {"line": "...Another group."}}, authored_from({"d": ["Pyrroth: ...Another group."]})) == []),
         ("a boss signature line `Name: 'text'` reaches its recording", unreached_lines({"boss_line_a_01": {"line": "Burn."}}, authored_from({"d": ["Pyrroth: 'Burn.'"]})) == []),
+        ("a second take of the same speaker and line is shadowed", shadowed_lines({"a": {"speaker": "Mage", "line": "Go."}, "b": {"speaker": "Mage", "line": " 'Go.' "}}) == [("b", "a")]),
+        ("a voiced boss's unrecorded scene line is silent", silent_boss_scene_lines({"boss_line_w_00": {"speaker": "Warden", "line": "Halt."}}, {"s": {"steps": [{"speaker": "Warden", "text": "Halt."}, {"speaker": "Warden", "text": "Pass."}]}}) == {"Warden": [("s", "Pass.")]}),
+        ("an unvoiced speaker and an ellipsis are not counted", silent_boss_scene_lines({"boss_line_w_00": {"speaker": "Warden", "line": "Halt."}}, {"s": [{"speaker": "Guard", "text": "Pass."}, {"speaker": "Warden", "text": "..."}]}) == {}),
+        ("a take that repeats its line is below the bar", below_bar_lines({"a": {"line": "That happens.", "whisper_heard": "That happens. That happens."}, "b": {"line": "Go.", "whisper_heard": "Go."}}) == [("a", score_heard("That happens.", "That happens. That happens."))]),
+        ("a cleared take is not listed again", below_bar_lines({"a": {"line": "That happens.", "whisper_heard": "That happens. That happens.", "source_sha": "ab12", "listened_ok": "ab12"}}) == []),
+        ("a long take with one misheard name still passes", score_heard('I built everything. Every world, every system, every npc with their small lives and their small purposes. I built the goblin with two behaviors. I built the Warden who waited three hundred years. I built Mordaine, who ran the numbers, who believed in the numbers, who dissolved when the numbers ran out.', 'I built everything. Every world, every system, every npc with their small lives and their small purposes. I built the goblin with two behaviors. I built the Warden who waited three hundred years. I built Mordane, who ran the numbers, who believed in the numbers, who dissolved when the numbers ran out.') >= 0.95),
+        ("a dropped article is a near name", near_name_speakers({"boss_line_t_00": {"speaker": "Tempo of the Rush Hour", "line": "Go."}}, {"s": [{"speaker": "Tempo of Rush Hour", "text": "Hurry."}, {"speaker": "Tempo of Rush Hour", "text": "Now."}]}) == {"Tempo of Rush Hour": ("Tempo of the Rush Hour", 2)}),
+        ("a short name missing its article is a near name", near_name_speakers({"boss_line_w_00": {"speaker": "The Warden", "line": "Go."}}, {"s": [{"speaker": "Warden", "text": "Halt."}]}) == {"Warden": ("The Warden", 1)}),
+        ("the exact name, a titled name and a stranger are not near names", near_name_speakers({"boss_line_t_00": {"speaker": "Tempo", "line": "Go."}}, {"s": [{"speaker": "Tempo", "text": "a"}, {"speaker": "Old Tempo", "text": "b"}, {"speaker": "Milo", "text": "c"}]}) == {}),
+        ("the same line from another speaker is not shadowed", shadowed_lines({"a": {"speaker": "Mage", "line": "Go."}, "b": {"speaker": "Bard", "line": "Go."}}) == []),
         ("a rewritten boss line is unreached", unreached_lines({"boss_line_a_02": {"line": "Burn."}}, authored_from({"d": ["Pyrroth: Freeze."]})) == ["boss_line_a_02"]),
         ("a doubled space does not unreach a recording", unreached_lines({"hero_line_a_0001": {"line": "One  two."}}, authored_from({"x": ["One two."]})) == []),
         ("a cleared take leaves the listen list", _audit_after_clear()[0]),
         ("a re-recorded take is listed again though its old take was cleared", _audit_after_clear()[1]),
+        ("a re-recorded take whose source_sha hashes the text is listed again", _rerecord_same_text_reopens()),
         ("clearing a key with no take is refused, not ignored", _clear_refuses()),
         ("the playlist holds exactly the lines still to listen to", _playlist_holds_the_listen_list()),
         ("a bark's key is its trigger and index, the first without a suffix", bark_texts({"jobs": {"rogue": {"trigger_voices": {"victory": ["Yes.", "", {"line": "Mine.", "when": "x"}]}}}}) == {"voice_rogue_victory": "Yes.", "voice_rogue_victory_2": "Mine."}),
+        ("a Fighter bark with no clip waits, a Rogue one is to record", split_voiceless(["voice_fighter_x", "voice_rogue_y"]) == (["voice_rogue_y"], ["voice_fighter_x"])),
+        ("a bark just under the bar never prints as the bar", audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That ran well past the projected duration. Noted."}, {"voice_a_b": "That ran well past the projected duration. Loaded."})[0][0][0] < 0.95),
+        ("the audit's --recast names the voiced barks under the bar, worst first, and leaves the Fighter out",
+         recast_arg([(0.4, "voice_rogue_hit_1", "", ""), (0.5, "voice_fighter_hit", "", ""), (0.9, "voice_bard_hit", "", "")]) == "voice_rogue_hit_1,voice_bard_hit"),
         ("a bark that says its line twice is listed", [x[1] for x in audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note that hit a sour note"})[0]] == ["voice_a_b"]),
         ("a bark that says its line is not listed", audit_barks({"voice_a_b": {"file": "f"}}, {"voice_a_b": "That hit a sour note."}, {"voice_a_b": "That hit a sour note!"})[0] == []),
         ("a bark text with no clip is named", audit_barks({}, {"voice_a_b": "Hi."}, {})[1] == ["voice_a_b"]),
+        ("a bark under the bar only by a dictionary homophone is not sent to re-record",
+         split_homophones([(0.93, "voice_a_b", "Morale boost, fresh from the lute.", "Morale boost fresh from the loot")],
+                          {"lute": ["L UW1 T"], "loot": ["L UW1 T"]}) == ([], [(0.93, "voice_a_b", "Morale boost, fresh from the lute.", "Morale boost fresh from the loot")])),
+        ("a bark whose swap is not a known homophone stays to listen to",
+         split_homophones([(0.88, "voice_a_b", "Amen. And loot.", "Amen. And Lut.")], {"loot": ["L UW1 T"]})[1] == []),
+        ("a homophone does not excuse another miss in the same bark",
+         split_homophones([(0.6, "voice_a_b", "Queue's mine. Try to keep up.", "Cue's mine.")], {"queue": ["K Y UW1"], "cue": ["K Y UW1"]})[1] == []),
+        ("without a dictionary no bark is marked homophones-only",
+         split_homophones([(0.93, "voice_a_b", "Morale boost, fresh from the lute.", "Morale boost fresh from the loot")], {})[1] == []),
+        ("a re-take that does not beat the shipped one is held back",
+         recast_keeps([{"key": "k", "line": "Amen. And loot.", "recast": True, "whisper_score": 0.88}], {"k": "Amen. And Lut."})[0] == []),
+        ("a re-take that beats the shipped one is applied",
+         len(recast_keeps([{"key": "k", "line": "Amen. And loot.", "recast": True, "whisper_score": 1.0}], {"k": "Amen. And Lut."})[0]) == 1),
+        ("a respelled re-take is applied however it scores, since it is judged on new text",
+         len(recast_keeps([{"key": "k", "line": "Amen. And loot.", "recast": True, "respelled": True, "whisper_score": 0.5}], {"k": "Amen. And loot."})[0]) == 1),
+        ("a re-take whose shipped take was never heard is applied",
+         len(recast_keeps([{"key": "k", "line": "Hi.", "recast": True, "whisper_score": 0.5}], {"k": None})[0]) == 1),
+        ("a new line is applied even when the key already exists in olds",
+         len(recast_keeps([{"key": "k", "line": "Hi.", "whisper_score": 0.5}], {"k": "Hi."})[0]) == 1),
+        ("a bark audit with a take to transcribe finds Whisper first", _bark_heard_runtime()[0]),
+        ("a bark audit served from its cache needs no Whisper", _bark_heard_runtime()[1]),
+        ("a bark audit cut off keeps what it already heard", _bark_cache_survives_a_cut()),
+        ("Whisper's CUDA libraries are loaded by path, since LD_LIBRARY_PATH set in-process is never read", _cuda_preload_by_path()),
+        ("a re-recorded bark is heard again though its text sha is unchanged", _bark_rerecord_is_heard_again()),
         ("a cleared bark leaves the list until its take changes", _bark_after_clear()),
         ("the bark playlist holds the barks under the bar, worst first", _bark_playlist_order()),
+        ("a re-cast bark keeps its own key and says its bubble's text", [(j["key"], j["job"], j["text"]) for j in bark_recast_jobs(["voice_rogue_victory_2"], {"voice_rogue_victory_2": "Mine."}, {"voice_rogue_victory_2": {"file": "f"}})] == [("voice_rogue_victory_2", "rogue", "Mine.")]),
+        ("a bark with no recording is refused, not rendered new", _refuses(lambda: bark_recast_jobs(["voice_rogue_x"], {"voice_rogue_x": "Hi."}, {}))),
+        ("a re-cast bark renders under its own key, a line under its hero_line number", [job_key(j) for j in bark_recast_jobs(["voice_rogue_victory_2"], {"voice_rogue_victory_2": "Mine."}, {"voice_rogue_victory_2": {"file": "f"}})] + [job_key({"job": "rogue", "index": 7})] == ["voice_rogue_victory_2", variant_key("rogue", 7)]),
+        ("a re-recorded bark keeps the text sha the game compares, not its audio's", _bark_sha_is_its_text()),
+        ("a Fighter bark is refused", _refuses(lambda: bark_recast_jobs(["voice_fighter_x"], {"voice_fighter_x": "Hi."}, {"voice_fighter_x": {"file": "f"}}))),
+        ("a re-cast boss line keeps its key, line and voice file, and asks for the delivery it was recorded with",
+         [(j["key"], j["text"], j["meta"]["voice"], j["meta"]["exag"], j["meta"]["cfg"], job_key(j)) for j in boss_recast_jobs(["boss_line_pyrroth_31"], _BOSS_SFX, _BOSS_TUNE)]
+         == [("boss_line_pyrroth_31", "Burn.", "pyrroth.wav", "0.6", "0.4", "boss_line_pyrroth_31")]),
+        ("a boss line whose voice the server tunes as recorded takes the player route, with no delivery of its own",
+         [j["meta"].get("delivery") for j in boss_recast_jobs(["boss_line_pyrroth_31"], _BOSS_SFX, _BOSS_TUNE)] == [None]),
+        ("a boss line the server would deliver differently carries the delivery it was recorded with",
+         [j["meta"].get("delivery") for j in boss_recast_jobs(["boss_line_pyrroth_31"], _BOSS_SFX, {"pyrroth.wav": {"exaggeration": 0.5, "cfg_weight": 0.4}})]
+         == [{"exaggeration": 0.6, "cfg_weight": 0.4}]),
+        ("a boss voice the server has no tuning for carries its recorded delivery too",
+         [j["meta"].get("delivery") for j in boss_recast_jobs(["boss_line_pyrroth_31"], _BOSS_SFX, {})] == [{"exaggeration": 0.6, "cfg_weight": 0.4}]),
+        ("with no delivery the request is the player route; with one, /tts names the voice, the delivery and the seed",
+         tts_request("Hi.", "v.wav", 7) == (TTS_URL, {"model": "chatterbox", "input": "Hi.", "voice": "v.wav", "response_format": "wav", "seed": 7})
+         and (lambda u, b: u.endswith("/tts") and (b["predefined_voice_id"], b["exaggeration"], b["cfg_weight"], b["seed"], b["voice_mode"]) == ("v.wav", 0.35, 0.5, 7, "predefined"))(
+             *tts_request("Hi.", "v.wav", 7, {"exaggeration": 0.35, "cfg_weight": 0.5}))),
+        ("a take is asked for in the delivery its voice carries, and with none when the server's tuning is the recording's",
+         [synthesize_take(m, "Hi.", 3, lambda *a: a) for m in ({"voice": "v.wav"}, {"voice": "v.wav", "delivery": {"exaggeration": 0.4, "cfg_weight": 0.5}})]
+         == [("Hi.", "v.wav", 3, None), ("Hi.", "v.wav", 3, {"exaggeration": 0.4, "cfg_weight": 0.5})]),
+        ("--say gives a boss line its new respelling, marked so the take is kept on its own score; without it the recorded one stands",
+         [(j["spoken"], j["respelled"]) for k in ({"boss_line_pyrroth_31": "Burrn."}, {}) for j in boss_recast_jobs(["boss_line_pyrroth_31"], _BOSS_SFX, _BOSS_TUNE, k)]
+         == [("Burrn.", True), ("Burn.", False)]),
+        ("a boss line's opening stage direction is told from its speech, possessive included; a quote inside speech is not one",
+         [stage_narration(_LOCK["line"], "Lockward"),
+          stage_narration("The Lockward's sigil dims. 'A thief does not fight.'", "Lockward")[0],
+          stage_narration("The same words. 'Order.' 'Purpose.'", "Mage")[0],
+          stage_narration("Burn.", "Pyrroth")]
+         == [("The Lockward locks mid-stance.", "You did not attack. You took."), "The Lockward's sigil dims.", "", ("", "Burn.")]),
+        ("a recast that would speak a stage direction is refused with the --say that drops it; the speech alone renders",
+         "stage direction aloud" in _narrated_refusal() and '--say "boss_line_lockward_20=You did not attack. You took."' in _narrated_refusal()
+         and "stage direction" in _narrated_refusal(spoken=_LOCK["line"])
+         and _narrated_refusal(say={"boss_line_lockward_20": "You did not attack. You took."}) == ""
+         and _narrated_refusal(spoken="You did not attack. You took.") == ""),
+        ("an opening label is dropped only when it names the speaker; a readout's own words are not a label",
+         [dropped_label("Purpose: unclear. Output: consistent.", "Unclear. Output: consistent.", "Calibrant"),
+          dropped_label("Four queued. Assessed: reckless.", "Reckless.", "Calibrant"),
+          dropped_label("Shadow Knight: Now you know the road.", "Now you know the road.", "shadow_knight"),
+          dropped_label("Purpose: unclear.", "Purpose: unclear.", "Calibrant"),
+          dropped_label("Burn.", "Burn.", "Pyrroth")]
+         == ["Purpose:", "Four queued. Assessed:", "", "", ""]),
+        ("a speaker's own name is a label; a readout sharing a word with the speaker is not",
+         [is_speaker_label("Shadow Knight", "shadow_knight"), is_speaker_label("Meta Knight", "Meta Knight"),
+          is_speaker_label("CLOCK_CYCLE_ALLOCATION", "Tempo of the Clock Cycle"), is_speaker_label("Purpose", "Calibrant")]
+         == [True, True, False, False]),
+        ("a recast that would say its speaker's label aloud is refused with the --say that drops it; a spoken readout label is not",
+         [spoken_label("Meta Knight: Game over.", "Meta Knight: Game over.", "Meta Knight"),
+          spoken_label("Meta Knight: Game over.", "Game over.", "Meta Knight"),
+          spoken_label("CLOCK_CYCLE_ALLOCATION: priority=MAXIMUM.", "Clock cycle allocation. Priority: maximum.", "Tempo of the Clock Cycle")]
+         == ["Meta Knight:", "", ""]
+         and '--say "boss_line_x_1=Game over."' in _label_refusal(line="Meta Knight: 'Game over.'", spoken="Meta Knight: Game over.", speaker="Meta Knight")
+         and '--say "boss_line_x_1=Game over."' in _label_refusal(line="Game over.", spoken="Meta Knight: Game over.", speaker="Meta Knight")),
+        ("a recast that would drop a readout's label is refused with the --say that keeps it; the whole speech renders",
+         "'Purpose:' unsaid" in _label_refusal() and '--say "boss_line_x_1=Purpose: unclear."' in _label_refusal()
+         and _label_refusal(say={"boss_line_x_1": "Purpose: unclear."}) == ""),
+        ("a Glacius line is refused, by key or by voice file", _refuses(lambda: boss_recast_jobs(["boss_line_glacius_02"], _BOSS_SFX, _BOSS_TUNE))
+         and _refuses(lambda: boss_recast_jobs(["boss_line_frost_03"], _BOSS_SFX, _BOSS_TUNE))),
+        ("a boss line with no recording is refused", _refuses(lambda: boss_recast_jobs(["boss_line_nobody_00"], _BOSS_SFX, _BOSS_TUNE))),
+        ("a boss take's source_sha hashes its line, as the recorded ones do",
+         _boss_take_sha() == hashlib.sha256(b"Burn.").hexdigest()[:16]),
     ]
     for name, ok in arms:
         print(f"  {'ok  ' if ok else 'FAIL'} {name}")
@@ -1284,8 +1904,11 @@ def selftest() -> int:
 def main() -> int:
     if sys.argv[1:] == ["--selftest"]:
         return selftest()
+    global TAKE_ROOT
     args = parse_args()
     repo = args.repo.resolve()
+    TAKE_ROOT = repo
+    args.out = work_dir(args.out, repo, "dialogue-voice-out")
     if args.cleared:
         path = repo / "data" / "sfx_manifest.json"
         manifest = json.loads(path.read_text())
@@ -1298,15 +1921,26 @@ def main() -> int:
         texts = bark_texts(json.loads((repo / "data" / "job_personas.json").read_text()))
         keys = sorted(k for k in texts if isinstance(sfx.get(k), dict) and not sfx[k].get("line"))
         low, voiceless = audit_barks(sfx, texts, bark_heard(repo, sfx, keys, repo / "tmp" / "bark_heard.json"))
+        pron = cmu_pronunciations(bark_look_alike_words(low)) if low else {}
+        if low and not pron:
+            print("WARNING: no pronouncing dictionary (cmudict not importable and uv failed); no bark is marked as homophones-only", flush=True)
+        low, homophones = split_homophones(low, pron)
         for got, key, want, h in low:
             print(f"{got:.2f}  {key:42}  says: {want}  | heard: {h}")
-        for key in voiceless:
+        for got, key, want, h in homophones:
+            print(f"homophones  {key:42}  says: {want}  | heard: {h}")
+        to_record, waiting = split_voiceless(voiceless)
+        for key in to_record:
             print(f"NO CLIP  {key:42}  says: {texts[key]}")
+        for key in waiting:
+            print(f"WAITS    {key:42}  says: {texts[key]}  (no free-engine voice for this job; do not record it here)")
         cleared = sum(heard_ok(sfx[k]) for k in keys)
-        print(f"{len(keys)} bark(s) heard: {len(low)} under the bar (listen to these), {cleared} already listened to, {len(voiceless)} line(s) with no clip.")
+        print(f"{len(keys)} bark(s) heard: {len(low)} under the bar (listen to these), {len(homophones)} under it only by a dictionary homophone, {cleared} already listened to, {len(to_record)} line(s) with no clip, {len(waiting)} waiting on a voice ruling.")
         if args.playlist:
             args.playlist.write_text(bark_playlist(low, sfx, repo))
             print(f"wrote {len(low)} bark(s) to listen to into {args.playlist}; clear each with --cleared KEY")
+        if recast_arg(low):
+            print(f"re-record the ones that are wrong (drop a key you cleared by ear): --recast {recast_arg(low)}")
         return 0
     if args.audit:
         sfx = _manifest_sfx(repo)
@@ -1334,12 +1968,35 @@ def main() -> int:
             by = Counter(r["status"] for r in rows if not r["homophones_only"] and not r["cleared"])
             print(f"of the {listen} to listen to, against {args.audit_base}: {by['shipped']} shipped (this take is there), "
                   f"{by['replaced']} replaced (another take is there), {by['new']} new (not there).")
+        under = below_bar_lines(sfx)
+        for k, sc in under:
+            print(f"BELOW BAR  {k:44}  {sc:.2f}  {sfx[k].get('spoken') or sfx[k]['line']!r:.60}  | heard: {sfx[k]['whisper_heard'][:60]}")
+        print(f"{len(under)} recorded line(s) whose transcript scores under 0.95 (a repeat or restart swaps no word; listen, then --cleared KEY).")
         gone = unreached_lines(sfx, authored_texts(repo))
         for k in gone:
             print(f"UNREACHED  {k:44}  no dialogue says: {sfx[k]['line'][:90]}")
         print(f"{len(gone)} recorded line(s) no authored dialogue reaches (the text was edited or split after recording).")
+        shadowed = shadowed_lines(sfx)
+        for k, w in shadowed:
+            print(f"SHADOWED   {k:44}  never plays: {w} has the same speaker and line and comes first")
+        print(f"{len(shadowed)} recording(s) shadowed by an earlier one.")
+        scenes = {p.stem: json.loads(p.read_text()) for p in sorted((repo / "data" / "cutscenes").glob("*.json"))}
+        silent = silent_boss_scene_lines(sfx, scenes)
+        for who, rows in sorted(silent.items(), key=lambda x: (-len(x[1]), x[0])):
+            print(f"SILENT     {len(rows):4}  {who:32}  e.g. {rows[0][0]}: {rows[0][1][:70]}")
+        print(f"{sum(len(v) for v in silent.values())} cutscene line(s) from {len(silent)} voiced boss(es) with no recording (they play as blips).")
+        near = near_name_speakers(sfx, scenes)
+        for sp, (who, n) in sorted(near.items()):
+            print(f"NEAR-NAME  {n:4}  {sp!r} is spelled almost like the voiced {who!r}")
+        print(f"{len(near)} cutscene speaker(s) one spelling away from a voiced boss ({sum(n for _, n in near.values())} line(s) play as blips).")
         return 0
-    if not args.files:
+    recast = frozenset(k for k in args.recast.split(",") if k)
+    texts = bark_texts(json.loads((repo / "data" / "job_personas.json").read_text()))
+    barks = bark_recast_jobs(sorted(k for k in recast if k.startswith("voice_")), texts, _manifest_sfx(repo))
+    tuning = json.loads((repo / TUNING).read_text()).get("voices", {}) if (repo / TUNING).exists() else {}
+    barks += boss_recast_jobs(sorted(k for k in recast if k.startswith("boss_line_")), _manifest_sfx(repo), tuning, parse_say(args.say))
+    recast -= {b["key"] for b in barks}
+    if not args.files and not barks:
         raise SystemExit("name the dialogue files to read (or pass --audit)")
     files = []
     for raw in args.files:
@@ -1347,7 +2004,8 @@ def main() -> int:
         if not path.exists():
             raise SystemExit(f"missing dialogue file: {raw}")
         files.append(path.resolve())
-    renderable, skipped = extract_jobs(files, repo, frozenset(k for k in args.recast.split(",") if k), parse_say(args.say))
+    renderable, skipped = extract_jobs(files, repo, recast, parse_say(args.say)) if files or recast else ([], [])
+    renderable += barks
     print(
         f"extract: {len(renderable)} chatterbox clips, {len(skipped)} fighter lines skipped, "
         f"from {len(files)} file(s)",
@@ -1370,7 +2028,7 @@ def main() -> int:
         if not results_path.exists():
             raise SystemExit(f"no {results_path}; render first")
         results = json.loads(results_path.read_text())
-        apply_to_repo(results, repo)
+        apply_to_repo(keep_better_takes(results, repo), repo)
         return 0
     if not renderable:
         print("nothing to render", flush=True)
@@ -1379,7 +2037,7 @@ def main() -> int:
     write_report(results, skipped, args.out)
     print(f"\nDONE {len(results)} clips -> {args.out}", flush=True)
     if args.apply:
-        apply_to_repo(results, repo)
+        apply_to_repo(keep_better_takes(results, repo), repo)
     return 0
 
 

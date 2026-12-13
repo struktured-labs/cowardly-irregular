@@ -55,6 +55,25 @@ func dismiss_held_line() -> void:
 		_dialogue.dismiss_held_line()
 
 
+## Where the held line's text sits on screen, so a choice menu shown under it can keep clear of it.
+func held_text_rect() -> Rect2:
+	if _dialogue and is_instance_valid(_dialogue) and _dialogue.has_method("held_text_rect"):
+		return _dialogue.held_text_rect()
+	return Rect2()
+
+
+## Move the held line's box to the top, for a choice menu too tall to fit under it.
+func lift_held_box() -> void:
+	if _dialogue and is_instance_valid(_dialogue) and _dialogue.has_method("lift_held_box"):
+		_dialogue.lift_held_box()
+
+
+## Put a lifted held line back at the bottom after its menu closes.
+func seat_held_box() -> void:
+	if _dialogue and is_instance_valid(_dialogue) and _dialogue.has_method("seat_held_box"):
+		_dialogue.seat_held_box()
+
+
 func is_active() -> bool:
 	return _active
 

@@ -82,9 +82,10 @@ func test_a_heal_at_a_fallen_ally_is_not_sent_to_a_foe() -> void:
 	var f := _field()
 	f["ally"].current_hp = 0
 	f["ally"].is_alive = false
+	f["hero"].current_hp = 5000
 	var kept: Array = _res._retarget_ability_targets(f["hero"], "cure", [f["ally"]])
-	assert_eq(kept.size(), 1, "a heal keeps its one target")
-	assert_true(kept.size() == 1 and kept[0] == f["ally"], "and it is still the ally, not a foe")
+	assert_eq(kept.size(), 1, "a heal at a fallen ally still has one target")
+	assert_true(kept.size() == 1 and kept[0] == f["hero"], "the hurt hero, by live's premise rule, never a foe")
 	var widened: Array = _res._retarget_ability_targets(f["hero"], "fire", [f["hurt"], f["fallen"]])
 	assert_eq(widened.size(), 2, "a list that was already expanded is left as it was handed in")
 

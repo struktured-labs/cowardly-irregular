@@ -1325,7 +1325,7 @@ func save_settings() -> void:
 				settings["llm_custom_model"] = GameState.llm_custom_model
 			if "llm_custom_api_key" in GameState:
 				settings["llm_custom_api_key"] = GameState.llm_custom_api_key
-			for f in ["tts_live_enabled", "tts_server_url", "tts_model"]:
+			for f in ["tts_live_enabled", "tts_server_url", "tts_model", "llm_local_server_path", "llm_local_model_path"]:
 				if f in GameState:
 					settings[f] = GameState.get(f)
 	## Same staging as _write_save_file, and for a sharper reason: load_settings' own docstring
@@ -1544,5 +1544,8 @@ func load_settings() -> void:
 				GameState.tts_server_url = str(settings["tts_server_url"]).strip_edges()
 			if settings.has("tts_model") and "tts_model" in GameState and str(settings["tts_model"]).strip_edges() != "":
 				GameState.tts_model = str(settings["tts_model"]).strip_edges()
+			for f in ["llm_local_server_path", "llm_local_model_path"]:
+				if settings.has(f) and f in GameState:
+					GameState.set(f, str(settings[f]).strip_edges())
 
 	print("[SAVE] Settings loaded (%s)" % applied_settings_summary())

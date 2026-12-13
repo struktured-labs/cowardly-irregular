@@ -55,6 +55,8 @@ func _drive_save_prompt() -> void:
 			Mode7Prompt.place(_indicator, get_viewport_rect().size, Mode7Prompt.ROW_ACTION)
 	elif _prompt_layer != null:
 		Mode7Prompt.drop(self, _prompt_layer, _indicator, FLAT_INDICATOR_OFFSET, FLAT_INDICATOR_FONT)
+		## drop left-anchors the box at the offset and strips the outline; restyle re-centres and re-outlines it.
+		Mode7Prompt.style_interact_prompt(_indicator)
 		_prompt_layer = null
 
 
@@ -273,6 +275,8 @@ func _show_save_confirmation() -> void:
 	confirm.add_theme_font_size_override("font_size", 14)
 	confirm.add_theme_color_override("font_color", Color(0.4, 1.0, 0.5))
 	confirm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	## Same order bug as the names: the 80 px box was set before the 14 px font and grew right.
+	Mode7Prompt.centre_on_owner(confirm)
 	Mode7Prompt.pin_above_sprites(confirm)
 	add_child(confirm)
 	# The confirmation is the one piece of feedback that a save happened; it cannot be a warped smear.

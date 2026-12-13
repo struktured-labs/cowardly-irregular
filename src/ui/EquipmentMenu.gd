@@ -101,6 +101,7 @@ func _all_catalog_ids(catalog: Dictionary) -> Array:
 
 func _build_ui() -> void:
 	"""Build the menu UI"""
+	PadCaptionRefresh.watch(self, _build_ui)  # footer names the pad; rebuild when it comes, goes or is rebound
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -833,9 +834,23 @@ func _process(delta: float) -> void:
 		_nav_step(action)
 
 
+## Where the pointer stood when a non-mouse step last rebuilt the rows: the fresh row under a STILL pointer fires
+## mouse_entered, and that hover must not snap the selection back. Cleared once the pointer moves.
+var _hover_hold = null
+
+
+## True while the pointer has not moved since a non-mouse step rebuilt the rows; a real move clears the hold.
+func _hover_is_a_still_pointer() -> bool:
+	if _hover_hold != null and get_global_mouse_position() == _hover_hold:
+		return true
+	_hover_hold = null
+	return false
+
+
 ## One owner for a vertical step, called by the press path and the hold path alike. Copying it
 ## into both is how the two drift — the defect class this repo has fixed repeatedly.
 func _nav_step(action: String) -> void:
+	_hover_hold = get_global_mouse_position()
 	var step: int = -1 if action == "ui_up" else 1
 	if mode == Mode.SLOT_SELECT:
 		selected_slot = (selected_slot + step + SLOTS.size()) % SLOTS.size()
@@ -1030,7 +1045,7 @@ func _empty_slot_message() -> String:
 
 func _on_slot_hover(slot_index: int) -> void:
 	"""Handle mouse hover on an equipment slot"""
-	if mode != Mode.SLOT_SELECT:
+	if mode != Mode.SLOT_SELECT or _hover_is_a_still_pointer():
 		return
 	if slot_index != selected_slot:
 		selected_slot = slot_index
@@ -1048,7 +1063,7 @@ func _on_equip_item_click(index: int) -> void:
 
 func _on_equip_item_hover(index: int) -> void:
 	"""Handle mouse hover on an equipment item"""
-	if mode != Mode.ITEM_SELECT:
+	if mode != Mode.ITEM_SELECT or _hover_is_a_still_pointer():
 		return
 	if index != selected_item_index:
 		selected_item_index = index

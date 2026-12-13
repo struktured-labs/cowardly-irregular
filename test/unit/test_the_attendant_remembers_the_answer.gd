@@ -6,7 +6,7 @@ extends GutTest
 ## thank you..."). Built through the real village script; flags written through set_story_flag, as QuestSystem does.
 
 const VILLAGE := "res://src/maps/villages/NodePrimeVillage.gd"
-const WHO := "FIREWALL-ALPHA"
+const WHO := "Firewall Attendant"
 const BEFORE := "HALT. Access to sector twelve is restricted."
 const CASES := {
 	"quest_world5_termination_condition_sent_task_complete": "The stack is gone. Every frame, closed, in order. Nothing left over.",
@@ -76,7 +76,7 @@ func test_each_answer_is_remembered_in_its_own_words() -> void:
 ## his very next talk must know it, not only after leaving Node Prime and coming back.
 func test_the_reply_arrives_without_leaving_node_prime() -> void:
 	var n: Node = await _attendant()
-	assert_not_null(n, "CONTROL: FIREWALL-ALPHA is placed")
+	assert_not_null(n, "CONTROL: the Firewall Attendant is placed")
 	if n == null:
 		return
 	assert_eq(_line0(n), BEFORE, "CONTROL: before the answer he halts you")

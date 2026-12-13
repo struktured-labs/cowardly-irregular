@@ -28,8 +28,8 @@ const SUFFIX_WORLD := {
 ## below are scoped by what a scene CLAIMS rather than by a list. Measured: 12 scenes carry a
 ## "Masterite — <theme>" card and all 12 trigger `boss_<archetype>_<suffix>`; 3 dungeon bosses carry
 ## "Dungeon Boss — <place>" and trigger `boss_<place>_<archetype>`, because a dungeon boss is a NAMED
-## VARIANT of a roster Masterite ("a Warden variant built from salvaged line parts") whose name is
-## SUPPOSED to differ; 3 W1 village encounters carry no card at all and trigger
+## VARIANT of a roster Masterite ("a Warden variant built from salvaged line parts") that still fights
+## under the roster name (2026-12-12; its card used to name the dungeon); 3 W1 village encounters carry no card at all and trigger
 ## `world1_<archetype>_pre_fight`. A rule written for the first and applied to all three would red
 ## six correct scenes, and one relaxed to fit all three would permit the bug this file is about.
 const ROSTER_CARD_PREFIX := "Masterite"
@@ -195,7 +195,8 @@ func test_a_masterite_card_names_the_masterite_it_introduces() -> void:
 		if card.is_empty():
 			continue  ## The W1 village encounters open on dialogue with no card at all — a shape, not a gap.
 		var title: String = str(card.get("title", ""))
-		if not title.begins_with(ROSTER_CARD_PREFIX):
+		var roster := title.begins_with(ROSTER_CARD_PREFIX)
+		if not roster and not title.begins_with(VARIANT_CARD_PREFIX):
 			continue
 		cards += 1
 		var mid: String = str(p["monster"])
@@ -203,34 +204,8 @@ func test_a_masterite_card_names_the_masterite_it_introduces() -> void:
 		if str(card.get("name", "")) != real:
 			wrong_name.append("%s announces '%s'; the monster the player is about to fight is '%s'" % [cid, str(card.get("name", "")), real])
 		var want_theme: String = str(themes.get(int(SUFFIX_WORLD.get(_suffix(mid), 0)), ""))
-		if want_theme != "" and not title.contains(want_theme):
+		if roster and want_theme != "" and not title.contains(want_theme):
 			wrong_theme.append("%s says '%s'; this is the %s world" % [cid, title, want_theme])
 	assert_gt(cards, 5, "CONTROL: the loop must reach real Masterite cards, not skip them all (%d)" % cards)
 	assert_eq(wrong_name.size(), 0, "a card claiming to present a Masterite must name THAT Masterite: " + str(wrong_name))
 	assert_eq(wrong_theme.size(), 0, "and must name its own world — every one of these was exactly one world behind: " + str(wrong_theme))
-
-
-func test_the_dungeon_variant_exemption_is_load_bearing() -> void:
-	## The skip above is only honest while variant cards really exist and really differ. If they
-	## stopped differing, the exemption would be dead code quietly widening the guard's blind spot.
-	var mon := _monsters()
-	var variants := 0
-	var differing := 0
-	for p in _wiring():
-		var cid: String = str(p["cutscene"])
-		if cid == "":
-			continue
-		var path := "res://data/cutscenes/%s.json" % cid
-		if not FileAccess.file_exists(path):
-			continue
-		for s in (_json(path).get("steps", []) as Array):
-			if not (s is Dictionary) or str((s as Dictionary).get("type", "")) != "boss_intro":
-				continue
-			if not str((s as Dictionary).get("title", "")).begins_with(VARIANT_CARD_PREFIX):
-				continue
-			variants += 1
-			var real: String = str((mon.get(str(p["monster"]), {}) as Dictionary).get("name", ""))
-			if str((s as Dictionary).get("name", "")) != real:
-				differing += 1
-	assert_gt(variants, 0, "no '%s' card exists any more — delete the exemption rather than leaving it to widen" % VARIANT_CARD_PREFIX)
-	assert_gt(differing, 0, "every variant card now matches its roster monster, so the exemption buys nothing and hides the check")
