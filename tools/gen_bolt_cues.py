@@ -20,7 +20,6 @@ subprocess and writes nothing.
 import re
 import subprocess
 import sys
-import tempfile
 import wave
 from pathlib import Path
 
@@ -28,6 +27,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gen_sequence_beats import SR, N, at, env, hp, lp, mix, sweep, t  # noqa: E402
+from repo_scratch import scratch_file  # noqa: E402
 
 
 def _bolt(rng, crit):
@@ -93,27 +93,25 @@ def render(key):
     y *= PEAK_CEILING / float(np.max(np.abs(y)))
     ## Integrated loudness, not RMS: the pair must match the dagger cues the player hears one beat earlier.
     ## A cue that cannot reach target under the peak ceiling is soft-limited rather than clipped.
-    tmp = Path(tempfile.mkdtemp()) / "probe.wav"
-    for _ in range(10):
-        ## ebur128 needs a 400 ms block: a 0.36 s cue measures as -70 (silence). Pad the PROBE, never the asset.
-        _wav(np.concatenate([y, np.zeros(max(0, N(.6) - len(y)))]), tmp)
-        got = lufs(tmp)
-        if got is None:
-            raise SystemExit("REFUSING: %s would not measure, so its level would be a guess" % key)
-        y *= 10 ** ((target - got) / 20)
-        if np.max(np.abs(y)) > PEAK_CEILING:
-            y = np.tanh(y / PEAK_CEILING) * PEAK_CEILING
-    tmp.unlink()
+    with scratch_file("probe.wav") as tmp:
+        for _ in range(10):
+            ## ebur128 needs a 400 ms block: a 0.36 s cue measures as -70 (silence). Pad the PROBE, never the asset.
+            _wav(np.concatenate([y, np.zeros(max(0, N(.6) - len(y)))]), tmp)
+            got = lufs(tmp)
+            if got is None:
+                raise SystemExit("REFUSING: %s would not measure, so its level would be a guess" % key)
+            y *= 10 ** ((target - got) / 20)
+            if np.max(np.abs(y)) > PEAK_CEILING:
+                y = np.tanh(y / PEAK_CEILING) * PEAK_CEILING
     return y
 
 
 def write(key, out):
     y = render(key)
-    wav = Path(tempfile.mkdtemp()) / "cue.wav"
-    _wav(y, wav)
-    Path(out).parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(wav), "-c:a", "libvorbis", "-q:a", "5", str(out)], check=True)
-    wav.unlink()
+    with scratch_file("cue.wav") as wav:
+        _wav(y, wav)
+        Path(out).parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(wav), "-c:a", "libvorbis", "-q:a", "5", str(out)], check=True)
     print("wrote %s (%.2fs)" % (out, len(y) / SR))
 
 

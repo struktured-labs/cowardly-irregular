@@ -136,3 +136,25 @@ func test_one_x_is_the_authored_layout() -> void:
 	assert_gte(g._footer.position.y, vp.y - 48.0, "and typography only uses a little more than that band")
 	assert_almost_eq(g._count_label.position.x + _w(g._count_label), vp.x - 20, 1.0, "the count ends at its authored right edge")
 	assert_eq((g._item_rows[0] as Label).custom_minimum_size.y, 28.0, "rows keep their authored height")
+
+
+## At 200% the footer wrapped inside "Z / Esc / RClick: Close", leaving "Z / Esc /" alone at a line end.
+func test_the_footer_breaks_only_between_entries_at_every_preset() -> void:
+	var wrapped_somewhere := false
+	for s in _presets():
+		var g := _gallery(s)
+		var lb: Label = g._footer
+		var lines: PackedStringArray = lb.text.split("\n")
+		wrapped_somewhere = wrapped_somewhere or lines.size() > 1
+		for line in lines:
+			assert_lte(_w_of(lb, line), lb.size.x, "at %.2f a footer line fits its width, so the label adds no break of its own: '%s'" % [s, line])
+		for e in GALLERY.footer_entries():
+			var whole := false
+			for line in lines:
+				whole = whole or (line as String).contains(str(e))
+			assert_true(whole, "at %.2f the entry '%s' sits whole on one footer line: %s" % [s, e, lines])
+	assert_true(wrapped_somewhere, "CONTROL: the footer needs more than one line at some preset, or this arm judges nothing")
+
+
+func _w_of(lb: Label, t: String) -> float:
+	return lb.get_theme_font("font").get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, lb.get_theme_font_size("font_size")).x

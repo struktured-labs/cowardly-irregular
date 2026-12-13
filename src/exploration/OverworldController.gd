@@ -221,9 +221,11 @@ static func interact_label(n: Node) -> String:
 		return label
 	var script: Script = n.get_script()
 	var kind: String = script.get_global_name() if script != null else ""
+	if kind == "" and script != null:
+		kind = script.resource_path.get_file().get_basename()
 	if kind == "":
-		kind = script.resource_path.get_file().get_basename() if script != null else n.get_class()
-	for key in ["target_map", "chest_id", "npc_id", "npc_name", "prop_id"]:
+		kind = n.get_class()  # an inner class (LockTrigger, MirrorTrigger...) has neither a global name nor a path
+	for key in ["target_map", "chest_id", "npc_id", "npc_name", "prop_id", "lock_id", "mirror_id", "switch_id", "brazier_id"]:
 		var v = n.get(key)
 		if v != null and str(v) != "":
 			return "%s %s=%s" % [kind, key, v]

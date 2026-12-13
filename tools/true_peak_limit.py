@@ -15,15 +15,19 @@ overshooting moments are touched.
 
 Usage:
   tools/true_peak_limit.py in.ogg out.ogg [--ceiling-db -1.0]
+  tools/true_peak_limit.py --selftest   limit a planted overshoot, in the repo's tmp/
 """
 
 import argparse
+import os
 import subprocess
 import sys
 import tempfile
 import wave
 
 import numpy as np
+
+from repo_scratch import run_selftest, scratch_dir
 
 
 def _upsample4(x: np.ndarray) -> np.ndarray:
@@ -91,7 +95,7 @@ def probe(path: str) -> tuple[int, int]:
 def _read(path: str, sr: int) -> tuple[np.ndarray, int]:
     """Decode at the file's OWN rate. `sr` is passed in rather than chosen here so one probe
     answers for both the decode and the encode, and they cannot drift apart."""
-    with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
+    with tempfile.NamedTemporaryFile(suffix=".wav", dir=scratch_dir()) as tmp:
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", path,
                         "-ar", str(sr), tmp.name], check=True)
         w = wave.open(tmp.name)
@@ -103,6 +107,8 @@ def _read(path: str, sr: int) -> tuple[np.ndarray, int]:
 
 
 def main() -> int:
+    if sys.argv[1:] == ["--selftest"]:
+        return run_selftest(_selftest)
     ap = argparse.ArgumentParser()
     ap.add_argument("src")
     ap.add_argument("dst")
@@ -133,7 +139,7 @@ def main() -> int:
     y = x
     for headroom in (0.0, 1.0, 2.0, 3.0):
         y = limit(x, sr, target - headroom)
-        with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
+        with tempfile.NamedTemporaryFile(suffix=".wav", dir=scratch_dir()) as tmp:
             with wave.open(tmp.name, "wb") as w:
                 w.setnchannels(1)
                 w.setsampwidth(2)
@@ -161,6 +167,45 @@ def main() -> int:
     print(f"  true peak {before:+.1f} -> {after:+.1f} dBTP "
           f"— FAILED to reach {target:+.1f} even with 3 dB of extra headroom", file=sys.stderr)
     return 1
+
+
+def _selftest() -> int:
+    """Limit a planted mono 44.1 kHz overshoot end to end through main().
+
+    Reaches ffmpeg, ffprobe and two files in a folder under the repo's tmp/, which it deletes.
+    """
+    import shutil
+    p = f = 0
+
+    def chk(name, cond, detail=""):
+        nonlocal p, f
+        p, f = (p + 1, f) if cond else (p, f + 1)
+        print("  %s  %s%s" % ("ok  " if cond else "FAIL", name, ("  " + detail) if detail else ""))
+
+    d = tempfile.mkdtemp(prefix="tplimit_", dir=scratch_dir())
+    argv = sys.argv
+    try:
+        src, out = d + "/hot.wav", d + "/limited.ogg"
+        # ffmpeg's sine is 1/8 of full scale, so x7.6 peaks near -0.45 dBFS, over a -1.0 ceiling.
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+                        "-i", "sine=f=997:d=1:sample_rate=44100,volume=7.6", src], check=True)
+        sr, _ = probe(src)
+        x, _ = _read(src, sr)
+        chk("the plant really overshoots the ceiling", true_peak_db(x) > -1.0, "%+.2f dBTP" % true_peak_db(x))
+        sys.argv = [argv[0], src, out, "--ceiling-db", "-1.0"]
+        rc = main()
+        chk("main() limits it and exits 0", rc == 0, "rc=%s" % rc)
+        fmt = probe(out) if os.path.exists(out) else None
+        chk("the output keeps the source's rate and channel count", fmt == (sr, 1), "%s" % (fmt,))
+        if fmt:
+            y, _ = _read(out, sr)
+            chk("the shipped .ogg sits at or under the ceiling", true_peak_db(y) <= -1.0,
+                "%+.2f dBTP" % true_peak_db(y))
+    finally:
+        sys.argv = argv
+        shutil.rmtree(d, ignore_errors=True)
+    print("selftest: %d passed, %d failed" % (p, f))
+    return 1 if f else 0
 
 
 if __name__ == "__main__":

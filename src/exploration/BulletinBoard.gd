@@ -109,7 +109,7 @@ func _input(event: InputEvent) -> void:
 	var ilm = get_tree().root.get_node_or_null("InputLockManager") if is_inside_tree() else null
 	if ilm and ilm.is_locked():
 		return
-	if _player_in_zone and not _busy and event.is_action_pressed("ui_accept"):
+	if _player_in_zone and not _busy and event.is_action_pressed("ui_accept") and not InteractGeometry.press_yields_to_nearer(self):
 		get_viewport().set_input_as_handled()
 		_busy = true
 		await _examine()

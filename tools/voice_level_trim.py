@@ -234,6 +234,10 @@ def selftest():
     chk("...and is NOT also in the party class, so it gets one target", cb["party"] == (["voice_x_1"], TARGET_LUFS))
     chk("CONTROL: the two classes never share a key", not (set(cb["party"][0]) & set(cb["line"][0])))
 
+    ## BASE_DB is a copy of the game's voice-player level; every headroom figure above rests on it.
+    m = re.search(r"const VOICE_PLAYER_BASE_DB\s*:\s*float\s*=\s*(-?[0-9.]+)", io.open("src/audio/SoundManager.gd", encoding="utf-8").read())
+    chk("BASE_DB is SoundManager.VOICE_PLAYER_BASE_DB", m is not None and abs(float(m.group(1)) - BASE_DB) < 0.001)
+
     ## The refusals. A clip that will not measure must not receive a gain computed from a default.
     chk("loudness() returns None rather than a number for a non-file",
         loudness("tools/voice_level_trim.py") is None)

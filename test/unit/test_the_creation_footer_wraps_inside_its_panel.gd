@@ -8,12 +8,10 @@ extends GutTest
 ## would cap 150% at 200%'s size, which test_new_game_follows_text_size reds).
 
 const CreationScript = preload("res://src/ui/CharacterCreationScreen.gd")
-## The ladder is PARTITIONED: 200% is the known-open case. There the 3x face makes the option rows taller than their
-## 24 px slots, two bar lines would land on them, and the bar stays one line as on main until that screen is reworked
-## (test_at_200_the_bar_is_left_as_it_was pins it, so it cannot change silently).
-const PRESETS: Array = [0.8, 1.0, 1.25, 1.5]
-const LABELS: Array = ["80%", "100%", "125%", "150%"]
-const NOT_FIXED: Array = [2.0]
+## Every Text Size: the panel's text is one size and the panel scales (test_the_new_game_panel_scales_its_text_once),
+## so the bar wraps and fits the same way at each.
+const PRESETS: Array = [0.8, 1.0, 1.25, 1.5, 2.0]
+const LABELS: Array = ["80%", "100%", "125%", "150%", "200%"]
 
 var _orig_scale: float = 1.0
 
@@ -94,12 +92,3 @@ func test_the_bar_sits_between_the_last_option_and_the_buttons() -> void:
 		assert_lte(bar_ink_bottom, button_ink_top,
 			"Text Size %s: the bar's letters end at %.0f and START ADVENTURE's begin at %.0f" % [LABELS[i], bar_ink_bottom, button_ink_top])
 
-
-func test_at_200_the_bar_is_left_as_it_was() -> void:
-	## The known-open case, pinned so it cannot change silently: one line, all six routes, starting where it did.
-	for s in NOT_FIXED:
-		var cc: Control = await _build_at(s)
-		var bar := _bar(cc)
-		assert_not_null(bar, "CONTROL: the instruction bar exists at %s" % s)
-		assert_eq(bar.text.count("\n"), 0, "at %s the bar stays one line (two would land on the option rows)" % s)
-		assert_eq(bar.position.y, float(CreationScript.PANEL_HEIGHT - 60), "and keeps the one-line bar's place")

@@ -120,6 +120,7 @@ const NO_ROW_NEEDED := {
 
 ## Human-facing words that count as advertising each action.
 const ADVERTISED_AS := {
+	"field_auto_heal": "Auto-Heal",
 	"ui_accept": "Confirm",
 	"ui_cancel": "Cancel",
 	"ui_menu": "Start",

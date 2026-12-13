@@ -28,6 +28,23 @@ func _cutscene_lines(node: Variant, canon: String, out: Array) -> void:
 			_cutscene_lines(v, canon, out)
 
 
+## The pools a fight speaks aloud (test_a_voiced_boss_has_no_silent_line.BATTLE_POOLS) beyond the ones above; their recordings
+## landed in #424, so the "recording belongs to a line that still exists" guard has to read them too.
+const EXTRA_BATTLE_POOLS := ["automation_lines", "phase_transition_lines", "steal_success_lines", "counter_first_line", "phase_barks", "p3_mirror_barks"]
+
+
+func _pool_strings(node: Variant, out: Array) -> void:
+	if node is String:
+		out.append(node)
+	elif node is Array:
+		for v in node:
+			_pool_strings(v, out)
+	elif node is Dictionary:
+		for k in node:
+			if not str(k).begins_with("_") and str(k) not in ["id", "name", "bias", "description"]:
+				_pool_strings(node[k], out)
+
+
 ## Every line a panel can show for this boss, as the panel shows it.
 func _authored(canon: String) -> Array:
 	var out: Array = []
@@ -66,6 +83,13 @@ func _authored(canon: String) -> Array:
 				for l in (sig as Dictionary).get(pool, []):
 					if not str(l).strip_edges().begins_with("*"):
 						out.append(DialoguePrompts.spoken_line(str(l)))
+	for pool in EXTRA_BATTLE_POOLS:
+		var extra: Array = []
+		_pool_strings(bd.get(pool), extra)
+		for l in extra:
+			var t := str(l).strip_edges()
+			if t != "" and not t.begins_with("*"):
+				out.append(DialoguePrompts.spoken_line(t))
 	# A cadence boss speaks its charge barks and its broken-charge bark (cowir-ai, BattleManager._speak_boss_bark).
 	for l in bd.get("charge_barks", []):
 		out.append(str(l))

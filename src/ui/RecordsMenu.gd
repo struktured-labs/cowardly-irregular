@@ -30,27 +30,14 @@ func _fmt_playtime() -> String:
 	return "%dh %02dm %02ds" % [secs / 3600, (secs % 3600) / 60, secs % 60]
 
 
-## autogrind_history.json records twelve fields per session and the page showed only how many
-## sessions there were. Same machine-global scope as the count beside them (#193).
+## This run's best grind and time automated (#193), kept on GameState by AutogrindSystem.fold_session_into_run.
+## They read the machine-global history until 2026-12-12, so a New Game showing 0 sessions still showed another save's best grind.
 func _grind_highlights() -> Dictionary:
 	var out := {"best": {}, "total_sec": 0.0}
-	if AutogrindSystem == null or not ("session_history" in AutogrindSystem):
+	if GameState == null or not ("autogrind_best" in GameState):
 		return out
-	for entry in AutogrindSystem.session_history:
-		if typeof(entry) != TYPE_DICTIONARY:
-			continue
-		out["total_sec"] = float(out["total_sec"]) + float(entry.get("duration_sec", 0.0))
-		## ⛔ RANKED BY TOTAL EXP, NOT BY RATE. exp_per_min divides by a duration that can be a
-		## fraction of a second, so it grows without bound as a session gets shorter: in his real
-		## history a 2-battle 1.12s run scored 48,737/min and outranked a 15-battle run that earned
-		## six times the EXP. MIN_RATE_WINDOW_MINUTES floors the divisor at one second, which is far
-		## too small to make two sessions of different lengths comparable.
-		## A session that fought nothing is an aborted start, not a grind -- 4 of his 10 are.
-		if int(float(entry.get("battles", 0))) < 1:
-			continue
-		var best: Dictionary = out["best"]
-		if best.is_empty() or float(entry.get("total_exp", 0.0)) > float(best.get("total_exp", 0.0)):
-			out["best"] = entry
+	out["best"] = (GameState.autogrind_best as Dictionary).duplicate()
+	out["total_sec"] = float(GameState.autogrind_seconds)
 	return out
 
 

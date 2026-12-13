@@ -333,6 +333,7 @@ def transparent_bg(img: Image.Image, threshold: int = 240) -> Image.Image:
 def call_gpt(client, prompt, refs, quality, max_retries=3, background=None):
     # background="transparent" asks the model for real alpha; None keeps every existing caller's request unchanged
     extra = {"background": background} if background else {}
+    last = None
     for attempt in range(max_retries):
         try:
             resp = client.images.edit(model="gpt-image-1", image=refs,
@@ -340,17 +341,85 @@ def call_gpt(client, prompt, refs, quality, max_retries=3, background=None):
                                        quality=quality, n=1, **extra)
             return Image.open(io.BytesIO(base64.b64decode(resp.data[0].b64_json)))
         except Exception as e:
+            last = e
             msg = str(e).lower()
+            # An empty account ALSO answers 429 ("You have no credits remaining", insufficient_quota),
+            # so this must be tested BEFORE the rate-limit arm. In the other order an out-of-credits
+            # run slept 30+60+90 s per asset and died as a reasonless "failed after retries"
+            # (2026-12-10, rogue hit_<world>: "Generated 0/5" and no word about money).
+            if any(k in msg for k in BILLING_MARKERS):
+                raise RuntimeError(f"OpenAI refused on billing, not retrying: {e}") from e
             if "rate" in msg or "429" in msg:
+                print(f"  Rate-limited: {e}; retry", file=sys.stderr)
                 time.sleep(30 * (attempt + 1))
-            elif any(k in msg for k in ("billing", "quota", "insufficient")):
-                raise
             else:
-                print(f"  Error: {e}; retry"); time.sleep(5)
-    raise RuntimeError("failed after retries")
+                print(f"  Error: {e}; retry", file=sys.stderr); time.sleep(5)
+    raise RuntimeError(f"failed after {max_retries} retries; last error: {last}")
+
+
+BILLING_MARKERS = ("billing", "quota", "insufficient", "credit")
+
+
+def _selftest():
+    """call_gpt against a fake client: no network, no SDK, sleeps recorded not slept."""
+    global time
+    real_time, slept = time, []
+
+    class _T:
+        @staticmethod
+        def sleep(s): slept.append(s)
+
+    def png_b64():
+        b = io.BytesIO(); Image.new("RGBA", (2, 2)).save(b, "PNG")
+        return base64.b64encode(b.getvalue()).decode()
+
+    class Client:
+        def __init__(self, script):
+            self.script, self.calls = list(script), 0
+            self.images = self
+        def edit(self, **kw):
+            self.calls += 1
+            step = self.script.pop(0)
+            if isinstance(step, Exception):
+                raise step
+            return type("R", (), {"data": [type("D", (), {"b64_json": png_b64()})()]})()
+
+    no_credits = Exception("Error code: 429 - {'error': {'message': 'You have no credits remaining. "
+                           "Please add credits to continue.', 'type': 'insufficient_quota', "
+                           "'code': 'insufficient_quota'}}")
+    rate = Exception("Error code: 429 - {'error': {'message': 'Rate limit reached for images per minute'}}")
+    flaky = Exception("Error code: 500 - server error")
+    fails = []
+    time = _T
+    try:
+        # (name, script, wants_image, wanted calls, wanted sleeps, text the raised error must carry)
+        for name, script, wants_image, calls, sleeps, carries in [
+            ("no credits is refused at once, not slept on", [no_credits], False, 1, [], "no credits remaining"),
+            ("a real rate limit is waited out", [rate, "ok"], True, 2, [30], None),
+            ("a flaky error is retried", [flaky, "ok"], True, 2, [5], None),
+            ("exhausted retries name the last error", [flaky] * 3, False, 3, [5, 5, 5], "500 - server error"),
+            ("control: a clean call neither sleeps nor raises", ["ok"], True, 1, [], None),
+        ]:
+            slept.clear(); c = Client(script); got, err = None, None
+            try:
+                got = call_gpt(c, "p", [], "low")
+            except Exception as e:
+                err = str(e)
+            ok = ((got is not None) == wants_image and c.calls == calls and slept == sleeps
+                  and (carries is None or (err is not None and carries in err)))
+            if not ok:
+                fails.append(f"{name}: image={got is not None} calls={c.calls} slept={slept} err={err!r}")
+    finally:
+        time = real_time
+    for f in fails:
+        print(f"SELFTEST FAIL: {f}")
+    print(f"call_gpt selftest: {5 - len(fails)}/5 cases passed")
+    return 1 if fails else 0
 
 
 def main():
+    if "--selftest" in sys.argv[1:]:
+        return _selftest()
     ap = argparse.ArgumentParser()
     ap.add_argument("--ids", nargs="+", default=list(PORTRAITS))
     ap.add_argument("--quality", choices=["low", "medium", "high"], default="high")

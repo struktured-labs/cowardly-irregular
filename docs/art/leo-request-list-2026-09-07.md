@@ -123,6 +123,10 @@ quantized to the village palette (tools/gen_castle_vista_gptimage.py), with a
 hand-pixel procedural fallback (`castle_harmonia_vista_hand.png`,
 tools/gen_castle_vista.py), both added 2026-11-30 after Carmelo called the old
 one "a joke". Your own castle at the same size would replace it outright.
+The green triangle trees that sat between that castle and the village wall are also a
+STAND-IN today (`assets/sprites/vista/castle_harmonia_tree_0.png`–`_4.png`, five evergreens
+at 16–22×24–40, gpt-image-2 via tools/gen_castle_treeline.py, added 2026-12-05). Your own
+distant treeline at the same scale would replace them.
 
 
 ## 11. Inn night — painted plates are STAND-IN (added 2026-11-30)

@@ -79,6 +79,17 @@ static func cost_line(map_id: String, cost: int) -> String:
 	return raw % cost
 
 
+## A village may name its own keeper ("name") and her walk sheet ("sprite"); {} keeps the world's innkeeper.
+static func keeper_override(map_id: String) -> Dictionary:
+	var entry: Dictionary = lines_for(map_id)
+	var out: Dictionary = {}
+	if str(entry.get("keeper_name", "")) != "":
+		out["name"] = str(entry["keeper_name"])
+	if str(entry.get("keeper_sprite", "")) != "":
+		out["sprite"] = str(entry["keeper_sprite"])
+	return out
+
+
 ## Speaker-prefixed ambient lines, in AMBIENT_KINDS order; empty when this village authored none.
 static func ambient_lines(map_id: String, speaker: String) -> Array:
 	var entry: Dictionary = lines_for(map_id)

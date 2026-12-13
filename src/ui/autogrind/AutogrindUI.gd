@@ -763,15 +763,15 @@ func _build_status_panel(panel_size: Vector2) -> Control:
 			var entry = history[history.size() - show_count + i]
 			var dur_min = int(entry.get("duration_sec", 0)) / 60
 			var dur_sec = int(entry.get("duration_sec", 0)) % 60
-			var line_text = "#%d  %db  %dxp  %d:%02d  %s" % [
-				history.size() - show_count + i + 1,
+			var line_text = "%s  %db  %dxp  %d:%02d  %s" % [
+				_session_when(entry),
 				entry.get("battles", 0),
 				entry.get("total_exp", 0),
 				dur_min, dur_sec,
 				entry.get("reason", "?"),
 			]
 			var line = Label.new()
-			line.text = line_text
+			line.text = _fit_session_row(line_text, _session_row_width(panel_size))
 			line.position = Vector2(12, y)
 			line.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			line.add_theme_color_override("font_color", Color(0.6, 0.6, 0.7))
@@ -936,7 +936,7 @@ func _build_footer(vp_size: Vector2) -> void:
 	_add_pixel_border(pd_btn, pd_btn.size)
 
 	_permadeath_toggle_label = Label.new()
-	_permadeath_toggle_label.text = "OPTIONS / [P] PERMADEATH: %s" % ("ON" if _staking_on() else "OFF")
+	_permadeath_toggle_label.text = _permadeath_caption(_staking_on())
 	_permadeath_toggle_label.position = Vector2(_grew(8), tog_pad)
 	_permadeath_toggle_label.add_theme_font_size_override("font_size", tog_px)
 	_permadeath_toggle_label.add_theme_color_override(
@@ -1036,7 +1036,7 @@ func _toggle_px() -> int:
 func _toggle_w() -> float:
 	var ls_key: String = _pad_or_key(InputProfileManager.button_name_for_index(JOY_BUTTON_X), "H")
 	return maxf(_grew(200), maxf(_text_width_in_tree("%s LUDICROUS: OFF" % ls_key, _toggle_px()),
-		_text_width_in_tree("OPTIONS / [P] PERMADEATH: OFF", _toggle_px())) + 2.0 * _grew(8))
+		_text_width_in_tree(_permadeath_caption(false), _toggle_px())) + 2.0 * _grew(8))
 
 
 func _toggle_h() -> float:
@@ -2104,6 +2104,33 @@ func _options_ring_spec() -> Dictionary:
 	}
 
 
+## A RECENT SESSIONS row's width: the status panel less its 12 px indent and a 4 px right margin.
+func _session_row_width(panel_size: Vector2) -> float:
+	return maxf(1.0, panel_size.x - 16.0)
+
+
+## The panel does not clip and a Label grows to its text, so a long row's END (the stop reason) is cut to "…" until it fits.
+func _fit_session_row(text: String, width: float) -> String:
+	var f: Font = UiFont.display()
+	var px: int = TextScale.scaled(14)
+	if f == null or f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= width:
+		return text
+	var cut: String = text
+	while cut.length() > 1 and f.get_string_size(cut + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+		cut = cut.left(cut.length() - 1)
+	return cut.strip_edges(false, true) + "…"
+
+
+## When a session ran, as "MM-DD HH:MM" off its timestamp; "#N" was its slot in a history capped at 10, so the newest always read #10.
+func _session_when(entry: Dictionary) -> String:
+	var ts: String = str(entry.get("timestamp", ""))
+	var m := RegEx.create_from_string("^\\d{4}-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})")
+	var r: RegExMatch = m.search(ts)
+	if r == null:
+		return "—"
+	return "%s-%s %s:%s" % [r.get_string(1), r.get_string(2), r.get_string(3), r.get_string(4)]
+
+
 ## Slots 1-3 always (an empty one says so), plus a row for every further slot that holds a preset.
 ## The saved slot a number key loads ([4]..[9]), or -1; each key is spelled out so the binding guards can read it.
 func _custom_slot_for_key(keycode: int) -> int:
@@ -2214,6 +2241,26 @@ func _options_row_name(id: String) -> String:
 			var paren := label.rfind("(")
 			return (label.substr(0, paren) if paren > 0 else label).strip_edges()
 	return ""
+
+
+## A refusal's way to a verb: the key and the ring row on a keyboard; with a pad, the shoulders that open the ring instead of a key it lacks.
+func _options_route(key: String, row_id: String, device_name: String = "") -> String:
+	var row: String = _options_row_name(row_id)
+	var l_sh: String = InputProfileManager.button_name_for_index(JOY_BUTTON_LEFT_SHOULDER, device_name)
+	if l_sh == "":
+		return "[%s], or OPTIONS ▸ %s" % [key, row]
+	var r_sh: String = InputProfileManager.button_name_for_index(JOY_BUTTON_RIGHT_SHOULDER, device_name)
+	return "%s/%s OPTIONS ▸ %s" % [l_sh, r_sh, row]
+
+
+## A pad has no P key: it reaches permadeath through the options ring its shoulders open, so name those.
+func _permadeath_caption(on: bool, device_name: String = "") -> String:
+	var state: String = "ON" if on else "OFF"
+	var l_sh: String = InputProfileManager.button_name_for_index(JOY_BUTTON_LEFT_SHOULDER, device_name)
+	if l_sh == "":
+		return "OPTIONS / [P] PERMADEATH: %s" % state
+	var r_sh: String = InputProfileManager.button_name_for_index(JOY_BUTTON_RIGHT_SHOULDER, device_name)
+	return "%s/%s OPTIONS / PERMADEATH: %s" % [l_sh, r_sh, state]
 
 
 ## Pad name AND keyboard key when a pad is present; the key alone when it is not.
@@ -3627,7 +3674,7 @@ func _import_scripts() -> void:
 
 	var files = ScriptShareManager.list_exports()
 	if files.is_empty():
-		_log_message("[color=yellow]No export files found. Export first: [E], or OPTIONS ▸ %s.[/color]" % _options_row_name("export"))
+		_log_message("[color=yellow]No export files found. Export first: %s.[/color]" % _options_route("E", "export"))
 		return
 
 	## ⛔ EVERY FILE HERE CAME FROM list_exports(), SO NO REFUSAL ON THIS PATH IS A DESIGNED
@@ -4360,7 +4407,7 @@ func _save_current_as_preset() -> void:
 
 	var slot = _custom_presets.size()
 	if slot >= MAX_CUSTOM_PRESETS:
-		_log_message("[color=yellow]Max %d custom presets. Delete one first: [D], or OPTIONS ▸ %s.[/color]" % [MAX_CUSTOM_PRESETS, _options_row_name("delete_preset")])
+		_log_message("[color=yellow]Max %d custom presets. Delete one first: %s.[/color]" % [MAX_CUSTOM_PRESETS, _options_route("D", "delete_preset")])
 		return
 
 	var preset = {
@@ -4460,6 +4507,31 @@ func _write_presets_atomic(path: String, payload: Variant, what: String) -> bool
 
 
 
+## Keep each entry the console can draw and load (a Dictionary with a rules Array), up to MAX_CUSTOM_PRESETS; warn per drop.
+## One hand-edited bad entry used to reach preset.get() in _build_status_panel, aborting it and taking the whole panel with it.
+func _presets_from_json(data: Array) -> Array:
+	var kept: Array = []
+	for i in data.size():
+		var e: Variant = data[i]
+		if typeof(e) != TYPE_DICTIONARY or typeof((e as Dictionary).get("rules")) != TYPE_ARRAY:
+			push_warning("[AUTOGRIND] Custom preset #%d in %s is not a preset with a rules list (%s); skipped, the rest load" % [i + 1, CUSTOM_PRESETS_PATH, str(e).left(60)])
+			continue
+		if kept.size() >= MAX_CUSTOM_PRESETS:
+			push_warning("[AUTOGRIND] %s holds more than %d presets; #%d and later have no number key and were not loaded" % [CUSTOM_PRESETS_PATH, MAX_CUSTOM_PRESETS, i + 1])
+			break
+		var p: Dictionary = (e as Dictionary).duplicate(true)
+		p["name"] = str(p.get("name", "Custom %d" % (kept.size() + 1)))
+		kept.append(p)
+	return kept
+
+
+## Every entry the file held, junk included, kept beside it before a load drops any, so the next save cannot lose them; "" if not kept.
+func _keep_dropped_presets_copy(entries: Array, path: String) -> String:
+	if AutogrindSystem._test_disable_persistence: return ""
+	var copy_path: String = path + ".dropped"
+	return copy_path if _write_presets_atomic(copy_path, entries, "_keep_dropped_presets_copy") else ""
+
+
 func _load_custom_presets() -> void:
 	"""Load custom presets from user://.
 
@@ -4486,5 +4558,8 @@ func _load_custom_presets() -> void:
 	if not (json.data is Array):
 		push_warning("[AUTOGRIND] Custom presets parsed but root is not an Array (got %s) — file shape changed or hand-edited to wrong root; presets will not load this session" % typeof(json.data))
 		return
-	_custom_presets = json.data
+	_custom_presets = _presets_from_json(json.data)
+	if _custom_presets.size() < (json.data as Array).size():
+		var kept_at: String = _keep_dropped_presets_copy(json.data, CUSTOM_PRESETS_PATH)
+		push_warning("[AUTOGRIND] %d of %d entries in %s were not loaded; your next preset save rewrites the file without them. The original is kept at %s" % [(json.data as Array).size() - _custom_presets.size(), (json.data as Array).size(), CUSTOM_PRESETS_PATH, kept_at if kept_at != "" else "(copy FAILED)"])
 	print("[AUTOGRIND] Loaded %d custom presets" % _custom_presets.size())

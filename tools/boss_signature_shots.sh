@@ -2,8 +2,10 @@
 # W1 boss signatures recorded in a REAL battle -> tmp/boss_sig/<boss>.mp4 (+ .gif). Sandboxed user://, pads hidden.
 # Usage: tools/boss_signature_shots.sh [boss_id ...] [--speed=0.375]
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/xvfb_guard.sh"  # /tmp-space + WAYLAND guard (cowardly-irregular#515)
 cd "$(dirname "$0")/.."
 command -v xvfb-run >/dev/null || { echo "[bosssig] xvfb-run missing"; exit 3; }
+xvfb_guard "[bosssig]" || exit 3
 command -v ffmpeg >/dev/null || { echo "[bosssig] ffmpeg missing"; exit 3; }
 SPEED=0.375
 EXTRA=()

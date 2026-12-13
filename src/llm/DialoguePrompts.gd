@@ -1830,6 +1830,103 @@ static func spoken_line(line: String) -> String:
 	return s
 
 
+## Punctuation stripped from a nonverbal token ("SQUEAK!!" -> "SQUEAK").
+const _NONVERBAL_TRIM := ".,!?;:~-()[]{}<>\"'* "
+
+## A line that is only a vocal sound (SQUEAK., Squeeeak!, *squeak*, SQUEAK SQUEAK!)
+## maps to the SFX that should play instead of TTS; else "".
+static func nonverbal_vocal_sfx(text: String) -> String:
+	var plan: Dictionary = vocal_sfx_plan(text)
+	return str(plan.get("sfx", "")) if str(plan.get("sfx_at", "")) == "only" else ""
+
+
+## What TTS should speak: the line with squeak vocalizations removed.
+## A pure squeak yields ""; a normal line is unchanged.
+static func tts_text(text: String) -> String:
+	return str(vocal_sfx_plan(text).get("spoken", ""))
+
+
+## Splits a line into the SFX to play and the words still meant to be voiced.
+## Keys: sfx ("" or "rat_king_squeak"), spoken (TTS remainder), sfx_at ("none"|"only"|"start"|"end"|"both").
+## Displayed text is left alone; only the voice path uses this.
+static func vocal_sfx_plan(text: String) -> Dictionary:
+	var empty: Dictionary = {"sfx": "", "spoken": "", "sfx_at": "none"}
+	var s: String = spoken_line(text).strip_edges().replace("*", "")
+	if s.length() >= 2 and s[0] == s[s.length() - 1] and (s[0] == "'" or s[0] == "\""):
+		s = s.substr(1, s.length() - 2).strip_edges()
+	# Unquoted "Speaker: SQUEAK." keeps the prefix in spoken_line; plan from the body
+	# only when that body is (or starts with) a vocalization, so a title like
+	# "MEMORY ALLOCATION ERROR: party.mp..." is left alone.
+	var colon: int = s.find(": ")
+	if colon > 0 and colon <= 40:
+		var body: String = s.substr(colon + 2).strip_edges()
+		if body.length() >= 2 and body[0] == body[body.length() - 1] and (body[0] == "'" or body[0] == "\""):
+			body = body.substr(1, body.length() - 2).strip_edges()
+		if body != "":
+			var first_parts: PackedStringArray = body.split(" ", false)
+			if first_parts.size() > 0 and _sfx_for_nonverbal_token(_token_core(first_parts[0])) != "":
+				s = body
+	if s == "":
+		return empty
+	var kept: PackedStringArray = PackedStringArray()
+	var flags: Array[bool] = []
+	for raw in s.split(" ", false):
+		var core: String = _token_core(raw)
+		if core == "":
+			continue
+		var key: String = _sfx_for_nonverbal_token(core)
+		if key == "":
+			kept.append(raw)
+			flags.append(false)
+		else:
+			flags.append(true)
+	var has_vocal: bool = false
+	for flag in flags:
+		if flag:
+			has_vocal = true
+			break
+	var sfx: String = "rat_king_squeak" if has_vocal else ""
+	if sfx == "":
+		return {"sfx": "", "spoken": s, "sfx_at": "none"}
+	if kept.is_empty():
+		return {"sfx": sfx, "spoken": "", "sfx_at": "only"}
+	var spoken: String = " ".join(kept).strip_edges()
+	# A leftover parenthetical translation: "SQUEAK! (How DARE you...)" -> "How DARE you..."
+	if spoken.length() >= 2 and spoken.begins_with("(") and spoken.ends_with(")"):
+		spoken = spoken.substr(1, spoken.length() - 2).strip_edges()
+	var leading: bool = flags.size() > 0 and bool(flags[0])
+	var trailing: bool = flags.size() > 0 and bool(flags[flags.size() - 1])
+	var at: String = "both"
+	if leading and not trailing:
+		at = "start"
+	elif trailing and not leading:
+		at = "end"
+	elif leading and trailing:
+		at = "both"
+	else:
+		at = "start"
+	return {"sfx": sfx, "spoken": spoken, "sfx_at": at}
+
+
+static func _token_core(raw: String) -> String:
+	var tok: String = raw.strip_edges()
+	while tok.length() > 0 and _NONVERBAL_TRIM.find(tok[0]) >= 0:
+		tok = tok.substr(1)
+	while tok.length() > 0 and _NONVERBAL_TRIM.find(tok[tok.length() - 1]) >= 0:
+		tok = tok.substr(0, tok.length() - 1)
+	return tok
+
+
+## "squeak" / "squeeeak" (any run of e's) -> the existing rat_king_squeak cue.
+static func _sfx_for_nonverbal_token(tok: String) -> String:
+	var t: String = tok.to_lower()
+	if t.begins_with("sque") and t.ends_with("ak") and t.length() >= 6:
+		var mid: String = t.substr(4, t.length() - 6)
+		if mid.replace("e", "") == "":
+			return "rat_king_squeak"
+	return ""
+
+
 ## The reply shape the server enforces: intent_id limited to this phase's listed ids; {} with none listed, so the guard's own schema is sent.
 static func boss_intent_wire_schema(available_intents: Array) -> Dictionary:
 	var ids: Array = []

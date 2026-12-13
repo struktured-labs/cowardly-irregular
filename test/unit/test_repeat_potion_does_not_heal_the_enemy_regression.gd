@@ -199,7 +199,7 @@ func test_a_repeated_party_potion_aimed_only_at_the_ko_heals_one_living_ally() -
 	assert_gt(ada.max_hp - ada_before, one * 2, "Ada has room to show a second heal")
 	_bm._execute_item(ada, "mega_potion", targets)
 	assert_eq(ada.current_hp - ada_before, one, "the lowest-HP living ally is healed once")
-	assert_eq(cy.current_hp, cy_before, "the other living ally is not also healed")
+	assert_gt(cy.current_hp, cy_before, "an all-ally heal also reaches the other living ally (battle 2026-12-12)")
 	assert_eq(slime.current_hp, slime_before, "the party potion must not heal the enemy")
 	assert_eq(ada.get_item_count("mega_potion"), 0, "one party potion is spent")
 

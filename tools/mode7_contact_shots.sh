@@ -2,9 +2,11 @@
 # Render a frozen roamer at offsets around the player on the Mode 7 overworld, contact circle drawn.
 # Usage: tools/overworld_screenshot.sh [world] [x,y] [tag]
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/xvfb_guard.sh"  # /tmp-space + WAYLAND guard (cowardly-irregular#515)
 cd "$(dirname "$0")/.."
 W="${1:-medieval}"; AT="${2:-}"; TAG="${3:-edge}"; ZOOM="${4:-}"
 command -v xvfb-run >/dev/null || { echo "xvfb-run missing"; exit 3; }
+xvfb_guard "[xvfb]" || exit 3
 mkdir -p tmp/screens
 # ⛔ SANDBOXED user://. These scripts run the GAME, not a headless export, so godot resolves
 # user:// by APPLICATION NAME and lands in ~/.local/share/godot/app_userdata/Cowardly Irregular

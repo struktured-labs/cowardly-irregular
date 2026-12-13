@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Royal Flush (t337u) recorded in a REAL battle -> tmp/royal_flush_shots/f*.png + royal_flush.gif/.mp4. Headless X (xvfb-run), Dummy audio, sandboxed user://.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/xvfb_guard.sh"  # /tmp-space + WAYLAND guard (cowardly-irregular#515)
 cd "$(dirname "$0")/.."
+xvfb_guard "[flush]" || exit 3
 SPEED="${1:-0.5}"
 D=tmp/royal_flush_shots; rm -rf "$D"; mkdir -p "$D"
 _XDG="$PWD/tmp/flushshot_xdg"; rm -rf "$_XDG"; mkdir -p "$_XDG"

@@ -366,6 +366,7 @@ static func wrapped_height(lbl: Label, width: float) -> float:
 
 func _build_ui() -> void:
 	"""Build the menu UI"""
+	PadCaptionRefresh.watch(self, _build_ui)  # footer names the pad; rebuild when it comes, goes or is rebound
 	_k = float(TextScale.scaled(100)) / 100.0
 	for child in get_children():
 		child.name = "Freed%d" % child.get_instance_id()   # so this build's named nodes (Footer, ZoomedDetails) keep their names

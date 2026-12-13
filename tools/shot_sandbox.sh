@@ -25,10 +25,12 @@
 #     HOME=<fake> godot --headless --check-only -s <file>   EC=0, writes logs/godot.log
 # A parse check reads as static and is not: it boots the engine, which opens user://logs/
 # before anything else. Every bare --check-only I ran tonight cost a slot from a ring of five.
+. "$(dirname "${BASH_SOURCE[0]}")/xvfb_guard.sh"  # /tmp-space + WAYLAND guard (cowardly-irregular#515)
 shot_sandbox_run() {
     local _gd="$1"; shift
     [ -f "$_gd" ] || { echo "[shot] no such tool: $_gd" >&2; return 2; }
     command -v xvfb-run >/dev/null || { echo "[shot] xvfb-run missing" >&2; return 3; }
+    xvfb_guard "[shot]" || return 3
     local _xdg="$PWD/tmp/shot_xdg"
     mkdir -p "$_xdg" || { echo "[shot] cannot create the sandbox at $_xdg" >&2; return 2; }
     local _ec=0

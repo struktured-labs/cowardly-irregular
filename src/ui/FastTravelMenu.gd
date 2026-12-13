@@ -74,6 +74,17 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_collect_rows()
 	_build_ui()
+	PadCaptionRefresh.watch(self, _refresh_for_pad)  # the paging hint names the pad; rebuild when it comes, goes or is rebound
+
+
+## _build_ui appends to the panel and the row refs without clearing, so a pad rebuild clears them first. Rows and selection stay.
+func _refresh_for_pad() -> void:
+	for c in get_children():
+		c.queue_free()
+	_highlight_refs.clear()
+	_cursor_refs.clear()
+	_scroll = null
+	_build_ui()
 
 
 func _collect_rows() -> void:

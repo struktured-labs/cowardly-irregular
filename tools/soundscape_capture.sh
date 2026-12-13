@@ -3,8 +3,10 @@
 # Usage: [TAKES="today proposed louder"] tools/soundscape_capture.sh [village ...]   (default: harmonia eldertree, take proposed).
 # Writes tmp/soundscape/<village>_<take>.mp4 + .ogg. Needs xvfb-run, a GL driver, ffmpeg.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/xvfb_guard.sh"  # /tmp-space + WAYLAND guard (cowardly-irregular#515)
 cd "$(dirname "$0")/.."
 command -v xvfb-run >/dev/null || { echo "[scape] xvfb-run missing"; exit 3; }
+xvfb_guard "[scape]" || exit 3
 command -v ffmpeg >/dev/null || { echo "[scape] ffmpeg missing"; exit 3; }
 VILLAGES=("$@"); [ "${#VILLAGES[@]}" -gt 0 ] || VILLAGES=(harmonia eldertree)
 # Sandboxed user:// (this runs the project, so it would otherwise reach his live profile) and his pads hidden.

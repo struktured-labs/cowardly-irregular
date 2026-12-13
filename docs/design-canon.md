@@ -211,6 +211,14 @@ The shipped roster is `data/jobs.json` (also listed in the README and in `CLAUDE
 
 **Narrative Integration:** Automation usage influences both personality expression and ending tone
 
+### 9a. The Automation Isn't the Audience
+
+*Carmelo, 2026-12-04 (lightly cleaned up from a voice conversation):*
+
+> The automation isn't the audience. The humans are. Autobattle is a tool players use to get through the grind, but the moments they choose to watch (boss intros, big spells, near-death music swells) are the ones that sell the game emotionally. We're not making art for a script to appreciate. We're making art for the player who steps back in and goes "whoa, when did that get so good." This is also why ability animations should be over-the-top even in an automation-forward game: the spectacle is for the human, not the AI. The tension is intentional. Players should feel tempted to autobattle but sad about missing the show.
+
+**In practice:** don't tone down spectacle (ability VFX, boss intros, music swells) just because a moment is often autobattled. Fast autobattle speeds can skip past it, but at normal speed it should still pay off for a player who chooses to watch.
+
 ---
 
 ## 10. Core Themes

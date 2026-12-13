@@ -10,6 +10,7 @@
     "glacius.wav": {"exaggeration": 0.5, "cfg_weight": 0.5, "seed": 42},
     "voltharion.wav": {"exaggeration": 0.95, "cfg_weight": 0.3, "seed": 42},
     "umbraxis.wav": {"exaggeration": 0.4, "cfg_weight": 0.5, "seed": 42},
-    "mordaine.wav": {"exaggeration": 0.45, "cfg_weight": 0.5, "seed": 42}
+    "mordaine.wav": {"exaggeration": 0.45, "cfg_weight": 0.5, "seed": 42},
+    "courtier.wav": {"exaggeration": 0.65, "cfg_weight": 0.4, "seed": 7}
   }
 }

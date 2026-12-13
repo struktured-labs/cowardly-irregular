@@ -301,8 +301,8 @@
     },
     "battle_mushroom": {
       "title_template": "Spore Cloud",
-      "style": "JRPG battle, creepy, E minor, slow drone, psychedelic, detuned, eerie, 90 BPM",
-      "prompt": "Creepy slow battle theme for fighting mushroom monsters, psychedelic detuned synths, spore-cloud atmosphere, hypnotic and unsettling, like the music itself is poisoned, droning bass underneath warbling melodic fragments"
+      "style": "SNES-era JRPG regular battle theme, 16-bit SPC700 soundfont, 138 BPM, F# minor mixolydian funk, bouncy squelchy synth-bass groove, marimba and vibraphone stabs, wobbly detuned square-wave lead, phaser synth pads, tight punchy drums with shaker, psychedelic bubbling arpeggios, playful trippy, instrumental, loopable",
+      "prompt": "A regular mushroom monster fight, a fast bouncy psychedelic funk romp. A squelchy synth-bass groove and tight punchy drums drive from the first beat, marimba and vibraphone stabs bounce on the offbeats, a wobbly detuned square-wave lead plays a catchy hook that warbles like a spore cloud, phaser-swirled pads and bubbling arpeggios. Light, quick and cartoonishly trippy, not a boss, not dark, not creepy, not slow, no long intro. Short compact loop of about 90 to 120 seconds with a quick bubbling breakdown, arriving back at full energy at the very end with no outro. Strictly instrumental."
     },
     "battle_imp": {
       "title_template": "Infernal Mischief",

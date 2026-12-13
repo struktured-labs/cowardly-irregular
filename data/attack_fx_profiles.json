@@ -1,0 +1,20 @@
+{
+  "_comment": "Per-class basic-attack VFX profiles, read by src/battle/AttackFxProfiles.gd and drawn by src/battle/AttackSignatureFx.gd ON TOP of the weapon hit spark (EffectSystem.spawn_hit_spark). Overlay only: every shape is code-drawn (Line2D/Polygon2D/CPUParticles2D), there are NO textures here and nothing is drawn on, over-written into, or substituted for an actor's sprite. The artist's frames (Leo -Uran-) are untouched. Keys are purely visual: signature, color, accent, size, life, freeze, strokes, stagger, offset_x, burst_count, burst_speed, shake_bonus, afterimages, flash_hold, screen_tint. NO profile may carry hit-stop, stage-hold, damage, hit-count or speed: those change turn pacing or balance and are Carmelo's ruling (AttackFxProfiles.FORBIDDEN_KEYS refuses them). Authored by grokbot-cowir-sprites (Grok Bot sprite lane) 2026-12-07.",
+  "profiles": {
+    "default": {"signature": "plain", "color": "#ffffff", "accent": "#ffffff", "life": 0.2},
+    "fighter": {"signature": "heavy_slash", "color": "#ff9a3c", "accent": "#fff4d6", "size": 1.25, "life": 0.26, "freeze": 0.06, "offset_x": 0.0, "burst_count": 18, "burst_speed": 380.0, "shake_bonus": 0.28, "afterimages": 0, "flash_hold": 0.05, "screen_tint": 0.0},
+    "rogue": {"signature": "twin_streak", "color": "#ff5a6e", "accent": "#ffffff", "size": 1.0, "life": 0.16, "strokes": 2, "stagger": 0.07, "burst_count": 8, "burst_speed": 300.0, "shake_bonus": 0.06, "afterimages": 2, "flash_hold": 0.0},
+    "mage": {"signature": "arcane_glyph", "color": "#b06cff", "accent": "#7fe8ff", "size": 1.0, "life": 0.32, "offset_x": 26.0, "burst_count": 14, "burst_speed": 220.0, "shake_bonus": 0.04, "afterimages": 0, "flash_hold": 0.0},
+    "cleric": {"signature": "holy_ring", "color": "#ffe27a", "accent": "#ffffff", "size": 1.1, "life": 0.34, "burst_count": 10, "burst_speed": 160.0, "shake_bonus": 0.08, "afterimages": 0, "flash_hold": 0.0, "screen_tint": 0.10},
+    "bard": {"signature": "sound_ripple", "color": "#5fd3a8", "accent": "#ffd1f0", "size": 1.0, "life": 0.36, "strokes": 3, "stagger": 0.04, "offset_x": 10.0, "burst_count": 6, "burst_speed": 140.0, "shake_bonus": 0.05, "afterimages": 0, "flash_hold": 0.0},
+    "guardian": {"signature": "heavy_slash", "color": "#eeb82e", "accent": "#fff6c8", "size": 1.15, "life": 0.24, "freeze": 0.05, "burst_count": 14, "burst_speed": 320.0, "shake_bonus": 0.22, "flash_hold": 0.04},
+    "bossbinder": {"signature": "heavy_slash", "color": "#c0392b", "accent": "#ffd0c8", "size": 1.2, "life": 0.24, "freeze": 0.05, "burst_count": 14, "burst_speed": 340.0, "shake_bonus": 0.2, "flash_hold": 0.04},
+    "ninja": {"signature": "twin_streak", "color": "#ff2828", "accent": "#ffe0e0", "size": 0.95, "life": 0.14, "strokes": 3, "stagger": 0.05, "burst_count": 6, "burst_speed": 320.0, "shake_bonus": 0.05, "afterimages": 3},
+    "skiptrotter": {"signature": "twin_streak", "color": "#7f9cc4", "accent": "#e6f0ff", "size": 0.95, "life": 0.15, "strokes": 2, "stagger": 0.06, "burst_count": 6, "burst_speed": 280.0, "shake_bonus": 0.05, "afterimages": 2},
+    "speculator": {"signature": "twin_streak", "color": "#f4c542", "accent": "#fff8d8", "size": 0.95, "life": 0.16, "strokes": 2, "stagger": 0.07, "burst_count": 10, "burst_speed": 260.0, "shake_bonus": 0.05, "afterimages": 1},
+    "summoner": {"signature": "arcane_glyph", "color": "#249fde", "accent": "#bff0ff", "size": 1.0, "life": 0.3, "offset_x": 26.0, "burst_count": 12, "burst_speed": 200.0, "shake_bonus": 0.04},
+    "time_mage": {"signature": "arcane_glyph", "color": "#d39a41", "accent": "#fff0c0", "size": 1.0, "life": 0.3, "offset_x": 26.0, "burst_count": 12, "burst_speed": 200.0, "shake_bonus": 0.04},
+    "necromancer": {"signature": "arcane_glyph", "color": "#7dbb4a", "accent": "#e0ffb0", "size": 1.0, "life": 0.3, "offset_x": 26.0, "burst_count": 12, "burst_speed": 200.0, "shake_bonus": 0.04},
+    "scriptweaver": {"signature": "sound_ripple", "color": "#98af70", "accent": "#f0ffd8", "size": 0.95, "life": 0.32, "strokes": 3, "stagger": 0.04, "offset_x": 10.0, "burst_count": 6, "burst_speed": 140.0, "shake_bonus": 0.04}
+  }
+}

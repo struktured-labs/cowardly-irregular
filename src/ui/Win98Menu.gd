@@ -239,6 +239,11 @@ var _panel_fill: ColorRect = null
 const TILE_SIZE = 6
 const ITEM_HEIGHT = 24
 const MENU_PADDING = 12
+## How far a selected row's cursor and highlight reach past the row on each side; the row window keeps that room.
+const ROW_OVERHANG := 4
+## The row's left gutter at 100%, where the cursor glyph already fits.
+const LABEL_GUTTER_MIN := 10
+const CURSOR_GLYPH := "▶"
 ## Hard ceiling so a tall menu SCROLLS instead of running off the bottom of the screen.
 ## struktured playtest 2026-08-22: "bard menu is cutoff on bottom" — Bard ran 10-11 rows and
 ## menu_height had no cap, so _clamp_to_screen computed a negative y, hit its `y < 0` branch,
@@ -270,7 +275,7 @@ var _width_cap: int = 0
 ## floor and bright battle backgrounds. A menu you cannot read is worse than one that covers
 ## scenery, and fading the border is what costs legibility, not fading the fill.
 const PANEL_ALPHA := 0.55
-const OVERLAP_PANEL_ALPHA := 0.94
+const OVERLAP_PANEL_ALPHA := 1.0
 const SUBMENU_DELAY = 0.12  # Delay before submenu expands
 
 
@@ -571,7 +576,8 @@ func _update_tooltip() -> void:
 func _tooltip_backing() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	var bg: Color = style.get("bg", Color(0.1, 0.1, 0.2))
-	sb.bg_color = Color(bg.r, bg.g, bg.b, 0.88)
+	## Opaque with its list when that list rests on its parent, so no parent row reads through the description (cowir-main 26913).
+	sb.bg_color = Color(bg.r, bg.g, bg.b, 1.0 if _fill_alpha >= 1.0 else 0.88)
 	sb.border_color = Color(style.get("border", Color.WHITE), 0.5)
 	sb.set_border_width_all(1)
 	sb.set_corner_radius_all(3)
@@ -891,7 +897,80 @@ func _menu_has_icons() -> bool:
 	return false
 
 
+## Height kept free under a floored list for its description box (the tallest row tooltip at this width + the gap); 0 with no tooltips.
+var _description_room: int = 0
+
+
+func _description_room_for(menu_w: int) -> int:
+	var font: Font = get_theme_font("font", "Label")
+	if font == null:
+		return 0
+	var px: int = TextScale.scaled(13)
+	var text_w: float = float(maxi(menu_w, 160)) - 16.0
+	var tallest := 0.0
+	for item in menu_items:
+		var tip := str(item.get("tooltip", ""))
+		if tip != "":
+			tallest = maxf(tallest, font.get_multiline_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, text_w, px).y)
+	return 0 if tallest <= 0.0 else int(ceil(tallest)) + 8 + 4
+
+
+## Lines a row's name may take: 2 where a name is wider than the list is allowed, so it wraps and is never cut to a stub.
+var _row_lines: int = 1
+## A list whose names must read whole (the battle Ability list): it may grow over its parent and wraps before it cuts. Other lists keep the shipped gap and ellipsis.
+var _names_whole: bool = false
+
+
+## Lines each row's own name takes, so a short name keeps its one-line row beside a wrapped long one (cowir-main 27037). Empty = every row one line.
+var _row_line_counts: Array[int] = []
+## The scrolled window's height: the tallest run of whole rows that fits the room, so the panel never resizes as it scrolls.
+var _window_px: int = 0
+
+
+## The tallest row's height.
 func _row_height() -> int:
+	return _line_row_height() + (_row_lines - 1) * _drawn_line_height(_row_label_font_size())
+
+
+## Row tops measured ONCE per build (size rows+1): re-measuring the font per row made a 40-row nav step cost ~15 ms (probe2, 27170).
+var _row_tops: Array[int] = []
+
+
+func _row_tops_current() -> bool:
+	return _row_tops.size() == menu_items.size() + 1
+
+
+func _row_height_at(index: int) -> int:
+	if _row_tops_current() and index >= 0 and index < menu_items.size():
+		return _row_tops[index + 1] - _row_tops[index]
+	var lines: int = _row_line_counts[index] if index >= 0 and index < _row_line_counts.size() else 1
+	return _line_row_height() + (lines - 1) * _drawn_line_height(_row_label_font_size())
+
+
+## Where row `index` starts, measured from the first row.
+func _row_top(index: int) -> int:
+	if _row_tops_current():
+		return _row_tops[clampi(index, 0, menu_items.size())]
+	var y := 0
+	for i in mini(index, menu_items.size()):
+		y += _row_height_at(i)
+	return y
+
+
+## The whole rows a window starting at `first` can show inside `px`.
+func _rows_fitting_from(first: int, px: int) -> int:
+	var used := 0
+	var n := 0
+	for i in range(first, menu_items.size()):
+		used += _row_height_at(i)
+		if used > px:
+			break
+		n += 1
+	return maxi(1, n)
+
+
+## A one-line row: the height every row had before names could wrap. Icons are sized from it.
+func _line_row_height() -> int:
 	var text_h := maxi(ITEM_HEIGHT, _drawn_line_height(_row_label_font_size()))
 	if _menu_has_icons():
 		return maxi(text_h, ICON_PX)
@@ -900,10 +979,19 @@ func _row_height() -> int:
 
 ## 2x when the row can hold it. The slot is reserved in the width measure so the name does not lose pixels.
 func _icon_side() -> int:
-	var room := _row_height()
+	var room := _line_row_height()
 	if room >= ICON_PX:
 		return ICON_PX
 	return mini(room, maxi(_drawn_line_height(_row_label_font_size()), 16))
+
+
+## Room left of a row's icon and label: the cursor glyph grows with Text Size and must not reach the first letter.
+func _label_gutter() -> int:
+	return maxi(LABEL_GUTTER_MIN, _text_px(CURSOR_GLYPH, _cursor_font_size()) - ROW_OVERHANG + 2)
+
+
+func _cursor_font_size() -> int:
+	return TextScale.scaled(15)
 
 
 func _icon_advance(item: Dictionary) -> int:
@@ -927,9 +1015,10 @@ func _build_menu() -> void:
 
 	if menu_items.size() == 0:
 		return
+	_row_lines = 1
 
 	# Measured at the drawn size. The old 11px measure ellipsized "~N dmg [KILL]" on a target row.
-	var content_padding = MENU_PADDING * 2 + TILE_SIZE * 2 + 20  # borders + cursor + gap
+	var content_padding = MENU_PADDING * 2 + TILE_SIZE * 2 + _label_gutter() + 10  # borders + cursor + gap
 	var row_font := _row_label_font_size()
 	var cost_font := _cost_label_font_size()
 	var cost_column := COST_COLUMN_WIDTH
@@ -943,6 +1032,7 @@ func _build_menu() -> void:
 			badge_column = maxi(badge_column, _text_px(str(item["badge"]), cost_font) + 8)
 	_badge_column_width = badge_column
 	var max_label_width := 0
+	var row_widths: Array[int] = []
 	for item in menu_items:
 		var label_text := str(item.get("label", "Item"))
 		if item.has("submenu"):
@@ -953,12 +1043,24 @@ func _build_menu() -> void:
 		if str(item.get("badge", "")) != "":
 			text_width += badge_column
 		max_label_width = maxi(max_label_width, text_width)
+		row_widths.append(text_width)
 	var viewport_width = 1280
 	if is_inside_tree():
 		viewport_width = int(get_viewport_rect().size.x)
 	var menu_width = clampi(max(210, max_label_width + content_padding), 210, _effective_width_cap(viewport_width))
-
-	var row_h := _row_height()
+	## The list is as wide as it may be and a name still does not fit: every row takes a second line (struktured's 200% frame: "Power ...").
+	_row_line_counts.clear()
+	for w in row_widths:
+		var lines := 2 if _names_whole and w + content_padding > menu_width else 1
+		_row_line_counts.append(lines)
+		_row_lines = maxi(_row_lines, lines)
+	_row_tops.clear()
+	var one_line := _line_row_height()
+	var extra_line := _drawn_line_height(_row_label_font_size())
+	_row_tops.append(0)
+	for i in menu_items.size():
+		var lines_i: int = _row_line_counts[i] if i < _row_line_counts.size() else 1
+		_row_tops.append(_row_tops[i] + one_line + (lines_i - 1) * extra_line)
 	var ap_label_height = 14 if (is_root_menu and battle_mode) else 0  # Only show AP in battle
 	var chrome_height = MENU_PADDING * 2 + TILE_SIZE * 2 + ap_label_height
 	var viewport_height = 720
@@ -966,17 +1068,28 @@ func _build_menu() -> void:
 		viewport_height = int(get_viewport_rect().size.y)
 	var room_for_rows = viewport_height - MENU_SCREEN_MARGIN * 2 - chrome_height
 	## A floored chain (battle: the hint bar) caps its rows to the band above the floor, so a long list scrolls there and never overruns it.
+	_description_room = _description_room_for(menu_width) if screen_floor_y > 0.0 else 0
 	if screen_floor_y > 0.0:
-		room_for_rows = int(screen_floor_y) - MENU_SCREEN_MARGIN * 2 - chrome_height
+		room_for_rows = int(screen_floor_y) - MENU_SCREEN_MARGIN * 2 - chrome_height - _description_room
+		## The Ability list rests below the turn banner (_clear_of_turn_banner), so its rows are budgeted from there, or its description covers the last one.
+		var banner_end := _turn_banner_end()
+		if _names_whole and banner_end > 0.0:
+			room_for_rows = mini(room_for_rows, int(screen_floor_y) - _description_room - int(ceil(banner_end + 4.0)) - chrome_height)
 	if bottom_clearance > 0:
 		var anchor_y := maxi(MENU_SCREEN_MARGIN, int(anchor_position.y))
 		var bottom_limit: int = int(viewport_height) - bottom_clearance
-		room_for_rows = bottom_limit - anchor_y - chrome_height
-	_max_visible_rows = maxi(1, room_for_rows / row_h)
-	if menu_items.size() <= _max_visible_rows:
-		_max_visible_rows = 0  # fits; no scrolling
-	var shown_rows = menu_items.size() if _max_visible_rows == 0 else _max_visible_rows
-	var menu_height = chrome_height + shown_rows * row_h
+		## The clamp keeps the description's room above the floor; budget it here too, or the clamp lifts the rows back over the actor (200% Spread, Mira).
+		room_for_rows = bottom_limit - anchor_y - chrome_height - _description_room
+	var all_rows_px := _row_top(menu_items.size())
+	_max_visible_rows = 0  # fits; no scrolling
+	_window_px = all_rows_px
+	if all_rows_px > room_for_rows:
+		_max_visible_rows = _rows_fitting_from(0, room_for_rows)
+		_window_px = 0
+		for first in menu_items.size():
+			var n := _rows_fitting_from(first, room_for_rows)
+			_window_px = maxi(_window_px, _row_top(first + n) - _row_top(first))
+	var menu_height = chrome_height + _window_px
 
 	# Create the menu texture with pixel borders
 	var menu_panel = _create_retro_panel(menu_width, menu_height)
@@ -1000,15 +1113,15 @@ func _build_menu() -> void:
 	# Clip to whole rows. The panel's own padding used to show the top of the next row under the frame.
 	var item_clip := Control.new()
 	item_clip.name = "ItemClip"
-	item_clip.position = Vector2(MENU_PADDING + TILE_SIZE, MENU_PADDING + TILE_SIZE + ap_label_height)
-	item_clip.size = Vector2(item_content_width, shown_rows * row_h)
+	item_clip.position = Vector2(MENU_PADDING + TILE_SIZE - ROW_OVERHANG, MENU_PADDING + TILE_SIZE + ap_label_height)
+	item_clip.size = Vector2(item_content_width + ROW_OVERHANG * 2, _window_px if _max_visible_rows == 0 else _row_top(_max_visible_rows))
 	item_clip.clip_contents = true
 	item_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu_panel.add_child(item_clip)
 
 	var items_container = VBoxContainer.new()
 	items_container.name = "Items"
-	items_container.position = Vector2.ZERO
+	items_container.position = Vector2(ROW_OVERHANG, 0)
 	_items_base_y = 0.0
 	_scroll_offset = 0
 	items_container.add_theme_constant_override("separation", 0)
@@ -1057,9 +1170,16 @@ func _build_menu() -> void:
 	_can_close_on_click = true
 
 
+## The fill's share of the style's alpha: PANEL_ALPHA over the battlefield, OVERLAP_PANEL_ALPHA (opaque) over a parent list.
+var _fill_alpha: float = PANEL_ALPHA
+
+
 func _set_fill_alpha(alpha: float) -> void:
+	_fill_alpha = alpha
 	if _panel_fill and is_instance_valid(_panel_fill):
 		_panel_fill.color.a = style.bg.a * alpha
+	if _tooltip_label and is_instance_valid(_tooltip_label):
+		_tooltip_label.add_theme_stylebox_override("normal", _tooltip_backing())
 
 
 func _create_retro_panel(w: int, h: int) -> Control:
@@ -1135,7 +1255,7 @@ func _create_retro_panel(w: int, h: int) -> Control:
 
 func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -> Control:
 	"""Create a single menu item row"""
-	var row_h := _row_height()
+	var row_h := _row_height_at(index)
 	var row = Control.new()
 	row.custom_minimum_size = Vector2(content_width, row_h)
 	row.name = "Item%d" % index
@@ -1144,8 +1264,8 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 	var highlight_top = ColorRect.new()
 	highlight_top.name = "HighlightTop"
 	highlight_top.color = style.cursor.lightened(0.3)
-	highlight_top.position = Vector2(-4, 0)
-	highlight_top.size = Vector2(content_width + 8, 1)
+	highlight_top.position = Vector2(-ROW_OVERHANG, 0)
+	highlight_top.size = Vector2(content_width + ROW_OVERHANG * 2, 1)
 	highlight_top.visible = false
 	row.add_child(highlight_top)
 
@@ -1153,8 +1273,8 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 	var highlight = ColorRect.new()
 	highlight.name = "Highlight"
 	highlight.color = style.highlight_bg.lightened(0.1)
-	highlight.position = Vector2(-4, 1)
-	highlight.size = Vector2(content_width + 8, row_h - 2)
+	highlight.position = Vector2(-ROW_OVERHANG, 1)
+	highlight.size = Vector2(content_width + ROW_OVERHANG * 2, row_h - 2)
 	highlight.visible = false
 	row.add_child(highlight)
 
@@ -1162,20 +1282,20 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 	var highlight_bottom = ColorRect.new()
 	highlight_bottom.name = "HighlightBottom"
 	highlight_bottom.color = style.cursor.darkened(0.2)
-	highlight_bottom.position = Vector2(-4, row_h - 1)
-	highlight_bottom.size = Vector2(content_width + 8, 1)
+	highlight_bottom.position = Vector2(-ROW_OVERHANG, row_h - 1)
+	highlight_bottom.size = Vector2(content_width + ROW_OVERHANG * 2, 1)
 	highlight_bottom.visible = false
 	row.add_child(highlight_bottom)
 
 	# Cursor arrow (animated)
 	var cursor = Label.new()
 	cursor.name = "Cursor"
-	cursor.text = "▶"  # Filled triangle for better visibility
-	cursor.position = Vector2(-4, 0)
+	cursor.text = CURSOR_GLYPH
+	cursor.position = Vector2(-ROW_OVERHANG, 0)
 	cursor.size = Vector2(18, row_h)
 	cursor.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cursor.add_theme_color_override("font_color", style.cursor)
-	cursor.add_theme_font_size_override("font_size", TextScale.scaled(15))
+	cursor.add_theme_font_size_override("font_size", _cursor_font_size())
 	cursor.visible = false
 	row.add_child(cursor)
 
@@ -1184,7 +1304,8 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 	var has_submenu = item.has("submenu")
 
 	var icon_advance := _icon_advance(item)
-	var label_w := content_width - 14 - icon_advance
+	var gutter := _label_gutter()
+	var label_w := content_width - gutter - 4 - icon_advance
 	if item.has("cost"):
 		label_w -= _cost_column_width
 	var badge_text := str(item.get("badge", ""))
@@ -1194,7 +1315,7 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 		var icon_id := str(item.get("icon_id", ""))
 		# icon_kind picks the resolver: an ability id through ItemIcons would draw the generic item scroll.
 		var icon := AbilityIcons.make_rect(icon_id, _icon_side()) if str(item.get("icon_kind", "")) == "ability" else ItemIcons.make_rect(icon_id, _icon_side())
-		icon.position = Vector2(8, (row_h - _icon_side()) * 0.5)
+		icon.position = Vector2(gutter - 2, (row_h - _icon_side()) * 0.5)
 		if _row_unavailable(item):
 			icon.modulate = Color(0.45, 0.45, 0.45)
 		row.add_child(icon)
@@ -1211,10 +1332,17 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 		text_label.text = label + " >"
 	else:
 		text_label.text = label
+	var lines_here: int = _row_line_counts[index] if index < _row_line_counts.size() else 1
+	if lines_here > 1:
+		text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text_label.max_lines_visible = lines_here
+		## A wrapped name starts a line higher, so the pair is centred in its taller row.
+		var block_h: float = float(row_h - (lines_here - 1) * _drawn_line_height(_row_label_font_size()))
+		text_label.position.y = FontFallbacks.row_label_y(_menu_font(), _row_label_font_size(), block_h)
 	# A Label will not shrink below font.get_height(), which includes leading the glyph does not use. The clip is the visible row.
 	var label_clip := Control.new()
 	label_clip.name = "LabelClip"
-	label_clip.position = Vector2(10 + icon_advance, 0)
+	label_clip.position = Vector2(gutter + icon_advance, 0)
 	label_clip.size = Vector2(label_w, row_h)
 	label_clip.clip_contents = true
 	label_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1236,7 +1364,7 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 		cost_label.add_theme_color_override("font_color", COST_COLOR if affordable else COST_COLOR_UNAFFORDABLE)
 		var cost_clip := Control.new()
 		cost_clip.name = "CostClip"
-		cost_clip.position = Vector2(10 + icon_advance + label_w, 0)
+		cost_clip.position = Vector2(gutter + icon_advance + label_w, 0)
 		cost_clip.size = Vector2(_cost_column_width - 4, row_h)
 		cost_clip.clip_contents = true
 		cost_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1250,7 +1378,7 @@ func _create_menu_item(index: int, item: Dictionary, content_width: int = 120) -
 		badge_label.add_theme_font_size_override("font_size", _cost_label_font_size())
 		badge_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		badge_label.size = Vector2(_badge_column_width - 4, row_h)
-		badge_label.position = Vector2(10 + icon_advance + label_w, FontFallbacks.row_label_y(_menu_font(), _cost_label_font_size(), row_h))
+		badge_label.position = Vector2(gutter + icon_advance + label_w, FontFallbacks.row_label_y(_menu_font(), _cost_label_font_size(), row_h))
 		badge_label.add_theme_color_override("font_color", AccessibilityPalette.new_item())
 		badge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(badge_label)
@@ -1403,13 +1531,20 @@ func _auto_expand_submenu() -> void:
 func _scroll_selection_into_view(container: VBoxContainer) -> void:
 	if _max_visible_rows <= 0:
 		return
-	var last_visible: int = _scroll_offset + _max_visible_rows - 1
+	## Whole rows only: the window holds as many rows from the offset as fit, and the clip ends at the last whole one.
 	if selected_index < _scroll_offset:
 		_scroll_offset = selected_index
-	elif selected_index > last_visible:
-		_scroll_offset = selected_index - _max_visible_rows + 1
-	_scroll_offset = clampi(_scroll_offset, 0, maxi(0, menu_items.size() - _max_visible_rows))
-	container.position.y = _items_base_y - float(_scroll_offset * _row_height())
+	while _scroll_offset < selected_index and _row_top(selected_index + 1) - _row_top(_scroll_offset) > _window_px:
+		_scroll_offset += 1
+	var last_first := menu_items.size() - 1
+	while last_first > 0 and _row_top(menu_items.size()) - _row_top(last_first - 1) <= _window_px:
+		last_first -= 1
+	_scroll_offset = clampi(_scroll_offset, 0, last_first)
+	_max_visible_rows = _rows_fitting_from(_scroll_offset, _window_px)
+	container.position.y = _items_base_y - float(_row_top(_scroll_offset))
+	var clip := container.get_parent() as Control
+	if clip:
+		clip.size.y = float(_row_top(_scroll_offset + _max_visible_rows) - _row_top(_scroll_offset))
 
 
 func _get_items_container() -> VBoxContainer:
@@ -1434,24 +1569,53 @@ func _do_open_submenu(parent_index: int, item: Dictionary) -> void:
 	_open_submenu(parent_index, item)
 
 
-func _submenu_width_cap() -> int:
+func _submenu_width_cap(names_whole: bool = false) -> int:
 	var viewport_width := 1280
 	if is_inside_tree():
 		viewport_width = int(get_viewport_rect().size.x)
 	var half := maxi(210, int(viewport_width / 2.0))
 	if not expand_left or not is_inside_tree():
 		return half
-	# Leave the enemy status panel uncovered. A target row wider than this gap ellipsizes instead of covering it or the command menu.
+	## struktured 2026-11-30, option (d): an Ability list may cover the gap and the root's cursor column, never the root's TEXT, so the
+	## command menu stays readable for every job; a name wider than that wraps onto its own second row. Others stay left of the parent.
+	if names_whole:
+		var reach := minf(_text_left() - 6.0, _submenu_right_wall())
+		return clampi(int(floor(reach - _submenu_left_bound(_ability_list_covers_enemies()))), 210, half)
 	var room := int(floor(global_position.x - 6.0 - _submenu_left_bound()))
 	if room < 210:
 		return half
 	return mini(half, room)
 
 
-## The leftmost x a submenu may rest at: clear of the enemy status panel when one is showing, else the screen margin.
-func _submenu_left_bound() -> float:
-	var left := float(MENU_SCREEN_MARGIN)
+## Where this menu's text begins on screen (its first shown row's label), or its own left edge before rows exist.
+func _text_left() -> float:
+	var row := find_child("Item%d" % _scroll_offset, true, false)
+	## The label sits inside the row's LabelClip, so a direct-child lookup never found it and every caller got the menu's own edge.
+	var lbl: Control = row.find_child("Label", true, false) as Control if row else null
+	return lbl.get_global_rect().position.x if lbl else global_position.x
+
+
+## The rightmost x a submenu may reach: clear of the party panel when one is showing, else the screen margin.
+func _submenu_right_wall() -> float:
+	var vp := get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720)
+	var right := vp.x - 10.0
 	if not is_inside_tree():
+		return right
+	var panel := get_tree().root.find_child("PartyStatusPanel", true, false) as Control
+	if panel and is_instance_valid(panel) and panel.is_visible_in_tree():
+		right = minf(right, panel.get_global_rect().position.x - 8.0)
+	return right
+
+
+## At 200% the Ability list may cover the enemy panel (struktured's option A): beside it, the pixel face left a 99 px name column.
+func _ability_list_covers_enemies() -> bool:
+	return TextScale.scaled(100) >= 200
+
+
+## The leftmost x a submenu may rest at: clear of the enemy status panel when one is showing, else the screen margin.
+func _submenu_left_bound(cover_enemies: bool = false) -> float:
+	var left := float(MENU_SCREEN_MARGIN)
+	if not is_inside_tree() or cover_enemies:
 		return left
 	var panel := get_tree().root.find_child("EnemyStatusPanel", true, false) as Control
 	if panel and is_instance_valid(panel) and panel.is_visible_in_tree():
@@ -1459,10 +1623,9 @@ func _submenu_left_bound() -> float:
 	return left
 
 
-func _submenu_rest_position(parent_index: int, submenu_size: Vector2) -> Vector2:
-	var row_h := _row_height()
-	var visual := parent_index - _scroll_offset
-	var item_y := visual * row_h + TILE_SIZE + MENU_PADDING
+func _submenu_rest_position(parent_index: int, submenu_size: Vector2, description_room: float = 0.0) -> Vector2:
+	var row_h := _row_height_at(parent_index)
+	var item_y := _row_top(parent_index) - _row_top(_scroll_offset) + TILE_SIZE + MENU_PADDING
 	var pos := Vector2()
 	if expand_left:
 		pos.x = global_position.x - submenu_size.x - 6.0
@@ -1474,14 +1637,28 @@ func _submenu_rest_position(parent_index: int, submenu_size: Vector2) -> Vector2
 		pos.y = global_position.y + item_y
 	var vp := get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720)
 	# A third-level list has no room left of its parent: it overlaps the (dimmed) parent rather than the enemy panel.
-	var min_x := _submenu_left_bound() if expand_left else 10.0
-	pos.x = clampf(pos.x, min_x, maxf(min_x, vp.x - submenu_size.x - 10.0))
-	pos.y = clampf(pos.y, 10.0, maxf(10.0, vp.y - submenu_size.y - 10.0))
-	return _clear_of_turn_banner(pos, submenu_size, vp)
+	var covers := submenu != null and is_instance_valid(submenu) and submenu._names_whole and _ability_list_covers_enemies()
+	var min_x := _submenu_left_bound(covers) if expand_left else 10.0
+	var max_x := (_submenu_right_wall() if expand_left else vp.x - 10.0) - submenu_size.x
+	pos.x = clampf(pos.x, min_x, maxf(min_x, max_x))
+	## A floored chain keeps the list AND its description box above the floor.
+	var bottom := (screen_floor_y - description_room) if screen_floor_y > 0.0 else vp.y - 10.0
+	pos.y = clampf(pos.y, 10.0, maxf(10.0, bottom - submenu_size.y))
+	return _clear_of_turn_banner(pos, submenu_size, vp, bottom)
 
 
 ## A list that would rest across the "Round N - SELECT" banner drops just below it, so neither covers the other.
-func _clear_of_turn_banner(pos: Vector2, submenu_size: Vector2, vp: Vector2) -> Vector2:
+## The visible "Round N - SELECT" banner's bottom edge, or 0 when none shows.
+func _turn_banner_end() -> float:
+	if not is_inside_tree():
+		return 0.0
+	var banner := get_tree().root.find_child("TurnInfoPanel", true, false) as Control
+	if banner == null or not is_instance_valid(banner) or not banner.is_visible_in_tree():
+		return 0.0
+	return banner.get_global_rect().end.y
+
+
+func _clear_of_turn_banner(pos: Vector2, submenu_size: Vector2, vp: Vector2, bottom: float = -1.0) -> Vector2:
 	if not is_inside_tree():
 		return pos
 	var banner := get_tree().root.find_child("TurnInfoPanel", true, false) as Control
@@ -1491,7 +1668,7 @@ func _clear_of_turn_banner(pos: Vector2, submenu_size: Vector2, vp: Vector2) -> 
 	if not Rect2(pos, submenu_size).intersects(rect):
 		return pos
 	var below := rect.end.y + 4.0
-	if below + submenu_size.y > vp.y - 10.0:
+	if below + submenu_size.y > (bottom if bottom > 0.0 else vp.y - 10.0):
 		return pos
 	pos.y = below
 	return pos
@@ -1507,7 +1684,8 @@ func _open_submenu(parent_index: int, item: Dictionary) -> void:
 	submenu.expand_left = expand_left
 	submenu.expand_up = expand_up
 	submenu.z_index = z_index + 1
-	submenu._width_cap = _submenu_width_cap()
+	submenu._names_whole = str(item.get("id", "")) == "ability_menu"
+	submenu._width_cap = _submenu_width_cap(submenu._names_whole)
 	submenu.screen_floor_y = screen_floor_y
 
 	# Start with offset and transparent for animation
@@ -1520,7 +1698,7 @@ func _open_submenu(parent_index: int, item: Dictionary) -> void:
 		global_position + start_offset,
 		_get_character_class_from_style()
 	)
-	var submenu_pos := _submenu_rest_position(parent_index, submenu.size)
+	var submenu_pos := _submenu_rest_position(parent_index, submenu.size, float(submenu._description_room))
 	submenu.position = submenu_pos + start_offset
 	# A list resting ON its parent would show the parent's rows through its own; only the open battlefield reads through a fill.
 	if Rect2(submenu_pos, submenu.size).intersects(Rect2(global_position, size)):
@@ -1562,8 +1740,8 @@ func _clamp_to_screen() -> void:
 	if position.x + size.x > viewport_size.x:
 		position.x = viewport_size.x - size.x - 10
 	if screen_floor_y > 0.0:
-		if position.y + size.y > screen_floor_y:
-			position.y = screen_floor_y - size.y
+		if position.y + size.y > screen_floor_y - float(_description_room):
+			position.y = screen_floor_y - float(_description_room) - size.y
 	elif position.y + size.y > viewport_size.y:
 		position.y = viewport_size.y - size.y - 10
 	if position.x < 0:
@@ -2279,11 +2457,19 @@ static func speed_hint() -> String:
 
 
 ## The speed key is matched by POSITION (left of 1), so name it as THIS keyboard prints it: ` on US, ^ on QWERTZ,
-## ² on AZERTY. Only desktop display servers can answer; headless and web keep the US glyph.
+## ² on AZERTY. Only the servers in KEY_LABEL_SERVERS can answer; every other one keeps the US glyph.
 static func speed_key_label() -> String:
-	if DisplayServer.get_name() == "headless" or not (OS.get_name() in ["Windows", "Linux", "macOS", "FreeBSD", "NetBSD", "OpenBSD", "BSD"]):
+	if not display_server_names_keys(DisplayServer.get_name()):
 		return "`"
 	return speed_key_glyph(int(DisplayServer.keyboard_get_label_from_physical(KEY_QUOTELEFT)))
+
+
+## Display servers that implement keyboard_get_label_from_physical in 4.4.1. Wayland logs an engine ERROR instead (his 12-05 log, on a pad disconnect).
+const KEY_LABEL_SERVERS := ["Windows", "macOS", "X11"]
+
+
+static func display_server_names_keys(server: String) -> bool:
+	return server in KEY_LABEL_SERVERS
 
 
 ## A printable key's own character, else the US backtick.

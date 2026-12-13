@@ -31,7 +31,11 @@ var _fire_frames: Array[ImageTexture] = []
 var _fire_frame: int = 0
 var _fire_timer: float = 0.0
 const FIRE_SPEED: float = 0.22
+## A drawn 8-frame fire plays faster than the old 2-frame flicker.
+const DRAWN_FIRE_SPEED: float = 0.11
 var _fire_light: PointLight2D
+## Each drawn fire frame's heat (manifest), so the light pulses with the drawing; empty for the procedural flame.
+var _fire_heat: Array[float] = []
 var _fire_time: float = 0.0
 
 ## Sleeping cat breathing (2-frame)
@@ -702,6 +706,12 @@ func _create_fireplace() -> void:
 		var fimg = Image.create(20, 20, false, Image.FORMAT_RGBA8)
 		_draw_fire_frame(fimg, f)
 		_fire_frames.append(ImageTexture.create_from_image(fimg))
+	var drawn := InteriorArt.strip("hearth_fire", "harmonia_library")
+	if not drawn.is_empty():
+		_fire_frames.assign(drawn["frames"])
+		_fire_heat.assign(drawn["heat"])
+		# Bottom row on the arch's floor: the 42 px surround starts at 10 tiles - 10 px and its opening ends at row 36, i.e. 11 tiles - 6 px.
+		_fire_sprite.position = Vector2(2.5 * TILE_SIZE, 11 * TILE_SIZE - 6 - _fire_frames[0].get_height() / 2.0)
 	_fire_sprite.texture = _fire_frames[0]
 
 	_fire_light = PointLight2D.new()
@@ -736,8 +746,9 @@ func _draw_fire_frame(img: Image, frame: int) -> void:
 
 func _animate_fireplace(delta: float) -> void:
 	_fire_timer += delta
-	if _fire_timer >= FIRE_SPEED:
-		_fire_timer -= FIRE_SPEED
+	var speed := FIRE_SPEED if _fire_heat.is_empty() else DRAWN_FIRE_SPEED
+	if _fire_timer >= speed:
+		_fire_timer -= speed
 		_fire_frame = (_fire_frame + 1) % _fire_frames.size()
 		if _fire_sprite and _fire_frames.size() > 0:
 			_fire_sprite.texture = _fire_frames[_fire_frame]
@@ -747,6 +758,8 @@ func _flicker_fire_light(delta: float) -> void:
 	_fire_time += delta
 	if _fire_light:
 		_fire_light.energy = 0.55 + 0.20 * sin(_fire_time * 6.7) + 0.08 * sin(_fire_time * 11.3)
+		if _fire_frame < _fire_heat.size():
+			_fire_light.energy = 0.6 * (1.0 + 1.5 * (_fire_heat[_fire_frame] - 1.0)) + 0.03 * sin(_fire_time * 11.3)
 
 
 func _create_library_cat() -> void:

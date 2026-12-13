@@ -22,11 +22,23 @@ var _list: Control = null
 var _inner: Control = null
 var _pitch: float = 86.0
 var _scroll_max: float = 0.0
+var _hint: Label = null
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
+
+
+## [Up/Down] is a D-PAD DIRECTION and is device-neutral, so it stays. The close button is not.
+func _set_hint_text(hint: Label) -> void:
+	hint.text = "[Up/Down] Browse   %s Close" % InputProfileManager.hint_for_action("ui_cancel")
+
+
+## In place, not a rebuild: _build_ui adds a right-click close and does not free what it built, so a rebuild would stack both.
+func _refresh_hint_for_pad() -> void:
+	if _hint != null and is_instance_valid(_hint) and not _hint.is_queued_for_deletion():
+		_set_hint_text(_hint)
 
 
 func _party_job_ids() -> Array:
@@ -98,8 +110,9 @@ func _build_ui() -> void:
 		y += 86.0
 
 	var hint := Label.new()
-	# [Up/Down] is a D-PAD DIRECTION and is device-neutral, so it stays. The close button is not.
-	hint.text = "[Up/Down] Browse   %s Close" % InputProfileManager.hint_for_action("ui_cancel")
+	_hint = hint
+	_set_hint_text(hint)
+	PadCaptionRefresh.watch(self, _refresh_hint_for_pad)  # the hint names Close; re-derive it in place when the pad comes, goes or is rebound
 	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
 	hint.position = Vector2(panel_x, vp.y - 34)

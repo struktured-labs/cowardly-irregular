@@ -137,6 +137,27 @@ def pck_entries(path):
     return out
 
 
+def all_web_pck_entries(path):
+    """File table of this pck plus sibling index.music.N.pck (post-split web builds).
+
+    Music lives in the sibling packs so each extracted file stays under itch's
+    200 MB cap. A checker that only opened index.pck would report every track
+    missing after a correct split.
+    """
+    out = pck_entries(path)
+    d = os.path.dirname(os.path.abspath(path))
+    base = os.path.basename(path)
+    if base == "index.pck" and os.path.isdir(d):
+        for name in sorted(os.listdir(d)):
+            if name.startswith("index.music.") and name.endswith(".pck"):
+                sib = pck_entries(os.path.join(d, name))
+                clash = set(out) & set(sib)
+                if clash:
+                    die(f"{name} overlaps index.pck: {sorted(clash)[:3]}")
+                out.update(sib)
+    return out
+
+
 def import_artifact(stage, name):
     """The artifact a staged source declares, from its own .import sidecar."""
     sidecar = os.path.join(stage, SUBDIR, name + ".ogg.import")
@@ -189,7 +210,7 @@ def main():
         die("--record writes the MUSIC reference that make_web_audio.sh's size projection reads "
             "(packed_music_bytes); a non-music tier must not overwrite it")
 
-    entries = pck_entries(pck_path)
+    entries = all_web_pck_entries(pck_path)
     file_size = os.path.getsize(pck_path)
     table_total = sum(entries.values())
 

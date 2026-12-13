@@ -4,7 +4,7 @@ extends GutTest
 ##
 ## Carmelo 2026-12-01: the mushroom boss battle music was "too dramatic, too slow, and too creepy"
 ## (it is the 90 BPM "Spore Cloud" drone, which suits a dungeon). He asked for funky and trippy.
-## The boss now declares boss_mushroom ("Spore Funk"); the regular Fungoid keeps battle_mushroom.
+## The boss now declares boss_mushroom ("Spore Funk"); the regular Fungoid keeps battle_mushroom (itself redone funky 2026-12-02; old drone = battle_mushroom_v1).
 
 const MONSTERS := "res://data/monsters.json"
 const MANIFEST := "res://data/music_manifest.json"
@@ -36,5 +36,5 @@ func test_the_funk_theme_is_a_looping_bed_on_disk_and_faster_than_the_old_drone(
 	assert_true(FileAccess.file_exists(str(e["file"])), "file on disk: %s" % e["file"])
 	assert_true(str(e["style"]).to_lower().contains("funk"), "style says funk")
 	assert_false(str(e["style"]).to_lower().contains("creepy"), "style is not creepy")
-	assert_true(tracks.has("battle_mushroom"), "the creepy bed is kept for the regular fight")
+	assert_true(tracks.has("battle_mushroom"), "the regular-fight bed (Spore Cloud, redone funky 2026-12-02) stays in the manifest")
 	assert_true("elder_mushroom" in e.get("used_by", []), "manifest names its user")

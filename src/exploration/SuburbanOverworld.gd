@@ -273,7 +273,7 @@ func _place_signposts() -> void:
 		# Park / playground (west)
 		{"pos": Vector2(8, 25), "text": "← Park / Playground"},
 		# Strip mall central (mid-map)
-		{"pos": Vector2(22, 17), "text": "→ Strip Mall  Shops here"},
+		{"pos": Vector2(22, 17), "text": "→ Strip Mall · window shopping only"},
 		# Bus stop marker
 		{"pos": Vector2(40, 30), "text": "Bus Stop — sit and think"},
 		# Suburban Underground dungeon

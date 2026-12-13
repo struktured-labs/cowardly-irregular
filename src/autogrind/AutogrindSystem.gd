@@ -781,6 +781,7 @@ func on_battle_defeat() -> void:
 	# Update automation affinity (still autogrinding even on defeat)
 	update_automation_affinity("autogrind")
 
+	last_interrupt_rule = "party_defeated"
 	if permadeath_staking_enabled:
 		_trigger_permadeath()
 		return  # _trigger_permadeath calls stop_autogrind
@@ -1302,6 +1303,7 @@ func _process_battle_results(result: Dictionary) -> void:
 		consecutive_wins = 0
 
 		# Check permadeath
+		last_interrupt_rule = "party_defeated"
 		if permadeath_staking_enabled:
 			_trigger_permadeath()
 		stop_autogrind("Party defeated")
@@ -1334,6 +1336,7 @@ func _increase_efficiency() -> void:
 
 
 ## Which rule produced the last reason -- the dict carries it, the String return drops it, so no consumer could key advice on it.
+## Beside the interrupt_rules keys: "party_defeated" (a lost battle ended it) and "player_rule" (one of the player's own rules did).
 var last_interrupt_rule: String = ""
 
 
@@ -1638,6 +1641,8 @@ func on_meta_boss_defeat(boss_data: Dictionary) -> void:
 	var corruption_increase := 1.5
 	_add_meta_corruption(corruption_increase)
 	consecutive_wins = 0
+	## A loss that ends the grind ("Defeated by meta-boss") keys the Summary's advice; a collapse that continues it is re-checked next battle.
+	last_interrupt_rule = "party_defeated"
 	print("[AUTOGRIND] Meta-boss defeated the party! Corruption increased by %.1f (now %.2f)" % [
 		corruption_increase, meta_corruption_level
 	])
@@ -1769,6 +1774,31 @@ func is_character_permadead(character_name: String) -> bool:
 	return character_name in permadead_characters
 
 
+## Test fixtures use names like TestChar0 / TestGhostChar. A 2026-06 suite run wrote TestChar0
+## into user://autogrind/permadead.json; the live AUTOGRIND COMPLETE screen then showed it on
+## the PERMADEAD row (still on moonshot's disk 2026-12-01). Load, save, and the summary drop
+## these names. In-memory lists may still hold them during tests (test_is_character_permadead_after_trigger).
+## Does not rewrite the user's file from _ready/_load: that path also runs under GUT before
+## _test_disable_persistence is set. A later production _save_permadead_characters writes the clean list.
+static func is_fixture_character_name(character_name: String) -> bool:
+	return character_name.strip_edges().to_lower().begins_with("test")
+
+
+static func filter_runtime_character_names(names: Array) -> Array[String]:
+	var out: Array[String] = []
+	for n in names:
+		var s := str(n).strip_edges()
+		if s.is_empty() or is_fixture_character_name(s):
+			continue
+		if s not in out:
+			out.append(s)
+	return out
+
+
+func runtime_permadead_names() -> Array[String]:
+	return filter_runtime_character_names(permadead_characters)
+
+
 func _save_permadead_characters() -> void:
 	"""Write the permadead list to user://autogrind/permadead.json"""
 	if _test_disable_persistence: return
@@ -1776,7 +1806,7 @@ func _save_permadead_characters() -> void:
 	if dir and not dir.dir_exists("autogrind"):
 		dir.make_dir("autogrind")
 
-	_write_json_atomic("user://autogrind/permadead.json", {"permadead": permadead_characters}, "_save_permadead_characters")
+	_write_json_atomic("user://autogrind/permadead.json", {"permadead": filter_runtime_character_names(permadead_characters)}, "_save_permadead_characters")
 
 
 ## ⛔ SERIALIZE BEFORE OPENING ANYTHING. `FileAccess.open(…, WRITE)` TRUNCATES on open, so a crash
@@ -1828,8 +1858,9 @@ func _load_permadead_characters() -> void:
 	var json := JSON.new()
 	if json.parse(file.get_as_text()) == OK and json.data is Dictionary:
 		var names: Array = json.data.get("permadead", [])
-		for n in names:
-			if n is String and not n in permadead_characters:
+		# Drop leftover test fixtures (TestChar0 on moonshot since 2026-06-20) without writing.
+		for n in filter_runtime_character_names(names):
+			if n not in permadead_characters:
 				permadead_characters.append(n)
 		print("[AUTOGRIND] Loaded %d permadead characters" % permadead_characters.size())
 	file.close()
@@ -2899,6 +2930,7 @@ func apply_autogrind_actions(actions: Array) -> void:
 					print("[AUTOGRIND] Switched %s to profile %d" % [char_id, profile_idx])
 
 			"stop_grinding":
+				last_interrupt_rule = "player_rule"
 				stop_autogrind(stop_rule_reason())
 
 			"member_ability":
@@ -3624,16 +3656,31 @@ func _record_session(results: Dictionary, stats: Dictionary) -> void:
 		"exp_per_min": stats.get("exp_per_min", 0.0),
 		"gold": stats.get("total_gold", 0),
 		"collapses": collapse_count,
-		"permadeaths": permadead_characters.size(),
+		"permadeaths": runtime_permadead_names().size(),
 		"items_consumed": items_consumed.duplicate(),
 	}
 	session_history.append(entry)
 	## The per-run tally the Records page shows (#193); the history above stays machine-global for the history browser.
 	if GameState:
 		GameState.autogrind_sessions += 1
+	fold_session_into_run(entry)
 	if session_history.size() > MAX_SESSION_HISTORY:
 		session_history.remove_at(0)
 	_save_session_history()
+
+
+## Adds one finished session to THIS run's Records totals (#193): the time it ran, and whether it is the run's best grind.
+## Best is the most total EXP, never the rate (a 1s sprint's rate outranks real grinds); a session that fought nothing is not a grind.
+func fold_session_into_run(entry: Dictionary) -> void:
+	if GameState == null:
+		return
+	GameState.autogrind_seconds += maxf(0.0, float(entry.get("duration_sec", 0.0)))
+	if int(float(entry.get("battles", 0))) < 1:
+		return
+	var best: Dictionary = GameState.autogrind_best
+	if best.is_empty() or float(entry.get("total_exp", 0.0)) > float(best.get("total_exp", 0.0)):
+		GameState.autogrind_best = {"battles": entry.get("battles", 0), "total_exp": entry.get("total_exp", 0),
+			"exp_per_min": entry.get("exp_per_min", 0.0), "reason": entry.get("reason", "Unknown")}
 
 
 func get_session_history() -> Array:
