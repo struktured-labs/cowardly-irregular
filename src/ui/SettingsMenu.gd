@@ -2004,6 +2004,8 @@ func _get_llm_status_subtitle() -> String:
 		if bool(info.get("local_model", false)):
 			return "Connected — the local model this game started (%s). Select to re-check." % str(info.get("local_model_file", model))
 		return "Connected — %s. Select to re-check." % model
+	if bool(info.get("local_model_exited", false)):
+		return "LOCAL MODEL STOPPED (%s) before it answered — see journalctl --user -u cowir-llm." % str(info.get("local_model_file", model))
 	# A model the game just started answers only once it has loaded; that wait is not an outage.
 	if bool(info.get("local_model_loading", false)):
 		return "LOCAL MODEL LOADING (%s) — checking every %ds." % [str(info.get("local_model_file", model)), int(info.get("local_poll_sec", 4))]
