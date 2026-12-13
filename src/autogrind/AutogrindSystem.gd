@@ -2371,11 +2371,13 @@ func evaluate_autogrind_rules(party: Array) -> Dictionary:
 
 
 ## A stop the grind would take between battles, asked mid-battle so a watched fight retreats before it wipes (struktured 2026-11-01).
+## A retreat ends the grind, so it records its rule for the Summary's advice; "" leaves the last pre-battle check's key alone.
 func safety_retreat_reason(party: Array) -> String:
 	var threshold := float(interrupt_rules.get("hp_threshold", 0))
 	if threshold > 0.0:
 		for m in party:
 			if m is Combatant and m.is_alive and m.get_hp_percentage() < threshold:
+				last_interrupt_rule = "hp_threshold"
 				return "Safety stop: retreated at %s %d%% HP" % [m.combatant_name, int(m.get_hp_percentage())]
 	var rules: Array = get_autogrind_rules()
 	for i in rules.size():
@@ -2387,6 +2389,7 @@ func safety_retreat_reason(party: Array) -> String:
 			if a is Dictionary and str((a as Dictionary).get("type", "")) == "stop_grinding":
 				stops = true
 		if stops and _evaluate_party_rule(party, rule):
+			last_interrupt_rule = "player_rule"
 			return "Safety stop: retreated — your rule #%d fired" % (i + 1)
 	return ""
 
