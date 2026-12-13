@@ -135,12 +135,13 @@ func test_the_scraper_covers_every_script_that_declares_a_boss() -> void:
 func test_every_masterite_dungeon_intro_shows_the_boss_it_spawns() -> void:
 	var offenders: Array = []
 	var checked := 0
-	for f in _dungeons():
-		var bid: String = _dungeons()[f]["boss_id"]
+	var d := _dungeons()
+	for f in d:
+		var bid: String = d[f]["boss_id"]
 		if not bid.begins_with("masterite_"):
 			continue
 		checked += 1
-		var ports := _masterite_portraits(_scene(_dungeons()[f]["cutscene"]))
+		var ports := _masterite_portraits(_scene(d[f]["cutscene"]))
 		if ports.is_empty():
 			continue
 		if ports != [bid]:
