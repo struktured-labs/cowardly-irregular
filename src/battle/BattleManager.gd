@@ -4010,7 +4010,7 @@ const STRUCK_BY_META := "_struck_by"
 
 
 func _note_struck_by(target, attacker: Combatant) -> void:
-	if target is Combatant and is_instance_valid(target) and attacker != null and (target in player_party) != (attacker in player_party):
+	if is_instance_valid(target) and target is Combatant and attacker != null and (target in player_party) != (attacker in player_party):
 		target.set_meta(STRUCK_BY_META, attacker)
 
 
@@ -4028,7 +4028,7 @@ func _choose_target(attacker: Combatant, targets: Array, ability: Dictionary = {
 
 	## Counter and Royal Spite answer whoever last struck the caster, while that foe can still be hit.
 	if str(ability.get("target_type", "")) == "last_attacker":
-		var struck_by = attacker.get_meta(STRUCK_BY_META, null)
+		var struck_by = attacker.get_meta(STRUCK_BY_META) if attacker.has_meta(STRUCK_BY_META) else null
 		if is_instance_valid(struck_by) and struck_by in targets:
 			return struck_by
 
