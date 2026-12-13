@@ -130,25 +130,25 @@ func _settle(m: Control) -> void:
 			return
 
 
-## The Rogue's real command menu beside an enemy panel and a party panel, with its Ability list open: [root, list].
+## The Rogue's real command menu where BattleCommandMenu puts it (x = 42%), between BattleScene.tscn's two panels, its Ability list open: [root, list].
 func _open(actor: Combatant, scale: float) -> Array:
 	GameState.text_size_scale = scale
 	var vp: Vector2 = get_viewport().get_visible_rect().size
 	var enemies := Control.new()
 	enemies.name = "EnemyStatusPanel"
-	enemies.position = Vector2(8, 60)
+	enemies.position = Vector2(5, 60)
 	enemies.size = Vector2(200, 220)
 	add_child_autofree(enemies)
 	var party := Control.new()
 	party.name = "PartyStatusPanel"
-	party.position = Vector2(vp.x - 300.0, 40)
-	party.size = Vector2(292, 600)
+	party.position = Vector2(vp.x - 205.0, 40)
+	party.size = Vector2(195, 420)
 	add_child_autofree(party)
 	await get_tree().process_frame
 	var item := {"label": "Ability", "id": "ability_menu", "submenu": _real_rows(actor)}
 	var root := Win98Menu.new()
 	add_child_autofree(root)
-	root.setup("Rogue", [item, {"label": "Defer", "id": "defer"}], Vector2(enemies.get_global_rect().end.x + 260.0, 300), "rogue")
+	root.setup("Rogue", [item, {"label": "Defer", "id": "defer"}], Vector2(vp.x * 0.42, 300), "rogue")
 	await get_tree().process_frame
 	await get_tree().process_frame
 	root._open_submenu(0, item)
