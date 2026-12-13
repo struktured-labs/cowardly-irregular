@@ -1286,12 +1286,9 @@ def is_speaker_label(label: str, speaker: str) -> bool:
 
 
 def spoken_label(speech: str, spoken: str, speaker: str) -> str:
-    """The speaker's own "Name:" a take says aloud before its speech; "" when it does not."""
-    i = speech.find(":")
-    if i < 0 or not is_speaker_label(speech[:i], speaker):
-        return ""
-    label = _words(speech[:i])
-    return speech[:i + 1] if _words(spoken)[:len(label)] == label else ""
+    """The speaker's own "Name:" a take says aloud before its speech; "" when it does not. Read off the take, so an unsigned line still catches it."""
+    i = spoken.find(":")
+    return spoken[:i + 1] if i >= 0 and is_speaker_label(spoken[:i], speaker) else ""
 
 
 def dropped_label(speech: str, spoken: str, speaker: str) -> str:
@@ -1328,7 +1325,8 @@ def boss_recast_jobs(keys: list, sfx: dict, tuning: dict, say: dict | None = Non
                              f"give the speech alone with --say \"{key}={speech}\"")
         said = spoken_label(speech, spoken, e.get("speaker", ""))
         if said:
-            rest = speech[len(said):].strip().strip("'\"‘’“”")
+            rest = speech[len(said):] if speech.startswith(said) else speech
+            rest = rest.strip().strip("'\"‘’“”")
             raise SystemExit(f"--recast will not render {key}: it would say its speaker's label {said!r} aloud; "
                              f"give the speech alone with --say \"{key}={rest}\"")
         label = dropped_label(speech, spoken, e.get("speaker", ""))
@@ -1887,7 +1885,8 @@ def selftest() -> int:
           spoken_label("Meta Knight: Game over.", "Game over.", "Meta Knight"),
           spoken_label("CLOCK_CYCLE_ALLOCATION: priority=MAXIMUM.", "Clock cycle allocation. Priority: maximum.", "Tempo of the Clock Cycle")]
          == ["Meta Knight:", "", ""]
-         and '--say "boss_line_x_1=Game over."' in _label_refusal(line="Meta Knight: 'Game over.'", spoken="Meta Knight: Game over.", speaker="Meta Knight")),
+         and '--say "boss_line_x_1=Game over."' in _label_refusal(line="Meta Knight: 'Game over.'", spoken="Meta Knight: Game over.", speaker="Meta Knight")
+         and '--say "boss_line_x_1=Game over."' in _label_refusal(line="Game over.", spoken="Meta Knight: Game over.", speaker="Meta Knight")),
         ("a recast that would drop a readout's label is refused with the --say that keeps it; the whole speech renders",
          "'Purpose:' unsaid" in _label_refusal() and '--say "boss_line_x_1=Purpose: unclear."' in _label_refusal()
          and _label_refusal(say={"boss_line_x_1": "Purpose: unclear."}) == ""),
