@@ -763,8 +763,8 @@ func _build_status_panel(panel_size: Vector2) -> Control:
 			var entry = history[history.size() - show_count + i]
 			var dur_min = int(entry.get("duration_sec", 0)) / 60
 			var dur_sec = int(entry.get("duration_sec", 0)) % 60
-			var line_text = "#%d  %db  %dxp  %d:%02d  %s" % [
-				history.size() - show_count + i + 1,
+			var line_text = "%s  %db  %dxp  %d:%02d  %s" % [
+				_session_when(entry),
 				entry.get("battles", 0),
 				entry.get("total_exp", 0),
 				dur_min, dur_sec,
@@ -2102,6 +2102,16 @@ func _options_ring_spec() -> Dictionary:
 			{"id": "restore_defaults", "label": "Restore Shipped Profiles"},
 		],
 	}
+
+
+## When a session ran, as "MM-DD HH:MM" off its timestamp; "#N" was its slot in a history capped at 10, so the newest always read #10.
+func _session_when(entry: Dictionary) -> String:
+	var ts: String = str(entry.get("timestamp", ""))
+	var m := RegEx.create_from_string("^\\d{4}-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})")
+	var r: RegExMatch = m.search(ts)
+	if r == null:
+		return "—"
+	return "%s-%s %s:%s" % [r.get_string(1), r.get_string(2), r.get_string(3), r.get_string(4)]
 
 
 ## Slots 1-3 always (an empty one says so), plus a row for every further slot that holds a preset.
