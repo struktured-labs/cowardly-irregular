@@ -110,11 +110,15 @@ func test_a_long_row_wraps_inside_the_panel_at_the_largest_text_size() -> void:
 	var long := _entry(30, 23, 99)
 	long["total_exp"] = 9999
 	long["reason"] = "HP threshold reached (30%) — Scriptweaver at 12%"
-	AutogrindSystem.session_history = [long, _entry(1, 9, 2)]
+	var short_a := _entry(1, 9, 2)
+	short_a["reason"] = "Stop"
+	var short_b := _entry(2, 9, 3)
+	short_b["reason"] = "Stop"
+	AutogrindSystem.session_history = [long, short_a, short_b]
 	var ui: Control = await _console()
 	var labels: Array = _session_labels(ui)
-	assert_eq(labels.size(), 2, "CONTROL: both sessions are drawn")
-	if labels.size() < 2:
+	assert_eq(labels.size(), 3, "CONTROL: all three sessions are drawn")
+	if labels.size() < 3:
 		return
 	var panel: Control = ui.get("_status_panel")
 	var row: Label = labels[0]
@@ -123,6 +127,10 @@ func test_a_long_row_wraps_inside_the_panel_at_the_largest_text_size() -> void:
 	assert_gt(one_line_w, panel.size.x - row.position.x, "CONTROL: unwrapped, this row is wider than the panel at %sx" % GameState.text_size_scale)
 	assert_gt(row.get_line_count(), 1, "so it wraps onto more lines")
 	assert_lte(row.position.x + row.size.x, panel.size.x, "and its box stays inside the panel: %s + %s > %s" % [row.position.x, row.size.x, panel.size.x])
-	var line_h: float = UiFont.display().get_height(px)
-	assert_gte((labels[1] as Label).position.y - row.position.y, float(row.get_line_count() - 1) * line_h,
-		"the next row starts below the wrapped row's extra lines, not on top of them")
+	var short: Label = labels[1]
+	assert_gt(row.get_line_count(), short.get_line_count(), "CONTROL: the long row wraps to more lines than a short one")
+	var per_line: float = float(row.get_line_height() + row.get_theme_constant("line_spacing"))
+	var wrapped_step: float = short.position.y - row.position.y
+	var plain_step: float = (labels[2] as Label).position.y - short.position.y
+	assert_almost_eq(wrapped_step - plain_step, float(row.get_line_count() - short.get_line_count()) * per_line, 0.5,
+		"each extra line a row wraps to pushes the next row down by one drawn line (%d vs %d lines)" % [row.get_line_count(), short.get_line_count()])
