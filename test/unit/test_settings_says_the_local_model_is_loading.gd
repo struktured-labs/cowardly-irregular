@@ -145,6 +145,8 @@ func test_a_server_that_died_while_loading_says_it_stopped() -> void:
 	var died := _subtitle(local, false, false, true)
 	assert_true(died.begins_with("LOCAL MODEL STOPPED"), "a server killed before it answered is not still loading: %s" % died)
 	assert_string_contains(died, "qwen-0.5b.gguf")
+	assert_string_contains(died, "journalctl --user -u %s." % LocalModelServer.UNIT, "the row names the unit the game actually started")
+	assert_false(_settings_code().contains("-u cowir-llm"), "the unit name is read from LocalModelServer.UNIT, never typed into the row")
 	assert_false(_subtitle("http://byok.example:1", false, false, true).contains("LOCAL MODEL"), "control: another endpoint is never called the local model")
 
 
@@ -202,3 +204,7 @@ func test_only_inactive_or_missing_reads_as_stopped() -> void:
 	for a in args:
 		assert_false(a.begins_with("--service-type") or a.begins_with("Restart") or a.begins_with("--property=Restart"),
 			"exit 3 reads as stopped only because a Type=simple unit is never 'activating'; %s would make a starting unit read as dead" % a)
+
+
+func _settings_code() -> String:
+	return str(GdSource.split(FileAccess.get_file_as_string(SETTINGS_SRC))["code"])
