@@ -57,7 +57,7 @@ const GROUP_ATTACK_COOLDOWN = 3
 ## RETIREMENT CONDITION, so this note cannot quietly become permanent (@cowir-music's form): the day
 ## the two engines' per-battle state is genuinely the same set, these two collapse into one and this
 ## comment goes with them. Until then the lists disagree BY CONSTRUCTION, not by drift.
-const PER_BATTLE_METAS: Array[String] = ["_next_attack_multiplier", "_regen_per_turn", "_damage_absorb_budget", "_shadow_step_unswung", "counter_round", "counters_this_round", "_drain_base"]
+const PER_BATTLE_METAS: Array[String] = ["_next_attack_multiplier", "_regen_per_turn", "_damage_absorb_budget", "_shadow_step_unswung", "counter_round", "counters_this_round", "counter_miss_bonus", "_drain_base"]
 var _rounds_since_group_attack: int = 99
 
 var _player_party: Array = []
@@ -466,7 +466,7 @@ func _try_group_attack() -> Dictionary:
 	# Check for all-out attack (any 2+ alive party, 1 AP each)
 	if alive.size() >= 2 and alive.all(func(c): return c.current_ap >= 1):
 		# Only use all-out if multiple enemies alive (AoE value)
-		var alive_enemies = _enemy_party.filter(func(e): return e.is_alive)
+		var alive_enemies = _legal_hostile(_enemy_party.filter(func(e): return e.is_alive), _enemy_party)
 		if alive_enemies.size() >= 2:
 			_rounds_since_group_attack = 0
 			return _execute_group_physical(alive, "all_out_attack")
@@ -539,7 +539,7 @@ func _execute_group_physical(participants: Array, group_type: String) -> Diction
 			total_power += p.get_buffed_stat("attack", p.attack)
 
 	var scale = pow(maxi(1, _living(participants).size()), 1.0)
-	var alive_enemies = _enemy_party.filter(func(e): return e.is_alive)
+	var alive_enemies = _legal_hostile(_enemy_party.filter(func(e): return e.is_alive), _enemy_party)
 
 	for enemy in alive_enemies:
 		var raw_damage = int(total_power * scale)
@@ -558,7 +558,7 @@ func _execute_group_formation(participants: Array, formation: Dictionary) -> Dic
 		return {"type": "group_done", "combatant": null, "speed": -99}
 	var formation_id = formation["id"]
 	var ap_cost = formation["ap_cost"]
-	var alive_enemies = _enemy_party.filter(func(e): return e.is_alive)
+	var alive_enemies = _legal_hostile(_enemy_party.filter(func(e): return e.is_alive), _enemy_party)
 
 	for p in participants:
 		if p is Combatant and p.is_alive:
@@ -765,7 +765,8 @@ func _confused_attack(combatant) -> Dictionary:
 
 
 func _default_attack_action(combatant, enemies: Array) -> Dictionary:
-	var alive = enemies.filter(func(e): return e.is_alive)
+	var side: Array = _enemy_party if combatant in _player_party else _player_party
+	var alive = _legal_hostile(enemies.filter(func(e): return e.is_alive), side)
 	if alive.is_empty():
 		return {"type": "defer"}
 	alive.sort_custom(func(a, b): return a.current_hp < b.current_hp)
@@ -935,8 +936,12 @@ func _execute_action(action: Dictionary) -> void:
 	var combatant = action.get("combatant")
 	if not combatant or not combatant.is_alive:
 		return
+	## A held one-ally heal or revive costs nothing, AP included: live returns at "holds" before spend_ap.
+	var held: bool = (str(action.get("type", "")) == "ability" \
+			and _premise_holds(combatant, str(action.get("ability_id", "")), action.get("targets", []))) \
+			or (str(action.get("type", "")) == "item" and _item_holds(combatant, str(action.get("item_id", "")), action.get("targets", [])))
 	## A single action pays at execution, as live's executors do; an Advance's slots were billed in the lump.
-	var bill: int = int(action.get("ap_bill", 0))
+	var bill: int = 0 if held else int(action.get("ap_bill", 0))
 	if bill > 1 and not combatant.can_brave(bill):
 		_log("%s doesn't have the AP for that (needs %d)" % [combatant.combatant_name, bill])
 		return
@@ -955,7 +960,9 @@ func _execute_action(action: Dictionary) -> void:
 		"ability":
 			acted = true
 			var ability_id = action.get("ability_id", "")
-			var targets = _retarget_ability_targets(combatant, ability_id, action.get("targets", []))
+			if held:
+				_log("%s holds %s — %s" % [combatant.combatant_name, ability_id, {"revive": "everyone is standing", "cleanse": "no one is ailing", "mp": "no one needs MP"}.get(_premise_kind(ability_id), "no one needs it")])
+			var targets = [] if held else _retarget_ability_targets(combatant, ability_id, action.get("targets", []))
 			if ability_id != "" and targets.size() > 0:
 				_resolve_ability(combatant, ability_id, targets)
 
@@ -963,8 +970,10 @@ func _execute_action(action: Dictionary) -> void:
 			acted = true
 			var item_id = action.get("item_id", "")
 			var targets = action.get("targets", [])
-			if item_id != "" and targets.size() > 0:
-				_resolve_item(combatant, item_id, targets[0])
+			if held:
+				_log("%s holds %s — %s" % [combatant.combatant_name, item_id, "everyone is standing" if _item_premise_kind(item_id) == "revive" else "no one needs it"])
+			elif item_id != "" and targets.size() > 0:
+				_resolve_item(combatant, item_id, _retarget_item_target(combatant, item_id, targets[0]))
 
 		"defer":
 			acted = true
@@ -1212,17 +1221,31 @@ func _land_attack_strike(attacker, target, roll: Dictionary, defence_share: floa
 const COUNTER_CHANCE := 0.4
 
 
-## Shared by live and grind: the chance of a monster's next counter this round, COUNTER_CHANCE * counter_decay^(counters already this round).
+## Shared by live and grind: clamp((COUNTER_CHANCE + miss bonus) * counter_decay^n, 0, 1),
+## where n is counters already this round. cave_rat_king authors counter_miss_bonus 0.1 so
+## each failed roll adds +10 percentage points; a successful counter resets the bonus.
 static func counter_chance(decay: float, monster: Object, round_no: int) -> float:
 	var n := int(monster.get_meta("counters_this_round", 0)) if int(monster.get_meta("counter_round", -1)) == round_no else 0
-	return COUNTER_CHANCE * pow(clampf(decay, 0.0, 1.0), n)
+	var bonus := float(monster.get_meta("counter_miss_bonus", 0.0))
+	return clampf((COUNTER_CHANCE + bonus) * pow(clampf(decay, 0.0, 1.0), n), 0.0, 1.0)
 
 
 ## Records one fired counter against the round it fired in (counter_chance reads it back).
+## A successful counter clears the miss bonus, so the next check starts from the 40% base again.
 static func note_counter(monster: Object, round_no: int) -> void:
 	var n := int(monster.get_meta("counters_this_round", 0)) if int(monster.get_meta("counter_round", -1)) == round_no else 0
 	monster.set_meta("counter_round", round_no)
 	monster.set_meta("counters_this_round", n + 1)
+	monster.set_meta("counter_miss_bonus", 0.0)
+
+
+## Adds the authored counter_miss_bonus (0 for monsters that omit the field) after a failed roll.
+## The bonus lives on the combatant, so it persists across rounds until a counter fires.
+static func note_counter_miss(monster: Object, increment: float) -> void:
+	if monster == null or increment <= 0.0:
+		return
+	var bonus := float(monster.get_meta("counter_miss_bonus", 0.0)) + increment
+	monster.set_meta("counter_miss_bonus", bonus)
 
 
 ## Twin of BattleManager._trigger_monster_counter: per landed strike, a monster's authored counter fires free at the attacker.
@@ -1245,6 +1268,7 @@ func _maybe_monster_counter(monster, attacker) -> void:
 		return
 	var ability_id := str(counters[randi() % counters.size()])
 	if randf() > counter_chance(float((row as Dictionary).get("counter_decay", 1.0)), monster, _current_round):
+		note_counter_miss(monster, float((row as Dictionary).get("counter_miss_bonus", 0.0)))
 		return
 	note_counter(monster, _current_round)
 	var js = _get_autoload("JobSystem")
@@ -1520,15 +1544,18 @@ func _swing_crit_chance(attacker) -> float:
 	return minf(DamageRules.crit_cap(), DamageRules.CRIT_BASE + DamageRules.speed_crit_bonus(float(attacker.speed), level) + passive_crit + equip_crit + buff_crit)
 
 
+func _legal_hostile(candidates: Array, side: Array) -> Array:
+	return DamageRules.legal_hostile_targets(candidates, side)
+
+
 ## Live's _retarget_enemy: a blow whose target fell earlier this round goes to the lowest-HP foe still standing.
 func _retarget_foe(attacker, original):
-	if original != null and is_instance_valid(original) and original.is_alive:
-		return original
 	var foes: Array = _enemy_party if attacker in _player_party else _player_party
+	if original != null and is_instance_valid(original) and original.is_alive \
+			and not DamageRules.covered_by_cheese_wall(original, foes):
+		return original
 	var best = null
-	for f in foes:
-		if f == null or not is_instance_valid(f) or not f.is_alive:
-			continue
+	for f in _legal_hostile(foes, foes):
 		if best == null or f.current_hp < best.current_hp:
 			best = f
 	if best != null and original != null and is_instance_valid(original):
@@ -1536,12 +1563,103 @@ func _retarget_foe(attacker, original):
 	return best
 
 
-## Only a one-target move aimed at a foe follows it; a heal, a revive and a pre-expanded list keep their own rules.
+## "heal" or "revive" for the one-ally items live re-aims at resolution, by live's own tests; "" otherwise.
+func _item_premise_kind(item_id: String) -> String:
+	var item: Dictionary = ItemSystem.get_item(item_id)
+	var effects: Dictionary = item.get("effects", {})
+	if int(item.get("target_type", ItemSystem.TargetType.SINGLE_ALLY)) != ItemSystem.TargetType.SINGLE_ALLY:
+		return ""
+	if bool(effects.get("revive", false)):
+		return "revive"
+	var bm = _get_autoload("BattleManager")
+	if bm and bm.has_method("_item_effects_heal") and bm._item_effects_heal(effects):
+		return "heal"
+	return ""
+
+
+## Live's re-aim for a one-ally item (what it mends, or who is down); the original target for any other item.
+func _retarget_item_target(caster, item_id: String, target):
+	var kind: String = _item_premise_kind(item_id)
+	var bm = _get_autoload("BattleManager") if kind != "" else null
+	if bm == null or not bm.has_method("smart_heal_target") or not bm.has_method("smart_revive_target"):
+		return target
+	var side: Array = _player_party if caster in _player_party else _enemy_party
+	return bm.smart_heal_target(target, side, item_id) if kind == "heal" else bm.smart_revive_target(target, side)
+
+
+## Mega Potion, Mega Ether, Megalixir: an all-ally heal reaches the user's living side once, as live's does.
+func _is_group_heal_item(item_id: String) -> bool:
+	var item: Dictionary = ItemSystem.get_item(item_id)
+	var effects: Dictionary = item.get("effects", {})
+	if int(item.get("target_type", ItemSystem.TargetType.SINGLE_ALLY)) != ItemSystem.TargetType.ALL_ALLIES or bool(effects.get("revive", false)):
+		return false
+	var bm = _get_autoload("BattleManager")
+	return bm != null and bm.has_method("_item_effects_heal") and bm._item_effects_heal(effects)
+
+
+## The living members of the caster's side, in party order.
+func _living_side(caster) -> Array[Combatant]:
+	var side: Array[Combatant] = []
+	for m in (_player_party if caster in _player_party else _enemy_party):
+		if is_instance_valid(m) and m is Combatant and m.is_alive:
+			side.append(m)
+	return side
+
+
+## True when a one-ally item lost its premise and nobody else qualifies, or an all-ally heal would help nobody: it holds and stays in the bag.
+func _item_holds(caster, item_id: String, targets: Array) -> bool:
+	if _is_group_heal_item(item_id):
+		var bm = _get_autoload("BattleManager")
+		return bm != null and bm.has_method("_heal_would_help") and not _living_side(caster).any(func(m): return bm._heal_would_help(m, item_id))
+	if targets.size() != 1 or _item_premise_kind(item_id) == "":
+		return false
+	return _retarget_item_target(caster, item_id, targets[0]) == null
+
+
+## True when a one-ally heal, revive, cleanse or MP restore lost its premise and nobody else qualifies, so it holds.
+func _premise_holds(caster, ability_id: String, targets: Array) -> bool:
+	if targets.size() != 1 or _premise_kind(ability_id) == "":
+		return false
+	return _retarget_ability_targets(caster, ability_id, targets).is_empty()
+
+
+## "heal", "revive", "cleanse" or "mp" for the one-ally moves live re-aims at resolution (struktured 2026-10-03); "" otherwise.
+func _premise_kind(ability_id: String) -> String:
+	var js = _get_autoload("JobSystem")
+	var ability: Dictionary = js.get_ability(ability_id) if js and js.has_method("get_ability") else {}
+	if str(ability.get("type", "")) == "revival":
+		return "revive"
+	if str(ability.get("type", "")) == "healing" and str(ability.get("target_type", "")) == "single_ally":
+		return "heal"
+	if str(ability.get("effect", "")) == "cleanse" and str(ability.get("target_type", "")) == "single_ally":
+		return "cleanse"
+	if str(ability.get("type", "")) == "mp_restore" and str(ability.get("target_type", "")) == "single_ally":
+		return "mp"
+	return ""
+
+
+## A one-target move aimed at a foe follows it; a one-ally heal, revive, cleanse or MP restore takes live's premise rule; a list keeps its own.
 func _retarget_ability_targets(caster, ability_id: String, targets: Array) -> Array:
 	if targets.size() != 1:
 		return targets
 	var js = _get_autoload("JobSystem")
 	var ability: Dictionary = js.get_ability(ability_id) if js and js.has_method("get_ability") else {}
+	## A queued Cure or Raise whose premise broke spent MP on nobody here; live re-aims it or holds at no cost.
+	var kind: String = _premise_kind(ability_id)
+	var bm = _get_autoload("BattleManager") if kind != "" else null
+	if bm and bm.has_method("smart_heal_target") and bm.has_method("smart_revive_target") and bm.has_method("smart_cleanse_target") and bm.has_method("smart_mp_target"):
+		var side: Array = _player_party if caster in _player_party else _enemy_party
+		var aimed
+		match kind:
+			"heal":
+				aimed = bm.smart_heal_target(targets[0], side)
+			"revive":
+				aimed = bm.smart_revive_target(targets[0], side)
+			"mp":
+				aimed = bm.smart_mp_target(targets[0], side)
+			_:
+				aimed = bm.smart_cleanse_target(targets[0], side)
+		return [aimed] if aimed != null else []
 	var offensive: bool = str(ability.get("type", "")) in ["physical", "magic"]
 	var at_foes: bool = str(ability.get("target_type", "")) in ["single_enemy", "all_enemies"]
 	if not (offensive or at_foes):
@@ -1649,6 +1767,7 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 					if target.has_status("magic_block"):
 						target.remove_status("magic_block")
 						_log("%s's Magic Block cancels the spell!" % target.combatant_name)
+						_maybe_monster_counter(target, caster)
 						continue
 					var base_dmg = int(caster.get_buffed_stat("magic", caster.magic) * power * DamageRules.spread_factor(targets.size(), caster in _enemy_party))
 					## Doubles, mirroring BattleManager:5054 — live's own comment calls it "a rough
@@ -1699,12 +1818,14 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 					if target.has_status("barrier"):
 						target.remove_status("barrier")
 						_log("%s's Barrier absorbs the spell!" % target.combatant_name)
+						_maybe_monster_counter(target, caster)
 						continue
 					## prismatic_reflect bounces this spell onto the caster and stays up. Live sends it
 					## to the caster, not to a random combatant, and does not bounce a physical swing.
 					if target.has_status("prismatic_reflect"):
 						var bounced: int = caster.take_damage(base_dmg, true)
 						_log("%s's Prismatic Reflect bounces %d magic damage to %s!" % [target.combatant_name, bounced, caster.combatant_name])
+						_maybe_monster_counter(target, caster)
 						continue
 					var elem_mod = target.calculate_elemental_modifier(element) if element != "" else 1.0
 					## ⛔ EQUIPMENT RESISTANCE, mirroring Combatant.take_elemental_damage:  live's magic
@@ -1719,6 +1840,8 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 						elem_mod *= 0.5
 					var actual = int(base_dmg * elem_mod)
 					actual = max(1, actual)
+					if elem_mod > 0.0:
+						target.spend_ember_brand(element)
 					if target.is_defending:
 						actual = actual / 2
 					## ONE HIT, deliberately. Live reads `hits` only in _execute_physical_ability, so
@@ -1733,6 +1856,7 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 					_log("%s casts %s on %s for %d" % [caster.combatant_name, ability_id, target.combatant_name, dealt])
 					total_for_recoil += dealt
 					_maybe_inflict_status(caster, target, ability, ability_id)
+					_maybe_monster_counter(target, caster)
 			_recoil_to(caster, ability, total_for_recoil, ability_id)
 
 		"physical":
@@ -2313,9 +2437,8 @@ func _apply_secondary_effect(caster, ability: Dictionary, primary_targets: Array
 	var allies: Array = _player_party if caster_is_player else _enemy_party
 	match str(ability.get("secondary_target", "")):
 		"all_enemies":
-			for c in foes:
-				if c != null and c.is_alive:
-					sec_targets.append(c)
+			for c in _legal_hostile(foes, foes):
+				sec_targets.append(c)
 		"all_allies":
 			for c in allies:
 				if c != null and c.is_alive:
@@ -2506,6 +2629,13 @@ func _resolve_item(user, item_id: String, target) -> void:
 			if its_revive.use_item(user, item_id, revive_targets):
 				ItemSystem.take_party_item(user, bag, item_id)
 				_log("%s uses %s on %s" % [user.combatant_name, item_id, corpse.combatant_name])
+		return
+	## A Mega Potion healed only the one ally a rule named; live's reaches the whole living side once.
+	if _is_group_heal_item(item_id):
+		var side_targets: Array[Combatant] = _living_side(user)
+		if not side_targets.is_empty() and ItemSystem.use_item(user, item_id, side_targets):
+			ItemSystem.take_party_item(user, bag, item_id)
+			_log("%s uses %s on the party" % [user.combatant_name, item_id])
 		return
 	## A potion aimed at a member who died earlier in the round was spent and healed nobody.
 	if target == null or not is_instance_valid(target) or not target.is_alive:

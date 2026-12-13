@@ -30,27 +30,14 @@ func _fmt_playtime() -> String:
 	return "%dh %02dm %02ds" % [secs / 3600, (secs % 3600) / 60, secs % 60]
 
 
-## autogrind_history.json records twelve fields per session and the page showed only how many
-## sessions there were. Same machine-global scope as the count beside them (#193).
+## This run's best grind and time automated (#193), kept on GameState by AutogrindSystem.fold_session_into_run.
+## They read the machine-global history until 2026-12-12, so a New Game showing 0 sessions still showed another save's best grind.
 func _grind_highlights() -> Dictionary:
 	var out := {"best": {}, "total_sec": 0.0}
-	if AutogrindSystem == null or not ("session_history" in AutogrindSystem):
+	if GameState == null or not ("autogrind_best" in GameState):
 		return out
-	for entry in AutogrindSystem.session_history:
-		if typeof(entry) != TYPE_DICTIONARY:
-			continue
-		out["total_sec"] = float(out["total_sec"]) + float(entry.get("duration_sec", 0.0))
-		## ⛔ RANKED BY TOTAL EXP, NOT BY RATE. exp_per_min divides by a duration that can be a
-		## fraction of a second, so it grows without bound as a session gets shorter: in his real
-		## history a 2-battle 1.12s run scored 48,737/min and outranked a 15-battle run that earned
-		## six times the EXP. MIN_RATE_WINDOW_MINUTES floors the divisor at one second, which is far
-		## too small to make two sessions of different lengths comparable.
-		## A session that fought nothing is an aborted start, not a grind -- 4 of his 10 are.
-		if int(float(entry.get("battles", 0))) < 1:
-			continue
-		var best: Dictionary = out["best"]
-		if best.is_empty() or float(entry.get("total_exp", 0.0)) > float(best.get("total_exp", 0.0)):
-			out["best"] = entry
+	out["best"] = (GameState.autogrind_best as Dictionary).duplicate()
+	out["total_sec"] = float(GameState.autogrind_seconds)
 	return out
 
 
@@ -178,9 +165,10 @@ func _build_ui() -> void:
 
 		var quip := Label.new()
 		quip.text = str(rec[2])
-		quip.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		quip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		quip.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		quip.add_theme_color_override("font_color", Color(0.6, 0.62, 0.72))
-		## Anchored to the row's BOTTOM so it tracks the derived pitch instead of a fixed 28.
+		## Parked under the name line by _fit_row, once the face has been measured in the tree.
 		quip.position = Vector2(16, pitch - 22.0)
 		quip.size = Vector2(panel_w - 32, 15)
 		row.add_child(quip)
@@ -193,7 +181,7 @@ func _build_ui() -> void:
 	var hint := Label.new()
 	_hint = hint
 	hint.text = "%s Close" % InputProfileManager.hint_for_action("ui_cancel")
-	hint.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
 	hint.position = Vector2(panel_x, vp.y - 32)
 	hint.size = Vector2(panel_w, 18)
@@ -202,28 +190,22 @@ func _build_ui() -> void:
 	_fit_to_the_text(title, panel_w, row_space)
 
 
-## Growth-only, measured in the tree: a row grows by what its lines grew over their 100% height, so
-## 100% keeps the authored pitch. Reads minimums, never `size`: a Label built out of the tree keeps a
-## stale clamp from a different font.
+## Every row is as tall as its name/value line plus its quip, measured off the face: the authored
+## 15px quip box and `pitch - 22` seat assumed a smooth line that the pixel face outgrows even at 100%.
 func _fit_to_the_text(title: Label, panel_w: float, row_space: float) -> void:
 	var top: float = maxf(LIST_TOP, title.position.y + title.get_minimum_size().y + 4.0)
 	if top > LIST_TOP:
 		_list.position.y = top
 		_list.size.y = row_space - (top - LIST_TOP)
-	var grow_line := 0.0
-	var grow_quip := 0.0
+	var pitch := 0.0
 	for row in _rows:
-		var g: Vector2 = _fit_row(row as Control, panel_w)
-		grow_line = maxf(grow_line, g.x)
-		grow_quip = maxf(grow_quip, g.y)
-	if grow_line + grow_quip > 0.5:
-		_pitch += grow_line + grow_quip
-		for i in _rows.size():
-			var row: Control = _rows[i] as Control
-			row.position.y = float(i) * _pitch
-			row.size.y = _pitch
-			(row.get_child(0) as Control).size.y = _pitch - 6.0
-			(row.get_child(3) as Label).position.y = _pitch - 22.0 - grow_quip
+		pitch = maxf(pitch, _fit_row(row as Control, panel_w))
+	_pitch = maxf(_pitch, pitch)
+	for i in _rows.size():
+		var row: Control = _rows[i] as Control
+		row.position.y = float(i) * _pitch
+		row.size.y = _pitch
+		(row.get_child(0) as Control).size.y = _pitch - 6.0
 	_inner.size.y = float(_rows.size()) * _pitch
 	_scroll_max = _inner.size.y - _list.size.y
 	if _scroll_max < 0.5:
@@ -241,22 +223,31 @@ func _base_height(l: Label, base_px: int) -> float:
 	return h
 
 
-## Seats one row's value from its real width; returns how much its name/value line and its quip grew.
-func _fit_row(row: Control, panel_w: float) -> Vector2:
+## Seats one row's value from its real width and parks the quip under the name/value line.
+## Returns the height the row must be.
+func _fit_row(row: Control, panel_w: float) -> float:
 	var name_l: Label = row.get_child(1) as Label
 	var value_l: Label = row.get_child(2) as Label
 	var quip: Label = row.get_child(3) as Label
 	var name_min: Vector2 = name_l.get_minimum_size()
 	var value_min: Vector2 = value_l.get_minimum_size()
+	name_l.size = Vector2(maxf(name_l.size.x, name_min.x), name_min.y)
 	value_l.size.x = maxf(220.0, value_min.x)
+	value_l.size.y = value_min.y
 	value_l.position.x = panel_w - 16.0 - value_l.size.x
-	var line: float = maxf(name_min.y, value_min.y)
-	if 16.0 + name_min.x + 12.0 > value_l.position.x + value_l.size.x - value_min.x:
+	var line_bottom: float = 4.0 + maxf(name_min.y, value_min.y)
+	if 16.0 + name_min.x + 12.0 > value_l.position.x:
 		value_l.position.y = 4.0 + name_min.y
-		line = name_min.y + value_min.y
-	var base_line: float = maxf(_base_height(name_l, 14), _base_height(value_l, 15))
-	var base_quip: float = _base_height(quip, 10)
-	return Vector2(maxf(0.0, line - base_line), maxf(0.0, quip.get_minimum_size().y - base_quip))
+		line_bottom = value_l.position.y + value_min.y
+	else:
+		value_l.position.y = 4.0
+	quip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	quip.size = Vector2(panel_w - 32.0, 0)
+	quip.update_minimum_size()
+	var quip_min: Vector2 = quip.get_minimum_size()
+	quip.size = Vector2(panel_w - 32.0, quip_min.y)
+	quip.position = Vector2(16, line_bottom + 2.0)
+	return maxf(row.size.y, quip.position.y + quip_min.y + 10.0)
 
 
 func _scroll_by(dy: float) -> bool:

@@ -186,6 +186,7 @@ static func _titlecase(s: String) -> String:
 
 
 func _build_ui() -> void:
+	PadCaptionRefresh.watch(self, _build_ui)  # footer names the pad (or PgUp/PgDn without one); rebuild when it comes, goes or is rebound
 	for child in get_children():
 		child.queue_free()
 	_row_highlights.clear()
@@ -225,7 +226,7 @@ func _build_ui() -> void:
 	var subtitle = Label.new()
 	subtitle.text = "[DEBUG] Music track browser"
 	subtitle.position = Vector2(16, _subtitle_y(title, us))
-	subtitle.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	subtitle.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	subtitle.add_theme_color_override("font_color", DISABLED_COLOR)
 	_panel.add_child(subtitle)
 
@@ -242,7 +243,7 @@ func _build_ui() -> void:
 
 		var lbl = Label.new()
 		lbl.position = Vector2(10, 6)
-		lbl.add_theme_font_size_override("font_size", TextScale.scaled(13))
+		lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		lbl.add_theme_color_override("font_color", TEXT_COLOR)
 		highlight.add_child(lbl)
 		_row_labels.append(lbl)
@@ -255,7 +256,7 @@ func _build_ui() -> void:
 	scroll_up_lbl.name = "ScrollUp"
 	scroll_up_lbl.text = ""
 	scroll_up_lbl.position = Vector2(_panel.size.x - 24, list_y)
-	scroll_up_lbl.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	scroll_up_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	scroll_up_lbl.add_theme_color_override("font_color", DISABLED_COLOR)
 	_panel.add_child(scroll_up_lbl)
 
@@ -263,7 +264,7 @@ func _build_ui() -> void:
 	scroll_dn_lbl.name = "ScrollDown"
 	scroll_dn_lbl.text = ""
 	scroll_dn_lbl.position = Vector2(_panel.size.x - 24, list_y + float(_rows_shown() - 1) * _row_h())
-	scroll_dn_lbl.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	scroll_dn_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	scroll_dn_lbl.add_theme_color_override("font_color", DISABLED_COLOR)
 	_panel.add_child(scroll_dn_lbl)
 
@@ -271,7 +272,7 @@ func _build_ui() -> void:
 	_now_playing_label = Label.new()
 	_now_playing_label.position = Vector2(16, _panel.size.y - 48.0 * us)
 	_now_playing_label.size = Vector2(_panel.size.x - 32, 18.0 * us)
-	_now_playing_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	_now_playing_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_now_playing_label.add_theme_color_override("font_color", PLAYING_COLOR)
 	_now_playing_label.name = "NowPlaying"
 	_panel.add_child(_now_playing_label)
@@ -281,7 +282,7 @@ func _build_ui() -> void:
 	var footer = Label.new()
 	footer.text = build_footer_text()
 	footer.position = Vector2(16, _panel.size.y - 28.0 * us)
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	_panel.add_child(footer)
 
@@ -410,6 +411,12 @@ func _input(event: InputEvent) -> void:
 	## and an axis carries NO echo flag, so the old guard took every step of a ramp: one nudge moved
 	## FIVE of 161 rows, on the screen whose entire purpose is browsing a long list. The echo check
 	## was written for a held key and a key is the only input it can see (@cowir-controller, .367).
+	## The wheel steps one row, as the arrows do (clamped, silent at an end); the list's 161 rows took clicks but ignored it.
+	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		_nav_step(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+		get_viewport().set_input_as_handled()
+		return
+
 	var nav: String = MenuNav.step(event)
 	# page_delta CONSUMES the trigger axis, so a second read in the branch paged nothing on L2/R2.
 	var page := MenuPaging.page_delta(event)

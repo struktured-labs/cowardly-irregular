@@ -137,6 +137,32 @@ const SCHEMA_PARTY_LINE: Dictionary = {
 	"mood": "String",
 }
 
+## What the JSON guard requires of a party line: the line. validate_party_line already makes a missing mood neutral.
+const PARTY_LINE_GUARD: Dictionary = {"line": "String"}
+
+
+## The server is still asked for SCHEMA_PARTY_LINE in full (mood stays generated, per its pinned gap); only the guard is lighter.
+static func party_line_wire_schema() -> Dictionary:
+	return _wire_for(SCHEMA_PARTY_LINE)
+
+
+## What the JSON guard requires of a composition: the rules. validate_rule_composition already reads a missing name or description as empty.
+const RULE_COMPOSITION_GUARD: Dictionary = {"rules_json": "Variant"}
+
+
+## What the JSON guard requires of a combined reply: the reply. validate_combined_reply already supplies default choices when they are missing.
+const COMBINED_REPLY_GUARD: Dictionary = {"reply": "String"}
+
+
+## The server is still asked for both keys; only the guard stops discarding a reply that came without choices.
+static func combined_reply_wire_schema() -> Dictionary:
+	return _wire_for(SCHEMA_COMBINED_REPLY)
+
+
+## LLMService's own schema translation, so the wire a light guard sends is exactly what the full guard would have sent.
+static func _wire_for(schema: Dictionary) -> Dictionary:
+	return load("res://src/llm/LLMService.gd").to_json_schema(schema)
+
 ## Schema for the rule-composition assistant (autobattle/autogrind). Flat
 ## shape only — LLMService's _guard_json only validates top-level primitive
 ## types, so the nested rule list travels as a JSON string in rules_json
@@ -235,12 +261,14 @@ Conditions (AND-chained). type is one of:
   turn, enemy_count, ally_count, item_count, setup_complete,
   ally_has_status, enemy_has_status, not_enemy_has_status, enemy_weak_to, enemy_resists,
   ally_mp_percent,
-  ally_dead, is_night, weather,
+  ally_dead, ally_fallen, is_night, weather,
   always, has_buff, not_has_buff, volatility_band,
   enemy_charging, enemy_signature_in
 Each numeric condition takes op ∈ {<, <=, ==, >=, >, !=} and value.
 ap is the Advance Point bank and runs -4 to +4: 4 is a full bank, negative is debt.
 A value outside that range validates and then never fires.
+ally_fallen takes op and value: the count of downed allies, so
+{"type":"ally_fallen","op":">=","value":2} is "if two are down".
 ally_dead, is_night and always are NULLARY — no op, no value. ally_dead is
 true while any member of the caster's own party is down, whatever the party
 size; pair it with a revival ability id like 'raise'. is_night is true only
@@ -312,9 +340,10 @@ When the fifth action matters, add the condition
 Targets. Values:
   lowest_hp_enemy, highest_hp_enemy, random_enemy,
   highest_speed_enemy, highest_atk_enemy, lowest_magic_defense_enemy,
-  weakest_to_ability, lowest_hp_ally, all_allies, self
+  weakest_to_ability, lowest_hp_ally, all_allies, single_ally, dead_ally, self
 weakest_to_ability aims an elemental ability at the enemy weak to its element
 (and skips immune enemies) — pair it with an elemental ability id like fire.
+dead_ally aims a revival at a fallen ally; single_ally picks one living ally.
 ⚠️ A target name belongs ONLY in an action's "target" field. It is NEVER a
 condition type. To attack the weakest enemy every turn, the condition is
 {"type":"always"} and the TARGET is lowest_hp_enemy:
@@ -352,8 +381,8 @@ const AUTOGRIND_GRAMMAR_DESCRIPTION := """Autogrind rules control the WHOLE PART
 Rules are evaluated top-to-bottom, first match wins.
 
 Conditions (AND-chained). type is one of:
-  party_hp_min, party_hp_avg, party_mp_avg, alive_count, member_dead,
-  member_injured, member_hp, member_mp, member_status,
+  party_hp_min, party_hp_avg, party_mp_avg, alive_count, fallen_count,
+  member_dead, member_injured, member_hp, member_mp, member_status,
   corruption, efficiency, battles_done, win_streak,
   time_elapsed, inventory_items, ability_learned, reached_level,
   rare_item_found, always
@@ -361,7 +390,7 @@ Numeric conditions take op ∈ {<, <=, ==, >=, >, !=} and value.
 member_hp / member_mp / member_status / member_dead accept an OPTIONAL "member" (a job id
 such as "cleric", or a character name). With it the condition asks about that character;
 without it, about ANY party member. member_hp and member_mp read only LIVING members:
-a fallen member is member_dead, never low HP, so put revive_fallen on a member_dead row.
+a fallen member is member_dead or fallen_count, never low HP, so put revive_fallen on a member_dead or fallen_count row.
 member_status reads only LIVING members too: a fallen member matches no status.
 member_status takes the status NAME in "value";
 the only ids that exist are listed below.
@@ -797,8 +826,14 @@ static func build_boss_intent(
 		recent_lines.append("  - [%s] %s used %s%s%s" % [kind, actor, _ability_named(ability), tgt_tag, dmg_tag])
 
 	var intent_block: String = ""
+	var leans_raw: Variant = ctx.get("intent_leans", {})
+	var leans: Dictionary = leans_raw if leans_raw is Dictionary else {}
 	for id in intents:
 		var desc: String = str(INTENT_DESCRIPTIONS.get(str(id), ""))
+		## A posture whose authored bias raises abilities says which; derived from the same bias the battle reads.
+		var lean: String = _intent_lean_text(leans.get(str(id), []))
+		if lean != "":
+			desc = ("%s Here: %s" % [desc, lean]) if desc != "" else lean
 		intent_block += ("  - %s: %s\n" % [str(id), desc]) if desc != "" else ("  - %s\n" % str(id))
 	if intent_block.is_empty():
 		intent_block = "  - (no scripted intents available — return empty intent_id)\n"
@@ -1226,6 +1261,7 @@ static func _format_numeric_scales(kit_context: Dictionary) -> String:
 	lines.append("  time_elapsed    MINUTES of this session. 30 means half an hour, NOT seconds.")
 	lines.append("  party_hp_min / party_hp_avg / party_mp_avg / member_hp / member_mp")
 	lines.append("                  PERCENT, 0-100.")
+	lines.append("  fallen_count                how many party members are down.")
 	lines.append("  corruption      a level that starts at 0.0 and rises slowly. This session")
 	lines.append("                  stops itself at %s, so anything above that never fires." % str(scales.get("corruption_limit", 4.5)))
 	lines.append("  efficiency      a multiplier that starts at %s, not a percent." % str(scales.get("efficiency_start", 1.0)))
@@ -1391,6 +1427,16 @@ static func _name_rule(job_ids: Array, ability_ids: Array = []) -> String:
 		if _shown_as(str(a)) != "":
 			return NAME_IN_QUOTES_RULE
 	return ""
+
+
+## `lean into fire_breath "Fire Breath" and magma_eruption "Magma Eruption".` for the abilities a posture raises; "" for none.
+static func _intent_lean_text(ability_ids: Variant) -> String:
+	if not (ability_ids is Array) or (ability_ids as Array).is_empty():
+		return ""
+	var named: PackedStringArray = PackedStringArray()
+	for aid in ability_ids:
+		named.append(_ability_named(str(aid)))
+	return "lean into %s." % " and ".join(named)
 
 
 ## An ability as the menu names it beside its id (`cure "Sanatio"`); the bare id where they agree or it is unknown.
@@ -1784,6 +1830,145 @@ static func spoken_line(line: String) -> String:
 	return s
 
 
+## Punctuation stripped from a nonverbal token ("SQUEAK!!" -> "SQUEAK").
+const _NONVERBAL_TRIM := ".,!?;:~-()[]{}<>\"'* "
+
+## A line that is only a vocal sound (SQUEAK., Squeeeak!, *squeak*, SQUEAK SQUEAK!)
+## maps to the SFX that should play instead of TTS; else "".
+static func nonverbal_vocal_sfx(text: String) -> String:
+	var plan: Dictionary = vocal_sfx_plan(text)
+	return str(plan.get("sfx", "")) if str(plan.get("sfx_at", "")) == "only" else ""
+
+
+## What TTS should speak: the line with squeak vocalizations removed.
+## A pure squeak yields ""; a normal line is unchanged.
+static func tts_text(text: String) -> String:
+	return str(vocal_sfx_plan(text).get("spoken", ""))
+
+
+## Splits a line into the SFX to play and the words still meant to be voiced.
+## Keys: sfx ("" or "rat_king_squeak"), spoken (TTS remainder), sfx_at ("none"|"only"|"start"|"end"|"both").
+## Displayed text is left alone; only the voice path uses this.
+static func vocal_sfx_plan(text: String) -> Dictionary:
+	var empty: Dictionary = {"sfx": "", "spoken": "", "sfx_at": "none"}
+	var s: String = spoken_line(text).strip_edges().replace("*", "")
+	if s.length() >= 2 and s[0] == s[s.length() - 1] and (s[0] == "'" or s[0] == "\""):
+		s = s.substr(1, s.length() - 2).strip_edges()
+	# Unquoted "Speaker: SQUEAK." keeps the prefix in spoken_line; plan from the body
+	# only when that body is (or starts with) a vocalization, so a title like
+	# "MEMORY ALLOCATION ERROR: party.mp..." is left alone.
+	var colon: int = s.find(": ")
+	if colon > 0 and colon <= 40:
+		var body: String = s.substr(colon + 2).strip_edges()
+		if body.length() >= 2 and body[0] == body[body.length() - 1] and (body[0] == "'" or body[0] == "\""):
+			body = body.substr(1, body.length() - 2).strip_edges()
+		if body != "":
+			var first_parts: PackedStringArray = body.split(" ", false)
+			if first_parts.size() > 0 and _sfx_for_nonverbal_token(_token_core(first_parts[0])) != "":
+				s = body
+	if s == "":
+		return empty
+	var kept: PackedStringArray = PackedStringArray()
+	var flags: Array[bool] = []
+	for raw in s.split(" ", false):
+		var core: String = _token_core(raw)
+		if core == "":
+			continue
+		var key: String = _sfx_for_nonverbal_token(core)
+		if key == "":
+			kept.append(raw)
+			flags.append(false)
+		else:
+			flags.append(true)
+	var has_vocal: bool = false
+	for flag in flags:
+		if flag:
+			has_vocal = true
+			break
+	var sfx: String = "rat_king_squeak" if has_vocal else ""
+	if sfx == "":
+		return {"sfx": "", "spoken": s, "sfx_at": "none"}
+	if kept.is_empty():
+		return {"sfx": sfx, "spoken": "", "sfx_at": "only"}
+	var spoken: String = " ".join(kept).strip_edges()
+	# A leftover parenthetical translation: "SQUEAK! (How DARE you...)" -> "How DARE you..."
+	if spoken.length() >= 2 and spoken.begins_with("(") and spoken.ends_with(")"):
+		spoken = spoken.substr(1, spoken.length() - 2).strip_edges()
+	var leading: bool = flags.size() > 0 and bool(flags[0])
+	var trailing: bool = flags.size() > 0 and bool(flags[flags.size() - 1])
+	var at: String = "both"
+	if leading and not trailing:
+		at = "start"
+	elif trailing and not leading:
+		at = "end"
+	elif leading and trailing:
+		at = "both"
+	else:
+		at = "start"
+	return {"sfx": sfx, "spoken": spoken, "sfx_at": at}
+
+
+static func _token_core(raw: String) -> String:
+	var tok: String = raw.strip_edges()
+	while tok.length() > 0 and _NONVERBAL_TRIM.find(tok[0]) >= 0:
+		tok = tok.substr(1)
+	while tok.length() > 0 and _NONVERBAL_TRIM.find(tok[tok.length() - 1]) >= 0:
+		tok = tok.substr(0, tok.length() - 1)
+	return tok
+
+
+## "squeak" / "squeeeak" (any run of e's) -> the existing rat_king_squeak cue.
+static func _sfx_for_nonverbal_token(tok: String) -> String:
+	var t: String = tok.to_lower()
+	if t.begins_with("sque") and t.ends_with("ak") and t.length() >= 6:
+		var mid: String = t.substr(4, t.length() - 6)
+		if mid.replace("e", "") == "":
+			return "rat_king_squeak"
+	return ""
+
+
+## The reply shape the server enforces: intent_id limited to this phase's listed ids; {} with none listed, so the guard's own schema is sent.
+static func boss_intent_wire_schema(available_intents: Array) -> Dictionary:
+	var ids: Array = []
+	for a in available_intents:
+		ids.append(str(a))
+	if ids.is_empty():
+		return {}
+	return {
+		"type": "object",
+		"properties": {"intent_id": {"enum": ids}, "reason": {"type": "string"}, "taunt": {"type": "string"}},
+		"required": ["intent_id", "reason", "taunt"],
+	}
+
+
+## The listed id a model's answer names, or "" — case, quotes and an echoed ": description" do not hide it; nothing outside the list passes.
+static func canonical_intent_id(answer: String, available_intents: Array) -> String:
+	var candidates: Array[String] = [_intent_key(answer)]
+	var colon: int = answer.find(":")
+	if colon > 0:
+		candidates.append(_intent_key(answer.left(colon)))
+	for key in candidates:
+		if key.is_empty():
+			continue
+		for a in available_intents:
+			if _intent_key(str(a)) == key:
+				return str(a)
+	return ""
+
+
+## Lower-case, outer punctuation off, spaces and hyphens as underscores: "`Ember-Judge`." and "ember_judge" are one key.
+static func _intent_key(s: String) -> String:
+	var k: String = s.strip_edges().to_lower()
+	while not k.is_empty() and k.left(1) in INTENT_ID_TRIM:
+		k = k.substr(1)
+	while not k.is_empty() and k.right(1) in INTENT_ID_TRIM:
+		k = k.left(k.length() - 1)
+	return k.strip_edges().replace(" ", "_").replace("-", "_")
+
+
+const INTENT_ID_TRIM := ["\"", "'", "`", ".", ",", "!", "*", "-", " ", "[", "]", "(", ")", "<", ">"]
+
+
 static func validate_boss_intent(raw: Variant, available_intents: Array) -> Dictionary:
 	if not (raw is Dictionary):
 		return FALLBACK_BOSS_INTENT.duplicate()
@@ -1798,12 +1983,8 @@ static func validate_boss_intent(raw: Variant, available_intents: Array) -> Dict
 
 	# Gate: intent_id MUST be in the boss's pre-filtered intent list.
 	# This is the stakes guardrail — the LLM never invents an intent.
-	var allowed: bool = false
-	for a in available_intents:
-		if str(a) == intent_id:
-			allowed = true
-			break
-	if not allowed:
+	intent_id = canonical_intent_id(intent_id, available_intents)
+	if intent_id.is_empty():
 		return FALLBACK_BOSS_INTENT.duplicate()
 
 	var reason: String = ""

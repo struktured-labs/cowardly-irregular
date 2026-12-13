@@ -49,6 +49,7 @@ Exit 0 every check passed · 5 a check failed · 2 usage or an input that cannot
 """
 import collections
 import hashlib
+import json
 import os
 import re
 import statistics
@@ -136,6 +137,27 @@ def pck_entries(path):
     return out
 
 
+def all_web_pck_entries(path):
+    """File table of this pck plus sibling index.music.N.pck (post-split web builds).
+
+    Music lives in the sibling packs so each extracted file stays under itch's
+    200 MB cap. A checker that only opened index.pck would report every track
+    missing after a correct split.
+    """
+    out = pck_entries(path)
+    d = os.path.dirname(os.path.abspath(path))
+    base = os.path.basename(path)
+    if base == "index.pck" and os.path.isdir(d):
+        for name in sorted(os.listdir(d)):
+            if name.startswith("index.music.") and name.endswith(".pck"):
+                sib = pck_entries(os.path.join(d, name))
+                clash = set(out) & set(sib)
+                if clash:
+                    die(f"{name} overlaps index.pck: {sorted(clash)[:3]}")
+                out.update(sib)
+    return out
+
+
 def import_artifact(stage, name):
     """The artifact a staged source declares, from its own .import sidecar."""
     sidecar = os.path.join(stage, SUBDIR, name + ".ogg.import")
@@ -188,7 +210,7 @@ def main():
         die("--record writes the MUSIC reference that make_web_audio.sh's size projection reads "
             "(packed_music_bytes); a non-music tier must not overwrite it")
 
-    entries = pck_entries(pck_path)
+    entries = all_web_pck_entries(pck_path)
     file_size = os.path.getsize(pck_path)
     table_total = sum(entries.values())
 
@@ -196,6 +218,20 @@ def main():
               for f in os.listdir(tier) if f.endswith(".ogg")}
     if not tracks:
         die(f"no .ogg in {tier} — an empty tier would satisfy every ratio below it.")
+    # desktop_only music (data/music_manifest.json) is transcoded with the rest but kept out of the
+    # Web pck by make_web_stage.sh, so it is not owed here; check_pck_complete.py blocks a leak.
+    if SUBDIR == "assets/audio/music":
+        _mp = os.path.join(stage or ".", "data", "music_manifest.json")
+        if os.path.isfile(_mp):
+            _m = json.load(open(_mp, encoding="utf-8"))
+            _m = _m.get("tracks", _m) if isinstance(_m, dict) else {}
+            _do = {os.path.basename(str(v["file"]))[:-4] for v in _m.values()
+                   if isinstance(v, dict) and v.get("desktop_only") is True and v.get("file")}
+            _skip = _do & set(tracks)
+            for n in _skip:
+                del tracks[n]
+            if _skip:
+                print(f"[tier] desktop_only: {len(_skip)} tier track(s) not owed by the web pck")
 
     by_basename = collections.defaultdict(list)
     if not stage:

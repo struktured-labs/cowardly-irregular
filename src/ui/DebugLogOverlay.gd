@@ -9,7 +9,7 @@ const LOG_RETENTION_TIME = 8.0  # Seconds before old logs fade
 var _log_container: VBoxContainer
 var _background: ColorRect
 var _logs: Array = []  # Array of {text: String, time: float}
-var _enabled: bool = true
+var _enabled: bool = false
 
 
 func _ready() -> void:
@@ -39,7 +39,7 @@ func _build_ui() -> void:
 	# Title
 	var title = Label.new()
 	title.text = "Debug"
-	title.add_theme_font_size_override("font_size", 9)
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
 	_log_container.add_child(title)
 
@@ -87,7 +87,7 @@ func _rebuild_log_display() -> void:
 	for log_entry in _logs:
 		var label = Label.new()
 		label.text = log_entry["text"]
-		label.add_theme_font_size_override("font_size", 9)
+		label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		label.add_theme_color_override("font_color", _get_log_color(log_entry["text"]))
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.custom_minimum_size = Vector2(300, 0)

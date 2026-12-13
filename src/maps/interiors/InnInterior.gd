@@ -33,6 +33,9 @@ var _fire_frames: Array[ImageTexture] = []
 var _fire_frame: int = 0
 var _fire_timer: float = 0.0
 const FIRE_SPEED: float = 0.12
+## Each drawn fire frame's heat (manifest), so the hearth light pulses with the drawing; empty for the procedural flame.
+var _fire_heat: Array[float] = []
+const FIRE_LIGHT_ENERGY: float = 0.9
 
 ## Fireplace light flicker
 var _fire_light: PointLight2D
@@ -571,12 +574,22 @@ func _setup_fireplace_anim() -> void:
 	_fire_sprite.z_index = 5
 	# 2026-07-16 (task #26): x 5.5→4.5 tiles — the mantle arch is centered on the surround sprite at 4.5; the flame hung one full tile right of the opening (struktured cap 07-15 15:11).
 	_fire_sprite.position = Vector2(13.5 * TILE_SIZE, 3.5 * TILE_SIZE)
-	_stand_or_free(self, _fire_sprite)
+	if _hearth_takes_fire():
+		add_child(_fire_sprite)
+	else:
+		_stand_or_free(self, _fire_sprite)
 	if not is_instance_valid(_fire_sprite):
 		_fire_sprite = null
 
 	_fire_frames.clear()
-	for f in range(3):
+	_fire_heat.clear()
+	var drawn := InteriorArt.strip("hearth_fire", "inn", _art_village())
+	if not drawn.is_empty():
+		_fire_frames.assign(drawn["frames"])
+		_fire_heat.assign(drawn["heat"])
+		if _fire_sprite:
+			_fire_sprite.position = _hearth_fire_base() - Vector2(0, _fire_frames[0].get_height() / 2.0)
+	for f in range(3 if _fire_frames.is_empty() else 0):
 		var img = Image.create(TILE_SIZE * 2, TILE_SIZE, false, Image.FORMAT_RGBA8)
 		_draw_flame_frame(img, f)
 		_fire_frames.append(ImageTexture.create_from_image(img))
@@ -588,12 +601,27 @@ func _setup_fireplace_anim() -> void:
 	_fire_light = PointLight2D.new()
 	_fire_light.name = "FireLight"
 	_fire_light.position = Vector2(13.5 * TILE_SIZE, 4.0 * TILE_SIZE)
+	if _hearth_takes_fire():
+		_fire_light.position = _hearth_fire_base()
 	_fire_light.color = Color(1.0, 0.55, 0.15, 0.8)
-	_fire_light.energy = 0.9
+	_fire_light.energy = FIRE_LIGHT_ENERGY
 	_fire_light.texture = _create_light_texture(160)
 	add_child(_fire_light)
 	if lighting:
-		lighting.adopt(_fire_light, 0.25)
+		lighting.adopt(_fire_light, 0.25 if _fire_heat.is_empty() else 0.08)
+
+
+## Bottom-centre of the opening the fire stands in: a drawn hearth names it ("fire_base", px in its image, which starts at cell 12,2), the painted surround's floor otherwise.
+func _hearth_fire_base() -> Vector2:
+	var fb: Variant = InteriorArt.entry("hearth", "inn", _art_village()).get("fire_base", null)
+	if _hearth_takes_fire() and fb is Array and (fb as Array).size() == 2:
+		return Vector2(12 * TILE_SIZE + float(fb[0]), 2 * TILE_SIZE + float(fb[1]))
+	return Vector2(13.5 * TILE_SIZE, 4.0 * TILE_SIZE)
+
+
+## A drawn hearth painted with its opening empty ("open_mouth") takes the animated fire; one with its fire painted in stands alone.
+func _hearth_takes_fire() -> bool:
+	return _hearth_is_drawn() and bool(InteriorArt.entry("hearth", "inn", _art_village()).get("open_mouth", false))
 
 
 func _draw_flame_frame(img: Image, frame: int) -> void:
@@ -640,6 +668,11 @@ func _animate_fireplace(delta: float) -> void:
 		_fire_frame = (_fire_frame + 1) % _fire_frames.size()
 		if _fire_sprite and _fire_frames.size() > 0:
 			_fire_sprite.texture = _fire_frames[_fire_frame]
+		if _fire_light and _fire_frame < _fire_heat.size():
+			var e := FIRE_LIGHT_ENERGY * (1.0 + 1.5 * (_fire_heat[_fire_frame] - 1.0))
+			_fire_light.set_meta("max_energy", e)
+			if not lighting:
+				_fire_light.energy = e
 
 
 ## The hearth's flicker is the rig's now (it also follows the room's darkness); this only keeps the fire's clock.
@@ -1215,10 +1248,17 @@ func _keeper_lines_for(origin_map_id: String, keeper: Dictionary) -> Array:
 
 
 func _innkeeper() -> Dictionary:
+	return _innkeeper_for(_origin_map_id())
+
+
+## Split from the node lookup so a village's own keeper is testable without a live GameLoop.
+func _innkeeper_for(origin_map_id: String) -> Dictionary:
 	var w: int = 1
 	if GameState and "current_world" in GameState:
 		w = clampi(int(GameState.current_world), 1, 6)
-	return INNKEEPERS.get(w, INNKEEPERS[1])
+	var keeper: Dictionary = (INNKEEPERS.get(w, INNKEEPERS[1]) as Dictionary).duplicate()
+	keeper.merge(InnDialogue.keeper_override(origin_map_id), true)
+	return keeper
 
 
 func _setup_npcs() -> void:
@@ -1232,7 +1272,7 @@ func _setup_npcs() -> void:
 	var keeper := _innkeeper()
 	# Cancel, a paid rest, and a short purse all put _keeper_greeting back, so it has to be the lines just handed to her.
 	var greeting: Array = _keeper_lines_for(_origin_map_id(), keeper)
-	_create_npc(keeper["name"], "innkeeper", Vector2(1.5, 3.5), greeting)
+	_create_npc(keeper["name"], "innkeeper", Vector2(1.5, 3.5), greeting, str(keeper.get("sprite", "")))
 	var keeper_npc: Node = null
 	for child in npcs.get_children():
 		if child.get("npc_name") == keeper["name"]:
@@ -1662,7 +1702,7 @@ func _charge_for_rest() -> bool:
 	return true
 
 
-const DIALOG_FONT := 13
+const DIALOG_FONT := 14
 const DIALOG_MIN := Vector2(300, 88)  ## the authored panel; it only grows when the scaled text needs it
 const DIALOG_PAD := 10.0
 ## WORD_SMART's own break rule (QuestTracker.WRAP_FLAGS): the default flags count fewer lines than the label draws.
@@ -1760,3 +1800,8 @@ func set_player_job(job_name: String) -> void:
 func set_player_appearance(leader) -> void:
 	if player and player.has_method("set_appearance_from_leader"):
 		player.set_appearance_from_leader(leader)
+
+
+## Not a BaseInterior, so GameLoop's deriver asks this directly; without it an autogrind ending here played the field bed.
+func _get_music_track() -> String:
+	return "interior_inn"

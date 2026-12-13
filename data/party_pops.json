@@ -1,0 +1,4 @@
+{
+  "_doc": "In-place party-pop triggers. See docs/cutscenes/party_pop.md. Each row: id, cutscene, trigger{type,...}, optional delay, once, once_flag, requires_flags.",
+  "pops": []
+}

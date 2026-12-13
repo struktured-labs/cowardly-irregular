@@ -11,7 +11,9 @@ class_name UiFont
 ## Latin the table does not draw falls to LATIN_FALLBACK, last, whose line box is fitted inside the pixel box.
 ##
 ## Two tiers. DISPLAY (headings, menu rows, labels, numbers) is the pixel face and is the theme default.
-## BODY (text you read in sentences, text you type) is whatever `read_tier` says: the old face, or the pixel one.
+## BODY (text you read in sentences, text you type) follows `read_tier`. The default is the pixel face
+## (struktured 2026-11-29: use it almost everywhere). `READ_TIER_DEFAULT` still keeps the old face for
+## a collage or a way back (`COWIR_UIFONT_READ=default`).
 ##
 ## A 5x7 face is only sharp at whole multiples, so sizes SNAP: a requested size draws at
 ## round(size / nominal()) times the drawn pixels (never below 1x). Measure with the font, not with arithmetic.
@@ -48,7 +50,7 @@ const READ_SLOTS := {
 	"TooltipLabel": ["font"],
 }
 
-static var read_tier: String = READ_TIER_DEFAULT
+static var read_tier: String = READ_TIER_PIXEL
 static var _display: FontFile = null
 static var _outlined: FontFile = null
 static var _body: Font = null
@@ -121,6 +123,12 @@ static func nominal() -> int:
 
 static func scale_for(font_size: int) -> int:
 	return maxi(1, roundi(float(font_size) / float(nominal())))
+
+
+## Smallest requested size that draws at 2x. Below this the 5x7 face is 1x and reads as tiny
+## (item lists and gray descriptions were authored at 9–12).
+static func body_px() -> int:
+	return int(ceili(float(nominal()) * 1.5))
 
 
 static func is_installed() -> bool:

@@ -33,9 +33,9 @@ func test_the_formula_is_scale_invariant() -> void:
 
 
 func test_round_counts_are_unchanged_at_the_new_scale() -> void:
-	# Measured pre-scale against the live formula: Rat King 8.8 rounds, Umbraxis 12.2, Mordaine
-	# 16.5, using fighter power_strike + mage fire + rogue backstab at the boss's own level.
-	var expected := {"cave_rat_king": 8.8, "shadow_dragon": 12.2, "chancellor_mordaine": 16.5}
+	# Measured against the live formula: fighter power_strike + mage fire + rogue backstab at the boss's own level.
+	# Rat King is 6.1 after +400 HP on the play-copy nerf (1250 -> 1650; was 8.8 at 2321). Umbraxis 12.2 and Mordaine 16.5 are unchanged.
+	var expected := {"cave_rat_king": 6.1, "shadow_dragon": 12.2, "chancellor_mordaine": 16.5}
 	var mons: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/monsters.json"))
 	var jobs: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/jobs.json"))
 	var abils: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/abilities.json"))

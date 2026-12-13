@@ -8,7 +8,7 @@ class_name TrustTurnPill
 ## ⛔ THE BAR DRAINS ON THE WINDOW'S OWN TIMER (BattleManager.trust_window_time_left): battle time emptied it 4x late at
 ## 0.25, and a private wall-clock deadline drifted from the window whenever frames ran off real time (Movie Maker).
 
-const BASE_FONT_SIZE := 12
+const BASE_FONT_SIZE := 14
 ## Over the speech bubbles (95), under the target highlight (99) and the command menu (100).
 const Z := 96
 const GAP := 6.0

@@ -278,7 +278,7 @@ func _create_menu_row(index: int, item: Dictionary) -> Control:
 		sub.text = subtitle
 		sub.position = Vector2(40, 22) * k
 		sub.size = Vector2(320, 16) * k
-		sub.add_theme_font_size_override("font_size", TextScale.scaled(11))
+		sub.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		sub.add_theme_color_override("font_color", Color(0.7, 0.7, 0.8, 0.85))
 		sub.mouse_filter = MOUSE_FILTER_IGNORE
 		row.add_child(sub)
@@ -289,7 +289,7 @@ func _create_menu_row(index: int, item: Dictionary) -> Control:
 	var sub_node := row.get_node_or_null("Subtitle") as Label
 	if sub_node:
 		sub_node.position.y = maxf(sub_node.position.y, need)
-		need = sub_node.position.y + (f.get_height(TextScale.scaled(11)) if f else 16.0 * k)
+		need = sub_node.position.y + (f.get_height(TextScale.scaled(14)) if f else 16.0 * k)
 	row.custom_minimum_size.y = maxf(row_h, ceilf(need))
 	return row
 
@@ -542,7 +542,7 @@ func _place_menu() -> void:
 func _size_version_label() -> void:
 	var vp := _vp_size()
 	var k := text_k()
-	_version_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	_version_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_version_label.size = Vector2(280, 20) * k
 	_version_label.position = Vector2(vp.x - 12.0 - 280.0 * k, vp.y - 8.0 - 20.0 * k)
 	_version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

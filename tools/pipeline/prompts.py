@@ -367,7 +367,7 @@ def build_monster_prompt(monster_id: str, trigger_word: str = "jrpg_pixel_style"
     info = MONSTER_PROMPTS.get(monster_id, {"desc": monster_id.replace("_", " "), "palette_hint": "muted fantasy colors"})
     return (
         f"pixel art RPG battle monster sprite, {info['desc']}, "
-        f"side view, {trigger_word}, 16-bit SNES style, {info['palette_hint']}, "
+        f"side view FACING RIGHT (toward the viewer's right, the party is on the right), {trigger_word}, 16-bit SNES style, {info['palette_hint']}, "
         f"black outline, white background, isolated creature"
     )
 

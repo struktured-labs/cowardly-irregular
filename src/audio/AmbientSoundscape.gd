@@ -306,7 +306,7 @@ func _ensure_voices() -> void:
 		var bus_name := "%s%d" % [VOICE_BUS_PREFIX, i]
 		if AudioServer.get_bus_index(bus_name) == -1:
 			var idx := AudioServer.bus_count
-			AudioServer.add_bus(idx)
+			AudioServer.bus_count = idx + 1
 			AudioServer.set_bus_name(idx, bus_name)
 			AudioServer.set_bus_send(idx, send)
 			AudioServer.add_bus_effect(idx, AudioEffectPanner.new())

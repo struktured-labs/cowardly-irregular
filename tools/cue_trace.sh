@@ -26,6 +26,8 @@
 #         tools/cue_trace.sh --selftest
 # Exit:   0 reported · 2 usage / unreadable · 3 no log carried cue tracing
 set -uo pipefail
+# Scratch lives in the repo's own tmp/, found from this script, never the caller's cwd nor /tmp.
+_REPO_TMP="$(cd "$(dirname "$0")/.." && pwd)/tmp"
 
 # Prose in a scanned file is input. ONE shared stripper, never a private copy — see
 # tools/gd_code_lines.sh for the measurements and for what it does not close.
@@ -55,8 +57,14 @@ _BOOT='^\[SFX\] (Loaded sfx manifest|Derived [0-9]+ (ability|item) cues)'
 
 report() {
     local traced=0 logs=0 f
-    local tmp; tmp="$(mktemp -d "$PWD/tmp/cuetrace.XXXXXX" 2>/dev/null || mktemp -d)"
+    local tmp; mkdir -p "$_REPO_TMP" && tmp="$(mktemp -d "$_REPO_TMP/cuetrace.XXXXXX")" \
+        || { echo "[cue] BLOCKED: cannot make scratch under $_REPO_TMP" >&2; return 2; }
     trap 'rm -rf "$tmp"' RETURN
+    # RETURN does not fire on a signal; without these a stopped run leaves its scratch in tmp/.
+    _CT_SCRATCH="$tmp"
+    trap 'rm -rf "$_CT_SCRATCH"; exit 143' TERM
+    trap 'rm -rf "$_CT_SCRATCH"; exit 130' INT
+    trap 'rm -rf "$_CT_SCRATCH"; exit 129' HUP
     : > "$tmp/pairs"; : > "$tmp/supp"; : > "$tmp/unknown"
     for f in "$@"; do
         [ -f "$f" ] || { echo "[cue] BLOCKED: ${f} does not exist" >&2; return 2; }
@@ -168,11 +176,11 @@ report() {
 selftest() {
     local pass=0 fail=0 self dir out
     self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
-    mkdir -p tmp
+    mkdir -p "$_REPO_TMP"
     # Inside the repo on purpose: a fixture under ${TMPDIR:-/tmp} is how reap_probe.sh came to pass
     # 17/17 by hand and fail 3 arms in the chain — my own TMPDIR had supplied a precondition.
     # [[the-harness-supplies-what-the-file-lacks]]
-    dir="$(mktemp -d "$PWD/tmp/cuetrace_test.XXXXXX")"
+    dir="$(mktemp -d "$_REPO_TMP/cuetrace_test.XXXXXX")"
         keep=0
     # $dir expands NOW (it is gone from scope by EXIT); $keep is read at EXIT, so a failed run keeps its scratch.
     trap "[ \"\$keep\" = 1 ] || rm -rf '$dir'" EXIT
@@ -308,7 +316,7 @@ selftest() {
     # a quote, so the bound is structural; an imperative `find(quote, i)` has no bound unless you
     # give it one, and that form imported an unrelated string 40 lines away in @cowir-battle's
     # _literals (measured on a reimplementation, not read).
-    local prod="src/audio/SoundManager.gd"
+    local prod; prod="$(dirname "$_REPO_TMP")/src/audio/SoundManager.gd"
     if [ -f "$prod" ]; then
         local shapes=0 unmatched=0 line probe
         while IFS= read -r line; do
@@ -347,7 +355,7 @@ selftest() {
         # A COMMENT MUST NOT INVENT A SHAPE — and the control must show the same text UNcommented
         # IS extracted, or the arm passes on anything. Synthetic producer, because the real one
         # has no prose of that form today, which is exactly why it needs an arm not an inspection.
-        local cdir; cdir="$(mktemp -d "$PWD/tmp/cue_cmt.XXXXXX")"
+        local cdir; cdir="$(mktemp -d "$_REPO_TMP/cue_cmt.XXXXXX")"
         mkdir -p "$cdir/src/audio"
         {   printf 'func _play(k):\n'
             printf '\tprint("[SFX] %%s -> %%s pitch=%%.2f (%%s)" %% [k, r, p, n])\n'
@@ -386,7 +394,7 @@ selftest() {
             fail=$((fail+1)); printf '  FAIL  %-56s (%s unreadable)\n' "a print I cannot read may emit an [SFX] shape" "$nonlit"
             command grep -anE 'print\([^"]' "$prod" | head -3 | sed 's/^/          /'
         fi
-    elif git rev-parse --show-toplevel >/dev/null 2>&1; then
+    elif git -C "$(dirname "$_REPO_TMP")" rev-parse --show-toplevel >/dev/null 2>&1; then
         # ⛔ A SKIP THAT SHARES ITS VERDICT WITH A PASS. Measured: with the producer RENAMED this
         # arm printed SKIP and the selftest reported "30 passed, 0 failed" — a vacuous green on the
         # one arm that runs in the publish corpus. @cowir-sfx hit the identical shape (an arm
@@ -399,6 +407,50 @@ selftest() {
         printf '  FAIL  %-56s\n' "the producer MOVED — $prod is gone from this tree"
     else
         printf '  SKIP  %-56s (not in a git tree; the chain always is)\n' "producer shapes vs my patterns"
+    fi
+
+    # Run from a folder with no tmp/ and an unusable TMPDIR: scratch must still come from the repo.
+    mkdir -p "$dir/elsewhere"
+    out="$(cd "$dir/elsewhere" && TMPDIR="$dir/elsewhere/no_such_dir" "$self" "$dir/traced.log" 2>&1)"; local ec3=$?
+    if [ "$ec3" -eq 0 ] && [ ! -e "$dir/elsewhere/tmp" ] && [[ $out == *"OBSERVED in"* && $out == *"menu_select"* && $out != *"denied"* ]]; then
+        pass=$((pass+1)); printf '  ok    %-56s\n' "run from outside the repo, scratch is the repo's tmp/"
+    else
+        fail=$((fail+1)); keep=1; printf '  FAIL  %-56s (exit %s)\n' "run from outside the repo, scratch left the repo's tmp/" "$ec3"
+    fi
+
+    # The whole selftest, run from a folder that is not the repo root, must judge the same producer.
+    if [ -z "${CUE_TRACE_NESTED:-}" ]; then
+        out="$(cd "$dir/elsewhere" && CUE_TRACE_NESTED=1 "$self" --selftest 2>&1)"; local ec4=$?
+        if [ "$ec4" -eq 0 ] && [[ $out == *"every [SFX] shape the producer emits is classified"* ]]; then
+            pass=$((pass+1)); printf '  ok    %-56s\n' "the selftest passes from any cwd"
+        else
+            fail=$((fail+1)); keep=1
+            if [[ $out != *"every [SFX] shape the producer emits is classified"* ]]; then
+                printf '  FAIL  %-56s (exit %s)\n' "the selftest lost the producer outside the repo root" "$ec4"
+            else
+                printf '  FAIL  %-56s (exit %s)\n' "the selftest failed outside the repo root (below)" "$ec4"
+            fi
+            command grep -a 'FAIL' <<<"$out" | head -3 | sed 's/^/          /'
+        fi
+    fi
+
+    # A run stopped by SIGTERM mid-report must not leave its scratch behind.
+    awk 'BEGIN{for(i=0;i<500000;i++) printf "[SFX] k%d -> k%d pitch=1.00 (P1)\n", i%5000, i%5000}' > "$dir/big.log"
+    local before after newdir="" bgpid i ec5
+    before="$(ls -d "$_REPO_TMP"/cuetrace.* 2>/dev/null | sort)"
+    "$self" "$dir/big.log" >/dev/null 2>&1 & bgpid=$!
+    for i in $(seq 1 250); do
+        after="$(ls -d "$_REPO_TMP"/cuetrace.* 2>/dev/null | sort)"
+        newdir="$(printf '%s\n' "$after" | command grep -vxF -f <(printf '%s\n' "$before") | head -1)"
+        [ -n "$newdir" ] && break
+        sleep 0.02
+    done
+    kill -TERM "$bgpid" 2>/dev/null; wait "$bgpid"; ec5=$?
+    rm -f "$dir/big.log"
+    if [ -n "$newdir" ] && [ "$ec5" -eq 143 ] && [ ! -e "$newdir" ]; then
+        pass=$((pass+1)); printf '  ok    %-56s\n' "a run stopped by SIGTERM removes its scratch"
+    else
+        fail=$((fail+1)); keep=1; printf '  FAIL  %-56s (dir %s, exit %s, still there: %s)\n' "a stopped run left its scratch" "${newdir:-none seen}" "$ec5" "$([ -n "$newdir" ] && [ -e "$newdir" ] && echo yes || echo no)"
     fi
 
     out="$("$self" "$dir/nope.log" 2>&1)"; local ec2=$?

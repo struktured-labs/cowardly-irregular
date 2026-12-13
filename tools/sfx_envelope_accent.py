@@ -35,10 +35,17 @@ SR = 44100
 WIN_S = 0.010
 
 
+class DecodeError(Exception):
+    """ffmpeg could not read the file; carries ffmpeg's own reason."""
+
+
 def decode(path):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(SR),
-                          "-f", "s16le", "-"], capture_output=True).stdout
-    return np.frombuffer(raw, dtype="<i2").astype(np.float64) / 32768.0
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(SR),
+                        "-f", "s16le", "-"], capture_output=True)
+    if r.returncode != 0:
+        why = (r.stderr.decode(errors="replace").strip().splitlines() or ["exit %d" % r.returncode])[-1]
+        raise DecodeError(why)
+    return np.frombuffer(r.stdout, dtype="<i2").astype(np.float64) / 32768.0
 
 
 def envelope(x, win_s=WIN_S):
@@ -64,7 +71,11 @@ def accent(x, lo, hi, win_s=WIN_S):
 
 
 def report(path, lo, hi):
-    x = decode(path)
+    try:
+        x = decode(path)
+    except DecodeError as e:
+        print("%-22s CANNOT DECODE: %s" % (os.path.basename(path), e))
+        return 1
     if x.size == 0:
         print("%-22s (decoded 0 samples)" % os.path.basename(path))
         return 1
@@ -178,7 +189,11 @@ def selftest():
         ## REFUSALS: a window off the end of the file, and a non-audio input.
         chk("a window past the end of the file returns None",
             accent(decode(plain), 9.0, 9.5) is None)
-        chk("a non-audio file decodes to nothing", decode(os.path.abspath(__file__)).size == 0)
+        try:
+            decode(os.path.abspath(__file__))
+            chk("a non-audio file is refused with ffmpeg's reason", False)
+        except DecodeError as e:
+            chk("a non-audio file is refused with ffmpeg's reason", bool(str(e)), str(e)[:60])
 
         ## The aliasing fact in the docstring, asserted rather than only described: on a modulated
         ## body the measured swing GROWS as the window shrinks.

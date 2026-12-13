@@ -42,6 +42,32 @@ resolve_playwright() {
     return 4
 }
 
+# start_server PORT DIR -> sets SERVER (pid) and BOUND (port). 0 = THIS process listens on BOUND · 4 = it
+# never did. It used to be `server & sleep 1` and then load the page: when the port was already held, the
+# server died on EADDRINUSE, the other listener answered, and the smoke booted SOMEONE ELSE'S build
+# (cowir-main, 2026-12-11: 8474-8477 held by other servers; two mutation runs silently tested theirs).
+# The server writes the port only after its own bind succeeds, so the file is proof of ownership.
+# PORT 0 (the default) lets the OS pick a free port, so the collision cannot happen in the first place.
+start_server() {
+    local pf="$PWD/tmp/web_smoke_port.$$.$RANDOM" i
+    rm -f "$pf" "$pf.log"
+    WEB_SMOKE_PORT_FILE="$pf" python3 tools/web_smoke_server.py "$1" "$2" > "$pf.log" 2>&1 &
+    SERVER=$!
+    for i in $(seq 1 100); do
+        [ -s "$pf" ] && break
+        kill -0 "$SERVER" 2>/dev/null || break
+        sleep 0.1
+    done
+    if [ -s "$pf" ] && kill -0 "$SERVER" 2>/dev/null; then
+        BOUND="$(cat "$pf")"; rm -f "$pf" "$pf.log"; return 0
+    fi
+    echo "[WEB-SMOKE] BLOCKED: the smoke's own server never listened on port $1 ($(tail -1 "$pf.log" 2>/dev/null || echo 'no output'))" >&2
+    echo "[WEB-SMOKE]   If another process holds that port, the page it serves is NOT this build; not smoking it." >&2
+    kill "$SERVER" 2>/dev/null || true
+    rm -f "$pf" "$pf.log"; SERVER=""
+    return 4
+}
+
 selftest() {
     local pass=0 fail=0 saw_found=0 saw_skip=0 saw_block=0
     local tmp; tmp="$(mktemp -d "$PWD/tmp/web_smoke_selftest.XXXXXX")"
@@ -89,6 +115,25 @@ selftest() {
     out="$(resolve_playwright 2>/dev/null)" && rc=0 || rc=$?
     check "this machine" 0 "$rc" "(${out:-none})"
 
+    # 6. THE SERVER OWNS ITS PORT. Port 0: it binds a free port and serves OUR directory (a marker file
+    #    read back over HTTP, so "something answered" cannot pass for "our server answered").
+    mkdir -p "$tmp/www"; echo "smoke-$$-marker" > "$tmp/www/marker.txt"
+    SERVER=""; BOUND=""
+    start_server 0 "$tmp/www" 2>/dev/null && rc=0 || rc=$?
+    local got=""
+    [ "$rc" = 0 ] && got="$(python3 -c 'import sys,urllib.request; print(urllib.request.urlopen(sys.argv[1], timeout=5).read().decode().strip())' "http://127.0.0.1:$BOUND/marker.txt" 2>&1)"
+    check "server on port 0 binds and serves our dir" 0 "$rc" "(port ${BOUND:-none}, read '${got}')"
+    if [ "$got" = "smoke-$$-marker" ]; then pass=$((pass + 1)); echo "  ok    the page came from OUR directory"
+    else fail=$((fail + 1)); echo "  FAIL  marker read back as '${got}', not ours" >&2; fi
+    # 7. a port ANOTHER process holds: BLOCKED (4), never a smoke of that process's page. The holder is
+    #    the same server binary on port 0, so the busy port is real and nothing else is assumed free.
+    local held="$BOUND" first="$SERVER"
+    start_server "$held" "$tmp/www" 2> "$tmp/busy.err" && rc=0 || rc=$?
+    check "port already held by another listener" 4 "$rc"
+    if command grep -a -q 'never listened on port' "$tmp/busy.err"; then pass=$((pass + 1)); echo "  ok    the refusal names the port"
+    else fail=$((fail + 1)); echo "  FAIL  refusal text: $(cat "$tmp/busy.err")" >&2; fi
+    kill "$first" 2>/dev/null || true; wait "$first" 2>/dev/null || true
+
     rm -rf "$tmp"
     echo "selftest: ${pass} passed, ${fail} failed"
     if [ "$saw_found$saw_skip$saw_block" != "111" ]; then
@@ -103,10 +148,11 @@ case "${1:-}" in
     --selftest) selftest; exit $? ;;
 esac
 
-PORT="${1:-8371}"
+PORT="${1:-0}"   # 0 = a free port the OS picks (was a fixed 8371)
 PW_DIR="$(resolve_playwright)" || exit $?
 mkdir -p tmp
-python3 tools/web_smoke_server.py "$PORT" builds/web & SERVER=$!
-trap 'kill $SERVER 2>/dev/null || true' EXIT
-sleep 1
-PW_MODULE="file://$PW_DIR/playwright/index.mjs" node tools/web_smoke.mjs "http://127.0.0.1:$PORT"
+SERVER=""; BOUND=""
+trap '[ -n "$SERVER" ] && kill "$SERVER" 2>/dev/null || true' EXIT
+start_server "$PORT" builds/web || exit $?
+echo "[WEB-SMOKE] server pid $SERVER serving builds/web on 127.0.0.1:$BOUND"
+PW_MODULE="file://$PW_DIR/playwright/index.mjs" node tools/web_smoke.mjs "http://127.0.0.1:$BOUND"

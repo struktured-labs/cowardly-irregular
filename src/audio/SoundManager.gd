@@ -6,6 +6,8 @@ class_name SoundManagerClass
 
 # Audio players for different channels
 var _ui_player: AudioStreamPlayer
+var _exp_tick_player: AudioStreamPlayer  # dedicated voice: the EXP-bar metronome must not be cut by a menu blip, and a big bump's mid+hi layer must not replace itself on _ui_player
+var _exp_tick_layer_player: AudioStreamPlayer  # the richer layer for a drastic bump; one shared pair, never one player per card
 var _battle_player: AudioStreamPlayer
 var _death_player: AudioStreamPlayer  # dedicated voice: death cries survive the next action's sounds (2026-08-18)
 var _footstep_player: AudioStreamPlayer  # dedicated voice: a step cut every UI cue longer than a step (2026-09-11)
@@ -17,6 +19,9 @@ var _beat_next: int = 0
 var _beat_frame_keys: Dictionary = {}
 var _voice_player: AudioStreamPlayer  # dedicated voice: party lines are SECONDS long and every menu blip on _ui_player cut them (2026-09-11)
 var _line_player: AudioStreamPlayer  # dedicated voice: a recorded dialogue line (boss/NPC); never the party voice player, which the victory slam shares
+var last_vocal_sfx_key: String = ""  ## test hook: last nonverbal SFX routed beside/instead of a voiced line
+var last_vocal_sfx_at: String = ""
+var _trailing_vocal_sfx: String = ""
 var _line_owner_id: int = 0
 var _line_ducked: bool = false
 var _alert_player: AudioStreamPlayer  # dedicated voice: the autogrind stop sting replaced the stop-REASON cue on _ui_player in the same frame, so an automatic stop never said why (2026-11-13)
@@ -144,6 +149,11 @@ const CRIT_THUD_TRIM_DB: float = -4.0
 const DEATH_PLAYER_BASE_DB: float = SFX_BATTLE_BASE_DB + 2.0
 ## Battle quips do not duck music, so voice sits ~2.4 dB over the bed (voice -18.3 LUFS vs music -14.7 at -10 dB); at -16 it was 9.6 dB under (struktured 2026-09-24).
 const VOICE_PLAYER_BASE_DB: float = -4.0
+## Speech has its own bus (cowir-music, 2026-11-30): the battle pack (_voice_player) and recorded or live dialogue lines
+## (_line_player) ride it, so Voice Volume reaches every spoken line and nothing else. It sends straight to Master, so
+## speech never passes through MusicNight/MusicDuck: the dialogue duck still lowers the MUSIC under a line (slot 0),
+## it just never touches the voice itself. SFX and Voice are two separate sliders.
+const VOICE_BUS := "Voice"
 const PICKUP_PLAYER_BASE_DB: float = SFX_UI_BASE_DB
 const DEATH_CUE_BOOST_DB: float = 6.0
 ## File-path headroom, keyed by the cue that actually plays. Empty for every other death cry.
@@ -629,14 +639,24 @@ func _ensure_sfx_bus() -> void:
 	if AudioServer.get_bus_index(SFX_BUS) != -1:
 		return  # already added (autoload re-init safety)
 	var idx: int = AudioServer.bus_count
-	AudioServer.add_bus(idx)
+	AudioServer.bus_count = idx + 1
 	AudioServer.set_bus_name(idx, SFX_BUS)
+	AudioServer.set_bus_send(idx, "Master")
+
+
+func _ensure_voice_bus() -> void:
+	if AudioServer.get_bus_index(VOICE_BUS) != -1:
+		return  # already added (autoload re-init safety)
+	var idx: int = AudioServer.bus_count
+	AudioServer.bus_count = idx + 1
+	AudioServer.set_bus_name(idx, VOICE_BUS)
 	AudioServer.set_bus_send(idx, "Master")
 
 
 func _setup_audio_players() -> void:
 	"""Create audio players for different channels"""
 	_ensure_sfx_bus()
+	_ensure_voice_bus()
 
 	# Players sit permanently at their DESIGN-INTENT base level; the slider attenuates the BUS.
 	# That keeps the per-channel mix (UI quietest, battle loudest) exactly as authored while
@@ -646,6 +666,19 @@ func _setup_audio_players() -> void:
 	_ui_player.volume_db = SFX_UI_BASE_DB  # Menu blips: present but below music
 	_ui_player.bus = SFX_BUS
 	add_child(_ui_player)
+
+	# The EXP-bar metronome used to share _ui_player, so a menu_select (or the mid layer of a
+	# rich tick, which sets stream then play()) cut the tick it was supposed to voice.
+	_exp_tick_player = AudioStreamPlayer.new()
+	_exp_tick_player.name = "ExpTickPlayer"
+	_exp_tick_player.volume_db = SFX_UI_BASE_DB
+	_exp_tick_player.bus = SFX_BUS
+	add_child(_exp_tick_player)
+	_exp_tick_layer_player = AudioStreamPlayer.new()
+	_exp_tick_layer_player.name = "ExpTickLayerPlayer"
+	_exp_tick_layer_player.volume_db = SFX_UI_BASE_DB
+	_exp_tick_layer_player.bus = SFX_BUS
+	add_child(_exp_tick_layer_player)
 
 	_battle_player = AudioStreamPlayer.new()
 	_battle_player.name = "BattlePlayer"
@@ -687,13 +720,13 @@ func _setup_audio_players() -> void:
 	_voice_player = AudioStreamPlayer.new()
 	_voice_player.name = "VoicePlayer"
 	_voice_player.volume_db = VOICE_PLAYER_BASE_DB
-	_voice_player.bus = SFX_BUS
+	_voice_player.bus = VOICE_BUS
 	add_child(_voice_player)
 
 	_line_player = AudioStreamPlayer.new()
 	_line_player.name = "LinePlayer"
 	_line_player.volume_db = VOICE_PLAYER_BASE_DB
-	_line_player.bus = SFX_BUS
+	_line_player.bus = VOICE_BUS
 	_line_player.finished.connect(_on_voiced_line_finished)
 	add_child(_line_player)
 
@@ -809,6 +842,18 @@ func _setup_audio_players() -> void:
 	_ambient_player.bus = "Master"
 	add_child(_ambient_player)
 	_ambient_player.finished.connect(_on_ambient_finished)
+	## Web plays SAMPLES by default: each track is decoded whole into tab memory (~35 MB for 3 min); beds stream instead (Tesla OOM, 2026-12-06).
+	apply_bed_playback(OS.has_feature("web"))
+
+
+func apply_bed_playback(is_web: bool) -> void:
+	for p in [_music_player, _music_player_b, _ambient_player]:
+		p.playback_type = bed_playback_type(is_web)
+
+
+## Music and ambient beds: streamed on web, where SAMPLE would hold every played track decoded in the tab.
+static func bed_playback_type(is_web: bool) -> AudioServer.PlaybackType:
+	return AudioServer.PLAYBACK_TYPE_STREAM if is_web else AudioServer.PLAYBACK_TYPE_DEFAULT
 
 
 func _setup_default_ability_sounds() -> void:
@@ -1261,6 +1306,14 @@ func play_ui(sound_key: String, player: AudioStreamPlayer = null) -> void:
 	_play_sound(target, params)
 
 
+## Same lookup/level as play_ui, on the pickup voice, so a following menu_close cannot eat the chime.
+func play_ui_payoff(sound_key: String) -> void:
+	if _pickup_player == null:
+		play_ui(sound_key)
+		return
+	play_ui(sound_key, _pickup_player)
+
+
 ## One VICTORY! letter landing (cowir-cutscenes 23487): its own key, pitched to the music under it, never deduped.
 func play_victory_letter(n: int, under_key: String) -> void:
 	var key: String = "victory_letter_%d" % n
@@ -1268,6 +1321,41 @@ func play_victory_letter(n: int, under_key: String) -> void:
 		return
 	_sfx_cooldowns.erase(key)
 	_try_play_sfx_from_manifest(_ui_player, key, SFX_UI_BASE_DB, pow(2.0, victory_letter_semitones(under_key) / 12.0), false)
+
+
+## The victory EXP gauge's voice (struktured 2026-11-29: "it should make a noise as the exp bar goes up
+## from the xperience u gained"; 2026-12-01: intensity follows the bump, not how full the bar is).
+## VictoryOverlay's one metronome calls this while a bar fills, so the per-key cooldown would eat most
+## ticks: it is erased, as for the VICTORY! letters. Pitch is CONTENT (the climb), so no jitter.
+## Levels: a tick can repeat ~25 times a second on a drastic bump, so the ramp sits 3 dB under a
+## one-shot UI cue, and _hi a further 6.4 dB because it measured that much hotter (mean -10.9 dB vs
+## -17.3 / -17.4 for _lo / _mid, ffmpeg volumedetect 2026-11-29). Under the victory bed at -6 they
+## were hard to pick out in the capture, hence -3. gain_db is the bump-intensity offset from
+## VictoryOverlay; the final level is capped at SFX_UI_BASE_DB so a maxed bump (or mid+hi layered)
+## never sits above a UI blip and cannot clip.
+const EXP_TICK_TRIM_DB := {
+	"exp_bar_tick_ramp_lo": -3.0,
+	"exp_bar_tick_ramp_mid": -3.0,
+	"exp_bar_tick_ramp_hi": -9.4,
+	"exp_tick": 0.0,
+}
+const EXP_TICK_LEVEL_CEILING_DB := SFX_UI_BASE_DB
+
+
+func play_exp_tick(sound_key: String, pitch: float = 1.0, gain_db: float = 0.0) -> void:
+	if not _sfx_manifest.has(sound_key):
+		return
+	_sfx_cooldowns.erase(sound_key)
+	var level: float = SFX_UI_BASE_DB + float(EXP_TICK_TRIM_DB.get(sound_key, 0.0)) + gain_db
+	level = minf(level, EXP_TICK_LEVEL_CEILING_DB)
+	# Prefer the dedicated tick voice; a big bump's second layer uses the layer player so setting
+	# stream on the first does not cut it. Fall back to _ui_player if setup has not run (tests).
+	var player: AudioStreamPlayer = _exp_tick_player if _exp_tick_player else _ui_player
+	if player == null:
+		return
+	if _exp_tick_player and _exp_tick_layer_player and _exp_tick_player.playing:
+		player = _exp_tick_layer_player
+	_try_play_sfx_from_manifest(player, sound_key, level, pitch, false)
 
 
 ## Semitones the letter ticks shift under `under_key`, from data/victory_letter_transpose.json; unlisted is 0.
@@ -1465,29 +1553,156 @@ static func speaks_as(recorded: String, shown: String) -> bool:
 	return r != "" and (s == r or s.begins_with(r + ",") or s.ends_with(" " + r))
 
 
+## The five party jobs plus every per-world name in data/job_world_names.json.
+## "Fighter" and "Steamknight" are different tags (speaks_as does not alias them).
+const PARTY_JOB_IDS: Array[String] = ["fighter", "cleric", "mage", "rogue", "bard"]
+static var _party_speaker_names: Dictionary = {}  ## lowercased label -> job id
+
+
+static func _ensure_party_speaker_names() -> void:
+	if not _party_speaker_names.is_empty():
+		return
+	for job in PARTY_JOB_IDS:
+		_party_speaker_names[job] = job
+		_party_speaker_names[job.replace("_", " ")] = job
+	_ingest_job_labels("res://data/jobs.json", true)
+	_ingest_job_labels("res://data/job_world_names.json", false)
+
+
+static func _ingest_job_labels(path: String, jobs_root: bool) -> void:
+	if not FileAccess.file_exists(path):
+		return
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if not (parsed is Dictionary):
+		return
+	var data: Dictionary = parsed
+	if jobs_root:
+		for job in PARTY_JOB_IDS:
+			var meta: Variant = data.get(job, {})
+			if meta is Dictionary and str(meta.get("name", "")).strip_edges() != "":
+				_party_speaker_names[str(meta["name"]).strip_edges().to_lower()] = job
+		return
+	var jobs: Variant = data.get("jobs", {})
+	if not (jobs is Dictionary):
+		return
+	for job in PARTY_JOB_IDS:
+		var per: Variant = jobs.get(job, {})
+		if not (per is Dictionary):
+			continue
+		for theme in per:
+			var label := str(per[theme]).strip_edges()
+			if label != "":
+				_party_speaker_names[label.to_lower()] = job
+
+
+static func party_job_id(speaker: String) -> String:
+	_ensure_party_speaker_names()
+	var s := speaker.strip_edges().to_lower()
+	if s == "":
+		return ""
+	if _party_speaker_names.has(s):
+		return str(_party_speaker_names[s])
+	var head := s.split(",", false, 1)[0].strip_edges() if s.find(",") >= 0 else s
+	return str(_party_speaker_names.get(head, ""))
+
+
+static func is_party_speaker(speaker: String) -> bool:
+	return party_job_id(speaker) != ""
+
+
+static func is_ellipsis_only_line(text: String) -> bool:
+	var t := text.strip_edges()
+	if t == "":
+		return false
+	for i in t.length():
+		var ch := t.substr(i, 1)
+		if ch != "." and ch != "…" and ch != " " and ch != "\t":
+			return false
+	return true
+
+
 ## Plays the line's recording and returns its length, or 0.0 when the line has none. Music ducks while it speaks.
 ## `owner` is the panel showing the line: only it can stop the clip, so one panel closing never silences another's.
 func play_voiced_line(speaker: String, text: String, owner: Object = null) -> float:
+	var plan: Dictionary = DialoguePrompts.vocal_sfx_plan(text)
+	var vocal_sfx: String = str(plan.get("sfx", ""))
+	var sfx_at: String = str(plan.get("sfx_at", "none"))
+	# Lookup stays on the authored (displayed) line so orphan audits still reach the baked key.
 	var key: String = voiced_line_clip(speaker, text)
-	if key == "" or _line_player == null:
+	# A pure vocalization must not play the TTS clip that literally says the word.
+	if sfx_at == "only" and vocal_sfx != "":
+		key = vocal_sfx
+	if key == "" and vocal_sfx == "":
+		return 0.0
+	if _line_player == null:
 		return 0.0
 	if wav_commit_refused():
 		push_warning("[AUDIO] skipped voiced line — mixer is wedged")
 		return 0.0
-	_sfx_cooldowns.erase(key)
-	var gain: float = float((_sfx_manifest.get(key, {}) as Dictionary).get("gain_db", 0.0))
-	if not _try_play_sfx_from_manifest(_line_player, key, VOICE_PLAYER_BASE_DB + gain, 1.0, false):
+	_trailing_vocal_sfx = ""
+	last_vocal_sfx_key = ""
+	last_vocal_sfx_at = ""
+	var spoken_len: float = 0.0
+	if sfx_at != "only" and key != "":
+		_sfx_cooldowns.erase(key)
+		var gain: float = float((_sfx_manifest.get(key, {}) as Dictionary).get("gain_db", 0.0))
+		if _try_play_sfx_from_manifest(_line_player, key, VOICE_PLAYER_BASE_DB + gain, 1.0, false) and _line_player.stream != null:
+			spoken_len = _line_player.stream.get_length()
+			_line_owner_id = owner.get_instance_id() if owner != null else 0
+			_line_ducked = true
+			duck_music_for_dialogue(true, _line_player)
+	if vocal_sfx != "":
+		last_vocal_sfx_key = vocal_sfx
+		last_vocal_sfx_at = sfx_at if sfx_at != "none" else "start"
+		if sfx_at == "only" or spoken_len <= 0.0:
+			_sfx_cooldowns.erase(vocal_sfx)
+			var sgain: float = float((_sfx_manifest.get(vocal_sfx, {}) as Dictionary).get("gain_db", 0.0))
+			if not _try_play_sfx_from_manifest(_line_player, vocal_sfx, VOICE_PLAYER_BASE_DB + sgain, 1.0, false):
+				return spoken_len
+			if _line_player.stream == null:
+				return spoken_len
+			_line_owner_id = owner.get_instance_id() if owner != null else 0
+			_line_ducked = true
+			duck_music_for_dialogue(true, _line_player)
+			return _line_player.stream.get_length()
+		if sfx_at == "end" or sfx_at == "both":
+			_trailing_vocal_sfx = vocal_sfx
+			spoken_len += _vocal_sfx_length(vocal_sfx)
+		if sfx_at == "start" or sfx_at == "both":
+			_play_vocal_sfx_now(vocal_sfx)
+	return spoken_len
+
+
+## Dialogue-box entry point. Hero lines speak only when Voiced Dialogue is On and a
+## prerendered clip exists; a miss is silent text. Boss/NPC clips keep current always-on
+## behaviour. A battle bark already on this player is left alone (no overlap).
+func play_dialogue_box_line(speaker: String, text: String, owner: Object = null) -> float:
+	stop_voiced_line(owner)
+	if is_ellipsis_only_line(text):
 		return 0.0
-	if _line_player.stream == null:
-		return 0.0
-	_line_owner_id = owner.get_instance_id() if owner != null else 0
-	_line_ducked = true
-	duck_music_for_dialogue(true, _line_player)
-	return _line_player.stream.get_length()
+	if is_party_speaker(speaker):
+		if not _voiced_dialogue_on():
+			return 0.0
+		if is_voiced_line_playing():
+			# A bark we do not own is still speaking.
+			return 0.0
+	return play_voiced_line(speaker, text, owner)
+
+
+func _voiced_dialogue_on() -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return false
+	var gs := tree.root.get_node_or_null("GameState")
+	return gs != null and "voiced_dialogue_enabled" in gs and bool(gs.voiced_dialogue_enabled)
 
 
 ## A synthesized line through the same player, duck and owner rules as a recording. Returns its length, or 0.0.
-func play_line_stream(stream: AudioStream, owner: Object = null) -> float:
+func play_line_stream(stream: AudioStream, owner: Object = null, text: String = "") -> float:
 	if stream == null or _line_player == null:
 		return 0.0
 	## A generator swapped off a shared player is the .542 use-after-free; this player takes decoded clips only.
@@ -1497,6 +1712,9 @@ func play_line_stream(stream: AudioStream, owner: Object = null) -> float:
 	if wav_commit_refused():
 		push_warning("[AUDIO] skipped live line — mixer is wedged")
 		return 0.0
+	_trailing_vocal_sfx = ""
+	last_vocal_sfx_key = ""
+	last_vocal_sfx_at = ""
 	_line_player.stop()
 	_line_player.stream = stream
 	_line_player.volume_db = VOICE_PLAYER_BASE_DB
@@ -1505,7 +1723,20 @@ func play_line_stream(stream: AudioStream, owner: Object = null) -> float:
 	_line_owner_id = owner.get_instance_id() if owner != null else 0
 	_line_ducked = true
 	duck_music_for_dialogue(true, _line_player)
-	return stream.get_length()
+	var spoken_len: float = stream.get_length()
+	if text != "":
+		var plan: Dictionary = DialoguePrompts.vocal_sfx_plan(text)
+		var vocal_sfx: String = str(plan.get("sfx", ""))
+		var sfx_at: String = str(plan.get("sfx_at", "none"))
+		if vocal_sfx != "":
+			last_vocal_sfx_key = vocal_sfx
+			last_vocal_sfx_at = sfx_at
+			if sfx_at == "end" or sfx_at == "both":
+				_trailing_vocal_sfx = vocal_sfx
+				spoken_len += _vocal_sfx_length(vocal_sfx)
+			if sfx_at == "start" or sfx_at == "both" or sfx_at == "only":
+				_play_vocal_sfx_now(vocal_sfx)
+	return spoken_len
 
 
 ## Stops the recording if `owner` started it (null stops any). Advancing, skipping or closing a panel calls this.
@@ -1514,6 +1745,7 @@ func stop_voiced_line(owner: Object = null) -> void:
 		return
 	if owner != null and _line_owner_id != 0 and owner.get_instance_id() != _line_owner_id:
 		return
+	_trailing_vocal_sfx = ""
 	if _line_player.playing and not wav_commit_refused():
 		_line_player.stop()
 	_on_voiced_line_finished()
@@ -1524,11 +1756,42 @@ func is_voiced_line_playing() -> bool:
 
 
 func _on_voiced_line_finished() -> void:
+	if _trailing_vocal_sfx != "":
+		var key: String = _trailing_vocal_sfx
+		_trailing_vocal_sfx = ""
+		_play_vocal_sfx_now(key)
+		# Keep the duck until the trailing squeak has also finished; the next
+		# finished signal (if the SFX used this player) or a stop will release it.
+		if _line_player != null and _line_player.playing:
+			return
 	_line_owner_id = 0
 	## Release only a duck this player took, or a panel freed before any line would cancel another dialogue's duck.
 	if _line_ducked:
 		_line_ducked = false
 		duck_music_for_dialogue(false, _line_player)
+
+
+## A leading vocalization plays on the cutscene player so it never replaces the line still speaking.
+func _play_vocal_sfx_now(sound_key: String) -> void:
+	if sound_key == "" or wav_commit_refused():
+		return
+	_sfx_cooldowns.erase(sound_key)
+	var player: AudioStreamPlayer = _cutscene_player if _cutscene_player != null else _battle_player
+	if player == null:
+		return
+	var gain: float = float((_sfx_manifest.get(sound_key, {}) as Dictionary).get("gain_db", 0.0))
+	_try_play_sfx_from_manifest(player, sound_key, VOICE_PLAYER_BASE_DB + gain, 1.0, false)
+
+
+func _vocal_sfx_length(sound_key: String) -> float:
+	var entry: Variant = _sfx_manifest.get(sound_key, {})
+	if not (entry is Dictionary):
+		return 0.0
+	var path := str((entry as Dictionary).get("file", ""))
+	if path == "" or not ResourceLoader.exists(path):
+		return 0.0
+	var stream: AudioStream = load(path) as AudioStream
+	return stream.get_length() if stream != null else 0.0
 
 
 ## The voice player lives on this autoload, so freeing the battle scene does not stop a line.
@@ -1880,7 +2143,7 @@ func _ensure_music_night_bus() -> void:
 	var duck_idx: int = AudioServer.get_bus_index(MUSIC_DUCK_BUS)
 	var send_target: String = MUSIC_DUCK_BUS if duck_idx != -1 else "Master"
 	var idx: int = AudioServer.bus_count
-	AudioServer.add_bus(idx)
+	AudioServer.bus_count = idx + 1
 	AudioServer.set_bus_name(idx, MUSIC_NIGHT_BUS)
 	AudioServer.set_bus_send(idx, send_target)
 	var lpf := AudioEffectLowPassFilter.new()
@@ -2008,7 +2271,7 @@ func _ensure_music_duck_bus() -> void:
 	if AudioServer.get_bus_index(MUSIC_DUCK_BUS) != -1:
 		return  # already added (autoload re-init safety)
 	var idx: int = AudioServer.bus_count
-	AudioServer.add_bus(idx)
+	AudioServer.bus_count = idx + 1
 	AudioServer.set_bus_name(idx, MUSIC_DUCK_BUS)
 	AudioServer.set_bus_send(idx, "Master")
 	var amp := AudioEffectAmplify.new()
@@ -2918,6 +3181,18 @@ func music_is_available(track_id: String) -> bool:
 	return track_id.begins_with("battle_") or track_id.begins_with("boss")
 
 
+## Whether the manifest's own FILE for this id is in this build — no procedural-arm rescue, unlike music_is_available. A desktop_only theme on web answers false.
+func music_file_in_build(track_id: String) -> bool:
+	_load_music_manifest()
+	var entry: Variant = _music_manifest.get(track_id, {})
+	if not (entry is Dictionary) or str((entry as Dictionary).get("file", "")) == "":
+		return false
+	var path: String = str((entry as Dictionary).get("file", ""))
+	if not path.begins_with("res://"):
+		path = "res://" + path
+	return load(path) != null
+
+
 ## True when play_music(track) will actually produce audio — a manifest entry
 ## or a procedural arm. play_music crossfades the CURRENT track out before it
 ## resolves, so an unknown id leaves the scene silent rather than unchanged;
@@ -3051,6 +3326,21 @@ func playing_track_stem() -> String:
 	if _music_player == null or _music_player.stream == null or not _music_player.playing:
 		return ""
 	return str(_music_player.stream.resource_path).get_file().get_basename()
+
+
+## Stream-time position of the audible bed, or -1.0 when nothing plays. Stream time, so pitch_scale does not change it.
+func playing_track_position() -> float:
+	if _music_player == null or _music_player.stream == null or not _music_player.playing:
+		return -1.0
+	return _music_player.get_playback_position()
+
+
+## {stem, position_s, pitch_scale, length_s} for the audible bed (the beat-window clock), or {} when silent.
+func playing_track_clock() -> Dictionary:
+	var pos := playing_track_position()
+	if pos < 0.0:
+		return {}
+	return {"stem": playing_track_stem(), "position_s": pos, "pitch_scale": _music_player.pitch_scale, "length_s": _music_player.stream.get_length()}
 
 
 ## True when manifest id `track` names the file audibly playing now, whichever API started it (an area bed leaves _current_music empty).
@@ -3537,6 +3827,14 @@ func _fade_in_music(target_db: float) -> void:
 	# Mixer-clock subject: a bare envelope stretches by 1/time_scale while the audio it drives does not (9a883dcf).
 	_fade_in_tween.set_ignore_time_scale(true)
 	_fade_in_tween.tween_property(_music_player, "volume_db", target_db, FADE_IN_DURATION)
+
+
+## Stop this bed if it is the one playing. A retried fight starts its own theme
+## only after the intro, so leaving "game_over" up scores the whole restart with
+## the you-lost track (struktured 2026-11-29, Cave Rat King Retry).
+func stop_if_current(track: String) -> void:
+	if track != "" and _current_music == track:
+		stop_music()
 
 
 func stop_music(keep_outgoing: bool = false) -> void:
@@ -5548,6 +5846,17 @@ func set_music_volume(normalized: float) -> void:
 		_ambient_player.volume_db = db + AMBIENT_OFFSET_DB + _ambient_trim_db
 	if _soundscape:
 		_soundscape.refresh_levels()
+
+
+## Voice Volume (0.0 to 1.0): attenuates the Voice bus, so the battle pack, recorded dialogue and live lines move
+## together and keep their per-line gain_db mix. Zero mutes it. Same shape as set_sfx_volume's bus write; no tween.
+func set_voice_volume(normalized: float) -> void:
+	_ensure_voice_bus()
+	var idx := AudioServer.get_bus_index(VOICE_BUS)
+	if idx == -1:
+		return
+	AudioServer.set_bus_volume_db(idx, linear_to_db(clamp(normalized, 0.0, 1.0)) if normalized > 0.01 else -80.0)
+	AudioServer.set_bus_mute(idx, normalized <= 0.01)
 
 
 func set_sfx_volume(normalized: float) -> void:

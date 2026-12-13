@@ -26,6 +26,9 @@ const STEP_SCHEMA := {
 	"emote":         {"required": ["id", "emote"], "optional": ["duration"]},
 	"hop":           {"required": ["id"], "optional": ["times", "duration"]},
 	"say":           {"required": ["id", "text"], "optional": ["duration", "wait"]},
+	# In-place party pop (presentation:"pop"): see docs/cutscenes/party_pop.md + PartyPop.validate_step.
+	"party_pop":     {"required": ["lines"],
+	                  "optional": ["speaker", "speaker_fallback", "party", "fallback", "expand_sec", "collapse_sec", "step_out_px", "spacing_px"]},
 
 	# Camera
 	"camera_focus":  {"required": ["target"], "optional": ["duration", "ease", "trans"]},

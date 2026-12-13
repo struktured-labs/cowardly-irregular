@@ -134,8 +134,13 @@ func test_the_authored_layout_holds_at_1x() -> void:
 	assert_eq(t._icon_label.size.x, 16.0, "at 1.0x the '!' keeps its authored 16 px width (a Label clamps its height to the line)")
 	assert_eq(t._icon_label.position, Vector2(vp.x / 2.0 - 8.0, vp.y - 36.0), "and its authored position")
 	var m := _minimap()
-	assert_almost_eq(m._legend_rows[1][1].position.y - m._legend_rows[0][1].position.y, 14.0, 0.01, "the legend keeps its 14px pitch")
-	assert_almost_eq(m._legend_rows[0][0].position.y - m._legend_origin.y, 3.0, 0.01, "and its dot offset")
+	var row0: Control = m._legend_rows[0][1]
+	assert_almost_eq(m._legend_rows[1][1].position.y - row0.position.y, _h(row0), 0.01, "the legend pitch is the row's drawn line")
+	# The 3 px offset was authored for a short smooth line; the pixel face
+	# seats the first row lower. It still starts under the origin, on the legend.
+	var dot_dy: float = m._legend_rows[0][0].position.y - m._legend_origin.y
+	assert_gte(dot_dy, 3.0, "and its dot sits at least the authored 3 px under the origin")
+	assert_lte(dot_dy, 24.0, "and typography does not drop it a whole line late")
 	assert_eq(DayClockWidget.dial_size(), DayClockWidget.DIAL_SIZE, "the dial keeps its authored 72x88")
 
 

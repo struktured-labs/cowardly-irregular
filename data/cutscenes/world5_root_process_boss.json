@@ -1,6 +1,6 @@
 {
   "id": "world5_root_process_boss",
-  "title": "Arbiter of the Root Process",
+  "title": "The Root Process",
   "world": 5,
   "trigger": "boss_root_process_arbiter",
   "background": "node_prime",
@@ -15,7 +15,7 @@
     },
     {
       "type": "boss_intro",
-      "name": "Arbiter of the Root Process",
+      "name": "Arbiter of the Benchmark",
       "title": "Dungeon Boss — Node Prime"
     },
     {
@@ -30,7 +30,7 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Arbiter of the Root Process",
+          "speaker": "Arbiter of the Benchmark",
           "text": "You are running user-space. I am running kernel-space. This is not a level playing field. I want you to understand that before we begin.",
           "theme": "enemy",
           "portrait": "masterite_arbiter_futuristic"
@@ -42,7 +42,7 @@
           "portrait": "mage"
         },
         {
-          "speaker": "Arbiter of the Root Process",
+          "speaker": "Arbiter of the Benchmark",
           "text": "After we begin, it is also not a level playing field. But at least then you will be trying.",
           "theme": "enemy",
           "portrait": "masterite_arbiter_futuristic"
@@ -54,7 +54,7 @@
           "portrait": "fighter"
         },
         {
-          "speaker": "Arbiter of the Root Process",
+          "speaker": "Arbiter of the Benchmark",
           "text": "It is the only one I am authorized to issue at this privilege level. Proceed.",
           "theme": "enemy",
           "portrait": "masterite_arbiter_futuristic"

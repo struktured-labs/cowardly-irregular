@@ -74,6 +74,14 @@ func _ready() -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
 	_current_world = _detect_current_world()
+	_selected = clamp(_current_world - 1, 0, WORLD_DATA.size() - 1)
+	_build_ui()
+	_highlight()
+	PadCaptionRefresh.watch(self, _refresh_for_pad)  # footer names the pad; rebuild when it comes, goes or is rebound
+
+
+## A pad rebuild redraws the cards AND re-applies the highlight, which _build_ui alone leaves off.
+func _refresh_for_pad() -> void:
 	_build_ui()
 	_highlight()
 
@@ -194,8 +202,6 @@ func _build_ui() -> void:
 	footer.add_theme_color_override("font_color", DIM_COLOR)
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(footer)
-
-	_selected = clamp(_current_world - 1, 0, WORLD_DATA.size() - 1)
 
 	# Mouse: right-click anywhere on the panel to close.
 	# Added LAST so it's on top of card click handlers (PASS lets clicks

@@ -138,4 +138,4 @@ func test_every_summon_id_names_a_monster_the_spawner_can_build() -> void:
 		var row: Dictionary = SpawnerScript.resolve_summon_record(sid)
 		assert_false(row.is_empty(),
 			"%s summons '%s', which resolve_summon_record cannot build" % [aid, sid])
-	assert_eq(checked, 3, "CONTROL: three abilities author a summon_id — if this moves, revisit the list")
+	assert_eq(checked, 4, "CONTROL: four abilities author a summon_id — if this moves, revisit the list")

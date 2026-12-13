@@ -80,6 +80,11 @@
         "text": "But the kids will remember. Kids keep better records than the HOA. Ask them anything, anytime. They owe you. So do I.",
         "theme": "villager"
       }
+    ],
+    "idle_after_complete": [
+      "Mail call. Six letters this week from kids who live here again.",
+      "They write about nothing. Weather. A dog. I deliver every one like it's urgent.",
+      "Still no complaint filed about it. That's fine. I filed it in my head, twice."
     ]
   },
   "objectives": [

@@ -8,8 +8,8 @@ const DISPLAY_CLASSES := ["Label", "Button", "CheckBox", "OptionButton", "ItemLi
 
 
 func after_each() -> void:
-	UiFont.read_tier = UiFont.READ_TIER_DEFAULT
-	UiFont.install(UiFont.READ_TIER_DEFAULT)
+	UiFont.read_tier = UiFont.READ_TIER_PIXEL
+	UiFont.install(UiFont.READ_TIER_PIXEL)
 
 
 func _built(cls: String) -> Control:
@@ -78,9 +78,11 @@ func test_nothing_turns_to_tofu() -> void:
 ## .804 slot 1: with the old face on the chain, a 1x pixel line measured 13/14/17/18 px at 9/10/12/13 instead of
 ## 12, because Godot sizes a Label by its chain's tallest line box. The face draws the Latin the old face used to.
 func test_the_old_face_is_not_behind_the_pixel_face() -> void:
+	UiFont.install(UiFont.READ_TIER_DEFAULT)
 	var f: Font = UiFont.display()
-	var old: Font = UiFont.body() if UiFont.read_tier == UiFont.READ_TIER_DEFAULT else null
-	assert_not_null(old, "CONTROL: the reading tier is the old face, so there is an old face to look for")
+	var old: Font = UiFont.body()
+	assert_not_null(old, "CONTROL: the default reading tier still has an old face to look for")
+	assert_ne(old, UiFont.display(), "CONTROL: under READ_TIER_DEFAULT, body() is not the pixel face")
 	assert_gt(f.fallbacks.size(), 0, "CONTROL: the pixel face has a chain to search")
 	assert_false(f.fallbacks.has(old), "the old face is on the pixel face's chain, so its line box sizes every pixel Label")
 	if old != null:
@@ -115,19 +117,21 @@ func test_sizes_snap_to_whole_pixels_never_a_blur() -> void:
 
 
 func test_the_read_tier_is_one_switch() -> void:
-	UiFont.install(UiFont.READ_TIER_DEFAULT)
+	assert_eq(UiFont.read_tier, UiFont.READ_TIER_PIXEL, "production default is the pixel reading tier")
+	# Production default is the pixel face (struktured 2026-11-29: use it almost everywhere).
+	UiFont.install(UiFont.READ_TIER_PIXEL)
 	var rt := RichTextLabel.new()
 	add_child_autofree(rt)
 	var le := LineEdit.new()
 	add_child_autofree(le)
-	assert_ne(rt.get_theme_font("normal_font"), UiFont.display(), "default tier: dialogue keeps the reading face")
-	assert_ne(le.get_theme_font("font"), UiFont.display(), "default tier: typed text keeps the reading face")
-	assert_eq(UiFont.of(rt), rt.get_theme_font("normal_font"), "of() answers with the slot a RichTextLabel draws")
-	UiFont.install(UiFont.READ_TIER_PIXEL)
-	assert_eq(rt.get_theme_font("normal_font"), UiFont.display(), "pixel tier: dialogue is the pixel face")
-	assert_eq(rt.get_theme_font("bold_font"), UiFont.display(), "pixel tier: [b] does not fall back to the old face")
-	assert_eq(le.get_theme_font("font"), UiFont.display(), "pixel tier: typed text too")
+	assert_eq(rt.get_theme_font("normal_font"), UiFont.display(), "pixel default: dialogue is the pixel face")
+	assert_eq(rt.get_theme_font("bold_font"), UiFont.display(), "pixel default: [b] does not fall back to the old face")
+	assert_eq(le.get_theme_font("font"), UiFont.display(), "pixel default: typed text too")
 	assert_eq(UiFont.body(), UiFont.display(), "body() follows the switch")
+	UiFont.install(UiFont.READ_TIER_DEFAULT)
+	assert_ne(rt.get_theme_font("normal_font"), UiFont.display(), "old tier: dialogue keeps the reading face")
+	assert_ne(le.get_theme_font("font"), UiFont.display(), "old tier: typed text keeps the reading face")
+	assert_eq(UiFont.of(rt), rt.get_theme_font("normal_font"), "of() answers with the slot a RichTextLabel draws")
 
 
 ## The debt register, per FILE (adhoc census 2026-11-14 on .802: 40 sites in 26 files, 2 of them read-tier misses:

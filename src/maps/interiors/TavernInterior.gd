@@ -32,6 +32,8 @@ var _fire_frame: int = 0
 var _fire_timer: float = 0.0
 const FIRE_ANIM_SPEED: float = 0.08
 var _fireplace_light: PointLight2D
+## Each drawn fire frame's heat (manifest), so the light pulses with the drawing; empty for the procedural flame.
+var _fire_heat: Array[float] = []
 
 ## Sleeping dog breathing
 var _dog_sprite: Sprite2D
@@ -1009,6 +1011,12 @@ func _create_fireplace() -> void:
 	_fire_sprite.position = Vector2(11.5 * TILE_SIZE, 12.0 * TILE_SIZE)
 	_fire_sprite.z_index = 5
 	_generate_fire_frames()
+	var drawn := InteriorArt.strip("hearth_fire", "tavern")
+	if not drawn.is_empty():
+		_fire_frames.assign(drawn["frames"])
+		_fire_heat.assign(drawn["heat"])
+		# Bottom row on the ash bed (the mantle's firebox floor, 12.5 tiles down).
+		_fire_sprite.position = Vector2(11.5 * TILE_SIZE, 12.5 * TILE_SIZE - _fire_frames[0].get_height() / 2.0)
 	if _fire_frames.size() > 0:
 		_fire_sprite.texture = _fire_frames[0]
 	fp_node.add_child(_fire_sprite)
@@ -1106,6 +1114,8 @@ func _flicker_fireplace_light(delta: float) -> void:
 	_flicker_time += delta
 	var base_energy = 0.8
 	var flicker = sin(_flicker_time * 11.3) * 0.1 + sin(_flicker_time * 7.1) * 0.06
+	if _fire_frame < _fire_heat.size():
+		flicker = base_energy * 1.5 * (_fire_heat[_fire_frame] - 1.0) + sin(_flicker_time * 11.3) * 0.03
 	_fireplace_light.energy = base_energy + flicker
 
 
@@ -2462,7 +2472,7 @@ func _show_piano_fail_dialogue() -> void:
 	_show_dialogue(message)
 
 
-const DIALOGUE_FONT := 12
+const DIALOGUE_FONT := 14
 const DIALOGUE_MIN := Vector2(300, 60)  ## the authored panel; it only grows when the scaled text needs it
 const DIALOGUE_PAD := 10.0
 ## WORD_SMART's own break rule (QuestTracker.WRAP_FLAGS): the default flags count fewer lines than the label draws.
@@ -2547,3 +2557,8 @@ func set_player_job(job_name: String) -> void:
 func set_player_appearance(leader) -> void:
 	if player and player.has_method("set_appearance_from_leader"):
 		player.set_appearance_from_leader(leader)
+
+
+## Not a BaseInterior, so GameLoop's deriver asks this directly; without it an autogrind ending here played the field bed.
+func _get_music_track() -> String:
+	return "interior_tavern"

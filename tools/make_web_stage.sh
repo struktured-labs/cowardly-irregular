@@ -224,6 +224,17 @@ for x in pats:
     kept.append(x)
 print(f"[stage]     dropped {len(dropped)} live music exclusion(s), kept {len(kept)}")
 for d in dropped: print(f"[stage]       - {d}")
+# desktop_only (data/music_manifest.json) is the ONE music exclusion the stage adds rather than
+# drops: tracks struktured keeps off web for size. check_pck_complete.py reads the same flag.
+import json as _json
+_m = _json.load(open("data/music_manifest.json")); _m = _m.get("tracks", _m)
+_do = sorted({str(v["file"]).replace("res://", "") for v in _m.values()
+              if isinstance(v, dict) and v.get("desktop_only") is True and v.get("file")})
+for f in _do:
+    if not os.path.isfile(f):
+        sys.exit(f"[stage] BLOCKED: desktop_only names {f}, which is not on disk.")
+kept += _do
+print(f"[stage]     desktop_only: {len(_do)} music master(s) kept off web")
 open(p, "w").write(s[:j+16] + ", ".join(kept) + s[k:])
 
 # DERIVE how many masters should survive the SURVIVING filters. Comparing against
@@ -332,16 +343,26 @@ test $EEC -eq 0 || { echo "[stage] BLOCKED: staged export failed — tmp/stage_e
 
 PCK="$STAGE/builds/web/index.pck"
 [ -s "$PCK" ] || { echo "[stage] BLOCKED: export reported success but produced no pck" >&2; exit 3; }
-SZ=$(stat -c%s "$PCK")
 
-# The projection in make_web_audio.sh is derived from a PREVIOUS pck. This is the
-# artifact itself, which is what the cap is enforced against.
-if [ "$SZ" -ge "$PCK_LIMIT" ]; then
-    echo "[stage] BLOCKED: pck ${SZ} >= ${PCK_LIMIT} — lower the bitrate" >&2; exit 4
+# itch.io HTML5 limits (https://itch.io/docs/creators/html5): 200 MB per
+# extracted file, 500 MB total, 1,000 files. The 200 MB cap is why a SINGLE
+# index.pck of 96k music plus the rest would fail; the official total is higher.
+# Split music into sibling packs first, THEN enforce PCK_LIMIT on every file
+# (still 199,000,000 B — this gate is not bypassed) and the 490 MB total.
+if [ ! -f tools/pck_split_web_music.py ]; then
+    echo "[stage] BLOCKED: tools/pck_split_web_music.py missing — refusing to ship a single" >&2
+    echo "        pck that may overflow itch's per-file cap, or to skip the split." >&2
+    exit 4
 fi
+python3 tools/pck_split_web_music.py "$PCK" --limit="$PCK_LIMIT" --patch-shell || {
+    echo "[stage] BLOCKED: could not split music out of the web pck or the extracted tree" >&2
+    echo "        does not fit itch's HTML5 limits — see above." >&2
+    exit 4
+}
+SZ=$(stat -c%s "$PCK")
 python3 -c "
 sz=$SZ; cap=$PCK_LIMIT
-print(f'[stage] pck {sz:,} B = {sz/1048576:.1f} MiB · headroom {(cap-sz)/1048576:.1f} MiB · FITS')"
+print(f'[stage] index.pck {sz:,} B = {sz/1048576:.1f} MiB · headroom {(cap-sz)/1048576:.1f} MiB · FITS')"
 
 # Assert the endings actually arrived. A shrinking pck is ALSO what dropping
 # content looks like, so size alone cannot tell success from regression.

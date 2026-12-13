@@ -127,11 +127,15 @@ func get_cached(speaker_id: String, text: String) -> AudioStream:
 
 ## `ticket["cancel"] = true` abandons the request early (closes its connection) and frees is_busy(); whether the server stops is its own.
 func synthesize(speaker_id: String, text: String, timeout_sec: float, ticket: Dictionary = {}) -> AudioStream:
-	var hit := get_cached(speaker_id, text)
+	## Strip nonverbal vocalizations ("Squeak.") so they are never spoken, even from cache.
+	var say: String = DialoguePrompts.tts_text(text)
+	if say == "":
+		return null
+	var hit := get_cached(speaker_id, say)
 	if hit != null:
 		return hit
 	var v := voice_for(speaker_id)
-	if v.is_empty() or text.strip_edges() == "" or not is_live_ready():
+	if v.is_empty() or say.strip_edges() == "" or not is_live_ready():
 		return null
 	_next_id += 1
 	var id := "tts_%d" % _next_id
@@ -139,7 +143,7 @@ func synthesize(speaker_id: String, text: String, timeout_sec: float, ticket: Di
 	_pending[id] = box
 	var backend := _backend
 	var t0 := Time.get_ticks_msec()
-	backend.synthesize(id, text, str(v["voice"]))
+	backend.synthesize(id, say, str(v["voice"]))
 	while not box["done"] and not bool(ticket.get("cancel", false)) and Time.get_ticks_msec() - t0 < int(timeout_sec * 1000.0):
 		await get_tree().process_frame
 	_pending.erase(id)
@@ -163,7 +167,7 @@ func synthesize(speaker_id: String, text: String, timeout_sec: float, ticket: Di
 	if VoiceAudio.is_clipped(stream):
 		_clipping_detected = true
 	if cache != null:
-		cache.write(VoiceCache.key_for(str(v["voice"]), int(v["rev"]), text), box["wav"])
+		cache.write(VoiceCache.key_for(str(v["voice"]), int(v["rev"]), say), box["wav"])
 	return stream
 
 

@@ -45,8 +45,9 @@ if [ "$#" -eq 0 ] && [ -s "tmp/fold_args_$NNN.txt" ]; then
   set -- $(cat "tmp/fold_args_$NNN.txt")
 fi
 [ "$#" -gt 0 ] || { echo "fold.sh: no tips given" >&2; exit 2; }
-PREV="$(sed -n 's/^const SEMVER := "\(.*\)"$/\1/p' src/meta/Version.gd)"
-[ -n "$PREV" ] || { echo "fold.sh: no SEMVER line in src/meta/Version.gd" >&2; exit 2; }
+## PREV is read from origin/main itself, not the working tree: the tree is still the LAST fold (.865 read .864, main said .863).
+PREV="$(git show origin/main:src/meta/Version.gd | sed -n 's/^const SEMVER := "\(.*\)"$/\1/p')"
+[ -n "$PREV" ] || { echo "fold.sh: no SEMVER line in origin/main:src/meta/Version.gd" >&2; exit 2; }
 NEXT="3.33.$NNN-alpha"
 [ "$PREV" != "$NEXT" ] || { echo "fold.sh: origin/main is already $NEXT" >&2; exit 2; }
 ## A vouch that resolves to nothing is a typo or a wrong file, never an intent: refuse before anything is built.

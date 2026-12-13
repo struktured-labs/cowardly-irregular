@@ -9,20 +9,24 @@ const BD := preload("res://src/ui/BattleDialogue.gd")
 var _saved_scale: float = 1.0
 
 
+var _saved_tier: String = UiFont.READ_TIER_PIXEL
+
+
 func before_each() -> void:
 	if GameState and "text_size_scale" in GameState:
 		_saved_scale = float(GameState.text_size_scale)
+	_saved_tier = UiFont.read_tier
 
 
 func after_each() -> void:
 	if GameState and "text_size_scale" in GameState:
 		GameState.text_size_scale = _saved_scale
-	UiFont.read_tier = UiFont.READ_TIER_DEFAULT
-	UiFont.install(UiFont.READ_TIER_DEFAULT)
+	UiFont.read_tier = _saved_tier
+	UiFont.install(_saved_tier)
 
 
 func _expected_body_h(font: Font, body_px: int) -> float:
-	return ceil(74.0 * maxf(1.0, float(font.get_height(body_px))) / maxf(1.0, float(font.get_height(13))))
+	return ceil(74.0 * maxf(1.0, float(font.get_height(body_px))) / maxf(1.0, float(font.get_height(UiFont.body_px()))))
 
 
 func test_the_body_grows_by_the_face_it_is_drawn_in() -> void:

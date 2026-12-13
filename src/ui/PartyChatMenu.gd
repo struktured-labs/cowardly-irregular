@@ -114,21 +114,46 @@ func _build_panel() -> void:
 	# A/B were Nintendo face letters; both are inverted on an Xbox pad.
 	## Paging is advertised for the same reason the face letters are derived: an unnamed control is one nobody finds.
 	## "(Wheel scrolls)" dropped for the dial-9 face: the line ran 712 px in a 600 px panel at 125%, and the wheel is the one route a player finds unprompted.
-	_hint_label.text = "[%s/Enter/Click] Play   [%s/%s] Page   [%s/Esc/RClick] Close" % [
+	_hint_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	_hint_label.add_theme_color_override("font_color", Color(0.6, 0.7, 0.85))
+	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# Cowir Pixel draws this hint wider than the 480px band; wrap it instead of letting
+	# the unwrapped minimum clamp the size past the panel.
+	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint_label.clip_text = false
+	_hint_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	_place_hint()  # width first: an autowrap label entering the tree with none measures a word per line
+	panel.add_child(_hint_label)
+	PadCaptionRefresh.watch(self, _place_hint)  # the hint names the pad; re-derive and re-fit it when it comes, goes or is rebound
+
+
+func _hint_text() -> String:
+	return "[%s/Enter/Click] Play   [%s/%s] Page   [%s/Esc/RClick] Close" % [
 		InputProfileManager.hint_for_action("ui_accept"),
 		InputProfileManager.hint_for_action("battle_defer"),
 		InputProfileManager.hint_for_action("battle_advance"),
 		InputProfileManager.hint_for_action("ui_cancel"),
 	]
+
+
+## Sets the hint's text and fits it and the list under it; the build and a pad change both come here, so a longer pad hint re-fits.
+func _place_hint() -> void:
+	if _hint_label == null or not is_instance_valid(_hint_label):
+		return
+	_hint_label.text = _hint_text()
+	var hint_w: float = _pw - k(40)
 	_hint_label.position = Vector2(k(20), _ph - k(32))
-	_hint_label.add_theme_font_size_override("font_size", TextScale.scaled(13))
-	_hint_label.add_theme_color_override("font_color", Color(0.6, 0.7, 0.85))
-	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint_label.clip_text = false
-	_hint_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-	panel.add_child(_hint_label)
-	# Size once IN the tree: detached, the 13px override is not in the theme cache, so the minimum is still the 16px width (544) and the size clamps to it.
-	_hint_label.size = Vector2(_pw - k(40), k(24))
+	_hint_label.custom_minimum_size = Vector2(hint_w, 0)
+	_hint_label.size = Vector2(hint_w, k(24))
+	var hf: Font = UiFont.display()
+	if hf != null:
+		var hh: float = hf.get_multiline_string_size(
+			_hint_label.text, HORIZONTAL_ALIGNMENT_CENTER, hint_w, TextScale.scaled(14)).y
+		_hint_label.size = Vector2(hint_w, maxf(k(24), hh))
+		if _hint_label.size.y > k(24):
+			_hint_label.position.y = _ph - _hint_label.size.y - k(8)
+	## A hint that wrapped moved up, so the list gives up that height rather than scrolling rows under it.
+	_scroll.size.y = minf(_ph - k(98), _hint_label.position.y - _scroll.position.y - k(4))
 
 
 func _populate() -> void:

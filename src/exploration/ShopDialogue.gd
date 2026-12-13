@@ -52,7 +52,16 @@ static func lines_for(map_id: String, shop_type: int) -> Dictionary:
 	if shop_key == "":
 		return {}
 	var entry = village.get(shop_key, {})
-	return entry if entry is Dictionary else {}
+	if not (entry is Dictionary):
+		return {}
+	# After the first Whispering Cave gear chest, Brutus notices his shelf just lost the comparison.
+	if shop_key == "blacksmith" and village_key(map_id) == "harmonia" and _first_loot_flag_set():
+		var hooked: Dictionary = entry.duplicate()
+		var after: String = str(entry.get("greeting_after_first_dungeon_loot", ""))
+		if after != "":
+			hooked["greeting"] = after
+		return hooked
+	return entry
 
 
 ## Speaker-prefixed ambient lines, in AMBIENT_KINDS order; empty when this village authored none.
@@ -69,3 +78,12 @@ static func ambient_lines(map_id: String, shop_type: int, speaker: String) -> Ar
 static func village_keys() -> Array:
 	_ensure_loaded()
 	return _villages.keys()
+
+
+static func _first_loot_flag_set() -> bool:
+	if GameState == null or not ("game_constants" in GameState):
+		return false
+	var constants = GameState.game_constants
+	if not (constants is Dictionary):
+		return false
+	return bool(constants.get(FirstDungeonLoot.EVENT_FLAG, false))

@@ -266,6 +266,10 @@ func run(player: Node) -> void:
 	## stored here was a real mid-conversation choice; remember() no-ops on an empty list.
 	ConversationMemory.remember(get_node_or_null("/root/GameState"), _npc_id, _player_lines)
 
+	# A farewell / cancel leaves the last NPC line held for the menu; hide it now.
+	if _npc_dialogue != null and is_instance_valid(_npc_dialogue) and _npc_dialogue.has_method("dismiss_held_line"):
+		_npc_dialogue.dismiss_held_line()
+
 	# Unfreeze the player.
 	_set_player_movement(player, true)
 
@@ -344,7 +348,7 @@ func _do_opening() -> void:
 	var opening_line: String = await _fetch_npc_opening()
 	_last_npc_line = opening_line
 
-	await _show_npc_line(opening_line)
+	await _show_npc_line(opening_line, true)
 
 	_exchange_count += 1
 	_state = State.PLAYER_TURN
@@ -426,7 +430,7 @@ func _do_npc_reply() -> void:
 		reply = DialoguePrompts._fallback_reply_line(_exchange_count)
 
 	_last_npc_line = reply
-	await _show_npc_line(reply)
+	await _show_npc_line(reply, true)
 
 	_exchange_count += 1
 	_state = State.PLAYER_TURN
@@ -628,8 +632,9 @@ func _fetch_combined_reply() -> Dictionary:
 	_set_thinking(true)
 	var raw: Variant = await _safe_complete_json(
 		prompt,
-		DialoguePrompts.SCHEMA_COMBINED_REPLY,
+		DialoguePrompts.COMBINED_REPLY_GUARD,
 		DialoguePrompts.FALLBACK_COMBINED_REPLY,
+		DialoguePrompts.combined_reply_wire_schema(),
 	)
 	_set_thinking(false)
 
@@ -642,7 +647,7 @@ func _fetch_combined_reply() -> Dictionary:
 
 # ── UI helpers ────────────────────────────────────────────────────────────────
 
-func _show_npc_line(line: String) -> void:
+func _show_npc_line(line: String, keep_visible: bool = false) -> void:
 	_ensure_npc_dialogue()
 	if _npc_dialogue == null or not is_instance_valid(_npc_dialogue):
 		return
@@ -657,6 +662,7 @@ func _show_npc_line(line: String) -> void:
 		LLMService.escape_markup(line),
 		theme_key,
 		portrait_key,
+		keep_visible,
 	)
 
 
@@ -692,6 +698,8 @@ func _show_choice_menu(choices: Array[String]) -> String:
 	_choice_menu.name = "DynConvChoiceMenu"
 	ui_layer.add_child(_choice_menu)
 
+	# At 200% Text Size the menu's default top covered the NPC line it answers; same rule as story choices.
+	_place_choice_menu.call_deferred(_choice_menu)
 	var chosen: String = await _choice_menu.present(choices)
 
 	if _choice_menu != null and is_instance_valid(_choice_menu):
@@ -699,8 +707,16 @@ func _show_choice_menu(choices: Array[String]) -> String:
 		_choice_menu = null
 	if is_instance_valid(ui_layer):
 		ui_layer.queue_free()
+	# A line lifted to make room for the menu stayed at the top, under the thinking dots, until the reply re-seated it.
+	if _npc_dialogue != null and is_instance_valid(_npc_dialogue) and _npc_dialogue.has_method("seat_held_box"):
+		_npc_dialogue.seat_held_box()
 
 	return chosen
+
+
+## Runs once present() has built the panel: moves it off the held NPC line, or lifts the line if the menu cannot fit under it.
+func _place_choice_menu(menu: Node) -> void:
+	CutsceneDirector.place_choice_menu(menu, _npc_dialogue)
 
 
 func _ensure_npc_dialogue() -> void:
@@ -742,6 +758,8 @@ func _cleanup_ui() -> void:
 		_choice_menu = null
 	# Do NOT free _npc_dialogue — the NPCDialogue may be mid-sentence.
 	# NPCDialogue teardown is handled by its own lifecycle.
+	if _npc_dialogue != null and is_instance_valid(_npc_dialogue) and _npc_dialogue.has_method("dismiss_held_line"):
+		_npc_dialogue.dismiss_held_line()
 
 
 # ── Utility ───────────────────────────────────────────────────────────────────
@@ -755,12 +773,15 @@ func _llm_available() -> bool:
 
 
 ## Await a complete_json call on LLMService, guarded against missing singleton.
-func _safe_complete_json(prompt: String, schema: Dictionary, fallback: Variant) -> Variant:
+func _safe_complete_json(prompt: String, schema: Dictionary, fallback: Variant, wire: Dictionary = {}) -> Variant:
 	var svc: Node = get_node_or_null("/root/LLMService")
 	if svc == null:
 		return fallback
 	_llm_token = {"cancelled": false}
-	var result: Variant = await svc.complete_json(prompt, schema, fallback, {svc.CANCEL_TOKEN: _llm_token})
+	var opts: Dictionary = {svc.CANCEL_TOKEN: _llm_token}
+	if not wire.is_empty():
+		opts["wire_schema"] = wire
+	var result: Variant = await svc.complete_json(prompt, schema, fallback, opts)
 	return result
 
 

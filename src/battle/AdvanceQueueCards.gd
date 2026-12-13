@@ -207,7 +207,7 @@ func _make_card(i: int, info: Dictionary) -> PanelContainer:
 
 
 static func _style_label(l: Label, color: Color) -> void:
-	l.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	l.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	l.add_theme_constant_override("outline_size", 4)

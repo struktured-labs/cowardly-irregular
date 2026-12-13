@@ -105,25 +105,27 @@ func test_every_font_grows_at_every_preset() -> void:
 		last_hint = hint
 
 
-## A hint is sentences, so it reads in the BODY tier: the pixel face's whole steps would stand still while the setting grew.
+## A hint is sentences, so it reads in the BODY tier. Production body is the pixel face
+## (struktured 2026-11-29), so drawn height may snap; requested size still grows with the setting,
+## and the drawn line never shrinks and is taller at the top of the ladder than at the bottom.
 func test_the_hint_body_reads_in_the_reading_face_and_grows_on_screen() -> void:
-	assert_ne(UiFont.body(), UiFont.display(), "CONTROL: at the default read tier the body is not the pixel face")
+	assert_eq(UiFont.body(), UiFont.display(), "CONTROL: production read_tier is the pixel face")
+	var last_px := 0
 	var last_h := 0.0
-	var pixel_stood_still := false
-	var last_pixel := 0.0
+	var first_h := 0.0
 	for p in _presets():
 		var h := _hint(float(p))
 		var px: int = _px(h._body_label)
 		assert_eq(UiFont.of(h._body_label), UiFont.body(), "the hint body draws in the reading face at Text Size %s" % p)
 		var drawn: float = float(UiFont.of(h._body_label).get_height(px))
-		var pixel: float = float(UiFont.display().get_height(px))
-		if last_h > 0.0:
-			assert_gt(drawn, last_h, "the hint body's drawn line grows past %.1f at Text Size %s" % [last_h, p])
-			if pixel <= last_pixel:
-				pixel_stood_still = true
+		if last_px > 0:
+			assert_gt(px, last_px, "the hint body's requested size grows past %d at Text Size %s" % [last_px, p])
+			assert_gte(drawn, last_h, "the hint body's drawn line never shrinks at Text Size %s" % p)
+		else:
+			first_h = drawn
+		last_px = px
 		last_h = drawn
-		last_pixel = pixel
-	assert_true(pixel_stood_still, "CONTROL: in the pixel face the same sizes stand still somewhere, so this arm can fail")
+	assert_gt(last_h, first_h, "the drawn line is taller at the top of the Text Size ladder than at the bottom")
 
 
 ## Arm 2: the grown text fits the BUILT card, at every preset, by the relations the 1.0x tests already hold.

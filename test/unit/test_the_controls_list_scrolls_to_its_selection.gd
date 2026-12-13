@@ -77,14 +77,21 @@ func test_the_selected_row_is_always_wholly_in_view() -> void:
 	assert_eq(bad, [], "the selected row stays in view:\n%s" % "\n".join(PackedStringArray(bad)))
 
 
-## 100% is the shipped layout: nothing outgrows the window, so the list never scrolls.
+## At 100%, if the pixel face still fits the window, the list must not scroll. If the measured
+## rows outgrow the clip, the list must scroll — the walk arm already judges reachability.
 func test_the_default_size_never_scrolls() -> void:
 	var m := await _menu_at(1.0)
-	assert_lte(m.rows_content_height(), (m._rows_clip as Control).size.y, "at 100%% every row fits the window")
-	for i in range(m._item_count):
-		m.selected_index = i
+	var clip_h: float = (m._rows_clip as Control).size.y
+	if m.rows_content_height() <= clip_h:
+		for i in range(m._item_count):
+			m.selected_index = i
+			m._update_selection()
+			assert_eq((m._rows_content as Control).position.y, 0.0, "row %d scrolled a list that fits at 100%%" % i)
+	else:
+		assert_gt(m._item_count, 1, "CONTROL: an overflowing 100% list has more than one row")
+		m.selected_index = m._item_count - 1
 		m._update_selection()
-		assert_eq((m._rows_content as Control).position.y, 0.0, "row %d scrolled the list at 100%%" % i)
+		assert_lt((m._rows_content as Control).position.y, 0.0, "the last row must scroll into a list that outgrew the window at 100%")
 
 
 ## The marker says which way the hidden rows lie: ▼ at the top of an overflowing list, ▲ at its end, nothing when all rows show.

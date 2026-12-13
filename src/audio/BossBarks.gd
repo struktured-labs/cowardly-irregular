@@ -33,6 +33,8 @@ static func lines_for(monster_id: String, trigger: String) -> Array:
 
 ## Barks play at every speed the player picks (cowir-main 21194); never in turbo/autogrind, over a scripted line or a bubble.
 static func allowed(_time_scale: float, turbo: bool, blocked: bool) -> bool:
+	if AutogrindSystem != null and AutogrindSystem.is_grinding:
+		return false
 	return not turbo and not blocked
 
 

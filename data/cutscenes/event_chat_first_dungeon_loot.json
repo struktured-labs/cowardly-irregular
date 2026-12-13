@@ -1,0 +1,43 @@
+{
+  "id": "event_chat_first_dungeon_loot",
+  "title": "Better Than the Shop",
+  "world": 1,
+  "trigger": "event_chat_first_dungeon_loot",
+  "presentation": "pop",
+  "description": "Auto-plays once when the first Whispering Cave gear chest opens. In place, no scene change: the party expands into puppets where it stands, the rogue (and the fighter's answer) step out and talk, then they collapse back. Always skippable. The party-chat gallery replays it as plain dialogue.",
+  "steps": [
+    {
+      "type": "party_pop",
+      "speaker": "rogue",
+      "lines": [
+        {
+          "speaker": "Rogue",
+          "theme": "rogue",
+          "portrait": "rogue",
+          "story_key": "event_chat_first_dungeon_loot.rogue_first_chest",
+          "text": "The first chest. And it is already better than the shop."
+        },
+        {
+          "speaker": "Fighter",
+          "theme": "fighter",
+          "portrait": "fighter",
+          "story_key": "event_chat_first_dungeon_loot.fighter_shop_charged",
+          "text": "The shop charged more for less."
+        },
+        {
+          "speaker": "Rogue",
+          "theme": "rogue",
+          "portrait": "rogue",
+          "story_key": "event_chat_first_dungeon_loot.rogue_policy",
+          "text": "That is not a surprise. That is a policy."
+        }
+      ],
+      "fallback": "box"
+    },
+    {
+      "type": "set_flag",
+      "flag": "party_chat_viewed_event_chat_first_dungeon_loot",
+      "value": true
+    }
+  ]
+}

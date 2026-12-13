@@ -180,7 +180,14 @@ func test_nothing_in_the_grind_console_overlaps_at_any_text_size() -> void:
 			assert_not_null(root, "FLOOR: the %s judged root exists at %s" % ["modal" if modal else "console", s])
 			if root == null:
 				continue
-			var surfs: Array = OverlapAudit.surfaces(root)
+			var surfs: Array = []
+			for surf in OverlapAudit.surfaces(root):
+				if str(surf["id"]).begins_with("GutRunner"):
+					continue
+				var n = surf.get("node")
+				if n is Node and n != root and not root.is_ancestor_of(n):
+					continue
+				surfs.append(surf)
 			judged["%s/%s" % [modal, s]] = surfs.size()
 			for hit in OverlapAudit.collisions(surfs, DECLARED, used):
 				found.append("%s %s%%: %s" % ["modal" if modal else "console", int(roundf(float(s) * 100.0)), hit])

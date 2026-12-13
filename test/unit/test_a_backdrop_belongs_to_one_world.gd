@@ -17,6 +17,8 @@ extends GutTest
 ## interior were fixed in the same change). That is a judgement about prose, not a property of the data.
 
 const CUTSCENE_DIR := "res://data/cutscenes"
+## Presentations that play on the live map, where a backdrop is never drawn: staged scenes and the in-place party pop.
+const PLAYS_ON_THE_MAP := ["staged", "pop"]
 
 
 ## key -> {world -> [scene ids]} for every overlay scene that names a backdrop.
@@ -32,8 +34,8 @@ func _backdrop_worlds() -> Dictionary:
 		if not (parsed is Dictionary):
 			continue
 		var scene := parsed as Dictionary
-		if str(scene.get("presentation", "")) == "staged":
-			continue  # staged scenes play on the live map; their background is never shown
+		if str(scene.get("presentation", "")) in PLAYS_ON_THE_MAP:
+			continue  # these play on the live map; their background is never shown
 		var bg := str(scene.get("background", ""))
 		if bg == "":
 			continue
@@ -97,7 +99,7 @@ func test_every_overlay_story_scene_names_a_backdrop() -> void:
 			continue
 		var scene := parsed as Dictionary
 		var w: Variant = scene.get("world", 0)
-		if str(scene.get("presentation", "")) == "staged" or not (w is float or w is int) or int(w) < 1 or int(w) > 6:
+		if str(scene.get("presentation", "")) in PLAYS_ON_THE_MAP or not (w is float or w is int) or int(w) < 1 or int(w) > 6:
 			continue
 		scanned += 1
 		var id := f.trim_suffix(".json")
@@ -109,3 +111,21 @@ func test_every_overlay_story_scene_names_a_backdrop() -> void:
 	assert_gt(scanned, 150, "CONTROL: only %d overlay story scenes were read" % scanned)
 	assert_eq(missing, [], "an overlay story scene with no backdrop shows the dimmed map under it. Name its world's backdrop, or add it to SHOWS_THE_LIVE_SCREEN with the reason: %s" % str(missing))
 	assert_eq(stale, [], "SHOWS_THE_LIVE_SCREEN excuses a scene that now has a backdrop; delete the line: %s" % str(stale))
+
+
+## A presentation the Director knows but this file does not would be judged as an overlay; every one on disk must be named here.
+func test_every_presentation_on_disk_is_known() -> void:
+	var unknown: Array = []
+	var seen := {}
+	for f in DirAccess.get_files_at(CUTSCENE_DIR):
+		if not f.ends_with(".json"):
+			continue
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("%s/%s" % [CUTSCENE_DIR, f]))
+		if not (parsed is Dictionary):
+			continue
+		var p := str((parsed as Dictionary).get("presentation", ""))
+		seen[p] = true
+		if p != "" and not PLAYS_ON_THE_MAP.has(p):
+			unknown.append("%s: %s" % [f, p])
+	assert_true(seen.has("staged") and seen.has("pop"), "CONTROL: both on-map presentations are authored somewhere, saw %s" % str(seen.keys()))
+	assert_eq(unknown, [], "a presentation this guard has never heard of: add it to PLAYS_ON_THE_MAP if it plays on the live map, or teach the overlay arms what it shows: %s" % str(unknown))

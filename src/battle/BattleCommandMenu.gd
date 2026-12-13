@@ -34,8 +34,9 @@ func get_alive_enemies() -> Array[Combatant]:
 	if _alive_enemies_cache_valid:
 		return _cached_alive_enemies
 	_cached_alive_enemies.clear()
-	for enemy in _scene.test_enemies:
-		if is_instance_valid(enemy) and enemy.is_alive:
+	var side: Array = _scene.test_enemies
+	for enemy in side:
+		if is_instance_valid(enemy) and enemy.is_alive and not DamageRules.covered_by_cheese_wall(enemy, side):
 			_cached_alive_enemies.append(enemy)
 	_alive_enemies_cache_valid = true
 	return _cached_alive_enemies
@@ -120,6 +121,11 @@ func show_win98_command_menu(combatant: Combatant) -> void:
 			and "_battle_dialogue" in _scene and _scene._battle_dialogue \
 			and is_instance_valid(_scene._battle_dialogue) and _scene._battle_dialogue.visible
 
+	# A guest never gets a command menu, whatever the debug toggle or the party size says.
+	if combatant.is_guest:
+		last_silent_return_reason = "guest"
+		return
+
 	# Spotlight gate: locked PCs route through autobattle. Debug override wins.
 	# Solo-player_party override mirrors BattleManager._process_next_selection (msg 2372/2376): a duelist inside their own spotlight duel plays their turn.
 	if "autobattle_locked" in combatant and combatant.autobattle_locked:
@@ -200,6 +206,27 @@ func show_win98_command_menu(combatant: Combatant) -> void:
 	if actor_rect.has_area():
 		_scene.active_win98_menu.position = menu_clear_of(actor_rect,
 			Rect2(_scene.active_win98_menu.position, _scene.active_win98_menu.size), viewport_size, 8.0, 30.0, viewport_size.y - floor_y)
+		## Sent left onto the enemy/log/turn-order column (200% with a two-line hint bar, cowir-adhoc 30794), it stays below the actor and its rows scroll above the floor instead.
+		var placed: Rect2 = Rect2(_scene.active_win98_menu.position, _scene.active_win98_menu.size)
+		if menu_covers_left_column(placed):
+			var band: Vector2 = menu_scroll_band(actor_rect, floor_y, 8.0, 30.0)
+			_scene.active_win98_menu.anchor_position = Vector2(menu_pos.x, band.x)
+			_scene.active_win98_menu.bottom_clearance = int(ceilf(viewport_size.y - band.y))
+			_scene.active_win98_menu._build_menu()
+		## Sent left with no room for its width (200% in the pixel face: 512 px against 508), it stood ON the actor by 3 px. Narrow it to the room.
+		var squeezed: int = menu_width_left_of(actor_rect, Rect2(_scene.active_win98_menu.position, _scene.active_win98_menu.size))
+		if squeezed > 0:
+			_scene.active_win98_menu._width_cap = squeezed
+			_scene.active_win98_menu._build_menu()
+			_scene.active_win98_menu.position = menu_clear_of(actor_rect,
+				Rect2(_scene.active_win98_menu.position, _scene.active_win98_menu.size), viewport_size, 8.0, 30.0, viewport_size.y - floor_y)
+	## At 200% a 512 px menu at 42% ran 45 px into the PARTY column, over names and HP bars (cowir-adhoc 30805): slide it left of the panel.
+	var party_panel := _scene.get_node_or_null("UI/PartyStatusPanel") as Control
+	if party_panel and party_panel.is_visible_in_tree():
+		var m_rect := Rect2(_scene.active_win98_menu.position, _scene.active_win98_menu.size)
+		var x: float = menu_x_left_of_party(m_rect.position.x, m_rect.size.x, party_panel.get_global_rect().position.x)
+		if not (actor_rect.has_area() and Rect2(Vector2(x, m_rect.position.y), m_rect.size).intersects(actor_rect)):
+			_scene.active_win98_menu.position.x = x
 	_scene.active_win98_menu.position.y = menu_y_above_floor(_scene.active_win98_menu.position.y, _scene.active_win98_menu.size.y, floor_y)
 	_animate_menu_open(_scene.active_win98_menu)
 
@@ -1117,6 +1144,37 @@ static func menu_clear_of(actor: Rect2, menu: Rect2, vp: Vector2, margin: float 
 	return Vector2(maxf(10.0, actor.position.x - margin - menu.size.x), menu.position.y)
 
 
+## The menu's x so it ends short of the party column, never moving right and never past the left column.
+static func menu_x_left_of_party(x: float, w: float, party_left: float, gap: float = 6.0) -> float:
+	return maxf(minf(x, BattleUIManager.LEFT_COLUMN_RIGHT + gap), minf(x, party_left - gap - w))
+
+
+## True when the menu starts inside the left column (enemy list, log, turn order); it opens at 42% of the screen, so only the push-left fallback gets there.
+static func menu_covers_left_column(menu: Rect2) -> bool:
+	return menu.position.x < BattleUIManager.LEFT_COLUMN_RIGHT
+
+
+## The taller of the bands below and above the actor, as (top, bottom): a menu kept there scrolls its rows to fit.
+static func menu_scroll_band(actor: Rect2, floor_y: float, margin: float = 8.0, top: float = 30.0) -> Vector2:
+	var below := Vector2(actor.end.y + margin, floor_y)
+	var above := Vector2(top, actor.position.y - margin)
+	return below if below.y - below.x >= above.y - above.x else above
+
+
+## The width a menu standing left of the actor must narrow to so it ends short of them, or 0 when it already stands clear
+## (or no menu could: under MIN_WIDTH of room). SQUEEZE_GAP, not the 8 px margin, so the rows lose as little as they can.
+const SQUEEZE_GAP := 2.0
+const MENU_LEFT_EDGE := 10.0
+const MENU_MIN_WIDTH := 210
+
+
+static func menu_width_left_of(actor: Rect2, menu: Rect2) -> int:
+	if not menu.intersects(actor):
+		return 0
+	var room := int(floor(actor.position.x - SQUEEZE_GAP - MENU_LEFT_EDGE))
+	return room if room >= MENU_MIN_WIDTH and room < int(menu.size.x) else 0
+
+
 ## Where party member i is standing for the target box: home, or stepped out if it is their selection turn. ZERO = no sprite.
 func _ally_target_pos(i: int) -> Vector2:
 	if i < 0 or i >= _scene.party_sprite_nodes.size():
@@ -1765,7 +1823,7 @@ func _show_scan_popup(enemy: Combatant) -> void:
 	# Name header
 	var name_label = Label.new()
 	name_label.text = enemy.combatant_name
-	name_label.add_theme_font_size_override("font_size", 16)
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(16))
 	name_label.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3))
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1781,7 +1839,7 @@ func _show_scan_popup(enemy: Combatant) -> void:
 		enemy.magic, enemy.speed, enemy.current_ap]
 	var stats_label = Label.new()
 	stats_label.text = stats_text
-	stats_label.add_theme_font_size_override("font_size", 11)
+	stats_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	stats_label.add_theme_color_override("font_color", Color(0.8, 0.8, 0.9))
 	stats_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(stats_label)
@@ -1790,7 +1848,7 @@ func _show_scan_popup(enemy: Combatant) -> void:
 	if enemy.elemental_weaknesses.size() > 0:
 		var weak_header = Label.new()
 		weak_header.text = "WEAK"
-		weak_header.add_theme_font_size_override("font_size", 10)
+		weak_header.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		weak_header.add_theme_color_override("font_color", Color(1.0, 0.5, 0.3))
 		weak_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vbox.add_child(weak_header)
@@ -1805,7 +1863,7 @@ func _show_scan_popup(enemy: Combatant) -> void:
 	if enemy.elemental_resistances.size() > 0:
 		var resist_header = Label.new()
 		resist_header.text = "RESIST"
-		resist_header.add_theme_font_size_override("font_size", 10)
+		resist_header.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		resist_header.add_theme_color_override("font_color", Color(0.3, 0.5, 1.0))
 		resist_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vbox.add_child(resist_header)
@@ -1829,16 +1887,22 @@ func _show_scan_popup(enemy: Combatant) -> void:
 				drop_names.append("%s (%d%%)" % [item_name, int(chance * 100)])
 			var drop_label = Label.new()
 			drop_label.text = "Drops: %s" % ", ".join(drop_names)
-			drop_label.add_theme_font_size_override("font_size", 10)
+			drop_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			drop_label.add_theme_color_override("font_color", Color(0.6, 0.9, 0.6))
 			drop_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			vbox.add_child(drop_label)
+			var drop_px: int = TextScale.scaled(14)
+			var drop_w: float = drop_label.get_theme_font("font").get_string_size(drop_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, drop_px).x
+			var drop_cap: float = _scene.get_viewport_rect().size.x - 64.0  # screen less the popup's margins
+			if drop_w > drop_cap:
+				drop_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				drop_label.custom_minimum_size.x = drop_cap
 
-	# Position centered on screen
-	popup.position = Vector2(440, 250)
 	popup.z_index = 150
 	popup.modulate.a = 0.0
 	_scene.add_child(popup)
+	popup.reset_size()
+	popup.position = Vector2(440, 250).min(_scene.get_viewport_rect().size - popup.size).max(Vector2.ZERO)  # its usual spot, pulled back so a grown popup stays on screen
 
 	# Animate: fade in, hold, fade out
 	var tween = _scene.create_tween()
@@ -1938,7 +2002,7 @@ func _create_element_badge(element: String, is_weakness: bool) -> PanelContainer
 	var symbol = ELEMENT_SYMBOLS.get(element, "?")
 	var label = Label.new()
 	label.text = "%s %s" % [symbol, element.capitalize()]
-	label.add_theme_font_size_override("font_size", 10)
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(label)

@@ -113,5 +113,5 @@ func test_ability_use_announcement_log_preserved() -> void:
 	# log? Yes — both player and enemy go through _execute_ability,
 	# and line 2629 emits the announcement unconditionally.
 	var src := _read(BATTLE_MANAGER)
-	assert_true(src.contains("[color=white]%s[/color] uses [color=aqua]%s[/color]!"),
+	assert_true(src.contains("[color=white]%s[/color] uses [color=aqua]%s[/color]%s"),
 		"_execute_ability 'X uses Y!' announce must remain — covers both player AND enemy uses (shared codepath)")

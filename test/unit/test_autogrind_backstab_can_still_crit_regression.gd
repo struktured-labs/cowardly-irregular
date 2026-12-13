@@ -20,10 +20,16 @@ const SRC := "res://src/autogrind/HeadlessBattleResolver.gd"
 const LIVE := "res://src/battle/BattleManager.gd"
 
 var _res
+var _inherit_was: bool = true
 
 
 func before_each() -> void:
 	_res = ResolverScript.new()
+	_inherit_was = DamageRules.abilities_inherit_swing_crit
+
+
+func after_each() -> void:
+	DamageRules.abilities_inherit_swing_crit = _inherit_was
 
 
 func _authored(ability_id: String) -> Dictionary:

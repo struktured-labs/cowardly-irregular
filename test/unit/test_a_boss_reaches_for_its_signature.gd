@@ -59,6 +59,10 @@ func _party() -> Array:
 ## {phase_frac: {ability_id: count}} over the REAL decision path. Phase transitions run as in a fight (HP descends).
 func _choices(mid: String) -> Dictionary:
 	var boss := _from_data(mid)
+	## Cheese It! is a special-cased first pick (cap 2 per fight). A fresh
+	## boss would choose it on every roll and hide rat_swarm. Exhaust the
+	## cap so this test measures the signature ladder, not the opener.
+	boss.set_meta("cheese_it_uses", 99)
 	var foes := _party()
 	var out := {}
 	for frac in HP_PHASES:

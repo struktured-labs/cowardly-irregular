@@ -111,6 +111,24 @@ func intent_bias(boss_id: String, intent_id: String) -> Dictionary:
 	return {}
 
 
+## What the JSON guard requires of a boss-intent reply; the wire schema still asks the server for all three keys.
+const BOSS_INTENT_GUARD := {"intent_id": "String"}
+
+
+## {intent_id: [ability ids its bias raises above 1.0]} for the listed postures; a posture that raises nothing is absent.
+func intent_leans(boss_id: String, intent_ids: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for iid in intent_ids:
+		var bias: Dictionary = intent_bias(boss_id, str(iid))
+		var up: Array = []
+		for aid in bias:
+			if float(bias[aid]) > 1.0:
+				up.append(str(aid))
+		if not up.is_empty():
+			out[str(iid)] = up
+	return out
+
+
 func has_entry(boss_id: String) -> bool:
 	"""True iff data/boss_dialogue.json declares a section for this boss."""
 	if not _loaded:
@@ -247,6 +265,28 @@ func get_charge_lines(boss_id: String) -> Dictionary:
 	return out
 
 
+## The authored key for each kind of signature line, spelled out so a census of authored fields finds its reader here.
+const SIGNATURE_LINE_KEYS := {"telegraph": "telegraph_lines", "hit": "hit_lines", "counter": "counter_lines"}
+
+
+## A signature move's authored lines (boss_dialogue.<boss>.signatures.<ability_id>): telegraph / hit / counter, each [] when unauthored.
+func get_signature_lines(boss_id: String, ability_id: String) -> Dictionary:
+	var out := {"telegraph": [], "hit": [], "counter": []}
+	if not has_entry(boss_id) or not (_data[boss_id] is Dictionary):
+		return out
+	var sigs = (_data[boss_id] as Dictionary).get("signatures", {})
+	var entry = sigs.get(ability_id, {}) if sigs is Dictionary else {}
+	if not (entry is Dictionary):
+		return out
+	for kind in out.keys():
+		var lines = (entry as Dictionary).get(SIGNATURE_LINE_KEYS[kind], [])
+		if lines is Array:
+			for l in lines:
+				if l is String and not (l as String).strip_edges().is_empty():
+					(out[kind] as Array).append((l as String).strip_edges())
+	return out
+
+
 ## Shared helper for the optional victory_lines / defeat_lines pools. Returns a
 ## random non-empty string from the named pool, or "" when the boss has no
 ## section, the pool key is absent, the value is not an Array, or the Array is
@@ -350,7 +390,7 @@ func taunt_for_intent(boss_id: String, intent_id: String) -> String:
 
 ## pick_intent_async — LLM-aware variant. Builds the
 ## DialoguePrompts.build_boss_intent prompt off the given context,
-## awaits LLMService.complete_json with SCHEMA_BOSS_INTENT, and validates
+## awaits LLMService.complete_json guarded by BOSS_INTENT_GUARD, and validates
 ## the result with DialoguePrompts.validate_boss_intent (which gates
 ## intent_id ∈ ctx.available_intents).
 ##
@@ -390,13 +430,22 @@ func pick_intent_async(ctx: BossIntentContext, opts: Dictionary = {}) -> Diction
 		return det_envelope
 
 	var display_name: String = get_display_name(ctx.boss_id)
-	var prompt: String = DialoguePromptsScript.build_boss_intent(display_name, ctx.to_dict())
+	var ctx_dict: Dictionary = ctx.to_dict()
+	var leans: Dictionary = intent_leans(ctx.boss_id, ctx.available_intents)
+	if not leans.is_empty():
+		ctx_dict["intent_leans"] = leans
+	var prompt: String = DialoguePromptsScript.build_boss_intent(display_name, ctx_dict)
 
+	## The server holds the reply to this phase's listed postures, so a model cannot spend the pick on a name no arm reads.
+	var ask_opts: Dictionary = opts.duplicate()
+	if not ask_opts.has("wire_schema"):
+		ask_opts["wire_schema"] = DialoguePromptsScript.boss_intent_wire_schema(ctx.available_intents)
+	## The guard needs only the pick: a reply without reason or taunt is still a posture, and validate_boss_intent already tolerates both missing.
 	var raw: Variant = await llm.complete_json(
 		prompt,
-		DialoguePromptsScript.SCHEMA_BOSS_INTENT,
+		BOSS_INTENT_GUARD,
 		DialoguePromptsScript.FALLBACK_BOSS_INTENT,
-		opts,
+		ask_opts,
 	)
 	var validated: Dictionary = DialoguePromptsScript.validate_boss_intent(raw, ctx.available_intents)
 	var chosen_id: String = str(validated.get("intent_id", ""))

@@ -110,7 +110,7 @@ func test_every_preset_keeps_the_px_and_holds_the_words() -> void:
 			continue
 		var pr := Rect2(panel.position, panel.size)
 		assert_eq(msg.get_theme_font_size("font_size"), TextScale.scaled(16), "@%sx: the message keeps the Text Size (was shrunk)" % s)
-		assert_eq(hint.get_theme_font_size("font_size"), TextScale.scaled(12), "@%sx: the hint keeps the Text Size (was shrunk)" % s)
+		assert_eq(hint.get_theme_font_size("font_size"), TextScale.scaled(14), "@%sx: the hint keeps the Text Size (was shrunk)" % s)
 		for l in [msg, hint]:
 			assert_eq(l.get_visible_line_count(), l.get_line_count(), "@%sx: every line of '%s' is shown" % [s, l.text.left(16)])
 			assert_lte(l.position.x + l.size.x, pr.end.x - 20.0 + 0.5, "@%sx: '%s' ends inside the panel" % [s, l.text.left(16)])
@@ -150,4 +150,4 @@ func test_100_percent_keeps_the_authored_offsets_and_sizes() -> void:
 	assert_eq(msg.position - panel.position, Vector2(20, 22), "the message sits at its authored offset")
 	assert_eq(hint.position - panel.position, Vector2(20, 92), "the hint sits at its authored offset")
 	assert_eq(msg.get_theme_font_size("font_size"), 16, "the message is 16 px")
-	assert_eq(hint.get_theme_font_size("font_size"), 12, "the hint is 12 px")
+	assert_eq(hint.get_theme_font_size("font_size"), 14, "the hint is 14 px")

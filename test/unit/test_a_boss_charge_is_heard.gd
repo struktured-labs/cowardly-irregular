@@ -69,6 +69,44 @@ func test_the_falling_edge_is_silent_and_the_rising_edge_is_its_control() -> voi
 	assert_true(SoundManager._sfx_cooldowns.has("boss_charge_gather"), "CONTROL: the same scene and signal DO play on the rising edge, so the silence above is the edge rule")
 
 
+func _pyrroth() -> Combatant:
+	var b := _boss()
+	b.combatant_name = "Pyrroth"
+	b.job = {"abilities": ["fire_breath", "magma_eruption"]}
+	return b
+
+
+func test_an_ultimate_that_names_its_own_gather_is_heard_as_itself() -> void:
+	await _scene()
+	SoundManager._sfx_cooldowns.erase("beat_pyrroth_magma_tell")
+	BattleManager.boss_charge_changed.emit(_boss(), true)
+	assert_false(SoundManager._sfx_cooldowns.has("beat_pyrroth_magma_tell"), "CONTROL: a boss with no named gather does not rumble the floor")
+	SoundManager._sfx_cooldowns.erase("boss_charge_gather")
+	BattleManager.boss_charge_changed.emit(_pyrroth(), true)
+	assert_true(SoundManager._sfx_cooldowns.has("beat_pyrroth_magma_tell"), "Magma Eruption's glow turn must play Pyrroth's own floor rumble")
+	assert_false(SoundManager._sfx_cooldowns.has("boss_charge_gather"), "the named gather replaces the shared draw-in, it does not stack on it")
+
+
+func test_every_named_gather_is_a_cue_that_exists() -> void:
+	var named: Array[String] = []
+	for ability_id in JobSystem.abilities:
+		var ult: Variant = (JobSystem.abilities[ability_id] as Dictionary).get("boss_ultimate", null)
+		if not (ult is Dictionary and (ult as Dictionary).has("charge_sfx")):
+			continue
+		var key := str((ult as Dictionary)["charge_sfx"])
+		named.append(key)
+		var e: Dictionary = SoundManager._sfx_manifest.get(key, {})
+		assert_true(FileAccess.file_exists(str(e.get("file", ""))), "%s names the gather cue %s, which has no file: its charge turn would be silent" % [ability_id, key])
+	assert_true(named.has("beat_pyrroth_magma_tell"), "VOID: Magma Eruption must name its gather, or this loop judged nothing")
+
+
+func test_an_ultimate_without_a_named_gather_keeps_the_shared_one() -> void:
+	const SceneScript := preload("res://src/battle/BattleScene.gd")
+	assert_eq(SceneScript.charge_cue_of({}), "boss_charge_gather", "no ability at all draws the shared breath")
+	assert_eq(SceneScript.charge_cue_of(JobSystem.get_ability("royal_flush")), "boss_charge_gather", "CONTROL: Royal Flush names none and keeps the shared gather")
+	assert_eq(SceneScript.charge_cue_of(JobSystem.get_ability("magma_eruption")), "beat_pyrroth_magma_tell", "Magma Eruption names its own")
+
+
 func test_a_broken_charge_snaps() -> void:
 	await _scene()
 	BattleManager.boss_charge_broken.emit(_boss(), "stun")

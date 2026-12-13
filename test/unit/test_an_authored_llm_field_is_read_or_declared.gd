@@ -43,7 +43,7 @@ const ONE_KEY_READS := {
 }
 
 ## Keys whose CHILDREN are entry ids rather than fields, at any depth.
-const ID_MAP_KEYS := ["bosses", "jobs", "npcs", "by_npc", "voices", "bias"]
+const ID_MAP_KEYS := ["bosses", "jobs", "npcs", "by_npc", "voices", "bias", "signatures"]
 
 ## Files whose ROOT is itself an id map — boss ids and npc display names sit at the top
 ## level, beside prose keys. Measured from the four files rather than assumed: the other
@@ -66,6 +66,7 @@ const DECLARED_INERT := {
 	"p3_mirror_barks": "parked with cowir-battle",
 	"_META_p3_mirror": "parked with cowir-battle",
 	"enter": "parked with cowir-battle",
+	"intro_line": "no runtime reader by design: the boss's intro cutscene says the same words, held equal by test_a_boss_intro_says_its_signature_lines (cowir-cutscenes)",
 }
 
 ## Documentation keys: prose for the next reader, never runtime.

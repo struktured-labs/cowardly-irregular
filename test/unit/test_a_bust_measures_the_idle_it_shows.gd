@@ -8,6 +8,8 @@ extends GutTest
 ## than at each speaker: figure_rect reads the frame a monster sheet's idle actually shows.
 
 const RATIO := 0.55
+## A second face of a shared PNG (fire_dragon_enraged: the idle heated, plus a 1-px rim) may differ from the measured figure by this many px a side.
+const SECOND_FACE_SLACK := 4
 
 
 func _sheets() -> Dictionary:
@@ -30,10 +32,23 @@ func test_a_monster_whose_idle_moved_is_measured_on_its_idle() -> void:
 	var moved := 0
 	var differs := 0
 	var wrong: Array = []
+	var first_owner := {}
+	var second_faces := 0
 	for id in sheets:
 		var e: Dictionary = sheets[id]
 		var start := _idle_start(e)
+		if not first_owner.has(str(e["path"])):
+			first_owner[str(e["path"])] = id
 		if start == 0 or not ResourceLoader.exists(str(e["path"])):
+			continue
+		## figure_rect is keyed by PATH, so a PNG two ids share is measured on its FIRST owner's idle; a second face must hold nearly the same figure there.
+		if first_owner[str(e["path"])] != id:
+			second_faces += 1
+			var shown := _used_rect_of(str(e["path"]), start)
+			var measured := HybridSpriteLoader.figure_rect(str(e["path"]))
+			if maxi(absi(shown.position.x - measured.position.x), absi(shown.position.y - measured.position.y)) > SECOND_FACE_SLACK \
+					or maxi(absi(shown.size.x - measured.size.x), absi(shown.size.y - measured.size.y)) > SECOND_FACE_SLACK:
+				wrong.append("%s: a second face of %s, but its idle frame %d holds %s against the measured %s (give it its own PNG)" % [id, first_owner[str(e["path"])], start, shown, measured])
 			continue
 		moved += 1
 		var want := _used_rect_of(str(e["path"]), start)
@@ -44,6 +59,7 @@ func test_a_monster_whose_idle_moved_is_measured_on_its_idle() -> void:
 			wrong.append("%s: measured %s, its idle frame %d holds %s" % [id, got, start, want])
 	assert_gt(moved, 0, "CONTROL: monsters whose idle does not start at frame 0 were found (%d)" % moved)
 	assert_gt(differs, 0, "CONTROL: at least one has a frame 0 unlike its idle, so a frame-0 measure would be wrong")
+	assert_gt(second_faces, 0, "CONTROL: a second face of a shared PNG with its own idle was judged (%d)" % second_faces)
 	assert_eq(wrong, [], "a bust is measured on a frame the monster never idles on: %s" % [wrong])
 
 

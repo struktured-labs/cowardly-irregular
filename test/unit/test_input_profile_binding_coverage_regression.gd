@@ -40,6 +40,11 @@ func _profiles() -> Dictionary:
 		for action in value:
 			if not value[action] is Array:
 				every_value_is_a_button_list = false
+				continue
+			## A button list holds INDICES: TRIGGER_NAMES (family -> ["ZL", "ZR"]) is dict-of-arrays too and is not a profile.
+			for b in value[action]:
+				if not b is int:
+					every_value_is_a_button_list = false
 		if every_value_is_a_button_list:
 			out[str(key)] = value
 	return out
@@ -57,6 +62,7 @@ func test_the_profile_derivation_actually_finds_the_profiles() -> void:
 		assert_true(found.has(known), "derivation must still find the known profile '%s'" % known)
 	assert_false(found.has("PROFILE_NAMES"), "PROFILE_NAMES is an Array of labels, not a binding profile — the filter must discriminate, or it is matching everything")
 	assert_false(found.has("ACTION_LABELS"), "ACTION_LABELS maps action -> String, not action -> button list; if it enters the set the shape filter is not filtering")
+	assert_false(found.has("TRIGGER_NAMES"), "TRIGGER_NAMES maps a pad family -> two trigger NAMES; an Array of Strings is not a button list")
 
 
 ## THE THIRD LIST. A profile exists in three places keyed differently, and my other guards see one:

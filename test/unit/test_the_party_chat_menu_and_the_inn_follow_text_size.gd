@@ -80,8 +80,16 @@ func test_the_grown_text_fits_the_built_panel() -> void:
 		## text, so `size.x` always holds it and an arm against it can never fail (cowir-controller 22795).
 		var inner: float = (title.get_parent() as Control).size.x - 2.0 * title.position.x
 		assert_lte(_width(title), inner, "the title fits inside the panel at Text Size %s" % p)
-		assert_lte(_width(hint), inner, "the control hint fits inside the panel at Text Size %s (%.0f > %.0f)" % [p, _width(hint), inner])
-		assert_lte(hint.position.y + hint.get_theme_font("font").get_height(_px(hint)), menu._ph,
+		# The hint wraps inside the panel (pixel face is wider than the 480px band).
+		# Judge the laid-out width, not the unwrapped string — get_string_size(..., -1)
+		# would stay 534px forever and the wrap would never be visible to this arm.
+		var hint_w: float = hint.size.x
+		if hint.autowrap_mode != TextServer.AUTOWRAP_OFF:
+			hint_w = minf(hint_w, hint.custom_minimum_size.x if hint.custom_minimum_size.x > 0.0 else hint_w)
+		else:
+			hint_w = _width(hint)
+		assert_lte(hint_w, inner, "the control hint fits inside the panel at Text Size %s (%.0f > %.0f)" % [p, hint_w, inner])
+		assert_lte(hint.position.y + hint.size.y, menu._ph,
 			"the hint stays inside the panel at Text Size %s" % p)
 		var widest := 0.0
 		for row in menu._row_nodes:
@@ -104,3 +112,17 @@ func test_the_default_size_is_the_authored_menu() -> void:
 	GameState.text_size_scale = 1.0
 	for v in [12.0, 20.0, 28.0, 36.0, 420.0, 520.0]:
 		assert_eq(MENU.k(v), v, "%.0f is unchanged at 1.0x" % v)
+
+
+## Rendered at .874: at 100% the hint wraps to two lines, moves up, and drew over the last chat row because the list kept its full height.
+func test_the_list_ends_above_the_hint_at_every_preset() -> void:
+	var wrapped := 0
+	for p in _presets():
+		var menu = await _open(float(p))
+		var hint: Label = menu._hint_label
+		var list_bottom: float = menu._scroll.position.y + menu._scroll.size.y
+		if hint.get_line_count() > 1:
+			wrapped += 1
+		assert_lte(list_bottom, hint.position.y,
+			"the chat list must end above the hint at Text Size %s (list bottom %.0f, hint top %.0f, %d hint lines)" % [p, list_bottom, hint.position.y, hint.get_line_count()])
+	assert_gt(wrapped, 0, "CONTROL: at some preset the hint wraps, so the arm meets the case that overlapped")

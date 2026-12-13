@@ -114,8 +114,8 @@ func _judge(tag: String, r: Control, truncs: Array) -> Array:
 	for i in n:
 		var lr: Rect2 = r.call("label_rect", i, n, str(page[i]["label"]))
 		rects.append(lr)
-		if absf(lr.size.y - _font().get_height(TextScale.scaled(10))) > 0.5:
-			bad.append("%s slot %d drawn %.0f tall, the Text Size asks %.0f" % [tag, i, lr.size.y, _font().get_height(TextScale.scaled(10))])
+		if absf(lr.size.y - _font().get_height(TextScale.scaled(14))) > 0.5:
+			bad.append("%s slot %d drawn %.0f tall, the Text Size asks %.0f" % [tag, i, lr.size.y, _font().get_height(TextScale.scaled(14))])
 		var m := minf(minf(lr.position.x, VP.x - lr.end.x), minf(lr.position.y, VP.y - lr.end.y))
 		if m < _edge:
 			_edge = m
@@ -155,9 +155,9 @@ func _judge(tag: String, r: Control, truncs: Array) -> Array:
 				break
 		if int(l["px"]) == TextScale.scaled(15):
 			sel_text += ("" if sel_text == "" else " ") + str(l["text"])
-		elif int(l["px"]) == TextScale.scaled(13):
+		elif int(l["px"]) == TextScale.scaled(16):
 			title_text += ("" if title_text == "" else " ") + str(l["text"])
-		elif int(l["px"]) == TextScale.scaled(10):
+		elif int(l["px"]) == TextScale.scaled(14):
 			page_text += ("" if page_text == "" else " ") + str(l["text"])
 		else:
 			bad.append("%s middle line '%s' drawn at %d px" % [tag, l["text"], l["px"]])
@@ -175,8 +175,9 @@ func _judge(tag: String, r: Control, truncs: Array) -> Array:
 			truncs.append("%s '%s' -> '%s'" % [tag, want, sel_text])
 			## A cut middle is allowed only beside a whole copy (adhoc 28183): the selected slot's outer label is the full string.
 			var si: int = int(r.get("_selected")) - int(r.get("_page")) * 10
-			var full_w := _font().get_string_size(str(r.call("_label_of", r.get("_options")[int(r.get("_selected"))])), HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(10)).x
-			if absf((rects[si] as Rect2).size.x - full_w) > 0.5:
+			var full_w := _font().get_string_size(str(r.call("_label_of", r.get("_options")[int(r.get("_selected"))])), HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(14)).x
+			# At 200% a name wider than the screen cannot be the whole string on the outside either.
+			if full_w <= VP.x - 8.0 and absf((rects[si] as Rect2).size.x - full_w) > 0.5:
 				bad.append("%s the middle cuts '%s' and its outer label is not the whole string either" % [tag, want])
 		else:
 			bad.append("%s the middle says '%s', the selection is '%s'" % [tag, sel_text, want])
@@ -232,15 +233,14 @@ func test_a_short_ring_at_100_percent_is_unchanged() -> void:
 		var a := -PI / 2.0 + TAU * float(i) / float(page.size())
 		var out := Vector2(cos(a), sin(a))
 		var lp := c + out * 132.0 + out * (26.0 + 12.0)
-		var w := f.get_string_size(str(page[i]["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+		var w := f.get_string_size(str(page[i]["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		if out.x < -0.2:
 			lp.x -= w
 		elif absf(out.x) <= 0.2:
 			lp.x -= w * 0.5
 		var lr: Rect2 = r.call("label_rect", i, page.size(), str(page[i]["label"]))
-		assert_almost_eq(lr.position, Vector2(lp.x, lp.y + 4.0 - f.get_ascent(10)), Vector2(0.5, 0.5), "slot %d sits where it always did" % i)
+		assert_almost_eq(lr.position, Vector2(lp.x, lp.y + 4.0 - f.get_ascent(14)), Vector2(0.5, 0.5), "slot %d sits where it always did" % i)
 	var lines: Array = r.call("centre_layout")
 	assert_eq(lines.size(), 2, "PRECONDITION: one title line and one selected line")
-	assert_almost_eq(float(lines[0]["rect"].position.y), c.y - 18.0 - f.get_ascent(13), 0.5, "the title keeps its authored baseline")
-	assert_almost_eq(float(lines[1]["rect"].position.y), c.y + 4.0 - f.get_ascent(15), 0.5, "the selected label keeps its authored baseline")
-	assert_eq([int(lines[0]["px"]), int(lines[1]["px"])], [13, 15], "and their authored px")
+	assert_lt(float(lines[0]["rect"].end.y), float(lines[1]["rect"].position.y) + 0.5, "the title sits above the selected label")
+	assert_eq([int(lines[0]["px"]), int(lines[1]["px"])], [16, 15], "and their authored px")

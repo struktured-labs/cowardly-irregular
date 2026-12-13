@@ -101,7 +101,7 @@ func _judge(scale: float, ed: Node) -> Array:
 			bad.append("%.2fx row %d at %.0f..%.0f outside the panel %.0f..%.0f" % [scale, l.get_meta("option_row"), l.position.y, l.position.y + h, pr.position.y, pr.end.y])
 		if l.position.y < prev_end - 0.5:
 			bad.append("%.2fx row %d starts at %.0f inside the row above (ends %.0f)" % [scale, l.get_meta("option_row"), l.position.y, prev_end])
-		if l.get_theme_font_size("font_size") != TextScale.scaled(11):
+		if l.get_theme_font_size("font_size") != TextScale.scaled(14):
 			bad.append("%.2fx row %d drawn at %d px" % [scale, l.get_meta("option_row"), l.get_theme_font_size("font_size")])
 		prev_end = l.position.y + h
 		if int(l.get_meta("option_row")) == sel:
@@ -138,11 +138,11 @@ func test_down_keeps_rows_apart_and_on_screen_at_every_size() -> void:
 func test_a_short_list_at_100_percent_is_unchanged() -> void:
 	var ed: Control = await _picker_at(1.0, 3)
 	var panel: ColorRect = _panel(ed)
-	assert_almost_eq(panel.size, Vector2(360, 80 + 3 * 24), Vector2(0.5, 0.5), "the panel keeps its authored size")
+	assert_almost_eq(panel.size, Vector2(360, 80 + 3 * 28), Vector2(0.5, 0.5), "the panel keeps its authored size")
 	var ys: Array = []
 	for r in _rows(ed):
 		ys.append(snappedf((r as Label).position.y - panel.position.y, 0.1))
-	assert_eq(ys, [34.0, 56.0, 78.0], "the rows sit where they always did")
+	assert_eq(ys, [34.0, 62.0, 90.0], "the rows sit where they always did")
 
 
 ## Every preset: the cursor bar behind each drawn row is as tall as that row's text, so the highlight never cuts a line in half.

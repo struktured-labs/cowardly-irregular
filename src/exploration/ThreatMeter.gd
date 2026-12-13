@@ -14,7 +14,7 @@ var _spawner_ref: Node  # MonsterSpawner
 const DETECTION_RANGE: float = 300.0  # Start showing when monster within this range
 const BAR_WIDTH: float = 80.0
 const BAR_HEIGHT: float = 6.0
-const ICON_FONT_SIZE := 12
+const ICON_FONT_SIZE := 14
 const ICON_BOX := 16  ## the authored "!" width; it grows by the Text Size factor
 const ICON_TOP: float = 36.0  ## the authored label top above the screen's bottom edge, at 100%
 

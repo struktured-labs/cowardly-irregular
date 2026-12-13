@@ -9,6 +9,10 @@ signal job_changed(combatant: Combatant, job_id: String, is_secondary: bool)
 
 ## Character being configured
 var character: Combatant = null
+## The party L/R cycle through on the slot screen (setup's second argument); [] = no cycling.
+var party: Array = []
+## Release-edge gate for L/R, EquipmentMenu's shape: an L2/R2 ramp is a burst of pressed events.
+var _shoulder_held: bool = false
 
 ## UI state
 enum Mode { SLOT_SELECT, JOB_SELECT }
@@ -50,16 +54,16 @@ const NEGATIVE_COLOR = Color(0.9, 0.4, 0.4)
 ## panel stepped its five labels by literals (8/28/42/62) while their fonts were raw 16/11/10/12,
 ## so at 200% the name's 39px line ran through the job label beneath it.
 const NAME_FONT := 16
-const JOB_FONT := 11
-const SEC_FONT := 10
-const LEVEL_FONT := 12
-const HP_FONT := 10
+const JOB_FONT := 14
+const SEC_FONT := 14
+const LEVEL_FONT := 14
+const HP_FONT := 14
 const PANEL_PAD := 8.0
 const PANEL_GAP := 4.0
 const SLOT_ROW_MIN_HEIGHT := 56.0
 const SLOT_ROW_GAP := 4.0
 const SLOT_DESC_X := 24.0
-const SLOT_DESC_FONT_SIZE := 9
+const SLOT_DESC_FONT_SIZE := 14
 const SLOT_DESC_RIGHT_PAD := 8.0
 const SLOT_DESC_BOTTOM_PAD := 6.0
 
@@ -68,14 +72,16 @@ func _ready() -> void:
 	call_deferred("_build_ui")
 
 
-func setup(target: Combatant) -> void:
+func setup(target: Combatant, game_party: Array = []) -> void:
 	"""Initialize menu with character"""
 	character = target
+	party = game_party
 	call_deferred("_build_ui")
 
 
 func _build_ui() -> void:
 	"""Build the menu UI"""
+	PadCaptionRefresh.watch(self, _build_ui)  # footer names the pad; rebuild when it comes, goes or is rebound
 	for child in get_children():
 		child.queue_free()
 	_slot_labels.clear()
@@ -128,20 +134,20 @@ func _build_ui() -> void:
 	# Footer
 	var _ok: String = InputProfileManager.hint_for_action("ui_accept")
 	var _no: String = InputProfileManager.hint_for_action("ui_cancel")
-	var footer_text = ("↑↓/D-pad: Select Slot  %s/Click: Change  %s/RClick: Back" % [_ok, _no]) if mode == Mode.SLOT_SELECT else ("↑↓/D-pad: Select  %s/Click: Assign  %s/RClick: Cancel" % [_ok, _no])
+	var footer_text = ("↑↓/D-pad: Select Slot  %s/Click: Change  %s/RClick: Back" % [_ok, _no] + ("  %s/%s: Member" % [InputProfileManager.hint_for_action("battle_defer"), InputProfileManager.hint_for_action("battle_advance")] if party.size() > 1 else "")) if mode == Mode.SLOT_SELECT else ("↑↓/D-pad: Select  %s/Click: Assign  %s/RClick: Cancel" % [_ok, _no])
 	var footer = Label.new()
 	footer.text = footer_text
 	## A literal 32 off the bottom drew 722 in a 720px viewport at 200%. Floored at 32 so a 100%
 	## render does not move it.
 	footer.position = Vector2(16, viewport_size.y - maxf(32.0, _job_line_h(12) + 12.0))
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	add_child(footer)
 
 
 func _job_line_h(base: int) -> float:
 	var fs: int = TextScale.scaled(base)
-	var f: Font = ThemeDB.fallback_font
+	var f: Font = UiFont.display() if UiFont else ThemeDB.fallback_font
 	return float(fs) * 1.4 if f == null else f.get_height(fs)
 
 
@@ -150,7 +156,7 @@ func _job_line_h(base: int) -> float:
 ## A slot row with NO description still has a caption and an equipped-job line, and 56 was a
 ## literal: at 200% the equipped name alone drew to 68. Floored at the shipped 56.
 func _slot_row_min_h() -> float:
-	return maxf(SLOT_ROW_MIN_HEIGHT, _slot_equip_y() + _job_line_h(12) + SLOT_DESC_BOTTOM_PAD)
+	return maxf(SLOT_ROW_MIN_HEIGHT, _slot_equip_y() + _job_line_h(14) + SLOT_DESC_BOTTOM_PAD)
 
 
 func _slot_caption_y() -> float:
@@ -158,11 +164,12 @@ func _slot_caption_y() -> float:
 
 
 func _slot_equip_y() -> float:
-	return _slot_caption_y() + _job_line_h(10) + 2.0
+	# Caption and equipped name both draw at 14px; measure that line, not the leftover 10/12.
+	return _slot_caption_y() + _job_line_h(14) + 2.0
 
 
 func _slot_desc_y() -> float:
-	return _slot_equip_y() + _job_line_h(12) + 2.0
+	return _slot_equip_y() + _job_line_h(14) + 2.0
 
 
 ## The wrapped height of a job-list description at THIS preset and THIS row width. Same
@@ -194,11 +201,11 @@ func _list_stats_y() -> float:
 
 
 func _list_abilities_y() -> float:
-	return _list_stats_y() + _job_line_h(10) + 2.0
+	return _list_stats_y() + _job_line_h(14) + 2.0
 
 
 func _list_desc_y() -> float:
-	return _list_abilities_y() + _job_line_h(9) + 2.0
+	return _list_abilities_y() + _job_line_h(14) + 2.0
 
 
 ## Stats-panel geometry. The fonts here already scaled; the PITCHES did not, so at 125% the
@@ -210,15 +217,15 @@ func _stats_first_row_y() -> float:
 
 
 func _stats_row_h() -> float:
-	return _job_line_h(12) + 11.0
+	return _job_line_h(14) + 11.0
 
 
 func _stats_header_pitch() -> float:
-	return _job_line_h(11) + 4.0
+	return _job_line_h(14) + 4.0
 
 
 func _stats_ability_pitch() -> float:
-	return _job_line_h(10) + 2.0
+	return _job_line_h(14) + 2.0
 
 
 ## What the character panel's five labels actually need. Mirrors _create_character_panel's own
@@ -372,7 +379,7 @@ func _create_slot_row(slot_index: int, row_width: float) -> Control:
 	var slot_label = Label.new()
 	slot_label.text = SLOTS[slot_index]
 	slot_label.position = Vector2(24, _slot_caption_y())
-	slot_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	slot_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	slot_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 	row.add_child(slot_label)
 
@@ -382,7 +389,7 @@ func _create_slot_row(slot_index: int, row_width: float) -> Control:
 	var equip_label = Label.new()
 	equip_label.text = job_name
 	equip_label.position = Vector2(24, _slot_equip_y())
-	equip_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	equip_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	equip_label.add_theme_color_override("font_color", slot_color if job_name != "(none)" and job_name != "(locked)" else EMPTY_SLOT_COLOR)
 	row.add_child(equip_label)
 
@@ -529,7 +536,7 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 		var stat_label = Label.new()
 		stat_label.text = "%s: %d" % [stat[0], stat[1]]
 		stat_label.position = Vector2(16 + col * col_width, y_offset + row_idx * row_height)
-		stat_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+		stat_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		stat_label.add_theme_color_override("font_color", TEXT_COLOR)
 		panel.add_child(stat_label)
 
@@ -539,7 +546,7 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 	var abilities_title = Label.new()
 	abilities_title.text = "Job Abilities:"
 	abilities_title.position = Vector2(8, abilities_y)
-	abilities_title.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	abilities_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	abilities_title.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(abilities_title)
 
@@ -554,7 +561,7 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 			var ability_label = Label.new()
 			ability_label.text = ability.get("name", ability_id.replace("_", " ").capitalize())
 			ability_label.position = Vector2(34, abilities_y)
-			ability_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+			ability_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			ability_label.add_theme_color_override("font_color", TEXT_COLOR)
 			panel.add_child(ability_label)
 			abilities_y += _stats_ability_pitch()
@@ -566,8 +573,8 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 ## len() — len() is a proxy for width and it is the selector that missed five short cells at 125%
 ## in a neighbouring menu today.
 func _stats_col_width(stats: Array) -> float:
-	var fs: int = TextScale.scaled(12)
-	var f: Font = ThemeDB.fallback_font
+	var fs: int = TextScale.scaled(14)
+	var f: Font = UiFont.display() if UiFont else ThemeDB.fallback_font
 	if f == null:
 		return 0.0
 	var widest := 0.0
@@ -606,7 +613,7 @@ func _create_job_list_panel(panel_size: Vector2) -> Control:
 		var empty_label = Label.new()
 		empty_label.text = "No jobs available"
 		empty_label.position = Vector2(16, _stats_first_row_y())
-		empty_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+		empty_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		empty_label.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(empty_label)
 		return panel
@@ -722,13 +729,13 @@ func _create_job_row(job_id: String, index: int, row_width: float = 0.0) -> Cont
 		var none_label = Label.new()
 		none_label.text = "(None)"
 		none_label.position = Vector2(24, 4)
-		none_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+		none_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		none_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 		row.add_child(none_label)
 		var none_desc = Label.new()
 		none_desc.text = "Remove secondary job"
 		none_desc.position = Vector2(24, _list_stats_y())
-		none_desc.add_theme_font_size_override("font_size", TextScale.scaled(9))
+		none_desc.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		## ⛔ WAS AN INLINE `Color(0.5, 0.5, 0.6)` — 2.17:1 on SELECTED_COLOR. Same defect as the
 		## one fixed across three menus in .687, and these two survived it because they are a
 		## LITERAL rather than DISABLED_COLOR, so the sweep that found the others could not see
@@ -757,7 +764,7 @@ func _create_job_row(job_id: String, index: int, row_width: float = 0.0) -> Cont
 	var name_label = Label.new()
 	name_label.text = JobSystem.get_job_display_name(job_id) + type_tag
 	name_label.position = Vector2(24, 4)
-	name_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", tag_color)
 	row.add_child(name_label)
 
@@ -768,7 +775,7 @@ func _create_job_row(job_id: String, index: int, row_width: float = 0.0) -> Cont
 			var stats_label = Label.new()
 			stats_label.text = stat_text
 			stats_label.position = Vector2(24, _list_stats_y())
-			stats_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+			stats_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			stats_label.add_theme_color_override("font_color", TEXT_COLOR)
 			row.add_child(stats_label)
 
@@ -785,7 +792,7 @@ func _create_job_row(job_id: String, index: int, row_width: float = 0.0) -> Cont
 		var abilities_label = Label.new()
 		abilities_label.text = abilities_text
 		abilities_label.position = Vector2(24, _list_abilities_y())
-		abilities_label.add_theme_font_size_override("font_size", TextScale.scaled(9))
+		abilities_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		abilities_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 		row.add_child(abilities_label)
 
@@ -839,8 +846,22 @@ func _get_stat_comparison(new_job: Dictionary) -> String:
 	return "  ".join(parts)
 
 
+## Where the pointer stood when a non-mouse step last rebuilt the rows: the fresh row under a STILL pointer fires
+## mouse_entered, and that hover must not snap the selection back. Cleared once the pointer moves.
+var _hover_hold = null
+
+
+## True while the pointer has not moved since a non-mouse step rebuilt the rows; a real move clears the hold.
+func _hover_is_a_still_pointer() -> bool:
+	if _hover_hold != null and get_global_mouse_position() == _hover_hold:
+		return true
+	_hover_hold = null
+	return false
+
+
 ## One owner per list, so the two cannot drift.
 func _nav_step_slot(step: int) -> void:
+	_hover_hold = get_global_mouse_position()
 	selected_slot = (selected_slot + step + SLOTS.size()) % SLOTS.size()
 	_build_ui()
 	SoundManager.play_ui("menu_move")
@@ -849,6 +870,7 @@ func _nav_step_slot(step: int) -> void:
 func _nav_step_job(step: int, jobs: Array) -> void:
 	if jobs.is_empty():
 		return
+	_hover_hold = get_global_mouse_position()
 	selected_job_index = (selected_job_index + step + jobs.size()) % jobs.size()
 	_build_ui()
 	SoundManager.play_ui("menu_move")
@@ -860,6 +882,8 @@ var _nav_repeat := MenuRepeat.new(PackedStringArray(["ui_up", "ui_down"]))
 
 
 func _process(delta: float) -> void:
+	if _shoulder_held and not Input.is_action_pressed("battle_defer") and not Input.is_action_pressed("battle_advance"):
+		_shoulder_held = false
 	if not visible or is_queued_for_deletion():
 		_nav_repeat.reset()
 		return
@@ -888,7 +912,7 @@ func _handle_slot_input(event: InputEvent) -> void:
 	"""Handle input in slot selection mode"""
 	# MenuNav, not a raw read: ui_up/ui_down bind the left stick's Y axis and an axis carries no
 	# echo flag — so one push used to step the cursor five rows.
-	var nav := MenuNav.step(event)
+	var nav := MenuNav.step(event, true)
 	if nav == "ui_up" or nav == "ui_down":
 		_nav_step_slot(-1 if nav == "ui_up" else 1)
 		get_viewport().set_input_as_handled()
@@ -908,12 +932,41 @@ func _handle_slot_input(event: InputEvent) -> void:
 		_close_menu()
 		get_viewport().set_input_as_handled()
 
+	# L/R = previous/next member, as on every overworld-menu screen. Slot screen only: the job
+	# list below keeps L/R for paging, the same split EquipmentMenu makes.
+	elif event.is_action_pressed("battle_defer") and not event.is_echo():
+		if not _shoulder_held:
+			_shoulder_held = true
+			_cycle_character(-1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("battle_advance") and not event.is_echo():
+		if not _shoulder_held:
+			_shoulder_held = true
+			_cycle_character(1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_released("battle_defer") or event.is_action_released("battle_advance"):
+		_shoulder_held = false
+
+
+func _cycle_character(dir: int) -> void:
+	if party.size() < 2:
+		return
+	var idx: int = party.find(character)
+	if idx == -1:
+		return
+	character = party[wrapi(idx + dir, 0, party.size())]
+	mode = Mode.SLOT_SELECT
+	selected_job_index = 0
+	_job_scroll = 0
+	_build_ui()
+	SoundManager.play_ui("menu_move")
+
 
 func _handle_job_input(event: InputEvent) -> void:
 	"""Handle input in job selection mode"""
 	var jobs = _get_available_jobs()
 
-	var nav := MenuNav.step(event)
+	var nav := MenuNav.step(event, true)
 	# page_delta CONSUMES the trigger axis, so it is read ONCE here beside nav, never in a branch.
 	var page := MenuPaging.page_delta(event)
 	if nav == "ui_up" or nav == "ui_down":
@@ -1083,7 +1136,7 @@ func _on_job_slot_click(slot_index: int) -> void:
 
 func _on_job_slot_hover(slot_index: int) -> void:
 	"""Handle mouse hover on a job slot"""
-	if mode != Mode.SLOT_SELECT:
+	if mode != Mode.SLOT_SELECT or _hover_is_a_still_pointer():
 		return
 	if slot_index != selected_slot:
 		selected_slot = slot_index
@@ -1101,7 +1154,7 @@ func _on_job_click(index: int) -> void:
 
 func _on_job_hover(index: int) -> void:
 	"""Handle mouse hover on a job"""
-	if mode != Mode.JOB_SELECT:
+	if mode != Mode.JOB_SELECT or _hover_is_a_still_pointer():
 		return
 	if index != selected_job_index:
 		selected_job_index = index

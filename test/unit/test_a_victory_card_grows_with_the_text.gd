@@ -230,7 +230,10 @@ func test_the_card_column_lands_where_it_always_did_at_one_hundred_percent() -> 
 	for c in cards:
 		ys.append(int(round((c as Control).global_position.y)))
 	ys.sort()
-	assert_eq(ys, [155, 237, 319, 401, 483],
+	## RE-MEASURED 2026-11-29 for the 16-bit card pass (struktured: "larger"): CARD_H 74 -> 82, so the
+	## pitch is 90 instead of 82. The column's CENTRE is unchanged (the middle card's centre is still
+	## y=356: 319+37 before, 315+41 now), which is the property the old pin was really holding.
+	assert_eq(ys, [135, 225, 315, 405, 495],
 		"the 100%% column must land exactly where it does on main, got %s" % [str(ys)])
 
 

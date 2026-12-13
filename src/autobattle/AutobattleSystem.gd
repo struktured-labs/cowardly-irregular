@@ -103,6 +103,7 @@ const CONDITION_TYPES = {
 	"enemy_signature_in": "Enemy Signature In",
 	"ally_mp_percent": "Ally MP %",
 	"ally_dead": "Ally Is Down",
+	"ally_fallen": "Allies Fallen",
 	"is_night": "Is Night",
 	"weather": "Weather Is",
 	"has_buff": "Has Buff",
@@ -148,6 +149,8 @@ const TARGET_TYPES = {
 	"weakest_to_ability": "Exploit Weakness",
 	"lowest_hp_ally": "Lowest HP Ally",
 	"all_allies": "All Allies",
+	"single_ally": "One Ally",
+	"dead_ally": "Fallen Ally",
 	"self": "Self"
 }
 
@@ -475,7 +478,8 @@ func _evaluate_grid_condition(combatant: Combatant, condition: Dictionary) -> bo
 			return _compare_str(enemies.size(), op, value)
 
 		"ally_count":
-			var allies = _get_allies_for(combatant)
+			# Party members only: a guest beside them must not change what "ally count" has always meant (0..5).
+			var allies = _get_allies_for(combatant).filter(func(a): return not a.is_guest)
 			return _compare_str(allies.size(), op, value)
 
 		"item_count":
@@ -517,6 +521,11 @@ func _evaluate_grid_condition(combatant: Combatant, condition: Dictionary) -> bo
 			# which needs the player to know their own party size — "someone fell" is what a revival
 			# rule actually means, and it is party-size independent.
 			return _get_dead_allies_for(combatant).size() > 0
+
+		"ally_fallen":
+			# Count of downed allies, so "if two are down, revive" is expressible without knowing
+			# the party size and inverting ally_count.
+			return _compare_str(_get_dead_allies_for(combatant).size(), op, value)
 
 		"is_night":
 			# msg 2916/2959 (cowir-ai grammar ruling): NULLARY and night-band ONLY — no operator, no value, no dusk. Truth condition is exactly GameState.is_night(), because shipping a rule vocabulary term whose meaning diverges from the identically-named engine method is a lying name: the player reads `is_night`, reasons from observed game behaviour, and gets a rule that fires on a band they didn't expect. If "at dusk" is ever wanted it's a SECOND nullary sibling (is_dusk), never a band parameter — a parameterized band can be malformed by the Rule Composer LLM ("midnight"), a nullary cannot.
@@ -564,7 +573,7 @@ const CONDITION_REQUIRED_FIELD := {
 ## CONDITION_TYPES exactly — a type in neither is one validate_rule waves through unexamined.
 const CONDITION_NO_PAYLOAD := [
 	"hp_percent", "mp_percent", "ap", "enemy_hp_percent", "ally_hp_percent", "ally_mp_percent",
-	"turn", "enemy_count", "ally_count", "setup_complete", "is_night", "ally_dead", "always",
+	"turn", "enemy_count", "ally_count", "setup_complete", "is_night", "ally_dead", "ally_fallen", "always",
 	"volatility_band", "enemy_charging", "enemy_signature_in",
 ]
 
@@ -647,6 +656,12 @@ func validate_rule(rule: Dictionary, deep_check_character_id: String = "") -> Ar
 ## failure mode of that drift is a prompt that confidently teaches rules the
 ## validator then rejects.
 func get_deep_check_kit(character_id: String) -> Dictionary:
+	# He has no job: his kit is the fixed four, all free.
+	if character_id == CompanionData.ID:
+		var guest_costs: Dictionary = {}
+		for aid in CompanionData.KIT:
+			guest_costs[aid] = int(JobSystem.get_ability(aid).get("mp_cost", 0))
+		return {"resolved": true, "job_id": "", "kit": Array(CompanionData.KIT), "full_kit": Array(CompanionData.KIT), "max_mp": CompanionData.MAX_MP, "costs": guest_costs}
 	var job_id: String = _resolve_job_for_character(character_id)
 	var job: Dictionary = JobSystem.get_job(job_id)
 	if job.is_empty():
@@ -933,6 +948,14 @@ func _get_target_by_type(combatant: Combatant, target_type: String) -> Combatant
 			# Single-target fallback: first living ally (used when caller can't expand)
 			var allies = _get_all_alive_allies(combatant)
 			return allies[0] if allies.size() > 0 else combatant
+		"single_ally":
+			# Same subject as a heal without a more specific pick: the most hurt living ally.
+			return _get_lowest_hp_ally(combatant)
+		"dead_ally":
+			var fallen: Array[Combatant] = _get_dead_allies_for(combatant)
+			if fallen.is_empty():
+				fallen = _get_revivable_allies(combatant)
+			return fallen[0] if fallen.size() > 0 else null
 		"self":
 			return combatant
 		_:
@@ -1037,8 +1060,7 @@ func _get_all_alive_allies(combatant: Combatant) -> Array[Combatant]:
 
 func _get_character_id(combatant: Combatant) -> String:
 	"""Get unique character ID for a combatant"""
-	# Use combatant name as ID for now
-	return combatant.combatant_name.to_lower().replace(" ", "_")
+	return combatant.rules_id()
 
 
 func _get_item_count(combatant: Combatant, item_id: String) -> int:
@@ -1083,6 +1105,8 @@ func toggle_autobattle(character_id: String) -> bool:
 
 func get_character_script(character_id: String) -> Dictionary:
 	"""Get active autobattle script for a character"""
+	if character_id == CompanionData.ID:
+		return _companion_script()
 	_ensure_character_profiles(character_id)
 	var data = character_profiles[character_id]
 	var active_idx = data.get("active", 0)
@@ -1181,6 +1205,9 @@ func _describe_action_for_llm(a: Dictionary, display_names: bool = false) -> Str
 ## See the const's own note in AutobattleGridEditor.
 func set_character_script(character_id: String, script: Dictionary) -> void:
 	"""Set active autobattle script for a character"""
+	if character_id == CompanionData.ID:
+		_set_companion_script(script)
+		return
 	_ensure_character_profiles(character_id)
 	var data = character_profiles[character_id]
 	var active_idx = data.get("active", 0)
@@ -1193,6 +1220,26 @@ func set_character_script(character_id: String, script: Dictionary) -> void:
 	reset_rule_fire_counts(character_id)
 	_save_character_profiles()
 	character_script_changed.emit(character_id)
+
+
+## The companion's rules live in the SAVE (GameState.companion.script), not in the machine-wide
+## profiles.json: they are per playthrough, and later they become a boss.
+func _companion_script() -> Dictionary:
+	var gs: Node = get_node_or_null("/root/GameState") if is_inside_tree() else null
+	if gs == null or not ("companion" in gs):
+		return CompanionData.default_script()
+	var stored: Variant = gs.companion.get("script")
+	if not (stored is Dictionary) or not (stored as Dictionary).has("rules"):
+		gs.companion["script"] = CompanionData.default_script()
+	return gs.companion["script"]
+
+
+func _set_companion_script(script: Dictionary) -> void:
+	var gs: Node = get_node_or_null("/root/GameState") if is_inside_tree() else null
+	if gs != null and "companion" in gs:
+		gs.companion["script"] = script
+	reset_rule_fire_counts(CompanionData.ID)
+	character_script_changed.emit(CompanionData.ID)
 
 
 ## Profile Management Functions
@@ -2504,7 +2551,11 @@ func _get_enemies_for(combatant: Combatant) -> Array[Combatant]:
 		return []
 	var is_player = combatant in bm.player_party
 	var enemy_party = bm.enemy_party if is_player else bm.player_party
-	return enemy_party.filter(func(e): return e.is_alive)
+	var legal: Array[Combatant] = []
+	for t in DamageRules.legal_hostile_targets(enemy_party.filter(func(e): return e.is_alive), enemy_party):
+		if t is Combatant:
+			legal.append(t)
+	return legal
 
 
 func _get_dead_allies_for(combatant: Combatant) -> Array[Combatant]:

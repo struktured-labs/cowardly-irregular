@@ -103,5 +103,5 @@ func test_ability_direct_name_access_guarded_by_is_empty() -> void:
 	var src := _read(BATTLE_MANAGER)
 	assert_true(src.contains("if ability.is_empty():"),
 		"is_empty guard preserves the safety contract for direct ability['name'] accesses")
-	assert_true(src.contains("[color=white]%s[/color] uses [color=aqua]%s[/color]!"),
-		"X uses Y! announce log preserved (uses ability['name'] under the guard)")
+	assert_true(src.contains("[color=white]%s[/color] uses [color=aqua]%s[/color]%s"),
+		"X uses Y announce log preserved (uses ability['name'] under the guard; bang is a suffix so a name that already ends in ! does not get !!)")

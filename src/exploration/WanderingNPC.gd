@@ -387,6 +387,8 @@ func _setup_label() -> void:
 	_label.add_theme_constant_override("shadow_offset_y", 1)
 	_label.visible = false
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	## The authored box was narrower than many lines, and a longer text grew it to the RIGHT, off its owner.
+	Mode7Prompt.centre_on_owner(_label)
 	add_child(_label)
 
 

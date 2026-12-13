@@ -55,21 +55,18 @@ const LIMIT := 3.0
 ## ⛔ WHAT THIS RETRACTS: `heal`'s "9.9 LU on web — the largest variant mismatch in the bank, and it
 ## only exists in the shipped web build" was false in both halves. It is in no build. The same
 ## premise is why I recommended a mono re-render for heal_v3 to struktured; that recommendation is
-## withdrawn, and the desktop spread (5.2 LU) is the whole of what he is being asked about.
+## withdrawn, and the desktop spread (4.1 LU since the approved polish pass) is what he is being asked about.
 ##   [LUFS as-is, LUFS if summed to mono — the second is a hypothetical]
 const WIDE_PENDING := {
 	## @cowir-music's find. Repair held at 415e433fc; a fifth option exists that none of
 	## @cowir-main's four covers — make the channel counts consistent, which is a content change.
-	"ability_heal": [7.2, 3.4],
+	"ability_heal": [6.4, 7.1],
 	"buff": [7.0, 3.9],
-	## wide on DESKTOP only; the mono tier is inside the limit
-	"debuff": [6.1, 3.0],
 	## all-mono, so the two tiers agree — a flat gain WOULD fix this one on both
 	"ability_ice": [5.2, 5.2],
-	## ⛔ THE ONE THAT GETS WORSE ON WEB: 5.2 desktop, 9.9 MONO. All-stereo members with different
-	## stereo widths, so the downmix pushes them APART. Nobody had seen this; it is the largest
-	## variant mismatch in the bank and it only exists in the shipped web build.
-	"heal": [5.2, 9.9],
+	## was 5.2 / 9.9 until heal repointed to heal_v4.ogg and heal_v2 was re-cut (beaa5041f)
+	"heal": [4.1, 0.7],
+	## debuff left this ledger at 0.8 LU when its "fart" base was replaced (4a5d4eabf)
 }
 
 ## ⛔ THE SIX R128 CANNOT SEE, MEASURED THE OTHER WAY (2026-10-14). Marking them `unmeasurable` was
@@ -169,11 +166,11 @@ func test_the_heal_family_is_the_open_case_and_still_measures_what_was_reported(
 		return
 	var row: Dictionary = fx["ability_heal"]
 	assert_false(bool(row.get("unmeasurable", false)),
-		"ability_heal became unmeasurable; it was 7.2 LU apart and measurable, so the instrument changed rather than the assets")
-	assert_almost_eq(float(row.get("spread_mono", -1.0)), 3.4, 0.15,
-		"ability_heal's mono-summed spread moved off 3.4 LU. This is a HYPOTHETICAL — no build downmixes ordinary SFX (see the correction in this file's header) — kept because a mixed-channel family cannot be levelled by one gain without naming the quantity")
-	assert_almost_eq(float(row.get("spread", -1.0)), 7.2, 0.15,
-		"ability_heal's spread moved off the 7.2 LU that was reported to struktured. If this is his ruling landing, update WIDE_PENDING (or remove the family from it) in the same commit as the assets")
+		"ability_heal became unmeasurable; it was 6.4 LU apart and measurable, so the instrument changed rather than the assets")
+	assert_almost_eq(float(row.get("spread_mono", -1.0)), 7.1, 0.15,
+		"ability_heal's mono-summed spread moved off 7.1 LU. This is a HYPOTHETICAL — no build downmixes ordinary SFX (see the correction in this file's header) — kept because a mixed-channel family cannot be levelled by one gain without naming the quantity")
+	assert_almost_eq(float(row.get("spread", -1.0)), 6.4, 0.15,
+		"ability_heal's spread moved off 6.4 LU (7.2 was reported to struktured; ability_heal_v2 was re-cut in his approved polish pass, beaa5041f). If this is his ruling landing, update WIDE_PENDING (or remove the family from it) in the same commit as the assets")
 	assert_true(WIDE_PENDING.has("ability_heal"),
 		"ability_heal left the ledger while its spread is still wide, which is how an open decision becomes an unguarded one")
 
@@ -239,7 +236,7 @@ func test_a_family_whose_channels_diverge_is_named() -> void:
 		if d != null and float(d) > 0.5:
 			divergent.append("%s %.2f dB" % [str(name), float(d)])
 	divergent.sort()
-	assert_eq(divergent, ["ability_heal 1.64 dB", "heal 2.05 dB"],
+	assert_eq(divergent, ["ability_heal 1.63 dB", "heal 2.05 dB"],
 		"the set of families whose stereo channels diverge has changed. These cannot be levelled by a single number without naming the quantity, so a new one is a decision rather than a drift: %s" % [divergent])
 
 
@@ -298,3 +295,25 @@ func test_no_variant_family_is_in_the_downmixed_corpus() -> void:
 		"VOID: the fixture holds %d families, too few for this arm to be about the corpus it names" % fx.size())
 	assert_eq(downmixed, [],
 		"these variant families ARE in the web build's downmixed corpus (voice_* minus blips), so for them spread_mono is a real shipped tier and not the hypothetical this file now calls it — revisit the two-number framing in the header: %s" % [downmixed])
+
+
+func test_every_measured_member_is_the_file_that_ships() -> void:
+	## The fixture is a measurement of files, so a re-cut member makes every arm above judge audio nobody hears.
+	var fx := _fixture()
+	var checked := 0
+	var stale: Array[String] = []
+	for name in fx.keys():
+		var members: Dictionary = (fx[name] as Dictionary).get("members", {})
+		for m in members:
+			var row: Dictionary = members[m]
+			var path := "res://" + str(row.get("file", ""))
+			var want := str(row.get("md5", ""))
+			if want == "" or not FileAccess.file_exists(path):
+				stale.append("%s (no file or md5 pinned)" % m)
+				continue
+			checked += 1
+			if FileAccess.get_md5(path) != want:
+				stale.append("%s (%s)" % [m, path])
+	assert_gt(checked, 20, "VOID: only %d members carry a pinned file and md5" % checked)
+	assert_eq(stale, [],
+		"these members' audio changed since the fixture measured it, so the spreads above describe files that no longer ship — run `tools/audit_variant_levels.py --write` and re-pin WIDE_PENDING: %s" % [stale])

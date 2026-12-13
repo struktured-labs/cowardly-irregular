@@ -136,7 +136,7 @@ const EYE_REVIEWED := {
 	"spiteful_crow/hit": "88b724b224ff1b2447b6a0c70a106ee1c7d09e89cf06a68cab3f9b8f9a2bc4a0",
 	"spiteful_crow/dead": "30a42e9e36e3a9f8aa9179eb5930dadc8fcb07cef49cb4e707e385de04f21642",
 	"specter/idle": "82a3c04cbf88948d3c29fed1347ba00d6a4ac4d8397166a8132363aa62d495a2",
-	"specter/attack": "e062057a487c1a50a1f4766b92c1f693d1b50e275bc7c36da25fa03d971611a5",
+	"specter/attack": "15b8453d371b0a73833aa7c33576e6de7da6390177f62f4069e3ddb18cff7583",
 	"specter/hit": "8c249dc86ffa516464968b7471f20d7393f7c061d683cd4402dedcace97baef5",
 	"specter/dead": "26fba4985a9a5eec3a1497ffc071679761669325c42df621a1a3221276db1171",
 	"shadow_knight/idle": "e89889f5c9939245b6ed10f92ed3c4944665ca54cabaffc1c6e39f3dea440c95",

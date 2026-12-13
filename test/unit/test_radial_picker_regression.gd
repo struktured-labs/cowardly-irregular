@@ -107,6 +107,96 @@ func test_selection_opens_on_the_page_containing_the_current_value() -> void:
 	p.free()
 
 
+## cowir-autogrind's review of e612ef9e6: "Down/Right = clockwise" moved the highlight UP on the left half of the ring.
+## A press is judged by where the highlight GOES on screen, driven through the real D-pad events.
+func _press(p: Control, button: int) -> void:
+	var ev := InputEventJoypadButton.new()
+	ev.button_index = button
+	ev.pressed = true
+	p._unhandled_input(ev)
+
+
+func _along(p: Control, n: int, dir: Vector2) -> float:
+	return Vector2.from_angle(p._slot_angle(p._selected - p._page * PickerScript.RING_CAPACITY, n)).dot(dir)
+
+
+const DPAD := {JOY_BUTTON_DPAD_UP: Vector2.UP, JOY_BUTTON_DPAD_DOWN: Vector2.DOWN, JOY_BUTTON_DPAD_LEFT: Vector2.LEFT, JOY_BUTTON_DPAD_RIGHT: Vector2.RIGHT}
+
+
+func test_a_dpad_press_never_moves_the_highlight_against_itself() -> void:
+	var down := InputEventJoypadButton.new()
+	down.button_index = JOY_BUTTON_DPAD_DOWN
+	down.pressed = true
+	assert_true(down.is_action_pressed("ui_down"), "PRECONDITION: D-pad Down is ui_down")
+	var wrong: Array = []
+	var moved := 0
+	for n in [5, 8, 10]:
+		for start in n:
+			for button in DPAD:
+				var p := _picker(n)
+				p._selected = start
+				var before: float = _along(p, n, DPAD[button])
+				_press(p, button)
+				var after: float = _along(p, n, DPAD[button])
+				if p._selected != start:
+					moved += 1
+					if after <= before:
+						wrong.append("%d slots, from %d: %s went to %d (%.2f -> %.2f)" % [n, start, DPAD[button], p._selected, before, after])
+					if absi(p._selected - start) != 1 and absi(p._selected - start) != n - 1:
+						wrong.append("%d slots, from %d: %s jumped to %d" % [n, start, DPAD[button], p._selected])
+				p.free()
+	assert_gt(moved, 60, "CONTROL: most presses moved the highlight (%d)" % moved)
+	assert_eq(wrong, [], "a press moves one slot the way it points:\n%s" % "\n".join(PackedStringArray(wrong)))
+
+
+## The left spoke of eight: Down goes to the lower-left slot (5), where clockwise stepping went up to 7.
+func test_down_on_the_left_spoke_goes_down() -> void:
+	var p := _picker(8)
+	p._selected = 6
+	_press(p, JOY_BUTTON_DPAD_DOWN)
+	assert_eq(p._selected, 5, "Down from the left spoke lands on the lower-left slot")
+	p._selected = 6
+	_press(p, JOY_BUTTON_DPAD_UP)
+	assert_eq(p._selected, 7, "and Up lands on the upper-left one")
+	p.free()
+
+
+## e612ef9e6's own point stays true: every value is reachable from the D-pad, on even, odd and full rings.
+func test_the_dpad_reaches_every_ring_value() -> void:
+	for n in [2, 3, 5, 8, 10]:
+		var seen := {0: true}
+		var frontier: Array = [0]
+		while not frontier.is_empty():
+			var from: int = frontier.pop_back()
+			for button in DPAD:
+				var p := _picker(n)
+				p._selected = from
+				_press(p, button)
+				if not seen.has(p._selected):
+					seen[p._selected] = true
+					frontier.append(p._selected)
+				p.free()
+		assert_eq(seen.size(), n, "every one of %d slots is reachable by D-pad presses" % n)
+
+
+## At the ring's edge the way it points, a press holds and stays quiet; the shoulders, not the D-pad, turn the page.
+func test_a_press_at_the_edge_holds_and_stays_on_its_page() -> void:
+	var p := _picker(14)
+	assert_eq(p._page, 0, "CONTROL: fourteen options open on the first page")
+	p._selected = 0
+	SoundManager._sfx_cooldowns.clear()
+	_press(p, JOY_BUTTON_DPAD_UP)
+	assert_eq(p._selected, 0, "Up at the top slot holds")
+	assert_false(SoundManager._sfx_cooldowns.has("menu_move"), "and a press that moved nothing does not click")
+	for i in 12:
+		_press(p, JOY_BUTTON_DPAD_RIGHT)
+		_press(p, JOY_BUTTON_DPAD_DOWN)
+	assert_eq(p._page, 0, "no run of presses leaves the page")
+	assert_lt(p._selected, PickerScript.RING_CAPACITY, "the highlight stays among this page's slots")
+	SoundManager._sfx_cooldowns.clear()
+	p.free()
+
+
 func test_empty_options_do_not_crash() -> void:
 	var p: Control = PickerScript.new()
 	p.setup({"title": "Ability", "kind": "ability_id", "options": [], "selected": 0})

@@ -4,8 +4,10 @@
 # The same capture path as tools/demo_capture.sh's segments: Movie Maker writes frames and the engine mix into one AVI on
 # game time (no audio sink, no Dummy driver), a sandboxed user://, and the host's pads hidden.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/xvfb_guard.sh"  # /tmp-space + WAYLAND guard (cowardly-irregular#515)
 cd "$(dirname "$0")/.."
 command -v xvfb-run >/dev/null || { echo "[iclip] xvfb-run missing"; exit 3; }
+xvfb_guard "[iclip]" || exit 3
 command -v ffmpeg >/dev/null || { echo "[iclip] ffmpeg missing"; exit 3; }
 LABEL="${1:?label}"; shift
 _XDG="$PWD/tmp/iclip_xdg"; mkdir -p "$_XDG" tmp/inn_clip

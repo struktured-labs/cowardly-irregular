@@ -98,7 +98,7 @@ func compose_async(domain: String, prompt_text: String, character_id: String = "
 		domain, prompt_text, current_rules, kit_context)
 	var svc = get_node_or_null("/root/LLMService")
 	## Plain JSON mode: under a schema llama3 wrote rules_json as one object, or fewer rules than the ask named.
-	var raw: Variant = await svc.complete_json(prompt, DialoguePromptsScript.SCHEMA_RULE_COMPOSITION, DialoguePromptsScript.FALLBACK_RULE_COMPOSITION,
+	var raw: Variant = await svc.complete_json(prompt, DialoguePromptsScript.RULE_COMPOSITION_GUARD, DialoguePromptsScript.FALLBACK_RULE_COMPOSITION,
 		{svc.PLAIN_JSON: true, svc.CANCEL_TOKEN: cancel_token})
 
 	var reply: Dictionary = raw if typeof(raw) == TYPE_DICTIONARY else DialoguePromptsScript.FALLBACK_RULE_COMPOSITION.duplicate(true)
@@ -120,6 +120,9 @@ func compose_async(domain: String, prompt_text: String, character_id: String = "
 	# Filled after the repair below, which mutates v["rules"] in place.
 	var repair_notes: Array[String] = []
 
+	## A model that skipped the name still answered the ask, so the set is named for what the player asked.
+	if str(v["name"]).strip_edges().is_empty():
+		v["name"] = DialoguePromptsScript.clamp_display(prompt_text, 40)
 	var result := {
 		"name": v["name"],
 		"description": v["description"],

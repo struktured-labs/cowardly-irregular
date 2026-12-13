@@ -43,10 +43,10 @@ func test_sky_side_band_also_scales_by_fog_strength() -> void:
 	# 100%-fog strip. 2026-07-05: the band's smoothstep now spans the slim
 	# `horizon_band` (0.18) instead of near_scale (0.55) — same dial gating, but
 	# the gradient reads over an 18% strip, not a 55% slab (user re-flagged the
-	# height). fog_strength scaling retained.
+	# height). fog_strength scaling retained. 2026-12-12: the haze now ENDS at the ground seam, where it meets the ground.
 	var s := _shader_src()
-	assert_true(s.contains("smoothstep(0.0, horizon_band, h_raw) * fog_strength"),
-		"sky-side fog_t must scale by fog_strength over the slim horizon_band, not the tall near_scale")
+	assert_true(s.contains("smoothstep(seam - horizon_band, seam, h_raw) * fog_strength"),
+		"sky-side fog_t must scale by fog_strength over the slim horizon_band, ending at the ground seam")
 
 
 func test_overlay_pushes_the_fog_strength_uniform() -> void:

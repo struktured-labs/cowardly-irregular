@@ -31,6 +31,13 @@ var forced_encounter_next_step: bool = false  # Force encounter on next step
 var miniboss_chance: float = 0.05  # 5% chance a random encounter is a miniboss instead
 var miniboss_pools: Dictionary = {}  # {area_prefix: [miniboss_ids]}
 var current_area_prefix: String = "cave"  # Used to pick relevant miniboss pool
+## Set by WhisperingCave (and tests) so floor-gated minibosses can be filtered. 0 / "" = not in a gated dungeon.
+var current_dungeon_id: String = ""
+var current_dungeon_floor: int = 0
+## Earliest floor (inclusive) a species may roll from that dungeon's miniboss pool. Stats are not changed here.
+const MINIBOSS_EARLIEST_FLOOR := {
+	"treasure_mimic": {"whispering_cave": 3},
+}
 
 ## Monster database (loaded from JSON)
 var monster_database: Dictionary = {}
@@ -267,33 +274,95 @@ const W1_TIERS_PATH: String = "res://data/w1_pool_tiers.json"
 
 
 ## A W1 overworld pool plus its story tier: after the Rat King, its own species re-levelled by dragons defeated (main 26347).
+## Levels are assigned by native strength (catalog level, then base max HP), not pool order, so an L1 slime does not take the tier's top level just because it is listed first.
 static func tiered_pool(pool_id: String, pool: Array, gs: Object) -> Array:
 	var out: Array = pool.duplicate()
-	var tier := w1_tier_for(pool_id, gs)
-	var levels: Array = tier.get("levels", [])
+	var levels: Array = w1_tier_for(pool_id, gs).get("levels", [])
 	if levels.is_empty():
 		return out
+	var assigned: Dictionary = _tier_level_by_species(pool, levels)
+	for species in _pool_species(pool):
+		out.append("%s%s%d" % [species, LEVEL_MARK, int(assigned.get(species, levels[-1]))])
+	return out
+
+
+## A roamer's touch group at the pool's story tier: each species fights at the level its native strength earns in that pool; elites and marked ids pass through.
+static func tiered_group(pool_id: String, group: Array, gs: Object) -> Array:
+	var levels: Array = w1_tier_for(pool_id, gs).get("levels", [])
+	var out: Array = []
+	if levels.is_empty():
+		return group.duplicate()
+	# Rank against the zone's full roster, not the touched pack: a group of slimes
+	# must all fight at the slime's level, not take L18 because they stand first.
+	var roster: Array = _roster_for_pool(pool_id)
+	for e in group:
+		var base := spawn_base_id(str(e))
+		if not roster.has(base):
+			roster.append(base)
+	var assigned: Dictionary = _tier_level_by_species(roster, levels)
+	for i in group.size():
+		var id := str(group[i])
+		if id.ends_with(ELITE_SUFFIX) or spawn_level_of(id) > 0:
+			out.append(group[i])
+		else:
+			out.append("%s%s%d" % [id, LEVEL_MARK, int(assigned.get(spawn_base_id(id), levels[-1]))])
+	return out
+
+
+## Unique catalog species of a pool, first-seen order, with any @L mark stripped.
+static func _pool_species(pool: Array) -> Array:
 	var species: Array = []
 	for e in pool:
 		var base := spawn_base_id(str(e))
 		if not species.has(base):
 			species.append(base)
-	for i in species.size():
-		out.append("%s%s%d" % [species[i], LEVEL_MARK, int(levels[i % levels.size()])])
-	return out
+	return species
 
 
-## A roamer's touch group at the pool's story tier: the leader takes the tier's top level; elites and marked ids pass through.
-static func tiered_group(pool_id: String, group: Array, gs: Object) -> Array:
-	var levels: Array = w1_tier_for(pool_id, gs).get("levels", [])
-	var out: Array = []
-	for i in group.size():
-		var id := str(group[i])
-		if levels.is_empty() or id.ends_with(ELITE_SUFFIX) or spawn_level_of(id) > 0:
-			out.append(group[i])
-		else:
-			out.append("%s%s%d" % [id, LEVEL_MARK, int(levels[i % levels.size()])])
-	return out
+## The zone's authored roster, so a touch group can be ranked in the pool it belongs to.
+static func _roster_for_pool(pool_id: String) -> Array:
+	var pools: Variant = _read_json("res://data/enemy_pools.json")
+	if pools is Dictionary:
+		var roster: Variant = (pools as Dictionary).get(pool_id, [])
+		return (roster as Array).duplicate() if roster is Array else []
+	return []
+
+
+## Native strength of a catalog species: (level, max_hp). Missing rows rank last.
+static func _native_strength(species: String, db: Dictionary) -> Array:
+	var row: Variant = db.get(species, {})
+	if not (row is Dictionary):
+		return [0, 0]
+	var stats: Variant = (row as Dictionary).get("stats", {})
+	var hp := int((stats as Dictionary).get("max_hp", 0)) if stats is Dictionary else 0
+	return [int((row as Dictionary).get("level", 0)), hp]
+
+
+## The tier level each unique species in `pool` fights at: strongest first by native
+## catalog level, then base max HP. The i-th strongest gets levels[i]. Extras past the
+## list keep the last (lowest) level so a weaker species never out-levels a stronger
+## one; wrapping like the old pool-order path would hand a mid-list species the top
+## level again (volcanic has six species and three levels).
+static func _tier_level_by_species(pool: Array, levels: Array) -> Dictionary:
+	var assigned: Dictionary = {}
+	if levels.is_empty():
+		return assigned
+	var db: Variant = _read_json("res://data/monsters.json")
+	if not (db is Dictionary):
+		db = {}
+	var ranked: Array = _pool_species(pool)
+	ranked.sort_custom(func(a, b):
+		var sa: Array = _native_strength(str(a), db)
+		var sb: Array = _native_strength(str(b), db)
+		if int(sa[0]) != int(sb[0]):
+			return int(sa[0]) > int(sb[0])
+		if int(sa[1]) != int(sb[1]):
+			return int(sa[1]) > int(sb[1])
+		return str(a) < str(b)
+	)
+	for i in ranked.size():
+		assigned[ranked[i]] = int(levels[mini(i, levels.size() - 1)])
+	return assigned
 
 
 ## The tier a W1 pool stands at for this save; {} before the Rat King, for a pool outside W1, or with no save.
@@ -319,6 +388,31 @@ static func _read_json(path: String) -> Variant:
 	if not FileAccess.file_exists(path):
 		return null
 	return JSON.parse_string(FileAccess.get_file_as_string(path))
+
+
+func set_dungeon_depth(dungeon_id: String, floor: int) -> void:
+	current_dungeon_id = dungeon_id
+	current_dungeon_floor = floor
+
+
+func clear_dungeon_depth() -> void:
+	current_dungeon_id = ""
+	current_dungeon_floor = 0
+
+
+## Drops species that are not allowed on this dungeon floor. Unknown / unset depth leaves the pool alone.
+func _filter_depth_gated_minibosses(pool: Array) -> Array:
+	if current_dungeon_id == "" or current_dungeon_floor <= 0:
+		return pool
+	var out: Array = []
+	for id in pool:
+		var gates: Dictionary = MINIBOSS_EARLIEST_FLOOR.get(str(id), {})
+		if gates.is_empty() or not gates.has(current_dungeon_id):
+			out.append(id)
+			continue
+		if current_dungeon_floor >= int(gates[current_dungeon_id]):
+			out.append(id)
+	return out
 
 
 ## Strips permakilled species from a draw pool (permakill's second promise).
@@ -347,6 +441,7 @@ func _try_generate_miniboss() -> Array:
 		return []
 
 	miniboss_pool = _filter_permakilled(miniboss_pool)
+	miniboss_pool = _filter_depth_gated_minibosses(miniboss_pool)
 	if miniboss_pool.is_empty():
 		return []
 	var miniboss_id = miniboss_pool[randi() % miniboss_pool.size()]

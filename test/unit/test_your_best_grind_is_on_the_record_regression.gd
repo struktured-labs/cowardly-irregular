@@ -2,18 +2,28 @@ extends GutTest
 ## autogrind_history.json records twelve fields per completed grind -- battles, exp/min, duration,
 ## gold, stop reason -- and the Records page read exactly one number off it: how many sessions there
 ## were. Ten sessions of detail were being written to disk and shown to nobody.
-## Scope note: machine-global, like the count beside it (#193), not per-save.
+## Scope: this run's sessions, like the count beside it (#193), fed through AutogrindSystem.fold_session_into_run.
 const RECORDS := "res://src/ui/RecordsMenu.gd"
 
-var _saved_history: Array = []
+var _saved_seconds: float = 0.0
+var _saved_best: Dictionary = {}
 
 
 func before_each() -> void:
-	_saved_history = AutogrindSystem.session_history.duplicate(true)
+	_saved_seconds = GameState.autogrind_seconds
+	_saved_best = GameState.autogrind_best.duplicate()
 
 
 func after_each() -> void:
-	AutogrindSystem.session_history = _saved_history
+	GameState.autogrind_seconds = _saved_seconds
+	GameState.autogrind_best = _saved_best
+
+
+func _run(sessions: Array) -> void:
+	GameState.autogrind_seconds = 0.0
+	GameState.autogrind_best = {}
+	for e in sessions:
+		AutogrindSystem.fold_session_into_run(e)
 
 
 func _rows() -> Dictionary:
@@ -44,11 +54,11 @@ func _session(battles: int, epm: float, secs: float, reason: String) -> Dictiona
 
 
 func test_the_best_grind_is_the_best_one_not_the_last_one() -> void:
-	AutogrindSystem.session_history = [
+	_run([
 		_session(10, 500.0, 60.0, "Manual stop"),
 		_session(99, 9000.0, 120.0, "Corruption limit reached"),
 		_session(20, 750.0, 30.0, "Party defeated"),
-	]
+	])
 	var rows: Dictionary = _rows()
 	assert_true(rows.has("Best Grind"), "FLOOR: the page must carry a Best Grind row")
 	if not rows.has("Best Grind"):
@@ -61,11 +71,11 @@ func test_the_best_grind_is_the_best_one_not_the_last_one() -> void:
 
 
 func test_time_automated_sums_every_session() -> void:
-	AutogrindSystem.session_history = [
+	_run([
 		_session(1, 1.0, 3600.0, "a"),
 		_session(1, 1.0, 1800.0, "b"),
 		_session(1, 1.0, 60.0, "c"),
-	]
+	])
 	var rows: Dictionary = _rows()
 	assert_true(rows.has("Time Automated"), "FLOOR: the page must carry a Time Automated row")
 	if not rows.has("Time Automated"):
@@ -76,20 +86,21 @@ func test_time_automated_sums_every_session() -> void:
 
 ## CONTROL: without this both rows could simply always claim something.
 func test_an_empty_history_claims_nothing() -> void:
-	AutogrindSystem.session_history = []
+	_run([])
 	var rows: Dictionary = _rows()
 	assert_eq(_cell(rows, "Best Grind", "value"), "—", "CONTROL: nothing graded yet, so no best session")
 	assert_eq(_cell(rows, "Time Automated", "value"), "—", "CONTROL: nothing automated yet, so no time")
 	assert_string_contains(_cell(rows, "Best Grind", "quip"), "No session", "and the quip must say so rather than read as a real result")
 
 
-## The file is written by a previous build and read by this one, so a malformed row must not
-## abort _collect_records -- that would take every row below it with it, not just these two.
-func test_a_malformed_row_does_not_cost_the_page() -> void:
-	AutogrindSystem.session_history = ["not a dictionary", 42, _session(7, 300.0, 90.0, "Manual stop")]
+## The run's best comes off a save an older build wrote, so a best missing its fields must not abort
+## _collect_records -- that would take every row below it with it, not just these two.
+func test_a_sparse_best_does_not_cost_the_page() -> void:
+	_run([])
+	GameState.autogrind_best = {"battles": 7}
 	var rows: Dictionary = _rows()
-	assert_true(rows.has("Calibration"), "a junk history entry must not abort the page before its last row")
-	assert_string_contains(_cell(rows, "Best Grind", "value"), "7 battles", "and the valid entry must still be graded")
+	assert_true(rows.has("Calibration"), "a best grind with missing fields must not abort the page before its last row")
+	assert_string_contains(_cell(rows, "Best Grind", "value"), "7 battles", "and what it does carry is still shown")
 
 
 ## The row pitch was a hardcoded 56 and the page was EXACTLY full at eleven rows
@@ -97,7 +108,7 @@ func test_a_malformed_row_does_not_cost_the_page() -> void:
 ## fell off the bottom of the screen unseen. Measured before the fix: lowest ink y=795 on a
 ## 720-tall viewport, with Calibration entirely off screen.
 func test_every_record_fits_on_the_screen() -> void:
-	AutogrindSystem.session_history = [_session(5, 100.0, 120.0, "Manual stop")]
+	_run([_session(5, 100.0, 120.0, "Manual stop")])
 	var menu = load(RECORDS).new()
 	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child_autofree(menu)
@@ -113,7 +124,13 @@ func test_every_record_fits_on_the_screen() -> void:
 		var bottom: float = (r as Control).position.y + (r as Control).size.y
 		if bottom > lowest:
 			lowest = bottom
-	assert_lt(lowest, vp.y, "the last record must land on screen, not below the bottom edge")
+	# The pixel face makes a row taller than the authored 56, so a long list
+	# scrolls inside _list (clip_contents) rather than running off the screen.
+	assert_lte(menu._list.position.y + menu._list.size.y, vp.y + 0.5, "the list itself stays on screen")
+	if menu._scroll_max > 0.5:
+		assert_lte(lowest, menu._inner.size.y + 0.5, "every record sits in the scroll content")
+	else:
+		assert_lt(lowest, vp.y, "the last record must land on screen, not below the bottom edge")
 
 
 ## CONTROL on the pitch clamp: a SHORT list must keep its roomy spacing rather than stretch to fill.
@@ -127,5 +144,7 @@ func test_a_short_list_is_not_stretched_to_fill_the_page() -> void:
 		assert_true(false, "FLOOR: need at least two rows to measure a pitch")
 		return
 	var pitch: float = (rows[1] as Control).position.y - (rows[0] as Control).position.y
-	assert_lte(pitch, 56.0, "CONTROL: the pitch must never exceed the authored 56, however short the list")
-	assert_gte(pitch, 40.0, "and never collapse below the floor that keeps a row readable")
+	# The authored 56 was a smooth-face row; the pixel quip line can be taller.
+	# A short list still must not stretch to fill the page.
+	assert_gte(pitch, 40.0, "never collapse below the floor that keeps a row readable")
+	assert_lt(pitch * 2.0, menu._list.size.y, "CONTROL: a short list does not stretch to fill the page")

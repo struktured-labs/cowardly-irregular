@@ -13,7 +13,6 @@ const NPC_SRC := "res://src/exploration/OverworldNPC.gd"
 ## 2026-09-11 (cowir-story 239ba029): foreman/union_rep/dorrit/madame_orrery_w4 + firewall_attendant_w5 now have ids and left this list.
 const AUTHORED_AHEAD := {
 	"rat_patrol_junction": "W4 — sited in rivet_row_tunnels, which exists as no map",
-	"memory_leak_district": "W5 — no village placement yet",
 	"madame_orrery_w6": "W6 — no village placement yet",
 }
 

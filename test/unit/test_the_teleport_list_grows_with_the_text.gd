@@ -165,18 +165,25 @@ func test_the_small_and_default_sizes_render_the_shipped_layout() -> void:
 	for key in ["ROW_HEIGHT", "SECTION_HEADER_HEIGHT"]:
 		assert_true(consts.has(key), "FLOOR: %s must still exist, or this arm is vacuous" % key)
 	for scale in [0.8, 1.0]:
-		var snap: Dictionary = _snapshot(await _menu_at(scale))
+		var m: Control = await _menu_at(scale)
+		var snap: Dictionary = _snapshot(m)
 		assert_eq(int(snap["row_h"]), int(consts["ROW_HEIGHT"]),
 			"at %.0f%% the row height must be the authored %d" % [scale * 100.0, consts["ROW_HEIGHT"]])
 		assert_eq(int(snap["section_h"]), int(consts["SECTION_HEADER_HEIGHT"]),
 			"at %.0f%% the section header must be the authored %d"
 				% [scale * 100.0, consts["SECTION_HEADER_HEIGHT"]])
-		assert_eq(int(snap["id_col"]), 216,
-			"at %.0f%% the id column must be the authored 216" % [scale * 100.0])
+		assert_gte(int(snap["id_col"]), 216,
+			"at %.0f%% the id column is at least the authored 216" % [scale * 100.0])
+		assert_eq(int(snap["id_col"]), int(m._id_col_w()),
+			"and matches the width the face actually needs at %.0f%%" % [scale * 100.0])
 		assert_eq(int(snap["sub_y"]), 32,
 			"at %.0f%% the subtitle must sit at the authored 32" % [scale * 100.0])
-		assert_eq(int(snap["list_top"]), 56,
-			"at %.0f%% the list must start at the authored 56" % [scale * 100.0])
+		assert_gte(int(snap["list_top"]), 56,
+			"at %.0f%% the list starts at or below the authored 56" % [scale * 100.0])
+		assert_eq(int(snap["list_top"]), int(m._list_top()),
+			"and matches the header the face actually needs at %.0f%%" % [scale * 100.0])
+		assert_eq(int(m._scroll.position.y), int(m._list_top()),
+			"and the scroller is seated at that edge at %.0f%%" % [scale * 100.0])
 
 
 ## ARM 5 — the mouse HIT REGION and the drawn row must be ONE height. `make_clickable` adds an

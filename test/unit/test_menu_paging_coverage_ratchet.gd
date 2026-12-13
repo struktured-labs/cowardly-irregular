@@ -157,6 +157,20 @@ const WINDOWED_WITHOUT_PAGING := [
 ]
 
 
+## struktured 2026-11-30: these files call page_delta ONLY to read the L2/R2 triggers for a member switch, so that call is not a page
+## jump. The marker is the source line that proves it; if it goes, or a second page_delta call appears, the file counts as paging again.
+const PAGE_DELTA_SWITCHES_MEMBER := {
+	"res://src/ui/autobattle/AutobattleGridEditor.gd": "_cycle_character(pull)",
+}
+
+
+func _pages(path: String, code: String) -> bool:
+	if not code.contains("MenuPaging.page_delta("):
+		return false
+	var marker: String = PAGE_DELTA_SWITCHES_MEMBER.get(path, "")
+	return marker == "" or code.count("MenuPaging.page_delta(") > 1 or not code.contains(marker)
+
+
 ## A list the menu has to WINDOW is longer than its panel — through the shared helper, or rolled by
 ## hand. ⛔ The first version required the helper, and that CALL-SHAPE bound hid two menus that roll
 ## their own (@cowir-sfx's axis: a location bound and a shape bound are different sentences).
@@ -196,7 +210,7 @@ func test_every_windowed_list_pages_or_explains_why() -> void:
 		if not _is_windowed(code):
 			continue
 		windowed.append(path)
-		if code.contains("MenuPaging.page_delta("):
+		if _pages(path, code):
 			continue
 		var e := _declared(path)
 		if e.is_empty():
@@ -220,7 +234,7 @@ func test_the_paging_exemptions_are_still_exempt() -> void:
 		var code: String = GdSource.code_of(str(e["path"]))
 		if code == "":
 			continue
-		if code.contains("MenuPaging.page_delta("):
+		if _pages(str(e["path"]), code):
 			stale.append("%s now pages — delete its exemption" % str(e["path"]).get_file())
 		elif not _is_windowed(code):
 			stale.append("%s no longer windows its list — the exemption is about nothing" % str(e["path"]).get_file())

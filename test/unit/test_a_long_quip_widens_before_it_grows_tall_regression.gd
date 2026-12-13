@@ -27,7 +27,7 @@ func before_each() -> void:
 	var lbl := Label.new()
 	add_child_autofree(lbl)
 	_font = lbl.get_theme_font("font")
-	_fsz = TextScale.scaled(13)
+	_fsz = TextScale.scaled(14)
 
 
 func after_each() -> void:

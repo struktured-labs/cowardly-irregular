@@ -120,6 +120,7 @@ const NO_ROW_NEEDED := {
 
 ## Human-facing words that count as advertising each action.
 const ADVERTISED_AS := {
+	"field_auto_heal": "Auto-Heal",
 	"ui_accept": "Confirm",
 	"ui_cancel": "Cancel",
 	"ui_menu": "Start",
@@ -133,6 +134,7 @@ const ADVERTISED_AS := {
 	# wrong key for whichever half you read. Not the bare words — "PARTY CHAT" is also a section
 	# header, so a bare token would pass with the row gone.
 	"party_chat": "Party Chat (in the field)",
+	"companion_ask": "Ask your companion (in the field",
 	"dash": "1.7x",
 	"ability_zoom": "Zoom in on an ability",
 	"battle_open_log": "Battle log",  # the multiplier, unique to its row — "Run" also matches "Turbo — run it faster"

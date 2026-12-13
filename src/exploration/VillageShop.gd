@@ -40,7 +40,7 @@ const TILE_SIZE: int = 32
 
 ## Shop inventories
 const ITEM_INVENTORY = [
-	"potion", "antidote", "eye_drops", "echo_herbs", "smoke_bomb",
+	"potion", "antidote", "eye_drops", "echo_herbs", "smoke_bomb", "cowards_clause",
 	"hi_potion", "ether", "phoenix_down", "gold_needle",
 	"power_drink", "speed_tonic", "defense_tonic", "magic_tonic",
 	"bomb_fragment", "lightning_bolt", "holy_water",
@@ -439,6 +439,8 @@ func _setup_name_label() -> void:
 	name_label.add_theme_constant_override("shadow_offset_x", 1)
 	name_label.add_theme_constant_override("shadow_offset_y", 1)
 	name_label.visible = false
+	## The fixed box was set before the font, so a longer name grew it to the RIGHT, off the building.
+	Mode7Prompt.centre_on_owner(name_label)
 	add_child(name_label)
 
 

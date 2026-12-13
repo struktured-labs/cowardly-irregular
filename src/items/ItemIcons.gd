@@ -23,6 +23,7 @@ const NAMED_KEYS := {
 	"magic_tonic": "tonic",
 	"waterskin": "tonic",
 	"smoke_bomb": "smoke",
+	"cowards_clause": "scroll",
 	"repel": "repel",
 	"antidote": "antidote",
 	"remedy": "antidote",
@@ -52,6 +53,7 @@ const NAMED_TINTS := {
 	"defense_tonic": Color(0.45, 0.6, 0.95),
 	"magic_tonic": Color(0.7, 0.4, 0.95),
 	"smoke_bomb": Color(0.75, 0.78, 0.82),
+	"cowards_clause": Color(0.92, 0.78, 0.42),
 	"repel": Color(0.55, 0.85, 0.4),
 	"antidote": Color(0.35, 0.82, 0.35),
 	"remedy": Color(0.95, 0.8, 0.3),
@@ -398,6 +400,8 @@ static func _effect_key(data: Dictionary) -> String:
 		return "phoenix"
 	if fx.has("repel_steps"):
 		return "repel"
+	if bool(fx.get("escape_dungeon", false)):
+		return "scroll"
 	var heals_hp := fx.has("heal_hp") or fx.has("heal_hp_percent")
 	var heals_mp := fx.has("heal_mp") or fx.has("heal_mp_percent")
 	if heals_hp and heals_mp:

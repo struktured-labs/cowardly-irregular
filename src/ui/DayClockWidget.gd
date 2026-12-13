@@ -64,7 +64,7 @@ func _exit_tree() -> void:
 const DIAL_SIZE := Vector2(72, 88)
 const DIAL_GAP := 8.0
 const GLYPH_FONT_SIZE := 15
-const BAND_FONT_SIZE := 12
+const BAND_FONT_SIZE := 14
 
 
 ## The Text Size factor the whole dial scales by (main 22711: the dial GROWS so its text fits); exactly 1.0 at 100%.

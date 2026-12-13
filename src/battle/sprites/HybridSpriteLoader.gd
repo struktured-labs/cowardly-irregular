@@ -157,6 +157,13 @@ static func _manifest_section(section: String) -> Dictionary:
 	return {}
 
 
+## The sheet path an overworld section DECLARES for an id, or "" when it declares none.
+static func overworld_sheet_path(section: String, id: String) -> String:
+	_load_manifest()
+	var entry = _manifest_section(section).get(id, {})
+	return str(entry.get("path", "")) if entry is Dictionary else ""
+
+
 ## The same question for any overworld section — players, npcs, monsters all declare walk rows.
 ##
 ## ⛔ ONE OWNER, NOT ONE PER SECTION. A third near-identical copy is how this fleet ended up
@@ -397,12 +404,29 @@ static func apply_secondary_accent(mat: ShaderMaterial, primary_job_id: String, 
 ## must not be able to reverse a monster's facing as a side effect. So facing is declared,
 ## not inferred — "flip_h" in sprite_manifest wins whenever present, and the frame-size
 ## convention is only the fallback for sheets that have not declared.
+##
+## 2026-12-01 (struktured: "specter facing wrong way ... WHY DOES THIS KEEP HAPPENING"): the declaration is now ONE
+## field, "drawn_facing": "left" | "right" | "front" -- what the sheet's pixels show. left = flip it to face the party,
+## right and front = leave it. It wins over the legacy "flip_h" and over the frame-size guess, and
+## test_every_monster_sheet_declares_the_way_it_faces refuses a sheet without it, so the fallback below is only for
+## sheets that are not monster_sheets at all. See tools/monster_facing_audit.py for the convention and the workflow.
 static func monster_faces_party(monster_id: String, convention_default: bool) -> bool:
 	_load_manifest()
 	var entry = _monster_manifest.get(monster_id, {})
+	if entry is Dictionary and entry.has("drawn_facing"):
+		return str(entry["drawn_facing"]) == "left"
 	if entry is Dictionary and entry.has("flip_h"):
 		return bool(entry["flip_h"])
 	return convention_default
+
+
+## The id whose manifest row is the sheet these frames were cut from. A world costume (slime_suburban) is worn by a
+## monster that spawns as "slime", and facing is a property of the SHEET WORN, not of the spawning id: asking the base id
+## about a costume sheet is how a variant drawn the other way would have faced away unnoticed.
+static func worn_sheet_id(frames: SpriteFrames, monster_id: String) -> String:
+	if frames != null and frames.has_meta("sheet_id"):
+		return str(frames.get_meta("sheet_id"))
+	return monster_id
 
 
 ## Sizing decision ONLY — small artist drops get the scale bump so they don't read tiny
@@ -564,6 +588,7 @@ static func load_monster_sprite_frames(monster_id: String, base_id: String = "")
 	if not has_usable_frames(sprite_frames):
 		return null
 	sprite_frames.set_meta("impact_frames", impact_frames)
+	sprite_frames.set_meta("sheet_id", monster_id)
 
 	print("[SPRITES] Loaded monster sheet for '%s' (%d animations)" % [monster_id, usable_animation_count(sprite_frames)])
 	return sprite_frames

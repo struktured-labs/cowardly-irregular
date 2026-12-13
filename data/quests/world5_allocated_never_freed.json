@@ -1,6 +1,5 @@
 {
   "id": "world5_allocated_never_freed",
-  "wiring_pending": true,
   "title": "Allocated and Never Freed",
   "world": 5,
   "giver": {
@@ -29,9 +28,17 @@
     "ready_to_turn_in": [
       {"speaker": "Cached Memory", "text": "You resolved the allocation. I felt the district exhale. Come closer — tell me which way you chose.", "theme": "mysterious"}
     ],
+    "complete_freed": [
+      {"speaker": "Cached Memory", "text": "I know. Some things have to be let go to make room. I understand. I'll hold what I can for as long as I can.", "theme": "mysterious"}
+    ],
     "complete": [
       {"speaker": "Cached Memory", "text": "You came back. You saved the records. I have — I have all of them now. I know I didn't have room before. I have room now.", "theme": "mysterious"},
       {"speaker": "Cached Memory", "text": "Thank you for making room.", "theme": "mysterious"}
+    ],
+    "idle_after_complete": [
+      "The street arrives all at once now. Every tile, the same frame.",
+      "Nothing under the floor is keeping more than it can carry. Not any more.",
+      "Somebody decided what to keep and what to let go. The district runs better for it."
     ]
   },
   "objectives": [
@@ -53,6 +60,25 @@
       "step": 3,
       "description": "Choose: free the memory, or build an archive before letting go.",
       "type": "custom",
+      "choices": [
+        {
+          "label": "Write an archival function first",
+          "sets": "quest_world5_allocated_never_freed_archived",
+          "grants_item": "npc_interaction_log",
+          "lines": [
+            {"speaker": "Mage", "text": "Three parts. A reader for each block, one line of summary, a timestamp to keep them in order. Everything it needs is already in the inner network. remember_all() kept that too.", "theme": "mage"},
+            {"speaker": "", "text": "The function compiles on the first pass. Every block remember_all() ever took is written out, a line apiece, and only then released. The district stops stuttering.", "theme": "narrator"}
+          ]
+        },
+        {
+          "label": "Free the allocation now",
+          "sets": "quest_world5_allocated_never_freed_freed",
+          "lines": [
+            {"speaker": "Mage", "text": "free(). One call. Everything it was holding goes back to the pool.", "theme": "mage"},
+            {"speaker": "", "text": "The district's frames arrive all at once, on time for the first time since World 1. Whatever the memory was keeping, it is not keeping it now.", "theme": "narrator"}
+          ]
+        }
+      ],
       "required_flag": "quest_world5_allocated_never_freed_resolved",
       "flag_on_complete": "quest_world5_allocated_never_freed_resolved"
     },

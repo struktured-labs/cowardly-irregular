@@ -211,6 +211,8 @@ func play_animation(state: AnimState, loop: bool = false, on_complete: Callable 
 
 	# Map state to animation name, degrading through the fallback chain if the sheet lacks it
 	var anim_name = _resolve_animation(_get_animation_name(state))
+	if state == AnimState.IDLE and held_pose != "" and has_named_animation(held_pose):
+		anim_name = held_pose
 
 	_sync_victory_rate()
 	_named_one_shot = false
@@ -368,6 +370,48 @@ func play_item(on_complete: Callable = Callable()) -> void:
 func play_victory(on_complete: Callable = Callable()) -> void:
 	"""Play victory animation"""
 	play_animation(AnimState.VICTORY, true, on_complete)
+
+
+## The level-up celebration (struktured 2026-11-29: "they should celebrate somehow when they level up").
+## A sheet that carries a "level_up" pose (an artist drop, or a stand-in declared outside his folder)
+## plays it once and settles into the victory hold; a sheet without one replays victory. Either way the
+## character HOPS (a squash-and-stretch on the sprite's offset, never its position, so the home anchor
+## the victory cards read stays put) and flashes gold. Still a win pose: current_state stays VICTORY, so
+## _celebrating keeps a late swing from replacing it.
+const LEVEL_UP_ANIM := "level_up"
+const LEVEL_UP_HOP_PX := 22.0
+
+
+func play_level_up() -> void:
+	if not sprite or not is_instance_valid(sprite):
+		return
+	if sprite.sprite_frames and sprite.sprite_frames.has_animation(LEVEL_UP_ANIM):
+		current_state = AnimState.VICTORY
+		loop_animation = true  # the finish handler leaves a VICTORY-state one-shot alone; the callback settles it
+		is_playing = true
+		_named_one_shot = false
+		on_animation_complete = func() -> void:
+			play_victory()
+		sprite.play(LEVEL_UP_ANIM)
+	else:
+		play_victory()
+	_level_up_hop()
+
+
+func _level_up_hop() -> void:
+	var base_offset: Vector2 = sprite.offset
+	var base_scale: Vector2 = sprite.scale
+	var base_mod: Color = sprite.self_modulate
+	var hop := sprite.create_tween().set_ignore_time_scale(true)  # real time, like the victory pose
+	hop.tween_property(sprite, "scale", Vector2(base_scale.x * 1.08, base_scale.y * 0.9), 0.07)
+	hop.tween_property(sprite, "scale", Vector2(base_scale.x * 0.94, base_scale.y * 1.08), 0.08)
+	hop.parallel().tween_property(sprite, "offset:y", base_offset.y - LEVEL_UP_HOP_PX / maxf(0.01, absf(base_scale.y)), 0.16) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	hop.parallel().tween_property(sprite, "self_modulate", Color(1.6, 1.4, 0.7, base_mod.a), 0.08)
+	hop.tween_property(sprite, "offset:y", base_offset.y, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	hop.parallel().tween_property(sprite, "self_modulate", base_mod, 0.3)
+	hop.tween_property(sprite, "scale", Vector2(base_scale.x * 1.06, base_scale.y * 0.92), 0.05)
+	hop.tween_property(sprite, "scale", base_scale, 0.1)
 
 
 func play_defeat(on_complete: Callable = Callable()) -> void:
@@ -594,6 +638,20 @@ func play_lunge(on_complete: Callable = Callable()) -> void:
 	   Falls back gracefully when SpriteFrames has no 'lunge' animation —
 	   play_animation invokes on_complete synchronously (commit 0a02aed)."""
 	play_animation(AnimState.LUNGE, false, on_complete)
+
+
+## A pose worn in place of idle while it is set (a boss holding its charge); "" for the ordinary idle.
+var held_pose: String = ""
+
+
+## Wear `pose` wherever idle would show, or drop it with ""; a sheet without the pose keeps its idle. An action mid-play is not cut.
+func hold_pose(pose: String) -> void:
+	var was: String = held_pose
+	held_pose = pose
+	if sprite == null or sprite.sprite_frames == null or _celebrating(Callable()):
+		return
+	if was != pose and current_state == AnimState.IDLE and not _named_one_shot:
+		play_animation(AnimState.IDLE, true)
 
 
 ## Does this combatant's sheet actually carry `anim_name`? Callers use it to prefer bespoke

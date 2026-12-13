@@ -12,6 +12,8 @@ const KEYED := {
 	"melee_cleave": ["arc", "beat_cleave_sweep"], "melee_shield_bash": ["emit", "beat_shield_bash_impact"],
 	"melee_backstab_crit": ["arc", "beat_backstab_crit"], "rogue_scan": ["emit", "beat_scan_lock"],
 	"rogue_smoke_bomb": ["puff", "beat_smoke_bomb_puff"], "raise_battle": ["flash", "beat_raise_halo"],
+	"sig_fire_dragon_magma": ["flash", "beat_pyrroth_magma_impact"], "sig_fire_dragon_brand": ["ring", "beat_pyrroth_brand_tell"],
+	"sig_fire_dragon": ["shake", "beat_pyrroth_inferno_impact"],
 }
 const FIRE_TIER: Array[String] = ["beat_fire_impact", "beat_fira_impact", "beat_firaga_impact"]
 

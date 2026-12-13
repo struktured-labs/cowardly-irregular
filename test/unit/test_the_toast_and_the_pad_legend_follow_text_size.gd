@@ -95,9 +95,10 @@ func test_the_legend_grows_with_the_text_and_stays_on_screen() -> void:
 		scales.append(o.scale.x)
 		var vp: Vector2 = o.get_viewport().get_visible_rect().size
 		## The footprint from the TEST's arithmetic, not drawn_size(), so a wrong drawn_size() cannot vouch for itself.
-		var drawn := Rect2(o.position, CO.OVERLAY_SIZE * o.scale)
+		var drawn := Rect2(o.position, CO.pad_size() * o.scale)
 		assert_true(Rect2(Vector2.ZERO, vp).encloses(drawn), "at Text Size %s the scaled legend stays on screen: %s in %s" % [s, drawn, vp])
-		assert_almost_eq(o.drawn_size().x, CO.OVERLAY_SIZE.x * o.scale.x, 0.01, "its anchor uses the size it DRAWS at (%s)" % s)
+		assert_almost_eq(o.drawn_size().x, CO.pad_size().x * o.scale.x, 0.01, "its anchor uses the width it DRAWS at (%s)" % s)
+		assert_almost_eq(o.drawn_size().y, CO.pad_size().y * o.scale.y, 0.01, "and the height it DRAWS at (%s)" % s)
 	for i in range(1, scales.size()):
 		assert_gt(scales[i], scales[i - 1], "the legend must grow at every Text Size step: %s" % [scales])
 
@@ -111,7 +112,7 @@ func test_a_live_change_reaches_the_hidden_legend() -> void:
 	assert_almost_eq(o.scale.x, CO.overlay_scale(), 0.001, "the hidden legend took the new scale")
 	assert_gt(o.scale.x, 1.5, "and actually grew")
 	var vp: Vector2 = o.get_viewport().get_visible_rect().size
-	assert_true(Rect2(Vector2.ZERO, vp).encloses(Rect2(o.position, CO.OVERLAY_SIZE * o.scale)), "and was re-anchored on screen at its new size")
+	assert_true(Rect2(Vector2.ZERO, vp).encloses(Rect2(o.position, CO.pad_size() * o.scale)), "and was re-anchored on screen at its new size")
 
 
 func test_one_x_is_the_authored_legend() -> void:

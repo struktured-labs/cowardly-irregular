@@ -21,6 +21,8 @@ const RING_CAPACITY := 10
 const RADIUS := 132.0
 const NODE_RADIUS := 26.0
 const DEADZONE := 0.45
+## Two neighbours this close in the pressed direction count as level (float noise on a symmetric ring).
+const STEP_EPS := 0.0001
 
 const BG_DIM := Color(0.0, 0.0, 0.0, 0.72)
 const RING_COLOR := Color(0.28, 0.30, 0.42)
@@ -88,7 +90,7 @@ func _slot_angle(i: int, n: int) -> float:
 
 func _slot_pos(i: int, n: int) -> Vector2:
 	var a := _slot_angle(i, n)
-	return _center + Vector2(cos(a), sin(a)) * RADIUS
+	return _center + Vector2(cos(a), sin(a)) * _radius()
 
 
 # ── input ───────────────────────────────────────────────────────────
@@ -122,28 +124,64 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 
-	# Direction → slot. This is the whole point of the ring, so it takes the raw
-	# vector rather than stepping, letting a diagonal land directly on a diagonal spoke.
-	var dir := _input_direction(event)
-	if dir != Vector2.ZERO:
-		_select_toward(dir)
+	# Stick still aims at a spoke by angle (diagonals land on diagonal slots).
+	# A D-pad press is almost always one axis, so the same aim only reached 4 of
+	# 8+ values (t377u). A press steps ONE slot instead, to the neighbour that lies the way it points.
+	if event is InputEventJoypadMotion:
+		var dir := _stick_direction(event)
+		if dir != Vector2.ZERO:
+			_select_toward(dir)
+			get_viewport().set_input_as_handled()
+		return
+	if event.is_echo():
+		return
+	var press := Vector2.ZERO
+	if event.is_action_pressed("ui_right"):
+		press = Vector2.RIGHT
+	elif event.is_action_pressed("ui_left"):
+		press = Vector2.LEFT
+	elif event.is_action_pressed("ui_down"):
+		press = Vector2.DOWN
+	elif event.is_action_pressed("ui_up"):
+		press = Vector2.UP
+	if press != Vector2.ZERO:
+		_step_toward(press)
 		get_viewport().set_input_as_handled()
 
 
-func _input_direction(event: InputEvent) -> Vector2:
+func _stick_direction(event: InputEvent) -> Vector2:
 	if event is InputEventJoypadMotion:
 		var v := Vector2(
 			Input.get_joy_axis(event.device, JOY_AXIS_LEFT_X),
 			Input.get_joy_axis(event.device, JOY_AXIS_LEFT_Y))
 		return v if v.length() > DEADZONE else Vector2.ZERO
-	if event.is_echo():
-		return Vector2.ZERO
-	var d := Vector2.ZERO
-	if event.is_action_pressed("ui_up"):    d += Vector2.UP
-	if event.is_action_pressed("ui_down"):  d += Vector2.DOWN
-	if event.is_action_pressed("ui_left"):  d += Vector2.LEFT
-	if event.is_action_pressed("ui_right"): d += Vector2.RIGHT
-	return d
+	return Vector2.ZERO
+
+
+## One slot per press, to the ring neighbour that lies FURTHER the way the press points (clockwise on a tie); at the ring's
+## edge that way it holds. "Down = clockwise" moved the highlight UP on the left half of the ring. Every slot stays reachable:
+## a slot's clockwise neighbour always lies further along some cardinal, and so does its other one. The shoulders turn pages.
+func _step_toward(dir: Vector2) -> void:
+	var n := _page_slice().size()
+	if n < 2:
+		return
+	var local := _selected - _page * RING_CAPACITY
+	var here := Vector2.from_angle(_slot_angle(local, n)).dot(dir)
+	var cw := wrapi(local + 1, 0, n)
+	var ccw := wrapi(local - 1, 0, n)
+	var gain_cw := Vector2.from_angle(_slot_angle(cw, n)).dot(dir) - here
+	var gain_ccw := Vector2.from_angle(_slot_angle(ccw, n)).dot(dir) - here
+	var next := local
+	if gain_cw > STEP_EPS and gain_cw >= gain_ccw - STEP_EPS:
+		next = cw
+	elif gain_ccw > STEP_EPS:
+		next = ccw
+	if next == local:
+		return
+	_selected = _page * RING_CAPACITY + next
+	if SoundManager:
+		SoundManager.play_ui("menu_move")
+	queue_redraw()
 
 
 ## Picks the slot whose angle best matches the pushed direction.
@@ -199,7 +237,7 @@ func _draw() -> void:
 	if n == 0:
 		return
 
-	draw_arc(_center, RADIUS, 0.0, TAU, 96, RING_COLOR, 2.0, true)
+	draw_arc(_center, _radius(), 0.0, TAU, 96, RING_COLOR, 2.0, true)
 
 	var sel_local := _selected - _page * RING_CAPACITY
 	for i in range(n):
@@ -208,8 +246,8 @@ func _draw() -> void:
 		# A spoke to the selected node makes the direction→item mapping legible at a glance.
 		if is_sel:
 			draw_line(_center, p, ACCENT, 2.0, true)
-		draw_circle(p, NODE_RADIUS + (3.0 if is_sel else 0.0), NODE_SEL if is_sel else NODE_BG)
-		draw_arc(p, NODE_RADIUS + (3.0 if is_sel else 0.0), 0.0, TAU, 32,
+		draw_circle(p, _node_r() + (3.0 if is_sel else 0.0), NODE_SEL if is_sel else NODE_BG)
+		draw_arc(p, _node_r() + (3.0 if is_sel else 0.0), 0.0, TAU, 32,
 			ACCENT if is_sel else RING_COLOR, 2.0, true)
 		var tex := icon_for(slice[i])
 		if tex:
@@ -218,8 +256,9 @@ func _draw() -> void:
 		var label := _label_of(slice[i])
 		var font := ring_font()
 		var lr := label_rect(i, n, label)
-		draw_string(font, Vector2(lr.position.x, lr.position.y + font.get_ascent(_px(10))), label,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, _px(10), TEXT if is_sel else DIM_TEXT)
+		var shown := _ellipsize(font, label, _px(14), lr.size.x)
+		draw_string(font, Vector2(lr.position.x, lr.position.y + font.get_ascent(_px(14))), shown,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, _px(14), TEXT if is_sel else DIM_TEXT)
 
 	_draw_center()
 
@@ -230,9 +269,9 @@ func _draw_center() -> void:
 		draw_string(font, Vector2(line["rect"].position.x, line["rect"].position.y + font.get_ascent(line["px"])), line["text"],
 			HORIZONTAL_ALIGNMENT_LEFT, -1, line["px"], line["color"])
 	var hint := "[Dir] Aim   %s Confirm   %s Back" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
-	var hw := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(10)).x
+	var hw := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(14)).x
 	draw_string(font, Vector2(_center.x - hw * 0.5, size.y - 24.0 * _k()), hint,
-		HORIZONTAL_ALIGNMENT_LEFT, -1, _px(10), DIM_TEXT)
+		HORIZONTAL_ALIGNMENT_LEFT, -1, _px(14), DIM_TEXT)
 
 
 # ── layout (shared by _draw and the Text Size guard) ────────────────
@@ -242,35 +281,59 @@ func ring_font() -> Font:
 	return UiFont.of(self)
 
 
-## Every ring string follows Text Size; 100% is the authored 10 / 13 / 15 px.
+## Every ring string follows Text Size; 100% is the authored 14 / 16 / 15 px (all 2x at 100%).
 func _px(base: int) -> int:
 	return TextScale.scaled(base)
 
 
 func _k() -> float:
-	return float(_px(100)) / 100.0
+	# Positions have to track the FACE'S integer snap, not the raw Text Size: body 14 at 200%
+	# is 28 px, which draws at 3x, while 200/100 would only push the ring 2x and the labels overlap.
+	var now: int = UiFont.scale_for(_px(14))
+	var base: int = UiFont.scale_for(14)
+	return float(now) / float(maxi(1, base))
+
+
+func _radius() -> float:
+	return RADIUS * _k()
+
+
+func _node_r() -> float:
+	return NODE_RADIUS * _k()
 
 
 ## Where slot i of n draws its label: outside its node, pushed radially, anchored by the side it sits on.
 func label_rect(i: int, n: int, label: String) -> Rect2:
 	_center = size * 0.5
 	var font := ring_font()
-	var fs := _px(10)
+	var fs := _px(14)
 	var p := _slot_pos(i, n)
 	var out := (p - _center).normalized()
-	var lp := p + out * (NODE_RADIUS + 12.0)
+	var lp := p + out * (_node_r() + 12.0 * _k())
 	var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	if out.x < -0.2:
 		lp.x -= w
 	elif absf(out.x) <= 0.2:
 		lp.x -= w * 0.5
 	var base := lp.y + 4.0
-	return Rect2(lp.x, base - font.get_ascent(fs), w, font.get_height(fs))
+	var r := Rect2(lp.x, base - font.get_ascent(fs), w, font.get_height(fs))
+	var margin := 4.0
+	# Prefer sliding a label back on screen over cutting it, when the whole string fits.
+	if r.size.x <= size.x - 2.0 * margin:
+		r.position.x = clampf(r.position.x, margin, size.x - margin - r.size.x)
+	else:
+		if r.position.x < margin:
+			r.size.x += r.position.x - margin
+			r.position.x = margin
+		if r.position.x + r.size.x > size.x - margin:
+			r.size.x = size.x - margin - r.position.x
+		r.size.x = maxf(0.0, r.size.x)
+	return r
 
 
 ## The centre lines' room: a circle that clears every node's inner edge, so no centre text can touch a node.
 func centre_radius() -> float:
-	return RADIUS - NODE_RADIUS - 6.0
+	return _radius() - _node_r() - 6.0 * _k()
 
 
 ## Title, selection and page line on their authored baselines while they fit the centre circle; else stacked and wrapped
@@ -289,15 +352,15 @@ func centre_layout() -> Array:
 
 func _centre_blocks() -> Array:
 	var font := ring_font()
-	var blocks: Array = [{"text": str(spec.get("title", "Select")), "px": _px(13), "base": -18.0, "color": DIM_TEXT, "cut": false}]
+	var blocks: Array = [{"text": str(spec.get("title", "Select")), "px": _px(16), "base": -18.0, "color": DIM_TEXT, "cut": false}]
 	if _selected >= 0 and _selected < _options.size():
 		blocks.append({"text": _label_of(_options[_selected]), "px": _px(15), "base": 4.0, "color": ACCENT, "cut": true})
 	if _page_count() > 1:
 		var pg := "%d / %d   [%s/%s]" % [_page + 1, _page_count(),
 			InputProfileManager.hint_for_action("battle_defer"),
 			InputProfileManager.hint_for_action("battle_advance")]
-		var pw := font.get_string_size(pg, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(10)).x
-		blocks.append({"text": pg, "px": _px(10), "base": 24.0, "color": DIM_TEXT, "cut": false, "w": pw})
+		var pw := font.get_string_size(pg, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(14)).x
+		blocks.append({"text": pg, "px": _px(14), "base": 24.0, "color": DIM_TEXT, "cut": false, "w": pw})
 	return blocks
 
 
@@ -396,7 +459,7 @@ func _title_above(b: Dictionary) -> Array:
 			cur = trial
 	rows.append(cur)
 	var slice := _page_slice()
-	var top_label: Rect2 = label_rect(0, slice.size(), _label_of(slice[0])) if not slice.is_empty() else Rect2(_center - Vector2(0, RADIUS + NODE_RADIUS), Vector2.ZERO)
+	var top_label: Rect2 = label_rect(0, slice.size(), _label_of(slice[0])) if not slice.is_empty() else Rect2(_center - Vector2(0, _radius() + _node_r()), Vector2.ZERO)
 	var top := top_label.position.y - 6.0 * _k() - h * rows.size()
 	var out: Array = []
 	for r in rows:

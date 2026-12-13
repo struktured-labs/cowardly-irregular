@@ -23,7 +23,7 @@ const ENEMY_TARGETS := ["single_enemy", "all_enemies", "last_attacker"]
 ## (what SHOULD a headless undo_death do?), not a bug for a lane to invent an answer to.
 const KNOWN_INERT := [
 	"analyze_code", "bypass_puzzle", "create_autobattle_script", "edit_formula", "flee",
-	"modify_constant", "new_game_plus_warp", "pack_call", "quicksave", "rat_swarm",
+	"modify_constant", "new_game_plus_warp", "pack_call", "quicksave", "rat_swarm", "cheese_it",
 	"recursive_summon", "restore_point", "rewind", "rewind_turn", "royal_summon",
 	"sequence_break", "skip_cutscene", "temporal_shield", "undo_death", "warp_to_boss",
 ]

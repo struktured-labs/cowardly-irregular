@@ -183,40 +183,36 @@ func _build_ui() -> void:
 	_create_dialogue_visuals(CHARACTER_THEMES["narrator"])
 
 
-## At 100% this is the historical 120px panel (body at y=28, 74px tall, hint 20px off the bottom). Above that, speaker/body/hint track TextScale and the panel grows by the same ratio so a line that fits at 100% still fits.
+## Body/hint are the 2x pixel face at 100%, which does not fit the historical 120px box
+## (the hint alone is taller than the old 20px bottom gap). Layout is always from the glyphs;
+## the panel floors at BOX_HEIGHT so 80% does not shrink it.
 func _dialogue_metrics() -> Dictionary:
 	var speaker_px := TextScale.scaled(14)
-	var body_px := TextScale.scaled(13)
-	var hint_px := TextScale.scaled(10)
+	var body_px := TextScale.scaled(14)
+	var hint_px := TextScale.scaled(14)
 	## Speaker and hint are Labels (display face); the body is the RichTextLabel, which draws the read-tier face.
 	var font: Font = UiFont.display()
 	var body_font: Font = UiFont.body()
 	var speaker_h := 20.0 * float(speaker_px) / 14.0
-	var hint_h := 14.0 * float(hint_px) / 10.0
-	var line_h := 18.0 * float(body_px) / 13.0
+	var hint_h := 14.0 * float(hint_px) / 14.0
+	var line_h := 18.0 * float(body_px) / 14.0
 	var line_base := 18.0
 	if font:
 		speaker_h = float(font.get_height(speaker_px))
 		hint_h = float(font.get_height(hint_px))
 	if body_font:
 		line_h = maxf(1.0, float(body_font.get_height(body_px)))
-		line_base = maxf(1.0, float(body_font.get_height(13)))
-	# 100% and 80% keep the authored slots (body at y=28, 74px tall, hint 20px off the bottom). The font's own get_height(14) is taller than that 20px gap, so growing from the glyph would move the default panel.
-	var text_y: float = float(TILE_SIZE * 2 + 20)
-	var body_h: float = float(BOX_HEIGHT - TILE_SIZE * 4 - 30)
-	var box_h: float = float(BOX_HEIGHT)
-	var hint_y: float = box_h - 20.0
-	if speaker_px > 14 or body_px > 13 or hint_px > 10:
-		var hint_block: float = hint_h + 6.0
-		text_y = float(TILE_SIZE * 2) + speaker_h
-		body_h = ceil(74.0 * line_h / line_base)
-		box_h = text_y + body_h + hint_block - 2.0
+		line_base = maxf(1.0, float(body_font.get_height(UiFont.body_px())))
+	var hint_block: float = hint_h + 6.0
+	var text_y: float = float(TILE_SIZE * 2) + speaker_h
+	var body_h: float = ceil(74.0 * line_h / line_base)
+	var box_h: float = maxf(float(BOX_HEIGHT), text_y + body_h + hint_block - 2.0)
+	var hint_y: float = box_h - hint_block
+	var screen_cap := get_viewport().get_visible_rect().size.y - float(MARGIN * 2)
+	if screen_cap >= float(BOX_HEIGHT) and box_h > screen_cap:
+		body_h = maxf(line_h, body_h - (box_h - screen_cap))
+		box_h = screen_cap
 		hint_y = box_h - hint_block
-		var screen_cap := get_viewport().get_visible_rect().size.y - float(MARGIN * 2)
-		if screen_cap >= float(BOX_HEIGHT) and box_h > screen_cap:
-			body_h = maxf(line_h, body_h - (box_h - screen_cap))
-			box_h = screen_cap
-			hint_y = box_h - hint_block
 	var screen := get_viewport().get_visible_rect().size
 	var box_w := screen.x - float(MARGIN * 2)
 	if box_w > 32.0:
@@ -413,7 +409,10 @@ func line_voice_end_msec() -> int:
 func join_live_voice(stream: AudioStream) -> bool:
 	if not visible or _line_voice_sec > 0.0 or stream == null or SoundManager == null:
 		return false
-	var sec: float = SoundManager.play_line_stream(stream, self)
+	var line_text := ""
+	if _current_index >= 0 and _current_index < _dialogue_queue.size() and _dialogue_queue[_current_index] is Dictionary:
+		line_text = str((_dialogue_queue[_current_index] as Dictionary).get("text", ""))
+	var sec: float = SoundManager.play_line_stream(stream, self, line_text)
 	if sec <= 0.0:
 		return false
 	_line_voice_sec = sec
@@ -523,17 +522,22 @@ func _show_current_line() -> void:
 	_blip_pitch = CutsceneDialogue._hash_pitch(str(entry.get("speaker", ""))) * 0.8
 	_line_voice_sec = 0.0
 	if SoundManager:
-		SoundManager.stop_voiced_line(self)
 		var live: AudioStream = entry.get("voice_stream") as AudioStream
 		if live != null:
-			_line_voice_sec = SoundManager.play_line_stream(live, self)
+			SoundManager.stop_voiced_line(self)
+			_line_voice_sec = SoundManager.play_line_stream(live, self, str(entry.get("text", "")))
 		else:
-			_line_voice_sec = SoundManager.play_voiced_line(str(entry.get("speaker", "")), str(entry.get("text", "")), self)
+			_line_voice_sec = SoundManager.play_dialogue_box_line(str(entry.get("speaker", "")), str(entry.get("text", "")), self)
 	_line_voice_end_ms = Time.get_ticks_msec() + int(_line_voice_sec * 1000.0) if _line_voice_sec > 0.0 else 0
 
 	# Set portrait - the face cutscenes give this character first, then party custom portraits
-	var portrait_type = entry.get("portrait", "narrator")
+	var portrait_type = CutsceneDialogue.resolve_portrait_type(str(entry.get("speaker", "")), str(entry.get("portrait", "")), str(entry.get("theme", "narrator")))
+	if portrait_type == "":
+		portrait_type = "narrator"
+	portrait_type = face_key(portrait_type)
 	var art: Texture2D = _boss_art_for(str(entry.get("boss_art", ""))) if entry.has("boss_art") else _art_for(str(entry.get("art", "")))
+	if art == null:
+		art = _art_for(portrait_type)
 	var custom_portrait = null if art else _get_party_member_portrait(portrait_type)
 	if custom_portrait:
 		# Remove the default portrait_image and add custom portrait widget
@@ -741,6 +745,14 @@ func _lead_member() -> Combatant:
 		if m.combatant_name == lead_name:
 			return m
 	return alive[0]
+
+
+## The face to load for a portrait key: an authored mood suffix ("_angry") names a tint, not a face, as in cutscenes.
+static func face_key(portrait_type: String) -> String:
+	for expr in CutsceneDialogue.EXPRESSION_TINTS.keys():
+		if portrait_type.ends_with("_" + str(expr)):
+			return portrait_type.substr(0, portrait_type.length() - str(expr).length() - 1)
+	return portrait_type
 
 
 func _art_for(job_id: String) -> Texture2D:

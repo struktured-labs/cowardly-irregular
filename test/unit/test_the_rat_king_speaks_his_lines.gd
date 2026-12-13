@@ -38,6 +38,23 @@ func _cutscene_lines(node: Variant, out: Array) -> void:
 
 
 ## Every Rat King line a panel can show, as the panel shows it.
+## The pools a fight speaks aloud (test_a_voiced_boss_has_no_silent_line.BATTLE_POOLS) beyond the ones above; their recordings
+## landed in #424, so the "recording belongs to a line that still exists" guard has to read them too.
+const EXTRA_BATTLE_POOLS := ["automation_lines", "phase_transition_lines", "steal_success_lines", "counter_first_line", "phase_barks", "p3_mirror_barks"]
+
+
+func _pool_strings(node: Variant, out: Array) -> void:
+	if node is String:
+		out.append(node)
+	elif node is Array:
+		for v in node:
+			_pool_strings(v, out)
+	elif node is Dictionary:
+		for k in node:
+			if not str(k).begins_with("_") and str(k) not in ["id", "name", "bias", "description"]:
+				_pool_strings(node[k], out)
+
+
 func _authored_lines() -> Array:
 	var out: Array = []
 	var mon: Dictionary = _json("res://data/monsters.json")["cave_rat_king"]["dialogue"]
@@ -51,6 +68,11 @@ func _authored_lines() -> Array:
 	var bark := str((_json("res://data/monsters.json")["cave_rat_king"] as Dictionary).get("fx_signature_card", {}).get("bark", ""))
 	if bark != "":
 		out.append(bark)
+	var abilities_raw: Variant = _json("res://data/abilities.json")
+	var abilities: Dictionary = (abilities_raw as Dictionary).get("abilities", abilities_raw) if abilities_raw is Dictionary else {}
+	var cheese_bark := str((abilities.get("cheese_it", {}) as Dictionary).get("bark", ""))
+	if cheese_bark != "":
+		out.append(cheese_bark)
 	for f in ["world1_rat_king_intro", "world1_rat_king_defeat"]:
 		_cutscene_lines(_json("res://data/cutscenes/%s.json" % f), out)
 	var bd: Dictionary = _json("res://data/boss_dialogue.json")["cave_rat_king"]
@@ -61,6 +83,13 @@ func _authored_lines() -> Array:
 	for it in bd.get("scripted_intents", []):
 		for l in it.get("taunt_lines", []):
 			out.append(DialoguePrompts.spoken_line(str(l)))
+	for pool in EXTRA_BATTLE_POOLS:
+		var extra: Array = []
+		_pool_strings(bd.get(pool), extra)
+		for l in extra:
+			var t := str(l).strip_edges()
+			if t != "" and not t.begins_with("*"):
+				out.append(DialoguePrompts.spoken_line(t))
 	return out
 
 

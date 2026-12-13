@@ -94,7 +94,7 @@ func _build_ui() -> void:
 	var us: float = _ui_scale()
 	_skip_hint.position = Vector2(vp.x - 160.0 * us, vp.y - 32.0 * us)
 	_skip_hint.size = Vector2(140.0 * us, 20.0 * us)
-	_skip_hint.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	_skip_hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_skip_hint.add_theme_color_override("font_color", DIM_COLOR)
 	_skip_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_skip_hint)

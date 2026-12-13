@@ -24,6 +24,14 @@ const FAST_FORWARD_HOLD_SEC: float = 0.5
 const FAST_FORWARD_LINE_SEC: float = 0.25
 var _accept_hold: float = 0.0
 var _ff_line_timer: float = 0.0
+## When true, advancing the last line leaves the box on screen so a choice
+## menu can sit above the NPC's last words (FF6-style). Call dismiss_held_line()
+## when those choices resolve. skip_all() always hides.
+var keep_visible_on_finish: bool = false
+var _holding_last_line: bool = false
+## True while set_thinking(true) is in effect, including when the last line is
+## held and the dots live on the hint rather than covering the body.
+var _thinking: bool = false
 ## Seconds of the current line's recording, 0.0 when it has none; a recorded line plays no blips.
 var _line_voice_sec: float = 0.0
 
@@ -121,6 +129,7 @@ var _portrait_theme_bg: Color = Color(0.05, 0.05, 0.08)
 var _speaker_label: Label
 var _text_label: RichTextLabel
 var _advance_hint: Label
+var _hint_base_y: float = 0.0
 
 ## Wave C: thinking indicator. Renders animated dots ("·", "··", "···") in
 ## place of the dialogue body while the LLM is fetching a line. The advance
@@ -459,6 +468,8 @@ func _conversation_blocks_field() -> bool:
 		return true
 	if is_thinking():
 		return not _thinking_outlived_its_welcome()
+	if _holding_last_line:
+		return true
 	return not _dialogue_queue.is_empty()
 
 
@@ -632,7 +643,7 @@ func _build_ui() -> void:
 func _box_metrics() -> Dictionary:
 	var speaker_px := _scaled_font_size(18)
 	var body_px := _scaled_font_size(16)
-	var hint_px := _scaled_font_size(12)
+	var hint_px := _scaled_font_size(14)
 	var font: Font = UiFont.display()  # the speaker and hint are Labels
 	var body_font: Font = UiFont.body()  # the body is a RichTextLabel, which draws the reading face
 	var speaker_h := 26.0
@@ -649,7 +660,7 @@ func _box_metrics() -> Dictionary:
 	var text_h := float(BOX_HEIGHT - TILE_SIZE * 4 - 30)
 	var box_h := float(BOX_HEIGHT)
 	var hint_y := box_h - 20.0
-	if speaker_px > 18 or body_px > 16 or hint_px > 12:
+	if speaker_px > 18 or body_px > 16 or hint_px > 14:
 		var hint_block: float = hint_h + 6.0
 		text_y = float(TILE_SIZE * 2 - 8) + speaker_h + 4.0
 		## ⛔ THE RATIO IS SQUARED, AND PROPORTIONAL GROWTH WAS NOT ENOUGH. Measured: growing the
@@ -752,12 +763,17 @@ func _create_dialogue_visuals(theme: Dictionary) -> void:
 	# what works. (Pre-2026-05-03 only mentioned gamepad/keyboard.)
 	_advance_hint = Label.new()
 	_advance_hint.text = advance_hint_text()
-	_advance_hint.position = Vector2(box_width - 140, float(m["hint_y"]))
+	## Right-aligned to the body's right margin: a fixed 140px ran past the border at 200%, or with a pad, page counter or Log key.
+	_advance_hint.position = Vector2(TILE_SIZE * 4, float(m["hint_y"]))
+	_advance_hint.size = Vector2(box_width - TILE_SIZE * 7, 0)
+	_advance_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	# Tick 222: scale.
-	_advance_hint.add_theme_font_size_override("font_size", _scaled_font_size(12))
+	_advance_hint.add_theme_font_size_override("font_size", _scaled_font_size(14))
 	_advance_hint.add_theme_color_override("font_color", theme["text"].darkened(0.4))
 	_advance_hint.visible = false
 	_dialogue_box.add_child(_advance_hint)
+	_hint_base_y = float(m["hint_y"])
+	_place_advance_hint()
 
 	# Wave C: thinking indicator. Same anchor + size as _text_label so the
 	# animated dots replace the body content without re-flowing the panel.
@@ -798,6 +814,13 @@ func is_backlog_open() -> bool:
 
 
 ## The backlog affordance is only advertised once there is something behind the current line.
+## The fixed 20px at 80-100% was shorter than the label (taller still with a pad glyph), whose last rows drew on the bottom border.
+func _place_advance_hint() -> void:
+	if _advance_hint == null or not is_instance_valid(_advance_hint) or _dialogue_box == null:
+		return
+	_advance_hint.position.y = minf(_hint_base_y, _dialogue_box.size.y - TILE_SIZE - _advance_hint.get_minimum_size().y)
+
+
 func _backlog_hint_fragment() -> String:
 	if _backlog.size() < 2:
 		return ""
@@ -890,10 +913,10 @@ func open_backlog() -> void:
 	## margin left for a font whose metrics differ by a pixel.
 	var hint_h: float = 24.0
 	if title_font != null:
-		hint_h = maxf(24.0, float(title_font.get_height(_scaled_font_size(12))))
+		hint_h = maxf(24.0, float(title_font.get_height(_scaled_font_size(14))))
 	hint.position = Vector2(20, float(BACKLOG_PANEL_H) - hint_h - 10.0)
 	hint.size = Vector2(BACKLOG_PANEL_W - 40, hint_h)
-	hint.add_theme_font_size_override("font_size", _scaled_font_size(12))
+	hint.add_theme_font_size_override("font_size", _scaled_font_size(14))
 	hint.add_theme_color_override("font_color", Color(0.65, 0.65, 0.75))
 	panel.add_child(hint)
 
@@ -971,12 +994,15 @@ func _draw_retro_border(parent: Control, width: float, height: float, color: Col
 ## PUBLIC API
 ## =====================
 
-func show_dialogue(dialogue_lines: Array) -> void:
+func show_dialogue(dialogue_lines: Array, keep_visible: bool = false) -> void:
+	keep_visible_on_finish = keep_visible
+	_holding_last_line = false
 	_dialogue_queue = dialogue_lines
 	_current_index = 0
 	_accept_hold = 0.0  # a button still held from closing the last box must not blow through this one
 	_ff_line_timer = 0.0
 	visible = true
+	_seat_box()
 	# Music duck for modal dialogue — thinking indicator lives inside this panel so it composes safely (idempotent same-state). Forward-compat: no-op until cowir-music's SoundManager fold lands (feature/cowardly-irregular-music, msg 2707).
 	_duck_music_for_dialogue(true)
 	_show_current_line()
@@ -986,7 +1012,42 @@ func show_dialogue(dialogue_lines: Array) -> void:
 
 func skip_all() -> void:
 	"""Immediately finish all dialogue (for cutscene skip)."""
+	keep_visible_on_finish = false
+	_holding_last_line = false
 	_finish_dialogue()
+
+
+## Where the shown line's text sits on screen (its drawn height, not the box's): what a menu over a held line must not cover.
+func held_text_rect() -> Rect2:
+	if not visible or _text_label == null or not is_instance_valid(_text_label) or not _text_label.is_visible_in_tree():
+		return Rect2()
+	var r: Rect2 = _text_label.get_global_rect()
+	r.size.y = minf(r.size.y, float(_text_label.get_content_height()))
+	return r
+
+
+## Move the held box to the top of the screen, for a choice menu too tall to fit under it; the next show_dialogue seats it again.
+func lift_held_box() -> void:
+	if _dialogue_box != null and is_instance_valid(_dialogue_box):
+		_dialogue_box.position.y = float(MARGIN)
+
+
+## Put a lifted held box back where a dialogue line sits, once the menu that needed the room is gone.
+func seat_held_box() -> void:
+	_seat_box()
+
+
+func _seat_box() -> void:
+	if _dialogue_box != null and is_instance_valid(_dialogue_box):
+		_dialogue_box.position.y = get_viewport().get_visible_rect().size.y - _dialogue_box.size.y - float(MARGIN)
+
+
+## Hide a line that was left up for a choice menu. No-op if the box is already down.
+func dismiss_held_line() -> void:
+	keep_visible_on_finish = false
+	_holding_last_line = false
+	if visible:
+		_finish_dialogue()
 
 
 ## Wave C: toggle the LLM "thinking" indicator.
@@ -1009,22 +1070,33 @@ func set_thinking(active: bool) -> void:
 		# show_current_line rebuild will reflect the desired state through the
 		# stored typing-state machinery if needed.
 		return
-	if active == _thinking_label.visible:
+	if active == _thinking:
 		return  # Idempotent.
 
+	_thinking = active
 	if active:
 		# Pause the typewriter so the line under construction doesn't keep
 		# rendering behind the indicator.
 		if _typing_timer and is_instance_valid(_typing_timer):
 			_typing_timer.stop()
-		# Blank the body and hide the advance hint.
-		if _text_label and is_instance_valid(_text_label):
-			_text_label.text = ""
-		if _advance_hint and is_instance_valid(_advance_hint):
-			_advance_hint.visible = false
 		_thinking_dots_step = 0
-		_thinking_label.text = THINKING_FRAMES[0]
-		_thinking_label.visible = true
+		if _holding_last_line:
+			# Keep the NPC's last words visible; pulse the hint instead of
+			# covering the body with the thinking label.
+			if _thinking_label and is_instance_valid(_thinking_label):
+				_thinking_label.visible = false
+			if _advance_hint and is_instance_valid(_advance_hint):
+				_advance_hint.text = THINKING_FRAMES[0]
+				_place_advance_hint()
+				_advance_hint.visible = true
+		else:
+			# Blank the body and hide the advance hint.
+			if _text_label and is_instance_valid(_text_label):
+				_text_label.text = ""
+			if _advance_hint and is_instance_valid(_advance_hint):
+				_advance_hint.visible = false
+			_thinking_label.text = THINKING_FRAMES[0]
+			_thinking_label.visible = true
 		_thinking_since_ms = Time.get_ticks_msec()
 		if _thinking_timer and is_instance_valid(_thinking_timer):
 			_thinking_timer.start()
@@ -1035,18 +1107,25 @@ func set_thinking(active: bool) -> void:
 		_thinking_label.visible = false
 		if _thinking_timer and is_instance_valid(_thinking_timer):
 			_thinking_timer.stop()
+		if _holding_last_line and _advance_hint and is_instance_valid(_advance_hint):
+			_advance_hint.visible = false
 		thinking_ended.emit()
 
 
 func is_thinking() -> bool:
-	return _thinking_label != null and _thinking_label.visible
+	return _thinking
 
 
 func _on_thinking_tick() -> void:
-	if _thinking_label == null or not _thinking_label.visible:
+	if not _thinking:
 		return
 	_thinking_dots_step = (_thinking_dots_step + 1) % THINKING_FRAMES.size()
-	_thinking_label.text = THINKING_FRAMES[_thinking_dots_step]
+	var frame: String = THINKING_FRAMES[_thinking_dots_step]
+	if _holding_last_line and _advance_hint and is_instance_valid(_advance_hint):
+		_advance_hint.text = frame
+		_place_advance_hint()
+	elif _thinking_label and is_instance_valid(_thinking_label):
+		_thinking_label.text = frame
 
 
 ## A speaker tag that names a party job reads that job's name in the CURRENT world (cowir-story canon 21964: in W2-W6 the
@@ -1089,7 +1168,8 @@ func _show_current_line() -> void:
 	_speaker_label.text = speaker_label(str(entry.get("speaker", "")))
 
 	# Set portrait (supports expression suffix: "fighter_angry", "cleric_sad")
-	var portrait_raw = entry.get("portrait", theme_name)
+	# Snary's speaker tag wins over an authored "goblin" portrait key.
+	var portrait_raw = resolve_portrait_type(str(entry.get("speaker", "")), str(entry.get("portrait", "")), str(theme_name))
 	var portrait_type = portrait_raw
 	var expression = ""
 	# Parse expression suffix
@@ -1112,8 +1192,7 @@ func _show_current_line() -> void:
 	# A recorded line speaks instead of blipping; the previous line's recording stops either way.
 	_line_voice_sec = 0.0
 	if SoundManager:
-		SoundManager.stop_voiced_line(self)
-		_line_voice_sec = SoundManager.play_voiced_line(str(entry.get("speaker", "")), str(entry.get("text", "")), self)
+		_line_voice_sec = SoundManager.play_dialogue_box_line(str(entry.get("speaker", "")), str(entry.get("text", "")), self)
 
 	# Hide portrait frame for narrator (no-portrait mode)
 	var hide_portrait = entry.get("hide_portrait", false)
@@ -1256,6 +1335,7 @@ func _finish_typing() -> void:
 		if _pages.size() > 1:
 			_advance_hint.text = "%s  (%d/%d)" % [_advance_hint.text, _page_index + 1, _pages.size()]
 		_advance_hint.text += _backlog_hint_fragment()
+		_place_advance_hint()
 		_advance_hint.visible = true
 
 
@@ -1276,7 +1356,6 @@ func _advance_dialogue() -> void:
 
 
 func _finish_dialogue() -> void:
-	visible = false
 	_line_voice_sec = 0.0
 	if SoundManager:
 		SoundManager.stop_voiced_line(self)
@@ -1285,6 +1364,20 @@ func _finish_dialogue() -> void:
 	_current_index = 0
 	# The backlog belongs to the conversation that is ending; the next one starts empty.
 	_backlog.clear()
+	if keep_visible_on_finish:
+		# Leave the last line on screen for a choice menu sitting above it.
+		keep_visible_on_finish = false
+		_holding_last_line = true
+		_thinking = false
+		if _advance_hint and is_instance_valid(_advance_hint):
+			_advance_hint.visible = false
+		if _thinking_label and is_instance_valid(_thinking_label):
+			_thinking_label.visible = false
+		dialogue_finished.emit()
+		return
+	_holding_last_line = false
+	_thinking = false
+	visible = false
 	# Pair with the duck-on from show_dialogue. Idempotent per cowir-music's API — safe to call even if we never ducked (autoload was absent, etc.).
 	_duck_music_for_dialogue(false)
 	dialogue_finished.emit()
@@ -1305,7 +1398,7 @@ func _process(delta: float) -> void:
 		_hold_field_lock()
 	else:
 		_drop_field_lock()
-	if not visible or _dialogue_queue.is_empty() or (_thinking_label != null and _thinking_label.visible):
+	if not visible or _dialogue_queue.is_empty() or is_thinking():
 		_accept_hold = 0.0
 		return
 	if not Input.is_action_pressed("ui_accept"):
@@ -1329,6 +1422,11 @@ func _input(event: InputEvent) -> void:
 	if not visible:
 		return
 
+	# The last line is being held for a choice menu: confirm and click belong
+	# to that menu. Swallowing them here would make the choices un-selectable.
+	if _holding_last_line and not is_thinking():
+		return
+
 	# One step per stick push: ui_up/ui_down share the left stick's Y axis and carry no echo flag, so
 	# `not is_echo()` does not stop a ramp — one nudge opened the backlog and scrolled it five rows.
 	var nav: String = MenuNav.step(event)
@@ -1339,7 +1437,7 @@ func _input(event: InputEvent) -> void:
 	# the flag, this guard enforces it. We still apply `not event.is_echo()` to
 	# the ui_accept branch so OS key-repeat doesn't fire menu_select / sfx via
 	# a chained handler — matches the post-2026-04-30 regression bar.
-	if _thinking_label != null and _thinking_label.visible:
+	if is_thinking():
 		if event.is_action_pressed("ui_accept") and not event.is_echo():
 			get_viewport().set_input_as_handled()
 			return
@@ -1458,6 +1556,11 @@ const PORTRAIT_SPRITES = {
 	# Story-tier figures — major recurring speakers with >30 dialogue lines each. Root path per Masterite convention (PR #154). Interim: fall through to mysterious procedural via named-principal prefix arm.
 	"calibrant": "res://assets/sprites/portraits/calibrant.png",
 	"the_calibrant": "res://assets/sprites/portraits/calibrant.png",  # the monster id her boss intro asks by: one character, one face
+	# Companion. His authored join/chat lines used portrait "goblin" (the regular
+	# monster face). Every speaker alias points at the #505 dragon-goblin bust.
+	"prince_snary": CompanionData.PORTRAIT,
+	"snary": CompanionData.PORTRAIT,
+	"cinderhorn": CompanionData.PORTRAIT,
 	"orrery": "res://assets/sprites/portraits/orrery.png",
 	"mordaine": "res://assets/sprites/portraits/npcs/chancellor_mordaine.png",  # was the Batch-A knight placeholder; her real face lived under the chancellor_ key only
 	# Named W1 principals (currently appear in cutscenes) — cowir-sprites Batch B target.
@@ -1585,6 +1688,32 @@ const PORTRAIT_PROCEDURAL_FALLBACK := {
 
 ## Cache loaded portrait textures to avoid repeated disk reads
 var _portrait_cache: Dictionary = {}
+
+
+## True when this speaker is Prince Snary, including retired working names.
+static func is_snary_speaker(speaker: String) -> bool:
+	var k := speaker.strip_edges().to_lower().replace(" ", "_")
+	return (
+		k == CompanionData.ID
+		or k == CompanionData.DISPLAY_NAME.to_lower()
+		or k == CompanionData.SELF_NAME.to_lower().replace(" ", "_")
+		or k == "cinderhorn"
+	)
+
+
+## The portrait key a dialogue line should load. Prince Snary's speaker tag
+## always wins, including when an authored line still asks for "goblin"
+## (the regular monster face, not his dragon-goblin bust). An authored expression suffix is kept.
+static func resolve_portrait_type(speaker: String, portrait_type: String, theme_name: String = "") -> String:
+	var raw := portrait_type.strip_edges()
+	if is_snary_speaker(speaker):
+		for expr in EXPRESSION_TINTS.keys():
+			if raw.ends_with("_" + expr):
+				return CompanionData.ID + "_" + expr  # his face, the line's authored mood
+		return CompanionData.ID
+	if raw != "":
+		return raw
+	return theme_name
 
 
 ## The face this dialogue would show for `portrait_type`, for other screens that must show the same one.

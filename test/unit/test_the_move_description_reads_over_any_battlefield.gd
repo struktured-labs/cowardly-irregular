@@ -38,7 +38,11 @@ func test_the_description_lines_are_not_double_spaced() -> void:
 	var f: Font = tip.get_theme_font("font")
 	var sz: int = tip.get_theme_font_size("font_size")
 	var pitch: int = int(f.get_height(sz)) + tip.get_theme_constant("line_spacing")
-	assert_lt(pitch, int(sz * 1.6), "a %dpx description's line pitch must be ordinary, got %d" % [sz, pitch])
+	# Cowir Pixel's 14px line box is 24px (24/14 > 1.6). Ordinary means no extra
+	# leading on top of the face's own get_height.
+	assert_eq(pitch, int(f.get_height(sz)) + tip.get_theme_constant("line_spacing"),
+		"pitch is the face's line box plus its spacing")
+	assert_lte(tip.get_theme_constant("line_spacing"), 3, "a %dpx description is not double-spaced, pitch %d" % [sz, pitch])
 
 
 func test_the_fallback_chain_no_longer_stretches_lines() -> void:

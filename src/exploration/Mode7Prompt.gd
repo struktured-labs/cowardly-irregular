@@ -58,9 +58,18 @@ static func place(label: Label, viewport: Vector2, row: float) -> void:
 static func drop(owner: Node, layer: CanvasLayer, label: Label, offset: Vector2, font_size: int) -> void:
 	drop_control(owner, layer, label, offset)
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	label.size.x = 0.0
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_constant_override("outline_size", 0)
+	## Width 0 at the raw offset left-anchored the text; every flat box is authored centred on its owner, so centre there.
+	centre_on_owner(label)
+
+
+## A world label's box at its text's width, centred on the owner's origin, growing both ways if the text changes.
+static func centre_on_owner(label: Label) -> void:
+	label.update_minimum_size()
+	label.size.x = 0.0
+	label.position.x = -label.size.x / 2.0
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 
 
 static func drop_control(owner: Node, layer: CanvasLayer, ctrl: Control, offset: Vector2) -> void:
@@ -88,6 +97,8 @@ static func style_interact_prompt(label: Label) -> void:
 	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
 	label.add_theme_constant_override("shadow_offset_x", 1)
 	label.add_theme_constant_override("shadow_offset_y", 1)
+	## Text wider than the fixed box grew it to the RIGHT, so 8 of 12 prompts sat 10-31 px off their prop.
+	centre_on_owner(label)
 	pin_above_sprites(label)
 
 

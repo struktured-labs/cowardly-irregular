@@ -66,8 +66,17 @@ func test_with_no_room_either_way_it_goes_left() -> void:
 	assert_eq(at.x, maxf(10.0, actor.position.x - 8.0 - 220.0), "neither fits, so it stands to the left")
 
 
+## Sent left with less room than its width, the menu narrows to the room; one that stands clear, or has no room for any menu, is left alone.
+func test_a_menu_with_no_room_narrows_to_the_room() -> void:
+	var actor := Rect2(518.9, 287.7, 105.8, 152.6)
+	assert_eq(CMD.menu_width_left_of(actor, Rect2(10, 280, 512, 386)), 506, "512 px at x 10 against an actor from 518.9: it narrows to end 2 px short")
+	assert_eq(CMD.menu_width_left_of(actor, Rect2(10, 280, 500, 386)), 0, "CONTROL: a menu that already ends short of the actor keeps its width")
+	assert_eq(CMD.menu_width_left_of(Rect2(150, 287, 105, 152), Rect2(10, 280, 512, 386)), 0, "an actor with under 210 px to their left: no menu fits there, so none is forced")
+
+
 func test_the_live_menu_never_covers_the_one_choosing() -> void:
 	var bad: Array = []
+	var cut: Array = []
 	var judged := 0
 	for ts in [1.0, 2.0]:
 		GameState.set_text_size_scale(ts)
@@ -102,6 +111,14 @@ func test_the_live_menu_never_covers_the_one_choosing() -> void:
 				var body := Rect2(sprite.global_position + fig.position, fig.size)
 				var mr: Rect2 = (menu as Control).get_global_rect()
 				judged += 1
+				## A narrowed menu must still read: no row label wider than the box it is drawn in.
+				for l in (menu as Node).find_children("Label", "Label", true, false):
+					var lab := l as Label
+					if lab.is_queued_for_deletion() or not lab.is_visible_in_tree() or lab.get_parent().name.begins_with("Item") == false:
+						continue
+					var need: float = lab.get_theme_font("font").get_string_size(lab.text, HORIZONTAL_ALIGNMENT_LEFT, -1, lab.get_theme_font_size("font_size")).x
+					if need > lab.size.x + 0.5:
+						cut.append("text %.2f %s %s: '%s' needs %d px, has %d (menu %d wide)" % [ts, BS.FORMATION_NAMES[scene.current_formation], member.combatant_name, lab.text, int(need), int(lab.size.x), int(mr.size.x)])
 				if mr.intersects(body):
 					bad.append("text %.2f %s: %s's menu %s covers them %s" % [ts, BS.FORMATION_NAMES[scene.current_formation],
 						member.combatant_name, str(mr), str(body)])
@@ -112,3 +129,4 @@ func test_the_live_menu_never_covers_the_one_choosing() -> void:
 		await get_tree().process_frame
 	assert_eq(judged, 2 * BS.FORMATION_NAMES.size() * 5, "CONTROL: a menu opened for every member, every formation, both sizes")
 	assert_eq(bad, [], "%d covered:\n%s" % [bad.size(), "\n".join(bad.slice(0, 8))])
+	assert_eq(cut, [], "%d row labels cut by their own menu:\n%s" % [cut.size(), "\n".join(cut.slice(0, 8))])

@@ -178,8 +178,10 @@ func test_the_small_and_default_sizes_render_the_shipped_layout() -> void:
 		var m: Control = await _menu_at(scale)
 		assert_eq(int(m._row_h()), int(consts["ROW_HEIGHT"]),
 			"at %.0f%% the row height must be the authored %d" % [scale * 100.0, consts["ROW_HEIGHT"]])
-		assert_eq(int(m._rows_top()), int(consts["ROW_START_Y"]),
-			"at %.0f%% the rows must start at the authored %d" % [scale * 100.0, consts["ROW_START_Y"]])
+		assert_gte(int(m._rows_top()), int(consts["ROW_START_Y"]),
+			"at %.0f%% the rows start at or below the authored %d (got %d)" % [scale * 100.0, consts["ROW_START_Y"], int(m._rows_top())])
+		assert_gte(m._rows_top(), m._device_y() + m._device_h(),
+			"at %.0f%% the rows start below the device line" % [scale * 100.0])
 		assert_eq(int(m._device_y()), 30,
 			"at %.0f%% the subtitle must sit at the authored 30" % [scale * 100.0])
 		var x: Array = m._col_x()

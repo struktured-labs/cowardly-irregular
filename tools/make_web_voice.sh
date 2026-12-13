@@ -38,7 +38,7 @@ cd "$(cd "$(dirname "$0")/.." && pwd)"
 SRC_DIR="assets/audio/sfx"
 # Sorted: this box's find (bfs) returns a different order every run.
 _corpus() {
-    find "$SRC_DIR" -maxdepth 1 \( -name 'voice_*.ogg' ! -name 'voice_blip_*' -o -name 'boss_line_*.ogg' \) | sort
+    find "$SRC_DIR" -maxdepth 1 \( -name 'voice_*.ogg' ! -name 'voice_blip_*' -o -name 'boss_line_*.ogg' -o -name 'hero_line_*.ogg' \) | sort
 }
 if [ "${1:-}" = "--list" ]; then
     [ -d "$SRC_DIR" ] || { echo "[web-voice] no $SRC_DIR — wrong cwd?" >&2; exit 2; }

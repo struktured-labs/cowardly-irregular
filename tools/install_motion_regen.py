@@ -140,6 +140,11 @@ def install(monster: str, files: dict, strips_dir: Path, write: bool) -> dict:
                                             tags=", ".join(files[a].replace("__strip.png", "") for a in LAYOUT))
             if prior:
                 entry["source"] += " EARLIER (kept for its history; its ranges no longer apply): " + prior
+        # The strips came from an image model that may have turned the creature round. The PNG bytes changed, so the facing pin
+        # is stale: drop it, and test_every_monster_sheet_declares_the_way_it_faces stays red until somebody LOOKS.
+        entry.pop("facing_reviewed", None)
+        print(f"  FACING: {monster}'s PNG changed. Run tools/monster_facing_audit.py contact {monster}, check idle AND attack face "
+              f"right, `mirror` any frame that does not, then `declare {monster} left|right|front`.")
         man["monster_sheets"][monster] = entry
         indent = 2 if '\n  "' in raw else None
         open(MANIFEST, "w").write(json.dumps(man, indent=indent, ensure_ascii=False) + ("\n" if raw.endswith("\n") else ""))

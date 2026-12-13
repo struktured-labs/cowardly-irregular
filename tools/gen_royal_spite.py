@@ -19,7 +19,6 @@ numpy synthesis at 44.1 kHz mono, one deterministic seed.
 import re
 import subprocess
 import sys
-import tempfile
 import wave
 from pathlib import Path
 
@@ -27,6 +26,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gen_sequence_beats import SR, N, at, env, hp, lp, mix, sweep, t  # noqa: E402
+from repo_scratch import scratch_file  # noqa: E402
 
 SEED = 6011
 TARGET_LUFS = -11.1
@@ -102,26 +102,24 @@ def render():
     fade = N(.03)
     y[-fade:] *= np.linspace(1, 0, fade)
     y *= PEAK_CEILING / float(np.max(np.abs(y)))
-    tmp = Path(tempfile.mkdtemp()) / "probe.wav"
-    for _ in range(10):
-        _wav(y, tmp)
-        got = lufs(tmp)
-        if got is None:
-            raise SystemExit("REFUSING: the cue would not measure, so its level would be a guess")
-        y *= 10 ** ((TARGET_LUFS - got) / 20)
-        if np.max(np.abs(y)) > PEAK_CEILING:
-            y = np.tanh(y / PEAK_CEILING) * PEAK_CEILING
-    tmp.unlink()
+    with scratch_file("probe.wav") as tmp:
+        for _ in range(10):
+            _wav(y, tmp)
+            got = lufs(tmp)
+            if got is None:
+                raise SystemExit("REFUSING: the cue would not measure, so its level would be a guess")
+            y *= 10 ** ((TARGET_LUFS - got) / 20)
+            if np.max(np.abs(y)) > PEAK_CEILING:
+                y = np.tanh(y / PEAK_CEILING) * PEAK_CEILING
     return y
 
 
 def write(out):
     y = render()
-    wav = Path(tempfile.mkdtemp()) / "cue.wav"
-    _wav(y, wav)
-    Path(out).parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(wav), "-c:a", "libvorbis", "-q:a", "5", str(out)], check=True)
-    wav.unlink()
+    with scratch_file("cue.wav") as wav:
+        _wav(y, wav)
+        Path(out).parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(wav), "-c:a", "libvorbis", "-q:a", "5", str(out)], check=True)
     print("wrote %s (%.2fs)" % (out, len(y) / SR))
 
 
