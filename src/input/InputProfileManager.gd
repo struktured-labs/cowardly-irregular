@@ -1,11 +1,11 @@
 extends Node
 
 ## InputProfileManager - Manages controller button profiles and runtime remapping.
-## Handles 8BitDo SN30, 8BitDo Ultimate Pro 2, and Custom profiles.
+## Handles the Standard and Custom profiles.
 ## Persists custom bindings to user://input/controls.json.
 
 const CONFIG_PATH = "user://input/controls.json"
-const CONFIG_VERSION = 2
+const CONFIG_VERSION = 3
 
 ## Remappable actions (gamepad only - keyboard stays fixed)
 const REMAPPABLE_ACTIONS = [
@@ -15,16 +15,36 @@ const REMAPPABLE_ACTIONS = [
 	"battle_defer",
 	"battle_toggle_auto",
 	"ui_menu",
+	"battle_open_log",
+	"ui_field_menu",
 ]
 
 ## Human-readable labels for actions
 const ACTION_LABELS = {
+	## ⛔ WAS "Menu" — THE SAME STRING ui_menu CARRIES, on the screen whose entire job is naming
+	## controls. Settings → Controls listed two rows both reading "Menu", one bound to the north face
+	## and one to Start, with nothing on either row saying which opened what; the conflict line and
+	## the Test Buttons overlay read them out of the same table, so sharing a button printed
+	## "Menu & Menu". The same ambiguity already cost a hint: TutorialHints' quest-log line used
+	## {menu} — ui_menu, which opens SETTINGS in the field — and sent a lost player to a menu with no
+	## Quest Log. This action only ever opens the overworld menu (party, items, quests, save), and
+	## "field" is already player-facing vocabulary in the controls reference ("Party Chat (in the
+	## field)"). ui_menu keeps the bare "Menu": it is context-dependent (Settings in exploration,
+	## the autobattle editor in battle, the grind toggle in autogrind), so no one screen name fits.
+	"ui_field_menu": "Field Menu",
 	"ui_accept": "Confirm",
 	"ui_cancel": "Cancel",
 	"battle_advance": "Advance",
 	"battle_defer": "Defer",
 	"battle_toggle_auto": "Toggle Auto",
 	"ui_menu": "Menu",
+	"battle_open_log": "Battle Log",
+	## Not remappable, and present only so a conflict LINE can name them: `_update_conflict_display`
+	## reads this table with `.get(a, a)`, so without these a nav collision printed a raw action id.
+	"ui_up": "D-pad Up",
+	"ui_down": "D-pad Down",
+	"ui_left": "D-pad Left",
+	"ui_right": "D-pad Right",
 }
 
 ## Confirm sits on the EAST face when true — the SNES layout (Y X / B A). False puts it on
@@ -39,6 +59,13 @@ const BUTTON_NAMES := {
 	"nintendo": {4: "Minus", 6: "Plus", 7: "L-Stick", 9: "L", 10: "R"},
 	"xbox": {4: "Back", 6: "Start", 7: "L3", 9: "LB", 10: "RB"},
 	"playstation": {4: "Share", 6: "Options", 7: "L3", 9: "L1", 10: "R1"},
+}
+
+## The triggers are axes 4/5, not buttons, so no index table can name them; this is what each family prints.
+const TRIGGER_NAMES := {
+	"nintendo": ["ZL", "ZR"],
+	"xbox": ["LT", "RT"],
+	"playstation": ["L2", "R2"],
 }
 
 ## Face glyphs keyed by BUTTON INDEX (position) — SDL numbers by position, the silkscreen
@@ -56,6 +83,8 @@ const FACE_FAMILY_HINTS := [
 	["ps4", "playstation"], ["playstation", "playstation"], ["sony", "playstation"],
 	["switch", "nintendo"], ["nintendo", "nintendo"], ["pro controller", "nintendo"],
 	["snes", "nintendo"], ["sn30", "nintendo"], ["8bitdo", "nintendo"],
+	## A browser names a pad by gamepad.id (Chrome "Wireless Controller (... Vendor: 054c ...)", Firefox "054c-09cc-..."), so match the USB vendor too.
+	["vendor: 054c", "playstation"], ["054c-", "playstation"], ["vendor: 057e", "nintendo"], ["057e-", "nintendo"],
 ]
 
 ## Built-in profile definitions: action -> button index(es)
@@ -93,45 +122,41 @@ const PROFILE_STANDARD = {
 	"battle_advance": [10],    # RIGHT_SHOULDER (R) — matches "[R] Advance" hint bar
 	"battle_defer": [9],       # LEFT_SHOULDER (L) — matches "[L] Defer" hint bar
 	"battle_toggle_auto": [4], # BACK (Select/Minus)
-	"ui_menu": [6, 7],         # START + L3 — project.godot binds both; dropping 7 was a silent regression
-}
-
-const PROFILE_SN30 = {
-	"ui_accept": [1],          # B (East face)
-	"ui_cancel": [0],          # A (South face)
-	"battle_advance": [10],    # RIGHT_SHOULDER (R)
-	"battle_defer": [9],       # LEFT_SHOULDER (L)
-	"battle_toggle_auto": [4], # BACK (Select/Minus)
-	"ui_menu": [6, 7],         # START + L3 — project.godot declares both; dropping 7 here was the same silent loss already fixed in PROFILE_STANDARD
-}
-
-const PROFILE_ULTIMATE_PRO_2 = {
-	"ui_accept": [1],          # B (East face)
-	"ui_cancel": [0],          # A (South face)
-	# struktured 2026-07-18: on the actual 8BitDo Ultimate Pro 2 hardware, L physically sends button 10 and R sends button 9 — the Godot JOY_BUTTON_LEFT/RIGHT_SHOULDER constants (9/10) don't match this device's reported indices. Hint bar reads "[L] Defer · [R] Advance"; keep hardware matching the hint bar, not the constant names.
-	# 2026-07-29 ALIGNED. The swap above was measured on real hardware BEFORE ControllerMappings
-	# existed, when a raw index genuinely did not mean what the constant said. With a mapping
-	# registered, 9 IS the left shoulder and 10 IS the right by definition, so keeping the swap
-	# INVERTED Defer and Advance against the hint bar for anyone who picked this profile.
-	# Autodetect never reaches it (neither Ultimate 2 identity contains "ultimate pro 2", pinned
-	# by test) but it stays MANUALLY selectable, and it is the listed name closest to struktured's
-	# actual pad — the tempting choice. Aligning is correct under either half of the open
-	# retire-vs-keep ruling; that ruling now only decides whether the entry exists at all.
-	"battle_advance": [10],    # RIGHT_SHOULDER — aligned with Standard and the hint bar
-	"battle_defer": [9],       # LEFT_SHOULDER — aligned with Standard and the hint bar
-	"battle_toggle_auto": [4], # BACK (Select/Minus)
-	"ui_menu": [6, 7],         # START + L3 — project.godot declares both; dropping 7 here was the same silent loss already fixed in PROFILE_STANDARD
+	"ui_menu": [6],             # START. L3 moved to battle_open_log 2026-10-04 (struktured: "reuse L3"), deliberately, not dropped
+	"battle_open_log": [7],    # L3 — the full battle log
+	"ui_field_menu": [3],     # NORTH face — the field menu, rebindable since 2026-10-12
 }
 
 ## Profile names
-const PROFILE_NAMES = ["Standard", "8BitDo SN30", "8BitDo Ultimate Pro 2", "Custom"]
+const PROFILE_NAMES = ["Standard", "Custom"]
+
+## Profiles that no longer exist, and what a config naming one loads as. struktured 2026-10-31: the
+## "8BitDo SN30" and "8BitDo Ultimate Pro 2" entries bound exactly what Standard binds, so they were a
+## pad's NAME in the picker over the same table -- collapsed to Standard. Mapped rather than dropped,
+## so a player who picked one keeps their choice instead of reading an "unknown profile" warning.
+const RETIRED_PROFILES := {
+	"8BitDo SN30": "Standard",
+	"8BitDo Ultimate Pro 2": "Standard",
+}
 
 ## Device-name substrings (lowercased) → profile. First match wins; anything unmatched gets Standard.
-const PROFILE_AUTODETECT = [
-	["ultimate pro 2", "8BitDo Ultimate Pro 2"],
-	["sn30", "8BitDo SN30"],
-	["sf30", "8BitDo SN30"],
-]
+## Empty since 2026-10-31: every profile it routed to bound exactly Standard. It stays so a pad that
+## genuinely needs other bindings has somewhere to go.
+const PROFILE_AUTODETECT = []
+
+## Listed profiles that are DELIBERATELY identical to PROFILE_STANDARD, each with the reason its
+## entry still exists. Declaring it here is what makes the sameness a decision instead of a
+## coincidence — `test_a_listed_profile_says_what_it_is` reds on a listed profile that resolves to
+## Standard without an entry, AND on an entry whose profile has since diverged.
+##
+## ⛔ THE DEFECT THIS DEFENDS IS REACHABLE, NOT COSMETIC: `get_profile_bindings`' `_:` arm returns
+## PROFILE_STANDARD, so a name added to PROFILE_NAMES without a `match` arm becomes a profile the
+## player can select from ControlsMenu that silently changes nothing. That failure is invisible from
+## both sides — the picker shows the name, and the bindings are a valid profile.
+##
+## 📌 Reasons, not permission: there is no flag here that silences the guard. An entry is a sentence
+## a reader can disagree with, which is the only form that cannot become muscle memory.
+const PROFILE_ALIASES := {}
 
 ## Human-readable button labels by index — Godot 4 JoyButton enum.
 ## (Pre-2026-05-02 these labels were transcribed from Godot 3, which silently
@@ -203,11 +228,27 @@ func _on_joy_connection_changed(_device: int, connected: bool) -> void:
 	input_device_changed.emit(connected)
 
 
+const PAD_CONNECTED_SFX := "pad_connected"
+const PAD_DISCONNECTED_SFX := "pad_disconnected"
+## Pads already plugged in at launch report as connects once the joypad thread enumerates them; that is not a pad coming back.
+const PAD_BOOT_GRACE_MS := 2000
+
+
+## The toast sat in a corner a player watching the fight never looks at; the cue is heard. Same rule as the toast: only the LAST pad leaving.
+static func pad_change_cue(connected: bool, pads_left: int, since_boot_ms: int) -> String:
+	if connected:
+		return PAD_CONNECTED_SFX if since_boot_ms >= PAD_BOOT_GRACE_MS else ""
+	return PAD_DISCONNECTED_SFX if pads_left == 0 else ""
+
+
 ## Four systems listened for this signal and NONE told the player. A wireless pad that sleeps
 ## mid-battle left them watching a fight they could not control, with nothing on screen saying why.
 func _announce_pad_change(connected: bool) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
+	var cue := pad_change_cue(connected, Input.get_connected_joypads().size(), Time.get_ticks_msec())
+	if cue != "" and SoundManager:
+		SoundManager.play_ui(cue)
 	if connected:
 		Toast.show_success(self, "Controller connected")
 		return
@@ -242,10 +283,6 @@ func get_profile_bindings(profile_name: String) -> Dictionary:
 	match profile_name:
 		"Standard":
 			return PROFILE_STANDARD
-		"8BitDo SN30":
-			return PROFILE_SN30
-		"8BitDo Ultimate Pro 2":
-			return PROFILE_ULTIMATE_PRO_2
 		"Custom":
 			return custom_bindings
 		_:
@@ -308,6 +345,17 @@ func face_family_for_device(device_name: String) -> String:
 	return "xbox"
 
 
+## The pad buttons an action fires from. A profile action reads its profile row, with the face convention applied
+## (the table stores PRE-convention indices). An action the profile does not carry (dash, ability_zoom) reads its live
+## InputMap binding, which IS the physical button: it had NO pad answer here, so every hint fell to the keyboard key
+## and a pad player was told "A: Zoom" (struktured's .788 playtest, 2026-11-07).
+func _pad_indices_for(action: String) -> Array:
+	var bindings := get_profile_bindings(active_profile)
+	if bindings.has(action):
+		return face_convention_indices(action, bindings[action])
+	return get_current_button_indices(action)
+
+
 ## The glyph printed on the physical button an action currently fires from.
 func glyph_for_action(action: String, device_name: String = "") -> String:
 	var name := device_name
@@ -315,10 +363,7 @@ func glyph_for_action(action: String, device_name: String = "") -> String:
 		var pads := Input.get_connected_joypads()
 		name = Input.get_joy_name(pads[0]) if not pads.is_empty() else ""
 	var family: String = face_family_for_device(name)
-	var bindings := get_profile_bindings(active_profile)
-	if not bindings.has(action):
-		return "?"
-	var indices := face_convention_indices(action, bindings[action])
+	var indices := _pad_indices_for(action)
 	if indices.is_empty():
 		return "?"
 	var table: Dictionary = FACE_GLYPHS[family]
@@ -374,13 +419,7 @@ func button_name_for_action(action: String, device_name: String = "") -> String:
 	if name == "":
 		var pads := Input.get_connected_joypads()
 		name = Input.get_joy_name(pads[0]) if not pads.is_empty() else ""
-	var bindings := get_profile_bindings(active_profile)
-	if not bindings.has(action):
-		return ""
-	## ⛔ THE CONVENTION, LIKE ITS TWIN glyph_for_action DIRECTLY ABOVE. The table stores
-	## PRE-convention indices; without this the name is the button the player would press only
-	## while nintendo_mode is on. Two siblings reading one table, one of them applying the swap.
-	var indices: Array = face_convention_indices(action, bindings[action])
+	var indices: Array = _pad_indices_for(action)
 	if indices.is_empty():
 		return ""
 	var table: Dictionary = BUTTON_NAMES[face_family_for_device(name)]
@@ -405,6 +444,18 @@ func hint_for_action(action: String, device_name: String = "") -> String:
 		return ""
 	# First binding only; a legend is a reminder, not the full list.
 	return keys.split(" / ")[0]
+
+
+## "LT/RT" for the live pad's family, or "" with no pad (the caller names the key instead, as button_name_for_index).
+func trigger_pair_hint(device_name: String = "") -> String:
+	var name := device_name
+	if name == "":
+		var pads := Input.get_connected_joypads()
+		if pads.is_empty():
+			return ""
+		name = Input.get_joy_name(pads[0])
+	var pair: Array = TRIGGER_NAMES.get(face_family_for_device(name), [])
+	return "%s/%s" % pair if pair.size() == 2 else ""
 
 
 ## The face a button sits on, which is the ONLY name that is true on every pad. Indices match
@@ -452,24 +503,155 @@ func _replace_joypad_buttons(action: String, button_indices: Array) -> void:
 ## does not. Every other conflict is survivable and stays the player's business; this one removes
 ## the only way to undo itself, on the one screen where you would be standing when you made it.
 ## Keyboard X/Escape still works, which is exactly the consolation a couch player does not have.
+## ⛔ SECOND REFUSED PAIR, 2026-10-12: the field menu on Confirm or Cancel. struktured's first
+## controls report was "I enter the overworld menu with a confirm button or something" — dash shared
+## the opener's face, so every dash opened the menu. Making the menu REBINDABLE hands a player the
+## same defect to build by hand, on the two buttons they press most, so it is refused like the
+## lock-in rather than left as "the player's business" (struktured's call, 2026-10-12).
+## PAIRS, not a Dictionary of Arrays: the binding-coverage guard derives "a profile" from VALUE
+## SHAPE (deliberately, so a profile cannot hide by being named oddly), and a dict-of-arrays const
+## here read as a fourth profile whose buttons were action names.
+const FIELD_MENU_ACTION_ID := "ui_field_menu"
+
+const REFUSED_SHARES := [
+	["ui_accept", "ui_cancel"],
+]
+
+## Moving the MENU onto one of these is refused (struktured 2026-10-12). DIRECTIONAL, deliberately:
+## ⛔ I had it symmetric first and measured the cost — it also forbids moving CONFIRM onto the north
+## face, which is a binding players have always been allowed and which three existing guards use as
+## their free parking button. The asked-for rule was "refuse binding the menu onto Confirm/Cancel",
+## and the reverse direction is not a lock-in (Cancel still cancels, the Controls screen still
+## closes), so it stays the player's business like every other survivable conflict in this file.
+const FIELD_MENU_REFUSES := ["ui_accept", "ui_cancel"]
+
+## ⛔ UNIVERSAL-CONTEXT ACTIONS. Every menu reads these in every state, so a remappable action
+## landing on one collides EVERYWHERE rather than on one screen -- and they are not remappable
+## themselves, which is exactly why `detect_conflicts` could not see them: its corpus was
+## REMAPPABLE_ACTIONS alone, so it reported "Conflicts: None" for a collision it had no way to
+## reach. Adding them costs nothing at stock: no remappable action sits on 11-14.
+const NAVIGATION_ACTIONS := ["ui_up", "ui_down", "ui_left", "ui_right"]
+
+## ⛔ CONFIRM ON A NAVIGATION BUTTON LEAVES NO *PAD* WAY BACK, which is why this is a REFUSAL and
+## the other seven are only reported. Measured rather than asserted, because the first version of
+## this note claimed "every menu" and "no way back" and both were too strong:
+##   `MenuNav.step` precedes the `ui_accept` check in 21 of the 34 menus that read it -- the
+##   CONTROLS SCREEN among them (nav at :1196, accept at :1224), which is the only one that matters
+##   here, since it is where the bind would be undone. 5 menus check accept FIRST and 8 never
+##   check it, so the general claim was false and the load-bearing one is not.
+## On that screen the direction consumes the event and the accept arm below it never runs, so no
+## pad press can activate a row -- Reset included.
+##
+## ⚠️ TWO NON-PAD ESCAPES EXIST AND THE REFUSAL IS STILL RIGHT: the capture replaces JOYPAD events
+## only, so keyboard Confirm survives; and `ControlsMenu._on_row_click` activates a row from a
+## MOUSE click. So the stranded player is specifically pad-only -- which CLAUDE.md's "NO
+## MOUSE/CLICKING required" makes a designed-for population, not an edge case.
+const NAV_REFUSED_FOR := "ui_accept"
+
+
+## The actions that may not share a button with `action`.
+func _refused_partners(action: String) -> Array:
+	var out: Array = []
+	for pair in REFUSED_SHARES:
+		if pair[0] == action:
+			out.append(pair[1])
+		elif pair[1] == action:
+			out.append(pair[0])
+	if action == FIELD_MENU_ACTION_ID:
+		out.append_array(FIELD_MENU_REFUSES)
+	if action == NAV_REFUSED_FOR:
+		out.append_array(NAVIGATION_ACTIONS)
+	return out
+
+
 func binding_would_trap_the_player(action: String, button_indices: Array) -> Dictionary:
-	var other := ""
-	if action == "ui_cancel":
-		other = "ui_accept"
-	elif action == "ui_accept":
-		other = "ui_cancel"
-	if other == "":
-		return {"trapped": false, "reason": ""}
-	var other_buttons: Array = get_current_button_indices(other)
-	for b in button_indices:
-		if int(b) in other_buttons:
-			return {
-				"trapped": true,
-				"reason": "%s and %s would share %s — the Controls screen could not be closed on a pad"
-					% [ACTION_LABELS.get(action, action), ACTION_LABELS.get(other, other),
-					   get_button_label(int(b))],
-			}
+	for other in _refused_partners(action):
+		var other_buttons: Array = get_current_button_indices(other)
+		for b in button_indices:
+			if int(b) in other_buttons:
+				var why := "the Controls screen could not be closed on a pad"
+				if other in NAVIGATION_ACTIONS:
+					## Names what the player LOSES, not the collision: "shares D-pad Up" does not
+					## say that nothing can be confirmed afterwards.
+					why = "moving the cursor would also confirm, and no row could be activated to undo it"
+				elif action == "ui_field_menu" or other == "ui_field_menu":
+					## Name the button the PLAYER presses, which is whichever of the pair is not the
+					## menu — "every Menu press would also open the field menu" says nothing.
+					var presser: String = other if action == "ui_field_menu" else action
+					why = "every %s press would also open the field menu" % ACTION_LABELS.get(presser, presser)
+				return {
+					"trapped": true,
+					"reason": "%s and %s would share %s — %s"
+						% [ACTION_LABELS.get(action, action), ACTION_LABELS.get(other, other),
+						   get_button_label(int(b)), why],
+				}
 	return {"trapped": false, "reason": ""}
+
+
+## ⛔ PAD BUTTONS HANDLED RAW IN BATTLE BY CONTROLS THAT HAVE NO InputMap ACTION. Battle speed is
+## `JOY_BUTTON_Y` and Repeat-last-turn is `JOY_BUTTON_X`, both read straight off the event in
+## `BattleScene._input` -- so neither can be rebound and neither appears on the Controls screen.
+##
+## ⛔ A REMAPPABLE ACTION MOVED ONTO ONE OF THESE WINS, AND THE FIXED CONTROL GOES SILENTLY DEAD.
+## `BattleScene._input` checks the action arms FIRST (`:5390`-`:5458`) and the raw arms after
+## (`:5483`/`:5488`), and every arm calls `set_input_as_handled()` and returns. So rebinding the
+## battle log onto the north face opens the log and battle speed simply stops working -- with no
+## warning, nothing on the Controls screen naming it, and no way to discover the cause.
+## `binding_would_trap_the_player` cannot see this: it compares against other ACTIONS' indices, and
+## these are not actions at all.
+## ⛔ PAIRS, NOT A DICTIONARY OF ARRAYS -- the same choice `REFUSED_SHARES` makes above, for the
+## same reason, and I made the opposite one here and had the branch dropped from `.681` for it.
+## `test_input_profile_binding_coverage_regression._profiles()` derives "a profile" from VALUE
+## SHAPE -- any non-empty Dictionary whose every value is an Array -- deliberately, so a profile
+## cannot hide by being named oddly. A dict-of-arrays here IS that shape, so it was counted as a
+## fourth pad profile whose buttons were control names, and every arm demanding a profile cover
+## `ui_accept`/`ui_cancel` red.
+##
+## ⚠️ ONE BUTTON CAN CARRY MORE THAN ONE FIXED CONTROL, and they are lost in DIFFERENT contexts
+## from the same rebind (@cowir-autogrind, verified in GameLoop): `JOY_BUTTON_Y` is battle speed in
+## `BattleScene._input` AND the autogrind turbo toggle at `GameLoop._input:1279`, gated on
+## `LoopState.AUTOGRIND` with `ui_cancel` consuming above it at `:1274`. So the names stay a LIST --
+## the pair's second element -- and only the outer container changed.
+const FIXED_PAD_CONTROLS := [
+	[JOY_BUTTON_Y, ["Battle speed", "the autogrind turbo toggle"]],
+	[JOY_BUTTON_X, ["Repeat last turn"]],
+]
+
+
+## The control names a given pad button carries, or an empty list.
+func fixed_controls_on(button_index: int) -> Array:
+	for pair in FIXED_PAD_CONTROLS:
+		if int(pair[0]) == button_index:
+			return pair[1]
+	return []
+
+## The remappable actions whose arm runs BEFORE the raw arms in `BattleScene._input`, and which can
+## therefore shadow one. PINNED HERE, DERIVED IN THE GUARD: `test_a_rebind_cannot_silently_kill_a_
+## fixed_control` reads BattleScene's own source and reds if this list and the arm order disagree,
+## because the ordering lives in that file and a copy here would drift the day an arm moves.
+const SHADOWING_ACTIONS := ["ui_cancel", "battle_open_log", "battle_toggle_auto"]
+
+
+## ✅ A WARNING, NOT A REFUSAL, and the asymmetry is deliberate. This is recoverable -- the player
+## rebinds away and the fixed control returns -- and the north face is a binding players have always
+## been allowed (see FIELD_MENU_REFUSES for why the symmetric rule was rejected). What is missing is
+## not permission but INFORMATION: the shadowed control is absent from the Controls screen, so the
+## player cannot find out what they broke. So this names the cost and lets them choose.
+func binding_would_shadow_a_fixed_control(action: String, button_indices: Array) -> Dictionary:
+	if action not in SHADOWING_ACTIONS:
+		return {"shadows": false, "reason": ""}
+	for b in button_indices:
+		var idx := int(b)
+		var names: Array = fixed_controls_on(idx)
+		if not names.is_empty():
+			var lost: String = " and ".join(PackedStringArray(names))
+			var label: String = str(ACTION_LABELS.get(action, action))
+			return {
+				"shadows": true,
+				"reason": "%s is now %s, which also triggers %s. That cannot be rebound, so it will stop working until you move %s."
+					% [label, get_button_label(idx), lost, label],
+			}
+	return {"shadows": false, "reason": ""}
 
 
 func set_custom_binding(action: String, button_indices: Array) -> void:
@@ -537,6 +719,15 @@ func get_action_button_label(action: String) -> String:
 	return " / ".join(labels)
 
 
+## The FIRST keyboard key bound to an action ("X" for ui_accept in the emulator layout), or `fallback`
+## when it has none. Captions that name one key read it here, so a rebind moves them with it.
+func first_key_label(action: String, fallback: String) -> String:
+	var label := get_action_key_label(action)
+	if label == "" or label == "—":
+		return fallback
+	return label.split(" / ")[0]
+
+
 ## Read-only: derive a human-readable keyboard label for an action by
 ## scanning its current InputMap events. Used by ControlsMenu to surface
 ## kb bindings alongside gamepad bindings (per user request 2026-05-03:
@@ -545,23 +736,7 @@ func get_action_button_label(action: String) -> String:
 ## Returns "—" if the action has no key event. Joins multiple keys with
 ## " / " (matches the gamepad label format).
 func get_action_key_label(action: String) -> String:
-	if not InputMap.has_action(action):
-		return "—"
-	var events := InputMap.action_get_events(action)
-	var labels: Array[String] = []
-	for ev in events:
-		if ev is InputEventKey:
-			var ke := ev as InputEventKey
-			# Prefer keycode (logical) over physical_keycode for display so
-			# users see the printed key name, e.g. "L" instead of "OS-keycode-76".
-			var kc: Key = ke.keycode if ke.keycode != 0 else ke.physical_keycode
-			if kc == 0:
-				continue
-			var name := OS.get_keycode_string(kc)
-			if name == "":
-				continue
-			labels.append(name)
-	return " / ".join(labels) if labels.size() > 0 else "—"
+	return KeyLabel.all_keys(action)
 
 
 ## Read-only: same idea for mouse bindings. Returns "—" if no mouse event
@@ -595,7 +770,11 @@ func detect_conflicts() -> Array:
 	var conflicts = []
 	var button_to_actions: Dictionary = {}
 
-	for action in REMAPPABLE_ACTIONS:
+	## ⛔ REMAPPABLE **PLUS** UNIVERSAL-CONTEXT. The corpus was the remappable eight, so a collision
+	## with a navigation direction -- which every menu reads -- was structurally invisible and the
+	## screen said "Conflicts: None". Reporting one it cannot offer to rebind is strictly better
+	## than claiming none: the player can still move the REMAPPABLE half off it.
+	for action in REMAPPABLE_ACTIONS + NAVIGATION_ACTIONS:
 		var live: Array = get_current_button_indices(action)
 		if live.is_empty():
 			continue
@@ -700,6 +879,48 @@ func save_config() -> void:
 	print("[InputProfileManager] Config saved")
 
 
+## ⛔ ENFORCES STRUKTURED'S 2026-10-04 RULING ON CONFIGS THAT PREDATE IT. That day L3 moved from
+## `ui_menu` to `battle_open_log` ("reuse L3" — see PROFILE_STANDARD's own comment, "moved,
+## deliberately, not dropped"). The DEFAULTS were updated; saved Customs were not, and no version
+## bump migrated them. Measured on his own machine from the .684 log:
+##
+##     ui_menu         -> buttons [6, 7]      6 = START, 7 = L3
+##     battle_open_log -> buttons [7]         7 = L3
+##
+## Button 7 serves both, and in battle `GameLoop`'s ui_menu branch wins and opens the AUTOBATTLE
+## EDITOR instead of the log, consuming the press. The comment beside that branch records the same
+## shape being read before as "a pause menu he could not escape".
+##
+## 🔑 KEYED ON THE COLLISION AND ON THE DEFAULT, NOT ON THE BUTTON NUMBER. A button is reclaimed
+## only if it is in `ui_menu`, ALSO in `battle_open_log`, and NOT in the default `ui_menu` — i.e.
+## this config is holding a copy the default has since moved. That keeps a deliberate rebind: one
+## made AFTER this fix is written at version 3 and never reaches this code, and 6 (START) survives
+## because the default still claims it.
+func _migrate_moved_log_button(cfg_version: int) -> void:
+	if cfg_version >= 3:
+		return
+	if not (custom_bindings.has("ui_menu") and custom_bindings.has("battle_open_log")):
+		return
+	var menu: Array = custom_bindings["ui_menu"]
+	var log_btns: Array = custom_bindings["battle_open_log"]
+	var default_menu: Array = PROFILE_STANDARD.get("ui_menu", [])
+	var reclaimed: Array = []
+	for btn in menu.duplicate():
+		if btn in log_btns and not (btn in default_menu):
+			menu.erase(btn)
+			reclaimed.append(btn)
+	if reclaimed.is_empty():
+		return
+	## ⚠️ NEVER LEAVE ui_menu EMPTY. A config with ui_menu == battle_open_log exactly would strip
+	## every button and leave the player no way to open the menu — worse than the collision.
+	if menu.is_empty():
+		custom_bindings["ui_menu"] = default_menu.duplicate()
+		print("[InputProfileManager] ui_menu would have been emptied by the 2026-10-04 L3 move; restored the default %s" % str(default_menu))
+		return
+	custom_bindings["ui_menu"] = menu
+	print("[InputProfileManager] moved %s from Menu to Battle Log, per the 2026-10-04 default" % str(reclaimed))
+
+
 func load_config() -> void:
 	## Tick 167: file-missing stays silent (legitimate first-launch
 	## state — no config yet to load). FileAccess.open-fail and
@@ -733,6 +954,10 @@ func load_config() -> void:
 	# vanished with no console hint, presenting as "the game forgot my controller profile". Benign
 	# while PROFILE_NAMES only ever grows; the moment a profile is renamed or retired it becomes the
 	# difference between a diagnosable message and a mystery. Warn, then fall through to autodetect.
+	var saved_profile: String = str(data.get("active_profile", ""))
+	if RETIRED_PROFILES.has(saved_profile):
+		print("[InputProfileManager] Saved profile '%s' was retired; loading it as '%s'" % [saved_profile, RETIRED_PROFILES[saved_profile]])
+		data["active_profile"] = RETIRED_PROFILES[saved_profile]
 	if data.has("active_profile") and not (data["active_profile"] in PROFILE_NAMES):
 		push_warning("[InputProfileManager] Saved profile '%s' is not a known profile (known: %s) — falling back to autodetect. A profile was likely renamed or retired." % [str(data["active_profile"]), str(PROFILE_NAMES)])
 
@@ -754,9 +979,15 @@ func load_config() -> void:
 		## same reasoning as the unrecognised-profile warning above. Presence of the key IS the
 		## discriminator, so no version bump is needed: absent means pre-fix.
 		profile_chosen_by_user = bool(data.get("profile_chosen_by_user", true))
-		# v1 hardcoded "8BitDo Ultimate Pro 2" as the startup default, so a persisted copy of it is indistinguishable from a real choice — treat it as unset so autodetect can correct the L/R inversion it carries.
+		# v1 hardcoded "8BitDo Ultimate Pro 2" as the startup default, so a persisted copy of it is indistinguishable from a real choice — treat it as unset and let autodetect decide.
+		# ⚠️ ITS ORIGINAL REASON IS STALE AND SAYING SO IS THE POINT: this read "so autodetect can
+		# correct the L/R inversion it carries". That inversion came from a7bcec0d, which encoded one
+		# device's quirk and applied it to every pad; it was reverted, and PROFILE_ULTIMATE_PRO_2 is
+		# now byte-identical to PROFILE_STANDARD. So the migration no longer corrects any BINDING —
+		# what it still does is clear a choice the player never made, which is reason enough to keep
+		# it. A comment that justifies code by a mechanism that no longer exists is read as current.
 		var cfg_version: int = int(data.get("version", 1))
-		if cfg_version < 2 and active_profile == "8BitDo Ultimate Pro 2":
+		if cfg_version < 2 and saved_profile == "8BitDo Ultimate Pro 2":
 			profile_chosen_by_user = false
 
 	# Absent key keeps the east-confirm default rather than flipping a returning player's
@@ -781,5 +1012,9 @@ func load_config() -> void:
 			else:
 				coerced.append(int(val))
 			custom_bindings[action] = coerced
+
+	## cfg_version is declared inside a nested block above, so it is OUT OF SCOPE here -- read the
+	## version again from `data`, which is function-level.
+	_migrate_moved_log_button(int(data.get("version", 1)))
 
 	print("[InputProfileManager] Config loaded (profile: %s)" % active_profile)

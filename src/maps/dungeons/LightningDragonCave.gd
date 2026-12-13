@@ -1,8 +1,10 @@
 extends DragonCave
 class_name LightningDragonCaveScene
 
-## Stormspire Cavern — Lightning Dragon Voltharion awaits on Floor 5 (struktured 2026-09-06 depth pass).
-## Wide, short storm-lattice floors for a vertical/airy feel; one lever shortcut, one wind-funnel portal, one discharge trap.
+## Stormspire Cavern — Lightning Dragon Voltharion awaits on Floor 5 (struktured 2026-09-06 depth pass; 2026-10-06
+## maze pass; 2026-10-07 required-gate pass). Wide, short storm-lattice floors; one lever shortcut on floor 1,
+## one wind-funnel portal. Floors 2-4 each gate the stairs down: floor 2 a conductor pylon powered by pushing a
+## block onto it, floor 3 a small-key vault (K/G), floor 4 a lever (flip).
 
 func _init() -> void:
 	cave_name = "Stormspire Cavern"
@@ -16,7 +18,7 @@ func _init() -> void:
 	floor_layouts = {
 		1: [
 			"MMMMMMMMMMMMMMMMMMMM",
-			"MM..............M..M",
+			"MM.c.........c..M..M",
 			"MM.....L..U.....M.TM",
 			"MM..............M..M",
 			"MM..............MMMM",
@@ -24,7 +26,7 @@ func _init() -> void:
 			"MMM.MMMMMMMMMMMM.MMM",
 			"MMM.MMMMMMMMMMMM.MMM",
 			"MMM.MMMMMMMMMMMM.MMM",
-			"MM................MM",
+			"MM.......S........MM",
 			"MM................MM",
 			"MM...D............MM",
 			"MM.......T........MM",
@@ -34,55 +36,55 @@ func _init() -> void:
 		],
 		2: [
 			"MMMMMMMMMMMMMMMMMMMM",
-			"MMMMMMMMMMMMMMMMMMMM",
-			"MM................MM",
-			"MM................MM",
-			"MM..S.............MM",
-			"MM....M......M.T..MM",
-			"MM.......M........MM",
-			"MM................MM",
-			"MM....M......M....MM",
-			"MM.........M......MM",
-			"MM.............c..MM",
-			"MM................MM",
-			"MM..D.....U.......MM",
-			"MM................MM",
+			"MD........M.......MM",
+			"M.MMMMMMM.M.MMMMMMMM",
+			"M.....M...M.......MM",
+			"MXMMM.M.MMMMMMM.M.MM",
+			"MJM...M.M.....M.M.MM",
+			"MMM.MMM.M.MMM.M.M.MM",
+			"M...M...M.M...M.M.MM",
+			"M.MMM.MMM.M.MMMMM.MM",
+			"M.M...MT..M...M...MM",
+			"M.M.MMMMM.MMM.M.M.MM",
+			"M.M.M.....M...M.M.MM",
+			"M.M.M.MMMMM.M.M.M.MM",
+			"M...O.MT........MUMM",
 			"MMMMMMMMMMMMMMMMMMMM",
 			"MMMMMMMMMMMMMMMMMMMM",
 		],
 		3: [
 			"MMMMMMMMMMMMMMMMMMMM",
-			"MMMMMMMMMMMMMMMMMMMM",
-			"MM................MM",
-			"MM................MM",
-			"MM..T.............MM",
-			"MM................MM",
-			"MM................MM",
-			"MM................MM",
-			"MM................MM",
-			"MM................MM",
-			"MM................MM",
-			"MM................MM",
-			"MM..D.....U.......MM",
-			"MM................MM",
+			"MD..............MTMM",
+			"M.MMMMMMMMMMMMM.M.MM",
+			"M...........MTM.M.MM",
+			"MMMMMMMMM.M.M.M.M.MM",
+			"M.........M.M...M.MM",
+			"M.MMMMMMMMM.M.M.M.MM",
+			"M.MK....M.....M...MM",
+			"M.MMMMM.M.MMMMMMM.MM",
+			"M.M.....M.M.....M.MM",
+			"M.M.MMMMM.M.MMM.M.MM",
+			"M.M.......M.M.M...MM",
+			"M.MMMMMMMMM.M.MMMMMM",
+			"M...........G....UMM",
 			"MMMMMMMMMMMMMMMMMMMM",
 			"MMMMMMMMMMMMMMMMMMMM",
 		],
 		4: [
 			"MMMMMMMMMMMMMMMMMMMM",
-			"MM.....MMMMMMMMMMMMM",
-			"MM..T..MMMMMMMMMMMMM",
-			"MM.....MMMMMMMMMMMMM",
-			"MM.....MMMMMMMMMMMMM",
-			"MMMMMMMMMMMMMMMMMMMM",
-			"MM................MM",
-			"MM..L.............MM",
-			"MM..D...........c.MM",
-			"MM................MM",
-			"MM........U.......MM",
-			"MMMMMMMMMMMMMMMMMMMM",
-			"MMMMMMMMMMMMMMMMMMMM",
-			"MMMMMMMMMMMMMMMMMMMM",
+			"MD..M.M...........MM",
+			"M.M.M.M.MMMMMMMMM.MM",
+			"M.M.M...M.....M...MM",
+			"M.M.MMMMM.MMM.M.MMMM",
+			"M.M.......MTM.M...MM",
+			"M.MMMMM.MMM.M.M.M.MM",
+			"M....LM.....M.M.M.MM",
+			"MMM.MMM.M.MMM.MMM.MM",
+			"M.M.....M.....M...MM",
+			"M.MMMMMMMMMMMMM.M.MM",
+			"M...M...M.....M.M.MM",
+			"MMM.M.M.MMM.M.M.M.MM",
+			"MT....M.....M...MUMM",
 			"MMMMMMMMMMMMMMMMMMMM",
 			"MMMMMMMMMMMMMMMMMMMM",
 		],
@@ -110,18 +112,19 @@ func _init() -> void:
 		1: {"entrance": Vector2(10, 11)},
 	}
 
+	## Each floor re-levels its species ("@L<n>") toward the boss, so the cave is a fight and pays its level's EXP.
 	floor_encounter_pools = {
-		1: ["goblin", "bat", "skeleton"],
-		2: ["goblin", "bat", "skeleton"],
-		3: ["goblin", "bat"],
-		4: ["goblin", "bat", "skeleton"],
+		1: ["goblin@L16", "bat@L16", "skeleton@L16"],
+		2: ["goblin@L17", "bat@L17", "skeleton@L17"],
+		3: ["goblin@L17", "bat@L17"],
+		4: ["goblin@L18", "bat@L18", "skeleton@L18"],
 		5: [],
 	}
 
 	switch_effects = {
 		"sw0": {"flip": [[16, 2]]},
 		"sw1": {"trap": "encounter"},
-		"sw2": {"flip": [[4, 5]]},
+		"sw2": {"flip": [[1, 8]]},
 	}
 	forced_item_chests = {
 		"lightning_dragon_cave_f1_c0": "equipment:thunder_rod",
@@ -135,11 +138,13 @@ const _LORE := {
 		{"pos": Vector2(9, 1), "text": "Stormspire Cavern. The lever hums. So does everything else, unfortunately."},
 	],
 	2: [
-		{"pos": Vector2(9, 2), "text": "Tesla Lattice: the pillars aren't decoration, they're insurance."},
-		{"pos": Vector2(4, 12), "text": "A wind funnel. It goes up. Whether YOU go up with it is your problem."},
+		{"pos": Vector2(2, 1), "text": "The pylon needs weight on it. There's a block for that."},
 	],
 	3: [
-		{"pos": Vector2(9, 2), "text": "The Charged Court. Surprisingly calm. Suspiciously calm."},
+		{"pos": Vector2(2, 1), "text": "The way on is locked. The key is somewhere in this maze."},
+	],
+	4: [
+		{"pos": Vector2(2, 1), "text": "A lever, conveniently unlabeled. What could possibly go wrong."},
 	],
 	5: [
 		{"pos": Vector2(9, 11), "text": "Spire Summit. Voltharion has been counting the milliseconds until you arrived."},
@@ -152,7 +157,7 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 	for entry in (_LORE.get(floor_num, []) as Array):
 		var sign := Signpost.new()
 		sign.sign_text = str(entry["text"])
-		sign.position = (entry["pos"] as Vector2) * TILE_SIZE
+		sign.position = _sign_position(Vector2i(entry["pos"] as Vector2), floor_num)
 		transitions.add_child(sign)
 
 
@@ -188,3 +193,7 @@ func _get_boss_intro_dialogue() -> Array:
 ## storm-violet
 func _get_dungeon_ambient() -> Color:
 	return Color(0.32, 0.30, 0.46)
+
+
+func _get_ambient_fx_theme() -> String:
+	return "storm"

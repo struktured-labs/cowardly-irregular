@@ -78,6 +78,28 @@ const PADDING_SIDE:   int   = 16
 const PADDING_BOTTOM: int   = 12
 const ROW_FONT_SIZE:  int   = 18
 const HINT_FONT_SIZE: int   = 13
+## The hint names the player's own keys, so it wraps rather than trims or shrinks when even a widened panel cannot hold it.
+## The hint row and the gaps around it at 100%, kept so the derived panel is identical there.
+const HINT_ROW_H:      int  = 24
+const HINT_GAP_TOP:    int  = 8
+const HINT_GAP_BOTTOM: int  = 8
+
+
+## Row pitch grows with the row font and never falls below the shipped 40: smaller text in the same
+## box is fine, larger text in it is clipped glyphs.
+static func row_h() -> int:
+	return maxi(ROW_H, TextScale.scaled(ROW_FONT_SIZE) + ROW_H - ROW_FONT_SIZE)
+
+
+static func hint_h() -> int:
+	return maxi(HINT_ROW_H, TextScale.scaled(HINT_FONT_SIZE) + HINT_ROW_H - HINT_FONT_SIZE)
+
+
+## The panel widens with the text, because the rows ellipsis-trim to their box: in a fixed box, bigger
+## text shows LESS of an LLM-written choice than it did at 100%.
+static func panel_width(viewport_w: float) -> int:
+	var want: int = maxi(PANEL_W_TARGET, int(round(float(PANEL_W_TARGET * TextScale.scaled(100)) / 100.0)))
+	return mini(want, int(viewport_w) - 40)
 
 ## Position offset from the upper-center anchor of the viewport.
 ## NPCDialogue/CutsceneDialogue occupies the bottom ~170 px of the
@@ -118,6 +140,13 @@ var _result:      String        = CHOICE_CANCELLED
 ## Same field lock as the dialogue box. The prompt appears after the line closes, and Enter is also Settings.
 var _field_lock_id: String = ""
 var _holds_field_lock: bool = false
+## Confirm is ignored for this long after the menu appears, and until the
+## player has released accept or click. The press that closed the NPC's last
+## line — or a held / buffered one — must not pick option 1.
+const CONFIRM_LOCKOUT_SEC: float = 0.35
+var _lockout_until_msec: int = 0
+var _accept_released: bool = false
+var _mouse_released: bool = false
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
@@ -147,6 +176,7 @@ func present(choices: Array) -> String:
 	_build_ui()
 	_highlight()
 	_hold_field_lock()
+	_arm_confirm_guard()
 
 	# Wait for the player to make a choice or cancel.
 	await _wait_for_resolution()
@@ -175,6 +205,7 @@ func _exit_tree() -> void:
 func _process(_delta: float) -> void:
 	if _active:
 		_hold_field_lock()
+		_tick_confirm_guard()
 	else:
 		_drop_field_lock()
 
@@ -241,10 +272,15 @@ func _build_ui() -> void:
 	# Clamp panel width to viewport so it never bleeds off-screen-right
 	# (LLM choice text already gets ellipsis-trimmed inside the label).
 	var vp_size: Vector2 = get_viewport_rect().size
-	_panel_w = mini(PANEL_W_TARGET, int(vp_size.x) - 40)
+	_panel_w = panel_width(vp_size.x)
 
-	# Calculate panel height from number of choices.
-	var panel_h: int = PADDING_TOP + _choices.size() * ROW_H + PADDING_BOTTOM + 28  # +28 for hint row
+	# Height derived from where the hint actually ends, not from a magic tail.
+	var hint_y: int = PADDING_TOP + _choices.size() * row_h() + HINT_GAP_TOP
+	_hint_label = Label.new()
+	_hint_label.text = hint_text(cancellable)  # resolved per present(): a pad plugged in mid-scene changes the cap
+	_hint_label.add_theme_font_size_override("font_size", TextScale.scaled(HINT_FONT_SIZE))
+	var hint_box_h: int = _hint_box_h(_hint_label.text)
+	var panel_h: int = hint_y + hint_box_h + HINT_GAP_BOTTOM
 
 	_panel = RetroPanel.create_panel(
 		_panel_w,
@@ -267,16 +303,19 @@ func _build_ui() -> void:
 	for i in _choices.size():
 		var row := Label.new()
 		row.text = "  " + _choices[i]
-		row.add_theme_font_size_override("font_size", ROW_FONT_SIZE)
+		row.add_theme_font_size_override("font_size", TextScale.scaled(ROW_FONT_SIZE))
 		row.add_theme_color_override("font_color", COL_ROW_NORMAL)
-		row.position  = Vector2(PADDING_SIDE, PADDING_TOP + i * ROW_H)
-		row.size      = Vector2(_panel_w - PADDING_SIDE * 2, ROW_H)
-		# Long LLM-generated choices used to bleed past the panel and off
-		# the right edge of the viewport (clip_text=false +
-		# OVERRUN_NO_TRIMMING). Clip to label rect and ellipsis-trim so
-		# the menu always stays inside the panel.
+		row.position  = Vector2(PADDING_SIDE, PADDING_TOP + i * row_h())
+		# Clip and trim BEFORE the size, not after: a Label cannot be sized below its content
+		# minimum, and clip_text is what collapses that minimum. Assigned the other way round, an
+		# 85-character choice clamped the row to 651px inside a 640px panel and drew 27px of itself
+		# past the right edge -- at the shipped default, which is what the old comment here missed.
 		row.clip_text = true
 		row.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		# Deferred, because a Label's content minimum is recomputed on a later pass: assigned in this
+		# frame the size clamps against the UNCLIPPED minimum, which is how an 85-character choice
+		# ended up 651px wide in a 640px panel even with clip_text set first.
+		row.set_deferred("size", Vector2(_panel_w - PADDING_SIDE * 2, row_h()))
 		row.mouse_filter = Control.MOUSE_FILTER_STOP
 		_panel.add_child(row)
 		_row_nodes.append(row)
@@ -294,24 +333,36 @@ func _build_ui() -> void:
 	# Divider above hint.
 	var div := ColorRect.new()
 	div.color    = Color(0.3, 0.4, 0.6, 0.7)
-	div.position = Vector2(PADDING_SIDE, PADDING_TOP + _choices.size() * ROW_H + 4)
+	div.position = Vector2(PADDING_SIDE, PADDING_TOP + _choices.size() * row_h() + 4)
 	div.size     = Vector2(_panel_w - PADDING_SIDE * 2, 2)
 	_panel.add_child(div)
 
 	# Hint row.
-	_hint_label = Label.new()
-	_hint_label.text = hint_text(cancellable)  # resolved per present(): a pad plugged in mid-scene changes the cap
-	_hint_label.position = Vector2(PADDING_SIDE, PADDING_TOP + _choices.size() * ROW_H + 8)
-	_hint_label.size     = Vector2(_panel_w - PADDING_SIDE * 2, 24)
-	_hint_label.add_theme_font_size_override("font_size", HINT_FONT_SIZE)
+	_hint_label.position = Vector2(PADDING_SIDE, float(hint_y))
 	_hint_label.add_theme_color_override("font_color", COL_HINT)
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_label.clip_text = false
 	_hint_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	_panel.add_child(_hint_label)
+	# Wrap after joining the tree, then drop the stale one-line minimum before sizing (adhoc 27540/27483).
+	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_hint_label.update_minimum_size()
+	var hint_size := Vector2(_panel_w - PADDING_SIDE * 2, hint_box_h)
+	_hint_label.size = hint_size
+	_hint_label.set_deferred("size", hint_size)
 
 
 # ── Input handling ────────────────────────────────────────────────────────────
+
+## The hint row's height: one shipped row, plus a line for each extra line the hint wraps to in the panel's room.
+func _hint_box_h(text: String) -> int:
+	var px: int = TextScale.scaled(HINT_FONT_SIZE)
+	var room: float = float(_panel_w - PADDING_SIDE * 2)
+	var font: Font = UiFont.of(_hint_label)
+	var line_h: float = font.get_height(px)
+	var n: int = maxi(1, int(round(font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, room, px).y / line_h)))
+	return hint_h() + (int(ceil(line_h)) + get_theme_constant(&"line_spacing", &"Label")) * (n - 1)
+
 
 func _input(event: InputEvent) -> void:
 	if not _active:
@@ -347,7 +398,8 @@ func _input(event: InputEvent) -> void:
 		_move_selection(1)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_accept"):
-		_confirm()
+		if _accept_is_ready():
+			_confirm()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_cancel"):
 		if cancellable:
@@ -380,6 +432,45 @@ func _highlight() -> void:
 		else:
 			row.add_theme_color_override("font_color", COL_ROW_NORMAL)
 			row.text = "  " + _choices[i]
+
+
+func _arm_confirm_guard() -> void:
+	_lockout_until_msec = Time.get_ticks_msec() + int(round(CONFIRM_LOCKOUT_SEC * 1000.0))
+	_accept_released = not Input.is_action_pressed("ui_accept")
+	_mouse_released = not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	_set_row_clicks_enabled(false)
+
+
+func _confirm_lockout_elapsed() -> bool:
+	return Time.get_ticks_msec() >= _lockout_until_msec
+
+
+func _accept_is_ready() -> bool:
+	return _confirm_lockout_elapsed() and _accept_released
+
+
+func _mouse_is_ready() -> bool:
+	return _confirm_lockout_elapsed() and _mouse_released
+
+
+func _set_row_clicks_enabled(enabled: bool) -> void:
+	for row in _row_nodes:
+		if not is_instance_valid(row):
+			continue
+		for child in row.get_children():
+			if child is BaseButton:
+				(child as BaseButton).disabled = not enabled
+				(child as BaseButton).mouse_filter = (
+					Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
+				)
+
+
+func _tick_confirm_guard() -> void:
+	if not Input.is_action_pressed("ui_accept"):
+		_accept_released = true
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_mouse_released = true
+	_set_row_clicks_enabled(_mouse_is_ready())
 
 
 func _confirm() -> void:
@@ -420,6 +511,8 @@ func _on_row_hover(idx: int) -> void:
 
 
 func _on_row_click(idx: int) -> void:
+	if not _mouse_is_ready():
+		return
 	if idx < 0 or idx >= _choices.size():
 		return
 	_selection = idx

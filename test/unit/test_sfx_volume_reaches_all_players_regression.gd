@@ -125,6 +125,9 @@ func test_no_sfx_player_is_left_on_master() -> void:
 	for path in files:
 		if path.ends_with("SoundManager.gd"):
 			continue
+		## SoundManager-owned too: its voices follow the MUSIC slider, checked at runtime by test_the_music_slider_reaches_every_voice.
+		if path.ends_with("AmbientSoundscape.gd"):
+			continue
 		var src := FileAccess.get_file_as_string(path)
 		var creates := src.count("AudioStreamPlayer.new()")
 		if creates == 0:
@@ -194,8 +197,13 @@ func test_every_soundmanager_player_is_reachable_from_a_slider() -> void:
 	if mpb != null:
 		mpb.volume_db = SILENCE_FLOOR_DB
 
+	## The Voice bus (2026-11-30) is a third slider: speech is reachable from Voice Volume, not SFX.
+	var voice_idx := AudioServer.get_bus_index("Voice")
+	var voice_restore := AudioServer.get_bus_volume_db(voice_idx) if voice_idx != -1 else 0.0
+	var voice_mute_restore := AudioServer.is_bus_mute(voice_idx) if voice_idx != -1 else false
 	SoundManager.set_sfx_volume(1.0)
 	SoundManager.set_music_volume(1.0)
+	SoundManager.set_voice_volume(1.0)
 	var loud_own: Dictionary = {}
 	var loud_bus: Dictionary = {}
 	for p in players:
@@ -204,6 +212,7 @@ func test_every_soundmanager_player_is_reachable_from_a_slider() -> void:
 
 	SoundManager.set_sfx_volume(0.0)
 	SoundManager.set_music_volume(0.0)
+	SoundManager.set_voice_volume(0.0)
 	var unreachable: Array = []
 	for p in players:
 		## A player parked at the silence floor cannot be "still audible with the
@@ -216,11 +225,15 @@ func test_every_soundmanager_player_is_reachable_from_a_slider() -> void:
 		var own_dropped: bool = p.volume_db < loud_own[p.name]
 		var bus_dropped: bool = bus_state.call(p) < loud_bus[p.name]
 		if not (own_dropped or bus_dropped):
-			unreachable.append("%s (bus=%s) held %.1f dB on a bus at %.1f dB with BOTH sliders at zero"
+			unreachable.append("%s (bus=%s) held %.1f dB on a bus at %.1f dB with EVERY slider at zero"
 				% [p.name, str(p.bus), p.volume_db, bus_state.call(p)])
 
 	SoundManager.set_sfx_volume(1.0)
 	SoundManager.set_music_volume(1.0)
+	SoundManager.set_voice_volume(1.0)
+	if voice_idx != -1:
+		AudioServer.set_bus_volume_db(voice_idx, voice_restore)
+		AudioServer.set_bus_mute(voice_idx, voice_mute_restore)
 	AudioServer.set_bus_volume_db(sfx_idx, sfx_restore)
 	AudioServer.set_bus_mute(sfx_idx, sfx_mute_restore)
 	if mpb != null:

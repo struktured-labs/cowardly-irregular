@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+""":"
+echo "$0 is a Python script: run it with python3, not bash" >&2; exit 2
+":"""
 """Arms for check_web_audio_tier.py, each proved to fire AND to stay quiet.
 
 Fixtures are synthetic GDPC v2 files — a real header and a real file table, sizes declared, no
@@ -171,6 +174,35 @@ def main():
         ec, out = run(pck, tier, f"--stage={stage}", "--require-under-cache-line")
         check("a TABLE total over the line does not fire — the FILE decides", ec, 0, out, "UNDER the cache line")
 
+        # ── THE PER-VISIT CLAIM IS CONDITIONAL ON THE SERVICE WORKER, ALL FOUR STATES.
+        #    The size fact is true in every one; the sentence after the dash is not. The tool
+        #    used to assert "re-downloads the whole build every visit" unconditionally, and one
+        #    real run printed that four lines after pck_cache_report.sh measured the opposite on
+        #    the same build.
+        #    ⛔ Each arm pins the REASON, not the exit code: the verdict is identical (advisory,
+        #       exit 0) in all four states, so an exit-only arm cannot tell them apart.
+        pck, tier, stage = build(sub("sw"), names, file_pad=LINE)
+        swf = os.path.join(os.path.dirname(pck), "index.service.worker.js")
+
+        ec, out = run(pck, tier, f"--stage={stage}")
+        check("no worker -> re-downloads every visit", ec, 0, out, "no service worker in this build")
+
+        with open(swf, "w") as f:
+            f.write("const CACHEABLE_FILES = ['index.wasm'];\n")
+        ec, out = run(pck, tier, f"--stage={stage}")
+        check("worker without index.pck -> re-downloads", ec, 0, out, "does NOT name index.pck")
+
+        with open(swf, "w") as f:
+            f.write("const CACHEABLE_FILES = ['index.wasm', 'index.pck'];\n")
+        ec, out = run(pck, tier, f"--stage={stage}")
+        check("worker naming index.pck -> warms once", ec, 0, out, "warms the cache once")
+        check("...and drops the re-download claim", 0 if "every visit" not in out else 1, 0)
+
+        # The flag asks about BYTES, so it still fires with a covering worker. Only the wording
+        # was ever conditional, and an arm that let the worker suppress it would be wrong.
+        ec, out = run(pck, tier, f"--stage={stage}", "--require-under-cache-line")
+        check("--require-under-cache-line still fails WITH a covering worker", ec, 5, out, "AT OR OVER")
+
         # ── without --stage: the basename join, which must REFUSE a collision rather than pick.
         pck, tier, stage = build(sub("k"), names, dup="track013")
         ec, out = run(pck, tier)
@@ -191,6 +223,20 @@ def main():
         check("an EMPTY tier is BLOCKED, not vacuously passed", ec, 2, out, "satisfy every ratio")
         ec, out = run(pck, tier, "--stage=/nonexistent/stage")
         check("a --stage that is not a directory is BLOCKED", ec, 2, out, "WEAKER question")
+
+        # ── desktop_only: transcoded with the tier, kept out of the Web pck. Not owed; and the
+        #    CONTROL is the same pck without the flag, which must fail on the missing track.
+        pck, tier, stage = build(sub("do"), names, skip_entry="track042")
+        os.makedirs(os.path.join(stage, "data"), exist_ok=True)
+        man = os.path.join(stage, "data", "music_manifest.json")
+        with open(man, "w") as f:
+            f.write('{"t": {"file": "res://assets/audio/music/track042.ogg", "desktop_only": true}}')
+        ec, out = run(pck, tier, f"--stage={stage}", "--expect-tracks=160")
+        check("a desktop_only track absent from the pck passes", ec, 0, out, "desktop_only: 1 tier track")
+        with open(man, "w") as f:
+            f.write('{"t": {"file": "res://assets/audio/music/track042.ogg"}}')
+        ec, out = run(pck, tier, f"--stage={stage}")
+        check("CONTROL: the same pck without the flag FAILS", ec, 5, out, "track042")
 
         # ── --subdir: the web VOICE tier lives under assets/audio/sfx and brings its own bands.
         #    Voice lines are ~16 KB, so the fixed import overhead weighs more than on a 500 KB

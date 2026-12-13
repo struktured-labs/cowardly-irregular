@@ -36,6 +36,9 @@
 class_name RebalanceDaemon
 extends RefCounted
 
+## Every line consider() writes to the player's log, as a value a test can count.
+signal logged(line: String)
+
 ## Trigger types — what kind of event provoked a rebalance consideration.
 ## Match EventLog.TYPE_* constants where there's overlap so the daemon
 ## can be wired without translation.
@@ -44,6 +47,19 @@ const TRIGGER_BOSS_DEFEAT := "boss_defeat"
 const TRIGGER_AREA_ENTERED := "area_entered"
 const TRIGGER_LEVEL_UP := "level_up"
 const TRIGGER_MANUAL := "manual"
+## Throttled only by EACH OTHER: a boss win's own level_up claimed the window and its boss_defeat was dropped (11 in his logs).
+const SIGNIFICANT_TRIGGERS: Array[String] = [TRIGGER_PARTY_WIPE, TRIGGER_BOSS_DEFEAT]
+
+## What each trigger MEANS, spelled out for the model. The prompt used to carry the bare name, so the model invented
+## the implication: his saves hold XP boosts applied for entering Eldertree Hollow and Sandrift and for a level-up,
+## each at exactly the 0.7 auto-apply threshold. Progress is not a difficulty signal; only the evidence is.
+const EVENT_MEANINGS := {
+	TRIGGER_PARTY_WIPE: "The whole party was defeated. This is the strongest sign the game may be TOO HARD here.",
+	TRIGGER_BOSS_DEFEAT: "The party beat a boss. That is evidence they CAN handle this part of the game; it is never by itself a reason to make anything easier or more generous.",
+	TRIGGER_AREA_ENTERED: "The player walked into a new area. That says nothing about difficulty by itself: judge ONLY from the recent events, and choose no_change unless they show the party struggling or coasting.",
+	TRIGGER_LEVEL_UP: "A party member levelled up, so the party just got STRONGER. That is progress, not a difficulty problem: making the game easier or more generous because of it compounds the gain. Choose no_change unless the recent events show a real problem.",
+	TRIGGER_MANUAL: "The player asked for a review of the difficulty curve. Judge from the recent events.",
+}
 
 
 ## Schema the LLM response must match. LLMService._guard_json validates
@@ -59,12 +75,31 @@ const TRIGGER_MANUAL := "manual"
 ## entry checks happen later.
 ## reason — short prose explanation for the diegetic "what did the AI
 ## change for me" surface.
+## `deltas` is checked in request_llm_proposal, not here: a no_change reply may leave it out, and the guard would drop it.
 const REBALANCE_SCHEMA: Dictionary = {
 	"verdict":    ["nudge_easier", "nudge_harder", "no_change"],
 	"confidence": "float",
-	"deltas":     "Array",
 	"reason":     "String",
 }
+
+
+## What the server constrains the reply to. Built from the guard above it had no `deltas`, so a nudge could not say what it moved.
+static func wire_schema() -> Dictionary:
+	var delta := {
+		"type": "object",
+		"properties": {"constant": {"enum": ALLOWED_CONSTANTS}, "multiplier": {"type": "number"}, "reason": {"type": "string"}},
+		"required": ["constant", "multiplier", "reason"],
+	}
+	return {
+		"type": "object",
+		"properties": {
+			"verdict": {"enum": REBALANCE_SCHEMA["verdict"]},
+			"confidence": {"type": "number"},
+			"deltas": {"type": "array", "maxItems": 1, "items": delta},
+			"reason": {"type": "string"},
+		},
+		"required": ["verdict", "confidence", "deltas", "reason"],
+	}
 
 
 ## Safe multiplier band. Deltas outside [SAFE_DELTA_MIN, SAFE_DELTA_MAX]
@@ -72,6 +107,9 @@ const REBALANCE_SCHEMA: Dictionary = {
 ## settings panel can be more/less conservative later.
 const SAFE_DELTA_MIN: float = 0.85
 const SAFE_DELTA_MAX: float = 1.15
+
+## Triggers that say nothing about difficulty by themselves (EVENT_MEANINGS); a nudge from one is never applied unasked.
+const NO_EVIDENCE_TRIGGERS: Array[String] = [TRIGGER_LEVEL_UP, TRIGGER_AREA_ENTERED]
 
 ## Confidence threshold for auto-apply. Below this and the proposal
 ## goes to review even if deltas are in the safe band.
@@ -120,6 +158,8 @@ var min_consideration_interval_sec: float = 60.0
 var pending: Array[Dictionary] = []
 var applied: Array[Dictionary] = []
 var _last_consideration_ts: int = 0
+## When a SIGNIFICANT trigger was last considered; session-only, so the first after a load always goes through.
+var _last_significant_ts: int = 0
 
 
 ## Public entry point. GameLoop calls this from party_wipe / boss_defeat
@@ -131,9 +171,16 @@ var _last_consideration_ts: int = 0
 ## GameLoop's _kick_off_rebalance_fetch.call_deferred then awaits
 ## request_llm_proposal which flips the status through awaiting_llm →
 ## proposed | failed_*.
+## Triggers refused by the throttle since the last consideration. A party levelling together sent five in one second,
+## each its own log line (45 of one 7,481-line play log); the first is printed, the rest are counted.
+var throttled_since_last: int = 0
+
+
 func consider(trigger_type: String, context: Dictionary) -> bool:
 	var now: int = int(Time.get_unix_time_from_system())
-	var elapsed: int = now - _last_consideration_ts
+	var significant: bool = trigger_type in SIGNIFICANT_TRIGGERS
+	var since: int = _last_significant_ts if significant else _last_consideration_ts
+	var elapsed: int = now - since
 	# A FUTURE-dated stamp is not a baseline. last_consideration_ts persists in the
 	# save and is WALL CLOCK, so loading a save written under a clock that is ahead
 	# makes this subtraction negative — and `< interval` then throttles for the
@@ -144,11 +191,21 @@ func consider(trigger_type: String, context: Dictionary) -> bool:
 	# subtraction thresholded in one direction only.
 	if elapsed < 0:
 		elapsed = int(min_consideration_interval_sec)
-	if _last_consideration_ts > 0 and elapsed < int(min_consideration_interval_sec):
-		print("[REBALANCE] throttled (%ds since last) — trigger=%s" % [
-			elapsed, trigger_type])
+	if since > 0 and elapsed < int(min_consideration_interval_sec):
+		throttled_since_last += 1
+		if significant:
+			_log("[REBALANCE] held %s: %ds since the last one was considered (needs %ds)" % [
+				trigger_type, elapsed, int(min_consideration_interval_sec)])
+		elif throttled_since_last == 1:
+			_log("[REBALANCE] throttled (%ds since last) — trigger=%s; further throttled triggers are counted" % [
+				elapsed, trigger_type])
 		return false
 	_last_consideration_ts = now
+	if significant:
+		_last_significant_ts = now
+	if throttled_since_last > 1:
+		_log("[REBALANCE] %d triggers were throttled since the last consideration" % throttled_since_last)
+	throttled_since_last = 0
 	# Stub proposal — what the LLM-driven version will eventually return.
 	# Recorded so the pending UI (later tick) has something to display
 	# and so tests can assert the daemon was reached.
@@ -158,13 +215,26 @@ func consider(trigger_type: String, context: Dictionary) -> bool:
 		"context_summary": _summarize_context(context),
 		"status": "stub",  # request_llm_proposal flips to awaiting_llm → proposed
 		"deltas": [],
+		"boss_fight": bool(context.get("boss_fight", false)),
 	}
 	pending.append(proposal)
 	while pending.size() > PENDING_CAP:
 		pending.pop_front()
-	print("[REBALANCE] considered trigger=%s context=%s (awaiting LLM proposal)"
+	_log("[REBALANCE] considered trigger=%s context=%s (awaiting LLM proposal)"
 		% [trigger_type, proposal["context_summary"]])
 	return true
+
+
+func _log(line: String) -> void:
+	print(line)
+	logged.emit(line)
+
+
+## A boss wall is beaten by grinding (struktured, Rat King no-nerf ruling); a wipe there must never cut encounters.
+static func boss_safe_deltas(deltas: Array, boss_fight: bool) -> Array:
+	if not boss_fight:
+		return deltas
+	return deltas.filter(func(d): return not (d is Dictionary and str(d.get("constant", "")) == "encounter_rate" and float(d.get("multiplier", 1.0)) < 1.0))
 
 
 ## Build the LLM prompt for a rebalance consideration. Public so tests
@@ -172,9 +242,12 @@ func consider(trigger_type: String, context: Dictionary) -> bool:
 ## without firing a real call.
 func build_prompt(trigger_type: String, context: Dictionary, recent_events: Array = []) -> String:
 	var lines: Array[String] = []
-	lines.append("You are the difficulty curator for a JRPG. The player just experienced a high-signal event.")
+	lines.append("You are the difficulty curator for a JRPG. Most events need no change; nudge only when the evidence below shows the curve is genuinely off.")
 	lines.append("")
 	lines.append("EVENT: %s" % trigger_type)
+	var meaning: String = str(EVENT_MEANINGS.get(trigger_type, ""))
+	if meaning != "":
+		lines.append("WHAT THIS EVENT MEANS: %s" % meaning)
 	lines.append("CONTEXT:")
 	for key in context.keys():
 		var v_str: String = str(context[key])
@@ -205,10 +278,47 @@ func build_prompt(trigger_type: String, context: Dictionary, recent_events: Arra
 
 ## Async: ask the LLM to fill in a pending proposal. Caller is a Node
 ## that can await — see GameLoop's wipe / boss-defeat handlers.
+## The line a player's log gets for each outcome. A `print` is invisible to a unit test, so the
+## MESSAGE is a value and only the printing is untestable -- the five exits cannot drift apart, and a
+## sixth outcome arriving without a line is a visible "" rather than a silent omission.
+static func outcome_line(trigger: String, status: String, proposal: Dictionary = {}) -> String:
+	match status:
+		"failed_no_tree":
+			return "[REBALANCE] %s produced no proposal — no scene tree" % trigger
+		"failed_unavailable":
+			return "[REBALANCE] %s produced no proposal — no LLM backend reachable" % trigger
+		"failed_fallback":
+			return "[REBALANCE] %s produced no proposal — %s" % [trigger, fallback_cause(str(proposal.get("fail_reason", "")))]
+		"failed_bad_index":
+			return "[REBALANCE] produced no proposal — index %d is outside pending[%d]" % [
+				int(proposal.get("idx", -1)), int(proposal.get("pending", 0))]
+		"proposed":
+			var deltas: Variant = proposal.get("deltas", [])
+			var n_deltas: int = (deltas as Array).size() if deltas is Array else 0
+			return "[REBALANCE] %s -> %s (confidence %.0f%%, %d delta(s))" % [
+				trigger, str(proposal.get("verdict", "?")),
+				float(proposal.get("confidence", 0.0)) * 100.0, n_deltas]
+	return ""
+
+
+## Why a proposal fell back; his .760 log blamed "the model's reply" for a request a scene change had cancelled.
+static func fallback_cause(reason: String) -> String:
+	match reason:
+		"request failed or cancelled":
+			return "the request was cancelled, failed or timed out before the model answered"
+		"no ready backend", "backend cannot produce JSON":
+			return "no backend could answer (%s)" % reason
+		"deltas not a list":
+			return "the model's list of changes was missing or not a list"
+	return "the model's reply was not usable"
+
+
 ## Returns true on success (proposal updated with deltas), false if
 ## the proposal idx is invalid OR LLM unavailable OR fallback was hit.
 func request_llm_proposal(proposal_idx: int, recent_events: Array = []) -> bool:
 	if proposal_idx < 0 or proposal_idx >= pending.size():
+		# The only exit that said nothing. consider() has already promised "awaiting LLM proposal".
+		print(outcome_line("", "failed_bad_index", {"idx": proposal_idx, "pending": pending.size()}))
 		return false
 	var proposal: Dictionary = pending[proposal_idx]
 	var trigger: String = str(proposal.get("trigger", ""))
@@ -217,29 +327,69 @@ func request_llm_proposal(proposal_idx: int, recent_events: Array = []) -> bool:
 	# summarized to a string at consider() time. The summary is enough
 	# for the LLM to react; richer context is a future ehancement.
 	var ctx: Dictionary = {"summary": context_summary}
+	var boss_fight: bool = bool(proposal.get("boss_fight", false))
+	if boss_fight:
+		ctx["boss_fight"] = "yes: grinding is how this wall is meant to be beaten, so do NOT lower encounter_rate"
 	var prompt: String = build_prompt(trigger, ctx, recent_events)
 	proposal["status"] = "awaiting_llm"
 	proposal["prompt_chars"] = prompt.length()
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	if tree == null or tree.root == null:
 		proposal["status"] = "failed_no_tree"
+		print(outcome_line(str(trigger), str(proposal["status"]), proposal))
 		return false
 	var svc: Node = tree.root.get_node_or_null("LLMService")
 	if svc == null or not svc.has_method("complete_json") or not svc.is_available():
 		proposal["status"] = "failed_unavailable"
+		print(outcome_line(str(trigger), str(proposal["status"]), proposal))
 		return false
 	var fallback: Variant = null
-	var result: Variant = await svc.complete_json(prompt, REBALANCE_SCHEMA, fallback)
+	var report: Dictionary = {}
+	var result: Variant = await svc.complete_json(prompt, REBALANCE_SCHEMA, fallback, {"report": report, "wire_schema": wire_schema(), "outlives_scene_change": true})
 	if not (result is Dictionary):
 		proposal["status"] = "failed_fallback"
+		proposal["fail_reason"] = str(report.get("reason", ""))
+		print(outcome_line(str(trigger), str(proposal["status"]), proposal))
 		return false
 	var r: Dictionary = result as Dictionary
-	proposal["verdict"]    = str(r.get("verdict", "no_change"))
-	proposal["confidence"] = float(r.get("confidence", 0.0))
-	proposal["deltas"]     = r.get("deltas", [])
+	## A nudge must say what it moves; "nothing to change" needs no list (his .758 log: three right answers dropped as unusable).
+	var deltas: Variant = r.get("deltas", [] if str(r.get("verdict", "")) == "no_change" else null)
+	if not (deltas is Array):
+		proposal["status"] = "failed_fallback"
+		proposal["fail_reason"] = "deltas not a list"
+		print(outcome_line(str(trigger), str(proposal["status"]), proposal))
+		return false
+	_canonical_constants(deltas as Array)
+	var kept: Array = boss_safe_deltas(deltas as Array, boss_fight)
+	if kept.size() < (deltas as Array).size():
+		_log("[REBALANCE] %s dropped an encounter_rate cut: a boss wall keeps its grind" % trigger)
+	proposal["verdict"]    = str(r.get("verdict", "no_change")) if not (kept.is_empty() and not (deltas as Array).is_empty()) else "no_change"
+	proposal["confidence"] = confidence_share(r.get("confidence", 0.0))
+	proposal["deltas"]     = kept
 	proposal["reason"]     = str(r.get("reason", ""))
 	proposal["status"]     = "proposed"
+	print(outcome_line(str(trigger), str(proposal["status"]), proposal))
 	return true
+
+
+## A confidence above 1 was given out of 100 ("40" is 40%, not 4000% that clears the auto-apply bar); anything outside 0..100 is no confidence.
+static func confidence_share(said: Variant) -> float:
+	var c: float = float(said) if (said is int or said is float or (said is String and (said as String).is_valid_float())) else 0.0
+	if c > 1.0 and c <= 100.0:
+		c /= 100.0
+	return c if c >= 0.0 and c <= 1.0 else 0.0
+
+
+## A delta naming a dial in its own case or separators ("EXP_MULTIPLIER", "gold multiplier") names that dial; anything else is left for the safelist to refuse.
+static func _canonical_constants(deltas: Array) -> void:
+	for d in deltas:
+		if not (d is Dictionary) or not (d as Dictionary).has("constant"):
+			continue
+		var said: String = str(d["constant"]).strip_edges().to_lower().replace(" ", "_").replace("-", "_")
+		for c in ALLOWED_CONSTANTS:
+			if c == said:
+				d["constant"] = c
+				break
 
 
 ## Compress the context dict into a short string for logs + tests.
@@ -306,6 +456,10 @@ func try_auto_apply(proposal_idx: int) -> String:
 		if constant_name not in ALLOWED_CONSTANTS:
 			proposal["status"] = "rejected"
 			return APPLY_REJECTED
+	## A level-up or a new area is not evidence about difficulty, so a nudge from one waits for the player.
+	if str(proposal.get("trigger", "")) in NO_EVIDENCE_TRIGGERS:
+		proposal["status"] = "needs_review"
+		return APPLY_NEEDS_REVIEW
 	# Auto-apply gates: confidence + each multiplier in safe band.
 	# Failing either sends the proposal to review, not rejection — the
 	# constants ARE valid, just outside the auto-apply comfort zone.
@@ -344,6 +498,7 @@ func try_auto_apply(proposal_idx: int) -> String:
 	proposal["status"] = "applied"
 	proposal["applied_changes"] = applied_changes
 	_move_to_applied(proposal_idx)
+	print("[REBALANCE] auto-applied %s — %s" % [str(proposal.get("verdict", "?")), summarize_applied(proposal)])
 	return APPLY_APPLIED
 
 
@@ -356,23 +511,31 @@ func try_auto_apply(proposal_idx: int) -> String:
 ##
 ## Returns APPLY_APPLIED on success, APPLY_REJECTED if the proposal
 ## references an unsafe constant or has malformed deltas.
+## Refusal, recorded where the player can be told. The status and the reason are set together so a
+## refused proposal cannot vanish from review without one.
+func _reject(proposal: Dictionary, reason: String) -> String:
+	proposal["status"] = "rejected"
+	proposal["reject_reason"] = reason
+	return APPLY_REJECTED
+
+
 func force_apply(proposal_idx: int) -> String:
 	if proposal_idx < 0 or proposal_idx >= pending.size():
 		return APPLY_REJECTED
 	var proposal: Dictionary = pending[proposal_idx]
 	var deltas: Variant = proposal.get("deltas", [])
 	if not (deltas is Array):
-		proposal["status"] = "rejected"
-		return APPLY_REJECTED
+		return _reject(proposal, "the model's deltas were not a list")
 	# Constant safelist still applies — player consent doesn't unlock
 	# arbitrary writes.
 	for delta in deltas:
 		if not (delta is Dictionary):
-			proposal["status"] = "rejected"
-			return APPLY_REJECTED
-		if str((delta as Dictionary).get("constant", "")) not in ALLOWED_CONSTANTS:
-			proposal["status"] = "rejected"
-			return APPLY_REJECTED
+			return _reject(proposal, "one of the model's deltas was malformed")
+		var cname: String = str((delta as Dictionary).get("constant", ""))
+		if cname not in ALLOWED_CONSTANTS:
+			# request_llm_proposal checks deltas is an Array, not the names inside it, so a
+			# model naming an unlisted constant reaches review and is refused only here.
+			return _reject(proposal, "'%s' is not a dial this game lets the AI turn" % cname)
 	var gs: Node = _resolve_game_state()
 	if gs == null or not ("game_constants" in gs):
 		return APPLY_REJECTED
@@ -397,6 +560,7 @@ func force_apply(proposal_idx: int) -> String:
 	proposal["applied_changes"] = applied_changes
 	proposal["force_applied"] = true
 	_move_to_applied(proposal_idx)
+	print("[REBALANCE] applied on request %s — %s" % [str(proposal.get("verdict", "?")), summarize_applied(proposal)])
 	return APPLY_APPLIED
 
 
@@ -517,6 +681,18 @@ func format_for_review(proposal: Dictionary) -> String:
 ## `applied_changes` already carried `before`, `after` and a `clamped` flag; the
 ## flag was written at both apply sites and read NOWHERE in src/. The data to
 ## tell the truth was there, and only the formatter ignored it.
+## ONE derivation of "did anything actually move" — the panel's colour and cue read this, so they cannot contradict the text summarize_applied words from the same rows.
+func applied_moved_count(proposal: Dictionary) -> int:
+	var moved: int = 0
+	for c in proposal.get("applied_changes", []):
+		var before: float = float(c.get("before", 0.0))
+		var after: float = float(c.get("after", 0.0))
+		if is_equal_approx(before, after) or is_zero_approx(before):
+			continue
+		moved += 1
+	return moved
+
+
 func summarize_applied(proposal: Dictionary) -> String:
 	var verdict: String = str(proposal.get("verdict", ""))
 	var status: String = str(proposal.get("status", ""))
@@ -538,7 +714,6 @@ func summarize_applied(proposal: Dictionary) -> String:
 	# REPORT WHAT LANDED, not what was asked for. `multiplier` is the LLM's
 	# request; the cumulative band can shrink or erase it at write time.
 	var parts: Array[String] = []
-	var moved: int = 0
 	for c in changes:
 		var name: String = str(c.get("constant", "?"))
 		var before: float = float(c.get("before", 0.0))
@@ -546,14 +721,13 @@ func summarize_applied(proposal: Dictionary) -> String:
 		if is_equal_approx(before, after) or is_zero_approx(before):
 			parts.append("%s already at its safe limit" % name)
 			continue
-		moved += 1
 		var actual_pct: int = int(round((after / before - 1.0) * 100.0))
 		var asked_pct: int = int(round((float(c.get("multiplier", 1.0)) - 1.0) * 100.0))
 		var text: String = "%s %s%d%%" % [name, _sign(actual_pct), actual_pct]
 		if actual_pct != asked_pct:
 			text += " (limited from %s%d%%)" % [_sign(asked_pct), asked_pct]
 		parts.append(text)
-	if moved == 0:
+	if applied_moved_count(proposal) == 0:
 		return "Auto-rebalance: no change — " + ", ".join(parts) + "."
 	return "Auto-rebalance: " + ", ".join(parts)
 

@@ -43,6 +43,8 @@ const REGISTRY := {
 		"title": "Into the Forest",
 		"world": 1,
 		"unlock": ["cutscene_flag_chapter4_complete"],
+		# Stages the Tempo hunting you and Mordaine ruling; both can already be beaten.
+		"lock": ["w1_tempo_defeated", "world1_mordaine_defeated"],
 	},
 	"world1_chapter5_forest": {
 		"title": "Tempo's Chase",
@@ -53,16 +55,32 @@ const REGISTRY := {
 		"title": "The Capital",
 		"world": 1,
 		"unlock": ["cutscene_flag_chapter4_complete"],
+		# Stages the Tempo alive and Mordaine scripting the king; both can already be beaten.
+		"lock": ["w1_tempo_defeated", "world1_mordaine_defeated"],
 	},
 	"world1_chapter8": {
 		"title": "Scholar's Reckoning",
 		"world": 1,
 		"unlock": ["cutscene_flag_chapter4_complete"],
+		# The Scholar's reveal treats Mordaine as the living author of the journey.
+		"lock": ["world1_mordaine_defeated"],
 	},
 	"world1_chapter9": {
 		"title": "The Throne",
 		"world": 1,
 		"unlock": ["cutscene_flag_chapter4_complete"],
+	},
+	"world1_chat_companion_stitches": {
+		"title": "The Stitches",
+		"world": 1,
+		"unlock": ["cutscene_flag_world1_companion_join_complete"],
+		"lock": ["world1_mordaine_defeated"],
+	},
+	"world1_chat_companion_loyal": {
+		"title": "The Most Loyal",
+		"world": 1,
+		"unlock": ["cutscene_flag_world1_companion_join_complete", "cutscene_flag_party_chat_viewed_world1_chat_companion_stitches"],
+		"lock": ["world1_mordaine_defeated"],
 	},
 	"world1_guidance_cave": {
 		"title": "Where Next? (Cave)",
@@ -78,6 +96,8 @@ const REGISTRY := {
 		"title": "Where Next? (Capital)",
 		"world": 1,
 		"unlock": ["cutscene_flag_chapter5_complete"],
+		# Theron warns of Mordaine's growing influence on the road south.
+		"lock": ["world1_mordaine_defeated"],
 	},
 
 	# ===== WORLD 2 =====
@@ -202,7 +222,7 @@ const REGISTRY := {
 	},
 	"event_chat_dragon_cave": {
 		"title": "At the Cave Mouth",
-		"world": 3,
+		"world": 1,
 		"unlock": ["event_flag_dragon_cave_entered"],
 	},
 	"event_chat_first_autobattle": {
@@ -234,6 +254,16 @@ const REGISTRY := {
 		"title": "The Card Is Counting",
 		"world": 1,
 		"unlock": ["event_flag_fool_marks_three"],
+	},
+	"event_chat_first_dungeon_loot": {
+		"title": "Better Than the Shop",
+		"world": 1,
+		"unlock": ["event_flag_first_dungeon_loot_beats_shop"],
+	},
+	"event_chat_cave_stair_trope": {
+		"title": "The Stair In The Way",
+		"world": 1,
+		"unlock": ["event_flag_cave_stair_trope"],
 	},
 	# ===== WORLD 2 — suburban register =====
 	"world2_pc_zoning": {
@@ -309,7 +339,30 @@ func available_count() -> int:
 
 
 func is_available(id: String) -> bool:
-	return _is_unlocked(id) and not _is_viewed(id)
+	return _is_unlocked(id) and not _is_viewed(id) and not _is_locked(id)
+
+
+## A chat whose events a `lock` flag has overtaken (the boss it stages is already beaten) stops being offered.
+func _is_locked(id: String) -> bool:
+	var entry: Dictionary = REGISTRY.get(id, {})
+	for flag in entry.get("lock", []):
+		if _story_flag_set(str(flag)):
+			return true
+	return false
+
+
+## Through GameState.is_story_flag_set, which reads all four flag namespaces, so a lock cannot miss a defeat.
+func _story_flag_set(flag: String) -> bool:
+	var gs: Object = game_state_override
+	if gs == null:
+		var root := Engine.get_main_loop()
+		if root is SceneTree and root.root.has_node("GameState"):
+			gs = root.root.get_node("GameState")
+	if gs == null:
+		return false
+	if gs.has_method("is_story_flag_set"):
+		return bool(gs.is_story_flag_set(flag))
+	return bool(gs.game_constants.get(flag, false))
 
 
 ## Tick 254: centralized helper for ratcheting one-shot event flags.
@@ -344,7 +397,7 @@ func fire_event_flag(flag: String) -> String:
 		var unlock: Array = entry.get("unlock", [])
 		if not (flag in unlock):
 			continue
-		if _is_viewed(id):
+		if _is_viewed(id) or _is_locked(id):
 			continue
 		var all_other_set := true
 		for f in unlock:

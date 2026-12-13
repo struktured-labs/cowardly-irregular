@@ -217,17 +217,19 @@ func _gd_files_under(root: String) -> Array[String]:
 ## This test's job is now the reverse of what it was: stop the swap coming BACK without evidence.
 ## A future reader who re-measures the hardware and finds the indices really are reversed should
 ## register a MAPPING for that device, not re-invert a profile.
+## RETIRED 2026-10-31 (struktured: collapse the identical profiles into Standard). The swap cannot
+## come back through that name now: a config naming it loads Standard, and Standard is the table
+## the hint bar describes.
 func test_quirk_profile_agrees_with_standard_and_the_hint_bar() -> void:
 	var ipm = load("res://src/input/InputProfileManager.gd").new()
-	var quirk: Dictionary = ipm.PROFILE_ULTIMATE_PRO_2
+	var retired: Dictionary = ipm.RETIRED_PROFILES
+	assert_eq(str(retired.get("8BitDo Ultimate Pro 2", "")), "Standard",
+		"a config naming the old Ultimate Pro 2 profile must load as Standard, not as a table that could carry the old shoulder swap")
+	assert_false(ipm.PROFILE_NAMES.has("8BitDo Ultimate Pro 2"),
+		"and the picker must no longer offer it")
 	var standard: Dictionary = ipm.PROFILE_STANDARD
-	assert_eq(quirk["battle_advance"], standard["battle_advance"],
-		"Advance must sit on the same physical shoulder as Standard — the hint bar says [R] Advance and a mapped pad reports 10 as the right shoulder")
-	assert_eq(quirk["battle_defer"], standard["battle_defer"],
-		"and Defer on the same shoulder as Standard — [L] Defer, button 9 on a mapped pad")
-	var src: String = FileAccess.get_file_as_string("res://src/input/InputProfileManager.gd")
-	assert_true(src.contains("ALIGNED"),
-		"the alignment must carry a note explaining what the swap WAS and why it went away, or the next reader re-measures unmapped hardware and reinstates it")
+	assert_eq(standard["battle_advance"], [10], "[R] Advance: button 10 is the right shoulder on a mapped pad")
+	assert_eq(standard["battle_defer"], [9], "[L] Defer: button 9 is the left shoulder on a mapped pad")
 	ipm.free()
 
 
@@ -255,3 +257,33 @@ func test_web_rationale_is_pinned_to_the_godot_version_it_was_verified_against()
 	var minor: int = int(info["minor"])
 	assert_eq("%d.%d" % [major, minor], "4.4",
 		"Godot is now %d.%d. ControllerMappings.gd states platform:Linux is deliberate because web pads are normalized by the browser and Godot ships standard,Standard Gamepad Mapping,...,platform:Web. Re-verify against the NEW web template (strings its wasm for 'platform:Web'), then move this pin. Stale, that comment tells the next reader web is covered when it may not be." % [major, minor])
+
+
+## PowerA Xbox Series X Advantage HE wired (20d6:2079), struktured's pad on moonshot (2026-10-01).
+## Unmapped, Start (raw 7) missed the game's 6 and LB/RB read as Back/Guide ("start doesnt seem to work").
+## The layout below was read off its evdev capabilities, not assumed from Xbox convention.
+const POWERA_GUID := "03000000d62000007920000005010000"
+
+
+func test_powera_mapping_matches_measured_hardware_layout() -> void:
+	var mapping := ""
+	for candidate in _mappings.MAPPINGS:
+		if _mappings.guid_of(candidate) == POWERA_GUID:
+			mapping = candidate
+	assert_ne(mapping, "", "the PowerA (20d6:2079) must have a shipped mapping")
+	var got := {}
+	for part in mapping.split(",").slice(2):
+		var kv: PackedStringArray = part.split(":")
+		if kv.size() == 2:
+			got[kv[0]] = kv[1]
+	var expected := {
+		"a": "b0", "b": "b1", "x": "b2", "y": "b3",
+		"leftshoulder": "b4", "rightshoulder": "b5",
+		"back": "b6", "start": "b7", "guide": "b8",
+		"leftstick": "b9", "rightstick": "b10",
+		"lefttrigger": "a2", "righttrigger": "a5",
+		"leftx": "a0", "lefty": "a1", "rightx": "a3", "righty": "a4",
+		"dpup": "h0.1", "dpright": "h0.2", "dpdown": "h0.4", "dpleft": "h0.8",
+	}
+	for key in expected:
+		assert_eq(got.get(key, "<absent>"), expected[key], "%s must map to %s (measured on the device)" % [key, expected[key]])

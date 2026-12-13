@@ -253,3 +253,43 @@ frame change; only a pixel diff answers "does this image need re-taking".** So t
 "11 of 20 depict a scene script that changed" is a candidate list, not a work list, and
 anyone planning a re-shoot should diff the frames first — the method is one `ImageChops`
 call and it cost minutes here.
+
+## 2026-09-29 — `capture-history/shots-549/`, a full era at `v3.33.549-alpha`, and two rescues
+
+Twelve captures, the whole `marketing_shots.gd` set, from `<lane>/tmp/pub549` (the publish's own
+worktree at the tag, which the store served on all three channels at the time). Same command as
+`.356` but `-s "-screen 0 1280x720x24" ... --resolution 1280x720`; XDG prefix on both runs, his saves
+checksum `575677167` before and after. No gamepad was connected to the host.
+
+Eleven of them replaced the shipped frame; `CAPTIONS.md`'s last section has the per-shot PIXEL
+deltas and why the byte-size comparison could not be used to decide. Every replaced frame was
+already in `capture-history/` byte for byte before the swap (checked per file by cksum).
+
+Two directories hold frames that were shipped but never archived, found by searching
+`capture-history/` for each shipped frame's cksum:
+
+```
+shots-293/          field_elite_medieval, field_elite_prompt_medieval   (the .293 re-shoot)
+shots-483-export/   title_screen                                        (the exported .483 binary)
+```
+
+## 2026-10-31 — `capture-history/shots-710/` (the section this file was missing) and `shots-748/`
+
+**shots-710.** Eleven shipped frames came from it before this refresh — `battle`, the six villages,
+`inn_interior`, `shop_interior`, `tavern_interior`, `whispering_cave` — matched by git BLOB against every
+`capture-history/` era, not from prose. Its capture conditions are in `CAPTIONS.md`'s `.710` section; this
+file never got its own. At the same date the other nine shipped frames matched `shots-225` (6),
+`shots-293` (2) and `shots-483-export` (`title_screen`).
+
+**shots-748.** All twelve `marketing_shots.gd` captures at `v3.33.748-alpha`, archived WHOLESALE before
+any swap, with the villages framed on their buildings (see `CAPTIONS.md`'s 2026-10-31 section for the
+per-shot pixel deltas and conditions). Ten replaced the shipped frame; `battle` was kept (inside its own
+noise); `battle_advance` is archived only.
+
+## 2026-10-31 — `capture-history/shots-750/`
+
+The twelve `store_shots_225` + `store_shot_elite` captures at `v3.33.750-alpha`, archived WHOLESALE before
+the swap (including `brasston_lift`, `eldertree_canopy`, `infernal_grotto_f2`/`_f4`, never shipped). Eight
+replaced the shipped frame (deltas in `CAPTIONS.md`). Two storm-burst frames went to `unshipped-captures/` as
+`battle_storm.750-bolt.png` (frame 50) and `battle_storm.750-settled.png` (frame 102), lead candidates only.
+After this, every shipped frame except `title_screen` is from `shots-748` or `shots-750`.

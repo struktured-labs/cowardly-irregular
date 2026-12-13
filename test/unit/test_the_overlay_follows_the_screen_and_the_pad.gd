@@ -39,16 +39,16 @@ func _overlay_in(size: Vector2i) -> Array:
 	sv.add_child(o)
 	await get_tree().process_frame
 	var vp: Vector2 = sv.get_visible_rect().size
-	o.position = Vector2(vp.x - 330.0, vp.y - 200.0)
-	o.size = CO.OVERLAY_SIZE
+	o.size = CO.pad_size()
+	o.position = Vector2(vp.x - o.drawn_size().x - CO.SCREEN_MARGIN, vp.y - o.drawn_size().y - CO.SCREEN_MARGIN)
 	await get_tree().process_frame
 	return [sv, o]
 
 
 func _fully_inside(o, vp: Vector2) -> bool:
 	return o.position.x >= 0.0 and o.position.y >= 0.0 \
-		and o.position.x + CO.OVERLAY_SIZE.x <= vp.x \
-		and o.position.y + CO.OVERLAY_SIZE.y <= vp.y
+		and o.position.x + CO.pad_size().x <= vp.x \
+		and o.position.y + CO.pad_size().y <= vp.y
 
 
 ## ⛔ THE CONTROL, first: if the fixture does not put the overlay on screen to begin with, the
@@ -76,7 +76,7 @@ func test_the_overlay_stays_on_screen_when_the_window_shrinks() -> void:
 	var vp: Vector2 = sv.get_visible_rect().size
 	assert_true(_fully_inside(o, vp),
 		"after shrinking to %s the overlay sits at %s, so its right edge is %.0f and its bottom %.0f "
-			% [SMALL, o.position, o.position.x + CO.OVERLAY_SIZE.x, o.position.y + CO.OVERLAY_SIZE.y]
+			% [SMALL, o.position, o.position.x + CO.pad_size().x, o.position.y + CO.pad_size().y]
 		+ "in a %.0fx%.0f viewport — the corner was computed once at creation" % [vp.x, vp.y])
 
 

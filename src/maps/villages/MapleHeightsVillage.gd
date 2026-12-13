@@ -16,6 +16,15 @@ const MAP_WIDTH: int = 30
 const MAP_HEIGHT: int = 22
 
 
+## Drawn building art per block, keyed by the block's top-left cell (manifest building_art, T1).
+const BUILDING_ART := {
+	Vector2i(5, 4): "maple_garage_sale_house",
+	Vector2i(12, 8): "maple_mart",
+	Vector2i(19, 8): "maple_moms_house",
+	Vector2i(14, 12): "maple_house",
+}
+
+
 ## ---- BaseVillage hooks ----
 
 func _get_area_id() -> String:
@@ -245,8 +254,11 @@ func _setup_buildings() -> void:
 	_add_prop(VillagePropScript.Kind.PLANTER, Vector2i(5, 12))
 	_add_prop(VillagePropScript.Kind.FENCE, Vector2i(24, 14))
 	_add_prop(VillagePropScript.Kind.FENCE, Vector2i(24, 15))
-	_add_prop(VillagePropScript.Kind.PLANTER, Vector2i(22, 12))
+	# (22,12) was drawn into the strip-mall road's arch at (23,14); two cells out clears it.
+	_add_prop(VillagePropScript.Kind.PLANTER, Vector2i(20, 12))
 	_add_lamp_post(Vector2i(12, 3))
+	## LAST, so the doors and stalls it must defer to already exist.
+	_spawn_building_art(BUILDING_ART)
 
 func _setup_treasures() -> void:
 	# Hidden behind the house — a forgotten lunchbox with supplies
@@ -294,7 +306,7 @@ func _setup_npcs() -> void:
 	# forms_in_triplicate turn-in (quest data npc_id mail_carrier_w2). Her
 	# route sees everything; QuestSystem owns her dialogue when quest
 	# business exists, these lines are the idle fallback.
-	var mailman = _create_npc("Carriers Reg", "guard", Vector2(21 * TILE_SIZE,6 * TILE_SIZE), [
+	var mailman = _create_npc("Mail Carrier Reg", "guard", Vector2(21 * TILE_SIZE,6 * TILE_SIZE), [
 		"Mail call! Uh... none for you, actually.",
 		"But I heard some things on my route today.",
 		"Old Mrs. Petrov says the caves north of here started HUMMING.",
@@ -318,13 +330,14 @@ func _setup_npcs() -> void:
 		"...Wait. You're not in costume.",
 		"Anyway, gotta go. Mom said dinner's at 6. BYE."
 	])
+	kid.sprite_archetype = "young_man"  ## pinned: the name-hash pair drew the other sex
 	npcs.add_child(kid)
 
 	# Surplus Ray — the last unrecovered voice from world2_maple_heights_npcs, a cutscene with no
 	# caller. Every other speaker in it turned out to be a live NPC under a new name; this one had no
 	# roster entry at all, so recovering the beat meant authoring the character rather than
 	# re-speakering. He sells medieval surplus off a folding table beside the HOA-approved Mart, and
-	# Carriers Reg already NAMES the Coordinator; Ray is the first to say they are coming for you.
+	# Mail Carrier Reg already NAMES the Coordinator; Ray is the first to say they are coming for you.
 	var surplus = _create_npc("Surplus Ray", "villager", Vector2(11 * TILE_SIZE,10 * TILE_SIZE), [
 		"Everything's half off. We got a huge shipment in from... I don't know, the warehouse?",
 		"It just shows up. You want to know where it comes from? So do I. I just ring them up.",
@@ -335,6 +348,7 @@ func _setup_npcs() -> void:
 		"The HOA keeps tabs on everything. The Coordinator will find you within the day. Stock up first.",
 	])
 	surplus.npc_id = "surplus_ray_w2"
+	surplus.sprite_archetype = "young_man"  ## pinned: the name-hash pair drew the other sex
 	npcs.add_child(surplus)
 
 	# The one Oak Street voice with no equivalent anywhere — a W2 echo of Phil the Lost.
@@ -438,3 +452,67 @@ func _setup_npcs() -> void:
 		])
 		casper.npc_id = "casper_kid"
 		npcs.add_child(casper)
+
+	_place_masterites()
+
+
+## W2's Arbiter and Curator, as real fights. Until now GameLoop auto-set both defeat flags the
+## instant the preceding cutscene ended -- its own comment called the battles "off-screen
+## narrative beats" because nothing triggered them -- so two authored Masterites, their intros
+## and their defeat scenes were unreachable. Same MasteriteEncounter the four W1 Masterites use;
+## each names the cutscene_flag_* its world's gates were already waiting for.
+func _place_masterites() -> void:
+	var MasteriteScript = load("res://src/exploration/MasteriteEncounter.gd")
+	if MasteriteScript == null:
+		return
+
+	## ON THE MAIN EAST-WEST PATH, not tucked beside the Annex its intro scene is set in: with the
+	## auto-set gone, chapter5 waits on this defeat, so a player who never walks into the corner
+	## would stall. Row 11 is the path every crossing of this village uses.
+	var arbiter = MasteriteScript.new()
+	arbiter.archetype = "arbiter"
+	arbiter.monster_id = "masterite_arbiter_suburban"
+	arbiter.defeat_flag_name = "cutscene_flag_arbiter_suburban_defeated"
+	arbiter.prereq_flag = "cutscene_flag_arbiter_suburban_intro_complete"
+	arbiter.display_name = "Arbiter of the Grade"
+	## NO cutscene_id, DELIBERATELY. world2_arbiter_intro writes
+	## cutscene_flag_arbiter_suburban_intro_complete, which is the flag world2_chapter4 is gated on
+	## NOT having -- so wiring that scene lets it cancel chapter4 permanently. ChapterTitles already
+	## names chapter4 "Arbiter's Appeal": chapter4 IS this boss's intro beat, and the separate scene
+	## is a second authoring of it. test_no_scene_cancels_another_scenes_gate_regression declares the
+	## pair latent and asks for the choice to be made deliberately; this is the choice.
+	arbiter.position = Vector2(20 * TILE_SIZE,11 * TILE_SIZE)
+	npcs.add_child(arbiter)
+
+	## Out in the neighbourhood, which is where its own scenes are set.
+	var curator = MasteriteScript.new()
+	curator.archetype = "curator"
+	curator.monster_id = "masterite_curator_suburban"
+	curator.defeat_flag_name = "cutscene_flag_curator_suburban_defeated"
+	curator.prereq_flag = "cutscene_flag_world2_chapter5_complete"
+	curator.display_name = "Curator of the Budget"
+	curator.cutscene_id = "world2_curator_intro"
+	curator.position = Vector2(21 * TILE_SIZE,16 * TILE_SIZE)
+	npcs.add_child(curator)
+
+	## W2's fourth. Tempo of the Rush Hour is level 10 -- the Warden's level, which is why it sits this
+	## early -- and world2_fragment_tempo waits on its defeat. Row 7 is the sidewalk the north half is
+	## crossed on; its own intro scene had no dispatcher until this placement.
+	var tempo = MasteriteScript.new()
+	tempo.archetype = "tempo"
+	tempo.monster_id = "masterite_tempo_suburban"
+	tempo.defeat_flag_name = "cutscene_flag_tempo_suburban_defeated"
+	tempo.prereq_flag = "cutscene_flag_world2_chapter3_complete"
+	tempo.display_name = "Tempo of the Rush Hour"
+	tempo.cutscene_id = "world2_tempo_intro"
+	tempo.position = Vector2(11 * TILE_SIZE,7 * TILE_SIZE)
+	npcs.add_child(tempo)
+
+
+## Ambient walkers: their lines are derived from this map's ground (BaseVillage._walker_runs).
+func _get_ambient_walkers() -> Array:
+	return [
+		{"name": "Power-Walker Deb", "archetype": "noblewoman", "line": "Two laps around the cul-de-sac! Ten thousand steps! Shoes from the catalog!"},
+		{"name": "Paper Route Kenny", "archetype": "child", "line": "Gotta finish before the dog wakes up. The dog always wakes up."},
+		{"name": "Lawn Guy Randy", "archetype": "farmer", "line": "Mowed it Tuesday. It's Thursday. It knows."},
+	]

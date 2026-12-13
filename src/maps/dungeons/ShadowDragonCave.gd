@@ -1,8 +1,10 @@
 extends DragonCave
 class_name ShadowDragonCaveScene
 
-## Abyssal Hollow - Shadow Dragon Umbraxis awaits on Floor 5 (struktured 2026-09-06 depth pass).
-## A true maze with disorienting same-floor portals; one lever vault, one mimic, one ambush plate, philosophical signposts.
+## Abyssal Hollow - Shadow Dragon Umbraxis awaits on Floor 5 (struktured 2026-09-06 depth pass; 2026-10-06 maze
+## pass; 2026-10-07 required-gate pass). A lever vault and disorienting same-floor portal on floor 1/2.
+## Floors 2-4 each gate the stairs down: floor 2 a mirror lever (swaps which of two doorways is open), floor 3
+## a blast-charge vault (Q/Z) with a mimic chest, floor 4 a lever (flip).
 
 func _init() -> void:
 	cave_name = "Abyssal Hollow"
@@ -16,7 +18,7 @@ func _init() -> void:
 	floor_layouts = {
 		1: [
 			"MMMMMMMMMMMMMMMMMMMM",
-			"MM..............M..M",
+			"MM.d.........d..M..M",
 			"MM.....L..U.....M.TM",
 			"MM..............M..M",
 			"MM...............MMM",
@@ -25,7 +27,7 @@ func _init() -> void:
 			"MMM.MMMMMMMMMMMM.MMM",
 			"MMM.MMMMMMMMMMMM.MMM",
 			"MMM.MMMMMMMMMMMM.MMM",
-			"MM................MM",
+			"MM.......S........MM",
 			"MM................MM",
 			"MM...D...T........MM",
 			"MM................MM",
@@ -34,55 +36,55 @@ func _init() -> void:
 		],
 		2: [
 			"MMMMMMMMMMMMMMMMMMMM",
-			"MMMMMMMMMMMMMMMMMMMM",
-			"MM................MM",
-			"MM.MMM.MMMMMMMMMM.MM",
-			"MM.MMM.MMMMMMMMMM.MM",
-			"MM.M.....T......M.MM",
-			"MM.M.MMMMMMMMMM.M.MM",
-			"MM.MdMMMMMMMMMM.M.MM",
-			"MM.M.MMMMMMMMMMdM.MM",
-			"MM.M.MMMMMMMMMM.M.MM",
-			"MM.M............M.MM",
-			"MM.MMMMMMMMMM.MMM.MM",
-			"MM.MMMMMMMMMM.MMM.MM",
-			"MM..D.....U.......MM",
+			"MD.....TM.........MM",
+			"M.MMM.MMM.MMMMM.M.MM",
+			"M...M.....M...M...MM",
+			"MMM.MMMMMMM.M.MMM.MM",
+			"M...M.......M.....MM",
+			"M.MMM.MMMMMMMMMMMMMM",
+			"M.M...M.......M...MM",
+			"M.M.M.M.MMMMM.M.MMMM",
+			"M.MTM...M.M...M...MM",
+			"M.MMM.MMM.M.MMMMM.MM",
+			"M...M.....M.M.....MM",
+			"MMM.MMMMMMM.M.MMMMMM",
+			"MR..........M....UMM",
 			"MMMMMMMMMMMMMMMMMMMM",
 			"MMMMMMMMMMMMMMMMMMMM",
 		],
 		3: [
 			"MMMMMMMMMMMMMMMMMMMM",
-			"MMMMMMMMMMMMMMMMMMMM",
-			"MM................MM",
-			"MM................MM",
-			"MM..T.........S...MM",
-			"MM................MM",
-			"MM................MM",
-			"MM................MM",
-			"MM................MM",
-			"MM................MM",
-			"MM................MM",
-			"MM................MM",
-			"MM..D.....U.......MM",
-			"MM................MM",
+			"MD......M.....Z...MM",
+			"M.MMMMM.M.MMM.MMM.MM",
+			"M...M...M.M...M...MM",
+			"MMM.M.MMM.M.MMM.MMMM",
+			"M...M.....M.M...M.MM",
+			"M.MMM.MMMMM.MMM.M.MM",
+			"M.MT..M...M...M.M.MM",
+			"M.MMM.M.M.M.M.M.M.MM",
+			"M...MTM.M.M.M.M.M.MM",
+			"MMM.MMM.M.M.M.M.M.MM",
+			"MQM...M.M...M.M.M.MM",
+			"M.MMM.M.M.MMM.M.M.MM",
+			"M.......M.....M..UMM",
 			"MMMMMMMMMMMMMMMMMMMM",
 			"MMMMMMMMMMMMMMMMMMMM",
 		],
 		4: [
 			"MMMMMMMMMMMMMMMMMMMM",
-			"MMMMMMMMMMMMMMMMMMMM",
-			"MM................MM",
-			"MM.MMM.MMMMMMMMMM.MM",
-			"MM.MMM.MMMMMMMMMM.MM",
-			"MM.M............M.MM",
-			"MM.M.MMMMMMMMMM.M.MM",
-			"MM.M.MMMMMMMMMM.M.MM",
-			"MM.MLMMMMMMMMMM.M.MM",
-			"MM.M.MMMMMMMMMM.M.MM",
-			"MM.M............M.MM",
-			"MM.MMMMMMMMMM.MMM..M",
-			"MM.MMMMMMMMMM.MMM.TM",
-			"MM..D.....U........M",
+			"MD..M.M...M.......MM",
+			"M.M.M.M.M.M.MMMMM.MM",
+			"M.M.M...M.M.M.....MM",
+			"M.M.MMMMM.MMM.MMM.MM",
+			"M.M...MT..M...M...MM",
+			"M.MMM.MMM.M.MMM.MMMM",
+			"M...M...M.M...M...MM",
+			"MMM.M.M.M.MMM.MMM.MM",
+			"M...M...M.....M...MM",
+			"M.MMM.M.MMMMMMM.MMMM",
+			"M...MTM.M.....M...MM",
+			"MMM.MMM.M.M.MMMMM.MM",
+			"ML......M.M......UMM",
 			"MMMMMMMMMMMMMMMMMMMM",
 			"MMMMMMMMMMMMMMMMMMMM",
 		],
@@ -110,18 +112,22 @@ func _init() -> void:
 		1: {"entrance": Vector2(10, 13)},
 	}
 
+	## Each floor re-levels its species ("@L<n>") toward the boss, so the cave is a fight and pays its level's EXP.
 	floor_encounter_pools = {
-		1: ["specter", "skeleton"],
-		2: ["specter", "skeleton", "imp"],
-		3: ["specter", "imp"],
-		4: ["specter", "skeleton", "imp"],
+		1: ["specter@L18", "skeleton@L18"],
+		2: ["specter@L19", "skeleton@L19", "imp@L19"],
+		3: ["specter@L19", "imp@L19"],
+		4: ["specter@L20", "skeleton@L20", "imp@L20"],
 		5: [],
 	}
 
 	switch_effects = {
 		"sw0": {"flip": [[16, 2]]},
 		"sw1": {"trap": "encounter"},
-		"sw2": {"flip": [[16, 12]]},
+		"sw2": {"flip": [[4, 1]]},
+	}
+	mirror_effects = {
+		"mr0": {"a": [[3, 8]], "b": [[17, 6]]},
 	}
 	trap_chests = ["shadow_dragon_cave_f3_c0"]
 	forced_item_chests = {
@@ -135,14 +141,13 @@ const _LORE := {
 		{"pos": Vector2(9, 1), "text": "Abyssal Hollow. The lever is real. Whether pulling it is your idea is less certain."},
 	],
 	2: [
-		{"pos": Vector2(9, 2), "text": "Twisting Dark: the two doorways marked 'd' do not agree on where they go."},
-		{"pos": Vector2(4, 5), "text": "If you are lost, you were always lost. The maze just made it visible."},
+		{"pos": Vector2(2, 1), "text": "Pull the lever and the walls remember differently. Pull it again and they forget."},
 	],
 	3: [
-		{"pos": Vector2(9, 2), "text": "That chest looks too easy. Everything down here looks too easy."},
+		{"pos": Vector2(2, 1), "text": "That chest looks too easy. Everything down here looks too easy."},
 	],
 	4: [
-		{"pos": Vector2(9, 2), "text": "Whispering Maze: it doesn't whisper anything useful. Umbraxis finds that funny."},
+		{"pos": Vector2(2, 1), "text": "A lever, conveniently unlabeled. What could possibly go wrong."},
 	],
 	5: [
 		{"pos": Vector2(9, 11), "text": "The Abyss doesn't stare back. It already knows what it will see."},
@@ -155,7 +160,7 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 	for entry in (_LORE.get(floor_num, []) as Array):
 		var sign := Signpost.new()
 		sign.sign_text = str(entry["text"])
-		sign.position = (entry["pos"] as Vector2) * TILE_SIZE
+		sign.position = _sign_position(Vector2i(entry["pos"] as Vector2), floor_num)
 		transitions.add_child(sign)
 
 
@@ -190,5 +195,11 @@ func _get_boss_intro_dialogue() -> Array:
 
 
 ## the darkest of the four
+## Brightened from (0.20, 0.19, 0.28) -- the darkest W1 ambient read as barely
+## visible even with lamps lit; still the dimmest cave, now actually readable.
 func _get_dungeon_ambient() -> Color:
-	return Color(0.20, 0.19, 0.28)
+	return Color(0.26, 0.25, 0.34)
+
+
+func _get_ambient_fx_theme() -> String:
+	return "shadow"

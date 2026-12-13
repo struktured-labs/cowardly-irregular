@@ -194,11 +194,11 @@ func _create_default_jobs() -> void:
 			"type": JobType.STARTER,
 			"description": "A warrior skilled in physical combat",
 			"stat_modifiers": {
-				"max_hp": 1320,
+				"max_hp": 132,
 				"max_mp": 30,
-				"attack": 150,
-				"defense": 140,
-				"magic": 50,
+				"attack": 15,
+				"defense": 14,
+				"magic": 5,
 				"speed": 8
 			},
 			"abilities": ["power_strike", "provoke"],
@@ -210,11 +210,11 @@ func _create_default_jobs() -> void:
 			"type": JobType.STARTER,
 			"description": "A healer who uses restorative magic",
 			"stat_modifiers": {
-				"max_hp": 1080,
+				"max_hp": 108,
 				"max_mp": 70,
-				"attack": 50,
-				"defense": 100,
-				"magic": 180,
+				"attack": 5,
+				"defense": 10,
+				"magic": 18,
 				"speed": 10
 			},
 			"abilities": ["cure", "protect"],
@@ -226,11 +226,11 @@ func _create_default_jobs() -> void:
 			"type": JobType.STARTER,
 			"description": "A mage who wields destructive magic",
 			"stat_modifiers": {
-				"max_hp": 970,
+				"max_hp": 97,
 				"max_mp": 80,
-				"attack": 50,
-				"defense": 80,
-				"magic": 200,
+				"attack": 5,
+				"defense": 8,
+				"magic": 20,
 				"speed": 9
 			},
 			"abilities": ["fire", "blizzard", "thunder"],
@@ -242,11 +242,11 @@ func _create_default_jobs() -> void:
 			"type": JobType.STARTER,
 			"description": "A performer who uses songs to buff allies and debuff enemies",
 			"stat_modifiers": {
-				"max_hp": 850,
+				"max_hp": 85,
 				"max_mp": 65,
-				"attack": 90,
-				"defense": 80,
-				"magic": 140,
+				"attack": 9,
+				"defense": 8,
+				"magic": 14,
 				"speed": 14
 			},
 			"abilities": ["battle_hymn", "lullaby", "discord", "inspiring_melody"],
@@ -265,11 +265,11 @@ func _create_default_jobs() -> void:
 			"type": JobType.STARTER,
 			"description": "A nimble striker who relies on speed, evasion, and critical strikes",
 			"stat_modifiers": {
-				"max_hp": 1020,
+				"max_hp": 102,
 				"max_mp": 40,
-				"attack": 120,
-				"defense": 110,
-				"magic": 70,
+				"attack": 12,
+				"defense": 11,
+				"magic": 7,
 				"speed": 16
 			},
 			"abilities": ["sneak_attack", "steal", "smoke_bomb", "vanish"],
@@ -281,11 +281,11 @@ func _create_default_jobs() -> void:
 			"type": JobType.META,
 			"description": "A meta job that can edit game formulas and constants",
 			"stat_modifiers": {
-				"max_hp": 900,
+				"max_hp": 90,
 				"max_mp": 60,
-				"attack": 100,
-				"defense": 100,
-				"magic": 150,
+				"attack": 10,
+				"defense": 10,
+				"magic": 15,
 				"speed": 12
 			},
 			"abilities": ["edit_formula", "modify_constant", "analyze_code"],
@@ -575,7 +575,12 @@ func learn_abilities_for_level(combatant: Combatant, new_level: int) -> Array:
 
 ## First meeting learns each passive_abilities id and equips it when a slot is free.
 ## Already-learned ids are left alone, so an unequip and every later Continue stay put.
+## Passive ids the last grant taught but could not equip (bar full). The job menu reads it to tell the player.
+var last_grant_left_unequipped: Array[String] = []
+
+
 func _grant_roster_passives(combatant: Combatant, job: Dictionary) -> void:
+	last_grant_left_unequipped.clear()
 	if combatant == null or not is_instance_valid(combatant):
 		return
 	var ids: Variant = job.get("passive_abilities", [])
@@ -590,6 +595,10 @@ func _grant_roster_passives(combatant: Combatant, job: Dictionary) -> void:
 			continue
 		if combatant.has_method("learn_passive"):
 			combatant.learn_passive(passive_id)
+		## Learned either way; equipped only into a free slot. A full bar warned once per passive on every job change.
+		if combatant.equipped_passives.size() >= combatant.max_passive_slots:
+			last_grant_left_unequipped.append(passive_id)
+			continue
 		if passive_system != null and passive_system.has_method("equip_passive"):
 			passive_system.equip_passive(combatant, passive_id)
 
@@ -616,6 +625,27 @@ func set_dev_full_kits(enabled: bool, party_members: Array) -> void:
 				if "purchased_abilities" in pc and str(aid) in pc.purchased_abilities:
 					continue
 				pc.learned_abilities.erase(str(aid))
+
+
+## #763: the secondary-job slot is locked on a new game and opens at the first
+## real milestone: defeating the Cave Rat King (W1's first boss). That defeat sets
+## game_constants["cutscene_flag_rat_king_defeated"] and mirrors the bare story
+## flag "rat_king_defeated" (GameLoop._set_cutscene_flag_and_mirror). Either is
+## accepted so older saves that only carry one of the two still unlock.
+const SECONDARY_UNLOCK_FLAG := "rat_king_defeated"
+
+func is_secondary_job_unlocked() -> bool:
+	var gs = get_node_or_null("/root/GameState")
+	if gs == null:
+		return true
+	if gs.get("debug_log_enabled") == true:
+		return true
+	if gs.has_method("is_story_flag_set") and gs.is_story_flag_set(SECONDARY_UNLOCK_FLAG):
+		return true
+	var gc = gs.get("game_constants")
+	if gc is Dictionary and gc.get("cutscene_flag_" + SECONDARY_UNLOCK_FLAG, false):
+		return true
+	return false
 
 
 func assign_secondary_job(combatant: Combatant, job_id: String) -> bool:
@@ -736,7 +766,15 @@ func get_ability_mp_cost(combatant: Combatant, ability_id: String) -> int:
 	if ps == null or not ps.has_method("get_passive_mods"):
 		return base
 	var mods: Dictionary = ps.get_passive_mods(combatant)
-	var mult: float = clampf(float(mods.get("mp_cost_multiplier", 1.0)), 0.1, 10.0)
+	var raw_mult: float = float(mods.get("mp_cost_multiplier", 1.0))
+	## A passive scoped to elemental spells (Elemental Affinity) must not discount Bahamut or a heal.
+	if str(ability.get("element", "")) == "" and ps.has_method("get_passive"):
+		for pid in combatant.equipped_passives:
+			var pd: Dictionary = ps.get_passive(pid)
+			var m: float = float(pd.get("stat_mods", {}).get("mp_cost_multiplier", 1.0))
+			if str(pd.get("mp_cost_scope", "")) == "elemental" and m > 0.0:
+				raw_mult /= m
+	var mult: float = clampf(raw_mult, 0.1, 10.0)
 	# max(0, ...) guards against int truncation of a 0.0001 multiplier
 	# accidentally rounding to a 0 cost that lets the player spam an
 	# expensive ability for free.

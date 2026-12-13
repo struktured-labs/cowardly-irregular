@@ -26,6 +26,9 @@ const STEP_SCHEMA := {
 	"emote":         {"required": ["id", "emote"], "optional": ["duration"]},
 	"hop":           {"required": ["id"], "optional": ["times", "duration"]},
 	"say":           {"required": ["id", "text"], "optional": ["duration", "wait"]},
+	# In-place party pop (presentation:"pop"): see docs/cutscenes/party_pop.md + PartyPop.validate_step.
+	"party_pop":     {"required": ["lines"],
+	                  "optional": ["speaker", "speaker_fallback", "party", "fallback", "expand_sec", "collapse_sec", "step_out_px", "spacing_px"]},
 
 	# Camera
 	"camera_focus":  {"required": ["target"], "optional": ["duration", "ease", "trans"]},
@@ -60,6 +63,9 @@ const STEP_SCHEMA := {
 	"play_music":   {"required": ["track"], "optional": []},
 	"stop_music":   {"required": [], "optional": []},
 	"play_sfx":     {"required": ["sfx"], "optional": []},
+	# A small animated strip over the backdrop (the tiny crown), with its landing cue on a named frame.
+	"show_prop":    {"required": ["prop"], "optional": ["at", "scale", "sfx", "sfx_at_frame"]},
+	"hide_prop":    {"required": [], "optional": ["prop"]},
 
 	# Control flow
 	# TWO legal forms, both dispatched by _step_branch and both in its own

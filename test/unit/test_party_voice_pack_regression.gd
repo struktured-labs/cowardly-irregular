@@ -1,7 +1,9 @@
 extends GutTest
 
-## The party voice pack: 25 clips, voice_<job>_<trigger>, one per scripted trigger_voices
-## line. struktured heard the five casting samples 2026-08-22 and the pack shipped on that.
+## The party voice pack: voice_<job>_<trigger>, one clip per scripted trigger_voices line. NO COUNT
+## PINNED HERE ON PURPOSE — it read "25 clips" from 2026-08-22 until 2026-10-29, by which point the
+## pack was 720. The arms below derive the figure and the floor further down is a floor, not a total.
+## struktured heard the five casting samples 2026-08-22 and the pack shipped on that.
 ##
 ## THE COUPLING IS THE FRAGILE PART, not the assets. BattleScene builds the key at runtime
 ## as "voice_%s_%s" % [job_id, voice_trigger] and SoundManager is manifest-gated, so a
@@ -12,6 +14,26 @@ extends GutTest
 
 const MANIFEST := "res://data/sfx_manifest.json"
 const PERSONAS := "res://data/job_personas.json"
+
+## Lines authored ahead of their clip, named one by one with the reason — NOT a suppression flag.
+## BOTH LISTS ARE EMPTY AS OF 2026-10-29: every scripted trigger line now has a clip. The mechanism
+## stays because the next authored-ahead line needs it — an entry here is an EXPLANATION, exact in
+## both directions, so a new unvoiced line reds until someone names it and the day its clip lands
+## the stale entry reds too. You cannot silence this guard green, only explain it green.
+##
+## What was here and why it went: six Fighter turn_start lines awaited a CASTING ruling, and
+## struktured ruled the Fighter stays on ElevenLabs Harry ("I is the best but elevenlabs is just
+## SOO much better... I'm not saying forever, I'm saying its the bar we need to meet"). They were
+## cut on Harry under that ruling, so the reason is discharged rather than still pending.
+const AWAITING_HIS_CALL: Array[String] = []
+
+## Sixty fight-aware quip lines (crit_landed, enemy_felled and the six victory-outcome tags) were
+## authored 2026-10-28 and sat here unvoiced; all sixty were cut 2026-10-29 — 48 on the free engine
+## in each job's own cast voice, 12 Fighter lines on ElevenLabs Harry per the ruling above — so this
+## list is empty and the arms below now check every line against a clip that exists.
+## 2026-11-13: the enemy_charging Fighter line waits on ElevenLabs Harry (the ruling above); the other four are cut on the free engine.
+## The enemy_charge_broken Fighter line waits on Harry the same way; the other four are cut on the free engine.
+const AWAITING_RECORDING: Array[String] = ["voice_fighter_turn_start_16", "voice_fighter_turn_start_17"]
 
 
 func _sfx() -> Dictionary:
@@ -52,7 +74,42 @@ func test_every_scripted_trigger_line_has_a_voice_clip() -> void:
 				if not sfx.has(v[0]):
 					missing.append(v[0])
 	assert_gt(checked, 0, "the scan found trigger lines at all — a zero here is a dead scan, not a clean result")
-	assert_eq(missing.size(), 0, "scripted trigger lines with no voice clip: %s" % [missing])
+	var unexplained: Array[String] = []
+	for k in missing:
+		if not AWAITING_HIS_CALL.has(k) and not AWAITING_RECORDING.has(k):
+			unexplained.append(k)
+	assert_eq(unexplained.size(), 0, "scripted trigger lines with no voice clip and no reason: %s" % [unexplained])
+	## THE OTHER DIRECTION, which is what stops the list above becoming muscle memory: every entry
+	## must STILL be missing. The day someone cuts these six, this reds and names them, and the
+	## exemption has to be deleted rather than quietly outliving the decision it records.
+	var landed: Array[String] = []
+	for k in AWAITING_HIS_CALL + AWAITING_RECORDING:
+		if sfx.has(k):
+			landed.append(k)
+	assert_eq(landed.size(), 0,
+		"these clips now EXIST, so the exemption naming them is stale — delete them from AWAITING_HIS_CALL or AWAITING_RECORDING: %s" % [landed])
+
+
+func _advance_talk_clip_keys(sfx: Dictionary) -> Dictionary:
+	## The 2026-11-29 big-Advance barks live on BattleManager.ADVANCE_TRASH_TALK and are
+	## looked up by speaker + line (SoundManager.voiced_line_clip), not job_personas trigger_voices.
+	var expected := {}
+	var BM = load("res://src/battle/BattleManager.gd")
+	var talk: Dictionary = BM.ADVANCE_TRASH_TALK
+	var job_speaker := {
+		"fighter": "Fighter", "cleric": "Cleric", "mage": "Mage", "rogue": "Rogue", "bard": "Bard",
+	}
+	for job_id in job_speaker:
+		if not talk.has(job_id):
+			continue
+		var speaker: String = str(job_speaker[job_id])
+		for line in talk[job_id]:
+			var want: String = str(line).strip_edges()
+			for key in sfx:
+				var e = sfx[key]
+				if e is Dictionary and str(e.get("speaker", "")) == speaker and str(e.get("line", "")).strip_edges() == want:
+					expected[str(key)] = true
+	return expected
 
 
 func test_every_voice_clip_answers_a_real_trigger_line() -> void:
@@ -66,6 +123,7 @@ func test_every_voice_clip_answers_a_real_trigger_line() -> void:
 		for trig in tv:
 			for v in _variants(job_id, trig, tv[trig]):
 				expected[v[0]] = true
+	expected.merge(_advance_talk_clip_keys(sfx))
 	var orphans: Array[String] = []
 	for key in sfx:
 		var k := str(key)
@@ -103,7 +161,12 @@ func test_the_clips_exist_on_disk_and_are_not_empty() -> void:
 		for trig in tv:
 			lines += _variants(job_id, trig, tv[trig]).size()
 	assert_gte(lines, 25, "the pack shipped as 5 jobs x 5 triggers; fewer lines means a trigger was lost")
-	assert_eq(checked, lines, "one clip per scripted line, found %d clips for %d lines" % [checked, lines])
+	## Minus the clips he has not ruled on yet; AWAITING_HIS_CALL's own arm above proves each of those
+	## is genuinely absent, so this subtraction cannot hide a clip that exists under a wrong key.
+	var awaited := AWAITING_HIS_CALL.size() + AWAITING_RECORDING.size()
+	var advance_clips: int = _advance_talk_clip_keys(sfx).size()
+	assert_eq(checked, lines - awaited + advance_clips,
+		"one clip per scripted line (less the %d awaiting struktured's call) plus %d Advance-talk clips, found %d clips for %d lines" % [awaited, advance_clips, checked, lines])
 
 func test_each_clip_was_generated_from_the_line_that_ships_today() -> void:
 	## THE DRIFT GUARD, and the reason it exists: on 2026-08-22 a spell-rename sweep changed

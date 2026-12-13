@@ -17,6 +17,28 @@ set -uo pipefail
 cd "$(cd "$(dirname "$0")/.." && pwd)"
 mkdir -p tmp
 
+# SANDBOX BY DEFAULT. This script honoured XDG_DATA_HOME and never set it, so a bare run pointed
+# godot at struktured's REAL user:// — it rotated his logs and moved his controls.json, and on
+# 2026-10-12 that blocked a store rollback mid-flight. An unset XDG_DATA_HOME now means tmp/xdg.
+# A caller's own value always wins; RUN_TESTS_REAL_PROFILE=1 is the deliberate opt-out.
+if [ -z "${XDG_DATA_HOME:-}" ] && [ "${RUN_TESTS_REAL_PROFILE:-0}" != "1" ]; then
+  export XDG_DATA_HOME="$PWD/tmp/xdg"
+  echo "run_tests.sh: XDG_DATA_HOME was unset — sandboxed to tmp/xdg (RUN_TESTS_REAL_PROFILE=1 opts out)" >&2
+fi
+# SaveSystem's 5-minute autosave fired mid-suite and saved whatever a test held (corruption 0.35) into the shared
+# sandbox, which a later Continue test loaded: the .760 gate's leak. Tests save on purpose; never on a timer.
+export COWIR_HOLD_AUTOSAVE_TIMER=1
+
+# Godot's OS.execute("uv") uses this process PATH, which often lacks ~/.local/bin
+# (the usual uv install). Keep the check when uv exists; tests that need it should
+# still pending() if it is truly missing.
+if [ -d "${HOME:-}/.local/bin" ]; then
+  case ":${PATH:-}:" in
+    *":$HOME/.local/bin:"*) ;;
+    *) export PATH="$HOME/.local/bin:${PATH:-}" ;;
+  esac
+fi
+
 # PER-PROCESS LOG PATHS. These were shared (tmp/gut_manual_godot.log and tmp/run_tests_last.log),
 # and up to 6 lanes/agents run this concurrently. A neighbour's run truncates the file between our
 # write and our read, so the outcome assertion below finds no "Tests" line and reports exit 3 —
@@ -181,14 +203,21 @@ require_test_dir() {
 # and the fix passes every test you write for it. The run also scored `1/1 passed`: the error
 # aborted the function AFTER its one assert, so EC=4 (which keys off [Risky] NAMES) cannot see it.
 # `dirty=N` is the count git status reports; N>0 means the SHA does not describe what ran.
+# ⛔ THE FIELD WAS NAMED `TREE` AND HELD A COMMIT. Harmless until the 2026-10-14 ruling made %T
+# load-bearing in a READY: a lane reads "TREE <sha>" from its own log, quotes it as the tree, and it
+# can never match a tree hash -- and across a tree-identical amend that field CHANGES while the tree
+# does not, inverting the one thing %T is there to prove. Both printed now, each named for what it
+# is. check_tree_unmoved.sh was never affected: it asks git directly and does not parse this line.
 _tree_stamp() {
-  local sha branch dirty
+  local sha tree branch dirty
   sha="$(git rev-parse --short=9 HEAD 2>/dev/null)"
+  tree="$(git rev-parse HEAD^{tree} 2>/dev/null)"
   branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null)"
   # wc, not `grep -c .`: grep exits 1 on zero matches, so a CLEAN tree would take the error branch.
   dirty="$(git status --porcelain 2>/dev/null | wc -l | tr -dc '0-9')"
   [ -n "$sha" ] || { sha="unknown"; branch="unknown"; dirty="?"; }
-  echo "run_tests.sh: TREE ${sha} (${branch}) dirty=${dirty} at $(date -Is)"
+  [ -n "$tree" ] || tree="unknown"
+  echo "run_tests.sh: HEAD ${sha} tree ${tree} (${branch}) dirty=${dirty} at $(date -Is)"
 }
 
 # kill(1) delivers SIGKILL. `timeout --signal=KILL` on this box does not.
@@ -210,7 +239,12 @@ run_gut() {
   # spun 1h57m at 100% on ONE thread with its log frozen for 1h49m, and nothing in this script or
   # in gate.sh would ever have stopped it. Measured suites are 268-689s, so 1800s is ~2.6x the
   # worst observed and cannot cut a healthy run.
-  local _budget="${RUN_TESTS_TIMEOUT:-1800}" _t0 _elapsed
+  # 2026-11-11: the default was 1800 from when the suite took 268-689 s. The full suite now takes 1725-1735 s on a quiet box
+  # (.790-.791, 3086 scripts), and the .791 gate hit 1800 at file 3008 of 3086 with 0 failures. 2700 is ~1.55x today's time;
+  # re-measure from the gate's own Time row when the suite grows, do not guess.
+  # 2026-11-30: raised to 5400 (struktured: "yes by alot"). The .860 gate took 2586 s at load 21-37 and its first run hit 2700 at
+  # file 3078 of 3383 with 0 failures; 5400 is ~2.1x the loaded time. A wedge is still bounded, just later.
+  local _budget="${RUN_TESTS_TIMEOUT:-5400}" _t0 _elapsed
   _t0=$SECONDS
   # ⛔ PLAIN `timeout`, DELIBERATELY — NO `--kill-after`. THIS BINARY CANNOT DELIVER SIGKILL.
   # Measured five lanes independently, identical cooperative child, only the signal varying:
@@ -328,6 +362,15 @@ run_gut() {
       fi
       ;;
   esac
+  # A SIGNAL DEATH UNDER BUDGET IS NOT "NOTHING RAN": the .862 gate's godot was OOM-killed at 29 GB and this said "fresh worktree?".
+  if [ "$ec" -gt 128 ] && [ "$_totals_present" -eq 0 ]; then
+    echo "run_tests.sh: KILLED — godot died by signal $((ec - 128)) after ${_elapsed}s with no Totals (EC=$ec); not judged, and not an import problem." >&2
+    echo "  signal 9 under budget is usually the OOM killer:  journalctl -k --since '-${_elapsed}s' | grep -a 'Out of memory'" >&2
+    echo "  last file the log reached:" >&2
+    sed 's/\x1b\[[0-9;]*m//g' "$RUN_LOG" | command grep -aE '^res://' | tail -1 | sed 's/^/    /' >&2
+    echo "  logs kept for inspection: $RUN_LOG $GUT_LOG" >&2
+    exit 3
+  fi
   # `command grep`: the session grep is a ugrep shim carrying -I, and it SILENTLY skips a file it
   # judges binary. Godot logs can carry NUL bytes, which made a 150KB log read as zero matches —
   # a false zero on the artifact this assertion depends on.

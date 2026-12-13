@@ -29,12 +29,17 @@ var current_party_index: int = 0
 
 ## Grid state
 var rules: Array = []  # Array of rule rows
+## One level of undo for a delete. Holds the LIVE `rules` array it was taken from: every load swaps that array, so a stale snapshot refuses.
+var _undo_snapshot: Dictionary = {}
+## The condition picker's Delete row: not a condition type, so it can never collide with one.
+const DELETE_CONDITION_ID := "__delete_condition__"
 var cursor_row: int = 0  # Current rule (row)
 ## Vertical only: left/right move between CELLS, and repeating those would thrash a rule's fields.
 var _nav_repeat := MenuRepeat.new(PackedStringArray(["ui_up", "ui_down"]))
 var cursor_col: int = 0  # Current cell in row (conditions then actions)
 var is_editing: bool = false  # Currently editing a cell
 var _portrait_focused: bool = false  # True when cursor is on character portrait panel
+var _cell_h_cache: int = 0  # invalidated per rebuild; rules AND Text Size feed it
 var _scroll_offset: float = 0.0  # Vertical scroll so >9 rules / off-screen rows follow the cursor
 
 ## Visual elements
@@ -47,6 +52,7 @@ var _keyboard: Control = null  # VirtualKeyboard type
 const VirtualKeyboardClass = preload("res://src/ui/VirtualKeyboard.gd")
 const CharacterPortraitClass = preload("res://src/ui/CharacterPortrait.gd")
 var _profile_label: Label
+var _profile_pill: ColorRect = null  # the profile indicator's backing; sized to its label by _place_profile_pill
 var _stats_panel: Control
 var _share_picker: Control = null  # Import file-picker overlay (acts as a submenu; blocks grid input while open)
 var _option_picker: Control = null # Generic option-picker overlay (condition/action/item/target)
@@ -55,6 +61,9 @@ var _pad_change_pending: bool = false # a pad changed under the composer; rebuil
 var _simulate_panel: Control = null # Simulate readout; blocks grid input while open
 var _splash_shown: bool = false    # Latches the empty-grid composer splash to once per setup() call
 var _flash_label: Label = null     # Transient status flash for export/import feedback
+## The legend strip's height as last laid out: LEGEND_H until its two lines wrap (Text Size 2.0+), then taller.
+var _legend_h: float = LEGEND_H
+var _legend_nodes: Array = []  # [strip, line 1, line 2] as last laid out, for the fit test
 var _flash_timer: float = 0.0
 const _RuleComposerOverlayScene := preload("res://src/ui/autobattle/RuleComposerOverlay.tscn")
 
@@ -81,8 +90,15 @@ const MAX_ACTIONS = 5  # Max actions per rule  # fifth slot fires only at a full
 ## failure cowir-ai fixed in .455, where one bad condition cost the player the entire set.
 ## Raising the number is the cheap move if a real bound is ever needed; a clamp is not.
 const MAX_RULES = 32  # Cap OR rule rows so scripts stay bounded (still scrollable)
-const GRID_BASE_POS = Vector2(120, 50)  # Anchor for _grid_container before scroll offset
-const LEGEND_H := 48.0
+const GRID_BASE_POS = Vector2(120, 50)  # Anchor for _grid_container before scroll offset; x is the 100% value, _grid_x() is live
+const PORTRAIT_BOX := Vector2(40, 40)
+const STATS_PAD := 4.0
+const STATS_COL_GAP := 8.0
+const STATS_GRID_GAP := 7.0
+const STATS_MIN_W := 105.0
+const STATS_MIN_H := 180.0
+const STATUS_RIGHT_MARGIN := 8.0  # "AUTO: ON/OFF" ends at least this far inside the right edge
+const LEGEND_H := 48.0  # the legend strip at Text Size 1.0; _legend_h is what it is now (it grows up when its lines wrap)
 const GRID_BOTTOM_GAP := 24.0  # F12 2026-09-20: 2px of air left the selected card truncated into the help strip
 
 ## Numeric conditions whose engine range is NARROWER than the editor's generic 0-100. A value
@@ -92,6 +108,8 @@ const NUMERIC_BOUNDS := {
 	"ap": [-4, 4],                 # Combatant.gd clamps current_ap to this, debt included
 	"volatility_band": [0, 3],     # Stable / Shifting / Unstable / Fractured
 	"ally_count": [0, 5],          # _get_allies_for = alive party INCLUDING self, cap 5
+	"ally_fallen": [0, 5],         # dead allies; 0..party size, same cap as ally_count
+	"enemy_signature_in": [1, 9],  # BossCadence.turns_to_release: 1 = the boss's next turn; the top is every + charge_turns + 1
 }
 
 ## These share the 0-100 percentage scale, so a number carried BETWEEN them still means what the
@@ -345,7 +363,7 @@ func _build_ui() -> void:
 	var profile_name = AutobattleSystem.get_active_profile_name(character_id)
 	_title_label.text = "%s - %s" % [character_name, profile_name]
 	_title_label.position = Vector2(16, 8)
-	_title_label.add_theme_font_size_override("font_size", 14)
+	_title_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_title_label.add_theme_color_override("font_color", style.text)
 	add_child(_title_label)
 
@@ -358,14 +376,14 @@ func _build_ui() -> void:
 	# Autobattle status
 	_status_label = Label.new()
 	_status_label.position = Vector2(size.x - 120, 28)
-	_status_label.add_theme_font_size_override("font_size", 12)
+	_status_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	add_child(_status_label)
 	_update_status_label()
 
 	# Grid container (shifted right to make room for stats)
 	_grid_container = Control.new()
-	_grid_container.position = GRID_BASE_POS
-	_grid_container.size = Vector2(size.x - 136, _grid_view_h())
+	_grid_container.position = Vector2(_grid_x(), GRID_BASE_POS.y)
+	_grid_container.size = Vector2(maxf(100.0, size.x - _grid_x() - 16.0), _grid_view_h())
 	# Clip scrolled-out rows so they don't bleed over the stats panel / legend strip
 	_grid_container.clip_contents = true
 	add_child(_grid_container)
@@ -385,7 +403,7 @@ func _build_ui() -> void:
 	var help_label1 = Label.new()
 	## Pad halves derived, keyboard halves kept — this row sits six lines above help_label2 and both
 	## are on screen at once, so a half-derived pair reads as two contradicting legends in one glance.
-	help_label1.text = "\u2191\u2193\u2190\u2192/D-pad:Navigate  %s:Edit  %s/Esc:Back  %s:Delete  -/=/RStick:Value  %s:Split/AND  \u25c0:Switch Char  \u25c0\u25c0:More Actions  Click:Edit  RClick:Close" % [
+	help_label1.text = "\u2191\u2193\u2190\u2192/D-pad:Navigate  %s:Edit  %s/Esc:Back  %s:Delete  -/=/RStick:Value  %s:Split/AND  %s:Switch Char  \u25c0\u25c0:More Actions  Click:Edit  RClick:Close" % [
 		InputProfileManager.hint_for_action("ui_accept"),
 		InputProfileManager.hint_for_action("ui_cancel"),
 		## ⛔ WAS hint_for_action("ui_menu") — the WRONG ACTION, not a shadowed one. Delete is raw
@@ -395,9 +413,10 @@ func _build_ui() -> void:
 		## Whole token, not a slash-plus-slot: with no pad the helper is empty and "Del/" dangles.
 		_delete_token(),
 		InputProfileManager.hint_for_action("battle_defer"),
+		"\u25c0" + ("/" + InputProfileManager.trigger_pair_hint() if InputProfileManager.trigger_pair_hint() != "" else ""),
 	]
 	help_label1.position = Vector2(16, size.y - 44)
-	help_label1.add_theme_font_size_override("font_size", 10)
+	help_label1.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	help_label1.add_theme_color_override("font_color", style.text.darkened(0.2))
 	add_child(help_label1)
 
@@ -410,17 +429,22 @@ func _build_ui() -> void:
 		_pad_only_token("ui_menu", "Save"),
 	]
 	help_label2.position = Vector2(16, size.y - 28)
-	help_label2.add_theme_font_size_override("font_size", 10)
+	help_label2.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	help_label2.add_theme_color_override("font_color", style.text.darkened(0.2))
 	add_child(help_label2)
+	_lay_out_legend(legend_bg, help_label1, help_label2)
+	_grid_container.size = Vector2(maxf(100.0, size.x - _grid_x() - 16.0), _grid_view_h())
 
 	# Transient status flash (export/import feedback), centered above the legend strip
 	_flash_label = Label.new()
 	_flash_label.position = Vector2(16, size.y - 66)
 	_flash_label.size = Vector2(size.x - 32, 18)
-	_flash_label.add_theme_font_size_override("font_size", 12)
+	_flash_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_flash_label.add_theme_color_override("font_color", Color.LIME)
 	_flash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	## Wraps, never shrinks: an import names the player's FILE, and at Text Size 2.0 the face's 3x step
+	## put "Imported <28+ chars>. Undo: …" past both screen edges on one line. _place_flash grows it UP from the legend.
+	_flash_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_flash_label.visible = false
 	add_child(_flash_label)
 
@@ -432,6 +456,7 @@ func _build_profile_panel() -> void:
 	panel.position = Vector2(size.x - 180, 4)
 	panel.size = Vector2(170, 22)
 	add_child(panel)
+	_profile_pill = panel
 
 	var profile_idx = AutobattleSystem.get_active_profile_index(character_id)
 	var profiles = AutobattleSystem.get_character_profiles(character_id)
@@ -442,9 +467,10 @@ func _build_profile_panel() -> void:
 	_profile_label = Label.new()
 	_profile_label.text = "◀ %d/%d: %s ▶" % [profile_idx + 1, profiles.size(), profile_name]
 	_profile_label.position = Vector2(size.x - 175, 6)
-	_profile_label.add_theme_font_size_override("font_size", 11)
+	_profile_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_profile_label.add_theme_color_override("font_color", Color.YELLOW)
 	add_child(_profile_label)
+	_place_profile_pill()
 
 
 func _update_profile_indicator() -> void:
@@ -459,18 +485,34 @@ func _update_profile_indicator() -> void:
 		profile_name = profiles[profile_idx].get("name", "Default")
 
 	_profile_label.text = "◀ %d/%d: %s ▶" % [profile_idx + 1, profiles.size(), profile_name]
+	_place_profile_pill()
+
+
+## The profile pill keeps its old 170 x 22 at the right edge while its name fits; a long name (the rename keyboard
+## takes 16 characters) or a larger Text Size grows it LEFT and DOWN to hold the whole label, and "AUTO: ON/OFF"
+## steps down below it. Measured in the tree after the text is set.
+func _place_profile_pill() -> void:
+	if _profile_pill == null or _profile_label == null or not _profile_label.is_inside_tree():
+		return
+	_profile_label.update_minimum_size()
+	_profile_label.reset_size()
+	var m: Vector2 = _profile_label.get_minimum_size()
+	var w: float = maxf(170.0, m.x + 10.0)
+	_profile_pill.position = Vector2(size.x - 10.0 - w, 4.0)
+	_profile_pill.size = Vector2(w, maxf(22.0, m.y + 4.0))
+	_profile_label.position = Vector2(_profile_pill.position.x + 5.0, 6.0)
+	if _status_label and is_instance_valid(_status_label):
+		_status_label.position.y = maxf(28.0, _profile_pill.position.y + _profile_pill.size.y + 2.0)
 
 
 func _build_stats_panel() -> void:
-	"""Build character stats panel on left side"""
+	"""Build character stats panel on left side, sized to its own text so a grown Text Size cannot spill it"""
 	_stats_panel = Control.new()
 	_stats_panel.position = Vector2(8, 50)
-	_stats_panel.size = Vector2(105, 180)
 	add_child(_stats_panel)
 
 	var panel_bg = ColorRect.new()
 	panel_bg.color = Color(0.1, 0.1, 0.15, 0.9)
-	panel_bg.size = _stats_panel.size
 	_stats_panel.add_child(panel_bg)
 
 	# Character portrait - use CharacterPortrait widget if customization available
@@ -484,98 +526,77 @@ func _build_stats_panel() -> void:
 		var portrait_bg = ColorRect.new()
 		portrait_bg.color = style.highlight_bg
 		portrait_bg.position = Vector2(4, 4)
-		portrait_bg.size = Vector2(40, 40)
+		portrait_bg.size = PORTRAIT_BOX
 		_stats_panel.add_child(portrait_bg)
 
+		# A picture stand-in, not a line of text: it stays inside the 40 px box the focus cursor frames.
 		var portrait_label = Label.new()
 		portrait_label.text = character_name.substr(0, 1)
-		portrait_label.position = Vector2(14, 8)
+		portrait_label.position = Vector2(4, 4)
+		portrait_label.size = PORTRAIT_BOX
+		portrait_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		portrait_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		portrait_label.add_theme_font_size_override("font_size", 24)
 		portrait_label.add_theme_color_override("font_color", style.text)
 		_stats_panel.add_child(portrait_label)
 
-	# Job name
-	var job_label = Label.new()
-	job_label.text = _get_job_name()
-	job_label.position = Vector2(48, 4)
-	job_label.add_theme_font_size_override("font_size", 10)
-	job_label.add_theme_color_override("font_color", style.text.darkened(0.2))
-	_stats_panel.add_child(job_label)
-
-	# Character name
-	var name_label = Label.new()
-	name_label.text = character_name
-	name_label.position = Vector2(48, 18)
-	name_label.add_theme_font_size_override("font_size", 12)
-	name_label.add_theme_color_override("font_color", style.text)
-	_stats_panel.add_child(name_label)
-
-	# Stats (if combatant available)
+	# Every row below the portrait: one label, or a left/right pair sharing a measured column split.
+	var rows: Array = [
+		[_stats_label(_get_job_name(), style.text.darkened(0.2))],
+		[_stats_label(character_name, style.text)],
+	]
 	if combatant:
-		var stats_y = 50
-		var stat_size = 11
-
-		var hp_label = Label.new()
-		hp_label.text = "HP: %d/%d" % [combatant.current_hp, combatant.max_hp]
-		hp_label.position = Vector2(4, stats_y)
-		hp_label.add_theme_font_size_override("font_size", stat_size)
-		hp_label.add_theme_color_override("font_color", Color.LIME if combatant.current_hp > combatant.max_hp * 0.3 else Color.RED)
-		_stats_panel.add_child(hp_label)
-
-		var mp_label = Label.new()
-		mp_label.text = "MP: %d/%d" % [combatant.current_mp, combatant.max_mp]
-		mp_label.position = Vector2(4, stats_y + 14)
-		mp_label.add_theme_font_size_override("font_size", stat_size)
-		mp_label.add_theme_color_override("font_color", Color.CYAN)
-		_stats_panel.add_child(mp_label)
-
-		var atk_label = Label.new()
-		atk_label.text = "ATK: %d" % combatant.attack
-		atk_label.position = Vector2(4, stats_y + 32)
-		atk_label.add_theme_font_size_override("font_size", stat_size)
-		atk_label.add_theme_color_override("font_color", Color.ORANGE)
-		_stats_panel.add_child(atk_label)
-
-		var def_label = Label.new()
-		def_label.text = "DEF: %d" % combatant.defense
-		def_label.position = Vector2(52, stats_y + 32)
-		def_label.add_theme_font_size_override("font_size", stat_size)
-		def_label.add_theme_color_override("font_color", Color.GRAY)
-		_stats_panel.add_child(def_label)
-
-		var mag_label = Label.new()
-		mag_label.text = "MAG: %d" % combatant.magic
-		mag_label.position = Vector2(4, stats_y + 46)
-		mag_label.add_theme_font_size_override("font_size", stat_size)
-		mag_label.add_theme_color_override("font_color", Color.MAGENTA)
-		_stats_panel.add_child(mag_label)
-
-		var spd_label = Label.new()
-		spd_label.text = "SPD: %d" % combatant.speed
-		spd_label.position = Vector2(52, stats_y + 46)
-		spd_label.add_theme_font_size_override("font_size", stat_size)
-		spd_label.add_theme_color_override("font_color", Color.YELLOW)
-		_stats_panel.add_child(spd_label)
-
-		# Below MAG/SPD. Those rows are 14px apart; this one clears a full line so it does not sit on SPD.
-		var mdf_label = Label.new()
-		mdf_label.text = "MDF: %d" % combatant.magic_defense
-		mdf_label.position = Vector2(4, stats_y + 70)
-		mdf_label.add_theme_font_size_override("font_size", stat_size)
-		mdf_label.add_theme_color_override("font_color", Color(0.65, 0.8, 1.0))
-		_stats_panel.add_child(mdf_label)
+		rows.append([_stats_label("HP: %d/%d" % [combatant.current_hp, combatant.max_hp], Color.LIME if combatant.current_hp > combatant.max_hp * 0.3 else Color.RED)])
+		rows.append([_stats_label("MP: %d/%d" % [combatant.current_mp, combatant.max_mp], Color.CYAN)])
+		rows.append([_stats_label("ATK: %d" % combatant.attack, Color.ORANGE), _stats_label("DEF: %d" % combatant.defense, Color.GRAY)])
+		rows.append([_stats_label("MAG: %d" % combatant.magic, Color.MAGENTA), _stats_label("SPD: %d" % combatant.speed, Color.YELLOW)])
+		rows.append([_stats_label("MDF: %d" % combatant.magic_defense, Color(0.65, 0.8, 1.0))])
+	_stats_panel.size = _lay_out_stats_rows(rows)
+	panel_bg.size = _stats_panel.size
 
 
+## A stats-card label at the card's text size, parented to the card.
+func _stats_label(text: String, color: Color) -> Label:
+	var card_line := Label.new()
+	card_line.text = text
+	card_line.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	card_line.add_theme_color_override("font_color", color)
+	_stats_panel.add_child(card_line)
+	return card_line
+
+
+## Places each row under the portrait at its measured height, pairs on one split; returns the card size that holds them.
+func _lay_out_stats_rows(rows: Array) -> Vector2:
+	var left_w := 0.0
+	for row in rows:
+		if (row as Array).size() == 2:
+			left_w = maxf(left_w, (row[0] as Label).get_minimum_size().x)
+	var right_x := STATS_PAD + left_w + STATS_COL_GAP
+	var y := STATS_PAD + PORTRAIT_BOX.y + STATS_PAD
+	var right_edge := STATS_PAD + PORTRAIT_BOX.x
+	for row in rows:
+		var h := 0.0
+		for i in (row as Array).size():
+			var l: Label = row[i]
+			var m := l.get_minimum_size()
+			l.position = Vector2(STATS_PAD if i == 0 else right_x, y)
+			l.size = m
+			right_edge = maxf(right_edge, l.position.x + m.x)
+			h = maxf(h, m.y)
+		y += h
+	return Vector2(maxf(STATS_MIN_W, right_edge + STATS_PAD), maxf(STATS_MIN_H, y + STATS_PAD))
+
+
+## Where the grid starts: right of the stats card, which grows with Text Size.
+func _grid_x() -> float:
+	if _stats_panel and is_instance_valid(_stats_panel):
+		return _stats_panel.position.x + _stats_panel.size.x + STATS_GRID_GAP
+	return GRID_BASE_POS.x
+
+
+## The job as THIS world names it (School Nurse in W2; the base name in W1). Keyed on the id, so the portrait key is untouched.
 func _get_job_name() -> String:
-	"""Get display name for character's job"""
-	if combatant and combatant.job:
-		return combatant.job.get("name", "Fighter")
-	match character_id:
-		"hero": return "Fighter"
-		"mira": return "Cleric"
-		"zack": return "Rogue"
-		"vex": return "Mage"
-		_: return "Fighter"
+	return Combatant.job_display_name_for_id(_get_job_id())
 
 
 func _get_job_id() -> String:
@@ -595,10 +616,26 @@ func _update_status_label() -> void:
 	var enabled = AutobattleSystem.is_autobattle_enabled(character_id)
 	_status_label.text = "AUTO: %s" % ("ON" if enabled else "OFF")
 	_status_label.add_theme_color_override("font_color", Color.LIME if enabled else Color.GRAY)
+	_place_status_label()
+
+
+## "AUTO: ON/OFF" keeps its old spot (size.x - 120) while it fits there; at Text Size 2.0+ the face's 3x step made
+## "AUTO: OFF" wider than those 120 px and it ran off the right edge ("AUTO: OF"), so it moves left just enough to end
+## STATUS_RIGHT_MARGIN px inside the screen. Measured in the tree after the text is set (the minimum is stale otherwise).
+func _place_status_label() -> void:
+	if _status_label == null or not _status_label.is_inside_tree():
+		return
+	_status_label.update_minimum_size()
+	_status_label.reset_size()
+	var w: float = _status_label.get_minimum_size().x
+	_status_label.position.x = minf(size.x - 120.0, size.x - STATUS_RIGHT_MARGIN - w)
+	if _profile_pill and is_instance_valid(_profile_pill):  # below the profile pill, which grows down at 2.0+
+		_status_label.position.y = maxf(28.0, _profile_pill.position.y + _profile_pill.size.y + 2.0)
 
 
 func _refresh_grid() -> void:
 	"""Rebuild the visual grid from rules data"""
+	_cell_h_cache = 0  # rules and Text Size may both have moved since the last build
 	# Clear existing cells
 	for child in _grid_container.get_children():
 		child.queue_free()
@@ -608,7 +645,7 @@ func _refresh_grid() -> void:
 	for row_idx in range(rules.size()):
 		var rule = rules[row_idx]
 		_draw_rule_row(row_idx, rule, y_offset)
-		y_offset += CELL_HEIGHT + ROW_SPACING
+		y_offset += _row_stride()
 
 		# Draw OR connector between rows
 		if row_idx < rules.size() - 1:
@@ -657,11 +694,12 @@ func _draw_rule_row(row_idx: int, rule: Dictionary, y_offset: float) -> void:
 		var hint = _create_empty_condition_hint(row_idx, conditions.size())
 		hint.position = Vector2(x_offset, y_offset)
 		_grid_container.add_child(hint)
-		x_offset += CELL_WIDTH / 2 + CELL_PADDING
+		_settle_tail_label(hint)
+		x_offset += hint.custom_minimum_size.x + CELL_PADDING
 
 	# Arrow connector between conditions and actions (with dedicated space)
 	var arrow = _create_arrow_connector()
-	arrow.position = Vector2(x_offset + 4, y_offset + CELL_HEIGHT / 2 - 6)
+	arrow.position = Vector2(x_offset + 4, y_offset + _cell_h() / 2 - 6)
 	_grid_container.add_child(arrow)
 	x_offset += CONNECTOR_WIDTH + 8
 
@@ -691,7 +729,7 @@ func _draw_rule_row(row_idx: int, rule: Dictionary, y_offset: float) -> void:
 		# Chain connector if more groups follow
 		if action_groups.find(group) < action_groups.size() - 1:
 			var chain = _create_chain_connector()
-			chain.position = Vector2(x_offset + 4, y_offset + CELL_HEIGHT / 2 - 6)
+			chain.position = Vector2(x_offset + 4, y_offset + _cell_h() / 2 - 6)
 			_grid_container.add_child(chain)
 			x_offset += CELL_PADDING + 16
 		else:
@@ -703,18 +741,21 @@ func _draw_rule_row(row_idx: int, rule: Dictionary, y_offset: float) -> void:
 		var hint = _create_empty_action_hint(row_idx, actions.size())
 		hint.position = Vector2(x_offset, y_offset)
 		_grid_container.add_child(hint)
-		x_offset += CELL_WIDTH / 2 + CELL_PADDING
+		_settle_tail_label(hint)
+		x_offset += hint.custom_minimum_size.x + CELL_PADDING
 
 	# Row insert button [++] at end of row
 	var row_btn = _create_row_insert_hint(row_idx)
 	row_btn.position = Vector2(x_offset, y_offset)
 	_grid_container.add_child(row_btn)
-	x_offset += 48  # Row insert button width + padding
+	_settle_tail_label(row_btn)
+	x_offset += row_btn.custom_minimum_size.x + 8  # Row insert button width + padding
 
 	# Row toggle cell [ON]/[OFF] at the very end
 	var toggle_cell = _create_row_toggle_cell(row_idx, is_enabled)
 	toggle_cell.position = Vector2(x_offset, y_offset)
 	_grid_container.add_child(toggle_cell)
+	_settle_tail_label(toggle_cell)
 
 
 func _group_actions(actions: Array) -> Array:
@@ -758,7 +799,7 @@ func _actions_equal(a: Dictionary, b: Dictionary) -> bool:
 func _create_condition_cell(row_idx: int, cond_idx: int, condition: Dictionary) -> Control:
 	"""Create a condition cell"""
 	var cell = Control.new()
-	cell.custom_minimum_size = Vector2(CELL_WIDTH, CELL_HEIGHT)
+	cell.custom_minimum_size = Vector2(CELL_WIDTH, _cell_h())
 	cell.set_meta("cell_type", "condition")
 	cell.set_meta("row", row_idx)
 	cell.set_meta("index", cond_idx)
@@ -766,26 +807,28 @@ func _create_condition_cell(row_idx: int, cond_idx: int, condition: Dictionary) 
 	# Background - use character-specific condition color
 	var bg = ColorRect.new()
 	bg.color = style.get("condition_bg", CONDITION_COLOR)
-	bg.size = Vector2(CELL_WIDTH, CELL_HEIGHT)
+	bg.size = Vector2(CELL_WIDTH, _cell_h())
 	cell.add_child(bg)
 
 	# Border - use character-specific border color
-	_add_pixel_border(cell, CELL_WIDTH, CELL_HEIGHT)
+	_add_pixel_border(cell, CELL_WIDTH, _cell_h())
 
 	# Text
 	var label = Label.new()
+	# Wrap FIRST: given text and a size while unwrapped, a Label caches the whole line as its minimum width and a later
+	# size cannot shrink it (the grind twin measured a 201 px label in its 108 px cell; overworld scan 22866).
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.text = _format_condition(condition)
 	label.position = Vector2(6, 4)
-	label.size = Vector2(CELL_WIDTH - 12, CELL_HEIGHT - 8)
-	label.add_theme_font_size_override("font_size", 11)
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", style.text)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	label.size = Vector2(CELL_WIDTH - 12, _cell_h() - 8)
 	cell.add_child(label)
 
 	# Mouse: click to edit, hover to highlight
-	MenuMouseHelper.make_clickable(cell, cond_idx, CELL_WIDTH, CELL_HEIGHT,
+	MenuMouseHelper.make_clickable(cell, cond_idx, CELL_WIDTH, _cell_h(),
 		func() -> void: _on_grid_cell_clicked(cell),
 		func() -> void: _on_grid_cell_hover(cell))
 
@@ -795,7 +838,7 @@ func _create_condition_cell(row_idx: int, cond_idx: int, condition: Dictionary) 
 func _create_action_cell(row_idx: int, act_idx: int, action: Dictionary, count: int = 1) -> Control:
 	"""Create an action cell with optional cycle count"""
 	var cell = Control.new()
-	cell.custom_minimum_size = Vector2(CELL_WIDTH, CELL_HEIGHT)
+	cell.custom_minimum_size = Vector2(CELL_WIDTH, _cell_h())
 	cell.set_meta("cell_type", "action")
 	cell.set_meta("row", row_idx)
 	cell.set_meta("index", act_idx)
@@ -808,40 +851,43 @@ func _create_action_cell(row_idx: int, act_idx: int, action: Dictionary, count: 
 		bg.color = base_action_color.lightened(0.2)  # Brighter for cycles
 	else:
 		bg.color = base_action_color
-	bg.size = Vector2(CELL_WIDTH, CELL_HEIGHT)
+	bg.size = Vector2(CELL_WIDTH, _cell_h())
 	cell.add_child(bg)
 
 	# Border
-	_add_pixel_border(cell, CELL_WIDTH, CELL_HEIGHT)
+	_add_pixel_border(cell, CELL_WIDTH, _cell_h())
 
 	# Text with cycle indicator
 	var label = Label.new()
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # first, as the condition cell above
 	var action_text = _format_action(action)
 	if count > 1:
 		# Add cycle indicator
 		label.text = "%s\n×%d" % [action_text.split("\n")[0], count]
 	else:
 		label.text = action_text
-	label.position = Vector2(6, 2)
-	label.size = Vector2(CELL_WIDTH - 12, CELL_HEIGHT - 4)
-	label.add_theme_font_size_override("font_size", 11)
+	var box := _action_text_box(action)
+	label.position = Vector2(box.x, 2)
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", style.text)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	label.size = Vector2(box.y, _cell_h() - 4)
 	cell.add_child(label)
+	if action.get("type", "") == "ability" and str(action.get("id", "")) != "":
+		AbilityIcons.attach_to_cell(cell, str(action.get("id", "")))
 
 	# Cycle badge if count > 1
 	if count > 1:
 		var badge = Label.new()
 		badge.text = "↻"
 		badge.position = Vector2(CELL_WIDTH - 16, 2)
-		badge.add_theme_font_size_override("font_size", 12)
+		badge.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		badge.add_theme_color_override("font_color", style.get("highlight_text", Color.YELLOW))
 		cell.add_child(badge)
 
 	# Mouse: click to edit, hover to highlight
-	MenuMouseHelper.make_clickable(cell, act_idx, CELL_WIDTH, CELL_HEIGHT,
+	MenuMouseHelper.make_clickable(cell, act_idx, CELL_WIDTH, _cell_h(),
 		func() -> void: _on_grid_cell_clicked(cell),
 		func() -> void: _on_grid_cell_hover(cell))
 
@@ -851,7 +897,7 @@ func _create_action_cell(row_idx: int, act_idx: int, action: Dictionary, count: 
 func _create_collapsed_action_cell(row_idx: int, first_action: Dictionary, total_count: int) -> Control:
 	"""Create a collapsed action cell showing first action + total count (e.g., 'Attack ×3')"""
 	var cell = Control.new()
-	cell.custom_minimum_size = Vector2(CELL_WIDTH, CELL_HEIGHT)
+	cell.custom_minimum_size = Vector2(CELL_WIDTH, _cell_h())
 	cell.set_meta("cell_type", "collapsed_action")
 	cell.set_meta("row", row_idx)
 	cell.set_meta("count", total_count)
@@ -860,42 +906,69 @@ func _create_collapsed_action_cell(row_idx: int, first_action: Dictionary, total
 	var base_action_color = style.get("action_bg", ACTION_COLOR)
 	var bg = ColorRect.new()
 	bg.color = base_action_color.darkened(0.1)
-	bg.size = Vector2(CELL_WIDTH, CELL_HEIGHT)
+	bg.size = Vector2(CELL_WIDTH, _cell_h())
 	cell.add_child(bg)
 
 	# Border
-	_add_pixel_border(cell, CELL_WIDTH, CELL_HEIGHT)
+	_add_pixel_border(cell, CELL_WIDTH, _cell_h())
 
 	# Text showing first action type + total count
 	var label = Label.new()
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # first, as the cells above: a long name + "… ×N" must wrap, not spill
 	var first_type = first_action.get("type", "attack")
 	var type_text = first_type.capitalize()
 	if first_type == "ability":
-		type_text = first_action.get("id", "Ability").capitalize()
+		type_text = AbilityIcons.name_of(str(first_action.get("id", "Ability")))
 	label.text = "%s... ×%d" % [type_text, total_count]
-	label.position = Vector2(6, 4)
-	label.size = Vector2(CELL_WIDTH - 12, CELL_HEIGHT - 8)
-	label.add_theme_font_size_override("font_size", 11)
+	var box := _action_text_box(first_action)
+	label.position = Vector2(box.x, 4)
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", style.text)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.size = Vector2(box.y, _cell_h() - 8)
 	cell.add_child(label)
+	if first_type == "ability" and str(first_action.get("id", "")) != "":
+		AbilityIcons.attach_to_cell(cell, str(first_action.get("id", "")))
 
 	# Stack indicator badge
 	var badge = Label.new()
 	badge.text = "⊞"  # Stack symbol
 	badge.position = Vector2(CELL_WIDTH - 16, 2)
-	badge.add_theme_font_size_override("font_size", 12)
+	badge.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	badge.add_theme_color_override("font_color", style.get("highlight_text", Color.YELLOW))
 	cell.add_child(badge)
 
 	return cell
 
 
+## A row-tail cell (the +AND / +ACTION hints, the [ON]/[OFF] toggle) is as wide as its label needs at the current Text
+## Size, and never narrower than its old fixed width. These are single words, so they cannot wrap, and text here never
+## shrinks: at 2.0 "+ACTION" alone is wider than the half cell it used to get. _draw_rule_row advances by the built width.
+func _tail_w(text: String, px: int, floor_w: float) -> float:
+	var fnt: Font = get_theme_font("font", "Label")
+	if fnt == null:
+		return floor_w
+	return maxf(floor_w, ceilf(fnt.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x) + 12.0)  # the widest label inset (8) + 2 px a side
+
+
+## Re-size a tail cell's label once it is IN the tree. Out of the tree a Label measures with another font ("+ACTION" at
+## 11 px read 84 px, the pixel face's 2x width), grows its size to that, and keeps it after entering the tree (where it
+## measures 42), so at Text Size 1.0 the label overhung its 55 px cell into [++]. In the tree its minimum is the real one.
+func _settle_tail_label(cell: Control) -> void:
+	if not cell.is_inside_tree():
+		return
+	for ch in cell.get_children():
+		if ch is Label:
+			var l := ch as Label
+			l.size = Vector2(cell.custom_minimum_size.x - 2.0 * l.position.x, cell.custom_minimum_size.y - 2.0 * l.position.y)
+
+
 func _create_empty_action_hint(row_idx: int, act_idx: int) -> Control:
 	"""Create an empty action slot hint"""
+	var w: float = _tail_w("+ACTION", TextScale.scaled(14), CELL_WIDTH / 2)
 	var cell = Control.new()
-	cell.custom_minimum_size = Vector2(CELL_WIDTH, CELL_HEIGHT)
+	cell.custom_minimum_size = Vector2(w, _cell_h())
 	cell.set_meta("cell_type", "empty_action")
 	cell.set_meta("row", row_idx)
 	cell.set_meta("index", act_idx)
@@ -904,7 +977,7 @@ func _create_empty_action_hint(row_idx: int, act_idx: int) -> Control:
 	var bg = ColorRect.new()
 	bg.color = style.get("action_bg", Color(0.2, 0.2, 0.2)).darkened(0.5)
 	bg.modulate.a = 0.4
-	bg.size = Vector2(CELL_WIDTH, CELL_HEIGHT)
+	bg.size = Vector2(w, _cell_h())
 	cell.add_child(bg)
 
 	# Hint text
@@ -916,15 +989,15 @@ func _create_empty_action_hint(row_idx: int, act_idx: int) -> Control:
 	## thing added is correct under both readings, so the ambiguity does not need resolving.
 	label.text = "+ACTION"
 	label.position = Vector2(4, 4)
-	label.size = Vector2(CELL_WIDTH - 8, CELL_HEIGHT - 8)
-	label.add_theme_font_size_override("font_size", 11)
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	label.size = Vector2(w - 8, _cell_h() - 8)  # after the font size: a size set first is grown to the default font's minimum and never shrinks back
 	label.add_theme_color_override("font_color", style.get("text", Color.WHITE).darkened(0.4))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cell.add_child(label)
 
 	# Mouse: click to add action, hover to highlight
-	MenuMouseHelper.make_clickable(cell, act_idx, CELL_WIDTH, CELL_HEIGHT,
+	MenuMouseHelper.make_clickable(cell, act_idx, w, _cell_h(),
 		func() -> void: _on_grid_cell_clicked(cell),
 		func() -> void: _on_grid_cell_hover(cell))
 
@@ -933,8 +1006,9 @@ func _create_empty_action_hint(row_idx: int, act_idx: int) -> Control:
 
 func _create_row_insert_hint(row_idx: int) -> Control:
 	"""Create a row insert button [++] at end of row"""
+	var w: float = _tail_w("[++]", TextScale.scaled(14), 40.0)
 	var cell = Control.new()
-	cell.custom_minimum_size = Vector2(40, CELL_HEIGHT)
+	cell.custom_minimum_size = Vector2(w, _cell_h())
 	cell.set_meta("cell_type", "row_insert")
 	cell.set_meta("row", row_idx)
 	cell.set_meta("index", -2)  # Special index for row insert
@@ -943,22 +1017,22 @@ func _create_row_insert_hint(row_idx: int) -> Control:
 	var bg = ColorRect.new()
 	bg.color = Color(0.2, 0.25, 0.2).darkened(0.3)
 	bg.modulate.a = 0.5
-	bg.size = Vector2(40, CELL_HEIGHT)
+	bg.size = Vector2(w, _cell_h())
 	cell.add_child(bg)
 
 	# Hint text
 	var label = Label.new()
 	label.text = "[++]"
 	label.position = Vector2(2, 4)
-	label.size = Vector2(36, CELL_HEIGHT - 8)
-	label.add_theme_font_size_override("font_size", 10)
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	label.size = Vector2(w - 4, _cell_h() - 8)  # after the font size: a size set first is grown to the default font's minimum and never shrinks back
 	label.add_theme_color_override("font_color", Color(0.5, 0.7, 0.5))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cell.add_child(label)
 
 	# Mouse: click to insert row, hover to highlight
-	MenuMouseHelper.make_clickable(cell, row_idx, 40, CELL_HEIGHT,
+	MenuMouseHelper.make_clickable(cell, row_idx, w, _cell_h(),
 		func() -> void: _on_grid_cell_clicked(cell),
 		func() -> void: _on_grid_cell_hover(cell))
 
@@ -967,8 +1041,10 @@ func _create_row_insert_hint(row_idx: int) -> Control:
 
 func _create_row_toggle_cell(row_idx: int, is_enabled: bool) -> Control:
 	"""Create a selectable toggle cell [ON]/[OFF] for enabling/disabling the row"""
+	## Sized for "[OFF]", the longer state, so a row does not change width when toggled.
+	var w: float = _tail_w("[OFF]", TextScale.scaled(14), 50.0)
 	var cell = Control.new()
-	cell.custom_minimum_size = Vector2(50, CELL_HEIGHT)
+	cell.custom_minimum_size = Vector2(w, _cell_h())
 	cell.set_meta("cell_type", "row_toggle")
 	cell.set_meta("row", row_idx)
 	cell.set_meta("index", -3)  # Special index for toggle cell (after row_insert which is -2)
@@ -979,48 +1055,48 @@ func _create_row_toggle_cell(row_idx: int, is_enabled: bool) -> Control:
 		bg.color = Color(0.15, 0.35, 0.15)  # Dark green
 	else:
 		bg.color = Color(0.35, 0.15, 0.15)  # Dark red
-	bg.size = Vector2(50, CELL_HEIGHT)
+	bg.size = Vector2(w, _cell_h())
 	cell.add_child(bg)
 
 	# Border
 	var border_color = Color.GREEN if is_enabled else Color.RED
 	var border_top = ColorRect.new()
 	border_top.color = border_color
-	border_top.size = Vector2(50, 2)
+	border_top.size = Vector2(w, 2)
 	border_top.position = Vector2(0, 0)
 	cell.add_child(border_top)
 
 	var border_bottom = ColorRect.new()
 	border_bottom.color = border_color.darkened(0.3)
-	border_bottom.size = Vector2(50, 2)
-	border_bottom.position = Vector2(0, CELL_HEIGHT - 2)
+	border_bottom.size = Vector2(w, 2)
+	border_bottom.position = Vector2(0, _cell_h() - 2)
 	cell.add_child(border_bottom)
 
 	var border_left = ColorRect.new()
 	border_left.color = border_color
-	border_left.size = Vector2(2, CELL_HEIGHT)
+	border_left.size = Vector2(2, _cell_h())
 	border_left.position = Vector2(0, 0)
 	cell.add_child(border_left)
 
 	var border_right = ColorRect.new()
 	border_right.color = border_color.darkened(0.3)
-	border_right.size = Vector2(2, CELL_HEIGHT)
-	border_right.position = Vector2(48, 0)
+	border_right.size = Vector2(2, _cell_h())
+	border_right.position = Vector2(w - 2, 0)
 	cell.add_child(border_right)
 
 	# Label text
 	var label = Label.new()
 	label.text = "[ON]" if is_enabled else "[OFF]"
 	label.position = Vector2(4, 8)
-	label.size = Vector2(42, CELL_HEIGHT - 16)
-	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	label.size = Vector2(w - 8, _cell_h() - 16)  # after the font size: a size set first is grown to the default font's minimum and never shrinks back
 	label.add_theme_color_override("font_color", Color.LIME if is_enabled else Color(1.0, 0.4, 0.4))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cell.add_child(label)
 
 	# Mouse: click to toggle, hover to highlight
-	MenuMouseHelper.make_clickable(cell, row_idx, 50, CELL_HEIGHT,
+	MenuMouseHelper.make_clickable(cell, row_idx, w, _cell_h(),
 		func() -> void: _on_grid_cell_clicked(cell),
 		func() -> void: _on_grid_cell_hover(cell))
 
@@ -1029,8 +1105,9 @@ func _create_row_toggle_cell(row_idx: int, is_enabled: bool) -> Control:
 
 func _create_empty_condition_hint(row_idx: int, cond_idx: int) -> Control:
 	"""Create an empty AND condition slot hint"""
+	var w: float = _tail_w("+AND", TextScale.scaled(14), CELL_WIDTH / 2)
 	var cell = Control.new()
-	cell.custom_minimum_size = Vector2(CELL_WIDTH / 2, CELL_HEIGHT)
+	cell.custom_minimum_size = Vector2(w, _cell_h())
 	cell.set_meta("cell_type", "empty_condition")
 	cell.set_meta("row", row_idx)
 	cell.set_meta("index", cond_idx)
@@ -1039,22 +1116,22 @@ func _create_empty_condition_hint(row_idx: int, cond_idx: int) -> Control:
 	var bg = ColorRect.new()
 	bg.color = style.get("condition_bg", Color(0.2, 0.2, 0.3)).darkened(0.5)
 	bg.modulate.a = 0.4
-	bg.size = Vector2(CELL_WIDTH / 2, CELL_HEIGHT)
+	bg.size = Vector2(w, _cell_h())
 	cell.add_child(bg)
 
 	# Hint text
 	var label = Label.new()
 	label.text = "+AND"
 	label.position = Vector2(2, 4)
-	label.size = Vector2(CELL_WIDTH / 2 - 4, CELL_HEIGHT - 8)
-	label.add_theme_font_size_override("font_size", 9)
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	label.size = Vector2(w - 4, _cell_h() - 8)  # after the font size: a size set first is grown to the default font's minimum and never shrinks back
 	label.add_theme_color_override("font_color", style.get("text", Color.WHITE).darkened(0.4))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cell.add_child(label)
 
 	# Mouse: click to add condition, hover to highlight
-	MenuMouseHelper.make_clickable(cell, cond_idx, CELL_WIDTH / 2, CELL_HEIGHT,
+	MenuMouseHelper.make_clickable(cell, cond_idx, w, _cell_h(),
 		func() -> void: _on_grid_cell_clicked(cell),
 		func() -> void: _on_grid_cell_hover(cell))
 
@@ -1097,7 +1174,7 @@ func _add_pixel_border(cell: Control, w: float, h: float) -> void:
 func _create_and_connector() -> Control:
 	"""Create AND connector between conditions"""
 	var container = Control.new()
-	container.custom_minimum_size = Vector2(CONNECTOR_WIDTH, CELL_HEIGHT)
+	container.custom_minimum_size = Vector2(CONNECTOR_WIDTH, _cell_h())
 
 	# Background pill
 	var bg = ColorRect.new()
@@ -1109,7 +1186,7 @@ func _create_and_connector() -> Control:
 	var label = Label.new()
 	label.text = "AND"
 	label.position = Vector2(6, 10)
-	label.add_theme_font_size_override("font_size", 10)
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", style.get("text", CONNECTOR_COLOR))
 	container.add_child(label)
 	return container
@@ -1119,7 +1196,7 @@ func _create_arrow_connector() -> Label:
 	"""Create arrow between conditions and actions"""
 	var label = Label.new()
 	label.text = "→"
-	label.add_theme_font_size_override("font_size", 16)
+	label.add_theme_font_size_override("font_size", TextScale.scaled(16))
 	label.add_theme_color_override("font_color", style.get("highlight_text", CONNECTOR_COLOR))
 	return label
 
@@ -1128,7 +1205,7 @@ func _create_chain_connector() -> Label:
 	"""Create chain connector between actions"""
 	var label = Label.new()
 	label.text = "→"
-	label.add_theme_font_size_override("font_size", 14)
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", style.get("highlight_text", CONNECTOR_COLOR))
 	return label
 
@@ -1145,9 +1222,16 @@ func _draw_or_connector(y_pos: float) -> void:
 	var label = Label.new()
 	label.text = "OR"
 	label.position = Vector2(8, y_pos - 8)
-	label.add_theme_font_size_override("font_size", 11)
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", Color.ORANGE)
 	_grid_container.add_child(label)
+
+
+## An item as the player's menu names it ("Resurgo Plume", not the id's "Phoenix Down"); the picker already did.
+func _item_label(item_id: String) -> String:
+	if item_id == "":
+		return "Item"
+	return ItemNameResolver.resolve(item_id)
 
 
 func _format_condition(condition: Dictionary) -> String:
@@ -1187,6 +1271,12 @@ func _format_condition(condition: Dictionary) -> String:
 			return "No enemy has %s" % StatusNames.display(condition.get("status", ""))
 		"enemy_weak_to":
 			return "Enemy weak to %s" % str(condition.get("element", "?")).capitalize()
+		"enemy_resists":
+			return "Enemy resists %s" % str(condition.get("element", "?")).capitalize()
+		"enemy_charging":
+			return "Enemy charging"
+		"enemy_signature_in":
+			return "Enemy signature in %s %d" % [op, value]
 		"enemy_hp_percent":
 			return "Enemy HP %s %d%%" % [op, value]
 		"ally_hp_percent":
@@ -1200,11 +1290,13 @@ func _format_condition(condition: Dictionary) -> String:
 		"ally_mp_percent":
 			return "Ally MP %s %d%%" % [op, value]
 		"item_count":
-			return "%s %s %d" % [str(condition.get("item_id", "Item")).capitalize(), op, value]
+			return "%s %s %d" % [_item_label(str(condition.get("item_id", ""))), op, value]
 		"setup_complete":
 			return "Setup Done"
 		"ally_dead":
 			return "ALLY DOWN"
+		"ally_fallen":
+			return "Fallen %s %d" % [op, value]
 		"is_night":
 			return "IS NIGHT"
 		"weather":
@@ -1225,10 +1317,10 @@ func _format_action(action: Dictionary) -> String:
 			return "Attack\n%s" % _short_target(target)
 		"ability":
 			var ability_id = action.get("id", "")
-			return "%s\n%s" % [ability_id.capitalize(), _short_target(target)]
+			return "%s\n%s" % [AbilityIcons.name_of(ability_id), _short_target(target)]
 		"item":
 			var item_id = action.get("id", "")
-			return "Use %s" % item_id.capitalize()
+			return "Use %s" % _item_label(str(item_id))
 		"defer":
 			return "DEFER"
 		_:
@@ -1256,19 +1348,114 @@ func _short_target(target: String) -> String:
 			return "Low HP Ally"
 		"all_allies":
 			return "All Allies"
+		"single_ally":
+			return "One Ally"
+		"dead_ally":
+			return "Fallen Ally"
 		"self":
 			return "Self"
 		_:
 			return target
 
 
+## ⛔ THE CELL HEIGHT IS DERIVED, THE WIDTH IS NOT, and the asymmetry is forced rather than chosen:
+## this grid scrolls VERTICALLY ONLY (_update_scroll_offset), so a wider grid would leave cells
+## off-screen with no way to reach them, while a taller one is already absorbed by that scroll.
+##
+## ⛔ AND IT IS MEASURED, NOT SCALED. Scaling the authored 44 by the font factor UNDER-RESERVES by
+## 5px at 2.0x: the text wraps at a FIXED width, so a bigger font spends its growth on LINE COUNT,
+## which outruns the factor. This asks the font for the real wrapped height at this width and this
+## size, THROUGH THE SAME BREAK RULE the labels draw with -- a budget computed under one wrap rule
+## and drawn under another is the two-expressions-for-one-quantity bug in its quietest form.
+## Floored at the authored 44, and only ever upward: 0.8x must not shrink the shipped grid.
+## ⛔ AUTOWRAP_WORD_SMART's OWN FLAGS. These were GRAPHEME_BOUND -- AUTOWRAP_ARBITRARY's rule --
+## which breaks more aggressively, so `get_multiline_string_size` counted FEWER lines than the Label
+## draws and the derived cell came out SHORT. Measured exhaustively over every ability:
+##     with GRAPHEME_BOUND   125%: 5 cells short   200%: 15 short   (up to 23px)
+##     with ADAPTIVE         0 short at every preset
+## It shipped in `.690`, so this is a live fix and not a tidy-up. An earlier 3-string check agreed
+## across both flag sets and read as clean; the sets only diverge where a token exceeds the cell,
+## 74 abilities do at 200%, and three of them were checked (@cowir-autogrind named both the hazard
+## and the exhaustive cure).
+const CELL_TEXT_BREAK := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND \
+	| TextServer.BREAK_ADAPTIVE
+
+
+## The x and width an action's text box takes in its cell. An ability action draws its icon at the cell's left edge
+## (AbilityIcons.attach_to_cell, 4..20 px), so its text starts right of it: centred in the full width, a long name
+## began UNDER the icon once the label stopped clamping wider than its cell (test_every_ability_surface_draws_its_icon).
+const ICON_TEXT_X := 22.0
+func _action_text_box(action: Dictionary) -> Vector2:
+	if str(action.get("type", "")) == "ability" and str(action.get("id", "")) != "":
+		return Vector2(ICON_TEXT_X, CELL_WIDTH - ICON_TEXT_X - 6.0)
+	return Vector2(6.0, CELL_WIDTH - 12.0)
+
+
+func _cell_h() -> int:
+	if _cell_h_cache > 0:
+		return _cell_h_cache
+	var px: int = TextScale.scaled(14)
+	var fnt: Font = get_theme_font("font", "Label")
+	var inner: float = float(CELL_WIDTH - 12)
+	var tallest: float = 0.0
+	if fnt:
+		for rule in rules:
+			var r: Dictionary = rule as Dictionary
+			for cond in r.get("conditions", []):
+				tallest = maxf(tallest, fnt.get_multiline_string_size(_format_condition(cond),
+					HORIZONTAL_ALIGNMENT_CENTER, inner, px, -1, CELL_TEXT_BREAK).y)
+			for act in r.get("actions", []):
+				var box_w: float = _action_text_box(act as Dictionary).y   # an ability's text is narrower: it sits right of its icon
+				tallest = maxf(tallest, fnt.get_multiline_string_size(_format_action(act),
+					HORIZONTAL_ALIGNMENT_CENTER, box_w, px, -1, CELL_TEXT_BREAK).y)
+	_cell_h_cache = int(ceil(maxf(float(CELL_HEIGHT), tallest + 8.0)))
+	return _cell_h_cache
+
+
+## Spelled ONCE. _refresh_grid and _update_scroll_offset each carried this sum, and a derived
+## height makes two copies of one quantity a collision waiting to happen rather than a tidiness
+## point -- the cursor reads row * stride while the rows are laid out by it.
+func _row_stride() -> int:
+	return _cell_h() + ROW_SPACING
+
+
+## The key legend's two lines wrap at the strip's width (wraps, never shrinks: at Text Size 2.0 the first line ran off
+## the right edge at "RClic"). At 1.0 they sit exactly where they always did (y - 44 and y - 28 in a 48 px strip);
+## when wrapped lines need more room, the whole strip grows UP, and the grid view and the flash line follow _legend_h.
+func _lay_out_legend(bg: ColorRect, l1: Label, l2: Label) -> void:
+	var w: float = maxf(100.0, size.x - 16.0)
+	var hs: Array[float] = []
+	for l in [l1, l2]:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.update_minimum_size()  # the label joined the tree unwrapped; without this its stale one-line minimum (1338 px at 2.0) clamps the width below
+		var f: Font = l.get_theme_font("font")
+		var px: int = l.get_theme_font_size("font_size")
+		var h: float = 12.0
+		if f:
+			h = ceilf(f.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, w, px, -1,
+				TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE).y)
+		l.size = Vector2(w, h)
+		hs.append(h)
+	var top: float = size.y - LEGEND_H
+	var y1: float = top + 4.0
+	var y2: float = y1 + maxf(16.0, hs[0])
+	var over: float = maxf(0.0, (y2 + hs[1] + 4.0) - (size.y - 4.0))
+	top -= over
+	l1.position = Vector2(16.0, y1 - over)
+	l2.position = Vector2(16.0, y2 - over)
+	bg.position = Vector2(8.0, top)
+	bg.size = Vector2(size.x - 16.0, size.y - top - 4.0)
+	_legend_h = size.y - top
+	_legend_nodes = [bg, l1, l2]
+
+
 func _grid_view_h() -> float:
-	return maxf(float(CELL_HEIGHT + 8), size.y - GRID_BASE_POS.y - LEGEND_H - GRID_BOTTOM_GAP)
+	return maxf(float(_cell_h() + 8), size.y - GRID_BASE_POS.y - _legend_h - GRID_BOTTOM_GAP)
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and _grid_container and is_instance_valid(_grid_container):
-		_grid_container.size = Vector2(maxf(100.0, size.x - 136.0), _grid_view_h())
+		_grid_container.size = Vector2(maxf(100.0, size.x - _grid_x() - 16.0), _grid_view_h())
 		if not _portrait_focused:
 			_update_scroll_offset()
 
@@ -1284,7 +1471,7 @@ func _update_scroll_offset() -> void:
 	if not _grid_container or not is_instance_valid(_grid_container):
 		return
 
-	var row_stride = CELL_HEIGHT + ROW_SPACING
+	var row_stride = _row_stride()
 	var cursor_y = cursor_row * row_stride
 	var view_h = _grid_view_h()
 	const CURSOR_BORDER := 4.0
@@ -1292,8 +1479,8 @@ func _update_scroll_offset() -> void:
 	# Clamp the selected row into the visible viewport, with air so the card is not flush-clipped.
 	if cursor_y - _scroll_offset < CURSOR_BORDER:
 		_scroll_offset = cursor_y - CURSOR_BORDER
-	elif cursor_y + CELL_HEIGHT + CURSOR_BORDER - _scroll_offset > view_h:
-		_scroll_offset = cursor_y + CELL_HEIGHT + CURSOR_BORDER - view_h
+	elif cursor_y + _cell_h() + CURSOR_BORDER - _scroll_offset > view_h:
+		_scroll_offset = cursor_y + _cell_h() + CURSOR_BORDER - view_h
 
 	# Never scroll past the top (negative offset would push row 0 down off the anchor).
 	_scroll_offset = max(0.0, _scroll_offset)
@@ -1315,7 +1502,7 @@ func _update_cursor() -> void:
 	if _portrait_focused:
 		_cursor.visible = true
 		var portrait_pos = _stats_panel.position + Vector2(4, 4)
-		var portrait_size = Vector2(40, 40)
+		var portrait_size = PORTRAIT_BOX
 		var border_width = 3
 		var cursor_color = Color.CYAN
 
@@ -1355,7 +1542,7 @@ func _update_cursor() -> void:
 
 	var cell_pos = target_cell.global_position - _grid_container.global_position + _grid_container.position
 	# Get actual cell size from the cell (handles smaller empty_condition cells)
-	var cell_size = target_cell.custom_minimum_size if target_cell.custom_minimum_size.x > 0 else Vector2(CELL_WIDTH, CELL_HEIGHT)
+	var cell_size = target_cell.custom_minimum_size if target_cell.custom_minimum_size.x > 0 else Vector2(CELL_WIDTH, _cell_h())
 
 	# Animated highlight border
 	var border_width = 3
@@ -1723,12 +1910,9 @@ func save_and_close() -> void:
 func _cycle_character(direction: int = 1) -> void:
 	"""Cycle to the next/previous party member (D-pad up/down in portrait focus)"""
 	if party.size() < 2:
-		# No other characters to cycle to
 		SoundManager.play_ui("menu_error")
+		_flash_status("There is no one else in the party to switch to.", Color.YELLOW)
 		return
-
-	# Save current character's script before switching
-	_save_script()
 
 	# Cycle to next/previous character. Skip spotlight-locked PCs so the
 	# user can't edit a script they don't yet control. Debug flag override:
@@ -1736,11 +1920,20 @@ func _cycle_character(direction: int = 1) -> void:
 	# guard tolerates an all-locked party (shouldn't happen given the lead
 	# is always unlocked) by breaking after one full lap.
 	var debug_override = GameState and "debug_all_pcs_unlocked" in GameState and GameState.debug_all_pcs_unlocked
+	var was_index := current_party_index
 	for _i in range(party.size()):
 		current_party_index = (current_party_index + direction + party.size()) % party.size()
 		var candidate = party[current_party_index]
 		if debug_override or not ("autobattle_locked" in candidate and candidate.autobattle_locked):
 			break
+	## Every other member locked: the lap came home, so nothing switched and the press must not click as if it had.
+	if current_party_index == was_index:
+		SoundManager.play_ui("menu_error")
+		_flash_status("No one else in the party can be edited yet.", Color.YELLOW)
+		return
+
+	# Save current character's script before switching
+	_save_script()
 	var next_member = party[current_party_index]
 
 	# Setup for new character
@@ -1779,8 +1972,8 @@ func _cycle_profile() -> void:
 	"""Cycle to the next profile for current character (L button)"""
 	var profiles = AutobattleSystem.get_character_profiles(character_id)
 	if profiles.size() < 2:
-		# No other profiles to cycle to
 		SoundManager.play_ui("menu_error")
+		_flash_status("%s has only one profile." % character_name, Color.YELLOW)
 		return
 
 	# Save current script before switching
@@ -1852,7 +2045,7 @@ func _input(event: InputEvent) -> void:
 
 	# Simulate readout handles its own input (any key closes)
 	if _simulate_panel and is_instance_valid(_simulate_panel) and _simulate_panel.visible:
-		_handle_simulate_input(event)
+		_handle_simulate_input(event, nav)
 		return
 
 	# Rule Composer overlay handles its own input (A/B/R) when open
@@ -1863,10 +2056,39 @@ func _input(event: InputEvent) -> void:
 		# Edit modal handles input
 		return
 
+	## struktured 2026-11-30: the L2/R2 triggers switch the member on every member screen; the L1/R1 buttons keep add-AND and Simulate.
+	## Before every arm that reads battle_defer/battle_advance, which carry the trigger axes too. One step per pull (MenuPaging's latch).
+	if event is InputEventJoypadMotion and (event.axis == JOY_AXIS_TRIGGER_LEFT or event.axis == JOY_AXIS_TRIGGER_RIGHT):
+		var pull: int = MenuPaging.page_delta(event)
+		if pull != 0:
+			_cycle_character(pull)
+		get_viewport().set_input_as_handled()
+		return
+
+	## With the portrait focused no cell is shown, so a press that edits a cell would edit the hidden one under the grid cursor: refuse it.
+	if _portrait_focused and _edits_a_cell(event):
+		if not event is InputEventJoypadMotion:
+			SoundManager.play_ui("menu_error")
+		get_viewport().set_input_as_handled()
+		return
+
 	# Right stick X only — ui_up/ui_down bind axis 1, so a blanket motion return kills navigation
 	if event is InputEventJoypadMotion and event.axis == JOY_AXIS_RIGHT_X:
 		if _handle_value_stick(event):
 			get_viewport().set_input_as_handled()
+		return
+
+	# Ctrl+Z precedes every ui_cancel arm: ui_cancel binds plain Z and matches with Ctrl held, so it would close instead.
+	if event is InputEventKey and event.pressed and not event.is_echo() and event.keycode == KEY_Z and event.ctrl_pressed:
+		if not _undo_delete():
+			SoundManager.play_ui("menu_error")
+			_flash_status("Nothing to undo.", Color.YELLOW)
+		get_viewport().set_input_as_handled()
+		return
+
+	## A held Tab or C repeats as echoes, and each one toggled the rule or cycled the operator again, ending wherever the hold stopped. Swallow them.
+	if event is InputEventKey and event.pressed and event.is_echo() and event.keycode in [KEY_TAB, KEY_C]:
+		get_viewport().set_input_as_handled()
 		return
 
 	# Portrait panel focus mode (character selection via D-pad)
@@ -1921,9 +2143,10 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 	elif nav == "ui_right":
+		var cursor_col_was: int = cursor_col
 		cursor_col = min(_get_max_col_for_row(cursor_row), cursor_col + 1)
 		_update_cursor()
-		SoundManager.play_ui("menu_move")
+		MenuPaging.play_step_cue(cursor_col_was, cursor_col)
 		get_viewport().set_input_as_handled()
 
 	# A button - Edit cell
@@ -1960,8 +2183,11 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("battle_defer"):  # L button
 		if _is_on_action_group():
 			_split_action_group()
-		elif _is_on_condition_cell():
+		elif cursor_col < _get_condition_slots_for_row(cursor_row):
 			_add_and_condition()
+		else:
+			SoundManager.play_ui("menu_error")
+			_flash_status("Put the cursor on a condition or a repeated action.", Color.YELLOW)
 		get_viewport().set_input_as_handled()
 
 	# Tab key - Cycle profiles
@@ -2016,6 +2242,8 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_Y:
 		if _is_on_condition_cell():
 			_cycle_condition_operator()
+		elif _on_empty_slot() and _undo_delete():
+			pass  # Y where nothing can be deleted restores the last delete
 		else:
 			# Was a dead end. Delete lives here now that ui_cancel means back out.
 			_delete_current_cell()
@@ -2024,14 +2252,12 @@ func _input(event: InputEvent) -> void:
 	# -/= keys - Adjust condition value (W/S until Advance moved to W — the editor reads Advance as Add Action)
 	elif event is InputEventKey and event.pressed and event.keycode in [KEY_EQUAL, KEY_PLUS, KEY_KP_ADD]:
 		if _is_on_condition_cell():
-			_adjust_condition_value(1)
-			SoundManager.play_ui("menu_move")
+			_dial_condition(1)
 		get_viewport().set_input_as_handled()
 
 	elif event is InputEventKey and event.pressed and event.keycode in [KEY_MINUS, KEY_KP_SUBTRACT]:
 		if _is_on_condition_cell():
-			_adjust_condition_value(-1)
-			SoundManager.play_ui("menu_move")
+			_dial_condition(-1)
 		get_viewport().set_input_as_handled()
 
 	# Select button - Toggle autobattle ON/OFF
@@ -2066,6 +2292,23 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## The presses that change the cell under the grid cursor (character- and profile-level verbs are not here).
+func _edits_a_cell(event: InputEvent) -> bool:
+	if event.is_action_pressed("battle_defer"):
+		return true
+	if event is InputEventJoypadMotion:
+		return (event as InputEventJoypadMotion).axis == JOY_AXIS_RIGHT_X
+	if event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_Y:
+		return true
+	if event is InputEventKey and event.pressed and not (event as InputEventKey).ctrl_pressed:
+		var k: int = (event as InputEventKey).keycode
+		if k in [KEY_DELETE, KEY_BACKSPACE, KEY_C, KEY_T, KEY_EQUAL, KEY_PLUS, KEY_KP_ADD, KEY_MINUS, KEY_KP_SUBTRACT]:
+			return true
+		if k == KEY_TAB and not (event as InputEventKey).shift_pressed:
+			return true
+	return false
+
+
 func _edit_current_cell() -> void:
 	"""Open edit modal for current cell, or add AND condition if at the end"""
 	var cell = _get_cell_at_cursor()
@@ -2075,8 +2318,8 @@ func _edit_current_cell() -> void:
 		var rule = rules[cursor_row] if cursor_row >= 0 and cursor_row < rules.size() else {}
 		var conditions = rule.get("conditions", [])
 		if cursor_col == conditions.size() and conditions.size() < MAX_CONDITIONS:
-			_add_and_condition()
-			SoundManager.play_ui("menu_select")
+			if _add_and_condition():
+				SoundManager.play_ui("menu_select")
 		return
 
 	var cell_type = cell.get_meta("cell_type")
@@ -2088,7 +2331,8 @@ func _edit_current_cell() -> void:
 	elif cell_type == "empty_action":
 		_add_action()
 	elif cell_type == "empty_condition":
-		_add_and_condition()
+		if not _add_and_condition():
+			return
 	elif cell_type == "row_insert":
 		_insert_row_after(cursor_row)
 	elif cell_type == "row_toggle":
@@ -2116,10 +2360,13 @@ func _open_condition_editor() -> void:
 	if idx == -1:
 		SoundManager.play_ui("menu_error")
 		return
+	## Delete rides LAST so `idx` still selects the current type; it is the pad's only route to remove a condition (cowir-main 21465).
+	var options: Array = _build_condition_type_options(type_keys)
+	options.append({"id": DELETE_CONDITION_ID, "label": "Delete condition"})
 	_open_option_picker({
 		"title": "Condition Type",
 		"kind": "condition_type",
-		"options": _build_condition_type_options(type_keys),
+		"options": options,
 		"selected": idx,
 	})
 
@@ -2184,7 +2431,7 @@ func _apply_condition_type(new_type: String) -> void:
 			cond["weather"] = "rain"
 		cond.erase("op")
 		cond.erase("value")
-	elif new_type == "enemy_weak_to":
+	elif new_type == "enemy_weak_to" or new_type == "enemy_resists":
 		## fire is the most common weakness in the bestiary (38 of 106), so it is the seed that
 		## fires for the most players on the first press.
 		if not cond.has("element"):
@@ -2194,6 +2441,11 @@ func _apply_condition_type(new_type: String) -> void:
 	elif new_type == "setup_complete":
 		cond.erase("op")
 		cond.erase("value")
+	elif new_type == "ally_fallen":
+		if not cond.has("op"):
+			cond["op"] = ">="
+		if not cond.has("value"):
+			cond["value"] = 1
 	elif new_type == "ap":
 		## AP runs -4..+4, not 0-100. The generic `< 50` below is permanently true here.
 		if not cond.has("op"):
@@ -2208,6 +2460,13 @@ func _apply_condition_type(new_type: String) -> void:
 			cond["op"] = ">="
 		if not cond.has("value"):
 			cond["value"] = 2
+	elif new_type == "enemy_signature_in":
+		## Turns to a boss's release run 1..every+charge_turns+1. The generic `< 50` is true on every turn of every cadence
+		## fight. Seed the play the condition exists for: guard (Defer, Shell) on the turn before it lands.
+		if not cond.has("op"):
+			cond["op"] = "<="
+		if not cond.has("value"):
+			cond["value"] = 1
 	elif _nullary_condition_types().has(new_type):
 		## Nullary by the owner's own list — the evaluator reads neither field.
 		cond.erase("op")
@@ -2224,21 +2483,29 @@ func _apply_condition_type(new_type: String) -> void:
 	_refresh_grid()
 
 
+const OPERATOR_REFUSAL := "This condition has no operator to change."
+
+
+## False for a condition no evaluator compares: no payload at all, or a named one (status, element, weather) with no number. Shared with the autogrind editor.
+static func operator_matters(cond: Dictionary, nullary: Array) -> bool:
+	var t := str(cond.get("type", "always"))
+	if nullary.has(t):
+		return false
+	return not (AutobattleSystem.CONDITION_REQUIRED_FIELD.has(t) and not cond.has("value"))
+
+
 func _cycle_condition_operator() -> void:
-	"""Cycle through operators (<, <=, ==, >=, >, !=) - X button"""
+	"""Cycle through operators (<, <=, ==, >=, >, !=) - the north face (JOY_BUTTON_Y) or C. No per-press print: every print lands in his log."""
 	var rule = rules[cursor_row] if cursor_row >= 0 and cursor_row < rules.size() else {}
 	var conditions = rule.get("conditions", [])
-
-	print("[CYCLE_OP] row=%d col=%d, conditions.size=%d" % [cursor_row, cursor_col, conditions.size()])
 
 	if cursor_col < conditions.size():
 		var cond = conditions[cursor_col]
 		var cond_type = cond.get("type", "always")
-		print("[CYCLE_OP] cond_type=%s, cond=%s" % [cond_type, cond])
 
-		# Nullary conditions have no operator to cycle
-		if _nullary_condition_types().has(cond_type):
+		if not operator_matters(cond, _nullary_condition_types()):
 			SoundManager.play_ui("menu_error")
+			_flash_status(OPERATOR_REFUSAL, Color.YELLOW)
 			return
 
 		var operators = ["<", "<=", "==", ">=", ">", "!="]
@@ -2246,12 +2513,9 @@ func _cycle_condition_operator() -> void:
 		var idx = operators.find(current_op)
 		idx = (idx + 1) % operators.size()
 		cond["op"] = operators[idx]
-		print("[CYCLE_OP] changed op to: %s" % operators[idx])
 
 		SoundManager.play_ui("menu_select")
 		_refresh_grid()
-	else:
-		print("[CYCLE_OP] cursor_col >= conditions.size, not on condition")
 
 
 ## Same dial as the autogrind editor, deliberately identical so the two grids agree. A pad could
@@ -2273,9 +2537,71 @@ func _handle_value_stick(event: InputEventJoypadMotion) -> bool:
 		return true
 	_value_stick_latched = true
 	if _is_on_condition_cell():
-		_adjust_condition_value(1 if event.axis_value > 0.0 else -1)
-		SoundManager.play_ui("menu_move")
+		_dial_condition(1 if event.axis_value > 0.0 else -1)
 	return true
+
+
+## The stats a buff or debuff sits on (`Combatant.add_buff`'s `stat`), the seed first.
+const BUFF_STATS := ["defense", "attack", "magic", "magic_defense", "speed"]
+static var _payload_vocab: Dictionary = {}
+
+
+## What a condition's NAMED payload may be, per field, the seed first, derived from the game's own data so the dial offers what the evaluator can meet.
+static func payload_vocabulary(field: String) -> Array:
+	if _payload_vocab.has(field):
+		return _payload_vocab[field]
+	var out: Array = []
+	match field:
+		"element":
+			out.append("fire")
+			var counts: Dictionary = {}
+			var monsters = JSON.parse_string(FileAccess.get_file_as_string("res://data/monsters.json"))
+			if monsters is Dictionary:
+				for m in (monsters.get("monsters", monsters) as Dictionary).values():
+					if m is Dictionary:
+						for w in m.get("weaknesses", []):
+							counts[str(w)] = int(counts.get(str(w), 0)) + 1
+			var by_count: Array = counts.keys()
+			by_count.sort_custom(func(a, b): return counts[a] > counts[b] if counts[a] != counts[b] else str(a) < str(b))
+			var abilities = JSON.parse_string(FileAccess.get_file_as_string("res://data/abilities.json"))
+			var from_abilities: Array = []
+			if abilities is Dictionary:
+				for a in (abilities.get("abilities", abilities) as Dictionary).values():
+					if a is Dictionary and str(a.get("element", "")) != "":
+						from_abilities.append(str(a["element"]))
+			from_abilities.sort()
+			for e in by_count + from_abilities:
+				if e != "" and not out.has(e):
+					out.append(e)
+		"status":
+			## What a fight can PRODUCE: every status an ability, item or equipment row applies (aliases resolved), kept when the battle can badge it as a status. Not the badge table itself: a third of that is stat labels no has_status can be true of (cowir-battle 24542).
+			out.append("poison")
+			var scene: GDScript = load("res://src/battle/BattleScene.gd")
+			var icons: Dictionary = scene.get_script_constant_map().get("STATUS_ICON_CONFIG", {}) if scene != null else {}
+			var applied: Array = []
+			for path in ["res://data/abilities.json", "res://data/items.json", "res://data/equipment.json"]:
+				_collect_applied(JSON.parse_string(FileAccess.get_file_as_string(path)), applied)
+			applied.sort()
+			for raw in applied:
+				var st: String = Combatant.resolve_status_alias(str(raw))
+				if icons.has(st) and not st.ends_with("_up") and not st.ends_with("_down") and not out.has(st):
+					out.append(st)
+		"stat":
+			out = BUFF_STATS.duplicate()
+	_payload_vocab[field] = out
+	return out
+
+
+## Every string a data row names under an applying key, at any depth.
+static func _collect_applied(node, out: Array) -> void:
+	if node is Dictionary:
+		for k in node:
+			if str(k) in ["effect", "status", "status_effect"] and node[k] is String and not out.has(node[k]):
+				out.append(node[k])
+			_collect_applied(node[k], out)
+	elif node is Array:
+		for v in node:
+			_collect_applied(v, out)
 
 
 func _adjust_condition_value(delta: int) -> void:
@@ -2307,14 +2633,20 @@ func _adjust_condition_value(delta: int) -> void:
 		## left `value: 55` on it that no evaluator reads, in the saved script and in share codes.
 		## item_count is in the same map and DOES keep op/value, so it must keep dialling; the
 		## discriminator is the condition's own shape, not a second list to maintain.
+		## ...and the NAME itself could not be chosen at all: the seed (fire / poison / defense) was the only value a grid-written rule could ever hold. The same dial now walks the payload's vocabulary.
 		if AutobattleSystem.CONDITION_REQUIRED_FIELD.has(cond_type) and not cond.has("value"):
+			var field: String = str(AutobattleSystem.CONDITION_REQUIRED_FIELD[cond_type])
+			var names: Array = payload_vocabulary(field)
+			if names.size() > 1:
+				cond[field] = names[wrapi(names.find(str(cond.get(field, ""))) + delta, 0, names.size())]
+				_refresh_grid()
 			return
 
 		var current_value = cond.get("value", 50)
 		var step = 5  # Adjust by 5 for percentages, 1 for counts
 
-		# Use smaller steps for AP and counts
-		if cond_type in ["ap", "enemy_count", "ally_count", "turn"]:
+		# Use smaller steps for AP and counts; any small bounded scale steps by 1, or a step of 5 skips its middle
+		if cond_type in ["ap", "enemy_count", "ally_count", "turn"] or NUMERIC_BOUNDS.has(cond_type):
 			step = 1
 
 		var lo: int = 0
@@ -2326,6 +2658,28 @@ func _adjust_condition_value(delta: int) -> void:
 		cond["value"] = current_value
 
 		_refresh_grid()
+
+
+## A dial press heard as menu_move only when the condition changed; otherwise menu_error and the reason.
+func _dial_condition(delta: int) -> bool:
+	var conditions: Array = rules[cursor_row].get("conditions", []) if cursor_row >= 0 and cursor_row < rules.size() else []
+	if cursor_col < 0 or cursor_col >= conditions.size() or not (conditions[cursor_col] is Dictionary):
+		return false
+	var cond: Dictionary = conditions[cursor_col]
+	var before: Dictionary = cond.duplicate(true)
+	_adjust_condition_value(delta)
+	if cond != before:
+		SoundManager.play_ui("menu_move")
+		return true
+	var why := AutobattleGridEditor.dial_refusal(_nullary_condition_types().has(str(cond.get("type", ""))))
+	SoundManager.play_ui("menu_error")
+	_flash_status(why, Color.YELLOW)
+	return false
+
+
+## Why a dial press changed nothing. Shared with the autogrind editor.
+static func dial_refusal(nullary: bool) -> String:
+	return "This condition has no value to change." if nullary else "That value cannot go any further this way."
 
 
 func _open_action_editor() -> void:
@@ -2415,6 +2769,11 @@ func _apply_action_type(new_type: String, ctx: Dictionary) -> void:
 			actions[idx]["target"] = new_target
 		else:
 			actions[idx].erase("target")
+	## A defer ENDS the turn: the grid stops drawing after it, the editor refuses to add past it,
+	## and _execute_advance breaks there. Setting a MIDDLE slot to defer was the one path that
+	## left actions behind it — invisible, unreachable, never run, and still billed AP.
+	if new_type == "defer" and actions.size() > start + count:
+		actions.resize(start + count)
 	_refresh_grid()
 
 
@@ -2511,7 +2870,9 @@ func _get_character_consumables() -> Array:
 		allowed_categories = [cat.CONSUMABLE, cat.CURATIVE, cat.BUFF, cat.OFFENSIVE]
 	for item_id in all_items.keys():
 		var entry: Dictionary = all_items[item_id]
-		var cat_val = entry.get("category", 0)
+		## int(): JSON hands every category back as a FLOAT, and `0.0 in [0, 1, 2, 3]` is false, so this picker
+		## offered NOTHING in the real game ("No consumable items available") until 2026-11-05. Measured: 172 items, 0 offered.
+		var cat_val := int(entry.get("category", 0))
 		if cat_val in allowed_categories:
 			rows.append({"id": item_id, "name": entry.get("name", item_id)})
 	rows.sort_custom(func(a, b): return str(a.get("name", "")) < str(b.get("name", "")))
@@ -2531,6 +2892,7 @@ func _open_target_picker() -> void:
 	var action: Dictionary = ctx["action"]
 	if action.get("type", "") == "defer":
 		SoundManager.play_ui("menu_error")
+		_flash_status("Defer has no target.", Color.YELLOW)
 		return
 	var target_keys: Array = AutobattleSystem.TARGET_TYPES.keys()
 	var rows: Array = []
@@ -2603,22 +2965,26 @@ func _build_option_picker() -> void:
 	backdrop.color = Color(0.0, 0.0, 0.0, 0.7)
 	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_option_picker.add_child(backdrop)
-	var panel_w := 360.0
-	var panel_h := minf(80.0 + options.size() * 24.0, size.y - 80.0)
+	## Every measure scales with Text Size. Rows are 28 px at 100% so the 2x body face (24 px) fits.
+	var k: float = float(TextScale.scaled(100)) / 100.0
+	var step: float = 28.0 * k
+	var panel_w := minf(360.0 * k, size.x - 40.0)
+	var panel_h := minf(80.0 * k + options.size() * step, size.y - 80.0)
 	var panel := ColorRect.new()
 	panel.color = style.bg
 	panel.position = Vector2((size.x - panel_w) / 2.0, (size.y - panel_h) / 2.0)
 	panel.size = Vector2(panel_w, panel_h)
+	panel.set_meta("option_panel", true)
 	_option_picker.add_child(panel)
 	_add_pixel_border(panel, panel_w, panel_h)
 	var title := Label.new()
 	title.text = title_text
 	title.position = panel.position + Vector2(12, 8)
-	title.add_theme_font_size_override("font_size", 13)
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", style.get("highlight_text", Color.YELLOW))
 	_option_picker.add_child(title)
-	var list_y := panel.position.y + 34.0
-	var max_visible := int((panel_h - 50.0) / 22.0)
+	var list_y := panel.position.y + 34.0 * k
+	var max_visible := maxi(1, int((panel_h - 50.0 * k) / step))
 	var scroll_start := 0
 	if options.size() > max_visible:
 		scroll_start = clampi(selected - max_visible / 2, 0, options.size() - max_visible)
@@ -2628,23 +2994,24 @@ func _build_option_picker() -> void:
 		var is_sel := i == selected
 		var row_bg := ColorRect.new()
 		row_bg.position = Vector2(panel.position.x + 8, list_y - 2)
-		row_bg.size = Vector2(panel_w - 16, 22)
+		row_bg.size = Vector2(panel_w - 16, step)
 		row_bg.color = style.get("highlight_bg", Color(0.3, 0.3, 0.5)) if is_sel else Color(0, 0, 0, 0)
 		_option_picker.add_child(row_bg)
 		var row := Label.new()
 		row.text = "%s %s" % ["▶" if is_sel else "  ", opt.get("label", opt.get("id", ""))]
 		row.position = Vector2(panel.position.x + 12, list_y)
-		row.size = Vector2(panel_w - 24, 20)
-		row.add_theme_font_size_override("font_size", 11)
+		row.size = Vector2(panel_w - 24, step - 2.0)
+		row.set_meta("option_row", i)
+		row.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		row.add_theme_color_override("font_color", style.get("highlight_text", Color.YELLOW) if is_sel else style.text)
 		row.clip_text = true
 		_option_picker.add_child(row)
-		list_y += 22.0
+		list_y += step
 	var help := Label.new()
 	## A/B are Nintendo names; on a DualSense Confirm is ✕ and Cancel is ○, and on Xbox they swap.
 	help.text = "\u2191\u2193/D-pad:Select   %s:Confirm   %s:Cancel" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
-	help.position = Vector2(panel.position.x + 12, panel.position.y + panel_h - 22)
-	help.add_theme_font_size_override("font_size", 10)
+	help.position = Vector2(panel.position.x + 12, panel.position.y + panel_h - 22.0 * k)
+	help.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	help.add_theme_color_override("font_color", style.text.darkened(0.2))
 	_option_picker.add_child(help)
 
@@ -2759,7 +3126,24 @@ func _commit_option_choice(kind: String, chosen_id: String, ctx: Dictionary) -> 
 		"more_actions":
 			_commit_more_action(chosen_id)
 		"condition_type":
-			_apply_condition_type(chosen_id)
+			if chosen_id == DELETE_CONDITION_ID:
+				_delete_current_cell()
+			else:
+				_apply_condition_type(chosen_id)
+				if chosen_id == "item_count":
+					_open_condition_item_picker()
+				else:
+					_open_condition_followup_ring(chosen_id)
+		"condition_status":
+			_apply_condition_status(chosen_id)
+		"condition_percent":
+			_apply_condition_numeric(chosen_id)
+		"condition_fallen":
+			_apply_condition_numeric(chosen_id)
+		"condition_ap":
+			_apply_condition_numeric(chosen_id)
+		"condition_item_id":
+			_apply_condition_item(chosen_id)
 		"action_type":
 			_apply_action_type(chosen_id, ctx)
 		"ability_id":
@@ -2768,6 +3152,107 @@ func _commit_option_choice(kind: String, chosen_id: String, ctx: Dictionary) -> 
 			_apply_item_id(chosen_id, ctx)
 		"target_type":
 			_apply_target_type(chosen_id, ctx)
+
+
+## Values the ring offers after a type is picked, so "HP below 25%" or "poison" is one more aim, not a dial hunt.
+const HP_PERCENT_RING := [25, 50, 75]
+const FALLEN_COUNT_RING := [1, 2, 3]
+const AP_VALUE_RING := [1, 2, 3, 4]
+const HP_PERCENT_FOLLOWUP := ["hp_percent", "mp_percent", "enemy_hp_percent", "ally_hp_percent", "ally_mp_percent"]
+const STATUS_FOLLOWUP := ["has_status", "not_has_status", "ally_has_status", "enemy_has_status", "not_enemy_has_status"]
+
+
+func _open_condition_followup_ring(type_id: String) -> void:
+	var spec: Dictionary = _condition_followup_spec(type_id)
+	if spec.is_empty() or (spec.get("options", []) as Array).is_empty():
+		return
+	_open_radial_picker(spec)
+
+
+func _condition_followup_spec(type_id: String) -> Dictionary:
+	var conditions: Array = rules[cursor_row].get("conditions", []) if cursor_row >= 0 and cursor_row < rules.size() else []
+	if cursor_col < 0 or cursor_col >= conditions.size() or not (conditions[cursor_col] is Dictionary):
+		return {}
+	var cond: Dictionary = conditions[cursor_col]
+	if type_id in STATUS_FOLLOWUP:
+		var statuses: Array = payload_vocabulary("status")
+		var options: Array = []
+		var selected := 0
+		var current := Combatant.resolve_status_alias(str(cond.get("status", "")))
+		for i in statuses.size():
+			var sid := str(statuses[i])
+			options.append({"id": sid, "label": StatusNames.display(sid)})
+			if sid == current:
+				selected = i
+		return {"title": "Status", "kind": "condition_status", "selected": selected, "options": options}
+	var values: Array = []
+	var title := ""
+	var kind := ""
+	var suffix := ""
+	if type_id in HP_PERCENT_FOLLOWUP:
+		values = HP_PERCENT_RING
+		title = "Threshold"
+		kind = "condition_percent"
+		suffix = "%"
+	elif type_id == "ally_fallen":
+		values = FALLEN_COUNT_RING
+		title = "Fallen"
+		kind = "condition_fallen"
+	elif type_id == "ap":
+		values = AP_VALUE_RING
+		title = "AP"
+		kind = "condition_ap"
+	else:
+		return {}
+	var options: Array = []
+	var selected := 0
+	var current_v := int(cond.get("value", values[0])) if (cond.get("value", 0) is int or cond.get("value", 0) is float) else int(values[0])
+	for i in values.size():
+		var v: int = int(values[i])
+		options.append({"id": str(v), "label": "%s%s" % [v, suffix]})
+		if v == current_v:
+			selected = i
+	return {"title": title, "kind": kind, "selected": selected, "options": options}
+
+
+func _apply_condition_status(status_id: String) -> void:
+	var conditions: Array = rules[cursor_row].get("conditions", []) if cursor_row >= 0 and cursor_row < rules.size() else []
+	if cursor_col < 0 or cursor_col >= conditions.size() or not (conditions[cursor_col] is Dictionary):
+		return
+	conditions[cursor_col]["status"] = status_id
+	_refresh_grid()
+
+
+func _apply_condition_numeric(chosen_id: String) -> void:
+	if not chosen_id.is_valid_int():
+		return
+	var conditions: Array = rules[cursor_row].get("conditions", []) if cursor_row >= 0 and cursor_row < rules.size() else []
+	if cursor_col < 0 or cursor_col >= conditions.size() or not (conditions[cursor_col] is Dictionary):
+		return
+	conditions[cursor_col]["value"] = int(chosen_id)
+	_refresh_grid()
+
+
+## "Has Item" asks WHICH item as soon as it is chosen: its dial is the count, so the item had no control and stayed the seed (potion).
+func _open_condition_item_picker() -> void:
+	var conditions: Array = rules[cursor_row].get("conditions", []) if cursor_row >= 0 and cursor_row < rules.size() else []
+	var items := _get_character_consumables()
+	if cursor_col >= conditions.size() or items.size() < 2:
+		return
+	var rows: Array = []
+	var selected := 0
+	for it in items:
+		if str(it["id"]) == str(conditions[cursor_col].get("item_id", "")):
+			selected = rows.size()
+		rows.append({"id": it["id"], "label": it.get("name", it["id"])})
+	_open_option_picker({"title": "Which item", "kind": "condition_item_id", "options": rows, "selected": selected})
+
+
+func _apply_condition_item(item_id: String) -> void:
+	var conditions: Array = rules[cursor_row].get("conditions", []) if cursor_row >= 0 and cursor_row < rules.size() else []
+	if cursor_col < conditions.size() and str(conditions[cursor_col].get("type", "")) == "item_count":
+		conditions[cursor_col]["item_id"] = item_id
+		_refresh_grid()
 
 
 ## Ring presentation of the same spec. Routes through _commit_option_choice so it can never
@@ -2853,29 +3338,41 @@ func _add_condition() -> void:
 	_add_or_row()
 
 
-func _add_and_condition() -> void:
+## True when a condition was added; a refusal (ALWAYS row, or full) was silent and is now heard and explained.
+func _add_and_condition() -> bool:
 	"""Add an AND condition to the current row (L+Right or when navigating past last condition)"""
+	if cursor_row < 0 or cursor_row >= rules.size():
+		return false
 	var rule = rules[cursor_row]
 	var conditions = rule.get("conditions", [])
+	var why := and_condition_refusal(conditions, MAX_CONDITIONS)
+	if why != "":
+		SoundManager.play_ui("menu_error")
+		_flash_status(why, Color.YELLOW)
+		return false
+	conditions.append({"type": "hp_percent", "op": "<", "value": 50})
+	rule["conditions"] = conditions
+	cursor_col = conditions.size() - 1
+	_refresh_grid()
+	SoundManager.play_ui("menu_expand")
+	return true
 
-	# Can't add AND to a row with ALWAYS (ALWAYS is already unconditional)
+
+## Why a rule cannot take another AND condition, or "" when it can. Shared with the autogrind editor.
+static func and_condition_refusal(conditions: Array, max_conditions: int) -> String:
 	for cond in conditions:
-		if cond.get("type", "") == "always":
-			return
-
-	if conditions.size() < MAX_CONDITIONS:
-		# Add AND condition
-		conditions.append({"type": "hp_percent", "op": "<", "value": 50})
-		rule["conditions"] = conditions
-		cursor_col = conditions.size() - 1
-		_refresh_grid()
-		SoundManager.play_ui("menu_expand")
+		if cond is Dictionary and str(cond.get("type", "")) == "always":
+			return "Always fires every time; change it to add a condition."
+	if conditions.size() >= max_conditions:
+		return "A rule holds %d conditions at most." % max_conditions
+	return ""
 
 
 func _add_or_row() -> void:
 	"""Add a new OR rule row"""
 	if rules.size() >= MAX_RULES:
 		SoundManager.play_ui("menu_error")
+		_flash_status("Rule limit reached — %d rows max." % MAX_RULES, Color.YELLOW)
 		return
 	var new_rule = _create_default_rule()
 	rules.insert(cursor_row + 1, new_rule)
@@ -2889,6 +3386,7 @@ func _insert_row_after(row_idx: int) -> void:
 	"""Insert a new rule row after the specified row index"""
 	if rules.size() >= MAX_RULES:
 		SoundManager.play_ui("menu_error")
+		_flash_status("Rule limit reached — %d rows max." % MAX_RULES, Color.YELLOW)
 		return
 	var new_rule = {
 		"conditions": [{"type": "always"}],
@@ -2942,10 +3440,12 @@ func _add_action() -> void:
 	# Check if last action is defer - can't add after defer
 	if actions.size() > 0 and actions[-1].get("type") == "defer":
 		SoundManager.play_ui("menu_error")
+		_flash_status("Nothing can follow Defer — it ends the turn.", Color.YELLOW)
 		return
 
 	if actions.size() >= MAX_ACTIONS:
 		SoundManager.play_ui("menu_error")
+		_flash_status("This rule is full — %d actions max." % MAX_ACTIONS, Color.YELLOW)
 		return
 
 	# Duplicate the last action (or default to attack if no actions exist)
@@ -2982,7 +3482,61 @@ func _show_rule_menu() -> void:
 		SoundManager.play_ui("menu_cancel")
 
 
+## Every delete route lands here, so every delete is undoable and says how.
 func _delete_current_cell() -> void:
+	var before: Array = rules.duplicate(true)
+	var at_row := cursor_row
+	var at_col := cursor_col
+	_delete_cell_now()
+	if rules != before:
+		_undo_snapshot = {"of": rules, "rules": before, "row": at_row, "col": at_col}
+		_flash_status("Deleted. Undo: %s" % _undo_route(), Color.YELLOW)
+
+
+## "Ctrl+Z", plus the pad route when a pad is connected.
+func _undo_route() -> String:
+	var pad := InputProfileManager.button_name_for_index(JOY_BUTTON_Y)
+	return "Ctrl+Z, or %s on an empty slot" % pad if pad != "" else "Ctrl+Z"
+
+
+## Restores the grid as it was before the last delete, import or paste. Refuses a snapshot from another grid (character, profile or import).
+func _undo_delete() -> bool:
+	if _undo_snapshot.is_empty() or not is_same(_undo_snapshot["of"], rules):
+		_undo_snapshot = {}
+		return false
+	rules.assign((_undo_snapshot["rules"] as Array).duplicate(true))
+	cursor_row = int(_undo_snapshot["row"])
+	cursor_col = int(_undo_snapshot["col"])
+	_undo_snapshot = {}
+	_refresh_grid()
+	_flash_status("Restored.", Color.LIME)
+	SoundManager.play_ui("menu_select")
+	return true
+
+
+## True when the cursor stands on a slot holding nothing: an empty condition slot or past the last action group.
+func _on_empty_slot() -> bool:
+	if cursor_row >= rules.size():
+		return true
+	var conditions: Array = rules[cursor_row].get("conditions", [])
+	if cursor_col < conditions.size():
+		return false
+	var slots := conditions.size()
+	var has_always := false
+	for cond in conditions:
+		if cond.get("type", "") == "always":
+			has_always = true
+	if conditions.size() < MAX_CONDITIONS and not has_always:
+		slots += 1
+	if cursor_col < slots:
+		return true
+	return cursor_col - slots >= _group_actions(rules[cursor_row].get("actions", [])).size()
+
+
+const NOTHING_TO_DELETE := "Nothing to delete here."
+
+
+func _delete_cell_now() -> void:
 	"""Delete the current cell (condition or action)"""
 	var rule = rules[cursor_row]
 	var conditions = rule.get("conditions", [])
@@ -3011,9 +3565,13 @@ func _delete_current_cell() -> void:
 		elif rules.size() > 1:
 			# Last condition in rule - delete whole rule
 			_show_rule_menu()
+		else:
+			SoundManager.play_ui("menu_error")
+			_flash_status("The only rule keeps its last condition. Change it instead.", Color.YELLOW)
 	elif cursor_col < condition_slots:
 		# On empty condition slot - nothing to delete
 		SoundManager.play_ui("menu_error")
+		_flash_status(NOTHING_TO_DELETE, Color.YELLOW)
 	else:
 		# Deleting an action - cursor_col counts groups, not individual actions
 		var group_idx = cursor_col - condition_slots
@@ -3039,6 +3597,9 @@ func _delete_current_cell() -> void:
 			cursor_col = min(cursor_col, condition_slots + new_groups.size() - 1)
 			_refresh_grid()
 			SoundManager.play_ui("menu_cancel")
+		else:
+			SoundManager.play_ui("menu_error")
+			_flash_status(NOTHING_TO_DELETE, Color.YELLOW)
 
 
 ## Simulate: answer "what does this grid actually DO?" without walking into a fight.
@@ -3056,6 +3617,7 @@ func _open_simulate() -> void:
 	lines.append_array(_observed_for_open_grid())
 	_simulate_panel = _build_simulate_panel(lines)
 	add_child(_simulate_panel)
+	call_deferred("_note_simulate_scroll")
 
 
 ## Fight counts are keyed by rule index on the script that was actually fought, which is the save.
@@ -3110,27 +3672,66 @@ func _build_simulate_panel(lines: Array[String]) -> Control:
 	dim.color = Color(0, 0, 0, 0.72)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(dim)
+	## Inside a screen-sized scroll: at a large Text Size the readout outgrew the screen and its bottom rows were unreachable.
+	var screen: Vector2 = get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720)
+	var scroll := ScrollContainer.new()
+	scroll.name = "SimulateScroll"
+	scroll.position = Vector2(80, 90)
+	scroll.size = Vector2(maxf(200.0, screen.x - 160.0), maxf(100.0, screen.y - 90.0 - 40.0))
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root.add_child(scroll)
 	var box := VBoxContainer.new()
-	box.position = Vector2(80, 90)
+	box.name = "SimulateLines"
+	box.custom_minimum_size.x = scroll.size.x - 16.0
 	box.add_theme_constant_override("separation", 10)
-	root.add_child(box)
+	scroll.add_child(box)
 	var title := Label.new()
 	title.text = "SIMULATE — what this grid does"
-	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_font_size_override("font_size", TextScale.scaled(22))
 	title.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4))
 	box.add_child(title)
 	for line in lines:
 		var l := Label.new()
 		l.text = line
-		l.add_theme_font_size_override("font_size", 16)
+		l.add_theme_font_size_override("font_size", TextScale.scaled(16))
 		l.add_theme_color_override("font_color", Color(0.88, 0.92, 1.0))
 		box.add_child(l)
 	var hint := Label.new()
+	hint.name = "SimulateHint"
 	hint.text = "Rules are first-match-wins, top to bottom. Any key closes."
-	hint.add_theme_font_size_override("font_size", 13)
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", Color(0.6, 0.6, 0.65))
 	box.add_child(hint)
+	for l in box.get_children():
+		(l as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return root
+
+
+## Once laid out: a readout taller than the screen takes its hint out of the scroll, pinned under it, and names the scroll keys.
+func _note_simulate_scroll() -> void:
+	if _simulate_panel == null or not is_instance_valid(_simulate_panel) or not _simulate_overflows():
+		return
+	var scroll: ScrollContainer = _simulate_panel.get_node("SimulateScroll")
+	var hint: Label = scroll.get_node("SimulateLines/SimulateHint")
+	hint.get_parent().remove_child(hint)
+	hint.text = "Rules are first-match-wins, top to bottom. Up/Down scrolls; any other key closes."
+	## Measured from the font at the scroll's width: out of its VBox the label's cached size is the container's, not its own.
+	var fs: int = hint.get_theme_font_size("font_size")
+	var hh: float = hint.get_theme_font("font").get_multiline_string_size(hint.text, HORIZONTAL_ALIGNMENT_LEFT, scroll.size.x, fs).y
+	scroll.size.y -= hh + 8.0
+	hint.custom_minimum_size = Vector2(scroll.size.x, hh)
+	hint.position = Vector2(scroll.position.x, scroll.position.y + scroll.size.y + 8.0)
+	hint.size = Vector2(scroll.size.x, hh)
+	_simulate_panel.add_child(hint)
+
+
+## True when the readout is taller than its scroll, so Up/Down have somewhere to go.
+func _simulate_overflows() -> bool:
+	var scroll: ScrollContainer = _simulate_panel.get_node_or_null("SimulateScroll") if _simulate_panel else null
+	if scroll == null:
+		return false
+	var lines: Control = scroll.get_node("SimulateLines")
+	return lines.get_combined_minimum_size().y > scroll.size.y + 0.5
 
 
 ## Sampled states, chosen so a player can see their THRESHOLDS fire rather than one snapshot.
@@ -3148,9 +3749,10 @@ func _simulate_states() -> Array:
 ## exact "the UI says something the engine doesn't do" defect. They are reported as
 ## undecidable instead of guessed.
 const _BATTLEFIELD_CONDITIONS: Array[String] = [
-	"enemy_count", "enemy_has_status", "not_enemy_has_status", "enemy_weak_to", "enemy_hp_percent",
+	"enemy_count", "enemy_has_status", "not_enemy_has_status", "enemy_weak_to", "enemy_resists", "enemy_hp_percent",
+	"enemy_charging", "enemy_signature_in",
 	"ally_count", "ally_has_status", "ally_hp_percent", "ally_mp_percent",
-	"ally_dead",
+	"ally_dead", "ally_fallen",
 ]
 
 ## BattleManager state that is STALE outside a fight, rather than absent. `turn` reads
@@ -3271,7 +3873,13 @@ func _simulate_action_summary(actions: Array) -> String:
 	return ", ".join(names)
 
 
-func _handle_simulate_input(event: InputEvent) -> void:
+func _handle_simulate_input(event: InputEvent, nav: String = "") -> void:
+	## A readout taller than the screen scrolls on Up/Down (pad, stick or keys); every other press still closes it.
+	if (nav == "ui_up" or nav == "ui_down") and _simulate_overflows():
+		var scroll: ScrollContainer = _simulate_panel.get_node("SimulateScroll")
+		scroll.scroll_vertical += int(roundf(TextScale.scaled(16) * 3.0)) * (1 if nav == "ui_down" else -1)
+		get_viewport().set_input_as_handled()
+		return
 	if not (event is InputEventKey or event is InputEventJoypadButton):
 		return
 	if not event.is_pressed() or event.is_echo():
@@ -3294,7 +3902,7 @@ func _open_rename_profile() -> void:
 	_keyboard = VirtualKeyboardClass.new()
 	_keyboard.size = size
 	add_child(_keyboard)
-	_keyboard.setup("Rename Profile", current_name, 16)
+	_keyboard.setup("Rename Profile", current_name, AutobattleSystem.PROFILE_NAME_MAX)
 
 	# Connect signals
 	_keyboard.text_submitted.connect(_on_profile_renamed)
@@ -3337,23 +3945,48 @@ func _export_script() -> void:
 	# Persist any in-progress edits first so the exported file is current.
 	_save_script()
 
+	## ⛔ "NOTHING TO EXPORT" IS SAID ABOUT A SCRIPT THE PLAYER IS LOOKING AT. _write_export
+	## returns "" when the file would not open, when the write came up short, and when the rename
+	## into place failed — each with a precise reason that reached push_warning only — and "" also
+	## means "there was nothing to write". Those are opposite situations and the player got one
+	## sentence for both, contradicted by the grid on screen. Read the reason right after each
+	## call: both of them clear the channel on entry, so the second erases the first's reason.
 	var exported := 0
+	var refusals: Array = []
 	var char_path := ScriptShareManager.export_character_script(character_id)
 	if char_path != "":
 		exported += 1
+	else:
+		refusals.append(ScriptShareManager.last_export_reason())
 
 	# Also write a party bundle when a party is available — enables one-file sharing.
 	if party.size() > 0:
 		var bundle_path := ScriptShareManager.export_all_scripts(party)
 		if bundle_path != "":
 			exported += 1
+		else:
+			refusals.append(ScriptShareManager.last_export_reason())
 
-	if exported > 0:
+	if exported > 0 and refusals.is_empty():
 		_flash_status("Exported %d file(s) to script_exports/" % exported, Color.LIME)
 		SoundManager.play_ui("menu_select")
-	else:
-		_flash_status("Nothing to export", Color.YELLOW)
+	elif exported > 0:
+		## PARTIAL. The character script landing while the party bundle's write failed used to
+		## read as an unqualified success — the same defect as the bundle IMPORT fixed in .655.
+		_flash_status("Exported %d file(s), %d not written: %s" % [exported, refusals.size(), _first_export_reason(refusals)], Color.YELLOW)
 		SoundManager.play_ui("menu_error")
+	else:
+		_flash_status("Nothing exported: %s" % _first_export_reason(refusals), Color.YELLOW)
+		SoundManager.play_ui("menu_error")
+
+
+func _first_export_reason(refusals: Array) -> String:
+	"""First non-empty export refusal reason — _flash_status is one line, so one reason."""
+	for r in refusals:
+		if str(r) != "":
+			return str(r)
+	## Visible, not silent: an empty reason has to LOOK empty or a mute refusal reads as designed.
+	return "no reason recorded"
 
 
 func _open_share_picker() -> void:
@@ -3364,7 +3997,13 @@ func _open_share_picker() -> void:
 
 	var files := ScriptShareManager.list_exports()
 	if files.is_empty():
-		_flash_status("No export files found — press E to export first", Color.YELLOW)
+		## A pad player reached this picker through More Actions, and was then told to press a key
+		## their hardware does not have — for the verb sitting one row ABOVE the one they just used.
+		## The pad route already exists (`_open_more_actions`, whose own comment says "nine verbs
+		## below were raw KEY_* only, so a pad could not export... this is the pad's route to them");
+		## only this message was left naming the key.
+		_flash_status("No export files found — export one first (E, or More Actions ▸ Export)",
+			Color.YELLOW)
 		SoundManager.play_ui("menu_error")
 		return
 
@@ -3393,46 +4032,57 @@ func _build_share_picker(files: Array) -> void:
 	# Right-click anywhere cancels the picker (mouse parity with the rest of the editor)
 	MenuMouseHelper.add_right_click_cancel(backdrop, func() -> void: _close_share_picker())
 
-	# Panel
-	var panel_w := 460.0
-	var panel_h := minf(80.0 + files.size() * 26.0, size.y - 80.0)
+	# Panel. Every measure scales with Text Size (100% is the authored 460 x 34/26/46); rows past its room scroll.
+	var k: float = float(TextScale.scaled(100)) / 100.0
+	var panel_w := minf(460.0 * k, size.x - 40.0)
+	var head: float = 34.0 * k
+	var foot: float = 46.0 * k
+	var step: float = 32.0 * k
+	var panel_h := minf(head + foot + files.size() * step, size.y - 80.0)
+	var visible: int = maxi(1, floori((panel_h - head - foot) / step))
+	var offset: int = MenuScroll.window_offset(selected, visible, files.size(), int(_share_picker.get_meta("offset", 0)))
+	_share_picker.set_meta("offset", offset)
 	var panel := ColorRect.new()
 	panel.color = style.bg
 	panel.position = Vector2((size.x - panel_w) / 2.0, (size.y - panel_h) / 2.0)
 	panel.size = Vector2(panel_w, panel_h)
+	panel.set_meta("share_panel", true)
 	_share_picker.add_child(panel)
 	_add_pixel_border(panel, panel_w, panel_h)
 
 	var title := Label.new()
 	title.text = "IMPORT SCRIPT  -  apply to %s" % character_name
+	if files.size() > visible:
+		title.text += "   (%d/%d)" % [selected + 1, files.size()]
 	title.position = panel.position + Vector2(12, 8)
-	title.add_theme_font_size_override("font_size", 13)
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", style.get("highlight_text", Color.YELLOW))
 	_share_picker.add_child(title)
 
-	var list_y := panel.position.y + 34.0
-	for i in range(files.size()):
+	var list_y := panel.position.y + head
+	for i in range(offset, mini(files.size(), offset + visible)):
 		var filename: String = files[i]
 		var is_sel := i == selected
 
 		var row_bg := ColorRect.new()
 		row_bg.position = Vector2(panel.position.x + 8, list_y - 2)
-		row_bg.size = Vector2(panel_w - 16, 24)
+		row_bg.size = Vector2(panel_w - 16, step - 2.0)
 		row_bg.color = style.get("highlight_bg", Color(0.3, 0.3, 0.5)) if is_sel else Color(0, 0, 0, 0)
 		_share_picker.add_child(row_bg)
 
 		var row := Label.new()
 		row.text = "%s %s" % ["▶" if is_sel else "  ", ScriptShareManager.get_export_summary(filename)]
 		row.position = Vector2(panel.position.x + 12, list_y)
-		row.size = Vector2(panel_w - 24, 22)
-		row.add_theme_font_size_override("font_size", 11)
+		row.size = Vector2(panel_w - 24, step - 4.0)
+		row.set_meta("share_row", i)
+		row.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		row.add_theme_color_override("font_color", style.get("highlight_text", Color.YELLOW) if is_sel else style.text)
 		row.clip_text = true
 		_share_picker.add_child(row)
 
 		# Mouse: click a row to import it immediately
 		var idx := i
-		MenuMouseHelper.make_clickable(row_bg, idx, panel_w - 16, 24,
+		MenuMouseHelper.make_clickable(row_bg, idx, panel_w - 16, step - 2.0,
 			func() -> void:
 				_share_picker.set_meta("selected", idx)
 				_apply_share_selection(),
@@ -3440,12 +4090,12 @@ func _build_share_picker(files: Array) -> void:
 				_share_picker.set_meta("selected", idx)
 				_build_share_picker(_share_picker.get_meta("files")))
 
-		list_y += 26.0
+		list_y += step
 
 	var help := Label.new()
 	help.text = "\u2191\u2193/D-pad:Select   %s:Import   %s:Cancel" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
-	help.position = Vector2(panel.position.x + 12, panel.position.y + panel_h - 22)
-	help.add_theme_font_size_override("font_size", 10)
+	help.position = Vector2(panel.position.x + 12, panel.position.y + panel_h - 22.0 * k)
+	help.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	help.add_theme_color_override("font_color", style.text.darkened(0.2))
 	_share_picker.add_child(help)
 
@@ -3494,7 +4144,7 @@ func _apply_share_selection() -> void:
 	_close_share_picker()
 
 	if ok:
-		_flash_status("Imported %s" % filename, Color.LIME)
+		_flash_status("Imported %s. Undo: %s" % [filename, _undo_route()], Color.LIME)
 		SoundManager.play_ui("menu_select")
 	else:
 		## The reason exists for a rule-level refusal; say it. "Could not apply" alone is the same
@@ -3526,10 +4176,15 @@ func _import_script_file(filename: String) -> bool:
 
 func _reload_applied_script() -> void:
 	# Reload the freshly-applied script and rebuild the visible grid (shared by file-import and code-paste).
+	var before: Array = rules.duplicate(true)
+	var at_row := cursor_row
+	var at_col := cursor_col
 	char_script = AutobattleSystem.get_character_script(character_id)
 	rules = char_script.get("rules", []).duplicate(true)
 	if rules.size() == 0:
 		rules.append(_create_default_rule())
+	## An import or paste replaces the whole grid: the delete undo restores it, so one press is never unrecoverable.
+	_undo_snapshot = {"of": rules, "rules": before, "row": at_row, "col": at_col}
 	cursor_row = 0
 	cursor_col = 0
 	_scroll_offset = 0.0
@@ -3568,9 +4223,9 @@ func _paste_share_code() -> void:
 		_reload_applied_script()
 		var adv := ScriptShareManager.last_import_advisory_text()
 		if adv != "":
-			_flash_status("Applied, but %s" % adv, Color.YELLOW)
+			_flash_status("Applied, but %s. Undo: %s" % [adv, _undo_route()], Color.YELLOW)
 		else:
-			_flash_status("Share code applied to %s" % character_name, Color.LIME)
+			_flash_status("Share code applied to %s. Undo: %s" % [character_name, _undo_route()], Color.LIME)
 		SoundManager.play_ui("menu_select")
 		if PartyChatSystem:
 			PartyChatSystem.fire_event_flag("event_flag_share_code_used")
@@ -3602,6 +4257,7 @@ func _open_rule_composer_overlay() -> void:
 
 func _on_composer_installed(profile_index: int) -> void:
 	"""RuleComposerOverlay confirmed a composition -- reload the grid from the resulting profile."""
+	var full_title: String = _composed_title()
 	if _rule_composer_overlay and is_instance_valid(_rule_composer_overlay):
 		_rule_composer_overlay.queue_free()
 	_rule_composer_overlay = null
@@ -3616,10 +4272,21 @@ func _on_composer_installed(profile_index: int) -> void:
 	_scroll_offset = 0.0
 	_build_ui()
 	_refresh_grid()
-	if profile_index >= 0:
+	if profile_index >= 0 and not full_title.is_empty():
+		_flash_status("Composed profile \"%s\" installed (slot %d)" % [full_title, profile_index])
+	elif profile_index >= 0:
 		_flash_status("Composed profile installed (slot %d)" % profile_index)
 	else:
 		_flash_status("Composed rules applied to current profile")
+
+
+## The composition's full title, read before the overlay is freed. A profile name is capped (PROFILE_NAME_MAX), so the
+## install line is where the player reads the whole title the composer gave it.
+func _composed_title() -> String:
+	if _rule_composer_overlay == null or not is_instance_valid(_rule_composer_overlay):
+		return ""
+	var comp = _rule_composer_overlay.get("_last_composition")
+	return str((comp as Dictionary).get("name", "")) if comp is Dictionary else ""
 
 
 func _on_composer_cancelled() -> void:
@@ -3657,16 +4324,36 @@ func _flash_status(text: String, color: Color = Color.LIME) -> void:
 		return
 	_flash_label.text = text
 	_flash_label.add_theme_color_override("font_color", color)
+	_place_flash()
 	_flash_label.visible = true
 	_flash_timer = 2.5
 
 
+const FLASH_LEGEND_GAP := 2.0
+## The flash's bottom sits FLASH_LEGEND_GAP above the legend strip and its height is its wrapped text's, so more lines
+## (a long file name, a big Text Size) push it up over the grid's bottom gap rather than down into the legend.
+func _place_flash() -> void:
+	var w: float = maxf(100.0, size.x - 32.0)
+	var f: Font = _flash_label.get_theme_font("font")
+	var px: int = _flash_label.get_theme_font_size("font_size")
+	var h: float = 18.0
+	if f:
+		h = maxf(h, f.get_multiline_string_size(_flash_label.text, HORIZONTAL_ALIGNMENT_CENTER, w, px, -1,
+			TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE).y)
+	_flash_label.size = Vector2(w, ceilf(h))
+	_flash_label.position = Vector2(16.0, size.y - _legend_h - FLASH_LEGEND_GAP - ceilf(h))
+
+
 ## One row step, shared by a press and a held repeat so the two can never drift apart.
 func _nav_step_row(step: int) -> void:
+	var cursor_row_was: int = cursor_row
 	cursor_row = clampi(cursor_row + step, 0, maxi(0, rules.size() - 1))
 	cursor_col = min(cursor_col, _get_max_col_for_row(cursor_row))
 	_update_cursor()
-	SoundManager.play_ui("menu_move")
+	if cursor_row != cursor_row_was:
+		SoundManager.play_ui("menu_move")
+	else:
+		SoundManager.play_ui("menu_error")
 
 
 ## Every reason this editor must not act on ROW navigation, in ONE place, consulted by _input's

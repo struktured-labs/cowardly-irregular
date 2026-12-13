@@ -30,7 +30,7 @@ class DrivableConversation:
 	var scripted_choices: Array = []
 	var _choice_idx: int = 0
 
-	func _show_npc_line(line: String) -> void:
+	func _show_npc_line(line: String, _keep_visible: bool = false) -> void:
 		shown_lines.append(line)
 
 	func _show_choice_menu(_choices: Array[String]) -> String:

@@ -47,9 +47,8 @@ var _choice_menu: Node = null
 ## Background layer (captured screenshot or solid color behind dialogue)
 var _background_texture: TextureRect
 var _background_dim: ColorRect
-
-## Video backdrop (animated background, takes priority over static image)
-var _background_video: VideoStreamPlayer = null
+## Small sprites shown over the backdrop by `show_prop`, by prop id; freed with the backdrop.
+var _props: Dictionary = {}
 
 ## Screen effects overlay
 var _effects_rect: ColorRect
@@ -62,6 +61,10 @@ var _original_camera_position: Vector2 = Vector2.ZERO
 var _replay: bool = false
 ## True once THIS scene authored a stop_music: a later cue that is absent from the build then stays silent (authored intent), instead of bringing the world's bed back.
 var _music_stopped_by_step: bool = false
+
+## The track a cutscene step started. A CHAINED scene opens with this still playing, and capturing it
+## as the "pre-cutscene bed" makes that scene's end-restore put a cutscene theme back over the map.
+var _own_music_track: String = ""
 
 ## Configuration
 const LETTERBOX_HEIGHT: int = 40
@@ -113,6 +116,8 @@ var _current_world: int = 0
 ## restore below silently no-opped — leaving the cutscene's own music playing
 ## over gameplay. Verified at runtime 2026-07-26; same family as bug 2801.
 var _pre_cutscene_music: Dictionary = {}
+## #764: `music_after` names an AREA bed to crossfade into when a keep_music scene that owns its track ends (Harmonia prologue → town theme).
+var _music_after_area: String = ""
 
 ## HUD countdown timer — driven by cutscene start_timer / stop_timer steps.
 ## Spec from cowir-story: atmospheric only, never a fail state. Small
@@ -127,6 +132,10 @@ var _timer_flag: String = ""
 
 ## Staged-mode state (presentation:"staged" — CT-style live-world scene direction).
 var _staged: bool = false
+## presentation:"pop" — the lightweight in-place party pop (see PartyPop). Implies _staged for the puppet steps, but hides nothing but the player, and only while the pop is open.
+var _pop: bool = false
+## What the last pop did, in order ("expand", "step_out:rogue", "dialogue", "step_back:rogue", "collapse", "restored"). The tests read it; nothing else does.
+var pop_trace: Array[String] = []
 var _actors: Dictionary = {}
 var _stage_hidden: Array = []
 var _stage_cam_base_offset: Vector2 = Vector2.INF
@@ -195,7 +204,7 @@ func _build_ui() -> void:
 	_skip_label = Label.new()
 	_skip_label.text = skip_prompt_text()
 	_skip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_skip_label.add_theme_font_size_override("font_size", 14)
+	_skip_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	_skip_label.add_theme_color_override("font_color", Color(0.95, 0.95, 0.75, 0.95))
 	_skip_indicator.add_child(_skip_label)
 
@@ -232,14 +241,17 @@ func _update_layout() -> void:
 	_letterbox_bottom.position = Vector2(0, screen_size.y)
 
 	# Bottom-center pill
-	var pill_w: float = SKIP_BAR_WIDTH + SKIP_PILL_PAD * 2.0
-	_skip_indicator.position = Vector2((screen_size.x - pill_w) / 2.0, screen_size.y - SKIP_PILL_HEIGHT - 18)
+	var spm: Dictionary = skip_pill_metrics(TextScale.scaled(14), 14, _skip_label.text,
+		6.0, 18.0, 30.0, SKIP_PILL_HEIGHT, SKIP_BAR_WIDTH + SKIP_PILL_PAD * 2.0)
+	var pill_w: float = float(spm["pill_w"])
+	var pill_h: float = float(spm["pill_h"])
+	_skip_indicator.position = Vector2((screen_size.x - pill_w) / 2.0, screen_size.y - pill_h - 18)
 	_skip_pill_bg.position = Vector2(0, 0)
-	_skip_pill_bg.size = Vector2(pill_w, SKIP_PILL_HEIGHT)
-	_skip_label.position = Vector2(0, 6)
-	_skip_label.size = Vector2(pill_w, 18)
-	_skip_bar_bg.position = Vector2(SKIP_PILL_PAD, 30)
-	_skip_bar.position = Vector2(SKIP_PILL_PAD, 30)
+	_skip_pill_bg.size = Vector2(pill_w, pill_h)
+	_skip_label.position = Vector2(0, float(spm["label_y"]))
+	_skip_label.size = Vector2(pill_w, float(spm["label_h"]))
+	_skip_bar_bg.position = Vector2(SKIP_PILL_PAD, float(spm["bar_y"]))
+	_skip_bar.position = Vector2(SKIP_PILL_PAD, float(spm["bar_y"]))
 
 	_effects_rect.position = Vector2.ZERO
 	_effects_rect.size = screen_size
@@ -268,6 +280,10 @@ func _process(delta: float) -> void:
 	if ilm_hb:
 		ilm_hb.push_lock("cutscene")
 		_holds_input_lock = true
+
+	# A pop is a one-line aside, not a story beat: a single tap of cancel passes it (the hold-to-skip bar is for scenes you can lose).
+	if _pop and not _skipping and not _battle_in_flight and Input.is_action_just_pressed("ui_cancel"):
+		_trigger_skip()
 
 	# Handle skip input (hold B/X/Escape) — inert while a duel owns the screen, and the hold resets at that boundary
 	var skip_pressed = Input.is_action_pressed("ui_cancel") and not _battle_in_flight
@@ -332,6 +348,7 @@ func play_cutscene(cutscene_id: String, replay: bool = false) -> void:
 	_music_stopped_by_step = false
 	_skip_hint_left = SKIP_HINT_SEC
 	_cutscene_id = cutscene_id
+	_music_after_area = str(data.get("music_after", ""))
 	_active = true
 	_skipping = false
 	_fast_forward = false
@@ -342,8 +359,11 @@ func play_cutscene(cutscene_id: String, replay: bool = false) -> void:
 	visible = true
 
 	# Staged mode: live world stays visible — no backdrop, no dim, puppets act in-scene.
-	_staged = str(data.get("presentation", "")) == "staged" and not _replay  # a replay has no authored stage under it — overlay
-	if _staged:
+	_pop = str(data.get("presentation", "")) == PartyPop.PRESENTATION and not _replay  # a replay has no live map under it — plain dialogue over a backdrop
+	_staged = (str(data.get("presentation", "")) == "staged" or _pop) and not _replay  # a replay has no authored stage under it — overlay
+	if _pop:
+		_begin_pop_staging()
+	elif _staged:
 		var cn = data.get("conscript_nearby", null)
 		_conscript_spec = cn if cn is Dictionary else ({} if cn == null else {"radius": CONSCRIPT_RADIUS_DEFAULT})
 		_begin_staging(_scene_spawns_party_puppet(data))
@@ -362,7 +382,7 @@ func play_cutscene(cutscene_id: String, replay: bool = false) -> void:
 	# When it IS true we skip the snapshot too, so the restore below correctly
 	# no-ops: nothing was faded, so nothing needs putting back.
 	if _should_fade_music_for(data):
-		_pre_cutscene_music = SoundManager.capture_music_state()
+		_pre_cutscene_music = _world_bed_snapshot()
 		SoundManager.fade_out_music(0.3)
 		await get_tree().create_timer(0.3).timeout
 
@@ -397,6 +417,7 @@ func play_cutscene_from_data(cutscene_id: String, data: Dictionary, replay: bool
 	_music_stopped_by_step = false
 	_skip_hint_left = SKIP_HINT_SEC
 	_cutscene_id = cutscene_id
+	_music_after_area = str(data.get("music_after", ""))
 	_active = true
 	_skipping = false
 	_fast_forward = false
@@ -407,13 +428,23 @@ func play_cutscene_from_data(cutscene_id: String, data: Dictionary, replay: bool
 	visible = true
 
 	# Same staged-mode gate as play_cutscene — keep the two entry points in sync.
-	_staged = str(data.get("presentation", "")) == "staged" and not _replay  # a replay has no authored stage under it — overlay
-	if _staged:
+	_pop = str(data.get("presentation", "")) == PartyPop.PRESENTATION and not _replay  # a replay has no live map under it — plain dialogue over a backdrop
+	_staged = (str(data.get("presentation", "")) == "staged" or _pop) and not _replay  # a replay has no authored stage under it — overlay
+	if _pop:
+		_begin_pop_staging()
+	elif _staged:
 		var cn = data.get("conscript_nearby", null)
 		_conscript_spec = cn if cn is Dictionary else ({} if cn == null else {"radius": CONSCRIPT_RADIUS_DEFAULT})
 		_begin_staging(_scene_spawns_party_puppet(data))
 	elif not _try_load_backdrop_image(data):
 		await _capture_background()
+
+	# Same entry fade as play_cutscene — keep the two entry points in sync.
+	if _should_fade_music_for(data):
+		_pre_cutscene_music = _world_bed_snapshot()
+		SoundManager.fade_out_music(0.3)
+		await get_tree().create_timer(0.3).timeout
+
 	cutscene_started.emit(cutscene_id)
 	_freeze_player()
 
@@ -438,8 +469,21 @@ func play_cutscene_from_data(cutscene_id: String, data: Dictionary, replay: bool
 ## STEP EXECUTION
 ## =====================
 
+## The step before the running one and the running one, so a boss card knows whether its scene already scored it.
+var _step_before: String = ""
+var _step_now: String = ""
+const BOSS_CARD_CUE := "boss_intro_stinger"
+
+
 func _execute_step(step: Dictionary) -> void:
 	var step_type = step.get("type", "")
+	_step_before = _step_now
+	_step_now = str(step_type)
+	if _black_held_for_chain and not STEPS_THAT_SHOW_NOTHING.has(_step_now):
+		_black_held_for_chain = false
+		if _step_now != "fade_from_black" and _step_now != "fade_to_black":
+			_effects_rect.visible = false
+			_effects_rect.color = Color(0, 0, 0, 0)
 	match step_type:
 		"dialogue":
 			await _step_dialogue(step)
@@ -479,6 +523,10 @@ func _execute_step(step: Dictionary) -> void:
 			_step_stop_timer(step)
 		"set_background":
 			_step_set_background(step)
+		"show_prop":
+			_step_show_prop(step)
+		"hide_prop":
+			_step_hide_prop(step)
 		"branch":
 			await _step_branch(step)
 		"chapter_title":
@@ -505,6 +553,8 @@ func _execute_step(step: Dictionary) -> void:
 			await _step_hop(step)
 		"say":
 			await _step_say(step)
+		"party_pop":
+			await _step_party_pop(step)
 		"nearby_face":
 			_step_nearby_face(step)
 		"nearby_scatter":
@@ -584,7 +634,9 @@ func _step_choice(step: Dictionary) -> void:
 		push_warning("CutsceneDirector._step_choice: 'options' array empty — choice has nothing to present, skipping")
 		return
 
-	# Show the prompt as narration first (skipped if empty).
+	# Show the prompt as narration first (skipped if empty). Leave it on
+	# screen under the menu so the player can still read the last words.
+	var dialogue = null
 	if prompt != "":
 		var narration_line: Dictionary = {
 			"speaker": "",
@@ -592,38 +644,40 @@ func _step_choice(step: Dictionary) -> void:
 			"theme": "narrator",
 			"portrait": "narrator",
 		}
-		var dialogue = _get_or_create_dialogue()
-		dialogue.show_dialogue([narration_line])
+		dialogue = _get_or_create_dialogue()
+		var hold_line: bool = not _replay and not _skipping
+		dialogue.show_dialogue([narration_line], hold_line)
 		await dialogue.dialogue_finished
 
 	# A replay keeps the prompt and drops the menu — _set_choice_flag discards the pick, and the menu refuses B.
 	if _replay:
+		if dialogue and is_instance_valid(dialogue) and dialogue.has_method("dismiss_held_line"):
+			dialogue.dismiss_held_line()
 		return
 
 	# Build the choice text list alongside the options that own those texts — an option with no text cannot be the answer.
+	var presented := _presented_options(options)
 	var choice_texts: Array[String] = []
-	var presented: Array[Dictionary] = []
-	for opt in options:
-		if not (opt is Dictionary):
-			continue
-		var t: String = str((opt as Dictionary).get("text", ""))
-		if t.strip_edges() != "":
-			choice_texts.append(t)
-			presented.append(opt as Dictionary)
+	for opt in presented:
+		choice_texts.append(str(opt.get("text", "")))
 	if choice_texts.is_empty():
 		push_warning("CutsceneDirector._step_choice: no valid option texts after filtering — skipping")
+		if dialogue and is_instance_valid(dialogue) and dialogue.has_method("dismiss_held_line"):
+			dialogue.dismiss_held_line()
 		return
 
-	# Skip path: answer with the first option the player WOULD have been shown, never one filtered out.
+	# Skip path: answer among the options the player WOULD have been shown, never one filtered out.
 	if _skipping:
-		_set_choice_flag(presented[0])
+		_set_choice_flag(skip_answer(presented))
+		if dialogue and is_instance_valid(dialogue) and dialogue.has_method("dismiss_held_line"):
+			dialogue.dismiss_held_line()
 		return
 
 	# Present the menu and await selection.
 	var DialogueChoiceMenuScript = load("res://src/llm/DialogueChoiceMenu.gd")
 	if DialogueChoiceMenuScript == null:
-		push_warning("CutsceneDirector._step_choice: DialogueChoiceMenu script unloadable — setting first presented option's flag and continuing")
-		_set_choice_flag(presented[0])
+		push_warning("CutsceneDirector._step_choice: DialogueChoiceMenu script unloadable — answering as a skip would and continuing")
+		_set_choice_flag(skip_answer(presented))
 		return
 	var menu: Node = DialogueChoiceMenuScript.new()
 	# Anchor to a CanvasLayer so it renders above the cutscene UI.
@@ -636,9 +690,12 @@ func _step_choice(step: Dictionary) -> void:
 	if "cancellable" in menu:
 		menu.cancellable = false
 	_choice_menu = menu
+	place_choice_menu.call_deferred(menu, dialogue)
 	var result: String = await menu.present(choice_texts)
 	_choice_menu = null
 	layer.queue_free()
+	if dialogue and is_instance_valid(dialogue) and dialogue.has_method("dismiss_held_line"):
+		dialogue.dismiss_held_line()
 
 	# Find the matched option. Empty (cancel) falls back to the first one shown.
 	var matched: Dictionary = presented[0]
@@ -648,6 +705,35 @@ func _step_choice(step: Dictionary) -> void:
 				matched = opt
 				break
 	_set_choice_flag(matched)
+
+
+## Gap between a held prompt's last line and a choice menu moved below it.
+const CHOICE_MENU_GAP := 8.0
+
+
+## Where a choice menu's top goes so it does not cover the held prompt: its default unless that overlaps, then just under the text, kept on screen.
+static func choice_menu_top(default_top: float, menu_h: float, prompt: Rect2, viewport_h: float) -> float:
+	if prompt.size.y <= 0.0 or default_top + menu_h <= prompt.position.y or default_top >= prompt.end.y:
+		return default_top
+	return maxf(default_top, minf(prompt.end.y + CHOICE_MENU_GAP, viewport_h - CHOICE_MENU_GAP - menu_h))
+
+
+## At 200% Text Size the held prompt's box reaches the menu's default top, and the menu was drawn over the line it answers.
+static func place_choice_menu(menu: Node, dialogue: Node) -> void:
+	if menu == null or not is_instance_valid(menu) or dialogue == null or not is_instance_valid(dialogue):
+		return
+	var panel = menu.get("_panel")
+	if not (panel is Control) or not dialogue.has_method("held_text_rect"):
+		return
+	var p := panel as Control
+	var vp_h: float = p.get_viewport_rect().size.y
+	var text: Rect2 = dialogue.held_text_rect()
+	var top: float = choice_menu_top(p.position.y, p.size.y, text, vp_h)
+	if text.size.y > 0.0 and top < text.end.y and top + p.size.y > text.position.y and dialogue.has_method("lift_held_box"):
+		dialogue.lift_held_box()  # no room under the text: the prompt goes to the top and the menu under it
+		text = dialogue.held_text_rect()
+		top = choice_menu_top(p.position.y, p.size.y, text, vp_h)
+	p.position.y = top
 
 
 ## Apply a choice option's flag to GameState.game_constants. Safe-noop
@@ -685,8 +771,9 @@ func _step_fade_to_black(step: Dictionary) -> void:
 		_effects_rect.color = Color(0, 0, 0, 1)
 		return
 
+	if not (_effects_rect.visible and _effects_rect.color.a >= 0.99):  # already black (a held curtain): fading from clear would flash the map
+		_effects_rect.color = Color(0, 0, 0, 0)
 	_effects_rect.visible = true
-	_effects_rect.color = Color(0, 0, 0, 0)
 	var tween = create_tween()
 	tween.tween_property(_effects_rect, "color", Color(0, 0, 0, 1), duration)
 	await _await_tween_hold(tween)
@@ -711,6 +798,13 @@ func _step_fade_from_black(step: Dictionary) -> void:
 
 ## Held confirm runs the scene's holds this many times faster — the same hold that fast-forwards the dialogue box, so "hold A" means one thing across a scene.
 const FAST_FORWARD_RATE: float = 4.0
+## A beat counts at most this much of one frame, so a load hitch cannot end a pause or a speech bubble on its first tick.
+const MAX_BEAT_STEP_SEC: float = 0.25
+
+
+static func beat_step(delta: float) -> float:
+	return minf(delta, MAX_BEAT_STEP_SEC)
+
 
 
 ## A tween-driven hold with the same contract as _sleep: a skip cuts it the same frame (caller snaps the end state), a held confirm runs it FAST_FORWARD_RATE faster. The fades, flash and shakes were the last holds that ignored both.
@@ -734,7 +828,7 @@ func _sleep(duration: float, on_tick: Callable = Callable()) -> void:
 		var rate: float = FAST_FORWARD_RATE if Input.is_action_pressed("ui_accept") else 1.0
 		if on_tick.is_valid():
 			on_tick.call(rate)
-		elapsed += get_process_delta_time() * rate
+		elapsed += beat_step(get_process_delta_time()) * rate
 
 
 func _step_wait(step: Dictionary) -> void:
@@ -808,19 +902,25 @@ func _step_screen_shake(step: Dictionary) -> void:
 		await _shake_layer(duration, intensity)
 		return
 
-	var original_offset = camera.offset
+	# st = [jitter-free base, current jitter]: another writer's move folds into the base; base + jitter is exact, so no drift.
+	var st := [camera.offset, Vector2.ZERO]
+	var apply := func(j: Vector2) -> void:
+		if is_instance_valid(camera):
+			st[0] += camera.offset - (st[0] + st[1])
+			camera.offset = st[0] + j
+		st[1] = j
 	var shake_tween = create_tween()
 	var steps_count = int(duration / 0.05)
+	var last := Vector2.ZERO
 	for i in range(steps_count):
-		var offset = Vector2(
-			randf_range(-intensity, intensity),
-			randf_range(-intensity, intensity)
-		)
-		shake_tween.tween_property(camera, "offset", original_offset + offset, 0.05)
-	shake_tween.tween_property(camera, "offset", original_offset, 0.05)
+		var j := Vector2(randf_range(-intensity, intensity), randf_range(-intensity, intensity))
+		shake_tween.tween_method(apply, last, j, 0.05)
+		last = j
+	shake_tween.tween_method(apply, last, Vector2.ZERO, 0.05)
 	await _await_tween_hold(shake_tween)
 	if is_instance_valid(camera):
-		camera.offset = original_offset
+		camera.offset = st[0] + (camera.offset - (st[0] + st[1]))
+	st[1] = Vector2.ZERO
 
 
 ## Jitters this CanvasLayer's offset — backdrop, vignette and letterbox all ride it; the dialogue layer (96) stays readable.
@@ -835,13 +935,18 @@ func _shake_layer(duration: float, intensity: float) -> void:
 	offset = Vector2.ZERO
 
 
+## The player's Reduce Flashes setting, read the way battle's EffectSystem reads it.
+static func flashes_reduced() -> bool:
+	return GameState != null and ("reduce_flashes" in GameState) and bool(GameState.reduce_flashes)
+
+
 func _step_screen_flash(step: Dictionary) -> void:
 	var duration = step.get("duration", 0.15)
 	var color = Color.WHITE
 	if step.has("color"):
 		color = Color(step["color"])
-	if _skipping:
-		return
+	if _skipping or flashes_reduced():
+		return  # Reduce Flashes: a full-screen colour flash is exactly what the setting promises to remove
 
 	_effects_rect.visible = true
 	_effects_rect.color = color
@@ -860,15 +965,104 @@ func _step_screen_flash(step: Dictionary) -> void:
 ## ambient beat back in dead air with every test green (verified by mutation,
 ## 2026-07-29). @cowir-ai's class: a pin on the code's spelling where the
 ## claim is about its behaviour.
+## The bed to put back when this scene ends — the WORLD's, never another cutscene's. A chained scene
+## opens with the previous scene's theme still playing; restoring that drops a cutscene cue onto the
+## map the player walks out into (measured on the W1 ending: Mordaine's dissolution theme over Castle
+## Harmonia). Empty means "this scene owes the world nothing", which leaves its authored ending intact.
+## Fade the scene's own track out, then start the area bed — unless something else took the music meanwhile (the player left, a battle began).
+func _crossfade_to_area_after(area: String, fade_sec: float = 1.5) -> void:
+	if not SoundManager or not SoundManager.has_method("play_area_music"):
+		return
+	if not SoundManager._music_playing:
+		SoundManager.play_area_music(area)
+		return
+	var fading_track: String = str(SoundManager._current_music)
+	SoundManager.fade_out_music(fade_sec)
+	await get_tree().create_timer(fade_sec + 0.05).timeout
+	if _active:
+		return  # another scene started; it owns the music now
+	if SoundManager._current_area != "" or (SoundManager._music_playing and str(SoundManager._current_music) != fading_track):
+		return
+	SoundManager.play_area_music(area)
+
+
+func _world_bed_snapshot() -> Dictionary:
+	if not SoundManager or not SoundManager.has_method("capture_music_state"):
+		return {}
+	var snapshot: Dictionary = SoundManager.capture_music_state()
+	if not bool(snapshot.get("playing", false)) and not _armed_bed().is_empty():
+		snapshot = _armed_bed()
+	if _own_music_track != "" and str(snapshot.get("track", "")) == _own_music_track:
+		return {}
+	return snapshot
+
+
+## A map that just loaded has asked for its bed and not started it yet. A scene GameLoop starts in that frame (every Warden farewell) must still owe it back.
+func _armed_bed() -> Dictionary:
+	if SoundManager and SoundManager.has_method("armed_area_state"):
+		return SoundManager.armed_area_state()
+	return {}
+
+
 func _should_fade_music_for(data: Dictionary) -> bool:
-	if not SoundManager or not SoundManager._music_playing:
+	# A pop is an aside on the live map: the bed keeps playing unless the scene opts in with keep_music:false.
+	if str(data.get("presentation", "")) == PartyPop.PRESENTATION and not data.has("keep_music"):
 		return false
+	if not SoundManager or (not SoundManager._music_playing and _armed_bed().is_empty()):
+		return false
+	if _scene_only_names_the_playing_bed(data):
+		return false
+	## The gallery never puts its bed back, so a replay that names its own track keeps the snapshot even when the scene keeps the world's.
+	if _replay and _names_a_track(data):
+		return true
 	return not bool(data.get("keep_music", false))
+
+
+func _names_a_track(data: Dictionary) -> bool:
+	var steps: Array = []
+	_collect_steps(data.get("steps", []), steps)
+	for step in steps:
+		if str(step.get("type", "")) == "play_music":
+			return true
+	return false
+
+
+## world1_chapter3 asks for dungeon_medieval on cave entry while the cave bed already plays it: fading, replaying and restoring started it three times.
+func _scene_only_names_the_playing_bed(data: Dictionary) -> bool:
+	if not SoundManager or not SoundManager.has_method("is_playing_track"):
+		return false
+	var named: int = 0
+	var steps: Array = []
+	_collect_steps(data.get("steps", []), steps)
+	for step in steps:
+		var t: String = str(step.get("type", ""))
+		if t == "stop_music" or t == "battle":
+			return false
+		if t == "play_music":
+			if not SoundManager.is_playing_track(str(step.get("track", ""))):
+				return false
+			named += 1
+	return named > 0
+
+
+## Every step dictionary at any depth, so a battle or stop_music nested in a branch or choice still counts.
+func _collect_steps(node: Variant, out: Array) -> void:
+	if node is Array:
+		for v in node:
+			_collect_steps(v, out)
+	elif node is Dictionary:
+		if node.has("type"):
+			out.append(node)
+		for v in node.values():
+			_collect_steps(v, out)
 
 
 func _step_play_music(step: Dictionary) -> void:
 	var track = str(step.get("track", ""))
 	if track == "" or not SoundManager:
+		return
+	# The bed is already this file and nothing faded it, so replaying would only restart it from the top.
+	if _pre_cutscene_music.is_empty() and not _music_stopped_by_step and SoundManager.has_method("is_playing_track") and SoundManager.is_playing_track(track):
 		return
 	# An unresolvable id is NOT a no-op: play_music crossfades the current
 	# track out, then warns and plays nothing, leaving the scene in silence.
@@ -885,6 +1079,7 @@ func _step_play_music(step: Dictionary) -> void:
 			push_warning("[cutscene] music '%s' is not in this build — the scene stays as it is" % track)
 		return
 	SoundManager.play_music(track)
+	_own_music_track = track
 
 
 ## Seam: will play_music(track) make sound in THIS build? Overridable so a test can stand in for a web export.
@@ -896,14 +1091,18 @@ func _cue_is_available(track: String) -> bool:
 
 func _step_stop_music(_step: Dictionary) -> void:
 	_music_stopped_by_step = true
+	_own_music_track = ""
 	if SoundManager:
-		SoundManager.stop_music()
+		# Same length as the entry fade: a mid-scene stop_music was a click.
+		SoundManager.fade_out_music(0.3)
 
 
 func _step_play_sfx(step: Dictionary) -> void:
+	## Its OWN voice, not play_ui: _advance_dialogue plays menu_select on the UI player on EVERY press,
+	## so a cue authored here died on the player's next line turn. 18 of our 44 cues exceed 1s.
 	var sfx = step.get("sfx", "")
 	if sfx != "" and SoundManager:
-		SoundManager.play_ui(sfx)
+		SoundManager.play_cutscene_sfx(sfx)
 
 
 func _step_set_flag(step: Dictionary) -> void:
@@ -1045,7 +1244,7 @@ func _build_timer_hud() -> void:
 	_timer_label = Label.new()
 	_timer_label.name = "CutsceneTimerHUD"
 	_timer_label.text = _format_timer_text(_timer_remaining)
-	_timer_label.add_theme_font_size_override("font_size", 22)
+	_timer_label.add_theme_font_size_override("font_size", TextScale.scaled(22))
 	_timer_label.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
 	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var vp_size := Vector2(1280, 720)
@@ -1054,8 +1253,9 @@ func _build_timer_hud() -> void:
 		vp_size = vp.get_visible_rect().size
 		if vp_size.x <= 0:
 			vp_size = Vector2(1280, 720)
-	_timer_label.position = Vector2(vp_size.x - 120, 20)
-	_timer_label.size = Vector2(100, 28)
+	var tr: Rect2 = timer_rect(TextScale.scaled(22), 22, _timer_label.text, vp_size.x, 100.0, 28.0, 20.0)
+	_timer_label.position = tr.position
+	_timer_label.size = tr.size
 	add_child(_timer_label)
 
 
@@ -1315,6 +1515,7 @@ func _end_staging() -> void:
 	_conscripted.clear()
 	_conscript_spec = {}
 	_staged = false
+	_pop = false
 
 
 func _get_actor(id: String) -> CutsceneActor:
@@ -1420,6 +1621,142 @@ func _step_face_actor(step: Dictionary) -> void:
 		a.face_toward(pos)
 		return
 	a.set_facing_name(str(step.get("dir", "down")))
+
+
+## Pop entry: the live world stays exactly as it is. No NPC/HUD hiding, no conscription, no camera move.
+func _begin_pop_staging() -> void:
+	_actors.clear()
+	_stage_hidden.clear()
+	_stage_cam_base_offset = Vector2.INF
+	_conscript_spec = {}
+	_conscripted.clear()
+	pop_trace.clear()
+
+
+## The jobs in the live party, in party order; [] when no GameLoop party is reachable (tests, headless walkers).
+func _pop_party_jobs() -> Array:
+	var out: Array = []
+	var gl = get_tree().root.get_node_or_null("GameLoop") if is_inside_tree() else null
+	if gl and "party" in gl and gl.party is Array:
+		for member in gl.party:
+			if member != null and is_instance_valid(member) and member.has_method("job_id_key"):
+				var jid: String = str(member.job_id_key())
+				if jid != "" and not out.has(jid):
+					out.append(jid)
+	return out
+
+
+## {"type":"party_pop","speaker":"rogue","lines":[{speaker,text,theme,portrait,story_key}],
+##  optional: party[], fallback "box"|"skip", expand_sec, collapse_sec, step_out_px, spacing_px}
+## The party expands into puppets where the player stands, the speaker(s) step out, `lines` play in the
+## normal dialogue panel, everyone steps back and collapses into the player. Skip/headless resolve to the end state.
+func _step_party_pop(step: Dictionary) -> void:
+	var lines: Array = step.get("lines", []) if step.get("lines", []) is Array else []
+	if lines.is_empty():
+		push_warning("CutsceneDirector party_pop: no lines")
+		return
+	var problems := PartyPop.validate_step(step)
+	if not problems.is_empty():
+		push_warning("CutsceneDirector party_pop: %s" % "; ".join(problems))
+	var puppets: Array = PartyPop.puppet_jobs(step, _pop_party_jobs() if _pop else [])  # a replay has no stage: everyone is 'present' and it plays as plain dialogue
+	var plan: Dictionary = PartyPop.resolve(step, puppets)
+	lines = plan["lines"]
+	var stage := _get_live_stage()
+	var player := _get_live_player()
+	# An absent opener (no speaker_fallback), no stage, no player, a replay, or a skip already underway: nothing is staged.
+	# The lines still reach the player in the plain panel when the step says fallback "box"; otherwise the pop is dropped.
+	if _skipping:
+		return
+	if plan["mode"] == "skip":
+		pop_trace.append("fallback_skip")
+		return
+	if plan["mode"] == "box" or not (_pop and stage != null and player != null):
+		pop_trace.append("box")
+		await _step_dialogue({"lines": lines})
+		return
+	var spacing: float = float(step.get("spacing_px", PartyPop.DEFAULT_SPACING_PX))
+	var out_px: float = float(step.get("step_out_px", PartyPop.DEFAULT_STEP_OUT_PX))
+	var expand_sec: float = float(step.get("expand_sec", PartyPop.DEFAULT_EXPAND_SEC))
+	var collapse_sec: float = float(step.get("collapse_sec", PartyPop.DEFAULT_COLLAPSE_SEC))
+	var speakers: Array = plan["speakers"]
+	var center: Vector2 = player.global_position
+	var player_was_visible: bool = player.visible
+	var offsets := PartyPop.formation_offsets(puppets.size(), spacing)
+	var ids: Array = []
+	if player_was_visible:
+		player.visible = false
+		_stage_hidden.append(player)  # teardown restores it even if this step never gets to
+	for i in puppets.size():
+		var id := "pop_%s" % str(puppets[i])
+		ids.append(id)
+		_step_spawn_actor({"id": id, "kind": "party", "job": str(puppets[i]), "at": [center.x, center.y], "facing": "down"})
+	pop_trace.append("expand")
+	var row := {}
+	for i in puppets.size():
+		row["pop_%s" % str(puppets[i])] = center + offsets[i]
+	await _pop_walk(row, expand_sec)
+	var forward := {}
+	for job in speakers:
+		var id := "pop_%s" % str(job)
+		forward[id] = (row[id] as Vector2) + Vector2(0.0, out_px)
+		var a := _get_actor(id)
+		if a:
+			a.set_facing_name("down")
+		pop_trace.append("step_out:%s" % str(job))
+	await _pop_walk(forward, expand_sec * 0.5)
+	if not _skipping:
+		pop_trace.append("dialogue")
+		await _step_dialogue({"lines": lines})
+	if not _skipping:
+		var back := {}
+		for job in speakers:
+			var id := "pop_%s" % str(job)
+			back[id] = row[id]
+			pop_trace.append("step_back:%s" % str(job))
+		await _pop_walk(back, expand_sec * 0.5)
+		var gather := {}
+		for id in ids:
+			gather[id] = center
+		pop_trace.append("collapse")
+		await _pop_walk(gather, collapse_sec)
+	# Always: puppets gone, player back — a skip lands here too, before the scene's own teardown.
+	for id in ids:
+		_step_despawn_actor({"id": id})
+	if player_was_visible and is_instance_valid(player):
+		player.visible = true
+		_stage_hidden.erase(player)
+	pop_trace.append("restored")
+
+
+## Walk several puppets at once to {actor_id: global target}. Skip, a freed puppet or the phase timeout snaps everyone to their target — never leaves one mid-stride.
+func _pop_walk(targets: Dictionary, seconds: float) -> void:
+	var walking: Array = []
+	for id in targets:
+		var a := _get_actor(str(id))
+		if a == null:
+			continue
+		var target: Vector2 = targets[id]
+		if _skipping or a.global_position.distance_to(target) < 1.0:
+			a.global_position = target
+			a.stand()
+			continue
+		var speed: float = maxf(1.0, a.global_position.distance_to(target) / maxf(0.05, seconds))
+		a.walk_to(target, speed)  # unawaited, like move_actor: a skip must land it now
+		walking.append(a)
+	var waited: float = 0.0
+	while not _skipping and waited < PartyPop.PHASE_TIMEOUT_SEC:
+		var any := false
+		for a in walking:
+			if is_instance_valid(a) and a._walking:
+				any = true
+				a.set_walk_rate(FAST_FORWARD_RATE if Input.is_action_pressed("ui_accept") else 1.0)
+		if not any:
+			break
+		waited += get_process_delta_time()
+		await get_tree().process_frame
+	for a in walking:
+		if is_instance_valid(a):
+			a.snap_walk()
 
 
 func _step_emote(step: Dictionary) -> void:
@@ -1597,6 +1934,23 @@ func _resolve_point_or_actor(value) -> Vector2:
 	return Vector2.INF
 
 
+## A scene the meta-skip will not play still has to hand over its items and flags. Hold-to-skip already walks these steps; this is that walk with nothing in flight.
+func commit_unplayed_side_effects(cutscene_id: String) -> void:
+	var data: Dictionary = _load_cutscene_data(cutscene_id)
+	if data.is_empty():
+		return
+	var was_skipping := _skipping
+	var was_replay := _replay
+	var was_aborted := _aborted
+	_skipping = true
+	_replay = false
+	_aborted = false
+	_apply_remaining_set_flag_steps(data.get("steps", []), 0)
+	_skipping = was_skipping
+	_replay = was_replay
+	_aborted = was_aborted
+
+
 func _apply_remaining_set_flag_steps(steps: Array, from_index: int) -> void:
 	## Walk steps from `from_index` and commit every side effect a full play would have:
 	## set_flag, give_item, grant_item, update_item, a choice's first option, and the
@@ -1625,15 +1979,163 @@ func _apply_skipped_step_side_effects(step: Dictionary) -> void:
 			_step_branch(step)
 
 
-## Same answer _step_choice gives a skip that lands on the menu: the first option the player would have been shown.
+## Same answer _step_choice gives a skip that lands on the menu.
 func _apply_skipped_choice(step: Dictionary) -> void:
-	for opt in step.get("options", []):
-		if not (opt is Dictionary):
+	var presented := _presented_options(step.get("options", []))
+	if not presented.is_empty():
+		_set_choice_flag(skip_answer(presented))
+
+
+## The options the menu shows: dictionaries with text, minus any whose "unless_flag" is set.
+func _presented_options(options: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for opt in options:
+		if not (opt is Dictionary) or _choice_option_hidden(opt as Dictionary):
 			continue
-		if str((opt as Dictionary).get("text", "")).strip_edges() == "":
-			continue
-		_set_choice_flag(opt)
-		return
+		if str((opt as Dictionary).get("text", "")).strip_edges() != "":
+			out.append(opt as Dictionary)
+	return out
+
+
+## A skip answers with the option marked "skip_answer" (a refusal, so a skipped offer cannot commit what the player never chose), else the first one shown.
+static func skip_answer(presented: Array[Dictionary]) -> Dictionary:
+	for opt in presented:
+		if bool(opt.get("skip_answer", false)):
+			return opt
+	return presented[0]
+
+
+## An option's "unless_flag" names (one name or a list), blanks dropped.
+static func unless_flag_names(option: Dictionary) -> Array[String]:
+	var names: Variant = option.get("unless_flag", [])
+	if names is String:
+		names = [names]
+	var out: Array[String] = []
+	for f in (names as Array if names is Array else []):
+		if str(f) != "":
+			out.append(str(f))
+	return out
+
+
+## An option with "unless_flag" is left off the menu once any of those cutscene flags is set in `flags`: a trial already won is not offered again.
+static func choice_option_hidden_by(option: Dictionary, flags: Dictionary) -> bool:
+	for f in unless_flag_names(option):
+		if bool(flags.get("cutscene_flag_" + f, false)):
+			return true
+	return false
+
+
+## The live menu reads every flag namespace, as a flag branch does, so a quest's answer can hide an option.
+func _choice_option_hidden(option: Dictionary) -> bool:
+	for f in unless_flag_names(option):
+		if branch_flag_is_set(f):
+			return true
+	return false
+
+
+## ⛔ THE LARGEST TEXT IN THE GAME DID NOT SCALE, AND ITS SUBTITLE OFFSET WAS A HARDCODED GUESS AT
+## THE TITLE'S HEIGHT. Both cards set their fonts raw — boss name 36 / subtitle 16, chapter title
+## 28 / subtitle 18 — and then placed the subtitle at a fixed `+48` / `+44`, a number that is only
+## right at the base size. `clip_text` is false on all four, so at 200% the title's glyphs overrun
+## their 50px/40px boxes and print through the subtitle beneath them.
+##
+## 🔑 A player on 200% was reading SCALED dialogue under an UNSCALED boss name on the same screen —
+## CutsceneDialogue has scaled since tick 222 and these cards never did.
+##
+## ⚠️ AND SCALING THE FONTS ALONE IS THE DEFECT, NOT THE FIX: that is what `_box_metrics` and the
+## backlog header were both about earlier today. The gap below is derived from the title's MEASURED
+## glyph height, so the subtitle sits under the title at every size instead of under an assumption.
+##
+## At 100% and 80% every number is the authored one, so the default cards do not move.
+## STATIC so a guard can ask for the metrics at each Text Size without building a cutscene.
+static func card_metrics(title_px: int, sub_px: int, base_title_px: int, base_sub_px: int,
+		base_title_h: float, base_gap: float, base_sub_h: float) -> Dictionary:
+	var title_h: float = base_title_h
+	var gap: float = base_gap
+	var sub_h: float = base_sub_h
+	## ⛔ ONLY DERIVE ABOVE THE BASE SIZE. The authored 48px gap is SMALLER than the 36pt glyph box
+	## it sits under, so deriving unconditionally returned 50 at 100% and moved the default card by
+	## 2px. My own "the default must not move" arm caught that on the first run — the same
+	## above-base guard `_box_metrics` carries, which I left out here.
+	if title_px <= base_title_px and sub_px <= base_sub_px:
+		return {"title_h": title_h, "gap": gap, "sub_h": sub_h}
+	var font: Font = UiFont.display()
+	if font != null:
+		var th: float = float(font.get_height(title_px))
+		var sh: float = float(font.get_height(sub_px))
+		var base_th: float = maxf(float(font.get_height(base_title_px)), 1.0)
+		## ⛔ PROPORTIONAL, NOT `th + 2`. An additive gap clears the glyphs but SHRINKS the authored
+		## breathing room as the font grows: the chapter card ships 44px under a 39px glyph box — five
+		## px of air — and `th + 2` turned that into two px at 125% and stayed at two for every size
+		## above it. The card stopped looking like itself well before it collided.
+		##
+		## 🔑 A 200% card should read as the 100% card SCALED, so each number carries its authored
+		## ratio to the measured glyph height, floored at the authored value (the default never
+		## shrinks) and at `th + 2` (a card whose authored gap is TIGHTER than its glyphs, like the
+		## boss name's 48-under-50, still clears them once it starts growing).
+		var ratio: float = th / base_th
+		title_h = maxf(base_title_h, maxf(th, base_title_h * ratio))
+		gap = maxf(base_gap, maxf(th + 2.0, base_gap * ratio))
+		sub_h = maxf(base_sub_h, maxf(sh, base_sub_h * ratio))
+	return {"title_h": title_h, "gap": gap, "sub_h": sub_h}
+
+
+## ⛔ THE SKIP PILL'S TEXT DREW THROUGH ITS OWN PROGRESS BAR. The label was font 14 raw in a box at
+## y=6 with the hold-bar pinned at y=30; a Label clamps its height UP to its content, so at 200% the
+## 39px of glyph ran from y=6 to y=45 and straight across the bar at 30 — inside a pill still 48 tall.
+##
+## 🔑 Same derivation as `card_metrics`: every number carries its authored ratio to the measured glyph
+## height, floored at the authored value so the default pill does not move. The pill also takes the
+## WIDER of its bar and its own text, because the prompt is resolved per device — the pad spelling of
+## this prompt is materially longer than the keyboard one.
+static func skip_pill_metrics(label_px: int, base_label_px: int, text: String,
+		base_label_y: float, base_label_h: float, base_bar_y: float,
+		base_pill_h: float, base_pill_w: float) -> Dictionary:
+	var out: Dictionary = {
+		"label_y": base_label_y, "label_h": base_label_h, "bar_y": base_bar_y,
+		"pill_h": base_pill_h, "pill_w": base_pill_w,
+	}
+	if label_px <= base_label_px:
+		return out
+	var font: Font = UiFont.display()
+	if font == null:
+		return out
+	var h: float = float(font.get_height(label_px))
+	var ratio: float = h / maxf(float(font.get_height(base_label_px)), 1.0)
+	out["label_y"] = maxf(base_label_y, base_label_y * ratio)
+	out["label_h"] = maxf(base_label_h, maxf(h, base_label_h * ratio))
+	out["bar_y"] = maxf(base_bar_y, float(out["label_y"]) + float(out["label_h"]) + 6.0 * ratio)
+	out["pill_h"] = maxf(base_pill_h, float(out["bar_y"]) + SKIP_BAR_HEIGHT + 8.0 * ratio)
+	var tw: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, label_px).x
+	out["pill_w"] = maxf(base_pill_w, tw + SKIP_PILL_PAD * 2.0)
+	return out
+
+
+## ⛔ THE STEP TIMER DID NOT SCALE AT ALL — font 22 raw, so a player on 200% Text Size read the
+## countdown at the same size as a player on 80%. That is the defect this fixes.
+##
+## ⚠️ AND THE WIDTH BRANCH BELOW IS CURRENTLY INERT, WHICH I AM WRITING DOWN RATHER THAN DRESSING UP.
+## I first justified it as "a Label clamps its width up to its content, so a scaled font pushes the
+## box past the viewport from its fixed left edge" — true as a rule, and FALSE for this node. The
+## format is `%d:%02d` and the game contains exactly ONE authored timer step (`world4_orrery.json`,
+## 300s -> "5:00"), four glyphs, which measures under the authored 100px box even at 200%. So no
+## authored countdown has ever overflowed and the `maxf` never fires.
+##
+## 🔑 It stays because the RIGHT EDGE is the thing worth pinning: `x = viewport.x - 120` with a
+## 100-wide box lands the right inset at 20 only by coincidence of two numbers that are not derived
+## from each other. Measured, at 200%: a four-digit "10:00" needs 113px, so the first ten-minute
+## timer anyone authors separates them and the old arithmetic puts its right edge 7px from the
+## viewport instead of 20. Inert against today's content, exact about when it stops being inert.
+static func timer_rect(px: int, base_px: int, text: String, viewport_w: float,
+		base_w: float, base_h: float, right_inset: float) -> Rect2:
+	var w: float = base_w
+	var h: float = base_h
+	var font: Font = UiFont.display()
+	if font != null and px > base_px:
+		var m: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_RIGHT, -1, px)
+		w = maxf(base_w, m.x + 8.0)
+		h = maxf(base_h, float(font.get_height(px)))
+	return Rect2(Vector2(viewport_w - right_inset - w, 20.0), Vector2(w, h))
 
 
 func _step_chapter_title(step: Dictionary) -> void:
@@ -1668,11 +2170,14 @@ func _step_chapter_title(step: Dictionary) -> void:
 	title_label.text = title_text
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var ch_title_px: int = TextScale.scaled(28)
+	var ch_sub_px: int = TextScale.scaled(18)
+	var chm: Dictionary = card_metrics(ch_title_px, ch_sub_px, 28, 18, 40.0, 44.0, 30.0)
 	title_label.position = Vector2(0, screen_size.y * 0.36)
-	title_label.size = Vector2(screen_size.x, 40)
+	title_label.size = Vector2(screen_size.x, float(chm["title_h"]))
 	title_label.clip_text = false
 	title_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-	title_label.add_theme_font_size_override("font_size", 28)
+	title_label.add_theme_font_size_override("font_size", ch_title_px)
 	title_label.add_theme_color_override("font_color", Color(0.95, 0.90, 0.70))
 	title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	container.add_child(title_label)
@@ -1683,11 +2188,11 @@ func _step_chapter_title(step: Dictionary) -> void:
 		sub_label.text = subtitle_text
 		sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sub_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		sub_label.position = Vector2(0, screen_size.y * 0.36 + 44)
-		sub_label.size = Vector2(screen_size.x, 30)
+		sub_label.position = Vector2(0, screen_size.y * 0.36 + float(chm["gap"]))
+		sub_label.size = Vector2(screen_size.x, float(chm["sub_h"]))
 		sub_label.clip_text = false
 		sub_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-		sub_label.add_theme_font_size_override("font_size", 18)
+		sub_label.add_theme_font_size_override("font_size", ch_sub_px)
 		sub_label.add_theme_color_override("font_color", Color(0.75, 0.72, 0.60))
 		sub_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		container.add_child(sub_label)
@@ -1717,6 +2222,8 @@ func _step_boss_intro(step: Dictionary) -> void:
 
 	if _skipping:
 		return
+	if _step_before != "play_sfx" and SoundManager:  # a scene that scores its own card keeps its cue; a silent one gets the stinger
+		SoundManager.play_cutscene_sfx(BOSS_CARD_CUE)
 
 	var screen_size = get_viewport().get_visible_rect().size
 
@@ -1737,11 +2244,14 @@ func _step_boss_intro(step: Dictionary) -> void:
 	var name_label = Label.new()
 	name_label.text = boss_name
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var bi_name_px: int = TextScale.scaled(36)
+	var bi_title_px: int = TextScale.scaled(16)
+	var bim: Dictionary = card_metrics(bi_name_px, bi_title_px, 36, 16, 50.0, 48.0, 30.0)
 	name_label.position = Vector2(0, screen_size.y * 0.4)
-	name_label.size = Vector2(screen_size.x, 50)
+	name_label.size = Vector2(screen_size.x, float(bim["title_h"]))
 	name_label.clip_text = false
 	name_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-	name_label.add_theme_font_size_override("font_size", 36)
+	name_label.add_theme_font_size_override("font_size", bi_name_px)
 	name_label.add_theme_color_override("font_color", Color(0.95, 0.3, 0.2))
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name_label.modulate.a = 0.0
@@ -1753,11 +2263,14 @@ func _step_boss_intro(step: Dictionary) -> void:
 		title_label = Label.new()
 		title_label.text = boss_title
 		title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		title_label.position = Vector2(0, screen_size.y * 0.4 + 48)
-		title_label.size = Vector2(screen_size.x, 30)
+		var sub_y: float = screen_size.y * 0.4 + float(bim["gap"])
+		if bi_name_px > 36:  # the pixel face steps in whole multiples, so seat the subtitle below the title's built box
+			sub_y = maxf(sub_y, screen_size.y * 0.4 + maxf(name_label.size.y, name_label.get_combined_minimum_size().y) + 2.0)
+		title_label.position = Vector2(0, sub_y)
+		title_label.size = Vector2(screen_size.x, float(bim["sub_h"]))
 		title_label.clip_text = false
 		title_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-		title_label.add_theme_font_size_override("font_size", 16)
+		title_label.add_theme_font_size_override("font_size", bi_title_px)
 		title_label.add_theme_color_override("font_color", Color(0.7, 0.6, 0.5))
 		title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		title_label.modulate.a = 0.0
@@ -1815,6 +2328,11 @@ func _step_roll_credits(step: Dictionary) -> void:
 	credits.queue_free()
 
 
+## A flag branch reads every flag namespace (cutscene_flag_*, story_flags, quest mirrors), so a scene can branch on a quest's answer.
+static func branch_flag_is_set(flag: String) -> bool:
+	return GameState != null and GameState.is_story_flag_set(flag)
+
+
 func _step_branch(step: Dictionary) -> void:
 	"""Execute different sub-steps based on a condition.
 	Usage: {"type": "branch", "condition": "playstyle", "cases": {
@@ -1825,9 +2343,7 @@ func _step_branch(step: Dictionary) -> void:
 	if step.has("flag"):
 		# Flag-based branching
 		var flag = step.get("flag", "")
-		var flag_value = false
-		if GameState and GameState.game_constants.has("cutscene_flag_" + flag):
-			flag_value = GameState.game_constants["cutscene_flag_" + flag]
+		var flag_value: bool = branch_flag_is_set(str(flag))
 		branch_steps = step.get("if_true", []) if flag_value else step.get("if_false", [])
 	elif step.get("condition", "") == "playstyle":
 		## ⚠️ STEP-level `condition` is the only one read. Five dialogue LINE objects in
@@ -1871,6 +2387,12 @@ func _lead_job_id() -> String:
 	if row is Dictionary:
 		return str(row.get("job_id", ""))
 	return ""
+
+
+## PUBLIC READ OF THE PRIVATE DETECTOR. TrialRouting needs the same answer world6_chapter3's branch
+## step uses, and a second implementation would drift — `_detect_playstyle` stays the only body.
+func detect_playstyle() -> String:
+	return _detect_playstyle()
 
 
 func _detect_playstyle() -> String:
@@ -1955,37 +2477,16 @@ func _has_exploited_systems() -> bool:
 ## =====================
 
 func _try_load_backdrop_image(data: Dictionary) -> bool:
-	"""Try to load a backdrop for the cutscene. Priority: video (OGV) > static image (PNG).
+	"""Load the cutscene's backdrop still, assets/cutscene_backdrops/<background>.png.
 	Returns true if a backdrop was loaded, false to fall through to capture/gradient.
-	Supports: {"background": "prologue_village"} → tries OGV first, then PNG."""
+	The .ogv video backdrops were retired 2026-11-01 (git keeps them); each key is its still."""
 	var bg = data.get("background", "")
 	if bg == "":
 		return false
 
-	# Try animated video backdrop first (OGV for Godot native playback)
-	var video_path = "res://assets/cutscene_videos/%s.ogv" % bg
-	if ResourceLoader.exists(video_path):
-		var stream = load(video_path) as VideoStream
-		if stream:
-			_stop_backdrop_video()
-			_background_video = VideoStreamPlayer.new()
-			_background_video.stream = stream
-			_background_video.set_anchors_preset(Control.PRESET_FULL_RECT)
-			_background_video.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_background_video.expand = true
-			_background_video.loop = true
-			_background_video.volume_db = -80.0  # Mute — we have our own music
-			add_child(_background_video)
-			move_child(_background_video, 0)
-			_background_video.play()
-			_background_dim.visible = true
-			_background_texture.visible = false
-			return true
-
-	# Fall back to static image
 	var path = "res://assets/cutscene_backdrops/%s.png" % bg
 	if not ResourceLoader.exists(path):
-		push_warning("CutsceneDirector: Backdrop not found: %s (tried OGV and PNG)" % bg)
+		push_warning("CutsceneDirector: Backdrop not found: %s" % bg)
 		return false
 
 	var tex = load(path) as Texture2D
@@ -1996,14 +2497,6 @@ func _try_load_backdrop_image(data: Dictionary) -> bool:
 		return true
 
 	return false
-
-
-func _stop_backdrop_video() -> void:
-	"""Stop and remove any playing backdrop video."""
-	if _background_video and is_instance_valid(_background_video):
-		_background_video.stop()
-		_background_video.queue_free()
-		_background_video = null
 
 
 func _capture_background() -> void:
@@ -2094,9 +2587,78 @@ func _step_set_background(step: Dictionary) -> void:
 		_background_dim.visible = false
 
 
+## A small animated sprite over a panel scene's backdrop (the Rat King's tiny crown, struktured's easter egg): `prop` names
+## a sprite_manifest `prop_art` row (one horizontal strip: frames, fps), `at` is its bottom-centre as a share of the screen
+## and `scale` whole pixels. It plays its strip once and holds the last frame until hide_prop or the scene's end. `sfx` is
+## played when the strip reaches `sfx_at_frame` (cowir-sfx 24248: a cue on the frame the crown lands, not the one it falls on).
+func _step_show_prop(step: Dictionary) -> void:
+	var id := str(step.get("prop", ""))
+	var row: Dictionary = prop_art(id)
+	var path := str(row.get("path", ""))
+	if path == "" or not ResourceLoader.exists(path):
+		push_warning("[CutsceneDirector] show_prop: no prop_art '%s'" % id)
+		return
+	_step_hide_prop(step)
+	var tex: Texture2D = load(path)
+	var count: int = maxi(1, int(row.get("frames", 1)))
+	var cell := Vector2(float(tex.get_width()) / float(count), float(tex.get_height()))
+	var frames := SpriteFrames.new()
+	frames.add_animation(&"once")
+	frames.set_animation_loop(&"once", false)
+	frames.set_animation_speed(&"once", float(row.get("fps", 8)))
+	for i in count:
+		var atlas := AtlasTexture.new()
+		atlas.atlas = tex
+		atlas.region = Rect2(cell.x * float(i), 0.0, cell.x, cell.y)
+		frames.add_frame(&"once", atlas)
+	var spr := AnimatedSprite2D.new()
+	spr.name = "Prop_" + id
+	spr.sprite_frames = frames
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.centered = false
+	spr.offset = Vector2(-cell.x / 2.0, -cell.y)
+	var px: int = maxi(1, int(step.get("scale", 3)))
+	spr.scale = Vector2(px, px)
+	var at = step.get("at", [0.5, 0.5])
+	var share := Vector2(float(at[0]), float(at[1])) if at is Array and at.size() >= 2 else Vector2(0.5, 0.5)
+	spr.position = (get_viewport().get_visible_rect().size * share).round()
+	add_child(spr)
+	move_child(spr, _background_dim.get_index() + 1)
+	var cue := str(step.get("sfx", ""))
+	if cue != "":
+		spr.frame_changed.connect(_prop_frame_cue.bind(spr, cue, int(step.get("sfx_at_frame", 0))))
+		if int(step.get("sfx_at_frame", 0)) <= 0:
+			_step_play_sfx({"sfx": cue})
+	spr.play(&"once")
+	_props[id] = spr
+
+
+func _prop_frame_cue(spr: AnimatedSprite2D, cue: String, at_frame: int) -> void:
+	if is_instance_valid(spr) and at_frame > 0 and spr.frame == at_frame:
+		_step_play_sfx({"sfx": cue})
+
+
+func _step_hide_prop(step: Dictionary) -> void:
+	var id := str(step.get("prop", ""))
+	var old = _props.get(id, null)
+	if old != null and is_instance_valid(old):
+		old.queue_free()
+	_props.erase(id)
+
+
+static func prop_art(id: String) -> Dictionary:
+	var manifest = JSON.parse_string(FileAccess.get_file_as_string("res://data/sprite_manifest.json"))
+	var rows = (manifest as Dictionary).get("prop_art", {}) if manifest is Dictionary else {}
+	var row = (rows as Dictionary).get(id, {}) if rows is Dictionary else {}
+	return row if row is Dictionary else {}
+
+
 func _clear_background() -> void:
-	"""Hide the background capture and stop any video."""
-	_stop_backdrop_video()
+	"""Hide the background capture."""
+	for id in _props.keys():
+		if is_instance_valid(_props[id]):
+			_props[id].queue_free()
+	_props.clear()
 	_background_texture.visible = false
 	_background_dim.visible = false
 	_background_texture.texture = null
@@ -2216,6 +2778,14 @@ const SKIP_DIP_OUT_SEC: float = 0.12
 const SKIP_DIP_IN_SEC: float = 0.25
 
 
+## Set while a finished scene's black waits for the scene chained after it: its first visible step either fades (keeps it) or clears it.
+var _black_held_for_chain: bool = false
+## Steps that put nothing on screen, so a held black stays up through them.
+const STEPS_THAT_SHOW_NOTHING := ["stop_music", "play_music", "play_sfx", "set_flag"]
+## A scene that ends on black lifts it at this pace once nothing chains, instead of snapping to the map.
+const END_ON_BLACK_FADE_IN_SEC: float = 0.5
+
+
 func _fade_effects_rect(to_alpha: float, sec: float) -> void:
 	_effects_rect.visible = true
 	var t := create_tween()
@@ -2226,7 +2796,10 @@ func _fade_effects_rect(to_alpha: float, sec: float) -> void:
 
 
 func _end_cutscene() -> void:
-	var dip: bool = _skipping and not _aborted and is_inside_tree()
+	_black_held_for_chain = false  # a chained scene that showed nothing leaves the black to the ended_black check below
+	var dip: bool = _skipping and not _aborted and is_inside_tree() and not _pop  # a pop never cut away, so its skip has no cut to hide
+	var ended_black: bool = _effects_rect != null and _effects_rect.visible and _effects_rect.color.a >= 0.99
+	var hold_black: bool = ended_black and not dip and not _aborted and is_inside_tree() and not _pop  # an authored fade_to_black nothing lifted
 	if dip:
 		await _fade_effects_rect(1.0, SKIP_DIP_OUT_SEC)
 
@@ -2235,7 +2808,7 @@ func _end_cutscene() -> void:
 		await _step_letterbox_out({"duration": 0.3 if not _skipping else 0.0})
 
 	# Clear effects and background (under black when dipping — the rect is the curtain until the fade-in below)
-	if not dip:
+	if not dip and not hold_black:
 		_effects_rect.visible = false
 		_effects_rect.color = Color(0, 0, 0, 0)
 	_clear_background()
@@ -2254,7 +2827,10 @@ func _end_cutscene() -> void:
 	# raw track name, and so a map-set bed restores at all.
 	if not _pre_cutscene_music.is_empty() and SoundManager:
 		SoundManager.restore_music_state(_pre_cutscene_music)
+	elif _music_after_area != "" and not _music_stopped_by_step and not _replay:
+		_crossfade_to_area_after(_music_after_area)
 	_pre_cutscene_music = {}
+	_music_after_area = ""
 
 	# Defensive: tear down the HUD timer if a cutscene ended without firing
 	# a matching stop_timer (skip path or malformed cutscene script). Without
@@ -2280,13 +2856,22 @@ func _end_cutscene() -> void:
 	_last_finished_aborted = _aborted
 	_replay = false
 	_active = false
-	if not dip:
+	if not dip and not hold_black:
 		visible = false
 	_cutscene_id = ""
 	_skipping = false
 	_battle_in_flight = false
 	_aborted = false
+	_black_held_for_chain = hold_black  # set BEFORE the emit, so a chained scene's first step sees it
 	cutscene_finished.emit(finished_id)
+	if hold_black:
+		if not _active:
+			_black_held_for_chain = false
+			await _fade_effects_rect(0.0, END_ON_BLACK_FADE_IN_SEC)
+			if not _active:
+				_effects_rect.visible = false
+				visible = false
+		return
 	# The fade-in runs AFTER the emit, and only if no listener chained a new scene into this layer.
 	if dip and not _active:
 		await _fade_effects_rect(0.0, SKIP_DIP_IN_SEC)
@@ -2366,6 +2951,7 @@ func _step_battle(step: Dictionary) -> void:
 	if game_loop == null or not game_loop.has_method("start_solo_battle"):
 		push_warning("CutsceneDirector: GameLoop.start_solo_battle unavailable — cutscene battle step skipped")
 		return
+	var attempts := 0
 	while true:
 		# CutsceneDirector (layer 95) + CutsceneDialogue (96) render OVER the BattleScene (layer 0) —
 		# without hiding, the spotlight battle plays under the cutscene UI and the player can't see it.
@@ -2374,8 +2960,13 @@ func _step_battle(step: Dictionary) -> void:
 		if _dialogue != null and is_instance_valid(_dialogue):
 			_dialogue.visible = false
 		_battle_in_flight = true
+		## Spec 2026-06-30: the intro plays on the first attempt only; a retry drops straight to battle.
+		if attempts > 0 and GameState:
+			GameState.boss_intro_cutscene_for = str(enemies[0])
+		attempts += 1
 		var result: String = await game_loop.start_solo_battle(str(combatants[0]), str(enemies[0]), opts)
 		_battle_in_flight = false
+		_forget_retry_intro_note(str(enemies[0]))
 		visible = true
 		# Restore what was found: all five duel scenes narrate before they fight, so a hardcoded true re-opened the closed box over the win and over the retry sting.
 		if _dialogue != null and is_instance_valid(_dialogue):
@@ -2388,14 +2979,47 @@ func _step_battle(step: Dictionary) -> void:
 			return
 		match on_defeat:
 			"retry":
+				# struktured 2026-12-02: "instead of forcing player to keep doing the fight".
+				# A loss used to sting and loop straight back in; there was no way out, which is the soft lock.
+				# Offer Retry or Return to last save (Title if no save) and only relaunch on an explicit Retry.
+				var choice: String = ""
+				if game_loop.has_method("offer_spotlight_loss_choice"):
+					choice = str(await game_loop.offer_spotlight_loss_choice())
+				if choice != "retry":
+					# Missing method or any non-retry answer must leave the duel — never default to another attempt.
+					var why: String = "spotlight loss with no exit choice"
+					if choice == "continue":
+						why = "player returned to last save from the spotlight"
+					elif choice == "title":
+						why = "player left the spotlight for the title"
+					abort_current(why)
+					if game_loop.has_method("take_spotlight_loss_exit"):
+						game_loop.take_spotlight_loss_exit(choice)
+					return
 				# Silent 0.9s read as a glitch (struktured playtest 2026-07-12); sting: SFX + shake + red flash → black on the director's effects rect.
 				await _play_spotlight_retry_sting()
 				continue
 			"fail_forward", "skip":
 				return
 			_:
-				push_warning("CutsceneDirector: unknown on_defeat '%s' — defaulting to retry" % on_defeat)
-				continue
+				# A typo here used to retry forever. Same rule as "retry": the player has to choose to go again, or they leave.
+				push_warning("CutsceneDirector: unknown on_defeat '%s' — offering the same exit as retry, not looping" % on_defeat)
+				var typo_choice: String = ""
+				if game_loop.has_method("offer_spotlight_loss_choice"):
+					typo_choice = str(await game_loop.offer_spotlight_loss_choice())
+				if typo_choice == "retry":
+					await _play_spotlight_retry_sting()
+					continue
+				abort_current("unknown on_defeat '%s'" % on_defeat)
+				if game_loop.has_method("take_spotlight_loss_exit"):
+					game_loop.take_spotlight_loss_exit(typo_choice)
+				return
+
+
+## A refused retry never spawned, so nothing consumed its note; it must not silence a later fight's intro.
+func _forget_retry_intro_note(enemy_id: String) -> void:
+	if GameState and GameState.boss_intro_cutscene_for == enemy_id:
+		GameState.boss_intro_cutscene_for = ""
 
 
 ## Spotlight-duel defeat sting: replace the silent 0.9s wait so the retry doesn't feel like a bug. Red flash → black on the director's own _effects_rect (auto-hides when the director hides at loop top), plus defeat SFX + screen shake. Reset after the tween so the aftermath (visible=true after next battle) isn't covered by leftover opaque.
@@ -2412,9 +3036,10 @@ func _play_spotlight_retry_sting() -> void:
 		await get_tree().create_timer(0.7).timeout
 		return
 	_effects_rect.visible = true
-	_effects_rect.color = Color(0.75, 0.05, 0.05, 0.0)
+	var peak := Color(0.0, 0.0, 0.0, 0.0) if flashes_reduced() else Color(0.75, 0.05, 0.05, 0.0)  # Reduce Flashes: no red peak, same fade to black
+	_effects_rect.color = peak
 	var tw := create_tween()
-	tw.tween_property(_effects_rect, "color:a", 0.55, 0.15)
+	tw.tween_property(_effects_rect, "color:a", 0.0 if flashes_reduced() else 0.55, 0.15)
 	tw.tween_interval(0.25)
 	tw.tween_property(_effects_rect, "color", Color(0.0, 0.0, 0.0, 1.0), 0.30)
 	await tw.finished

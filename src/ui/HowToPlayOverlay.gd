@@ -12,16 +12,66 @@ class_name HowToPlayOverlay
 ## pad reads "Ⓑ Button — Confirm" rather than the hardcoded Xbox lettering. The autogrind
 ## block comes from AutogrindInputHelper.grind_reference_rows() for the same reason.
 ##
-## ⚠️ The rows still written out below are NOT derived and several are Nintendo-only spellings
-## ("Start (Plus)", "Back (Minus)", "Y (west face)" for a north-face button). They belong to the
-## battle/autobattle lanes. The whole body is one returned multi-line string, which is why every
-## caption census in the fleet skipped this file as a docstring and nothing flagged them.
+## ✅ EVERY FACE CELL IS NOW DERIVED (2026-10-12). Three were Nintendo-only letters -- Battle
+## speed "X (top face)", Repeat and Dash "Y (west face)" -- and because the two faces trade letters
+## between the families (Nintendo north Ⓧ / west Ⓨ; Xbox north Ⓨ / west Ⓧ) an Xbox player following
+## those rows pressed the OTHER of the two controls, in both directions. Speed and Repeat have no
+## InputMap action, so they go through `_face_cell_for_index`; Dash has one and uses `_face_cell`.
+##
+## ⚠️ WHAT IS STILL WRITTEN BY HAND, and is correct that way: "Start / Plus / Options" and
+## "Back / Select / Minus / Share" NAME EVERY FAMILY rather than picking one, and the two stick-click
+## rows describe a press no family letters. Those need no derivation. The note that used to sit here
+## called Start/Back "Nintendo-only" after they had been widened, and attributed "Y (west face)" to a
+## north-face button when both its users were WEST -- so the caption census it warned about would
+## have been aimed at the wrong rows by the warning itself.
+##
+## ⚠️ The body is one returned multi-line string, which is why every caption census in the
+## fleet skipped this file as a docstring. A guard that reads it must call `build_text()`, not scan
+## the source: `test_the_reference_does_not_invert_the_face_buttons` does, per ROW.
 
 signal closed()
 
 const HELP_SCROLL_STEP_PX: float = 48.0
 
+## The authored sizes, named so the Text Size guard can assert they are SCALED rather than raw.
+const TITLE_PX: int = 24
+const BODY_PX: int = 13
+const BODY_BOLD_PX: int = 14
+## The shipped content top, a floor so 100% never moves: was 75 (old face, 34px title); the dial-9 pixel face draws 36, so 35 + 36 + 6 == 77.
+const BASE_CONTENT_Y: float = 77.0
+## 6.0 is the gap the authored 75 ENCODED, recovered by measurement: the old title measured 34px at
+## 100%, so 35 + 34 + 6 == 75. A 9 here put the derived value at 78 and moved every shipped F1
+## screenshot down 3px -- caught by the arm that pins the 100% layout, not by reading the diff.
+const TITLE_TO_CONTENT_GAP: float = 6.0
+
 var _scroll_target: RichTextLabel = null
+
+
+## Every key bound to an action, as the reference prints it. The rows below were hand-written
+## letters and went INVERSE of the truth when the keyboard moved to the emulator layout
+## (2026-09-29) and the shoulders to Q/W (2026-09-25): "L Key — Defer" sent the player to the
+## party chat for ten days, and nothing caught it because every controls guard sweeps ACTIONS.
+static func _keys(action: String, fallback: String) -> String:
+	return TitleScreen.keys_cell(action, fallback)
+
+
+## The rows whose buttons are BOUND, so they follow a rebind. The field-menu row is first because
+## it is the control a new player needs first, and it was named on no screen at all until now.
+## Defer and Party Chat get a row each: they share the pad's L shoulder but no longer share a KEY
+## (Q vs L), so one row naming one key taught the wrong one for whichever half you were reading.
+static func _bound_rows() -> String:
+	return "%-17s %-17s R-Click          [color=lime]Open the menu — party, items, quests, save[/color]\n" % [
+		_face_cell(OverworldMenu.FIELD_MENU_ACTION, "North"),
+		"%s / Escape" % _keys(OverworldMenu.FIELD_MENU_ACTION, OS.get_keycode_string(OverworldMenu.TOGGLE_KEY))] \
+		+ "%-17s %-17s —                [color=lime]Run — hold to move 1.7x faster[/color]\n" % [
+			_face_cell("dash", "West"), _keys("dash", "Shift")] \
+		+ "%-17s %-17s —                Zoom in on an ability (in an ability menu)\n" % [
+			_face_cell(String(AbilityZoom.ACTION), "West"), _keys(String(AbilityZoom.ACTION), "A")] \
+		+ "L Shoulder        %-17s —                Defer (in battle)\n" % _keys("battle_defer", "Q") \
+		+ "L Shoulder        %-17s —                Party Chat (in the field)\n" % _keys("party_chat", "L") \
+		+ "R Shoulder        %-17s —                Advance (queue action)\n" % _keys("battle_advance", "W") \
+		+ "R Shoulder        %-17s —                Ask your companion (in the field, once one joins)\n" % _keys(CompanionAskMenu.ACTION, "C") \
+		+ "                  %-17s —                Auto-Heal the party (in the field)" % _keys("field_auto_heal", "H")
 
 
 ## The reference body. Static so a test can pin the VALUE without building a scene tree,
@@ -30,15 +80,13 @@ static func build_text() -> String:
 	# Guarded because test bootstrap and very early init can reach here before the
 	# autoload exists; the fallback letters are only ever seen in that window.
 	return TitleScreen.build_confirm_cancel_rows(
-		_face_cell("ui_accept", "East"), _face_cell("ui_cancel", "South")) + """
-Y (west face)     Shift             —                [color=lime]Run — hold to move 1.7x faster[/color]
-L Shoulder        L Key             —                Defer / Party Chat
-R Shoulder        R Key             —                Advance (queue action)
+		_face_cell("ui_accept", "East"), _face_cell("ui_cancel", "South")) + "\n" + _bound_rows() + """
 Start / Plus / Options F5           —                Open Autobattle Editor
 Back / Select / Minus / Share F6    —                Toggle Autobattle
-X (top face)      ` (backtick)      —                Battle speed
-Y (west face)     Y                 —                [color=lime]Repeat last turn's actions — in battle[/color]
+%-17s %-17s —                Battle speed: tap faster · hold slower (a backtick on US keyboards)
+%-17s Y                 —                [color=lime]Repeat last turn's actions — in battle[/color]
                   F                 —                Cycle party formation (also in the command menu)
+L3 Stick Click    L                 —                Battle log: open the full log in battle (also the log panel's button)
 R3 Stick Click    F1                —                [color=lime]This screen — from anywhere[/color]
                   F2                —                Quick Save
                   F3                —                Quick Load
@@ -49,13 +97,13 @@ R3 Stick Click    F1                —                [color=lime]This screen �
 
 [b][color=yellow]WHILE AUTOGRINDING[/color][/b]
 [color=gray]Gamepad          Keyboard          Description[/color]
-""" + AutogrindInputHelper.grind_reference_rows() + """
+""" % [_face_cell_for_index(JOY_BUTTON_Y, "North"), Win98Menu.speed_key_label() + " (left of 1)", _face_cell_for_index(JOY_BUTTON_X, "West")] + AutogrindInputHelper.grind_reference_rows() + """
 [b][color=yellow]BATTLE SYSTEM (CTB)[/color][/b]
 Each turn you choose: [color=lime]Attack[/color], use [color=cyan]Magic[/color], or strategize with AP.
 
 [color=white]AP (Action Points)[/color] range from -4 to +4.
-  [color=lime]Defer (L)[/color]: Skip your turn. Gain +1 AP, take less damage.
-  [color=cyan]Advance (R)[/color]: Queue extra actions. Each costs 1 AP.
+  [color=lime]Defer (""" + _keys("battle_defer", "Q") + """)[/color]: Skip your turn. Gain +1 AP, take less damage.
+  [color=cyan]Advance (""" + _keys("battle_advance", "W") + """)[/color]: Queue extra actions. Each costs 1 AP.
     Queue up to """ + str(BattleManager.ADVANCE_CAP) + """ actions, or """ + str(BattleManager.FULL_BANK_ACTIONS) + """ at a full bank (+""" + str(BattleManager.FULL_BANK_AP) + """ AP) — the last one is free.
     Press Confirm to commit the queue; they all execute at once!
 
@@ -97,17 +145,22 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = "HOW TO PLAY"
 	title.position = Vector2(60, 35)
-	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_font_size_override("font_size", TextScale.scaled(TITLE_PX))
 	title.add_theme_color_override("font_color", Color(1, 0.9, 0.4))
 	add_child(title)
 
 	var content := RichTextLabel.new()
 	content.bbcode_enabled = true
 	content.scroll_active = true
-	content.position = Vector2(60, 75)
-	content.size = Vector2(vp.x - 120, vp.y - 120)
-	content.add_theme_font_size_override("normal_font_size", 13)
-	content.add_theme_font_size_override("bold_font_size", 14)
+	## ⛔ DERIVED, because a literal 75 collides with the title it sits under. The title is a
+	## Label with no size, so its height tracks its font: ~31px at 100% and ~62px at 200% from a
+	## y of 35, which reaches 97 and draws across a content top pinned at 75. `maxf` keeps the
+	## shipped 100% layout exactly -- at that scale the derived value is below 75 and 75 wins.
+	content.position = Vector2(60, maxf(BASE_CONTENT_Y,
+		title.position.y + title.get_combined_minimum_size().y + TITLE_TO_CONTENT_GAP))
+	content.size = Vector2(vp.x - 120, vp.y - content.position.y - 45)
+	content.add_theme_font_size_override("normal_font_size", TextScale.scaled(BODY_PX))
+	content.add_theme_font_size_override("bold_font_size", TextScale.scaled(BODY_BOLD_PX))
 	content.add_theme_color_override("default_color", Color(0.9, 0.9, 0.95))
 	content.text = _content_text()
 	add_child(content)
@@ -120,8 +173,7 @@ func _ready() -> void:
 	## whose entire job is telling them which button to press. Reachable from the title screen,
 	## ControlsMenu and GameLoop's F1.
 	Input.joy_connection_changed.connect(_on_pad_changed)
-
-	grab_focus()
+	# No grab_focus(): this Control is FOCUS_NONE so it was always refused; input arrives via _input.
 
 
 ## The whole body, in ONE place, so the build and the rebuild cannot print different things.
@@ -163,10 +215,26 @@ static func _face_cell(action: String, fallback_face: String) -> String:
 	return "%s Button" % InputProfileManager.glyph_for_action(action)
 
 
+## The INDEX-keyed sibling of _face_cell, for the two controls that have no InputMap action at all:
+## battle speed is raw JOY_BUTTON_Y and Repeat is raw JOY_BUTTON_X, so hint_for_action cannot reach
+## either. Without this the only way to fill those cells is a hardcoded letter, which is how they
+## came to read "X (top face)" and "Y (west face)" -- correct on a Nintendo pad and INVERTED on an
+## Xbox one, on the single screen whose job is telling the player which button to press.
+static func _face_cell_for_index(button_index: int, fallback_face: String) -> String:
+	if not InputProfileManager:
+		return "%s face" % fallback_face
+	if Input.get_connected_joypads().is_empty():
+		return "%s face" % InputProfileManager.FACE_POSITIONS.get(button_index, fallback_face)
+	var g: String = InputProfileManager.face_glyph_for_index(button_index)
+	if g == "?" or g == "":
+		return "%s face" % fallback_face
+	return "%s Button" % g
+
+
 static func _close_glyph() -> String:
 	if InputProfileManager:
 		return InputProfileManager.hint_for_action("ui_cancel")
-	return "X"
+	return KeyLabel.first_key("ui_cancel", "Back")
 
 
 func _gui_input(event: InputEvent) -> void:

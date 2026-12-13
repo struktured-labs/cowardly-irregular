@@ -17,6 +17,8 @@ const ROW_INFO: float = 168.0
 const ROW_POPUP: float = 96.0
 ## Prompts draw over the player, never under: you arrive standing on the thing that prompts you.
 const WORLD_Z: int = 100
+## Screen-space prompts wrap inside this margin on each side.
+const SCREEN_MARGIN: float = 48.0
 
 
 ## Moves any Control onto its own CanvasLayer above the overlay — the chest's loot popup is a
@@ -46,16 +48,28 @@ static func place_control(ctrl: Control, viewport: Vector2, row: float) -> void:
 
 ## Spans the viewport so HORIZONTAL_ALIGNMENT_CENTER puts the text over the player's head.
 static func place(label: Label, viewport: Vector2, row: float) -> void:
-	label.size.x = viewport.x
-	label.position = Vector2(0.0, viewport.y * 0.75 - row)
+	# A long lore line ran past both screen edges as one 18px line; wrap inside a margin instead.
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size.x = viewport.x - SCREEN_MARGIN * 2.0
+	label.position = Vector2(SCREEN_MARGIN, viewport.y * 0.75 - row)
 
 
 ## Returns the label to world space; a scene can leave Mode 7 while a prompt is up.
 static func drop(owner: Node, layer: CanvasLayer, label: Label, offset: Vector2, font_size: int) -> void:
 	drop_control(owner, layer, label, offset)
-	label.size.x = 0.0
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_constant_override("outline_size", 0)
+	## Width 0 at the raw offset left-anchored the text; every flat box is authored centred on its owner, so centre there.
+	centre_on_owner(label)
+
+
+## A world label's box at its text's width, centred on the owner's origin, growing both ways if the text changes.
+static func centre_on_owner(label: Label) -> void:
+	label.update_minimum_size()
+	label.size.x = 0.0
+	label.position.x = -label.size.x / 2.0
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 
 
 static func drop_control(owner: Node, layer: CanvasLayer, ctrl: Control, offset: Vector2) -> void:
@@ -69,3 +83,50 @@ static func drop_control(owner: Node, layer: CanvasLayer, ctrl: Control, offset:
 static func pin_above_sprites(label: Label) -> void:
 	label.z_index = WORLD_Z
 	label.z_as_relative = false
+
+
+## The world interactables' "<key> <action>" prompts: 10px tinted text with no edge, drawn under the player standing
+## at them. Keep each tint, but give every one the exit labels' legibility: 12px, outlined, over the sprites.
+const INTERACT_FONT: int = 12
+
+
+static func style_interact_prompt(label: Label) -> void:
+	label.add_theme_font_size_override("font_size", INTERACT_FONT)
+	label.add_theme_constant_override("outline_size", 3)
+	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	label.add_theme_constant_override("shadow_offset_x", 1)
+	label.add_theme_constant_override("shadow_offset_y", 1)
+	## Text wider than the fixed box grew it to the RIGHT, so 8 of 12 prompts sat 10-31 px off their prop.
+	centre_on_owner(label)
+	pin_above_sprites(label)
+
+
+## Every ROW_INFO owner (NPC names, wanderer remarks, signs) lifts its label to ONE screen row, so two in range drew
+## on top of each other ("Guard Paulsen" over a second name in W4). Owners join this group and implement
+## `_info_row_label()`; only the one nearest the player draws, the rest are muted (self_modulate) until it leaves.
+const INFO_GROUP := &"mode7_info_row"
+
+
+static func owns_info_row(owner: Node2D) -> bool:
+	if not owner.is_inside_tree():
+		return true
+	var player := owner.get_tree().get_first_node_in_group("player") as Node2D
+	if player == null:
+		return true
+	var mine: float = owner.global_position.distance_to(player.global_position)
+	for other in owner.get_tree().get_nodes_in_group(INFO_GROUP):
+		if other == owner or not is_instance_valid(other) or not other.has_method("_info_row_label"):
+			continue
+		var l = other._info_row_label()
+		if not (l is CanvasItem) or not (l as CanvasItem).is_visible_in_tree():
+			continue
+		var theirs: float = (other as Node2D).global_position.distance_to(player.global_position)
+		if theirs < mine - 0.5 or (absf(theirs - mine) <= 0.5 and other.get_instance_id() < owner.get_instance_id()):
+			return false
+	return true
+
+
+## Draws `label` on the shared info row only while `owner` holds it; restores full alpha when not in Mode 7.
+static func share_info_row(owner: Node2D, label: CanvasItem, in_mode7: bool) -> void:
+	label.self_modulate.a = 1.0 if (not in_mode7 or owns_info_row(owner)) else 0.0

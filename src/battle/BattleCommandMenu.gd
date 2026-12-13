@@ -5,6 +5,7 @@ class_name BattleCommandMenu
 ## Extracted from BattleScene to reduce god class complexity
 
 const Win98MenuClass = preload("res://src/ui/Win98Menu.gd")
+const AdvanceAuraClass = preload("res://src/battle/AdvanceAura.gd")
 
 ## Command-menu opacity. Below 1.0 so the acting PC stays readable under the panel.
 const MENU_ALPHA_OVER_ACTOR: float = 0.85
@@ -33,23 +34,80 @@ func get_alive_enemies() -> Array[Combatant]:
 	if _alive_enemies_cache_valid:
 		return _cached_alive_enemies
 	_cached_alive_enemies.clear()
-	for enemy in _scene.test_enemies:
-		if is_instance_valid(enemy) and enemy.is_alive:
+	var side: Array = _scene.test_enemies
+	for enemy in side:
+		if is_instance_valid(enemy) and enemy.is_alive and not DamageRules.covered_by_cheese_wall(enemy, side):
 			_cached_alive_enemies.append(enemy)
 	_alive_enemies_cache_valid = true
 	return _cached_alive_enemies
+
+
+## ⛔ THE msg 2503 TRACE, GATED — IT HAD NO READER FOR THREE MONTHS AND WAS STILL FIRING ON THE
+## HEALTHY PATH. These lines pinned the menu lifecycle for struktured's "two win98 menus at once"
+## report; the diagnostics landed in ba65bb692 (2026-07-12) and the ROOT FIX in b2f2d0283 the next
+## day (cowir-main confirmed the investigation closed). Measured in his 2026-10-13 session:
+##
+##   menu_closed_signal 29 · close_win98_menu 22 · defer_requested 12 · actions_submitted 5
+##   go_back_requested 2          = 70 of 1101 lines, 6.4% of the log
+##   paired ~1ms apart with closing == active, i.e. an ordinary close
+##
+## A trace that fires on health cannot report illness, and `print` reaches user://logs whatever the
+## file-logging setting says — so five lanes mining his logs for a real menu null sift this first. I
+## cleared 12 of them myself earlier today as "the sweep working". There is precedent in this very
+## file: _stray_menus' own note says logging a closing menu as a leak "hid real leaks (977 lines in
+## his sessions)". This is that again, one layer out.
+##
+## GATED, NOT DELETED (cowir-main): flip the overlay on and a recurrence is traceable on demand.
+## The flag is read HERE rather than copied to nine call sites, so a tenth cannot arrive ungated.
+## `debug_log_enabled` is the right flag and NOT `debug_mode` — a lifecycle trace is logging, and
+## after the flag split that is exactly what debug_log_enabled owns (cowir-overworld, cowir-main).
+## ⚠️ The stray_sweep line is deliberately NOT routed through here: it is the only signal that the
+## self-heal actually fired, so it stays unconditional.
+## ⚠️ RETURNS WHETHER IT LOGGED, and the return is the only thing that can catch this body losing
+## its guard. With a `-> void` signature, deleting the `if` below leaves the predicate arm green (the
+## predicate is still right), the routing arm green (the nine sites still call this) and the reached
+## arm green — five arms, all green, trace firing again. Callers ignore the value; the guard asserts
+## it. @cowir-sfx's quota arm was green on their own variant defect for the same reason: it drove
+## something adjacent to the thing that broke.
+static func trace_menu(message: String) -> bool:
+	if not tracing_menu_lifecycle():
+		return false
+	print(message)
+	return true
+
+
+## The gate's DECISION, split out so it is observable. A `print` is not visible to a unit test, so a
+## guard over trace_menu alone could only pin spelling; this makes "does the trace fire" a value an
+## arm can assert, with the flag as its only input.
+static func tracing_menu_lifecycle() -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return false
+	var gs = tree.root.get_node_or_null("GameState")
+	return gs != null and "debug_log_enabled" in gs and bool(gs.debug_log_enabled)
 
 
 ## Structural invariant: at most ONE menu chain exists per selecting character — sweep any stray
 ## chain a leak path left behind (struktured's 2026-08-14 cap: bouncing between players stacked
 ## three menus + an orphaned tooltip) so every future leak self-heals at the next menu spawn.
 func _sweep_stray_menus() -> void:
+	for stray in _stray_menus():
+		print("[MENU-NULL] t=%dms path=stray_sweep freeing=%s" % [Time.get_ticks_msec(), _instance_id(stray)])
+		stray.force_close()
+
+
+## A menu close_win98_menu just closed stays in the group until its queue_free lands; it is not a leak, and logging it as one hid real leaks (977 lines in his sessions).
+func _stray_menus() -> Array:
+	var out: Array = []
 	if not _scene or not is_instance_valid(_scene):
-		return
+		return out
 	for stray in _scene.get_tree().get_nodes_in_group("win98_menus"):
-		if is_instance_valid(stray) and _scene.is_ancestor_of(stray):
-			print("[MENU-NULL] t=%dms path=stray_sweep freeing=%s" % [Time.get_ticks_msec(), _instance_id(stray)])
-			stray.force_close()
+		if not is_instance_valid(stray) or not _scene.is_ancestor_of(stray):
+			continue
+		if stray.is_queued_for_deletion() or stray.get("_is_closing") == true:
+			continue
+		out.append(stray)
+	return out
 
 
 func show_win98_command_menu(combatant: Combatant) -> void:
@@ -62,6 +120,11 @@ func show_win98_command_menu(combatant: Combatant) -> void:
 	var _dialogue_owns_screen: bool = _scene and is_instance_valid(_scene) \
 			and "_battle_dialogue" in _scene and _scene._battle_dialogue \
 			and is_instance_valid(_scene._battle_dialogue) and _scene._battle_dialogue.visible
+
+	# A guest never gets a command menu, whatever the debug toggle or the party size says.
+	if combatant.is_guest:
+		last_silent_return_reason = "guest"
+		return
 
 	# Spotlight gate: locked PCs route through autobattle. Debug override wins.
 	# Solo-player_party override mirrors BattleManager._process_next_selection (msg 2372/2376): a duelist inside their own spotlight duel plays their turn.
@@ -132,17 +195,51 @@ func show_win98_command_menu(combatant: Combatant) -> void:
 	## layout frees the right edge. 0.85 keeps the text legible and the actor readable underneath.
 	_scene.active_win98_menu.modulate.a = MENU_ALPHA_OVER_ACTOR
 	# Starts hidden under an active boss dialogue; _on_dialogue_finished re-shows it.
-	_scene.active_win98_menu.visible = not _dialogue_owns_screen
+	_scene.active_win98_menu.set_chain_visible(not _dialogue_owns_screen)
+	## The chain ends above the hint bar at every Text Size; at 200% the root alone reached 710 of 720 (cowir-main 26666).
+	var floor_y: float = _scene.menu_floor_y() if _scene.has_method("menu_floor_y") else viewport_size.y - 10.0
+	_scene.active_win98_menu.screen_floor_y = floor_y
 	_scene.add_child(_scene.active_win98_menu)
 	_scene.active_win98_menu.setup(combatant.combatant_name, menu_items, menu_pos, job_id)
+	# The front rank stands in the menu's column since the two-rank layout: never cover the one choosing (struktured 2026-11-01).
+	var actor_rect := actor_rect_for_menu(sprite, combatant_idx)
+	if actor_rect.has_area():
+		_scene.active_win98_menu.position = menu_clear_of(actor_rect,
+			Rect2(_scene.active_win98_menu.position, _scene.active_win98_menu.size), viewport_size, 8.0, 30.0, viewport_size.y - floor_y)
+		## Sent left onto the enemy/log/turn-order column (200% with a two-line hint bar, cowir-adhoc 30794), it stays below the actor and its rows scroll above the floor instead.
+		var placed: Rect2 = Rect2(_scene.active_win98_menu.position, _scene.active_win98_menu.size)
+		if menu_covers_left_column(placed):
+			var band: Vector2 = menu_scroll_band(actor_rect, floor_y, 8.0, 30.0)
+			_scene.active_win98_menu.anchor_position = Vector2(menu_pos.x, band.x)
+			_scene.active_win98_menu.bottom_clearance = int(ceilf(viewport_size.y - band.y))
+			_scene.active_win98_menu._build_menu()
+		## Sent left with no room for its width (200% in the pixel face: 512 px against 508), it stood ON the actor by 3 px. Narrow it to the room.
+		var squeezed: int = menu_width_left_of(actor_rect, Rect2(_scene.active_win98_menu.position, _scene.active_win98_menu.size))
+		if squeezed > 0:
+			_scene.active_win98_menu._width_cap = squeezed
+			_scene.active_win98_menu._build_menu()
+			_scene.active_win98_menu.position = menu_clear_of(actor_rect,
+				Rect2(_scene.active_win98_menu.position, _scene.active_win98_menu.size), viewport_size, 8.0, 30.0, viewport_size.y - floor_y)
+	## At 200% a 512 px menu at 42% ran 45 px into the PARTY column, over names and HP bars (cowir-adhoc 30805): slide it left of the panel.
+	var party_panel := _scene.get_node_or_null("UI/PartyStatusPanel") as Control
+	if party_panel and party_panel.is_visible_in_tree():
+		var m_rect := Rect2(_scene.active_win98_menu.position, _scene.active_win98_menu.size)
+		var x: float = menu_x_left_of_party(m_rect.position.x, m_rect.size.x, party_panel.get_global_rect().position.x)
+		if not (actor_rect.has_area() and Rect2(Vector2(x, m_rect.position.y), m_rect.size).intersects(actor_rect)):
+			_scene.active_win98_menu.position.x = x
+	_scene.active_win98_menu.position.y = menu_y_above_floor(_scene.active_win98_menu.position.y, _scene.active_win98_menu.size.y, floor_y)
 	_animate_menu_open(_scene.active_win98_menu)
 
 	# Connect signals — bind THIS menu instance to _on_win98_menu_closed so the handler can identity-guard the null-write. Root cause of msg 2503 two-menus bug (repro cap timeline named it, msg 2529): actions_submitted returns → BM dispatches turn end → next PC's menu spawns → control returns to _submit_actions:1230 → force_close(old menu) → menu_closed fires → handler blindly null'd active_win98_menu which by then was the NEW menu, orphaning it and triggering watchdog respawn on top.
 	_scene.active_win98_menu.item_selected.connect(_on_win98_menu_selection)
 	_scene.active_win98_menu.menu_closed.connect(_on_win98_menu_closed.bind(_scene.active_win98_menu))
 	_scene.active_win98_menu.actions_submitted.connect(_on_win98_actions_submitted)
+	_scene.active_win98_menu.turnless_row_activated.connect(_on_win98_turnless_row)
 	_scene.active_win98_menu.defer_requested.connect(_on_win98_defer_requested)
 	_scene.active_win98_menu.go_back_requested.connect(_on_win98_go_back_requested)
+	## Tap-vs-hold on Auto (struktured 2026-10-03): the menu has no scene access, so it emits the
+	## combatant on a HOLD past threshold and we open that character's editor here.
+	_scene.active_win98_menu.auto_hold_editor_requested.connect(_on_win98_auto_hold_editor_requested)
 	## cowir-controller's queue_changed contract (lane/advance-only-queues). Behind has_signal so the
 	## aura lands in either fold order; until then the aura simply never receives a count.
 	if _scene.active_win98_menu.has_signal("queue_changed") and _scene.has_method("_on_advance_queue_changed"):
@@ -154,13 +251,23 @@ func show_win98_command_menu(combatant: Combatant) -> void:
 	var max_queue = BattleManager.FULL_BANK_ACTIONS if combatant.current_ap >= BattleManager.FULL_BANK_AP else mini(BattleManager.ADVANCE_CAP, maxi(1, ap_limit))
 	_scene.active_win98_menu.set_max_queue_size(max_queue)
 	_scene.active_win98_menu.set_current_ap(combatant.current_ap)
+	## The queue checks its total against these, at the prices the engine will charge.
+	var budget: Dictionary = {"mp": combatant.current_mp, "mp_max": combatant.max_mp}
+	var bag: Dictionary = ItemSystem.party_inventory(BattleManager.consumable_bag(combatant))
+	for item_id in bag:
+		budget["item:" + str(item_id)] = int(bag[item_id])
+	## AP the queue may spend before the debt floor; each slot bills AbilityCost.slot_ap (1 + an ability's own ap_cost).
+	budget["ap"] = combatant.current_ap - AbilityCost.AP_FLOOR
+	_scene.active_win98_menu.set_queue_budget(budget, _queued_cost.bind(combatant))
 
 	# Allow going back if not the first player in selection order
 	var can_go_back = BattleManager.selection_index > 0
 	_scene.active_win98_menu.set_can_go_back(can_go_back)
 
 	# Apply command memory if enabled
-	if _scene.command_memory_enabled and combatant.last_menu_selection != "":
+	## Memory never lands the cursor on a hand-the-turn-away row (see Win98Menu._opening_index).
+	if _scene.command_memory_enabled and combatant.last_menu_selection != "" \
+			and not (combatant.last_menu_selection in ["autobattle", "trust_toggle"]):
 		print("[CMD MEM] Applying %s -> %s" % [combatant.combatant_name, combatant.last_menu_selection])
 		var submenu_memory = {}
 		if combatant.last_attack_selection != "":
@@ -171,13 +278,52 @@ func show_win98_command_menu(combatant: Combatant) -> void:
 			if JobSystem.can_use_ability(combatant, remembered_ability_id):
 				submenu_memory["ability_menu"] = combatant.last_ability_selection
 			else:
+				## ⛔ SKIP IT THIS TURN, DO NOT ERASE IT. `can_use_ability` refuses for TRANSIENT
+				## reasons too -- `has_status("silence")` at JobSystem:761 and the MP cost at :766 --
+				## so clearing here made a two-turn silence forget the player's position FOREVER.
+				## A stale key is harmless: it is only ever applied when this same check passes, so
+				## an ability genuinely lost to a job change is skipped every turn and never used.
 				print("[CMD MEM] Skipping invalid ability memory '%s' for %s" % [remembered_ability_id, combatant.combatant_name])
-				combatant.last_ability_selection = ""
 		if combatant.last_item_selection != "":
 			submenu_memory["item_menu"] = combatant.last_item_selection
 		print("[CMD MEM] Submenu memory: %s" % str(submenu_memory))
 		_scene.active_win98_menu.set_command_memory(combatant.last_menu_selection, submenu_memory)
 
+
+
+## What one queued action spends, in the queue budget's keys: MP at the engine's price, or one of an item.
+func _queued_cost(data, combatant: Combatant) -> Dictionary:
+	if not (data is Dictionary):
+		return {}
+	if data.has("ability_id"):
+		var aid := str(data["ability_id"])
+		var out: Dictionary = {"ap": AbilityCost.slot_ap(combatant, {"type": "ability", "ability_id": aid})}
+		var mp: int = JobSystem.get_ability_mp_cost(combatant, aid)
+		if mp > 0:
+			out["mp"] = mp
+		## A restore that reaches the caster pays for what is queued after it: Channel (self), a party
+		## restore, and Pray only when it targets the caster.
+		var ability: Dictionary = JobSystem.get_ability(aid)
+		if str(ability.get("type", "")) == "mp_restore" and _restore_reaches(ability, data, combatant):
+			out["mp_gain"] = BattleManager._mp_restore_amount(ability)
+		return out
+	if data.has("item_id"):
+		return {"item:" + str(data["item_id"]): 1, "ap": 1}
+	if str(data.get("action", "")) == "attack":
+		return {"ap": 1}
+	return {}   # a defer, a toggle or a group row: no slot AP here (AbilityCost bills a defer 0)
+
+
+func _restore_reaches(ability: Dictionary, data: Dictionary, combatant: Combatant) -> bool:
+	match str(ability.get("target_type", "self")):
+		"self", "all_allies":
+			return true
+		"single_ally":
+			var idx: int = int(data.get("target_idx", -1))
+			if idx < 0:
+				return true  # the executor falls back to the caster when no target resolves
+			return _scene != null and idx < _scene.party_members.size() and _scene.party_members[idx] == combatant
+	return false
 
 
 ## Menus that move make CHOOSING feel good — most of a turn-based game's runtime is spent here. Open only: the CLOSE path stays synchronous (msg-2503 two-menus identity bug — a deferred free would let a stale instance answer for the live one).
@@ -188,19 +334,21 @@ func _animate_menu_open(menu: Node) -> void:
 		return
 	var ctl: Control = menu
 	var rest: Vector2 = ctl.position
+	## Fade to the alpha the CALLER chose: the spawn sets MENU_ALPHA_OVER_ACTOR deliberately.
+	var target_a: float = ctl.modulate.a
 	ctl.position = rest + Vector2(0, 10)
 	ctl.modulate.a = 0.0
 	var t := ctl.create_tween()
 	t.set_parallel(true)
 	t.tween_property(ctl, "position", rest, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	t.tween_property(ctl, "modulate:a", 1.0, 0.12)
+	t.tween_property(ctl, "modulate:a", target_a, 0.12)
 
 
 func build_command_menu_items_with_targets(combatant: Combatant) -> Array:
 	"""Build command menu with enemy targets as submenus.
 
-	   New menu shape (2026-04 redesign):
-	     Auto ▸ / [MRU/Pin slot 1] / [MRU/Pin slot 2] / Attack / Free Move / Ability ▸ / Item ▸ / Group ▸ / Defer
+	   New menu shape (struktured ruling 2026-10-03, "auto -> run auto kind of sucks"):
+	     Auto / Trust / [MRU/Pin slot 1] / [MRU/Pin slot 2] / Attack / Free Move / Ability ▸ / Item ▸ / Group ▸ / Defer
 
 	   Per-job 'Free Move' replaces the legacy top-level 'Attack' for everyone.
 	   Fighter/Rogue: basic attack with custom label (Attack / Strike).
@@ -210,45 +358,33 @@ func build_command_menu_items_with_targets(combatant: Combatant) -> Array:
 	var alive_enemies = get_alive_enemies()
 	var canvas_transform = _scene.get_viewport().get_canvas_transform()
 
-	# Auto block collapsed to ONE row (struktured playtest 2026-08-22: "the menu is too
-	# busy"). Buried, not deleted — Auto Rules is the mouse-only path to the editor
-	# (F5/L+R are kb/pad only) and Trust keeps its Settings->Party Trust clear-path.
-	var auto_rows: Array = []
-	auto_rows.append({
+	# Auto is ONE PRESS now (struktured 2026-10-03): no submenu, confirm/Advance both just run
+	# auto for this turn. "Auto Rules" is a BUTTON (Start in battle / F5 on keyboard), not a row —
+	# see the hint bar. Win98Menu disables this row once >=1 action is queued via Advance, because
+	# the rules decide the action count, not the player (re-enabled when the queue empties).
+	items.append({
 		"id": "autobattle",
-		"label": "Run Auto",
+		## The two rows sit side by side; the label says how LONG each lasts (struktured 2026-10-06,
+		## after asking what "Trust: ON/OFF vs Run Auto" meant).
+		"label": "Auto: this turn",
+		"tooltip": "Run this character's autobattle script for this turn",
+		"skip_default": true,
 		"data": {"action": "autobattle", "combatant": combatant}
-	})
-	# Edit Autobattle rules — opens the rule grid editor for THIS character.
-	# Mouse-only users need this entry because F5/L+R is keyboard/gamepad only.
-	auto_rows.append({
-		"id": "autobattle_edit",
-		"label": "Auto Rules",
-		"data": {"action": "autobattle_edit", "combatant": combatant}
 	})
 	# Trust — per-PC delegation. Toggling ON sets player_trust=true so the
 	# PC's stock script handles every future turn (not just this one, like
 	# Auto). Kept SEPARATE from autobattle_locked (spotlight) so the story
 	# reconciler can't wipe a player-set trust on cutscene completion or
-	# save-load. Off-surface for setting = this menu. Off-surface for
+	# save-load. Off-surface for setting = this menu (now a top-level row, not
+	# nested under Auto — the submenu it lived in is gone). Off-surface for
 	# CLEARING (queue #4): Settings → Party Trust per-PC row (added same
 	# ticket) so the toggle isn't one-way once ON.
-	var trust_label: String = "Trust: ON" if combatant.player_trust else "Trust: OFF"
-	auto_rows.append({
+	var trust_label: String = "Trust (every turn): ON" if combatant.player_trust else "Trust (every turn): OFF"
+	items.append({
 		"id": "trust_toggle",
 		"label": trust_label,
+		"skip_default": true,
 		"data": {"action": "trust_toggle", "combatant": combatant}
-	})
-	## `data` carries the combatant for BattleScene._process_hold_a — hold-to-open-editor reads
-	## get_selected_item_data() on the ROOT menu, and this row had no data key at all, so the hold
-	## could never resolve a combatant and silently never fired. The submenu rows each carry their
-	## own copy; the row that hosts them did not.
-	items.append({
-		"id": "auto_menu",
-		"label": "Auto",
-		"tooltip": "Run this character's autobattle script, edit it, or delegate every turn",
-		"data": {"action": "auto_menu", "combatant": combatant},
-		"submenu": auto_rows
 	})
 
 	# MRU/Pin quick-access ability slots — most-recently-used or player-pinned.
@@ -323,35 +459,26 @@ func build_command_menu_items_with_targets(combatant: Combatant) -> Array:
 			var target_type = item.get("target_type", ItemSystem.TargetType.SINGLE_ALLY)
 
 			# For SINGLE_ALLY items, add party member target submenu.
-			# Items with effects.revive (Phoenix Down) include KO'd allies — otherwise a revive item silently drops its whole target list. Struktured playtest 2026-07-13.
+			# CTB ruling (struktured 2026-10-03): a heal or revive item's target menu lets the
+			# player pick ANY ally — selection happens before execution, so the chosen state is
+			# a guess. Non-heal/revive single-ally items (buffs) keep the alive-only filter.
 			if target_type == ItemSystem.TargetType.SINGLE_ALLY:
-				var can_target_dead: bool = bool(item.get("effects", {}).get("revive", false))
+				var can_target_any: bool = _item_allows_any_ally_target(item.get("effects", {}))
 				var ally_targets = []
 				for i in range(_scene.party_members.size()):
 					var member = _scene.party_members[i]
 					if not is_instance_valid(member):
 						continue
-					if not member.is_alive and not can_target_dead:
+					if not member.is_alive and not can_target_any:
 						continue
-					var target_pos = Vector2.ZERO
-					if i < _scene.party_sprite_nodes.size():
-						var s = _scene.party_sprite_nodes[i]
-						if is_instance_valid(s):
-							target_pos = s.get_meta("home_position", s.global_position)  # 2026-07-15: prefer home_position (stamped at spawn) so a mid-animation sprite doesn't misalign the highlight box
-					var hp_label: String = "KO'd" if not member.is_alive else "%d/%d HP" % [member.current_hp, member.max_hp]
-					# Landable even when the item would do nothing, so confirm can say why instead of spending it.
-					ally_targets.append(_with_item_reject({
-						"id": "item_" + item_id + "_ally_" + str(i),
-						"label": "%s (%s)" % [member.combatant_name, hp_label],
-						"data": {"item_id": item_id, "target_idx": i, "target_type": "ally", "target_pos": target_pos}
-					}, item_id, [member]))
+					ally_targets.append(_item_ally_row(item_id, member, i))
 				if ally_targets.size() > 0:
-					item_items.append({
+					item_items.append(_with_new_badge({
 						"id": "item_menu_" + item_id,
 						"label": "%s x%d" % [item["name"], quantity],
 						"icon_id": item_id,
 						"submenu": ally_targets
-					})
+					}, item_id))
 			# For SINGLE_ENEMY items, add enemy target submenu
 			elif target_type == ItemSystem.TargetType.SINGLE_ENEMY and alive_enemies.size() > 0:
 				var enemy_targets = []
@@ -367,20 +494,15 @@ func build_command_menu_items_with_targets(combatant: Combatant) -> Array:
 						"label": "%s (%d HP)" % [enemy.combatant_name, enemy.current_hp],
 						"data": {"item_id": item_id, "target_idx": enemy_idx, "target_type": "enemy", "target_pos": target_pos}
 					}, item_id, [enemy]))
-				item_items.append({
+				item_items.append(_with_new_badge({
 					"id": "item_menu_" + item_id,
 					"label": "%s x%d" % [item["name"], quantity],
 					"icon_id": item_id,
 					"submenu": enemy_targets
-				})
+				}, item_id))
 			else:
 				# Other target types (ALL_ALLIES, ALL_ENEMIES, SELF) don't need submenu
-				item_items.append(_with_item_reject({
-					"id": "item_" + item_id,
-					"label": "%s x%d" % [item["name"], quantity],
-					"icon_id": item_id,
-					"data": {"item_id": item_id}
-				}, item_id, _targets_for_item_without_picker(item, combatant, alive_enemies)))
+				item_items.append(_with_new_badge(_item_flat_row(item_id, item, quantity, _targets_for_item_without_picker(item, combatant, alive_enemies)), item_id))
 		if item_items.size() > 0:
 			items.append({
 				"id": "item_menu",
@@ -395,13 +517,20 @@ func build_command_menu_items_with_targets(combatant: Combatant) -> Array:
 	## with the party at 4 showed Limit Break ENABLED and player_group_attack REFUSED it.
 	var participants: Array[Combatant] = BattleManager.group_participants()
 	if participants.size() >= 2 and alive_enemies.size() > 0:
-		var can_all_out = BattleManager.group_ap_shortfall("all_out_attack") == null
-		var can_limit = BattleManager.group_ap_shortfall("limit_break") == null
 		var can_combo_magic = BattleManager.group_ap_shortfall("combo_magic") == null
 		var combo_elements: Array[String] = combo_elements_for(participants)
-		# Need >= 2 distinct elements for combo magic
+		## Each row carries WHY instead of a bare bool — see _group_ap_reason. Combo magic has TWO
+		## causes and they are not interchangeable: no amount of waiting fixes a party that cannot
+		## field two elements, so the element cause is named last and wins.
+		var all_out_reason: String = _group_ap_reason("all_out_attack")
+		var limit_reason: String = _group_ap_reason("limit_break")
+		var combo_reason: String = _group_ap_reason("combo_magic")
+		## ONE predicate decides both the tooltip bool and the reason. Two copies of `< 2` could
+		## drift, and then the row would be offered while the reason named elements, or refused with
+		## nothing to read — two sources for one surface, where only the consumer's choice is wrong.
 		if combo_elements.size() < 2:
 			can_combo_magic = false
+			combo_reason = "Needs 2 magic elements — party has %d" % combo_elements.size()
 		var combo_tooltip = "Fuse party elements into combined magic (costs 2 AP each)"
 		if can_combo_magic and combo_elements.size() >= 3:
 			combo_tooltip += " — Prism Convergence!"
@@ -418,32 +547,42 @@ func build_command_menu_items_with_targets(combatant: Combatant) -> Array:
 			"label": "All-Out Attack",
 			"tooltip": "All party members strike together (costs 1 AP each)",
 			"data": {"group_type": "all_out_attack"},
-			"disabled": not can_all_out
+			"reject_reason": all_out_reason,
+			"commits_alone": true,
 		})
 		group_items.append({
 			"id": "group_combo_magic",
 			"label": "Combo Magic",
 			"tooltip": combo_tooltip,
 			"data": {"group_type": "combo_magic"},
-			"disabled": not can_combo_magic
+			"reject_reason": combo_reason,
+			"commits_alone": true,
 		})
 		group_items.append({
 			"id": "group_limit",
 			"label": "Limit Break",
 			"tooltip": "Ultimate combined assault — requires 4 AP from all members",
 			"data": {"group_type": "limit_break"},
-			"disabled": not can_limit
+			"reject_reason": limit_reason,
+			"commits_alone": true,
 		})
 		# Formation Special — unlocked by specific party job compositions
 		var formation = _detect_formation(participants)
 		if not formation.is_empty():
-			var can_formation: bool = BattleManager.group_ap_shortfall("formation", int(formation.get("ap_cost", 2))) == null
+			var formation_cost: int = int(formation.get("ap_cost", 2))
+			var formation_reason: String = _group_ap_reason("formation", formation_cost)
+			## The cooldown is the engine's to answer, like every AP question in this block — a second
+			## copy of the rule here is how the row came to say ENABLED while the engine refused.
+			var formation_cooldown: int = BattleManager.formation_cooldown_remaining()
+			if formation_cooldown > 0:
+				formation_reason = "Re-forming — %d round(s)" % formation_cooldown
 			group_items.append({
 				"id": "group_formation",
 				"label": formation["name"],
 				"tooltip": formation["tooltip"],
 				"data": {"group_type": "formation", "formation_id": formation["id"]},
-				"disabled": not can_formation
+				"reject_reason": formation_reason,
+				"commits_alone": true,
 			})
 		items.append({
 			"id": "group_menu",
@@ -527,11 +666,13 @@ func build_command_menu_items_with_targets(combatant: Combatant) -> Array:
 	# DEFENSIVE option on account of a resource benefit Defer does not provide. It was also
 	# inconsistent: the L-shoulder shortcut defers at any AP, so the same action was available by
 	# button and greyed in the menu.
+	## LANDABLE, not disabled: a disabled row is SKIPPED by the cursor (Win98Menu:2087), so the player could not reach the one row that explains why their defence vanished — during the 2-turn window they are also taking 1.5x damage. The L/Q shoulder already says this in the battle log; the menu said nothing, which is the asymmetry reject_reason exists for (Win98Menu:2083).
+	var defer_locked: bool = combatant.has_status("cannot_defer")
 	items.append({
 		"id": "defer",
 		"label": "Defer",
 		"data": null,
-		"disabled": combatant.has_status("cannot_defer")
+		"reject_reason": "Exposed — can't Defer" if defer_locked else ""
 	})
 
 	# Formation was KEY_F only and nothing else in src/ sets current_formation, so a pad could not
@@ -539,8 +680,9 @@ func build_command_menu_items_with_targets(combatant: Combatant) -> Array:
 	items.append({
 		"id": "cycle_formation",
 		"label": "Formation: %s" % _scene.FORMATION_NAMES[_scene.current_formation],
-		"tooltip": "Reposition the party. Costs no turn — the menu reopens.",
+		"tooltip": "Reposition the party. Confirm or Advance cycles it. Costs no turn and is not queued.",
 		"data": null,
+		"turnless": true,
 	})
 
 	return items
@@ -575,7 +717,25 @@ func _ability_deals_damage(ability: Dictionary) -> bool:
 	return false
 
 
+## The ENGINE gates an ability on JobSystem.can_use_ability, which also refuses on silence
+## (JobSystem:770). The menu quoted MP alone, so a silenced caster's rows read as available and the
+## turn was spent to learn otherwise — the exact waste struktured named when menu_error was added
+## ("a wasted action because of insufficient resources ... should have a noise and/or text").
+## Affordability keeps its own path: _reject_selection gives a custom reason PRIORITY over the MP
+## line, so setting one here when MP is the cause would replace the number the player needs.
+## One place rather than six return sites, and it ASKS the authority, so a later gate added to
+## can_use_ability makes the row unavailable instead of silently costing a turn.
 func _build_ability_menu_item(ability_id: String, combatant: Combatant, alive_enemies: Array[Combatant], canvas_transform: Transform2D) -> Dictionary:
+	var item: Dictionary = _build_ability_row(ability_id, combatant, alive_enemies, canvas_transform)
+	if item.is_empty() or combatant == null or not is_instance_valid(combatant):
+		return item
+	if bool(item.get("cost_affordable", true)) and not JobSystem.can_use_ability(combatant, ability_id):
+		item["reject_reason"] = "Silenced — no abilities" if combatant.has_status("silence") \
+				else "Can't use that right now"
+	return item
+
+
+func _build_ability_row(ability_id: String, combatant: Combatant, alive_enemies: Array[Combatant], canvas_transform: Transform2D) -> Dictionary:
 	"""Build a single ability menu item (with target submenu if needed).
 	   Returns {} for invalid abilities so callers can skip empty entries."""
 	var ability = JobSystem.get_ability(ability_id)
@@ -585,6 +745,13 @@ func _build_ability_menu_item(ability_id: String, combatant: Combatant, alive_en
 	## so a passive's mp_cost_multiplier moved what was charged and not what was quoted or gated.
 	var mp_cost: int = JobSystem.get_ability_mp_cost(combatant, ability_id)
 	var can_afford: bool = combatant.current_mp >= mp_cost
+	## MP is the ONLY thing short: the row is landable and keeps its targets, and Win98Menu lets three presses force it
+	## (struktured 2026-11-07: the player may know an earlier slot restores the MP). Silence and the rest stay hard.
+	var mp_short: bool = not can_afford and not combatant.has_status("silence") and combatant.knows_ability(ability_id)
+	var offerable: bool = can_afford or mp_short
+	## An ability's own AP cost beyond its slot's 1 (AbilityCost), named on the row so the Advance budget is legible.
+	var extra_ap: int = AbilityCost.ap_for(combatant, ability_id)
+	var ap_tag: String = "  +%d AP" % extra_ap if extra_ap > 0 else ""
 	var target_type: String = ability.get("target_type", "single_enemy")
 
 	var ability_desc: String = ability.get("description", "")
@@ -595,7 +762,7 @@ func _build_ability_menu_item(ability_id: String, combatant: Combatant, alive_en
 		ability_tooltip = "%s · %s" % [str(element_val).capitalize(), ability_tooltip]
 
 	# Single-enemy targeting: build per-enemy submenu with damage estimates
-	if target_type == "single_enemy" and alive_enemies.size() > 0 and can_afford:
+	if target_type == "single_enemy" and alive_enemies.size() > 0 and offerable:
 		var enemy_targets: Array = []
 		for enemy in alive_enemies:
 			var enemy_idx: int = _scene.test_enemies.find(enemy)
@@ -621,75 +788,80 @@ func _build_ability_menu_item(ability_id: String, combatant: Combatant, alive_en
 			enemy_targets.append(row)
 		return {
 			"id": "ability_menu_" + ability_id,
-			"label": str(ability["name"]),
+			"label": str(ability["name"]) + ap_tag,
 			"cost": mp_cost,
 			"cost_affordable": can_afford,
 			"tooltip": ability_tooltip,
 			"submenu": enemy_targets,
-			"disabled": not can_afford
+			"disabled": not offerable,
+			"mp_short": mp_short
 		}
 
-	# Single-ally targeting (heal/buff) with party submenu
-	if target_type == "single_ally" and can_afford:
+	# Single-ally targeting (heal/buff) with party submenu. CTB ruling (struktured
+	# 2026-10-03): a `healing`-typed ability's target list includes EVERY ally, dead or
+	# full-HP — selection happens before execution, so the player is guessing. Non-heal
+	# single_ally abilities (protect/shell/esuna/pray/etc) keep the alive-only filter.
+	if target_type == "single_ally" and offerable:
+		var is_heal_ability: bool = str(ability.get("type", "")) == "healing"
 		var ally_targets: Array = []
 		for i in range(_scene.party_members.size()):
 			var member = _scene.party_members[i]
-			if not is_instance_valid(member) or not member.is_alive:
+			if not is_instance_valid(member):
 				continue
-			var target_pos: Vector2 = Vector2.ZERO
-			if i < _scene.party_sprite_nodes.size():
-				var s = _scene.party_sprite_nodes[i]
-				if is_instance_valid(s):
-					target_pos = s.get_meta("home_position", s.global_position)  # 2026-07-15: prefer home_position (stamped at spawn) so a mid-animation sprite doesn't misalign the highlight box
+			if not member.is_alive and not is_heal_ability:
+				continue
+			var target_pos: Vector2 = _ally_target_pos(i)
 			var heal_preview: String = ""
-			if ability.get("type", "") == "healing" and ability.has("heal_amount"):
+			if is_heal_ability and ability.has("heal_amount") and member.is_alive:
 				## Quoted per ALLY: the dial, this member's passives and a curse on them all move it.
 				heal_preview = " ~+%d" % BattleManager.estimate_heal_amount(combatant, member, ability)
+			var hp_text: String = "KO'd" if not member.is_alive else "%d/%d HP" % [member.current_hp, member.max_hp]
 			ally_targets.append({
 				"id": "ability_" + ability_id + "_ally_" + str(i),
-				"label": "%s (%d/%d HP)%s" % [member.combatant_name, member.current_hp, member.max_hp, heal_preview],
+				"label": "%s (%s)%s%s" % [member.combatant_name, hp_text, heal_preview, _ally_state_tag(member)],
 				"data": {"ability_id": ability_id, "target_idx": i, "target_type": "ally", "target_pos": target_pos}
 			})
 		return {
 			"id": "ability_menu_" + ability_id,
-			"label": str(ability["name"]),
+			"label": str(ability["name"]) + ap_tag,
 			"cost": mp_cost,
 			"cost_affordable": can_afford,
 			"tooltip": ability_tooltip,
 			"submenu": ally_targets,
-			"disabled": not can_afford
+			"disabled": not offerable,
+			"mp_short": mp_short
 		}
 
-	# Dead-ally targeting (Raise) — only show when KO'd allies exist
-	if target_type == "dead_ally" and can_afford:
+	# Dead-ally targeting (Raise) — CTB ruling (struktured 2026-10-03): shows EVERY
+	# ally, living or KO'd, tagged by state. The player can't know who will still be
+	# standing when a queued Raise resolves, so the guess is theirs to make.
+	if target_type == "dead_ally" and offerable:
 		var dead_targets: Array = []
 		for i in range(_scene.party_members.size()):
 			var member = _scene.party_members[i]
-			if not is_instance_valid(member) or member.is_alive:
+			if not is_instance_valid(member):
 				continue
-			var target_pos: Vector2 = Vector2.ZERO
-			if i < _scene.party_sprite_nodes.size():
-				var s = _scene.party_sprite_nodes[i]
-				if is_instance_valid(s):
-					target_pos = s.get_meta("home_position", s.global_position)  # 2026-07-15: prefer home_position (stamped at spawn) so a mid-animation sprite doesn't misalign the highlight box
+			var target_pos: Vector2 = _ally_target_pos(i)
+			var hp_text: String = "KO" if not member.is_alive else "%d/%d HP" % [member.current_hp, member.max_hp]
 			dead_targets.append({
 				"id": "ability_" + ability_id + "_dead_" + str(i),
-				"label": "%s (KO)" % member.combatant_name,
+				"label": "%s (%s)%s" % [member.combatant_name, hp_text, _ally_state_tag(member)],
 				"data": {"ability_id": ability_id, "target_idx": i, "target_type": "dead_ally", "target_pos": target_pos}
 			})
 		if dead_targets.size() > 0:
 			return {
 				"id": "ability_menu_" + ability_id,
-				"label": str(ability["name"]),
+				"label": str(ability["name"]) + ap_tag,
 			"cost": mp_cost,
 			"cost_affordable": can_afford,
 				"tooltip": ability_tooltip,
 				"submenu": dead_targets,
-				"disabled": not can_afford
+				"disabled": not offerable,
+			"mp_short": mp_short
 			}
 		return {
 			"id": "ability_" + ability_id,
-			"label": str(ability["name"]),
+			"label": str(ability["name"]) + ap_tag,
 			"cost": mp_cost,
 			"cost_affordable": can_afford,
 			"tooltip": ability_tooltip,
@@ -698,60 +870,62 @@ func _build_ability_menu_item(ability_id: String, combatant: Combatant, alive_en
 		}
 
 	# AoE on all enemies — show [AoE] tag with total estimated damage
-	if target_type == "all_enemies" and can_afford:
+	if target_type == "all_enemies" and offerable:
 		var aoe_label: String = "%s [AoE]" % ability["name"]
 		if alive_enemies.size() > 0:
+			## Each foe counts at most what it has left: summing full estimates read two 5-HP slimes as
+			## ~720 damage. The KO count is the AoE's [KILL] tag.
 			var total_est: int = 0
+			var kos: int = 0
 			for enemy in alive_enemies:
-				total_est += BattleManager.estimate_ability_damage(combatant, enemy, ability)
-			aoe_label = "%s [AoE] ~%d total" % [ability["name"], total_est]
+				var est: int = BattleManager.estimate_ability_damage(combatant, enemy, ability)
+				total_est += mini(est, enemy.current_hp)
+				if est >= enemy.current_hp:
+					kos += 1
+			aoe_label = "%s [AoE] ~%d total%s" % [ability["name"], total_est, ", %d KO" % kos if kos > 0 else ""]
 		return {
 			"id": "ability_" + ability_id,
-			"label": aoe_label,
+			"label": aoe_label + ap_tag,
 			"cost": mp_cost,
 			"cost_affordable": can_afford,
 			"tooltip": ability_tooltip + " (hits all enemies)",
 			"data": {"ability_id": ability_id},
-			"disabled": not can_afford
+			"disabled": not offerable,
+			"mp_short": mp_short
 		}
 
 	# Party-wide buff/heal — show [All] tag
-	if target_type == "all_allies" and can_afford:
+	if target_type == "all_allies" and offerable:
 		var all_label: String = "%s [All]" % ability["name"]
 		if ability.has("heal_amount"):
 			## "each" is one number for N receivers, and a curse or a passive on one of them makes it a
 			## lie for that row. Quote the span when the party does not agree.
-			var lo: int = -1
-			var hi: int = -1
+			var ests: Array = []
 			for member in _scene.party_members:
-				if not is_instance_valid(member) or not member.is_alive:
-					continue
-				var est: int = BattleManager.estimate_heal_amount(combatant, member, ability)
-				lo = est if lo < 0 else mini(lo, est)
-				hi = maxi(hi, est)
-			if lo >= 0 and lo == hi:
-				all_label = "%s [All] ~+%d each" % [ability["name"], lo]
-			elif lo >= 0:
-				all_label = "%s [All] ~+%d-%d each" % [ability["name"], lo, hi]
+				if is_instance_valid(member) and member.is_alive:
+					ests.append(BattleManager.estimate_heal_amount(combatant, member, ability))
+			all_label = "%s [All]%s" % [ability["name"], _heal_span_suffix(ests)]
 		return {
 			"id": "ability_" + ability_id,
-			"label": all_label,
+			"label": all_label + ap_tag,
 			"cost": mp_cost,
 			"cost_affordable": can_afford,
 			"tooltip": ability_tooltip + " (affects all allies)",
 			"data": {"ability_id": ability_id},
-			"disabled": not can_afford
+			"disabled": not offerable,
+			"mp_short": mp_short
 		}
 
 	# Default: single-target, self, or unaffordable — flat entry
 	return {
 		"id": "ability_" + ability_id,
-		"label": str(ability["name"]),
+		"label": str(ability["name"]) + ap_tag,
 			"cost": mp_cost,
 			"cost_affordable": can_afford,
 		"tooltip": ability_tooltip,
 		"data": {"ability_id": ability_id},
-		"disabled": not can_afford
+		"disabled": not offerable,
+			"mp_short": mp_short
 	}
 
 
@@ -831,6 +1005,23 @@ func _build_attack_item(combatant: Combatant, alive_enemies: Array[Combatant], c
 ## who bought Fire, or anyone lending a secondary caster's kit, contributed nothing and Combo Magic
 ## stayed greyed out for a party that could genuinely fuse. struktured 2026-09-06: provenance is
 ## irrelevant, one predicate everywhere.
+## A GREYED ROW CANNOT SHOW ITS OWN TOOLTIP. The four Group rows carried `disabled: not can_X`, and
+## the cursor SKIPS a disabled row (Win98Menu._opening_index), so "requires 4 AP from all members"
+## sat on a row the player could never land on. With every row unpayable the cursor fell back to a
+## disabled row 0 and confirm said "Can't use that right now" — no cause, while group_ap_shortfall
+## had already identified the member who was short and by how much. This carries that out.
+##
+## Returns "" when the attack is payable, so a usable row stays fully usable; a non-empty reason
+## keeps the row greyed (Win98Menu:1131 dims a reject_reason row exactly as it dims a disabled one)
+## but LANDABLE, which is the whole difference.
+func _group_ap_reason(group_type: String, ap_cost: int = -1) -> String:
+	var blocker: Combatant = BattleManager.group_ap_shortfall(group_type, ap_cost)
+	if blocker == null:
+		return ""
+	var need: int = ap_cost if ap_cost >= 0 else int(BattleManager.GROUP_AP_COST.get(group_type, 1))
+	return "%s needs %d AP (has %d)" % [blocker.combatant_name, need, blocker.current_ap]
+
+
 static func combo_elements_for(members: Array) -> Array[String]:
 	var out: Array[String] = []
 	for m in members:
@@ -844,6 +1035,171 @@ static func combo_elements_for(members: Array) -> Array[String]:
 			if elem != "" and not out.has(elem):
 				out.append(elem)
 	return out
+
+
+## " ~+N each", or " ~+lo-hi each" when members would receive different amounts; "" when nothing heals.
+func _heal_span_suffix(amounts: Array) -> String:
+	if amounts.is_empty():
+		return ""
+	var lo: int = int(amounts.min())
+	var hi: int = int(amounts.max())
+	if hi <= 0:
+		return ""
+	return " ~+%d each" % lo if lo == hi else " ~+%d-%d each" % [lo, hi]
+
+
+## The row for an item with no target picker (party-wide, all enemies, self).
+## A just-picked-up item wears NEW until the cursor rests on its row (struktured 2026-11-01), same as the field menus.
+static func _with_new_badge(row: Dictionary, item_id: String) -> Dictionary:
+	if GameState and GameState.is_unseen(item_id):
+		row["badge"] = NewItemTag.TEXT
+		row["on_highlight"] = func(): GameState.mark_seen(item_id)
+	return row
+
+
+func _item_flat_row(item_id: String, item: Dictionary, quantity: int, targets: Array) -> Dictionary:
+	var ests: Array = []
+	for t in targets:
+		if is_instance_valid(t) and t is Combatant and t.is_alive and _scene.party_members.has(t):
+			ests.append(ItemSystem.estimate_item_heal(item_id, t))
+	return _with_item_reject({
+		"id": "item_" + item_id,
+		"label": "%s x%d%s" % [item["name"], quantity, _heal_span_suffix(ests)],
+		"icon_id": item_id,
+		"data": {"item_id": item_id}
+	}, item_id, targets)
+
+
+## Selection-time confirm gate for an ability target (ally/dead_ally/enemy). CTB ruling
+## (struktured 2026-10-03): a Raise can confirm on any ally, and a healing ability's "ally" row
+## can confirm on any ally — the player is guessing at state the execution phase resolves later.
+## Enemy targeting is unchanged (must be alive).
+func _is_valid_ability_target(ability_id: String, target_type: String, target: Variant) -> bool:
+	if not is_instance_valid(target):
+		return false
+	if target_type == "dead_ally":
+		return true
+	if target_type == "ally":
+		return str(JobSystem.get_ability(ability_id).get("type", "")) == "healing" or target.is_alive
+	return target.is_alive
+
+
+## Selection-time confirm gate for an item target. Mirrors _is_valid_ability_target: a heal or
+## revive item can confirm on any ally; everything else keeps the alive-only gate.
+func _is_valid_item_target(item_id: String, target_type_str: String, target: Variant) -> bool:
+	if not is_instance_valid(target):
+		return false
+	if target_type_str == "ally" and _item_allows_any_ally_target(ItemSystem.get_item(item_id).get("effects", {})):
+		return true
+	return target.is_alive
+
+
+## True when this item's effect bundle heals or revives — CTB ruling (struktured 2026-10-03): its single-ally target list includes every ally regardless of alive/dead/full-HP state.
+func _item_allows_any_ally_target(effects: Dictionary) -> bool:
+	for key in ["revive", "heal_hp", "heal_hp_percent", "heal_mp", "heal_mp_percent", "cure_status", "cure_all_status"]:
+		if effects.has(key):
+			return true
+	return false
+
+
+## Visible state tag for a CTB guess target — picked at selection, resolved at execution. Derived from state, never hardcoded per ally.
+func _ally_state_tag(member: Combatant) -> String:
+	if not is_instance_valid(member):
+		return ""
+	## [KO] and [DEAD] read the same to the engine and NOT to the player: a permakilled ally cannot
+	## be raised, and tagging them [KO] is what made the choice blind. Matches BattleScene's badge.
+	if not member.is_alive:
+		return " [DEAD]" if not member.can_be_revived() else " [KO]"
+	if member.current_hp >= member.max_hp:
+		return " [Full]"
+	return ""
+
+
+## The acting member's figure where it will stand while choosing: home, plus the step-out when it is the one stepped out.
+func actor_rect_for_menu(sprite: Node2D, idx: int) -> Rect2:
+	if not (sprite is AnimatedSprite2D):
+		return Rect2()
+	var at: Vector2 = sprite.get_meta("home_position", sprite.position)
+	if _scene.get("_stepped_out_idx") == idx:
+		at += _scene.get("_stepped_out_shift")
+	var fig: Rect2 = AdvanceAuraClass.figure_rect_in_sprite(sprite, &"idle")
+	return Rect2(at + fig.position, fig.size)
+
+
+## A menu that would cover the actor goes below it, else above it, else to its left; one that does not stays put.
+## A menu's y so that it ends at or above `floor_y`, never rising past `top`; a menu taller than the band keeps its top row.
+static func menu_y_above_floor(y: float, height: float, floor_y: float, top: float = 30.0) -> float:
+	return maxf(top, minf(y, floor_y - height))
+
+
+static func menu_clear_of(actor: Rect2, menu: Rect2, vp: Vector2, margin: float = 8.0, top: float = 30.0, bottom: float = 40.0) -> Vector2:
+	if not menu.intersects(actor.grow(margin - 1.0)):
+		return menu.position
+	var below := actor.end.y + margin
+	if below + menu.size.y <= vp.y - bottom:
+		return Vector2(menu.position.x, below)
+	var above := actor.position.y - margin - menu.size.y
+	if above >= top:
+		return Vector2(menu.position.x, above)
+	return Vector2(maxf(10.0, actor.position.x - margin - menu.size.x), menu.position.y)
+
+
+## The menu's x so it ends short of the party column, never moving right and never past the left column.
+static func menu_x_left_of_party(x: float, w: float, party_left: float, gap: float = 6.0) -> float:
+	return maxf(minf(x, BattleUIManager.LEFT_COLUMN_RIGHT + gap), minf(x, party_left - gap - w))
+
+
+## True when the menu starts inside the left column (enemy list, log, turn order); it opens at 42% of the screen, so only the push-left fallback gets there.
+static func menu_covers_left_column(menu: Rect2) -> bool:
+	return menu.position.x < BattleUIManager.LEFT_COLUMN_RIGHT
+
+
+## The taller of the bands below and above the actor, as (top, bottom): a menu kept there scrolls its rows to fit.
+static func menu_scroll_band(actor: Rect2, floor_y: float, margin: float = 8.0, top: float = 30.0) -> Vector2:
+	var below := Vector2(actor.end.y + margin, floor_y)
+	var above := Vector2(top, actor.position.y - margin)
+	return below if below.y - below.x >= above.y - above.x else above
+
+
+## The width a menu standing left of the actor must narrow to so it ends short of them, or 0 when it already stands clear
+## (or no menu could: under MIN_WIDTH of room). SQUEEZE_GAP, not the 8 px margin, so the rows lose as little as they can.
+const SQUEEZE_GAP := 2.0
+const MENU_LEFT_EDGE := 10.0
+const MENU_MIN_WIDTH := 210
+
+
+static func menu_width_left_of(actor: Rect2, menu: Rect2) -> int:
+	if not menu.intersects(actor):
+		return 0
+	var room := int(floor(actor.position.x - SQUEEZE_GAP - MENU_LEFT_EDGE))
+	return room if room >= MENU_MIN_WIDTH and room < int(menu.size.x) else 0
+
+
+## Where party member i is standing for the target box: home, or stepped out if it is their selection turn. ZERO = no sprite.
+func _ally_target_pos(i: int) -> Vector2:
+	if i < 0 or i >= _scene.party_sprite_nodes.size():
+		return Vector2.ZERO
+	var s = _scene.party_sprite_nodes[i]
+	if not is_instance_valid(s):
+		return Vector2.ZERO
+	var pos: Vector2 = s.get_meta("home_position", s.global_position)
+	if _scene.get("_stepped_out_idx") == i:
+		pos += _scene.get("_stepped_out_shift")
+	return pos
+
+
+## One ally row of an item's target list. Landable even when the item would do nothing, so confirm can say why instead of spending it.
+func _item_ally_row(item_id: String, member: Combatant, i: int) -> Dictionary:
+	var target_pos: Vector2 = _ally_target_pos(i)
+	var hp_label: String = "KO'd" if not member.is_alive else "%d/%d HP" % [member.current_hp, member.max_hp]
+	## Same "~+N" an ability heal's row carries, from the heal() chain the item will run.
+	var quote: int = ItemSystem.estimate_item_heal(item_id, member) if member.is_alive else ItemSystem.estimate_item_revive(item_id, member)
+	var heal_quote: String = " ~+%d" % quote if quote > 0 else ""
+	return _with_item_reject({
+		"id": "item_" + item_id + "_ally_" + str(i),
+		"label": "%s (%s)%s%s" % [member.combatant_name, hp_label, heal_quote, _ally_state_tag(member)],
+		"data": {"item_id": item_id, "target_idx": i, "target_type": "ally", "target_pos": target_pos}
+	}, item_id, [member])
 
 
 # Tick 192: derive a compact effect+scope hint from ability data so per-job Free Move labels self-document. Returns "" for unknown shapes (label stays bare).
@@ -947,8 +1303,13 @@ func _on_win98_menu_selection(item_id: String, item_data: Variant) -> void:
 					current.last_ability_selection = item_id.substr(0, item_id.find("_enemy_") if "_enemy_" in item_id else item_id.length())
 				elif "_enemy_" in item_id or "_ally_" in item_id:
 					current.last_ability_selection = "ability_menu_" + ability_id
+				## ⛔ NORMALISE, because the validator strips exactly "ability_menu_" and a raw
+				## "ability_<id>" survives that strip with the prefix attached, so can_use_ability
+				## is asked about "ability_battle_hymn" and the memory is discarded. AoE, [All],
+				## self-target and unaffordable rows all take this branch -- they carry no
+				## _enemy_/_ally_ suffix, so they never reached the elif that already does this.
 				else:
-					current.last_ability_selection = item_id
+					current.last_ability_selection = ("ability_menu_" + ability_id) if ability_id != "" else item_id
 			print("[CMD MEM] %s -> ability_menu / %s (single action)" % [current.combatant_name, current.last_ability_selection])
 		elif item_id.begins_with("item_"):
 			current.last_menu_selection = "item_menu"
@@ -1012,18 +1373,19 @@ func _on_win98_menu_selection(item_id: String, item_data: Variant) -> void:
 			_scene._update_ui()
 		return
 
-	# Formation costs no turn, so the menu must come back or the turn is left with no input
-	# surface. Deferred for the same re-entrancy reason as the Trust OFF path above.
+	# Formation costs no turn. A lone selection still calls cycle_formation(), the same function as F.
 	if item_id == "cycle_formation":
 		if _scene.has_method("cycle_formation"):
 			_scene.cycle_formation()
-		if current:
+		if current and (_scene.active_win98_menu == null or not is_instance_valid(_scene.active_win98_menu)):
 			call_deferred("show_win98_command_menu", current)
+		elif _scene.active_win98_menu and is_instance_valid(_scene.active_win98_menu) and _scene.active_win98_menu.has_method("rename_item"):
+			_scene.active_win98_menu.rename_item("cycle_formation", "Formation: %s" % _scene.FORMATION_NAMES[_scene.current_formation])
 		return
 
-	# Edit Autobattle rules - open the rule grid editor (mouse-friendly path,
-	# parallel to F5 / Start / L+R hotkeys). GameLoop._toggle_autobattle_editor()
-	# picks the currently-selecting player automatically when in battle.
+	# Unreachable via the menu since struktured's 2026-10-03 ruling removed the Auto Rules
+	# row — the editor opens only via the Start/F5 BUTTON now (GameLoop handles those
+	# directly). Left in case some other caller still emits this id.
 	if item_id == "autobattle_edit":
 		# Runtime lookup — GameLoop is autoloaded at /root/GameLoop
 		var game_loop = _scene.get_tree().root.get_node_or_null("GameLoop") if _scene and _scene.get_tree() else null
@@ -1075,15 +1437,10 @@ func _on_win98_menu_selection(item_id: String, item_data: Variant) -> void:
 				if target_idx < _scene.test_enemies.size():
 					target = _scene.test_enemies[target_idx]
 
-			var is_valid_target = false
-			if is_instance_valid(target):
-				if target_type == "dead_ally":
-					is_valid_target = not target.is_alive
-				else:
-					is_valid_target = target.is_alive
+			var is_valid_target = _is_valid_ability_target(ability_id, target_type, target)
 
 			if is_valid_target:
-				_scene._execute_ability(ability_id, target)
+				_scene._execute_ability(ability_id, target, false, bool(item_data.get("forced", false)))
 			else:
 				_scene.log_message("Target no longer valid!")
 		return
@@ -1098,16 +1455,16 @@ func _on_win98_menu_selection(item_id: String, item_data: Variant) -> void:
 			match target_type:
 				"all_enemies":
 					if alive_enemies.size() > 0:
-						_scene._execute_ability(ability_id, alive_enemies[0], true)
+						_scene._execute_ability(ability_id, alive_enemies[0], true, bool(item_data.get("forced", false)))
 					else:
 						_scene.log_message("No valid targets!")
 				"single_ally", "all_allies", "self":
 					var ab_target = current if current else (_scene.party_members[0] if _scene.party_members.size() > 0 else null)
 					if ab_target:
-						_scene._execute_ability(ability_id, ab_target)
+						_scene._execute_ability(ability_id, ab_target, false, bool(item_data.get("forced", false)))
 				_:
 					if alive_enemies.size() > 0:
-						_scene._execute_ability(ability_id, alive_enemies[0])
+						_scene._execute_ability(ability_id, alive_enemies[0], false, bool(item_data.get("forced", false)))
 		return
 
 	# Item usage with target from menu tree
@@ -1126,9 +1483,7 @@ func _on_win98_menu_selection(item_id: String, item_data: Variant) -> void:
 			elif target_type_str == "enemy" and target_idx >= 0 and target_idx < _scene.test_enemies.size():
 				target = _scene.test_enemies[target_idx]
 
-			# 2026-07-14 playtest: Phoenix Down was firing "Target no longer valid!" on KO'd allies — revive items EXPECT dead targets; mirror the same gate the menu-build uses (line 246).
-			var can_revive: bool = bool(ItemSystem.get_item(i_id).get("effects", {}).get("revive", false))
-			var valid: bool = is_instance_valid(target) and (target.is_alive or (can_revive and target_type_str == "ally"))
+			var valid: bool = _is_valid_item_target(i_id, target_type_str, target)
 			if valid:
 				BattleManager.player_item(i_id, [target])
 			else:
@@ -1149,14 +1504,7 @@ func _on_win98_menu_selection(item_id: String, item_data: Variant) -> void:
 	if item_id.begins_with("group_") and item_data is Dictionary:
 		var group_type: String = item_data.get("group_type", "all_out_attack")
 		var formation_id: String = item_data.get("formation_id", "")
-		var label = item_data.get("group_type", "All-Out Attack")
-		match group_type:
-			"limit_break": label = "Limit Break"
-			"combo_magic": label = "Combo Magic"
-			"formation": label = formation_id.replace("_", " ").capitalize()
-			_: label = "All-Out Attack"
-		var color = "magenta" if group_type == "combo_magic" else ("cyan" if group_type == "formation" else "orange")
-		_scene.log_message("[color=%s]★ %s initiated! ★[/color]" % [color, label])
+		_scene.log_message(group_attack_banner(group_type, formation_id))
 		BattleManager.player_group_attack(group_type, formation_id)
 		_scene._update_ui()
 		return
@@ -1200,7 +1548,7 @@ func _clear_aura() -> void:
 
 func _on_win98_menu_closed(closing_menu: Node = null) -> void:
 	"""Handle Win98 menu being closed. Identity guard (msg 2529): the bound closing_menu is the specific instance that emitted menu_closed. Only null active_win98_menu if it still references THIS closing menu — otherwise the next PC's menu already spawned and we'd orphan it. The bind() at the connect site passes the menu instance in; a plain connect() would fall back to closing_menu=null and skip the guard (safe default preserving pre-fix behavior for any future emit path that doesn't go through the standard connect)."""
-	print("[MENU-NULL] t=%dms path=menu_closed_signal closing=%s active=%s" % [Time.get_ticks_msec(), _instance_id(closing_menu), _instance_id(_scene.active_win98_menu)])
+	trace_menu("[MENU-NULL] t=%dms path=menu_closed_signal closing=%s active=%s" % [Time.get_ticks_msec(), _instance_id(closing_menu), _instance_id(_scene.active_win98_menu)])
 	if closing_menu != null and _scene.active_win98_menu != null and _scene.active_win98_menu != closing_menu:
 		# The closing menu is stale — a later menu is already active. Don't null the active ref or the watchdog force-spawns a duplicate.
 		return
@@ -1220,8 +1568,9 @@ func _instance_id(n: Object) -> String:
 func _on_win98_actions_submitted(actions: Array) -> void:
 	"""Handle multiple actions submitted via Advance mode (Brave)"""
 	_clear_aura()
-	print("[MENU-NULL] t=%dms path=actions_submitted count=%d" % [Time.get_ticks_msec(), actions.size()])
-	_scene.active_win98_menu = null
+	trace_menu("[MENU-NULL] t=%dms path=actions_submitted count=%d" % [Time.get_ticks_msec(), actions.size()])
+	## Close the chain as a single confirm does: a bare null left it open under the next PC's menu, and the stray sweep reaped it as a leak.
+	close_win98_menu()
 	var current = BattleManager.current_combatant
 	if not current:
 		return
@@ -1244,8 +1593,13 @@ func _on_win98_actions_submitted(actions: Array) -> void:
 					current.last_ability_selection = mem_action_id.substr(0, mem_action_id.find("_enemy_") if "_enemy_" in mem_action_id else mem_action_id.length())
 				elif "_enemy_" in mem_action_id or "_ally_" in mem_action_id:
 					current.last_ability_selection = "ability_menu_" + ability_id
+				## ⛔ NORMALISE, because the validator strips exactly "ability_menu_" and a raw
+				## "ability_<id>" survives that strip with the prefix attached, so can_use_ability
+				## is asked about "ability_battle_hymn" and the memory is discarded. AoE, [All],
+				## self-target and unaffordable rows all take this branch -- they carry no
+				## _enemy_/_ally_ suffix, so they never reached the elif that already does this.
 				else:
-					current.last_ability_selection = mem_action_id
+					current.last_ability_selection = ("ability_menu_" + ability_id) if ability_id != "" else mem_action_id
 			print("[CMD MEM] %s -> ability_menu / %s (advance)" % [current.combatant_name, current.last_ability_selection])
 		elif mem_action_id.begins_with("item_"):
 			current.last_menu_selection = "item_menu"
@@ -1258,9 +1612,25 @@ func _on_win98_actions_submitted(actions: Array) -> void:
 			print("[CMD MEM] %s -> item_menu / %s (advance)" % [current.combatant_name, current.last_item_selection])
 
 	# Convert menu actions to battle actions. Rows with no picker (Cleave, Channel, Mega Potion) resolve here the same way a single confirm does.
+	# A formation cycle is not an action: applying it here used to drop it, and a queue of only those rows deferred the turn.
+	# A formation special is the party's move. One launch, never a personal Advance slot, and never stacked with attacks.
 	var alive_enemies := get_alive_enemies()
 	var battle_actions: Array[Dictionary] = []
+	var formation_cycles := 0
+	var solo_group: Dictionary = {}
+	var convertible: Array = []
 	for action in actions:
+		var raw_id := str(action.get("id", ""))
+		if raw_id == "cycle_formation":
+			formation_cycles += 1
+		elif raw_id.begins_with("group_") and action.get("data", null) is Dictionary:
+			if solo_group.is_empty():
+				solo_group = action
+		else:
+			convertible.append(action)
+	for _i in formation_cycles:
+		_cycle_formation_in_place()
+	for action in convertible:
 		var action_id: String = action.get("id", "")
 		var action_data = action.get("data", null)
 
@@ -1288,11 +1658,11 @@ func _on_win98_actions_submitted(actions: Array) -> void:
 					target = _scene.test_enemies[target_idx]
 
 				if is_instance_valid(target):
-					battle_actions.append({"type": "ability", "ability_id": ability_id, "targets": [target]})
+					battle_actions.append({"type": "ability", "ability_id": ability_id, "targets": [target], "forced": bool(action_data.get("forced", false))})
 			elif str(ability_id) != "":
 				var resolved: Array = _targets_for_ability_without_picker(str(ability_id), current, alive_enemies)
 				if not resolved.is_empty():
-					battle_actions.append({"type": "ability", "ability_id": ability_id, "targets": resolved})
+					battle_actions.append({"type": "ability", "ability_id": ability_id, "targets": resolved, "forced": bool(action_data.get("forced", false))})
 
 		# Handle item actions (enemy or ally targets)
 		elif action_id.begins_with("item_") and action_data is Dictionary:
@@ -1316,10 +1686,22 @@ func _on_win98_actions_submitted(actions: Array) -> void:
 					battle_actions.append({"type": "item", "item_id": item_id, "targets": resolved_item})
 
 	if battle_actions.size() > 0:
+		if not solo_group.is_empty():
+			_scene.log_message("[color=gray]The party move stays out of this queue — Confirm it on its own.[/color]")
 		_scene.log_message("[color=yellow]%s advances with %d actions![/color]" % [current.combatant_name, battle_actions.size()])
 		_scene.show_brave_quip(current, battle_actions.size())
 		BattleManager.player_advance(battle_actions)
 		_scene._update_ui()
+	elif not solo_group.is_empty():
+		var group_data: Dictionary = solo_group.get("data", {})
+		var group_type := str(group_data.get("group_type", "all_out_attack"))
+		var formation_id := str(group_data.get("formation_id", ""))
+		_scene.log_message(group_attack_banner(group_type, formation_id))
+		BattleManager.player_group_attack(group_type, formation_id)
+		_scene._update_ui()
+	elif formation_cycles > 0:
+		if current:
+			call_deferred("_reopen_command_menu", current)
 	else:
 		# All queued actions failed conversion — end the turn as a defer or selection softlocks (mirrors the autobattle zero-valid fallback)
 		_scene.log_message("[color=gray]No valid actions left — %s defers.[/color]" % current.combatant_name)
@@ -1327,10 +1709,41 @@ func _on_win98_actions_submitted(actions: Array) -> void:
 		_scene._update_ui()
 
 
+## The log line a party move opens with, one spelling for every path that launches one (Confirm, and Advance on an empty queue).
+static func group_attack_banner(group_type: String, formation_id: String = "") -> String:
+	var label := "All-Out Attack"
+	match group_type:
+		"limit_break": label = "Limit Break"
+		"combo_magic": label = "Combo Magic"
+		"formation": label = formation_id.replace("_", " ").capitalize()
+	var color := "magenta" if group_type == "combo_magic" else ("cyan" if group_type == "formation" else "orange")
+	return "[color=%s]★ %s initiated! ★[/color]" % [color, label]
+
+
+func _reopen_command_menu(current: Combatant) -> void:
+	if _scene and _scene.has_method("show_win98_command_menu"):
+		_scene.show_win98_command_menu(current)
+	else:
+		show_win98_command_menu(current)
+
+
+func _cycle_formation_in_place() -> void:
+	if _scene and _scene.has_method("cycle_formation"):
+		_scene.cycle_formation()
+	var menu = _scene.active_win98_menu if _scene else null
+	if menu and is_instance_valid(menu) and menu.has_method("rename_item") and _scene:
+		menu.rename_item("cycle_formation", "Formation: %s" % _scene.FORMATION_NAMES[_scene.current_formation])
+
+
+func _on_win98_turnless_row(item_id: String, _item_data: Variant) -> void:
+	if item_id == "cycle_formation":
+		_cycle_formation_in_place()
+
+
 func _on_win98_defer_requested() -> void:
 	"""Handle L button defer request (no queue)"""
 	_clear_aura()
-	print("[MENU-NULL] t=%dms path=defer_requested" % Time.get_ticks_msec())
+	trace_menu("[MENU-NULL] t=%dms path=defer_requested" % Time.get_ticks_msec())
 	var current = BattleManager.current_combatant
 	if not current:
 		return
@@ -1340,7 +1753,11 @@ func _on_win98_defer_requested() -> void:
 	# (cannot_defer, from `exposed`) returns false, queues nothing and leaves the turn open —
 	# nulling first destroyed the reference for an action that never happened, so every press
 	# lost the menu and achieved nothing. Measured: 5 presses, 0 actions queued, 0 turn advance.
-	if BattleManager.player_defer():
+	## player_defer() ends the turn synchronously, so the NEXT character's menu can already be stored
+	## by the time it returns. Null only the menu that deferred (the msg 2529 identity guard): nulling
+	## the new one left it live but unknown, and the watchdog swept it mid-navigation.
+	var deferring_menu = _scene.active_win98_menu
+	if BattleManager.player_defer() and _scene.active_win98_menu == deferring_menu:
 		_scene.active_win98_menu = null
 	_scene._update_ui()
 
@@ -1349,7 +1766,7 @@ func _on_win98_go_back_requested() -> void:
 	"""Handle B button request to go back to previous player"""
 	_clear_aura()
 	if _scene.active_win98_menu and is_instance_valid(_scene.active_win98_menu):
-		print("[MENU-NULL] t=%dms path=go_back_requested" % Time.get_ticks_msec())
+		trace_menu("[MENU-NULL] t=%dms path=go_back_requested" % Time.get_ticks_msec())
 		_scene.active_win98_menu.force_close()
 		_scene.active_win98_menu = null
 	BattleManager.go_back_to_previous_player()
@@ -1363,6 +1780,16 @@ func _on_win98_go_back_requested() -> void:
 			SoundManager.play_ui("autobattle_off")
 			_scene.log_message("[color=gray]%s: Autobattle disabled (manual control)[/color]" % new_current.combatant_name)
 			_scene._update_ui()
+
+
+## HOLD past threshold on the Auto row: opens the editor for the combatant it was held on and
+## does NOT run auto (struktured 2026-10-03: "opens that character's rule editor and does NOT
+## run auto"). Reuses _open_autobattle_editor_for, the same inline editor hold-A opened before.
+func _on_win98_auto_hold_editor_requested(combatant: Variant) -> void:
+	if not is_instance_valid(combatant) or not (combatant is Combatant):
+		return
+	if _scene and is_instance_valid(_scene) and _scene.has_method("_open_autobattle_editor_for"):
+		_scene._open_autobattle_editor_for(combatant)
 
 
 func _show_scan_popup(enemy: Combatant) -> void:
@@ -1396,7 +1823,7 @@ func _show_scan_popup(enemy: Combatant) -> void:
 	# Name header
 	var name_label = Label.new()
 	name_label.text = enemy.combatant_name
-	name_label.add_theme_font_size_override("font_size", 16)
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(16))
 	name_label.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3))
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1412,7 +1839,7 @@ func _show_scan_popup(enemy: Combatant) -> void:
 		enemy.magic, enemy.speed, enemy.current_ap]
 	var stats_label = Label.new()
 	stats_label.text = stats_text
-	stats_label.add_theme_font_size_override("font_size", 11)
+	stats_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	stats_label.add_theme_color_override("font_color", Color(0.8, 0.8, 0.9))
 	stats_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(stats_label)
@@ -1421,7 +1848,7 @@ func _show_scan_popup(enemy: Combatant) -> void:
 	if enemy.elemental_weaknesses.size() > 0:
 		var weak_header = Label.new()
 		weak_header.text = "WEAK"
-		weak_header.add_theme_font_size_override("font_size", 10)
+		weak_header.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		weak_header.add_theme_color_override("font_color", Color(1.0, 0.5, 0.3))
 		weak_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vbox.add_child(weak_header)
@@ -1436,7 +1863,7 @@ func _show_scan_popup(enemy: Combatant) -> void:
 	if enemy.elemental_resistances.size() > 0:
 		var resist_header = Label.new()
 		resist_header.text = "RESIST"
-		resist_header.add_theme_font_size_override("font_size", 10)
+		resist_header.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		resist_header.add_theme_color_override("font_color", Color(0.3, 0.5, 1.0))
 		resist_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vbox.add_child(resist_header)
@@ -1460,16 +1887,22 @@ func _show_scan_popup(enemy: Combatant) -> void:
 				drop_names.append("%s (%d%%)" % [item_name, int(chance * 100)])
 			var drop_label = Label.new()
 			drop_label.text = "Drops: %s" % ", ".join(drop_names)
-			drop_label.add_theme_font_size_override("font_size", 10)
+			drop_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			drop_label.add_theme_color_override("font_color", Color(0.6, 0.9, 0.6))
 			drop_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			vbox.add_child(drop_label)
+			var drop_px: int = TextScale.scaled(14)
+			var drop_w: float = drop_label.get_theme_font("font").get_string_size(drop_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, drop_px).x
+			var drop_cap: float = _scene.get_viewport_rect().size.x - 64.0  # screen less the popup's margins
+			if drop_w > drop_cap:
+				drop_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				drop_label.custom_minimum_size.x = drop_cap
 
-	# Position centered on screen
-	popup.position = Vector2(440, 250)
 	popup.z_index = 150
 	popup.modulate.a = 0.0
 	_scene.add_child(popup)
+	popup.reset_size()
+	popup.position = Vector2(440, 250).min(_scene.get_viewport_rect().size - popup.size).max(Vector2.ZERO)  # its usual spot, pulled back so a grown popup stays on screen
 
 	# Animate: fade in, hold, fade out
 	var tween = _scene.create_tween()
@@ -1569,7 +2002,7 @@ func _create_element_badge(element: String, is_weakness: bool) -> PanelContainer
 	var symbol = ELEMENT_SYMBOLS.get(element, "?")
 	var label = Label.new()
 	label.text = "%s %s" % [symbol, element.capitalize()]
-	label.add_theme_font_size_override("font_size", 10)
+	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(label)
@@ -1580,7 +2013,7 @@ func _create_element_badge(element: String, is_weakness: bool) -> PanelContainer
 func close_win98_menu() -> void:
 	"""Close the active Win98 menu"""
 	if _scene.active_win98_menu and is_instance_valid(_scene.active_win98_menu):
-		print("[MENU-NULL] t=%dms path=close_win98_menu" % Time.get_ticks_msec())
+		trace_menu("[MENU-NULL] t=%dms path=close_win98_menu" % Time.get_ticks_msec())
 		_scene.active_win98_menu.force_close()
 		_scene.active_win98_menu = null
 

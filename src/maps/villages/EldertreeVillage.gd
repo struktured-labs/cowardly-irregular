@@ -13,6 +13,12 @@ const MAP_WIDTH: int = 30
 const MAP_HEIGHT: int = 24
 
 
+## Drawn building art per block, keyed by the block's top-left cell (manifest building_art, T1).
+const BUILDING_ART := {
+	Vector2i(5, 4): "eldertree_inn",
+}
+
+
 ## ---- BaseVillage hooks ----
 
 func _get_area_id() -> String:
@@ -27,8 +33,11 @@ func _get_map_pixel_size() -> Vector2i:
 	return Vector2i(MAP_WIDTH * TILE_SIZE, MAP_HEIGHT * TILE_SIZE)
 
 
+## ⛔ WAS (14,10), WHERE Elder Vesper and the crystal stole from each other, two approach cells each way. Interaction is nearest-by-anchor and SAVE_RADIUS is 48 px — 1.5
+## cells — so a crystal contests presses well beyond its own tile. Smallest move that resolves
+## correctly in BOTH directions under the real probe, out of candidates ordered by distance.
 func _get_save_point_position() -> Vector2:
-	return Vector2(14 * TILE_SIZE,10 * TILE_SIZE)
+	return Vector2(16 * TILE_SIZE, 10 * TILE_SIZE)
 
 
 func _get_player_spawn_fallback() -> Vector2:
@@ -186,6 +195,8 @@ func _setup_buildings() -> void:
 	training.keeper_name = "Ranger Oak"
 	training.position = Vector2(21 * TILE_SIZE,5 * TILE_SIZE)
 	buildings.add_child(training)
+	## The canopy inn is the one roofed block; the garden and hollow are open ground.
+	_spawn_building_art(BUILDING_ART)
 
 	# === HOLLOW TREE DOOR ===
 	# One of the 'T' tiles (row 5 col 11) hides Greenleaf's sanctum.
@@ -201,13 +212,16 @@ func _setup_buildings() -> void:
 
 
 	# Forest village: herb beds by the garden, gear outside the Training Hollow, lamps at the road head.
-	_add_prop(VillagePropScript.Kind.PLANTER, Vector2i(8, 10))
+	# (8,10) was drawn into the Grafting House arch at (10,11.5); one cell out keeps it flanking the door.
+	_add_prop(VillagePropScript.Kind.PLANTER, Vector2i(7, 10))
 	_add_prop(VillagePropScript.Kind.PLANTER, Vector2i(12, 10))
 	_add_prop(VillagePropScript.Kind.CRATE, Vector2i(17, 7))
 	_add_prop(VillagePropScript.Kind.BARREL, Vector2i(21, 7))
 	_add_prop(VillagePropScript.Kind.CART, Vector2i(5, 8))
 	_add_prop(VillagePropScript.Kind.WELL, Vector2i(24, 10))
 	_add_prop(VillagePropScript.Kind.TREE, Vector2i(26, 15))
+	# The unmarked grave, beside the tree that leans toward it; read from the cell in front.
+	_add_prop(VillagePropScript.Kind.GRAVESTONE, Vector2i(25, 13))
 	_add_prop(VillagePropScript.Kind.TREE, Vector2i(3, 18))
 	_add_lamp_post(Vector2i(9, 18))
 	_add_lamp_post(Vector2i(16, 18))
@@ -263,7 +277,16 @@ func _setup_npcs() -> void:
 		"I'll be over here. Not muted. Just... reflective. It's fine.",
 		"...Do you want to hear about the moss? I have a moss tutorial. Six pages. Different mushrooms though."
 	]
-	var pip = _create_npc("Tutorial Fairy Pip", "fairy", Vector2(14 * TILE_SIZE,7 * TILE_SIZE), _pip_post if _after_cave_done else _pip_pre)
+	# After Mordaine: the news reaches Eldertree. Reads every flag namespace, like the spine gate.
+	var _chancellor_gs = get_node_or_null("/root/GameState")
+	var _chancellor_gone: bool = _chancellor_gs != null and _chancellor_gs.is_story_flag_set("world1_mordaine_defeated")
+	var _pip_after_chancellor := [
+		"You beat World 1! That's... that's the whole tutorial!",
+		"I had a speech prepared for this. It was mostly about the Defer button.",
+		"*checks notes* 'And now, brave hero, the real game begins.' ...Wait. There's a REAL game?",
+		"Nobody tells the tutorial fairy anything. Go on, the portal's that way. I'll be here. Tutorialing."
+	]
+	var pip = _create_npc("Tutorial Fairy Pip", "fairy", Vector2(14 * TILE_SIZE,7 * TILE_SIZE), _pip_after_chancellor if _chancellor_gone else (_pip_post if _after_cave_done else _pip_pre))
 	npcs.add_child(pip)
 
 	# Merchant Thorn (suspicious) — timeless voice, no branch.
@@ -314,7 +337,7 @@ func _setup_npcs() -> void:
 	var _ivy_pre := [
 		"Watch for wolves. They hunt in packs.",
 		"And they've learned your autobattle patterns.",
-		"I've seen one dodge a scripted Fire spell.",
+		"I've seen one dodge a scripted Ignis.",
 		"Nature adapts. Your scripts should too."
 	]
 	var _ivy_post := [
@@ -354,7 +377,7 @@ func _setup_npcs() -> void:
 		"quest_w1_eldertree_rangers_empty_house_accepted", "Search the rangers' house",
 		"Every arrow in the quiver sits at the same rotation. Rangers never store arrows that way. Someone who has never held a bow TIDIED this.",
 		"The rangers' house, at the top of the path. Empty, and in perfect order.",
-		Vector2(22 * TILE_SIZE,5 * TILE_SIZE))
+		Vector2(22.5 * TILE_SIZE,5.5 * TILE_SIZE))
 
 
 ## Tempo of the Hunt — L7 masterite ranging Eldertree's forest edge after
@@ -371,5 +394,15 @@ func _place_masterite_tempo() -> void:
 	tempo.display_name = "Tempo of the Hunt"
 	tempo.cutscene_id = "world1_tempo_encounter"
 	tempo.quest_flag = "quest_w1_eldertree_rangers_house_searched"
+	tempo.prereq_flag = "quest_w1_eldertree_rangers_house_searched"  # #406: a new game's first walk north met an L9 boss with no escape
 	tempo.position = Vector2(14 * TILE_SIZE,14 * TILE_SIZE)
 	npcs.add_child(tempo)
+
+
+## Ambient walkers: their lines are derived from this map's ground (BaseVillage._walker_runs).
+func _get_ambient_walkers() -> Array:
+	return [
+		{"name": "Acorn Courier Fen", "archetype": "young_woman", "line": "Three hundred acorns, one address, no street names. Trees all look alike, apparently."},
+		{"name": "Old Sap-Tapper Bryn", "archetype": "old_man", "line": "Tapped this trunk for sixty years. It tapped me back once. We don't discuss it."},
+		{"name": "Moss Kid Tilly", "archetype": "child", "line": "I'm racing the snail. I'm losing. Don't tell anybody."},
+	]

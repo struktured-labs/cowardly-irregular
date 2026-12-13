@@ -28,8 +28,118 @@ var _adaptation_label: Label
 var _crack_label: Label
 
 
+## ⛔ Every field used to sit at an ABSOLUTE x, authored for GameLoop's full-width consumer
+## (vp_size.x - 8, ~1272). AutogrindDashboard:242 gives the same component stats_w = mini_w = 296,
+## where the authored row needs ~422 -- so "Region Crack:" drew cut off mid-word. The strip now lays
+## itself out from the width it is GIVEN: authored positions while a group fits, flow-and-wrap when
+## it does not, and it reports the height it used so a caller can reserve it.
+const PAD := 8.0
+const ROW_H := 18.0
+const GAP := 16.0
+const BAR_W := 140.0
+const BAR_GAP := 6.0
+
+## group -> [title, sample value, title font, value font, authored title x, authored value x, has bar]
+const FIELDS := [
+	[["CSI", "0.000", 9, 10, 8.0, 176.0, true],
+	 ["Yield:", "100%", 10, 10, 240.0, 280.0, false],
+	 ["Affinity:", "0.000", 10, 10, 340.0, 396.0, false]],
+	[["Corruption:", "0.00 / 5.0", 9, 9, 8.0, 76.0, false],
+	 ["Adaptation:", "0.00", 9, 9, 140.0, 210.0, false],
+	 ["Region Crack:", "Lv.0", 9, 9, 280.0, 360.0, false]],
+]
+
+var _used_height: float = 42.0
+## What refresh() last showed, so a rebuild for a live Text Size change shows it again.
+var _last_stats: Dictionary = {}
+var _last_region: String = ""
+
+
+static func _text_w(t: String, fs: int) -> float:
+	return ThemeDB.fallback_font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+
+
+## A field's font at the live Text Size: the authored 9/10 px were literals, so the setting never reached this strip.
+static func font_px(base: int) -> int:
+	return TextScale.scaled(base)
+
+
+## Where the authored CSI bar sits, measured from its title's x.
+const AUTHORED_BAR_DX := 22.0
+
+
+## True while every scaled title still ends before its bar or value, and every value before the next title.
+static func _authored_fits(group: Array, strip_w: float) -> bool:
+	for i in group.size():
+		var f: Array = group[i]
+		var title_end: float = float(f[4]) + _text_w(str(f[0]), font_px(int(f[2])))
+		var stop: float = float(f[4]) + AUTHORED_BAR_DX if bool(f[6]) else float(f[5])
+		if title_end > stop:
+			return false
+		var value_end: float = float(f[5]) + _text_w(str(f[1]), font_px(int(f[3])))
+		var limit: float = float(group[i + 1][4]) if i + 1 < group.size() else strip_w - PAD
+		if value_end > limit:
+			return false
+	return true
+
+
+## The single layout computation. Both the builder and height_for_width() read it, so a caller's
+## reserved height cannot disagree with what is drawn.
+static func compute_layout(strip_w: float) -> Dictionary:
+	var rows: Array = []
+	var y: float = 4.0
+	for g in FIELDS.size():
+		var group: Array = FIELDS[g]
+		var row_h: float = ROW_H
+		for f in group:
+			var px: int = maxi(font_px(int(f[2])), font_px(int(f[3])))
+			row_h = maxf(row_h, maxf(float(px) + 8.0, UiFont.display().get_height(px) + 4.0))
+		var placed: Array = []
+		if _authored_fits(group, strip_w):
+			for f in group:
+				placed.append({"title_x": float(f[4]), "value_x": float(f[5]), "bar_x": float(f[4]) + AUTHORED_BAR_DX, "y": y, "bar": bool(f[6])})
+		else:
+			var cx: float = PAD
+			for f in group:
+				var tw: float = _text_w(str(f[0]), font_px(int(f[2])))
+				var vw: float = _text_w(str(f[1]), font_px(int(f[3])))
+				var bar: float = (BAR_W + BAR_GAP) if bool(f[6]) else 0.0
+				var fw: float = tw + 4.0 + bar + vw
+				if cx > PAD and cx + fw > strip_w - PAD:
+					cx = PAD
+					y += row_h
+				placed.append({"title_x": cx, "value_x": cx + tw + 4.0 + bar, "bar_x": cx + tw + 4.0, "y": y, "bar": bool(f[6])})
+				cx += fw + GAP
+		rows.append(placed)
+		y += row_h
+	return {"rows": rows, "height": y + 2.0}
+
+
+## What a caller must reserve. AutogrindDashboard used a literal 42 and cut the strip off.
+static func height_for_width(strip_w: float) -> float:
+	return float(compute_layout(strip_w)["height"])
+
+
+func get_used_height() -> float:
+	return _used_height
+
+
 func _ready() -> void:
 	call_deferred("_build_strip")
+	## No visibility check: Settings hides the field HUD, so a live change always lands on a hidden strip.
+	if GameState and GameState.has_signal("text_size_scale_changed") and not GameState.text_size_scale_changed.is_connected(_on_text_size_changed):
+		GameState.text_size_scale_changed.connect(_on_text_size_changed)
+
+
+func _exit_tree() -> void:
+	if GameState and GameState.has_signal("text_size_scale_changed") and GameState.text_size_scale_changed.is_connected(_on_text_size_changed):
+		GameState.text_size_scale_changed.disconnect(_on_text_size_changed)
+
+
+func _on_text_size_changed(_scale: float = 1.0) -> void:
+	_build_strip()
+	if not _last_stats.is_empty() or _last_region != "":
+		refresh(_last_stats, _last_region)
 
 
 func _build_strip() -> void:
@@ -39,111 +149,60 @@ func _build_strip() -> void:
 	var strip_size = size
 	if strip_size.x < 10:
 		strip_size = Vector2(get_viewport().get_visible_rect().size.x - 16, 42)
+	var lay: Dictionary = compute_layout(strip_size.x)
+	_used_height = float(lay["height"])
+	## The box holds the text: a larger Text Size wraps or grows the rows, and the panel grows with them.
+	if strip_size.y < _used_height:
+		strip_size.y = _used_height
+		size.y = _used_height
 
 	var bg = ColorRect.new()
 	bg.color = PANEL_BG
 	bg.size = strip_size
 	add_child(bg)
 	_add_border(strip_size)
-
-	var csi_title = Label.new()
-	csi_title.text = "CSI"
-	csi_title.position = Vector2(8, 4)
-	csi_title.add_theme_font_size_override("font_size", 9)
-	csi_title.add_theme_color_override("font_color", LABEL_COLOR)
-	add_child(csi_title)
-
-	var bar_bg = ColorRect.new()
-	bar_bg.color = Color(0.1, 0.1, 0.15)
-	bar_bg.position = Vector2(30, 4)
-	bar_bg.size = Vector2(140, 12)
-	add_child(bar_bg)
-
-	_csi_bar_fill = ColorRect.new()
-	_csi_bar_fill.color = CSI_COLOR_LOW
-	_csi_bar_fill.position = Vector2(30, 4)
-	_csi_bar_fill.size = Vector2(0, 12)
-	add_child(_csi_bar_fill)
-
-	_csi_label = Label.new()
-	_csi_label.text = "0.000"
-	_csi_label.position = Vector2(176, 2)
-	_csi_label.add_theme_font_size_override("font_size", 10)
-	_csi_label.add_theme_color_override("font_color", TEXT_COLOR)
-	add_child(_csi_label)
-
-	var yield_title = Label.new()
-	yield_title.text = "Yield:"
-	yield_title.position = Vector2(240, 4)
-	yield_title.add_theme_font_size_override("font_size", 10)
-	yield_title.add_theme_color_override("font_color", LABEL_COLOR)
-	add_child(yield_title)
-
-	_yield_label = Label.new()
-	_yield_label.text = "100%"
-	_yield_label.position = Vector2(280, 4)
-	_yield_label.add_theme_font_size_override("font_size", 10)
-	_yield_label.add_theme_color_override("font_color", COLOR_GOOD)
-	add_child(_yield_label)
-
-	var aa_title = Label.new()
-	aa_title.text = "Affinity:"
-	aa_title.position = Vector2(340, 4)
-	aa_title.add_theme_font_size_override("font_size", 10)
-	aa_title.add_theme_color_override("font_color", LABEL_COLOR)
-	add_child(aa_title)
-
-	_aa_label = Label.new()
-	_aa_label.text = "0.000"
-	_aa_label.position = Vector2(396, 4)
-	_aa_label.add_theme_font_size_override("font_size", 10)
-	_aa_label.add_theme_color_override("font_color", COLOR_NEUTRAL)
-	add_child(_aa_label)
-
-	var corr_title = Label.new()
-	corr_title.text = "Corruption:"
-	corr_title.position = Vector2(8, 22)
-	corr_title.add_theme_font_size_override("font_size", 9)
-	corr_title.add_theme_color_override("font_color", LABEL_COLOR)
-	add_child(corr_title)
-
-	_corruption_label = Label.new()
-	_corruption_label.text = "0.00"
-	_corruption_label.position = Vector2(76, 22)
-	_corruption_label.add_theme_font_size_override("font_size", 9)
-	_corruption_label.add_theme_color_override("font_color", COLOR_GOOD)
-	add_child(_corruption_label)
-
-	var adapt_title = Label.new()
-	adapt_title.text = "Adaptation:"
-	adapt_title.position = Vector2(140, 22)
-	adapt_title.add_theme_font_size_override("font_size", 9)
-	adapt_title.add_theme_color_override("font_color", LABEL_COLOR)
-	add_child(adapt_title)
-
-	_adaptation_label = Label.new()
-	_adaptation_label.text = "0.00"
-	_adaptation_label.position = Vector2(210, 22)
-	_adaptation_label.add_theme_font_size_override("font_size", 9)
-	_adaptation_label.add_theme_color_override("font_color", COLOR_NEUTRAL)
-	add_child(_adaptation_label)
-
-	var crack_title = Label.new()
-	crack_title.text = "Region Crack:"
-	crack_title.position = Vector2(280, 22)
-	crack_title.add_theme_font_size_override("font_size", 9)
-	crack_title.add_theme_color_override("font_color", LABEL_COLOR)
-	add_child(crack_title)
-
-	_crack_label = Label.new()
-	_crack_label.text = "Lv.0"
-	_crack_label.position = Vector2(360, 22)
-	_crack_label.add_theme_font_size_override("font_size", 9)
-	_crack_label.add_theme_color_override("font_color", COLOR_NEUTRAL)
-	add_child(_crack_label)
+	var rows: Array = lay["rows"]
+	var colors: Array = [[LABEL_COLOR, TEXT_COLOR], [LABEL_COLOR, COLOR_GOOD], [LABEL_COLOR, COLOR_NEUTRAL]]
+	var value_sink: Array = []
+	for g in FIELDS.size():
+		for i in (FIELDS[g] as Array).size():
+			var f: Array = FIELDS[g][i]
+			var at: Dictionary = rows[g][i]
+			var title := Label.new()
+			title.text = str(f[0])
+			title.position = Vector2(float(at["title_x"]), float(at["y"]))
+			title.add_theme_font_size_override("font_size", font_px(int(f[2])))
+			title.add_theme_color_override("font_color", LABEL_COLOR)
+			add_child(title)
+			if bool(at["bar"]):
+				var bar_bg := ColorRect.new()
+				bar_bg.color = Color(0.1, 0.1, 0.15)
+				bar_bg.position = Vector2(float(at["bar_x"]), float(at["y"]))
+				bar_bg.size = Vector2(BAR_W, 12)
+				add_child(bar_bg)
+				_csi_bar_fill = ColorRect.new()
+				_csi_bar_fill.color = CSI_COLOR_LOW
+				_csi_bar_fill.position = bar_bg.position
+				_csi_bar_fill.size = Vector2(0, 12)
+				add_child(_csi_bar_fill)
+			var val := Label.new()
+			val.text = str(f[1])
+			val.position = Vector2(float(at["value_x"]), float(at["y"]) - (2.0 if g == 0 and i == 0 else 0.0))
+			val.add_theme_font_size_override("font_size", font_px(int(f[3])))
+			val.add_theme_color_override("font_color", colors[i][1] if g == 0 else (COLOR_GOOD if i == 0 else COLOR_NEUTRAL))
+			add_child(val)
+			value_sink.append(val)
+	_csi_label = value_sink[0]
+	_yield_label = value_sink[1]
+	_aa_label = value_sink[2]
+	_corruption_label = value_sink[3]
+	_adaptation_label = value_sink[4]
+	_crack_label = value_sink[5]
 
 
 func refresh(stats: Dictionary, region_id: String) -> void:
+	_last_stats = stats
+	_last_region = region_id
 	if not is_inside_tree():
 		return
 

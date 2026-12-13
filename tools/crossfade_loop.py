@@ -119,8 +119,15 @@ SEAM_TOLERANCE_DB = 4.0
 #     NO audible jump, because the head is 18 dB under body as well).
 # The wrap is tail -> head. That is the quantity, and it is immune to both.
 SEAM_S = 0.3
+# ⛔ AND ONE WINDOW WAS NOT ENOUGH: the audit judges the worst of SEAM_WINDOWS_S, this judged 0.3s alone, so
+# ambient_cave (+12.1 @ 100ms on the shipped 40k tier, .760) read "+7.0 dB, it already loops" here. One source now.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from audit_wrap_seams import SEAM_WINDOWS_S  # noqa: E402
 # A wrap that steps up more than this is audible as a snap back to full.
 WRAP_JUMP_DB = 12.0
+# The web tier is a RE-ENCODE and moves a step by ~0.3-0.4 dB (ambient_cave: masters +11.8, 40k +12.1, 32k +11.7),
+# so a master inside this margin of the line is folded too: the gate measures the tier, this tool can only fix masters.
+REENCODE_MARGIN_DB = 1.0
 # After the fold the wrap must be flatter than this.
 WRAP_OK_DB = 6.0
 # (retained for the ritardando scan below, which is a different question)
@@ -206,6 +213,73 @@ def body_end_candidates(y, body_db):
         end -= step
 
 
+## A fold whose layers sit this far apart on the beat grid plays every hit as a flam for the whole blend.
+FOLD_OFFBEAT_MS = 30.0
+
+
+def onset_env(y, hop):
+    """Positive log-energy flux per hop: where notes and hits start."""
+    frames = len(y) // hop
+    if frames < 3:
+        return np.zeros(0)
+    trimmed = y[:frames * hop].reshape(frames, hop)
+    le = 10.0 * np.log10(np.sum(trimmed * trimmed, axis=1) + 1e-10)
+    d = np.diff(le, prepend=le[0])
+    d[d < 0] = 0.0
+    return d
+
+
+def beat_period(y, sr):
+    """The track's beat period in seconds, fitted to its onsets; None when it has no steady pulse.
+
+    Autocorrelation gives a coarse period at 10 ms resolution, which is +-4 BPM at
+    150 BPM and drifts several beats over a minute, so it is refined by how much
+    onset energy a grid of that period captures across the whole body.
+    """
+    hop = max(1, sr // 500)
+    env = onset_env(y, hop)
+    if len(env) < 50 or not np.any(env):
+        return None
+    coarse_hop = 5
+    c = env[: len(env) // coarse_hop * coarse_hop].reshape(-1, coarse_hop).sum(axis=1)
+    ac = np.correlate(c - c.mean(), c - c.mean(), "full")[len(c) - 1:]
+    lags = np.arange(len(ac))
+    bpm = 60.0 * (sr / (hop * coarse_hop)) / np.maximum(lags, 1)
+    mask = (bpm >= 70) & (bpm <= 190)
+    if not np.any(mask):
+        return None
+    p0 = lags[mask][np.argmax(ac[mask])] * hop * coarse_hop / sr
+    t = np.arange(len(env)) * hop / sr
+    phases = np.linspace(0.0, 1.0, 64, endpoint=False)
+
+    def score(p):
+        d = (t[None, :] / p - phases[:, None]) % 1.0
+        d = np.minimum(d, 1.0 - d) * p
+        return float(np.max(np.sum(env[None, :] * np.exp(-(d / 0.010) ** 2), axis=1)))
+
+    grid = np.linspace(p0 * 0.975, p0 * 1.025, 101)
+    best = max(grid, key=score)
+    fine = np.linspace(best - (grid[1] - grid[0]), best + (grid[1] - grid[0]), 21)
+    return float(max(fine, key=score))
+
+
+def fold_offset_ms(y, end, xfade_n, sr):
+    """How far the fold's TAIL layer sits off the HEAD layer's beat, in ms (signed), or None.
+
+    The fold plays tail[end-X:end] over head[0:X]. Two passages at one tempo blend
+    cleanly only when their hits coincide, i.e. when (end - X) is a whole number of
+    beats. battle_slime shipped 141.17 beats (about 68 ms off): every hit in the 4 s
+    blend was a flam, heard as "overlaps a little too much" on every loop. Only the
+    UNFOLDED master can be measured this way; the shipped mix cannot.
+    """
+    p = beat_period(y[:end], sr)
+    if p is None:
+        return None
+    beats = (end - xfade_n) / sr / p
+    frac = beats - round(beats)
+    return frac * p * 1000.0
+
+
 def crossfade_loop(body, xfade_n):
     """Equal-power fold of the body's tail over its own head."""
     n = len(body)
@@ -235,6 +309,28 @@ def wrap_step_ok(out):
     return wrap <= float(np.percentile(steps, 99)), wrap
 
 
+def worst_wrap_step(y):
+    """Worst POSITIVE tail -> head step across the audit's own windows, as (dB, window s), or None."""
+    worst = None
+    for ws in SEAM_WINDOWS_S:
+        n = int(ws * SR)
+        if len(y) < 3 * n:
+            continue
+        step = db(y[:n]) - db(y[-n:])
+        if worst is None or step > worst[0]:
+            worst = (step, ws)
+    return worst
+
+
+def wrap_flat(y):
+    """Flat at EVERY audit window, not only 0.3s: a short fade hides from any window longer than itself."""
+    for ws in SEAM_WINDOWS_S:
+        n = int(ws * SR)
+        if len(y) >= 3 * n and abs(db(y[:n]) - db(y[-n:])) > WRAP_OK_DB:
+            return False
+    return True
+
+
 def wrap_sample(y, seconds=3.0):
     """What the player hears ACROSS the loop point: tail then head, twice."""
     k = int(seconds * SR)
@@ -242,22 +338,24 @@ def wrap_sample(y, seconds=3.0):
     return np.concatenate([one, one])
 
 
-def process(key, path, xfade_s, apply_it, preview_dir, max_trim_db=3.0):
+def process(key, path, xfade_s, apply_it, preview_dir, max_trim_db=3.0, source=None, body_end_s=None):
     ## Adopt this file's own format before any analysis: every window size below
     ## is derived from SR, so reading it wrong mis-sizes the seam as well as the
     ## output.
     global SR, CH
-    SR, CH = probe(path)
-    y = decode(path)
+    ## --source re-folds from the UNFOLDED master: the manifest's file is already folded, and folding it again stacks two blends.
+    src = source or path
+    SR, CH = probe(src)
+    y = decode(src)
     if len(y) < SR * 10:
         return key, "unreadable or too short", None
     dur = len(y) / SR
     body_db = db(y[: max(SR, len(y) - int(30 * SR))])
 
-    seam_n = int(SEAM_S * SR)
-    wrap_step = db(y[:seam_n]) - db(y[-seam_n:])
-    if wrap_step <= WRAP_JUMP_DB:
-        return key, "SKIP wrap steps only %+.1f dB at a %.1fs seam - it already loops" % (wrap_step, SEAM_S), None
+    worst = worst_wrap_step(y)
+    if worst is None or worst[0] <= WRAP_JUMP_DB - REENCODE_MARGIN_DB:
+        step, ws = worst if worst else (float("nan"), SEAM_S)
+        return key, "SKIP wrap steps at most %+.1f dB (%.0fms window) - it already loops" % (step, ws * 1000), None
 
     xfade_n = int(xfade_s * SR)
     attempts = 0
@@ -270,7 +368,9 @@ def process(key, path, xfade_s, apply_it, preview_dir, max_trim_db=3.0):
     # trim against a 3.0 bound.
     clipped = 0
     worst_gain = 0.0
-    for end in body_end_candidates(y, body_db):
+    ## --body-end pins the cut (e.g. a bar line); the default search steps back 0.5 s at a time and ignores the beat.
+    ends = [int(body_end_s * SR)] if body_end_s else body_end_candidates(y, body_db)
+    for end in ends:
         body = y[:end]
         if len(body) < xfade_n * 3:
             break
@@ -293,7 +393,7 @@ def process(key, path, xfade_s, apply_it, preview_dir, max_trim_db=3.0):
         ## itself must be flat. level_ok is body-relative and mis-reads sparse
         ## material; this one cannot, because it compares the two moments the
         ## player actually hears back to back.
-        seam_flat = abs(db(scaled[:seam_n]) - db(scaled[-seam_n:])) <= WRAP_OK_DB
+        seam_flat = wrap_flat(scaled)
         if level_ok and click_ok and seam_flat:
             chosen = (end, cand)
             break
@@ -308,6 +408,15 @@ def process(key, path, xfade_s, apply_it, preview_dir, max_trim_db=3.0):
         return key, "no cut point in %d tries gave a seam within %.0f dB of body (%d also over the trim bound)" % (
             attempts, SEAM_TOLERANCE_DB, clipped), None
     end, out = chosen
+    ## The level and click checks above pass a fold whose two layers disagree on the beat; this one does not.
+    off_ms = fold_offset_ms(y, end, xfade_n, SR)
+    if off_ms is not None and abs(off_ms) > FOLD_OFFBEAT_MS:
+        p = beat_period(y[:end], SR)
+        suggest = end / SR - off_ms / 1000.0
+        if suggest > end / SR:
+            suggest -= p
+        return key, ("fold is %+.0f ms off the beat (%.1f BPM): every hit in the %.1f s blend would flam. "
+                     "Cut on the beat grid: --body-end %.3f" % (off_ms, 60.0 / p, xfade_s, suggest)), None
     body = y[:end]
     peak = float(np.max(np.abs(out)))
     # These beds are mastered near full scale, so summing head over tail
@@ -405,7 +514,42 @@ def process(key, path, xfade_s, apply_it, preview_dir, max_trim_db=3.0):
     return key, None, info
 
 
+def selftest():
+    """Pure: click tracks synthesised in memory. No file opened, no subprocess, nothing written."""
+    sr = 24000
+    period = 0.5
+    n = int(16.0 * sr)
+    y = np.zeros(n)
+    burst_n = int(0.03 * sr)
+    burst = np.random.default_rng(7).standard_normal(burst_n) * np.exp(-np.linspace(0, 8, burst_n))
+    t = 0.1
+    while t + 0.03 < 16.0:
+        i = int(t * sr)
+        y[i:i + burst_n] += burst
+        t += period
+    y += 0.05 * np.sin(2 * np.pi * 110 * np.arange(n) / sr)
+    fails = []
+    p = beat_period(y, sr)
+    if p is None or abs(p - period) > 0.002:
+        fails.append("beat_period read %s s on a 0.500 s click track" % p)
+    xf = int(2.0 * sr)
+    on = fold_offset_ms(y, int(14.0 * sr), xf, sr)
+    off = fold_offset_ms(y, int(14.1 * sr), xf, sr)
+    if on is None or abs(on) > FOLD_OFFBEAT_MS:
+        fails.append("a fold 24 beats in read %s ms off (must be on the beat)" % on)
+    if off is None or abs(off) <= FOLD_OFFBEAT_MS:
+        fails.append("a fold 24.2 beats in read %s ms off (must be refused: ~100 ms)" % off)
+    for f in fails:
+        print("SELFTEST FAIL:", f)
+    print("selftest: beat %.4f s, on-grid fold %+.1f ms, off-grid fold %+.1f ms -> %s"
+          % (p or -1, on if on is not None else float("nan"), off if off is not None else float("nan"),
+             "ok" if not fails else "FAILED"))
+    return 0 if not fails else 1
+
+
 def main():
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", action="append", default=[],
                     help="track key; repeatable. Default: every looping bed that needs it.")
@@ -415,6 +559,10 @@ def main():
                          "A hot master whose head and tail sum constructively can need more; "
                          "raising this makes the WHOLE track quieter, so it is a mix decision.")
     ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--source", metavar="PATH", default=None,
+                    help="decode this UNFOLDED master instead of the manifest's file (one --only)")
+    ap.add_argument("--body-end", type=float, default=None, metavar="S",
+                    help="cut the body exactly here, in seconds; pick a bar line so the fold is on the beat")
     ap.add_argument("--preview", metavar="DIR", nargs="?", const="tmp/loop_preview",
                     default=None, help="write before/after wrap audio for listening")
     args = ap.parse_args()
@@ -426,6 +574,8 @@ def main():
     tracks = doc["tracks"]
 
     keys = args.only or [k for k, v in tracks.items() if v.get("loop") and v.get("file")]
+    if (args.source or args.body_end) and len(args.only) != 1:
+        sys.exit("--source and --body-end describe ONE track: pass exactly one --only")
     missing = [k for k in keys if k not in tracks]
     if missing:
         sys.exit("not in the manifest: %s" % ", ".join(missing))
@@ -436,7 +586,8 @@ def main():
         path = tracks[key].get("file", "")
         if not path or not os.path.exists(path):
             continue
-        k, why, info = process(key, path, args.xfade, args.apply, args.preview, args.max_trim)
+        k, why, info = process(key, path, args.xfade, args.apply, args.preview, args.max_trim,
+                               args.source, args.body_end)
         if why:
             if why.startswith("SKIP "):
                 skipped.append(key)

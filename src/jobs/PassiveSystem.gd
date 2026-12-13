@@ -256,7 +256,7 @@ func _create_default_passives() -> void:
 			"id": "autobattle_verbs",
 			"name": "Autobattle Verbs",
 			"category": PassiveCategory.META,
-			"description": "Unlocks advanced autobattle conditionals",
+			"description": "Unlocks advanced autobattle conditionals (Currently no effect)",
 			"meta_effects": {
 				"autobattle_advanced": true
 			}
@@ -286,6 +286,13 @@ func _create_default_passives() -> void:
 
 
 ## Passive management
+## For a caller that wants the passive ON rather than a toggle: JobSystem.assign_job already equips a job's roster passives, and a second equip_passive logged "equip failed".
+func ensure_equipped(combatant: Combatant, passive_id: String) -> bool:
+	if combatant != null and is_instance_valid(combatant) and passive_id in combatant.equipped_passives:
+		return true
+	return equip_passive(combatant, passive_id)
+
+
 func equip_passive(combatant: Combatant, passive_id: String) -> bool:
 	"""Equip a passive to a combatant."""
 	if not combatant or not is_instance_valid(combatant):
@@ -347,6 +354,17 @@ func has_meta_effect(combatant: Combatant, key: String) -> bool:
 	return false
 
 
+## True when an EQUIPPED passive pays off at low HP (a conditional_mods key "hp_below_N", e.g. Last Stand).
+func rewards_low_hp(combatant: Combatant) -> bool:
+	if combatant == null or not is_instance_valid(combatant) or not ("equipped_passives" in combatant):
+		return false
+	for passive_id in combatant.equipped_passives:
+		for cond_key in (get_passive(str(passive_id)).get("conditional_mods", {}) as Dictionary).keys():
+			if str(cond_key).begins_with("hp_below_"):
+				return true
+	return false
+
+
 func get_passive_mods(combatant: Combatant) -> Dictionary:
 	"""Calculate total passive modifiers for a combatant"""
 	if not combatant or not is_instance_valid(combatant):
@@ -354,6 +372,9 @@ func get_passive_mods(combatant: Combatant) -> Dictionary:
 	var total_mods = {
 		"attack_multiplier": 1.0,
 		"defense_multiplier": 1.0,
+		## _compose_lens_mods drops any key absent HERE, so a lens tilt needs this seed as well as
+		## LensSystem.NEUTRAL_MODS. A passive needs neither — _compose_mod creates _multiplier keys.
+		"magic_defense_multiplier": 1.0,
 		"magic_multiplier": 1.0,
 		"speed_multiplier": 1.0,
 		"max_hp_multiplier": 1.0,

@@ -115,6 +115,32 @@ const AUTHORED_AHEAD := {
 const CONTROLS := ["attack_multiplier", "healing_multiplier"]
 
 
+## True when `key` is a `<stat>_multiplier` for a MODDABLE stat AND the derived loop that applies
+## them is present in Combatant. Both halves matter: the stat list alone would keep excusing these
+## keys after someone replaced the loop with something that reads none of them.
+func _consumed_by_the_derived_stat_loop(key: String, src: String) -> bool:
+	if not src.contains("stat + \"_multiplier\""):
+		return false
+	for stat in Combatant.MODDABLE_STATS:
+		if key == str(stat) + "_multiplier":
+			return true
+	return false
+
+
+## True when `key` is `<element>_damage_bonus` for an element some ability casts AND src holds the constructed read.
+func _consumed_by_the_element_bonus_read(key: String, src: String) -> bool:
+	if not key.ends_with("_damage_bonus") or not src.contains("_get_passive_meta_effect_sum(element + \"_damage_bonus\")"):
+		return false
+	var element := key.trim_suffix("_damage_bonus")
+	var abilities: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/abilities.json"))
+	if not (abilities is Dictionary):
+		return false
+	for a in (abilities as Dictionary).values():
+		if a is Dictionary and str((a as Dictionary).get("element", "")) == element:
+			return true
+	return false
+
+
 func _passives() -> Dictionary:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(PASSIVES))
 	return d.get("passives", d) if d is Dictionary else {}
@@ -197,12 +223,24 @@ func _unwired() -> Dictionary:
 			for key in b:
 				if src.contains(str(key)):
 					continue
+				## ⛔ A DERIVED CONSUMER, AND THE REASON THIS ARM BRIEFLY INVENTED FOUR UNWIRED
+				## PASSIVES. Combatant.recalculate_stats applies `stat + "_multiplier"` over
+				## MODDABLE_STATS, so hp_boost/mp_boost/reckless/glass_cannon are consumed with their
+				## literal appearing NOWHERE in src/. The header above promises this guard "can miss
+				## an unwired passive, never invent one" — a bare substring scan breaks that promise
+				## the moment a consumer stops spelling its keys out. Keyed to the LOOP'S OWN SOURCE
+				## so it retires itself: delete the loop and the literal scan takes back over.
+				if _consumed_by_the_derived_stat_loop(str(key), src):
+					continue
 				## The ONE constructed read in src/: _get_passive_meta_effect_sum(element
 				## + "_absorb"). Enumerated all 8 meta-effect call sites and every
 				## passive_mods index; this is the only non-literal argument, so it is the
 				## only key shape a text search cannot see. Bounded and exhausted rather
 				## than left as a stated caveat (cowir-sfx msg 3471).
 				if str(key).ends_with("_absorb"):
+					continue
+				## THIRD constructed read: BattleManager._element_damage_bonus reads _get_passive_meta_effect_sum(element + "_damage_bonus"); bounded to a real element and to that line existing.
+				if _consumed_by_the_element_bonus_read(str(key), src):
 					continue
 				## SECOND constructed read, surfaced once declaration lines stopped
 				## counting as consumers: PassiveSystem._conditional_key_satisfied()

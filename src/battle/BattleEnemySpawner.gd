@@ -49,7 +49,7 @@ const MONSTER_TYPES = [
 		"id": "slime",
 		"name": "Slime",
 		"color": Color(0.3, 0.8, 0.3),
-		"stats": {"max_hp": 800, "max_mp": 20, "attack": 100, "defense": 80, "magic": 50, "speed": 8},
+		"stats": {"max_hp": 80, "max_mp": 20, "attack": 10, "defense": 8, "magic": 5, "speed": 8},
 		"weaknesses": ["fire"],
 		"resistances": ["ice"]
 	},
@@ -57,7 +57,7 @@ const MONSTER_TYPES = [
 		"id": "bat",
 		"name": "Bat",
 		"color": Color(0.4, 0.3, 0.5),
-		"stats": {"max_hp": 500, "max_mp": 15, "attack": 120, "defense": 50, "magic": 60, "speed": 18},
+		"stats": {"max_hp": 50, "max_mp": 15, "attack": 12, "defense": 5, "magic": 6, "speed": 18},
 		"weaknesses": ["fire", "lightning"],
 		"resistances": []
 	},
@@ -65,7 +65,7 @@ const MONSTER_TYPES = [
 		"id": "mushroom",
 		"name": "Fungoid",
 		"color": Color(0.6, 0.4, 0.3),
-		"stats": {"max_hp": 1000, "max_mp": 25, "attack": 80, "defense": 120, "magic": 100, "speed": 5},
+		"stats": {"max_hp": 100, "max_mp": 25, "attack": 8, "defense": 12, "magic": 10, "speed": 5},
 		"weaknesses": ["fire"],
 		"resistances": ["poison"]
 	},
@@ -73,7 +73,7 @@ const MONSTER_TYPES = [
 		"id": "imp",
 		"name": "Imp",
 		"color": Color(0.8, 0.3, 0.3),
-		"stats": {"max_hp": 700, "max_mp": 50, "attack": 80, "defense": 80, "magic": 180, "speed": 14},
+		"stats": {"max_hp": 70, "max_mp": 50, "attack": 8, "defense": 8, "magic": 18, "speed": 14},
 		"weaknesses": ["ice", "holy"],
 		"resistances": ["fire", "dark"]
 	},
@@ -81,7 +81,7 @@ const MONSTER_TYPES = [
 		"id": "goblin",
 		"name": "Goblin",
 		"color": Color(0.5, 0.6, 0.3),
-		"stats": {"max_hp": 1200, "max_mp": 30, "attack": 150, "defense": 100, "magic": 80, "speed": 12},
+		"stats": {"max_hp": 120, "max_mp": 30, "attack": 15, "defense": 10, "magic": 8, "speed": 12},
 		"weaknesses": ["lightning"],
 		"resistances": []
 	},
@@ -89,7 +89,7 @@ const MONSTER_TYPES = [
 		"id": "skeleton",
 		"name": "Skeleton",
 		"color": Color(0.9, 0.9, 0.85),
-		"stats": {"max_hp": 900, "max_mp": 10, "attack": 140, "defense": 60, "magic": 30, "speed": 10},
+		"stats": {"max_hp": 90, "max_mp": 10, "attack": 14, "defense": 6, "magic": 3, "speed": 10},
 		"weaknesses": ["holy", "fire"],
 		"resistances": ["dark", "poison"]
 	},
@@ -97,7 +97,7 @@ const MONSTER_TYPES = [
 		"id": "wolf",
 		"name": "Dire Wolf",
 		"color": Color(0.4, 0.35, 0.3),
-		"stats": {"max_hp": 1100, "max_mp": 15, "attack": 180, "defense": 80, "magic": 40, "speed": 16},
+		"stats": {"max_hp": 110, "max_mp": 15, "attack": 18, "defense": 8, "magic": 4, "speed": 16},
 		"weaknesses": ["fire"],
 		"resistances": ["ice"]
 	},
@@ -105,7 +105,7 @@ const MONSTER_TYPES = [
 		"id": "ghost",
 		"name": "Specter",
 		"color": Color(0.7, 0.8, 0.9),
-		"stats": {"max_hp": 600, "max_mp": 80, "attack": 60, "defense": 40, "magic": 200, "speed": 14},
+		"stats": {"max_hp": 60, "max_mp": 80, "attack": 6, "defense": 4, "magic": 20, "speed": 14},
 		"weaknesses": ["holy"],
 		"resistances": ["physical", "dark"]
 	},
@@ -113,7 +113,7 @@ const MONSTER_TYPES = [
 		"id": "snake",
 		"name": "Viper",
 		"color": Color(0.3, 0.5, 0.2),
-		"stats": {"max_hp": 700, "max_mp": 30, "attack": 120, "defense": 70, "magic": 80, "speed": 20},
+		"stats": {"max_hp": 70, "max_mp": 30, "attack": 12, "defense": 7, "magic": 8, "speed": 20},
 		"weaknesses": ["ice"],
 		"resistances": ["poison"]
 	},
@@ -121,7 +121,7 @@ const MONSTER_TYPES = [
 		"id": "cave_rat",
 		"name": "Cave Rat",
 		"color": Color(0.45, 0.35, 0.3),
-		"stats": {"max_hp": 900, "max_mp": 15, "attack": 300, "defense": 80, "magic": 100, "speed": 14},
+		"stats": {"max_hp": 90, "max_mp": 15, "attack": 30, "defense": 8, "magic": 10, "speed": 14},
 		"weaknesses": ["fire"],
 		"resistances": []
 	},
@@ -129,7 +129,7 @@ const MONSTER_TYPES = [
 		"id": "rat_guard",
 		"name": "Rat Guard",
 		"color": Color(0.4, 0.35, 0.35),
-		"stats": {"max_hp": 1600, "max_mp": 25, "attack": 400, "defense": 180, "magic": 120, "speed": 11},
+		"stats": {"max_hp": 160, "max_mp": 25, "attack": 40, "defense": 18, "magic": 12, "speed": 11},
 		"weaknesses": ["lightning"],
 		"resistances": ["physical"]
 	}
@@ -349,6 +349,7 @@ func spawn_enemies() -> void:
 func spawn_from_data(enemy_data_array: Array) -> void:
 	"""Spawn enemies from pre-configured data dictionaries (used by autogrind system)"""
 	var enemy_names: Dictionary = {}
+	var encounter_has_boss: bool = false
 	var max_enemies = mini(enemy_data_array.size(), _scene.enemy_positions.size())
 
 	for i in range(max_enemies):
@@ -396,6 +397,19 @@ func spawn_from_data(enemy_data_array: Array) -> void:
 
 		# Store monster type ID for sprite selection
 		enemy.set_meta("monster_type", type_id)
+		## Autogrind builds its enemies as inline dicts, so there is no catalog entry to read `boss` from -- the
+		## flags ARE the dict. Without this an autogrind meta-boss fought as a random encounter: no boss banner,
+		## no boss music, no boss HP treatment, and the boss-damage passive and boss memory both stayed dark.
+		if data.get("is_meta_boss", false) or data.get("is_collapse_boss", false) \
+				or data.get("boss", false) or data.get("miniboss", false):
+			enemy.set_meta("is_boss", true)
+			enemy.set_meta("is_miniboss", true)  # For music selection, as spawn_forced_enemies does
+			encounter_has_boss = true
+		## Rare-encounter bonus (Hero Mimics 2.5x): BattleManager._get_battle_reward_multiplier reads this meta.
+		if data.has("reward_multiplier"):
+			enemy.set_meta("reward_multiplier", float(data["reward_multiplier"]))
+		if data.get("is_mimic", false):
+			enemy.set_meta("is_mimic", true)
 
 		# Add weaknesses/resistances from data
 		for weakness in data.get("weaknesses", []):
@@ -428,7 +442,12 @@ func spawn_from_data(enemy_data_array: Array) -> void:
 		else:
 			enemy_names[type_name] = 1
 
-	_scene.log_message("[color=gray]%s appeared![/color]" % encounter_count_phrase(enemy_names))
+	var phrase: String = encounter_count_phrase(enemy_names)
+	## Same tail as spawn_forced_enemies: the banner is emitted here, so the metas alone never reach it.
+	if encounter_has_boss:
+		_announce_boss_banner(["[color=yellow]   %s appeared![/color]" % phrase])
+	else:
+		_scene.log_message("[color=gray]%s appeared![/color]" % phrase)
 
 	_scene._update_ui()
 
@@ -445,6 +464,9 @@ func spawn_forced_enemies() -> void:
 
 	var enemy_names: Array = []
 	var is_boss_battle = false
+	var intro_spoken_by: String = GameState.boss_intro_cutscene_for if GameState else ""
+	if GameState:
+		GameState.boss_intro_cutscene_for = ""
 
 	for i in range(_scene.forced_enemies.size()):
 		var enemy_id = _scene.forced_enemies[i]
@@ -481,6 +503,11 @@ func spawn_forced_enemies() -> void:
 			# Store dialogue data for this boss
 			if monster_data.has("dialogue"):
 				_scene._boss_dialogue_data = monster_data["dialogue"]
+				## A duel retry already heard this intro (spec 2026-06-30: retry drops straight to battle); copy, the row is the cached database.
+				if intro_spoken_by == enemy_id:
+					var dlg: Dictionary = (monster_data["dialogue"] as Dictionary).duplicate(true)
+					dlg.erase("intro")
+					_scene._boss_dialogue_data = dlg
 
 		# Set abilities from monster data so AI can use them
 		if monster_data.has("abilities"):
@@ -530,13 +557,10 @@ func spawn_forced_enemies() -> void:
 
 	# Announcement based on battle type
 	if is_boss_battle:
-		_scene.log_message("")
-		_scene.log_message("[color=%s]═══════════════════════════════[/color]" % AccessibilityPalette.penalty_bbcode())
-		_scene.log_message("[color=orange]   👑  BOSS BATTLE!  👑[/color]")
+		var boss_lines: Array[String] = []
 		for enemy_name in enemy_names:
-			_scene.log_message("[color=yellow]   %s appeared![/color]" % enemy_name)
-		_scene.log_message("[color=%s]═══════════════════════════════[/color]" % AccessibilityPalette.penalty_bbcode())
-		_scene.log_message("")
+			boss_lines.append("[color=yellow]   %s appeared![/color]" % enemy_name)
+		_announce_boss_banner(boss_lines)
 	else:
 		for enemy_name in enemy_names:
 			_scene.log_message("[color=yellow]%s appeared![/color]" % enemy_name)
@@ -544,10 +568,27 @@ func spawn_forced_enemies() -> void:
 	_scene._update_ui()
 
 
+## Shared so the two spawn paths cannot drift. This was a block gated on a LOCAL
+## inside spawn_forced_enemies, so a boss reached from exploration got no banner
+## at all — zero in struktured's whole 2026-10-05 session, Mordaine included.
+func _announce_boss_banner(body: Array[String], title: String = "[color=orange]   👑  BOSS BATTLE!  👑[/color]") -> void:
+	var rule: String = "[color=%s]═══════════════════════════════[/color]" % AccessibilityPalette.penalty_bbcode()
+	_scene.log_message("")
+	_scene.log_message(rule)
+	_scene.log_message(title)
+	for line in body:
+		_scene.log_message(line)
+	_scene.log_message(rule)
+	_scene.log_message("")
+
+
 ## "<species>@elite" is not a catalog key. The base species is. Empty when this id is not that marker.
 func _encounter_base_id(enemy_id: String, monsters_data: Dictionary) -> String:
 	if EncounterSystem == null:
 		return ""
+	if EncounterSystem.spawn_level_of(enemy_id) > 0:
+		var species: String = EncounterSystem.spawn_base_id(enemy_id)
+		return species if monsters_data.has(species) else ""
 	var suffix := str(EncounterSystem.ELITE_SUFFIX)
 	if suffix == "" or not enemy_id.ends_with(suffix):
 		return ""
@@ -590,13 +631,20 @@ func spawn_encounter_enemies() -> void:
 
 	var max_enemies = mini(valid_ids.size(), _scene.enemy_positions.size())
 	var enemy_names: Dictionary = {}
+	var encounter_has_boss: bool = false
+	var intro_spoken_by: String = GameState.boss_intro_cutscene_for
+	GameState.boss_intro_cutscene_for = ""
 
 	for i in range(max_enemies):
 		var enemy_id: String = str(valid_ids[i])
 		var base_id := _encounter_base_id(enemy_id, monsters_data)
 		var elite_data: Dictionary = {}
-		if base_id != "":
+		var is_field_elite := false
+		if base_id != "" and EncounterSystem.spawn_level_of(enemy_id) > 0:
+			elite_data = EncounterSystem._create_enemy_data(enemy_id)   # a floor's re-levelled spawn
+		elif base_id != "":
 			elite_data = _scaled_field_elite_data(base_id)
+			is_field_elite = true
 		else:
 			base_id = enemy_id
 		var monster_data: Dictionary = monsters_data[base_id]
@@ -648,11 +696,42 @@ func spawn_encounter_enemies() -> void:
 		if not elite_data.is_empty():
 			enemy.set_meta("exp_reward", int(elite_data.get("exp_reward", 0)))
 			enemy.set_meta("gold_reward", int(elite_data.get("gold_reward", 0)))
+			if int(elite_data.get("spawn_level", 0)) > 0:
+				enemy.set_meta("spawn_level", int(elite_data["spawn_level"]))
 
 		# Set abilities from monster data so AI can use them
 		var ability_source: Dictionary = elite_data if not elite_data.is_empty() else monster_data
 		if ability_source.has("abilities"):
 			enemy.job = {"abilities": ability_source["abilities"], "name": str(stats.get("name", base_id))}
+
+		# Every exploration battle arrives here: GameLoop passes is_encounter=true
+		# for ALL of them, bosses included, so the dragons / Warden / Mordaine
+		# took this path and never got the flag spawn_forced_enemies sets at :481.
+		if monster_data.get("boss", false) or monster_data.get("miniboss", false):
+			enemy.set_meta("is_boss", true)
+			enemy.set_meta("is_miniboss", true)
+			encounter_has_boss = true
+			if monster_data.has("dialogue"):
+				## The dungeon's boss_cutscene_id is the intro on this path (12 of 12 declare one), and an
+				## in-battle intro ALSO skips BattleManager.start_battle at BattleScene:885. Copy, never
+				## erase in place: load_monsters_data returns the cached EncounterSystem.monster_database.
+				var dlg: Dictionary = (monster_data["dialogue"] as Dictionary).duplicate(true)
+				## Only a door whose cutscene just spoke the intro drops it; a floor re-level or a pool miniboss has no cutscene.
+				if intro_spoken_by == base_id:
+					dlg.erase("intro")
+				_scene._boss_dialogue_data = dlg
+		elif is_field_elite and not encounter_has_boss and EncounterSystem.has_method("field_elite_lines"):
+			## No cutscene precedes an elite, so its intro stays; it speaks without becoming a boss (no banner, no boss music).
+			var elite_lines: Dictionary = EncounterSystem.field_elite_lines(base_id)
+			if not elite_lines.is_empty():
+				enemy.set_meta("field_elite_speaker", true)
+				_scene._boss_dialogue_data = elite_lines
+		elif not is_field_elite and not encounter_has_boss and _scene.get("autogrind_console_mode") != true and _pool_intro_lines(base_id, monster_data).size() > 0:
+			## A pool monster's monsters.json intro plays on its first live sighting only; the fight's first unheard species speaks.
+			var existing = _scene._boss_dialogue_data
+			if not (existing is Dictionary and not (existing as Dictionary).is_empty()):
+				enemy.set_meta("pool_intro_speaker", true)
+				_scene._boss_dialogue_data = _pool_intro_lines(base_id, monster_data)
 
 		# Store Masterite metadata for specialized AI
 		if monster_data.get("masterite", false):
@@ -689,7 +768,11 @@ func spawn_encounter_enemies() -> void:
 		else:
 			enemy_names[display_name] = 1
 
-	_scene.log_message("[color=gray]%s appeared![/color]" % encounter_count_phrase(enemy_names))
+	var phrase: String = encounter_count_phrase(enemy_names)
+	if encounter_has_boss:
+		_announce_boss_banner(["[color=yellow]   %s appeared![/color]" % phrase])
+	else:
+		_scene.log_message("[color=gray]%s appeared![/color]" % phrase)
 
 	_scene._update_ui()
 
@@ -727,6 +810,20 @@ func load_monsters_data() -> Dictionary:
 	return json.data
 
 
+## intro + low_hp of a non-boss species whose first-sighting intro this save has not heard; {} otherwise.
+func _pool_intro_lines(species: String, monster_data: Dictionary) -> Dictionary:
+	var dlg = monster_data.get("dialogue", {})
+	if not (dlg is Dictionary) or not (dlg as Dictionary).has("intro") or GameState == null:
+		return {}
+	if not GameState.has_method("pool_intro_heard") or GameState.pool_intro_heard(species):
+		return {}
+	var out := {}
+	for key in ["intro", "low_hp"]:
+		if (dlg as Dictionary).has(key):
+			out[key] = (dlg[key] as Array).duplicate()
+	return out
+
+
 func spawn_miniboss() -> void:
 	"""Spawn a single miniboss enemy"""
 	# Pick a random miniboss
@@ -740,6 +837,14 @@ func spawn_miniboss() -> void:
 
 	# Store monster type ID for sprite selection
 	enemy.set_meta("monster_type", boss_type["id"])
+	## This door had no dialogue at all; it speaks its monsters.json row like the pool roll does (no cutscene precedes it).
+	var row: Dictionary = load_monsters_data().get(str(boss_type["id"]), {})
+	if row.get("dialogue", null) is Dictionary:
+		_scene._boss_dialogue_data = (row["dialogue"] as Dictionary).duplicate(true)
+	## BOTH, as the other three spawn paths do for any monster flagged boss or miniboss. These two ARE
+	## flagged miniboss in monsters.json, so the same Cave Troll was a boss through an encounter and an
+	## ordinary enemy through this door -- five is_boss consumers have no is_miniboss fallback.
+	enemy.set_meta("is_boss", true)
 	enemy.set_meta("is_miniboss", true)
 
 	# Add weaknesses/resistances
@@ -759,12 +864,9 @@ func spawn_miniboss() -> void:
 
 	_scene.test_enemies.append(enemy)
 
-	# Epic announcement!
-	_scene.log_message("")
-	_scene.log_message("[color=%s]═══════════════════════════════[/color]" % AccessibilityPalette.penalty_bbcode())
-	_scene.log_message("[color=orange]   ⚔️  MINIBOSS BATTLE!  ⚔️[/color]")
-	_scene.log_message("[color=yellow]   %s appeared![/color]" % boss_type["name"])
-	_scene.log_message("[color=%s]═══════════════════════════════[/color]" % AccessibilityPalette.penalty_bbcode())
-	_scene.log_message("")
+	## Through the shared banner, keeping its own title: a hand-rolled copy of these six lines is what
+	## the helper's "so the two spawn paths cannot drift" comment exists to prevent.
+	_announce_boss_banner(["[color=yellow]   %s appeared![/color]" % boss_type["name"]],
+		"[color=orange]   ⚔️  MINIBOSS BATTLE!  ⚔️[/color]")
 
 	_scene._update_ui()

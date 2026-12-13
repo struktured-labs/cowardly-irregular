@@ -231,8 +231,39 @@ func test_keep_music_defaults_off_for_every_other_scene() -> void:
 		var parsed = JSON.parse_string(_read("%s/%s" % [CUTSCENE_DIR, f]))
 		if parsed is Dictionary and bool(parsed.get("keep_music", false)):
 			opted.append(f)
-	assert_eq(opted, ["world1_mordaine_watch_road.json"],
-		"only the ambient road beat should opt out of the music fade so far — a new opt-in is fine, but it's a deliberate audio change worth noticing: %s" % str(opted))
+	## The village introductions joined 2026-10-12: each plays on first entry to a village that has
+	## just armed its OWN bed (village_harmonia, village_maple_heights...), so fading it out to play a
+	## GENERIC world bed scored the player's first impression with the wrong music and handed the
+	## village its theme back only once the scene ended. They keep the bed instead of naming one.
+	## world2_oak_street_npcs keeps its entry while UNWIRED: the opt-in is a property of the scene,
+	## which still plays inside a map that owns a bed, not of whether GameLoop dispatches it today.
+	## world1_scriptura_rogue_door joined 2026-10-31: one Rogue line said over the live plaza on entry; fading the
+	## plaza bed for a single remark would announce it louder than the remark itself.
+	## world1_prologue joined 2026-11-02 (#764): it keeps the bed so the conscription song plays once and
+	## then crossfades to the town theme via music_after, instead of a restart when the scene ends.
+	## The three W1 masterite beats joined 2026-12-01: each names its fight's own theme and goes straight into
+	## that fight, so restoring the village bed at the end restarted the theme from 0 under the battle flash.
+	assert_eq(opted, [
+			"world1_arbiter_encounter.json",
+			"world1_curator_encounter.json",
+			"world1_eldertree_npcs.json",
+			"world1_frosthold_npcs.json",
+			"world1_grimhollow_npcs.json",
+			"world1_harmonia_npcs.json",
+			"world1_ironhaven_npcs.json",
+			"world1_mordaine_watch_road.json",
+			"world1_prologue.json",
+			"world1_sandrift_npcs.json",
+			"world1_scriptura_rogue_door.json",
+			"world1_tempo_encounter.json",
+			"world2_maple_heights_npcs.json",
+			"world2_oak_street_npcs.json",
+			"world3_brasston_npcs.json",
+			"world4_rivet_row_npcs.json",
+			"world5_node_prime_npcs.json",
+			"world6_vertex_npcs.json",
+		],
+		"a new keep_music opt-in is fine, but it is a deliberate audio change worth noticing — declare it here: %s" % str(opted))
 
 
 func test_spawn_actor_consumes_at_offset() -> void:

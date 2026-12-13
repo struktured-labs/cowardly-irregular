@@ -15,6 +15,13 @@ const MAP_WIDTH: int = 18
 const MAP_HEIGHT: int = 16
 
 
+## Drawn building art per block, keyed by the block's top-left cell (manifest building_art, T1).
+const BUILDING_ART := {
+	Vector2i(5, 3): "vertex_rest",
+	Vector2i(11, 3): "vertex_exchange",
+}
+
+
 ## ---- BaseVillage hooks ----
 
 func _get_area_id() -> String:
@@ -33,8 +40,11 @@ func _get_map_pixel_size() -> Vector2i:
 	return Vector2i(MAP_WIDTH * TILE_SIZE, MAP_HEIGHT * TILE_SIZE)
 
 
+## ⛔ WAS (9,6), WHERE The Keeper lost two cells and the monolith examine lost four. Interaction is nearest-by-anchor and SAVE_RADIUS is 48 px — 1.5
+## cells — so a crystal contests presses well beyond its own tile. Smallest move that resolves
+## correctly in BOTH directions under the real probe, out of candidates ordered by distance.
 func _get_save_point_position() -> Vector2:
-	return Vector2(9 * TILE_SIZE, 6 * TILE_SIZE)
+	return Vector2(9 * TILE_SIZE, 8 * TILE_SIZE)
 
 
 func _get_player_spawn_fallback() -> Vector2:
@@ -78,6 +88,12 @@ func _generate_map() -> void:
 			if char == "X" and not spawn_points.has("exit"):
 				spawn_points["exit"] = Vector2(x * TILE_SIZE + TILE_SIZE / 2, y * TILE_SIZE + TILE_SIZE / 2)
 
+	# Vertex builds no derived layers, so keep the glyph rows the drawn buildings flood from (BaseVillage._spawn_building_art).
+	_map_rows = map_data
+	# Vertex builds no derived layers, so centre its exit here (BaseVillage.exit_centre_of).
+	var exit_at := exit_centre_of(map_data, TILE_SIZE)
+	if exit_at != Vector2.INF:
+		spawn_points["exit"] = exit_at
 	spawn_points["entrance"] = Vector2(9 * TILE_SIZE, 8 * TILE_SIZE)
 	spawn_points["default"] = spawn_points["entrance"]
 	spawn_points["vertex_entrance"] = spawn_points["entrance"]
@@ -135,7 +151,8 @@ func _setup_buildings() -> void:
 	recall.shop_name = "The Recall"
 	recall.shop_type = VillageShopScript.ShopType.WHITE_MAGIC
 	recall.keeper_name = "The Archivist"
-	recall.position = Vector2(7.5 * TILE_SIZE, 4 * TILE_SIZE)
+	## One cell clear of the Rest: at 7.5 its stall reached into that building, so the Rest's one drawn door had two claimants and stood between them.
+	recall.position = Vector2(8.5 * TILE_SIZE, 4 * TILE_SIZE)
 	buildings.add_child(recall)
 
 	# === THE REMAINDER (Equipment) ===
@@ -153,6 +170,8 @@ func _setup_buildings() -> void:
 	# final boss).
 	spawn_points["threshold_exit"] = Vector2(11 * TILE_SIZE, 8 * TILE_SIZE)
 	_add_interior_door("ThresholdDoor", "vertex_threshold", "Enter The Threshold", Vector2(11 * TILE_SIZE, 7 * TILE_SIZE))
+	## LAST, so the doors and stalls it must defer to already exist.
+	_spawn_building_art(BUILDING_ART)
 
 
 func _setup_treasures() -> void:
@@ -208,3 +227,69 @@ func _setup_npcs() -> void:
 		"Thank you. That's an odd kind of gift."
 	])
 	npcs.add_child(absence)
+
+	# The Shopkeeper, at the Exchange's corner: gives world6_the_last_thing
+	var shopkeeper = _create_npc("The Shopkeeper", "shopkeeper", Vector2(13 * TILE_SIZE, 2 * TILE_SIZE), [
+		"...",
+		"I'll be here. Being here is the part I've always been good at."
+	])
+	shopkeeper.npc_id = "last_shopkeeper_w6"
+	npcs.add_child(shopkeeper)
+
+	# The Traveler, by the way out toward the Calibrant: gives world6_before_she_left once the Shopkeeper's quest is done
+	var traveler = _create_npc("The Traveler", "mysterious", Vector2(14 * TILE_SIZE, 13 * TILE_SIZE), [
+		"I've walked through every world you have. After you, mostly.",
+		"Walking is always still available. That's been the whole problem."
+	])
+	traveler.sprite_archetype = "traveler"  # draws her own traveler sheet in each world; plain "mysterious" is the hooded figure
+	traveler.npc_id = "traveler_w6"
+	npcs.add_child(traveler)
+	_place_masterites()
+
+
+## W6's three village Masterites. The Null Chamber already fights curator_abstract; these are the other
+## three, each writing the flag its world6_fragment_* reveal waits on. With these, all four abstract
+## Masterites the Calibrant's intro names on screen can actually be met.
+func _place_masterites() -> void:
+	var MasteriteScript = load("res://src/exploration/MasteriteEncounter.gd")
+	if MasteriteScript == null:
+		return
+
+	## The west half of the row-7/8 band, on the way to The Shape.
+	var warden = MasteriteScript.new()
+	warden.archetype = "warden"
+	warden.monster_id = "masterite_warden_abstract"
+	warden.defeat_flag_name = "cutscene_flag_warden_abstract_defeated"
+	warden.prereq_flag = "cutscene_flag_world6_chapter1_complete"
+	warden.display_name = "Warden of Form"
+	warden.cutscene_id = "world5_warden_intro"
+	warden.position = Vector2(6 * TILE_SIZE,8 * TILE_SIZE)
+	npcs.add_child(warden)
+
+	## The lower band, which every walk to the exit crosses.
+	var tempo = MasteriteScript.new()
+	tempo.archetype = "tempo"
+	tempo.monster_id = "masterite_tempo_abstract"
+	tempo.defeat_flag_name = "cutscene_flag_tempo_abstract_defeated"
+	tempo.prereq_flag = "cutscene_flag_world6_chapter2_complete"
+	tempo.display_name = "Tempo of Sequence"
+	tempo.cutscene_id = "world5_tempo_intro"
+	tempo.position = Vector2(12 * TILE_SIZE,11 * TILE_SIZE)
+	npcs.add_child(tempo)
+
+	## The east end of the same band, clear of the Threshold door at (11,7).
+	var arbiter = MasteriteScript.new()
+	arbiter.archetype = "arbiter"
+	arbiter.monster_id = "masterite_arbiter_abstract"
+	arbiter.defeat_flag_name = "cutscene_flag_arbiter_abstract_defeated"
+	arbiter.prereq_flag = "cutscene_flag_world6_chapter3_complete"
+	arbiter.display_name = "Arbiter of Function"
+	arbiter.cutscene_id = "world5_arbiter_intro"
+	arbiter.position = Vector2(13 * TILE_SIZE,8 * TILE_SIZE)
+	npcs.add_child(arbiter)
+
+
+## No ambient walkers, by measurement: four shops, a door, five NPCs and three masterites fill every floor island,
+## so no 5-cell line clears them. Vertex stays sparse by design; anyone added here would stand in someone's way.
+func _get_ambient_walkers() -> Array:
+	return []

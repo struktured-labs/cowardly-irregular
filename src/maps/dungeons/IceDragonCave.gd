@@ -1,8 +1,10 @@
 extends DragonCave
 class_name IceDragonCaveScene
 
-## Glacial Sanctum - Ice Dragon Glacius awaits on Floor 5 (struktured 2026-09-06 depth pass).
-## Frozen-lake open floors (i) alternate with narrow crevasse corridors; one lever, one portal shortcut, one ambush plate.
+## Glacial Sanctum - Ice Dragon Glacius awaits on Floor 5 (struktured 2026-09-06 depth pass; 2026-10-06 maze
+## pass; 2026-10-07 required-gate pass). Frozen-lake open floors (i) and a lever shortcut on floor 1. Floors
+## 2-4 each gate the stairs down: floor 2 a lever (flip), floor 3 an ice-slide crossing over a lava barrier
+## (only crossable while sliding), floor 4 a blast-charge vault (Q/Z).
 
 func _init() -> void:
 	cave_name = "Glacial Sanctum"
@@ -16,7 +18,7 @@ func _init() -> void:
 	floor_layouts = {
 		1: [
 			"MMMMMMMMMMMMMMMMMMMM",
-			"MMiiiiiiiiiiiiiiM..M",
+			"MMibiiiiiiiiibiiM..M",
 			"MMiiiiiLiiUiiiiiM.TM",
 			"MMiiiiiiiiiiiiiiM..M",
 			"MMiiiiiiiiiiiiiiiMMM",
@@ -24,7 +26,7 @@ func _init() -> void:
 			"MMMiMMMMMMMMMMMMiMMM",
 			"MMMiMMMMMMMMMMMMiMMM",
 			"MMiiiiiiiiiiiiiiiiMM",
-			"MMiiiiiiiiiiiiiiiiMM",
+			"MMiiiiiiiSiiiiiiiiMM",
 			"MMiiiiiiiiiiiiiiiiMM",
 			"MMiiiDiiiiiiiiiiiiMM",
 			"MMiiiiiiiTiiiiiiiiMM",
@@ -34,55 +36,55 @@ func _init() -> void:
 		],
 		2: [
 			"MMMMMMMMMMMMMMMMMMMM",
-			"MMMMMMMMMMMMMMMMMMMM",
-			"MM................MM",
-			"MM.MMMMMMMMMMMMMM.MM",
-			"MMSMMMMMMMMMMMMMM.MM",
-			"MM.MMMMMMMMMMMMMM.MM",
-			"MM.......MMMMMMMM.MM",
-			"MM.MMMMM.MMMMMMMM.MM",
-			"MM.MMMMM.MMMMMMMM.MM",
-			"MM.MMMMM.MMMMMMMM.MM",
-			"MM.MMMMM......T...MM",
-			"MM.MMMMMMMMMMMMMMMMM",
-			"MM.MMMMMMMMMMMMMMMMM",
-			"MM..D.....U.......MM",
+			"MD....MT......M...MM",
+			"M.MMM.MMMMM.M.M.M.MM",
+			"M..TM.M.....M.M.M.MM",
+			"M.MMM.M.MMMMM.M.M.MM",
+			"M...M.M...M.M...M.MM",
+			"M.M.M.M.M.M.MMMMM.MM",
+			"MLM.M.M.M.M...M...MM",
+			"MMM.M.MMM.M.MMM.M.MM",
+			"M...M...M.M...M...MM",
+			"M.MMMMM.M.M.M.MMM.MM",
+			"M.M...M...M.M.M...MM",
+			"M.M.M.MMMMM.M.M.MMMM",
+			"M...M.......M...MUMM",
 			"MMMMMMMMMMMMMMMMMMMM",
 			"MMMMMMMMMMMMMMMMMMMM",
 		],
 		3: [
 			"MMMMMMMMMMMMMMMMMMMM",
-			"MMMMMMMMMMMMMMMMMMMM",
-			"MMiiiiiiiiiiiiiiiiMM",
-			"MMiiiiiiiiiiiiiiiiMM",
-			"MMiiTiiiiiiiiiiiiiMM",
-			"MMiiiiiiiiiiiiiiiiMM",
-			"MMiiiiiiiiiiiiiiiiMM",
-			"MMiiiiiiiiiiiiiiiiMM",
-			"MMiiiiiiiiiiiiiiiiMM",
-			"MMiiiiiiiiiiiiiiiiMM",
-			"MMiiiiiiiiiiiiibiiMM",
-			"MMiiiiiiiiiiiiiiiiMM",
-			"MMiiDiiiiiUiiiiiiiMM",
-			"MMiiiiiiiiiiiiiiiiMM",
+			"MD..........M.....MM",
+			"MMMMMMMMMMM.M.MMM.MM",
+			"M.....M...M.M.M...MM",
+			"M.M.MMM.M.M.M.MMM.MM",
+			"M.M.....M...M...M.MM",
+			"M.MMMMMMMMMMM.M.M.MM",
+			"M.M.............M.MM",
+			"M.M.M.MMMMM.MMMMMMMM",
+			"M.M.M.......ijjjjjMM",
+			"M.M.M.MMMMMMMjjjjjMM",
+			"M...M...M...MlllllMM",
+			"MMMMMMM.MMM.MjjjjjMM",
+			"M...........MjjjjUMM",
 			"MMMMMMMMMMMMMMMMMMMM",
 			"MMMMMMMMMMMMMMMMMMMM",
 		],
 		4: [
 			"MMMMMMMMMMMMMMMMMMMM",
-			"MMMMMMMMMMMMMMMMMMMM",
-			"MM..D...........MMMM",
-			"MM..............MMMM",
-			"MM........H.....MMMM",
-			"MMMMMMMMM.MMMMMMMMMM",
-			"MMMMMMMMM.MMMMMMMMMM",
-			"MM..............MMMM",
-			"MM..............MMMM",
-			"MM..............MMMM",
-			"MMMMMMMMMMMMMM.MMMMM",
-			"MM..............M..M",
-			"MM..L...........M.TM",
-			"MM........U.....M..M",
+			"MD........MTM.....MM",
+			"M.MMMMMMM.M.M.M.MMMM",
+			"M..H....M.M...M...MM",
+			"M.MMM.M.M.MMMMMMM.MM",
+			"M.M...MTM.M.......MM",
+			"M.M.MMMMM.M.MMMMM.MM",
+			"MQM.....M.M.M...M.MM",
+			"MMMMMMM.M.M.M.M.M.MM",
+			"M...M...M.M.M.M.M.MM",
+			"M.M.M.MMM.M.M.MMM.MM",
+			"M.....M...M.M.M...MM",
+			"M.MMMMM.MMM.M.M.MMMM",
+			"M.......Z...M....UMM",
 			"MMMMMMMMMMMMMMMMMMMM",
 			"MMMMMMMMMMMMMMMMMMMM",
 		],
@@ -97,7 +99,7 @@ func _init() -> void:
 			"MiiiiiiiiiiiiiiiiiiM",
 			"MiiiiiiiiiiiiiiiiiiM",
 			"MiiiiiiiiiiiiiiiiiiM",
-			"MiiiiiiiiiiiiiibiiiM",
+			"MiiiiiiiiiiiiiiiiiiM",
 			"MiiiiiiiiiiiiiiiiiiM",
 			"MiiiTiiiiiiiiiiiiiiM",
 			"MiiiiiiiiDiiiiiiiiiM",
@@ -110,18 +112,22 @@ func _init() -> void:
 		1: {"entrance": Vector2(10, 11)},
 	}
 
+	## Each floor re-levels its species ("@L<n>") toward the boss, so the cave is a fight and pays its level's EXP.
 	floor_encounter_pools = {
-		1: ["ice_wolf", "bat"],
-		2: ["ice_wolf", "skeleton", "bat"],
-		3: ["ice_wolf", "bat"],
-		4: ["ice_wolf", "skeleton", "bat"],
+		1: ["ice_wolf@L15", "bat@L15"],
+		2: ["ice_wolf@L16", "skeleton@L16", "bat@L16"],
+		3: ["ice_wolf@L16", "bat@L16"],
+		4: ["ice_wolf@L17", "skeleton@L17", "bat@L17"],
 		5: [],
 	}
 
 	switch_effects = {
 		"sw0": {"flip": [[16, 2]]},
 		"sw1": {"trap": "encounter"},
-		"sw2": {"flip": [[16, 12]]},
+		"sw2": {"flip": [[16, 13]]},
+	}
+	puzzle_chambers = {
+		3: [{"rect": [13, 9, 17, 13], "reason": "the ice-slide-over-lava crossing needs room to slide; the maze touches it at exactly one door"}],
 	}
 	forced_item_chests = {
 		"ice_dragon_cave_f1_c0": "equipment:ice_blade",
@@ -132,14 +138,17 @@ func _init() -> void:
 
 const _LORE := {
 	1: [
-		{"pos": Vector2(9, 8), "text": "Glacial Sanctum. The lake is frozen. The dragon is not amused by skating."},
+		{"pos": Vector2(9, 10), "text": "Glacial Sanctum. The lake is frozen. The dragon is not amused by skating."},
 		{"pos": Vector2(4, 1), "text": "A lever, half-buried in frost. Someone clearly meant to come back for it."},
 	],
 	2: [
-		{"pos": Vector2(9, 2), "text": "The Crevasse: mind the gap. The gap does not mind you."},
+		{"pos": Vector2(2, 1), "text": "A lever, half-buried in frost. Someone clearly meant to come back for it."},
 	],
 	3: [
-		{"pos": Vector2(9, 2), "text": "The lake widens here. So does the dragon's patience, allegedly."},
+		{"pos": Vector2(2, 1), "text": "Ice doesn't let you stop. Aim before you push off."},
+	],
+	4: [
+		{"pos": Vector2(2, 1), "text": "A crack in the far wall. Something nearby surely blasts things open."},
 	],
 	5: [
 		{"pos": Vector2(9, 11), "text": "The Frozen Throne. Glacius has read every strategy guide ever written about her."},
@@ -152,7 +161,7 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 	for entry in (_LORE.get(floor_num, []) as Array):
 		var sign := Signpost.new()
 		sign.sign_text = str(entry["text"])
-		sign.position = (entry["pos"] as Vector2) * TILE_SIZE
+		sign.position = _sign_position(Vector2i(entry["pos"] as Vector2), floor_num)
 		transitions.add_child(sign)
 
 
@@ -186,3 +195,7 @@ func _get_boss_intro_dialogue() -> Array:
 ## blue under the frost
 func _get_dungeon_ambient() -> Color:
 	return Color(0.28, 0.36, 0.48)
+
+
+func _get_ambient_fx_theme() -> String:
+	return "frost"

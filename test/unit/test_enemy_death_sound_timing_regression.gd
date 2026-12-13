@@ -1,12 +1,12 @@
 extends GutTest
 
 ## struktured 2026-08-15: "I don't hear any [sound] when the monster fades out
-## on final blow" — the burned-away scorch (enemy_death.ogg, the agreed FF4-6
-## guide) was wired but NEVER audible: it fired inside take_damage's died
-## signal, then the killing blow's own hit sound stomped it milliseconds later
-## on the shared _battle_player (one voice). It now starts WITH the fade —
-## inside the death tween, after the white-flash — so it plays after the hit
-## sound instead of under it.
+## on final blow" — the death cue (enemy_death.ogg; then the burned-away scorch,
+## now the selected whoosh on the same key) was wired but NEVER audible: it fired
+## inside take_damage's died signal, then the killing blow's own hit sound stomped
+## it milliseconds later on the shared _battle_player (one voice). It starts WITH
+## the fade — inside the death tween, after the white-flash — so it plays after
+## the hit sound instead of under it. The file's length is not a tween hold.
 
 func test_death_cry_fires_inside_the_fade_tween_not_before_the_hit_sound() -> void:
 	var src := FileAccess.get_file_as_string("res://src/battle/BattleScene.gd")
@@ -15,7 +15,7 @@ func test_death_cry_fires_inside_the_fade_tween_not_before_the_hit_sound() -> vo
 	var next_fn := src.find("\nfunc ", fn_idx + 1)
 	var body := src.substr(fn_idx, (next_fn - fn_idx) if next_fn > -1 else -1)
 
-	var tween_start := body.find("var tween = create_tween()")
+	var tween_start := body.find("var tween = sprite.create_tween()")  # on the sprite so it dies with it (lambda-capture fix)
 	assert_gt(tween_start, -1, "death tween present")
 	var cry := body.find('play_death("enemy_death")', tween_start)
 	assert_gt(cry, tween_start, "the scorch fires INSIDE the death tween (after the flash) — immediately-on-died gets stomped by the killing blow's hit sound on the shared battle player")

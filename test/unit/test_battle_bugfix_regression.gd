@@ -1007,8 +1007,10 @@ func test_tier3_spells_exist_and_are_aoe() -> void:
 			"%s should be AOE (all_enemies)" % spell_id)
 		assert_eq(abilities[spell_id]["mp_cost"], 32,
 			"%s should cost 32 MP" % spell_id)
-		assert_eq(abilities[spell_id]["damage_multiplier"], 5.0,
-			"%s should have 5.0x damage" % spell_id)
+		## The tier's PLACE, not a magnitude (it was 5.0, and 3.0 since test_a_spell_for_all_hits_softer_than_one_for_one):
+		## it out-hits the Mage's earlier all-enemies spell.
+		assert_gt(float(abilities[spell_id]["damage_multiplier"]), float(abilities["chain_lightning"]["damage_multiplier"]),
+			"%s should out-hit chain_lightning, the tier below it" % spell_id)
 
 
 func test_mage_has_all_tier3_spells() -> void:
@@ -1179,7 +1181,8 @@ func test_monster_levels_are_reasonable() -> void:
 		var m = monsters[monster_id]
 		var level = m.get("level", 0)
 		assert_gt(level, 0, "Monster '%s' level should be > 0" % monster_id)
-		assert_true(level <= 30, "Monster '%s' level %d seems too high (max 30)" % [monster_id, level])
+		## The spectrum ladder ends at the final boss: the old level 28, on the new ladder (58).
+		assert_true(level <= Combatant.spectrum_level(28), "Monster '%s' level %d seems too high (max %d)" % [monster_id, level, Combatant.spectrum_level(28)])
 
 
 # ===========================================================================

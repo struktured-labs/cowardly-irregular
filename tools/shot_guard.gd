@@ -63,3 +63,54 @@ static func save_or_refuse(img: Image, out: String) -> bool:
 	img.save_png(out)
 	print("[shot-guard] ok %s content=%d" % [out, score])
 	return true
+
+
+## ⛔ THE WEATHER WAS A DICE ROLL IN EVERY OUTDOOR STORE FRAME. GameState._process advances the
+## clock and rolls weather from WEATHER_VOCAB (world 1: "clear" is 55 of 100), and _weather_world
+## starts at 0, so the very first frame -- before any tool's setup -- already rolls. Measured
+## 2026-10-24 at .710: two marketing_shots runs minutes apart differed on 45-97% of pixels in every
+## outdoor frame and the battle (interiors 0.00%), and one battle frame read "~ RAIN ~" under a
+## caption that says the weather is off. Pausing playtime stops both the clock and the re-roll;
+## "clear" and the new-game phase (inside the untinted 0.10-0.50 band) are what a fresh player
+## sees. Returns false, loudly, if GameState lacks the fields -- a pin that silently no-ops would
+## ship a random frame labelled as pinned. Call again after anything that resets state.
+static func pin_conditions(root: Node, where: String) -> bool:
+	var gs = root.get_node_or_null("GameState")
+	if gs == null or not ("weather_condition" in gs) or not ("playtime_paused" in gs):
+		push_error("[SHOT] GameState has no weather/pause fields -- conditions cannot be pinned")
+		return false
+	var consts: Dictionary = gs.get_script().get_script_constant_map()
+	if not consts.has("DAY_PHASE_NEW_GAME") or not ("day_phase" in gs):
+		push_error("[SHOT] GameState.DAY_PHASE_NEW_GAME / day_phase absent -- the clock cannot be pinned")
+		return false
+	gs.playtime_paused = true
+	gs.day_phase = float(consts["DAY_PHASE_NEW_GAME"])
+	if gs.weather_condition != "clear":
+		gs.weather_condition = "clear"
+		if gs.has_signal("weather_changed"):
+			gs.weather_changed.emit("clear")
+	print("[SHOT] conditions (%s): weather=%s day_phase=%.2f paused=%s" % [where, gs.weather_condition, float(gs.day_phase), str(gs.playtime_paused)])
+	return true
+
+
+## Is a node actually inside the captured frame? The shot is what ships, so "in the viewport
+## rect" is the property that matters and node.visible is not it. A caller dies on false, before it saves, so a cut or hidden subject never reaches the gallery as a fresh frame.
+## Returns false when the subject is not drawn at all (a hidden node still has a position) or is not wholly inside the frame: either way the picture cannot show it.
+static func frame_report(label: String, node: Node, tree_root: Window) -> bool:
+	if node == null or not (node is CanvasItem):
+		print("[SHOT] %s framing: UNKNOWN (not a CanvasItem)" % label)
+		return false
+	var ci := node as CanvasItem
+	if not ci.is_visible_in_tree():
+		print("[SHOT] %s framing: ⛔ HIDDEN — the node is not drawn, so it is not in the picture wherever it sits" % label)
+		return false
+	var pos: Vector2 = ci.get_global_transform_with_canvas().origin
+	var end: Vector2 = pos
+	if ci is Control:
+		end = pos + (ci as Control).size * ci.get_global_transform_with_canvas().get_scale()
+	var size: Vector2 = Vector2(tree_root.get_texture().get_width(), tree_root.get_texture().get_height())
+	var inside := pos.x >= 0.0 and pos.y >= 0.0 and end.x <= size.x and end.y <= size.y
+	print("[SHOT] %s framing: screen=(%.0f, %.0f)-(%.0f, %.0f) frame=%dx%d -> %s" % [
+		label, pos.x, pos.y, end.x, end.y, int(size.x), int(size.y),
+		"IN FRAME" if inside else "⛔ OUT OF FRAME — the subject is not wholly in the picture"])
+	return inside

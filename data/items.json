@@ -4,7 +4,7 @@
     "name": "Potion",
     "category": 0,
     "target_type": 0,
-    "description": "Restores 500 HP",
+    "description": "Restores some HP",
     "effects": {
       "heal_hp": 500
     },
@@ -13,10 +13,10 @@
   },
   "hi_potion": {
     "id": "hi_potion",
-    "name": "Hi-Potion",
+    "name": "Potio Maior",
     "category": 0,
     "target_type": 0,
-    "description": "Restores 2000 HP",
+    "description": "Restores a lot of HP",
     "effects": {
       "heal_hp": 2000
     },
@@ -25,10 +25,10 @@
   },
   "mega_potion": {
     "id": "mega_potion",
-    "name": "Mega Potion",
+    "name": "Potio Communis",
     "category": 0,
     "target_type": 1,
-    "description": "Restores 1000 HP to all allies",
+    "description": "Restores HP to all allies",
     "effects": {
       "heal_hp": 1000
     },
@@ -62,7 +62,7 @@
   },
   "hi_ether": {
     "id": "hi_ether",
-    "name": "Hi-Ether",
+    "name": "Aether Maior",
     "category": 0,
     "target_type": 0,
     "description": "Restores 100 MP",
@@ -114,7 +114,7 @@
   },
   "phoenix_down": {
     "id": "phoenix_down",
-    "name": "Phoenix Down",
+    "name": "Resurgo Plume",
     "category": 2,
     "target_type": 0,
     "description": "Revives a fallen ally with 25% HP",
@@ -162,7 +162,7 @@
     "name": "Bomb Fragment",
     "category": 3,
     "target_type": 2,
-    "description": "Deals 1000 fire damage",
+    "description": "Deals heavy fire damage",
     "effects": {
       "damage": 1000,
       "element": "fire"
@@ -175,7 +175,7 @@
     "name": "Arctic Wind",
     "category": 3,
     "target_type": 3,
-    "description": "Deals 800 ice damage to all enemies",
+    "description": "Deals ice damage to all enemies",
     "effects": {
       "damage": 800,
       "element": "ice"
@@ -185,7 +185,7 @@
   },
   "x_potion": {
     "id": "x_potion",
-    "name": "X-Potion",
+    "name": "Potio Maxima",
     "category": 0,
     "target_type": 0,
     "description": "Fully restores one ally's HP",
@@ -206,6 +206,18 @@
     },
     "cost": 100,
     "flavor": "A rice-paper ball packed with alchemist's smoke. Throws badly, works perfectly. Will not fool any boss who has read the manual."
+  },
+  "cowards_clause": {
+    "id": "cowards_clause",
+    "name": "Coward's Clause",
+    "category": 1,
+    "target_type": 1,
+    "description": "Returns the party to the dungeon's entrance. Won't work in towns, battles, or boss rooms.",
+    "effects": {
+      "escape_dungeon": true
+    },
+    "cost": 100,
+    "flavor": "Standard irregular contract, clause 12: any party may withdraw through the door they came in. The shop sells notarized copies cheap, because everyone pretends they will not need one."
   },
   "tent": {
     "id": "tent",
@@ -240,7 +252,7 @@
     "name": "Gold Needle",
     "category": 2,
     "target_type": 0,
-    "description": "Cures petrification",
+    "description": "Cures petrification (Currently no effect)",
     "effects": {
       "cure_status": [
         "petrify"
@@ -254,7 +266,7 @@
     "name": "Lightning Bolt",
     "category": 3,
     "target_type": 2,
-    "description": "Deals 1200 lightning damage to one enemy",
+    "description": "Deals heavy lightning damage to one enemy",
     "effects": {
       "damage": 1200,
       "element": "lightning"
@@ -267,7 +279,7 @@
     "name": "Holy Water",
     "category": 3,
     "target_type": 2,
-    "description": "Deals 1500 holy damage to undead. Weak against living foes.",
+    "description": "Deals massive holy damage to undead. Weak against living foes.",
     "effects": {
       "damage": 1500,
       "element": "holy",
@@ -322,7 +334,7 @@
   },
   "mega_ether": {
     "id": "mega_ether",
-    "name": "Mega Ether",
+    "name": "Aether Communis",
     "category": 0,
     "target_type": 1,
     "description": "Restores 50 MP to all allies",
@@ -1224,7 +1236,7 @@
   },
   "megalixir": {
     "id": "megalixir",
-    "name": "Megalixir",
+    "name": "Elixir Communis",
     "category": 0,
     "target_type": 1,
     "description": "Fully restores HP and MP for the entire party.",
@@ -1745,6 +1757,16 @@
     "effects": {},
     "cost": 0,
     "flavor": "'Consider it an investment in your surviving long enough to come back and buy more.' Shields that come back in one piece weren't doing their job."
+  },
+  "unread_briefing": {
+    "id": "unread_briefing",
+    "name": "The Unread Briefing",
+    "category": 4,
+    "target_type": 4,
+    "description": "Elder Theron's briefing on the menace in the cave, with the pauses marked. Never delivered.",
+    "effects": {},
+    "cost": 0,
+    "flavor": "'You'll do.' is underlined twice. In the margin, in a different ink: 'Clearly an action gamer. Revise for next hero.'"
   },
   "waterskin": {
     "id": "waterskin",

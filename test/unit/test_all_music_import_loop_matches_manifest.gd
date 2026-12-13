@@ -54,54 +54,13 @@ extends GutTest
 
 const MANIFEST_PATH := "res://data/music_manifest.json"
 
-## Snapshot of manifest.loop ≠ .import loop as of 2026-07-16, pruned
-## 2026-09-09. Entries have manifest.loop=true, .import loop=false (runtime is
-## correct because _try_play_from_manifest overrides). Remove an entry
-## when the two files agree; add nothing without cowir-main sign-off.
+## Snapshot of manifest.loop ≠ .import loop. Empty as of 2026-11-30: every
+## previously-allowlisted track had its .import `loop` flag aligned to the
+## manifest (the runtime-authoritative value via _try_play_from_manifest).
+## Victory / game_over / credits / cutscene beds keep manifest loop=true;
+## only the .import files moved, so the primary play path is unchanged.
+## Remove an entry when the two files agree; add nothing without cowir-main sign-off.
 const KNOWN_LOOP_MISMATCHES: Array[String] = [
-	# One-shot stinger candidates (design Q: should these ever loop?)
-	"victory",
-	"victory_medieval",
-	"victory_suburban",
-	"victory_steampunk",
-	"victory_industrial",
-	"victory_digital",
-	"victory_abstract",
-	# Long-play candidates (should loop while player sits — currently manifest
-	# says loop, .import says no; runtime override keeps them looping)
-	"game_over",
-	"credits_medieval",
-	"credits_suburban",
-	"credits_steampunk",
-	"credits_industrial",
-	"credits_digital",
-	"credits_abstract",
-	# Cutscene beds (should loop for dialogue reads; runtime override handles it)
-	"cutscene_alt_breaker_speed",
-	"cutscene_alt_witness_lament",
-	"cutscene_w1_conscription",
-	"cutscene_w1_warden_farewell",
-	"cutscene_w1_mordaine_dissolution",
-	"cutscene_w2_portal_arrival",
-	"cutscene_w2_coordinator_memo",
-	"cutscene_w3_pattern_recognized",
-	"cutscene_w3_calibrant_revealed",
-	"cutscene_w4_foreman_confession",
-	"cutscene_w4_direct_engagement",
-	"cutscene_w4_director_unmasked",
-	"cutscene_w5_boot_sequence",
-	"cutscene_w5_deprecated_goblin",
-	"cutscene_w5_cached_memory",
-	"cutscene_w5_calibrant_desk",
-	"cutscene_w6_entering_nothing",
-	"cutscene_w6_no_one_speaks",
-	"cutscene_w6_calibrant_question",
-	"cutscene_w6_memory_is_love",
-	"cutscene_w6_answer_automation",
-	"cutscene_w6_answer_manual",
-	"cutscene_w6_answer_grind",
-	"cutscene_w6_answer_exploit",
-	"cutscene_w6_epilogue",
 ]
 
 

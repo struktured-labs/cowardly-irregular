@@ -16,6 +16,16 @@ const MAP_WIDTH: int = 26
 const MAP_HEIGHT: int = 22
 
 
+## Drawn building art per block, keyed by the block's top-left cell (manifest building_art, T1).
+const BUILDING_ART := {
+	Vector2i(4, 4): "brasston_house",
+	Vector2i(15, 4): "brasston_forge",
+	Vector2i(6, 9): "brasston_inn",
+	Vector2i(8, 13): "brasston_cottage",
+	Vector2i(16, 13): "brasston_shed",
+}
+
+
 ## ---- BaseVillage hooks ----
 
 func _get_area_id() -> String:
@@ -34,8 +44,11 @@ func _get_map_pixel_size() -> Vector2i:
 	return Vector2i(MAP_WIDTH * TILE_SIZE, MAP_HEIGHT * TILE_SIZE)
 
 
+## ⛔ WAS (10,10), WHERE the Clockwork Loft's DOOR lost a press to the crystal, so a player trying to enter saved instead. Interaction is nearest-by-anchor and SAVE_RADIUS is 48 px — 1.5
+## cells — so a crystal contests presses well beyond its own tile. Smallest move that resolves
+## correctly in BOTH directions under the real probe, out of candidates ordered by distance.
 func _get_save_point_position() -> Vector2:
-	return Vector2(10 * TILE_SIZE,10 * TILE_SIZE)
+	return Vector2(15 * TILE_SIZE, 10 * TILE_SIZE)
 
 
 func _get_player_spawn_fallback() -> Vector2:
@@ -208,8 +221,8 @@ func _setup_buildings() -> void:
 	_add_interior_door("ClockworkLoftDoor", "brasston_clockwork_loft", "Enter Clockwork Loft", Vector2(9 * TILE_SIZE,12 * TILE_SIZE))
 	# === REDUNDANCY ARCHIVE DOOR ===
 	# South face of the BBB building (cols 13-15, rows 2-5) — where Brasston keeps the spares.
-	spawn_points["archive_exit"] = Vector2(16 * TILE_SIZE,8.5 * TILE_SIZE)
-	_add_interior_door("RedundancyArchiveDoor", "brasston_redundancy_archive", "Enter Redundancy Archive", Vector2(16 * TILE_SIZE,7.5 * TILE_SIZE))
+	spawn_points["archive_exit"] = Vector2(14 * TILE_SIZE,8.5 * TILE_SIZE)
+	_add_interior_door("RedundancyArchiveDoor", "brasston_redundancy_archive", "Enter Redundancy Archive", Vector2(14 * TILE_SIZE,7.5 * TILE_SIZE))  ## beside the forge, not on its facade: one building, one way in
 
 	# === WORK DECK LIFT === brass elevator up to the Work Deck, an alternative to the row2 stair.
 	var lift = VillageElevatorScript.create(VillageElevatorScript.Style.BRASS,
@@ -240,8 +253,11 @@ func _setup_buildings() -> void:
 	# gas lamp at (20,4). Found by test_village_props_never_block_the_village, bisected prop by prop.
 	_add_prop(VillagePropScript.Kind.BARREL, Vector2i(18, 5))
 	_add_prop(VillagePropScript.Kind.CART, Vector2i(9, 4))
-	_add_prop(VillagePropScript.Kind.STALL, Vector2i(7, 12))
+	# (7,12) drew its awning and counter across the Clockwork Loft door at (9,12); (4,12) keeps the market clear of it.
+	_add_prop(VillagePropScript.Kind.STALL, Vector2i(4, 12))
 	_add_prop(VillagePropScript.Kind.CRATE, Vector2i(14, 16))
+	## LAST, so the doors and stalls it must defer to already exist.
+	_spawn_building_art(BUILDING_ART)
 
 
 func _setup_treasures() -> void:
@@ -324,6 +340,7 @@ func _setup_npcs() -> void:
 		"A potion here might be called 'Gatorade' somewhere else.",
 		"Same effect, different branding."
 	])
+	merchant.sprite_archetype = "traveler"  # the travelling merchant keeps her look; plain "mysterious" is the hooded figure
 	# Without this the quest is UNSTARTABLE — QuestSystem matches npc_id to giver.npc_id.
 	merchant.npc_id = "madame_orrery_w3"
 	npcs.add_child(merchant)
@@ -342,12 +359,12 @@ func _setup_npcs() -> void:
 		"quest_world3_delay_in_everything_gear_examined", "Examine the gear cluster",
 		"The replacement gear is one unit too large. Exactly one gear-tooth of lag per cycle — seven seconds, every cycle, for six months. Too precise to be an accident.",
 		"A maintenance panel stands open at Sprocket's shoulder. The cluster inside turns a half-beat behind the rest.",
-		Vector2(11 * TILE_SIZE,7 * TILE_SIZE))
+		Vector2(11.5 * TILE_SIZE,7.5 * TILE_SIZE))
 	_add_quest_examine_point("world3_delay_in_everything",
 		"quest_world3_delay_in_everything_record_found", "Read the depot record",
 		"The entry is there, in the margin, in a clerk's hand: 'substituted — standard gauge unavailable. Approved: Calibrant Logistics.' The order date precedes the maintenance incident.",
 		"The supply depot's ledger, open to a page of part numbers nobody has needed to read in six months.",
-		Vector2(13 * TILE_SIZE,14 * TILE_SIZE))
+		Vector2(13.5 * TILE_SIZE,14.5 * TILE_SIZE))
 
 	# Clem's route: 5 stops on the map's own `f` gas-lamp tiles, at the landmarks his offer names
 	# (mill, Copper Street twice, skip the arcade, bridge, back to the arcade). Each reads as a
@@ -356,23 +373,23 @@ func _setup_npcs() -> void:
 	_add_quest_route_point("world3_lamplighters_logic",
 		"quest_world3_lamplighters_logic_route_documented", 1, 5, "Document the mill lamp",
 		"The mill lamp. Its base is warm — warmer than burning gas explains, and warmest on the side facing AWAY from the flame.",
-		_lamp_idle, Vector2(5 * TILE_SIZE,3 * TILE_SIZE))
+		_lamp_idle, Vector2(4.5 * TILE_SIZE,3.5 * TILE_SIZE))
 	_add_quest_route_point("world3_lamplighters_logic",
 		"quest_world3_lamplighters_logic_route_documented", 2, 5, "Document the Copper Street lamp",
 		"Copper Street, east side. The grate at the lamp's foot exhales on a slow count, like something upstream of it is breathing.",
-		_lamp_idle, Vector2(20 * TILE_SIZE,4 * TILE_SIZE))
+		_lamp_idle, Vector2(20.5 * TILE_SIZE,3.5 * TILE_SIZE))
 	_add_quest_route_point("world3_lamplighters_logic",
 		"quest_world3_lamplighters_logic_route_documented", 3, 5, "Document the second Copper Street lamp",
 		"Copper Street again, further down, on the side you started from. The same slow count — offset by exactly the walk between the two.",
-		_lamp_idle, Vector2(20 * TILE_SIZE,17 * TILE_SIZE))
+		_lamp_idle, Vector2(20.5 * TILE_SIZE,16.5 * TILE_SIZE))
 	_add_quest_route_point("world3_lamplighters_logic",
 		"quest_world3_lamplighters_logic_route_documented", 4, 5, "Document the bridge lamp",
 		"The bridge lamp, reached after the arcade is skipped entirely. This base is cold. Cold enough to bead water out of dry air.",
-		_lamp_idle, Vector2(5 * TILE_SIZE,8 * TILE_SIZE))
+		_lamp_idle, Vector2(4.5 * TILE_SIZE,7.5 * TILE_SIZE))
 	_add_quest_route_point("world3_lamplighters_logic",
 		"quest_world3_lamplighters_logic_route_documented", 5, 5, "Document the arcade lamp",
 		"The arcade lamp, come back to last, exactly as Clem said. Warm again — the same warmth as the mill, at the opposite end of town.",
-		_lamp_idle, Vector2(5 * TILE_SIZE,18 * TILE_SIZE))
+		_lamp_idle, Vector2(4.5 * TILE_SIZE,17.5 * TILE_SIZE))
 
 	# Clockwork Cat (mechanical pet, responds with sound effects)
 	var clockcat = _create_npc("Cogsworth", "villager", Vector2(7 * TILE_SIZE,15 * TILE_SIZE), [
@@ -395,3 +412,58 @@ func _setup_npcs() -> void:
 		"But I'm retired. That's someone else's problem now."
 	])
 	npcs.add_child(engineer)
+	_place_masterites()
+
+
+## W3's three village Masterites. STEAMPUNK IS THE ONE THEME WITH NO FRAGMENT GATE -- the reveal files
+## numbered world3_* are gated on the INDUSTRIAL flags (the numbering runs one world behind the theme
+## from industrial up). Their intros are named after the BOSSES, not the archetypes: world3_warden_intro
+## and its siblings are W4 Rivet Row's scenes, as world3_grand_schedule_intro already worked around.
+## The explicit flag keeps them off W1's composed w1_<archetype>_defeated, which they would otherwise
+## share with Sandrift's and Grimhollow's. The Grand Schedule is the Steampunk Mechanism's boss.
+func _place_masterites() -> void:
+	var MasteriteScript = load("res://src/exploration/MasteriteEncounter.gd")
+	if MasteriteScript == null:
+		return
+
+	## The main north-south concrete street, two rows below the magic shop.
+	var warden = MasteriteScript.new()
+	warden.archetype = "warden"
+	warden.monster_id = "masterite_warden_steampunk"
+	warden.defeat_flag_name = "cutscene_flag_warden_steampunk_defeated"
+	warden.prereq_flag = "cutscene_flag_world3_chapter1_complete"
+	warden.display_name = "The Standing Order"
+	warden.cutscene_id = "world3_standing_order_intro"
+	warden.position = Vector2(14 * TILE_SIZE,12 * TILE_SIZE)
+	npcs.add_child(warden)
+
+	## The row-9 run past the inn, between the fountain square and the east fence.
+	var arbiter = MasteriteScript.new()
+	arbiter.archetype = "arbiter"
+	arbiter.monster_id = "masterite_arbiter_steampunk"
+	arbiter.defeat_flag_name = "cutscene_flag_arbiter_steampunk_defeated"
+	arbiter.prereq_flag = "cutscene_flag_world3_chapter2_complete"
+	arbiter.display_name = "The Tolerance Limit"
+	arbiter.cutscene_id = "world3_tolerance_limit_intro"
+	arbiter.position = Vector2(10 * TILE_SIZE,9 * TILE_SIZE)
+	npcs.add_child(arbiter)
+
+	## The top street, on the approach to the stair at col 13 and the north shops.
+	var curator = MasteriteScript.new()
+	curator.archetype = "curator"
+	curator.monster_id = "masterite_curator_steampunk"
+	curator.defeat_flag_name = "cutscene_flag_curator_steampunk_defeated"
+	curator.prereq_flag = "cutscene_flag_world3_chapter3_complete"
+	curator.display_name = "The Requisition"
+	curator.cutscene_id = "world3_requisition_intro"
+	curator.position = Vector2(18 * TILE_SIZE,3 * TILE_SIZE)
+	npcs.add_child(curator)
+
+
+## Ambient walkers: their lines are derived from this map's ground (BaseVillage._walker_runs).
+func _get_ambient_walkers() -> Array:
+	return [
+		{"name": "Gear Courier Tibbs", "archetype": "young_man", "line": "Delivering a gear to a man who needs a gear to deliver gears. It's gears all the way down."},
+		{"name": "Clockwinder Edda", "archetype": "old_woman", "line": "Every clock in town runs because I walk past it. Don't ask how. I don't."},
+		{"name": "Steam Hawker Bellamy", "archetype": "merchant", "line": "Bottled steam! Fresh this morning! Slightly less fresh now!"},
+	]

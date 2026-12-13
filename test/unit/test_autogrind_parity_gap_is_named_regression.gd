@@ -37,22 +37,41 @@ const GdSource := preload("res://test/unit/helpers/gd_source.gd")
 
 ## Assessed, with the reason. You cannot silence an entry green here, only explain it green — and an
 ## entry that stops being true reds (arm 2), so a declaration cannot outlive its fact.
+## ⛔ `target_type` SAT HERE FOR MONTHS WITH A REASON THAT WAS TRUE OF HALF THE SYSTEM, AND CLOSED
+## 2026-10-27 BY DELETION RATHER THAN BY EXPLANATION. The declaration read: "consumed UPSTREAM by
+## AutobattleSystem, which hands _resolve_ability an already-resolved target list." That is exactly
+## right for PLAYER actions and silent about FOE actions, which `_select_enemy_action` builds IN THIS
+## FILE and which returned a one-element list whatever `target_type` said. So every enemy AoE hit one
+## party member instead of the party, on the engine `GameLoop:6707` runs for real autogrind.
+##
+## 🔑 THE LESSON IS ABOUT THIS LEDGER'S FORM, NOT ABOUT THAT KEY: A PARITY REASON CAN BE ACCURATE
+## ABOUT ONE SIDE OF A TWO-SIDED MECHANISM. "Consumed upstream" was never wrong, it was PARTIAL, and
+## a partial reason reads exactly like a complete one — the same failure this file's own header
+## records for a census filtered to 3+ abilities. When writing an entry here, say which SIDE
+## consumes it: player actions, foe actions, or both. `heal_amount` and `hits` are symmetric and need
+## no such clause; anything touching TARGETING or SELECTION is not.
+##
+## ⚠️ And it is why arm 2 exists. Nobody re-read this entry in months; the arm red the moment the
+## grind started reading the key, which is the only reason it was revisited at all.
 const DECLARED := {
 	## ── the four UNDECIDED_LIVE_SIDE entries, resolved 2026-09-17; see that const for the method ──
 	"multiplier": "NOT an ability-field read: 0 as `ability[\"multiplier\"]`. Four whole-file hits, four different dictionaries — two EXP-bonus dicts (:1062/:1064), a FOLLOWUP dict (:1541), and a dict WRITE (:5367). None reaches an ability",
 	"penalty": "NOT an ability-field read: 0 as `ability[\"penalty\"]`. :1075 reads injury[\"penalty\"] off a permanent injury and :7353 writes a dict key. warp_to_boss authors it and live enforces nothing — BattleManager:6799 says so in its own comment — so both engines ignore it equally",
-	"name": "presentation only — the grind renders nothing",
 	"description": "presentation only — the grind renders nothing",
-	"target_type": "consumed UPSTREAM by AutobattleSystem, which hands _resolve_ability an already-resolved target list",
+	"boss_ultimate": "the grind gets it WITHOUT reading it: HeadlessBattleResolver._live_choice asks BattleManager.enemy_choice, whose _ultimate_action owns the charge/release clock and hands back 'charge' then the ability, both of which the resolver plays. Measured: 19 Royal Flush casts in 60 level-8 Rat King grinds (t337u, 2026-11-30)",
 	"summon_id": "live's own spawn is SCENE-SIDE: _execute_summon only emits monster_summoned, and BattleScene builds the combatant. Porting it headless also decides whether summoned enemies grant EXP, which changes the grind's reward economy — struktured's call, not a repair",
 	"summon_count": "see summon_id — same scene-side spawn",
 	"summon_duration": "see summon_id — same scene-side spawn",
 	"summon_message": "battle-log flavour for a spawn the grind does not perform",
+	"covers_caster": "Cheese It wall — live hides the Rat King behind summons; the grind does not model that spawn, so the cover flag has nothing to attach to. struktured's call, not a repair",
+	"max_uses_per_battle": "Cheese It cap — lives on the same scene-side summon as summon_id; the grind never places the wall, so a use-count would not change a grind fight",
+	"cooldown_rounds_after_clear": "Cheese It recharge after the wall falls — same scene-side spawn as summon_id; no wall means no after-clear clock in a grind",
 	"element_boost": "UNREACHABLE in a grind, measured not assumed: inferno_rage is the only ability authoring it, fire_dragon its only caster, and fire_dragon is not autogrind_spawned (only two monsters are, neither casts it), not in any encounter pool, not in any job kit. Live wired it (BattleManager:5833) after finding it inert; the grind needs it the day a caster becomes reachable, which DECLARED_UNREACHABLE re-measures every run",
 	"element_boost_modifier": "see element_boost — the magnitude half of the same unreachable key",
+	"reflect_damage_element": "UNREACHABLE in a grind, measured not assumed: frost_armor is the only ability authoring it and ice_dragon (Glacius) its only caster, a W1 boss that is not autogrind_spawned, in no encounter pool and no job kit. Live wired the retaliation 2026-10-06 (struktured, 'do them all'); the grind needs it the day a caster becomes reachable, which DECLARED_UNREACHABLE re-measures every run",
 	"corruption_risk": "SAVE corruption from meta abilities during automated play is a stakes ruling (CLAUDE.md: 'save corruption: actual mechanic, not just flavor'), not a parity repair",
 	"corruption_amount": "see corruption_risk — same stakes ruling",
-	## Same presentation class as `name`/`description`, but it earned a measurement rather than an
+	## Same presentation class as `description`, but it earned a measurement rather than an
 	## assumption: the comment at BattleManager.gd:6219 says it threads through "so BattleScene's
 	## THREAT_CLASS_BUFFS visual can key off it", and that consumer is REAL — BattleScene.gd:278
 	## declares it, :4789 reads it off the buff. Combatant.add_buff stores the tag under "class" and
@@ -167,6 +186,7 @@ const UNEXAMINED := []
 const DECLARED_UNREACHABLE := {
 	"element_boost": "no autogrind_spawned monster, encounter-pool monster or job kit casts an ability authoring it",
 	"element_boost_modifier": "rides on element_boost — same casters, same measurement",
+	"reflect_damage_element": "no autogrind_spawned monster, encounter-pool monster or job kit casts an ability authoring it",
 }
 
 ## ⛔ THE THIRD STATE, and it exists because I published a backlog number my instrument could not
@@ -223,6 +243,24 @@ const UNDECIDED_LIVE_SIDE := []
 ## carries a dict or a list-of-dicts whose inner keys the engines could read. So this census sees
 ## everything today. The day an ability gains a nested block, it goes SILENTLY incomplete, and the
 ## whole backlog below is derived from it.
+## ⛔ Executes a meta ability with a `corruption_risk`, and `add_corruption()` APPENDS a random
+## one of five effects when the level rises — so this file disturbs state it never names. See
+## helpers/corruption_state.gd; test_zz_corruption_state_not_leaked_by_tests is the backstop.
+const CorruptionState := preload("res://test/unit/helpers/corruption_state.gd")
+var _corruption_state: RefCounted = null
+
+
+func after_each() -> void:
+	## FIRST: order-independent, so an error below cannot skip the restore.
+	if _corruption_state != null:
+		_corruption_state.restore()
+
+
+func before_each() -> void:
+	_corruption_state = CorruptionState.new()
+	_corruption_state.snapshot()
+
+
 func _authored_keys() -> Array:
 	var ab: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/abilities.json"))
 	var keys: Dictionary = {}

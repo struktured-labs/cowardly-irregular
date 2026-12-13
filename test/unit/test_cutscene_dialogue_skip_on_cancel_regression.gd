@@ -51,13 +51,15 @@ func test_thinking_guard_swallows_ui_cancel() -> void:
 	# swallowed (no fast-exit) so the player can't skip the queue out from
 	# under an in-flight LLM response. Locks the Wave C guard interaction.
 	var text = _read(CUTSCENE_DIALOGUE_PATH)
-	var guard_idx = text.find("if _thinking_label != null and _thinking_label.visible:")
+	var input_at: int = text.find("func _input")
+	assert_true(input_at > -1, "control: _input must exist")
+	var guard_idx = text.find("if is_thinking():", input_at)
 	assert_true(guard_idx > -1,
-		"the Wave C thinking guard block must still exist")
+		"the Wave C thinking guard block must still exist inside _input")
 	# The first ui_cancel branch (the swallow) lives inside the guard; the
 	# fast-exit branch lives below. There must be at least two ui_cancel
 	# branches: one swallowed under the guard, one that fast-exits.
-	var first = text.find("event.is_action_pressed(\"ui_cancel\")")
+	var first = text.find("event.is_action_pressed(\"ui_cancel\")", input_at)
 	assert_true(first > guard_idx,
 		"the first ui_cancel branch must be inside the thinking guard (swallow)")
 	var second = text.find("event.is_action_pressed(\"ui_cancel\")", first + 1)

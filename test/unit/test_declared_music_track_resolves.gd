@@ -129,8 +129,8 @@ func test_a_mapping_only_fires_when_its_monster_is_DOMINANT() -> void:
 	## _get_dominant_monster_type counts types and keeps the max with a strict
 	## `>`, so on a TIE the FIRST-SPAWNED type wins:
 	##
-	##     [ice_wolf, wolf, spider]     -> ice_wolf -> battle_wolf
-	##     [spider, ice_wolf, wolf]     -> spider   -> no mapping -> generic bed
+	##     [ice_wolf, wolf, slime]      -> ice_wolf -> battle_wolf
+	##     [slime, ice_wolf, wolf]      -> slime    -> no declaration -> derived key
 	##
 	## Both are 1-of-each. The only difference is spawn order. That is the
 	## design working — "dominant monster" is the stated rule — but it means an
@@ -140,9 +140,9 @@ func test_a_mapping_only_fires_when_its_monster_is_DOMINANT() -> void:
 	var script: Script = load(BATTLE_SCENE_SCRIPT)
 
 	var cases := [
-		{"pack": ["ice_wolf", "wolf", "spider"], "want": "battle_wolf", "why": "mapped monster spawned first wins the tie"},
-		{"pack": ["spider", "ice_wolf", "wolf"], "want": "", "why": "unmapped monster spawned first takes the encounter"},
-		{"pack": ["ice_wolf", "ice_wolf", "spider"], "want": "battle_wolf", "why": "a real majority wins regardless of order"},
+		{"pack": ["ice_wolf", "wolf", "slime"], "want": "battle_wolf", "why": "mapped monster spawned first wins the tie"},
+		{"pack": ["slime", "ice_wolf", "wolf"], "want": "", "why": "unmapped monster spawned first takes the encounter"},
+		{"pack": ["ice_wolf", "ice_wolf", "slime"], "want": "battle_wolf", "why": "a real majority wins regardless of order"},
 	]
 	for c in cases:
 		var scene: Node = script.new()

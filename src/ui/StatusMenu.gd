@@ -8,6 +8,10 @@ signal closed()
 
 ## Character reference
 var character: Combatant = null
+## The party L/R cycle through (setup's second argument); [] = no cycling.
+var party: Array = []
+## Release-edge gate for L/R, EquipmentMenu's shape: an L2/R2 ramp is a burst of pressed events.
+var _shoulder_held: bool = false
 
 ## Style
 const BG_COLOR = Color(0.05, 0.05, 0.1, 0.95)
@@ -32,15 +36,18 @@ func _ready() -> void:
 	call_deferred("_build_ui")
 
 
-func setup(target: Combatant) -> void:
+func setup(target: Combatant, game_party: Array = []) -> void:
 	"""Initialize with character data"""
 	character = target
+	party = game_party
 	call_deferred("_build_ui")
 
 
 func _build_ui() -> void:
 	"""Build the menu UI"""
+	PadCaptionRefresh.watch(self, _build_ui)  # footer names the pad; rebuild when it comes, goes or is rebound
 	for child in get_children():
+		remove_child(child)
 		child.queue_free()
 
 	# Full screen background
@@ -52,70 +59,87 @@ func _build_ui() -> void:
 	# Mouse: right-click to close
 	MenuMouseHelper.add_right_click_cancel(bg, _close_menu)
 
-	var viewport_size = get_viewport().get_visible_rect().size
+	var viewport_size: Vector2 = get_viewport().get_visible_rect().size
 	if viewport_size.x == 0:
 		viewport_size = Vector2(640, 480)
 
-	# Character header panel
-	var header_panel = _create_header_panel(Vector2(viewport_size.x - 32, 80))
-	header_panel.position = Vector2(16, 16)
-	add_child(header_panel)
+	var footer = Label.new()
+	footer.name = "ScreenFooter"
+	footer.text = "%s/RClick: Back" % InputProfileManager.hint_for_action("ui_cancel") + ("  %s/%s: Member" % [InputProfileManager.hint_for_action("battle_defer"), InputProfileManager.hint_for_action("battle_advance")] if party.size() > 1 else "")
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	footer.add_theme_color_override("font_color", DISABLED_COLOR)
+	add_child(footer)
+	var footer_rect := MenuChrome.place_footer(footer, viewport_size, 16.0)
+
+	# Header is parented before its labels exist so TextScale measures the live font.
+	var header_panel = _create_header_panel(Vector2(viewport_size.x - 32, 80), Vector2(16, 16))
+
+	var body_top: float = header_panel.position.y + header_panel.size.y + 8.0
+	var body_h := maxf(40.0, footer_rect.position.y - 8.0 - body_top)
+	var body_w: float = viewport_size.x * 0.5 - 24.0
 
 	# Stats panel (left)
-	var stats_panel = _create_stats_panel(Vector2(viewport_size.x * 0.5 - 24, viewport_size.y - 180))
-	stats_panel.position = Vector2(16, 104)
+	var stats_panel = _create_stats_panel(Vector2(body_w, body_h))
+	stats_panel.position = Vector2(16, body_top)
 	add_child(stats_panel)
 
 	# Equipment & Status panel (right)
-	var equip_panel = _create_equipment_status_panel(Vector2(viewport_size.x * 0.5 - 24, viewport_size.y - 180))
-	equip_panel.position = Vector2(viewport_size.x * 0.5 + 8, 104)
+	var equip_panel = _create_equipment_status_panel(Vector2(body_w, body_h))
+	equip_panel.position = Vector2(viewport_size.x * 0.5 + 8, body_top)
 	add_child(equip_panel)
-
-	# Footer
-	var footer = Label.new()
-	footer.text = "%s/RClick: Back" % InputProfileManager.hint_for_action("ui_cancel")
-	footer.position = Vector2(16, viewport_size.y - 32)
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(12))
-	footer.add_theme_color_override("font_color", DISABLED_COLOR)
-	add_child(footer)
+	move_child(footer, get_child_count() - 1)
 
 
-func _create_header_panel(panel_size: Vector2) -> Control:
+func _create_header_panel(panel_size: Vector2, at: Vector2) -> Control:
 	"""Create the character header panel"""
 	var panel = Control.new()
 	panel.size = panel_size
+	panel.position = at
+	add_child(panel)
 
 	var panel_bg = ColorRect.new()
 	panel_bg.color = PANEL_COLOR
 	panel_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	panel.add_child(panel_bg)
 
-	_create_border(panel, panel_size)
-
 	if not character:
+		_create_border(panel, panel.size)
 		return panel
 
 	# Character name
 	var name_label = Label.new()
+	name_label.name = "ScreenTitle"
 	name_label.text = character.combatant_name
-	name_label.position = Vector2(16, 8)
 	name_label.add_theme_font_size_override("font_size", TextScale.scaled(20))
 	name_label.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(name_label)
 
+	# EXP sits on the name row. A fixed x used to land it on the enlarged name.
+	var exp_label = Label.new()
+	exp_label.name = "ScreenCounter"
+	exp_label.text = _exp_display(character.job_level, character.job_exp)
+	exp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	exp_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	exp_label.add_theme_color_override("font_color", DISABLED_COLOR)
+	panel.add_child(exp_label)
+	var row_bottom := MenuChrome.place_header(name_label, exp_label, panel.size.x, 8.0, false, 16.0)
+
 	# Job and level
-	var job_name = character.job.get("name", "Fighter") if character.job else "Fighter"
+	var job_name = character.job_display_name("Fighter") if character.job else "Fighter"
 	var job_label = Label.new()
 	job_label.text = "%s  Lv %d" % [job_name, character.job_level]
-	job_label.position = Vector2(16, 34)
-	job_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	job_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	job_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(job_label)
+	var job_sz := MenuChrome.lock(job_label)
+	job_label.position = Vector2(16, row_bottom + 4.0)
+
+	var bars_y: float = job_label.position.y + job_sz.y + 8.0
 
 	# HP Bar
 	var hp_bar_bg = ColorRect.new()
 	hp_bar_bg.color = Color(0.2, 0.2, 0.2)
-	hp_bar_bg.position = Vector2(16, 54)
+	hp_bar_bg.position = Vector2(16, bars_y)
 	hp_bar_bg.size = Vector2(200, 12)
 	panel.add_child(hp_bar_bg)
 
@@ -123,45 +147,42 @@ func _create_header_panel(panel_size: Vector2) -> Control:
 	var hp_bar = ColorRect.new()
 	# Tick 229: HP bar fill color via AccessibilityPalette — color-blind mode swaps green/red to cyan/magenta.
 	hp_bar.color = AccessibilityPalette.hp_high() if hp_pct > 0.3 else AccessibilityPalette.hp_low()
-	hp_bar.position = Vector2(16, 54)
+	hp_bar.position = Vector2(16, bars_y)
 	hp_bar.size = Vector2(200 * hp_pct, 12)
 	panel.add_child(hp_bar)
 
 	var hp_text = Label.new()
 	hp_text.text = "HP: %d / %d" % [character.current_hp, character.max_hp]
-	hp_text.position = Vector2(224, 52)
-	hp_text.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	hp_text.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hp_text.add_theme_color_override("font_color", HP_COLOR)
 	panel.add_child(hp_text)
+	var hp_sz := MenuChrome.lock(hp_text)
+	hp_text.position = Vector2(224, bars_y)
 
 	# MP Bar
 	var mp_bar_bg = ColorRect.new()
 	mp_bar_bg.color = Color(0.2, 0.2, 0.2)
-	mp_bar_bg.position = Vector2(350, 54)
+	mp_bar_bg.position = Vector2(224 + hp_sz.x + 16, bars_y)
 	mp_bar_bg.size = Vector2(150, 12)
 	panel.add_child(mp_bar_bg)
 
 	var mp_pct = float(character.current_mp) / max(1, character.max_mp)
 	var mp_bar = ColorRect.new()
 	mp_bar.color = MP_COLOR
-	mp_bar.position = Vector2(350, 54)
+	mp_bar.position = mp_bar_bg.position
 	mp_bar.size = Vector2(150 * mp_pct, 12)
 	panel.add_child(mp_bar)
 
 	var mp_text = Label.new()
 	mp_text.text = "MP: %d / %d" % [character.current_mp, character.max_mp]
-	mp_text.position = Vector2(508, 52)
-	mp_text.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	mp_text.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	mp_text.add_theme_color_override("font_color", MP_COLOR)
 	panel.add_child(mp_text)
+	var mp_sz := MenuChrome.lock(mp_text)
+	mp_text.position = Vector2(mp_bar_bg.position.x + 158, bars_y)
 
-	# EXP (if applicable)
-	var exp_label = Label.new()
-	exp_label.text = _exp_display(character.job_level, character.job_exp)
-	exp_label.position = Vector2(panel_size.x - 130, 8)
-	exp_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
-	exp_label.add_theme_color_override("font_color", DISABLED_COLOR)
-	panel.add_child(exp_label)
+	panel.size.y = maxf(panel_size.y, bars_y + maxf(12.0, maxf(hp_sz.y, mp_sz.y)) + 12.0)
+	_create_border(panel, panel.size)
 
 	return panel
 
@@ -193,18 +214,17 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 	var row_height = 28
 
 	# Core stats with breakdown. Magic Defense is the magical-hit divisor; equipment and job screens already print it.
-	var stats = [
-		{"name": "Attack", "current": character.attack, "base": character.base_attack},
-		{"name": "Defense", "current": character.defense, "base": character.base_defense},
-		{"name": "Magic", "current": character.magic, "base": character.base_magic},
-		{"name": "Magic Defense", "current": character.magic_defense, "base": character.base_magic_defense},
-		{"name": "Speed", "current": character.speed, "base": character.base_speed},
-		{"name": "Max HP", "current": character.max_hp, "base": character.base_max_hp},
-		{"name": "Max MP", "current": character.max_mp, "base": character.base_max_mp},
-	]
+	# The breakdown is (without gear +gear). base_* are placeholder defaults that recalculate_stats replaces with the job's
+	# own values, so "(10 +404)" put the whole job into the bonus and "(50 -16)" invented an MP penalty.
+	var gear: Dictionary = EquipmentSystem.get_applied_equipment_mods(character) if EquipmentSystem else {}
+	var stats = []
+	for row_spec in [["Attack", "attack"], ["Defense", "defense"], ["Magic", "magic"], ["Magic Defense", "magic_defense"],
+			["Speed", "speed"], ["Max HP", "max_hp"], ["Max MP", "max_mp"]]:
+		var current: int = int(character.get(row_spec[1]))
+		stats.append({"name": row_spec[0], "current": current, "base": current - int(gear.get(row_spec[1], 0))})
 
 	# "Magic Defense" is wider than Attack/Defense. The number used to sit at x=100, which is where that label ends.
-	var name_size := TextScale.scaled(12)
+	var name_size := TextScale.scaled(14)
 	var font := ThemeDB.fallback_font
 	var widest_name := 0.0
 	for stat in stats:
@@ -230,7 +250,7 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 	var secondary_title = Label.new()
 	secondary_title.text = "Combat Stats"
 	secondary_title.position = Vector2(8, y_offset)
-	secondary_title.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	secondary_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	secondary_title.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(secondary_title)
 	y_offset += 18
@@ -250,7 +270,7 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 		var sec_label = Label.new()
 		sec_label.text = "%s: %s" % [sec_stat["name"], sec_stat["value"]]
 		sec_label.position = Vector2(16, y_offset)
-		sec_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		sec_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		sec_label.add_theme_color_override("font_color", STAT_COLOR)
 		panel.add_child(sec_label)
 		y_offset += 16
@@ -266,7 +286,7 @@ func _create_stat_row(stat: Dictionary, y_pos: int, value_x: float = 100.0, brea
 	var name_label = Label.new()
 	name_label.text = stat["name"]
 	name_label.position = Vector2(16, y_pos)
-	name_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", STAT_COLOR)
 	row.add_child(name_label)
 
@@ -274,17 +294,17 @@ func _create_stat_row(stat: Dictionary, y_pos: int, value_x: float = 100.0, brea
 	var value_label = Label.new()
 	value_label.text = str(stat["current"])
 	value_label.position = Vector2(value_x, y_pos)
-	value_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	value_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	value_label.add_theme_color_override("font_color", TEXT_COLOR)
 	row.add_child(value_label)
 
-	# Breakdown (base + bonus)
+	# Breakdown (without gear + gear)
 	var diff = stat["current"] - stat["base"]
 	if diff != 0:
 		var breakdown_label = Label.new()
 		breakdown_label.text = "(%d %s%d)" % [stat["base"], "+" if diff > 0 else "", diff]
 		breakdown_label.position = Vector2(breakdown_x, y_pos)
-		breakdown_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		breakdown_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		# Tick 236: AccessibilityPalette so bonus/penalty colors swap to cyan/magenta in color-blind mode.
 		breakdown_label.add_theme_color_override("font_color", AccessibilityPalette.bonus() if diff > 0 else AccessibilityPalette.penalty())
 		row.add_child(breakdown_label)
@@ -360,7 +380,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 	var passive_title = Label.new()
 	passive_title.text = "PASSIVES (%d/%d)" % [character.equipped_passives.size(), character.max_passive_slots]
 	passive_title.position = Vector2(8, y_offset)
-	passive_title.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	passive_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	passive_title.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(passive_title)
 	y_offset += 18
@@ -369,7 +389,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 		var none_label = Label.new()
 		none_label.text = "(none equipped)"
 		none_label.position = Vector2(16, y_offset)
-		none_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		none_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		none_label.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(none_label)
 		y_offset += 16
@@ -382,7 +402,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 			## display sites and tick 141's JobMenu.
 			passive_label.text = "- %s" % passive_data.get("name", passive_id.replace("_", " ").capitalize())
 			passive_label.position = Vector2(16, y_offset)
-			passive_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+			passive_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			# Tick 236: AccessibilityPalette.
 			passive_label.add_theme_color_override("font_color", AccessibilityPalette.bonus())
 			panel.add_child(passive_label)
@@ -394,7 +414,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 	var status_title = Label.new()
 	status_title.text = "STATUS EFFECTS"
 	status_title.position = Vector2(8, y_offset)
-	status_title.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	status_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	status_title.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(status_title)
 	y_offset += 18
@@ -405,7 +425,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 		var ko_label := Label.new()
 		ko_label.text = "- KO"
 		ko_label.position = Vector2(16, y_offset)
-		ko_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		ko_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		ko_label.add_theme_color_override("font_color", STATUS_BAD_COLOR)
 		panel.add_child(ko_label)
 		y_offset += 14
@@ -415,7 +435,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 		# Tick 215: shared StatusNames util — single source of truth across 4 sites + override hook for future custom phrasing.
 		status_label.text = "- %s" % StatusNames.display(status)
 		status_label.position = Vector2(16, y_offset)
-		status_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		status_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		status_label.add_theme_color_override("font_color", STATUS_BAD_COLOR)
 		panel.add_child(status_label)
 		y_offset += 14
@@ -424,7 +444,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 		var none_label = Label.new()
 		none_label.text = "(none)"
 		none_label.position = Vector2(16, y_offset)
-		none_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		none_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		none_label.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(none_label)
 		y_offset += 16
@@ -436,7 +456,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 		var injury_title = Label.new()
 		injury_title.text = "PERMANENT INJURIES"
 		injury_title.position = Vector2(8, y_offset)
-		injury_title.add_theme_font_size_override("font_size", TextScale.scaled(12))
+		injury_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		# Tick 236: AccessibilityPalette injury color.
 		injury_title.add_theme_color_override("font_color", AccessibilityPalette.injury())
 		panel.add_child(injury_title)
@@ -446,7 +466,7 @@ func _create_equipment_status_panel(panel_size: Vector2) -> Control:
 			var injury_label = Label.new()
 			injury_label.text = _format_injury(injury)
 			injury_label.position = Vector2(16, y_offset)
-			injury_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+			injury_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			injury_label.add_theme_color_override("font_color", AccessibilityPalette.injury())
 			panel.add_child(injury_label)
 			y_offset += 14
@@ -514,14 +534,14 @@ func _create_equip_row(slot_name: String, item_name: String, color: Color, y_pos
 	var slot_label = Label.new()
 	slot_label.text = "%s:" % slot_name
 	slot_label.position = Vector2(16, y_pos)
-	slot_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	slot_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	slot_label.add_theme_color_override("font_color", DISABLED_COLOR)
 	row.add_child(slot_label)
 
 	var item_label = Label.new()
 	item_label.text = item_name
 	item_label.position = Vector2(80, y_pos)
-	item_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	item_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	item_label.add_theme_color_override("font_color", color if item_name != "(none)" else DISABLED_COLOR)
 	row.add_child(item_label)
 
@@ -541,6 +561,35 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		_close_menu()
 		get_viewport().set_input_as_handled()
+	# L/R = previous/next member, as on every overworld-menu screen.
+	elif event.is_action_pressed("battle_defer") and not event.is_echo():
+		if not _shoulder_held:
+			_shoulder_held = true
+			_cycle_character(-1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("battle_advance") and not event.is_echo():
+		if not _shoulder_held:
+			_shoulder_held = true
+			_cycle_character(1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_released("battle_defer") or event.is_action_released("battle_advance"):
+		_shoulder_held = false
+
+
+func _process(_delta: float) -> void:
+	if _shoulder_held and not Input.is_action_pressed("battle_defer") and not Input.is_action_pressed("battle_advance"):
+		_shoulder_held = false
+
+
+func _cycle_character(dir: int) -> void:
+	if party.size() < 2:
+		return
+	var idx: int = party.find(character)
+	if idx == -1:
+		return
+	character = party[wrapi(idx + dir, 0, party.size())]
+	_build_ui()
+	SoundManager.play_ui("menu_move")
 
 
 func _close_menu() -> void:

@@ -187,8 +187,10 @@ func test_a_real_collision_is_reported_by_detect_conflicts() -> void:
 ## ⛔ THE ONE A PLAYER MEETS WITHOUT DOING ANYTHING UNUSUAL: rebind, restart, it moved.
 func test_a_rebind_to_a_swapped_index_survives_a_reapply() -> void:
 	var m: Node = _xbox_convention()
-	## Move Cancel aside so binding Confirm to a swap index is legal rather than a trap.
-	m.set_custom_binding("ui_cancel", [3])
+	## Move Cancel aside so binding Confirm to a swap index is legal rather than a trap. Parked on
+	## the WEST face: 3 (north) became the field menu's default on 2026-10-12 and Cancel sharing it
+	## is now refused, so parking there silently no-opped this setup and failed the arms below.
+	m.set_custom_binding("ui_cancel", [2])
 	var accept_now: Array = _bound("ui_accept")
 	assert_false(3 in accept_now, "CONTROL: Confirm must not already be on 3")
 
@@ -233,10 +235,14 @@ func test_both_button_readers_apply_the_face_convention() -> void:
 	## ⛔ PER FUNCTION, NOT A GLOBAL COUNT. My first version counted the call across the file and
 	## required >= 2 — and apply_profile supplies a THIRD occurrence, so reverting
 	## button_name_for_action left 2 and the arm passed on the mutation.
+	## Since 2026-11-07 both readers share ONE resolver, _pad_indices_for, which applies the swap for a profile action and
+	## reads the live binding for one the profile does not carry (the pad-hint fix). So: both route through it, and IT swaps.
+	var helper: String = _func_body(src, "func _pad_indices_for(")
+	assert_true(helper.contains("face_convention_indices("), "_pad_indices_for must apply the face convention for a profile action")
 	for fn in ["func glyph_for_action(", "func button_name_for_action("]:
 		var body: String = _func_body(src, fn)
 		assert_gt(body.length(), 0, "CONTROL: %s must exist to have a body" % fn)
-		assert_true(body.contains("face_convention_indices("),
+		assert_true(body.contains("_pad_indices_for("),
 			"%s reads the PRE-convention table and must apply the swap — its twin does, and one " % fn
 			+ "naming a face the other does not is the asymmetry that put the wrong button on the "
 			+ "Controls screen")

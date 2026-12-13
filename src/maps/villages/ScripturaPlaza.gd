@@ -77,6 +77,10 @@ func _generate_map() -> void:
 			if ch == "X" and not spawn_points.has("exit"):
 				spawn_points["exit"] = Vector2(x * TILE_SIZE + TILE_SIZE / 2, y * TILE_SIZE + TILE_SIZE / 2)
 
+	# No derived layers here, so centre the exit on its block (BaseVillage.exit_centre_of).
+	var exit_at := exit_centre_of(map_data, TILE_SIZE)
+	if exit_at != Vector2.INF:
+		spawn_points["exit"] = exit_at
 	spawn_points["entrance"] = Vector2(15 * TILE_SIZE,17 * TILE_SIZE)
 	spawn_points["default"] = spawn_points["entrance"]
 	# Interiors return here (guild_exit / bookshop_exit) just below their doors.
@@ -213,15 +217,7 @@ func _setup_npcs() -> void:
 		npc.npc_id = c["id"]
 		npcs.add_child(npc)
 
-	# Rogue lead spots the shop directly — cowir-story's authored line (msg 2278).
-	# Doubles as the player's first read on Scriptura's wrongness (the collective
-	# not-mentioning is the tell — the Rogue's "sees the second thing" essence).
-	if _lead_is_rogue():
-		var spotter = _create_npc("(the door the plaza walks around)", "villager",
-			Vector2(22 * TILE_SIZE,13 * TILE_SIZE), [
-				"There. The small door the whole plaza's walking around. Four people gave me directions to it and not one of them looked at it. That's not a shop nobody knows — that's a shop everybody's decided not to mention.",
-			])
-		npcs.add_child(spotter)
+	# A Rogue lead's line about the bookshop is hers now: GameLoop plays world1_scriptura_rogue_door on entry (struktured 2026-10-31).
 
 	# ── Ambient texture (2, lean; cowir-story may enrich later) ──
 	# Originals sat inside the guild (7,6) and bookshop (16,6) building
@@ -255,17 +251,9 @@ func _place_book_pickup() -> void:
 	treasures.add_child(bin)
 
 
-func _lead_is_rogue() -> bool:
-	var game_loop = get_node_or_null("/root/GameLoop")
-	if game_loop == null or not ("party" in game_loop) or game_loop.party.is_empty():
-		return false
-	var gs = get_node_or_null("/root/GameState")
-	var idx: int = 0
-	if gs and "party_leader_index" in gs:
-		idx = clampi(gs.party_leader_index, 0, game_loop.party.size() - 1)
-	var leader = game_loop.party[idx]
-	if leader.job is Dictionary:
-		return leader.job.get("id", "") == "rogue"
-	elif leader.job is String:
-		return leader.job == "rogue"
-	return false
+## Ambient walkers: their lines are derived from this map's ground (BaseVillage._walker_runs).
+func _get_ambient_walkers() -> Array:
+	return [
+		{"name": "Courteous Citizen Elsa", "archetype": "noblewoman", "line": "Good day. Lovely weather. Please walk on the left. It is the law, but kindly."},
+		{"name": "Notary's Runner Pim", "archetype": "young_man", "line": "Forty documents, forty stamps, one signature short. It is always one signature short."},
+	]

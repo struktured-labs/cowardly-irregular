@@ -15,7 +15,7 @@ const HINTS = {
 	},
 	"autobattle_intro": {
 		"title": "Autobattle System",
-		"body": "F5 opens the Autobattle Editor anywhere; on a pad, {menu} opens it mid-battle, and Menu → Auto Rules opens it in the field. Design rules — if HP is low, heal. If enemy is weak to fire, cast fire. Let the system fight for you. Not laziness. Enlightenment.",
+		"body": "F5 opens the Autobattle Editor anywhere. In battle, hold Auto on a character (or press {menu_pad} on a pad); in the field, Menu → Auto Rules. Design rules — if HP is low, heal. If enemy is weak to fire, cast fire. Let the system fight for you. Not laziness. Enlightenment.",
 	},
 	"autobattle_toggle": {
 		"title": "Toggle Autobattle",
@@ -55,7 +55,7 @@ const HINTS = {
 	},
 	"first_formation": {
 		"title": "Party Formations",
-		"body": "Press F to cycle formations. Front Line boosts ATK, Back Row boosts DEF, Diamond protects with a tank, Spread resists AoE. Formations pair with Formation Specials for devastating combos.",
+		"body": "Cycle formations from the Formation row in the command menu, or press F. Front Line boosts ATK, Back Row boosts DEF, Diamond protects with a tank, Spread resists AoE. Formations pair with Formation Specials for devastating combos.",
 	},
 	"ludicrous_speed": {
 		"title": "Ludicrous Speed",
@@ -168,6 +168,10 @@ static func show(parent: Node, hint_id: String, dedupe_key: String = "") -> void
 	if not HINTS.has(hint_id):
 		push_warning("TutorialHints: Unknown hint '%s'" % hint_id)
 		return
+	## A parent outside the tree never runs the hint's _ready, so its labels are never built and show_hint aborts on Nil,
+	## AFTER marking the hint seen: lost for good. Refuse first, so the next trigger with a live parent still shows it.
+	if parent == null or not is_instance_valid(parent) or not parent.is_inside_tree():
+		return
 	# dedupe_key: shared catalog entry, once-ness per key (spotlight_unlock fired only for the FIRST duel win ever — later duel victories silently swallowed, struktured cap 2026-07-16)
 	var key: String = dedupe_key if dedupe_key != "" else hint_id
 
@@ -214,10 +218,13 @@ static func resolve_tokens(text: String) -> String:
 	if ml and ml is SceneTree:
 		ipm = (ml as SceneTree).root.get_node_or_null("/root/InputProfileManager")
 	var out := text
-	out = out.replace("{confirm}", _control_name(ipm, "ui_accept", "Z"))
-	out = out.replace("{cancel}", _control_name(ipm, "ui_cancel", "X"))
+	out = out.replace("{confirm}", _control_name(ipm, "ui_accept", "X"))
+	out = out.replace("{cancel}", _control_name(ipm, "ui_cancel", "Z"))
 	out = out.replace("{move}", "D-pad, left stick or the arrow keys")
 	out = out.replace("{menu}", _control_name(ipm, "ui_menu", "Enter"))
+	## A PAD's menu button even with no pad attached: "{menu}" fell back to Enter, so the tip said "on a pad, Enter".
+	var start_name: String = ipm.button_name_for_index(JOY_BUTTON_START) if ipm != null and ipm.has_method("button_name_for_index") else ""
+	out = out.replace("{menu_pad}", start_name if start_name != "" else "Start")
 	out = out.replace("{field_menu}", _field_menu_name(ipm))
 	out = out.replace("{defer}", _control_name(ipm, "battle_defer", "Q"))
 	out = out.replace("{advance}", _control_name(ipm, "battle_advance", "W"))
@@ -258,12 +265,17 @@ static func _options_name(ipm) -> String:
 ## The opener reads a raw index, so it is named by index like {options}; `device_name` is the same
 ## test seam hint_for_action has.
 static func _field_menu_name(ipm, device_name: String = "") -> String:
-	var key := "X"
+	## From the BINDING since 2026-10-12, so a rebind moves this hint with it. The consts are only
+	## the defaults the action ships with.
 	if ipm == null or not ipm.has_method("face_glyph_for_index"):
-		return key
+		return OS.get_keycode_string(OverworldMenu.TOGGLE_KEY)
+	var key: String = ipm.first_key_label(OverworldMenu.FIELD_MENU_ACTION,
+		OS.get_keycode_string(OverworldMenu.TOGGLE_KEY))
 	if device_name == "" and Input.get_connected_joypads().is_empty():
 		return key
-	var pad: String = str(ipm.face_glyph_for_index(OverworldMenu.TOGGLE_PAD_BUTTON, device_name))
+	var bound: Array = ipm.get_current_button_indices(OverworldMenu.FIELD_MENU_ACTION)
+	var idx: int = int(bound[0]) if not bound.is_empty() else OverworldMenu.TOGGLE_PAD_BUTTON
+	var pad: String = str(ipm.face_glyph_for_index(idx, device_name))
 	return "%s / %s" % [pad, key] if pad != "" and pad != "?" else key
 
 

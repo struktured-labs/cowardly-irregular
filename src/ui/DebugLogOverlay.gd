@@ -9,7 +9,7 @@ const LOG_RETENTION_TIME = 8.0  # Seconds before old logs fade
 var _log_container: VBoxContainer
 var _background: ColorRect
 var _logs: Array = []  # Array of {text: String, time: float}
-var _enabled: bool = true
+var _enabled: bool = false
 
 
 func _ready() -> void:
@@ -39,7 +39,7 @@ func _build_ui() -> void:
 	# Title
 	var title = Label.new()
 	title.text = "Debug"
-	title.add_theme_font_size_override("font_size", 9)
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
 	_log_container.add_child(title)
 
@@ -87,7 +87,7 @@ func _rebuild_log_display() -> void:
 	for log_entry in _logs:
 		var label = Label.new()
 		label.text = log_entry["text"]
-		label.add_theme_font_size_override("font_size", 9)
+		label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		label.add_theme_color_override("font_color", _get_log_color(log_entry["text"]))
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.custom_minimum_size = Vector2(300, 0)
@@ -122,10 +122,25 @@ func set_enabled(enabled: bool) -> void:
 		GameState.debug_log_enabled = enabled
 
 
+## Drawn only in a DEV run: never in an exported release build and never under --demo (the Indie Hall
+## build showed "Debug" bottom-left on the overworld, 2026-11-03). Only the PANEL is gated —
+## `debug_log_enabled` stays as it is, because that flag also gates an in-game escape route
+## (see tools/marketing_shots.gd) and must never be shipped false.
+static func dev_run(args: PackedStringArray = OS.get_cmdline_user_args(), debug_build: bool = OS.is_debug_build()) -> bool:
+	if not debug_build or "--demo" in args:
+		return false
+	var ml := Engine.get_main_loop()
+	if ml is SceneTree:
+		var gs := (ml as SceneTree).root.get_node_or_null("GameState")
+		if gs and "game_constants" in gs and bool(gs.game_constants.get("demo_mode", false)):
+			return false
+	return true
+
+
 func _update_visibility() -> void:
 	"""Visible only when enabled AND holding lines — an empty gray panel was
 	painting itself over every player's screen (caught by the web smoke)."""
-	var show := _enabled and _logs.size() > 0
+	var show := _enabled and _logs.size() > 0 and dev_run()
 	if _background:
 		_background.visible = show
 	if _log_container:

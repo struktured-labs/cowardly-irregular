@@ -56,6 +56,7 @@ const OBJECTIVES: Array = [
 
 
 func setup(parent: Node) -> void:
+	add_to_group(OverworldMinimap.HUD_GROUP)
 	_canvas = CanvasLayer.new()
 	_canvas.name = "QuestTracker"
 	_canvas.layer = 85
@@ -83,7 +84,7 @@ func setup(parent: Node) -> void:
 	_label.offset_top = 13
 	_label.offset_right = 346
 	_label.offset_bottom = 35
-	_label.add_theme_font_size_override("font_size", 12)
+	_label.add_theme_font_size_override("font_size", TextScale.scaled(MAIN_FONT_SIZE))
 	_label.add_theme_color_override("font_color", Color(0.95, 0.9, 0.6))
 	_label.clip_text = false
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -99,14 +100,23 @@ func setup(parent: Node) -> void:
 	_side_label.offset_top = 37
 	_side_label.offset_right = 346
 	_side_label.offset_bottom = 57
-	_side_label.add_theme_font_size_override("font_size", 11)
+	_side_label.add_theme_font_size_override("font_size", TextScale.scaled(SIDE_FONT_SIZE))
 	_side_label.add_theme_color_override("font_color", Color(0.6, 0.85, 1.0))
 	_side_label.clip_text = false
+	## ⛔ WRAPS rather than ELLIPSIZES, and the choice is forced by a shipped guard, not preference.
+	## `test_quest_chicken_regression:167-169` asserts `_side_label.text` CONTAINS "[3/7]" and that
+	## the count precedes "Corner all seven" — because QuestLog CLIPS the same string and the tally
+	## must survive being cut. Wrapping is visual and leaves `.text` untouched; ellipsizing or
+	## inserting a newline would red it (@cowir-autogrind lost a fix to exactly that contiguity break).
+	_side_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_side_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_side_label.visible = false
 	_canvas.add_child(_side_label)
 
 	_update_objective()
+	## A Text Size change in Settings reaches the kept strip now, not on the next map load.
+	if not GameState.text_size_scale_changed.is_connected(_on_text_size_changed):
+		GameState.text_size_scale_changed.connect(_on_text_size_changed)
 
 	# Signal-driven quest feedback (2026-07-02): objective_advanced /
 	# quest_state_changed had NO feedback consumer — mid-quest talk
@@ -118,17 +128,114 @@ func setup(parent: Node) -> void:
 		qs.quest_state_changed.connect(_on_quest_progress)
 
 
+## Last quest_accept, so the talk-to-giver step that completes in the same frame does not chime a second time.
+var _accept_cue_ms: int = -100000
+const ACCEPT_SWALLOWS_PROGRESS_MS := 400
+
+
+## The quest family (cowir-main 21087): accept, quiet progress, bigger complete. An objective_advanced arrives as an int.
+static func quest_cue_for(state_or_index, ms_since_accept: int) -> String:
+	if state_or_index is String:
+		match state_or_index:
+			"active":
+				return "quest_accept"
+			"complete":
+				return "quest_complete"
+		return ""
+	return "" if ms_since_accept < ACCEPT_SWALLOWS_PROGRESS_MS else "quest_progress"
+
+
+## One completion sound per turn-in (cowir-main 21783): QuestSystem's music stinger, when it is what is actually playing, IS it.
+static func already_sounding(cue: String) -> bool:
+	return cue == "quest_complete" and SoundManager != null and SoundManager.playing_track_stem() == "stinger_quest_complete"
+
+
 func _on_quest_progress(_a = null, _b = null) -> void:
 	if _label == null:
 		return
 	_update_objective()
 	if SoundManager:
-		# str() guards against int (objective_advanced sends int idx); only quest_state_changed sends "complete" (cowir-sfx msg 2160)
-		SoundManager.play_ui("quest_complete" if str(_b) == "complete" else "soft_chime")
+		var cue := quest_cue_for(_b, Time.get_ticks_msec() - _accept_cue_ms)
+		if cue == "quest_accept":
+			_accept_cue_ms = Time.get_ticks_msec()
+		if cue == "quest_accept":
+			SoundManager.play_jingle(cue)
+		elif cue != "" and not already_sounding(cue):
+			SoundManager.play_ui(cue)
 	if _side_label != null and _side_label.visible:
 		_side_label.modulate = Color(1.6, 1.4, 0.6)
 		var tw := create_tween()
 		tw.tween_property(_side_label, "modulate", Color.WHITE, 0.6)
+
+
+## ⛔ 424px OF QUEST PROSE DREW OVER THE WORLD WITH NO PLATE, AT THE SHIPPED DEFAULT. Measured on the
+## built node with the chicken quest at 3/7 (the worst authored line, and the only objective that
+## receives BOTH runtime annotations):
+##
+##   side label   box 330   built rect 668.0 x 20.0   font 11   122 chars   +338px PAST ITS BOX
+##   bg plate     x 12..260 (248 wide, shrink-wrapped to the MAIN line at _update_objective)
+##   side text spans x=16..684, its plate ends at x=260  ->  424px unbacked
+##
+## ⚠️ AND IDENTICAL AT ALL FIVE PRESETS — font 12/11 at 80% through 200% — so there were TWO defects
+## here and only one was the Text Size census item: the overflow is a DEFAULT-SETTING defect.
+##
+## 🔑 THE PLATE MECHANISM WAS ALREADY RIGHT AND ALREADY FONT-AWARE. `_update_objective` derives
+## `offset_right` from the main line's MEASURED text at its ACTUAL font size, so the main line is
+## self-correcting once scaled. The defect is that it considered ONLY `_label`. This extends that
+## derivation to the wider of the two lines rather than replacing it.
+const LABEL_LEFT := 16.0
+const LABEL_RIGHT := 346.0          ## both labels' authored right edge
+const WRAP_W := LABEL_RIGHT - LABEL_LEFT   ## 330 — the side line's bounded wrap width
+const PLATE_LEFT := 12.0
+const PLATE_PAD := 20.0             ## the authored right margin inside the plate
+const MAIN_FONT_SIZE := 14
+const SIDE_FONT_SIZE := 14
+const MAIN_TOP := 13.0
+const SIDE_TOP := 37.0
+const PLATE_BOTTOM_COLLAPSED := 36.0
+const PLATE_BOTTOM_PAD := 1.0       ## 58 - (37 + 20) at the authored two-line size
+## WORD_SMART's own break rule. @cowir-autogrind measured that the DEFAULT flags
+## (MANDATORY|WORD_BOUND) count fewer lines than a WORD_SMART label draws, because ADAPTIVE is what
+## splits a token too wide for its box — so a height derived with the default can be too small.
+const WRAP_FLAGS := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+
+
+## The plate's right edge and bottom, and the side line's wrapped height. STATIC so a guard can ask
+## for the arithmetic over the real authored strings without building the HUD.
+##
+## Collapsed (no side quest) returns the authored numbers unchanged at the authored font, so the
+## main-line-only state — the one a player sees most — does not move at 100%.
+static func plate_metrics(main_text: String, side_text: String, side_shown: bool,
+		main_px: int, side_px: int) -> Dictionary:
+	var font: Font = UiFont.display()
+	var out: Dictionary = {
+		"plate_right": PLATE_LEFT + WRAP_W + PLATE_PAD,
+		"plate_bottom": PLATE_BOTTOM_COLLAPSED,
+		"side_h": SIDE_TOP + 20.0 - SIDE_TOP,
+		"side_top": SIDE_TOP,
+	}
+	if font == null:
+		return out
+	## The side line starts below the main line's own height, which outgrows the authored gap past 125%.
+	var side_top: float = maxf(SIDE_TOP, MAIN_TOP + ceilf(font.get_height(main_px)))
+	out["side_top"] = side_top
+	var main_w: float = font.get_string_size(main_text, HORIZONTAL_ALIGNMENT_LEFT, -1, main_px).x
+	var right: float = LABEL_LEFT + main_w + PLATE_PAD
+	if not side_shown:
+		out["plate_right"] = right
+		out["plate_bottom"] = maxf(PLATE_BOTTOM_COLLAPSED, side_top - SIDE_TOP + PLATE_BOTTOM_COLLAPSED)
+		out["side_h"] = 0.0
+		return out
+	## The side line WRAPS, so its width is bounded and its height is what grows. Measured with the
+	## flags the node actually draws with, not the default.
+	var side_h: float = font.get_multiline_string_size(
+		side_text, HORIZONTAL_ALIGNMENT_LEFT, WRAP_W, side_px, -1, WRAP_FLAGS).y
+	out["side_h"] = maxf(20.0, side_h)
+	## The plate covers the WIDER of the two lines: the main line's measured text, or the side
+	## line's bounded wrap width. Never narrower than the authored collapsed plate.
+	out["plate_right"] = maxf(right, LABEL_LEFT + WRAP_W + PLATE_PAD)
+	out["plate_bottom"] = side_top + float(out["side_h"]) + PLATE_BOTTOM_PAD
+	return out
 
 
 func _update_objective() -> void:
@@ -141,12 +248,36 @@ func _update_objective() -> void:
 	if best_text != _current_objective:
 		_current_objective = best_text
 		_label.text = "> " + best_text
-		# Resize background to fit text
-		_bg.offset_right = _label.offset_left + _label.get_theme_font("font").get_string_size(
-			_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
-			_label.get_theme_font_size("font_size")).x + 20 if _label.get_theme_font("font") else 350
 
 	_update_side_quest_line()
+	_apply_plate()
+
+
+func _on_text_size_changed(_scale: float) -> void:
+	if _label == null or _side_label == null:
+		return
+	_label.add_theme_font_size_override("font_size", TextScale.scaled(MAIN_FONT_SIZE))
+	_side_label.add_theme_font_size_override("font_size", TextScale.scaled(SIDE_FONT_SIZE))
+	_apply_plate()
+
+
+func _exit_tree() -> void:
+	if GameState.text_size_scale_changed.is_connected(_on_text_size_changed):
+		GameState.text_size_scale_changed.disconnect(_on_text_size_changed)
+
+
+## One place that sizes the plate, from both lines. The old derivation lived inline in
+## `_update_objective` and ran ONLY when the main text changed — so a side line appearing or growing
+## never resized the plate at all.
+func _apply_plate() -> void:
+	if _bg == null or _label == null or _side_label == null:
+		return
+	var m: Dictionary = plate_metrics(_label.text, _side_label.text, _side_label.visible,
+		_label.get_theme_font_size("font_size"), _side_label.get_theme_font_size("font_size"))
+	_bg.offset_right = float(m["plate_right"])
+	_bg.offset_bottom = float(m["plate_bottom"])
+	_side_label.offset_top = float(m["side_top"])
+	_side_label.offset_bottom = float(m["side_top"]) + float(m["side_h"])
 
 
 ## First active side quest's current objective, shown under the main line.
@@ -160,7 +291,6 @@ func _update_side_quest_line() -> void:
 	var active: Array = qs.get_active()
 	if active.is_empty():
 		_side_label.visible = false
-		_bg.offset_bottom = 36
 		return
 	var qid: String = _pick_tracked_quest(active, str(qs.last_progressed_quest_id))
 	var q: Dictionary = qs.get_quest(qid)
@@ -177,7 +307,6 @@ func _update_side_quest_line() -> void:
 		desc = QuestChicken.annotate_objective(desc, objectives[idx])
 	_side_label.text = "* %s — %s" % [q.get("title", qid), desc]
 	_side_label.visible = true
-	_bg.offset_bottom = 58
 
 
 ## The quest the player most recently touched wins the tracker line;
@@ -233,3 +362,13 @@ func _is_flag_set(flag: String) -> bool:
 	return GameState.get_story_flag(flag) \
 		or GameState.game_constants.get("cutscene_flag_" + flag, false) \
 		or GameState.game_constants.get(flag, false)
+
+
+## The block the tracker draws in (both lines), for HUD that must keep off it (TutorialHint, ObjectiveArrow).
+func reserved_rect() -> Rect2:
+	if _canvas == null or not _canvas.visible or _bg == null or not _bg.is_visible_in_tree():
+		return Rect2()
+	var r := _bg.get_rect()
+	if _side_label != null and _side_label.is_visible_in_tree() and _side_label.text != "":
+		r = r.merge(_side_label.get_rect())
+	return r

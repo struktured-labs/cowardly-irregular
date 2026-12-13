@@ -9,6 +9,7 @@ const OverworldPlayerScript = preload("res://src/exploration/OverworldPlayer.gd"
 const OverworldControllerScript = preload("res://src/exploration/OverworldController.gd")
 const AreaTransitionScript = preload("res://src/exploration/AreaTransition.gd")
 const DungeonLightingScript = preload("res://src/exploration/DungeonLighting.gd")
+const DungeonAmbienceScript = preload("res://src/exploration/DungeonAmbience.gd")
 const MimicChestScript = preload("res://src/exploration/MimicChest.gd")
 
 signal exploration_ready()
@@ -19,6 +20,25 @@ signal floor_changed(new_floor: int)
 ## Map dimensions (in tiles) - smaller than WhisperingCave
 const MAP_WIDTH: int = 20
 const MAP_HEIGHT: int = 16
+
+
+## A floor's size is its own layout's: rows tall, longest row wide. Floors may differ; an unauthored floor keeps 20x16.
+func floor_size(floor_num: int) -> Vector2i:
+	var rows: Array = floor_layouts.get(floor_num, floor_layouts.get(1, []))
+	if rows.is_empty():
+		return Vector2i(MAP_WIDTH, MAP_HEIGHT)
+	var w := 0
+	for r in rows:
+		w = maxi(w, str(r).length())
+	return Vector2i(w, rows.size())
+
+
+func map_w() -> int:
+	return floor_size(current_floor).x
+
+
+func map_h() -> int:
+	return floor_size(current_floor).y
 const TILE_SIZE: int = 32
 
 ## Subclass MUST override these
@@ -35,6 +55,10 @@ var boss_cutscene_id: String = ""  # Cutscene JSON ID to play before boss fight 
 # combatant via set_meta("llm_persona_id", ...) right before battle_triggered.
 var boss_llm_persona_id: String = ""
 var total_floors: int = 3
+## Bump when a cave's floors are re-authored: a save from an older layout restarts this cave at floor 1 with its puzzles reset.
+var layout_version: int = 1
+## Floors that get a save crystal besides floor 1 and the one before the boss (a long cave's middle).
+var extra_save_floors: Array = []
 var overworld_exit_spawn: String = "cave_entrance"
 ## Which overworld map this cave exits back to (default = W1 overworld)
 var overworld_exit_map: String = "overworld"
@@ -79,6 +103,16 @@ var forced_item_chests: Dictionary = {}
 ## Floor numbers where the player wraps off one edge and appears on the opposite edge.
 var wrap_floors: Array[int] = []
 var _puzzle_layer: DungeonPuzzleLayer = null
+## DungeonMechanics opt-in (struktured 2026-10-06): K/Q resource pickups, G/Z locks that spend them. Empty by default.
+var _mechanics_layer: DungeonMechanics = null
+## DungeonFire opt-in (struktured 2026-11-30): F eternal / N cold braziers and carried flame. Brazier id -> {"crust": [[x,y],...]}.
+var brazier_effects: Dictionary = {}
+var _fire_layer: DungeonFire = null
+## Round 2 (struktured 2026-10-07 ruling): mirror lever id (DungeonMechanics MIRROR_LEVER_CHAR scan order) -> {"a":[[x,y],...], "b":[[x,y],...]}.
+var mirror_effects: Dictionary = {}
+## Maze-density guard exemption (struktured 2026-10-07, "more maze complexity"): floor number ->
+## Array of {"rect":[x0,y0,x1,y1], "reason":"..."} deliberate open rooms the guard must not flag.
+var puzzle_chambers: Dictionary = {}
 
 ## Floor state
 var current_floor: int = 1
@@ -94,6 +128,7 @@ var camera: Camera2D
 var controller: Node
 var tile_generator: Node
 var lighting: DungeonLighting
+var ambience: DungeonAmbience
 
 ## Area transitions
 var transitions: Node2D
@@ -109,13 +144,17 @@ func _ready() -> void:
 	# Dungeons are never Mode 7 — clear the static so the overworld boost cannot leak in.
 	Mode7Overlay.is_active = false
 	Mode7Overlay.camera_angle = 0.0  # Defense-in-depth: OverworldPlayer reads this UNCONDITIONALLY, so a leaked non-zero angle would rotate dungeon movement.
+	if GameState and not has_meta("restoring_floor"):
+		reconcile_layout_version(GameState.game_constants)
 	_setup_scene()
 	_load_boss_state()
 	# Restore floor from save. Without this, a player who quits deep in
 	# any dragon cave / Castle Harmonia / Assembly Core / Null Chamber
 	# reloads on floor 1 and has to re-descend. The key is scoped by
 	# cave_id so each dungeon persists independently.
-	if GameState and cave_id != "":
+	## A battle return rebuilds the cave on the floor the fight started on; neither the saved key nor the boss-cleared reset may move it.
+	var restoring: bool = has_meta("restoring_floor")
+	if GameState and cave_id != "" and not restoring:
 		var floor_key := cave_id + "_floor"
 		if GameState.game_constants.has(floor_key):
 			var saved_floor: int = int(GameState.game_constants[floor_key])
@@ -173,6 +212,29 @@ func _ready() -> void:
 	exploration_ready.emit()
 
 
+const PUZZLE_STATE_SUFFIXES := ["_floor", "_switches", "_mechanics", "_mechanics2", "_fire"]
+
+
+## A save made against an older layout of this cave: its floor number and puzzle ids name cells that moved, so the
+## cave restarts at floor 1 with its puzzle state cleared. The boss flag lives elsewhere and is untouched. Returns true if it reset.
+func reconcile_layout_version(constants: Dictionary) -> bool:
+	if cave_id == "":
+		return false
+	var key := cave_id + "_layout_version"
+	var saved := int(constants.get(key, 1))
+	constants[key] = layout_version
+	if saved == layout_version:
+		return false
+	var touched := false
+	for suffix in PUZZLE_STATE_SUFFIXES:
+		if constants.has(cave_id + suffix):
+			constants.erase(cave_id + suffix)
+			touched = true
+	if touched:
+		print("[%s] layout v%d -> v%d: restarting this cave from floor 1" % [cave_id, saved, layout_version])
+	return touched
+
+
 const OUT_OF_LEAGUE_LEVEL_GAP: int = 5
 const OUT_OF_LEAGUE_REMARKS: Array = [
 	"Cleric: The air here is wrong. We are not ready for what waits below.",
@@ -214,6 +276,10 @@ func _maybe_warn_out_of_league() -> void:
 func _setup_scene() -> void:
 	_setup_lighting()
 
+	ambience = DungeonAmbienceScript.new()
+	ambience.name = "Ambience"
+	add_child(ambience)
+
 	tile_generator = TileGeneratorScript.new()
 	add_child(tile_generator)
 
@@ -236,6 +302,145 @@ func _setup_scene() -> void:
 	add_child(_puzzle_layer)
 	_puzzle_layer.attach(self)
 
+	_mechanics_layer = DungeonMechanics.new()
+	_mechanics_layer.name = "MechanicsLayer"
+	add_child(_mechanics_layer)
+	_mechanics_layer.attach(self)
+
+	_fire_layer = DungeonFire.new()
+	_fire_layer.name = "FireLayer"
+	add_child(_fire_layer)
+	_fire_layer.attach(self)
+
+
+## Authored entrances stay at the tile's top-left. An unauthored floor whose fixed fallback tile is a wall or a stair sensor lands on the crystal tile instead (two tiles west of the up stair).
+func _entrance_spawn_px(floor_num: int, rows: Array) -> Vector2:
+	var authored := Vector2(-1, -1)
+	var spec: Dictionary = floor_spawn_points.get(floor_num, {})
+	if spec.has("entrance"):
+		authored = spec["entrance"]
+	var sz := floor_size(floor_num)
+	return entrance_spawn_px(rows, authored, sz.x, sz.y, TILE_SIZE, Vector2(10, 12))
+
+
+static func entrance_spawn_px(rows: Array, authored: Vector2, map_w: int, map_h: int, tile: int, fallback: Vector2) -> Vector2:
+	if authored.x >= 0.0:
+		return Vector2(authored.x * tile, authored.y * tile)
+	if _fallback_spawn_is_open(rows, fallback, map_w, map_h, tile):
+		return Vector2(fallback.x * tile, fallback.y * tile)
+	var cell := _open_landing_cell(rows, map_w, map_h, tile)
+	return Vector2(cell.x * tile + tile * 0.5, cell.y * tile + tile * 0.5)
+
+
+static func _fallback_spawn_is_open(rows: Array, fallback: Vector2, map_w: int, map_h: int, tile: int) -> bool:
+	if _layout_blocked(rows, int(fallback.x), int(fallback.y), map_w, map_h):
+		return false
+	return not _point_in_stair(rows, fallback.x * tile, fallback.y * tile, map_w, map_h, tile)
+
+
+static func _open_landing_cell(rows: Array, map_w: int, map_h: int, tile: int) -> Vector2i:
+	var markers := _last_stair_markers(rows, map_w, map_h)
+	var anchors: Array[Vector2i] = []
+	if markers.has("D"):
+		anchors.append(markers["D"])
+	if markers.has("U"):
+		anchors.append(markers["U"])
+	if markers.has("U"):
+		var crystal: Vector2i = (markers["U"] as Vector2i) + Vector2i(-2, 0)
+		if _landing_ok(rows, crystal, map_w, map_h, tile) and _reaches_marker(rows, crystal, anchors, map_w, map_h):
+			return crystal
+	var best := Vector2i(-1, -1)
+	var best_d := 1 << 30
+	for y in range(map_h):
+		for x in range(map_w):
+			var cell := Vector2i(x, y)
+			if not _landing_ok(rows, cell, map_w, map_h, tile):
+				continue
+			if not _reaches_marker(rows, cell, anchors, map_w, map_h):
+				continue
+			var dist := 0 if anchors.is_empty() else _nearest_manhattan(cell, anchors)
+			if dist < best_d:
+				best_d = dist
+				best = cell
+	return best if best.x >= 0 else Vector2i(1, 1)
+
+
+static func _landing_ok(rows: Array, cell: Vector2i, map_w: int, map_h: int, tile: int) -> bool:
+	if _layout_blocked(rows, cell.x, cell.y, map_w, map_h):
+		return false
+	var px := float(cell.x * tile) + float(tile) * 0.5
+	var py := float(cell.y * tile) + float(tile) * 0.5
+	return not _point_in_stair(rows, px, py, map_w, map_h, tile)
+
+
+static func _reaches_marker(rows: Array, start: Vector2i, markers: Array[Vector2i], map_w: int, map_h: int) -> bool:
+	if markers.is_empty():
+		return not _layout_blocked(rows, start.x, start.y, map_w, map_h)
+	var want := {}
+	for m in markers:
+		want[m] = true
+	if want.has(start):
+		return true
+	var seen := {start: true}
+	var stack: Array[Vector2i] = [start]
+	var dirs: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	while not stack.is_empty():
+		var cur: Vector2i = stack.pop_back()
+		for d in dirs:
+			var n: Vector2i = cur + d
+			if seen.has(n) or _layout_blocked(rows, n.x, n.y, map_w, map_h):
+				continue
+			if want.has(n):
+				return true
+			seen[n] = true
+			stack.append(n)
+	return false
+
+
+static func _nearest_manhattan(cell: Vector2i, anchors: Array[Vector2i]) -> int:
+	var best := 1 << 30
+	for a in anchors:
+		var d := absi(cell.x - a.x) + absi(cell.y - a.y)
+		if d < best:
+			best = d
+	return best
+
+
+static func _point_in_stair(rows: Array, px: float, py: float, map_w: int, map_h: int, tile: int) -> bool:
+	var half := InteractGeometry.STAIRS_BOX.x * 0.5
+	var markers := _last_stair_markers(rows, map_w, map_h)
+	for key in markers:
+		var s: Vector2i = markers[key]
+		var cx := float(s.x * tile) + float(tile) * 0.5
+		var cy := float(s.y * tile) + float(tile) * 0.5
+		if absf(px - cx) < half and absf(py - cy) < half:
+			return true
+	return false
+
+
+static func _last_stair_markers(rows: Array, map_w: int, map_h: int) -> Dictionary:
+	var last := {}
+	for y in range(mini(map_h, rows.size())):
+		var row: String = rows[y]
+		for x in range(mini(map_w, row.length())):
+			var ch := row[x]
+			if ch == "U" or ch == "D":
+				last[ch] = Vector2i(x, y)
+	return last
+
+
+static func _layout_blocked(rows: Array, x: int, y: int, map_w: int, map_h: int) -> bool:
+	if x < 0 or y < 0 or x >= map_w or y >= map_h or y >= rows.size():
+		return true
+	var row: String = rows[y]
+	if x >= row.length():
+		return true
+	var ch := row[x]
+	# G/Z/O/W (DungeonMechanics locks/gates) render as wall by default; this fallback-landing
+	# helper has no access to persisted open-state and every real floor authors a fixed
+	# entrance, so treating them as blocked here (like a freshly-generated, unopened floor) is correct.
+	return ch == "M" or ch == "l" or ch == "G" or ch == "Z" or ch == "V" or ch == "F" or ch == "N" or ch == "O" or ch == "W"
+
 
 func _generate_map_for_floor(floor_num: int) -> void:
 	spawn_points.clear()
@@ -245,12 +450,13 @@ func _generate_map_for_floor(floor_num: int) -> void:
 		push_warning("[%s] No layout for floor %d" % [cave_name, floor_num])
 		return
 
-	for y in range(MAP_HEIGHT):
+	var sz := floor_size(floor_num)
+	for y in range(sz.y):
 		var row = map_data[y] if y < map_data.size() else ""
-		for x in range(MAP_WIDTH):
+		for x in range(sz.x):
 			var char = row[x] if x < row.length() else "M"
 			var tile_type = _char_to_tile_type(char)
-			var atlas_coords = _get_atlas_coords(tile_type)
+			var atlas_coords = _get_atlas_coords_at(tile_type, Vector2i(x, y))
 			tile_map.set_cell(Vector2i(x, y), 0, atlas_coords)
 
 			if char == "U":
@@ -266,19 +472,39 @@ func _generate_map_for_floor(floor_num: int) -> void:
 				var hkey = "secret_%d" % spawn_points.size()
 				spawn_points[hkey] = Vector2(x * TILE_SIZE + TILE_SIZE / 2, y * TILE_SIZE + TILE_SIZE / 2)
 
-	var spawn_pos = floor_spawn_points.get(floor_num, {}).get("entrance", Vector2(10, 12))
-	spawn_points["default"] = Vector2(spawn_pos.x * TILE_SIZE, spawn_pos.y * TILE_SIZE)
+	spawn_points["default"] = _entrance_spawn_px(floor_num, map_data)
 	_place_torches()
+	if ambience:
+		var seed_salt: int = 0
+		for ch in cave_id + str(floor_num):
+			seed_salt += ch.unicode_at(0)
+		ambience.rebuild_for_floor(map_data, sz.x, sz.y, _get_ambient_fx_theme(), seed_salt)
 
+	_apply_camera_limits()
 	_setup_transitions_for_floor(floor_num)
 	_add_stair_visuals()
 	if _puzzle_layer:
 		_puzzle_layer.rebuild_floor(floor_num)
+	if _mechanics_layer:
+		_mechanics_layer.rebuild_floor(floor_num)
+	if _fire_layer:
+		_fire_layer.rebuild_floor(floor_num)
 
 
 ## Cave ambient. Elemental caves override to tint their own dark.
 func _get_dungeon_ambient() -> Color:
 	return DungeonLightingScript.CAVE_AMBIENT
+
+
+## Ambient-FX theme for DungeonAmbience.rebuild_for_floor. "cave" gives generic
+## drip/crystal/steam dressing; elemental caves override for a themed look.
+func _get_ambient_fx_theme() -> String:
+	return "cave"
+
+
+## Base torch. A later world's caves are not lit by fire; roles below keep their own tints.
+func _get_torch_tint() -> Color:
+	return DungeonLightingScript.TORCH_TINT
 
 
 func _setup_lighting() -> void:
@@ -300,7 +526,7 @@ func _place_torches() -> void:
 	lighting._lamps.clear()
 	for key in spawn_points:
 		var k := str(key)
-		var tint := Color(1.0, 0.80, 0.45)
+		var tint := _get_torch_tint()
 		var radius := 112
 		var energy := 1.0
 		if k == "boss":
@@ -316,13 +542,38 @@ func _char_to_tile_type(char: String) -> int:
 	match char:
 		"M": return TileGeneratorScript.TileType.CAVE_WALL
 		"l": return TileGeneratorScript.TileType.LAVA
-		"i": return TileGeneratorScript.TileType.ICE
+		"i", "j": return TileGeneratorScript.TileType.ICE
 		".", "T", "B", "U", "D", "X":
 			return TileGeneratorScript.TileType.CAVE_FLOOR
 		# DungeonPuzzleLayer vocabulary: portals a-f, pressure plate S, lever L -- all floor.
 		"a", "b", "c", "d", "e", "f", "S", "L":
 			return TileGeneratorScript.TileType.CAVE_FLOOR
+		# DungeonMechanics vocabulary: K/Q resource pickups are floor; G/Z locks render as wall
+		# until opened, when the mechanics layer flips the specific cell via tile_map.set_cell.
+		"K", "Q", "E":
+			return TileGeneratorScript.TileType.CAVE_FLOOR
+		# DungeonFire braziers stand ON the floor; the fire layer gives each its own body, so the bowl is not a wall block.
+		"F", "N":
+			return TileGeneratorScript.TileType.CAVE_FLOOR
+		"G", "Z", "V":
+			return TileGeneratorScript.TileType.CAVE_WALL
+		# round 2 vocabulary (DungeonMechanics): J target/Y plate/R lever are floor; O/W gates
+		# render as wall until their puzzle opens them.
+		"J", "Y", "R":
+			return TileGeneratorScript.TileType.CAVE_FLOOR
+		"O", "W":
+			return TileGeneratorScript.TileType.CAVE_WALL
 		_: return TileGeneratorScript.TileType.CAVE_FLOOR
+
+
+## Phase-4 per-world dungeon tilesets: subclasses call this with their own wall/floor
+## TileType pair so M/"." remap while lava, ice, stairs, portals etc. keep their meaning.
+func _remap_wall_floor(char: String, wall_type: int, floor_type: int) -> int:
+	match char:
+		"M": return wall_type
+		"l": return TileGeneratorScript.TileType.LAVA
+		"i": return TileGeneratorScript.TileType.ICE
+		_: return floor_type
 
 
 func _get_atlas_coords(tile_type: int) -> Vector2i:
@@ -330,9 +581,17 @@ func _get_atlas_coords(tile_type: int) -> Vector2i:
 	return Vector2i(tile_id % 5, tile_id / 5)
 
 
+## Every floor cell drew the one CAVE_FLOOR tile, so its puddle and crystal fleck repeated on a 64px grid; pick a variant per cell, stable across rebuilds.
+func _get_atlas_coords_at(tile_type: int, cell: Vector2i) -> Vector2i:
+	var tile_id = TileGeneratorScript.get_tile_id_variant(tile_type, cell.x * 73856093 ^ cell.y * 19349663)
+	return Vector2i(tile_id % 5, tile_id / 5)
+
+
 func _setup_transitions_for_floor(floor_num: int) -> void:
 	for child in transitions.get_children():
 		child.queue_free()
+	# One claimed-cell set per floor, shared by chest, signs and crystal so no two props stand on one cell.
+	_sign_taken = Signpost.taken_by_spawns(spawn_points, TILE_SIZE)
 
 	# Treasure chests at each T marker on the floor (plus boss-floor drop)
 	_place_floor_treasure(floor_num)
@@ -344,11 +603,12 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 	_place_dungeon_signposts(floor_num)
 
 	# Save crystal on entry floor (floor 1) and penultimate floor (rest before boss)
-	if floor_num == 1 or floor_num == total_floors - 1:
+	if floor_num == 1 or floor_num == total_floors - 1 or floor_num in extra_save_floors:
 		var save_pt = SavePoint.new()
 		var anchor = "stairs_up" if floor_num == 1 else "stairs_up"
 		var pos = spawn_points.get(anchor, Vector2(6 * TILE_SIZE, 6 * TILE_SIZE))
-		save_pt.position = pos + Vector2(-TILE_SIZE * 2, 0)
+		# A fixed two-tiles-left landed in a wall or the map border in 7 maze floors, some the rest stop before a boss.
+		save_pt.position = _save_crystal_position(_cell_of(pos) + Vector2i(-2, 0), floor_num)
 		save_pt.save_requested.connect(func():
 			if SaveSystem and SaveSystem.has_method("quick_save"):
 				SaveSystem.quick_save()
@@ -391,6 +651,7 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 			var BossTriggerScript = load("res://src/maps/dungeons/BossTrigger.gd")
 			var boss_area = BossTriggerScript.new()
 			boss_area.name = "BossTrigger"
+			boss_area.boss_for_log = boss_id
 			boss_area.position = spawn_points["boss"]
 			boss_area.cave_ref = self
 			_setup_transition_collision(boss_area, Vector2(TILE_SIZE * 2, TILE_SIZE * 2))
@@ -412,6 +673,16 @@ func _add_stair_visuals() -> void:
 		stair_sprites.add_child(_create_boss_marker(spawn_points["boss"]))
 
 
+## A marker glyph is centred on its tile; a fixed (-8,-12) offset left the 24 px arrow's box hanging below it.
+func _center_label_on_tile(label: Label) -> void:
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	label.grow_vertical = Control.GROW_DIRECTION_BOTH
+	label.position = Vector2(-TILE_SIZE / 2.0, -TILE_SIZE / 2.0)
+	label.size = Vector2(TILE_SIZE, TILE_SIZE)
+
+
 func _create_stair_marker(pos: Vector2, is_up: bool) -> Node2D:
 	var marker = Node2D.new()
 	marker.position = pos
@@ -424,7 +695,7 @@ func _create_stair_marker(pos: Vector2, is_up: bool) -> Node2D:
 
 	var label = Label.new()
 	label.text = "▲" if is_up else "▼"
-	label.position = Vector2(-8, -12)
+	_center_label_on_tile(label)
 	label.add_theme_font_size_override("font_size", 24)
 	label.add_theme_color_override("font_color", Color.WHITE)
 	marker.add_child(label)
@@ -475,7 +746,7 @@ func _create_boss_marker(pos: Vector2) -> Node2D:
 		# No sheet for this id — keep a readable marker rather than an empty tile.
 		var label := Label.new()
 		label.text = "!"
-		label.position = Vector2(-8, -12)
+		_center_label_on_tile(label)
 		label.add_theme_font_size_override("font_size", 32)
 		label.add_theme_color_override("font_color", Color.YELLOW)
 		marker.add_child(label)
@@ -525,6 +796,9 @@ func _transition_to_floor(target_floor: int, direction: String = "") -> void:
 		player.set_can_move(false)
 
 	controller.pause_exploration()
+	# A stair or portal's body_entered runs inside the physics step, where the new floor's areas are refused.
+	if Engine.is_in_physics_frame():
+		await get_tree().process_frame
 
 	current_floor = target_floor
 	# Persist floor across save/load. Scoped by cave_id so each dungeon
@@ -569,6 +843,17 @@ func _transition_to_floor(target_floor: int, direction: String = "") -> void:
 	_transitioning = false
 
 
+## A switch that opened stone on another floor says so, and which way, since nothing on this floor moved.
+func remote_flip_text(target_floor: int) -> String:
+	# A dragon cave CLIMBS: the stair on is ▲ and the last floor is the caldera, so a higher floor is above.
+	var where := "above" if target_floor > current_floor else "below"
+	return "Somewhere %s, stone grinds open. (Floor %d)" % [where, target_floor]
+
+
+func show_remote_flip_notice(target_floor: int) -> void:
+	Toast.show(self, remote_flip_text(target_floor))
+
+
 ## Portal warp for DungeonPuzzleLayer -- lands the player at an exact pixel position, not a named spawn_points key.
 func puzzle_warp_to(target_floor: int, landing_px: Vector2) -> void:
 	if target_floor < 1 or target_floor > total_floors or _transitioning:
@@ -579,6 +864,9 @@ func puzzle_warp_to(target_floor: int, landing_px: Vector2) -> void:
 	controller.pause_exploration()
 	if SoundManager:
 		SoundManager.play_ui("portal_enter")
+	# A stair or portal's body_entered runs inside the physics step, where the new floor's areas are refused.
+	if Engine.is_in_physics_frame():
+		await get_tree().process_frame
 	if target_floor != current_floor:
 		current_floor = target_floor
 		if GameState and cave_id != "":
@@ -602,6 +890,9 @@ func puzzle_warp_to(target_floor: int, landing_px: Vector2) -> void:
 func _update_floor_encounters(floor_num: int) -> void:
 	var base_rate = 0.06
 	var encounter_rate = base_rate + (floor_num - 1) * 0.02
+	# A bigger floor is more steps, so its per-step rate drops with its area and the walk across costs about the same fights.
+	var sz := floor_size(floor_num)
+	encounter_rate *= minf(1.0, float(MAP_WIDTH * MAP_HEIGHT) / float(maxi(sz.x * sz.y, 1)))
 	var pool = floor_encounter_pools.get(floor_num, [])
 
 	var is_boss_floor = (floor_num == total_floors)
@@ -694,7 +985,16 @@ func _show_boss_intro() -> void:
 			elif not director.has_method("play_cutscene"):
 				push_warning("[DragonCave] boss_cutscene_id='%s' configured but CutsceneDirector lacks play_cutscene method — falling back to console intro" % boss_cutscene_id)
 			else:
+				## The note means a cutscene SPOKE: play_cutscene returns silently when it refuses (one already playing) or cannot load.
+				var started := {"id": ""}
+				var on_start := func(id: String) -> void: started["id"] = id
+				if director.has_signal("cutscene_started"):
+					director.cutscene_started.connect(on_start)
 				await director.play_cutscene(boss_cutscene_id)
+				if director.has_signal("cutscene_started") and director.cutscene_started.is_connected(on_start):
+					director.cutscene_started.disconnect(on_start)
+				if started["id"] == boss_cutscene_id:
+					GameState.boss_intro_cutscene_for = boss_id
 				return
 
 	# Fallback: console print + brief delay
@@ -738,7 +1038,10 @@ func _place_floor_treasure(floor_num: int) -> void:
 
 	# Fallback: if no T markers, drop one chest near stairs_up (legacy behavior)
 	if treasure_positions.is_empty() and floor_num < total_floors:
-		treasure_positions.append(spawn_points.get("stairs_up", Vector2(8 * TILE_SIZE, 4 * TILE_SIZE)) + Vector2(TILE_SIZE * 2, TILE_SIZE))
+		var near: Vector2 = spawn_points.get("stairs_up", Vector2(8 * TILE_SIZE, 4 * TILE_SIZE))
+		## Same hazard as the save crystal: a chest resolved into the cell beside the stairs makes
+		## the stair one of its approach cells, and a stair fires on touch.
+		treasure_positions.append(_save_crystal_position(_cell_of(near) + Vector2i(2, 1), floor_num))
 
 	# Loot variety: alternate gold / item by position index and floor depth
 	var item_pool = ["potion", "ether", "hi_potion", "antidote"]
@@ -808,7 +1111,7 @@ func _place_dungeon_signposts(floor_num: int) -> void:
 	var floor_label = Signpost.new()
 	floor_label.sign_text = "%s · Floor %d / %d" % [cave_name, floor_num, total_floors]
 	var default_pos = spawn_points.get("default", Vector2(10 * TILE_SIZE, 12 * TILE_SIZE))
-	floor_label.position = default_pos + Vector2(0, -TILE_SIZE)
+	floor_label.position = _sign_position(_cell_of(default_pos) + Vector2i(0, -1), floor_num)
 	transitions.add_child(floor_label)
 
 	if spawn_points.has("stairs_up"):
@@ -817,7 +1120,7 @@ func _place_dungeon_signposts(floor_num: int) -> void:
 			up_sign.sign_text = "▲ Boss floor ahead ⚠"
 		else:
 			up_sign.sign_text = "▲ Floor %d" % (floor_num + 1)
-		up_sign.position = spawn_points["stairs_up"] + Vector2(-TILE_SIZE * 2, 0)
+		up_sign.position = _sign_position(_cell_of(spawn_points["stairs_up"]) + Vector2i(-2, 0), floor_num)
 		transitions.add_child(up_sign)
 
 	if spawn_points.has("stairs_down"):
@@ -826,8 +1129,67 @@ func _place_dungeon_signposts(floor_num: int) -> void:
 			down_sign.sign_text = "▼ Exit to Overworld"
 		else:
 			down_sign.sign_text = "▼ Floor %d" % (floor_num - 1)
-		down_sign.position = spawn_points["stairs_down"] + Vector2(-TILE_SIZE * 2, 0)
+		down_sign.position = _sign_position(_cell_of(spawn_points["stairs_down"]) + Vector2i(-2, 0), floor_num)
 		transitions.add_child(down_sign)
+
+
+var _sign_taken: Dictionary = {}
+
+
+## Centre of the nearest free plain-floor cell to `mark` on this floor (see Signpost.floor_spot); subclasses' lore signs use it too.
+func _sign_position(mark: Vector2i, floor_num: int) -> Vector2:
+	var rows: Array = floor_layouts.get(floor_num, floor_layouts.get(1, []))
+	return Signpost.floor_spot(rows, mark, TILE_SIZE, _sign_taken)
+
+
+## ⛔ A SAVE CRYSTAL MAY NOT BE APPROACHABLE FROM A CELL THAT TELEPORTS YOU. `_sign_position`
+## resolves a mark to the nearest plain-floor cell and its `taken` set excludes each spawn's OWN
+## cell — but not the cells AROUND it. So when the authored two-tiles-left mark is not plain floor,
+## the ring search lands the crystal in the cell next to the stairs, and the stair becomes one of the
+## crystal's approach cells. Stairs fire on `body_entered`, with no input from the player.
+##
+## Measured 2026-10-13 on Ice and Shadow floor 4 — the PRE-BOSS rest crystal: StairsUp at (560,432)
+## with a 48x48 box, crystal resolved to (528,432), so the cell one step east of the crystal IS the
+## stair centre. Walking to the save point from that side sent the player UP to the boss floor
+## instead of letting them save before the fight. Fire and Lightning were clean, by layout luck.
+##
+## ✅ TWO CELLS IS PROVABLY ENOUGH AND THE NUMBER COMES FROM THE BOX, NOT THE MAP: a stair's half
+## extent is 24 px and cells are 32, so a crystal two cells out puts its nearest approach cell 32 px
+## from the stair centre, outside the box. One cell out puts an approach cell ON it. The guard checks
+## the actual overlap rather than this distance, so a changed STAIRS_BOX reds there rather than here.
+func _save_crystal_position(mark: Vector2i, floor_num: int) -> Vector2:
+	var blocked: Dictionary = _sign_taken.duplicate()
+	blocked.merge(Signpost.trigger_halo(spawn_points, TILE_SIZE, Signpost.TOUCH_SPAWNS))
+	var rows: Array = floor_layouts.get(floor_num, floor_layouts.get(1, []))
+	## ⚠️ AND IT MUST NOT BE SHOVED SOMEWHERE USELESS. Avoiding the stairs alone left Shadow's
+	## pre-boss crystal with ONE standable approach cell — the other half of the chest lesson, where
+	## "move it until it stops colliding" is satisfiable by moving it where nobody can stand. So keep
+	## asking for the next candidate until one has real access.
+	##
+	## ✅ ACCESS IS COUNTED IN `Signpost.SIGN_GROUND`, THE RESOLVER'S OWN GROUND SET, rather than in a
+	## second copy of the tile vocabulary. `_dungeon_tile_type` maps a dozen characters and falls
+	## through to FLOOR, so a private re-implementation here would be a second model of the thing
+	## being checked — which is how three of my guards this week ended up agreeing with themselves.
+	var spot: Vector2 = Vector2.ZERO
+	for attempt in 8:
+		spot = Signpost.floor_spot(rows, mark, TILE_SIZE, blocked)
+		var c: Vector2i = _cell_of(spot)
+		var access := 0
+		for n in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var q: Vector2i = c + n
+			if q.y < 0 or q.y >= rows.size() or q.x < 0 or q.x >= str(rows[q.y]).length():
+				continue
+			if str(rows[q.y])[q.x] in Signpost.SIGN_GROUND:
+				access += 1
+		if access >= 2:
+			break
+		blocked[c] = true
+	_sign_taken[_cell_of(spot)] = true
+	return spot
+
+
+func _cell_of(px: Vector2) -> Vector2i:
+	return Vector2i(px / TILE_SIZE)
 
 
 # (Tick 105: _on_boss_defeated removed. It was dead code with no caller in
@@ -875,6 +1237,8 @@ func _setup_player() -> void:
 	player.set_job("fighter")
 	player._is_interior = true  # Dungeons always use interior speed (50% of overworld)
 	add_child(player)
+	if lighting:
+		lighting.add_player_light(player)
 
 
 func _setup_camera() -> void:
@@ -884,14 +1248,19 @@ func _setup_camera() -> void:
 	camera.make_current()
 	camera.zoom = Vector2(2.0, 2.0)
 
-	var map_pixel_width = MAP_WIDTH * TILE_SIZE
-	var map_pixel_height = MAP_HEIGHT * TILE_SIZE
-	camera.limit_left = 0
-	camera.limit_top = 0
-	camera.limit_right = map_pixel_width
-	camera.limit_bottom = map_pixel_height
+	_apply_camera_limits()
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 8.0
+
+
+## The camera stops at the edges of the floor it stands on, so a larger floor scrolls and a smaller one shows no void.
+func _apply_camera_limits() -> void:
+	if camera == null:
+		return
+	camera.limit_left = 0
+	camera.limit_top = 0
+	camera.limit_right = map_w() * TILE_SIZE
+	camera.limit_bottom = map_h() * TILE_SIZE
 
 
 func _setup_controller() -> void:

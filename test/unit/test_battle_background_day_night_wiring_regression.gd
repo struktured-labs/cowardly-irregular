@@ -126,9 +126,20 @@ func test_unknown_name_falls_back_to_day() -> void:
 ## Extends BattleBackground so we can call the helpers directly without
 ## needing a full BattleScene. Extended class works because BattleBackground
 ## extends Control which is instantiable.
+var _saved_day_phase: float = -1.0
+
+
+func after_each() -> void:
+	if _saved_day_phase >= 0.0:
+		GameState.set_day_phase(_saved_day_phase)
+		_saved_day_phase = -1.0
+
+
 func test_sync_is_noop_without_game_state() -> void:
-	# Standard headless GUT env has no GameState autoload. The helper
-	# must not crash — same discipline as apply_night_scaling_to_stats.
+	# GameState IS an autoload whose clock runs on wall time; pin it to day so a long run can't land this at dusk.
+	_saved_day_phase = GameState.day_phase
+	GameState.set_day_phase(0.3)
+	assert_eq(GameState.get_time_of_day_name(), "day", "control: the pinned clock reads day")
 	var bg = BBScript.new()
 	add_child_autofree(bg)
 	# Calling the sync helper here must silently no-op without a

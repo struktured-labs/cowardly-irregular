@@ -54,15 +54,18 @@ const SRC := "res://src/autogrind/AutogrindSystem.gd"
 ## you cannot silence an entry green, only explain it green. It also fails on a STALE entry, so
 ## a field that later becomes symmetric must be removed from here.
 const CLASSIFIED := {
+	"last_fired_rule_index": "which rule row last matched, for the stop reason; evaluate_autogrind_rules rewrites or clears it on every pass, and a resume re-evaluates at AutogrindController:89 before its next battle, so a restored value would be overwritten unread",
 	"is_grinding": "lifecycle flag, not a tally; a snapshot only exists while it is true",
 	"grind_party": "rebuilt from the LIVE party every start -- AutogrindController:122-127 types _party and passes it in, and resume goes through that same start",
 	"grind_enemy_template": "passed in by the same start_autogrind call that rebuilds grind_party",
+	"grind_item_bag": "the controller passes the whole live party into every start_autogrind, resume included; Combatant refs cannot round-trip JSON",
 	"_automation_paused": "transient controller state (AutogrindController:465/557/569), cleared by BOTH start_autogrind and stop_autogrind; the controller's own restore_from_snapshot carries no pause key either",
 	"injuries_this_session": "DERIVED from _injury_baseline by check_new_injuries; the baseline is the persisted half",
 	"current_region_id": "a place, not a tally; you grind the same region across sessions by design",
 	"efficiency_growth_rate": "DERIVED from permadeath_staking_enabled, which IS snapshotted; restoring the flag through enable_permadeath_staking re-derives the rate",
 	"_ability_learned_conns": "signal bookkeeping rebuilt from the live party; Callables cannot round-trip JSON",
 	"_rare_drop_conn": "signal bookkeeping rebuilt from the live BattleManager; a Callable, not state",
+	"last_interrupt_rule": "which rule the LAST interrupt check tripped, rewritten (or cleared) by every _check_interrupt_conditions pass; a resumed grind re-checks before its next battle, so there is no value worth carrying across",
 }
 
 ## Writer entries whose value legitimately reads NO member var. The reason is required here for

@@ -47,7 +47,13 @@ const FRAME_H: int = 32
 ## Same contract as DragonCave.boss_cutscene_id, including the replay-on-reapproach behaviour.
 @export var cutscene_id: String = ""
 
+## The flag this victory writes. Empty keeps W1's composed `w1_<archetype>_defeated`.
+## W2-W6 set it to the `cutscene_flag_*_defeated` name their world's story gates already read,
+## so a placement needs no new gate — only the flag the gate was already waiting for.
+@export var defeat_flag_name: String = ""
+
 var _fired: bool = false
+var _active: bool = false
 
 
 func _ready() -> void:
@@ -68,18 +74,28 @@ func _ready() -> void:
 		monitoring = false
 		return
 
+	_activate()
+
+
+## Live because a quest-step prereq can open while the player stands in the village (#406: Tempo waits for the search).
+func _activate() -> void:
+	if _active:
+		return
+	_active = true
+	visible = true
+	set_deferred("monitoring", true)
 	_build_collision()
 	_build_silhouette()
 	body_entered.connect(_on_body_entered)
 
 
 func defeat_flag() -> String:
-	return "w1_%s_defeated" % archetype
+	return defeat_flag_name if defeat_flag_name != "" else "w1_%s_defeated" % archetype
 
 
 ## Re-notify when the quest moves onto this step. The load catch-up already ran, and a one-shot fight will not.
 func _listen_for_the_step() -> void:
-	if quest_flag == "":
+	if quest_flag == "" and prereq_flag == "":
 		return
 	var qs = get_node_or_null("/root/QuestSystem")
 	if qs == null:
@@ -93,6 +109,8 @@ func _listen_for_the_step() -> void:
 func _on_quest_progress(_a = null, _b = null) -> void:
 	if _defeat_flag_set():
 		_notify_quest()
+	elif not _active and not _fired and _prereq_met():
+		_activate()
 
 
 ## notify_flag advances only a CURRENT custom objective whose required_flag
@@ -217,6 +235,8 @@ func _build_silhouette() -> void:
 		label.add_theme_font_size_override("font_size", 10)
 		label.add_theme_color_override("font_color", Color(0.92, 0.88, 0.72))
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		## The fixed box was set before the font, so a longer title grew it to the RIGHT, off the masterite.
+		Mode7Prompt.centre_on_owner(label)
 		add_child(label)
 
 
@@ -239,13 +259,19 @@ func _on_body_entered(body: Node2D) -> void:
 	# contract, minus dungeon_flag/unlock_world (masterites are mid-arc, they
 	# don't gate world unlock).
 	if GameState:
+		## A cutscene_flag_* name belongs in `constants`: _apply_pending_boss_defeat routes those
+		## through _set_cutscene_flag_and_mirror (game_constants AND the bare story_flags mirror),
+		## while a bare W1 name set as a constant would never reach the gates that read it.
+		var df: String = defeat_flag()
+		var as_constant: bool = df.begins_with("cutscene_flag_")
 		GameState.pending_boss_defeat = {
-			"story_flags": [defeat_flag()],
-			"constants": [],
+			"story_flags": [] if as_constant else [df],
+			"constants": [df] if as_constant else [],
 			"dungeon_flag": "",
 			"quest_flags": [quest_flag] if quest_flag != "" else [],
 		}
-	monitoring = false
+	# Deferred: this runs inside body_entered, where the engine refuses a direct write.
+	set_deferred("monitoring", false)
 	await _play_encounter_beat()
 	_fire_battle()
 
@@ -270,7 +296,16 @@ func _play_encounter_beat() -> void:
 	if not director.has_method("play_cutscene"):
 		push_warning("[MasteriteEncounter] cutscene_id='%s' configured but CutsceneDirector lacks play_cutscene — going straight to the fight" % cutscene_id)
 		return
+	## The note means a cutscene SPOKE: play_cutscene returns silently when it refuses (one already playing) or cannot load.
+	var started := {"id": ""}
+	var on_start := func(id: String) -> void: started["id"] = id
+	if director.has_signal("cutscene_started"):
+		director.cutscene_started.connect(on_start)
 	await director.play_cutscene(cutscene_id)
+	if director.has_signal("cutscene_started") and director.cutscene_started.is_connected(on_start):
+		director.cutscene_started.disconnect(on_start)
+	if started["id"] == cutscene_id:
+		GameState.boss_intro_cutscene_for = monster_id
 
 
 func _fire_battle() -> void:

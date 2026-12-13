@@ -66,6 +66,7 @@ const SuburbanUndergroundScript = preload("res://src/maps/dungeons/SuburbanUnder
 const CastleHarmoniaScript = preload("res://src/maps/dungeons/CastleHarmonia.gd")
 const SteampunkMechanismScript = preload("res://src/maps/dungeons/SteampunkMechanism.gd")
 const VertexApexScript = preload("res://src/maps/dungeons/VertexApex.gd")
+const VertexAntechamberScript = preload("res://src/maps/dungeons/VertexAntechamber.gd")
 const ContrarianDepthsScript = preload("res://src/maps/dungeons/ContrarianDepths.gd")
 const SteampunkOverworldScript = preload("res://src/exploration/SteampunkOverworld.gd")
 const SuburbanOverworldScript = preload("res://src/exploration/SuburbanOverworld.gd")
@@ -99,6 +100,9 @@ var equipment_pool: Dictionary = {
 ## Autobattle editor overlay
 var _autobattle_editor: Control = null
 var _autobattle_layer: CanvasLayer = null  # Separate layer to avoid camera zoom
+## The member whose battle turn was open when the editor opened, and whether their autobattle was already on.
+var _editor_turn_owner: Combatant = null
+var _editor_turn_was_auto: bool = false
 
 ## F1 controls reference — global, any state, drawn above every other overlay
 var _help_overlay: Control = null
@@ -245,12 +249,22 @@ func is_inside_interior() -> bool:
 var _spawn_point: String = "default"
 var _exploration_scene: Node = null
 var _player_position: Vector2 = Vector2.ZERO  # Save position for battle return
+var _position_floor: int = 0  # Floor that tile was saved on; 0 means apply it on whatever opens (load, overworld)
+## Tile and facing captured on the way INTO a shared interior. village_return lands there; -1 facing means leave the new sprite's default.
+var _pending_facing: int = -1
+var _has_interior_return: bool = false
+var _interior_return_position: Vector2 = Vector2.ZERO
+var _interior_return_facing: int = -1
 var _current_cave_floor: int = 1  # Track current floor in multi-floor dungeons
 var _current_terrain: String = "plains"  # Current terrain type for battle backgrounds
 
 ## Last battle config for retry
 var _last_battle_enemies: Array = []  # Enemy IDs from last battle
 var _last_battle_is_encounter: bool = false  # Was it a random encounter?
+## The species of the grind's current battle, so a grind wipe's Retry re-fights THAT fight (struktured 2026-11-01: it fought his last manual one).
+var _last_grind_enemies: Array = []
+## Shown on the game-over screen's Retry row; set by whoever knows what Retry will fight, cleared when the screen closes.
+var _game_over_retry_against: String = ""
 
 ## Tick 471: Spotlight Duel state. `start_solo_battle` sets these
 ## before firing `_start_battle_async`; `_on_battle_ended` reads them
@@ -260,6 +274,7 @@ var _last_battle_is_encounter: bool = false  # Was it a random encounter?
 var _spotlight_duel_active: bool = false
 var _pending_spotlight_unlock: String = ""  # PC job id ("fighter", etc.); "" when no unlock target
 var _pending_spotlight_unlock_toast: String = ""  # deferred to _resume_exploration_after_cutscene — an immediate toast rendered under the aftermath dialogue
+var _spotlight_loss_exit: String = ""  # "continue" | "title" — taken after the cutscene tears down so a load is not fighting a still-live director
 var _spotlight_saved_autobattle: bool = false  # duelist's pre-duel autobattle toggle, restored after (duels force manual)
 var _stashed_boss_defeat: Dictionary = {}  # boss spec parked across a game-over retry (defeat clears the live spec)
 var _spotlight_saved_party: Array[Combatant] = []
@@ -277,11 +292,16 @@ var _area_fade_rect: ColorRect = null
 ## Overworld menu
 var _overworld_menu: Control = null
 var _overworld_menu_layer: CanvasLayer = null
+var _teleport_transition_pending: bool = false  # set before the teardown on a teleport: the destination sets music, so restoring the pre-menu bed would play the world being LEFT
 var _pre_menu_music_state: Dictionary = {}  # capture_music_state() snapshot while pause menu is open — a raw _current_music string cannot carry AREA beds, so W2+ overworlds restored wrong (struktured in-play report 2026-08-08)
 var _menu_hidden_hud: Array = []
+## The last autogrind console that signalled; it can outlive GameLoop's own handle (his .758 screenshot).
+var _signalled_console = null
 
 ## Party Chat (opt-in flavor cutscenes)
 var _party_chat_menu: Control = null
+## Settings opened from the field (Start). Tracked so the overworld-menu opener can refuse while it is up.
+var _field_settings_menu: Control = null
 var _party_chat_menu_layer: CanvasLayer = null
 var _party_chat_indicator: Control = null
 var _party_chat_indicator_layer: CanvasLayer = null
@@ -294,8 +314,11 @@ var _is_autogrinding: bool = false
 var _autogrind_dashboard: Control = null
 var _autogrind_overlay: Control = null
 var _autogrind_overlay_layer: CanvasLayer = null
+var _autogrind_paused_layer: CanvasLayer = null
 var _autogrind_battle_summaries: Array = []
 var _autogrind_summary: Control = null
+## The stop banner's layer while it is up, so the summary can take the screen from it (_after_the_stop_banner).
+var _grind_stop_banner: CanvasLayer = null
 var _controller_overlay: ControllerOverlay = null
 var _controller_overlay_layer: CanvasLayer = null
 
@@ -425,10 +448,13 @@ func _ready() -> void:
 	# Log startup
 	if DebugLogOverlay:
 		DebugLogOverlay.log("[GAME] Started")
+	# Every worktree shares one user://logs, so a log has to say which build wrote it (semver + commit in a source run).
+	print("[GAME] Build %s" % Version.display())
 
 	# Arg-gated render smoke — see _maybe_run_battle_smoke.
 	_maybe_run_battle_smoke()
 	_maybe_run_dev_fight()
+	_maybe_run_hud_shots()
 
 
 ## `godot -- --fight=skeleton,skeleton` — boot straight into an interactive battle (dev art/feel testing, struktured 2026-08-17).
@@ -448,6 +474,59 @@ func _maybe_run_dev_fight() -> void:
 			print("[DEV] --fight boot: %s" % [enemies])
 			_start_battle_async(enemies, false)
 			return
+
+
+## `xvfb-run godot -- --hud-shots` — room-to-breathe HUD pass (struktured 2026-10-03) visual
+## proof: condensed log in the left column, the expand overlay, an enriched turn-order card,
+## and a mid-sweep frame of the new victory banner. Saves to user://smoke/hud_*.png.
+func _maybe_run_hud_shots() -> void:
+	if not ("--hud-shots" in OS.get_cmdline_user_args()):
+		return
+	AudioServer.set_bus_mute(0, true)
+	await get_tree().create_timer(1.0).timeout
+	print("[HUD-SHOTS] starting")
+	_close_title_screen()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_create_party()
+	DirAccess.make_dir_recursive_absolute("user://smoke")
+	# Two enemies — a tall-ish EnemyStatusPanel is the interesting case for the log's clearance.
+	await _start_battle_async(["goblin", "goblin"], true)
+	await get_tree().create_timer(2.5).timeout
+	await _smoke_shot("hud_battle_default")
+
+	# Dismiss the one-time "Battle Controls" tutorial hint — it floats above every battle panel
+	# and would otherwise sit on top of the log overlay in the next shot.
+	_smoke_tap("ui_accept")
+	await get_tree().create_timer(0.3).timeout
+
+	var battle_scene: Node = current_scene
+	if battle_scene and is_instance_valid(battle_scene) and battle_scene.has_method("_toggle_log_overlay"):
+		battle_scene._toggle_log_overlay()
+		await get_tree().create_timer(0.4).timeout
+		await _smoke_shot("hud_log_expanded")
+		battle_scene._toggle_log_overlay()
+		await get_tree().create_timer(0.3).timeout
+
+	# Force a kill so the victory banner plays, and grab it mid-sweep. A direct take_damage()
+	# during PLAYER_SELECTING doesn't by itself re-evaluate the win condition (that normally
+	# happens post-action-resolution) — nudge BattleManager to check right away.
+	if battle_scene and is_instance_valid(battle_scene) and "test_enemies" in battle_scene:
+		for e in battle_scene.test_enemies:
+			if is_instance_valid(e):
+				e.take_damage(99999)
+	if BattleManager and BattleManager.has_method("_check_victory_conditions"):
+		BattleManager._check_victory_conditions()
+	var waited := 0.0
+	while battle_scene and is_instance_valid(battle_scene) and battle_scene.get_node_or_null("VictoryResults") == null and waited < 8.0:
+		await get_tree().create_timer(0.1).timeout
+		waited += 0.1
+	await get_tree().create_timer(0.12).timeout  # catch the sweep band mid-flight, before it settles
+	await _smoke_shot("hud_victory_mid_banner", 0.985)
+	await get_tree().create_timer(1.0).timeout
+	await _smoke_shot("hud_victory_settled")
+	print("[HUD-SHOTS] done")
+	get_tree().quit()
 
 
 ## `xvfb-run godot -- --battle-smoke` (battle only) or `-- --render-smoke` (overworld walk frames + battle) — pixels catch what source pins can't
@@ -493,6 +572,26 @@ func _maybe_run_battle_smoke() -> void:
 			await _smoke_enter_map(_iid)
 			await get_tree().create_timer(0.8).timeout
 			await _smoke_shot(_iid)
+		# W2 and W3: five worlds ship and the smoke had only ever entered W1 and one W6 room, so
+		# every suburban/steampunk regression was invisible to pixels. Two walks in W2 because the
+		# garbled-walk sprite class only shows while moving; one still frame each elsewhere.
+		await _smoke_enter_map("suburban_overworld")
+		await get_tree().create_timer(1.5).timeout
+		for w2_dir in ["ui_right", "ui_down"]:
+			Input.action_press(w2_dir)
+			await get_tree().create_timer(0.7).timeout
+			await _smoke_shot("w2_walk_%s" % w2_dir.trim_prefix("ui_"))
+			Input.action_release(w2_dir)
+		await _smoke_player_path_battle()
+		await _smoke_enter_map("maple_heights_village")
+		await get_tree().create_timer(1.2).timeout
+		await _smoke_shot("w2_village")
+		await _smoke_enter_map("steampunk_overworld")
+		await get_tree().create_timer(1.5).timeout
+		await _smoke_shot("w3_overworld")
+		await _smoke_enter_map("brasston_village")
+		await get_tree().create_timer(1.2).timeout
+		await _smoke_shot("w3_village")
 		# The Vertex Apex — the LAST ROOM IN THE GAME had never had a screenshot taken of it
 		# by anything, human or automated, until this leg (struktured's go, wishlist item).
 		await _smoke_enter_map("vertex_apex")
@@ -506,7 +605,7 @@ func _maybe_run_battle_smoke() -> void:
 		await _smoke_shot("settings")
 		_smoke_tap("ui_cancel")
 		await get_tree().create_timer(0.5).timeout
-		_smoke_key(KEY_X)
+		_smoke_key(OverworldMenu.TOGGLE_KEY)
 		await get_tree().create_timer(1.0).timeout
 		await _smoke_shot("overworld_menu")
 		# cursor rests on Quest Log — one confirm renders the QuestSystem UI
@@ -575,6 +674,9 @@ func _maybe_run_battle_smoke() -> void:
 	if xform.origin != Vector2.ZERO:
 		_smoke_failed = true
 	await _smoke_shot("battle_smoke")
+	# A GROUP ACTION, before autobattle takes the wheel — the party is in PLAYER_SELECTING here and
+	# nowhere else in this smoke, so this is the only window the leg can run in.
+	await _smoke_group_action()
 	# auto-play only AFTER battle_smoke: with no input the party waits in PLAYER_SELECTING forever
 	for m in party:
 		if m and is_instance_valid(m) and "player_trust" in m:
@@ -647,19 +749,16 @@ func _maybe_run_battle_smoke() -> void:
 		for m in party:
 			if m and is_instance_valid(m):
 				m.current_hp = 1
+		# Top of the speed ladder for this leg only: Engine.time_scale multiplies delta, so a
+		# saturated box advances more game time per rendered frame instead of fewer rounds.
+		var _speed_was: int = BattleSceneScript._battle_speed_index
+		BattleSceneScript._battle_speed_index = BattleSceneScript.BATTLE_SPEEDS.size() - 1
+		## Umbraxis arrives here without his cave, so leave the note his cutscene leaves: this leg measures the wipe, not an intro panel.
+		GameState.boss_intro_cutscene_for = "shadow_dragon"
 		await _start_battle_async(["shadow_dragon"], true)
-		var game_over_node: Node = null
-		while game_over_node == null and Time.get_ticks_msec() < SMOKE_WIPE_DEADLINE_MS:
-			await get_tree().create_timer(0.5).timeout
-			for c in get_children():
-				if c is GameOverScreen:
-					game_over_node = c
-					break
-		if game_over_node == null:
-			var fighting: bool = BattleManager.current_state != BattleManager.BattleState.INACTIVE
-			print("[SMOKE] game_over screen never appeared by %.0fs process age (%s)" % [Time.get_ticks_msec() / 1000.0, "battle still running" if fighting else "battle ended without a game over"])
-			_smoke_failed = true
-		else:
+		var game_over_node: Node = await _smoke_await_wipe()
+		BattleSceneScript._battle_speed_index = _speed_was
+		if game_over_node != null:
 			await get_tree().create_timer(1.0).timeout
 			await _smoke_shot("game_over", 0.97)
 	await get_tree().create_timer(0.2).timeout
@@ -667,8 +766,30 @@ func _maybe_run_battle_smoke() -> void:
 	get_tree().quit(1 if _smoke_failed else 0)
 
 
-## The wipe waits on wall clock up to this process age: a loaded box took 73-95s where 30 game-seconds sufficed quiet; kept inside deploy_web.sh's `timeout 300`.
-const SMOKE_WIPE_DEADLINE_MS := 280000
+## ⛔ THE WIPE LEG WAS BOUNDED BY ABSOLUTE PROCESS AGE AND IT CONFLATED TWO OUTCOMES.
+## Measured 2026-10-12 at load 23.84/24: the leg got 192.7s of its 280s budget, advanced rounds the
+## whole time, produced no game over, and printed "game_over screen never appeared" — which reads as
+## a game-over REGRESSION and was a slow box. Same wedge-read-as-a-red substitution as exit 124.
+##
+## Two independent bounds now, because they mean opposite things, and the ORDER is the semantics:
+##   ended_without_game_over  the battle finished and no screen came up. A real bug.
+##   stalled   no round advanced in SMOKE_WIPE_STALL_MS -> the battle stopped progressing. A real bug.
+##   budget    rounds still advancing but the leg outran SMOKE_WIPE_BUDGET_MS -> a slow box, not a bug.
+## Stall is checked BEFORE budget so a frozen battle is never reported as a slow box. Both are
+## measured on Time.get_ticks_msec() (unscaled by Engine.time_scale) and RELATIVE to the leg's own
+## start, so legs added upstream can no longer eat this one's window — the old absolute form
+## silently shrank it by every second anything before it spent.
+const SMOKE_WIPE_BUDGET_MS := 90000
+const SMOKE_WIPE_STALL_MS := 25000
+## How long after the battle goes INACTIVE the screen may still take to appear. The defeat sequence
+## runs between the two, so this is not slack — it is the width of a real gap.
+const SMOKE_WIPE_GRACE_MS := 15000
+## The verdict must print before deploy_web.sh's outer `timeout 300` SIGTERMs us: a kill at 300s
+## leaves no VERDICT line, which is indistinguishable from a crash.
+const SMOKE_VERDICT_FLOOR_MS := 285000
+## Which bound tripped, for the smoke's own report and for the guard — the distinction this fix
+## exists to make is state, not only a print.
+var _smoke_wipe_reason: String = ""
 var _smoke_failed: bool = false
 
 
@@ -707,8 +828,9 @@ func _smoke_enter_map(map_id: String) -> void:
 	# between the walk shots and the village shot and every later leg bailed — the roamer path,
 	# which consults no flag. Same signature this file's :717 comment recorded at .265.
 	_smoke_quiet_the_roamers()
-	if BattleManager and BattleManager.current_state != BattleManager.BattleState.INACTIVE:
-		print("[SMOKE] FAIL: '%s' leg bailed — a live battle owns the screen, this shot is the previous frame" % map_id)
+	var screen_owner: String = _smoke_screen_owner()
+	if screen_owner != "":
+		print("[SMOKE] FAIL: '%s' leg bailed — %s, this shot is the previous frame" % [map_id, screen_owner])
 		_smoke_failed = true
 	elif not is_instance_valid(current_scene) or current_scene.get_instance_id() == before_id:
 		print("[SMOKE] FAIL: '%s' leg built no new scene — _start_exploration returned early, this shot is the previous map" % map_id)
@@ -733,6 +855,329 @@ func _smoke_tap(action: String) -> void:
 ## (cowir-deploy, .265 web) — and it got worse today because several dead-lookup repairs turned
 ## monster moods and elite spawning on for the first time. Re-applied per shot: every map leg
 ## builds a fresh scene with a fresh spawner.
+## Which bound (if any) has tripped. STATIC and pure so the guard can drive every branch without a
+## GameLoop: no test can instantiate one, and a loop that only reports by `print` is not assertable.
+## `since_inactive_ms` is -1 while the battle is live. A GRACE window after it ends is load-bearing:
+## the GameOverScreen is added SEVERAL FRAMES AFTER the battle goes INACTIVE, so concluding at the
+## first inactive poll reports a wiped party as a missing screen. Measured — this function's first
+## version did exactly that and the smoke printed "ended at round 5 with no game over screen" one
+## line after the engine logged "=== DEFEAT ===". The unit arms passed, because they encoded the
+## same wrong model as the code; only the real run disagreed.
+static func smoke_wipe_verdict(elapsed_ms: int, since_progress_ms: int, since_inactive_ms: int,
+		budget_ms: int, stall_ms: int, grace_ms: int) -> String:
+	if since_inactive_ms >= 0:
+		return "ended_without_game_over" if since_inactive_ms >= grace_ms else ""
+	if since_progress_ms >= stall_ms:
+		return "stalled"
+	if elapsed_ms >= budget_ms:
+		return "budget"
+	return ""
+
+
+## Which of the two owns the screen, or "" for neither; a live battle outranks a starting transition.
+static func smoke_screen_owner(state_inactive: bool, transition_pending: bool) -> String:
+	if not state_inactive:
+		return "a live battle owns the screen"
+	if transition_pending:
+		return "a battle transition is starting"
+	return ""
+
+
+## Both facts off the live engine: current_state flips to BATTLE frames AFTER the trigger (.705).
+func _smoke_screen_owner() -> String:
+	var inactive: bool = BattleManager == null or BattleManager.current_state == BattleManager.BattleState.INACTIVE
+	return smoke_screen_owner(inactive, _battle_transition_starting)
+
+
+## Wait out a starting transition, end whatever battle it produced, and tap until it is gone.
+func _smoke_end_any_battle() -> void:
+	var settling: float = 0.0
+	while _battle_transition_starting and settling < 12.0:
+		await get_tree().create_timer(0.25).timeout
+		settling += 0.25
+	if BattleManager.current_state != BattleManager.BattleState.INACTIVE:
+		BattleManager.end_battle(true)
+	var back: float = 0.0
+	while BattleManager.current_state != BattleManager.BattleState.INACTIVE and back < 15.0:
+		_smoke_tap("ui_accept")
+		await get_tree().create_timer(0.5).timeout
+		back += 0.5
+
+
+## Wait for the party wipe to produce a GameOverScreen, bounded by PROGRESS rather than by the clock.
+## Returns the screen, or null having already said which bound tripped and what it means.
+func _smoke_await_wipe() -> Node:
+	var leg_start: int = Time.get_ticks_msec()
+	var last_round: int = -1
+	var last_progress: int = leg_start
+	var inactive_since: int = -1
+	## Constant for the leg: its own budget, clamped so the VERDICT still prints before the outer
+	## `timeout 300`. maxi keeps it positive if an upstream leg has already spent the floor.
+	var budget: int = mini(SMOKE_WIPE_BUDGET_MS, maxi(1000, SMOKE_VERDICT_FLOOR_MS - leg_start))
+	_smoke_wipe_reason = ""
+	while true:
+		for c in get_children():
+			if c is GameOverScreen:
+				_smoke_wipe_reason = "game_over"
+				print("[SMOKE] wipe: game over after %.1fs at round %d" % [
+					(Time.get_ticks_msec() - leg_start) / 1000.0, BattleManager.current_round])
+				return c
+		await get_tree().create_timer(0.25).timeout
+		var now: int = Time.get_ticks_msec()
+		if BattleManager.current_round != last_round:
+			last_round = BattleManager.current_round
+			last_progress = now
+		var fighting: bool = BattleManager.current_state != BattleManager.BattleState.INACTIVE
+		if fighting:
+			inactive_since = -1
+		elif inactive_since < 0:
+			inactive_since = now
+		_smoke_wipe_reason = smoke_wipe_verdict(now - leg_start, now - last_progress,
+			-1 if fighting else now - inactive_since, budget, SMOKE_WIPE_STALL_MS, SMOKE_WIPE_GRACE_MS)
+		match _smoke_wipe_reason:
+			"":
+				continue
+			"ended_without_game_over":
+				print("[SMOKE] FAIL: wipe battle ended at round %d and no game over screen came up within %.0fs" % [
+					last_round, SMOKE_WIPE_GRACE_MS / 1000.0])
+			"stalled":
+				print("[SMOKE] FAIL: wipe STALLED — no round advanced in %.0fs (stuck at round %d, %.1fs into the leg)" % [
+					(now - last_progress) / 1000.0, last_round, (now - leg_start) / 1000.0])
+			"budget":
+				print("[SMOKE] FAIL: wipe leg OUTRAN ITS BUDGET after %.1fs while still advancing (round %d) — a slow box, not a missing game over" % [
+					(now - leg_start) / 1000.0, last_round])
+			_:
+				## ⛔ A BRANCH SET WITH NO ELSE DOES NOT HANDLE THE NEXT KIND SAFELY — it fails
+				## SILENTLY. Without this arm a fifth reason from `smoke_wipe_verdict` printed
+				## nothing at all and the two lines below still failed the smoke, so the gate would
+				## have reported a bare VERDICT: FAIL with the explanation missing — which is the
+				## exact defect this leg was built to remove, reintroduced by the leg's own dispatch.
+				## @cowir-deploy's generalisation of @cowir-sfx's three-kinds-of-print lesson.
+				print("[SMOKE] FAIL: wipe leg stopped for an UNRECOGNISED reason '%s' at round %d, %.1fs in — add a branch for it" % [
+					_smoke_wipe_reason, last_round, (now - leg_start) / 1000.0])
+		_smoke_failed = true
+		return null
+	return null
+
+
+## A battle entered the way a PLAYER enters one. EVERY other battle in this smoke is started by
+## `_start_battle_async`, which bypasses `_on_exploration_battle_triggered` and the battle
+## transition entirely — so the whole roamer -> touch -> trigger -> transition chain shipped with no
+## pixel or integration coverage, and .654's rollback lived in exactly that region.
+##
+## ⚠️ `_smoke_enter_map` calls `_smoke_quiet_the_roamers`, and `MonsterSpawner.set_enabled(false)`
+## DESPAWNS as well as stopping spawns — so this leg re-arms the spawner and waits for one to
+## appear rather than expecting to find one. Without the re-arm there is nothing to touch and the
+## leg would pass by measuring an empty map.
+##
+## The touch is a real physics overlap, not a handler call: the player is moved onto the roamer and
+## `body_entered` fires on its own. Walking there with `Input.action_press` would be the same chain
+## with aiming added, and aiming at a wandering target is what makes a smoke leg flaky.
+func _smoke_player_path_battle() -> void:
+	var scene: Node = current_scene
+	if scene == null or not is_instance_valid(scene) or not scene.has_signal("battle_triggered"):
+		print("[SMOKE] FAIL: player-path battle leg has no exploration scene to drive")
+		_smoke_failed = true
+		return
+	var spawner: Node = scene.get("monster_spawner") if "monster_spawner" in scene else null
+	if spawner == null or not is_instance_valid(spawner) or not spawner.has_method("set_enabled"):
+		print("[SMOKE] FAIL: player-path battle leg found no monster spawner")
+		_smoke_failed = true
+		return
+	spawner.set_enabled(true)
+
+	var roamer: Node2D = null
+	var waited: float = 0.0
+	while roamer == null and waited < 6.0:
+		await get_tree().create_timer(0.25).timeout
+		waited += 0.25
+		for m in (spawner.get("_monsters") if "_monsters" in spawner else []):
+			if m is Node2D and is_instance_valid(m):
+				roamer = m
+				break
+	if roamer == null:
+		print("[SMOKE] FAIL: no roamer spawned in %.1fs — the player-path battle leg measured an empty map" % waited)
+		_smoke_failed = true
+		return
+
+	## Observational proof the SCENE emitted it: a battle that appeared without this signal came
+	## from somewhere other than the path a player takes, which is the thing being covered.
+	var fired: Array = [false]
+	scene.battle_triggered.connect(func(_e, _t): fired[0] = true, CONNECT_ONE_SHOT)
+
+	var p: Node2D = scene.get("player") if "player" in scene else null
+	if p == null or not is_instance_valid(p):
+		print("[SMOKE] FAIL: player-path battle leg has no player to move")
+		_smoke_failed = true
+		return
+	## Stand where the roamer's TOUCH is, not on its origin: in Mode 7 the touch circle sits where the player is drawn (.792).
+	var touch_at: Vector2 = roamer.global_position
+	var touch_shape = roamer.get("_collision")
+	if touch_shape is Node2D and is_instance_valid(touch_shape):
+		touch_at = (touch_shape as Node2D).global_position
+	p.global_position = touch_at
+	var settle: float = 0.0
+	while not fired[0] and settle < 4.0:
+		await get_tree().physics_frame
+		await get_tree().create_timer(0.1).timeout
+		settle += 0.1
+	if not fired[0]:
+		print("[SMOKE] FAIL: touched a roamer and the scene never emitted battle_triggered — the player path is broken")
+		_smoke_failed = true
+		return
+
+	var armed: float = 0.0
+	while BattleManager.current_state == BattleManager.BattleState.INACTIVE and armed < 12.0:
+		await get_tree().create_timer(0.25).timeout
+		armed += 0.25
+	if BattleManager.current_state == BattleManager.BattleState.INACTIVE:
+		print("[SMOKE] FAIL: battle_triggered fired but no battle began within %.1fs — the transition dropped it" % armed)
+		_smoke_failed = true
+		return
+	await get_tree().create_timer(1.2).timeout
+	await _smoke_shot("w2_roamer_battle")
+	print("[SMOKE] player-path battle: trigger -> transition -> battle in %.1fs" % (settle + armed))
+
+	## Hand the fight back immediately. The leg covers the ENTRY, and a real fight here would cost
+	## the wipe leg's budget for coverage the goblin leg already has.
+	## And no CHAIN after it: alerted roamers near the touch join as further links, and this victory would
+	## start the next one, a real fight the hand-back plays by tapping accept and can LOSE (.772 try1, 761, 766:
+	## every recent smoke FAIL had chain=1). The chain forming is still covered by its [CHAIN] line above.
+	var dropped: int = _smoke_drop_chain()
+	if dropped > 0:
+		print("[SMOKE] player-path battle: dropped %d chained battle(s); the leg covers the entry" % dropped)
+	BattleManager.end_battle(true)
+	var back: float = 0.0
+	while BattleManager.current_state != BattleManager.BattleState.INACTIVE and back < 15.0:
+		_smoke_tap("ui_accept")
+		await get_tree().create_timer(0.5).timeout
+		back += 0.5
+	## Back on a map, not just out of the battle: `_smoke_enter_map` early-returns while a battle
+	## scene is up, so a leg that stopped at INACTIVE would leave every later leg shooting this one.
+	## An exploration scene is the thing that owns a monster_spawner.
+	var leaked: int = 0
+	var waited_back: float = 0.0
+	## .669 narrowed this window and .705 fell into it anyway: absorb the leak instead of bailing five later legs.
+	for _attempt in range(3):
+		var rewind: float = 0.0
+		var polls: int = 0
+		while rewind < 15.0 and not (current_scene != null and is_instance_valid(current_scene) and "monster_spawner" in current_scene):
+			if polls % 5 == 0:
+				_smoke_tap("ui_accept")
+			polls += 1
+			await get_tree().create_timer(0.1).timeout
+			rewind += 0.1
+		waited_back += rewind
+		## The map that comes back has a fresh ENABLED spawner, and the player stands where the last roamer was.
+		_smoke_quiet_the_roamers()
+		var leak: String = _smoke_screen_owner()
+		if leak == "":
+			break
+		leaked += 1
+		print("[SMOKE] a battle still owns the screen after the hand-back (%s), absorbing it, attempt %d" % [leak, leaked])
+		await _smoke_end_any_battle()
+	var screen_owner: String = _smoke_screen_owner()
+	if screen_owner != "":
+		print("[SMOKE] FAIL: the player-path battle never ended — %s after %d absorb attempt(s), every later leg would bail" % [screen_owner, leaked])
+		_smoke_failed = true
+	elif not (current_scene != null and is_instance_valid(current_scene) and "monster_spawner" in current_scene):
+		print("[SMOKE] FAIL: the player-path battle ended but exploration never came back in %.1fs" % waited_back)
+		_smoke_failed = true
+
+
+## Ends any chain the player-path touch started and returns how many links it dropped. The victory path continues
+## a chain only while _chain_links is non-empty, so an empty one returns to the map.
+func _smoke_drop_chain() -> int:
+	var dropped: int = _chain_links.size()
+	_end_chain()
+	return dropped
+
+
+## Pool the party's AP into one strike — the design pillar nothing in automation had ever executed.
+##
+## ⛔ WHAT THIS COVERS AND WHAT IT DOES NOT, because the distinction is the whole design. It drives
+## `player_group_attack` -> `_execute_group_action` -> `_apply_vulnerability_window`, which had no
+## runtime coverage at all: @cowir-deploy measured **0 occurrences of "group"** in the archived .660
+## smoke log, and two authored status cues reachable only from that window have never played.
+## It does NOT drive the command menu's group row. That is deliberate: @cowir-controller measured
+## `Win98Menu:937` deaf for 80ms after every spawn, with `ignore_time_scale = true` — so the window
+## is 80ms of WALL CLOCK at any speed, it re-arms per character (~203 spawns in one session), and a
+## press that lands in it reads as "no group row" rather than as a mistimed press. The menu has its
+## own guards on their surface; adding a flake here to re-cover it would be a bad trade.
+##
+## 🔑 EVERY FAILURE BELOW SAYS WHETHER THE SETUP OR THE FEATURE BROKE. A leg whose arrangement can
+## fail silently reports a working feature as broken — my own wipe leg called a correctly-wiped party
+## a missing game-over screen, and @cowir-deploy's probe arm passed 17 runs while measuring the wrong
+## branch. `all_out_attack` is chosen for the same reason: limit_break needs 4 AP from every
+## participant and combo_magic needs 2 AP plus two distinct elements, so either would make the leg's
+## setup a precondition the smoke has to ARRANGE, and an unmet arrangement is indistinguishable from
+## a broken gate unless something asserts it first.
+func _smoke_group_action() -> void:
+	if BattleManager.current_state == BattleManager.BattleState.INACTIVE:
+		print("[SMOKE] FAIL: group-action leg has no live battle — SETUP, not the feature")
+		_smoke_failed = true
+		return
+
+	var waited: float = 0.0
+	while BattleManager.current_state != BattleManager.BattleState.PLAYER_SELECTING and waited < 20.0:
+		await get_tree().create_timer(0.25).timeout
+		waited += 0.25
+	if BattleManager.current_state != BattleManager.BattleState.PLAYER_SELECTING:
+		print("[SMOKE] FAIL: never reached PLAYER_SELECTING in %.1fs (state=%s) — SETUP, not the feature: the leg could not get a turn to spend" % [
+			waited, str(BattleManager.current_state)])
+		_smoke_failed = true
+		return
+
+	## #763: turn order is NOT fixed — the starting party lost its secondary jobs and with them the
+	## speed that put the fighter early, so the leg can land on the LAST selector, who has nobody after
+	## them to pool with. Step BACK (go_back_to_previous_player, bounded) to an earlier selector who has at
+	## least one later-acting ally. Not defer: deferring runs the round, and the party kills the lone goblin.
+	var participants: Array = BattleManager.group_participants()
+	var deferred: int = 0
+	while participants.size() < 2 and deferred < 8:
+		var was = BattleManager.current_combatant
+		BattleManager.go_back_to_previous_player()
+		if BattleManager.current_combatant == was:
+			break
+		deferred += 1
+		var w2: float = 0.0
+		while BattleManager.current_state != BattleManager.BattleState.PLAYER_SELECTING and w2 < 20.0:
+			await get_tree().create_timer(0.25).timeout
+			w2 += 0.25
+		if BattleManager.current_state != BattleManager.BattleState.PLAYER_SELECTING:
+			break
+		participants = BattleManager.group_participants()
+	if deferred > 0:
+		print("[SMOKE] group action: stepped back %d selector(s) to reach one with later-acting allies (%d participants)" % [deferred, participants.size()])
+	if participants.size() < 2:
+		print("[SMOKE] FAIL: only %d group participant(s) available — SETUP, not the feature: a group action needs the party to pool, and this smoke's party should supply several" % participants.size())
+		_smoke_failed = true
+		return
+
+	## Observational, like the roamer leg's `battle_triggered`: the signal is the proof the execution
+	## path ran, rather than the absence of an error.
+	var fired: Array = [false, 0]
+	BattleManager.group_attack_executing.connect(
+		func(parts, _gt, _tg, _fid): fired[0] = true; fired[1] = (parts as Array).size(),
+		CONNECT_ONE_SHOT)
+
+	BattleManager.player_group_attack("all_out_attack")
+	var settle: float = 0.0
+	while not fired[0] and settle < 20.0:
+		await get_tree().create_timer(0.25).timeout
+		settle += 0.25
+	if not fired[0]:
+		print("[SMOKE] FAIL: player_group_attack(all_out_attack) with %d participants ready never reached _execute_group_action in %.1fs — THE FEATURE, not the setup" % [
+			participants.size(), settle])
+		_smoke_failed = true
+		return
+
+	print("[SMOKE] group action: %d of %d participants struck together in %.1fs" % [
+		int(fired[1]), participants.size(), settle])
+	await get_tree().create_timer(0.8).timeout
+	await _smoke_shot("group_attack")
+
+
 func _smoke_quiet_the_roamers() -> void:
 	if current_scene == null or not is_instance_valid(current_scene):
 		return
@@ -810,7 +1255,12 @@ func _on_llm_inference_failed(_mode: String, reason: String) -> void:
 	surface the "unavailable" breadcrumb for genuine backend-availability
 	failures; quiet otherwise (whitelist, so a future outage reason simply won't
 	toast rather than mis-toast as available)."""
-	const _AVAILABILITY_REASONS := ["no ready backend", "request failed or cancelled", "client_timeout"]
+	## "backend cannot produce JSON" belongs here: only NullBackend declares supports_json() false
+	## (HTTPBackend returns true unconditionally), and NullBackend being ACTIVE means no real backend
+	## is ready — so it cannot mis-toast a healthy one. Without it a player whose only LLM feature is
+	## JSON-mode (Boss Strategy alone) heard nothing, because text and choose never ran to fail.
+	const _AVAILABILITY_REASONS := ["no ready backend", "request failed or cancelled", "client_timeout",
+		"backend cannot produce JSON"]
 	if reason not in _AVAILABILITY_REASONS:
 		return  # quiet: guard rejection from a working backend, not an outage
 	if _llm_notice_shown:
@@ -1063,6 +1513,9 @@ func _input(event: InputEvent) -> void:
 			# OVER the overworld menu (web-smoke stage-3 find 2026-07-11).
 			if event is InputEventKey and event.keycode == KEY_ESCAPE:
 				pass
+			## The editor's ability/item ring reads Start and Enter in _unhandled_input: left unconsumed, never Settings over it.
+			elif _field_editor_open():
+				pass
 			else:
 				# Block during battle transition (encounter fired but state
 				# hasn't flipped to BATTLE yet — that flip happens after the
@@ -1080,7 +1533,16 @@ func _input(event: InputEvent) -> void:
 	var x_pressed := OverworldMenu.is_toggle_event(event)
 
 	if x_pressed:
-		if current_state == LoopState.EXPLORATION and not _overworld_menu:
+		## The console leaves Y unhandled when there is nothing to resume, and the menu opened on top of it; its siblings above already gate.
+		if _autogrind_ui_open():
+			get_viewport().set_input_as_handled()
+			return
+		# A field screen that leaves the toggle unhandled must not get the menu opened on top of it (measured: Settings, Party Chat).
+		if _field_modal_open():
+			get_viewport().set_input_as_handled()
+			return
+		## The editor's ring backs out on Esc in _unhandled_input; leave the press to it, never the menu behind the editor.
+		if current_state == LoopState.EXPLORATION and not _overworld_menu and not _field_editor_open():
 			# Same race as the Start→settings guard above: an
 			# encounter-transition holds the lock but current_state is
 			# still EXPLORATION until _start_battle_async flips it.
@@ -1103,7 +1565,8 @@ func _input(event: InputEvent) -> void:
 
 	# L shoulder / L key = open Party Chat menu (exploration only, opt-in flavor cutscenes)
 	if event.is_action_pressed("party_chat"):
-		if current_state == LoopState.EXPLORATION and not _party_chat_menu and not _overworld_menu:
+		## The field editor (and its ring, which reads keys in _unhandled_input) is up: never Party Chat over it.
+		if current_state == LoopState.EXPLORATION and not _party_chat_menu and not _overworld_menu and not _field_editor_open():
 			if InputLockManager and InputLockManager.is_locked():
 				get_viewport().set_input_as_handled()
 				return
@@ -1112,6 +1575,26 @@ func _input(event: InputEvent) -> void:
 				return
 			if PartyChatSystem and PartyChatSystem.has_available_chats():
 				_open_party_chat_menu()
+				get_viewport().set_input_as_handled()
+
+	# H = Auto-Heal (#525): the healers top the party off for the least MP. Field only, never in battle,
+	# never over a menu or mid-transition. Keyboard only: every pad button is already spoken for.
+	if InputMap.has_action("field_auto_heal") and event.is_action_pressed("field_auto_heal") and not event.is_echo():
+		if current_state == LoopState.EXPLORATION and not _overworld_menu and not _party_chat_menu and not _field_editor_open() and not _field_modal_open():
+			if (InputLockManager and InputLockManager.is_locked()) or _transition_in_progress:
+				return
+			var heal_result: Dictionary = AutoHeal.run(party)
+			AutoHeal.play_feedback(heal_result)
+			AutoHeal.announce(self, heal_result)
+			get_viewport().set_input_as_handled()
+
+	# R shoulder / C = Ask the companion (exploration only, once he is with the party). A save crystal's warp consumes R first.
+	if InputMap.has_action(CompanionAskMenu.ACTION) and event.is_action_pressed(CompanionAskMenu.ACTION):
+		if current_state == LoopState.EXPLORATION and not _overworld_menu and not _field_editor_open() and not _field_modal_open():
+			if (InputLockManager and InputLockManager.is_locked()) or _transition_in_progress:
+				return
+			if CompanionAsk.is_available():
+				_open_companion_ask()
 				get_viewport().set_input_as_handled()
 
 
@@ -1223,6 +1706,8 @@ func _toggle_autobattle_editor() -> void:
 			combatant = current
 			char_id = current.combatant_name.to_lower().replace(" ", "_")
 			char_name = current.combatant_name
+			_editor_turn_owner = current
+			_editor_turn_was_auto = AutobattleSystem.is_autobattle_enabled(char_id)
 	elif party.size() > 0:
 		combatant = party[0]
 		char_id = party[0].combatant_name.to_lower().replace(" ", "_")
@@ -1337,11 +1822,26 @@ func _on_autobattle_editor_closed() -> void:
 	if _autobattle_layer and is_instance_valid(_autobattle_layer):
 		_autobattle_layer.queue_free()
 		_autobattle_layer = null
+	_set_field_hud_hidden(false)
 	# Show battle menu again
 	_set_battle_menu_visible(true)
+	_run_the_open_turn_the_editor_turned_on()
 	# Resume exploration if we were in exploration mode
 	if current_state == LoopState.EXPLORATION and _exploration_scene and _exploration_scene.has_method("resume"):
 		_exploration_scene.resume()
+
+
+## Select in the editor can turn the open turn's member to autobattle; F6 runs such a turn at once, so closing does too.
+func _run_the_open_turn_the_editor_turned_on() -> void:
+	var who: Combatant = _editor_turn_owner
+	var was_auto: bool = _editor_turn_was_auto
+	_editor_turn_owner = null
+	if who == null or not is_instance_valid(who) or was_auto or current_state != LoopState.BATTLE:
+		return
+	if BattleManager.current_state != BattleManager.BattleState.PLAYER_SELECTING or BattleManager.current_combatant != who:
+		return
+	if AutobattleSystem.is_autobattle_enabled(who.combatant_name.to_lower().replace(" ", "_")):
+		BattleManager.execute_autobattle_for_current()
 
 
 func _sync_party_to_game_state() -> void:
@@ -1434,7 +1934,9 @@ func _teardown_overworld_menu_widget() -> void:
 	# OFF menu no matter what. Snapshot preferred (msg 2687 guard against
 	# underneath swaps), scene-derived key as fallback so "menu" can't
 	# persist even when the snapshot was lost. Clear runs unconditionally.
-	if SoundManager and SoundManager._current_music == "menu":
+	## A teleport replaces the scene immediately, and _pre_menu_music_state is the bed from where the
+	## player WAS — restoring it played the departed world for a beat (his 10-13 log, 3 warps of 3).
+	if SoundManager and SoundManager._current_music == "menu" and not _teleport_transition_pending:
 		SoundManager.restore_music_state(_pre_menu_music_state)
 		if SoundManager._current_music == "menu":
 			# Restore no-oped (empty/not-playing snapshot) — bug 2801's second stage still applies.
@@ -1443,6 +1945,7 @@ func _teardown_overworld_menu_widget() -> void:
 				# AREA key, not a track name — play_music("village") has no case and warns "Unknown music track", leaving the menu bed to bleed into the overworld (struktured 2026-07-25). play_area_music resolves village/interior_*/overworld properly.
 				SoundManager.play_area_music(fallback)
 	_pre_menu_music_state = {}
+	_teleport_transition_pending = false
 
 
 func _derive_current_scene_music_key() -> String:
@@ -1450,8 +1953,10 @@ func _derive_current_scene_music_key() -> String:
 	fallback for bug 2801 when the pause-menu snapshot was lost. Tries the
 	BaseVillage convention first (_get_music_area_id), then the BaseInterior
 	convention (_get_music_track), then the OverworldScene hardcoded default.
-	Returns "" only if _exploration_scene is null/freed, in which case the
-	caller leaves menu playing (nothing sensible to swap to)."""
+	Returns "" only if _exploration_scene is null/freed. The menu-close caller
+	then leaves the menu bed playing; the two autogrind-stop callers do NOT —
+	they fall back to _current_map_id, which play_area_music may not have an
+	arm for (it then starts the world's overworld bed)."""
 	if _exploration_scene == null or not is_instance_valid(_exploration_scene):
 		return ""
 	if _exploration_scene.has_method("_get_music_area_id"):
@@ -1468,14 +1973,21 @@ func _derive_current_scene_music_key() -> String:
 func _on_overworld_menu_closed() -> void:
 	"""Handle overworld menu close — teardown + resume exploration. Called when user backs out to the field (no submenu follows). Music restore lives inside _teardown_overworld_menu_widget so every exit path catches it, not just this one."""
 	_teardown_overworld_menu_widget()
+	if _day_clock:
+		_day_clock.set_menu_open(false)
+	# The menu emits its action THEN closed: an editor it just opened owns the pause, and resuming here let the player walk (and monsters roam) under it.
+	if _field_editor_open():
+		return
 
 	# Resume exploration
 	if _exploration_scene and _exploration_scene.has_method("resume"):
 		_exploration_scene.resume()
 	_set_field_hud_hidden(false)
-	if _day_clock:
-		_day_clock.set_menu_open(false)
 	_flush_chat_toasts()
+
+
+func _field_editor_open() -> bool:
+	return (_autobattle_editor != null and is_instance_valid(_autobattle_editor)) or _autogrind_ui_open()
 
 
 ## Field-HUD props on exploration scenes; each is either a CanvasItem or a Node wrapping a _canvas CanvasLayer (minimap/tracker/arrows all sit on layers ABOVE the menu's 50).
@@ -1490,7 +2002,7 @@ func _set_field_hud_hidden(hidden: bool) -> void:
 				n.visible = true
 		_menu_hidden_hud.clear()
 		return
-	_menu_hidden_hud.clear()
+	# Never cleared on a second hide: the menu hides, then an editor it opens hides again, and the first list is the one to restore.
 	if _exploration_scene == null or not is_instance_valid(_exploration_scene):
 		return
 	for prop in _FIELD_HUD_PROPS:
@@ -1572,6 +2084,44 @@ func _on_party_chat_closed(_played_id: String) -> void:
 		_exploration_scene.resume()
 
 
+var _companion_ask_menu: Control = null
+var _companion_ask_layer: CanvasLayer = null
+var _companion_barks: CompanionBarks = null
+
+
+func _open_companion_ask() -> void:
+	if _companion_ask_menu and is_instance_valid(_companion_ask_menu):
+		return
+	if _exploration_scene and _exploration_scene.has_method("pause"):
+		_exploration_scene.pause()
+	_companion_ask_layer = CanvasLayer.new()
+	_companion_ask_layer.layer = 60
+	add_child(_companion_ask_layer)
+	_companion_ask_menu = CompanionAskMenu.new()
+	_companion_ask_menu.context = {"party_jobs": CompanionAsk.jobs_of(party)}
+	_companion_ask_layer.add_child(_companion_ask_menu)
+	_companion_ask_menu.closed.connect(_on_companion_ask_closed)
+	SoundManager.play_ui("menu_open")
+
+
+func _on_companion_ask_closed() -> void:
+	_companion_ask_menu = null
+	if _companion_ask_layer and is_instance_valid(_companion_ask_layer):
+		_companion_ask_layer.queue_free()
+	_companion_ask_layer = null
+	if _exploration_scene and _exploration_scene.has_method("resume"):
+		_exploration_scene.resume()
+
+
+## A scout report or idle bark on entering an area, as a toast; silent unless the companion is with the party.
+func _companion_bark_on_area(map_id: String) -> void:
+	if _companion_barks == null:
+		_companion_barks = CompanionBarks.new()
+	var line: String = _companion_barks.on_area_entered(map_id)
+	if line != "":
+		Toast.show(self, line, CompanionBarks.TOAST_COLOR, CompanionBarks.TOAST_HOLD_SEC)
+
+
 func _on_party_leader_changed(new_index: int) -> void:
 	"""Update the overworld player sprite when the party leader changes"""
 	if party.is_empty() or new_index >= party.size():
@@ -1591,6 +2141,8 @@ func _on_party_leader_changed(new_index: int) -> void:
 func _on_quit_to_title() -> void:
 	"""Handle quit to title from overworld menu settings"""
 	print("[GAME] Returning to title screen")
+	# Doorstep latch is session-only. Quit must drop it or the next load exits through a door from the run you left.
+	_clear_interior_doorstep()
 
 	# Clean up overworld menu
 	if _overworld_menu and is_instance_valid(_overworld_menu):
@@ -1609,6 +2161,29 @@ func _on_quit_to_title() -> void:
 	party.clear()
 
 	# Show title screen
+	_show_title_screen()
+
+
+## After the END OF THE ALPHA card: go to the title instead of resuming the cave.
+## Does not reset_game_state and does not write or delete saves — the last save stays as the player left it.
+func _return_to_title_after_demo_end() -> void:
+	print("[GAME] Demo end card finished — returning to title (save intact)")
+	_story_chain_depth = 0
+	_cutscene_cooldown = false
+	# Do not flush the deferred Spotlight Unlocked tip into the cave we are leaving.
+	_pending_spotlight_unlock_toast = ""
+	if _overworld_menu and is_instance_valid(_overworld_menu):
+		_overworld_menu.queue_free()
+		_overworld_menu = null
+	if _overworld_menu_layer and is_instance_valid(_overworld_menu_layer):
+		_overworld_menu_layer.queue_free()
+		_overworld_menu_layer = null
+	if _exploration_scene and is_instance_valid(_exploration_scene):
+		_exploration_scene.queue_free()
+		_exploration_scene = null
+	party.clear()
+	InputLockManager.pop_all()
+	Engine.time_scale = 1.0
 	_show_title_screen()
 
 
@@ -1657,6 +2232,8 @@ func _open_autobattle_for_character(char_id: String, char_name: String, combatan
 	if _exploration_scene and _exploration_scene.has_method("pause"):
 		_exploration_scene.pause()
 
+	# The minimap, quest tracker and objective arrow sit on layers above 50 and drew over the editor's title and profile row.
+	_set_field_hud_hidden(true)
 	_autobattle_layer = CanvasLayer.new()
 	_autobattle_layer.layer = 50
 	add_child(_autobattle_layer)
@@ -1736,11 +2313,11 @@ func _on_title_new_game() -> void:
 	# game, battle speed was 16x, encounter rate 50%... prob not the right
 	# choice"). System settings (volumes, text, accessibility) persist;
 	# run-pacing choices start fresh.
-	if GameState:
-		GameState.default_battle_speed = 0.25
-		GameState.encounter_rate_multiplier = 1.0
 	var BattleSceneScript = load("res://src/battle/BattleScene.gd")
-	BattleSceneScript._battle_speed_index = 0
+	if GameState:
+		GameState.default_battle_speed = BattleSceneScript.DEFAULT_BATTLE_SPEED
+		GameState.encounter_rate_multiplier = 1.0
+	BattleSceneScript._battle_speed_index = BattleSceneScript.DEFAULT_BATTLE_SPEED_INDEX
 	if SaveSystem and SaveSystem.has_method("save_settings"):
 		SaveSystem.save_settings()
 	## A latched grind meter survives the clean emit: the renderer takes max(stale_grind, 0) and tweens the new game back up.
@@ -1760,6 +2337,9 @@ func _on_title_new_game() -> void:
 	# Quit to Title keeps the last door, the battle-return tile, and the cave floor; exploration would place the new party there.
 	_spawn_point = "default"
 	_player_position = Vector2.ZERO
+	_position_floor = 0
+	_pending_facing = -1
+	_clear_interior_doorstep()
 	_current_cave_floor = 1
 	# Repel, the step gap, and a sprung ambush plate live on the EncounterSystem autoload — Quit to Title does not clear them.
 	if EncounterSystem and EncounterSystem.has_method("reset_for_new_game"):
@@ -1793,22 +2373,11 @@ func _play_new_game_cutscenes() -> void:
 
 
 func _on_prologue_finished(_cutscene_id: String) -> void:
-	"""After prologue, chain into chapter1 (Elder Theron briefing)."""
+	"""After prologue, hand control back in Harmonia; chapter1 waits for the player to walk up to Elder Theron."""
 	# This path plays cutscenes DIRECTLY, so it must set the completion flags itself — _play_story_cutscene is the only other place that does, and it isn't involved here (2026-07-25: prologue replayed on every harmonia_village entry forever).
 	_mark_story_cutscene_complete("world1_prologue")
-	## NOT _on_chapter1_finished: that marks chapter1 complete, and a scene that never played must stay replayable.
-	if not _cutscene_director.can_play("world1_chapter1"):
-		push_warning("[GameLoop] world1_chapter1 was refused — completion flag NOT set, gate left open; handing control back")
-		current_state = LoopState.EXPLORATION
-		_start_exploration()
-		return
-	_cutscene_director.cutscene_finished.connect(_on_chapter1_finished, CONNECT_ONE_SHOT)
-	_cutscene_director.play_cutscene("world1_chapter1")
-
-
-func _on_chapter1_finished(_cutscene_id: String) -> void:
-	"""After chapter1 briefing, start exploration."""
-	_mark_story_cutscene_complete("world1_chapter1")
+	## struktured 2026-11-02: talking to the elder "is done by players consciously". The prologue ends on the notice sending
+	## the party to Theron, so chapter1 fires from his talk (the talked_to_theron gate), not chained here.
 	current_state = LoopState.EXPLORATION
 	_start_exploration()
 
@@ -1832,18 +2401,19 @@ func check_pending_cutscene() -> void:
 	"""Public: called by NPCs after setting story flags to trigger pending cutscenes."""
 	var pending = _get_pending_story_cutscene()
 	if pending != "":
-		## Tick 401: Skiptrotter skip_cutscene meta_effect sets the
-		## meta_skip_next_cutscene flag. Consume it here by writing the
-		## cutscene's completion flag (so it doesn't replay) and
-		## skipping the actual playback. The single-shot flag clears
-		## itself so subsequent cutscenes play normally.
+		# Skiptrotter skip_cutscene: close the gate, but commit items and flags first — the scene will not play again.
 		if GameState and "game_constants" in GameState:
 			if bool(GameState.game_constants.get("meta_skip_next_cutscene", false)):
 				GameState.game_constants["meta_skip_next_cutscene"] = false
+				var director := get_cutscene_director()
+				if director != null:
+					director.commit_unplayed_side_effects(pending)
 				var completion_flag: String = _CUTSCENE_COMPLETION_FLAGS.get(pending, "")
 				if completion_flag != "":
 					_set_cutscene_flag_and_mirror(completion_flag)
 					print("[CUTSCENE] %s skipped via Skiptrotter meta-ability — flag %s set" % [pending, completion_flag])
+				if pending == "demo_end" and _demo_mode():
+					_return_to_title_after_demo_end()
 				return
 		_play_story_cutscene(pending)
 
@@ -1873,6 +2443,158 @@ func _epilogue_done_or_unwired(epilogue_id: String, flags: Dictionary) -> bool:
 	return bool(flags.get(_CUTSCENE_COMPLETION_FLAGS[epilogue_id], false))
 
 
+## Village -> the introduction scene written about it. The map id is the trigger: each scene's own
+## `trigger` field names a village entry event, and nothing else in the tree dispatches these.
+## ⛔ NO OVERWORLD MAY APPEAR HERE, and world2_oak_street_npcs is the scene that proves it. Oak
+## Street is a LOCATION inside suburban_overworld with no map of its own, so the overworld was the
+## only home to infer — and an overworld is where the world-TRANSITION scenes queue.
+## test_world_transition_scenes_wired_regression requires nothing pending on suburban_overworld both
+## before and after W2 completes; an intro keyed there reds it twice. Oak Street stays unwired until
+## it gets a trigger of its own (an interaction, as the prologue has), which is a separate change.
+## Village intro -> completion flag that must be SET before it may play (see the intro loop in _get_pending_story_cutscene).
+const _VILLAGE_INTRO_PREREQS := {
+	"world1_harmonia_npcs": "cutscene_flag_chapter1_complete",
+}
+
+const _VILLAGE_INTROS := {
+	"harmonia_village": "world1_harmonia_npcs",
+	"eldertree_village": "world1_eldertree_npcs",
+	"frosthold_village": "world1_frosthold_npcs",
+	"sandrift_village": "world1_sandrift_npcs",
+	"grimhollow_village": "world1_grimhollow_npcs",
+	"ironhaven_village": "world1_ironhaven_npcs",
+	"maple_heights_village": "world2_maple_heights_npcs",
+	"brasston_village": "world3_brasston_npcs",
+	"rivet_row_village": "world4_rivet_row_npcs",
+	"node_prime_village": "world5_node_prime_npcs",
+	"vertex_village": "world6_vertex_npcs",
+}
+
+
+## A village intro skips every exchange whose locals (non-party speakers) all already spoke in a finished scene, and retires only once ALL its locals have.
+## struktured 2026-10-31 ("trim to strangers"): chapter1 always plays straight after the prologue and meets Theron, Milo and Phil, so Harmonia's intro introduces Marta and the Merchant.
+var _scene_speakers_cache: Dictionary = {}
+var _party_speaker_names_cache: Array = []
+
+
+func _intro_has_lost_its_moment(met_count: int, locals_count: int) -> bool:
+	return locals_count > 0 and met_count >= locals_count
+
+
+func _intro_locals(intro: String) -> Array:
+	var party: Array = _party_speaker_names()
+	var locals: Array = []
+	for sp in _scene_speakers(intro):
+		if not party.has(sp):
+			locals.append(sp)
+	return locals
+
+
+## The intro's locals that already speak in a scene whose completion flag is set.
+func _intro_met_locals(intro: String, flags: Dictionary) -> Array:
+	var locals: Array = _intro_locals(intro)
+	var met: Array = []
+	for cid in _CUTSCENE_COMPLETION_FLAGS:
+		if str(cid) == intro or not bool(flags.get(_CUTSCENE_COMPLETION_FLAGS[cid], false)):
+			continue
+		for sp in _scene_speakers(str(cid)):
+			if locals.has(sp) and not met.has(sp):
+				met.append(sp)
+	return met
+
+
+## Drops each dialogue step whose locals are all in met, with the wait leading into it; party lines ride with their local's exchange.
+func _trim_intro_steps(steps: Array, met: Array, party: Array) -> Array:
+	var out: Array = []
+	for step in steps:
+		if step is Dictionary and str((step as Dictionary).get("type", "")) == "dialogue" and _exchange_already_met(step, met, party):
+			if not out.is_empty() and out.back() is Dictionary and str((out.back() as Dictionary).get("type", "")) == "wait":
+				out.pop_back()
+			continue
+		out.append(step)
+	return out
+
+
+func _exchange_already_met(step: Dictionary, met: Array, party: Array) -> bool:
+	var locals := 0
+	for line in step.get("lines", []):
+		var sp := str((line as Dictionary).get("speaker", "")) if line is Dictionary else ""
+		if sp == "" or party.has(sp):
+			continue
+		locals += 1
+		if not met.has(sp):
+			return false
+	return locals > 0
+
+
+## The village intro's data with its already-met exchanges removed, or {} when this is not a village intro or nothing is cut.
+func _trimmed_intro_data(cutscene_id: String) -> Dictionary:
+	if not _VILLAGE_INTROS.values().has(cutscene_id) or not GameState:
+		return {}
+	var met: Array = _intro_met_locals(cutscene_id, GameState.game_constants)
+	if met.is_empty():
+		return {}
+	var path := "res://data/cutscenes/%s.json" % cutscene_id
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	if not (parsed is Dictionary):
+		return {}
+	var data: Dictionary = parsed
+	var steps: Array = data.get("steps", [])
+	var trimmed: Array = _trim_intro_steps(steps, met, _party_speaker_names())
+	if trimmed.size() == steps.size():
+		return {}
+	data["steps"] = trimmed
+	print("[CUTSCENE] %s trimmed to strangers: skipping %s (already met)" % [cutscene_id, ", ".join(PackedStringArray(met))])
+	return data
+
+
+func _scene_speakers(cid: String) -> Array:
+	if _scene_speakers_cache.has(cid):
+		return _scene_speakers_cache[cid]
+	var out: Array = []
+	var path := "res://data/cutscenes/%s.json" % cid
+	if FileAccess.file_exists(path):
+		_collect_speakers(JSON.parse_string(FileAccess.get_file_as_string(path)), out)
+	_scene_speakers_cache[cid] = out
+	return out
+
+
+func _collect_speakers(node: Variant, out: Array) -> void:
+	if node is Dictionary:
+		var sp := str((node as Dictionary).get("speaker", ""))
+		if sp != "" and not out.has(sp):
+			out.append(sp)
+		for v in (node as Dictionary).values():
+			_collect_speakers(v, out)
+	elif node is Array:
+		for v in node:
+			_collect_speakers(v, out)
+
+
+## Party members speak in every scene, so they would count as "met" everywhere; jobs.json's display names are theirs.
+func _party_speaker_names() -> Array:
+	if _party_speaker_names_cache.is_empty():
+		var rows: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/jobs.json"))
+		if rows is Dictionary:
+			for id in (rows as Dictionary):
+				var row: Variant = rows[id]
+				if row is Dictionary:
+					_party_speaker_names_cache.append(str((row as Dictionary).get("name", id)))
+	return _party_speaker_names_cache
+
+
+## The job the party is led by right now, from the live roster: the same read the player's appearance uses.
+func _lead_job_now() -> String:
+	if party.is_empty():
+		return ""
+	var leader = party[clampi(int(GameState.party_leader_index), 0, party.size() - 1)]
+	if leader == null or not is_instance_valid(leader) or not ("job" in leader):
+		return ""
+	if leader.job is Dictionary:
+		return str(leader.job.get("id", ""))
+	return str(leader.job) if leader.job is String else ""
+
+
 func _get_pending_story_cutscene() -> String:
 	"""Check if a story cutscene should play based on flags.
 	Returns cutscene ID or empty string."""
@@ -1881,6 +2603,11 @@ func _get_pending_story_cutscene() -> String:
 	if not flags.get("cutscene_flag_prologue_complete", false):
 		if _current_map_id == "harmonia_village":
 			return "world1_prologue"
+	# The Rat King before the Elder (struktured 2026-11-11): the briefing nobody heard replaces chapter1 on the first return.
+	if flags.get("cutscene_flag_rat_king_defeated", false) and not flags.get("cutscene_flag_chapter1_complete", false) \
+			and not flags.get("cutscene_flag_world1_briefing_skipped_complete", false):
+		if _current_map_id == "harmonia_village":
+			return "world1_briefing_skipped"
 	# Chapter 1: triggers when player talks to Elder Theron (flag set by NPC interaction)
 	if flags.get("talked_to_theron", false) and not flags.get("cutscene_flag_chapter1_complete", false):
 		if _current_map_id == "harmonia_village":
@@ -1951,6 +2678,15 @@ func _get_pending_story_cutscene() -> String:
 	if flags.get("cutscene_flag_rat_king_defeated", false) and not flags.get("cutscene_flag_world1_rat_king_defeat_complete", false):
 		if _current_map_id == "whispering_cave":
 			return "world1_rat_king_defeat"
+	## #763: Mordaine (unnamed yet) announces the secondary-job unlock right after the Rat King scene,
+	## in place of a system popup. Once only (completion flag). Saves already past chapter4 have used the
+	## slot for a whole act: _retire_secondary_unlock_beat_for_old_saves closes the flag at load, so the
+	## beat is not replayed late on a return to the cave (not a gate on chapter4: that would let another
+	## scene cancel this one — test_no_scene_cancels_another_scenes_gate_regression).
+	## Above the demo boundary so the demo, which ends at this fight, still hears it (before its card, never after).
+	if flags.get("cutscene_flag_world1_rat_king_defeat_complete", false) and not flags.get("cutscene_flag_world1_mordaine_secondary_unlock_complete", false) and not flags.get("cutscene_flag_demo_end_complete", false):
+		if _current_map_id == "whispering_cave":
+			return "world1_mordaine_secondary_unlock"
 	## DEMO BOUNDARY. Placed AFTER world1_rat_king_defeat so that beat still plays, and BEFORE
 	## chapter4 so nothing past the tested mission chains. Returns "" once the card is seen —
 	## short-circuiting every later gate, including the Mordaine escalation, rather than
@@ -1964,6 +2700,14 @@ func _get_pending_story_cutscene() -> String:
 	if flags.get("cutscene_flag_rat_king_defeated", false) and not flags.get("cutscene_flag_chapter4_complete", false):
 		if _current_map_id == "overworld":
 			return "world1_chapter4"
+	# Companion join (companion-engine-needs section 2): first dragon cave after the Rat King, or castle floor 1 once all four dragons are down.
+	# Below the demo boundary on purpose. Skipped while the authored scene is absent, and for saves the migration ruled out.
+	if flags.get("cutscene_flag_world1_rat_king_defeat_complete", false) and not flags.get("cutscene_flag_world1_companion_join_complete", false) \
+			and not _chaining_story_cutscene and _companion_join_is_open():
+		if _current_map_id in _COMPANION_JOIN_CAVES:
+			return "world1_companion_join"
+		if _current_map_id == "castle_harmonia" and _cave_floor <= 1 and _all_w1_dragons_defeated():
+			return "world1_companion_join"
 	# Tick 99: bard spotlight unlock — completes the spotlight series.
 	# Original design point was "capital gate" (Scriptura) but
 	# village_capital is registered in locations.json without an
@@ -2063,25 +2807,14 @@ func _get_pending_story_cutscene() -> String:
 	if flags.get("cutscene_flag_chapter4_garage_complete", false) and not flags.get("cutscene_flag_arbiter_suburban_intro_complete", false):
 		if _current_map_id == "maple_heights_village":
 			return "world2_chapter4"
-	# Tick 101: auto-set arbiter_suburban_defeated after the arbiter intro
-	# cutscene completes. Pre-fix, this flag was set ONLY by
-	# world2_arbiter_defeat.json — a cutscene NO code path triggers — so
-	# W2 chapter5 was unreachable. The Masterite Arbiter battle is treated
-	# as an off-screen narrative beat that happens between intro and the
-	# community center reveal. Mirror of the chapter5→curator auto-set
-	# below for the same reason.
-	if flags.get("cutscene_flag_arbiter_suburban_intro_complete", false) and not flags.get("cutscene_flag_arbiter_suburban_defeated", false):
-		_set_cutscene_flag_and_mirror("cutscene_flag_arbiter_suburban_defeated")
+	# The Arbiter is FOUGHT now: MapleHeightsVillage._place_masterites puts a MasteriteEncounter
+	# beside the Enrichment Annex, and its victory writes this flag. The tick-101 auto-set that
+	# stood here granted the defeat the moment the intro ended, which is why its battle, its
+	# intro scene and world2_arbiter_defeat.json were all unreachable.
 	# W2 Chapter 5: community center, Coordinator reveal
 	if flags.get("cutscene_flag_arbiter_suburban_defeated", false) and not flags.get("cutscene_flag_world2_chapter5_complete", false):
 		return "world2_chapter5"
-	# Tick 101: auto-set curator_suburban_defeated after chapter5
-	# (Coordinator reveal). world2_curator_defeat.json exists but has no
-	# code path — same situation as arbiter above. The Curator battle is
-	# treated as an off-screen narrative beat between chapter5 (reveal)
-	# and chapter7_infrastructure (feral shopping cart aftermath).
-	if flags.get("cutscene_flag_world2_chapter5_complete", false) and not flags.get("cutscene_flag_curator_suburban_defeated", false):
-		_set_cutscene_flag_and_mirror("cutscene_flag_curator_suburban_defeated")
+	# The Curator is FOUGHT now, out in the neighbourhood its scenes are set in — same reason.
 	# W2 Chapter 7: feral shopping cart (after curator defeat)
 	if flags.get("cutscene_flag_curator_suburban_defeated", false) and not flags.get("cutscene_flag_chapter7_infrastructure_complete", false):
 		return "world2_chapter7_infrastructure"
@@ -2109,6 +2842,20 @@ func _get_pending_story_cutscene() -> String:
 	if flags.get("cutscene_flag_world3_prologue_complete", false) and not flags.get("cutscene_flag_world3_chapter1_complete", false):
 		if _current_map_id == "brasston_village":
 			return "world3_chapter1"
+	# The Standing Order's aftermath: Brasston's street Warden plays its defeat beat IN Brasston on return from the
+	# victory, the same in-place pattern as the W2 warden gate. Ahead of chapter3, whose gate names no map.
+	if flags.get("cutscene_flag_warden_steampunk_defeated", false) and not flags.get("cutscene_flag_world3_standing_order_defeat_complete", false):
+		if _current_map_id == "brasston_village":
+			return "world3_standing_order_defeat"
+	# The Tolerance Limit's aftermath: its fight unlocks after chapter 2, exactly when chapter 3's map-less gate below
+	# would otherwise win, so it must sit above it. In Brasston, on return from the victory, once.
+	if flags.get("cutscene_flag_arbiter_steampunk_defeated", false) and not flags.get("cutscene_flag_world3_tolerance_limit_defeat_complete", false):
+		if _current_map_id == "brasston_village":
+			return "world3_tolerance_limit_defeat"
+	# The Requisition's aftermath, the same in-place pattern: its crates are released IN Brasston, ahead of chapter3.
+	if flags.get("cutscene_flag_curator_steampunk_defeated", false) and not flags.get("cutscene_flag_world3_requisition_defeat_complete", false):
+		if _current_map_id == "brasston_village":
+			return "world3_requisition_defeat"
 	if flags.get("cutscene_flag_world3_chapter1_complete", false) and not flags.get("cutscene_flag_world3_chapter2_complete", false):
 		if _current_map_id == "steampunk_overworld":
 			return "world3_chapter2"
@@ -2268,6 +3015,38 @@ func _get_pending_story_cutscene() -> String:
 				and not flags.get("cutscene_flag_%s_complete" % fid, false):
 			return fid
 
+	# Scriptura's bookshop, seen by a Rogue lead: she says it herself, once, on the first plaza entry she leads.
+	# It replaced a coin-flip stranger who stood on the plaza floor speaking her first-person line (struktured 2026-10-31).
+	if not _chaining_story_cutscene and _current_map_id == "scriptura_plaza" \
+			and not flags.get("cutscene_flag_world1_scriptura_rogue_door_complete", false) and _lead_job_now() == "rogue":
+		return "world1_scriptura_rogue_door"
+
+	# ===== VILLAGE INTRODUCTIONS — last, so a story beat always wins the entry =====
+	# Six authored scenes reached no player: nothing dispatched them, so ~90 lines were
+	# unreachable (struktured 2026-10-12, "wire all six"). Each fires ONCE, on first entry to the
+	# village it is written about, which is what its `trigger` field names. Placed at the end of
+	# this function on purpose: every story gate above returns first, so an intro can never
+	# pre-empt a chapter beat on the same entry.
+	# ...and never as a CHAIN target: a story beat finishing in a village must not hand the entry
+	# straight to flavour, which is the same cross-entry pacing rule the spotlight gates use.
+	if not _chaining_story_cutscene:
+		for vid in _VILLAGE_INTROS:
+			var intro: String = str(_VILLAGE_INTROS[vid])
+			if _current_map_id == vid and not flags.get("cutscene_flag_%s_complete" % intro, false):
+				## A PREREQUISITE (the flag must be SET), not a blocking flag: e.g. Harmonia's intro trims to the strangers
+				## chapter1 has not met, so it waits for the elder scene the player starts. Kept in a table so the
+				## gate scan does not read a prerequisite as a scene that cancels another scene's gate.
+				var prereq: String = str(_VILLAGE_INTRO_PREREQS.get(intro, ""))
+				if prereq != "" and not bool(flags.get(prereq, false)):
+					continue
+				var met: Array = _intro_met_locals(intro, flags)
+				var locals_count: int = _intro_locals(intro).size()
+				if _intro_has_lost_its_moment(met.size(), locals_count):
+					_set_cutscene_flag_and_mirror("cutscene_flag_%s_complete" % intro)
+					print("[CUTSCENE] %s retired, not played: all %d of its locals were already met in finished scenes" % [intro, locals_count])
+					continue
+				return intro
+
 	# ===== GUIDANCE HINTS — disabled (now opt-in via party chat) =====
 	# These were auto-triggering too aggressively. Guidance hints are now
 	# available via NPC dialogue hints instead of forced cutscenes.
@@ -2315,12 +3094,78 @@ const _KNOWN_DEFEAT_CUTSCENE_FLAGS := {
 }
 
 
-# Tick 214: check whether a defeat flag name is consumed by any _get_pending_story_cutscene gate.
+# Tick 214: is this defeat flag consumed? A scene's own COMPLETION flag counts: the Rat King back-fills chapter3_complete, and the gate chain reads it.
 func _is_known_defeat_flag(flag: String) -> bool:
-	return _KNOWN_DEFEAT_CUTSCENE_FLAGS.has(flag)
+	return _KNOWN_DEFEAT_CUTSCENE_FLAGS.has(flag) or _CUTSCENE_COMPLETION_FLAGS.values().has(flag)
 
 
 # Tick 220: set a cutscene_flag_X game_constant AND mirror to story_flags as bare 'X'. QuestLog reads story_flags — without the mirror, objective lines stay stale even after the cutscene fires and the game_constants flag is set. Pre-fix this mirror lived only in _play_story_cutscene; direct game_constants writes elsewhere (boss defeats via _apply_pending_boss_defeat, chapter auto-advance gates) silently skipped it. Same bug class as 2026-06-04 Elder Theron.
+## What the alternate briefing concedes (cowir-main 24221): everything chapter1, the cave's first entry and the five duels
+## would have set, so nothing downstream waits on a scene or a trial that save will never be made to play.
+const BRIEFING_SKIPPED_CONCEDES: Array[String] = [
+	"cutscene_flag_chapter1_complete", "cutscene_flag_chapter2_complete", "cutscene_flag_chapter3_complete",
+	"cutscene_flag_spotlight_unlocked_cleric", "cutscene_flag_spotlight_unlocked_rogue", "cutscene_flag_spotlight_unlocked_mage",
+	"cutscene_flag_spotlight_unlocked_fighter", "cutscene_flag_spotlight_unlocked_bard",
+]
+
+
+func _concede_the_briefing() -> void:
+	if not GameState:
+		return
+	GameState.game_constants["talked_to_theron"] = true
+	GameState.set_story_flag("talked_to_theron")
+	for flag in BRIEFING_SKIPPED_CONCEDES:
+		_set_cutscene_flag_and_mirror(flag)
+
+
+## Theron's optional sparring (main 24221) for a save that skipped the briefing: the trials it conceded, offered from his talk until each is won.
+const THERON_SPARRING_OFFER_ID := "world1_theron_sparring_offer"
+const THERON_SPARRING_DONE_ID := "world1_theron_sparring_done"
+const THERON_TRIAL_JOBS: Array[String] = ["cleric", "rogue", "mage", "fighter", "bard"]
+
+
+## Which scene Theron's talk plays: the offer while an unwon trial has a living duelist, the farewell once all are won, else none (his ordinary talk).
+static func theron_sparring_scene(flags: Dictionary, runnable_jobs: Array) -> String:
+	if not bool(flags.get("cutscene_flag_rat_king_fell_before_the_briefing", false)):
+		return ""
+	var unwon: Array = THERON_TRIAL_JOBS.filter(func(j): return not bool(flags.get("cutscene_flag_theron_trial_won_" + j, false)))
+	if unwon.is_empty():
+		return "" if bool(flags.get("cutscene_flag_theron_sparring_done", false)) else THERON_SPARRING_DONE_ID
+	return THERON_SPARRING_OFFER_ID if unwon.any(func(j): return runnable_jobs.has(j)) else ""
+
+
+func theron_sparring_scene_now() -> String:
+	if not GameState:
+		return ""
+	return theron_sparring_scene(GameState.game_constants, THERON_TRIAL_JOBS.filter(func(j): return _party_member_with_job(j) != null))
+
+
+## Plays one of the two sparring scenes. Not _play_story_cutscene: neither is one-shot, and that path refuses a scene when ANY of its five duelists is absent, where only that trial should leave the menu.
+func play_theron_sparring(scene_id: String) -> bool:
+	if not _cutscene_director:
+		_cutscene_director = CutsceneDirector.new()
+		add_child(_cutscene_director)
+	if scene_id == "" or not _cutscene_director.can_play(scene_id):
+		return false
+	if GameState:
+		for j in THERON_TRIAL_JOBS:
+			var key: String = "cutscene_flag_theron_trial_unrunnable_" + j
+			if _party_member_with_job(j) == null:
+				GameState.game_constants[key] = true
+			else:
+				GameState.game_constants.erase(key)
+	current_state = LoopState.CUTSCENE
+	_cutscene_cooldown = true
+	_remove_party_chat_indicator()
+	_cutscene_director.cutscene_finished.connect(func(_id: String):
+		_reconcile_spotlight_locks()
+		_resume_exploration_after_cutscene()
+		_flush_chat_toasts()
+	, CONNECT_ONE_SHOT)
+	_cutscene_director.play_cutscene(scene_id)
+	return true
+
+
 func _set_cutscene_flag_and_mirror(flag: String) -> void:
 	if not GameState or flag == "":
 		return
@@ -2328,6 +3173,38 @@ func _set_cutscene_flag_and_mirror(flag: String) -> void:
 	if flag.begins_with("cutscene_flag_"):
 		var bare = flag.substr("cutscene_flag_".length())
 		GameState.set_story_flag(bare)
+	# Every path that closes the join gate (played, chained, Skiptrotter-skipped) lands here, so he joins on all of them.
+	if flag == CompanionData.FLAG_JOIN_COMPLETE:
+		GameState.join_companion()
+		_refresh_companion_follower()
+
+
+const _COMPANION_JOIN_CAVES: Array[String] = ["fire_dragon_cave", "ice_dragon_cave", "lightning_dragon_cave", "shadow_dragon_cave"]
+var _companion_join_scene_ready: int = -1  # -1 unread, 0 absent or placeholder, 1 authored
+
+
+## False when the migration closed the arc or owes a late join, or when there is no authored scene to play.
+func _companion_join_is_open() -> bool:
+	if GameState.is_story_flag_set(CompanionData.FLAG_ARC_SKIPPED) or GameState.is_story_flag_set(CompanionData.FLAG_LATE_JOIN_PENDING):
+		return false
+	if _companion_join_scene_ready < 0:
+		_companion_join_scene_ready = 1 if companion_join_scene_is_authored(CompanionData.JOIN_CUTSCENE_PATH) else 0
+	return _companion_join_scene_ready == 1
+
+
+## The join file exists, parses, and is not the engine's placeholder stub.
+static func companion_join_scene_is_authored(path: String) -> bool:
+	if not FileAccess.file_exists(path):
+		return false
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return parsed is Dictionary and not (parsed as Dictionary).has(CompanionData.PLACEHOLDER_KEY)
+
+
+func _all_w1_dragons_defeated() -> bool:
+	for cave in _COMPANION_JOIN_CAVES:
+		if not GameState.is_story_flag_set(cave.trim_suffix("_cave") + "_defeated"):
+			return false
+	return true
 
 
 ## Fragment reveal → the masterite defeat flag its dungeon writes, and the aftermath scene it chains behind (required only once that scene is in the completion map). Derived from each scene's authored trigger resolved against monsters.json (tmp/gen_fragment_table.py); the trigger is the authority, not the filename.
@@ -2362,7 +3239,22 @@ const _CUTSCENE_COMPLETION_FLAGS := {
 	# World 1 (medieval) — flags drop the "world1_" prefix
 	"world1_prologue":                  "cutscene_flag_prologue_complete",
 	"world1_chapter1":                  "cutscene_flag_chapter1_complete",
+	"world1_briefing_skipped":          "cutscene_flag_world1_briefing_skipped_complete",
 	"world1_bram_shield":               "cutscene_flag_world1_bram_shield_complete",
+	"world1_companion_join":            "cutscene_flag_world1_companion_join_complete",
+	"world1_scriptura_rogue_door":      "cutscene_flag_world1_scriptura_rogue_door_complete",
+	## Village introductions — without these the gate that fires them never sees a completion flag and loops.
+	"world1_harmonia_npcs":             "cutscene_flag_world1_harmonia_npcs_complete",
+	"world1_eldertree_npcs":            "cutscene_flag_world1_eldertree_npcs_complete",
+	"world1_sandrift_npcs":             "cutscene_flag_world1_sandrift_npcs_complete",
+	"world1_frosthold_npcs":            "cutscene_flag_world1_frosthold_npcs_complete",
+	"world1_grimhollow_npcs":           "cutscene_flag_world1_grimhollow_npcs_complete",
+	"world1_ironhaven_npcs":            "cutscene_flag_world1_ironhaven_npcs_complete",
+	"world2_maple_heights_npcs":        "cutscene_flag_world2_maple_heights_npcs_complete",
+	"world3_brasston_npcs":             "cutscene_flag_world3_brasston_npcs_complete",
+	"world4_rivet_row_npcs":            "cutscene_flag_world4_rivet_row_npcs_complete",
+	"world5_node_prime_npcs":           "cutscene_flag_world5_node_prime_npcs_complete",
+	"world6_vertex_npcs":               "cutscene_flag_world6_vertex_npcs_complete",
 	# Mordaine escalation — a missing entry here does NOT fail loudly, it re-fires the beat on
 	# every qualifying entry (the original Elder Theron loop). Four beats, four entries.
 	"world1_mordaine_watch_road":       "cutscene_flag_world1_mordaine_watch_road_complete",
@@ -2372,6 +3264,7 @@ const _CUTSCENE_COMPLETION_FLAGS := {
 	"world1_chapter3":                  "cutscene_flag_chapter3_complete",
 	"world1_chapter4":                  "cutscene_flag_chapter4_complete",
 	"world1_rat_king_defeat":           "cutscene_flag_world1_rat_king_defeat_complete",
+	"world1_mordaine_secondary_unlock": "cutscene_flag_world1_mordaine_secondary_unlock_complete",
 	# 2026-07-15 (task #27): staged village-reaction scene after the Rat King falls
 	"world1_harmonia_after_cave":       "cutscene_flag_world1_harmonia_after_cave_complete",
 	# Tick 104: W1 Mordaine final post-defeat dialogue
@@ -2419,6 +3312,9 @@ const _CUTSCENE_COMPLETION_FLAGS := {
 	# Tick 102: W3 Tempo of the Shift post-defeat dialogue
 	"world3_tempo_defeat":              "cutscene_flag_world3_tempo_defeat_complete",
 	"world3_grand_schedule_defeat":     "cutscene_flag_world3_grand_schedule_defeat_complete",
+	"world3_standing_order_defeat":     "cutscene_flag_world3_standing_order_defeat_complete",
+	"world3_tolerance_limit_defeat":    "cutscene_flag_world3_tolerance_limit_defeat_complete",
+	"world3_requisition_defeat":        "cutscene_flag_world3_requisition_defeat_complete",
 	"world3_transition":                "cutscene_flag_world3_transition_complete",
 	# Masterite fragment reveals (gated by _FRAGMENT_GATES; the loop returns the id, so the static audit does not see these)
 	"world1_fragment_arbiter":         "cutscene_flag_world1_fragment_arbiter_complete",
@@ -2512,6 +3408,8 @@ func _play_story_cutscene(cutscene_id: String) -> bool:
 			# Tick 220: route through the shared helper so the constant + story_flags mirror always travel together (this site WAS the only mirror pre-fix; the other 8 game_constants writes silently skipped it — see ticks 212/214 audit + the 2026-06-04 Elder Theron user report that prompted the original mirror here).
 			_set_cutscene_flag_and_mirror(completion_flag)
 			print("[CUTSCENE] %s complete → set flag %s" % [cutscene_id, completion_flag])
+			if cutscene_id == "world1_briefing_skipped":
+				_concede_the_briefing()
 			# W1 spotlight completion also unlocks the matching PC's
 			# manual control. Reconcile is idempotent so a no-op for
 			# non-spotlight cutscenes.
@@ -2540,6 +3438,12 @@ func _play_story_cutscene(cutscene_id: String) -> bool:
 				"Cutscene complete: %s" % cutscene_id,
 				{"cutscene_id": cutscene_id, "flag": completion_flag}
 			)
+		# Demo builds: the END OF THE ALPHA card is the last beat. Resume would drop the player
+		# back into the cave and fire the deferred Spotlight Unlocked tip (demo 2026-11-30).
+		# Return to the title instead; saves and GameState flags stay intact.
+		if cutscene_id == "demo_end" and _demo_mode():
+			_return_to_title_after_demo_end()
+			return
 		# Chain a newly-satisfied gate NOW — _start_exploration's own recheck is eaten by the cooldown this play just set (intercom 2359: chapter3 → rogue needed an exit/re-enter).
 		var chained: String = _next_chained_story_cutscene(cutscene_id)
 		if chained != "":
@@ -2553,7 +3457,11 @@ func _play_story_cutscene(cutscene_id: String) -> bool:
 		_resume_exploration_after_cutscene()
 		_flush_chat_toasts()
 	, CONNECT_ONE_SHOT)
-	_cutscene_director.play_cutscene(cutscene_id)
+	var trimmed: Dictionary = _trimmed_intro_data(cutscene_id)
+	if trimmed.is_empty():
+		_cutscene_director.play_cutscene(cutscene_id)
+	else:
+		_cutscene_director.play_cutscene_from_data(cutscene_id, trimmed)
 	return true
 
 
@@ -2589,8 +3497,11 @@ func _title_load_slot(slot: int) -> void:
 		# Continue expecting to resume, gets a brand-new party with no
 		# explanation, and assumes their progress is gone. Toast the failure
 		# so they at least know what happened before the fresh game begins.
+		## "save load failed (slot N)" was all this said while SaveSystem had already diagnosed
+		## WHICH failure — could not open, not valid JSON with a line number, or a file whose
+		## root is not an object. Same sentence, with the part the player can act on.
 		var why: String = "no save found" if slot < 0 \
-			else ("save load failed (slot %d)" % slot) if not loaded \
+			else _load_failure_reason(slot) if not loaded \
 			else ("save restored but party data was empty (slot %d)" % slot)
 		print("[GAME] Continue: %s — creating default party" % why)
 		Toast.show_warning(self, "Continue: %s. Starting fresh." % why)
@@ -2612,9 +3523,11 @@ func _open_settings_menu() -> void:
 		var settings_menu = SettingsMenuClass.new()
 		settings_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 		settings_layer.add_child(settings_menu)
+		_field_settings_menu = settings_menu
 		if _exploration_scene and _exploration_scene.has_method("pause"):
 			_exploration_scene.pause()
 		settings_menu.closed.connect(func():
+			_field_settings_menu = null
 			settings_layer.queue_free()
 			if _exploration_scene and _exploration_scene.has_method("resume"):
 				_exploration_scene.resume()
@@ -2709,13 +3622,13 @@ func _create_party_from_customizations(customizations: Array) -> void:
 
 	# Base stats for party members
 	# Overwritten by JobSystem.assign_job for any customization with a job (all of them today —
-	# starting_jobs defaults to two). Kept as the no-job floor, and scaled with the 2026-07-29 ×10
-	# pass so that floor is in the same denomination as everything it would sit beside.
+	# starting_jobs defaults to two). Kept as the no-job floor, in the same denomination as jobs.json
+	# (÷10 again since the 2026-10-31 spectrum curve) so it matches everything it would sit beside.
 	var base_stats_list = [
-		{"max_hp": 1500, "max_mp": 50, "attack": 250, "defense": 150, "magic": 120, "speed": 12},
-		{"max_hp": 1000, "max_mp": 120, "attack": 100, "defense": 120, "magic": 280, "speed": 14},
-		{"max_hp": 900, "max_mp": 40, "attack": 180, "defense": 100, "magic": 80, "speed": 22},
-		{"max_hp": 800, "max_mp": 150, "attack": 80, "defense": 80, "magic": 350, "speed": 12}
+		{"max_hp": 150, "max_mp": 50, "attack": 25, "defense": 15, "magic": 12, "speed": 12},
+		{"max_hp": 100, "max_mp": 120, "attack": 10, "defense": 12, "magic": 28, "speed": 14},
+		{"max_hp": 90, "max_mp": 40, "attack": 18, "defense": 10, "magic": 8, "speed": 22},
+		{"max_hp": 80, "max_mp": 150, "attack": 8, "defense": 8, "magic": 35, "speed": 12}
 	]
 
 	for i in range(min(customizations.size(), 4)):
@@ -2744,9 +3657,9 @@ func _create_party_from_customizations(customizations: Array) -> void:
 		if custom.starting_jobs.size() > 0:
 			JobSystem.assign_job(member, custom.starting_jobs[0])
 
-		# Assign secondary job
-		if custom.starting_jobs.size() > 1:
-			JobSystem.assign_secondary_job(member, custom.starting_jobs[1])
+		# #763: NO secondary job at new game. The slot stays empty and LOCKED
+		# until JobSystem.is_secondary_job_unlocked() (first boss, Rat King).
+		# custom.starting_jobs[1] is deliberately ignored here.
 
 		# Add starting items from personality
 		var starting_items = custom.get_starting_items()
@@ -2878,6 +3791,14 @@ func _restore_equipment_pool_from_game_state() -> void:
 		equipment_pool[slot_key] = restored
 
 
+## #763: a save made before the Mordaine unlock beat existed, and already past chapter4, has had the
+## secondary slot for a whole act; announcing it now would be news to nobody. Close its flag instead.
+func _retire_secondary_unlock_beat_for_old_saves() -> void:
+	var gc: Dictionary = GameState.game_constants
+	if gc.get("cutscene_flag_chapter4_complete", false) and not gc.get("cutscene_flag_world1_mordaine_secondary_unlock_complete", false):
+		gc["cutscene_flag_world1_mordaine_secondary_unlock_complete"] = true
+
+
 func _restore_party_from_save_data() -> bool:
 	"""Reconstruct runtime party from GameState.player_party (post-load).
 
@@ -2890,6 +3811,10 @@ func _restore_party_from_save_data() -> bool:
 	function closes the gap. Pairs with the expanded Combatant.to_dict /
 	from_dict and the full-state _sync_party_to_game_state.
 	"""
+	_retire_secondary_unlock_beat_for_old_saves()
+	GameState.migrate_companion_for_old_saves()
+	# Doorstep latch is not in the save. Drop it on every restore, including a party-less one, so the loaded room exits at the village gate.
+	_clear_interior_doorstep()
 	if not GameState or GameState.player_party.is_empty():
 		return false
 
@@ -2960,10 +3885,13 @@ func _restore_party_from_save_data() -> bool:
 		var c: Combatant = party[i]
 		if saved.has("current_hp"):
 			c.current_hp = clampi(saved["current_hp"], 0, c.max_hp)
+			## A save from another stat scale gets its max re-derived by the curve, so keep its HP as a share of max.
+			if (saved.has("migrated_from_stat_scale") or saved.has("migrated_from_level")) and int(saved.get("max_hp", 0)) > 0:
+				c.current_hp = clampi(roundi(float(saved["current_hp"]) / float(saved["max_hp"]) * c.max_hp), 0, c.max_hp)
 		if saved.has("current_mp"):
 			c.current_mp = clampi(saved["current_mp"], 0, c.max_mp)
 		if saved.has("current_ap"):
-			c.current_ap = clampi(saved["current_ap"], -4, 4)
+			c.current_ap = clampi(saved["current_ap"], Combatant.AP_FLOOR, Combatant.AP_CEILING)
 		if saved.has("is_alive"):
 			c.is_alive = saved["is_alive"]
 		# The lines above write the saved bar back over from_dict. A permakilled corpse stays down even when that bar was full.
@@ -3001,6 +3929,7 @@ func _restore_party_from_save_data() -> bool:
 		var pending: Vector2 = SaveSystem.pending_player_position
 		if pending != Vector2.INF:
 			_player_position = pending
+			_position_floor = 0  # A save has no floor tag — Continue must not be dropped as a deep-floor tile
 			SaveSystem.pending_player_position = Vector2.INF
 	return true
 
@@ -3016,24 +3945,24 @@ func _create_party() -> void:
 	var hero = Combatant.new()
 	hero.initialize({
 		"name": "Fighter",
-		"max_hp": 1500,
+		"max_hp": 150,
 		"max_mp": 50,
-		"attack": 250,
-		"defense": 150,
-		"magic": 120,
+		"attack": 25,
+		"defense": 15,
+		"magic": 12,
 		"speed": 12
 	})
 	add_child(hero)
 	hero.customization = default_customs[0] if default_customs.size() > 0 else null
 	JobSystem.assign_job(hero, "fighter")
-	JobSystem.assign_secondary_job(hero, "rogue")
+	# #763: no starting secondary (was "rogue"); slot unlocks after the first boss.
 	EquipmentSystem.equip_weapon(hero, "iron_sword")
 	EquipmentSystem.equip_armor(hero, "leather_armor")
 	EquipmentSystem.equip_accessory(hero, "power_ring")
 	hero.learn_passive("weapon_mastery")
 	hero.learn_passive("hp_boost")
-	PassiveSystem.equip_passive(hero, "weapon_mastery")
-	PassiveSystem.equip_passive(hero, "hp_boost")
+	PassiveSystem.ensure_equipped(hero, "weapon_mastery")
+	PassiveSystem.ensure_equipped(hero, "hp_boost")
 	hero.add_item("potion", 5)
 	hero.add_item("hi_potion", 2)
 	hero.add_item("ether", 3)
@@ -3052,24 +3981,24 @@ func _create_party() -> void:
 	var mira = Combatant.new()
 	mira.initialize({
 		"name": "Cleric",
-		"max_hp": 1000,
+		"max_hp": 100,
 		"max_mp": 120,
-		"attack": 100,
-		"defense": 120,
-		"magic": 280,
+		"attack": 10,
+		"defense": 12,
+		"magic": 28,
 		"speed": 14
 	})
 	add_child(mira)
 	mira.customization = default_customs[1] if default_customs.size() > 1 else null
 	JobSystem.assign_job(mira, "cleric")
-	JobSystem.assign_secondary_job(mira, "bard")
+	# #763: no starting secondary (was "bard"); slot unlocks after the first boss.
 	EquipmentSystem.equip_weapon(mira, "oak_staff")
 	EquipmentSystem.equip_armor(mira, "cloth_robe")
 	EquipmentSystem.equip_accessory(mira, "magic_ring")
 	mira.learn_passive("magic_boost")
 	mira.learn_passive("mp_boost")
-	PassiveSystem.equip_passive(mira, "magic_boost")
-	PassiveSystem.equip_passive(mira, "mp_boost")
+	PassiveSystem.ensure_equipped(mira, "magic_boost")
+	PassiveSystem.ensure_equipped(mira, "mp_boost")
 	mira.autobattle_locked = true  # spotlight unlock via world1_spotlight_cleric_ch1
 	party.append(mira)
 
@@ -3077,24 +4006,24 @@ func _create_party() -> void:
 	var rogue = Combatant.new()
 	rogue.initialize({
 		"name": "Rogue",
-		"max_hp": 900,
+		"max_hp": 90,
 		"max_mp": 40,
-		"attack": 180,
-		"defense": 100,
-		"magic": 80,
+		"attack": 18,
+		"defense": 10,
+		"magic": 8,
 		"speed": 22
 	})
 	add_child(rogue)
 	rogue.customization = default_customs[2] if default_customs.size() > 2 else null
 	JobSystem.assign_job(rogue, "rogue")
-	JobSystem.assign_secondary_job(rogue, "fighter")
+	# #763: no starting secondary (was "fighter"); slot unlocks after the first boss.
 	EquipmentSystem.equip_weapon(rogue, "iron_dagger")
 	EquipmentSystem.equip_armor(rogue, "thief_garb")
 	EquipmentSystem.equip_accessory(rogue, "speed_boots")
 	rogue.learn_passive("critical_strike")
 	rogue.learn_passive("speed_boost")
-	PassiveSystem.equip_passive(rogue, "critical_strike")
-	PassiveSystem.equip_passive(rogue, "speed_boost")
+	PassiveSystem.ensure_equipped(rogue, "critical_strike")
+	PassiveSystem.ensure_equipped(rogue, "speed_boost")
 	rogue.autobattle_locked = true  # spotlight unlock via world1_spotlight_rogue_ch3
 	party.append(rogue)
 
@@ -3102,24 +4031,24 @@ func _create_party() -> void:
 	var vex = Combatant.new()
 	vex.initialize({
 		"name": "Mage",
-		"max_hp": 800,
+		"max_hp": 80,
 		"max_mp": 150,
-		"attack": 80,
-		"defense": 80,
-		"magic": 350,
+		"attack": 8,
+		"defense": 8,
+		"magic": 35,
 		"speed": 12
 	})
 	add_child(vex)
 	vex.customization = default_customs[3] if default_customs.size() > 3 else null
 	JobSystem.assign_job(vex, "mage")
-	JobSystem.assign_secondary_job(vex, "cleric")
+	# #763: no starting secondary (was "cleric"); slot unlocks after the first boss.
 	EquipmentSystem.equip_weapon(vex, "shadow_rod")
 	EquipmentSystem.equip_armor(vex, "dark_robe")
 	EquipmentSystem.equip_accessory(vex, "mp_amulet")
 	vex.learn_passive("magic_boost")
 	vex.learn_passive("mp_efficiency")
-	PassiveSystem.equip_passive(vex, "magic_boost")
-	PassiveSystem.equip_passive(vex, "mp_efficiency")
+	PassiveSystem.ensure_equipped(vex, "magic_boost")
+	PassiveSystem.ensure_equipped(vex, "mp_efficiency")
 	vex.autobattle_locked = true  # spotlight unlock via world1_spotlight_mage_ch3
 	party.append(vex)
 
@@ -3129,24 +4058,24 @@ func _create_party() -> void:
 	var bard = Combatant.new()
 	bard.initialize({
 		"name": "Bard",
-		"max_hp": 950,
+		"max_hp": 95,
 		"max_mp": 90,
-		"attack": 120,
-		"defense": 90,
-		"magic": 220,
+		"attack": 12,
+		"defense": 9,
+		"magic": 22,
 		"speed": 16
 	})
 	add_child(bard)
 	bard.customization = default_customs[4] if default_customs.size() > 4 else null
 	JobSystem.assign_job(bard, "bard")
-	JobSystem.assign_secondary_job(bard, "rogue")
+	# #763: no starting secondary (was "rogue"); slot unlocks after the first boss.
 	EquipmentSystem.equip_weapon(bard, "piano_scythe")
 	EquipmentSystem.equip_armor(bard, "cloth_robe")
 	EquipmentSystem.equip_accessory(bard, "magic_ring")
 	bard.learn_passive("magic_boost")
 	bard.learn_passive("mp_boost")
-	PassiveSystem.equip_passive(bard, "magic_boost")
-	PassiveSystem.equip_passive(bard, "mp_boost")
+	PassiveSystem.ensure_equipped(bard, "magic_boost")
+	PassiveSystem.ensure_equipped(bard, "mp_boost")
 	bard.autobattle_locked = true  # spotlight unlock via world1_spotlight_bard_ch7
 	party.append(bard)
 	# Fresh party starts at FULL: passives/equipment raise max_hp AFTER initialize set current=max, so Fighter spawned visibly damaged at 132/181 (web-smoke shot, 2026-07-11).
@@ -3327,7 +4256,7 @@ func _check_boot_canaries() -> void:
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.85))
-	label.add_theme_font_size_override("font_size", 22)
+	label.add_theme_font_size_override("font_size", TextScale.scaled(22))
 	## ⛔ THE SECOND LINE IS AN INSTRUCTION A PANICKING DEVELOPER TYPES, so it carries the sandbox.
 	## A bare `godot --headless --import` is editor-class: it writes user://, rotating the crash
 	## trace it was run to investigate — that is how a real log history was lost on 2026-09-18. The
@@ -3375,6 +4304,9 @@ func start_solo_battle(job_id: String, enemy_id: String, _opts: Dictionary = {})
 		push_warning("GameLoop.start_solo_battle: '%s' is still down after restore — duel not started" % job_id)
 		return "unavailable"
 	_spotlight_saved_party = party.duplicate()
+	# struktured 2026-12-02: "you shouldn't lose items when spotlight resets". Every retry of a duel re-enters here, so this is the state the failed attempt must hand back.
+	var bag_snapshot: Array = snapshot_party_inventories(_spotlight_saved_party)
+	var gold_snapshot: int = int(GameState.party_gold) if GameState and "party_gold" in GameState else -1
 	party = [spotlight_pc]
 	# struktured 2026-07-18: "auto battle should be forced off in spotlight by default" — the duel showcases MANUAL play of that kit; restore the player's setting afterward.
 	var duel_char_id: String = spotlight_pc.combatant_name.to_lower().replace(" ", "_")
@@ -3406,6 +4338,7 @@ func start_solo_battle(job_id: String, enemy_id: String, _opts: Dictionary = {})
 	if not await _start_battle_async([enemy_id], false):
 		if remember_return:
 			_player_position = Vector2.ZERO
+			_position_floor = 0
 		if BattleManager:
 			BattleManager._win_condition = {}
 		party = _spotlight_saved_party.duplicate()
@@ -3416,6 +4349,12 @@ func start_solo_battle(job_id: String, enemy_id: String, _opts: Dictionary = {})
 		push_warning("[SPOTLIGHT] battle entry was suppressed — duel not started, party and win_condition restored")
 		return "unavailable"
 	var result: bool = await spotlight_battle_ended
+	if not result:
+		# A lost attempt costs nothing: consumables spent (or drops picked up) during it return to the bag, and gold with them.
+		restore_party_inventories(bag_snapshot)
+		if gold_snapshot >= 0 and GameState and "party_gold" in GameState:
+			GameState.party_gold = gold_snapshot
+		print("[SPOTLIGHT] battle lost → bag and gold restored to the duel's start")
 	party = _spotlight_saved_party.duplicate()
 	_spotlight_saved_party.clear()
 	AutobattleSystem.set_autobattle_enabled(duel_char_id, _spotlight_saved_autobattle)
@@ -3428,6 +4367,61 @@ func start_solo_battle(job_id: String, enemy_id: String, _opts: Dictionary = {})
 	return "victory" if result else "defeat"
 
 
+## One entry per member: the Combatant and a deep copy of its bag. Static so tests need no GameLoop.
+static func snapshot_party_inventories(members: Array) -> Array:
+	var out: Array = []
+	for m in members:
+		if m != null and is_instance_valid(m) and "inventory" in m:
+			out.append({"member": m, "inventory": (m.inventory as Dictionary).duplicate(true)})
+	return out
+
+
+## Puts every snapshotted bag back exactly as it was. A member freed since is skipped.
+static func restore_party_inventories(snapshot: Array) -> void:
+	for e in snapshot:
+		var m: Variant = e.get("member")
+		if m != null and is_instance_valid(m):
+			m.inventory = (e.get("inventory") as Dictionary).duplicate(true)
+
+
+## After a spotlight loss: Retry the duel, or leave. Never auto-retries.
+## Returns "retry" | "continue" | "title". Continue is "Return to last save" on the screen.
+func offer_spotlight_loss_choice() -> String:
+	var game_over := GameOverScreen.new()
+	if _last_battle_enemies.size() > 0 and has_method("_encounter_label"):
+		game_over.retry_against = _encounter_label(_last_battle_enemies)
+	game_over.second_row_when_save = "Return to last save"
+	add_child(game_over)
+	var has_save: bool = SaveSystem != null and SaveSystem.has_method("has_save") and SaveSystem.has_save()
+	var choice_made: Array[bool] = [false]
+	var choice: Array[String] = [""]
+	game_over.retry_selected.connect(func():
+		choice_made[0] = true
+		choice[0] = "retry"
+	)
+	game_over.continue_selected.connect(func():
+		choice_made[0] = true
+		choice[0] = "continue"
+	)
+	game_over.title_selected.connect(func():
+		choice_made[0] = true
+		choice[0] = "title"
+	)
+	await game_over.show_game_over(has_save)
+	## Same unbounded wait as _show_game_over_screen: this is a human choice. A deadline would pick for them.
+	while not choice_made[0]:
+		await get_tree().process_frame
+	game_over.queue_free()
+	print("[SPOTLIGHT] loss choice → %s (save=%s)" % [choice[0], has_save])
+	return choice[0]
+
+
+## Stash the leave so _end_cutscene can finish first. The load runs from _resume_exploration_after_cutscene.
+func take_spotlight_loss_exit(choice: String) -> void:
+	if choice == "continue" or choice == "title":
+		_spotlight_loss_exit = choice
+
+
 ## Live tile and cave floor for the victory rebuild. No-op when the map is already gone, so a retry keeps the first attempt's tile.
 func _capture_duel_return_position() -> bool:
 	if _exploration_scene == null or not is_instance_valid(_exploration_scene):
@@ -3436,6 +4430,7 @@ func _capture_duel_return_position() -> bool:
 	if body == null or not is_instance_valid(body):
 		return false
 	_player_position = body.position
+	_stamp_return_floor(_exploration_scene)
 	if "current_floor" in _exploration_scene:
 		_current_cave_floor = int(_exploration_scene.current_floor)
 	return true
@@ -3529,10 +4524,13 @@ func _on_battle_ended(victory: bool) -> void:
 		# struktured 2026-09-07 "spotlight should have a victory sequence just like reg battles": BattleScene already built the overlay on this same signal; let the duelist see it before the cutscene tears the scene down.
 		if victory:
 			await _wait_for_confirm_victory()
+		else:
+			await _await_boss_beat()
 		spotlight_battle_ended.emit(victory)
 		return
 	if victory:
 		battles_won += 1
+		PartyPop.note_battle_won(_last_battle_enemies)  # a post_battle party pop fires once exploration is rebuilt
 		## Tick 418: sync to GameState's persistent counter so SaveSystem
 		## and CutsceneDirector can read across save+quit. GameLoop's
 		## battles_won stays as a session-local mirror — convenient for
@@ -3546,17 +4544,23 @@ func _on_battle_ended(victory: bool) -> void:
 		# can pick up cave_rat_king_defeated / boss_flag_key from dungeon_flags.
 		_apply_pending_boss_defeat()
 
-		# Heal party between battles (rest bonus)
+		# Rest between battles: BattleManager owns the amounts, and the results card shows what landed.
+		var restored: Dictionary = BattleManager.apply_post_battle_restore(party)
 		for member in party:
-			var heal_amount = int(member.max_hp * 0.25)
-			member.heal(heal_amount)
-			var mp_restore = int(member.max_mp * 0.25)
-			member.restore_mp(mp_restore)
 			member.current_ap = 0
+		var results_node = current_scene.get_node_or_null("VictoryResults") if current_scene and is_instance_valid(current_scene) else null
+		if results_node and results_node.has_method("show_restores"):
+			results_node.show_restores(restored)
 
 		# Wait for player to confirm before leaving victory screen
 		# (first press completes the overlay's choreography, the next one leaves — victory revamp 2026-08-18)
 		await _wait_for_confirm_victory()
+		## "Recipe Learned!" for every card a hand-picked choice earned, AFTER the victory screen and before the chain or exit.
+		await _reveal_learned_recipes()
+
+		if not _chain_links.is_empty():
+			await _continue_chain()
+			return
 
 		# Play exit transition (iris-close) before returning to overworld
 		if BattleTransition:
@@ -3581,11 +4585,15 @@ func _on_battle_ended(victory: bool) -> void:
 		# game-over screen. A flee leaves LIVING party members; a true wipe leaves
 		# none. Gate the whole defeat/game-over flow on the party actually being
 		# down: any survivor means we escaped, so just return to the overworld.
+		_end_chain()
 		var _escape_survivors := 0
 		for _m in party:
 			if _m is Combatant and _m.is_alive:
 				_escape_survivors += 1
+		## An escape: the party's run-off beat plays BEFORE the exit transition, not under it (capped in the scene).
 		if _escape_survivors > 0:
+			if is_instance_valid(current_scene) and current_scene.has_method("play_escape_beat"):
+				await current_scene.play_escape_beat()
 			if BattleTransition:
 				await BattleTransition.play_exit_transition(true)
 			await _return_to_exploration()
@@ -3642,6 +4650,7 @@ func _on_battle_ended(victory: bool) -> void:
 				# matching comment in _on_party_leveled_up.
 				"world":       GameState.current_world,
 				"worlds_unlocked": GameState.worlds_unlocked,
+				"boss_fight":  wipe_was_a_boss_fight(BattleManager.enemy_party, _stashed_boss_defeat),
 			}
 			GameState.event_log.record(
 				EventLog.TYPE_PARTY_WIPE,
@@ -3658,6 +4667,7 @@ func _on_battle_ended(victory: bool) -> void:
 		# Diegetic retry (Fable's design): a boss authored with diegetic_retry files the
 		# player's death as ITS OWN calibration error and refuses the game over — full
 		# restore, same fight, its player_wiped line as the retried battle's opener.
+		await _await_boss_beat()
 		if await _maybe_diegetic_retry():
 			return
 		await _show_game_over_screen()
@@ -3714,6 +4724,65 @@ func _kick_off_rebalance_fetch(proposal_idx: int) -> void:
 			Toast.show(self, "Auto-rebalance proposal needs your review (Settings → review queue)", Toast.WARNING_COLOR)
 
 
+## The boss defeat as an EventLog fact for NPC prompts (+ the rebalance trigger); split out so a test can drive it without the auto-save.
+func _record_boss_defeat_event(spec: Dictionary) -> void:
+	# ── EventLog: record boss defeat fact ────────────────────────────────────
+	if GameState and "event_log" in GameState and GameState.event_log != null:
+		var boss_id: String = spec.get("dungeon_flag", "")
+		if boss_id.is_empty():
+			var flags: Array = spec.get("story_flags", [])
+			boss_id = flags[0] if flags.size() > 0 else "unknown_boss"
+		var boss_name: String = defeated_boss_name(BattleManager.enemy_party, boss_id)
+		var defeat_data: Dictionary = {
+			"boss_id":    boss_id,
+			"boss_name":  boss_name,
+			"map_id":     _current_map_id,
+			# Tick 313: world = current_world (where THIS boss was beaten),
+			# worlds_unlocked carries progression. See matching comment
+			# in _on_party_leveled_up.
+			"world":      GameState.current_world,
+			"worlds_unlocked": GameState.worlds_unlocked,
+		}
+		# Tactics snapshot — HOW the player won, not just THAT they won. NPC
+		# dialogue prompts pull this from EventLog so future chats can react
+		# ("you autobattled your way past the Rat King?"). BattleManager's
+		# tracking flags are still live at this point — they reset on the next
+		# start_battle, not on end_battle.
+		if BattleManager and BattleManager.has_method("get_battle_tactics_snapshot"):
+			defeat_data["tactics"] = BattleManager.get_battle_tactics_snapshot()
+		GameState.event_log.record(
+			EventLog.TYPE_BOSS_DEFEAT,
+			"Defeated %s" % boss_name,
+			defeat_data
+		)
+		# Rebalance trigger: a boss victory is a 'curve looks right' signal
+		# (or 'too easy' if the player one-shot it). Daemon decides whether
+		# to nudge based on the tactics snapshot — opt-in flag gates the
+		# whole call so vanilla play isn't affected.
+		if GameState.llm_rebalance_enabled and GameState.rebalance_daemon != null:
+			var fired: bool = GameState.rebalance_daemon.consider(RebalanceDaemonScript.TRIGGER_BOSS_DEFEAT, defeat_data)
+			if fired:
+				_kick_off_rebalance_fetch.call_deferred(GameState.rebalance_daemon.pending.size() - 1)
+
+
+## The boss the battle itself marked (is_miniboss, as BattleScene._check_for_boss reads), by the name it was shown under; else the flag, humanized.
+## A dungeon boss arms pending_boss_defeat; a duel miniboss carries is_miniboss. Either makes the wipe a boss wall.
+static func wipe_was_a_boss_fight(enemies: Array, boss_spec: Dictionary) -> bool:
+	if not boss_spec.is_empty():
+		return true
+	for e in enemies:
+		if e is Combatant and is_instance_valid(e) and bool(e.get_meta("is_miniboss", false)):
+			return true
+	return false
+
+
+static func defeated_boss_name(enemies: Array, flag: String) -> String:
+	for e in enemies:
+		if e is Combatant and is_instance_valid(e) and bool(e.get_meta("is_miniboss", false)) and str(e.combatant_name) != "":
+			return str(e.combatant_name)
+	return flag.replace("_defeated", "").replace("_", " ").capitalize()
+
+
 func _apply_pending_boss_defeat() -> void:
 	"""Apply GameState.pending_boss_defeat on battle victory.
 	Set by dungeon._trigger_boss_battle() before emitting battle_triggered.
@@ -3761,43 +4830,7 @@ func _apply_pending_boss_defeat() -> void:
 	# Defeat cutscene — left for the dungeon to play after re-instantiation
 	# (we don't play it here because the battle scene is still up)
 	print("[BOSS] Applied pending defeat: %s" % spec)
-	# ── EventLog: record boss defeat fact ────────────────────────────────────
-	if GameState and "event_log" in GameState and GameState.event_log != null:
-		var boss_id: String = spec.get("dungeon_flag", "")
-		if boss_id.is_empty():
-			var flags: Array = spec.get("story_flags", [])
-			boss_id = flags[0] if flags.size() > 0 else "unknown_boss"
-		var boss_name: String = boss_id.replace("_defeated", "").replace("_", " ").capitalize()
-		var defeat_data: Dictionary = {
-			"boss_id":    boss_id,
-			"boss_name":  boss_name,
-			"map_id":     _current_map_id,
-			# Tick 313: world = current_world (where THIS boss was beaten),
-			# worlds_unlocked carries progression. See matching comment
-			# in _on_party_leveled_up.
-			"world":      GameState.current_world,
-			"worlds_unlocked": GameState.worlds_unlocked,
-		}
-		# Tactics snapshot — HOW the player won, not just THAT they won. NPC
-		# dialogue prompts pull this from EventLog so future chats can react
-		# ("you autobattled your way past the Rat King?"). BattleManager's
-		# tracking flags are still live at this point — they reset on the next
-		# start_battle, not on end_battle.
-		if BattleManager and BattleManager.has_method("get_battle_tactics_snapshot"):
-			defeat_data["tactics"] = BattleManager.get_battle_tactics_snapshot()
-		GameState.event_log.record(
-			EventLog.TYPE_BOSS_DEFEAT,
-			"Defeated %s" % boss_name,
-			defeat_data
-		)
-		# Rebalance trigger: a boss victory is a 'curve looks right' signal
-		# (or 'too easy' if the player one-shot it). Daemon decides whether
-		# to nudge based on the tactics snapshot — opt-in flag gates the
-		# whole call so vanilla play isn't affected.
-		if GameState.llm_rebalance_enabled and GameState.rebalance_daemon != null:
-			var fired: bool = GameState.rebalance_daemon.consider(RebalanceDaemonScript.TRIGGER_BOSS_DEFEAT, defeat_data)
-			if fired:
-				_kick_off_rebalance_fetch.call_deferred(GameState.rebalance_daemon.pending.size() - 1)
+	_record_boss_defeat_event(spec)
 	# One-shot: clear after applying
 	GameState.pending_boss_defeat = {}
 	# Auto-save immediately after boss flags land. Without this, a crash or
@@ -3810,12 +4843,35 @@ func _apply_pending_boss_defeat() -> void:
 
 ## Victory variant of _wait_for_confirm: the FIRST accept snaps the overlay's
 ## animations to their end state; only a press on a COMPLETED overlay leaves.
+## Derived from BattleScene's own worst case (line arrives, waits behind an authored line, is read), so the two cannot drift apart.
+func boss_beat_hold_cap_sec() -> float:
+	return BattleManager.GLOAT_WAIT_SEC + BattleSceneScript.BOSS_BEAT_ARRIVAL_SLACK_SEC + 2.0 * BattleSceneScript.BOSS_BEAT_READ_CAP_SEC + 1.0
+
+
+## Holds while the battle scene shows the boss's last words. BOUNDED: a flag that never clears still returns at the cap.
+func _await_boss_beat(cap_sec: float = -1.0) -> void:
+	if cap_sec < 0.0:
+		cap_sec = boss_beat_hold_cap_sec()
+	## One frame first, so BattleScene's battle_ended handler has set the flag whichever handler ran first.
+	await get_tree().process_frame
+	var t0: int = Time.get_ticks_msec()
+	while current_scene != null and is_instance_valid(current_scene) \
+			and current_scene.has_method("is_holding_for_boss_beat") and current_scene.is_holding_for_boss_beat():
+		if Time.get_ticks_msec() - t0 >= int(cap_sec * 1000.0):
+			push_warning("[GAMELOOP] boss last-words beat still held after %.1fs — continuing without it" % cap_sec)
+			return
+		await get_tree().process_frame
+
+
 func _wait_for_confirm_victory() -> void:
+	## The beat comes first and the 0.5s below is then the debounce, so the press that dismissed it cannot also confirm the rewards.
+	await _await_boss_beat()
 	## Nothing to confirm means nothing to wait for. BattleScene only builds the overlay when
 	## `not turbo_mode`, so at turbo a spotlight win used to block up to 120s on a press for a
 	## prompt that was never drawn — a two-minute freeze with the cutscene still on screen
 	## (found via cowir-deploy's .236 web render smoke, 2026-09-09).
-	await get_tree().create_timer(0.5).timeout
+	## Real seconds: the battle scene is still up, so its battle speed (0.25-0.375) would stretch a 0.5 s debounce to 1.3-2 s of ignored presses.
+	await get_tree().create_timer(0.5, true, false, true).timeout
 	if current_scene == null or not is_instance_valid(current_scene) \
 			or current_scene.get_node_or_null("VictoryResults") == null:
 		return
@@ -3826,17 +4882,46 @@ func _wait_for_confirm_victory() -> void:
 			var overlay = current_scene.get_node_or_null("VictoryResults") if current_scene and is_instance_valid(current_scene) else null
 			if overlay and overlay.has_method("is_complete") and not overlay.is_complete():
 				overlay.complete_now()
-				await get_tree().create_timer(0.25).timeout  # debounce so one press can't both snap and dismiss
+				await get_tree().create_timer(0.25, true, false, true).timeout  # debounce so one press can't both snap and dismiss
 				continue
 			break
 	if Time.get_ticks_msec() - confirm_t0 >= 120000:
 		push_warning("[GAMELOOP] _wait_for_confirm_victory timed out after 120s — advancing without a press")
 
 
+## One RecipeReveal per earned card, one after another, each waiting for its own dismiss (the reveal's ui_accept/ui_cancel).
+## Only over a won battle's victory screen: no VictoryResults (turbo, a grind) or a grind running leaves the cards queued
+## in GameState for the next won battle rather than dropping them or blocking automation. Silent until sfx registers
+## recipe_learned / recipe_pip_NN — RecipeReveal checks the manifest itself.
+func _reveal_learned_recipes() -> void:
+	if GameState == null or GameState.pending_recipe_reveal_count() == 0:
+		return
+	if AutogrindSystem and AutogrindSystem.is_grinding:
+		return
+	if current_scene == null or not is_instance_valid(current_scene) \
+			or current_scene.get_node_or_null("VictoryResults") == null:
+		return
+	for e in GameState.take_recipe_reveals():
+		if current_scene == null or not is_instance_valid(current_scene):
+			return
+		var d: Dictionary = GameState.recipe_ledger.reveal_dict(str(e["actor_id"]), str(e["recipe_id"]))
+		if d.is_empty():
+			continue
+		var reveal := RecipeReveal.show_recipe(current_scene, d)
+		## Bounded like _wait_for_confirm: a reveal nobody dismisses must not hold the battle forever.
+		var t0: int = Time.get_ticks_msec()
+		while is_instance_valid(reveal) and not reveal.is_queued_for_deletion():
+			if Time.get_ticks_msec() - t0 >= 120000:
+				push_warning("[GAMELOOP] recipe reveal not dismissed after 120s — continuing")
+				reveal.queue_free()
+				break
+			await get_tree().process_frame
+
+
 func _wait_for_confirm() -> void:
 	"""Wait for the player to press confirm (A/Z/Enter/mouse click) before continuing"""
 	# Small delay so the press that ended the battle doesn't immediately confirm
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(0.5, true, false, true).timeout
 	# Bounded per the house pattern (its four teardown siblings all are; this was the file's sole unbounded wait). 120s is generous for a human reading a victory screen; the else is LOUD because silently advancing past an unseen screen would be worse than the hang.
 	var confirm_t0: int = Time.get_ticks_msec()
 	while Time.get_ticks_msec() - confirm_t0 < 120000:
@@ -3887,7 +4972,7 @@ func _maybe_diegetic_retry() -> bool:
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
-	lbl.add_theme_font_size_override("font_size", 18)
+	lbl.add_theme_font_size_override("font_size", TextScale.scaled(18))
 	lbl.add_theme_color_override("font_color", Color(0.85, 0.6, 0.95))
 	overlay.add_child(lbl)
 	add_child(overlay)
@@ -3899,15 +4984,40 @@ func _maybe_diegetic_retry() -> bool:
 		if is_instance_valid(member):
 			_restore_duelist(member)
 			member.current_ap = 0
+	_autobattle_off_for_retry()
 	await _start_battle_async(_last_battle_enemies, _last_battle_is_encounter)
 	if BattleTransition:
 		await BattleTransition.fade_out()
 	return true
 
 
+## A lost fight is retried by hand (struktured 2026-11-14, any monster): every PC's autobattle goes off, scripts kept.
+func _autobattle_off_for_retry() -> Array[String]:
+	var switched: Array[String] = []
+	for member in party:
+		if member == null or not is_instance_valid(member):
+			continue
+		var char_id: String = member.combatant_name.to_lower().replace(" ", "_")
+		if AutobattleSystem.is_autobattle_enabled(char_id):
+			AutobattleSystem.set_autobattle_enabled(char_id, false)
+			switched.append(char_id)
+	AutobattleSystem.cancel_all_next_turn = false
+	if BattleManager:
+		BattleManager.is_autobattle_enabled = false
+	if not switched.is_empty():
+		print("[AUTOBATTLE] Retry: autobattle off for %s" % ", ".join(switched))
+		if is_inside_tree() and Toast:
+			Toast.show_warning(self, "Autobattle off for the retry")
+		if _overworld_menu and is_instance_valid(_overworld_menu) and _overworld_menu.has_method("refresh_autobattle_label"):
+			_overworld_menu.refresh_autobattle_label()
+	return switched
+
+
 func _show_game_over_screen() -> void:
 	"""Show the game over screen and handle retry/continue."""
 	var game_over = GameOverScreen.new()
+	game_over.retry_against = _game_over_retry_against
+	_game_over_retry_against = ""
 	add_child(game_over)
 
 	# Check if a save exists
@@ -3916,6 +5026,7 @@ func _show_game_over_screen() -> void:
 	# Array-wrapped flags because GDScript lambdas capture primitives by VALUE.
 	var choice_made: Array[bool] = [false]
 	var retry: Array[bool] = [true]
+	var to_title: Array[bool] = [false]
 
 	game_over.retry_selected.connect(func():
 		choice_made[0] = true
@@ -3924,6 +5035,12 @@ func _show_game_over_screen() -> void:
 	game_over.continue_selected.connect(func():
 		choice_made[0] = true
 		retry[0] = false
+	)
+	# #406: the no-save exit. Without it a fresh file's only row was Retry.
+	game_over.title_selected.connect(func():
+		choice_made[0] = true
+		retry[0] = false
+		to_title[0] = true
 	)
 
 	await game_over.show_game_over(has_save)
@@ -3947,6 +5064,9 @@ func _show_game_over_screen() -> void:
 
 	if not retry[0]:
 		_stashed_boss_defeat = {}  # walking away forfeits the boss spec
+	if to_title[0]:
+		await _game_over_to_title()
+		return
 	if retry[0]:
 		# Retry the same battle with the same enemy formation
 		if _last_battle_enemies.size() > 0:
@@ -3959,6 +5079,7 @@ func _show_game_over_screen() -> void:
 				if is_instance_valid(member):
 					_restore_duelist(member)
 					member.current_ap = 0
+			_autobattle_off_for_retry()
 			await _start_battle_async(_last_battle_enemies, _last_battle_is_encounter)
 			if BattleTransition:
 				await BattleTransition.fade_out()
@@ -3974,15 +5095,48 @@ func _show_game_over_screen() -> void:
 			_spawn_point = "default"
 			await _start_exploration()
 	else:
-		# Continue: Load most recent save and rehydrate the live party from it.
-		var loaded = false
-		if SaveSystem and SaveSystem.has_method("load_game"):
-			var slot = SaveSystem.get_most_recent_slot() if SaveSystem.has_method("get_most_recent_slot") else -1
-			if slot >= 0:
-				loaded = SaveSystem.load_game(slot)
-		if not (loaded and _restore_party_from_save_data()):
-			_create_party()
-		await _start_exploration()
+		await _continue_from_most_recent_save()
+
+
+## Continue from game over (and from a spotlight "Return to last save"): load the most recent slot and rebuild exploration.
+func _continue_from_most_recent_save() -> void:
+	var loaded = false
+	var slot: int = -1
+	if SaveSystem and SaveSystem.has_method("load_game"):
+		slot = SaveSystem.get_most_recent_slot() if SaveSystem.has_method("get_most_recent_slot") else -1
+		if slot >= 0:
+			loaded = SaveSystem.load_game(slot)
+	if not (loaded and _restore_party_from_save_data()):
+		## ⛔ THE SILENT FALLBACK _title_load_slot ALREADY CALLS A UX TRAP, IN WORDS: "the
+		## player clicks Continue expecting to resume, gets a brand-new party with no
+		## explanation, and assumes their progress is gone." That repair reached the TITLE
+		## screen's Continue and not this one — and this one is worse. The game-over screen
+		## only OFFERS Continue when has_save() is true, so the player picked it knowing a
+		## save exists, having just been wiped, and landed in a fresh game with no sentence
+		## anywhere saying the save is still on disk.
+		var why: String = "no save to continue from" if slot < 0 \
+			else _load_failure_reason(slot) if not loaded \
+			else ("the save loaded but its party data was empty (slot %d)" % slot)
+		print("[GAME] Game over Continue: %s — creating default party" % why)
+		Toast.show_warning(self, "Continue: %s. Starting fresh." % why)
+		_create_party()
+	await _start_exploration()
+
+
+## #406: Game Over's no-save exit. Tears the lost battle down, then takes the same road as
+## the menu's Quit to Title (drops the party, the exploration scene, the doorstep latch).
+## The autobattle switch-off belongs to Retry only, so nothing here touches it.
+func _game_over_to_title() -> void:
+	print("[GAME] Game over: no save to continue from — returning to title")
+	Engine.time_scale = 1.0
+	if current_scene and is_instance_valid(current_scene):
+		var victory_overlay = current_scene.get_node_or_null("VictoryResults")
+		if victory_overlay and is_instance_valid(victory_overlay):
+			victory_overlay.free()
+		current_scene.queue_free()
+		await current_scene.tree_exited
+	current_scene = null
+	_on_quit_to_title()
 
 
 ## Exploration Management
@@ -4134,6 +5288,8 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 			exploration_scene = _create_dragon_cave_from_script(SteampunkMechanismScript)
 		"vertex_apex":
 			exploration_scene = _create_dragon_cave_from_script(VertexApexScript)
+		"vertex_antechamber":
+			exploration_scene = _create_dragon_cave_from_script(VertexAntechamberScript)
 		"steampunk_overworld":
 			exploration_scene = SteampunkOverworldScript.new()
 		"suburban_overworld":
@@ -4172,6 +5328,7 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 	# Spawn player at correct position
 	if exploration_scene.has_method("spawn_player_at"):
 		exploration_scene.spawn_player_at(_spawn_point)
+	_refresh_companion_follower()
 
 	# Tick 309: override the default spawn marker with _player_position
 	# when one is pending. Sources: battle-return path (saved live coords
@@ -4184,12 +5341,17 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 	# autosave window respawned the player at the dungeon entrance.
 	if _player_position != Vector2.ZERO:
 		var scene_player = exploration_scene.get("player") if "player" in exploration_scene else null
-		var restored_tile: Vector2 = _player_position
+		var restored_tile: Vector2 = _consume_return_tile(exploration_scene)
 		_player_position = Vector2.ZERO
-		if scene_player:
+		if scene_player and restored_tile != Vector2.ZERO:
 			scene_player.position = restored_tile
+			_apply_pending_facing(scene_player)
 			# The stair, the village gate, and a puzzle portal fire on the first overlap. Swallow that one; a later step-on still works.
 			await _swallow_return_tile_triggers(exploration_scene, scene_player)
+		else:
+			_pending_facing = -1
+	else:
+		_pending_facing = -1
 
 	# Set player appearance based on party leader (respects party_leader_index)
 	if party.size() > 0:
@@ -4243,6 +5405,8 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 	# Fire the gated story cutscene ON the freshly-built map (see top-of-function note) — director owns state/locks from here; finish path light-resumes via _resume_exploration_after_cutscene.
 	if pending_story_cutscene != "":
 		_play_story_cutscene(pending_story_cutscene)
+	else:
+		PartyPop.on_map_ready(_current_map_id, exploration_scene)  # in-place party pops: post_battle / map_enter rows, and the region/tile watcher
 
 
 ## Day/night band-change fan-out — every consumer guarded so fold order can't break boot.
@@ -4254,7 +5418,28 @@ func _on_time_of_day_changed(band: String) -> void:
 
 
 ## Post-cutscene resume: the scene is already live under the cutscene (built pre-play since 2026-07-16) — just unlock. Full rebuild only when the cutscene tore scenes down (battle-step duels) or a battle owns the screen.
+## Puts the companion behind the player on the live map once he has joined. Safe to call again: one per scene.
+func _refresh_companion_follower() -> void:
+	if _exploration_scene != null and is_instance_valid(_exploration_scene):
+		CompanionFollower.attach_if_joined(_exploration_scene)
+
+
+func _take_pending_spotlight_loss_exit() -> bool:
+	var choice: String = _spotlight_loss_exit
+	_spotlight_loss_exit = ""
+	if choice == "continue":
+		await _continue_from_most_recent_save()
+		return true
+	if choice == "title":
+		await _game_over_to_title()
+		return true
+	return false
+
+
 func _resume_exploration_after_cutscene() -> void:
+	# A spotlight "Return to last save" / Title waits until the director has finished tearing down.
+	if await _take_pending_spotlight_loss_exit():
+		return
 	_cutscene_cooldown = false  # consume — the old rebuild path consumed it at _start_exploration's top
 	# Deferred spotlight-unlock toast: per-job dedupe key so bard/mage/etc each get their moment (the shared key only ever fired once per save)
 	if _pending_spotlight_unlock_toast != "":
@@ -4319,8 +5504,38 @@ func _return_point_in_area(area: Area2D, point: Vector2) -> bool:
 	return false
 
 
+## A deep-floor fight's tile is only valid on that floor. Boss-clear rebuilds open floor 1 and must keep the entrance.
+func _saved_tile_is_on_opened_floor(scene: Node) -> bool:
+	if _position_floor <= 1:
+		return true
+	if scene == null or not ("current_floor" in scene):
+		return true
+	return int(scene.current_floor) == _position_floor
+
+
+func _stamp_return_floor(scene: Node) -> void:
+	if scene != null and ("current_floor" in scene):
+		_position_floor = int(scene.current_floor)
+	else:
+		_position_floor = 0
+
+
+## Returns the tile to apply, or ZERO when it belongs to a floor this rebuild did not open. Either way the latch is spent.
+func _consume_return_tile(scene: Node) -> Vector2:
+	var restored: Vector2 = _player_position
+	var on_floor: bool = _saved_tile_is_on_opened_floor(scene)
+	_player_position = Vector2.ZERO
+	_position_floor = 0
+	if restored == Vector2.ZERO or not on_floor:
+		if not on_floor:
+			print("[POSITION] Dropped return tile %s — the cave opened on a different floor" % restored)
+		return Vector2.ZERO
+	return restored
+
+
 func _return_to_exploration(force_battle_teardown: bool = false) -> void:
 	"""Return to exploration after battle"""
+	_end_chain()
 	# Reset engine time scale to normal (battle speed shouldn't affect overworld)
 	Engine.time_scale = 1.0
 
@@ -4330,16 +5545,17 @@ func _return_to_exploration(force_battle_teardown: bool = false) -> void:
 	# Restore player position after scene is fully set up. _start_exploration already consumed the latch; this covers a return that still holds one.
 	if _player_position != Vector2.ZERO and _exploration_scene:
 		var player = _exploration_scene.get("player")
-		var restored_tile: Vector2 = _player_position
+		var restored_tile: Vector2 = _consume_return_tile(_exploration_scene)
 		_player_position = Vector2.ZERO
-		if player:
+		if player == null:
+			push_warning("[POSITION] Could not get player from scene")
+		elif restored_tile != Vector2.ZERO:
 			player.position = restored_tile
 			print("[POSITION] Restored player to: %s" % restored_tile)
 			await _swallow_return_tile_triggers(_exploration_scene, player)
-		else:
-			push_warning("[POSITION] Could not get player from scene")
 	else:
 		_player_position = Vector2.ZERO
+		_position_floor = 0
 
 
 func _prewarm_battle_sprites(enemies: Array) -> void:
@@ -4471,16 +5687,21 @@ func _on_exploration_battle_triggered(enemies: Array, terrain: String = "") -> v
 	if _battle_transition_starting:
 		print("[GAMELOOP] BLOCKED — a battle transition is already starting (double-commence guard)")
 		return
+	# struktured 2026-11-01: a grind that ended in a wipe left him on the field all-KO, and the next touch started a chain he lost instantly.
+	if not _party_can_fight():
+		print("[GAMELOOP] BLOCKED — no party member is standing; an encounter now would be an instant defeat")
+		return
 	# 2026-07-14: reciprocal mutex against _on_area_transition. If the player is mid-scene-load (walked into a village) and an encounter fires the same frame, drop the encounter — the transition owns the scene state.
 	if _transition_in_progress:
 		print("[GAMELOOP] BLOCKED — area transition in flight, dropping encounter")
 		return
 
-	# Dead-stop player during transition; pop_all in _start_exploration clears it.
+	# Dead-stop player during transition; _enter_battle_state releases it once BATTLE owns movement.
 	if InputLockManager:
 		InputLockManager.push_lock("encounter_transition")
 	_battle_transition_starting = true
 	_arm_battle_commence_watchdog()
+	enemies = _begin_chain(enemies)
 
 	# LoopState.BATTLE blocks player movement — set in _start_battle_async after transition.
 	# Do NOT set it here — transition needs EXPLORATION state to render the screenshot.
@@ -4502,6 +5723,7 @@ func _on_exploration_battle_triggered(enemies: Array, terrain: String = "") -> v
 		var player = _exploration_scene.get("player")
 		if player:
 			_player_position = player.position
+			_stamp_return_floor(_exploration_scene)
 			print("[POSITION] Saved player at: %s" % _player_position)
 			# Movement blocked by LoopState.BATTLE — no manual freeze needed
 
@@ -4545,6 +5767,87 @@ func _on_exploration_battle_triggered(enemies: Array, terrain: String = "") -> v
 
 
 
+## True when at least one party member can fight. An encounter (or a chain) never starts against an all-KO party.
+func _party_can_fight() -> bool:
+	for m in party:
+		if m is Combatant and is_instance_valid(m) and m.is_alive and m.current_hp > 0:
+			return true
+	return party.is_empty()
+
+
+## struktured 2026-10-31: alerted roamers near a touch join it -- one battle if they fit, else back-to-back. Returns battle one.
+func _begin_chain(leader: Array) -> Array:
+	_end_chain()
+	var spawner: Node = _exploration_scene.get("monster_spawner") if _exploration_scene and is_instance_valid(_exploration_scene) else null
+	var joiners: Array = spawner.take_chain_joiners() if spawner and is_instance_valid(spawner) and spawner.has_method("take_chain_joiners") else []
+	if joiners.is_empty() or not leader.all(func(e): return e is String):
+		return leader
+	_chain_links = MonsterSpawner.pack_chain([leader] + joiners)
+	if _chain_links.is_empty():
+		return leader
+	_chain_total = _chain_links.size()
+	print("[CHAIN] %d group(s) in %d battle(s): %s" % [1 + joiners.size(), _chain_links.size(), str(_chain_links)])
+	return _next_chain_link()
+
+
+## Pops the next battle off the chain and counts its groups as engaged; the enemies are its groups flattened.
+func _next_chain_link() -> Array:
+	var link: Array = _chain_links.pop_front()
+	_chain_engaged += link.size()
+	_chain_index += 1
+	var enemies: Array = []
+	for g in link:
+		enemies.append_array(g)
+	return enemies
+
+
+## What the next battle needs to know about its chain: groups engaged for the rewards, link N of M for the banner and tag.
+func _publish_chain_to_battle() -> void:
+	BattleManager.chain_groups = maxi(_chain_engaged, 1)
+	BattleManager.chain_link = _chain_index if _chain_total > 1 else 0
+	BattleManager.chain_total = _chain_total if _chain_total > 1 else 0
+
+
+func _end_chain() -> void:
+	_chain_links = []
+	_chain_engaged = 0
+	_chain_total = 0
+	_chain_index = 0
+
+
+## The next link starts from the victory screen: iris-close, swap the battle, iris-open. One victory screen per link.
+func _continue_chain() -> void:
+	var enemies: Array = _next_chain_link()
+	print("[CHAIN] next battle: %s (%d group(s) engaged)" % [str(enemies), _chain_engaged])
+	await _show_chain_card(BattleManager.apply_chain_breather(party) if BattleManager else {})
+	if BattleTransition:
+		await BattleTransition.play_exit_transition(true)
+	if not await _start_battle_async(enemies, true):
+		_end_chain()
+		await _return_to_exploration()
+		if BattleTransition:
+			await BattleTransition.reveal_exploration()
+		return
+	if BattleTransition:
+		await BattleTransition.fade_out()
+
+
+## The beat between links (struktured: "no warning, no preamble"): who is coming, which link, what the breather gave.
+func _show_chain_card(restored: Dictionary) -> void:
+	if not is_inside_tree():
+		return  ## a card outside the tree never ticks, and waiting on it would hang the chain
+	var card := ChainCard.new()
+	card.name = "ChainCard"
+	card.hold_sec = chain_card_seconds
+	card.title_text = ChainCard.title_for(_chain_index, _chain_total)
+	card.detail_text = ChainCard.detail_for(restored)
+	add_child(card)
+	if SoundManager and SoundManager._sfx_manifest.has("chain_next"):
+		SoundManager.play_ui("chain_next")
+	await card.finished
+	card.queue_free()
+
+
 ## Scenes hide via three routes because they parent three ways: tracked ref, MapSystem (/root), or directly under GameLoop
 func _hide_exploration_scenes() -> void:
 	var hidden_names: Array = []
@@ -4584,6 +5887,15 @@ func _adopt_monster_win_condition(enemy_ids: Array) -> void:
 			return
 
 
+## BATTLE takes over from the encounter's dead-stop: state now blocks movement and owns the mutex vs area transitions,
+## so 'encounter_transition' goes here. A chain never passes _start_exploration's pop_all, and the lock was reaped stale.
+func _enter_battle_state() -> void:
+	current_state = LoopState.BATTLE
+	_battle_transition_starting = false
+	if InputLockManager:
+		InputLockManager.pop_lock("encounter_transition")
+
+
 ## Returns false when battle entry was SUPPRESSED — no battle started, so nothing downstream
 ## should wait on a battle signal. start_solo_battle awaited one that has a single emitter inside
 ## _on_battle_ended, which cannot run if no battle began.
@@ -4594,8 +5906,17 @@ func _start_battle_async(specific_enemies: Array = [], is_encounter: bool = fals
 		_battle_transition_starting = false
 		push_warning("[BATTLE] entry suppressed — world transition mid-dissolve; encounter dropped")
 		return false
-	current_state = LoopState.BATTLE
-	_battle_transition_starting = false  # state=BATTLE now owns the mutex vs area transitions
+	## A retried fight used to keep the game-over bed through the intro, until
+	## BattleScene started the battle theme after "Battle commenced!". Measured
+	## 2026-11-29 on a Cave Rat King wipe then Retry: game_over was still
+	## looping at "Cave Rat King appeared!" (manifest loop=true, 97s). Every
+	## battle entry funnels through here, so a diegetic retry and a normal
+	## GameOverScreen Retry are both covered. Spotlight duels never start
+	## game_over, so this is a no-op there. Area / boss beds are left alone
+	## so a first fight can still carry the field theme through its intro.
+	if SoundManager and SoundManager.has_method("stop_if_current"):
+		SoundManager.stop_if_current("game_over")
+	_enter_battle_state()
 	if _day_night_overlay:
 		_day_night_overlay.set_outdoor(false)  # battle owns the canvas; _start_exploration recomputes on return
 	# Battle audio is mood-exempt: strip the night hush + crickets for the fight
@@ -4607,6 +5928,8 @@ func _start_battle_async(specific_enemies: Array = [], is_encounter: bool = fals
 	# every battle-entry path funnels through here — sweep once, not per call site
 	_hide_exploration_scenes()
 
+	if BattleManager:
+		_publish_chain_to_battle()
 	# Save battle config for retry
 	_last_battle_enemies = specific_enemies.duplicate()
 	_last_battle_is_encounter = is_encounter
@@ -4654,6 +5977,13 @@ func _start_battle_async(specific_enemies: Array = [], is_encounter: bool = fals
 	battle_scene.managed_by_game_loop = true
 	battle_scene.set_party(party)
 
+	## The rare Hero Mimics carry their stats INLINE (copied from the party) and have no monsters.json id, so routed as ids they were
+	## dropped ("Unknown encounter enemy ID: hero_mimic") and the fight fell back to default monsters. Hand the data itself over.
+	if is_encounter and has_enemies and specific_enemies.all(func(e): return e is Dictionary and bool(e.get("is_mimic", false))):
+		battle_scene.autogrind_enemy_data = specific_enemies.duplicate(true)
+		for k in battle_scene.autogrind_enemy_data.size():
+			battle_scene.autogrind_enemy_data[k]["id"] = "hero_mimic_%d" % k  # each is its own copy: no lettered duplicate suffix
+
 	# Route enemies to the correct BattleScene property
 	if has_enemies and is_encounter:
 		# Random encounter from exploration — use encounter_enemies path
@@ -4664,7 +5994,7 @@ func _start_battle_async(specific_enemies: Array = [], is_encounter: bool = fals
 		# Boss/scripted battle — use forced_enemies path
 		battle_scene.forced_enemies = enemy_ids
 		print("[BOSS] Forcing specific enemies: %s" % [enemy_ids])
-		battle_scene.set_terrain("boss")
+		battle_scene.set_terrain(boss_terrain_for(enemy_ids))
 	elif is_miniboss_battle:
 		battle_scene.force_miniboss = true
 		print("[MINIBOSS] Battle %d - A miniboss approaches!" % (battles_won + 1))
@@ -4685,12 +6015,48 @@ func _start_battle_async(specific_enemies: Array = [], is_encounter: bool = fals
 	return true
 
 
+## The live exploration scene, or null when none is loaded. Used by field item gates
+## that need the current dungeon's exit and floor without reaching into a private var.
+func get_exploration_scene() -> Node:
+	return _exploration_scene
+
+
+## True while a story cutscene holds the input lock — dungeon-escape items refuse then.
+func is_story_sequence_locked() -> bool:
+	return InputLockManager != null and InputLockManager.has_lock("cutscene")
+
+
+## Consume already happened at the field menu. Clear the saved floor the same way
+## walking out the entrance stairs does, close the field menu, and fade to that
+## dungeon's overworld door with the existing area-transition path.
+func escape_current_dungeon() -> bool:
+	var dest: Dictionary = ItemSystem.dungeon_escape_destination(_exploration_scene) if ItemSystem else {}
+	if dest.is_empty():
+		return false
+	ItemSystem.clear_dungeon_floor_on_exit(_exploration_scene)
+	_teleport_transition_pending = true
+	_teardown_overworld_menu_widget()
+	_on_area_transition(str(dest.get("map", "")), str(dest.get("spawn", "")))
+	if SoundManager and SoundManager._current_music == "menu":
+		var after: String = _derive_current_scene_music_key()
+		if after != "":
+			SoundManager.play_area_music(after)
+	return true
+
+
 func _on_teleport_requested(target_map: String, spawn_point: String) -> void:
 	"""Handle debug teleport from overworld menu"""
+	_teleport_transition_pending = true
 	# Teardown widget only — the scene is about to be replaced by the transition, so resuming the OLD exploration briefly would just let the player move for one frame before it's freed. Same class as the autobattle/autogrind menu-action paths.
 	_teardown_overworld_menu_widget()
 	# Then transition
 	_on_area_transition(target_map, spawn_point)
+	## bug 2801's invariant still holds: suppressing the restore above must not let the MENU bed bleed if
+	## the transition refused (re-entry) and therefore set no music of its own.
+	if SoundManager and SoundManager._current_music == "menu":
+		var after: String = _derive_current_scene_music_key()
+		if after != "":
+			SoundManager.play_area_music(after)
 
 
 func _on_settings_teleport_requested(target_map: String, spawn_point: String) -> void:
@@ -4798,7 +6164,7 @@ func _make_location_label(text: String, layer: CanvasLayer) -> Label:
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
-	lbl.add_theme_font_size_override("font_size", 22)
+	lbl.add_theme_font_size_override("font_size", TextScale.scaled(22))
 	lbl.add_theme_color_override("font_color", Color(0.95, 0.92, 0.78))
 	lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.8))
 	lbl.add_theme_constant_override("shadow_offset_x", 2)
@@ -4971,8 +6337,9 @@ func _area_interior_transition_in(location_name: String) -> void:
 		await _area_fade_to_black()
 		return
 
-	# door_open SFX cues the interior threshold (cowir-sfx msg 2165)
-	if SoundManager:
+	# door_open SFX cues the interior threshold (cowir-sfx msg 2165); a village door that just animated already played its own cue
+	var village_door: bool = _exploration_scene != null and is_instance_valid(_exploration_scene) and _exploration_scene.get("door_cue_played") == true
+	if SoundManager and not village_door:
 		SoundManager.play_ui("door_open")
 
 	var fade_tween = create_tween()
@@ -4982,12 +6349,13 @@ func _area_interior_transition_in(location_name: String) -> void:
 	# Subtle small label in the lower-left — just the room name, no prefix.
 	var lbl = Label.new()
 	lbl.text = location_name
-	lbl.add_theme_font_size_override("font_size", 16)
+	var loc_px := TextScale.scaled(16)
+	lbl.add_theme_font_size_override("font_size", loc_px)
 	lbl.add_theme_color_override("font_color", Color(0.85, 0.80, 0.70))
 	lbl.add_theme_color_override("font_shadow_color", Color.BLACK)
 	lbl.add_theme_constant_override("shadow_offset_x", 1)
 	lbl.add_theme_constant_override("shadow_offset_y", 1)
-	lbl.position = Vector2(32, get_viewport().get_visible_rect().size.y - 56)
+	lbl.position = Vector2(32, get_viewport().get_visible_rect().size.y - 56 - (_text_line_h(loc_px) - _text_line_h(16)))
 	lbl.modulate.a = 0.0
 	_area_fade_layer.add_child(lbl)
 	var lbl_tween = create_tween()
@@ -5131,6 +6499,14 @@ func _area_overworld_transition_out() -> void:
 
 var _transition_in_progress: bool = false
 var _battle_transition_starting: bool = false  # set by _on_exploration_battle_triggered — mutex against area transitions
+## Chained encounters: the battles still to fight after this one (each an Array of groups), and the groups engaged so far.
+var _chain_links: Array = []
+var _chain_engaged: int = 0
+## Battles in this chain and which one is on (1-based); 0/0 when no chain is running.
+var _chain_total: int = 0
+var _chain_index: int = 0
+## Seconds the between-links card holds; tests shorten it.
+var chain_card_seconds: float = ChainCard.HOLD_SEC
 var _transition_wd_gen: int = 0  # generation token so a watchdog never fires on a LATER transition
 
 ## Wall-clock floor under the two no-expiry latches that can strand a session (2026-08-08: InputLockManager's 10s net covered the only gate that never needed one — nets grow where failure is FELT, not where it is severe). Mirrors the battle stall watchdog: gut hard-off, generation token, fires only if THIS transition is still latched, LOUD.
@@ -5169,6 +6545,68 @@ func _arm_battle_commence_watchdog() -> void:
 			_battle_transition_starting = false)
 
 
+## Shared inn/shop/forge doors (village_return) put you back on the tile you walked in from. "default" is only the fallback when that tile was never captured.
+func _route_area_transition(target_map: String, spawn_point: String) -> Dictionary:
+	var position := Vector2.ZERO
+	var facing := -1
+	var returning := false
+	if target_map == "village_return":
+		returning = true
+		if _village_origin_id != "":
+			target_map = _village_origin_id
+			# inn_exit / shop_exit / blacksmith_exit are not registered per building, so the named spawn cannot place you. The doorstep captured on the way in can.
+			spawn_point = "default"
+			if _has_interior_return:
+				position = _interior_return_position
+				facing = _interior_return_facing
+		else:
+			target_map = "overworld"
+			spawn_point = "default"
+		_clear_interior_doorstep()
+	# Capture origin if entering an interior so its exit can route back.
+	if target_map in INTERIOR_MAP_IDS:
+		# Don't overwrite if we're already inside an interior (interior→interior isn't a thing today, but if it ever happens, keep the original village).
+		if not (_current_map_id in INTERIOR_MAP_IDS):
+			_village_origin_id = _current_map_id
+			_remember_interior_doorstep()
+	elif not returning:
+		_clear_interior_doorstep()
+	return {"map": target_map, "spawn": spawn_point, "position": position, "facing": facing}
+
+
+func _remember_interior_doorstep() -> void:
+	_has_interior_return = false
+	_interior_return_position = Vector2.ZERO
+	_interior_return_facing = -1
+	if _exploration_scene == null or not is_instance_valid(_exploration_scene):
+		return
+	var body: Variant = _exploration_scene.get("player") if "player" in _exploration_scene else null
+	if body == null or not is_instance_valid(body):
+		return
+	_interior_return_position = body.position
+	_has_interior_return = true
+	if "current_direction" in body:
+		_interior_return_facing = int(body.current_direction)
+
+
+func _clear_interior_doorstep() -> void:
+	_has_interior_return = false
+	_interior_return_position = Vector2.ZERO
+	_interior_return_facing = -1
+
+
+func _apply_pending_facing(body: Node) -> void:
+	var face := _pending_facing
+	_pending_facing = -1
+	if face < 0 or body == null or not is_instance_valid(body):
+		return
+	if "current_direction" not in body:
+		return
+	body.current_direction = face
+	if body.get("_sprite") != null and body.has_method("_update_sprite"):
+		body._update_sprite()
+
+
 func _on_area_transition(target_map: String, spawn_point: String) -> void:
 	"""Handle contextual area transition based on destination type."""
 	# 2026-07-14: struktured playtest — a random encounter can fire the same physics frame the player crosses into an auto-enter AreaTransition; both scene changes race, screen freezes. Bail here if the battle transition already committed.
@@ -5189,7 +6627,7 @@ func _on_area_transition(target_map: String, spawn_point: String) -> void:
 	# boot order, so guard the lookup. GameLoop does not hold a reference to the
 	# active DynamicConversation — cancel_all is sufficient: the conversation's
 	# _safe await path takes its null fallback and its own teardown clears UI.
-	var _llm := get_node_or_null("/root/LLMService")
+	var _llm: Node = get_node_or_null("/root/LLMService") if is_inside_tree() else null
 	if _llm and _llm.has_method("cancel_all"):
 		_llm.cancel_all("scene_change")
 	# Idempotent UI/movement reset for any active conversation (cancel_all only
@@ -5197,30 +6635,16 @@ func _on_area_transition(target_map: String, spawn_point: String) -> void:
 	if _llm and _llm.has_method("abort_all_conversations"):
 		_llm.abort_all_conversations()
 
-	# If an interior is asking to "return to the village we came from", resolve
-	# the magic token to the saved origin map. Falls back to overworld if we
-	# somehow never set one (e.g. dev jump).
-	if target_map == "village_return":
-		if _village_origin_id != "":
-			target_map = _village_origin_id
-			# The interior's spawn name (inn_exit / shop_exit) is specific to
-			# interior types, but villages won't have those spawn points
-			# registered. Substitute a name the village does know.
-			spawn_point = "default"
-		else:
-			target_map = "overworld"
-			spawn_point = "default"
-
-	# Capture origin if entering an interior so its exit can route back.
-	if target_map in INTERIOR_MAP_IDS:
-		# Don't overwrite if we're already inside an interior (interior→interior
-		# isn't a thing today, but if it ever happens, keep the original village).
-		if not (_current_map_id in INTERIOR_MAP_IDS):
-			_village_origin_id = _current_map_id
+	# village_return keeps the origin map and, when we watched the player walk in, the tile they left.
+	var routed := _route_area_transition(target_map, spawn_point)
+	target_map = str(routed["map"])
+	spawn_point = str(routed["spawn"])
 
 	_set_current_map_id(target_map)
 	_spawn_point = spawn_point
-	_player_position = Vector2.ZERO
+	_player_position = routed["position"] as Vector2
+	_pending_facing = int(routed["facing"])
+	_position_floor = 0
 	# Battle return reads this latch; leaving the map must drop it or the next dungeon (any world) opens on the floor you walked out of.
 	_current_cave_floor = 1
 	_current_terrain = _get_terrain_for_map(target_map)
@@ -5290,6 +6714,7 @@ func _on_area_transition(target_map: String, spawn_point: String) -> void:
 			"Entered %s" % area_display_name,
 			area_ctx,
 		)
+	_companion_bark_on_area(target_map)
 	# Tick 252: fire the matching RebalanceDaemon trigger so daemon gets
 	# the area-transition signal it was designed to react to (not just
 	# the wipe/defeat/level_up triggers). TRIGGER_AREA_ENTERED was
@@ -5312,34 +6737,82 @@ func _on_area_transition(target_map: String, spawn_point: String) -> void:
 
 ## F8. Best-effort by design: a bundle missing a piece still helps, so nothing here may abort
 ## the write. The toast prints the ABSOLUTE path because a tester cannot act on "user://".
-func _write_feedback_bundle() -> void:
+func _write_feedback_bundle(out_dir: String = FeedbackBundle.DEFAULT_DIR) -> void:
 	var shot: Image = null
 	var vp := get_viewport()
 	if vp and vp.get_texture():
 		shot = vp.get_texture().get_image()
-	var path: String = FeedbackBundle.write_bundle(FeedbackBundle.collect_state(), shot)
+	var path: String = FeedbackBundle.write_bundle(FeedbackBundle.collect_state(), shot, out_dir)
 	if path == "":
 		push_warning("[FEEDBACK] bundle FAILED to write")
 		if Toast:
 			Toast.show(self, "Bug report FAILED — see the log", Toast.WARNING_COLOR)
+		_screenshot_cue(false)
 		return
 	print("[FEEDBACK] wrote %s" % path)
 	if Toast:
 		Toast.show(self, "Bug report saved to %s" % path)
+	_screenshot_cue(true)
+
+
+const SCREENSHOT_DIR := "user://screenshots"
+
+
+## F12's write half, separated from the capture so that a FAILURE CAN BE OBSERVED. `_take_screenshot`
+## cannot be driven in a test: a headless run has no viewport texture, so `get_image()` returns null
+## and the function returns before it ever writes. Taking the Image as an argument is the same shape
+## as `FeedbackBundle.write_bundle`, which is tested exactly this way.
+##
+## Returns {"path": <absolute path, or "" if nothing was written>, "reason": <"" on success>}.
+## Every refusal fills `reason`; see the sibling F8 bundle, which already told the player when it
+## failed while F12 flashed the success cue either way.
+static func write_screenshot(img: Image, out_dir: String = SCREENSHOT_DIR) -> Dictionary:
+	if img == null or img.is_empty():
+		return {"path": "", "reason": "there was nothing on screen to capture"}
+	## Deliberately NOT branching on make_dir's error. A folder that cannot be created makes the
+	## save below fail too, so a separate message for it would be a nicer sentence on a branch no
+	## test can reach — and `save_png`'s return is the one whose absence WAS the defect, so it is
+	## the one that has to be exercised. Both exits here are reachable and both are covered.
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	var timestamp: String = Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
+	var path: String = "%s/screenshot_%s.png" % [out_dir, timestamp]
+	var err: int = img.save_png(path)
+	if err != OK:
+		return {"path": "", "reason": "the file could not be written (%s)" % error_string(err)}
+	return {"path": ProjectSettings.globalize_path(path), "reason": ""}
+
+
+const SCREENSHOT_SFX := "screenshot_taken"
+
+
+## F12 and F8 both capture the screen and were silent either way; a capture that landed clicks a shutter, one that did not plays menu_error.
+func _screenshot_cue(landed: bool) -> void:
+	if SoundManager:
+		SoundManager.play_ui(SCREENSHOT_SFX if landed else "menu_error")
 
 
 func _take_screenshot() -> void:
 	"""Save a screenshot to user://screenshots/ with timestamp"""
-	var img = get_viewport().get_texture().get_image()
+	var tex: ViewportTexture = get_viewport().get_texture() if get_viewport() else null
+	var img: Image = tex.get_image() if tex else null
 	if not img:
 		print("[SCREENSHOT] Failed to capture viewport")
+		if Toast:
+			Toast.show_warning(self, "Screenshot failed — there was nothing on screen to capture")
+		_screenshot_cue(false)
 		return
-	DirAccess.make_dir_recursive_absolute("user://screenshots")
-	var timestamp = Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
-	var path = "user://screenshots/screenshot_%s.png" % timestamp
-	img.save_png(path)
-	var abs_path = ProjectSettings.globalize_path(path)
-	print("[SCREENSHOT] Saved: %s" % abs_path)
+	## The write was unchecked and the flash below fired regardless, so a screenshot that never
+	## landed looked exactly like one that did — and the log line claimed a path that held no file.
+	var wrote: Dictionary = write_screenshot(img)
+	if String(wrote.get("path", "")) == "":
+		var why: String = String(wrote.get("reason", ""))
+		push_warning("[SCREENSHOT] FAILED: %s" % why)
+		if Toast:
+			Toast.show_warning(self, "Screenshot failed — %s" % why)
+		_screenshot_cue(false)
+		return
+	print("[SCREENSHOT] Saved: %s" % wrote["path"])
+	_screenshot_cue(true)
 	# Flash feedback
 	var flash = ColorRect.new()
 	flash.color = Color(1, 1, 1, 0.5)
@@ -5364,13 +6837,13 @@ func _quick_save_with_toast() -> void:
 	if not SaveSystem.has_method("quick_save"):
 		return
 	if current_state == LoopState.AUTOGRIND:
-		Toast.show_warning(self, "Cannot quick-save during autogrind — stop grinding first")
+		_refuse_quick("Cannot quick-save during autogrind — stop grinding first")
 		return
 	if _in_exploration_transition():
-		Toast.show_warning(self, "Cannot quick-save mid-transition — wait for the scene to settle")
+		_refuse_quick("Cannot quick-save mid-transition — wait for the scene to settle")
 		return
 	if not SaveSystem.can_quick_save():
-		Toast.show_warning(self, "Cannot quick-save right now")
+		_refuse_quick("Cannot quick-save right now")
 		return
 	var ok: bool = SaveSystem.quick_save()
 	if ok:
@@ -5378,7 +6851,7 @@ func _quick_save_with_toast() -> void:
 		# to avoid double-toasting. (See _on_any_save_completed connection in _ready.)
 		print("[QUICKSAVE] F2 — quick save committed")
 	else:
-		Toast.show_warning(self, "Quick-save failed")
+		_refuse_quick("Quick-save failed")
 
 
 func _quick_load_with_toast() -> void:
@@ -5395,31 +6868,51 @@ func _quick_load_with_toast() -> void:
 	if not SaveSystem.has_method("load_game"):
 		return
 	if BattleManager and BattleManager.is_battle_active():
-		Toast.show_warning(self, "Cannot quick-load mid-battle")
+		_refuse_quick("Cannot quick-load mid-battle")
 		return
 	if current_state == LoopState.AUTOGRIND:
-		Toast.show_warning(self, "Cannot quick-load during autogrind — stop grinding first")
+		_refuse_quick("Cannot quick-load during autogrind — stop grinding first")
 		return
 	if _in_exploration_transition():
-		Toast.show_warning(self, "Cannot quick-load mid-transition — wait for the scene to settle")
+		_refuse_quick("Cannot quick-load mid-transition — wait for the scene to settle")
 		return
 	var slot: int = SaveSystem.get_most_recent_slot() if SaveSystem.has_method("get_most_recent_slot") else -1
 	if slot < 0:
-		Toast.show_warning(self, "No save to load")
+		_refuse_quick("No save to load")
 		return
 	var ok: bool = SaveSystem.load_game(slot)
 	if not ok:
-		Toast.show_warning(self, "Quick-load failed")
+		_refuse_quick("Quick-load failed: %s" % _load_failure_reason(slot))
 		return
 	# Rehydrate party + transition into the saved map (mirrors Continue path).
 	if not _restore_party_from_save_data():
-		Toast.show_warning(self, "Save data could not restore party")
+		_refuse_quick("Save data could not restore party")
 		return
 	Toast.show_success(self, "Loaded slot %d" % slot)
 	# Restart exploration to teleport the player to the saved position. AUTOGRIND returns above,
 	# so the state that skips this is BATTLE after VICTORY/DEFEAT — is_battle_active() is false there.
 	if current_state == LoopState.EXPLORATION:
 		_start_exploration()
+
+
+## F2/F3 said no only in a toast; every refusal is now heard as menu_error, the fleet's "can't do that".
+func _refuse_quick(text: String) -> void:
+	Toast.show_warning(self, text)
+	if SoundManager:
+		SoundManager.play_ui("menu_error")
+
+
+## A scripted boss fights in its own dungeon (cowir-main 2026-11-04): its monsters.json boss_terrain, else the shared "boss".
+static func boss_terrain_for(enemy_ids: Array) -> String:
+	if enemy_ids.is_empty():
+		return "boss"
+	var db: Dictionary = EncounterSystem.monster_database if EncounterSystem and not EncounterSystem.monster_database.is_empty() else {}
+	if db.is_empty():
+		var raw = JSON.parse_string(FileAccess.get_file_as_string("res://data/monsters.json"))
+		db = raw if raw is Dictionary else {}
+	var entry = db.get(str(enemy_ids[0]), {})
+	var t := str(entry.get("boss_terrain", "")) if entry is Dictionary else ""
+	return t if t != "" else "boss"
 
 
 func _get_terrain_for_map(map_id: String) -> String:
@@ -5540,6 +7033,7 @@ func _create_cave_scene() -> Node:
 	var cave_scene = WhisperingCaveRes.instantiate()
 	if _current_cave_floor > 1 and "current_floor" in cave_scene:
 		cave_scene.current_floor = _current_cave_floor
+		cave_scene.set_meta("restoring_floor", true)  # the cave must not override the floor it is being restored to
 		print("[CAVE] Restoring to floor %d" % _current_cave_floor)
 	# 2026-07-15 (task #23): floor descent must re-trigger the story
 	# cutscene check so the floor-gated ch.3 spotlights (rogue→mage→
@@ -5626,6 +7120,7 @@ func _create_dragon_cave(script_path: String) -> Node:
 		# Restore the floor we were on before battle
 		if _current_cave_floor > 1 and "current_floor" in cave_scene:
 			cave_scene.current_floor = _current_cave_floor
+			cave_scene.set_meta("restoring_floor", true)  # the cave must not override the floor it is being restored to
 			print("[CAVE] Restoring to floor %d" % _current_cave_floor)
 		return cave_scene
 	push_warning("%s not found, falling back to overworld" % script_path)
@@ -5637,12 +7132,13 @@ func _create_dragon_cave_from_script(script_res: GDScript) -> Node:
 	var cave_scene = script_res.new()
 	if _current_cave_floor > 1 and "current_floor" in cave_scene:
 		cave_scene.current_floor = _current_cave_floor
+		cave_scene.set_meta("restoring_floor", true)  # the cave must not override the floor it is being restored to
 		print("[CAVE] Restoring to floor %d" % _current_cave_floor)
 	return cave_scene
 
 
 func _create_tavern_scene() -> Node:
-	"""Create The Dancing Tonberry tavern interior scene"""
+	"""Create The Dancing Lantern tavern interior scene"""
 	return TavernInteriorScript.new()
 
 
@@ -5781,6 +7277,7 @@ func _open_autogrind_ui() -> void:
 	if _exploration_scene and _exploration_scene.has_method("pause"):
 		_exploration_scene.pause()
 
+	_set_field_hud_hidden(true)
 	# Create UI overlay in CanvasLayer
 	_autogrind_ui_layer = CanvasLayer.new()
 	_autogrind_ui_layer.layer = 50
@@ -5791,8 +7288,8 @@ func _open_autogrind_ui() -> void:
 	_autogrind_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_autogrind_ui_layer.add_child(_autogrind_ui)
 
-	# Get region name from current map
-	var region_name = _current_map_id.replace("_", " ").capitalize()
+	## The place's own name (locations.json), as the area banner and the save slot show it: "Cogsworth Junction", not "Steampunk Overworld".
+	var region_name: String = SaveSystem.location_display_name(_current_map_id)
 	_autogrind_ui.setup(party, region_name)
 
 	# Connect signals
@@ -5801,6 +7298,8 @@ func _open_autogrind_ui() -> void:
 	_autogrind_ui.grind_resume_requested.connect(_resume_autogrind)
 	_autogrind_ui.grind_stop_requested.connect(_on_autogrind_stop_requested)
 	_autogrind_ui.tier_cycle_requested.connect(_on_ui_tier_cycle_requested)
+	_autogrind_ui.visibility_changed.connect(_field_hud_steps_aside_for_console.bind(_autogrind_ui))
+	_autogrind_ui.tree_exited.connect(_field_hud_steps_aside_for_console.bind(_autogrind_ui))
 
 	SoundManager.play_ui("menu_open")
 	print("[AUTOGRIND] Config UI opened")
@@ -5812,8 +7311,17 @@ func _autogrind_ui_open() -> bool:
 	return _ui_is_showing(_autogrind_ui)
 
 
-static func _ui_is_showing(ui: Node) -> bool:
-	return ui != null and is_instance_valid(ui) and ui.is_inside_tree() and ("visible" in ui) and bool(ui.visible)
+## A screen GameLoop opens over the field that does not consume the overworld-menu toggle. Settings and
+## Party Chat leave the north face (and S) unhandled, so it reached the opener and the menu opened ON
+## TOP of them (measured 2026-10-02 on main). The autobattle editor is NOT listed: measured, neither its
+## pad north face nor S ever reaches this opener while it is up, so a term here could never fire.
+func _field_modal_open() -> bool:
+	return _ui_is_showing(_field_settings_menu) or _ui_is_showing(_party_chat_menu) or _ui_is_showing(_companion_ask_menu)
+
+
+## Untyped on purpose: a typed Node parameter rejects a FREED object before the body runs, aborting the caller's whole check.
+static func _ui_is_showing(ui) -> bool:
+	return ui != null and is_instance_valid(ui) and ui is Node and ui.is_inside_tree() and ("visible" in ui) and bool(ui.visible)
 
 
 ## ONE rule where four symptom-site patches used to live: the encounter guard, the victory
@@ -5834,6 +7342,34 @@ func _free_overlays_for_scene_change() -> void:
 			_on_autobattle_editor_closed()
 
 
+## Starting a grind brings the field HUD back; the console shows itself again on stop, so the tracker drew over its header (struktured .758).
+## Keyed on the console that SIGNALLED, not only the tracked one: his drawn console was one GameLoop no longer tracked.
+func _field_hud_steps_aside_for_console(console = null) -> void:
+	if console != null:
+		_signalled_console = console
+	_field_hud_follows_the_screen()
+
+
+## A full-screen panel owns the field: the same states that refuse the field-menu toggle, plus the menu itself.
+func _a_screen_owns_the_field() -> bool:
+	return _field_editor_open() or _field_modal_open() or (_overworld_menu != null and is_instance_valid(_overworld_menu)) \
+			or _ui_is_showing(_signalled_console)
+
+
+## The tracker and its siblings drew over the autogrind rules (adhoc, his 16:24 shots); every frame the HUD follows who owns the screen.
+func _field_hud_follows_the_screen() -> void:
+	if current_state != LoopState.EXPLORATION or _is_autogrinding:
+		return
+	if _a_screen_owns_the_field():
+		_set_field_hud_hidden(true)
+	elif not _menu_hidden_hud.is_empty():
+		_set_field_hud_hidden(false)
+
+
+func _process(_delta: float) -> void:
+	_field_hud_follows_the_screen()
+
+
 func _on_autogrind_ui_closed() -> void:
 	"""Handle autogrind UI close"""
 	if _autogrind_ui and is_instance_valid(_autogrind_ui):
@@ -5842,6 +7378,7 @@ func _on_autogrind_ui_closed() -> void:
 	if _autogrind_ui_layer and is_instance_valid(_autogrind_ui_layer):
 		_autogrind_ui_layer.queue_free()
 		_autogrind_ui_layer = null
+	_set_field_hud_hidden(false)
 
 	# If not grinding, resume exploration
 	if not _is_autogrinding:
@@ -5851,6 +7388,7 @@ func _on_autogrind_ui_closed() -> void:
 
 func _start_autogrind(config: Dictionary) -> void:
 	"""Start the autogrind session"""
+	_set_field_hud_hidden(false)
 	current_state = LoopState.AUTOGRIND
 	_is_autogrinding = true
 
@@ -5860,6 +7398,8 @@ func _start_autogrind(config: Dictionary) -> void:
 	add_child(_autogrind_controller)
 
 	# Connect controller signals
+	if not BattleManager.selection_turn_started.is_connected(_on_grind_turn_safety_check):
+		BattleManager.selection_turn_started.connect(_on_grind_turn_safety_check)
 	_autogrind_controller.grind_battle_requested.connect(_on_grind_battle_requested)
 	_autogrind_controller.grind_complete.connect(_on_grind_complete)
 	_autogrind_controller.grind_paused.connect(_on_autogrind_paused)
@@ -6014,7 +7554,10 @@ func _stop_autogrind(reason: String) -> void:
 	else:
 		current_state = LoopState.EXPLORATION
 		InputLockManager.pop_all()  # Clear any leaked locks
+	# The return can build a NEW field scene whose HUD was never hidden; the console is already up over it.
+	_field_hud_steps_aside_for_console()
 
+	await _after_the_stop_banner(reason)
 	_show_autogrind_summary(final_stats, reason)
 
 
@@ -6025,6 +7568,7 @@ func _on_grind_battle_requested(enemies: Array, terrain: String) -> void:
 		var player = _exploration_scene.get("player")
 		if player:
 			_player_position = player.position
+			_stamp_return_floor(_exploration_scene)
 
 	# Set terrain
 	_current_terrain = terrain
@@ -6057,10 +7601,31 @@ func _combatant_for_headless(data: Dictionary) -> Combatant:
 	var mtype: String = str(data.get("id", ""))
 	if mtype != "":
 		enemy.set_meta("monster_type", mtype)
+	## A dungeon floor's re-levelled spawn carries its level and scaled rewards, as BattleEnemySpawner's does.
+	if int(data.get("spawn_level", 0)) > 0:
+		enemy.set_meta("spawn_level", int(data["spawn_level"]))
+		enemy.set_meta("exp_reward", int(data.get("exp_reward", 0)))
+		enemy.set_meta("gold_reward", int(data.get("gold_reward", 0)))
+	# The spawner row carries these and the live spawner applies them; dropped here, every ground monster only ever
+	# basic-attacked and had no elemental weakness or resistance.
+	for w in data.get("weaknesses", []):
+		enemy.elemental_weaknesses.append(str(w))
+	for r in data.get("resistances", []):
+		enemy.elemental_resistances.append(str(r))
+	## The scaled row's corruption, as BattleEnemySpawner stores it: without it a corrupted grind's monsters bit only live.
+	var corruption: Variant = data.get("corruption_effects", [])
+	if corruption is Array and not (corruption as Array).is_empty():
+		enemy.set_meta("corruption_effects", (corruption as Array).duplicate())
+	var kit: Variant = data.get("abilities", [])
+	if kit is Array and not (kit as Array).is_empty():
+		enemy.job = {"abilities": (kit as Array).duplicate(), "name": str(data.get("name", "Enemy"))}
+		for aid in kit:
+			enemy.learned_abilities.append(str(aid))
 	return enemy
 
 
 func _resolve_headless_battle(enemy_data: Array) -> void:
+	_last_grind_enemies = _grind_enemy_ids(enemy_data)
 	var resolver = HeadlessBattleResolver.new()
 	## _on_grind_battle_requested stored the terrain one frame up; only the live branch was reading it.
 	resolver.terrain = _current_terrain
@@ -6072,7 +7637,10 @@ func _resolve_headless_battle(enemy_data: Array) -> void:
 	for data in enemy_data:
 		enemies.append(_combatant_for_headless(data))
 
+	resolver.safety_check = func(p: Array) -> String: return AutogrindSystem.safety_retreat_reason(p)
 	var result = resolver.resolve_battle(party, enemies)
+	if resolver.retreat_reason != "" and _autogrind_controller and is_instance_valid(_autogrind_controller):
+		_autogrind_controller.request_safety_retreat(resolver.retreat_reason)
 	## cowir-autogrind: the resolver has set termination_reason since cadence #19 and nothing read it.
 	if str(result.get("termination_reason", "")) == "stalemate" and AutogrindSystem.has_method("on_battle_stalemate"):
 		AutogrindSystem.on_battle_stalemate()
@@ -6082,6 +7650,8 @@ func _resolve_headless_battle(enemy_data: Array) -> void:
 		_autogrind_ui.append_resolver_log(result.get("log", []))
 	var victory = result.get("victory", false)
 	var exp_gained = result.get("exp_gained", 0)
+	if "last_area_level" in AutogrindSystem:
+		AutogrindSystem.last_area_level = int(result.get("area_level", 0))
 	# Tick 342: pick up gold_gained too — the resolver (tick 341) pre-applied
 	# gold_multiplier, so we just forward as-is.
 	var gold_gained_headless: int = int(result.get("gold_gained", 0))
@@ -6116,7 +7686,7 @@ func _resolve_headless_battle(enemy_data: Array) -> void:
 	if victory:
 		for member in party:
 			member.current_ap = 0
-			if member.is_alive and member.current_hp < member.max_hp:
+			if _autogrind_should_drink(member):
 				_autogrind_heal_member(member)
 			if member.is_alive and member.current_mp < member.max_mp * 0.5:
 				_autogrind_restore_mp(member)
@@ -6126,11 +7696,17 @@ func _resolve_headless_battle(enemy_data: Array) -> void:
 	# Forward to controller with headless-computed EXP + gold (tick 342:
 	# gold was previously dropped — empty items_gained dict meant the
 	# autogrind player got zero gold despite total_gold display).
+	## A headless fight never builds a console scene, so the meta-boss speaks into the feed around its row; read before on_battle_ended clears the data.
+	var boss_intro: Array = meta_boss_intro_lines(enemy_data)
+	var last_words: Array = meta_boss_defeat_lines(enemy_data) if victory else []
 	if _autogrind_controller and is_instance_valid(_autogrind_controller):
 		var items_gained: Dictionary = {"gold": gold_gained_headless}
 		for item_id in headless_item_drops:
 			items_gained[item_id] = int(headless_item_drops[item_id])
 		_autogrind_controller.on_battle_ended(victory, exp_gained, items_gained)
+		## A defeat or a stop rule ends the session INSIDE on_battle_ended, and grind_complete nulls the controller.
+		if not _is_autogrinding or _autogrind_controller == null or not is_instance_valid(_autogrind_controller):
+			return
 
 		var stats = _autogrind_controller.get_grind_stats()
 
@@ -6145,7 +7721,11 @@ func _resolve_headless_battle(enemy_data: Array) -> void:
 				summary_text += " [color=#ffcc44]+%d item%s[/color]" % [drop_count, "s" if drop_count > 1 else ""]
 		else:
 			summary_text = "[color=#ff4444]#%d Defeat[/color] (%d rounds) [color=#cc88ff]HEADLESS[/color]" % [stats.get("battles_won", 0), rounds]
+		_autogrind_battle_summaries.append_array(boss_intro)
 		_autogrind_battle_summaries.append(summary_text)
+		_autogrind_battle_summaries.append_array(last_words)
+		while _autogrind_battle_summaries.size() > 50:
+			_autogrind_battle_summaries.remove_at(0)
 		if _autogrind_battle_summaries.size() > 50:
 			_autogrind_battle_summaries.remove_at(0)
 
@@ -6201,10 +7781,13 @@ func _show_autogrind_transition() -> void:
 	battle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	battle_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	battle_label.set_anchors_preset(Control.PRESET_CENTER)
-	battle_label.add_theme_font_size_override("font_size", 32)
+	var card_px := TextScale.scaled(32)
+	battle_label.add_theme_font_size_override("font_size", card_px)
 	battle_label.add_theme_color_override("font_color", Color(1.0, 1.0, 0.4))
-	battle_label.position = Vector2(-100, -30)
-	battle_label.size = Vector2(200, 40)
+	var card_w := maxf(200.0, ThemeDB.fallback_font.get_string_size(battle_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, card_px).x + 16.0)
+	var card_h := maxf(40.0, _text_line_h(card_px))
+	battle_label.position = Vector2(-card_w * 0.5, -30)
+	battle_label.size = Vector2(card_w, card_h)
 	layer.add_child(battle_label)
 
 	if speed_text != "":
@@ -6212,11 +7795,13 @@ func _show_autogrind_transition() -> void:
 		speed_label.text = speed_text
 		speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		speed_label.set_anchors_preset(Control.PRESET_CENTER)
-		speed_label.add_theme_font_size_override("font_size", 20)
+		var speed_px := TextScale.scaled(20)
+		speed_label.add_theme_font_size_override("font_size", speed_px)
 		var color = Color(0.9, 0.3, 0.3) if speed_text == "TURBO" else Color(0.4, 0.9, 0.4)
 		speed_label.add_theme_color_override("font_color", color)
-		speed_label.position = Vector2(-60, 10)
-		speed_label.size = Vector2(120, 30)
+		var speed_w := maxf(120.0, ThemeDB.fallback_font.get_string_size(speed_text, HORIZONTAL_ALIGNMENT_LEFT, -1, speed_px).x + 16.0)
+		speed_label.position = Vector2(-speed_w * 0.5, -30 + card_h)
+		speed_label.size = Vector2(speed_w, maxf(30.0, _text_line_h(speed_px)))
 		layer.add_child(speed_label)
 
 	var tween = create_tween()
@@ -6227,6 +7812,7 @@ func _show_autogrind_transition() -> void:
 
 func _start_autogrind_battle(enemy_data: Array) -> void:
 	"""Start a battle scene with pre-configured autogrind enemies"""
+	_last_grind_enemies = _grind_enemy_ids(enemy_data)
 	_show_autogrind_transition()
 
 	# Remove old scene
@@ -6262,16 +7848,47 @@ func _start_autogrind_battle(enemy_data: Array) -> void:
 	# Wait for scene to be ready
 	await get_tree().process_frame
 
+	## A stop during that frame frees this scene, and battle_scene is untyped -- the calls below then dereference freed memory and SEGV instead of erroring.
+	if not _is_autogrinding or not is_instance_valid(battle_scene) or current_scene != battle_scene:
+		return
+
+	## The controls legend anchors bottom-right, which is where this scene's PARTY panel ends: measured
+	## 33,616 px of overlap at 720p, hiding the last two members' HP/MP for the whole grind.
+	_keep_controller_overlay_off_the_party_panel(battle_scene)
+
 	# Enable autogrind console mode (replaces battle log with grind stats feed)
 	battle_scene.enable_autogrind_console()
 
 	# Replay recent battle summaries into the new console
 	for summary_line in _autogrind_battle_summaries:
 		battle_scene.autogrind_console_log(summary_line)
+	for line in meta_boss_intro_lines(enemy_data):
+		battle_scene.autogrind_console_log(line)
 
 	# Show current stats block
 	if _autogrind_controller and is_instance_valid(_autogrind_controller):
 		battle_scene.update_autogrind_console_stats(_autogrind_controller.get_grind_stats())
+
+## A meta-boss speaks its intro into the console feed: an unattended grind never opens a panel that waits for a press.
+static func meta_boss_intro_lines(enemy_data: Array) -> Array:
+	return _meta_boss_lines(enemy_data, "intro")
+
+
+## A beaten meta-boss's `defeat` lines, for the console feed after its Victory row.
+static func meta_boss_defeat_lines(enemy_data: Array) -> Array:
+	return _meta_boss_lines(enemy_data, "defeat")
+
+
+static func _meta_boss_lines(enemy_data: Array, key: String) -> Array:
+	var out: Array = []
+	for d in enemy_data:
+		if not (d is Dictionary) or not (bool(d.get("is_meta_boss", false)) or bool(d.get("is_collapse_boss", false))):
+			continue
+		var dlg: Variant = d.get("dialogue", {})
+		for l in ((dlg as Dictionary).get(key, []) if dlg is Dictionary else []):
+			out.append("[color=#ff88ff]%s:[/color] %s" % [str(d.get("name", "?")), str(l)])
+	return out
+
 
 func _on_autogrind_battle_ended(victory: bool) -> void:
 	"""Handle battle end during autogrind"""
@@ -6293,10 +7910,11 @@ func _on_autogrind_battle_ended(victory: bool) -> void:
 				float(GameState.game_constants.get("exp_multiplier", 1.0)),
 				0.1, 10.0)
 		if not battle_results.is_empty():
-			# Authored parity: BM's actual per-character grant = base_exp * total_multiplier * exp_multiplier (BM:868). Report that same number as the dashboard telemetry.
-			var base_exp: int = int(battle_results.get("base_exp", 0))
-			var total_mult: float = float(battle_results.get("total_multiplier", 1.0))
-			exp_gained = int(base_exp * total_mult * exp_mult)
+			# Authored parity: report the largest per-character grant BM actually paid (over-level halving and the stomp gate are per member, so no product rebuilds it).
+			if battle_results.has("exp_granted_max"):
+				exp_gained = int(battle_results["exp_granted_max"])
+			else:
+				exp_gained = int(int(battle_results.get("base_exp", 0)) * float(battle_results.get("total_multiplier", 1.0)) * exp_mult)
 			# gold: BM.total_gold already has one_shot_gold_bonus * reward_multiplier * gold_multiplier applied (BM:743, post-cadence #22). Read as-is; re-multiplying here would double-apply.
 			items_gained["gold"] = int(battle_results.get("total_gold", 0))
 		else:
@@ -6333,16 +7951,21 @@ func _on_autogrind_battle_ended(victory: bool) -> void:
 		# Heal party using items (no free healing)
 		for member in party:
 			member.current_ap = 0
-			if member.is_alive and member.current_hp < member.max_hp:
+			if _autogrind_should_drink(member):
 				_autogrind_heal_member(member)
 			if member.is_alive and member.current_mp < member.max_mp * 0.5:
 				_autogrind_restore_mp(member)
 
 	# Per-character session EXP is recorded where it is paid, so the bar matches each wallet.
 
+	## on_battle_ended clears the meta-boss data, so its last words are read first.
+	var last_words: Array = meta_boss_defeat_lines([_autogrind_controller.get_current_meta_boss_data()]) if victory and _autogrind_controller and is_instance_valid(_autogrind_controller) else []
 	# Forward to controller
 	if _autogrind_controller and is_instance_valid(_autogrind_controller):
 		_autogrind_controller.on_battle_ended(victory, exp_gained, items_gained)
+		## A defeat or a stop rule ends the session INSIDE on_battle_ended, and grind_complete nulls the controller.
+		if not _is_autogrinding or _autogrind_controller == null or not is_instance_valid(_autogrind_controller):
+			return
 
 		var stats = _autogrind_controller.get_grind_stats()
 
@@ -6357,6 +7980,10 @@ func _on_autogrind_battle_ended(victory: bool) -> void:
 			summary_text = "[color=#ff4444]#%d Defeat[/color] (%d rounds)" % [stats.get("battles_won", 0), rounds]
 		_autogrind_battle_summaries.append(summary_text)
 		if _autogrind_battle_summaries.size() > 50:
+			_autogrind_battle_summaries.remove_at(0)
+		for line in last_words:
+			_autogrind_battle_summaries.append(line)
+		while _autogrind_battle_summaries.size() > 50:
 			_autogrind_battle_summaries.remove_at(0)
 
 		# Check for new injuries and warn
@@ -6436,6 +8063,9 @@ func _on_autogrind_battle_ended(victory: bool) -> void:
 func _on_grind_complete(reason: String) -> void:
 	"""Handle autogrind session completion"""
 	_is_autogrinding = false
+	BattleManager.autogrind_retreat = false
+	if BattleManager.selection_turn_started.is_connected(_on_grind_turn_safety_check):
+		BattleManager.selection_turn_started.disconnect(_on_grind_turn_safety_check)
 	## Same hoist as _stop_autogrind: this entry reaches the identical stranded state by its own
 	## route, so fixing only the other one leaves this one live.
 	BattleManager.turbo_mode = false
@@ -6490,7 +8120,94 @@ func _on_grind_complete(reason: String) -> void:
 	_show_grind_stop_notification(reason)
 
 	print("[AUTOGRIND] Grind complete: %s" % reason)
+	## struktured 2026-11-01: a grind that ended in a wipe left him on the field all-KO. A wipe is a wipe: the manual defeat flow takes it, field locked behind it.
+	if not _party_can_fight():
+		print("[AUTOGRIND] The grind ended in a party wipe — handing it to the defeat flow")
+		_free_overlays_for_scene_change()
+		## Retry re-fights the battle that wiped, never the last one played by hand, and says which.
+		if not _last_grind_enemies.is_empty():
+			_last_battle_enemies = _last_grind_enemies.duplicate()
+			_last_battle_is_encounter = true
+			_game_over_retry_against = _encounter_label(_last_battle_enemies)
+		var holding: Array[bool] = [true]
+		_hold_field_still_while(holding)
+		await _show_game_over_screen()
+		holding[0] = false
+		if InputLockManager:
+			InputLockManager.pop_lock(WIPE_FIELD_LOCK)
+		return
+	await _after_the_stop_banner(reason)
 	_show_autogrind_summary(final_stats, reason)
+
+
+## Each party turn of a watched grind battle asks the stop rules; one that fires turns the party to retreat (struktured 2026-11-01).
+func _on_grind_turn_safety_check(combatant: Combatant) -> void:
+	if not _is_autogrinding or BattleManager.autogrind_retreat or not (combatant in party):
+		return
+	if not (_autogrind_controller and is_instance_valid(_autogrind_controller)):
+		return
+	var reason: String = AutogrindSystem.safety_retreat_reason(party)
+	if reason == "":
+		return
+	BattleManager.autogrind_retreat = true
+	_autogrind_controller.request_safety_retreat(reason)
+	BattleManager.battle_log_message.emit("[color=%s]%s — the party falls back.[/color]" % [AccessibilityPalette.penalty_bbcode(), reason])
+
+
+## Monster ids of a grind battle's enemy rows (the rows carry their id under "id", older ones under "type").
+static func _grind_enemy_ids(enemy_data: Array) -> Array:
+	var ids: Array = []
+	for row in enemy_data:
+		if row is Dictionary:
+			var id: String = str((row as Dictionary).get("id", (row as Dictionary).get("type", "")))
+			if id != "":
+				ids.append(id)
+		elif row is String:
+			ids.append(row)
+	return ids
+
+
+## "Ice Wolf", "Goblin ×3", "Goblin ×2, Bat": the display names, counted, in first-seen order.
+func _encounter_label(ids: Array) -> String:
+	var order: Array = []
+	var counts: Dictionary = {}
+	for id in ids:
+		var name := str(id).replace("_", " ").capitalize()
+		var es: Node = get_node_or_null("/root/EncounterSystem")
+		if es != null and es.monster_database.has(str(id)):
+			name = str((es.monster_database[str(id)] as Dictionary).get("name", name))
+		if not counts.has(name):
+			order.append(name)
+		counts[name] = int(counts.get(name, 0)) + 1
+	var parts: Array = []
+	for n in order:
+		parts.append(n if counts[n] == 1 else "%s ×%d" % [n, counts[n]])
+	return ", ".join(parts)
+
+
+## struktured: "two yellow texts appeared on top of each other … I couldn't read them": the stop banner sat over the summary's rows.
+func _after_the_stop_banner(reason: String) -> void:
+	if "manual" in reason.to_lower() or not is_inside_tree():
+		return
+	## The summary's own lock, taken now so the field cannot walk into an encounter while the banner fades; dismiss pops it.
+	if InputLockManager:
+		InputLockManager.push_lock("autogrind_summary")
+	await get_tree().create_timer(GRIND_STOP_BANNER_SEC + 0.05, true, false, true).timeout
+	## The banner frees itself on GameLoop's own tween, a different clock: if that tween is held, the summary must not open under it.
+	if is_instance_valid(_grind_stop_banner):
+		_grind_stop_banner.queue_free()
+	_grind_stop_banner = null
+
+
+## The field stays still under a game-over screen shown on it: re-pushed each frame (a lock is reaped after 10 s), released once a battle owns the screen.
+const WIPE_FIELD_LOCK := "autogrind_wipe"
+func _hold_field_still_while(holding: Array[bool]) -> void:
+	while holding[0] and current_state == LoopState.EXPLORATION and is_inside_tree():
+		if InputLockManager:
+			InputLockManager.push_lock(WIPE_FIELD_LOCK)
+		await get_tree().process_frame
+	if InputLockManager:
+		InputLockManager.pop_lock(WIPE_FIELD_LOCK)
 
 
 func _play_grind_stop_sfx(reason: String) -> void:
@@ -6510,17 +8227,25 @@ func _play_grind_stop_sfx(reason: String) -> void:
 
 ## Full-screen flash + OS taskbar attention + loud sting so the player notices the grind stop even when tabbed out.
 ## Manual stops skip the fanfare — the player already knows.
+## How long the stop banner stays up (the flash in, then out); the summary waits this out so the two never stack.
+const GRIND_STOP_BANNER_SEC := 0.12 + 0.55
+
+
 func _show_grind_stop_notification(reason: String) -> void:
 	if "manual" in reason.to_lower():
 		return
-	SoundManager.play_ui("autogrind_stop_sting")
+	SoundManager.play_alert("autogrind_stop_sting")
 	# No-op on headless / unsupported platforms.
 	if DisplayServer.has_method("window_request_attention"):
 		DisplayServer.window_request_attention()
+	## Off the tree (a test's bare GameLoop) there is no viewport to measure and no tree to tween in.
+	if not is_inside_tree():
+		return
 
 	var layer := CanvasLayer.new()
 	layer.layer = 90
 	add_child(layer)
+	_grind_stop_banner = layer
 
 	var flash := ColorRect.new()
 	flash.color = Color(1.0, 0.95, 0.35, 0.0)
@@ -6534,16 +8259,16 @@ func _show_grind_stop_notification(reason: String) -> void:
 	if vp_size.x == 0:
 		vp_size = Vector2(1280, 720)
 	banner_bg.position = Vector2(0, vp_size.y * 0.42)
-	banner_bg.size = Vector2(vp_size.x, 56)
+	banner_bg.size = Vector2(vp_size.x, 56 + maxf(0.0, _text_line_h(TextScale.scaled(22)) - 24.0))
 	banner_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(banner_bg)
 
 	var banner_lbl := Label.new()
 	banner_lbl.text = "AUTOGRIND STOPPED — %s" % reason.to_upper()
 	banner_lbl.position = Vector2(0, vp_size.y * 0.42 + 16)
-	banner_lbl.size = Vector2(vp_size.x, 24)
+	banner_lbl.size = Vector2(vp_size.x, maxf(24.0, _text_line_h(TextScale.scaled(22))))
 	banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	banner_lbl.add_theme_font_size_override("font_size", 22)
+	banner_lbl.add_theme_font_size_override("font_size", TextScale.scaled(22))
 	banner_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
 	banner_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(banner_lbl)
@@ -6551,7 +8276,7 @@ func _show_grind_stop_notification(reason: String) -> void:
 	var tween := create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(flash, "color:a", 0.55, 0.12)
-	tween.chain().tween_property(flash, "color:a", 0.0, 0.55)
+	tween.chain().tween_property(flash, "color:a", 0.0, GRIND_STOP_BANNER_SEC - 0.12)
 	tween.chain().tween_callback(func():
 		if is_instance_valid(layer):
 			layer.queue_free()
@@ -6621,20 +8346,28 @@ func _on_autogrind_paused() -> void:
 	# Update overlay to show paused state
 	var summary = _autogrind_overlay.get_node_or_null("SummaryLabel") if _autogrind_overlay and is_instance_valid(_autogrind_overlay) else null
 	if summary:
-		summary.text = "|| PAUSED — Press P to Resume"
+		## Was "Press P" for everyone; a pad resumes on battle_toggle_auto and has no P.
+		summary.text = "|| PAUSED — Press %s to Resume" % AutogrindInputHelper.pause_hint()
 		summary.add_theme_color_override("font_color", Color(1.0, 0.7, 0.3))
 
-	_show_autogrind_toast("Autogrind paused. Press P to resume.")
+	if _autogrind_dashboard and is_instance_valid(_autogrind_dashboard) and _autogrind_dashboard.has_method("set_paused"):
+		_autogrind_dashboard.set_paused(true)
+	## One derivation shared by both surfaces, so the badge can never name a different button than the
+	## toast did -- and so the count this file's pause-hint guard pins does not move.
+	_show_autogrind_paused_badge("Autogrind paused. Press %s to resume." % AutogrindInputHelper.pause_hint())
 	SoundManager.play_ui("grind_stop_manual")
 	print("[AUTOGRIND] Session paused")
 
 
 func _on_autogrind_resumed() -> void:
 	"""Handle autogrind session resume."""
+	if _autogrind_dashboard and is_instance_valid(_autogrind_dashboard) and _autogrind_dashboard.has_method("set_paused"):
+		_autogrind_dashboard.set_paused(false)
 	var summary = _autogrind_overlay.get_node_or_null("SummaryLabel") if _autogrind_overlay and is_instance_valid(_autogrind_overlay) else null
 	if summary:
 		summary.add_theme_color_override("font_color", Color(1.0, 1.0, 0.4))
 
+	_hide_autogrind_paused_badge()
 	SoundManager.play_ui("autobattle_on")
 	SoundManager.play_music("autogrind")
 	print("[AUTOGRIND] Session resumed")
@@ -6800,9 +8533,11 @@ func _show_region_warp_transition(world_num: int, world_name: String) -> void:
 	var title = Label.new()
 	title.text = "REGION CRACKED"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.position = Vector2(0, vp_size.y * 0.35)
-	title.size = Vector2(vp_size.x, 40)
-	title.add_theme_font_size_override("font_size", 28)
+	var warp_top: float = vp_size.y * 0.35
+	var title_h := maxf(40.0, _text_line_h(TextScale.scaled(28)))
+	title.position = Vector2(0, warp_top)
+	title.size = Vector2(vp_size.x, title_h)
+	title.add_theme_font_size_override("font_size", TextScale.scaled(28))
 	title.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3))
 	title.modulate.a = 0.0
 	layer.add_child(title)
@@ -6811,9 +8546,10 @@ func _show_region_warp_transition(world_num: int, world_name: String) -> void:
 	var subtitle = Label.new()
 	subtitle.text = "Warping to World %d: %s" % [world_num, world_name]
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.position = Vector2(0, vp_size.y * 0.35 + 40)
-	subtitle.size = Vector2(vp_size.x, 30)
-	subtitle.add_theme_font_size_override("font_size", 18)
+	var sub_h := maxf(30.0, _text_line_h(TextScale.scaled(18)))
+	subtitle.position = Vector2(0, warp_top + title_h)
+	subtitle.size = Vector2(vp_size.x, sub_h)
+	subtitle.add_theme_font_size_override("font_size", TextScale.scaled(18))
 	subtitle.add_theme_color_override("font_color", Color(1.0, 1.0, 0.4))
 	subtitle.modulate.a = 0.0
 	layer.add_child(subtitle)
@@ -6822,9 +8558,9 @@ func _show_region_warp_transition(world_num: int, world_name: String) -> void:
 	var hint = Label.new()
 	hint.text = "Enemy adaptation reset — fresh hunting grounds!"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.position = Vector2(0, vp_size.y * 0.35 + 76)
-	hint.size = Vector2(vp_size.x, 24)
-	hint.add_theme_font_size_override("font_size", 13)
+	hint.position = Vector2(0, warp_top + title_h + sub_h + 6.0)
+	hint.size = Vector2(vp_size.x, maxf(24.0, _text_line_h(TextScale.scaled(14))))
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", Color(0.5, 0.9, 0.5))
 	hint.modulate.a = 0.0
 	layer.add_child(hint)
@@ -6867,7 +8603,9 @@ func _create_autogrind_overlay() -> void:
 	if vp_size.x == 0 or vp_size.y == 0:
 		vp_size = Vector2(1280, 720)
 
-	var bar_height = 148.0
+	## The stats strip grows with Text Size; the bar and the hints below it make room by its real height (42 at 1.0x).
+	var strip_h: float = AutogrindStatsStrip.height_for_width(vp_size.x - 8)
+	var bar_height = 148.0 + maxf(0.0, strip_h - 42.0)
 	var bar_bg = ColorRect.new()
 	bar_bg.color = Color(0.03, 0.02, 0.06, 0.85)
 	bar_bg.position = Vector2(0, vp_size.y - bar_height)
@@ -6912,7 +8650,7 @@ func _create_autogrind_overlay() -> void:
 		name_lbl.name = "Name_%d" % i
 		name_lbl.text = member.combatant_name.left(8)
 		name_lbl.position = Vector2(x, 0)
-		name_lbl.add_theme_font_size_override("font_size", 10)
+		name_lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		name_lbl.add_theme_color_override("font_color", Color(0.8, 0.8, 0.9))
 		party_container.add_child(name_lbl)
 
@@ -6954,7 +8692,7 @@ func _create_autogrind_overlay() -> void:
 	log_rtl.scroll_following = true
 	log_rtl.position = Vector2(vp_size.x * 0.55, vp_size.y - bar_height + 30)
 	log_rtl.size = Vector2(vp_size.x * 0.43, 28)
-	log_rtl.add_theme_font_size_override("normal_font_size", 9)
+	log_rtl.add_theme_font_size_override("normal_font_size", TextScale.scaled(14))
 	log_rtl.add_theme_color_override("default_color", Color(0.7, 0.7, 0.8))
 	log_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_autogrind_overlay.add_child(log_rtl)
@@ -6963,16 +8701,16 @@ func _create_autogrind_overlay() -> void:
 	var strip = AutogrindStatsStrip.new()
 	strip.name = "StatsStrip"
 	strip.position = Vector2(4, vp_size.y - bar_height + 62)
-	strip.size = Vector2(vp_size.x - 8, 42)
+	strip.size = Vector2(vp_size.x - 8, strip_h)
 	_autogrind_overlay.add_child(strip)
 
 	# Control hints
 	var hints = Label.new()
 	hints.name = "HintsLabel"
 	hints.text = AutogrindInputHelper.grind_hud_strip()
-	hints.position = Vector2(16, vp_size.y - bar_height + 112)
+	hints.position = Vector2(16, vp_size.y - bar_height + 112 + maxf(0.0, strip_h - 42.0))
 	hints.size = Vector2(vp_size.x - 32, 24)
-	hints.add_theme_font_size_override("font_size", 13)
+	hints.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hints.add_theme_color_override("font_color", Color(0.6, 0.6, 0.7))
 	hints.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_autogrind_overlay.add_child(hints)
@@ -7067,6 +8805,7 @@ func _update_autogrind_overlay(stats: Dictionary) -> void:
 
 
 func _destroy_autogrind_overlay() -> void:
+	_hide_autogrind_paused_badge()
 	if _autogrind_overlay and is_instance_valid(_autogrind_overlay):
 		_autogrind_overlay.queue_free()
 		_autogrind_overlay = null
@@ -7091,6 +8830,17 @@ func _show_controller_overlay(context: Dictionary) -> void:
 
 	_controller_overlay.set_context(context)
 	_controller_overlay.visible = true
+
+
+## The legend outlives any one battle, so the rect it avoids is re-declared per scene and dropped when
+## there is no panel to avoid -- otherwise it would keep dodging a panel that is no longer on screen.
+func _keep_controller_overlay_off_the_party_panel(scene: Node) -> void:
+	if not _controller_overlay or not is_instance_valid(_controller_overlay):
+		return
+	if not _controller_overlay.has_method("set_keep_clear_rect"):
+		return
+	var panel: Control = scene.get_node_or_null("UI/PartyStatusPanel") if scene != null and is_instance_valid(scene) else null
+	_controller_overlay.set_keep_clear_rect(panel.get_global_rect() if panel != null else Rect2())
 
 
 func _hide_controller_overlay() -> void:
@@ -7133,6 +8883,9 @@ func _show_autogrind_dashboard() -> void:
 	if _autogrind_controller and is_instance_valid(_autogrind_controller):
 		if _autogrind_dashboard.has_method("set_ludicrous_mode"):
 			_autogrind_dashboard.set_ludicrous_mode(_autogrind_controller.headless_mode)
+		## A dashboard opened mid-pause (tier cycle) must say so too.
+		if _autogrind_dashboard.has_method("set_paused"):
+			_autogrind_dashboard.set_paused(_autogrind_controller.is_paused())
 
 	print("[AUTOGRIND] Dashboard shown (Tier 2)")
 
@@ -7186,9 +8939,24 @@ func _autogrind_item_bag(member: Combatant) -> Array:
 
 
 ## Between battles the drink is the item itself, taken from the shared bag. The leader holds the drops.
+## A scratch used to be enough: every damaged member drank after every fight, and seven starting
+## items were gone by battle 2-3, which ended sessions on the item_depleted rule rather than on play.
+## Half, matching the MP line directly below both call sites, which has always gated at 0.5.
+const AUTOGRIND_HEAL_AT: float = 0.5
+
+
+## Shared by BOTH post-battle heal loops -- they are the sibling pair this rule must not drift across.
+func _autogrind_should_drink(member: Combatant) -> bool:
+	if member == null or not is_instance_valid(member) or not member.is_alive:
+		return false
+	if member.max_hp <= 0:
+		return false
+	return float(member.current_hp) < float(member.max_hp) * AUTOGRIND_HEAL_AT
+
+
 func _autogrind_heal_member(member: Combatant) -> void:
 	var bag: Array = _autogrind_item_bag(member)
-	for item_id in AutogrindSystem.HEAL_PARTY_ITEM_ORDER:
+	for item_id in AutogrindSystem.heal_items_by_preference(member, bag):
 		if ItemSystem == null or ItemSystem.party_item_count(bag, item_id) <= 0:
 			continue
 		var before := member.current_hp
@@ -7246,6 +9014,10 @@ func _resume_autogrind() -> void:
 
 	# Start autogrind first (this resets system state to zero)
 	_start_autogrind(config)
+	## A party under a stop rule ends the session inside that call. Restoring onto it and clearing the snapshot deleted the paused session.
+	if not _is_autogrinding or _autogrind_controller == null or not is_instance_valid(_autogrind_controller):
+		print("[AUTOGRIND] Resume ended during start — snapshot kept")
+		return
 
 	# THEN restore system state on top (overrides the zeros from start_autogrind)
 	AutogrindSystem.restore_system_from_snapshot(sys_data)
@@ -7291,6 +9063,19 @@ func _get_milestone_text(battles: int) -> String:
 		50: return "DEEP GRIND — Maximum adaptation reached!"
 		100: return "LEGENDARY SESSION — Reality is bending..."
 		_: return "Milestone: %d battles!" % battles
+
+
+func _load_failure_reason(slot: int) -> String:
+	"""SaveSystem's own diagnosis of the last failed load, or a bounded fallback.
+
+	Pulled rather than taken from a `load_failed` listener: SaveScreen's load path already
+	writes its own banner, so a broadcast handler would double-toast the case that is already
+	covered. Read immediately after load_game(), which clears the field on entry.
+	"""
+	var why: String = ""
+	if SaveSystem and SaveSystem.has_method("last_load_reason"):
+		why = str(SaveSystem.last_load_reason())
+	return why if why != "" else "the save in slot %d would not load" % slot
 
 
 func _on_any_save_failed(reason: String) -> void:
@@ -7409,6 +9194,71 @@ func _on_bestiary_kill_milestone(_monster_id: String, monster_name: String, coun
 	Toast.show_success(self, "%d %s defeated!" % [count, _pluralize_monster_name(monster_name)])
 
 
+## A paused grind returns the player to the overworld, and its ONLY paused signal was a toast that
+## fades after 2.8s -- so a paused session became indistinguishable from a lost one. Same place, same
+## styling as that toast; it simply never fades out.
+func _show_autogrind_paused_badge(text: String) -> void:
+	_hide_autogrind_paused_badge()
+	_autogrind_paused_layer = CanvasLayer.new()
+	_autogrind_paused_layer.layer = 80
+	add_child(_autogrind_paused_layer)
+
+	var vp_size: Vector2 = get_viewport().get_visible_rect().size
+	if vp_size.x == 0:
+		vp_size = Vector2(1280, 720)
+
+	## It carries its OWN background instead of hunting for a free band. Measured: the first two
+	## placements both landed on the battle hint panel (y 8..110) or the toast lane (y=80), and a
+	## permanent badge cannot win a fight for space against transient panels it does not know about.
+	var panel := PanelContainer.new()
+	panel.name = "PausedBadgePanel"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.06, 0.05, 0.02, 0.93)
+	box.border_color = Color(1.0, 0.7, 0.3, 0.95)
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(6)
+	box.content_margin_left = 18.0
+	box.content_margin_right = 18.0
+	box.content_margin_top = 6.0
+	box.content_margin_bottom = 6.0
+	panel.add_theme_stylebox_override("panel", box)
+
+	var label := Label.new()
+	label.name = "PausedBadgeLabel"
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", TextScale.scaled(20))
+	## The colour the orphaned overlay's own paused label used, kept so the intent survives it.
+	label.add_theme_color_override("font_color", Color(1.0, 0.7, 0.3))
+	panel.add_child(label)
+
+	_autogrind_paused_layer.add_child(panel)
+	panel.reset_size()
+	panel.position = Vector2(roundf((vp_size.x - panel.size.x) * 0.5), 20.0)
+	panel.modulate.a = 0.0
+
+	var fade := create_tween()
+	fade.tween_property(panel, "modulate:a", 1.0, 0.3)
+	## Bound to the panel so a teardown kills the loop instead of leaving it tweening a freed node.
+	var pulse := create_tween().bind_node(panel).set_loops()
+	pulse.tween_interval(0.3)
+	pulse.tween_property(panel, "modulate:a", 0.6, 0.8)
+	pulse.tween_property(panel, "modulate:a", 1.0, 0.8)
+
+
+func _hide_autogrind_paused_badge() -> void:
+	if _autogrind_paused_layer and is_instance_valid(_autogrind_paused_layer):
+		_autogrind_paused_layer.queue_free()
+	_autogrind_paused_layer = null
+
+
+## One line's drawn height at a font size: single-line text clamps to exactly this, so offsets stack from it.
+static func _text_line_h(px: int) -> float:
+	return ThemeDB.fallback_font.get_height(px)
+
+
 func _show_autogrind_toast(text: String) -> void:
 	var layer = CanvasLayer.new()
 	layer.layer = 80
@@ -7421,8 +9271,9 @@ func _show_autogrind_toast(text: String) -> void:
 	if vp_size.x == 0:
 		vp_size = Vector2(1280, 720)
 	label.position = Vector2(0, 80)
-	label.size = Vector2(vp_size.x, 40)
-	label.add_theme_font_size_override("font_size", 20)
+	var toast_h := maxf(40.0, _text_line_h(TextScale.scaled(20)))
+	label.size = Vector2(vp_size.x, toast_h)
+	label.add_theme_font_size_override("font_size", TextScale.scaled(20))
 	label.add_theme_color_override("font_color", Color(1.0, 1.0, 0.4))
 	label.modulate.a = 0.0
 	layer.add_child(label)
@@ -7431,8 +9282,8 @@ func _show_autogrind_toast(text: String) -> void:
 	shadow.text = text
 	shadow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	shadow.position = Vector2(2, 82)
-	shadow.size = Vector2(vp_size.x, 40)
-	shadow.add_theme_font_size_override("font_size", 20)
+	shadow.size = Vector2(vp_size.x, toast_h)
+	shadow.add_theme_font_size_override("font_size", TextScale.scaled(20))
 	shadow.add_theme_color_override("font_color", Color(0, 0, 0, 0.6))
 	shadow.modulate.a = 0.0
 	layer.add_child(shadow)

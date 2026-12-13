@@ -13,6 +13,14 @@ const MAP_WIDTH: int = 24
 const MAP_HEIGHT: int = 20
 
 
+## Drawn building art per block, keyed by the block's top-left cell (manifest building_art, T1).
+const BUILDING_ART := {
+	Vector2i(5, 4): "grimhollow_inn",
+	Vector2i(12, 4): "grimhollow_chapel",
+	Vector2i(15, 8): "grimhollow_curios",
+}
+
+
 ## ---- BaseVillage hooks ----
 
 func _get_area_id() -> String:
@@ -27,8 +35,11 @@ func _get_map_pixel_size() -> Vector2i:
 	return Vector2i(MAP_WIDTH * TILE_SIZE, MAP_HEIGHT * TILE_SIZE)
 
 
+## ⛔ WAS (10,8), WHERE Madame Hex and the crystal stole from each other, three approach cells each way. Interaction is nearest-by-anchor and SAVE_RADIUS is 48 px — 1.5
+## cells — so a crystal contests presses well beyond its own tile. Smallest move that resolves
+## correctly in BOTH directions under the real probe, out of candidates ordered by distance.
 func _get_save_point_position() -> Vector2:
-	return Vector2(10 * TILE_SIZE,8 * TILE_SIZE)
+	return Vector2(11 * TILE_SIZE, 9 * TILE_SIZE)
 
 
 func _get_player_spawn_fallback() -> Vector2:
@@ -184,8 +195,8 @@ func _setup_buildings() -> void:
 	_add_interior_door("WitchHutDoor", "grimhollow_witch_hut", "Enter Witch's Hut", Vector2(6 * TILE_SIZE,11 * TILE_SIZE))
 	# === LANTERN DEBT OFFICE DOOR ===
 	# South face of the CCC building (cols 13-15, rows 6-8) — where the swamp's light is loaned.
-	spawn_points["lantern_exit"] = Vector2(16 * TILE_SIZE,11.5 * TILE_SIZE)
-	_add_interior_door("LanternDebtDoor", "grimhollow_lantern_debt", "Enter Lantern Debt Office", Vector2(16 * TILE_SIZE,10.5 * TILE_SIZE))
+	spawn_points["lantern_exit"] = Vector2(19 * TILE_SIZE,9.5 * TILE_SIZE)
+	_add_interior_door("LanternDebtDoor", "grimhollow_lantern_debt", "Enter Lantern Debt Office", Vector2(19 * TILE_SIZE,8.5 * TILE_SIZE))  ## beside Cursed Curios, not on its facade; this side clears Swamp Witch Murk and every walker's line
 
 
 	# The dark one: lamps are the character here, and the pit head is where the gear sits.
@@ -200,6 +211,12 @@ func _setup_buildings() -> void:
 	_add_prop(VillagePropScript.Kind.BARREL, Vector2i(9, 11))
 	_add_prop(VillagePropScript.Kind.FENCE, Vector2i(4, 16))
 	_add_prop(VillagePropScript.Kind.FENCE, Vector2i(5, 16))
+	# The waterside notice stands at the swamp's edge, read from the path below it.
+	_add_prop(VillagePropScript.Kind.SIGNPOST, Vector2i(10, 10))
+	## LAST, so it defers to every building above. Rotten slate.
+	_spawn_building_art(BUILDING_ART)
+	_spawn_house_facades(["R", "C", "D"], [Color(0.30, 0.24, 0.36), Color(0.26, 0.30, 0.26)], "timber")
+
 
 func _setup_treasures() -> void:
 	# Phoenix Down in cemetery
@@ -252,7 +269,16 @@ func _setup_npcs() -> void:
 		"Fifty gold for what comes next. Free preview: another boss fight.",
 		"It is always another boss fight. I have raised my prices accordingly."
 	]
-	var hex = _create_npc("Madame Hex", "elder", Vector2(10 * TILE_SIZE,7 * TILE_SIZE), _hex_post if _after_cave_done else _hex_pre)
+	# After Mordaine: the news reaches Grimhollow. Reads every flag namespace, like the spine gate.
+	var _chancellor_gs = get_node_or_null("/root/GameState")
+	var _chancellor_gone: bool = _chancellor_gs != null and _chancellor_gs.is_story_flag_set("world1_mordaine_defeated")
+	var _hex_after_chancellor := [
+		"The cards told me the Chancellor would fall. I said nothing. Nobody pays for good news.",
+		"*turns a card* The Tower. Of course it's the Tower. It's always the Tower.",
+		"*turns another* ...That one I don't recognise. It has the same face as the first one.",
+		"Go on through your portal. I'll keep reading. Someone should."
+	]
+	var hex = _create_npc("Madame Hex", "elder", Vector2(10 * TILE_SIZE,7 * TILE_SIZE), _hex_after_chancellor if _chancellor_gone else (_hex_post if _after_cave_done else _hex_pre))
 	npcs.add_child(hex)
 
 	# Undead Shopkeeper Mort (deadpan)
@@ -292,7 +318,7 @@ func _setup_npcs() -> void:
 		"And things that are bigger have more room in them for other things.",
 		"...Congratulations, probably? That is usually what a bigger file means."
 	]
-	var wednesday = _create_npc("Creepy Child Wednesday", "child", Vector2(8 * TILE_SIZE,11 * TILE_SIZE), _wednesday_post if _after_cave_done else _wednesday_pre)
+	var wednesday = _create_npc("Creepy Child Wednesday", "child", Vector2(8 * TILE_SIZE,12 * TILE_SIZE), _wednesday_post if _after_cave_done else _wednesday_pre)
 	npcs.add_child(wednesday)
 
 	# Ghost Barkeep Claude (friendly)
@@ -306,15 +332,24 @@ func _setup_npcs() -> void:
 
 	# Nervous Gravedigger Earl (anxious)
 	var earl = _create_npc("Gravedigger Earl", "villager", Vector2(5 * TILE_SIZE,14 * TILE_SIZE), [
-		"Please don't use Raise on the graves.",
+		"Please don't cast Anima Reddita on the graves.",
 		"Last time someone did that, we had a UNION issue.",
 		"The undead demanded dental coverage.",
 		"Do you know how much dental costs for someone with NO TEETH?!"
 	])
 	npcs.add_child(earl)
 
+	# Post-dragon: the village noticed. Reads every flag namespace, like the spine gate.
+	var _umbraxis_gs = get_node_or_null("/root/GameState")
+	var _umbraxis_down: bool = _umbraxis_gs != null and _umbraxis_gs.is_story_flag_set("shadow_dragon_defeated")
+	var _murk_post_dragon := [
+		"The shadow dragon is gone. The swamp is quieter. I don't trust it.",
+		"No more null pointers in my dreams. Just regular nightmares now. A relief.",
+		"It spoke in broken promises. You kept one, apparently.",
+		"...Just kidding about not trusting it. Mostly."
+	]
 	# Swamp Witch Murk (warnings)
-	var murk = _create_npc("Swamp Witch Murk", "elder", Vector2(14 * TILE_SIZE,12 * TILE_SIZE), [
+	var murk = _create_npc("Swamp Witch Murk", "elder", Vector2(14 * TILE_SIZE,12 * TILE_SIZE), _murk_post_dragon if _umbraxis_down else [
 		"The shadow dragon speaks in null pointers and broken promises.",
 		"Fun at parties though.",
 		"It lives in the darkest cave to the northeast.",
@@ -332,13 +367,14 @@ func _setup_npcs() -> void:
 	])
 	# Without this the quest is UNSTARTABLE — QuestSystem.gd:125 matches npc_id to giver.npc_id.
 	trude.npc_id = "miner_trude"
+	trude.sprite_archetype = "young_woman"  ## pinned: the name-hash pair drew the other sex
 	npcs.add_child(trude)
 
 	_add_quest_examine_point("w1_grimhollow_foremans_ledger",
 		"quest_w1_grimhollow_foremans_ledger_accepted", "Read the ledger",
 		"'Reallocated.' The word sits in a column that used to say WHERE. Not the foreman's hand — the letters lean like a court clerk's.",
 		"The mine office. A ledger lies open, turned to a page nobody here wrote.",
-		Vector2(21 * TILE_SIZE,10 * TILE_SIZE))
+		Vector2(21.5 * TILE_SIZE,10.5 * TILE_SIZE))
 
 
 ## Arbiter of Steel — L8 masterite guarding the mine approach as a
@@ -352,8 +388,19 @@ func _place_masterite_arbiter() -> void:
 	var arbiter = MasteriteScript.new()
 	arbiter.archetype = "arbiter"
 	arbiter.monster_id = "masterite_arbiter_medieval"
+	# Its quest is offered only after the Rat King, so the fight waits too (#406: a new game walked into it).
+	arbiter.prereq_flag = "cave_rat_king_defeated"
 	arbiter.display_name = "Arbiter of Steel"
 	arbiter.cutscene_id = "world1_arbiter_encounter"
 	arbiter.quest_flag = "quest_w1_grimhollow_ledger_read"
-	arbiter.position = Vector2(16 * TILE_SIZE,12 * TILE_SIZE)
+	arbiter.position = Vector2(15.5 * TILE_SIZE,11.5 * TILE_SIZE)
 	npcs.add_child(arbiter)
+
+
+## Ambient walkers: their lines are derived from this map's ground (BaseVillage._walker_runs).
+func _get_ambient_walkers() -> Array:
+	return [
+		{"name": "Lamplighter Nell", "archetype": "old_woman", "line": "I light them, the fog eats them, I light them again. Steady work."},
+		{"name": "Mourner-for-Hire Bastien", "archetype": "young_man", "line": "Two silver a funeral. Four if you want the good wailing."},
+		{"name": "Wisp the Boy", "archetype": "child", "line": "Mum says don't follow the floating lights. I am a floating light. Checkmate."},
+	]

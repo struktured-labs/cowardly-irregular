@@ -33,10 +33,18 @@ var _fire_frames: Array[ImageTexture] = []
 var _fire_frame: int = 0
 var _fire_timer: float = 0.0
 const FIRE_SPEED: float = 0.12
+## Each drawn fire frame's heat (manifest), so the hearth light pulses with the drawing; empty for the procedural flame.
+var _fire_heat: Array[float] = []
+const FIRE_LIGHT_ENERGY: float = 0.9
 
 ## Fireplace light flicker
 var _fire_light: PointLight2D
 var _fire_time: float = 0.0
+
+## The room's one light rig: darkness for the lamps to read against, the day clock, the night.
+var lighting: InteriorLighting
+## Flat things underfoot (a rug, a door mat, contact shadows): drawn after the floor and before anyone who stands on them.
+var _floor_pieces: Node2D
 
 ## Spawn points (grid coords)
 var spawn_points: Dictionary = {
@@ -49,6 +57,7 @@ var spawn_points: Dictionary = {
 ## W = half-timbered wall, . = wood plank floor
 ## h = stone hearth tile, c = carpet runner tile
 ## D = entrance door (south), U = stairs-up blocker
+const SOLID_GLYPHS := "DU"
 const INN_LAYOUT = [
 	"WWWWWWWWWWWWWWWWWWWW",
 	"W..................W",
@@ -79,19 +88,27 @@ func _ready() -> void:
 	# Interiors are never Mode 7 — clear the static so the overworld boost cannot leak in.
 	Mode7Overlay.is_active = false
 	Mode7Overlay.camera_angle = 0.0  # Defense-in-depth: OverworldPlayer reads this UNCONDITIONALLY, so a leaked non-zero angle would rotate interior movement.
+	# Furniture and people sort by their feet, so the player walks BEHIND a chair and in front of it (the village pass, indoors).
+	y_sort_enabled = true
 	_setup_tilemap()
+	_floor_pieces = Node2D.new()
+	_floor_pieces.name = "FloorPieces"
+	add_child(_floor_pieces)
 	_setup_decorations()
 	_setup_fireplace_anim()
 	_setup_npcs()
 	# msg 2764: sweep NPCs off walls + furniture footprints so no one
 	# ends up standing on a table. Shared utility with BaseInterior.
 	InteriorPlacementSweep.sweep(self, npcs, decorations, INN_LAYOUT, "inn_interior")
+	InteriorStroll.assign.call_deferred(self, npcs, decorations, INN_LAYOUT)
 	_create_rest_interactable()
 	_create_fireplace_secret()
 	_setup_transitions()
 	_setup_player()
 	_setup_camera()
 	_setup_controller()
+	# Walls, the desk block and the stairs are solid; the hearth keeps its own body.
+	InteriorWalls.build(self, INN_LAYOUT, SOLID_GLYPHS)
 
 	if SoundManager:
 		SoundManager.play_area_music("interior_inn")
@@ -115,39 +132,19 @@ func _setup_tilemap() -> void:
 	tileset.tile_size = Vector2i(TILE_SIZE, TILE_SIZE)
 
 	# Source 0 — wood plank floor
-	var floor_src = TileSetAtlasSource.new()
-	var floor_img = Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)
-	_draw_plank_floor(floor_img)
-	floor_src.texture = ImageTexture.create_from_image(floor_img)
-	floor_src.texture_region_size = Vector2i(TILE_SIZE, TILE_SIZE)
-	floor_src.create_tile(Vector2i(0, 0))
+	var floor_src := InteriorArt.source(InteriorArt.tile("floor", "inn", _draw_plank_floor, InteriorArt.village_key(_origin_map_id())))
 	tileset.add_source(floor_src, 0)
 
 	# Source 1 — half-timbered wall
-	var wall_src = TileSetAtlasSource.new()
-	var wall_img = Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)
-	_draw_halftimber_wall(wall_img)
-	wall_src.texture = ImageTexture.create_from_image(wall_img)
-	wall_src.texture_region_size = Vector2i(TILE_SIZE, TILE_SIZE)
-	wall_src.create_tile(Vector2i(0, 0))
+	var wall_src := InteriorArt.source(InteriorArt.tile("wall", "inn", _draw_halftimber_wall, InteriorArt.village_key(_origin_map_id())))
 	tileset.add_source(wall_src, 1)
 
 	# Source 2 — stone hearth
-	var hearth_src = TileSetAtlasSource.new()
-	var hearth_img = Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)
-	_draw_hearth_tile(hearth_img)
-	hearth_src.texture = ImageTexture.create_from_image(hearth_img)
-	hearth_src.texture_region_size = Vector2i(TILE_SIZE, TILE_SIZE)
-	hearth_src.create_tile(Vector2i(0, 0))
+	var hearth_src := InteriorArt.source(InteriorArt.tile("hearth", "inn", _draw_hearth_tile, InteriorArt.village_key(_origin_map_id())))
 	tileset.add_source(hearth_src, 2)
 
 	# Source 3 — red/gold carpet
-	var carpet_src = TileSetAtlasSource.new()
-	var carpet_img = Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)
-	_draw_carpet_tile(carpet_img)
-	carpet_src.texture = ImageTexture.create_from_image(carpet_img)
-	carpet_src.texture_region_size = Vector2i(TILE_SIZE, TILE_SIZE)
-	carpet_src.create_tile(Vector2i(0, 0))
+	var carpet_src := InteriorArt.source(InteriorArt.tile("carpet", "inn", _draw_carpet_tile, InteriorArt.village_key(_origin_map_id())))
 	tileset.add_source(carpet_src, 3)
 
 	tilemap.tile_set = tileset
@@ -256,13 +253,17 @@ func _generate_floor() -> void:
 			var ch = INN_LAYOUT[y][x]
 			match ch:
 				"W":
-					tilemap.set_cell(Vector2i(x, y), 1, Vector2i(0, 0))
+					tilemap.set_cell(Vector2i(x, y), 1, InteriorArt.cell_in(tilemap, 1, Vector2i(x, y)))
 				"h":
-					tilemap.set_cell(Vector2i(x, y), 2, Vector2i(0, 0))
+					tilemap.set_cell(Vector2i(x, y), 2, InteriorArt.cell_in(tilemap, 2, Vector2i(x, y)))
 				"c":
-					tilemap.set_cell(Vector2i(x, y), 3, Vector2i(0, 0))
+					# Where the hearth rug is drawn, the old runner beside the table is plain floor.
+					if _is_drawn("rug"):
+						tilemap.set_cell(Vector2i(x, y), 0, InteriorArt.cell_in(tilemap, 0, Vector2i(x, y)))
+					else:
+						tilemap.set_cell(Vector2i(x, y), 3, InteriorArt.cell_in(tilemap, 3, Vector2i(x, y)))
 				_:
-					tilemap.set_cell(Vector2i(x, y), 0, Vector2i(0, 0))
+					tilemap.set_cell(Vector2i(x, y), 0, InteriorArt.cell_in(tilemap, 0, Vector2i(x, y)))
 
 
 # ---------------------------------------------------------------------------
@@ -272,19 +273,85 @@ func _generate_floor() -> void:
 func _setup_decorations() -> void:
 	decorations = Node2D.new()
 	decorations.name = "Decorations"
+	decorations.y_sort_enabled = true
 	add_child(decorations)
+	lighting = InteriorLighting.new()
+	lighting.name = "Lighting"
+	add_child(lighting)
+	# On the floor layer, not among the sorted pieces: a strip whose origin is above the map sorted UNDER the wall tiles.
+	InteriorArt.back_wall(_floor_pieces, "inn", MAP_WIDTH, InteriorArt.village_key(_origin_map_id()))
 
-	_create_registration_desk()
+	var none := InteriorPiece.none()
+	_floor_piece("rug", Vector2(12.5, 8.0) * TILE_SIZE)
+	_piece("desk", Vector2(2.5, 3.5) * TILE_SIZE, _create_registration_desk, Vector2(92, 40))
+	_piece("barrel", Vector2(5.5, 4.0) * TILE_SIZE, none, Vector2(24, 14))
+	_piece("crate", Vector2(6.5, 4.0) * TILE_SIZE, none, Vector2(26, 14))
 	_create_fireplace_surround()
-	_create_armchairs()
-	_create_communal_table()
+	# Two wing-backs on the rug, lit from the fire between them; with no art the painter stands today's pair.
+	_piece("armchair", Vector2(10.5, 7.0) * TILE_SIZE, _create_armchairs, Vector2(40, 18))
+	var east_chair := _piece("armchair", Vector2(14.5, 7.0) * TILE_SIZE, none, Vector2(40, 18))
+	if east_chair != null:
+		east_chair.flip_h = true
+	# The long table, its benches and what is laid on it; one footprint for the three.
+	var bench_n := _piece("bench", Vector2(6.0 * TILE_SIZE, 282.0), none, Vector2.ZERO, false)
+	_piece("table", Vector2(6.0, 10.5) * TILE_SIZE, _create_communal_table, Vector2(248, 94), true, Vector2(0, -23))
+	var things := _piece("table_things", Vector2(6.0, 10.5) * TILE_SIZE, none, Vector2.ZERO, false)
+	var bench_s := _piece("bench", Vector2(6.0 * TILE_SIZE, 362.0), none, Vector2.ZERO, false)
+	for bench in [bench_n, bench_s]:
+		if bench != null:
+			bench.set_meta("furniture", true)
+	if things != null:
+		_candle_light(Vector2(64.0 + CANDLE_X, 290.0))
+	# A second, small table for the two adventurers who stand in the east half, and a mat inside the door.
+	_piece("round_table", Vector2(480.0, 352.0), none, Vector2(56, 22))
+	_piece("stool", Vector2(435.0, 333.0), none)
+	_piece("stool", Vector2(528.0, 355.0), none)
+	_floor_piece("door_mat", Vector2(10.0 * TILE_SIZE, 414.0))
 	_create_stairs_up()
-	_create_coat_rack()
-	_create_travel_gear_pile()
-	_create_wall_paintings()
-	_create_tapestry()
+	_piece("coat_rack", Vector2(42.0, 340.0), _create_coat_rack, Vector2.ZERO)
+	_piece("gear_pile", Vector2(17.0 * TILE_SIZE, 340.0), _create_travel_gear_pile, Vector2(56, 18))
+	# A drawn back wall has its own painting, antlers and stair: the painted ones would cover or double them.
+	if not _is_drawn("back_wall"):
+		_create_wall_paintings()
+		_create_tapestry()
 	_create_lanterns()
 	_create_ambient_light()
+
+
+## Where the candle stands on the laid table's art, from its left edge (sprites 24365).
+const CANDLE_X := 126.0
+## The drawn back wall's own lanterns, x in room px (sprites' strip is the room's width); the room's four lights hang there.
+const WALL_LANTERN_X: Array = [65.0, 260.0, 470.0, 540.0]
+
+
+func _art_village() -> String:
+	return InteriorArt.village_key(_origin_map_id())
+
+
+func _is_drawn(kind: String) -> bool:
+	return InteriorArt.path(kind, "inn", _art_village()) != ""
+
+
+## One piece of furniture through the shared seam (InteriorPiece); with no art the room's own `painter` runs as before.
+func _piece(kind: String, base: Vector2, painter: Callable, solid: Vector2 = Vector2.ZERO, shadow: bool = true, solid_at: Vector2 = Vector2.ZERO) -> Sprite2D:
+	return InteriorPiece.stand(decorations, _floor_pieces, kind, "inn", base, painter, _art_village(), solid, shadow, solid_at)
+
+
+## A flat piece underfoot (a rug): on the floor layer, walkable.
+func _floor_piece(kind: String, base: Vector2) -> Node:
+	return InteriorPiece.lay(_floor_pieces, kind, "inn", base, _art_village())
+
+
+## The candle on the laid table: a small warm pool that wavers.
+func _candle_light(at: Vector2) -> void:
+	var light := PointLight2D.new()
+	light.name = "CandleLight"
+	light.position = at
+	light.color = Color(1.0, 0.82, 0.50)
+	light.energy = 0.35
+	light.texture = _create_light_texture(64)
+	decorations.add_child(light)
+	lighting.adopt(light, 0.12)
 
 
 func _create_light_texture(radius: int = 128) -> ImageTexture:
@@ -422,8 +489,21 @@ func _create_registration_desk() -> void:
 	decorations.add_child(node)
 
 
+## A drawn hearth (Harmonia's) is the whole fireplace, fire included: the painted surround and flame would stand a second one beside it.
+func _hearth_is_drawn() -> bool:
+	return InteriorArt.path("hearth", "inn", InteriorArt.village_key(_origin_map_id())) != ""
+
+
+## A painted fireplace piece joins the room, or is freed where the hearth is drawn.
+func _stand_or_free(parent: Node, piece: Node) -> void:
+	if _hearth_is_drawn():
+		piece.free()
+	else:
+		parent.add_child(piece)
+
+
 func _create_fireplace_surround() -> void:
-	# Stone mantle surround at grid x=4..6, y=5 (above hearth tiles)
+	# Stone mantle surround standing on INN_LAYOUT's h block (cols 12-14, rows 2-3)
 	var node = Node2D.new()
 	node.name = "FireplaceSurround"
 
@@ -452,8 +532,8 @@ func _create_fireplace_surround() -> void:
 					img.set_pixel(x, y, stone_hi if hi else stone)
 
 	surround.texture = ImageTexture.create_from_image(img)
-	surround.position = Vector2(11.5 * TILE_SIZE, 1.5 * TILE_SIZE)
-	node.add_child(surround)
+	surround.position = Vector2(13.5 * TILE_SIZE, 3.0 * TILE_SIZE)
+	_stand_or_free(node, surround)
 
 	# Mantle shelf — small decorative items
 	var shelf = Sprite2D.new()
@@ -470,8 +550,8 @@ func _create_fireplace_surround() -> void:
 			sh_img.set_pixel(cx2, y, Color(0.95, 0.94, 0.88))
 			sh_img.set_pixel(cx2 + 1, y, Color(0.95, 0.94, 0.88))
 	shelf.texture = ImageTexture.create_from_image(sh_img)
-	shelf.position = Vector2(10.0 * TILE_SIZE, 0.5 * TILE_SIZE)
-	node.add_child(shelf)
+	shelf.position = Vector2(13.5 * TILE_SIZE, 2.0 * TILE_SIZE)
+	_stand_or_free(node, shelf)
 
 	# 2026-07-16 (task #26): hearth collision — player could walk INTO the arch opening and stand in the fire (struktured cap 07-15 15:11). Solid box over the surround footprint.
 	var hearth_body := StaticBody2D.new()
@@ -482,7 +562,7 @@ func _create_fireplace_surround() -> void:
 	hearth_shape.size = Vector2(TILE_SIZE * 3, TILE_SIZE * 2)
 	hearth_col.shape = hearth_shape
 	hearth_body.add_child(hearth_col)
-	hearth_body.position = Vector2(11.5 * TILE_SIZE, 1.5 * TILE_SIZE)
+	hearth_body.position = Vector2(13.5 * TILE_SIZE, 3.0 * TILE_SIZE)
 	node.add_child(hearth_body)
 
 	decorations.add_child(node)
@@ -493,26 +573,55 @@ func _setup_fireplace_anim() -> void:
 	_fire_sprite.name = "FireFlame"
 	_fire_sprite.z_index = 5
 	# 2026-07-16 (task #26): x 5.5→4.5 tiles — the mantle arch is centered on the surround sprite at 4.5; the flame hung one full tile right of the opening (struktured cap 07-15 15:11).
-	_fire_sprite.position = Vector2(11.5 * TILE_SIZE, 2.0 * TILE_SIZE)
-	add_child(_fire_sprite)
+	_fire_sprite.position = Vector2(13.5 * TILE_SIZE, 3.5 * TILE_SIZE)
+	if _hearth_takes_fire():
+		add_child(_fire_sprite)
+	else:
+		_stand_or_free(self, _fire_sprite)
+	if not is_instance_valid(_fire_sprite):
+		_fire_sprite = null
 
 	_fire_frames.clear()
-	for f in range(3):
+	_fire_heat.clear()
+	var drawn := InteriorArt.strip("hearth_fire", "inn", _art_village())
+	if not drawn.is_empty():
+		_fire_frames.assign(drawn["frames"])
+		_fire_heat.assign(drawn["heat"])
+		if _fire_sprite:
+			_fire_sprite.position = _hearth_fire_base() - Vector2(0, _fire_frames[0].get_height() / 2.0)
+	for f in range(3 if _fire_frames.is_empty() else 0):
 		var img = Image.create(TILE_SIZE * 2, TILE_SIZE, false, Image.FORMAT_RGBA8)
 		_draw_flame_frame(img, f)
 		_fire_frames.append(ImageTexture.create_from_image(img))
 
-	if _fire_frames.size() > 0:
+	if _fire_sprite and _fire_frames.size() > 0:
 		_fire_sprite.texture = _fire_frames[0]
 
 	# Fireplace light
 	_fire_light = PointLight2D.new()
 	_fire_light.name = "FireLight"
-	_fire_light.position = Vector2(11.5 * TILE_SIZE, 2.5 * TILE_SIZE)
+	_fire_light.position = Vector2(13.5 * TILE_SIZE, 4.0 * TILE_SIZE)
+	if _hearth_takes_fire():
+		_fire_light.position = _hearth_fire_base()
 	_fire_light.color = Color(1.0, 0.55, 0.15, 0.8)
-	_fire_light.energy = 0.9
+	_fire_light.energy = FIRE_LIGHT_ENERGY
 	_fire_light.texture = _create_light_texture(160)
 	add_child(_fire_light)
+	if lighting:
+		lighting.adopt(_fire_light, 0.25 if _fire_heat.is_empty() else 0.08)
+
+
+## Bottom-centre of the opening the fire stands in: a drawn hearth names it ("fire_base", px in its image, which starts at cell 12,2), the painted surround's floor otherwise.
+func _hearth_fire_base() -> Vector2:
+	var fb: Variant = InteriorArt.entry("hearth", "inn", _art_village()).get("fire_base", null)
+	if _hearth_takes_fire() and fb is Array and (fb as Array).size() == 2:
+		return Vector2(12 * TILE_SIZE + float(fb[0]), 2 * TILE_SIZE + float(fb[1]))
+	return Vector2(13.5 * TILE_SIZE, 4.0 * TILE_SIZE)
+
+
+## A drawn hearth painted with its opening empty ("open_mouth") takes the animated fire; one with its fire painted in stands alone.
+func _hearth_takes_fire() -> bool:
+	return _hearth_is_drawn() and bool(InteriorArt.entry("hearth", "inn", _art_village()).get("open_mouth", false))
 
 
 func _draw_flame_frame(img: Image, frame: int) -> void:
@@ -559,12 +668,22 @@ func _animate_fireplace(delta: float) -> void:
 		_fire_frame = (_fire_frame + 1) % _fire_frames.size()
 		if _fire_sprite and _fire_frames.size() > 0:
 			_fire_sprite.texture = _fire_frames[_fire_frame]
+		if _fire_light and _fire_frame < _fire_heat.size():
+			var e := FIRE_LIGHT_ENERGY * (1.0 + 1.5 * (_fire_heat[_fire_frame] - 1.0))
+			_fire_light.set_meta("max_energy", e)
+			if not lighting:
+				_fire_light.energy = e
 
 
+## The hearth's flicker is the rig's now (it also follows the room's darkness); this only keeps the fire's clock.
 func _flicker_fire_light(delta: float) -> void:
 	_fire_time += delta
-	if _fire_light:
-		_fire_light.energy = 0.75 + 0.25 * sin(_fire_time * 7.3) + 0.10 * sin(_fire_time * 13.1)
+
+
+## The rest scene's hook (cutscenes' InnRestSequence calls it by this name): "night" as the room dims, "dawn" after.
+func rest_light(moment: String) -> void:
+	if lighting:
+		lighting.rest_light(moment)
 
 
 func _create_armchairs() -> void:
@@ -673,6 +792,7 @@ func _create_communal_table() -> void:
 		bench.texture = ImageTexture.create_from_image(bimg)
 		var by = 8.5 * TILE_SIZE if bench_side == 0 else 11.0 * TILE_SIZE
 		bench.position = Vector2(6.0 * TILE_SIZE, by)
+		bench.set_meta("furniture", true)
 		node.add_child(bench)
 
 	# Table items — bowls, mugs, a dropped spoon
@@ -764,7 +884,8 @@ func _create_stairs_up() -> void:
 
 	stair.texture = ImageTexture.create_from_image(img)
 	stair.position = Vector2(17.5 * TILE_SIZE, 2.5 * TILE_SIZE)
-	node.add_child(stair)
+	if not _is_drawn("back_wall"):
+		node.add_child(stair)
 
 	# 2026-07-25 playtest: "it says upstairs but no idea how to get up there." The U tiles are a
 	# BLOCKER — there is no second floor — so the label was advertising a destination that does not
@@ -994,6 +1115,18 @@ func _create_lanterns() -> void:
 	]
 	var light_tex = _create_light_texture(96)
 
+	# A drawn back wall carries its own lanterns: the room's four lights hang under those, and no second set floats.
+	if _is_drawn("back_wall"):
+		for lx in WALL_LANTERN_X:
+			var wall_light = PointLight2D.new()
+			wall_light.position = Vector2(float(lx), 1.75 * TILE_SIZE)
+			wall_light.color = Color(1.0, 0.88, 0.60)
+			wall_light.energy = 0.40
+			wall_light.texture = light_tex
+			decorations.add_child(wall_light)
+			lighting.adopt(wall_light, 0.06)
+		return
+
 	for lp in lantern_positions:
 		var lantern = Sprite2D.new()
 		var img = Image.create(14, 22, false, Image.FORMAT_RGBA8)
@@ -1041,6 +1174,7 @@ func _create_lanterns() -> void:
 		light.energy = 0.40
 		light.texture = light_tex
 		decorations.add_child(light)
+		lighting.adopt(light, 0.06)
 
 
 func _create_ambient_light() -> void:
@@ -1054,6 +1188,7 @@ func _create_ambient_light() -> void:
 		light.energy = 0.15
 		light.texture = light_tex
 		decorations.add_child(light)
+		lighting.adopt(light)
 
 
 # ---------------------------------------------------------------------------
@@ -1100,7 +1235,7 @@ const INNKEEPERS := {
 
 ## The village this interior was entered from; "" when GameLoop is absent or never set one.
 func _origin_map_id() -> String:
-	var gl: Node = get_node_or_null("/root/GameLoop")
+	var gl: Node = get_node_or_null("/root/GameLoop") if is_inside_tree() else null
 	if gl == null or not gl.has_method("get_village_origin_id"):
 		return ""
 	return str(gl.get_village_origin_id())
@@ -1113,15 +1248,23 @@ func _keeper_lines_for(origin_map_id: String, keeper: Dictionary) -> Array:
 
 
 func _innkeeper() -> Dictionary:
+	return _innkeeper_for(_origin_map_id())
+
+
+## Split from the node lookup so a village's own keeper is testable without a live GameLoop.
+func _innkeeper_for(origin_map_id: String) -> Dictionary:
 	var w: int = 1
 	if GameState and "current_world" in GameState:
 		w = clampi(int(GameState.current_world), 1, 6)
-	return INNKEEPERS.get(w, INNKEEPERS[1])
+	var keeper: Dictionary = (INNKEEPERS.get(w, INNKEEPERS[1]) as Dictionary).duplicate()
+	keeper.merge(InnDialogue.keeper_override(origin_map_id), true)
+	return keeper
 
 
 func _setup_npcs() -> void:
 	npcs = Node2D.new()
 	npcs.name = "NPCs"
+	npcs.y_sort_enabled = true
 	add_child(npcs)
 
 	# Local innkeeper at the registration desk — identity follows the world.
@@ -1129,7 +1272,7 @@ func _setup_npcs() -> void:
 	var keeper := _innkeeper()
 	# Cancel, a paid rest, and a short purse all put _keeper_greeting back, so it has to be the lines just handed to her.
 	var greeting: Array = _keeper_lines_for(_origin_map_id(), keeper)
-	_create_npc(keeper["name"], "innkeeper", Vector2(2, 3), greeting)
+	_create_npc(keeper["name"], "innkeeper", Vector2(1.5, 3.5), greeting, str(keeper.get("sprite", "")))
 	var keeper_npc: Node = null
 	for child in npcs.get_children():
 		if child.get("npc_name") == keeper["name"]:
@@ -1141,7 +1284,7 @@ func _setup_npcs() -> void:
 		keeper_npc.dialogue_ended.connect(func(_n): _on_rest_request())
 
 	# Sleeping merchant in armchair
-	_create_npc("Dorian", "merchant", Vector2(3, 8), [
+	_create_npc("Dorian", "merchant", Vector2(4.5, 7.5), [
 		"Dorian: *snore* ..profitable... *snore*... margins...",
 		"Dorian: Zzzz... buy low... *wheeze*... sell high...",
 		"Dorian: ...*snort*... THE EXCHANGE RATE—",
@@ -1149,7 +1292,7 @@ func _setup_npcs() -> void:
 	])
 
 	# Traveling scholar at table
-	_create_npc("Scholar Fen", "scholarly", Vector2(8, 9), [
+	_create_npc("Scholar Fen", "scholarly", Vector2(7.5, 12.0), [
 		"Scholar Fen: Ah, a fellow traveler! I've been studying the local ruins.",
 		"Scholar Fen: The ancient scripts pre-date the current world by eons.",
 		"Scholar Fen: They spoke of a 'loop' — an endless repetition of events.",
@@ -1164,7 +1307,7 @@ func _setup_npcs() -> void:
 	# so the duo doesn't render as two identical hooded travelers in adjacent
 	# chairs. Brix's "FEEL the tension" persona fits the disciplined-warrior
 	# silhouette (cowir-main msg 2770).
-	_create_npc("Kael", "adventurer", Vector2(10, 10), [
+	_create_npc("Kael", "adventurer", Vector2(10.5, 9.5), [
 		"Kael: Dude, you're still doing it MANUALLY?",
 		"Kael: My autobattle script cleared the whole dungeon while I slept.",
 		"Kael: Woke up to a victory fanfare and 3 level-ups.",
@@ -1190,7 +1333,7 @@ func _setup_npcs() -> void:
 	if ChickenScript:
 		var hen = ChickenScript.new()
 		hen.chicken_id = "chicken_inn_kitchen"
-		hen.position = Vector2(17, 10) * TILE_SIZE
+		hen.position = Vector2(18.5, 9.5) * TILE_SIZE
 		npcs.add_child(hen)
 
 
@@ -1288,7 +1431,7 @@ func _setup_camera() -> void:
 	camera.position_smoothing_speed = 8.0
 
 	camera.limit_left   = 0
-	camera.limit_top    = 0
+	camera.limit_top    = -TILE_SIZE if _is_drawn("back_wall") else 0  # a drawn back wall rises one tile above the map
 	camera.limit_right  = MAP_WIDTH  * TILE_SIZE
 	camera.limit_bottom = MAP_HEIGHT * TILE_SIZE
 
@@ -1457,21 +1600,49 @@ func _do_rest() -> void:
 		return
 
 	var game_loop = get_tree().root.get_node_or_null("GameLoop")
+	## Keyed on the OUTCOME rather than on permakill: whoever is still down after a paid rest gets
+	## named, whatever refused them. The dialogue charged for "fully rested" regardless.
+	var beyond_rest: Array[String] = []
 	if game_loop and game_loop.party:
 		for member in game_loop.party:
 			_restore_member_from_rest(member)
+			if not member.is_alive:
+				beyond_rest.append(str(member.combatant_name))
 
-	if SoundManager:
-		SoundManager.play_ui("heal")
+	## The night (struktured 2026-11-01): fade out, the rest ditty, morning, fade in. The heal above already landed, in
+	## the same step as the payment, so a scene change mid-fade can never leave a paid rest unhealed.
+	var seq := InnRestSequence.start(self)
+	seq.restored_lines = rest_readout(beyond_rest)
+	await seq.finished
+	if seq.aborted:
+		return
 
 	var done: String = InnDialogue.line(_origin_map_id(), "rest_complete")
 	if done == "":
-		done = "Your party is fully rested!"
-	_rest_dialog = _make_inn_dialog(done + "\nHP and MP restored. (-%d G)" % REST_COST)
+		done = "Your party is rested." if not beyond_rest.is_empty() else "Your party is fully rested!"
+	_rest_dialog = _make_inn_dialog(morning_text(done, beyond_rest))
 	await get_tree().create_timer(1.6).timeout
 	if _rest_dialog and is_instance_valid(_rest_dialog):
 		_rest_dialog.queue_free()
 		_rest_dialog = null
+
+
+## What the night's sky says at dawn: the restore, and who did not wake (one name, or a count so six rows never overflow it).
+static func rest_readout(beyond_rest: Array[String]) -> PackedStringArray:
+	var lines := PackedStringArray(["HP + MP RESTORED"])
+	if beyond_rest.size() == 1:
+		lines.append("%s DID NOT WAKE" % beyond_rest[0].to_upper())
+	elif beyond_rest.size() > 1:
+		lines.append("%d DID NOT WAKE" % beyond_rest.size())
+	return lines
+
+
+## The innkeeper's morning box: her line, the receipt and the permanent dead; the restore itself is the sky's to say.
+static func morning_text(done: String, beyond_rest: Array[String]) -> String:
+	var text := done + "\n(-%d G)" % REST_COST
+	if not beyond_rest.is_empty():
+		text += "\n%s cannot be roused — that death is permanent." % ", ".join(beyond_rest)
+	return text
 
 
 ## revive() refuses a permakilled ally, so topping HP off afterwards fills a corpse's bar. Ailments and temporary modifiers clear; the marker, injuries, and the formation row stay.
@@ -1531,6 +1702,23 @@ func _charge_for_rest() -> bool:
 	return true
 
 
+const DIALOG_FONT := 14
+const DIALOG_MIN := Vector2(300, 88)  ## the authored panel; it only grows when the scaled text needs it
+const DIALOG_PAD := 10.0
+## WORD_SMART's own break rule (QuestTracker.WRAP_FLAGS): the default flags count fewer lines than the label draws.
+const WRAP_FLAGS := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+
+
+## The rest panel at the live Text Size, grown to its wrapped text (never below the authored 300x88 scaled).
+static func dialog_size(text: String) -> Vector2:
+	var k := float(TextScale.scaled(DIALOG_FONT)) / float(DIALOG_FONT)
+	var w := DIALOG_MIN.x * k
+	var font: Font = UiFont.display()
+	# Floored: a Label wraps a line wider than its box, while this measure lets a line a fraction wider stay (345 px in 344.6 at 1.25x).
+	var h: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, floorf(w - DIALOG_PAD * 2.0 * k), TextScale.scaled(DIALOG_FONT), -1, WRAP_FLAGS).y if font else 0.0
+	return Vector2(w, maxf(DIALOG_MIN.y * k, h + DIALOG_PAD * 2.0 * k))
+
+
 func _make_inn_dialog(text: String) -> CanvasLayer:
 	# 2026-07-25 playtest ("spawns a menu out of sight to right of the inn"): the panel was a Control parented to this Node2D, so screen-center pixels were read as WORLD coords and the camera left them behind. A CanvasLayer is the only thing that makes Control coords mean screen coords — same root cause the local-panel dialogs hit before NPCDialogue moved to CutsceneDialogue.
 	var layer = CanvasLayer.new()
@@ -1543,8 +1731,9 @@ func _make_inn_dialog(text: String) -> CanvasLayer:
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(holder)
 
+	var k := float(TextScale.scaled(DIALOG_FONT)) / float(DIALOG_FONT)
 	var panel = Panel.new()
-	panel.size = Vector2(300, 88)
+	panel.size = dialog_size(text)
 	# Anchored to the layer's own rect, so this is genuinely screen-centered on any resolution.
 	panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	panel.position = Vector2(-panel.size.x / 2, 96)
@@ -1557,9 +1746,9 @@ func _make_inn_dialog(text: String) -> CanvasLayer:
 	holder.add_child(panel)
 
 	var label = Label.new()
-	label.position = Vector2(10, 10)
-	label.size = Vector2(panel.size.x - 20, panel.size.y - 20)
-	label.add_theme_font_size_override("font_size", 13)
+	label.position = Vector2(DIALOG_PAD, DIALOG_PAD) * k
+	label.size = panel.size - Vector2(DIALOG_PAD, DIALOG_PAD) * 2.0 * k
+	label.add_theme_font_size_override("font_size", TextScale.scaled(DIALOG_FONT))
 	label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.7))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1586,7 +1775,7 @@ func _create_fireplace_secret() -> void:
 		add_child(transitions)
 	var zone := FireplaceSecret.new()
 	zone.name = "FireplaceSecret"
-	zone.position = Vector2(11.5 * TILE_SIZE, 4.0 * TILE_SIZE)
+	zone.position = Vector2(13.5 * TILE_SIZE, 5.5 * TILE_SIZE)  # its 2-tile zone starts half a tile south of the hearth's collider
 	transitions.add_child(zone)
 
 
@@ -1611,3 +1800,8 @@ func set_player_job(job_name: String) -> void:
 func set_player_appearance(leader) -> void:
 	if player and player.has_method("set_appearance_from_leader"):
 		player.set_appearance_from_leader(leader)
+
+
+## Not a BaseInterior, so GameLoop's deriver asks this directly; without it an autogrind ending here played the field bed.
+func _get_music_track() -> String:
+	return "interior_inn"

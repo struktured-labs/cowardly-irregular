@@ -65,6 +65,10 @@ func _generate_sprite() -> void:
 	var texture = ImageTexture.create_from_image(image)
 	sprite.texture = texture
 	sprite.centered = true
+	## Sort by the art's BASE, not its centre: the offset cancels the shift, so nothing moves on screen.
+	y_sort_enabled = true
+	sprite.position.y += image.get_height() / 2.0
+	sprite.offset.y -= image.get_height() / 2.0
 	add_child(sprite)
 
 
@@ -266,6 +270,8 @@ func _setup_collision() -> void:
 
 func _setup_name_label() -> void:
 	name_label = Label.new()
+	## y-sorted with the art, so a label above it sorts BEHIND it; draw it over its own art.
+	name_label.z_index = 1
 	name_label.text = inn_name
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.position = Vector2(-40, -40)
@@ -276,6 +282,8 @@ func _setup_name_label() -> void:
 	name_label.add_theme_constant_override("shadow_offset_x", 1)
 	name_label.add_theme_constant_override("shadow_offset_y", 1)
 	name_label.visible = false
+	## The fixed box was set before the font, so a longer name grew it to the RIGHT, off the building.
+	Mode7Prompt.centre_on_owner(name_label)
 	add_child(name_label)
 
 
@@ -371,6 +379,7 @@ func _rest_party() -> void:
 
 	# Restore all party members to full HP/MP
 	var game_loop = get_tree().root.get_node_or_null("GameLoop")
+	var beyond_rest: Array[String] = []
 	if game_loop and game_loop.party:
 		for member in game_loop.party:
 			# Direct current_hp assignment leaves is_alive=false on dead
@@ -378,13 +387,21 @@ func _rest_party() -> void:
 			# they sit out of battles until a Phoenix Down. Call revive()
 			# to flip is_alive AND set HP atomically.
 			if not member.is_alive:
+				## revive() refuses a permakilled member, and the HP/MP fills below then dressed a
+				## corpse's bars while the dialogue charged for "fully rested". Say who stayed down.
+				if not member.can_be_revived():
+					beyond_rest.append(str(member.combatant_name))
+					continue
 				member.revive(member.max_hp)
 			else:
 				member.current_hp = member.max_hp
 			member.current_mp = member.max_mp
 			member.current_ap = 0  # Reset AP too
 
-	dialogue_label.text = "Your party is fully rested!\nHP and MP restored. (-%d G)" % rest_cost
+	if beyond_rest.is_empty():
+		dialogue_label.text = "Your party is fully rested!\nHP and MP restored. (-%d G)" % rest_cost
+	else:
+		dialogue_label.text = "Your party is rested.\nHP and MP restored. (-%d G)\n%s cannot be roused — that death is permanent." % [rest_cost, ", ".join(beyond_rest)]
 
 	if SoundManager:
 		SoundManager.play_ui("inn_rest")

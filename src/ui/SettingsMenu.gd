@@ -9,6 +9,8 @@ signal quit_to_title()
 signal start_boss_battle(boss_id: String)
 signal teleport_requested(map_id: String, spawn_point: String)
 
+## The companion tips row; the %s is his display name.
+const COMPANION_TIPS_LABEL := "%s menu tips"
 ## Encounter rate presets (default 100%)
 const ENCOUNTER_PRESETS = [0.0, 0.25, 0.50, 0.75, 1.0, 1.5, 2.0]
 const ENCOUNTER_LABELS = ["0", "25", "50", "75", "100", "150", "200"]  # % shown in title
@@ -33,14 +35,16 @@ const TEXT_SIZE_LABELS: Array = ["80%", "100%", "125%", "150%", "200%"]
 ## Current settings
 var encounter_rate: float = 1.0  # Default 100%
 var encounter_preset_index: int = 4  # Index into ENCOUNTER_PRESETS (100%)
-var debug_log_enabled: bool = true  # Default on
+var debug_log_enabled: bool = false  # Default off
 var show_controller_overlay: bool = true  # Default on
 var music_volume: int = 100  # 0-100
 var music_volume_index: int = 4
 var sfx_volume: int = 100  # 0-100
 var sfx_volume_index: int = 4
-var battle_speed: float = 1.0
-var battle_speed_index: int = 2
+var voice_volume: int = 100  # 0-100
+var voice_volume_index: int = 4
+var battle_speed: float = BATTLE_SCENE_SCRIPT.DEFAULT_BATTLE_SPEED
+var battle_speed_index: int = BATTLE_SCENE_SCRIPT.DEFAULT_BATTLE_SPEED_INDEX
 var text_speed: String = "normal"
 var text_speed_index: int = 1
 # Tick 222: text size scale (accessibility). Defaults to 100% (index 1).
@@ -51,6 +55,9 @@ var color_blind_mode: bool = false
 var reduce_flashes: bool = false
 var screen_shake_enabled: bool = true
 var advance_commits_at_limit: bool = false
+var left_right_confirm: bool = false
+var voiced_dialogue_enabled: bool = false
+var companion_menu_tips: bool = true
 
 ## The 'ridiculous menu of toggles' (struktured 2026-08-14) — [flag_key, label, description]; audio lanes append theirs here
 const BATTLE_FX_FLAGS := [
@@ -75,6 +82,7 @@ const BATTLE_FX_FLAGS := [
 	["audio_kill_duck", "Death Duck", "The music steps back when something dies"],
 	["full_render_on_autobattle", "Autobattle Spectacle", "Automated turns get the full cinematic too"],
 	["advance_aura", "Advance Aura", "Your ambition glows brighter with every queued action"],
+	["class_attack_fx", "Class Attack Style", "Every class hits in its own handwriting"],
 ]
 var dash_always_on: bool = false  # Item 9: dash without holding the button
 var llm_enabled: bool = not OS.has_feature("web")  # Wave C: dynamic dialogue toggle (off by default on web)
@@ -123,6 +131,8 @@ const BORDER_SHADOW = RetroPanel.BORDER_SHADOW
 const SELECTED_COLOR = Color(0.2, 0.3, 0.5)
 const TEXT_COLOR = Color(1.0, 1.0, 1.0)
 const DISABLED_COLOR = Color(0.4, 0.4, 0.4)
+## In-row information on a row that can be highlighted: readable on SELECTED_COLOR, where the disabled grey is ~1.5:1.
+const SUBTITLE_COLOR = Color(0.72, 0.75, 0.85)
 const OPTION_BG = Color(0.15, 0.15, 0.2)
 const OPTION_SELECTED = Color(0.3, 0.5, 0.8)
 
@@ -143,6 +153,9 @@ func _ready() -> void:
 		if "sfx_volume" in GameState:
 			sfx_volume = GameState.sfx_volume
 			sfx_volume_index = _find_volume_preset(sfx_volume)
+		if "voice_volume" in GameState:
+			voice_volume = GameState.voice_volume
+			voice_volume_index = _find_volume_preset(voice_volume)
 		if "default_battle_speed" in GameState:
 			battle_speed = GameState.default_battle_speed
 			battle_speed_index = _find_battle_speed_preset(battle_speed)
@@ -151,6 +164,8 @@ func _ready() -> void:
 			text_speed_index = TEXT_SPEED_PRESETS.find(text_speed)
 			if text_speed_index < 0:
 				text_speed_index = 1
+		if "voiced_dialogue_enabled" in GameState:
+			voiced_dialogue_enabled = GameState.voiced_dialogue_enabled
 		# Tick 222: text size scale (accessibility).
 		if "text_size_scale" in GameState:
 			text_size_scale = float(GameState.text_size_scale)
@@ -166,6 +181,10 @@ func _ready() -> void:
 			screen_shake_enabled = GameState.screen_shake_enabled
 		if "advance_commits_at_limit" in GameState:
 			advance_commits_at_limit = bool(GameState.advance_commits_at_limit)
+		if "left_right_confirm" in GameState:
+			left_right_confirm = bool(GameState.left_right_confirm)
+		if "companion_menu_tips" in GameState:
+			companion_menu_tips = bool(GameState.companion_menu_tips)
 		if "dash_always_on" in GameState:
 			dash_always_on = GameState.dash_always_on
 		if "llm_enabled" in GameState:
@@ -213,7 +232,7 @@ func _find_volume_preset(value: int) -> int:
 
 func _find_battle_speed_preset(value: float) -> int:
 	"""Find the closest battle speed preset index"""
-	var best_index = 2  # Default to 1x
+	var best_index = BATTLE_SCENE_SCRIPT.DEFAULT_BATTLE_SPEED_INDEX
 	var best_diff = 999.0
 	for i in range(BATTLE_SPEED_PRESETS.size()):
 		var diff = abs(BATTLE_SPEED_PRESETS[i] - value)
@@ -266,25 +285,26 @@ func _build_ui() -> void:
 	# Beveled retro border
 	RetroPanel.add_border(panel, panel.size, BORDER_LIGHT, BORDER_SHADOW)
 
-	# Title — pinned above the scroll area
-	const TITLE_H: int = 40
-	# FOOTER_H enlarged from 36 → 52 so "Quit to Title" / "Return to title
-	# screen" action button has full breathing room above the footer label
-	# and no longer clips at the bottom of the scroll region.
-	const FOOTER_H: int = 52
+	# Title — pinned above the scroll area. Height follows the font, not a 40px constant.
 	var title = Label.new()
+	title.name = "ScreenTitle"
 	title.text = "SETTINGS"
-	title.position = Vector2(16, 8)
 	title.add_theme_font_size_override("font_size", TextScale.scaled(18))
 	title.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(title)
+	var title_bottom := MenuChrome.place_header(title, null, panel.size.x, 8.0, false, 16.0)
 
 	# ── ScrollContainer ──────────────────────────────────────────────────
 	# Occupies the space between title and footer; vertical scroll only.
 	# Cached on _scroll so _update_selection can auto-scroll to the selected row.
+	# Height is corrected after the footer is measured.
 	var scroll = ScrollContainer.new()
-	scroll.position = Vector2(0, TITLE_H)
-	scroll.size = Vector2(panel.size.x, panel.size.y - TITLE_H - FOOTER_H)
+	## Inset by the bevel: at x 0 the cursor's highlight painted over the panel's left border strip.
+	scroll.position = Vector2(RetroPanel.TILE_SIZE, title_bottom + 4.0)
+	scroll.size = Vector2(panel.size.x - 2.0 * RetroPanel.TILE_SIZE, maxf(40.0, panel.size.y - scroll.position.y - 48.0))
+	# 8 px right margin (the label already sits at x=8) plus the scrollbar reserve.
+	# The extra 16 was enough unused air that the Debug Log line wrapped at 100% in Cowir Pixel.
+	_desc_w = maxf(120.0, scroll.size.x - DESC_SCROLLBAR_RESERVE - 8.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	panel.add_child(scroll)
@@ -314,7 +334,7 @@ func _build_ui() -> void:
 	# Debug Log toggle
 	var debug_item = _create_toggle_setting(
 		"Debug Log",
-		"Show debug messages on screen",
+		"Show debug messages on screen — also unlocks Advanced/Meta jobs and the debug actions below",
 		debug_log_enabled,
 		1
 	)
@@ -400,6 +420,33 @@ func _build_ui() -> void:
 	MenuMouseHelper.make_clickable(shake_item, 7, 400, 60,
 		_on_setting_click.bind(7), _on_setting_hover.bind(7))
 
+	# Voice Volume (cowir-music, 2026-11-30): the Voice bus. Dynamic idx, so nothing below renumbers.
+	var voice_vol_idx: int = _settings_items.size()
+	var voice_vol_item = _create_volume_setting(
+		"Voice Volume",
+		"Spoken lines: battle quips and voiced dialogue",
+		VOLUME_LABELS,
+		voice_volume_index,
+		voice_vol_idx
+	)
+	vbox.add_child(voice_vol_item)
+	_settings_items.append({"control": voice_vol_item, "type": "volume", "id": "voice_volume"})
+	MenuMouseHelper.make_clickable(voice_vol_item, voice_vol_idx, 400, 60,
+		_on_setting_click.bind(voice_vol_idx), _on_setting_hover.bind(voice_vol_idx))
+
+	# Voiced Dialogue (Carmelo via obs, 2026-11-29). Off until the player turns it on.
+	var voiced_idx: int = _settings_items.size()
+	var voiced_item = _create_toggle_setting(
+		"Voiced Dialogue",
+		"Play recorded voices for the party's dialogue lines, when a clip exists",
+		voiced_dialogue_enabled,
+		voiced_idx
+	)
+	vbox.add_child(voiced_item)
+	_settings_items.append({"control": voiced_item, "type": "toggle", "id": "voiced_dialogue"})
+	MenuMouseHelper.make_clickable(voiced_item, voiced_idx, 400, 60,
+		_on_setting_click.bind(voiced_idx), _on_setting_hover.bind(voiced_idx))
+
 	# Advance/Confirm split (work order 2026-09-14). Dynamic idx like every row below, so nothing renumbers.
 	var adv_idx: int = _settings_items.size()
 	var adv_item = _create_toggle_setting(
@@ -413,11 +460,38 @@ func _build_ui() -> void:
 	MenuMouseHelper.make_clickable(adv_item, adv_idx, 400, 60,
 		_on_setting_click.bind(adv_idx), _on_setting_hover.bind(adv_idx))
 
+	# Carmelo 2026-11-06: Left/Right confirm and back, off unless the player turns it on.
+	var lr_idx: int = _settings_items.size()
+	var lr_item = _create_toggle_setting(
+		"Left/Right Confirm",
+		"Off: Left and Right never confirm or go back. On: Left confirms, Right goes back",
+		left_right_confirm,
+		lr_idx
+	)
+	vbox.add_child(lr_item)
+	_settings_items.append({"control": lr_item, "type": "toggle", "id": "left_right_confirm"})
+	MenuMouseHelper.make_clickable(lr_item, lr_idx, 400, 60,
+		_on_setting_click.bind(lr_idx), _on_setting_hover.bind(lr_idx))
+
+	# struktured t366u: the companion's field-menu tip. The row exists only once he walks with the party.
+	if CompanionAsk.is_available():
+		var tips_idx: int = _settings_items.size()
+		var tips_item = _create_toggle_setting(
+			COMPANION_TIPS_LABEL % CompanionData.DISPLAY_NAME,
+			"On: %s pops up with a suggestion when the field menu opens" % CompanionData.DISPLAY_NAME,
+			companion_menu_tips,
+			tips_idx
+		)
+		vbox.add_child(tips_item)
+		_settings_items.append({"control": tips_item, "type": "toggle", "id": "companion_menu_tips"})
+		MenuMouseHelper.make_clickable(tips_item, tips_idx, 400, 60,
+			_on_setting_click.bind(tips_idx), _on_setting_hover.bind(tips_idx))
+
 	# Item 9: dash always-on (testing/accessibility) — hold-to-dash works regardless.
 	var dash_idx: int = _settings_items.size()
 	var dash_item = _create_toggle_setting(
 		"Dash: Always On",
-		"Move at dash speed without holding the dash button (Shift / X)",
+		"Move at dash speed without holding the dash button (Shift or A; the left face button on a pad)",
 		dash_always_on,
 		dash_idx
 	)
@@ -629,7 +703,7 @@ func _build_ui() -> void:
 		var idx = _settings_items.size()
 		var item = (_create_action_button(label, desc, idx)
 			if primary else _create_action_button_neutral(label, desc, idx))
-		item.custom_minimum_size = Vector2(400, 56)  # Action row with breathing room
+		item.custom_minimum_size = Vector2(400, 56.0 * _row_k())  # Action row with breathing room
 		actions_box.add_child(item)
 		_settings_items.append({"control": item, "type": "action", "id": id})
 		MenuMouseHelper.make_clickable(item, idx, 400, 56,
@@ -702,23 +776,197 @@ func _build_ui() -> void:
 	# …and a pad LEAVING changes the caption without changing a binding, so both signals refresh it.
 	if not InputProfileManager.input_device_changed.is_connected(_refresh_footer.unbind(1)):
 		InputProfileManager.input_device_changed.connect(_refresh_footer.unbind(1))
-	footer.position = Vector2(16, panel.size.y - FOOTER_H + 18)
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	footer.name = "ScreenFooter"
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(footer)
+	var footer_rect := MenuChrome.place_footer(footer, panel.size, 12.0)
+	scroll.size = Vector2(scroll.size.x, maxf(40.0, footer_rect.position.y - 6.0 - scroll.position.y))
 
+	_fit_rows_to_their_subtitles()
+	_stretch_click_targets_to_their_rows()
 	_update_selection()
+	## A rebuild in place (Test connection, the rebalance review closing) makes a fresh scroll at the top whose rows have
+	## no size yet, so the follow above is a no-op and the cursor sat off screen. Follow it again once they are laid out.
+	if is_inside_tree() and not get_tree().process_frame.is_connected(_follow_selection_after_layout):
+		get_tree().process_frame.connect(_follow_selection_after_layout, CONNECT_ONE_SHOT)
+
+
+## The build-time height is an estimate in another font (out of the tree a subtitle shapes 1 line where the tree gives 2),
+## so once the rows are in the tree each subtitle's REAL height moves what sits below it down, and never up.
+func _fit_rows_to_their_subtitles() -> void:
+	for it in _settings_items:
+		var row: Control = it.get("control")
+		if row == null or not row.is_inside_tree():
+			continue
+		var desc := row.get_node_or_null("Description") as Label
+		if desc == null:
+			continue
+		var h: float = desc.get_minimum_size().y
+		desc.size = Vector2(desc.size.x, h)
+		var bottom: float = desc.position.y + h
+		var grow := 0.0
+		var below := false
+		for c in row.get_children():
+			if c is Container:
+				below = true
+				var gap: float = DESC_TO_OPTIONS_GAP if str(c.name) == "OptionsContainer" else 2.0
+				grow = maxf(grow, bottom + gap - (c as Control).position.y)
+		if not below:
+			grow = maxf(0.0, bottom + 4.0 - row.custom_minimum_size.y)
+		if grow <= 0.0:
+			continue
+		for c in row.get_children():
+			if c is Container:
+				(c as Control).position.y += grow
+		row.custom_minimum_size.y += grow
+
+
+## make_clickable sizes its Button from literals (400 x 56-80) while a row is 752 wide and grows with Text Size, so a
+## click on a row's right half, or on a grown row's lower part, did nothing. Anchored, the target IS the drawn row.
+func _stretch_click_targets_to_their_rows() -> void:
+	for it in _settings_items:
+		var row: Control = it.get("control")
+		if row == null:
+			continue
+		for c in row.get_children():
+			if c is Button:
+				(c as Button).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _follow_selection_after_layout() -> void:
+	if is_inside_tree():
+		_update_selection()
+
+
+## Padding inside an option chip, around the widest option string.
+const CHIP_PAD_X := 14.0
+const CHIP_PAD_Y := 6.0
+## Gap between the description's last line and the option row.
+const DESC_TO_OPTIONS_GAP := 6.0
+## Room the list's scrollbar takes from a row, so a wrapped description never runs under it.
+const DESC_SCROLLBAR_RESERVE := 8.0
+## The width a row's description wraps at, set by _build_ui from the list's width.
+var _desc_w: float = 744.0
+
+
+## How many lines `description` takes at the row's wrap width (a 968 px line ran out of a 760 px row at 150%).
+func _desc_lines(description: String) -> int:
+	var f: Font = _row_font()
+	var px: int = TextScale.scaled(14)
+	if f == null or description == "":
+		return 1
+	var flags := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	var h: float = f.get_multiline_string_size(description, HORIZONTAL_ALIGNMENT_LEFT, _desc_w, px, -1, flags).y
+	return maxi(1, roundi(h / maxf(1.0, f.get_height(px))))
+
+
+## Where the description's last line ends, so what sits below it follows the wrap.
+func _desc_bottom(description: String) -> float:
+	var n: int = _desc_lines(description)
+	var spacing: float = float(ThemeDB.get_default_theme().get_constant("line_spacing", "Label")) if ThemeDB.get_default_theme() else 3.0
+	return 22.0 * _row_k() + n * _line_h(TextScale.scaled(14)) + (n - 1) * spacing
+
+
+## The row's subtitle, wrapping at the row's width instead of running past its edge.
+func _make_desc(description: String, wrap_w: float = -1.0) -> Label:
+	var w: float = _desc_w if wrap_w <= 0.0 else wrap_w
+	## ORDER IS LOAD-BEARING: a Label's size only clamps UP, so font and wrap come before the text and the width, or the
+	## no-wrap minimum (the whole line, 968 px at 150%) is what the width gets clamped to (adhoc 28658).
+	var desc := Label.new()
+	desc.name = "Description"
+	var desc_font: Font = _row_font()
+	if desc_font:
+		desc.add_theme_font_override("font", desc_font)
+	desc.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	desc.add_theme_color_override("font_color", SUBTITLE_COLOR)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.text = description
+	desc.position = Vector2(8, 22.0 * _row_k())
+	desc.custom_minimum_size = Vector2(w, 0)
+	desc.size = Vector2(w, _desc_bottom(description) - desc.position.y)
+	return desc
+
+
+## The font these rows actually draw with. Measured equal to a Label's own `get_theme_font("font")`
+## (both resolve to Open Sans SemiBold here), and available without a node in the tree.
+func _row_font() -> Font:
+	# Measure with the face the rows draw (Cowir Pixel by default), not the
+	# fallback smooth face the literals were authored against.
+	if UiFont:
+		return UiFont.body()
+	return ThemeDB.fallback_font
+
+
+## The line height the rows' literal offsets were authored around: a 14 px title in the shipped face.
+const DESIGN_TITLE_LINE := 20.0
+
+
+## Row geometry factor, upward only, from the title's MEASURED line height (so a larger Text Size and a taller face both make room), in 5% steps.
+func _row_k() -> float:
+	return maxf(1.0, snappedf(_line_h(TextScale.scaled(14)) / DESIGN_TITLE_LINE, 0.05))
+
+
+func _line_h(font_size: int) -> float:
+	var f: Font = _row_font()
+	return float(font_size) * 1.4 if f == null else f.get_height(font_size)
+
+
+## A chip big enough for the longest option AT THE CURRENT TEXT SIZE.
+##
+## The literals this replaces (40x24, and chip_w x20 in the small variant) were sized for 100%
+## while the option label's font is `TextScale.scaled(14)`, so the text drew outside its own box as
+## soon as the player raised Text Size. Measured against the real rows: option text over its box by
+## +8px at 125%, +15px at 150%, +33px at 200% — a box 40 wide holding 73px of text.
+func _chip_size(options: Array, base_w: float, base_h: float, font_size: int) -> Vector2:
+	var f: Font = _row_font()
+	if f == null:
+		return Vector2(base_w, base_h)
+	var widest := 0.0
+	for o in options:
+		widest = maxf(widest, f.get_string_size(str(o), HORIZONTAL_ALIGNMENT_CENTER, -1, font_size).x)
+	return Vector2(maxf(base_w, widest + CHIP_PAD_X), maxf(base_h, f.get_height(font_size) + CHIP_PAD_Y))
+
+
+
+func _apply_row_font(label: Label) -> void:
+	var f: Font = _row_font()
+	if f:
+		label.add_theme_font_override("font", f)
+
+
+## How tall a wrapped option strip is, at the row's wrap width.
+func _option_flow_h(n: int, chip: Vector2) -> float:
+	var inner_w: float = maxf(40.0, _desc_w - 8.0)
+	var gap := 2.0
+	var per: int = maxi(1, int((inner_w + gap) / (chip.x + gap)))
+	var rows: int = int(ceili(float(maxi(n, 1)) / float(per)))
+	return float(rows) * chip.y + float(maxi(rows - 1, 0)) * gap
 
 
 func _create_option_setting(label_text: String, description: String, options: Array, current_index: int, index: int) -> Control:
 	"""Create an option selector setting control"""
+	## Geometry up front: the row's height depends on the chips, which depend on the text size, and
+	## the container has to be created with its final minimum size.
+	var opt_fs: int = TextScale.scaled(14)
+	var chip: Vector2 = _chip_size(options, 40.0, 24.0, opt_fs)
+	var options_y: float = _desc_bottom(description) + DESC_TO_OPTIONS_GAP
+	var row_h: float = maxf(80.0, options_y + _option_flow_h(options.size(), chip) + 8.0)
+
 	var container = Control.new()
-	container.custom_minimum_size = Vector2(400, 80)
+	container.custom_minimum_size = Vector2(400, row_h)
 
 	# Selection highlight
+	## ⛔ WAS A HARDCODED `size = Vector2(400, row_h)` AT ALL SIX ROW BUILDERS. These rows live
+	## in a VBoxContainer with SIZE_EXPAND_FILL, which stretches each row to the panel width, so
+	## the highlight on the row you are standing on stopped at 400 of 760 — measured on all 50
+	## rows — and `battle_speed`'s chips reached 439, drawing the options you are choosing
+	## between OUTSIDE the selection. Every sibling menu already anchors (JobMenu and
+	## AbilitiesMenu, four sites), which follows the row at any width and any text scale;
+	## SettingsMenu was the one screen that did not.
 	var highlight = ColorRect.new()
 	highlight.color = SELECTED_COLOR if index == selected_index else Color.TRANSPARENT
-	highlight.size = Vector2(400, 80)
+	highlight.set_anchors_preset(Control.PRESET_FULL_RECT)
 	highlight.name = "Highlight"
 	container.add_child(highlight)
 
@@ -726,27 +974,30 @@ func _create_option_setting(label_text: String, description: String, options: Ar
 	var label = Label.new()
 	label.text = label_text
 	label.position = Vector2(8, 4)
+	_apply_row_font(label)
 	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", TEXT_COLOR)
 	container.add_child(label)
 
-	# Description
-	var desc = Label.new()
-	desc.text = description
-	desc.position = Vector2(8, 22)
-	desc.add_theme_font_size_override("font_size", TextScale.scaled(10))
-	desc.add_theme_color_override("font_color", DISABLED_COLOR)
-	container.add_child(desc)
+	# Description (wraps at the row's width)
+	container.add_child(_make_desc(description))
 
 	# Options row
-	var options_container = HBoxContainer.new()
-	options_container.position = Vector2(8, 44)
+	var options_container = HFlowContainer.new()
+	## Derived, not 44: the description above uses a SCALED font, so a literal y put the options
+	## row through the description's last line at 125% and above (+2px at 125%, +12px at 200%).
+	## Chips wrap at the row width so a 9-wide battle-speed strip at 200% stays inside Highlight.
+	options_container.position = Vector2(8, options_y)
+	options_container.size = Vector2(maxf(40.0, _desc_w - 8.0), _option_flow_h(options.size(), chip))
+	options_container.custom_minimum_size = options_container.size
+	options_container.add_theme_constant_override("h_separation", 2)
+	options_container.add_theme_constant_override("v_separation", 2)
 	options_container.name = "OptionsContainer"
 	container.add_child(options_container)
 
 	for i in range(options.size()):
 		var option_bg = ColorRect.new()
-		option_bg.custom_minimum_size = Vector2(40, 24)  # Smaller boxes to fit all 7
+		option_bg.custom_minimum_size = chip  # was a flat 40x24, which the scaled text outgrew
 		option_bg.color = OPTION_SELECTED if i == current_index else OPTION_BG
 		option_bg.name = "OptionBG_%d" % i
 		options_container.add_child(option_bg)
@@ -755,31 +1006,44 @@ func _create_option_setting(label_text: String, description: String, options: Ar
 		option_label.text = options[i]
 		option_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		option_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		option_label.size = Vector2(40, 24)
+		## The chip is sized to fit, and this makes it impossible for the label to draw outside it
+		## anyway: an assigned size is otherwise clamped up to the text's own content width.
+		option_label.clip_text = true
+		option_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		option_label.size = chip
 		option_label.position = Vector2(0, 0)
-		option_label.add_theme_font_size_override("font_size", TextScale.scaled(10))  # Smaller font
+		var chip_font: Font = _row_font()
+		if chip_font:
+			option_label.add_theme_font_override("font", chip_font)
+		option_label.add_theme_font_size_override("font_size", opt_fs)
 		option_label.add_theme_color_override("font_color", Color.YELLOW if i == current_index else TEXT_COLOR)
 		option_label.name = "OptionLabel_%d" % i
 		option_bg.add_child(option_label)
 
 		# Add spacing between options
-		if i < options.size() - 1:
-			var spacer = Control.new()
-			spacer.custom_minimum_size = Vector2(2, 1)  # Less spacing
-			options_container.add_child(spacer)
 
 	return container
 
 
 func _create_volume_setting(label_text: String, description: String, options: Array, current_index: int, index: int) -> Control:
 	"""Create a volume slider setting control"""
+	## The chips show `options[i] + "%"`, so they are measured against what is DRAWN, not the raw
+	## option — a chip sized for "80" is too narrow for "80%".
+	var opt_fs: int = TextScale.scaled(14)
+	var shown: Array = []
+	for o in options:
+		shown.append(str(o) + "%")
+	var chip: Vector2 = _chip_size(shown, 50.0, 20.0, opt_fs)
+	var options_y: float = _desc_bottom(description) + DESC_TO_OPTIONS_GAP
+	var row_h: float = maxf(60.0, options_y + _option_flow_h(shown.size(), chip) + 8.0)
+
 	var container = Control.new()
-	container.custom_minimum_size = Vector2(400, 60)
+	container.custom_minimum_size = Vector2(400, row_h)
 
 	# Selection highlight
 	var highlight = ColorRect.new()
 	highlight.color = SELECTED_COLOR if index == selected_index else Color.TRANSPARENT
-	highlight.size = Vector2(400, 60)
+	highlight.set_anchors_preset(Control.PRESET_FULL_RECT)
 	highlight.name = "Highlight"
 	container.add_child(highlight)
 
@@ -787,27 +1051,28 @@ func _create_volume_setting(label_text: String, description: String, options: Ar
 	var label = Label.new()
 	label.text = label_text
 	label.position = Vector2(8, 4)
+	_apply_row_font(label)
 	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", TEXT_COLOR)
 	container.add_child(label)
 
-	# Description
-	var desc = Label.new()
-	desc.text = description
-	desc.position = Vector2(8, 22)
-	desc.add_theme_font_size_override("font_size", TextScale.scaled(10))
-	desc.add_theme_color_override("font_color", DISABLED_COLOR)
-	container.add_child(desc)
+	# Description (wraps at the row's width)
+	container.add_child(_make_desc(description))
 
 	# Options row
-	var options_container = HBoxContainer.new()
-	options_container.position = Vector2(8, 38)
+	var options_container = HFlowContainer.new()
+	## Derived for the same reason as the other option rows.
+	options_container.position = Vector2(8, options_y)
+	options_container.size = Vector2(maxf(40.0, _desc_w - 8.0), _option_flow_h(shown.size(), chip))
+	options_container.custom_minimum_size = options_container.size
+	options_container.add_theme_constant_override("h_separation", 2)
+	options_container.add_theme_constant_override("v_separation", 2)
 	options_container.name = "OptionsContainer"
 	container.add_child(options_container)
 
 	for i in range(options.size()):
 		var option_bg = ColorRect.new()
-		option_bg.custom_minimum_size = Vector2(50, 20)
+		option_bg.custom_minimum_size = chip  # was a flat 50x20
 		option_bg.color = OPTION_SELECTED if i == current_index else OPTION_BG
 		option_bg.name = "OptionBG_%d" % i
 		options_container.add_child(option_bg)
@@ -816,36 +1081,48 @@ func _create_volume_setting(label_text: String, description: String, options: Ar
 		option_label.text = options[i] + "%"
 		option_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		option_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		option_label.size = Vector2(50, 20)
-		option_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		## The chip is sized to fit, and this makes it impossible for the label to draw outside it
+		## anyway: an assigned size is otherwise clamped up to the text's own content width.
+		option_label.clip_text = true
+		option_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		option_label.size = chip
+		var chip_font: Font = _row_font()
+		if chip_font:
+			option_label.add_theme_font_override("font", chip_font)
+		option_label.add_theme_font_size_override("font_size", opt_fs)
 		option_label.add_theme_color_override("font_color", Color.YELLOW if i == current_index else TEXT_COLOR)
 		option_label.name = "OptionLabel_%d" % i
 		option_bg.add_child(option_label)
 
-		if i < options.size() - 1:
-			var spacer = Control.new()
-			spacer.custom_minimum_size = Vector2(2, 1)
-			options_container.add_child(spacer)
 
 	return container
 
 
-## 60px chips fit five labels in the 400px row. The battle ladder is seven (through 64x).
+## Spread the battle-speed chips across the live row width (`_desc_w`), not the
+## old 384 px / 400 px click-target the row used to be. `_chip_size` still grows
+## a chip if the label is wider than this floor; `_option_flow_h` wraps only
+## when they no longer fit one row (a 9-wide strip at 200% Text Size).
 func _battle_speed_chip_width() -> int:
 	var n: int = maxi(BATTLE_SPEED_LABELS.size(), 1)
-	var gaps: int = maxi(n - 1, 0) * 2
-	return int((384 - gaps) / n)
+	var inner_w: float = maxf(40.0, _desc_w - 8.0)
+	var gaps: float = float(maxi(n - 1, 0) * 2)
+	return maxi(1, int((inner_w - gaps) / float(n)))
 
 
 func _create_option_setting_small(label_text: String, description: String, options: Array, current_index: int, index: int, chip_w: int = 60) -> Control:
 	"""Create a smaller option selector setting control"""
+	var opt_fs: int = TextScale.scaled(14)
+	var chip: Vector2 = _chip_size(options, float(chip_w), 20.0, opt_fs)
+	var options_y: float = _desc_bottom(description) + DESC_TO_OPTIONS_GAP
+	var row_h: float = maxf(60.0, options_y + _option_flow_h(options.size(), chip) + 8.0)
+
 	var container = Control.new()
-	container.custom_minimum_size = Vector2(400, 60)
+	container.custom_minimum_size = Vector2(400, row_h)
 
 	# Selection highlight
 	var highlight = ColorRect.new()
 	highlight.color = SELECTED_COLOR if index == selected_index else Color.TRANSPARENT
-	highlight.size = Vector2(400, 60)
+	highlight.set_anchors_preset(Control.PRESET_FULL_RECT)
 	highlight.name = "Highlight"
 	container.add_child(highlight)
 
@@ -853,27 +1130,28 @@ func _create_option_setting_small(label_text: String, description: String, optio
 	var label = Label.new()
 	label.text = label_text
 	label.position = Vector2(8, 4)
+	_apply_row_font(label)
 	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", TEXT_COLOR)
 	container.add_child(label)
 
-	# Description
-	var desc = Label.new()
-	desc.text = description
-	desc.position = Vector2(8, 22)
-	desc.add_theme_font_size_override("font_size", TextScale.scaled(10))
-	desc.add_theme_color_override("font_color", DISABLED_COLOR)
-	container.add_child(desc)
+	# Description (wraps at the row's width)
+	container.add_child(_make_desc(description))
 
 	# Options row
-	var options_container = HBoxContainer.new()
-	options_container.position = Vector2(8, 38)
+	var options_container = HFlowContainer.new()
+	## Derived for the same reason as the full-size row above.
+	options_container.position = Vector2(8, options_y)
+	options_container.size = Vector2(maxf(40.0, _desc_w - 8.0), _option_flow_h(options.size(), chip))
+	options_container.custom_minimum_size = options_container.size
+	options_container.add_theme_constant_override("h_separation", 2)
+	options_container.add_theme_constant_override("v_separation", 2)
 	options_container.name = "OptionsContainer"
 	container.add_child(options_container)
 
 	for i in range(options.size()):
 		var option_bg = ColorRect.new()
-		option_bg.custom_minimum_size = Vector2(chip_w, 20)
+		option_bg.custom_minimum_size = chip  # chip_w is the FLOOR now, not the width
 		option_bg.color = OPTION_SELECTED if i == current_index else OPTION_BG
 		option_bg.name = "OptionBG_%d" % i
 		options_container.add_child(option_bg)
@@ -882,16 +1160,19 @@ func _create_option_setting_small(label_text: String, description: String, optio
 		option_label.text = options[i]
 		option_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		option_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		option_label.size = Vector2(chip_w, 20)
-		option_label.add_theme_font_size_override("font_size", TextScale.scaled(10))
+		## The chip is sized to fit, and this makes it impossible for the label to draw outside it
+		## anyway: an assigned size is otherwise clamped up to the text's own content width.
+		option_label.clip_text = true
+		option_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		option_label.size = chip
+		var chip_font: Font = _row_font()
+		if chip_font:
+			option_label.add_theme_font_override("font", chip_font)
+		option_label.add_theme_font_size_override("font_size", opt_fs)
 		option_label.add_theme_color_override("font_color", Color.YELLOW if i == current_index else TEXT_COLOR)
 		option_label.name = "OptionLabel_%d" % i
 		option_bg.add_child(option_label)
 
-		if i < options.size() - 1:
-			var spacer = Control.new()
-			spacer.custom_minimum_size = Vector2(2, 1)
-			options_container.add_child(spacer)
 
 	return container
 
@@ -899,12 +1180,15 @@ func _create_option_setting_small(label_text: String, description: String, optio
 func _create_toggle_setting(label_text: String, description: String, is_on: bool, index: int) -> Control:
 	"""Create a toggle (on/off) setting control"""
 	var container = Control.new()
-	container.custom_minimum_size = Vector2(400, 60)
+	var k: float = _row_k()
+	## The switches sit below the description's LAST line, and the row grows with them.
+	var toggle_y: float = maxf(40.0 * k, _desc_bottom(description) + 2.0)
+	container.custom_minimum_size = Vector2(400, maxf(60.0 * k, toggle_y + 20.0 * k))
 
 	# Selection highlight
 	var highlight = ColorRect.new()
 	highlight.color = SELECTED_COLOR if index == selected_index else Color.TRANSPARENT
-	highlight.size = Vector2(400, 60)
+	highlight.set_anchors_preset(Control.PRESET_FULL_RECT)
 	highlight.name = "Highlight"
 	container.add_child(highlight)
 
@@ -912,27 +1196,23 @@ func _create_toggle_setting(label_text: String, description: String, is_on: bool
 	var label = Label.new()
 	label.text = label_text
 	label.position = Vector2(8, 4)
+	_apply_row_font(label)
 	label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	label.add_theme_color_override("font_color", TEXT_COLOR)
 	container.add_child(label)
 
-	# Description
-	var desc = Label.new()
-	desc.text = description
-	desc.position = Vector2(8, 22)
-	desc.add_theme_font_size_override("font_size", TextScale.scaled(10))
-	desc.add_theme_color_override("font_color", DISABLED_COLOR)
-	container.add_child(desc)
+	# Description (wraps at the row's width)
+	container.add_child(_make_desc(description))
 
 	# Toggle display
 	var toggle_container = HBoxContainer.new()
-	toggle_container.position = Vector2(8, 40)
+	toggle_container.position = Vector2(8, toggle_y)
 	toggle_container.name = "ToggleContainer"
 	container.add_child(toggle_container)
 
 	# OFF option
 	var off_bg = ColorRect.new()
-	off_bg.custom_minimum_size = Vector2(50, 20)
+	off_bg.custom_minimum_size = Vector2(50.0 * k, 20.0 * k)
 	off_bg.color = OPTION_BG if is_on else OPTION_SELECTED
 	off_bg.name = "OffBG"
 	toggle_container.add_child(off_bg)
@@ -941,8 +1221,9 @@ func _create_toggle_setting(label_text: String, description: String, is_on: bool
 	off_label.text = "OFF"
 	off_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	off_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	off_label.size = Vector2(50, 20)
-	off_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	off_label.size = Vector2(50.0 * k, 20.0 * k)
+	_apply_row_font(off_label)
+	off_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	off_label.add_theme_color_override("font_color", TEXT_COLOR if is_on else Color.YELLOW)
 	off_label.name = "OffLabel"
 	off_bg.add_child(off_label)
@@ -954,7 +1235,7 @@ func _create_toggle_setting(label_text: String, description: String, is_on: bool
 
 	# ON option
 	var on_bg = ColorRect.new()
-	on_bg.custom_minimum_size = Vector2(50, 20)
+	on_bg.custom_minimum_size = Vector2(50.0 * k, 20.0 * k)
 	on_bg.color = OPTION_SELECTED if is_on else OPTION_BG
 	on_bg.name = "OnBG"
 	toggle_container.add_child(on_bg)
@@ -963,8 +1244,9 @@ func _create_toggle_setting(label_text: String, description: String, is_on: bool
 	on_label.text = "ON"
 	on_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	on_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	on_label.size = Vector2(50, 20)
-	on_label.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	on_label.size = Vector2(50.0 * k, 20.0 * k)
+	_apply_row_font(on_label)
+	on_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	on_label.add_theme_color_override("font_color", Color.YELLOW if is_on else TEXT_COLOR)
 	on_label.name = "OnLabel"
 	on_bg.add_child(on_label)
@@ -972,14 +1254,33 @@ func _create_toggle_setting(label_text: String, description: String, is_on: bool
 	return container
 
 
+## The "[Confirm]" hint sits right of the row's own text: 310 as shipped, further when a grown title or subtitle reaches it.
+func _action_hint_x(label_text: String, description: String) -> float:
+	var f: Font = _row_font()
+	if f == null:
+		return 310.0
+	var title_w: float = f.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(14)).x
+	var desc_w: float = f.get_string_size(description, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(14)).x
+	return maxf(310.0, 8.0 + maxf(title_w, desc_w) + 12.0)
+
+
+## The hint where it always sat, unless that pushes it past the row; then at the row's end, and the subtitle wraps short of it.
+func _action_hint_x_in_row(label_text: String, description: String) -> float:
+	var f: Font = _row_font()
+	var hint_w: float = 40.0
+	if f != null:
+		hint_w = f.get_string_size("[%s]" % InputProfileManager.hint_for_action("ui_accept"), HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(14)).x
+	return minf(_action_hint_x(label_text, description), 8.0 + _desc_w - hint_w)
+
+
 func _create_action_button_neutral(label_text: String, description: String, index: int) -> Control:
 	"""Create a neutral action button (non-destructive, like Controls)"""
 	var container = Control.new()
-	container.custom_minimum_size = Vector2(400, 56)
+	container.custom_minimum_size = Vector2(400, 56.0 * _row_k())
 
 	var highlight = ColorRect.new()
 	highlight.color = SELECTED_COLOR if index == selected_index else Color.TRANSPARENT
-	highlight.size = Vector2(400, 56)
+	highlight.set_anchors_preset(Control.PRESET_FULL_RECT)
 	highlight.name = "Highlight"
 	container.add_child(highlight)
 
@@ -990,17 +1291,13 @@ func _create_action_button_neutral(label_text: String, description: String, inde
 	label.add_theme_color_override("font_color", Color(0.7, 0.85, 1.0))
 	container.add_child(label)
 
-	var desc = Label.new()
-	desc.text = description
-	desc.position = Vector2(8, 22)
-	desc.add_theme_font_size_override("font_size", TextScale.scaled(10))
-	desc.add_theme_color_override("font_color", DISABLED_COLOR)
-	container.add_child(desc)
+	var hint_x: float = _action_hint_x_in_row(label_text, description)
+	container.add_child(_make_desc(description, hint_x - 8.0 - 12.0))
 
 	var hint = Label.new()
 	hint.text = "[%s]" % InputProfileManager.hint_for_action("ui_accept")
-	hint.position = Vector2(310, 16)
-	hint.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	hint.position = Vector2(hint_x, 16.0 * _row_k())
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", Color.YELLOW)
 	hint.name = "ActionHint"
 	container.add_child(hint)
@@ -1011,12 +1308,12 @@ func _create_action_button_neutral(label_text: String, description: String, inde
 func _create_action_button(label_text: String, description: String, index: int) -> Control:
 	"""Create an action button setting (press A to activate)"""
 	var container = Control.new()
-	container.custom_minimum_size = Vector2(400, 56)
+	container.custom_minimum_size = Vector2(400, 56.0 * _row_k())
 
 	# Selection highlight
 	var highlight = ColorRect.new()
 	highlight.color = SELECTED_COLOR if index == selected_index else Color.TRANSPARENT
-	highlight.size = Vector2(400, 56)
+	highlight.set_anchors_preset(Control.PRESET_FULL_RECT)
 	highlight.name = "Highlight"
 	container.add_child(highlight)
 
@@ -1028,19 +1325,15 @@ func _create_action_button(label_text: String, description: String, index: int) 
 	label.add_theme_color_override("font_color", Color(1.0, 0.6, 0.6))  # Reddish for quit action
 	container.add_child(label)
 
-	# Description
-	var desc = Label.new()
-	desc.text = description
-	desc.position = Vector2(8, 22)
-	desc.add_theme_font_size_override("font_size", TextScale.scaled(10))
-	desc.add_theme_color_override("font_color", DISABLED_COLOR)
-	container.add_child(desc)
+	# Description (wraps short of the hint)
+	var hint_x: float = _action_hint_x_in_row(label_text, description)
+	container.add_child(_make_desc(description, hint_x - 8.0 - 12.0))
 
 	# Action hint — right-aligned with the title row, no vertical overlap
 	var hint = Label.new()
 	hint.text = "[%s]" % InputProfileManager.hint_for_action("ui_accept")
-	hint.position = Vector2(310, 16)
-	hint.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	hint.position = Vector2(hint_x, 16.0 * _row_k())
+	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", Color.YELLOW)
 	hint.name = "ActionHint"
 	container.add_child(hint)
@@ -1179,16 +1472,20 @@ func _input(event: InputEvent) -> void:
 	var nav := MenuNav.step(event)
 	# page_delta CONSUMES the trigger axis, so a second read in the branch paged nothing on L2/R2.
 	var page := MenuPaging.page_delta(event)
+	## The wheel is an Up/Down step (clamped, silent at an end), as in the other long lists; it did nothing here.
+	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		nav = "ui_up" if event.button_index == MOUSE_BUTTON_WHEEL_UP else "ui_down"
 	if nav == "ui_up" or nav == "ui_down":
 		_nav_step(nav)
 		get_viewport().set_input_as_handled()
 
 	# Page jump — this list is long enough that one-row-at-a-time is a slog (struktured 2026-07-25).
 	elif page != 0:
+		var page_from: int = selected_index
 		selected_index = clampi(selected_index + page * MenuPaging.PAGE_ROWS, 0, _settings_items.size() - 1)
 		_update_selection()
 		if SoundManager:
-			SoundManager.play_ui("menu_move")
+			MenuPaging.play_step_cue(page_from, selected_index)
 		get_viewport().set_input_as_handled()
 
 	# Adjust value - allow echo for left/right to make adjusting sliders easier
@@ -1218,12 +1515,13 @@ func _adjust_setting(delta: int) -> void:
 
 	var item = _settings_items[selected_index]
 	if item["id"] == "encounter_rate":
+		var encounter_preset_index_was: int = encounter_preset_index
 		encounter_preset_index = clampi(encounter_preset_index + delta, 0, ENCOUNTER_PRESETS.size() - 1)
 		encounter_rate = ENCOUNTER_PRESETS[encounter_preset_index]
 		_update_option_display(selected_index, encounter_preset_index)
 		_save_encounter_rate()
 		if SoundManager:
-			SoundManager.play_ui("menu_move")
+			MenuPaging.play_step_cue(encounter_preset_index_was, encounter_preset_index)
 	elif item["id"] == "debug_log":
 		debug_log_enabled = not debug_log_enabled
 		_update_toggle_display(selected_index, debug_log_enabled)
@@ -1242,10 +1540,28 @@ func _adjust_setting(delta: int) -> void:
 		_save_screen_shake_setting()
 		if SoundManager:
 			SoundManager.play_ui("menu_move")
+	elif item["id"] == "voiced_dialogue":
+		voiced_dialogue_enabled = not voiced_dialogue_enabled
+		_update_toggle_display(selected_index, voiced_dialogue_enabled)
+		_save_voiced_dialogue_setting()
+		if SoundManager:
+			SoundManager.play_ui("menu_move")
 	elif item["id"] == "advance_commits_at_limit":
 		advance_commits_at_limit = not advance_commits_at_limit
 		_update_toggle_display(selected_index, advance_commits_at_limit)
 		_save_advance_commits_setting()
+		if SoundManager:
+			SoundManager.play_ui("menu_move")
+	elif item["id"] == "left_right_confirm":
+		left_right_confirm = not left_right_confirm
+		_update_toggle_display(selected_index, left_right_confirm)
+		_save_left_right_confirm_setting()
+		if SoundManager:
+			SoundManager.play_ui("menu_move")
+	elif item["id"] == "companion_menu_tips":
+		companion_menu_tips = not companion_menu_tips
+		_update_toggle_display(selected_index, companion_menu_tips)
+		_save_companion_menu_tips_setting()
 		if SoundManager:
 			SoundManager.play_ui("menu_move")
 	elif str(item["id"]).begins_with("fx_"):
@@ -1302,11 +1618,14 @@ func _adjust_setting(delta: int) -> void:
 		if SoundManager:
 			SoundManager.play_ui("menu_move")
 	elif item["id"] == "llm_custom_backend_enabled":
-		llm_custom_backend_enabled = not llm_custom_backend_enabled
-		_update_toggle_display(selected_index, llm_custom_backend_enabled)
-		_save_llm_custom_backend_setting()
-		if SoundManager:
-			SoundManager.play_ui("menu_move")
+		if llm_custom_backend_enabled or _byok_configured():
+			llm_custom_backend_enabled = not llm_custom_backend_enabled
+			_update_toggle_display(selected_index, llm_custom_backend_enabled)
+			_save_llm_custom_backend_setting()
+			if SoundManager:
+				SoundManager.play_ui("menu_move")
+		else:
+			_refuse_unconfigured_byok()
 	elif item["id"] == "llm_rebalance_enabled":
 		llm_rebalance_enabled = not llm_rebalance_enabled
 		_update_toggle_display(selected_index, llm_rebalance_enabled)
@@ -1335,41 +1654,57 @@ func _adjust_setting(delta: int) -> void:
 	elif str(item["id"]).begins_with("party_trust:"):
 		_toggle_party_trust(str(item["id"]).substr("party_trust:".length()), selected_index)
 	elif item["id"] == "music_volume":
+		var music_volume_index_was: int = music_volume_index
 		music_volume_index = clampi(music_volume_index + delta, 0, VOLUME_PRESETS.size() - 1)
 		music_volume = VOLUME_PRESETS[music_volume_index]
 		_update_volume_display(selected_index, music_volume_index)
 		_save_music_volume()
 		if SoundManager:
-			SoundManager.play_ui("menu_move")
+			MenuPaging.play_step_cue(music_volume_index_was, music_volume_index)
 	elif item["id"] == "sfx_volume":
+		var sfx_volume_index_was: int = sfx_volume_index
 		sfx_volume_index = clampi(sfx_volume_index + delta, 0, VOLUME_PRESETS.size() - 1)
 		sfx_volume = VOLUME_PRESETS[sfx_volume_index]
 		_update_volume_display(selected_index, sfx_volume_index)
 		_save_sfx_volume()
 		if SoundManager:
-			SoundManager.play_ui("menu_move")
+			MenuPaging.play_step_cue(sfx_volume_index_was, sfx_volume_index)
+	elif item["id"] == "voice_volume":
+		var voice_volume_index_was: int = voice_volume_index
+		voice_volume_index = clampi(voice_volume_index + delta, 0, VOLUME_PRESETS.size() - 1)
+		voice_volume = VOLUME_PRESETS[voice_volume_index]
+		_update_volume_display(selected_index, voice_volume_index)
+		_save_voice_volume()
+		if SoundManager:
+			MenuPaging.play_step_cue(voice_volume_index_was, voice_volume_index)
 	elif item["id"] == "battle_speed":
+		var battle_speed_index_was: int = battle_speed_index
 		battle_speed_index = clampi(battle_speed_index + delta, 0, BATTLE_SPEED_PRESETS.size() - 1)
 		battle_speed = BATTLE_SPEED_PRESETS[battle_speed_index]
 		_update_small_option_display(selected_index, battle_speed_index, BATTLE_SPEED_PRESETS.size())
 		_save_battle_speed()
 		if SoundManager:
-			SoundManager.play_ui("menu_move")
+			MenuPaging.play_step_cue(battle_speed_index_was, battle_speed_index)
 	elif item["id"] == "text_speed":
+		var text_speed_index_was: int = text_speed_index
 		text_speed_index = clampi(text_speed_index + delta, 0, TEXT_SPEED_PRESETS.size() - 1)
 		text_speed = TEXT_SPEED_PRESETS[text_speed_index]
 		_update_small_option_display(selected_index, text_speed_index, TEXT_SPEED_PRESETS.size())
 		_save_text_speed()
 		if SoundManager:
-			SoundManager.play_ui("menu_move")
+			MenuPaging.play_step_cue(text_speed_index_was, text_speed_index)
 	elif item["id"] == "text_size":
 		# Tick 222: accessibility text scale.
+		var text_size_index_was: int = text_size_index
 		text_size_index = clampi(text_size_index + delta, 0, TEXT_SIZE_PRESETS.size() - 1)
 		text_size_scale = TEXT_SIZE_PRESETS[text_size_index]
 		_update_small_option_display(selected_index, text_size_index, TEXT_SIZE_PRESETS.size())
 		_save_text_size_scale()
 		if SoundManager:
-			SoundManager.play_ui("menu_move")
+			MenuPaging.play_step_cue(text_size_index_was, text_size_index)
+		## Re-lay the screen at the new size now, not on the next open. A step refused at an end changed nothing.
+		if text_size_index != text_size_index_was:
+			_build_ui()
 
 
 func _persist_settings() -> void:
@@ -1410,6 +1745,14 @@ func _save_controller_overlay_setting() -> void:
 	_persist_settings()
 
 
+func _save_voiced_dialogue_setting() -> void:
+	if GameState:
+		GameState.voiced_dialogue_enabled = voiced_dialogue_enabled
+	settings_changed.emit("voiced_dialogue", voiced_dialogue_enabled)
+	print("[SETTINGS] Voiced dialogue %s" % ("enabled" if voiced_dialogue_enabled else "disabled"))
+	_persist_settings()
+
+
 func _save_screen_shake_setting() -> void:
 	if GameState:
 		GameState.screen_shake_enabled = screen_shake_enabled
@@ -1423,6 +1766,22 @@ func _save_advance_commits_setting() -> void:
 		GameState.advance_commits_at_limit = advance_commits_at_limit
 	settings_changed.emit("advance_commits_at_limit", advance_commits_at_limit)
 	print("[SETTINGS] Advance commits at limit %s" % ("enabled" if advance_commits_at_limit else "disabled"))
+	_persist_settings()
+
+
+func _save_companion_menu_tips_setting() -> void:
+	if GameState:
+		GameState.companion_menu_tips = companion_menu_tips
+	settings_changed.emit("companion_menu_tips", companion_menu_tips)
+	print("[SETTINGS] Companion menu tips %s" % ("enabled" if companion_menu_tips else "disabled"))
+	_persist_settings()
+
+
+func _save_left_right_confirm_setting() -> void:
+	if GameState:
+		GameState.left_right_confirm = left_right_confirm
+	settings_changed.emit("left_right_confirm", left_right_confirm)
+	print("[SETTINGS] Left/Right confirm %s" % ("enabled" if left_right_confirm else "disabled"))
 	_persist_settings()
 
 
@@ -1566,6 +1925,15 @@ func _save_sfx_volume() -> void:
 	_persist_settings()
 
 
+func _save_voice_volume() -> void:
+	if GameState:
+		GameState.voice_volume = voice_volume
+	if SoundManager:
+		SoundManager.set_voice_volume(voice_volume / 100.0)
+	settings_changed.emit("voice_volume", voice_volume)
+	_persist_settings()
+
+
 func _save_battle_speed() -> void:
 	"""Save battle speed default setting + push to BattleScene static."""
 	if GameState:
@@ -1592,7 +1960,8 @@ func _save_text_speed() -> void:
 func _save_text_size_scale() -> void:
 	"""Save text size scale setting"""
 	if GameState:
-		GameState.text_size_scale = text_size_scale
+		## Through the setter so a kept HUD is told. A bare assignment is silent and was the defect.
+		GameState.set_text_size_scale(text_size_scale)
 	settings_changed.emit("text_size_scale", text_size_scale)
 	print("[SETTINGS] Text size scale set to %s%%" % int(text_size_scale * 100))
 	_persist_settings()
@@ -1628,10 +1997,38 @@ func _get_llm_status_subtitle() -> String:
 		return "Checking connection..."
 	var model: String = str(info.get("model", "?"))
 	if bool(info.get("available", false)):
+		# A reachable server says nothing about the MODEL: the probe GETs the listing endpoint,
+		# which carries no model, so a bogus one read as "Connected" while every line fell back.
+		if not bool(info.get("model_present", true)):
+			return "SERVER IS UP but it has no model called %s (it listed %d) — pick one in Configure BYOK." % [model, int(info.get("server_model_count", 0))]
+		if bool(info.get("local_model", false)):
+			return "Connected — the local model this game started (%s). Select to re-check." % str(info.get("local_model_file", model))
 		return "Connected — %s. Select to re-check." % model
-	# Naming the retry is the point: the player must know this self-heals.
+	if bool(info.get("local_model_exited", false)):
+		return "LOCAL MODEL STOPPED (%s) before it answered — see journalctl --user -u %s." % [str(info.get("local_model_file", model)), LocalModelServer.UNIT]
+	# A model the game just started answers only once it has loaded; that wait is not an outage.
+	if bool(info.get("local_model_loading", false)):
+		return "LOCAL MODEL LOADING (%s) — checking every %ds." % [str(info.get("local_model_file", model)), int(info.get("local_poll_sec", 4))]
+	# Naming the retry is the point: the player must know this self-heals — EXCEPT
+	# where it cannot. A rejected key retried forever is the one case where the old
+	# single "UNREACHABLE" line sent the player to wait instead of to the key field.
 	var every: int = int(info.get("probe_interval_sec", 30))
-	return "UNREACHABLE (%s) — retrying every %ds. Select to re-check now." % [model, every]
+	var code: int = int(info.get("probe_code", 0))
+	# Default "" on purpose: an absent key is UNKNOWN, not a diagnosis.
+	match str(info.get("kind", "")):
+		"key_rejected":
+			return "KEY REJECTED (HTTP %d) — server is up. Fix it in Configure BYOK; retrying will not." % code
+		"not_found":
+			return "NO MODELS AT THAT URL (404) — check the Base URL in Configure BYOK."
+		"rate_limited":
+			return "RATE LIMITED (429) — clears on its own; retrying every %ds." % every
+		"http_error":
+			return "SERVER ERROR (HTTP %d) on %s — retrying every %ds." % [code, model, every]
+		"unreachable":
+			return "UNREACHABLE (%s) — retrying every %ds. Select to re-check now." % [model, every]
+		_:
+			# Says so rather than borrowing UNREACHABLE's retry promise, and names the token so whoever added it knows where to add a message.
+			return "UNAVAILABLE (%s) — reason '%s' is one this screen does not know; HTTP %d. Select to re-check." % [model, str(info.get("kind", "")), code]
 
 
 ## "Test connection" — force an immediate probe, then refresh the row.
@@ -1795,6 +2192,28 @@ func _open_byok_config() -> void:
 
 func _on_byok_config_closed() -> void:
 	_byok_config_open = false
+	_resync_byok_toggle()
+
+
+## ON with no endpoint read as working while every call went to local Ollama, so switching it on waits for a configured endpoint.
+func _byok_configured() -> bool:
+	return GameState != null and GameState.has_method("byok_config_complete") and GameState.byok_config_complete()
+
+
+func _refuse_unconfigured_byok() -> void:
+	if SoundManager:
+		SoundManager.play_ui("menu_error")
+	Toast.show_warning(self, "BYOK needs an endpoint first — open Configure BYOK, pick a provider and model, then Save")
+
+
+## The panel's Save can turn BYOK OFF (fields cleared), and this row must not keep reading ON behind it.
+func _resync_byok_toggle() -> void:
+	if GameState == null or not ("llm_custom_backend_enabled" in GameState):
+		return
+	llm_custom_backend_enabled = bool(GameState.llm_custom_backend_enabled)
+	for i in range(_settings_items.size()):
+		if str(_settings_items[i].get("id", "")) == "llm_custom_backend_enabled":
+			_update_toggle_display(i, llm_custom_backend_enabled)
 
 
 func _open_live_voice_config() -> void:
@@ -1882,6 +2301,7 @@ func _footer_text() -> String:
 func _refresh_footer() -> void:
 	if _footer and is_instance_valid(_footer):
 		_footer.text = _footer_text()
+		MenuChrome.fit_footer_text(_footer, Rect2(_footer.position, _footer.size))
 
 
 func _on_controls_closed() -> void:
@@ -2082,7 +2502,7 @@ func _show_quit_confirmation() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.position = Vector2(0, 36)
 	sub.size = Vector2(dialog_w, 16)
-	sub.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	sub.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	sub.add_theme_color_override("font_color", DISABLED_COLOR)
 	dialog.add_child(sub)
 
@@ -2198,7 +2618,7 @@ func _create_confirm_button(label_text: String, text_color: Color) -> Control:
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.position = Vector2(0, 6)
 	lbl.size = Vector2(96, 20)
-	lbl.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	lbl.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	lbl.add_theme_color_override("font_color", text_color)
 	btn.add_child(lbl)
 

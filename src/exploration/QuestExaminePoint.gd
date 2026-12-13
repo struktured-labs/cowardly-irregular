@@ -5,6 +5,14 @@ class_name QuestExaminePoint
 ## skips type "custom" — so a step with no emitter strands the quest permanently.
 
 const TILE_SIZE: int = 32
+const WORDS_PER_SECOND := 4.0   ## a relaxed 240 wpm
+const MIN_HOLD_SECONDS := 1.2   ## keeps a short idle_text feeling like a toast
+const MAX_HOLD_SECONDS := 10.0  ## stops a pathological row pinning a label on screen
+const FADE_SECONDS := 1.2
+const TOAST_WIDTH := 300.0
+const TOAST_FONT_SIZE := 14  ## the BASE size; reach it through toast_font_size() so Text Size applies
+const TOAST_MIN_HEIGHT := 36.0  ## the authored two-line box, now a FLOOR rather than the whole rect
+const TOAST_BASELINE_Y := -58.0  ## where the authored rect's top sat; the bottom edge is held here
 
 @export var quest_id: String = ""
 @export var flag: String = ""
@@ -82,6 +90,7 @@ func _setup_indicator() -> void:
 	_indicator.add_theme_color_override("font_color", Color(0.95, 0.85, 0.5))
 	_indicator.visible = false
 	_indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Mode7Prompt.style_interact_prompt(_indicator)
 	add_child(_indicator)
 
 
@@ -120,7 +129,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var ilm = get_tree().root.get_node_or_null("InputLockManager") if is_inside_tree() else null
 	if ilm and ilm.is_locked():
 		return
-	if _player_in_zone and not _busy and event.is_action_pressed("ui_accept"):
+	if _player_in_zone and not _busy and event.is_action_pressed("ui_accept") and not InteractGeometry.press_yields_to_nearer(self):
 		get_viewport().set_input_as_handled()
 		_busy = true
 		_examine()
@@ -177,23 +186,54 @@ func _job_variant_text(qs: Node) -> String:
 	return str(variant.get("examine_text", ""))
 
 
+## ⛔ THE TOAST IGNORED THE TEXT SIZE SETTING ENTIRELY. Every other surface that shows authored
+## story text scales through TextScale — CutsceneDialogue (17 refs), BattleDialogue (5),
+## BattleSpeechBubble (3) — and this one used a raw 11, so a player who set Text Size to 200%
+## because they need it read every examine at 100%.
+##
+## 🔑 The rect follows for free, which is the whole reason this is a small change: `toast_height_for`
+## MEASURES at this size and `toast_position_for` derives from that height, so scaling here grows
+## the box and holds the bottom edge with no second edit. Scaling a font without growing its box is
+## the defect this file carried two commits ago; the seam is what makes doing it right cheap now.
+##
+## ⚠️ The HOLD is deliberately NOT scaled: `toast_hold_for` takes a WORD COUNT, and reading time is
+## a property of how many words there are, not how large they are drawn.
+static func toast_font_size() -> int:
+	return WorldToast.font_size(TOAST_FONT_SIZE)
+
+
+## Seconds a toast stays at full opacity for a line of `word_count` words. A STATIC seam rather
+## than an inline expression so a guard can call it with the pack's real word counts instead of
+## pinning the spelling of a literal.
+static func toast_hold_for(word_count: int) -> float:
+	return clampf(float(word_count) / WORDS_PER_SECOND, MIN_HOLD_SECONDS, MAX_HOLD_SECONDS)
+
+
+## Height the wrapped block needs at TOAST_WIDTH and TOAST_FONT_SIZE, floored at the authored
+## two-line box. A STATIC seam so a guard can ask for the real strings' heights without building a
+## scene; it takes the font from a throwaway Label because that is where the theme default lives.
+static func toast_height_for(text: String) -> float:
+	return WorldToast.height_for(text, TOAST_WIDTH, TOAST_MIN_HEIGHT, TOAST_FONT_SIZE)
+
+
+## Where the label's top-left goes. Paired with toast_height_for so the BOTTOM edge lands on the
+## authored baseline for every string — a longer line rises away from the player rather than
+## covering them. A seam so a guard can assert that pairing against the SHIPPED arithmetic instead
+## of re-deriving it (a test that recomputes the formula cannot fail).
+static func toast_position_for(text: String) -> Vector2:
+	return WorldToast.origin_for(text, TOAST_WIDTH, TOAST_BASELINE_Y, TOAST_MIN_HEIGHT, TOAST_FONT_SIZE)
+
+
+func _toast_height(text: String) -> float:
+	return toast_height_for(text)
+
+
 func _toast(text: String) -> void:
-	if text == "":
-		return
-	var lbl := Label.new()
-	lbl.text = text
-	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.position = Vector2(-150, -58)
-	lbl.size = Vector2(300, 36)
-	lbl.add_theme_font_size_override("font_size", 11)
-	lbl.add_theme_color_override("font_color", Color(0.95, 0.9, 0.7))
-	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(lbl)
-	var tw := create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(lbl, "position:y", lbl.position.y - 20.0, 2.2)
-	tw.tween_property(lbl, "modulate:a", 0.0, 2.2).set_delay(1.0)
-	tw.chain().tween_callback(func():
-		if is_instance_valid(lbl):
-			lbl.queue_free())
+	## A WorldToast caller since 2026-10-14. The geometry and the upward growth are unchanged —
+	## the statics above are the same arithmetic, now delegated — and the HOLD stays derived from
+	## the word count, which is why `show` carries a separate fade span for this one caller.
+	var hold: float = toast_hold_for(text.split(" ", false).size())
+	WorldToast.show(self, text, TOAST_WIDTH, TOAST_BASELINE_Y, Color(0.95, 0.9, 0.7),
+		TOAST_MIN_HEIGHT, 20.0, hold + FADE_SECONDS, hold, false, "WorldToast", FADE_SECONDS,
+		TOAST_FONT_SIZE)
+

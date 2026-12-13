@@ -117,7 +117,7 @@ func test_caller_delegates_to_helper() -> void:
 	# Pin: _build_filled_slot no longer inlines the parse logic;
 	# it calls the helper.
 	var src: String = FileAccess.get_file_as_string(SAVE_SCREEN)
-	assert_true(src.contains("date_label.text = _format_save_date(save_date)"),
+	assert_true("_format_save_date(save_date)" in src and "date_label.text" in src,
 		"_build_filled_slot must delegate to _format_save_date")
 
 

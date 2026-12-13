@@ -18,11 +18,30 @@ const DOMAIN_AUTOGRIND  := "autogrind"
 
 const _VALID_DOMAINS := [DOMAIN_AUTOBATTLE, DOMAIN_AUTOGRIND]
 
+## The no-backend notice: names the problem, BOTH remedies, and the reassurance. One copy,
+## because two of has_llm()'s branches mean the same thing — and because dropping "Ollama"
+## from one of two copies is exactly what test_composer_no_backend_notice_regression caught.
+const NO_BACKEND_NOTICE := "No LLM backend reachable — Compose needs one (Settings → Configure BYOK, or local Ollama). The rule grid and presets work fine without it."
+
+## Said when the model answered but the answer was not rules. The player's prompt is not at
+## fault, so the line must not read as "your prompt was rejected".
+const UNREADABLE_REPLY := "The model's answer could not be read as rules — try Regenerate, or rephrase."
+
 
 const DialoguePromptsScript := preload("res://src/llm/DialoguePrompts.gd")
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+
+## Why has_llm() said no, in the player's words. Mirrors has_llm()'s OWN branches so the
+## reason cannot drift from the refusal it explains, and names a place to act in each case.
+func llm_unavailable_reason() -> String:
+	if OS.has_feature("web"):
+		return "No LLM backend reachable: web builds cannot run one. The rule grid and presets work fine without it."
+	var svc = get_node_or_null("/root/LLMService")
+	if svc != null and "llm_enabled" in svc and not bool(svc.llm_enabled):
+		return "No LLM backend reachable: Dynamic Dialogue is off — turn it on in Settings, then set a server (Configure BYOK, or local Ollama). The rule grid and presets work fine without it."
+	return NO_BACKEND_NOTICE
 
 func has_llm() -> bool:
 	if OS.has_feature("web"):
@@ -38,7 +57,7 @@ func has_llm() -> bool:
 ## build + LLMService.complete_json call, second-pass parse, and every
 ## fallback branch. Every branch emits composition_ready; failure branches
 ## additionally emit composition_failed(reason, details) first.
-func compose_async(domain: String, prompt_text: String, character_id: String = "", current_rules: Array = []) -> Dictionary:
+func compose_async(domain: String, prompt_text: String, character_id: String = "", current_rules: Array = [], cancel_token: Dictionary = {}) -> Dictionary:
 	if not domain in _VALID_DOMAINS:
 		var err = _empty_result(domain, character_id, "fallback")
 		err["errors"] = ["invalid domain: '%s'" % domain]
@@ -58,7 +77,7 @@ func compose_async(domain: String, prompt_text: String, character_id: String = "
 		return e
 
 	if not has_llm():
-		var res = _fallback_result(domain, character_id)
+		var res = _fallback_result(domain, character_id, llm_unavailable_reason())
 		composition_failed.emit("no_llm", {})
 		composition_ready.emit(res)
 		return res
@@ -78,7 +97,9 @@ func compose_async(domain: String, prompt_text: String, character_id: String = "
 	var prompt: String = DialoguePromptsScript.build_rule_composition(
 		domain, prompt_text, current_rules, kit_context)
 	var svc = get_node_or_null("/root/LLMService")
-	var raw: Variant = await svc.complete_json(prompt, DialoguePromptsScript.SCHEMA_RULE_COMPOSITION, DialoguePromptsScript.FALLBACK_RULE_COMPOSITION)
+	## Plain JSON mode: under a schema llama3 wrote rules_json as one object, or fewer rules than the ask named.
+	var raw: Variant = await svc.complete_json(prompt, DialoguePromptsScript.RULE_COMPOSITION_GUARD, DialoguePromptsScript.FALLBACK_RULE_COMPOSITION,
+		{svc.PLAIN_JSON: true, svc.CANCEL_TOKEN: cancel_token})
 
 	var reply: Dictionary = raw if typeof(raw) == TYPE_DICTIONARY else DialoguePromptsScript.FALLBACK_RULE_COMPOSITION.duplicate(true)
 
@@ -89,7 +110,7 @@ func compose_async(domain: String, prompt_text: String, character_id: String = "
 	)
 
 	if is_fallback:
-		var res_fb: Dictionary = _fallback_result(domain, character_id)
+		var res_fb: Dictionary = _fallback_result(domain, character_id, UNREADABLE_REPLY)
 		composition_failed.emit("invalid_json", {})
 		composition_ready.emit(res_fb)
 		return res_fb
@@ -99,6 +120,9 @@ func compose_async(domain: String, prompt_text: String, character_id: String = "
 	# Filled after the repair below, which mutates v["rules"] in place.
 	var repair_notes: Array[String] = []
 
+	## A model that skipped the name still answered the ask, so the set is named for what the player asked.
+	if str(v["name"]).strip_edges().is_empty():
+		v["name"] = DialoguePromptsScript.clamp_display(prompt_text, 40)
 	var result := {
 		"name": v["name"],
 		"description": v["description"],
@@ -232,12 +256,18 @@ func _empty_result(domain: String, character_id: String, source: String) -> Dict
 		"character_id": character_id,
 	}
 
-func _fallback_result(domain: String, character_id: String) -> Dictionary:
+## `reason` rides in `errors`, which RuleComposerOverlay already renders as "Error: ..." — a
+## zero-rule fallback with an EMPTY errors list fell through to its generic "No rules were
+## composed.", so every unreachable-model and unreadable-reply failure read the same.
+func _fallback_result(domain: String, character_id: String, reason: String = "") -> Dictionary:
+	var errs: Array[String] = []
+	if reason != "":
+		errs.append(reason)
 	return {
 		"name": DialoguePromptsScript.FALLBACK_RULE_COMPOSITION["name"],
 		"description": DialoguePromptsScript.FALLBACK_RULE_COMPOSITION["description"],
 		"rules": [],
-		"errors": [] as Array[String],
+		"errors": errs,
 		"notes": [] as Array[String],
 		"source": "fallback",
 		"domain": domain,
@@ -307,7 +337,7 @@ func _rule_ability_label(rule: Dictionary) -> String:
 		if typeof(a) == TYPE_DICTIONARY and str(a.get("type", "")) == "ability":
 			var aid: String = str(a.get("id", ""))
 			if aid != "":
-				return "'%s'" % aid
+				return "'%s'" % AbilityIcons.name_of(aid)
 	return "costed"
 
 
@@ -331,7 +361,11 @@ func _drop_unusable_rules(rules: Array, character_id: String, domain_system) -> 
 		if errs.is_empty():
 			kept.append(r)
 		else:
-			dropped.append(str(errs[0]))
+			## The note reaches the player; the deep check's text is the model's repair hint, so translate rather than reword it.
+			var said: String = str(errs[0])
+			if character_id != "" and r is Dictionary:
+				said = ScriptShareManager.player_text_for_finding(said, r, character_id)
+			dropped.append(said)
 	if dropped.is_empty():
 		return notes
 	# SUBSTANTIVE FLOOR — and it subsumes the empty case: an empty `kept` has no
@@ -690,8 +724,9 @@ func _drop_unrunnable_member_abilities(rules: Array, domain_system) -> Array[Str
 			if aid == "" or domain_system.ability_works_between_battles(aid):
 				live.append(a)
 				continue
+			var who: String = str(a.get("member", ""))
 			pending.append("Dropped '%s' for %s — it only works inside a battle, and member_ability runs between them."
-				% [aid, str(a.get("member", "that member"))])
+				% [AbilityIcons.name_of(aid), domain_system.member_display_name(who) if who != "" and domain_system.has_method("member_display_name") else "that member"])
 		if live.size() == had:
 			kept.append(rule)
 			continue
@@ -863,6 +898,12 @@ func _normalise_autobattle_shapes(rules: Array, kit_context: Dictionary) -> Arra
 			if typeof(a) != TYPE_DICTIONARY:
 				continue
 			var atype: String = str(a.get("type", ""))
+			## An item action naming a spell of this kit and no item ("item: cure", "item: channel") is that spell.
+			var aid: String = str(a.get("id", ""))
+			if atype == "item" and kit.has(aid) and ItemSystem.get_item(aid).is_empty():
+				a["type"] = "ability"
+				notes.append("Read item '%s' as the ability it names — %s is not an item." % [aid, aid])
+				continue
 			if actions_ok.has(atype) or not kit.has(atype):
 				continue
 			a["type"] = "ability"
@@ -925,7 +966,7 @@ func _normalise_item_ids(rules: Array, item_ids: Array) -> Array[String]:
 			if real == "":
 				continue
 			a["id"] = real
-			notes.append("Read item '%s' as '%s'." % [raw, real])
+			notes.append("Read item '%s' as %s." % [raw, ItemNameResolver.resolve(real)])
 		for c in rule.get("conditions", []):
 			if typeof(c) != TYPE_DICTIONARY or str(c.get("type", "")) != "item_count":
 				continue
@@ -936,7 +977,7 @@ func _normalise_item_ids(rules: Array, item_ids: Array) -> Array[String]:
 			if real_c == "":
 				continue
 			c["item_id"] = real_c
-			notes.append("Read item '%s' as '%s'." % [raw_c, real_c])
+			notes.append("Read item '%s' as %s." % [raw_c, ItemNameResolver.resolve(real_c)])
 	return notes
 
 
@@ -1192,7 +1233,7 @@ func _aim_untargeted_abilities(rules: Array) -> Array[String]:
 			if aim == "":
 				continue
 			a["target"] = aim
-			notes.append("Aimed '%s' at %s — it had no target, and an untargeted ability is sent at the enemy." % [aid, aim])
+			notes.append("Aimed '%s' at %s — it had no target, and an untargeted ability is sent at the enemy." % [AbilityIcons.name_of(aid), aim])
 	return notes
 
 

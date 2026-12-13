@@ -76,6 +76,14 @@ func _frames(n: int) -> void:
 		await get_tree().process_frame
 
 
+func _await_confirm_ready(menu: Node) -> void:
+	# The menu ignores confirm until the lockout elapses and accept has been released.
+	Input.action_release("ui_accept")
+	var until: int = Time.get_ticks_msec() + int(round((menu.CONFIRM_LOCKOUT_SEC + 0.05) * 1000.0))
+	while Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+
+
 func _press(menu: Node, action: String) -> void:
 	var ev := InputEventAction.new()
 	ev.action = action
@@ -105,6 +113,7 @@ func test_confirm_still_picks_the_highlighted_option() -> void:
 	assert_not_null(menu, "control: menu up")
 	if menu == null:
 		return
+	await _await_confirm_ready(menu)
 	_press(menu, "ui_down")
 	_press(menu, "ui_accept")
 	await _frames(3)

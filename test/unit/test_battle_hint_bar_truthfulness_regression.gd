@@ -13,11 +13,44 @@ extends GutTest
 ## implement is worse than no hint, because it sends the player to a dead key and they conclude the
 ## FEATURE is broken rather than the label.
 
+const GdSource := preload("res://test/unit/helpers/gd_source.gd")
+
 const WIN98_PATH := "res://src/ui/Win98Menu.gd"
 const BATTLE_PATH := "res://src/battle/BattleScene.gd"
 
+## The marker that finds the DERIVED bar in Win98Menu's source. It was "Speed  ·  %s Auto" — an
+## ADJACENCY, which is exactly the coincidental pin this suite forbids elsewhere: adding Repeat
+## between Speed and Auto (2026-10-12) broke it, and the two arms below went to a PRECONDITION
+## rather than checking the live bar. Anchored at the bar's HEAD instead, because tokens are
+## appended at the tail; the brackets are what keep it off the keyboard bar's "[%s] Defer".
+const DERIVED_BAR_MARKER := "%s Defer  ·  %s Advance"
 
+## And the FOURTH bar: _keyboard_hint_text's format string, which is what a keyboard player
+## actually reads (the const above it is only its fallback). Adding Repeat meant editing four
+## bars while this arm checked three — the unchecked one being the live surface, which is this
+## file's own stated defect class. The brackets distinguish it from the pad bar's "%s Defer".
+const DERIVED_KEYBOARD_MARKER := "[%s] Defer  ·  [%s] Advance"
+
+
+## ⛔ CODE, NOT RAW TEXT — AND THIS GUARD WAS FOOLED BY ITS OWN SHAPE. The wiring arms assert
+## `assert_true(wired)`, so they are ACCEPTANCE sets (@cowir-story's split): prose WIDENS what they
+## accept. `_calls_within_block` skips lines that BEGIN with `#`, which an INLINE comment does not.
+## Measured on the shipped guard, with the real call removed:
+##     elif event.button_index == JOY_BUTTON_X:
+##         pass  # was _repeat_previous_actions()
+##     -> 10 passing, EC=0. The bar advertises Repeat, the button does nothing, the guard agrees.
+## That arm shipped in .658 and is live. Delegated to the shared helper rather than teaching the
+## private one about inline comments — a `"""` region needs state no per-line pattern can carry.
 func _read(path: String) -> String:
+	var text := FileAccess.get_file_as_string(path)
+	assert_ne(text, "", "must be able to read %s" % path)
+	return GdSource.split(text)["code"]
+
+
+## The RAW bytes, for the two arms whose subject genuinely is the authored text: _authored_bar reads
+## a const's literal, and the frozen-token arm asserts a string is ABSENT (a requirement, where
+## prose can only ever make it louder).
+func _read_raw(path: String) -> String:
 	var text := FileAccess.get_file_as_string(path)
 	assert_ne(text, "", "must be able to read %s" % path)
 	return text
@@ -124,9 +157,10 @@ func test_every_bracketed_hint_in_the_bar_is_accounted_for() -> void:
 	var tokens := _bracketed_tokens(bar)
 	assert_gt(tokens.size(), 3, "positive control: the bar must yield its bracketed hints")
 
-	# [L]/[R]/[Select] are InputMap actions, checked by test_hint_bar_actions_have_real_joypad_bindings.
-	# [X] is a raw button check, covered by test_speed_toggle_is_actually_wired_to_the_advertised_button.
-	var accounted := {"[L]": true, "[R]": true, "[Select/Back/Share]": true, "[X]": true}
+	# [L]/[R]/[Select]/[Start/Plus/Options] are InputMap actions, checked by
+	# test_hint_bar_actions_have_real_joypad_bindings. [X] and [Y] are the two RAW buttons, covered by
+	# test_speed_toggle_ and test_repeat_is_actually_wired_to_the_advertised_button respectively.
+	var accounted := {"[L]": true, "[R]": true, "[Select/Back/Share]": true, "[X]": true, "[Y]": true, "[Start/Plus/Options]": true, "[L3/L-Stick]": true}
 	var unaccounted: Array[String] = []
 	for t in tokens:
 		if not accounted.has(t):
@@ -138,7 +172,7 @@ func test_every_bracketed_hint_in_the_bar_is_accounted_for() -> void:
 ## [L], [R] and [Select] are InputMap actions and must actually carry a joypad binding, or the hint
 ## names a button that does nothing on a controller.
 func test_hint_bar_actions_have_real_joypad_bindings() -> void:
-	var named := {"[L] Defer": "battle_defer", "[R] Advance": "battle_advance", "[Select/Back/Share] Auto": "battle_toggle_auto"}
+	var named := {"[L] Defer": "battle_defer", "[R] Advance": "battle_advance", "[Select/Back/Share] Auto": "battle_toggle_auto", "[Start/Plus/Options] Rules": "ui_menu"}
 	for label in named:
 		var action: String = named[label]
 		assert_true(InputMap.has_action(action), "%s names action '%s' which must exist" % [label, action])
@@ -160,21 +194,108 @@ func test_hint_bar_actions_have_real_joypad_bindings() -> void:
 ## speed. A source-text pin is a claim about the code's SPELLING; the word doing the work in the old
 ## assertion was "handled", and nothing exercised it. (cowir-ai's class, cowir-music's Mordaine guard,
 ## same shape.)
+## ⛔ THE STRIP THIS FILE RESTS ON HAD NO ARM ON IT. The wiring arms below are ACCEPTANCE sets, so
+## they are only safe because `_read` returns stripped CODE — and reverting that one line to a raw
+## read was SILENT: 10 passing, EC=0. Two halves compounding, which @cowir-deploy named after
+## building the same pair tonight: my attacks were MUTATIONS I ran by hand rather than arms, and the
+## real BattleScene.gd carries no inline-comment hazard, so stripping removes nothing observable.
+##
+## 🔑 AND IT MUST DRIVE `_read`, NOT GdSource. An arm scoped to the shared helper cannot see its
+## CALLER stop using it — the helper keeps working, the arm keeps passing, the guard reads raw text.
+## That is the defect three lanes shipped tonight, including me, in the plant for the menu guard.
+func test_the_strip_this_guard_rests_on_is_live() -> void:
+	var fixture := "user://truthfulness_strip_probe.gd"
+	var planted := "func _unhandled_input(event):\n\tif event.pressed:\n\t\tpass  # was _toggle_battle_speed()\n"
+	var f := FileAccess.open(fixture, FileAccess.WRITE)
+	assert_not_null(f, "PRECONDITION: must be able to write the probe fixture")
+	if f == null:
+		return
+	f.store_string(planted)
+	f.close()
+
+	var code := _read(fixture)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(fixture))
+
+	## The hazard: a wiring token living only in an inline comment. A raw read keeps it, and every
+	## arm below would then accept prose as evidence that the control is wired.
+	assert_false(code.contains("_toggle_battle_speed()"),
+		"_read must return CODE — a wiring token in an INLINE comment reached the acceptance arms, "
+		+ "so reverting the strip was silent and the bar could advertise a dead button")
+	## MUST-SURVIVE: over-stripping and a correct strip are the same green.
+	assert_true(code.contains("if event.pressed:"),
+		"...and real code either side of it has to survive, or this passes on an empty read")
+
+	## ⛔ FLOOR, AND IT IS NOT REDUNDANT WITH THE MUST-SURVIVE ABOVE. That assert names ONE line, so
+	## an over-strip that keeps that line walks past it. MEASURED here: a stripper returning only
+	## `"if event.pressed:"` left BOTH controls green — detection survived only because unrelated
+	## arms needed the rest of the file, and their messages blamed HINT_DEFAULT_TEXT, not the strip.
+	##
+	## 🔑 DERIVED, NOT A RATIO. My first version was `code > raw/2`, and @cowir-overworld measured
+	## that a ratio is a PER-FILE property: 35% margin here, 14% on their CastleHarmonia, where
+	## ~2.7 KB of added comments — one guard header in this repo — would red it falsely. A func
+	## count is read from the same file on the same run, so it cannot go stale as the file grows,
+	## and a mutant cannot game it without preserving essentially the whole body.
+	var raw_battle := _read_raw(BATTLE_PATH)
+	var code_battle := _read(BATTLE_PATH)
+	assert_eq(_func_count(code_battle), _func_count(raw_battle),
+		"the strip kept %d of %d func declarations — an over-strip that preserves the one line a "
+		% [_func_count(code_battle), _func_count(raw_battle)]
+		+ "must-survive names is invisible to it, and the arms that notice will blame the subject")
+
+	## ⛔ THE REGION SPLIT, WHICH THE `#` PASS ALONE DOES NOT DO — and this file is exposed: 132
+	## `"""` lines in BattleScene, 57 in Win98Menu. A #-only strip leaves every docstring in the
+	## code half, and that mutant passed ALL THREE of my other assertions. It is GdSource's own
+	## documented .325 defect, which @cowir-autogrind hit in a guard written the same evening to be
+	## careful about exactly this.
+	assert_false(code_battle.contains("Repeat all players"),
+		"a `\"\"\"` docstring survived into the code half — the region split was dropped, so every "
+		+ "token named in prose is back to being accepted as evidence that a control is wired")
+
+
+## Line-anchored: a comment cannot begin with `func `, so this counts declarations and not mentions.
+func _func_count(text: String) -> int:
+	var n := 0
+	for line in text.split("\n"):
+		if line.begins_with("func "):
+			n += 1
+	return n
+
+
 func test_speed_toggle_is_actually_wired_to_the_advertised_button() -> void:
 	var lines := _read(BATTLE_PATH).split("\n")
 	var wired := false
 	for i in lines.size():
-		if lines[i].contains("JOY_BUTTON_Y") and _calls_within_block(lines, i, "_toggle_battle_speed("):
+		if lines[i].contains("JOY_BUTTON_Y") and _calls_within_block(lines, i, "_speed_button("):
 			wired = true
 	assert_true(wired,
-		"the [X] hint promises the north/top face toggles speed — JOY_BUTTON_Y must actually CALL _toggle_battle_speed, not merely appear in the same 390KB file")
+		"the [X] hint promises the north/top face changes speed — JOY_BUTTON_Y must actually CALL _speed_button (tap up, hold down; 2026-11-01), not merely appear in the same 390KB file")
 
 	var kb_wired := false
 	for i in lines.size():
-		if lines[i].contains("KEY_QUOTELEFT") and _calls_within_block(lines, i, "_toggle_battle_speed("):
+		if lines[i].contains("KEY_QUOTELEFT") and _calls_within_block(lines, i, "_speed_button("):
 			kb_wired = true
 	assert_true(kb_wired,
-		"the keyboard half (` key) must call _toggle_battle_speed, same reasoning")
+		"the keyboard half (` key) must call _speed_button, same reasoning")
+
+
+## Repeat joined the bar on 2026-10-12 and is the SECOND raw claim in it, so it needs its own
+## check for the same reason Speed does: there is no action to resolve, the button is compared
+## raw in an `if`, and the token would otherwise be a promise nothing in this file verifies.
+func test_repeat_is_actually_wired_to_the_advertised_button() -> void:
+	var lines := _read(BATTLE_PATH).split("\n")
+	var wired := false
+	for i in lines.size():
+		if lines[i].contains("JOY_BUTTON_X") and _calls_within_block(lines, i, "_repeat_previous_actions("):
+			wired = true
+	assert_true(wired,
+		"the [Y] hint promises the WEST face repeats last turn's actions — JOY_BUTTON_X must actually CALL _repeat_previous_actions")
+
+	var kb_wired := false
+	for i in lines.size():
+		if lines[i].contains("KEY_Y") and _calls_within_block(lines, i, "_repeat_previous_actions("):
+			kb_wired = true
+	assert_true(kb_wired,
+		"the keyboard half (Y key) must call _repeat_previous_actions, same reasoning")
 
 
 ## The source comment claimed "Tab or ` key" for speed. Tab is battle_toggle_auto, so that comment
@@ -298,7 +419,7 @@ func _authored_bar(marker: String) -> String:
 func test_every_authored_bar_names_the_same_controls() -> void:
 	var fallback := _authored_bar("HINT_DEFAULT_TEXT :=")
 	var keyboard := _authored_bar("HINT_KEYBOARD_TEXT :=")
-	var derived := _authored_bar("Speed  ·  %s Auto")
+	var derived := _authored_bar(DERIVED_BAR_MARKER)
 	assert_ne(fallback, "", "PRECONDITION: could not read HINT_DEFAULT_TEXT")
 	assert_ne(keyboard, "", "PRECONDITION: could not read HINT_KEYBOARD_TEXT")
 	assert_ne(derived, "", "PRECONDITION: could not read the DERIVED bar — if hint_text() was " +
@@ -310,12 +431,45 @@ func test_every_authored_bar_names_the_same_controls() -> void:
 	assert_eq(_controls_named_in(keyboard), want,
 		"the KEYBOARD bar advertises different controls: %s vs %s"
 			% [str(_controls_named_in(keyboard)), str(want)])
+	var kb_derived := _authored_bar(DERIVED_KEYBOARD_MARKER)
+	assert_ne(kb_derived, "", "PRECONDITION: could not read the DERIVED KEYBOARD bar")
+	assert_eq(_controls_named_in(kb_derived), want,
+		"the DERIVED KEYBOARD bar (what a keyboard player sees) advertises different controls: %s vs %s"
+			% [str(_controls_named_in(kb_derived)), str(want)])
 
 
 ## The derived bar must not reintroduce a frozen pad name — the defect the derivation removed.
 func test_the_derived_bar_names_no_button_literally() -> void:
-	var derived := _authored_bar("Speed  ·  %s Auto")
+	var derived := _authored_bar(DERIVED_BAR_MARKER)
 	assert_ne(derived, "", "PRECONDITION: could not read the derived bar")
 	for frozen in ["[L]", "[R]", "[X]", "[Y]", "[Select]", "[Start]", "[A]", "[B]"]:
 		assert_false(derived.contains(frozen),
 			"the derived bar froze %s again — every button in it must come from InputProfileManager" % frozen)
+
+
+## [L3/L-Stick] Log is the battle_open_log ACTION: it must carry an L3 joypad binding and BattleScene must open the log on it.
+func test_the_log_hint_is_a_bound_action_that_opens_the_log() -> void:
+	assert_true(InputMap.has_action("battle_open_log"), "the hint bar advertises Log, so battle_open_log must exist")
+	var has_l3 := false
+	for e in InputMap.action_get_events("battle_open_log"):
+		if e is InputEventJoypadButton and (e as InputEventJoypadButton).button_index == JOY_BUTTON_LEFT_STICK:
+			has_l3 = true
+	assert_true(has_l3, "battle_open_log must be bound to L3 on a pad")
+	## ⚠️ BOUNDED BY STRUCTURE, NOT BY WIDTH. This read a fixed 160-character source window, and
+	## the call it asserts sits at +73 — SIXTY-SIX characters of headroom, about one line. Any insertion between the `if`
+	## and the call (a comment, a guard, a log line) pushed it out of the window and red THIS file,
+	## naming the log hint, when nothing about the log hint had changed. @cowir-music measured the
+	## same shape costing a debugging detour today. ⛔ THE PROSE DELIBERATELY DOES NOT SPELL THE
+	## IDIOM: the fixed-width census three lanes are running scans test/unit for that call shape,
+	## and writing it here makes THIS file a phantom hit in the very place the real one was
+	## removed (@cowir-music, same hour, had a comment extracted as a real status).
+	## _calls_within_block is indentation-scoped and is
+	## what the Speed and Repeat arms above already use — no new mechanism, just the right one.
+	var lines := _read(BATTLE_PATH).split("\n")
+	var opens_log := false
+	for i in lines.size():
+		if lines[i].contains('is_action_pressed("battle_open_log")') \
+				and _calls_within_block(lines, i, "_toggle_log_overlay()"):
+			opens_log = true
+	assert_true(opens_log,
+		"BattleScene must handle battle_open_log AND open the log inside that branch")

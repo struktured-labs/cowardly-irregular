@@ -82,6 +82,8 @@ func test_no_ability_effect_falls_to_default_silently() -> void:
 		"evasion": true, "reflect": true, "erase": true, "pacify": true,
 		"physical_reflect": true, "prismatic_reflect": true, "static": true,
 		"doom": true,
+		## Pyrroth's mark: lands as its own status, read by Combatant.calculate_elemental_modifier (the next fire hit doubles).
+		"ember_brand": true,
 	}
 	var src: String = FileAccess.get_file_as_string("res://src/battle/BattleManager.gd")
 	var a = JSON.parse_string(FileAccess.get_file_as_string("res://data/abilities.json"))

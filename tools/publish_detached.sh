@@ -37,7 +37,7 @@ cd "$(cd "$(dirname "$0")/.." && pwd)"
 # playing an internet-radio source after an 11h38m recording ended at 18:48, and this gate held
 # v3.33.349-alpha off the store for hours more -- until it was launched by hand with the gate
 # narrowed. `obs-ffmpeg-mux` is the recording muxer: it exists only while a file is written.
-OWNER_PROCS="${PUBLISH_OWNER_PROCS:-quartus obs-ffmpeg-mux}"
+OWNER_PROCS="${PUBLISH_OWNER_PROCS:-quartus}"   # + obs-ffmpeg-mux only when PUBLISH_OBS_HOLD=1 (below)
 MUX_PROC="${PUBLISH_MUX_PROC:-obs-ffmpeg-mux}"
 
 # Is OBS LIVE? Recording, streaming and the replay buffer all run an encoder, and only the first
@@ -54,6 +54,17 @@ MUX_PROC="${PUBLISH_MUX_PROC:-obs-ffmpeg-mux}"
 # running and its state cannot be read, that is a refusal, never a launch.
 OBS_PROC="${PUBLISH_OBS_PROC:-obs}"
 OBS_LOG_DIR="${PUBLISH_OBS_LOG_DIR:-$HOME/.config/obs-studio/logs}"
+
+# ⛔ OBS DOES NOT HOLD A DEPLOY BY DEFAULT — struktured, 2026-09-27, verbatim: "Obs is irrelevant".
+# The OBS gate held .517-.530 off the store for ~22 h behind one recording that ran from 07:42 to
+# past midnight (and, 09-25, a Replay Buffer left on overnight). He had already said, of the Replay
+# Buffer, "what does obs replay buffer have to do with deploys" and "dont care, ship to itch plz".
+# Everything above still works and is still selftested; it now runs only when PUBLISH_OBS_HOLD=1.
+# Quartus is NOT part of this ruling and still holds: a publish competes with his FPGA fit.
+OBS_HOLD="${PUBLISH_OBS_HOLD:-0}"
+if [ "$OBS_HOLD" = 1 ] && [ -z "${PUBLISH_OWNER_PROCS:-}" ]; then
+    OWNER_PROCS="quartus obs-ffmpeg-mux"
+fi
 
 # Outputs whose LAST marker in the log is a Start. Prints e.g. "Recording, Replay Buffer".
 _obs_live_outputs() {
@@ -117,6 +128,7 @@ _capture_growth() {
 }
 
 _obs_busy() {
+    [ "$OBS_HOLD" = 1 ] || return 0                        # OBS is irrelevant (see OBS_HOLD above)
     local pid; pid=$(pgrep -x "$OBS_PROC" 2>/dev/null | head -1)
     [ -n "$pid" ] || return 0                               # not running: nothing to protect
     local log; log=$(ls -t "$OBS_LOG_DIR"/*.txt 2>/dev/null | head -1)
@@ -141,11 +153,16 @@ _obs_busy() {
 # whose whole purpose is to answer "did it finish?" after the fact. A publish worktree is
 # <lane>/tmp/<name>, so the lane root is the path before /tmp/, the same derivation publish_all
 # uses for its log archive. `here` is a parameter so the selftest can drive both branches.
+# ONE SHAPE, <root>/tmp/_detached/<tag>, absolute, on both branches. Until 2026-10-24 the second
+# branch returned the RELATIVE tmp/detached/<tag> -- a second shape every reader had to know, and
+# box_busy did not (cowir-main/tmp/detached/v3.33.471-alpha read FREE). `here` is the repo root
+# there (line 33 cds to it), so <here>/tmp/_detached is the same place the old path resolved to,
+# with the underscore every reader already expects.
 _logdir() {
     local tag="$1" here="${2:-$(pwd -P)}"
     case "$here" in
         */tmp/*) printf '%s' "${here%%/tmp/*}/tmp/_detached/${tag}" ;;
-        *)       printf '%s' "tmp/detached/${tag}" ;;
+        *)       printf '%s' "${here}/tmp/_detached/${tag}" ;;
     esac
 }
 
@@ -240,8 +257,13 @@ case "${1:-}" in
                     echo "[check] own machine; re-run when it is done. Nothing here launches anything."
                     exit 2
                 fi
-                [ -n "$(pgrep -x "$OBS_PROC" 2>/dev/null)" ] && \
-                    echo "[check] OBS is open but not recording, streaming or holding a replay buffer."
+                if [ -n "$(pgrep -x "$OBS_PROC" 2>/dev/null)" ]; then
+                    if [ "$OBS_HOLD" = 1 ]; then
+                        echo "[check] OBS is open but not recording, streaming or holding a replay buffer."
+                    else
+                        echo "[check] OBS is running and its state is ignored — \"Obs is irrelevant\" (PUBLISH_OBS_HOLD=1 restores the hold)."
+                    fi
+                fi
                 echo "[check] CLEAR: a publish would start now. Nothing is holding it."
                 exit 0 ;;
     "" |-*)     echo "usage: $0 <tag> [args...] | --check | --status <logdir> | --selftest" >&2; exit 2 ;;
@@ -258,11 +280,20 @@ if [ "${1:-}" != "--selftest" ]; then
         echo "[detached] I/O I should not add to it. Re-run when they are done." >&2
         exit 2
     fi
-    [ -n "$(pgrep -x "$OBS_PROC" 2>/dev/null)" ] && \
-        echo "[detached] OBS is open but not recording, streaming or holding a replay buffer — not a reason to wait"
+    if [ -n "$(pgrep -x "$OBS_PROC" 2>/dev/null)" ]; then
+        if [ "$OBS_HOLD" = 1 ]; then
+            echo "[detached] OBS is open but not recording, streaming or holding a replay buffer — not a reason to wait"
+        else
+            echo "[detached] OBS is running and its state is ignored — \"Obs is irrelevant\" (PUBLISH_OBS_HOLD=1 restores the hold)"
+        fi
+    fi
     LOGDIR="$(_logdir "$TAG")"
     mkdir -p "$LOGDIR"
-    rm -f "$LOGDIR/publish.ec"
+    # ⛔ THE PID GOES TOO, AND NOT ONLY FOR TIDINESS. A stale publish.pid from an earlier run at
+    # this same tag can name a pid the kernel has since REUSED for something unrelated, so a
+    # liveness check would read a dead publish as live and block the box indefinitely. The two
+    # markers are cleared together because between them they answer one question.
+    rm -f "$LOGDIR/publish.ec" "$LOGDIR/publish.pid"
     # The EC file is written by the DETACHED shell, so it records publish_all's own code even
     # though this launcher has already exited. Without it, "the task died" and "the task
     # finished" are indistinguishable from out here — which is exactly how I reported a
@@ -285,7 +316,20 @@ if [ "${1:-}" != "--selftest" ]; then
     # stubbed publish_all with a script that echoed its arguments, proving ARRIVAL while the
     # broken thing was EFFECT -- a stub with no parser cannot drop a flag the way every real
     # parser does.
+    # publish.pid is written FIRST, by the setsid'd subshell, naming ITSELF. It exists so a reader
+    # can tell a RUNNING publish from a WEDGED marker: "publish.log present, publish.ec absent"
+    # means in flight, and without a liveness test that is indistinguishable from "killed before
+    # it could write .ec". Nothing prunes tmp/_detached — measured 2026-10-14: zero rm/find sites
+    # across tools/, directories surviving back to v3.33.306-alpha — so a wedged marker would
+    # block every reader forever. cowir-main's tools/box_busy.sh applies `kill -0` to this file
+    # and treats a dead pid as stale; a directory WITHOUT one keeps the old meaning, so this is
+    # additive for the 265 dirs that predate it.
+    #
+    # ⚠️ $$ is inside SINGLE quotes deliberately: it must be expanded by the INNER bash, whose pid
+    # owns the publish, not by this launcher, which exits immediately. Measured: the value is the
+    # session leader (sid == pid), alive for the run, and gone once the .ec lands.
     setsid bash -c '
+        echo $$ > "'"$LOGDIR"'/publish.pid"
         "$0" "$@" > "'"$LOGDIR"'/publish.log" 2>&1
         echo $? > "'"$LOGDIR"'/publish.ec"
     ' "$CMD" "$@" "$TAG" < /dev/null > /dev/null 2>&1 &
@@ -326,6 +370,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 printf '#!/usr/bin/env bash\nexit 0\n' > "$T/ok.sh";  chmod +x "$T/ok.sh"
 printf '#!/usr/bin/env bash\nexit 7\n' > "$T/bad.sh"; chmod +x "$T/bad.sh"
 printf '#!/usr/bin/env bash\nsleep 2; exit 3\n' > "$T/slow.sh"; chmod +x "$T/slow.sh"
+printf '#!/usr/bin/env bash\nsleep 600\n' > "$T/forever.sh"; chmod +x "$T/forever.sh"
 _wait_ec() { local f="$1" n=0; while [ "$n" -lt 20 ]; do [ -f "$f" ] && return 0; sleep 1; n=$((n+1)); done; return 1; }
 
 # 1/2 — the EC file records the REAL code, both directions. A launcher that always wrote 0
@@ -358,6 +403,41 @@ fi
 _wait_ec "$slow_ec"
 chk "slow child wrote its EC after the launcher returned" "$(cat "$slow_ec" 2>/dev/null)" "3"
 
+# 3b/3c — THE PID MARKER, BOTH DIRECTIONS, AND THE WEDGE IT EXISTS FOR.
+# ⛔ `kill -9 "$pid"` with an EMPTY pid is `kill -9 0`, which addresses the caller's ENTIRE
+#    PROCESS GROUP and kills the selftest itself. The first version of these arms did exactly
+#    that and the run came back "Killed". Every signal below goes through a guard.
+# ⛔ TRI-STATE, NOT A BOOLEAN. With a boolean "is it alive", an ABSENT publish.pid is
+#    indistinguishable from a DEAD one, so an arm asserting "dead" is satisfied by the file not
+#    existing. Measured: with the pid write mutated out, a boolean version redded 2 of 8 arms;
+#    absent/alive/dead reds 6. Three of my own arms were vacuous until this was measured.
+_pidstate() { case "${1:-}" in ''|*[!0-9]*|0) echo absent; return ;; esac
+              kill -0 "$1" 2>/dev/null && echo alive || echo dead; }
+_slay() { case "${1:-}" in ''|*[!0-9]*|0) return 1 ;; esac; kill -9 "$1" 2>/dev/null; }
+
+out=$(PUBLISH_CMD="$T/slow.sh" PUBLISH_OWNER_PROCS="__absent__" PUBLISH_OBS_PROC="__absent__" ./tools/publish_detached.sh ZZ-pid 2>&1)
+pid_ec=$(_ec_path_from "$out"); pid_dir=$(dirname "$pid_ec"); sleep 1
+pidv=$(cat "$pid_dir/publish.pid" 2>/dev/null)
+chk "publish.pid written beside the log"          "$([ -s "$pid_dir/publish.pid" ] && echo yes || echo no)" "yes"
+chk "publish.pid is alive while the publish runs" "$(_pidstate "$pidv")" "alive"
+chk "publish.pid names another live process"      "$([ -s "$pid_dir/publish.pid" ] && [ "${pidv:-0}" != "$$" ] && echo yes || echo no)" "yes"
+_wait_ec "$pid_ec"
+chk "publish.pid is dead once the EC is written"  "$(_pidstate "$pidv")" "dead"
+
+# The wedge: kill the subshell so .ec NEVER arrives, then show the two contracts disagree.
+# Without this arm the pid file is decoration — every other arm passes with it unread.
+out=$(PUBLISH_CMD="$T/forever.sh" PUBLISH_OWNER_PROCS="__absent__" PUBLISH_OBS_PROC="__absent__" ./tools/publish_detached.sh ZZ-wedge 2>&1)
+w_ec=$(_ec_path_from "$out"); w_dir=$(dirname "$w_ec"); sleep 1
+wpid=$(cat "$w_dir/publish.pid" 2>/dev/null)
+_slay "$wpid"; pkill -9 -f "$T/forever.sh" 2>/dev/null; sleep 1
+chk "wedge: log present, EC absent"               "$([ -f "$w_dir/publish.log" ] && [ ! -f "$w_ec" ] && echo yes || echo no)" "yes"
+chk "wedge: the OLD contract reads in-flight"     "$([ -f "$w_dir/publish.log" ] && [ ! -f "$w_ec" ] && echo inflight || echo clear)" "inflight"
+chk "wedge: pid liveness calls it dead"           "$(_pidstate "$wpid")" "dead"
+# ⛔ LEAVE NOTHING THAT READS AS IN FLIGHT. This arm manufactures the exact state that blocks a
+#    reader; a ZZ- tag is outside box_busy.sh's v3.33.* glob today, but that is luck, not design.
+rm -rf "$w_dir"
+chk "wedge: the probe dir is removed, not left wedged" "$([ -d "$w_dir" ] && echo left || echo gone)" "gone"
+
 # 4/5 — the courtesy refusal, BOTH directions. An always-refusing guard passes arm 4 alone.
 PUBLISH_OWNER_PROCS="bash" ./tools/publish_detached.sh ZZ-busy >/dev/null 2>&1
 chk "refuses while an owner process runs" "$?" "2"
@@ -373,7 +453,7 @@ _obslog() { rm -f "$O"/*.txt; printf '%s\n' "$@" > "$O/2026-01-01 00-00-00.txt";
 _try() {  # label want_ec want_text  (runs with bash standing in for obs)
     local out ec
     out=$(PUBLISH_CMD="$T/ok.sh" PUBLISH_OWNER_PROCS="__absent__" PUBLISH_OBS_PROC="bash" \
-          PUBLISH_OBS_LOG_DIR="$O" ./tools/publish_detached.sh "ZZ-obs" 2>&1); ec=$?
+          PUBLISH_OBS_HOLD="${_OBS_HOLD_ARM-1}" PUBLISH_OBS_LOG_DIR="$O" ./tools/publish_detached.sh "ZZ-obs" 2>&1); ec=$?
     chk "$1" "$ec" "$2"
     case "$out" in *"$3"*) chk "  ...and says why" yes yes ;; *) chk "  ...and says why ($3)" "no" "yes" ;; esac
 }
@@ -392,12 +472,42 @@ _obslog "$S_START" "$S_STOP";                     _try "stream ended -> launch" 
 rm -f "$O"/*.txt;                                 _try "obs running, NO log -> refuse (fail closed)" 2 "output state is unknown"
 _obslog "$R_STOP"; touch -d '2000-01-01' "$O"/*.txt
                                                   _try "log older than obs -> refuse (fail closed)"  2 "predates it"
+# ── THE DEFAULT: "Obs is irrelevant" (struktured, 2026-09-27). Every arm above runs with
+#    PUBLISH_OBS_HOLD=1; these run with it UNSET, both directions, so a default that still held
+#    OBS, or a switch that no longer restored it, cannot pass.
+_obslog "$R_START" "$B_START"
+_OBS_HOLD_ARM="" _try "DEFAULT: OBS recording + replay buffer -> LAUNCH" 0 "state is ignored"
+_obslog "$R_START"
+_try "PUBLISH_OBS_HOLD=1 still refuses a recording"                        2 "OBS is live: Recording"
+# The recording MUXER, by name, in the owner list: a stand-in process literally named
+# obs-ffmpeg-mux. Default: not an owner process -> launch. OBS_HOLD=1: it holds -> refuse.
+cp "$(command -v bash)" "$T/obs-ffmpeg-mux"
+# `-c 'sleep 30'` alone is a single command, and bash EXECS it: the process renames itself `sleep`
+# and no obs-ffmpeg-mux exists, so the HOLD arm red and the DEFAULT arm passed vacuously (measured
+# 2026-10-24, red on origin/main; nothing ran it, publish_detached is outside the gate-0d corpus).
+# The trailing `:` keeps bash alive under its own name, and the name is asserted before any arm.
+"$T/obs-ffmpeg-mux" -c 'sleep 30; :' & _MUX=$!
+_w=0; while [ $_w -lt 40 ] && [ "$(cat /proc/$_MUX/comm 2>/dev/null)" != obs-ffmpeg-mux ]; do sleep 0.05; _w=$((_w+1)); done
+chk "the stand-in muxer runs under its own name" "$(cat /proc/$_MUX/comm 2>/dev/null)" "obs-ffmpeg-mux"
+_mux_try() {  # label want_ec   (no PUBLISH_OWNER_PROCS: the DEFAULT owner list is under test)
+    local ec=0
+    env -u PUBLISH_OWNER_PROCS PUBLISH_CMD="$T/ok.sh" PUBLISH_OBS_PROC="__absent__" \
+        PUBLISH_OBS_HOLD="$3" ./tools/publish_detached.sh "ZZ-mux" >/dev/null 2>&1 || ec=$?
+    chk "$1" "$ec" "$2"
+}
+if pgrep quartus >/dev/null 2>&1; then
+    printf '  skip  %-50s %s\n' "muxer arms" "(a real quartus is running; the default owner list would hold)"
+else
+    _mux_try "DEFAULT: a running obs-ffmpeg-mux does NOT hold"  0 ""
+    _mux_try "PUBLISH_OBS_HOLD=1: obs-ffmpeg-mux DOES hold"     2 1
+fi
+kill "$_MUX" 2>/dev/null; wait "$_MUX" 2>/dev/null
 # ── --check answers the same question WITHOUT launching ──────────────────────────────────
 # Both directions, and a third arm proving it has no side effects: the whole point is that a
 # reader can ask the gate instead of attempting a publish to find out.
 _chk_mode() {  # label want_ec want_text
     local out ec
-    out=$(PUBLISH_OWNER_PROCS="__absent__" PUBLISH_OBS_PROC="bash" \
+    out=$(PUBLISH_OWNER_PROCS="__absent__" PUBLISH_OBS_PROC="bash" PUBLISH_OBS_HOLD="${_OBS_HOLD_ARM-1}" \
           PUBLISH_OBS_LOG_DIR="$O" ./tools/publish_detached.sh --check 2>&1); ec=$?
     chk "$1" "$ec" "$2"
     case "$out" in *"$3"*) chk "  ...and says why" yes yes ;; *) chk "  ...and says why ($3)" "no" "yes" ;; esac
@@ -408,7 +518,7 @@ _chk_mode() {  # label want_ec want_text
 _grow="$T/cap.mkv"; : > "$_grow"
 _chk_cap() {  # label want_ec want_text   (file prepared by the caller)
     local out ec
-    out=$(PUBLISH_OWNER_PROCS="__absent__" PUBLISH_OBS_PROC="bash" PUBLISH_OBS_LOG_DIR="$O" \
+    out=$(PUBLISH_OWNER_PROCS="__absent__" PUBLISH_OBS_PROC="bash" PUBLISH_OBS_LOG_DIR="$O" PUBLISH_OBS_HOLD=1 \
           PUBLISH_CAPTURE_FILE="$_grow" CAPTURE_SAMPLE_SECS="${_CAP_BUDGET:-7}" \
           ./tools/publish_detached.sh --check 2>&1); ec=$?
     chk "$1" "$ec" "$2"
@@ -435,6 +545,11 @@ _chk_cap "no capture file at all -> no corroboration line" 2 "OBS is live: Strea
 
 _obslog "$S_START";           _chk_mode "--check while streaming -> HELD"        2 "OBS is live: Streaming"
 _obslog "$S_START" "$S_STOP"; _chk_mode "--check with nothing live -> CLEAR"     0 "CLEAR: a publish would start now"
+# DEFAULT (PUBLISH_OBS_HOLD unset): a live recording does not hold --check either. Placed AFTER
+# _chk_mode's definition — the first draft called it above, "command not found", and the arm
+# silently never ran while the selftest still reported 0 failed.
+_obslog "$R_START" "$B_START"
+_OBS_HOLD_ARM="" _chk_mode "DEFAULT: --check while recording -> CLEAR"   0 "CLEAR: a publish would start now"
 # ⛔ AND IT MUST NOT HAVE LAUNCHED ANYTHING ON THE WAY TO THAT ANSWER — a check that publishes
 # is worse than no check.
 #
@@ -524,7 +639,19 @@ wt_dir=$(_logdir v9.9.9 /home/x/lane-wt/tmp/pub999)
 chk "logdir escapes a <lane>/tmp/<wt> worktree" \
     "$(case "$wt_dir" in /home/x/lane-wt/tmp/_detached/v9.9.9) echo yes ;; *) echo "no:$wt_dir" ;; esac)" "yes"
 plain_dir=$(_logdir v9.9.9 /home/x/plainrepo)
-chk "logdir stays relative outside a worktree" "$plain_dir" "tmp/detached/v9.9.9"
+chk "logdir outside a worktree is <root>/tmp/_detached, the ONE shape box_busy reads" "$plain_dir" "/home/x/plainrepo/tmp/_detached/v9.9.9"
 
+# ⛔ LOAD-BEARING. The ZZ-argpos/ZZ-argnone arms launch a REAL detached publish_all, and every
+#    launch here writes its log via _logdir, i.e. into the live <root>/tmp/_detached beside the
+#    production tags, not into $T. This line is what removes them. It is NOT what keeps the box
+#    FREE today: box_busy.sh reads only v3.33.*/, so a leftover ZZ- log with no .ec reads
+#    `--publish` ec=1 (measured 2026-10-24; a v3.33.0-alpha control read ec=0). That is the luck
+#    the wedge arm names, and any reader that globs the root wider would see in-flight debris.
+#    The root comes from `_logdir ''`, so this is only right while _logdir has one shape;
+#    tmp/detached/ is the pre-.707 legacy shape, relative to the repo root line 33 cds to.
+#    Asserted below, so deleting or mis-rooting the rm reds instead of leaking silently.
 rm -rf tmp/detached/ZZ-* "$(_logdir '' | sed 's:/*$::')"/ZZ-* 2>/dev/null
+_zz_left=0
+for _zz in tmp/detached/ZZ-* "$(_logdir '' | sed 's:/*$::')"/ZZ-*; do [ -e "$_zz" ] && _zz_left=$((_zz_left+1)); done
+chk "no ZZ- probe dir survives in either log root" "$_zz_left" "0"
 echo; echo "selftest: ${pass} passed, ${fail} failed"; [ "$fail" -eq 0 ]

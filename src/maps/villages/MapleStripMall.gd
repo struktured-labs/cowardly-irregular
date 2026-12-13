@@ -76,6 +76,10 @@ func _generate_map() -> void:
 			if ch == "X" and not spawn_points.has("exit"):
 				spawn_points["exit"] = Vector2(x * TILE_SIZE + TILE_SIZE / 2, y * TILE_SIZE + TILE_SIZE / 2)
 
+	# No derived layers here, so centre the exit on its block (BaseVillage.exit_centre_of).
+	var exit_at := exit_centre_of(map_data, TILE_SIZE)
+	if exit_at != Vector2.INF:
+		spawn_points["exit"] = exit_at
 	spawn_points["entrance"] = Vector2(15 * TILE_SIZE,15 * TILE_SIZE)
 	spawn_points["default"] = spawn_points["entrance"]
 
@@ -206,5 +210,14 @@ func _setup_npcs() -> void:
 		"Your energy profile is familiar. The cards remember you even here.",
 		"The mall rearranges. My booth does not. Draw your own conclusions.",
 	])
+	orrery.sprite_archetype = "traveler"  # the travelling merchant keeps her look; plain "mysterious" is the hooded figure
 	orrery.npc_id = "madame_orrery_w2"
 	npcs.add_child(orrery)
+
+
+## Ambient walkers: their lines are derived from this map's ground (BaseVillage._walker_runs).
+func _get_ambient_walkers() -> Array:
+	return [
+		{"name": "Mall Walker Gloria", "archetype": "old_woman", "line": "Six laps before the stores open. The stores never open. I'm on lap four thousand."},
+		{"name": "Bored Teen Dex", "archetype": "young_man", "line": "Came for the arcade. The arcade is a different store every time I look."},
+	]

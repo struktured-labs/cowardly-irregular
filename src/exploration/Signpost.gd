@@ -15,11 +15,16 @@ const FLAT_FONT: int = 10
 var _sprite: Sprite2D
 var _label: Label
 var _player_nearby: bool = false
+var _near_player: Node2D = null
+## Signs in range of one player yield to the nearest: two side by side drew one text over the other.
+const SIGN_GROUP := &"signposts"
 ## Mode 7 warps every world-space pixel, and a 10px sign label came out as an unreadable smudge.
 var _prompt_layer: CanvasLayer
 
 
 func _ready() -> void:
+	add_to_group(Mode7Prompt.INFO_GROUP)
+	add_to_group(SIGN_GROUP)
 	_setup_sprite()
 	_setup_collision()
 	_setup_label()
@@ -90,13 +95,31 @@ func _setup_label() -> void:
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Without this the sign reads from under the player who walked up to read it.
 	Mode7Prompt.pin_above_sprites(_label)
+	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_label)
+	_layout_flat.call_deferred()  # the one-line minimum width is cached until the label has settled
+
+
+## Lore signs carry whole sentences: wrap at FLAT_WIDTH, centred over the post, growing upward from it.
+const FLAT_WIDTH: float = 220.0
+const FLAT_BOTTOM: float = -18.0
+
+
+func _layout_flat() -> void:
+	if _label == null or not is_instance_valid(_label) or _prompt_layer != null:
+		return
+	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_label.update_minimum_size()
+	_label.size = Vector2(FLAT_WIDTH, 0.0)
+	_label.position = Vector2(-FLAT_WIDTH * 0.5, FLAT_BOTTOM - _label.get_minimum_size().y)
 
 
 ## Directions are info, not an action, so they take the upper row and never collide with an entrance prompt.
 func _process(_delta: float) -> void:
 	if _label == null:
 		return
+	if _player_nearby:
+		_label.visible = not _a_nearer_sign_has(_near_player)
 	if InteractGeometry.is_mode7():
 		if _prompt_layer == null:
 			_prompt_layer = Mode7Prompt.lift(self, _label)
@@ -104,17 +127,118 @@ func _process(_delta: float) -> void:
 			Mode7Prompt.place(_label, get_viewport_rect().size, Mode7Prompt.ROW_INFO)
 	elif _prompt_layer != null:
 		Mode7Prompt.drop(self, _prompt_layer, _label, FLAT_OFFSET, FLAT_FONT)
-		_label.visible = _player_nearby
+		_label.visible = _player_nearby and not _a_nearer_sign_has(_near_player)
 		_prompt_layer = null
+		_layout_flat.call_deferred()
+	Mode7Prompt.share_info_row(self, _label, InteractGeometry.is_mode7())
+
+
+func _info_row_label() -> CanvasItem:
+	return _label
+
+
+func _a_nearer_sign_has(player: Node2D) -> bool:
+	if player == null or not is_instance_valid(player) or not is_inside_tree():
+		return false
+	var mine: float = global_position.distance_to(player.global_position)
+	for other in get_tree().get_nodes_in_group(SIGN_GROUP):
+		if other == self or not other._player_nearby or other._near_player != player:
+			continue
+		var theirs: float = other.global_position.distance_to(player.global_position)
+		# A tie (player square between two posts) goes to one sign, never both.
+		if theirs < mine - 0.5 or (absf(theirs - mine) <= 0.5 and other.get_instance_id() < get_instance_id()):
+			return true
+	return false
 
 
 func _on_body_entered(body: Node2D) -> void:
 	if body.has_method("set_can_move") or body.is_in_group("player"):
 		_player_nearby = true
+		_near_player = body
 		_label.visible = true
+		_keep_flat_label_on_screen()
+
+
+## A sign by the map's top edge grew its wrapped text up off the screen; read it below the post there instead.
+const FLAT_BELOW: float = 22.0
+
+
+func _keep_flat_label_on_screen() -> void:
+	if _prompt_layer != null or not is_inside_tree():
+		return
+	_layout_flat()
+	var top: float = _label.get_global_transform_with_canvas().origin.y
+	if top < 0.0:
+		_label.position.y = FLAT_BELOW
 
 
 func _on_body_exited(body: Node2D) -> void:
 	if body.has_method("set_can_move") or body.is_in_group("player"):
 		_player_nearby = false
 		_label.visible = false
+
+
+## Layout chars a sign may stand on: plain floor and decorative ice ("i" never slides; slide ice "j" is a puzzle cell).
+const SIGN_GROUND := [".", "i"]
+
+
+## Dungeon signs were set at a cell's top-left CORNER (pos * TILE_SIZE), straddling four cells and half in walls or stairs;
+## stand one centred on the nearest unclaimed plain-floor cell to its mark instead. Marks the chosen cell in `taken`.
+static func floor_spot(rows: Array, mark: Vector2i, tile: int, taken: Dictionary) -> Vector2:
+	# Whole-map reach: the Ice cave's boss-stair corner has no plain floor within 6 cells (slide ice and lava all round).
+	for r in 48:
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if maxi(absi(dx), absi(dy)) != r:
+					continue
+				var c := mark + Vector2i(dx, dy)
+				if c.y < 0 or c.y >= rows.size() or c.x < 0 or c.x >= str(rows[c.y]).length():
+					continue
+				if not (str(rows[c.y])[c.x] in SIGN_GROUND) or taken.has(c):
+					continue
+				taken[c] = true
+				return (Vector2(c) + Vector2(0.5, 0.5)) * tile
+	return (Vector2(mark) + Vector2(0.5, 0.5)) * tile
+
+
+## ⛔ THE HALO AROUND ANYTHING THAT FIRES ON TOUCH, for callers placing a PRESS TARGET.
+## `taken_by_spawns` below excludes each spawn's OWN cell and nothing around it, which is right for a
+## signpost (a passive label, harmless beside a stair) and wrong for anything needing a press: land a
+## chest or a save crystal in the cell next to a stair and the stair becomes one of its approach
+## cells, firing on touch before the player can press anything.
+##
+## Measured 2026-10-13: it put the Ice and Shadow pre-boss save crystals one cell from StairsUp, and
+## it put a Whispering Cave chest where one of its only two approaches fires StairsDown — in the
+## tutorial dungeon. Three subjects, one resolver, so the exclusion belongs here rather than being
+## copied a third time.
+##
+## ✅ ONE RING IS PROVABLY ENOUGH: a stair's box is 48 px (24 px half) against 32 px cells, so a
+## target two cells out has its nearest approach 32 px from the stair centre, outside the box; one
+## cell out puts an approach ON it. The number comes from STAIRS_BOX, not from a map.
+static func trigger_halo(spawn_points: Dictionary, tile: int, keys: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for k in keys:
+		if not spawn_points.has(k):
+			continue
+		var p: Variant = spawn_points[k]
+		if not (p is Vector2):
+			continue
+		var c := Vector2i((p as Vector2) / float(tile))
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				out[c + Vector2i(dx, dy)] = true
+	return out
+
+
+## Keys whose spawn teleports or starts a fight on touch.
+const TOUCH_SPAWNS := ["stairs_up", "stairs_down", "entrance", "boss"]
+
+
+## The cells a sign must never take: every spawn point (stairs, chests, the landing spot).
+static func taken_by_spawns(spawn_points: Dictionary, tile: int) -> Dictionary:
+	var taken := {}
+	for k in spawn_points:
+		var p: Variant = spawn_points[k]
+		if p is Vector2:
+			taken[Vector2i((p as Vector2) / tile)] = true
+	return taken

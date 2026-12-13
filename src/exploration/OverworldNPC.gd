@@ -29,6 +29,10 @@ var _quest_bob_t: float = 0.0
 ## Sprite archetype override. If empty, auto-derived from npc_type.
 ## Available: old_man, old_woman, young_man, young_woman, child, guard, merchant, scholar.
 @export var sprite_archetype: String = ""
+## An OBJECT that speaks (a clock, a ledger, a map): no person is drawn and no face is shown, only its interaction.
+@export var is_object: bool = false
+## What an object (or an animal) draws instead of a person; empty = nothing, because the room already draws it.
+@export var object_art: String = ""
 
 ## LLM dynamic dialogue opt-in (per docs/llm-integration-design.md:157).
 ## Only NPCs with `dynamic = true` AND a non-empty `persona` participate
@@ -109,7 +113,7 @@ const NPC_TYPE_TO_ARCHETYPE: Dictionary = {
 	"pilgrim": "monk",            # hooded traveling holy figure
 	"apprentice": "young_man",    # blacksmith journeyman, plain workwear
 	"knight": "soldier",          # armored infantry — closest existing sheet
-	"mysterious": "traveler",     # hooded stranger — traveler sheet has the cloak silhouette
+	"mysterious": "mysterious",   # its own hooded sheet (2026-09-07); it borrowed the traveler's brown hat until 2026-10-13
 	"bartender": "innkeeper",     # apron behind counter, same silhouette family
 	"maid": "young_woman",        # apron-and-dress silhouette
 	"adventurer": "traveler",     # cloaked wanderer
@@ -136,6 +140,8 @@ var _dynamic_conv: DynamicConversation = null  # LLM-driven conversation, lazy-i
 ## per-character voice for the opening turn (the rest of the conversation
 ## continues to draw from `dialogue_lines`).
 var _persona_openings: Array = []
+## Persona facts gated on a story flag (`flag_facts` in the persona JSON), resolved when a conversation starts.
+var _persona_flag_facts: Array = []
 ## Milo v2 (msg 2600): quest-state bucketed idle lines, populated from
 ## npc_showcase_personas.json's optional quest_state_lines block. Buckets
 ## are keyed pre_task_1 / in_progress / post_quest (matching the 3-state
@@ -164,6 +170,20 @@ var _dialogue_visit_count: int = 0
 var _ready_done: bool = false
 
 ## Animation
+## Indoor stroll (struktured 2026-11-12: "no one moves inside houses/buildings, but they should be able to move sometimes").
+## "" = derived from the role by InteriorStroll; "fixed" / "stroll" is an authored override.
+@export var stroll: String = ""
+## False freezes every stroller where it stands (the store screenshots compare frames pixel by pixel).
+static var strolling_enabled: bool = true
+const STROLL_FPS: float = 4.0
+var _stroll: PatrolWalk = null
+var _stroll_player: Node2D = null
+var _walk_col: int = 0
+var _walk_anim_t: float = 0.0
+var _frame_cache: Dictionary = {}
+
+## A stage act: a dancer who performs dances from the moment she is built and keeps dancing through and after a talk.
+var performs: bool = false
 var _is_dancing: bool = false
 var _dance_frame: int = 0
 var _dance_timer: float = 0.0
@@ -190,6 +210,7 @@ static var _persona_cache_loaded: bool = false
 
 
 func _ready() -> void:
+	add_to_group(Mode7Prompt.INFO_GROUP)
 	# Wave D: hydrate persona & fallback lines from data/cutscenes/
 	# npc_showcase_personas.json for dynamic-opt-in showcase NPCs (design
 	# doc :157). Must run BEFORE sprite generation so the resolved persona
@@ -208,6 +229,8 @@ func _ready() -> void:
 	if npc_type == "dancer":
 		_generate_dance_frames()
 		_apply_dance_rest_pose()
+		if performs:
+			start_dancing()
 
 	# Add to interactables group for reliable interaction detection
 	if interactable:
@@ -270,6 +293,8 @@ func _setup_persona_data() -> void:
 			for line in (op_raw as Array):
 				typed_openings.append(str(line))
 			_persona_openings = typed_openings
+	var facts_raw: Variant = entry.get("flag_facts", [])
+	_persona_flag_facts = (facts_raw as Array).duplicate() if facts_raw is Array else []
 	# Milo v2: capture optional quest_state_lines block (buckets + money-pick indices).
 	if entry.has("quest_state_lines"):
 		var qsl_raw: Variant = entry["quest_state_lines"]
@@ -287,6 +312,11 @@ func _setup_persona_data() -> void:
 				elif (v is int or v is float) and key_str.ends_with("_money_pick_index"):
 					var bucket_name: String = key_str.substr(0, key_str.length() - "_money_pick_index".length())
 					_persona_quest_state_money_picks[bucket_name] = int(v)
+
+
+## The persona the LLM is given: the authored one plus every flag fact whose story flag is set right now.
+func _persona_for_prompt() -> String:
+	return DialoguePrompts.persona_with_flag_facts(persona, _persona_flag_facts)
 
 
 static func _load_persona_cache() -> void:
@@ -336,6 +366,11 @@ func _drive_name_prompt() -> void:
 	elif _prompt_layer != null:
 		Mode7Prompt.drop(self, _prompt_layer, name_label, FLAT_NAME_OFFSET, FLAT_NAME_FONT)
 		_prompt_layer = null
+	Mode7Prompt.share_info_row(self, name_label, InteractGeometry.is_mode7())
+
+
+func _info_row_label() -> CanvasItem:
+	return name_label
 
 
 func _process(delta: float) -> void:
@@ -349,6 +384,59 @@ func _process(delta: float) -> void:
 	if _quest_marker != null and _quest_marker.visible:
 		_quest_bob_t += delta * 3.0
 		_quest_marker.position.y = _quest_marker_y + sin(_quest_bob_t) * 3.0
+	_step_stroll(delta)
+
+
+## Give this NPC a route: `points` in the room's own space, `rests[i]` true where it stops a while; point 0 is its mark.
+func set_stroll(points: Array[Vector2], rests: Array, walk_seed: int) -> void:
+	_stroll = PatrolWalk.new()
+	_stroll.points = points
+	_stroll.rests = rests
+	_stroll.pause_min = 4.0
+	_stroll.pause_max = 9.0
+	_stroll.hold_at = 0
+	_stroll.rng = RandomNumberGenerator.new()
+	_stroll.rng.seed = walk_seed
+	_stroll.paused = true
+	_stroll.pause_left = _stroll.rng.randf_range(1.0, _stroll.pause_max)
+
+
+func is_strolling() -> bool:
+	return _stroll != null and _stroll.points.size() >= 2
+
+
+## One tick of the stroll. It stands still while talking, while the player is beside it (and turns to them), under an
+## input lock, and it walks back to its mark and stays there while it has quest business to offer.
+func _step_stroll(delta: float) -> void:
+	if not is_strolling() or not strolling_enabled or _is_talking:
+		return
+	if _player_nearby:
+		if _stroll_player != null and is_instance_valid(_stroll_player):
+			face_toward(_stroll_player.global_position)
+		_set_walk_col(0)
+		return
+	var ilm = get_tree().root.get_node_or_null("InputLockManager") if is_inside_tree() else null
+	if ilm and ilm.is_locked():
+		return
+	_stroll.holding = _quest_marker != null and is_instance_valid(_quest_marker) and _quest_marker.visible
+	position = _stroll.step(position, delta)
+	if not _stroll.moving:
+		_set_walk_col(0)
+		return
+	var h: Vector2 = _stroll.heading
+	var dir: int = (3 if h.x > 0.0 else 2) if absf(h.x) > absf(h.y) else (0 if h.y > 0.0 else 1)
+	_walk_anim_t += delta * STROLL_FPS
+	var col: int = int(_walk_anim_t) % 4
+	if dir != facing_direction or col != _walk_col:
+		facing_direction = dir
+		_walk_col = col
+		_apply_facing()
+
+
+func _set_walk_col(col: int) -> void:
+	if col != _walk_col:
+		_walk_col = col
+		_apply_facing()
 
 
 ## Returns the sprite scale for our current scene context — same logic as
@@ -377,6 +465,10 @@ func _generate_sprite() -> void:
 	sprite.centered = true
 	sprite.scale = _get_context_scale()
 	add_child(sprite)
+	if is_object:
+		if object_art != "" and ResourceLoader.exists(object_art):
+			sprite.texture = load(object_art)
+		return
 
 	# Try archetype sheet first (artist-style 4-row × 4-col 32x32 grid).
 	# Falls back to procedural drawing if no archetype matches.
@@ -391,6 +483,8 @@ func _generate_sprite() -> void:
 
 ## Resolve which archetype this NPC should use, falling back to "" if procedural.
 func _resolve_archetype() -> String:
+	if is_object:
+		return ""
 	# Explicit override wins.
 	if sprite_archetype != "":
 		return sprite_archetype
@@ -409,6 +503,12 @@ func _resolve_archetype() -> String:
 	return ""
 
 
+## Roles that only BORROW another role's walk sheet and have a portrait drawn for the role itself: the face is theirs.
+const ROLE_KEEPS_ITS_OWN_FACE := ["maid", "knight", "pilgrim", "hooded_mage", "nervous", "herbalist", "apprentice", "bartender", "adventurer"]
+
+## A face that is not the sprite's: a shop's pictured keeper walks as a merchant and speaks as themselves.
+var portrait_override: String = ""
+
 ## Portrait key for dialogue — the ARCHETYPE, not the npc_type (struktured 2026-07-31).
 ## Phil the Lost is _create_npc(..., "villager") with sprite_archetype "phil": his sprite
 ## was Phil and his portrait was "villager", so phil.png never rendered once in the
@@ -416,6 +516,10 @@ func _resolve_archetype() -> String:
 ## _resolve_archetype makes the face match the sprite the player is looking at,
 ## including the name-hash pick for plain villagers.
 func _portrait_key() -> String:
+	if portrait_override != "":
+		return portrait_override
+	if sprite_archetype == "" and npc_type in ROLE_KEEPS_ITS_OWN_FACE:
+		return npc_type
 	var key: String = _resolve_archetype()
 	return key if key != "" else npc_type
 
@@ -432,8 +536,10 @@ var _archetype_id: String = ""
 ## the convention, so a consumer that IGNORES the declaration renders identically and only an
 ## injected order discriminates.
 var _archetype_rows: Dictionary = {"walk_down": 0, "walk_left": 1, "walk_right": 2, "walk_up": 3}
-const _ARCHETYPE_FRAME_W: int = 32
-const _ARCHETYPE_FRAME_H: int = 32
+## The sheet's own cell size; 32px for the placeholders, taller for an artist walker (never resampled).
+var _archetype_frame := Vector2i(32, 32)
+## facing_direction (same order as OverworldPlayer.Direction) -> Sprite.offset.x, so turning to talk does not move the NPC.
+var _registration: Dictionary = {}
 
 
 ## Load the archetype overworld sheet and slice the (facing_direction, frame 0)
@@ -444,6 +550,7 @@ func _try_load_archetype_sprite(archetype: String) -> bool:
 		return false
 	_archetype_id = path.get_base_dir().get_file()
 	_archetype_rows = HybridSpriteLoader.overworld_walk_rows("overworld_npc_sheets", _archetype_id)
+	_archetype_frame = HybridSpriteLoader.overworld_sheet_frame_size("overworld_npc_sheets", _archetype_id)
 	var tex = load(path) as Texture2D
 	if not tex:
 		# The file EXISTS, so somebody meant it to load — silence hands the artist a chibi and no
@@ -453,10 +560,11 @@ func _try_load_archetype_sprite(archetype: String) -> bool:
 		push_warning("[OverworldNPC] '%s' exists at %s but did not load as a Texture2D — falling back to procedural" % [archetype, path])
 		return false
 	var img = tex.get_image()
-	if not img or img.get_width() < 128 or img.get_height() < 128:
-		push_warning("[OverworldNPC] '%s' sheet is %s, under the 128x128 floor for a 4x4 grid of 32x32 frames — falling back to procedural" % [archetype, ("unreadable" if not img else "%dx%d" % [img.get_width(), img.get_height()])])
+	if not img or img.get_width() < _archetype_frame.x * 4 or img.get_height() < _archetype_frame.y * 4:
+		push_warning("[OverworldNPC] '%s' sheet is %s, under the floor for a 4x4 grid of %dx%d frames — falling back to procedural" % [archetype, ("unreadable" if not img else "%dx%d" % [img.get_width(), img.get_height()]), _archetype_frame.x, _archetype_frame.y])
 		return false
 	_archetype_sheet = img
+	_registration = WanderingNPC.sheet_registration(img, _archetype_frame, _archetype_rows)
 	_apply_facing()
 	# Note: scale is set in _generate_sprite() via _get_context_scale()
 	# (3x for open overworld / Mode 7, 1x for village/dungeon).
@@ -482,10 +590,14 @@ func _apply_facing() -> void:
 		2: anim = "walk_left"
 		3: anim = "walk_right"
 	var sheet_row := int(_archetype_rows.get(anim, 0))
-	var region := Rect2i(0, sheet_row * _ARCHETYPE_FRAME_H,
-		_ARCHETYPE_FRAME_W, _ARCHETYPE_FRAME_H)
-	var frame_img := _archetype_sheet.get_region(region)
-	sprite.texture = ImageTexture.create_from_image(frame_img)
+	var key := Vector2i(_walk_col, sheet_row)
+	if not _frame_cache.has(key):
+		var region := Rect2i(_walk_col * _archetype_frame.x, sheet_row * _archetype_frame.y, _archetype_frame.x, _archetype_frame.y)
+		_frame_cache[key] = ImageTexture.create_from_image(_archetype_sheet.get_region(region))
+	sprite.texture = _frame_cache[key]
+	# A cell taller than 32px is lifted so the feet stand where a 32px walker's do
+	sprite.offset.y = -(_archetype_frame.y - 32) / 2.0
+	sprite.offset.x = float(_registration.get(facing_direction, 0.0))
 
 
 ## Point this NPC at target_pos (struktured msg 2764 item 1: "when you
@@ -1011,6 +1123,8 @@ func _setup_name_label() -> void:
 	name_label.add_theme_constant_override("shadow_offset_y", 1)
 	name_label.visible = false
 	Mode7Prompt.pin_above_sprites(name_label)
+	## The authored box was narrower than many lines, and a longer text grew it to the RIGHT, off its owner.
+	Mode7Prompt.centre_on_owner(name_label)
 	add_child(name_label)
 
 
@@ -1041,6 +1155,8 @@ func _setup_quest_marker() -> void:
 	_quest_marker.add_theme_constant_override("shadow_offset_x", 1)
 	_quest_marker.add_theme_constant_override("shadow_offset_y", 1)
 	_quest_marker.visible = false
+	## Like the name label: the player or a prop standing in front of the giver drew over the "!".
+	Mode7Prompt.pin_above_sprites(_quest_marker)
 	add_child(_quest_marker)
 	var qs = get_node_or_null("/root/QuestSystem")
 	if qs != null:
@@ -1056,11 +1172,23 @@ func _on_quest_progress_changed(_a = null, _b = null) -> void:
 	_refresh_quest_marker()
 
 
+## Story-beat "!" over Elder Theron: the QuestLog objective "Speak with Elder Theron in Harmonia"
+## (flag talked_to_theron) is live — the prologue has played and chapter1 has not started yet.
+## Talking to him sets talked_to_theron, which is what starts chapter1, so the marker clears then.
+static func theron_awaits_the_party(id: String, flags: Dictionary) -> bool:
+	return id == "elder_theron" \
+		and bool(flags.get("cutscene_flag_prologue_complete", false)) \
+		and not bool(flags.get("talked_to_theron", false)) \
+		and not bool(flags.get("cutscene_flag_chapter1_complete", false))
+
+
 func _refresh_quest_marker() -> void:
 	if _quest_marker == null or not is_instance_valid(_quest_marker):
 		return
 	var qs = get_node_or_null("/root/QuestSystem")
 	var kind: String = qs.giver_business_kind(get_npc_id()) if qs != null else ""
+	if kind == "" and GameState != null and theron_awaits_the_party(get_npc_id(), GameState.game_constants):
+		kind = "offer"
 	match kind:
 		"offer":
 			_quest_marker.text = "!"
@@ -1106,6 +1234,7 @@ func _setup_dialogue_box() -> void:
 func _on_body_entered(body: Node2D) -> void:
 	if body.has_method("set_can_move"):  # It's the player
 		_player_nearby = true
+		_stroll_player = body
 		# Scenery stays unlabelled — a name tag promises a conversation.
 		name_label.visible = interactable
 
@@ -1172,6 +1301,7 @@ func _start_dialogue() -> void:
 
 	if npc_name == "Elder Theron" and GameState:
 		GameState.game_constants["talked_to_theron"] = true
+		_refresh_quest_marker()
 		# Notify GameLoop to check for pending cutscenes after dialogue finishes
 		dialogue_ended.connect(func(_name):
 			var game_loop = get_node_or_null("/root/GameLoop")
@@ -1180,7 +1310,7 @@ func _start_dialogue() -> void:
 		, CONNECT_ONE_SHOT)
 
 	# Dancer starts dancing when talked to
-	if npc_type == "dancer":
+	if npc_type == "dancer" and not _is_dancing:
 		start_dancing()
 
 	# ── Quest path — quest business outranks dynamic chat + scripted lines
@@ -1226,6 +1356,12 @@ func _start_dialogue() -> void:
 	var story_pending: bool = gl_story != null \
 		and gl_story.has_method("_get_pending_story_cutscene") \
 		and str(gl_story._get_pending_story_cutscene()) != ""
+	# A save that skipped the briefing: Theron's talk IS the sparring offer while a trial is open (main 24221). Played before the talk ends, so the pending-scene check it fires stands down.
+	if npc_name == "Elder Theron" and not story_pending and gl_story != null and gl_story.has_method("theron_sparring_scene_now"):
+		var spar_id: String = str(gl_story.theron_sparring_scene_now())
+		if spar_id != "" and gl_story.play_theron_sparring(spar_id):
+			_end_dialogue()
+			return
 	if dynamic and persona != "" and not story_pending and _llm_conversation_available():
 		var player := _get_nearby_player()
 		await _run_dynamic_conversation(player)
@@ -1254,15 +1390,17 @@ func _start_dialogue() -> void:
 	# PRECEDENCE: a resolved bucket SHADOWS dialogue_lines (i.e. persona fallbacks[]) on this path only — they still render inside DynamicConversation. Pinned by test_persona_shadow_annotation_ratchet.gd.
 	var source_lines: Array = _quest_state_bucket_rotation(_quest_bucket)
 	if source_lines.is_empty():
-		var n: int = dialogue_lines.size()
+		var base: Array = _static_source_lines(_quest_sys_for_lines)
+		var n: int = base.size()
 		var offset: int = (_dialogue_visit_count % n) if n > 0 else 0
 		for i in range(n):
-			var line_text = dialogue_lines[(i + offset) % n]
+			var line_text = base[(i + offset) % n]
 			lines.append({
 				"speaker": npc_name,
 				"text": line_text,
 				"theme": npc_type,
 				"portrait": _portrait_key(),
+				"hide_portrait": is_object,
 			})
 		_dialogue_visit_count += 1
 	else:
@@ -1272,6 +1410,7 @@ func _start_dialogue() -> void:
 				"text": str(line_text),
 				"theme": npc_type,
 				"portrait": _portrait_key(),
+				"hide_portrait": is_object,
 			})
 		_quest_state_bucket_visits[_quest_bucket] = int(_quest_state_bucket_visits.get(_quest_bucket, 0)) + 1
 	await _npc_dialogue.say_lines(lines)
@@ -1373,6 +1512,15 @@ func _quest_state_bucket_rotation(bucket: String) -> Array:
 	return rotated
 
 
+## A giver whose quest is done speaks its quest's idle_after_complete, if authored; else its own lines.
+func _static_source_lines(quest_sys: Node) -> Array:
+	if quest_sys != null and quest_sys.has_method("idle_after_complete_for"):
+		var after: Array = quest_sys.idle_after_complete_for(get_npc_id())
+		if not after.is_empty():
+			return after
+	return dialogue_lines
+
+
 func _run_dynamic_conversation(player: Node) -> void:
 	"""Spin up (or reuse) a DynamicConversation and run a full LLM-driven exchange.
 
@@ -1399,8 +1547,11 @@ func _run_dynamic_conversation(player: Node) -> void:
 	var quest_sys_for_llm = get_node_or_null("/root/QuestSystem")
 	var llm_bucket: String = _quest_state_bucket_for_npc(quest_sys_for_llm)
 	var llm_quest_lines: Array = _persona_quest_state_lines.get(llm_bucket, []) if llm_bucket != "" else []
-	_dynamic_conv.setup(npc_name, persona, location, event_log, dialogue_lines, _persona_openings, llm_quest_lines,
+	_dynamic_conv.setup(npc_name, _persona_for_prompt(), location, event_log, dialogue_lines, _persona_openings, llm_quest_lines,
 		ConversationRewards.resolve_npc_id(npc_id, npc_name), llm_bucket)
+	# The same face and theme as this NPC's scripted lines (see _dialogue_lines_for_interact).
+	_dynamic_conv.portrait_key = _portrait_key()
+	_dynamic_conv.theme_key = npc_type
 	await _dynamic_conv.run(player)
 
 
@@ -1428,7 +1579,7 @@ func _end_dialogue() -> void:
 		SoundManager.play_ui("menu_close")
 
 	# Dancer stops dancing when dialogue ends
-	if npc_type == "dancer" and _is_dancing:
+	if npc_type == "dancer" and _is_dancing and not performs:
 		stop_dancing()
 
 

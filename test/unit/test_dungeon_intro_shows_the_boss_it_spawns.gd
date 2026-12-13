@@ -7,16 +7,23 @@ const DUNGEON_DIR := "res://src/maps/dungeons"
 const CUTSCENE_DIR := "res://data/cutscenes"
 const MONSTERS_PATH := "res://data/monsters.json"
 
-## Card names that deliberately name the DUNGEON rather than the monsters.json boss. Pinned, not tolerated.
-const DUNGEON_FRAMED_CARDS := {
-	"world4_assembly_boss": "Warden of the Assembly Core",
-	"world5_root_process_boss": "Arbiter of the Root Process",
-	"world6_null_chamber_boss": "Curator of the Null Chamber",
-}
-
 ## Scripts under the dungeon dir that declare a boss_id but are NOT a dungeon instance.
 const NOT_A_DUNGEON_INSTANCE := {
 	"DragonCave.gd": "base class — the four dragon caves extend it and set their own boss_id",
+}
+
+## ⛔ A SECOND LIST RATHER THAN A SECOND MEANING FOR THE FIRST. VertexAntechamber IS a dungeon
+## instance, so filing it under NOT_A_DUNGEON_INSTANCE would make that const's NAME false — the
+## exact shape the parity ledger's `target_type` entry had, where a reason true of half the system
+## read as a complete one.
+##
+## ⚠️ AND THE EXEMPTION HAS A COST THIS FILE ALREADY NAMES: an unscraped script is silently outside
+## every other assert here. Stated rather than absorbed. The coverage it would otherwise get lives in
+## test_every_trial_fields_a_monster_that_exists, which checks that each trial's occupant exists in
+## monsters.json and still carries the mechanic its trial is named for — derived from
+## TrialRouting.TRIAL_MONSTERS, which is the thing this file cannot scrape.
+const BOSS_ID_ROUTED_AT_RUNTIME := {
+	"VertexAntechamber.gd": "boss_id is chosen by TrialRouting from how the save played, so there is no literal to scrape — the whole point of the routed arena. It authors no boss_cutscene_id either: the three intros are cowir-story's",
 }
 
 var _monsters: Dictionary
@@ -114,6 +121,7 @@ func test_the_scraper_covers_every_script_that_declares_a_boss() -> void:
 			unscraped.append(f)
 	unscraped.sort()
 	var excused: Array = NOT_A_DUNGEON_INSTANCE.keys()
+	excused.append_array(BOSS_ID_ROUTED_AT_RUNTIME.keys())
 	excused.sort()
 	assert_eq(unscraped, excused,
 		("a script under %s declares a boss_id but the scrape below did not capture it, so it is "
@@ -145,17 +153,4 @@ func test_every_masterite_dungeon_intro_shows_the_boss_it_spawns() -> void:
 		+ "while its own aftermath showed the right one. Offenders: %s") % str(offenders))
 
 
-func test_dungeon_framed_card_names_are_deliberate() -> void:
-	var actual: Dictionary = {}
-	for f in _dungeons():
-		var cid: String = _dungeons()[f]["cutscene"]
-		if not DUNGEON_FRAMED_CARDS.has(cid):
-			continue
-		var names := _card_names(_scene(cid))
-		actual[cid] = names[0] if not names.is_empty() else ""
-	assert_eq(actual, DUNGEON_FRAMED_CARDS,
-		("These three boss_intro cards name the DUNGEON, not the monsters.json boss, and that is a "
-		+ "convention rather than drift — three of three masterite dungeons whose card differs do it the "
-		+ "same way. DO NOT 'fix' one to match monsters.json: a majority across rows is not a convention, "
-		+ "and here the minority IS the convention. The portrait ids are the part that must match the "
-		+ "spawned boss, and that is pinned separately above. Found: %s") % str(actual))
+## Card names: test_a_boss_is_introduced_by_the_name_it_fights_under (2026-12-12 reversed the dungeon-framed pin).

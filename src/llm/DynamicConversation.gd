@@ -126,6 +126,8 @@ var _last_player_line: String = ""   # Most-recent player choice; threaded into 
 var _npc_dialogue:   Node   = null   # NPCDialogue instance (lazy-init).
 var _choice_menu:    DialogueChoiceMenu = null
 var _active:         bool   = false
+## Shared with LLMService for the request this conversation is waiting on; abort() cancels it.
+var _llm_token:      Dictionary = {}
 ## R2 — the player node frozen by run(), tracked so abort() can restore
 ## movement even when called from outside the run() coroutine (e.g. a
 ## scene-change-triggered teardown). Cleared on normal completion.
@@ -210,11 +212,16 @@ func setup(
 ## screen after the player walked through an area transition". It drives a DummyConv, so it pins
 ## the REGISTRY rather than the real freeze/restore, and the caveat below is unaddressed there.
 ##
-## ⛔ THE CAVEAT, which is the part worth not re-deriving: that recovery fires on a SCENE CHANGE,
-## and the strand freezes the player — who is normally what causes scene changes. It stays
-## reachable through the menu (`set_can_move(false)` gates movement, not menu input), so a player
-## who thinks to open it recovers. Reasoned from `_can_move()`'s composition, NOT driven; closing
-## that needs a live-input test. A timer-based recovery would not have this dependency at all.
+## ⛔ THE CAVEAT, CORRECTED 2026-10-12 — the earlier note said the overworld menu stays reachable
+## so a player recovers. IT DOES NOT, and that note was reasoned from `_can_move()` rather than
+## driven. The menu's gate (GameLoop:1244) reads `InputLockManager.is_locked()`, not can_move, and a
+## thinking dialogue box HEARTBEATS its field lock every frame in `CutsceneDialogue._process` — a
+## heartbeated lock can never be reaped. Measured: `is_locked()` stayed true past the reaper's
+## timeout indefinitely while the box kept beating, and went false the moment the beat stopped.
+## So a strand meant frozen player + refused menu + no scene change + no recovery: a force-quit.
+## Closed from two sides rather than by this function: `CutsceneDialogue` now stops blocking the
+## field once a thinking state outlives THINKING_BLOCK_MAX_MS, and cancel on a thinking box emits
+## `thinking_cancelled`, wired to `abort()` above, which unfreezes and releases the lock.
 func run(player: Node) -> void:
 	if _active:
 		return
@@ -252,7 +259,16 @@ func run(player: Node) -> void:
 	# conversation the player actually saw through.
 	if _active:
 		await _maybe_grant_reward()
-		ConversationMemory.remember(get_node_or_null("/root/GameState"), _npc_id, _player_lines)
+	## The MEMORY is not gated the same way, and the two were bundled by proximity rather than by
+	## argument: the player said those lines whether or not a transition ended the conversation,
+	## and an NPC forgetting them is the amnesia this feature exists to prevent. Only the PAYOUT
+	## needs seeing it through. Lines reach _player_lines past the farewell check, so anything
+	## stored here was a real mid-conversation choice; remember() no-ops on an empty list.
+	ConversationMemory.remember(get_node_or_null("/root/GameState"), _npc_id, _player_lines)
+
+	# A farewell / cancel leaves the last NPC line held for the menu; hide it now.
+	if _npc_dialogue != null and is_instance_valid(_npc_dialogue) and _npc_dialogue.has_method("dismiss_held_line"):
+		_npc_dialogue.dismiss_held_line()
 
 	# Unfreeze the player.
 	_set_player_movement(player, true)
@@ -266,11 +282,6 @@ func run(player: Node) -> void:
 ## Returns true while a conversation is in progress.
 func is_active() -> bool:
 	return _active
-
-
-## Exchanges completed in the last run — what ConversationRewards gates on.
-func get_exchange_count() -> int:
-	return _exchange_count
 
 
 ## Pays out at most one reward per NPC per quest phase; ConversationRewards owns
@@ -314,6 +325,8 @@ func abort() -> void:
 	# beyond re-asserting the cleaned-up state.
 	_state = State.DONE
 	_active = false
+	## A thinking-cancel otherwise left the request holding LLMService's one slot until the 6 s timeout.
+	_llm_token["cancelled"] = true
 
 	# Hide the "thinking" indicator (idempotent on the NPCDialogue).
 	_set_thinking(false)
@@ -335,7 +348,7 @@ func _do_opening() -> void:
 	var opening_line: String = await _fetch_npc_opening()
 	_last_npc_line = opening_line
 
-	await _show_npc_line(opening_line)
+	await _show_npc_line(opening_line, true)
 
 	_exchange_count += 1
 	_state = State.PLAYER_TURN
@@ -417,7 +430,7 @@ func _do_npc_reply() -> void:
 		reply = DialoguePrompts._fallback_reply_line(_exchange_count)
 
 	_last_npc_line = reply
-	await _show_npc_line(reply)
+	await _show_npc_line(reply, true)
 
 	_exchange_count += 1
 	_state = State.PLAYER_TURN
@@ -619,8 +632,9 @@ func _fetch_combined_reply() -> Dictionary:
 	_set_thinking(true)
 	var raw: Variant = await _safe_complete_json(
 		prompt,
-		DialoguePrompts.SCHEMA_COMBINED_REPLY,
+		DialoguePrompts.COMBINED_REPLY_GUARD,
 		DialoguePrompts.FALLBACK_COMBINED_REPLY,
+		DialoguePrompts.combined_reply_wire_schema(),
 	)
 	_set_thinking(false)
 
@@ -633,17 +647,30 @@ func _fetch_combined_reply() -> Dictionary:
 
 # ── UI helpers ────────────────────────────────────────────────────────────────
 
-func _show_npc_line(line: String) -> void:
+func _show_npc_line(line: String, keep_visible: bool = false) -> void:
 	_ensure_npc_dialogue()
 	if _npc_dialogue == null or not is_instance_valid(_npc_dialogue):
 		return
 
+	## ⛔ ESCAPED HERE, THE ONE CHOKEPOINT FOR THIS PATH: `_show_npc_line` is the only caller of
+	## `say()` on the generated side, reached from four sites (:303 opening, :348, :399 sign-off,
+	## :430 reply). `NPCDialogue` renders through `CutsceneDialogue`, whose label has bbcode ON, and
+	## it ALSO serves authored NPC prose (`WanderingNPC:493`) — so the escape cannot live at the
+	## sink without changing authored text, which cowir-main's ruling forbids.
 	await _npc_dialogue.say(
 		_npc_name,
-		line,
-		"villager",  # theme — caller may override by subclassing
-		"villager",  # portrait
+		LLMService.escape_markup(line),
+		theme_key,
+		portrait_key,
+		keep_visible,
 	)
+
+
+## The speaker's own face and box colours, set by the NPC that runs this. They were hardcoded "villager", so an NPC's
+## LLM turns wore a generic face while its scripted lines wore its own (struktured 2026-11-02: Theron "messed up on my
+## 2nd or 3rd time chatting").
+var portrait_key: String = "villager"
+var theme_key: String = "villager"
 
 
 func _show_choice_menu(choices: Array[String]) -> String:
@@ -671,6 +698,8 @@ func _show_choice_menu(choices: Array[String]) -> String:
 	_choice_menu.name = "DynConvChoiceMenu"
 	ui_layer.add_child(_choice_menu)
 
+	# At 200% Text Size the menu's default top covered the NPC line it answers; same rule as story choices.
+	_place_choice_menu.call_deferred(_choice_menu)
 	var chosen: String = await _choice_menu.present(choices)
 
 	if _choice_menu != null and is_instance_valid(_choice_menu):
@@ -678,8 +707,16 @@ func _show_choice_menu(choices: Array[String]) -> String:
 		_choice_menu = null
 	if is_instance_valid(ui_layer):
 		ui_layer.queue_free()
+	# A line lifted to make room for the menu stayed at the top, under the thinking dots, until the reply re-seated it.
+	if _npc_dialogue != null and is_instance_valid(_npc_dialogue) and _npc_dialogue.has_method("seat_held_box"):
+		_npc_dialogue.seat_held_box()
 
 	return chosen
+
+
+## Runs once present() has built the panel: moves it off the held NPC line, or lifts the line if the menu cannot fit under it.
+func _place_choice_menu(menu: Node) -> void:
+	CutsceneDirector.place_choice_menu(menu, _npc_dialogue)
 
 
 func _ensure_npc_dialogue() -> void:
@@ -692,6 +729,14 @@ func _ensure_npc_dialogue() -> void:
 	_npc_dialogue = NPCDialogueClass.new()
 	_npc_dialogue.name = "DynConvNPCDialogue"
 	add_child(_npc_dialogue)
+	## The player's way out of a strand: cancel on the thinking box aborts, which unfreezes them.
+	## ⛔ DO NOT WIRE `DialogueChoiceMenu.choice_cancelled` THE SAME WAY, however alike they look.
+	## That one fires on ORDINARY cancellation too, where the await returns CHOICE_CANCELLED and the
+	## loop exits through its bottom; abort() clears `_active` first, so run()'s `if _active` block
+	## would be skipped and every normal cancel would lose its reward check and its memory write.
+	## Thinking-cancel is safe precisely because it can only fire mid-await, where aborting is right.
+	if _npc_dialogue.has_signal("thinking_cancelled"):
+		_npc_dialogue.thinking_cancelled.connect(abort)
 
 
 ## Wave C: toggle the dialogue thinking indicator. Lazy-init's the NPCDialogue
@@ -713,6 +758,8 @@ func _cleanup_ui() -> void:
 		_choice_menu = null
 	# Do NOT free _npc_dialogue — the NPCDialogue may be mid-sentence.
 	# NPCDialogue teardown is handled by its own lifecycle.
+	if _npc_dialogue != null and is_instance_valid(_npc_dialogue) and _npc_dialogue.has_method("dismiss_held_line"):
+		_npc_dialogue.dismiss_held_line()
 
 
 # ── Utility ───────────────────────────────────────────────────────────────────
@@ -726,11 +773,15 @@ func _llm_available() -> bool:
 
 
 ## Await a complete_json call on LLMService, guarded against missing singleton.
-func _safe_complete_json(prompt: String, schema: Dictionary, fallback: Variant) -> Variant:
+func _safe_complete_json(prompt: String, schema: Dictionary, fallback: Variant, wire: Dictionary = {}) -> Variant:
 	var svc: Node = get_node_or_null("/root/LLMService")
 	if svc == null:
 		return fallback
-	var result: Variant = await svc.complete_json(prompt, schema, fallback)
+	_llm_token = {"cancelled": false}
+	var opts: Dictionary = {svc.CANCEL_TOKEN: _llm_token}
+	if not wire.is_empty():
+		opts["wire_schema"] = wire
+	var result: Variant = await svc.complete_json(prompt, schema, fallback, opts)
 	return result
 
 
@@ -945,7 +996,7 @@ func _resolve_party_state() -> Dictionary:
 	return out
 
 
-## The few items worth an NPC's notice — highest count first, ids humanised.
+## The few items worth an NPC's notice — highest count first, by the name the item menu shows.
 func _top_items(tally: Dictionary, limit: int = 4) -> Array:
 	var ids: Array = tally.keys()
 	ids.sort_custom(func(a, b): return int(tally[a]) > int(tally[b]))
@@ -953,6 +1004,6 @@ func _top_items(tally: Dictionary, limit: int = 4) -> Array:
 	for i in mini(limit, ids.size()):
 		var id_str: String = str(ids[i])
 		var n: int = int(tally[id_str])
-		var pretty: String = id_str.replace("_", " ")
+		var pretty: String = ItemNameResolver.resolve(id_str)
 		out.append("%s x%d" % [pretty, n] if n > 1 else pretty)
 	return out

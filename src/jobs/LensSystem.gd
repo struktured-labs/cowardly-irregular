@@ -27,6 +27,11 @@ const LENS_DATA_PATH := "res://data/lenses.json"
 const NEUTRAL_MODS := {
 	"attack_multiplier": 1.0,
 	"defense_multiplier": 1.0,
+	## FOUR gates stand between a lens key and the damage site: here, get_passive_mods' seed (via
+	## _compose_lens_mods, which drops SILENTLY where this one warns), Combatant.MODDABLE_STATS, and
+	## is_magical. This one and the seed both lacked the key, so no lens could tilt magic defence.
+	## NOT because the Warden axis deals AoE magic: at .745 no masterite warden does at all.
+	"magic_defense_multiplier": 1.0,
 	"magic_multiplier": 1.0,
 	"speed_multiplier": 1.0,
 	"max_hp_multiplier": 1.0,
@@ -163,7 +168,7 @@ func craft_blocked_reason(axis: String) -> String:
 	if not lenses.has(axis):
 		return "No such Lens."
 	if not is_recipe_unlocked(axis):
-		return "Recipe not yet unlocked — defeat a %s masterite." % axis
+		return "Recipe not yet unlocked — defeat %s %s masterite." % [article_for(axis), axis]
 	if owns_lens(axis):
 		return "You already hold this Lens."
 	var recipe := get_recipe(axis)
@@ -317,3 +322,8 @@ func get_lens_meta_effects(char_id: String) -> Dictionary:
 func get_voice_tint(char_id: String) -> String:
 	var axis := get_equipped(char_id)
 	return "" if axis == "" else str(get_lens(axis).get("voice_tint", ""))
+
+
+## "a Warden" but "an Arbiter": the unlock hints read "defeat a Arbiter Masterite".
+static func article_for(word: String) -> String:
+	return "an" if word.strip_edges().left(1).to_lower() in ["a", "e", "i", "o", "u"] else "a"

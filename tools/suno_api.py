@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["patchright", "requests"]
+# dependencies = ["patchright==1.64.4", "requests"]
 # ///
 """
 suno_api.py — Automated Suno music generation pipeline.
@@ -423,7 +423,7 @@ def build_batch_queue(world_arg: str | int | None, shared: bool) -> list[dict]:
 def convert_to_ogg(src: Path, dest: Path) -> None:
     print(f"  Converting to OGG: {dest.name}")
     result = subprocess.run(
-        ["ffmpeg", "-y", "-i", str(src), "-ac", "1", "-c:a", "libvorbis", "-b:a", "96k", str(dest)],
+        ["ffmpeg", "-y", "-i", str(src), "-map", "0:a:0", "-vn", "-ac", "1", "-c:a", "libvorbis", "-b:a", "96k", str(dest)],
         capture_output=True, text=True,
     )
     if result.returncode != 0:
@@ -623,6 +623,20 @@ class SunoBrowser:
         if is_audio and response.status == 200 and "sil-" not in url:
             if url not in self._audio_urls:
                 self._audio_urls.append(url)
+
+        # ⛔ A REFUSED SUBMIT USED TO BE DROPPED HERE IN SILENCE. The capture below requires
+        # status == 200, so a 4xx/5xx from the generate API left the interceptor with nothing
+        # and the caller printed "Interceptor timed out — falling back to feed-poll", which
+        # reads as "no request was made". Those are OPPOSITE diagnoses: a client-side no-op
+        # (the react-hook-form blur trap at _type_human) versus a server refusal. Measured
+        # 2026-10-29: two tracks reached "Create clicked", produced no clip, and spent no
+        # credits, and nothing in the log could say which half failed.
+        if response.status >= 400 and "suno" in url and "application/json" in ct:
+            try:
+                snippet = response.text()[:300].replace("\n", " ")
+            except Exception:
+                snippet = "(body unreadable)"
+            print("  [net] REFUSED %d %s  %s" % (response.status, url.split("?")[0], snippet))
 
         # Capture generate API responses (clip IDs and audio URLs)
         if "application/json" in ct and response.status == 200:
@@ -840,6 +854,40 @@ class SunoBrowser:
             print("  Instrumental mode: already active (profile-sticky)")
             return True
 
+        # SUNO v6 (measured 2026-10-30): Instrumental is NO LONGER A TOGGLE. There is no
+        # button or aria-label containing "instrument" anywhere on /create, and the old
+        # confirmation banner never appears — the Lyrics field's own placeholder now reads
+        # "Start writing lyrics, or leave this empty for instrumental", so an EMPTY Lyrics box
+        # IS the mode. This tool never fills Lyrics, so the happy path is already satisfied;
+        # what changed is only how we VERIFY it. Probed headless against the live page: 0
+        # matches for the exact-text button, banner False, that hint present.
+        # v6's Lyrics box carries NO placeholder — the hint "Start writing lyrics, or leave
+        # this empty for instrumental" is page TEXT, not a placeholder, which is why keying on
+        # placeholder matched nothing and this probe returned null. Measured in situ:
+        #   textarea[0] placeholder='' visible   <- Lyrics
+        #   textarea[1] placeholder='female vocals only, …'   <- Styles
+        # Styles is filled AFTER this check, so in a clean run every visible box is empty here.
+        # 2026-11-19 Suno reworded it to "Leave this empty for an instrumental", and the exact
+        # phrase matched nothing, so every submit refused before Create. Match the shape, not the copy.
+        v6_probe = """() => {
+          if (!/leave\\s+(this|it)\\s+empty\\s+for\\s+(an\\s+)?instrumental/i
+                .test(document.body.innerText)) return null;
+          const filled = [];
+          for (const ta of document.querySelectorAll('textarea')) {
+            if (ta.offsetParent === null) continue;
+            if ((ta.value || '').trim() !== '') filled.push(ta.placeholder || '(no placeholder)');
+          }
+          return filled;
+        }"""
+        verdict = page.evaluate(v6_probe)
+        if verdict == []:
+            print("  Instrumental mode: v6 implicit (no lyrics entered)")
+            return True
+        if verdict is not None:
+            # The affordance is present but something holds text. Name it rather than guessing
+            # which box to clear — a wrong clear would silently drop the style we rely on.
+            print("  Instrumental mode: v6 hint present but these boxes hold text: %s" % verdict)
+
         # Profile drifted — try the trusted-input path before giving up.
         print("  Instrumental mode: NOT active. Attempting keyboard-nav toggle...")
         inst_btn = page.locator("button").filter(has_text=re.compile(r"^\s*Instrumental\s*$"))
@@ -854,10 +902,34 @@ class SunoBrowser:
         except Exception:
             pass
 
+        # DIAGNOSTIC IN SITU: the standalone probe that found the v6 hint inspected a BARE
+        # /create, while this runs after modal dismissal + advanced mode — a replica of the
+        # page state, not the state. Dump what we actually see so one failed run is enough.
+        try:
+            print("  [diag] textareas on the page:")
+            for i, ta in enumerate(page.locator("textarea").all()):
+                ph = ta.get_attribute("placeholder") or ""
+                val = ta.input_value() or ""
+                print("    [%d] placeholder=%r len(value)=%d visible=%s"
+                      % (i, ph[:70], len(val), ta.is_visible()))
+            txt = page.evaluate("() => document.body.innerText")
+            low = txt.lower()
+            for needle in ("leave this empty for an instrumental", "leave this empty for instrumental", "instrument",
+                           "lyrics", "will be instrumental"):
+                print("    innerText contains %-36r %s" % (needle, needle in low))
+            hits = [l.strip()[:90] for l in txt.split("\n")
+                    if "instrument" in l.lower() or "lyric" in l.lower()]
+            print("    lines mentioning instrument/lyric: %s" % (hits[:6] or "NONE"))
+            print("    innerText length: %d" % len(txt))
+        except Exception as _d:
+            print("  [diag] dump failed: %s" % _d)
+
         raise RuntimeError(
-            "Instrumental mode not active and toggle attempts failed. "
-            "Run `uv run tools/suno_api.py --login`, click Instrumental in the "
-            "browser, close the window normally. The mode persists across runs."
+            "Instrumental mode could not be established. Neither the v6 implicit path "
+            "(an empty Lyrics field, hinted by 'leave this empty for instrumental') nor the "
+            "legacy Instrumental toggle was found. If Suno changed /create again, re-probe the "
+            "page before trusting either. Legacy fallback: `uv run tools/suno_api.py --login`, "
+            "set Instrumental in the browser, close the window normally."
         )
 
     def _locate_style_textarea(self):
@@ -1090,6 +1162,24 @@ class SunoBrowser:
                 return
         die("No Create button found")
 
+    def _turnstile_state(self) -> str:
+        """'absent' | 'held' | 'solved' for the Cloudflare gate Suno puts in front of Create.
+
+        Measured 2026-11-20 on /create: none of these exist before Create; after it the page
+        holds input[name=cf-turnstile-response], #generation-turnstile-container and a
+        challenges.cloudflare.com frame. An EMPTY response input means the gate is still up
+        and the generate request was never sent (credits unchanged, no clip to poll for).
+        """
+        try:
+            val = self._page.evaluate(
+                "() => { const i = document.querySelector('input[name=\"cf-turnstile-response\"]');"
+                " return i === null ? null : (i.value || ''); }")
+        except Exception:
+            return "absent"
+        if val is None:
+            return "absent"
+        return "solved" if val.strip() else "held"
+
     def generate_track(self, track_id: str, title: str, style: str,
                        prompt: str, instrumental: bool = True) -> dict | None:
         """Generate one track via web UI. Returns clip info or None on failure."""
@@ -1145,6 +1235,21 @@ class SunoBrowser:
                 clip_ids = clip_ids[:2]
                 print(f"  New clips (interceptor): {clip_ids}")
                 break
+
+        if not clip_ids and self._turnstile_state() == "held":
+            # The gate never let the submit out, so there is nothing for the feed-poll to find:
+            # say so now instead of polling 180 s and blaming the interceptor.
+            shot = PROJECT_ROOT / "tmp" / f"suno_turnstile_{track_id}.png"
+            try:
+                page.screenshot(path=str(shot))
+            except Exception:
+                pass
+            print("  TURNSTILE HELD: Cloudflare 'Verify you are human' is up and unsolved; "
+                  "no generate request was sent, no credits spent. A human must tick it once in a "
+                  f"HEADED generation run (`uv run tools/suno_api.py --headed --track-id {track_id}` "
+                  "waits 180 s for the tick; --login stops before Create and never shows it). "
+                  f"Screenshot: {shot}")
+            return None
 
         if not clip_ids:
             # Interceptor blind — try feed-poll fallback before giving up.
@@ -1373,10 +1478,27 @@ def align_import_loops(track_keys: list) -> None:
     """
     if not track_keys:
         return
+    # An editor-class `godot --import` inside a NETWORK pipeline couples two things the fleet
+    # schedules separately: generation needs no engine, the import needs a box slot. Deferring
+    # keeps a 10-minute guard run on another lane from contending with this.
+    if os.environ.get("SUNO_SKIP_IMPORT") == "1":
+        print("  SUNO_SKIP_IMPORT=1 — DEFERRED. The OGGs are downloaded and the manifest is")
+        print("  written, but the .import sidecars are NOT aligned yet. In a box slot run:")
+        print("    XDG_DATA_HOME=$PWD/tmp/xdg uv run tools/suno_api.py --align-import %s"
+              % " ".join(track_keys))
+        return
     print("  Importing so Godot writes the .import sidecars...")
+    # ⛔ SANDBOXED user://. `--import` is EDITOR-CLASS -- it carries the same E flag as
+    # --editor, and --headless means no window, not "not the editor". Unsandboxed it rotates
+    # struktured's live godot.log crash trace and can write .recovery_mode_lock into his
+    # profile. The sidecars this wants land in res:// either way, so the redirect costs
+    # nothing. Caught by tools/check_user_data_sandboxed.py once its corpus included python.
+    sandbox = PROJECT_ROOT / "tmp" / "xdg"
+    sandbox.mkdir(parents=True, exist_ok=True)
     subprocess.run(
         ["godot", "--headless", "--audio-driver", "Dummy", "--import", "--quit"],
         cwd=str(PROJECT_ROOT), capture_output=True, timeout=900,
+        env={**os.environ, "XDG_DATA_HOME": str(sandbox)},
     )
     manifest = json.loads((PROJECT_ROOT / "data" / "music_manifest.json").read_text())["tracks"]
     fixed, unresolved = [], []
@@ -1405,6 +1527,9 @@ def main() -> None:
 
     # Generation args
     gen = parser.add_argument_group("generation")
+    gen.add_argument("--align-import", metavar="KEY", nargs="+", default=None,
+                     help="Run ONLY the Godot import + loop alignment for these keys "
+                          "(the deferred half of SUNO_SKIP_IMPORT=1). Needs a box slot.")
     gen.add_argument("--track-id", metavar="ID", nargs="+", default=None,
                      help="Track ID(s) — multiple ride one browser session (one captcha solve)")
     gen.add_argument("--title", default="")
@@ -1476,6 +1601,9 @@ def main() -> None:
         edit_prompts()
         return
 
+    if args.align_import:
+        align_import_loops(list(args.align_import))
+        return
     if not args.login and not args.batch and not args.shared and not args.track_id:
         die("--track-id required (or use --batch/--shared/--login/--list/--pin/--edit-prompts)")
 
@@ -1673,6 +1801,10 @@ def main() -> None:
     print(f"DONE: {succeeded}/{len(queue)} succeeded")
     if failed:
         print(f"Failed: {', '.join(failed)}")
+        # EXIT NON-ZERO. This printed "DONE: 0/2 succeeded" and still exited 0, so a wrapper
+        # that gates on the exit code treats a total failure as a success — the same
+        # false-green class as a `;`-chained check. The caller must be able to branch.
+        sys.exit(1)
     print(f"{'=' * 60}")
 
 

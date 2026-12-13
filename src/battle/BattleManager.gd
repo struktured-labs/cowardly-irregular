@@ -25,10 +25,20 @@ signal boss_face_changed(combatant: Combatant, face_name: String, face: Dictiona
 signal boss_combat_line(combatant: Combatant, line: String, voice_trigger: String)
 signal round_started(round_num: int)
 signal round_ended(round_num: int)
+## #502 Muses: a Muse appeared (a Bard's petition answered, or a music cameo); the cameo banner and staging listen here.
+signal muse_answered(muse_id: String, targets: Array)
 signal damage_dealt(target: Combatant, amount: int, is_crit: bool, element: String, elemental_mod: float)
 signal attack_missed(target: Combatant)
+## A basic attack's strike `index` (0-based) of `count` is about to resolve; the scene times each strike's number to its own beat.
+signal strike_starting(attacker: Combatant, index: int, count: int, weapon: String)
 ## A hit that never connected for a reason other than a miss. Banner is the sprite text: "IMMUNE" or "BLOCK".
 signal hit_negated(target: Combatant, banner: String)
+## A cast that could not pay (MP short, or past the AP floor). Its own channel: hit_negated also plays attack_miss.
+signal cast_fizzled(caster: Combatant, banner: String)
+## A harmful support roll (an ailment or a stat drop) failed on this target, so the miss is heard and logged, not silent.
+signal status_resisted(target: Combatant, effect: String)
+## A Steal's outcome, so the scene can show the take arcing back or a fizzle (the log line and the cue were the only tells).
+signal steal_resolved(caster: Combatant, target: Combatant, success: bool)
 signal healing_done(target: Combatant, amount: int)
 ## struktured 2026-09-07: MP gains and ability AP grants get their own popups (purple / red) — never healing_done's green.
 signal mp_restored(target: Combatant, amount: int)
@@ -58,6 +68,15 @@ signal party_combat_line(combatant: Combatant, line: String, voice_trigger: Stri
 ## taunt or when a jailbreak narration line is generated. BattleScene listens
 ## and pops a small bubble above the enemy sprite (non-blocking).
 signal boss_taunt(boss: Combatant, line: String)
+## A cadence boss's authored charge/break bark, sent just before its boss_taunt so the scene can voice it ahead of the bubble.
+signal boss_cadence_bark(boss: Combatant, line: String)
+## A cadence boss started or stopped charging its signature (edges only: a two-turn charge emits true once).
+signal boss_charge_changed(boss: Combatant, charging: bool)
+## A monster counter is about to resolve (started) and has resolved (finished): BattleScene lifts its numbers out of the attacker's swing and lands them on a beat of their own.
+signal monster_counter_started(monster: Combatant, target: Combatant, ability_id: String)
+signal monster_counter_finished(monster: Combatant, target: Combatant, ability_id: String)
+## A stun/silence/sleep landing mid-charge broke the breath.
+signal boss_charge_broken(boss: Combatant, status: String)
 ## boss_jailbreak_landed: emitted after a player directive trips a
 ## vulnerability and the consequence has been applied to the boss. The UI
 ## shows the diegetic '⚠ DIRECTIVE OVERRIDE ACCEPTED' banner.
@@ -67,9 +86,12 @@ signal boss_jailbreak_landed(boss: Combatant, vulnerability_id: String, conseque
 ## is_victory=true means the PARTY won (the boss concedes/gloats in defeat);
 ## is_victory=false means the boss WIPED the party (the boss gloats in triumph).
 ## The line is LLM-narrated when available, otherwise a scripted-pool fallback
-## from BossDialogue.get_victory_line / get_defeat_line. NON-BLOCKING: the
-## deterministic battle-end flow never awaits the LLM — the fallback ships
-## immediately and an LLM re-narration (when available) replaces it on arrival.
+## from BossDialogue.get_victory_line / get_defeat_line. NON-BLOCKING and EMITTED
+## EXACTLY ONCE: the battle-end flow never awaits the LLM; the model's line is used
+## if it lands within GLOAT_WAIT_SEC, else the scripted line speaks at the deadline
+## and a late reply is dropped (the battle log only appends, so a second emit would
+## print the boss twice). Turbo, with no results screen to read it on, ships the
+## scripted line synchronously and asks no model.
 signal boss_gloat_line(text: String, is_victory: bool)
 
 enum BattleState {
@@ -110,6 +132,26 @@ var execution_order: Array[Dictionary] = []  # Sorted by computed turn order
 var presentation_hold: float = 0.0
 
 
+## #763 (struktured: "the mage's fire attack kills the monster before it lands"): BattleScene sets this
+## during the action_executing dispatch when it launches a projectile-style ability sequence (Fire and
+## every other AbilityVFX "sequence" spell), to the sequence's impact time in battle seconds.
+## _execute_ability awaits it BEFORE resolving the effect, so the HP drop, the death and the despawn all
+## happen at the moment the bolt lands instead of on the cast frame. 0 = resolve immediately (headless,
+## tests, turbo/console, non-projectile abilities). The timer runs on Engine.time_scale exactly like the
+## VFX, so 1.5x / max speed stay in sync.
+var impact_hold: float = 0.0
+const IMPACT_HOLD_MAX := 3.0
+var _ability_exec_depth: int = 0
+
+
+func _take_impact_hold() -> float:
+	var h: float = clampf(impact_hold, 0.0, IMPACT_HOLD_MAX)
+	impact_hold = 0.0
+	if turbo_mode or not is_inside_tree():
+		return 0.0
+	return h
+
+
 func _consume_presentation_hold(base_delay: float) -> float:
 	var hold: float = maxf(base_delay, presentation_hold)
 	presentation_hold = 0.0
@@ -122,6 +164,9 @@ var previous_round_actions: Dictionary = {}  # {combatant_id: Array[actions]}
 var is_autobattle_enabled: bool = false  # Legacy global flag
 var autobattle_script: Dictionary = {}  # Legacy script
 var escape_allowed: bool = true
+## A grind's safety stop tripped mid-battle: party turns retreat (one escape try per round, else heal the weakest, else Defer).
+var autogrind_retreat: bool = false
+var _retreat_escape_round: int = -1
 
 ## Tick 472: custom win_condition seam for the Spotlight Duels'
 ## non-HP minibosses. Set by GameLoop.start_solo_battle before
@@ -143,10 +188,23 @@ var _wc_phase_index: int = 0
 var _lens_ap_echo_charges: int = 0
 ## Turbo mode - minimize delays between actions for fastest execution
 var turbo_mode: bool = false
+## Wall-clock wait for the LLM's gloat before the scripted line speaks instead; a results screen can close soon after.
+const GLOAT_WAIT_SEC: float = 1.2
+## True from the moment a model is asked for the gloat until it (or the scripted line) is emitted; BattleScene holds the results on it.
+var boss_gloat_pending: bool = false
+## Bumped by start_battle: a line awaited in one battle can tell it is no longer that battle's.
+var battle_serial: int = 0
+## Cancel tokens for this battle's LLM asks: live ones drop at end_battle, the rest when the next battle starts, so a finished fight frees the single queue.
+var _llm_live_token: Dictionary = {"cancelled": false}
+var _llm_battle_token: Dictionary = {"cancelled": false}
 
 # wall-clock (not time_scale'd) so 32x battle speed can't distort the stall threshold
 const _WD_STALL_MS: int = 10000
 var _wd_last_progress_ms: int = 0
+# battle-time budget spent since the last bump: each frame adds its wall ms × min(1, time_scale), so a 0.25x beat that ends
+# (signature restore) mid-hold can't be judged by the NEW scale against wall ms accrued at the old one (Umbraxis false stall).
+var _wd_scaled_ms: float = 0.0
+var _wd_last_tick_ms: int = 0
 # armed only inside start_battle..end_battle — tests poke states without the lifecycle
 var _wd_armed: bool = false
 # hard-off under gut_cmdln: a mid-suite recovery end_battles empty parties and poisons awaiting tests
@@ -156,6 +214,8 @@ var _wd_disabled_for_tests: bool = false
 
 func _wd_bump() -> void:
 	_wd_last_progress_ms = Time.get_ticks_msec()
+	_wd_scaled_ms = 0.0
+	_wd_last_tick_ms = _wd_last_progress_ms
 
 
 func _process(_delta: float) -> void:
@@ -179,19 +239,25 @@ func _process(_delta: float) -> void:
 			or current_state == BattleState.ENEMY_SELECTING)
 	if not is_watched:
 		_wd_last_progress_ms = 0
+		_wd_scaled_ms = 0.0
 		return
 	var now: int = Time.get_ticks_msec()
 	if _wd_last_progress_ms == 0:
 		_wd_last_progress_ms = now
+		_wd_last_tick_ms = now
+		_wd_scaled_ms = 0.0
 		return
-	var slack: float = maxf(1.0, 1.0 / maxf(Engine.time_scale, 0.001))
-	if now - _wd_last_progress_ms < int(_WD_STALL_MS * slack):
+	_wd_scaled_ms += float(now - _wd_last_tick_ms) * minf(1.0, maxf(Engine.time_scale, 0.001))
+	_wd_last_tick_ms = now
+	if _wd_scaled_ms < float(_WD_STALL_MS):
 		return
+	_wd_scaled_ms = 0.0
 	var who: String = current_combatant.combatant_name if current_combatant else "?"
 	push_error("BattleManager: %s stalled %dms at %s — watchdog recovering" % [
 		BattleState.keys()[current_state], now - _wd_last_progress_ms, who])
 	battle_log_message.emit("[color=orange]⚠ Battle stalled — auto-recovering...[/color]")
 	_wd_last_progress_ms = now
+	_wd_last_tick_ms = now
 	if current_state == BattleState.ENEMY_SELECTING:
 		_recover_enemy_selection_stall()
 	else:
@@ -228,9 +294,9 @@ func _recover_enemy_selection_stall() -> void:
 var _current_terrain: String = "plains"
 var _terrain_modifiers: Dictionary = {"boost": [], "reduce": []}
 const TERRAIN_MODIFIER_VALUE: float = 0.25  # +25% or -25% damage
-## Steal/Mug gold scales with the target's max_hp, so this divisor is an ABSOLUTE magnitude and
-## must move with Combatant.STAT_SCALE. At the pre-×10 value of 50 a slime paid out up to 700 gold
-## against its authored reward of 10, and Mordaine up to 16,550 against her 800.
+## Steal/Mug gold scales with the target's max_hp, so this divisor is an ABSOLUTE magnitude in ×10-era HP. At the pre-×10 value of 50 a
+## slime paid out up to 700 gold against its authored reward of 10. Since the spectrum curve the victim's HP is converted back to those
+## units by its own x10_ratio(), so a level-58 boss's 190k HP is not read as 400 slimes.
 const STEAL_GOLD_HP_DIVISOR: float = 500.0
 
 ## Rules per PC sent to the boss-intent prompt — 5 PCs, so this is a token budget.
@@ -267,6 +333,10 @@ var _all_enemies_initial_count: int = 0  # Total enemies at battle start
 ## fanned out N times after N battles.
 var _died_callbacks: Dictionary = {}
 var _doom_callbacks: Dictionary = {}
+var _cadence_callbacks: Dictionary = {}
+var _hp_callbacks: Dictionary = {}
+## Lowest HP% any PC REACHED this battle. Final-frame state cannot see a dip that was healed back.
+var _battle_low_water_pct: float = 100.0
 
 ## Autobattle reward tracking
 var _full_autobattle: bool = true          # False if any player turn was manual
@@ -286,9 +356,32 @@ var _all_out_attack_this_battle: bool = false    # The party used a pooled group
 var _battle_results: Dictionary = {}  # {exp_per_char: int, bonuses: Array, char_results: Array}
 ## Visual autogrind records EXP and gold here but does not pay them — on_battle_victory is that battle's payer. One-shot; end_battle clears it.
 var defer_victory_payout: bool = false
+## Chained encounters: groups engaged so far in this chain, set by GameLoop per link. One-shot; end_battle clears it.
+var chain_groups: int = 1
+## Which battle of a chain this is and how many it has (0/0 = not a chain); set by GameLoop per link, read by BattleScene.
+var chain_link: int = 0
+var chain_total: int = 0
+## Between chain links the party catches its breath: this much of max HP/MP on top of the ordinary post-battle rest.
+const CHAIN_BREATHER_FRACTION: float = 0.25
+## struktured 2026-10-31: EXP and gold +20% per extra group (cap 2x), drops +10% (cap 1.5x), under any over-level halving.
+const CHAIN_REWARD_STEP: float = 0.20
+const CHAIN_REWARD_CAP: float = 2.0
+const CHAIN_DROP_STEP: float = 0.10
+const CHAIN_DROP_CAP: float = 1.5
+
+
+static func chain_reward_factor(groups: int) -> float:
+	return minf(1.0 + CHAIN_REWARD_STEP * float(maxi(groups, 1) - 1), CHAIN_REWARD_CAP)
+
+
+static func chain_drop_factor(groups: int) -> float:
+	return minf(1.0 + CHAIN_DROP_STEP * float(maxi(groups, 1) - 1), CHAIN_DROP_CAP)
 
 ## Permanent injury tracking — party members who were KO'd during battle
 var _ko_this_battle: Array[Combatant] = []
+## Actors whose remaining queued / Advance actions were dropped when they fell this round.
+## Cleared at the next round so a raise can take a NEW action; a mid-round raise cannot resume the old queue.
+var _ko_dropped_actors: Array[Combatant] = []
 
 ## Adaptive AI - Action logging
 var _battle_action_log: Array[Dictionary] = []  # Log every player action per battle
@@ -322,9 +415,10 @@ var _battle_action_log: Array[Dictionary] = []  # Log every player action per ba
 const PER_BATTLE_METAS: Array[String] = [
 	"_summon_followup", "_damage_absorb_budget", "_regen_per_turn", "_next_attack_multiplier",
 	"_mind_swap_controller", "_steal_response_consumed", "_swayed_stacks", "_utility_spent",
-	"_signature_fired", "_base_speed", "_boss_face_index", "_calibrant_recalibrated",
+	"_signature_fired", "_cadence", "_base_speed", "_boss_face_index", "_calibrant_recalibrated",
 	"_learned_adaptation", "_learns_element_counts", "_last_ability_against", "_bark_n",
-	"_in_shared_damage_redirect", "_shadow_step_unswung",
+	"_in_shared_damage_redirect", "_shadow_step_unswung", "_armor_thorns_element",
+	"counter_round", "counters_this_round", "counter_miss_bonus", "_drain_base", "_ult", "_face_signature",
 	## ⚠️ TRAILING UNDERSCORE = PREFIX, and these two are why the clear cannot be exact-match only:
 	## the boss-bark trackers are COMPOSED (`"_bark_adv_" + face_key`), so removing the literal string
 	## would remove nothing. My own ratchet caught them on its first run, one minute after I wrote it —
@@ -337,6 +431,27 @@ const PER_BATTLE_METAS: Array[String] = [
 ## action outruns the whole queue while priority actions still sort against each other.
 const PRIORITY_OFFSET: float = 1000.0
 
+## Twin of HeadlessBattleResolver.MAX_ROUNDS — same name, same value; live had NO cap at all.
+const MAX_ROUNDS: int = 50
+
+## Rounds with no new HP low on EITHER side before the deadlock is called; nobody is winning.
+const STALEMATE_ROUNDS: int = 15
+
+## Rounds before MAX_ROUNDS that the player is warned, so the end is not a surprise.
+const STALL_WARNING_LEAD: int = 10
+
+## Twin of HeadlessBattleResolver.GROUP_ATTACK_COOLDOWN — same name, same value; live had none.
+const GROUP_ATTACK_COOLDOWN: int = 3
+
+## The round a formation special last fired on. A battle OPENS with the cooldown already expired —
+## the resolver's counter starts cold and delays the opener, and that one difference is deliberate.
+var _formation_last_round: int = -GROUP_ATTACK_COOLDOWN
+
+var _lowest_enemy_hp_total: int = -1
+var _lowest_player_hp_total: int = -1
+var _rounds_since_progress: int = 0
+var _stall_warning_sent: bool = false
+
 ## The ability types an archetype's UTILITY slot may select, in ONE place — three filters carried
 ## three hand-written copies. `buff` and `defensive` are authored by NO ability in the game; they are
 ## kept and LABELLED rather than deleted, so the next reader cannot mistake them for live vocabulary
@@ -347,7 +462,7 @@ const UTILITY_ABILITY_TYPES: Array[String] = ["support", "song", "summon", "buff
 ## Regen, haste, barrier, reflect, and buffs such as protect and shell are absent on purpose.
 const ESUNA_AILMENTS: Array[String] = [
 	"poison", "blind", "sleep", "stun", "burning", "curse", "confuse", "fear", "charm", "doom",
-	"silence", "pacify", "static", "memory_leak", "festered",
+	"silence", "pacify", "static", "memory_leak", "festered", "ember_brand",
 ]
 
 ## FULL BANK (struktured 2026-09-10, design B): at +4 AP an Advance takes FIVE actions for four AP —
@@ -375,6 +490,11 @@ func _ready() -> void:
 	if boss_dlg and boss_dlg.has_signal("jailbreak_succeeded"):
 		if not boss_dlg.jailbreak_succeeded.is_connected(_on_boss_jailbreak_succeeded):
 			boss_dlg.jailbreak_succeeded.connect(_on_boss_jailbreak_succeeded)
+	## Own signal, so every damage path's crit reaches the party line through one hook.
+	if not damage_dealt.is_connected(_on_damage_dealt_for_party_line):
+		damage_dealt.connect(_on_damage_dealt_for_party_line)
+	if not damage_dealt.is_connected(_douse_ember_brands):
+		damage_dealt.connect(_douse_ember_brands)
 
 
 func set_terrain(terrain: String) -> void:
@@ -398,6 +518,16 @@ func _get_terrain_modifiers(terrain: String) -> Dictionary:
 		"village", "town":
 			return {"boost": ["holy"], "reduce": ["dark"]}
 		"boss":
+			return {"boost": ["dark"], "reduce": []}
+		## The four W1 dragon caves (struktured 2026-10-06): each favours its dragon's element. Boost only;
+		## a reduce on the opposite element would also blunt the party's natural counter (Ice vs Pyrroth).
+		"lava_cave":
+			return {"boost": ["fire"], "reduce": []}
+		"ice_cave":
+			return {"boost": ["ice"], "reduce": []}
+		"storm_cave":
+			return {"boost": ["lightning"], "reduce": []}
+		"dark_cave":
 			return {"boost": ["dark"], "reduce": []}
 		_:  # "plains" and default
 			return {"boost": [], "reduce": []}
@@ -443,11 +573,51 @@ func _current_weather() -> String:
 	return "clear"
 
 
+## True for a player-side guest (the field companion): present in player_party, not a party member.
+static func is_guest(c: Variant) -> bool:
+	return is_instance_valid(c) and c is Combatant and (c as Combatant).is_guest
+
+
+## The party proper: player_party without guests.
+func core_party() -> Array:
+	return player_party.filter(func(p): return is_instance_valid(p) and not is_guest(p))
+
+
+func core_party_size() -> int:
+	return core_party().size()
+
+
+## A wipe is decided by party members. A guest left standing alone does not keep the battle alive.
+func _party_is_standing() -> bool:
+	return player_party.any(func(p): return is_instance_valid(p) and p.is_alive and not is_guest(p))
+
+
+## KO is not death for a guest: he is back at full HP when the battle ends, win or lose.
+func _respawn_guests() -> void:
+	for p in player_party:
+		if is_guest(p):
+			(p as Combatant).respawn_at_full_hp()
+
+
 ## Battle initialization
 func start_battle(players: Array[Combatant], enemies: Array[Combatant]) -> void:
 	"""Initialize and start a new battle"""
+	undo_stat_drain(players)  # a battle that never reached end_battle still gives back its drain
+	battle_serial += 1
+	_release_llm_asks(false)
 	current_state = BattleState.STARTING
 	current_round = 0
+	MusicMechanics.begin_battle()  # #502: forget the last fight's mood and cameo
+	_beat_bonus.clear()
+	autogrind_retreat = false
+	_retreat_escape_round = -1
+	## A carried-over minimum would read the previous battle's progress as this one's.
+	_lowest_enemy_hp_total = -1
+	_lowest_player_hp_total = -1
+	_rounds_since_progress = 0
+	_stall_warning_sent = false
+	## A carried-over stamp would read the last battle's formation as this one's.
+	_formation_last_round = -GROUP_ATTACK_COOLDOWN
 	_wd_armed = true
 	_wd_last_progress_ms = 0
 	_party_line_cooldowns.clear()
@@ -485,6 +655,7 @@ func start_battle(players: Array[Combatant], enemies: Array[Combatant]) -> void:
 
 	## Tick 406: reset per-battle mimic tracking.
 	_last_ability_cast_id = ""
+	impact_hold = 0.0
 	_last_ability_cast_caster = null
 
 	## Tick 419: gate escape on boss presence. Pre-fix escape_allowed
@@ -553,6 +724,8 @@ func start_battle(players: Array[Combatant], enemies: Array[Combatant]) -> void:
 	_c3_clutch_crit = false
 	_battle_results = {}
 	_ko_this_battle.clear()
+	_ko_dropped_actors.clear()
+	_battle_low_water_pct = 100.0
 	# Warden Lens floor is once per BATTLE — clear on both sides so a party member and a lens-holding ally alike start each fight with it available.
 	for _c in (players + enemies):
 		if _c is Combatant:
@@ -561,6 +734,7 @@ func start_battle(players: Array[Combatant], enemies: Array[Combatant]) -> void:
 	# Reset boss-gloat context tracking.
 	_jailbreak_landed_this_battle = false
 	_all_out_attack_this_battle = false
+	boss_gloat_pending = false
 
 	# Clear per-battle combatant state: buffs/debuffs/status effects don't
 	# persist across encounters (was a leak — GameLoop reuses party Combatant
@@ -612,17 +786,26 @@ func start_battle(players: Array[Combatant], enemies: Array[Combatant]) -> void:
 	# the same way as unbound ones, so we cache the bound Callable to
 	# allow proper disconnect in _cleanup_battle (preventing listener leak).
 	_casualty_outside_execution = false
-	_died_callbacks.clear()
-	_doom_callbacks.clear()
+	## A battle abandoned before end_battle (a scene freed mid-fight) left these connected; reconnecting errored.
+	_disconnect_combatant_signals()
 	for combatant in all_combatants:
 		var cb = _on_combatant_died.bind(combatant)
 		_died_callbacks[combatant] = cb
 		combatant.died.connect(cb)
+		## hp_changed, not damage_dealt: it is the only signal a status tick and corruption erosion both reach.
+		if combatant.has_signal("hp_changed"):
+			var hcb = _on_hp_changed_for_low_water.bind(combatant)
+			_hp_callbacks[combatant] = hcb
+			combatant.hp_changed.connect(hcb)
 		## Same bound-Callable caching as died, for the same disconnect reason.
 		if combatant.has_signal("doom_ticked"):
 			var dcb = _on_doom_ticked.bind(combatant)
 			_doom_callbacks[combatant] = dcb
 			combatant.doom_ticked.connect(dcb)
+		if not _cadence_config(combatant).is_empty() or not _ultimate_ability_of(combatant).is_empty():
+			var ccb = _on_cadence_status.bind(combatant)
+			_cadence_callbacks[combatant] = ccb
+			combatant.status_added.connect(ccb)
 
 	# Clear action log for adaptive AI
 	_battle_action_log.clear()
@@ -819,12 +1002,64 @@ func _defer_victory_payout() -> bool:
 	return true
 
 
+## The rest after a won fight (struktured 2026-10-03: 25% HP and MP "feels very generous" and "should
+## be indicated somewhere"). One-line tunable; the results card shows what was actually applied.
+const POST_BATTLE_MP_RESTORE_FRACTION := 0.10
+const POST_BATTLE_HP_RESTORE_FRACTION := 0.0
+
+## {combatant_name: {"mp": n, "hp": n}} actually applied after the battle numbered `serial`.
+var last_post_battle_restore: Dictionary = {}
+var last_post_battle_restore_serial: int = -1
+
+
+## Apply the post-victory rest to `party` and return what each member actually received. Through
+## heal()/restore_mp(), whose return is the real amount: 0 at full, 0 for the KO'd (both refuse a corpse).
+## The breather between chain links; returns {name: {hp, mp}} as apply_post_battle_restore does.
+func apply_chain_breather(party: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for member in party:
+		if member == null or not is_instance_valid(member) or not (member is Combatant) or not member.is_alive:
+			continue
+		out[str(member.combatant_name)] = {
+			"hp": member.heal(int(member.max_hp * CHAIN_BREATHER_FRACTION)),
+			"mp": member.restore_mp(int(member.max_mp * CHAIN_BREATHER_FRACTION)),
+		}
+	return out
+
+
+func apply_post_battle_restore(party: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for member in party:
+		if member == null or not is_instance_valid(member) or not (member is Combatant):
+			continue
+		var hp: int = 0
+		var mp: int = 0
+		if member.is_alive and POST_BATTLE_HP_RESTORE_FRACTION > 0.0:
+			hp = member.heal(int(member.max_hp * POST_BATTLE_HP_RESTORE_FRACTION))
+		if member.is_alive and POST_BATTLE_MP_RESTORE_FRACTION > 0.0:
+			mp = member.restore_mp(int(member.max_mp * POST_BATTLE_MP_RESTORE_FRACTION))
+		out[str(member.combatant_name)] = {"hp": hp, "mp": mp}
+	last_post_battle_restore = out
+	last_post_battle_restore_serial = battle_serial
+	return out
+
+
 func end_battle(victory: bool) -> void:
 	"""End the current battle"""
+	_respawn_guests()
+	_release_llm_asks(true)
 	_wd_armed = false
+	undo_stat_drain(player_party)
+	_settle_cadence_edges()
 	# Read before clearing. A grind that stopped mid-fight must still be paid here — its settler is gone.
 	var defer_payout: bool = victory and _defer_victory_payout()
 	defer_victory_payout = false
+	var chain_reward: float = chain_reward_factor(chain_groups)
+	var chain_drop: float = chain_drop_factor(chain_groups)
+	var chain_engaged: int = maxi(chain_groups, 1)
+	chain_groups = 1
+	chain_link = 0
+	chain_total = 0
 	## Tick 472: clear the custom win_condition BEFORE any downstream
 	## work so a subsequent normal battle starts with default "all
 	## enemies dead" behavior. Set once per battle by GameLoop.
@@ -875,7 +1110,7 @@ func end_battle(victory: bool) -> void:
 				continue
 			if enemy.is_alive:
 				continue
-			if enemy.has_method("get_meta") and enemy.has_meta("monster_type"):
+			if BestiarySystem.records(enemy):
 				var mtype: String = str(enemy.get_meta("monster_type", ""))
 				if mtype != "":
 					BestiarySystem.mark_defeated(mtype, defeat_loc)
@@ -927,6 +1162,9 @@ func end_battle(victory: bool) -> void:
 			var rank = _get_one_shot_rank(_setup_turns_used)
 			one_shot_exp_bonus = _get_one_shot_exp_multiplier(rank)
 			one_shot_gold_bonus = _get_one_shot_gold_multiplier(rank)
+			## Gold is pooled, so its stomp bonus follows the party's highest level, the same rule as each member's EXP.
+			if not ExpRules.stomp_bonus_applies(ExpRules.party_top_level(player_party), ExpRules.area_level_of(enemy_party)):
+				one_shot_gold_bonus = 1.0
 
 		# Apply autobattle bonus multiplier (stacks with one-shot)
 		var autobattle_exp_bonus = 1.0
@@ -956,7 +1194,7 @@ func end_battle(victory: bool) -> void:
 				# Symptom: "the rare mimic gives me bonus EXP but the same
 				# gold as a regular encounter." Aligns with line 441's EXP
 				# formula where reward_multiplier IS applied.
-				total_gold += int(gold * one_shot_gold_bonus * reward_multiplier * gold_multiplier)
+				total_gold += int(gold * one_shot_gold_bonus * reward_multiplier * gold_multiplier * chain_reward)
 		if total_gold > 0 and not defer_payout:
 			# total_gold already includes gold_multiplier; add_gold would apply the dial again.
 			GameState.party_gold += total_gold
@@ -987,7 +1225,7 @@ func end_battle(victory: bool) -> void:
 					# the SAME drop rate as a regular encounter — the third
 					# reward axis was the only one not respecting the
 					# rarity flag. Closes the rare-reward asymmetry trio.
-					if randf() < drop.get("chance", 0.0) * drop_rate_mult * reward_multiplier:
+					if randf() < drop.get("chance", 0.0) * drop_rate_mult * reward_multiplier * chain_drop:
 						var item_id = drop.get("item", "")
 						if item_id == "":
 							continue
@@ -1062,7 +1300,11 @@ func end_battle(victory: bool) -> void:
 				float(GameState.game_constants.get("exp_multiplier", 1.0)),
 				0.1, 10.0)
 		var char_results: Array = []
+		var area_level := ExpRules.area_level_of(enemy_party)
 		for combatant in player_party:
+			# A guest earns nothing and takes no share: he has no row on the victory screen.
+			if is_guest(combatant):
+				continue
 			var exp_gained = 0
 			var old_level = combatant.job_level
 			var old_exp = combatant.job_exp
@@ -1083,7 +1325,9 @@ func end_battle(victory: bool) -> void:
 				combatant.ability_learned.connect(_collect_learned)
 			# The dead learn nothing — unless a passive/accessory says otherwise (struktured 2026-09-06).
 			if combatant.is_alive or earns_exp_while_dead(combatant):
-				exp_gained = int(base_exp * reward_multiplier * one_shot_exp_bonus * autobattle_exp_bonus * exp_multiplier)
+				## Stomp bonuses only at or above the member's level; the chain bonus always pays, and every share halves per 3 levels over the fight.
+				var stomp: float = one_shot_exp_bonus * autobattle_exp_bonus if ExpRules.stomp_bonus_applies(combatant.job_level, area_level) else 1.0
+				exp_gained = int(base_exp * reward_multiplier * stomp * exp_multiplier * chain_reward * ExpRules.over_level_factor(combatant.job_level, area_level))
 				if not defer_payout:
 					combatant.gain_job_exp(exp_gained)
 			if combatant.has_signal("ability_learned") and combatant.ability_learned.is_connected(_collect_learned):
@@ -1106,7 +1350,10 @@ func end_battle(victory: bool) -> void:
 				"job_exp": combatant.job_exp,
 				"job_exp_before": old_exp,
 				"exp_to_next": old_exp_max,
-				"job_name": combatant.job.get("name", "Fighter") if combatant.job else "Fighter",
+				## Display only: the victory gauge wraps once per level gained (struktured 2026-11-29).
+				"job_level_before": old_level,
+				"job_name": combatant.job_display_name(),
+				"job_id": combatant.job_id_key(),
 				"leveled_up": leveled_up,
 				"stat_gains": stat_gains,
 				"learned_abilities": learned_abilities,
@@ -1121,10 +1368,15 @@ func end_battle(victory: bool) -> void:
 
 		# Store battle results for victory screen
 		var bonuses: Array = []
-		if _one_shot_achieved:
+		## A stomp bonus nobody qualified for is not shown: the party's top level stood above the fight.
+		var stomp_paid := ExpRules.stomp_bonus_applies(ExpRules.party_top_level(player_party), area_level)
+		if _one_shot_achieved and stomp_paid:
 			bonuses.append({"type": "one_shot", "multiplier": one_shot_exp_bonus, "rank": _get_one_shot_rank(_setup_turns_used)})
-		if _full_autobattle and _autobattle_player_turns > 0:
+		if _full_autobattle and _autobattle_player_turns > 0 and stomp_paid:
 			bonuses.append({"type": "autobattle", "multiplier": autobattle_exp_bonus, "turns": _autobattle_player_turns})
+		if chain_engaged > 1:
+			bonuses.append({"type": "chain", "multiplier": chain_reward, "drop_multiplier": chain_drop, "groups": chain_engaged})
+			battle_log_message.emit("Chain of %d groups: EXP and gold x%.1f, drops x%.1f" % [chain_engaged, chain_reward, chain_drop])
 		# Check for permanent injuries on KO'd party members (25% chance per KO)
 		var injuries: Array = []
 		for combatant in _ko_this_battle:
@@ -1138,13 +1390,17 @@ func end_battle(victory: bool) -> void:
 					AccessibilityPalette.penalty_bbcode(), combatant.combatant_name, injury["description"], injury["penalty"], injury["stat"].capitalize()])
 
 		_battle_results = {
+			"low_water_pct": _battle_low_water_pct,
+			"anyone_fell": not _ko_this_battle.is_empty(),
 			"char_results": char_results,
 			"bonuses": bonuses,
 			"base_exp": base_exp,
 			"total_gold": total_gold,
 			"item_drops": item_drops,
 			"injuries": injuries,
-			"total_multiplier": reward_multiplier * one_shot_exp_bonus * autobattle_exp_bonus
+			"total_multiplier": reward_multiplier * (one_shot_exp_bonus * autobattle_exp_bonus if stomp_paid else 1.0) * chain_reward,
+			"one_shot_rank": _get_one_shot_rank(_setup_turns_used) if _one_shot_achieved else "",
+			"exp_granted_max": char_results.reduce(func(acc, r): return maxi(acc, int(r.get("exp_gained", 0))), 0)
 		}
 
 		# Record one-shot in save system if achieved
@@ -1173,7 +1429,7 @@ func end_battle(victory: bool) -> void:
 	# _summarize_battle_actions() and feeds it directly into
 	# AutogrindSystem.update_learned_patterns.
 
-	# Boss gloat — fire-and-forget; scripted ships now, async LLM re-narration may replace it.
+	# Boss gloat — fire-and-forget, exactly one line: the LLM's if in time, else the scripted one (GLOAT_WAIT_SEC).
 	_dispatch_boss_gloat(victory)
 
 	## An in-fight bark would keep talking over the results. Stop it before the victory line starts.
@@ -1203,6 +1459,10 @@ func _get_battle_reward_multiplier() -> float:
 	"""Get reward multiplier from defeated enemies (for rare encounters)"""
 	var max_multiplier = 1.0
 	for enemy in enemy_party:
+		## The spawner records it as meta; the `_enemy_data` read below was never written by anything, so the bonus never paid.
+		if is_instance_valid(enemy) and enemy.has_meta("reward_multiplier"):
+			max_multiplier = max(max_multiplier, float(enemy.get_meta("reward_multiplier")))
+			continue
 		# Check if enemy has reward_multiplier in their data
 		if enemy.has_method("get") and enemy.get("_enemy_data"):
 			var data = enemy.get("_enemy_data")
@@ -1211,23 +1471,49 @@ func _get_battle_reward_multiplier() -> float:
 	return max_multiplier
 
 
-func _cleanup_battle() -> void:
-	"""Clean up battle state"""
-	# Disconnect using the cached bound Callables — see _died_callbacks
-	# comment for why is_connected/disconnect with the unbound method
-	# silently no-ops here.
-	for combatant in all_combatants:
-		## A freed combatant aborts this loop, skipping the clears AND the INACTIVE reset below
+## The party a battle UI should draw: this battle's own members, else the scene's; freed members skipped (a scene freed before end_battle leaves player_party stale).
+func live_party_or(fallback: Array) -> Array:
+	var live: Array = player_party.filter(func(m): return is_instance_valid(m))
+	if not live.is_empty():
+		return live
+	return fallback.filter(func(m): return is_instance_valid(m))
+
+## Disconnect every died/doom_ticked listener start_battle connected, via the cached bound Callables (is_connected with the unbound method silently no-ops). Walks the maps, not all_combatants, so it also finds a previous battle's combatants.
+func _disconnect_combatant_signals() -> void:
+	for combatant in _died_callbacks.keys():
+		## A freed combatant would abort this loop, skipping the clears below
 		if not is_instance_valid(combatant):
 			continue
-		var cb = _died_callbacks.get(combatant, null)
+		var cb = _died_callbacks[combatant]
 		if cb and combatant.died.is_connected(cb):
 			combatant.died.disconnect(cb)
-		var dcb = _doom_callbacks.get(combatant, null)
+	for combatant in _doom_callbacks.keys():
+		if not is_instance_valid(combatant):
+			continue
+		var dcb = _doom_callbacks[combatant]
 		if dcb and combatant.has_signal("doom_ticked") and combatant.doom_ticked.is_connected(dcb):
 			combatant.doom_ticked.disconnect(dcb)
+	for combatant in _hp_callbacks.keys():
+		if not is_instance_valid(combatant):
+			continue
+		var hcb = _hp_callbacks[combatant]
+		if hcb and combatant.has_signal("hp_changed") and combatant.hp_changed.is_connected(hcb):
+			combatant.hp_changed.disconnect(hcb)
+	for combatant in _cadence_callbacks.keys():
+		if not is_instance_valid(combatant):
+			continue
+		var ccb = _cadence_callbacks[combatant]
+		if ccb and combatant.status_added.is_connected(ccb):
+			combatant.status_added.disconnect(ccb)
 	_died_callbacks.clear()
 	_doom_callbacks.clear()
+	_hp_callbacks.clear()
+	_cadence_callbacks.clear()
+
+
+func _cleanup_battle() -> void:
+	"""Clean up battle state"""
+	_disconnect_combatant_signals()
 
 	player_party.clear()
 	enemy_party.clear()
@@ -1313,13 +1599,33 @@ func _apply_boss_face(enemy: Combatant, face: Dictionary) -> void:
 			enemy.elemental_resistances.append(str(r))
 	# Phase break clears buffs, matching the Masterite escalation convention.
 	enemy.active_buffs.clear()
+	_apply_face_stat_scale(enemy, face)
 	var face_name: String = str(face.get("name", "another face"))
-	battle_log_message.emit("[color=magenta]✦ %s takes the face of %s.[/color]" % [enemy.combatant_name, face_name])
+	var entering: String = _signature_narration(enemy, str(face.get("signature", "")), "telegraph")
+	battle_log_message.emit("[color=magenta]✦ %s[/color]" % entering if entering != "" \
+		else "[color=magenta]✦ %s takes the face of %s.[/color]" % [enemy.combatant_name, face_name])
 	var line: String = str(face.get("line", ""))
 	if line != "":
 		battle_log_message.emit("[color=magenta]%s[/color]" % line)
+	var face_sig: String = str(face.get("signature", ""))
+	if face_sig != "":
+		enemy.set_meta("_face_signature", face_sig)
+		_signature_say(enemy, face_sig, "telegraph")
 	_apply_face_win_condition(face, face_name)
 	boss_face_changed.emit(enemy, face_name, face)
+
+
+## A face may scale stats on entry (Pyrroth's Inferno Rage: {"speed": 1.5}); unknown or non-numeric keys are skipped.
+func _apply_face_stat_scale(enemy: Combatant, face: Dictionary) -> void:
+	var scale: Variant = face.get("stat_scale", null)
+	if not (scale is Dictionary):
+		return
+	for stat in scale:
+		var key := str(stat)
+		if not (key in enemy) or not (typeof(enemy.get(key)) in [TYPE_INT, TYPE_FLOAT]):
+			continue
+		var v: float = float(enemy.get(key)) * float(scale[stat])
+		enemy.set(key, int(round(v)) if typeof(enemy.get(key)) == TYPE_INT else v)
 
 
 ## A face may change what WINNING means, not just what the boss hits for. Opt-in and inert:
@@ -1406,6 +1712,33 @@ func _maybe_trigger_mordaine_recalibrate() -> void:
 			battle_log_message.emit("[color=cyan]%s: \"%s\"[/color]" % [enemy.combatant_name, line])
 
 
+## A boss's signature cast says its line: a brand landing (telegraph), a brand detonating (hit), an eruption braced (counter) or not (hit).
+func _say_signature_cast(caster: Combatant, ability: Dictionary, braced: bool, detonated: bool) -> void:
+	if caster == null or not is_instance_valid(caster) or not (caster in enemy_party):
+		return
+	var aid := str(ability.get("id", ""))
+	if detonated and _signature_say(caster, Combatant.EMBER_BRAND, "hit"):
+		return
+	if aid == Combatant.EMBER_BRAND:
+		_signature_say(caster, aid, "telegraph")
+	elif not _ultimate_config(ability).is_empty():
+		_signature_say(caster, aid, "counter" if braced else "hit")
+
+
+## Ember Brand's second counter (struktured 2026-11-30): ice landing on an enemy douses every brand on the party.
+func _douse_ember_brands(target: Combatant, amount: int, _is_crit: bool, element: String, _elemental_mod: float) -> void:
+	if element != "ice" or amount <= 0 or target == null or not is_instance_valid(target) or not (target in enemy_party):
+		return
+	var doused: Array[String] = []
+	for p in player_party:
+		if p != null and is_instance_valid(p) and p.has_status(Combatant.EMBER_BRAND):
+			p.remove_status(Combatant.EMBER_BRAND)
+			doused.append(p.combatant_name)
+	if not doused.is_empty():
+		battle_log_message.emit("[color=cyan]The cold reaches the brand. %s's ember gutters out.[/color]" % ", ".join(doused))
+		_signature_say(target, Combatant.EMBER_BRAND, "counter")
+
+
 ## Advance, group attacks, and the round-start tick never reached the ordinary-action phase poll, so an overkill crossing kept the old face.
 func _poll_boss_phase_triggers() -> void:
 	_maybe_trigger_mordaine_recalibrate()
@@ -1418,6 +1751,7 @@ func _start_new_round() -> void:
 	selection_index = 0
 	pending_actions.clear()
 	execution_order.clear()
+	_ko_dropped_actors.clear()
 	_apply_weakness_cycles()
 	_rearm_lens_ap_echo()
 
@@ -1466,7 +1800,7 @@ func _start_new_round() -> void:
 	_poll_boss_phase_triggers()
 
 	## A tick can drop the last boss before anyone picks; the menu was opening on a corpse and the win waited on a command.
-	var players_standing := player_party.any(func(p): return is_instance_valid(p) and p.is_alive)
+	var players_standing := _party_is_standing()
 	var enemies_standing := enemy_party.any(func(e): return is_instance_valid(e) and e.is_alive)
 	if not enemies_standing and players_standing:
 		_casualty_outside_execution = true
@@ -1474,11 +1808,68 @@ func _start_new_round() -> void:
 		return
 	_casualty_outside_execution = false
 
+	## Victory is tested first on purpose: a kill landing on the last legal round still wins.
+	if _resolve_if_going_nowhere():
+		return
+
 	# Calculate selection order (players first, then enemies, sorted by speed)
 	_calculate_selection_order()
 
+	_music_mechanics_round_start()  # #502: latch this round's music mood, maybe a Muse cameo
 	round_started.emit(current_round)
 	_start_selection_phase()
+
+
+## Living HP on one side. The dead contribute 0, so a side's total falls as its members drop.
+func _side_hp_total(side: Array) -> int:
+	var total: int = 0
+	for c in side:
+		if c != null and is_instance_valid(c) and c.is_alive:
+			total += int(c.current_hp)
+	return total
+
+
+## True when this battle has just been ended because it was never going to end on its own.
+## A new low on one side means THAT side is losing, i.e. somebody is making progress; no new low
+## anywhere for STALEMATE_ROUNDS means nobody can, which is what a heal loop and a wrong-element
+## party both look like. end_battle(false) with survivors is the flee path, not the wipe path —
+## GameLoop discriminates on survivors — so a deadlock returns the player to the map, not a game over.
+func _resolve_if_going_nowhere() -> bool:
+	var enemy_hp: int = _side_hp_total(enemy_party)
+	var player_hp: int = _side_hp_total(player_party)
+	var progressed: bool = false
+	if _lowest_enemy_hp_total < 0 or enemy_hp < _lowest_enemy_hp_total:
+		_lowest_enemy_hp_total = enemy_hp
+		progressed = true
+	if _lowest_player_hp_total < 0 or player_hp < _lowest_player_hp_total:
+		_lowest_player_hp_total = player_hp
+		progressed = true
+	_rounds_since_progress = 0 if progressed else _rounds_since_progress + 1
+
+	## An authored win condition is allowed an unusual damage flow — withhold_attack WANTS zero
+	## progress — so the deadlock test is skipped for those and only the hard cap applies.
+	var deadlocked: bool = _win_condition.is_empty() and _rounds_since_progress >= STALEMATE_ROUNDS
+	var capped: bool = current_round > MAX_ROUNDS
+	if not deadlocked and not capped:
+		_warn_once_if_stalling()
+		return false
+
+	var why: String = "hit MAX_ROUNDS=%d" % MAX_ROUNDS
+	if deadlocked:
+		why = "deadlocked for %d rounds" % _rounds_since_progress
+	print("[BATTLE] Battle %s — disengaging. enemy HP %d, party HP %d" % [why, enemy_hp, player_hp])
+	push_warning("[BattleManager] Battle %s at round %d — ending as a disengage; the party may be undertuned, or the enemy has a heal/regen loop nothing in the party's kit can out-damage" % [why, current_round])
+	battle_log_message.emit("[color=gray]Neither side can finish this. The party disengages.[/color]")
+	end_battle(false)
+	return true
+
+
+## One line, once per battle, while the player can still act on it.
+func _warn_once_if_stalling() -> void:
+	if _stall_warning_sent or current_round < MAX_ROUNDS - STALL_WARNING_LEAD:
+		return
+	_stall_warning_sent = true
+	battle_log_message.emit("[color=%s]This fight is going nowhere. Change tactics or flee — it will not last much longer.[/color]" % AccessibilityPalette.penalty_bbcode())
 
 
 ## Tick 426: scan the alive enemy_party for monsters with
@@ -1653,7 +2044,7 @@ func _tick_summon_followup(combatant: Combatant) -> void:
 		else:
 			dealt = target.take_damage(damage, true)
 		var elem_text: String = element if element != "" else "magic"
-		battle_log_message.emit("[color=cyan]Eidolon lingers — %s takes %d %s damage![/color]" % [target.combatant_name, dealt, elem_text])
+		battle_log_message.emit("[color=cyan]The summon lingers — %s takes %d %s damage![/color]" % [target.combatant_name, dealt, elem_text])
 		damage_dealt.emit(target, dealt, false, element, 1.0)
 		hit_any = true
 	followup["remaining_turns"] = remaining - 1
@@ -1695,6 +2086,8 @@ func _apply_corruption_effects_on_round_start() -> void:
 	if "stat_drain" in active_effects:
 		for member in player_party:
 			if member.is_alive:
+				if not member.has_meta("_drain_base"):
+					member.set_meta("_drain_base", {"attack": member.attack, "defense": member.defense, "magic": member.magic})
 				member.attack = maxi(1, member.attack - maxi(1, int(member.attack * 0.01)))
 				member.defense = maxi(1, member.defense - maxi(1, int(member.defense * 0.01)))
 				member.magic = maxi(1, member.magic - maxi(1, int(member.magic * 0.01)))
@@ -1714,6 +2107,17 @@ func _apply_corruption_effects_on_round_start() -> void:
 	for unimplemented in []:
 		if unimplemented in active_effects:
 			push_warning("[BattleManager] corruption effect '%s' is in active_effects but has NO runtime handler — added in GameState._apply_random_corruption_effect but never consumed" % unimplemented)
+
+
+## stat_drain is "permanent within battle": the stats each member had before its first drain, put back as the battle ends.
+static func undo_stat_drain(party: Array) -> void:
+	for m in party:
+		if is_instance_valid(m) and m.has_meta("_drain_base"):
+			var base: Dictionary = m.get_meta("_drain_base")
+			m.attack = int(base["attack"])
+			m.defense = int(base["defense"])
+			m.magic = int(base["magic"])
+			m.remove_meta("_drain_base")
 
 
 func _calculate_selection_order() -> void:
@@ -1812,10 +2216,19 @@ func _process_next_selection() -> void:
 	else:
 		current_state = BattleState.ENEMY_SELECTING
 
+	# A stunned party member was handed the full menu and its pick was thrown away at execution (.758 Skeleton Knight duel).
+	if current_combatant in player_party and _held_turn(current_combatant):
+		selection_index += 1
+		_process_next_selection()
+		return
+
 	# Later allies get their AP above, then the remembered action; the first enemy clears this and selects.
 	if _filling_repeat:
 		if current_combatant in player_party:
-			_queue_repeated_action(current_combatant)
+			## Already pooled into a repeated group strike queued earlier this round: that is their turn
+			## (the menu's group path skips them the same way), so no second action.
+			if not _is_pooled_by_pending_group(current_combatant):
+				_queue_repeated_action(current_combatant)
 			selection_index += 1
 			_process_next_selection()
 			return
@@ -1843,6 +2256,9 @@ func _process_next_selection() -> void:
 		# turn, override so the player controls it manually.
 		if is_spotlight_locked and player_party.size() == 1 and current_combatant in player_party:
 			is_spotlight_locked = false
+	# A guest has no manual mode at all: no debug unlock, no solo-duel override, no Start toggle reaches this.
+	if is_guest(current_combatant):
+		is_spotlight_locked = true
 	# Trust gate: player-owned delegation. Separate field so reconciler
 	# doesn't wipe it. Same debug override so the "unlock" test bypass
 	# clears both sources at once.
@@ -1857,18 +2273,30 @@ func _process_next_selection() -> void:
 	# auto paths (global autoscript on, spotlight-locked, enemy) — those
 	# aren't player-set intent and shouldn't offer a manual override here.
 	if is_player_trusted and current_state == BattleState.PLAYER_SELECTING \
-			and not is_autobattle_enabled and not is_char_autobattle and not is_spotlight_locked:
+			and not is_autobattle_enabled and not is_char_autobattle and not is_spotlight_locked \
+			and trust_window_offered():
 		_run_trust_interrupt_window(current_combatant)
 		return
 	if current_state == BattleState.ENEMY_SELECTING or is_autobattle_enabled or is_char_autobattle or is_spotlight_locked or is_player_trusted:
 		_process_ai_selection(current_combatant)
 
 
-## Trust option (a) constants + window state. The window is deliberately
-## short so autobattle-fast pacing still feels snappy; long enough that a
-## player who fumbled a Trust toggle can catch it.
-const TRUST_INTERRUPT_WINDOW_SECONDS: float = 0.9
+## Trust option (a) constants + window state. A REACTION window, so WALL seconds (controller 21831, main 21836): in
+## battle time it was 3.6 s of dead air at 1x and unanswerable at the top of the ladder.
+const TRUST_INTERRUPT_WINDOW_SECONDS: float = 1.0
+## Above this engine scale (and in turbo) there is no window and no offer: the player chose not to watch.
+const TRUST_WINDOW_MAX_SCALE: float = 1.0  # "4x" inclusive (main 21841); one number if he wants it higher
 var _trust_window_pc: Combatant = null
+## The window's wall-clock deadline (ticks_msec), -1 when none is open: one clock closes it and drains its offer.
+## Not a SceneTreeTimer: that ticks on frame delta, so a >1 s frame just before arming closed it on its first tick (.841).
+var _trust_window_deadline_ms: int = -1
+
+
+## Seconds left in the open trust window, read off the deadline that closes it; -1.0 when no window is open.
+func trust_window_time_left() -> float:
+	if _trust_window_deadline_ms < 0:
+		return -1.0
+	return maxf(0.0, float(_trust_window_deadline_ms - Time.get_ticks_msec()) / 1000.0)
 
 
 ## The window is claimed with ui_cancel, which is button index 0 — the SOUTH face. "B" is that face
@@ -1877,33 +2305,45 @@ var _trust_window_pc: Combatant = null
 func _trust_interrupt_token() -> String:
 	var ipm = get_node_or_null("/root/InputProfileManager")
 	if ipm == null:
-		return "X"
+		return KeyLabel.first_key("ui_cancel", "Back")
 	var tok: String = ipm.hint_for_action("ui_cancel")
-	return tok if tok != "" else "X"
+	return tok if tok != "" else KeyLabel.first_key("ui_cancel", "Back")
+
+
+## Whether a trusted turn offers its take-it-back window at the speed the PLAYER chose. Not Engine.time_scale:
+## hit-lag and a first signature's forced 1x lower it for a beat at any rung (adhoc 21845).
+func trust_window_offered() -> bool:
+	if turbo_mode:
+		return false
+	var chosen: float = Engine.time_scale
+	if GameState and "default_battle_speed" in GameState:
+		chosen = float(GameState.default_battle_speed)
+	return chosen <= TRUST_WINDOW_MAX_SCALE + 0.001
 
 
 ## Emit the window signal, then await the timeout.
 ## ⚠️ HALF OF WHAT THIS USED TO SAY WAS FALSE, and it was the half a reader would rely on. It read
 ## "BattleScene renders the take-control affordance and captures CANCEL input". The CAPTURE is real
 ## — BattleScene:4964 routes ui_cancel to request_trust_interrupt() and :3250 has the menu watchdog
-## stand down while the window is open. The RENDER is not: both signal handlers
-## (_on_trust_interrupt_window_opened / _closed) are `pass`. A wired seam, symmetrically connected,
-## with nothing in it.
-## 📌 So the window's only announcement to the player is ONE battle_log_message line in a scrolling
-## log, for TRUST_INTERRUPT_WINDOW_SECONDS. Whether that wants a widget is struktured's call — the
-## two empty handlers are the natural place for one — and this comment now describes what is there
-## rather than what was intended. (cowir-sfx measured it; the audio half is fine, `player_turn`
-## fires 37 lines earlier in the same function.)
+## stand down while the window is open. The RENDER was `pass` in both handlers until 2026-11-05; they now
+## show a TrustTurnPill over the member ("<cancel> Take this turn", a bar draining on the window's own timer) beside
+## the log line below, and free it on close (controller, cowir-main 21910). (cowir-sfx measured the audio:
+## `player_turn` fires earlier in the same function.)
 ## If request_trust_interrupt() fired during the window, _trust_window_pc
 ## was cleared and we return without kicking AI — the state is already
 ## PLAYER_SELECTING and BattleScene's normal command-menu path picks up.
 func _run_trust_interrupt_window(pc: Combatant) -> void:
 	_trust_window_pc = pc
+	## Wall clock, so battle speed, a paused tree and a long frame before arming all leave the full second.
+	var deadline: int = Time.get_ticks_msec() + int(TRUST_INTERRUPT_WINDOW_SECONDS * 1000.0)
+	_trust_window_deadline_ms = deadline
 	trust_interrupt_window_opened.emit(pc, TRUST_INTERRUPT_WINDOW_SECONDS)
 	battle_log_message.emit("[color=cyan]%s: Trusted — press %s to take this turn[/color]" % [pc.combatant_name, _trust_interrupt_token()])
 	var tree: SceneTree = get_tree()
-	if tree:
-		await tree.create_timer(TRUST_INTERRUPT_WINDOW_SECONDS).timeout
+	while tree and Time.get_ticks_msec() < deadline:
+		await tree.process_frame
+	if _trust_window_deadline_ms == deadline:
+		_trust_window_deadline_ms = -1
 	# Untrust intervened → early out (state / menu are handled there).
 	if _trust_window_pc != pc:
 		trust_interrupt_window_closed.emit(pc, true)
@@ -1930,6 +2370,7 @@ func request_trust_interrupt() -> bool:
 		return false
 	var pc: Combatant = _trust_window_pc
 	_trust_window_pc = null
+	_trust_window_deadline_ms = -1  # the window is over now, not when its deadline would have passed
 	if "player_trust" in pc:
 		pc.player_trust = false
 	battle_log_message.emit("[color=cyan]%s: Trust released. Take it.[/color]" % pc.combatant_name)
@@ -1940,6 +2381,24 @@ func request_trust_interrupt() -> bool:
 ## handler consults this before swallowing cancel input.
 func is_trust_interrupt_window_open() -> bool:
 	return _trust_window_pc != null and is_instance_valid(_trust_window_pc)
+
+
+## A party member certain to lose the round (stun, cannot_act) is told so and held, not menued; sleep/confuse/fear can still lift.
+func _held_turn(c: Combatant) -> bool:
+	var why := ""
+	if c.has_status("stun"):
+		why = "stunned"
+	elif c.has_status("cannot_act"):
+		why = "held"
+	if why == "":
+		return false
+	var key := "stun" if why == "stunned" else "cannot_act"
+	var left: int = maxi(1, int(c.status_durations.get(key, 1)))
+	battle_log_message.emit("[color=%s]%s is %s and loses this turn%s.[/color]" % [
+		AccessibilityPalette.penalty_bbcode(), c.combatant_name, why,
+		"" if left <= 1 else " (%d turns left)" % left])
+	_queue_action({"type": "held", "combatant": c, "speed": _compute_action_speed(c, "attack")})
+	return true
 
 
 func _end_selection_turn() -> void:
@@ -1978,11 +2437,13 @@ func player_attack(target: Combatant) -> void:
 		"target": target,
 		"speed": _compute_action_speed(current_combatant, "attack")
 	}
+	_stamp_recipe_choice(action, current_combatant, [action])
+	_stamp_beat(current_combatant, true)
 	_queue_action(action)
 	_end_selection_turn()
 
 
-func player_use_ability(ability_id: String, targets: Array) -> void:
+func player_use_ability(ability_id: String, targets: Array, forced: bool = false) -> void:
 	"""Queue an ability"""
 	if not _check_player_selecting_state("player_use_ability"):
 		return
@@ -1994,8 +2455,11 @@ func player_use_ability(ability_id: String, targets: Array) -> void:
 		"combatant": current_combatant,
 		"ability_id": ability_id,
 		"targets": targets,
-		"speed": _compute_action_speed(current_combatant, "ability", ability)
+		"speed": _compute_action_speed(current_combatant, "ability", ability),
+		"forced": forced   # the player pressed past "Not enough MP"; execution re-checks it
 	}
+	_stamp_recipe_choice(action, current_combatant, [action])
+	_stamp_beat(current_combatant, str(ability.get("type", "")) == "physical")
 	_queue_action(action)
 	# Track MRU so this ability surfaces in the top-level quick-access slots next turn.
 	# Free-Move abilities (channel/pray/riff) and basic attacks are not tracked
@@ -2029,6 +2493,7 @@ func player_defer() -> bool:
 		"combatant": current_combatant,
 		"speed": _compute_action_speed(current_combatant, "defer")
 	}
+	_stamp_recipe_choice(action, current_combatant, [action])
 	_queue_action(action)
 	## Tick 174: emit the defer log here so EVERY caller gets it.
 	## Pre-fix three callers (BattleScene R-key, BattleCommandMenu
@@ -2048,10 +2513,30 @@ func player_defer() -> bool:
 ## readout must ask this rather than computing `queued` itself: the menu and the party panel each
 ## had their own subtraction, and both told the player a full-bank turn ends at -1 when it ends at 0.
 ## One authority, three surfaces (Win98Menu, BattleUIManager, and the queue cap below).
-static func billed_ap(current_ap: int, queued: int) -> int:
-	if current_ap >= FULL_BANK_AP and queued >= FULL_BANK_ACTIONS:
-		return queued - 1
-	return queued
+## The full-bank GATE is an action count; BILLING is a billable count. Two numbers, so two params.
+static func is_full_bank(current_ap: int, queued: int) -> bool:
+	return current_ap >= FULL_BANK_AP and queued >= FULL_BANK_ACTIONS
+
+
+## A defer costs no AP anywhere else, so it is not billed inside a queue — and it ENDS the queue,
+## so neither is anything behind it. BREAK, not continue: _execute_advance stops there too.
+static func billable_actions(actions: Array) -> int:
+	var n: int = 0
+	for a in actions:
+		if a is Dictionary and str((a as Dictionary).get("type", "")) == "defer":
+			break
+		n += 1
+	return n
+
+
+static func billed_ap(current_ap: int, queued: int, billable: int = -1) -> int:
+	var b: int = billable if billable >= 0 else queued
+	## The free fifth is earned by a queue that RUNS TO THE END. A defer mid-queue ends it early,
+	## so the tail is neither billed nor discounted — `queued <= b + 1` means at most the defer
+	## itself went unbilled, which is the only shape the editor can now produce.
+	if is_full_bank(current_ap, queued) and queued <= b + 1:
+		return maxi(0, b - 1)
+	return b
 
 
 ## ONE rule for both queueing paths (manual menu, autobattle script). A fifth action is honoured
@@ -2087,6 +2572,8 @@ func player_advance(actions: Array[Dictionary]) -> void:
 		"full_bank": ruled["full_bank"],
 		"speed": _compute_action_speed(current_combatant, "attack")  # Use attack speed as base
 	}
+	_stamp_recipe_choice(advance_action, current_combatant, ruled["actions"])
+	_stamp_beat(current_combatant, (ruled["actions"] as Array).any(func(a): return _is_beat_eligible(a)))
 	_queue_action(advance_action)
 	var n: int = (ruled["actions"] as Array).size()
 	print("%s chooses to advance (%d actions, will cost %d AP)" % [current_combatant.combatant_name, n, n - (1 if ruled["full_bank"] else 0)])
@@ -2108,7 +2595,8 @@ func group_participants() -> Array[Combatant]:
 	out.append(current_combatant)
 	for i in range(selection_index + 1, selection_order.size()):
 		var c = selection_order[i]
-		if c in player_party and c.is_alive:
+		# A guest never pools: he does not pay, gate, or scale a group attack (his turn is still passed over by it).
+		if c in player_party and c.is_alive and not is_guest(c):
 			out.append(c)
 	return out
 
@@ -2125,6 +2613,12 @@ func group_ap_shortfall(group_type: String, ap_cost: int = -1) -> Combatant:
 	return null
 
 
+## Rounds a formation special must still wait; 0 when it is available now. DERIVED from current_round
+## rather than ticked by its own counter, so there is no increment to lose and nothing to desync.
+func formation_cooldown_remaining() -> int:
+	return maxi(0, GROUP_ATTACK_COOLDOWN - (current_round - _formation_last_round))
+
+
 func player_group_attack(group_type: String, formation_id: String = "") -> void:
 	"""Initiate a group attack — all alive party members pool AP for a combined strike.
 	group_type: "all_out_attack", "limit_break", "combo_magic", or "formation"
@@ -2138,6 +2632,16 @@ func player_group_attack(group_type: String, formation_id: String = "") -> void:
 
 	# Participants are the only PCs whose AP/element should gate group attacks.
 	var participants: Array[Combatant] = group_participants()
+
+	## Formation specials are the one row the cooldown governs — Carmelo approved this and declined
+	## every other balance item, so All-Out Attack and Limit Break stay ungated here.
+	if group_type == "formation" and formation_cooldown_remaining() > 0:
+		battle_log_message.emit("[color=%s]The formation needs %d more round(s) to re-form![/color]" % [
+			AccessibilityPalette.penalty_bbcode(), formation_cooldown_remaining()])
+		print("[GROUP] Formation blocked — %d round(s) of cooldown left" % formation_cooldown_remaining())
+		current_state = BattleState.PLAYER_SELECTING
+		selection_turn_started.emit(current_combatant)
+		return
 
 	# Limit Break requires full AP (>= 4) from every PARTICIPATING member.
 	if group_type == "limit_break":
@@ -2175,6 +2679,10 @@ func player_group_attack(group_type: String, formation_id: String = "") -> void:
 		"participants": participants,
 		"speed": _compute_action_speed(current_combatant, "attack")
 	}
+	## Stamped at SELECTION, which is where the resolver resets its own clock — both engines charge
+	## the round the party committed on, not the round the strike happens to land in.
+	if group_type == "formation":
+		_formation_last_round = current_round
 	_queue_action(action)
 	print("[GROUP] %s initiates group attack '%s' with %d participants" % [
 		current_combatant.combatant_name, group_type, participants.size()])
@@ -2285,6 +2793,7 @@ func player_item(item_id: String, targets: Array) -> void:
 		"targets": targets,
 		"speed": _compute_action_speed(current_combatant, "item")
 	}
+	_stamp_recipe_choice(action, current_combatant, [action])
 	_queue_action(action)
 	_end_selection_turn()
 
@@ -2292,6 +2801,107 @@ func player_item(item_id: String, targets: Array) -> void:
 func _queue_action(action: Dictionary) -> void:
 	"""Add action to pending queue"""
 	pending_actions.append(action)
+
+
+## ── Autobattle recipes (struktured 2026-11-29 "recipe learned card: make it happen") ──
+## A player_* command read through RecipeMatcher AT THE MOMENT OF THE CHOICE (target HP, statuses, AP), stamped on
+## the action under this key, and counted only when the round locks in (_start_execution_phase). Counting at the lock
+## rather than at the press means Go Back and an autobattle toggle that strips the queue never count a choice that
+## was taken back. Only the player_* entry points stamp: AI/autobattle selection, autogrind, Repeat (Y / west face —
+## it replays last round's plan rather than choosing one) and group attacks never carry the key.
+const RECIPE_CHOICE_KEY := "recipe_choice"
+
+
+## The recipe ids one command counts toward: the union over its actions and their targets, each id once.
+## `actions` is the command itself, or an Advance's queued actions (queued = their count, so a full bank reads as one).
+func recipe_choice_ids(actor: Combatant, actions: Array) -> Array[String]:
+	var out: Array[String] = []
+	if actor == null:
+		return out
+	var queued: int = actions.size() if actions.size() > 1 else 0
+	for a in actions:
+		if not (a is Dictionary):
+			continue
+		var t := str(a.get("type", ""))
+		var ability: Dictionary = {}
+		if t == "ability":
+			var row = JobSystem.get_ability(str(a.get("ability_id", ""))) if JobSystem else null
+			ability = row if row is Dictionary else {}
+		var targets: Array = []
+		if a.get("target") is Combatant:
+			targets.append(a["target"])
+		for x in a.get("targets", []):
+			if x is Combatant:
+				targets.append(x)
+		if targets.is_empty():
+			targets.append(null)
+		for target in targets:
+			for rid in RecipeMatcher.recipes_for(RecipeMatcher.choice_from(actor, t, ability, target, player_party, queued)):
+				if not out.has(rid):
+					out.append(rid)
+	return out
+
+
+## A command is MANUAL when a person pressed it: no autobattle on this character, no grind running.
+func _is_manual_choice(actor: Combatant) -> bool:
+	if actor == null or not (actor in player_party):
+		return false
+	if is_autobattle_enabled or (AutobattleSystem and AutobattleSystem.is_autobattle_enabled(_get_character_id(actor))):
+		return false
+	if AutogrindSystem and "is_grinding" in AutogrindSystem and AutogrindSystem.is_grinding:
+		return false
+	return true
+
+
+func _stamp_recipe_choice(action: Dictionary, actor: Combatant, actions: Array) -> void:
+	if not _is_manual_choice(actor):
+		return
+	var ids := recipe_choice_ids(actor, actions)
+	if ids.is_empty():
+		return
+	action[RECIPE_CHOICE_KEY] = {"actor_id": _get_character_id(actor), "recipe_ids": ids}
+
+
+## Counts every stamped choice in this round's queue, once, and strips the stamp so nothing downstream (Repeat's copy) carries it.
+func _commit_recipe_choices() -> void:
+	for action in pending_actions:
+		if not (action is Dictionary) or not action.has(RECIPE_CHOICE_KEY):
+			continue
+		var rc = action[RECIPE_CHOICE_KEY]
+		action.erase(RECIPE_CHOICE_KEY)
+		if not (rc is Dictionary) or not (action.get("combatant") in player_party) or GameState == null:
+			continue
+		var earned: Array[String] = GameState.record_recipe_choice(str(rc.get("actor_id", "")), rc.get("recipe_ids", []), true)
+		for rid in earned:
+			var r := RecipeCatalog.find(rid)
+			print("[RECIPE] %s learned '%s' (%s)" % [str(rc.get("actor_id", "")), str(r.get("name", rid)), rid])
+
+
+## Drop one combatant's remaining queued actions (pending + execution order + their
+## own queued_actions). Unplayed swings were never charged; already-spent AP stays.
+## The actor is remembered until the next round so an in-flight Advance cannot resume
+## after a mid-round raise.
+func _drop_remaining_actions_for(combatant: Combatant) -> void:
+	if combatant == null or not is_instance_valid(combatant):
+		return
+	if combatant not in _ko_dropped_actors:
+		_ko_dropped_actors.append(combatant)
+	var dropped := 0
+	for bucket in [pending_actions, execution_order]:
+		for i in range(bucket.size() - 1, -1, -1):
+			var action = bucket[i]
+			if action is Dictionary and action.get("combatant") == combatant:
+				bucket.remove_at(i)
+				dropped += 1
+	if "queued_actions" in combatant and not combatant.queued_actions.is_empty():
+		dropped += combatant.queued_actions.size()
+		combatant.queued_actions.clear()
+	if dropped > 0:
+		battle_log_message.emit("[color=gray]%s's remaining actions are cancelled.[/color]" % combatant.combatant_name)
+
+
+func _actor_actions_dropped(combatant: Combatant) -> bool:
+	return combatant != null and is_instance_valid(combatant) and combatant in _ko_dropped_actors
 
 
 func clear_pending_player_actions() -> void:
@@ -2353,7 +2963,7 @@ func _process_ai_selection(combatant: Combatant) -> void:
 	var is_player_controlled = combatant in player_party
 
 	# Track autobattle turn for player combatants (for autobattle reward)
-	if is_player_controlled:
+	if is_player_controlled and not is_guest(combatant):
 		_autobattle_player_turns += 1
 	var allies = player_party if is_player_controlled else enemy_party
 	var enemies = enemy_party if is_player_controlled else player_party
@@ -2381,11 +2991,32 @@ func _process_ai_selection(combatant: Combatant) -> void:
 		_end_selection_turn()
 		return
 
+	if is_player_controlled and autogrind_retreat:
+		_queue_action(_retreat_action(combatant, alive_allies))
+		_end_selection_turn()
+		return
+
 	# Check for per-character autobattle script (players only)
 	var char_id = _get_character_id(combatant)
-	if is_player_controlled and AutobattleSystem.is_autobattle_enabled(char_id):
+	if is_player_controlled and (AutobattleSystem.is_autobattle_enabled(char_id) or is_guest(combatant)):
 		_process_grid_autobattle(combatant)
 		return
+
+	# Cheese It! takes the turn when it is allowed (wall gone, field room, under the per-battle
+	# cap, and past the post-clear cooldown). struktured 2026-11-29: not forever.
+	## A drawn Royal Flush (or any boss_ultimate) releases on the boss's next turn: nothing below may steal that turn.
+	if not is_player_controlled and _ultimate_is_charging(combatant):
+		_queue_action(_make_ai_decision(combatant, alive_allies, alive_enemies))
+		_end_selection_turn()
+		return
+
+	if not is_player_controlled:
+		var cheese_action: Dictionary = _maybe_cheese_it_action(combatant)
+		if not cheese_action.is_empty():
+			_queue_action(cheese_action)
+			print("%s (AI) uses %s" % [combatant.combatant_name, cheese_action.get("ability_id", "cheese_it")])
+			_end_selection_turn()
+			return
 
 	# AI can advance with a small random chance to pressure the party.
 	# NOTE: Enemies do NOT defer. Deferring caused stall bugs (battles frozen
@@ -2394,7 +3025,8 @@ func _process_ai_selection(combatant: Combatant) -> void:
 	## Enemies only. A player character routed here (trusted / spotlight-locked) used to take
 	## this branch too, and it hardcodes basic attacks — a Cleric spent 3 AP on ~41-damage
 	## swings instead of casting. PCs fall through to the ability-aware decision below.
-	var should_advance = not is_player_controlled and randf() < 0.15 and combatant.current_ap >= 0
+	var should_advance = not is_player_controlled and randf() < 0.15 and combatant.current_ap >= 0 \
+			and not BossCadence.is_charging(combatant.get_meta("_cadence", {}))
 
 	if should_advance and combatant.current_ap >= 1:
 		# Queue multiple attacks as advance (each action costs 1 AP)
@@ -2420,7 +3052,7 @@ func _process_ai_selection(combatant: Combatant) -> void:
 
 	# Check if monster wants to summon reinforcements
 	var can_summon = _can_monster_summon(combatant)
-	if can_summon and randf() < 0.12:  # 12% chance to summon
+	if can_summon and randf() < 0.12 and not BossCadence.is_charging(combatant.get_meta("_cadence", {})):  # 12% chance to summon
 		var summon_action = {
 			"type": "summon",
 			"combatant": combatant,
@@ -2438,7 +3070,150 @@ func _process_ai_selection(combatant: Combatant) -> void:
 	_end_selection_turn()
 
 
-func _make_ai_decision(combatant: Combatant, alive_allies: Array, alive_enemies: Array) -> Dictionary:
+## The `cadence` row of this combatant's monster, normalised; {} for anyone without one.
+func _cadence_config(combatant: Combatant) -> Dictionary:
+	if combatant == null or not combatant.has_meta("monster_type") or not EncounterSystem:
+		return {}
+	var row: Variant = EncounterSystem.monster_database.get(str(combatant.get_meta("monster_type", "")), null)
+	return BossCadence.config(row) if row is Dictionary else {}
+
+
+## Steps the boss's clock: a charge beat telegraphs, a release casts the signature at its full reach. {} plays the ladder.
+func _cadence_action(boss: Combatant, alive_enemies: Array, quiet: bool) -> Dictionary:
+	var cfg := _cadence_config(boss)
+	if cfg.is_empty() or alive_enemies.is_empty():
+		return {}
+	var before: Dictionary = boss.get_meta("_cadence", {})
+	var step: Dictionary = BossCadence.next(before, cfg)
+	var after: Dictionary = step["state"]
+	boss.set_meta("_cadence", after)
+	var now_charging := BossCadence.is_charging(after)
+	if not quiet and BossCadence.is_charging(before) != now_charging:
+		boss_charge_changed.emit(boss, now_charging)
+	var sig := str(cfg["signature"])
+	match str(step["beat"]):
+		BossCadence.BEAT_CHARGE:
+			return {"type": "charge", "combatant": boss, "ability_id": sig, "speed": _compute_action_speed(boss, "attack")}
+		BossCadence.BEAT_RELEASE:
+			var ability: Dictionary = JobSystem.get_ability(sig)
+			if ability.is_empty():
+				return {}
+			## The breath was drawn on the charge turn, so the release never fizzles for MP.
+			boss.current_mp = maxi(boss.current_mp, JobSystem.get_ability_mp_cost(boss, sig))
+			var targets: Array = alive_enemies.duplicate() if str(ability.get("target_type", "")) == "all_enemies" \
+				else [_choose_target(boss, alive_enemies, ability)]
+			return {"type": "ability", "combatant": boss, "ability_id": sig, "targets": targets,
+				"speed": _compute_action_speed(boss, "ability", ability)}
+	return {}
+
+
+## The boss's authored charge words from boss_dialogue.json; every key present, empty when unauthored.
+func _charge_lines(boss: Combatant) -> Dictionary:
+	var dlg = get_node_or_null("/root/BossDialogue")
+	if dlg == null or not dlg.has_method("get_charge_lines"):
+		return {}
+	return dlg.get_charge_lines(_boss_persona_id(boss))
+
+
+## The charge turn: the boss spends it gathering, and says so in its own words when story authored them.
+func _execute_boss_charge(boss: Combatant, ability_id: String) -> void:
+	var ult: Dictionary = _ultimate_config(JobSystem.get_ability(ability_id))
+	if not ult.is_empty():
+		_execute_ultimate_charge(boss, ability_id, ult)
+		return
+	var lines := _charge_lines(boss)
+	var authored := str(lines.get("charge_line", ""))
+	battle_log_message.emit("[color=cyan]%s[/color]" % authored if authored != "" \
+		else "[color=cyan]%s is gathering power for %s![/color]" % [boss.combatant_name, _ability_display_name(ability_id)])
+	var barks: Array = lines.get("charge_barks", [])
+	if not barks.is_empty():
+		_speak_boss_bark(boss, str(barks.pick_random()))
+
+
+## A status landed on a cadence boss; an interrupting one mid-charge breaks the breath.
+func _on_cadence_status(status: String, boss: Combatant) -> void:
+	_on_ultimate_status(status, boss)
+	if _cadence_config(boss).is_empty():
+		return
+	var after := BossCadence.on_status(boss.get_meta("_cadence", {}), _cadence_config(boss), status)
+	boss.set_meta("_cadence", after)
+	if bool(after.get("interrupted", false)):
+		var broken_log := str(_charge_lines(boss).get("interrupted_log", ""))
+		battle_log_message.emit("[color=yellow]%s[/color]" % broken_log if broken_log != "" \
+			else "[color=yellow]%s's charge is broken![/color]" % boss.combatant_name)
+		boss_charge_broken.emit(boss, status)
+		_speak_boss_bark(boss, str(_charge_lines(boss).get("interrupted_bark", "")))
+		boss_charge_changed.emit(boss, false)
+
+
+## A boss's authored cadence bark: logged in its voice and shown as its taunt bubble. Unauthored ("") says nothing.
+func _speak_boss_bark(boss: Combatant, line: String) -> void:
+	if line.strip_edges() == "":
+		return
+	_log_boss_line(boss, line)
+	boss_cadence_bark.emit(boss, line)
+	boss_taunt.emit(boss, line)
+
+
+## One spoken line from a signature's authored pool (story's boss_dialogue signatures); "*...*" narration is never voiced. "" when none.
+func _signature_line(boss: Combatant, ability_id: String, kind: String) -> String:
+	var dlg = get_node_or_null("/root/BossDialogue")
+	if boss == null or not is_instance_valid(boss) or dlg == null or not dlg.has_method("get_signature_lines"):
+		return ""
+	var pool: Array = (dlg.get_signature_lines(_boss_persona_id(boss), ability_id) as Dictionary).get(kind, [])
+	var spoken: Array = pool.filter(func(l): return not str(l).begins_with("*"))
+	return str(spoken.pick_random()) if not spoken.is_empty() else ""
+
+
+## A signature's "*...*" narration for the battle log, asterisks dropped; "" when story wrote none (or no ability is named).
+func _signature_narration(boss: Combatant, ability_id: String, kind: String) -> String:
+	var dlg = get_node_or_null("/root/BossDialogue")
+	if ability_id == "" or boss == null or not is_instance_valid(boss) or dlg == null or not dlg.has_method("get_signature_lines"):
+		return ""
+	for l in (dlg.get_signature_lines(_boss_persona_id(boss), ability_id) as Dictionary).get(kind, []):
+		var text: String = str(l).strip_edges()
+		if text.begins_with("*") and text.ends_with("*") and text.length() > 2:
+			return text.substr(1, text.length() - 2).strip_edges()
+	return ""
+
+
+## The boss says a signature line of `kind`; false when nothing is authored for it.
+func _signature_say(boss: Combatant, ability_id: String, kind: String) -> bool:
+	var line := _signature_line(boss, ability_id, kind)
+	_speak_boss_bark(boss, line)
+	return line != ""
+
+
+## The living enemy whose signature `ability_id` is (the one who speaks when the party answers it), or null.
+func _signature_speaker(ability_id: String) -> Combatant:
+	for e in enemy_party:
+		if e != null and is_instance_valid(e) and e.is_alive and _signature_line(e, ability_id, "counter") != "":
+			return e
+	return null
+
+
+## Battle over: every boss still charging stops, once, so a listener never holds its charge state into the next fight.
+func _settle_cadence_edges() -> void:
+	for c in enemy_party:
+		if is_instance_valid(c) and _ultimate_is_charging(c):
+			var st: Dictionary = (c.get_meta("_ult") as Dictionary).duplicate()
+			st["phase"] = "build"
+			c.set_meta("_ult", st)
+			boss_charge_changed.emit(c, false)
+	for c in enemy_party:
+		if is_instance_valid(c) and c.has_meta("_cadence") and BossCadence.is_charging(c.get_meta("_cadence", {})):
+			c.set_meta("_cadence", BossCadence.fresh_state())
+			boss_charge_changed.emit(c, false)
+
+
+## The action the live ladder picks for an enemy, with none of the theatre: HeadlessBattleResolver asks this, so a grind
+## fights the boss a player does. Its own picker cast the highest-multiplier ability every round (Glacius: Absolute Zero
+## on all five, four rounds running) where this ladder rolls utility, a power-weighted spell or a plain attack.
+func enemy_choice(combatant: Combatant, alive_allies: Array, alive_enemies: Array) -> Dictionary:
+	return _make_ai_decision(combatant, alive_allies, alive_enemies, true)
+
+
+func _make_ai_decision(combatant: Combatant, alive_allies: Array, alive_enemies: Array, quiet: bool = false) -> Dictionary:
 	"""Make AI decision for action selection — behavior varies by monster archetype"""
 	# Get available abilities
 	var available_abilities = []
@@ -2449,7 +3224,8 @@ func _make_ai_decision(combatant: Combatant, alive_allies: Array, alive_enemies:
 			# any passive mp_cost_multiplier on enemy combatants (rare
 			# but possible for bosses with equipped passives) affects
 			# their affordability check too.
-			if not ability.is_empty() and combatant.current_mp >= JobSystem.get_ability_mp_cost(combatant, ability_id):
+			if not ability.is_empty() and combatant.current_mp >= JobSystem.get_ability_mp_cost(combatant, ability_id) \
+					and not _self_buff_is_already_worn(combatant, ability):
 				available_abilities.append(ability)
 
 	# Wave E — BossDialogue intent picker. Fires for ANY boss with a
@@ -2460,7 +3236,29 @@ func _make_ai_decision(combatant: Combatant, alive_allies: Array, alive_enemies:
 	# Result of pick_intent feeds the existing archetype/masterite match
 	# ladders via combatant.get_meta("llm_intent"); those ladders read
 	# the meta to bias their weighted choices (no abilities invented).
-	_update_boss_dialogue_phase(combatant)
+	_update_boss_dialogue_phase(combatant, quiet)
+
+	var cadence_action := _cadence_action(combatant, alive_enemies, quiet)
+	if not cadence_action.is_empty():
+		return cadence_action
+	## A clocked signature is the clock's alone: the ladder casting it unannounced would make the charge and enemy_signature_in lie.
+	var clocked_sig := str(_cadence_config(combatant).get("signature", ""))
+	if clocked_sig != "":
+		available_abilities = available_abilities.filter(func(a): return str(a.get("id", "")) != clocked_sig)
+
+	## A boss_ultimate (the Rat King's Royal Flush) is never a ladder pick: it charges and releases on its own gate.
+	var ult_action := _ultimate_action(combatant, alive_enemies, quiet)
+	if not ult_action.is_empty():
+		return ult_action
+	available_abilities = available_abilities.filter(func(a): return not (a is Dictionary and a.has("boss_ultimate")))
+
+	var cheese_action: Dictionary = _maybe_cheese_it_action(combatant, available_abilities)
+	if not cheese_action.is_empty():
+		return cheese_action
+	## Don't waste a utility roll on Cheese It! when the cap, cooldown, or a standing wall forbids it.
+	available_abilities = available_abilities.filter(
+		func(a): return not (bool(a.get("covers_caster", false)) and not _cheese_it_allowed(combatant, a))
+	)
 
 	# Masterite bosses use specialized AI
 	if combatant.has_meta("masterite") and combatant.get_meta("masterite"):
@@ -2494,12 +3292,48 @@ func _make_ai_decision(combatant: Combatant, alive_allies: Array, alive_enemies:
 		if randf() < counter_chance:
 			var counter_action = _get_counter_action(combatant, counter_strategy, alive_allies, alive_enemies, available_abilities)
 			if not counter_action.is_empty():
-				battle_log_message.emit("The enemy anticipates your strategy...")
+				if not quiet:
+					battle_log_message.emit("The enemy anticipates your strategy...")
 				return _lock_action_to_taunter(combatant, counter_action, alive_enemies)
 
 	# Determine AI archetype from stats and abilities
 	var archetype = _get_ai_archetype(combatant, available_abilities)
-	return _execute_archetype_ai(combatant, archetype, available_abilities, alive_allies, alive_enemies)
+	return _apply_music_aggro(combatant, _execute_archetype_ai(combatant, archetype, available_abilities, alive_allies, alive_enemies), alive_enemies, quiet)
+
+
+## The stat each self-buff effect raises, as `_execute_support_ability` applies it.
+const SELF_BUFF_STAT := {"defense_up": "defense", "magic_defense_up": "magic_defense", "attack_up": "attack"}
+## A worn buff with this many turns left or fewer may be renewed.
+const SELF_BUFF_RENEW_TURNS := 1
+
+
+## True when a self-targeted stat buff would change nothing: the caster already wears one at least as strong with turns left.
+## Glacius rolled Frost Armor on 41% of turns whether or not it was up, spending 15 MP and the turn to refresh a 3-turn buff.
+func _self_buff_is_already_worn(combatant: Combatant, ability: Dictionary) -> bool:
+	if str(ability.get("target_type", "")) != "self" or not SELF_BUFF_STAT.has(str(ability.get("effect", ""))):
+		return false
+	var stat: String = SELF_BUFF_STAT[str(ability.get("effect", ""))]
+	var strength: float = float(ability.get("stat_modifier", 1.0))
+	for buff in combatant.active_buffs:
+		if str(buff.get("stat", "")) == stat and float(buff.get("modifier", 1.0)) >= strength \
+				and int(buff.get("remaining_turns", 0)) > SELF_BUFF_RENEW_TURNS:
+			return true
+	return false
+
+
+## HP per point of the level curve that makes an enemy a tank. 120 keeps all 66 gate-reaching monsters on their x10-era archetype.
+const TANK_HP_PER_CURVE := 120.0
+
+
+## An enemy's authored level (combatants never store it), else its job level.
+func _archetype_level(combatant: Combatant) -> int:
+	if combatant.has_meta("spawn_level"):
+		return int(combatant.get_meta("spawn_level"))   # a floor's re-levelled spawn is judged at the level it fights at
+	if combatant.has_meta("monster_type") and EncounterSystem:
+		var row: Variant = EncounterSystem.monster_database.get(combatant.get_meta("monster_type", ""), null)
+		if row is Dictionary:
+			return int((row as Dictionary).get("level", combatant.job_level))
+	return combatant.job_level
 
 
 func _get_ai_archetype(combatant: Combatant, available_abilities: Array) -> String:
@@ -2525,9 +3359,8 @@ func _get_ai_archetype(combatant: Combatant, available_abilities: Array) -> Stri
 	# Debuffer: has debuff/status abilities and isn't purely physical
 	if debuff_abilities.size() > 0:
 		return "debuffer"
-	# Tank: high HP and defense relative to attack
-	# 1500 not 150 — scaled with the 2026-07-29 ×10 pass. At the old value every combatant clears it and the whole roster classifies as "tank".
-	if combatant.defense > combatant.attack * 0.5 and combatant.max_hp >= 1500:
+	# Tank: high HP and defense relative to attack, HP judged against its level's curve so the gate reads the same at every level.
+	if combatant.defense > combatant.attack * 0.5 and combatant.max_hp >= TANK_HP_PER_CURVE * Combatant.level_multiplier(_archetype_level(combatant)):
 		return "tank"
 	# Assassin: very fast, targets wounded enemies
 	if combatant.speed >= 18:
@@ -2612,14 +3445,19 @@ func _ai_caster(combatant: Combatant, abilities: Array, alive_enemies: Array) ->
 
 	# Wave E — BossDialogue intent bias. Scales the 75% spell-cast roll
 	# by the intent's "attack_weight" multiplier (default 1.0 = no change).
-	# 'aggress' tilts toward more spells, 'turtle' tilts away. The roll
+	# 'aggress' tilts toward more spells, 'turtle' away unless the intent names a spell. The roll
 	# remains randomized — the LLM never names the spell.
 	var intent_id: String = combatant.get_meta("llm_intent", "")
 	var bias: Dictionary = _bias_by_intent(intent_id)
+	## The intent's authored ability bias reaches the caster's picks too, as it does the tank's and assassin's; {} for no intent.
+	var ability_bias: Dictionary = _intent_ability_bias(combatant)
+	var favoured: Dictionary = _favoured_in_pool(magic_abilities, ability_bias)
 	var cast_chance: float = 0.75 * float(bias.get("attack_weight", 1.0))
+	## A posture that names a spell does not cut casting: turtle's 0.6 made "Null Field" mean fewer Null Fields.
+	if not favoured.is_empty():
+		cast_chance = maxf(cast_chance, 0.75)
 	cast_chance = clampf(cast_chance, 0.1, 0.99)
-
-	var caster_utility: Dictionary = _ai_utility_action(combatant, abilities, alive_enemies, 0.2)
+	var caster_utility: Dictionary = _ai_utility_action(combatant, abilities, alive_enemies, 0.2, ability_bias)
 	if not caster_utility.is_empty():
 		return caster_utility
 
@@ -2629,10 +3467,14 @@ func _ai_caster(combatant: Combatant, abilities: Array, alive_enemies: Array) ->
 		## Was: keep the single highest-scoring spell. Measured, Mordaine cast firaga 2268 times in
 		## 3000 turns and NOTHING else — void_pulse, the W1 final boss's silence, never once. Same
 		## single-slot rule the tank and assassin had; scoring still orders the list, the bias just
-		## stops it being the only entry that can win. Weakness exploitation stays the primary sort.
+		## stops it being the only entry that can win. Weakness leads the sort unless an intent names a spell.
 		var scored: Array = magic_abilities.duplicate()
 		scored.sort_custom(func(a, b): return _caster_spell_score(a, alive_enemies) > _caster_spell_score(b, alive_enemies))
-		var best_spell = _pick_biased_by_power(scored)
+		## The announced spell takes the top slot; the bias then weighs it as before, so the cap still bounds it.
+		if not favoured.is_empty():
+			scored.erase(favoured)
+			scored.push_front(favoured)
+		var best_spell = _pick_biased_by_power(scored, ability_bias)
 		if best_spell.is_empty():
 			best_spell = magic_abilities[0]
 
@@ -2740,7 +3582,7 @@ func _monster_id_is_rat(combatant: Combatant) -> bool:
 ## carried support abilities no archetype they reach could ever select — including Voltharion's
 ## storm_gathering, whose own comment says "without this the telegraph never lands", and two
 ## Spotlight Duel minibosses. Returns {} when the roll declines, so callers fall through unchanged.
-func _ai_utility_action(combatant: Combatant, abilities: Array, alive_enemies: Array, chance: float) -> Dictionary:
+func _ai_utility_action(combatant: Combatant, abilities: Array, alive_enemies: Array, chance: float, bias: Dictionary = {}) -> Dictionary:
 	var utility: Array = abilities.filter(func(a): return a.get("type", "") in UTILITY_ABILITY_TYPES)
 	## These are OPENERS, not spam. As a flat per-turn roll the slot cost the common roster ~21% of
 	## its damage output — measured as party HP lost over 25 rounds — because a howl or a web_shot
@@ -2751,7 +3593,7 @@ func _ai_utility_action(combatant: Combatant, abilities: Array, alive_enemies: A
 	utility = utility.filter(func(a): return not spent.has(str(a.get("id", ""))))
 	if utility.is_empty() or randf() >= chance:
 		return {}
-	var pick: Dictionary = utility[randi() % utility.size()]
+	var pick: Dictionary = _pick_uniform(utility, bias)
 	## These three archetypes are handed enemies, not allies. A foe row goes to the party;
 	## a self-buff stays on the caster. Passing alive_enemies in as allies aimed a self-buff at the party.
 	var targets: Array = _utility_targets(combatant, pick, [combatant], alive_enemies)
@@ -2766,6 +3608,18 @@ func _ai_utility_action(combatant: Combatant, abilities: Array, alive_enemies: A
 		"targets": targets,
 		"speed": _compute_action_speed(combatant, "ability", pick)
 	}
+
+
+## The pool's most-favoured ability by the intent's bias (first in pool order on a tie), or {} when the bias favours none of it.
+func _favoured_in_pool(pool: Array, bias: Dictionary) -> Dictionary:
+	var best: Dictionary = {}
+	var best_w: float = 1.0
+	for a in pool:
+		var w: float = float(bias.get(str(a.get("id", "")), 1.0))
+		if w > best_w:
+			best = a
+			best_w = w
+	return best
 
 
 ## Caster ordering: raw power, doubled when an enemy is weak to the spell's element. Combatant's
@@ -2784,13 +3638,53 @@ func _caster_spell_score(spell: Dictionary, alive_enemies: Array) -> float:
 ## Prefers the strongest, without being ONLY the strongest. Three archetypes sorted by power and
 ## took [0] unconditionally, so a 5-ability boss fought with 1 move: Pyrroth showed magma_eruption
 ## and nothing else, Voltharion one spell, dark_knight's life_drain lost a 1.5 tie to the sort.
-func _pick_biased_by_power(sorted_desc: Array) -> Dictionary:
+func _pick_biased_by_power(sorted_desc: Array, bias: Dictionary = {}) -> Dictionary:
 	if sorted_desc.is_empty():
 		return {}
+	if sorted_desc.size() > 1 and _bias_touches(sorted_desc, bias):
+		var base: Array = [0.5]
+		for i in range(1, sorted_desc.size()):
+			base.append(0.5 / (sorted_desc.size() - 1))
+		return _pick_weighted(sorted_desc, base, bias)
 	if sorted_desc.size() == 1 or randf() < 0.5:
 		return sorted_desc[0]
 	return sorted_desc[1 + randi() % (sorted_desc.size() - 1)]
 
+
+
+## Uniform over the pool, scaled by the intent's bias. With no bias naming this pool, the original draw runs unchanged.
+func _pick_uniform(pool: Array, bias: Dictionary = {}) -> Dictionary:
+	if pool.size() > 1 and _bias_touches(pool, bias):
+		var base: Array = []
+		for i in pool.size():
+			base.append(1.0)
+		return _pick_weighted(pool, base, bias)
+	return pool[randi() % pool.size()]
+
+
+func _bias_touches(pool: Array, bias: Dictionary) -> bool:
+	if bias.is_empty():
+		return false
+	for a in pool:
+		if bias.has(str(a.get("id", ""))):
+			return true
+	return false
+
+
+## The ladder's own odds (`base`) times each ability's authored multiplier, so an intent tilts the pick and never replaces it.
+func _pick_weighted(pool: Array, base: Array, bias: Dictionary) -> Dictionary:
+	var weights: Array[float] = []
+	var total: float = 0.0
+	for i in pool.size():
+		var w: float = float(base[i]) * float(bias.get(str(pool[i].get("id", "")), 1.0))
+		weights.append(w)
+		total += w
+	var r: float = randf() * total
+	for i in pool.size():
+		r -= weights[i]
+		if r < 0.0:
+			return pool[i]
+	return pool[pool.size() - 1]
 
 func _ai_tank(combatant: Combatant, abilities: Array, alive_allies: Array, alive_enemies: Array) -> Dictionary:
 	"""Tank AI: use defensive abilities, protect allies, heavy single hits"""
@@ -2801,9 +3695,16 @@ func _ai_tank(combatant: Combatant, abilities: Array, alive_allies: Array, alive
 	var defensive_abilities = abilities.filter(func(a): return a.get("type", "") in UTILITY_ABILITY_TYPES)
 	var physical_abilities = abilities.filter(func(a): return a.get("type", "") in ["physical", "magic"])
 
+	var bias: Dictionary = _intent_ability_bias(combatant)
 	# Use defensive/buff ability if available (40% chance)
-	if defensive_abilities.size() > 0 and randf() < 0.4:
-		var buff = defensive_abilities[randi() % defensive_abilities.size()]
+	## An intent naming a utility ability also lifts this gate by its bias (capped 1.5x, so 60%): a lone
+	## frost_armor could not be favoured WITHIN its pool, and Glacius's Frost Turtle changed nothing
+	## (struktured 2026-10-06). No bias on the pool leaves exactly 0.4 and the same single draw.
+	var utility_gate: float = 0.4
+	for a in defensive_abilities:
+		utility_gate = maxf(utility_gate, 0.4 * minf(float(bias.get(str(a.get("id", "")), 1.0)), 1.5))
+	if defensive_abilities.size() > 0 and randf() < utility_gate:
+		var buff = _pick_uniform(defensive_abilities, bias)
 		## Lure, Infinite Loop, and Performance Review were aimed at the caster or a wounded ally.
 		var targets: Array = _utility_targets(combatant, buff, alive_allies, alive_enemies)
 		if not targets.is_empty():
@@ -2819,7 +3720,7 @@ func _ai_tank(combatant: Combatant, abilities: Array, alive_allies: Array, alive
 	if physical_abilities.size() > 0 and randf() < 0.5:
 		# Sorted on damage_multiplier: no ability authors `power`, so the old key was constant 0 and "strongest" was whichever happened to be first.
 		physical_abilities.sort_custom(func(a, b): return _ability_power(a) > _ability_power(b))
-		var ability = _pick_biased_by_power(physical_abilities)
+		var ability = _pick_biased_by_power(physical_abilities, bias)
 		var target = _choose_target(combatant, alive_enemies, ability)
 		return {
 			"type": "ability",
@@ -2853,14 +3754,15 @@ func _ai_assassin(combatant: Combatant, abilities: Array, alive_enemies: Array) 
 			lowest_hp_pct = hp_pct
 			target = enemy
 
-	var assassin_utility: Dictionary = _ai_utility_action(combatant, abilities, alive_enemies, 0.25)
+	var bias: Dictionary = _intent_ability_bias(combatant)
+	var assassin_utility: Dictionary = _ai_utility_action(combatant, abilities, alive_enemies, 0.25, bias)
 	if not assassin_utility.is_empty():
 		return assassin_utility
 
 	# Use strongest offensive ability on wounded target (60% chance)
 	if offensive_abilities.size() > 0 and randf() < 0.6:
 		offensive_abilities.sort_custom(func(a, b): return _ability_power(a) > _ability_power(b))
-		var ability = _pick_biased_by_power(offensive_abilities)
+		var ability = _pick_biased_by_power(offensive_abilities, bias)
 		return {
 			"type": "ability",
 			"combatant": combatant,
@@ -3105,6 +4007,8 @@ func _make_masterite_decision(combatant: Combatant, alive_allies: Array, alive_e
 
 func _choose_target(attacker: Combatant, targets: Array, ability: Dictionary = {}) -> Combatant:
 	"""Choose best target for attack/ability"""
+	var side: Array = enemy_party if attacker in player_party else player_party
+	targets = DamageRules.legal_hostile_targets(targets, side)
 	if targets.size() == 0:
 		return null
 
@@ -3174,6 +4078,9 @@ func _start_execution_phase() -> void:
 
 	# Track execution phase count for one-shot detection
 	_execution_phase_count += 1
+
+	# The round is locked in: count the recipe choices its player actions carry. BEFORE the save below, which must not keep them.
+	_commit_recipe_choices()
 
 	# Save player actions for repeat functionality (Y button)
 	_save_previous_actions()
@@ -3517,28 +4424,51 @@ func _save_previous_actions() -> void:
 			previous_round_actions[combatant_id].append(saved_action)
 
 
+## ⛔ THE REASON A REPEAT WAS REFUSED, FOR THE PLAYER, NOT THE CONSOLE. Each `return false` below
+## had a `print()` beside it and nothing else, so the hint bar advertised Repeat, the press did
+## nothing, and the one fact that would have explained it went to stdout. Set here because this is
+## where the condition is known; duplicating these tests in BattleScene would be two sources.
+var last_repeat_refusal: String = ""
+
+
 func repeat_previous_actions() -> bool:
 	"""Fill remembered actions for party members still choosing, then let the rest of the round select. Returns true if successful."""
 	_track_manual_player_turn()  # Repeat is a manual action, not autobattle
 
 	if previous_round_actions.is_empty():
 		print("[REPEAT] No previous actions to repeat")
+		last_repeat_refusal = "Nothing to repeat yet — this is the first round."
 		return false
 
 	if current_state != BattleState.SELECTION_PHASE and current_state != BattleState.PLAYER_SELECTING:
 		print("[REPEAT] Can only repeat during selection phase")
+		last_repeat_refusal = "Repeat only works while you are choosing actions."
 		return false
 
 	if current_combatant == null or not (current_combatant in player_party):
 		print("[REPEAT] Can only repeat on a party member's turn")
+		last_repeat_refusal = "Repeat only works on a party member's turn."
 		return false
 
 	print("[REPEAT] Repeating previous round's actions for players still choosing")
+	last_repeat_refusal = ""
 	# Menu is already open, so this character's AP was granted. Later allies are filled after theirs.
 	_filling_repeat = true
 	_queue_repeated_action(current_combatant)
 	_end_selection_turn()
 	return true
+
+
+## ⛔ REPEAT ADVERTISES LAST ROUND'S PLAN, AND ALL THREE FALLBACKS BELOW HAND THE MEMBER A BASIC
+## ATTACK INSTEAD. That substitution is deliberate and right — an unaffordable cast would otherwise
+## fail at execution and spend the turn on nothing — but each site had a print() and nothing else, so
+## it reached the log FILE and never the battle log panel. The player pressed Repeat expecting
+## "Fire x3", watched a swing, and was told nothing. The whole-party case is refused earlier with a
+## reason; these three are the per-member cases that still go ahead.
+func _announce_repeat_substitution(combatant: Combatant, why: String) -> void:
+	battle_log_message.emit("[color=gray]%s: %s — attacking instead.[/color]"
+		% [combatant.combatant_name, why])
+	print("[REPEAT] %s: %s, using attack" % [combatant.combatant_name, why])
 
 
 ## One combatant's remembered actions, or a basic attack when none were stored.
@@ -3553,12 +4483,60 @@ func _queue_repeated_action(combatant: Combatant) -> void:
 			"target": alive[0] if alive.size() > 0 else null,
 			"speed": _compute_action_speed(combatant, "attack")
 		})
-		print("[REPEAT] %s: no previous action, using attack" % combatant.combatant_name)
+		_announce_repeat_substitution(combatant, "nothing to repeat")
 		return
 
 	for saved_action in actions:
 		var action = saved_action.duplicate()
 		action["combatant"] = combatant
+		## A repeated Advance pays at today's MP and bag, like the menu queue and autobattle: last turn's
+		## "Fire x3" re-queued in full, and every cast past the MP failed at execution and cost its AP.
+		if str(action.get("type", "")) == "advance":
+			var subs: Array[Dictionary] = []
+			for sub in action.get("actions", []):
+				subs.append(sub)
+			var kept: Array[Dictionary] = _affordable_advance(combatant, subs)
+			if kept.is_empty():
+				var alive_foes = _get_alive_enemies()
+				action = {"combatant": combatant, "type": "attack",
+					"target": alive_foes[0] if alive_foes.size() > 0 else null,
+					"speed": _compute_action_speed(combatant, "attack")}
+				_announce_repeat_substitution(combatant, "the saved Advance is not affordable now")
+			elif kept.size() < subs.size():
+				## Trimmed, so the saved full_bank flag no longer describes it; re-derive as autobattle does.
+				var ruled: Dictionary = _apply_full_bank_rule(combatant, kept)
+				action["actions"] = ruled["actions"]
+				action["full_bank"] = ruled["full_bank"]
+			if str(action.get("type", "")) == "advance":
+				action["actions"] = _repeat_retarget_advance_subs(action.get("actions", []))
+		elif str(action.get("type", "")) == "group":
+			## ⛔ A REPEATED POOLED STRIKE WAS QUEUED BLIND. It carried last round's participant list and was
+			## never re-gated, so Y in a fresh battle (everyone at 1 AP) launched Limit Break, and execution's
+			## spend_ap(4) pushed the whole party into debt (struktured 2026-12-05). It now meets the same
+			## gates the command menu applies to the live pool; failing them, the member swings instead.
+			var group_why: String = _repeat_group_refusal(combatant, action)
+			if group_why != "":
+				var group_foes = _get_alive_enemies()
+				action = {"combatant": combatant, "type": "attack",
+					"target": group_foes[0] if group_foes.size() > 0 else null,
+					"speed": _compute_action_speed(combatant, "attack")}
+				_announce_repeat_substitution(combatant, group_why)
+			else:
+				## Pool whoever is still choosing NOW, not last round's bodies.
+				action["participants"] = group_participants()
+				if str(action.get("group_type", "")) == "formation":
+					_formation_last_round = current_round
+		elif str(action.get("type", "")) in ["ability", "item"]:
+			## A single repeated cast or item gets the same rule: unaffordable now, it swings instead of
+			## failing at execution with "can't use that right now" and spending the turn on nothing.
+			var one: Array[Dictionary] = [action]
+			if _affordable_advance(combatant, one).is_empty():
+				var foes = _get_alive_enemies()
+				action = {"combatant": combatant, "type": "attack",
+					"target": foes[0] if foes.size() > 0 else null,
+					"speed": _compute_action_speed(combatant, "attack")}
+				_announce_repeat_substitution(combatant,
+					"the saved %s is not affordable now" % str(saved_action.get("type", "")))
 
 		# Validity check MUST happen before `is Combatant` — a freed
 		# reference makes `is` error with 'Left operand of is is a
@@ -3581,28 +4559,206 @@ func _queue_repeated_action(combatant: Combatant) -> void:
 
 		# Retarget for abilities/items
 		if action.has("targets"):
-			var new_targets = []
-			var revives: bool = _action_revives(action)
-			for target in action["targets"]:
-				var is_alive_in_battle = (is_instance_valid(target)
-					and target is Combatant
-					and target.is_alive
-					and (target in player_party or target in enemy_party))
-				var is_dead_ally_in_battle = (is_instance_valid(target)
-					and target is Combatant
-					and not target.is_alive
-					and target in player_party)
-				if is_alive_in_battle or (revives and is_dead_ally_in_battle):
-					new_targets.append(target)
-				else:
-					# Replace dead/freed/stale targets with first alive enemy
-					var alive_enemies = _get_alive_enemies()
-					if alive_enemies.size() > 0:
-						new_targets.append(alive_enemies[0])
-			action["targets"] = new_targets
+			if str(action.get("type", "")) == "item":
+				action["targets"] = _retarget_repeated_item_targets(combatant, action)
+			else:
+				var new_targets = []
+				var revives: bool = _action_revives(action)
+				for target in action["targets"]:
+					var is_alive_in_battle = (is_instance_valid(target)
+						and target is Combatant
+						and target.is_alive
+						and (target in player_party or target in enemy_party))
+					var is_dead_ally_in_battle = (is_instance_valid(target)
+						and target is Combatant
+						and not target.is_alive
+						and target in player_party)
+					if is_alive_in_battle or (revives and is_dead_ally_in_battle):
+						new_targets.append(target)
+					else:
+						# Replace dead/freed/stale targets with first alive enemy
+						var alive_enemies = _get_alive_enemies()
+						if alive_enemies.size() > 0:
+							new_targets.append(alive_enemies[0])
+				action["targets"] = new_targets
 
 		_queue_action(action)
 		print("[REPEAT] %s: queued %s" % [combatant.combatant_name, action["type"]])
+
+
+func _is_pooled_by_pending_group(c: Combatant) -> bool:
+	for a in pending_actions:
+		if str(a.get("type", "")) == "group" and a.get("combatant") != c and c in a.get("participants", []):
+			return true
+	return false
+
+
+## The same composition test BattleCommandMenu._detect_formation applies, for one named formation.
+func _pool_forms_formation(formation_id: String, pool: Array) -> bool:
+	var jobs: Array[String] = []
+	for m in pool:
+		var job_id: String = str(m.job.get("id", "")) if m.job else ""
+		if job_id != "" and job_id not in jobs:
+			jobs.append(job_id)
+	for f in BattleCommandMenu.FORMATIONS:
+		if str(f.get("id", "")) != formation_id:
+			continue
+		if pool.size() < int(f.get("min_members", 1)):
+			return false
+		for req in f.get("required_jobs", []):
+			if req not in jobs:
+				return false
+		return true
+	return false
+
+
+## Why a remembered group strike cannot be launched right now, or "" when it can. Mirrors the gates in
+## player_group_attack (pool AP via group_ap_shortfall, formation cooldown, combo-magic elements) so Repeat
+## and the command menu cannot disagree. The pool is whoever is still choosing, starting at `combatant`.
+func _repeat_group_refusal(combatant: Combatant, action: Dictionary) -> String:
+	if combatant != current_combatant:
+		return "the group attack can only be launched from the front of the line"
+	var group_type: String = str(action.get("group_type", "all_out_attack"))
+	var participants: Array[Combatant] = group_participants()
+	if group_type == "formation" and formation_cooldown_remaining() > 0:
+		return "the formation needs %d more round(s) to re-form" % formation_cooldown_remaining()
+	var need: int = int(GROUP_AP_COST.get(group_type, 1))
+	if group_type == "formation":
+		var fid: String = str(action.get("formation_id", ""))
+		need = _formation_ap_cost(fid)
+		## The menu only offers a formation the live pool's jobs still form; last battle's party may not.
+		if not _pool_forms_formation(fid, participants):
+			return "the party no longer has the jobs for that formation"
+	var short: Combatant = group_ap_shortfall(group_type, need)
+	if short != null:
+		return "%s needs %d AP for the group attack (has %d)" % [short.combatant_name, need, short.current_ap]
+	if group_type == "combo_magic" and _get_party_elements(participants).size() < 2:
+		return "Combo Magic needs at least 2 different magic elements"
+	return ""
+
+
+## A repeated Advance's sub-attacks name LAST round's bodies — across a battle boundary, freed ones.
+## The top-level target check above never looked inside "actions", so they reached _execute_attack.
+## Same rule as the single-action check: a freed, stale or dead foe becomes the first living enemy.
+func _repeat_retarget_advance_subs(subs: Array) -> Array:
+	var out: Array = []
+	for sub in subs:
+		var s: Dictionary = (sub as Dictionary).duplicate() if sub is Dictionary else {}
+		if s.has("target") and str(s.get("type", "")) == "attack":
+			var t = s["target"]
+			if not _repeat_body_is_living(t):
+				var alive_enemies = _get_alive_enemies()
+				s["target"] = alive_enemies[0] if alive_enemies.size() > 0 else null
+		out.append(s)
+	return out
+
+
+## Y-repeat item targets. Living bodies stay (a revive also keeps its corpse). A KO'd non-revive ally slot moves to a living ally who is in neither the saved list nor the rebuilt list; an all-allies item that already names another living ally drops that slot. The same combatant is never queued twice. An empty ally-item result with someone still standing becomes that lowest-HP ally. Nobody valid at all stays empty so _execute_item fizzles without spending.
+func _retarget_repeated_item_targets(combatant: Combatant, action: Dictionary) -> Array:
+	var saved: Array = (action.get("targets", []) as Array).duplicate()
+	var revives: bool = _action_revives(action)
+	var ally_item: bool = _repeat_item_stays_on_allies(action)
+	var all_allies: bool = _repeat_item_targets_all_allies(action)
+	var rebuilt: Array = []
+	for target in saved:
+		var living: bool = _repeat_body_is_living(target)
+		var dead_ally: bool = _repeat_body_is_dead_ally(target)
+		if living or (revives and dead_ally):
+			_append_repeat_target(rebuilt, target)
+			continue
+		if not revives and dead_ally and ally_item:
+			if all_allies and _saved_lists_another_living_ally(saved, target):
+				continue
+			var blocked: Array = _repeat_listed_bodies(saved)
+			for already in rebuilt:
+				if not blocked.has(already):
+					blocked.append(already)
+			_append_repeat_target(rebuilt, _lowest_living_ally_except(combatant, blocked))
+			continue
+		var alive_enemies := _get_alive_enemies()
+		if alive_enemies.size() > 0:
+			_append_repeat_target(rebuilt, alive_enemies[0])
+	if rebuilt.is_empty() and ally_item and not revives:
+		_append_repeat_target(rebuilt, _living_ally_for_repeat(combatant, null))
+	return rebuilt
+
+
+func _repeat_body_is_living(target: Variant) -> bool:
+	return is_instance_valid(target) and target is Combatant and (target as Combatant).is_alive and (target in player_party or target in enemy_party)
+
+
+func _repeat_body_is_dead_ally(target: Variant) -> bool:
+	return is_instance_valid(target) and target is Combatant and not (target as Combatant).is_alive and target in player_party
+
+
+func _saved_lists_another_living_ally(saved: Array, slot: Variant) -> bool:
+	for target in saved:
+		if target == slot:
+			continue
+		if _repeat_body_is_living(target) and target in player_party:
+			return true
+	return false
+
+
+func _repeat_listed_bodies(saved: Array) -> Array:
+	var bodies: Array = []
+	for target in saved:
+		if is_instance_valid(target) and target is Combatant and not bodies.has(target):
+			bodies.append(target)
+	return bodies
+
+
+func _append_repeat_target(into: Array, body: Variant) -> void:
+	if body == null or not is_instance_valid(body) or not (body is Combatant):
+		return
+	if into.has(body):
+		return
+	into.append(body)
+
+
+## Lowest living ally by the same HP% order as _retarget_ally, skipping anyone already saved or rebuilt.
+func _lowest_living_ally_except(caster: Combatant, blocked: Array) -> Combatant:
+	var ally_party: Array = player_party if caster in player_party else enemy_party
+	var valid: Array = []
+	for t in ally_party:
+		if t == null or not is_instance_valid(t) or not (t is Combatant) or not (t as Combatant).is_alive:
+			continue
+		if blocked.has(t):
+			continue
+		valid.append(t)
+	if valid.is_empty():
+		return null
+	valid.sort_custom(func(a, b): return (a as Combatant).get_hp_percentage() < (b as Combatant).get_hp_percentage())
+	return valid[0]
+
+
+## Single-ally, all-allies, and self consumables repeat onto allies. Enemy items and revives do not — those keep the enemy fallback and the dead-ally admit above.
+func _repeat_item_stays_on_allies(action: Dictionary) -> bool:
+	if str(action.get("type", "")) != "item" or ItemSystem == null:
+		return false
+	var item := ItemSystem.get_item(str(action.get("item_id", "")))
+	if item.is_empty():
+		return false
+	var tt := int(item.get("target_type", ItemSystem.TargetType.SINGLE_ALLY))
+	return tt == ItemSystem.TargetType.SINGLE_ALLY or tt == ItemSystem.TargetType.ALL_ALLIES or tt == ItemSystem.TargetType.SELF
+
+
+## Mega Potion, Mega Ether, Tent, Megalixir: the saved target list is already the party.
+func _repeat_item_targets_all_allies(action: Dictionary) -> bool:
+	if str(action.get("type", "")) != "item" or ItemSystem == null:
+		return false
+	var item := ItemSystem.get_item(str(action.get("item_id", "")))
+	if item.is_empty():
+		return false
+	return int(item.get("target_type", -1)) == ItemSystem.TargetType.ALL_ALLIES
+
+
+## Lowest living ally, ignoring a stale body from another battle. A dead ally in this party is only a seed _retarget_ally will replace.
+func _living_ally_for_repeat(caster: Combatant, original: Variant) -> Combatant:
+	var seed: Combatant = null
+	if is_instance_valid(original) and original is Combatant and (original as Combatant) in player_party:
+		seed = original
+	return _retarget_ally(caster, seed, false)
 
 
 ## 2026-07-14 (cowir-music msg 2539): a repeated action against a KO'd ally was routed to the first alive enemy — Phoenix Down + Raise-family abilities EXPECT dead targets. True when the action revives.
@@ -3660,8 +4816,9 @@ func _execute_next_action() -> void:
 	var action = execution_order.pop_front()
 	var combatant = action.get("combatant") as Combatant
 
-	# Skip if combatant died or action is invalid
-	if not combatant or not combatant.is_alive:
+	# Skip if combatant died or action is invalid. Also skip if they fell earlier this
+	# round and were raised — their old queue was dropped and must not resume.
+	if not combatant or not combatant.is_alive or _actor_actions_dropped(combatant):
 		_execute_next_action()
 		return
 
@@ -3796,16 +4953,25 @@ func _execute_next_action() -> void:
 		"attack":
 			_execute_attack(combatant, action.get("target"))
 		"ability":
-			_execute_ability(combatant, action.get("ability_id", ""), action.get("targets", []))
+			await _execute_ability(combatant, action.get("ability_id", ""), action.get("targets", []), bool(action.get("forced", false)))
 		"item":
 			_execute_item(combatant, action.get("item_id", ""), action.get("targets", []))
 		"defer":
 			_execute_defer(combatant)
+		"retreat":
+			_execute_escape_ability(combatant, JobSystem.get_ability("flee"))
 		"summon":
 			_execute_summon(combatant, action.get("monster_type", "slime"))
+		"charge":
+			_execute_boss_charge(combatant, str(action.get("ability_id", "")))
 		"advance":
 			_execute_advance(combatant, action)
 			return  # Advance handles its own continuation
+		"held":
+			# Queued by _held_turn; the status checks above spend it. Here only if the status was cured in between.
+			battle_log_message.emit("[color=yellow]%s[/color] shakes it off, too late to act this round." % combatant.combatant_name)
+			_execute_next_action()
+			return
 		_:
 			push_warning("BattleManager: Unknown action type '%s'" % action.get("type", ""))
 			# Do NOT return here — fall through to keep the execution chain alive.
@@ -3854,7 +5020,7 @@ func _execute_defer(combatant: Combatant) -> void:
 	if bp_bonus > 0:
 		combatant.gain_ap(bp_bonus)
 		ap_granted.emit(combatant, bp_bonus)
-		battle_log_message.emit("[color=cyan]%s recovers %d extra AP (BP Recovery)![/color]" % [combatant.combatant_name, bp_bonus])
+		battle_log_message.emit("[color=cyan]%s recovers %d extra AP (AP Recovery)![/color]" % [combatant.combatant_name, bp_bonus])
 	print("%s defers (AP: %d)" % [combatant.combatant_name, combatant.current_ap])
 
 
@@ -3900,20 +5066,248 @@ func _get_summon_type(combatant: Combatant) -> String:
 
 func _execute_summon(combatant: Combatant, monster_type: String) -> void:
 	"""Execute summon action - spawn a new enemy"""
+	## Re-check: the ceiling is measured at SELECTION, so two summoners in one round both passed it.
+	if _alive_enemy_count() >= MAX_FIELD_ENEMIES:
+		battle_log_message.emit("[color=purple]%s calls for reinforcements — no room on the field![/color]"
+			% combatant.combatant_name)
+		return
 	## Tick 177: announce in the battle log. Pre-fix the new enemy
 	## sprite appeared via the monster_summoned signal but no log
 	## line said "X summons a Goblin!" — players got confused why
-	## a new enemy showed up mid-battle. Standard snake_case →
-	## Title Case prettifier on the monster type for display.
-	var display_name: String = monster_type.replace("_", " ").capitalize()
-	var article: String = "an" if display_name.substr(0, 1).to_lower() in ["a", "e", "i", "o", "u"] else "a"
-	battle_log_message.emit("[color=purple]%s summons %s %s![/color]" % [combatant.combatant_name, article, display_name])
-	print("  → %s summons %s %s!" % [combatant.combatant_name, article, display_name])
+	## a new enemy showed up mid-battle. The foe's own monsters.json name (the one its panel shows: a snake is a
+	## "Swamp Viper"), the id in words only for a type with no data (2026-11-05, the name-from-data class).
+	var display_name: String = _monster_display_name(monster_type)
+	var lead: String = "" if display_name.begins_with("The ") else ("an " if display_name.substr(0, 1).to_lower() in ["a", "e", "i", "o", "u"] else "a ")
+	battle_log_message.emit("[color=purple]%s summons %s%s![/color]" % [combatant.combatant_name, lead, display_name])
+	print("  → %s summons %s%s!" % [combatant.combatant_name, lead, display_name])
 	monster_summoned.emit(monster_type, combatant)
+
+
+func _monster_display_name(monster_type: String) -> String:
+	var data = EncounterSystem.monster_database.get(monster_type, {}) if EncounterSystem else {}
+	var shown: String = str(data.get("name", "")) if data is Dictionary else ""
+	return shown if shown != "" else monster_type.replace("_", " ").capitalize()
 
 
 func _alive_enemy_count() -> int:
 	return enemy_party.filter(func(e): return e != null and is_instance_valid(e) and e.is_alive).size()
+
+
+## Flags BattleScene (and tests) consume when monster_summoned fires. Cheese It! tags its
+## four rats as a cover wall without changing the signal signature.
+var pending_summon_flags: Dictionary = {}
+
+
+func take_pending_summon_flags() -> Dictionary:
+	var flags: Dictionary = pending_summon_flags.duplicate()
+	if bool(pending_summon_flags.get("cheese_wall", false)):
+		pending_summon_flags["cheese_wall_index"] = int(pending_summon_flags.get("cheese_wall_index", 0)) + 1
+	return flags
+
+
+## Living Cheese It! wall minions that are covering this caster.
+func _living_cover_count(owner: Combatant) -> int:
+	if owner == null:
+		return 0
+	var n: int = 0
+	for e in enemy_party:
+		if e == null or not is_instance_valid(e) or not e.is_alive:
+			continue
+		if DamageRules.is_cheese_wall_minion(e) and DamageRules.cheese_wall_owner(e) == owner:
+			n += 1
+	return n
+
+
+## The Rat King's Cheese It! row from his kit (covers_caster + a summon_id).
+func _cheese_it_ability_of(combatant: Combatant) -> Dictionary:
+	if combatant == null or combatant.job == null or not combatant.job.has("abilities"):
+		return {}
+	for ability_id in combatant.job["abilities"]:
+		var row: Dictionary = JobSystem.get_ability(str(ability_id)) if JobSystem else {}
+		if bool(row.get("covers_caster", false)) and str(row.get("summon_id", "")) != "":
+			return row
+	return {}
+
+
+## struktured 2026-11-29: Cheese It! is capped at max_uses_per_battle (2) and, after a
+## wall is fully cleared, cannot be used again until cooldown_rounds_after_clear (1)
+## full round has passed. The remainder of the clear round is not a full round, so the
+## earliest recast is clear_round + cooldown + 1. The wall must also be gone and there
+## must be field room, as before. Once the cap is hit he uses the rest of his kit.
+func _sync_cheese_it_clear(owner: Combatant, ability: Dictionary = {}) -> void:
+	if owner == null:
+		return
+	if int(owner.get_meta("cheese_it_uses", 0)) <= 0:
+		return
+	if _living_cover_count(owner) > 0:
+		return
+	if owner.has_meta("cheese_it_ready_round"):
+		return
+	if ability.is_empty():
+		ability = _cheese_it_ability_of(owner)
+	var wait: int = int(ability.get("cooldown_rounds_after_clear", 1))
+	owner.set_meta("cheese_it_ready_round", current_round + wait + 1)
+
+
+func _note_cheese_it_wall_cleared(owner: Combatant) -> void:
+	_sync_cheese_it_clear(owner)
+
+
+func _cheese_it_allowed(combatant: Combatant, ability: Dictionary = {}) -> bool:
+	if combatant == null:
+		return false
+	if ability.is_empty():
+		ability = _cheese_it_ability_of(combatant)
+	if ability.is_empty():
+		return false
+	if _living_cover_count(combatant) > 0:
+		return false
+	if _alive_enemy_count() >= MAX_FIELD_ENEMIES:
+		return false
+	var cost: int = JobSystem.get_ability_mp_cost(combatant, str(ability.get("id", ""))) if JobSystem else int(ability.get("mp_cost", 0))
+	if combatant.current_mp < cost:
+		return false
+	_sync_cheese_it_clear(combatant, ability)
+	var cap: int = int(ability.get("max_uses_per_battle", 0))
+	if cap > 0 and int(combatant.get_meta("cheese_it_uses", 0)) >= cap:
+		return false
+	if combatant.has_meta("cheese_it_ready_round") and current_round < int(combatant.get_meta("cheese_it_ready_round")):
+		return false
+	return true
+
+
+## Cheese It! when it is allowed: first action of the fight, then only after the wall
+## is gone, the post-clear cooldown has elapsed, and the per-battle cap is not spent.
+func _maybe_cheese_it_action(combatant: Combatant, abilities: Array = []) -> Dictionary:
+	var ability: Dictionary = {}
+	if not abilities.is_empty():
+		for a in abilities:
+			if a is Dictionary and bool(a.get("covers_caster", false)) and str(a.get("summon_id", "")) != "":
+				ability = a
+				break
+	else:
+		ability = _cheese_it_ability_of(combatant)
+	if ability.is_empty() or combatant == null:
+		return {}
+	if not _cheese_it_allowed(combatant, ability):
+		return {}
+	return {
+		"type": "ability",
+		"combatant": combatant,
+		"ability_id": str(ability.get("id", "cheese_it")),
+		"targets": [combatant],
+		"speed": _compute_action_speed(combatant, "ability", ability)
+	}
+
+
+## ---- Boss ultimates (struktured 2026-11-30, t337u) ----------------------------------------------------------
+## "one real magic attack which is rare and only when he is below 50% hp. it should hit every party member".
+## An ability row with a `boss_ultimate` block is never rolled by the ladder. Each boss turn below `hp_below`
+## (with uses left and past the cooldown) rolls `chance`; a hit spends that turn CHARGING (a visible, audible
+## telegraph the party can answer: heal up, Shell, defend, or break it with stun/silence/sleep), and the boss's
+## NEXT turn releases it on the whole party. State lives on the boss's meta "_ult"; turns count the boss's own.
+
+## The first ability on the combatant's kit carrying a boss_ultimate block, or {}.
+func _ultimate_ability_of(combatant: Combatant) -> Dictionary:
+	if combatant == null or not is_instance_valid(combatant) or not combatant.job or not combatant.job.has("abilities"):
+		return {}
+	for ability_id in combatant.job["abilities"]:
+		var a: Dictionary = JobSystem.get_ability(str(ability_id))
+		if not _ultimate_config(a).is_empty():
+			return a
+	return {}
+
+
+## The ability's boss_ultimate block with defaults filled in, or {} when it has none.
+static func _ultimate_config(ability: Dictionary) -> Dictionary:
+	var raw: Variant = ability.get("boss_ultimate", null)
+	if not raw is Dictionary:
+		return {}
+	var c: Dictionary = raw
+	var interrupts: Array = c.get("interrupted_by", ["stun", "silence", "sleep", "cannot_act"])
+	return {
+		"hp_below": float(c.get("hp_below", 0.5)),
+		"chance": float(c.get("chance", 0.3)),
+		"max_uses": int(c.get("max_uses_per_battle", 2)),
+		"cooldown_turns": int(c.get("cooldown_turns", 3)),
+		"interrupted_by": interrupts,
+		"charge_log": str(c.get("charge_log", "")),
+		"charge_bark": str(c.get("charge_bark", "")),
+		"broken_log": str(c.get("broken_log", "")),
+	}
+
+
+static func _ultimate_fresh_state() -> Dictionary:
+	return {"phase": "build", "uses": 0, "turns": 0, "ready_turn": 0}
+
+
+func _ultimate_is_charging(combatant: Combatant) -> bool:
+	return combatant != null and is_instance_valid(combatant) and combatant.has_meta("_ult") \
+		and str((combatant.get_meta("_ult") as Dictionary).get("phase", "build")) == "charging"
+
+
+## One boss turn of the ultimate's clock: the release action, the charge action, or {} to let the ladder play.
+func _ultimate_action(boss: Combatant, alive_enemies: Array, quiet: bool) -> Dictionary:
+	var ability := _ultimate_ability_of(boss)
+	if ability.is_empty() or alive_enemies.is_empty():
+		return {}
+	var cfg := _ultimate_config(ability)
+	var aid := str(ability.get("id", ""))
+	var st: Dictionary = (boss.get_meta("_ult") as Dictionary).duplicate() if boss.has_meta("_ult") else _ultimate_fresh_state()
+	st["turns"] = int(st.get("turns", 0)) + 1
+	if str(st.get("phase", "build")) == "charging":
+		st["phase"] = "build"
+		st["uses"] = int(st.get("uses", 0)) + 1
+		st["ready_turn"] = int(st["turns"]) + int(cfg["cooldown_turns"]) + 1
+		boss.set_meta("_ult", st)
+		if not quiet:
+			boss_charge_changed.emit(boss, false)
+		## The muck was drawn on the charge turn, so the release never fizzles for MP (as a cadence release).
+		boss.current_mp = maxi(boss.current_mp, JobSystem.get_ability_mp_cost(boss, aid))
+		return {"type": "ability", "combatant": boss, "ability_id": aid, "targets": alive_enemies.duplicate(),
+			"speed": _compute_action_speed(boss, "ability", ability)}
+	var hp_ratio: float = float(boss.current_hp) / float(maxi(1, boss.max_hp))
+	var eligible: bool = hp_ratio < float(cfg["hp_below"]) \
+		and int(st.get("uses", 0)) < int(cfg["max_uses"]) \
+		and int(st["turns"]) >= int(st.get("ready_turn", 0)) \
+		and not boss.has_status("silence")
+	## A posture that names the ultimate (Pyrroth's "eruption") raises its roll by the authored bias, so the intent is armed.
+	if eligible and randf() < clampf(float(cfg["chance"]) * float(_intent_ability_bias(boss).get(aid, 1.0)), 0.0, 1.0):
+		st["phase"] = "charging"
+		boss.set_meta("_ult", st)
+		if not quiet:
+			boss_charge_changed.emit(boss, true)
+		return {"type": "charge", "combatant": boss, "ability_id": aid, "speed": _compute_action_speed(boss, "attack")}
+	boss.set_meta("_ult", st)
+	return {}
+
+
+## The charge turn's telegraph: the ability's own log line and the boss's one bark.
+func _execute_ultimate_charge(boss: Combatant, ability_id: String, cfg: Dictionary) -> void:
+	var line := str(cfg.get("charge_log", ""))
+	battle_log_message.emit("[color=lime]%s[/color]" % line if line != "" \
+		else "[color=lime]%s is gathering power for %s![/color]" % [boss.combatant_name, _ability_display_name(ability_id)])
+	if not _signature_say(boss, ability_id, "telegraph"):
+		_speak_boss_bark(boss, str(cfg.get("charge_bark", "")))
+
+
+## A stun / silence / sleep landing mid-charge breaks the ultimate: no use is spent, and it needs two turns to regather.
+func _on_ultimate_status(status: String, boss: Combatant) -> void:
+	if not _ultimate_is_charging(boss):
+		return
+	var cfg := _ultimate_config(_ultimate_ability_of(boss))
+	if cfg.is_empty() or not status in (cfg["interrupted_by"] as Array):
+		return
+	var st: Dictionary = (boss.get_meta("_ult") as Dictionary).duplicate()
+	st["phase"] = "build"
+	st["ready_turn"] = int(st.get("turns", 0)) + 2
+	boss.set_meta("_ult", st)
+	var broken := str(cfg.get("broken_log", ""))
+	battle_log_message.emit("[color=yellow]%s[/color]" % broken if broken != "" \
+		else "[color=yellow]%s's charge is broken![/color]" % boss.combatant_name)
+	boss_charge_broken.emit(boss, status)
+	boss_charge_changed.emit(boss, false)
+	_signature_say(boss, str(_ultimate_ability_of(boss).get("id", "")), "counter")
 
 
 ## Spawns the allies an ability authors, honouring summon_count and the shared field ceiling.
@@ -3921,10 +5315,34 @@ func _execute_ally_summon(caster: Combatant, ability: Dictionary) -> void:
 	var summon_id: String = str(ability.get("summon_id", ""))
 	if caster == null or summon_id == "":
 		return
+	## A wall already standing is not refreshed or stacked. Cap and cooldown also refuse here
+	## so a forced recast cannot spawn extras or step the king back (struktured 2026-11-29).
+	if bool(ability.get("covers_caster", false)):
+		_sync_cheese_it_clear(caster, ability)
+		if _living_cover_count(caster) > 0:
+			battle_log_message.emit("[color=gray]%s calls Cheese It!, but the wall already stands.[/color]" % caster.combatant_name)
+			pending_summon_flags = {}
+			return
+		var cap: int = int(ability.get("max_uses_per_battle", 0))
+		if cap > 0 and int(caster.get_meta("cheese_it_uses", 0)) >= cap:
+			battle_log_message.emit("[color=gray]%s calls Cheese It!, but Cheese It! is spent.[/color]" % caster.combatant_name)
+			pending_summon_flags = {}
+			return
+		if caster.has_meta("cheese_it_ready_round") and current_round < int(caster.get_meta("cheese_it_ready_round")):
+			battle_log_message.emit("[color=gray]%s calls Cheese It!, but the rats need a round to regroup.[/color]" % caster.combatant_name)
+			pending_summon_flags = {}
+			return
 	var flavour: String = str(ability.get("summon_message", ""))
 	if flavour != "":
 		battle_log_message.emit("[color=purple]%s[/color]" % flavour)
 	var wanted: int = maxi(1, int(ability.get("summon_count", 1)))
+	pending_summon_flags = {}
+	if bool(ability.get("covers_caster", false)):
+		pending_summon_flags = {
+			"cheese_wall": true,
+			"cheese_wall_for": caster,
+			"cheese_wall_index": 0,
+		}
 	var spawned: int = 0
 	for _i in wanted:
 		## Re-checked per spawn: BattleScene appends to enemy_party inside the signal handler.
@@ -3932,8 +5350,13 @@ func _execute_ally_summon(caster: Combatant, ability: Dictionary) -> void:
 			break
 		_execute_summon(caster, summon_id)
 		spawned += 1
+	pending_summon_flags = {}
 	if spawned == 0:
 		battle_log_message.emit("[color=gray]%s calls out, but there is no room on the field.[/color]" % caster.combatant_name)
+	elif bool(ability.get("covers_caster", false)):
+		caster.set_meta("cheese_it_uses", int(caster.get_meta("cheese_it_uses", 0)) + 1)
+		if caster.has_meta("cheese_it_ready_round"):
+			caster.remove_meta("cheese_it_ready_round")
 
 
 ## Members whose lock replaces this committed strike. A break roll stays in and swings with the group.
@@ -3958,7 +5381,10 @@ func _execute_group_action(action: Dictionary) -> void:
 	"""Execute group attack — all participants strike together"""
 	var participants: Array = _without_locked_participants(action.get("participants", []))
 	var group_type: String = action.get("group_type", "all_out_attack")
-	var alive_enemies: Array[Combatant] = enemy_party.filter(func(e): return e.is_alive)
+	var alive_enemies: Array[Combatant] = []
+	for t in DamageRules.legal_hostile_targets(enemy_party.filter(func(e): return e.is_alive), enemy_party):
+		if t is Combatant:
+			alive_enemies.append(t)
 
 	if alive_enemies.is_empty():
 		_execute_next_action()
@@ -3986,6 +5412,26 @@ func _execute_group_action(action: Dictionary) -> void:
 	# The same table the command menu gates these rows on, not a second copy of its numbers
 	var ap_cost: int = int(GROUP_AP_COST.get(group_type, 1))
 
+	## ⛔ THE ONE-SHOT SYSTEM WAS BLIND TO THE PARTY'S OWN ALPHA STRIKE. `_record_first_damage` has
+	## three call sites — _execute_attack, _execute_physical_ability, _execute_magic_ability — and
+	## all NINE `take_damage` sites in the three group paths below call the combatant directly: one
+	## in _execute_physical_group, one in _execute_combo_magic, SEVEN across the six formation
+	## specials. (Counted per function boundary. A first pass read "seven" from a 120-line window
+	## over a 170-line function and cut three of the formation sites off the end — the count a
+	## window produces is a fact about the window.) So
+	## a party that banked AP for a round and then wiped the field with one All-Out Attack left
+	## `_first_damage_phase` at -1, and `_check_one_shot` returns on that sentinel before it reaches
+	## its own `all_dead` test. No rank, no 3.0x S-rank EXP, no trophy — for the most canonical
+	## one-shot the game has, and at exactly the one setup turn `_get_one_shot_rank` calls S.
+	## Measured per group TYPE rather than per hit because the three paths land damage differently
+	## (one target loop each, plus the formation specials' six shapes) and the recorder is
+	## idempotent anyway: one HP-loss observation around the dispatch answers for all four.
+	## Snapshot AFTER the alive filter, so a group action that finds nothing alive records nothing.
+	var _hp_before_group: Dictionary = {}
+	for e in alive_enemies:
+		if is_instance_valid(e):
+			_hp_before_group[e] = e.current_hp
+
 	if group_type == "combo_magic":
 		_execute_combo_magic(participants, alive_enemies, ap_cost)
 	elif group_type == "formation":
@@ -3993,6 +5439,13 @@ func _execute_group_action(action: Dictionary) -> void:
 		_execute_formation_special(participants, alive_enemies, formation_id)
 	else:
 		_execute_physical_group(participants, alive_enemies, group_type, ap_cost)
+
+	## All three dispatches above are synchronous (zero `await` between them and here), so this
+	## reads post-damage HP rather than a value a coroutine has not written yet.
+	for e in _hp_before_group:
+		if is_instance_valid(e) and int(e.current_hp) < int(_hp_before_group[e]):
+			_record_first_damage()
+			break
 
 	# --- Vulnerability Window: all participants become exposed ---
 	_apply_vulnerability_window(participants)
@@ -4024,8 +5477,9 @@ func _execute_group_action(action: Dictionary) -> void:
 ## LIVING participants only — the `is_alive` guard sits three lines above each scale line — and then
 ## raised `participants.size()`, the UNFILTERED roster, to the 1.5 power. A member KO'd between the
 ## selection phase and the execution phase contributed no power, paid no AP, and still inflated the
-## multiplier: a four-strong Limit Break that loses one member hit for pow(4,1.5)/pow(3,1.5) = 1.54x
-## what three members should land. The three `is_alive` guards are the proof the case is reachable —
+## multiplier: a four-strong Limit Break that loses one member hit for pow(4)/pow(3) = 1.33x at the
+## current exponent of 1.0, and 1.54x at the 1.5 it carried until 2026-10-26 — the defect is the
+## unfiltered roster either way. The three `is_alive` guards are the proof the case is reachable —
 ## they are dead code otherwise, and the roster is fixed at selection while execution is speed-sorted.
 func _living_count(participants: Array) -> int:
 	var n: int = 0
@@ -4035,12 +5489,17 @@ func _living_count(participants: Array) -> int:
 	return n
 
 
+## Twin of HeadlessBattleResolver's scale — same expression, same exponent, measured together.
+## 1.5 made a five-member strike 11.18x one member while total_power already grew with the party,
+## so damage scaled ~n^2.5 and ONE Four Heroes cleared the full HP of 42 of the 50 one_shot monsters
+## at level 10. 1.0 costs 2.24x, which the group fights absorb now that they no longer pay the
+## per-enemy division; a single target has nothing to divide, so that is where the cut lands.
 func _group_scale(participants: Array) -> float:
 	var contributing: int = 0
 	for p in participants:
 		if p is Combatant and p.is_alive:
 			contributing += 1
-	return pow(float(maxi(1, contributing)), 1.5)
+	return pow(float(maxi(1, contributing)), 1.0)
 
 
 func _execute_physical_group(participants: Array, alive_enemies: Array[Combatant], group_type: String, ap_cost: int) -> void:
@@ -4071,17 +5530,17 @@ func _execute_physical_group(participants: Array, alive_enemies: Array[Combatant
 	for enemy in alive_enemies:
 		if not enemy.is_alive:
 			continue
-		var raw_damage: int = int(total_power * scale / max(1.0, float(alive_enemies.size())))
+		var raw_damage: int = int(total_power * scale)
 		var mitigated: int = 0
 		if is_limit_break:
 			# 3x damage at 4x the AP of All-Out — same raw formula, same take_damage, so defense applies to both; the trade is burst timing plus _limit_break_cleanse, NOT armor piercing.
 			mitigated = max(1, int(raw_damage * lb_dmg_mult))
 		else:
 			mitigated = max(1, raw_damage)
-		enemy.take_damage(mitigated)
-		damage_dealt.emit(enemy, mitigated, false, "", 1.0)
+		var enemy_landed: int = enemy.take_damage(mitigated)
+		damage_dealt.emit(enemy, enemy_landed, false, "", 1.0)
 		battle_log_message.emit("[color=orange]Group %s hits %s for %d![/color]" % [
-			group_type, enemy.combatant_name, mitigated])
+			group_type, enemy.combatant_name, enemy_landed])
 
 	if is_limit_break:
 		_limit_break_cleanse(participants)
@@ -4090,14 +5549,24 @@ func _execute_physical_group(participants: Array, alive_enemies: Array[Combatant
 func _limit_break_cleanse(participants: Array) -> void:
 	## Named statuses only. The Group-menu tooltip calls this an ultimate assault and promises no full cleanse.
 	var cleansable: Array[String] = ["poison", "burning", "blind", "fear", "sleep", "stun", "curse", "charm", "pacify", "silence"]
+	var any_cleansed := false
 	for p in participants:
 		if not (p is Combatant) or not p.is_alive:
 			continue
+		var cleansed: Array[String] = []
 		for status in cleansable:
 			if p.has_status(status):
+				cleansed.append(status)
 				p.remove_status(status)
+		# A healthy participant was told "is cleansed" too — five false lines per Limit Break.
+		if cleansed.is_empty():
+			continue
+		any_cleansed = true
 		# Tick 238: bonus BBCode (Limit Break cleanse).
 		battle_log_message.emit("[color=%s]%s is cleansed by the Limit Break![/color]" % [AccessibilityPalette.bonus_bbcode(), p.combatant_name])
+	# Once per Limit Break and only when an ailment came off — same rule as the `cleanse` executor.
+	if any_cleansed and SoundManager:
+		SoundManager.play_status("cured")
 
 
 func _execute_combo_magic(participants: Array, alive_enemies: Array[Combatant], ap_cost: int) -> void:
@@ -4126,7 +5595,7 @@ func _execute_combo_magic(participants: Array, alive_enemies: Array[Combatant], 
 	for enemy in alive_enemies:
 		if not enemy.is_alive:
 			continue
-		var base_damage: int = int(total_magic * scale / max(1.0, float(alive_enemies.size())))
+		var base_damage: int = int(total_magic * scale)
 
 		# Apply combo bonus effects
 		var effective_def: float = float(enemy.defense)
@@ -4157,10 +5626,10 @@ func _execute_combo_magic(participants: Array, alive_enemies: Array[Combatant], 
 			continue
 
 		var final_damage: int = max(1, int(mitigated * elemental_mod))
-		enemy.take_damage(final_damage, true)
-		damage_dealt.emit(enemy, final_damage, false, combo_element, elemental_mod)
+		var enemy_landed: int = enemy.take_damage(final_damage, true)
+		damage_dealt.emit(enemy, enemy_landed, false, combo_element, elemental_mod)
 		battle_log_message.emit("[color=magenta]%s blasts %s for %d![/color]" % [
-			combo_name, enemy.combatant_name, final_damage])
+			combo_name, enemy.combatant_name, enemy_landed])
 
 
 ## The AP BattleCommandMenu gated the row on, so the debit cannot drift from the gate
@@ -4201,9 +5670,9 @@ func _execute_formation_special(participants: Array, alive_enemies: Array[Combat
 					total_power += (p.get_buffed_stat("attack", p.attack) + p.get_buffed_stat("magic", p.magic)) * 0.5
 			for enemy in alive_enemies:
 				if not enemy.is_alive: continue
-				var damage = max(1, int(total_power * scale / max(1.0, float(alive_enemies.size()))))
-				enemy.take_damage(damage)
-				damage_dealt.emit(enemy, damage, false, "", 1.0)
+				var damage = max(1, int(total_power * scale))
+				var enemy_landed: int = enemy.take_damage(damage)
+				damage_dealt.emit(enemy, enemy_landed, false, "", 1.0)
 			# Heal party 25%
 			for p in participants:
 				if p is Combatant and p.is_alive:
@@ -4226,9 +5695,9 @@ func _execute_formation_special(participants: Array, alive_enemies: Array[Combat
 			for enemy in alive_enemies:
 				if not enemy.is_alive: continue
 				# Ignore resistance — raw magic damage
-				var damage = max(1, int(total_magic * scale / max(1.0, float(alive_enemies.size()))))
-				enemy.take_damage(damage, true)
-				damage_dealt.emit(enemy, damage, false, "arcane", 1.0)
+				var damage = max(1, int(total_magic * scale))
+				var enemy_landed: int = enemy.take_damage(damage, true)
+				damage_dealt.emit(enemy, enemy_landed, false, "arcane", 1.0)
 			battle_log_message.emit("[color=magenta]★ Arcane Tempest — raw magic storm ignores all resistances! ★[/color]")
 
 		"blade_storm":
@@ -4250,8 +5719,8 @@ func _execute_formation_special(participants: Array, alive_enemies: Array[Combat
 				if is_crit:
 					base_dmg = int(base_dmg * 1.5)
 				var damage = max(1, base_dmg)
-				target.take_damage(damage)
-				damage_dealt.emit(target, damage, is_crit, "", 1.0)
+				var target_landed: int = target.take_damage(damage)
+				damage_dealt.emit(target, target_landed, is_crit, "", 1.0)
 			battle_log_message.emit("[color=orange]★ Blade Storm — %d rapid strikes! ★[/color]" % hit_count)
 
 		"iron_wall":
@@ -4265,9 +5734,9 @@ func _execute_formation_special(participants: Array, alive_enemies: Array[Combat
 					total_atk += p.get_buffed_stat("attack", p.attack)
 			for enemy in alive_enemies:
 				if not enemy.is_alive: continue
-				var damage = max(1, int(total_atk * scale * 0.6 / max(1.0, float(alive_enemies.size()))))
-				enemy.take_damage(damage)
-				damage_dealt.emit(enemy, damage, false, "", 1.0)
+				var damage = max(1, int(total_atk * scale * 0.6))
+				var enemy_landed: int = enemy.take_damage(damage)
+				damage_dealt.emit(enemy, enemy_landed, false, "", 1.0)
 			battle_log_message.emit("[color=cyan]★ Iron Wall — party DEF +50%% (3 turns) + crushing blow! ★[/color]")
 
 		"shadow_strike":
@@ -4279,10 +5748,10 @@ func _execute_formation_special(participants: Array, alive_enemies: Array[Combat
 			for enemy in alive_enemies:
 				if not enemy.is_alive: continue
 				var full_hp_bonus = 2.0 if enemy.current_hp == enemy.max_hp else 1.0
-				var damage = int(total_atk * scale * full_hp_bonus / max(1.0, float(alive_enemies.size())))
+				var damage = int(total_atk * scale * full_hp_bonus)
 				damage = max(1, damage)
-				enemy.take_damage(damage)
-				damage_dealt.emit(enemy, damage, false, "", 1.0)
+				var enemy_landed: int = enemy.take_damage(damage)
+				damage_dealt.emit(enemy, enemy_landed, false, "", 1.0)
 			battle_log_message.emit("[color=purple]★ Shadow Strike — 2x on full HP targets! ★[/color]")
 
 		"chaos_theory":
@@ -4296,9 +5765,9 @@ func _execute_formation_special(participants: Array, alive_enemies: Array[Combat
 						total_power += (p.get_buffed_stat("attack", p.attack) + p.get_buffed_stat("magic", p.magic))
 				for enemy in alive_enemies:
 					if not enemy.is_alive: continue
-					var damage = max(1, int(total_power * scale * 1.5 / max(1.0, float(alive_enemies.size()))))
-					enemy.take_damage(damage, true)
-					damage_dealt.emit(enemy, damage, false, "", 1.0)
+					var damage = max(1, int(total_power * scale * 1.5))
+					var enemy_landed: int = enemy.take_damage(damage, true)
+					damage_dealt.emit(enemy, enemy_landed, false, "", 1.0)
 				battle_log_message.emit("[color=gold]★ Chaos Theory — JACKPOT! Massive damage! ★[/color]")
 			elif roll < 0.7:
 				# Party buff: all stats +30% for 3 turns
@@ -4316,9 +5785,9 @@ func _execute_formation_special(participants: Array, alive_enemies: Array[Combat
 						total_power += p.get_buffed_stat("attack", p.attack)
 				for enemy in alive_enemies:
 					if not enemy.is_alive: continue
-					var damage = max(1, int(total_power * scale * 0.8 / max(1.0, float(alive_enemies.size()))))
-					enemy.take_damage(damage)
-					damage_dealt.emit(enemy, damage, false, "", 1.0)
+					var damage = max(1, int(total_power * scale * 0.8))
+					var enemy_landed: int = enemy.take_damage(damage)
+					damage_dealt.emit(enemy, enemy_landed, false, "", 1.0)
 				for p in participants:
 					if p is Combatant and p.is_alive:
 						var heal = int(p.max_hp * 0.15)
@@ -4329,8 +5798,8 @@ func _execute_formation_special(participants: Array, alive_enemies: Array[Combat
 				for p in participants:
 					if p is Combatant and p.is_alive:
 						var self_dmg = int(p.max_hp * 0.1)
-						p.take_damage(self_dmg)
-						damage_dealt.emit(p, self_dmg, false, "", 1.0)
+						var p_landed: int = p.take_damage(self_dmg)
+						damage_dealt.emit(p, p_landed, false, "", 1.0)
 				# Tick 238: penalty BBCode (Chaos Theory backfire).
 				battle_log_message.emit("[color=%s]★ Chaos Theory — BACKFIRE! Party takes recoil damage! ★[/color]" % AccessibilityPalette.penalty_bbcode())
 
@@ -4351,17 +5820,63 @@ func _apply_vulnerability_window(participants: Array) -> void:
 	  2. Status duration of 1 expired at the very next end_turn (start of next round),
 	     before any enemy could exploit the vulnerability window. Bumped to 2 so
 	     enemies actually get to land hits during the exposed state."""
+	var exposed_any: bool = false
 	for p in participants:
 		if not (p is Combatant) or not p.is_alive:
 			continue
 		p.add_status("exposed", 2)
 		p.add_status("cannot_defer", 2)
+		exposed_any = true
 		var old_ap = p.current_ap
-		p.current_ap = clampi(p.current_ap - 2, -4, 4)
+		p.current_ap = clampi(p.current_ap - 2, Combatant.AP_FLOOR, Combatant.AP_CEILING)
 		if p.has_signal("ap_changed"):
 			p.ap_changed.emit(old_ap, p.current_ap)
+	## Both statuses have AUTHORED cues that had never played (cowir-music, measured): this window is
+	## reached only from _execute_group_action, whose action carries "type": "group", and BattleScene's
+	## status-cue dispatch at :4916 is gated on "ability". Same gate the counter-status site at :5228
+	## already works around with a direct call — this was the sibling it did not reach.
+	## ONCE for the window, not once per participant: 2 x N calls in one frame are deduped by the
+	## per-key cooldown, so the naive form is ARBITRARY rather than silent, which is worse to debug.
+	if exposed_any and SoundManager:
+		SoundManager.play_status_if_authored("status_exposed")
+		SoundManager.play_status_if_authored("status_cannot_defer")
 	# Tick 238: penalty BBCode (group-exposure debuff).
 	battle_log_message.emit("[color=%s]All participants are now exposed! (-2 AP, 1.5x damage taken)[/color]" % AccessibilityPalette.penalty_bbcode())
+
+
+## Armour that bites back. `frost_armor` (Glacius) authors `reflect_damage_element: "ice"` and its
+## description promises "raising defense AND damaging attackers" — only the defense half existed, so the
+## key was decoration on a W1 boss's signature move. Generic by element: any defensive ability that
+## declares one retaliates in it.
+const ARMOR_THORNS_PCT: float = 0.25
+
+
+func _apply_armor_thorns(target: Combatant, ability: Dictionary, duration: int) -> void:
+	var element: String = str(ability.get("reflect_damage_element", ""))
+	if element == "" or target == null or not is_instance_valid(target):
+		return
+	target.add_status("armor_thorns", duration)
+	## The element rides on the combatant, not on the status string, so one status serves every element.
+	target.set_meta("_armor_thorns_element", element)
+	battle_log_message.emit("[color=cyan]%s's armor will bite back![/color] (%s)" % [target.combatant_name, element.capitalize()])
+
+
+## A physical hit on thorned armour costs the attacker a fraction of what it dealt, in the armour's own
+## element — so an attacker resistant to it takes less, and one weak to it takes more.
+func _retaliate_armor_thorns(attacker: Combatant, defender: Combatant, damage_dealt_to_defender: int) -> void:
+	if attacker == null or not is_instance_valid(attacker) or not attacker.is_alive:
+		return
+	if defender == null or not is_instance_valid(defender) or not defender.has_status("armor_thorns"):
+		return
+	var element: String = str(defender.get_meta("_armor_thorns_element", ""))
+	if element == "":
+		return
+	var bite: int = maxi(1, int(damage_dealt_to_defender * ARMOR_THORNS_PCT))
+	var taken: int = attacker.take_elemental_damage(bite, element)
+	if taken <= 0:
+		return
+	damage_dealt.emit(attacker, taken, false, element, 1.0)
+	battle_log_message.emit("[color=%s]%s's frost bites %s for %d![/color]" % [AccessibilityPalette.penalty_bbcode(), defender.combatant_name, attacker.combatant_name, taken])
 
 
 func _get_party_elements(participants: Array) -> Array[String]:
@@ -4406,17 +5921,20 @@ func _resolve_combo_element(elements: Array[String]) -> Dictionary:
 	return {"name": "Magic Burst", "element": "", "bonus_effect": ""}
 
 
-## Trash talk lines per job (triggered on 3+ action Advance, 20% chance)
+## Trash talk lines per job. Full bank always speaks; 3-4 action Advances are a 20% chance plus a short cooldown.
+const ADVANCE_TALK_COOLDOWN_ADVANCES := 2
+var _advance_talk_cooldown: Dictionary = {}
+
 const ADVANCE_TRASH_TALK = {
-	"fighter": ["Time to go all out!", "You picked the wrong fight!", "Three hits? Let's make them count!", "No mercy!"],
-	"cleric": ["Divine judgment!", "May the light consume you!", "Repent!", "The heavens demand it!"],
-	"mage": ["Witness true power!", "Let's light it up!", "Feel the arcane fury!", "You're in for a shock!"],
-	"rogue": ["Watch this...", "Too slow!", "Blink and you'll miss it!", "Catch me if you can!"],
-	"bard": ["Time for an encore!", "This one's a showstopper!", "Hit it!", "Grand finale!"],
+	"fighter": ["Every swing I've banked.", "No reserve. Just steel.", "The saved hits, spent."],
+	"cleric": ["A longer verse. So be it.", "Every bead, this turn.", "The Loop wants the page."],
+	"mage": ["Dumping the buffer.", "Every term, one expression.", "Unrolling the queue."],
+	"rogue": ["The whole stash, now.", "No tells left. Watch.", "Spending the edge."],
+	"bard": ["Hold for the big number.", "The rest of the set, at once.", "Every bar I've saved."],
 	"guardian": ["Brace yourself!", "The wall strikes back!", "You can't break through!", "For the party!"],
 	"ninja": ["Shadow combo!", "You won't see this coming!", "Swift as the wind!", "Vanishing strike!"],
 	"summoner": ["All of us, together!", "Lend me your power!", "Convergence!", "United we strike!"],
-	"speculator": ["All in!", "High risk, high reward!", "The market favors the bold!", "Leveraged to the max!"],
+	"speculator": ["Conviction trade!", "High risk, high reward!", "The market favors the bold!", "Leveraged to the max!"],
 	# Tick 292: meta-job lines + _default fallback. Pre-fix the get
 	# fell back to ADVANCE_TRASH_TALK["fighter"] when the job_id was
 	# unknown — meta-job PCs trash-talked in the wrong voice.
@@ -4427,6 +5945,90 @@ const ADVANCE_TRASH_TALK = {
 	"skiptrotter": ["Three-action combo, no skip.", "Frame-perfect chain.", "Already past your iframes.", "Speedrun finisher!"],
 	"_default": ["Multi-hit incoming!", "Going all out!", "Combo time!", "Take this!"],
 }
+
+
+## Chance a party Advance talks: always on a full bank (or five actions),
+## 20% on a 3- or 4-action Advance, never on a short one. Enemies are
+## filtered by the caller. A roll in [0, 1) fires when it is less than chance.
+static func advance_trash_talk_chance(action_count: int, full_bank: bool) -> float:
+	if full_bank or action_count >= 5:
+		return 1.0
+	if action_count >= 3:
+		return 0.2
+	return 0.0
+
+
+## Canonical speaker for a prerendered Advance line: the job title, so a
+## renamed character still finds the clip. Unknown jobs keep the shown name.
+static func advance_trash_talk_speaker(combatant: Combatant) -> String:
+	if combatant == null:
+		return ""
+	var job_id := str(combatant.job.get("id", "")) if combatant.job else ""
+	match job_id:
+		"fighter":
+			return "Fighter"
+		"cleric":
+			return "Cleric"
+		"mage":
+			return "Mage"
+		"rogue":
+			return "Rogue"
+		"bard":
+			return "Bard"
+		"speculator":
+			return "Speculator"
+		"guardian":
+			return "Guardian"
+		"ninja":
+			return "Ninja"
+		"summoner":
+			return "Summoner"
+		"scriptweaver":
+			return "Scriptweaver"
+		"time_mage":
+			return "Time Mage"
+		"necromancer":
+			return "Necromancer"
+		"bossbinder":
+			return "Bossbinder"
+		"skiptrotter":
+			return "Skiptrotter"
+		_:
+			return str(combatant.combatant_name)
+
+
+func _tick_advance_talk_cooldown(combatant: Combatant) -> void:
+	if combatant == null:
+		return
+	var id: int = combatant.get_instance_id()
+	var left: int = int(_advance_talk_cooldown.get(id, 0))
+	if left > 0:
+		_advance_talk_cooldown[id] = left - 1
+
+
+func _maybe_emit_advance_trash_talk(combatant: Combatant, action_count: int, full_bank: bool, roll: float = -1.0) -> void:
+	if combatant == null or not (combatant in player_party):
+		return
+	var chance: float = advance_trash_talk_chance(action_count, full_bank)
+	if chance <= 0.0:
+		return
+	var id: int = combatant.get_instance_id()
+	# Full-bank and five-action Advances always speak; cooldown only silences 3-4 action repeats.
+	if chance < 1.0 and int(_advance_talk_cooldown.get(id, 0)) > 0:
+		return
+	var rolled: float = randf() if roll < 0.0 else roll
+	if rolled >= chance:
+		return
+	# Tick 292: fall back to "_default" (was "fighter" — wrong
+	# voice for any unknown / non-starter job; meta-job PCs were
+	# trash-talking in fighter lines).
+	var job_id = combatant.job.get("id", "fighter") if combatant.job else "fighter"
+	var lines = ADVANCE_TRASH_TALK.get(job_id, ADVANCE_TRASH_TALK["_default"])
+	if lines.is_empty():
+		return
+	var line = lines[randi() % lines.size()]
+	_advance_talk_cooldown[id] = ADVANCE_TALK_COOLDOWN_ADVANCES
+	advance_trash_talk.emit(combatant, line)
 
 
 func _execute_advance(combatant: Combatant, advance_action: Dictionary) -> void:
@@ -4441,15 +6043,9 @@ func _execute_advance(combatant: Combatant, advance_action: Dictionary) -> void:
 		_execute_next_action()
 		return
 
-	# Trash talk on 3+ action Advance from player characters (20% chance)
-	if actions.size() >= 3 and combatant in player_party and randf() < 0.2:
-		# Tick 292: fall back to "_default" (was "fighter" — wrong
-		# voice for any unknown / non-starter job; meta-job PCs were
-		# trash-talking in fighter lines).
-		var job_id = combatant.job.get("id", "fighter") if combatant.job else "fighter"
-		var lines = ADVANCE_TRASH_TALK.get(job_id, ADVANCE_TRASH_TALK["_default"])
-		var line = lines[randi() % lines.size()]
-		advance_trash_talk.emit(combatant, line)
+	# Full bank always talks; 3–4 action Advances stay at 20% plus cooldown. One line per Advance.
+	var full_bank: bool = bool(advance_action.get("full_bank", false))
+	_tick_advance_talk_cooldown(combatant)
 
 	# Note: Each action costs 1 AP during execution.
 	# The natural +1 turn-gain already happened in selection_phase (line 526)
@@ -4460,7 +6056,6 @@ func _execute_advance(combatant: Combatant, advance_action: Dictionary) -> void:
 	# Bug fix (2026-04-30): removed the extra gain_ap(1).
 	print("%s advances with %d actions!" % [combatant.combatant_name, actions.size()])
 	# was print-only — Defer logs its stance (v3.32.90), so Advance's header should too (parity for the AP-spend pair)
-	var full_bank: bool = bool(advance_action.get("full_bank", false))
 	## ⛔ action_executing was emitted for attack, ability and the status skips — never for advance.
 	## So BattleScene's "advance" arm (added this morning for bespoke queue art) has NEVER fired,
 	## and the flourish below would have shipped just as dead. Emitting it here is what makes both
@@ -4477,6 +6072,9 @@ func _execute_advance(combatant: Combatant, advance_action: Dictionary) -> void:
 	else:
 		battle_log_message.emit("[color=orange]⚡ %s advances — %d actions this turn![/color]" % [combatant.combatant_name, actions.size()])
 
+	# After the flourish sets presentation_hold, so a voiced line can extend that hold.
+	_maybe_emit_advance_trash_talk(combatant, actions.size(), full_bank)
+
 	## The advance beat's flourish and the first sub-action's lunge started in the SAME frame, so the
 	## lunge masked it. BattleScene sets a hold on this beat; only an await here can honour it, because
 	## the loop below runs the first sub-action synchronously. Gated on a hold actually being set, so
@@ -4488,8 +6086,13 @@ func _execute_advance(combatant: Combatant, advance_action: Dictionary) -> void:
 
 	# Execute all actions in sequence (each will spend 1 AP)
 	var executed: int = 0
+	## A queued defer ends the turn, which is what the editor means by graying the rest.
+	var queue_ended: bool = false
 	for action in actions:
-		if not combatant.is_alive:
+		## Validity first: the loop awaits between steps, and an actor freed meanwhile (battle torn down,
+		## a test's teardown) made `.is_alive` a SCRIPT ERROR that killed this coroutine before
+		## _execute_next_action, stalling the queue. A freed actor ends its Advance like a fallen one.
+		if not is_instance_valid(combatant) or not combatant.is_alive or _actor_actions_dropped(combatant):
 			break
 
 		if _check_victory_conditions():
@@ -4500,11 +6103,17 @@ func _execute_advance(combatant: Combatant, advance_action: Dictionary) -> void:
 				_execute_attack(combatant, action.get("target"))
 				combatant.spend_restriction_clocks()
 			"ability":
-				_execute_ability(combatant, action.get("ability_id", ""), action.get("targets", []))
+				await _execute_ability(combatant, action.get("ability_id", ""), action.get("targets", []), bool(action.get("forced", false)))
+				if not is_instance_valid(self) or not is_instance_valid(combatant):
+					return
 				combatant.spend_restriction_clocks()
 			"item":
 				_execute_item(combatant, action.get("item_id", ""), action.get("targets", []))
 				combatant.spend_restriction_clocks()
+			## ACTION_TYPES has four members and this match had three, so a rule's defer was skipped.
+			"defer":
+				_execute_defer(combatant)
+				queue_ended = true
 			_:
 				# Shared/imported autobattle scripts are player-editable
 				# JSON — a typo'd sub-action type was silently eaten
@@ -4523,6 +6132,8 @@ func _execute_advance(combatant: Combatant, advance_action: Dictionary) -> void:
 			await get_tree().create_timer(_consume_presentation_hold(0.075)).timeout
 		if not is_instance_valid(self):
 			return
+		if queue_ended:
+			break
 
 	## The fifth action was spent like the other four (each executor charges 1); refund it here
 	## so a full-bank Advance nets 4 AP. After, not before: gain_ap at the +4 cap is a no-op.
@@ -4546,14 +6157,20 @@ func _execute_advance(combatant: Combatant, advance_action: Dictionary) -> void:
 	_execute_next_action()
 
 
-func _retarget_enemy(attacker: Combatant, original_target: Combatant) -> Combatant:
+## original_target is untyped: a typed Combatant parameter rejected a FREED target before the body could retarget (13x in a play log).
+func _retarget_enemy(attacker: Combatant, original_target) -> Combatant:
 	"""Find a new enemy target if original is dead (auto-retarget like most JRPGs)"""
-	if original_target and original_target.is_alive:
-		return original_target
-
+	if not is_instance_valid(original_target) or not (original_target is Combatant):
+		original_target = null
 	# Determine which party to target
 	var target_party = enemy_party if attacker in player_party else player_party
-	var alive_targets = target_party.filter(func(t): return t.is_alive)
+	if original_target and original_target.is_alive and not DamageRules.covered_by_cheese_wall(original_target, target_party):
+		return original_target
+
+	var alive_targets = DamageRules.legal_hostile_targets(
+		target_party.filter(func(t): return is_instance_valid(t) and t.is_alive),
+		target_party
+	)
 
 	if alive_targets.size() == 0:
 		return null
@@ -4626,14 +6243,16 @@ func _consume_cover_mitigation(damage: int) -> int:
 	return max(1, reduced)
 
 
-func _retarget_ally(caster: Combatant, original_target: Combatant, include_dead: bool = false) -> Combatant:
+func _retarget_ally(caster: Combatant, original_target, include_dead: bool = false) -> Combatant:
 	"""Find a new ally target if original is invalid"""
+	if not is_instance_valid(original_target) or not (original_target is Combatant):
+		original_target = null
 	if original_target and (original_target.is_alive or include_dead):
 		return original_target
 
 	# Determine which party is allies
 	var ally_party = player_party if caster in player_party else enemy_party
-	var valid_targets = ally_party.filter(func(t): return t.is_alive or include_dead)
+	var valid_targets = ally_party.filter(func(t): return is_instance_valid(t) and (t.is_alive or include_dead))
 
 	if valid_targets.size() == 0:
 		return null
@@ -4643,7 +6262,144 @@ func _retarget_ally(caster: Combatant, original_target: Combatant, include_dead:
 	return valid_targets[0]
 
 
-func _execute_attack(attacker: Combatant, target: Combatant) -> void:
+## True when an item's effect bundle heals HP/MP or cures status — the non-revive half of the
+## same CTB-guess target set BattleCommandMenu._item_allows_any_ally_target builds the menu from.
+func _item_effects_heal(effects: Dictionary) -> bool:
+	for key in ["heal_hp", "heal_hp_percent", "heal_mp", "heal_mp_percent", "cure_status", "cure_all_status"]:
+		if effects.has(key):
+			return true
+	return false
+
+
+## CTB inference (struktured ruling 2026-10-03): a queued single-ally revive is chosen at
+## SELECTION time without knowing execution-time state. If the target is still dead when this
+## resolves, the premise held — revive them. If they're alive again (or missing), infer the
+## first KO'd ally in party order instead of wasting the action. Null if nobody is down. Shared
+## by manual and in-battle autobattle execution (both resolve through this same path).
+func _smart_retarget_revive(caster: Combatant, original_target: Variant) -> Combatant:
+	return smart_revive_target(original_target, player_party if caster in player_party else enemy_party)
+
+
+## The revive-premise rule itself, shared with the grind's HeadlessBattleResolver so the two cannot drift.
+func smart_revive_target(original_target: Variant, ally_party: Array) -> Combatant:
+	## can_be_revived, not just !is_alive: a permakilled ally used to satisfy both branches, so a
+	## Phoenix Down was CONSUMED on a corpse it could never raise. Fall through to one it can.
+	if original_target != null and is_instance_valid(original_target) and original_target is Combatant \
+			and original_target in ally_party and not original_target.is_alive \
+			and original_target.can_be_revived():
+		return original_target
+	for member in ally_party:
+		if is_instance_valid(member) and not member.is_alive and member.can_be_revived():
+			return member
+	return null
+
+
+## At or below this HP%, a Last Stand ally is in danger and a redirected heal may land on them again.
+const LOW_HP_KIT_REDIRECT_FLOOR_PCT: float = 10.0
+
+
+## CTB inference (struktured ruling 2026-10-03): a queued single-ally heal is chosen at
+## SELECTION time without knowing execution-time state. If the target is still alive and hurt,
+## the premise held. Otherwise — they died, OR they're at full HP, OR they're missing — the one
+## rule for "broken premise" is the same either way: redirect to the lowest-HP% ally who is
+## actually below max. Null if nobody qualifies, so the heal doesn't fire (and spends nothing)
+## for a party that is dead-or-full. A dead original target is NOT special-cased to skip the
+## needs-it filter — struktured 2026-10-03 follow-up: "if nobody needs it, it holds, with no
+## cost" applies the same whether the premise broke via death or via a full-HP party.
+func _smart_retarget_heal(caster: Combatant, original_target: Variant, item_id: String = "") -> Combatant:
+	return smart_heal_target(original_target, player_party if caster in player_party else enemy_party, item_id)
+
+
+## The MP-restore premise rule: the aimed ally if still below max MP, else the living ally lowest on MP, else null.
+func smart_mp_target(original_target: Variant, ally_party: Array) -> Combatant:
+	var short_of_mp := func(m): return is_instance_valid(m) and m is Combatant and m.is_alive and m.current_mp < m.max_mp
+	if original_target != null and original_target in ally_party and short_of_mp.call(original_target):
+		return original_target
+	var needing: Array = ally_party.filter(short_of_mp)
+	if needing.is_empty():
+		return null
+	needing.sort_custom(func(a, b): return _mp_fraction(a) < _mp_fraction(b))
+	return needing[0]
+
+
+## The cleanse-premise rule: the aimed ally if they still carry an ailment, else the first in party order who does.
+func smart_cleanse_target(original_target: Variant, ally_party: Array) -> Combatant:
+	if original_target != null and is_instance_valid(original_target) and original_target is Combatant \
+			and original_target in ally_party and _has_cleansable_ailment(original_target):
+		return original_target
+	for m in ally_party:
+		if is_instance_valid(m) and _has_cleansable_ailment(m):
+			return m
+	return null
+
+
+## True when a living ally carries something the cleanse executor would lift (ESUNA_AILMENTS or a doom count).
+func _has_cleansable_ailment(m: Combatant) -> bool:
+	if not m.is_alive:
+		return false
+	return m.doom_counter > 0 or ESUNA_AILMENTS.any(func(st): return m.has_status(st))
+
+
+## The heal-premise rule itself, shared with the grind's HeadlessBattleResolver so the two cannot drift.
+## An item's premise is whatever it mends (HP, MP or a status), read from ItemSystem, so an Ether is not judged on HP.
+func smart_heal_target(original_target: Variant, ally_party: Array, item_id: String = "") -> Combatant:
+	var original_valid: bool = original_target != null and is_instance_valid(original_target) \
+			and original_target is Combatant and original_target in ally_party
+	if original_valid and _heal_would_help(original_target, item_id):
+		return original_target
+	var needing: Array = ally_party.filter(func(m): return is_instance_valid(m) and _heal_would_help(m, item_id))
+	## #397: a redirect skips an ally whose kit wants low HP (Last Stand) unless they are near death; aiming still heals.
+	needing = needing.filter(func(m): return not (PassiveSystem.rewards_low_hp(m) \
+			and m.get_hp_percentage() > LOW_HP_KIT_REDIRECT_FLOOR_PCT and not _item_helps_besides_hp(m, item_id)))
+	if needing.is_empty():
+		return null
+	var mends_hp: bool = item_id == "" or _item_effect_set(item_id, ["heal_hp", "heal_hp_percent"])
+	var mends_mp: bool = item_id != "" and _item_effect_set(item_id, ["heal_mp", "heal_mp_percent"])
+	if mends_hp:
+		needing.sort_custom(func(a, b): return a.get_hp_percentage() < b.get_hp_percentage())
+	elif mends_mp:
+		needing.sort_custom(func(a, b): return _mp_fraction(a) < _mp_fraction(b))
+	return needing[0]
+
+
+## True when this heal would do something for this living ally: HP for an ability, whatever the item mends for an item.
+func _heal_would_help(m: Combatant, item_id: String) -> bool:
+	if not m.is_alive:
+		return false
+	if item_id == "":
+		return m.current_hp < m.max_hp
+	return ItemSystem.ineffective_use_reason(item_id, [m], true) == ""
+
+
+## True when the item would mend this ally's MP or a status, which a Last Stand ally may still want.
+func _item_helps_besides_hp(m: Combatant, item_id: String) -> bool:
+	if item_id == "":
+		return false
+	var effects: Dictionary = ItemSystem.get_item(item_id).get("effects", {})
+	if _item_effect_set(item_id, ["heal_mp", "heal_mp_percent"]) and m.current_mp < m.max_mp:
+		return true
+	for status_id in (effects.get("cure_status", []) if effects.get("cure_status", []) is Array else []):
+		if m.has_status(str(status_id)):
+			return true
+	return bool(effects.get("cure_all_status", false)) and m.status_effects.any(func(sid): return str(sid) != "permakilled")
+
+
+func _item_effect_set(item_id: String, keys: Array) -> bool:
+	var effects: Dictionary = ItemSystem.get_item(item_id).get("effects", {})
+	return keys.any(func(k): return float(effects.get(k, 0)) > 0.0)
+
+
+func _mp_fraction(m: Combatant) -> float:
+	return float(m.current_mp) / float(m.max_mp) if m.max_mp > 0 else 1.0
+
+
+## `target` is UNTYPED on purpose. A typed `Combatant` parameter makes Godot reject a FREED object at
+## the call, before this body runs: "argument 2 (previously freed) is not a subclass of the expected
+## argument class" — a SCRIPT ERROR that kills the Advance coroutine, so _execute_next_action never
+## runs and the battle stalls until the watchdog (struktured's play log 2026-11-29 19:46: a Y-repeat
+## on a new battle's first turn re-queued last fight's Advance at Goblins that no longer existed).
+## _retarget_enemy already turns freed/dead/null into a living foe, so the body needs no other change.
+func _execute_attack(attacker: Combatant, target) -> void:
 	"""Execute a basic physical attack (costs 1 AP)"""
 	# AP spent FIRST so fizzled action still commits cost (bug fix 2026-04-30).
 	attacker.spend_ap(1)
@@ -4689,6 +6445,44 @@ func _execute_attack(attacker: Combatant, target: Combatant) -> void:
 
 	action_executing.emit(attacker, {"type": "attack", "target": actual_target})
 
+	## Each strike rolls its own miss and crit; the defence then meets the attack ONCE (cowir-main 25203, struktured's
+	## "0.6 of an Attack per hit"): a strike's share of the summed raw is the share of the defence it meets, so two
+	## strikes deal the formula's total for their sum at any DEF. A kill ends the attack; the rest are not dealt.
+	var strikes: Array = attacker.basic_attack_strikes()
+	var rolls: Array = []
+	var barrier_left: bool = actual_target.has_status("barrier")
+	var reflecting: bool = actual_target.has_status("reflect") or actual_target.has_status("physical_reflect")
+	## A stored "next attack xN" (burrow, storm_gathering) is one charge for the WHOLE attack: every strike that connects carries it.
+	var charge: float = float(attacker.get_meta("_next_attack_multiplier", 0.0))
+	for st in strikes:
+		var roll: Dictionary = _roll_attack_strike(attacker, actual_target, float(st["scale"]), charge)
+		roll["weapon"] = str(st["weapon"])
+		if roll["fate"] == "hit" and barrier_left:
+			roll["fate"] = "barrier"
+			barrier_left = false
+		elif roll["fate"] == "hit" and reflecting:
+			roll["fate"] = "reflect"
+		rolls.append(roll)
+	## Spent once, and only if a strike connected: a full miss keeps it for the next attack.
+	if charge > 0.0 and rolls.any(func(r): return r["fate"] != "miss"):
+		attacker.set_meta("_next_attack_multiplier", 0.0)
+		battle_log_message.emit("[color=cyan]%s emerges with a charged strike![/color] (×%.1f)" % [attacker.combatant_name, charge])
+	var raw_total: int = 0
+	for roll in rolls:
+		if roll["fate"] == "hit":
+			roll["damage"] = _strike_hit_bonuses(attacker, actual_target, int(roll["damage"]))
+			raw_total += int(roll["damage"])
+	for i in rolls.size():
+		if i > 0 and not actual_target.is_alive:
+			break
+		strike_starting.emit(attacker, i, rolls.size(), str(rolls[i]["weapon"]))
+		var share: float = float(rolls[i]["damage"]) / raw_total if raw_total > 0 and rolls[i]["fate"] == "hit" else 1.0
+		_land_attack_strike(attacker, actual_target, rolls[i], share)
+
+
+## One strike's rolls, before it meets the target: miss, then the raw number (variance x scale, crit, the attacker's
+## one-shot multipliers). `scale` is the strike's share of a full swing. Fate is "miss" or "hit".
+func _roll_attack_strike(attacker: Combatant, actual_target: Combatant, scale: float, charge: float = 0.0) -> Dictionary:
 	# Miss check: base 10% miss rate, reduced by attacker speed vs target speed
 	var base_miss_rate = 0.10
 	if attacker.has_status("blind"):
@@ -4697,22 +6491,18 @@ func _execute_attack(attacker: Combatant, target: Combatant) -> void:
 	var speed_diff = float(attacker.speed - actual_target.speed) / max(actual_target.speed, 1)
 	var miss_rate = clamp(base_miss_rate - speed_diff * 0.05, 0.02, 0.60)
 	if randf() < miss_rate:
-		attack_missed.emit(actual_target)
-		var log_msg = "[color=white]%s[/color] attacks [color=%s]%s[/color]... [color=gray]MISS![/color]" % [attacker.combatant_name, AccessibilityPalette.penalty_bbcode(), actual_target.combatant_name]
-		battle_log_message.emit(log_msg)
-		print("%s attacks %s... MISS!" % [attacker.combatant_name, actual_target.combatant_name])
-		return
+		return {"fate": "miss", "damage": 0, "is_crit": false}
 
 	var base_damage = attacker.get_buffed_stat("attack", attacker.attack)
 	if attacker.has_status("fear"):
 		base_damage = int(base_damage * 0.5)
 	var vrange = volatility.get_variance_range(attacker) if volatility else Vector2(0.85, 1.15)
-	var variance = randf_range(vrange.x, vrange.y)
-	var damage = int(base_damage * variance)
+	var variance = MusicMechanics.skewed_roll(vrange.x, vrange.y, randf(), is_autobattle_enabled)  # #502 music damage skew; uniform when neutral
+	var damage = int(base_damage * variance * scale)
 
 	# Critical hit calculation (physical attacks can crit)
 	var is_crit = false
-	var crit_chance = _calculate_crit_chance(attacker)
+	var crit_chance = _calculate_crit_chance(attacker, _beat_bonus_for(attacker))
 	if randf() < crit_chance:
 		is_crit = true
 		var crit_multiplier = _get_crit_multiplier(attacker)
@@ -4722,18 +6512,12 @@ func _execute_attack(attacker: Combatant, target: Combatant) -> void:
 
 	# Market Sense passive: scaling damage bonus based on volatility band
 	damage = _apply_market_sense(attacker, damage)
+	damage = _apply_music_aggression_damage(attacker, damage)
 	damage = _apply_lens_execute_bonus(attacker, actual_target, damage)
 
-	## Tick 435: consume the next_attack_multiplier set by burrow (or
-	## any future stored-multiplier support ability). One-shot — clear
-	## the meta after applying so subsequent attacks don't keep the
-	## bonus. Distinct emerge log line lets the player see the bonus
-	## land.
-	var stored_nam: float = float(attacker.get_meta("_next_attack_multiplier", 0.0))
-	if stored_nam > 0.0:
-		damage = int(damage * stored_nam)
-		attacker.set_meta("_next_attack_multiplier", 0.0)
-		battle_log_message.emit("[color=cyan]%s emerges with a charged strike![/color] (×%.1f)" % [attacker.combatant_name, stored_nam])
+	## Tick 435: the attack's stored charge (burrow), read and spent once by _execute_attack, multiplies every strike.
+	if charge > 0.0:
+		damage = int(damage * charge)
 
 	# Tail event check
 	if volatility and volatility.check_tail_event():
@@ -4751,25 +6535,12 @@ func _execute_attack(attacker: Combatant, target: Combatant) -> void:
 		# Bypass defense: add target's defense directly to damage (nullifying reduction)
 		damage += actual_target.defense
 		battle_log_message.emit("[color=purple]Reality bends — %s's defenses shatter![/color]" % actual_target.combatant_name)
+	return {"fate": "hit", "damage": damage, "is_crit": is_crit}
 
-	# Barrier nullifies the next incoming hit, then expires.
-	if actual_target.has_status("barrier"):
-		actual_target.remove_status("barrier")
-		battle_log_message.emit("[color=cyan]%s's Barrier absorbs the attack![/color]" % actual_target.combatant_name)
-		_announce_negated_hit(actual_target, "BLOCK")
-		# Counter-on-hit hook fires even on nullified hits — boss reads it
-		# as a tactical pressure event (the boss WAS attacked).
-		_trigger_monster_counter(actual_target, attacker)
-		return
 
-	# Physical reflect (reflect or physical_reflect): bounce dmg to attacker.
-	if actual_target.has_status("reflect") or actual_target.has_status("physical_reflect"):
-		var reflected = attacker.take_damage(damage, false)
-		damage_dealt.emit(attacker, reflected, false, "", 1.0)
-		battle_log_message.emit("[color=magenta]%s's Reflect bounces %d damage back to %s![/color]" % [actual_target.combatant_name, reflected, attacker.combatant_name])
-		_trigger_monster_counter(actual_target, attacker)
-		return
-
+## The hit's target-side bonuses on the raw, for a strike that will reach take_damage (not one a barrier eats or a
+## reflect bounces). Cover's mitigation is consumed here, by the first such strike.
+func _strike_hit_bonuses(attacker: Combatant, actual_target: Combatant, damage: int) -> int:
 	## Tick 453: pattern_recognition passive's meta_effects.boss_
 	## pattern_memory. The passive's stat_mods.attack_multiplier =
 	## 1.2 is already a flat baseline boost on the attacker's
@@ -4780,10 +6551,42 @@ func _execute_attack(attacker: Combatant, target: Combatant) -> void:
 	## monster_type lives in GameState.previously_fought_bosses.
 	damage = _apply_pattern_recognition_bonus(attacker, actual_target, damage)
 	damage = _apply_familiar_weight_bonus(attacker, actual_target, damage)
+	return _consume_cover_mitigation(damage)
 
-	damage = _consume_cover_mitigation(damage)
-	var actual_damage = actual_target.take_damage(damage, false)
+
+## Land one rolled strike. `defence_share` is the share of the target's defence it meets (its share of the attack's raw).
+func _land_attack_strike(attacker: Combatant, actual_target: Combatant, roll: Dictionary, defence_share: float) -> void:
+	if roll["fate"] == "miss":
+		attack_missed.emit(actual_target)
+		var miss_msg = "[color=white]%s[/color] attacks [color=%s]%s[/color]... [color=gray]MISS![/color]" % [attacker.combatant_name, AccessibilityPalette.penalty_bbcode(), actual_target.combatant_name]
+		battle_log_message.emit(miss_msg)
+		print("%s attacks %s... MISS!" % [attacker.combatant_name, actual_target.combatant_name])
+		return
+	var damage: int = int(roll["damage"])
+	var is_crit: bool = bool(roll["is_crit"])
+
+	# Barrier nullifies the next incoming hit, then expires.
+	if roll["fate"] == "barrier":
+		actual_target.remove_status("barrier")
+		battle_log_message.emit("[color=cyan]%s's Barrier absorbs the attack![/color]" % actual_target.combatant_name)
+		_announce_negated_hit(actual_target, "BLOCK")
+		# Counter-on-hit hook fires even on nullified hits — boss reads it
+		# as a tactical pressure event (the boss WAS attacked).
+		_trigger_monster_counter(actual_target, attacker)
+		return
+
+	# Physical reflect (reflect or physical_reflect): bounce dmg to attacker.
+	if roll["fate"] == "reflect":
+		var reflected = attacker.take_damage(damage, false)
+		damage_dealt.emit(attacker, reflected, false, "", 1.0)
+		battle_log_message.emit("[color=magenta]%s's Reflect bounces %d damage back to %s![/color]" % [actual_target.combatant_name, reflected, attacker.combatant_name])
+		_trigger_monster_counter(actual_target, attacker)
+		return
+
+	var actual_damage = actual_target.take_damage(damage, false, defence_share)
 	damage_dealt.emit(actual_target, actual_damage, is_crit, "", 1.0)
+	## Retaliation, not negation: the hit lands in full and then the armour bites back.
+	_retaliate_armor_thorns(attacker, actual_target, actual_damage)
 
 	# Track first damage for one-shot detection
 	if actual_target in enemy_party:
@@ -4892,7 +6695,7 @@ func _apply_equipment_on_hit_status(attacker: Combatant, target: Combatant) -> v
 			SoundManager.play_status(entry["status"])
 
 
-func _execute_ability(caster: Combatant, ability_id: String, targets: Array) -> void:
+func _execute_ability(caster: Combatant, ability_id: String, targets: Array, forced: bool = false) -> void:
 	"""Execute an ability (costs 1 AP)"""
 	if caster in player_party:
 		_c3_nonbasic_used = true
@@ -4905,7 +6708,7 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array) -> 
 		var others: Array = caster.learned_abilities.filter(func(a): return str(a) != ability_id)
 		if not others.is_empty():
 			var swapped: String = str(others[randi() % others.size()])
-			battle_log_message.emit("[color=magenta]✦ CORRUPTED CAST — %s's %s comes out as %s![/color]" % [caster.combatant_name, ability_id.capitalize(), swapped.capitalize()])
+			battle_log_message.emit("[color=magenta]✦ CORRUPTED CAST — %s's %s comes out as %s![/color]" % [caster.combatant_name, _ability_display_name(ability_id), _ability_display_name(swapped)])
 			## The routing is corrupted, so the cast must SOUND wrong — the correct spell's cue plays a beat later and would otherwise read as a normal turn.
 			SoundManager.play_battle("corruption_misfire")
 			ability_id = swapped
@@ -4925,6 +6728,13 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array) -> 
 			battle_log_message.emit("[color=gray]%s is silenced — %s won't come out![/color]" % [caster.combatant_name, ability["name"]])
 			print("%s is silenced and cannot cast %s" % [caster.combatant_name, ability["name"]])
 			return
+		## MP short: named with the numbers, a banner on the caster and its own fizzle cue, and "(forced)" when the player
+		## pressed past the menu's warning (struktured 2026-11-07). Nothing is spent; the next slot runs.
+		var mp_need: int = JobSystem.get_ability_mp_cost(caster, ability_id) if caster != null else 0
+		if caster != null and caster.knows_ability(ability_id) and caster.current_mp < mp_need:
+			battle_log_message.emit("[color=gray]%s doesn't have enough MP for %s! (needs %d, has %d)%s[/color]" % [caster.combatant_name, ability["name"], mp_need, caster.current_mp, " (forced)" if forced else ""])
+			cast_fizzled.emit(caster, "NOT ENOUGH MP!")
+			return
 		## Tick 173: surface in the log. Pre-fix the ability was
 		## blocked (insufficient MP, missing prerequisite, etc.) and
 		## the player saw nothing — character appeared to pass turn.
@@ -4942,24 +6752,49 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array) -> 
 	var is_offensive = ability_type in ["physical", "magic"] or (ability_type == "summon" and aims_at_foes)
 	var is_revival = ability_type == "revival"
 
+	## single_ally heals get the CTB smart-retarget inference (struktured 2026-10-03); other
+	## single_ally abilities (protect/shell/esuna/pray/etc) keep the plain alive-only retarget.
+	var is_smart_heal: bool = (ability_type == "healing" and target_type == "single_ally")
+	## A one-ally cleanse is aimed at an ailment, which an earlier action can lift: same premise rule as a heal.
+	var is_smart_cleanse: bool = (str(ability.get("effect", "")) == "cleanse" and target_type == "single_ally")
+	## A one-ally MP restore (Pray) is aimed at an MP shortfall an earlier action can refill: same premise rule.
+	var is_smart_mp: bool = (ability_type == "mp_restore" and target_type == "single_ally")
+
 	for target in targets:
 		if is_offensive:
 			var new_target = _retarget_enemy(caster, target)
 			if new_target:
 				retargeted.append(new_target)
 		elif is_revival:
-			# Revival targets dead allies, don't retarget
-			if target:
-				retargeted.append(target)
+			var smart_revive_target = _smart_retarget_revive(caster, target)
+			if smart_revive_target:
+				retargeted.append(smart_revive_target)
 		elif aims_at_foes:
 			var new_foe = _retarget_enemy(caster, target)
 			if new_foe and not retargeted.has(new_foe):
 				retargeted.append(new_foe)
+		elif is_smart_heal:
+			var smart_heal_target = _smart_retarget_heal(caster, target)
+			if smart_heal_target:
+				retargeted.append(smart_heal_target)
+		elif is_smart_cleanse:
+			var ailing = smart_cleanse_target(target, player_party if caster in player_party else enemy_party)
+			if ailing:
+				retargeted.append(ailing)
+		elif is_smart_mp:
+			var drained = smart_mp_target(target, player_party if caster in player_party else enemy_party)
+			if drained:
+				retargeted.append(drained)
 		else:
 			# Healing/support targets allies
 			var new_target = _retarget_ally(caster, target, is_revival)
 			if new_target:
 				retargeted.append(new_target)
+
+	## An all-enemies move lands on the whole opposing side, whoever queued it: the enemy ladder names one target.
+	if is_offensive and not retargeted.is_empty():
+		var first: Combatant = retargeted[0]
+		retargeted = DamageRules.landing_targets(ability, retargeted, player_party if first in player_party else enemy_party)
 
 	## Cover Ally fired on BASIC ATTACKS ONLY, so a protector was bypassed by any
 	## monster leading with an ability — 66 of 99 carry a single-target physical,
@@ -4971,6 +6806,25 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array) -> 
 		retargeted[0] = _maybe_cover_ally(caster, retargeted[0])
 
 	if retargeted.size() == 0 and targets.size() > 0:
+		## Smart-retarget came up empty: nobody down to Raise, or nobody hurt to heal.
+		## Named distinctly from the generic fizzle below — these are a correct guess
+		## resolving to "no one needed it", not a target dying mid-queue.
+		if is_revival:
+			print("%s holds %s - everyone is standing" % [caster.combatant_name, ability["name"]])
+			battle_log_message.emit("[color=gray]%s holds %s — everyone is standing.[/color]" % [caster.combatant_name, ability["name"]])
+			return
+		if is_smart_heal:
+			print("%s holds %s - no one needs it" % [caster.combatant_name, ability["name"]])
+			battle_log_message.emit("[color=gray]%s holds %s — no one needs it.[/color]" % [caster.combatant_name, ability["name"]])
+			return
+		if is_smart_cleanse:
+			print("%s holds %s - no one is ailing" % [caster.combatant_name, ability["name"]])
+			battle_log_message.emit("[color=gray]%s holds %s — no one is ailing.[/color]" % [caster.combatant_name, ability["name"]])
+			return
+		if is_smart_mp:
+			print("%s holds %s - no one needs MP" % [caster.combatant_name, ability["name"]])
+			battle_log_message.emit("[color=gray]%s holds %s — no one needs MP.[/color]" % [caster.combatant_name, ability["name"]])
+			return
 		## Tick 173: ability fizzle in the log. Common scenario:
 		## party member queues an attack on an enemy, that enemy
 		## dies before the action fires (group_attack KO), and
@@ -4987,6 +6841,12 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array) -> 
 	# bare ability.mp_cost while can_use_ability (post-tick-374) checks
 	# the multiplied cost — a divergence that would let mp_efficiency
 	# pass the affordability gate then spend the unmultiplied amount.
+	## An ability's own ap_cost: a slot that no longer fits above the floor fizzles before anything is spent.
+	var slot_ap: int = 1 + AbilityCost.ap_for(caster, ability_id)
+	if slot_ap > 1 and not caster.can_brave(slot_ap):
+		battle_log_message.emit("[color=gray]%s doesn't have the AP for %s! (needs %d)[/color]" % [caster.combatant_name, ability["name"], slot_ap])
+		cast_fizzled.emit(caster, "NOT ENOUGH AP!")
+		return
 	var mp_cost = JobSystem.get_ability_mp_cost(caster, ability_id)
 	if not caster.spend_mp(mp_cost):
 		# Tick 221: surface MP shortfall to battle_log + push_warning. If we reach here, can_use_ability (line ~2653) said yes but spend_mp said no — that's a real divergence worth surfacing. Pre-fix print-only and the player saw nothing.
@@ -4998,13 +6858,15 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array) -> 
 	if mp_cost > 0:
 		_apply_lens_mp_tithe(caster)
 
-	# Actions cost 1 AP (cancels out natural gain for net 0)
-	caster.spend_ap(1)
+	# Actions cost 1 AP (cancels out natural gain for net 0), plus the ability's own ap_cost (checked before the MP spend).
+	caster.spend_ap(slot_ap)
 
 	action_executing.emit(caster, {"type": "ability", "ability_id": ability_id, "targets": retargeted})
-	var ability_log = "[color=white]%s[/color] uses [color=aqua]%s[/color]!" % [caster.combatant_name, ability["name"]]
+	var ability_name := str(ability.get("name", ""))
+	var bang := "" if ability_name.ends_with("!") or ability_name.ends_with("?") or ability_name.ends_with(".") else "!"
+	var ability_log = "[color=white]%s[/color] uses [color=aqua]%s[/color]%s" % [caster.combatant_name, ability_name, bang]
 	battle_log_message.emit(ability_log)
-	print("%s uses %s!" % [caster.combatant_name, ability["name"]])
+	print("%s uses %s%s" % [caster.combatant_name, ability_name, bang])
 
 	## Tick 406: track last cast so mimic_ability (copy_last_ability)
 	## can replay. Skip when the ability IS mimic_ability so a mimic
@@ -5014,9 +6876,49 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array) -> 
 		_last_ability_cast_id = ability_id
 		_last_ability_cast_caster = caster
 
+	## #763: wait for the projectile to land. Only the outermost cast waits (a Mimic replay nested inside
+	## an ability resolves right after its parent's impact).
+	var _impact_wait: float = _take_impact_hold()
+	if _impact_wait > 0.0 and _ability_exec_depth == 0:
+		## The post-action hold BattleScene set already counts the flight; don't pay it twice.
+		presentation_hold = maxf(0.0, presentation_hold - _impact_wait)
+		await get_tree().create_timer(_impact_wait).timeout
+		if not is_instance_valid(self) or not is_instance_valid(caster):
+			return
+		## A target may have left the field during the flight (fled, despawned by a scripted event).
+		retargeted = retargeted.filter(func(t): return is_instance_valid(t))
+	_ability_exec_depth += 1
+	_execute_ability_resolve(caster, ability_id, ability, ability_type, retargeted)
+	_ability_exec_depth -= 1
+
+
+## #502 Muses: a player Bard's petition (Lullaby, Battle Hymn, Discord, Riff) may be answered by its Muse.
+func _muse_answer(caster: Combatant, ability: Dictionary) -> void:
+	if not (caster in player_party):
+		return
+	var ans: Dictionary = MuseSystem.answer(caster, ability, MuseSystem.next_roll(), is_autobattle_enabled)
+	if ans.is_empty():
+		return
+	battle_log_message.emit("[color=violet]♪ %s answers the petition. %s[/color]" % [str(ans.get("name", "?")), MuseSystem.line_of(ans)])
+	_muse_appear(ans, "petition")
+
+
+## The one place a Muse's effect lands, for a petition and a cameo alike.
+func _muse_appear(m: Dictionary, how: String) -> void:
+	MusicMechanics.note_muse_appeared()
+	var touched: Array = MuseSystem.apply(m, player_party, enemy_party, float(MusicMechanics.balance("cameo_heal_pct", 0.10)))
+	for c in touched:
+		if str(m.get("status", "")) == "heal":
+			healing_done.emit(c, maxi(1, int(c.max_hp * float(MusicMechanics.balance("cameo_heal_pct", 0.10)))))
+	print("[MUSIC-MECH] muse=%s via=%s status=%s target=%s touched=%d round=%d" % [str(m.get("id", "")), how, str(m.get("status", "")), str(m.get("target", "")), touched.size(), current_round])
+	muse_answered.emit(str(m.get("id", "")), touched)
+
+
+func _execute_ability_resolve(caster: Combatant, ability_id: String, ability, ability_type, retargeted: Array) -> void:
 	match ability_type:
 		"physical":
 			_execute_physical_ability(caster, ability, retargeted)
+			_muse_answer(caster, ability)
 			# mug ("attack and steal in one action") authors success_rate + a
 			# steals flag, but the physical path never stole — the steal half was
 			# dead. Wire it here (same contained pattern as smoke_bomb's escape):
@@ -5046,6 +6948,8 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array) -> 
 			# fizzled. Same authored-but-unimplemented class as the
 			# evasion_up gap in tick 350.
 			_execute_support_ability(caster, ability, retargeted)
+			if str(ability_type) == "song":
+				_muse_answer(caster, ability)
 			# smoke_bomb authors guaranteed_escape alongside its blind effect —
 			# "guarantee escape or blind enemies". The support handler applied the
 			# blind but the escape half was dead (guaranteed_escape is only read in
@@ -5089,22 +6993,9 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array) -> 
 			push_warning("BattleManager._execute_ability: unhandled ability_type '%s' (ability '%s') — no execution branch matched" % [ability_type, ability.get("id", "?")])
 
 
-func _execute_physical_ability(caster: Combatant, ability: Dictionary, targets: Array) -> void:
-	# Pacify silences offensive abilities entirely.
-	if caster.has_status("pacify"):
-		battle_log_message.emit("[color=cyan]%s is pacified and cannot strike![/color]" % caster.combatant_name)
-		return
-
-	## Tick 437: scales_with field swaps the base stat. abilities.json
-	## authors:
-	##   guard_strike: scales_with=defense
-	##   throw_shuriken: scales_with=speed
-	##   last_stand_ability: scales_with=missing_hp (special — adds a
-	##     multiplier scaling with caster's missing HP)
-	## Pre-fix the field was never read — all three abilities used
-	## the default attack stat as base, so guard_strike on a high-
-	## defense tank dealt poverty damage instead of leveraging the
-	## tank's signature stat.
+## A physical ability's amount before crit and variance: the scales_with stat (fear halves it),
+## times damage_multiplier and the missing_hp factor. The executor and the preview both call this.
+func _physical_ability_amount(caster: Combatant, ability: Dictionary) -> int:
 	var scales_with: String = str(ability.get("scales_with", ""))
 	var base_damage: int
 	match scales_with:
@@ -5128,7 +7019,28 @@ func _execute_physical_ability(caster: Combatant, ability: Dictionary, targets: 
 		var max_mult: float = float(ability.get("max_multiplier", 5.0))
 		var missing_factor: float = 1.0 + (1.0 - hp_pct) * (max_mult - 1.0)
 		multiplier *= missing_factor
-	var crit_chance = ability.get("crit_chance", 0.0)
+	return int(base_damage * multiplier)
+
+
+func _execute_physical_ability(caster: Combatant, ability: Dictionary, targets: Array) -> void:
+	# Pacify silences offensive abilities entirely.
+	if caster.has_status("pacify"):
+		battle_log_message.emit("[color=cyan]%s is pacified and cannot strike![/color]" % caster.combatant_name)
+		return
+
+	## Tick 437: scales_with field swaps the base stat. abilities.json
+	## authors:
+	##   guard_strike: scales_with=defense
+	##   throw_shuriken: scales_with=speed
+	##   last_stand_ability: scales_with=missing_hp (special — adds a
+	##     multiplier scaling with caster's missing HP)
+	## Pre-fix the field was never read — all three abilities used
+	## the default attack stat as base, so guard_strike on a high-
+	## defense tank dealt poverty damage instead of leveraging the
+	## tank's signature stat.
+	## One owner for the pre-crit amount, so estimate_ability_breakdown quotes the stat this strike uses.
+	var pre_crit: int = int(_physical_ability_amount(caster, ability) * DamageRules.spread_factor(targets.size(), caster in enemy_party))
+	var crit_chance = DamageRules.ability_crit_chance(ability, _calculate_crit_chance(caster, _beat_bonus_for(caster)))
 	# Shadow Step guarantees the next attack, including a physical ability. A basic swing already does this.
 	if caster != null and caster.has_status("shadow_step"):
 		crit_chance = 1.0
@@ -5170,7 +7082,7 @@ func _execute_physical_ability(caster: Combatant, ability: Dictionary, targets: 
 			battle_log_message.emit("[color=cyan]%s is IMMUNE to physical — %s's strike passes through nothing![/color]" % [target.combatant_name, caster.combatant_name])
 			continue
 
-		var damage = int(base_damage * multiplier)
+		var damage = pre_crit
 		var is_crit = false
 
 		if randf() < crit_chance:
@@ -5181,8 +7093,9 @@ func _execute_physical_ability(caster: Combatant, ability: Dictionary, targets: 
 				_c3_clutch_crit = true
 
 		var phys_vrange = volatility.get_variance_range(caster) if volatility else Vector2(0.9, 1.1)
-		damage = int(damage * randf_range(phys_vrange.x, phys_vrange.y))
+		damage = int(damage * MusicMechanics.skewed_roll(phys_vrange.x, phys_vrange.y, randf(), is_autobattle_enabled))  # #502 music damage skew
 		damage = _apply_market_sense(caster, damage)
+		damage = _apply_music_aggression_damage(caster, damage)
 		damage = _apply_lens_execute_bonus(caster, target, damage)
 
 		## NO elemental modifier here, deliberately — and the evidence is THIS FUNCTION, not a
@@ -5478,9 +7391,7 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 	## ability is element-less (matches "no fire scroll, no fire
 	## bonus" intent).
 	if element != "":
-		var elem_bonus: float = _sum_equipment_special_effect(caster, element + "_damage_bonus")
-		if elem_bonus > 0.0:
-			multiplier *= elem_bonus
+		multiplier *= _element_damage_bonus(caster, element)
 		## Buff-side twin of the gear bonus — element_boost, from a support ability.
 		var elem_buff: float = _element_buff_bonus(caster, element)
 		if elem_buff > 0.0:
@@ -5500,10 +7411,14 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 	## all enemies for free, defeating the "catastrophic damage" /
 	## "20% recoil" tradeoff design.
 	var total_dealt_for_recoil: int = 0
+	var sig_braced := false
+	var sig_detonated := false
 
 	for target in targets:
 		if not target or not is_instance_valid(target) or not target.is_alive:
 			continue
+		var was_branded: bool = target.has_status(Combatant.EMBER_BRAND)
+		sig_braced = sig_braced or target.is_defending
 
 		# Invisible makes target untargetable; magic_block cancels the spell.
 		if target.has_status("invisible"):
@@ -5523,7 +7438,7 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 			_trigger_monster_counter(target, caster)
 			continue
 
-		var damage = int(base_damage * multiplier)
+		var damage = int(base_damage * multiplier * DamageRules.spread_factor(targets.size(), caster in enemy_party))
 		var mag_vrange = volatility.get_variance_range(caster) if volatility else Vector2(0.9, 1.1)
 		damage = int(damage * randf_range(mag_vrange.x, mag_vrange.y))
 		## Tick 437: damage_variance amplifies the magic-damage roll
@@ -5536,6 +7451,7 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 		if dmg_variance > 0.0:
 			damage = int(damage * randf_range(0.0, dmg_variance))
 		damage = _apply_market_sense(caster, damage)
+		damage = _apply_music_aggression_damage(caster, damage)
 		damage = _apply_lens_execute_bonus(caster, target, damage)
 
 		# Apply terrain + weather modifiers for elemental damage
@@ -5585,19 +7501,28 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 		var elemental_mod = target.calculate_elemental_modifier(element) if element != "" else 1.0
 		if ignores_resistance and elemental_mod < 1.0:
 			elemental_mod = 1.0
-		if element:
-			if ignores_resistance:
-				# Skip the elemental damage path so 0.5x resistance and
-				# 0.0x immunity don't get re-applied inside take_elemental_damage.
-				actual_damage = target.take_damage(damage, true)
+		## `hits` on a spell (temporal_strike: 2) was read only by the physical executor, so it landed once
+		## live while the grind looped it; struktured 2026-10-06: wire it. Each hit is its own take, popup
+		## and death check, as on the physical path; the total feeds drain, recoil and the log below.
+		var hits: int = max(1, int(ability.get("hits", 1)))
+		for hit_idx in range(hits):
+			if not target.is_alive:
+				break
+			var hit_damage: int = 0
+			if element:
+				if ignores_resistance:
+					# Skip the elemental damage path so 0.5x resistance and
+					# 0.0x immunity don't get re-applied inside take_elemental_damage.
+					hit_damage = target.take_damage(damage, true)
+				else:
+					hit_damage = target.take_elemental_damage(damage, element)
 			else:
-				actual_damage = target.take_elemental_damage(damage, element)
-		else:
-			actual_damage = target.take_damage(damage, true)
+				hit_damage = target.take_damage(damage, true)
+			actual_damage += hit_damage
+			damage_dealt.emit(target, hit_damage, false, element, elemental_mod)
 		if ignores_defense or ignores_resistance:
 			battle_log_message.emit("[color=magenta]✦ %s pierces through %s's defenses![/color]" % [caster.combatant_name, target.combatant_name])
 
-		damage_dealt.emit(target, actual_damage, false, element, elemental_mod)
 		## Tick 432: accumulate for damage_to_self_pct recoil.
 		total_dealt_for_recoil += actual_damage
 
@@ -5619,11 +7544,7 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 		## soul_reap / final_death from the reaper land here.
 		_maybe_apply_permadeath_on_kill(caster, target)
 
-		## Tick 423: the_absence heals from damage — but the data
-		## explicitly says holy magic bypasses ("Status effects,
-		## debuffs, and holy magic bypass this absorption"). Pass the
-		## element so the helper can skip when element=="holy".
-		_maybe_heal_from_damage(target, actual_damage, element)
+		## No _maybe_heal_from_damage here: the_absence heals from PHYSICAL damage only, so a spell bypasses it (struktured 2026-11-28).
 
 		## Tick 429: learns_from adaptive resistance. Increments the
 		## per-element counter for the target and adds a resistance
@@ -5665,9 +7586,12 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 				print("  → %s drains %d HP!" % [caster.combatant_name, drained])
 
 		# Apply status effect if ability has one — ONE owner, see _apply_ability_status
+		sig_detonated = sig_detonated or (was_branded and not target.has_status(Combatant.EMBER_BRAND))
 		_apply_ability_status(caster, target, ability)
 
 		_trigger_monster_counter(target, caster)
+
+	_say_signature_cast(caster, ability, sig_braced, sig_detonated)
 
 	## Tick 432: damage_to_self_pct caster recoil. Applied AFTER the
 	## per-target loop so the caster takes proportional damage to the
@@ -5677,9 +7601,10 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 	var dmg_to_self_pct: float = float(ability.get("damage_to_self_pct", 0.0))
 	if dmg_to_self_pct > 0.0 and total_dealt_for_recoil > 0 and caster != null and is_instance_valid(caster) and caster.is_alive:
 		var recoil: int = max(1, int(round(total_dealt_for_recoil * dmg_to_self_pct)))
-		caster.take_damage(recoil, true)
-		damage_dealt.emit(caster, recoil, false, "", 1.0)
-		battle_log_message.emit("[color=magenta]%s takes %d recoil from the overflow![/color]" % [caster.combatant_name, recoil])
+		## The popup and the log say what landed, not the pre-defense recoil (same fix as the group paths).
+		var recoil_landed: int = caster.take_damage(recoil, true)
+		damage_dealt.emit(caster, recoil_landed, false, "", 1.0)
+		battle_log_message.emit("[color=magenta]%s takes %d recoil from the overflow![/color]" % [caster.combatant_name, recoil_landed])
 
 	## Tick 456: summon ability lingering eidolon. abilities.json
 	## authors summon_duration on summon_ifrit/shiva/ramuh/bahamut
@@ -5739,7 +7664,39 @@ func estimate_attack_breakdown(attacker: Combatant, target: Combatant) -> Dictio
 	var formula: String = "ATK %d² ÷ (ATK %d + DEF %d) = %d" % [atk, atk, def_val, dmg]
 	if not is_equal_approx(lens, 1.0):
 		formula = "ATK %d ×execute %.2f = %d; %d² ÷ (%d + DEF %d) = %d" % [atk, lens, incoming, incoming, incoming, def_val, dmg]
-	return {"damage": dmg, "formula": formula + ", then ×variance ×crit"}
+	## The number is take_damage's own; the formula above is its defense step, the suffix the rest.
+	var landed: int = target.damage_preview(incoming, false)
+	formula += _target_side_clause(target, dmg, landed)
+	## A multi-strike attack (the Rogue) previews the sum of its strikes, each meeting its share of the defence as it lands.
+	var strikes: Array = attacker.basic_attack_strikes()
+	if strikes.size() > 1:
+		var total: int = 0
+		var parts: PackedStringArray = []
+		var scale_sum: float = 0.0
+		for st in strikes:
+			scale_sum += float(st["scale"])
+		for st in strikes:
+			var each: int = target.damage_preview(int(incoming * float(st["scale"])), false, float(st["scale"]) / scale_sum)
+			total += each
+			parts.append(str(each))
+		return {"damage": total, "formula": formula + "; %d strikes ×%s = %s = %d, then ×variance ×crit each" % [strikes.size(), str(strikes[0]["scale"]), " + ".join(parts), total]}
+	return {"damage": landed, "formula": formula + ", then ×variance ×crit"}
+
+
+## Names the target-side factors damage_preview applied after defense, for Formula Sight.
+func _target_side_clause(target: Combatant, after_defense: int, landed: int) -> String:
+	if landed == after_defense:
+		return ""
+	var tags: PackedStringArray = []
+	if target.get_incoming_damage_multiplier() != 1.0:
+		tags.append("vulnerable")
+	if target.is_defending:
+		tags.append("defending ×0.5")
+	if target.has_status("exposed"):
+		tags.append("exposed ×1.5")
+	if not is_equal_approx(float(GameState.game_constants.get("damage_multiplier", 1.0)), 1.0):
+		tags.append("damage dial")
+	return "; %s = %d" % [", ".join(tags), landed]
 
 
 func estimate_ability_damage(attacker: Combatant, target: Combatant, ability: Dictionary) -> int:
@@ -5762,8 +7719,11 @@ func estimate_ability_breakdown(attacker: Combatant, target: Combatant, ability:
 		stat_val = attacker.get_buffed_stat("magic", attacker.magic)
 		stat_name = "MAG"
 	else:
-		stat_val = attacker.get_buffed_stat("attack", attacker.attack)
-		stat_name = "ATK"
+		## The executor's own base: the scales_with stat, fear, missing HP. `stat_val` is then its amount at x1.0.
+		stat_val = _physical_ability_amount(attacker, ability.merged({"damage_multiplier": 1.0}, true))
+		stat_name = str(ability.get("scales_with", "attack")).to_upper().replace("_", " ")
+		if stat_name == "ATTACK":
+			stat_name = "ATK"
 
 	## Same pre-defense scale _execute_magic_ability bakes from <element>_damage_bonus and the element_boost buff. The "~N dmg" row quoted the unarmed hit while a Flame Sword's Fire landed at 1.5×.
 	var gear_mult := 1.0
@@ -5771,9 +7731,7 @@ func estimate_ability_breakdown(attacker: Combatant, target: Combatant, ability:
 	if is_magical:
 		var gear_element := str(ability.get("element", ""))
 		if gear_element != "":
-			var gear_bonus := _sum_equipment_special_effect(attacker, gear_element + "_damage_bonus")
-			if gear_bonus > 0.0:
-				gear_mult = gear_bonus
+			gear_mult = _element_damage_bonus(attacker, gear_element)
 			var elem_buff := _element_buff_bonus(attacker, gear_element)
 			if elem_buff > 0.0:
 				buff_mult = elem_buff
@@ -5818,10 +7776,16 @@ func estimate_ability_breakdown(attacker: Combatant, target: Combatant, ability:
 	var def_name: String = "MDEF" if is_magical else "DEF"
 	var mitigated = int((incoming * incoming) / float(max(1, incoming + def_val)))
 	formula += "; %d² ÷ (%d + %s %d) = %d" % [incoming, incoming, def_name, def_val, mitigated]
-	return {"damage": max(1, mitigated), "formula": formula}
+	var landed: int = target.damage_preview(incoming, is_magical)
+	formula += _target_side_clause(target, max(1, mitigated), landed)
+	## Both executors read `hits` (magic since 2026-10-06): one take_damage per hit, same amount each.
+	var hits: int = max(1, int(ability.get("hits", 1)))
+	if hits > 1:
+		formula += " ×%d hits = %d" % [hits, landed * hits]
+	return {"damage": landed * hits, "formula": formula}
 
 
-func _calculate_crit_chance(attacker: Combatant) -> float:
+func _calculate_crit_chance(attacker: Combatant, beat_bonus: float = 0.0) -> float:
 	"""Calculate critical hit chance based on speed and equipment"""
 	## Tick 381: shadow_step status → guaranteed crit. Return 1.0 up
 	## front and skip the rest of the calc. The swing does not remove the
@@ -5833,8 +7797,8 @@ func _calculate_crit_chance(attacker: Combatant) -> float:
 	# Base crit chance is 5%
 	var base_crit = 0.05
 
-	# Speed adds to crit chance (each 10 speed = +1% crit)
-	var speed_bonus = attacker.speed * 0.01
+	# Speed adds to crit chance: each point of speed is +1% in the shipped mode (DamageRules.crit_mode), on a 5% base, capped at 50%.
+	var speed_bonus = DamageRules.speed_crit_bonus(float(attacker.speed), _archetype_level(attacker))
 
 	## Tick 375: read PassiveSystem's accumulated crit_chance mod
 	## instead of hardcoding a check for the "critical_strike" passive.
@@ -5877,7 +7841,123 @@ func _calculate_crit_chance(attacker: Combatant) -> float:
 				crit_buff += (float(b.get("modifier", 1.0)) - 1.0)
 
 	# Cap at 50% crit chance
-	return min(base_crit + speed_bonus + passive_bonus + equip_bonus + crit_buff, 0.50)
+	## #502: the battle music's mood shifts everyone's crit chance (negative on mellow tracks), floored at 0.
+	var music_shift: float = MusicRhythm.music_crit_total(MusicMechanics.crit_shift(is_autobattle_enabled), beat_bonus)  # beat-timed bonus, capped
+	return maxf(0.0, min(base_crit + speed_bonus + passive_bonus + equip_bonus + crit_buff + music_shift, DamageRules.crit_cap()))
+
+
+# ---- #502 music-driven mechanics (numbers in data/music_mechanics.json, rules in MusicMechanics.gd) ----
+
+## Lean an enemy's own AI pick by the battle music: intense turns a Default/support turn into an attack,
+## mellow turns a plain attack into a Default. Never invents abilities; a non-enemy is left alone.
+func _apply_music_aggro(combatant: Combatant, action: Dictionary, alive_enemies: Array, quiet: bool = false) -> Dictionary:
+	if action.is_empty() or combatant == null or not (combatant in enemy_party):
+		return action
+	var kind: String = ""
+	var target_type: String = ""
+	if str(action.get("type", "")) == "ability":
+		var row: Dictionary = JobSystem.get_ability(str(action.get("ability_id", "")))
+		kind = str(row.get("type", ""))
+		target_type = str(row.get("target_type", ""))
+	var is_boss: bool = bool(combatant.get_meta("is_boss", false))
+	## Aggression re-weights offense vs defense first; the intensity lean below is unchanged.
+	## Roll only when the music actually leans, so an off or neutral bed never shifts the battle's random sequence.
+	var lean: String = ""
+	if MusicMechanics.aggression(is_autobattle_enabled) != 0.0:
+		lean = MusicMechanics.aggression_swap(str(action.get("type", "")), kind, target_type, is_boss, randf(), is_autobattle_enabled)
+	if lean == "":
+		lean = MusicMechanics.aggro_lean(str(action.get("type", "")), kind, is_boss, randf(), is_autobattle_enabled)
+	if lean == "attack":
+		var foes: Array = alive_enemies.filter(func(e): return e != null and is_instance_valid(e) and e.is_alive)
+		if foes.is_empty():
+			return action
+		if not quiet:
+			battle_log_message.emit("[color=#ff9a6b]The music riles %s up: it attacks![/color]" % combatant.combatant_name)
+		return _lock_action_to_taunter(combatant, {"type": "attack", "combatant": combatant, "target": _choose_target(combatant, foes, {}), "speed": _compute_action_speed(combatant, "attack"), "music_lean": "attack"}, foes)
+	if lean == "defer":
+		if not quiet:
+			battle_log_message.emit("[color=#8fc7ff]The music calms %s: it holds back.[/color]" % combatant.combatant_name)
+		return {"type": "defer", "combatant": combatant, "speed": _compute_action_speed(combatant, "defer"), "music_lean": "defer"}
+	return action
+
+
+## Music aggression scales an ENEMY's outgoing damage (party untouched). 1.0 when off or neutral.
+func _apply_music_aggression_damage(attacker: Combatant, damage: int) -> int:
+	if attacker == null or not (attacker in enemy_party) or damage <= 0:
+		return damage
+	var f: float = MusicMechanics.enemy_damage_factor(bool(attacker.get_meta("is_boss", false)), is_autobattle_enabled)
+	return damage if f == 1.0 else maxi(1, int(round(damage * f)))
+
+
+## ---- Beat-timed crits (MusicRhythm.gd): sampled when the player CONFIRMS, spent by that round's physical hits ----
+
+signal beat_hit(combatant: Combatant, kind: String)
+var _beat_bonus: Dictionary = {}  # instance_id -> {round, bonus}
+
+
+func _is_beat_eligible(action: Dictionary) -> bool:
+	var t: String = str(action.get("type", ""))
+	if t == "attack":
+		return true
+	return t == "ability" and str(JobSystem.get_ability(str(action.get("ability_id", ""))).get("type", "")) == "physical"
+
+
+func _stamp_beat(combatant: Combatant, eligible: bool) -> void:
+	if combatant == null:
+		return
+	_beat_bonus.erase(combatant.get_instance_id())
+	if not eligible or not (combatant in player_party):
+		return
+	var j: Dictionary = MusicRhythm.judge_now(false)
+	if str(j.get("kind", "")) == "":
+		return
+	_beat_bonus[combatant.get_instance_id()] = {"round": current_round, "bonus": float(j.get("bonus", 0.0))}
+	battle_log_message.emit("[color=#ffe07a]%s strikes %s![/color]" % [combatant.combatant_name, "on the downbeat" if j["kind"] == "downbeat" else "on the beat"])
+	print("[MUSIC-RHYTHM] %s %s miss=%.0fms bonus=%.2f" % [combatant.combatant_name, j["kind"], float(j.get("miss_ms", 0.0)), float(j.get("bonus", 0.0))])
+	beat_hit.emit(combatant, str(j["kind"]))
+
+
+## This round's beat bonus for a party attacker, 0 otherwise.
+func _beat_bonus_for(attacker: Combatant) -> float:
+	if attacker == null or not (attacker in player_party):
+		return 0.0
+	var b: Variant = _beat_bonus.get(attacker.get_instance_id(), null)
+	if not (b is Dictionary) or int((b as Dictionary).get("round", -1)) != current_round:
+		return 0.0
+	return float((b as Dictionary).get("bonus", 0.0))
+
+
+func _party_has_bard() -> bool:
+	for m in player_party:
+		if m != null and is_instance_valid(m) and m.is_alive and m.has_method("job_id_key") and str(m.job_id_key()) == "bard":
+			return true
+	return false
+
+
+## Round start: latch the audible track's mood (logged when it changes), then roll a Muse cameo.
+func _music_mechanics_round_start() -> void:
+	if not MusicMechanics.is_enabled(is_autobattle_enabled):
+		return
+	if MusicMechanics.latch_round():
+		var i: float = MusicMechanics.intensity(is_autobattle_enabled)
+		var crit_pts: int = int(round(MusicMechanics.crit_shift(is_autobattle_enabled) * 100.0))
+		var what: String = "foes press the attack" if i > 0.0 else ("foes hang back" if i < 0.0 else "no sway")
+		battle_log_message.emit("[color=#d7b8ff]Music: %s (%s) - %s, crit %+d%%.[/color]" % [MusicMechanics.mood_label(i), MusicMechanics.latched_instrument(), what, crit_pts])
+		print("[MUSIC-MECH] round %d mood stem=%s intensity=%.2f instrument=%s crit_shift=%.3f" % [current_round, MusicMechanics.latched_stem(), i, MusicMechanics.latched_instrument(), MusicMechanics.crit_shift(is_autobattle_enabled)])
+	var muse: Dictionary = MusicMechanics.roll_cameo(current_round, _party_has_bard(), randf(), is_autobattle_enabled)
+	if not muse.is_empty():
+		apply_music_cameo(muse)
+
+
+## A music cameo: the lead instrument's Muse turns up on its own. Public so tests and debug can fire one.
+func apply_music_cameo(muse: Dictionary) -> void:
+	if muse.is_empty():
+		return
+	battle_log_message.emit("[color=#ffd76b]Cameo! %s the %s plays the %s.[/color]" % [str(muse.get("name", "?")), str(muse.get("creature", "musician")), str(muse.get("instrument", "music")).replace("_", " ")])
+	var line: String = MuseSystem.line_of(muse)
+	if line != "":
+		battle_log_message.emit("[color=#ffd76b]%s[/color]" % line)
+	_muse_appear(muse, "cameo")
 
 
 ## Tick 457: walk the attacker's three equipment slots, look up
@@ -5888,6 +7968,19 @@ func _calculate_crit_chance(attacker: Combatant) -> float:
 ## (evasion_bonus, poison_chance, sleep_chance, status_resistance,
 ## steal_bonus, <elem>_damage_bonus, <elem>_resistance) can reuse
 ## the same helper as they get wired in follow-up ticks.
+## One element's damage scale for a caster: gear's <element>_damage_bonus times a passive's (undead_affinity's dark), each only when authored.
+func _element_damage_bonus(caster: Combatant, element: String) -> float:
+	var out := 1.0
+	var gear := _sum_equipment_special_effect(caster, element + "_damage_bonus")
+	if gear > 0.0:
+		out *= gear
+	if caster != null and is_instance_valid(caster) and caster.has_method("_get_passive_meta_effect_sum"):
+		var passive: float = caster._get_passive_meta_effect_sum(element + "_damage_bonus")
+		if passive > 0.0:
+			out *= passive
+	return out
+
+
 func _sum_equipment_special_effect(combatant: Combatant, key: String) -> float:
 	if combatant == null or not is_instance_valid(combatant):
 		return 0.0
@@ -5945,7 +8038,7 @@ func earns_exp_while_dead(combatant: Combatant) -> bool:
 func _award_stolen_gold(caster: Combatant, target: Combatant, verb: String = "stole") -> void:
 	if caster == null or not is_instance_valid(caster) or target == null or not is_instance_valid(target):
 		return
-	var gold_amount: int = randi_range(5, 50) * (1 + int(target.max_hp / STEAL_GOLD_HP_DIVISOR))
+	var gold_amount: int = randi_range(5, 50) * (1 + int(target.max_hp / (target.x10_ratio() * STEAL_GOLD_HP_DIVISOR)))
 	if not (caster in player_party):
 		battle_log_message.emit("[color=gray]%s rifles through %s's pack and comes up empty.[/color]" % [
 			caster.combatant_name, target.combatant_name])
@@ -5955,6 +8048,9 @@ func _award_stolen_gold(caster: Combatant, target: Combatant, verb: String = "st
 	print("  → Stole %d gold from %s!" % [credited, target.combatant_name])
 	battle_log_message.emit("[color=yellow]%s %s %d gold from %s![/color]" % [
 		caster.combatant_name, verb, credited, target.combatant_name])
+	# Every other gold gain cues this (victory count-up, treasure chests); a steal credited it in silence.
+	if SoundManager:
+		SoundManager.play_pickup("gold_pickup")
 
 
 ## The ONE place a steal rate is composed. Two paths roll for a steal — the pure Steal handler and Mug's physical branch — and each grew its own inline clamp, so tick 462 wired thiefs_glove into one and the steal_boost passive reached one. A Rogue equipping a passive promising "+30% steal success" got it on Steal and not on Mug, which reads as randomness rather than as a bug.
@@ -6156,7 +8252,8 @@ func heal_cast_amount(caster: Combatant, ability: Dictionary) -> int:
 	var base: int = int(ability.get("heal_amount", 0))
 	if base <= 0 or caster == null:
 		return 0
-	return int(base * (1.0 + caster.get_buffed_stat("magic", caster.magic) / 20.0))
+	## heal_amount is authored in x10 units: (ratio + MAG/20) is today's (1 + MAG/20) converted to this level.
+	return int(base * (caster.x10_ratio() + caster.get_buffed_stat("magic", caster.magic) / 20.0))
 
 
 ## What this heal will add to THIS target, so a menu quotes the number the cast will deliver.
@@ -6191,9 +8288,10 @@ func _execute_healing_ability(caster: Combatant, ability: Dictionary, targets: A
 			continue  # already at full HP — skip the "recovers 0 HP" log + +0 popup (parity with the MP-restore fix)
 		any_healed = true
 		healing_done.emit(target, healed)
-		var heal_log = "  → [color=white]%s[/color] recovers [color=%s]%d[/color] HP!" % [target.combatant_name, AccessibilityPalette.bonus_bbcode(), healed]
+		var full: String = " (full)" if target.current_hp >= target.max_hp else ""
+		var heal_log = "  → [color=white]%s[/color] recovers [color=%s]%d[/color] HP%s!" % [target.combatant_name, AccessibilityPalette.bonus_bbcode(), healed, full]
 		battle_log_message.emit(heal_log)
-		print("  → %s recovers %d HP!" % [target.combatant_name, healed])
+		print("  → %s recovers %d HP%s!" % [target.combatant_name, healed, full])
 	if not any_healed:
 		battle_log_message.emit("[color=gray]%s's heal fizzles — no one needed it.[/color]" % caster.combatant_name)
 
@@ -6208,10 +8306,20 @@ func _execute_revival_ability(caster: Combatant, ability: Dictionary, targets: A
 	## Matches the _execute_healing_ability emit shape.
 	var revive_pct = ability.get("revive_percentage", 50)
 
+	var any_revived: bool = false
+	var refused: Array[String] = []
 	for target in targets:
 		if not target or not is_instance_valid(target) or target.is_alive:
 			continue
 
+		## revive() refuses a permakilled ally and the emits below fired regardless — a green popup
+		## plus "is revived with 0 HP!" over a corpse that never stood up. Say what happened instead.
+		if not target.can_be_revived():
+			refused.append(str(target.combatant_name))
+			print("  → %s is permakilled; revive refused" % target.combatant_name)
+			continue
+
+		any_revived = true
 		var revive_hp = int(target.max_hp * revive_pct / 100.0)
 		target.revive(revive_hp)
 		# The actual HP after revive may differ from revive_hp due
@@ -6222,6 +8330,12 @@ func _execute_revival_ability(caster: Combatant, ability: Dictionary, targets: A
 		var revive_log: String = "  → [color=%s]%s[/color] is revived with [color=%s]%d[/color] HP!" % [_bonus, target.combatant_name, _bonus, target.current_hp]
 		battle_log_message.emit(revive_log)
 		print("  → %s is revived with %d HP!" % [target.combatant_name, target.current_hp])
+
+	## One line per refused ally, after the loop, so a mixed target set still reports both halves.
+	for who in refused:
+		battle_log_message.emit("[color=gray]%s is beyond reviving — that death is permanent.[/color]" % who)
+	if not any_revived and refused.is_empty():
+		battle_log_message.emit("[color=gray]%s's revival finds no one to raise.[/color]" % caster.combatant_name)
 
 
 ## Named debuffs. A stat modifier below 1.0 is not enough: volatility_down is 0.5 and lands as a buff.
@@ -6258,7 +8372,11 @@ func _support_harm_lands(target: Combatant, chance: float) -> bool:
 ## The predicate decides. Wards and ally buffs keep the raw roll.
 func _support_roll_lands(target: Combatant, effect: String, chance: float) -> bool:
 	if support_effect_is_harmful(effect):
-		return _support_harm_lands(target, chance)
+		var landed: bool = _support_harm_lands(target, chance)
+		if not landed:
+			status_resisted.emit(target, effect)
+			battle_log_message.emit("[color=gray]%s resists %s.[/color]" % [target.combatant_name, effect.replace("_", " ")])
+		return landed
 	return randf() < chance
 
 
@@ -6268,6 +8386,8 @@ func _status_arm_lands(target: Combatant, effect: String, chance: float) -> bool
 
 
 func _execute_support_ability(caster: Combatant, ability: Dictionary, targets: Array) -> void:
+	if caster != null and is_instance_valid(caster) and str(caster.get_meta("_face_signature", "")) == str(ability.get("id", "_")):
+		_signature_say(caster, str(ability["id"]), "hit")
 	var effect = ability.get("effect", "")
 	var duration = ability.get("duration", 3)
 	## The generic buff/debuff arms (the masterite_* family) author `modifier`, not `stat_modifier`,
@@ -6357,6 +8477,7 @@ func _execute_support_ability(caster: Combatant, ability: Dictionary, targets: A
 				if target and is_instance_valid(target) and target.is_alive:
 					target.add_buff("Praesidium", "defense", stat_modifier, duration)
 					battle_log_message.emit("[color=cyan]%s gains Protect![/color] (DEF +%d%% for %d turns)" % [target.combatant_name, int((stat_modifier - 1.0) * 100), duration])
+					_apply_armor_thorns(target, ability, duration)
 		## Shell — the magic mirror of Protect. take_damage reads magic_defense for magical hits and defense for physical ones, so Protect gave no magic mitigation and nothing raised magic_defense at all: soul_wail could sap it, no ability restored it.
 		"magic_defense_up":
 			for target in targets:
@@ -6520,7 +8641,7 @@ func _execute_support_ability(caster: Combatant, ability: Dictionary, targets: A
 				if target and is_instance_valid(target) and target.is_alive:
 					target.add_status("damage_absorb", duration)
 					if ability.has("absorb_amount"):
-						target.set_meta("_damage_absorb_budget", maxi(0, int(ability["absorb_amount"])))
+						target.set_meta("_damage_absorb_budget", maxi(0, roundi(float(ability["absorb_amount"]) * target.x10_ratio())))
 					elif target.has_meta("_damage_absorb_budget"):
 						target.remove_meta("_damage_absorb_budget")
 					battle_log_message.emit("[color=%s]%s will absorb damage as healing![/color] (%d turns)" % [AccessibilityPalette.bonus_bbcode(), target.combatant_name, duration])
@@ -6713,7 +8834,7 @@ func _execute_support_ability(caster: Combatant, ability: Dictionary, targets: A
 				var cost_refund: int = int(negated_ability.get("mp_cost", 0))
 				if cost_refund > 0:
 					_last_ability_cast_caster.restore_mp(cost_refund)
-				battle_log_message.emit("[color=magenta]✦ %s negates %s's %s![/color]" % [caster.combatant_name, _last_ability_cast_caster.combatant_name, _last_ability_cast_id.capitalize().replace("_", " ")])
+				battle_log_message.emit("[color=magenta]✦ %s negates %s's %s![/color]" % [caster.combatant_name, _last_ability_cast_caster.combatant_name, _ability_display_name(_last_ability_cast_id)])
 				_last_ability_cast_id = ""
 				_last_ability_cast_caster = null
 		## Tick 405: break_mind_swap (release_binding ability — Time
@@ -6784,12 +8905,21 @@ func _execute_support_ability(caster: Combatant, ability: Dictionary, targets: A
 				if target and is_instance_valid(target) and target.is_alive:
 					if _first_steal_guaranteed(target) or randf() < effective_rate:
 						_award_stolen_gold(caster, target)
+						steal_resolved.emit(caster, target, true)
 						# Boss-specific steal_response (msg 2474): a successful steal against a target with a monsters.json steal_response definition triggers its mechanical effect exactly once per fight (Lockward's vault-crack = defense-break to 50%). Cowir-main's Option 2. Subsequent steals still succeed for gold; only the response is one-shot.
 						_apply_steal_response(target)
 					else:
 						print("  → %s failed to steal from %s!" % [caster.combatant_name, target.combatant_name])
 						battle_log_message.emit("[color=gray]%s couldn't steal anything from %s.[/color]" % [caster.combatant_name, target.combatant_name])
+						steal_resolved.emit(caster, target, false)
+						# A whiff, and it sounded the same as a success — BattleScene picks by effect name and cannot know which happened.
+						if SoundManager:
+							SoundManager.play_battle("attack_miss")
 		"cleanse":
+			## status_cured.ogg was composed and NOTHING played it: the cue is keyed `cured` while the
+			## effect is named `cleanse`, so no status_<effect> lookup could ever reach it, and
+			## BattleScene's arm played the generic buff instead (@cowir-story found the orphan).
+			var any_cleansed := false
 			for target in targets:
 				if target and is_instance_valid(target) and target.is_alive:
 					var cleansed: Array[String] = []
@@ -6802,9 +8932,22 @@ func _execute_support_ability(caster: Combatant, ability: Dictionary, targets: A
 						if "doom" not in cleansed:
 							cleansed.append("doom")
 					if cleansed.size() > 0:
+						any_cleansed = true
+						if Combatant.EMBER_BRAND in cleansed and _signature_speaker(Combatant.EMBER_BRAND) != null:
+							_signature_say(_signature_speaker(Combatant.EMBER_BRAND), Combatant.EMBER_BRAND, "counter")
 						battle_log_message.emit("[color=cyan]%s cleansed %s![/color] (%s)" % [caster.combatant_name, target.combatant_name, ", ".join(cleansed)])
 					else:
 						battle_log_message.emit("[color=gray]%s has no ailments to cleanse.[/color]" % target.combatant_name)
+			## ONCE per cure ACTION, outside both loops — four ailments off two allies is one cure, and
+			## a per-status cue would be four plays of which the 80 ms cooldown swallows three, so the
+			## log would read "1" either way and only the SUPPRESSED trace could tell them apart.
+			## Cued HERE rather than in BattleScene because this is the only place that knows whether
+			## an ailment actually came off: a cure that cured nothing must not sound like one.
+			if SoundManager:
+				if any_cleansed:
+					SoundManager.play_status("cured")
+				else:
+					SoundManager.play_battle("buff")
 		"regen":
 			## Tick 436: honor authored regen_per_turn override.
 			## regenerate ability authors 40 (flat) but pre-fix the
@@ -6997,7 +9140,7 @@ func _execute_scan_effect(caster: Combatant, targets: Array) -> void:
 		if t is Combatant and t.is_alive:
 			t.set_meta("intel_revealed", true)
 			hit = true
-			if t.has_meta("monster_type") and BestiarySystem:
+			if BestiarySystem.records(t):
 				BestiarySystem.mark_seen(str(t.get_meta("monster_type")))
 			battle_log_message.emit("[color=#88ccff]🔍 %s scans %s — weaknesses exposed![/color]" % [caster.combatant_name, t.combatant_name])
 	if not hit:
@@ -7065,9 +9208,21 @@ func _replay_last_ability(caster: Combatant, targets: Array) -> void:
 	if _last_ability_cast_id == "":
 		battle_log_message.emit("[color=gray]%s reaches for a memory... but there's nothing to mimic yet.[/color]" % caster.combatant_name)
 		return
-	battle_log_message.emit("[color=magenta]✦ %s mimics %s![/color]" % [caster.combatant_name, _last_ability_cast_id.capitalize().replace("_", " ")])
+	battle_log_message.emit("[color=magenta]✦ %s mimics %s![/color]" % [caster.combatant_name, _ability_display_name(_last_ability_cast_id)])
 	## Replay with the caster as the new source and the same targets — "do what they did".
 	_execute_ability(caster, _last_ability_cast_id, targets)
+
+
+## A meta ability applies its status HERE, not through an action the cue dispatch can see:
+## BattleScene keys on ability.effect and four of these arms carry none, so status_mind_swap /
+## status_controlled / status_permakilled were authored, on disk, and never once played. The cue
+## is centralised rather than the APPLICATION, because two guards derive the engine's status set
+## from the quoted-literal application shape, and wrapping it made them report the opposite of
+## the truth. Do not write that shape in prose here: a guard scans this file for it and a comment
+## naming one invents a status (measured — my first wording added a phantom called `literal`).
+func _cue_status(status: String) -> void:
+	if SoundManager:
+		SoundManager.play_status(status)
 
 
 func _execute_meta_ability(caster: Combatant, ability: Dictionary, targets: Array) -> void:
@@ -7190,6 +9345,7 @@ func _execute_meta_ability(caster: Combatant, ability: Dictionary, targets: Arra
 			for target in targets:
 				if target and is_instance_valid(target) and target.is_alive:
 					target.add_status("mind_swap", int(ability.get("duration", 5)))
+					_cue_status("mind_swap")
 					## Tick 442: stash the controller so the
 					## shared_damage passive (boss_damage_share
 					## meta_effect) can find them when the boss takes
@@ -7225,6 +9381,7 @@ func _execute_meta_ability(caster: Combatant, ability: Dictionary, targets: Arra
 			for target in targets:
 				if target and is_instance_valid(target) and target.is_alive:
 					target.add_status("controlled", int(ability.get("duration", 1)))
+					_cue_status("controlled")
 					battle_log_message.emit("[color=magenta]✦ %s overrides %s's control![/color]" % [caster.combatant_name, target.combatant_name])
 			GameState.add_corruption(corruption_risk)
 		"ng_plus_warp":
@@ -7325,12 +9482,14 @@ func _execute_meta_ability(caster: Combatant, ability: Dictionary, targets: Arra
 			if caster != null and is_instance_valid(caster) and caster.is_alive:
 				caster.die()
 				caster.add_status("permakilled")
+				_cue_status("permakilled")
 				battle_log_message.emit("[color=%s]☠ %s has been PERMANENTLY KILLED![/color]" % [AccessibilityPalette.penalty_bbcode(), caster.combatant_name])
 			# Targets die + permakilled (same shape as permanent_death).
 			for target in targets:
 				if target and is_instance_valid(target) and target.is_alive:
 					target.die()
 					target.add_status("permakilled")
+					_cue_status("permakilled")
 					battle_log_message.emit("[color=%s]☠ %s has been PERMANENTLY KILLED![/color]" % [AccessibilityPalette.penalty_bbcode(), target.combatant_name])
 			GameState.add_corruption(corruption_risk)
 		## Tick 398: corrupt_save (save_deletion ability — boss-only
@@ -7387,6 +9546,7 @@ func _execute_meta_ability(caster: Combatant, ability: Dictionary, targets: Arra
 			for target in targets:
 				if target and is_instance_valid(target) and target.is_alive:
 					target.add_status("stun", ts_dur)
+					_cue_status("stun")
 					battle_log_message.emit("[color=magenta]✦ Time stops for %s![/color] (stunned for %d turns)" % [target.combatant_name, ts_dur])
 		"permanent_death":
 			print("  → %s casts PERMAKILL!" % caster.combatant_name)
@@ -7395,11 +9555,14 @@ func _execute_meta_ability(caster: Combatant, ability: Dictionary, targets: Arra
 				if target and is_instance_valid(target) and target.is_alive:
 					target.die()
 					target.add_status("permakilled")
+					_cue_status("permakilled")
 					# permakill's second promise: the SPECIES never spawns again (enemies only — PCs carry no monster_type)
 					var pk_type: String = str(target.get_meta("monster_type", "")) if target.has_meta("monster_type") else ""
 					if pk_type != "" and GameState and not pk_type in GameState.permakilled_monster_types:
 						GameState.permakilled_monster_types.append(pk_type)
-						battle_log_message.emit("[color=magenta]The %s species has been UNWRITTEN. It will not respawn.[/color]" % pk_type.capitalize())
+						## Named from its data, as its panel names it: "cartographer_wraith".capitalize() read "The Cartographer Wraith species", and a The-name doubled its article.
+						var pk_name := _monster_display_name(pk_type)
+						battle_log_message.emit("[color=magenta]%s%s species has been UNWRITTEN. It will not respawn.[/color]" % ["" if pk_name.begins_with("The ") else "The ", pk_name])
 					print("  → %s has been PERMANENTLY KILLED!" % target.combatant_name)
 					# Tick 238: penalty BBCode (permadeath).
 					battle_log_message.emit("[color=%s]☠ %s has been PERMANENTLY KILLED![/color]" % [AccessibilityPalette.penalty_bbcode(), target.combatant_name])
@@ -7413,6 +9576,26 @@ func _execute_meta_ability(caster: Combatant, ability: Dictionary, targets: Arra
 			# shipped.
 			print("  → Unknown meta effect: %s" % meta_effect)
 			push_warning("BattleManager._execute_meta_ability: unknown meta_effect '%s' (ability '%s') applied no mechanical change" % [meta_effect, ability.get("id", "?")])
+
+
+## One escape try per round (Flee's own odds, refused in a boss fight); everyone else heals the weakest ally if they can, else Defers.
+func _retreat_action(combatant: Combatant, alive_allies: Array) -> Dictionary:
+	if escape_allowed and _retreat_escape_round != current_round:
+		_retreat_escape_round = current_round
+		return {"type": "retreat", "combatant": combatant, "speed": _compute_action_speed(combatant, "defer")}
+	var weakest: Combatant = null
+	for a in alive_allies:
+		if a is Combatant and (weakest == null or a.get_hp_percentage() < weakest.get_hp_percentage()):
+			weakest = a
+	if weakest != null and weakest.current_hp < weakest.max_hp:
+		for ability_id in combatant.get_known_abilities():
+			var ab: Dictionary = JobSystem.get_ability(str(ability_id))
+			if str(ab.get("type", "")) == "healing" and str(ab.get("target_type", "")) in ["single_ally", "all_allies"] \
+					and JobSystem.can_use_ability(combatant, str(ability_id)):
+				var t: Array[Combatant] = [weakest]
+				return {"type": "ability", "combatant": combatant, "ability_id": str(ability_id), "targets": t,
+					"speed": _compute_action_speed(combatant, "ability")}
+	return {"type": "defer", "combatant": combatant, "speed": _compute_action_speed(combatant, "defer")}
 
 
 func _execute_escape_ability(caster: Combatant, ability: Dictionary) -> void:
@@ -7437,9 +9620,15 @@ func _execute_escape_ability(caster: Combatant, ability: Dictionary) -> void:
 		battle_log_message.emit("[color=gray]%s failed to escape.[/color]" % caster.combatant_name)
 
 
+## MP a restore ability gives each recipient before the max-MP clamp. The executor and the Advance
+## queue's budget both read this, so a queued Channel credits exactly what it will restore.
+func _mp_restore_amount(ability: Dictionary) -> int:
+	return int(ability.get("mp_amount", 5))
+
+
 func _execute_mp_restore_ability(caster: Combatant, ability: Dictionary, targets: Array = []) -> void:
 	"""Free-Move MP restore: honors ability.target_type (self / single_ally / all_allies)."""
-	var amount: int = ability.get("mp_amount", 5)
+	var amount: int = _mp_restore_amount(ability)
 	var target_type: String = ability.get("target_type", "self")
 	var recipients: Array[Combatant] = []
 	match target_type:
@@ -7470,6 +9659,19 @@ func _execute_mp_restore_ability(caster: Combatant, ability: Dictionary, targets
 		battle_log_message.emit("[color=gray]%s's MP restore fizzles — everyone's already full.[/color]" % caster.combatant_name)
 
 
+## The name the item menu shows, via the one shared resolver (data first, the id in words only for an id nothing
+## knows): building it from the id said "Phoenix Down" where the menu says "Resurgo Plume" (ai 21928).
+func _item_display_name(item_id: String) -> String:
+	return ItemNameResolver.resolve(item_id)
+
+
+## The ability twin (controller 21937): abilities.json "name" (thundaga is "Fulmen Maximum"), not the resolver, which
+## checks ITEMS first and would name an ability by an item sharing its id. The id in words only for an unknown id.
+func _ability_display_name(ability_id: String) -> String:
+	var shown := str(JobSystem.get_ability(ability_id).get("name", "")) if JobSystem else ""
+	return shown if shown != "" else ability_id.replace("_", " ").capitalize()
+
+
 func _execute_item(user: Combatant, item_id: String, targets: Array) -> void:
 	"""Execute item use (costs 1 AP)"""
 	if user in player_party:
@@ -7484,7 +9686,7 @@ func _execute_item(user: Combatant, item_id: String, targets: Array) -> void:
 		## Pre-fix print() only — character's turn was silently
 		## wasted with no in-game explanation.
 		print("%s doesn't have item: %s" % [user.combatant_name, item_id])
-		var item_display: String = item_id.replace("_", " ").capitalize()
+		var item_display: String = _item_display_name(item_id)
 		battle_log_message.emit("[color=gray]%s has no %s left.[/color]" % [user.combatant_name, item_display])
 		return
 
@@ -7498,6 +9700,18 @@ func _execute_item(user: Combatant, item_id: String, targets: Array) -> void:
 	if wants_escape and not escape_allowed:
 		print("  → Cannot escape from this battle!")
 		battle_log_message.emit("[color=gray]Cannot escape from this battle![/color]")
+		return
+
+	# Coward's Clause is field-only. Refuse before AP or consume, same contract as a
+	# boss-fight Smoke Bomb: the player must not spend the item to learn it won't fire.
+	if bool(item_effects.get("escape_dungeon", false)):
+		var why := "%s can't be used in battle" % _item_display_name(item_id)
+		if ItemSystem:
+			var specific := str(ItemSystem.ineffective_use_reason(item_id, targets, true))
+			if specific != "":
+				why = specific
+		print("  → %s" % why)
+		battle_log_message.emit("[color=gray]%s[/color]" % why)
 		return
 
 	## Tick 361: route enemy-targeting damage items (holy_water,
@@ -7514,28 +9728,88 @@ func _execute_item(user: Combatant, item_id: String, targets: Array) -> void:
 		or item_target_type == ItemSystem.TargetType.ALL_ENEMIES
 	)
 
+	## Single-ally heal items get the same CTB smart-retarget inference as abilities
+	## (struktured 2026-10-03); other single-ally items (pure buffs) keep the plain retarget.
+	var all_ally_item: bool = item_target_type == ItemSystem.TargetType.ALL_ALLIES
+	var is_heal_item: bool = not is_revival_item and not targets_enemies and not all_ally_item and _item_effects_heal(item_effects)
+	## A Mega Potion reaches every ally once; re-aiming each full one used to stack its heal on the most hurt.
+	var is_group_heal_item: bool = not is_revival_item and all_ally_item and _item_effects_heal(item_effects)
+
 	# Auto-retarget: revival items need dead allies; damage items need
 	# alive enemies; everything else (heals/cures/buffs) needs alive allies.
 	var retargeted: Array[Combatant] = []
 	for t in targets:
 		if t is Combatant:
 			if is_revival_item:
-				# Revival items should keep dead targets, not retarget to alive
-				if not t.is_alive:
-					retargeted.append(t)
+				var smart_revive_target = _smart_retarget_revive(user, t)
+				if smart_revive_target:
+					retargeted.append(smart_revive_target)
 			elif targets_enemies:
 				var new_enemy = _retarget_enemy(user, t)
 				if new_enemy and not retargeted.has(new_enemy):
 					retargeted.append(new_enemy)
+			elif is_heal_item:
+				var smart_heal_target = _smart_retarget_heal(user, t, item_id)
+				if smart_heal_target:
+					retargeted.append(smart_heal_target)
 			else:
 				var new_target = _retarget_ally(user, t, false)
 				if new_target:
 					retargeted.append(new_target)
 
-	if retargeted.size() == 0 and targets.size() > 0:
-		# Tick 221: symmetric battle-log surface with _execute_ability's fizzle path (line ~2690). Item targets all died between selection and execution — player needs to know why nothing happened.
+	## An all-ally heal reaches the user's whole living side once, whatever list was queued: autobattle names one ally.
+	if is_group_heal_item:
+		retargeted.clear()
+		for m in (player_party if user in player_party else enemy_party):
+			if is_instance_valid(m) and m is Combatant and m.is_alive:
+				retargeted.append(m)
+		if not retargeted.any(func(m): return _heal_would_help(m, item_id)):
+			retargeted.clear()
+
+	# Cheese It! wall: an all-enemy item can hit the minions, but not the covered Rat King.
+	if targets_enemies and not retargeted.is_empty():
+		var side: Array = enemy_party if user in player_party else player_party
+		if item_target_type == ItemSystem.TargetType.ALL_ENEMIES:
+			var expanded: Array = DamageRules.legal_hostile_targets(side, side)
+			if not expanded.is_empty():
+				retargeted.clear()
+				for body in expanded:
+					if body is Combatant:
+						retargeted.append(body)
+		else:
+			var legal_items: Array = DamageRules.legal_hostile_targets(retargeted, side)
+			retargeted.clear()
+			for body in legal_items:
+				if body is Combatant:
+					retargeted.append(body)
+
+	# An empty list used to miss this check, so use_item still printed and the bag still lost the item. Escape does not need a body.
+	if retargeted.is_empty() and not wants_escape:
+		## Smart-retarget came up empty: nobody down to revive, or nobody hurt to heal —
+		## a correct guess resolving to "no one needed it", named distinctly from a
+		## generic fizzle (which still means the item was wasted and consumed below).
+		var item_display: String = _item_display_name(item_id)
+		if is_revival_item:
+			## "everyone is standing" is false when a corpse IS present and merely unraisable, which
+			## is now how a permakilled-only party reaches here. Name the real reason; keep the item.
+			var ally_party: Array = player_party if user in player_party else enemy_party
+			var unraisable: bool = false
+			for m in ally_party:
+				if is_instance_valid(m) and not m.is_alive and not m.can_be_revived():
+					unraisable = true
+					break
+			if unraisable:
+				print("%s holds %s - the fallen are beyond reviving" % [user.combatant_name, item_display])
+				battle_log_message.emit("[color=gray]%s holds %s — the fallen are beyond reviving.[/color]" % [user.combatant_name, item_display])
+				return
+			print("%s holds %s - everyone is standing" % [user.combatant_name, item_display])
+			battle_log_message.emit("[color=gray]%s holds %s — everyone is standing.[/color]" % [user.combatant_name, item_display])
+			return
+		if is_heal_item or is_group_heal_item:
+			print("%s holds %s - no one needs it" % [user.combatant_name, item_display])
+			battle_log_message.emit("[color=gray]%s holds %s — no one needs it.[/color]" % [user.combatant_name, item_display])
+			return
 		print("%s's item fizzles - no valid targets!" % user.combatant_name)
-		var item_display: String = item_id.replace("_", " ").capitalize()
 		battle_log_message.emit("[color=gray]%s's %s fizzles — no valid targets.[/color]" % [user.combatant_name, item_display])
 		return
 
@@ -7561,7 +9835,7 @@ func _execute_item(user: Combatant, item_id: String, targets: Array) -> void:
 		## battle-log surface too.
 		print("Failed to use item: %s" % item_id)
 		push_warning("[BattleManager] _execute_item: ItemSystem.use_item returned false for '%s' — item not consumed, turn wasted" % item_id)
-		battle_log_message.emit("[color=gray]Failed to use %s.[/color]" % item_id.replace("_", " ").capitalize())
+		battle_log_message.emit("[color=gray]Failed to use %s.[/color]" % _item_display_name(item_id))
 
 
 ## Victory/defeat conditions
@@ -7576,7 +9850,7 @@ func _check_victory_conditions() -> bool:
 	if player_party.is_empty() and enemy_party.is_empty():
 		return true
 	## Validity-first suppresses a freed-member SCRIPT ERROR; the verdict is identical either way
-	var players_alive = player_party.any(func(p): return is_instance_valid(p) and p.is_alive)
+	var players_alive = _party_is_standing()
 	var enemies_alive = enemy_party.any(func(e): return is_instance_valid(e) and e.is_alive)
 
 	if not players_alive:
@@ -7802,11 +10076,18 @@ func _roll_permanent_injury(combatant: Combatant) -> Dictionary:
 
 
 func _on_combatant_died(combatant: Combatant) -> void:
+	# Every death path (counter, Reflect, status, a normal blow) emits died, so this is the shared flush.
+	_drop_remaining_actions_for(combatant)
+	if combatant.has_meta("_cadence") and BossCadence.is_charging(combatant.get_meta("_cadence", {})):
+		combatant.set_meta("_cadence", BossCadence.fresh_state())
+		boss_charge_changed.emit(combatant, false)
 	# deferred: died fires inside take_damage, before the killing blow's damage line prints
 	call_deferred("_print_defeat_line", combatant.combatant_name)
 	# Track party member KOs for permanent injury system
 	if combatant in player_party and combatant not in _ko_this_battle:
 		_ko_this_battle.append(combatant)
+	elif not (combatant in player_party):
+		call_deferred("_dispatch_enemy_felled_party_line", combatant.combatant_name)
 
 
 func _print_defeat_line(name_text: String) -> void:
@@ -7885,7 +10166,7 @@ func execute_autobattle_for_current() -> void:
 ## Per-character autobattle helpers
 func _get_character_id(combatant: Combatant) -> String:
 	"""Get character ID for autobattle system (lowercase, underscore-separated)"""
-	return combatant.combatant_name.to_lower().replace(" ", "_")
+	return combatant.rules_id()
 
 
 ## ═══════════════════════════════════════════════════════════════════════
@@ -8059,8 +10340,21 @@ func _get_counter_action(combatant: Combatant, strategy: String, allies: Array, 
 	return {}  # No counter available
 
 
+## Reasons already spoken this autobattle turn, so one cause cannot repeat per queued action.
+var _autobattle_refusals_said: Dictionary = {}
+
+
+## One line per distinct reason per turn: the Advance loop converts up to FIVE actions, so a silenced caster would otherwise repeat one refusal five times into a six-line panel.
+func _say_autobattle_refusal(reason: String) -> void:
+	if _autobattle_refusals_said.has(reason):
+		return
+	_autobattle_refusals_said[reason] = true
+	battle_log_message.emit("[color=gray]%s[/color]" % reason)
+
+
 func _process_grid_autobattle(combatant: Combatant) -> void:
 	"""Process grid-based autobattle for a player character"""
+	_autobattle_refusals_said.clear()
 	var is_player_controlled = combatant in player_party
 	var allies = player_party if is_player_controlled else enemy_party
 	var enemies = enemy_party if is_player_controlled else player_party
@@ -8119,6 +10413,8 @@ func _process_grid_autobattle(combatant: Combatant) -> void:
 				sub_action["item_id"] = converted["item_id"]
 			advance_actions.append(sub_action)
 
+	advance_actions = _affordable_advance(combatant, advance_actions)
+
 	if advance_actions.size() == 0:
 		# All actions failed, defer
 		var defer_action = {
@@ -8150,6 +10446,48 @@ func _process_grid_autobattle(combatant: Combatant) -> void:
 		print("%s (autobattle) advances with %d actions" % [combatant.combatant_name, (ruled["actions"] as Array).size()])
 
 	_end_selection_turn()
+
+
+## Whether a queued MP restore lands on its own caster: self and party restores always do; a
+## single-ally one (Pray) only when aimed at the caster, or with no target (the executor's fallback).
+func _restore_reaches_caster(ability: Dictionary, action: Dictionary, caster: Combatant) -> bool:
+	match str(ability.get("target_type", "self")):
+		"self", "all_allies":
+			return true
+		"single_ally":
+			var targets: Array = action.get("targets", [])
+			var target = action.get("target", null)
+			if targets.is_empty() and target == null:
+				return true
+			return target == caster or targets.has(caster)
+	return false
+
+
+## Each rule action converts on its own against the full MP and bag, so a script could queue three
+## Fires on MP for one. Walk the queue in order as the executor will spend it (restores that reach the
+## caster credit MP, capped at max) and drop what the turn cannot pay for, rather than burn its AP.
+func _affordable_advance(combatant: Combatant, actions: Array[Dictionary]) -> Array[Dictionary]:
+	var kept: Array[Dictionary] = []
+	var mp: int = combatant.current_mp
+	var bag: Array = consumable_bag(combatant)
+	var used: Dictionary = {}
+	for a in actions:
+		var aid: String = str(a.get("ability_id", ""))
+		var iid: String = str(a.get("item_id", ""))
+		if aid != "":
+			var cost: int = JobSystem.get_ability_mp_cost(combatant, aid)
+			if cost > mp:
+				continue
+			mp -= cost
+			var ability: Dictionary = JobSystem.get_ability(aid)
+			if str(ability.get("type", "")) == "mp_restore" and _restore_reaches_caster(ability, a, combatant):
+				mp = mini(combatant.max_mp, mp + _mp_restore_amount(ability))
+		elif iid != "":
+			if int(used.get(iid, 0)) >= ItemSystem.party_item_count(bag, iid):
+				continue
+			used[iid] = int(used.get(iid, 0)) + 1
+		kept.append(a)
+	return kept
 
 
 func _convert_autobattle_action(combatant: Combatant, action_data: Dictionary, allies: Array, enemies: Array) -> Dictionary:
@@ -8195,8 +10533,18 @@ func _convert_autobattle_action(combatant: Combatant, action_data: Dictionary, a
 			if not JobSystem.can_use_ability(combatant, ability_id):
 				## Names the real reason — silence is now a second way this fails, and blaming MP
 				## for a boss debuff sends the next reader to the wrong system.
-				var why: String = "silenced" if combatant.has_status("silence") else "MP %d" % combatant.current_mp
+				var silenced: bool = combatant.has_status("silence")
+				var mp_cost: int = JobSystem.get_ability_mp_cost(combatant, ability_id)
+				var why: String = "silenced" if silenced else "MP %d/%d" % [combatant.current_mp, mp_cost]
 				print("[AUTOBATTLE] Cannot use ability: %s (%s)" % [ability_id, why])
+				## _execute_ability emits this refusal; the pre-check only printed it, so a scripted caster defended with no reason on screen. No defer claim here: the Advance loop calls this too and its other actions still run.
+				var ability_name: String = str(ability.get("name", ability_id))
+				var reason: String = "%s can't use %s right now." % [combatant.combatant_name, ability_name]
+				if silenced:
+					reason = "%s is silenced — %s won't come out!" % [combatant.combatant_name, ability_name]
+				elif combatant.current_mp < mp_cost:
+					reason = "%s hasn't the MP for %s." % [combatant.combatant_name, ability_name]
+				_say_autobattle_refusal(reason)
 				return {}
 			# Tick 111: if the action explicitly carries a `targets` key
 			# (AutobattleSystem always does for abilities) but the array
@@ -8227,6 +10575,8 @@ func _convert_autobattle_action(combatant: Combatant, action_data: Dictionary, a
 			if ItemSystem.party_item_count(consumable_bag(combatant), item_id) <= 0:
 				## Routine (the player ran out), but the ability arm logs its routine MP case too.
 				print("[AUTOBATTLE] Item not held: %s" % item_id)
+				## The original report was a Potion rule deferring silently ON SCREEN; a print never reached the player, so this is the refusal that complaint actually names.
+				_say_autobattle_refusal("%s has no %s left." % [combatant.combatant_name, ItemNameResolver.resolve(item_id)])
 				return {}
 			# Tick 111: same empty-targets handling as ability — if the
 			# autobattle rule explicitly produced an empty targets list,
@@ -8471,15 +10821,36 @@ func _resolve_party_automation_tier() -> String:
 	return "autobattle" if living > 0 and scripted == living else ""
 
 
-func _update_boss_dialogue_phase(combatant: Combatant) -> void:
+## Persona lookup: explicit override first (set by dungeon subclass via llm_persona_id meta), else monster_type.
+func _boss_persona_id(combatant: Combatant) -> String:
+	var persona_id: String = str(combatant.get_meta("llm_persona_id", ""))
+	if persona_id != "":
+		return persona_id
+	var monster_id: String = str(combatant.get_meta("monster_type", ""))
+	## A boss id is not always its persona ("fire_dragon" -> "pyrroth"): monsters.json authors that
+	## bridge and only spawn_forced_enemies read it, so dungeon bosses arrived with no persona at all.
+	if monster_id != "" and EncounterSystem != null and not EncounterSystem.monster_database.is_empty():
+		var row: Dictionary = EncounterSystem.monster_database.get(monster_id, {})
+		var mapped: String = str(row.get("boss_llm_persona_id", ""))
+		if mapped != "":
+			return mapped
+	return monster_id
+
+
+## The current intent's authored bias over this boss's own abilities (boss_dialogue.json). {} for no intent or none authored.
+func _intent_ability_bias(combatant: Combatant) -> Dictionary:
+	var intent: String = str(combatant.get_meta("llm_intent", ""))
+	var boss_dlg = get_node_or_null("/root/BossDialogue")
+	if intent == "" or boss_dlg == null or not boss_dlg.has_method("intent_bias"):
+		return {}
+	return boss_dlg.intent_bias(_boss_persona_id(combatant), intent)
+
+
+func _update_boss_dialogue_phase(combatant: Combatant, quiet: bool = false) -> void:
 	var boss_dlg = get_node_or_null("/root/BossDialogue")
 	if boss_dlg == null:
 		return
-	# Persona lookup: explicit override first (set by dungeon subclass via
-	# llm_persona_id meta), else monster_type, else combatant_name.
-	var persona_id: String = combatant.get_meta("llm_persona_id", "")
-	if persona_id == "":
-		persona_id = combatant.get_meta("monster_type", "")
+	var persona_id: String = _boss_persona_id(combatant)
 	if persona_id == "":
 		return
 	if not boss_dlg.has_entry(persona_id):
@@ -8508,16 +10879,19 @@ func _update_boss_dialogue_phase(combatant: Combatant) -> void:
 	var intent_id: String = pick.get("intent_id", "")
 	if intent_id != "":
 		combatant.set_meta("llm_intent", intent_id)
+	## The grind asks for the posture alone: no taunt, no log line, and never the model (headless never calls it).
+	if quiet:
+		return
 	var taunt: String = pick.get("taunt_line", "")
 	# On the very first phase advance also surface a phase-transition line
 	# from data (if authored) — gives bosses a vocal "you bleed me twice"
 	# moment instead of only an intent taunt.
 	var transition_line: String = boss_dlg.get_phase_transition_line(persona_id, new_phase)
 	if transition_line != "" and last_phase > 0:
-		battle_log_message.emit("[color=%s]%s: \"%s\"[/color]" % [AccessibilityPalette.penalty_bbcode(), combatant.combatant_name, transition_line])
+		_log_boss_line(combatant, transition_line)
 		boss_taunt.emit(combatant, transition_line)
 	if taunt != "":
-		battle_log_message.emit("[color=%s]%s: \"%s\"[/color]" % [AccessibilityPalette.penalty_bbcode(), combatant.combatant_name, taunt])
+		_log_boss_line(combatant, taunt)
 		boss_taunt.emit(combatant, taunt)
 
 	# The boss notices nobody is deciding. ONCE per battle by design — an
@@ -8529,7 +10903,7 @@ func _update_boss_dialogue_phase(combatant: Combatant) -> void:
 			var auto_line: String = boss_dlg.get_automation_line(persona_id, auto_tier)
 			if auto_line != "":
 				combatant.set_meta("boss_noticed_automation", true)
-				battle_log_message.emit("[color=%s]%s: \"%s\"[/color]" % [AccessibilityPalette.penalty_bbcode(), combatant.combatant_name, auto_line])
+				_log_boss_line(combatant, auto_line)
 				boss_taunt.emit(combatant, auto_line)
 
 	# Phase 1: strategic-intent refinement. The deterministic pick above
@@ -8542,6 +10916,11 @@ func _update_boss_dialogue_phase(combatant: Combatant) -> void:
 	# isn't blocked by a 1–5s HTTP round-trip.
 	if llm_available and _should_use_llm_strategy(persona_id):
 		_refine_boss_intent_async(combatant, persona_id, new_phase, boss_dlg)
+
+
+## A boss line in the battle log under the boss's name, with the authored "Name: '...'" wrapper removed so it is not signed twice.
+func _log_boss_line(combatant: Combatant, line: String) -> void:
+	battle_log_message.emit("[color=%s]%s: \"%s\"[/color]" % [AccessibilityPalette.penalty_bbcode(), combatant.combatant_name, DialoguePrompts.spoken_line(line)])
 
 
 ## Returns true when LLM strategy is opt-in AND the persona is on the
@@ -8592,9 +10971,13 @@ func _refine_boss_intent_async(
 	var ctx := _build_boss_intent_context(combatant, persona_id, phase, boss_dlg)
 	if ctx == null:
 		return
-	var refined: Dictionary = await boss_dlg.pick_intent_async(ctx)
+	var serial: int = battle_serial
+	var asked_live: bool = _battle_is_live()
+	var refined: Dictionary = await boss_dlg.pick_intent_async(ctx, {"cancel_token": _llm_token_for("boss_intent", asked_live)})
 	if not is_instance_valid(combatant):
 		return  # Boss died / battle ended while the LLM was thinking.
+	if _line_moment_passed(serial, "boss_intent", asked_live):
+		return
 	# Tick 123: also drop the refined taunt if the boss died during
 	# the await. is_instance_valid above only catches the freed-node
 	# case (battle scene tore down); a boss that's dead but not yet
@@ -8619,7 +11002,7 @@ func _refine_boss_intent_async(
 	var refined_taunt: String = str(refined.get("taunt_line", ""))
 	if refined_taunt.is_empty():
 		return
-	battle_log_message.emit("[color=%s]%s: \"%s\"[/color]" % [AccessibilityPalette.penalty_bbcode(), combatant.combatant_name, refined_taunt])
+	_log_boss_line(combatant, refined_taunt)
 	boss_taunt.emit(combatant, refined_taunt)
 
 
@@ -8643,6 +11026,12 @@ func _build_boss_intent_context(
 	if gs_clock != null and gs_clock.has_method("get_time_of_day_name"):
 		ctx.time_of_day = str(gs_clock.get_time_of_day_name())
 	ctx.party_automation = _resolve_party_automation_tier()
+	var cadence_cfg := _cadence_config(combatant)
+	if not cadence_cfg.is_empty():
+		var clock: Dictionary = combatant.get_meta("_cadence", {})
+		ctx.signature_id = str(cadence_cfg["signature"])
+		ctx.signature_in = BossCadence.turns_to_release(clock, cadence_cfg)
+		ctx.charging = BossCadence.is_charging(clock)
 
 	for member in player_party:
 		if member == null:
@@ -8883,9 +11272,7 @@ func _on_boss_jailbreak_succeeded(boss_id: String, vulnerability_id: String, con
 	for e in enemy_party:
 		if not is_instance_valid(e) or not e.is_alive:
 			continue
-		var persona_id: String = e.get_meta("llm_persona_id", "")
-		if persona_id == "":
-			persona_id = e.get_meta("monster_type", "")
+		var persona_id: String = _boss_persona_id(e)
 		if persona_id == boss_id:
 			boss = e
 			break
@@ -8968,9 +11355,7 @@ func try_player_jailbreak_directive(directive_text: String) -> bool:
 	for e in enemy_party:
 		if not is_instance_valid(e) or not e.is_alive:
 			continue
-		var persona_id: String = e.get_meta("llm_persona_id", "")
-		if persona_id == "":
-			persona_id = e.get_meta("monster_type", "")
+		var persona_id: String = _boss_persona_id(e)
 		if persona_id != "" and boss_dlg.has_entry(persona_id):
 			return boss_dlg.try_apply_jailbreak(persona_id, directive_text)
 	return false
@@ -8991,20 +11376,12 @@ func _resolve_gloat_boss_persona() -> String:
 	for e in enemy_party:
 		if not is_instance_valid(e):
 			continue
-		var is_boss: bool = false
-		if e.has_meta("is_boss") and e.get_meta("is_boss"):
-			is_boss = true
-		elif e.has_meta("is_miniboss") and e.get_meta("is_miniboss"):
-			is_boss = true
-		var persona_id: String = e.get_meta("llm_persona_id", "")
-		if persona_id == "":
-			persona_id = e.get_meta("monster_type", "")
+		var persona_id: String = _boss_persona_id(e)
 		if persona_id == "":
 			continue
-		# An explicit persona handle (set by a dungeon subclass) counts as a boss
-		# even without the is_boss meta; otherwise require the boss/miniboss flag.
-		if not is_boss and not e.has_meta("llm_persona_id"):
-			continue
+		## An authored boss_dialogue section IS the boss test — every section in that file belongs to
+		## a boss or a duel miniboss. Requiring is_boss/llm_persona_id on top kept every dungeon
+		## boss silent, because the encounter spawn path sets neither.
 		if boss_dlg.has_entry(persona_id):
 			return persona_id
 	return ""
@@ -9026,12 +11403,13 @@ func _resolved_boss_had_key_stolen(persona_id: String) -> bool:
 
 ## Fire-and-forget gloat dispatcher called from end_battle. Resolves the boss
 ## persona, computes the DETERMINISTIC scripted fallback synchronously, and:
-##   - LLM unavailable → emits boss_gloat_line immediately with the fallback.
+##   - LLM unavailable, or turbo → emits boss_gloat_line immediately with the fallback.
 ##   - LLM available    → kicks off an async coroutine (NOT awaited here, so the
-##                        battle-end flow never blocks) that re-narrates the line
-##                        and emits boss_gloat_line on arrival. The coroutine's
-##                        own fallback is the same scripted pool line, so even an
-##                        LLM failure mid-flight yields a non-empty line.
+##                        battle-end flow never blocks) that emits ONE line: the
+##                        re-narration if it lands within GLOAT_WAIT_SEC, else the
+##                        scripted line at that deadline. A slow backend (cloud BYOK,
+##                        a cold model) used to emit nothing until it answered, so a
+##                        results screen closed first lost the gloat entirely.
 ## No-op (no signal) when there is no qualifying boss or no scripted line exists
 ## for the resolved persona — graceful degradation, never an empty gloat.
 func _dispatch_boss_gloat(victory: bool) -> void:
@@ -9065,33 +11443,58 @@ func _dispatch_boss_gloat(victory: bool) -> void:
 	if llm_node and llm_node.has_method("is_available"):
 		llm_available = llm_node.is_available()
 
-	if not llm_available:
+	if not llm_available or turbo_mode:
 		# Deterministic path — ship the scripted pool line immediately.
-		boss_gloat_line.emit(fallback, victory)
+		_emit_boss_gloat(fallback, victory)
 		return
 
 	# LLM available — capture the context snapshot NOW (enemy_party is about to
 	# be cleared by _cleanup_battle) and hand off to the async producer. We do
 	# NOT await: end_battle stays synchronous and non-blocking.
 	var boss_name: String = _resolve_boss_display_name(persona_id)
-	var prompt: String = _build_gloat_prompt(persona_id, boss_name, victory)
+	var prompt: String = _build_gloat_prompt(persona_id, boss_name, victory, fallback)
+	boss_gloat_pending = true
 	_produce_boss_gloat_async(prompt, fallback, victory)
 
 
-## Async LLM producer. Awaits LLMService.complete with the scripted line as the
-## guaranteed fallback, then emits boss_gloat_line. Detached from end_battle so
-## the main thread is never blocked. If the LLM is cancelled (scene change) or
-## times out, complete() returns the fallback — so the emitted line is ALWAYS
-## non-empty and ALWAYS personality-appropriate.
+## Detached from end_battle; emits EXACTLY ONE line: the model's within GLOAT_WAIT_SEC (wall clock), else the scripted one then.
 func _produce_boss_gloat_async(prompt: String, fallback: String, victory: bool) -> void:
 	var llm_node = get_node_or_null("/root/LLMService")
 	if llm_node == null or not llm_node.has_method("complete"):
-		boss_gloat_line.emit(fallback, victory)
+		_emit_boss_gloat(fallback, victory)
 		return
-	var line: Variant = await llm_node.complete(prompt, fallback)
-	var text: String = str(line).strip_edges()
+	var spoken := {"done": false}
+	## The gloat owns its token: it must outlive end_battle, but once the scripted line speaks a late reply only holds the slot.
+	var tok := {"cancelled": false}
+	## ignore_time_scale: the default battle pace runs the engine at 0.25, which would stretch a scaled wait fourfold.
+	get_tree().create_timer(GLOAT_WAIT_SEC, true, false, true).timeout.connect(func() -> void:
+		tok["cancelled"] = true
+		if not spoken["done"]:
+			spoken["done"] = true
+			_emit_boss_gloat(fallback, victory))
+	## Uncached: the cache only clears on an area change, and a duel loss retries on the same map, so a second identical
+	## gloat prompt (spotlight losses log no event to vary it) replayed the first reply word for word.
+	var line: Variant = await llm_node.complete(prompt, fallback, {"cache": false, "cancel_token": tok})
+	if spoken["done"]:
+		return
+	spoken["done"] = true
+	## complete() hands back the AUTHORED fallback verbatim on any failure; only the model's own words are cleaned, so a recorded line keeps its key.
+	var raw: String = str(line)
+	## Models overshoot a stated budget and break lines; the taunt and party line are clamped the same way.
+	var text: String = raw if raw == fallback else DialoguePrompts.clamp_display(DialoguePrompts.flatten_line(raw), DialoguePrompts.MAX_BOSS_GLOAT_CHARS)
 	if text == "":
 		text = fallback
+	_emit_boss_gloat(text, victory)
+
+
+## The gloat's name for DialoguePrompts.clean_model_text, the one rule every model-written line goes through.
+static func strip_wrapping_quotes(text: String) -> String:
+	return DialoguePrompts.clean_model_text(text)
+
+
+## The only emitter of boss_gloat_line: clears the pending flag on every path, so the results can never wait on a line that already spoke.
+func _emit_boss_gloat(text: String, victory: bool) -> void:
+	boss_gloat_pending = false
 	boss_gloat_line.emit(text, victory)
 
 
@@ -9100,7 +11503,7 @@ func _produce_boss_gloat_async(prompt: String, fallback: String, victory: bool) 
 ## autobattle-only? all-out attack?). The scripted pool line is the fallback so
 ## the LLM only ever RE-NARRATES a line that already works — it is never the
 ## rules engine and never touches story flags.
-func _build_gloat_prompt(persona_id: String, boss_name: String, victory: bool) -> String:
+func _build_gloat_prompt(persona_id: String, boss_name: String, victory: bool, voice_sample: String = "") -> String:
 	var recent_events: Array = []
 	var gs = get_node_or_null("/root/GameState")
 	if gs and "event_log" in gs and gs.event_log != null:
@@ -9108,8 +11511,17 @@ func _build_gloat_prompt(persona_id: String, boss_name: String, victory: bool) -
 
 	# Deterministic how-the-fight-went facts.
 	var facts: Array[String] = []
-	if _full_autobattle and _autobattle_player_turns > 0:
+	## RETROSPECTIVE, unlike _resolve_party_automation_tier's live toggle read: did automation WIN this fight, not is anyone deciding now.
+	var auto_tier: String = ""
+	var grind_g = get_node_or_null("/root/AutogrindSystem")
+	if grind_g != null and grind_g.has_method("is_battle_automated") and grind_g.is_battle_automated():
+		auto_tier = "autogrind"
+	elif _full_autobattle and _autobattle_player_turns > 0:
+		auto_tier = "autobattle"
+	if auto_tier == "autobattle":
 		facts.append("the party never lifted a finger — every move was automated (autobattle)")
+	elif auto_tier == "autogrind":
+		facts.append("nobody was even watching — an unattended autogrind session ran this fight")
 	if _all_out_attack_this_battle:
 		facts.append("the party pooled their power into an all-out group attack")
 	if _jailbreak_landed_this_battle:
@@ -9137,26 +11549,49 @@ func _build_gloat_prompt(persona_id: String, boss_name: String, victory: bool) -
 	if victory:
 		situation = (
 			"The PARTY has just DEFEATED this boss. Write what the boss says as it "
-			+ "falls — a final gloat, concession, or dark joke. Meta-aware: it may "
-			+ "remark on the player automating their way to victory."
+			+ "falls — a concession, a verdict, or a dark joke, in the boss's own temperament."
 		)
 	else:
 		situation = (
-			"The boss has just WIPED the entire party. Write its triumphant gloat "
-			+ "over the fallen heroes — cruel, smug, and meta-aware."
+			"The boss has just WIPED the entire party. Write what it says over them, "
+			+ "in its own temperament — whatever its persona makes of a win."
 		)
+	## The "lazy" line came from an UNCONDITIONAL invitation here: the model was told it may mock automation in a fight played by hand.
+	if auto_tier != "":
+		situation += (
+			"\nThe party automated this fight (see below). The boss may needle them for it, "
+			+ "but in ITS OWN voice and register — an examiner grades it, a tyrant sneers, "
+			+ "an optimizer may even approve. Never a stock villain's insult."
+		)
+	else:
+		situation += "\nThe player chose every action in this fight by hand; do not suggest otherwise."
+
+	var persona_block: String = ""
+	var boss_dlg_g = get_node_or_null("/root/BossDialogue")
+	if boss_dlg_g and boss_dlg_g.has_method("get_persona"):
+		var persona_text: String = str(boss_dlg_g.get_persona(persona_id)).strip_edges()
+		if persona_text != "":
+			persona_block = "\nPersona — stay in THIS voice, not a generic villain's:\n  %s\n" % DialoguePrompts.unrun_hyphens(persona_text)
+	var sample_block: String = ""
+	## Authored lines are "Name: 'text'"; the rules below forbid a speaker label, so the sample must not model one.
+	var sample_said: String = DialoguePrompts.spoken_line(voice_sample).strip_edges()
+	if sample_said != "":
+		sample_block = "\nOne of this boss's own lines for this moment (match its voice; do not copy it):\n  %s\n" % DialoguePrompts.unrun_hyphens(sample_said)
 
 	return (
 		"You are voicing a boss in a meta-aware JRPG called 'Cowardly Irregular'.\n"
 		+ "%s\n" % situation
 		+ "\n"
 		+ "Boss: %s\n" % boss_name
+		+ persona_block
+		+ sample_block
 		+ facts_block
 		+ events_block
 		+ "\n"
 		+ "Rules:\n"
 		+ "- Stay fully in character as the boss; first person.\n"
-		+ "- ONE short line, maximum 140 characters.\n"
+		+ "- ONE short line, maximum %d characters.\n" % DialoguePrompts.MAX_BOSS_GLOAT_CHARS
+		+ DialoguePrompts.HYPHEN_RUN_RULE % DialoguePrompts.MAX_HYPHEN_RUN_WORDS
 		+ "- Do NOT include the boss name or a speaker label.\n"
 		+ "- Respond with ONLY the line itself, no quotes, no JSON.\n"
 	)
@@ -9175,9 +11610,7 @@ func _resolve_boss_display_name(persona_id: String) -> String:
 	for e in enemy_party:
 		if not is_instance_valid(e):
 			continue
-		var pid: String = e.get_meta("llm_persona_id", "")
-		if pid == "":
-			pid = e.get_meta("monster_type", "")
+		var pid: String = _boss_persona_id(e)
 		if pid == persona_id and e.combatant_name != "":
 			return e.combatant_name
 	var boss_dlg = get_node_or_null("/root/BossDialogue")
@@ -9232,6 +11665,9 @@ func _maybe_fire_party_line(combatant: Combatant, event_kind: String, event_data
 		return
 	if not (combatant in player_party):
 		return
+	# A guest has no party-line voice.
+	if is_guest(combatant):
+		return
 	if not combatant.is_alive:
 		return
 	# Tick 120: do NOT short-circuit on party_llm_dialogue_enabled here.
@@ -9259,6 +11695,59 @@ func _maybe_fire_party_line(combatant: Combatant, event_kind: String, event_data
 	_run_party_line_async(combatant, event_kind, event_data)
 
 
+## A KO reads 0% and is already counted by _ko_this_battle, so the dip a REVIVED member survived is what this adds.
+func _on_hp_changed_for_low_water(_old_value: int, new_value: int, combatant: Combatant) -> void:
+	if combatant == null or not is_instance_valid(combatant) or not (combatant in player_party):
+		return
+	var cap: int = maxi(int(combatant.max_hp), 1)
+	_battle_low_water_pct = minf(_battle_low_water_pct, (float(maxi(new_value, 0)) / float(cap)) * 100.0)
+
+
+## Hooked to the SIGNAL, not to the five sites that set is_crit — a sixth damage path stays covered.
+func _on_damage_dealt_for_party_line(target: Combatant, _amount: int, is_crit: bool, _element: String, _elemental_mod: float) -> void:
+	if not is_crit or target == null or not is_instance_valid(target) or target in player_party:
+		return
+	_fire_moment_line(PartyCombatLineContext.EVENT_CRIT_LANDED, target.combatant_name)
+
+
+## Deferred by the caller: `died` fires inside take_damage, so the field is mid-update on arrival.
+func _dispatch_enemy_felled_party_line(enemy_name: String) -> void:
+	## The last enemy's death IS the victory, and _dispatch_victory_party_line speaks for it 4 lines later.
+	if _get_alive_enemies().is_empty():
+		return
+	_fire_moment_line(PartyCombatLineContext.EVENT_ENEMY_FELLED, enemy_name)
+
+
+## The acting PC speaks; damage_dealt carries no attacker, so current_combatant is who landed it.
+func _fire_moment_line(event_kind: String, target_name: String) -> void:
+	if current_state == BattleState.VICTORY or current_state == BattleState.DEFEAT or current_state == BattleState.INACTIVE:
+		return
+	var speaker: Combatant = current_combatant
+	if speaker == null or not is_instance_valid(speaker) or not (speaker in player_party) or not speaker.is_alive:
+		return
+	_maybe_fire_party_line(speaker, event_kind, {PartyCombatLineContext.MOMENT_TARGET: target_name})
+
+
+## The SPEAKER's own outcome, so a line can say "I levelled" instead of "somebody did".
+static func victory_line_payload(speaker_name: String, char_results: Array, rounds: int, one_shot: bool, low_water_pct: float = 100.0, anyone_fell: bool = false) -> Dictionary:
+	var leveled: bool = false
+	var learned: bool = false
+	for r in char_results:
+		if not (r is Dictionary) or str((r as Dictionary).get("name", "")) != speaker_name:
+			continue
+		leveled = bool((r as Dictionary).get("leveled_up", false))
+		learned = not ((r as Dictionary).get("learned_abilities", []) as Array).is_empty()
+		break
+	return {
+		PartyCombatLineContext.VICTORY_SELF_LEVELED: leveled,
+		PartyCombatLineContext.VICTORY_SELF_LEARNED: learned,
+		PartyCombatLineContext.VICTORY_ROUNDS: rounds,
+		PartyCombatLineContext.VICTORY_ONE_SHOT: one_shot,
+		PartyCombatLineContext.VICTORY_LOW_WATER: low_water_pct,
+		PartyCombatLineContext.VICTORY_ANYONE_FELL: anyone_fell,
+	}
+
+
 ## Pick the freshest alive PC to deliver the post-battle victory line.
 func _dispatch_victory_party_line() -> void:
 	if player_party.is_empty():
@@ -9273,7 +11762,9 @@ func _dispatch_victory_party_line() -> void:
 			speaker = m
 	if speaker == null:
 		return
-	_maybe_fire_party_line(speaker, "victory", {})
+	_maybe_fire_party_line(speaker, "victory", victory_line_payload(
+		speaker.combatant_name, _battle_results.get("char_results", []), current_round, _one_shot_achieved,
+		_battle_low_water_pct, not _ko_this_battle.is_empty()))
 
 
 ## Awaitable producer — kicks off the LLM call OR ships the scripted fallback line.
@@ -9282,17 +11773,58 @@ static func _party_line_wants_llm(llm_dialogue_on: bool, voice_test: bool) -> bo
 	return llm_dialogue_on and not voice_test
 
 
+## A pooled line's whole value is its pre-synthesized VOICE, and turbo or 4x+ suppresses the bubble
+## that would play it — so the slot is worth keeping rather than spending on text alone. Keyed to the
+## bubble's own threshold rather than a copy. The LLM call is NOT gated on this: its line still
+## reaches the battle log, which the player can read at speed.
+func _party_line_voice_can_be_heard() -> bool:
+	return not turbo_mode and Engine.time_scale < BattleSpeechBubble.SUPPRESS_TIME_SCALE
+
+
+func _battle_is_live() -> bool:
+	return not (current_state in [BattleState.VICTORY, BattleState.DEFEAT, BattleState.INACTIVE])
+
+
+## The token a line's request carries: cancelled no earlier than _line_moment_passed would drop its reply.
+func _llm_token_for(event_kind: String, asked_live: bool) -> Dictionary:
+	return _llm_battle_token if event_kind == "victory" or not asked_live else _llm_live_token
+
+
+## Cancels the asks whose replies can no longer land; live_only keeps victory lines, which may still speak.
+func _release_llm_asks(live_only: bool) -> void:
+	_llm_live_token["cancelled"] = true
+	_llm_live_token = {"cancelled": false}
+	if not live_only:
+		_llm_battle_token["cancelled"] = true
+		_llm_battle_token = {"cancelled": false}
+
+
+## A line awaited in a battle that has since ended or been replaced: end_battle stops the voice so it cannot talk over the results.
+func _line_moment_passed(serial: int, event_kind: String, asked_live: bool) -> bool:
+	if serial != battle_serial:
+		return true
+	if event_kind == "victory" or not asked_live:
+		return false
+	return not _battle_is_live()
+
+
 func _run_party_line_async(combatant: Combatant, event_kind: String, event_data: Dictionary) -> void:
+	var serial: int = battle_serial
+	var asked_live: bool = _battle_is_live()
 	var pp = get_node_or_null("/root/PartyPersonas")
 	var job_id: String = _resolve_party_job_id(combatant)
 	## Built first: tag eligibility needs it on every branch, LLM off included.
 	var ctx := _build_party_line_context(combatant, event_kind, event_data)
 	var fallback: String = ""
 	var fallback_key: String = event_kind
+	## -1 = nothing to record. The scripted line is picked on EVERY party line and spoken on only
+	## some of them, so its index is marked where it is EMITTED, never where it is picked.
+	var fallback_index: int = -1
 	if pp != null and pp.has_method("pick_trigger_voice"):
 		var picked: Dictionary = pp.pick_trigger_voice(job_id, event_kind, ctx)
 		fallback = str(picked.get("line", ""))
 		fallback_key = str(picked.get("voice_key", event_kind))
+		fallback_index = int(picked.get("index", -1))
 	elif pp != null and pp.has_method("get_trigger_voice"):
 		fallback = str(pp.get_trigger_voice(job_id, event_kind))
 
@@ -9308,17 +11840,28 @@ func _run_party_line_async(combatant: Combatant, event_kind: String, event_data:
 			and bool(GameState.game_constants.get("dev_voice_every_line", false))
 	if not _party_line_wants_llm(llm_dialogue_on, voice_test):
 		if not fallback.is_empty():
+			_mark_scripted_spoken(pp, job_id, event_kind, fallback_index)
 			_emit_party_line(combatant, fallback, fallback_key)
 		return
+
+	## Spec 2a.1 step 3: a moment line outranks the pool; otherwise a ready pooled line speaks with its own synthesized audio.
+	var vp = get_node_or_null("/root/VoicePool") if _party_line_voice_can_be_heard() else null
+	if vp != null and not (pp != null and pp.has_method("has_moment_line") and pp.has_moment_line(job_id, event_kind, ctx)):
+		var pooled: Dictionary = vp.take_line(job_id, event_kind)
+		if not pooled.is_empty():
+			_emit_party_line(combatant, str(pooled["line"]), str(pooled["token"]))
+			return
 
 	var llm = get_node_or_null("/root/LLMService")
 	if llm == null or not llm.has_method("is_available") or not llm.is_available():
 		if not fallback.is_empty():
+			_mark_scripted_spoken(pp, job_id, event_kind, fallback_index)
 			_emit_party_line(combatant, fallback, fallback_key)
 		return
 
 	if ctx == null:
 		if not fallback.is_empty():
+			_mark_scripted_spoken(pp, job_id, event_kind, fallback_index)
 			_emit_party_line(combatant, fallback, fallback_key)
 		return
 	var persona: String = ""
@@ -9328,6 +11871,7 @@ func _run_party_line_async(combatant: Combatant, event_kind: String, event_data:
 		sig = pp.get_signature_phrases(job_id)
 	if persona.is_empty():
 		if not fallback.is_empty():
+			_mark_scripted_spoken(pp, job_id, event_kind, fallback_index)
 			_emit_party_line(combatant, fallback, fallback_key)
 		return
 
@@ -9340,8 +11884,10 @@ func _run_party_line_async(combatant: Combatant, event_kind: String, event_data:
 			if VoiceLines.variant_key(event_kind, int(options[i]["index"])) == fallback_key:
 				fb_label = labels[i]
 		var choice_prompt: String = DialoguePrompts.build_party_line_choice(persona, sig, ctx.to_dict(), options.map(func(e): return e["line"]))
-		var label: String = await llm.choose(choice_prompt, labels, fb_label, {"cache": false})
+		var label: String = await llm.choose(choice_prompt, labels, fb_label, {"cache": false, "cancel_token": _llm_token_for(event_kind, asked_live)})
 		if not is_instance_valid(combatant) or not combatant.is_alive:
+			return
+		if _line_moment_passed(serial, event_kind, asked_live):
 			return
 		var chosen: Dictionary = VoiceLines.entry_for_choice(options, label)
 		if chosen.is_empty():
@@ -9353,16 +11899,20 @@ func _run_party_line_async(combatant: Combatant, event_kind: String, event_data:
 	var DialoguePromptsScript = load("res://src/llm/DialoguePrompts.gd")
 	if DialoguePromptsScript == null:
 		if not fallback.is_empty():
+			_mark_scripted_spoken(pp, job_id, event_kind, fallback_index)
 			_emit_party_line(combatant, fallback, fallback_key)
 		return
 
 	var prompt: String = DialoguePromptsScript.build_party_line(persona, sig, ctx.to_dict())
 	var raw: Variant = await llm.complete_json(
 		prompt,
-		DialoguePromptsScript.SCHEMA_PARTY_LINE,
+		DialoguePromptsScript.PARTY_LINE_GUARD,
 		DialoguePromptsScript.FALLBACK_PARTY_LINE,
+		{"cancel_token": _llm_token_for(event_kind, asked_live), "wire_schema": DialoguePromptsScript.party_line_wire_schema()},
 	)
 	if not is_instance_valid(combatant):
+		return
+	if _line_moment_passed(serial, event_kind, asked_live):
 		return
 	# Tick 121: if the PC died during the LLM await, suppress the line.
 	# Pre-fix, a Cleric crit-killed mid-cast could surface "Mira: 'Cure
@@ -9381,6 +11931,8 @@ func _run_party_line_async(combatant: Combatant, event_kind: String, event_data:
 		return
 	# msg 2105: deterministic trigger_voices lines get voice; LLM lines stay text-only.
 	var vt: String = fallback_key if (not fallback.is_empty() and line == fallback) else ""
+	if vt != "":            # the LLM gave nothing usable, so the scripted line is the one spoken
+		_mark_scripted_spoken(pp, job_id, event_kind, fallback_index)
 	_emit_party_line(combatant, line, vt)
 
 
@@ -9425,6 +11977,12 @@ func _resolve_party_job_id(combatant: Combatant) -> String:
 	return ""
 
 
+## The scripted line is about to be SPOKEN, so it enters the shared no-repeat memory; picking it did not.
+func _mark_scripted_spoken(pp, job_id: String, event_kind: String, index: int) -> void:
+	if pp != null and index >= 0 and pp.has_method("mark_spoken"):
+		pp.mark_spoken(job_id, event_kind, index)
+
+
 func _emit_party_line(combatant: Combatant, line: String, voice_trigger: String = "") -> void:
 	if combatant == null or not is_instance_valid(combatant):
 		return
@@ -9466,6 +12024,8 @@ func _build_party_line_context(combatant: Combatant, event_kind: String, event_d
 		ctx.enemies.append({
 			"name":   str(e.combatant_name),
 			"hp_pct": e.get_hp_percentage(),
+			"charging": BossCadence.is_charging(e.get_meta("_cadence", {})),
+			"charge_broken": bool((e.get_meta("_cadence", {}) as Dictionary).get("interrupted", false)),
 		})
 
 	for entry_dict in _battle_action_log:
@@ -9494,11 +12054,13 @@ func _on_damage_dealt_for_party_dialogue(target: Combatant, amount: int, is_crit
 	var post_hp_pct: float = target.get_hp_percentage()
 	var pre_hp_pct: float = clampf(float(target.current_hp + amount) / float(maxi(target.max_hp, 1)) * 100.0, 0.0, 100.0)
 	var big: bool = is_crit or amount > int(float(target.max_hp) * BIG_HIT_HP_PCT_THRESHOLD)
+	var crossing: bool = pre_hp_pct >= LOW_HP_PCT_THRESHOLD and post_hp_pct < LOW_HP_PCT_THRESHOLD
+	## Both on one hit -> low_hp: the rarer, one-shot edge, where big_hit_taken repeats (struktured 2026-10-13).
+	if crossing:
+		_maybe_fire_party_line(target, "low_hp", {"hp_pct": post_hp_pct})
+		return
 	if big:
 		_maybe_fire_party_line(target, "big_hit_taken", {"damage": amount, "is_crit": is_crit})
-		return
-	if pre_hp_pct >= LOW_HP_PCT_THRESHOLD and post_hp_pct < LOW_HP_PCT_THRESHOLD:
-		_maybe_fire_party_line(target, "low_hp", {"hp_pct": post_hp_pct})
 
 
 ## Tick 144: parallel handler for status-tick damage (poison/burn).
@@ -9519,11 +12081,13 @@ func _on_status_tick_damage_for_party_dialogue(amount: int, source: String, targ
 	var post_hp_pct: float = target.get_hp_percentage()
 	var pre_hp_pct: float = clampf(float(target.current_hp + amount) / float(maxi(target.max_hp, 1)) * 100.0, 0.0, 100.0)
 	var big: bool = amount > int(float(target.max_hp) * BIG_HIT_HP_PCT_THRESHOLD)
+	var crossing: bool = pre_hp_pct >= LOW_HP_PCT_THRESHOLD and post_hp_pct < LOW_HP_PCT_THRESHOLD
+	## Both on one hit -> low_hp: the rarer, one-shot edge, where big_hit_taken repeats (struktured 2026-10-13).
+	if crossing:
+		_maybe_fire_party_line(target, "low_hp", {"hp_pct": post_hp_pct, "source": source})
+		return
 	if big:
 		_maybe_fire_party_line(target, "big_hit_taken", {"damage": amount, "is_crit": false, "source": source})
-		return
-	if pre_hp_pct >= LOW_HP_PCT_THRESHOLD and post_hp_pct < LOW_HP_PCT_THRESHOLD:
-		_maybe_fire_party_line(target, "low_hp", {"hp_pct": post_hp_pct, "source": source})
 
 
 ## Drop routing helpers — equipment IDs go to GameLoop.equipment_pool, not
@@ -9573,7 +12137,7 @@ func consumable_bag(user: Combatant) -> Array:
 	if not (user in player_party):
 		return [user]
 	var gl: Node = get_tree().root.get_node_or_null("GameLoop") if is_inside_tree() else null
-	if gl != null and bool(gl.get("_spotlight_duel_active")):
+	if gl != null and gl.get("_spotlight_duel_active") == true:
 		var saved: Variant = gl.get("_spotlight_saved_party")
 		if saved is Array and not (saved as Array).is_empty():
 			return saved
@@ -9583,7 +12147,7 @@ func consumable_bag(user: Combatant) -> Array:
 ## During a spotlight the battle party is the duelist. The bag is the benched roster's first member — the same pocket chests, shops, and quest rewards pay.
 func _drop_bag_holder(party: Array) -> Variant:
 	var gl: Node = get_tree().root.get_node_or_null("GameLoop") if is_inside_tree() else null
-	if gl != null and bool(gl.get("_spotlight_duel_active")):
+	if gl != null and gl.get("_spotlight_duel_active") == true:
 		var saved: Variant = gl.get("_spotlight_saved_party")
 		if saved is Array and not (saved as Array).is_empty():
 			var lead: Variant = (saved as Array)[0]
@@ -9615,6 +12179,8 @@ func _route_drop_to_equipment_pool(item_id: String) -> bool:
 	if not game_loop.equipment_pool.has(pool_key):
 		game_loop.equipment_pool[pool_key] = []
 	game_loop.equipment_pool[pool_key].append(item_id)
+	if GameState:
+		GameState.note_acquired(item_id)
 	return true
 
 
@@ -9901,7 +12467,7 @@ func _apply_counter_repeated_damage_mod(target: Combatant, ability_id: String, d
 		# lands a hit (and triggers downstream signals like
 		# damage_dealt) — the design wants reduced, not negated.
 		adjusted = max(1, int(round(damage * 0.5)))
-		battle_log_message.emit("[color=cyan]%s adapts to %s — damage reduced![/color]" % [target.combatant_name, ability_id.capitalize().replace("_", " ")])
+		battle_log_message.emit("[color=cyan]%s adapts to %s — damage reduced![/color]" % [target.combatant_name, _ability_display_name(ability_id)])
 	target.set_meta("_last_ability_against", ability_id)
 	return adjusted
 
@@ -9955,9 +12521,12 @@ func _trigger_monster_counter(monster: Combatant, attacker: Combatant) -> void:
 	var ability_id: String = str(counters[randi() % counters.size()])
 	if ability_id == "":
 		return
-	# Probabilistic to avoid every hit triggering a full counter chain.
-	if randf() > 0.4:
+	# Probabilistic, and each counter this round halves the next one's odds where counter_decay says so (the Rat King, struktured 2026-11-15).
+	# A failed roll can raise the next check: cave_rat_king authors counter_miss_bonus 0.1 (40%, then 50%, 60%… until it fires).
+	if randf() > HeadlessBattleResolver.counter_chance(float(entry.get("counter_decay", 1.0)), monster, current_round):
+		HeadlessBattleResolver.note_counter_miss(monster, float(entry.get("counter_miss_bonus", 0.0)))
 		return
+	HeadlessBattleResolver.note_counter(monster, current_round)
 	var ability: Dictionary = JobSystem.get_ability(ability_id) if JobSystem else {}
 	if ability.is_empty():
 		return
@@ -9965,10 +12534,20 @@ func _trigger_monster_counter(monster: Combatant, attacker: Combatant) -> void:
 	## a Scriptweaver-custom ability without a "name" field would
 	## surface as "monster counters with raw_snake_id!" in the
 	## log. Standard prettifier as fallback.
-	battle_log_message.emit("[color=%s]%s counters with %s![/color]" % [AccessibilityPalette.penalty_bbcode(), monster.combatant_name, ability.get("name", ability_id.replace("_", " ").capitalize())])
+	## A boss's first counter of the battle speaks BEFORE it lands; the combatant is new each battle, so the meta is per battle.
+	var bark_key := "counter_spoken_" + ability_id
+	if not monster.has_meta(bark_key):
+		monster.set_meta(bark_key, true)
+		var boss_dlg = get_node_or_null("/root/BossDialogue")
+		var line: String = boss_dlg.get_counter_first_line(_boss_persona_id(monster)) if boss_dlg != null and boss_dlg.has_method("get_counter_first_line") else ""
+		if line != "":
+			_log_boss_line(monster, line)
+			boss_taunt.emit(monster, line)
+	battle_log_message.emit("[color=%s]%s %s %s![/color]" % [AccessibilityPalette.penalty_bbcode(), monster.combatant_name, str(ability.get("counter_verb", "counters with")), ability.get("name", ability_id.replace("_", " ").capitalize())])
 	## Skipping AP and MP — counters are free. Support (Adapt) must not fall through to a physical strike: the log already named the ability, and that path never applies its effect.
 	var targets: Array = _counter_targets(monster, attacker, ability)
 	var atype: String = str(ability.get("type", "physical"))
+	monster_counter_started.emit(monster, attacker, ability_id)
 	match atype:
 		"magic":
 			_execute_magic_ability(monster, ability, targets)
@@ -9978,6 +12557,7 @@ func _trigger_monster_counter(monster: Combatant, attacker: Combatant) -> void:
 			_execute_support_ability(monster, ability, targets)
 		_:
 			_execute_physical_ability(monster, ability, targets)
+	monster_counter_finished.emit(monster, attacker, ability_id)
 
 
 ## Who a counter actually lands on. Adapt and the duel stances are self/ally buffs; a strike still hits the attacker.
@@ -10015,9 +12595,7 @@ func _maybe_boss_phase_bark(combatant: Combatant, action: Dictionary) -> void:
 		## ⚠️ LATENT when fixed: only `the_calibrant` authors phase_barks today (6 faces) and it has no
 		## override, so nothing changes now. The trigger is ordinary content work — author a phase bark
 		## for any dragon and it would never have fired (cowir-ai).
-		var mt: String = str(e.get_meta("llm_persona_id", "")) if e.has_meta("llm_persona_id") else ""
-		if mt == "":
-			mt = str(e.get_meta("monster_type", "")) if e.has_meta("monster_type") else ""
+		var mt: String = _boss_persona_id(e)
 		if mt == "":
 			continue
 		var barks: Dictionary = boss_dlg.get_phase_barks(mt)

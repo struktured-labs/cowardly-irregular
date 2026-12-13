@@ -40,6 +40,7 @@ USAGE
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -131,17 +132,32 @@ def main():
     tracks = data.get("tracks", data)
 
     rows = []
+    ## EVERY skip is COUNTED, not just taken. The four `continue`s below used to drop entries
+    ## silently, so a path change or a filter bug could shrink the corpus from 146 to 12 and this
+    ## tool would print "ALREADY OK 12 ... CLEAN" with its classifier control still passing —
+    ## the control proves the INSTRUMENT works and says nothing about the SUBJECT.
+    ## @cowir-deploy paid 443 GiB for that exact shape on 2026-10-12, and the CORRECTED cause is the
+    ## sharper one: their cleanup probe runs with cwd inside a release worktree and nothing sets its
+    ## root, so it scanned that tree's own tmp/ and returned 0 — a correct instrument pointed at the
+    ## wrong subject. At 909 MB free against a 5000 MB floor it then certified "the space is held
+    ## outside this lane" while the lane sat on hundreds of GB. (Their first diagnosis blamed a
+    ## prefix default and they retracted it after measuring; the prefix was not load-bearing.)
+    skips = {"file missing": 0, "stinger": 0, "loop=false": 0, "under 5s": 0}
     for tid in sorted(tracks):
         entry = tracks[tid]
         path = str(entry.get("file", ""))
         if not path or not os.path.exists(path):
+            skips["file missing"] += 1
             continue
         if tid.startswith("stinger_"):
+            skips["stinger"] += 1
             continue                       # stingers are MEANT to end
         if not entry.get("loop", True):
+            skips["loop=false"] += 1
             continue                       # non-looping by declaration
         dur = duration(path)
         if dur < 5:
+            skips["under 5s"] += 1
             continue
         verdict, delta, trim = classify(path, dur)
         rows.append((tid, verdict, delta, dur, trim))
@@ -151,6 +167,25 @@ def main():
 
     if not rows:
         sys.exit("no looping beds measured -- manifest or paths wrong, NOT a clean result")
+
+    ## SUBJECT CONTROL, the twin of self_check()'s instrument control. This is the tool's own
+    ## docstring principle ("138 == the corpus, which is the check on these three") applied to
+    ## corpus SELECTION rather than to the verdict buckets.
+    corpus_ok = True
+    accounted = len(rows) + sum(skips.values())
+    print("\ncorpus: %d manifest entries = %d measured + %s"
+          % (len(tracks), len(rows), " + ".join("%d %s" % (v, k) for k, v in skips.items() if v)))
+    if accounted != len(tracks):
+        corpus_ok = False
+        print("  ⛔ ACCOUNTING DOES NOT CLOSE: %d measured + %d skipped = %d against %d entries."
+              % (len(rows), sum(skips.values()), accounted, len(tracks)))
+        print("     An entry left the corpus for a reason this tool does not enumerate. Fix that")
+        print("     before reading any verdict below.")
+    if skips["file missing"]:
+        corpus_ok = False
+        print("  ⛔ %d manifest entr%s name a file that is not on disk. That is a DEFECT, not a"
+              % (skips["file missing"], "y" if skips["file missing"] == 1 else "ies"))
+        print("     skip: those beds cannot be measured and cannot play.")
 
     buckets = {}
     for _, v, _, _, _ in rows:
@@ -174,8 +209,64 @@ def main():
     # Control: the classifier must be able to say more than one thing. A run that
     # labels everything identically is a broken measurement wearing a clean result.
     if len(buckets) < 2:
-        print("\n  WARNING: every track classified '%s' -- the classifier is not "
-              "discriminating and this output should not be trusted" % list(buckets)[0])
+        only = list(buckets)[0]
+        ok, detail = self_check()
+        if ok and not corpus_ok:
+            print("\n  WITHHELD: the classifier is proven (%s) but the CORPUS is wrong -- see above."
+                  "\n            A verdict over the wrong subject is not a verdict." % detail)
+        elif ok and only == "ALREADY OK":
+            print("\n  CLEAN: every bed loops without a fade, and the classifier is PROVEN to "
+                  "discriminate\n         (%s).\n         The 2026-08-05 defect -- 97 of 138 beds "
+                  "fading at the loop point -- is repaired." % detail)
+        elif ok:
+            print("\n  WARNING: every track classified '%s'. The classifier discriminates (%s), "
+                  "so this is a real\n           single-bucket corpus rather than a broken scan -- "
+                  "but one bucket of '%s' is not a state\n           this tool was written to "
+                  "expect. Read the rows." % (only, detail, only))
+        else:
+            print("\n  BROKEN: every track classified '%s' AND the classifier failed its own "
+                  "control\n          (%s). This output means nothing. Fix the scan, not the "
+                  "corpus." % (only, detail))
+
+
+def self_check():
+    """Classify a PLANTED fade and a flat tone. Returns (trustworthy, detail).
+
+    WHY THIS EXISTS
+        "Every track is ALREADY OK" has two causes -- a repaired corpus and a
+        classifier that cannot say anything else -- and for sixteen days this tool
+        printed the pessimistic one unconditionally. On 2026-10-12 the corpus was
+        genuinely clean (146/146) and the output told the reader not to trust it,
+        which costs the next lane either a wasted re-measurement or the belief that
+        the loop seams are still broken.
+
+        A control the corpus cannot influence is the only thing that separates the
+        two, so this builds its own inputs: 20 s of tone, one with a 5 s fade-out
+        (the defect) and one without. The faded one MUST be flagged and the flat one
+        MUST be cleared. Measured when written: TRIM-SAFE at tail -15.3 dB, and
+        ALREADY OK at 0.0 dB.
+    """
+    import tempfile
+    if shutil.which("ffmpeg") is None:
+        return False, "ffmpeg is not on PATH, so the control could not run"
+    with tempfile.TemporaryDirectory(prefix="seam_selfcheck_") as d:
+        faded = os.path.join(d, "faded.ogg")
+        flat = os.path.join(d, "flat.ogg")
+        base = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                "-f", "lavfi", "-i", "sine=frequency=220:duration=20"]
+        if subprocess.run(base + ["-af", "afade=t=out:st=15:d=5", "-c:a", "libvorbis", faded],
+                          capture_output=True).returncode != 0:
+            return False, "ffmpeg could not synthesise the control input"
+        if subprocess.run(base + ["-c:a", "libvorbis", flat],
+                          capture_output=True).returncode != 0:
+            return False, "ffmpeg could not synthesise the control input"
+        fv, fd, _ = classify(faded, duration(faded))
+        nv, nd, _ = classify(flat, duration(flat))
+    if fv == "ALREADY OK":
+        return False, "a planted 5 s fade-out was cleared as ALREADY OK at %+.1f dB" % fd
+    if nv != "ALREADY OK":
+        return False, "a flat tone with no fade was flagged %s at %+.1f dB" % (nv, nd)
+    return True, "a planted fade reads %s at %+.1f dB, a flat tone reads ALREADY OK at %+.1f dB" % (fv, fd, nd)
 
 
 if __name__ == "__main__":

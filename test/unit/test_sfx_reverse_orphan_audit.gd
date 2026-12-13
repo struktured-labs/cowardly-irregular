@@ -27,9 +27,18 @@ extends GutTest
 const MANIFEST_PATH := "res://data/sfx_manifest.json"
 
 ## Prefixes whose keys are built at runtime by string concatenation. If the
-## GUARD pattern appears in SoundManager source, every key with that prefix is
+## GUARD pattern appears ANYWHERE IN res://src, every key with that prefix is
 ## considered reachable. Keep GUARDs tied to the actual construction site so a
 ## refactor that removes the concatenation also drops the exemption.
+##
+## ⚠️ "ANYWHERE IN res://src", NOT "in SoundManager" — this comment said SoundManager until
+## 2026-10-14 while every arm below has always called `_slurp_dir("res://src", ".gd")`. TWO of the
+## eleven entries are satisfied ONLY by the wider corpus: `advance_%s` lives in
+## src/ui/Win98Menu.gd and `formation_key` in src/battle/BattleScene.gd, neither in SoundManager at
+## all. So a reader auditing an exemption against the comment's corpus would have found those two
+## unmatched and concluded they were inert — the exact disposition this table deletes entries for.
+## Found by doing that: I checked the `w<N>_` guards against SoundManager.gd because the comment
+## said so, got two false "unsatisfied" rows, and only then read the resolver.
 ##
 ## EVERY ENTRY MUST BE LOAD-BEARING — test_every_dynamic_prefix_exemption_is_load_bearing
 ## reds on one that exempts nothing. Three were removed 2026-09-11 for failing it, and the
@@ -63,6 +72,14 @@ const DYNAMIC_PREFIXES := {
 	"footstep_": "\"footstep_\" +",
 	"formation_": "formation_key",
 	"voice_": "voice_",
+	# Recorded dialogue lines: SoundManager.voiced_line_clip finds them by the manifest entry's speaker+line, never by literal key; test_the_rat_king_speaks_his_lines proves each resolves.
+	"boss_line_": "voiced_line_clip",
+	# Voiced hero dialogue: the same speaker+line lookup (SoundManager.play_dialogue_box_line -> play_voiced_line -> voiced_line_clip); test_voiced_hero_dialogue proves the clips resolve.
+	"hero_line_": "voiced_line_clip",
+	# A door style's own cue, composed from the record's style in VillageDoor.play; test_every_door_style_has_its_own_voice proves each resolves.
+	"door_shop_": "\"door_%s_%s\"",
+	# The VICTORY! letter ticks, built as "victory_letter_%d" by SoundManager.play_victory_letter; test_each_victory_letter_ticks proves all seven resolve.
+	"victory_letter_": "\"victory_letter_%d\"",
 	"w2_": "_get_world_sfx_prefix",
 	"w3_": "_get_world_sfx_prefix",
 	"w4_": "_get_world_sfx_prefix",
@@ -80,6 +97,8 @@ const DYNAMIC_PREFIXES := {
 ## live entries) sees the pair. Collapse them only if the two directions ever agree, which
 ## would mean the audits had stopped being opposites.
 const KNOWN_PENDING_CONSUMER := {
+	# Unwired 2026-10-30 with its music twin (a song): a 5 s loop, which his 09-16 ruling chose the composed bed over.
+	"ambient_village": "cowir-music: W1 village layer is off until a non-tonal 60s+ settlement bed exists (needs ELEVENLABS_API_KEY); struktured may instead rule this 5 s loop back in",
 	# cowir-battle: contact-frame seam (their cycle, confirmed msg 2910)
 	"thump_light": "cowir-battle contact-frame seam",
 	"thump_med": "cowir-battle contact-frame seam",
@@ -100,15 +119,9 @@ const KNOWN_PENDING_CONSUMER := {
 	"duel_answer_dodge": "cowir-battle W6 Arbiter duel arms",
 	"duel_answer_block": "cowir-battle W6 Arbiter duel arms",
 	"duel_answer_strike": "cowir-battle W6 Arbiter duel arms",
-	# The EXP-bar ramp is the ONE part of the victory kit still unwired. The voice-topology
-	# ruling (cowir-main 2026-08-19) resolved the other four and they have left this list.
-	# The ramp's blocker is different and was never the voice: wiring it replaces the flat
-	# exp_tick at VictoryOverlay._animate_card_content with tier selection across the
-	# roll-up, which changes how the EXP fill SOUNDS on a surface struktured locked on
-	# 2026-08-18. Needs his call, not a routing decision.
-	"exp_bar_tick_ramp_lo": "struktured — EXP fill feel, locked surface 2026-08-18",
-	"exp_bar_tick_ramp_mid": "struktured — EXP fill feel, locked surface 2026-08-18",
-	"exp_bar_tick_ramp_hi": "struktured — EXP fill feel, locked surface 2026-08-18",
+	# exp_bar_tick_ramp_lo / _mid / _hi LEFT this list 2026-11-29: struktured made the call this
+	# entry was waiting on ("it should make a noise as the exp bar goes up from the xperience u
+	# gained"), and VictoryOverlay's EXP metronome now voices the fill with them.
 }
 
 

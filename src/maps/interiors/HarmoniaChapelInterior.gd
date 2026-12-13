@@ -4,6 +4,7 @@ class_name HarmoniaChapelInterior
 ## HarmoniaChapelInterior - Cathedral-depth chapel in Harmonia Village.
 ## Sister Concord foreshadows the Mordaine fight: she remembers when
 ## the Chancellor used to come here, and she's worried what's changed.
+## After the fight she reads the answer on the party's faces.
 ## Stone/marble nave, stained glass, altar, pews, bell tower, censer,
 ## prayer candles, choir loft, and a small cast of worshipers.
 
@@ -1426,14 +1427,25 @@ func _create_sister_concord(NPCScript) -> void:
 	var sister = NPCScript.new()
 	sister.npc_name = "Sister Concord"
 	sister.npc_type = "scholar"
-	sister.position = Vector2(8 * TILE_SIZE, 2 * TILE_SIZE)
-	sister.dialogue_lines = [
+	sister.position = Vector2(6.5 * TILE_SIZE, 1.5 * TILE_SIZE)
+	var concord_before := [
 		"Welcome, traveler. Rest your soul a moment.",
 		"This chapel used to be full on the holy days.",
 		"The Chancellor would sit there, third pew from the back. Always alone.",
-		"He hasn't been here in months. Not since the cave started... whispering.",
-		"If you go to the castle, look him in the eye. Tell me what you see there.",
+		"She hasn't been here in months. Not since the cave started... whispering.",
+		"If you go to the castle, look her in the eye. Tell me what you see there.",
 	]
+	# After Mordaine: the party came back from the castle, and Concord gets her answer without asking for it.
+	var concord_after := [
+		"You came back. I asked you to look her in the eye.",
+		"*studies your faces* No. You don't have to tell me. I can see it on you.",
+		"Third pew from the back. I always thought she sat alone.",
+		"Now I wonder who was sitting beside her that I never saw.",
+		"Stay a while. The chapel can hold whatever you carried out of that castle.",
+	]
+	var gs = get_node_or_null("/root/GameState")
+	var chancellor_gone: bool = gs != null and gs.is_story_flag_set("world1_mordaine_defeated")
+	sister.dialogue_lines = concord_after if chancellor_gone else concord_before
 	npcs.add_child(sister)
 
 
@@ -1441,7 +1453,7 @@ func _create_worshiper_elowen(NPCScript) -> void:
 	var elowen = NPCScript.new()
 	elowen.npc_name = "Elowen Dray"
 	elowen.npc_type = "villager"
-	elowen.position = Vector2(3 * TILE_SIZE, 4 * TILE_SIZE)
+	elowen.position = Vector2(1.5 * TILE_SIZE, 2.5 * TILE_SIZE)
 	elowen.dialogue_lines = [
 		"*whispering* Shh. I'm in the middle of something.",
 		"*whispering* I asked for good weather for the harvest. And for my knees to forgive me for all this kneeling.",
@@ -1455,7 +1467,8 @@ func _create_worshiper_bram(NPCScript) -> void:
 	var bram = NPCScript.new()
 	bram.npc_name = "Bram Coll"
 	bram.npc_type = "villager"
-	bram.position = Vector2(14 * TILE_SIZE, 8 * TILE_SIZE)
+	bram.sprite_archetype = "young_man"  ## pinned: the name-hash pair drew the other sex
+	bram.position = Vector2(13.5 * TILE_SIZE, 9.5 * TILE_SIZE)
 	bram.dialogue_lines = [
 		"*whispering* Third pew from the back. Same as always.",
 		"*whispering* I'm not praying for anything in particular. Just sitting with it. Whatever it is.",
@@ -1483,7 +1496,7 @@ func _create_repentant_fenn(NPCScript) -> void:
 	var fenn = NPCScript.new()
 	fenn.npc_name = "Fenn Marrow"
 	fenn.npc_type = "mysterious"
-	fenn.position = Vector2(10 * TILE_SIZE, 2 * TILE_SIZE)
+	fenn.position = Vector2(10.5 * TILE_SIZE, 1.5 * TILE_SIZE)
 	fenn.dialogue_lines = [
 		"Don't look at me like that. I'm ALLOWED to be here.",
 		"One candle. That's the going rate for lifting a merchant's coin purse, apparently.",

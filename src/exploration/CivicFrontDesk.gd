@@ -49,6 +49,7 @@ func _setup_indicator() -> void:
 	_indicator.add_theme_color_override("font_color", Color(0.75, 0.85, 0.9))
 	_indicator.visible = false
 	_indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Mode7Prompt.style_interact_prompt(_indicator)
 	add_child(_indicator)
 
 
@@ -71,7 +72,7 @@ func _input(event: InputEvent) -> void:
 	var ilm = get_tree().root.get_node_or_null("InputLockManager") if is_inside_tree() else null
 	if ilm and ilm.is_locked():
 		return
-	if _player_in_zone and not _busy and event.is_action_pressed("ui_accept"):
+	if _player_in_zone and not _busy and event.is_action_pressed("ui_accept") and not InteractGeometry.press_yields_to_nearer(self):
 		get_viewport().set_input_as_handled()
 		_busy = true
 		_serve()
@@ -170,20 +171,5 @@ func _lead_job() -> String:
 
 
 func _toast(text: String) -> void:
-	var lbl := Label.new()
-	lbl.text = text
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl.position = Vector2(-150, -64)
-	lbl.size = Vector2(300, 34)
-	lbl.add_theme_font_size_override("font_size", 11)
-	lbl.add_theme_color_override("font_color", Color(0.85, 0.9, 0.95))
-	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(lbl)
-	var tw := create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(lbl, "position:y", lbl.position.y - 18.0, 2.0)
-	tw.tween_property(lbl, "modulate:a", 0.0, 2.0).set_delay(0.9)
-	tw.chain().tween_callback(func():
-		if is_instance_valid(lbl):
-			lbl.queue_free())
+	WorldToast.show(self, text, 300.0, -64.0, Color(0.85, 0.9, 0.95), 34.0, 18.0, 2.0, 0.9)
+

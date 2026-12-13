@@ -191,11 +191,37 @@ def controls():
     faded[-int(0.5 * SR):] *= 0.02
     padded_sig = tone.copy()
     padded_sig[:int(0.30 * SR)] = 0.0
+    ## The ONE live finding has the polarity the arms above never exercise:
+    ## ambient_cave is a LOUD HEAD (-7.2 dBFS against a -15.9 median) over an
+    ## ordinary tail, not a fade. db(head) - db(tail) catches it by construction
+    ## and the docstring says so; nothing proved it until these two arms. The
+    ## first reds on any tail-vs-body form -- the shape this file was written to
+    ## kill. The second reds on an abs() acceptance criterion, which emptied
+    ## KNOWN_UNFIXABLE twice: a bed that ends louder than it begins is benign.
+    loud_head = tone.copy()
+    loud_head[int(0.100 * SR):] *= 0.125
+    loud_tail = tone.copy()
+    loud_tail[:int(0.100 * SR)] *= 0.125
+    ## Both arms above assert POLARITY and both survive narrowing
+    ## SEAM_WINDOWS_S to [0.300] -- which leaves the corpus printing health,
+    ## so neither the controls nor the number would notice. This arm covers
+    ## the WINDOW SET instead. A 50ms defect steps +18.1 dB at 50ms, +15.1 at
+    ## 100ms and only +10.6 at 300ms, so it reds exactly when no window short
+    ## enough to see it remains. The attenuation is chosen for that margin:
+    ## at 0.0625 the 300ms step is +16.4 and the arm would survive. This is
+    ## the single-window shape that made crossfade_loop.py decline a real
+    ## finding -- SEAM_S = 0.3 answering a 100ms seam it cannot reach.
+    short_defect = tone.copy()
+    short_defect[int(0.050 * SR):] *= 0.125
 
     flat, step, pads, clean = wrap_step(tone), wrap_step(faded), pad_seconds(padded_sig), pad_seconds(tone)
+    lhead, ltail, sdef = wrap_step(loud_head), wrap_step(loud_tail), wrap_step(short_defect)
     checks = [
         ("flat tone -> no wrap jump", flat is not None and flat[0] < 1.0),
         ("faded tail -> jump detected", step is not None and step[0] > JUMP_DB),
+        ("loud head -> jump detected", lhead is not None and lhead[0] > JUMP_DB),
+        ("loud tail -> no jump", ltail is not None and ltail[0] < 1.0),
+        ("50ms defect -> a short window remains", sdef is not None and sdef[0] > JUMP_DB),
         ("300ms silent head -> pad found", pads is not None and pads[0] >= 0.25),
         ("flat tone -> no pad", clean is not None and clean[0] + clean[1] < MIN_PAD_S),
     ]
@@ -227,6 +253,7 @@ def main():
     w = int(SEAM_S * SR)
     rows = []
     padded = []
+    skipped_desktop_only = []
     for key, meta in sorted(tracks.items()):
         ## ⛔ TWO QUESTIONS, TWO CORPORA — and I fixed the FIXER first and left
         ## this behind, which is the exact shape @cowir-sfx measured across the
@@ -244,6 +271,12 @@ def main():
         ## so the tool fixed a population its own detector could not report.
         is_stinger = bool(meta.get("stinger"))
         if not meta.get("loop") and not is_stinger:
+            continue
+        ## A WEB TIER (--from) does not carry a desktop_only track: make_web_stage.sh keeps it out of the
+        ## pck. Auditing its transcode warned on audio no web player hears (2026-12-02: all five
+        ## crossings on a 24k run were desktop_only themes). The masters run still measures them.
+        if CORPUS_DIR and meta.get("desktop_only"):
+            skipped_desktop_only.append(key)
             continue
         path = meta.get("file", "")
         if path and CORPUS_DIR:
@@ -296,6 +329,8 @@ def main():
     ## different audio, and both print the same sentence.
     print("\n  corpus: %s" % (CORPUS_DIR if CORPUS_DIR else "assets/audio/music (MASTERS — not what the web build ships)"))
     print("  %d looping beds measured, %d jump more than %.0f dB" % (len(rows), len(jumps), JUMP_DB))
+    if skipped_desktop_only:
+        print("  %d desktop_only track(s) skipped: the web build does not ship them" % len(skipped_desktop_only))
 
     ## 🔑 A CLEAN REPORT MUST STATE ITS MARGIN. "0 jump more than 12 dB" is true of a
     ## corpus whose worst bed sits at 3 dB and of one sitting at 11.99, and those are

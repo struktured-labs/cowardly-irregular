@@ -18,8 +18,8 @@
     {
       "type": "camera_focus",
       "target": [
-        544,
-        416
+        640,
+        480
       ],
       "duration": 0.8
     },
@@ -29,8 +29,8 @@
       "kind": "party",
       "job": "fighter",
       "at": [
-        496,
-        464
+        592,
+        528
       ],
       "facing": "up"
     },
@@ -44,8 +44,8 @@
       "kind": "party",
       "job": "cleric",
       "at": [
-        544,
-        464
+        640,
+        528
       ],
       "facing": "up"
     },
@@ -59,8 +59,8 @@
       "kind": "party",
       "job": "mage",
       "at": [
-        592,
-        464
+        752,
+        528
       ],
       "facing": "up"
     },
@@ -74,8 +74,8 @@
       "kind": "party",
       "job": "rogue",
       "at": [
-        640,
-        464
+        800,
+        528
       ],
       "facing": "up"
     },
@@ -89,8 +89,8 @@
       "kind": "party",
       "job": "bard",
       "at": [
-        688,
-        464
+        848,
+        528
       ],
       "facing": "up"
     },
@@ -104,19 +104,30 @@
       "kind": "npc",
       "archetype": "old_man",
       "at": [
-        336,
-        448
+        784,
+        656
       ],
-      "facing": "right"
+      "facing": "up"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "stoop_villager",
+      "kind": "npc",
+      "archetype": "old_woman",
+      "at": [
+        880,
+        656
+      ],
+      "facing": "up"
     },
     {
       "type": "spawn_actor",
       "id": "pump_villager",
       "kind": "npc",
-      "archetype": "young_woman",
+      "archetype": "young_man",
       "at": [
-        752,
-        464
+        912,
+        528
       ],
       "facing": "left"
     },
@@ -126,8 +137,8 @@
       "kind": "npc",
       "archetype": "child",
       "at": [
-        816,
-        448
+        992,
+        512
       ],
       "facing": "left"
     },
@@ -135,10 +146,10 @@
       "type": "spawn_actor",
       "id": "child_mother",
       "kind": "npc",
-      "archetype": "young_man",
+      "archetype": "young_woman",
       "at": [
-        848,
-        448
+        1072,
+        512
       ],
       "facing": "left"
     },
@@ -157,8 +168,8 @@
     {
       "type": "camera_focus",
       "target": [
-        336,
-        448
+        784,
+        640
       ],
       "duration": 0.6
     },
@@ -176,8 +187,8 @@
     {
       "type": "camera_focus",
       "target": [
-        752,
-        464
+        912,
+        528
       ],
       "duration": 0.6
     },
@@ -195,8 +206,8 @@
     {
       "type": "camera_focus",
       "target": [
-        640,
-        464
+        800,
+        528
       ],
       "duration": 0.5
     },
@@ -220,8 +231,8 @@
     {
       "type": "camera_focus",
       "target": [
-        816,
-        448
+        992,
+        512
       ],
       "duration": 0.6
     },
@@ -243,8 +254,8 @@
       "type": "move_actor",
       "id": "child",
       "to": [
-        840,
-        448
+        1048,
+        512
       ]
     },
     {
@@ -261,8 +272,8 @@
     {
       "type": "camera_focus",
       "target": [
-        544,
-        464
+        832,
+        608
       ],
       "duration": 0.6
     },
@@ -280,8 +291,8 @@
       "kind": "npc",
       "archetype": "elder_theron",
       "at": [
-        276,
-        384
+        360,
+        448
       ],
       "facing": "down"
     },
@@ -293,15 +304,15 @@
       "type": "move_actor",
       "id": "elder",
       "to": [
-        448,
-        448
+        544,
+        512
       ]
     },
     {
       "type": "camera_focus",
       "target": [
-        448,
-        448
+        544,
+        512
       ],
       "duration": 0.6
     },
@@ -309,6 +320,31 @@
       "type": "face_actor",
       "id": "elder",
       "dir": "right"
+    },
+    {
+      "type": "face_actor",
+      "id": "fighter",
+      "dir": "left"
+    },
+    {
+      "type": "face_actor",
+      "id": "cleric",
+      "dir": "left"
+    },
+    {
+      "type": "face_actor",
+      "id": "mage",
+      "dir": "left"
+    },
+    {
+      "type": "face_actor",
+      "id": "rogue",
+      "dir": "left"
+    },
+    {
+      "type": "face_actor",
+      "id": "bard",
+      "dir": "left"
     },
     {
       "type": "dialogue",
@@ -336,7 +372,7 @@
       "lines": [
         {
           "speaker": "Elder Theron",
-          "text": "Turn around. Look east. Past the well. Past the road. Past the treeline. Tell me what you see.",
+          "text": "Turn around. Look north. Past the fountain. Past the shops. Past the treeline. Tell me what you see.",
           "theme": "elder",
           "portrait": "theron"
         }
@@ -374,7 +410,7 @@
     {
       "type": "camera_focus",
       "target": [
-        576,
+        736,
         -60
       ],
       "duration": 1.4
@@ -398,8 +434,8 @@
     {
       "type": "camera_focus",
       "target": [
-        448,
-        448
+        544,
+        512
       ],
       "duration": 0.9
     },
@@ -457,8 +493,8 @@
       "type": "move_actor",
       "id": "elder",
       "to": [
-        296,
-        384
+        392,
+        448
       ]
     },
     {
@@ -479,8 +515,8 @@
     {
       "type": "camera_focus",
       "target": [
-        688,
-        464
+        848,
+        528
       ],
       "duration": 0.7
     },
@@ -512,8 +548,8 @@
     {
       "type": "camera_focus",
       "target": [
-        544,
-        464
+        640,
+        528
       ],
       "duration": 0.8
     },

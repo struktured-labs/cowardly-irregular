@@ -18,22 +18,77 @@ class_name ReadableProp
 ## the right of the inn" bug was a Control under a Node2D reading screen-center
 ## pixels as WORLD coords, so the camera left it behind (InnInterior:1487).
 
-const PANEL_W: float = 420.0
-const PANEL_H: float = 240.0
+const PANEL_W: float = 560.0
+## ⛔ 240 UNTIL 2026-10-14, AND THE 17 px IT LACKED REWROTE HIS TEXT. Headings did not autowrap
+## against a fixed 22 px band, so a 460 px authored heading drew 68 px past the panel onto the map
+## behind it. The W2 Taped Notice was TRIMMED instead (`W2Landmarks.taped_notice`) because a second
+## heading line needs ~17 px and the panel had 14 px of slack. The panel carries the text now.
+## 2026-12-05: BODY_FONT was 12 against CutsceneDialogue's body 16, so landmark/examine pages
+## (shared ReadableProp path, including The Crossroads Fire) were a third smaller than normal
+## NPC dialogue and unreadable at the default size. Geometry scales with the new body face
+## (was 420x257 / heading 13 / band 39 / body band 166 at font 12) so existing pages still fit
+## without rewriting any prose. `body_box` still derives from BODY_TOP and FOOTER_RESERVE.
+const PANEL_H: float = 372.0
+const HEADING_FONT: int = 18
+const HEADING_TOP: float = 13.0
+## Two lines at HEADING_FONT. One was 22, and one line is what forced the rewrite.
+const HEADING_H: float = 56.0
+const BODY_TOP: float = HEADING_TOP + HEADING_H + 6.0
+## ⛔ THE BODY BOX AND ITS FONT, NAMED ONCE. `test_every_readable_page_fits_its_panel` has to
+## render every authored examine at exactly this geometry to know whether its tail is reachable, and
+## a guard that copied `PANEL_W - 28` and a literal font size would keep measuring the old box
+## after a resize and pass prose that no longer fits. Both are read, not duplicated.
+## Body matches CutsceneDialogue's authored 16 px dialogue face; heading matches its speaker 18;
+## footer matches its hint 14.
+const BODY_FONT: int = 16
+const FOOTER_FONT: int = 14
+const FOOTER_RESERVE: float = 48.0
+const FOOTER_TOP_INSET: float = 40.0
+const FOOTER_H: float = 28.0
+
+
+## The panel scales by the BODY font's own rounded ratio, so a page that fits at 100% still fits: exactly 1.0 at 100%.
+static func panel_scale() -> float:
+	# Grow with the face's drawn line, never shrink below 100%: the pixel face can jump a snap
+	# that TextScale.scaled(BODY_FONT)/BODY_FONT understates, and it does not shrink in proportion at 0.8x.
+	var font: Font = UiFont.body()
+	var px: int = TextScale.scaled(BODY_FONT)
+	if font == null:
+		return maxf(1.0, float(px) / float(BODY_FONT))
+	var base: float = maxf(1.0, float(font.get_height(BODY_FONT)))
+	return maxf(1.0, float(font.get_height(px)) / base)
+
+
+static func heading_box() -> Vector2:
+	return Vector2(PANEL_W - 28.0, HEADING_H) * panel_scale()
+
+
+static func body_box() -> Vector2:
+	return Vector2(PANEL_W - 28.0, PANEL_H - BODY_TOP - FOOTER_RESERVE) * panel_scale()
 const LOCK_NAME: String = "readable_prop"
-## Signpost's recipe verbatim — one label treatment for the two classes that are the same object.
+## ⛔ NOT Signpost's recipe — this copied its two CONSTANTS and not its LAYOUT, and the comment here
+## used to claim "verbatim", which is what hid the gap. Signpost's `_layout_flat` sets a width and
+## then positions at `-width * 0.5`; this class set neither, so the name drew at content width from
+## a fixed `-40`. That x only centres a label 80 px wide. Measured across the shipped examines:
+##     "Stone Well"                    52 px  ->  centre 14.0 px LEFT of the prop
+##     "The Order Board"               81 px  ->  centre  0.5 px right   (the accidental good case)
+##     "The Prayer Request Board"     126 px  ->  centre 23.0 px right
+##     "The Shelf Behind the Curtain" 139 px  ->  centre 29.5 px right — nearly a whole tile
+## `horizontal_alignment = CENTER` was already set and is a NO-OP at content width, so the intent
+## was never in doubt; only the width was missing. `_layout_name_label` below is the one place that
+## owns it, because `Mode7Prompt.drop` re-applies the raw offset on every return to flat.
 const FLAT_OFFSET := Vector2(-40, -32)
 const FLAT_FONT: int = 10
 
 
 ## ⛔ `if InputProfileManager:` guards the AUTOLOAD, not a pad — so the "B" fallback never fired in a
 ## real game and `glyph_for_action` handed a KEYBOARD player an xbox glyph. Measured with no pad:
-## close_glyph() -> Ⓐ, while ui_cancel binds X/Escape. `hint_for_action` is the pair's safe half —
+## close_glyph() -> Ⓐ, while ui_cancel binds Z/Escape. `hint_for_action` is the pair's safe half —
 ## pad glyph when a pad is connected, the KEY when not.
 static func close_glyph(device_name: String = "") -> String:
 	if InputProfileManager:
 		return InputProfileManager.hint_for_action("ui_cancel", device_name)
-	return "X"  # autoload absent (isolated tests only); ui_cancel's first keyboard binding
+	return KeyLabel.first_key("ui_cancel", "Back")  # autoload absent (isolated tests only)
 
 @export var display_name: String = "Notebook"
 
@@ -55,6 +110,8 @@ func setup(prop_name: String, provider: Callable) -> void:
 	_provider = provider
 	if _label != null:
 		_label.text = display_name
+		## The name is what the width is derived FROM, so a later name needs a later centring.
+		_layout_name_label.call_deferred()
 
 
 func _ready() -> void:
@@ -84,10 +141,15 @@ func _setup_label() -> void:
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Mode7Prompt.pin_above_sprites(_label)
 	add_child(_label)
+	## Deferred because a one-line minimum width is not resolved until the label has settled in the
+	## tree — Signpost's `_layout_flat` carries the same note for the same reason.
+	_layout_name_label.call_deferred()
 
 
 ## ROW_ACTION, not ROW_INFO: this is a thing you press, so it stacks with signs rather than over them.
 func _process(_delta: float) -> void:
+	if _holds_lock and is_open() and InputLockManager:
+		InputLockManager.push_lock(LOCK_NAME)  # heartbeat: reading has no time limit, and the stale reaper drops a lock at 10s
 	if _label == null:
 		return
 	if InteractGeometry.is_mode7():
@@ -98,6 +160,9 @@ func _process(_delta: float) -> void:
 			Mode7Prompt.place(_label, get_viewport_rect().size, Mode7Prompt.ROW_ACTION)
 	elif _prompt_layer != null:
 		Mode7Prompt.drop(self, _prompt_layer, _label, FLAT_OFFSET, FLAT_FONT)
+		## `drop` restores the raw offset and zeroes the width, so the centring has to be redone or
+		## it only ever holds until the player's first trip through a Mode 7 map.
+		_layout_name_label.call_deferred()
 		_label.visible = _player_nearby and not is_open()
 		_prompt_layer = null
 	else:
@@ -173,10 +238,11 @@ func _open_panel() -> void:
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(holder)
 
+	var k := panel_scale()
 	var panel := Panel.new()
-	panel.size = Vector2(PANEL_W, PANEL_H)
+	panel.size = Vector2(PANEL_W, PANEL_H) * k
 	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.position = Vector2(-PANEL_W / 2.0, -PANEL_H / 2.0)
+	panel.position = -panel.size / 2.0
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.12, 0.11, 0.09, 0.97)
 	style.border_color = Color(0.62, 0.56, 0.42)
@@ -184,27 +250,37 @@ func _open_panel() -> void:
 	style.set_corner_radius_all(4)
 	panel.add_theme_stylebox_override("panel", style)
 	holder.add_child(panel)
+	# Typography may be taller than 720p at Text Size 2.0; shrink the finished panel
+	# uniformly so it stays on screen without changing the face the fit arm measured.
+	var cap: Vector2 = Vector2(1280.0, 720.0) - Vector2(40.0, 40.0)
+	var fit: float = minf(1.0, minf(cap.x / panel.size.x, cap.y / panel.size.y))
+	if fit < 1.0:
+		panel.pivot_offset = panel.size / 2.0
+		panel.scale = Vector2.ONE * fit
 
 	_heading_label = Label.new()
-	_heading_label.position = Vector2(14, 10)
-	_heading_label.size = Vector2(PANEL_W - 28, 22)
-	_heading_label.add_theme_font_size_override("font_size", 13)
+	_heading_label.position = Vector2(14, HEADING_TOP) * k
+	_heading_label.size = heading_box()
+	_heading_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_heading_label.add_theme_font_size_override("font_size", TextScale.scaled(HEADING_FONT))
 	_heading_label.add_theme_color_override("font_color", Color(0.92, 0.84, 0.58))
 	panel.add_child(_heading_label)
 
 	_body_label = Label.new()
-	_body_label.position = Vector2(14, 38)
-	_body_label.size = Vector2(PANEL_W - 28, PANEL_H - 74)
-	_body_label.add_theme_font_size_override("font_size", 12)
+	_body_label.position = Vector2(14, BODY_TOP) * k
+	_body_label.size = body_box()
+	_body_label.add_theme_font_size_override("font_size", TextScale.scaled(BODY_FONT))
+	## Prose reads in the BODY tier (main 25808): continuous, so body_box()'s scaled(BODY_FONT)/BODY_FONT is what draws; the heading stays DISPLAY.
+	UiFont.as_body(_body_label)
 	_body_label.add_theme_color_override("font_color", Color(0.88, 0.86, 0.80))
 	_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	panel.add_child(_body_label)
 
 	_footer_label = Label.new()
-	_footer_label.position = Vector2(14, PANEL_H - 30)
-	_footer_label.size = Vector2(PANEL_W - 28, 20)
-	_footer_label.add_theme_font_size_override("font_size", 10)
+	_footer_label.position = Vector2(14, PANEL_H - FOOTER_TOP_INSET) * k
+	_footer_label.size = Vector2(PANEL_W - 28, FOOTER_H) * k
+	_footer_label.add_theme_font_size_override("font_size", TextScale.scaled(FOOTER_FONT))
 	_footer_label.add_theme_color_override("font_color", Color(0.62, 0.58, 0.48))
 	_footer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	panel.add_child(_footer_label)
@@ -271,3 +347,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		_page = maxi(_page - 1, 0)
 		_render_page()
 		get_viewport().set_input_as_handled()
+
+## Centre the floating name on the prop it names, at whatever width the name needs. Measured, not
+## assumed: the label's parent is this Area2D rather than a layout container, so an assigned `size`
+## is not overwritten (@cowir-controller, 2026-10-13 — a container parent sizes its own children and
+## `custom_minimum_size` would be the only lever there).
+func _layout_name_label() -> void:
+	if _label == null or not is_instance_valid(_label) or _prompt_layer != null:
+		return
+	_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_label.update_minimum_size()
+	var w: float = _label.get_minimum_size().x
+	if w <= 0.0:
+		return
+	_label.size = Vector2(w, 0.0)
+	_label.position = Vector2(-w * 0.5, FLAT_OFFSET.y)

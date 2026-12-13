@@ -2,17 +2,14 @@
   "id": "world3_brasston_npcs",
   "title": "Brasston Market",
   "world": 3,
+  "keep_music": true,
   "trigger": "world3_brasston_entry",
-  "background": "steampunk_workshop",
+  "background": "brasston_square",
   "description": "Clockwork market town. Sprocket checks his watch and finds the time has moved differently than expected. Clem the Lamplighter arrives at exactly 6:47 PM. Citizens nod at exactly the same moment in their walk.",
   "steps": [
     {
       "type": "letterbox_in",
       "duration": 0.4
-    },
-    {
-      "type": "play_music",
-      "track": "village_steampunk"
     },
     {
       "type": "narration",
@@ -98,7 +95,7 @@
           "speaker": "Clem the Lamplighter",
           "text": "Dusk. Right on schedule. Always on schedule. The lamps need lighting and I light them and they stay lit until dawn, which is also on schedule.",
           "theme": "elder",
-          "portrait": "elder"
+          "portrait": "guard"
         },
         {
           "speaker": "Bard",
@@ -110,13 +107,13 @@
           "speaker": "Clem the Lamplighter",
           "text": "Once. I was seven seconds behind. Just seven. The Mechanism... compensated. I don't know how. But the lamps were lit at the correct time despite my delay. As though the world lit them for me.",
           "theme": "elder",
-          "portrait": "elder"
+          "portrait": "guard"
         },
         {
           "speaker": "Clem the Lamplighter",
           "text": "I've been exactly on time ever since. Not because I have to be. Because I want to know if it's me or the Mechanism. And as long as I'm on time, I can pretend it's me.",
           "theme": "elder",
-          "portrait": "elder"
+          "portrait": "guard"
         }
       ]
     },

@@ -120,14 +120,24 @@ const NO_ROW_NEEDED := {
 
 ## Human-facing words that count as advertising each action.
 const ADVERTISED_AS := {
+	"field_auto_heal": "Auto-Heal",
 	"ui_accept": "Confirm",
 	"ui_cancel": "Cancel",
 	"ui_menu": "Start",
+	# The field-menu row the reference gained on 2026-10-12, when this became a real action.
+	"ui_field_menu": "Open the menu",
 	"battle_advance": "Advance",
 	"battle_defer": "Defer",
 	"battle_toggle_auto": "Back / Select / Minus / Share",  # the ROW's gamepad cell — "Toggle Autobattle" also appears in prose below the table
-	"party_chat": "Defer / Party Chat",  # the ROW's description cell — "PARTY CHAT" is also a section header
-	"dash": "1.7x",  # the multiplier, unique to its row — "Run" also matches "Turbo — run it faster"
+	# The ROW's full description cell. Was "Defer / Party Chat" until that row was SPLIT (2026-10-12):
+	# Defer and Party Chat share the pad's L shoulder but not a key (Q vs L), so one row named the
+	# wrong key for whichever half you read. Not the bare words — "PARTY CHAT" is also a section
+	# header, so a bare token would pass with the row gone.
+	"party_chat": "Party Chat (in the field)",
+	"companion_ask": "Ask your companion (in the field",
+	"dash": "1.7x",
+	"ability_zoom": "Zoom in on an ability",
+	"battle_open_log": "Battle log",  # the multiplier, unique to its row — "Run" also matches "Turbo — run it faster"
 }
 
 

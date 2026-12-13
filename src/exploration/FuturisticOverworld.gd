@@ -39,6 +39,9 @@ var transitions: Node2D
 ## NPC container
 var npcs: Node2D
 
+## Owns the landmark providers; freeing it would empty every page.
+var _lore: W5Landmarks
+
 ## Spawn points
 var spawn_points: Dictionary = {}
 
@@ -105,6 +108,7 @@ func _ready() -> void:
 
 	_place_signposts()
 	_place_landmarks()
+	_place_landmark_lore()
 	_place_wanderers()
 	_place_village_markers()
 	_place_treasure_chests()
@@ -251,17 +255,40 @@ func _place_signposts() -> void:
 
 
 func _place_landmarks() -> void:
-	var landmarks = [
-		{"pos": Vector2(15, 10), "type": Landmark.Type.DATA_TERMINAL},
-		{"pos": Vector2(40, 35), "type": Landmark.Type.SERVER_RACK},
-		{"pos": Vector2(30, 20), "type": Landmark.Type.DATA_TERMINAL},
-		{"pos": Vector2(25, 40), "type": Landmark.Type.SERVER_RACK},
-	]
-	for l in landmarks:
+	## Cell and art type come from W5Landmarks.table(), which also holds what each one SAYS — one
+	## source, so moving a landmark moves the readable standing on it (W1's rule, same reason).
+	for row in _get_lore().table():
 		var lm = Landmark.new()
-		lm.landmark_type = l["type"]
-		lm.position = Vector2(l["pos"].x * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2, l["pos"].y * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2)
+		lm.landmark_type = row["type"]
+		lm.position = _cell_center(row["cell"])
 		add_child(lm)
+
+
+## The terminals and racks W5 draws, every one of which answered nothing until now. A player who presses the
+## first two and gets silence stops pressing, and every readable placed in the Vigil afterwards
+## inherits that. _lore is held on the scene because the providers are its METHODS: drop the
+## object, drop the pages.
+func _place_landmark_lore() -> void:
+	for row in _get_lore().table():
+		## A row may DRAW and not answer, but only with a recorded reason — see the table.
+		if str(row.get("fn", "")) == "":
+			continue
+		var prop := ReadableProp.new()
+		prop.name = "Lore_" + str(row["fn"])
+		prop.position = _cell_center(row["cell"])
+		prop.setup(str(row["name"]), Callable(_get_lore(), str(row["fn"])))
+		add_child(prop)
+
+
+func _get_lore() -> W5Landmarks:
+	if _lore == null:
+		_lore = W5Landmarks.new()
+	return _lore
+
+
+## The map-cell -> pixel conversion every entity in this scene authors in.
+func _cell_center(cell: Vector2) -> Vector2:
+	return Vector2(cell.x * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2, cell.y * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2)
 
 
 func _place_wanderers() -> void:
@@ -282,7 +309,7 @@ func _place_wanderers() -> void:
 			"archetype": "old_man",
 			"dialogue": "They keep trying to deprecate me. I keep running.",
 			"color": Color(0.4, 0.6, 0.3),
-			"path": [Vector2(35, 30), Vector2(40, 30), Vector2(40, 35), Vector2(35, 35)],
+			"path": [Vector2(39, 30), Vector2(44, 30), Vector2(44, 35), Vector2(39, 35)],
 			"hints": [
 				{"flag": "w5_entered", "text": "The Masterites built all of this. Or compiled it. Same thing here."},
 				{"flag": "arbiter_futuristic_defeated", "text": "Beyond the code there's... nothing? Everything? I can't parse it."},
@@ -449,6 +476,7 @@ func _generate_map() -> void:
 	# str() coercion, not a direct assign: a generic-to-typed assign ABORTS this function
 	for row in MapImageLoader.load_rows(MAP_IMAGE, MAP_WORLD):
 		map_data.append(str(row))
+	map_rows = map_data
 	# no padding: padding turns a failed load into a silent circuit field
 	if map_data.size() != MAP_HEIGHT:
 		push_error("[MAP] %s yielded %d rows, expected %d -- refusing to pad" % [MAP_IMAGE, map_data.size(), MAP_HEIGHT])
@@ -483,6 +511,24 @@ func _generate_map() -> void:
 	# Spawn point for returning from Node Prime village (east residential pods, row 20)
 	# the one case no cell model could flag: both cells open, the 4px body straddled the boundary
 	spawn_points["node_prime_entrance"] = Vector2(49 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2, 20 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2)
+
+
+## The painted rows, kept so a roamer's step can be judged where it is drawn rather than against the displaced collider.
+var map_rows: Array[String] = []
+var _walker_blocked_types: Array = []
+
+
+## Can a roamer stand at this world point? The same rule as the W1 map, read off this world's painted tiles.
+func walker_can_stand(world_pos: Vector2) -> bool:
+	var ty := int(floor(world_pos.y / TILE_SIZE))
+	var tx := int(floor(world_pos.x / TILE_SIZE))
+	if ty < 0 or ty >= map_rows.size() or tx < 0 or tx >= map_rows[ty].length():
+		return false
+	if _walker_blocked_types.is_empty():
+		var gen: Node = FuturisticTileGeneratorScript.new()
+		_walker_blocked_types = gen._get_impassable_types()
+		gen.free()
+	return not _walker_blocked_types.has(_char_to_tile_type(map_rows[ty][tx]))
 
 
 func _char_to_tile_type(char: String) -> int:
@@ -524,6 +570,9 @@ func _setup_transitions() -> void:
 	back_portal.position = Vector2(27 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2, 42 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2)
 	back_portal.position += Vector2(0, InteractGeometry.MODE7_TRIGGER_Y_OFFSET)  # W1 log-warp recipe (audit defect #1)
 	_setup_transition_collision(back_portal, InteractGeometry.ENTRANCE_BOX_MODE7)
+	## The W4 arrival landed inside this box; derived clear of it rather than moved a row.
+	spawn_points["from_industrial"] = InteractGeometry.arrival_clear_of(
+		back_portal.position, InteractGeometry.ENTRANCE_BOX_MODE7, float(MAP_HEIGHT * TILE_SIZE))
 	back_portal.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(back_portal)
 
@@ -728,16 +777,7 @@ func _on_battle_triggered(enemies: Array) -> void:
 
 ## Tick 86: see SuburbanOverworld._on_roaming_monster_touched for rationale.
 func _on_roaming_monster_touched(monster_id: String, _monster_types: Array, is_elite: bool = false) -> void:
-	# A field elite fights ALONE -- it is the encounter, not the leader of one. Sourced from
-	# the monster's own field_elite flag so this can never drift from field_elites.json.
-	if is_elite or _is_field_elite(monster_id):
-		_on_battle_triggered([_elite_id(monster_id)])
-		return
-	var enemies: Array = [monster_id]
-	var extra: int = randi_range(0, 2)
-	for _i in range(extra):
-		enemies.append(monster_id)
-	_on_battle_triggered(enemies)
+	_on_battle_triggered(MonsterSpawner.group_for_touch(monster_id, is_elite))
 
 
 func _on_menu_requested() -> void:
@@ -802,24 +842,6 @@ func _add_boundary_wall(parent: StaticBody2D, pos: Vector2, size: Vector2) -> vo
 	collision.shape = shape
 	collision.position = pos
 	parent.add_child(collision)
-
-
-## True when the species is authored as a field elite. Reads the monster DB rather than the
-## elite roster: the roster says which species is THIS world's rare, the flag says what the
-## species IS, and the battle only cares about the latter.
-func _is_field_elite(monster_id: String) -> bool:
-	# BestiarySystem is a class_name with STATIC functions, NOT an autoload -- the node
-	# lookup this used returned null every time, so this returned false for every monster
-	# and field elites never once fought alone. They spawned with the 0-2 random duplicates
-	# any ordinary roamer gets, which is exactly what the solo guard exists to prevent.
-	return bool(BestiarySystem.get_monster_data(monster_id).get("field_elite", false))
-
-## The elite marker rides IN the id, not in a latch. GameLoop hands the id straight to
-## BattleScene and on to EncounterSystem._create_enemy_data, so a value that travels the whole
-## way cannot leak the way a "next encounter is elite" flag would if the battle is blocked --
-## and this chain has already cost the fleet one leaked latch (the 2026-09-06 spider wedge).
-func _elite_id(monster_id: String) -> String:
-	return monster_id + EncounterSystem.ELITE_SUFFIX if not monster_id.ends_with(EncounterSystem.ELITE_SUFFIX) else monster_id
 
 
 ## BaseVillage's convention, which no overworld carried: GameLoop._derive_current_scene_music_key

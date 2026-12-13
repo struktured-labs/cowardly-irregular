@@ -44,6 +44,7 @@ var _in_conversation: bool = false
 
 # Patrol state
 var _patrol_points: Array[Vector2] = []
+var _walk: PatrolWalk = _new_walk()
 var _current_target: int = 0
 var _paused: bool = false
 var _pause_timer: float = 0.0
@@ -64,8 +65,8 @@ var _current_dir: int = 0  # last computed direction (for sheet row pick)
 ## have nudged the wrong direction's headroom. Identity by default, so an undeclared sheet keeps
 ## exactly the old behaviour.
 var _dir_to_row: PackedInt32Array = PackedInt32Array([0, 1, 2, 3])
-const ARCHETYPE_FRAME_W: int = 32
-const ARCHETYPE_FRAME_H: int = 32
+## The sheet's own cell size; 32px for the placeholders, taller for an artist walker (never resampled).
+var _archetype_frame := Vector2i(32, 32)
 
 ## Per-direction top-density (opaque pixels in the top row of each frame),
 ## sampled at sheet load. When a direction is "heavy top" — head fills the
@@ -74,16 +75,29 @@ const ARCHETYPE_FRAME_H: int = 32
 ## get viewport-clipped (struktured msg 2826: traveler + monk sheets
 ## both fail this at row 3 (up-facing)).
 var _archetype_row_top_density: Dictionary = {}
+## OverworldPlayer.Direction -> Sprite.offset.x, so TURNING does not move the walker (sheet_registration).
+var _registration: Dictionary = {}
+const _DIR_TO_PLAYER_DIR := [OverworldPlayer.Direction.DOWN, OverworldPlayer.Direction.LEFT, OverworldPlayer.Direction.RIGHT, OverworldPlayer.Direction.UP]
+const _NAME_TO_PLAYER_DIR := {"walk_down": OverworldPlayer.Direction.DOWN, "walk_up": OverworldPlayer.Direction.UP, "walk_left": OverworldPlayer.Direction.LEFT, "walk_right": OverworldPlayer.Direction.RIGHT}
 const HEAVY_TOP_DENSITY: int = 18  # opaque pixels; typical archetypes are 8-14
 const HEAVY_TOP_SPRITE_Y_OFFSET: float = 4.0
 
 
 func _ready() -> void:
+	add_to_group(Mode7Prompt.INFO_GROUP)
 	_setup_sprite()
 	_setup_collision()
 	_setup_label()
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
+
+
+static func _new_walk() -> PatrolWalk:
+	var w := PatrolWalk.new()
+	w.speed = WANDER_SPEED
+	w.pause_min = PAUSE_MIN
+	w.pause_max = PAUSE_MAX
+	return w
 
 
 func set_patrol(points: Array[Vector2]) -> void:
@@ -114,6 +128,11 @@ func _drive_line_prompt() -> void:
 	elif _prompt_layer != null:
 		Mode7Prompt.drop(self, _prompt_layer, _label, FLAT_LABEL_OFFSET, FLAT_LABEL_FONT)
 		_prompt_layer = null
+	Mode7Prompt.share_info_row(self, _label, InteractGeometry.is_mode7())
+
+
+func _info_row_label() -> CanvasItem:
+	return _label
 
 
 func _process(delta: float) -> void:
@@ -125,25 +144,18 @@ func _process(delta: float) -> void:
 	if ilm and ilm.is_locked():
 		return
 
-	if _paused:
-		_pause_timer -= delta
-		if _pause_timer <= 0:
-			_paused = false
-			_current_target = (_current_target + 1) % _patrol_points.size()
+	# The walk itself is PatrolWalk's (shared with an interior NPC's stroll); these fields stay the patrol's own state.
+	_walk.points = _patrol_points
+	_walk.target = _current_target
+	_walk.paused = _paused
+	_walk.pause_left = _pause_timer
+	global_position = _walk.step(global_position, delta)
+	_current_target = _walk.target
+	_paused = _walk.paused
+	_pause_timer = _walk.pause_left
+	if not _walk.moving:
 		return
-
-	var target = _patrol_points[_current_target]
-	var dir = (target - global_position)
-	var dist = dir.length()
-
-	if dist < 4.0:
-		# Reached target — pause
-		_paused = true
-		_pause_timer = randf_range(PAUSE_MIN, PAUSE_MAX)
-		return
-
-	dir = dir.normalized()
-	global_position += dir * WANDER_SPEED * delta
+	var dir: Vector2 = _walk.heading
 	_facing_right = dir.x > 0
 
 	# Pick the dominant axis to set sheet row (0=down, 1=left, 2=right, 3=up).
@@ -252,6 +264,9 @@ func _setup_sprite() -> void:
 func _try_load_archetype() -> bool:
 	var path = HybridSpriteLoader.npc_overworld_path(sprite_archetype)
 	_resolve_dir_to_row(path)
+	_archetype_frame = HybridSpriteLoader.overworld_sheet_frame_size("overworld_npc_sheets", path.get_base_dir().get_file())
+	var fw := _archetype_frame.x
+	var fh := _archetype_frame.y
 	if not ResourceLoader.exists(path):
 		return false
 	var tex = load(path) as Texture2D
@@ -263,24 +278,43 @@ func _try_load_archetype() -> bool:
 		push_warning("[WanderingNPC] '%s' exists at %s but did not load as a Texture2D — falling back to procedural" % [sprite_archetype, path])
 		return false
 	var img = tex.get_image()
-	if not img or img.get_width() < 128 or img.get_height() < 128:
-		push_warning("[WanderingNPC] '%s' sheet is %s, under the 128x128 floor for a 4x4 grid of 32x32 frames — falling back to procedural" % [sprite_archetype, ("unreadable" if not img else "%dx%d" % [img.get_width(), img.get_height()])])
+	if not img or img.get_width() < fw * 4 or img.get_height() < fh * 4:
+		push_warning("[WanderingNPC] '%s' sheet is %s, under the floor for a 4x4 grid of %dx%d frames — falling back to procedural" % [sprite_archetype, ("unreadable" if not img else "%dx%d" % [img.get_width(), img.get_height()]), fw, fh])
 		return false
 	# 4×4 grid, 32x32 frames. Sheet rows: 0=down, 1=left, 2=right, 3=up.
 	for row in range(4):
 		# Sample top-row opaque density from col-0 idle frame — one cheap
 		# per-sheet check, applied per-direction at frame-swap time.
 		var top_density := 0
-		for x in range(ARCHETYPE_FRAME_W):
-			if img.get_pixel(x, row * ARCHETYPE_FRAME_H).a > 0.5:
+		for x in range(fw):
+			if img.get_pixel(x, row * fh).a > 0.5:
 				top_density += 1
 		_archetype_row_top_density[row] = top_density
 		for col in range(4):
-			var region = Rect2i(col * ARCHETYPE_FRAME_W, row * ARCHETYPE_FRAME_H,
-				ARCHETYPE_FRAME_W, ARCHETYPE_FRAME_H)
+			var region = Rect2i(col * fw, row * fh, fw, fh)
 			var frame_img = img.get_region(region)
 			_archetype_frames["%d_%d" % [row, col]] = ImageTexture.create_from_image(frame_img)
+	_registration = sheet_registration(img, _archetype_frame, {"walk_down": _dir_to_row[0], "walk_left": _dir_to_row[1], "walk_right": _dir_to_row[2], "walk_up": _dir_to_row[3]})
 	return true
+
+
+## OverworldPlayer.Direction -> Sprite.offset.x for a walk sheet: OverworldPlayer's own rule (mean bbox centre per row, anchored on walk_down), shared with OverworldNPC.
+static func sheet_registration(img: Image, frame: Vector2i, rows: Dictionary) -> Dictionary:
+	var row_centre: Dictionary = {}
+	for name in rows:
+		if not _NAME_TO_PLAYER_DIR.has(name):
+			continue
+		var row := int(rows[name])
+		var sum := 0.0
+		var n := 0
+		for col in 4:
+			var c := OverworldPlayer._bbox_centre_x(img.get_region(Rect2i(col * frame.x, row * frame.y, frame.x, frame.y)))
+			if c >= 0.0:
+				sum += c
+				n += 1
+		if n > 0:
+			row_centre[_NAME_TO_PLAYER_DIR[name]] = sum / float(n)
+	return OverworldPlayer._registration_offsets(row_centre)
 
 
 ## Pick the right (direction, frame) from the archetype cache and apply.
@@ -300,7 +334,9 @@ func _update_archetype_frame() -> void:
 		# by the viewport top. Belt-and-suspenders alongside the art fix
 		# tracked by test_archetype_sheet_top_density_ratchet.
 		var top: int = int(_archetype_row_top_density.get(row, 0))
-		_sprite.offset.y = HEAVY_TOP_SPRITE_Y_OFFSET if top > HEAVY_TOP_DENSITY else 0.0
+		# A cell taller than 32px is lifted so the feet stand where a 32px walker's do
+		_sprite.offset.y = (HEAVY_TOP_SPRITE_Y_OFFSET if top > HEAVY_TOP_DENSITY else 0.0) - (_archetype_frame.y - 32) / 2.0
+		_sprite.offset.x = float(_registration.get(_DIR_TO_PLAYER_DIR[_current_dir], 0.0)) if _current_dir < 4 else 0.0
 
 
 ## Read the sheet's declared walk rows into the direction map. `_current_dir` is this file's own
@@ -351,6 +387,8 @@ func _setup_label() -> void:
 	_label.add_theme_constant_override("shadow_offset_y", 1)
 	_label.visible = false
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	## The authored box was narrower than many lines, and a longer text grew it to the RIGHT, off its owner.
+	Mode7Prompt.centre_on_owner(_label)
 	add_child(_label)
 
 
@@ -539,6 +577,9 @@ func _run_dynamic_conversation(player: Node) -> void:
 	# Wanderers author no npc_id and no quest bucket; the name slug is the reward identity.
 	_dynamic_conv.setup(npc_name, persona, location, event_log, fallback_lines, [], [],
 		ConversationRewards.resolve_npc_id("", npc_name), "")
+	# The same face and theme as this wanderer's scripted line (_start_conversation's say()).
+	_dynamic_conv.portrait_key = dialogue_portrait
+	_dynamic_conv.theme_key = dialogue_theme
 	await _dynamic_conv.run(player)
 
 

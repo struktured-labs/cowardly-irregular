@@ -27,6 +27,38 @@
 					{
 						"line": "Bard's humming again. Noted. Ignored.",
 						"when": "ally_alive:bard"
+					},
+					{
+						"line": "Someone's down. Close the gap.",
+						"when": "ally_down"
+					},
+					{
+						"line": "Get them up. I'll hold here.",
+						"when": "ally_down"
+					},
+					{
+						"line": "One of ours is down. That ends now.",
+						"when": "ally_down"
+					},
+					{
+						"line": "Everyone's down. Then it's me.",
+						"when": "last_standing"
+					},
+					{
+						"line": "Alone. Fine. Still standing.",
+						"when": "last_standing"
+					},
+					{
+						"line": "Just me left. Still enough.",
+						"when": "last_standing"
+					},
+					{
+						"line": "It's drawing breath. Shield up before it lets go.",
+						"when": "enemy_charging"
+					},
+					{
+						"line": "Knocked the wind right out of it. Now we hit back.",
+						"when": "enemy_charge_broken"
 					}
 				],
 				"low_hp": [
@@ -87,7 +119,41 @@
 					{
 						"line": "Bard. No victory song. ...Fine. One verse.",
 						"when": "ally_alive:bard"
+					},
+					{
+						"line": "Stronger than I was this morning. Good.",
+						"when": "self_leveled"
+					},
+					{
+						"line": "New move. I'll use it badly the first time.",
+						"when": "self_learned_ability"
+					},
+					{
+						"line": "Too long. My arms are keeping score.",
+						"when": "long_fight"
+					},
+					{
+						"line": "One swing. That's the standard.",
+						"when": "one_shot_win"
+					},
+					{
+						"line": "Too close. Sharpen everything.",
+						"when": "won_barely"
+					},
+					{
+						"line": "You went down. Get up slower next time.",
+						"when": "someone_fell"
 					}
+				],
+				"crit_landed": [
+					"That one landed.",
+					"Felt the bone go.",
+					"Clean hit."
+				],
+				"enemy_felled": [
+					"One down.",
+					"That's one less.",
+					"Next."
 				]
 			}
 		},
@@ -122,7 +188,79 @@
 					"The Loop turns. So do I.",
 					"Another bead. The prayer continues.",
 					"Staff in both hands. Eyes on the wounded.",
-					"Read the wounds before the enemy does."
+					"Read the wounds before the enemy does.",
+					"Next verse. Read carefully.",
+					"Another bead on the string.",
+					"The Loop turns. I keep count.",
+					"Patience. The scripture rewards it.",
+					"Let us see who needs mending.",
+					"Staff steady. Heart steadier.",
+					"Count the wounds. Then the enemies.",
+					"A short prayer. A long look.",
+					"Turn begun. Breath held. Proceed.",
+					"Mercy first. Then everything else.",
+					"Blessed be this turn, and the next.",
+					"Every turn is a bead. Every bead a prayer.",
+					"Short blessing. Then we work.",
+					"Still hands. Clear eyes. Proceed.",
+					"Read the room. It reads back.",
+					"The engine is listening. Speak kindly.",
+					"Calm. Always calm.",
+					"My turn. The Loop provides.",
+					"Chapter and verse. Let's begin.",
+					"Wounds first. Pride never.",
+					"Another verse. Same old enemies.",
+					"Both hands on the staff. As taught.",
+					"Let the record show I was patient.",
+					"No script skips my prayers.",
+					"The scripture says this part is hard. Good.",
+					"One bead. Then another.",
+					"Hush. I'm counting.",
+					"Forgiveness later. Focus now.",
+					"Even the enemy is a verse. A rude one.",
+					"Let me see. Who's leaking?",
+					"The Loop is patient. So am I.",
+					"Blessings are free. Mistakes are not.",
+					"I have read ahead. Trust me.",
+					"Steady on. The verse is long.",
+					"Proceed with grace. Or at least with care.",
+					"Another turn. Another tally.",
+					"Firm hands. Gentle work.",
+					"Watch the numbers. They tell the truth.",
+					"Mercy is a stat. Let's spend it.",
+					"Begin.",
+					{
+						"line": "A verse cut short. I will finish it.",
+						"when": "ally_down"
+					},
+					{
+						"line": "Down is not gone. Hold on to me.",
+						"when": "ally_down"
+					},
+					{
+						"line": "The Loop is not taking that one today.",
+						"when": "ally_down"
+					},
+					{
+						"line": "The last voice in the verse. So be it.",
+						"when": "last_standing"
+					},
+					{
+						"line": "Alone with the Loop. It has seen worse.",
+						"when": "last_standing"
+					},
+					{
+						"line": "All of them down. I keep counting.",
+						"when": "last_standing"
+					},
+					{
+						"line": "Something's gathering over there. Brace. I'll mend what it breaks.",
+						"when": "enemy_charging"
+					},
+					{
+						"line": "Its big moment fizzled. Breathe, everyone.",
+						"when": "enemy_charge_broken"
+					}
 				],
 				"low_hp": [
 					"My HP bar is asking impolite questions of the engine. I will answer it with a long breath.",
@@ -134,7 +272,22 @@
 					"A long breath. A short prayer. Again.",
 					"This is the part of the verse that tests.",
 					"Blood on the vestments. Laundered later.",
-					"Not panicking. Counting."
+					"Not panicking. Counting.",
+					"The healer bleeds. How poetic.",
+					"My tally is running short. Noted.",
+					"Low, but still counting beads.",
+					"A lesser sister would panic. I will pray.",
+					"The body complains. The spirit files it.",
+					"I've read this chapter. It ends well.",
+					"Breathe in. Pray out.",
+					"The engine and I are negotiating.",
+					"Even I need mending. Humbling.",
+					"Low. Unbothered. Mostly.",
+					"I have healed worse than me.",
+					"Grace under pressure. Mostly pressure.",
+					"Still standing. The Loop insists.",
+					"Kindly stop hitting the healer.",
+					"My number is low. My faith is not."
 				],
 				"big_hit_taken": [
 					"That was a crit. The scripture said it would be. I forgive it because I read ahead.",
@@ -146,7 +299,22 @@
 					"I felt that in the rosary.",
 					"Rude. Also forgiven.",
 					"That one earns a name. I'll choose it later.",
-					"Steady. Staff first, grievance second."
+					"Steady. Staff first, grievance second.",
+					"That was uncalled for.",
+					"Struck. Unshaken. Mildly shaken.",
+					"Such violence. Such poor manners.",
+					"I forgive you. I'm also remembering you.",
+					"A heavy blow. A light rebuke. Stop that.",
+					"The scripture mentioned this. In a footnote.",
+					"Ow. Pardon me. Ow.",
+					"Your aim is blessed. Your cause is not.",
+					"I will pray for you. Later. Not kindly.",
+					"Well struck. Poorly chosen.",
+					"The Loop tests. I pass. Barely.",
+					"Steady. It is only pain.",
+					"You struck a sister of the Loop. Bold.",
+					"Absorbed. Recorded. Resented, briefly.",
+					"Heavy hand. Light conscience, I see."
 				],
 				"used_signature_ability": [
 					"Sanatio is just polite negotiation with the damage formula. The formula listens to me.",
@@ -158,7 +326,17 @@
 					"There. Whole enough to be foolish again.",
 					"Sanatio, and a small rebuke. Duck next time.",
 					"The Loop provides. I merely deliver.",
-					"Mended. Say thank you. Or don't. Mended."
+					"Mended. Say thank you. Or don't. Mended.",
+					"Sanatio. Breathe.",
+					"Mended. Next.",
+					"Sanatio. The Loop provides. Again.",
+					"There. As if it never happened.",
+					"Close the wound. Open your eyes.",
+					"The number rises. As it should.",
+					"Stitched by scripture.",
+					"Healed. Try to stay that way.",
+					"A small miracle. Paperwork to follow.",
+					"Sanatio, with feeling."
 				],
 				"victory": [
 					{
@@ -179,7 +357,56 @@
 						"line": "The new limp. Sit down. You're next.",
 						"when": "ally_alive:rogue"
 					},
-					"Well fought. Poorly dodged. Forgiven."
+					"Well fought. Poorly dodged. Forgiven.",
+					"Verse ended. Blessedly.",
+					"Rest now. The Loop will call again.",
+					"Amen. And loot.",
+					"Another chapter closed.",
+					"Let us count what we lost. Hopefully nothing.",
+					"The enemy is forgiven. Quite thoroughly.",
+					"Peace. For now. It is always for now.",
+					"Well done. Now hold still for inspection.",
+					"The Loop turns on. So do we.",
+					"Blessings upon the victors. That is us.",
+					"Mercy won. With help from violence.",
+					"Tally complete. The scripture holds.",
+					"Go in peace. Carefully.",
+					"A quiet ending. I'll take it.",
+					"Record it. We were here.",
+					{
+						"line": "The Loop granted me another measure. I'll spend it on you.",
+						"when": "self_leveled"
+					},
+					{
+						"line": "A new verse, handed down mid-battle. I'll practise before I need it.",
+						"when": "self_learned_ability"
+					},
+					{
+						"line": "A long verse. I counted every breath of it.",
+						"when": "long_fight"
+					},
+					{
+						"line": "One strike and the Loop closed. Barely a verse at all.",
+						"when": "one_shot_win"
+					},
+					{
+						"line": "That verse nearly ended badly. Sit down, all of you.",
+						"when": "won_barely"
+					},
+					{
+						"line": "I brought one of you back. Try not to need it twice.",
+						"when": "someone_fell"
+					}
+				],
+				"crit_landed": [
+					"The Loop favoured that one.",
+					"Mercy, delivered firmly.",
+					"That was louder than I meant."
+				],
+				"enemy_felled": [
+					"One returned to the Loop.",
+					"Rest now. Honestly.",
+					"I will pray for it later."
 				]
 			}
 		},
@@ -202,7 +429,79 @@
 					"Consulting the undocumented parts.",
 					"The spec says it's my turn. I trust the spec.",
 					"One moment. Recalculating everyone's mistakes.",
-					"Hypothesis: I cast. Result: they suffer."
+					"Hypothesis: I cast. Result: they suffer.",
+					"Computing. Please hold.",
+					"Variables declared. Proceeding.",
+					"Let me check my assumptions. Fine. Go.",
+					"Probability favors me. Slightly.",
+					"Staff calibrated. Notation ready.",
+					"Running the simulation. We win. Mostly.",
+					"Initiative is just sorting. I'm sorted.",
+					"Parameters look reasonable. Suspicious.",
+					"Casting. Stand at least two tiles back.",
+					"The formula demands an offering.",
+					"My turn. The numbers are excited.",
+					"Revisiting my notes. Ah. Yes. Violence.",
+					"Theory first. Then practice. Then smoke.",
+					"Optimal move located. Probably.",
+					"One sec. Carrying the one.",
+					"I have a hypothesis. It's loud.",
+					"Consulting the changelog of reality.",
+					"The gods left no comments. I'll improvise.",
+					"Estimated damage: considerable.",
+					"Proceeding under protest. And under math.",
+					"Please remain calm. I'm doing arithmetic.",
+					"Reading the spec. Nobody else does.",
+					"Target acquired. Error bars acceptable.",
+					"Time to apply some theory. Forcefully.",
+					"I've modeled this. You won't like it.",
+					"Precision. Patience. Pyrotechnics.",
+					"Let's test something.",
+					"Numbers first. Heroics never.",
+					"My staff has notes. So do I.",
+					"Every turn is a data point.",
+					"Brace for peer review.",
+					"Resist tier, checked. Weakness, found.",
+					"An elegant solution. A hot one.",
+					"Recompiling courage. Done.",
+					"Stand back. Science.",
+					"The math is ready. I am mostly ready.",
+					"Tick. My move.",
+					"Documenting this for posterity. Watch.",
+					"This will be educational. For them.",
+					"Calculating. Calculating. Right.",
+					{
+						"line": "Casualty logged. Recalculating priorities.",
+						"when": "ally_down"
+					},
+					{
+						"line": "That was not in the model. Correcting.",
+						"when": "ally_down"
+					},
+					{
+						"line": "One down. The math just got personal.",
+						"when": "ally_down"
+					},
+					{
+						"line": "Sample size: one. Me.",
+						"when": "last_standing"
+					},
+					{
+						"line": "Alone. Statistically grim. Proceeding.",
+						"when": "last_standing"
+					},
+					{
+						"line": "No variables left but me.",
+						"when": "last_standing"
+					},
+					{
+						"line": "Power's pooling on their side. Interrupt the sum, or survive it.",
+						"when": "enemy_charging"
+					},
+					{
+						"line": "Interrupted mid-sum. It has to count from zero now.",
+						"when": "enemy_charge_broken"
+					}
 				],
 				"low_hp": [
 					{
@@ -220,7 +519,22 @@
 					"Recalculating. The answer is: ouch.",
 					"My defense formula has failed peer review.",
 					"Not dying. Filing for an extension.",
-					"Low health. Proceeding with caution. And fear."
+					"Low health. Proceeding with caution. And fear.",
+					"Structural integrity: questionable.",
+					"I did not budget for this.",
+					"Current status: alarmingly squishy.",
+					"Defense stat was a mistake. Noted.",
+					"Survival odds updating. Downward.",
+					"Retreating is also a strategy. A good one.",
+					"Error. Too much damage. Please advise.",
+					"Within the margin of error. Barely.",
+					"I'd like to file a complaint with physics.",
+					"Mortality: now a relevant variable.",
+					"Low health. High anxiety. Normal range.",
+					"Someone check my math. And my pulse.",
+					"Recalculating my life choices.",
+					"Still conscious. Statistically impressive.",
+					"Squishy. Still correct. Squishy."
 				],
 				"big_hit_taken": [
 					"That damage roll exceeded my defense formula by a factor I refuse to acknowledge in writing.",
@@ -232,7 +546,22 @@
 					"That hit had no comments in its code.",
 					"I'd like to see that damage formula. Now.",
 					"Physically incorrect. Emotionally accurate.",
-					"Logged as a bug. Filed under ow."
+					"Logged as a bug. Filed under ow.",
+					"Ow. That was not peer-reviewed.",
+					"Unacceptable variance.",
+					"I'm filing that under anomalies.",
+					"That number was rude.",
+					"Recoverable. Probably. Ow.",
+					"Who approved that damage? Show me the spec.",
+					"Ouch. Recording it as an outlier.",
+					"My robe was not rated for that.",
+					"That formula needs a patch.",
+					"Impact noted. Displeasure noted.",
+					"Fascinating. Painful. Fascinating.",
+					"That broke at least two laws. Of physics.",
+					"Hit points are a finite resource. Please.",
+					"I felt that in my equations.",
+					"Undocumented damage. Of course."
 				],
 				"used_signature_ability": [
 					"Three hundred forty-six damage. Within tolerance. The math is, as always, correct.",
@@ -244,7 +573,17 @@
 					"Warm, isn't it? Told you.",
 					"Ignition confirmed. Math confirmed.",
 					"That's what the formula looks like, lit.",
-					"Hot. Correct. Both."
+					"Hot. Correct. Both.",
+					"Combustion is just math with ambition.",
+					"Oxidation, accelerated.",
+					"Heat transfer. Direct method.",
+					"Proof by incineration.",
+					"Quod erat demonstrandum. Also, burning.",
+					"Applied thermodynamics. Very applied.",
+					"Temperature raised. Argument settled.",
+					"Behold: the formula, on fire.",
+					"Hot enough? I can check the numbers.",
+					"Warmth, delivered at scale."
 				],
 				"victory": [
 					"Combat resolved. Filing the encounter under 'predictable outputs.' Someone tell the loot table I'm waiting.",
@@ -259,7 +598,56 @@
 						"when": "ally_alive:fighter"
 					},
 					"Loot table, I'm ready. Be generous.",
-					"And the gods still haven't commented their code."
+					"And the gods still haven't commented their code.",
+					"Hypothesis confirmed.",
+					"As predicted. Roughly.",
+					"Experiment concluded. Results: favorable.",
+					"The math held. As it does.",
+					"Adding this to my dataset.",
+					"Victory. Statistically inevitable. Eventually.",
+					"Clean result. Publishing immediately.",
+					"Well, that went within tolerance.",
+					"Proof complete.",
+					"Enemy deprecated.",
+					"Outcome optimal. Mostly my doing.",
+					"Victory logged. Timestamped. Framed.",
+					"I'd like the loot itemized, please.",
+					"Wonderful. Now, who wants a debrief?",
+					"Data collected. Enemies discontinued.",
+					{
+						"line": "Level acquired. Updating my own documentation.",
+						"when": "self_leveled"
+					},
+					{
+						"line": "New spell filed. Expect a rough first cast.",
+						"when": "self_learned_ability"
+					},
+					{
+						"line": "That ran well past the projected duration. Noted.",
+						"when": "long_fight"
+					},
+					{
+						"line": "One action, zero variance. Filing under ideal.",
+						"when": "one_shot_win"
+					},
+					{
+						"line": "Margin of error: exceeded. Noted for the record.",
+						"when": "won_barely"
+					},
+					{
+						"line": "One casualty, reversed. The spreadsheet disapproves.",
+						"when": "someone_fell"
+					}
+				],
+				"crit_landed": [
+					"Variance, in my favour.",
+					"An outlier. A good one.",
+					"Recalculating. Upward."
+				],
+				"enemy_felled": [
+					"One variable eliminated.",
+					"Removed from the dataset.",
+					"That one is resolved."
 				]
 			}
 		},
@@ -322,7 +710,39 @@
 					"Rules are suggestions. I've read them.",
 					"Pick a card. Any card. Wrong.",
 					"One clean job. Then snacks.",
-					"Business as usual. Crime, mostly."
+					"Business as usual. Crime, mostly.",
+					{
+						"line": "Someone's on the floor. Rude.",
+						"when": "ally_down"
+					},
+					{
+						"line": "Heist has gone sideways. Fixing it.",
+						"when": "ally_down"
+					},
+					{
+						"line": "Down one. I work better angry.",
+						"when": "ally_down"
+					},
+					{
+						"line": "Just me. Classic heist, then.",
+						"when": "last_standing"
+					},
+					{
+						"line": "Everyone is down. Guess I improvise.",
+						"when": "last_standing"
+					},
+					{
+						"line": "Alone. Fine. I prefer the room quiet.",
+						"when": "last_standing"
+					},
+					{
+						"line": "Big wind-up. Somebody knock it off its count.",
+						"when": "enemy_charging"
+					},
+					{
+						"line": "Off its count. Told you somebody would.",
+						"when": "enemy_charge_broken"
+					}
 				],
 				"low_hp": [
 					"Twenty-five percent is just dramatic pacing. Relax.",
@@ -428,7 +848,41 @@
 					"Show's over. Exit through the gift shop.",
 					"Perfect heist. Shame about the lighting.",
 					"Easy money. The best kind.",
-					"Take a bow. I already did."
+					"Take a bow. I already did.",
+					{
+						"line": "Levelled. Don't tell the others, they'll want a cut.",
+						"when": "self_leveled"
+					},
+					{
+						"line": "Picked up something new. Not telling you what.",
+						"when": "self_learned_ability"
+					},
+					{
+						"line": "That took forever. I'm billing by the round.",
+						"when": "long_fight"
+					},
+					{
+						"line": "One hit. I barely had to commit.",
+						"when": "one_shot_win"
+					},
+					{
+						"line": "I had an exit planned. Nearly used it.",
+						"when": "won_barely"
+					},
+					{
+						"line": "You died a little. I am counting it.",
+						"when": "someone_fell"
+					}
+				],
+				"crit_landed": [
+					"Right where it hurts.",
+					"Told you I aim.",
+					"That is the spot."
+				],
+				"enemy_felled": [
+					"Minus one.",
+					"Pockets later. One down.",
+					"Down. Who is next?"
 				]
 			}
 		},
@@ -491,7 +945,39 @@
 					"Here comes the hook.",
 					"Every hero needs a theme. Here's mine.",
 					"Strings sing. Enemies wince.",
-					"Let's give the critics something to write about."
+					"Let's give the critics something to write about.",
+					{
+						"line": "That is not the song I was writing!",
+						"when": "ally_down"
+					},
+					{
+						"line": "Down but not out. Hold the note.",
+						"when": "ally_down"
+					},
+					{
+						"line": "Somebody has missed their cue. Fix it!",
+						"when": "ally_down"
+					},
+					{
+						"line": "Solo act, then. Unplanned.",
+						"when": "last_standing"
+					},
+					{
+						"line": "Everyone is down. The encore is mine.",
+						"when": "last_standing"
+					},
+					{
+						"line": "Last one standing. Dramatic. Typical.",
+						"when": "last_standing"
+					},
+					{
+						"line": "Ooh, a crescendo. Somebody stop the conductor.",
+						"when": "enemy_charging"
+					},
+					{
+						"line": "The crescendo collapsed. Encore denied.",
+						"when": "enemy_charge_broken"
+					}
 				],
 				"low_hp": [
 					{
@@ -524,7 +1010,7 @@
 					"Still here. Still humming."
 				],
 				"big_hit_taken": [
-					"OOF — note to self, work that bridge into the eulogy. Still standing. Still in key.",
+					"Oof — note to self, work that bridge into the eulogy. Still standing. Still in key.",
 					"Ow! Rude. I'm writing that down.",
 					"That hit a sour note.",
 					"Oof. Off the beat, but effective.",
@@ -597,7 +1083,41 @@
 					"History's written. Nicely, too.",
 					"And the crowd goes wild. The crowd is me.",
 					"Sweet ending. Don't ruin it by talking.",
-					"That was pitch perfect."
+					"That was pitch perfect.",
+					{
+						"line": "I grew, mid-performance! The audience wept!",
+						"when": "self_leveled"
+					},
+					{
+						"line": "A new number for the setlist! Nobody's heard it, including me.",
+						"when": "self_learned_ability"
+					},
+					{
+						"line": "That was a five-act fight. I am hoarse.",
+						"when": "long_fight"
+					},
+					{
+						"line": "One beat! One! The shortest song I have ever performed!",
+						"when": "one_shot_win"
+					},
+					{
+						"line": "I was composing an elegy! For us!",
+						"when": "won_barely"
+					},
+					{
+						"line": "A death scene AND a resurrection. What a show.",
+						"when": "someone_fell"
+					}
+				],
+				"crit_landed": [
+					"Crescendo!",
+					"Did everyone see that?",
+					"Put that one in the chorus!"
+				],
+				"enemy_felled": [
+					"Exit, stage left!",
+					"One fewer in the chorus.",
+					"And then there were fewer!"
 				]
 			}
 		}

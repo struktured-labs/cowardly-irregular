@@ -17,9 +17,22 @@ const MAP_IMAGE: String = "res://data/maps/overworld_w1.png"
 const MAP_WORLD: String = "medieval"
 ## The 2026-08-22 resize (14f6722d) doubled the MAP and updated exactly five values;
 ## every literal content coordinate below it (chests, patrols, signs, landmarks, hidden
-## passages, Madame Orrery) stayed in the old 100x70 frame -- proven by the H markers
-## sitting at exactly 2x the passage literals. Legacy tile coords scale by this at their
-## tile->pixel conversion. Sites reading spawn_points or the PNG scan are already right.
+## passages, Madame Orrery) stayed in the old 100x70 frame. Legacy tile coords scale by this
+## at their tile->pixel conversion. Sites reading spawn_points or the PNG scan are already right.
+##
+## ⛔ THIS USED TO CITE "the H markers sitting at exactly 2x the passage literals" AS THE PROOF,
+## AND THAT EVIDENCE IS FALSE. Measured 2026-10-13 by decoding the PNG against map_palette.json:
+## the two `H` cells are (12,4) and (162,100); 2x the passage literals would be (34,134) and
+## (10,12). Neither matches, at 1x or 2x. The H cells are legacy or serve something else, and a
+## HiddenPassage needs no PNG marker at all -- it is a sprite over terrain that is already walkable.
+##
+## ✅ THE x2 FRAME ITSELF IS CORRECT; what evidences it is that the literals x2 land on terrain
+## that matches what each passage CLAIMS to be, which a wrong frame could not produce:
+##     w1_frozen_alcove  (5,6)  x2 -> (10,12)   ICE, 8 cells west of Frosthold's gate at (18,12)
+##     w1_sunken_ring   (17,67) x2 -> (34,134)  SAND, in the only gap (cols 33-34) through a
+##                                              mountain ridge that is solid either side
+## `test_the_resize_frame_still_lands_on_its_terrain` pins exactly that, so the frame is checkable
+## rather than asserted -- a resize that breaks it reds instead of needing this paragraph believed.
 const MAP_SCALE: int = 2
 
 signal exploration_ready()
@@ -61,6 +74,7 @@ var _zone_popup: ZoneNamePopup
 var _danger_zone: DangerZone
 var _minimap: OverworldMinimap
 var _zone_particles: ZoneParticles
+var _save_point: SavePoint
 var _quest_tracker: QuestTracker
 var _weather: WeatherSystem
 var _border_indicator: MapBorderIndicator
@@ -93,13 +107,15 @@ func _ready() -> void:
 
 	# Danger zone warnings near boss caves
 	var danger_pts: Array[Vector2] = []
-	for key in ["cave_entrance", "ice_dragon_cave", "shadow_dragon_cave", "lightning_dragon_cave", "fire_dragon_cave", "backwards_warren_cave"]:
+	var danger_flags: Array[String] = []
+	for key in DANGER_CAVE_BOSS_FLAGS:
 		if spawn_points.has(key):
 			danger_pts.append(spawn_points[key])
+			danger_flags.append(DANGER_CAVE_BOSS_FLAGS[key])
 	if not danger_pts.is_empty():
 		_danger_zone = DangerZone.new()
 		add_child(_danger_zone)
-		_danger_zone.setup(self, player, danger_pts)
+		_danger_zone.setup(self, player, danger_pts, danger_flags)
 
 	# Minimap with transition dots
 	_minimap = OverworldMinimap.new()
@@ -155,6 +171,9 @@ func _ready() -> void:
 
 	# Treasure chests with loot
 	_place_treasure_chests()
+
+	# Save crystal at the central crossroads — the one thing W2-W6 had and W1 did not
+	_place_save_point()
 
 	# Ambient details (chimney smoke, campfire glow)
 	_place_ambient_effects()
@@ -347,6 +366,17 @@ func _get_atlas_coords(tile_type: int) -> Vector2i:
 	return Vector2i(tile_id % 5, tile_id / 5)
 
 
+## Each boss cave's spawn key -> the flag its boss's defeat sets; a cleared cave stops warning.
+const DANGER_CAVE_BOSS_FLAGS := {
+	"cave_entrance": "rat_king_defeated",
+	"ice_dragon_cave": "ice_dragon_defeated",
+	"shadow_dragon_cave": "shadow_dragon_defeated",
+	"lightning_dragon_cave": "lightning_dragon_defeated",
+	"fire_dragon_cave": "fire_dragon_defeated",
+	"backwards_warren_cave": "cartographer_wraith_defeated",
+}
+
+
 const W1_SPINE_FLAGS: Array[String] = [
 	"rat_king_defeated",
 	"fire_dragon_defeated",
@@ -389,15 +419,15 @@ const SPINE_SEAL_NAMES := {
 ## The post-Rat-King line promised an open castle; the spine gate makes that false until all five fall.
 func _spine_telegraph_text(gs: Node) -> String:
 	if gs == null:
-		return "The castle showed itself on the eastern ridge, then sealed itself just as fast."
+		return "The castle showed itself on the northern ridge, then sealed itself just as fast."
 	var left: Array[String] = w1_spine_remaining(gs)
 	left.erase("rat_king_defeated")
 	if left.is_empty():
-		return "Every seal is broken. The castle stands open on the eastern ridge — I'd think twice before walking in."
+		return "Every seal is broken. The castle stands open on the northern ridge — I'd think twice before walking in."
 	var names: Array[String] = []
 	for flag in left:
 		names.append(str(SPINE_SEAL_NAMES.get(flag, flag)))
-	return "The castle showed itself on the eastern ridge, then sealed itself just as fast. Still burning: %s." % ", ".join(names)
+	return "The castle showed itself on the northern ridge, then sealed itself just as fast. Still burning: %s." % ", ".join(names)
 
 
 ## Rewrites the rat-king line in place so it keeps its slot in the last-match-wins order.
@@ -605,6 +635,19 @@ func biome_char_at(tx: int, ty: int) -> String:
 	return row[tx]
 
 
+## Can a villager or roamer stand at this world point? Judged on the PAINTED map, where they are drawn, not the displaced collider.
+func walker_can_stand(world_pos: Vector2) -> bool:
+	var ch := biome_char_at(int(floor(world_pos.x / TILE_SIZE)), int(floor(world_pos.y / TILE_SIZE)))
+	if ch == "":
+		return false
+	if _walker_blocked_types.is_empty():
+		_walker_blocked_types = TileGeneratorScript.new()._get_impassable_types()
+	return not _walker_blocked_types.has(_char_to_tile_type(ch))
+
+
+var _walker_blocked_types: Array = []
+
+
 ## Painted terrain char -> encounter zone; the authored biome IS the zone
 const BIOME_ZONES := {
 	"i": "ice", "F": "forest", "S": "swamp", "s": "desert",
@@ -641,7 +684,8 @@ func _apply_zone_encounters(zone: String) -> void:
 	if pool_id == "":
 		return
 	var pool: Array = _load_zone_pool(pool_id)
-	controller.set_area_config(pool_id, false, rate_map.get(zone, 0.05), pool)
+	## Step encounters are off on this map: the tiered config pool feeds the grind; roamers keep bare ids and tier at the touch.
+	controller.set_area_config(pool_id, false, rate_map.get(zone, 0.05), EncounterSystem.tiered_pool(pool_id, pool, get_node_or_null("/root/GameState")))
 	if monster_spawner and not pool.is_empty():
 		monster_spawner.set_enemy_pool(pool)
 
@@ -669,12 +713,12 @@ func _place_wanderers() -> void:
 			"dialogue": "Harmonia's got the best prices... if you can find it.",
 			"color": Color(0.5, 0.35, 0.2),
 			"archetype": "merchant",
-			"path": [Vector2(31, 22), Vector2(20, 23), Vector2(20, 26), Vector2(31, 25)],
+			"path": [Vector2(31, 22), Vector2(34, 22), Vector2(34, 19), Vector2(31, 19)],
 			"hints": [
 				{"flag": "", "text": "Head west across the bridges — Harmonia Village is just past them."},
 				{"flag": "prologue_complete", "text": "Elder Theron mentioned a cave northwest of the village. Sounds dangerous."},
 				{"flag": "chapter1_complete", "text": "The Whispering Cave? Northwest of here. Bring potions."},
-				{"flag": "rat_king_defeated", "text": "That castle on the eastern ridge... I'd swear it wasn't there last week."},
+				{"flag": "rat_king_defeated", "text": "That castle on the ridge past Harmonia... I'd swear it wasn't there last week."},
 				{"flag": "world1_mordaine_defeated", "text": "That portal south of the bridge leads somewhere... different."},
 			],
 		},
@@ -683,10 +727,10 @@ func _place_wanderers() -> void:
 			"dialogue": "I've been walking north for hours... is there a village up here?",
 			"color": Color(0.4, 0.4, 0.6),
 			"archetype": "traveler",
-			"path": [Vector2(29, 9), Vector2(26, 12), Vector2(30, 14), Vector2(30, 10)],
+			"path": [Vector2(30, 9), Vector2(33, 9), Vector2(33, 13), Vector2(30, 13)],
 			"hints": [
 				{"flag": "", "text": "I heard there's a village to the west. Follow the bridges!"},
-				{"flag": "prologue_complete", "text": "Frosthold is up north in the ice fields. Eldertree is in the forest."},
+				{"flag": "prologue_complete", "text": "Frosthold is out west, up in the ice fields. Eldertree is in the forest."},
 				{"flag": "chapter3_complete", "text": "Something terrible lurks in that cave... the ground shakes at night."},
 				{"flag": "world1_mordaine_defeated", "text": "The world feels... wider now. Like a door opened somewhere."},
 			],
@@ -698,10 +742,10 @@ func _place_wanderers() -> void:
 			"archetype": "guard",
 			"path": [Vector2(12, 20), Vector2(12, 24), Vector2(8, 24), Vector2(8, 20)],
 			"hints": [
-				{"flag": "", "text": "Harmonia Village is just south of here. Talk to Elder Theron."},
+				{"flag": "", "text": "Harmonia Village is just southwest of here. Talk to Elder Theron."},
 				{"flag": "prologue_complete", "text": "The cave northwest of the village... it whispers at night."},
 				{"flag": "chapter1_complete", "text": "That cave goes deep. Five floors, they say. A king of rats at the bottom."},
-				{"flag": "rat_king_defeated", "text": "You actually beat it? Then look east — the castle is showing itself now. That's not a coincidence."},
+				{"flag": "rat_king_defeated", "text": "You actually beat it? Then look past the cave — the castle is showing itself now. That's not a coincidence."},
 				{"flag": "world1_mordaine_defeated", "text": "Beyond the portal... they say the world looks completely different."},
 			],
 		},
@@ -775,17 +819,49 @@ func _place_village_markers() -> void:
 		add_child(marker)
 
 
+## ⛔ W1 WAS THE ONLY WORLD OF SIX WITH NO OVERWORLD SAVE POINT. SuburbanOverworld:230,
+## SteampunkOverworld:223, IndustrialOverworld:221, FuturisticOverworld:226 and
+## AbstractOverworld:250 each place one at a crossroads or plaza; `OverworldScene.gd` contained
+## zero references to SavePoint. So the first world every player crosses — and the largest map,
+## 200x140 against the others' smaller grids — was the one where you could not save between a
+## village and a dragon cave. `test_every_overworld_can_be_saved_on` derives the set rather than
+## naming W1, so a seventh world cannot ship without one either.
+##
+## ⚠️ CELL CHOSEN BY A PHYSICS SWEEP, NOT OFF THE PAINTED MAP — the Mode 7 collider clone is
+## displaced, so painted terrain and standable terrain are two different grids (the rule
+## test_overworld_secrets_are_reachable's header records). Of 225 cells that fit a body, had all
+## eight neighbours standable AND sat >= 220 px from every other interactable, this is the closest
+## to the arrival spawn: 2.8 cells away, 320 px clear of the nearest (the `crossroads_fire`
+## readable). The 220 px floor is SAVE_RADIUS 48 plus a faced probe's reach, so no approach to the
+## crystal can be contested and the crystal contests nothing.
+func _place_save_point() -> void:
+	_save_point = SavePoint.new()
+	_save_point.position = Vector2(41 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2, 26 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2)
+	add_child(_save_point)
+
+
 func _place_treasure_chests() -> void:
+	## ⛔ THESE CELLS ARE THE OLD 100x70 FRAME — they render at `pos * MAP_SCALE * TILE_SIZE`, so the
+	## map cell is TWICE the literal. Three chests here were authored in PNG-cell coordinates and
+	## never rescaled by the 2026-08-22 resize, so they rendered at double and sat ~40-50 cells from
+	## the places they are named for: village_potion in open sand, village_gold and cave_hipotion in
+	## forest, none with a landmark within six cells.
+	## `test_a_chest_is_near_the_place_it_is_named_for` pins the relationship rather than a distance.
+	## ⚠️ AND A CHEST IS NOT PLACED RELATIVE TO THE LANDMARK MARK — it is placed relative to the DOOR,
+	## which sits 96 px north of its mark and grabs presses at CHEST_GRAB_RADIUS_MODE7 = 128 px. My
+	## first re-homing measured against the mark, so cave_hipotion landed 115 px from CaveEntrance and
+	## robbed its faced press. Measured floor: the six correct chests sit 194-1089 px from the nearest
+	## door, so these three were given ~257 px, and 345+ px from each other so none robs a sibling.
 	const TreasureChestScript = preload("res://src/exploration/TreasureChest.gd")
 	var chests = [
 		# Near Harmonia Village — early game help
-		{"id": "w1_village_potion", "pos": Vector2(6, 50), "type": "item", "item": "potion", "amount": 3},
-		{"id": "w1_village_gold", "pos": Vector2(8, 48), "type": "gold", "gold": 150},
+		{"id": "w1_village_potion", "pos": Vector2(7, 29), "type": "item", "item": "potion", "amount": 3},
+		{"id": "w1_village_gold", "pos": Vector2(2, 27), "type": "gold", "gold": 150},
 		# Forest path — reward for exploring north
 		{"id": "w1_forest_ether", "pos": Vector2(32, 8), "type": "item", "item": "ether", "amount": 2},
 		{"id": "w1_forest_antidote", "pos": Vector2(40, 12), "type": "item", "item": "antidote", "amount": 3},
 		# Near cave entrance — preparation supplies
-		{"id": "w1_cave_hipotion", "pos": Vector2(7, 41), "type": "item", "item": "hi_potion", "amount": 2},
+		{"id": "w1_cave_hipotion", "pos": Vector2(7, 19), "type": "item", "item": "hi_potion", "amount": 2},
 		# Central crossroads — off the beaten path
 		{"id": "w1_central_gold", "pos": Vector2(45, 18), "type": "gold", "gold": 300},
 		{"id": "w1_central_phoenix", "pos": Vector2(50, 30), "type": "item", "item": "phoenix_down", "amount": 1},
@@ -1058,7 +1134,7 @@ func _place_signposts() -> void:
 	var signs = [
 		# Near default spawn — point toward village and cave
 		{"pos": Vector2(35, 24), "text": "← Harmonia Village"},
-		{"pos": Vector2(35, 20), "text": "↑ Whispering Cave"},
+		{"pos": Vector2(35, 20), "text": "← Whispering Cave"},
 		# Central crossroads
 		{"pos": Vector2(30, 15), "text": "↑ Eldertree / ← Frosthold"},
 		# (50,15) was unreachable — no cell within two tiles of it lets a body stand, so the sign could
@@ -1072,12 +1148,12 @@ func _place_signposts() -> void:
 		# Dragon cave warnings
 		{"pos": Vector2(13, 9), "text": "⚠ Glacial Sanctum — Ice Dragon"},
 		{"pos": Vector2(72, 14), "text": "⚠ Abyssal Hollow — Shadow Dragon"},
-		{"pos": Vector2(60, 58), "text": "⚠ Stormspire — Lightning Dragon"},
+		{"pos": Vector2(8, 57), "text": "⚠ Stormspire — Lightning Dragon"},
 		{"pos": Vector2(81, 51), "text": "⚠ Infernal Grotto — Fire Dragon"},
 		# Ironhaven approach
 		{"pos": Vector2(79, 57), "text": "→ Ironhaven Village"},
 		# World portal signpost (appears regardless — context clue)
-		{"pos": Vector2(88, 30), "text": "→ World Portal  ⚙ Mundane Sprawl"},
+		{"pos": Vector2(88, 30), "text": "← World Portal  ⚙ Mundane Sprawl"},
 		# Deep Sandrift: the only thing out here, and it is pointing at the only other thing out here.
 		{"pos": Vector2(11, 65), "text": "↦ nothing this way (surveyed twice)"},
 		# Scriptura and the Warren were the only two W1 destinations with a transition and NO sign
@@ -1125,17 +1201,13 @@ func _get_terrain_for_zone(zone: String) -> String:
 
 
 func _on_roaming_monster_touched(monster_id: String, _monster_types: Array, is_elite: bool = false) -> void:
-	# A field elite fights ALONE -- it is the encounter, not the leader of one. Sourced from
-	# the monster's own field_elite flag so this can never drift from field_elites.json.
-	if is_elite or _is_field_elite(monster_id):
-		battle_triggered.emit([_elite_id(monster_id)], _get_terrain_for_zone(_current_zone))
-		return
 	# GameLoop sets LoopState.BATTLE — no need for can_move
-	var enemies = [monster_id]
-	var extra = randi_range(0, 2)
-	for _i in range(extra):
-		enemies.append(monster_id)
-	battle_triggered.emit(enemies, _get_terrain_for_zone(_current_zone))
+	battle_triggered.emit(_touch_group(MonsterSpawner.group_for_touch(monster_id, is_elite), get_node_or_null("/root/GameState")), _get_terrain_for_zone(_current_zone))
+
+
+## The fight a touched roamer starts: the one rule's group, re-levelled to the story tier of the zone the player stands in.
+func _touch_group(group: Array, gs: Object) -> Array:
+	return EncounterSystem.tiered_group(str(_pool_id_map().get(_current_zone, "")), group, gs)
 
 
 func _on_menu_requested() -> void:
@@ -1200,24 +1272,6 @@ func _add_boundary_wall(parent: StaticBody2D, pos: Vector2, size: Vector2) -> vo
 	collision.shape = shape
 	collision.position = pos
 	parent.add_child(collision)
-
-
-## True when the species is authored as a field elite. Reads the monster DB rather than the
-## elite roster: the roster says which species is THIS world's rare, the flag says what the
-## species IS, and the battle only cares about the latter.
-func _is_field_elite(monster_id: String) -> bool:
-	# BestiarySystem is a class_name with STATIC functions, NOT an autoload -- the node
-	# lookup this used returned null every time, so this returned false for every monster
-	# and field elites never once fought alone. They spawned with the 0-2 random duplicates
-	# any ordinary roamer gets, which is exactly what the solo guard exists to prevent.
-	return bool(BestiarySystem.get_monster_data(monster_id).get("field_elite", false))
-
-## The elite marker rides IN the id, not in a latch. GameLoop hands the id straight to
-## BattleScene and on to EncounterSystem._create_enemy_data, so a value that travels the whole
-## way cannot leak the way a "next encounter is elite" flag would if the battle is blocked --
-## and this chain has already cost the fleet one leaked latch (the 2026-09-06 spider wedge).
-func _elite_id(monster_id: String) -> String:
-	return monster_id + EncounterSystem.ELITE_SUFFIX if not monster_id.ends_with(EncounterSystem.ELITE_SUFFIX) else monster_id
 
 
 ## BaseVillage's convention, which no overworld carried: GameLoop._derive_current_scene_music_key

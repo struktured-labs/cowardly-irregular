@@ -35,6 +35,7 @@
 #   tools/deploy_linux.sh                      build + verify only  (default)
 #   tools/deploy_linux.sh --publish [version]  build + verify + butler push
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/xvfb_guard.sh"  # /tmp-space + WAYLAND guard (cowardly-irregular#515)
 cd "$(cd "$(dirname "$0")/.." && pwd)"
 
 PUBLISH=0
@@ -208,8 +209,6 @@ test $EC -eq 0 || { echo "[${PLAT}] BLOCKED: asset import failed — see tmp/${P
 # detected after the fact, let alone recovered. There is no "is this mine?" check
 # available, which is why the answer is to copy first and ask nothing.
 USERDATA="${HOME}/.local/share/godot/app_userdata/Cowardly Irregular"
-EXPORT_DIR_REAL="${USERDATA}/script_exports"
-SNAP_DIR="tmp/script_exports_snapshot"
 # SNAPSHOT BROAD, RESTORE NARROW, REPORT THE REST.
 #
 # The census predicate that settled the fleet's audit asked "does any test write
@@ -255,7 +254,15 @@ SNAP_DIR="tmp/script_exports_snapshot"
 # put back only if ONLY tests write it. That must be established by driving the
 # tests, not inferred from a guard's presence in the writer.
 FULL_SNAP="tmp/userdata_snapshot"
-RESTORE_PATHS=(script_exports)
+# ⛔ EMPTY SINCE 2026-10-31 — script_exports is REPORTED now, like everything else, never restored.
+# It was restored because gate 1 ran the suite against his live user://, and two tests delete or
+# overwrite user://script_exports (see the note that used to sit in _restore_exports). That premise
+# is gone: gate 1 now SKIPS on a gated tag, or runs SANDBOXED under XDG_DATA_HOME=tmp/gate_xdg, so no
+# test reaches his profile. The restore had become an unconditional `cp -a` INTO his live profile
+# at the end of every desktop deploy, protecting against nothing — and rolling back any autobattle
+# script he exported while the deploy ran (cowir-adhoc 20440: .747's postlive counted those 4 ctime
+# hits as expected). Detection, never reversion, now holds for every path.
+RESTORE_PATHS=()
 # Paths excluded from the DRIFT REPORT (not from the snapshot — they are still
 # copied, they just don't get reported). Engine logs only.
 #
@@ -268,33 +275,9 @@ RESTORE_PATHS=(script_exports)
 # Deliberately narrow: ONLY logs. Anything under saves/ or autogrind/ still
 # reports, because those are the paths where a change might be his.
 DRIFT_IGNORE=(logs)
-_restore_exports() {
-    [ -d "$SNAP_DIR" ] || return 0
-    mkdir -p "$EXPORT_DIR_REAL"
-    # `cp -a src/. dst/` REPLACES existing files, and that is load-bearing — do not
-    # "optimise" this into a copy-only-if-missing. There are TWO exposures here, and
-    # only one is deletion:
-    #   DELETE    test_autobattle_grid_share_regression.gd purges the dir
-    #   OVERWRITE test_script_share.gd calls export_autogrind_rules() with NO
-    #             EXPORT_DIR override, writing test data over the FIXED production
-    #             filename autogrind_rules.json — a shipped player action
-    #             (ScriptShareManager.export_autogrind_rules, which writes it into
-    #             EXPORT_DIR = user://script_exports/ — the old AutogrindUI.gd:1687 pointer is
-    #             a blank line in a file that has since moved). Same path, same name, someone else's
-    #             contents, nothing loud. A copy-if-missing restore would "pass"
-    #             while leaving that substitution in place.
-    # Measured, sandboxed (never probe the live dir — planting a canary there is a
-    # destructive act, not a read): original 95e34427 -> clobbered 4947f406 ->
-    # restored 95e34427, with plain deletion as the control. Both axes recover.
-    #
-    # NOTE the declaration form is NOT the discriminator. `static var EXPORT_DIR`
-    # only makes the path assignable; the writer never assigns it, so a "fixed"
-    # tree overwrites production exactly like an unfixed one. An override nobody
-    # sets is a default. This snapshot is a net, not a scope — it does not replace
-    # scoping the writer, it only makes gate 1 non-destructive until that lands.
-    cp -a "$SNAP_DIR/." "$EXPORT_DIR_REAL/" 2>/dev/null || true
-    echo "[${PLAT}] restored $(find "$SNAP_DIR" -type f | wc -l) exported script(s)"
-}
+# _restore_exports() is gone (2026-10-31): see RESTORE_PATHS. Nothing this script runs can write his
+# script_exports any more, so restoring it could only overwrite HIS changes. The pre-deploy copy of
+# the whole profile is still taken (FULL_SNAP), and a change to script_exports is now reported below.
 # Report-only drift check over everything OUTSIDE RESTORE_PATHS. Detection, never
 # reversion — see the RESTORE_PATHS note above for why reverting here is worse.
 _report_userdata_drift() {
@@ -326,7 +309,7 @@ _report_userdata_drift() {
         echo "[${PLAT}]   new: $rel"
     done < <(find "$USERDATA" -type f | sort)
     case $changed in
-        0) echo "[${PLAT}] userdata drift outside ${RESTORE_PATHS[*]}: none" ;;
+        0) echo "[${PLAT}] userdata drift: none (script_exports included)" ;;
         *) echo "[${PLAT}] NOTE: ${changed} user:// file(s) changed during this deploy." >&2
            # This used to read "if you were playing, that is your own save" — which
            # named the wrong author for autogrind/. Gate 1 runs the full suite and the
@@ -371,7 +354,6 @@ _EXIT_DONE=0
 _on_exit() {
     [ "$_EXIT_DONE" = "1" ] && return 0
     _EXIT_DONE=1
-    _restore_exports
     _report_userdata_drift
 }
 # 128+signo, the conventional status for a signal death.
@@ -400,18 +382,9 @@ if [ -d "$USERDATA" ]; then
         exit 1
     fi
 fi
-if [ -d "$EXPORT_DIR_REAL" ] && [ -n "$(ls -A "$EXPORT_DIR_REAL" 2>/dev/null)" ]; then
-    rm -rf "$SNAP_DIR"; mkdir -p "$SNAP_DIR"
-    cp -a "$EXPORT_DIR_REAL/." "$SNAP_DIR/"
-    echo "[${PLAT}] gate 0b: snapshotted $(find "$SNAP_DIR" -type f | wc -l) exported script(s)"
-    # The EXIT trap is installed ONCE, above, as _on_exit — do not re-arm it here.
-    # A second `trap ... EXIT` REPLACES the first rather than adding to it, and
-    # this line used to do exactly that: it silently disarmed the drift report,
-    # which then existed, was correct, and never ran. Caught by a sandbox test
-    # that asserted the report's OUTPUT rather than that the code was present.
-else
-    echo "[${PLAT}] gate 0b: no exported scripts to protect"
-fi
+# gate 0b used to snapshot script_exports here for _restore_exports; both are gone (see RESTORE_PATHS).
+# The EXIT trap is still installed ONCE, above, as _on_exit — do not re-arm it here: a second
+# `trap ... EXIT` REPLACES the first and silently disarms the drift report.
 
 # ── gate 1: test suite ───────────────────────────────────────────────────────
 # gate.sh checks Totals-present, scripts-run == test files on disk, reports
@@ -754,6 +727,7 @@ if [ "$PLAT" = "linux" ] || [ "$PLAT" = "windows" ]; then
         echo "[${PLAT}] gate 3b: SKIPPED — wine absent, combat is UNVERIFIED" >&2
     else
         echo "[${PLAT}] gate 3b: combat smoke (isolated profile)"
+        xvfb_guard "[${PLAT}]" || exit 3
         # THE ISOLATOR DIFFERS BY PLATFORM, and that is the whole reason windows was skipped.
         # A linux build resolves user:// from $HOME, so redirecting HOME relocates the profile.
         # A wine build resolves it through %APPDATA% INSIDE THE WINEPREFIX, so HOME redirection
@@ -761,6 +735,7 @@ if [ "$PLAT" = "linux" ] || [ "$PLAT" = "windows" ]; then
         # the sandbox is a whole fake Windows, not just a relocated directory.
         SMOKE_HOME="$(pwd)/tmp/smoke_home"
         rm -rf "$SMOKE_HOME"; mkdir -p "$SMOKE_HOME"
+        SMOKE_HOME="$(realpath "$SMOKE_HOME")"   # its own realpath: smoke_redirect_proof.sh compares exact values
         # CONTENT, not a count. The previous baseline was `find | wc -l`, which cannot see a
         # save OVERWRITTEN IN PLACE — the exact shape of a partially-failed HOME redirect,
         # where the game finds an existing profile and rewrites slot files already there.
@@ -772,23 +747,74 @@ if [ "$PLAT" = "linux" ] || [ "$PLAT" = "windows" ]; then
             echo "        survived it." >&2
             exit 3
         fi
-        REAL_SIG_BEFORE="$(./tools/check_profile_untouched.sh --sig "$USERDATA")"
-        REAL_N_BEFORE=$(find "$USERDATA" -type f 2>/dev/null | wc -l)
+        # His LIVE game on his real profile. This used to HOLD the whole desktop channel (.487: his
+        # autosave inside the --sig window false-REDs the verify below), which kept linux/windows on
+        # .759 for hours while web shipped .760. Now the redirect is proven POSITIVELY by
+        # tools/smoke_redirect_proof.sh on every run, exactly as deploy_web.sh does: what the smoke
+        # PROCESS carried, that the engine's own log landed in the sandbox, nothing new in his profile.
+        # The real-profile signature stays as an ADDITIONAL check whenever his game is NOT up.
+        # The relocating variable differs by platform: XDG_DATA_HOME for linux (set explicitly beside
+        # HOME, so the proof watches the variable Godot reads first), WINEPREFIX for windows, whose
+        # user:// lives inside the prefix. `|| HG=$?` because under set -e a bare `cmd; ec=$?` never
+        # reaches its non-zero arm.
+        HG=0; HG_OUT="$(./tools/his_game_up.sh 2>&1)" || HG=$?
+        if [ ! -x tools/smoke_redirect_proof.sh ]; then
+            echo "[${PLAT}] BLOCKED: tools/smoke_redirect_proof.sh missing -- nothing would prove the smoke ran in its sandbox." >&2
+            exit 3
+        fi
+        PROFILE_REL="godot/app_userdata/Cowardly Irregular"
+        if [ "$PLAT" = "windows" ]; then SRP_VAR=WINEPREFIX; SRP_SB="$SMOKE_HOME"
+        else SRP_VAR=XDG_DATA_HOME; SRP_SB="$SMOKE_HOME/.local/share"; mkdir -p "$SRP_SB"; fi
+        export SRP_VAR SRP_MATCH=battle-smoke SRP_WATCH_MAX=960 SRP_REAL_REL="$PROFILE_REL"
+        if ! ./tools/smoke_redirect_proof.sh --check-value "$SRP_SB" "$HOME/.local/share"; then
+            echo "[${PLAT}] BLOCKED: the smoke sandbox value is not safe to hand to ${SRP_VAR} (see above)." >&2
+            exit 3
+        fi
+        REAL_SIG_BEFORE=""; REAL_N_BEFORE=""
+        if [ "$HG" = 1 ]; then
+            REAL_SIG_BEFORE="$(./tools/check_profile_untouched.sh --sig "$USERDATA")"
+            REAL_N_BEFORE=$(find "$USERDATA" -type f 2>/dev/null | wc -l)
+        else
+            echo "[${PLAT}] his game is up (his_game_up.sh exit $HG): the real-profile signature is SKIPPED this run;"
+            echo "[${PLAT}]   the positive redirect proof decides isolation. $(printf '%s' "$HG_OUT" | head -1)"
+        fi
+        # .746: his live pad drove a smoke beside his own game; hide host pads like run_tests.sh.
+        SMOKE_JAIL=(); if command -v bwrap > /dev/null && bwrap --dev-bind / / --tmpfs /dev/input true 2>/dev/null; then SMOKE_JAIL=(bwrap --dev-bind / / --tmpfs /dev/input); fi
+        if [ ${#SMOKE_JAIL[@]} -gt 0 ]; then echo "[${PLAT}] smoke pads: hidden"; else echo "[${PLAT}] smoke pads: VISIBLE (no usable bwrap)"; fi
+        # A marker FILE, not $SMOKE_HOME: the engine creating anything in that dir moves its mtime past its own log.
+        touch "tmp/${PLAT}_smoke_since"
         if [ "$PLAT" = "windows" ]; then
             # 900s, not 600: creating a fresh WINEPREFIX dominates the first minutes and is
             # not the game being slow. Measured 2026-09-10 — prefix creation, then engine
             # banner, [GAME] Started, Battle commenced, and a clean exit 0.
-            ( cd "$OUT_DIR" && WINEPREFIX="$SMOKE_HOME" timeout 900 xvfb-run -a \
+            ( cd "$OUT_DIR" && WINEPREFIX="$SMOKE_HOME" timeout 900 "${SMOKE_JAIL[@]}" xvfb-run -a \
                 wine "./${ARTIFACT}" -- --battle-smoke ) > "tmp/${PLAT}_battle.log" 2>&1 &
         else
-            HOME="$SMOKE_HOME" timeout 600 xvfb-run -a "$BIN" -- --battle-smoke \
+            HOME="$SMOKE_HOME" XDG_DATA_HOME="$SRP_SB" timeout 600 "${SMOKE_JAIL[@]}" xvfb-run -a "$BIN" -- --battle-smoke \
                 > "tmp/${PLAT}_battle.log" 2>&1 &
         fi
-        SEC=0; wait $! || SEC=$?
+        SP=$!
+        ./tools/smoke_redirect_proof.sh --watch "$SP" "tmp/${PLAT}_smoke_env_seen.txt" & WP=$!
+        SEC=0; wait "$SP" || SEC=$?
+        wait "$WP" || true
+        # The sandbox's own profile path: linux mirrors his; wine's is under drive_c/users/<user>/, so it is
+        # read back from what the engine created. None found -> a path that cannot exist, so (b) REDs.
+        # Measured on the .759 publish's prefix: users/struktured/AppData/Roaming/Godot/app_userdata/
+        # Cowardly Irregular sits at depth 6 exactly (5 misses it), so 8 is the margin, not a guess.
+        if [ "$PLAT" = "windows" ]; then
+            _wd="$(find "$SMOKE_HOME/drive_c/users" -maxdepth 8 -type d -path "*/app_userdata/Cowardly Irregular" -print -quit 2>/dev/null || true)"
+            SB_REL="${_wd#"$SMOKE_HOME"/}"; [ -n "$_wd" ] || SB_REL="drive_c/users/NOT-FOUND/$PROFILE_REL"
+        else SB_REL="$PROFILE_REL"; fi
+        if ! ./tools/smoke_redirect_proof.sh --verdict "$SRP_SB" "tmp/${PLAT}_smoke_env_seen.txt" "$SB_REL" \
+               "$HOME/.local/share" "tmp/${PLAT}_smoke_since"; then
+            echo "[${PLAT}] BLOCKED: the battle smoke's redirect is NOT proven (see [redirect] above). Refusing" >&2
+            echo "        to keep running the game while it may be writing struktured's real profile." >&2
+            exit 3
+        fi
         # Isolation first: a leak matters more than a failed battle. The sandbox is passed so
         # the RED can distinguish "he was playing during the deploy" from "the redirect did
         # not work" — a battle that ran and left an EMPTY sandbox did not have a working HOME.
-        if ! ./tools/check_profile_untouched.sh --verify "$USERDATA" "$REAL_SIG_BEFORE" "$SMOKE_HOME"; then
+        if [ -n "$REAL_SIG_BEFORE" ] && ! ./tools/check_profile_untouched.sh --verify "$USERDATA" "$REAL_SIG_BEFORE" "$SMOKE_HOME"; then
             echo "[${PLAT}] BLOCKED: refusing to keep running the game against real save data." >&2
             exit 3
         fi
@@ -814,7 +840,11 @@ if [ "$PLAT" = "linux" ] || [ "$PLAT" = "windows" ]; then
         # files, signature matched" attaches a verified verb to an unverified number — the
         # same substitution this whole gate was rewritten to remove.
         echo "[${PLAT}] reached a battle ('Battle commenced') · ${SHOTS} screenshot(s) in the sandbox"
-        echo "[${PLAT}] his profile: ${REAL_N_BEFORE} files total; signature verified unchanged over all of them except user://logs/ (see [profile] line above for the covered count)"
+        if [ -n "$REAL_SIG_BEFORE" ]; then
+            echo "[${PLAT}] his profile: ${REAL_N_BEFORE} files total; signature verified unchanged over all of them except user://logs/ (see [profile] line above for the covered count)"
+        else
+            echo "[${PLAT}] his profile: signature NOT taken (his game was up); isolation rests on the [redirect] GREEN above"
+        fi
     fi
 else
     echo "[${PLAT}] gate 3b: SKIPPED — no combat smoke defined for platform '${PLAT}'"

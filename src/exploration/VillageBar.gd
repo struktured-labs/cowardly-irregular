@@ -6,7 +6,7 @@ class_name VillageBar
 
 signal transition_triggered(target_map: String, target_spawn: String)
 
-@export var bar_name: String = "The Dancing Tonberry"
+@export var bar_name: String = "The Dancing Lantern"
 
 ## Visual
 var sprite: Sprite2D
@@ -59,13 +59,18 @@ func _generate_bar_sprite() -> void:
 	var texture = ImageTexture.create_from_image(image)
 	sprite.texture = texture
 	sprite.centered = true
+	## Sort by the art's BASE, not its centre: the offset cancels the shift, so nothing moves on screen.
+	y_sort_enabled = true
+	sprite.position.y += image.get_height() / 2.0
+	sprite.offset.y -= image.get_height() / 2.0
 	add_child(sprite)
 
 	# Add dancer sprite separately for animation
 	dancer_sprite = Sprite2D.new()
 	dancer_sprite.name = "DancerSprite"
-	dancer_sprite.position = Vector2(20, -8)  # Position on stage
-	add_child(dancer_sprite)
+	## A child of the bar sprite, so it draws in the bar's sort slot rather than under the bar art.
+	dancer_sprite.position = Vector2(20, -8) - sprite.position  # Position on stage
+	sprite.add_child(dancer_sprite)
 
 
 func _draw_bar(image: Image) -> void:
@@ -484,6 +489,8 @@ func _setup_collision() -> void:
 
 func _setup_name_label() -> void:
 	name_label = Label.new()
+	## y-sorted with the art, so a label above it sorts BEHIND it; draw it over its own art.
+	name_label.z_index = 1
 	name_label.text = bar_name
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.position = Vector2(-70, -50)
@@ -494,11 +501,14 @@ func _setup_name_label() -> void:
 	name_label.add_theme_constant_override("shadow_offset_x", 1)
 	name_label.add_theme_constant_override("shadow_offset_y", 1)
 	name_label.visible = false
+	## The fixed box was set before the font, so a longer name grew it to the RIGHT, off the building.
+	Mode7Prompt.centre_on_owner(name_label)
 	add_child(name_label)
 
 
 func _setup_enter_label() -> void:
 	enter_label = Label.new()
+	enter_label.z_index = 1
 	enter_label.text = "%s Enter" % InputProfileManager.hint_for_action("ui_accept")
 	enter_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	enter_label.position = Vector2(-30, 35)
@@ -509,6 +519,8 @@ func _setup_enter_label() -> void:
 	enter_label.add_theme_constant_override("shadow_offset_x", 1)
 	enter_label.add_theme_constant_override("shadow_offset_y", 1)
 	enter_label.visible = false
+	## The fixed box was set before the font, so a longer name grew it to the RIGHT, off the building.
+	Mode7Prompt.centre_on_owner(enter_label)
 	add_child(enter_label)
 
 

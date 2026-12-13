@@ -27,6 +27,36 @@ const KEEPER_PORTRAIT_PATHS: Dictionary = {
 	ShopType.WHITE_MAGIC: "res://assets/sprites/portraits/keepers/lenora.png",
 	ShopType.BLACKSMITH:  "res://assets/sprites/portraits/keepers/brutus.png",
 }
+## Who each of those portraits PICTURES, the dialogue key their own NPC speaks with, and the walk sheet that looks like them ("" = none does).
+const PICTURED_KEEPERS: Dictionary = {
+	ShopType.ITEM:        ["Willow", "keeper_willow", "keeper_willow"],
+	ShopType.BLACK_MAGIC: ["Mortimer", "keeper_mortimer", "keeper_mortimer"],
+	ShopType.WHITE_MAGIC: ["Sister Lenora", "keeper_lenora", "priestess"],
+	ShopType.BLACKSMITH:  ["Brutus", "keeper_brutus", "blacksmith"],
+}
+## The face every other keeper speaks with behind their counter (npc_type "shopkeeper" walks as a merchant).
+const OTHER_KEEPER_PORTRAIT := "res://assets/sprites/portraits/npcs/merchant.png"
+## Set by whoever opens the shop; "" = unnamed, shown as the type's own keeper.
+var keeper_name: String = ""
+
+
+## Dialogue portrait key for the keeper of this shop, or "" when they are not one of the four pictured.
+static func pictured_keeper_key(type: int, keeper: String) -> String:
+	var who: Array = PICTURED_KEEPERS.get(type, [])
+	return str(who[1]) if who.size() == 3 and keeper == str(who[0]) else ""
+
+
+## Walk sheet for the keeper of this shop when they are pictured and a sheet matches the picture, else "".
+static func pictured_keeper_sheet(type: int, keeper: String) -> String:
+	var who: Array = PICTURED_KEEPERS.get(type, [])
+	return str(who[2]) if who.size() == 3 and keeper == str(who[0]) else ""
+
+
+## The portrait the wares screen shows: the pictured keeper's own, or the face a differently-named keeper spoke with.
+static func keeper_portrait_path(type: int, keeper: String) -> String:
+	if keeper == "" or pictured_keeper_key(type, keeper) != "":
+		return str(KEEPER_PORTRAIT_PATHS.get(type, ""))
+	return OTHER_KEEPER_PORTRAIT
 
 ## Purchase-feedback tuning (struktured msg 2775). Success flash is a
 ## deliberately different colour + a scale beat from the red error flash
@@ -140,8 +170,6 @@ func _setup_ui() -> void:
 	# Gold display (top-right)
 	gold_label = Label.new()
 	gold_label.name = "GoldLabel"
-	gold_label.position = Vector2(get_viewport().get_visible_rect().size.x - 200, 20)
-	gold_label.size = Vector2(180, 30)
 	gold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	gold_label.add_theme_font_size_override("font_size", TextScale.scaled(16))
 	gold_label.add_theme_color_override("font_color", GOLD_LABEL_COLOR)
@@ -208,12 +236,12 @@ func _create_description_panel() -> Control:
 	# Shopkeeper portrait (left side of panel) — prefer a bespoke PNG at
 	# KEEPER_PORTRAIT_PATHS[shop_type]; fall through to procedural if absent.
 	var text_x = 16
-	var keeper_png_path: String = KEEPER_PORTRAIT_PATHS.get(shop_type, "")
+	var keeper_png_path: String = keeper_portrait_path(shop_type, keeper_name)
 	if keeper_png_path != "" and ResourceLoader.exists(keeper_png_path):
 		var keeper_tex: Texture2D = load(keeper_png_path)
 		if keeper_tex:
 			var texrect = TextureRect.new()
-			texrect.texture = keeper_tex
+			texrect.texture = HybridSpriteLoader.fitted_portrait(keeper_tex, Vector2(64, 64))
 			## expand_mode BEFORE size: while it is still the default, minimum size is the
 			## texture's 256x256 and the 64 is clamped straight back up to it.
 			texrect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -234,7 +262,7 @@ func _create_description_panel() -> Control:
 	description_label = Label.new()
 	description_label.position = Vector2(text_x, DESC_TEXT_PAD)
 	description_label.size = Vector2(panel.size.x - text_x - DESC_TEXT_PAD, panel.size.y - DESC_TEXT_PAD * 2)
-	description_label.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	description_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	description_label.add_theme_color_override("font_color", Color.WHITE)
 	description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	description_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
@@ -247,6 +275,16 @@ func _update_gold_display() -> void:
 	"""Update the gold label"""
 	if gold_label and game_state:
 		gold_label.text = "%d G" % game_state.get_gold()
+		_place_gold_counter()
+
+
+func _place_gold_counter() -> void:
+	if not is_instance_valid(gold_label):
+		return
+	var shop_vp := get_viewport().get_visible_rect().size
+	if shop_vp.x <= 0.0:
+		shop_vp = Vector2(1280, 720)
+	MenuChrome.place_counter(gold_label, shop_vp.x, 16.0, 20.0)
 
 
 func _open_main_menu() -> void:
@@ -317,6 +355,9 @@ func _open_buy_menu() -> void:
 				"data": item_data,
 				"icon_id": item_id,
 			}
+			# A spell id through ItemIcons draws the generic scroll; magic shelves take the ability icon.
+			if _is_magic_shop():
+				row["icon_kind"] = "ability"
 			var already_owned: bool = (_is_magic_shop() and owned > 0) or wearers != ""
 			if already_owned:
 				row["text_color"] = BUY_ROW_OWNED_COLOR
@@ -890,6 +931,8 @@ func _add_item_to_inventory(item_id: String) -> bool:
 			if not pool.has(key):
 				pool[key] = []
 			pool[key].append(item_id)
+			if GameState:
+				GameState.note_acquired(item_id)
 		return true
 	# Magic purchases handled separately in _attempt_magic_purchase. Any
 	# other shop_type values reaching here are an authoring error — refuse
@@ -958,8 +1001,9 @@ func _update_description_for_item(item_id: String) -> void:
 			var comparison := _compare_equipment(item_id, item_data)
 			if comparison.is_empty():
 				desc += "Stats:\n"
+				var lv := _leader_level()
 				for stat in stat_mods:
-					var value = stat_mods[stat]
+					var value = Combatant.gear_mod_at_level(str(stat), int(stat_mods[stat]), lv)
 					if value != 0:
 						# Tick 211: shared StatNames preserves HP/MP acronyms.
 						desc += "  %s: %+d\n" % [StatNames.display_name(stat), value]
@@ -971,8 +1015,9 @@ func _update_description_for_item(item_id: String) -> void:
 					shown[str(stat)] = true
 				for stat in comparison:
 					shown[str(stat)] = true
+				var lv := _leader_level()
 				for stat in shown:
-					var value: int = int(stat_mods.get(stat, 0))
+					var value: int = Combatant.gear_mod_at_level(str(stat), int(stat_mods.get(stat, 0)), lv)
 					var delta: int = int(comparison.get(stat, 0))
 					if value == 0 and delta == 0:
 						continue
@@ -1016,6 +1061,7 @@ func _party_gear_rows() -> Array:
 			"equipped_weapon": str(member.equipped_weapon) if "equipped_weapon" in member else "",
 			"equipped_armor": str(member.equipped_armor) if "equipped_armor" in member else "",
 			"equipped_accessory": str(member.equipped_accessory) if "equipped_accessory" in member else "",
+			"job_level": int(member.job_level) if "job_level" in member else 1,
 		})
 		saw_live = true
 	if saw_live or game_state == null:
@@ -1081,9 +1127,18 @@ func _compare_equipment(item_id: String, item_data: Dictionary) -> Dictionary:
 	for stat in current_mods:
 		stats[str(stat)] = true
 	var delta: Dictionary = {}
+	var lv := int(leader.get("job_level", 1))
 	for stat in stats:
-		delta[stat] = int(new_mods.get(stat, 0)) - int(current_mods.get(stat, 0))
+		delta[stat] = Combatant.gear_mod_at_level(str(stat), int(new_mods.get(stat, 0)), lv) - Combatant.gear_mod_at_level(str(stat), int(current_mods.get(stat, 0)), lv)
 	return delta
+
+
+## The level the shop's numbers are shown for: the party leader's, as the comparison uses.
+func _leader_level() -> int:
+	var rows := _party_gear_rows()
+	if rows.is_empty() or typeof(rows[0]) != TYPE_DICTIONARY:
+		return 1
+	return int((rows[0] as Dictionary).get("job_level", 1))
 
 
 func _flash_gold_label() -> void:
@@ -1108,6 +1163,7 @@ func _flash_gold_spend(cost: int) -> void:
 	if _gold_flash_tween and _gold_flash_tween.is_valid():
 		_gold_flash_tween.kill()
 	gold_label.text = _gold_spend_flash_text(cost)
+	_place_gold_counter()
 	gold_label.add_theme_color_override("font_color", GOLD_SPEND_FLASH_COLOR)
 	# Pivot at the label's own centre so the pulse doesn't drift the text.
 	gold_label.pivot_offset = gold_label.size * 0.5
@@ -1143,7 +1199,7 @@ func _show_purchase_toast(item_name: String, cost: int) -> void:
 	toast.name = "PurchaseToast"
 	toast.text = "%s  −%d G" % [item_name, cost]
 	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	toast.add_theme_font_size_override("font_size", TextScale.scaled(13))
+	toast.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	toast.add_theme_color_override("font_color", Color(0.75, 1.0, 0.75))
 	toast.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	toast.add_theme_constant_override("shadow_offset_x", 1)

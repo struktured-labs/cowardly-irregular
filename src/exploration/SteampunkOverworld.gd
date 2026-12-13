@@ -37,6 +37,9 @@ var transitions: Node2D
 ## NPC container
 var npcs: Node2D
 
+## Owns the landmark providers; freeing it would empty every page.
+var _lore: W3Landmarks
+
 ## Spawn points
 var spawn_points: Dictionary = {}
 
@@ -101,6 +104,7 @@ func _ready() -> void:
 
 	_place_signposts()
 	_place_landmarks()
+	_place_landmark_lore()
 	_place_wanderers()
 	_place_village_markers()
 	_place_treasure_chests()
@@ -216,10 +220,16 @@ func _place_treasure_chests() -> void:
 		add_child(chest)
 
 
+## ⛔ WAS (22,20), WHERE THE CRYSTAL LOST A PRESS IT SHOULD HAVE WON: standing north-west of it and
+## facing it TALKED to a plaza NPC instead of saving, because an OverworldNPC grabs at 128 px and
+## interaction is nearest-wins. One cell south clears it — the smallest move of 55 geometric
+## candidates that resolves correctly in BOTH directions under the real press probe, and it stays in
+## the plaza. 400 px clear of the nearest interactable. The NPC did not move: authored content and
+## the pinned NPC_TALK_RADIUS_MODE7 are both off limits (cowir-main's route).
 func _place_save_point() -> void:
 	# Save crystal at central plaza (safe hub area)
 	_save_point = SavePoint.new()
-	_save_point.position = Vector2(22 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2, 20 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2)
+	_save_point.position = Vector2(22 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2, 21 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2)
 	add_child(_save_point)
 
 
@@ -250,17 +260,37 @@ func _place_signposts() -> void:
 
 
 func _place_landmarks() -> void:
-	var landmarks = [
-		{"pos": Vector2(45, 8), "type": Landmark.Type.GEAR_PILE},
-		{"pos": Vector2(15, 35), "type": Landmark.Type.STEAM_PIPE},
-		{"pos": Vector2(30, 25), "type": Landmark.Type.GEAR_PILE},
-		{"pos": Vector2(50, 20), "type": Landmark.Type.STEAM_PIPE},
-	]
-	for l in landmarks:
+	## Cell and art type come from W3Landmarks.table(), which also holds what each one SAYS — one
+	## source, so moving a landmark moves the readable standing on it (W1's rule, same reason).
+	for row in _get_lore().table():
 		var lm = Landmark.new()
-		lm.landmark_type = l["type"]
-		lm.position = Vector2(l["pos"].x * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2, l["pos"].y * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2)
+		lm.landmark_type = row["type"]
+		lm.position = _cell_center(row["cell"])
 		add_child(lm)
+
+
+## The four pieces of machinery W3 draws, every one of which answered nothing until now. A player
+## who presses the first two and gets silence stops pressing, and every readable placed in the
+## Dominion afterwards inherits that. _lore is held on the scene because the providers are its
+## METHODS: drop the object, drop the pages.
+func _place_landmark_lore() -> void:
+	for row in _get_lore().table():
+		var prop := ReadableProp.new()
+		prop.name = "Lore_" + str(row["fn"])
+		prop.position = _cell_center(row["cell"])
+		prop.setup(str(row["name"]), Callable(_get_lore(), str(row["fn"])))
+		add_child(prop)
+
+
+func _get_lore() -> W3Landmarks:
+	if _lore == null:
+		_lore = W3Landmarks.new()
+	return _lore
+
+
+## The map-cell -> pixel conversion every entity in this scene authors in.
+func _cell_center(cell: Vector2) -> Vector2:
+	return Vector2(cell.x * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2, cell.y * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2)
 
 
 func _place_wanderers() -> void:
@@ -270,7 +300,7 @@ func _place_wanderers() -> void:
 			"archetype": "blacksmith",
 			"dialogue": "If I stop winding, the whole district stops.",
 			"color": Color(0.55, 0.4, 0.25),
-			"path": [Vector2(25, 20), Vector2(30, 20), Vector2(30, 25), Vector2(25, 25)],
+			"path": [Vector2(20, 17), Vector2(25, 17), Vector2(25, 22), Vector2(20, 22)],
 			"hints": [
 				{"flag": "w3_entered", "text": "Brasston is west of here. The Grand Mechanism runs everything."},
 				{"flag": "tempo_steampunk_defeated", "text": "The mechanism broke. Something opened up... smells like soot and iron."},
@@ -281,7 +311,7 @@ func _place_wanderers() -> void:
 			"archetype": "farmer",
 			"dialogue": "Good steam is hard to find these days.",
 			"color": Color(0.5, 0.5, 0.5),
-			"path": [Vector2(40, 10), Vector2(45, 10), Vector2(45, 15), Vector2(40, 15)],
+			"path": [Vector2(39, 10), Vector2(44, 10), Vector2(44, 15), Vector2(39, 15)],
 			"hints": [
 				{"flag": "w3_entered", "text": "The pipes all lead to the Mechanism. Follow them if you're brave."},
 				{"flag": "tempo_steampunk_defeated", "text": "Beyond the Dominion lies a world of pure industry. No craftsmanship. Just output."},
@@ -431,6 +461,7 @@ func _generate_map() -> void:
 	# str() coercion, not a direct assign: a generic-to-typed assign ABORTS this function
 	for row in MapImageLoader.load_rows(MAP_IMAGE, MAP_WORLD):
 		map_data.append(str(row))
+	map_rows = map_data
 	# no padding: padding turns a failed load into a silent concrete field
 	if map_data.size() != MAP_HEIGHT:
 		push_error("[MAP] %s yielded %d rows, expected %d -- refusing to pad" % [MAP_IMAGE, map_data.size(), MAP_HEIGHT])
@@ -461,6 +492,24 @@ func _generate_map() -> void:
 	spawn_points["default"] = spawn_points["entrance"]
 	# Spawn point for returning from Brasston village (west residential quarter, row 26)
 	spawn_points["brasston_entrance"] = Vector2(11 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2, 26 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2)
+
+
+## The painted rows, kept so a roamer's step can be judged where it is drawn rather than against the displaced collider.
+var map_rows: Array[String] = []
+var _walker_blocked_types: Array = []
+
+
+## Can a roamer stand at this world point? The same rule as the W1 map, read off this world's painted tiles.
+func walker_can_stand(world_pos: Vector2) -> bool:
+	var ty := int(floor(world_pos.y / TILE_SIZE))
+	var tx := int(floor(world_pos.x / TILE_SIZE))
+	if ty < 0 or ty >= map_rows.size() or tx < 0 or tx >= map_rows[ty].length():
+		return false
+	if _walker_blocked_types.is_empty():
+		var gen: Node = SteampunkTileGeneratorScript.new()
+		_walker_blocked_types = gen._get_impassable_types()
+		gen.free()
+	return not _walker_blocked_types.has(_char_to_tile_type(map_rows[ty][tx]))
 
 
 func _char_to_tile_type(char: String) -> int:
@@ -504,6 +553,12 @@ func _setup_transitions() -> void:
 	back_portal.position += Vector2(0, InteractGeometry.ENTRANCE_BOX_MODE7.y)
 	back_portal.position += Vector2(0, InteractGeometry.MODE7_TRIGGER_Y_OFFSET)  # W1 log-warp recipe (audit defect #1)
 	_setup_transition_collision(back_portal, InteractGeometry.ENTRANCE_BOX_MODE7)
+	## ⛔ AFTER the portal is placed, and that ordering is the whole point: this key is the portal's
+	## OWN anchor, so deriving the arrival here reads one already-computed position instead of
+	## restating the +box -offset recipe a second time. `_setup_player` runs after
+	## `_setup_transitions`, so the corrected spawn is the one the player lands on.
+	spawn_points["steampunk_portal"] = InteractGeometry.arrival_clear_of(
+		back_portal.position, InteractGeometry.ENTRANCE_BOX_MODE7, float(MAP_HEIGHT * TILE_SIZE))
 	back_portal.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(back_portal)
 
@@ -582,14 +637,14 @@ func _setup_npcs() -> void:
 	])
 	npcs.add_child(sprocket)
 
-	# === Cogsworth - plaza clocktower keeper ===
-	var cogsworth = _create_npc("Cogsworth", "guard", Vector2(22 * MAP_SCALE * TILE_SIZE, 17 * MAP_SCALE * TILE_SIZE), [
+	# === Pendle - plaza clocktower keeper (not Cogsworth: that is Brasston's clockwork cat) ===
+	var pendle = _create_npc("Pendle", "guard", Vector2(22 * MAP_SCALE * TILE_SIZE, 17 * MAP_SCALE * TILE_SIZE), [
 		"The fountain plaza runs like clockwork. Literally.",
 		"Every gear, every pipe, every cobblestone — synchronized.",
 		"I maintain the central clock. If it stops, Brasston stops.",
 		"Don't touch the gears. I mean it."
 	])
-	npcs.add_child(cogsworth)
+	npcs.add_child(pendle)
 
 	# === Ember - park area, southern gardens ===
 	var ember = _create_npc("Ember", "villager", Vector2(6 * MAP_SCALE * TILE_SIZE, 35 * MAP_SCALE * TILE_SIZE), [
@@ -697,16 +752,7 @@ func _on_battle_triggered(enemies: Array) -> void:
 
 ## Tick 86: see SuburbanOverworld._on_roaming_monster_touched for rationale.
 func _on_roaming_monster_touched(monster_id: String, _monster_types: Array, is_elite: bool = false) -> void:
-	# A field elite fights ALONE -- it is the encounter, not the leader of one. Sourced from
-	# the monster's own field_elite flag so this can never drift from field_elites.json.
-	if is_elite or _is_field_elite(monster_id):
-		_on_battle_triggered([_elite_id(monster_id)])
-		return
-	var enemies: Array = [monster_id]
-	var extra: int = randi_range(0, 2)
-	for _i in range(extra):
-		enemies.append(monster_id)
-	_on_battle_triggered(enemies)
+	_on_battle_triggered(MonsterSpawner.group_for_touch(monster_id, is_elite))
 
 
 func _on_menu_requested() -> void:
@@ -771,24 +817,6 @@ func _add_boundary_wall(parent: StaticBody2D, pos: Vector2, size: Vector2) -> vo
 	collision.shape = shape
 	collision.position = pos
 	parent.add_child(collision)
-
-
-## True when the species is authored as a field elite. Reads the monster DB rather than the
-## elite roster: the roster says which species is THIS world's rare, the flag says what the
-## species IS, and the battle only cares about the latter.
-func _is_field_elite(monster_id: String) -> bool:
-	# BestiarySystem is a class_name with STATIC functions, NOT an autoload -- the node
-	# lookup this used returned null every time, so this returned false for every monster
-	# and field elites never once fought alone. They spawned with the 0-2 random duplicates
-	# any ordinary roamer gets, which is exactly what the solo guard exists to prevent.
-	return bool(BestiarySystem.get_monster_data(monster_id).get("field_elite", false))
-
-## The elite marker rides IN the id, not in a latch. GameLoop hands the id straight to
-## BattleScene and on to EncounterSystem._create_enemy_data, so a value that travels the whole
-## way cannot leak the way a "next encounter is elite" flag would if the battle is blocked --
-## and this chain has already cost the fleet one leaked latch (the 2026-09-06 spider wedge).
-func _elite_id(monster_id: String) -> String:
-	return monster_id + EncounterSystem.ELITE_SUFFIX if not monster_id.ends_with(EncounterSystem.ELITE_SUFFIX) else monster_id
 
 
 ## BaseVillage's convention, which no overworld carried: GameLoop._derive_current_scene_music_key

@@ -23,10 +23,25 @@ const GRIND := "res://src/autogrind/HeadlessBattleResolver.gd"
 const DECIDER := "Model a passive when it moves the EXPECTATION of what the grind reports; declare it when it only moves the SPREAD. The answer decides how much of the passive system the resolver must mirror, which is why this is unscoped rather than backlogged."
 
 ## The 12 distinct stat_mods keys authored today. A thirteenth means the ask got bigger.
+## magic_defense_multiplier (2026-10-28) is MODELLED, and needs no resolver work: the passive moves
+## the `magic_defense` stat, and `Combatant.damage_preview:286` — which every magical hit reaches via
+## `take_damage(dmg, true)` — selects `get_buffed_stat("magic_defense", ...)` when `is_magical`. The
+## grind engine inherits it through the shared method rather than through a formula of its own.
+##
+## ⛔ I SHIPPED THE OPPOSITE CLAIM HERE IN `.737` AND IT WAS FALSE. The comment said this resolver
+## "never reads magic_defense for damage at all", on the evidence that `is_magical` and
+## `target.magic_defense` occur zero times in `HeadlessBattleResolver.gd` and that its two `def_val`
+## sites divide by `defense`. Both facts are true and the conclusion does not follow: those two sites
+## are `_resolve_attack` and `_resolve_attack_with_power`, which take no ability and are the PHYSICAL
+## path, correctly using `defense`. Ability damage never goes through them — it is handed to
+## `take_damage(damage, true)`, and the mitigation lives in the Combatant method the resolver CALLS.
+## **A grep of one file cannot see a mechanism that file delegates**, which is the lesson @cowir-music
+## banked this same day about their own three misses, and I quoted it at them before repeating it.
 const KNOWN_STAT_MODS := [
 	"attack_multiplier", "crit_chance", "crit_damage_bonus", "defense_multiplier",
-	"evasion", "healing_multiplier", "magic_multiplier", "max_hp_multiplier",
-	"max_mp_multiplier", "mp_cost_multiplier", "speed_multiplier", "steal_chance",
+	"evasion", "healing_multiplier", "magic_defense_multiplier", "magic_multiplier",
+	"max_hp_multiplier", "max_mp_multiplier", "mp_cost_multiplier", "speed_multiplier",
+	"steal_chance",
 ]
 
 
@@ -59,7 +74,7 @@ func test_the_gap_is_still_the_size_it_is_declared_to_be() -> void:
 		if typeof(s) == TYPE_DICTIONARY:
 			for k in (s as Dictionary):
 				mods[k] = true
-	gut.p("    %d passives authored · %d distinct stat_mods keys · 0 modelled in the grind" % [p.size(), mods.size()])
+	gut.p("    %d passives authored · %d distinct stat_mods keys · see the modelled arm for the grind's share" % [p.size(), mods.size()])
 	var unnamed: Array = []
 	for k in mods:
 		if not KNOWN_STAT_MODS.has(k):
@@ -68,18 +83,29 @@ func test_the_gap_is_still_the_size_it_is_declared_to_be() -> void:
 		"a NEW KIND of passive modifier is authored and not named here, so the open question just got bigger without anyone saying so: %s" % str(unnamed))
 
 
-func test_the_grind_still_models_none_of_them() -> void:
-	## ⛔ THE ARM THAT RETIRES THIS FILE. It reds the day somebody wires passives into the resolver —
-	## which means the ruling was made and this note is stale, not that anything broke. Read through
-	## GdSource so the prose at :998 describing the gap cannot be mistaken for code closing it.
+## The keys the grind DOES model, each by the decider's rule. crit_chance (2026-11-12): once speed stops capping everyone at 50%, critical_strike moves what a swing is expected to do.
+const MODELLED := ["crit_chance"]
+
+
+func test_the_grind_models_only_what_is_declared() -> void:
+	## Read through GdSource so prose describing the gap cannot be mistaken for code closing it.
 	var code: String = GdSource.code_of(GRIND)
 	assert_gt(code.length(), 10000, "CONTROL: the resolver was actually read")
-	var reads: Array = []
-	for probe in ["PassiveSystem", "stat_mods", "get_passive_mods", "equipped_passives"]:
-		if code.contains(probe):
-			reads.append(probe)
-	assert_eq(reads, [],
-		"the resolver now reads passives — the scoping call was answered, so retire this file and move the entry into the parity ledger's closed set: %s" % str(reads))
+	for probe in ["stat_mods", "equipped_passives"]:
+		assert_false(code.contains(probe), "the resolver reads '%s' directly; a passive reaches it through get_passive_mods and a declared key only" % probe)
+	var rx := RegEx.create_from_string("get_passive_mods\\([^\\n]*\\.get\\(\"(\\w+)\"")
+	var read: Array = []
+	for m in rx.search_all(code):
+		if not read.has(m.get_string(1)):
+			read.append(m.get_string(1))
+	assert_eq(code.count("get_passive_mods("), rx.search_all(code).size(),
+		"every get_passive_mods call in the resolver must name the ONE key it reads on its own line, or this arm cannot say what is modelled")
+	read.sort()
+	assert_eq(read, MODELLED,
+		"the passive keys the resolver reads are not the declared MODELLED set: a new one needs the decider's reason beside it")
+	for k in MODELLED:
+		assert_true(KNOWN_STAT_MODS.has(k), "CONTROL: a modelled key is one passives.json authors (%s)" % k)
+	gut.p("    %d of %d stat_mods keys modelled in the grind: %s" % [MODELLED.size(), KNOWN_STAT_MODS.size(), str(MODELLED)])
 
 
 func test_the_decision_is_recorded_with_its_decider() -> void:

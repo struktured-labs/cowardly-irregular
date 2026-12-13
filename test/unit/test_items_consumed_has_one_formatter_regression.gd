@@ -1,6 +1,6 @@
 extends GutTest
 
-## AutogrindHistoryScreen rendered "potion_minor x3" where AutogrindSummary rendered
+## The retired history screen rendered "potion_minor x3" where AutogrindSummary rendered
 ## "Potion Minor x3" — the SAME dict, two screens, one showing the raw id. Three surfaces each
 ## rolled their own formatter for {item_id: count} and one of them skipped name resolution.
 ##
@@ -19,7 +19,6 @@ extends GutTest
 ## test_autogrind_summary_items_canonical_name pins its exact expression. Changing it would red a
 ## guard to make identical output, which is a helper-name pin taxing a refactor rather than a defect.
 
-const HISTORY := "res://src/ui/autogrind/AutogrindHistoryScreen.gd"
 const LANE_DIRS := ["res://src/ui/autogrind", "res://src/ui/autobattle"]
 
 
@@ -34,7 +33,7 @@ func after_each() -> void:
 ## BEHAVIOUR, not a source pin: the formatter must resolve, and an id whose raw form differs
 ## visibly from its display name is the only kind that can prove it.
 func test_the_formatter_resolves_display_names() -> void:
-	assert_eq(AutogrindSystem.format_items_consumed({"phoenix_down": 2}), "Phoenix Down x2",
+	assert_eq(AutogrindSystem.format_items_consumed({"phoenix_down": 2}), "%s x2" % str(ItemSystem.get_item("phoenix_down").get("name", "")),
 		"the shared formatter must resolve ids to display names — a raw id here is the defect this file exists for")
 	assert_eq(AutogrindSystem.format_items_consumed({}), "None",
 		"empty must read 'None', which is what every surface showed before and after")
@@ -46,7 +45,7 @@ func test_the_formatter_resolves_display_names() -> void:
 ## The canonical accessor keeps its one test caller working and now delegates rather than duplicating.
 func test_the_system_summary_delegates_to_the_shared_formatter() -> void:
 	AutogrindSystem.items_consumed = {"hi_potion": 1}
-	assert_eq(AutogrindSystem.get_items_consumed_summary(), "Hi-Potion x1",
+	assert_eq(AutogrindSystem.get_items_consumed_summary(), ItemNameResolver.resolve("hi_potion") + " x1",
 		"get_items_consumed_summary must produce what the shared formatter produces")
 	AutogrindSystem.items_consumed = {}
 	assert_eq(AutogrindSystem.get_items_consumed_summary(), "None")

@@ -13,15 +13,40 @@ signal dialogue_advanced()
 
 ## Dialogue queue
 var _dialogue_queue: Array = []  # Array of {speaker: String, text: String, portrait: String}
+## A line taller than the box is silently CUT: scroll_active is false, clip_contents is true, and
+## nothing here paged. CutsceneDialogue — which its own header calls "adapted from BattleDialogue"
+## — grew paging for exactly this hazard and the original was left behind. Long lines now page.
+##
+## ⚠️ LATENT TODAY, AND SAID PLAINLY BECAUSE A COMMENT THAT OVERSTATES IT WOULD AGE BADLY:
+## measured against the real box, 0 of 382 authored boss lines overflow, at ALL FIVE Text Size
+## presets (80/100/125/150/200% — body_h scales with the line height, so capacity stays ~4.1 lines).
+## This is parity with the sibling, not a bug a player hits now. What makes it worth having is that
+## reaching it needs only a LONGER AUTHORED LINE, and the sibling's own guard measured 1 of 3276 of
+## its strings already over its box — the margin does get crossed as content is written. LLM boss
+## taunts do NOT arrive here (they go to the bubble over the sprite); this surface is authored text.
+var _pages: PackedStringArray = PackedStringArray()
+var _page_index: int = 0
 var _current_index: int = 0
 var _is_typing: bool = false
 var _typing_speed: float = 0.03  # Seconds per character; each line re-reads Settings text speed
 var _current_text: String = ""
 var _displayed_chars: int = 0
 var _typing_timer: Timer
+## Per-LINE voice blip, opt-in: a line without a "blip" key keeps the menu_move tick every other caller has always had.
+var _line_blip_key: String = ""
+var _blip_player: AudioStreamPlayer = null
+var _blip_stream: AudioStream = null
+var _blip_pitch: float = 1.0
+var _blip_next_char: int = 0
+## Seconds of the current line's recording, 0.0 when it has none; a recorded line plays no blips.
+var _line_voice_sec: float = 0.0
+## Ticks at which the current line's voice ends, 0 when it has none.
+var _line_voice_end_ms: int = 0
 
 ## Party reference for custom portrait lookups
 var _party: Array = []
+## CutsceneDialogue, never added to the tree: the one resolver for a character's face, so battle and cutscene agree.
+var _art_source: Node = null
 
 ## Speaker name to party member mapping
 const SPEAKER_TO_CHAR_ID = {
@@ -103,13 +128,17 @@ const CHARACTER_THEMES = {
 
 ## Same physical-cap rule as CutsceneDialogue.advance_hint_text — one source for the confirm glyph, and for dropping it with no pad.
 static func advance_hint_text(device_name: String = "") -> String:
-	return "Z / %sClick to continue..." % CutsceneDialogue.confirm_pad_segment(device_name)
+	return "%s / %sClick to continue..." % [CutsceneDialogue.confirm_key(), CutsceneDialogue.confirm_pad_segment(device_name)]
 
 
 func _ready() -> void:
 	layer = 100  # Above everything else
 	process_mode = Node.PROCESS_MODE_ALWAYS  # Independent of battle speed
 	_setup_typing_timer()
+	_blip_player = AudioStreamPlayer.new()
+	_blip_player.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
+	_blip_player.volume_db = -6.0
+	add_child(_blip_player)
 	_build_ui()
 	visible = false
 
@@ -118,6 +147,9 @@ func _exit_tree() -> void:
 	"""Cleanup timer when node is freed"""
 	if _typing_timer and is_instance_valid(_typing_timer):
 		_typing_timer.stop()
+	# The line player lives on the autoload, so a battle freed mid-line would otherwise keep the boss talking.
+	if SoundManager:
+		SoundManager.stop_voiced_line(self)
 
 
 func _setup_typing_timer() -> void:
@@ -151,37 +183,36 @@ func _build_ui() -> void:
 	_create_dialogue_visuals(CHARACTER_THEMES["narrator"])
 
 
-## At 100% this is the historical 120px panel (body at y=28, 74px tall, hint 20px off the bottom). Above that, speaker/body/hint track TextScale and the panel grows by the same ratio so a line that fits at 100% still fits.
+## Body/hint are the 2x pixel face at 100%, which does not fit the historical 120px box
+## (the hint alone is taller than the old 20px bottom gap). Layout is always from the glyphs;
+## the panel floors at BOX_HEIGHT so 80% does not shrink it.
 func _dialogue_metrics() -> Dictionary:
 	var speaker_px := TextScale.scaled(14)
-	var body_px := TextScale.scaled(13)
-	var hint_px := TextScale.scaled(10)
-	var font := ThemeDB.fallback_font
+	var body_px := TextScale.scaled(14)
+	var hint_px := TextScale.scaled(14)
+	## Speaker and hint are Labels (display face); the body is the RichTextLabel, which draws the read-tier face.
+	var font: Font = UiFont.display()
+	var body_font: Font = UiFont.body()
 	var speaker_h := 20.0 * float(speaker_px) / 14.0
-	var hint_h := 14.0 * float(hint_px) / 10.0
-	var line_h := 18.0 * float(body_px) / 13.0
+	var hint_h := 14.0 * float(hint_px) / 14.0
+	var line_h := 18.0 * float(body_px) / 14.0
 	var line_base := 18.0
 	if font:
 		speaker_h = float(font.get_height(speaker_px))
 		hint_h = float(font.get_height(hint_px))
-		line_h = maxf(1.0, float(font.get_height(body_px)))
-		line_base = maxf(1.0, float(font.get_height(13)))
-	# 100% and 80% keep the authored slots (body at y=28, 74px tall, hint 20px off the bottom). The font's own get_height(14) is taller than that 20px gap, so growing from the glyph would move the default panel.
-	var text_y: float = float(TILE_SIZE * 2 + 20)
-	var body_h: float = float(BOX_HEIGHT - TILE_SIZE * 4 - 30)
-	var box_h: float = float(BOX_HEIGHT)
-	var hint_y: float = box_h - 20.0
-	if speaker_px > 14 or body_px > 13 or hint_px > 10:
-		var hint_block: float = hint_h + 6.0
-		text_y = float(TILE_SIZE * 2) + speaker_h
-		body_h = ceil(74.0 * line_h / line_base)
-		box_h = text_y + body_h + hint_block - 2.0
+	if body_font:
+		line_h = maxf(1.0, float(body_font.get_height(body_px)))
+		line_base = maxf(1.0, float(body_font.get_height(UiFont.body_px())))
+	var hint_block: float = hint_h + 6.0
+	var text_y: float = float(TILE_SIZE * 2) + speaker_h
+	var body_h: float = ceil(74.0 * line_h / line_base)
+	var box_h: float = maxf(float(BOX_HEIGHT), text_y + body_h + hint_block - 2.0)
+	var hint_y: float = box_h - hint_block
+	var screen_cap := get_viewport().get_visible_rect().size.y - float(MARGIN * 2)
+	if screen_cap >= float(BOX_HEIGHT) and box_h > screen_cap:
+		body_h = maxf(line_h, body_h - (box_h - screen_cap))
+		box_h = screen_cap
 		hint_y = box_h - hint_block
-		var screen_cap := get_viewport().get_visible_rect().size.y - float(MARGIN * 2)
-		if screen_cap >= float(BOX_HEIGHT) and box_h > screen_cap:
-			body_h = maxf(line_h, body_h - (box_h - screen_cap))
-			box_h = screen_cap
-			hint_y = box_h - hint_block
 	var screen := get_viewport().get_visible_rect().size
 	var box_w := screen.x - float(MARGIN * 2)
 	if box_w > 32.0:
@@ -255,6 +286,8 @@ func _create_dialogue_visuals(theme: Dictionary) -> void:
 	_portrait_image.position = Vector2(4, 4)
 	_portrait_image.size = Vector2(PORTRAIT_SIZE - 8, PORTRAIT_SIZE - 8)
 	_portrait_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	# Portrait art is 256px; without this the rect grows to the texture instead of scaling it into the frame.
+	_portrait_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_portrait_frame.add_child(_portrait_image)
 
 	# Text area (right of portrait)
@@ -352,7 +385,67 @@ func show_dialogue(dialogue_lines: Array) -> void:
 	_show_current_line()
 
 
-func show_boss_intro(boss_name: String, intro_lines: Array) -> void:
+func show_boss_last_words(speaker: String, text: String, boss_id: String = "", voice_stream: AudioStream = null) -> void:
+	"""The boss's final line as its own beat: its face, its name, a typewriter and a voice. One line, built
+	directly rather than through show_boss_intro, whose 'Name: text' parsing would split an LLM line on its first colon."""
+	var entry: Dictionary = {"speaker": speaker, "text": text, "portrait": "enemy", "theme": "enemy", "blip": "default"}
+	if boss_id != "":
+		entry["boss_art"] = boss_id
+	if voice_stream != null:
+		entry["voice_stream"] = voice_stream
+	show_dialogue([entry])
+
+
+## How long the line on screen is recorded for, so a timed hold can wait for the voice rather than cut it.
+func line_voice_seconds() -> float:
+	return _line_voice_sec
+
+
+func line_voice_end_msec() -> int:
+	return _line_voice_end_ms
+
+
+## A live voice that arrives after its line appeared joins it, if nothing voices the line yet; its blips stop here.
+func join_live_voice(stream: AudioStream) -> bool:
+	if not visible or _line_voice_sec > 0.0 or stream == null or SoundManager == null:
+		return false
+	var line_text := ""
+	if _current_index >= 0 and _current_index < _dialogue_queue.size() and _dialogue_queue[_current_index] is Dictionary:
+		line_text = str((_dialogue_queue[_current_index] as Dictionary).get("text", ""))
+	var sec: float = SoundManager.play_line_stream(stream, self, line_text)
+	if sec <= 0.0:
+		return false
+	_line_voice_sec = sec
+	_line_voice_end_ms = Time.get_ticks_msec() + int(sec * 1000.0)
+	return true
+
+
+## Which line of the queue is showing; a page turn does not change it.
+func line_index() -> int:
+	return _current_index
+
+
+## The automation path's way on to the next LINE, past any pages left on this one.
+func next_line() -> void:
+	if not visible:
+		return
+	if _is_typing:
+		_finish_typing()
+	_current_index += 1
+	dialogue_advanced.emit()
+	_show_current_line()
+
+
+func dismiss() -> void:
+	"""Close whatever is showing, as if the last page were confirmed. The automation path's way out of a beat."""
+	if not visible:
+		return
+	if _is_typing:
+		_finish_typing()
+	_finish_dialogue()
+
+
+func show_boss_intro(boss_name: String, intro_lines: Array, boss_id: String = "") -> void:
 	"""Show boss intro dialogue with automatic speaker assignment"""
 	var dialogue = []
 
@@ -370,9 +463,21 @@ func show_boss_intro(boss_name: String, intro_lines: Array) -> void:
 			entry["speaker"] = parts[0].strip_edges()
 			entry["text"] = parts[1].strip_edges() if parts.size() > 1 else ""
 			# Determine theme from speaker
+			var member: Combatant = _member_named(entry["speaker"])
 			if entry["speaker"].to_lower().contains("hero"):
-				entry["portrait"] = "hero"
-				entry["theme"] = "hero"
+				var lead: Combatant = _lead_member()
+				var look: String = str(JOB_LOOK.get(_job_of(lead), "narrator" if lead != null else "hero"))
+				if lead != null:
+					entry["speaker"] = lead.combatant_name
+					entry["art"] = _job_of(lead)
+				entry["portrait"] = look
+				entry["theme"] = look if CHARACTER_THEMES.has(look) else "narrator"
+			elif member != null:
+				# A party member named in the line speaks as themselves, not in the boss's colours.
+				var m_look: String = str(JOB_LOOK.get(_job_of(member), "narrator"))
+				entry["portrait"] = m_look
+				entry["theme"] = m_look if CHARACTER_THEMES.has(m_look) else "narrator"
+				entry["art"] = _job_of(member)
 			# "rat" as a substring matches Curator, so those bosses wore the Rat King's face.
 			elif "rat king" in entry["speaker"].to_lower():
 				entry["portrait"] = "rat_king"
@@ -381,6 +486,9 @@ func show_boss_intro(boss_name: String, intro_lines: Array) -> void:
 				# monsters.json intro speakers are the boss — the hero-face fallback had the skeleton speaking as the hero
 				entry["portrait"] = "enemy"
 				entry["theme"] = "enemy"
+			# The boss speaking wears the bust cut from its own sheet; a bystander stays faceless.
+			if member == null and boss_id != "" and _speaks_as_boss(entry["speaker"], boss_name):
+				entry["boss_art"] = boss_id
 		else:
 			# Plain narration
 			entry["speaker"] = ""
@@ -408,10 +516,29 @@ func _show_current_line() -> void:
 
 	# Set speaker name
 	_speaker_label.text = entry.get("speaker", "")
+	_line_blip_key = str(entry.get("blip", ""))
+	_blip_stream = CutsceneDialogue._load_voice_blip_stream(_line_blip_key) if _line_blip_key != "" else null
+	## A boss reads a fifth lower than the speaker hash would place a party member, so it never sounds like one.
+	_blip_pitch = CutsceneDialogue._hash_pitch(str(entry.get("speaker", ""))) * 0.8
+	_line_voice_sec = 0.0
+	if SoundManager:
+		var live: AudioStream = entry.get("voice_stream") as AudioStream
+		if live != null:
+			SoundManager.stop_voiced_line(self)
+			_line_voice_sec = SoundManager.play_line_stream(live, self, str(entry.get("text", "")))
+		else:
+			_line_voice_sec = SoundManager.play_dialogue_box_line(str(entry.get("speaker", "")), str(entry.get("text", "")), self)
+	_line_voice_end_ms = Time.get_ticks_msec() + int(_line_voice_sec * 1000.0) if _line_voice_sec > 0.0 else 0
 
-	# Set portrait - check for party member custom portraits first
-	var portrait_type = entry.get("portrait", "narrator")
-	var custom_portrait = _get_party_member_portrait(portrait_type)
+	# Set portrait - the face cutscenes give this character first, then party custom portraits
+	var portrait_type = CutsceneDialogue.resolve_portrait_type(str(entry.get("speaker", "")), str(entry.get("portrait", "")), str(entry.get("theme", "narrator")))
+	if portrait_type == "":
+		portrait_type = "narrator"
+	portrait_type = face_key(portrait_type)
+	var art: Texture2D = _boss_art_for(str(entry.get("boss_art", ""))) if entry.has("boss_art") else _art_for(str(entry.get("art", "")))
+	if art == null:
+		art = _art_for(portrait_type)
+	var custom_portrait = null if art else _get_party_member_portrait(portrait_type)
 	if custom_portrait:
 		# Remove the default portrait_image and add custom portrait widget
 		_portrait_image.visible = false
@@ -425,23 +552,68 @@ func _show_current_line() -> void:
 	else:
 		# Use procedural portrait
 		_portrait_image.visible = true
-		_portrait_image.texture = _create_portrait(portrait_type)
+		_portrait_image.texture = HybridSpriteLoader.fitted_portrait(art, _portrait_image.size) if art else _create_portrait(portrait_type)
 		# Remove any existing custom portrait
 		for child in _portrait_frame.get_children():
 			if child.has_meta("custom_portrait"):
 				child.queue_free()
 
 	# narrator/enemy have no drawn face — hide the frame and reclaim its width rather than show the fallback blob
-	if custom_portrait == null and portrait_type in ["narrator", "enemy"]:
+	if art == null and custom_portrait == null and portrait_type in ["narrator", "enemy"]:
 		_portrait_frame.visible = false
 		var full_x: float = TILE_SIZE * 4
 		_speaker_label.position.x = full_x
 		_text_label.position.x = full_x
 		_text_label.size.x = _dialogue_box.size.x - full_x - TILE_SIZE * 4
 
+	## Paginated here rather than in _begin_page: this is after the narrator/enemy branch above has
+	## reclaimed the portrait's width, so _text_label.size is final and the page breaks match what
+	## will actually be drawn.
+	_pages = _paginate(str(entry.get("text", "")))
+	_page_index = 0
+	_begin_page(_pages[0] if _pages.size() > 0 else "")
+
+
+## Splits one line into box-sized pages. Mirrors CutsceneDialogue._paginate, including measuring the
+## raw string: no authored line uses bbcode today, and a future tag would only break a page EARLY,
+## never hide text.
+func _paginate(text: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	if text.is_empty() or _text_label == null or not is_instance_valid(_text_label):
+		out.append(text)
+		return out
+	var font: Font = _text_label.get_theme_font("normal_font")
+	var w: float = _text_label.size.x
+	var h: float = _text_label.size.y
+	if font == null or w <= 0.0 or h <= 0.0:
+		out.append(text)
+		return out
+	## The size the label was actually given in _build_metrics, not a literal — Text Size changes it.
+	var fsz: int = _text_label.get_theme_font_size("normal_font_size")
+	if fsz <= 0:
+		fsz = 13
+	if font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, w, fsz).y <= h:
+		out.append(text)
+		return out
+	var cur: String = ""
+	for word in text.split(" "):
+		var probe: String = word if cur.is_empty() else cur + " " + word
+		if not cur.is_empty() and font.get_multiline_string_size(probe, HORIZONTAL_ALIGNMENT_LEFT, w, fsz).y > h:
+			out.append(cur)
+			cur = word
+		else:
+			cur = probe
+	if not cur.is_empty():
+		out.append(cur)
+	return out
+
+
+## Types one page. The portrait, theme and speaker belong to the LINE and are not rebuilt here.
+func _begin_page(text: String) -> void:
 	# Same Text Speed presets as cutscenes, including Instant's full-line reveal.
-	_current_text = entry.get("text", "")
+	_current_text = text
 	_displayed_chars = 0
+	_blip_next_char = randi_range(CutsceneDialogue.VOICE_BLIP_STEP_MIN, CutsceneDialogue.VOICE_BLIP_STEP_MAX)
 	_text_label.text = ""
 	_advance_hint.visible = false
 	_typing_speed = CutsceneDialogue._resolve_typing_speed()
@@ -465,11 +637,28 @@ func _on_typing_tick() -> void:
 		_displayed_chars += 1
 		_text_label.text = _current_text.substr(0, _displayed_chars)
 
-		# Play typing sound occasionally
-		if _displayed_chars % 3 == 0 and SoundManager:
+		if _line_voice_sec > 0.0:
+			pass
+		elif _line_blip_key != "":
+			# Same cadence as cutscene dialogue: voiced characters only, every 2-4, so pauses stay silent.
+			if CutsceneDialogue._is_voiced_char(_current_text.substr(_displayed_chars - 1, 1)) and _displayed_chars >= _blip_next_char:
+				_play_line_blip()
+				_blip_next_char = _displayed_chars + randi_range(CutsceneDialogue.VOICE_BLIP_STEP_MIN, CutsceneDialogue.VOICE_BLIP_STEP_MAX)
+		elif _displayed_chars % 3 == 0 and SoundManager:
+			# Play typing sound occasionally
 			SoundManager.play_ui("menu_move")
 	else:
 		_finish_typing()
+
+
+func _play_line_blip() -> void:
+	if _blip_stream == null or _blip_player == null:
+		if SoundManager:
+			SoundManager.play_ui("menu_move")
+		return
+	_blip_player.stream = _blip_stream
+	_blip_player.pitch_scale = _blip_pitch * randf_range(0.9, 1.1)
+	_blip_player.play()
 
 
 func _finish_typing() -> void:
@@ -479,8 +668,13 @@ func _finish_typing() -> void:
 	_is_typing = false
 	if _text_label and is_instance_valid(_text_label):
 		_text_label.text = _current_text
+		# Mouse-wheel fallback for the residue paging cannot split: a single word wider than the box.
+		_text_label.scroll_active = true
 	if _advance_hint and is_instance_valid(_advance_hint):
 		_advance_hint.text = advance_hint_text()  # re-resolved per line, same reason as CutsceneDialogue
+		# A paged line must say so, or the player cannot tell a full box from a continued one.
+		if _pages.size() > 1:
+			_advance_hint.text = "%s  (%d/%d)" % [_advance_hint.text, _page_index + 1, _pages.size()]
 		_place_advance_hint()
 		_advance_hint.visible = true
 
@@ -488,8 +682,12 @@ func _finish_typing() -> void:
 func _advance_dialogue() -> void:
 	"""Move to next dialogue line"""
 	if _is_typing:
-		# Skip to end of current line
+		# Skip to end of current page
 		_finish_typing()
+	elif _page_index + 1 < _pages.size():
+		# A page turn is not a new line: no dialogue_advanced, no portrait rebuild, no queue re-read.
+		_page_index += 1
+		_begin_page(_pages[_page_index])
 	else:
 		# Move to next line
 		_current_index += 1
@@ -503,6 +701,10 @@ func _advance_dialogue() -> void:
 func _finish_dialogue() -> void:
 	"""Complete dialogue sequence"""
 	visible = false
+	_line_voice_sec = 0.0
+	_line_voice_end_ms = 0
+	if SoundManager:
+		SoundManager.stop_voiced_line(self)
 	_dialogue_queue.clear()
 	_current_index = 0
 	dialogue_finished.emit()
@@ -523,6 +725,79 @@ func _input(event: InputEvent) -> void:
 
 
 ## Portrait Generation
+
+## A job's drawn procedural look and theme — the fallback when no portrait art resolves; a job with none takes the neutral narrator look, never another job's.
+const JOB_LOOK := {"fighter": "hero", "cleric": "healer", "rogue": "rogue", "mage": "mage"}
+
+
+## "Hero" in authored boss lines means whoever leads: the party leader if alive, else the first member still standing.
+func _lead_member() -> Combatant:
+	var alive: Array = []
+	for m in _party:
+		if m is Combatant and m.is_alive:
+			alive.append(m)
+	if alive.is_empty():
+		return null
+	var lead_name: String = ""
+	if GameState and GameState.has_method("get_party_leader"):
+		lead_name = str(GameState.get_party_leader().get("name", ""))
+	for m in alive:
+		if m.combatant_name == lead_name:
+			return m
+	return alive[0]
+
+
+## The face to load for a portrait key: an authored mood suffix ("_angry") names a tint, not a face, as in cutscenes.
+static func face_key(portrait_type: String) -> String:
+	for expr in CutsceneDialogue.EXPRESSION_TINTS.keys():
+		if portrait_type.ends_with("_" + str(expr)):
+			return portrait_type.substr(0, portrait_type.length() - str(expr).length() - 1)
+	return portrait_type
+
+
+func _art_for(job_id: String) -> Texture2D:
+	if job_id == "":
+		return null
+	if _art_source == null:
+		_art_source = load("res://src/cutscene/CutsceneDialogue.gd").new()
+	return _art_source.portrait_art(job_id)
+
+
+func _boss_art_for(monster_id: String) -> Texture2D:
+	if monster_id == "":
+		return null
+	if _art_source == null:
+		_art_source = load("res://src/cutscene/CutsceneDialogue.gd").new()
+	return _art_source.monster_art(monster_id)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _art_source != null and is_instance_valid(_art_source):
+		_art_source.free()
+
+
+## True when `speaker` is the boss itself ("Rat King" in "Cave Rat King", "Glacius" in "Glacius, the Frozen Sovereign").
+func _speaks_as_boss(speaker: String, boss_name: String) -> bool:
+	var s := speaker.to_lower().strip_edges()
+	var b := boss_name.to_lower().strip_edges()
+	if s == "" or b == "":
+		return false
+	return s in b or b in s or s.get_slice(",", 0).strip_edges() in b
+
+
+func _member_named(speaker: String) -> Combatant:
+	var s := speaker.to_lower().strip_edges()
+	for m in _party:
+		if m is Combatant and m.combatant_name.to_lower() == s:
+			return m
+	return null
+
+
+func _job_of(member: Combatant) -> String:
+	if member == null or not (member.job is Dictionary):
+		return ""
+	return str((member.job as Dictionary).get("id", ""))
+
 
 func _get_party_member_portrait(portrait_type: String) -> Control:
 	"""Try to get a CharacterPortrait for a party member"""

@@ -12,6 +12,7 @@
       },
       "blacksmith": {
         "greeting": "You look like you've been in a scrape. Need steel?",
+        "greeting_after_first_dungeon_loot": "Found something in the cave, did you. Funny how the first box down there always undercuts me.",
         "browse": "Feel the blade. Don't just look at it — steel tells you what it's for.",
         "buy": "It'll hold. That's all I can promise about any steel.",
         "sell": "That blade's worn through. I'll take it for the iron, nothing more.",

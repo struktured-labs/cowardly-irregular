@@ -75,14 +75,73 @@ while [ $# -gt 0 ]; do
     esac
 done
 
+# The remote these calls ask. Indirected ONLY so the selftest can point at a local bare repo
+# and stop depending on github being reachable six times; production leaves it as "origin".
+ORIGIN="${REAP_ORIGIN:-origin}"
+
+# \u26d4 AN UNREACHABLE ORIGIN IS NOT AN EMPTY TAG SET. These used to be
+#     git ls-remote ... 2>/dev/null
+# with no exit-code check, so a failed network call returned NOTHING and every caller read that
+# as "no tag on origin points at this tree" -- i.e. not reconstructible. Diagnosed 2026-10-13:
+# the reaper selftest red 3 arms in 1 run of 6 on a quiet box, and GIT_SSH_COMMAND=/bin/false
+# reproduces it on demand (4 arms). It had been recorded as a flake with "cause never found"
+# for weeks, because `2>/dev/null` deleted git's "could not read from remote repository" and
+# left only arm failures that read as logic errors. CLAUDE.md names the hazard exactly:
+# "don't 2>/dev/null a measurement command -- it deletes the warning and keeps the wrong number."
+#
+# Now: the failure is its own LOUD verdict and it means UNKNOWN, which for a tool that deletes
+# worktrees must read as KEEP. Exit 3 is "could not determine", never "nothing is reconstructible".
+_remote_unreachable() { # $1 = git's stderr, $2 = exit code
+    echo "[reap] BLOCKED: cannot reach ${ORIGIN} — reconstructibility is UNKNOWN." >&2
+    echo "       Nothing is reaped. An unreachable remote is not evidence that a tree is" >&2
+    echo "       unreconstructible; treating it as such is how a tool that deletes gets it wrong." >&2
+    echo "       git ls-remote exited $2: $(printf '%s' "$1" | head -2 | tr '\n' ' ')" >&2
+}
+
+# The newest tag PROTECTS the worktree at it, so a short ls-remote reply (ec 0, tags after .616
+# or .674 missing -- measured 2026-10-23) would move that guard onto an older tree. Resolved by
+# tools/origin_tags.sh with this repo's own newest local tag as the FLOOR: we only ever learn a
+# v3.33.* tag from origin, so origin naming an older "newest" is a stale reply, not news.
+# A stale reply is UNKNOWN (3) and the reap refuses, the same as an unreachable remote.
+# ⚠️ A local tag that origin has since DELETED trips the same FLOOR permanently; check it with
+#    `git ls-remote origin refs/tags/<tag>`. That fails toward refusing, which is the safe side.
+# shellcheck source=origin_tags.sh
+. "$(dirname "${BASH_SOURCE[0]}")/origin_tags.sh" || {
+    echo "[reap] BLOCKED: $(dirname "${BASH_SOURCE[0]}")/origin_tags.sh is missing, unreadable or did not parse. It is the" >&2
+    echo "      newest-tag resolver this script sources. Without it no tag verdict is possible, and" >&2
+    echo "      continuing would turn 'command not found' into a misleading refusal." >&2
+    exit 3; }
+# A lib that is PRESENT but defines nothing (zero bytes, a truncated copy, a conflict leftover)
+# sources with status 0 and slips past the `||` above, so check the function itself. Found by
+# @cowir-main: an empty lib gave store_status "command not found" + "no tag to compare against".
+declare -F origin_newest_tag >/dev/null || {
+    echo "[reap] BLOCKED: $(dirname "${BASH_SOURCE[0]}")/origin_tags.sh loaded but defined no origin_newest_tag" >&2
+    echo "      (empty or truncated copy?). No tag verdict is possible without it." >&2
+    exit 3; }
 _newest_tag_on_origin() {
-    git ls-remote --tags origin 'refs/tags/v3.33.*' 2>/dev/null \
-        | grep -v '\^{}' | awk '{print $2}' | sed 's#refs/tags/##' | sort -V | tail -1
+    local floor ec=0
+    floor="$(git tag -l 'v3.33.*' --sort=-v:refname | head -1)"
+    OT_REMOTE="$ORIGIN" origin_newest_tag reap "" "$floor" || ec=$?
+    case "$ec" in
+        0|2) return 0 ;;   # 2 = reachable, no v3.33.* tags: an empty newest, as before
+        1)   _remote_unreachable "(origin_tags.sh printed git's own message above)" 1; return 3 ;;
+        *)   echo "[reap] BLOCKED: origin's tag list contradicts this repo's (newest local ${floor})" >&2
+             echo "       -- newest tag UNKNOWN, so the newest-tag guard cannot be placed. Nothing is reaped." >&2
+             return 3 ;;
+    esac
 }
 
 _origin_tags() {
-    git ls-remote --tags origin 'refs/tags/*' 2>/dev/null \
-        | grep -v '\^{}' | awk '{print $2}' | sed 's#refs/tags/##'
+    local out ec errf err
+    # ⛔ stderr to a FILE, never 2>&1 into this $(...): ssh sets O_NONBLOCK on its stderr, which with 2>&1
+    # IS git's stdout pipe, and the reply comes back with HOLES (whole chunks dropped, ec 0). Measured
+    # 2026-12-11; see tools/origin_tags.sh at its ls-remote line. Here a hole only fails safe (a tag
+    # missing from the list keeps its tree), but a short list is still the wrong input.
+    errf="$(mktemp "${TMPDIR:-/tmp}/reap_lsr.XXXXXX")" || { _remote_unreachable "cannot make a temp file for ls-remote's stderr" 1; return 3; }
+    out="$(git ls-remote --tags "$ORIGIN" 'refs/tags/*' 2>"$errf")"; ec=$?
+    err="$(head -c 4000 "$errf")"; rm -f "$errf"
+    [ "$ec" -eq 0 ] || { _remote_unreachable "${err:-$out}" "$ec"; return 3; }
+    printf '%s\n' "$out" | grep -v '\^{}' | awk '{print $2}' | sed 's#refs/tags/##'
 }
 
 # Reconstructible: HEAD is pointed at by a tag that EXISTS ON ORIGIN, so
@@ -126,9 +185,20 @@ _candidates() {
 
 reap() {
     local newest_tag total=0 kept=0 removed=0 refused=0
-    newest_tag="$(_newest_tag_on_origin)"
-    local origin_tags; origin_tags="$(_origin_tags)"
-    [ -z "$origin_tags" ] && echo "[reap] note: no tags readable from origin — every detached worktree outside ${PREFIX} will be kept" >&2
+    # \u26d4 ABORT, do not proceed with an unknown. Exit 3 from either call means the remote could
+    # not be reached, and with no tag list every tree outside PREFIX silently stops being
+    # reconstructible -- which in a --apply run is the difference between "keep it, I cannot tell"
+    # and "delete it, I found no tag". The verdict has already been printed by the helper.
+    local _tec=0
+    newest_tag="$(_newest_tag_on_origin)" || _tec=$?
+    local origin_tags _oec=0
+    origin_tags="$(_origin_tags)" || _oec=$?
+    if [ "$_tec" -eq 3 ] || [ "$_oec" -eq 3 ]; then
+        echo "[reap] refusing to judge ${total:-0} worktree(s) against a remote it cannot read." >&2
+        return 3
+    fi
+    # A reachable origin that genuinely has no tags is a different thing and stays a note.
+    [ -z "$origin_tags" ] && echo "[reap] note: no tags readable from ${ORIGIN} — every detached worktree outside ${PREFIX} will be kept" >&2
 
     local rows; rows="$(_candidates)"
     if [ -z "$rows" ]; then
@@ -177,7 +247,7 @@ reap() {
                 reason="on a branch (${br}) — may hold unpushed work; --merged-branches to consider it"
             elif ! git merge-base --is-ancestor "$br" origin/main 2>/dev/null; then
                 reason="branch ${br} is NOT merged into origin/main"
-            elif ! git ls-remote --exit-code --heads origin "$br" >/dev/null 2>&1; then
+            elif ! git ls-remote --exit-code --heads "$ORIGIN" "$br" >/dev/null 2>&1; then
                 reason="branch ${br} is not on origin — its ref would be local-only"
             fi
         fi
@@ -281,6 +351,39 @@ _drop_fixture() {
     return 0
 }
 
+# ⛔ A FIXTURE THAT FAILS TO BUILD MUST SAY SO. Every `git worktree add` below used to end in
+# `>/dev/null 2>&1 || true`, so a failed add produced NO fixture and the behavioural arm about it
+# failed under its own name — "at a tag ON ORIGIN outside PREFIX is reapable" reads as a defect in
+# the reaping rule when the truth is that the tree was never created.
+#
+# MEASURED 2026-10-12, by me and independently by @cowir-main: this selftest is NONDETERMINISTIC on
+# this box. My three runs failed 3, 2 and 0 arms; their six failed 5, 0, 3, 2, 1, 1 — different arms
+# each time. It is in the publish corpus, so gate 0d blocks a publish on a coin flip.
+#
+# ⚠️ I COULD NOT REPRODUCE IT AFTERWARDS and I am not claiming a cause. Ruled out by measurement:
+# my own instrumentation (original and instrumented both 3/3 clean later), two CONCURRENT runs in
+# different worktrees (both 30/30), and registry churn during the failing window (226 worktrees,
+# stable across 30s of sampling). So the trigger is still unnamed.
+#
+# What this change does is make the NEXT occurrence diagnostic instead of misleading: the add's
+# error is captured and the arms that depend on a missing fixture are reported VOID, by name, with
+# git's own message. The selftest still exits nonzero — a guard whose fixtures cannot be built is
+# untrustworthy, not absent, which is the chain's own rule — but it now blocks under the correct
+# noun. A flake that explains itself is one bug report away from a fix; this one has cost two lanes
+# an afternoon of guessing.
+_VOID_FIXTURES=0
+_wt_add() { # label -- then the git worktree add arguments
+    local label="$1"; shift
+    local err
+    if err="$(git worktree add "$@" 2>&1)"; then
+        return 0
+    fi
+    _VOID_FIXTURES=$((_VOID_FIXTURES+1))
+    printf '  VOID  fixture %-46s could not be built\n' "$label"
+    printf '%s\n' "$err" | head -3 | sed 's/^/          git: /'
+    return 1
+}
+
 selftest() {
     # SELFTEST FIXTURES LIVE UNDER THEIR OWN SCAN ROOT, AND THAT IS LOAD-BEARING.
     # This selftest calls --apply. While admission was decided by a path PREFIX, real
@@ -314,6 +417,27 @@ selftest() {
         return 2
     fi
 
+    # \u26d4 THE SELFTEST MUST NOT NEED THE NETWORK. This is a gate-0d check: when it asked github
+    # six times, one lost call red 3 arms and blocked a publish on a sound build (1 run in 6,
+    # measured 2026-10-13). A local bare clone gives the same refs over a filesystem path, so the
+    # arms are deterministic and say something about the TOOL rather than about connectivity.
+    # --local hardlinks the object store, so this costs no meaningful disk or time.
+    local _bare="tmp/reapself-${sfx}-origin.git"
+    # ⛔ THIS CLONE LEAKED ON EVERY RUN (2026-10-13 .. 10-24). Nothing removed it, and this selftest
+    # runs in every publish's gate 0d and every corpus: 42 dead-PID clones in cowir-main/tmp
+    # (17 in one day) and 28 in cowir-deploy's publish trees, from the tool whose own header says
+    # "manual cleanup guarantees it recurs". The RETURN trap covers every exit after this line
+    # (the VOID `return 1` and the normal end); the earlier SKIPPED return happens before the clone.
+    trap 'rm -rf "$_bare"; trap - RETURN' RETURN
+    if git clone --bare --local --quiet . "$_bare" 2>/dev/null; then
+        export REAP_ORIGIN="$_bare"
+        ORIGIN="$_bare"
+        echo "[reap] selftest: origin = local bare clone (no network)"
+    else
+        echo "[reap] selftest: could not build the local bare origin — falling back to the real" >&2
+        echo "       remote, so these arms depend on connectivity and may red on a lost call." >&2
+    fi
+
     mkdir -p "$scan"
     for _d in "${pfx}"*; do [ -e "$_d" ] && _drop_fixture "$_d"; done
     # a crashed earlier run can leave an admin entry with no directory; clear ONLY ours
@@ -328,7 +452,7 @@ selftest() {
     # reason. Branch fixture sorts FIRST, dirty next, detached tags fill the rest.
     local i=2
     for t in $tags; do
-        git worktree add --detach "${pfx}${i}" "$t" >/dev/null 2>&1 || true
+        _wt_add "${pfx}${i}" --detach "${pfx}${i}" "$t" || true
         i=$((i+1))
     done
     # ⛔ CUT FROM origin/main, NOT HEAD. This fixture exists to exercise the UNPUSHED rule, and
@@ -336,7 +460,7 @@ selftest() {
     # unpushed check when HEAD happens to BE origin/main — so the moment you run --selftest on a
     # branch carrying one local commit it reds on "NOT merged" and reads as a regression you
     # caused. The arm was passing on where HEAD sat rather than on the rule it names.
-    git worktree add -b reaptest/branch-${sfx} "${pfx}0" origin/main >/dev/null 2>&1 || true
+    _wt_add "${pfx}0 (branch)" -b reaptest/branch-${sfx} "${pfx}0" origin/main || true
     echo "scratch" > "${pfx}2/REAPTEST_DIRTY.md" 2>/dev/null
     ( cd "${pfx}2" && git add REAPTEST_DIRTY.md >/dev/null 2>&1 )
 
@@ -347,6 +471,13 @@ selftest() {
         if printf '%s' "$out" | grep -q "$2"; then [ "$3" -eq 0 ] && { pass=$((pass+1)); printf '  ok    %s\n' "$1"; return; }
         else [ "$3" -eq 1 ] && { pass=$((pass+1)); printf '  ok    %s\n' "$1"; return; }; fi
         fail=$((fail+1)); printf '  FAIL  %s\n' "$1"
+        # SAY WHY. A bare FAIL name is what kept the 2026-10-12 nondeterminism unnamed for two weeks:
+        # the tool's own KEEP/remove line for the fixture carries the reason, and it was discarded.
+        local _fx; _fx="$(printf '%s' "$2" | grep -o 'reaptest-[A-Za-z0-9-]*' | head -1)"
+        if [ -n "$_fx" ]; then
+            printf '%s\n' "$out" | grep -F -- "$_fx" | head -4 | sed 's/^/          tool: /'
+            printf '%s\n' "$out" | grep -qF -- "$_fx" || printf '          tool: (no line names %s)\n' "$_fx"
+        fi
     }
     chk "dry run removes nothing"            "DRY RUN"                          0
     chk "a dirty worktree is kept"           "KEEP.*reaptest-rel-2.*modification" 0
@@ -386,7 +517,7 @@ selftest() {
     # Fixtures for the three branch states. The reapable one is DERIVED — any local branch
     # already merged into origin/main, present on origin, and not checked out anywhere — so
     # this arm cannot quietly become a skip if one hardcoded branch is ever deleted.
-    git worktree add -b reaptest/unmerged-${sfx} "${pfx}1" HEAD >/dev/null 2>&1 || true
+    _wt_add "${pfx}1 (unmerged branch)" -b reaptest/unmerged-${sfx} "${pfx}1" HEAD || true
     ( cd "${pfx}1" && git commit --allow-empty -qm "reaptest: not in origin/main" >/dev/null 2>&1 )
 
     # ⛔ THIS FIXTURE NEEDS A *REAL* BRANCH -- merged into origin/main, pushed, and not already
@@ -404,7 +535,7 @@ selftest() {
     for b in $(git for-each-ref --format='%(refname:short)' refs/heads/ 2>/dev/null); do
         case "$b" in reaptest/*) continue ;; esac
         git merge-base --is-ancestor "$b" origin/main 2>/dev/null || continue
-        git ls-remote --exit-code --heads origin "$b" >/dev/null 2>&1 || continue
+        git ls-remote --exit-code --heads "$ORIGIN" "$b" >/dev/null 2>&1 || continue
         git worktree list --porcelain 2>/dev/null | grep -qx "branch refs/heads/$b" && continue
         git worktree add "${pfx}8" "$b" >/dev/null 2>&1 || continue
         mb="$b"; break
@@ -444,8 +575,8 @@ selftest() {
     # root — the same shape as cowir-deploy-wt/tmp/. Note ${REAP_SCAN:-tmp/} substitutes on EMPTY
     # as well as unset, so REAP_SCAN="" cannot be used to flatten the scan.
     mkdir -p "$nest/tmp"
-    git worktree add --detach "${nest}/tmp/rel-9001" "$firsttag" >/dev/null 2>&1 || true
-    git worktree add -b reaptest/rootbranch-${sfx} "${nest}/tmp/other-9002" HEAD >/dev/null 2>&1 || true
+    _wt_add "rel-9001 (widened root)" --detach "${nest}/tmp/rel-9001" "$firsttag" || true
+    _wt_add "other-9002 (widened root, branch)" -b reaptest/rootbranch-${sfx} "${nest}/tmp/other-9002" HEAD || true
 
     # A zero must name the population it is a zero over. The old message said "no worktrees under
     # ${PREFIX}" while the filter is ROOT/SCAN, so a run rooted at the wrong tree was indistinguishable
@@ -488,7 +619,7 @@ selftest() {
     # reconstructibility would have to pass for all three, and they disagree.
     local rtag="" c u1="" u2=""
     for t in $tags; do
-        git ls-remote --exit-code --tags origin "$t" >/dev/null 2>&1 && rtag="$t"
+        git ls-remote --exit-code --tags "$ORIGIN" "$t" >/dev/null 2>&1 && rtag="$t"
     done
     for c in $(git rev-list --max-count=60 origin/main 2>/dev/null); do
         [ -n "$(git tag --points-at "$c" 2>/dev/null)" ] && continue
@@ -499,9 +630,9 @@ selftest() {
         fail=$((fail+1)); printf '  FAIL  could not build the reconstructibility fixtures (rtag=%s u1=%s u2=%s)\n' "${rtag:-none}" "${u1:-none}" "${u2:-none}"
     else
         git tag reaptest-localonly-${sfx} "$u1" >/dev/null 2>&1 || true
-        git worktree add --detach "${scan}"reaptest-recon-9    "$rtag"            >/dev/null 2>&1 || true
-        git worktree add --detach "${scan}"reaptest-localtag-9 reaptest-localonly-${sfx} >/dev/null 2>&1 || true
-        git worktree add --detach "${scan}"reaptest-scratch-9  "$u2"              >/dev/null 2>&1 || true
+        _wt_add "reaptest-recon-9 (tag on origin)" --detach "${scan}"reaptest-recon-9 "$rtag" || true
+        _wt_add "reaptest-localtag-9 (local-only tag)" --detach "${scan}"reaptest-localtag-9 reaptest-localonly-${sfx} || true
+        _wt_add "reaptest-scratch-9 (untagged)" --detach "${scan}"reaptest-scratch-9 "$u2" || true
 
         out="$(REAP_SCAN="$scan" REAP_PREFIX="$pfx" "$self" --keep 1 2>&1)"
         chk "at a tag ON ORIGIN outside PREFIX is reapable" "would remove reaptest-recon-9"                      0
@@ -512,7 +643,7 @@ selftest() {
         # to a real publish worktree, and parked OUTSIDE the fixture scan. If a selftest run
         # ever names it, the confinement has failed and the destructive arms are pointed at
         # this lane's real worktrees again.
-        git worktree add --detach tmp/reaptest-decoy-9 "$rtag" >/dev/null 2>&1 || true
+        _wt_add "reaptest-decoy-9 (confinement decoy)" --detach tmp/reaptest-decoy-9 "$rtag" || true
 
         # The protected slots must cover the ADMITTED set, not the prefix. With a prefix that
         # matches nothing, every position-based KEEP has to come from reconstructibility --
@@ -536,7 +667,39 @@ selftest() {
     rmdir "$scan" 2>/dev/null || true
 
     echo
+    # \u26d4 THE ONE ARM THAT MUST STILL TOUCH THE UNREACHABLE PATH. Every arm above now runs
+    # against a local bare clone, which is what makes them deterministic -- but a selftest that
+    # can no longer reach the failure mode cannot prove the fix for it. So: force an unreachable
+    # remote and assert the LOUD verdict, not an empty tag set quietly reclassifying every tree.
+    # A bad path is the right forcing here; GIT_SSH_COMMAND only bites a remote that uses ssh,
+    # and with a local origin it does nothing.
+    local _un _uec=0
+    _un="$(REAP_ORIGIN=/nonexistent/origin.git "$self" 2>&1)" || _uec=$?
+    if printf '%s' "$_un" | grep -q 'BLOCKED: cannot reach .* reconstructibility is UNKNOWN'; then
+        pass=$((pass+1)); printf '  ok    %s\n' "an unreachable origin is a BLOCKED verdict"
+    else
+        fail=$((fail+1)); printf '  FAIL  %s\n' "an unreachable origin is a BLOCKED verdict"
+    fi
+    if [ "$_uec" -eq 3 ]; then
+        pass=$((pass+1)); printf '  ok    %s\n' "  ...and exits 3 (unknown), never 0"
+    else
+        fail=$((fail+1)); printf '  FAIL  %s (exit %s, wanted 3)\n' "  ...and exits 3 (unknown), never 0" "$_uec"
+    fi
+    # And it must NOT claim anything about reconstructibility while it cannot read the remote.
+    if printf '%s' "$_un" | grep -q 'would remove'; then
+        fail=$((fail+1)); printf '  FAIL  %s\n' "an unreachable origin proposes no removals"
+    else
+        pass=$((pass+1)); printf '  ok    %s\n' "an unreachable origin proposes no removals"
+    fi
+
     echo "selftest: ${pass} passed, ${fail} failed"
+    if [ "$_VOID_FIXTURES" -gt 0 ]; then
+        echo "selftest: ⛔ ${_VOID_FIXTURES} FIXTURE(S) COULD NOT BE BUILT — the failures above are" >&2
+        echo "          about missing test worktrees, NOT about the reaping rules. Fix the build" >&2
+        echo "          problem (git's message is printed beside each VOID line) before reading any" >&2
+        echo "          arm above as a defect in this tool." >&2
+        return 1
+    fi
     [ "$fail" -eq 0 ]
 }
 

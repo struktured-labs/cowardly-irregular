@@ -28,8 +28,8 @@ func _melee_body() -> String:
 func test_contact_distance_derives_from_sprite_widths() -> void:
 	var body := _melee_body()
 	# Composite resolution: cowir-battle's _melee_contact_gap (mercy+fallback consts) won over the parallel half-width draft.
-	assert_true("_melee_contact_gap(attacker_sprite, target_sprite)" in body,
-		"stop distance must derive from both rendered half-widths via _melee_contact_gap — the fixed 40px was the weapon-alignment complaint")
+	assert_true("melee_stand_point(attacker_sprite, target_sprite)" in body,
+		"the stop derives from both FIGURES via melee_stand_point (which keeps _melee_contact_gap's edges and mercy) — the fixed 40px was the weapon-alignment complaint")
 	assert_false("direction * 40  #" in body,
 		"the bare fixed-40px stop must be gone")
 
@@ -61,6 +61,7 @@ func test_hitstop_helper_is_visual_only_and_restores() -> void:
 
 func test_damage_numbers_bigger_and_fatter() -> void:
 	var src := FileAccess.get_file_as_string(DMG)
-	assert_true("var base_size = 24" in src, "base damage font 16→24")
-	assert_true("base_size = 34" in src, "top tier 24→34")
-	assert_true("outline_size\", 5" in src, "outline 2→5 — the 'fatter' half")
+	# Pixel pass 2026-11-02 keeps both halves in whole pixels: a big tier above the base, and the baked outline.
+	assert_true("const BASE_PX := 3" in src, "base glyph pixel = 3x (a 5x7 glyph stands 21px)")
+	assert_true("const BIG_PX := 4" in src, "the big tier is a whole pixel larger")
+	assert_true("PixelText.new(" in src, "the 'fatter' half is PixelText's baked outline")

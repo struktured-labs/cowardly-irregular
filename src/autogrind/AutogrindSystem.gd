@@ -63,6 +63,8 @@ var battles_without_heal: int = 0  # Longest un-broken run of victorious battles
 
 ## Efficiency system
 const DEFAULT_MAX_EFFICIENCY := 10.0
+## The level of the battle just resolved (GameLoop sets it from the resolver's area_level); 0 = unknown, no halving.
+var last_area_level: int = 0
 var efficiency_multiplier: float = 1.0  # Increases rewards but also danger
 var max_efficiency: float = DEFAULT_MAX_EFFICIENCY
 var efficiency_growth_rate: float = 0.1  # Per battle
@@ -161,6 +163,8 @@ var learned_patterns: Dictionary = {}
 ## Battle configuration for grinding
 var grind_enemy_template: Dictionary = {}
 var grind_party: Array[Combatant] = []
+## Everyone the player brought, KO'd or not: the bag is theirs even when the leader who holds it starts down.
+var grind_item_bag: Array = []
 
 ## ═══════════════════════════════════════════════════════════════════════
 ## COMBAT SATURATION INDEX (CSI) - Diminishing returns per region
@@ -322,6 +326,7 @@ const NUMERIC_CONDITIONS := [
 	"party_hp_avg", "party_mp_avg", "party_hp_min", "alive_count", "battles_done",
 	"corruption", "efficiency", "member_hp", "member_mp", "win_streak", "time_elapsed",
 	"inventory_items", "reached_level",
+	"fallen_count",
 ]
 
 ## Conditions that take no value at all — asking for one would reject correct rules.
@@ -709,9 +714,10 @@ func on_battle_victory(exp_gained: int, items_gained: Dictionary = {}) -> void:
 	# Award EXP to party — the dead earn nothing without the gear or passive that says otherwise, and the bar records that same full amount.
 	for member in grind_party:
 		if member is Combatant and (member.is_alive or _earns_exp_while_dead(member)):
-			member.gain_job_exp(adjusted_exp)
-			if adjusted_exp > 0:
-				track_character_exp(member.combatant_name, adjusted_exp)
+			var gained := int(adjusted_exp * ExpRules.over_level_factor(member.job_level, last_area_level))
+			member.gain_job_exp(gained)
+			if gained > 0:
+				track_character_exp(member.combatant_name, gained)
 
 	# Derive JP: 1 base JP per battle, scaled by yield and efficiency
 	var jp_gained: int = maxi(1, int(1.0 * reward_scale * efficiency_multiplier))
@@ -775,6 +781,7 @@ func on_battle_defeat() -> void:
 	# Update automation affinity (still autogrinding even on defeat)
 	update_automation_affinity("autogrind")
 
+	last_interrupt_rule = "party_defeated"
 	if permadeath_staking_enabled:
 		_trigger_permadeath()
 		return  # _trigger_permadeath calls stop_autogrind
@@ -792,6 +799,7 @@ var autogrind_profiles: Dictionary = {}
 
 ## Max profiles (GBA-style limit)
 const MAX_AUTOGRIND_PROFILES: int = 8
+const PROFILE_NAME_MAX := 20  # the grind rename keyboard's cap (autobattle's is 16; main 27563 kept both)
 
 ## Max rules per profile
 const MAX_AUTOGRIND_RULES: int = 12
@@ -808,6 +816,7 @@ const PARTY_CONDITION_TYPES = {
 	"party_mp_avg": "Party MP Avg",
 	"party_hp_min": "Lowest HP %",
 	"alive_count": "Alive Count",
+	"fallen_count": "Fallen",
 	"battles_done": "Battles Done",
 	"corruption": "Corruption",
 	"efficiency": "Efficiency",
@@ -840,6 +849,7 @@ const CONDITION_DEFAULTS := {
 	"party_hp_min": {"op": "<", "value": 20},
 	"party_mp_avg": {"op": "<", "value": 20},
 	"alive_count": {"op": "<=", "value": 2},
+	"fallen_count": {"op": ">=", "value": 1},
 	"member_dead": {"op": "==", "value": 0},
 	"member_injured": {"op": "==", "value": 0},
 	"member_hp": {"op": "<", "value": 30},
@@ -893,8 +903,118 @@ const AUTOGRIND_ACTION_TYPES = {
 	"heal_party": "Heal Party",
 	"restore_mp": "Restore MP",
 	"flee_battle": "Flee Battle",
-	"member_ability": "Member Casts"
+	"member_ability": "Member Casts",
+	"revive_fallen": "Revive Fallen"
 }
+
+## A rule's member key as a player reads it: "Any", the CURRENT world's job name for a job id (story 21964), else the name as stored.
+func member_display_name(who: String) -> String:
+	if who == "":
+		return "Any"
+	var js: Node = _get_autoload_node("JobSystem")
+	if js != null and "jobs" in js and js.jobs.has(js.resolve_job_id(who.to_lower())):
+		return Combatant.job_display_name_for_id(who.to_lower())
+	return who.capitalize()
+
+
+## The one reader of a grind condition: the console, the grid editor, the menu overview and the composer all call it. Grid-cell form ("\n" splits a cell's two lines).
+func describe_condition(condition: Dictionary) -> String:
+	var cond_type := str(condition.get("type", "always"))
+	var op = condition.get("op", "==")
+	var value = condition.get("value", 0)
+	var who := member_display_name(str(condition.get("member", "")))
+	match cond_type:
+		"party_hp_avg":
+			return "Party HP\n%s %d%%" % [op, value]
+		"party_hp_min":
+			return "Lowest HP\n%s %d%%" % [op, value]
+		"party_mp_avg":
+			return "Party MP\n%s %d%%" % [op, value]
+		"alive_count":
+			return "Alive\n%s %d" % [op, value]
+		"fallen_count":
+			return "Fallen\n%s %d" % [op, value]
+		"battles_done":
+			return "Battles\n%s %d" % [op, value]
+		"win_streak":
+			return "Win Streak\n%s %d" % [op, value]
+		"corruption":
+			return "Corruption\n%s %.1f" % [op, value]
+		"efficiency":
+			return "Efficiency\n%s %.1f" % [op, value]
+		"time_elapsed":
+			return "Minutes\n%s %d" % [op, value]
+		"member_dead":
+			return "Member\nDead"
+		"member_injured":
+			return "New\nInjury"
+		"member_hp":
+			return "%s HP\n%s %d" % [who, op, value]
+		"member_mp":
+			return "%s MP\n%s %d" % [who, op, value]
+		"member_status":
+			return "%s\n%s" % [who, StatusNames.display(str(condition.get("value", "status")))]
+		"inventory_items":
+			return "Inv Items\n%s %d" % [op, value]
+		"ability_learned":
+			return "New\nAbility"
+		"reached_level":
+			return "Level\n%s %d" % [op, value]
+		"rare_item_found":
+			return "Rare\nDrop"
+		"always":
+			return "ALWAYS"
+	return cond_type
+
+
+## The one reader of a grind action. switch_profile reads character_id + profile_index, the keys validate_autogrind_rule requires and the executor reads.
+func describe_action(action: Dictionary) -> String:
+	var action_type := str(action.get("type", "stop_grinding"))
+	match action_type:
+		"stop_grinding":
+			return "STOP\nGRINDING"
+		"switch_profile":
+			var char_id := str(action.get("character_id", ""))
+			var idx := int(action.get("profile_index", 0))
+			var who := "Whole party" if char_id == ALL_PARTY else member_display_name(char_id)
+			return "%s\n→ %s" % [who, _profile_label(char_id, idx)]
+		"member_ability":
+			return "%s casts\n%s" % [member_display_name(str(action.get("member", ""))), AbilityIcons.name_of(str(action.get("ability", "?")))]
+		"heal_party":
+			return "Use\nPotions"
+		"restore_mp":
+			return "Use\nEthers"
+		"flee_battle":
+			return "Flee\nNext"
+		"revive_fallen":
+			return "Revive\nFallen"
+	return action_type
+
+
+## One line, for a single Label or the composer: "Party HP < 30% AND Battles >= 50 -> STOP GRINDING".
+func describe_rule(rule: Dictionary) -> String:
+	var conds: Array = []
+	for c in rule.get("conditions", []):
+		if c is Dictionary:
+			conds.append(describe_condition(c).replace("\n", " "))
+	var acts: Array = []
+	for a in rule.get("actions", []):
+		if a is Dictionary:
+			acts.append(describe_action(a).replace("\n", " "))
+	var lhs := " AND ".join(PackedStringArray(conds)) if not conds.is_empty() else "ALWAYS"
+	var rhs := " + ".join(PackedStringArray(acts)) if not acts.is_empty() else "(no actions)"
+	return "%s -> %s" % [lhs, rhs]
+
+
+## A profile's name WITHOUT creating one: get_character_profiles() builds a default set for any id it is asked about, "*" included.
+func _profile_label(char_id: String, idx: int) -> String:
+	var ab: Node = _get_autoload_node("AutobattleSystem")
+	if ab != null and char_id != ALL_PARTY and "character_profiles" in ab:
+		var profiles: Array = (ab.character_profiles.get(char_id, {}) as Dictionary).get("profiles", [])
+		if idx >= 0 and idx < profiles.size():
+			return str((profiles[idx] as Dictionary).get("name", "Profile %d" % (idx + 1)))
+	return "Profile %d" % (idx + 1)
+
 
 ## Default autogrind profile templates
 const DEFAULT_AUTOGRIND_TEMPLATES = ["Standard Grind", "Safe Grind", "Aggressive Grind"]
@@ -910,10 +1030,14 @@ func _ready() -> void:
 
 ## Autogrind control
 ## Cadence #20: void → bool return so callers can detect refusal. Backward-compat — existing void-return callers still work (GDScript). Two silent-fail branches now push_warning: already-active (caller-bug: double-start) + empty-party (would start a grind with no members).
-func start_autogrind(party: Array[Combatant], enemy_template: Dictionary, config: Dictionary = {}) -> bool:
+func start_autogrind(party: Array[Combatant], enemy_template: Dictionary, config: Dictionary = {}, item_bag: Array = []) -> bool:
 	if is_grinding:
 		push_warning("[AUTOGRIND] start_autogrind called while grind already active — refusing double-start (caller bug: stop_autogrind first)")
 		return false
+	## A stop clears this, but a session that never reached a check would inherit the previous one's rule.
+	last_interrupt_rule = ""
+	## Same reason, and it also puts the field in a set the symmetry ratchet can SEE -- in zero sets it is invisible there.
+	last_fired_rule_index = -1
 	# Empty-party guard — a session with 0 alive members has no meaningful loop and would trip fatigue/collapse math with div-by-zero-shaped defaults.
 	var live_count: int = 0
 	for m in party:
@@ -961,6 +1085,7 @@ func start_autogrind(party: Array[Combatant], enemy_template: Dictionary, config
 	## rule edit, so a second grind with unchanged rules carried the first one's numbers into the
 	## Summary's "Your Rules" row — last session's answer, presented as this session's.
 	reset_rule_fire_counts()
+	_rule_action_noops.clear()
 	## Same class as the rule counts above, found by censusing all three sets at once. Both are
 	## SESSION tallies by every consumer: the Summary rows, _record_session, and the dashboard's
 	## win_rate, whose numerator battles_completed resets here while its denominator did not.
@@ -974,6 +1099,7 @@ func start_autogrind(party: Array[Combatant], enemy_template: Dictionary, config
 	meta_boss_spawn_chance = 0.0
 
 	grind_party = party.duplicate()
+	grind_item_bag = item_bag.duplicate() if not item_bag.is_empty() else Array(party)
 	grind_enemy_template = enemy_template.duplicate()
 
 	# Initialize grind stats tracking
@@ -1177,6 +1303,7 @@ func _process_battle_results(result: Dictionary) -> void:
 		consecutive_wins = 0
 
 		# Check permadeath
+		last_interrupt_rule = "party_defeated"
 		if permadeath_staking_enabled:
 			_trigger_permadeath()
 		stop_autogrind("Party defeated")
@@ -1208,27 +1335,77 @@ func _increase_efficiency() -> void:
 	corruption_increased.emit(meta_corruption_level)
 
 
+## Which rule produced the last reason -- the dict carries it, the String return drops it, so no consumer could key advice on it.
+## Beside the interrupt_rules keys: "party_defeated" (a lost battle ended it) and "player_rule" (one of the player's own rules did).
+var last_interrupt_rule: String = ""
+
+
+## Shared with stop_before_first_battle so the two cannot disagree about what they just reported.
+func _session_rule_for(reason: String) -> String:
+	if reason == "":
+		return ""
+	return "max_battles" if reason.begins_with("Max battles") else "corruption_limit"
+
+
 func _check_interrupt_conditions() -> String:
 	"""Check if any interrupt conditions are met, returns reason or empty string"""
+	var party_stop: Dictionary = _party_interrupt(grind_party, _party_bag(null))
+	if not party_stop.is_empty():
+		last_interrupt_rule = str(party_stop.get("rule", ""))
+		return str(party_stop["reason"])
+	var session_reason: String = _session_interrupt_reason(meta_corruption_level, battles_completed)
+	last_interrupt_rule = _session_rule_for(session_reason)
+	return session_reason
+
+
+## Why a grind would stop before its FIRST battle, read with the rules and filtering a real start uses; {} means it would fight.
+## struktured 2026-09-25: a start under the HP stop began and ended inside one call and left him stuck in the console.
+func stop_before_first_battle(party: Array) -> Dictionary:
+	var members: Array = []
+	var bag: Array = []
+	for member in party:
+		if member is Combatant:
+			bag.append(member)
+			if member.is_alive and not is_character_permadead(member.combatant_name):
+				members.append(member)
+	if members.is_empty():
+		return {}
+	var party_stop: Dictionary = _party_interrupt(members, bag)
+	if not party_stop.is_empty():
+		return party_stop
+	## start_autogrind zeroes both counters, so the session half is read at those fresh values.
+	var reason: String = _session_interrupt_reason(0.0, 0)
+	if reason == "":
+		return {}
+	return {"rule": _session_rule_for(reason), "reason": reason}
+
+
+func _party_interrupt(members: Array, bag: Array) -> Dictionary:
 	# Check HP threshold
 	if interrupt_rules.get("hp_threshold", 0) > 0:
-		for member in grind_party:
+		for member in members:
 			## SKIPS THE DEAD. A corpse reads 0% and tripped this before party_death was ever consulted:
 			## a death was reported as an HP stop, and turning "stop on death" OFF could not keep a grind
 			## running. A wiped party is still stopped by the controller's own "No party available" guard.
 			if member is Combatant and member.is_alive and member.get_hp_percentage() < interrupt_rules["hp_threshold"]:
-				return "HP threshold reached (%d%%)" % interrupt_rules["hp_threshold"]
+				## Names WHO and at what, like the start-refusal beside it: the member was already computed
+				## here and discarded at the caller, so a stop at battle 40 said less than the refusal to start.
+				return {"rule": "hp_threshold",
+					"reason": "HP threshold reached (%d%%) — %s at %d%%" % [
+						interrupt_rules["hp_threshold"], member.combatant_name, int(member.get_hp_percentage())],
+					"member": member.combatant_name}
 
 	# Check party death
 	if interrupt_rules.get("party_death", false):
-		for member in grind_party:
+		for member in members:
 			if member is Combatant and not member.is_alive:
-				return "Party member died"
+				return {"rule": "party_death", "reason": "Party member died — %s" % member.combatant_name,
+					"member": member.combatant_name}
 
 	# Check item depletion
 	if interrupt_rules.get("item_depleted", false):
 		var has_healing_items = false
-		for member in grind_party:
+		for member in bag:
 			if member is Combatant:
 				## Was `potion` and `hi_potion` ONLY, so a party carrying 99 X-Potions and 5 Elixirs
 				## read as "depleted" and the grind refused to run. Five usable HP restoratives were
@@ -1241,15 +1418,19 @@ func _check_interrupt_conditions() -> String:
 			if has_healing_items:
 				break
 		if not has_healing_items:
-			return "Healing items depleted"
+			return {"rule": "item_depleted", "reason": "Healing items depleted"}
 
+	return {}
+
+
+func _session_interrupt_reason(corruption: float, battles: int) -> String:
 	# Check corruption limit
-	if meta_corruption_level >= interrupt_rules.get("corruption_limit", 999.0):
-		return "Corruption limit reached (%.1f)" % meta_corruption_level
+	if corruption >= interrupt_rules.get("corruption_limit", 999.0):
+		return "Corruption limit reached (%.1f)" % corruption
 
 	# Check max battles
-	if battles_completed >= interrupt_rules.get("max_battles", 999):
-		return "Max battles reached (%d)" % battles_completed
+	if battles >= interrupt_rules.get("max_battles", 999):
+		return "Max battles reached (%d)" % battles
 
 	return ""
 
@@ -1316,7 +1497,8 @@ func build_meta_boss_enemy_data(is_collapse_boss: bool = false) -> Dictionary:
 		"is_meta_boss": true,
 		"is_collapse_boss": is_collapse_boss,
 		"can_cause_permadeath": chosen.get("can_cause_permadeath", false),
-		"drop_table": chosen.get("drop_table", [])
+		"drop_table": chosen.get("drop_table", []),
+		"dialogue": chosen.get("dialogue", {})
 	}
 
 	# Scale by corruption level (collapse bosses get extra scaling)
@@ -1337,18 +1519,18 @@ func build_meta_boss_enemy_data(is_collapse_boss: bool = false) -> Dictionary:
 func _build_fallback_meta_boss(is_collapse_boss: bool) -> Dictionary:
 	"""Fallback boss when monsters.json cannot be read"""
 	var name_str := "NULL::ENTITY" if is_collapse_boss else _generate_meta_boss_name()
-	var hp := int(6000 * (1.0 + meta_corruption_level * 0.2))
+	var hp := int(600 * (1.0 + meta_corruption_level * 0.2))
 	if is_collapse_boss:
 		hp = int(hp * 1.5)
 	return {
 		"id": "null_entity" if is_collapse_boss else "meta_boss_generated",
 		"name": name_str,
 		"color": Color(0.5, 0.0, 0.8),
-		"stats": {"max_hp": hp, "max_mp": 100, "attack": 400, "defense": 300, "magic": 350, "speed": 16},
+		"stats": {"max_hp": hp, "max_mp": 100, "attack": 40, "defense": 30, "magic": 35, "speed": 16},
 		"max_hp": hp,
-		"attack": 400,
-		"defense": 300,
-		"magic": 350,
+		"attack": 40,
+		"defense": 30,
+		"magic": 35,
 		"speed": 16,
 		"exp_reward": 500,
 		"gold_reward": 300,
@@ -1390,10 +1572,13 @@ func account_boss_fight_rewards(exp_gained: int, items_gained: Dictionary, grant
 		_grind_stats["total_exp"] += exp_gained
 		for member in grind_party:
 			if member is Combatant and (member.is_alive or _earns_exp_while_dead(member)):
+				var share: int = exp_gained
 				if grant:
-					member.gain_job_exp(exp_gained)
+					## Live halves a boss's EXP per 3 levels over the fight too; the headless boss paid it whole.
+					share = int(exp_gained * ExpRules.over_level_factor(member.job_level, last_area_level))
+					member.gain_job_exp(share)
 				# Watched fights already paid this in battle. The bar still has to show it.
-				track_character_exp(member.combatant_name, exp_gained)
+				track_character_exp(member.combatant_name, share)
 	var gold: int = int(items_gained.get("gold", 0))
 	if gold > 0:
 		_grind_stats["total_gold"] += gold
@@ -1414,6 +1599,13 @@ func account_boss_fight_rewards(exp_gained: int, items_gained: Dictionary, grant
 			total_items_gained[item_id] += quantity
 		else:
 			total_items_gained[item_id] = quantity
+
+
+## A collapse boss is a meta-boss and its win counts as one, so it must be MET too; it has its own announcement, so no meta_boss_spawned.
+func _spawn_collapse_boss() -> Dictionary:
+	var boss_data := build_meta_boss_enemy_data(true)
+	meta_bosses_spawned += 1
+	return boss_data
 
 
 func on_meta_boss_victory(boss_data: Dictionary) -> void:
@@ -1449,6 +1641,8 @@ func on_meta_boss_defeat(boss_data: Dictionary) -> void:
 	var corruption_increase := 1.5
 	_add_meta_corruption(corruption_increase)
 	consecutive_wins = 0
+	## A loss that ends the grind ("Defeated by meta-boss") keys the Summary's advice; a collapse that continues it is re-checked next battle.
+	last_interrupt_rule = "party_defeated"
 	print("[AUTOGRIND] Meta-boss defeated the party! Corruption increased by %.1f (now %.2f)" % [
 		corruption_increase, meta_corruption_level
 	])
@@ -1580,6 +1774,31 @@ func is_character_permadead(character_name: String) -> bool:
 	return character_name in permadead_characters
 
 
+## Test fixtures use names like TestChar0 / TestGhostChar. A 2026-06 suite run wrote TestChar0
+## into user://autogrind/permadead.json; the live AUTOGRIND COMPLETE screen then showed it on
+## the PERMADEAD row (still on moonshot's disk 2026-12-01). Load, save, and the summary drop
+## these names. In-memory lists may still hold them during tests (test_is_character_permadead_after_trigger).
+## Does not rewrite the user's file from _ready/_load: that path also runs under GUT before
+## _test_disable_persistence is set. A later production _save_permadead_characters writes the clean list.
+static func is_fixture_character_name(character_name: String) -> bool:
+	return character_name.strip_edges().to_lower().begins_with("test")
+
+
+static func filter_runtime_character_names(names: Array) -> Array[String]:
+	var out: Array[String] = []
+	for n in names:
+		var s := str(n).strip_edges()
+		if s.is_empty() or is_fixture_character_name(s):
+			continue
+		if s not in out:
+			out.append(s)
+	return out
+
+
+func runtime_permadead_names() -> Array[String]:
+	return filter_runtime_character_names(permadead_characters)
+
+
 func _save_permadead_characters() -> void:
 	"""Write the permadead list to user://autogrind/permadead.json"""
 	if _test_disable_persistence: return
@@ -1587,7 +1806,7 @@ func _save_permadead_characters() -> void:
 	if dir and not dir.dir_exists("autogrind"):
 		dir.make_dir("autogrind")
 
-	_write_json_atomic("user://autogrind/permadead.json", {"permadead": permadead_characters}, "_save_permadead_characters")
+	_write_json_atomic("user://autogrind/permadead.json", {"permadead": filter_runtime_character_names(permadead_characters)}, "_save_permadead_characters")
 
 
 ## ⛔ SERIALIZE BEFORE OPENING ANYTHING. `FileAccess.open(…, WRITE)` TRUNCATES on open, so a crash
@@ -1639,8 +1858,9 @@ func _load_permadead_characters() -> void:
 	var json := JSON.new()
 	if json.parse(file.get_as_text()) == OK and json.data is Dictionary:
 		var names: Array = json.data.get("permadead", [])
-		for n in names:
-			if n is String and not n in permadead_characters:
+		# Drop leftover test fixtures (TestChar0 on moonshot since 2026-06-20) without writing.
+		for n in filter_runtime_character_names(names):
+			if n not in permadead_characters:
 				permadead_characters.append(n)
 		print("[AUTOGRIND] Loaded %d permadead characters" % permadead_characters.size())
 	file.close()
@@ -1744,8 +1964,10 @@ func _get_region_crack_penalty() -> float:
 
 func get_current_world_index() -> int:
 	"""Get the WORLD_REGIONS index for the current region."""
+	## The console sets a DISPLAY name ("Suburban Overworld"); matching it raw fell through to W1, so W2 "advanced" into W2.
+	var region: String = current_region_id.to_lower().replace(" ", "_")
 	for i in range(WORLD_REGIONS.size()):
-		if WORLD_REGIONS[i]["region"] == current_region_id:
+		if WORLD_REGIONS[i]["region"] == region:
 			return i
 	return 0
 
@@ -1796,9 +2018,7 @@ func _create_default_autogrind_profiles() -> Dictionary:
 	var profile_list = []
 
 	for i in range(DEFAULT_AUTOGRIND_TEMPLATES.size()):
-		var profile_name = DEFAULT_AUTOGRIND_TEMPLATES[i]
-		var profile_rules = _create_default_autogrind_rules() if i == 0 else _create_empty_autogrind_rules()
-		profile_list.append({"name": profile_name, "rules": profile_rules})
+		profile_list.append({"name": DEFAULT_AUTOGRIND_TEMPLATES[i], "rules": shipped_autogrind_rules_for(i)})
 
 	return {"profiles": profile_list, "active": 0}
 
@@ -1819,6 +2039,11 @@ func reset_autogrind_profiles_to_defaults() -> Dictionary:
 	}
 
 
+## A rule action may target every CURRENT party member. A shipped default has no other way to reach
+## one: _party_character_ids derives ids from each member's name.
+const ALL_PARTY: String = "*"
+
+
 func _create_default_autogrind_rules() -> Array:
 	"""Create a sensible default autogrind ruleset"""
 	return [
@@ -1826,8 +2051,7 @@ func _create_default_autogrind_rules() -> Array:
 		{
 			"conditions": [{"type": "party_hp_avg", "op": "<", "value": 30}],
 			"actions": [
-				{"type": "switch_profile", "character_id": "hero", "profile_index": 1},
-				{"type": "switch_profile", "character_id": "mira", "profile_index": 0}
+				{"type": "switch_profile", "character_id": ALL_PARTY, "profile_index": 1}
 			],
 			"enabled": true
 		},
@@ -1841,8 +2065,7 @@ func _create_default_autogrind_rules() -> Array:
 		{
 			"conditions": [{"type": "always"}],
 			"actions": [
-				{"type": "switch_profile", "character_id": "hero", "profile_index": 0},
-				{"type": "switch_profile", "character_id": "mira", "profile_index": 0}
+				{"type": "switch_profile", "character_id": ALL_PARTY, "profile_index": 0}
 			],
 			"enabled": true
 		}
@@ -1854,7 +2077,76 @@ func _create_empty_autogrind_rules() -> Array:
 	return [
 		{
 			"conditions": [{"type": "always"}],
-			"actions": [{"type": "switch_profile", "character_id": "hero", "profile_index": 0}],
+			"actions": [{"type": "switch_profile", "character_id": ALL_PARTY, "profile_index": 0}],
+			"enabled": true
+		}
+	]
+
+
+## Slots 1-2 shipped the SAME one-rule placeholder a brand-new blank profile gets, so "Safe Grind" carried NO stop rule while "Standard Grind" stops at alive_count <= 2 -- the profile named for caution was the least cautious shipped, and byte-identical to "Aggressive Grind".
+func shipped_autogrind_rules_for(slot: int) -> Array:
+	match slot:
+		1:
+			return _create_safe_autogrind_rules()
+		2:
+			return _create_aggressive_autogrind_rules()
+		_:
+			return _create_default_autogrind_rules()
+
+
+## Safer than _create_default_autogrind_rules' set by the INJURY stop, the heal, the MP restore and the Defensive preset -- NOT by a tighter party-size stop, which would only refuse small parties; first-match-wins, so the stops sit above the care and the fallback sits last.
+func _create_safe_autogrind_rules() -> Array:
+	return [
+		## A permanent injury is the one cost a grind cannot undo, so the cautious profile hard-stops on it.
+		{
+			"conditions": [{"type": "member_injured"}],
+			"actions": [{"type": "stop_grinding"}],
+			"enabled": true
+		},
+		## MATCHES Standard deliberately: alive_count is ABSOLUTE, so a higher stop refuses a party Standard would grind -- and W1 unlocks the starters one at a time, so a 3-member party is normal.
+		{
+			"conditions": [{"type": "alive_count", "op": "<=", "value": 2}],
+			"actions": [{"type": "stop_grinding"}],
+			"enabled": true
+		},
+		## Standard heals on the AVERAGE at 30; this watches the WEAKEST member at 50.
+		{
+			"conditions": [{"type": "party_hp_min", "op": "<", "value": 50}],
+			"actions": [{"type": "heal_party"}],
+			"enabled": true
+		},
+		{
+			"conditions": [{"type": "party_mp_avg", "op": "<", "value": 30}],
+			"actions": [{"type": "restore_mp"}],
+			"enabled": true
+		},
+		## Autobattle profile 1 is the job's Defensive preset (AutobattleSystem._create_default_profiles).
+		{
+			"conditions": [{"type": "always"}],
+			"actions": [{"type": "switch_profile", "character_id": ALL_PARTY, "profile_index": 1}],
+			"enabled": true
+		}
+	]
+
+
+## The mirror of the safe set: it keeps going where Standard would stop, and only the last-resort stop remains.
+func _create_aggressive_autogrind_rules() -> Array:
+	return [
+		## Standard stops with 2 alive; this runs on until one member is left standing.
+		{
+			"conditions": [{"type": "alive_count", "op": "<=", "value": 1}],
+			"actions": [{"type": "stop_grinding"}],
+			"enabled": true
+		},
+		{
+			"conditions": [{"type": "party_hp_min", "op": "<", "value": 25}],
+			"actions": [{"type": "heal_party"}],
+			"enabled": true
+		},
+		## Autobattle profile 2 is the job's Aggressive preset (AutobattleSystem._create_default_profiles).
+		{
+			"conditions": [{"type": "always"}],
+			"actions": [{"type": "switch_profile", "character_id": ALL_PARTY, "profile_index": 2}],
 			"enabled": true
 		}
 	]
@@ -1936,6 +2228,16 @@ func set_active_autogrind_profile(index: int) -> bool:
 	return true
 
 
+
+## Every profile-name writer goes through this (create, rename, an installed composition), so a name can never be
+## longer than the rename keyboard allows: an LLM-composed title used to become the profile name uncapped and run off
+## the editor's profile pill. Over the cap it is cut with "…" INSIDE the cap. Names already in a save are not touched.
+static func cap_profile_name(n: String) -> String:
+	if n.length() <= PROFILE_NAME_MAX:
+		return n
+	return n.substr(0, PROFILE_NAME_MAX - 1).strip_edges() + "…"
+
+
 func create_new_autogrind_profile(name: String = "") -> int:
 	"""Create a new autogrind profile, returns index or -1 if at max"""
 	_ensure_autogrind_profiles()
@@ -1949,7 +2251,7 @@ func create_new_autogrind_profile(name: String = "") -> int:
 		name = "Custom %d" % (profiles.size() + 1)
 
 	profiles.append({
-		"name": name,
+		"name": cap_profile_name(name),
 		"rules": _create_empty_autogrind_rules()
 	})
 
@@ -1969,7 +2271,7 @@ func rename_autogrind_profile(index: int, new_name: String) -> bool:
 		push_warning("[AUTOGRIND] rename_autogrind_profile: empty name refused for idx %d — no-op" % index)
 		return false
 
-	profiles[index]["name"] = new_name
+	profiles[index]["name"] = cap_profile_name(new_name)
 	_save_autogrind_profiles()
 	return true
 
@@ -2006,10 +2308,29 @@ func delete_autogrind_profile(index: int) -> bool:
 ## them. Never persisted — the question is "did this fire in the grind I just ran".
 var _rule_fire_counts: Dictionary = {}
 var _rule_eval_count: int = 0
+## Rule actions that ran and changed nothing, reason -> times. The reason went only to print(), so a fired rule read as working.
+var _rule_action_noops: Dictionary = {}
 
 
 func get_rule_fire_counts() -> Dictionary:
 	return _rule_fire_counts.duplicate()
+
+
+func get_rule_action_noops() -> Dictionary:
+	return _rule_action_noops.duplicate()
+
+
+## Autobattle's character ids for everyone the player brought, KO'd included: AutobattleSystem._get_character_id's form.
+func _party_character_ids() -> Array:
+	var ids: Array = []
+	for m in _party_bag(null):
+		if m is Combatant:
+			ids.append(m.combatant_name.to_lower().replace(" ", "_"))
+	return ids
+
+
+func _note_rule_noop(reason: String) -> void:
+	_rule_action_noops[reason] = int(_rule_action_noops.get(reason, 0)) + 1
 
 
 ## Evaluations since the counts were last reset — the denominator for a zero.
@@ -2020,6 +2341,10 @@ func get_rule_eval_count() -> int:
 func reset_rule_fire_counts() -> void:
 	_rule_fire_counts.clear()
 	_rule_eval_count = 0
+
+
+## Which rule row last matched, 0-based; -1 when none did. A rule-triggered stop said only "Autogrind rule triggered stop" -- true, and it named neither the row nor anything the player could open.
+var last_fired_rule_index: int = -1
 
 
 func evaluate_autogrind_rules(party: Array) -> Dictionary:
@@ -2038,9 +2363,32 @@ func evaluate_autogrind_rules(party: Array) -> Dictionary:
 
 		if _evaluate_party_rule(party, rule):
 			_rule_fire_counts[i] = int(_rule_fire_counts.get(i, 0)) + 1
+			last_fired_rule_index = i
 			return rule
 
+	last_fired_rule_index = -1
 	return {}
+
+
+## A stop the grind would take between battles, asked mid-battle so a watched fight retreats before it wipes (struktured 2026-11-01).
+func safety_retreat_reason(party: Array) -> String:
+	var threshold := float(interrupt_rules.get("hp_threshold", 0))
+	if threshold > 0.0:
+		for m in party:
+			if m is Combatant and m.is_alive and m.get_hp_percentage() < threshold:
+				return "Safety stop: retreated at %s %d%% HP" % [m.combatant_name, int(m.get_hp_percentage())]
+	var rules: Array = get_autogrind_rules()
+	for i in rules.size():
+		var rule: Dictionary = rules[i]
+		if not rule.get("enabled", true):
+			continue
+		var stops := false
+		for a in rule.get("actions", []):
+			if a is Dictionary and str((a as Dictionary).get("type", "")) == "stop_grinding":
+				stops = true
+		if stops and _evaluate_party_rule(party, rule):
+			return "Safety stop: retreated — your rule #%d fired" % (i + 1)
+	return ""
 
 
 func _evaluate_party_rule(party: Array, rule: Dictionary) -> bool:
@@ -2080,6 +2428,21 @@ func _resolve_member(party: Array, member_key: String):
 ## A living party member holding a healing ability they can currently afford. Reads `type` with
 ## `category` as fallback and `power` with `damage_multiplier` — both fields are authored one way
 ## and read the other elsewhere in this engine; HeadlessBattleResolver documents the same trap.
+## Silence, stun, sleep and cannot_act stay on after the fight that applied them. Battle refuses the cast; so must both between-battle casters.
+func _between_battle_cast_blocked(caster, ability_id: String) -> String:
+	if not caster.has_method("has_status"):
+		return ""
+	if caster.has_status("silence"):
+		return "%s is silenced — %s won't come out" % [caster.combatant_name, AbilityIcons.name_of(ability_id)]
+	if caster.has_status("stun"):
+		return "%s is stunned and cannot act" % caster.combatant_name
+	if caster.has_status("sleep"):
+		return "%s is asleep" % caster.combatant_name
+	if caster.has_status("cannot_act"):
+		return "%s cannot act" % caster.combatant_name
+	return ""
+
+
 func _find_restorative_caster(party: Array) -> Dictionary:
 	var js = _get_autoload_node("JobSystem")
 	if js == null or not js.has_method("get_ability"):
@@ -2097,6 +2460,9 @@ func _find_restorative_caster(party: Array) -> Dictionary:
 				continue
 			var cost := int(ability.get("mp_cost", 0))
 			if m.current_mp < cost:
+				continue
+			## heal_party casts through here, not _member_ability_apply, so a silenced Cleric kept healing between fights.
+			if _between_battle_cast_blocked(m, ability_id) != "":
 				continue
 			return {
 				"caster": m,
@@ -2168,20 +2534,13 @@ func _member_ability_apply(caster, ability_id: String, target_key: String) -> Di
 	## purchased / level / free_move). Guarded rather than assumed so a Combatant stub in a test
 	## does not abort the whole action.
 	if caster.has_method("knows_ability") and not caster.knows_ability(ability_id):
-		return {"ok": false, "reason": "%s does not know %s" % [caster.combatant_name, ability_id]}
-	## Silence stays on after the fight that applied it. Battle refuses; this cast runs in that gap.
-	if caster.has_method("has_status") and caster.has_status("silence"):
-		return {"ok": false, "reason": "%s is silenced — %s won't come out" % [caster.combatant_name, ability_id]}
-	## Stun, sleep, and cannot_act stay on after the fight too. Battle skips that turn; this cast runs in the gap.
-	if caster.has_method("has_status") and caster.has_status("stun"):
-		return {"ok": false, "reason": "%s is stunned and cannot act" % caster.combatant_name}
-	if caster.has_method("has_status") and caster.has_status("sleep"):
-		return {"ok": false, "reason": "%s is asleep" % caster.combatant_name}
-	if caster.has_method("has_status") and caster.has_status("cannot_act"):
-		return {"ok": false, "reason": "%s cannot act" % caster.combatant_name}
+		return {"ok": false, "reason": "%s does not know %s" % [caster.combatant_name, AbilityIcons.name_of(ability_id)]}
+	var blocked: String = _between_battle_cast_blocked(caster, ability_id)
+	if blocked != "":
+		return {"ok": false, "reason": blocked}
 	var cost := int(ability.get("mp_cost", 0))
 	if caster.current_mp < cost:
-		return {"ok": false, "reason": "%s lacks MP for %s" % [caster.combatant_name, ability_id]}
+		return {"ok": false, "reason": "%s lacks MP for %s" % [caster.combatant_name, AbilityIcons.name_of(ability_id)]}
 
 	## Default target: the ally who most needs it. A `target` naming a MEMBER wins; a target using
 	## the generic ally vocabulary means the default, because that is what the grammar promises —
@@ -2203,7 +2562,7 @@ func _member_ability_apply(caster, ability_id: String, target_key: String) -> Di
 	var heal := int(effect.get("heal", 0))
 	var mp_amt := int(effect.get("mp", 0))
 	if not bool(effect.get("ok", false)):
-		return {"ok": false, "reason": "'%s' has no between-battle effect this system models" % ability_id}
+		return {"ok": false, "reason": "%s has no between-battle effect this system models" % AbilityIcons.name_of(ability_id)}
 
 	caster.current_mp -= cost
 	if heal > 0:
@@ -2273,6 +2632,9 @@ func _evaluate_party_condition(party: Array, condition: Dictionary) -> bool:
 			var count = _get_alive_count(party)
 			return _compare_op(count, op, value)
 
+		"fallen_count":
+			return _compare_op(_get_fallen_count(party), op, value)
+
 		"battles_done":
 			return _compare_op(battles_completed, op, value)
 
@@ -2297,14 +2659,16 @@ func _evaluate_party_condition(party: Array, condition: Dictionary) -> bool:
 			return total > alive  # True if any member is dead
 
 		"member_hp":
-			return _member_predicate(party, condition, func(c): return _compare_op(c.get_hp_percentage(), op, value))
+			## A KO'd member reads 0% and is not "low": the row would shadow member_dead below it, and heal_party skips the dead.
+			return _member_predicate(party, condition, func(c): return c.is_alive and _compare_op(c.get_hp_percentage(), op, value))
 
 		"member_mp":
-			return _member_predicate(party, condition, func(c): return _compare_op(c.get_mp_percentage(), op, value))
+			return _member_predicate(party, condition, func(c): return c.is_alive and _compare_op(c.get_mp_percentage(), op, value))
 
 		"member_status":
 			var want_status := Combatant.resolve_status_alias(str(condition.get("value", "")))
-			return _member_predicate(party, condition, func(c): return c.has_status(want_status))
+			## Statuses clear at the NEXT battle's start, so a corpse still wears its poison between fights; the dead are member_dead.
+			return _member_predicate(party, condition, func(c): return c.is_alive and c.has_status(want_status))
 
 		"member_injured":
 			return check_new_injuries() > 0  # True if any new injury this session
@@ -2386,6 +2750,14 @@ func _get_alive_count(party: Array) -> int:
 		if member is Combatant and member.is_alive:
 			count += 1
 	return count
+
+
+func _get_fallen_count(party: Array) -> int:
+	var fallen := 0
+	for member in party:
+		if member is Combatant and not member.is_alive:
+			fallen += 1
+	return fallen
 
 
 func _get_party_unique_item_count(party: Array) -> int:
@@ -2519,6 +2891,14 @@ func _maybe_suggest_region_rotation() -> void:
 	region_rotation_suggested.emit(current_region_id, suggested, monster_adaptation_level)
 
 
+## The player sees this on the Summary. Rules have no name field -- the row number is what the rule
+## editor shows, so it is the one handle that leads back to the rule that did it.
+func stop_rule_reason() -> String:
+	if last_fired_rule_index < 0:
+		return "Autogrind rule triggered stop"
+	return "Your rule #%d stopped the grind" % (last_fired_rule_index + 1)
+
+
 func apply_autogrind_actions(actions: Array) -> void:
 	"""Apply autogrind rule actions (switch profiles, stop grinding, heal party, flee, etc.)"""
 	for action in actions:
@@ -2528,14 +2908,30 @@ func apply_autogrind_actions(actions: Array) -> void:
 			"switch_profile":
 				var char_id = action.get("character_id", "")
 				var profile_idx = action.get("profile_index", 0)
-				if char_id != "":
+				## A party id is derived from the member's NAME, so a SHIPPED default cannot name one --
+				## which is why the originals said "hero"/"mira" and reached nobody. "*" means everyone here now.
+				if char_id == ALL_PARTY:
+					var reached: Array = _party_character_ids()
+					if reached.is_empty():
+						_note_rule_noop("Switch Profile: no party to switch")
+					var autobattle_all = get_node_or_null("/root/AutobattleSystem")
+					for pid in reached:
+						if autobattle_all:
+							autobattle_all.set_active_profile(str(pid), profile_idx)
+					print("[AUTOGRIND] Switched %d party member(s) to profile %d" % [reached.size(), profile_idx])
+				## The shipped defaults named "hero" and "mira", who are in no party. set_active_profile created and SAVED a profile for them.
+				elif char_id != "" and not _party_character_ids().has(str(char_id)):
+					print("[AUTOGRIND] switch_profile skipped: no party member '%s'" % char_id)
+					_note_rule_noop("Switch Profile: no party member \"%s\"" % char_id)
+				elif char_id != "":
 					var autobattle = get_node_or_null("/root/AutobattleSystem")
 					if autobattle:
 						autobattle.set_active_profile(char_id, profile_idx)
 					print("[AUTOGRIND] Switched %s to profile %d" % [char_id, profile_idx])
 
 			"stop_grinding":
-				stop_autogrind("Autogrind rule triggered stop")
+				last_interrupt_rule = "player_rule"
+				stop_autogrind(stop_rule_reason())
 
 			"member_ability":
 				## struktured 2026-09-06: "if mage is dead, have cleric [use] restorative". The
@@ -2548,6 +2944,7 @@ func apply_autogrind_actions(actions: Array) -> void:
 					print("[AUTOGRIND] %s used %s on %s" % [info["caster"], ability_id, info["target"]])
 				else:
 					print("[AUTOGRIND] member_ability skipped: %s" % str(info.get("reason", "unknown")))
+					_note_rule_noop("Member Casts: %s" % str(info.get("reason", "unknown")))
 
 			"heal_party":
 				# Use potions from inventory to heal party (no free heals). Cadence #18: distinguish "no eligible member" from "no consumable" so a player debugging why their heal_party rule doesn't seem to fire can tell rule-design-mismatch from empty-inventory.
@@ -2561,7 +2958,7 @@ func apply_autogrind_actions(actions: Array) -> void:
 							if not cast.is_empty():
 								var caster = cast["caster"]
 								caster.current_mp -= int(cast["mp_cost"])
-								var amount := maxi(1, int(int(cast["heal_amount"]) * (1.0 + caster.get_buffed_stat("magic", caster.magic) / 20.0)))
+								var amount := maxi(1, int(int(cast["heal_amount"]) * (caster.x10_ratio() + caster.get_buffed_stat("magic", caster.magic) / 20.0)))
 								member.heal(amount)
 								healed_count += 1
 								continue
@@ -2570,7 +2967,7 @@ func apply_autogrind_actions(actions: Array) -> void:
 						## promises. Tick 394 fixed exactly this in HeadlessBattleResolver._resolve_item
 						## ("route through ItemSystem.use_item so autogrind item use matches live
 						## battle exactly") and this second site was missed. Same ruling, applied here.
-						for item_id in HEAL_PARTY_ITEM_ORDER:
+						for item_id in heal_items_by_preference(member, _party_bag(member)):
 							if _party_bag_count(member, item_id) <= 0:
 								continue
 							if not _apply_item_to(member, item_id):
@@ -2584,6 +2981,7 @@ func apply_autogrind_actions(actions: Array) -> void:
 					print("[AUTOGRIND] heal_party: no members needed healing (all ≥80%% HP) — no-op")
 				else:
 					print("[AUTOGRIND] heal_party: %d members needed healing but no potions in party inventory" % eligible_count)
+					_note_rule_noop("Heal Party: no free healer, no potions" if prefer_restoratives else "Heal Party: out of potions")
 
 			"restore_mp":
 				# Use ethers from inventory to restore MP (no free restores). Cadence #18: same eligibility/consumable split as heal_party above.
@@ -2609,6 +3007,29 @@ func apply_autogrind_actions(actions: Array) -> void:
 					print("[AUTOGRIND] restore_mp: no members needed MP (all ≥50%% MP) — no-op")
 				else:
 					print("[AUTOGRIND] restore_mp: %d members needed MP but no ethers in party inventory" % eligible_count)
+					_note_rule_noop("Restore MP: out of ethers")
+
+			"revive_fallen":
+				## Opt-in (cowir-main 21886): heal_party's fixed list is struktured's balance call, so revives are their own action.
+				var revived := 0
+				var fallen := 0
+				for member in grind_party:
+					if not (member is Combatant) or member.is_alive or not member.can_be_revived():
+						continue
+					fallen += 1
+					for item_id in revive_items_cheapest_first(member):
+						if not _apply_item_to(member, item_id, "revive_fallen"):
+							continue
+						_track_item_consumed(item_id)
+						revived += 1
+						break
+				if revived > 0:
+					print("[AUTOGRIND] revive_fallen: revived %d members" % revived)
+				elif fallen == 0:
+					print("[AUTOGRIND] revive_fallen: nobody is down — no-op")
+				else:
+					print("[AUTOGRIND] revive_fallen: %d members down but no revive item in party inventory" % fallen)
+					_note_rule_noop("Revive Fallen: out of revive items")
 
 			"flee_battle":
 				# flee_battle is handled by AutogrindController (_skip_next_battle flag). Reaching this branch means the controller filter was bypassed — a real code-path regression. push_warning surfaces it in the editor warnings panel + CI (cadence #18).
@@ -2636,12 +3057,46 @@ func _track_item_consumed(item_id: String) -> void:
 
 const _HEAL_EFFECT_KEYS := ["heal_hp", "heal_mp", "heal_hp_percent", "heal_mp_percent", "revive"]
 
-## ⚠️ UNCHANGED ORDER, ON PURPOSE. heal_party has always tried hi_potion before potion, and five
-## other restoratives (mega_potion, x_potion, elixir, megalixir, phoenix_down) have never been
-## eligible at all. Widening this is a BALANCE ruling, not a bug fix: strongest-first burns a
-## Megalixir on a scratch, weakest-first changes how long a player's hi_potions last. Handed to
-## struktured with the measurement; this commit fixes only the AMOUNTS, which were plainly wrong.
+## The ELIGIBLE set, not a drinking order: heal_items_by_preference picks among these. Widening it (x_potion, elixir...) is still struktured's balance call.
 const HEAL_PARTY_ITEM_ORDER := ["hi_potion", "potion"]
+
+
+## Smallest eligible item that covers the missing HP, then the rest strongest-first; the fixed order drank a 2000-HP Hi-Potion on a 35-HP gap.
+func heal_items_by_preference(member, bag: Array) -> Array:
+	var its: Node = _get_autoload_node("ItemSystem")
+	if its == null or not its.has_method("estimate_item_heal") or member == null or not is_instance_valid(member):
+		return HEAL_PARTY_ITEM_ORDER.duplicate()
+	var deficit: int = int(member.max_hp) - int(member.current_hp)
+	var covers: Array = []
+	var short: Array = []
+	for item_id in HEAL_PARTY_ITEM_ORDER:
+		if int(its.party_item_count(bag, item_id)) <= 0:
+			continue
+		var heal: int = int(its.estimate_item_heal(item_id, member))
+		if heal <= 0:
+			continue
+		(covers if heal >= deficit else short).append([heal, item_id])
+	covers.sort_custom(func(a, b): return a[0] < b[0])
+	short.sort_custom(func(a, b): return a[0] > b[0])
+	return (covers + short).map(func(pair): return pair[1])
+
+
+## Every battle-usable revive the party holds, cheapest first, read from items.json's effects so a new revive works unchanged.
+func revive_items_cheapest_first(member) -> Array:
+	var its: Node = _get_autoload_node("ItemSystem")
+	if its == null or not ("items" in its):
+		return []
+	var found: Array = []
+	for item_id in its.items:
+		var rec: Dictionary = its.items[item_id]
+		var fx: Dictionary = rec.get("effects", {})
+		if not bool(fx.get("revive", false)) or bool(rec.get("save_point_only", fx.get("save_point_only", false))):
+			continue
+		if _party_bag_count(member, str(item_id)) <= 0:
+			continue
+		found.append([int(rec.get("cost", 0)), str(item_id)])
+	found.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	return found.map(func(pair): return pair[1])
 
 
 ## The MP twin of HEAL_PARTY_ITEM_ORDER, and UNCHANGED for the same reason: elixir and megalixir
@@ -2660,7 +3115,7 @@ const _HP_RESTORE_KEYS := ["heal_hp", "heal_hp_percent", "revive"]
 ## The party's one bag. Drops and the starting kit sit on the leader; a wounded ally still drinks from it.
 func _party_bag(member) -> Array:
 	var bag: Array = []
-	for m in grind_party:
+	for m in (grind_item_bag if not grind_item_bag.is_empty() else Array(grind_party)):
 		if m != null and is_instance_valid(m):
 			bag.append(m)
 	if member != null and is_instance_valid(member) and not (member in bag):
@@ -2785,17 +3240,28 @@ func check_new_injuries() -> int:
 
 
 ## ONE formatter for an {item_id: count} dict, live or from a snapshot. Three surfaces each rolled
-## their own and AutogrindHistoryScreen's used str(item_id) — raw ids where the others resolve names.
+## their own and the retired history screen's used str(item_id) — raw ids where the others resolve names.
 ## ItemNameResolver's own docstring is the precedent: ticks 130-134 made three near-identical copies
 ## and tick 133 found a typo locked in by one of them. int() because a snapshot loaded from JSON
 ## carries floats where live state carries ints.
-static func format_items_consumed(items: Dictionary) -> String:
-	if items.is_empty():
+static func format_items_consumed(items: Dictionary, max_entries: int = 0) -> String:
+	var parts: Array = items_consumed_parts(items)
+	if parts.is_empty():
 		return "None"
+	## 0 keeps every caller's existing string; the Summary passes a cap so a long list cannot run off its panel.
+	if max_entries > 0 and parts.size() > max_entries:
+		var kept: Array = parts.slice(0, max_entries)
+		kept.append("+%d more" % (parts.size() - max_entries))
+		return ", ".join(kept)
+	return ", ".join(parts)
+
+
+## One "<Name> xN" per consumed item, so a caller that must FIT the text can drop entries itself.
+static func items_consumed_parts(items: Dictionary) -> Array:
 	var parts: Array = []
 	for item_id in items:
 		parts.append("%s x%d" % [ItemNameResolver.resolve(item_id), int(items[item_id])])
-	return ", ".join(parts)
+	return parts
 
 
 func get_items_consumed_summary() -> String:
@@ -2991,6 +3457,7 @@ func build_snapshot_system_block(elapsed: float = 0.0) -> Dictionary:
 		## must not inherit it. Both behaviours need the reset on start AND the restore below.
 		"rule_eval_count": _rule_eval_count,
 		"rule_fire_counts": _rule_fire_counts.duplicate(),
+		"rule_action_noops": _rule_action_noops.duplicate(),
 		"meta_bosses_spawned": meta_bosses_spawned,
 		"meta_bosses_defeated": meta_bosses_defeated,
 		## The BASELINE, not injuries_this_session: check_new_injuries recomputes the count from
@@ -3130,6 +3597,10 @@ func restore_system_from_snapshot(system_data: Dictionary) -> void:
 	var restored_counts: Dictionary = system_data.get("rule_fire_counts", {})
 	for k in restored_counts.keys():
 		_rule_fire_counts[int(str(k))] = int(restored_counts[k])
+	_rule_action_noops = {}
+	var restored_noops: Dictionary = system_data.get("rule_action_noops", {})
+	for reason in restored_noops.keys():
+		_rule_action_noops[str(reason)] = int(restored_noops[reason])
 	meta_bosses_spawned = system_data.get("meta_bosses_spawned", 0)
 	meta_bosses_defeated = system_data.get("meta_bosses_defeated", 0)
 	fatigue_events_triggered = system_data.get("fatigue_events_triggered", 0)
@@ -3185,13 +3656,31 @@ func _record_session(results: Dictionary, stats: Dictionary) -> void:
 		"exp_per_min": stats.get("exp_per_min", 0.0),
 		"gold": stats.get("total_gold", 0),
 		"collapses": collapse_count,
-		"permadeaths": permadead_characters.size(),
+		"permadeaths": runtime_permadead_names().size(),
 		"items_consumed": items_consumed.duplicate(),
 	}
 	session_history.append(entry)
+	## The per-run tally the Records page shows (#193); the history above stays machine-global for the history browser.
+	if GameState:
+		GameState.autogrind_sessions += 1
+	fold_session_into_run(entry)
 	if session_history.size() > MAX_SESSION_HISTORY:
 		session_history.remove_at(0)
 	_save_session_history()
+
+
+## Adds one finished session to THIS run's Records totals (#193): the time it ran, and whether it is the run's best grind.
+## Best is the most total EXP, never the rate (a 1s sprint's rate outranks real grinds); a session that fought nothing is not a grind.
+func fold_session_into_run(entry: Dictionary) -> void:
+	if GameState == null:
+		return
+	GameState.autogrind_seconds += maxf(0.0, float(entry.get("duration_sec", 0.0)))
+	if int(float(entry.get("battles", 0))) < 1:
+		return
+	var best: Dictionary = GameState.autogrind_best
+	if best.is_empty() or float(entry.get("total_exp", 0.0)) > float(best.get("total_exp", 0.0)):
+		GameState.autogrind_best = {"battles": entry.get("battles", 0), "total_exp": entry.get("total_exp", 0),
+			"exp_per_min": entry.get("exp_per_min", 0.0), "reason": entry.get("reason", "Unknown")}
 
 
 func get_session_history() -> Array:

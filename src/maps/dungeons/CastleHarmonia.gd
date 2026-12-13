@@ -160,9 +160,9 @@ func _init() -> void:
 	# knows who you are" — matches Mordaine's Calibrant facet). F4 is
 	# a boss floor (rate forced to 0 by DragonCave).
 	floor_encounter_pools = {
-		1: ["skeleton", "specter"],
-		2: ["shadow_knight", "skeleton"],
-		3: ["shadow_knight", "meta_knight"],
+		1: ["skeleton@L21", "specter@L21"],
+		2: ["shadow_knight@L22", "skeleton@L22"],
+		3: ["shadow_knight@L22", "meta_knight@L23"],  # the Meta Knight is steampunk's L36 row, re-levelled DOWN to the castle's floor
 		4: [],
 	}
 
@@ -198,13 +198,181 @@ const _LORE := {
 }
 
 
+## Where each authored castle NPC stands. The LINES are not here — they live in
+## `data/castle_harmonia_narrative.json`, which has been authored and unreachable since 2026-07-13
+## (cowir-story's census: 510 words, no `src` consumer). Floor and role come from the pack too; this
+## table carries only what the pack cannot know, which is the cell.
+const _NPC_MARKS := {
+	"castle_guard_young": Vector2(6, 8),
+	"castle_guard_captain": Vector2(14, 6),
+	"castle_guard_bureaucrat": Vector2(7, 5),
+	"castle_servant_witness": Vector2(13, 4),
+	"castle_guard_husk": Vector2(8, 2),
+}
+const _NARRATIVE_PACK := "res://data/castle_harmonia_narrative.json"
+const _EXAMINE_PACK := "res://data/examine_texts.json"
+const _ROOM_BEAT := "room_beat"
+
+## Where each authored castle examine is READ FROM. The TEXT is not here — it lives in
+## `data/examine_texts.json`, authored 2026-04-21 and reachable by nobody since.
+##
+## ⛔ THE FLOOR IS MINE, NOT THE PACK'S, recorded rather than implied: the pack carries
+## `world / scene / prop / name / text` and NO floor, so these are my inference, anchored to the
+## castle's own `_LORE` rooms — floor 1 the entrance hall, floor 2 "The Petrified Court", floor 3
+## the archives and apartments, floor 4 the Mordaine approach left deliberately bare.
+## @cowir-story flagged four of their fifteen re-keys as inferences; these eleven floors are eleven
+## more, and a reader should be able to tell which facts came from the author.
+##
+## 🔑 THE CELL IS THE TILE THE PLAYER STANDS ON, NOT THE OBJECT'S OWN — @cowir-story's design and
+## the flat geometry agreeing. Every text is written in second person doing the looking, and
+## `DragonCave` sets `Mode7Overlay.is_active = false`, so `READABLE_BOX_FLAT` (28px) means a
+## readable here is pressable only by STANDING ON IT. Keying to the looking-tile makes that the
+## correct behaviour rather than a compromise.
+const _EXAMINE_MARKS := {
+	1: {
+		"castle_harmonia_foyer_narration": Vector2(10, 7),
+		"castle_harmonia_overpainted_tapestry": Vector2(5, 6),
+		"castle_harmonia_frozen_captain": Vector2(15, 8),
+	},
+	2: {
+		"castle_harmonia_council_narration": Vector2(11, 6),
+		"castle_harmonia_petrified_courtier": Vector2(7, 4),
+		"castle_harmonia_broken_seal": Vector2(16, 7),
+		"castle_harmonia_abandoned_desk": Vector2(5, 9),
+	},
+	3: {
+		"castle_harmonia_apartments_narration": Vector2(12, 5),
+		"castle_harmonia_relocked_door": Vector2(8, 3),
+		"castle_harmonia_worn_wax": Vector2(14, 9),
+		"castle_harmonia_glyphs": Vector2(6, 7),
+	},
+}
+
+
 func _setup_transitions_for_floor(floor_num: int) -> void:
 	super._setup_transitions_for_floor(floor_num)
 	for entry in (_LORE.get(floor_num, []) as Array):
 		var sign := Signpost.new()
 		sign.sign_text = str(entry["text"])
-		sign.position = (entry["pos"] as Vector2) * TILE_SIZE
+		sign.position = _sign_position(Vector2i(entry["pos"] as Vector2), floor_num)
 		transitions.add_child(sign)
+	_place_castle_npcs(floor_num)
+	_place_castle_examines(floor_num)
+
+
+## Place this floor's authored examines. A `room_beat` is the ROOM speaking, so it reads from
+## anywhere sensible in it — which is what a Signpost does (proximity, no press) and what the castle
+## already uses for `_LORE`. Everything else is a thing you stop at, so it is a ReadableProp you
+## stand on.
+##
+## Same allocator as the signposts and the NPCs: `_sign_position` consumes `_sign_taken`, so an
+## examine cannot land on a sign's cell, an NPC's, or another examine's. Interaction is nearest-wins,
+## which is how two Harmonia librarians made one of them unreachable (.344).
+func _place_castle_examines(floor_num: int) -> void:
+	var authored: Dictionary = _load_examine_pack()
+	var marks: Dictionary = _EXAMINE_MARKS.get(floor_num, {})
+	for examine_id in marks.keys():
+		var entry: Dictionary = authored.get(examine_id, {}) if authored.get(examine_id, {}) is Dictionary else {}
+		if entry.is_empty():
+			push_warning("[castle_harmonia] examine '%s' has a cell but no authored entry — placing nothing rather than an empty panel" % examine_id)
+			continue
+		var text: String = str(entry.get("text", ""))
+		if text == "":
+			push_warning("[castle_harmonia] examine '%s' is authored with no text" % examine_id)
+			continue
+		var at: Vector2 = _sign_position(Vector2i(marks[examine_id] as Vector2), floor_num)
+		if str(entry.get("prop", "")) == _ROOM_BEAT:
+			var sign := Signpost.new()
+			sign.sign_text = text
+			sign.position = at
+			transitions.add_child(sign)
+			continue
+		var prop := ReadableProp.new()
+		prop.name = "Examine_" + str(examine_id)
+		prop.position = at
+		prop.setup(str(entry.get("name", "Examine")), func(): return [text])
+		transitions.add_child(prop)
+
+
+## Only this castle's entries, so a pack-wide key change cannot quietly pull another scene's text in.
+func _load_examine_pack() -> Dictionary:
+	if not FileAccess.file_exists(_EXAMINE_PACK):
+		push_warning("[castle_harmonia] %s is missing — the castle keeps its signposts" % _EXAMINE_PACK)
+		return {}
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(_EXAMINE_PACK))
+	if not (parsed is Dictionary):
+		push_warning("[castle_harmonia] %s did not parse as a dictionary" % _EXAMINE_PACK)
+		return {}
+	var all: Dictionary = (parsed as Dictionary).get("examines", {})
+	var mine: Dictionary = {}
+	for k in all.keys():
+		var e = all[k]
+		if e is Dictionary and str((e as Dictionary).get("scene", "")) == "castle_harmonia":
+			mine[str(k)] = e
+	return mine
+
+
+## The castle had ZERO NPCs — success criterion 4 of `docs/design/w1-progression-expansion.md` is
+## "fighting corrupt guards, reading environmental storytelling, then face Mordaine", and only the
+## fighting and the signposts had landed.
+##
+## ⛔ PLACED THROUGH `_sign_position`, NOT BY RAW CELL, and that is the whole reason this cannot
+## stack. It resolves a mark to a walkable floor spot and consumes `_sign_taken`, the same set the
+## signposts draw from — so an NPC can never land on a sign's cell or another NPC's, and interaction
+## is nearest-wins, which is exactly how two Harmonia librarians made one of them unreachable
+## (`InteriorPlacementSweep`, .344). Reusing the signs' allocator gets that for free rather than
+## reserving cells a second way.
+##
+## Same container as the signposts on purpose: the castle rebuilds per floor, and anything parented
+## elsewhere would survive a floor change and show up on the wrong one.
+func _place_castle_npcs(floor_num: int) -> void:
+	var pack: Dictionary = _load_narrative_pack()
+	var npcs: Dictionary = pack.get("npcs", {}) if pack.get("npcs", {}) is Dictionary else {}
+	for npc_id in _NPC_MARKS.keys():
+		var authored: Dictionary = npcs.get(npc_id, {}) if npcs.get(npc_id, {}) is Dictionary else {}
+		if authored.is_empty():
+			push_warning("[castle_harmonia] no authored entry for '%s' — placing nothing rather than an NPC with no lines" % npc_id)
+			continue
+		if int(authored.get("floor", 0)) != floor_num:
+			continue
+		var lines: Array = authored.get("lines", []) if authored.get("lines", []) is Array else []
+		if lines.is_empty():
+			push_warning("[castle_harmonia] '%s' is authored with no lines — a silent NPC advertises a talk it cannot have" % npc_id)
+			continue
+		var npc := OverworldNPC.new()
+		npc.name = "CastleNPC_" + str(npc_id)
+		npc.npc_id = str(npc_id)
+		npc.npc_name = str(authored.get("display_name", _display_name_for(str(npc_id))))
+		npc.npc_type = "guard" if str(authored.get("role", "")) == "corrupt_guard" else "villager"
+		var typed: Array = []
+		for l in lines:
+			typed.append(str(l))
+		npc.dialogue_lines = typed
+		npc.position = _sign_position(Vector2i(_NPC_MARKS[npc_id] as Vector2), floor_num)
+		transitions.add_child(npc)
+
+
+## The pack carries no display names, so they are derived from the id rather than duplicated:
+## a second copy of a name is a second thing to keep in step.
+func _display_name_for(npc_id: String) -> String:
+	var trimmed: String = npc_id.trim_prefix("castle_")
+	var words: PackedStringArray = trimmed.split("_")
+	var out: Array = []
+	for w in words:
+		out.append(str(w).capitalize())
+	return " ".join(out)
+
+
+func _load_narrative_pack() -> Dictionary:
+	if not FileAccess.file_exists(_NARRATIVE_PACK):
+		push_warning("[castle_harmonia] %s is missing — the castle falls back to signposts only" % _NARRATIVE_PACK)
+		return {}
+	var raw: String = FileAccess.get_file_as_string(_NARRATIVE_PACK)
+	var parsed = JSON.parse_string(raw)
+	if not (parsed is Dictionary):
+		push_warning("[castle_harmonia] %s did not parse as a dictionary" % _NARRATIVE_PACK)
+		return {}
+	return parsed as Dictionary
 
 
 func _ready() -> void:
@@ -279,3 +447,8 @@ func _trigger_warden_battle() -> void:
 		"dungeon_flag": WARDEN_FLAG,
 	}
 	battle_triggered.emit([WARDEN_ID])
+
+
+## Ambient FX: castle halls: dust motes, not cave crystals.
+func _get_ambient_fx_theme() -> String:
+	return "castle"

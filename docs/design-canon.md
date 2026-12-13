@@ -5,7 +5,7 @@
 **Genre:** Retro-inspired JRPG with CRPG-level mechanical depth
 **Visual Target:** 8-16-bit evolution aesthetic
 **Core Influence Set:** Bravely Default, Chrono Trigger, EarthBound
-**Engine:** Godot 4.3
+**Engine:** Godot 4.4 (`project.godot` config/features)
 **Design Goal:** "Build the JRPG that understands optimization culture without sacrificing narrative weight"
 
 ---
@@ -80,13 +80,13 @@ The narrative explores:
 
 ## 5. World Structure
 
-The game progresses through phased overworlds, each affecting job evolution, sprite design, dialogue tone, mechanical framing, and narrative abstraction.
+The game progresses through six shipped worlds (medieval, suburban, steampunk, industrial, futuristic, abstract) grouped into phases below. Names and locations live in `data/job_world_names.json` and `data/locations.json`. Each world can affect job evolution, sprite design, dialogue tone, mechanical framing, and narrative abstraction.
 
 ### Phase 1 — Medieval World
 - **Tone:** Classic fantasy
 - **Purpose:** Establish foundational jobs
 - **Visual:** Traditional armor, robes, grounded pixel art
-- **Zones:** Overworld, Cave Dungeon, Forest Dungeon, Harmonia Village
+- **Zones:** Overworld, Whispering Cave, Corrupted Forest, Harmonia Village
 
 ### Phase 2 — 90s Suburban / EarthBound-Inspired World
 - **Tone:** Surreal modern nostalgia
@@ -157,6 +157,8 @@ Personality emerges from:
 
 ## 8. Core Base Jobs
 
+The shipped roster is `data/jobs.json` (also listed in the README and in `CLAUDE.md` under Job System). The evolution paths below are design explorations, not the unlock tree.
+
 ### Mage (Base Caster)
 
 **Identity:** Flexible magic user, neutral moral foundation, system experimenter
@@ -208,6 +210,14 @@ Personality emerges from:
 - Risk loops
 
 **Narrative Integration:** Automation usage influences both personality expression and ending tone
+
+### 9a. The Automation Isn't the Audience
+
+*Carmelo, 2026-12-04 (lightly cleaned up from a voice conversation):*
+
+> The automation isn't the audience. The humans are. Autobattle is a tool players use to get through the grind, but the moments they choose to watch (boss intros, big spells, near-death music swells) are the ones that sell the game emotionally. We're not making art for a script to appreciate. We're making art for the player who steps back in and goes "whoa, when did that get so good." This is also why ability animations should be over-the-top even in an automation-forward game: the spectacle is for the human, not the AI. The tension is intentional. Players should feel tempted to autobattle but sad about missing the show.
+
+**In practice:** don't tone down spectacle (ability VFX, boss intros, music swells) just because a moment is often autobattled. Fast autobattle speeds can skip past it, but at normal speed it should still pay off for a player who chooses to watch.
 
 ---
 

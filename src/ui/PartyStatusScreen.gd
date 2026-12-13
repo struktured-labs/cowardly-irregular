@@ -3,9 +3,12 @@ class_name PartyStatusScreen
 
 ## FF-style full-party status screen showing all members with
 ## portrait, job, level, HP/MP, equipment, abilities, passives.
-## Arrow keys / D-pad switch focused member. B/Esc closes.
+## Arrow keys / D-pad move across the member cards; L/R cycle the member (wrapping), as on every
+## overworld-menu screen. Confirm makes the focused member the overworld leader. B/Esc closes.
 
 signal closed()
+## Confirm on a card: OverworldMenu makes that index the overworld leader (L/R used to, from its main screen).
+signal leader_chosen(index: int)
 
 const BG_COLOR := Color(0.04, 0.05, 0.08, 0.96)
 const CARD_COLOR := Color(0.10, 0.10, 0.14)
@@ -28,10 +31,15 @@ var party: Array = []
 var focused_index: int = 0
 var _cards: Array = []
 var _detail_panel: Control = null
+## Index of the overworld leader, for the card star; -1 = unknown (standalone/tests).
+var leader_index: int = -1
+## Release-edge gate for L/R, EquipmentMenu's shape: an L2/R2 ramp is a burst of pressed events.
+var _shoulder_held: bool = false
 
 
-func setup(game_party: Array) -> void:
+func setup(game_party: Array, leader: int = -1) -> void:
 	party = game_party
+	leader_index = leader
 	focused_index = clampi(focused_index, 0, max(0, party.size() - 1))
 	call_deferred("_build_ui")
 
@@ -44,6 +52,7 @@ func _ready() -> void:
 
 
 func _build_ui() -> void:
+	PadCaptionRefresh.watch(self, _build_ui)  # footer names the pad; rebuild when it comes, goes or is rebound
 	for child in get_children():
 		child.queue_free()
 	_cards.clear()
@@ -60,10 +69,9 @@ func _build_ui() -> void:
 		vp = Vector2(1280, 720)
 
 	var title := Label.new()
+	title.name = "ScreenTitle"
 	title.text = "PARTY STATUS"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.position = Vector2(0, 14)
-	title.size = Vector2(vp.x, 24)
 	title.add_theme_font_size_override("font_size", TextScale.scaled(20))
 	title.add_theme_color_override("font_color", TEXT)
 	add_child(title)
@@ -81,11 +89,24 @@ func _build_ui() -> void:
 	gold_label.name = "GoldLabel"
 	gold_label.text = "Gold: %d G" % gold_amount
 	gold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	gold_label.position = Vector2(vp.x - 200, 18)
-	gold_label.size = Vector2(180, 20)
 	gold_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	gold_label.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
 	add_child(gold_label)
+	var header_bottom := MenuChrome.place_header(title, gold_label, vp.x, 14.0, true, 24.0)
+
+	var footer := Label.new()
+	footer.name = "ScreenFooter"
+	# "B" named index 1, which on an Xbox pad is ui_accept — Back was telling players to Confirm.
+	footer.text = "←→/%s/%s: Switch member  %s: Make Leader  %s: Back" % [
+		InputProfileManager.hint_for_action("battle_defer"),
+		InputProfileManager.hint_for_action("battle_advance"),
+		InputProfileManager.hint_for_action("ui_accept"),
+		InputProfileManager.hint_for_action("ui_cancel")]
+	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	footer.add_theme_color_override("font_color", MUTED)
+	add_child(footer)
+	var footer_rect := MenuChrome.place_footer(footer, vp, 16.0)
 
 	# Layout: party cards on top (one per member), detail panel below.
 	# Width divides evenly across party.size() with an 8px gutter between
@@ -95,7 +116,7 @@ func _build_ui() -> void:
 	var total_gutter: float = float(card_count - 1) * 8.0
 	var card_w := (vp.x - 48.0 - total_gutter) / float(card_count)
 	var card_h := 184.0  # Bumped from 160 to fit the EXP bar between MP and stats.
-	var card_y := 48.0
+	var card_y := header_bottom + 12.0
 
 	for i in party.size():
 		var member = party[i]
@@ -106,21 +127,12 @@ func _build_ui() -> void:
 
 	# Detail panel below
 	_detail_panel = Control.new()
-	_detail_panel.position = Vector2(24, card_y + card_h + 16)
-	_detail_panel.size = Vector2(vp.x - 48, vp.y - (card_y + card_h + 32 + 40))
+	var detail_y := card_y + card_h + 12.0
+	_detail_panel.position = Vector2(24, detail_y)
+	_detail_panel.size = Vector2(vp.x - 48, maxf(40.0, footer_rect.position.y - 8.0 - detail_y))
 	add_child(_detail_panel)
 	_rebuild_detail()
-
-	# Footer
-	var footer := Label.new()
-	# "B" named index 1, which on an Xbox pad is ui_accept — Back was telling players to Confirm.
-	footer.text = "←→: Switch member  %s: Back" % InputProfileManager.hint_for_action("ui_cancel")
-	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	footer.position = Vector2(0, vp.y - 28)
-	footer.size = Vector2(vp.x, 18)
-	footer.add_theme_font_size_override("font_size", TextScale.scaled(11))
-	footer.add_theme_color_override("font_color", MUTED)
-	add_child(footer)
+	move_child(footer, get_child_count() - 1)
 
 	_update_focus()
 
@@ -157,7 +169,7 @@ func _build_card(member, w: float, h: float, index: int) -> Control:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.position = Vector2(0, 26)
 	sub.size = Vector2(w, 16)
-	sub.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	sub.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	sub.add_theme_color_override("font_color", LABEL)
 	card.add_child(sub)
 
@@ -190,9 +202,18 @@ func _build_card(member, w: float, h: float, index: int) -> Control:
 	]
 	stats.position = Vector2(12, 124)
 	stats.size = Vector2(w - 24, 40)
-	stats.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	stats.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	stats.add_theme_color_override("font_color", TEXT)
 	card.add_child(stats)
+
+	# Leader star, top-left — the same glyph the overworld menu's card uses.
+	var star := Label.new()
+	star.name = "LeaderStar"
+	star.text = "★" if index == leader_index else ""
+	star.position = Vector2(6, 4)
+	star.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	star.add_theme_color_override("font_color", Color.YELLOW)
+	card.add_child(star)
 
 	# AUTO badge in card top-right — reflects spotlight engine's autobattle_locked.
 	# Debug override (GameState.debug_all_pcs_unlocked) is honored at the UI gate
@@ -212,7 +233,7 @@ func _build_card(member, w: float, h: float, index: int) -> Control:
 		badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		badge.position = Vector2(w - 50, 4)
 		badge.size = Vector2(46, 14)
-		badge.add_theme_font_size_override("font_size", TextScale.scaled(9))
+		badge.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		badge.add_theme_color_override("font_color", AUTO_BADGE_TEXT)
 		card.add_child(badge)
 
@@ -248,7 +269,7 @@ func _add_bar(parent: Control, x: float, y: float, w: float, h: float, cur: int,
 	txt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	txt.position = Vector2(x, y - 2)
 	txt.size = Vector2(w, h + 4)
-	txt.add_theme_font_size_override("font_size", TextScale.scaled(10))
+	txt.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	txt.add_theme_color_override("font_color", Color(0.85, 0.35, 0.35) if caption != "" else TEXT)
 	parent.add_child(txt)
 
@@ -280,7 +301,7 @@ func _rebuild_detail() -> void:
 	ailment.position = Vector2(16, maxf(8.0, _detail_panel.size.y - 22.0))
 	ailment.size = Vector2(maxf(32.0, _detail_panel.size.x - 32.0), 16)
 	ailment.clip_text = true
-	ailment.add_theme_font_size_override("font_size", TextScale.scaled(12))
+	ailment.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	ailment.add_theme_color_override("font_color", Color(0.85, 0.45, 0.9))
 	_detail_panel.add_child(ailment)
 
@@ -299,19 +320,23 @@ func _build_equipment_column(member, x: float, y: float, w: float, h: float) -> 
 	section_title.add_theme_color_override("font_color", LABEL)
 	_detail_panel.add_child(section_title)
 
+	## ⛔ THE STRIDE IS WHAT THE ROW ACTUALLY USED, NOT A FIXED 44. A row draws its slot label
+	## at y, the item name at y+32 and the description at y+32 — so a description that wraps to
+	## two lines reaches y+56 and lands ON TOP of the next slot's label at y+44. Rendered with
+	## The Returned Sword equipped, "Armor" and the description's second line are overprinted
+	## into unreadable mush. 44 was only ever enough for a one-line description.
 	var cy := y + 28.0
-	_add_equipment_row("Weapon", member.equipped_weapon if "equipped_weapon" in member else "", WEAPON_COLOR, x, cy, w)
-	cy += 44
-	_add_equipment_row("Armor", member.equipped_armor if "equipped_armor" in member else "", ARMOR_COLOR, x, cy, w)
-	cy += 44
+	cy += _add_equipment_row("Weapon", member.equipped_weapon if "equipped_weapon" in member else "", WEAPON_COLOR, x, cy, w)
+	cy += _add_equipment_row("Armor", member.equipped_armor if "equipped_armor" in member else "", ARMOR_COLOR, x, cy, w)
 	_add_equipment_row("Accessory", member.equipped_accessory if "equipped_accessory" in member else "", ACCESSORY_COLOR, x, cy, w)
 
 
-func _add_equipment_row(slot_label: String, item_id: String, color: Color, x: float, y: float, w: float) -> void:
+## Returns the vertical space this row consumed, so the caller can place the next one below it.
+func _add_equipment_row(slot_label: String, item_id: String, color: Color, x: float, y: float, w: float) -> float:
 	var slot := Label.new()
 	slot.text = slot_label
 	slot.position = Vector2(x, y)
-	slot.add_theme_font_size_override("font_size", TextScale.scaled(11))
+	slot.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	slot.add_theme_color_override("font_color", MUTED)
 	_detail_panel.add_child(slot)
 
@@ -330,15 +355,27 @@ func _add_equipment_row(slot_label: String, item_id: String, color: Color, x: fl
 	name_label.add_theme_color_override("font_color", color)
 	_detail_panel.add_child(name_label)
 
-	if item_desc != "":
-		var desc := Label.new()
-		desc.text = item_desc
-		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc.position = Vector2(x, y + 32)
-		desc.size = Vector2(w, 30)
-		desc.add_theme_font_size_override("font_size", TextScale.scaled(10))
-		desc.add_theme_color_override("font_color", MUTED)
-		_detail_panel.add_child(desc)
+	if item_desc == "":
+		return 44.0
+
+	var desc := Label.new()
+	desc.text = item_desc
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.position = Vector2(x, y + 32)
+	desc.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	desc.add_theme_color_override("font_color", MUTED)
+	_detail_panel.add_child(desc)
+	## Measured AFTER add_child so the theme font resolves, and the row's height comes from the
+	## wrapped text rather than from a guess. 30 was the band; 44 was the stride; neither moved
+	## when the text needed a second line.
+	var fnt: Font = desc.get_theme_font("font")
+	var fsz: int = desc.get_theme_font_size("font_size")
+	var wrapped: Vector2 = Vector2(w, 14.0)
+	if fnt != null:
+		wrapped = fnt.get_multiline_string_size(item_desc, HORIZONTAL_ALIGNMENT_LEFT, w, fsz)
+	var desc_h: float = maxf(wrapped.y, 14.0)
+	desc.size = Vector2(w, desc_h)
+	return maxf(44.0, 32.0 + desc_h + 6.0)
 
 
 func _build_abilities_column(member, x: float, y: float, w: float, h: float) -> void:
@@ -363,17 +400,21 @@ func _build_abilities_column(member, x: float, y: float, w: float, h: float) -> 
 		var none := Label.new()
 		none.text = "— None learned —"
 		none.position = Vector2(x, cy)
-		none.add_theme_font_size_override("font_size", TextScale.scaled(11))
+		none.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		none.add_theme_color_override("font_color", MUTED)
 		_detail_panel.add_child(none)
 		cy += 20
 	else:
 		for ability_id in abilities:
 			var row := Label.new()
+			var icon := AbilityIcons.make_rect(str(ability_id), 16)
+			icon.name = "AbilityIcon_%s" % ability_id
+			icon.position = Vector2(x, cy)
+			_detail_panel.add_child(icon)
 			row.text = "• " + _resolve_ability_name(str(ability_id))
-			row.position = Vector2(x, cy)
-			row.size = Vector2(w, 16)
-			row.add_theme_font_size_override("font_size", TextScale.scaled(12))
+			row.position = Vector2(x + 20, cy)
+			row.size = Vector2(w - 20, 16)
+			row.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			row.add_theme_color_override("font_color", TEXT)
 			_detail_panel.add_child(row)
 			cy += 18
@@ -393,7 +434,7 @@ func _build_abilities_column(member, x: float, y: float, w: float, h: float) -> 
 		var none_p := Label.new()
 		none_p.text = "— None equipped —"
 		none_p.position = Vector2(x, cy)
-		none_p.add_theme_font_size_override("font_size", TextScale.scaled(11))
+		none_p.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		none_p.add_theme_color_override("font_color", MUTED)
 		_detail_panel.add_child(none_p)
 	else:
@@ -402,7 +443,7 @@ func _build_abilities_column(member, x: float, y: float, w: float, h: float) -> 
 			row.text = "◦ " + _resolve_passive_name(str(passive_id))
 			row.position = Vector2(x, cy)
 			row.size = Vector2(w, 16)
-			row.add_theme_font_size_override("font_size", TextScale.scaled(12))
+			row.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			row.add_theme_color_override("font_color", TEXT)
 			_detail_panel.add_child(row)
 			cy += 18
@@ -411,20 +452,24 @@ func _build_abilities_column(member, x: float, y: float, w: float, h: float) -> 
 
 
 func _job_label(member) -> String:
-	# Tick 207: cascade name → prettified id → "(no job)". Pre-fix the bare "Job" fallback looked like a UI label, not a value, so a briefly-unassigned or data-drifted combatant rendered as the literal word "Job" in their card.
+	# Tick 207 cascade, world-first since 2026-11-05 (cowir-story canon): a job the game KNOWS reads as THIS world names it,
+	# else its stored name, else its id title-cased (tick 204's _format_id), else the explicit "(no job)".
 	if "job" in member and member.job != null:
+		var jid := ""
+		var stored := ""
 		if member.job is Dictionary:
-			if member.job.has("name") and str(member.job["name"]) != "":
-				return str(member.job["name"])
-			if member.job.has("id") and str(member.job["id"]) != "":
-				return _format_id(str(member.job["id"]))
+			jid = str(member.job.get("id", ""))
+			stored = str(member.job.get("name", ""))
 		elif member.job is Object:
-			if "name" in member.job and str(member.job.name) != "":
-				return str(member.job.name)
-			if "id" in member.job and str(member.job.id) != "":
-				return _format_id(str(member.job.id))
+			jid = str(member.job.id) if "id" in member.job else ""
+			stored = str(member.job.name) if "name" in member.job else ""
+		if jid != "" and not JobSystem.get_job(jid).is_empty():
+			return Combatant.job_display_name_for_id(jid)
+		if stored != "":
+			return stored
+		if jid != "":
+			return _format_id(jid)
 	return "(no job)"
-
 
 func _get_level(member) -> int:
 	if "job_level" in member:
@@ -455,7 +500,7 @@ func _format_id(id: String) -> String:
 func _resolve_ability_name(ability_id: String) -> String:
 	if ability_id == "":
 		return ""
-	var js: Node = get_node_or_null("/root/JobSystem")
+	var js: Node = get_node_or_null("/root/JobSystem") if is_inside_tree() else null
 	if js != null and js.has_method("get_ability"):
 		var data: Dictionary = js.get_ability(ability_id)
 		if not data.is_empty() and data.has("name"):
@@ -466,7 +511,7 @@ func _resolve_ability_name(ability_id: String) -> String:
 func _resolve_passive_name(passive_id: String) -> String:
 	if passive_id == "":
 		return ""
-	var ps: Node = get_node_or_null("/root/PassiveSystem")
+	var ps: Node = get_node_or_null("/root/PassiveSystem") if is_inside_tree() else null
 	if ps != null and ps.has_method("get_passive"):
 		var data: Dictionary = ps.get_passive(passive_id)
 		if not data.is_empty() and data.has("name"):
@@ -478,7 +523,7 @@ func _resolve_equipment(item_id: String) -> Dictionary:
 	## Best-effort lookup: try EquipmentSystem, then item data files.
 	# Engine.has_singleton("EquipmentSystem") is ALWAYS FALSE for autoloads in
 	# Godot 4 — fetch the autoload via the scene tree root.
-	var eq: Node = get_node_or_null("/root/EquipmentSystem")
+	var eq: Node = get_node_or_null("/root/EquipmentSystem") if is_inside_tree() else null
 	if eq != null:
 		for method in ["get_item", "get_weapon", "get_armor", "get_accessory"]:
 			if eq.has_method(method):
@@ -542,9 +587,57 @@ func _input(event: InputEvent) -> void:
 		if SoundManager:
 			SoundManager.play_ui("menu_move")
 		get_viewport().set_input_as_handled()
+	# L/R cycle the member and WRAP (the d-pad clamps at the row's ends: it is moving across cards).
+	elif event.is_action_pressed("battle_defer") and not event.is_echo():
+		if not _shoulder_held:
+			_shoulder_held = true
+			_cycle_member(-1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("battle_advance") and not event.is_echo():
+		if not _shoulder_held:
+			_shoulder_held = true
+			_cycle_member(1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_released("battle_defer") or event.is_action_released("battle_advance"):
+		_shoulder_held = false
+	elif event.is_action_pressed("ui_accept") and not event.is_echo():
+		_choose_leader()
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_cancel") and not event.is_echo():
 		_close()
 		get_viewport().set_input_as_handled()
+
+
+func _process(_delta: float) -> void:
+	# Self-heal: a release swallowed by a rebuild must not stick the gate.
+	if _shoulder_held and not Input.is_action_pressed("battle_defer") and not Input.is_action_pressed("battle_advance"):
+		_shoulder_held = false
+
+
+func _cycle_member(dir: int) -> void:
+	if party.size() < 2:
+		return
+	focused_index = wrapi(focused_index + dir, 0, party.size())
+	_update_focus()
+	_rebuild_detail()
+	if SoundManager:
+		SoundManager.play_ui("menu_move")
+
+
+## Confirm: the focused member leads on the overworld. Already leading = refusal cue.
+func _choose_leader() -> void:
+	if party.is_empty() or focused_index < 0 or focused_index >= party.size() or focused_index == leader_index:
+		if SoundManager:
+			SoundManager.play_ui("menu_error")
+		return
+	leader_index = focused_index
+	for i in _cards.size():
+		var star := (_cards[i] as Control).get_node_or_null("LeaderStar") as Label
+		if star:
+			star.text = "★" if i == leader_index else ""
+	leader_chosen.emit(leader_index)
+	if SoundManager:
+		SoundManager.play_ui("menu_select")
 
 
 func _close() -> void:

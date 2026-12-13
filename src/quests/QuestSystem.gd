@@ -101,11 +101,34 @@ func get_active() -> Array:
 	return get_by_state("active")
 
 
+## ⛔ AUTHORED AHEAD OF ITS EMITTER. A custom objective advances ONLY through `notify_flag`, so a
+## quest whose `required_flag` nothing in src/ or data/cutscenes/ ever sets can be ACCEPTED and then
+## never advances — and there is no abandon, so it sits in the log and on the HUD tracker forever.
+##
+## ⚠️ MEASURED on this tree: 17 of 48 custom objectives across 10 quests had no emitter of any form,
+## and THREE of those quests were reachably offerable from a PLACED giver —
+## `world4_the_watercolors` (Shift Foreman Grix, Rivet Row, no prereq), `world5_termination_condition`
+## (the Firewall Attendant, Node Prime, no prereq) and `world4_form_exception_alpha` (Dorrit, once
+## the W4 chapter-2 cutscene has run). Talk, accept, and the quest is permanently stuck on step 2.
+##
+## 🔑 `markerless` was not enough: it suppresses the "!" in `giver_business_kind` and leaves the
+## OFFER intact, so the quest is still acceptable by walking up and pressing the button.
+## `wiring_pending` withholds the quest itself, and comes off in the same commit as its emitter —
+## `test_a_custom_objective_has_an_emitter.gd` fails BOTH ways, so the key cannot outlive the gap
+## it documents, or hide content that has since been wired.
+## The ONLY reader of the key. Both consumers come through here so a rename cannot half-land,
+## and so one mutation of this line can prove the whole gate.
+func is_wiring_pending(quest_id: String) -> bool:
+	return bool(get_quest(quest_id).get("wiring_pending", false))
+
+
 ## A quest is offerable when unstarted and its prereq flag (if any) is set.
 ## The giver's spawn_flag gates NPC VISIBILITY (plumbing side), not the offer.
 func is_offerable(quest_id: String) -> bool:
 	var q: Dictionary = get_quest(quest_id)
 	if q.is_empty() or get_state(quest_id) != "":
+		return false
+	if is_wiring_pending(quest_id):
 		return false
 	var prereq: String = q.get("prereq_flag", "")
 	return prereq == "" or _flag(prereq)
@@ -167,7 +190,21 @@ func _complete_quest(quest_id: String) -> void:
 		SoundManager.play_music("stinger_quest_complete")
 	# Chain-quest cinematic (Orrery): stash only — the dialogue tail flushes it from a clean stack
 	_pending_completion_cutscene = chained
+	_record_quest_complete_event(quest_id, q)
 	quest_state_changed.emit(quest_id, "complete")
+
+
+## The finished quest as an EventLog fact, so an NPC's prompt can name it.
+func _record_quest_complete_event(quest_id: String, q: Dictionary) -> void:
+	var summary: String = EventLog.quest_complete_summary(str(q.get("title", "")))
+	if summary == "" or GameState.event_log == null:
+		return
+	var giver: Variant = q.get("giver", {})
+	GameState.event_log.record(
+		EventLog.TYPE_QUEST_COMPLETE,
+		summary,
+		{"quest_id": quest_id, "giver": str((giver as Dictionary).get("npc_id", "")) if giver is Dictionary else ""}
+	)
 
 
 ## Fires the stashed turn-in cinematic. Awaitable: holds the caller (and its movement lock) until the cutscene ends. Idempotent — clears the stash before playing.
@@ -252,6 +289,8 @@ func _route_reward_to_equipment_pool(game_loop, item_id: String, count: int) -> 
 	## The pool is a multiset — equip_from_pool erases one entry, so count copies need count entries.
 	for _i in range(maxi(1, count)):
 		game_loop.equipment_pool[pool_key].append(item_id)
+	if GameState:
+		GameState.note_acquired(item_id)
 	return true
 
 
@@ -309,6 +348,28 @@ const DIALOGUE_EMITTERS: Dictionary = {
 		{"quest": "world2_forms_in_triplicate", "flag": "quest_world2_forms_in_triplicate_complaints_processed"},
 	],
 }
+
+## Choice emitters: the current custom objective authors `choices` (label, optional requires_item, lines, optional sets); the player
+## picks one at this NPC, its lines play, its `sets` variant flag and the step's flag are set. Cancel leaves the step open.
+const CHOICE_EMITTERS: Dictionary = {
+	"last_shopkeeper_w6": [
+		{"quest": "world6_the_last_thing", "flag": "quest_world6_the_last_thing_items_recalled"},
+	],
+	"firewall_attendant_w5": [
+		{"quest": "world5_termination_condition", "flag": "quest_world5_termination_condition_signal_sent"},
+	],
+	"race_condition_pair": [
+		{"quest": "world5_mutual_exclusion", "flag": "quest_world5_mutual_exclusion_resolved"},
+	],
+	"memory_leak_district": [
+		{"quest": "world5_allocated_never_freed", "flag": "quest_world5_allocated_never_freed_resolved"},
+	],
+	## `beats` instead of `choices`: one unheard beat per talk, any order, and the step flag waits for all of them.
+	"traveler_w6": [
+		{"quest": "world6_before_she_left", "flag": "quest_world6_before_she_left_fragments_gathered"},
+	],
+}
+
 
 ## Talk-tally emitters: a custom objective satisfied by talking to ALL NPCs in
 ## a set (any order) — the conversational sibling of the chicken 7-catch.
@@ -437,6 +498,18 @@ func giver_business_kind(npc_id: String) -> String:
 	return ""
 
 
+## After the turn-in a giver has no business, so it falls back to its own lines. A quest may author dialogue.idle_after_complete for that.
+func idle_after_complete_for(npc_id: String) -> Array:
+	for qid in _quests:
+		var q: Dictionary = _quests[qid]
+		if q.get("giver", {}).get("npc_id", "") != npc_id or get_state(qid) != "complete":
+			continue
+		var lines: Variant = (q.get("dialogue", {}) as Dictionary).get("idle_after_complete", [])
+		if lines is Array and not (lines as Array).is_empty():
+			return lines
+	return []
+
+
 func _giver_quest_for(npc_id: String) -> String:
 	## Remembered, never preferred: live business (offerable/active) still returns immediately,
 	## so a giver who somehow owned both would offer the quest rather than refuse a locked one.
@@ -451,6 +524,10 @@ func _giver_quest_for(npc_id: String) -> String:
 			return qid
 		## Prereq-locked WITH an authored refusal. Without this, run_giver_dialogue's locked
 		## branch is unreachable and the Orrery arc's four out-of-sequence lines never play.
+		## A withheld quest skips the locked refusal too — its giver has no business at all,
+		## rather than an in-voice "not yet" for a gate that does not exist in the data.
+		if is_wiring_pending(qid):
+			continue
 		if locked_fallback == "" and get_state(qid) == "" and (q.get("dialogue", {}) as Dictionary).has("locked"):
 			locked_fallback = qid
 	return locked_fallback
@@ -471,8 +548,9 @@ func run_giver_dialogue(npc_id: String, npc: Node) -> void:
 		var other_qid := notify_talk(npc_id)
 		if other_qid != "":
 			await run_completion_dialogue(other_qid, npc)
-		await _play_lines(npc, dlg.get("offer", []))
+		var held: Node = await _play_lines(npc, dlg.get("offer", []), true)
 		var accepted := await _prompt_accept(npc, q)
+		_dismiss_held_dialogue(held)
 		if accepted:
 			accept(qid)
 			await _play_lines(npc, dlg.get("accept", []))
@@ -485,11 +563,12 @@ func run_giver_dialogue(npc_id: String, npc: Node) -> void:
 		await _play_lines(npc, dlg.get("locked", []))
 		return
 
-	# Active: is the current objective a talk targeting this giver?
+	# Active: a choice this NPC answers comes first, so the talk that follows it can complete the next step.
+	await _run_choice_emitter(npc_id, npc)
 	var completed_qid := notify_talk(npc_id)
 	if completed_qid == qid:
 		await _play_lines(npc, dlg.get("ready_to_turn_in", []))
-		await _play_lines(npc, dlg.get("complete", []))
+		await _play_lines(npc, completion_lines(qid))
 		await _play_site_job_beat(qid, npc)
 		await _announce_rewards(npc)
 		await _flush_completion_cutscene()
@@ -502,13 +581,23 @@ func run_giver_dialogue(npc_id: String, npc: Node) -> void:
 	await _play_lines(npc, dlg.get("in_progress", []))
 
 
+## A path's own ending: dialogue "complete_<path>" plays when quest_<id>_<path> is set, else "complete".
+func completion_lines(quest_id: String) -> Array:
+	var dlg: Dictionary = get_quest(quest_id).get("dialogue", {})
+	for key in dlg.keys():
+		var k: String = str(key)
+		if k.begins_with("complete_") and _flag("quest_%s_%s" % [quest_id, k.trim_prefix("complete_")]):
+			return dlg[key]
+	return dlg.get("complete", [])
+
+
 ## Completion presentation for non-giver final NPCs (notify_talk returned
 ## a quest the plumbing wants narrated by the current NPC).
 func run_completion_dialogue(quest_id: String, npc: Node) -> void:
 	var q: Dictionary = get_quest(quest_id)
 	var dlg: Dictionary = q.get("dialogue", {})
 	await _play_lines(npc, dlg.get("ready_to_turn_in", []))
-	await _play_lines(npc, dlg.get("complete", []))
+	await _play_lines(npc, completion_lines(quest_id))
 	await _play_site_job_beat(quest_id, npc)
 	await _announce_rewards(npc)
 	await _flush_completion_cutscene()
@@ -522,9 +611,9 @@ func _play_site_job_beat(quest_id: String, npc: Node) -> void:
 		await _play_lines(npc, [{"text": beat, "theme": "villager"}])
 
 
-func _play_lines(npc: Node, lines: Array) -> void:
+func _play_lines(npc: Node, lines: Array, keep_visible: bool = false) -> Node:
 	if lines.is_empty():
-		return
+		return null
 	var NPCDialogueClass = load("res://src/cutscene/NPCDialogue.gd")
 	var dlg = NPCDialogueClass.new()
 	npc.add_child(dlg)
@@ -538,13 +627,105 @@ func _play_lines(npc: Node, lines: Array) -> void:
 			# eating any authored portrait before story ever wrote one.
 			"portrait": l.get("portrait", l.get("theme", "villager")),
 		})
-	await dlg.say_lines(shaped)
+	await dlg.say_lines(shaped, keep_visible)
+	if not keep_visible:
+		dlg.queue_free()
+		return null
+	return dlg
+
+
+func _dismiss_held_dialogue(dlg: Node) -> void:
+	if dlg == null or not is_instance_valid(dlg):
+		return
+	if dlg.has_method("dismiss_held_line"):
+		dlg.dismiss_held_line()
 	dlg.queue_free()
 
 
 ## Accept/Decline via the shared DialogueChoiceMenu (same UI the LLM
 ## conversations use). Cancel (B) counts as decline.
 func _prompt_accept(npc: Node, q: Dictionary) -> bool:
+	var accept_label: String = "Accept \"%s\"" % q.get("title", "the quest")
+	return await _present_choices(npc, "QuestOfferChoice", [accept_label, "Not now"]) == accept_label
+
+
+## Offers the current objective's authored choices; true when one was taken and its flag set.
+func _run_choice_emitter(npc_id: String, npc: Node) -> bool:
+	for emitter in CHOICE_EMITTERS.get(npc_id, []):
+		var qid: String = emitter["quest"]
+		var flag: String = emitter["flag"]
+		if get_state(qid) != "active" or _flag(flag):
+			continue
+		var obj: Dictionary = _objective(get_quest(qid), get_objective_index(qid))
+		if obj.get("type", "") != "custom" or obj.get("required_flag", "") != flag:
+			continue
+		if obj.has("beats"):
+			return await _run_beats(qid, flag, obj, npc)
+		var offered: Array = []
+		var labels: Array = []
+		for c in obj.get("choices", []):
+			var need: String = str(c.get("requires_item", ""))
+			if need == "" or _holds_item(need):
+				offered.append(c)
+				labels.append(str(c.get("label", "")))
+		if offered.is_empty():
+			push_warning("[QuestSystem] %s: no authored choice is open to this party, so %s cannot be set" % [qid, flag])
+			continue
+		var i: int = labels.find(await _present_choices(npc, "QuestChoice", labels))
+		if i < 0:
+			return false
+		await _play_lines(npc, offered[i].get("lines", []))
+		var gift: String = str(offered[i].get("grants_item", ""))
+		if gift != "":
+			await _grant_choice_item(npc, gift)
+		var variant: String = str(offered[i].get("sets", ""))
+		if variant != "":
+			GameState.set_story_flag(variant)
+		GameState.set_story_flag(flag)
+		notify_flag(flag)
+		return true
+	return false
+
+
+## A choice's own keepsake (`grants_item`), given and announced the moment it is chosen, not at the turn-in.
+func _grant_choice_item(npc: Node, iid: String) -> void:
+	var game_loop = get_tree().root.get_node_or_null("GameLoop")
+	if game_loop == null or not ("party" in game_loop) or game_loop.party.is_empty() or not game_loop.party[0].has_method("add_item"):
+		push_warning("[QuestSystem] no party to hold the chosen item '%s'" % iid)
+		return
+	if ItemSystem and ItemSystem.get_item(iid).is_empty():
+		push_warning("[QuestSystem] chosen item '%s' does not resolve in items.json" % iid)
+	game_loop.party[0].add_item(iid, 1)
+	await _play_lines(npc, [{"speaker": "", "text": "Received: %s." % _item_display_name(iid), "theme": "narrator"}])
+
+
+## The flag a heard beat leaves, so a beat is offered once and survives a save.
+static func beat_flag(quest_id: String, beat_id: String) -> String:
+	return "quest_%s_beat_%s" % [quest_id, beat_id]
+
+
+## Offers the beats not yet heard; the one picked plays and is remembered. Cancel keeps every beat already heard.
+func _run_beats(qid: String, flag: String, obj: Dictionary, npc: Node) -> bool:
+	var unheard: Array = []
+	var labels: Array = []
+	for b in obj.get("beats", []):
+		if not _flag(beat_flag(qid, str(b.get("id", "")))):
+			unheard.append(b)
+			labels.append(str(b.get("label", "")))
+	if not unheard.is_empty():
+		var i: int = labels.find(await _present_choices(npc, "QuestChoice", labels))
+		if i < 0:
+			return false
+		await _play_lines(npc, unheard[i].get("lines", []))
+		GameState.set_story_flag(beat_flag(qid, str(unheard[i].get("id", ""))))
+		if unheard.size() > 1:
+			return true
+	GameState.set_story_flag(flag)
+	notify_flag(flag)
+	return true
+
+
+func _present_choices(npc: Node, menu_name: String, labels: Array) -> String:
 	var ui_layer := CanvasLayer.new()
 	ui_layer.layer = 60
 	var root_attach: Node = get_tree().current_scene
@@ -552,15 +733,22 @@ func _prompt_accept(npc: Node, q: Dictionary) -> bool:
 		root_attach = npc
 	root_attach.add_child(ui_layer)
 	var menu := DialogueChoiceMenu.new()
-	menu.name = "QuestOfferChoice"
+	menu.name = menu_name
 	ui_layer.add_child(menu)
-	var accept_label: String = "Accept \"%s\"" % q.get("title", "the quest")
-	var chosen: String = await menu.present([accept_label, "Not now"])
+	var chosen: String = await menu.present(labels)
 	if is_instance_valid(menu):
 		menu.queue_free()
 	if is_instance_valid(ui_layer):
 		ui_layer.queue_free()
-	return chosen == accept_label
+	return chosen
+
+
+func _holds_item(iid: String) -> bool:
+	var game_loop = get_tree().root.get_node_or_null("GameLoop")
+	if game_loop == null or not ("party" in game_loop) or game_loop.party.is_empty():
+		return false
+	var member = game_loop.party[0]
+	return "inventory" in member and int(member.inventory.get(iid, 0)) > 0
 
 
 ## ── Internals ──

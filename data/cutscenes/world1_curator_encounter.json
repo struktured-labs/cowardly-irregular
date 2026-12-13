@@ -1,5 +1,6 @@
 {
   "id": "world1_curator_encounter",
+  "keep_music": true,
   "title": "The Curator of the Flame",
   "world": 1,
   "trigger": "world1_curator_pre_fight",

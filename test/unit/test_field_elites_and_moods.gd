@@ -267,15 +267,10 @@ func test_the_bestiary_is_reached_by_the_static_call_not_a_node_lookup() -> void
 
 ## The solo-elite guard depends on that lookup, so it was inert in all six worlds.
 func test_an_elite_is_recognised_as_one() -> void:
-	var scene = load("res://src/exploration/OverworldScene.gd").new()
-	var vp := SubViewport.new()
-	vp.size = Vector2i(64, 64)
-	add_child_autofree(vp)
-	vp.add_child(scene)
-	await get_tree().physics_frame
-	assert_true(scene._is_field_elite("dark_knight"),
+	## One shared rule since the six overworld copies collapsed into MonsterSpawner (lane/one-roamer-touch-rule).
+	assert_true(MonsterSpawner.is_field_elite("dark_knight"),
 		"the authored field elite must be recognised, or it spawns with the 0-2 random duplicates any roamer gets")
-	assert_false(scene._is_field_elite("goblin"),
+	assert_false(MonsterSpawner.is_field_elite("goblin"),
 		"CONTROL: an ordinary monster must not be treated as an elite")
 
 ## ELITE IS A PROPERTY OF THE SPAWN, NOT OF THE SPECIES -- the distinction the data model
@@ -435,3 +430,29 @@ func test_fear_is_a_disposition_so_a_world_always_has_both_kinds() -> void:
 				break
 		assert_true(found_bold, "CONTROL: the sweep must actually find a bold monster, or the assert above never ran")
 		gs.player_party = saved
+
+
+## An elite's tell names it above "It is watching you.", centred on it, and grows upward rather than onto the sprite.
+func _watched_tell(species: String) -> Label:
+	var m := _make(true)
+	m.monster_id = species
+	var player := FakePlayer.new()
+	add_child_autofree(player)
+	player.global_position = m.global_position + Vector2(40, 0)
+	m.set_player_ref(player)
+	m._tick_elite_watch()
+	return m._tell
+
+
+func test_an_elite_names_itself_above_its_line() -> void:
+	var db: Dictionary = _read_json("res://data/monsters.json")
+	var shown: String = str(db.get("brass_golem", {}).get("name", ""))
+	assert_ne(shown, "", "CONTROL: brass_golem has a display name in monsters.json")
+	var named: Label = _watched_tell("brass_golem")
+	assert_true(named.visible, "CONTROL: a player in range shows the tell")
+	assert_eq(named.text, "%s\n%s" % [shown, load(RM).ELITE_PROMPT_TEXT], "the elite says what it is before you choose to fight it")
+	assert_almost_eq(named.position.x + named.size.x / 2.0, 0.0, 1.0, "the tell is centred on the elite")
+	var bare: Label = _watched_tell("no_such_species")
+	assert_eq(bare.text, load(RM).ELITE_PROMPT_TEXT, "an unknown species keeps the line alone")
+	assert_gt(named.get_line_count(), bare.get_line_count(), "CONTROL: the named tell is taller")
+	assert_almost_eq(named.position.y + named.size.y, bare.position.y + bare.size.y, 1.0, "a second line grows upward, never down onto the sprite")

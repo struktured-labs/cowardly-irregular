@@ -27,10 +27,13 @@ const MONSTERS := "res://data/monsters.json"
 
 ## Composed keys no bed answers. This fails if the set GROWS (a fight went themeless) or
 ## SHRINKS (the bed landed — delete the entry, the fallback is no longer its story).
-const THEMELESS := {
-	"boss_arbiter_steampunk": "staged in tools/music_prompts.json, awaiting the Suno login",
-	"boss_curator_steampunk": "staged in tools/music_prompts.json, awaiting the Suno login",
-}
+## Emptied 2026-11-30 (lane/music-themes): boss_arbiter_steampunk and boss_curator_steampunk
+## shipped, so all 24 composed keys now name a bed. The fallback arm below is still worth
+## pinning -- a fifth role or seventh world would land on it -- so it probes a synthetic key.
+const THEMELESS := {}
+
+## A composed key that will never be authored: same shape BattleScene builds, no manifest entry.
+const UNTHEMED_PROBE := "boss_unthemed_probe_steampunk"
 
 var _world_before: int = 1
 
@@ -99,7 +102,7 @@ func test_every_masterite_fight_composes_a_key_a_bed_answers() -> void:
 	missing.sort()
 
 	var expected: Array[String] = []
-	for k in THEMELESS.keys():
+	for k in (THEMELESS as Dictionary).keys():
 		expected.append(str(k))
 	expected.sort()
 	assert_eq(missing, expected,
@@ -114,7 +117,9 @@ func test_a_themeless_masterite_still_sounds_like_a_boss() -> void:
 		await get_tree().process_frame
 	assert_eq(_bed_file(), "dungeon_steampunk.ogg", "CONTROL: the corridor bed is what's playing when the fight starts")
 
-	SoundManager.play_music("boss_curator_steampunk")
+	assert_false(_json(MANIFEST).get("tracks", {}).has(UNTHEMED_PROBE),
+		"CONTROL: the probe key must stay unauthored or this arm measures a real bed")
+	SoundManager.play_music(UNTHEMED_PROBE)
 	for i in range(3):
 		await get_tree().process_frame
 	assert_eq(_bed_file(), "boss_steampunk.ogg",

@@ -31,6 +31,7 @@ var cancel_all_next_turn: bool = false
 
 ## Max profiles per character (GBA-like limit)
 const MAX_PROFILES_PER_CHARACTER: int = 8
+const PROFILE_NAME_MAX := 16  # the rename keyboard's cap; every profile-name writer applies it via cap_profile_name
 
 ## character_id → job_id for the named starter party. Item 13: used to seed
 ## real Defensive/Aggressive preset profiles from AutobattleRuleTemplates
@@ -97,8 +98,12 @@ const CONDITION_TYPES = {
 	"enemy_has_status": "Enemy Has Status",
 	"not_enemy_has_status": "No Enemy Has Status",
 	"enemy_weak_to": "Enemy Weak To",
+	"enemy_resists": "Enemy Resists",
+	"enemy_charging": "Enemy Charging",
+	"enemy_signature_in": "Enemy Signature In",
 	"ally_mp_percent": "Ally MP %",
 	"ally_dead": "Ally Is Down",
+	"ally_fallen": "Allies Fallen",
 	"is_night": "Is Night",
 	"weather": "Weather Is",
 	"has_buff": "Has Buff",
@@ -113,7 +118,7 @@ const CONDITION_TYPES = {
 ## ⚠️ setup_complete is nullary BY BEHAVIOUR (:392 reads active_buffs and current_ap, never
 ## op or value) but the prompt grammar lists only the other three. Derived from the arms,
 ## not from the grammar, because the arms are what decides at runtime.
-const NULLARY_CONDITIONS: Array[String] = ["ally_dead", "is_night", "always", "setup_complete"]
+const NULLARY_CONDITIONS: Array[String] = ["ally_dead", "is_night", "always", "setup_complete", "enemy_charging"]
 
 ## String-based operators
 const OPERATORS = {
@@ -144,6 +149,8 @@ const TARGET_TYPES = {
 	"weakest_to_ability": "Exploit Weakness",
 	"lowest_hp_ally": "Lowest HP Ally",
 	"all_allies": "All Allies",
+	"single_ally": "One Ally",
+	"dead_ally": "Fallen Ally",
 	"self": "Self"
 }
 
@@ -409,6 +416,34 @@ func _evaluate_grid_condition(combatant: Combatant, condition: Dictionary) -> bo
 					return true
 			return false
 
+		## The other half of the weakness read: don't open with fire when anything on the field shrugs it off.
+		"enemy_resists":
+			var resisted: String = str(condition.get("element", ""))
+			if resisted == "":
+				return false
+			for enemy in _get_enemies_for(combatant):
+				if resisted in enemy.elemental_resistances:
+					return true
+			return false
+
+		## A boss on a cadence clock is gathering its signature right now (BossCadence; the charge turn telegraphs it).
+		"enemy_charging":
+			for enemy in _get_enemies_for(combatant):
+				if BossCadence.is_charging(enemy.get_meta("_cadence", {})):
+					return true
+			return false
+
+		## Boss turns until the soonest signature release among living enemies; false when no enemy keeps a clock.
+		"enemy_signature_in":
+			var bm = get_node_or_null("/root/BattleManager")
+			var soonest := -1
+			for enemy in _get_enemies_for(combatant):
+				var cfg: Dictionary = bm._cadence_config(enemy) if bm != null and bm.has_method("_cadence_config") else {}
+				var t: int = BossCadence.turns_to_release(enemy.get_meta("_cadence", {}), cfg)
+				if t >= 0 and (soonest < 0 or t < soonest):
+					soonest = t
+			return soonest >= 0 and _compare_str(soonest, op, value)
+
 		"enemy_hp_percent":
 			var target = _get_lowest_hp_enemy(combatant)
 			if target:
@@ -443,7 +478,8 @@ func _evaluate_grid_condition(combatant: Combatant, condition: Dictionary) -> bo
 			return _compare_str(enemies.size(), op, value)
 
 		"ally_count":
-			var allies = _get_allies_for(combatant)
+			# Party members only: a guest beside them must not change what "ally count" has always meant (0..5).
+			var allies = _get_allies_for(combatant).filter(func(a): return not a.is_guest)
 			return _compare_str(allies.size(), op, value)
 
 		"item_count":
@@ -486,6 +522,11 @@ func _evaluate_grid_condition(combatant: Combatant, condition: Dictionary) -> bo
 			# rule actually means, and it is party-size independent.
 			return _get_dead_allies_for(combatant).size() > 0
 
+		"ally_fallen":
+			# Count of downed allies, so "if two are down, revive" is expressible without knowing
+			# the party size and inverting ally_count.
+			return _compare_str(_get_dead_allies_for(combatant).size(), op, value)
+
 		"is_night":
 			# msg 2916/2959 (cowir-ai grammar ruling): NULLARY and night-band ONLY — no operator, no value, no dusk. Truth condition is exactly GameState.is_night(), because shipping a rule vocabulary term whose meaning diverges from the identically-named engine method is a lying name: the player reads `is_night`, reasons from observed game behaviour, and gets a rule that fires on a band they didn't expect. If "at dusk" is ever wanted it's a SECOND nullary sibling (is_dusk), never a band parameter — a parameterized band can be malformed by the Rule Composer LLM ("midnight"), a nullary cannot.
 			var gs: Node = get_node_or_null("/root/GameState")
@@ -521,6 +562,7 @@ const CONDITION_REQUIRED_FIELD := {
 	"enemy_has_status": "status",
 	"not_enemy_has_status": "status",
 	"enemy_weak_to": "element",
+	"enemy_resists": "element",
 	"item_count": "item_id",
 	"has_buff": "stat",
 	"not_has_buff": "stat",
@@ -531,8 +573,8 @@ const CONDITION_REQUIRED_FIELD := {
 ## CONDITION_TYPES exactly — a type in neither is one validate_rule waves through unexamined.
 const CONDITION_NO_PAYLOAD := [
 	"hp_percent", "mp_percent", "ap", "enemy_hp_percent", "ally_hp_percent", "ally_mp_percent",
-	"turn", "enemy_count", "ally_count", "setup_complete", "is_night", "ally_dead", "always",
-	"volatility_band",
+	"turn", "enemy_count", "ally_count", "setup_complete", "is_night", "ally_dead", "ally_fallen", "always",
+	"volatility_band", "enemy_charging", "enemy_signature_in",
 ]
 
 
@@ -548,6 +590,18 @@ func validate_rule(rule: Dictionary, deep_check_character_id: String = "") -> Ar
 		errors.append("'actions' must be an array")
 	if errors.size() > 0:
 		return errors
+	## ⛔ A RULE-LEVEL `logic` OTHER THAN "AND" IS REFUSED, BECAUSE THE LIVE EVALUATOR
+	## IGNORES THE KEY. `_evaluate_grid_rule` hard-ANDs its conditions and never reads
+	## `logic`; the only function that honours it, `_evaluate_rule`, is dead (its own
+	## comment says so, and it has no caller in src/). `create_rule` writes
+	## `"logic": "AND"`, so the key IS part of the shared format — which is why a
+	## hand-edited or imported script could carry "OR", validate clean, and then fire
+	## only when EVERY condition held. Silently inverted, not rejected.
+	## The validator is the right layer: ScriptShareManager runs every imported rule
+	## through here, so the player hears about it at import instead of wondering why a
+	## rule never triggers.
+	if rule.has("logic") and str(rule["logic"]).strip_edges().to_upper() != "AND":
+		errors.append("rule 'logic' is '%s', but only 'AND' is evaluated — every condition must hold. For OR, split the rule into one rule per branch: rules are tried top-to-bottom and the first match wins, so separate rules ARE the or." % [rule["logic"]])
 	for c in rule["conditions"]:
 		if typeof(c) != TYPE_DICTIONARY:
 			errors.append("condition must be a dictionary: %s" % [c])
@@ -602,6 +656,12 @@ func validate_rule(rule: Dictionary, deep_check_character_id: String = "") -> Ar
 ## failure mode of that drift is a prompt that confidently teaches rules the
 ## validator then rejects.
 func get_deep_check_kit(character_id: String) -> Dictionary:
+	# He has no job: his kit is the fixed four, all free.
+	if character_id == CompanionData.ID:
+		var guest_costs: Dictionary = {}
+		for aid in CompanionData.KIT:
+			guest_costs[aid] = int(JobSystem.get_ability(aid).get("mp_cost", 0))
+		return {"resolved": true, "job_id": "", "kit": Array(CompanionData.KIT), "full_kit": Array(CompanionData.KIT), "max_mp": CompanionData.MAX_MP, "costs": guest_costs}
 	var job_id: String = _resolve_job_for_character(character_id)
 	var job: Dictionary = JobSystem.get_job(job_id)
 	if job.is_empty():
@@ -667,7 +727,15 @@ func _deep_check_rule(rule: Dictionary, character_id: String, reachability_only:
 				errors.append("unknown ability '%s'" % aid)
 				continue
 			if not (aid in kit):
-				errors.append("ability '%s' not in %s's level-1 kit" % [aid, job_id])
+				## ⛔ THE SUFFIX IS THE WHOLE POINT: THIS IS NOT A FIZZLE AND THIS LINT USED TO IMPLY IT
+				## WAS. `_action_can_be_attempted` refuses an ability the character has not learned, so
+				## the rule is SKIPPED and the next one runs -- no turn is consumed. The Cleric's three
+				## `esuna` rules sit above its antidote/echo_herbs rows precisely so a level-1 Cleric
+				## degrades to items, which it does. Read as a fizzle, this message sent me to redesign
+				## three rules whose runtime behaviour was already correct (cowir-main, 2026-10-27).
+				## The leading clause is unchanged because test_rule_composer_fizzle_deep_check asserts
+				## the substring; only the consequence is added.
+				errors.append("ability '%s' not in %s's level-1 kit — the rule is SKIPPED until learned, so a level-1 character never reaches it (a dead rule, NOT a fizzle)" % [aid, job_id])
 			var action_cost: int = int(ability.get("mp_cost", 0))
 			# Upgrades: baseline must be level-1-safe (above), each upgrade must be
 			# learnable somewhere in the job's roster, cost check uses worst case.
@@ -811,9 +879,34 @@ func _resolve_ability_upgrade(combatant: Combatant, action_def: Dictionary) -> S
 		var cand_id: String = str(candidate)
 		if cand_id == "":
 			continue
-		if _combatant_has_learned(combatant, cand_id):
+		if _upgrade_is_usable(combatant, cand_id):
 			chosen = cand_id
 	return chosen
+
+
+## AN UNAFFORDABLE UPGRADE BURNS THE TURN, so affordability belongs to RESOLUTION and not to a
+## guard. `JobSystem.can_use_ability` refuses on `current_mp < cost` and `_execute_ability` simply
+## returns -- no re-selection, no step down to the baseline, turn consumed.
+##
+## The `mp_percent` guard cannot carry this: `_deep_check_rule` sizes it with `ceili` against the
+## job's BASE pool, which is the MINIMUM SUFFICIENT percent and therefore has zero margin by
+## construction (firaga 32 of the Mage's 80 -> exactly 40), while `get_mp_percentage` divides by the
+## LIVE pool. Permanent `max_mp` injuries shrink the live pool and STACK unbounded -- Mana drain
+## wound 5 and Spirit fracture 7, scaled 1 + job_level * 0.05 -- so enough of them put the guard's
+## firing threshold below the spell's cost (cowir-music, 2026-10-27).
+##
+## Asking the SAME function execution asks is the point: it also honours `silence` and the passive
+## `mp_cost_multiplier` through `get_ability_mp_cost`, which a local `current_mp >= mp_cost` would
+## have gotten wrong. Resolution and execution now agree by construction rather than by matching
+## arithmetic in two places.
+func _upgrade_is_usable(combatant: Combatant, ability_id: String) -> bool:
+	if combatant == null or ability_id == "":
+		return false
+	## No JobSystem means no cost data, and an unknown cost is not evidence of unaffordability --
+	## refusing here would silently disable every upgrade, which is the defect this file just fixed.
+	if JobSystem == null:
+		return _combatant_has_learned(combatant, ability_id)
+	return JobSystem.can_use_ability(combatant, ability_id)
 
 
 func _combatant_has_learned(combatant: Combatant, ability_id: String) -> bool:
@@ -855,6 +948,14 @@ func _get_target_by_type(combatant: Combatant, target_type: String) -> Combatant
 			# Single-target fallback: first living ally (used when caller can't expand)
 			var allies = _get_all_alive_allies(combatant)
 			return allies[0] if allies.size() > 0 else combatant
+		"single_ally":
+			# Same subject as a heal without a more specific pick: the most hurt living ally.
+			return _get_lowest_hp_ally(combatant)
+		"dead_ally":
+			var fallen: Array[Combatant] = _get_dead_allies_for(combatant)
+			if fallen.is_empty():
+				fallen = _get_revivable_allies(combatant)
+			return fallen[0] if fallen.size() > 0 else null
 		"self":
 			return combatant
 		_:
@@ -959,8 +1060,7 @@ func _get_all_alive_allies(combatant: Combatant) -> Array[Combatant]:
 
 func _get_character_id(combatant: Combatant) -> String:
 	"""Get unique character ID for a combatant"""
-	# Use combatant name as ID for now
-	return combatant.combatant_name.to_lower().replace(" ", "_")
+	return combatant.rules_id()
 
 
 func _get_item_count(combatant: Combatant, item_id: String) -> int:
@@ -1005,6 +1105,8 @@ func toggle_autobattle(character_id: String) -> bool:
 
 func get_character_script(character_id: String) -> Dictionary:
 	"""Get active autobattle script for a character"""
+	if character_id == CompanionData.ID:
+		return _companion_script()
 	_ensure_character_profiles(character_id)
 	var data = character_profiles[character_id]
 	var active_idx = data.get("active", 0)
@@ -1038,44 +1140,58 @@ func describe_rules_for_llm(rules: Array, max_rules: int = 6) -> String:
 	return "\n".join(lines)
 
 
+## The same reading for a PLAYER: abilities and items by their display names, not their ids.
+func describe_rules_for_player(rules: Array) -> String:
+	var lines: PackedStringArray = PackedStringArray()
+	for i in range(rules.size()):
+		if rules[i] is Dictionary:
+			lines.append("%d. %s" % [i + 1, describe_rule_for_llm(rules[i] as Dictionary, true)])
+	return "\n".join(lines)
+
+
 ## One rule as "IF <conditions> THEN <actions>". Unknown keys degrade to their raw id.
-func describe_rule_for_llm(rule: Dictionary) -> String:
+func describe_rule_for_llm(rule: Dictionary, display_names: bool = false) -> String:
 	var conds: Array = rule.get("conditions", []) as Array
 	var cond_parts: PackedStringArray = PackedStringArray()
 	for c in conds:
 		if c is Dictionary:
-			cond_parts.append(_describe_condition_for_llm(c as Dictionary))
+			cond_parts.append(_describe_condition_for_llm(c as Dictionary, display_names))
 	var acts: Array = rule.get("actions", []) as Array
 	var act_parts: PackedStringArray = PackedStringArray()
 	for a in acts:
 		if a is Dictionary:
-			act_parts.append(_describe_action_for_llm(a as Dictionary))
+			act_parts.append(_describe_action_for_llm(a as Dictionary, display_names))
 	var cond_text: String = " AND ".join(cond_parts) if cond_parts.size() > 0 else "ALWAYS"
 	var act_text: String = " + ".join(act_parts) if act_parts.size() > 0 else "(no action)"
 	return "IF %s THEN %s" % [cond_text, act_text]
 
 
-func _describe_condition_for_llm(c: Dictionary) -> String:
+func _describe_condition_for_llm(c: Dictionary, display_names: bool = false) -> String:
 	var ctype: String = str(c.get("type", "?"))
 	if ctype == "always":
 		return "ALWAYS"
 	var label: String = str(CONDITION_TYPES.get(ctype, ctype))
-	# The subject key varies by condition type; take whichever identifying one is present.
+	## The subject is the field the validator requires for this type, so the reading cannot drop it.
 	var subject: String = ""
-	for key in ["status", "item_id", "buff", "ability_id"]:
-		if c.has(key):
-			subject = " " + str(c[key])
-			break
+	var key: String = str(CONDITION_REQUIRED_FIELD.get(ctype, ""))
+	if key != "" and c.has(key):
+		var shown: String = str(c[key])
+		if display_names and key == "item_id":
+			shown = str(ItemSystem.get_item(shown).get("name", shown))
+		subject = " " + shown
 	var op: String = str(c.get("op", c.get("compare_op", "")))
 	if op == "" or not c.has("value"):
 		return (label + subject).strip_edges()
 	return "%s%s %s %s" % [label, subject, op, str(c.get("value", ""))]
 
 
-func _describe_action_for_llm(a: Dictionary) -> String:
+func _describe_action_for_llm(a: Dictionary, display_names: bool = false) -> String:
 	var atype: String = str(a.get("type", "?"))
 	var name: String = str(ACTION_TYPES.get(atype, atype)).to_lower()
 	var id: String = str(a.get("id", ""))
+	if display_names and id != "":
+		var row: Dictionary = ItemSystem.get_item(id) if atype == "item" else JobSystem.get_ability(id)
+		id = str(row.get("name", id))
 	var target: String = str(a.get("target", ""))
 	var out: String = name if id == "" else "%s %s" % [name, id]
 	if target != "":
@@ -1089,6 +1205,9 @@ func _describe_action_for_llm(a: Dictionary) -> String:
 ## See the const's own note in AutobattleGridEditor.
 func set_character_script(character_id: String, script: Dictionary) -> void:
 	"""Set active autobattle script for a character"""
+	if character_id == CompanionData.ID:
+		_set_companion_script(script)
+		return
 	_ensure_character_profiles(character_id)
 	var data = character_profiles[character_id]
 	var active_idx = data.get("active", 0)
@@ -1101,6 +1220,26 @@ func set_character_script(character_id: String, script: Dictionary) -> void:
 	reset_rule_fire_counts(character_id)
 	_save_character_profiles()
 	character_script_changed.emit(character_id)
+
+
+## The companion's rules live in the SAVE (GameState.companion.script), not in the machine-wide
+## profiles.json: they are per playthrough, and later they become a boss.
+func _companion_script() -> Dictionary:
+	var gs: Node = get_node_or_null("/root/GameState") if is_inside_tree() else null
+	if gs == null or not ("companion" in gs):
+		return CompanionData.default_script()
+	var stored: Variant = gs.companion.get("script")
+	if not (stored is Dictionary) or not (stored as Dictionary).has("rules"):
+		gs.companion["script"] = CompanionData.default_script()
+	return gs.companion["script"]
+
+
+func _set_companion_script(script: Dictionary) -> void:
+	var gs: Node = get_node_or_null("/root/GameState") if is_inside_tree() else null
+	if gs != null and "companion" in gs:
+		gs.companion["script"] = script
+	reset_rule_fire_counts(CompanionData.ID)
+	character_script_changed.emit(CompanionData.ID)
 
 
 ## Profile Management Functions
@@ -1237,7 +1376,7 @@ func create_new_profile(character_id: String, name: String = "") -> int:
 		name = "Custom %d" % (profiles.size() + 1)
 
 	profiles.append({
-		"name": name,
+		"name": cap_profile_name(name),
 		"script": _create_empty_script(character_id)
 	})
 
@@ -1253,9 +1392,19 @@ func rename_profile(character_id: String, index: int, new_name: String) -> bool:
 	if index < 0 or index >= profiles.size() or new_name.is_empty():
 		return false
 
-	profiles[index]["name"] = new_name
+	profiles[index]["name"] = cap_profile_name(new_name)
 	_save_character_profiles()
 	return true
+
+
+
+## Every profile-name writer goes through this (create, rename, an installed composition), so a name can never be
+## longer than the rename keyboard allows: an LLM-composed title used to become the profile name uncapped and run off
+## the editor's profile pill. Over the cap it is cut with "…" INSIDE the cap. Names already in a save are not touched.
+static func cap_profile_name(n: String) -> String:
+	if n.length() <= PROFILE_NAME_MAX:
+		return n
+	return n.substr(0, PROFILE_NAME_MAX - 1).strip_edges() + "…"
 
 
 func install_composition_as_new_profile(character_id: String, composition: Dictionary) -> int:
@@ -1272,7 +1421,7 @@ func install_composition_as_new_profile(character_id: String, composition: Dicti
 	var raw_rules = composition.get("rules", [])
 	var rules: Array = raw_rules if raw_rules is Array else []
 	profiles.append({
-		"name": comp_name,
+		"name": cap_profile_name(comp_name),  # the full title stays in script.name, and the editor's install line shows it
 		"script": {
 			"character_id": character_id,
 			"name": comp_name,
@@ -1415,7 +1564,9 @@ func _create_fighter_default_script(character_id: String) -> Dictionary:
 			# Power Strike to finish off a wounded enemy
 			{
 				"conditions": [
-					{"type": "enemy_hp_percent", "op": "<", "value": 40}
+					{"type": "enemy_hp_percent", "op": "<", "value": 40},
+					# 8 MP of the Fighter's base 30 pool.
+					{"type": "mp_percent", "op": ">=", "value": 27}
 				],
 				"actions": [{"type": "ability", "id": "power_strike", "target": "lowest_hp_enemy"}]
 			},
@@ -1479,18 +1630,20 @@ func _create_white_mage_default_script(character_id: String) -> Dictionary:
 			{
 				"conditions": [
 					{"type": "hp_percent", "op": "<=", "value": 30},
-					{"type": "mp_percent", "op": ">=", "value": 10}
+					{"type": "mp_percent", "op": ">=", "value": 20}
 				],
-				"actions": [{"type": "ability", "id": "cure", "target": "self"}]
+				# cura is 12 MP of the Cleric's base 70, so the guard must clear 18%.
+				"actions": [{"type": "ability", "id": "cure", "target": "self", "upgrades": ["cura"]}]
 			},
 			# Proactive: any ally (including self) at or below 60% HP — heal before it gets
 			# critical. 60% gives a two-turn buffer against average W1 enemy damage.
 			{
 				"conditions": [
 					{"type": "ally_hp_percent", "op": "<=", "value": 60},
-					{"type": "mp_percent", "op": ">=", "value": 10}
+					{"type": "mp_percent", "op": ">=", "value": 20}
 				],
-				"actions": [{"type": "ability", "id": "cure", "target": "lowest_hp_ally"}]
+				# Same ladder as the self-heal row; cure heals 650, cura 1500.
+				"actions": [{"type": "ability", "id": "cure", "target": "lowest_hp_ally", "upgrades": ["cura"]}]
 			},
 			# Self at or below 60% but MP is gone: use a potion — Cleric can't help others
 			# if she drops first
@@ -1545,17 +1698,23 @@ func _create_thief_default_script(character_id: String) -> Dictionary:
 			# Steal: grab items from a healthy enemy at fight start.
 			# Must come before backstab so steal fires on a fully-HP target (steal
 			# is more likely to succeed on undamaged enemies in many JRPG conventions)
+			# turn<=1 makes it an OPENER: boss HP keeps enemy_hp_percent>75 all fight, so first-match-wins re-picked steal every round and the Rogue dealt 0 damage to Mordaine. Same gate battle_hymn and forecast carry.
 			{
 				"conditions": [
+					{"type": "turn", "op": "<=", "value": 1},
 					{"type": "enemy_hp_percent", "op": ">", "value": 75},
-					{"type": "hp_percent", "op": ">", "value": 70}
+					{"type": "hp_percent", "op": ">", "value": 70},
+					# 4 MP of the Rogue's base 40 pool.
+					{"type": "mp_percent", "op": ">=", "value": 10}
 				],
 				"actions": [{"type": "ability", "id": "steal", "target": "highest_hp_enemy"}]
 			},
 			# Backstab: high-damage hit while the enemy is still mostly healthy
 			{
 				"conditions": [
-					{"type": "enemy_hp_percent", "op": ">", "value": 60}
+					{"type": "enemy_hp_percent", "op": ">", "value": 60},
+					# 14 MP of the Rogue's base 40 pool.
+					{"type": "mp_percent", "op": ">=", "value": 35}
 				],
 				"actions": [{"type": "ability", "id": "backstab", "target": "lowest_hp_enemy"}]
 			},
@@ -1596,16 +1755,18 @@ func _create_black_mage_default_script(character_id: String) -> Dictionary:
 			{
 				"conditions": [
 					{"type": "enemy_count", "op": ">=", "value": 2},
-					{"type": "mp_percent", "op": ">=", "value": 25}
+					{"type": "mp_percent", "op": ">=", "value": 40}
 				],
-				"actions": [{"type": "ability", "id": "fire", "target": "lowest_magic_defense_enemy"}]
+				# firaga is 32 MP of the Mage's base 80, so the guard must clear 40%.
+				"actions": [{"type": "ability", "id": "fire", "target": "lowest_magic_defense_enemy", "upgrades": ["fira", "firaga"]}]
 			},
 			# Single enemy, good MP: Thunder for solid single-target damage
 			{
 				"conditions": [
-					{"type": "mp_percent", "op": ">=", "value": 20}
+					{"type": "mp_percent", "op": ">=", "value": 40}
 				],
-				"actions": [{"type": "ability", "id": "thunder", "target": "lowest_magic_defense_enemy"}]
+				# Ascending order is load-bearing: the resolver keeps the LAST learned candidate.
+				"actions": [{"type": "ability", "id": "thunder", "target": "lowest_magic_defense_enemy", "upgrades": ["thundara", "thundaga"]}]
 			},
 			# MP depleted: basic attack rather than deferring dead weight
 			{
@@ -1649,11 +1810,12 @@ func _create_bard_default_script(character_id: String) -> Dictionary:
 				"actions": [{"type": "ability", "id": "lullaby", "target": "lowest_hp_enemy"}]
 			},
 			# Inspiring Melody: restore MP when any ally is running low (below 30%) and
-			# the Bard still has enough MP to cast it (20%+ own MP)
+			# the Bard can actually pay for it -- 15 MP of its base 65 pool is 24%, not the 20%
+			# this rule asked for, so the guard was 4 points short of its own stated intent.
 			{
 				"conditions": [
 					{"type": "ally_mp_percent", "op": "<", "value": 30},
-					{"type": "mp_percent", "op": ">=", "value": 20}
+					{"type": "mp_percent", "op": ">=", "value": 24}
 				],
 				"actions": [{"type": "ability", "id": "inspiring_melody", "target": "all_allies"}]
 			},
@@ -2235,9 +2397,11 @@ func _evaluate_rule(combatant: Combatant, rule: Dictionary) -> bool:
 
 	var conditions = rule["conditions"]
 	## ⛔ "OR" IS NOT SUPPORTED AND THIS FUNCTION IS DEAD — `_evaluate_grid_rule` is the live path
-	## and hard-ANDs its conditions. `validate_rule` whitelists no rule-level key, so a rule
-	## carrying logic:"OR" VALIDATES, shares, and then runs as AND — silently inverted, not
-	## rejected. `.455` ships a pass that expands OR into separate rules because of this.
+	## and hard-ANDs its conditions. This branch below is the ONLY code that honours `logic`,
+	## and nothing calls it, which is why a rule carrying logic:"OR" used to validate, share,
+	## and then run as AND — silently inverted. `validate_rule` now REFUSES a rule-level
+	## `logic` other than "AND", so that no longer reaches a player; do not read this `if`
+	## as evidence that OR works. `.455` ships a pass that expands OR into separate rules.
 	var logic = rule.get("logic", "AND")
 
 	var results = []
@@ -2387,7 +2551,11 @@ func _get_enemies_for(combatant: Combatant) -> Array[Combatant]:
 		return []
 	var is_player = combatant in bm.player_party
 	var enemy_party = bm.enemy_party if is_player else bm.player_party
-	return enemy_party.filter(func(e): return e.is_alive)
+	var legal: Array[Combatant] = []
+	for t in DamageRules.legal_hostile_targets(enemy_party.filter(func(e): return e.is_alive), enemy_party):
+		if t is Combatant:
+			legal.append(t)
+	return legal
 
 
 func _get_dead_allies_for(combatant: Combatant) -> Array[Combatant]:
@@ -2481,12 +2649,12 @@ func _get_lowest_magic_defense_enemy(combatant: Combatant) -> Combatant:
 
 
 func _get_highest_atk_enemy(combatant: Combatant) -> Combatant:
-	"""Get enemy with highest base_attack — the biggest threat to a tank"""
+	"""Get enemy with the highest live attack — the biggest threat to a tank (base_attack is a placeholder, 10 on every monster)"""
 	var enemies = _get_enemies_for(combatant)
 	if enemies.size() == 0:
 		return null
 
-	enemies.sort_custom(func(a, b): return a.base_attack > b.base_attack)
+	enemies.sort_custom(func(a, b): return a.attack > b.attack)
 	return enemies[0]
 
 
@@ -2517,20 +2685,28 @@ func add_rule(script: Dictionary, rule: Dictionary) -> void:
 	script["rules"].append(rule)
 
 
-func create_rule(description: String, conditions: Array, action_type: ActionType, action_data: Dictionary = {}) -> Dictionary:
-	"""Create a rule with conditions and action"""
-	var rule = {
-		"description": description,
-		"conditions": conditions,
-		"logic": "AND",
-		"action_type": action_type
-	}
-
-	# Merge action_data into rule
-	for key in action_data:
-		rule[key] = action_data[key]
-
-	return rule
+## ⛔ `create_rule` IS REMOVED, NOT MOVED. It was a pre-grid fossil that emitted a shape
+## this file's own `validate_rule` refuses, measured through the real autoload:
+##
+##     create_rule(...) -> ["description", "conditions", "logic", "action_type"]
+##     validate_rule(that) -> ["missing 'actions' array"]
+##
+## Every rule the engine evaluates today carries an `actions` ARRAY and a string action
+## `type`; `create_rule` wrote the old `ActionType` ENUM under `action_type` and no
+## `actions` at all, so anything it built was rejected the moment it reached the
+## validator — and `validate_imported_script` runs every imported rule through there.
+## It had zero callers in src/, test/ and tools/, which is why nobody hit it.
+##
+## It was also the last writer of the rule-level `logic` key, which `validate_rule` now
+## refuses on any value but "AND": a builder stamping a key the validator rejects is a
+## contradiction to leave in a public API. The matching reader, `_evaluate_rule`, is the
+## other half of the same fossil and is likewise dead: nothing in src/ CALLS it, only its
+## own definition declares it. It is left in place HERE only to keep this change to one
+## symbol; removing a function and rewriting its last reader are two reviews, not one.
+##
+## If a rule builder is wanted again, build the GRID shape and assert it against
+## `validate_rule` in the same test — see `test_a_builder_emits_what_the_validator_accepts`.
+## (This note is about the REMOVED create_rule, not about create_condition below.)
 
 
 func create_condition(type: ConditionType, compare_op: CompareOp, value: Variant, extra_data: Dictionary = {}) -> Dictionary:

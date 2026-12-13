@@ -39,11 +39,15 @@ func _ready() -> void:
 	_setup_tilemap()
 	_setup_decorations()
 	_setup_npcs()
+	## Before the sweep by design: an examine is placed like an NPC, so the furniture/wall sweep
+	## relocates it on the same code path rather than through a second resolver of its own.
+	_place_authored_examines()
 	_validate_placements()
 	_setup_transitions()
 	_setup_player()
 	_setup_camera()
 	_setup_controller()
+	InteriorWalls.build(self, _get_layout(), _get_solid_glyphs())
 	var music_track := _get_music_track()
 	if music_track != "" and SoundManager:
 		SoundManager.play_area_music(music_track, 0.0, _get_music_home_area())
@@ -107,6 +111,11 @@ func _get_layout() -> Array:
 	return rows
 
 
+## Virtual: layout glyphs that are furniture the player cannot walk through (its 'W' cells always are). Default: none.
+func _get_solid_glyphs() -> String:
+	return ""
+
+
 ## Virtual: subclass populates spawn_points (entrance + any internal
 ## landmarks). Called before everything else so transitions / NPCs can
 ## reference spawn positions.
@@ -128,7 +137,7 @@ func _get_music_track() -> String:
 ## fact SoundManager cannot derive: it receives `interior_chapel`, never `harmonia_chapel`.
 ##
 ## "" is right for Inn and Shop, which are reused across villages and have no single owner.
-## The Dancing Tonberry is Harmonia-only and names its home from TavernInterior, not this hook.
+## The Dancing Lantern is Harmonia-only and names its home from TavernInterior, not this hook.
 func _get_music_home_area() -> String:
 	return ""
 
@@ -168,6 +177,7 @@ func _setup_decorations() -> void:
 	decorations = Node2D.new()
 	decorations.name = "Decorations"
 	add_child(decorations)
+	InteriorArt.back_wall(decorations, _get_area_id(), _get_map_width())
 
 
 ## Virtual: subclass instantiates NPCs. Default = nothing.
@@ -194,20 +204,10 @@ func _setup_tilemap() -> void:
 	var tileset = TileSet.new()
 	tileset.tile_size = Vector2i(TILE_SIZE, TILE_SIZE)
 
-	var floor_source = TileSetAtlasSource.new()
-	var floor_img = Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)
-	_draw_floor_tile(floor_img)
-	floor_source.texture = ImageTexture.create_from_image(floor_img)
-	floor_source.texture_region_size = Vector2i(TILE_SIZE, TILE_SIZE)
-	floor_source.create_tile(Vector2i(0, 0))
+	var floor_source := InteriorArt.source(InteriorArt.tile("floor", _get_area_id(), _draw_floor_tile))
 	tileset.add_source(floor_source, 0)
 
-	var wall_source = TileSetAtlasSource.new()
-	var wall_img = Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)
-	_draw_wall_tile(wall_img)
-	wall_source.texture = ImageTexture.create_from_image(wall_img)
-	wall_source.texture_region_size = Vector2i(TILE_SIZE, TILE_SIZE)
-	wall_source.create_tile(Vector2i(0, 0))
+	var wall_source := InteriorArt.source(InteriorArt.tile("wall", _get_area_id(), _draw_wall_tile))
 	tileset.add_source(wall_source, 1)
 
 	tilemap.tile_set = tileset
@@ -220,9 +220,9 @@ func _setup_tilemap() -> void:
 		for x in range(w):
 			var ch: String = row[x] if x < row.length() else "W"
 			if ch == "W":
-				tilemap.set_cell(Vector2i(x, y), 1, Vector2i(0, 0))
+				tilemap.set_cell(Vector2i(x, y), 1, InteriorArt.cell_in(tilemap, 1, Vector2i(x, y)))
 			else:
-				tilemap.set_cell(Vector2i(x, y), 0, Vector2i(0, 0))
+				tilemap.set_cell(Vector2i(x, y), 0, InteriorArt.cell_in(tilemap, 0, Vector2i(x, y)))
 
 
 ## Standard player setup. Interior = slower movement speed (matches
@@ -245,15 +245,33 @@ func _setup_camera() -> void:
 	camera.zoom = Vector2(2.5, 2.5)
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 8.0
-	camera.limit_left = 0
-	camera.limit_top = 0
-	camera.limit_right = _get_map_width() * TILE_SIZE
-	camera.limit_bottom = _get_map_height() * TILE_SIZE
+	## A room smaller than the screen sits centred, walled on every side, instead of pinned left with the void beside it.
+	var room := Vector2(_get_map_width() * TILE_SIZE, _get_map_height() * TILE_SIZE)
+	var spill: Vector2i = BaseVillage.camera_spill(room, camera.zoom)
+	_wall_past_the_room(spill)
+	camera.limit_left = -spill.x
+	camera.limit_top = -spill.y
+	camera.limit_right = int(room.x) + spill.x
+	camera.limit_bottom = int(room.y) + spill.y
 	if player:
 		player.add_child(camera)
 	else:
 		add_child(camera)
 		camera.position = Vector2(_get_map_width() * TILE_SIZE / 2, _get_map_height() * TILE_SIZE / 2)
+
+
+## Lays the room's own wall tile over the spill, so what the camera shows past the room is masonry and not the void.
+func _wall_past_the_room(spill: Vector2i) -> void:
+	if tilemap == null or spill == Vector2i.ZERO:
+		return
+	var w := _get_map_width()
+	var h := _get_map_height()
+	var pad := Vector2i(ceili(float(spill.x) / TILE_SIZE), ceili(float(spill.y) / TILE_SIZE))
+	for y in range(-pad.y, h + pad.y):
+		for x in range(-pad.x, w + pad.x):
+			if x >= 0 and x < w and y >= 0 and y < h:
+				continue
+			tilemap.set_cell(Vector2i(x, y), 1, InteriorArt.cell_in(tilemap, 1, Vector2i(x, y)))
 
 
 ## Standard controller setup. set_area_config marks the interior as
@@ -351,3 +369,196 @@ func _maybe_apply_night_modulation() -> void:
 ## TavernInterior) all share the same code path (struktured msg 2764).
 func _validate_placements() -> void:
 	InteriorPlacementSweep.sweep(self, npcs, decorations, _get_layout(), _get_area_id())
+	InteriorStroll.assign.call_deferred(self, npcs, decorations, _get_layout())
+
+
+## ---- Authored examines (data/examine_texts.json) ----
+
+## Villages, Castle Harmonia, AssemblyCore and the W6 overworld each read this pack; interiors did
+## not, so a row keyed to a room could be authored and reach nobody. The contract is BaseVillage's:
+## `scene` == the interior's own `_get_area_id()`, an offset table, and a `push_warning` plus a
+## guard when a row has no offset.
+##
+## 🔑 OFFSETS FROM `spawn_points["entrance"]` — THE DOOR THE PLAYER ACTUALLY WALKS THROUGH, which in
+## an interior is an AUTHORED ABSOLUTE rather than a derived one. `_init_spawn_points` below computes
+## `(width / 2, height - 2)`, and I first argued the anchor was safe because of that; @cowir-story
+## measured that ALL 27 rooms override it with a hardcoded cell, so the derivation is reached by none
+## of them — chapel 18x13 derives (9,11) and authors (8,11), library (10,12) vs (9,12). So the honest
+## reason is narrower: an offset is relative to the door, which is the one cell a room's author is
+## certainly thinking about, and the entrance moves with any re-author of the door. It is NOT
+## immune to a re-authored grid that leaves the spawn behind — `test_an_interior_reads_its_own_
+## examines` pins every room's entrance as walkable in its own layout, because that is the failure
+## this anchor can actually have.
+const _EXAMINE_OFFSETS := {
+	## cowir-story 2026-10-13 — two rows each for the first FIVE W1 rooms a player enters.
+	## Offsets run UP and SIDEWAYS from the door: y+1 is the entrance row itself, and a blocked
+	## cell is relocated by InteriorPlacementSweep with a warning rather than placed silently.
+	## harmonia_cartographer is deliberately absent: it is the one W1 room that reads live state
+	## (GameState.activated_crystals) and its Living Map NPC already speaks that count, so an
+	## examine there would duplicate a beat the player already gets.
+	## blacksmith_interior
+	"blacksmith_order_board": Vector2i(-4, -2),
+	"blacksmith_quench_barrel": Vector2i(4, -2),
+	## brasston_redundancy_archive: the index stands at the drawer wall, right of the door, clear of Shelf 7 and the shelves.
+	"brasston_redundancy_index": Vector2i(5, -3),
+	## harmonia_chapel
+	"harmonia_chapel_ledger": Vector2i(3, -1),
+	"harmonia_chapel_requests": Vector2i(-3, -2),
+	## harmonia_library
+	## (-3,-2) is cell (6,10) and a decoration sits there — the sweep relocated it to (5,10) at
+	## runtime, which test_every_npc_stands_where_it_is_authored correctly refuses. Authored where
+	## it stands instead of leaning on the relocation.
+	"harmonia_library_catalog": Vector2i(-4, -2),
+	"harmonia_library_returns": Vector2i(3, -1),
+	## scriptura_bookshop
+	"scriptura_bookshop_bookmark": Vector2i(-3, -2),
+	"scriptura_bookshop_curtain": Vector2i(2, -2),
+	## scriptura_guild
+	"scriptura_guild_edicts": Vector2i(-3, -2),
+	"scriptura_guild_orrery": Vector2i(3, -2),
+}
+
+const _EXAMINE_PACK := "res://data/examine_texts.json"
+
+## ⛔ `BaseInterior._get_area_id()` RETURNS THIS, so a room that forgets to override it would match
+## every row keyed to the default and silently serve another room's prose — the two-sources-one-
+## surface class. It is also the one interior id outside the 63-id union
+## `test_an_examine_names_a_real_map` judges against, so no legitimate row can carry it.
+const _EXAMINE_SCENE_DEFAULT := "interior"
+
+
+## ⚠️ THE TABLE IS REACHED THROUGH THIS, NOT READ DIRECTLY, so a subclass naming its own offsets is
+## actually consulted. BaseVillage gates on `_EXAMINE_OFFSETS.has(id)` while its comment invites
+## subclasses to override `_examine_offset_for` — a const resolves in the base scope, so that
+## override can never be reached for a row the base table lacks. Harmless there today (every
+## shipped row is in the base table) and reported, not fixed from here.
+func _examine_offsets() -> Dictionary:
+	return _EXAMINE_OFFSETS
+
+
+func _examine_offset_for(examine_id: String) -> Vector2i:
+	return _examine_offsets().get(examine_id, Vector2i.ZERO)
+
+
+## Only this room's rows, so a pack-wide key change cannot pull another scene's text in.
+func _load_examine_pack() -> Dictionary:
+	if not FileAccess.file_exists(_EXAMINE_PACK):
+		push_warning("[%s] %s is missing — the room keeps its other props" % [_get_area_id(), _EXAMINE_PACK])
+		return {}
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(_EXAMINE_PACK))
+	if not (parsed is Dictionary):
+		push_warning("[%s] %s did not parse" % [_get_area_id(), _EXAMINE_PACK])
+		return {}
+	return _rows_for_this_scene((parsed as Dictionary).get("examines", {}))
+
+
+## ⛔ SEPARATE FROM THE FILE READ BECAUSE THE DEFAULT-ID REFUSAL IS OTHERWISE UNTESTABLE, and I only
+## found that by mutating it: deleting the refusal left the arm GREEN, because no shipped row carries
+## `scene: "interior"` — `test_an_examine_names_a_real_map` forbids it — so `{}` came from the
+## ordinary filter and said nothing about the refusal. A guard whose only failing input cannot exist
+## in the data is not a guard. Driving THIS with a synthetic row makes it one.
+func _rows_for_this_scene(all: Dictionary) -> Dictionary:
+	var scene_id := _get_area_id()
+	if scene_id == _EXAMINE_SCENE_DEFAULT:
+		if not all.is_empty():
+			push_warning("[%s] a room left _get_area_id() at the default, so it claims no rows" % scene_id)
+		return {}
+	var mine: Dictionary = {}
+	for k in all.keys():
+		var e = all[k]
+		if e is Dictionary and str((e as Dictionary).get("scene", "")) == scene_id:
+			mine[str(k)] = e
+	return mine
+
+
+## Cell-CENTRED, and that is load-bearing rather than tidy: a 28px readable parked on a cell CORNER
+## sits 24px off every axis-aligned probe, so it draws and cannot be pressed (BaseVillage:869).
+func _examine_px(cell: Vector2i) -> Vector2:
+	return Vector2(cell.x * TILE_SIZE + TILE_SIZE / 2, cell.y * TILE_SIZE + TILE_SIZE / 2)
+
+
+func _place_authored_examines() -> void:
+	_place_examines(_load_examine_pack())
+
+
+## Separate from the file read so a guard can drive it with a synthetic pack — the shipped data has
+## no interior rows yet, and a guard that waits for content is a guard that is never exercised.
+## Returns the number placed. A row with no text or no offset is SKIPPED WITH A WARNING rather than
+## placed: a readable with no text advertises a read it cannot give, which is the mute-interactable
+## class, and a row with no offset has no cell to be at.
+func _place_examines(authored: Dictionary) -> int:
+	if authored.is_empty() or npcs == null:
+		return 0
+	var scene_id := _get_area_id()
+	var offsets: Dictionary = _examine_offsets()
+	var entrance: Vector2 = spawn_points.get("entrance", Vector2(_get_map_width() / 2, _get_map_height() - 2))
+	var taken: Array = _occupied_interact_cells()
+	var placed := 0
+	for examine_id in authored.keys():
+		var entry = authored[examine_id]
+		if not (entry is Dictionary):
+			push_warning("[%s] examine '%s' is not a row" % [scene_id, examine_id])
+			continue
+		var text: String = str((entry as Dictionary).get("text", ""))
+		if text == "":
+			push_warning("[%s] examine '%s' is authored with no text" % [scene_id, examine_id])
+			continue
+		if not offsets.has(examine_id):
+			push_warning("[%s] examine '%s' has no offset, so it has no cell" % [scene_id, examine_id])
+			continue
+		var want := Vector2i(entrance) + _examine_offset_for(str(examine_id))
+		var cell := _resolve_examine_cell(want, taken)
+		if cell.x < 0:
+			push_warning("[%s] examine '%s' found no free walkable cell near %s" % [
+				scene_id, examine_id, str(want)])
+			continue
+		taken.append(cell)
+		var prop := ReadableProp.new()
+		prop.name = "Examine_" + str(examine_id)
+		prop.position = _examine_px(cell)
+		prop.setup(str((entry as Dictionary).get("name", "Examine")), func(): return [text])
+		npcs.add_child(prop)
+		placed += 1
+	return placed
+
+## ⛔ I SHIPPED THIS LOADER WITHOUT THIS AND IT WAS A REAL HOLE. The readable is added to `npcs`
+## AFTER `_setup_npcs`, so an offset landing on an NPC's cell stacked on it — and the placement sweep
+## does NOT rescue that: `_is_position_clear` answers about walls and furniture, never about who is
+## already standing there, so two nodes on one ALREADY-CLEAR cell both pass and neither moves.
+## Interaction is nearest-by-anchor and identical anchors never tie in the loser's favour, so one of
+## the two becomes unreachable while the sprites simply overlap on screen.
+##
+## ✅ AND THE DIRECTION IS THE 2026-10-12 RULING'S, NOT MY OWN PREFERENCE. cowir-main REJECTED
+## teaching the sweep to avoid the occupant, because moving an NPC trades a loud authoring error for
+## a silent content change (`test_a_relocation_says_when_the_cell_is_taken`'s header). So the sweep
+## is untouched: the EXAMINE steps aside, because its cell is DERIVED from an offset, while an NPC's
+## is authored. That is exactly what BaseVillage already does with the same two helpers — this is
+## the interior half catching up, not a new policy.
+func _occupied_interact_cells() -> Array:
+	## ⛔ I WROTE THIS AS `npcs.get_children()` THREE HOURS AGO, COPYING BaseVillage, AND IT IS THE
+	## SAME BLINDNESS IN BOTH: an interior's DOORS live under `transitions`, not `npcs`, so the scan
+	## that exists to stop an examine landing on a contested cell could not see the exits. A village's
+	## save crystal is parented to the scene root and was invisible the same way — measured as ten
+	## real press contests across three villages.
+	return InteractGeometry.occupied_cells(self, float(TILE_SIZE))
+
+
+## Nearest walkable, unoccupied cell to `want`; `want` itself when it is already good, and
+## Vector2i(-1, -1) when nothing within the radius works. Radius 2 rather than BaseVillage's 4: a
+## village square absorbs "a few cells off", and in a 20x16 room four cells is a quarter of the map.
+const _EXAMINE_SEARCH_RADIUS: int = 2
+
+
+func _resolve_examine_cell(want: Vector2i, taken: Array) -> Vector2i:
+	var layout: Array = _get_layout()
+	for r in range(0, _EXAMINE_SEARCH_RADIUS + 1):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if max(abs(dx), abs(dy)) != r:
+					continue
+				var c := want + Vector2i(dx, dy)
+				if c.x < 0 or c.y < 0 or c in taken:
+					continue
+				if InteriorPlacementSweep._is_cell_walkable(c, layout):
+					return c
+	return Vector2i(-1, -1)

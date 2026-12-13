@@ -14,6 +14,13 @@ signal corruption_effect_added(effect: String)
 ## Fires on EVERY corruption_level write, not just raises past a threshold: load and New Game move it too, and an audio surface that only hears raises leaves a loaded corrupt save clean and a fresh save dirty. Named for cowir-autogrind to emit through later.
 signal corruption_changed(level: float)
 signal game_constant_modified(constant_name: String, old_value, new_value)
+## A LIVE text-size change, for surfaces built ONCE and kept. Menus, overlays and cutscenes read the
+## scale at construction and need nothing. A persistent HUD cannot: it was built before the change,
+## so without this it stays exactly as it was -- which is the state a player sees right after
+## raising the setting BECAUSE they could not read it (cowir-story, 2026-10-14).
+## ⚠️ `settings_changed` on SettingsMenu is NOT this: measured 20 emits, ZERO `.connect(` anywhere
+## in src/, so it reaches nothing. This signal exists to HAVE listeners.
+signal text_size_scale_changed(scale: float)
 ## Tick 264: fired by BestiarySystem.mark_defeated when the per-monster
 ## kill count crosses a defined milestone (10/50/100/500). UI shows a
 ## Toast so the grinding loop gets visible reward feedback. BestiarySystem
@@ -43,15 +50,27 @@ var party_gold: int = 500  # Starting gold
 
 ## Settings (exposed to UI)
 var encounter_rate_multiplier: float = 1.0  # 0.0 to 2.0, controlled via settings menu
-var debug_log_enabled: bool = true  # Show debug log overlay (default on)
+var debug_log_enabled: bool = false  # Show debug log overlay (default off)
 var debug_all_pcs_unlocked: bool = false  # Bypass spotlight gates (autobattle_locked) on all PCs; off by default so the W1 spotlight-unlock arc plays normally
 var show_controller_overlay: bool = true  # Show controller hint overlay during autogrind/battle
 var music_volume: int = 100  # 0-100 percent
 var sfx_volume: int = 100  # 0-100 percent
-var default_battle_speed: float = 0.25  # engine scale; labeled "1x" — struktured 2026-07-11: the old 0.5x pacing is the correct default
+var voice_volume: int = 100  # 0-100 percent, the Voice bus (every spoken line)
+var default_battle_speed: float = 0.375  # engine scale; labeled "1.5x" = BattleScene.DEFAULT_BATTLE_SPEED (struktured 2026-10-30)
 var text_speed: String = "normal"  # slow | normal | fast | instant
 # Tick 222: accessibility text-size multiplier. Consumers (CutsceneDialogue etc.) multiply base font sizes by this. 1.0 = default, 0.8 = compact, 1.25/1.5/2.0 = larger for readability.
 var text_size_scale: float = 1.0  # 0.8 | 1.0 | 1.25 | 1.5 | 2.0
+
+
+## The ONE writer, so a change cannot land without its signal. Direct assignment still compiles --
+## a ratchet in test/ requires callers outside this file to come through here, because a silent
+## assignment is exactly the defect this signal was added to fix.
+func set_text_size_scale(value: float) -> void:
+	var next: float = clampf(value, 0.8, 2.0)
+	if is_equal_approx(next, text_size_scale):
+		return
+	text_size_scale = next
+	text_size_scale_changed.emit(next)
 # Tick 226: color-blind friendly palette. When true, DamageNumber swaps lime green → cyan (heal) and orange → bright yellow (crit) — both safer for deuteranopia/protanopia (red-green color blindness, ~5% of males).
 var color_blind_mode: bool = false
 var reduce_flashes: bool = false  # Accessibility: suppress full-screen battle flashes (photosensitivity)
@@ -59,6 +78,10 @@ var screen_shake_enabled: bool = true  # Master gate for camera/screen shake eff
 ## Advance/Confirm split (work order 2026-09-14). OFF: Advance only queues and Confirm commits.
 ## ON: the Advance press that fills the queue also commits it — the only behaviour before that date.
 var advance_commits_at_limit: bool = false
+## Left/Right as confirm and back (Carmelo, 2026-11-06). Off unless settings.json says otherwise.
+var left_right_confirm: bool = false
+## The companion's tip when the field menu opens. On unless settings.json says otherwise.
+var companion_menu_tips: bool = true
 var battle_fx_flags: Dictionary = {}  # Sparse per-feature juice overrides (BattleJuice.flag) — the 'ridiculous menu of toggles'
 ## Wave C: dynamic-dialogue master switch persisted to user settings. Off by
 ## default on web (no HTTP backend reachable from WASM); on by default on
@@ -98,6 +121,14 @@ var llm_custom_api_key: String = ""  ## SENSITIVE — never log, never print
 var tts_live_enabled: bool = false
 var tts_server_url: String = "http://127.0.0.1:8004"
 var tts_model: String = "chatterbox"
+## Local model the game starts itself (LocalModelServer); both empty = off. Desktop only, like llm_custom_*.
+var llm_local_server_path: String = ""
+var llm_local_model_path: String = ""
+## Prerendered hero dialogue (Settings: "Voiced Dialogue"). Off until the player
+## turns it on — struktured has not ruled a default, so it follows the same opt-in
+## pattern as left_right_confirm and tts_live_enabled. Boss and NPC clips already
+## in the manifest keep playing either way.
+var voiced_dialogue_enabled: bool = false
 
 
 ## ── LLM Rebalance Daemon ───────────────────────────────────────────
@@ -107,6 +138,11 @@ var tts_model: String = "chatterbox"
 ## Opt-in master switch; daemon is the RebalanceDaemon instance below.
 var llm_rebalance_enabled: bool = false
 var rebalance_daemon: RebalanceDaemon = null
+
+
+## BYOK can reach an endpoint only with both of these. The Settings toggle and LLMService share this one test.
+func byok_config_complete() -> bool:
+	return llm_custom_base_url.strip_edges() != "" and llm_custom_model.strip_edges() != ""
 
 
 ## Mask the API key for UI display: 'sk-abcd…WXYZ' style. The full key
@@ -146,6 +182,12 @@ var battles_won: int = 0
 
 ## Full Banks unleashed — five actions for four AP, the top of the AP economy (struktured, design B).
 var full_banks_unleashed: int = 0
+
+## Autogrind sessions finished on THIS run (#193). AutogrindSystem.session_history is machine-global and capped, so the Records page counts here instead.
+var autogrind_sessions: int = 0
+## Seconds this run spent grinding, and its best grind (most EXP; 0-battle starts never count). Per-run like the count above (#193).
+var autogrind_seconds: float = 0.0
+var autogrind_best: Dictionary = {}
 
 ## Spotlight duels won — the five 1v1 fights that unlock each party member.
 ##
@@ -205,6 +247,12 @@ var corruption_effects: Array[String] = []
 ## a free, unrestricted mapping — there is no binding to whoever landed the killing blow.
 ## Recipe axes unlocked by defeating a masterite of that axis (idempotent; 5 masterites share one axis).
 var unlocked_lens_recipes: Array[String] = []
+## Autobattle recipes each character has earned by playing by hand (struktured 2026-11-29: "recipe learned card: make it happen").
+## Per run like the Lens recipes above: saved under "autobattle_recipes", cleared by reset_game_state().
+var recipe_ledger: RecipeLedger = RecipeLedger.new()
+## {actor_id, recipe_id} earned but not yet shown. GameLoop shows them after a won battle's victory screen;
+## a card earned in a fight that was fled or lost waits for the next won one. Never saved: a battle cannot be saved mid-fight.
+var _pending_recipe_reveals: Array = []
 ## Crafted Lenses in the shared pool. One per axis — crafting is gated on not already owning it.
 var owned_lenses: Array[String] = []
 ## char_id -> axis. A Lens appears at most once here; equipping elsewhere MOVES it.
@@ -214,6 +262,9 @@ var lens_assignments: Dictionary = {}
 ## GameLoop→here on sync, read here→GameLoop on load, never the reverse, so
 ## the two can't drift the way equipment_inventory did.
 var equipment_pool: Dictionary = {"weapons": [], "armors": [], "accessories": []}
+## Item and gear ids picked up and not yet looked at in a menu (struktured 2026-11-01: "a newly picked up item should
+## draw attention to itself"). An id leaves when the cursor rests on its row; picking more up puts it back, because that is news.
+var unseen_items: Array[String] = []
 
 ## World progression — tracks which worlds are unlocked and story flags
 var current_world: int = 1  # 1-6
@@ -233,6 +284,8 @@ var story_flags: Dictionary = {}  # Generic flag store: "w1_boss_defeated": true
 ##   "defeat_cutscene": String (optional, played by dungeon when scene re-instantiates)
 ## }
 var pending_boss_defeat: Dictionary = {}
+## The boss whose intro a dungeon cutscene just played; the spawner drops that row's in-battle intro once, then clears it. Not saved.
+var boss_intro_cutscene_for: String = ""
 
 var playtime_paused: bool = false
 
@@ -274,9 +327,54 @@ var _weather_world: int = 0
 var event_log: EventLog = null
 
 
+## The field companion's per-save block (CompanionData.default_state); he is never in player_party.
+var companion: Dictionary = CompanionData.default_state()
+
+
+func companion_joined() -> bool:
+	return is_story_flag_set(CompanionData.FLAG_WITH_PARTY)
+
+
+## The join scene's one outcome: flags, state, and the Calibrant's party override on an enemy.
+func join_companion() -> void:
+	game_constants[CompanionData.FLAG_JOIN_COMPLETE] = true
+	set_story_flag(CompanionData.FLAG_JOIN_COMPLETE.trim_prefix("cutscene_flag_"))
+	set_story_flag(CompanionData.FLAG_WITH_PARTY, true)
+	set_story_flag(CompanionData.FLAG_LATE_JOIN_PENDING, false)
+	companion["state"] = "with_party"
+	companion["faction"] = "enemy"
+	companion["faction_override"] = "party"
+	if not (companion.get("script") is Dictionary) or (companion["script"] as Dictionary).is_empty():
+		companion["script"] = CompanionData.default_script()
+
+
+## Saves from before he existed: past the W4 naming with no join, he never appears; in W2-W4, a late join is owed.
+func migrate_companion_for_old_saves() -> void:
+	if game_constants.get(CompanionData.FLAG_JOIN_COMPLETE, false) or story_flags.get(CompanionData.FLAG_ARC_SKIPPED, false):
+		return
+	if game_constants.get("cutscene_flag_world4_chapter4_complete", false):
+		set_story_flag(CompanionData.FLAG_ARC_SKIPPED, true)
+		set_story_flag(CompanionData.FLAG_LATE_JOIN_PENDING, false)
+	elif maxi(current_world, worlds_unlocked) >= 2:
+		set_story_flag(CompanionData.FLAG_LATE_JOIN_PENDING, true)
+
+
 ## Story flag helpers
 func set_story_flag(flag_name: String, value: bool = true) -> void:
 	story_flags[flag_name] = value
+
+## A pool monster's first-sighting intro plays once per save; set only when its panel shows in a live battle.
+func pool_intro_heard(species: String) -> bool:
+	var heard = game_constants.get("pool_intro_heard", {})
+	return heard is Dictionary and bool((heard as Dictionary).get(species, false))
+
+
+func mark_pool_intro_heard(species: String) -> void:
+	var prior = game_constants.get("pool_intro_heard", {})
+	var heard: Dictionary = (prior as Dictionary).duplicate() if prior is Dictionary else {}
+	heard[species] = true
+	game_constants["pool_intro_heard"] = heard
+
 
 func get_story_flag(flag_name: String) -> bool:
 	return story_flags.get(flag_name, false)
@@ -343,6 +441,14 @@ func _advance_day_phase(delta: float) -> void:
 	var after: String = get_time_of_day_name()
 	if after != before:
 		time_of_day_changed.emit(after)
+
+
+## Jumps the clock (an inn's night). Fires time_of_day_changed when the band moves, like _advance_day_phase and the save load.
+func set_day_phase(phase: float) -> void:
+	var before: String = get_time_of_day_name()
+	day_phase = fposmod(phase, 1.0)
+	if get_time_of_day_name() != before:
+		time_of_day_changed.emit(get_time_of_day_name())
 
 
 func get_time_of_day_name() -> String:
@@ -466,6 +572,7 @@ func _create_save_data() -> Dictionary:
 		"owned_lenses": owned_lenses.duplicate(),
 		"lens_assignments": lens_assignments.duplicate(),
 		"equipment_pool": equipment_pool.duplicate(true),
+		"unseen_items": unseen_items.duplicate(),
 		"current_world": current_world,
 		"worlds_unlocked": worlds_unlocked,
 		"story_flags": story_flags.duplicate(),
@@ -478,6 +585,7 @@ func _create_save_data() -> Dictionary:
 		"dash_always_on": dash_always_on,
 		"activated_crystals": activated_crystals.duplicate(),
 		"quests": quests.duplicate(true),
+		"companion": companion.duplicate(true),
 		"event_log": event_log.serialize() if event_log != null else [],
 		"rebalance_daemon": rebalance_daemon.to_dict() if rebalance_daemon != null else {},
 		## Tick 418: persist the canonical battle counter so
@@ -487,6 +595,9 @@ func _create_save_data() -> Dictionary:
 		## every restart.
 		"battles_won": battles_won,
 		"full_banks_unleashed": full_banks_unleashed,
+		"autogrind_sessions": autogrind_sessions,
+		"autogrind_seconds": autogrind_seconds,
+		"autogrind_best": autogrind_best.duplicate(),
 		"spotlight_duels_won": spotlight_duels_won,
 		## Tick 453: persist the boss-memory list so the pattern_
 		## recognition bonus survives a save+load.
@@ -494,6 +605,7 @@ func _create_save_data() -> Dictionary:
 		## Tick 454: persist speedrun splits + PBs.
 		"boss_splits": boss_splits.duplicate(true),
 		"boss_personal_best": boss_personal_best.duplicate(true),
+		"autobattle_recipes": recipe_ledger.to_dict(),
 		## Tick 413: persist save_history so Time Mage rewinds and
 		## tick-412 restore points survive save+quit cycles. Pre-fix
 		## save_history was in-memory only — quit the game and every
@@ -748,6 +860,12 @@ func _apply_save_data(save_data: Dictionary) -> void:
 	else:
 		# pre-pool save owned no shared gear; keeping the live pool handed it the other save's drops (measured: 2 of 5 local saves predate the key)
 		equipment_pool = {"weapons": [], "armors": [], "accessories": []}
+	# Typed coercion: a JSON Array assigned to Array[String] aborts the load. A save from before the key has nothing new.
+	unseen_items.clear()
+	if save_data.get("unseen_items") is Array:
+		for entry in save_data["unseen_items"]:
+			if str(entry) != "" and not unseen_items.has(str(entry)):
+				unseen_items.append(str(entry))
 	## Tick 156: world bookkeeping is int 1-6 (matches the 6 worlds
 	## shipped). Coerce from JSON's float + clamp to valid range so
 	## a corrupted save with 0 or 99 doesn't leak into is_world_unlocked
@@ -797,6 +915,8 @@ func _apply_save_data(save_data: Dictionary) -> void:
 		quests = save_data["quests"].duplicate(true)
 	else:
 		quests = {}
+	# A save from before the companion has no key: sanitize_state hands back the "absent" defaults.
+	companion = CompanionData.sanitize_state(save_data.get("companion"))
 	# Wave D: restore EventLog. We lazily instantiate if _ready() somehow
 	# hasn't run yet (defensive — _apply_save_data is normally called via
 	# SaveSystem after autoloads are live). EventLog.restore() handles the
@@ -830,6 +950,11 @@ func _apply_save_data(save_data: Dictionary) -> void:
 		battles_won = 0
 	## Absent on every save written before Full Bank shipped — those runs banked none.
 	full_banks_unleashed = max(0, int(save_data.get("full_banks_unleashed", 0)))
+	## Absent on saves written before #193: those runs were never counted, so 0, never the global history.
+	autogrind_sessions = max(0, int(save_data.get("autogrind_sessions", 0)))
+	autogrind_seconds = maxf(0.0, float(save_data.get("autogrind_seconds", 0.0)))
+	var ag_best: Variant = save_data.get("autogrind_best", {})
+	autogrind_best = (ag_best as Dictionary).duplicate() if typeof(ag_best) == TYPE_DICTIONARY else {}
 
 	## Tick 453: restore boss memory. Explicit Array[String] coercion
 	## via str() in a per-entry loop dodges the typed-array silent-
@@ -859,6 +984,12 @@ func _apply_save_data(save_data: Dictionary) -> void:
 		boss_personal_best = (save_data["boss_personal_best"] as Dictionary).duplicate(true)
 	else:
 		boss_personal_best.clear()
+	## A save from before the recipes were wired (.858 and older) has no key: it loads with no progress, never another slot's.
+	if save_data.get("autobattle_recipes") is Dictionary:
+		recipe_ledger.from_dict(save_data["autobattle_recipes"])
+	else:
+		recipe_ledger.reset()
+	_pending_recipe_reveals.clear()
 
 	## Tick 413: restore save_history from the persisted snapshot.
 	## Type-guarded with explicit typed-Array coercion to dodge the
@@ -1235,6 +1366,27 @@ func get_playtime_formatted() -> String:
 	return "%02d:%02d:%02d" % [hours, minutes, seconds]
 
 
+func note_acquired(item_id: String) -> void:
+	if item_id != "" and not unseen_items.has(item_id):
+		unseen_items.append(item_id)
+
+
+func mark_seen(item_id: String) -> void:
+	unseen_items.erase(item_id)
+
+
+func is_unseen(item_id: String) -> bool:
+	return unseen_items.has(item_id)
+
+
+## True only for an id still OWNED: one used up or sold before it was seen must not light a menu entry forever.
+func any_unseen_in(owned_ids: Array) -> bool:
+	for id in owned_ids:
+		if unseen_items.has(str(id)):
+			return true
+	return false
+
+
 func reset_game_state() -> void:
 	"""Reset game state to defaults.
 	Bug fix (2026-04-30): now also clears story_flags, worlds_unlocked,
@@ -1273,14 +1425,17 @@ func reset_game_state() -> void:
 	party_leader_index = 0
 	_write_party_formation(0)
 	pending_boss_defeat = {}
+	boss_intro_cutscene_for = ""
 	# QuestSystem v1 + fast travel (2026-07-01): without these clears a
 	# second New Game starts with prior-run quests already complete and
 	# every crystal lit — same leak class as the 2026-04-30 fix above.
 	quests.clear()
+	companion = CompanionData.default_state()
 	activated_crystals.clear()
 	permakilled_monster_types.clear()
 	# Same leak class: a New Game would otherwise inherit last run's gear.
 	equipment_pool = {"weapons": [], "armors": [], "accessories": []}
+	unseen_items.clear()
 
 	# 2026-07-04: same leak class — these persist via to_dict but weren't
 	# reset, so a New Game inherited the prior run's battle count
@@ -1291,9 +1446,15 @@ func reset_game_state() -> void:
 	# is deliberately cross-run (a PB survives New Game — see its docstring).
 	battles_won = 0
 	full_banks_unleashed = 0
+	autogrind_sessions = 0
+	autogrind_seconds = 0.0
+	autogrind_best = {}
 	spotlight_duels_won = 0
 	previously_fought_bosses.clear()
 	boss_splits.clear()
+	## No character keeps a recipe card from the last run.
+	recipe_ledger.reset()
+	_pending_recipe_reveals.clear()
 	if rebalance_daemon != null:
 		rebalance_daemon.pending.clear()
 		rebalance_daemon.applied.clear()
@@ -1316,6 +1477,29 @@ func reset_game_state() -> void:
 	# conversation.)
 	if event_log != null:
 		event_log.clear()
+
+
+## The one seam a battle choice reaches the ledger through: counts it, and queues any card it earned for the reveal.
+## `is_manual` has no default, as in RecipeLedger.record: an autobattle or autogrind turn must say so and count nothing.
+func record_recipe_choice(actor_id: String, recipe_ids: Array, is_manual: bool) -> Array[String]:
+	var newly: Array[String] = recipe_ledger.record(actor_id, recipe_ids, is_manual)
+	for rid in newly:
+		_pending_recipe_reveals.append({"actor_id": actor_id, "recipe_id": rid})
+	return newly
+
+
+## The cards waiting to be shown, oldest first, and the queue emptied. Only cards the ledger still holds as earned.
+func take_recipe_reveals() -> Array:
+	var out: Array = []
+	for e in _pending_recipe_reveals:
+		if recipe_ledger.is_earned(str(e["actor_id"]), str(e["recipe_id"])):
+			out.append(e)
+	_pending_recipe_reveals.clear()
+	return out
+
+
+func pending_recipe_reveal_count() -> int:
+	return _pending_recipe_reveals.size()
 
 
 ## Serialization methods for SaveSystem

@@ -90,6 +90,7 @@ func _setup_indicator() -> void:
 	_indicator.add_theme_color_override("font_color", Color(0.95, 0.85, 0.5))
 	_indicator.visible = false
 	_indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Mode7Prompt.style_interact_prompt(_indicator)
 	add_child(_indicator)
 
 
@@ -112,7 +113,7 @@ func _input(event: InputEvent) -> void:
 	var ilm = get_tree().root.get_node_or_null("InputLockManager") if is_inside_tree() else null
 	if ilm and ilm.is_locked():
 		return
-	if _player_in_zone and not _busy and event.is_action_pressed("ui_accept"):
+	if _player_in_zone and not _busy and event.is_action_pressed("ui_accept") and not InteractGeometry.press_yields_to_nearer(self):
 		get_viewport().set_input_as_handled()
 		_busy = true
 		_examine()
@@ -150,19 +151,5 @@ func _party_has_magic() -> bool:
 
 
 func _toast(text: String) -> void:
-	var lbl := Label.new()
-	lbl.text = text
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.position = Vector2(-130, -52)
-	lbl.size = Vector2(260, 18)
-	lbl.add_theme_font_size_override("font_size", 11)
-	lbl.add_theme_color_override("font_color", Color(0.95, 0.9, 0.7))
-	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(lbl)
-	var tw := create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(lbl, "position:y", lbl.position.y - 20.0, 1.6)
-	tw.tween_property(lbl, "modulate:a", 0.0, 1.6).set_delay(0.6)
-	tw.chain().tween_callback(func():
-		if is_instance_valid(lbl):
-			lbl.queue_free())
+	WorldToast.show(self, text, 260.0, -52.0, Color(0.95, 0.9, 0.7), 18.0, 20.0, 1.6, 0.6)
+

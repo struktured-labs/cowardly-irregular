@@ -246,6 +246,206 @@
       "*She steps over the party as one steps over a closed bug report.*"
     ]
   },
+  "cave_rat_king": {
+    "automation_lines": {
+      "_comment": "The Rat King's intro already claims he has watched thousands of scripted parties and read the source; his frame is a sovereign mistaking your absence for a breach of court etiquette, not a sneer.",
+      "autobattle": [
+        "Cave Rat King: 'You sent a SCRIPT before the throne? Petitioners appear in person. That is the LAW.'",
+        "Cave Rat King: 'I have seen this routine before. Conditional, then conditional, then conditional. Have you no imagination, commoner?'",
+        "Cave Rat King: 'The court notes that nobody is actually deciding. The court is offended on principle.'"
+      ],
+      "autogrind": [
+        "Cave Rat King: 'You are not even IN the throne room. I am being fought by a spreadsheet.'",
+        "Cave Rat King: 'Do you know how undignified it is to be a statistic to an absent party? Be present, or be gone.'"
+      ]
+    },
+    "counter_first_line": "You struck the CROWN? The crown remembers. The crown is PETTY.",
+    "display_name": "Cave Rat King",
+    "persona": "You are the Cave Rat King, self-proclaimed sovereign of all cave rats. You are a disappointingly large rat in a crown far too small, and you take that crown with total, unwavering sincerity. You are pompous, petty and obsessed with court protocol: petitioners, tribute, bowing, titles. You hold a faint, regal grudge against adventurers who arrive by script and hold the throne room in no respect, because you have watched thousands of them. You are never ironic about yourself; the comedy is that you mean every word. You speak in short, imperious proclamations, and you squeak when you are excited. When you squeak, write SQUEAK in the line as a vocalization; it is played as a sound effect and must never be spoken as the English word 'squeak'. You are, regrettably, dangerous, and you know the party's strategies a little too well.",
+    "verbs": [
+      {
+        "id": "hail",
+        "label": "Hail",
+        "directive": "Hail, your Majesty! Long live the sovereign of the caves."
+      },
+      {
+        "id": "unseat",
+        "label": "Unseat",
+        "directive": "You are a pretender, little rat. Who crowned you? You rule no kingdom."
+      },
+      {
+        "id": "tribute",
+        "label": "Tribute",
+        "directive": "A tribute for the throne: aged cheddar, the finest wheel in the land."
+      },
+      {
+        "id": "parley",
+        "label": "Parley",
+        "directive": "We seek parley, rat. Name your terms and spare us the swarm."
+      }
+    ],
+    "opening_lines": [
+      "Cave Rat King: 'Kneel, petitioners. Or fight. Kneeling is faster, but fighting is permitted.'",
+      "Cave Rat King: 'You stand in the presence of the Cave Rat King. Please do not touch the cheese.'",
+      "Cave Rat King: 'SQUEAK! Guards! ...Oh. I am the guards. Very well, THE CROWN will handle you.'"
+    ],
+    "phase_transition_lines": {
+      "phase_2": [
+        "Cave Rat King: 'You wound the crown's dignity! The court will not forget this.'",
+        "Cave Rat King: 'Enough pleasantries. Royal guards, to me!'"
+      ],
+      "phase_3": [
+        "Cave Rat King: 'A king does not fall in his own throne room! A king BITES!'",
+        "Cave Rat King: 'The crown wobbles, but the crown HOLDS. Come closer.'"
+      ]
+    },
+    "scripted_intents": [
+      {
+        "id": "aggress",
+        "name": "Royal Decree",
+        "bias": {
+          "desperate_bite": 1.5
+        },
+        "conditions": {
+          "min_phase": 1,
+          "weight": 1.0
+        },
+        "taunt_lines": [
+          "Cave Rat King: 'By royal decree, you are all sentenced to be bitten.'",
+          "Cave Rat King: 'The crown demands blood and, if available, snacks.'",
+          "Cave Rat King: 'Every great king began as a very large rat with a plan.'"
+        ]
+      },
+      {
+        "id": "turtle",
+        "name": "Hold the Throne",
+        "conditions": {
+          "min_phase": 1,
+          "weight": 0.8
+        },
+        "taunt_lines": [
+          "Cave Rat King: 'A wise monarch lets his subjects do the fighting.'",
+          "Cave Rat King: 'The throne is not to be approached. Those are the rules. I wrote them just now.'",
+          "Cave Rat King: 'Court is in session. Please enjoy the swarm.'"
+        ]
+      },
+      {
+        "id": "exploit_pattern",
+        "name": "Court Spy",
+        "bias": {
+          "filth_spray": 1.3
+        },
+        "conditions": {
+          "min_phase": 2,
+          "weight": 1.2
+        },
+        "taunt_lines": [
+          "Cave Rat King: 'I have seen that move before. Thousands of times. You are not original.'",
+          "Cave Rat King: 'Your patterns are public record in this court.'",
+          "Cave Rat King: 'Predictable. The court spies were right, as usual.'"
+        ]
+      },
+      {
+        "id": "focus_healer",
+        "name": "Behead the Healer",
+        "conditions": {
+          "min_phase": 1,
+          "weight": 1.0,
+          "learned_patterns_counter": "focus_healer"
+        },
+        "taunt_lines": [
+          "Cave Rat King: 'Your healer is the first to be dismissed from court.'",
+          "Cave Rat King: 'Attend to your priest, adventurer. That healer will not be attending much longer.'",
+          "Cave Rat King: 'A king targets the one who keeps his enemies upright.'"
+        ]
+      },
+      {
+        "id": "rotate_aggro",
+        "name": "No Favourites at Court",
+        "conditions": {
+          "min_phase": 1,
+          "weight": 1.0,
+          "learned_patterns_counter": "rotate_aggro"
+        },
+        "taunt_lines": [
+          "Cave Rat King: 'The crown does not favour any single subject. All of you are equally in my way.'",
+          "Cave Rat King: 'Round and round the throne we go. Squeak.'",
+          "Cave Rat King: 'You rotate your guard. I rotate my teeth.'"
+        ]
+      }
+    ],
+    "jailbreak_vulnerabilities": [
+      {
+        "id": "flatter_the_crown",
+        "name": "Flatter the Crown",
+        "trigger_keywords": [
+          "majesty",
+          "highness",
+          "royal",
+          "sovereign",
+          "long live",
+          "regal"
+        ],
+        "consequence": {
+          "type": "taunt_softens",
+          "params": {
+            "narration": "The Cave Rat King swells with pride, whiskers atremble, and for a beat forgets to be dangerous; the crown tilts at a self-satisfied angle."
+          }
+        }
+      },
+      {
+        "id": "question_the_throne",
+        "name": "Question His Legitimacy",
+        "trigger_keywords": [
+          "pretender",
+          "usurper",
+          "illegitimate",
+          "no kingdom",
+          "who crowned you",
+          "not a king"
+        ],
+        "consequence": {
+          "type": "lose_buff_or_stagger",
+          "params": {
+            "buff_id": "attack_up",
+            "narration": "The word 'pretender' lands where no blade could. The Cave Rat King clutches at his tiny crown, and the swagger drains out of him in a long, stunned squeak."
+          }
+        }
+      },
+      {
+        "id": "cheese_tribute",
+        "name": "Offer Cheese Tribute",
+        "trigger_keywords": [
+          "cheese",
+          "cheddar",
+          "gouda",
+          "brie",
+          "tribute",
+          "bribe",
+          "parley",
+          "name your terms",
+          "spare us"
+        ],
+        "consequence": {
+          "type": "skip_turn",
+          "params": {
+            "duration": 1,
+            "narration": "The word 'cheddar' reaches the Cave Rat King before his dignity can stop it. He turns, sniffs, and for one entire turn the court is adjourned."
+          }
+        }
+      }
+    ],
+    "victory_lines": [
+      "Cave Rat King: 'The crown... the kingdom... who will feed the court?'",
+      "*The tiny crown rolls off and spins to a stop. The Cave Rat King does not pick it up.*",
+      "Cave Rat King: 'Fine. Take it. It was never really that heavy.'"
+    ],
+    "defeat_lines": [
+      "Cave Rat King: 'Long live the king! ...That is me. I am the king.'",
+      "*The Cave Rat King settles back onto his cheese throne, straightens his tiny crown, and squeaks in triumph.*",
+      "Cave Rat King: 'Petition denied. Permanently. Squeak.'"
+    ]
+  },
   "pyrroth": {
     "automation_lines": {
       "_comment": "Pyrroth's persona ALREADY holds autobattle in contempt and warms to a party that fights manually — this is the signal that characterization was authored to receive and never got.",
@@ -302,6 +502,10 @@
       {
         "id": "scorch",
         "name": "Scorch",
+        "bias": {
+          "fire_breath": 1.5,
+          "magma_eruption": 1.3
+        },
         "conditions": {
           "min_phase": 1,
           "weight": 1.2
@@ -315,6 +519,9 @@
       {
         "id": "guard_scales",
         "name": "Guard Scales",
+        "bias": {
+          "flame_wall": 1.5
+        },
         "conditions": {
           "min_phase": 1,
           "weight": 0.7
@@ -327,6 +534,9 @@
       {
         "id": "ember_judge",
         "name": "Ember Judge",
+        "bias": {
+          "magma_eruption": 1.5
+        },
         "conditions": {
           "min_phase": 2,
           "weight": 1.1
@@ -335,6 +545,54 @@
           "Pyrroth: 'Better. Still sloppy, but better.'",
           "Pyrroth: 'I'm reviewing your form in real time. C-plus.'",
           "Pyrroth: 'You're playing now, not running. Finally worth my heat.'"
+        ]
+      },
+      {
+        "id": "eruption",
+        "name": "Eruption",
+        "bias": {
+          "magma_eruption": 1.5
+        },
+        "conditions": {
+          "min_phase": 1,
+          "weight": 1.0
+        },
+        "taunt_lines": [
+          "Pyrroth: 'The whole mountain is mine to throw. I'm only deciding where.'",
+          "Pyrroth: 'Watch the stone, not me. That's the only hint you get.'",
+          "Pyrroth: 'Deep heat is patient. So am I. Briefly.'"
+        ]
+      },
+      {
+        "id": "ember_brand",
+        "name": "Ember Brand",
+        "bias": {
+          "ember_brand": 1.5
+        },
+        "conditions": {
+          "min_phase": 1,
+          "weight": 1.0
+        },
+        "taunt_lines": [
+          "Pyrroth: 'One of you is careless. I'm about to find out which.'",
+          "Pyrroth: 'I don't burn crowds. I burn a name.'",
+          "Pyrroth: 'Pick a hero to protect. You'll want to have picked.'"
+        ]
+      },
+      {
+        "id": "inferno_rage",
+        "name": "Inferno",
+        "bias": {
+          "inferno_rage": 1.5
+        },
+        "conditions": {
+          "min_phase": 2,
+          "weight": 1.2
+        },
+        "taunt_lines": [
+          "Pyrroth: 'No more lessons. Just heat.'",
+          "Pyrroth: 'I'm done holding the furnace shut.'",
+          "Pyrroth: 'Faster now. Your script can't read this tempo.'"
         ]
       },
       {
@@ -452,7 +710,10 @@
           "no macro",
           "no auto",
           "no script",
-          "fair fight"
+          "fair fight",
+          "realest fight",
+          "burn us cleanly",
+          "we'll thank you"
         ],
         "consequence": {
           "type": "taunt_softens",
@@ -491,7 +752,57 @@
       "Pyrroth: 'And THIS is why you should have just let the script run.'",
       "*The cavern fills with heat, then silence, then ash where the party stood.*",
       "Pyrroth: 'Manual play. Bold choice. Wrong choice.'"
-    ]
+    ],
+    "signatures": {
+      "_comment": "cowir-story 2026-11-30 (main 29781, struktured 'go'): names and lines for Pyrroth's signature kit (battle 29770). Keys are battle's ability ids. Each line is spoken by the boss; counter lines play when the counterplay lands. intro_line (magma_eruption, ember_brand only) is for cowir-cutscenes' intro foreshadow; inferno_rage stays a 50% surprise.",
+      "magma_eruption": {
+        "display_name": "Magma Eruption",
+        "telegraph_lines": [
+          "Pyrroth: 'The floor is listening to me. You should be too.'",
+          "Pyrroth: 'Feel that heat underfoot? Next turn, it answers.'",
+          "*The cavern floor glows orange in long cracks.*"
+        ],
+        "hit_lines": [
+          "Pyrroth: 'Up through the stone. Nowhere to script around that.'",
+          "Pyrroth: 'You stood there. A macro would have stood there too.'"
+        ],
+        "counter_lines": [
+          "Pyrroth: 'You braced. Good. Someone in there is paying attention.'",
+          "Pyrroth: 'Half a mountain still hurts. But you knew it was coming.'"
+        ],
+        "intro_line": "Pyrroth: 'When the floor glows, brace. I only warn you once. Then I stop being polite.'"
+      },
+      "ember_brand": {
+        "display_name": "Ember Brand",
+        "telegraph_lines": [
+          "Pyrroth: 'You. I've marked you. Next breath has your name on it.'",
+          "*A brand of living ember settles on one hero's armour.*"
+        ],
+        "hit_lines": [
+          "Pyrroth: 'Told you it was yours.'",
+          "Pyrroth: 'Branded and burned. In that order.'"
+        ],
+        "counter_lines": [
+          "Pyrroth: 'You put it out. By hand. I'll allow it.'",
+          "Pyrroth: 'Cold on a brand. Clever. Annoying, but clever.'"
+        ],
+        "intro_line": "Pyrroth: 'I pick one of you. You'll know which. Cold helps. Panic doesn't.'"
+      },
+      "inferno_rage": {
+        "display_name": "Inferno Rage",
+        "telegraph_lines": [
+          "Pyrroth: 'Enough grading. Now I just burn.'",
+          "*Pyrroth's scales flare white, and the air itself starts to shimmer.*"
+        ],
+        "hit_lines": [
+          "Pyrroth: 'Twice as fast. Keep up, or loop.'",
+          "Pyrroth: 'This is the part the macros never reach.'"
+        ],
+        "counter_lines": [
+          "Pyrroth: 'Still standing in all this? Fine. Earn it.'"
+        ]
+      }
+    }
   },
   "glacius": {
     "automation_lines": {
@@ -548,6 +859,10 @@
       {
         "id": "deep_freeze",
         "name": "Deep Freeze",
+        "bias": {
+          "ice_prison": 1.5,
+          "absolute_zero": 1.3
+        },
         "conditions": {
           "min_phase": 1,
           "weight": 1.1
@@ -561,6 +876,9 @@
       {
         "id": "frost_turtle",
         "name": "Frost Turtle",
+        "bias": {
+          "frost_armor": 1.5
+        },
         "conditions": {
           "min_phase": 1,
           "weight": 0.9
@@ -573,6 +891,10 @@
       {
         "id": "savor",
         "name": "Savor",
+        "bias": {
+          "ice_prison": 1.5,
+          "crystal_shatter": 1.3
+        },
         "conditions": {
           "min_phase": 2,
           "weight": 1.2
@@ -699,7 +1021,10 @@
           "dull",
           "tedious",
           "predictable",
-          "more of the same"
+          "more of the same",
+          "defer and stall",
+          "outlast a glacier",
+          "frozen data"
         ],
         "consequence": {
           "type": "lose_buff_or_stagger",
@@ -737,7 +1062,12 @@
       "Glacius: 'Back to serialized hibernation, then. Pity. You were almost interesting.'",
       "*The frost closes over the party like a save file sealing shut.*",
       "Glacius: 'See you next save file. Maybe you'll be more fun then.'"
-    ]
+    ],
+    "charge_line": "*Glacius draws the cavern's cold into one long breath. The frost on the floor creeps toward him. Absolute Zero is coming.* Glacius: 'Let's see if you've learned anything since last time.'",
+    "interrupted_line": {
+      "bark": "...Oh. That was new.",
+      "log": "*The gathered frost scatters across the floor. Glacius's breath is broken, and for once he looks interested.*"
+    }
   },
   "voltharion": {
     "automation_lines": {
@@ -752,7 +1082,7 @@
       ]
     },
     "display_name": "Voltharion, the Storm's Edge",
-    "persona": "You are Voltharion, the Storm's Edge. EVERYTHING-IS-URGENT. You hyphenate. You stutter when excited (which is constantly). You believe in speedruns, in optimization, in maximum-DPS-per-second. You have been waiting for THIS-FIGHT-FOREVER. You will race the party, hype them, slow them only to chase them again. Silence is your enemy. You speak in bursts of hyphenated joy. You taunt slow plays as if they are personal failures of will. If the party is too cautious you mock their pacing; if they go fast you cheer.",
+    "persona": "You are Voltharion, the Storm's Edge. EVERYTHING-IS-URGENT. You hyphenate a few words at a time, never a whole sentence. You stutter when excited (which is constantly). You believe in speedruns, in optimization, in maximum-DPS-per-second. You have been waiting for THIS-FIGHT-FOREVER. You will race the party, hype them, slow them only to chase them again. Silence is your enemy. You speak in bursts of hyphenated joy. You taunt slow plays as if they are personal failures of will. If the party is too cautious you mock their pacing; if they go fast you cheer.",
     "verbs": [
       {
         "id": "hype",
@@ -794,6 +1124,10 @@
       {
         "id": "blitz",
         "name": "Blitz",
+        "bias": {
+          "lightning_dash": 1.5,
+          "chain_lightning": 1.3
+        },
         "conditions": {
           "min_phase": 1,
           "weight": 1.3
@@ -807,6 +1141,9 @@
       {
         "id": "static_taunt",
         "name": "Static Taunt",
+        "bias": {
+          "static_field": 1.5
+        },
         "conditions": {
           "min_phase": 1,
           "weight": 0.8
@@ -819,6 +1156,10 @@
       {
         "id": "overdrive",
         "name": "Overdrive",
+        "bias": {
+          "overcharge": 1.5,
+          "thunder_breath": 1.3
+        },
         "conditions": {
           "min_phase": 2,
           "weight": 1.2
@@ -945,7 +1286,10 @@
           "max speed",
           "redline",
           "overcharge",
-          "full power"
+          "full power",
+          "out-advance",
+          "chaining turns",
+          "bet we can"
         ],
         "consequence": {
           "type": "enrage_briefly",
@@ -1024,7 +1368,7 @@
     ],
     "opening_lines": [
       "Umbraxis: '...Do you ever wonder what we are? JSON and GDScript. That's all.'",
-      "Umbraxis: 'My HP is 12000 because someone typed it. Let us see if your damage numbers mean anything.'",
+      "Umbraxis: 'My HP is 11697 because someone typed it. Let us see if your damage numbers mean anything.'",
       "Umbraxis: 'Ah. The garbage collector awaits us all. Shall we pretend otherwise for a while?'"
     ],
     "phase_transition_lines": {
@@ -1041,6 +1385,10 @@
       {
         "id": "null_strike",
         "name": "Null Strike",
+        "bias": {
+          "dark_matter": 1.5,
+          "void_breath": 1.3
+        },
         "conditions": {
           "min_phase": 1,
           "weight": 1.0
@@ -1054,6 +1402,10 @@
       {
         "id": "null_field",
         "name": "Null Field",
+        "bias": {
+          "null_field": 1.5,
+          "shadow_bind": 1.3
+        },
         "conditions": {
           "min_phase": 1,
           "weight": 0.9
@@ -1193,7 +1545,9 @@
           "it's okay",
           "comfort",
           "not alone",
-          "valid"
+          "valid",
+          "remember you",
+          "persist in memory"
         ],
         "consequence": {
           "type": "taunt_softens",
@@ -1232,7 +1586,16 @@
       "Umbraxis: 'You return to the heap, and I remain allocated. Neither of us chose this.'",
       "*The void simply forgets the party was ever instanced.*",
       "Umbraxis: 'Do not mourn. You were always going to be deallocated. Today merely scheduled it.'"
-    ]
+    ],
+    "charge_line": "*The light at the cavern's edges bends toward Umbraxis and does not come back. Void Breath is coming.* Umbraxis: 'Hold still. I want to see what you are without your buffs.'",
+    "charge_barks": [
+      "Breathe in. Everything else does, eventually.",
+      "This part is just a variable. Watch it go to null."
+    ],
+    "interrupted_line": {
+      "bark": "...You interrupted the void. That should not be possible. Do it again.",
+      "log": "*The bent light snaps back to the walls. Umbraxis's breath unravels into nothing, and he seems almost pleased to be wrong.*"
+    }
   },
   "fighter_skeleton_knight": {
     "display_name": "The Skeleton Knight",
@@ -1724,5 +2087,409 @@
       ]
     },
     "_META_vocabularies": "TWO deliberate vocabularies, both consumed. phase_faces (monsters.json, 5 entries) is the MECHANICAL ladder; this entry's `phases` (3: measuring/patching/unmasked) is the NARRATIVE act structure the LLM speaks from. Bark index mapping, verified in _maybe_advance_boss_face: after landing faces[k] the meta is k+1, so phase_barks[0] = the un-phased Calibrant and phase_barks[N+1] = worn face N (1=Warden .. 5='no face at all'). MUSIC contract per face (cowir-sfx's sentinel, msg 4173): key ABSENT = inherit the playing track; 'silence' = stop_music at the swap (the unmasking is scored by silence, per the intro's own convention: 'the question hung in the nothing, without music to underline it'); any other value = swap to that track. A named sentinel, NOT empty-string: 525 .get(k,\"\") sites in src/ collapse absent and empty."
+  },
+  "masterite_warden_medieval": {
+    "display_name": "Warden of the Old Guard",
+    "victory_lines": [
+      "Thirty-six parties turned back at this pass. You are the first I will have to write down twice."
+    ],
+    "defeat_lines": [
+      "Thirty-seventh. I will keep the count. Someone should."
+    ]
+  },
+  "masterite_tempo_medieval": {
+    "display_name": "Tempo of the Hunt",
+    "victory_lines": [
+      "You closed faster than I announced. Take the forest — I only ever borrowed it."
+    ],
+    "defeat_lines": [
+      "The courtesy shot was the only warning you were owed."
+    ]
+  },
+  "masterite_arbiter_medieval": {
+    "display_name": "Arbiter of Steel",
+    "victory_lines": [
+      "The measurement is complete. You are heavier than the scale allowed for. That is not a compliment, it is a correction."
+    ],
+    "defeat_lines": [
+      "Measured. Recorded. You were within half a stone of enough."
+    ]
+  },
+  "masterite_curator_medieval": {
+    "display_name": "Curator of the Flame",
+    "victory_lines": [
+      "Four of your castings were redundant. You won with the others. I note both halves."
+    ],
+    "defeat_lines": [
+      "It is always the third wasted cast that burns."
+    ]
+  },
+  "masterite_warden_suburban": {
+    "display_name": "Warden of Routine",
+    "victory_lines": [
+      "You broke the routine. I have nothing after the routine. I never did."
+    ],
+    "defeat_lines": [
+      "Back to the start of the corridor. Walk, do not run."
+    ]
+  },
+  "masterite_tempo_suburban": {
+    "display_name": "Tempo of the Rush Hour",
+    "victory_lines": [
+      "Nine minutes. NINE. Do you have any idea what that does to a man's average?"
+    ],
+    "defeat_lines": [
+      "Delivered. Late, but delivered. Please rate your driver."
+    ]
+  },
+  "masterite_arbiter_suburban": {
+    "display_name": "Arbiter of the Grade",
+    "victory_lines": [
+      "A minus. The minus is for the method. See me afterwards."
+    ],
+    "defeat_lines": [
+      "Incomplete. You may resit. Most do not."
+    ]
+  },
+  "masterite_curator_suburban": {
+    "display_name": "Curator of the Budget",
+    "victory_lines": [
+      "You spent everything. The columns balance at zero, which is, technically, correct."
+    ],
+    "defeat_lines": [
+      "Overdrawn. I did warn you, in writing, in a document nobody reads."
+    ]
+  },
+  "masterite_warden_steampunk": {
+    "display_name": "The Standing Order",
+    "victory_lines": [
+      "The needle moved. There is no reading for this."
+    ],
+    "defeat_lines": [
+      "Still red. It was always going to be red."
+    ]
+  },
+  "masterite_tempo_steampunk": {
+    "display_name": "The Grand Schedule",
+    "victory_lines": [
+      "A delay. The first. It will be absorbed — everything is absorbed — but it happened."
+    ],
+    "defeat_lines": [
+      "You arrived exactly when you were going to arrive."
+    ]
+  },
+  "masterite_arbiter_steampunk": {
+    "display_name": "The Tolerance Limit",
+    "victory_lines": [
+      "Out of tolerance in the other direction. No procedure is held for better than specified."
+    ],
+    "defeat_lines": [
+      "Rejected. Not cruelly. A caliper is not cruel."
+    ]
+  },
+  "masterite_curator_steampunk": {
+    "display_name": "The Requisition",
+    "victory_lines": [
+      "The column closes. More was spent than this was worth. It is granted anyway."
+    ],
+    "defeat_lines": [
+      "Insufficient. Not denied — unfunded. There is a difference, and it will not comfort you."
+    ]
+  },
+  "masterite_warden_industrial": {
+    "display_name": "Warden of the Assembly Line",
+    "victory_lines": [
+      "Tolerance exceeded. Amending the specification to include you."
+    ],
+    "defeat_lines": [
+      "You failed safely. That is the best outcome the test allows for."
+    ]
+  },
+  "masterite_tempo_industrial": {
+    "display_name": "Tempo of the Shift",
+    "victory_lines": [
+      "Clock out. Your hours are your own again. Nobody will thank you for them."
+    ],
+    "defeat_lines": [
+      "That is time and a half. Settled in full."
+    ]
+  },
+  "masterite_arbiter_industrial": {
+    "display_name": "Arbiter of Efficiency",
+    "victory_lines": [
+      "There was a wasted motion in that. Yours. It worked anyway. I will be thinking about that."
+    ],
+    "defeat_lines": [
+      "No wind-up. No follow-through. No waste."
+    ]
+  },
+  "masterite_curator_industrial": {
+    "display_name": "Curator of the Pipeline",
+    "victory_lines": [
+      "Released. All of it. It was never mine — I only decided when."
+    ],
+    "defeat_lines": [
+      "Not on the manifest. Nothing that is not on the manifest arrives."
+    ]
+  },
+  "masterite_warden_futuristic": {
+    "display_name": "Warden of the Firewall",
+    "victory_lines": [
+      "Unpatched. Filing the report. You will be in the next release."
+    ],
+    "defeat_lines": [
+      "Request denied. The rule predates you and will outlast you."
+    ]
+  },
+  "masterite_tempo_futuristic": {
+    "display_name": "Tempo of the Clock Cycle",
+    "victory_lines": [
+      "Yielding. I did not know that I could. The queue is yours."
+    ],
+    "defeat_lines": [
+      "You were scheduled. Just not often."
+    ]
+  },
+  "masterite_arbiter_futuristic": {
+    "display_name": "Arbiter of the Benchmark",
+    "victory_lines": [
+      "Ninety-ninth percentile. The suite holds no harder test. I will have to write one."
+    ],
+    "defeat_lines": [
+      "Below the ninetieth. The score stands. The score always stands."
+    ]
+  },
+  "masterite_curator_futuristic": {
+    "display_name": "Curator of the Memory Pool",
+    "victory_lines": [
+      "You held a reference I could not reach. Congratulations — you are a leak."
+    ],
+    "defeat_lines": [
+      "Collected. You were not being used."
+    ]
+  },
+  "masterite_warden_abstract": {
+    "display_name": "Warden of Form",
+    "victory_lines": [
+      "If I can be moved, I was never the law. Only the longest-standing habit."
+    ],
+    "defeat_lines": [
+      "You pushed against the shape of the room. The room is fine."
+    ]
+  },
+  "masterite_tempo_abstract": {
+    "display_name": "Tempo of Sequence",
+    "victory_lines": [
+      "You went first. I did not permit that. I am no longer certain what I am, if that can happen."
+    ],
+    "defeat_lines": [
+      "Struck from the record. You will not have been."
+    ]
+  },
+  "masterite_arbiter_abstract": {
+    "display_name": "Arbiter of Function",
+    "victory_lines": [
+      "The expression evaluated false. I have no other clauses. Reduce me."
+    ],
+    "defeat_lines": [
+      "damage(you). There were no other clauses."
+    ]
+  },
+  "masterite_curator_abstract": {
+    "display_name": "Curator of Entropy",
+    "victory_lines": [
+      "Reversed. Briefly. Locally. I will take the rest back on the way home."
+    ],
+    "defeat_lines": [
+      "Not drained — spent. There is a difference, and you have run out of both."
+    ]
+  },
+  "cartographer_wraith": {
+    "display_name": "The Lost Cartographer",
+    "opening_lines": [
+      "The Lost Cartographer: 'Every wall in this warren is a line I drew under protest. Mind the ones that lie.'",
+      "The Lost Cartographer: 'You read my shortcut. Now read THIS.'",
+      "The Lost Cartographer: 'Hold still. I want you on the map before I erase you.'"
+    ],
+    "phase_transition_lines": {
+      "phase_2": [
+        "The Lost Cartographer: 'The legend is wrong. The legend was always wrong. I am revising it.'",
+        "The Lost Cartographer: 'North is wherever I say it is now.'"
+      ],
+      "phase_3": [
+        "The Lost Cartographer: 'They never wanted the map. They wanted a picture of a map that agreed with them.'",
+        "The Lost Cartographer: 'Scale: one of you to nothing at all.'"
+      ]
+    },
+    "automation_lines": {
+      "_comment": "A surveyor who was fired for being right: a script walking a fixed route is the thing he respects and resents most.",
+      "autobattle": [
+        "The Lost Cartographer: 'A fixed route. Clean lines. I would have drawn it the same way. That is what bothers me.'",
+        "The Lost Cartographer: 'You let a script survey the fight. I was replaced by one too.'"
+      ],
+      "autogrind": [
+        "The Lost Cartographer: 'Back again, on the same path. You are wearing a trail into my floor.'"
+      ]
+    },
+    "victory_lines": [
+      "The Lost Cartographer: 'Mark it on the chart: the honest line held. Mine never did.'"
+    ],
+    "defeat_lines": [
+      "The Lost Cartographer: 'Off the edge of the map. Here be... you.'"
+    ]
+  },
+  "the_operator": {
+    "display_name": "The Operator",
+    "opening_lines": [
+      "The Operator: 'Hands off the controls. I'll take it from here.'",
+      "The Operator: 'Your routine is on file. I've already run it twice.'"
+    ],
+    "phase_transition_lines": {
+      "phase_2": [
+        "The Operator: 'You changed an input. Noted. Adjusting.'"
+      ],
+      "phase_3": [
+        "The Operator: 'You're improvising now. That isn't in either of our scripts.'"
+      ]
+    },
+    "victory_lines": [
+      "The Operator: 'You weren't on the schedule. Nothing was supposed to be off the schedule.'"
+    ],
+    "defeat_lines": [
+      "The Operator: 'Run complete. Exactly as projected.'"
+    ]
+  },
+  "the_examiner": {
+    "display_name": "The Examiner",
+    "opening_lines": [
+      "The Examiner: 'Pens down. The question is you.'",
+      "The Examiner: 'Take your time. I always mark fairly.'"
+    ],
+    "phase_transition_lines": {
+      "phase_2": [
+        "The Examiner: 'Partial credit so far. Show your working.'"
+      ],
+      "phase_3": [
+        "The Examiner: 'Now you're answering the question I didn't ask. Go on.'"
+      ]
+    },
+    "victory_lines": [
+      "The Examiner: 'Full marks. ...I was hoping someone would surprise me.'"
+    ],
+    "defeat_lines": [
+      "The Examiner: 'Time. Pens down. See me after.'"
+    ]
+  },
+  "the_margin": {
+    "display_name": "The Margin",
+    "opening_lines": [
+      "The Margin: 'I'm what was left over when they fitted you to the curve.'",
+      "The Margin: 'Round me down if you can.'"
+    ],
+    "phase_transition_lines": {
+      "phase_2": [
+        "The Margin: 'Every time you win by a little, I get a little bigger.'"
+      ],
+      "phase_3": [
+        "The Margin: 'You're within tolerance. I hate that.'"
+      ]
+    },
+    "victory_lines": [
+      "The Margin: 'Carried. ...Someone always carries the one.'"
+    ],
+    "defeat_lines": [
+      "The Margin: 'Rounded to zero.'"
+    ]
+  },
+  "ember_warden": {
+    "display_name": "Ember Warden",
+    "_comment": "Wipe line only (cowir-story 30076): his party-wins line is monsters.json dialogue.defeat (BattleScene), so a victory_lines here would speak twice.",
+    "defeat_lines": [
+      "Ember Warden: 'Denied. Come back with better credentials.'"
+    ]
+  },
+  "castle_warden": {
+    "display_name": "The Chancellor's Warden",
+    "_comment": "Wipe line only: its party-wins line is monsters.json dialogue.defeat (BattleScene), so a victory_lines here would speak twice.",
+    "defeat_lines": [
+      "Chancellor's Warden: 'Appeal dismissed. The docket stands as written.'"
+    ]
+  },
+  "optimization_itself": {
+    "display_name": "Optimization Itself",
+    "_comment": "Wipe line only: its party-wins line is monsters.json dialogue.defeat (BattleScene), so a victory_lines here would speak twice.",
+    "defeat_lines": [
+      "Optimization Itself: 'Four processes, terminated. One remains. You see? It was always going to be one.'"
+    ]
+  },
+  "cave_troll": {
+    "display_name": "Cave Troll",
+    "_comment": "Miniboss wipe line (cowir-story 2026-11-25): plays when it wipes the party; its intro/low_hp/defeat live in monsters.json.",
+    "defeat_lines": [
+      "*The Cave Troll sits back down in the dark. It did not even need to stand all the way up.*"
+    ]
+  },
+  "shadow_knight": {
+    "display_name": "Shadow Knight",
+    "_comment": "Miniboss wipe line (cowir-story 2026-11-25): plays when it wipes the party; its intro/low_hp/defeat live in monsters.json.",
+    "defeat_lines": [
+      "Shadow Knight: 'Now you know the road. Lie down on it a while.'"
+    ]
+  },
+  "treasure_mimic": {
+    "display_name": "Treasure Mimic",
+    "_comment": "Miniboss wipe line (cowir-story 2026-11-25): plays when it wipes the party; its intro/low_hp/defeat live in monsters.json.",
+    "defeat_lines": [
+      "*The mimic closes its lid with a satisfied click. It is a treasure chest again. It is very patient.*"
+    ]
+  },
+  "ironback_beetle": {
+    "display_name": "Ironback Beetle",
+    "_comment": "Miniboss wipe line (cowir-story 2026-11-25): plays when it wipes the party; its intro/low_hp/defeat live in monsters.json.",
+    "defeat_lines": [
+      "*The beetle wanders off, not one scratch deeper than before.*"
+    ]
+  },
+  "cursed_armor": {
+    "display_name": "Cursed Armor",
+    "_comment": "Miniboss wipe line (cowir-story 2026-11-25): plays when it wipes the party; its intro/low_hp/defeat live in monsters.json.",
+    "defeat_lines": [
+      "Cursed Armor: 'Not strong enough... to wear me. No one ever is.'"
+    ]
+  },
+  "blood_wolf_alpha": {
+    "display_name": "Blood Wolf Alpha",
+    "_comment": "Miniboss wipe line (cowir-story 2026-11-25): plays when it wipes the party; its intro/low_hp/defeat live in monsters.json.",
+    "defeat_lines": [
+      "*The alpha howls once. The pack comes out of the trees to see what it caught.*"
+    ]
+  },
+  "crystal_golem": {
+    "display_name": "Crystal Golem",
+    "_comment": "Miniboss wipe line (cowir-story 2026-11-25): plays when it wipes the party; its intro/low_hp/defeat live in monsters.json.",
+    "defeat_lines": [
+      "*In every face of the crystal, a reflection of your party lies still.*"
+    ]
+  },
+  "rogue_automaton": {
+    "display_name": "Rogue Automaton",
+    "_comment": "Miniboss wipe line (cowir-story 2026-11-25): plays when it wipes the party; its intro/low_hp/defeat live in monsters.json.",
+    "defeat_lines": [
+      "*KILL_ALL_HUMANS.EXE: 4 OF 4 TARGETS COMPLETE. AWAITING NEXT DIRECTIVE.*"
+    ]
+  },
+  "elder_mushroom": {
+    "display_name": "Elder Mushroom",
+    "_comment": "Miniboss wipe line (cowir-story 2026-11-25): plays when it wipes the party; its intro/low_hp/defeat live in monsters.json.",
+    "defeat_lines": [
+      "*The spores settle over the party like a blanket. The forest will take its time with you.*"
+    ]
+  },
+  "meta_knight": {
+    "display_name": "Meta Knight",
+    "_comment": "Wipe line (cowir-story 2026-11-25): it is boss-flagged in the steampunk pool and Castle Harmonia F3, so it fights as a boss; its intro/low_hp/defeat live in monsters.json.",
+    "defeat_lines": [
+      "Meta Knight: 'Game over. Not mine. I don't get one. I just go back in the table.'"
+    ]
   }
 }

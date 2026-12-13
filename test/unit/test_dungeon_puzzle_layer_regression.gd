@@ -14,6 +14,13 @@ var _saved_forced_encounter: bool = false
 func before_each() -> void:
 	_saved_constants = GameState.game_constants.duplicate(true) if GameState else {}
 	_saved_forced_encounter = EncounterSystem.forced_encounter_next_step if EncounterSystem else false
+	## .809: an earlier file left backwards_warren_switches {sw1: true}, so this cave's warp plate was already spent.
+	if GameState:
+		for k in GameState.game_constants.keys():
+			if str(k).begins_with("backwards_warren_"):
+				GameState.game_constants.erase(k)
+	if EncounterSystem:
+		EncounterSystem.forced_encounter_next_step = false
 
 
 func after_each() -> void:
@@ -125,14 +132,21 @@ func test_contrarian_depths_lever_opens_the_vault_wall() -> void:
 ## Floor 1 uses those same coordinates for the sealed wing's west wall. A thrown
 ## lever was painting that wall into floor on the way back upstairs, so the wing
 ## the portal exists to reach could be walked into from the hall.
+## Walls draw one of several variant tiles, so "is a wall" is the TYPE behind the cell's atlas slot, not one coordinate.
+func _type_at(cave: Node, cell: Vector2i) -> int:
+	var gen := TileGeneratorClass.new()
+	var ac: Vector2i = cave.tile_map.get_cell_atlas_coords(cell)
+	return int(gen._get_tile_order()[ac.y * gen._get_atlas_dimensions().x + ac.x])
+
+
 func test_the_vault_lever_does_not_unseal_the_wing_upstairs() -> void:
 	var cave := _build_cave()
 	await get_tree().process_frame
 	var wing := Vector2i(14, 3)
 	var wing_b := Vector2i(14, 4)
 	cave._generate_map_for_floor(1)
-	var wall_atlas: Vector2i = cave._get_atlas_coords(cave._char_to_tile_type("M"))
-	assert_eq(cave.tile_map.get_cell_atlas_coords(wing), wall_atlas,
+	var wall_type: int = cave._char_to_tile_type("M")
+	assert_eq(_type_at(cave, wing), wall_type,
 		"control: the sealed wing's west wall starts as a wall")
 	cave._generate_map_for_floor(3)
 	cave._puzzle_layer.activate_switch("sw2")
@@ -141,9 +155,9 @@ func test_the_vault_lever_does_not_unseal_the_wing_upstairs() -> void:
 		"control: the floor 3 vault door must still open")
 	# Leaving floor 3 and coming back to floor 1 rebuilds that floor from the persisted switches.
 	cave._generate_map_for_floor(1)
-	assert_eq(cave.tile_map.get_cell_atlas_coords(wing), wall_atlas,
+	assert_eq(_type_at(cave, wing), wall_type,
 		"returning to floor 1 after the floor 3 lever must leave the sealed wing walled off")
-	assert_eq(cave.tile_map.get_cell_atlas_coords(wing_b), wall_atlas,
+	assert_eq(_type_at(cave, wing_b), wall_type,
 		"the second sealed-wing cell must stay a wall too")
 	var active: Dictionary = cave._puzzle_layer._active
 	assert_false(DungeonPuzzleLayer.is_walkable(cave.floor_layouts, cave.switch_effects, 1, wing, active),
@@ -189,10 +203,19 @@ func test_trap_warp_switch_moves_the_player_without_touching_the_encounter_flag(
 	cave.current_floor = 2
 	cave._generate_map_for_floor(2)
 	var before_pos: Vector2 = cave.player.position
+	## The .809 pre-gate red once here under sweep load (cowir-main 26463). These three say which refusal it was, if it returns.
+	assert_false(bool(cave._puzzle_layer._active.get("sw1", false)), "CONTROL: sw1 has not fired yet, or the press below is a no-op")
+	assert_false(cave._transitioning, "CONTROL: no floor transition is running, which would refuse the warp")
+	assert_eq(cave.player.position, before_pos, "CONTROL: the player is unmoved before the plate fires")
 	cave._puzzle_layer.activate_switch("sw1")  # floor2's plate: trap:warp only
-	await get_tree().create_timer(0.05).timeout
+	## Wait for the warp itself under a bound, not for a wall-clock interval a loaded sweep can stretch or starve.
+	var frames: int = 0
+	while cave.player.position == before_pos and frames < 120:
+		await get_tree().process_frame
+		frames += 1
 	assert_false(EncounterSystem.forced_encounter_next_step, "a warp trap is not an encounter trap")
-	assert_ne(cave.player.position, before_pos, "trap:warp must relocate the player onto a portal")
+	assert_ne(cave.player.position, before_pos, "trap:warp must relocate the player onto a portal (waited %d frames; sw1 active=%s, transitioning=%s, floor %d)" % [
+		frames, str(cave._puzzle_layer._active.get("sw1", false)), str(cave._transitioning), int(cave.current_floor)])
 
 
 ## ---- mimic chests ----

@@ -13,6 +13,13 @@ const MAP_WIDTH: int = 30
 const MAP_HEIGHT: int = 22
 
 
+## Drawn building art per block, keyed by the block's top-left cell (manifest building_art, T1).
+const BUILDING_ART := {
+	Vector2i(6, 4): "sandrift_inn",
+	Vector2i(16, 4): "sandrift_bazaar",
+}
+
+
 ## ---- BaseVillage hooks ----
 
 func _get_area_id() -> String:
@@ -179,7 +186,8 @@ func _setup_buildings() -> void:
 	bazaar_weapons.shop_name = "Bazaar Arms"
 	bazaar_weapons.shop_type = VillageShopScript.ShopType.BLACKSMITH
 	bazaar_weapons.keeper_name = "Dune"
-	bazaar_weapons.position = Vector2(17 * TILE_SIZE,7.5 * TILE_SIZE)
+	# (17,7.5) is the Rain Ledger door's press zone and its exit spawn; two cells east, same front row.
+	bazaar_weapons.position = Vector2(19 * TILE_SIZE,7.5 * TILE_SIZE)
 	buildings.add_child(bazaar_weapons)
 
 	# === GLASSMAKER'S WORKSHOP DOOR ===
@@ -206,6 +214,12 @@ func _setup_buildings() -> void:
 	_add_prop(VillagePropScript.Kind.FENCE, Vector2i(4, 11))
 	_add_lamp_post(Vector2i(10, 16))
 	_add_lamp_post(Vector2i(17, 16))
+	# The caravan marker stands at the road out; (18,17), not (17,17), whose art would grow over the lamp at (17,16).
+	_add_prop(VillagePropScript.Kind.SIGNPOST, Vector2i(18, 17))
+	## LAST, so it defers to every building above. Adobe; never T, the hidden tent is a secret.
+	_spawn_building_art(BUILDING_ART)
+	_spawn_house_facades(["I", "B"], [Color(0.74, 0.58, 0.38)], "adobe")
+
 
 func _setup_treasures() -> void:
 	# 500 Gold in hidden tent
@@ -241,13 +255,23 @@ func _setup_npcs() -> void:
 		_after_cave_done = bool(_after_cave_gs.game_constants.get("cutscene_flag_rat_king_defeated", false))
 
 	# Conspiracy Theorist Rex (paranoid) — timeless, no cave hook.
-	var rex = _create_npc("Conspiracy Theorist Rex", "villager", Vector2(9 * TILE_SIZE,8 * TILE_SIZE), [
+	# After Mordaine: the news reaches Sandrift. Reads every flag namespace, like the spine gate.
+	var _chancellor_gs = get_node_or_null("/root/GameState")
+	var _chancellor_gone: bool = _chancellor_gs != null and _chancellor_gs.is_story_flag_set("world1_mordaine_defeated")
+	var _rex_after_chancellor := [
+		"The Chancellor is GONE and NOBODY will tell me where she WENT!",
+		"Official story: 'defeated'. Convenient. No body. No trial. Just a portal that opened the SAME DAY.",
+		"I'm not saying she's in the next world. I'm saying the timing is SUSPICIOUS.",
+		"...Write that down. When she turns up somewhere with a different face, I want credit."
+	]
+	var rex = _create_npc("Conspiracy Theorist Rex", "villager", Vector2(9 * TILE_SIZE,8 * TILE_SIZE), _rex_after_chancellor if _chancellor_gone else [
 		"The encounter rate is RIGGED!",
 		"I've done the math. It's supposed to be 5%...",
 		"But I SWEAR it's higher when you're low on potions!",
 		"It's a CONSPIRACY by the random number generator!",
 		"...Don't look at me like that. The RNG has EYES."
 	])
+	rex.sprite_archetype = "young_man"  ## pinned: the name-hash pair drew the other sex
 	npcs.add_child(rex)
 
 	# Retired Hero Gramps (nostalgic)
@@ -276,7 +300,7 @@ func _setup_npcs() -> void:
 		"One-shot setups. Very efficient.",
 		"...Totally not stolen from the dev console.",
 		"50 gold each. No refunds. No questions.",
-		"And definitely don't tell the Scriptweaver Guild."
+		"And definitely don't tell the Scriptweaver's Guild."
 	])
 	npcs.add_child(shifty)
 
@@ -298,8 +322,17 @@ func _setup_npcs() -> void:
 	var dune = _create_npc("Caravan Leader Dune", "villager", Vector2(13 * TILE_SIZE,12 * TILE_SIZE), _dune_post if _after_cave_done else _dune_pre)
 	npcs.add_child(dune)
 
-	# Sand Sage Mirage (cryptic) — dragon-lore focused, no cave branch.
-	var mirage = _create_npc("Sand Sage Mirage", "elder", Vector2(8 * TILE_SIZE,16 * TILE_SIZE), [
+	# Sand Sage Mirage (cryptic) — dragon-lore focused; after Voltharion falls, Mirage has noticed.
+	# Post-dragon: the village noticed. Reads every flag namespace, like the spine gate.
+	var _voltharion_gs = get_node_or_null("/root/GameState")
+	var _voltharion_down: bool = _voltharion_gs != null and _voltharion_gs.is_story_flag_set("lightning_dragon_defeated")
+	var _mirage_post_dragon := [
+		"The lightning dragon is still. I did not foresee this, which is how I know it is true.",
+		"It moved at the speed of thought. You, it seems, moved at the speed of deciding.",
+		"The storm over the desert has stopped arguing with itself.",
+		"Keep the rubber boots. Trust me."
+	]
+	var mirage = _create_npc("Sand Sage Mirage", "elder", Vector2(8 * TILE_SIZE,16 * TILE_SIZE), _mirage_post_dragon if _voltharion_down else [
 		"The lightning dragon moves at the speed of thought.",
 		"Which, if your thoughts are anything like mine...",
 		"...isn't that fast.",
@@ -330,7 +363,7 @@ func _setup_npcs() -> void:
 	npcs.add_child(kit)
 
 	# Caravan Master Kes — water_on_the_road giver, east edge of the bazaar.
-	var kes = _create_npc("Caravan Master Kes", "traveler", Vector2(19 * TILE_SIZE,5 * TILE_SIZE), [
+	var kes = _create_npc("Caravan Master Kes", "traveler", Vector2(22 * TILE_SIZE,5 * TILE_SIZE), [
 		"Nine days camped at the edge of a town I was supposed to pass through.",
 		"There's a man on the road east in gold armor. He won't move.",
 		"He doesn't want a toll. He wants PROOF. Of legitimate business.",
@@ -359,3 +392,12 @@ func _place_masterite_warden() -> void:
 	warden.quest_flag = "quest_w1_sandrift_water_on_the_road_accepted"
 	warden.position = Vector2(14 * TILE_SIZE,16 * TILE_SIZE)
 	npcs.add_child(warden)
+
+
+## Ambient walkers: their lines are derived from this map's ground (BaseVillage._walker_runs).
+func _get_ambient_walkers() -> Array:
+	return [
+		{"name": "Water Carrier Asha", "archetype": "young_woman", "line": "Forty miles to the next well. I counted. Twice. Out loud."},
+		{"name": "Camel Haggler Omid", "archetype": "merchant", "line": "I sell camels. Not the camel you're thinking of. That one's the camel's idea."},
+		{"name": "Dune Pilgrim Sefa", "archetype": "traveler", "line": "The sand says walk north. Last week it said walk south. Sand's indecisive."},
+	]

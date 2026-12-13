@@ -81,6 +81,37 @@ const MODE7_GROUND_DISPLACEMENT_PX := 140.6
 ## test_transition_reachability_regression measures this; do not re-derive it by hand.
 const MODE7_TRIGGER_Y_OFFSET := -MODE7_GROUND_DISPLACEMENT_PX
 
+
+## 🐛 YOU ARRIVED STANDING IN THE TRIGGER THAT SENDS YOU BACK, on 3 of 4 world transitions.
+## Measured 2026-10-14: the triggers carry MODE7_TRIGGER_Y_OFFSET and the PLAYER does not —
+## `spawn_player_at` is a bare `player.teleport(spawn_points[name])` — so an arrival authored near
+## its own return portal lands inside a 192 px box that was shifted 140.6 px north of its anchor.
+##
+##     W2 -> W3 Steampunk   arrival (2608, 112)   box y  67.4 ..  259.4   INSIDE
+##     W4 -> W5 Futuristic  arrival (2608, 3856)  box y 3811.4 .. 4003.4  INSIDE
+##     W5 -> W6 Abstract    arrival (1232, 2064)  box y 2032.0 .. 2224.0  INSIDE
+##     W3 -> W4 Industrial  arrival (2896, 3472)  box y 3715.4 .. 3907.4  clear  <- the control
+##
+## `require_interaction` is true on all three, so it is not an instant bounce — it is worse-shaped
+## than that: the "Return to ..." prompt is already up when the world fades in (AreaTransition:231
+## shows it from `body_entered`), and the first interact press, which is the button a player uses
+## reflexively on signs and dialogue, leaves the world they just reached.
+##
+## ⛔ W3 -> W4 IS WHY THIS IS NOT A COORDINATE FIX. It is clear only because its portal sits in a
+## different COLUMN as well as five rows away; the other three are 0-2 cells apart against a box
+## 2 cells tall. Nudging a row buys the next instance, so the arrival is DERIVED from the box it
+## must clear: half the box, plus one tile so the player's own body is outside too.
+const ARRIVAL_CLEARANCE_PX := TILE  # this file's own tile constant; it has no TILE_SIZE
+
+
+## Where an arrival must land to be clear of the return trigger it faces. `toward` is DERIVED, not
+## passed: a portal in the map's top half pushes the arrival south, one in the bottom half pushes it
+## north, so it always moves into the map rather than off an edge — and no world carries a direction
+## constant that could disagree with its own geometry.
+static func arrival_clear_of(trigger_pos: Vector2, box: Vector2, map_px_height: float) -> Vector2:
+	var toward: float = 1.0 if trigger_pos.y < map_px_height * 0.5 else -1.0
+	return trigger_pos + Vector2(0.0, toward * (box.y * 0.5 + ARRIVAL_CLEARANCE_PX))
+
 # -- Class D: auto-sensors --
 const AUTO_SENSOR_SLOP := 8.0
 const STAIRS_BOX := Vector2(48, 48)  # unifies UP 32x32 / DOWN 64x64
@@ -159,6 +190,59 @@ static func facing_allows(player: Node2D, target: Node2D) -> bool:
 	return facing.dot(to_target.normalized()) >= FACING_COS_MIN
 
 
+## Where the player is looking, as a unit vector (OverworldPlayer.Direction {DOWN, UP, LEFT, RIGHT} = 0..3).
+static func facing_vector(player: Node2D) -> Vector2:
+	if "current_direction" in player:
+		match player.current_direction:
+			0, "down": return Vector2.DOWN
+			1, "up": return Vector2.UP
+			2, "left": return Vector2.LEFT
+			3, "right": return Vector2.RIGHT
+	elif "facing_direction" in player and player.facing_direction is Vector2:
+		return player.facing_direction
+	return Vector2.DOWN
+
+
+## ⛔ A ZONE LISTENER MUST NOT EAT A PRESS THAT THE PRESS PROBE WOULD HAVE LANDED ON SOMETHING NEARER.
+## Press-zone classes (TallyWall, QuestExaminePoint, BulletinBoard, SavePoint ...) read ui_accept in `_input`
+## and mark it handled, which runs BEFORE OverworldPlayer's `_unhandled_input` ever emits
+## `interaction_requested` — so OverworldController's nearest-anchor arbitration never saw the press at all.
+## TallyWall's grab circle is 96px (3 tiles) and it was parked "beside the treasure chamber" on Whispering
+## Cave floor 5: standing IN or beside the chest and pressing confirm examined the tally wall instead,
+## and the chest could not be opened from anywhere inside that circle.
+##
+## The zone class asks here first. This mirrors the controller's physics probe (facing point at the probe
+## reach, then the feet) and answers true when something with `interact()` — a chest, an NPC — is hit there
+## AND its anchor is strictly nearer the player than the zone's own. Strictly-nearer is asymmetric, so two
+## contenders can never both yield and leave the press dead; the zone still wins when it is the closer thing.
+static func press_yields_to_nearer(zone: Node2D, player: Node2D = null) -> bool:
+	if zone == null or not zone.is_inside_tree():
+		return false
+	if player == null:
+		player = zone.get_tree().get_first_node_in_group("player") as Node2D
+	if player == null or not player.is_inside_tree():
+		return false
+	var space := player.get_world_2d().direct_space_state
+	if space == null:
+		return false
+	var from: Vector2 = feet(player)
+	var reach: float = PROBE_REACH_MODE7 if is_mode7() else PROBE_REACH_FLAT
+	var zone_d2: float = anchor(zone).distance_squared_to(from)
+	for point in [from + facing_vector(player) * reach, from]:
+		var q := PhysicsPointQueryParameters2D.new()
+		q.position = point
+		q.collide_with_areas = true
+		q.collide_with_bodies = false
+		q.collision_mask = LAYER_INTERACTABLE
+		for hit in space.intersect_point(q):
+			var c = hit.get("collider", null)
+			if c == null or c == zone or not is_instance_valid(c) or not (c is Node2D) or not c.has_method("interact"):
+				continue
+			if anchor(c).distance_squared_to(from) < zone_d2:
+				return true
+	return false
+
+
 ## Shared trigger-collision builder (replaces 9 copy-pasted helpers + inline blocks).
 static func setup_trigger_collision(area: Area2D, size: Vector2, offset: Vector2 = Vector2.ZERO) -> void:
 	var collision := CollisionShape2D.new()
@@ -171,3 +255,33 @@ static func setup_trigger_collision(area: Area2D, size: Vector2, offset: Vector2
 	area.collision_mask = MASK_PLAYER
 	area.monitoring = true
 	area.monitorable = true
+
+
+## ⛔ EVERY CELL A PRESS CAN LAND ON, found by walking the scene — because the two callers that
+## needed this both wrote `npcs.get_children()` and were therefore blind to the things most likely
+## to be contested. `BaseVillage._setup_save_point` parents the crystal to the VILLAGE ROOT and
+## doors live under `transitions`, so a scan over `npcs` cannot see either, while its own comment
+## claimed "the cells already holding something a player can interact with". Measured 2026-10-13:
+## ten press contests across Frosthold, NodePrime and Vertex where an authored examine lost its
+## prose to the save crystal, none of them visible to that scan.
+static func occupied_cells(root: Node, tile: float, except: Node = null) -> Array:
+	var out: Array = []
+	if root == null:
+		return out
+	var root_pos: Vector2 = (root as Node2D).global_position if root is Node2D else Vector2.ZERO
+	var stack: Array = [root]
+	while not stack.is_empty():
+		var n = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		if n == except or not (n is Node2D):
+			continue
+		if not (n.has_method("interact") or n.is_in_group("interactables")):
+			continue
+		## ⚠️ RELATIVE TO THE ROOT, NOT GLOBAL. Callers place content in coordinates local to the
+		## scene (`prop.position = cell * TILE + TILE/2` under an `npcs` container at the origin), so
+		## a global-derived cell and a local-derived wanted cell agree only while the root sits at
+		## (0,0). It does today; subtracting the root's own position means it does not have to.
+		var local: Vector2 = (n as Node2D).global_position - root_pos
+		out.append(Vector2i(local / tile))
+	return out

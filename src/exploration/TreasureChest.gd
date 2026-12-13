@@ -26,6 +26,10 @@ const FLAT_NAME_FONT: int = 10
 ## State
 var _is_opened: bool = false
 var _player_nearby: bool = false
+## Found-line is still on screen. A second confirm must not swap it for "empty".
+var _showing_loot: bool = false
+## Bumped when a popup is replaced or the player steps away, so a stale timer cannot hide the new one.
+var _popup_gen: int = 0
 
 const TILE_SIZE: int = 32
 
@@ -63,7 +67,7 @@ func _generate_sprite() -> void:
 	sprite = Sprite2D.new()
 	sprite.name = "Sprite"
 
-	var art := "res://assets/sprites/objects/chest_%s.png" % ("open" if _is_opened else "closed")
+	var art := _chest_art("open" if _is_opened else "closed")
 	if ResourceLoader.exists(art):
 		sprite.texture = load(art)
 		sprite.centered = true
@@ -77,6 +81,33 @@ func _generate_sprite() -> void:
 	sprite.texture = texture
 	sprite.centered = true
 	add_child(sprite)
+
+
+## manifest prop_art "chest_<state>_<world>", then "chest_<state>", then the shared pair in objects/.
+func _chest_art(state: String) -> String:
+	var drawn := VillageProp.prop_art_path("chest_" + state, _world(), _village())
+	return drawn if drawn != "" else "res://assets/sprites/objects/chest_%s.png" % state
+
+
+## The world of the village this chest stands in, read off its tile generator; "" outside a village.
+func _world() -> String:
+	var n: Node = get_parent()
+	while n != null:
+		var tg: Variant = n.get("tile_generator")
+		if tg is Object and (tg as Object).has_method("_get_sheet_key"):
+			return str(tg._get_sheet_key())
+		n = n.get_parent()
+	return ""
+
+
+## The prop_art name of the village this chest stands in; "" in a dungeon or anywhere else.
+func _village() -> String:
+	var n: Node = get_parent()
+	while n != null:
+		if n.has_method("_get_area_id") and n.get("tile_generator") != null:
+			return VillageProp.village_art_key(str(n._get_area_id()))
+		n = n.get_parent()
+	return ""
 
 
 func _draw_chest(image: Image) -> void:
@@ -294,6 +325,8 @@ func _setup_name_label() -> void:
 	name_label.add_theme_constant_override("shadow_offset_y", 1)
 	name_label.visible = false
 	Mode7Prompt.pin_above_sprites(name_label)
+	## The authored box was narrower than many lines, and a longer text grew it to the RIGHT, off its owner.
+	Mode7Prompt.centre_on_owner(name_label)
 	add_child(name_label)
 
 
@@ -345,20 +378,47 @@ func _on_body_exited(body: Node2D) -> void:
 		_player_nearby = false
 		name_label.visible = false
 		dialogue_box.visible = false
+		_showing_loot = false
+		_popup_gen += 1
 
 
 func interact(player: Node2D) -> void:
+	if _showing_loot:
+		return
 	if _is_opened:
-		_clamp_dialogue_box_to_viewport()
-		dialogue_box.visible = true
-		dialogue_label.text = "The chest is empty."
-		await get_tree().create_timer(1.0).timeout
-		if not is_instance_valid(self) or not is_instance_valid(dialogue_box):
-			return
-		dialogue_box.visible = false
+		_clamp_dialogue_box_to_viewport() # opened re-interact clips at the wall unless this runs before the notice
+		_show_empty_notice()
 		return
 
 	_open_chest(player)
+
+
+func _next_popup() -> int:
+	_popup_gen += 1
+	return _popup_gen
+
+
+## The found line slides the label aside for the icon. The empty reread must not keep either.
+func _clear_loot_presentation() -> void:
+	_set_loot_icon("")
+	if dialogue_label == null:
+		return
+	dialogue_label.position = Vector2(-112, -102)
+	dialogue_label.size = Vector2(224, 44)
+	dialogue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dialogue_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+
+
+func _show_empty_notice() -> void:
+	var gen := _next_popup()
+	_clear_loot_presentation()
+	_clamp_dialogue_box_to_viewport()
+	dialogue_box.visible = true
+	dialogue_label.text = "The chest is empty."
+	await get_tree().create_timer(1.0).timeout
+	if gen != _popup_gen or not is_instance_valid(self) or not is_instance_valid(dialogue_box):
+		return
+	dialogue_box.visible = false
 
 
 ## Chest popup at (-120, -110) relative to the chest world position clips at dungeon-room edges when the chest sits close to a wall (struktured playtest msg 2802). Same class as the old local-panel cutoff bug that NPCDialogue was created to fix. Clamp the panel's world position inside the visible viewport with a 16px margin by shifting dialogue_box.position.
@@ -421,6 +481,8 @@ func _clamp_dialogue_box_to_viewport() -> void:
 
 func _open_chest(player: Node2D) -> void:
 	_is_opened = true
+	_showing_loot = true
+	var gen := _next_popup()
 	GameState.set_story_flag("chest_" + chest_id)
 
 	# Play sound
@@ -429,7 +491,7 @@ func _open_chest(player: Node2D) -> void:
 
 	# Update sprite — the SAME art convention _generate_sprite uses. Without this
 	# an artist-rendered chest snaps to the procedural drawing the moment it opens.
-	var art := "res://assets/sprites/objects/chest_open.png"
+	var art := _chest_art("open")
 	if ResourceLoader.exists(art):
 		sprite.texture = load(art)
 	else:
@@ -481,6 +543,8 @@ func _open_chest(player: Node2D) -> void:
 				if not game_loop.equipment_pool.has(pool_key):
 					game_loop.equipment_pool[pool_key] = []
 				game_loop.equipment_pool[pool_key].append(contents_id)
+				if GameState:
+					GameState.note_acquired(contents_id)
 
 	# Show dialogue. The icon sits above the pinned 240x60 panel so the label geometry stays put.
 	_clamp_dialogue_box_to_viewport()
@@ -489,6 +553,7 @@ func _open_chest(player: Node2D) -> void:
 	_set_loot_icon(contents_id if contents_type == "item" or contents_type == "equipment" else "")
 
 	chest_opened.emit({"type": contents_type, "id": contents_id, "amount": contents_amount})
+	PartyPop.notify("chest_open", {"chest": chest_id, "map": MapSystem.current_map_id if MapSystem else ""})  # in-place party pop rows (data/party_pops.json)
 	# Content-aware "loot received" cue. Pre-fix this also played
 	# "chest_open" — the same sound the opening at line 331 already fired,
 	# so every chest played chest_open TWICE. Gold gets the canonical
@@ -508,10 +573,13 @@ func _open_chest(player: Node2D) -> void:
 			"equipment":
 				SoundManager.play_music("stinger_item_found")
 
-	# Hide after delay
+	# Hide after delay. A step-away or a later empty reread bumps _popup_gen, so this must not dismiss that line.
 	await get_tree().create_timer(2.0).timeout
 	if not is_instance_valid(self) or not is_instance_valid(dialogue_box):
 		return
+	if gen != _popup_gen:
+		return
+	_showing_loot = false
 	dialogue_box.visible = false
 
 

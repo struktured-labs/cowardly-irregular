@@ -46,6 +46,36 @@ var auto_save_interval: float = 300.0  # 5 minutes
 ## Auto-save timer
 var time_since_last_auto_save: float = 0.0
 
+## Why the last load_game() refused, in player-facing form, for a caller that FALLS BACK instead
+## of stopping. `load_failed` carries a reason and has had ZERO listeners since the signal was
+## declared — the state `save_failed` was in before tick 76 wired it to a toast.
+##
+## A PULL accessor rather than a second broadcast listener on purpose: SaveScreen's load path
+## already writes its own banner, so a global handler would double-toast the one case that is
+## already covered while fixing the one that is not.
+##
+## Read it IMMEDIATELY after load_game(), which clears it on entry. It is not a durable record:
+## `_read_save_file` is also reached from get_save_info() and is_slot_resumable(), and those
+## calls write this field too.
+var _last_load_reason: String = ""
+
+## Why the last save attempt produced no file, in player-facing form. `_write_save_file` has
+## three failure exits — the file would not open, the write came up short, the rename into place
+## failed — and all three diagnose precisely, push to `push_warning`, and return `false`.
+## `save_game` then emitted the fixed string "Failed to write save file" to a toast that IS
+## already wired (GameLoop._on_any_save_failed), so the player got a real notification carrying
+## none of the diagnosis.
+##
+## 🔑 AND THE HALF BEING THROWN AWAY IS THE ONE THAT MATTERS MOST: two of those push_warnings end
+## "the previous save in slot %d is intact and this save did not happen." A player whose save has
+## just failed needs to know their OLD save survived, and that sentence never left the log.
+##
+## Sibling of `_last_load_reason` directly above, and of `last_import_reason()` /
+## `last_export_reason()` on the share surface. Read it immediately after save_game(), which
+## clears it on entry.
+var _last_save_reason: String = ""
+
+
 ## One-shot tracking records
 var one_shot_records: Dictionary = {}  # {monster_id: {count: int, best_rank: String, best_setup: int}}
 
@@ -67,6 +97,7 @@ func _ready() -> void:
 	_ensure_save_directory()
 	# Load persisted settings
 	load_settings()
+	timer_held = OS.get_environment("COWIR_HOLD_AUTOSAVE_TIMER") == "1"
 
 
 ## Tick 329: how long to delay the next retry when the auto-save attempt
@@ -78,9 +109,19 @@ func _ready() -> void:
 ## retry post-victory, long enough not to spam can_quick_save() every
 ## frame.
 const AUTO_SAVE_RETRY_BACKOFF: float = 30.0
+## The last party-state refusal already warned about; cleared when a save gets past the party check.
+var _last_party_refusal: String = ""
+## Save slots whose old-scale migration has already been reported this session (the slot list re-reads every file).
+var _migration_reported: Dictionary = {}
+
+
+## True under tools/run_tests.sh: the timed autosave saved a test's mid-run state into the sandbox (the .760 leak).
+var timer_held: bool = false
 
 
 func _process(delta: float) -> void:
+	if timer_held:
+		return
 	# Auto-save timer
 	if auto_save_enabled:
 		time_since_last_auto_save += delta
@@ -115,10 +156,15 @@ func force_quick_save(slot: int = -1) -> bool:
 
 func save_game(slot: int = -1) -> bool:
 	"""Save the current game state to a slot"""
+	## Cleared on entry so `last_save_reason()` always describes THIS attempt, and every exit
+	## below sets it — including the block path, because otherwise a blocked save would be
+	## captioned by an older disk failure: specific, plausible, and about a different thing.
+	_last_save_reason = ""
 	if slot == -1:
 		slot = current_save_slot
 
 	if slot < 0:
+		_last_save_reason = "no save slot was selected"
 		save_failed.emit("No save slot selected")
 		return false
 
@@ -135,6 +181,7 @@ func save_game(slot: int = -1) -> bool:
 	_meta_save_bypass = false
 	if not bypass_gate and not can_quick_save():
 		var reason: String = _save_block_reason()
+		_last_save_reason = reason
 		save_failed.emit(reason)
 		print("[SAVE] save_game refused: %s" % reason)
 		return false
@@ -157,8 +204,12 @@ func save_game(slot: int = -1) -> bool:
 		party_reason = "Cannot save with the whole party down"
 	if party_reason != "":
 		_restore_party_snapshot(party_before_sync)
-		push_warning("[SAVE] save_game refused: %s" % party_reason)
+		## Once per streak: a game-over screen left idle retried every 30 s and logged this 292 times in one session.
+		if party_reason != _last_party_refusal:
+			push_warning("[SAVE] save_game refused: %s" % party_reason)
+		_last_party_refusal = party_reason
 		return false
+	_last_party_refusal = ""
 
 	save_started.emit()
 
@@ -202,7 +253,12 @@ func save_game(slot: int = -1) -> bool:
 		print("Game saved to slot %d" % slot)
 		return true
 	else:
-		save_failed.emit("Failed to write save file")
+		## ⛔ "Failed to write save file" WAS THE WHOLE MESSAGE, on a toast that is wired, to a
+		## player who just pressed Save. _write_save_file had already named which of its three
+		## failures it was AND whether the previous save survived. Both stopped at push_warning.
+		if _last_save_reason == "":
+			_last_save_reason = "the save file could not be written"
+		save_failed.emit(_last_save_reason)
 		return false
 
 
@@ -230,8 +286,14 @@ func auto_save() -> bool:
 	if not can_quick_save():
 		return false
 
-	print("Auto-saving...")
+	if _announces_autosave():
+		print("Auto-saving...")
 	return save_game(AUTO_SAVE_SLOT)
+
+
+## Quiet inside a refusal streak: an idle game-over screen printed "Auto-saving..." 1401 times in one session.
+func _announces_autosave() -> bool:
+	return _last_party_refusal == ""
 
 
 func can_quick_save() -> bool:
@@ -403,15 +465,26 @@ func _current_location_display_name() -> String:
 
 func load_game(slot: int) -> bool:
 	"""Load a saved game"""
+	## ⛔ EVERY `return false` NAMES ITS REASON, AND load_failed CARRIES IT. The signal was
+	## declared with a `reason: String` payload and emitted two fixed strings to nobody; the four
+	## specific diagnoses — could not open, JSON parse error, root is not a Dictionary — were
+	## computed one frame earlier in `_read_save_file` and handed to push_warning. Tick 181's own
+	## comment there says what that costs: "load silently returned {} which the title-screen
+	## CONTINUE button treated as 'no save'; player saw their save disappear with no hint why."
+	_last_load_reason = ""
 	if not save_exists(slot):
-		load_failed.emit("Save file not found")
+		_last_load_reason = "slot %d has no save file" % slot
+		load_failed.emit(_last_load_reason)
 		return false
 
 	load_started.emit()
 
 	var save_data = _read_save_file(slot)
 	if save_data.is_empty():
-		load_failed.emit("Failed to read save file")
+		## _read_save_file set the specific diagnosis; only fall back if it somehow did not.
+		if _last_load_reason == "":
+			_last_load_reason = "the save in slot %d could not be read" % slot
+		load_failed.emit(_last_load_reason)
 		return false
 
 	# Apply save data
@@ -424,6 +497,11 @@ func load_game(slot: int) -> bool:
 	load_completed.emit(slot)
 	print("Game loaded from slot %d" % slot)
 	return true
+
+
+## Why the last load_game() returned false, or "" when it succeeded.
+func last_load_reason() -> String:
+	return _last_load_reason
 
 
 func save_exists(slot: int) -> bool:
@@ -523,6 +601,11 @@ func get_save_info(slot: int) -> Dictionary:
 		if party is Array and not (party as Array).is_empty():
 			info["party_summary"] = summarize_party(party)
 	return info
+
+
+## Why the last save attempt wrote no file, or "" when it wrote one.
+func last_save_reason() -> String:
+	return _last_save_reason
 
 
 func delete_save(slot: int) -> bool:
@@ -954,6 +1037,10 @@ func _deserialize_party(party_data: Array) -> void:
 ## File I/O
 func _write_save_file(slot: int, data: Dictionary) -> bool:
 	"""Write save data to file"""
+	## Cleared here as well as in save_game: the three exits below are the only places that know
+	## WHICH failure it was, and a private helper that depends on every caller having cleared is
+	## the dependence the share channel had to remove. Several tests call this directly.
+	_last_save_reason = ""
 	var file_path = _get_save_path(slot)
 
 	## Serialized BEFORE any open: FileAccess.WRITE truncates on open, so every line between
@@ -970,6 +1057,7 @@ func _write_save_file(slot: int, data: Dictionary) -> bool:
 		## false, the save UI sometimes still showed "Saved!" toast
 		## depending on caller. push_warning + FileAccess error code
 		## gives diagnostic surface (perms / disk full / RO FS).
+		_last_save_reason = "the save file could not be created (%s) — your previous save in slot %d is intact and this save did not happen" % [error_string(FileAccess.get_open_error()), slot]
 		push_warning("[SaveSystem] _write_save_file: could not open '%s' for write (error: %s)" % [staged, FileAccess.get_open_error()])
 		return false
 
@@ -982,12 +1070,14 @@ func _write_save_file(slot: int, data: Dictionary) -> bool:
 	var werr: int = file.get_error()
 	file.close()
 	if werr != OK:
+		_last_save_reason = "only part of the save reached the disk (%s) — it may be full. Your previous save in slot %d is intact and this save did not happen" % [error_string(werr), slot]
 		push_warning("[SaveSystem] _write_save_file: write to '%s' FAILED (error: %d) — disk full or quota. The previous save in slot %d is intact and this save did not happen." % [staged, werr, slot])
 		DirAccess.remove_absolute(staged)
 		return false
 
 	var err := DirAccess.rename_absolute(staged, file_path)
 	if err != OK:
+		_last_save_reason = "the new save could not be moved into place (%s) — your previous save in slot %d is intact and this save did not happen" % [error_string(err), slot]
 		push_warning("[SaveSystem] _write_save_file: could not move '%s' into place (error: %d) — the previous save in slot %d is intact and this save did not happen." % [staged, err, slot])
 		DirAccess.remove_absolute(staged)
 		return false
@@ -1005,6 +1095,7 @@ func _read_save_file(slot: int) -> Dictionary:
 		## only — load silently returned {} which the title-screen
 		## CONTINUE button treated as "no save"; player saw their
 		## save disappear with no hint why.
+		_last_load_reason = "the save file could not be opened (%s)" % error_string(FileAccess.get_open_error())
 		push_warning("[SaveSystem] _read_save_file: could not open '%s' for read (error: %s)" % [file_path, FileAccess.get_open_error()])
 		return {}
 
@@ -1013,15 +1104,20 @@ func _read_save_file(slot: int) -> Dictionary:
 
 	var json = JSON.new()
 	if json.parse(json_string) != OK:
+		## +1 because JSON.get_error_line() is 0-BASED and anything the player opens the file in
+		## counts from 1. A "line 0" is a number that cannot be found.
+		_last_load_reason = "the save file is not valid JSON — %s (line %d)" % [json.get_error_message(), json.get_error_line() + 1]
 		push_warning("[SaveSystem] _read_save_file: failed to parse '%s' as JSON: %s" % [file_path, json.get_error_message()])
 		return {}
 
 	# Validate that parsed data is a Dictionary
 	if not json.data is Dictionary:
+		_last_load_reason = "the save file is valid JSON but not a save — its top level is a %s, not an object" % ["list" if json.data is Array else "single value"]
 		push_warning("[SaveSystem] _read_save_file: '%s' parsed but root is not a Dictionary (type=%s) — invalid save" % [file_path, typeof(json.data)])
 		return {}
 
-	return _migrate_stat_denomination(json.data)
+	_backup_before_migrate(file_path, json.data)
+	return _migrate_stat_denomination(json.data, slot)
 
 
 ## Bring a save written at an older stat scale up to the current one.
@@ -1030,7 +1126,66 @@ func _read_save_file(slot: int) -> Dictionary:
 ## tests, time-rewind restore and in-memory snapshots whose values are already current, and
 ## migrating there multiplied fixtures that were never saves (14 red tests said so).
 ## A file on disk is the only input that can predate the denomination.
-func _migrate_stat_denomination(data: Dictionary) -> Dictionary:
+## The values a load just APPLIED, for the log: a setting is otherwise visible only when changed. Never BYOK.
+const LOGGED_SETTINGS := ["text_size_scale", "color_blind_mode", "reduce_flashes", "screen_shake_enabled", "default_battle_speed", "encounter_rate_multiplier", "dash_always_on", "llm_enabled", "voiced_dialogue_enabled"]
+
+
+static func applied_settings_summary() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var gs: Node = tree.root.get_node_or_null("GameState") if tree and tree.root else null
+	if gs == null:
+		return "GameState unavailable"
+	var parts: PackedStringArray = []
+	for key in LOGGED_SETTINGS:
+		if key in gs:
+			parts.append("%s=%s" % [key, str(gs.get(key))])
+	return ", ".join(parts)
+
+
+## The balance spectrum (.758) rewrites an old save's stat blocks; this suffix keeps the untouched original beside it.
+const PRE_SPECTRUM_BACKUP_SUFFIX := ".pre-balance"
+## What .758 named the same backup (cowir-main 20831): one already on disk under it still counts as the backup.
+const LEGACY_SPECTRUM_BACKUP_SUFFIXES := [".pre-v757"]
+
+
+## Copy a save's original bytes aside the first time it is loaded in an older denomination, so reverting the build plus this file undoes the migration.
+func _backup_before_migrate(file_path: String, data: Dictionary) -> void:
+	var gs: Variant = data.get("game_state")
+	var party: Variant = (gs as Dictionary).get("player_party") if gs is Dictionary else null
+	if not (party is Array):
+		return
+	var stale := false
+	for entry in (party as Array):
+		if entry is Dictionary and Combatant.save_needs_migration(entry as Dictionary):
+			stale = true
+			break
+	var backup := file_path + PRE_SPECTRUM_BACKUP_SUFFIX
+	if not stale or FileAccess.file_exists(backup):
+		return
+	for legacy in LEGACY_SPECTRUM_BACKUP_SUFFIXES:
+		if FileAccess.file_exists(file_path + str(legacy)):
+			return
+	var bytes := FileAccess.get_file_as_bytes(file_path)
+	if bytes.is_empty():
+		push_warning("[SaveSystem] could not read '%s' to back it up before migrating it" % file_path)
+		return
+	## Written aside and renamed into place, so a backup that exists is always complete (cowir-adhoc 20758).
+	var staged := backup + ".tmp"
+	var out := FileAccess.open(staged, FileAccess.WRITE)
+	if out == null:
+		push_warning("[SaveSystem] could not back up '%s' before migrating it (%s)" % [file_path, error_string(FileAccess.get_open_error())])
+		return
+	## store_string, the one write form this file allows (a save is UTF-8 JSON); the byte compare below refuses any other file.
+	out.store_string(bytes.get_string_from_utf8())
+	out.close()
+	if FileAccess.get_file_as_bytes(staged) != bytes or DirAccess.rename_absolute(staged, backup) != OK:
+		push_warning("[SaveSystem] the backup of '%s' did not complete; it will be retried on the next load" % file_path)
+		DirAccess.remove_absolute(staged)
+		return
+	print("[SAVE] backed up %s to %s before the stat migration" % [file_path, backup])
+
+
+func _migrate_stat_denomination(data: Dictionary, slot: int = -1) -> Dictionary:
 	var gs: Variant = data.get("game_state")
 	if not (gs is Dictionary):
 		return data
@@ -1046,10 +1201,11 @@ func _migrate_stat_denomination(data: Dictionary) -> Dictionary:
 		(party as Array)[i] = Combatant.migrate_stat_scale(entry as Dictionary)
 		if int(((party as Array)[i] as Dictionary).get("max_hp", 0)) != before:
 			migrated += 1
-	if migrated > 0:
+	if migrated > 0 and (slot < 0 or not _migration_reported.has(slot)):
+		_migration_reported[slot] = true
 		push_warning("[SaveSystem] migrated %d party member(s) to stat scale ×%d — this save "
 			% [migrated, Combatant.STAT_SCALE]
-			+ "predates the 2026-07-29 re-denomination and would otherwise load at 1/10th strength")
+			+ "was written in an older stat denomination (the 2026-10-31 spectrum curve divides ×10-era stats back down and moves levels onto its ladder)")
 	return data
 
 
@@ -1070,12 +1226,33 @@ func _ensure_save_directory() -> void:
 const SETTINGS_PATH = "user://settings.json"
 
 
+## A v3 battle_speed_index on today's ladder: the old default (index 0) moves to the new default,
+## every other rung keeps the exact speed the player picked. -1 for an index the old ladder lacked.
+static func migrate_v3_speed_index(v3_index: int) -> int:
+	var legacy: Array[float] = BATTLE_SCENE_SCRIPT.LEGACY_V3_BATTLE_SPEEDS
+	if v3_index < 0 or v3_index >= legacy.size():
+		return -1
+	if v3_index == 0:
+		return BATTLE_SCENE_SCRIPT.DEFAULT_BATTLE_SPEED_INDEX
+	return BATTLE_SCENE_SCRIPT.BATTLE_SPEEDS.find(legacy[v3_index])
+
+
+## A v4 battle_speed_index on today's ladder: every rung keeps the exact speed the player picked. -1 for an index the v4 ladder lacked.
+static func migrate_v4_speed_index(v4_index: int) -> int:
+	var legacy: Array[float] = BATTLE_SCENE_SCRIPT.LEGACY_V4_BATTLE_SPEEDS
+	if v4_index < 0 or v4_index >= legacy.size():
+		return -1
+	return BATTLE_SCENE_SCRIPT.BATTLE_SPEEDS.find(legacy[v4_index])
+
+
 func save_settings() -> void:
 	"""Save global game settings (battle speed, audio, display options)."""
 	var settings = {
 		"version": 2,
 		"speed_scale_v2": true,
 		"speed_scale_v3": true,
+		"speed_scale_v4": true,
+		"speed_scale_v5": true,
 		"battle_speed_index": BATTLE_SCENE_SCRIPT._battle_speed_index,
 		"show_controller_overlay": GameState.show_controller_overlay if GameState else true,
 		"battle_fx_flags": GameState.battle_fx_flags if GameState else {},
@@ -1096,6 +1273,7 @@ func save_settings() -> void:
 	if GameState:
 		settings["music_volume"] = GameState.music_volume
 		settings["sfx_volume"] = GameState.sfx_volume
+		settings["voice_volume"] = GameState.voice_volume
 		settings["text_speed"] = GameState.text_speed
 		# Tick 222: accessibility text scale.
 		if "text_size_scale" in GameState:
@@ -1108,6 +1286,10 @@ func save_settings() -> void:
 		settings["encounter_rate_multiplier"] = GameState.encounter_rate_multiplier
 		settings["screen_shake_enabled"] = GameState.screen_shake_enabled
 		settings["advance_commits_at_limit"] = GameState.advance_commits_at_limit
+		settings["left_right_confirm"] = GameState.left_right_confirm
+		if "voiced_dialogue_enabled" in GameState:
+			settings["voiced_dialogue_enabled"] = GameState.voiced_dialogue_enabled
+		settings["companion_menu_tips"] = GameState.companion_menu_tips
 		settings["default_battle_speed"] = GameState.default_battle_speed
 		settings["debug_log_enabled"] = GameState.debug_log_enabled
 		settings["debug_all_pcs_unlocked"] = GameState.debug_all_pcs_unlocked
@@ -1143,7 +1325,7 @@ func save_settings() -> void:
 				settings["llm_custom_model"] = GameState.llm_custom_model
 			if "llm_custom_api_key" in GameState:
 				settings["llm_custom_api_key"] = GameState.llm_custom_api_key
-			for f in ["tts_live_enabled", "tts_server_url", "tts_model"]:
+			for f in ["tts_live_enabled", "tts_server_url", "tts_model", "llm_local_server_path", "llm_local_model_path"]:
 				if f in GameState:
 					settings[f] = GameState.get(f)
 	## Same staging as _write_save_file, and for a sharper reason: load_settings' own docstring
@@ -1213,13 +1395,19 @@ func load_settings() -> void:
 	# 0.25). Pre-v3 files one-time reset to the new default; users re-pick
 	# if they want fast. Same pattern as the v2 raw-engine-label reset.
 	# applied_speed_index stays -1 unless this file's index was actually stored.
+	## speed_scale_v4 (struktured 2026-10-30): a 1.5x rung went in at index 1 and became the default.
+	## A v3 file's index is read against the old ladder; only the old default moves to the new one.
 	var applied_speed_index := -1
 	if not settings.get("speed_scale_v3", false):
-		BATTLE_SCENE_SCRIPT._battle_speed_index = 0
+		BATTLE_SCENE_SCRIPT._battle_speed_index = BATTLE_SCENE_SCRIPT.DEFAULT_BATTLE_SPEED_INDEX
 		if GameState:
-			GameState.default_battle_speed = 0.25
+			GameState.default_battle_speed = BATTLE_SCENE_SCRIPT.DEFAULT_BATTLE_SPEED
 	elif settings.has("battle_speed_index"):
 		var idx = int(settings["battle_speed_index"])
+		if not settings.get("speed_scale_v4", false):
+			idx = migrate_v3_speed_index(idx)
+		elif not settings.get("speed_scale_v5", false):
+			idx = migrate_v4_speed_index(idx)
 		if idx >= 0 and idx < BATTLE_SCENE_SCRIPT.BATTLE_SPEEDS.size():
 			BATTLE_SCENE_SCRIPT._battle_speed_index = idx
 			applied_speed_index = idx
@@ -1261,12 +1449,18 @@ func load_settings() -> void:
 			GameState.sfx_volume = clampi(int(settings["sfx_volume"]), 0, 100)
 			if SoundManager and SoundManager.has_method("set_sfx_volume"):
 				SoundManager.set_sfx_volume(GameState.sfx_volume / 100.0)
+		if settings.has("voice_volume"):
+			GameState.voice_volume = clampi(int(settings["voice_volume"]), 0, 100)
+			if SoundManager and SoundManager.has_method("set_voice_volume"):
+				SoundManager.set_voice_volume(GameState.voice_volume / 100.0)
 		if settings.has("text_speed"):
 			var ts = str(settings["text_speed"])
 			GameState.text_speed = ts if ts in VALID_TEXT_SPEEDS else "normal"
 		if settings.has("text_size_scale"):
 			# Tick 222: clamp to the valid preset range [0.8, 2.0] — defends against legacy/corrupt saves.
-			GameState.text_size_scale = clampf(float(settings["text_size_scale"]), 0.8, 2.0)
+			## Also through the setter: loading a save changes the scale as surely as Settings does, and the
+			## setter clamps to the same [0.8, 2.0] range this line did.
+			GameState.set_text_size_scale(float(settings["text_size_scale"]))
 		if settings.has("color_blind_mode"):
 			# Tick 226: bool flag, no clamping needed but coerce to bool defensively.
 			GameState.color_blind_mode = bool(settings["color_blind_mode"])
@@ -1279,18 +1473,37 @@ func load_settings() -> void:
 			GameState.screen_shake_enabled = bool(settings["screen_shake_enabled"])
 		if settings.has("advance_commits_at_limit"):
 			GameState.advance_commits_at_limit = bool(settings["advance_commits_at_limit"])
+		# Absent key stays off. An old settings.json must not inherit confirm-on-Left.
+		if settings.has("left_right_confirm"):
+			GameState.left_right_confirm = bool(settings["left_right_confirm"])
+		elif "left_right_confirm" in GameState:
+			GameState.left_right_confirm = false
+		# Absent key stays off until struktured rules a default.
+		if settings.has("voiced_dialogue_enabled") and "voiced_dialogue_enabled" in GameState:
+			GameState.voiced_dialogue_enabled = bool(settings["voiced_dialogue_enabled"])
+		elif "voiced_dialogue_enabled" in GameState:
+			GameState.voiced_dialogue_enabled = false
+		# Absent key is ON: a settings.json from before the tips existed gets them.
+		GameState.companion_menu_tips = bool(settings.get("companion_menu_tips", true))
 		# v3-gated: a pre-v3 file's stale engine value silently UNDID the speed migration 40 lines above
 		if settings.has("default_battle_speed") and settings.get("speed_scale_v3", false):
-			# Validate against actual BATTLE_SPEEDS — fall back to the 0.25 default if drift.
+			# Validate against actual BATTLE_SPEEDS — fall back to the default if drift.
 			var raw_speed = float(settings["default_battle_speed"])
-			GameState.default_battle_speed = raw_speed if (raw_speed in BATTLE_SCENE_SCRIPT.BATTLE_SPEEDS) else 0.25
+			if not settings.get("speed_scale_v4", false) and is_equal_approx(raw_speed, BATTLE_SCENE_SCRIPT.LEGACY_V3_BATTLE_SPEEDS[0]):
+				raw_speed = BATTLE_SCENE_SCRIPT.DEFAULT_BATTLE_SPEED
+			GameState.default_battle_speed = raw_speed if (raw_speed in BATTLE_SCENE_SCRIPT.BATTLE_SPEEDS) else BATTLE_SCENE_SCRIPT.DEFAULT_BATTLE_SPEED
 		# Index is what the next battle applies; a stale default lit the wrong chip after save.
 		if applied_speed_index >= 0:
 			GameState.default_battle_speed = BATTLE_SCENE_SCRIPT.BATTLE_SPEEDS[applied_speed_index]
+		# Absent key stays off. An old settings.json that never set this must not turn the overlay on.
 		if settings.has("debug_log_enabled"):
 			GameState.debug_log_enabled = bool(settings["debug_log_enabled"])
 			if DebugLogOverlay and DebugLogOverlay.has_method("set_enabled"):
 				DebugLogOverlay.set_enabled(GameState.debug_log_enabled)
+		elif "debug_log_enabled" in GameState:
+			GameState.debug_log_enabled = false
+			if DebugLogOverlay and DebugLogOverlay.has_method("set_enabled"):
+				DebugLogOverlay.set_enabled(false)
 		if settings.has("debug_all_pcs_unlocked"):
 			GameState.debug_all_pcs_unlocked = bool(settings["debug_all_pcs_unlocked"])
 		# Wave C: dynamic-dialogue preference. Push to LLMService so the
@@ -1331,5 +1544,8 @@ func load_settings() -> void:
 				GameState.tts_server_url = str(settings["tts_server_url"]).strip_edges()
 			if settings.has("tts_model") and "tts_model" in GameState and str(settings["tts_model"]).strip_edges() != "":
 				GameState.tts_model = str(settings["tts_model"]).strip_edges()
+			for f in ["llm_local_server_path", "llm_local_model_path"]:
+				if settings.has(f) and f in GameState:
+					GameState.set(f, str(settings[f]).strip_edges())
 
-	print("[SAVE] Settings loaded")
+	print("[SAVE] Settings loaded (%s)" % applied_settings_summary())

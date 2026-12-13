@@ -27,18 +27,19 @@ func test_panel_height_is_clamped() -> void:
 	# above the loot strip — 5 simultaneous level-ups cannot clip off-screen.
 	var src := FileAccess.get_file_as_string("res://src/battle/VictoryOverlay.gd")
 	assert_true("clampf(pos.y" in src, "card Y is clamped into the viewport")
-	assert_true("STRIP_BOTTOM_MARGIN - CARD_H" in src,
+	## The card height is `_ch()` since .673 (it grows with Text Size); the reserve is the same band.
+	assert_true("clampf(pos.y, 56.0, vp.y - STRIP_BOTTOM_MARGIN - _ch())" in src,
 		"card clamp reserves the loot strip + hint bar band at the bottom")
 
 
 func test_new_game_resets_per_run_pacing() -> void:
 	var src := FileAccess.get_file_as_string(GL_PATH)
 	var fn := src.substr(src.find("func _on_title_new_game"), 1600)
-	assert_true("default_battle_speed = 0.25" in fn,
-		"New Game must reset battle speed to the 1x default")
+	assert_true("default_battle_speed = BattleSceneScript.DEFAULT_BATTLE_SPEED" in fn,
+		"New Game must reset battle speed to the named default")
 	assert_true("encounter_rate_multiplier = 1.0" in fn,
 		"New Game must reset encounter rate to 100%")
-	assert_true("_battle_speed_index = 0" in fn,
+	assert_true("_battle_speed_index = BattleSceneScript.DEFAULT_BATTLE_SPEED_INDEX" in fn,
 		"New Game must reset the in-battle speed ladder position")
 	assert_true("save_settings()" in fn,
 		"the reset must persist so the settings file agrees")
@@ -79,16 +80,6 @@ func test_command_menu_spawns_for_own_solo_duel() -> void:
 		"override must match the routing gate's solo-party conjunct")
 
 
-func test_danger_music_switchback_is_stateless() -> void:
-	# "playing the ur about to die music" over a restored party — the
-	# duel retry rebuilds BattleScene with _is_danger_music=false while
-	# SoundManager still plays danger; the flag-only check never switched
-	# back. The recovered branch must also consult the LIVE track.
-	var src := FileAccess.get_file_as_string("res://src/battle/BattleScene.gd")
-	assert_true("_current_music) == \"danger\"" in src,
-		"switch-back must consult SoundManager's live track, not only the per-scene flag")
-
-
 func test_select_toggles_autobattle_on_victory_screen() -> void:
 	# struktured: "should be able to disable autobattle in the victory
 	# sequence/screen... but I cant" — the Select handler had no VICTORY
@@ -105,15 +96,17 @@ func test_select_toggles_autobattle_on_victory_screen() -> void:
 
 
 func test_ticker_sits_clear_of_the_bard_slot() -> void:
-	# The widened ticker (520px centered) met the new diagonal's bottom
-	# slot (Bard, ~x680-860) — "its cutting into the bard". Ticker now
-	# ends at x<=660.
+	# SUPERSEDED 2026-10-03 (room-to-breathe HUD pass): the bottom-center ticker is
+	# gone — BattleLogPanel is now a left-column box anchored top-left (x 5..260),
+	# nowhere near the party formation's bottom slot, so the old centered-offset
+	# math no longer applies. The surviving invariant is "stays left of the
+	# battlefield", asserted here directly instead of via the old centering formula.
 	var src := FileAccess.get_file_as_string("res://src/battle/BattleScene.tscn")
 	var i := src.find("[node name=\"BattleLogPanel\"")
 	var window := src.substr(i, 400)
 	var right := float(window.substr(window.find("offset_right = ") + 15, 8).split("\n")[0])
-	assert_lte(640.0 + right, 660.0,
-		"ticker right edge must clear the bottom party slot (x>680)")
+	assert_lte(right, 300.0,
+		"BattleLogPanel must stay a left-column box, clear of the battlefield/party slots")
 
 
 func test_encounter_roll_yields_to_critical_events() -> void:

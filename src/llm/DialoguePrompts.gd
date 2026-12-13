@@ -137,6 +137,32 @@ const SCHEMA_PARTY_LINE: Dictionary = {
 	"mood": "String",
 }
 
+## What the JSON guard requires of a party line: the line. validate_party_line already makes a missing mood neutral.
+const PARTY_LINE_GUARD: Dictionary = {"line": "String"}
+
+
+## The server is still asked for SCHEMA_PARTY_LINE in full (mood stays generated, per its pinned gap); only the guard is lighter.
+static func party_line_wire_schema() -> Dictionary:
+	return _wire_for(SCHEMA_PARTY_LINE)
+
+
+## What the JSON guard requires of a composition: the rules. validate_rule_composition already reads a missing name or description as empty.
+const RULE_COMPOSITION_GUARD: Dictionary = {"rules_json": "Variant"}
+
+
+## What the JSON guard requires of a combined reply: the reply. validate_combined_reply already supplies default choices when they are missing.
+const COMBINED_REPLY_GUARD: Dictionary = {"reply": "String"}
+
+
+## The server is still asked for both keys; only the guard stops discarding a reply that came without choices.
+static func combined_reply_wire_schema() -> Dictionary:
+	return _wire_for(SCHEMA_COMBINED_REPLY)
+
+
+## LLMService's own schema translation, so the wire a light guard sends is exactly what the full guard would have sent.
+static func _wire_for(schema: Dictionary) -> Dictionary:
+	return load("res://src/llm/LLMService.gd").to_json_schema(schema)
+
 ## Schema for the rule-composition assistant (autobattle/autogrind). Flat
 ## shape only — LLMService's _guard_json only validates top-level primitive
 ## types, so the nested rule list travels as a JSON string in rules_json
@@ -213,6 +239,8 @@ const FALLBACK_BOSS_INTENT: Dictionary = {
 ## Hard cap on the LLM's freeform reason/taunt strings so a runaway
 ## generation doesn't blow up the combat log.
 const MAX_BOSS_TAUNT_CHARS: int = 140
+## The last words: the gloat prompt states it and the producer enforces it, as for the taunt.
+const MAX_BOSS_GLOAT_CHARS: int = 140
 const MAX_BOSS_REASON_CHARS: int = 240
 
 ## Fallback envelope for party-line — empty line signals caller to use scripted pool.
@@ -231,13 +259,16 @@ Each rule shape:
 Conditions (AND-chained). type is one of:
   hp_percent, mp_percent, ap, has_status, not_has_status, enemy_hp_percent, ally_hp_percent,
   turn, enemy_count, ally_count, item_count, setup_complete,
-  ally_has_status, enemy_has_status, not_enemy_has_status, enemy_weak_to,
+  ally_has_status, enemy_has_status, not_enemy_has_status, enemy_weak_to, enemy_resists,
   ally_mp_percent,
-  ally_dead, is_night, weather,
-  always, has_buff, not_has_buff, volatility_band
+  ally_dead, ally_fallen, is_night, weather,
+  always, has_buff, not_has_buff, volatility_band,
+  enemy_charging, enemy_signature_in
 Each numeric condition takes op ∈ {<, <=, ==, >=, >, !=} and value.
 ap is the Advance Point bank and runs -4 to +4: 4 is a full bank, negative is debt.
 A value outside that range validates and then never fires.
+ally_fallen takes op and value: the count of downed allies, so
+{"type":"ally_fallen","op":">=","value":2} is "if two are down".
 ally_dead, is_night and always are NULLARY — no op, no value. ally_dead is
 true while any member of the caster's own party is down, whatever the party
 size; pair it with a revival ability id like 'raise'. is_night is true only
@@ -277,10 +308,22 @@ circuit_breaker spends a level for AP. So
 enemy_weak_to takes an 'element' field and no op/value. True when ANY living
 enemy is weak to that element — the oldest decision in the genre, and until now
 unsayable in a rule. Elements that actually appear as a weakness in the
-bestiary: fire (38 of 106 monsters), holy (32), lightning (30), ice (27),
-water, physical, dark. Pair it with an ability of the SAME element, e.g.
-{\"type\":\"enemy_weak_to\",\"element\":\"fire\"} + 'fire' or 'summon_ifrit'.
+bestiary: fire, holy, lightning and ice (the four most monsters carry), then
+physical, dark, water. Pair it with an ability of the SAME element, e.g.
+{\"type\":\"enemy_weak_to\",\"element\":\"fire\"} + 'fire'.
 An element nothing is weak to simply never fires.
+enemy_resists takes the same 'element' field and no op/value. True when ANY
+living enemy resists that element — the guard on the other side: put it on a
+rule ABOVE your fire rule to switch spells before you waste a turn, e.g.
+{\"type\":\"enemy_resists\",\"element\":\"fire\"} + 'blizzard'.
+enemy_charging is NULLARY: true while any living enemy is gathering power for
+its signature move. A stun, silence or sleep that lands mid-charge breaks it, so
+{\"type\":\"enemy_charging\"} + 'shield_bash' (stun) or 'lullaby' (sleep)
+is the interrupt; against a lone boss the hit lands on the one charging.
+enemy_signature_in takes op and value: the boss turns until the soonest
+signature release, 1 meaning its very next turn. It never fires in a fight
+with no such boss. {\"type\":\"enemy_signature_in\",\"op\":\"<=\",\"value\":1}
++ a defer braces for the blow, or + 'protect' raises a shield first.
 item_count takes an 'item_id' field NAMING the item to count, alongside op and
 value — {\"type\":\"item_count\",\"item_id\":\"potion\",\"op\":\">\",\"value\":0}.
 Omit item_id and the count is always 0, so the rule never fires.
@@ -297,9 +340,10 @@ When the fifth action matters, add the condition
 Targets. Values:
   lowest_hp_enemy, highest_hp_enemy, random_enemy,
   highest_speed_enemy, highest_atk_enemy, lowest_magic_defense_enemy,
-  weakest_to_ability, lowest_hp_ally, all_allies, self
+  weakest_to_ability, lowest_hp_ally, all_allies, single_ally, dead_ally, self
 weakest_to_ability aims an elemental ability at the enemy weak to its element
 (and skips immune enemies) — pair it with an elemental ability id like fire.
+dead_ally aims a revival at a fallen ally; single_ally picks one living ally.
 ⚠️ A target name belongs ONLY in an action's "target" field. It is NEVER a
 condition type. To attack the weakest enemy every turn, the condition is
 {"type":"always"} and the TARGET is lowest_hp_enemy:
@@ -337,19 +381,22 @@ const AUTOGRIND_GRAMMAR_DESCRIPTION := """Autogrind rules control the WHOLE PART
 Rules are evaluated top-to-bottom, first match wins.
 
 Conditions (AND-chained). type is one of:
-  party_hp_min, party_hp_avg, party_mp_avg, alive_count, member_dead,
-  member_injured, member_hp, member_mp, member_status,
+  party_hp_min, party_hp_avg, party_mp_avg, alive_count, fallen_count,
+  member_dead, member_injured, member_hp, member_mp, member_status,
   corruption, efficiency, battles_done, win_streak,
   time_elapsed, inventory_items, ability_learned, reached_level,
   rare_item_found, always
 Numeric conditions take op ∈ {<, <=, ==, >=, >, !=} and value.
 member_hp / member_mp / member_status / member_dead accept an OPTIONAL "member" (a job id
 such as "cleric", or a character name). With it the condition asks about that character;
-without it, about ANY party member. member_status takes the status NAME in "value";
+without it, about ANY party member. member_hp and member_mp read only LIVING members:
+a fallen member is member_dead or fallen_count, never low HP, so put revive_fallen on a member_dead or fallen_count row.
+member_status reads only LIVING members too: a fallen member matches no status.
+member_status takes the status NAME in "value";
 the only ids that exist are listed below.
 
 Actions. type is one of:
-  stop_grinding, heal_party, restore_mp, flee_battle, switch_profile, member_ability
+  stop_grinding, heal_party, restore_mp, flee_battle, switch_profile, member_ability, revive_fallen
 switch_profile requires character_id (ONE member) and profile_index (int).
 member_ability takes "member" (job id such as "cleric", or a character name), "ability" (an
 ability id that member knows), and an optional "target". A target names ANOTHER MEMBER the same
@@ -357,6 +404,7 @@ way "member" does; omit it, or use "lowest_hp_ally", for the ally who most needs
 target words other than lowest_hp_ally (self, all_allies, lowest_hp_enemy) are NOT member keys
 and do not belong here.
 Use it for "have <member> cast <ability>"; heal_party spends POTIONS, member_ability spends MP.
+revive_fallen spends the cheapest revive item the bag holds on each fallen member; heal_party never revives.
 
 Canonical example:
   {\"conditions\":[{\"type\":\"party_hp_min\",\"op\":\"<\",\"value\":30}],
@@ -401,7 +449,45 @@ static func _context_blocks(
 		+ _format_memory(memory_lines)
 		+ _format_events(recent_events, CONTEXT_EVENTS)
 		+ _format_quest_state_voice(quest_state_lines)
+		+ campaign_facts()
 	)
+
+
+## World 1's milestones, each by the flags the game itself writes (is_story_flag_set reads all four namespaces).
+const CAMPAIGN_MILESTONES: Array = [
+	{"flags": ["cave_rat_king_defeated", "rat_king_defeated"], "done": "The Cave Rat King has been defeated.", "open": "the Cave Rat King"},
+	{"flags": ["fire_dragon_defeated"], "done": "Pyrroth, the fire dragon, has been slain.", "open": "Pyrroth"},
+	{"flags": ["ice_dragon_defeated"], "done": "Glacius, the ice dragon, has been slain.", "open": "Glacius"},
+	{"flags": ["lightning_dragon_defeated"], "done": "Voltharion, the storm dragon, has been slain.", "open": "Voltharion"},
+	{"flags": ["shadow_dragon_defeated"], "done": "Umbraxis, the shadow dragon, has been slain.", "open": "Umbraxis"},
+	{"flags": ["world1_mordaine_defeated"], "done": "Chancellor Mordaine has fallen; she no longer rules from Castle Harmonia.", "open": "Chancellor Mordaine (she still rules from Castle Harmonia)"},
+]
+
+
+## The campaign so far, which the recent-events window forgets: a boss beaten an hour ago scrolls out of it. "" until a milestone falls.
+static func campaign_facts() -> String:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var gs: Node = tree.root.get_node_or_null("GameState") if tree != null and tree.root != null else null
+	if gs == null or not gs.has_method("is_story_flag_set"):
+		return ""
+	var done: PackedStringArray = PackedStringArray()
+	var still: PackedStringArray = PackedStringArray()
+	for m in CAMPAIGN_MILESTONES:
+		var fell: bool = false
+		for f in m["flags"]:
+			if gs.is_story_flag_set(str(f)):
+				fell = true
+				break
+		if fell:
+			done.append("- " + str(m["done"]))
+		else:
+			still.append(str(m["open"]))
+	if done.is_empty():
+		return ""
+	var out: String = "\nCAMPAIGN SO FAR (true however long ago it happened):\n" + "\n".join(done) + "\n"
+	if not still.is_empty():
+		out += "Not yet defeated: %s. Do not claim otherwise.\n" % ", ".join(still)
+	return out
 
 
 ## Build a prompt asking the LLM to generate a single NPC opening statement.
@@ -444,21 +530,6 @@ static func build_npc_opening(
 		+ "- Do NOT include the NPC name or speaker label in the line.\n"
 		+ "- Respond with ONLY valid JSON: {\"line\": \"<text>\"}\n"
 	)
-
-
-## Build a prompt asking the LLM for a contextual NPC opening, with an explicit
-## topic hint to guide flavour (e.g. "a recent boss defeat" or "the party's low HP").
-##
-## Convenience overload of build_npc_opening; the topic is appended to persona.
-static func build_npc_opening_topical(
-	npc_name: String,
-	npc_persona: String,
-	location: String,
-	topic: String,
-	recent_events: Array,
-) -> String:
-	var extended_persona: String = "%s — today's topic: %s" % [npc_persona, topic]
-	return build_npc_opening(npc_name, extended_persona, location, recent_events)
 
 
 # ── Prompt builder: NPC sign-off ─────────────────────────────────────────────
@@ -711,7 +782,8 @@ static func build_boss_intent(
 	display_name: String,
 	ctx: Dictionary,
 ) -> String:
-	var persona: String = str(ctx.get("persona", ""))
+	## Quoted to the model as its voice, so it must not show the long hyphen runs the cleaner removes.
+	var persona: String = unrun_hyphens(str(ctx.get("persona", "")))
 	if persona.is_empty():
 		persona = "A formidable JRPG boss."
 	var phase: int = int(ctx.get("phase", 1))
@@ -733,7 +805,7 @@ static func build_boss_intent(
 		var status_tag: String = ("/" + ",".join(_strs_packed(status_arr))) if status_arr.size() > 0 else ""
 		party_lines.append("  - %s (%s): HP %d%%, AP %d %s%s" % [
 			str(member.get("name", "?")),
-			str(member.get("job_id", "?")),
+			_job_named(str(member.get("job_id", "?"))),
 			int(member.get("hp_pct", 100)),
 			int(member.get("ap", 0)),
 			alive_tag,
@@ -751,11 +823,17 @@ static func build_boss_intent(
 		var dmg: int = int(entry.get("damage", 0))
 		var dmg_tag: String = (" (%d dmg)" % dmg) if dmg != 0 else ""
 		var tgt_tag: String = (" → %s" % target) if target != "" else ""
-		recent_lines.append("  - [%s] %s used %s%s%s" % [kind, actor, ability, tgt_tag, dmg_tag])
+		recent_lines.append("  - [%s] %s used %s%s%s" % [kind, actor, _ability_named(ability), tgt_tag, dmg_tag])
 
 	var intent_block: String = ""
+	var leans_raw: Variant = ctx.get("intent_leans", {})
+	var leans: Dictionary = leans_raw if leans_raw is Dictionary else {}
 	for id in intents:
 		var desc: String = str(INTENT_DESCRIPTIONS.get(str(id), ""))
+		## A posture whose authored bias raises abilities says which; derived from the same bias the battle reads.
+		var lean: String = _intent_lean_text(leans.get(str(id), []))
+		if lean != "":
+			desc = ("%s Here: %s" % [desc, lean]) if desc != "" else lean
 		intent_block += ("  - %s: %s\n" % [str(id), desc]) if desc != "" else ("  - %s\n" % str(id))
 	if intent_block.is_empty():
 		intent_block = "  - (no scripted intents available — return empty intent_id)\n"
@@ -773,6 +851,7 @@ static func build_boss_intent(
 		+ _format_time_of_day(str(ctx.get("time_of_day", "")))
 		+ _format_party_automation(str(ctx.get("party_automation", "")))
 		+ "Your state: HP %d%%, MP %d%%, AP %d, status: %s.\n" % [int(hp_pct), int(mp_pct), ap, boss_status_tag]
+		+ _format_signature(str(ctx.get("signature_id", "")), int(ctx.get("signature_in", -1)), bool(ctx.get("charging", false)))
 		# "Party state" alone read as the boss's OWN side. Measured against llama3,
 		# 5 samples: 3 reasons had Mordaine protecting and healing the player's
 		# characters ("Protect Rilla and buy time for Bram to recover"), and all 5
@@ -783,6 +862,7 @@ static func build_boss_intent(
 		+ "command, protect or heal THEM. Guarding YOURSELF is always open to you — the\n"
 		+ "intent you pick is about your own position, not about deserving to attack.\n"
 		+ "Enemy party state:\n%s\n" % party_block
+		+ _name_rule(party.map(func(m): return str(m.get("job_id", "")) if m is Dictionary else ""), _recent_ability_ids(recent))
 		+ "Recent exchange (oldest → newest):\n%s\n" % recent_block
 	)
 	# The party's authored automation, as prose. Falls back to the lead-PC JSON.
@@ -799,7 +879,7 @@ static func build_boss_intent(
 				continue
 			prompt += "\n%s (%s):\n%s\n" % [
 				str(entry.get("name", "?")),
-				str(entry.get("job_id", "?")),
+				_job_named(str(entry.get("job_id", "?"))),
 				str(entry.get("rules", "")),
 			]
 		prompt += (
@@ -833,6 +913,7 @@ static func build_boss_intent(
 		+ "- intent_id MUST be one of the listed values, verbatim.\n"
 		+ "- reason: one short sentence (≤ %d chars) explaining WHY this intent fits the moment. Internal use only.\n" % MAX_BOSS_REASON_CHARS
 		+ "- taunt: one in-character line (≤ %d chars) to surface in the combat log. No quote marks.\n" % MAX_BOSS_TAUNT_CHARS
+		+ HYPHEN_RUN_RULE % MAX_HYPHEN_RUN_WORDS
 		+ "- Respond with ONLY valid JSON: {\"intent_id\": \"...\", \"reason\": \"...\", \"taunt\": \"...\"}\n"
 	)
 	return prompt
@@ -871,7 +952,7 @@ static func build_party_line(
 		var alive_tag: String = "alive" if bool(member.get("is_alive", true)) else "DEAD"
 		party_lines.append("  - %s (%s): HP %d%%, %s" % [
 			str(member.get("name", "?")),
-			str(member.get("job_id", "?")),
+			_job_named(str(member.get("job_id", "?"))),
 			int(member.get("hp_pct", 100)),
 			alive_tag,
 		])
@@ -881,9 +962,11 @@ static func build_party_line(
 	for foe in enemies:
 		if not (foe is Dictionary):
 			continue
-		enemy_lines.append("  - %s: HP %d%%" % [
+		enemy_lines.append("  - %s: HP %d%%%s" % [
 			str(foe.get("name", "?")),
 			int(foe.get("hp_pct", 100)),
+			", GATHERING POWER: its signature move is coming" if bool(foe.get("charging", false)) \
+				else (", CHARGE BROKEN: the party just knocked its signature move out of it" if bool(foe.get("charge_broken", false)) else ""),
 		])
 
 	var recent_lines: PackedStringArray = PackedStringArray()
@@ -892,7 +975,7 @@ static func build_party_line(
 			continue
 		recent_lines.append("  - %s used %s%s" % [
 			str(entry.get("actor", "?")),
-			str(entry.get("ability_id", "?")),
+			_ability_named(str(entry.get("ability_id", "?"))),
 			(" (%d dmg)" % int(entry.get("damage", 0))) if int(entry.get("damage", 0)) != 0 else "",
 		])
 
@@ -918,7 +1001,8 @@ static func build_party_line(
 		)
 
 	return (
-		"You voice %s, the party's %s, in the meta-aware JRPG 'Cowardly Irregular'.\n" % [speaker_name, speaker_job]
+		"You voice %s, the party's %s, in the meta-aware JRPG 'Cowardly Irregular'.\n" % [speaker_name, _job_named(speaker_job)]
+		+ _name_rule([speaker_job] + party.map(func(m): return str(m.get("job_id", "")) if m is Dictionary else ""), _recent_ability_ids(recent))
 		+ "Stay rigorously in character. Persona:\n"
 		+ "  %s\n" % persona
 		+ personality_block
@@ -941,20 +1025,38 @@ static func build_party_line(
 	)
 
 
+## A line for the pool: written before its battle, so it must be true in any battle it plays in.
+static func build_pooled_party_line(persona: String, signature_phrases: Array, speaker_job: String, trigger: String, avoid: Array = []) -> String:
+	var p := "You voice the party's %s in the meta-aware JRPG 'Cowardly Irregular'.\n" % speaker_job
+	p += "Persona: %s\n" % persona
+	if not signature_phrases.is_empty():
+		p += "Signature phrases (flavour, do not repeat verbatim): %s\n" % ", ".join(signature_phrases.map(func(x): return str(x)))
+	p += "Write ONE short spoken line (under 90 characters) for the moment: %s.\n" % trigger
+	p += "Do NOT name anyone: no party member, no job, no enemy, no monster. Do NOT state who is alive, down, hurt or winning.\n"
+	p += "It must stay true in any battle, so react with attitude, not facts.\n"
+	if not avoid.is_empty():
+		p += "Do not repeat these: %s\n" % " | ".join(avoid.map(func(x): return str(x)))
+	p += "Reply as JSON: {\"line\": \"...\", \"mood\": \"neutral\"}"
+	return p
+
+
 ## The LLM picks which authored line fits; every option is already true, so it only judges fit.
 static func build_party_line_choice(persona: String, signature_phrases: Array, ctx: Dictionary, lines: Array) -> String:
 	var speaker: String = str(ctx.get("speaker_name", "the character"))
 	var job: String = str(ctx.get("speaker_job_id", ""))
 	var event_kind: String = str(ctx.get("event_kind", "turn_start"))
 	var event_data: Dictionary = ctx.get("event_data", {}) if ctx.get("event_data", {}) is Dictionary else {}
-	var out: String = "You are choosing a combat line for %s, the %s.\n" % [speaker, job]
+	var out: String = "You are choosing a combat line for %s, the %s.\n" % [speaker, _job_named(job)]
 	out += "Persona: %s\n" % persona
 	if not signature_phrases.is_empty():
 		out += "Signature phrases: %s\n" % ", ".join(PackedStringArray(signature_phrases.map(func(s): return str(s))))
-	out += "Moment: %s %s is at %d%% HP.\n" % [_party_line_event_hint(event_kind, event_data), speaker, int(float(ctx.get("speaker_hp_pct", 100.0)))]
+	## The kind itself, which this prompt omitted while build_party_line printed it: measured FALSE
+	## here and TRUE there for the same moment, so the chooser saw less than the writer did.
+	out += "Moment (%s): %s %s is at %d%% HP.\n" % [event_kind, _party_line_event_hint(event_kind, event_data), speaker, int(float(ctx.get("speaker_hp_pct", 100.0)))]
 	var party: Array = ctx.get("party", [])
 	if not party.is_empty():
-		out += "Party: %s\n" % ", ".join(PackedStringArray(party.map(func(m): return "%s (%s, %s)" % [m.get("name", "?"), m.get("job_id", "?"), "up" if m.get("is_alive", true) else "down"])))
+		out += "Party: %s\n" % ", ".join(PackedStringArray(party.map(func(m): return "%s (%s, %s)" % [m.get("name", "?"), _job_named(str(m.get("job_id", "?"))), "up" if m.get("is_alive", true) else "down"])))
+	out += _name_rule([job] + party.map(func(m): return str(m.get("job_id", "")) if m is Dictionary else ""))
 	var enemies: Array = ctx.get("enemies", [])
 	if not enemies.is_empty():
 		out += "Enemies: %s\n" % ", ".join(PackedStringArray(enemies.map(func(e): return str(e.get("name", "?")))))
@@ -965,7 +1067,21 @@ static func build_party_line_choice(persona: String, signature_phrases: Array, c
 	return out
 
 
+## Named so a guard can match on the SYMBOL. A copied literal drifts the day the wording changes.
+const PARTY_LINE_GENERIC_HINT := "Speak a single line that fits the moment, in voice."
+
+## Event kinds that are DELIBERATELY generic. Empty on purpose: every kind
+## PartyCombatLineContext declares has its own arm below. A new kind with no arm must be added
+## HERE with a reason, which is why the guard cannot be silenced green — only explained green.
+const PARTY_LINE_GENERIC_EVENTS: Array[String] = []
+
+
 ## Per-event hint string used in build_party_line.
+## .739/.741 added crit_landed, enemy_felled and the six victory keys to the context; this match
+## still had five arms, so those moments reached the LLM as PARTY_LINE_GENERIC_HINT and the
+## payload was dropped at this one seam while the scripted path read it correctly.
+## Patterns are LITERALS on purpose: no file in src/ uses a user class_name's const as a match
+## pattern, and test_every_declared_event_kind_has_its_own_hint is what keeps them in step.
 static func _party_line_event_hint(event_kind: String, event_data: Dictionary) -> String:
 	match event_kind:
 		"turn_start":
@@ -978,13 +1094,53 @@ static func _party_line_event_hint(event_kind: String, event_data: Dictionary) -
 		"used_signature_ability":
 			var ability: String = str(event_data.get("ability_id", "your signature move"))
 			return "You just landed %s — flex or downplay it per your persona." % ability
+		"crit_landed":
+			var crit_on: String = str(event_data.get(PartyCombatLineContext.MOMENT_TARGET, ""))
+			if crit_on.is_empty():
+				return "You just landed a critical hit. React in voice, without naming anyone."
+			return "You just landed a CRITICAL hit on %s. React in voice." % crit_on
+		"enemy_felled":
+			var felled: String = str(event_data.get(PartyCombatLineContext.MOMENT_TARGET, ""))
+			if felled.is_empty():
+				return "An enemy just dropped to your attack, and the fight is not over. React in voice."
+			return "%s just dropped to your attack, and the fight is NOT over. React in voice." % felled
 		"victory":
-			return "The party just won. You speak FIRST — set the tone for the post-battle moment."
+			return "The party just won. You speak FIRST — set the tone for the post-battle moment.%s" \
+				% _victory_shape(event_data)
 		_:
-			return "Speak a single line that fits the moment, in voice."
+			return PARTY_LINE_GENERIC_HINT
+
+
+## The fight's shape, from end_battle's victory payload. Only the notable facts are rendered, so a
+## routine win stays a short prompt and a 17-round scrape reads as one.
+static func _victory_shape(event_data: Dictionary) -> String:
+	var notes: PackedStringArray = PackedStringArray()
+	if bool(event_data.get(PartyCombatLineContext.VICTORY_ONE_SHOT, false)):
+		notes.append("it ended in a single blow")
+	var rounds: int = int(event_data.get(PartyCombatLineContext.VICTORY_ROUNDS, 0))
+	if rounds > 0:
+		notes.append("it took %d round%s" % [rounds, "" if rounds == 1 else "s"])
+	var low: float = float(event_data.get(PartyCombatLineContext.VICTORY_LOW_WATER, 100.0))
+	if low < 100.0:
+		notes.append("you were down to %d%% HP at the worst of it" % int(low))
+	if bool(event_data.get(PartyCombatLineContext.VICTORY_ANYONE_FELL, false)):
+		notes.append("someone in the party went down during it")
+	if bool(event_data.get(PartyCombatLineContext.VICTORY_SELF_LEVELED, false)):
+		notes.append("YOU levelled up")
+	if bool(event_data.get(PartyCombatLineContext.VICTORY_SELF_LEARNED, false)):
+		notes.append("YOU learned a new ability")
+	if notes.is_empty():
+		return ""
+	return " How it went: %s." % ", ".join(notes)
 
 
 # ── Prompt builder: rule composition ─────────────────────────────────────────
+
+## The cap the installing system cuts a profile name at, read from that system so the prompt cannot ask for more.
+static func profile_name_cap(domain: String) -> int:
+	var path: String = "res://src/autogrind/AutogrindSystem.gd" if domain == "autogrind" else "res://src/autobattle/AutobattleSystem.gd"
+	return int((load(path) as Script).get_script_constant_map().get("PROFILE_NAME_MAX", 16))
+
 
 ## Build the prompt asked of the LLM to draft/refine an autobattle or
 ## autogrind rule set from freeform player intent.
@@ -1012,7 +1168,7 @@ static func build_rule_composition(domain: String, prompt_text: String, current_
 		+ prompt_text
 		+ _format_kit_reminder(kit_context)
 		+ "\n\nEmit a JSON object with fields:\n"
-		+ "  name: short (3-6 words), snake-case-friendly, describing the strategy\n"
+		+ "  name: at most %d characters (it becomes the profile's name), describing the strategy\n" % profile_name_cap(domain)
 		+ "  description: 1 sentence, in-character\n"
 		# Asking for the list as a quoted STRING makes the model nest JSON inside JSON,
 		# and that is where whole compositions died: the reply opens `"rules_json": "[{"`
@@ -1105,6 +1261,7 @@ static func _format_numeric_scales(kit_context: Dictionary) -> String:
 	lines.append("  time_elapsed    MINUTES of this session. 30 means half an hour, NOT seconds.")
 	lines.append("  party_hp_min / party_hp_avg / party_mp_avg / member_hp / member_mp")
 	lines.append("                  PERCENT, 0-100.")
+	lines.append("  fallen_count                how many party members are down.")
 	lines.append("  corruption      a level that starts at 0.0 and rises slowly. This session")
 	lines.append("                  stops itself at %s, so anything above that never fires." % str(scales.get("corruption_limit", 4.5)))
 	lines.append("  efficiency      a multiplier that starts at %s, not a percent." % str(scales.get("efficiency_start", 1.0)))
@@ -1138,9 +1295,9 @@ static func _format_party_kit(kit_context: Dictionary) -> String:
 		var costs: Dictionary = entry.get("costs", {})
 		var parts: PackedStringArray = PackedStringArray()
 		for aid in (entry.get("kit", []) as Array):
-			parts.append("%s (%d MP)" % [str(aid), int(costs.get(str(aid), 0))])
+			parts.append("%s%s (%d MP)" % [str(aid), _shown_as(str(aid)), int(costs.get(str(aid), 0))])
 		lines.append("  %s [%s]: %s" % [
-			str(entry.get("member", "?")), str(entry.get("job_id", "?")), ", ".join(parts)])
+			str(entry.get("member", "?")), _job_named(str(entry.get("job_id", "?"))), ", ".join(parts)])
 		## member_ability runs BETWEEN fights, and the engine refuses anything without an
 		## authored heal/MP effect. Listing the whole kit above taught the model ids that
 		## cannot run, so the usable set is named separately rather than implied.
@@ -1169,6 +1326,7 @@ static func _format_party_kit(kit_context: Dictionary) -> String:
 	lines.append("switch_profile's \"character_id\" is one of the members above and nothing else:")
 	lines.append("there is no \"everyone\", \"all\" or \"*\". To switch the whole party, emit one")
 	lines.append("switch_profile action per member. \"profile_index\" is that member's own slot.")
+	lines.append(SHOWN_NAME_RULE)
 	return "\n".join(lines)
 
 
@@ -1192,18 +1350,19 @@ static func _format_rule_kit(kit_context: Dictionary) -> String:
 	var costs: Dictionary = kit_context.get("costs", {})
 	var max_mp: int = int(kit_context.get("max_mp", 0))
 	var lines: PackedStringArray = PackedStringArray()
-	lines.append("\n\nTHIS CHARACTER is a %s with a %d MP pool." % [str(kit_context.get("job_id", "?")), max_mp])
+	lines.append("\n\nTHIS CHARACTER is a %s with a %d MP pool." % [_job_named(str(kit_context.get("job_id", "?"))), max_mp])
 	lines.append("Ability ids you may use, and NOTHING else (0 MP needs no guard):")
 	var cheapest_id: String = ""
 	var cheapest_cost: int = 0
 	for aid in kit:
 		var cost: int = int(costs.get(str(aid), 0))
-		lines.append("  %s - %d MP" % [str(aid), cost])
+		lines.append("  %s%s - %d MP" % [str(aid), _shown_as(str(aid)), cost])
 		if cost > 0 and (cheapest_id == "" or cost < cheapest_cost):
 			cheapest_id = str(aid)
 			cheapest_cost = cost
 	lines.append("Anything not on that list — including abilities from other jobs —")
 	lines.append("is rejected and DISCARDS THE WHOLE RULE SET. Prefer 'attack' when unsure.")
+	lines.append(SHOWN_NAME_RULE)
 	## An `item` action's id is deep-checked, so one wrong id discards the whole ruleset —
 	## the same cost as a wrong ability, and the grammar named only "potion".
 	var item_ids: Array = kit_context.get("items", [])
@@ -1212,7 +1371,10 @@ static func _format_rule_kit(kit_context: Dictionary) -> String:
 		lines.append("ITEM IDS. An \"item\" action's \"id\" and an item_count's \"item_id\" must be")
 		lines.append("one of these EXACTLY — singular where the list is singular, plural where it")
 		lines.append("is plural. A near miss is rejected and DISCARDS THE WHOLE RULE SET:")
-		lines.append("  " + ", ".join(item_ids))
+		var shown_items: PackedStringArray = PackedStringArray()
+		for iid in item_ids:
+			shown_items.append(str(iid) + _item_shown_as(str(iid)))
+		lines.append("  " + ", ".join(shown_items))
 	lines.append("")
 	lines.append("STATUS IDS. has_status / not_has_status / ally_has_status / enemy_has_status /")
 	lines.append("not_enemy_has_status take a \"status\" matched LITERALLY — an English word like")
@@ -1237,6 +1399,79 @@ static func _format_rule_kit(kit_context: Dictionary) -> String:
 			% [cheapest_id, cheapest_cost, max_mp])
 		lines.append("needs the condition {\"type\":\"mp_percent\",\"op\":\">=\",\"value\":%d}." % pct)
 	return "\n".join(lines)
+
+
+## The rule set's name and description reach the player; an id like fira or summon_ifrit is not a name he ever sees.
+const SHOWN_NAME_RULE: String = "In the rule set's NAME and DESCRIPTION, call an ability, item or job by the name in quotes after its id, never by the id."
+
+
+## A job as this world names it beside its id (`cleric "School Nurse"`); the bare id where they agree, which is all of World 1.
+static func _job_named(job_id: String) -> String:
+	if job_id == "" or job_id == "?":
+		return job_id
+	var shown: String = Combatant.job_display_name_for_id(job_id).strip_edges()
+	if shown == "" or shown.to_lower().replace(" ", "_").replace("-", "_") == job_id.to_lower():
+		return job_id
+	return "%s \"%s\"" % [job_id, shown]
+
+
+const NAME_IN_QUOTES_RULE: String = "A job or ability with a name in quotes after its id is called that in this world: say that name, never the id.\n"
+
+
+## NAME_IN_QUOTES_RULE when any of these jobs or abilities shows a name its id does not spell, else "".
+static func _name_rule(job_ids: Array, ability_ids: Array = []) -> String:
+	for j in job_ids:
+		if _job_named(str(j)) != str(j):
+			return NAME_IN_QUOTES_RULE
+	for a in ability_ids:
+		if _shown_as(str(a)) != "":
+			return NAME_IN_QUOTES_RULE
+	return ""
+
+
+## `lean into fire_breath "Fire Breath" and magma_eruption "Magma Eruption".` for the abilities a posture raises; "" for none.
+static func _intent_lean_text(ability_ids: Variant) -> String:
+	if not (ability_ids is Array) or (ability_ids as Array).is_empty():
+		return ""
+	var named: PackedStringArray = PackedStringArray()
+	for aid in ability_ids:
+		named.append(_ability_named(str(aid)))
+	return "lean into %s." % " and ".join(named)
+
+
+## An ability as the menu names it beside its id (`cure "Sanatio"`); the bare id where they agree or it is unknown.
+static func _ability_named(ability_id: String) -> String:
+	if ability_id == "" or ability_id == "?":
+		return ability_id
+	return ability_id + _shown_as(ability_id)
+
+
+static func _recent_ability_ids(recent: Array) -> Array:
+	return recent.map(func(e): return str(e.get("ability_id", "")) if e is Dictionary else "")
+
+
+## ` "Name"` after an id whose player-facing name differs from it, else "". The name is what the menus show.
+static func _shown_as(ability_id: String) -> String:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var js: Node = tree.root.get_node_or_null("JobSystem") if tree != null and tree.root != null else null
+	if js == null:
+		return ""
+	var shown: String = str((js.get_ability(ability_id) as Dictionary).get("name", "")).strip_edges()
+	if shown == "" or shown.to_lower().replace(" ", "_") == ability_id:
+		return ""
+	return " \"%s\"" % shown
+
+
+## The item twin of _shown_as: 45 items show a name that is not their id (hi_potion is "Potio Maior", phoenix_down "Resurgo Plume").
+static func _item_shown_as(item_id: String) -> String:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var items: Node = tree.root.get_node_or_null("ItemSystem") if tree != null and tree.root != null else null
+	if items == null or not items.has_method("get_item"):
+		return ""
+	var shown: String = str((items.get_item(item_id) as Dictionary).get("name", "")).strip_edges()
+	if shown == "" or shown.to_lower().replace(" ", "_").replace("-", "_") == item_id:
+		return ""
+	return " \"%s\"" % shown
 
 
 ## Ability ids the grammar's own worked examples spend, PARSED rather than listed.
@@ -1330,7 +1565,85 @@ static func _with_pronoun_note(body: String) -> String:
 ## enforced rather than a defect being observed — the same reason the block
 ## formatters pin their trailing newline.
 static func flatten_line(line: String) -> String:
-	return line.replace("\r\n", " ").replace("\n", " ").replace("\r", " ").strip_edges()
+	return clean_model_text(line.replace("\r\n", " ").replace("\n", " ").replace("\r", " "))
+
+
+## The one rule for a model-written line before anyone sees it: trimmed, and not wrapped in its own quotes. The model
+## quotes its whole reply despite every prompt saying not to, so the box printed the marks and the log doubled them.
+## Only a MATCHED outer pair goes, and only when that mark appears nowhere inside, so quoted speech in a line stays.
+static func clean_model_text(text: String) -> String:
+	var t: String = drop_reasoning(text).strip_edges()
+	for pair in [["\"", "\""], ["“", "”"], ["'", "'"], ["‘", "’"]]:
+		if t.length() >= 2 and t.begins_with(pair[0]) and t.ends_with(pair[1]):
+			var inner: String = t.substr(1, t.length() - 2)
+			if not inner.contains(pair[0]) and not inner.contains(pair[1]):
+				t = inner.strip_edges()
+				break
+	return unrun_hyphens(display_drawable(t)).strip_edges()
+
+
+## What a model may write that the display fonts do not draw becomes a stand-in when there is one, else nothing.
+const DISPLAY_STAND_INS := {"—": " - ", "–": "-", "…": "...", "‘": "'", "’": "'", "“": "\"", "”": "\""}
+
+
+## A model line reaches display Labels (bubbles) and the reading face (NPC replies), where an undrawn character is tofu.
+## Dropped only when NEITHER live chain draws it, so no surface loses a character its face draws; a no-op with the face off.
+static func display_drawable(text: String) -> String:
+	if not UiFont.is_installed():
+		return text
+	var chain: Array = UiFont.display().fallbacks.duplicate()
+	var reading: Font = UiFont.body()
+	if reading != null:
+		chain.append(reading)
+		chain.append_array(reading.fallbacks)
+	var out: String = ""
+	for i in text.length():
+		var ch: String = text[i]
+		if ch.unicode_at(0) < 128 or UiFont.draws(ch) or _a_fallback_draws(ch, chain):
+			out += ch
+		else:
+			out += str(DISPLAY_STAND_INS.get(ch, ""))
+	return out
+
+
+static func _a_fallback_draws(ch: String, chain: Array) -> bool:
+	for f in chain:
+		if f is Font and (f as Font).has_char(ch.unicode_at(0)):
+			return true
+	return false
+
+
+## A reasoning model (qwen3, deepseek-r1 on a BYOK endpoint) writes its thoughts in <think> tags ahead of the reply.
+## Every closed block goes; an unclosed one (cut off by the token cap) takes the rest, so the caller falls back.
+static func drop_reasoning(text: String) -> String:
+	var t: String = REASONING_BLOCK.sub(text, "", true)
+	var open: RegExMatch = REASONING_OPEN.search(t)
+	if open != null:
+		t = t.substr(0, open.get_start())
+	return t
+
+
+static var REASONING_BLOCK: RegEx = RegEx.create_from_string("(?is)<(think|thinking|reasoning)>.*?</\\1>")
+static var REASONING_OPEN: RegEx = RegEx.create_from_string("(?i)<(think|thinking|reasoning)>")
+
+
+## Longest run of hyphen-joined words a model line keeps; longer runs read as one unbroken word (struktured, Voltharion).
+const MAX_HYPHEN_RUN_WORDS: int = 3
+## Said in every boss prompt, so the model is told the same limit the cleaner enforces.
+const HYPHEN_RUN_RULE: String = "- If this voice joins words with hyphens, keep each burst to at most %d words; never hyphenate a whole sentence.\n"
+
+
+## A run of more than MAX_HYPHEN_RUN_WORDS hyphen-joined words gets plain spaces; shorter bursts and compounds stay.
+static func unrun_hyphens(text: String) -> String:
+	var re := RegEx.create_from_string("[\\w']+(?:-[\\w']+)+")
+	var out: String = text
+	var hits: Array = re.search_all(text)
+	hits.reverse()
+	for m in hits:
+		var run: String = (m as RegExMatch).get_string()
+		if run.count("-") + 1 > MAX_HYPHEN_RUN_WORDS:
+			out = out.substr(0, m.get_start()) + run.replace("-", " ") + out.substr(m.get_end())
+	return out
 
 
 # ── Validation helpers ─────────────────────────────────────────────────────────
@@ -1453,7 +1766,9 @@ static func validate_npc_reply(raw: Variant, cycle_index: int = 0) -> Dictionary
 	if not (line is String) or (line as String).strip_edges().is_empty():
 		return _fallback_reply(cycle_index)
 
-	var s: String = (line as String).strip_edges()
+	var s: String = flatten_line(line as String)
+	if s.is_empty():
+		return _fallback_reply(cycle_index)
 	if s.length() > MAX_LINE_CHARS:
 		s = clamp_display(s, MAX_LINE_CHARS)
 
@@ -1503,6 +1818,157 @@ static func validate_combined_reply(raw: Variant, expected_count: int, cycle_ind
 ## returns an intent the boss can't actually execute.
 ##
 ## Clamps reason to MAX_BOSS_REASON_CHARS and taunt to MAX_BOSS_TAUNT_CHARS.
+## boss_dialogue.json writes lines as "Name: 'text'" (BattleDialogue reads that speaker). Shown under the boss's own name, the text alone.
+static func spoken_line(line: String) -> String:
+	var s: String = line.strip_edges()
+	var colon: int = s.find(": ")
+	if colon <= 0 or colon > 40:
+		return s
+	var body: String = s.substr(colon + 2).strip_edges()
+	if body.length() >= 2 and ((body.begins_with("'") and body.ends_with("'")) or (body.begins_with("\"") and body.ends_with("\""))):
+		return body.substr(1, body.length() - 2)
+	return s
+
+
+## Punctuation stripped from a nonverbal token ("SQUEAK!!" -> "SQUEAK").
+const _NONVERBAL_TRIM := ".,!?;:~-()[]{}<>\"'* "
+
+## A line that is only a vocal sound (SQUEAK., Squeeeak!, *squeak*, SQUEAK SQUEAK!)
+## maps to the SFX that should play instead of TTS; else "".
+static func nonverbal_vocal_sfx(text: String) -> String:
+	var plan: Dictionary = vocal_sfx_plan(text)
+	return str(plan.get("sfx", "")) if str(plan.get("sfx_at", "")) == "only" else ""
+
+
+## What TTS should speak: the line with squeak vocalizations removed.
+## A pure squeak yields ""; a normal line is unchanged.
+static func tts_text(text: String) -> String:
+	return str(vocal_sfx_plan(text).get("spoken", ""))
+
+
+## Splits a line into the SFX to play and the words still meant to be voiced.
+## Keys: sfx ("" or "rat_king_squeak"), spoken (TTS remainder), sfx_at ("none"|"only"|"start"|"end"|"both").
+## Displayed text is left alone; only the voice path uses this.
+static func vocal_sfx_plan(text: String) -> Dictionary:
+	var empty: Dictionary = {"sfx": "", "spoken": "", "sfx_at": "none"}
+	var s: String = spoken_line(text).strip_edges().replace("*", "")
+	if s.length() >= 2 and s[0] == s[s.length() - 1] and (s[0] == "'" or s[0] == "\""):
+		s = s.substr(1, s.length() - 2).strip_edges()
+	# Unquoted "Speaker: SQUEAK." keeps the prefix in spoken_line; plan from the body
+	# only when that body is (or starts with) a vocalization, so a title like
+	# "MEMORY ALLOCATION ERROR: party.mp..." is left alone.
+	var colon: int = s.find(": ")
+	if colon > 0 and colon <= 40:
+		var body: String = s.substr(colon + 2).strip_edges()
+		if body.length() >= 2 and body[0] == body[body.length() - 1] and (body[0] == "'" or body[0] == "\""):
+			body = body.substr(1, body.length() - 2).strip_edges()
+		if body != "":
+			var first_parts: PackedStringArray = body.split(" ", false)
+			if first_parts.size() > 0 and _sfx_for_nonverbal_token(_token_core(first_parts[0])) != "":
+				s = body
+	if s == "":
+		return empty
+	var kept: PackedStringArray = PackedStringArray()
+	var flags: Array[bool] = []
+	for raw in s.split(" ", false):
+		var core: String = _token_core(raw)
+		if core == "":
+			continue
+		var key: String = _sfx_for_nonverbal_token(core)
+		if key == "":
+			kept.append(raw)
+			flags.append(false)
+		else:
+			flags.append(true)
+	var has_vocal: bool = false
+	for flag in flags:
+		if flag:
+			has_vocal = true
+			break
+	var sfx: String = "rat_king_squeak" if has_vocal else ""
+	if sfx == "":
+		return {"sfx": "", "spoken": s, "sfx_at": "none"}
+	if kept.is_empty():
+		return {"sfx": sfx, "spoken": "", "sfx_at": "only"}
+	var spoken: String = " ".join(kept).strip_edges()
+	# A leftover parenthetical translation: "SQUEAK! (How DARE you...)" -> "How DARE you..."
+	if spoken.length() >= 2 and spoken.begins_with("(") and spoken.ends_with(")"):
+		spoken = spoken.substr(1, spoken.length() - 2).strip_edges()
+	var leading: bool = flags.size() > 0 and bool(flags[0])
+	var trailing: bool = flags.size() > 0 and bool(flags[flags.size() - 1])
+	var at: String = "both"
+	if leading and not trailing:
+		at = "start"
+	elif trailing and not leading:
+		at = "end"
+	elif leading and trailing:
+		at = "both"
+	else:
+		at = "start"
+	return {"sfx": sfx, "spoken": spoken, "sfx_at": at}
+
+
+static func _token_core(raw: String) -> String:
+	var tok: String = raw.strip_edges()
+	while tok.length() > 0 and _NONVERBAL_TRIM.find(tok[0]) >= 0:
+		tok = tok.substr(1)
+	while tok.length() > 0 and _NONVERBAL_TRIM.find(tok[tok.length() - 1]) >= 0:
+		tok = tok.substr(0, tok.length() - 1)
+	return tok
+
+
+## "squeak" / "squeeeak" (any run of e's) -> the existing rat_king_squeak cue.
+static func _sfx_for_nonverbal_token(tok: String) -> String:
+	var t: String = tok.to_lower()
+	if t.begins_with("sque") and t.ends_with("ak") and t.length() >= 6:
+		var mid: String = t.substr(4, t.length() - 6)
+		if mid.replace("e", "") == "":
+			return "rat_king_squeak"
+	return ""
+
+
+## The reply shape the server enforces: intent_id limited to this phase's listed ids; {} with none listed, so the guard's own schema is sent.
+static func boss_intent_wire_schema(available_intents: Array) -> Dictionary:
+	var ids: Array = []
+	for a in available_intents:
+		ids.append(str(a))
+	if ids.is_empty():
+		return {}
+	return {
+		"type": "object",
+		"properties": {"intent_id": {"enum": ids}, "reason": {"type": "string"}, "taunt": {"type": "string"}},
+		"required": ["intent_id", "reason", "taunt"],
+	}
+
+
+## The listed id a model's answer names, or "" — case, quotes and an echoed ": description" do not hide it; nothing outside the list passes.
+static func canonical_intent_id(answer: String, available_intents: Array) -> String:
+	var candidates: Array[String] = [_intent_key(answer)]
+	var colon: int = answer.find(":")
+	if colon > 0:
+		candidates.append(_intent_key(answer.left(colon)))
+	for key in candidates:
+		if key.is_empty():
+			continue
+		for a in available_intents:
+			if _intent_key(str(a)) == key:
+				return str(a)
+	return ""
+
+
+## Lower-case, outer punctuation off, spaces and hyphens as underscores: "`Ember-Judge`." and "ember_judge" are one key.
+static func _intent_key(s: String) -> String:
+	var k: String = s.strip_edges().to_lower()
+	while not k.is_empty() and k.left(1) in INTENT_ID_TRIM:
+		k = k.substr(1)
+	while not k.is_empty() and k.right(1) in INTENT_ID_TRIM:
+		k = k.left(k.length() - 1)
+	return k.strip_edges().replace(" ", "_").replace("-", "_")
+
+
+const INTENT_ID_TRIM := ["\"", "'", "`", ".", ",", "!", "*", "-", " ", "[", "]", "(", ")", "<", ">"]
+
+
 static func validate_boss_intent(raw: Variant, available_intents: Array) -> Dictionary:
 	if not (raw is Dictionary):
 		return FALLBACK_BOSS_INTENT.duplicate()
@@ -1517,12 +1983,8 @@ static func validate_boss_intent(raw: Variant, available_intents: Array) -> Dict
 
 	# Gate: intent_id MUST be in the boss's pre-filtered intent list.
 	# This is the stakes guardrail — the LLM never invents an intent.
-	var allowed: bool = false
-	for a in available_intents:
-		if str(a) == intent_id:
-			allowed = true
-			break
-	if not allowed:
+	intent_id = canonical_intent_id(intent_id, available_intents)
+	if intent_id.is_empty():
 		return FALLBACK_BOSS_INTENT.duplicate()
 
 	var reason: String = ""
@@ -1535,7 +1997,7 @@ static func validate_boss_intent(raw: Variant, available_intents: Array) -> Dict
 	var taunt: String = ""
 	var taunt_raw: Variant = d.get("taunt", "")
 	if taunt_raw is String:
-		taunt = (taunt_raw as String).strip_edges()
+		taunt = clean_model_text(taunt_raw as String)
 		if taunt.length() > MAX_BOSS_TAUNT_CHARS:
 			taunt = clamp_display(taunt, MAX_BOSS_TAUNT_CHARS)
 
@@ -1554,7 +2016,7 @@ static func validate_party_line(raw: Variant) -> Dictionary:
 	var line_raw: Variant = d.get("line", "")
 	if not (line_raw is String):
 		return FALLBACK_PARTY_LINE.duplicate()
-	var line: String = (line_raw as String).strip_edges()
+	var line: String = clean_model_text(line_raw as String)
 	if line.is_empty():
 		return FALLBACK_PARTY_LINE.duplicate()
 	if line.length() > MAX_PARTY_LINE_CHARS:
@@ -1580,13 +2042,16 @@ static func validate_party_line(raw: Variant) -> Dictionary:
 ## as an invalid_json failure. Grammar-level hard-validation of individual
 ## rules (verb/target allowlists) is a later pass, not this one.
 static func validate_rule_composition(reply: Dictionary, _domain: String) -> Dictionary:
-	var name: String = str(reply.get("name", "")).strip_edges()
-	var desc: String = str(reply.get("description", "")).strip_edges()
+	var name: String = clean_model_text(str(reply.get("name", "")))
+	var desc: String = clean_model_text(str(reply.get("description", "")))
 	# Accept both shapes: the encoded string the prompt asks for, and the nested
 	# array models actually produce. Anything else stays a parse failure.
 	var raw_rules: Variant = reply.get("rules_json", "")
-	var parsed: Variant = raw_rules if typeof(raw_rules) == TYPE_ARRAY \
+	var parsed: Variant = raw_rules if typeof(raw_rules) in [TYPE_ARRAY, TYPE_DICTIONARY] \
 		else JSON.parse_string(str(raw_rules))
+	## One rule written as a bare object is a rule set of one; an object that is not a rule stays a parse failure.
+	if typeof(parsed) == TYPE_DICTIONARY and (parsed as Dictionary).get("actions") is Array:
+		parsed = [parsed]
 	var rules: Array = []
 	var parse_ok: bool = typeof(parsed) == TYPE_ARRAY
 	if parse_ok:
@@ -1629,7 +2094,7 @@ static func _format_events(events: Array, limit: int) -> String:
 		if typeof(events[i]) != TYPE_DICTIONARY:
 			continue
 		var entry: Dictionary = events[i]
-		var summary: String = str(entry.get("summary", ""))
+		var summary: String = _event_summary(entry)
 		var etype: String = str(entry.get("type", ""))
 		if summary.is_empty():
 			continue
@@ -1640,6 +2105,44 @@ static func _format_events(events: Array, limit: int) -> String:
 		return ""
 
 	return "\nRecent events:\n" + "\n".join(lines) + "\n"
+
+
+## Some summaries are logged with ids an NPC could say aloud (a cutscene's file id, a wipe's map id); show the player's names instead.
+static func _event_summary(entry: Dictionary) -> String:
+	var data: Variant = entry.get("data", {})
+	var cid: String = str((data as Dictionary).get("cutscene_id", "")) if data is Dictionary else ""
+	var wiped_in: String = str((data as Dictionary).get("map_id", "")) if data is Dictionary else ""
+	if str(entry.get("type", "")) == "party_wipe" and wiped_in != "":
+		return "Party wiped in %s" % SaveSystem.location_display_name(wiped_in)  # the place's name, as "Entered ..." uses
+	if cid == "":
+		return str(entry.get("summary", ""))
+	var title: String = cutscene_title(cid)
+	return ("Witnessed \"%s\"" % title) if title != "" else ""
+
+
+## A persona plus each `{when_flag, fact}` whose story flag is set; `flag_set` replaces GameState's check in tests.
+static func persona_with_flag_facts(persona: String, facts: Array, flag_set: Callable = Callable()) -> String:
+	var out: String = persona
+	for f in facts:
+		if not (f is Dictionary):
+			continue
+		var flag: String = str((f as Dictionary).get("when_flag", ""))
+		var fact: String = str((f as Dictionary).get("fact", "")).strip_edges()
+		if flag == "" or fact == "":
+			continue
+		var is_set: bool = bool(flag_set.call(flag)) if flag_set.is_valid() else GameState.is_story_flag_set(flag)
+		if is_set:
+			out += " " + fact
+	return out
+
+
+## A story cutscene's authored title from data/cutscenes/<id>.json; "" when it cannot be read.
+static func cutscene_title(cutscene_id: String) -> String:
+	var path: String = "res://data/cutscenes/%s.json" % cutscene_id
+	if not cutscene_id.is_valid_filename() or not FileAccess.file_exists(path):
+		return ""
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return str((parsed as Dictionary).get("title", "")).strip_edges() if parsed is Dictionary else ""
 
 
 ## Milo v2 (msg 2600): fold quest_state_lines into the prompt as "recent voice notes" so the LLM matches Milo's current-quest-phase tone.
@@ -1681,6 +2184,10 @@ static func _format_memory(memory_lines: Array) -> String:
 
 
 ## Live party state as prose — an NPC that can't see a downed PC isn't in the world.
+## A pronoun belongs to a character and a row names only a job, which the player can reassign, so name them instead.
+const PARTY_GENDER_RULE := "Their genders are not given: never call a party member he or she; use their name or job.\n"
+
+
 static func _format_party_state(party_state: Dictionary) -> String:
 	if party_state.is_empty():
 		return ""
@@ -1688,16 +2195,19 @@ static func _format_party_state(party_state: Dictionary) -> String:
 	var members: Array = party_state.get("members", []) as Array
 	if not members.is_empty():
 		var rows: PackedStringArray = PackedStringArray()
+		var jobs: Array = []
 		for m in members:
 			if not (m is Dictionary):
 				continue
+			var job: String = str(m.get("job", "adventurer"))
+			jobs.append(job)
 			rows.append("  - %s the %s, %s" % [
 				str(m.get("name", "?")),
-				str(m.get("job", "adventurer")),
+				_job_named(job),
 				str(m.get("condition", "unhurt")),
 			])
 		if not rows.is_empty():
-			out += "\nThe party standing in front of you:\n" + "\n".join(rows) + "\n"
+			out += "\nThe party standing in front of you:\n" + "\n".join(rows) + "\n" + PARTY_GENDER_RULE + _name_rule(jobs)
 	if party_state.has("gold"):
 		out += "They are carrying %d gold.\n" % int(party_state["gold"])
 	var items: Array = party_state.get("notable_items", []) as Array
@@ -1732,6 +2242,17 @@ static func _format_time_of_day(time_of_day: String) -> String:
 	if time_of_day == "":
 		return ""
 	return "Time of day: %s\n" % time_of_day
+
+
+## The boss's own signature clock, so its posture can plan around the big blow; "" when it keeps no clock.
+static func _format_signature(signature_id: String, turns: int, charging: bool) -> String:
+	if signature_id == "" or turns < 1:
+		return ""
+	var move: String = _ability_named(signature_id)
+	var when: String = "on your next turn" if turns == 1 else "in %d of your turns" % turns
+	if charging:
+		return "You are gathering power for %s. It releases %s, unless a stun, silence or sleep breaks your focus first.\n" % [move, when]
+	return "Your signature move, %s, comes %s: you will spend a turn gathering power first, and the party will see it coming.\n" % [move, when]
 
 
 ## Tell the boss the player isn't deciding. Spelled out rather than passed as a

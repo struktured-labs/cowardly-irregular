@@ -9,6 +9,8 @@ signal ap_changed(old_value: int, new_value: int)
 signal died()
 signal status_added(status: String)
 signal status_removed(status: String)
+## A stat buff (+1) or debuff (-1) APPEARED (added) or ran out its turns (not added). A refresh, a dispel and a death emit nothing.
+signal buff_changed(stat: String, direction: int, added: bool)
 ## tick 55: emit once per level threshold crossed in gain_exp. The
 ## rebalance daemon listens (via BattleManager → GameLoop) and uses
 ## it as a passive progression signal — distinct from wipe/defeat.
@@ -51,35 +53,144 @@ const MODDABLE_STATS := ["max_hp", "max_mp", "attack", "defense", "magic", "magi
 ## primary. 0.10 is a starting value, not a tuned one — struktured's call.
 const SECONDARY_JOB_STAT_FRACTION: float = 0.10
 
-## Denomination of the stat fields below. Bumped by the 2026-07-29 ×10 pass; every save records it so a file written at an older scale can be migrated instead of loading a 1/10th-strength party into a ×10 world.
-const STAT_SCALE := 10
+## Denomination of the stat fields below: ×10 from 2026-07-29, back to 1 with the 2026-10-31 spectrum curve. Every save records it so a file written at another scale is migrated, not loaded at the wrong strength.
+const STAT_SCALE := 1
+## The ×10 denomination (2026-07-29 to 2026-10-31): what an unmarked save holding magic_defense was written at.
+const X10_ERA_SCALE := 10
+## The spectrum curve (struktured 2026-10-31): double-digit HP at level 1, 5 digits by the 50s, applied to SCALED_STAT_FIELDS only.
+const LEVEL_FLOOR := 0.5
+const LEVEL_CURVE := 0.036
+## Speed and max_mp keep the old linear growth: a quadratic speed would break turn order and the speed>=18 assassin gate.
+const LEVEL_RATE_LINEAR := 0.04
 ## Exactly the fields the ×10 data pass touched. max_mp/speed are absent because the MP economy and turn order were deliberately left alone.
 const SCALED_STAT_FIELDS := ["max_hp", "current_hp", "attack", "defense", "magic", "magic_defense"]
 
 
-## Bring a saved stat block up to the current denomination. No-op when already current.
-static func migrate_stat_scale(data: Dictionary) -> Dictionary:
+## The denomination a saved stat block was written in.
+static func saved_stat_scale(data: Dictionary) -> int:
 	var saved: int = int(data.get("stat_scale", 0))
 	if saved <= 0:
 		# Pre-marker file. magic_defense became a real stat minutes before the ×10 pass, and
 		# nothing else separates the two eras, so its presence dates the save. A file written
 		# inside that narrow window would be under-migrated; none exist (verified against the
 		# five local saves) and the marker makes the ambiguity unreachable from here on.
-		saved = STAT_SCALE if data.has("magic_defense") else 1
-	if saved >= STAT_SCALE:
+		saved = X10_ERA_SCALE if data.has("magic_defense") else 1
+	return saved
+
+
+## Which level ladder a save was written on: 2 is the spectrum ladder (2026-10-31); a save without the stamp predates it.
+const LEVEL_LADDER := 2
+
+
+## The spectrum ladder's level for an old-ladder level: W1's 1-20 onto 1-25, then the rest of the campaign onto 25-58.
+static func spectrum_level(old_level: int) -> int:
+	var lo := float(maxi(1, old_level))
+	if lo <= 20.0:
+		return roundi(1.0 + (lo - 1.0) * 24.0 / 19.0)
+	return roundi(25.0 + (minf(lo, 28.0) - 20.0) * 33.0 / 8.0)
+
+
+## True when a saved block predates the spectrum curve in its stats or its level ladder.
+static func save_needs_migration(data: Dictionary) -> bool:
+	return saved_stat_scale(data) != STAT_SCALE or (data.has("job_level") and int(data.get("level_ladder", 0)) < LEVEL_LADDER)
+
+
+## Bring a saved stat block up to the current denomination and level ladder. No-op when already current.
+static func migrate_stat_scale(data: Dictionary) -> Dictionary:
+	## Same point in the story (cowir-main 20766): an old level moves to the ladder's level, keeping its share of the next level.
+	if data.has("job_level") and int(data.get("level_ladder", 0)) < LEVEL_LADDER:
+		var old_level: int = maxi(1, int(data["job_level"]))
+		var new_level: int = spectrum_level(old_level)
+		data["job_level"] = new_level
+		if data.has("job_exp"):
+			data["job_exp"] = int(float(data["job_exp"]) * float(new_level) / float(old_level))
+		data["level_ladder"] = LEVEL_LADDER
+		if new_level != old_level:
+			data["migrated_from_level"] = old_level
+	var saved: int = saved_stat_scale(data)
+	if saved == STAT_SCALE:
 		return data
-	var factor: int = STAT_SCALE / saved
+	var factor: float = float(STAT_SCALE) / float(saved)
 	for field in SCALED_STAT_FIELDS:
 		if data.has(field):
-			data[field] = int(data[field]) * factor
+			data[field] = maxi(1 if field != "current_hp" else 0, roundi(float(data[field]) * factor))
 	data["stat_scale"] = STAT_SCALE
-	print("[SAVE] migrated stat block ×%d (was scale %d)" % [factor, saved])
+	## The loader re-derives max stats from the curve, so it needs this to restore current HP/MP as a share of max.
+	data["migrated_from_stat_scale"] = saved
 	return data
+
+
+## The multiplier the spectrum curve gives SCALED_STAT_FIELDS at a job level.
+static func level_multiplier(level: int) -> float:
+	return LEVEL_FLOOR + LEVEL_CURVE * pow(float(max(1, level) - 1), 2.0)
+
+
+## The multiplier speed and max_mp keep: today's linear growth.
+static func linear_level_multiplier(level: int) -> float:
+	return 1.0 + float(max(1, level) - 1) * LEVEL_RATE_LINEAR
+
+
+## The x10-era level a party level corresponds to: the inverse of the ladder (W1 1-25, then the rest up to 58).
+static func x10_era_level(level: int) -> float:
+	var lv := float(clampi(level, 1, 58))
+	if lv <= 25.0:
+		return 1.0 + (lv - 1.0) * 19.0 / 24.0
+	return 20.0 + (lv - 25.0) * 8.0 / 33.0
+
+
+## How much bigger a party stat is now than the x10 era made it at the equivalent level.
+static func party_x10_ratio(level: int) -> float:
+	return level_multiplier(level) / (10.0 * (1.0 + (x10_era_level(level) - 1.0) * LEVEL_RATE_LINEAR))
+
+
+## A gear stat as it lands on a party member at this level: what equipping grants, so a menu can show it truthfully.
+static func gear_mod_at_level(stat: String, value: int, level: int) -> int:
+	return roundi(float(value) * party_x10_ratio(level)) if stat in SCALED_STAT_FIELDS else value
+
+
+## A stat on the curve: a positive stat never rounds to 0 under the level-1 floor of 0.5; a zero stays zero.
+static func _grow(value: int, mult: float) -> int:
+	return 0 if value <= 0 else maxi(1, int(value * mult))
+
+
+## Converts a flat number authored in x10 units (gear, item heals and damage, heal and ward amounts) to this combatant.
+## Gear is authored in x10 units; the scaled stats convert so a sword keeps today's share at every level.
+## The ONE conversion: recalculate_stats and every gear readout (EquipmentSystem.get_applied_equipment_mods).
+static func applied_gear_delta(stat: String, raw: int, ratio: float) -> int:
+	if raw != 0 and stat in SCALED_STAT_FIELDS:
+		return roundi(float(raw) * ratio)
+	return raw
+
+
+## An autoload found through the SceneTree, not "/root/…": a combatant outside the tree (every headless enemy) finds nothing by absolute path.
+static func _system(system_name: String) -> Node:
+	var tree := Engine.get_main_loop() as SceneTree
+	return tree.root.get_node_or_null(system_name) if tree != null and tree.root != null else null
+
+
+func x10_ratio() -> float:
+	## Through the SceneTree, not has_node("/root/…"): a headless battle's enemies are never in the tree, and an absolute path from outside it finds nothing.
+	var tree := Engine.get_main_loop() as SceneTree
+	var es: Node = tree.root.get_node_or_null("EncounterSystem") if tree != null and tree.root != null else null
+	if has_meta("monster_type") and es != null:
+		var row: Variant = es.monster_database.get(str(get_meta("monster_type", "")), null)
+		if row is Dictionary and (row as Dictionary).has("spectrum_ratio"):
+			var catalog_ratio := float((row as Dictionary)["spectrum_ratio"])
+			## A floor's re-levelled spawn converts flat values at ITS level, not the catalog row's.
+			if has_meta("spawn_level"):
+				return catalog_ratio * party_x10_ratio(int(get_meta("spawn_level"))) / party_x10_ratio(int((row as Dictionary).get("level", 1)))
+			return catalog_ratio
+	return party_x10_ratio(job_level)
 
 ## Current state
 var current_hp: int
 var current_mp: int
-var current_ap: int = 0  # Action Points: -4 to +4 range
+## The AP window. Named because six sites hard-coded these bounds (can_brave the floor alone, the
+## four clamps both) and the invariant is not expressible without them: a queue is payable only
+## while AP_FLOOR + ADVANCE_CAP <= 0.
+const AP_FLOOR: int = -4
+const AP_CEILING: int = 4
+var current_ap: int = 0  # Action Points: AP_FLOOR to AP_CEILING
 var is_defending: bool = false
 var is_alive: bool = true
 
@@ -100,6 +211,40 @@ var elemental_immunities: Array[String] = []   # Takes 0x damage from these
 
 ## Job reference and progression
 var job = null
+
+
+## The basic attack's strikes, as [{scale, weapon}]: one full swing unless the job authors `basic_attack_strikes` (the Rogue's blade + bolt).
+## Live (_execute_attack) and the grind (_resolve_attack) both loop over THIS, so the two engines cannot disagree on it.
+func basic_attack_strikes() -> Array:
+	var authored = job.get("basic_attack_strikes", []) if job is Dictionary else []
+	var out: Array = []
+	if authored is Array:
+		for s in authored:
+			if s is Dictionary and float(s.get("scale", 0.0)) > 0.0:
+				out.append({"scale": float(s["scale"]), "weapon": str(s.get("weapon", ""))})
+	return out if not out.is_empty() else [{"scale": 1.0, "weapon": ""}]
+
+
+## The job's name as the player reads it in the CURRENT world (data/job_world_names.json; W1 is the base name). Story's
+## canon ruling 21964: W2-W6 show the world's name everywhere. The one display read of a job name; KEY reads use the id.
+static func job_display_name_for_id(job_id: String) -> String:
+	var js: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("JobSystem") if Engine.get_main_loop() is SceneTree else null
+	var shown: String = str(js.get_job_display_name(job_id)) if js != null and job_id != "" else ""
+	return shown if shown != "" else job_id.replace("_", " ").capitalize()
+
+
+func job_display_name(fallback: String = "Fighter") -> String:
+	if not (job is Dictionary):
+		return fallback
+	var jid := str(job.get("id", ""))
+	if jid != "":
+		return job_display_name_for_id(jid)
+	return str(job.get("name", fallback))
+
+
+## The job's id, for KEYS (portraits, sprites, lookups): never a display name, which changes per world.
+func job_id_key() -> String:
+	return str(job.get("id", "")) if job is Dictionary else ""
 var job_level: int = 1
 var job_exp: int = 0
 
@@ -130,6 +275,28 @@ var equipped_accessory: String = ""  # Accessory ID
 ## fires (see _CUTSCENE_COMPLETION_FLAGS in GameLoop). The debug flag
 ## GameState.debug_all_pcs_unlocked overrides this for all PCs at once.
 var autobattle_locked: bool = false
+
+## A guest fights on the player side without being a party member (the field companion): never
+## saved in the roster, never counted for a wipe, EXP, or a group attack, and always autobattled.
+var is_guest: bool = false
+## Stable autobattle/rules id when the display name may change; "" derives it from combatant_name.
+var character_id_override: String = ""
+
+
+## The id rules and autobattle state are keyed by.
+func rules_id() -> String:
+	if character_id_override != "":
+		return character_id_override
+	return combatant_name.to_lower().replace(" ", "_")
+
+
+## An encounter respawn, not a revival: back on his feet at full HP whatever happened in the fight.
+func respawn_at_full_hp() -> void:
+	var before: int = current_hp
+	is_alive = true
+	current_hp = max_hp
+	if before != current_hp:
+		hp_changed.emit(before, current_hp)
 
 ## Trust gate: player-owned per-PC delegation. When true, this PC's turn
 ## routes through autobattle exactly like a spotlight lock, but the source
@@ -205,8 +372,8 @@ func initialize(stats: Dictionary) -> void:
 
 ## Brave/Default system
 func can_brave(ap_cost: int) -> bool:
-	# Can go into AP debt up to -4
-	return (current_ap - ap_cost) >= -4
+	# Can go into AP debt up to AP_FLOOR
+	return (current_ap - ap_cost) >= AP_FLOOR
 
 
 func spend_ap(amount: int) -> bool:
@@ -224,13 +391,17 @@ func spend_ap(amount: int) -> bool:
 		push_warning("[Combatant] spend_ap() called with negative amount %d on %s — refused, returning false (use gain_ap for AP gain)" % [amount, combatant_name])
 		return false
 	if not can_brave(amount):
+		## NOT ONE of the live callers checks this bool, and the executors act BEFORE asking — so a
+		## refusal here is a FREE action, silently. Unreachable today only because AP_FLOOR +
+		## ADVANCE_CAP == 0 exactly and nothing drains AP mid-queue; both are one edit from false.
+		push_warning("[Combatant] spend_ap(%d) refused on %s at AP %d (floor %d) — the action was NOT paid for; caller does not check the return" % [amount, combatant_name, current_ap, AP_FLOOR])
 		return false
 
 	# Tick 286: guard ap_changed.emit on actual change. spend_ap(0)
 	# was a spurious emit; gain_ap(1) at cap was the worse case.
 	# UI listeners shouldn't see "ap changed" for a no-op tick.
 	var old_ap = current_ap
-	current_ap = clampi(current_ap - amount, -4, 4)
+	current_ap = clampi(current_ap - amount, AP_FLOOR, AP_CEILING)
 	if current_ap != old_ap:
 		ap_changed.emit(old_ap, current_ap)
 	return true
@@ -249,7 +420,7 @@ func gain_ap(amount: int) -> void:
 	# repainted needlessly each turn after reaching cap. Guard on
 	# actual change.
 	var old_ap = current_ap
-	current_ap = clampi(current_ap + amount, -4, 4)
+	current_ap = clampi(current_ap + amount, AP_FLOOR, AP_CEILING)
 	if current_ap != old_ap:
 		ap_changed.emit(old_ap, current_ap)
 
@@ -262,7 +433,51 @@ func execute_defer() -> void:
 
 
 ## Combat actions
-func take_damage(amount: int, is_magical: bool = false) -> int:
+## What take_damage will remove for this incoming amount, before a damage_absorb ward and the HP floor, with no side effect.
+func damage_preview(amount: int, is_magical: bool = false, defence_scale: float = 1.0) -> int:
+	"""The target's side of every hit: vulnerability, defense, defending, exposed, and the
+	damage_multiplier dial. take_damage and BattleManager's estimators both call this."""
+	amount = max(0, amount)
+	# Vulnerability multiplier (msg 2485 Warden's Key crescendo): applied to raw incoming amount BEFORE the defense formula so the crack semantically amplifies incoming damage rather than reducing defense (avoids the base×0.25 stat-clamp in _get_effective_stat). Stacked additively across debuffs with stat="incoming_damage" — each stack's modifier is a percentage bonus, unclamped, so multi-hit crescendos scale smoothly.
+	if amount > 0:
+		var vuln: float = get_incoming_damage_multiplier()
+		if vuln != 1.0:
+			amount = int(round(amount * vuln))
+			amount = max(0, amount)
+
+	var def_value = get_buffed_stat("magic_defense", magic_defense) if is_magical else get_buffed_stat("defense", defense)
+	def_value = def_value * clampf(defence_scale, 0.0, 1.0)
+	var denom = max(1, amount + def_value)
+	var actual_damage = int((amount * amount) / float(denom))
+	actual_damage = max(1, actual_damage)  # Always at least 1 damage
+
+	# Defending reduces damage by 50%
+	if is_defending:
+		actual_damage = int(actual_damage * 0.5)
+
+	# Exposed status (from group attacks) increases damage taken by 50%
+	if has_status("exposed"):
+		actual_damage = int(actual_damage * 1.5)
+
+	# Tick 114: apply the global damage_multiplier from game_constants.
+	# Scriptweaver writes this knob to nudge incoming damage globally
+	# (player + enemy alike). Pre-fix the constant was set in defaults
+	# but no code path read it, so Scriptweaver edits were cosmetic.
+	# Defensive pattern matches the tick 109/110/113 multipliers:
+	# .get(key, 1.0) + clampf [0.1, 10.0]. Runtime lookup keeps this
+	# function preload-safe for unit tests (GameState autoload may
+	# not be present in pure-class tests).
+	var gs_node: Node = _system("GameState")
+	if gs_node and "game_constants" in gs_node:
+		var dmg_mult: float = clampf(
+			float(gs_node.game_constants.get("damage_multiplier", 1.0)),
+			0.1, 10.0)
+		actual_damage = int(actual_damage * dmg_mult)
+	return actual_damage
+
+
+## defence_scale: the share of the target's defence this hit meets (a multi-strike attack's strike, see BattleManager._execute_attack).
+func take_damage(amount: int, is_magical: bool = false, defence_scale: float = 1.0) -> int:
 	"""Apply damage considering defense/magic defense and defending state"""
 	if not is_alive:
 		return 0
@@ -303,40 +518,8 @@ func take_damage(amount: int, is_magical: bool = false) -> int:
 					amount = max(0, amount - redirect_amount)
 					print("[SHARED_DAMAGE] %d redirected to controller %s" % [redirect_amount, ctrl.combatant_name])
 
-	# Vulnerability multiplier (msg 2485 Warden's Key crescendo): applied to raw incoming amount BEFORE the defense formula so the crack semantically amplifies incoming damage rather than reducing defense (avoids the base×0.25 stat-clamp in _get_effective_stat). Stacked additively across debuffs with stat="incoming_damage" — each stack's modifier is a percentage bonus, unclamped, so multi-hit crescendos scale smoothly.
-	if amount > 0:
-		var vuln: float = get_incoming_damage_multiplier()
-		if vuln != 1.0:
-			amount = int(round(amount * vuln))
-			amount = max(0, amount)
-
-	var def_value = get_buffed_stat("magic_defense", magic_defense) if is_magical else get_buffed_stat("defense", defense)
-	var denom = max(1, amount + def_value)
-	var actual_damage = int((amount * amount) / float(denom))
-	actual_damage = max(1, actual_damage)  # Always at least 1 damage
-
-	# Defending reduces damage by 50%
-	if is_defending:
-		actual_damage = int(actual_damage * 0.5)
-
-	# Exposed status (from group attacks) increases damage taken by 50%
-	if has_status("exposed"):
-		actual_damage = int(actual_damage * 1.5)
-
-	# Tick 114: apply the global damage_multiplier from game_constants.
-	# Scriptweaver writes this knob to nudge incoming damage globally
-	# (player + enemy alike). Pre-fix the constant was set in defaults
-	# but no code path read it, so Scriptweaver edits were cosmetic.
-	# Defensive pattern matches the tick 109/110/113 multipliers:
-	# .get(key, 1.0) + clampf [0.1, 10.0]. Runtime lookup keeps this
-	# function preload-safe for unit tests (GameState autoload may
-	# not be present in pure-class tests).
-	var gs_node: Node = get_tree().root.get_node_or_null("GameState") if is_inside_tree() else null
-	if gs_node and "game_constants" in gs_node:
-		var dmg_mult: float = clampf(
-			float(gs_node.game_constants.get("damage_multiplier", 1.0)),
-			0.1, 10.0)
-		actual_damage = int(actual_damage * dmg_mult)
+	## One owner for the target's side of a hit, so the command menu quotes this instead of stopping at defense.
+	var actual_damage: int = damage_preview(amount, is_magical, defence_scale)
 
 	## Tick 386: damage_absorb status converts incoming damage to
 	## healing 1:1 while active. Applied by the fill_the_void ability
@@ -445,7 +628,7 @@ func heal_preview(amount: int) -> int:
 		heal_amount = int(heal_amount * 0.5)
 
 	# Global healing multiplier — defensive pattern matching tick 109/110/113.
-	var gs_node: Node = get_tree().root.get_node_or_null("GameState") if is_inside_tree() else null
+	var gs_node: Node = _system("GameState")
 	if gs_node and "game_constants" in gs_node:
 		var heal_mult: float = clampf(
 			float(gs_node.game_constants.get("healing_multiplier", 1.0)),
@@ -462,8 +645,9 @@ func heal_preview(amount: int) -> int:
 	## nothing. Same defensive [0.1, 10.0] clamp as the game_constants
 	## read above so a broken passive can't black-hole or runaway
 	## healing.
-	if has_node("/root/PassiveSystem"):
-		var passive_mods: Dictionary = get_node("/root/PassiveSystem").get_passive_mods(self)
+	var heal_ps: Node = _system("PassiveSystem")
+	if heal_ps != null:
+		var passive_mods: Dictionary = heal_ps.get_passive_mods(self)
 		var passive_heal_mult: float = clampf(
 			float(passive_mods.get("healing_multiplier", 1.0)),
 			0.1, 10.0)
@@ -562,6 +746,21 @@ func die() -> void:
 	died.emit()
 
 
+## Whether revive() will actually land. Derived from revive_preview so the predicate and the HP it
+## quotes cannot drift — six consumers called revive() blind and announced success regardless.
+func can_be_revived() -> bool:
+	return revive_preview() > 0
+
+
+## HP revive(hp_amount) would land, with no side effect; 0 when revive() refuses (permakilled). The menu quotes this.
+func revive_preview(hp_amount: int = 0) -> int:
+	if "permakilled" in status_effects:
+		return 0
+	if hp_amount > 0:
+		return min(hp_amount, max(1, max_hp))
+	return max(1, max_hp / 2)  # Ensure minimum 1 HP
+
+
 func revive(hp_amount: int = 0) -> void:
 	"""Revive with specified HP (or 50% max if not specified)"""
 	## Tick 421: refuse revive when permakilled. The permakilled status
@@ -575,10 +774,7 @@ func revive(hp_amount: int = 0) -> void:
 		print("[REVIVE] refused — %s is permakilled" % combatant_name)
 		return
 	is_alive = true
-	if hp_amount > 0:
-		current_hp = min(hp_amount, max(1, max_hp))
-	else:
-		current_hp = max(1, max_hp / 2)  # Ensure minimum 1 HP
+	current_hp = revive_preview(hp_amount)
 	hp_changed.emit(0, current_hp)
 
 
@@ -598,17 +794,21 @@ func record_ability_use(ability_id: String) -> void:
 
 ## Returns the abilities to show in the top-level quick-access slots:
 ## pins first (in pin order), then MRU fills any remaining slots.
+## A job change keeps the lists, but a shortcut the character can no longer cast is skipped so the bar does not offer a turn that fizzles. Switching back surfaces it again.
 func get_quick_slot_abilities(num_slots: int = MRU_SIZE) -> Array[String]:
 	var result: Array[String] = []
 	for ability_id in pinned_abilities:
 		if result.size() >= num_slots:
 			break
+		if not knows_ability(ability_id):
+			continue
 		result.append(ability_id)
 	for ability_id in recent_abilities:
 		if result.size() >= num_slots:
 			break
-		if ability_id not in result:
-			result.append(ability_id)
+		if ability_id in result or not knows_ability(ability_id):
+			continue
+		result.append(ability_id)
 	return result
 
 
@@ -845,6 +1045,7 @@ func add_buff(effect: String, stat: String, modifier: float, duration: int, clas
 		"class": class_tag,
 	}
 	active_buffs.append(buff)
+	buff_changed.emit(stat, 1, true)
 	print("%s gained %s (%.1fx %s for %d turns)" % [combatant_name, effect, modifier, stat, duration])
 
 
@@ -874,6 +1075,7 @@ func add_debuff(effect: String, stat: String, modifier: float, duration: int) ->
 		"remaining_turns": duration
 	}
 	active_debuffs.append(debuff)
+	buff_changed.emit(stat, -1, true)
 	print("%s suffered %s (%.1fx %s for %d turns)" % [combatant_name, effect, modifier, stat, duration])
 
 
@@ -1059,14 +1261,18 @@ func update_buff_durations() -> void:
 		active_buffs[i]["remaining_turns"] -= 1
 		if active_buffs[i]["remaining_turns"] <= 0:
 			print("%s's %s wore off" % [combatant_name, active_buffs[i]["effect"]])
+			var lapsed_stat := str(active_buffs[i].get("stat", ""))
 			active_buffs.remove_at(i)
+			buff_changed.emit(lapsed_stat, 1, false)
 
 	# Update debuffs
 	for i in range(active_debuffs.size() - 1, -1, -1):
 		active_debuffs[i]["remaining_turns"] -= 1
 		if active_debuffs[i]["remaining_turns"] <= 0:
 			print("%s's %s wore off" % [combatant_name, active_debuffs[i]["effect"]])
+			var lapsed_stat := str(active_debuffs[i].get("stat", ""))
 			active_debuffs.remove_at(i)
+			buff_changed.emit(lapsed_stat, -1, false)
 
 	# Update doom counter. Gate on is_alive so a doomed combatant who died
 	# earlier in this same update_buff_durations pass (poison / burn lethal
@@ -1081,20 +1287,35 @@ func update_buff_durations() -> void:
 			die()
 
 
+## Pyrroth's Ember Brand (struktured 2026-11-30): the marked hero's next fire hit lands double, then the mark is spent.
+const EMBER_BRAND := "ember_brand"
+const EMBER_BRAND_ELEMENT := "fire"
+const EMBER_BRAND_MULT := 2.0
+
+
 ## Elemental damage
 func calculate_elemental_modifier(element: String) -> float:
 	"""Calculate damage multiplier based on elemental affinity"""
 	if element.is_empty():
 		return 1.0
+	var brand: float = EMBER_BRAND_MULT if element == EMBER_BRAND_ELEMENT and has_status(EMBER_BRAND) else 1.0
 
 	if element in elemental_immunities:
 		return 0.0
 	elif element in elemental_weaknesses:
-		return 1.5
+		return 1.5 * brand
 	elif element in elemental_resistances:
-		return 0.5
+		return 0.5 * brand
 
-	return 1.0
+	return 1.0 * brand
+
+
+## A fire hit that landed spends the brand. Called after the hit, never from a preview.
+func spend_ember_brand(element: String) -> bool:
+	if element != EMBER_BRAND_ELEMENT or not has_status(EMBER_BRAND):
+		return false
+	remove_status(EMBER_BRAND)
+	return true
 
 
 func take_elemental_damage(base_damage: int, element: String) -> int:
@@ -1137,6 +1358,8 @@ func take_elemental_damage(base_damage: int, element: String) -> int:
 		elemental_mod *= 0.5
 
 	var actual_damage = int(base_damage * elemental_mod)
+	if elemental_mod > 0.0:
+		spend_ember_brand(element)
 
 	if elemental_mod == 0.0:
 		print("%s is immune to %s!" % [combatant_name, element])
@@ -1287,6 +1510,7 @@ func to_dict() -> Dictionary:
 		"magic": magic,
 		"magic_defense": magic_defense,
 		"stat_scale": STAT_SCALE,
+		"level_ladder": LEVEL_LADDER,
 		"speed": speed,
 		"job_level": job_level,
 		"job_exp": job_exp,
@@ -1331,6 +1555,9 @@ func to_dict() -> Dictionary:
 		"autobattle_locked": autobattle_locked,
 		"player_trust": player_trust,
 	}
+	# The tavern piano and the portrait read this. It used to live only on the live Combatant.
+	if customization != null and customization.has_method("to_dict"):
+		data["customization"] = customization.to_dict()
 	# Job is a Dictionary; only its id is stable across runs (the full dict
 	# is reconstructed via JobSystem.assign_job in restore).
 	if job and job is Dictionary:
@@ -1353,6 +1580,13 @@ func from_dict(data: Dictionary) -> void:
 	## so the cap-clamp uses the just-loaded max, not the default.
 	if data.has("name"):
 		combatant_name = data["name"]
+	# A saved nature wins. A file that predates the key gets the New Game nature for the five starters only.
+	if data.has("customization") and data["customization"] is Dictionary:
+		customization = CharacterCustomization.from_dict_with_script(data["customization"], CharacterCustomization)
+	elif not data.has("customization") and customization == null:
+		var roster_look = CharacterCustomization.for_roster_name(combatant_name)
+		if roster_look != null:
+			customization = roster_look
 	if data.has("max_hp"):
 		# Floor at 1 — max_hp = 0 would divide-by-zero in
 		# get_hp_percentage and break recalculate_stats's
@@ -1369,7 +1603,7 @@ func from_dict(data: Dictionary) -> void:
 		current_mp = clampi(int(data["current_mp"]), 0, max_mp)
 	if data.has("current_ap"):
 		# AP design range: -4 to +4 (CLAUDE.md combat section).
-		current_ap = clampi(int(data["current_ap"]), -4, 4)
+		current_ap = clampi(int(data["current_ap"]), AP_FLOOR, AP_CEILING)
 	if data.has("attack"):
 		attack = max(0, int(data["attack"]))
 	if data.has("defense"):
@@ -1613,7 +1847,7 @@ func from_dict(data: Dictionary) -> void:
 		player_trust = bool(data["player_trust"])
 
 	# Resolve legacy job aliases in loaded data
-	var job_system = get_node_or_null("/root/JobSystem")
+	var job_system = _system("JobSystem")
 	if job_system:
 		# Resolve job ID in current job dict
 		if job and job is Dictionary and job.has("id"):
@@ -1721,7 +1955,7 @@ func save_current_profile() -> void:
 		"accessory": equipped_accessory,
 		"passives": equipped_passives.duplicate(),
 	}
-	var abs = get_node_or_null("/root/AutobattleSystem")
+	var abs = _system("AutobattleSystem")
 	if abs:
 		var char_id = combatant_name.to_lower().replace(" ", "_")
 		profile["autobattle"] = abs.get_character_script(char_id).duplicate(true)
@@ -1742,7 +1976,7 @@ func load_profile(key: String) -> void:
 	for passive_id in profile.get("passives", []):
 		equipped_passives.append(passive_id)
 
-	var abs = get_node_or_null("/root/AutobattleSystem")
+	var abs = _system("AutobattleSystem")
 	if abs and profile.has("autobattle"):
 		var char_id = combatant_name.to_lower().replace(" ", "_")
 		abs.set_character_script(char_id, profile["autobattle"].duplicate(true))
@@ -1759,6 +1993,7 @@ func fork_profile(from_key: String, to_key: String) -> void:
 ## Stat recalculation with modifiers
 func recalculate_stats() -> void:
 	"""Recalculate all stats based on base stats + modifiers"""
+	remove_meta("_drain_base")  # a recompute already undoes stat_drain; a stale record would undo it twice
 	# Start with base stats
 	max_hp = base_max_hp
 	max_mp = base_max_mp
@@ -1767,8 +2002,14 @@ func recalculate_stats() -> void:
 	magic = base_magic
 	magic_defense = base_magic_defense
 	speed = base_speed
+	# A battle guest (the companion) keeps his fixed canon stats: no job, level or passive growth.
+	if is_guest:
+		return
 
-	# Apply job modifiers (if JobSystem is available)
+	# Job mods replace base_*, which is where a confirmed nature was stored. Add those flats back onto the job total so the status screen and hits include the "+2 ATK" the creation line promised.
+	var nature: Dictionary = {}
+	if customization != null and customization.has_method("nature_flats_if_live"):
+		nature = customization.nature_flats_if_live()
 	if job and job.has("stat_modifiers"):
 		var job_mods = job["stat_modifiers"]
 		if job_mods.has("max_hp"):
@@ -1776,17 +2017,17 @@ func recalculate_stats() -> void:
 		if job_mods.has("max_mp"):
 			max_mp = job_mods["max_mp"]
 		if job_mods.has("attack"):
-			attack = job_mods["attack"]
+			attack = int(job_mods["attack"]) + int(nature.get("attack", 0))
 		if job_mods.has("defense"):
-			defense = job_mods["defense"]
+			defense = int(job_mods["defense"]) + int(nature.get("defense", 0))
 		if job_mods.has("magic"):
-			magic = job_mods["magic"]
+			magic = int(job_mods["magic"]) + int(nature.get("magic", 0))
 		if job_mods.has("magic_defense"):
 			magic_defense = job_mods["magic_defense"]
 		elif job_mods.has("defense"):
-			magic_defense = int(job_mods["defense"] * 0.5)
+			magic_defense = int(defense * 0.5)
 		if job_mods.has("speed"):
-			speed = job_mods["speed"]
+			speed = int(job_mods["speed"]) + int(nature.get("speed", 0))
 
 	# struktured 2026-09-06 "2ndary job does nothing apparently". The ABILITY
 	# half landed that day (knows_ability / get_known_abilities lend the
@@ -1813,34 +2054,42 @@ func recalculate_stats() -> void:
 				if lent != 0:
 					set(stat, int(get(stat)) + lent)
 
-	# Apply job level bonuses (+4% all stats per level)
-	var level_mult = 1.0 + (job_level - 1) * 0.04
-	max_hp = int(max_hp * level_mult)
-	max_mp = int(max_mp * level_mult)
-	attack = int(attack * level_mult)
-	defense = int(defense * level_mult)
-	magic = int(magic * level_mult)
-	magic_defense = int(magic_defense * level_mult)
-	speed = int(speed * level_mult)
+	# Job level: the spectrum curve on the scaled stats, linear growth on speed and max_mp.
+	var level_mult := level_multiplier(job_level)
+	var linear_mult := linear_level_multiplier(job_level)
+	max_hp = _grow(max_hp, level_mult)
+	max_mp = int(max_mp * linear_mult)
+	attack = _grow(attack, level_mult)
+	defense = _grow(defense, level_mult)
+	magic = _grow(magic, level_mult)
+	magic_defense = _grow(magic_defense, level_mult)
+	speed = int(speed * linear_mult)
 
 	# Apply passive modifiers (via runtime lookup — autoload identifiers
 	# don't resolve in preload() parse contexts used by the test suite,
 	# so we keep this runtime-scoped).
-	if has_node("/root/PassiveSystem"):
-		var passive_mods = get_node("/root/PassiveSystem").get_passive_mods(self)
-		max_hp = int(max_hp * passive_mods.get("max_hp_multiplier", 1.0))
-		max_mp = int(max_mp * passive_mods.get("max_mp_multiplier", 1.0))
-		attack = int(attack * passive_mods.get("attack_multiplier", 1.0))
-		defense = int(defense * passive_mods.get("defense_multiplier", 1.0))
-		magic = int(magic * passive_mods.get("magic_multiplier", 1.0))
-		speed = int(speed * passive_mods.get("speed_multiplier", 1.0))
+	## Driven off MODDABLE_STATS for the reason the secondary-job block above and the equipment block
+	## below both state: a hand-listed six silently omits whatever it does not name. This was the last
+	## hand-listed block of the three, and magic_defense was the stat it omitted — so a passive could
+	## declare magic_defense_multiplier and be inert, which is what damage_reduction's "from all
+	## sources" needed. Only MODDABLE_STATS keys are touched: crit_chance, evasion, mp_cost_multiplier
+	## and steal_chance are not stats and are read at their point of use, healing_multiplier in heal().
+	var stat_ps: Node = _system("PassiveSystem")
+	if stat_ps != null:
+		var passive_mods = stat_ps.get_passive_mods(self)
+		for stat in MODDABLE_STATS:
+			var mult: float = float(passive_mods.get(stat + "_multiplier", 1.0))
+			if mult != 1.0:
+				set(stat, int(int(get(stat)) * mult))
 
 	# Apply equipment modifiers (same test-preload caveat as above).
-	if has_node("/root/EquipmentSystem"):
-		var equip_mods = get_node("/root/EquipmentSystem").get_equipment_mods(self)
+	var stat_es: Node = _system("EquipmentSystem")
+	if stat_es != null:
+		var equip_mods = stat_es.get_equipment_mods(self)
 		# Driven off MODDABLE_STATS, not a hand-listed six — the old list silently omitted whatever it did not name.
+		var gear_ratio := x10_ratio()
 		for stat in MODDABLE_STATS:
-			var delta: int = int(equip_mods.get(stat, 0))
+			var delta: int = applied_gear_delta(stat, int(equip_mods.get(stat, 0)), gear_ratio)
 			if delta != 0:
 				set(stat, int(get(stat)) + delta)
 
@@ -1959,6 +2208,25 @@ func add_item(item_id: String, quantity: int = 1) -> void:
 		inventory[item_id] += quantity
 	else:
 		inventory[item_id] = quantity
+	if quantity > 0:
+		_note_if_party_acquisition(item_id)
+
+
+## A drop, chest, shop or quest reward to a party member is news. A starting kit is added BEFORE the member joins the
+## party, and a detached combatant (a test, a standalone battle) belongs to no party, so neither marks anything.
+func _note_if_party_acquisition(item_id: String) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return
+	var gl = tree.root.get_node_or_null("GameLoop")
+	var gs = tree.root.get_node_or_null("GameState")
+	if gl == null or gs == null or not ("party" in gl) or not gs.has_method("note_acquired"):
+		return
+	var in_party: bool = (gl.party as Array).has(self)
+	if not in_party and "_spotlight_saved_party" in gl and gl._spotlight_saved_party is Array:
+		in_party = (gl._spotlight_saved_party as Array).has(self)
+	if in_party:
+		gs.note_acquired(item_id)
 
 
 func remove_item(item_id: String, quantity: int = 1) -> bool:

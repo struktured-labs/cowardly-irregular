@@ -7,9 +7,14 @@ class_name SavePoint
 signal save_requested()
 
 const TILE_SIZE: int = 32
+## The prop_art kinds this reads: a drawn crystal strip replaces the painted diamond when the manifest names one.
+const ART_KINDS := ["save_crystal"]
 
 var _sprite: Sprite2D
 var _glow_timer: float = 0.0
+## Drawn art animates by frame (its own shimmer); only the painted diamond pulses its tint.
+var _drawn_fps: float = 0.0
+var _frame_clock: float = 0.0
 var _indicator: Label
 var _player_in_zone: bool = false
 var _is_saving: bool = false
@@ -36,7 +41,7 @@ static func player_at_any(tree: SceneTree) -> bool:
 
 ## Mode 7 warps world-space text; the save prompt is read standing on the crystal.
 const FLAT_INDICATOR_OFFSET := Vector2(-56, -28)
-const FLAT_INDICATOR_FONT: int = 10
+const FLAT_INDICATOR_FONT: int = Mode7Prompt.INTERACT_FONT
 var _prompt_layer: CanvasLayer
 
 
@@ -50,12 +55,18 @@ func _drive_save_prompt() -> void:
 			Mode7Prompt.place(_indicator, get_viewport_rect().size, Mode7Prompt.ROW_ACTION)
 	elif _prompt_layer != null:
 		Mode7Prompt.drop(self, _prompt_layer, _indicator, FLAT_INDICATOR_OFFSET, FLAT_INDICATOR_FONT)
+		## drop left-anchors the box at the offset and strips the outline; restyle re-centres and re-outlines it.
+		Mode7Prompt.style_interact_prompt(_indicator)
 		_prompt_layer = null
 
 
 func _process(delta: float) -> void:
 	_drive_save_prompt()
 	# Pulsing glow
+	if _sprite and _drawn_fps > 0.0:
+		_frame_clock += delta
+		_sprite.frame = int(_frame_clock * _drawn_fps) % maxi(_sprite.hframes, 1)
+		return
 	_glow_timer += delta * 2.0
 	var pulse = 0.7 + 0.3 * sin(_glow_timer)
 	if _sprite:
@@ -65,6 +76,8 @@ func _process(delta: float) -> void:
 func _setup_sprite() -> void:
 	_sprite = Sprite2D.new()
 	_sprite.name = "Sprite"
+	if _load_drawn_crystal():
+		return
 
 	# Procedural crystal sprite (32x32)
 	var img = Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)
@@ -86,6 +99,22 @@ func _setup_sprite() -> void:
 	_sprite.texture = ImageTexture.create_from_image(img)
 	_sprite.centered = true
 	add_child(_sprite)
+
+
+## A drawn crystal is a horizontal strip of `frames` equal cells; false keeps the painted diamond.
+func _load_drawn_crystal() -> bool:
+	var e: Dictionary = VillageProp.prop_art_entry("save_crystal", "")
+	if e.is_empty():
+		return false
+	var tex := load(str(e["path"])) as Texture2D
+	if tex == null:
+		return false
+	_sprite.texture = tex
+	_sprite.hframes = maxi(int(e.get("frames", 1)), 1)
+	_sprite.centered = true
+	_drawn_fps = float(e.get("fps", 0.0)) if _sprite.hframes > 1 else 0.0
+	add_child(_sprite)
+	return true
 
 
 func _setup_collision() -> void:
@@ -120,7 +149,7 @@ func _setup_indicator() -> void:
 	_indicator.add_theme_font_size_override("font_size", 10)
 	_indicator.add_theme_color_override("font_color", Color(0.7, 0.85, 1.0))
 	_indicator.visible = false
-	Mode7Prompt.pin_above_sprites(_indicator)
+	Mode7Prompt.style_interact_prompt(_indicator)
 	_indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_indicator)
 
@@ -166,7 +195,7 @@ func _input(event: InputEvent) -> void:
 	# The "save_crystal" tutorial hint fires on _on_body_entered — without this gate the dismiss A-press ALSO fires a save.
 	if TutorialHint.is_any_active():
 		return
-	if _player_in_zone and not _is_saving and event.is_action_pressed("ui_accept"):
+	if _player_in_zone and not _is_saving and event.is_action_pressed("ui_accept") and not InteractGeometry.press_yields_to_nearer(self):
 		_is_saving = true
 		SoundManager.play_ui("save_crystal_activate")
 		# Attune this crystal for fast travel the first time it's used.
@@ -246,6 +275,8 @@ func _show_save_confirmation() -> void:
 	confirm.add_theme_font_size_override("font_size", 14)
 	confirm.add_theme_color_override("font_color", Color(0.4, 1.0, 0.5))
 	confirm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	## Same order bug as the names: the 80 px box was set before the 14 px font and grew right.
+	Mode7Prompt.centre_on_owner(confirm)
 	Mode7Prompt.pin_above_sprites(confirm)
 	add_child(confirm)
 	# The confirmation is the one piece of feedback that a save happened; it cannot be a warped smear.

@@ -5,7 +5,7 @@
   "giver": {
     "npc_id": "last_shopkeeper_w6",
     "display_name": "The Shopkeeper",
-    "location": {"map_id": "the_vertex", "near": "the_counter"},
+    "location": {"map_id": "vertex_village", "near": "the_counter"},
     "spawn_flag": ""
   },
   "description": "In six worlds, the shopkeeper has sold things, given things, stocked things — and never once been asked what they need. The quest is not the counter or the goods. The quest is the question.",
@@ -45,10 +45,18 @@
     },
     {
       "step": 2,
-      "description": "Remember what you bought that mattered — up to three things.",
+      "description": "Remember one thing you bought that mattered.",
       "type": "custom",
       "required_flag": "quest_world6_the_last_thing_items_recalled",
-      "flag_on_complete": "quest_world6_the_last_thing_items_recalled"
+      "flag_on_complete": "quest_world6_the_last_thing_items_recalled",
+      "choices": [
+        {"label": "The sword that came back", "requires_item": "returned_sword", "lines": [
+          {"speaker": "Shopkeeper", "text": "That sword. Yes. That was me, then. Every version of me. The sword that came back was mine.", "theme": "mysterious"}
+        ]},
+        {"label": "Nothing", "lines": [
+          {"speaker": "Shopkeeper", "text": "Nothing. That's fine too. Some people pass through without taking anything. Sometimes that's the right choice.", "theme": "mysterious"}
+        ]}
+      ]
     },
     {
       "step": 3,

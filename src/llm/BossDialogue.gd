@@ -7,6 +7,7 @@ extends Node
 ##   has_entry(boss_id) -> bool
 ##   get_verbs(boss_id) -> Array[Dictionary]
 ##   get_opening_lines(boss_id) -> Array[String]
+##   get_persona(boss_id) -> String        (authored persona text, "" if none)
 ##   get_phase_transition_line(boss_id, phase) -> String
 ##   get_victory_line(boss_id) -> String   (boss reaction when the PARTY wins)
 ##   get_defeat_line(boss_id) -> String    (boss gloat when it WIPES the party)
@@ -15,6 +16,9 @@ extends Node
 ##   pick_intent_async(ctx: BossIntentContext) -> Dictionary  [awaitable]
 ##       returns { intent_id, taunt_line, reason } — LLM-aware; falls
 ##       through to the deterministic pick_intent on any failure.
+##   taunt_for_intent(boss_id, intent_id) -> String
+##       one authored taunt for that intent, or "" — the async path's line
+##       when the LLM picks a posture but writes no taunt.
 ##   check_jailbreak(boss_id, directive_text) -> Variant
 ##       returns null OR { vulnerability_id, consequence }
 ##
@@ -94,6 +98,37 @@ func get_phase_barks(boss_id: String) -> Dictionary:
 	return e.get("phase_barks", {}) if e is Dictionary else {}
 
 
+## The authored `bias` of one scripted intent: {ability_id: multiplier} over the boss's own kit. {} when none is authored.
+func intent_bias(boss_id: String, intent_id: String) -> Dictionary:
+	if not _loaded:
+		_load_data()
+	var entry = _data.get(boss_id, {})
+	if not (entry is Dictionary):
+		return {}
+	for it in entry.get("scripted_intents", []):
+		if it is Dictionary and str(it.get("id", "")) == intent_id and it.get("bias") is Dictionary:
+			return it["bias"]
+	return {}
+
+
+## What the JSON guard requires of a boss-intent reply; the wire schema still asks the server for all three keys.
+const BOSS_INTENT_GUARD := {"intent_id": "String"}
+
+
+## {intent_id: [ability ids its bias raises above 1.0]} for the listed postures; a posture that raises nothing is absent.
+func intent_leans(boss_id: String, intent_ids: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for iid in intent_ids:
+		var bias: Dictionary = intent_bias(boss_id, str(iid))
+		var up: Array = []
+		for aid in bias:
+			if float(bias[aid]) > 1.0:
+				up.append(str(aid))
+		if not up.is_empty():
+			out[str(iid)] = up
+	return out
+
+
 func has_entry(boss_id: String) -> bool:
 	"""True iff data/boss_dialogue.json declares a section for this boss."""
 	if not _loaded:
@@ -129,6 +164,15 @@ func get_display_name(boss_id: String) -> String:
 		return ""
 	var entry: Dictionary = _data[boss_id]
 	return str(entry.get("display_name", ""))
+
+
+func get_persona(boss_id: String) -> String:
+	"""Returns the boss section's authored persona, or "" if absent. Flavour only,
+	like get_display_name: it voices LLM prompts and never gates a fallback."""
+	if not has_entry(boss_id):
+		return ""
+	var entry: Dictionary = _data[boss_id]
+	return str(entry.get("persona", ""))
 
 
 func get_phase_transition_line(boss_id: String, phase: int) -> String:
@@ -189,6 +233,58 @@ func get_victory_line_stolen_key(boss_id: String) -> String:
 ## Optional flavor beat each successful Backstab/Mug after the key is stolen (msg 2481 crescendo). Empty when unauthored; the crack-widens log line still fires unconditionally.
 func get_backstab_widens_crack_line(boss_id: String) -> String:
 	return _random_pool_line(boss_id, "backstab_widens_crack_lines")
+
+
+## The boss's words on its FIRST counter of a battle (Royal Spite); "" when unauthored, so the counter only logs.
+func get_counter_first_line(boss_id: String) -> String:
+	if not has_entry(boss_id) or not (_data[boss_id] is Dictionary):
+		return ""
+	var line = (_data[boss_id] as Dictionary).get("counter_first_line", "")
+	return (line as String).strip_edges() if line is String else ""
+
+
+## A boss's charge-turn words (main 24676: the text lives here; monsters.json's cadence row is mechanics only). Empty fields when unauthored.
+func get_charge_lines(boss_id: String) -> Dictionary:
+	var barks: Array[String] = []
+	var out := {"charge_line": "", "charge_barks": barks, "interrupted_bark": "", "interrupted_log": ""}
+	if not has_entry(boss_id) or not (_data[boss_id] is Dictionary):
+		return out
+	var entry: Dictionary = _data[boss_id]
+	if entry.get("charge_line") is String:
+		out["charge_line"] = str(entry["charge_line"]).strip_edges()
+	var authored = entry.get("charge_barks", [])
+	if authored is Array:
+		for b in authored:
+			if b is String and not (b as String).strip_edges().is_empty():
+				barks.append((b as String).strip_edges())
+	var interrupted = entry.get("interrupted_line", {})
+	if interrupted is Dictionary:
+		for k in ["bark", "log"]:
+			if (interrupted as Dictionary).get(k) is String:
+				out["interrupted_" + k] = str((interrupted as Dictionary)[k]).strip_edges()
+	return out
+
+
+## The authored key for each kind of signature line, spelled out so a census of authored fields finds its reader here.
+const SIGNATURE_LINE_KEYS := {"telegraph": "telegraph_lines", "hit": "hit_lines", "counter": "counter_lines"}
+
+
+## A signature move's authored lines (boss_dialogue.<boss>.signatures.<ability_id>): telegraph / hit / counter, each [] when unauthored.
+func get_signature_lines(boss_id: String, ability_id: String) -> Dictionary:
+	var out := {"telegraph": [], "hit": [], "counter": []}
+	if not has_entry(boss_id) or not (_data[boss_id] is Dictionary):
+		return out
+	var sigs = (_data[boss_id] as Dictionary).get("signatures", {})
+	var entry = sigs.get(ability_id, {}) if sigs is Dictionary else {}
+	if not (entry is Dictionary):
+		return out
+	for kind in out.keys():
+		var lines = (entry as Dictionary).get(SIGNATURE_LINE_KEYS[kind], [])
+		if lines is Array:
+			for l in lines:
+				if l is String and not (l as String).strip_edges().is_empty():
+					(out[kind] as Array).append((l as String).strip_edges())
+	return out
 
 
 ## Shared helper for the optional victory_lines / defeat_lines pools. Returns a
@@ -268,9 +364,33 @@ func pick_intent(boss_id: String, phase: int, _game_state: Variant = null, _llm_
 	}
 
 
+## A random authored taunt belonging to ONE intent, or "" when that intent has
+## none. The async path speaks this when the LLM picks a posture but writes no
+## taunt, so the line matches the posture the boss actually adopted.
+func taunt_for_intent(boss_id: String, intent_id: String) -> String:
+	if intent_id.is_empty():
+		return ""
+	# has_entry is a bare _data.has(), and the file's root holds a prose key
+	# beside the boss ids — read the entry defensively rather than abort on it.
+	var entry: Variant = _data.get(boss_id, {})
+	if not (entry is Dictionary):
+		return ""
+	var intents = (entry as Dictionary).get("scripted_intents", [])
+	if not (intents is Array):
+		return ""
+	for it in intents:
+		if not (it is Dictionary) or str(it.get("id", "")) != intent_id:
+			continue
+		var taunts = it.get("taunt_lines", [])
+		if taunts is Array and taunts.size() > 0:
+			return str(taunts[randi() % taunts.size()])
+		return ""
+	return ""
+
+
 ## pick_intent_async — LLM-aware variant. Builds the
 ## DialoguePrompts.build_boss_intent prompt off the given context,
-## awaits LLMService.complete_json with SCHEMA_BOSS_INTENT, and validates
+## awaits LLMService.complete_json guarded by BOSS_INTENT_GUARD, and validates
 ## the result with DialoguePrompts.validate_boss_intent (which gates
 ## intent_id ∈ ctx.available_intents).
 ##
@@ -281,10 +401,11 @@ func pick_intent(boss_id: String, phase: int, _game_state: Variant = null, _llm_
 ##
 ## Returns { intent_id, taunt_line, reason }. `reason` is empty in the
 ## fallback path. `taunt_line` may also be empty if the boss has no
-## authored taunts for the deterministic pick.
+## authored taunts for the intent that was picked. `reason` reaches no
+## consumer today — BattleManager reads intent_id and taunt_line only.
 ##
 ## MUST be awaited.
-func pick_intent_async(ctx: BossIntentContext) -> Dictionary:
+func pick_intent_async(ctx: BossIntentContext, opts: Dictionary = {}) -> Dictionary:
 	if ctx == null:
 		return {"intent_id": "", "taunt_line": "", "reason": ""}
 
@@ -309,12 +430,22 @@ func pick_intent_async(ctx: BossIntentContext) -> Dictionary:
 		return det_envelope
 
 	var display_name: String = get_display_name(ctx.boss_id)
-	var prompt: String = DialoguePromptsScript.build_boss_intent(display_name, ctx.to_dict())
+	var ctx_dict: Dictionary = ctx.to_dict()
+	var leans: Dictionary = intent_leans(ctx.boss_id, ctx.available_intents)
+	if not leans.is_empty():
+		ctx_dict["intent_leans"] = leans
+	var prompt: String = DialoguePromptsScript.build_boss_intent(display_name, ctx_dict)
 
+	## The server holds the reply to this phase's listed postures, so a model cannot spend the pick on a name no arm reads.
+	var ask_opts: Dictionary = opts.duplicate()
+	if not ask_opts.has("wire_schema"):
+		ask_opts["wire_schema"] = DialoguePromptsScript.boss_intent_wire_schema(ctx.available_intents)
+	## The guard needs only the pick: a reply without reason or taunt is still a posture, and validate_boss_intent already tolerates both missing.
 	var raw: Variant = await llm.complete_json(
 		prompt,
-		DialoguePromptsScript.SCHEMA_BOSS_INTENT,
+		BOSS_INTENT_GUARD,
 		DialoguePromptsScript.FALLBACK_BOSS_INTENT,
+		ask_opts,
 	)
 	var validated: Dictionary = DialoguePromptsScript.validate_boss_intent(raw, ctx.available_intents)
 	var chosen_id: String = str(validated.get("intent_id", ""))
@@ -322,10 +453,11 @@ func pick_intent_async(ctx: BossIntentContext) -> Dictionary:
 		# Validator rejected — keep the deterministic envelope.
 		return det_envelope
 
-	# Successful LLM pick. The taunt the LLM wrote takes priority over the
-	# authored taunt_lines (which the deterministic path picked at random).
+	# Successful LLM pick. A taunt the LLM wrote outranks the authored pool.
 	var llm_taunt: String = str(validated.get("taunt", ""))
-	var final_taunt: String = llm_taunt if not llm_taunt.is_empty() else det_envelope.get("taunt_line", "")
+	# An unwritten one speaks the CHOSEN intent's authored line, never the
+	# deterministic roll's — that belongs to a posture the boss did not adopt.
+	var final_taunt: String = llm_taunt if not llm_taunt.is_empty() else taunt_for_intent(ctx.boss_id, chosen_id)
 
 	return {
 		"intent_id":  chosen_id,

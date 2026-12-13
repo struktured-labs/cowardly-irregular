@@ -35,9 +35,8 @@ static func classify_event(event: InputEvent) -> String:
 
 ## The KEY this classifier binds for each action — the single place the fallbacks are written down,
 ## so a footer legend cannot name a key classify_event does not accept.
-## The KEYBOARD key each action offers. "exit" is here too, so the no-profile-manager fallback below
-## reads from this one table instead of carrying its own literal.
-const ACTION_KEYS := {"pause": "P", "adjust_rules": "R", "tier_cycle": "T", "exit": "X"}
+## The KEYBOARD key each action offers. "exit" is only the fallback: stop_keys() reads ui_cancel's real keys.
+const ACTION_KEYS := {"pause": "P", "adjust_rules": "R", "tier_cycle": "T", "exit": "Z"}
 
 ## ⛔ THE TIER CONTROL'S PLAYER-FACING NAME, OWNED HERE BECAUSE IT WAS COPIED INTO FIVE SURFACES.
 ## The BUTTON was already owned by this file; the LABEL was not, so on 2026-09-17 two surfaces were
@@ -145,12 +144,19 @@ static func grind_reference_rows(device_name: String = "") -> String:
 		# same index classify_event maps for the dashboard, so the cell is live on both tiers.
 		[_reference_cell(rules), str(ACTION_KEYS["adjust_rules"]), "Adjust rules mid-grind"],
 		[_reference_cell(turbo), "Y", "Turbo — run it faster"],
-		[_reference_cell(stop), "%s / Esc" % str(ACTION_KEYS["exit"]), "Stop grinding and return"],
+		[_reference_cell(stop), stop_keys(), "Stop grinding and return"],
 	]
 	var out := ""
 	for row in rows:
 		out += "%-*s%-*s%s\n" % [REFERENCE_COL, row[0], REFERENCE_COL, row[1], row[2]]
 	return out
+
+
+## Every keyboard key ui_cancel binds, read off InputMap; said "X / Esc" after X became Confirm (2026-09-29).
+static func stop_keys() -> String:
+	var ipm := _profile_manager()
+	var label: String = str(ipm.get_action_key_label("ui_cancel")) if ipm and ipm.has_method("get_action_key_label") else ""
+	return label if label != "" and label != "—" else "%s / Esc" % str(ACTION_KEYS["exit"])
 
 
 ## The one-line legend GameLoop's AUTOGRIND overlay prints, and it lives beside grind_reference_rows
@@ -169,10 +175,18 @@ static func grind_hud_strip(device_name: String = "") -> String:
 	# button_name_for_index returns "" with no pad BY DESIGN — naming one family's button to a
 	# keyboard player is the defect this file exists to remove, so the key is the honest answer.
 	var turbo: String = str(ipm.button_name_for_index(JOY_BUTTON_Y, device_name)) if pad_ok else str(BRANCH_KEYS["turbo"])
-	var pause: String = str(ipm.hint_for_action("battle_toggle_auto", device_name)) if pad_ok else str(ACTION_KEYS["pause"])
+	var pause: String = pause_hint(device_name)
 	var tier: String = hint_for("tier_cycle", device_name)
 	var exit_tok: String = hint_for("exit", device_name)
 	return "%s: Turbo    %s: Dashboard    %s: Pause    %s: Exit" % [turbo, tier, pause, exit_tok]
+
+
+## The grind's pause/resume button: the pad's battle_toggle_auto when a pad is in hand, else the P key GameLoop binds.
+static func pause_hint(device_name: String = "") -> String:
+	var ipm := _profile_manager()
+	var pad_ok: bool = ipm != null and (device_name != "" or not Input.get_connected_joypads().is_empty())
+	var pad: String = str(ipm.hint_for_action("battle_toggle_auto", device_name)) if pad_ok else ""
+	return pad if pad != "" else str(ACTION_KEYS["pause"])
 
 
 static func _reference_cell(token: String) -> String:

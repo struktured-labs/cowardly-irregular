@@ -40,6 +40,11 @@ func _profiles() -> Dictionary:
 		for action in value:
 			if not value[action] is Array:
 				every_value_is_a_button_list = false
+				continue
+			## A button list holds INDICES: TRIGGER_NAMES (family -> ["ZL", "ZR"]) is dict-of-arrays too and is not a profile.
+			for b in value[action]:
+				if not b is int:
+					every_value_is_a_button_list = false
 		if every_value_is_a_button_list:
 			out[str(key)] = value
 	return out
@@ -51,11 +56,13 @@ func _profiles() -> Dictionary:
 ## cannot, and that is the price of deleting the list.
 func test_the_profile_derivation_actually_finds_the_profiles() -> void:
 	var found := _profiles()
-	assert_gt(found.size(), 2, "the shape filter must still match real binding profiles — an empty or tiny set makes every other test here vacuous")
-	for known in ["PROFILE_STANDARD", "PROFILE_SN30", "PROFILE_ULTIMATE_PRO_2"]:
+	## One built-in table since the 2026-10-31 collapse; the floor is that it is still FOUND.
+	assert_gt(found.size(), 0, "the shape filter must still match real binding profiles — an empty set makes every other test here vacuous")
+	for known in ["PROFILE_STANDARD"]:
 		assert_true(found.has(known), "derivation must still find the known profile '%s'" % known)
 	assert_false(found.has("PROFILE_NAMES"), "PROFILE_NAMES is an Array of labels, not a binding profile — the filter must discriminate, or it is matching everything")
 	assert_false(found.has("ACTION_LABELS"), "ACTION_LABELS maps action -> String, not action -> button list; if it enters the set the shape filter is not filtering")
+	assert_false(found.has("TRIGGER_NAMES"), "TRIGGER_NAMES maps a pad family -> two trigger NAMES; an Array of Strings is not a button list")
 
 
 ## THE THIRD LIST. A profile exists in three places keyed differently, and my other guards see one:
@@ -78,7 +85,7 @@ func test_the_profile_derivation_actually_finds_the_profiles() -> void:
 ## so it holds if the dispatch is rewritten.
 func test_every_menu_profile_resolves_to_its_own_bindings() -> void:
 	var names: Array = _ipm.PROFILE_NAMES
-	assert_gt(names.size(), 2, "positive control: PROFILE_NAMES must list the real profiles, or this test iterates nothing")
+	assert_gt(names.size(), 1, "positive control: PROFILE_NAMES must list the real profiles (Standard + Custom), or this test iterates nothing")
 
 	# The dispatch ARMS, read from source. Two behavioural predicates were tried first and BOTH were
 	# wrong, in a way worth recording because each looked obviously right:
@@ -102,7 +109,7 @@ func test_every_menu_profile_resolves_to_its_own_bindings() -> void:
 	# BOUNDARY: a dispatch rewritten as a lookup table, or arms built from a variable, evades this.
 	# The positive control below fails loudly if the parse ever stops finding arms.
 	var arms := _dispatch_arms()
-	assert_gt(arms.size(), 2, "positive control: the get_profile_bindings dispatch must yield its arms — an empty set makes the check below vacuous")
+	assert_gt(arms.size(), 1, "positive control: the get_profile_bindings dispatch must yield its arms — an empty set makes the check below vacuous")
 
 	var unreachable: Array[String] = []
 	for profile_name in names:
@@ -138,7 +145,10 @@ func test_autodetect_targets_are_real_menu_profiles() -> void:
 	for entry in _ipm.PROFILE_AUTODETECT:
 		if not (entry[1] in names):
 			unknown.append("%s -> %s" % [str(entry[0]), str(entry[1])])
-	assert_gt(_ipm.PROFILE_AUTODETECT.size(), 0, "positive control: the autodetect table must have entries")
+	## Empty since 2026-10-31, so the loop above judges nothing: what autodetect ACTUALLY returns
+	## for real pads must still be a menu profile.
+	for pad in ["8BitDo SN30 Pro", "8BitDo Ultimate Pro 2", "8BitDo Ultimate 2 Wireless Controller", "Xbox 360 Controller"]:
+		assert_true(_ipm.detect_profile_for_device(pad) in names, "autodetect gave '%s' a profile the menu does not offer" % pad)
 	assert_eq(unknown, [] as Array[String],
 		"autodetect maps a device to a profile name that is not in PROFILE_NAMES, so the pad is detected and then given Standard: %s" % str(unknown))
 
@@ -199,16 +209,16 @@ func test_no_profile_silently_reduces_a_binding_count() -> void:
 		"applying a profile erases ALL joypad buttons then re-adds only its own, so a shorter list is silent deletion:\n%s" % "\n".join(losses))
 
 
-## The specific case that regressed. Pinned by name so a future "tidy up, 7 isn't Start" edit has to
-## be deliberate — under Godot 4 button 7 is L3, and project.godot binds it on purpose.
-func test_ui_menu_keeps_both_declared_buttons_in_every_profile() -> void:
-	var declared := _declared_joypad_buttons("ui_menu")
-	assert_eq(declared, [6, 7], "project.godot is expected to declare START and L3 for ui_menu")
+## Pinned by name so an edit to button 7 is deliberate. It was: struktured 2026-10-04 "reuse L3" moved L3 (button 7) from ui_menu
+## to battle_open_log, the full battle log. Every profile must agree with project.godot, or applying one silently undoes the move.
+func test_l3_opens_the_battle_log_and_start_the_menu_in_every_profile() -> void:
+	assert_eq(_declared_joypad_buttons("ui_menu"), [6], "project.godot binds START to ui_menu")
+	assert_eq(_declared_joypad_buttons("battle_open_log"), [7], "project.godot binds L3 to battle_open_log")
 	var profiles := _profiles()
 	for profile_name in profiles:
 		var profile: Dictionary = profiles[profile_name]
-		assert_eq(profile["ui_menu"], [6, 7],
-			"%s must keep both — dropping 7 makes the menu unreachable from L3 with no warning" % profile_name)
+		assert_eq(profile["ui_menu"], [6], "%s: START opens the menu" % profile_name)
+		assert_eq(profile.get("battle_open_log", []), [7], "%s: L3 opens the battle log; omitting it here erases it on apply" % profile_name)
 
 
 ## Remapping must stay LEGAL — the count guard forbids losing bindings, never moving them.

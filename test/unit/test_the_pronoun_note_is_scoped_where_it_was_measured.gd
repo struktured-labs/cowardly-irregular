@@ -51,6 +51,17 @@ extends GutTest
 ## TWICE after being measured and rejected.
 
 const DP := preload("res://src/llm/DialoguePrompts.gd")
+## A fresh campaign: once a W1 boss falls, campaign_facts names her in EVERY prompt, so a flag left set elsewhere breaks "nobody mentioned her".
+var _campaign = preload("res://test/unit/helpers/fresh_campaign.gd").new()
+
+
+func before_each() -> void:
+	_campaign.clear()
+
+
+func after_each() -> void:
+	_campaign.restore()
+
 
 const HER := "Chancellor Mordaine"
 const NOTE := "Chancellor Mordaine uses she/her"
@@ -59,7 +70,7 @@ const SRC := "res://src/llm/DialoguePrompts.gd"
 ## Prose a player reads, long enough to pronominalise a third party. Measured:
 ## 6 of 6 gendered references wrong without the note, 13 of 13 right with it.
 const CARRIES: Array[String] = [
-	"build_npc_opening", "build_npc_opening_topical", "build_npc_reply",
+	"build_npc_opening", "build_npc_reply",
 	"build_combined_reply", "build_player_choices",
 ]
 
@@ -79,6 +90,12 @@ const EXEMPT: Dictionary = {
 		"returns autobattle rules; its inputs are ability ids and the player's own rule text",
 	"build_party_line_choice":
 		"returns an option number (choose() guards it to the labels); the spoken line is authored text, never generated",
+}
+
+## Prose, but written before its battle and given no names to say.
+const NAMELESS: Dictionary = {
+	"build_pooled_party_line":
+		"takes no roster, enemy or event input; the prompt forbids naming anyone and VoicePool discards a line that does",
 }
 
 
@@ -105,9 +122,6 @@ func _drive(builder: String) -> String:
 		"build_npc_opening":
 			return DP.build_npc_opening("Elder Theron", "keeper of records", "Harmonia",
 				_events_naming_her())
-		"build_npc_opening_topical":
-			return DP.build_npc_opening_topical("Elder Theron", "keeper of records",
-				"Harmonia", "the sealed gates", _events_naming_her())
 		"build_npc_reply":
 			return DP.build_npc_reply("Elder Theron", "keeper of records", "Harmonia",
 				_events_naming_her(), "Dark days.", "What now?")
@@ -150,7 +164,7 @@ func test_every_declared_builder_is_classified() -> void:
 		"CONTROL: the source scan derived only %d builders — the derivation is broken" % declared.size())
 	var unclassified: Array[String] = []
 	for b in declared:
-		if CARRIES.has(b) or WITHHELD.has(b) or EXEMPT.has(b):
+		if CARRIES.has(b) or WITHHELD.has(b) or EXEMPT.has(b) or NAMELESS.has(b):
 			continue
 		unclassified.append(b)
 	assert_eq(unclassified, ([] as Array[String]),
@@ -165,7 +179,7 @@ func test_the_classification_has_not_gone_stale() -> void:
 	for b in CARRIES:
 		if not declared.has(b):
 			ghosts.append(b)
-	for d in [WITHHELD, EXEMPT]:
+	for d in [WITHHELD, EXEMPT, NAMELESS]:
 		for b in d:
 			if not declared.has(str(b)):
 				ghosts.append(str(b))
@@ -175,7 +189,7 @@ func test_the_classification_has_not_gone_stale() -> void:
 
 func test_every_withheld_and_exempt_builder_states_its_reason() -> void:
 	## You explain a classification here; you cannot flag one.
-	for d in [WITHHELD, EXEMPT]:
+	for d in [WITHHELD, EXEMPT, NAMELESS]:
 		for b in d:
 			assert_gt(str(d[b]).length(), 30,
 				"'%s' is classified with no usable reason" % str(b))

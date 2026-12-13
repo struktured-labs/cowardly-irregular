@@ -21,6 +21,8 @@ signal transition_triggered(target_map: String, spawn_point: String)
 @export var show_indicator: bool = true
 @export var indicator_text: String = ""  # Empty = auto ("Enter Cave", etc.)
 @export var show_gate_visual: bool = true  # Draw a visible gate/archway
+## A door on a drawn building has no archway but keeps its signpost (BaseVillage._hide_what_the_art_draws).
+var label_without_gate: bool = false
 
 ## Gate visual colors per exit type
 const GATE_COLORS = {
@@ -80,6 +82,8 @@ func _process(delta: float) -> void:
 			_drive_screen_prompt()
 		elif _prompt_layer != null:
 			_return_prompt_to_the_world()
+		else:
+			_keep_indicator_clear_of_the_player()
 
 	if show_gate_visual:
 		_arrow_blink += delta * 2.0
@@ -175,7 +179,7 @@ func _setup_indicator() -> void:
 	_indicator_label.text = indicator_text if indicator_text != "" else _get_default_indicator_text()
 	_indicator_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_indicator_label.position = FLAT_OFFSET
-	_indicator_label.visible = show_gate_visual  # Always visible when gate is drawn
+	_indicator_label.visible = show_gate_visual or label_without_gate  # Always visible when gate is drawn
 	_indicator_label.add_theme_font_size_override("font_size", 12)
 	_indicator_label.add_theme_color_override("font_color", Color.WHITE)
 	_indicator_label.add_theme_color_override("font_shadow_color", Color.BLACK)
@@ -185,6 +189,8 @@ func _setup_indicator() -> void:
 	# the player sprite is drawn over the middle of "Enter Village" in every interior in the game.
 	Mode7Prompt.pin_above_sprites(_indicator_label)
 	add_child(_indicator_label)
+	## Deferred: a one-line minimum width is not resolved until the label has settled in the tree.
+	_centre_indicator.call_deferred()
 
 
 func _get_default_indicator_text() -> String:
@@ -212,10 +218,41 @@ func _drive_screen_prompt() -> void:
 		Mode7Prompt.place(_indicator_label, get_viewport_rect().size, Mode7Prompt.ROW_ACTION)
 
 
+## Pinned over sprites, the label is drawn ACROSS a player standing in the doorway; lift it clear of their head, measured off their own sprite.
+const PLAYER_CLEARANCE_PX := 2.0
+
+
+func _keep_indicator_clear_of_the_player() -> void:
+	if _indicator_label == null or not _indicator_label.visible or not is_inside_tree():
+		return
+	var y := FLAT_OFFSET.y
+	var head := _player_sprite_rect_local()
+	if head.size != Vector2.ZERO:
+		var lbl := Rect2(_indicator_label.position.x, FLAT_OFFSET.y, _indicator_label.size.x, _indicator_label.size.y)
+		if lbl.intersects(head):
+			y = head.position.y - _indicator_label.size.y - PLAYER_CLEARANCE_PX
+	if _indicator_label.position.y != y:
+		_indicator_label.position.y = y
+
+
+## The player's drawn sprite as a rect in this transition's space; empty when there is no player on the map.
+func _player_sprite_rect_local() -> Rect2:
+	var p := get_tree().get_first_node_in_group("player") as Node2D
+	var spr := p.get_node_or_null("Sprite") as Sprite2D if p else null
+	if spr == null or spr.texture == null:
+		return Rect2()
+	var r := spr.get_rect()
+	var tl: Vector2 = spr.global_position + r.position * spr.global_scale - global_position
+	return Rect2(tl, r.size * spr.global_scale)
+
+
 ## A scene can drop out of Mode 7 under a live transition; put the label back where flat maps expect it.
 func _return_prompt_to_the_world() -> void:
 	Mode7Prompt.drop(self, _prompt_layer, _indicator_label, FLAT_OFFSET, FLAT_FONT)
-	_indicator_label.visible = show_gate_visual
+	## `drop` restores the raw offset and zeroes the width, so the centring is redone or it holds
+	## only until the player's first trip through a Mode 7 map.
+	_centre_indicator.call_deferred()
+	_indicator_label.visible = show_gate_visual or label_without_gate
 	_prompt_layer = null
 
 
@@ -304,9 +341,16 @@ func _trigger_transition(_player: Node2D) -> void:
 	# Note: Don't call SceneTransition/MapSystem directly - GameLoop handles it
 
 
-## Called by player interaction system
+## ⛔ THE PROBE ONLY REACHES THIS WHEN THE PLAYER IS **OUTSIDE** THE ZONE, so requiring
+## `_player_in_zone` made it a no-op in the one case it can be called in: `_input` runs before
+## `_unhandled_input` and calls set_input_as_handled(), so an overlapping press never reaches the
+## probe, and a non-overlapping one reached it, printed "Found: <door>", and was silently dropped.
+## struktured's 2026-10-13 log, pressing at (272, 1636.4) -- 20 px under VillageEntrance's box:
+## "Found: VillageEntrance" with no Triggering line. The dead band is the probe's whole reach.
+## No sibling veto here: the probe already picked the nearest layer-4 hit, and with no overlap
+## `_a_nearer_transition_has` can only ever return false.
 func interact(player: Node2D) -> void:
-	if require_interaction and _player_in_zone:
+	if require_interaction:
 		_trigger_transition(player)
 
 ## True when a sibling transition also contains this player and its centre is NEARER.
@@ -337,3 +381,24 @@ func _a_nearer_transition_has(player: Node2D) -> bool:
 		if other.global_position.distance_to(player.global_position) < mine:
 			return true
 	return false
+
+## ⛔ THE PROMPT IS CENTRED ON THE DOOR, AT WHATEVER WIDTH ITS TEXT NEEDS. `FLAT_OFFSET.x = -40`
+## centres a label 80 px wide and nothing held it at 80, so the prompt drew at content width and its
+## centre sat `(width - 80) / 2` off — and door prompts are the widest-ranging strings in the game:
+## "Exit" is ~25 px and "Descend into the Suburban Underground" ~230 px, across 26 authored strings
+## and four defaults, so the drift RAN BOTH WAYS, about -27 px to +75 px. On every door.
+##
+## `horizontal_alignment = CENTER` was already set and is a no-op at content width, so the intent was
+## never in doubt; only the width was missing. Same defect, same morning, as `ReadableProp`'s floating
+## name (fixed in `.685`) — found by re-running that lens over the lane instead of assuming one
+## instance was the only one.
+func _centre_indicator() -> void:
+	if _indicator_label == null or not is_instance_valid(_indicator_label) or _prompt_layer != null:
+		return
+	_indicator_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_indicator_label.update_minimum_size()
+	var w: float = _indicator_label.get_minimum_size().x
+	if w <= 0.0:
+		return
+	_indicator_label.size = Vector2(w, 0.0)
+	_indicator_label.position = Vector2(-w * 0.5, FLAT_OFFSET.y)

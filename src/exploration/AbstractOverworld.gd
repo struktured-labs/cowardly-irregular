@@ -50,6 +50,9 @@ var transitions: Node2D
 ## NPC container
 var npcs: Node2D
 
+## Owns the landmark providers; freeing it would empty every page.
+var _lore: W6Landmarks
+
 ## Spawn points
 var spawn_points: Dictionary = {}
 
@@ -113,6 +116,7 @@ func _ready() -> void:
 
 	_place_signposts()
 	_place_landmarks()
+	_place_landmark_lore()
 	_place_wanderers()
 	_place_village_markers()
 	_place_treasure_chests()
@@ -267,7 +271,7 @@ func _place_signposts() -> void:
 		# The Threshold (north)
 		{"pos": Vector2(19, 6), "text": "↑ The Threshold — geometry dissolves"},
 		# The Question (center — no arrow; it's a marker)
-		{"pos": Vector2(16, 19), "text": "The Question ? one spot of color"},
+		{"pos": Vector2(16, 19), "text": "The Question — one spot of color"},
 	]
 	for s in signs:
 		var post = Signpost.new()
@@ -277,16 +281,40 @@ func _place_signposts() -> void:
 
 
 func _place_landmarks() -> void:
-	var landmarks = [
-		{"pos": Vector2(20, 10), "type": Landmark.Type.VOID_CRYSTAL},
-		{"pos": Vector2(15, 25), "type": Landmark.Type.VOID_CRYSTAL},
-		{"pos": Vector2(25, 18), "type": Landmark.Type.VOID_CRYSTAL},
-	]
-	for l in landmarks:
+	## Cell and art type come from W6Landmarks.table(), which also holds what each one SAYS — one
+	## source, so moving a landmark moves the readable standing on it (W1's rule, same reason).
+	for row in _get_lore().table():
 		var lm = Landmark.new()
-		lm.landmark_type = l["type"]
-		lm.position = Vector2(l["pos"].x * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2, l["pos"].y * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2)
+		lm.landmark_type = row["type"]
+		lm.position = _cell_center(row["cell"])
 		add_child(lm)
+
+
+## The void crystals W6 draws, every one of which answered nothing until now. A player who presses the
+## first two and gets silence stops pressing, and every readable placed in the last world afterwards
+## inherits that. _lore is held on the scene because the providers are its METHODS: drop the
+## object, drop the pages.
+func _place_landmark_lore() -> void:
+	for row in _get_lore().table():
+		## A row may DRAW and not answer, but only with a recorded reason — see the table.
+		if str(row.get("fn", "")) == "":
+			continue
+		var prop := ReadableProp.new()
+		prop.name = "Lore_" + str(row["fn"])
+		prop.position = _cell_center(row["cell"])
+		prop.setup(str(row["name"]), Callable(_get_lore(), str(row["fn"])))
+		add_child(prop)
+
+
+func _get_lore() -> W6Landmarks:
+	if _lore == null:
+		_lore = W6Landmarks.new()
+	return _lore
+
+
+## The map-cell -> pixel conversion every entity in this scene authors in.
+func _cell_center(cell: Vector2) -> Vector2:
+	return Vector2(cell.x * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2, cell.y * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2)
 
 
 func _place_wanderers() -> void:
@@ -433,6 +461,7 @@ func _generate_map() -> void:
 	# str() coercion, not a direct assign: a generic-to-typed assign ABORTS this function
 	for row in MapImageLoader.load_rows(MAP_IMAGE, MAP_WORLD):
 		map_data.append(str(row))
+	map_rows = map_data
 	# no padding: padding turns a failed load into a silent white field
 	if map_data.size() != MAP_HEIGHT:
 		push_error("[MAP] %s yielded %d rows, expected %d -- refusing to pad" % [MAP_IMAGE, map_data.size(), MAP_HEIGHT])
@@ -466,6 +495,27 @@ func _generate_map() -> void:
 	spawn_points["vertex_entrance"] = Vector2(19 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2, 16 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2)
 	# VertexApex.overworld_exit_spawn is "apex". A missing key left the player on the south entrance.
 	spawn_points["apex"] = Vector2(16 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2, 4 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2)
+	# VertexAntechamber.overworld_exit_spawn is "antechamber" — the same lesson as "apex" above:
+	# a missing key leaves the player on the south entrance after clearing the room.
+	spawn_points["antechamber"] = Vector2(22 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2, 6 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2)
+
+
+## The painted rows, kept so a roamer's step can be judged where it is drawn rather than against the displaced collider.
+var map_rows: Array[String] = []
+var _walker_blocked_types: Array = []
+
+
+## Can a roamer stand at this world point? The same rule as the W1 map, read off this world's painted tiles.
+func walker_can_stand(world_pos: Vector2) -> bool:
+	var ty := int(floor(world_pos.y / TILE_SIZE))
+	var tx := int(floor(world_pos.x / TILE_SIZE))
+	if ty < 0 or ty >= map_rows.size() or tx < 0 or tx >= map_rows[ty].length():
+		return false
+	if _walker_blocked_types.is_empty():
+		var gen: Node = AbstractTileGeneratorScript.new()
+		_walker_blocked_types = gen._get_impassable_types()
+		gen.free()
+	return not _walker_blocked_types.has(_char_to_tile_type(map_rows[ty][tx]))
 
 
 func _char_to_tile_type(char: String) -> int:
@@ -532,9 +582,35 @@ func _setup_transitions() -> void:
 	transitions.add_child(null_trans)
 	transitions.add_child(vertex_trans)
 
-	# The Vertex Apex — the Calibrant's arena. Appears only once The Question has been asked
-	# (world6_chapter3), so the last room in the game cannot be walked into early.
+	# The Vertex Antechamber — the routed trial, on the same gate as the Apex it opens onto. Which
+	# of the three sub-final bosses stands here is decided by TrialRouting from how the save played,
+	# not by anything the player picks at this door.
+	#
+	# This door is also the Apex's signpost, which is why the gate below can be a plain absence: at
+	# chapter3 the Antechamber is the ONLY way forward, and the Apex appears beside it once the trial
+	# is passed. One open door at every moment, so a gated Apex can never read as a dead end.
 	if GameState and GameState.is_story_flag_set("world6_chapter3_complete"):
+		var ante_trans = AreaTransitionScript.new()
+		ante_trans.name = "VertexAntechamberEntrance"
+		ante_trans.target_map = "vertex_antechamber"
+		ante_trans.target_spawn = "default"
+		ante_trans.require_interaction = true
+		ante_trans.indicator_text = "Enter the Antechamber"
+		ante_trans.position = Vector2(22 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2, 6 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2)
+		_setup_transition_collision(ante_trans, Vector2(TILE_SIZE * 2, TILE_SIZE * 2))
+		ante_trans.transition_triggered.connect(_on_transition_triggered)
+		transitions.add_child(ante_trans)
+
+	# The Vertex Apex — the Calibrant's arena. Needs The Question asked (world6_chapter3) AND a trial
+	# passed. One Antechamber victory writes TWO DIFFERENT NAMES through one spec (DragonCave:845-851,
+	# applied by GameLoop on victory only): unlock_story_flag "w6_trial_passed" into story_flags, and
+	# boss_flag_key "vertex_antechamber_cleared" into game_constants["dungeon_flags"]. Different names
+	# in different namespaces, so is_story_flag_set's union does NOT make one answer for the other —
+	# EITHER is accepted here deliberately, because this is the gate in front of the game's ending and
+	# a save carrying one name and not the other would softlock with no door and no explanation.
+	if GameState and GameState.is_story_flag_set("world6_chapter3_complete") \
+			and (GameState.is_story_flag_set("w6_trial_passed") \
+				or GameState.is_story_flag_set("vertex_antechamber_cleared")):
 		var apex_trans = AreaTransitionScript.new()
 		apex_trans.name = "VertexApexEntrance"
 		apex_trans.target_map = "vertex_apex"
@@ -561,7 +637,51 @@ func _setup_transition_collision(trans: Area2D, size: Vector2) -> void:
 	trans.add_child(collision)
 
 
+## The pack's `abstract_overworld` entry — `vertex_footprint`, authored 2026-04-21 and read by
+## nobody until now. With the castle's 11, the villages' 13 and the Assembly Core's gauge, this is
+## the 26th and last entry in `data/examine_texts.json` to reach a player.
+##
+## 🔑 PLACED BY THE PACK, NOT BY ME: the text is "A single footprint in the white sand. It is your
+## size exactly. The angle of the toe matches your gait. You have not walked here." — so it belongs
+## on the APPROACH, somewhere the player is walking when they have not walked there. Two cells off
+## the arrival path rather than beside an NPC, and it reads before the Last Noun does.
+##
+## ⚠️ W6 IS FLAT (`MAP_SCALE` 2, 64px cells), so `READABLE_BOX_FLAT` is 28px and a readable is
+## pressable ONLY BY STANDING ON IT — measured on W6's crystals, four presses each, one per facing
+## from their own cell. Cell-CENTRED for the same reason the villages are: a 28px prop parked on a
+## cell corner sits 24px off every axis-aligned probe.
+const _EXAMINE_PACK := "res://data/examine_texts.json"
+const _EXAMINE_ID := "vertex_footprint"
+const _EXAMINE_CELL := Vector2i(13, 15)
+
+
+func _place_authored_footprint() -> void:
+	if not FileAccess.file_exists(_EXAMINE_PACK):
+		push_warning("[abstract_overworld] %s is missing" % _EXAMINE_PACK)
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(_EXAMINE_PACK))
+	if not (parsed is Dictionary):
+		push_warning("[abstract_overworld] %s did not parse" % _EXAMINE_PACK)
+		return
+	var all: Dictionary = (parsed as Dictionary).get("examines", {})
+	var entry = all.get(_EXAMINE_ID, null)
+	if not (entry is Dictionary) or str((entry as Dictionary).get("scene", "")) != "abstract_overworld":
+		push_warning("[abstract_overworld] '%s' is not authored for this scene" % _EXAMINE_ID)
+		return
+	var text: String = str((entry as Dictionary).get("text", ""))
+	if text == "":
+		push_warning("[abstract_overworld] '%s' is authored with no text" % _EXAMINE_ID)
+		return
+	var step: int = MAP_SCALE * TILE_SIZE
+	var prop := ReadableProp.new()
+	prop.name = "Examine_" + _EXAMINE_ID
+	prop.position = Vector2(_EXAMINE_CELL.x * step + step / 2, _EXAMINE_CELL.y * step + step / 2)
+	prop.setup(str((entry as Dictionary).get("name", "Examine")), func(): return [text])
+	npcs.add_child(prop)
+
+
 func _setup_npcs() -> void:
+	_place_authored_footprint()
 	# === The Last Noun - The Remnant (center area) ===
 	# An entity that used to be a person, now just a concept. Speaks in fragments.
 	var last_noun = _create_npc("The Last Noun", "elder", Vector2(15 * MAP_SCALE * TILE_SIZE, 13 * MAP_SCALE * TILE_SIZE), [
@@ -692,16 +812,7 @@ func _on_battle_triggered(enemies: Array) -> void:
 
 ## Tick 86: see SuburbanOverworld._on_roaming_monster_touched for rationale.
 func _on_roaming_monster_touched(monster_id: String, _monster_types: Array, is_elite: bool = false) -> void:
-	# A field elite fights ALONE -- it is the encounter, not the leader of one. Sourced from
-	# the monster's own field_elite flag so this can never drift from field_elites.json.
-	if is_elite or _is_field_elite(monster_id):
-		_on_battle_triggered([_elite_id(monster_id)])
-		return
-	var enemies: Array = [monster_id]
-	var extra: int = randi_range(0, 2)
-	for _i in range(extra):
-		enemies.append(monster_id)
-	_on_battle_triggered(enemies)
+	_on_battle_triggered(MonsterSpawner.group_for_touch(monster_id, is_elite))
 
 
 func _on_menu_requested() -> void:
@@ -766,24 +877,6 @@ func _add_boundary_wall(parent: StaticBody2D, pos: Vector2, size: Vector2) -> vo
 	collision.shape = shape
 	collision.position = pos
 	parent.add_child(collision)
-
-
-## True when the species is authored as a field elite. Reads the monster DB rather than the
-## elite roster: the roster says which species is THIS world's rare, the flag says what the
-## species IS, and the battle only cares about the latter.
-func _is_field_elite(monster_id: String) -> bool:
-	# BestiarySystem is a class_name with STATIC functions, NOT an autoload -- the node
-	# lookup this used returned null every time, so this returned false for every monster
-	# and field elites never once fought alone. They spawned with the 0-2 random duplicates
-	# any ordinary roamer gets, which is exactly what the solo guard exists to prevent.
-	return bool(BestiarySystem.get_monster_data(monster_id).get("field_elite", false))
-
-## The elite marker rides IN the id, not in a latch. GameLoop hands the id straight to
-## BattleScene and on to EncounterSystem._create_enemy_data, so a value that travels the whole
-## way cannot leak the way a "next encounter is elite" flag would if the battle is blocked --
-## and this chain has already cost the fleet one leaked latch (the 2026-09-06 spider wedge).
-func _elite_id(monster_id: String) -> String:
-	return monster_id + EncounterSystem.ELITE_SUFFIX if not monster_id.ends_with(EncounterSystem.ELITE_SUFFIX) else monster_id
 
 
 ## BaseVillage's convention, which no overworld carried: GameLoop._derive_current_scene_music_key

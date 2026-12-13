@@ -20,6 +20,8 @@ enum Mode { SLOT_SELECT, ITEM_SELECT }
 var mode: int = Mode.SLOT_SELECT
 var selected_slot: int = 0  # 0=weapon, 1=armor, 2=accessory
 var selected_item_index: int = 0
+## Ids that were NEW when the menu opened: their tag stays drawn for this visit even after the cursor clears them.
+var _new_at_open: Dictionary = {}
 ## Sticky window start for the item list; MenuScroll moves it only when the selection leaves it.
 var _item_scroll: int = 0
 var _slot_labels: Array = []
@@ -36,6 +38,14 @@ const BORDER_SHADOW = RetroPanel.BORDER_SHADOW
 const SELECTED_COLOR = Color(0.2, 0.3, 0.5)
 const TEXT_COLOR = Color(1.0, 1.0, 1.0)
 const DISABLED_COLOR = Color(0.4, 0.4, 0.4)
+## An EMPTY slot on a row that can be highlighted. It must still read as inactive — dimmer than
+## the active colours — AND survive the highlight: DISABLED_COLOR measures 1.46:1 on
+## SELECTED_COLOR, so the "(empty)" telling you the slot is free vanished on the very row you
+## select to fill it. This is 3.36:1 there, 6.92:1 off it, and 65% of the active blue's
+## luminance, so the hierarchy survives too.
+const EMPTY_SLOT_COLOR = Color(0.62, 0.64, 0.72)
+## A slot's title (Weapon / Armor / Accessory): subdued, but readable on the selected row's blue (DISABLED_COLOR ~1.5:1).
+const SUBTITLE_COLOR = Color(0.72, 0.75, 0.85)
 const POSITIVE_COLOR = Color(0.4, 0.9, 0.4)
 const NEGATIVE_COLOR = Color(0.9, 0.4, 0.4)
 const WEAPON_COLOR = Color(1.0, 0.6, 0.3)
@@ -43,6 +53,11 @@ const ARMOR_COLOR = Color(0.5, 0.7, 1.0)
 const ACCESSORY_COLOR = Color(0.9, 0.5, 0.9)
 
 # Tick 211: stat display maps extracted to StatNames (src/ui/StatNames.gd) — same surfaces should display the same names. Local helpers below now delegate.
+
+
+## Unequip on a keyboard: A, the west face of the emulator (RetroArch) layout, matching the pad's
+## west face (JOY_BUTTON_X) below. It was X until X became Confirm (struktured 2026-09-29).
+const UNEQUIP_KEY := KEY_A
 
 
 func _ready() -> void:
@@ -69,6 +84,10 @@ func setup(target: Combatant, weapons = null, armors = null, accessories = null)
 	available_weapons = weapons if weapons is Array else _all_catalog_ids(EquipmentSystem.weapons)
 	available_armors = armors if armors is Array else _all_catalog_ids(EquipmentSystem.armors)
 	available_accessories = accessories if accessories is Array else _all_catalog_ids(EquipmentSystem.accessories)
+	_new_at_open.clear()
+	if GameState:
+		for id in GameState.unseen_items:
+			_new_at_open[id] = true
 
 	call_deferred("_build_ui")
 
@@ -82,7 +101,9 @@ func _all_catalog_ids(catalog: Dictionary) -> Array:
 
 func _build_ui() -> void:
 	"""Build the menu UI"""
+	PadCaptionRefresh.watch(self, _build_ui)  # footer names the pad; rebuild when it comes, goes or is rebound
 	for child in get_children():
+		remove_child(child)
 		child.queue_free()
 	_slot_labels.clear()
 	_item_labels.clear()
@@ -93,28 +114,50 @@ func _build_ui() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
-	var viewport_size = get_viewport().get_visible_rect().size
+	var viewport_size: Vector2 = get_viewport().get_visible_rect().size
 	if viewport_size.x == 0:
 		viewport_size = Vector2(640, 480)
 
-	# Character info panel (top left)
-	var char_panel = _create_character_panel(Vector2(viewport_size.x * 0.35 - 16, 100))
-	char_panel.position = Vector2(16, 16)
-	add_child(char_panel)
+	var _ok: String = InputProfileManager.hint_for_action("ui_accept")
+	var _no: String = InputProfileManager.hint_for_action("ui_cancel")
+	# The west face with a pad, UNEQUIP_KEY without — "X: Unequip" read as a face button to a pad
+	# player, and named the one route they did not have.
+	var _key_un: String = OS.get_keycode_string(UNEQUIP_KEY)
+	var _pad_un: String = InputProfileManager.button_name_for_index(JOY_BUTTON_X)
+	var _un: String = "%s/%s" % [_pad_un, _key_un] if _pad_un != "" else _key_un
+	# Item select spends UNEQUIP_KEY on unequip, so Cancel must name a binding that still goes back.
+	if mode != Mode.SLOT_SELECT and _no == _key_un:
+		_no = _back_key_besides_unequip()
+	# L/R already cycled the member here (struktured 2026-09-06) but the footer never said so.
+	var footer_text = ("↑↓: Select Slot  %s/Click: Change  %s/RClick: Back" % [_ok, _no] + "  %s/%s: Member" % [InputProfileManager.hint_for_action("battle_defer"), InputProfileManager.hint_for_action("battle_advance")]) if mode == Mode.SLOT_SELECT else ("↑↓: Select  %s/Click: Equip  %s/RClick: Cancel  %s: Unequip" % [_ok, _no, _un])
+	var footer = Label.new()
+	footer.name = "ScreenFooter"
+	footer.text = footer_text
+	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	footer.add_theme_color_override("font_color", DISABLED_COLOR)
+	add_child(footer)
+	var footer_rect := MenuChrome.place_footer(footer, viewport_size, 16.0)
 
+	# Character info panel (top left). Parented first so the name row measures the live font.
+	var char_panel = _create_character_panel(Vector2(viewport_size.x * 0.35 - 16, 100), Vector2(16, 16))
+
+	var equip_top: float = char_panel.position.y + char_panel.size.y + 8.0
+	var equip_h := maxf(80.0, footer_rect.position.y - 8.0 - equip_top)
 	# Current equipment panel (left, below character)
-	var equip_panel = _create_equipment_panel(Vector2(viewport_size.x * 0.35 - 16, viewport_size.y - 200))
-	equip_panel.position = Vector2(16, 124)
+	var equip_panel = _create_equipment_panel(Vector2(viewport_size.x * 0.35 - 16, equip_h))
+	equip_panel.position = Vector2(16, equip_top)
 	add_child(equip_panel)
 
 	# Available items / Stats panel (right)
+	var right_h := maxf(80.0, footer_rect.position.y - 8.0 - 16.0)
 	var right_panel: Control
 	if mode == Mode.SLOT_SELECT:
-		right_panel = _create_stats_panel(Vector2(viewport_size.x * 0.65 - 24, viewport_size.y - 80))
+		right_panel = _create_stats_panel(Vector2(viewport_size.x * 0.65 - 24, right_h))
 	else:
-		right_panel = _create_items_panel(Vector2(viewport_size.x * 0.65 - 24, viewport_size.y - 80))
+		right_panel = _create_items_panel(Vector2(viewport_size.x * 0.65 - 24, right_h))
 	right_panel.position = Vector2(viewport_size.x * 0.35 + 8, 16)
 	add_child(right_panel)
+	move_child(footer, get_child_count() - 1)
 
 	# Right-click cancel
 	MenuMouseHelper.add_right_click_cancel(bg, func() -> void:
@@ -126,69 +169,61 @@ func _build_ui() -> void:
 			_close_menu()
 	)
 
-	# Footer
-	var _ok: String = InputProfileManager.hint_for_action("ui_accept")
-	var _no: String = InputProfileManager.hint_for_action("ui_cancel")
-	# The west face with a pad, the X KEY without — "X: Unequip" read as a face button to a pad
-	# player, and named the one route they did not have.
-	var _pad_un: String = InputProfileManager.button_name_for_index(JOY_BUTTON_X)
-	var _un: String = "%s/X" % _pad_un if _pad_un != "" else "X"
-	var footer_text = ("↑↓: Select Slot  %s/Click: Change  %s/RClick: Back" % [_ok, _no]) if mode == Mode.SLOT_SELECT else ("↑↓: Select  %s/Click: Equip  %s/RClick: Cancel  %s: Unequip" % [_ok, _no, _un])
-	var footer = Label.new()
-	footer.text = footer_text
-	footer.position = Vector2(16, viewport_size.y - 32)
-	footer.add_theme_font_size_override("font_size", 12)
-	footer.add_theme_color_override("font_color", DISABLED_COLOR)
-	add_child(footer)
 
-
-func _create_character_panel(panel_size: Vector2) -> Control:
+func _create_character_panel(panel_size: Vector2, at: Vector2) -> Control:
 	"""Create the character info panel"""
 	var panel = Control.new()
 	panel.size = panel_size
+	panel.position = at
+	add_child(panel)
 
 	var panel_bg = ColorRect.new()
 	panel_bg.color = PANEL_COLOR
 	panel_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	panel.add_child(panel_bg)
 
-	RetroPanel.add_border(panel, panel_size, BORDER_LIGHT, BORDER_SHADOW)
-
 	if not character:
+		RetroPanel.add_border(panel, panel.size, BORDER_LIGHT, BORDER_SHADOW)
 		return panel
 
 	# Character name
 	var name_label = Label.new()
+	name_label.name = "ScreenTitle"
 	name_label.text = character.combatant_name
-	name_label.position = Vector2(8, 8)
-	name_label.add_theme_font_size_override("font_size", 16)
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(16))
 	name_label.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(name_label)
 
-	# Job
-	var job_name = character.job.get("name", "Fighter") if character.job else "Fighter"
-	var job_label = Label.new()
-	job_label.text = job_name
-	job_label.position = Vector2(8, 28)
-	job_label.add_theme_font_size_override("font_size", 11)
-	job_label.add_theme_color_override("font_color", DISABLED_COLOR)
-	panel.add_child(job_label)
-
-	# Level
+	# Level is the counter on the name row. Fonts here stay literal — this screen does not follow Text Size.
 	var level_label = Label.new()
+	level_label.name = "ScreenCounter"
 	level_label.text = "Lv %d" % character.job_level
-	level_label.position = Vector2(panel_size.x - 50, 8)
-	level_label.add_theme_font_size_override("font_size", 12)
+	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	level_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	level_label.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(level_label)
+	var row_bottom := MenuChrome.place_header(name_label, level_label, panel.size.x, 8.0, false, 8.0)
+
+	# Job
+	var job_name = character.job_display_name("Fighter") if character.job else "Fighter"
+	var job_label = Label.new()
+	job_label.text = job_name
+	job_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	job_label.add_theme_color_override("font_color", DISABLED_COLOR)
+	panel.add_child(job_label)
+	var job_sz := MenuChrome.lock(job_label)
+	job_label.position = Vector2(8, row_bottom + 4.0)
 
 	# HP/MP compact
 	var hp_label = Label.new()
 	hp_label.text = "HP %d/%d  MP %d/%d" % [character.current_hp, character.max_hp, character.current_mp, character.max_mp]
-	hp_label.position = Vector2(8, 50)
-	hp_label.add_theme_font_size_override("font_size", 10)
+	hp_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hp_label.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(hp_label)
+	var hp_sz := MenuChrome.lock(hp_label)
+	hp_label.position = Vector2(8, job_label.position.y + job_sz.y + 4.0)
+	panel.size.y = maxf(panel_size.y, hp_label.position.y + hp_sz.y + 8.0)
+	RetroPanel.add_border(panel, panel.size, BORDER_LIGHT, BORDER_SHADOW)
 
 	return panel
 
@@ -209,7 +244,7 @@ func _create_equipment_panel(panel_size: Vector2) -> Control:
 	var title = Label.new()
 	title.text = "EQUIPMENT"
 	title.position = Vector2(8, 4)
-	title.add_theme_font_size_override("font_size", 14)
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(title)
 
@@ -230,8 +265,12 @@ func _create_equipment_panel(panel_size: Vector2) -> Control:
 	return panel
 
 
+## ⛔ TOOK A RAW font_size AND EVERY CALLER PASSED A LITERAL, so this file's geometry was already
+## derived — correctly — and then frozen at the default Text Size. The fonts below now scale, so
+## this scales the same way: callers keep passing the BASE size and get the SCALED height, which
+## keeps one source of truth for both the override and the box that holds it.
 func _ui_line_height(font_size: int) -> int:
-	return int(ceili(ThemeDB.fallback_font.get_height(font_size)))
+	return int(ceili(ThemeDB.fallback_font.get_height(TextScale.scaled(font_size))))
 
 
 func _centered_on_icon(font_size: int) -> int:
@@ -240,11 +279,19 @@ func _centered_on_icon(font_size: int) -> int:
 
 ## Slot title, then the 32px icon. The stride includes the 4px row inset.
 func _slot_body_y() -> int:
-	return _ui_line_height(10) + 4
+	return _ui_line_height(14) + 4
+
+
+## ⚠️ `32` is the ICON's height, and the cursor and name sit BESIDE it on the same line. At 200%
+## that text is 34px, taller than the icon it is centred against, so a flat 32 under-reserves and
+## the glyph drew past the row (measured: '>' ending at 71 in a 68px row). The body line is
+## whichever of the two is taller.
+func _slot_body_h() -> int:
+	return maxi(32, _ui_line_height(14))
 
 
 func _slot_stride() -> int:
-	return _slot_body_y() + 32 + 4 + 4
+	return _slot_body_y() + _slot_body_h() + 4 + 4
 
 
 ## Icon line, then the stat line, then the description, with a gap so they do not share pixels.
@@ -253,11 +300,11 @@ func _choice_stats_y() -> int:
 
 
 func _choice_desc_y() -> int:
-	return _choice_stats_y() + _ui_line_height(10) + 4
+	return _choice_stats_y() + _ui_line_height(14) + 4
 
 
 func _choice_stride() -> int:
-	return _choice_desc_y() + _ui_line_height(9) + 4 + 4
+	return _choice_desc_y() + _ui_line_height(14) + 4 + 4
 
 
 func _create_slot_row(slot_index: int) -> Control:
@@ -278,7 +325,7 @@ func _create_slot_row(slot_index: int) -> Control:
 	var cursor = Label.new()
 	cursor.text = ">" if is_selected else " "
 	cursor.position = Vector2(4, body_y + _centered_on_icon(14))
-	cursor.add_theme_font_size_override("font_size", 14)
+	cursor.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	cursor.add_theme_color_override("font_color", Color.YELLOW)
 	cursor.name = "Cursor"
 	row.add_child(cursor)
@@ -288,9 +335,13 @@ func _create_slot_row(slot_index: int) -> Control:
 	slot_label.name = "SlotTitle"
 	slot_label.text = SLOTS[slot_index]
 	slot_label.position = Vector2(24, 0)
-	slot_label.add_theme_font_size_override("font_size", 10)
-	slot_label.add_theme_color_override("font_color", DISABLED_COLOR)
+	slot_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	slot_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 	row.add_child(slot_label)
+	if GameState and GameState.any_unseen_in(_slot_items(slot_index)):
+		var slot_tag := NewItemTag.make(10)
+		slot_tag.position = Vector2(24.0 + NewItemTag.text_width(SLOTS[slot_index], 10) + 6.0, 0)
+		row.add_child(slot_tag)
 
 	# Current equipment, icon and name on one line under the slot title
 	var equip_name = _get_equipped_name(slot_index)
@@ -308,13 +359,13 @@ func _create_slot_row(slot_index: int) -> Control:
 	equip_label.position = Vector2(name_x, body_y)
 	equip_label.size = Vector2(280, 32)
 	equip_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	equip_label.add_theme_font_size_override("font_size", 12)
-	equip_label.add_theme_color_override("font_color", equip_color if equip_name != "(empty)" else DISABLED_COLOR)
+	equip_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	equip_label.add_theme_color_override("font_color", equip_color if equip_name != "(empty)" else EMPTY_SLOT_COLOR)
 	row.add_child(equip_label)
 
-	# Mouse click overlay
+	# Mouse click overlay, anchored to the row: a literal 200 left the equipped name's tail deaf to the mouse.
 	MenuMouseHelper.make_clickable(row, slot_index, 200, _slot_stride() - 4,
-		_on_slot_click.bind(slot_index), _on_slot_hover.bind(slot_index))
+		_on_slot_click.bind(slot_index), _on_slot_hover.bind(slot_index)).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	return row
 
@@ -399,7 +450,7 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 	var title = Label.new()
 	title.text = "STATS"
 	title.position = Vector2(8, 4)
-	title.add_theme_font_size_override("font_size", 14)
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(title)
 
@@ -434,7 +485,7 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 		var stat_label = Label.new()
 		stat_label.text = "%s: %d" % [stat[0], stat[1]]
 		stat_label.position = Vector2(16 + col * col_width, y_offset + row_idx * row_height)
-		stat_label.add_theme_font_size_override("font_size", 12)
+		stat_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		stat_label.add_theme_color_override("font_color", TEXT_COLOR)
 		panel.add_child(stat_label)
 
@@ -443,11 +494,11 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 	var bonus_title = Label.new()
 	bonus_title.text = "Equipment Bonuses:"
 	bonus_title.position = Vector2(8, bonus_y)
-	bonus_title.add_theme_font_size_override("font_size", 11)
+	bonus_title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	bonus_title.add_theme_color_override("font_color", DISABLED_COLOR)
 	panel.add_child(bonus_title)
 
-	var equip_mods = EquipmentSystem.get_equipment_mods(character)
+	var equip_mods = EquipmentSystem.get_applied_equipment_mods(character)
 	bonus_y += 20
 
 	for stat_name in equip_mods:
@@ -456,7 +507,7 @@ func _create_stats_panel(panel_size: Vector2) -> Control:
 			var mod_label = Label.new()
 			mod_label.text = "%s: %s%d" % [_stat_display_name(stat_name), "+" if mod_value > 0 else "", mod_value]
 			mod_label.position = Vector2(16, bonus_y)
-			mod_label.add_theme_font_size_override("font_size", 10)
+			mod_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 			mod_label.add_theme_color_override("font_color", AccessibilityPalette.bonus() if mod_value > 0 else AccessibilityPalette.penalty())
 			panel.add_child(mod_label)
 			bonus_y += 16
@@ -480,18 +531,21 @@ func _create_items_panel(panel_size: Vector2) -> Control:
 	var title = Label.new()
 	title.text = "SELECT %s" % SLOTS[selected_slot].to_upper()
 	title.position = Vector2(8, 4)
-	title.add_theme_font_size_override("font_size", 14)
+	title.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	title.add_theme_color_override("font_color", Color.YELLOW)
 	panel.add_child(title)
 
 	# Get available items for this slot
 	var items = _get_available_items_for_slot()
+	## The cursor resting on a row while choosing gear is the player seeing it (its tag stays for this visit).
+	if mode == Mode.ITEM_SELECT and GameState and selected_item_index >= 0 and selected_item_index < items.size():
+		GameState.mark_seen(str(items[selected_item_index]))
 
 	if items.is_empty():
 		var empty_label = Label.new()
 		empty_label.text = "No items available"
 		empty_label.position = Vector2(16, 32)
-		empty_label.add_theme_font_size_override("font_size", 12)
+		empty_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 		empty_label.add_theme_color_override("font_color", DISABLED_COLOR)
 		panel.add_child(empty_label)
 		return panel
@@ -514,6 +568,14 @@ func _create_items_panel(panel_size: Vector2) -> Control:
 		_item_labels.append(item_row)
 
 	return panel
+
+
+func _slot_items(slot_index: int) -> Array:
+	match slot_index:
+		0: return available_weapons
+		1: return available_armors
+		2: return available_accessories
+	return []
 
 
 func _get_available_items_for_slot() -> Array:
@@ -548,7 +610,7 @@ func _create_item_row(item_id: String, index: int) -> Control:
 	var cursor = Label.new()
 	cursor.text = ">" if is_selected else " "
 	cursor.position = Vector2(4, _centered_on_icon(14))
-	cursor.add_theme_font_size_override("font_size", 14)
+	cursor.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	cursor.add_theme_color_override("font_color", Color.YELLOW)
 	cursor.name = "Cursor"
 	row.add_child(cursor)
@@ -570,9 +632,14 @@ func _create_item_row(item_id: String, index: int) -> Control:
 	name_label.position = Vector2(54, 0)
 	name_label.size = Vector2(420, 32)
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	name_label.add_theme_font_size_override("font_size", 12)
+	name_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	name_label.add_theme_color_override("font_color", _get_slot_color(selected_slot))
 	row.add_child(name_label)
+	if _new_at_open.has(item_id):
+		var item_tag := NewItemTag.make(10)
+		item_tag.position = Vector2(54.0 + NewItemTag.text_width(name_label.text, 12) + 8.0, 0)
+		item_tag.size = Vector2(NewItemTag.width(10) + 4.0, 32)
+		row.add_child(item_tag)
 
 	# Stat comparison (union of old + new stats so we catch drops from stats-only-on-old)
 	var stat_mods = item_data.get("stat_mods", {})
@@ -586,9 +653,10 @@ func _create_item_row(item_id: String, index: int) -> Control:
 	var positive_count = 0
 	var negative_count = 0
 
+	var lv: int = character.job_level if character != null else 1
 	for stat_name in all_stats:
-		var new_val = stat_mods.get(stat_name, 0)
-		var current_val = current_mods.get(stat_name, 0)
+		var new_val = Combatant.gear_mod_at_level(str(stat_name), int(stat_mods.get(stat_name, 0)), lv)
+		var current_val = Combatant.gear_mod_at_level(str(stat_name), int(current_mods.get(stat_name, 0)), lv)
 		var diff = new_val - current_val
 
 		if diff > 0:
@@ -608,7 +676,7 @@ func _create_item_row(item_id: String, index: int) -> Control:
 	stats_label.name = "Stats"
 	stats_label.text = stat_text.strip_edges()
 	stats_label.position = Vector2(54, _choice_stats_y())
-	stats_label.add_theme_font_size_override("font_size", 10)
+	stats_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	if positive_count > 0 and negative_count == 0:
 		stats_label.add_theme_color_override("font_color", AccessibilityPalette.bonus())
 	elif negative_count > 0 and positive_count == 0:
@@ -620,15 +688,36 @@ func _create_item_row(item_id: String, index: int) -> Control:
 	# Description. A 12px gap under a 21px stat line painted "(no change)" through this.
 	var desc_label = Label.new()
 	desc_label.name = "Description"
-	desc_label.text = item_data.get("description", "")
-	desc_label.position = Vector2(54, _choice_desc_y())
-	desc_label.add_theme_font_size_override("font_size", 9)
-	desc_label.add_theme_color_override("font_color", DISABLED_COLOR)
+	desc_label.text = str(item_data.get("description", ""))
+	## ANCHORED, not positioned-and-sized. The description had no width and no wrap, so it drew at
+	## CONTENT width: `returned_sword` ends at 897px inside an 800px row, and nothing in this menu
+	## sets clip_contents, so it painted over the border and off a 1280 screen.
+	##
+	## The row is sized by the caller AFTER this returns, so the label's right edge has to FOLLOW
+	## the row rather than take a width assigned here — an assigned width is clamped up to the
+	## minimum size as it stands in that frame, which is the content width at the DEFAULT font
+	## (1499px for this text at 16, against the overridden body size), and `size` keeps the clamped
+	## value after the minimum settles. `clip_text` is what removes the text from the minimum size
+	## at all; without it the overrun behaviour alone cannot hold a width.
+	##
+	## Same shape as ItemsMenu's name label, which is the established idiom here — anchor_right,
+	## offsets, clip_text, ellipsis. Trimmed to one line rather than wrapped because
+	## `_choice_stride()` budgets exactly ONE description line; the full string stays in `text` and
+	## the status screen wraps it.
+	desc_label.anchor_right = 1.0
+	desc_label.offset_left = 54
+	desc_label.offset_top = _choice_desc_y()
+	desc_label.offset_right = -8
+	desc_label.offset_bottom = _choice_desc_y() + _ui_line_height(14)
+	desc_label.clip_text = true
+	desc_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	desc_label.add_theme_font_size_override("font_size", TextScale.scaled(14))
+	desc_label.add_theme_color_override("font_color", SUBTITLE_COLOR)
 	row.add_child(desc_label)
 
-	# Mouse click overlay
+	# Mouse click overlay, anchored to the row: a literal 300 left the right of every choice deaf to the mouse.
 	MenuMouseHelper.make_clickable(row, index, 300, _choice_stride() - 4,
-		_on_equip_item_click.bind(index), _on_equip_item_hover.bind(index))
+		_on_equip_item_click.bind(index), _on_equip_item_hover.bind(index)).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	return row
 
@@ -690,7 +779,7 @@ func _handle_slot_input(event: InputEvent) -> void:
 	"""Handle input in slot selection mode"""
 	# MenuNav, not a raw read: ui_up/ui_down bind the left stick's Y axis as well as the d-pad, and
 	# an axis has no echo flag — so one stick push used to step the cursor five rows.
-	var nav := MenuNav.step(event)
+	var nav := MenuNav.step(event, true)
 	if nav == "ui_up" or nav == "ui_down":
 		_nav_step(nav)
 		get_viewport().set_input_as_handled()
@@ -745,9 +834,23 @@ func _process(delta: float) -> void:
 		_nav_step(action)
 
 
+## Where the pointer stood when a non-mouse step last rebuilt the rows: the fresh row under a STILL pointer fires
+## mouse_entered, and that hover must not snap the selection back. Cleared once the pointer moves.
+var _hover_hold = null
+
+
+## True while the pointer has not moved since a non-mouse step rebuilt the rows; a real move clears the hold.
+func _hover_is_a_still_pointer() -> bool:
+	if _hover_hold != null and get_global_mouse_position() == _hover_hold:
+		return true
+	_hover_hold = null
+	return false
+
+
 ## One owner for a vertical step, called by the press path and the hold path alike. Copying it
 ## into both is how the two drift — the defect class this repo has fixed repeatedly.
 func _nav_step(action: String) -> void:
+	_hover_hold = get_global_mouse_position()
 	var step: int = -1 if action == "ui_up" else 1
 	if mode == Mode.SLOT_SELECT:
 		selected_slot = (selected_slot + step + SLOTS.size()) % SLOTS.size()
@@ -780,7 +883,7 @@ func _handle_item_input(event: InputEvent) -> void:
 	"""Handle input in item selection mode"""
 	var items = _get_available_items_for_slot()
 
-	var nav := MenuNav.step(event)
+	var nav := MenuNav.step(event, true)
 	if nav == "ui_up" or nav == "ui_down":
 		_nav_step(nav)
 		get_viewport().set_input_as_handled()
@@ -789,19 +892,18 @@ func _handle_item_input(event: InputEvent) -> void:
 		_equip_selected_item()
 		get_viewport().set_input_as_handled()
 
+	# The keyboard's west-face key unequips, as the pad's west face does (X is Confirm, read above).
+	elif event is InputEventKey and event.pressed and not event.is_echo() and event.keycode == UNEQUIP_KEY:
+		_unequip_slot()
+		get_viewport().set_input_as_handled()
+
 	elif event.is_action_pressed("ui_cancel") and not event.is_echo():
 		mode = Mode.SLOT_SELECT
 		_build_ui()
 		SoundManager.play_ui("menu_close")
 		get_viewport().set_input_as_handled()
 
-	# Unequip. KEY_X was the ONLY route — a pad player could not unequip at all, on a screen in a
-	# game whose first design principle is that everything works on gamepad. The west face is free
-	# here (ui_accept/ui_cancel take east/south, both shoulders are taken) and is what
-	# AutogrindGridEditor already uses for its remove action.
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_X:
-		_unequip_slot()
-		get_viewport().set_input_as_handled()
+	# Unequip on a pad. The west face is free here (ui_accept/ui_cancel take east/south).
 	elif event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_X:
 		_unequip_slot()
 		get_viewport().set_input_as_handled()
@@ -870,6 +972,15 @@ func _equip_selected_item() -> void:
 		SoundManager.play_ui("menu_error")
 
 
+## Item select spends the X key on unequip. The other ui_cancel binding (Escape) is what still goes back.
+func _back_key_besides_unequip() -> String:
+	for part in InputProfileManager.get_action_key_label("ui_cancel").split(" / "):
+		var key := str(part)
+		if key != "" and key != "X":
+			return key
+	return "Escape"
+
+
 func _unequip_slot() -> void:
 	"""Unequip current slot"""
 	if not character:
@@ -934,7 +1045,7 @@ func _empty_slot_message() -> String:
 
 func _on_slot_hover(slot_index: int) -> void:
 	"""Handle mouse hover on an equipment slot"""
-	if mode != Mode.SLOT_SELECT:
+	if mode != Mode.SLOT_SELECT or _hover_is_a_still_pointer():
 		return
 	if slot_index != selected_slot:
 		selected_slot = slot_index
@@ -952,7 +1063,7 @@ func _on_equip_item_click(index: int) -> void:
 
 func _on_equip_item_hover(index: int) -> void:
 	"""Handle mouse hover on an equipment item"""
-	if mode != Mode.ITEM_SELECT:
+	if mode != Mode.ITEM_SELECT or _hover_is_a_still_pointer():
 		return
 	if index != selected_item_index:
 		selected_item_index = index

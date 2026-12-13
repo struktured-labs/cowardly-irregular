@@ -1,0 +1,87 @@
+extends GutTest
+
+## After the END OF THE ALPHA card, a demo build used to drop the player back into the Whispering
+## Cave, where the deferred Spotlight Unlocked tip then fired (demo 2026-11-30). The card should
+## return to the title instead, without wiping the save or GameState flags.
+
+const GameLoopScript := preload("res://src/GameLoop.gd")
+
+const PRE_BOUNDARY_FLAGS := [
+	"cutscene_flag_prologue_complete", "cutscene_flag_chapter1_complete",
+	"cutscene_flag_chapter2_complete", "cutscene_flag_chapter3_complete",
+	"cutscene_flag_world1_bram_shield_complete", "talked_to_theron", "talked_to_bram_smith",
+	"cutscene_flag_spotlight_unlocked_cleric", "cutscene_flag_spotlight_unlocked_fighter",
+	"cutscene_flag_spotlight_unlocked_mage", "cutscene_flag_spotlight_unlocked_rogue",
+]
+
+var _saved: Dictionary = {}
+var _have_gs: bool = false
+
+
+func before_each() -> void:
+	_have_gs = GameState != null and "game_constants" in GameState
+	if _have_gs:
+		_saved = GameState.game_constants.duplicate(true)
+
+
+func after_each() -> void:
+	if _have_gs:
+		GameState.game_constants = _saved.duplicate(true)
+
+
+func _loop(demo: bool, extra: Dictionary = {}) -> Node:
+	var gl = GameLoopScript.new()
+	add_child_autofree(gl)
+	GameState.game_constants["demo_mode"] = demo
+	for f in PRE_BOUNDARY_FLAGS:
+		GameState.game_constants[f] = true
+	GameState.game_constants["cutscene_flag_rat_king_defeated"] = true
+	GameState.game_constants["cutscene_flag_world1_rat_king_defeat_complete"] = true
+	for k in extra:
+		GameState.game_constants[k] = extra[k]
+	return gl
+
+
+func test_the_finished_handler_returns_to_title_after_the_card() -> void:
+	var src := FileAccess.get_file_as_string("res://src/GameLoop.gd")
+	assert_gt(src.length(), 1000, "CONTROL: read a real file")
+	assert_true(src.contains('if cutscene_id == "demo_end" and _demo_mode():'),
+		"the cutscene-finished handler must branch on the demo end card")
+	assert_true(src.contains("_return_to_title_after_demo_end()"),
+		"and that branch must return to the title")
+	# The resume path is what fired Spotlight Unlocked; the demo-end branch must come first.
+	var fin := src.find('if cutscene_id == "demo_end" and _demo_mode():')
+	var resume := src.find("_resume_exploration_after_cutscene()", fin)
+	assert_gt(fin, 0, "CONTROL: found the demo-end branch")
+	assert_gt(resume, fin, "the title return must run before exploration would resume")
+
+
+func test_returning_to_title_does_not_wipe_progress() -> void:
+	var gl := _loop(true, {"cutscene_flag_demo_end_complete": true})
+	gl._pending_spotlight_unlock_toast = "rogue"
+	gl._current_map_id = "whispering_cave"
+	# A dummy exploration scene so the teardown path has something to free.
+	var cave := Node.new()
+	cave.name = "WhisperingCaveStub"
+	gl.add_child(cave)
+	gl._exploration_scene = cave
+	gl._return_to_title_after_demo_end()
+	await get_tree().process_frame
+	assert_eq(gl.current_state, gl.LoopState.TITLE, "after the card the loop must be on the title screen")
+	assert_true(is_instance_valid(gl._title_screen), "the title screen must be showing")
+	assert_eq(gl._pending_spotlight_unlock_toast, "", "the Spotlight Unlocked tip must not be left to fire")
+	assert_true(bool(GameState.game_constants.get("cutscene_flag_demo_end_complete", false)), "the demo-end flag stays set")
+	assert_true(bool(GameState.game_constants.get("cutscene_flag_rat_king_defeated", false)), "the Rat King flag stays set")
+	assert_true(bool(GameState.game_constants.get("demo_mode", false)), "demo_mode is not cleared")
+	assert_eq(gl.party.size(), 0, "the in-memory party is dropped the way Quit to Title drops it")
+	assert_true(gl._exploration_scene == null or not is_instance_valid(gl._exploration_scene),
+		"the cave scene must be torn down so the player is not left in it")
+
+
+func test_a_non_demo_build_does_not_take_the_title_path() -> void:
+	var gl := _loop(false)
+	# The helper is only called from the demo_end branch, which is also gated on _demo_mode().
+	assert_false(gl._demo_mode(), "CONTROL: this is a normal build")
+	var src := FileAccess.get_file_as_string("res://src/GameLoop.gd")
+	assert_true(src.contains("cutscene_id == \"demo_end\" and _demo_mode()"),
+		"a normal build is excluded from the title return by _demo_mode()")

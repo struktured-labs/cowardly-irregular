@@ -52,12 +52,11 @@ func test_initial_y_offset_uses_line_length_heuristic() -> void:
 
 
 func test_estimated_height_formula_lines_times_16_plus_24() -> void:
-	# Pin the height formula. Each wrapped line is ~16px tall at
-	# font-size 13 (with line spacing). Name label + bubble padding
-	# adds ~24px. Total height = lines * 16 + 24.
+	# Pin the height formula to the pixel-face composition that ships:
+	# each wrapped line is the 14px pixel line (24), plus name + padding (28).
 	var body := _spawn_bubble_body()
-	assert_true(body.contains("var est_height: int = est_lines * 16 + 24"),
-		"est_height = est_lines * 16 + 24 — matches the bubble layout's actual height composition")
+	assert_true(body.contains("var est_height: int = est_lines * 24 + 28"),
+		"est_height = est_lines * 24 + 28 — matches the bubble layout's actual height composition")
 
 
 func test_y_offset_includes_28px_buffer_above_sprite() -> void:
@@ -93,7 +92,10 @@ func test_tween_still_animates_y_by_minus_10() -> void:
 	# Don't regress the tween — it animates a -10px float-up over
 	# the hold_time. With the new dynamic y, the tween animates from
 	# the corrected initial position which is the right behavior.
-	var body := _spawn_bubble_body()
+	## The recipe moved to _start_float so a lift can restart it; _present still starts it.
+	assert_true(_spawn_bubble_body().contains("_start_float()"), "_present must start the float")
+	var src := FileAccess.get_file_as_string("res://src/battle/BattleSpeechBubble.gd")
+	var body := src.substr(src.find("func _start_float"), 900)
 	assert_true(body.contains("tween_property(self, \"position:y\", position.y - _float_px, _hold_time * 0.5)"),
 		"tween must still animate container.position.y upward — preserves the float-up bubble animation")
 	var b := BattleSpeechBubble.new()

@@ -5,6 +5,8 @@ class_name MonsterSpawner
 ## Spawns monsters from the zone pool and keeps them within screen + buffer range
 
 const RoamingMonsterScript = preload("res://src/exploration/RoamingMonster.gd")
+## The elite marker by preload, not via the autoload: a static rule must not need a live singleton to read a const.
+const EncounterSystemScript = preload("res://src/encounters/EncounterSystem.gd")
 
 signal monster_touched(monster_id: String, monster_types: Array, is_elite: bool)
 
@@ -16,6 +18,14 @@ const MIN_MONSTER_SEPARATION: float = 64.0
 const DESPAWN_DISTANCE: float = 640.0
 const SPAWN_BUFFER: float = 480.0
 const CHECK_INTERVAL: float = 3.0
+## A touched roamer's group: up to this many extra copies of its species join it.
+const GROUP_EXTRA_MAX: int = 2
+## Chained encounters (struktured 2026-10-31): enemies one battle holds -- BattleScene has this many enemy_positions.
+const CHAIN_CAPACITY: int = 3
+## A chain never runs longer than this many back-to-back battles; groups past it stay on the field. 4 wiped autobattle 0/20 even in W1 (cowir-autogrind BAL_CHAIN, 2026-11-01).
+const CHAIN_MAX_BATTLES: int = 2
+
+
 ## Per-instance map dimensions (in tiles). Default to the W1 OverworldScene
 ## size (100x70), but each overworld script should call set_map_size with its
 ## own MAP_WIDTH / MAP_HEIGHT after add_child so candidate spawn positions
@@ -171,7 +181,8 @@ func _try_spawn_elite() -> void:
 	monster.elite = true
 	monster.global_position = candidate
 	monster.set_player_ref(_player)
-	monster.touched.connect(_on_monster_touched)
+	monster.ground_check = can_roam
+	monster.touched.connect(_on_monster_touched.bind(monster))
 	_spawn_parent.add_child(monster)
 	_monsters.append(monster)
 
@@ -229,13 +240,19 @@ func _try_spawn_monster() -> void:
 	monster.monster_types = [mid]
 	monster.global_position = candidate
 	monster.set_player_ref(_player)
-	monster.touched.connect(_on_monster_touched)
+	monster.ground_check = can_roam
+	monster.touched.connect(_on_monster_touched.bind(monster))
 	_spawn_parent.add_child(monster)
 	_monsters.append(monster)
 
 
+## Where the player is DRAWN: Mode 7 shows them north of their true point, and a roamer touches them there.
+func _player_seen_pos() -> Vector2:
+	return _player.global_position + RoamingMonsterScript.seen_offset()
+
+
 func _find_spawn_position() -> Vector2:
-	var player_pos = _player.global_position
+	var player_pos = _player_seen_pos()
 	var map_px_w = map_width * TILE_SIZE
 	var map_px_h = map_height * TILE_SIZE
 
@@ -250,11 +267,37 @@ func _find_spawn_position() -> Vector2:
 			continue
 		if _too_close_to_others(candidate):
 			continue
-		if _is_impassable_tile(candidate):
+		if _is_impassable_tile(candidate) or not _host_ground(candidate):
 			continue
 		return candidate
 
 	return Vector2.ZERO
+
+
+const WATER_CROSSERS_PATH: String = "res://data/overworld_water_crossers.json"
+static var _water_crossers: Array = []
+static var _water_crossers_read: bool = false
+
+
+## Species that fly or float may cross water and other ground a walker cannot stand on; the list is data.
+static func crosses_water(species: String) -> bool:
+	if not _water_crossers_read:
+		_water_crossers_read = true
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(WATER_CROSSERS_PATH)) if FileAccess.file_exists(WATER_CROSSERS_PATH) else null
+		if parsed is Dictionary:
+			_water_crossers = parsed.get("species", [])
+	return _water_crossers.has(species)
+
+
+## A roamer's next step: allowed on ground the map says a walker can stand on, or anywhere for a species that crosses water.
+func can_roam(pos: Vector2, species: String) -> bool:
+	return _host_ground(pos) or crosses_water(species)
+
+
+## The owning map's own answer; a map with no such rule allows every step, as before.
+func _host_ground(pos: Vector2) -> bool:
+	var host: Node = get_parent()
+	return host == null or not host.has_method("walker_can_stand") or bool(host.walker_can_stand(pos))
 
 
 func _in_safe_zone(pos: Vector2) -> bool:
@@ -295,7 +338,7 @@ func _too_close_to_others(pos: Vector2) -> bool:
 func _cull_far_monsters() -> void:
 	if not _player or not is_instance_valid(_player):
 		return
-	var player_pos = _player.global_position
+	var player_pos = _player_seen_pos()
 	var alive: Array = []
 	for m in _monsters:
 		if not is_instance_valid(m):
@@ -346,5 +389,87 @@ func _get_valid_pool_for_overworld() -> Array:
 	return ["slime"]
 
 
-func _on_monster_touched(monster_id: String, monster_types: Array, is_elite: bool = false) -> void:
+## The groups that join the fight the touched roamer started, nearest first, and the physics frame they were read on.
+var _chain_joiners: Array = []
+var _chain_frame: int = -1
+
+
+func _on_monster_touched(monster_id: String, monster_types: Array, is_elite: bool = false, toucher: Node = null) -> void:
+	_chain_joiners = chain_joiners_for(toucher, _monsters) if not (is_elite or is_field_elite(monster_id)) else []
+	_chain_frame = Engine.get_physics_frames()
 	monster_touched.emit(monster_id, monster_types, is_elite)
+
+
+## Each alerted roamer other than the toucher joins as its own group, nearest to the toucher first.
+static func chain_joiners_for(toucher: Node, roamers: Array) -> Array:
+	if toucher == null or not is_instance_valid(toucher):
+		return []
+	var near: Array = []
+	for m in roamers:
+		if m == toucher or not is_instance_valid(m) or not m.has_method("can_join_chain") or not m.can_join_chain():
+			continue
+		if is_field_elite(m.monster_id):
+			continue
+		near.append(m)
+	near.sort_custom(func(a, b): return a.global_position.distance_squared_to(toucher.global_position) < b.global_position.distance_squared_to(toucher.global_position))
+	var groups: Array = []
+	for m in near:
+		groups.append(group_for_touch(m.monster_id, false))
+	return groups
+
+
+## GameLoop reads the joiners in the SAME physics frame as the touch; anything older belonged to a battle that never began.
+func take_chain_joiners() -> Array:
+	if _chain_frame != Engine.get_physics_frames():
+		return []
+	var out: Array = _chain_joiners
+	_chain_joiners = []
+	_chain_frame = -1
+	return out
+
+
+## One battle if they fit, else back-to-back: first-fit in order, a group never split, the leader's group in battle one.
+static func pack_chain(groups: Array, capacity: int = CHAIN_CAPACITY, max_battles: int = CHAIN_MAX_BATTLES) -> Array:
+	var links: Array = []
+	for g in groups:
+		if g.is_empty() or g.size() > capacity:
+			continue
+		var placed: bool = false
+		for link in links:
+			if _link_size(link) + g.size() <= capacity:
+				link.append(g)
+				placed = true
+				break
+		if not placed and links.size() < max_battles:
+			links.append([g])
+	return links
+
+
+static func _link_size(link: Array) -> int:
+	var n: int = 0
+	for g in link:
+		n += g.size()
+	return n
+
+
+## The ONE rule for what a touched roamer fights as, shared by all six overworlds (each used to carry a copy).
+## A field elite fights ALONE -- it is the encounter, not the leader of one -- else the species x1..(1+GROUP_EXTRA_MAX).
+static func group_for_touch(monster_id: String, is_elite: bool) -> Array:
+	if is_elite or is_field_elite(monster_id):
+		return [elite_id(monster_id)]
+	var enemies: Array = [monster_id]
+	for _i in range(randi_range(0, GROUP_EXTRA_MAX)):
+		enemies.append(monster_id)
+	return enemies
+
+
+## BestiarySystem is a class_name with STATIC functions, not an autoload: a node lookup here returned null every time,
+## so no monster was ever an elite and field elites spawned with the random duplicates the solo rule exists to prevent.
+static func is_field_elite(monster_id: String) -> bool:
+	return bool(BestiarySystem.get_monster_data(monster_id).get("field_elite", false))
+
+
+## The elite marker rides IN the id, not in a latch: the id travels to EncounterSystem._create_enemy_data whole, so it
+## cannot leak the way a "next encounter is elite" flag would if the battle is blocked (the 2026-09-06 spider wedge).
+static func elite_id(monster_id: String) -> String:
+	return monster_id if monster_id.ends_with(EncounterSystemScript.ELITE_SUFFIX) else monster_id + EncounterSystemScript.ELITE_SUFFIX

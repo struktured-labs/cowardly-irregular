@@ -1,7 +1,7 @@
 extends Node2D
 class_name TavernInterior
 
-## TavernInterior - "The Dancing Tonberry" tavern interior
+## TavernInterior - "The Dancing Lantern" tavern interior
 ## Expanded 28x18 layout: bar zone, dining hall, stage, kitchen, fireside lounge, stairs corner
 ## Shining Force III / Breath of Fire aesthetic — warm candle-lit, deeply textured, lived-in
 
@@ -24,11 +24,6 @@ var decorations: Node2D
 var controller: Node
 
 ## Dancing girl animation
-var dancer_sprite: Sprite2D
-var _dancer_frames: Array[ImageTexture] = []
-var _anim_frame: int = 0
-var _anim_timer: float = 0.0
-const ANIM_SPEED: float = 0.15
 
 ## Fireplace flicker animation
 var _fire_sprite: Sprite2D
@@ -37,6 +32,8 @@ var _fire_frame: int = 0
 var _fire_timer: float = 0.0
 const FIRE_ANIM_SPEED: float = 0.08
 var _fireplace_light: PointLight2D
+## Each drawn fire frame's heat (manifest), so the light pulses with the drawing; empty for the procedural flame.
+var _fire_heat: Array[float] = []
 
 ## Sleeping dog breathing
 var _dog_sprite: Sprite2D
@@ -102,6 +99,7 @@ var _piano_playing: bool = false
 ## Every row is exactly MAP_WIDTH (28) characters — pre-fix rows 1-15 had 3
 ## trailing chars past 28 (`.W`/`WW`) that the render loop silently truncated;
 ## test_village_map_data_ragged_row_lint didn't cover interiors, so it slipped.
+const SOLID_GLYPHS := "BTKHU"
 const TAVERN_LAYOUT = [
 	"WWWWWWWWWWWWWWWWWWWWWWWWWWWW",
 	"W..........................W",
@@ -134,10 +132,10 @@ func _ready() -> void:
 	_init_tile_seeds()
 	_setup_tilemap()
 	_setup_decorations()
-	_setup_dancer()
 	_setup_npcs()
 	# msg 2764: NPC-vs-furniture sweep (shared with BaseInterior + InnInterior + ShopInterior).
 	InteriorPlacementSweep.sweep(self, npcs, decorations, TAVERN_LAYOUT, "tavern_interior")
+	InteriorStroll.assign.call_deferred(self, npcs, decorations, TAVERN_LAYOUT)
 	_setup_transitions()
 	_setup_player()
 	_setup_camera()
@@ -146,10 +144,10 @@ func _ready() -> void:
 	# Cold start has nothing to inherit; this room exists only in Harmonia.
 	if SoundManager:
 		SoundManager.play_area_music("interior_tavern", 0.0, "harmonia_village")
+	InteriorWalls.build(self, TAVERN_LAYOUT, SOLID_GLYPHS)
 
 
 func _process(delta: float) -> void:
-	_animate_dancer(delta)
 	_animate_fire(delta)
 	_animate_dog(delta)
 	_animate_cook(delta)
@@ -200,7 +198,19 @@ func _setup_tilemap() -> void:
 	_generate_floor()
 
 
+## The tile kinds the art seam knows (InteriorArt.TILE_KINDS) by this room's variant name; the rest stay painted.
+const _DRAWN_TILES := {"wood": ["floor", "_draw_floor_tile"], "wall": ["wall", "_draw_wall_tile"], "hearth": ["hearth", "_draw_hearth_floor"]}
+
+
+## True when art draws this room's back wall (InteriorArt "back_wall_tavern" or a wider key).
+func back_wall_drawn() -> bool:
+	return InteriorArt.path("back_wall", "tavern") != ""
+
+
 func _make_floor_source(variant: String) -> TileSetAtlasSource:
+	if _DRAWN_TILES.has(variant):
+		var kind: Array = _DRAWN_TILES[variant]
+		return InteriorArt.source(InteriorArt.tile(kind[0], "tavern", Callable(self, kind[1])))
 	var src = TileSetAtlasSource.new()
 	var img = Image.create(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGBA8)
 	match variant:
@@ -412,24 +422,29 @@ func _generate_floor() -> void:
 		var row_str = TAVERN_LAYOUT[y]
 		for x in range(MAP_WIDTH):
 			if x >= row_str.length():
-				tilemap.set_cell(Vector2i(x, y), 1, Vector2i(0, 0))
+				_set_tile(x, y, 1)
 				continue
 			var ch = row_str[x]
 			match ch:
 				"W":
-					tilemap.set_cell(Vector2i(x, y), 1, Vector2i(0, 0))
+					_set_tile(x, y, 1)
 				"S":
-					tilemap.set_cell(Vector2i(x, y), 2, Vector2i(0, 0))
+					_set_tile(x, y, 2)
 				"K":
-					tilemap.set_cell(Vector2i(x, y), 3, Vector2i(0, 0))
+					_set_tile(x, y, 3)
 				"H":
-					tilemap.set_cell(Vector2i(x, y), 4, Vector2i(0, 0))
+					_set_tile(x, y, 4)
 				"D":
-					tilemap.set_cell(Vector2i(x, y), 5, Vector2i(0, 0))
+					_set_tile(x, y, 5)
 				"U":
-					tilemap.set_cell(Vector2i(x, y), 6, Vector2i(0, 0))
+					_set_tile(x, y, 6)
 				_:
-					tilemap.set_cell(Vector2i(x, y), 0, Vector2i(0, 0))
+					_set_tile(x, y, 0)
+
+
+## A drawn tile is a pattern the map samples by position; a painted one is a single cell.
+func _set_tile(x: int, y: int, source_id: int) -> void:
+	tilemap.set_cell(Vector2i(x, y), source_id, InteriorArt.cell_in(tilemap, source_id, Vector2i(x, y)))
 
 
 # ---------------------------------------------------------------------------
@@ -439,6 +454,11 @@ func _generate_floor() -> void:
 func _setup_decorations() -> void:
 	decorations = Node2D.new()
 	decorations.name = "Decorations"
+	# On a floor layer over the tiles, not among the decorations: the strip rises one tile above the map.
+	var floor_pieces := Node2D.new()
+	floor_pieces.name = "FloorPieces"
+	add_child(floor_pieces)
+	InteriorArt.back_wall(floor_pieces, "tavern", MAP_WIDTH)
 	add_child(decorations)
 
 	_create_bar_counter()
@@ -447,7 +467,9 @@ func _setup_decorations() -> void:
 	_create_piano()
 	_create_fireplace()
 	_create_kitchen_area()
-	_create_wall_banner()
+	# A drawn back wall carries its own banner and wall art: the painted ones would cover or double them.
+	if not back_wall_drawn():
+		_create_wall_banner()
 	_create_wall_art()
 	_create_stairs_archway()
 	_create_floor_clutter()
@@ -603,6 +625,8 @@ const STAGE_ROW_FIRST := 2
 const STAGE_ROW_LAST := 4
 const STAGE_CENTER_X := (STAGE_COL_FIRST + STAGE_COL_LAST + 1) / 2.0  # 20.0
 const STAGE_CENTER_Y := (STAGE_ROW_FIRST + STAGE_ROW_LAST + 1) / 2.0  # 3.5
+## Aria's mark: the stage's centre column, in the middle of its front row.
+const ARIA_STAGE_CELL := Vector2(STAGE_CENTER_X, STAGE_ROW_LAST + 0.5)
 
 
 ## Warm footlight strip along the stage lip — reads as a raised platform
@@ -987,6 +1011,12 @@ func _create_fireplace() -> void:
 	_fire_sprite.position = Vector2(11.5 * TILE_SIZE, 12.0 * TILE_SIZE)
 	_fire_sprite.z_index = 5
 	_generate_fire_frames()
+	var drawn := InteriorArt.strip("hearth_fire", "tavern")
+	if not drawn.is_empty():
+		_fire_frames.assign(drawn["frames"])
+		_fire_heat.assign(drawn["heat"])
+		# Bottom row on the ash bed (the mantle's firebox floor, 12.5 tiles down).
+		_fire_sprite.position = Vector2(11.5 * TILE_SIZE, 12.5 * TILE_SIZE - _fire_frames[0].get_height() / 2.0)
 	if _fire_frames.size() > 0:
 		_fire_sprite.texture = _fire_frames[0]
 	fp_node.add_child(_fire_sprite)
@@ -1084,6 +1114,8 @@ func _flicker_fireplace_light(delta: float) -> void:
 	_flicker_time += delta
 	var base_energy = 0.8
 	var flicker = sin(_flicker_time * 11.3) * 0.1 + sin(_flicker_time * 7.1) * 0.06
+	if _fire_frame < _fire_heat.size():
+		flicker = base_energy * 1.5 * (_fire_heat[_fire_frame] - 1.0) + sin(_flicker_time * 11.3) * 0.03
 	_fireplace_light.energy = base_energy + flicker
 
 
@@ -1606,6 +1638,7 @@ func _create_wall_banner() -> void:
 	banner.texture = ImageTexture.create_from_image(img)
 	banner.position = Vector2(13.5 * TILE_SIZE, 1.5 * TILE_SIZE)
 	banner.z_index = 2
+	banner.name = "WallBanner"
 	decorations.add_child(banner)
 
 
@@ -1614,9 +1647,10 @@ func _create_wall_banner() -> void:
 # ---------------------------------------------------------------------------
 
 func _create_wall_art() -> void:
-	_create_framed_painting(Vector2(7 * TILE_SIZE, 1.5 * TILE_SIZE))
-	_create_dartboard(Vector2(19 * TILE_SIZE, 1.5 * TILE_SIZE))
-	_create_hung_copper_pots(Vector2(24 * TILE_SIZE, 1.2 * TILE_SIZE))
+	if not back_wall_drawn():
+		_create_framed_painting(Vector2(7 * TILE_SIZE, 1.5 * TILE_SIZE))
+		_create_dartboard(Vector2(19 * TILE_SIZE, 1.5 * TILE_SIZE))
+		_create_hung_copper_pots(Vector2(24 * TILE_SIZE, 1.2 * TILE_SIZE))
 	_create_weapon_rack(Vector2(1.2 * TILE_SIZE, 6.5 * TILE_SIZE))
 
 
@@ -1662,6 +1696,7 @@ func _create_framed_painting(pos: Vector2) -> void:
 	frame_sp.texture = ImageTexture.create_from_image(img)
 	frame_sp.position = pos
 	frame_sp.z_index = 2
+	frame_sp.name = "WallPainting"
 	decorations.add_child(frame_sp)
 
 
@@ -1713,6 +1748,7 @@ func _create_dartboard(pos: Vector2) -> void:
 	dart_sp.texture = ImageTexture.create_from_image(img)
 	dart_sp.position = pos
 	dart_sp.z_index = 2
+	dart_sp.name = "Dartboard"
 	decorations.add_child(dart_sp)
 
 
@@ -1769,6 +1805,7 @@ func _create_hung_copper_pots(pos: Vector2) -> void:
 	pots_sp.texture = ImageTexture.create_from_image(img)
 	pots_sp.position = pos
 	pots_sp.z_index = 2
+	pots_sp.name = "CopperPots"
 	decorations.add_child(pots_sp)
 
 
@@ -2057,138 +2094,6 @@ func _create_light_texture(size: int = 256) -> ImageTexture:
 
 
 # ---------------------------------------------------------------------------
-# ---------------------------------------------------------------------------
-# Dancer
-# ---------------------------------------------------------------------------
-
-func _setup_dancer() -> void:
-	dancer_sprite = Sprite2D.new()
-	dancer_sprite.name = "DancingGirl"
-	# Anchored to the stage's derived centre rather than a matching literal —
-	# a hardcoded 20 would silently stop tracking if the stage ever moves.
-	dancer_sprite.position = Vector2(STAGE_CENTER_X * TILE_SIZE, STAGE_CENTER_Y * TILE_SIZE)
-	dancer_sprite.z_index = 10
-	add_child(dancer_sprite)
-	_generate_dancer_sprites()
-
-
-func _generate_dancer_sprites() -> void:
-	_dancer_frames.clear()
-	# Same four PNGs VillageBar and Aria already share. All-or-nothing, then the 32x48 draw.
-	if _try_load_artist_dancer_frames():
-		if _dancer_frames.size() > 0 and dancer_sprite != null:
-			dancer_sprite.texture = _dancer_frames[0]
-		return
-	for frame in range(4):
-		var image = Image.create(32, 48, false, Image.FORMAT_RGBA8)
-		_draw_dancer(image, frame)
-		_dancer_frames.append(ImageTexture.create_from_image(image))
-	if _dancer_frames.size() > 0 and dancer_sprite != null:
-		dancer_sprite.texture = _dancer_frames[0]
-
-
-## `paths` empty means OverworldNPC.DANCER_FRAME_PATHS. A short or missing set loads nothing.
-func _try_load_artist_dancer_frames(paths: Array = []) -> bool:
-	if paths.is_empty():
-		paths = OverworldNPC.DANCER_FRAME_PATHS
-	if paths.size() != 4:
-		return false
-	var loaded: Array[ImageTexture] = []
-	for path in paths:
-		if not ResourceLoader.exists(str(path)):
-			return false
-		var tex: Texture2D = load(str(path))
-		if tex == null:
-			return false
-		var img: Image = tex.get_image()
-		if img == null:
-			return false
-		loaded.append(ImageTexture.create_from_image(img))
-	for tex in loaded:
-		_dancer_frames.append(tex)
-	return true
-
-
-func _draw_dancer(image: Image, frame: int) -> void:
-	image.fill(Color.TRANSPARENT)
-
-	var skin         = Color(0.95, 0.80, 0.70)
-	var hair         = Color(0.85, 0.65, 0.25)
-	var dress        = Color(0.85, 0.25, 0.35)
-	var dress_light  = Color(0.95, 0.45, 0.55)
-	var dress_sparkle= Color(1.0, 0.9, 0.5)
-
-	var arm_angle   = sin(frame * PI / 2) * 6
-	var leg_angle   = cos(frame * PI / 2) * 4
-	var body_sway   = sin(frame * PI / 2) * 3
-	var hair_flow   = sin(frame * PI / 2 + 0.5) * 4
-
-	var cx = 16 + int(body_sway)
-
-	# Head
-	for y in range(4, 14):
-		for x in range(cx - 5, cx + 5):
-			if x >= 0 and x < 32:
-				image.set_pixel(x, y, skin)
-
-	# Hair
-	for y in range(0, 12):
-		for x in range(cx - 6, cx + 6):
-			if x >= 0 and x < 32 and y < 10:
-				image.set_pixel(x, y, hair)
-
-	# Side hair waves
-	for y in range(6, 22):
-		var hx = cx + 6 + int(hair_flow)
-		if hx >= 0 and hx < 32:
-			image.set_pixel(hx, y, hair)
-		hx = cx - 7 - int(hair_flow)
-		if hx >= 0 and hx < 32:
-			image.set_pixel(hx, y, hair)
-
-	# Dress body
-	for y in range(14, 40):
-		var dress_width = 6 if y < 24 else 8 + (y - 24) / 3
-		for x in range(cx - dress_width, cx + dress_width):
-			if x >= 0 and x < 32:
-				var c = dress if (x + y) % 3 != 0 else dress_light
-				if (x + y + frame * 5) % 11 == 0:
-					c = dress_sparkle
-				image.set_pixel(x, y, c)
-
-	# Arms
-	var left_arm_x = cx - 8 + int(arm_angle)
-	var right_arm_x = cx + 7 - int(arm_angle)
-	for y in range(16, 26):
-		if left_arm_x >= 0 and left_arm_x < 32:
-			image.set_pixel(left_arm_x, y, skin)
-			if left_arm_x + 1 < 32:
-				image.set_pixel(left_arm_x + 1, y, skin)
-		if right_arm_x >= 0 and right_arm_x < 32:
-			image.set_pixel(right_arm_x, y, skin)
-			if right_arm_x - 1 >= 0:
-				image.set_pixel(right_arm_x - 1, y, skin)
-
-	# Legs
-	var left_leg_x = cx - 4 + int(leg_angle)
-	var right_leg_x = cx + 3 - int(leg_angle)
-	for y in range(40, 48):
-		if left_leg_x >= 0 and left_leg_x < 32:
-			image.set_pixel(left_leg_x, y, skin)
-		if right_leg_x >= 0 and right_leg_x < 32:
-			image.set_pixel(right_leg_x, y, skin)
-
-
-func _animate_dancer(delta: float) -> void:
-	_anim_timer += delta
-	if _anim_timer >= ANIM_SPEED:
-		_anim_timer -= ANIM_SPEED
-		_anim_frame = (_anim_frame + 1) % _dancer_frames.size()
-		if dancer_sprite and _dancer_frames.size() > 0:
-			dancer_sprite.texture = _dancer_frames[_anim_frame]
-
-
-# ---------------------------------------------------------------------------
 # NPCs
 # ---------------------------------------------------------------------------
 
@@ -2197,9 +2102,25 @@ func _setup_npcs() -> void:
 	npcs.name = "NPCs"
 	add_child(npcs)
 
+	# After Mordaine: the tavern has heard the Chancellor is gone. Reads every flag namespace, like the spine gate.
+	var _gs = get_node_or_null("/root/GameState")
+	var _chancellor_gone: bool = _gs != null and _gs.is_story_flag_set("world1_mordaine_defeated")
+	var _osric_after_chancellor := [
+		"Osric: *sets down the glass* So. The Chancellor.",
+		"Osric: Half this room drank to her health every quarter-day. Mandatory toast. It was on a notice.",
+		"Osric: The notice is still up. Nobody's toasted anything since. Nobody knows what you toast INSTEAD.",
+		"Osric: *pours one, slides it to an empty stool* That's for whoever kept her ledger. They'll be in. They always come in eventually."
+	]
+	var _henryk_after_chancellor := [
+		"Guard Henryk: Off duty. Still off duty. Possibly permanently.",
+		"Guard Henryk: Six years I said nothing ever happens here. Then something happened, up at the castle, and I was HERE.",
+		"Guard Henryk: The captain says all our orders came from her desk. Even the ones about standing still.",
+		"Guard Henryk: So who signs my orders now? *drinks* Nobody. Which means I'm finally doing exactly what I was told."
+	]
+
 	# --- Bar zone ---
-	_create_npc("Osric", "bartender", Vector2(2.5, 4), [
-		"Osric: Welcome to The Dancing Tonberry!",
+	_create_npc("Osric", "bartender", Vector2(1.5, 3.5), _osric_after_chancellor if _chancellor_gone else [
+		"Osric: Welcome to The Dancing Lantern!",
 		"Osric: What'll it be? Mead? Ale? Liquid courage?",
 		"Osric: *polishes glass* The cave's been... hungry lately.",
 		"Osric: Some say the monsters are learning. Adapting.",
@@ -2207,7 +2128,7 @@ func _setup_npcs() -> void:
 		"Osric: But push too hard... and it pushes back. *chuckles darkly*"
 	])
 
-	_create_npc("Old Mack", "villager", Vector2(4, 5), [
+	_create_npc("Old Mack", "villager", Vector2(5.5, 4.5), [
 		"Old Mack: *slurring* Hic... another one bites the cave...",
 		"Old Mack: You know what's funny? I was an adventurer once.",
 		"Old Mack: Spent WEEKS grinding those rats. Weeks!",
@@ -2218,7 +2139,8 @@ func _setup_npcs() -> void:
 	])
 
 	# --- Stage ---
-	_create_npc("Aria", "dancer", Vector2(21, 5), [
+	## The one dancer (struktured 2026-11-20): Aria performs on the stage's front row, where the floor in front can still talk to her.
+	_create_npc("Aria", "dancer", ARIA_STAGE_CELL, [
 		"Aria: *graceful curtsy* Welcome, hero~",
 		"Aria: I dance to lift spirits... and to forget.",
 		"Aria: My brother went into the cave. He was a 'Scriptweaver.'",
@@ -2229,7 +2151,7 @@ func _setup_npcs() -> void:
 	])
 
 	# --- Main dining hall ---
-	_create_npc("Sir Reginald", "knight", Vector2(5, 7), [
+	_create_npc("Sir Reginald", "knight", Vector2(6.5, 6.5), [
 		"Sir Reginald: *hiccup* Brave Sir Reginald, they called me!",
 		"Sir Reginald: I once MANUALLY fought every battle. Every. One.",
 		"Sir Reginald: No scripts! No automation! Pure skill!",
@@ -2240,7 +2162,7 @@ func _setup_npcs() -> void:
 		"Sir Reginald: *stares into mug* The cave learns, friend. It learns."
 	])
 
-	_create_npc("Martha", "villager", Vector2(15, 7), [
+	_create_npc("Martha", "villager", Vector2(16.5, 6.5), [
 		"Martha: Did you hear about the Time Mage?",
 		"Martha: They say he can UNDO death itself!",
 		"Martha: Rewinding saves, erasing mistakes...",
@@ -2249,10 +2171,10 @@ func _setup_npcs() -> void:
 		"Martha: Too many, and reality starts to... glitch.",
 		"Martha: *whispers* I've seen adventurers flicker.",
 		"Martha: Here one moment, gone the next. Like they never existed."
-	])
+	], "young_woman")
 
 	# Traveling minstrel with lute at table
-	_create_npc("Melody", "bard", Vector2(11, 13), [
+	_create_npc("Melody", "bard", Vector2(10.5, 13.5), [
 		"Melody: *strumming lute* Care for a song, traveler?",
 		"Melody: I compose ballads of brave autobattlers~",
 		"Melody: 'The Hero Who Slept Through Victory'...",
@@ -2264,7 +2186,7 @@ func _setup_npcs() -> void:
 	])
 
 	# Drunk patron slumped at table
-	_create_npc("Barfton", "villager", Vector2(15, 13), [
+	_create_npc("Barfton", "villager", Vector2(16.5, 12.5), [
 		"Barfton: *face down* zzzz...",
 		"Barfton: ...",
 		"Barfton: hm? oh. you. *blinks*",
@@ -2273,7 +2195,7 @@ func _setup_npcs() -> void:
 	])
 
 	# Two-person gambling / dice game
-	_create_npc("Knuckles", "rogue", Vector2(5, 13), [
+	_create_npc("Knuckles", "rogue", Vector2(6.5, 12.5), [
 		"Knuckles: Eyes on the dice, friend. Eyes on the dice.",
 		"Knuckles: Ten gold says the next roll is a double.",
 		"Knuckles: I've been tracking the RNG for three hours.",
@@ -2285,10 +2207,10 @@ func _setup_npcs() -> void:
 		"Dewey: He says that EVERY time. And I keep losing.",
 		"Dewey: There's definitely something wrong with these dice.",
 		"Dewey: ...or with me. Hard to tell at this point."
-	])
+	], "young_man")
 
 	# Off-duty guard nursing a drink
-	_create_npc("Guard Henryk", "knight", Vector2(11, 7), [
+	_create_npc("Guard Henryk", "knight", Vector2(12.5, 6.5), _henryk_after_chancellor if _chancellor_gone else [
 		"Guard Henryk: Off duty. Don't look at me.",
 		"Guard Henryk: ...fine. You want to know why I drink?",
 		"Guard Henryk: I've guarded this village for six YEARS.",
@@ -2299,7 +2221,7 @@ func _setup_npcs() -> void:
 	])
 
 	# Mysterious patron
-	_create_npc("???", "mysterious", Vector2(24, 13), [
+	_create_npc("???", "mysterious", Vector2(24.5, 12.5), [
 		"???: ...",
 		"???: You can see me?",
 		"???: Most walk right past. Too busy grinding.",
@@ -2313,13 +2235,18 @@ func _setup_npcs() -> void:
 	])
 
 
-func _create_npc(npc_name: String, npc_type: String, grid_pos: Vector2, dialogue: Array) -> void:
+func _create_npc(npc_name: String, npc_type: String, grid_pos: Vector2, dialogue: Array, archetype: String = "") -> void:
 	var OverworldNPCScript = load("res://src/exploration/OverworldNPC.gd")
 	if OverworldNPCScript:
 		var npc = OverworldNPCScript.new()
 		npc.npc_name = npc_name
 		npc.npc_type = npc_type
 		npc.dialogue_lines = dialogue
+		npc.performs = npc_type == "dancer"
+		if npc.performs:
+			npc.set_meta(InteriorPlacementSweep.KEEPS_MARK, true)  ## the stage is furniture to the sweep; she is on it on purpose
+		if archetype != "":
+			npc.sprite_archetype = archetype  ## pinned: the name-hash pair can draw the other sex
 		npc.position = grid_pos * TILE_SIZE
 		npcs.add_child(npc)
 	else:
@@ -2433,7 +2360,7 @@ func _setup_camera() -> void:
 	camera.position_smoothing_speed = 8.0
 
 	camera.limit_left = 0
-	camera.limit_top = 0
+	camera.limit_top = -TILE_SIZE if back_wall_drawn() else 0  # a drawn back wall rises one tile above the map
 	camera.limit_right = MAP_WIDTH * TILE_SIZE
 	camera.limit_bottom = MAP_HEIGHT * TILE_SIZE
 
@@ -2462,9 +2389,19 @@ func _setup_controller() -> void:
 # Piano interaction (unchanged from original)
 # ---------------------------------------------------------------------------
 
+## OverworldController only calls interact(). A callback stored as meta is never dispatched.
+class PianoZone extends Area2D:
+	var on_interact: Callable = Callable()
+
+	func interact(_player: Node2D) -> void:
+		if on_interact.is_valid():
+			on_interact.call()
+
+
 func _create_piano_interactable() -> void:
-	var piano_area = Area2D.new()
+	var piano_area := PianoZone.new()
 	piano_area.name = "PianoInteractable"
+	piano_area.on_interact = _on_piano_interact
 	piano_area.position = Vector2(25 * TILE_SIZE, 15 * TILE_SIZE)
 
 	var collision = CollisionShape2D.new()
@@ -2535,34 +2472,65 @@ func _show_piano_fail_dialogue() -> void:
 	_show_dialogue(message)
 
 
-func _show_dialogue(text: String) -> void:
-	var dialogue = Control.new()
-	dialogue.z_index = 100
+const DIALOGUE_FONT := 14
+const DIALOGUE_MIN := Vector2(300, 60)  ## the authored panel; it only grows when the scaled text needs it
+const DIALOGUE_PAD := 10.0
+## WORD_SMART's own break rule (QuestTracker.WRAP_FLAGS): the default flags count fewer lines than the label draws.
+const WRAP_FLAGS := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+
+
+## The panel at the live Text Size, grown to its wrapped text (never below the authored 300x60 scaled).
+static func dialogue_size(text: String) -> Vector2:
+	var k := float(TextScale.scaled(DIALOGUE_FONT)) / float(DIALOGUE_FONT)
+	var w := DIALOGUE_MIN.x * k
+	var font: Font = UiFont.display()
+	# Floored: a Label wraps a line wider than its box, while this measure lets a line a fraction wider stay (345 px in 344.6 at 1.25x).
+	var h: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, floorf(w - DIALOGUE_PAD * 2.0 * k), TextScale.scaled(DIALOGUE_FONT), -1, WRAP_FLAGS).y if font else 0.0
+	return Vector2(w, maxf(DIALOGUE_MIN.y * k, h + DIALOGUE_PAD * 2.0 * k))
+
+
+## ON A CANVASLAYER, like the Inn's rest panel (its 2026-07-25 fix): parented to this Node2D, the panel's
+## screen numbers were read as WORLD coordinates and the camera left it behind.
+func _make_dialogue_layer(text: String) -> CanvasLayer:
+	var k := float(TextScale.scaled(DIALOGUE_FONT)) / float(DIALOGUE_FONT)
+	var layer := CanvasLayer.new()
+	layer.name = "TavernDialogueLayer"
+	layer.layer = 60
+	var holder := Control.new()
+	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(holder)
 
 	var panel = Panel.new()
-	panel.position = Vector2(100, 280)
-	panel.size = Vector2(300, 60)
-
+	panel.size = dialogue_size(text)
+	panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	panel.position = Vector2(-panel.size.x / 2.0, 96)
 	var style = StyleBoxFlat.new()
 	style.bg_color = Color(0.1, 0.1, 0.2, 0.95)
 	style.border_color = Color(0.8, 0.8, 0.9)
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(4)
 	panel.add_theme_stylebox_override("panel", style)
-	dialogue.add_child(panel)
+	holder.add_child(panel)
 
 	var label = Label.new()
-	label.text = text
-	label.position = Vector2(110, 290)
-	label.size = Vector2(280, 50)
-	label.add_theme_font_size_override("font_size", 12)
-	label.add_theme_color_override("font_color", Color.WHITE)
+	# Wrap before size, text last: a Label holding its text unwrapped clamps its width to the whole line.
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dialogue.add_child(label)
+	label.position = Vector2(DIALOGUE_PAD, DIALOGUE_PAD) * k
+	label.size = panel.size - Vector2(DIALOGUE_PAD, DIALOGUE_PAD) * 2.0 * k
+	label.add_theme_font_size_override("font_size", TextScale.scaled(DIALOGUE_FONT))
+	label.add_theme_color_override("font_color", Color.WHITE)
+	label.text = text
+	panel.add_child(label)
+	return layer
 
-	add_child(dialogue)
+
+func _show_dialogue(text: String) -> void:
+	var layer := _make_dialogue_layer(text)
+	add_child(layer)
 	await get_tree().create_timer(2.0).timeout
-	dialogue.queue_free()
+	if is_instance_valid(layer):
+		layer.queue_free()
 
 
 ## Regressed during the 28×18 expansion (cowir-overworld village-
@@ -2589,3 +2557,8 @@ func set_player_job(job_name: String) -> void:
 func set_player_appearance(leader) -> void:
 	if player and player.has_method("set_appearance_from_leader"):
 		player.set_appearance_from_leader(leader)
+
+
+## Not a BaseInterior, so GameLoop's deriver asks this directly; without it an autogrind ending here played the field bed.
+func _get_music_track() -> String:
+	return "interior_tavern"

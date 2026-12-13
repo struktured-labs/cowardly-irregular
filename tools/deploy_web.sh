@@ -20,6 +20,7 @@
 # the thing that pushes to itch.io; struktured's standing rule is that a publish needs
 # explicit per-deploy approval, and a default that publishes puts that rule one typo away.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/xvfb_guard.sh"  # /tmp-space + WAYLAND guard (cowardly-irregular#515)
 cd "$(cd "$(dirname "$0")/.." && pwd)"
 
 # --gates-only runs every LOCAL gate and stops before anything outward-facing. Parsed before
@@ -68,8 +69,15 @@ else
     exit 5
 fi
 ITCH_TARGET="struktured/cowardly-irregular:web"
-PCK_LIMIT=199000000   # itch refuses HTML5 embeds with any file >= 200 MB
+# itch.io official HTML5 ZIP limits (https://itch.io/docs/creators/html5):
+#   * no single extracted file greater than 200 MB
+#   * all extracted content not greater than 500 MB
+#   * not more than 1,000 extracted files
+# PCK_LIMIT stays the per-file gate (199,000,000 B safety margin). The 500 MB
+# total is what lets 96k music live in sibling index.music.N.pck files.
+PCK_LIMIT=199000000   # itch refuses HTML5 embeds with any extracted file >= 200 MB
 PCK_WARN=180000000    # early-warning band: plan the next diet before it bites
+TOTAL_LIMIT=490000000 # 500 MB official total, 10 MB safety margin
 # The threshold a returning PLAYER feels, and it is BELOW both of the above: chromium serves a
 # resource of 167,772,160 B from cache on reload and re-fetches anything larger (measured
 # 2026-09-11/12 at default and 2 GB disk cache; a synthetic file at the pck's exact size behaves
@@ -82,15 +90,28 @@ PCK_CACHE_LINE=167772160
 # drops every music exclusion from its own copy of that file, so editing it changes nothing on web.
 # A variable rather than a literal: the previous code passed 48 in one place and PRINTED "48 kbps
 # tier" in another, two spellings of one number that a change updates separately.
-WEB_AUDIO_KBPS="${WEB_AUDIO_KBPS:-40}"
+# 2026-11-02, cowir-main 21346 (struktured: "pick whatever for web, I don't care"): 40 -> 32, measured by
+# @cowir-music on all 162 masters (82.54 -> 72.56 MiB of tier, ~10 MiB back on web) to fit the W1 interiors.
+# THIS LINE IS THE ONE HOME: publish_all.sh and make_web_audio.sh both READ it, neither carries its own.
+# 2026-12-01 (struktured approved, cowir-main): 32 -> 24 for the WEB tier only, to fit .861 + boss voice
+# lines under PCK_LIMIT (single-pck era). 2026-12-05 (struktured: pack as much quality as itch
+# allows): music is split into index.music.N.pck so the 200 MB cap is per file and the ZIP can
+# use the 500 MB total; the default is the 96k desktop masters (copied, not re-encoded). Desktop
+# is untouched. 24k @ 22050 remains the last rung of the ladder if a future library overflows.
+# 2026-12-06 (cowir-main, Tesla tab crash): back to 24 — every web pck is preloaded into tab memory, and 96k (+182 MB) killed New Game under a ~1.75 GB cap.
+WEB_AUDIO_KBPS="${WEB_AUDIO_KBPS:-24}"
 # The web-only VOICE tier (tools/make_web_voice.sh): party voice lines re-encoded for the web pck.
-# 0 = OFF — voice ships at master quality, as it always has. The encoding is @cowir-sfx's call;
+# 0 = OFF — voice ships at master quality. The encoding is @cowir-sfx's call;
 # it is set HERE and nowhere else. Measured on 211 clips: 24000 Hz at 32 or 40 kbps decode clean;
 # 32000/48000 Hz at 48 kbps put bad granule positions in 11-13 clips and are refused by the tool.
-# ON since this commit: @cowir-sfx's pick, 2026-09-25 — 24 kHz / 40 kbps (codec SNR 21.9 dB vs the
-# master, worst 21.0; the Chatterbox engine outputs 24 kHz, so nothing above 12 kHz exists to keep).
-WEB_VOICE_KBPS="${WEB_VOICE_KBPS:-40}"
+# 2026-09-25 @cowir-sfx: 24 kHz / 40 kbps. 2026-12-01 (struktured approved): 40 -> 32 at 24 kHz.
+# 2026-12-05 (struktured: pack as much quality as itch allows): default is 0, master quality,
+# now that music lives in sibling pcks and the ZIP can use itch's 500 MB total (measured
+# master-voice export: 390,687,346 B / 372.59 MiB extracted, under the 490 MB gate).
+# 32k @ 24000 remains the diet rung if a future library overflows the total.
+WEB_VOICE_KBPS="${WEB_VOICE_KBPS:-0}"
 WEB_VOICE_AR="${WEB_VOICE_AR:-24000}"
+
 # Gate 3b-voice's bands: packed .oggvorbisstr bytes / staged tier bytes, per clip and median.
 # MEASURED, not borrowed from music: a real stage export of .490 with a 32 kbps / 24 kHz tier gave
 # 205 clips at min 1.102 · median 1.113 · max 1.134 (music at 40k: median 1.064). The stage-vs-tier
@@ -530,13 +551,53 @@ _PCK_REPORT="$(cd "$(dirname "$0")" && pwd)/pck_cache_report.sh"
 # caches the pck. Without it the report printed "re-downloads EVERY visit" unconditionally --
 # including in the .334 chain, the release that stopped it being true.
 "$_PCK_REPORT" "$PCK" "$PCK_CACHE_LINE" "$PCK_WARN" "$PCK_LIMIT" builds/web
+## WHAT the pack is made of, on every web build (cowir-main 21082): the report above says how big and how
+## much headroom; tools/pck_budget.py --summary reads the pck's own table and says where it goes (at .754:
+## audio 63%, textures 26%), so a release that eats headroom names its own culprit. A REPORT, never a gate:
+## PCK_LIMIT/PCK_WARN own the verdicts. Its --selftest runs in the publish corpus because this line names it.
+python3 "$(cd "$(dirname "$0")" && pwd)/pck_budget.py" --summary builds/web/index.pck 2>&1 | head -18 | sed 's/^/[budget] /' || true
+# Per-file cap applies to EVERY extracted file (index.pck, index.music.N.pck, wasm, …).
+_OVER=""
+_TOTAL=0
+_NFILES=0
+while IFS= read -r -d '' _f; do
+  _s=$(stat -c%s "$_f")
+  _TOTAL=$(( _TOTAL + _s ))
+  _NFILES=$(( _NFILES + 1 ))
+  if [ "$_s" -ge "${PCK_LIMIT}" ]; then
+    _OVER="${_OVER}  ${_f} (${_s} B)"$'\n'
+  fi
+done < <(find builds/web -type f -print0)
+if [ -n "${_OVER}" ]; then
+  echo "[deploy] BLOCKED: an extracted file is >= 200 MB — itch will refuse the HTML5 embed." >&2
+  printf '%s' "${_OVER}" >&2
+  exit 2
+fi
+if [ "${_TOTAL}" -ge "${TOTAL_LIMIT}" ]; then
+  echo "[deploy] BLOCKED: extracted total ${_TOTAL} B >= ${TOTAL_LIMIT} B (itch HTML5 total is 500 MB)." >&2
+  exit 2
+fi
+echo "[deploy] extracted ${_NFILES} files, ${_TOTAL} B = $(( _TOTAL / 1048576 )) MiB (under ${TOTAL_LIMIT} B total, ${PCK_LIMIT} B per file)"
 if [ "${PCK}" -ge "${PCK_LIMIT}" ]; then
   echo "[deploy] BLOCKED: pck >= 200 MB — itch will refuse the HTML5 embed." >&2
   echo "[deploy] check export_presets.cfg exclude_filter and recent large assets." >&2
   exit 2
 fi
 if [ "${PCK}" -ge "${PCK_WARN}" ]; then
-  echo "[deploy] WARNING: pck within 20 MB of the itch limit — plan the next diet now."
+  # ⛔ THE BAND IS THE CONSTANT, NOT A REMEMBERED NUMBER. This line said "within 20 MB" while
+  # PCK_WARN tested a 19 MB band (PCK_LIMIT-PCK_WARN = 199e6-180e6), so a reader planning a diet
+  # from the warning's own text was 1 MB out in the UNSAFE direction: there is a 1 MB window in
+  # which the pck IS within 20 MB of the limit and this line stays silent. At v3.33.666-alpha the
+  # pck was 178,729,264 B — 270,736 B from entering that window, so it was about to bite.
+  # Everything below is DERIVED from PCK_WARN/PCK_LIMIT and cannot drift from them again; the
+  # actionable number is HEADROOM, which the old text did not carry at all.
+  # Two-decimal MiB in bash: scale by 100, then split. No awk — this file has none, and the
+  # chain's awk users (publish_all.sh, pck_cache_report.sh) are no reason to add a first one
+  # here. Integer division TRUNCATES, so headroom reads 0.01 MiB LOW at worst (18.11 where
+  # rounding gives 18.12) — the safe direction for a figure you plan a diet against.
+  _mib() { printf '%d.%02d' "$(( $1 * 100 / 1048576 / 100 ))" "$(( $1 * 100 / 1048576 % 100 ))"; }
+  printf '[deploy] WARNING: pck %s MiB — %s MiB of headroom to the %s MiB itch embed limit (warn band %s MiB). Plan the next diet now.\n' \
+    "$(_mib "${PCK}")" "$(_mib "$(( PCK_LIMIT - PCK ))")" "$(_mib "${PCK_LIMIT}")" "$(_mib "$(( PCK_LIMIT - PCK_WARN ))")"
 fi
 # gate 3b: the pck's own file table must show the tier this run asked for. make_web_stage.sh
 # already refuses a tier with the wrong TRACK COUNT, but counting cannot tell 40k files from 48k
@@ -688,6 +749,8 @@ mkdir -p tmp
 # needs the templates that live under the real XDG_DATA_HOME (see the ⛔ note above).
 _SMOKE_XDG="$PWD/tmp/smoke_xdg"
 mkdir -p "$_SMOKE_XDG"
+_SMOKE_XDG="$(realpath "$_SMOKE_XDG")"   # its own realpath: smoke_redirect_proof.sh compares exact values
+_SMOKE_REL="godot/app_userdata/Cowardly Irregular"
 # ⛔ PROVE THE REDIRECT HELD, PER RUN. The sandbox above is the FIX; this is the CHECK, and
 # until now only the desktop chain had one. deploy_desktop.sh takes a signature of his real
 # profile before its boot smoke and verifies it after (:737/:753); the web smoke redirected
@@ -703,24 +766,103 @@ if [ ! -x tools/check_profile_untouched.sh ]; then
   echo "        for the render smoke without a way to prove his saves survived it." >&2
   exit 3
 fi
-_REAL_SIG_BEFORE="$(./tools/check_profile_untouched.sh --sig "$_REAL_UD")"
-SMOKE_CMD=(env "XDG_DATA_HOME=$_SMOKE_XDG" xvfb-run -a timeout 300 godot --rendering-driver opengl3 --audio-driver Dummy -- --render-smoke)
-if ! "${SMOKE_CMD[@]}" > tmp/deploy_smoke.log 2>&1; then
+## His LIVE game on his real profile. This used to HOLD the whole web channel (.487: his autosave inside
+## the --sig window false-REDs the verify below), which on .758 left the store split for hours. Now
+## (cowir-main 20906) the redirect is proven POSITIVELY by tools/smoke_redirect_proof.sh on every run;
+## the real-profile signature is kept as an ADDITIONAL check only when his game is NOT up, so a quiet
+## box loses nothing. `|| _HG=$?` because under set -e a bare `cmd; ec=$?` never reaches its non-zero arm.
+_HG=0; _HG_OUT="$(./tools/his_game_up.sh 2>&1)" || _HG=$?
+[ -x tools/smoke_redirect_proof.sh ] || {
+  echo "[deploy] BLOCKED: tools/smoke_redirect_proof.sh missing -- nothing would prove the smoke ran in its sandbox." >&2
+  exit 3; }
+if ! ./tools/smoke_redirect_proof.sh --check-value "$_SMOKE_XDG" "$HOME/.local/share"; then
+  echo "[deploy] BLOCKED: the smoke sandbox value is not safe to hand to XDG_DATA_HOME (see above)." >&2
+  exit 3
+fi
+_REAL_SIG_BEFORE=""
+if [ "$_HG" = 1 ]; then
+  _REAL_SIG_BEFORE="$(./tools/check_profile_untouched.sh --sig "$_REAL_UD")"
+else
+  echo "[deploy] his game is up (his_game_up.sh exit $_HG): the real-profile signature is SKIPPED this run;"
+  echo "         the positive redirect proof decides isolation. $(printf '%s' "$_HG_OUT" | head -1)"
+fi
+## COWIR_SFX_LOG_CUES: per-cue [SFX] tracing is off in normal play (it was 27-41% of struktured's own
+## logs) and ON here, because this log is machine-read and archived per publish rather than scrolled.
+## A cue with ONE emitter is a stack frame, not noise: @cowir-overworld located the lever/physics crash
+## from a `surprised_chime` line, which is played in exactly one function. Their call, 2026-10-12.
+## .746: his live pad reached the smoke and opened the field menu mid-leg; hide pads like run_tests.sh.
+_SMOKE_JAIL=(); if command -v bwrap > /dev/null && bwrap --dev-bind / / --tmpfs /dev/input true 2>/dev/null; then _SMOKE_JAIL=(bwrap --dev-bind / / --tmpfs /dev/input); fi
+if [ ${#_SMOKE_JAIL[@]} -gt 0 ]; then echo "[deploy] smoke pads: hidden"; else echo "[deploy] smoke pads: VISIBLE (no usable bwrap)"; fi
+xvfb_guard "[deploy]" || { echo "[deploy] BLOCKED: render smoke refused (no /tmp space for Xvfb / would fall back to Wayland)" >&2; exit 3; }
+SMOKE_CMD=(env "XDG_DATA_HOME=$_SMOKE_XDG" "COWIR_SFX_LOG_CUES=1" "${_SMOKE_JAIL[@]}" xvfb-run -a timeout 300 godot --rendering-driver opengl3 --audio-driver Dummy -- --render-smoke)
+## One smoke attempt with its redirect PROVEN: a watcher records the XDG_DATA_HOME the smoke process
+## itself carried, then the verdict requires it to equal the sandbox, the engine's own boot log to have
+## landed IN the sandbox, and nothing new in his profile's smoke/ or rotated logs. Any of those = a leak,
+## which blocks outright (no retry). A smoke that FAILED before any process was seen did not run, so it
+## keeps its retry; the retry is proven in full.
+_smoke_proven() {
+  # EVERY attempt starts from an EMPTY sandbox. A smoke leaves user:// state behind (measured on a real
+  # run: 46 files, among them autobattle/profiles.json, the shader cache and its own smoke/*.png), and
+  # this directory persists across attempt 2 of a retry, a --web-first / --resume-web re-run in the same
+  # pubNNN tree, and any gates-only run in a worktree. Determinism (b) above says the smoke tests
+  # DEFAULTS, what a new player gets; a leftover profiles.json is not that. Same class as the persisted
+  # save_98 that poisoned the .760 pre-gate (cowir-main 21365). Guarded: only the realpath'd sandbox
+  # that --check-value just approved is ever emptied.
+  case "$_SMOKE_XDG" in "$(realpath "$PWD/tmp")"/smoke_xdg) ;; *)
+    echo "[deploy] BLOCKED: refusing to empty '$_SMOKE_XDG': it is not this tree's tmp/smoke_xdg." >&2; exit 3 ;; esac
+  find "$_SMOKE_XDG" -mindepth 1 -delete
+  [ -z "$(find "$_SMOKE_XDG" -mindepth 1 | head -1)" ] || {
+    echo "[deploy] BLOCKED: the smoke sandbox could not be emptied: $_SMOKE_XDG" >&2; exit 3; }
+  touch tmp/smoke_since
+  "${SMOKE_CMD[@]}" > tmp/deploy_smoke.log 2>&1 &
+  local sp=$! wp ec=0
+  ./tools/smoke_redirect_proof.sh --watch "$sp" tmp/smoke_env_seen.txt & wp=$!
+  wait "$sp" || ec=$?
+  wait "$wp" || true
+  if [ "$ec" -ne 0 ] && [ ! -s tmp/smoke_env_seen.txt ]; then return "$ec"; fi
+  if ! ./tools/smoke_redirect_proof.sh --verdict "$_SMOKE_XDG" tmp/smoke_env_seen.txt "$_SMOKE_REL" \
+         "$HOME/.local/share" tmp/smoke_since; then
+    echo "[deploy] BLOCKED: the render smoke's redirect is NOT proven (see [redirect] above). Refusing to" >&2
+    echo "        keep running the game while it may be writing struktured's real profile." >&2
+    exit 3
+  fi
+  return "$ec"
+}
+if ! _smoke_proven; then
   cp tmp/deploy_smoke.log tmp/deploy_smoke.attempt1.log
   echo "[deploy] smoke attempt 1 failed (xvfb flake?) — retrying once"
-  if ! "${SMOKE_CMD[@]}" > tmp/deploy_smoke.log 2>&1; then
+  if ! _smoke_proven; then
     echo "[deploy] BLOCKED: render smoke failed TWICE — see tmp/deploy_smoke.log (+ attempt1)" >&2; exit 3
   fi
 fi
-# Isolation first: a leak matters more than a failed smoke. The sandbox is passed so a RED can
-# tell "he was playing during the deploy" from "the redirect did not work" — a smoke that ran
-# and left an EMPTY sandbox did not have a working XDG_DATA_HOME.
-if ! ./tools/check_profile_untouched.sh --verify "$_REAL_UD" "$_REAL_SIG_BEFORE" "$_SMOKE_XDG"; then
+# The real-profile signature, ADDITIONALLY, when it was taken (his game was not up). The sandbox is
+# passed so a RED can tell "he was playing" from "the redirect did not work".
+if [ -n "$_REAL_SIG_BEFORE" ] && ! ./tools/check_profile_untouched.sh --verify "$_REAL_UD" "$_REAL_SIG_BEFORE" "$_SMOKE_XDG"; then
   echo "[deploy] BLOCKED: the render smoke touched struktured's real profile. Refusing to" >&2
   echo "        keep running the game against his live save data." >&2
   exit 3
 fi
-grep "VERDICT" tmp/deploy_smoke.log
+## The verdict AND the reason, through a reader that survives a log judged binary. The line this
+## replaced was `grep "VERDICT" tmp/deploy_smoke.log`: it discarded @cowir-overworld's three
+## distinct wipe failures (the thing that separates "re-run it" from "fix the tree"), and on a log
+## holding one NUL byte it returns EMPTY WITH EXIT 0 — a publish that reports no verdict and
+## passes. See tools/smoke_report.sh for both measurements and for why the gate itself is
+## unaffected (GameLoop.gd:747 quits 1 on a FAIL, so the `if !` above already blocks).
+## Which cues actually fired, to a FILE rather than to this log: the set is ~40 lines and belongs in
+## the archived evidence, not in the publish narrative. One summary line here so a reader knows it
+## exists. Only meaningful with COWIR_SFX_LOG_CUES=1 on SMOKE_CMD above; the tool names an untraced
+## log rather than reporting an empty set from it.
+if [ -x tools/cue_trace.sh ]; then
+  ./tools/cue_trace.sh tmp/deploy_smoke.log > tmp/cue_trace.log 2>&1 || true
+  command grep -a 'distinct key(s)\|SUBSTITUTED\|WITHOUT COWIR_SFX_LOG_CUES' tmp/cue_trace.log \
+    | head -3 | sed 's/^/[deploy] /' || true
+fi
+if [ -x tools/smoke_report.sh ]; then
+  ./tools/smoke_report.sh tmp/deploy_smoke.log || true
+else
+  echo "[deploy] note: tools/smoke_report.sh missing — falling back to a raw extract" >&2
+  command grep -a "VERDICT" tmp/deploy_smoke.log || true
+fi
 
 echo "[deploy] gate 5/5: web boot smoke (the ACTUAL WASM build in headless chromium)"
 # Retry once: headless chromium occasionally dies mid-run when the box is
@@ -743,7 +885,10 @@ else
     exit 5
   else
     cp tmp/deploy_web_smoke.log tmp/deploy_web_smoke.attempt1.log
-    echo "[deploy] web smoke attempt 1 failed (chromium flake?) — retrying once"
+    # NAME THE STAGE. Every failure used to read "failed to boot" -- .488 booted fine and failed at
+    # stage 4, and the label sent diagnosis to boot first. The smoke's own log says which stage.
+    echo "[deploy] web smoke attempt 1 failed: $(bash tools/web_smoke_reason.sh tmp/deploy_web_smoke.attempt1.log)"
+    echo "[deploy]   retrying once (a busy box can kill headless chromium mid-run)"
     if ./tools/web_smoke.sh > tmp/deploy_web_smoke.log 2>&1; then
       grep "WEB-SMOKE" tmp/deploy_web_smoke.log
     else
@@ -755,7 +900,11 @@ else
         echo "[deploy] BLOCKED: the web boot smoke could not RUN on the retry either." >&2
         exit 5
       else
-        echo "[deploy] BLOCKED: web build failed to boot in chromium TWICE — see tmp/deploy_web_smoke.log (+ attempt1)" >&2; exit 5
+        echo "[deploy] BLOCKED: the web smoke failed TWICE." >&2
+        echo "  attempt 1: $(bash tools/web_smoke_reason.sh tmp/deploy_web_smoke.attempt1.log)" >&2
+        echo "  attempt 2: $(bash tools/web_smoke_reason.sh tmp/deploy_web_smoke.log)" >&2
+        echo "  logs: tmp/deploy_web_smoke.log (+ .attempt1.log) and the tmp/web_smoke_*.png screenshots" >&2
+        exit 5
       fi
     fi
   fi

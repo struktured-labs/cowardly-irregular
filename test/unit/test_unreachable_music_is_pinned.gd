@@ -162,11 +162,8 @@ func test_cutscene_track_reachability_matches_the_pin() -> void:
 ## Wired 2026-09-16 by struktured's ruling. NOT reached by play_music — they route through
 ## play_ambient, which prefers the music manifest since that day. Listed separately so the arm
 ## below reds in BOTH directions: a pinned bed that becomes reachable, and a wired bed that stops.
-const WIRED_AMBIENT_TRACKS: Array[String] = [
-	"ambient_cave",
-	"ambient_forest",
-	"ambient_village",
-]
+## Empty since 2026-10-30: all three were Suno songs, renamed to suno_* Jukebox rows (not layered).
+const WIRED_AMBIENT_TRACKS: Array[String] = []
 
 
 const KNOWN_UNREACHABLE_AMBIENT_TRACKS: Array[String] = [
@@ -175,6 +172,44 @@ const KNOWN_UNREACHABLE_AMBIENT_TRACKS: Array[String] = [
 	"ambient_ocean",
 	"ambient_steampunk",
 ]
+
+
+## Renamed from ambient_village/_forest/_cave 2026-10-30: Suno songs dropped as layers, kept as Jukebox rows.
+const KNOWN_UNREACHABLE_FORMER_AMBIENT_TRACKS: Array[String] = [
+	"suno_dripping_stone",
+	"suno_market_morning",
+	"suno_whispering_canopy",
+]
+
+## Character theme registered for a scene cowir-story is wiring. Unwired here on purpose
+## (lane/music-snary-theme, 2026-12-02 redo). Delete this entry in the same
+## commit that cues it on lane/story-snary-theme.
+const KNOWN_UNREACHABLE_CHARACTER_THEMES: Array[String] = [
+	"theme_snary",
+]
+
+
+func test_the_former_ambient_beds_are_named_and_reached_by_nothing_in_play() -> void:
+	var raw: String = FileAccess.get_file_as_string(MANIFEST)
+	var tracks: Dictionary = (JSON.parse_string(raw) as Dictionary).get("tracks", {})
+	var all_src: String = _walk_gd("res://src")
+	assert_true(all_src.contains("play_music(\"boss_mordaine\")"), "CONTROL: the src walk cannot see a known play_music call")
+	for k in KNOWN_UNREACHABLE_FORMER_AMBIENT_TRACKS:
+		assert_true(tracks.has(k), "%s is pinned but not in the music manifest — its file would ship unnamed" % k)
+		assert_false(all_src.contains("\"%s\"" % k), "%s is named in src/ — a song dropped as an ambient layer is being played again; move it out of this pin if that is deliberate" % k)
+
+
+func test_the_character_themes_are_named_and_unwired() -> void:
+	var raw: String = FileAccess.get_file_as_string(MANIFEST)
+	var tracks: Dictionary = (JSON.parse_string(raw) as Dictionary).get("tracks", {})
+	var corpus: String = _cutscene_corpus()
+	var all_src: String = _walk_gd("res://src")
+	assert_gt(KNOWN_UNREACHABLE_CHARACTER_THEMES.size(), 0, "SCOPE control: the character-theme pin is empty")
+	for k in KNOWN_UNREACHABLE_CHARACTER_THEMES:
+		assert_true(tracks.has(k), "%s is pinned but not in the music manifest — its file would ship unnamed" % k)
+		assert_false(corpus.contains(k), "%s is now named in a cutscene — cowir-story wired it; remove it from KNOWN_UNREACHABLE_CHARACTER_THEMES in the same commit" % k)
+		assert_false(all_src.contains("\"%s\"" % k), "%s is named in src/ — if that is the cue, remove it from this pin" % k)
+
 
 
 func test_ambient_music_entries_are_all_unreachable_as_pinned() -> void:

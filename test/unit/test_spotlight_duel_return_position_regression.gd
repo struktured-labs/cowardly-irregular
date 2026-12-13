@@ -3,8 +3,8 @@ extends GutTest
 ## A spotlight duel frees the live map inside _start_battle_async and, on victory,
 ## rebuilds it through _return_to_exploration. Random battles save the player's
 ## coordinates first, so the rebuild puts them back on the same tile. The duel
-## path never did: Whispering Cave floor 3's up-stairs (where the Mage duel
-## starts) is tile (11, 11); the rebuild's default marker is tile (12, 14).
+## path never did: it used to drop you on the cave's default marker (tile (12, 14))
+## instead of the tile you were standing on (the Mage duel starts on floor 3).
 ## After the win you are standing somewhere else.
 
 const GAME_LOOP := "res://src/GameLoop.gd"
@@ -31,7 +31,7 @@ func test_capture_records_the_tile_you_are_standing_on() -> void:
 	autofree(map)
 	var body := Node2D.new()
 	autofree(body)
-	body.position = Vector2(368, 368)  # floor-3 up-stairs, tile (11, 11) at 32px
+	body.position = Vector2(368, 368)  # a distinctive floor-3 tile (11.5, 11.5) at 32px
 	map.player = body
 	map.current_floor = 3
 	gl._exploration_scene = map

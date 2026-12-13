@@ -13,7 +13,6 @@ const ItemSystemScript = preload("res://src/items/ItemSystem.gd")
 const ItemsMenuScript = preload("res://src/ui/ItemsMenu.gd")
 const MenuClass = preload("res://src/battle/BattleCommandMenu.gd")
 const Win98MenuClass = preload("res://src/ui/Win98Menu.gd")
-const SCENE_PATH := "res://src/battle/BattleScene.gd"
 
 var _saved_enemy: Array = []
 var _saved_player: Array = []
@@ -66,7 +65,7 @@ func _row(rows: Array, id: String) -> Dictionary:
 
 
 func _battle_rows(party: Array) -> Array:
-	var scene: Node = load(SCENE_PATH).new()
+	var scene: Node = preload("res://test/unit/helpers/battle_scene_fixture.gd").build()
 	add_child_autofree(scene)
 	await get_tree().process_frame
 	var enemy := Combatant.new()
@@ -80,6 +79,9 @@ func _battle_rows(party: Array) -> Array:
 		typed.append(m)
 	scene.party_members.assign(typed)
 	BattleManager.player_party.assign(typed)
+	# A living foe on the autoload too: an empty enemy_party reads as a won fight to any leaked victory check.
+	var foes: Array[Combatant] = [enemy]
+	BattleManager.enemy_party.assign(foes)
 	var menu = MenuClass.new(scene)
 	return menu.build_command_menu_items_with_targets(party[0])
 
@@ -124,7 +126,7 @@ func test_a_bundled_heal_still_lands_when_use_item_runs() -> void:
 	assert_eq(sys.ineffective_use_reason("salve", [scratched]), "",
 		"an item that both revives and heals is unchanged for callers that run use_item")
 	assert_true(sys.use_item(scratched, "salve", [scratched] as Array[Combatant]))
-	assert_eq(scratched.current_hp, 50, "the flat heal on a living ally must still land")
+	assert_eq(scratched.current_hp, 10 + ItemSystem._x10_flat(40, scratched), "the flat heal on a living ally must still land")
 	var other := _person("Bram", 40, 100)
 	assert_true(sys.use_item(other, "phoenix", [other] as Array[Combatant]))
 	assert_eq(other.current_hp, 65, "Phoenix Down's 25%% still heals when use_item itself runs")

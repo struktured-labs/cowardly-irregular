@@ -15,11 +15,18 @@ func test_retry_branch_calls_the_sting_helper() -> void:
 	var body := src.substr(i, src.find("\nfunc ", i + 1) - i)
 	var retry_idx := body.find("\"retry\":")
 	assert_gt(retry_idx, -1, "retry branch must exist")
-	var retry_block := body.substr(retry_idx, 500)
+	var retry_block := body.substr(retry_idx, body.find("fail_forward") - retry_idx if body.find("fail_forward") > retry_idx else 2000)
+	assert_true("offer_spotlight_loss_choice" in retry_block,
+		"a spotlight loss must offer Retry or Return to last save before relaunching")
+	assert_true("choice != \"retry\"" in retry_block or "choice != 'retry'" in retry_block,
+		"the duel must not relaunch unless the player picked Retry")
 	assert_true("_play_spotlight_retry_sting()" in retry_block,
-		"retry branch must run the defeat sting instead of the silent 0.9s wait")
+		"when the player does retry, the defeat sting still owns the pacing")
 	assert_false("create_timer(0.9)" in retry_block,
 		"the old silent 0.9s pause must be gone — the sting owns the pacing now")
+	# The sting and the continue must come after the choice, not before it.
+	assert_gt(retry_block.find("_play_spotlight_retry_sting()"), retry_block.find("offer_spotlight_loss_choice"),
+		"the sting is the retry beat, not a forced launch into the next attempt")
 
 
 func test_sting_helper_wires_all_three_channels() -> void:

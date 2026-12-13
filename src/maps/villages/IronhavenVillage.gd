@@ -13,6 +13,15 @@ const MAP_WIDTH: int = 30
 const MAP_HEIGHT: int = 24
 
 
+## Drawn building art per block, keyed by the block's top-left cell (manifest building_art, T1).
+const BUILDING_ART := {
+	Vector2i(5, 4): "ironhaven_inn",
+	Vector2i(13, 4): "ironhaven_forge",
+	Vector2i(19, 5): "ironhaven_steamworks",
+	Vector2i(5, 13): "ironhaven_tavern",
+}
+
+
 ## ---- BaseVillage hooks ----
 
 func _get_area_id() -> String:
@@ -198,8 +207,8 @@ func _setup_buildings() -> void:
 	_add_interior_door("WatchtowerDoor", "ironhaven_watchtower", "Enter Storm Watchtower", Vector2(20 * TILE_SIZE,13 * TILE_SIZE))
 	# === STRIKE REGISTRY DOOR ===
 	# South face of the MMM building (cols 3-5, rows 11-13) — lightning paperwork.
-	spawn_points["registry_exit"] = Vector2(6 * TILE_SIZE,16.5 * TILE_SIZE)
-	_add_interior_door("StrikeRegistryDoor", "ironhaven_strike_registry", "Enter Strike Registry", Vector2(6 * TILE_SIZE,15.5 * TILE_SIZE))
+	spawn_points["registry_exit"] = Vector2(4 * TILE_SIZE,14.5 * TILE_SIZE)
+	_add_interior_door("StrikeRegistryDoor", "ironhaven_strike_registry", "Enter Strike Registry", Vector2(4 * TILE_SIZE,13.5 * TILE_SIZE))  ## beside the tavern, not on its facade; two rows up clears the chest at (3.5, 16)
 
 
 	# Forge town: ore carts and stock between the workshops, banners on the walls.
@@ -213,6 +222,10 @@ func _setup_buildings() -> void:
 	_add_lamp_post(Vector2i(17, 18))
 	_add_prop(VillagePropScript.Kind.WELL, Vector2i(23, 13))
 	_add_prop(VillagePropScript.Kind.FENCE, Vector2i(3, 10))
+	## LAST, so it defers to every building above. Soot-black slate and ember-red tile.
+	_spawn_building_art(BUILDING_ART)
+	_spawn_house_facades(["I", "F", "S", "M"], [Color(0.28, 0.27, 0.30), Color(0.46, 0.22, 0.14)], "timber")
+
 
 func _setup_treasures() -> void:
 	# Iron Shield near forge
@@ -259,11 +272,20 @@ func _setup_npcs() -> void:
 	npcs.add_child(magda)
 
 	# War Veteran Koss (mysterious)
-	var koss = _create_npc("War Veteran Koss", "guard", Vector2(20 * TILE_SIZE,12 * TILE_SIZE), [
-		"I've seen what lies beyond the southern gate.",
+	# After Mordaine: the news reaches Ironhaven. Reads every flag namespace, like the spine gate.
+	var _chancellor_gs = get_node_or_null("/root/GameState")
+	var _chancellor_gone: bool = _chancellor_gs != null and _chancellor_gs.is_story_flag_set("world1_mordaine_defeated")
+	var _koss_after_chancellor := [
+		"So she's gone. The Chancellor.",
+		"Twenty years I took orders from a desk I never saw. Turns out it was hers.",
+		"And now you've opened the western gate for real. I can hear the saxophone from here.",
+		"Bring earplugs. I said that already. I'm saying it louder now."
+	]
+	var koss = _create_npc("War Veteran Koss", "guard", Vector2(20 * TILE_SIZE,12 * TILE_SIZE), _koss_after_chancellor if _chancellor_gone else [
+		"I've seen what lies beyond the western gate.",
 		"Concrete. Streetlights. ...Saxophone music.",
 		"The future is WEIRD.",
-		"If you go south, bring earplugs.",
+		"If you go west, bring earplugs.",
 		"And maybe a map. The streets don't make sense."
 	])
 	npcs.add_child(koss)
@@ -290,8 +312,17 @@ func _setup_npcs() -> void:
 	var cog = _create_npc("Dr. Cog", "villager", Vector2(23 * TILE_SIZE,8 * TILE_SIZE), _cog_post if _after_cave_done else _cog_pre)
 	npcs.add_child(cog)
 
+	# Post-dragon: the village noticed. Reads every flag namespace, like the spine gate.
+	var _pyrroth_gs = get_node_or_null("/root/GameState")
+	var _pyrroth_down: bool = _pyrroth_gs != null and _pyrroth_gs.is_story_flag_set("fire_dragon_defeated")
+	var _pete_post_dragon := [
+		"You beat the fire dragon? The one that laughed at my boots?",
+		"I'd shake your hand, but mine are still a bit melted.",
+		"Vacation's cancelled. If the caves are quiet, the ore is ours again.",
+		"...Don't tell Magda I said quiet. She'll want the scale by tonight."
+	]
 	# Miner Pete (tired)
-	var pete = _create_npc("Miner Pete", "villager", Vector2(8 * TILE_SIZE,12 * TILE_SIZE), [
+	var pete = _create_npc("Miner Pete", "villager", Vector2(8 * TILE_SIZE,12 * TILE_SIZE), _pete_post_dragon if _pyrroth_down else [
 		"The volcanic caves are brutal.",
 		"My pickaxe melted. MY BOOTS melted.",
 		"The dragon just laughed.",
@@ -339,12 +370,13 @@ func _setup_npcs() -> void:
 		"I don't like keeping the list. I keep it anyway. Somebody should.",
 		"Lava Lager's still warm. Everything here is warm. You're the good kind today."
 	]
-	var ember = _create_npc("Barkeep Ember", "villager", Vector2(6 * TILE_SIZE,16 * TILE_SIZE), _ember_post if _after_cave_done else _ember_pre)
+	# (6,16) sat inside the Strike Registry door's press zone; two cells east, same row.
+	var ember = _create_npc("Barkeep Ember", "villager", Vector2(8 * TILE_SIZE,16 * TILE_SIZE), _ember_post if _after_cave_done else _ember_pre)
 	npcs.add_child(ember)
 
 	# Mysterious Stranger (foreshadowing)
 	var stranger = _create_npc("Mysterious Stranger", "villager", Vector2(22 * TILE_SIZE,18 * TILE_SIZE), [
-		"The portal to the south...",
+		"The portal to the west...",
 		"It leads to a place where magic runs on coal...",
 		"And dreams run on rails.",
 		"Are you ready?",
@@ -367,7 +399,7 @@ func _setup_npcs() -> void:
 		"quest_w1_ironhaven_flame_speaks_wrong_accepted", "Listen to the flame",
 		"It leans east, and it SPEAKS — fragments, in a measured beat. Not a flame's cadence. A court's.",
 		"Six hundred years it burned straight up. Now it leans, and the lean has a direction.",
-		Vector2(16 * TILE_SIZE,4 * TILE_SIZE))
+		Vector2(16.5 * TILE_SIZE,4.5 * TILE_SIZE))
 
 
 ## Curator of the Flame — L8 masterite tending the warped temple flame in
@@ -380,8 +412,20 @@ func _place_masterite_curator() -> void:
 	var curator = MasteriteScript.new()
 	curator.archetype = "curator"
 	curator.monster_id = "masterite_curator_medieval"
+	# Its quest is offered only after the Rat King, so the fight waits too (#406: a new game walked into it).
+	curator.prereq_flag = "cave_rat_king_defeated"
 	curator.display_name = "Curator of the Flame"
 	curator.cutscene_id = "world1_curator_encounter"
 	curator.quest_flag = "quest_w1_ironhaven_flame_heard"
 	curator.position = Vector2(14 * TILE_SIZE,8 * TILE_SIZE)
 	npcs.add_child(curator)
+
+
+## Ambient walkers: their lines are derived from this map's ground (BaseVillage._walker_runs).
+func _get_ambient_walkers() -> Array:
+	return [
+		{"name": "Ore Hauler Dunn", "archetype": "blacksmith", "line": "This cart weighs more than I do. Some days it decides where we go."},
+		{"name": "Shift Whistle Marla", "archetype": "young_woman", "line": "Somebody has to walk the line and blow the whistle. Turns out it's me, forever."},
+		{"name": "Soot-Faced Pip", "archetype": "child", "line": "I'm not dirty, I'm WEATHERPROOFED."},
+		{"name": "Veteran Smelter Gorr", "archetype": "old_man", "line": "Forty years at the furnace. Can't feel my eyebrows. Never needed 'em."},
+	]

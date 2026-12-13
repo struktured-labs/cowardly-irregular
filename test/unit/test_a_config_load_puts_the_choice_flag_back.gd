@@ -111,11 +111,13 @@ func test_the_manager_still_sets_the_flag_on_load() -> void:
 	for want in [false, true]:
 		var cfg := {
 			"version": 2,
-			"active_profile": "8BitDo SN30",
+			"active_profile": "Standard",
 			"nintendo_mode": InputProfileManager.nintendo_mode,
 			"custom_bindings": {},
 			"profile_chosen_by_user": want,
 		}
+		# A fresh user:// has no input/ yet; the manager makes it on save, a fixture has to make it itself.
+		DirAccess.make_dir_recursive_absolute(InputProfileManager.CONFIG_PATH.get_base_dir())
 		var f := FileAccess.open(InputProfileManager.CONFIG_PATH, FileAccess.WRITE)
 		assert_not_null(f, "CONTROL: the fixture config must be writable")
 		f.store_string(JSON.stringify(cfg, "\t"))

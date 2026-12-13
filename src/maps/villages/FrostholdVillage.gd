@@ -13,6 +13,14 @@ const MAP_WIDTH: int = 26
 const MAP_HEIGHT: int = 22
 
 
+## Drawn building art per block, keyed by the block's top-left cell (manifest building_art, T1).
+const BUILDING_ART := {
+	Vector2i(5, 4): "frosthold_lodge",
+	Vector2i(14, 4): "frosthold_chapel",
+	Vector2i(15, 9): "frosthold_furs",
+}
+
+
 ## ---- BaseVillage hooks ----
 
 func _get_area_id() -> String:
@@ -27,8 +35,11 @@ func _get_map_pixel_size() -> Vector2i:
 	return Vector2i(MAP_WIDTH * TILE_SIZE, MAP_HEIGHT * TILE_SIZE)
 
 
+## ⛔ WAS (10,10), WHERE the cairn's authored prose lost two of its approach cells to the crystal. Interaction is nearest-by-anchor and SAVE_RADIUS is 48 px — 1.5
+## cells — so a crystal contests presses well beyond its own tile. Smallest move that resolves
+## correctly in BOTH directions under the real probe, out of candidates ordered by distance.
 func _get_save_point_position() -> Vector2:
-	return Vector2(10 * TILE_SIZE,10 * TILE_SIZE)
+	return Vector2(7 * TILE_SIZE, 10 * TILE_SIZE)
 
 
 func _get_player_spawn_fallback() -> Vector2:
@@ -189,8 +200,8 @@ func _setup_buildings() -> void:
 	_add_interior_door("WardenHutDoor", "frosthold_warden_hut", "Enter Warden's Hut", Vector2(6 * TILE_SIZE,13 * TILE_SIZE))
 	# === MELTWATER CLOCK DOOR ===
 	# South face of the CCC building (cols 12-14, rows 2-4) — Frosthold's timekeeping.
-	spawn_points["clock_exit"] = Vector2(15 * TILE_SIZE,7.5 * TILE_SIZE)
-	_add_interior_door("MeltwaterClockDoor", "frosthold_meltwater_clock", "Enter Meltwater Clock", Vector2(15 * TILE_SIZE,6.5 * TILE_SIZE))
+	spawn_points["clock_exit"] = Vector2(13 * TILE_SIZE,7.5 * TILE_SIZE)
+	_add_interior_door("MeltwaterClockDoor", "frosthold_meltwater_clock", "Enter Meltwater Clock", Vector2(13 * TILE_SIZE,6.5 * TILE_SIZE))  ## beside the chapel, not on its facade: the chapel's drawn door is the chapel's
 
 
 	# Snow: warm lamps read hardest against the ice, and a wind break along the west wall.
@@ -204,6 +215,10 @@ func _setup_buildings() -> void:
 	_add_prop(VillagePropScript.Kind.FENCE, Vector2i(3, 12))
 	_add_prop(VillagePropScript.Kind.WELL, Vector2i(20, 14))
 	_add_prop(VillagePropScript.Kind.TREE, Vector2i(24, 9))
+	## LAST, so it defers to every building above. Snow-laden roofs.
+	_spawn_building_art(BUILDING_ART)
+	_spawn_house_facades(["L", "F", "C"], [Color(0.82, 0.88, 0.95), Color(0.36, 0.50, 0.66)], "timber")
+
 
 func _setup_treasures() -> void:
 	# 2x Hi-Potion behind lodge
@@ -234,8 +249,17 @@ func _setup_npcs() -> void:
 	if _after_cave_gs:
 		_after_cave_done = bool(_after_cave_gs.game_constants.get("cutscene_flag_rat_king_defeated", false))
 
+	# Post-dragon: the village noticed. Reads every flag namespace, like the spine gate.
+	var _glacius_gs = get_node_or_null("/root/GameState")
+	var _glacius_down: bool = _glacius_gs != null and _glacius_gs.is_story_flag_set("ice_dragon_defeated")
+	var _bjorn_post_dragon := [
+		"Glacius is gone? It has been on that peak since the first compile.",
+		"...The first winter. I keep doing that.",
+		"The ice on the river is already talking about leaving. Ice always knows first.",
+		"Keep that Ice Scale somewhere cold. Out of respect."
+	]
 	# Old Man Björn (exposition)
-	var bjorn = _create_npc("Old Man Björn", "elder", Vector2(8 * TILE_SIZE,8 * TILE_SIZE), [
+	var bjorn = _create_npc("Old Man Björn", "elder", Vector2(8 * TILE_SIZE,9 * TILE_SIZE), _bjorn_post_dragon if _glacius_down else [
 		"The ice dragon Glacius has been here since the first compile...",
 		"I mean, the first winter.",
 		"It guards the frozen peak with breath that freezes code— er, BONE.",
@@ -259,7 +283,8 @@ func _setup_npcs() -> void:
 		"Don't let it go to your head. Plenty out there I would still turn you back from.",
 		"Turn back from THOSE. Not this one. This one you earned."
 	]
-	var ingrid = _create_npc("Guard Ingrid", "guard", Vector2(10 * TILE_SIZE,16 * TILE_SIZE), _ingrid_post if _after_cave_done else _ingrid_pre)
+	# Beside the exit, not on it: (10,16) stood on the gate once the gate sat on its X tiles (BaseVillage.exit_centre_of).
+	var ingrid = _create_npc("Guard Ingrid", "guard", Vector2(8 * TILE_SIZE,16 * TILE_SIZE), _ingrid_post if _after_cave_done else _ingrid_pre)
 	npcs.add_child(ingrid)
 
 	# Hermit Kael (autobattle)
@@ -282,11 +307,21 @@ func _setup_npcs() -> void:
 		"Automate the combat. Keep the walking-back-out-alive part manual. That is my new advice.",
 		"It is the first advice I have changed in eleven years."
 	]
-	var kael = _create_npc("Hermit Kael", "villager", Vector2(12 * TILE_SIZE,12 * TILE_SIZE), _kael_post if _after_cave_done else _kael_pre)
+	var kael = _create_npc("Hermit Kael", "villager", Vector2(12 * TILE_SIZE,13 * TILE_SIZE), _kael_post if _after_cave_done else _kael_pre)
+	kael.sprite_archetype = "young_man"  ## pinned: the name-hash pair drew the other sex
 	npcs.add_child(kael)
 
 	# Merchant Helga (shivering)
-	var helga = _create_npc("Merchant Helga", "merchant", Vector2(18 * TILE_SIZE,13 * TILE_SIZE), [
+	# After Mordaine: the news reaches Frosthold. Reads every flag namespace, like the spine gate.
+	var _chancellor_gs = get_node_or_null("/root/GameState")
+	var _chancellor_gone: bool = _chancellor_gs != null and _chancellor_gs.is_story_flag_set("world1_mordaine_defeated")
+	var _helga_after_chancellor := [
+		"The Chancellor's gone. Word came up the pass with the last caravan.",
+		"First thing they did in the capital? Lit every hearth in the castle. Every one.",
+		"N-nobody's sent any of that heat up here yet.",
+		"I'll wait. I'm v-very good at waiting. It's the only skill this tile has."
+	]
+	var helga = _create_npc("Merchant Helga", "merchant", Vector2(18 * TILE_SIZE,13 * TILE_SIZE), _helga_after_chancellor if _chancellor_gone else [
 		"B-buy something warm, please.",
 		"The d-developer forgot to add heating.",
 		"I've been standing here since the scene loaded.",
@@ -295,7 +330,8 @@ func _setup_npcs() -> void:
 	npcs.add_child(helga)
 
 	# Scholar Fynn (lore)
-	var fynn = _create_npc("Scholar Fynn", "scholar", Vector2(6 * TILE_SIZE,13 * TILE_SIZE), [
+	# (6,13) was the Warden Hut door's own tile: he stood in the doorway. Two cells west, same row.
+	var fynn = _create_npc("Scholar Fynn", "scholar", Vector2(4 * TILE_SIZE,13 * TILE_SIZE), [
 		"Legend says four dragons guard four elemental scales.",
 		"Collect them all and... actually, nobody remembers what happens next.",
 		"The ancient texts just say 'TODO: implement endgame.'",
@@ -335,10 +371,20 @@ func _setup_npcs() -> void:
 	])
 	# Without this the quest is UNSTARTABLE — QuestSystem.gd:125 matches npc_id to giver.npc_id.
 	yara.npc_id = "clockkeeper_yara"
+	yara.sprite_archetype = "old_woman"  ## pinned: the name-hash pair drew the other sex
 	npcs.add_child(yara)
 
 	_add_quest_examine_point("w1_frosthold_meltwater_clock",
 		"quest_w1_frosthold_meltwater_clock_accepted", "Examine the source pool",
 		"A rune cut into the pool's lip, melting the ice on a schedule. An expert hand cut it. Whoever paid never came here.",
 		"Meltwater runs from the pool above the village. Steady. Too steady.",
-		Vector2(12 * TILE_SIZE,2 * TILE_SIZE))
+		Vector2(12.5 * TILE_SIZE,2.5 * TILE_SIZE))
+
+
+## Ambient walkers: their lines are derived from this map's ground (BaseVillage._walker_runs).
+func _get_ambient_walkers() -> Array:
+	return [
+		{"name": "Ice-Cutter Sven", "archetype": "farmer", "line": "Cut the ice, haul the ice, sell the ice. Then it melts. Good business, ice."},
+		{"name": "Lantern Girl Saga", "archetype": "young_woman", "line": "Night lasts nine weeks here. I walk this line so it lasts eight."},
+		{"name": "Pensioner Olaf", "archetype": "old_man", "line": "Walked this route every day since the war. Which war? The one with the walking."},
+	]

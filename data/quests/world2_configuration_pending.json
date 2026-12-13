@@ -4,7 +4,7 @@
   "world": 2,
   "giver": {
     "npc_id": "surplus_teen_w2",
-    "display_name": "Medieval Surplus Teenager",
+    "display_name": "Surplus Teen",
     "location": {
       "map_id": "maple_heights_strip_mall",
       "near": "medieval_surplus_counter"
@@ -74,6 +74,11 @@
         "text": "One config, weeks back, had the armory right up against an empty gap. The gap is a parking space now. The gap is where the portal showed up. Take the log. I have it memorized anyway.",
         "theme": "villager"
       }
+    ],
+    "idle_after_complete": [
+      "The mall moved again last night. I logged it. I'll keep logging it.",
+      "Forty-seven held for a while. Then it started testing again.",
+      "I don't mind. Somebody should watch it look for the answer. May as well be me."
     ]
   },
   "objectives": [

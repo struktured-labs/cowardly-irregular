@@ -6,6 +6,13 @@ class_name OverworldPlayer
 
 signal moved(steps: int)
 signal interaction_requested()
+## ⛔ A CLICK CARRIES A TARGET; A KEY PRESS DOES NOT. `interaction_requested` is parameterless, so
+## the click path used to choose a target, verify the player was close enough to it, and then throw
+## it away — the controller re-picked the NEAREST to the player, and clicking the farther of two
+## interactables talked to the nearer one. Set ONLY by the click path, consumed ONCE by
+## OverworldController, and cleared by every key-press path so the gamepad's nearest-wins
+## arbitration (the 2026-07-18 audit) is unchanged for the case that genuinely has no target.
+var pending_click_target: Node = null
 signal menu_requested()
 
 ## Movement configuration
@@ -48,6 +55,9 @@ static var _static_sprite_cache: Dictionary = {}
 var _click_target: Vector2 = Vector2.ZERO
 var _moving_to_click: bool = false
 var _interact_on_arrival: bool = false
+## The NODE a click-walk is heading to. `_click_target` is only its POSITION, which is why arrival
+## had no target to honour. Cleared when consumed, and when manual input cancels the walk.
+var _click_walk_target: Node = null
 const CLICK_ARRIVE_DIST: float = 8.0
 const INTERACT_ARRIVE_DIST: float = 40.0  # Close enough for 48px interaction range
 
@@ -203,6 +213,8 @@ var current_job: String = "fighter"
 ## the others are "%d_%d" — so it rides the static cache without a parallel structure to keep in
 ## step, and a procedural cache simply has none.
 const OFFSETS_KEY := "_registration_offsets"
+## The cut frame's height, so a frame taller than SPRITE_SIZE keeps its feet where a 32px figure's are.
+const FRAME_H_KEY := "_frame_h"
 
 ## Character customization for appearance
 var _custom_hair_color: Color = Color(0.35, 0.25, 0.18)
@@ -249,11 +261,14 @@ func _ready() -> void:
 	call_deferred("_init_passive_hooks")
 
 
-func _setup_sprite() -> void:
+func _init() -> void:
+	# Built here, not in _ready: every scene's _setup_player calls set_job before add_child.
 	_sprite = Sprite2D.new()
 	_sprite.name = "Sprite"
 	add_child(_sprite)
 
+
+func _setup_sprite() -> void:
 	# Setup collision shape — CircleShape2D for direction-neutral collision
 	var collision = CollisionShape2D.new()
 	collision.name = "Collision"
@@ -400,6 +415,8 @@ func _physics_process(delta: float) -> void:
 			_moving_to_click = false
 			if _interact_on_arrival:
 				_interact_on_arrival = false
+				pending_click_target = _click_walk_target
+				_click_walk_target = null
 				interaction_requested.emit()
 		else:
 			input_dir = to_target.normalized()
@@ -409,6 +426,7 @@ func _physics_process(delta: float) -> void:
 		# overrides queued click-to-move).
 		_moving_to_click = false
 		_interact_on_arrival = false
+		_click_walk_target = null
 
 	# Rotate input to match camera direction so "up" moves forward visually
 	if input_dir != Vector2.ZERO and Mode7Overlay.camera_angle != 0.0:
@@ -508,6 +526,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event.is_action_pressed("ui_accept"):
+		pending_click_target = null
 		interaction_requested.emit()
 
 	if event.is_action_pressed("ui_cancel"):
@@ -519,13 +538,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		var click_pos = get_global_mouse_position()
 		var target_npc = _find_clicked_interactable(click_pos)
 		if target_npc:
-			var dist_to_npc = global_position.distance_to(target_npc.global_position)
+			## InteractGeometry.anchor, not global_position: an offset CollisionShape2D means the
+			## node's origin is not its interaction point, which is why the press path uses the
+			## anchor. Measuring differently here made the two paths disagree about what is near.
+			var dist_to_npc = global_position.distance_to(InteractGeometry.anchor(target_npc))
 			if dist_to_npc < INTERACT_ARRIVE_DIST:
-				# Already close enough — interact immediately
+				# Already close enough — interact immediately, with the clicked node as the target
+				pending_click_target = target_npc
 				interaction_requested.emit()
 			else:
-				# Walk to the NPC, then interact on arrival
-				_click_target = target_npc.global_position
+				# Walk to the NPC, then interact on arrival — remembering WHICH node, not just
+				# where it stood. `_click_target` is a POSITION, so on arrival the controller had
+				# nothing to honour and re-picked the nearest: walking to a distant NPC could
+				# talk to whatever you ended up standing beside.
+				_click_walk_target = target_npc
+				_click_target = InteractGeometry.anchor(target_npc)
 				_moving_to_click = true
 				_interact_on_arrival = true
 		else:
@@ -560,6 +587,8 @@ func _update_sprite() -> void:
 	# centred, so a correction derived from artist art must not leak onto them.
 	var offsets: Dictionary = _sprite_cache.get(OFFSETS_KEY, {})
 	_sprite.offset.x = float(offsets.get(current_direction, 0.0))
+	## Foot-align exactly as OverworldNPC does for its 48px sheets: lift by half the extra height.
+	_sprite.offset.y = -(int(_sprite_cache.get(FRAME_H_KEY, SPRITE_SIZE)) - SPRITE_SIZE) / 2.0
 
 
 func _get_static_cache_key() -> String:
@@ -654,12 +683,11 @@ func _try_load_overworld_sheet() -> Dictionary:
 		for col in range(WALK_FRAMES):
 			var region = Rect2i(col * frame_w, row * frame_h, frame_w, frame_h)
 			var frame_img = img.get_region(region)
-			# A frame cut at its DECLARED size still has to render at SPRITE_SIZE: the procedural
-			# fallback and _extract_artist_frame both produce 32px, and STEP_DISTANCE is one tile.
-			# Cutting correctly and handing back a 48px texture would trade a mis-sliced sprite for
-			# an oversized one — right art, wrong size, for exactly the sheets the fix was for.
-			if frame_w != SPRITE_SIZE or frame_h != SPRITE_SIZE:
-				frame_img = _fit_to_sprite_size(frame_img)
+			## A frame renders at its DECLARED size. This used to squeeze every frame into SPRITE_SIZE,
+			## which was right while "the party is 32px" was the target -- and is exactly what made
+			## them 1.5x shorter than the 48px villagers (struktured, 2026-10-30: "our own characters
+			## are too small relative to npcs"). The art now sets the size; SPRITE_SIZE is only the
+			## procedural fallback's drawing grid, so the two can no longer disagree.
 			var frame_tex = ImageTexture.create_from_image(frame_img)
 			cache["%d_%d" % [dir, col]] = frame_tex
 			var centre := _bbox_centre_x(frame_img)
@@ -667,12 +695,13 @@ func _try_load_overworld_sheet() -> Dictionary:
 				row_centre[dir] = float(row_centre.get(dir, 0.0)) + centre / float(WALK_FRAMES)
 
 	cache[OFFSETS_KEY] = _registration_offsets(row_centre)
+	cache[FRAME_H_KEY] = frame_h
 	print("[OVERWORLD] Loaded overworld sheet for '%s'" % current_job)
 	return cache
 
 
 ## Horizontal centre of a frame's alpha bounding box, or -1 for an empty frame.
-func _bbox_centre_x(img: Image) -> float:
+static func _bbox_centre_x(img: Image) -> float:
 	var lo: int = img.get_width()
 	var hi: int = -1
 	for x in img.get_width():
@@ -692,9 +721,9 @@ func _bbox_centre_x(img: Image) -> float:
 ## 9 of 14 job sheets drift, worst 1.75px — smaller than the roaming monsters' 4.0px, on the one
 ## sprite that is on screen for the whole run (cowir-adhoc).
 ##
-## ⚠️ MEASURED ON THE BUILT FRAMES, NOT THE SHEET CELLS, because `_fit_to_sprite_size` may rescale
-## and foot-align a non-32px sheet — an offset derived in sheet coordinates would be wrong for
-## exactly the sheets that need the fit. These are the pixels that get drawn.
+## ⚠️ MEASURED ON THE BUILT FRAMES, NOT THE SHEET CELLS: a frame is drawn at its declared size and
+## foot-aligned by an offset, so an offset derived in sheet coordinates would be wrong for exactly the
+## sheets that are not 32px. These are the pixels that get drawn.
 ##
 ## ⛔ NOT ROUNDED, and the first version was. Rounding to whole pixels looks right for pixel art
 ## but INVERTS a half-pixel drift instead of removing it: ninja sits at left 15.0 / right 16.0
@@ -702,7 +731,7 @@ func _bbox_centre_x(img: Image) -> float:
 ## places 1.0px apart — the same spread, mirrored. Caught by the guard reddening on correct code.
 ## Fractional is also free here: the avatar already occupies fractional world positions every
 ## frame it walks, so this adds no sub-pixel placement that was not happening already.
-func _registration_offsets(row_centre: Dictionary) -> Dictionary:
+static func _registration_offsets(row_centre: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	if not row_centre.has(Direction.DOWN):
 		return out
@@ -710,24 +739,6 @@ func _registration_offsets(row_centre: Dictionary) -> Dictionary:
 	for dir in row_centre:
 		out[dir] = anchor - float(row_centre[dir])
 	return out
-
-
-## Proportional fit into a SPRITE_SIZE canvas, foot-aligned. Shares the rule with
-## _extract_artist_frame: a direct resize squashes the aspect ratio, and the feet must sit on the
-## same baseline as the procedural sprite or the character bobs when the source changes.
-func _fit_to_sprite_size(src: Image) -> Image:
-	var sw: int = src.get_width()
-	var sh: int = src.get_height()
-	if sw == SPRITE_SIZE and sh == SPRITE_SIZE:
-		return src
-	var scale_factor: float = min(float(SPRITE_SIZE) / max(sw, 1), float(SPRITE_SIZE) / max(sh, 1))
-	var new_w: int = max(1, int(sw * scale_factor))
-	var new_h: int = max(1, int(sh * scale_factor))
-	var scaled := src.duplicate() as Image
-	scaled.resize(new_w, new_h, Image.INTERPOLATE_NEAREST)
-	var canvas := Image.create(SPRITE_SIZE, SPRITE_SIZE, true, Image.FORMAT_RGBA8)
-	canvas.blit_rect(scaled, Rect2i(0, 0, new_w, new_h), Vector2i((SPRITE_SIZE - new_w) / 2, SPRITE_SIZE - new_h))
-	return canvas
 
 
 ## Extract and downscale a single frame from a SpriteFrames animation into a 32x32 Image.

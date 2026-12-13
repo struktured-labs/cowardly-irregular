@@ -32,8 +32,14 @@ func test_interfloor_stairs_are_plain_sensors() -> void:
 func test_stairs_use_unified_box() -> void:
 	for cave in CAVES:
 		var region := _stair_region(cave)
-		assert_eq(region.count("InteractGeometry.STAIRS_BOX"), 3,
-			"%s: up + inter-floor down + floor-1 exit all use the unified 48x48 (was 32x32 up / 64x64 down)" % cave)
+		var expected: int = 4 if cave.ends_with("WhisperingCave.gd") else 3
+		var why := "%s: up + inter-floor down + floor-1 exit all use the unified 48x48 (was 32x32 up / 64x64 down)" % cave
+		if expected == 4:
+			why = "%s: up + inter-floor down + floor-1 exit + annex side stair all use the unified 48x48" % cave
+		assert_eq(region.count("InteractGeometry.STAIRS_BOX"), expected, why)
+		if expected == 4:
+			assert_true("var side_trans = Area2D.new()" in region,
+				"%s: annex side stair must be a plain Area2D at the unified box, like the other inter-floor stairs" % cave)
 
 
 func test_floor1_exit_keeps_real_transition() -> void:

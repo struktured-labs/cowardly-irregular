@@ -51,15 +51,29 @@ func test_zero_and_debt_keep_their_lanes() -> void:
 func test_both_panels_use_the_helper() -> void:
 	var src: String = FileAccess.get_file_as_string("res://src/battle/BattleUIManager.gd")
 	assert_gt(src.length(), 1000, "CONTROL: read BattleUIManager")
+	# The enemy panel still asks _ap_bbcode directly. The party panel paints a lime-to-gold
+	# climb through party_ap_value_bbcode, which defers to _ap_bbcode at 0, debt, and the cap.
+	assert_true(src.contains("var ap_color = party_ap_value_bbcode("),
+		"party AP must go through the intensity helper, not a private ternary")
 	assert_true(src.contains("var ap_color = _ap_bbcode("),
-		"both AP blocks must ask the helper, not keep a private ternary")
-	var count: int = 0
+		"enemy AP must still ask _ap_bbcode, not keep a private ternary")
+	var party_n: int = 0
+	var enemy_n: int = 0
 	var idx: int = 0
+	while true:
+		var next: int = src.find("var ap_color = party_ap_value_bbcode(", idx)
+		if next < 0:
+			break
+		party_n += 1
+		idx = next + 1
+	idx = 0
 	while true:
 		var next: int = src.find("var ap_color = _ap_bbcode(", idx)
 		if next < 0:
 			break
-		count += 1
+		enemy_n += 1
 		idx = next + 1
-	assert_eq(count, 2,
-		"party panel AND enemy panel must both go through _ap_bbcode (got %d)" % count)
+	assert_eq(party_n, 1, "exactly one party AP block uses party_ap_value_bbcode (got %d)" % party_n)
+	assert_eq(enemy_n, 1, "exactly one enemy AP block uses _ap_bbcode (got %d)" % enemy_n)
+	assert_true(src.contains("return _ap_bbcode(ap)"),
+		"party_ap_value_bbcode must still defer to _ap_bbcode at the lanes and the cap")

@@ -36,7 +36,8 @@ func _get_map_pixel_size() -> Vector2i:
 
 func _get_save_point_position() -> Vector2:
 	# 2026-09-06: (12,8) sat inside the VVVVVVV chemical-barrel block — unreachable; moved clear.
-	return Vector2(17 * TILE_SIZE,8 * TILE_SIZE)
+	# (17,8) was Factory Kid Pell's own tile, so he stood on the crystal; two cells east is open floor.
+	return Vector2(19 * TILE_SIZE,8 * TILE_SIZE)
 
 
 func _get_player_spawn_fallback() -> Vector2:
@@ -198,8 +199,9 @@ func _setup_buildings() -> void:
 	_add_interior_door("IncidentBoardDoor", "rivet_row_incident_board", "Enter Incident Board", Vector2(15 * TILE_SIZE,6.5 * TILE_SIZE))
 
 	# === FREIGHT ELEVATOR === hauls pallets (and the player) up to the dock tier, alongside the ramp at row2.
+	# armor_clank was a medieval plate-armour SALUTE (its W1 warden cue); this is a W4 pallet lift.
 	var freight_lift = VillageElevatorScript.create(VillageElevatorScript.Style.HAZARD,
-		Vector2(18 * TILE_SIZE,3 * TILE_SIZE), Vector2(18 * TILE_SIZE,1 * TILE_SIZE), "armor_clank")
+		Vector2(18 * TILE_SIZE,3 * TILE_SIZE), Vector2(18 * TILE_SIZE,1 * TILE_SIZE), "freight_lift")
 	freight_lift.name = "FreightElevator"
 	buildings.add_child(freight_lift)
 
@@ -207,6 +209,8 @@ func _setup_buildings() -> void:
 	# Row 1 is the upper ledge and it is ONE tile tall, so a prop there is a wall across it
 	_add_prop(VillagePropScript.Kind.CRATE, Vector2i(10, 2))
 	_add_prop(VillagePropScript.Kind.BARREL, Vector2i(20, 2))
+	## LAST, so it defers to every building above. Rusted and galvanised sheet.
+	_spawn_house_facades(["I", "G", "C"], [Color(0.50, 0.30, 0.20), Color(0.40, 0.42, 0.44)], "corrugated")
 
 
 func _setup_treasures() -> void:
@@ -282,7 +286,7 @@ func _setup_npcs() -> void:
 	npcs.add_child(kid)
 
 	# Dorrit — giver for world4_form_exception_alpha. Counts her own words; twelve is quota.
-	var dorrit = _create_npc("Dorrit", "villager", Vector2(14 * TILE_SIZE,9 * TILE_SIZE), [
+	var dorrit = _create_npc("Dorrit", "villager", Vector2(14 * TILE_SIZE,10 * TILE_SIZE), [
 		"Twelve words is optimal. I'm already over.",
 		"The line runs. I watch it run. That's the role now.",
 		"I asked a question last spring. They scheduled me for training.",
@@ -294,7 +298,8 @@ func _setup_npcs() -> void:
 	npcs.add_child(dorrit)
 
 	# Madame Orrery — giver for world4_deviation_report. Same merchant, W4 consulting office.
-	var orrery = _create_npc("Madame Orrery", "mysterious", Vector2(8 * TILE_SIZE,12 * TILE_SIZE), [
+	# (8,12) was the Union Hall door's press zone, under its gate; one cell west, same row.
+	var orrery = _create_npc("Madame Orrery", "mysterious", Vector2(8 * TILE_SIZE,11 * TILE_SIZE), [
 		"Close the door. Doors are the last technology in this building that still works for the occupant.",
 		"I sold goods across worlds. Here they gave me a title and an office and called it a promotion.",
 		"'Consultant.' It means they file what I write and never read it.",
@@ -302,6 +307,7 @@ func _setup_npcs() -> void:
 		"Camouflage is just knowing what a thing is WORTH to the person holding it.",
 		"You have the look of someone who travels between worlds. I'm documenting that."
 	])
+	orrery.sprite_archetype = "traveler"  # the travelling merchant keeps her look; plain "mysterious" is the hooded figure
 	# Re-enabled: union_rep_w4 now answers to Voss, so deviation_report step 2 can complete.
 	orrery.npc_id = "madame_orrery_w4"
 	npcs.add_child(orrery)
@@ -315,9 +321,12 @@ func _setup_npcs() -> void:
 		"'EMPLOYEE OF THE MONTH IS RIGGED — ASK VOSS'",
 		"Someone has drawn a surprisingly accurate map of the overworld. In crayon."
 	])
+	graffiti.is_object = true  ## an object, not a person
+	graffiti.object_art = "res://assets/sprites/objects/graffiti_wall.png"
 	npcs.add_child(graffiti)
 
 	_setup_quest_points()
+	_place_masterites()
 
 
 ## words_per_conversation step 3 — Form 99-Theta, filed at the complaints window in the east yard.
@@ -334,3 +343,56 @@ func _setup_quest_points() -> void:
 	window.idle_text = "A filing window, shuttered at the bottom, with a tray worn smooth by forms."
 	window.position = Vector2(23 * TILE_SIZE, 8 * TILE_SIZE)
 	npcs.add_child(window)
+
+
+## W4's three village Masterites. The Assembly Core already fights warden_industrial; these are the other
+## three this world was designed for, and each writes the flag its fragment reveal waits on
+## (world3_fragment_arbiter/curator/tempo -- those filenames run one world behind the theme).
+## Their intros were authored with zero dispatchers; these fights are their first callers.
+func _place_masterites() -> void:
+	var MasteriteScript = load("res://src/exploration/MasteriteEncounter.gd")
+	if MasteriteScript == null:
+		return
+
+	## Row 10 is the corridor north out of the entrance: the barrel bank closes cols 7-13 above it.
+	var tempo = MasteriteScript.new()
+	tempo.archetype = "tempo"
+	tempo.monster_id = "masterite_tempo_industrial"
+	tempo.defeat_flag_name = "cutscene_flag_tempo_industrial_defeated"
+	tempo.prereq_flag = "cutscene_flag_world4_chapter1_complete"
+	tempo.display_name = "Tempo of the Shift"
+	tempo.cutscene_id = "world3_tempo_intro"
+	tempo.position = Vector2(11 * TILE_SIZE,10 * TILE_SIZE)
+	npcs.add_child(tempo)
+
+	## The east yard on row 7, clear of Pell (17,8) and the graffiti wall (21,4).
+	var arbiter = MasteriteScript.new()
+	arbiter.archetype = "arbiter"
+	arbiter.monster_id = "masterite_arbiter_industrial"
+	arbiter.defeat_flag_name = "cutscene_flag_arbiter_industrial_defeated"
+	arbiter.prereq_flag = "cutscene_flag_world4_chapter2_complete"
+	arbiter.display_name = "Arbiter of Efficiency"
+	arbiter.cutscene_id = "world3_arbiter_intro"
+	# (19,7) was one cell off the save crystal, so the 2x2 trigger covered it.
+	arbiter.position = Vector2(19 * TILE_SIZE,5 * TILE_SIZE)
+	npcs.add_child(arbiter)
+
+	## The north strip on row 3, the approach to the barracks and the loading floor.
+	var curator = MasteriteScript.new()
+	curator.archetype = "curator"
+	curator.monster_id = "masterite_curator_industrial"
+	curator.defeat_flag_name = "cutscene_flag_curator_industrial_defeated"
+	curator.prereq_flag = "cutscene_flag_world4_chapter3_complete"
+	curator.display_name = "Curator of the Pipeline"
+	curator.cutscene_id = "world3_curator_intro"
+	curator.position = Vector2(8 * TILE_SIZE,3 * TILE_SIZE)
+	npcs.add_child(curator)
+
+
+## Ambient walkers: their lines are derived from this map's ground (BaseVillage._walker_runs).
+func _get_ambient_walkers() -> Array:
+	return [
+		{"name": "Night-Shift Ola", "archetype": "young_woman", "line": "Clocked out at dawn. Clocked in at dawn. Same dawn? Hard to say anymore."},
+		{"name": "Rivet Counter Hobb", "archetype": "old_man", "line": "Four million and twelve. Four million and thirteen. Don't talk to me."},
+		{"name": "Lunch-Pail Tess", "archetype": "child", "line": "Bringing Dad his lunch. It's a sandwich. It's always a sandwich."},
+	]
