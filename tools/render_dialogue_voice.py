@@ -1238,6 +1238,34 @@ def bark_texts(personas: dict) -> dict:
     return out
 
 
+def _strings(node, out: list) -> list:
+    if isinstance(node, str):
+        out.append(" ".join(node.split()))
+    elif isinstance(node, dict):
+        for v in node.values():
+            _strings(v, out)
+    elif isinstance(node, list):
+        for v in node:
+            _strings(v, out)
+    return out
+
+
+def recast_sources(keys: list, sfx: dict, data: Path) -> list:
+    """The cutscene and quest files that speak each hero_line key's line, so --recast needs no file named; refuses a key spoken nowhere."""
+    files = sorted(f for sub in ("cutscenes", "quests") for f in (data / sub).glob("*.json"))
+    said = {f: _strings(json.loads(f.read_text(encoding="utf-8")), []) for f in files}
+    found, lost = set(), []
+    for key in keys:
+        want = " ".join(str((sfx.get(key) or {}).get("line", "")).split())
+        hits = [f for f in files if want and any(want in t for t in said[f])]
+        found.update(hits)
+        if not hits:
+            lost.append(key)
+    if lost:
+        raise SystemExit(f"--recast names hero lines no cutscene or quest speaks: {', '.join(sorted(lost))}")
+    return sorted(found)
+
+
 def bark_recast_jobs(keys: list, texts: dict, sfx: dict) -> list:
     """Render jobs for already-recorded party barks, under their own keys, saying the text their bubble shows."""
     jobs = []
@@ -1608,6 +1636,29 @@ def _narrated_refusal(spoken=None, say=None) -> str:
     return ""
 
 
+def _sources_probe() -> tuple:
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d)
+        (root / "cutscenes").mkdir()
+        (root / "quests").mkdir()
+        (root / "cutscenes" / "a.json").write_text(json.dumps({"steps": [{"speaker": "Mage", "text": "One.  Two."}]}))
+        (root / "quests" / "q.json").write_text(json.dumps({"stages": [{"lines": ["Mage: The Guild \u2014 waits."]}]}))
+        (root / "cutscenes" / "b.json").write_text(json.dumps({"steps": [{"speaker": "Bard", "text": "Elsewhere."}]}))
+        sfx = {"hero_line_mage_0001": {"line": "One. Two."}, "hero_line_mage_0002": {"line": "The Guild — waits."},
+               "hero_line_mage_0003": {"line": "Never written."}}
+        try:
+            got = [f.relative_to(root).as_posix() for f in recast_sources(["hero_line_mage_0001", "hero_line_mage_0002"], sfx, root)]
+        except SystemExit as x:
+            got = [str(x)]
+        try:
+            recast_sources(["hero_line_mage_0003"], sfx, root)
+            lost = ""
+        except SystemExit as x:
+            lost = str(x)
+    return got, lost
+
+
 def _label_refusal(say=None, line="Purpose: unclear.", spoken="Unclear.", speaker="Calibrant") -> str:
     e = {"line": line, "spoken": spoken, "speaker": speaker,
          "voice": "voice_refs/the_calibrant.wav", "model": "local · exaggeration 0.35 cfg 0.5"}
@@ -1890,6 +1941,10 @@ def selftest() -> int:
         ("a recast that would drop a readout's label is refused with the --say that keeps it; the whole speech renders",
          "'Purpose:' unsaid" in _label_refusal() and '--say "boss_line_x_1=Purpose: unclear."' in _label_refusal()
          and _label_refusal(say={"boss_line_x_1": "Purpose: unclear."}) == ""),
+        ("a hero recast finds the cutscene AND quest files that speak its lines (escaped dash, folded spaces), and only those",
+         _sources_probe()[0] == ["cutscenes/a.json", "quests/q.json"]),
+        ("a hero line no cutscene or quest speaks is refused by name, not rendered from nothing",
+         "hero_line_mage_0003" in _sources_probe()[1]),
         ("a Glacius line is refused, by key or by voice file", _refuses(lambda: boss_recast_jobs(["boss_line_glacius_02"], _BOSS_SFX, _BOSS_TUNE))
          and _refuses(lambda: boss_recast_jobs(["boss_line_frost_03"], _BOSS_SFX, _BOSS_TUNE))),
         ("a boss line with no recording is refused", _refuses(lambda: boss_recast_jobs(["boss_line_nobody_00"], _BOSS_SFX, _BOSS_TUNE))),
@@ -1996,6 +2051,8 @@ def main() -> int:
     tuning = json.loads((repo / TUNING).read_text()).get("voices", {}) if (repo / TUNING).exists() else {}
     barks += boss_recast_jobs(sorted(k for k in recast if k.startswith("boss_line_")), _manifest_sfx(repo), tuning, parse_say(args.say))
     recast -= {b["key"] for b in barks}
+    if recast and not args.files:
+        args.files = recast_sources(sorted(recast), _manifest_sfx(repo), repo / "data")
     if not args.files and not barks:
         raise SystemExit("name the dialogue files to read (or pass --audit)")
     files = []
