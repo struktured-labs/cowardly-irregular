@@ -36677,15 +36677,15 @@
       "file": "assets/audio/sfx/boss_line_the_calibrant_b_01.ogg",
       "speaker": "Calibrant",
       "line": "Projected duration: eleven rounds. You're ahead of schedule. You always are.",
-      "spoken": "Eleven rounds. You're ahead of schedule. You always are.",
+      "spoken": "Projected duration: eleven rounds. You're ahead of schedule. You always are.",
       "source_sha": "9472b15803b39228",
       "voice": "Chatterbox clone of LibriTTS-R 4992, reference -3 st formants shifted, voice_refs/the_calibrant.wav (CC BY 4.0)",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.35 cfg 0.5",
       "seed": 42,
-      "whisper_heard": "11 rounds. You're ahead of schedule. You always are.",
+      "whisper_heard": "Projected duration, 11 rounds. You're ahead of schedule. You always are.",
       "whisper_score": 0.941,
-      "gain_db": 0.4
+      "gain_db": 2.7
     },
     "boss_line_the_calibrant_b_02": {
       "description": "Calibrant voiced line (boss_dialogue.the_calibrant.phase_barks)",
@@ -37245,15 +37245,15 @@
       "file": "assets/audio/sfx/boss_line_the_calibrant_b_39.ogg",
       "speaker": "Calibrant",
       "line": "Evaluating. Function: wins anyway. Insufficient data. Sufficient result.",
-      "spoken": "Wins anyway. Insufficient data. Sufficient result.",
+      "spoken": "Evaluating. Function: wins anyway. Insufficient data. Sufficient result.",
       "source_sha": "2af60e993c2a2d56",
       "voice": "Chatterbox clone of LibriTTS-R 4992, reference -3 st formants shifted, voice_refs/the_calibrant.wav (CC BY 4.0)",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.35 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "Wins anyway. Insufficient data. Sufficient result.",
+      "seed": 10,
+      "whisper_heard": "Evaluating. Function wins anyway. Insufficient data. Sufficient result.",
       "whisper_score": 1.0,
-      "gain_db": 0.1
+      "gain_db": 3.1
     },
     "boss_line_the_calibrant_b_40": {
       "description": "Calibrant voiced line (boss_dialogue.the_calibrant.phase_barks)",
@@ -37305,30 +37305,30 @@
       "file": "assets/audio/sfx/boss_line_the_calibrant_b_43.ogg",
       "speaker": "Calibrant",
       "line": "Purpose: unclear. Output: consistent. I cannot file that.",
-      "spoken": "Unclear. Output: consistent. I cannot file that.",
+      "spoken": "Purpose: unclear. Output: consistent. I cannot file that.",
       "source_sha": "40464c919bc55359",
       "voice": "Chatterbox clone of LibriTTS-R 4992, reference -3 st formants shifted, voice_refs/the_calibrant.wav (CC BY 4.0)",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.35 cfg 0.5",
       "seed": 42,
-      "whisper_heard": "Unclear. Output consistent. I cannot file that.",
+      "whisper_heard": "Purpose. Unclear. Output. Consistent. I cannot file that.",
       "whisper_score": 1.0,
-      "gain_db": 0.5
+      "gain_db": 4.5
     },
     "boss_line_the_calibrant_b_44": {
       "description": "Calibrant voiced line (boss_dialogue.the_calibrant.phase_barks)",
       "file": "assets/audio/sfx/boss_line_the_calibrant_b_44.ogg",
       "speaker": "Calibrant",
       "line": "Four queued. Assessed: reckless. Reassessed: correct. Again.",
-      "spoken": "Reckless. Reassessed: correct. Again.",
+      "spoken": "Four queued. Assessed: reckless. Reassessed: correct. Again.",
       "source_sha": "bed48680509a7630",
       "voice": "Chatterbox clone of LibriTTS-R 4992, reference -3 st formants shifted, voice_refs/the_calibrant.wav (CC BY 4.0)",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.35 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "Reckless. Reassessed. Correct. Again.",
+      "seed": 7,
+      "whisper_heard": "4 queued. Assessed, reckless. Reassessed, correct. Again.",
       "whisper_score": 1.0,
-      "gain_db": 0.7
+      "gain_db": 4.5
     },
     "boss_line_the_calibrant_b_45": {
       "description": "Calibrant voiced line (boss_dialogue.the_calibrant.phase_barks)",
@@ -37530,15 +37530,15 @@
       "file": "assets/audio/sfx/boss_line_the_calibrant_b_58.ogg",
       "speaker": "Calibrant",
       "line": "Condition: ally HP under half. Action: heal, then worry. I know your rules. I archived them.",
-      "spoken": "Ally HP under half. Action: heal, then worry. I know your rules. I archived them.",
+      "spoken": "Condition: ally HP under half. Action: heal, then worry. I know your rules. I archived them.",
       "source_sha": "a9459e5ea2fe45a2",
       "voice": "Chatterbox clone of LibriTTS-R 4992, reference -3 st formants shifted, voice_refs/the_calibrant.wav (CC BY 4.0)",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.35 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "Ally HP under half action heal then worry. I know your rules. I archive them",
+      "seed": 7,
+      "whisper_heard": "Condition, ally HP, under half. Action, heal, then worry. I know your rules. I archived them.",
       "whisper_score": 0.933,
-      "gain_db": 0.1
+      "gain_db": 3.7
     },
     "boss_line_the_calibrant_b_59": {
       "description": "Calibrant voiced line (boss_dialogue.the_calibrant.p3_mirror_barks)",
