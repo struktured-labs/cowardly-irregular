@@ -83,13 +83,17 @@ func test_the_status_panel_builds_from_a_file_with_a_bad_entry() -> void:
 	assert_eq(texts.filter(func(t): return str(t).contains("Alpha") or str(t).contains("Beta")).size(), 2, "both real presets are listed: %s" % [texts])
 
 
-## The next save writes only the kept presets (cowir-adhoc 33193), so a load that drops entries keeps the original beside it.
+## The next save writes only the kept presets (cowir-adhoc 33193), so a load that drops entries keeps every entry beside it.
 func test_a_load_that_drops_entries_keeps_the_original_file() -> void:
 	var path := "user://test_a_bad_preset_entry_%d.json" % OS.get_process_id()
-	var raw := JSON.stringify([_preset("Alpha"), "junk"])
-	var kept_at: String = _ui()._keep_dropped_presets_copy(raw, path)
+	var entries: Array = [_preset("Alpha"), "junk"]
+	assert_eq(_ui()._keep_dropped_presets_copy(entries, path), "", "CONTROL: with persistence off (every test) nothing is written")
+	AutogrindSystem._test_disable_persistence = false
+	var kept_at: String = _ui()._keep_dropped_presets_copy(entries, path)
+	AutogrindSystem._test_disable_persistence = true
 	assert_eq(kept_at, path + ".dropped", "the copy sits beside the presets file and says what it is")
-	assert_eq(FileAccess.get_file_as_string(kept_at), raw, "and holds the file exactly as it was, junk included")
+	var back: Variant = JSON.parse_string(FileAccess.get_file_as_string(kept_at))
+	assert_eq(back, JSON.parse_string(JSON.stringify(entries)), "and holds every entry the file had, junk included")
 	if kept_at != "":
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(kept_at))
 	assert_false(FileAccess.file_exists(path), "CONTROL: the presets path itself was never written")
