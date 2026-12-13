@@ -81,6 +81,45 @@
       ]
     },
     {
+      "type": "narration",
+      "lines": [
+        "The air stops moving. Frost climbs the walls in straight lines, like a file being written."
+      ]
+    },
+    {
+      "type": "screen_flash",
+      "duration": 0.2,
+      "color": "#bfe8ff"
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Glacius",
+          "text": "When the air stops, I'm counting. Break my concentration. I'd welcome it.",
+          "theme": "enemy",
+          "portrait": "ice_dragon"
+        }
+      ]
+    },
+    {
+      "type": "narration",
+      "lines": [
+        "Frost creeps across the floor toward one of you, and waits there."
+      ]
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Glacius",
+          "text": "I keep one of you on ice. Fire lets them out. Do try to remember that.",
+          "theme": "enemy",
+          "portrait": "ice_dragon"
+        }
+      ]
+    },
+    {
       "type": "screen_shake",
       "duration": 0.3,
       "intensity": 3.0
