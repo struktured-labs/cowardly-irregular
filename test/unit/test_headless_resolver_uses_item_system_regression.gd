@@ -60,6 +60,7 @@ func test_mega_potion_heals_correct_amount() -> void:
 	user.add_item("mega_potion", 1)
 	var target: Combatant = _make("Target", 200, 50)
 	target.current_hp = 50
+	resolver._player_party = [user, target]  # an all-ally item reaches the user's side, so the grind needs one
 	resolver._resolve_item(user, "mega_potion", target)
 	# Live ItemSystem heals the authored amount, converted at use; the fallback's default heals a converted Potion.
 	var authored := int(its.items["mega_potion"].get("effects", {}).get("heal_hp", 0))
