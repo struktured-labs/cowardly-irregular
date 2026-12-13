@@ -113,7 +113,7 @@
       "type": "spawn_actor",
       "id": "pump_villager",
       "kind": "npc",
-      "archetype": "young_woman",
+      "archetype": "young_man",
       "at": [
         912,
         528
@@ -135,7 +135,7 @@
       "type": "spawn_actor",
       "id": "child_mother",
       "kind": "npc",
-      "archetype": "young_man",
+      "archetype": "young_woman",
       "at": [
         1072,
         512
