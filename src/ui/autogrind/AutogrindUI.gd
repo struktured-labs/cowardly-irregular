@@ -4498,6 +4498,17 @@ func _presets_from_json(data: Array) -> Array:
 	return kept
 
 
+## The file as it was before a load dropped entries, kept beside it so the next save cannot lose them; "" if the copy failed.
+func _keep_dropped_presets_copy(text: String, path: String) -> String:
+	var copy_path: String = path + ".dropped"
+	var f := FileAccess.open(copy_path, FileAccess.WRITE)
+	if f == null:
+		return ""
+	f.store_string(text)
+	f.close()
+	return copy_path
+
+
 func _load_custom_presets() -> void:
 	"""Load custom presets from user://.
 
@@ -4525,4 +4536,7 @@ func _load_custom_presets() -> void:
 		push_warning("[AUTOGRIND] Custom presets parsed but root is not an Array (got %s) — file shape changed or hand-edited to wrong root; presets will not load this session" % typeof(json.data))
 		return
 	_custom_presets = _presets_from_json(json.data)
+	if _custom_presets.size() < (json.data as Array).size():
+		var kept_at: String = _keep_dropped_presets_copy(text, CUSTOM_PRESETS_PATH)
+		push_warning("[AUTOGRIND] %d of %d entries in %s were not loaded; your next preset save rewrites the file without them. The original is kept at %s" % [(json.data as Array).size() - _custom_presets.size(), (json.data as Array).size(), CUSTOM_PRESETS_PATH, kept_at if kept_at != "" else "(copy FAILED)"])
 	print("[AUTOGRIND] Loaded %d custom presets" % _custom_presets.size())

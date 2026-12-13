@@ -32,7 +32,7 @@ func _preset(name: String) -> Dictionary:
 
 func test_the_floor_names_what_this_file_drives() -> void:
 	var methods: Array = (load(UI) as GDScript).get_script_method_list().map(func(m): return str(m["name"]))
-	for f in ["_presets_from_json", "_build_status_panel"]:
+	for f in ["_presets_from_json", "_keep_dropped_presets_copy", "_build_status_panel"]:
 		assert_has(methods, f, "AutogrindUI.%s must exist" % f)
 	assert_gt(int((load(UI) as GDScript).get_script_constant_map().get("MAX_CUSTOM_PRESETS", 0)), 0, "MAX_CUSTOM_PRESETS must exist")
 
@@ -81,3 +81,15 @@ func test_the_status_panel_builds_from_a_file_with_a_bad_entry() -> void:
 		stack.append_array(n.get_children())
 	assert_has(texts, "BATTLE LOG", "the panel reaches its last section, past the presets list")
 	assert_eq(texts.filter(func(t): return str(t).contains("Alpha") or str(t).contains("Beta")).size(), 2, "both real presets are listed: %s" % [texts])
+
+
+## The next save writes only the kept presets (cowir-adhoc 33193), so a load that drops entries keeps the original beside it.
+func test_a_load_that_drops_entries_keeps_the_original_file() -> void:
+	var path := "user://test_a_bad_preset_entry_%d.json" % OS.get_process_id()
+	var raw := JSON.stringify([_preset("Alpha"), "junk"])
+	var kept_at: String = _ui()._keep_dropped_presets_copy(raw, path)
+	assert_eq(kept_at, path + ".dropped", "the copy sits beside the presets file and says what it is")
+	assert_eq(FileAccess.get_file_as_string(kept_at), raw, "and holds the file exactly as it was, junk included")
+	if kept_at != "":
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(kept_at))
+	assert_false(FileAccess.file_exists(path), "CONTROL: the presets path itself was never written")
