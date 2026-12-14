@@ -158,3 +158,17 @@ func test_replay_targets_match_lives_retarget_picks() -> void:
 	assert_eq(BattleManager.replay_targets(mimic, {"target_type": "self"}, allies, foes), [mimic], "self: the mimic")
 	assert_eq(BattleManager.replay_targets(low, {"target_type": "dead_ally"}, foes, allies), [dead], "dead_ally: a fallen ally")
 	assert_eq(BattleManager._retarget_enemy(mimic, null), low, "CONTROL: live's pick is the lowest-HP foe")
+
+
+func test_a_mimic_costs_the_ap_of_one_slot() -> void:
+	var hero := _body("Hero", ["fire"])
+	var slime := _body("Slime", ["mimic_ability", "protect"])
+	var plain := _body("Plain", ["mimic_ability", "protect"])
+	_live([hero], [slime, plain])
+	BattleManager._execute_ability(hero, "fire", [slime])
+	slime.current_ap = 2
+	plain.current_ap = 2
+	BattleManager._execute_ability(plain, "protect", [plain])
+	BattleManager._execute_ability(slime, "mimic_ability", [slime])
+	assert_lt(hero.current_hp, hero.max_hp, "CONTROL: the Mimic's copy came out")
+	assert_eq(slime.current_ap, plain.current_ap, "a Mimic and its copy cost the AP of any one-slot action")

@@ -6919,7 +6919,8 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 	# the multiplied cost — a divergence that would let mp_efficiency
 	# pass the affordability gate then spend the unmultiplied amount.
 	## An ability's own ap_cost: a slot that no longer fits above the floor fizzles before anything is spent.
-	var slot_ap: int = 1 + AbilityCost.ap_for(caster, ability_id)
+	## A Mimic replay is free in every currency: Mimic's own slot is the price (cowir-main 34061).
+	var slot_ap: int = 0 if replay else 1 + AbilityCost.ap_for(caster, ability_id)
 	if slot_ap > 1 and not caster.can_brave(slot_ap):
 		battle_log_message.emit("[color=gray]%s doesn't have the AP for %s! (needs %d)[/color]" % [caster.combatant_name, ability["name"], slot_ap])
 		cast_fizzled.emit(caster, "NOT ENOUGH AP!")
