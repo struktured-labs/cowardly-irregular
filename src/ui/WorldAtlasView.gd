@@ -18,6 +18,17 @@ const ICONS := "res://assets/sprites/ui/world_map_icons.png"  ## cowir-sprites' 
 const ICON_CELL := 12
 const ICON_ORDER := ["village", "cave", "dragon", "castle", "portal", "you_are_here"]
 const PIN_TIP := Vector2(5.5, 9.5)  ## where in its cell the you-are-here pin points
+## The name this map prints, where the minimap's label is cut short: each is the name the place's own door or sign shows.
+const FULL_NAMES := {
+	"castle_entrance": "Castle Harmonia", "cave_entrance": "Whispering Cave", "ice_dragon_cave": "Glacial Sanctum",
+	"shadow_dragon_cave": "Abyssal Hollow", "lightning_dragon_cave": "Stormspire", "fire_dragon_cave": "Infernal Grotto",
+	"frosthold_entrance": "Frosthold", "eldertree_entrance": "Eldertree", "grimhollow_entrance": "Grimhollow",
+	"sandrift_entrance": "Sandrift", "ironhaven_entrance": "Ironhaven", "backwards_warren_cave": "Backwards Warren",
+	"maple_heights_entrance": "Maple Heights", "rivet_row_entrance": "Rivet Row", "node_prime_entrance": "Node Prime",
+	"server_farm": "Server Farm", "vertex_entrance": "The Vertex", "the_question": "The Question",
+}
+## W6's Vertex door and The Question are one cell: it reads The Vertex until the Calibrant falls, then The Question.
+const QUESTION_FLAG := "cutscene_flag_world6_calibrant_defeat_complete"
 
 var world: int = 1
 var _zoom_i: int = 0
@@ -143,7 +154,7 @@ func _build() -> void:
 
 	if size != Vector2i.ZERO:
 		_fit = minf(_frame.size.x / size.x, _frame.size.y / size.y)
-	_places = WorldAtlas.places(world)
+	_places = shown_places(world)
 	for key in _places:
 		var color: Color = OverworldMinimap.DOT_COLORS.get(OverworldMinimap._get_dot_type(key), Color(0.8, 0.8, 0.8))
 		var dot := marker(OverworldMinimap._get_dot_type(key), color)
@@ -152,7 +163,7 @@ func _build() -> void:
 		_markers.add_child(dot)
 		var lbl := Label.new()
 		lbl.name = "Name_" + key
-		lbl.text = str(OverworldMinimap.SHORT_NAMES.get(key, key))
+		lbl.text = place_label(key)
 		lbl.add_theme_font_size_override("font_size", 12)
 		TextScale.apply(lbl)
 		lbl.add_theme_color_override("font_color", color.lightened(0.45))
@@ -171,6 +182,19 @@ func _build() -> void:
 	if at.x >= 0 and _zoom_i > 0:
 		_center = Vector2(at) + Vector2(0.5, 0.5)
 	_layout()
+
+
+## The name printed beside a place's dot: its full name, else the minimap's.
+static func place_label(key: String) -> String:
+	return str(FULL_NAMES.get(key, OverworldMinimap.SHORT_NAMES.get(key, key)))
+
+
+## The places seen in `world_id`, less whichever of W6's two one-cell keys the story is not sending the player to.
+static func shown_places(world_id: int) -> Dictionary:
+	var p: Dictionary = WorldAtlas.places(world_id).duplicate()
+	if p.has("vertex_entrance") and p.has("the_question"):
+		p.erase("vertex_entrance" if GameState.game_constants.get(QUESTION_FLAG, false) else "the_question")
+	return p
 
 
 ## The icon for `kind` from the sprite strip, or a plain square of `color` if the strip is missing.
