@@ -59,6 +59,11 @@ if ob="$(others_busy)"; then echo "LANE WAIT EXPIRED after ${ow}s, starting besi
 XDG_DATA_HOME=$PWD/tmp/xdg timeout 900 godot --headless --audio-driver Dummy --import --quit > tmp/import@NNN@.log 2>&1
 IE=$?; echo "import EC=$IE"
 
+## test/isolated is a separate suite the full gate never runs, but deploy_web.sh does: .896 was tagged green and its publish BLOCKED on it.
+tools/gate.sh tmp/isolated@NNN@.log --isolated > /dev/null 2>&1
+OE=$?; echo "isolated suite EC=$OE"
+command grep -aE '^[[:space:]]*(Scripts|Tests|Passing|Failing)[[:space:]]+[0-9.]+s?$' tmp/isolated@NNN@.log
+
 S=$PWD/tmp/smoke_xdg_@NNN@_$$
 # .746: his live 8BitDo reached the smoke and opened the field menu mid-leg; hide pads like run_tests.sh.
 SJ=(); if command -v bwrap > /dev/null && bwrap --dev-bind / / --tmpfs /dev/input true 2>/dev/null; then SJ=(bwrap --dev-bind / / --tmpfs /dev/input); fi
@@ -104,6 +109,7 @@ fi
 
 WHY=""
 [ "$IE" -eq 0 ] || WHY="$WHY import"
+[ "$OE" -eq 0 ] || WHY="$WHY isolated"
 [ "$SE" -eq 0 ] && command grep -aq 'VERDICT: PASS' tmp/smoke@NNN@.log || WHY="$WHY smoke"
 [ "$F" = 0 ] && [ "$E" = 0 ] || WHY="$WHY smoke-errors"
 [ "$BE" -eq 0 ] || WHY="$WHY box_busy-selftest"
