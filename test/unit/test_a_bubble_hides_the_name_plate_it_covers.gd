@@ -118,7 +118,11 @@ func _judge(s: float, enc: Array) -> Array:
 				if pair[0] == speaker:
 					continue
 				var tag: Control = pair[1]
-				var tr: Rect2 = tag.get_global_transform() * Rect2(Vector2.ZERO, tag.size)
+				## The visible tag is the plate: the label's wide box is empty margin outside it (test_a_nearby_menu_does_not_blank_a_name).
+				var seen: Control = (pair[0] as Node).get_node_or_null("NamePlate") as Control
+				if seen == null:
+					seen = tag
+				var tr: Rect2 = seen.get_global_transform() * Rect2(Vector2.ZERO, seen.size)
 				if not tr.intersects(r):
 					continue
 				judged += 1
