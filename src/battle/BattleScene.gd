@@ -2059,6 +2059,7 @@ const STATUS_ICON_CONFIG = {
 	"exposed": {"label": "EXP", "color": Color(1.0, 0.3, 0.3)},
 	"cannot_defer": {"label": "LOCK", "color": Color(0.8, 0.2, 0.2)},
 	"stun": {"label": "STUN", "color": Color(1.0, 1.0, 0.2)},
+	"taunted": {"label": "TAUN", "color": Color(1.0, 0.55, 0.2)},
 	"sleep": {"label": "ZZZ", "color": Color(0.5, 0.5, 1.0)},
 	"confuse": {"label": "CONF", "color": Color(0.9, 0.5, 0.9)},
 	"fear": {"label": "FEAR", "color": Color(0.6, 0.3, 0.8)},
@@ -2181,13 +2182,16 @@ func _refresh_status_icons(combatant: Combatant, animate: bool = true) -> void:
 
 	# Build the WANTED set first. Icons are keyed by status so a persisting one keeps its NODE — the old clear-and-rebuild restarted every idle animation on any status change AND on every round tick, which would make an animated icon stutter forever.
 	var wanted: Array = []
-	for status in combatant.status_effects:
-		# Skip taunted_* variants (internal targeting, not visual)
+	for raw_status in combatant.status_effects:
+		var status: String = raw_status
+		# A taunt carries its taunter's name ("taunted_<name>"), so every one shows as one TAUN badge.
 		if status.begins_with("taunted_"):
-			continue
+			status = "taunted"
+			if wanted.any(func(w): return w["status"] == "taunted"):
+				continue
 
 		var config = STATUS_ICON_CONFIG.get(status, {"label": status.substr(0, 3).to_upper(), "color": Color(0.7, 0.7, 0.7)})
-		var turns_left: int = combatant.status_durations.get(status, -1)
+		var turns_left: int = combatant.status_durations.get(raw_status, -1)
 		var display_text: String = config["label"]
 		if turns_left > 0:
 			display_text += " %d" % turns_left  # e.g. "STUN 2"
