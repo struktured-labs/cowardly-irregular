@@ -143,6 +143,9 @@ func _judge(label: String, scene: Node) -> Dictionary:
 	if player == null:
 		return {"walked": 0, "stuck": []}
 	player.set_physics_process(false)
+	## A walk that crosses a stair or door rebuilds the map under it, so later passages are judged against another floor.
+	for a in scene.find_children("*", "Area2D", true, false):
+		(a as Area2D).set_deferred("monitoring", false)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	var p := _passages(player)
@@ -175,6 +178,7 @@ func _run(paths: Array, prep: Callable = Callable()) -> Dictionary:
 	var walked := 0
 	var stuck: Array = []
 	var floors: Array = []
+	var floors_after: Array = []
 	for path in paths:
 		var scene: Node = load(path).new()
 		if prep.is_valid():
@@ -183,11 +187,12 @@ func _run(paths: Array, prep: Callable = Callable()) -> Dictionary:
 		await get_tree().process_frame
 		floors.append(scene.get("current_floor"))
 		var r: Dictionary = await _judge(str(path).get_file().get_basename(), scene)
+		floors_after.append(scene.get("current_floor"))
 		walked += int(r["walked"])
 		stuck.append_array(r["stuck"])
 		scene.free()
 		await get_tree().process_frame
-	return {"walked": walked, "stuck": stuck, "floors": floors}
+	return {"walked": walked, "stuck": stuck, "floors": floors, "floors_after": floors_after}
 
 
 func test_the_tightest_gap_is_still_passable_by_the_real_body() -> void:
@@ -239,6 +244,7 @@ func test_every_whispering_cave_passage_admits_the_body() -> void:
 		## restoring_floor keeps the floor we ask for: without it _ready takes GameState's saved cave floor, which other tests leave behind.
 		var r: Dictionary = await _run([CAVE], func(s): s.set("current_floor", f); s.set_meta("restoring_floor", true))
 		assert_eq(r["floors"], [f], "CONTROL: the cave built the floor this arm asked for")
+		assert_eq(r["floors_after"], [f], "CONTROL: the walk judged floor %d alone; no stair moved it to another" % f)
 		walked += int(r["walked"])
 		for line in r["stuck"]:
 			stuck.append("floor %d %s" % [f, line])
