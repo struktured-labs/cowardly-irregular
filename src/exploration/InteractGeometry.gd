@@ -19,6 +19,8 @@ const BODY_HALF := TILE * 0.5  # tight body for point-like interactables (chests
 # A 40px/80px facing probe landing inside a 40–128px grab circle let a chest open from
 # more than a body length away (struktured 2026-12-01). The probe constants stay as the
 # old names for source-pin tests but are no longer the press dispatch.
+## A target counts as ahead when its anchor is this far along the facing; less is underfoot.
+const PRESS_AHEAD_MIN_PX := 4.0
 const INTERACT_EDGE_REACH := TILE * 0.5  # 16px — about half a tile; a body-length gap is too far
 const PROBE_REACH_FLAT := 40.0  # historical; press dispatch no longer offsets a point query by this
 const PROBE_REACH_MODE7 := 80.0  # historical; see INTERACT_EDGE_REACH
@@ -312,14 +314,16 @@ static func press_target_at(stand: Vector2, facing: Vector2, space: PhysicsDirec
 			if n != null and is_instance_valid(n) and n.has_method("interact") and n is Node2D and not seen.has(n):
 				seen[n] = true
 				candidates.append(n)
+	## Something you face beats something underfoot (the tavern stairs past the piano you stand on); then nearest.
 	var best: Node2D = null
-	var best_d2: float = INF
+	var best_key: Vector2 = Vector2(INF, INF)
 	for c in candidates:
 		if not in_reach_at(stand, facing, c):
 			continue
-		var d2: float = anchor(c).distance_squared_to(stand)
-		if d2 < best_d2:
-			best_d2 = d2
+		var to: Vector2 = anchor(c) - stand
+		var key := Vector2(0.0 if to.dot(facing) > PRESS_AHEAD_MIN_PX else 1.0, to.length_squared())
+		if key.x < best_key.x or (key.x == best_key.x and key.y < best_key.y):
+			best_key = key
 			best = c
 	return best
 
@@ -356,25 +360,9 @@ static func press_yields_to_nearer(zone: Node2D, player: Node2D = null) -> bool:
 		player = zone.get_tree().get_first_node_in_group("player") as Node2D
 	if player == null or not player.is_inside_tree():
 		return false
-	var space := player.get_world_2d().direct_space_state
-	if space == null:
-		return false
-	var from: Vector2 = feet(player)
-	var reach: float = PROBE_REACH_MODE7 if is_mode7() else PROBE_REACH_FLAT
-	var zone_d2: float = anchor(zone).distance_squared_to(from)
-	for point in [from + facing_vector(player) * reach, from]:
-		var q := PhysicsPointQueryParameters2D.new()
-		q.position = point
-		q.collide_with_areas = true
-		q.collide_with_bodies = false
-		q.collision_mask = LAYER_INTERACTABLE
-		for hit in space.intersect_point(q):
-			var c = hit.get("collider", null)
-			if c == null or c == zone or not is_instance_valid(c) or not (c is Node2D) or not c.has_method("interact"):
-				continue
-			if anchor(c).distance_squared_to(from) < zone_d2:
-				return true
-	return false
+	## One rule for zones and the field press, so one press can never reach two things.
+	var t: Node2D = press_target(player)
+	return t != null and t != zone
 
 
 ## Shared trigger-collision builder (replaces 9 copy-pasted helpers + inline blocks).
