@@ -266,26 +266,15 @@ func test_a_class_name_and_a_different_autoload_name_are_both_searched() -> void
 	assert_gt(by_name, 100, "only %d tests reached by SoundManager's names; the autoload name alone reached ~311: %s" % [by_name, line])
 
 
-## A throwaway repo under tmp/ (removed on exit): this sweep and the sidecar tool, 100 walker files to satisfy the walk
-## control, and one commit on top of `base` adding assets/x/new.png. $1: bare (no .import), sidecar (tracked .import),
-## ignored (.import gitignored on purpose, the *_sdxl/hero_reference.png case). Prints the sweep's --list output, then EC=.
-const SIDECAR_FIXTURE := """set -u; src=$(pwd); R=$(mktemp -d "$src/tmp/prg_fixture.XXXXXX"); trap 'rm -rf -- "$R"' EXIT
-mkdir -p "$R/tools" "$R/test/unit" "$R/assets/x"; cp tools/pre_ready_guards.sh tools/check_new_assets_have_sidecars.sh "$R/tools/"; : > "$R/project.godot"
-for i in $(seq 1 100); do printf 'var d = DirAccess.open("res://test")\\n' > "$R/test/unit/test_w$i.gd"; done
-cd "$R" && git -c init.defaultBranch=main init -q . || exit 9
-g() { git -c user.name=t -c user.email=t@t "$@"; }
-g add -A && g commit -qm base && git branch -q base
-printf P > assets/x/new.png
-case "$1" in sidecar) echo u > assets/x/new.png.import ;; ignored) echo 'assets/x/new.png.import' > .gitignore; echo u > assets/x/new.png.import ;; esac
-g add -A && g commit -qm add
-PRE_READY_BASE=base PRE_READY_SPINWATCH=0 timeout 30 bash tools/pre_ready_guards.sh --list 2>&1; echo "EC=$?"
-"""
+## test/unit/helpers/pre_ready_sidecar_fixture.sh builds a throwaway repo under tmp/ with one commit adding an asset, and prints
+## the real sweep's --list output then EC=. Modes: bare (no .import), sidecar (tracked), ignored (gitignored on purpose).
+const SIDECAR_FIXTURE := "test/unit/helpers/pre_ready_sidecar_fixture.sh"
 
 
 func _fixture(mode: String) -> String:
 	var out: Array = []
 	var root := ProjectSettings.globalize_path("res://").trim_suffix("/")
-	OS.execute("bash", ["-c", "cd %s && %s" % [_q(root), SIDECAR_FIXTURE], "_", mode], out, true)
+	OS.execute("bash", ["-c", "cd %s && bash %s %s 2>&1" % [_q(root), SIDECAR_FIXTURE, mode]], out, true)
 	return "\n".join(out)
 
 
