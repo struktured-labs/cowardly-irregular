@@ -107,8 +107,9 @@ func test_every_declared_persona_id_has_an_entry() -> void:
 	## A typo here is silent: has_entry() returns false, the Address command does
 	## not appear, and nothing errors.
 	var declared: Dictionary = _declared_by_monsters()
-	for pid in _declared_by_dungeons():
-		declared[pid] = _declared_by_dungeons()[pid]
+	var scanned: Dictionary = _declared_by_dungeons()
+	for pid in scanned:
+		declared[pid] = scanned[pid]
 	assert_gte(declared.size(), 4,
 		"CONTROL: only %d persona declarations derived — the scan is broken, not the data" % declared.size())
 	var entries: Array[String] = _entries()
@@ -131,8 +132,9 @@ func test_every_authored_persona_is_reachable() -> void:
 	## the monster id. Neither, and the authoring is dead weight.
 	var monsters: Dictionary = _json(MONSTERS_PATH)
 	var declared: Dictionary = _declared_by_monsters()
-	for pid in _declared_by_dungeons():
-		declared[pid] = _declared_by_dungeons()[pid]
+	var scanned: Dictionary = _declared_by_dungeons()
+	for pid in scanned:
+		declared[pid] = scanned[pid]
 	var entries: Array[String] = _entries()
 	assert_gte(entries.size(), 5,
 		"CONTROL: only %d persona entries parsed — the reader is broken" % entries.size())
