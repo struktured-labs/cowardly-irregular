@@ -102,6 +102,7 @@ func test_no_place_name_is_crowded_off_the_map_at_the_closest_zoom() -> void:
 	assert_gt(presets.size(), 1, "FLOOR: the Text Size steps are read")
 	var judged := 0
 	var long_names := 0
+	var own_judged := 0
 	for world in FLOOR:
 		var places := _source_places(world)
 		assert_gte(places.size(), FLOOR[world], "FLOOR: W%d's places are read from its source: %s" % [world, places.keys()])
@@ -120,10 +121,15 @@ func test_no_place_name_is_crowded_off_the_map_at_the_closest_zoom() -> void:
 					if WorldAtlasView.FULL_NAMES.has(k) and lbl.text != str(OverworldMinimap.SHORT_NAMES.get(k, "")):
 						long_names += 1
 				assert_eq(_crowded_out(v), [], "W%d @%s, party at %s: no name is crowded off" % [world, s, key])
+				var own := v.get_node_or_null("Frame/Markers/Name_" + key) as Label
+				if own != null:
+					assert_true(own.visible, "W%d @%s: %s '%s', where the party stands, is named" % [world, s, key, own.text])
+					own_judged += 1
 				judged += 1
 				remove_child(v)
 				v.free()
 	assert_gt(judged, 100, "FLOOR: views judged (%d)" % judged)
+	assert_gt(own_judged, judged / 2, "FLOOR: the party's own place is judged in most views (%d of %d)" % [own_judged, judged])
 	assert_gt(long_names, 0, "CONTROL: the names judged include full names longer than the minimap's (%d)" % long_names)
 
 
