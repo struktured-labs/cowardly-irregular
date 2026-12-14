@@ -33,11 +33,17 @@ const ACTIONS := [
 
 
 ## Parse project.godot's [input] section for an action's joypad button indices.
+## project.godot, read once per run rather than once per action.
+var _project_src := ""
+
+
 func _project_godot_buttons(action: String) -> Array:
-	var f := FileAccess.open("res://project.godot", FileAccess.READ)
-	assert_not_null(f, "project.godot must be readable")
-	var src := f.get_as_text()
-	f.close()
+	if _project_src == "":
+		var f := FileAccess.open("res://project.godot", FileAccess.READ)
+		assert_not_null(f, "project.godot must be readable")
+		_project_src = f.get_as_text()
+		f.close()
+	var src := _project_src
 
 	var start := src.find("\n%s={" % action)
 	assert_true(start != -1, "project.godot must define action '%s'" % action)
