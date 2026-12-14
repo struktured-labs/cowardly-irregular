@@ -201,19 +201,6 @@ static func facing_allows(player: Node2D, target: Node2D) -> bool:
 	return facing_allows_dir(feet(player), facing, target)
 
 
-static func facing_vector(player: Node2D) -> Vector2:
-	var facing: Vector2 = Vector2.DOWN
-	if "current_direction" in player:
-		match player.current_direction:
-			0, "down": facing = Vector2.DOWN
-			1, "up": facing = Vector2.UP
-			2, "left": facing = Vector2.LEFT
-			3, "right": facing = Vector2.RIGHT
-	elif "facing_direction" in player and player.facing_direction is Vector2:
-		facing = player.facing_direction
-	return facing
-
-
 ## Class-A facing cone from a stand point (no player node required — press census / tests).
 static func facing_allows_dir(stand: Vector2, facing: Vector2, target: Node2D) -> bool:
 	var to_target: Vector2 = anchor(target) - stand
