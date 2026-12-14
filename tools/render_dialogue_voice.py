@@ -546,6 +546,16 @@ def tts_request(text: str, voice: str, seed: int, delivery: dict | None = None) 
                  "exaggeration": delivery["exaggeration"], "cfg_weight": delivery["cfg_weight"]}
 
 
+def explain_404(voice: str, detail: str, have_ref: bool) -> str:
+    """Why the server 404'd a take: a server without COWIR_TTS_DEV answers every dev route "not found", while a dev server
+    names the voice file it lacks. The two need different fixes, and one message for both sent a missing ref to a restart."""
+    if "voice file" in detail or "audio file" in detail:
+        src = f"copy voice_refs/{voice} (tracked in this repo)" if have_ref else f"voice_refs/{voice} is not in this repo either; record or restore it, then copy it"
+        return f"the TTS server has no {voice} (it said: {detail}): {src} into the server's voices/ folder (the /tts route reads it per request; no restart)."
+    return (f"{voice} needs the dev-only /tts route, which cowir_tts.py start never opens (it drops COWIR_TTS_DEV): "
+            f"run the install's server.py yourself with COWIR_TTS_DEV=1, with {voice} in its voices/ (server said: {detail or 'nothing'})")
+
+
 def synthesize(text: str, voice: str, seed: int, delivery: dict | None = None) -> bytes:
     url, payload = tts_request(text, voice, seed, delivery)
     body = json.dumps(payload).encode()
@@ -559,8 +569,11 @@ def synthesize(text: str, voice: str, seed: int, delivery: dict | None = None) -
         resp = urllib.request.urlopen(req, timeout=120)
     except urllib.error.HTTPError as e:
         if delivery and e.code == 404:
-            raise SystemExit(f"{voice} needs the dev-only /tts route, which cowir_tts.py start never opens (it drops COWIR_TTS_DEV): "
-                             f"run the install's server.py yourself with COWIR_TTS_DEV=1, and {voice} in its voices/") from e
+            try:
+                detail = str(json.loads(e.read() or b"{}").get("detail", ""))
+            except (ValueError, AttributeError):
+                detail = ""
+            raise SystemExit(explain_404(voice, detail, (REPO / "voice_refs" / voice).is_file())) from e
         raise
     with resp:
         data = resp.read()
@@ -1944,6 +1957,12 @@ def selftest() -> int:
         ("a boss signature line `Name: 'text'` reaches its recording", unreached_lines({"boss_line_a_01": {"line": "Burn."}}, authored_from({"d": ["Pyrroth: 'Burn.'"]})) == []),
         ("a second take of the same speaker and line is shadowed", shadowed_lines({"a": {"speaker": "Mage", "line": "Go."}, "b": {"speaker": "Mage", "line": " 'Go.' "}}) == [("b", "a")]),
         ("a voiced boss's unrecorded scene line is silent", silent_boss_scene_lines({"boss_line_w_00": {"speaker": "Warden", "line": "Halt."}}, {"s": {"steps": [{"speaker": "Warden", "text": "Halt."}, {"speaker": "Warden", "text": "Pass."}]}}) == {"Warden": [("s", "Pass.")]}),
+        ("a 404 naming a missing voice file says copy the tracked ref, and only a bare 404 blames the closed dev route",
+         explain_404("x.wav", "Predefined voice file 'x.wav' not found.", True).startswith("the TTS server has no x.wav")
+         and "copy voice_refs/x.wav (tracked" in explain_404("x.wav", "Predefined voice file 'x.wav' not found.", True)
+         and "not in this repo either" in explain_404("x.wav", "Predefined voice file 'x.wav' not found.", False)
+         and "COWIR_TTS_DEV=1" in explain_404("x.wav", "not found", True)
+         and "COWIR_TTS_DEV" not in explain_404("x.wav", "Predefined voice file 'x.wav' not found.", True)),
         ("an unvoiced speaker and an ellipsis are not counted", silent_boss_scene_lines({"boss_line_w_00": {"speaker": "Warden", "line": "Halt."}}, {"s": [{"speaker": "Guard", "text": "Pass."}, {"speaker": "Warden", "text": "..."}]}) == {}),
         ("a take that repeats its line is below the bar", below_bar_lines({"a": {"line": "That happens.", "whisper_heard": "That happens. That happens."}, "b": {"line": "Go.", "whisper_heard": "Go."}}) == [("a", score_heard("That happens.", "That happens. That happens."))]),
         ("a cleared take is not listed again", below_bar_lines({"a": {"line": "That happens.", "whisper_heard": "That happens. That happens.", "source_sha": "ab12", "listened_ok": "ab12"}}) == []),
