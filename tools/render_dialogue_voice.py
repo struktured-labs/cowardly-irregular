@@ -1217,6 +1217,19 @@ def silent_boss_scene_lines(sfx: dict, scenes: dict) -> dict:
     return out
 
 
+def silent_web_cost(sfx: dict, silent: dict, sizes: dict) -> dict:
+    """{boss: bytes}: what recording its distinct silent lines would add to the web pck (voice ships at master). A clip is a
+    fixed overhead plus a rate per spoken character, fitted over every recorded boss line on disk: held out one boss at a
+    time it lands within -10%..+17% (median +6%), where its own bytes per character ran 26% high on short battle barks."""
+    pts = [(len(_line_key(e["line"])), sizes[e["file"]]) for k, e in sfx.items()
+           if k.startswith("boss_line_") and isinstance(e, dict) and e.get("line") and e.get("file") in sizes]
+    n, sx, sy = len(pts), sum(c for c, _ in pts), sum(b for _, b in pts)
+    den = n * sum(c * c for c, _ in pts) - sx * sx
+    rate = (n * sum(c * b for c, b in pts) - sx * sy) / den if den else sy / max(1, sx)
+    over = (sy - rate * sx) / n if den else 0.0
+    return {who: round(sum(over + rate * len(t) for t in {_line_key(t) for _s, t in rows})) for who, rows in silent.items()}
+
+
 def near_name_speakers(sfx: dict, scenes: dict, cutoff: float = 0.9) -> dict:
     """{shown speaker: (recorded boss, line count)}: a cutscene speaker no recording answers to, spelled almost like a voiced boss, so its lines play as blips."""
     import difflib
@@ -1944,6 +1957,11 @@ def selftest() -> int:
         ("a boss signature line `Name: 'text'` reaches its recording", unreached_lines({"boss_line_a_01": {"line": "Burn."}}, authored_from({"d": ["Pyrroth: 'Burn.'"]})) == []),
         ("a second take of the same speaker and line is shadowed", shadowed_lines({"a": {"speaker": "Mage", "line": "Go."}, "b": {"speaker": "Mage", "line": " 'Go.' "}}) == [("b", "a")]),
         ("a voiced boss's unrecorded scene line is silent", silent_boss_scene_lines({"boss_line_w_00": {"speaker": "Warden", "line": "Halt."}}, {"s": {"steps": [{"speaker": "Warden", "text": "Halt."}, {"speaker": "Warden", "text": "Pass."}]}}) == {"Warden": [("s", "Pass.")]}),
+        ("a silent boss's web cost is a fitted per-clip overhead plus a rate per character, over its distinct silent lines",
+         silent_web_cost({"boss_line_w_00": {"speaker": "W", "line": "Halt.", "file": "a"}, "boss_line_v_00": {"speaker": "V", "line": "Go now.", "file": "b"},
+                          "boss_line_u_00": {"speaker": "U", "line": "Hm.", "file": "gone"}},
+                         {"W": [("s", "Pass."), ("t", "Pass."), ("s", "Go.")], "U": [("s", "Yes.")]}, {"a": 1000, "b": 1200})
+         == {"W": 1800, "U": 900}),
         ("an unvoiced speaker and an ellipsis are not counted", silent_boss_scene_lines({"boss_line_w_00": {"speaker": "Warden", "line": "Halt."}}, {"s": [{"speaker": "Guard", "text": "Pass."}, {"speaker": "Warden", "text": "..."}]}) == {}),
         ("a take that repeats its line is below the bar", below_bar_lines({"a": {"line": "That happens.", "whisper_heard": "That happens. That happens."}, "b": {"line": "Go.", "whisper_heard": "Go."}}) == [("a", score_heard("That happens.", "That happens. That happens."))]),
         ("a cleared take is not listed again", below_bar_lines({"a": {"line": "That happens.", "whisper_heard": "That happens. That happens.", "source_sha": "ab12", "listened_ok": "ab12"}}) == []),
@@ -2161,9 +2179,12 @@ def main() -> int:
         print(f"{len(shadowed)} recording(s) shadowed by an earlier one.")
         scenes = {p.stem: json.loads(p.read_text()) for p in sorted((repo / "data" / "cutscenes").glob("*.json"))}
         silent = silent_boss_scene_lines(sfx, scenes)
+        cost = silent_web_cost(sfx, silent, {e["file"]: (repo / e["file"]).stat().st_size for e in sfx.values()
+                                             if isinstance(e, dict) and e.get("file") and (repo / e["file"]).is_file()})
         for who, rows in sorted(silent.items(), key=lambda x: (-len(x[1]), x[0])):
-            print(f"SILENT     {len(rows):4}  {who:32}  e.g. {rows[0][0]}: {rows[0][1][:70]}")
-        print(f"{sum(len(v) for v in silent.values())} cutscene line(s) from {len(silent)} voiced boss(es) with no recording (they play as blips).")
+            print(f"SILENT     {len(rows):4}  {who:32}  ~{cost[who] / 1e6:4.2f} MB  e.g. {rows[0][0]}: {rows[0][1][:60]}")
+        print(f"{sum(len(v) for v in silent.values())} cutscene line(s) from {len(silent)} voiced boss(es) with no recording (they play as blips);"
+              f" recording them all would add ~{sum(cost.values()) / 1e6:.1f} MB to the web pck (voice ships at master, 199,000,000 B cap).")
         near = near_name_speakers(sfx, scenes)
         for sp, (who, n) in sorted(near.items()):
             print(f"NEAR-NAME  {n:4}  {sp!r} is spelled almost like the voiced {who!r}")
