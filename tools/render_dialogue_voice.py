@@ -1557,16 +1557,18 @@ def bark_look_alike_words(low: list) -> set:
     return {w for _got, _key, want, h in low for p in look_alikes(want, h) for w in p[:2]}
 
 
-def split_homophones(low: list, pron: dict) -> tuple:
+def split_homophones(low: list, pron: dict, sfx: dict = None) -> tuple:
     """(listen, homophones): a bark goes to homophones when writing each dictionary homophone Whisper chose (lute heard
-    as loot) as the script's word brings it up to the bar; anything else, or no dictionary, stays to listen to."""
+    as loot, or court as caught from a voice that drops its r) as the script's word brings it up to the bar; anything
+    else, or no dictionary, stays to listen to."""
     listen, homophones = [], []
     for row in low:
-        _got, _key, want, h = row
+        _got, key, want, h = row
+        nr = is_non_rhotic(((sfx or {}).get(key) or {}).get("voice", ""))
         hw = norm(spell_numbers(h)).split()
         swapped = False
         for w, hh, _x in look_alikes(want, h):
-            if sound_of_pair(w, hh, pron) == "same":
+            if sound_of_pair(w, hh, pron, nr) in ("same", "same without r"):
                 hw, swapped = [w if x == hh else x for x in hw], True
         (homophones if swapped and score_heard(want, " ".join(hw)) >= 0.95 else listen).append(row)
     return listen, homophones
@@ -1810,7 +1812,8 @@ def _say_probe() -> tuple:
 
 
 _RHO = {"court": ["K AO1 R T"], "caught": ["K AA1 T", "K AO1 T"], "mana": ["M AA1 N AH0"], "manor": ["M AE1 N ER0"],
-        "manna": ["M AE1 N AH0"], "rights": ["R AY1 T S"], "writes": ["R AY1 T S"], "magic": ["M AE1 JH IH0 K"]}
+        "manna": ["M AE1 N AH0"], "rights": ["R AY1 T S"], "writes": ["R AY1 T S"], "magic": ["M AE1 JH IH0 K"],
+        "is": ["IH1 Z"], "in": ["IH0 N"], "session": ["S EH1 SH AH0 N"]}
 
 
 def selftest() -> int:
@@ -1883,6 +1886,11 @@ def selftest() -> int:
          [r["homophones_only"] for v in ("VCTK p254 (Surrey)", "LibriTTS-R 8224 (CC BY 4.0)")
           for r in audit_manifest({"a": {"line": "Court magic.", "whisper_heard": "Caught magic.", "voice": v}}, _RHO)]
          == [True, False]),
+        ("a bark from a voice that drops its r is set aside for court/caught; the same bark from a rhotic voice is listened to",
+         [len(split_homophones([(0.9, "voice_mage_x", "Court is in session.", "Caught is in session.")], _RHO,
+                               {"voice_mage_x": {"voice": v}})[1]) for v in ("VCTK p254 (Surrey)", "LibriTTS-R 8224 (CC BY 4.0)")]
+         + [len(split_homophones([(0.9, "voice_mage_x", "Court is in session.", "Caught is in session.")], _RHO)[1])]
+         == [1, 0, 0]),
         ("an unknown word is never called a homophone", sound_of_pair("wyrm", "worm", {"worm": ["W ER1 M"]}) == "?"),
         ("a line with any different-sounding swap is listed before homophone-only lines",
          [r["key"] for r in audit_manifest({"a": {"line": "The queue is yours.", "whisper_heard": "The cue is yours."},
@@ -2093,7 +2101,7 @@ def main() -> int:
         pron = cmu_pronunciations(bark_look_alike_words(low)) if low else {}
         if low and not pron:
             print("WARNING: no pronouncing dictionary (cmudict not importable and uv failed); no bark is marked as homophones-only", flush=True)
-        low, homophones = split_homophones(low, pron)
+        low, homophones = split_homophones(low, pron, sfx)
         for got, key, want, h in low:
             print(f"{got:.2f}  {key:42}  says: {want}  | heard: {h}")
         for got, key, want, h in homophones:
