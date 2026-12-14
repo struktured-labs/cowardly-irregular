@@ -2123,6 +2123,11 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 							target.set_meta("_regen_per_turn", int(ability.get("regen_per_turn", 0)))
 						_log("%s grants regen to %s (%d/turn for %d)" % [caster.combatant_name, target.combatant_name, int(ability.get("regen_per_turn", 0)), duration])
 						continue
+					elif effect == "adapt_resistance":
+						## Twin of live's adapt_resistance arm: a flat DEF buff, default 1.3. It fell to the else and stored a status nothing reads.
+						target.add_buff("Adapted", "defense", float(ability.get("stat_modifier", 1.3)), duration)
+						_log("%s adapts! (DEF x%.1f for %d turns)" % [target.combatant_name, float(ability.get("stat_modifier", 1.3)), duration])
+						continue
 					else:
 						## Live owns a ~40-arm effect table; headless deliberately does NOT mirror
 						## it. An effect we do not model is a NO-OP, never damage.
