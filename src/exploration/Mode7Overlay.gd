@@ -154,6 +154,8 @@ static var _pending_dissolve_in: bool = false
 ## right than up. Defaults to false so the boost stays OFF until an
 ## overworld explicitly turns Mode 7 on.
 static var is_active: bool = false
+## The running overworld's cell in world px (MAP_SCALE * TILE_SIZE: 64 in W1/W6, 96 in W2-W5).
+static var cell_px: float = 64.0
 
 
 ## Apply a per-world visual preset. Call BEFORE setup().
@@ -198,6 +200,10 @@ func apply_preset(world_id: String) -> void:
 
 func setup(scene: Node2D, player: Node2D) -> void:
 	_player_ref = player
+	var ms = scene.get("MAP_SCALE")
+	var ts = scene.get("TILE_SIZE")
+	if ms != null and ts != null:
+		cell_px = float(int(ms) * int(ts))
 	camera_angle = 0.0
 	var vp_rect = scene.get_viewport().get_visible_rect()
 	var viewport_width = vp_rect.size.x if vp_rect.size.x > 0 else 1280.0

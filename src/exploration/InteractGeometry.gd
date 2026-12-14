@@ -165,9 +165,9 @@ static func is_mode7() -> bool:
 	return Mode7Overlay.is_active
 
 
-## The Mode 7 overworld draws a cell at MAP_SCALE 2 (64 px), so "adjacent" there is twice the village distance.
+## On a Mode 7 overworld a cell is MAP_SCALE tiles wide (64 or 96 px), so "adjacent" scales with it.
 static func cell_scale() -> float:
-	return 2.0 if is_mode7() else 1.0
+	return maxf(1.0, Mode7Overlay.cell_px / TILE) if is_mode7() else 1.0
 
 
 ## Unifies the three coexisting player-identity predicates.
