@@ -218,6 +218,14 @@ def parse_say(items: list) -> dict:
     return out
 
 
+def say_for_dialogue(say: dict, recast: frozenset, routed: set) -> dict:
+    """Refuses a --say for a key not being re-cast; returns the ones left for the dialogue files (barks and boss lines took theirs)."""
+    stray = sorted(set(say) - set(recast))
+    if stray:
+        raise SystemExit(f"--say names keys not being re-cast: {', '.join(stray)}")
+    return {k: v for k, v in say.items() if k not in routed}
+
+
 def _already_recorded(repo: Path, speaker: str, text: str) -> str:
     path = repo / "data" / "sfx_manifest.json"
     if not path.exists():
@@ -1744,6 +1752,17 @@ def _clear_refuses() -> bool:
     return False
 
 
+def _say_probe() -> tuple:
+    say = {"boss_line_pyrroth_31": "Burrn.", "hero_line_mage_0010": "Court magic."}
+    kept = say_for_dialogue(say, frozenset({"boss_line_pyrroth_31", "hero_line_mage_0010"}), {"boss_line_pyrroth_31"})
+    try:
+        say_for_dialogue({"boss_line_x_9": "Hi."}, frozenset({"boss_line_pyrroth_31"}), {"boss_line_pyrroth_31"})
+        stray = ""
+    except SystemExit as e:
+        stray = str(e)
+    return kept, stray
+
+
 def selftest() -> int:
     """Arms for score_heard: each must hold, or a take that drops words can be accepted."""
     arms = [
@@ -1932,6 +1951,8 @@ def selftest() -> int:
           stage_narration("The same words. 'Order.' 'Purpose.'", "Mage")[0],
           stage_narration("Burn.", "Pyrroth")]
          == [("The Lockward locks mid-stance.", "You did not attack. You took."), "The Lockward's sigil dims.", "", ("", "Burn.")]),
+        ("a --say for a boss line rides a recast that also names hero lines; a --say for a key not being re-cast is refused",
+         _say_probe() == ({"hero_line_mage_0010": "Court magic."}, "--say names keys not being re-cast: boss_line_x_9")),
         ("a recast that would speak a stage direction is refused with the --say that drops it; the speech alone renders",
          "stage direction aloud" in _narrated_refusal() and '--say "boss_line_lockward_20=You did not attack. You took."' in _narrated_refusal()
          and "stage direction" in _narrated_refusal(spoken=_LOCK["line"])
@@ -2071,10 +2092,12 @@ def main() -> int:
         print(f"{len(near)} cutscene speaker(s) one spelling away from a voiced boss ({sum(n for _, n in near.values())} line(s) play as blips).")
         return 0
     recast = frozenset(k for k in args.recast.split(",") if k)
+    say = parse_say(args.say)
     texts = bark_texts(json.loads((repo / "data" / "job_personas.json").read_text()))
     barks = bark_recast_jobs(sorted(k for k in recast if k.startswith("voice_")), texts, _manifest_sfx(repo))
     tuning = json.loads((repo / TUNING).read_text()).get("voices", {}) if (repo / TUNING).exists() else {}
-    barks += boss_recast_jobs(sorted(k for k in recast if k.startswith("boss_line_")), _manifest_sfx(repo), tuning, parse_say(args.say))
+    barks += boss_recast_jobs(sorted(k for k in recast if k.startswith("boss_line_")), _manifest_sfx(repo), tuning, say)
+    say = say_for_dialogue(say, recast, {b["key"] for b in barks})
     recast -= {b["key"] for b in barks}
     if recast and not args.files:
         args.files = recast_sources(sorted(recast), _manifest_sfx(repo), repo / "data")
@@ -2086,7 +2109,7 @@ def main() -> int:
         if not path.exists():
             raise SystemExit(f"missing dialogue file: {raw}")
         files.append(path.resolve())
-    renderable, skipped = extract_jobs(files, repo, recast, parse_say(args.say)) if files or recast else ([], [])
+    renderable, skipped = extract_jobs(files, repo, recast, say) if files or recast else ([], [])
     renderable += barks
     print(
         f"extract: {len(renderable)} chatterbox clips, {len(skipped)} fighter lines skipped, "
