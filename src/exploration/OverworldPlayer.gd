@@ -59,7 +59,7 @@ var _interact_on_arrival: bool = false
 ## had no target to honour. Cleared when consumed, and when manual input cancels the walk.
 var _click_walk_target: Node = null
 const CLICK_ARRIVE_DIST: float = 8.0
-const INTERACT_ARRIVE_DIST: float = 40.0  # Close enough for 48px interaction range
+const INTERACT_ARRIVE_DIST: float = 40.0  # Centre-to-centre; tile bodies then have an 8px edge gap, inside INTERACT_EDGE_REACH
 
 ## SNES-quality job color palettes — 3-tone shading (shadow/base/highlight) per region
 ## Keys: hair_s/hair/hair_h, skin_s/skin/skin_h, body_s/body/body_h,
@@ -245,7 +245,9 @@ func _ready() -> void:
 	# (default GROUNDED mode is for platformers and causes stuck-on-edges)
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	wall_min_slide_angle = 0.0  # Always allow wall sliding, even head-on
-	safe_margin = 4.0  # Extra generous — Mode 7 visual mismatch needs maximum forgiveness
+	# 2px (Godot default is 0.08): enough to not snag, not enough to let the feet wade.
+	# Was 4.0 on a 4px centre-circle — the sprite's feet sat 16px below the body and walked into water.
+	safe_margin = 2.0
 	_setup_sprite()
 	_generate_all_sprites()
 	_update_sprite()
@@ -269,13 +271,15 @@ func _init() -> void:
 
 
 func _setup_sprite() -> void:
-	# Setup collision shape — CircleShape2D for direction-neutral collision
+	# Feet-based collision: the 32px sprite is centered, so visual feet sit at local y=+16.
+	# A 4px circle at the origin let those feet wade ~12px into water (struktured 2026-12-01).
+	# Offset + radius put the collider bottom at y=14 (~2px shy of the feet); a 1-tile corridor stays open.
 	var collision = CollisionShape2D.new()
 	collision.name = "Collision"
 	var shape = CircleShape2D.new()
-	shape.radius = 4.0  # Tiny collision for maximum Mode 7 navigation forgiveness
+	shape.radius = InteractGeometry.PLAYER_COLLISION_RADIUS
 	collision.shape = shape
-	collision.position = Vector2(0, 0)  # Center — Mode 7 decouples visual from physics, no offset needed
+	collision.position = InteractGeometry.PLAYER_COLLISION_OFFSET
 	add_child(collision)
 
 	# Set collision layers: layer 1 = walls, layer 2 = player (for NPC detection)

@@ -8,8 +8,8 @@ extends RefCounted
 ## census to a lore prop, every one of them the player standing BESIDE the chest and facing AWAY.
 ## Asserting zero movement would force correct placements to relocate.
 ##
-## The dispatch this models is OverworldController's: a facing probe at PROBE_REACH, then a standing
-## probe, and NEAREST BY ANCHOR among the colliders that have interact(). Anchor, not origin —
+## The dispatch this models is OverworldController's: InteractGeometry.press_target — in_reach
+## (adjacent to the body's edge and facing) then NEAREST BY ANCHOR among those that can be pressed. Anchor, not origin —
 ## `InteractGeometry.anchor` adds the collision shape's offset, so offset-shape doors stop losing
 ## ties they visually win.
 ##
@@ -53,32 +53,11 @@ func fits(at: Vector2) -> bool:
 func press_lands_on(feet: Vector2, facing: Vector2) -> Node:
 	if _vp == null or _vp.world_2d == null:
 		return null
-	var space := _vp.world_2d.direct_space_state
-	## MIRROR THE CONSUMER, do not pick one: `OverworldController:237` reads
-	## `PROBE_REACH_MODE7 if Mode7Overlay.is_active else PROBE_REACH_FLAT`, and the two differ 2x
-	## (80 vs 40). This helper hardcoded the Mode 7 reach, which is right for the Mode 7 overworlds
-	## it was written against and WRONG for any flat caller — W6 runs no Mode 7, and villages are
-	## flat too. A hardcoded reach measures a press the player cannot make, or misses one they can.
-	var reach: float = InteractGeometry.PROBE_REACH_MODE7 if Mode7Overlay.is_active else InteractGeometry.PROBE_REACH_FLAT
-	for point in [feet + facing * reach, feet]:
-		var q := PhysicsPointQueryParameters2D.new()
-		q.position = point
-		q.collide_with_areas = true
-		q.collide_with_bodies = false
-		q.collision_mask = 4
-		var best: Node = null
-		var best_d := INF
-		for hit in space.intersect_point(q):
-			var c = hit.get("collider")
-			if c == null or not is_instance_valid(c) or not c.has_method("interact") or not (c is Node2D):
-				continue
-			var d: float = InteractGeometry.anchor(c).distance_squared_to(feet)
-			if d < best_d:
-				best_d = d
-				best = c
-		if best != null:
-			return best
-	return null
+	## MIRROR THE CONSUMER: OverworldController calls InteractGeometry.press_target. A facing
+	## point-probe at PROBE_REACH would still measure the old "open a chest from more than a
+	## body length away" dispatch this change retired.
+	var tree: SceneTree = _vp.get_tree() if _vp.is_inside_tree() else null
+	return InteractGeometry.press_target_at(feet, facing, _vp.world_2d.direct_space_state, tree)
 
 
 ## Broad census: every standable cell within two, every facing. Without it a prop whose whole ring

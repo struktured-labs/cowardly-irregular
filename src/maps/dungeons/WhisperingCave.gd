@@ -435,8 +435,10 @@ func _setup_transitions_for_floor(floor_num: int) -> void:
 	_place_floor_treasure(floor_num)
 
 	# The Warden's tally wall (world1_thirty_seven giver) — floor 5's spiral
-	# heart, beside the treasure chamber. First approach plays the Warden
-	# encounter cutscene; after that the wall offers the quest.
+	# heart, at the T. The floor-5 chest sits at the east end of the same
+	# chamber (16, 10), not beside the wall: standing at one must not also
+	# press the other (struktured 2026-12-01, end of the Rat King cave).
+	# First approach plays the Warden encounter cutscene; after that the wall offers the quest.
 	if floor_num == 5:
 		var TallyWallScript = load("res://src/exploration/TallyWall.gd")
 		if TallyWallScript:

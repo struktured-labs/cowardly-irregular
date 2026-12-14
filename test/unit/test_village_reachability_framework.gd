@@ -52,8 +52,8 @@ func _half_extent(cs: CollisionShape2D) -> Vector2:
 	return Vector2.ZERO
 
 
-const PLAYER_HALF := 12.0
-const INTERACT_REACH := 40.0  # OverworldController._on_interaction_requested when Mode7Overlay.is_active=false
+const PLAYER_HALF := 16.0  # InteractGeometry.BODY_HALF — the player's 32px sprite
+const INTERACT_REACH := 16.0  # InteractGeometry.INTERACT_EDGE_REACH
 
 ## Reachable = the player's BODY, standing centered on a walkable cell, would
 ## overlap the trigger. Merely touching a walkable cell's edge is NOT enough:
@@ -78,22 +78,16 @@ func _overlaps_walkable(village, node: Node2D) -> bool:
 	return false
 
 
-## Reachable-via-PROBE = the player's `_on_interaction_requested` point-query
-## (player_pos + facing * reach) hits the collision box from at least one
-## walkable cell where they could realistically stand. This is what
-## OverworldController actually runs; `_overlaps_walkable` passes when the
-## body ENTERS the trigger (works for shops the player is standing INSIDE) but
-## the Inn's collision box was 8px short of reach=40 from row 10 south — body
-## never entered because approach was blocked by the shop sprite's implied
-## wall row, and probe never hit either. Simulates all 4 facing directions.
+## Reachable-via-press = InteractGeometry.in_reach from at least one walkable cell
+## the player can stand on, facing the node. This is what OverworldController runs
+## (press_target / in_reach). The old point-probe at 40px is retired.
 func _reachable_via_probe(village, node: Node2D) -> bool:
 	var cs := _first_collision(node)
 	if cs == null:
 		return true
 	var center: Vector2 = node.global_position + cs.position
 	var half := _half_extent(cs)
-	# Scan walkable cells within (reach + half + player_half) of the box.
-	var search := half + Vector2(INTERACT_REACH + PLAYER_HALF, INTERACT_REACH + PLAYER_HALF)
+	var search := half + Vector2(INTERACT_REACH + PLAYER_HALF + TILE, INTERACT_REACH + PLAYER_HALF + TILE)
 	var min_c := Vector2i(int(floor((center.x - search.x) / TILE)), int(floor((center.y - search.y) / TILE)))
 	var max_c := Vector2i(int(floor((center.x + search.x) / TILE)), int(floor((center.y + search.y) / TILE)))
 	for cx in range(min_c.x, max_c.x + 1):
@@ -101,9 +95,8 @@ func _reachable_via_probe(village, node: Node2D) -> bool:
 			if not village._is_cell_walkable(Vector2i(cx, cy)):
 				continue
 			var stand := Vector2((cx + 0.5) * TILE, (cy + 0.5) * TILE)
-			for facing in [Vector2(0, INTERACT_REACH), Vector2(0, -INTERACT_REACH), Vector2(INTERACT_REACH, 0), Vector2(-INTERACT_REACH, 0)]:
-				var probe: Vector2 = stand + facing
-				if absf(probe.x - center.x) <= half.x and absf(probe.y - center.y) <= half.y:
+			for facing in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+				if InteractGeometry.in_reach_at(stand, facing, node):
 					return true
 	return false
 
