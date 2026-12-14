@@ -252,7 +252,7 @@ func _on_interaction_requested() -> void:
 	## in_reach is the one press rule: adjacent (half a tile of the body's edge) and facing.
 	var clicked: Node = player.pending_click_target
 	player.pending_click_target = null
-	if clicked != null and is_instance_valid(clicked) and clicked is Node2D and clicked.has_method("interact"):
+	if clicked != null and is_instance_valid(clicked) and clicked is Node2D and clicked.has_method("interact") and InteractGeometry.click_in_reach(player, clicked):
 		_dlog("[INTERACT] Found: %s (clicked target)" % interact_label(clicked))
 		clicked.interact(player)
 		return

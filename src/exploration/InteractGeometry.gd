@@ -279,6 +279,13 @@ static func in_reach(player: Node2D, target: Node2D) -> bool:
 	return in_reach_at(feet(player), facing_vector(player), target)
 
 
+## A click names its target, so facing is not asked; the same edge reach still is.
+static func click_in_reach(player: Node2D, target: Node2D) -> bool:
+	if player == null or target == null or not is_instance_valid(target):
+		return false
+	return edge_gap_at(feet(player), target) <= INTERACT_EDGE_REACH * cell_scale()
+
+
 static func in_reach_at(stand: Vector2, facing: Vector2, target: Node2D) -> bool:
 	if target == null or not is_instance_valid(target):
 		return false
@@ -297,9 +304,13 @@ static func press_target(player: Node2D) -> Node2D:
 	return press_target_at(feet(player), facing_vector(player), space, tree)
 
 
-static func press_target_at(stand: Vector2, facing: Vector2, space: PhysicsDirectSpaceState2D, tree: SceneTree = null) -> Node2D:
+## `zone`: a listener asking whether it would win; it competes even though it has no interact().
+static func press_target_at(stand: Vector2, facing: Vector2, space: PhysicsDirectSpaceState2D, tree: SceneTree = null, zone: Node2D = null) -> Node2D:
 	var seen := {}
 	var candidates: Array = []
+	if zone != null and is_instance_valid(zone):
+		seen[zone] = true
+		candidates.append(zone)
 	if space != null:
 		var circle := CircleShape2D.new()
 		# Collect nearby areas (including large door/fountain zones the player is standing in).
@@ -367,9 +378,9 @@ static func press_yields_to_nearer(zone: Node2D, player: Node2D = null) -> bool:
 		player = zone.get_tree().get_first_node_in_group("player") as Node2D
 	if player == null or not player.is_inside_tree():
 		return false
-	## One rule for zones and the field press, so one press can never reach two things.
-	var t: Node2D = press_target(player)
-	return t != null and t != zone
+	## One rule for zones and the field press: a zone answers only when the shared picker would pick it.
+	var space = player.get_world_2d().direct_space_state if player.get_world_2d() else null
+	return press_target_at(feet(player), facing_vector(player), space, player.get_tree(), zone) != zone
 
 
 ## Shared trigger-collision builder (replaces 9 copy-pasted helpers + inline blocks).

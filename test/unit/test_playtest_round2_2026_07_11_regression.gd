@@ -130,8 +130,8 @@ func test_interact_reach_scales_by_context() -> void:
 	var src := FileAccess.get_file_as_string("res://src/exploration/OverworldController.gd")
 	assert_true("InteractGeometry.press_target(player)" in src,
 		"ui_accept must dispatch through InteractGeometry.press_target")
-	assert_true("InteractGeometry.in_reach(player, clicked)" in src,
-		"a click must still honour in_reach, not a far grab zone")
+	assert_true("InteractGeometry.click_in_reach(player, clicked)" in src,
+		"a click must still honour the edge reach, not a far grab zone")
 	assert_eq(InteractGeometry.INTERACT_EDGE_REACH, 16.0,
 		"press reach is half a tile from the body's edge")
 
