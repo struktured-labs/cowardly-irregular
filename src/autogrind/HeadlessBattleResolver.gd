@@ -2128,6 +2128,60 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 						target.add_buff("Adapted", "defense", float(ability.get("stat_modifier", 1.3)), duration)
 						_log("%s adapts! (DEF x%.1f for %d turns)" % [target.combatant_name, float(ability.get("stat_modifier", 1.3)), duration])
 						continue
+					elif effect == "ability_weaken":
+						## Twin of live's ability_weaken arm (deprecate): ATK and MAG debuff, default 0.7, behind the harm roll.
+						var weaken_mod: float = float(ability.get("stat_modifier", 0.7))
+						var weaken_chance: float = _resisted_support_chance(target, float(ability.get("success_rate", 1.0)))
+						if weaken_chance <= 0.0 or randf() >= weaken_chance:
+							_log("%s resists %s" % [target.combatant_name, ability_id])
+							continue
+						target.add_debuff("Deprecated (Atk)", "attack", weaken_mod, duration)
+						target.add_debuff("Deprecated (Mag)", "magic", weaken_mod, duration)
+						_log("%s is deprecated! (ATK/MAG x%.1f for %d turns)" % [target.combatant_name, weaken_mod, duration])
+						continue
+					elif effect == "dispel_one":
+						## Twin of live's dispel_one arm (remove_element): one random buff or positive status, formation stances spared.
+						var candidates: Array = []
+						if "active_buffs" in target:
+							for i in range(target.active_buffs.size()):
+								if target.active_buffs[i] is Dictionary and Combatant.is_formation_stance(target.active_buffs[i]):
+									continue
+								candidates.append({"type": "buff", "index": i})
+						for ps in ["barrier", "invisible", "evasion", "reflect", "physical_reflect", "prismatic_reflect", "magic_block", "regen"]:
+							if target.has_status(ps):
+								candidates.append({"type": "status", "name": ps})
+						if candidates.is_empty():
+							_log("%s had nothing to dispel" % target.combatant_name)
+							continue
+						var pick: Dictionary = candidates[randi() % candidates.size()]
+						if pick["type"] == "buff":
+							target.active_buffs.remove_at(pick["index"])
+							if target.has_method("recalculate_stats"):
+								target.recalculate_stats()
+						else:
+							target.remove_status(pick["name"])
+						_log("%s loses %s" % [target.combatant_name, str(pick.get("name", "a buff"))])
+						continue
+					elif effect == "random_stat_change":
+						## Twin of live's random_stat_change arm (reassign): one of ATK/DEF/MAG/SPD, 50/50 x1.25 or x0.75.
+						var rs_stat: String = ["attack", "defense", "magic", "speed"][randi() % 4]
+						if randf() < 0.5:
+							target.add_buff("Reassigned (+)", rs_stat, 1.25, duration)
+						else:
+							target.add_debuff("Reassigned (-)", rs_stat, 0.75, duration)
+						_log("%s reassigns %s" % [target.combatant_name, rs_stat])
+						continue
+					elif effect == "brave_actions":
+						## Twin of live's brave_actions arm (Guardian Brave): +ap_grant AP, default 2.
+						if target.has_method("gain_ap"):
+							target.gain_ap(int(ability.get("ap_grant", 2)))
+						_log("%s braves the moment! (+%d AP)" % [target.combatant_name, int(ability.get("ap_grant", 2))])
+						continue
+					elif effect == "default_stance":
+						## Twin of live's default_stance arm (Guardian Default): is_defending, which take_damage halves on.
+						target.is_defending = true
+						_log("%s takes a defensive stance" % target.combatant_name)
+						continue
 					else:
 						## Live owns a ~40-arm effect table; headless deliberately does NOT mirror
 						## it. An effect we do not model is a NO-OP, never damage.
