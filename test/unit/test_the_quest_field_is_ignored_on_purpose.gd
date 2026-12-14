@@ -24,8 +24,9 @@ func _jobs() -> Dictionary:
 
 func _quest_gated() -> Dictionary:
 	var out: Dictionary = {}
-	for jid in _jobs():
-		var c: Dictionary = (_jobs()[jid] as Dictionary).get("unlock_condition", {}) if _jobs()[jid] is Dictionary else {}
+	var jobs := _jobs()
+	for jid in jobs:
+		var c: Dictionary = (jobs[jid] as Dictionary).get("unlock_condition", {}) if jobs[jid] is Dictionary else {}
 		if str(c.get("type", "")) == "story" and str(c.get("quest", "")) != "":
 			out[jid] = str(c["quest"])
 	return out
