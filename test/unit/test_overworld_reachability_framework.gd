@@ -139,17 +139,20 @@ func test_interaction_router_uses_nearest_hit_selection() -> void:
 	# `_pick_closest_thing` left this arm at EC=0 / Passing 3 with nearest-hit selection GONE
 	# (measured 2026-09-18). find+substr on ONE string and no line numbers printed, so the strip
 	# is free here. Found by cowir-music running who_guards.py for prior art on the same fact.
+	# #427 moved the pick out of the controller into InteractGeometry.press_target_at, shared with press_census.
 	var src := str(GdSource.split(FileAccess.get_file_as_string("res://src/exploration/OverworldController.gd"))["code"])
-	assert_true("intersect_point" in src,
+	assert_true("_on_interaction_requested(" in src,
 		"CONTROL: the strip ate a known code site in OverworldController — every pin below would be asserting over an emptied corpus")
-	assert_true("_pick_nearest_interactable(" in src,
-		"OverworldController must use nearest-hit selection for overlapping-transition disambiguation — first-hit iteration order lets earlier siblings steal every ui_accept in shared cells")
-	# The helper must actually pick by distance (guard against a rename-only refactor that reintroduces first-hit).
-	var i := src.find("func _pick_nearest_interactable(")
-	assert_gt(i, -1, "helper must exist as its own function")
-	var body := src.substr(i, 600)
-	assert_true("distance_squared_to" in body,
-		"_pick_nearest_interactable must select by distance — a rename without distance math would silently degrade to first-hit-wins")
+	assert_true("InteractGeometry.press_target(" in src,
+		"OverworldController must route a press through the shared nearest-hit picker — first-hit iteration order lets earlier siblings steal every ui_accept in shared cells")
+	var geo := str(GdSource.split(FileAccess.get_file_as_string("res://src/exploration/InteractGeometry.gd"))["code"])
+	var i := geo.find("static func press_target_at(")
+	assert_gt(i, -1, "the picker must exist as its own function")
+	var j := geo.find("\nstatic func ", i + 1)
+	var body := geo.substr(i, (j - i) if j > i else -1)
+	assert_true("intersect_shape" in body, "CONTROL: the picker still queries the physics space, so the next pin reads the real pick")
+	assert_true("length_squared" in body or "distance_squared_to" in body,
+		"press_target_at must select by distance — a rename without distance math would silently degrade to first-hit-wins")
 
 
 func test_no_transition_has_zero_area_collision() -> void:

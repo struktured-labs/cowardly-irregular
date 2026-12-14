@@ -2004,6 +2004,9 @@ func _get_llm_status_subtitle() -> String:
 		if bool(info.get("local_model", false)):
 			return "Connected — the local model this game started (%s). Select to re-check." % str(info.get("local_model_file", model))
 		return "Connected — %s. Select to re-check." % model
+	# A model that answered and then stopped for good must not borrow UNREACHABLE's retry promise.
+	if bool(info.get("local_model_gave_up", false)):
+		return "LOCAL MODEL STOPPED (%s) for this session (%d of %d restarts used) — restart the game; see journalctl --user -u %s." % [str(info.get("local_model_file", model)), int(info.get("local_model_restarts", 0)), int(info.get("local_model_max_restarts", 0)), LocalModelServer.UNIT]
 	if bool(info.get("local_model_exited", false)):
 		return "LOCAL MODEL STOPPED (%s) before it answered — see journalctl --user -u %s." % [str(info.get("local_model_file", model)), LocalModelServer.UNIT]
 	# A model the game just started answers only once it has loaded; that wait is not an outage.

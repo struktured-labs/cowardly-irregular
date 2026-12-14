@@ -30,8 +30,9 @@ const LANE_X := 39.5
 const START_Y := 36.0
 const LAND_EDGE_Y := 30.0
 const TILE := 32.0
-## OverworldPlayer's capsule radius. The solver leaves a sub-pixel margin, hence the tolerance.
-const BODY_RADIUS := 8.0
+## How far the collider reaches north of the body origin: the edge that meets the shore walking north.
+## Derived from the collider, not pinned, so the relationship follows the feet-based collider.
+var BODY_RADIUS: float = InteractGeometry.PLAYER_COLLISION_RADIUS - InteractGeometry.PLAYER_COLLISION_OFFSET.y
 const TOLERANCE_PX := 3.0
 
 
@@ -77,5 +78,5 @@ func test_the_body_stops_exactly_one_displacement_short_of_the_water() -> void:
 	var gap_px: float = stopped - LAND_EDGE_Y * TILE
 	var expected: float = InteractGeometry.MODE7_GROUND_DISPLACEMENT_PX + BODY_RADIUS
 	assert_almost_eq(gap_px, expected, TOLERANCE_PX,
-		"the shore gap is no longer the clone displacement plus the body radius: measured %.1f px (%.2f tiles), expected %.1f" %
+		"the shore gap is no longer the clone displacement plus the body's north reach: measured %.1f px (%.2f tiles), expected %.1f" %
 		[gap_px, gap_px / TILE, expected])

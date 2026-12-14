@@ -126,8 +126,10 @@ func test_the_wall_still_answers_when_it_is_the_nearest_thing() -> void:
 	var cave: Node2D = await _build_cave(5)
 	var wc := _wall_and_chest(cave)
 	var wall: TallyWall = wc["wall"]
-	for off in [Vector2(0, TILE), Vector2(0, -TILE), Vector2(TILE, 0), Vector2(-TILE, 0)]:
-		var p := _player_in(_vp, wall.global_position + off, 0)
+	## #427: a press goes to what you FACE, so each side faces the wall (up, down, left, right).
+	var faces := {Vector2(0, TILE): 1, Vector2(0, -TILE): 0, Vector2(TILE, 0): 2, Vector2(-TILE, 0): 3}
+	for off in faces:
+		var p := _player_in(_vp, wall.global_position + off, faces[off])
 		await get_tree().physics_frame
 		assert_false(InteractGeometry.press_yields_to_nearer(wall, p), "wall must answer a press made at its own foot (%s)" % off)
 		_drop(p)

@@ -355,7 +355,7 @@ func _evaluate_grid_condition(combatant: Combatant, condition: Dictionary) -> bo
 
 		"has_status":
 			var status = Combatant.resolve_status_alias(str(condition.get("status", "")))
-			return status in combatant.status_effects
+			return combatant.has_status_named(status)
 
 		## The counterpart of not_has_buff, for effects that land as a STATUS rather than a stat
 		## buff — shadow_step, vanish, invisible, every debuff. Without it "set up, then fight" is
@@ -364,7 +364,7 @@ func _evaluate_grid_condition(combatant: Combatant, condition: Dictionary) -> bo
 		## Guardian stand still all fight. not_has_buff cannot cover these — it keys on a STAT.
 		"not_has_status":
 			var absent_status = Combatant.resolve_status_alias(str(condition.get("status", "")))
-			return not (absent_status in combatant.status_effects)
+			return not combatant.has_status_named(absent_status)
 
 		"ally_has_status":
 			# True if any living ally (including self) has the given status
@@ -372,7 +372,7 @@ func _evaluate_grid_condition(combatant: Combatant, condition: Dictionary) -> bo
 			var allies = _get_allies_for(combatant)
 			allies.append(combatant)
 			for ally in allies:
-				if status in ally.status_effects:
+				if ally.has_status_named(status):
 					return true
 			return false
 
@@ -382,7 +382,7 @@ func _evaluate_grid_condition(combatant: Combatant, condition: Dictionary) -> bo
 			# hold fire while a debuff is still ticking).
 			var enemy_status = Combatant.resolve_status_alias(str(condition.get("status", "")))
 			for enemy in _get_enemies_for(combatant):
-				if enemy_status in enemy.status_effects:
+				if enemy.has_status_named(enemy_status):
 					return true
 			return false
 
@@ -398,7 +398,7 @@ func _evaluate_grid_condition(combatant: Combatant, condition: Dictionary) -> bo
 			## FALSE here would be a claim that somebody out there has the status.
 			var absent_enemy_status = Combatant.resolve_status_alias(str(condition.get("status", "")))
 			for enemy in _get_enemies_for(combatant):
-				if absent_enemy_status in enemy.status_effects:
+				if enemy.has_status_named(absent_enemy_status):
 					return false
 			return true
 
@@ -2434,7 +2434,7 @@ func _evaluate_condition(combatant: Combatant, condition: Dictionary) -> bool:
 
 		ConditionType.HAS_STATUS:
 			var status_name = Combatant.resolve_status_alias(str(condition.get("status", "")))
-			return status_name in combatant.status_effects
+			return combatant.has_status_named(status_name)
 
 		ConditionType.TARGET_HP_PERCENT:
 			# Get lowest HP enemy

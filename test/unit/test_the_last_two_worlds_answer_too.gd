@@ -359,3 +359,25 @@ func test_a_mute_reason_is_still_true() -> void:
 		"a mute reason has expired; a row that draws without answering must be justified by a " +
 		"condition that still holds: %s" % ", ".join(unjustified))
 
+
+
+## The Retention Shelf was muted only because its readable stole RootProcessEntrance's (-1,1)/(1,1) presses under the
+## old probe (#758 un-muted it). Named here so a wider reach reds on the transition, not just in the neighbour sweep.
+func test_the_retention_shelf_leaves_the_root_process_entrance_its_presses() -> void:
+	var w = await _build("w5")
+	var shelf: Node = null
+	for n in _readables(w).values():
+		if str((n as Node).get("display_name")) == "The Retention Shelf":
+			shelf = n
+	assert_not_null(shelf, "CONTROL: the Retention Shelf is a live readable in W5")
+	var entrance: Node = w.find_child("RootProcessEntrance", true, false)
+	assert_not_null(entrance, "CONTROL: W5 builds RootProcessEntrance")
+	if shelf == null or entrance == null:
+		return
+	assert_gt(_census.presses_for(entrance), 0, "CONTROL: the entrance can be pressed at all")
+	var split: Dictionary = _census.face_split(entrance)
+	var lost: Array = []
+	for cell in (split["bad"] as Array) + (split["yielded"] as Array):
+		if str(cell).contains(str(shelf.name)):
+			lost.append(str(cell))
+	assert_eq(lost, [], "the Retention Shelf takes RootProcessEntrance's presses again: %s" % ", ".join(lost))

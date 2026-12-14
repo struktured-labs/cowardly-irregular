@@ -194,6 +194,8 @@ func test_every_ring_entry_can_be_true_after_resolution() -> void:
 			var e: String = str((d as Dictionary).get(key, ""))
 			if e != "":
 				landed[str(applier.get(e, e))] = true
+				if Combatant.RULE_STATUS_FOR_EFFECT.has(e):
+					landed[Combatant.RULE_STATUS_FOR_EFFECT[e]] = true  # taunt lands as taunted_<name>
 	assert_gt(landed.size(), 30, "CONTROL: the landed set must be real")
 	var ring: Array = load(UI_PATH).member_status_ring()
 	assert_gt(ring.size(), 5, "CONTROL: the ring must be readable")
