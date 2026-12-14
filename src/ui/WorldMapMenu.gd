@@ -337,7 +337,10 @@ func _highlight() -> void:
 func _input(event: InputEvent) -> void:
 	# Visibility guard — don't process input when the menu is hidden
 	# (still in scene tree but not shown).
-	if not visible or (_atlas != null and is_instance_valid(_atlas)):
+	if not visible:
+		return
+	# The open map owns input until it closes.
+	if _atlas != null and is_instance_valid(_atlas):
 		return
 
 	if event.is_action_pressed("ui_accept") and not event.is_echo():
