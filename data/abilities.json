@@ -1512,7 +1512,7 @@
     "type": "support",
     "animation": "buff",
     "mp_cost": 0,
-    "description": "Learns from the last ability used against it and gains resistance.",
+    "description": "Hardens itself, raising its defense against physical attacks for the rest of the battle.",
     "target_type": "self",
     "effect": "adapt_resistance",
     "duration": 999
