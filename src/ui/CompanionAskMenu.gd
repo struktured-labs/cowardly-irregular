@@ -64,6 +64,19 @@ func _ready() -> void:
 	_build_ui()
 	_show_text(CompanionAsk.greeting(context))
 	_highlight()
+	PadCaptionRefresh.watch(self, _refresh_hint_for_pad)  # the hint names Ask and Close; re-derive it in place when the pad comes, goes or is rebound
+
+
+func _set_hint_text(hint: Label) -> void:
+	hint.text = "%s Ask   %s Close" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
+
+
+## In place, then re-seated by _show_text with the answer already showing: _build_ui adds a second panel rather than replacing one.
+func _refresh_hint_for_pad() -> void:
+	if _hint == null or not is_instance_valid(_hint) or _hint.is_queued_for_deletion():
+		return
+	_set_hint_text(_hint)
+	_show_text(_answer.text)
 
 
 func topic_labels() -> Array:
@@ -137,7 +150,7 @@ func _build_ui() -> void:
 	_box.add_child(_answer)
 
 	_hint = Label.new()
-	_hint.text = "%s Ask   %s Close" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
+	_set_hint_text(_hint)
 	_hint.add_theme_font_size_override("font_size", TextScale.scaled(HINT_FONT))
 	_hint.add_theme_color_override("font_color", HINT_COLOR)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

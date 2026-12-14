@@ -79,6 +79,8 @@ var _name_before_edit: String = ""
 ## Last-resort floor when even the prior name was empty (a save authored before this guard).
 const DEFAULT_NAME := "Hero"
 var _name_grid: Control = null
+var _name_grid_hint: Label = null
+var _instructions: Label = null
 var _name_cursor_x: int = 0
 var _name_cursor_y: int = 0
 
@@ -208,38 +210,13 @@ func _build_ui() -> void:
 
 	# Instructions
 	var instructions = Label.new()
-	# "A"/"B" are the EAST/SOUTH faces — right on Nintendo only — and "START" is the Xbox name for
-	# what Nintendo calls Plus and PlayStation Options. Skip was advertised nowhere at all.
-	instructions.text = "[↑↓] Option  [←→] Change  [%s] Next Char  [%s] Back  [%s] Confirm  [%s] Skip" % [
-		## ⚠️ THE FALLBACKS WERE INVERTED TOO, not just the derivation: "Z" for accept and "X"
-		## for cancel are the pre-2026-09-29 letters. Every other site in src/ already passes
-		## the post-ruling pair -- ControlsMenu:302-303, BattleScene:2334, CutsceneDialogue:45.
-		## Only reachable when an action has NO key event, so it was latent rather than live
-		## once _route derives; left inverted it would resurface the defect on an unbound action.
-		_route("ui_accept", "X"), _route("ui_cancel", "Z"), _route("ui_menu", "Enter"), _skip_route()]
+	_instructions = instructions
 	instructions.position = Vector2(20, PANEL_HEIGHT - 60)
 	instructions.add_theme_font_size_override("font_size", PANEL_TEXT_PX)
 	instructions.add_theme_color_override("font_color", Color(0.5, 0.5, 0.6))
 	_panel.add_child(instructions)
-	## In the pixel face the six routes are 720 px wide at 100%, and the panel is 620: the last two drew 120 px past its
-	## right edge. So whole routes go on as many lines as the panel holds, and two lines fit the 36 px between the option
-	## list and the buttons BY INK: the face inks rows 4..22 of a line, so lines pitched line - line/6 apart (20 at 100%)
-	## never touch, and the bar's last letters end just above START ADVENTURE's capitals. Applied only when its first
-	## letters still clear the last option row's (they do at every Text Size, since the panel's text is one size);
-	## otherwise the bar would stay one line.
-	var lh: float = instructions.get_minimum_size().y
-	var wrapped: String = _wrap_routes(instructions, float(PANEL_WIDTH - 40))
-	var lines: int = wrapped.count("\n") + 1
-	if lines > 1:
-		var pitch: float = lh - roundf(lh / 6.0)
-		var button_ink_top: float = float(PANEL_HEIGHT - BUTTON_ROW_UP) + lh * 4.0 / 24.0
-		var top: float = button_ink_top - lh * 22.0 / 24.0 - pitch * float(lines - 1)
-		var n: int = OPTIONS.size()
-		var list_ink_bottom: float = 85.0 + float(n * OPTION_HEIGHT + (n - 1) * 4) - lh * 2.0 / 24.0
-		if top + lh * 4.0 / 24.0 >= list_ink_bottom:
-			instructions.text = wrapped
-			instructions.add_theme_constant_override("line_spacing", int(pitch - lh))
-			instructions.position = Vector2(20, floorf(top))
+	_apply_instructions(instructions)
+	PadCaptionRefresh.watch(self, _refresh_captions_for_pad)  # the bar and the name grid name the pad; re-derive them in place
 
 	# Confirm button
 	_confirm_button = Label.new()
@@ -272,6 +249,41 @@ func _build_ui() -> void:
 	_panel.add_child(skip_container)
 	MenuMouseHelper.make_clickable(skip_container, 0, 200, 20,
 		_skip_creation, func() -> void: pass)
+
+
+## The bar's text, derived from the live bindings and packed onto the lines the panel holds. The build and a pad change
+## both come here, so it starts from the one-line seat: a bar that wrapped before and fits now must not keep the wrap's.
+func _apply_instructions(instructions: Label) -> void:
+	instructions.position = Vector2(20, PANEL_HEIGHT - 60)
+	instructions.remove_theme_constant_override("line_spacing")
+	# "A"/"B" are the EAST/SOUTH faces — right on Nintendo only — and "START" is the Xbox name for
+	# what Nintendo calls Plus and PlayStation Options. Skip was advertised nowhere at all.
+	instructions.text = "[↑↓] Option  [←→] Change  [%s] Next Char  [%s] Back  [%s] Confirm  [%s] Skip" % [
+		## ⚠️ THE FALLBACKS WERE INVERTED TOO, not just the derivation: "Z" for accept and "X"
+		## for cancel are the pre-2026-09-29 letters. Every other site in src/ already passes
+		## the post-ruling pair -- ControlsMenu:302-303, BattleScene:2334, CutsceneDialogue:45.
+		## Only reachable when an action has NO key event, so it was latent rather than live
+		## once _route derives; left inverted it would resurface the defect on an unbound action.
+		_route("ui_accept", "X"), _route("ui_cancel", "Z"), _route("ui_menu", "Enter"), _skip_route()]
+	## In the pixel face the six routes are 720 px wide at 100%, and the panel is 620: the last two drew 120 px past its
+	## right edge. So whole routes go on as many lines as the panel holds, and two lines fit the 36 px between the option
+	## list and the buttons BY INK: the face inks rows 4..22 of a line, so lines pitched line - line/6 apart (20 at 100%)
+	## never touch, and the bar's last letters end just above START ADVENTURE's capitals. Applied only when its first
+	## letters still clear the last option row's (they do at every Text Size, since the panel's text is one size);
+	## otherwise the bar would stay one line.
+	var lh: float = instructions.get_minimum_size().y
+	var wrapped: String = _wrap_routes(instructions, float(PANEL_WIDTH - 40))
+	var lines: int = wrapped.count("\n") + 1
+	if lines > 1:
+		var pitch: float = lh - roundf(lh / 6.0)
+		var button_ink_top: float = float(PANEL_HEIGHT - BUTTON_ROW_UP) + lh * 4.0 / 24.0
+		var top: float = button_ink_top - lh * 22.0 / 24.0 - pitch * float(lines - 1)
+		var n: int = OPTIONS.size()
+		var list_ink_bottom: float = 85.0 + float(n * OPTION_HEIGHT + (n - 1) * 4) - lh * 2.0 / 24.0
+		if top + lh * 4.0 / 24.0 >= list_ink_bottom:
+			instructions.text = wrapped
+			instructions.add_theme_constant_override("line_spacing", int(pitch - lh))
+			instructions.position = Vector2(20, floorf(top))
 
 
 ## The bar's routes ("[↑↓] Option", "[X] Next Char", ...) packed onto as few lines as fit `width`, never split inside
@@ -899,7 +911,8 @@ func _show_name_grid() -> void:
 
 	# Instructions
 	var hint = Label.new()
-	hint.text = "[D-pad] Move  %s Select  %s Delete  %s Done" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel"), InputProfileManager.hint_for_action("ui_menu")]
+	_name_grid_hint = hint
+	_set_name_grid_hint(hint)
 	hint.position = Vector2(10, hint_y)
 	hint.size = Vector2(540, row_h)
 	hint.add_theme_font_size_override("font_size", letter_px)
@@ -907,6 +920,18 @@ func _show_name_grid() -> void:
 	_name_grid.add_child(hint)
 
 	_update_name_grid_cursor()
+
+
+func _set_name_grid_hint(hint: Label) -> void:
+	hint.text = "[D-pad] Move  %s Select  %s Delete  %s Done" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel"), InputProfileManager.hint_for_action("ui_menu")]
+
+
+## In place, not a rebuild: a rebuild would drop the open name grid and the name half-typed in it.
+func _refresh_captions_for_pad() -> void:
+	if _instructions != null and is_instance_valid(_instructions) and not _instructions.is_queued_for_deletion():
+		_apply_instructions(_instructions)
+	if _name_grid_hint != null and is_instance_valid(_name_grid_hint) and not _name_grid_hint.is_queued_for_deletion():
+		_set_name_grid_hint(_name_grid_hint)
 
 
 func _update_name_grid_cursor() -> void:
