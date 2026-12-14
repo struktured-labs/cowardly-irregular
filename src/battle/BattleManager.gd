@@ -465,6 +465,16 @@ const ESUNA_AILMENTS: Array[String] = [
 	"silence", "pacify", "static", "memory_leak", "festered", "ember_brand",
 ]
 
+## Support-arm defaults HeadlessBattleResolver reads too, so the grind's twins cannot drift from live.
+const ADAPT_DEF_MOD := 1.3
+const ABILITY_WEAKEN_MOD := 0.7
+const BRAVE_AP_GRANT := 2
+const REASSIGN_STATS: Array[String] = ["attack", "defense", "magic", "speed"]
+const REASSIGN_UP_MOD := 1.25
+const REASSIGN_DOWN_MOD := 0.75
+## What dispel_one may take besides a buff. Formation stances are spared separately.
+const DISPEL_ONE_POSITIVE: Array[String] = ["barrier", "invisible", "evasion", "reflect", "physical_reflect", "prismatic_reflect", "magic_block", "regen"]
+
 ## FULL BANK (struktured 2026-09-10, design B): at +4 AP an Advance takes FIVE actions for four AP —
 ## a full bank covers the full party. Fixes the stranded fifth member AND the dead fourth defer,
 ## which until now bought nothing but debt-avoidance. Players only for now; enemies keep their cap.
@@ -8595,14 +8605,13 @@ func _execute_support_ability(caster: Combatant, ability: Dictionary, targets: A
 		## chaos vibe). Pulled from a small list so each cast has a
 		## predictable shape but unpredictable outcome.
 		"random_stat_change":
-			const _RANDOM_STAT_POOL: Array[String] = ["attack", "defense", "magic", "speed"]
 			for target in targets:
 				if target == null or not is_instance_valid(target) or not target.is_alive:
 					continue
-				var stat: String = _RANDOM_STAT_POOL[randi() % _RANDOM_STAT_POOL.size()]
+				var stat: String = REASSIGN_STATS[randi() % REASSIGN_STATS.size()]
 				# 50/50 buff vs debuff. Modifier 1.25x or 0.75x.
 				var is_buff: bool = randf() < 0.5
-				var mod: float = 1.25 if is_buff else 0.75
+				var mod: float = REASSIGN_UP_MOD if is_buff else REASSIGN_DOWN_MOD
 				if is_buff:
 					target.add_buff("Reassigned (+)", stat, mod, duration)
 					battle_log_message.emit("[color=%s]%s reassigns![/color] (%s +25%% for %d turns)" % [AccessibilityPalette.bonus_bbcode(), target.combatant_name, stat.to_upper(), duration])
@@ -8620,7 +8629,7 @@ func _execute_support_ability(caster: Combatant, ability: Dictionary, targets: A
 		## defense in take_damage so still benefits). 1.3x default
 		## (30% reduction roughly) for the authored duration.
 		"adapt_resistance":
-			var adapt_mod: float = float(ability.get("stat_modifier", 1.3))
+			var adapt_mod: float = float(ability.get("stat_modifier", ADAPT_DEF_MOD))
 			for target in targets:
 				if target and is_instance_valid(target) and target.is_alive:
 					target.add_buff("Adapted", "defense", adapt_mod, duration)
@@ -8634,7 +8643,7 @@ func _execute_support_ability(caster: Combatant, ability: Dictionary, targets: A
 		## "Deprecated" label so the UI source is legible. Default
 		## 30% reduction (stat_modifier=0.7) unless data overrides.
 		"ability_weaken":
-			var weaken_mod: float = float(ability.get("stat_modifier", 0.7))
+			var weaken_mod: float = float(ability.get("stat_modifier", ABILITY_WEAKEN_MOD))
 			for target in targets:
 				if target and is_instance_valid(target) and target.is_alive and _support_roll_lands(target, "ability_weaken", float(success_rate)):
 					target.add_debuff("Deprecated (Atk)", "attack", weaken_mod, duration)
@@ -8653,7 +8662,7 @@ func _execute_support_ability(caster: Combatant, ability: Dictionary, targets: A
 		"brave_actions":
 			for target in targets:
 				if target and is_instance_valid(target) and target.is_alive and target.has_method("gain_ap"):
-					var ap_grant: int = int(ability.get("ap_grant", 2))
+					var ap_grant: int = int(ability.get("ap_grant", BRAVE_AP_GRANT))
 					target.gain_ap(ap_grant)
 					ap_granted.emit(target, ap_grant)
 					battle_log_message.emit("[color=%s]%s braves the moment![/color] (+%d AP)" % [AccessibilityPalette.bonus_bbcode(), target.combatant_name, ap_grant])
@@ -8828,12 +8837,7 @@ func _execute_support_ability(caster: Combatant, ability: Dictionary, targets: A
 						if target.active_buffs[i] is Dictionary and Combatant.is_formation_stance(target.active_buffs[i]):
 							continue
 						candidates.append({"type": "buff", "index": i})
-				const _POSITIVE_FOR_DISPEL_ONE := [
-					"barrier", "invisible", "evasion", "reflect",
-					"physical_reflect", "prismatic_reflect", "magic_block",
-					"regen",
-				]
-				for s in _POSITIVE_FOR_DISPEL_ONE:
+				for s in DISPEL_ONE_POSITIVE:
 					if target.has_status(s):
 						candidates.append({"type": "status", "name": s})
 				if candidates.is_empty():

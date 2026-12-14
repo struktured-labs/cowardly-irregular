@@ -43,7 +43,7 @@ func _fresh(cname: String) -> Combatant:
 	return c
 
 
-## Observable state, not source text: HP, MP, buff/debuff count, status count. An ability that
+## Observable state, not source text: HP, MP, buff/debuff count, status count, AP, defending. An ability that
 ## changes none of these did nothing to its target, whatever its implementation looks like.
 func _fingerprint(c: Combatant) -> Array:
 	## active_debuffs is a SEPARATE array from active_buffs (Combatant:89-90). Omitting it made
@@ -51,7 +51,8 @@ func _fingerprint(c: Combatant) -> Array:
 	## under-reported working abilities and would have missed a broken one. Found when mapping
 	## volatility_down turned hedge_position from a bogus status into a real debuff and the census
 	## called that a regression.
-	return [c.current_hp, c.current_mp, c.active_buffs.size(), c.active_debuffs.size(), c.status_effects.size()]
+	## AP and the defending flag too: Brave grants AP and Default sets is_defending, and without them both read as inert once they stopped writing a junk status.
+	return [c.current_hp, c.current_mp, c.active_buffs.size(), c.active_debuffs.size(), c.status_effects.size(), c.current_ap, c.is_defending]
 
 
 func _ally_targeted_ability_ids() -> Array[String]:
