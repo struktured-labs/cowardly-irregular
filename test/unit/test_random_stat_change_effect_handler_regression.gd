@@ -30,7 +30,7 @@ func test_arm_exists() -> void:
 	var arm_idx: int = src.find("\"random_stat_change\":")
 	assert_gt(arm_idx, -1, "BattleManager dispatch must have a random_stat_change arm")
 	var window: String = src.substr(arm_idx, 1200)
-	assert_true(window.contains("_RANDOM_STAT_POOL"),
+	assert_true(window.contains("REASSIGN_STATS"),
 		"random_stat_change must define a stat pool to roll from")
 	assert_true(window.contains("Reassigned"),
 		"applied buff/debuff must use the 'Reassigned' label so the UI source-of-mod is legible")
