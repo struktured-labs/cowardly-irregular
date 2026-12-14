@@ -44,10 +44,16 @@ func after_each() -> void:
 	SoundManager._ui_player.stream = null
 
 
+## Parsed once: the manifest is ~2 MB and this is read inside tick loops (cowir-main 33449, the .892 leak).
+var _file_cache := ""
+
+
 func _file() -> String:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/sfx_manifest.json"))
-	var sfx: Dictionary = (parsed as Dictionary).get("sfx", {}) if parsed is Dictionary else {}
-	return str((sfx.get(KEY, {}) as Dictionary).get("file", ""))
+	if _file_cache == "":
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/sfx_manifest.json"))
+		var sfx: Dictionary = (parsed as Dictionary).get("sfx", {}) if parsed is Dictionary else {}
+		_file_cache = str((sfx.get(KEY, {}) as Dictionary).get("file", ""))
+	return _file_cache
 
 
 ## A goblin whose own spawn hash makes it timid (want_timid) or bold, placed at the origin with the player 40px away.
