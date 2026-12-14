@@ -9140,17 +9140,23 @@ func _hide_name_plates_under_menus() -> void:
 		for sprite in group:
 			if not is_instance_valid(sprite):
 				continue
-			for tag_name in ["NameLabel", "NamePlate"]:
-				var tag := sprite.get_node_or_null(tag_name) as Control
-				if tag == null:
-					continue
-				var rect: Rect2 = tag.get_global_transform() * Rect2(Vector2.ZERO, tag.size)
-				var covered := false
-				for m in menus:
-					if m is Rect2 and (m as Rect2).intersects(rect):
-						covered = true
-						break
-				tag.self_modulate.a = 0.0 if covered else 1.0
+			# The label is a wide centred box, the plate is text-sized: cover-test the plate and fade both, or the text hides and an empty plate stays.
+			var label := sprite.get_node_or_null("NameLabel") as Control
+			var plate := sprite.get_node_or_null("NamePlate") as Control
+			if label == null and plate == null:
+				continue
+			var probe: Control = plate if plate != null else label
+			var rect: Rect2 = probe.get_global_transform() * Rect2(Vector2.ZERO, probe.size)
+			var covered := false
+			for m in menus:
+				if m is Rect2 and (m as Rect2).intersects(rect):
+					covered = true
+					break
+			var a := 0.0 if covered else 1.0
+			if label != null:
+				label.self_modulate.a = a
+			if plate != null:
+				plate.self_modulate.a = a
 
 
 func _bubble_keep_out_rects() -> Array:
