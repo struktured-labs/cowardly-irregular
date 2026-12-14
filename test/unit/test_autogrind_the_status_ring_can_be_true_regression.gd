@@ -55,6 +55,10 @@ func test_every_status_the_ring_offers_can_actually_be_applied() -> void:
 		for a in _ALIASES:
 			if str(_ALIASES[a]) == str(st) and effects.has(a):
 				aliased = true
+		## and a named status: the taunt effect lands as taunted_<name>, which a rule calls taunted
+		for a in Combatant.RULE_STATUS_FOR_EFFECT:
+			if str(Combatant.RULE_STATUS_FOR_EFFECT[a]) == str(st) and effects.has(a):
+				aliased = true
 		if not aliased:
 			unreachable.append(st)
 	gut.p("    ring: %d entries · authored effects: %d · unreachable: %s" % [ring.size(), effects.size(), str(unreachable)])
