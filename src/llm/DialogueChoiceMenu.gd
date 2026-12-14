@@ -264,7 +264,8 @@ func _refresh_hint_for_pad() -> void:
 		return
 	var placed_top: float = _panel.position.y
 	_build_ui()
-	_panel.position.y = placed_top
+	# A hint that now wraps to one more line makes the panel taller at that top, so it is lifted only as far as the screen needs.
+	_panel.position.y = minf(placed_top, maxf(0.0, get_viewport_rect().size.y - _panel.size.y))
 	_highlight()
 
 
