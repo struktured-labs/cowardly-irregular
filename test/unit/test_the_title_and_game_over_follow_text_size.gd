@@ -108,7 +108,18 @@ func test_the_title_at_one_x_is_the_authored_layout() -> void:
 	var vp: Vector2 = t.get_viewport_rect().size
 	assert_almost_eq(t._menu_container.position, Vector2(vp.x / 2 - 100, vp.y * 0.58), Vector2.ONE, "the menu sits at its authored spot")
 	assert_almost_eq(t._version_label.position, Vector2(vp.x - 292, vp.y - 28), Vector2.ONE, "and the version tag at its authored corner")
-	assert_eq((_rows(t)[0] as Control).custom_minimum_size.y in [28.0, 44.0], true, "and the rows keep their authored height")
+	## A Continue row (a save exists) grows past 44 by design so its subtitle fits; only plain rows hold exactly 28.
+	var plain := 0
+	for r in _rows(t):
+		var sub := (r as Node).get_node_or_null("Subtitle") as Label
+		var h: float = (r as Control).custom_minimum_size.y
+		if sub == null:
+			plain += 1
+			assert_eq(h, 28.0, "a plain row keeps its authored height (%s)" % (r as Node).name)
+		else:
+			assert_gte(h, 44.0, "a subtitle row is at least its authored 44 (%s)" % (r as Node).name)
+			assert_lte(sub.position.y + sub.get_theme_font("font").get_height(sub.get_theme_font_size("font_size")), h, "and its subtitle ends inside the row")
+	assert_gt(plain, 0, "CONTROL: the title has plain rows to judge")
 
 
 func _game_over(s: float) -> CanvasLayer:
