@@ -369,8 +369,9 @@ static func facing_vector(player: Node2D) -> Vector2:
 ##
 ## The zone class asks here first. It runs the field press's own picker (press_target_at) with the zone added
 ## as a candidate, and yields unless the zone is what that press would pick: within the edge reach, faced, and
-## nearest. One press picks at most one thing, so two zones can never both answer; when nothing is in reach
-## every zone yields and the press does nothing, exactly as a field press with nothing in reach does (#758).
+## nearest. A zone never answers over an interactable the press would pick. Each zone adds only itself, so two
+## overlapping zones both in reach and faced could both answer (none today: the closest pair is 72 px apart).
+## When nothing is in reach every zone yields and the press does nothing, as a field press does (#758).
 static func press_yields_to_nearer(zone: Node2D, player: Node2D = null) -> bool:
 	if zone == null or not zone.is_inside_tree():
 		return false
