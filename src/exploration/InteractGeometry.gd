@@ -9,13 +9,26 @@ extends RefCounted
 const TILE := 32.0
 
 # -- Player anchor --
-const PLAYER_FEET_OFFSET := Vector2.ZERO  # feet == body origin (tile-standing point) — THE definition
+const PLAYER_FEET_OFFSET := Vector2.ZERO  # body origin (CharacterBody2D); visual feet sit PLAYER_VISUAL_FEET_OFFSET below
+const PLAYER_VISUAL_FEET_OFFSET := Vector2(0, 16)  # 32px Sprite2D is centered, feet at the bottom row
 const PLAYER_TOUCH_RADIUS := 12.0  # standing-on-top waives the facing cone
+const BODY_HALF := TILE * 0.5  # tight body for point-like interactables (chests, NPCs, signs, crystals)
 
-# -- Press probe (OverworldController) --
-const PROBE_REACH_FLAT := 40.0  # (pin) INTERACT_REACH mirror in test_village_reachability_framework
-const PROBE_REACH_MODE7 := 80.0  # settled ruling 2026-07-11
-const GROUP_FALLBACK_RADIUS := 40.0  # was 48 — fallback may never out-reach the facing-biased probe
+# -- Press reach (one shared rule for every interactable) --
+# Adjacent = within half a tile of the target's BODY edge (not the grab zone) AND facing it.
+# A 40px/80px facing probe landing inside a 40–128px grab circle let a chest open from
+# more than a body length away (struktured 2026-12-01). The probe constants stay as the
+# old names for source-pin tests but are no longer the press dispatch.
+## A target counts as ahead when its anchor is this far along the facing; less is underfoot.
+const PRESS_AHEAD_MIN_PX := 4.0
+const INTERACT_EDGE_REACH := TILE * 0.5  # 16px — about half a tile; a body-length gap is too far
+const PROBE_REACH_FLAT := 40.0  # historical; press dispatch no longer offsets a point query by this
+const PROBE_REACH_MODE7 := 80.0  # historical; see INTERACT_EDGE_REACH
+const GROUP_FALLBACK_RADIUS := 40.0  # historical upper bound; press_target filters by in_reach
+
+# -- Player collision (feet-based; visual feet at +16 must not wade) --
+const PLAYER_COLLISION_RADIUS := 6.0  # covers the boots, still << a 32px corridor
+const PLAYER_COLLISION_OFFSET := Vector2(0, 8)  # bottom at y=14, ~2px shy of the visual feet
 
 # -- Class A: NPC talk --
 const NPC_TALK_RADIUS := 44.0  # cardinal-adjacent (32px) in, diagonal (45.25px) out — geometry excludes diagonal talk
@@ -152,6 +165,11 @@ static func is_mode7() -> bool:
 	return Mode7Overlay.is_active
 
 
+## On a Mode 7 overworld a cell is MAP_SCALE tiles wide (64 or 96 px), so "adjacent" scales with it.
+static func cell_scale() -> float:
+	return maxf(1.0, Mode7Overlay.cell_px / TILE) if is_mode7() else 1.0
+
+
 ## Unifies the three coexisting player-identity predicates.
 static func is_player(body: Node) -> bool:
 	if body == null:
@@ -187,7 +205,145 @@ static func facing_allows(player: Node2D, target: Node2D) -> bool:
 			3, "right": facing = Vector2.RIGHT
 	elif "facing_direction" in player and player.facing_direction is Vector2:
 		facing = player.facing_direction
-	return facing.dot(to_target.normalized()) >= FACING_COS_MIN
+	return facing_allows_dir(feet(player), facing, target)
+
+
+## Class-A facing cone from a stand point (no player node required — press census / tests).
+static func facing_allows_dir(stand: Vector2, facing: Vector2, target: Node2D) -> bool:
+	var to_target: Vector2 = anchor(target) - stand
+	if to_target.length() <= PLAYER_TOUCH_RADIUS:
+		return true
+	if facing == Vector2.ZERO:
+		return false
+	return facing.normalized().dot(to_target.normalized()) >= FACING_COS_MIN
+
+
+## The target's BODY, not its grab zone. Inflated talk/grab circles would make
+## "distance to the edge" the distance to a 40–128px halo, which is the bug.
+static func body_rect(node: Node2D) -> Rect2:
+	if node != null and node.has_method("interact_body_rect"):
+		return node.interact_body_rect()
+	for child in node.get_children():
+		if not (child is CollisionShape2D):
+			continue
+		var cs := child as CollisionShape2D
+		if cs.shape is RectangleShape2D:
+			var sz: Vector2 = (cs.shape as RectangleShape2D).size * cs.scale.abs()
+			# Authored zones (doors, fountains, transitions, pond reach) ARE the body.
+			if sz.x >= TILE * 2.0 or sz.y >= TILE * 2.0:
+				var c: Vector2 = node.global_position + cs.position
+				return Rect2(c - sz * 0.5, sz)
+	var p: Vector2 = node.global_position
+	var k: float = cell_scale()
+	return Rect2(p - Vector2(BODY_HALF, BODY_HALF) * k, Vector2(TILE, TILE) * k)
+
+
+static func player_body_rect(player: Node2D) -> Rect2:
+	return body_rect_at(feet(player))
+
+
+static func body_rect_at(stand: Vector2) -> Rect2:
+	var k: float = cell_scale()
+	return Rect2(stand - Vector2(BODY_HALF, BODY_HALF) * k, Vector2(TILE, TILE) * k)
+
+
+## Pixel gap between the player's body AABB and the target's body AABB (0 if they touch or overlap).
+static func edge_gap(player: Node2D, target: Node2D) -> float:
+	return rect_edge_gap(player_body_rect(player), body_rect(target))
+
+
+static func edge_gap_at(stand: Vector2, target: Node2D) -> float:
+	return rect_edge_gap(body_rect_at(stand), body_rect(target))
+
+
+static func rect_edge_gap(a: Rect2, b: Rect2) -> float:
+	var dx := 0.0
+	if a.end.x < b.position.x:
+		dx = b.position.x - a.end.x
+	elif b.end.x < a.position.x:
+		dx = a.position.x - b.end.x
+	var dy := 0.0
+	if a.end.y < b.position.y:
+		dy = b.position.y - a.end.y
+	elif b.end.y < a.position.y:
+		dy = a.position.y - b.end.y
+	if dx == 0.0 and dy == 0.0:
+		return 0.0
+	return Vector2(dx, dy).length()
+
+
+## THE press rule: adjacent (gap <= INTERACT_EDGE_REACH) and facing. One constant, every type.
+static func in_reach(player: Node2D, target: Node2D) -> bool:
+	if player == null or target == null:
+		return false
+	return in_reach_at(feet(player), facing_vector(player), target)
+
+
+## A click names its target, so facing is not asked; the same edge reach still is.
+static func click_in_reach(player: Node2D, target: Node2D) -> bool:
+	if player == null or target == null or not is_instance_valid(target):
+		return false
+	return edge_gap_at(feet(player), target) <= INTERACT_EDGE_REACH * cell_scale()
+
+
+static func in_reach_at(stand: Vector2, facing: Vector2, target: Node2D) -> bool:
+	if target == null or not is_instance_valid(target):
+		return false
+	if not facing_allows_dir(stand, facing, target):
+		return false
+	return edge_gap_at(stand, target) <= INTERACT_EDGE_REACH * cell_scale()
+
+
+## Collect + filter + nearest-by-anchor. Shared by OverworldController and press_census so the
+## two cannot drift. A far facing-probe is not used; in_reach is the gate.
+static func press_target(player: Node2D) -> Node2D:
+	if player == null or not is_instance_valid(player) or not player.is_inside_tree():
+		return null
+	var space = player.get_world_2d().direct_space_state if player.get_world_2d() else null
+	var tree: SceneTree = player.get_tree()
+	return press_target_at(feet(player), facing_vector(player), space, tree)
+
+
+## `zone`: a listener asking whether it would win; it competes even though it has no interact().
+static func press_target_at(stand: Vector2, facing: Vector2, space: PhysicsDirectSpaceState2D, tree: SceneTree = null, zone: Node2D = null) -> Node2D:
+	var seen := {}
+	var candidates: Array = []
+	if zone != null and is_instance_valid(zone):
+		seen[zone] = true
+		candidates.append(zone)
+	if space != null:
+		var circle := CircleShape2D.new()
+		# Collect nearby areas (including large door/fountain zones the player is standing in).
+		# in_reach, not this radius, is the press gate.
+		circle.radius = TILE * 2.5 * cell_scale()
+		var q := PhysicsShapeQueryParameters2D.new()
+		q.shape = circle
+		q.transform = Transform2D(0, stand)
+		q.collide_with_areas = true
+		q.collide_with_bodies = false
+		q.collision_mask = LAYER_INTERACTABLE
+		for hit in space.intersect_shape(q, 32):
+			var c = hit.get("collider")
+			if c != null and is_instance_valid(c) and c.has_method("interact") and c is Node2D and not seen.has(c):
+				seen[c] = true
+				candidates.append(c)
+	if tree != null:
+		for n in tree.get_nodes_in_group("interactables"):
+			if n != null and is_instance_valid(n) and n.has_method("interact") and n is Node2D and not seen.has(n):
+				seen[n] = true
+				candidates.append(n)
+	## Something you face beats something underfoot (the tavern stairs past the piano you stand on); then nearest.
+	var best: Node2D = null
+	var best_key: Vector2 = Vector2(INF, INF)
+	for c in candidates:
+		if not in_reach_at(stand, facing, c):
+			continue
+		var to: Vector2 = anchor(c) - stand
+		var key := Vector2(0.0 if to.dot(facing) > PRESS_AHEAD_MIN_PX else 1.0, to.length_squared())
+		if key.x < best_key.x or (key.x == best_key.x and key.y < best_key.y):
+			best_key = key
+			best = c
+	return best
 
 
 ## Where the player is looking, as a unit vector (OverworldPlayer.Direction {DOWN, UP, LEFT, RIGHT} = 0..3).
@@ -211,10 +367,10 @@ static func facing_vector(player: Node2D) -> Vector2:
 ## Cave floor 5: standing IN or beside the chest and pressing confirm examined the tally wall instead,
 ## and the chest could not be opened from anywhere inside that circle.
 ##
-## The zone class asks here first. This mirrors the controller's physics probe (facing point at the probe
-## reach, then the feet) and answers true when something with `interact()` — a chest, an NPC — is hit there
-## AND its anchor is strictly nearer the player than the zone's own. Strictly-nearer is asymmetric, so two
-## contenders can never both yield and leave the press dead; the zone still wins when it is the closer thing.
+## The zone class asks here first. It runs the field press's own picker (press_target_at) with the zone added
+## as a candidate, and yields unless the zone is what that press would pick: within the edge reach, faced, and
+## nearest. One press picks at most one thing, so two zones can never both answer; when nothing is in reach
+## every zone yields and the press does nothing, exactly as a field press with nothing in reach does (#758).
 static func press_yields_to_nearer(zone: Node2D, player: Node2D = null) -> bool:
 	if zone == null or not zone.is_inside_tree():
 		return false
@@ -222,25 +378,9 @@ static func press_yields_to_nearer(zone: Node2D, player: Node2D = null) -> bool:
 		player = zone.get_tree().get_first_node_in_group("player") as Node2D
 	if player == null or not player.is_inside_tree():
 		return false
-	var space := player.get_world_2d().direct_space_state
-	if space == null:
-		return false
-	var from: Vector2 = feet(player)
-	var reach: float = PROBE_REACH_MODE7 if is_mode7() else PROBE_REACH_FLAT
-	var zone_d2: float = anchor(zone).distance_squared_to(from)
-	for point in [from + facing_vector(player) * reach, from]:
-		var q := PhysicsPointQueryParameters2D.new()
-		q.position = point
-		q.collide_with_areas = true
-		q.collide_with_bodies = false
-		q.collision_mask = LAYER_INTERACTABLE
-		for hit in space.intersect_point(q):
-			var c = hit.get("collider", null)
-			if c == null or c == zone or not is_instance_valid(c) or not (c is Node2D) or not c.has_method("interact"):
-				continue
-			if anchor(c).distance_squared_to(from) < zone_d2:
-				return true
-	return false
+	## One rule for zones and the field press: a zone answers only when the shared picker would pick it.
+	var space = player.get_world_2d().direct_space_state if player.get_world_2d() else null
+	return press_target_at(feet(player), facing_vector(player), space, player.get_tree(), zone) != zone
 
 
 ## Shared trigger-collision builder (replaces 9 copy-pasted helpers + inline blocks).

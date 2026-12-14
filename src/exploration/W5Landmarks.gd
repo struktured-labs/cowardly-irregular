@@ -25,15 +25,8 @@ class_name W5Landmarks
 func table() -> Array:
 	return [
 		{"cell": Vector2(15, 10), "type": Landmark.Type.DATA_TERMINAL, "name": "The Intake Record", "fn": "intake_record"},
-		## ⛔ DRAWS, DOES NOT ANSWER, and the reason is measured rather than preferred. A readable here
-		## steals TWO of `RootProcessEntrance`'s approach cells — (-1,1) and (1,1) — because a Mode 7
-		## readable zone (128 x 1.67) covers the facing probe point where the entrance's own box does
-		## not, so the press goes to the shelf at 170px over the entrance at 136. A WORLD TRANSITION
-		## losing a press outranks a lore page, and the cell cannot move: it is reserved in
-		## `tools/gen_w5_futuristic.py`'s ENTITY_SPOTS, so relocating it regenerates the W5 map.
-		## Keeping the row keeps the drawn SERVER_RACK; `mute_reason` is what stops the readable.
-		{"cell": Vector2(40, 35), "type": Landmark.Type.SERVER_RACK, "name": "The Retention Shelf", "fn": "",
-			"mute_reason": "a readable here takes RootProcessEntrance's (-1,1) and (1,1) presses; a world transition outranks a page"},
+		## Muted until #427: a Mode 7 readable zone stole RootProcessEntrance's (-1,1)/(1,1) presses; the edge reach no longer does.
+		{"cell": Vector2(40, 35), "type": Landmark.Type.SERVER_RACK, "name": "The Retention Shelf", "fn": "retention_shelf"},
 		{"cell": Vector2(30, 20), "type": Landmark.Type.DATA_TERMINAL, "name": "The Reconciliation", "fn": "reconciliation"},
 		{"cell": Vector2(25, 40), "type": Landmark.Type.SERVER_RACK, "name": "The Unclaimed Column", "fn": "unclaimed_column"},
 	]
