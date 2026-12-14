@@ -1911,6 +1911,12 @@ def selftest() -> int:
                                            {"queue": ["K Y UW1"], "cue": ["K Y UW1"], "bread": ["B R EH1 D"], "brain": ["B R EY1 N"]})] == ["b", "a"]),
         ("without a dictionary no line is marked homophones-only",
          not any(r["homophones_only"] for r in audit_manifest({"a": {"line": "The queue is yours.", "whisper_heard": "The cue is yours."}}, {}))),
+        ("a 404 naming a missing voice file says copy the tracked ref, and only a bare 404 blames the closed dev route",
+         explain_404("x.wav", "Predefined voice file 'x.wav' not found.", True).startswith("the TTS server has no x.wav")
+         and "copy voice_refs/x.wav (tracked" in explain_404("x.wav", "Predefined voice file 'x.wav' not found.", True)
+         and "not in this repo either" in explain_404("x.wav", "Predefined voice file 'x.wav' not found.", False)
+         and "COWIR_TTS_DEV=1" in explain_404("x.wav", "not found", True)
+         and "COWIR_TTS_DEV" not in explain_404("x.wav", "Predefined voice file 'x.wav' not found.", True)),
         ("a perfect in-range take ends the search", seed_search_done(1.0, True, True, None)),
         ("a perfect take out of range does not end it", not seed_search_done(1.0, False, True, None) and not seed_search_done(1.0, True, False, None)),
         ("the first passing take does not end the search", not seed_search_done(0.985, True, True, 0)),
@@ -1957,12 +1963,6 @@ def selftest() -> int:
         ("a boss signature line `Name: 'text'` reaches its recording", unreached_lines({"boss_line_a_01": {"line": "Burn."}}, authored_from({"d": ["Pyrroth: 'Burn.'"]})) == []),
         ("a second take of the same speaker and line is shadowed", shadowed_lines({"a": {"speaker": "Mage", "line": "Go."}, "b": {"speaker": "Mage", "line": " 'Go.' "}}) == [("b", "a")]),
         ("a voiced boss's unrecorded scene line is silent", silent_boss_scene_lines({"boss_line_w_00": {"speaker": "Warden", "line": "Halt."}}, {"s": {"steps": [{"speaker": "Warden", "text": "Halt."}, {"speaker": "Warden", "text": "Pass."}]}}) == {"Warden": [("s", "Pass.")]}),
-        ("a 404 naming a missing voice file says copy the tracked ref, and only a bare 404 blames the closed dev route",
-         explain_404("x.wav", "Predefined voice file 'x.wav' not found.", True).startswith("the TTS server has no x.wav")
-         and "copy voice_refs/x.wav (tracked" in explain_404("x.wav", "Predefined voice file 'x.wav' not found.", True)
-         and "not in this repo either" in explain_404("x.wav", "Predefined voice file 'x.wav' not found.", False)
-         and "COWIR_TTS_DEV=1" in explain_404("x.wav", "not found", True)
-         and "COWIR_TTS_DEV" not in explain_404("x.wav", "Predefined voice file 'x.wav' not found.", True)),
         ("an unvoiced speaker and an ellipsis are not counted", silent_boss_scene_lines({"boss_line_w_00": {"speaker": "Warden", "line": "Halt."}}, {"s": [{"speaker": "Guard", "text": "Pass."}, {"speaker": "Warden", "text": "..."}]}) == {}),
         ("a take that repeats its line is below the bar", below_bar_lines({"a": {"line": "That happens.", "whisper_heard": "That happens. That happens."}, "b": {"line": "Go.", "whisper_heard": "Go."}}) == [("a", score_heard("That happens.", "That happens. That happens."))]),
         ("a cleared take is not listed again", below_bar_lines({"a": {"line": "That happens.", "whisper_heard": "That happens. That happens.", "source_sha": "ab12", "listened_ok": "ab12"}}) == []),
