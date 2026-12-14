@@ -1028,6 +1028,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--audit-barks", action="store_true", help="Transcribe every party bark (cached in tmp/bark_heard.json by take) and list those that do not say the text their key shows")
     p.add_argument("--playlist", type=Path, default=None, metavar="FILE.m3u", help="With --audit: also write the lines still to listen to as a playlist, in audit order, titled with what each should say")
     p.add_argument("--cleared", default="", metavar="KEY[,KEY...]", help="Record that you listened to these keys' current takes and they say the line; --audit stops listing them until the take changes")
+    p.add_argument("--boss-scenes", action="append", default=[], metavar="SPEAKER", help="Record the cutscene lines this voiced boss speaks with no recording, in the voice its recorded lines share (repeatable; the audit's SILENT list names them)")
     p.add_argument("--cap", type=int, default=150, help="Refuse to render more than this many clips (Phase 1 budget is 107)")
     args = p.parse_args()
     orphans = orphan_flags(args)
@@ -1420,6 +1421,49 @@ def boss_recast_jobs(keys: list, sfx: dict, tuning: dict, say: dict | None = Non
     return jobs
 
 
+def boss_scene_jobs(speakers: list, sfx: dict, scenes: dict, tuning: dict) -> tuple:
+    """(jobs, held): new recordings for a voiced boss's silent cutscene lines, in the one voice and delivery its recorded
+    lines share, numbered after its last key. A line that opens with a stage direction or its speaker's label is held."""
+    silent = silent_boss_scene_lines(sfx, scenes)
+    jobs, held = [], []
+    for who in speakers:
+        if who not in silent:
+            raise SystemExit(f"--boss-scenes: {who!r} has no silent cutscene line; voiced bosses with some: {', '.join(sorted(silent))}")
+        cast: dict = {}
+        for k, e in sorted(sfx.items()):
+            if k.startswith("boss_line_") and isinstance(e, dict) and e.get("line") and str(e.get("speaker", "")) == who:
+                ref = re.search(r"voice_refs/(\S+?\.wav)", str(e.get("voice", "")))
+                got = re.search(r"exaggeration ([\d.]+) cfg ([\d.]+)", str(e.get("model", "")))
+                cast.setdefault((ref.group(1), got[1], got[2]) if ref and got else None, []).append((k, e))
+        if len(cast) != 1 or None in cast:
+            raise SystemExit(f"--boss-scenes cannot cast {who!r}: its recorded lines name {len(cast)} voice/delivery pair(s), not one")
+        (wav, ex, cfg), recs = next(iter(cast.items()))
+        if any(b in wav or any(b in k for k, _ in recs) for b in BOSS_RECAST_BARRED):
+            raise SystemExit(f"--boss-scenes will not render {who!r}: Glacius is not to be recorded")
+        stem = re.sub(r"_\d+$", "", recs[0][0])
+        n = 1 + max((int(m.group(1)) for k in sfx if (m := re.fullmatch(re.escape(stem) + r"_(\d+)", k))), default=-1)
+        tune = tuning.get(wav, {})
+        meta = {"voice": wav, "voice_attr": recs[0][1]["voice"], "gender": recs[0][1].get("voice_gender", ""), "exag": ex, "cfg": cfg}
+        if (tune.get("exaggeration"), tune.get("cfg_weight")) != (float(ex), float(cfg)):
+            meta["delivery"] = {"exaggeration": float(ex), "cfg_weight": float(cfg)}
+        seen: set = set()
+        for scene, text in silent[who]:
+            line = _line_key(text)
+            if line in seen:
+                continue
+            seen.add(line)
+            narration, speech = stage_narration(line, who)
+            if narration or spoken_label(speech, speech, who):
+                held.append((who, scene, line))
+                continue
+            key = f"{stem}_{n:02d}"
+            n += 1
+            jobs.append({"job": stem[len("boss_line_"):], "key": key, "existing_key": key, "recast": False, "speaker": who,
+                         "text": line, "spoken": spoken_form(line), "respelled": False, "file": f"data/cutscenes/{scene}.json",
+                         "scene": scene, "cutscene_id": scene, "index": n - 1, "meta": meta})
+    return jobs, held
+
+
 def audit_barks(sfx: dict, texts: dict, heard: dict) -> tuple:
     """(low, voiceless): barks whose take scores under the bar against the text their key shows, worst first, and texts with no clip.
 
@@ -1800,6 +1844,28 @@ def _clear_refuses() -> bool:
     return False
 
 
+def _boss_rec(key: str, line: str, who: str, wav: str, ex: str = "0.4") -> tuple:
+    return key, {"line": line, "speaker": who, "voice": f"clone, voice_refs/{wav} (CC BY 4.0)", "model": f"cb · exaggeration {ex} cfg 0.5"}
+
+
+_SCENE_FIX = (dict([_boss_rec("boss_line_arb_00", "Pop quiz.", "Arbiter", "arb.wav"), _boss_rec("boss_line_arb_01", "Wrong.", "Arbiter", "arb.wav"),
+                    _boss_rec("boss_line_two_00", "A.", "Two", "t1.wav"), _boss_rec("boss_line_two_01", "B.", "Two", "t2.wav"),
+                    _boss_rec("boss_line_ice_dragon_00", "Cold.", "Glacius", "ice_dragon.wav")]),
+              {"w2_a": {"steps": [{"speaker": "Arbiter", "text": "Order."}, {"speaker": "Arbiter", "text": "Wrong."},
+                                  {"speaker": "Arbiter", "text": "The Arbiter sighs. 'Again.'"}, {"speaker": "Two", "text": "C."},
+                                  {"speaker": "Glacius", "text": "Colder."}]},
+               "w2_b": {"steps": [{"speaker": "Arbiter", "text": "Grade: F."}, {"speaker": "Arbiter", "text": "Order."}]}},
+              {})
+
+
+def _scene_refusal(who: str) -> str:
+    try:
+        boss_scene_jobs([who], *_SCENE_FIX)
+    except SystemExit as e:
+        return str(e)
+    return ""
+
+
 def _say_probe() -> tuple:
     say = {"boss_line_pyrroth_31": "Burrn.", "hero_line_mage_0010": "Court magic."}
     kept = say_for_dialogue(say, frozenset({"boss_line_pyrroth_31", "hero_line_mage_0010"}), {"boss_line_pyrroth_31"})
@@ -2018,6 +2084,14 @@ def selftest() -> int:
         ("--say gives a boss line its new respelling, marked so the take is kept on its own score; without it the recorded one stands",
          [(j["spoken"], j["respelled"]) for k in ({"boss_line_pyrroth_31": "Burrn."}, {}) for j in boss_recast_jobs(["boss_line_pyrroth_31"], _BOSS_SFX, _BOSS_TUNE, k)]
          == [("Burrn.", True), ("Burn.", False)]),
+        ("a silent boss line is cast in the voice its recorded lines share, numbered after its last key; a duplicate is cast once",
+         [(j["key"], j["text"], j["meta"]["voice"], j["meta"]["exag"], j["scene"]) for j in boss_scene_jobs(["Arbiter"], *_SCENE_FIX)[0]]
+         == [("boss_line_arb_02", "Order.", "arb.wav", "0.4", "w2_a"), ("boss_line_arb_03", "Grade: F.", "arb.wav", "0.4", "w2_b")]),
+        ("a silent boss line that opens with a stage direction is held, not recorded",
+         [(w, l) for w, _s, l in boss_scene_jobs(["Arbiter"], *_SCENE_FIX)[1]] == [("Arbiter", "The Arbiter sighs. 'Again.'")]),
+        ("a boss recorded in two voices, Glacius, or one with nothing silent is refused rather than guessed",
+         _scene_refusal("Two") .startswith("--boss-scenes cannot cast 'Two'") and "Glacius" in _scene_refusal("Glacius")
+         and "no silent cutscene line" in _scene_refusal("Nobody")),
         ("a boss line's opening stage direction is told from its speech, possessive included; a quote inside speech is not one",
          [stage_narration(_LOCK["line"], "Lockward"),
           stage_narration("The Lockward's sigil dims. 'A thief does not fight.'", "Lockward")[0],
@@ -2177,6 +2251,12 @@ def main() -> int:
     barks += boss_recast_jobs(sorted(k for k in recast if k.startswith("boss_line_")), _manifest_sfx(repo), tuning, say)
     say = say_for_dialogue(say, recast, {b["key"] for b in barks})
     recast -= {b["key"] for b in barks}
+    if args.boss_scenes:
+        scenes = {p.stem: json.loads(p.read_text()) for p in sorted((repo / "data" / "cutscenes").glob("*.json"))}
+        found, held = boss_scene_jobs(args.boss_scenes, _manifest_sfx(repo), scenes, tuning)
+        for who, scene, line in held:
+            print(f"  HELD {who} {scene}: opens with a stage direction or its own label, not recorded: {line[:80]}", flush=True)
+        barks += found
     if recast and not args.files:
         args.files = recast_sources(sorted(recast), _manifest_sfx(repo), repo / "data")
     if not args.files and not barks:
