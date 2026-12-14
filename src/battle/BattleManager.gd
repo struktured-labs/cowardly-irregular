@@ -465,6 +465,15 @@ const ESUNA_AILMENTS: Array[String] = [
 	"silence", "pacify", "static", "memory_leak", "festered", "ember_brand",
 ]
 
+## Effects that read the last cast rather than being one; recording them would make Mimic copy itself and Rules Lawyer cite itself.
+const READS_LAST_CAST_EFFECTS: Array[String] = ["copy_last_ability", "negate_last_ability"]
+
+
+## Whether a cast becomes "the last ability" Mimic copies and Rules Lawyer negates. HeadlessBattleResolver asks the same.
+static func records_as_last_cast(ability: Dictionary) -> bool:
+	return not ability.is_empty() and str(ability.get("effect", "")) not in READS_LAST_CAST_EFFECTS
+
+
 ## Support-arm defaults HeadlessBattleResolver reads too, so the grind's twins cannot drift from live.
 const ADAPT_DEF_MOD := 1.3
 const ABILITY_WEAKEN_MOD := 0.7
@@ -6916,7 +6925,8 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 	## can replay. Skip when the ability IS mimic_ability so a mimic
 	## of a mimic doesn't infinite-recurse on itself; mimic still
 	## reads the prior cast.
-	if ability_id != "mimic_ability":
+	## Rules Lawyer too: recorded before its own arm ran, it cited itself and refunded its own MP.
+	if records_as_last_cast(ability):
 		_last_ability_cast_id = ability_id
 		_last_ability_cast_caster = caster
 
