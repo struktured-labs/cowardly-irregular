@@ -489,13 +489,15 @@ case "${_EVIDENCE}" in
                 echo "          would PEND, and a pending test reports failing=0." >&2
                 exit 2
             fi
-            # Budgeted: run_tests.sh has no timeout and gate.sh adds none, so a WEDGE stops
-            # this chain silently instead of redding it. See deploy_web.sh's _SUITE_BUDGET_S
-            # note for why 2700s and for the measured proof that the signal reaches
+            # Budgeted: gate.sh adds no timeout, so without this outer net a WEDGE stops
+            # this chain silently instead of redding it. tools/suite_budget.sh derives it from
+            # run_tests.sh's own budget + 600 s (a typed 2700 sat below run_tests.sh's 5400 and
+            # stopped the .892 publish mid-suite). See deploy_web.sh's _SUITE_BUDGET_S note
+            # for the derivation and for the measured proof that the signal reaches
             # run_tests.sh's `trap ... EXIT INT TERM` -- the player-data net lives one level
             # below gate.sh, and a timeout that stranded it would leave his settings and
             # autobattle/ unrestored.
-            _SUITE_BUDGET_S="${SUITE_BUDGET_S:-2700}"
+            _SUITE_BUDGET_S="$(./tools/suite_budget.sh)" || { echo "[${PLAT}] BLOCKED: no suite budget (tools/suite_budget.sh said why above)." >&2; exit 2; }
             XDG_DATA_HOME="$PWD/tmp/gate_xdg" timeout "$_SUITE_BUDGET_S" ./tools/gate.sh > tmp/${PLAT}_gate.log 2>&1 &
             EC=0; wait $! || EC=$?
             tail -12 tmp/${PLAT}_gate.log
