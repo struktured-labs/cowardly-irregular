@@ -67,3 +67,36 @@ func test_the_footer_stays_inside_its_panel() -> void:
 	assert_gt(panel.size.x, 0.0, "SCOPE: the panel has a width to measure against")
 	assert_lte(footer.position.x + footer.size.x, panel.size.x + 0.5,
 		"the footer must end inside its panel (spans %.0f..%.0f of %.0f)" % [footer.position.x, footer.position.x + footer.size.x, panel.size.x])
+
+
+## A rebind WHILE THE SCREEN IS OPEN (2026-12-14): a profile cycle, a captured button and the Nintendo toggle all
+## emit bindings_changed and refreshed the rows, never the footer, so it kept naming the old Confirm/Back.
+func test_the_open_footer_follows_a_rebind() -> void:
+	var m := _menu()
+	await get_tree().process_frame
+	var footer: Label = m._footer_label
+	assert_not_null(footer, "CONTROL: the menu builds its footer")
+	m.selected_index = 2
+	InputMap.action_erase_events("ui_accept")
+	InputMap.action_add_event("ui_accept", _key(KEY_K))
+	InputMap.action_erase_events("ui_cancel")
+	InputMap.action_add_event("ui_cancel", _key(KEY_J))
+	assert_false(footer.text.contains("K Confirm"), "CONTROL: the footer was built before the rebind and names the old key")
+	InputProfileManager.bindings_changed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_same(m._footer_label, footer, "re-derived in place, not rebuilt")
+	assert_string_contains(footer.text, "K Confirm", "after a rebind the open footer names the key now bound to Confirm")
+	assert_string_contains(footer.text, "J Back", "after a rebind the open footer names the key now bound to Back")
+	assert_eq(m.selected_index, 2, "a rebind keeps the row the player was on")
+
+
+func test_the_open_footer_follows_a_device_change() -> void:
+	var m := _menu()
+	await get_tree().process_frame
+	var footer: Label = m._footer_label
+	footer.text = "ZZZ_STALE_SENTINEL"
+	InputProfileManager.input_device_changed.emit(false)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq(footer.text, m._footer_text(), "a device change re-derives the open footer")
