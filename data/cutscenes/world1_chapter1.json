@@ -356,8 +356,16 @@
       "type": "move_actor",
       "id": "mage",
       "to": [
+        848,
+        512
+      ]
+    },
+    {
+      "type": "move_actor",
+      "id": "mage",
+      "to": [
         896,
-        480
+        512
       ]
     },
     {
