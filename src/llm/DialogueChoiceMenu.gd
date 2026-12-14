@@ -135,6 +135,7 @@ var _selection:   int           = 0
 var _panel:       Control       = null
 var _row_nodes:   Array         = []   # Label nodes, one per choice
 var _hint_label:  Label         = null
+var _dim: ColorRect = null
 var _active:      bool          = false
 var _result:      String        = CHOICE_CANCELLED
 ## Same field lock as the dialogue box. The prompt appears after the line closes, and Enter is also Settings.
@@ -253,6 +254,18 @@ func _ready() -> void:
 	# Transparent full-screen layer — set_anchors_and_offsets_preset is atomic and avoids the 'non-equal opposite anchors' warning on partial reassignments.
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	PadCaptionRefresh.watch(self, _refresh_hint_for_pad)  # the hint names Confirm and Cancel; a pad plugged in while choosing changes the cap
+
+
+## The hint sizes the panel, so an open menu is rebuilt; the choices, the highlighted row and cancellable are members and survive.
+## The top is carried across: CutsceneDirector.place_choice_menu moved it below the held prompt once, at open, and is not called again.
+func _refresh_hint_for_pad() -> void:
+	if not _active or _resolved or _panel == null or not is_instance_valid(_panel):
+		return
+	var placed_top: float = _panel.position.y
+	_build_ui()
+	_panel.position.y = placed_top
+	_highlight()
 
 
 func _build_ui() -> void:
@@ -260,10 +273,13 @@ func _build_ui() -> void:
 	if _panel != null and is_instance_valid(_panel):
 		_panel.queue_free()
 		_panel = null
+	if _dim != null and is_instance_valid(_dim):
+		_dim.queue_free()  # one backdrop per build, or a rebuild darkens the screen twice
 	_row_nodes.clear()
 
 	# Dim backdrop — preset call sets all 4 anchors + offsets atomically (no intermediate mismatched state).
 	var dim := ColorRect.new()
+	_dim = dim
 	dim.color = COL_DIM
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
