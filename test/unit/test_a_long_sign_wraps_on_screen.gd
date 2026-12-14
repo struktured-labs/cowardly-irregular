@@ -24,7 +24,7 @@ func test_a_long_world_sign_wraps_within_its_width() -> void:
 	await get_tree().process_frame
 	var l: Label = s._label
 	assert_eq(l.autowrap_mode, TextServer.AUTOWRAP_WORD_SMART, "a lore sign wraps")
-	assert_lte(l.size.x, Signpost.FLAT_WIDTH + 0.5, "and stays inside FLAT_WIDTH")
+	assert_lte(l.size.x, s.flat_width() + 0.5, "and stays inside its wrap width")
 	assert_gt(l.get_minimum_size().y, _line_height(l) * 1.5, "SCOPE: the long line really did wrap onto several")
 
 
