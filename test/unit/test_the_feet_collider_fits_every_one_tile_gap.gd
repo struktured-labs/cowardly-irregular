@@ -1,0 +1,195 @@
+extends GutTest
+
+## #758 moved the player's collider to the feet: a 6 px circle at (0,8) with safe_margin 2, where it was 4 px at the
+## origin with safe_margin 4. Every grid-reachability test reads _is_cell_walkable and cannot see that. This one asks
+## PHYSICS which cells are solid in real rooms, villages and cave floors, finds every reachable 1-tile passage on both
+## axes, and drives the real OverworldPlayer through each with move_and_slide. A horizontal passage is the tight one:
+## the offset puts the collider's bottom 2 px from the wall below.
+
+const T := 32.0
+const INTERIORS := "res://src/maps/interiors"
+const VILLAGES := "res://src/maps/villages"
+const CAVE := "res://src/maps/dungeons/WhisperingCave.gd"
+const MAX_PER_AXIS := 4
+const BFS_CAP := 6000
+const SPEED := 220.0
+const FRAMES := 36
+
+var _vp: SubViewport = null
+
+
+func before_each() -> void:
+	for a in ["ui_up", "ui_down", "ui_left", "ui_right", "ui_accept"]:
+		Input.action_release(a)
+	_vp = SubViewport.new()
+	_vp.world_2d = World2D.new()
+	_vp.size = Vector2i(1280, 720)
+	add_child(_vp)
+
+
+func after_each() -> void:
+	if is_instance_valid(_vp):
+		_vp.free()
+	_vp = null
+	await get_tree().process_frame
+
+
+func _scripts(dir: String, suffix: String, skip: String) -> Array:
+	var out: Array = []
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(suffix) and f != skip:
+			out.append(dir + "/" + f)
+	out.sort()
+	return out
+
+
+func _solid(space: PhysicsDirectSpaceState2D, player: CharacterBody2D, cell: Vector2i) -> bool:
+	var q := PhysicsPointQueryParameters2D.new()
+	q.position = Vector2(cell) * T + Vector2(T, T) * 0.5
+	q.collide_with_bodies = true
+	q.collide_with_areas = false
+	q.collision_mask = player.collision_mask
+	q.exclude = [player.get_rid()]
+	return not space.intersect_point(q, 1).is_empty()
+
+
+## {"h": [cells walked east-west between solid N and S], "v": [...north-south between solid E and W], "reached": n}
+func _passages(player: CharacterBody2D) -> Dictionary:
+	var space := player.get_world_2d().direct_space_state
+	var start := Vector2i(int(floor(player.global_position.x / T)), int(floor(player.global_position.y / T)))
+	var open := {}
+	var solid := {}
+	var queue: Array = [start]
+	open[start] = true
+	var i := 0
+	while i < queue.size() and open.size() < BFS_CAP:
+		var c: Vector2i = queue[i]
+		i += 1
+		for d in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+			var n: Vector2i = c + d
+			if open.has(n) or solid.has(n):
+				continue
+			if _solid(space, player, n):
+				solid[n] = true
+			else:
+				open[n] = true
+				queue.append(n)
+	var h: Array = []
+	var v: Array = []
+	for c in open:
+		var ns: bool = solid.has(c + Vector2i.UP) and solid.has(c + Vector2i.DOWN)
+		var ew: bool = solid.has(c + Vector2i.LEFT) and solid.has(c + Vector2i.RIGHT)
+		if ns and open.has(c + Vector2i.LEFT) and open.has(c + Vector2i.RIGHT):
+			h.append(c)
+		elif ew and open.has(c + Vector2i.UP) and open.has(c + Vector2i.DOWN):
+			v.append(c)
+	h.sort()
+	v.sort()
+	return {"h": h.slice(0, MAX_PER_AXIS), "v": v.slice(0, MAX_PER_AXIS), "reached": open.size()}
+
+
+## Stand one cell before `c`, push along `dir`, and return how far past the start the body got.
+func _drive(player: CharacterBody2D, c: Vector2i, dir: Vector2) -> float:
+	var from: Vector2 = (Vector2(c) - dir) * T + Vector2(T, T) * 0.5
+	player.global_position = from
+	player.velocity = Vector2.ZERO
+	await get_tree().physics_frame
+	for _i in range(FRAMES):
+		player.velocity = dir * SPEED
+		player.move_and_slide()
+		await get_tree().physics_frame
+	return (player.global_position - from).dot(dir)
+
+
+func _judge(label: String, scene: Node) -> Dictionary:
+	var player := scene.get("player") as CharacterBody2D
+	assert_not_null(player, "CONTROL: %s has a real player body" % label)
+	if player == null:
+		return {"walked": 0, "stuck": []}
+	player.set_physics_process(false)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var p := _passages(player)
+	var stuck: Array = []
+	var walked := 0
+	for c in p["h"]:
+		for dir in [Vector2.RIGHT, Vector2.LEFT]:
+			var d: float = await _drive(player, c, dir)
+			walked += 1
+			if d < T * 1.5:
+				stuck.append("%s: E-W through %s going %s moved %.1f px" % [label, str(c), str(dir), d])
+	for c in p["v"]:
+		for dir in [Vector2.DOWN, Vector2.UP]:
+			var d: float = await _drive(player, c, dir)
+			walked += 1
+			if d < T * 1.5:
+				stuck.append("%s: N-S through %s going %s moved %.1f px" % [label, str(c), str(dir), d])
+	gut.p("  %-28s reached %4d  h %d  v %d  stuck %d" % [label, p["reached"], (p["h"] as Array).size(), (p["v"] as Array).size(), stuck.size()])
+	return {"walked": walked, "stuck": stuck}
+
+
+func _run(paths: Array, prep: Callable = Callable()) -> Dictionary:
+	var walked := 0
+	var stuck: Array = []
+	for path in paths:
+		var scene: Node = load(path).new()
+		if prep.is_valid():
+			prep.call(scene)
+		_vp.add_child(scene)
+		await get_tree().process_frame
+		var r: Dictionary = await _judge(str(path).get_file().get_basename(), scene)
+		walked += int(r["walked"])
+		stuck.append_array(r["stuck"])
+		scene.free()
+		await get_tree().process_frame
+	return {"walked": walked, "stuck": stuck}
+
+
+func test_the_tightest_gap_is_still_passable_by_the_real_body() -> void:
+	## Synthetic control in this file's own instrument: one horizontal and one vertical 1-tile passage.
+	var body := StaticBody2D.new()
+	_vp.add_child(body)
+	for c in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2)]:
+		var cs := CollisionShape2D.new()
+		var rect := RectangleShape2D.new()
+		rect.size = Vector2(T, T)
+		cs.shape = rect
+		cs.position = Vector2(c) * T + Vector2(T, T) * 0.5
+		body.add_child(cs)
+	var player := OverworldPlayer.new()
+	player.position = Vector2(-T * 1.5, T * 1.5)
+	_vp.add_child(player)
+	player.set_physics_process(false)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	assert_true(_solid(player.get_world_2d().direct_space_state, player, Vector2i(1, 0)), "CONTROL: the probe sees a wall cell as solid")
+	var d: float = await _drive(player, Vector2i(1, 1), Vector2.RIGHT)
+	assert_gt(d, T * 1.5, "the real body walks a 1-tile horizontal passage (moved %.1f px)" % d)
+
+
+func test_every_interior_passage_admits_the_body() -> void:
+	var rooms := _scripts(INTERIORS, "Interior.gd", "BaseInterior.gd")
+	assert_gt(rooms.size(), 25, "CONTROL: the interiors were found (%d)" % rooms.size())
+	var r: Dictionary = await _run(rooms)
+	assert_gt(int(r["walked"]), 0, "CONTROL: some interior had a 1-tile passage to walk")
+	assert_eq(r["stuck"], [], "the feet collider jams in a 1-tile interior passage: %s" % ", ".join(r["stuck"]))
+
+
+func test_every_village_passage_admits_the_body() -> void:
+	var villages := _scripts(VILLAGES, "Village.gd", "BaseVillage.gd")
+	assert_gt(villages.size(), 8, "CONTROL: the villages were found (%d)" % villages.size())
+	var r: Dictionary = await _run(villages)
+	assert_gt(int(r["walked"]), 0, "CONTROL: some village had a 1-tile passage to walk")
+	assert_eq(r["stuck"], [], "the feet collider jams in a 1-tile village passage: %s" % ", ".join(r["stuck"]))
+
+
+func test_every_whispering_cave_passage_admits_the_body() -> void:
+	var stuck: Array = []
+	var walked := 0
+	for f in range(1, 6):
+		var r: Dictionary = await _run([CAVE], func(s): s.set("current_floor", f))
+		walked += int(r["walked"])
+		for line in r["stuck"]:
+			stuck.append("floor %d %s" % [f, line])
+	assert_gt(walked, 0, "CONTROL: the cave had a 1-tile passage to walk")
+	assert_eq(stuck, [], "the feet collider jams in a 1-tile cave passage: %s" % ", ".join(stuck))

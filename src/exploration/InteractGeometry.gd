@@ -367,10 +367,10 @@ static func facing_vector(player: Node2D) -> Vector2:
 ## Cave floor 5: standing IN or beside the chest and pressing confirm examined the tally wall instead,
 ## and the chest could not be opened from anywhere inside that circle.
 ##
-## The zone class asks here first. This mirrors the controller's physics probe (facing point at the probe
-## reach, then the feet) and answers true when something with `interact()` — a chest, an NPC — is hit there
-## AND its anchor is strictly nearer the player than the zone's own. Strictly-nearer is asymmetric, so two
-## contenders can never both yield and leave the press dead; the zone still wins when it is the closer thing.
+## The zone class asks here first. It runs the field press's own picker (press_target_at) with the zone added
+## as a candidate, and yields unless the zone is what that press would pick: within the edge reach, faced, and
+## nearest. One press picks at most one thing, so two zones can never both answer; when nothing is in reach
+## every zone yields and the press does nothing, exactly as a field press with nothing in reach does (#758).
 static func press_yields_to_nearer(zone: Node2D, player: Node2D = null) -> bool:
 	if zone == null or not zone.is_inside_tree():
 		return false
