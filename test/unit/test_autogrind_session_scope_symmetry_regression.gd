@@ -66,6 +66,7 @@ const CLASSIFIED := {
 	"_ability_learned_conns": "signal bookkeeping rebuilt from the live party; Callables cannot round-trip JSON",
 	"_rare_drop_conn": "signal bookkeeping rebuilt from the live BattleManager; a Callable, not state",
 	"last_interrupt_rule": "which rule the LAST interrupt check tripped, rewritten (or cleared) by every _check_interrupt_conditions pass; a resumed grind re-checks before its next battle, so there is no value worth carrying across",
+	"_stop_rule_reason": "the stop reason last_interrupt_rule was recorded for, read only by stop_autogrind to keep or clear that key; it travels with last_interrupt_rule, which a resumed grind re-checks before its next battle, so there is no value worth carrying across",
 }
 
 ## Writer entries whose value legitimately reads NO member var. The reason is required here for
