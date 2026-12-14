@@ -29,9 +29,15 @@ func after_each() -> void:
 		GameState.story_flags[f] = _was[f]
 
 
+var _personas_cache: Variant = null
+
+
+## Parsed once per instance; the fact loops used to re-parse the file per NPC, and per NPC pair.
 func _personas() -> Dictionary:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PERSONAS))
-	return parsed as Dictionary if parsed is Dictionary else {}
+	if _personas_cache == null:
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PERSONAS))
+		_personas_cache = parsed as Dictionary if parsed is Dictionary else {}
+	return _personas_cache
 
 
 ## The fact as authored for `npc_name` under `flag`; "" when that NPC carries none.

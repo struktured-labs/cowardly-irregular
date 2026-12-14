@@ -51,9 +51,16 @@ const SINGLE_USE := "(?i)\\bnext\\b|\\bone (hit|spell|attack)\\b|\\bonce\\b|\\bf
 ## fails on those two descriptions — do not carve it out again.
 
 
+## Parsed once per file: the loop below calls this per entry, and a parse each time is the .892 leak's shape (cowir-main 33449).
+var _abilities_parsed = null
+
+
 func _abilities() -> Dictionary:
+	if _abilities_parsed != null:
+		return _abilities_parsed
 	var d = JSON.parse_string(FileAccess.get_file_as_string(ABILITIES))
-	return d.get("abilities", d) if d is Dictionary else {}
+	_abilities_parsed = d.get("abilities", d) if d is Dictionary else {}
+	return _abilities_parsed
 
 
 ## Statuses whose check and removal sit in the same block — spent, not timed.

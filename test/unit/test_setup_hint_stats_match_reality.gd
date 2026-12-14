@@ -42,9 +42,16 @@ const STAT_WORDS := {
 }
 
 
+## Parsed once per file: the loop below calls this per entry, and a parse each time is the .892 leak's shape (cowir-main 33449).
+var _monsters_parsed = null
+
+
 func _monsters() -> Dictionary:
+	if _monsters_parsed != null:
+		return _monsters_parsed
 	var d = JSON.parse_string(FileAccess.get_file_as_string(MONSTERS))
-	return d if d is Dictionary else {}
+	_monsters_parsed = d if d is Dictionary else {}
+	return _monsters_parsed
 
 
 ## Collect (monster_id, hint) for every setup_hint at any nesting depth.

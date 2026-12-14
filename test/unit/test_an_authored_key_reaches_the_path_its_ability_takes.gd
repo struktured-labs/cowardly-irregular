@@ -165,12 +165,19 @@ const DECLARED_ORPHANS := {
 }
 
 
+## Parsed once per file: the loop below calls this per entry, and a parse each time is the .892 leak's shape (cowir-main 33449).
+var _abilities_parsed = null
+
+
 func _abilities() -> Dictionary:
+	if _abilities_parsed != null:
+		return _abilities_parsed
 	var file := FileAccess.open(ABILITIES, FileAccess.READ)
 	assert_not_null(file, "abilities.json must load")
 	var data: Dictionary = JSON.parse_string(file.get_as_text())
 	file.close()
-	return data.get("abilities", data)
+	_abilities_parsed = data.get("abilities", data)
+	return _abilities_parsed
 
 
 ## The executor's own body PLUS the bodies of the helpers it calls, one level deep.

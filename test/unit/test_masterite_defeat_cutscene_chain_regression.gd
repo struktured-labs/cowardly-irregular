@@ -90,8 +90,9 @@ func test_every_declared_defeat_flag_is_known() -> void:
 	assert_gt(known.size(), 4,
 		"POSITIVE CONTROL: _KNOWN_DEFEAT_CUTSCENE_FLAGS must be readable — if renamed, every flag below reads as unknown")
 	var unknown: Array = []
-	for f in _declared_defeat_flags():
-		for flag in _declared_defeat_flags()[f]:
+	var declared_flags := _declared_defeat_flags()
+	for f in declared_flags:
+		for flag in declared_flags[f]:
 			if not known.has(flag):
 				unknown.append("%s declares %s" % [f, flag])
 	assert_eq(unknown.size(), 0,

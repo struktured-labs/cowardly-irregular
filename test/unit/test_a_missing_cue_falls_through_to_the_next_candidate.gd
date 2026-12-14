@@ -28,12 +28,16 @@ func _sm() -> Node:
 	return get_node_or_null("/root/SoundManager")
 
 
+## Parsed once: both loops read it per ability (cowir-main 33449, the .892 leak shape).
+var _abilities_cache: Dictionary = {}
+
+
 func _abilities() -> Dictionary:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/abilities.json"))
-	if not (parsed is Dictionary):
-		return {}
-	var inner: Variant = (parsed as Dictionary).get("abilities", parsed)
-	return inner if inner is Dictionary else {}
+	if _abilities_cache.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/abilities.json"))
+		var inner: Variant = (parsed as Dictionary).get("abilities", parsed) if parsed is Dictionary else {}
+		_abilities_cache = inner if inner is Dictionary else {}
+	return _abilities_cache
 
 
 func before_each() -> void:
