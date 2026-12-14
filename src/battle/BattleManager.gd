@@ -4005,6 +4005,15 @@ func _make_masterite_decision(combatant: Combatant, alive_allies: Array, alive_e
 	return {"type": "attack", "combatant": combatant, "target": target, "speed": _compute_action_speed(combatant, "attack")}
 
 
+## The foe whose attack or offensive ability last reached a combatant, read by a last_attacker ability.
+const STRUCK_BY_META := "_struck_by"
+
+
+func _note_struck_by(target, attacker: Combatant) -> void:
+	if is_instance_valid(target) and target is Combatant and attacker != null and (target in player_party) != (attacker in player_party):
+		target.set_meta(STRUCK_BY_META, attacker)
+
+
 func _choose_target(attacker: Combatant, targets: Array, ability: Dictionary = {}) -> Combatant:
 	"""Choose best target for attack/ability"""
 	var side: Array = enemy_party if attacker in player_party else player_party
@@ -4016,6 +4025,12 @@ func _choose_target(attacker: Combatant, targets: Array, ability: Dictionary = {
 	var taunter = _find_taunter(attacker, targets)
 	if taunter:
 		return taunter
+
+	## Counter and Royal Spite answer whoever last struck the caster, while that foe can still be hit.
+	if str(ability.get("target_type", "")) == "last_attacker":
+		var struck_by = attacker.get_meta(STRUCK_BY_META) if attacker.has_meta(STRUCK_BY_META) else null
+		if is_instance_valid(struck_by) and struck_by in targets:
+			return struck_by
 
 	# Prefer lowest HP target (60% chance)
 	if randf() < 0.6:
@@ -6436,6 +6451,7 @@ func _execute_attack(attacker: Combatant, target) -> void:
 		battle_log_message.emit("[color=gray]%s's attack fizzles — no valid targets.[/color]" % attacker.combatant_name)
 		return
 
+	_note_struck_by(actual_target, attacker)
 	# The swing retires Shadow Step's grace. The status stays up until the next round tick.
 	attacker.note_shadow_step_swung()
 
@@ -6819,6 +6835,9 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 		retargeted[0] = _hero_taunt_lock(caster, retargeted[0])
 	if is_offensive and retargeted.size() == 1:
 		retargeted[0] = _maybe_cover_ally(caster, retargeted[0])
+	if is_offensive:
+		for struck in retargeted:
+			_note_struck_by(struck, caster)
 
 	if retargeted.size() == 0 and targets.size() > 0:
 		## Smart-retarget came up empty: nobody down to Raise, or nobody hurt to heal.
@@ -8484,7 +8503,8 @@ func _execute_support_ability(caster: Combatant, ability: Dictionary, targets: A
 		"taunt":
 			for target in targets:
 				if target and is_instance_valid(target) and target.is_alive:
-					target.add_status("taunted_%s" % caster.combatant_name)
+					# duration is already the authored value; omitting it stored add_status's default of 3, so Provoke's "2 turns" lasted 3.
+					target.add_status("taunted_%s" % caster.combatant_name, duration)
 					battle_log_message.emit("[color=yellow]%s taunts %s into focusing on them![/color]" % [caster.combatant_name, target.combatant_name])
 		"defense_up":
 			for target in targets:
