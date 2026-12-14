@@ -1062,13 +1062,39 @@ def look_alikes(expected: str, heard: str) -> list:
             and c[0] not in CONTRACTION_OF.get(c[1], ())]
 
 
-def sound_of_pair(a: str, b: str, pron: dict) -> str:
-    """"same" when the two words share a pronunciation (queue/cue), "differs" when both are known and none
-    match (bread/brain), "?" when either is unknown. pron maps a word to its pronunciations."""
+# VCTK regions in our voices' credits whose speech drops an r before a consonant or a pause; any other voice is judged rhotic.
+NON_RHOTIC_PLACES = ("Southern England", "Surrey", "London", "Oxford", "Essex")
+
+
+def is_non_rhotic(voice: str) -> bool:
+    """True when the voice's credit names an English region that drops its r (court sounds like caught)."""
+    m = re.search(r"\(([^)]*)\)", str(voice))
+    return bool(m) and any(p in m.group(1) for p in NON_RHOTIC_PLACES)
+
+
+def without_r(phones: str) -> str:
+    """A CMU pronunciation as a non-rhotic speaker says it: R before a consonant or the end goes, unstressed ER becomes AH."""
+    ps = phones.split()
+    out = []
+    for i, ph in enumerate(ps):
+        if ph == "R" and (i + 1 == len(ps) or not ps[i + 1][-1].isdigit()):
+            continue
+        out.append("AH0" if ph == "ER0" else ph)
+    return " ".join(out)
+
+
+def sound_of_pair(a: str, b: str, pron: dict, non_rhotic: bool = False) -> str:
+    """"same" when the two words share a pronunciation (queue/cue), "same without r" when they share one only as a
+    non-rhotic voice says them (court/caught), "differs" when both are known and none match (bread/brain), "?" when
+    either is unknown. pron maps a word to its pronunciations."""
     pa, pb = pron.get(a), pron.get(b)
     if not pa or not pb:
         return "?"
-    return "same" if set(pa) & set(pb) else "differs"
+    if set(pa) & set(pb):
+        return "same"
+    if non_rhotic and {without_r(x) for x in pa} & {without_r(x) for x in pb}:
+        return "same without r"
+    return "differs"
 
 
 _CMU_SCRIPT = "import cmudict,json,sys;d=cmudict.dict();w=json.load(sys.stdin);json.dump({x:[' '.join(p) for p in d.get(x,[])] for x in w},sys.stdout)"
@@ -1616,8 +1642,9 @@ def audit_manifest(sfx: dict, pron: dict = None, base: dict = None) -> list:
         if pairs:
             rows.append({"key": key, "pairs": pairs, "weakest": min(p[2] for p in pairs), "heard": e["whisper_heard"]})
     for r in rows:
-        r["sounds"] = [sound_of_pair(w, h, pron or {}) for w, h, _ in r["pairs"]]
-        r["homophones_only"] = all(x == "same" for x in r["sounds"])
+        nr = is_non_rhotic(sfx[r["key"]].get("voice", ""))
+        r["sounds"] = [sound_of_pair(w, h, pron or {}, nr) for w, h, _ in r["pairs"]]
+        r["homophones_only"] = all(x in ("same", "same without r") for x in r["sounds"])
         r["cleared"] = heard_ok(sfx[r["key"]])
         if base is not None:
             r["status"] = take_status(r["key"], sfx, base)
@@ -1782,6 +1809,10 @@ def _say_probe() -> tuple:
     return kept, stray
 
 
+_RHO = {"court": ["K AO1 R T"], "caught": ["K AA1 T", "K AO1 T"], "mana": ["M AA1 N AH0"], "manor": ["M AE1 N ER0"],
+        "manna": ["M AE1 N AH0"], "rights": ["R AY1 T S"], "writes": ["R AY1 T S"], "magic": ["M AE1 JH IH0 K"]}
+
+
 def selftest() -> int:
     """Arms for score_heard: each must hold, or a take that drops words can be accepted."""
     arms = [
@@ -1837,6 +1868,21 @@ def selftest() -> int:
         ("auditing does not change what counts as dropped", _drops("The construction breathes differently.", "The construction breeds differently.") == []),
         ("a shared pronunciation is a homophone", sound_of_pair("queue", "cue", {"queue": ["K Y UW1"], "cue": ["K Y UW1"]}) == "same"),
         ("two known words that sound apart differ", sound_of_pair("bread", "brain", {"bread": ["B R EH1 D"], "brain": ["B R EY1 N"]}) == "differs"),
+        ("an English voice that drops its r says court as caught; a rhotic voice does not, and mana is never manor",
+         [sound_of_pair("court", "caught", _RHO, True), sound_of_pair("court", "caught", _RHO, False),
+          sound_of_pair("mana", "manor", _RHO, True), sound_of_pair("manor", "manna", _RHO, True),
+          sound_of_pair("rights", "writes", _RHO, True), without_r("M AE1 S T ER0"), without_r("K AO1 R T"), without_r("R AY1 T S")]
+         == ["same without r", "differs", "differs", "same without r", "same", "M AE1 S T AH0", "K AO1 T", "R AY1 T S"]),
+        ("a voice is non-rhotic only when its credit names an English region; Edinburgh, LibriTTS and no region stay rhotic",
+         [is_non_rhotic(v) for v in ("Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
+                                     "Chatterbox clone of VCTK p252 (Edinburgh), reference -3 st",
+                                     "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), voice_refs/rogue.wav",
+                                     "Chatterbox clone of VCTK p227 (CC BY 4.0), reference +7 st", "")]
+         == [True, False, False, False, False]),
+        ("the audit sets aside a court/caught line from an English voice and keeps it from a rhotic one",
+         [r["homophones_only"] for v in ("VCTK p254 (Surrey)", "LibriTTS-R 8224 (CC BY 4.0)")
+          for r in audit_manifest({"a": {"line": "Court magic.", "whisper_heard": "Caught magic.", "voice": v}}, _RHO)]
+         == [True, False]),
         ("an unknown word is never called a homophone", sound_of_pair("wyrm", "worm", {"worm": ["W ER1 M"]}) == "?"),
         ("a line with any different-sounding swap is listed before homophone-only lines",
          [r["key"] for r in audit_manifest({"a": {"line": "The queue is yours.", "whisper_heard": "The cue is yours."},
