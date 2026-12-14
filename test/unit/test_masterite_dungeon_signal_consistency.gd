@@ -53,8 +53,9 @@ func test_a_masterite_intro_stages_that_masterite() -> void:
 		FileAccess.get_file_as_string("res://data/monsters.json"))
 	var checked: int = 0
 	var wrong: Array[String] = []
-	for f in _dungeon_sources():
-		var src: String = _dungeon_sources()[f]
+	var sources := _dungeon_sources()
+	for f in sources:
+		var src: String = sources[f]
 		var role := _intro_role(_field(src, "boss_cutscene_id"))
 		if role == "":
 			continue
@@ -78,8 +79,9 @@ func test_a_masterite_intro_stages_that_masterite() -> void:
 func test_a_masterite_defeat_flag_matches_its_intro() -> void:
 	var wrong: Array[String] = []
 	var checked: int = 0
-	for f in _dungeon_sources():
-		var src: String = _dungeon_sources()[f]
+	var sources := _dungeon_sources()
+	for f in sources:
+		var src: String = sources[f]
 		var role := _intro_role(_field(src, "boss_cutscene_id"))
 		if role == "":
 			continue
