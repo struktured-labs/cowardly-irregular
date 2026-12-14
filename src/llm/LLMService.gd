@@ -187,6 +187,37 @@ func _on_local_model_poll(waited_sec: float) -> void:
 	get_tree().create_timer(delay).timeout.connect(_on_local_model_poll.bind(waited_sec + delay))
 
 
+const LOCAL_MODEL_MAX_RESTARTS := 3
+## True once the local model this game started has answered at least once.
+var _local_model_answered: bool = false
+## Restarts this session of a local model that answered and then stopped (its unit's RuntimeMaxSec, or a crash).
+var _local_model_restarts: int = 0
+
+
+## Pure: restart only a model that answered before and whose unit is gone; one that dies while loading would only die again.
+static func should_restart_local_model(answered_before: bool, unit_state: String, restarts: int) -> bool:
+	return answered_before and unit_state == "stopped" and restarts < LOCAL_MODEL_MAX_RESTARTS
+
+
+func _on_http_availability_changed(available: bool) -> void:
+	var http: Node = get_node_or_null("HTTPBackend")
+	if http == null or _local_model_plan().is_empty():
+		return
+	if str(http.get("base_url")) != str(_local_model_plan().get("base_url", "")):
+		return
+	if available:
+		_local_model_answered = true
+		return
+	if not should_restart_local_model(_local_model_answered, _local_model.unit_state(), _local_model_restarts):
+		return
+	_local_model_restarts += 1
+	push_warning("[LLMService] the local model stopped after answering (its unit runs at most %dh); restarting it (%d of %d)." % [LocalModelServer.RUNTIME_MAX_SEC / 3600, _local_model_restarts, LOCAL_MODEL_MAX_RESTARTS])
+	if _local_model.start():
+		_local_model_loading = true
+		_local_model_exited = false
+		get_tree().create_timer(LOCAL_MODEL_POLL_SEC).timeout.connect(_on_local_model_poll.bind(LOCAL_MODEL_POLL_SEC))
+
+
 ## Only a server that actually came up redirects the endpoint; a failed start leaves Ollama in place.
 func _local_model_plan() -> Dictionary:
 	if _local_model == null or not _local_model.serving:
@@ -201,6 +232,7 @@ func _build_backends() -> void:
 	var http := HTTPBackend.new()
 	http.name = "HTTPBackend"
 	add_child(http)
+	http.availability_changed.connect(_on_http_availability_changed)
 
 	var null_be := NullBackend.new()
 	null_be.name = "NullBackend"
