@@ -60,8 +60,15 @@ XDG_DATA_HOME=$PWD/tmp/xdg timeout 900 godot --headless --audio-driver Dummy --i
 IE=$?; echo "import EC=$IE"
 
 ## test/isolated is a separate suite the full gate never runs, but deploy_web.sh does: .896 was tagged green and its publish BLOCKED on it.
-tools/gate.sh tmp/isolated@NNN@.log --isolated > /dev/null 2>&1
-OE=$?; echo "isolated suite EC=$OE"
+## Seeded with his saves exactly as deploy_web.sh seeds _GATE_XDG, so a save-only red (.892's shape) stops here too.
+ISO_XDG=$PWD/tmp/isolated_xdg_@NNN@
+if tools/seed_gate_saves.sh "$ISO_XDG" > tmp/isolated_seed@NNN@.log 2>&1; then
+  XDG_DATA_HOME=$ISO_XDG tools/gate.sh tmp/isolated@NNN@.log --isolated > /dev/null 2>&1
+  OE=$?
+else
+  OE=2; echo "isolated suite: seeding REFUSED (tmp/isolated_seed@NNN@.log)"
+fi
+echo "isolated suite EC=$OE"
 command grep -aE '^[[:space:]]*(Scripts|Tests|Passing|Failing)[[:space:]]+[0-9.]+s?$' tmp/isolated@NNN@.log
 
 S=$PWD/tmp/smoke_xdg_@NNN@_$$
