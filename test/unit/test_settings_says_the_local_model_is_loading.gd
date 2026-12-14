@@ -20,6 +20,7 @@ var _saved_plan: Dictionary = {}
 var _saved_serving: bool = false
 var _saved_loading: bool = false
 var _saved_exited: bool = false
+var _saved_down: Array = [false, 0]
 var _saved_runner: Callable
 var _unit_ec: int = 0
 
@@ -39,6 +40,7 @@ func before_each() -> void:
 		_saved_serving = _svc._local_model.serving
 		_saved_loading = _svc._local_model_loading
 		_saved_exited = _svc._local_model_exited
+		_saved_down = [_svc._local_model_gave_up, _svc._local_model_restarts]
 		_saved_runner = _svc._local_model.run_cmd
 		_unit_ec = 0
 		_svc._local_model.run_cmd = func(_c: String, _a: PackedStringArray, _o: Array) -> int: return _unit_ec
@@ -50,6 +52,8 @@ func after_each() -> void:
 		_svc._local_model.serving = _saved_serving
 		_svc._local_model_loading = _saved_loading
 		_svc._local_model_exited = _saved_exited
+		_svc._local_model_gave_up = _saved_down[0]
+		_svc._local_model_restarts = _saved_down[1]
 		_svc._local_model.run_cmd = _saved_runner
 
 
@@ -208,3 +212,92 @@ func test_only_inactive_or_missing_reads_as_stopped() -> void:
 
 func _settings_code() -> String:
 	return str(GdSource.split(FileAccess.get_file_as_string(SETTINGS_SRC))["code"])
+
+
+func test_a_model_that_stopped_for_good_does_not_promise_a_retry() -> void:
+	if _svc == null:
+		fail_test("LLMService autoload must exist")
+		return
+	var local := LocalModelServer.base_url()
+	_svc._local_model_gave_up = false
+	var quiet := _subtitle(local, false, false)
+	assert_true(quiet.begins_with("UNREACHABLE") and quiet.contains("retrying"), "CONTROL: without the flag this stub reaches the retry row: %s" % quiet)
+	_svc._local_model_gave_up = true
+	_svc._local_model_restarts = _svc.LOCAL_MODEL_MAX_RESTARTS
+	var down := _subtitle(local, false, false)
+	assert_true(down.begins_with("LOCAL MODEL STOPPED"), "a model that stopped for good says so: %s" % down)
+	assert_false(down.contains("retrying"), "and does not promise a retry that will never bring it back: %s" % down)
+	assert_string_contains(down, "%d of %d restarts used" % [_svc.LOCAL_MODEL_MAX_RESTARTS, _svc.LOCAL_MODEL_MAX_RESTARTS])
+	assert_string_contains(down, "restart the game")
+	assert_string_contains(down, "qwen-0.5b.gguf")
+	assert_false(_subtitle("http://byok.example:1", false, false).contains("LOCAL MODEL"), "control: another endpoint is never called the local model")
+
+
+func _ink_bottom(l: Label) -> float:
+	return l.global_position.y + maxi(l.get_line_count(), 1) * l.get_theme_font("font").get_height(l.get_theme_font_size("font_size"))
+
+
+## The longest text the LLM Connection row can show, built for real at every Text Size: it must stay inside its fixed-height row (cowir-adhoc on #757).
+func test_the_stopped_for_good_row_fits_at_every_text_size() -> void:
+	if _svc == null:
+		fail_test("LLMService autoload must exist")
+		return
+	var presets: Array = (load(SETTINGS_SRC) as GDScript).get_script_constant_map().get("TEXT_SIZE_PRESETS", [])
+	assert_gt(presets.size(), 1, "FLOOR: SettingsMenu.TEXT_SIZE_PRESETS must hold more than one step")
+	var saved_scale := float(GameState.text_size_scale)
+	_svc._local_model.plan = _ok_plan()
+	_svc._local_model.serving = true
+	_svc._local_model_loading = false
+	_svc._local_model_exited = false
+	_svc._local_model_gave_up = true
+	_svc._local_model_restarts = _svc.LOCAL_MODEL_MAX_RESTARTS
+	var stub := StubBackend.new()
+	add_child_autofree(stub)
+	stub.base_url = LocalModelServer.base_url()
+	stub.info = {"available": false, "probed": true, "model": LocalModelServer.MODEL_ALIAS,
+		"probe_interval_sec": 30.0, "probe_code": 0, "model_present": true, "kind": "unreachable"}
+	var saved: Array = _svc._backends.duplicate()
+	var saved_active = _svc._active_backend
+	var saved_on: bool = _svc.llm_enabled
+	_svc._backends.clear()
+	_svc._backends.append(stub)
+	_svc._active_backend = stub
+	_svc.llm_enabled = true
+	var bad: Array = []
+	var measured := 0
+	for s in presets:
+		GameState.text_size_scale = float(s)
+		var vp := SubViewport.new()
+		vp.size = Vector2i(1280, 720)
+		add_child_autofree(vp)
+		var layer := CanvasLayer.new()
+		vp.add_child(layer)
+		var m: Control = load(SETTINGS_SRC).new()
+		m.set_anchors_preset(Control.PRESET_FULL_RECT)
+		layer.add_child(m)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var row: Control = null
+		for item in m._settings_items:
+			if str(item.get("id", "")) == "llm_connection":
+				row = item.get("control")
+		if row == null:
+			bad.append("@%s: no llm_connection row" % s)
+			continue
+		var bottom: float = row.get_global_rect().end.y
+		var found := false
+		for l in row.find_children("*", "Label", true, false):
+			var lab := l as Label
+			if lab.visible and lab.text.begins_with("LOCAL MODEL STOPPED"):
+				found = true
+				measured += 1
+				if _ink_bottom(lab) > bottom + 0.5:
+					bad.append("@%s: the row's text ends %.0f px below it (%d lines)" % [s, _ink_bottom(lab) - bottom, lab.get_line_count()])
+		if not found:
+			bad.append("@%s: the row does not show the stopped-for-good text" % s)
+	GameState.text_size_scale = saved_scale
+	_svc._backends.assign(saved)
+	_svc._active_backend = saved_active
+	_svc.llm_enabled = saved_on
+	assert_eq(measured, presets.size(), "CONTROL: the stopped-for-good text was built and measured at every size")
+	assert_eq(bad, [], "the longest LLM Connection text stays inside its row:\n%s" % "\n".join(PackedStringArray(bad)))
