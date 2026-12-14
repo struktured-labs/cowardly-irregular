@@ -52,6 +52,7 @@ func _ready() -> void:
 	## chests for its HUD readout. Plain group membership avoids
 	## any scene-specific coupling.
 	add_to_group("treasure")
+	add_to_group(Mode7Overlay.BILLBOARD_GROUP)
 
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)

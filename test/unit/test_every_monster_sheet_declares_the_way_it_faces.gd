@@ -27,7 +27,17 @@ const PROMPT_FILES := [
 ]
 
 
+## Parsed once per file: re-parsing the manifest per loop pass grew godot by GBs over a full run (.892 gate).
+var _sheets_cache: Variant = null
+
+
 func _sheets() -> Dictionary:
+	if _sheets_cache == null:
+		_sheets_cache = _sheets_uncached()
+	return _sheets_cache
+
+
+func _sheets_uncached() -> Dictionary:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST))
 	assert_true(parsed is Dictionary, "sprite_manifest.json must parse")
 	return (parsed as Dictionary).get("monster_sheets", {}) if parsed is Dictionary else {}

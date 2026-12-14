@@ -29,7 +29,17 @@ const WIRED := {
 }
 
 
+## Parsed once per file: the loops below call it per entry, and re-reading the data each time grew memory (main 33449).
+var _pack_once: Variant = null
+
+
 func _pack() -> Dictionary:
+	if _pack_once == null:
+		_pack_once = _pack_raw()
+	return _pack_once
+
+
+func _pack_raw() -> Dictionary:
 	var raw := FileAccess.get_file_as_string(PACK)
 	assert_ne(raw, "", "CONTROL: the authored pack must be readable or every arm here is vacuous")
 	var parsed = JSON.parse_string(raw)
@@ -68,7 +78,17 @@ func _scene_keys() -> Dictionary:
 ## two guards answer OPPOSITE questions about the same pack — that one asks whether a scene is
 ## placed and used to OVER-credit; this one asks whether it is reached and used to UNDER-credit.
 ## A third consumer moves a common form into test/unit/helpers/.
+## Parsed once per file: the loops below call it per entry, and re-reading the data each time grew memory (main 33449).
+var _base_placed_scenes_once: Variant = null
+
+
 func _base_placed_scenes() -> Array[String]:
+	if _base_placed_scenes_once == null:
+		_base_placed_scenes_once = _base_placed_scenes_raw()
+	return _base_placed_scenes_once
+
+
+func _base_placed_scenes_raw() -> Array[String]:
 	var out: Array[String] = []
 	var rx := RegEx.create_from_string('func _get_area_id\\(\\)[^"]*return "([a-z0-9_]+)"')
 	for key in WIRED.keys():

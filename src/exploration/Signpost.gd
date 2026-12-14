@@ -28,6 +28,7 @@ var _prompt_layer: CanvasLayer
 func _ready() -> void:
 	add_to_group(Mode7Prompt.INFO_GROUP)
 	add_to_group(SIGN_GROUP)
+	add_to_group(Mode7Overlay.BILLBOARD_GROUP)
 	_setup_sprite()
 	_setup_collision()
 	_setup_label()

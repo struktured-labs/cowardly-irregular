@@ -29,11 +29,15 @@ const DATA := "res://data/boss_dialogue.json"
 const MIN_BOSSES := 4
 const MIN_VERBS := 16
 
+## One parse per file: _bosses() runs once per key inside loops, and nothing here writes to the parse.
+var _parsed: Variant = null
+
 
 func _bosses() -> Dictionary:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA))
-	assert_true(parsed is Dictionary, "CONTROL: %s must parse" % DATA)
-	return parsed
+	if _parsed == null:
+		_parsed = JSON.parse_string(FileAccess.get_file_as_string(DATA))
+	assert_true(_parsed is Dictionary, "CONTROL: %s must parse" % DATA)
+	return _parsed
 
 
 ## [[boss_id, verb_id, directive], …] — every verb the menu can offer a player.

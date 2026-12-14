@@ -45,8 +45,9 @@ func test_no_two_strings_overlap_and_all_stay_in_the_legend() -> void:
 	var box := Rect2(Vector2.ZERO, CO.pad_size()).grow(SLACK)
 	var bad: Array = []
 	var seen := 0
-	for cname in _contexts():
-		var rects: Dictionary = CO.drawn_text_rects(_contexts()[cname])
+	var contexts := _contexts()
+	for cname in contexts:
+		var rects: Dictionary = CO.drawn_text_rects(contexts[cname])
 		var ids: Array = rects.keys()
 		seen += ids.size()
 		for i in ids.size():

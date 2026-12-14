@@ -49,7 +49,17 @@ func _map_ids() -> Array[String]:
 	return out
 
 
+## Parsed once per file: the loops below call it per entry, and re-reading the data each time grew memory (main 33449).
+var _examines_once: Variant = null
+
+
 func _examines() -> Dictionary:
+	if _examines_once == null:
+		_examines_once = _examines_raw()
+	return _examines_once
+
+
+func _examines_raw() -> Dictionary:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(EXAMINES))
 	assert_true(parsed is Dictionary, "CONTROL: %s must parse" % EXAMINES)
 	return (parsed as Dictionary).get("examines", {})
