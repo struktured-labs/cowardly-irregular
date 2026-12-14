@@ -43,6 +43,8 @@ func _stage() -> Array:
 
 ## The Crow casts its real Taunt on the hero, through the live support executor.
 func _taunt(crow: Combatant, hero: Combatant) -> void:
+	if not crow.learned_abilities.has("taunt"):
+		crow.learned_abilities.append("taunt")
 	BattleManager._execute_ability(crow, "taunt", [hero])
 
 
