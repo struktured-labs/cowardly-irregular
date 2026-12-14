@@ -40,8 +40,9 @@ func before_each() -> void:
 	_saved_serial = int(BattleManager.battle_serial)
 	_agreed = ""
 	_unmeasured = ""
-	for k in _rows().keys():
-		var r: Dictionary = _rows()[k]
+	var rows: Dictionary = _rows()
+	for k in rows.keys():
+		var r: Dictionary = rows[k]
 		if bool(r.get("agree", false)) and r.get("downbeat_ms", null) != null:
 			if _agreed == "":
 				_agreed = str(k)
@@ -252,15 +253,16 @@ func test_agree_and_a_number_arrive_together() -> void:
 	## value it does not trust, this reds and says the agree check just became load-bearing.
 	var missing_number: Array = []
 	var untrusted_number: Array = []
-	for k in _rows().keys():
-		var r: Dictionary = _rows()[k]
+	var rows: Dictionary = _rows()
+	for k in rows.keys():
+		var r: Dictionary = rows[k]
 		var agrees: bool = bool(r.get("agree", false))
 		var has_number: bool = r.get("downbeat_ms", null) != null
 		if agrees and not has_number:
 			missing_number.append(str(k))
 		if not agrees and has_number:
 			untrusted_number.append(str(k))
-	assert_gt(_rows().size(), 0, "CONTROL: the pack read back empty")
+	assert_gt(rows.size(), 0, "CONTROL: the pack read back empty")
 	assert_eq(missing_number.size(), 0,
 		"rows claim agree=true with no downbeat_ms, so the overlay would wait on a null: %s" % str(missing_number))
 	assert_eq(untrusted_number.size(), 0,
