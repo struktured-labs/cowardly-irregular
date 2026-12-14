@@ -863,6 +863,17 @@ func _foe_ability_targets(ability_id: String, focus, alive_players: Array) -> Ar
 	return [focus]
 
 
+## Twin of BattleManager._hero_taunt_lock: a taunted hero's single-target action at a foe goes to the taunter.
+func _hero_taunt_lock(attacker, target):
+	if attacker == null or not (attacker in _player_party) or target == null or not is_instance_valid(target) or not (target in _enemy_party):
+		return target
+	var taunter = _find_taunter(attacker, _enemy_party.filter(func(e): return is_instance_valid(e) and e.is_alive))
+	if taunter == null or taunter == target:
+		return target
+	_log("%s is taunted and turns on %s!" % [attacker.combatant_name, taunter.combatant_name])
+	return taunter
+
+
 ## Twin of BattleManager._find_taunter. provoke writes `taunted_<caster>` onto the victim and live's
 ## _choose_target locks the victim's next offensive action onto that caster. The grind wrote the key
 ## and still picked lowest HP, so a shipped Provoke template did nothing in a grind. A dead or
@@ -952,7 +963,7 @@ func _execute_action(action: Dictionary) -> void:
 	match action.get("type", "attack"):
 		"attack":
 			acted = true
-			var target = _retarget_foe(combatant, action.get("target"))
+			var target = _hero_taunt_lock(combatant, _retarget_foe(combatant, action.get("target")))
 			if target and target.is_alive:
 				var dmg = _resolve_attack(combatant, target)
 				_log("%s attacks %s for %d%s" % [combatant.combatant_name, target.combatant_name, dmg, _strike_parts_text()])
@@ -963,6 +974,8 @@ func _execute_action(action: Dictionary) -> void:
 			if held:
 				_log("%s holds %s — %s" % [combatant.combatant_name, ability_id, {"revive": "everyone is standing", "cleanse": "no one is ailing", "mp": "no one needs MP"}.get(_premise_kind(ability_id), "no one needs it")])
 			var targets = [] if held else _retarget_ability_targets(combatant, ability_id, action.get("targets", []))
+			if targets.size() == 1:
+				targets = [_hero_taunt_lock(combatant, targets[0])]
 			if ability_id != "" and targets.size() > 0:
 				_resolve_ability(combatant, ability_id, targets)
 
