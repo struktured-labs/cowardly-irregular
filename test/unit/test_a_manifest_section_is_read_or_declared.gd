@@ -32,7 +32,17 @@ const SRC_ROOT := "res://src"
 const GdSource := preload("res://test/unit/helpers/gd_source.gd")
 
 
+## Parsed once per file: re-parsing the manifest per loop pass grew godot by GBs over a full run (.892 gate).
+var _manifest_cache: Variant = null
+
+
 func _manifest() -> Dictionary:
+	if _manifest_cache == null:
+		_manifest_cache = _manifest_uncached()
+	return _manifest_cache
+
+
+func _manifest_uncached() -> Dictionary:
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST))
 	return parsed if parsed is Dictionary else {}
 

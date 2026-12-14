@@ -19,10 +19,17 @@ func _pc(name: String, hp: int = 100, mp: int = 50) -> Combatant:
 	return c
 
 
+## Parsed once per file: the loop below calls this per entry, and a parse each time is the .892 leak's shape (cowir-main 33449).
+var _all_abilities_parsed = null
+
+
 func _all_abilities() -> Dictionary:
+	if _all_abilities_parsed != null:
+		return _all_abilities_parsed
 	var f := FileAccess.open("res://data/abilities.json", FileAccess.READ)
 	var d: Dictionary = JSON.parse_string(f.get_as_text())
-	return d.get("abilities", d)
+	_all_abilities_parsed = d.get("abilities", d)
+	return _all_abilities_parsed
 
 
 ## FLOOR: the set is derived, so pin that it reaches every restorative TYPE the data authors and

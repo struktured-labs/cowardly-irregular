@@ -279,15 +279,18 @@ else
     exit 2
 fi
 # ── SUITE BUDGET ─────────────────────────────────────────────────────────────
-# run_tests.sh has no timeout of its own, and gate.sh adds none. A suite that HANGS therefore
-# does not red this chain -- it stops it, with no output and no diagnosis, which is the
-# quietest way for an hourly publish cadence to halt. publish_detached.sh's own --status is
+# gate.sh adds no timeout. run_tests.sh has had its own since .791 (RUN_TESTS_TIMEOUT), which ends
+# a wedge with a judged "KILLED ... not judged" verdict; this budget is the OUTER net around it.
+# Without one, a suite that HANGS does not red this chain -- it stops it, with no output and no
+# diagnosis, which is the quietest way for an hourly publish cadence to halt. publish_detached.sh's own --status is
 # bounded for exactly this reason ("a wait that cannot time out is a hang"); that bounds the
 # OBSERVER and does nothing for the run.
 #
-# 2700s is ~4x the documented full-suite range (268-689s) and ~2.8x the worst wall time
-# observed on a loaded box (gate 187, twelve branches, ~960s). A legitimate slow run must
-# never trip this; only a wedge should.
+# DERIVED by tools/suite_budget.sh (2026-12-14): run_tests.sh's own budget + 600 s, so its
+# timeout, which writes a verdict, always fires before this one, which can only say "HUNG". It
+# was a typed 2700, BELOW run_tests.sh's 5400: the .892 publish stopped on linux at 2700 s with
+# the suite still passing (its gate took 2974 s). SUITE_BUDGET_S still overrides. A legitimate
+# slow run must never trip this; only a wedge should.
 #
 # ✅ SIGNAL REACH, MEASURED on this box rather than taken from the docs -- `timeout` here is
 # uutils 0.2.2, not GNU. gate.sh carries NO trap and runs NO godot; the player-data net is
@@ -297,7 +300,7 @@ fi
 # with one, timeout 3 -> EC 124, "CHILD TRAP FIRED", and zero surviving children (counted with
 # `pgrep -x sleep`, because `pgrep -f 'sleep 300'` matches the probing shell's own argv and
 # reported 2 phantom orphans on the first attempt).
-_SUITE_BUDGET_S="${SUITE_BUDGET_S:-2700}"
+_SUITE_BUDGET_S="$(./tools/suite_budget.sh)" || { echo "[deploy] BLOCKED: no suite budget (tools/suite_budget.sh said why above)." >&2; exit 2; }
 _SUITE_STAMP="tmp/suite_ok_$(printf '%s' "$GATE_TREE_ID" | md5sum | cut -d' ' -f1)"
 
 echo "[deploy] gate 1/4: unit suite"

@@ -125,7 +125,17 @@ func _giver_capable_ids() -> Dictionary:
 	return ids
 
 
+## Parsed once per file: the loops below call it per entry, and re-reading the data each time grew memory (main 33449).
+var _quest_givers_once: Variant = null
+
+
 func _quest_givers() -> Dictionary:
+	if _quest_givers_once == null:
+		_quest_givers_once = _quest_givers_raw()
+	return _quest_givers_once
+
+
+func _quest_givers_raw() -> Dictionary:
 	var out := {}
 	var dir := DirAccess.open(QUEST_DIR)
 	if dir == null:

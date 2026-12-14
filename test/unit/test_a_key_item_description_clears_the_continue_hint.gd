@@ -155,8 +155,9 @@ func test_control_a_short_description_leaves_the_card_at_its_base_height() -> vo
 	## The fix must grow the card for the descriptions that need it and for no others, or every
 	## reveal gets a band of empty space under its text.
 	var short := ""
-	for k in _descriptions():
-		var d: String = str(_descriptions()[k])
+	var all := _descriptions()
+	for k in all:
+		var d: String = str(all[k])
 		if d.length() > 0 and d.length() < 60:
 			short = d
 			break

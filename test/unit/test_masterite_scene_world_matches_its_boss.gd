@@ -62,8 +62,9 @@ func test_the_scan_finds_the_masterite_family() -> void:
 
 func test_every_masterite_scene_declares_its_bosss_world() -> void:
 	var offenders: Array = []
-	for id in _masterite_scenes():
-		var e: Dictionary = _masterite_scenes()[id]
+	var scenes := _masterite_scenes()
+	for id in scenes:
+		var e: Dictionary = scenes[id]
 		if int(e["world"]) != int(e["want"]):
 			offenders.append("%s world:%d but trigger %s is world %d" % [id, int(e["world"]), str(e["trigger"]), int(e["want"])])
 	offenders.sort()
@@ -84,8 +85,9 @@ const WORLD_GENERIC_BACKDROP := {
 func test_no_masterite_scene_shows_the_world_below_its_boss() -> void:
 	var offenders: Array = []
 	var specific := 0
-	for id in _masterite_scenes():
-		var e: Dictionary = _masterite_scenes()[id]
+	var scenes := _masterite_scenes()
+	for id in scenes:
+		var e: Dictionary = scenes[id]
 		var want := int(e["want"])
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("%s/%s.json" % [CUTSCENE_DIR, id]))
 		var bg: String = str((parsed as Dictionary).get("background", "")) if parsed is Dictionary else ""

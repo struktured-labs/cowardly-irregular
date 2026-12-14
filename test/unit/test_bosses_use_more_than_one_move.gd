@@ -26,10 +26,17 @@ func before_each() -> void:
 	_bm = BattleManagerScript.new()
 	add_child_autofree(_bm)
 
+## Parsed once per file: the loop below calls this per entry, and a parse each time is the .892 leak's shape (cowir-main 33449).
+var _monsters_parsed = null
+
+
 func _monsters() -> Dictionary:
+	if _monsters_parsed != null:
+		return _monsters_parsed
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string("res://data/monsters.json"))
 	assert_not_null(parsed, "CONTROL: monsters.json parses")
-	return (parsed as Dictionary).get("monsters", parsed)
+	_monsters_parsed = (parsed as Dictionary).get("monsters", parsed)
+	return _monsters_parsed
 
 func _selectable(mid: String) -> Dictionary:
 	var v: Dictionary = _monsters()[mid]
