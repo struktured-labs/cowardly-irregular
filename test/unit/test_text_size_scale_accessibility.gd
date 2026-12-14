@@ -187,8 +187,9 @@ func test_cutscene_dialogue_4_font_sites_use_helper() -> void:
 	assert_true(src.contains("_speaker_label.add_theme_font_size_override(\"font_size\", _scaled_font_size(18))"),
 		"speaker label (14pt) must use _scaled_font_size")
 	# 13pt text label
-	assert_true(src.contains("_text_label.add_theme_font_size_override(\"normal_font_size\", _scaled_font_size(16))"),
+	assert_true(src.contains("_text_label.add_theme_font_size_override(\"normal_font_size\", _scaled_font_size(BODY_FONT))"),
 		"text label (13pt) must use _scaled_font_size")
+	assert_eq(CutsceneDialogue.BODY_FONT, 16, "the body size signs read against stays 16 at 100%")
 	# Advance hint: 14px floor under the pixel face (was 12 / "10pt").
 	assert_true(src.contains("_advance_hint.add_theme_font_size_override(\"font_size\", _scaled_font_size(14))"),
 		"advance hint must use _scaled_font_size")
