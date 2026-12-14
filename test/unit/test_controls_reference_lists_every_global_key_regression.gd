@@ -230,9 +230,13 @@ func test_every_bound_f_key_in_the_corpus_is_advertised() -> void:
 		"an F-key is bound but named nowhere the player reads: %s" % [", ".join(missing)])
 
 ## Quoted references to an action anywhere under src/ — the test for "is anything handling this".
-func _reference_count(action: String) -> int:
-	var needle := "\"%s\"" % action
-	var total := 0
+## Every src script's text, read once per run: the count below is asked once per action, and each ask walked and re-read the whole tree.
+var _src_texts: Array[String] = []
+
+
+func _src() -> Array[String]:
+	if not _src_texts.is_empty():
+		return _src_texts
 	var stack: Array[String] = ["res://src"]
 	while not stack.is_empty():
 		var dir_path: String = stack.pop_back()
@@ -247,10 +251,18 @@ func _reference_count(action: String) -> int:
 				if not fname.begins_with("."):
 					stack.append(full)
 			elif fname.ends_with(".gd"):
-				if FileAccess.get_file_as_string(full).contains(needle):
-					total += 1
+				_src_texts.append(FileAccess.get_file_as_string(full))
 			fname = d.get_next()
 		d.list_dir_end()
+	return _src_texts
+
+
+func _reference_count(action: String) -> int:
+	var needle := "\"%s\"" % action
+	var total := 0
+	for text in _src():
+		if text.contains(needle):
+			total += 1
 	return total
 
 
