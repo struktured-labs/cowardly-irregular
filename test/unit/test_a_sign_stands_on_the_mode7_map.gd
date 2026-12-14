@@ -124,3 +124,21 @@ func test_a_chest_joins_too() -> void:
 	c.chest_id = "test_mode7_billboard_chest"
 	add_child_autofree(c)
 	assert_true(c.is_in_group(Mode7Overlay.BILLBOARD_GROUP), "a treasure chest is drawn on the Mode 7 map too")
+
+
+func test_a_lagging_camera_does_not_slide_a_sign_off_its_ground() -> void:
+	var f := _field()
+	var s := _sign_at(f, f["player"].global_position + Vector2(0, -260))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	f["o"]._update_billboards()
+	var bb: Sprite2D = f["o"]._billboard_sprites.get(s.get_instance_id())
+	assert_not_null(bb, "CONTROL: the sign ahead is drawn")
+	if bb == null:
+		return
+	var before: Vector2 = bb.position
+	var canvas_before: Vector2 = s.get_global_transform_with_canvas().origin
+	f["player"].global_position += Vector2(0, -40)
+	f["o"]._update_billboards()
+	assert_eq(s.get_global_transform_with_canvas().origin, canvas_before, "CONTROL: the camera has not caught up, so the ground under the sign has not moved")
+	assert_almost_eq(bb.position.y, before.y, 0.5, "the sign stays on the ground the camera still shows (%.1f vs %.1f)" % [bb.position.y, before.y])

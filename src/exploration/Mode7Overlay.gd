@@ -488,8 +488,12 @@ func _update_billboards() -> void:
 	var player_pos: Vector2 = _player_ref.global_position
 	## The drawn player stands MODE7_GROUND_DISPLACEMENT_PX north of his true spot; props shift with him so they agree.
 	var feet_uv_y: float = (_player_overlay_sprite.position.y + player_display_size * 0.5) / vp.y if _player_overlay_sprite else 0.75
-	var player_flat: Vector2 = _player_ref.get_global_transform_with_canvas().origin / vp
-	var shift_y: float = player_flat.y - flat_row_for(feet_uv_y, near_scale, ground_y, horizon)
+	## Where the player sits once the camera settles, so a lagging (smoothed) camera cannot slide props off their ground.
+	var settled_y: float = 0.5
+	var cam: Camera2D = _player_ref.get_viewport().get_camera_2d()
+	if cam:
+		settled_y = 0.5 - (cam.offset.y * cam.zoom.y) / vp.y
+	var shift_y: float = settled_y - flat_row_for(feet_uv_y, near_scale, ground_y, horizon)
 	var active_ids: Dictionary = {}
 	var entries: Array = []
 	for obj in _player_ref.get_tree().get_nodes_in_group(BILLBOARD_GROUP):
