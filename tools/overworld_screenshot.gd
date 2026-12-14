@@ -130,4 +130,4 @@ func _camera_lag(p: Node) -> float:
 	var cam: Camera2D = p.get_viewport().get_camera_2d()
 	if cam == null:
 		return 0.0
-	return cam.get_screen_center_position().distance_to(cam.get_target_position())
+	return cam.get_screen_center_position().distance_to(cam.get_target_position() + cam.offset)
