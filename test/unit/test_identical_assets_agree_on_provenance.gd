@@ -33,8 +33,10 @@ func _sfx() -> Dictionary:
 ## Groups manifest keys by the sha256 of the bytes their `file` points at.
 func _groups_by_digest() -> Dictionary:
 	var out := {}
-	for k in _sfx().keys():
-		var e = _sfx()[k]
+	## Parsed ONCE: re-parsing the 2.1 MB manifest per key took a gate to 50 GB RSS (main, 2026-12-13).
+	var sfx: Dictionary = _sfx()
+	for k in sfx.keys():
+		var e = sfx[k]
 		if not (e is Dictionary):
 			continue
 		var f: String = str(e.get("file", ""))
