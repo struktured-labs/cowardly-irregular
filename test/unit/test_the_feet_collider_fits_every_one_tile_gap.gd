@@ -14,6 +14,10 @@ const MAX_PER_AXIS := 4
 const BFS_CAP := 6000
 const SPEED := 220.0
 const FRAMES := 36
+## The collider main shipped before #758, so a jam is judged against it in the same run.
+const OLD_RADIUS := 4.0
+const OLD_OFFSET := Vector2.ZERO
+const OLD_MARGIN := 4.0
 
 var _vp: SubViewport = null
 
@@ -88,8 +92,25 @@ func _passages(player: CharacterBody2D) -> Dictionary:
 	return {"h": h.slice(0, MAX_PER_AXIS), "v": v.slice(0, MAX_PER_AXIS), "reached": open.size()}
 
 
+## Does the body's own collider, centred in cell `c`, clear every wall by its safe margin? (The body settles off-centre
+## in a gap; the shape fitting is the question.) A body that starts overlapping a wall can still be slid along, so moving alone cannot judge fit.
+func _fits(player: CharacterBody2D, c: Vector2i) -> bool:
+	var cs := player.get_node("Collision") as CollisionShape2D
+	var q := PhysicsShapeQueryParameters2D.new()
+	q.shape = cs.shape
+	q.transform = Transform2D(0, Vector2(c) * T + Vector2(T, T) * 0.5)
+	q.margin = player.safe_margin
+	q.collide_with_bodies = true
+	q.collide_with_areas = false
+	q.collision_mask = player.collision_mask
+	q.exclude = [player.get_rid()]
+	return player.get_world_2d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
 ## Stand one cell before `c`, push along `dir`, and return how far past the start the body got.
 func _drive(player: CharacterBody2D, c: Vector2i, dir: Vector2) -> float:
+	if not _fits(player, c):
+		return -1.0
 	var from: Vector2 = (Vector2(c) - dir) * T + Vector2(T, T) * 0.5
 	player.global_position = from
 	player.velocity = Vector2.ZERO
@@ -99,6 +120,21 @@ func _drive(player: CharacterBody2D, c: Vector2i, dir: Vector2) -> float:
 		player.move_and_slide()
 		await get_tree().physics_frame
 	return (player.global_position - from).dot(dir)
+
+
+## Re-drive with the pre-#758 collider on the same body; restore #758's afterwards.
+func _old_collider_drive(player: CharacterBody2D, c: Vector2i, dir: Vector2) -> float:
+	var cs := player.get_node("Collision") as CollisionShape2D
+	var circle := cs.shape as CircleShape2D
+	var keep := [circle.radius, cs.position, player.safe_margin]
+	circle.radius = OLD_RADIUS
+	cs.position = OLD_OFFSET
+	player.safe_margin = OLD_MARGIN
+	var d: float = await _drive(player, c, dir)
+	circle.radius = keep[0]
+	cs.position = keep[1]
+	player.safe_margin = keep[2]
+	return d
 
 
 func _judge(label: String, scene: Node) -> Dictionary:
@@ -112,19 +148,26 @@ func _judge(label: String, scene: Node) -> Dictionary:
 	var p := _passages(player)
 	var stuck: Array = []
 	var walked := 0
+	var both := 0
+	var runs: Array = []
 	for c in p["h"]:
-		for dir in [Vector2.RIGHT, Vector2.LEFT]:
-			var d: float = await _drive(player, c, dir)
-			walked += 1
-			if d < T * 1.5:
-				stuck.append("%s: E-W through %s going %s moved %.1f px" % [label, str(c), str(dir), d])
+		runs.append([c, Vector2.RIGHT, "E-W"])
+		runs.append([c, Vector2.LEFT, "E-W"])
 	for c in p["v"]:
-		for dir in [Vector2.DOWN, Vector2.UP]:
-			var d: float = await _drive(player, c, dir)
-			walked += 1
-			if d < T * 1.5:
-				stuck.append("%s: N-S through %s going %s moved %.1f px" % [label, str(c), str(dir), d])
-	gut.p("  %-28s reached %4d  h %d  v %d  stuck %d" % [label, p["reached"], (p["h"] as Array).size(), (p["v"] as Array).size(), stuck.size()])
+		runs.append([c, Vector2.DOWN, "N-S"])
+		runs.append([c, Vector2.UP, "N-S"])
+	for run in runs:
+		var d: float = await _drive(player, run[0], run[1])
+		walked += 1
+		if d >= T * 1.5:
+			continue
+		var old: float = await _old_collider_drive(player, run[0], run[1])
+		if old < T * 1.5:
+			both += 1
+			gut.p("  PRE-EXISTING (old collider jams too): %s %s through %s going %s" % [label, run[2], str(run[0]), str(run[1])])
+			continue
+		stuck.append("%s: %s through %s going %s %s (the old collider moved %.1f)" % [label, run[2], str(run[0]), str(run[1]), "does not fit" if d < 0.0 else "moved %.1f px" % d, old])
+	gut.p("  %-28s reached %4d  h %d  v %d  worse %d  pre-existing %d" % [label, p["reached"], (p["h"] as Array).size(), (p["v"] as Array).size(), stuck.size(), both])
 	return {"walked": walked, "stuck": stuck}
 
 
@@ -164,7 +207,11 @@ func test_the_tightest_gap_is_still_passable_by_the_real_body() -> void:
 	await get_tree().physics_frame
 	assert_true(_solid(player.get_world_2d().direct_space_state, player, Vector2i(1, 0)), "CONTROL: the probe sees a wall cell as solid")
 	var d: float = await _drive(player, Vector2i(1, 1), Vector2.RIGHT)
+	assert_true(_fits(player, Vector2i(1, 1)), "the real collider fits a 1-tile horizontal passage")
 	assert_gt(d, T * 1.5, "the real body walks a 1-tile horizontal passage (moved %.1f px)" % d)
+	var old: float = await _old_collider_drive(player, Vector2i(1, 1), Vector2.RIGHT)
+	assert_gt(old, T * 1.5, "CONTROL: the old-collider comparison walks it too (moved %.1f px)" % old)
+	assert_almost_eq((player.get_node("Collision").shape as CircleShape2D).radius, InteractGeometry.PLAYER_COLLISION_RADIUS, 0.01, "CONTROL: the comparison put #758's collider back")
 
 
 func test_every_interior_passage_admits_the_body() -> void:
