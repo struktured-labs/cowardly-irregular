@@ -878,6 +878,18 @@ func _text_px(text: String, font_size: int) -> int:
 	return ceili(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
 
 
+## The lines `text` takes when a Label wraps it AUTOWRAP_WORD_SMART in `width` px.
+func _wrapped_line_count(text: String, width: int, font_size: int) -> int:
+	var font := _menu_font()
+	if font == null or width <= 0:
+		return 1
+	var para := TextParagraph.new()
+	para.add_string(text, font, font_size)
+	para.width = float(width)
+	para.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	return maxi(1, para.get_line_count())
+
+
 ## Height of the line a Label draws. get_height() adds leading the row does not use (34px at 16px, which would grow the default 24px row).
 func _drawn_line_height(font_size: int) -> int:
 	var font := _menu_font()
@@ -1050,8 +1062,15 @@ func _build_menu() -> void:
 	var menu_width = clampi(max(210, max_label_width + content_padding), 210, _effective_width_cap(viewport_width))
 	## The list is as wide as it may be and a name still does not fit: every row takes a second line (struktured's 200% frame: "Power ...").
 	_row_line_counts.clear()
-	for w in row_widths:
-		var lines := 2 if _names_whole and w + content_padding > menu_width else 1
+	var name_room: int = menu_width - MENU_PADDING * 2 - TILE_SIZE * 2 - _label_gutter() - 4
+	for i in row_widths.size():
+		var lines := 1
+		if _names_whole and row_widths[i] + content_padding > menu_width:
+			## As many lines as the name wraps to in its own column: a fixed 2 cut "Summon Surge Protector [AoE] ~64 total" (struktured 2026-12-13).
+			var item: Dictionary = menu_items[i]
+			var room: int = name_room - _icon_advance(item) - (cost_column if item.has("cost") else 0) - (badge_column if str(item.get("badge", "")) != "" else 0)
+			var shown := str(item.get("label", "Item")) + (" >" if item.has("submenu") else "")
+			lines = maxi(2, _wrapped_line_count(shown, room, row_font))
 		_row_line_counts.append(lines)
 		_row_lines = maxi(_row_lines, lines)
 	_row_tops.clear()
