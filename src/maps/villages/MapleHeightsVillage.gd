@@ -309,7 +309,7 @@ func _setup_npcs() -> void:
 	var mailman = _create_npc("Mail Carrier Reg", "guard", Vector2(21 * TILE_SIZE,6 * TILE_SIZE), [
 		"Mail call! Uh... none for you, actually.",
 		"But I heard some things on my route today.",
-		"Old Mrs. Petrov says the caves north of here started HUMMING.",
+		"Old Mrs. Petrov says the storm drains out southwest started HUMMING.",
 		"The Hendersons got a new car. Very suspicious.",
 		"And someone filed a complaint about reality 'feeling off'.",
 		"Appliances going rogue. Kids not missing, exactly. Relocated.",
