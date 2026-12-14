@@ -12,6 +12,7 @@ const UI := "res://src/ui/autogrind/AutogrindUI.gd"
 const PLANTED_RULE := {"enabled": true, "conditions": [{"type": "battles_done", "op": ">=", "value": 7}], "actions": [{"type": "stop_grinding"}]}
 
 var _ag: Dictionary
+var _abs_persist_off: bool
 var _vp: SubViewport
 var _ui: Control
 
@@ -19,7 +20,9 @@ var _ui: Control
 func before_each() -> void:
 	_ag = AutogrindState.snapshot()
 	AutogrindSystem._test_disable_persistence = true
+	_abs_persist_off = AutobattleSystem._test_disable_persistence
 	AutobattleSystem._test_disable_persistence = true
+	AutogrindSystem.autogrind_profiles = AutogrindSystem._create_default_autogrind_profiles()  # the shipped set, whatever user:// holds
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(1280, 720)
 	add_child_autofree(_vp)
@@ -37,6 +40,7 @@ func after_each() -> void:
 	if _ui and is_instance_valid(_ui):
 		_ui.queue_free()
 	AutogrindState.restore(_ag)
+	AutobattleSystem._test_disable_persistence = _abs_persist_off  # put back what before_each found
 
 
 func _row_label(id: String) -> String:
