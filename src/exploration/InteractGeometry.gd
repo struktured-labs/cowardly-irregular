@@ -165,6 +165,11 @@ static func is_mode7() -> bool:
 	return Mode7Overlay.is_active
 
 
+## The Mode 7 overworld draws a cell at MAP_SCALE 2 (64 px), so "adjacent" there is twice the village distance.
+static func cell_scale() -> float:
+	return 2.0 if is_mode7() else 1.0
+
+
 ## Unifies the three coexisting player-identity predicates.
 static func is_player(body: Node) -> bool:
 	if body == null:
@@ -229,7 +234,8 @@ static func body_rect(node: Node2D) -> Rect2:
 				var c: Vector2 = node.global_position + cs.position
 				return Rect2(c - sz * 0.5, sz)
 	var p: Vector2 = node.global_position
-	return Rect2(p - Vector2(BODY_HALF, BODY_HALF), Vector2(TILE, TILE))
+	var k: float = cell_scale()
+	return Rect2(p - Vector2(BODY_HALF, BODY_HALF) * k, Vector2(TILE, TILE) * k)
 
 
 static func player_body_rect(player: Node2D) -> Rect2:
@@ -237,7 +243,8 @@ static func player_body_rect(player: Node2D) -> Rect2:
 
 
 static func body_rect_at(stand: Vector2) -> Rect2:
-	return Rect2(stand - Vector2(BODY_HALF, BODY_HALF), Vector2(TILE, TILE))
+	var k: float = cell_scale()
+	return Rect2(stand - Vector2(BODY_HALF, BODY_HALF) * k, Vector2(TILE, TILE) * k)
 
 
 ## Pixel gap between the player's body AABB and the target's body AABB (0 if they touch or overlap).
@@ -277,7 +284,7 @@ static func in_reach_at(stand: Vector2, facing: Vector2, target: Node2D) -> bool
 		return false
 	if not facing_allows_dir(stand, facing, target):
 		return false
-	return edge_gap_at(stand, target) <= INTERACT_EDGE_REACH
+	return edge_gap_at(stand, target) <= INTERACT_EDGE_REACH * cell_scale()
 
 
 ## Collect + filter + nearest-by-anchor. Shared by OverworldController and press_census so the
@@ -297,7 +304,7 @@ static func press_target_at(stand: Vector2, facing: Vector2, space: PhysicsDirec
 		var circle := CircleShape2D.new()
 		# Collect nearby areas (including large door/fountain zones the player is standing in).
 		# in_reach, not this radius, is the press gate.
-		circle.radius = TILE * 2.5
+		circle.radius = TILE * 2.5 * cell_scale()
 		var q := PhysicsShapeQueryParameters2D.new()
 		q.shape = circle
 		q.transform = Transform2D(0, stand)
