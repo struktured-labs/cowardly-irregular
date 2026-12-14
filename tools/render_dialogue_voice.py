@@ -990,6 +990,21 @@ def work_dir(out, repo: Path, name: str) -> Path:
     return Path(out) if out is not None else Path(repo) / "tmp" / name
 
 
+_NO_FLAGS = {"playlist": None, "audit": False, "audit_barks": False, "audit_base": "", "say": [], "recast": ""}
+
+
+def orphan_flags(args: argparse.Namespace) -> list:
+    """Options that only mean something beside a mode that was not given; each would be dropped and the run go on to render."""
+    out = []
+    if args.playlist and not (args.audit or args.audit_barks):
+        out.append("--playlist needs --audit or --audit-barks")
+    if args.audit_base and not args.audit:
+        out.append("--audit-base needs --audit")
+    if args.say and not args.recast:
+        out.append("--say needs --recast")
+    return out
+
+
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("files", nargs="*", type=Path, help="Dialogue JSON files (cutscenes, etc.)")
@@ -1006,7 +1021,11 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--playlist", type=Path, default=None, metavar="FILE.m3u", help="With --audit: also write the lines still to listen to as a playlist, in audit order, titled with what each should say")
     p.add_argument("--cleared", default="", metavar="KEY[,KEY...]", help="Record that you listened to these keys' current takes and they say the line; --audit stops listing them until the take changes")
     p.add_argument("--cap", type=int, default=150, help="Refuse to render more than this many clips (Phase 1 budget is 107)")
-    return p.parse_args()
+    args = p.parse_args()
+    orphans = orphan_flags(args)
+    if orphans:
+        p.error("; ".join(orphans))
+    return args
 
 
 # A word credited as heard because a look-alike was close enough. Above this it is a spelling variant.
@@ -1893,6 +1912,11 @@ def selftest() -> int:
         ("a Glacius line is refused, by key or by voice file", _refuses(lambda: boss_recast_jobs(["boss_line_glacius_02"], _BOSS_SFX, _BOSS_TUNE))
          and _refuses(lambda: boss_recast_jobs(["boss_line_frost_03"], _BOSS_SFX, _BOSS_TUNE))),
         ("a boss line with no recording is refused", _refuses(lambda: boss_recast_jobs(["boss_line_nobody_00"], _BOSS_SFX, _BOSS_TUNE))),
+        ("an audit-only or recast-only option without its mode is refused rather than dropped on the way to a render",
+         [orphan_flags(argparse.Namespace(**{**_NO_FLAGS, **f})) for f in
+          ({"playlist": Path("p.m3u")}, {"playlist": Path("p.m3u"), "audit": True}, {"playlist": Path("p.m3u"), "audit_barks": True},
+           {"audit_base": "origin/main"}, {"audit_base": "origin/main", "audit": True}, {"say": ["k=v"]}, {"say": ["k=v"], "recast": "k"}, {})]
+         == [["--playlist needs --audit or --audit-barks"], [], [], ["--audit-base needs --audit"], [], ["--say needs --recast"], [], []]),
         ("a boss take's source_sha hashes its line, as the recorded ones do",
          _boss_take_sha() == hashlib.sha256(b"Burn.").hexdigest()[:16]),
     ]
