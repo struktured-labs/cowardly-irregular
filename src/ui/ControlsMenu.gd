@@ -131,12 +131,20 @@ func _ready() -> void:
 	# re-enumerates under a different product id per mode, which changes its GUID and can void
 	# its mapping. Keep the readout honest rather than frozen at open-time.
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+	PadCaptionRefresh.watch(self, _refresh_captions_for_pad)  # a profile cycle, a rebind and the Nintendo toggle move Confirm/Back too
 
 
 func _on_joy_connection_changed(_device: int, _connected: bool) -> void:
 	refresh_device_label()
 	refresh_footer()
 	_refresh_test_close_hint()
+
+
+## The captions that name Confirm/Back, re-derived in place: a rebuild would drop the selected row and any open overlay.
+func _refresh_captions_for_pad() -> void:
+	refresh_footer()
+	_refresh_test_close_hint()
+	_set_row_value(ROW_NINTENDO, _get_nintendo_display())
 
 
 ## Re-derive the footer when a pad arrives or leaves; deriving it once at open-time is half the job.
