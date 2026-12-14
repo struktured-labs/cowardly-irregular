@@ -317,6 +317,8 @@ const BOSS_INTENT_RULES_PER_PC: int = 4
 ## to replay. Reset in start_battle alongside other per-battle state.
 var _last_ability_cast_id: String = ""
 var _last_ability_cast_caster: Combatant = null
+## Mimic "copies the last ability used by a party member": the last cast by the player side only.
+var _last_party_cast_id: String = ""
 var _first_damage_round: int = -1    # Round when first damage was dealt to any enemy
 var _first_damage_phase: int = -1    # Execution phase when first damage was dealt
 var _execution_phase_count: int = 0  # Number of execution phases so far
@@ -464,6 +466,26 @@ const ESUNA_AILMENTS: Array[String] = [
 	"poison", "blind", "sleep", "stun", "burning", "curse", "confuse", "fear", "charm", "doom",
 	"silence", "pacify", "static", "memory_leak", "festered", "ember_brand",
 ]
+
+## Who a Mimic replay aims at, by the copied ability's target_type, with the picks live's retarget fallbacks make. The grind asks the same.
+static func replay_targets(caster, ability: Dictionary, allies: Array, foes: Array) -> Array:
+	var living_foes: Array = DamageRules.legal_hostile_targets(foes.filter(func(t): return is_instance_valid(t) and t.is_alive), foes)
+	var living_allies: Array = allies.filter(func(t): return is_instance_valid(t) and t.is_alive)
+	match str(ability.get("target_type", "")):
+		"single_enemy", "last_attacker":
+			living_foes.sort_custom(func(a, b): return a.current_hp < b.current_hp)
+			return living_foes.slice(0, 1)
+		"all_enemies":
+			return living_foes
+		"single_ally":
+			living_allies.sort_custom(func(a, b): return a.get_hp_percentage() < b.get_hp_percentage())
+			return living_allies.slice(0, 1)
+		"all_allies", "all_rat_allies":
+			return living_allies
+		"dead_ally":
+			return allies.filter(func(t): return is_instance_valid(t) and not t.is_alive).slice(0, 1)
+	return [caster]
+
 
 ## Effects that read the last cast rather than being one; recording them would make Mimic copy itself and Rules Lawyer cite itself.
 const READS_LAST_CAST_EFFECTS: Array[String] = ["copy_last_ability", "negate_last_ability"]
@@ -676,6 +698,7 @@ func start_battle(players: Array[Combatant], enemies: Array[Combatant]) -> void:
 	_last_ability_cast_id = ""
 	impact_hold = 0.0
 	_last_ability_cast_caster = null
+	_last_party_cast_id = ""
 
 	## Tick 419: gate escape on boss presence. Pre-fix escape_allowed
 	## defaulted to true and no code path ever set it false — players
@@ -6743,7 +6766,7 @@ func _apply_equipment_on_hit_status(attacker: Combatant, target: Combatant) -> v
 			SoundManager.play_status(entry["status"])
 
 
-func _execute_ability(caster: Combatant, ability_id: String, targets: Array, forced: bool = false) -> void:
+func _execute_ability(caster: Combatant, ability_id: String, targets: Array, forced: bool = false, replay: bool = false) -> void:
 	"""Execute an ability (costs 1 AP)"""
 	if caster in player_party:
 		_c3_nonbasic_used = true
@@ -6770,7 +6793,8 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 		push_warning("BattleManager._execute_ability: unknown ability_id '%s' (caster '%s') — turn consumed, no effect" % [ability_id, caster.combatant_name])
 		return
 
-	if not JobSystem.can_use_ability(caster, ability_id):
+	## A Mimic replay was paid for by Mimic and is not in the caster's kit: it skips only the knows-it and MP gates.
+	if not JobSystem.can_use_ability(caster, ability_id) and not (replay and caster != null and not caster.has_status("silence")):
 		## Name the reason — "can't use right now" reads as a bug when the cause is a boss debuff.
 		if caster != null and caster.has_status("silence"):
 			battle_log_message.emit("[color=gray]%s is silenced — %s won't come out![/color]" % [caster.combatant_name, ability["name"]])
@@ -6900,7 +6924,7 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 		battle_log_message.emit("[color=gray]%s doesn't have the AP for %s! (needs %d)[/color]" % [caster.combatant_name, ability["name"], slot_ap])
 		cast_fizzled.emit(caster, "NOT ENOUGH AP!")
 		return
-	var mp_cost = JobSystem.get_ability_mp_cost(caster, ability_id)
+	var mp_cost = 0 if replay else JobSystem.get_ability_mp_cost(caster, ability_id)
 	if not caster.spend_mp(mp_cost):
 		# Tick 221: surface MP shortfall to battle_log + push_warning. If we reach here, can_use_ability (line ~2653) said yes but spend_mp said no — that's a real divergence worth surfacing. Pre-fix print-only and the player saw nothing.
 		print("%s doesn't have enough MP!" % caster.combatant_name)
@@ -6929,6 +6953,8 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 	if records_as_last_cast(ability):
 		_last_ability_cast_id = ability_id
 		_last_ability_cast_caster = caster
+		if caster in player_party:
+			_last_party_cast_id = ability_id
 
 	## #763: wait for the projectile to land. Only the outermost cast waits (a Mimic replay nested inside
 	## an ability resolves right after its parent's impact).
@@ -9253,12 +9279,15 @@ func _apply_secondary_effect(caster: Combatant, ability: Dictionary, primary_tar
 
 ## Mimic's replay, shared by both dispatches so it cannot be reachable from only one.
 func _replay_last_ability(caster: Combatant, targets: Array) -> void:
-	if _last_ability_cast_id == "":
+	if _last_party_cast_id == "":
 		battle_log_message.emit("[color=gray]%s reaches for a memory... but there's nothing to mimic yet.[/color]" % caster.combatant_name)
 		return
-	battle_log_message.emit("[color=magenta]✦ %s mimics %s![/color]" % [caster.combatant_name, _ability_display_name(_last_ability_cast_id)])
-	## Replay with the caster as the new source and the same targets — "do what they did".
-	_execute_ability(caster, _last_ability_cast_id, targets)
+	var copied: String = _last_party_cast_id
+	battle_log_message.emit("[color=magenta]✦ %s mimics %s![/color]" % [caster.combatant_name, _ability_display_name(copied)])
+	## Mimic is self-targeted, so its own targets would aim a copied attack at the mimic: aim by the copied ability instead.
+	var allies: Array = player_party if caster in player_party else enemy_party
+	var foes: Array = enemy_party if caster in player_party else player_party
+	_execute_ability(caster, copied, replay_targets(caster, JobSystem.get_ability(copied), allies, foes), false, true)
 
 
 ## A meta ability applies its status HERE, not through an action the cue dispatch can see:

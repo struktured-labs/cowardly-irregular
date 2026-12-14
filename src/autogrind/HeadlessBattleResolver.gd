@@ -80,6 +80,8 @@ var _first_damage_round: int = -1
 ## Twin of BattleManager._last_ability_cast_id/_caster: the cast Rules Lawyer negates. Cleared per battle.
 var _last_cast_id: String = ""
 var _last_cast_caster = null
+## Twin of BattleManager._last_party_cast_id: the last player-side cast, which Mimic copies.
+var _last_party_cast_id: String = ""
 
 
 func resolve_battle(player_party: Array, enemy_party: Array) -> Dictionary:
@@ -93,6 +95,7 @@ func resolve_battle(player_party: Array, enemy_party: Array) -> Dictionary:
 	_first_damage_round = -1
 	_last_cast_id = ""
 	_last_cast_caster = null
+	_last_party_cast_id = ""
 
 	## A BATTLE STARTS CLEAN, mirroring BattleManager.start_battle:519-534 field for field and with
 	## the same scope (all combatants, not just the party). Live's own comment says why: so nothing
@@ -1726,6 +1729,8 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 	if not free and BattleManager.records_as_last_cast(ability):
 		_last_cast_id = ability_id
 		_last_cast_caster = caster
+		if caster in _player_party:
+			_last_party_cast_id = ability_id
 
 	## Tick 393: dispatch on `type` (the canonical abilities.json
 	## schema field) instead of `category` (which no ability authors).
@@ -2204,6 +2209,25 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 							_log("%s negates %s's %s (+%d MP to them)" % [caster.combatant_name, _last_cast_caster.combatant_name, _last_cast_id, refund])
 							_last_cast_id = ""
 							_last_cast_caster = null
+						break
+					elif effect == "copy_last_ability":
+						## Twin of live's _replay_last_ability: free, silence still refuses, aimed by BattleManager.replay_targets.
+						if _last_party_cast_id == "":
+							_log("%s reaches for a memory... but there's nothing to mimic yet" % caster.combatant_name)
+						elif caster.has_status("silence"):
+							_log("%s is silenced — the mimicry won't come out" % caster.combatant_name)
+						else:
+							var copied: String = _last_party_cast_id
+							var copied_ability: Dictionary = js.get_ability(copied) if js else {}
+							var allies: Array = _player_party if caster in _player_party else _enemy_party
+							var foes: Array = _enemy_party if caster in _player_party else _player_party
+							if BattleManager.records_as_last_cast(copied_ability):
+								_last_cast_id = copied
+								_last_cast_caster = caster
+								if caster in _player_party:
+									_last_party_cast_id = copied
+							_log("%s mimics %s" % [caster.combatant_name, copied])
+							_resolve_ability(caster, copied, BattleManager.replay_targets(caster, copied_ability, allies, foes), true)
 						break
 					elif effect == "counter_next_action":
 						## Twin of live's counter_next_action arm (future_sight): reflect for the duration, which the grind's swing already honours.
