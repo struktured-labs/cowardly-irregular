@@ -172,6 +172,8 @@ func _applied(node, out: Dictionary) -> void:
 		for k in node:
 			if str(k) in ["effect", "status", "status_effect"] and node[k] is String:
 				out[Combatant.resolve_status_alias(str(node[k]))] = true
+				if Combatant.RULE_STATUS_FOR_EFFECT.has(str(node[k])):
+					out[Combatant.RULE_STATUS_FOR_EFFECT[str(node[k])]] = true  # taunt lands as taunted_<name>
 			_applied(node[k], out)
 	elif node is Array:
 		for v in node:

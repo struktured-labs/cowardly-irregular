@@ -925,6 +925,10 @@ func has_status(status: String) -> bool:
 	return status in status_effects
 
 
+## An effect whose stored status carries a name, and the one status a rule calls it by. Guards read this.
+const RULE_STATUS_FOR_EFFECT := {"taunt": "taunted"}
+
+
 ## A rule's status test. "taunted" is stored as taunted_<taunter>, so it matches any taunter.
 func has_status_named(status: String) -> bool:
 	if status in status_effects:
