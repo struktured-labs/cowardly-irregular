@@ -75,11 +75,18 @@ func _armed_types() -> Dictionary:
 		armed.erase(t)
 	return armed
 
+## Parsed once per file: the loop below calls this per entry, and a parse each time is the .892 leak's shape (cowir-main 33449).
+var _abilities_parsed = null
+
+
 func _abilities() -> Dictionary:
+	if _abilities_parsed != null:
+		return _abilities_parsed
 	var raw := FileAccess.get_file_as_string("res://data/abilities.json")
 	var parsed = JSON.parse_string(raw)
 	assert_not_null(parsed, "CONTROL: abilities.json parses")
-	return parsed.get("abilities", parsed)
+	_abilities_parsed = parsed.get("abilities", parsed)
+	return _abilities_parsed
 
 func _inert_ally_abilities() -> Array:
 	var armed := _armed_types()
