@@ -184,14 +184,18 @@ func _build() -> void:
 	_layout()
 
 
-## The name printed beside a place's dot: its full name, else the minimap's.
+## The name printed beside a place's dot: its full name, else the minimap's, else "" (never the raw spawn key).
 static func place_label(key: String) -> String:
-	return str(FULL_NAMES.get(key, OverworldMinimap.SHORT_NAMES.get(key, key)))
+	return str(FULL_NAMES.get(key, OverworldMinimap.SHORT_NAMES.get(key, "")))
 
 
-## The places seen in `world_id`, less whichever of W6's two one-cell keys the story is not sending the player to.
+## The places seen in `world_id` that have a name, less whichever of W6's two one-cell keys the story is not sending the player to.
 static func shown_places(world_id: int) -> Dictionary:
-	var p: Dictionary = WorldAtlas.places(world_id).duplicate()
+	var p: Dictionary = {}
+	var seen := WorldAtlas.places(world_id)
+	for key in seen:
+		if place_label(key) != "":
+			p[key] = seen[key]
 	if p.has("vertex_entrance") and p.has("the_question"):
 		p.erase("vertex_entrance" if GameState.game_constants.get(QUESTION_FLAG, false) else "the_question")
 	return p

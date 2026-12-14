@@ -149,6 +149,31 @@ func test_the_crowding_check_sees_a_name_crowded_off() -> void:
 	v.free()
 
 
+## cowir-main 34014: a save can hold a key whose name was later removed; it must draw nothing, not its raw spawn key.
+func test_a_place_with_no_name_draws_nothing() -> void:
+	WorldAtlas.reveal(2, Vector2i(10, 10), {"maple_heights_entrance": Vector2(10 * TILE + 16, 10 * TILE + 16)}, TILE)
+	GameState.world_atlas["2"]["places"]["zz_a_key_with_no_name"] = [11, 10]
+	assert_true(WorldAtlas.places(2).has("zz_a_key_with_no_name"), "CONTROL: the planted key is among the places seen")
+	var v := _open(2, Vector2i(10, 10), {})
+	assert_not_null(v.get_node_or_null("Frame/Markers/Name_maple_heights_entrance"), "CONTROL: a named place still draws its name")
+	assert_null(v.get_node_or_null("Frame/Markers/Name_zz_a_key_with_no_name"), "a key with no name draws no label")
+	assert_null(v.get_node_or_null("Frame/Markers/Place_zz_a_key_with_no_name"), "nor a dot")
+	for lbl in _names(v):
+		assert_false(str(lbl.text).contains("_"), "no label prints a raw spawn key: '%s'" % lbl.text)
+	remove_child(v)
+	v.free()
+
+
+## cowir-main 34014: New Game forgets the map walked in the last run.
+func test_new_game_forgets_the_map() -> void:
+	var gs: Node = load("res://src/meta/GameState.gd").new()
+	add_child_autofree(gs)
+	gs.world_atlas = {"2": {"chunks": [0], "places": {"maple_heights_entrance": [12, 10]}, "at": [10, 10]}}
+	assert_true(gs.has_method("reset_game_state"), "CONTROL: GameState can start a new game")
+	gs.reset_game_state()
+	assert_eq(gs.world_atlas, {}, "New Game starts with nothing walked and no places seen")
+
+
 func test_w6s_one_cell_reads_by_where_the_story_sends_the_player() -> void:
 	var places := _source_places(6)
 	assert_true(places.has("vertex_entrance") and places.has("the_question"), "CONTROL: W6 places both keys: %s" % places.keys())
