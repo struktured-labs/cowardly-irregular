@@ -189,7 +189,8 @@ def selftest():
         hold = os.path.join(ROOT, "tools", "box_hold.sh")
         if os.path.isfile(hold):
             e = dict(os.environ, BOX_SLOT_MARKER=os.path.join(t, "slot"), BOX_MARKER=os.path.join(t, "none.m"), DEPLOY_DIR=os.path.join(t, "d"),
-                     DEPLOY_GLOB=os.path.join(t, "none"), FOLD_TREE=os.path.join(t, "none"), BOX_BUSY_ENGINE=os.path.join(t, "no-engine"))
+                     DEPLOY_GLOB=os.path.join(t, "none"), FOLD_TREE=os.path.join(t, "none"), BOX_BUSY_ENGINE=os.path.join(t, "no-engine"),
+                     BOX_GUT_LOCK=os.path.join(t, "gut.lock"))  # its own GUT lock: an enclosing box_hold holds the real one
             me = os.path.abspath(__file__)
             inner = 'python3 "%s" --box > "%s/in.out" 2>&1; echo $? > "%s/in.ec"; n=0; while [ ! -e "%s/go" ] && [ $n -lt 9000 ]; do sleep 0.2; n=$((n+1)); done' % (me, t, t, t)
             check("CONTROL: with no hold anywhere, the real box_busy lets a probe through", subprocess.run([sys.executable, me, "--box"], env=e, capture_output=True, text=True).returncode, 0)

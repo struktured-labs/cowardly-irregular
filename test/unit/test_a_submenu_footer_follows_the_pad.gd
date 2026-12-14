@@ -24,9 +24,12 @@ const SCREENS := [
 	"res://src/ui/PartyChatMenu.gd",
 	"res://src/ui/SaveScreen.gd",
 	"res://src/ui/FormationsMenu.gd",
+	"res://src/ui/RecordsMenu.gd",
+	"res://src/ui/CompanionAskMenu.gd",
+	"res://src/ui/CharacterCreationScreen.gd",
 ]
 ## A word only the footer carries, per screen; most say RClick, five do not.
-const MARKERS := {"BossSelectorMenu.gd": "Navigate", "PartyStatusScreen.gd": "Switch member", "LensMenu.gd": "] Assign", "FastTravelMenu.gd": "to page", "JukeboxMenu.gd": "Stop & Back", "FormationsMenu.gd": "Browse"}
+const MARKERS := {"BossSelectorMenu.gd": "Navigate", "PartyStatusScreen.gd": "Switch member", "LensMenu.gd": "] Assign", "FastTravelMenu.gd": "to page", "JukeboxMenu.gd": "Stop & Back", "FormationsMenu.gd": "Browse", "RecordsMenu.gd": " Close", "CompanionAskMenu.gd": " Ask ", "CharacterCreationScreen.gd": "] Next Char"}
 ## The action each footer derives a button from; most name Back, Crystal Warp names only its paging shoulders.
 const DERIVED_FROM := {"FastTravelMenu.gd": "battle_defer"}
 
@@ -334,3 +337,52 @@ func test_formations_refreshes_its_hint_in_place() -> void:
 	assert_same(m._hint, hint_before, "a pad change rebuilt Formations instead of re-deriving its hint")
 	assert_same(m._list, list_before, "a pad change rebuilt Formations' list")
 	assert_eq(_closes_per_right_click(m), 1, "after a pad change one right-click must still close Formations exactly once")
+
+
+## Records re-derives its hint IN PLACE: one hint, one list, no second page stacked on the first.
+func test_records_refreshes_its_hint_in_place() -> void:
+	var m = await _open("res://src/ui/RecordsMenu.gd")
+	var hint_before = m._hint
+	var list_before = m._list
+	var kids_before: int = m.get_child_count()
+	assert_not_null(hint_before, "CONTROL: Records must build its hint")
+	InputProfileManager.input_device_changed.emit(false)
+	for _i in 3:
+		await get_tree().process_frame
+	assert_same(m._hint, hint_before, "a pad change rebuilt Records instead of re-deriving its hint")
+	assert_same(m._list, list_before, "a pad change rebuilt Records' list")
+	assert_eq(m.get_child_count(), kids_before, "a pad change stacked a second Records page on the first")
+
+
+## Companion Ask re-derives its hint IN PLACE: the same box, the answer still showing, and the hint still inside the box.
+func test_companion_ask_keeps_its_answer_after_a_pad_change() -> void:
+	var m = await _open("res://src/ui/CompanionAskMenu.gd")
+	var box_before = m._box
+	var said: String = m.shown_text()
+	assert_ne(said, "", "CONTROL: Companion Ask must open with a greeting showing")
+	InputProfileManager.input_device_changed.emit(false)
+	for _i in 3:
+		await get_tree().process_frame
+	assert_same(m._box, box_before, "a pad change rebuilt Companion Ask's speech box")
+	assert_eq(m.shown_text(), said, "a pad change replaced what the companion was saying")
+	assert_true(m._hint.position.y + m._hint.size.y <= m._box.size.y + 0.5,
+		"after a pad change the hint must still sit inside the speech box")
+
+
+## Character creation re-derives its bar and its name grid's hint IN PLACE: a rebuild would drop the grid and the name being typed.
+func test_character_creation_keeps_its_name_grid_after_a_pad_change() -> void:
+	var m = await _open("res://src/ui/CharacterCreationScreen.gd")
+	m._show_name_grid()
+	await get_tree().process_frame
+	var grid = m._name_grid
+	var grid_hint = m._name_grid_hint
+	var bar = m._instructions
+	assert_not_null(grid_hint, "CONTROL: the name grid must build its hint")
+	assert_string_contains(grid_hint.text, " Done", "CONTROL: the name grid's hint names Done")
+	InputProfileManager.input_device_changed.emit(false)
+	for _i in 3:
+		await get_tree().process_frame
+	assert_same(m._name_grid, grid, "a pad change closed or rebuilt the open name grid")
+	assert_same(m._name_grid_hint, grid_hint, "a pad change rebuilt the name grid's hint")
+	assert_same(m._instructions, bar, "a pad change rebuilt the instruction bar")
+	assert_true(is_instance_valid(grid) and not grid.is_queued_for_deletion(), "the name grid must still be open")

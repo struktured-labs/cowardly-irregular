@@ -23,12 +23,19 @@ func _body(fn: String) -> String:
 	return code.substr(at, (nxt - at) if nxt > at else 4000)
 
 
+## Parsed once per file: the loop below calls this per entry, and a parse each time is the .892 leak's shape (cowir-main 33449).
+var _monsters_parsed = null
+
+
 func _monsters() -> Dictionary:
+	if _monsters_parsed != null:
+		return _monsters_parsed
 	var f := FileAccess.open(MONSTERS, FileAccess.READ)
 	assert_not_null(f, "monsters.json must load")
 	var d: Dictionary = JSON.parse_string(f.get_as_text())
 	f.close()
-	return d.get("monsters", d)
+	_monsters_parsed = d.get("monsters", d)
+	return _monsters_parsed
 
 
 ## The DATA control: without an override in the tree there is nothing for the two derivations to

@@ -99,6 +99,16 @@ func _game_complete() -> bool:
 	return GameState != null and bool(GameState.game_constants.get("game_complete", false))
 
 
+func _set_hint_text(hint: Label) -> void:
+	hint.text = "%s Close" % InputProfileManager.hint_for_action("ui_cancel")
+
+
+## In place, not a rebuild: _build_ui does not free what it built, so a rebuild would stack a second page.
+func _refresh_hint_for_pad() -> void:
+	if _hint != null and is_instance_valid(_hint) and not _hint.is_queued_for_deletion():
+		_set_hint_text(_hint)
+
+
 func _build_ui() -> void:
 	var vp := get_viewport_rect().size
 	if vp.x <= 0:
@@ -180,7 +190,8 @@ func _build_ui() -> void:
 
 	var hint := Label.new()
 	_hint = hint
-	hint.text = "%s Close" % InputProfileManager.hint_for_action("ui_cancel")
+	_set_hint_text(hint)
+	PadCaptionRefresh.watch(self, _refresh_hint_for_pad)  # the hint names Close; re-derive it in place when the pad comes, goes or is rebound
 	hint.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	hint.add_theme_color_override("font_color", Color(0.55, 0.55, 0.65))
 	hint.position = Vector2(panel_x, vp.y - 32)

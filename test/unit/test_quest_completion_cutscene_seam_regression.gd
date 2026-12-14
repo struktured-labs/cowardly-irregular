@@ -17,7 +17,17 @@ extends GutTest
 const QS_PATH := "res://src/quests/QuestSystem.gd"
 
 
+## Parsed once per file: the loops below call it per entry, and re-reading the data each time grew memory (main 33449).
+var _quests_with_seam_once: Variant = null
+
+
 func _quests_with_seam() -> Dictionary:
+	if _quests_with_seam_once == null:
+		_quests_with_seam_once = _quests_with_seam_raw()
+	return _quests_with_seam_once
+
+
+func _quests_with_seam_raw() -> Dictionary:
 	var out := {}
 	var dir := DirAccess.open("res://data/quests")
 	for f in dir.get_files():

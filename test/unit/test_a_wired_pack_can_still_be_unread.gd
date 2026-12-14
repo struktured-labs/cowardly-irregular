@@ -32,9 +32,10 @@ const UNPLACED_SCENES := {}
 
 
 func _entries() -> Dictionary:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PACK))
-	assert_true(parsed is Dictionary, "CONTROL: %s must parse" % PACK)
-	return (parsed as Dictionary).get("examines", {})
+	if _pack_cache == null:
+		_pack_cache = JSON.parse_string(FileAccess.get_file_as_string(PACK))
+	assert_true(_pack_cache is Dictionary, "CONTROL: %s must parse" % PACK)
+	return (_pack_cache as Dictionary).get("examines", {})
 
 
 ## The scenes some src path actually reads entries FOR — derived from EVERY file that loads the pack,
@@ -74,6 +75,7 @@ func _placement_sources() -> Array[String]:
 var _map_scripts_cache: Array[String] = []
 var _class_index_cache: Dictionary = {}
 var _accessor_cache: Dictionary = {}
+var _pack_cache: Variant = null
 
 
 func _map_scripts() -> Array[String]:

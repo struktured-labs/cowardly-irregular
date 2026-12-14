@@ -35,8 +35,9 @@ func _tracks_map() -> Dictionary:
 
 func _alias_ids() -> Array:
 	var out: Array = []
-	for k in _tracks_map().keys():
-		var e: Variant = _tracks_map()[k]
+	var m: Dictionary = _tracks_map()
+	for k in m.keys():
+		var e: Variant = m[k]
 		if e is Dictionary and str((e as Dictionary).get("alias_of", "")) != "":
 			out.append(str(k))
 	out.sort()

@@ -106,10 +106,11 @@ func test_every_world_has_the_beds_its_fallbacks_name() -> void:
 	## is a whole world with no music for a whole category.
 	var tracks: Dictionary = _tracks()
 	var worlds: Array[String] = _world_suffixes()
+	var keys: Array[String] = _world_keys()
 	var missing: Array[String] = []
 	var checked: int = 0
 	for w in worlds:
-		for k in _world_keys():
+		for k in keys:
 			checked += 1
 			if not _has_bed(tracks, "%s_%s" % [k, w]):
 				missing.append("%s_%s" % [k, w])

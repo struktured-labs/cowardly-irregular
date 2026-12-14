@@ -214,7 +214,17 @@ func test_a_chest_takes_its_worlds_drawing_and_keeps_the_shared_pair_otherwise()
 
 
 ## Every village's prop_art name, derived from the _get_area_id each village script declares.
+## Parsed once per file: the loops below call it per entry, and re-reading the data each time grew memory (main 33449).
+var _village_keys_once: Variant = null
+
+
 func _village_keys() -> Array:
+	if _village_keys_once == null:
+		_village_keys_once = _village_keys_raw()
+	return _village_keys_once
+
+
+func _village_keys_raw() -> Array:
 	var out: Array = []
 	var rx := RegEx.create_from_string('func _get_area_id\\(\\)[^\\n]*\\n\\s*return "([a-z_]+)"')
 	for f in DirAccess.get_files_at(VILLAGES):
