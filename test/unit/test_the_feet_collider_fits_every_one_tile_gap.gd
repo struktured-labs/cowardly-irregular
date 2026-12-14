@@ -174,18 +174,20 @@ func _judge(label: String, scene: Node) -> Dictionary:
 func _run(paths: Array, prep: Callable = Callable()) -> Dictionary:
 	var walked := 0
 	var stuck: Array = []
+	var floors: Array = []
 	for path in paths:
 		var scene: Node = load(path).new()
 		if prep.is_valid():
 			prep.call(scene)
 		_vp.add_child(scene)
 		await get_tree().process_frame
+		floors.append(scene.get("current_floor"))
 		var r: Dictionary = await _judge(str(path).get_file().get_basename(), scene)
 		walked += int(r["walked"])
 		stuck.append_array(r["stuck"])
 		scene.free()
 		await get_tree().process_frame
-	return {"walked": walked, "stuck": stuck}
+	return {"walked": walked, "stuck": stuck, "floors": floors}
 
 
 func test_the_tightest_gap_is_still_passable_by_the_real_body() -> void:
@@ -234,7 +236,9 @@ func test_every_whispering_cave_passage_admits_the_body() -> void:
 	var stuck: Array = []
 	var walked := 0
 	for f in range(1, 6):
-		var r: Dictionary = await _run([CAVE], func(s): s.set("current_floor", f))
+		## restoring_floor keeps the floor we ask for: without it _ready takes GameState's saved cave floor, which other tests leave behind.
+		var r: Dictionary = await _run([CAVE], func(s): s.set("current_floor", f); s.set_meta("restoring_floor", true))
+		assert_eq(r["floors"], [f], "CONTROL: the cave built the floor this arm asked for")
 		walked += int(r["walked"])
 		for line in r["stuck"]:
 			stuck.append("floor %d %s" % [f, line])
