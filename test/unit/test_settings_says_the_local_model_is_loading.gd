@@ -20,6 +20,7 @@ var _saved_plan: Dictionary = {}
 var _saved_serving: bool = false
 var _saved_loading: bool = false
 var _saved_exited: bool = false
+var _saved_down: Array = [false, 0]
 var _saved_runner: Callable
 var _unit_ec: int = 0
 
@@ -39,6 +40,7 @@ func before_each() -> void:
 		_saved_serving = _svc._local_model.serving
 		_saved_loading = _svc._local_model_loading
 		_saved_exited = _svc._local_model_exited
+		_saved_down = [_svc._local_model_gave_up, _svc._local_model_restarts]
 		_saved_runner = _svc._local_model.run_cmd
 		_unit_ec = 0
 		_svc._local_model.run_cmd = func(_c: String, _a: PackedStringArray, _o: Array) -> int: return _unit_ec
@@ -50,6 +52,8 @@ func after_each() -> void:
 		_svc._local_model.serving = _saved_serving
 		_svc._local_model_loading = _saved_loading
 		_svc._local_model_exited = _saved_exited
+		_svc._local_model_gave_up = _saved_down[0]
+		_svc._local_model_restarts = _saved_down[1]
 		_svc._local_model.run_cmd = _saved_runner
 
 
@@ -208,3 +212,22 @@ func test_only_inactive_or_missing_reads_as_stopped() -> void:
 
 func _settings_code() -> String:
 	return str(GdSource.split(FileAccess.get_file_as_string(SETTINGS_SRC))["code"])
+
+
+func test_a_model_that_stopped_for_good_does_not_promise_a_retry() -> void:
+	if _svc == null:
+		fail_test("LLMService autoload must exist")
+		return
+	var local := LocalModelServer.base_url()
+	_svc._local_model_gave_up = false
+	var quiet := _subtitle(local, false, false)
+	assert_true(quiet.begins_with("UNREACHABLE") and quiet.contains("retrying"), "CONTROL: without the flag this stub reaches the retry row: %s" % quiet)
+	_svc._local_model_gave_up = true
+	_svc._local_model_restarts = _svc.LOCAL_MODEL_MAX_RESTARTS
+	var down := _subtitle(local, false, false)
+	assert_true(down.begins_with("LOCAL MODEL STOPPED"), "a model that stopped for good says so: %s" % down)
+	assert_false(down.contains("retrying"), "and does not promise a retry that will never bring it back: %s" % down)
+	assert_string_contains(down, "%d of %d restarts used" % [_svc.LOCAL_MODEL_MAX_RESTARTS, _svc.LOCAL_MODEL_MAX_RESTARTS])
+	assert_string_contains(down, "restart the game")
+	assert_string_contains(down, "qwen-0.5b.gguf")
+	assert_false(_subtitle("http://byok.example:1", false, false).contains("LOCAL MODEL"), "control: another endpoint is never called the local model")

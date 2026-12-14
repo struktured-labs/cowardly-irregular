@@ -192,6 +192,8 @@ const LOCAL_MODEL_MAX_RESTARTS := 3
 var _local_model_answered: bool = false
 ## Restarts this session of a local model that answered and then stopped (its unit's RuntimeMaxSec, or a crash).
 var _local_model_restarts: int = 0
+## True once a model that answered has stopped and will not be started again this session.
+var _local_model_gave_up: bool = false
 
 
 ## Pure: restart only a model that answered before and whose unit is gone; one that dies while loading would only die again.
@@ -207,8 +209,13 @@ func _on_http_availability_changed(available: bool) -> void:
 		return
 	if available:
 		_local_model_answered = true
+		_local_model_gave_up = false
 		return
-	if not should_restart_local_model(_local_model_answered, _local_model.unit_state(), _local_model_restarts):
+	var state := _local_model.unit_state()
+	if not should_restart_local_model(_local_model_answered, state, _local_model_restarts):
+		if _local_model_answered and state == "stopped" and not _local_model_gave_up:
+			_local_model_gave_up = true
+			push_warning("[LLMService] the local model stopped again after %d restarts; it stays down this session. See journalctl --user -u %s." % [_local_model_restarts, LocalModelServer.UNIT])
 		return
 	_local_model_restarts += 1
 	push_warning("[LLMService] the local model stopped after answering (its unit runs at most %dh); restarting it (%d of %d)." % [LocalModelServer.RUNTIME_MAX_SEC / 3600, _local_model_restarts, LOCAL_MODEL_MAX_RESTARTS])
@@ -216,6 +223,8 @@ func _on_http_availability_changed(available: bool) -> void:
 		_local_model_loading = true
 		_local_model_exited = false
 		get_tree().create_timer(LOCAL_MODEL_POLL_SEC).timeout.connect(_on_local_model_poll.bind(LOCAL_MODEL_POLL_SEC))
+	else:
+		_local_model_gave_up = true
 
 
 ## Only a server that actually came up redirects the endpoint; a failed start leaves Ollama in place.
@@ -413,6 +422,8 @@ func local_model_status(base_url: String) -> Dictionary:
 		file = args[at + 1].get_file() if at >= 0 and at + 1 < args.size() else str(plan.get("model", ""))
 	return {"local_model": ours, "local_model_loading": ours and _local_model_loading,
 		"local_model_exited": ours and _local_model_exited,
+		"local_model_gave_up": ours and _local_model_gave_up, "local_model_restarts": _local_model_restarts,
+		"local_model_max_restarts": LOCAL_MODEL_MAX_RESTARTS,
 		"local_model_file": file, "local_poll_sec": LOCAL_MODEL_POLL_SEC}
 
 
