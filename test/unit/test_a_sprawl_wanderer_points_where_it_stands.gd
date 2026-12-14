@@ -1,6 +1,6 @@
 extends GutTest
 
-## A W2-W4 overworld wanderer that points to a named place points the way its own scene puts it, from the middle of the wanderer's patrol.
+## A W2-W5 overworld wanderer that points to a named place points the way its own scene puts it, from the middle of the wanderer's patrol.
 ## 2026-12-13 cowir-story: W2's Dog Walker put Maple Heights "up north" (26 east, 8 north) and the W3 portal "south of the park" (it stands 30 east of the walker, at the mall's east end).
 
 ## Every scene authors wanderer paths and places in the same cell frame (pt * MAP_SCALE * TILE_SIZE), so cells compare directly.
@@ -9,6 +9,7 @@ const WORLDS := {
 	"res://src/exploration/SuburbanOverworld.gd": {"maple heights": "spawn_points[\"maple_heights_entrance\"] = ", "gear-shaped hole": "forward_portal.position = "},
 	"res://src/exploration/SteampunkOverworld.gd": {"brasston": "spawn_points[\"brasston_entrance\"] = "},
 	"res://src/exploration/IndustrialOverworld.gd": {"rivet row": "spawn_points[\"rivet_row_entrance\"] = "},
+	"res://src/exploration/FuturisticOverworld.gd": {"node prime": "spawn_points[\"node_prime_entrance\"] = "},
 }
 const DIRS := {"north": Vector2(0, -1), "south": Vector2(0, 1), "east": Vector2(1, 0), "west": Vector2(-1, 0), "northeast": Vector2(1, -1), "northwest": Vector2(-1, -1), "southeast": Vector2(1, 1), "southwest": Vector2(-1, 1)}
 ## Within 45 degrees of the true bearing.
@@ -95,14 +96,14 @@ func test_a_sprawl_wanderer_points_where_it_stands() -> void:
 				if not _claims(t, at.keys()).is_empty():
 					judged += 1
 		assert_eq(_wrong(ws, at), [], "a %s wanderer points where its scene puts the place" % scene.get_file())
-	assert_gte(judged, 4, "FLOOR: wanderer lines pointing to a place are judged (%d)" % judged)
+	assert_gte(judged, 5, "FLOOR: wanderer lines pointing to a place are judged (%d)" % judged)
 
 
 func test_the_rule_sees_a_wrong_direction() -> void:
 	var w := [{"name": "D", "centre": Vector2(17.5, 17.5), "texts": ["Maple Heights is up north — nice neighborhood."]}]
 	var at := {"maple heights": Vector2(43, 9)}
 	assert_eq(_wrong(w, at).size(), 1, "north of a place that lies east-northeast is caught")
-	w[0]["texts"] = ["Maple Heights is out east, just north of the main road."]
+	w[0]["texts"] = ["Maple Heights is out east, just off the main road."]
 	assert_eq(_wrong(w, at).size(), 0, "the scene's bearing passes")
 	assert_eq(_claims("The factory floor runs north to south.", ["factory"]), [], "a line with two compass words is not judged")
 	assert_eq(_claims("Brasston has a fountain.", ["brasston"]), [], "a line with no compass word is not judged")
