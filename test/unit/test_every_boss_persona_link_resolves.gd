@@ -38,6 +38,8 @@ extends GutTest
 const BOSS_DIALOGUE_PATH := "res://data/boss_dialogue.json"
 const MONSTERS_PATH := "res://data/monsters.json"
 const DUNGEON_DIR := "res://src/maps/dungeons"
+const FIXTURE_DIR := "user://persona_link_fixture"
+const DUNGEON_ONLY_ID := "zzz_dungeon_only_persona"
 
 
 ## One parse per file per instance: a loop over monsters.json used to re-parse it for every monster (main 33449).
@@ -66,16 +68,16 @@ func _declared_by_monsters() -> Dictionary:
 
 
 ## Persona ids a dungeon script declares, e.g. CastleHarmonia's chancellor_mordaine.
-func _declared_by_dungeons() -> Dictionary:
+func _declared_by_dungeons(dir: String = DUNGEON_DIR) -> Dictionary:
 	var out: Dictionary = {}
-	var d := DirAccess.open(DUNGEON_DIR)
+	var d := DirAccess.open(dir)
 	if d == null:
 		return out
 	d.list_dir_begin()
 	var f: String = d.get_next()
 	while f != "":
 		if f.ends_with(".gd"):
-			var src: String = FileAccess.get_file_as_string("%s/%s" % [DUNGEON_DIR, f])
+			var src: String = FileAccess.get_file_as_string("%s/%s" % [dir, f])
 			var at: int = src.find("boss_llm_persona_id = \"")
 			while at != -1:
 				var start: int = at + "boss_llm_persona_id = \"".length()
@@ -87,6 +89,33 @@ func _declared_by_dungeons() -> Dictionary:
 				at = src.find("boss_llm_persona_id = \"", at + 1)
 		f = d.get_next()
 	d.list_dir_end()
+	return out
+
+
+## Every declaration, from monsters.json and from the dungeon scripts in dir.
+func _all_declared(dir: String = DUNGEON_DIR) -> Dictionary:
+	var declared: Dictionary = _declared_by_monsters()
+	var scanned: Dictionary = _declared_by_dungeons(dir)
+	for pid in scanned:
+		declared[pid] = scanned[pid]
+	return declared
+
+
+## Declarations that name no entry.
+func _unresolved(declared: Dictionary, entries: Array[String]) -> Array[String]:
+	var out: Array[String] = []
+	for pid in declared:
+		if not entries.has(str(pid)):
+			out.append("%s (declared by %s)" % [str(pid), str(declared[pid])])
+	return out
+
+
+## Entries reached neither by a monster id nor by a declaration.
+func _orphaned(entries: Array[String], monsters: Dictionary, declared: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for pid in entries:
+		if not (monsters.has(pid) or declared.has(pid)):
+			out.append(pid)
 	return out
 
 
@@ -106,17 +135,10 @@ func _entries() -> Array[String]:
 func test_every_declared_persona_id_has_an_entry() -> void:
 	## A typo here is silent: has_entry() returns false, the Address command does
 	## not appear, and nothing errors.
-	var declared: Dictionary = _declared_by_monsters()
-	var scanned: Dictionary = _declared_by_dungeons()
-	for pid in scanned:
-		declared[pid] = scanned[pid]
+	var declared: Dictionary = _all_declared()
 	assert_gte(declared.size(), 4,
 		"CONTROL: only %d persona declarations derived — the scan is broken, not the data" % declared.size())
-	var entries: Array[String] = _entries()
-	var unresolved: Array[String] = []
-	for pid in declared:
-		if not entries.has(str(pid)):
-			unresolved.append("%s (declared by %s)" % [str(pid), str(declared[pid])])
+	var unresolved: Array[String] = _unresolved(declared, _entries())
 	assert_eq(unresolved, ([] as Array[String]),
 		("these boss_llm_persona_id values name no entry in data/boss_dialogue.json: %s. "
 		+ "Fix: add the entry under that exact key, or correct the declaring field to an "
@@ -130,19 +152,10 @@ func test_every_authored_persona_is_reachable() -> void:
 	## The other direction, and it is the one I mis-diagnosed this hour: an entry
 	## is reached either because a monster DECLARES it or because the entry key IS
 	## the monster id. Neither, and the authoring is dead weight.
-	var monsters: Dictionary = _json(MONSTERS_PATH)
-	var declared: Dictionary = _declared_by_monsters()
-	var scanned: Dictionary = _declared_by_dungeons()
-	for pid in scanned:
-		declared[pid] = scanned[pid]
 	var entries: Array[String] = _entries()
 	assert_gte(entries.size(), 5,
 		"CONTROL: only %d persona entries parsed — the reader is broken" % entries.size())
-	var orphaned: Array[String] = []
-	for pid in entries:
-		if monsters.has(pid) or declared.has(pid):
-			continue
-		orphaned.append(pid)
+	var orphaned: Array[String] = _orphaned(entries, _json(MONSTERS_PATH), _all_declared())
 	assert_eq(orphaned, ([] as Array[String]),
 		("these boss_dialogue.json entries are reached by nothing: %s. Fix: either name the "
 		+ "key on a monster's boss_llm_persona_id field (how the dragons reach theirs), or "
@@ -181,3 +194,40 @@ func test_the_data_files_really_parsed() -> void:
 	assert_gt(_json(MONSTERS_PATH).size(), 50, "monsters.json must parse to a populated dict")
 	assert_gt(_json(BOSS_DIALOGUE_PATH).size(), 5, "boss_dialogue.json must parse to a populated dict")
 	assert_gt(_declared_by_dungeons().size(), 0, "the dungeon scan must find at least one declaration")
+
+
+# ── the dungeon route, which no live persona needs today ──────────────────────
+
+## Both live dungeon declarations (chancellor_mordaine, the_calibrant) are also monster ids, so the arms above pass with the dungeon scan emptied; a fixture dungeon declaring an id that is NOT a monster id is the only occupant this route has.
+func _plant_dungeon_only_declaration() -> void:
+	DirAccess.make_dir_recursive_absolute(FIXTURE_DIR)
+	var f := FileAccess.open(FIXTURE_DIR + "/FixtureKeep.gd", FileAccess.WRITE)
+	f.store_string('extends Node\nvar boss_llm_persona_id = "%s"\n' % DUNGEON_ONLY_ID)
+	f.close()
+
+
+func after_each() -> void:
+	if FileAccess.file_exists(FIXTURE_DIR + "/FixtureKeep.gd"):
+		DirAccess.remove_absolute(FIXTURE_DIR + "/FixtureKeep.gd")
+	if DirAccess.dir_exists_absolute(FIXTURE_DIR):
+		DirAccess.remove_absolute(FIXTURE_DIR)
+
+
+func test_a_dungeon_only_declaration_with_no_entry_is_caught() -> void:
+	_plant_dungeon_only_declaration()
+	assert_false(_json(MONSTERS_PATH).has(DUNGEON_ONLY_ID), "CONTROL: the fixture id is not a monster id")
+	assert_false(_entries().has(DUNGEON_ONLY_ID), "CONTROL: the fixture id has no entry")
+	var unresolved: Array[String] = _unresolved(_all_declared(FIXTURE_DIR), _entries())
+	assert_eq(unresolved, (["%s (declared by FixtureKeep.gd)" % DUNGEON_ONLY_ID] as Array[String]),
+		"a dungeon script declaring an id with no entry is reported, and nothing else is")
+
+
+func test_an_entry_only_a_dungeon_declares_is_reachable() -> void:
+	_plant_dungeon_only_declaration()
+	var entries: Array[String] = _entries()
+	entries.append(DUNGEON_ONLY_ID)
+	var monsters: Dictionary = _json(MONSTERS_PATH)
+	assert_eq(_orphaned(entries, monsters, _declared_by_monsters()), ([DUNGEON_ONLY_ID] as Array[String]),
+		"CONTROL: without the dungeon route the entry is an orphan")
+	assert_eq(_orphaned(entries, monsters, _all_declared(FIXTURE_DIR)), ([] as Array[String]),
+		"an entry reached only by a dungeon script's declaration counts as reachable")
