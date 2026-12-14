@@ -22,13 +22,14 @@ func _tileset_land_and_solid() -> TileSet:
 	atlas.texture_region_size = Vector2i(32, 32)
 	atlas.create_tile(Vector2i(0, 0))
 	atlas.create_tile(Vector2i(1, 0))
+	## Attach first: a tile only takes a collision polygon once its atlas knows the tileset's physics layer.
+	ts.add_source(atlas)
 	var td := atlas.get_tile_data(Vector2i(1, 0), 0)
 	var half := 16.0
 	td.add_collision_polygon(0)
 	td.set_collision_polygon_points(0, 0, PackedVector2Array([
 		Vector2(-half, -half), Vector2(half, -half), Vector2(half, half), Vector2(-half, half)
 	]))
-	ts.add_source(atlas)
 	return ts
 
 
@@ -40,6 +41,12 @@ func _layer_with(cells: Dictionary) -> TileMapLayer:
 	for cell in cells:
 		layer.set_cell(cell, 0, Vector2i(int(cells[cell]), 0))
 	return layer
+
+
+func _hits_at(vp: SubViewport, at: Vector2) -> int:
+	var q := PhysicsPointQueryParameters2D.new()
+	q.position = at
+	return vp.world_2d.direct_space_state.intersect_point(q).size()
 
 
 func _player_in(vp: SubViewport, at: Vector2) -> OverworldPlayer:
@@ -74,6 +81,8 @@ func test_feet_cannot_overlap_water_by_more_than_a_couple_of_pixels() -> void:
 		for y in range(0, 8):
 			cells[Vector2i(x, y)] = 1 if y >= 4 else 0
 	vp.add_child(_layer_with(cells))
+	await get_tree().physics_frame
+	assert_gt(_hits_at(vp, Vector2(48, 150)), 0, "CONTROL: the water tiles are solid in this fixture")
 	# Start on row 2 (centre y=80) so the visual feet begin 32px north of the water, then walk south.
 	var player := _player_in(vp, Vector2(48, 80))
 	await get_tree().physics_frame
@@ -104,6 +113,8 @@ func test_a_one_tile_corridor_is_still_walkable() -> void:
 		cells[Vector2i(1, y)] = 0
 		cells[Vector2i(2, y)] = 1
 	vp.add_child(_layer_with(cells))
+	await get_tree().physics_frame
+	assert_gt(_hits_at(vp, Vector2(16, 100)), 0, "CONTROL: the corridor walls are solid in this fixture")
 	var player := _player_in(vp, Vector2(48, 16))  # centre of col 1, top
 	await get_tree().physics_frame
 	await get_tree().physics_frame
