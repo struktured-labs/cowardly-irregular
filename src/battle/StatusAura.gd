@@ -42,6 +42,8 @@ const MOTIF := {
 	"doom_counter": "skull",
 	## A permakilled battler is gone; drawing on it would contradict that.
 	"permakilled": "none",
+	## A taunt's TAUN badge says it; no existing motif means "held by a taunter", and a borrowed one would say something else.
+	"taunted": "none",
 }
 
 ## Stat -> its colour. An arrow's direction says buff or debuff; its colour says WHICH stat.
