@@ -40,12 +40,16 @@ const MONSTERS_PATH := "res://data/monsters.json"
 const DUNGEON_DIR := "res://src/maps/dungeons"
 
 
+## One parse per file per instance: a loop over monsters.json used to re-parse it for every monster (main 33449).
+var _parsed: Dictionary = {}
+
+
 func _json(path: String) -> Dictionary:
-	var raw: String = FileAccess.get_file_as_string(path)
-	if raw.is_empty():
-		return {}
-	var parsed: Variant = JSON.parse_string(raw)
-	return parsed as Dictionary if parsed is Dictionary else {}
+	if not _parsed.has(path):
+		var raw: String = FileAccess.get_file_as_string(path)
+		var parsed: Variant = JSON.parse_string(raw) if not raw.is_empty() else null
+		_parsed[path] = parsed as Dictionary if parsed is Dictionary else {}
+	return _parsed[path]
 
 
 ## Persona ids the data declares: one field per boss monster.

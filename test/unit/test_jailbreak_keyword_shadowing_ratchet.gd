@@ -44,10 +44,16 @@ const DIALOGUE_PATH: String = "res://data/boss_dialogue.json"
 const MATCHER_PATH: String = "res://src/llm/BossDialogue.gd"
 
 
+var _entries_cache: Variant = null
+
+
+## Parsed once per instance; _vulns used to re-parse the file per boss.
 func _entries() -> Dictionary:
-	var j := JSON.new()
-	assert_eq(j.parse(FileAccess.get_file_as_string(DIALOGUE_PATH)), OK, "boss_dialogue.json must parse")
-	return j.data as Dictionary if j.data is Dictionary else {}
+	if _entries_cache == null:
+		var j := JSON.new()
+		assert_eq(j.parse(FileAccess.get_file_as_string(DIALOGUE_PATH)), OK, "boss_dialogue.json must parse")
+		_entries_cache = j.data as Dictionary if j.data is Dictionary else {}
+	return _entries_cache
 
 
 ## [{boss, id, keywords:[...]}] in authored order.
