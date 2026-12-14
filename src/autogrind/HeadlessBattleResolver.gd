@@ -57,7 +57,7 @@ const GROUP_ATTACK_COOLDOWN = 3
 ## RETIREMENT CONDITION, so this note cannot quietly become permanent (@cowir-music's form): the day
 ## the two engines' per-battle state is genuinely the same set, these two collapse into one and this
 ## comment goes with them. Until then the lists disagree BY CONSTRUCTION, not by drift.
-const PER_BATTLE_METAS: Array[String] = ["_next_attack_multiplier", "_regen_per_turn", "_damage_absorb_budget", "_shadow_step_unswung", "counter_round", "counters_this_round", "counter_miss_bonus", "_drain_base"]
+const PER_BATTLE_METAS: Array[String] = ["_next_attack_multiplier", "_regen_per_turn", "_damage_absorb_budget", "_shadow_step_unswung", "counter_round", "counters_this_round", "counter_miss_bonus", "_drain_base", "_struck_by"]
 var _rounds_since_group_attack: int = 99
 
 var _player_party: Array = []
@@ -1083,6 +1083,7 @@ func _resolve_attack(attacker, target) -> int:
 		_log("%s is pacified and cannot attack!" % attacker.combatant_name)
 		return 0
 
+	_note_struck_by(target, attacker)
 	## A real swing retires Shadow Step's grace, matching live. The status stays until the next round tick.
 	if attacker.has_method("note_shadow_step_swung"):
 		attacker.note_shadow_step_swung()
@@ -1259,6 +1260,14 @@ static func note_counter_miss(monster: Object, increment: float) -> void:
 		return
 	var bonus := float(monster.get_meta("counter_miss_bonus", 0.0)) + increment
 	monster.set_meta("counter_miss_bonus", bonus)
+
+
+## Twin of BattleManager._note_struck_by (key == its STRUCK_BY_META, cleared per battle): the last_attacker pick reads it.
+func _note_struck_by(target, attacker) -> void:
+	if not is_instance_valid(target) or not (target is Combatant) or attacker == null:
+		return
+	if (target in _enemy_party) != (attacker in _enemy_party):
+		target.set_meta("_struck_by", attacker)
 
 
 ## Twin of BattleManager._trigger_monster_counter: per landed strike, a monster's authored counter fires free at the attacker.
@@ -1742,6 +1751,9 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 	var drain_pct: float = float(ability.get("drain_percentage", 0))
 	## Multiplies the POWER, so it must land before either damage arm reads it.
 	power = float(power) * _missing_hp_multiplier(caster, ability)
+	if category in ["physical", "magic"]:
+		for struck in targets:
+			_note_struck_by(struck, caster)
 
 	match category:
 		"healing":
