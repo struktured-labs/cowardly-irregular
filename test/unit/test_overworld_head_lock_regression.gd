@@ -78,6 +78,8 @@ const NPC_ARCHETYPES := [
 	"arbiter", "mysterious",
 	# Shop keepers who draw their own sheet (2026-10-30); a 48px frame, derived from the sheet like the rest.
 	"keeper_willow", "keeper_mortimer",
+	# The Race Condition's doubled sheets (2026-11-30): young_man drawn twice per cell, so both heads must hold.
+	"race_condition", "race_condition_digital",
 ]
 
 

@@ -80,7 +80,13 @@ func _reachable_masterites() -> Dictionary:
 	return found
 
 
+## Parsed once per file: the loop below calls this per entry, and a parse each time is the .892 leak's shape (cowir-main 33449).
+var _masterite_ids_parsed = null
+
+
 func _masterite_ids() -> Array:
+	if _masterite_ids_parsed != null:
+		return _masterite_ids_parsed
 	var mons: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/monsters.json"))
 	var ids: Array = []
 	for id in mons:
@@ -88,6 +94,7 @@ func _masterite_ids() -> Array:
 		if bool(e.get("masterite", false)) or str(id).begins_with("masterite_"):
 			ids.append(str(id))
 	ids.sort()
+	_masterite_ids_parsed = ids
 	return ids
 
 

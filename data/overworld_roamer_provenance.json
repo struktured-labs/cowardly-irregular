@@ -1,0 +1,448 @@
+{
+  "roamers": {
+    "assembly_line_automaton": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "0e1960904b98a3bd695f2ed7390efd6a442a75ec8db9d082341446526cb40cdb",
+      "drawn_facing": "left"
+    },
+    "barbarian": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "64a44d0355541f0ef138f5eaae04854511abbdf7b34733461ad8fcce34b09b96",
+      "drawn_facing": "right"
+    },
+    "blood_wolf_alpha": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "cc56e1aabf3a0f0454f3ad46ec1c63d265b8b9c6ff0e2e95d5cb63b7868c1bb6",
+      "drawn_facing": "left"
+    },
+    "bone_warden": {
+      "start": 0,
+      "end": 3,
+      "battle_sha256": "5f6cf0a12e7fd185c2be9947d8c307711608b23281b7d0bb316d4e6bd13240b8",
+      "drawn_facing": "right"
+    },
+    "brass_golem": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "3b4063f3935e74588daa23a5f3334d967d33d0fb22696c2f1f2cee82f9c93e2e",
+      "drawn_facing": "left"
+    },
+    "cave_rat": {
+      "start": 0,
+      "end": 3,
+      "battle_sha256": "23472747d25fd68643a233f1bda95cb86c81b4f57093c57aca080ff44dbd292f",
+      "drawn_facing": "right"
+    },
+    "cave_troll": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "239ced1f79547803b943c31cdc27d5bc11fa8187f5fdfbd4e977f3dbc7b00729",
+      "drawn_facing": "left"
+    },
+    "clockwork_sentinel": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "1f2d5c979483aceac096446a426321093bfaa78e103908ce66a9b3fe65148a84",
+      "drawn_facing": "right"
+    },
+    "cog_swarm": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "86b6ae2f08b6ed2d355721e4b2310750677d6a624b1f8c80c151d23f0fe9fce3",
+      "drawn_facing": "front"
+    },
+    "conveyor_gremlin": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "eb173f6380d8448332cd91c95d00fe1ffab182d64b0974ddf09b03368cc2d64b",
+      "drawn_facing": "left"
+    },
+    "corrupted_sprite": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "f13fb6def09000aa3b3fbf9b5686c4b99f42a659f398266058d625a6b2804d8b",
+      "drawn_facing": "right"
+    },
+    "cranky_lady": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "55211283fc4bf819bfa4c6bff09f12c91dbb88fafaaafa591eae450d4700f71e",
+      "drawn_facing": "left"
+    },
+    "crystal_golem": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "c3da4ee6ce120bdfc551b1cebdb401b3169b0da78a66ca53e65871f31a3f9c25",
+      "drawn_facing": "front"
+    },
+    "cursed_armor": {
+      "start": 3,
+      "end": 4,
+      "battle_sha256": "b696c32eee307c5c5d8d8e4ad584de505db35c7fbbc25e089996ecb0141df147",
+      "drawn_facing": "front"
+    },
+    "data_wraith": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "5e761e8f94bf5e5e9839ea22c55b89673694949718abebc808f059627115ece4",
+      "drawn_facing": "right"
+    },
+    "diseased_rat": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "e2d21b28198c391828652c7a1aa46acba41e9ab59907518b79538fa395862497",
+      "drawn_facing": "right"
+    },
+    "elder_mushroom": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "de72253b68933398a688aadef0d1225815dcdcfedf0fe1265903b93e4f89bf45",
+      "drawn_facing": "right"
+    },
+    "elemental": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "abe77fc9aab920b859a93f51c5485d1f6027bc4d42afaae55a81c503fde58e82",
+      "drawn_facing": "right"
+    },
+    "empty_set": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "794dc30929e55bc0d9fefcf09596b1d347df17754e1504123c47af88a32a70a0",
+      "drawn_facing": "right"
+    },
+    "firewall_sentinel": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "71279e1f19514c64fa2a2f28451be713c0c25d991b511f2b8fd3d97340567a82",
+      "drawn_facing": "right"
+    },
+    "forgotten_variable": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "1c8d8dcc82218bc3eda9786cae06e5506fd0607bfc2f3a6e4a4d1a5779941670",
+      "drawn_facing": "left"
+    },
+    "fungoid": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "d3944166de5ff43b65a40c55f2a4ea51f5a1be46546e74ac50d6822084bfb980",
+      "drawn_facing": "left"
+    },
+    "giant_bat": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "5fc1ae3f234502ae31da9528a93a1ee02822da86abafedceda7a3d036f795262",
+      "drawn_facing": "front"
+    },
+    "glitch_entity": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "760952f40c0619254135155647558579490820a3dbcc0cf6a66f46924820c57b",
+      "drawn_facing": "right"
+    },
+    "ice_wolf": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "7fd597ab9a194fc92a116b6e376735301d23a69a8bf6682f924a090c6357856d",
+      "drawn_facing": "right"
+    },
+    "ironback_beetle": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "57356cef756cff585f6805b77266904ca4a9bde35ff394ddcdcce950673736b8",
+      "drawn_facing": "left"
+    },
+    "masterite_arbiter_abstract": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "2f8f2971bfe882c11bfbab03c87ec0eb05d5a4a6b353a573760e92a3f43f7af4",
+      "drawn_facing": "left"
+    },
+    "masterite_arbiter_futuristic": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "582a5d5daa971c68ae7b38c75a697a8d7b00a7539676270decdd7f3d99eae565",
+      "drawn_facing": "right"
+    },
+    "masterite_arbiter_industrial": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "2b0392246a7689408486bf7e6a79a53a26084053e708edf9fad66b7cee494cf4",
+      "drawn_facing": "left"
+    },
+    "masterite_arbiter_medieval": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "35107fe16934c5811d4f861a7c52ca412ecc89db435088faa61200839a3a249c",
+      "drawn_facing": "right"
+    },
+    "masterite_arbiter_steampunk": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "c78b73b624d7c3c5ccd19a7c016880f438b9bbc9684cfd5c6c590948912b1b32",
+      "drawn_facing": "front"
+    },
+    "masterite_arbiter_suburban": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "22502a52f8fdf46fd74798eb780985fd2e677496a150fe23241d1ae693c2b9fa",
+      "drawn_facing": "right"
+    },
+    "masterite_curator_abstract": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "0a14c88766d85abf21591a408be79ef9233b76230bb95181c2aa95cf2b90191c",
+      "drawn_facing": "right"
+    },
+    "masterite_curator_futuristic": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "626ebbc5a3a87e4b2ae67e706eaddfdbc92e247e0b1b2e025bec5a85c3d9e04a",
+      "drawn_facing": "left"
+    },
+    "masterite_curator_industrial": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "039d031742a40a216d4e74aeb9075067be1d5b650650ff5a2722faf0bcf4770f",
+      "drawn_facing": "left"
+    },
+    "masterite_curator_medieval": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "b08b590e8a4ed8aed67b5021d6e10d852b8302d84af2a2be876220576e1b6693",
+      "drawn_facing": "right"
+    },
+    "masterite_curator_steampunk": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "5ac5f990b484af60498860da645cb4ab0d96b12d10ead9ff9c45cbb1633666e8",
+      "drawn_facing": "front"
+    },
+    "masterite_curator_suburban": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "a6e08f4f79e1feb3dd1079bb5f7dfe41c376d945a06b2c8dcb27b69bb7ad4202",
+      "drawn_facing": "right"
+    },
+    "masterite_tempo_abstract": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "fd1b07a242f8569af37bd8c892c415125150e77ff0878ca8f7517b0687dd280a",
+      "drawn_facing": "right"
+    },
+    "masterite_tempo_futuristic": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "737e8506a1514e4146d79e4906e2b26683f29e59cccf497e36e5c78d70e0db00",
+      "drawn_facing": "right"
+    },
+    "masterite_tempo_industrial": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "d82e5fe929f17a9a918ce6afe8f8525f42f0e0903e6287b0c91abc768b1ae60c",
+      "drawn_facing": "left"
+    },
+    "masterite_tempo_medieval": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "20172ab8ea273da83dab050ce34190b8d9abd9c32b862818ae5f82b0dec0812d",
+      "drawn_facing": "left"
+    },
+    "masterite_tempo_steampunk": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "689d94585c62373c586d6f2d6fdfddf09d34541b0b81f260061cb07189dee1f9",
+      "drawn_facing": "front"
+    },
+    "masterite_tempo_suburban": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "1f7def1c16c0fac4b75593c86e8ae0e222d1eca911cd6e09e46c53cb8972eb75",
+      "drawn_facing": "left"
+    },
+    "masterite_warden_abstract": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "0d611372230c03ae1a0b9748c360039d5bdb11864483ec62374b0471e940f543",
+      "drawn_facing": "right"
+    },
+    "masterite_warden_futuristic": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "6ab3bf73f3f602e73af7158f4063f8dffb9f77237aa4f73c0a35b0d392b5832a",
+      "drawn_facing": "right"
+    },
+    "masterite_warden_industrial": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "7834478892d30c4cba8920100193da575c4372cb7b688bc7c789095c16d67328",
+      "drawn_facing": "right"
+    },
+    "masterite_warden_medieval": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "46aadb4d99d28e42cf0ef23e91461a8f6b98cbee30bd4e4fbc835d01d4e08da6",
+      "drawn_facing": "right"
+    },
+    "masterite_warden_steampunk": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "7874a29294432ce3e40292e0272536ed5d9a249b1189d2becf3ba5d31efa0709",
+      "drawn_facing": "front"
+    },
+    "masterite_warden_suburban": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "291dfc9a2763876be262e63e9befc21cd8f1f89dd6b44beb29e8a848f43dcdf3",
+      "drawn_facing": "front"
+    },
+    "memory_leak": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "afb6a270cc4e640e6e6a3b9d014d9e65adbf1fbd3a463e947a4bf10f0e0f8ad4",
+      "drawn_facing": "left"
+    },
+    "mushroom": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "1866db12592c1d44a859680ad49696d304d7090ead5b37113a943ed3b8c7d9f2",
+      "drawn_facing": "front"
+    },
+    "new_age_retro_hippie": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "f233a70bb34cdf2b36e9a17fe487f4a3a173d1e3055395bf0b561de64bea726e",
+      "drawn_facing": "front"
+    },
+    "null_entity": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "662b9224375198667cd379a2d0bfc7f4ff62e413b13f458a8546fe1662c79d50",
+      "drawn_facing": "right"
+    },
+    "ogre": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "9444e788f6ee21781f962053d82d9714ac41d6d40d1e7ada088f06b21ae6584b",
+      "drawn_facing": "right"
+    },
+    "optimization_itself": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "208929b88e990e99d7a3884d89037923938785f335d304499db2fb30906c2412",
+      "drawn_facing": "right"
+    },
+    "pipe_phantom": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "e6f3dbcf5f53ef2e0d2b96c350e241344e7529d505e49d4c54b4c945ea4846c7",
+      "drawn_facing": "left"
+    },
+    "rat_guard": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "8b4dcbe0c8f4dc6e2484f98c5b011e9ba3b6a971a65de4c3a71b4ddf7e43be79",
+      "drawn_facing": "right"
+    },
+    "recursive_loop": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "6b440840f7bc1302a0c82e20e10a8005427d62fa4579d9b735b8433cc4c23c8f",
+      "drawn_facing": "front"
+    },
+    "rogue_automaton": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "f1783413d1ec9a582f5f9d63d4f498c9200490125355fc08e0544fdd8ec8aedf",
+      "drawn_facing": "right"
+    },
+    "rogue_process": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "3486fef610a602760330e4bf40d06b457567a0cf6a8385954a5a4bfef01ab441",
+      "drawn_facing": "left"
+    },
+    "rust_elemental": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "0ceb9a5f0839e3c6abdac4bcbb9f030a29cf7a6fd519d260c04c8739b830fb84",
+      "drawn_facing": "left"
+    },
+    "shadow_knight": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "74bac81856feb16e700cc84252686ca6a6368408436435e8b47ae751012c8547",
+      "drawn_facing": "right"
+    },
+    "shift_supervisor": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "79f8bbb852505eef98c7b032594558d9e412129bd8eb530b3b1c260914973d76",
+      "drawn_facing": "right"
+    },
+    "skate_punk": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "9c60dd85709ffd7a6095c08596e3d50b1bec0918696df1f9d10968763101c4d0",
+      "drawn_facing": "right"
+    },
+    "skeleton_soldier": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "d2e767505786d411a061008d756c174935f1a6a7c95b4e04bf5f643cca7d0f5f",
+      "drawn_facing": "right"
+    },
+    "specter": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "8349623249aafed7a7f3a7bd7a2be477f45f4de00dd76654de295acf57401b7e",
+      "drawn_facing": "front"
+    },
+    "spiteful_crow": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "506c968da59335ac8011214d9f987c555a361aa500abcc26e307ffff6b26b088",
+      "drawn_facing": "right"
+    },
+    "steam_rat": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "60ff41a6e67aa2552e52f0e79571e483302e0708eaab1ea331da806d98d38240",
+      "drawn_facing": "right"
+    },
+    "the_absence": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "6d480b48fef0823b4440a73a8dbc3d184ba0d4c8f0a964cb62e12955faf553f8",
+      "drawn_facing": "left"
+    },
+    "toxic_sludge": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "4e3253ff813ea5d58109a894f762c647d7246b115e0cc8b03aed5da9ac10ccaa",
+      "drawn_facing": "front"
+    },
+    "treasure_mimic": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "4f587de3e0c8792ba743a00828a8cc59a624b0d5416aec5e159a426f19d3b51d",
+      "drawn_facing": "right"
+    },
+    "unassuming_dog": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "36989b376957ccb8201cdcd308c0d12948114d5bfcfbc3fb806b0122c3f9846f",
+      "drawn_facing": "right"
+    },
+    "viper": {
+      "start": 0,
+      "end": 1,
+      "battle_sha256": "c9aefc83d28372513f230fb75e113ce99fbf43d0e10b1372aa27c56a7ab64607",
+      "drawn_facing": "left"
+    }
+  }
+}

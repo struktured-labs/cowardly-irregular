@@ -49,13 +49,19 @@ const FORBIDDEN_SUPPRESSION_KEYS: Array[String] = [
 ]
 
 
+var _personas_cache: Variant = null
+
+
+## Parsed once per instance; _shadowed_personas used to re-parse the file per persona.
 func _load_personas() -> Dictionary:
-	var raw: String = FileAccess.get_file_as_string(PERSONA_PATH)
-	assert_false(raw.is_empty(), "persona JSON must exist and be readable: %s" % PERSONA_PATH)
-	var json := JSON.new()
-	assert_eq(json.parse(raw), OK, "persona JSON must parse: %s" % json.get_error_message())
-	assert_true(json.data is Dictionary, "persona JSON root must be a Dictionary")
-	return json.data as Dictionary
+	if _personas_cache == null:
+		var raw: String = FileAccess.get_file_as_string(PERSONA_PATH)
+		assert_false(raw.is_empty(), "persona JSON must exist and be readable: %s" % PERSONA_PATH)
+		var json := JSON.new()
+		assert_eq(json.parse(raw), OK, "persona JSON must parse: %s" % json.get_error_message())
+		assert_true(json.data is Dictionary, "persona JSON root must be a Dictionary")
+		_personas_cache = json.data as Dictionary if json.data is Dictionary else {}
+	return _personas_cache
 
 
 ## Personas where a resolved bucket can shadow fallbacks[] — the collision set.
