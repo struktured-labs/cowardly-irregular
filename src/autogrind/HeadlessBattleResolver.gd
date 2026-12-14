@@ -57,7 +57,7 @@ const GROUP_ATTACK_COOLDOWN = 3
 ## RETIREMENT CONDITION, so this note cannot quietly become permanent (@cowir-music's form): the day
 ## the two engines' per-battle state is genuinely the same set, these two collapse into one and this
 ## comment goes with them. Until then the lists disagree BY CONSTRUCTION, not by drift.
-const PER_BATTLE_METAS: Array[String] = ["_next_attack_multiplier", "_regen_per_turn", "_damage_absorb_budget", "_shadow_step_unswung", "counter_round", "counters_this_round", "counter_miss_bonus", "_drain_base"]
+const PER_BATTLE_METAS: Array[String] = ["_next_attack_multiplier", "_regen_per_turn", "_damage_absorb_budget", "_shadow_step_unswung", "counter_round", "counters_this_round", "counter_miss_bonus", "_drain_base", "_struck_by"]
 var _rounds_since_group_attack: int = 99
 
 var _player_party: Array = []
@@ -1249,13 +1249,12 @@ static func note_counter_miss(monster: Object, increment: float) -> void:
 	monster.set_meta("counter_miss_bonus", bonus)
 
 
-## Twin of BattleManager._note_struck_by on this engine's sides: the live ladder's last_attacker pick reads it (adaptive_slime's Counter).
+## Twin of BattleManager._note_struck_by (key == its STRUCK_BY_META, cleared per battle): the last_attacker pick reads it.
 func _note_struck_by(target, attacker) -> void:
-	var bm = _get_autoload("BattleManager")
-	if bm == null or not is_instance_valid(target) or not (target is Combatant) or attacker == null:
+	if not is_instance_valid(target) or not (target is Combatant) or attacker == null:
 		return
 	if (target in _enemy_party) != (attacker in _enemy_party):
-		target.set_meta(bm.STRUCK_BY_META, attacker)
+		target.set_meta("_struck_by", attacker)
 
 
 ## Twin of BattleManager._trigger_monster_counter: per landed strike, a monster's authored counter fires free at the attacker.
