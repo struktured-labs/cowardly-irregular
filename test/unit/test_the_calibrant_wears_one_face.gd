@@ -66,12 +66,13 @@ const FOUGHT_AFTER_THEIR_CUTSCENE := {
 
 func test_a_boss_keeps_the_face_from_the_cutscene_before_the_fight() -> void:
 	var split: Array = []
+	var monster_ids := _monster_ids()
 	for id in FOUGHT_AFTER_THEIR_CUTSCENE:
 		var cutscene: String = FOUGHT_AFTER_THEIR_CUTSCENE[id][0]
 		var key: String = FOUGHT_AFTER_THEIR_CUTSCENE[id][1]
 		var text := FileAccess.get_file_as_string("res://data/cutscenes/%s.json" % cutscene)
 		assert_string_contains(text, '"portrait": "%s"' % key, "CONTROL: %s still shows the '%s' portrait" % [cutscene, key])
-		assert_true(_monster_ids().has(id), "CONTROL: %s is a monster" % id)
+		assert_true(monster_ids.has(id), "CONTROL: %s is a monster" % id)
 		var want := str(Dialogue.PORTRAIT_SPRITES.get(key, ""))
 		assert_true(ResourceLoader.exists(want), "CONTROL: the key '%s' names a real portrait" % key)
 		var face: Texture2D = _art.monster_art(id)
