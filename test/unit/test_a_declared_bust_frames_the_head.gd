@@ -11,7 +11,17 @@ const STORM_EYE := Vector2i(172, 108)
 const STORM_SNOUT := Vector2i(192, 125)
 
 
+## Parsed once per file: re-parsing the manifest per loop pass grew godot by GBs over a full run (.892 gate).
+var _sheets_cache: Variant = null
+
+
 func _sheets() -> Dictionary:
+	if _sheets_cache == null:
+		_sheets_cache = _sheets_uncached()
+	return _sheets_cache
+
+
+func _sheets_uncached() -> Dictionary:
 	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/sprite_manifest.json"))
 	return manifest["monster_sheets"]
 

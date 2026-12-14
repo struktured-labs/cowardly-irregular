@@ -7,7 +7,17 @@ extends GutTest
 const MIN_DOORS := 20
 
 
+## Parsed once per file: re-parsing the manifest per loop pass grew godot by GBs over a full run (.892 gate).
+var _doors_cache: Variant = null
+
+
 func _doors() -> Dictionary:
+	if _doors_cache == null:
+		_doors_cache = _doors_uncached()
+	return _doors_cache
+
+
+func _doors_uncached() -> Dictionary:
 	var m: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/sprite_manifest.json"))
 	var out := {}
 	for k in (m as Dictionary).get("building_art", {}):
