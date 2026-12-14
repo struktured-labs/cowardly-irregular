@@ -94,6 +94,21 @@ static func panel_scale(vp: Vector2, container: Vector2) -> float:
 
 func _ready() -> void:
 	_build_ui()
+	PadCaptionRefresh.watch(self, _rebuild_for_pad)  # the help line names Type, Back, Case and Done
+
+
+## The help line's wrapped height sizes the panel and its scale, so a new caption needs the whole layout again.
+## What the player has typed, the cursor and the case live in members and survive; the title is carried across.
+func _rebuild_for_pad() -> void:
+	var title: String = _title_label.text if _title_label != null and is_instance_valid(_title_label) else ""
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+	_build_ui()
+	if title != "":
+		_title_label.text = title
+	_refresh_display()
+	_update_cursor()
 
 
 func setup(title: String, initial_text: String = "", max_chars: int = 16) -> void:
