@@ -30,7 +30,7 @@
 # what a 16-branch batch touches, and one branch's merge-base cannot answer for a fold.
 #
 # Exit codes are run_tests.sh's own, plus 2 when a derivation itself looks broken, and 5 when a changed asset has no
-# committed .import (tools/asset_imports_committed.sh). A changed src script that a test/isolated file names is printed
+# committed .import (tools/check_new_assets_have_sidecars.sh, base..HEAD). A changed src script that a test/isolated file names is printed
 # as PUBLISH-ONLY: that suite is not part of this sweep.
 set -uo pipefail
 cd "$(cd "$(dirname "$0")/.." && pwd)"
@@ -96,12 +96,14 @@ else
   mapfile -t CHANGED_PATHS < <(printf '%s\n' "$CHANGED" | grep -vE '^[[:space:]]*$' | sort -u)
 fi
 
-# A new asset must carry its .import, TRACKED: a local --import writes one beside it, so the lane's own run is green
-# while the branch has none (sfx #766, overworld #775). Refused before any guard runs, and under --list too.
-if [ "${#CHANGED_PATHS[@]}" -gt 0 ] && ! NOIMP="$(tools/asset_imports_committed.sh "${CHANGED_PATHS[@]}")"; then
-  printf '%s\n' "$NOIMP" | sed 's/^/pre_ready_guards: /'
-  echo "pre_ready_guards: exit 5 — git add each one's .import (your --import already wrote it); nothing ran." >&2
-  exit 5
+# A new asset must carry its committed .import: a local --import writes one beside it, so the lane's own run is green while the
+# branch has none (sfx #766, overworld #775). One definition, shared with the fold gate: tools/check_new_assets_have_sidecars.sh.
+# Only when the change list came from git (a stated PRE_READY_PATHS has no base; the fold runs that tool itself). Under --list too.
+if [ "$STATED" = 0 ]; then
+  SIDE="$(tools/check_new_assets_have_sidecars.sh "$BASE" HEAD 2>&1)"; SE=$?
+  printf '%s\n' "$SIDE" | sed 's/^/pre_ready_guards: /'
+  if [ "$SE" = 1 ]; then echo "pre_ready_guards: exit 5 — commit each MISSING .import above (your --import already wrote it); nothing ran." >&2; exit 5; fi
+  if [ "$SE" != 0 ]; then echo "pre_ready_guards: the sidecar check could not run (EC $SE); refusing to call that a pass." >&2; exit 2; fi
 fi
 
 # test/isolated is its own suite: this sweep never runs it, the deploy and the fold pre-gate do (.896 tagged green, publish
