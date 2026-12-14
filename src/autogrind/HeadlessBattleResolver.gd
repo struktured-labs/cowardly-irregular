@@ -2184,6 +2184,11 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 						target.is_defending = true
 						_log("%s takes a defensive stance" % target.combatant_name)
 						continue
+					elif effect == "counter_next_action":
+						## Twin of live's counter_next_action arm (future_sight): reflect for the duration, which the grind's swing already honours.
+						target.add_status("reflect", duration)
+						_log("%s reads the future! (reflect, %d turns)" % [target.combatant_name, duration])
+						continue
 					else:
 						## Live owns a ~40-arm effect table; headless deliberately does NOT mirror
 						## it. An effect we do not model is a NO-OP, never damage.
