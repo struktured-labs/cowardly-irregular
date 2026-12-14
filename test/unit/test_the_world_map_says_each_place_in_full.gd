@@ -133,6 +133,22 @@ func test_no_place_name_is_crowded_off_the_map_at_the_closest_zoom() -> void:
 	assert_gt(long_names, 0, "CONTROL: the names judged include full names longer than the minimap's (%d)" % long_names)
 
 
+func test_the_crowding_check_sees_a_name_crowded_off() -> void:
+	var keys := ["maple_heights_entrance", "brasston_entrance", "station", "rail_yard", "rivet_row_entrance", "from_industrial"]
+	var packed := {}
+	for i in keys.size():
+		packed[keys[i]] = Vector2i(10 + i % 3, 10 + i / 3)  ## six places inside three tiles
+	var v := _open(2, Vector2i(10, 10), packed)
+	v.set_zoom(CLOSEST)
+	assert_eq(_names(v).size(), keys.size(), "CONTROL: every packed place has a name")
+	for lbl in _names(v):
+		lbl.text = "A Place Whose Name Runs On And On"
+	v.set_zoom(CLOSEST)
+	assert_gt(_crowded_out(v).size(), 0, "a name hidden by its neighbours although it would fit the frame is reported")
+	remove_child(v)
+	v.free()
+
+
 func test_w6s_one_cell_reads_by_where_the_story_sends_the_player() -> void:
 	var places := _source_places(6)
 	assert_true(places.has("vertex_entrance") and places.has("the_question"), "CONTROL: W6 places both keys: %s" % places.keys())
