@@ -69,6 +69,8 @@ func _init() -> void:
 	# Omit --at to survey a world where its own spawn put the player.
 	if move:
 		p.global_position = at
+		await process_frame
+		_settle_camera(p)
 	else:
 		at = p.global_position
 	for i in range(4):
@@ -92,15 +94,40 @@ func _init() -> void:
 				still = 0
 			last = p.global_position
 		stopped = p.global_position
+	_settle_camera(p)
 	for i in range(6):
 		await process_frame
+	## A smoothed camera trails a moved player, so the ground and the drawn player disagree until it lands.
+	var lag := _camera_lag(p)
 
 	var img := root.get_texture().get_image()
 	DirAccess.make_dir_recursive_absolute("res://tmp/screens")
 	var out := "res://tmp/screens/overworld_%s_%s.png" % [world, tag]
 	ShotGuard.save_or_refuse(img, out)
-	print("[SHOT] world=%s start=%s stopped=%s  cell=%s  wrote %s (%dx%d)" % [
+	print("[SHOT] world=%s start=%s stopped=%s  cell=%s  camera_lag=%.1fpx  wrote %s (%dx%d)" % [
 		world, str(at), str(stopped),
-		str(Vector2i(int(stopped.x) / 32, int(stopped.y) / 32)),
+		str(Vector2i(int(stopped.x) / 32, int(stopped.y) / 32)), lag,
 		out, img.get_width(), img.get_height()])
+	if lag > CAMERA_LAG_MAX_PX:
+		push_error("[SHOT] the camera was %.1fpx from where it settles; this frame shows ground the player is not on" % lag)
+		quit(4)
+		return
 	quit(3 if ShotGuard.refused > 0 else 0)
+
+
+const CAMERA_LAG_MAX_PX := 2.0
+
+
+## Snap a smoothed camera onto its target, as a player standing still would see it.
+func _settle_camera(p: Node) -> void:
+	var cam: Camera2D = p.get_viewport().get_camera_2d()
+	if cam:
+		cam.reset_smoothing()
+
+
+## How far the camera's view centre is from where it settles over the player.
+func _camera_lag(p: Node) -> float:
+	var cam: Camera2D = p.get_viewport().get_camera_2d()
+	if cam == null:
+		return 0.0
+	return cam.get_screen_center_position().distance_to(cam.get_target_position())
