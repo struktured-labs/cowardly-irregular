@@ -2586,6 +2586,9 @@ static func payload_vocabulary(field: String) -> Array:
 				var st: String = Combatant.resolve_status_alias(str(raw))
 				if icons.has(st) and not st.ends_with("_up") and not st.ends_with("_down") and not out.has(st):
 					out.append(st)
+			## A taunt is stored as taunted_<taunter>; a rule names it "taunted" (Combatant.has_status_named).
+			if applied.has("taunt") and icons.has("taunted") and not out.has("taunted"):
+				out.append("taunted")
 		"stat":
 			out = BUFF_STATS.duplicate()
 	_payload_vocab[field] = out

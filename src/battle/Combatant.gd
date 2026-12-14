@@ -925,6 +925,13 @@ func has_status(status: String) -> bool:
 	return status in status_effects
 
 
+## A rule's status test. "taunted" is stored as taunted_<taunter>, so it matches any taunter.
+func has_status_named(status: String) -> bool:
+	if status in status_effects:
+		return true
+	return status == "taunted" and status_effects.any(func(s): return str(s).begins_with("taunted_"))
+
+
 ## These count actions they control, not round-start ticks. The tick runs before anyone acts, so a 1-point hold fell off before it could matter.
 const ACTION_CLOCK_STATUSES: Array[String] = [
 	"stun", "charm", "sleep", "confuse", "fear", "pacify", "silence", "cannot_act",
