@@ -3,8 +3,8 @@ extends GutTest
 ## Applied statuses with no icon entry render a grey 3-letter truncation (2026-07-31).
 ##
 ## `BattleScene._refresh_status_icons` draws a badge for EVERY entry in
-## `combatant.status_effects`, with exactly one documented exclusion
-## (`taunted_*`, "internal targeting, not visual"). Anything without a
+## `combatant.status_effects`; `taunted_<name>` is folded to the one `taunted`
+## key (a TAUN badge; it was hidden until 2026-12-14). Anything without a
 ## `STATUS_ICON_CONFIG` entry falls to:
 ##
 ##     {"label": status.substr(0, 3).to_upper(), "color": Color(0.7, 0.7, 0.7)}
@@ -88,7 +88,7 @@ func test_every_applied_status_has_an_icon_entry() -> void:
 	var missing: Array[String] = []
 	for s in _applied_statuses():
 		if s.begins_with("taunted_"):
-			continue  # the one documented exclusion in _refresh_status_icons
+			s = "taunted"  # _refresh_status_icons folds every taunter's name to this key
 		if not keys.has(s):
 			missing.append(s)
 	assert_eq(missing, [] as Array[String],
@@ -119,7 +119,7 @@ func test_the_renderer_still_reads_this_table() -> void:
 	assert_true(src.contains("STATUS_ICON_CONFIG.get(status,"),
 		"_refresh_status_icons must still resolve each badge through STATUS_ICON_CONFIG — if this moved, every entry above defends nothing")
 	assert_true(src.contains("if status.begins_with(\"taunted_\")"),
-		"the ONE documented display exclusion must still be the only one; a second silent skip would make this guard over-report")
+		"taunted_<name> must still be folded to the one taunted key; without the fold each taunter's name falls to a grey truncation")
 
 
 func test_the_alias_and_the_icon_key_still_agree() -> void:
