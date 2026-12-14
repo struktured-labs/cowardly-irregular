@@ -2124,13 +2124,14 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 						_log("%s grants regen to %s (%d/turn for %d)" % [caster.combatant_name, target.combatant_name, int(ability.get("regen_per_turn", 0)), duration])
 						continue
 					elif effect == "adapt_resistance":
-						## Twin of live's adapt_resistance arm: a flat DEF buff, default 1.3. It fell to the else and stored a status nothing reads.
-						target.add_buff("Adapted", "defense", float(ability.get("stat_modifier", 1.3)), duration)
-						_log("%s adapts! (DEF x%.1f for %d turns)" % [target.combatant_name, float(ability.get("stat_modifier", 1.3)), duration])
+						## Twin of live's adapt_resistance arm: a flat DEF buff, default BattleManager.ADAPT_DEF_MOD. It fell to the else and stored a status nothing reads.
+						var adapt_mod: float = float(ability.get("stat_modifier", BattleManager.ADAPT_DEF_MOD))
+						target.add_buff("Adapted", "defense", adapt_mod, duration)
+						_log("%s adapts! (DEF x%.1f for %d turns)" % [target.combatant_name, adapt_mod, duration])
 						continue
 					elif effect == "ability_weaken":
-						## Twin of live's ability_weaken arm (deprecate): ATK and MAG debuff, default 0.7, behind the harm roll.
-						var weaken_mod: float = float(ability.get("stat_modifier", 0.7))
+						## Twin of live's ability_weaken arm (deprecate): ATK and MAG debuff, default BattleManager.ABILITY_WEAKEN_MOD, behind the harm roll.
+						var weaken_mod: float = float(ability.get("stat_modifier", BattleManager.ABILITY_WEAKEN_MOD))
 						var weaken_chance: float = _resisted_support_chance(target, float(ability.get("success_rate", 1.0)))
 						if weaken_chance <= 0.0 or randf() >= weaken_chance:
 							_log("%s resists %s" % [target.combatant_name, ability_id])
@@ -2147,7 +2148,7 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 								if target.active_buffs[i] is Dictionary and Combatant.is_formation_stance(target.active_buffs[i]):
 									continue
 								candidates.append({"type": "buff", "index": i})
-						for ps in ["barrier", "invisible", "evasion", "reflect", "physical_reflect", "prismatic_reflect", "magic_block", "regen"]:
+						for ps in BattleManager.DISPEL_ONE_POSITIVE:
 							if target.has_status(ps):
 								candidates.append({"type": "status", "name": ps})
 						if candidates.is_empty():
@@ -2163,19 +2164,20 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 						_log("%s loses %s" % [target.combatant_name, str(pick.get("name", "a buff"))])
 						continue
 					elif effect == "random_stat_change":
-						## Twin of live's random_stat_change arm (reassign): one of ATK/DEF/MAG/SPD, 50/50 x1.25 or x0.75.
-						var rs_stat: String = ["attack", "defense", "magic", "speed"][randi() % 4]
+						## Twin of live's random_stat_change arm (reassign): one of BattleManager.REASSIGN_STATS, 50/50 up or down by its REASSIGN_*_MOD.
+						var rs_stat: String = BattleManager.REASSIGN_STATS[randi() % BattleManager.REASSIGN_STATS.size()]
 						if randf() < 0.5:
-							target.add_buff("Reassigned (+)", rs_stat, 1.25, duration)
+							target.add_buff("Reassigned (+)", rs_stat, BattleManager.REASSIGN_UP_MOD, duration)
 						else:
-							target.add_debuff("Reassigned (-)", rs_stat, 0.75, duration)
+							target.add_debuff("Reassigned (-)", rs_stat, BattleManager.REASSIGN_DOWN_MOD, duration)
 						_log("%s reassigns %s" % [target.combatant_name, rs_stat])
 						continue
 					elif effect == "brave_actions":
-						## Twin of live's brave_actions arm (Guardian Brave): +ap_grant AP, default 2.
+						## Twin of live's brave_actions arm (Guardian Brave): +ap_grant AP, default BattleManager.BRAVE_AP_GRANT.
+						var ap_grant: int = int(ability.get("ap_grant", BattleManager.BRAVE_AP_GRANT))
 						if target.has_method("gain_ap"):
-							target.gain_ap(int(ability.get("ap_grant", 2)))
-						_log("%s braves the moment! (+%d AP)" % [target.combatant_name, int(ability.get("ap_grant", 2))])
+							target.gain_ap(ap_grant)
+						_log("%s braves the moment! (+%d AP)" % [target.combatant_name, ap_grant])
 						continue
 					elif effect == "default_stance":
 						## Twin of live's default_stance arm (Guardian Default): is_defending, which take_damage halves on.
