@@ -20,6 +20,7 @@ func before_each() -> void:
 	_ag = AutogrindState.snapshot()
 	AutogrindSystem._test_disable_persistence = true
 	AutobattleSystem._test_disable_persistence = true
+	AutogrindSystem.autogrind_profiles = AutogrindSystem._create_default_autogrind_profiles()  # the shipped set, whatever user:// holds
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(1280, 720)
 	add_child_autofree(_vp)
