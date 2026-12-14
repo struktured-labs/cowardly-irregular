@@ -264,3 +264,51 @@ func test_a_class_name_and_a_different_autoload_name_are_both_searched() -> void
 		_input_not_found("by class_name", line)
 		return
 	assert_gt(by_name, 100, "only %d tests reached by SoundManager's names; the autoload name alone reached ~311: %s" % [by_name, line])
+
+
+func _run(cmd: String) -> Array:
+	var out: Array = []
+	var ec: int = OS.execute("bash", ["-c", "cd %s && %s 2>&1" % [ProjectSettings.globalize_path("res://").trim_suffix("/"), cmd]], out, true)
+	return [ec, "\n".join(out)]
+
+
+## sfx #766 and overworld #775 reached READY with a new asset and no committed .import: a local --import wrote one, so
+## the lane's own run was green. The checker's known answers live in its selftest (a throwaway repo under tmp/).
+func test_the_asset_import_checker_passes_its_known_answers() -> void:
+	var r := _run("timeout 60 bash tools/asset_imports_committed.sh --selftest")
+	assert_eq(int(r[0]), 0, "the checker's selftest failed:\n%s" % r[1])
+	assert_true(str(r[1]).contains("selftest: 8/8 pass"), "the selftest ran fewer arms than it has:\n%s" % r[1])
+
+
+## A changed asset with no committed .import is refused, exit 5, before any guard runs, under --list too.
+func test_a_changed_asset_without_its_import_is_refused() -> void:
+	var scan := _run("bash tools/asset_imports_committed.sh $(git ls-files assets | grep -iE '\\.(png|ogg|wav)$')")
+	var bare := ""
+	for line in str(scan[1]).split("\n"):
+		if line.begins_with("NO-IMPORT "):
+			bare = line.trim_prefix("NO-IMPORT ").strip_edges()
+			break
+	if bare == "":
+		pending("no committed asset lacks its .import today, so there is no real path to refuse; the selftest arm still judges the checker")
+		return
+	var r := _run("PRE_READY_PATHS=%s timeout 20 bash %s --list" % [_q(bare), TOOL])
+	assert_eq(int(r[0]), 5, "%s has no committed .import and was not refused:\n%s" % [bare, r[1]])
+	assert_true(str(r[1]).contains("NO-IMPORT " + bare), "the refusal does not name the asset:\n%s" % r[1])
+	assert_false(str(r[1]).contains("distinct guards"), "it derived guards instead of refusing first:\n%s" % r[1])
+
+
+## CONTROL: an asset that has its .import passes straight through to the derivation.
+func test_a_changed_asset_with_its_import_is_not_refused() -> void:
+	var text := _list("assets/sprites/ui/logo.png")
+	assert_false(text.contains("NO-IMPORT"), "logo.png has a committed .import and was refused:\n%s" % text)
+	assert_true(text.contains("distinct guards"), "CONTROL: --list did not answer for an asset path:\n%s" % text)
+
+
+## test/isolated runs at publish and in the fold pre-gate, never in this sweep: .896 tagged green and its publish was
+## BLOCKED by test_movement_isolation after #758 moved OverworldPlayer's collider. The sweep must name that file.
+func test_a_src_script_an_isolated_test_names_is_flagged_publish_only() -> void:
+	var text := _list("src/exploration/OverworldPlayer.gd")
+	assert_true(text.contains("PUBLISH-ONLY test/isolated/test_movement_isolation.gd names src/exploration/OverworldPlayer.gd"),
+		"the isolated consumer of OverworldPlayer.gd was not named:\n%s" % text)
+	var control := _list("src/battle/BattleManager.gd")
+	assert_false(control.contains("PUBLISH-ONLY"), "CONTROL: BattleManager.gd, which no isolated test names, was flagged:\n%s" % control)

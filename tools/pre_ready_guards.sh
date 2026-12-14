@@ -29,7 +29,9 @@
 # `PRE_READY_PATHS="a b c"` states the changed paths instead of inferring them — the fold knows exactly
 # what a 16-branch batch touches, and one branch's merge-base cannot answer for a fold.
 #
-# Exit codes are run_tests.sh's own, plus 2 when a derivation itself looks broken.
+# Exit codes are run_tests.sh's own, plus 2 when a derivation itself looks broken, and 5 when a changed asset has no
+# committed .import (tools/asset_imports_committed.sh). A changed src script that a test/isolated file names is printed
+# as PUBLISH-ONLY: that suite is not part of this sweep.
 set -uo pipefail
 cd "$(cd "$(dirname "$0")/.." && pwd)"
 LIST_ONLY=0
@@ -93,6 +95,23 @@ else
   mapfile -t TOUCHED < <(printf '%s\n' "$CHANGED" | grep -E '\.(gd|json|tscn|cfg|tres|godot|sh|py)$' | sort -u)
   mapfile -t CHANGED_PATHS < <(printf '%s\n' "$CHANGED" | grep -vE '^[[:space:]]*$' | sort -u)
 fi
+
+# A new asset must carry its .import, TRACKED: a local --import writes one beside it, so the lane's own run is green
+# while the branch has none (sfx #766, overworld #775). Refused before any guard runs, and under --list too.
+if [ "${#CHANGED_PATHS[@]}" -gt 0 ] && ! NOIMP="$(tools/asset_imports_committed.sh "${CHANGED_PATHS[@]}")"; then
+  printf '%s\n' "$NOIMP" | sed 's/^/pre_ready_guards: /'
+  echo "pre_ready_guards: exit 5 — git add each one's .import (your --import already wrote it); nothing ran." >&2
+  exit 5
+fi
+
+# test/isolated is its own suite: this sweep never runs it, the deploy and the fold pre-gate do (.896 tagged green, publish
+# BLOCKED). Named here so the lane runs it before READY.
+for f in ${TOUCHED[@]+"${TOUCHED[@]}"}; do
+  case "$f" in src/*.gd) ;; *) continue ;; esac
+  for t in $(grep -rlF "$(basename "$f" .gd)" test/isolated --include='*.gd' 2>/dev/null | sort); do
+    echo "pre_ready_guards: PUBLISH-ONLY $t names $f — run tools/run_tests.sh --isolated before READY"
+  done
+done
 
 FILES=()
 COVERED_TREES=()
