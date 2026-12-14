@@ -55,20 +55,25 @@ func _load_monster_image(monster_id: String) -> Image:
 	return tex.get_image()
 
 
+## Parsed once per file: re-parsing the manifest per monster grew godot over a full run (.892 gate).
+var _monster_sheets_cache: Variant = null
+
+
+func _monster_sheets() -> Dictionary:
+	if _monster_sheets_cache == null:
+		_monster_sheets_cache = {}
+		var f := FileAccess.open("res://data/sprite_manifest.json", FileAccess.READ)
+		if f != null:
+			var parsed: Variant = JSON.parse_string(f.get_as_text())
+			f.close()
+			if parsed is Dictionary and (parsed as Dictionary).get("monster_sheets", {}) is Dictionary:
+				_monster_sheets_cache = (parsed as Dictionary)["monster_sheets"]
+	return _monster_sheets_cache
+
+
 func _load_manifest_entry(monster_id: String) -> Dictionary:
 	# Returns {} if the monster isn't declared in sprite_manifest.json.
-	var f := FileAccess.open("res://data/sprite_manifest.json", FileAccess.READ)
-	if f == null:
-		return {}
-	var raw := f.get_as_text()
-	f.close()
-	var parsed: Variant = JSON.parse_string(raw)
-	if not (parsed is Dictionary):
-		return {}
-	var sheets: Variant = (parsed as Dictionary).get("monster_sheets", {})
-	if not (sheets is Dictionary):
-		return {}
-	var entry: Variant = (sheets as Dictionary).get(monster_id, {})
+	var entry: Variant = _monster_sheets().get(monster_id, {})
 	return entry if entry is Dictionary else {}
 
 

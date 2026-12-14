@@ -43,10 +43,15 @@ func _clear() -> void:
 		SoundManager._sfx_cooldowns.erase(k)
 
 
+## The ~2 MB manifest, parsed once per test instance (cowir-main 33449, the .892 leak shape).
+var _sfx_cache: Dictionary = {}
+
+
 func _file(key: String) -> String:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/sfx_manifest.json"))
-	var sfx: Dictionary = (parsed as Dictionary).get("sfx", {}) if parsed is Dictionary else {}
-	return str((sfx.get(key, {}) as Dictionary).get("file", ""))
+	if _sfx_cache.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/sfx_manifest.json"))
+		_sfx_cache = (parsed as Dictionary).get("sfx", {}) if parsed is Dictionary else {}
+	return str((_sfx_cache.get(key, {}) as Dictionary).get("file", ""))
 
 
 func _heard() -> String:

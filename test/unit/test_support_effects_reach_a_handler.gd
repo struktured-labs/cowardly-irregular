@@ -62,10 +62,17 @@ func _support_routed_types(src: String) -> Array[String]:
 	return types
 
 
+## Parsed once per file: the loop below calls this per entry, and a parse each time is the .892 leak's shape (cowir-main 33449).
+var _abilities_parsed = null
+
+
 func _abilities() -> Dictionary:
+	if _abilities_parsed != null:
+		return _abilities_parsed
 	var f := FileAccess.open("res://data/abilities.json", FileAccess.READ)
 	var parsed: Variant = JSON.parse_string(f.get_as_text())
-	return parsed if parsed is Dictionary else {}
+	_abilities_parsed = parsed if parsed is Dictionary else {}
+	return _abilities_parsed
 
 
 # ── the parser must work, or every result below is vacuous ────────────

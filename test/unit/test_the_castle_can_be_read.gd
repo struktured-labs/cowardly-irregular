@@ -40,7 +40,17 @@ func after_each() -> void:
 	CastleFloor.restore(_snap)
 
 
+## Parsed once per file: the loops below call it per entry, and re-reading the data each time grew memory (main 33449).
+var _castle_entries_once: Variant = null
+
+
 func _castle_entries() -> Dictionary:
+	if _castle_entries_once == null:
+		_castle_entries_once = _castle_entries_raw()
+	return _castle_entries_once
+
+
+func _castle_entries_raw() -> Dictionary:
 	var raw := FileAccess.get_file_as_string(PACK)
 	assert_ne(raw, "", "CONTROL: the authored pack must be readable or every arm here is vacuous")
 	var parsed = JSON.parse_string(raw)

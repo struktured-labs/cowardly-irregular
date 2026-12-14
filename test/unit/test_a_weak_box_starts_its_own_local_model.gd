@@ -10,6 +10,8 @@ var _saved_plan: Dictionary = {}
 var _saved_byok: bool = false
 var _saved_serving: bool = false
 var _saved_runner: Callable
+var _saved_started: bool = false
+var _saved_svc_state: Array = []
 
 
 func _exists_all(_p: String) -> bool:
@@ -31,6 +33,8 @@ func before_each() -> void:
 		_saved_plan = _svc._local_model.plan.duplicate(true)
 		_saved_serving = _svc._local_model.serving
 		_saved_runner = _svc._local_model.run_cmd
+		_saved_started = _svc._local_model.started_unit
+		_saved_svc_state = [_svc._local_model_loading, _svc._local_model_exited, _svc._local_model_answered, _svc._local_model_restarts]
 		_svc._local_model.run_cmd = func(_c: String, _a: PackedStringArray, _o: Array) -> int: return 0
 	if _gs != null:
 		_saved_byok = _gs.llm_custom_backend_enabled
@@ -41,6 +45,11 @@ func after_each() -> void:
 		_svc._local_model.plan = _saved_plan
 		_svc._local_model.serving = _saved_serving
 		_svc._local_model.run_cmd = _saved_runner
+		_svc._local_model.started_unit = _saved_started
+		_svc._local_model_loading = _saved_svc_state[0]
+		_svc._local_model_exited = _saved_svc_state[1]
+		_svc._local_model_answered = _saved_svc_state[2]
+		_svc._local_model_restarts = _saved_svc_state[3]
 	if _gs != null:
 		_gs.llm_custom_backend_enabled = _saved_byok
 	if _svc != null:
@@ -188,3 +197,58 @@ func test_each_look_really_asks_the_server() -> void:
 	assert_not_null(http._probe_request, "a model not up yet gets a probe now, not after the 30 s interval")
 	http._cleanup_probe()
 	http._ready_flag = was_ready
+
+
+func test_only_a_model_that_answered_and_then_stopped_is_restarted() -> void:
+	assert_true(LLMSvc.should_restart_local_model(true, "stopped", 0), "a model that answered and whose unit is gone comes back")
+	assert_false(LLMSvc.should_restart_local_model(false, "stopped", 0), "control: one that died while loading would only die again")
+	assert_false(LLMSvc.should_restart_local_model(true, "active", 0), "control: a live unit that missed one probe is left alone")
+	assert_false(LLMSvc.should_restart_local_model(true, "unknown", 0), "control: systemctl that cannot answer is not a dead unit")
+	assert_false(LLMSvc.should_restart_local_model(true, "stopped", LLMSvc.LOCAL_MODEL_MAX_RESTARTS), "control: a model that keeps dying is not restarted forever")
+
+
+func _starts(calls: Array) -> int:
+	var n := 0
+	for c in calls:
+		if str(c).begins_with("systemd-run"):
+			n += 1
+	return n
+
+
+func test_a_long_session_gets_its_local_model_back() -> void:
+	if _svc == null or _gs == null or _svc.get("_local_model") == null or _svc.get_node_or_null("HTTPBackend") == null:
+		fail_test("LLMService, GameState, LocalModelServer or HTTPBackend is missing")
+		return
+	var http: Node = _svc.get_node("HTTPBackend")
+	var calls: Array = []
+	_svc._local_model.plan = _ok_plan()
+	_svc._local_model.serving = true
+	_gs.llm_custom_backend_enabled = false
+	_svc.apply_byok_config()
+	assert_eq(http.base_url, LocalModelServer.base_url(), "PREMISE: the game is pointed at the local model")
+	http._cleanup_probe()
+	_svc._local_model.run_cmd = _fake_runner(3, 0, calls)
+	_svc._local_model_answered = false
+	_svc._local_model_restarts = 0
+	_svc._local_model_loading = false
+	_svc._on_http_availability_changed(false)
+	assert_eq(_starts(calls), 0, "control: a model that never answered is not restarted on going quiet")
+	_svc._on_http_availability_changed(true)
+	assert_true(_svc._local_model_answered, "an answer is remembered")
+	_svc._local_model.run_cmd = _fake_runner(0, 0, calls)
+	_svc._on_http_availability_changed(false)
+	assert_eq(_starts(calls), 0, "control: a unit that is still active is not started again")
+	_svc._local_model.run_cmd = _fake_runner(3, 0, calls)
+	_svc._on_http_availability_changed(false)
+	assert_eq(_starts(calls), 1, "a model that answered and whose unit stopped is started again")
+	assert_eq(_svc._local_model_restarts, 1)
+	assert_true(_svc._local_model_loading, "and the row says it is loading while it comes back")
+	_svc._local_model_restarts = LLMSvc.LOCAL_MODEL_MAX_RESTARTS
+	_svc._on_http_availability_changed(false)
+	assert_eq(_starts(calls), 1, "control: past the cap it stays down")
+	_svc._local_model_restarts = 0
+	_gs.llm_custom_backend_enabled = true
+	http.base_url = "http://byok.example:1"
+	_svc._on_http_availability_changed(false)
+	assert_eq(_starts(calls), 1, "control: a BYOK endpoint going quiet never starts the local model")
+	http._cleanup_probe()

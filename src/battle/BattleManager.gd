@@ -4059,6 +4059,18 @@ func _find_taunter(attacker: Combatant, targets: Array) -> Combatant:
 	return null
 
 
+## A monster's Taunt or Lure holds a hero as Provoke holds a monster: a single-target action aimed at a foe goes to the taunter.
+func _hero_taunt_lock(attacker: Combatant, target):
+	if attacker == null or not (attacker in player_party) or not is_instance_valid(target) or not (target in enemy_party):
+		return target
+	var foes: Array = enemy_party.filter(func(e): return is_instance_valid(e) and e.is_alive)
+	var taunter := _find_taunter(attacker, foes)
+	if taunter == null or taunter == target:
+		return target
+	battle_log_message.emit("[color=yellow]%s is taunted and turns on %s![/color]" % [attacker.combatant_name, taunter.combatant_name])
+	return taunter
+
+
 ## Assassin bites and a tank's plain swing never call _choose_target, so Provoke did not move them. Single-target hits aimed at the party retarget; self, allies, and multi-target rows stay.
 func _lock_action_to_taunter(combatant: Combatant, action: Dictionary, alive_enemies: Array) -> Dictionary:
 	if action.is_empty() or combatant == null:
@@ -6420,6 +6432,7 @@ func _execute_attack(attacker: Combatant, target) -> void:
 	attacker.spend_ap(1)
 	# Auto-retarget if original target is dead/invalid
 	var actual_target = _retarget_enemy(attacker, target)
+	actual_target = _hero_taunt_lock(attacker, actual_target)
 	## cover_ally passive. Also applied to SINGLE-TARGET offensive abilities in
 	## _execute_ability — this call is no longer the only one. Multi-target is
 	## still excluded (an area effect can't be body-blocked), as is a player
@@ -6818,6 +6831,8 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 	## is exactly as interposable as a basic attack, so it covers too. Multi-target
 	## still cannot: you can't body-block an area effect, which is the distinction
 	## the original "multi-target abilities don't sensibly cover" was reaching for.
+	if retargeted.size() == 1:
+		retargeted[0] = _hero_taunt_lock(caster, retargeted[0])
 	if is_offensive and retargeted.size() == 1:
 		retargeted[0] = _maybe_cover_ally(caster, retargeted[0])
 	if is_offensive:
