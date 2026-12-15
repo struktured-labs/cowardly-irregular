@@ -1250,6 +1250,15 @@ def silent_boss_scene_lines(sfx: dict, scenes: dict) -> dict:
     return out
 
 
+def web_ship_terms(deploy_sh: str) -> str:
+    cap = re.search(r"^PCK_LIMIT=(\d+)", deploy_sh, re.M)
+    kbps = re.search(r'^WEB_VOICE_KBPS="\$\{WEB_VOICE_KBPS:-(\w+)\}"', deploy_sh, re.M)
+    tier = ("voice ships at master" if kbps and kbps[1] == "0" else
+            f"voice ships at {kbps[1]} kbps, so this master-size estimate runs high" if kbps else
+            "voice tier unknown: no WEB_VOICE_KBPS default in tools/deploy_web.sh")
+    return f"{tier}, " + (f"{int(cap[1]):,} B cap" if cap else "cap unknown: no PCK_LIMIT in tools/deploy_web.sh")
+
+
 def silent_web_cost(sfx: dict, silent: dict, sizes: dict) -> dict:
     """{boss: bytes}: what recording its distinct silent lines would add to the web pck (voice ships at master). A clip is a
     fixed overhead plus a rate per spoken character, fitted over every recorded boss line on disk: held out one boss at a
@@ -2047,6 +2056,11 @@ def selftest() -> int:
          and "not in this repo either" in explain_404("x.wav", "Predefined voice file 'x.wav' not found.", False)
          and "COWIR_TTS_DEV=1" in explain_404("x.wav", "not found", True)
          and "COWIR_TTS_DEV" not in explain_404("x.wav", "Predefined voice file 'x.wav' not found.", True)),
+        ("the audit's web cap and voice tier are read from deploy_web.sh, a missing or changed one is said, and the real script still spells both",
+         web_ship_terms('PCK_LIMIT=199000000   # x\nWEB_VOICE_KBPS="${WEB_VOICE_KBPS:-0}"\n') == "voice ships at master, 199,000,000 B cap"
+         and web_ship_terms('PCK_LIMIT=150000000\nWEB_VOICE_KBPS="${WEB_VOICE_KBPS:-40}"\n') == "voice ships at 40 kbps, so this master-size estimate runs high, 150,000,000 B cap"
+         and web_ship_terms("") == "voice tier unknown: no WEB_VOICE_KBPS default in tools/deploy_web.sh, cap unknown: no PCK_LIMIT in tools/deploy_web.sh"
+         and "unknown" not in web_ship_terms((REPO / "tools" / "deploy_web.sh").read_text())),
         ("a perfect in-range take ends the search", seed_search_done(1.0, True, True, None)),
         ("a perfect take out of range does not end it", not seed_search_done(1.0, False, True, None) and not seed_search_done(1.0, True, False, None)),
         ("the first passing take does not end the search", not seed_search_done(0.985, True, True, 0)),
@@ -2330,12 +2344,13 @@ def main() -> int:
         print(f"{len(shadowed)} recording(s) shadowed by an earlier one.")
         scenes = {p.stem: json.loads(p.read_text()) for p in sorted((repo / "data" / "cutscenes").glob("*.json"))}
         silent = silent_boss_scene_lines(sfx, scenes)
+        deploy_sh = (repo / "tools" / "deploy_web.sh").read_text() if (repo / "tools" / "deploy_web.sh").is_file() else ""
         cost = silent_web_cost(sfx, silent, {e["file"]: (repo / e["file"]).stat().st_size for e in sfx.values()
                                              if isinstance(e, dict) and e.get("file") and (repo / e["file"]).is_file()})
         for who, rows in sorted(silent.items(), key=lambda x: (-len(x[1]), x[0])):
             print(f"SILENT     {len(rows):4}  {who:32}  ~{cost[who] / 1e6:4.2f} MB  e.g. {rows[0][0]}: {rows[0][1][:60]}")
         print(f"{sum(len(v) for v in silent.values())} cutscene line(s) from {len(silent)} voiced boss(es) with no recording (they play as blips);"
-              f" recording them all would add ~{sum(cost.values()) / 1e6:.1f} MB to the web pck (voice ships at master, 199,000,000 B cap).")
+              f" recording them all would add ~{sum(cost.values()) / 1e6:.1f} MB to the web pck ({web_ship_terms(deploy_sh)}).")
         near = near_name_speakers(sfx, scenes)
         for sp, (who, n) in sorted(near.items()):
             print(f"NEAR-NAME  {n:4}  {sp!r} is spelled almost like the voiced {who!r}")
