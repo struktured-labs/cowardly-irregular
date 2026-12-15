@@ -1007,6 +1007,15 @@ def keep_better_takes(results: list, repo: Path) -> list:
     return keep
 
 
+def insert_beside(sfx: dict, key: str, entry) -> dict:
+    stem = re.sub(r"_\d+$", "", key)
+    keys = list(sfx)
+    at = max((i for i, k in enumerate(keys) if re.sub(r"_\d+$", "", k) == stem), default=None)
+    if key in sfx or at is None:
+        return {**sfx, key: entry}
+    return {k: sfx[k] for k in keys[:at + 1]} | {key: entry} | {k: sfx[k] for k in keys[at + 1:]}
+
+
 def apply_to_repo(results: list[dict], repo: Path) -> None:
     sfx_dir = repo / "assets" / "audio" / "sfx"
     sfx_dir.mkdir(parents=True, exist_ok=True)
@@ -1018,7 +1027,10 @@ def apply_to_repo(results: list[dict], repo: Path) -> None:
         src = Path(r["ogg"])
         dest.write_bytes(src.read_bytes())
         new = manifest_entry(r)
-        sfx[r["key"]] = recast_entry(sfx[r["key"]], new, bool(r.get("respelled"))) if r.get("recast") and r["key"] in sfx else new
+        if r.get("recast") and r["key"] in sfx:
+            sfx[r["key"]] = recast_entry(sfx[r["key"]], new, bool(r.get("respelled")))
+        else:
+            sfx = manifest["sfx"] = insert_beside(sfx, r["key"], new)
         print(f"  wrote {dest.relative_to(repo)}  manifest key {r['key']}", flush=True)
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
     print(f"  updated {manifest_path.relative_to(repo)}", flush=True)
@@ -2052,6 +2064,11 @@ def selftest() -> int:
         ("the first passing take does not end the search", not seed_search_done(0.985, True, True, 0)),
         ("the recorder stages each missing voice from voice_refs once, never overwrites one, and names a voice it has no ref for",
          _stage_probe() == (["new.wav"], ["gone.wav"], b"server's own")),
+        ("a new line lands right after its own speaker's numbered keys, so two bosses' recordings touch different parts of the manifest",
+         list(insert_beside(insert_beside({"a_00": 1, "b_00": 2, "b_01": 3, "c": 4}, "b_02", 5), "b_03", 6)) == ["a_00", "b_00", "b_01", "b_02", "b_03", "c"]
+         and list(insert_beside({"a_00": 1, "c": 4}, "z_00", 9)) == ["a_00", "c", "z_00"]
+         and insert_beside({"b_00": 1, "c": 4}, "b_00", 7) == {"b_00": 7, "c": 4}
+         and list(insert_beside({"b_00": 1, "c": 4}, "b_00", 7)) == ["b_00", "c"]),
         ("a passing take keeps looking for EXTRA_SEEDS_AFTER_PASS more", not seed_search_done(0.97, True, True, EXTRA_SEEDS_AFTER_PASS - 1) and seed_search_done(0.97, True, True, EXTRA_SEEDS_AFTER_PASS)),
         ("with nothing passed yet, the search goes on", not seed_search_done(0.9, True, True, None)),
         ("a number heard as digits scores as the words it is", score_heard("Forty-seven complaints. Seven flagged red.", "47 complaints. 7 flagged red.") == 1.0),
