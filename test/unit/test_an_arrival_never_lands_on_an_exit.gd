@@ -10,6 +10,7 @@ const VILLAGES := "res://src/maps/villages"
 const ANCHORS := {"exit": "BaseVillage centres the Exit trigger on spawn_points[\"exit\"] (set in BaseVillage._build_derived_layers)"}
 
 var _vp: SubViewport = null
+var _anchor_res := {}
 
 
 func before_each() -> void:
@@ -137,22 +138,47 @@ func test_no_room_arrival_fires_an_exit() -> void:
 	assert_eq(r["bad"], [], "a room arrival lands on an exit: %s" % "; ".join(r["bad"]))
 
 
+## A line that sets or calls something named *spawn* with anchor `a`; spawn_points["exit"] / .get / .has only read the anchor.
+func _targets_anchor(line: String, a: String) -> bool:
+	if not _anchor_res.has(a):
+		_anchor_res[a] = RegEx.create_from_string('\\w*spawn\\w*"?\\s*[:=(]\\s*"%s"' % a)
+	return (_anchor_res[a] as RegEx).search(line) != null
+
+
+func _walk(dir: String, exts: Array, out: Array) -> void:
+	for f in DirAccess.get_files_at(dir):
+		if f.get_extension() in exts:
+			out.append(dir.path_join(f))
+	for d in DirAccess.get_directories_at(dir):
+		_walk(dir.path_join(d), exts, out)
+
+
+func test_the_anchor_scan_tells_a_delivery_from_the_anchor_itself() -> void:
+	assert_true(_targets_anchor('\texit_trans.target_spawn = "exit"', "exit"), "CONTROL: a .gd target_spawn line is a delivery")
+	assert_true(_targets_anchor('target_spawn = "exit"', "exit"), "CONTROL: a .tscn property line is a delivery")
+	assert_true(_targets_anchor('{"target_map": "harmonia_village", "spawn": "exit"}', "exit"), "CONTROL: a JSON spawn field is a delivery")
+	assert_true(_targets_anchor('\tscene.spawn_player_at("exit")', "exit"), "CONTROL: a spawn_player_at call is a delivery")
+	assert_false(_targets_anchor('\tif char == "X" and not spawn_points.has("exit"):', "exit"), "CONTROL: asking whether the anchor exists is not a delivery")
+	assert_false(_targets_anchor('\texit_trans.position = spawn_points.get("exit", Vector2(384, 608))', "exit"), "CONTROL: placing the Exit on the anchor is not a delivery")
+	assert_false(_targets_anchor('\t\tspawn_points["exit"] = exit_at', "exit"), "CONTROL: the anchor's own assignment is not a delivery")
+
+
 func test_nothing_sends_the_player_to_an_exit_anchor() -> void:
-	## The other half of the exemption: no source line names an anchor as the spawn a transition delivers to.
+	## The other half of the exemption: no script, scene, resource or data file names an anchor as a spawn to deliver to.
+	var files: Array = []
+	_walk("res://src", ["gd", "tscn", "tres"], files)
+	_walk("res://data", ["json"], files)
+	var kinds := {}
+	for f in files:
+		kinds[(f as String).get_extension()] = int(kinds.get((f as String).get_extension(), 0)) + 1
 	var offenders: Array = []
-	var scanned := 0
-	for dir in ["res://src/exploration", "res://src/maps/villages", "res://src/maps/interiors", "res://src/maps/dungeons", "res://src"]:
-		for f in DirAccess.get_files_at(dir):
-			if not f.ends_with(".gd"):
-				continue
-			scanned += 1
-			var lines := FileAccess.get_file_as_string(dir + "/" + f).split("\n")
-			for i in lines.size():
-				var line: String = lines[i]
-				if not (line.contains("target_spawn") or line.contains("spawn_player_at(")):
-					continue
-				for a in ANCHORS:
-					if line.contains('"%s"' % a):
-						offenders.append("%s:%d %s" % [f, i + 1, line.strip_edges()])
-	assert_gt(scanned, 50, "CONTROL: the source scan read the exploration and map scripts (%d)" % scanned)
+	for f in files:
+		var lines := FileAccess.get_file_as_string(f).split("\n")
+		for i in lines.size():
+			for a in ANCHORS:
+				if _targets_anchor(lines[i], a):
+					offenders.append("%s:%d %s" % [f, i + 1, (lines[i] as String).strip_edges().left(120)])
+	gut.p("  anchor scan read %s" % str(kinds))
+	assert_gt(int(kinds.get("gd", 0)), 300, "CONTROL: the scan walked src recursively (%d .gd)" % int(kinds.get("gd", 0)))
+	assert_gt(int(kinds.get("json", 0)), 20, "CONTROL: the scan read data's JSON (%d)" % int(kinds.get("json", 0)))
 	assert_eq(offenders, [], "a transition delivers the player to an exit anchor: %s" % "; ".join(offenders))
