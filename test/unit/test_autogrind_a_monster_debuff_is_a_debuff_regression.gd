@@ -117,12 +117,9 @@ func test_the_two_engines_handle_the_same_effect_set() -> void:
 	assert_gt(grind_at, 0, "CONTROL: the grind's applier must exist")
 	var grind_body: String = grind.substr(grind_at, grind.find("\nfunc ", grind_at + 1) - grind_at)
 	var missing: Array = []
-	for eff in ["attack_down", "defense_down", "speed_down", "magic_defense_down", "all_stats_down"]:
+	for eff in ["attack_down", "defense_down", "speed_down", "magic_defense_down", "magic_down", "all_stats_down"]:
 		if live_body.contains('"%s":' % eff) and not grind_body.contains('"%s":' % eff):
 			missing.append(eff)
-	## magic_down is absent from BOTH by agreement — if live adds it, this reds and says so.
-	if live_body.contains('"magic_down":') and not grind_body.contains('"magic_down":'):
-		missing.append("magic_down (live grew an arm for it — the declaration in both files is now stale)")
 	gut.p("    effects live handles that the grind does not: %s" % str(missing))
 	assert_eq(missing, [],
 		"live's stat-down applier handles an effect the grind's twin does not: %s" % str(missing))
@@ -133,7 +130,7 @@ func test_the_debuff_names_match_so_refresh_behaves_the_same() -> void:
 	## grind where live refreshes — two engines, same ability, diverging after the second cast.
 	var live: String = GdSource.code_of(LIVE)
 	var grind: String = GdSource.code_of(GRIND)
-	for nm in ["Armor Break", "Soul Sap", "Weaken", "Slow", "Despair (ATK)"]:
+	for nm in ["Armor Break", "Soul Sap", "Weaken", "Mind Fog", "Slow", "Despair (ATK)"]:
 		assert_true(live.contains('"%s"' % nm), "CONTROL: live must still use the name '%s'" % nm)
 		assert_true(grind.contains('"%s"' % nm),
 			"the grind uses a different debuff name than live for the same effect — add_debuff keys on the name, so one engine would stack where the other refreshes: '%s'" % nm)

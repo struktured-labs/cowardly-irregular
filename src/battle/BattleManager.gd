@@ -7305,6 +7305,9 @@ func _apply_stat_down(target: Combatant, effect: String, stat_modifier: float, d
 		"attack_down":
 			target.add_debuff("Weaken", "attack", stat_modifier, duration)
 			battle_log_message.emit("[color=%s]%s is weakened![/color] (ATK -%d%% for %d turns)" % [AccessibilityPalette.penalty_bbcode(), target.combatant_name, int((1.0 - stat_modifier) * 100), duration])
+		"magic_down":
+			target.add_debuff("Mind Fog", "magic", stat_modifier, duration)
+			battle_log_message.emit("[color=%s]%s's mind fogs over![/color] (MAG -%d%% for %d turns)" % [AccessibilityPalette.penalty_bbcode(), target.combatant_name, int((1.0 - stat_modifier) * 100), duration])
 		"speed_down":
 			target.add_debuff("Slow", "speed", stat_modifier, duration)
 			battle_log_message.emit("[color=%s]%s slows down![/color] (SPD -%d%% for %d turns)" % [AccessibilityPalette.penalty_bbcode(), target.combatant_name, int((1.0 - stat_modifier) * 100), duration])

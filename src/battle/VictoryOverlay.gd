@@ -73,6 +73,8 @@ const PROMPT_GAP := 4.0
 var _scene = null
 var _one_shot_rank: String = ""
 var _snaps: Array[Callable] = []
+var _prompt: Label = null  # the Confirm prompt, re-derived in place on a pad or binding change
+var _prompt_continues := false  # false while the tally counts ("skip"), true once it has settled ("continue")
 var _tweens: Array[Tween] = []
 ## A fast win's EXP fills: real-time, outside _tweens, so the built-complete overlay does not snap them away.
 var _quick_tweens: Array[Tween] = []
@@ -1643,6 +1645,13 @@ func _confirm_token() -> String:
 	return hint if hint != "" else KeyLabel.first_key("ui_accept", "Confirm")
 
 
+## In place: the prompt's box and its blink tween stay; only the button it names is re-derived.
+func _refresh_prompt_for_pad() -> void:
+	if _prompt == null or not is_instance_valid(_prompt):
+		return
+	_prompt.text = ("%s: continue" % _confirm_token()) if _prompt_continues else tally_prompt(_confirm_token())
+
+
 static func tally_prompt(tok: String) -> String:
 	return "%s: skip" % tok
 
@@ -1659,12 +1668,15 @@ func _build_prompt() -> void:
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(prompt)
+	_prompt = prompt
+	PadCaptionRefresh.watch(self, _refresh_prompt_for_pad)  # it waits on Confirm for as long as the player likes
 	var vp := get_viewport_rect().size
 	# Bottom-centre above the hint bar; it sat at 11px grey on the grass under the party panel's corner.
 	prompt.size = Vector2(320.0, 0.0)
 	prompt.position = Vector2((vp.x - 320.0) / 2.0, _prompt_rect.position.y if _prompt_rect.has_area() else vp.y - PROMPT_REST)
 	_snaps.append(func() -> void:
 		if is_instance_valid(prompt):
+			_prompt_continues = true
 			prompt.text = "%s: continue" % _confirm_token()
 			prompt.modulate.a = 1.0)
 	var blink := create_tween()  # untracked: an endless loop must not hold the cascade open
