@@ -205,3 +205,29 @@ func test_the_editor_rebuilds_on_a_rebind_and_defers_under_the_composer() -> voi
 	_editor._rule_composer_overlay = null
 	_editor._pad_change_pending = false
 
+
+## Arm 8: the console hears a rebind too (no pad event fires for one), and keeps an open options ring.
+func test_the_console_rebuilds_on_a_rebind_and_spares_an_open_ring() -> void:
+	_ui.visible = true
+	var before: Array = []
+	for c in _ui.get_children():
+		before.append(c.get_instance_id())
+	InputProfileManager.bindings_changed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var after: Array = []
+	for c in _ui.get_children():
+		after.append(c.get_instance_id())
+	assert_ne(before, after, "the bindings changed and the console kept its build-time captions")
+
+	var ring := Control.new()
+	_ui.add_child(ring)
+	_ui._options_ring = ring
+	InputProfileManager.bindings_changed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_true(is_instance_valid(ring) and not ring.is_queued_for_deletion(), "a rebind rebuilt the console under an open options ring")
+	assert_true(_ui._pad_change_pending, "the skipped rebuild was not remembered")
+	_ui._options_ring = null
+	_ui._pad_change_pending = false
+

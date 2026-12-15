@@ -254,10 +254,16 @@ func _ready() -> void:
 	## Node-lifetime, not the autogrind-signal lifetime: the captions matter whenever this console
 	## exists, not only while a grind is wired. Godot disconnects Input for us when we are freed.
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+	InputProfileManager.bindings_changed.connect(_on_bindings_changed)  # a rebind, a profile cycle, the Nintendo toggle: no pad event fires
 
 
 ## Both paths that make this console visible again end in _build_ui, so a pad that arrives while it
 ## is HIDDEN needs nothing — the next show re-derives.
+## Same rebuild, same hidden-console skip and options-ring deferral as a pad change.
+func _on_bindings_changed() -> void:
+	_on_joy_connection_changed(-1, false)
+
+
 func _on_joy_connection_changed(_device: int, _connected: bool) -> void:
 	if not is_inside_tree() or not visible:
 		return
