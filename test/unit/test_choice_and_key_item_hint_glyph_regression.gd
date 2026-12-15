@@ -90,3 +90,78 @@ func test_the_popup_names_no_cap_when_no_pad_is_attached() -> void:
 		"control: the POPUP still gets its cap for an explicitly NAMED device, so the guard is keyed to pad ABSENCE and not to the argument being omitted")
 	assert_eq(DialogueChoiceMenu.hint_text(true), "[Enter/Click] Confirm    [Esc/RClick] Cancel    (↑↓/D-pad)",
 		"control: the choice menu beside it already drops its cap with no pad — this is the shape the popup now matches")
+
+
+## A pad plugged in while a choice is open: the open menu re-derives its hint and keeps the highlighted row, with one panel and one backdrop.
+func test_an_open_choice_menu_rebuilds_its_hint_on_a_pad_change() -> void:
+	var layer := CanvasLayer.new()
+	add_child_autofree(layer)
+	var menu := DialogueChoiceMenu.new()
+	layer.add_child(menu)
+	menu.present(["Ask about the mill.", "Ask about the river.", "Farewell."])
+	await get_tree().process_frame
+	menu._selection = 1
+	menu._highlight()
+	var old_panel: Control = menu._panel
+	menu._hint_label.text = "STALE"
+	assert_eq(menu._hint_label.text, "STALE", "CONTROL: the sentinel is on the open hint")
+	InputProfileManager.input_device_changed.emit(false)
+	for _i in 3:
+		await get_tree().process_frame
+	assert_ne(menu._panel, old_panel, "a pad change left the open menu's panel as it was")
+	assert_eq(menu._hint_label.text, DialogueChoiceMenu.hint_text(menu.cancellable), "a pad change left the open choice hint naming the old buttons")
+	assert_eq(menu._selection, 1, "a pad change moved the highlighted choice")
+	var panels := 0
+	var dims := 0
+	for c in menu.get_children():
+		if c.is_queued_for_deletion():
+			continue
+		if c is ColorRect:
+			dims += 1
+		elif c is Control:
+			panels += 1
+	assert_eq([panels, dims], [1, 1], "a rebuild must leave one panel and one backdrop, not stack them")
+	menu.dismiss()
+	await get_tree().process_frame
+
+
+## A cutscene or an LLM conversation places the menu below its prompt ONCE, at open, and makes a story choice uncancellable: a pad change keeps both.
+func test_a_placed_story_choice_keeps_its_place_and_its_lock_across_a_pad_change() -> void:
+	var layer := CanvasLayer.new()
+	add_child_autofree(layer)
+	var menu := DialogueChoiceMenu.new()
+	menu.cancellable = false
+	layer.add_child(menu)
+	menu.present(["Trust the Arbiter.", "Refuse."])
+	await get_tree().process_frame
+	var default_top: float = menu._panel.position.y
+	menu._panel.position.y = default_top + 137.0
+	InputProfileManager.input_device_changed.emit(false)
+	for _i in 3:
+		await get_tree().process_frame
+	assert_eq(menu._panel.position.y, default_top + 137.0, "a pad change put a placed choice menu back over its prompt")
+	assert_false(menu.cancellable, "a pad change made a story choice cancellable")
+	assert_false(menu._hint_label.text.contains("Cancel"), "a pad change offered Cancel on a story choice")
+	assert_eq(menu._hint_label.text, DialogueChoiceMenu.hint_text(false), "the rebuilt hint is the uncancellable one")
+	menu.dismiss()
+	await get_tree().process_frame
+
+
+## A carried top that no longer fits (the new hint wraps to a longer panel) is lifted until the panel's bottom is on screen, and no further.
+func test_a_carried_top_that_no_longer_fits_is_lifted_onto_the_screen() -> void:
+	var layer := CanvasLayer.new()
+	add_child_autofree(layer)
+	var menu := DialogueChoiceMenu.new()
+	layer.add_child(menu)
+	menu.present(["Ask about the mill.", "Farewell."])
+	await get_tree().process_frame
+	var vp_h: float = menu.get_viewport_rect().size.y
+	var h: float = menu._panel.size.y
+	assert_gt(h, 0.0, "CONTROL: the panel has a height")
+	menu._panel.position.y = vp_h - h + 40.0
+	InputProfileManager.input_device_changed.emit(false)
+	for _i in 3:
+		await get_tree().process_frame
+	assert_almost_eq(menu._panel.position.y + menu._panel.size.y, vp_h, 0.5, "a rebuilt panel taller than its carried top allows must end at the screen's bottom edge")
+	menu.dismiss()
+	await get_tree().process_frame
