@@ -2210,6 +2210,17 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 							_last_cast_id = ""
 							_last_cast_caster = null
 						break
+					elif effect == "summon_clone":
+						## Twin of live's summon_clone arm + BattleScene._on_monster_summoned: the same build, cap and side; the clone acts from the next round, as live's does.
+						if caster.has_meta("monster_type"):
+							if _enemy_party.filter(func(e): return is_instance_valid(e) and e.is_alive).size() >= BattleManager.MAX_FIELD_ENEMIES:
+								_log("%s tries to fork, but there is no room on the field" % caster.combatant_name)
+							else:
+								var clone: Combatant = BattleEnemySpawner.build_summon(str(caster.get_meta("monster_type")), BattleEnemySpawner.summon_names_taken(_enemy_party))
+								if clone != null:
+									_enemy_party.append(clone)
+									_log("%s forks a copy of itself! (%s)" % [caster.combatant_name, clone.combatant_name])
+						break
 					elif effect == "copy_last_ability":
 						## Twin of live's _replay_last_ability: free, silence still refuses, aimed by BattleManager.replay_targets.
 						if _last_party_cast_id == "":

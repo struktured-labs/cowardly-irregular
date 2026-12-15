@@ -9515,49 +9515,21 @@ func _show_victory_results() -> void:
 ## die (struktured 2026-11-29), so their letters free up; original encounter KOs still listed
 ## as DEFEATED keep their letter so a new summon cannot mint a duplicate row.
 static func summon_names_taken(enemies: Array) -> Array:
-	var out: Array = []
-	for e in enemies:
-		if is_instance_valid(e) and BattleUIManager.lists_enemy_in_status_panel(e):
-			out.append(str(e.combatant_name))
-	return out
+	return BattleEnemySpawnerClass.summon_names_taken(enemies)
 
 
 static func pick_summon_name(base_name: String, taken: Array) -> String:
-	if taken.is_empty():
-		return base_name
-	var used: Dictionary = {}
-	for n in taken:
-		var s := str(n)
-		if s == base_name:
-			used[""] = true
-			continue
-		used[s.trim_prefix(base_name).strip_edges()] = true
-	for letter in ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"]:
-		if not used.has(letter):
-			return base_name + " " + letter
-	var i := 2
-	while used.has(str(i)):
-		i += 1
-	return base_name + " " + str(i)
+	return BattleEnemySpawnerClass.pick_summon_name(base_name, taken)
 
 
 func _on_monster_summoned(monster_type: String, summoner: Combatant) -> void:
 	"""Handle monster summon - spawn new enemy mid-battle"""
-	var monster_data: Dictionary = BattleEnemySpawnerClass.resolve_summon_record(monster_type)
-	if monster_data.is_empty():
+	## Built by the spawner, which the grind's Clone Self uses too, so a summon is one creature on both engines.
+	var enemy: Combatant = BattleEnemySpawnerClass.build_summon(monster_type, summon_names_taken(test_enemies))
+	if enemy == null:
 		push_warning("Unknown monster type for summon: %s" % monster_type)
 		return
-
-	# Create the new enemy
-	var enemy = Combatant.new()
-	var stats = monster_data["stats"].duplicate()
-
-	stats["name"] = pick_summon_name(str(monster_data["name"]), summon_names_taken(test_enemies))
-
-	enemy.initialize(stats)
 	add_child(enemy)
-	enemy.set_meta("monster_type", monster_type)
-	enemy.set_meta("summoned", true)
 	var summon_flags: Dictionary = BattleManager.take_pending_summon_flags()
 	if bool(summon_flags.get("cheese_wall", false)):
 		enemy.set_meta("cheese_wall", true)
@@ -9565,16 +9537,6 @@ func _on_monster_summoned(monster_type: String, summoner: Combatant) -> void:
 		if wall_for != null:
 			enemy.set_meta("cheese_wall_for", wall_for)
 		enemy.set_meta("cheese_wall_index", int(summon_flags.get("cheese_wall_index", 0)))
-
-	# Add weaknesses/resistances
-	for weakness in monster_data.get("weaknesses", []):
-		enemy.elemental_weaknesses.append(str(weakness))
-	for resistance in monster_data.get("resistances", []):
-		enemy.elemental_resistances.append(str(resistance))
-	# Catalog species carry their kit; the hardcoded roster does not, and must not pick one up.
-	var kit: Variant = monster_data.get("abilities", [])
-	if kit is Array and not (kit as Array).is_empty():
-		enemy.job = {"abilities": (kit as Array).duplicate(), "name": str(monster_data.get("name", monster_type))}
 
 	# Bind signals using enemy reference — find index at call time to avoid stale index
 	enemy.hp_changed.connect(func(old_val, new_val): _on_summon_hp_changed(enemy, old_val, new_val))
@@ -9589,7 +9551,7 @@ func _on_monster_summoned(monster_type: String, summoner: Combatant) -> void:
 	BattleManager.enemy_party.append(enemy)
 	BattleManager.all_combatants.append(enemy)
 
-	_present_summoned_enemy(enemy, monster_type, new_idx, str(stats["name"]))
+	_present_summoned_enemy(enemy, monster_type, new_idx, enemy.combatant_name)
 
 
 func _present_summoned_enemy(enemy: Combatant, monster_type: String, new_idx: int, display_name: String) -> void:
