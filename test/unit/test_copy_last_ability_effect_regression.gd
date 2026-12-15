@@ -8,7 +8,7 @@ extends GutTest
 ##
 ## Implementation: BattleManager tracks _last_ability_cast_id +
 ## _last_ability_cast_caster. _execute_ability updates them for any
-## non-mimic cast. The copy_last_ability arm replays the tracked
+## non-mimic cast (a party cast also fills _last_party_cast_id, which Mimic replays). The copy_last_ability arm replays the tracked
 ## ability via _execute_ability with the mimic caster as the source.
 ## Skipping mimic_ability itself in the tracker prevents a mimic of
 ## a mimic from infinite-recursing.
@@ -48,8 +48,10 @@ func test_execute_ability_records_cast() -> void:
 	var body: String = src.substr(fn_idx, next_fn - fn_idx) if next_fn > 0 else src.substr(fn_idx)
 	assert_true(body.contains("_last_ability_cast_id = ability_id"),
 		"_execute_ability must record the cast for the mimic path")
-	assert_true(body.contains("if ability_id != \"mimic_ability\""),
+	assert_true(body.contains("if records_as_last_cast(ability)"),
 		"recording must skip mimic_ability itself to prevent infinite recursion")
+	assert_true("copy_last_ability" in BattleManager.READS_LAST_CAST_EFFECTS,
+		"the skip names Mimic's effect, so a mimic of a mimic cannot recurse")
 
 
 ## Was a 1200-char source window from the arm — a claim about WHERE the code sits, which failed a correct move into the shared _replay_last_ability. Assert the replay happens instead.
@@ -64,6 +66,7 @@ func test_copy_last_ability_arm_exists() -> void:
 	var seen: Array[String] = []
 	bm.battle_log_message.connect(func(m): seen.append(str(m)))
 	bm._last_ability_cast_id = "fire"
+	bm._last_party_cast_id = "fire"
 	bm._execute_meta_ability(caster, {"id": "x", "meta_effect": "copy_last_ability"}, [])
 	var announced := false
 	for m in seen:
@@ -82,6 +85,7 @@ func test_the_ability_can_actually_reach_the_handler() -> void:
 	var seen: Array[String] = []
 	bm.battle_log_message.connect(func(m): seen.append(str(m)))
 	bm._last_ability_cast_id = "fire"
+	bm._last_party_cast_id = "fire"
 	var raw: String = FileAccess.get_file_as_string("res://data/abilities.json")
 	var data: Dictionary = JSON.parse_string(raw)
 	var mimic: Dictionary = data["mimic_ability"]

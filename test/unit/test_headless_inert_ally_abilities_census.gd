@@ -123,6 +123,11 @@ func _inert_ids() -> Array[String]:
 			target.add_status("blind", 3)
 		resolver._player_party = [caster, target]
 		resolver._enemy_party = []
+		## Mimic and Rules Lawyer act on the cast before them; with none they correctly do nothing, so give them the target's Cure.
+		if _effect_of(ability_id) in BattleManager.READS_LAST_CAST_EFFECTS:
+			resolver._last_cast_id = "cure"
+			resolver._last_cast_caster = target
+			resolver._last_party_cast_id = "cure"
 		var before := _fingerprint(target)
 		resolver._resolve_ability(caster, ability_id, [target])
 		if _fingerprint(target) == before:

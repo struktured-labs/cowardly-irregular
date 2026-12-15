@@ -135,6 +135,7 @@ func _caster() -> Combatant:
 func test_mimic_announces_the_replay_when_something_was_cast() -> void:
 	var bm := _bm()
 	bm._last_ability_cast_id = "fire"
+	bm._last_party_cast_id = "fire"
 	var seen: Array[String] = []
 	bm.battle_log_message.connect(func(m): seen.append(str(m)))
 	bm._execute_support_ability(_caster(), {"id": "mimic_ability", "effect": "copy_last_ability"}, [])
@@ -149,6 +150,7 @@ func test_mimic_announces_the_replay_when_something_was_cast() -> void:
 func test_mimic_with_nothing_to_copy_says_so_rather_than_warning() -> void:
 	var bm := _bm()
 	bm._last_ability_cast_id = ""
+	bm._last_party_cast_id = ""
 	var seen: Array[String] = []
 	bm.battle_log_message.connect(func(m): seen.append(str(m)))
 	bm._execute_support_ability(_caster(), {"id": "mimic_ability", "effect": "copy_last_ability"}, [])
