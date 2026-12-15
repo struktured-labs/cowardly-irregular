@@ -264,3 +264,48 @@ func test_a_class_name_and_a_different_autoload_name_are_both_searched() -> void
 		_input_not_found("by class_name", line)
 		return
 	assert_gt(by_name, 100, "only %d tests reached by SoundManager's names; the autoload name alone reached ~311: %s" % [by_name, line])
+
+
+## test/unit/helpers/pre_ready_sidecar_fixture.sh builds a throwaway repo under tmp/ with one commit adding an asset, and prints
+## the real sweep's --list output then EC=. Modes: bare (no .import), sidecar (tracked), ignored (gitignored on purpose).
+const SIDECAR_FIXTURE := "test/unit/helpers/pre_ready_sidecar_fixture.sh"
+
+
+func _fixture(mode: String) -> String:
+	var out: Array = []
+	var root := ProjectSettings.globalize_path("res://").trim_suffix("/")
+	OS.execute("bash", ["-c", "cd %s && bash %s %s 2>&1" % [_q(root), SIDECAR_FIXTURE, mode]], out, true)
+	return "\n".join(out)
+
+
+## sfx #766 and overworld #775 reached READY with a new asset and no committed .import: a local --import wrote one, so the
+## lane's own run was green. The sweep now asks tools/check_new_assets_have_sidecars.sh, the fold gate's own definition.
+func test_a_new_asset_without_its_import_is_refused_before_anything_runs() -> void:
+	var text := _fixture("bare")
+	assert_true(text.contains("EC=5"), "a new asset with no committed .import was not refused with exit 5:\n%s" % text)
+	assert_true(text.contains("MISSING  assets/x/new.png.import"), "the refusal does not name the missing .import:\n%s" % text)
+	assert_false(text.contains("distinct guards") or text.contains("no tree guard"), "it derived guards instead of refusing first:\n%s" % text)
+
+
+## CONTROL: the same commit with its .import tracked goes straight through, so the refusal above is about the sidecar.
+func test_a_new_asset_with_its_import_is_not_refused() -> void:
+	var text := _fixture("sidecar")
+	assert_true(text.contains("EC=0"), "a new asset WITH its committed .import was refused:\n%s" % text)
+	assert_false(text.contains("MISSING"), "a tracked .import was reported missing:\n%s" % text)
+	assert_true(text.contains("every one has a committed .import"), "CONTROL: the sidecar tool's verdict is not in the output, so it never ran:\n%s" % text)
+
+
+## A sidecar gitignored on purpose (Godot mints a uid per worktree for *_sdxl/hero_reference.png) is exempt, as at the fold.
+func test_a_deliberately_ignored_sidecar_is_not_refused() -> void:
+	var text := _fixture("ignored")
+	assert_true(text.contains("EC=0"), "an asset whose .import is gitignored on purpose was refused:\n%s" % text)
+
+
+## test/isolated runs at publish and in the fold pre-gate, never in this sweep: .896 tagged green and its publish was
+## BLOCKED by test_movement_isolation after #758 moved OverworldPlayer's collider. The sweep must name that file.
+func test_a_src_script_an_isolated_test_names_is_flagged_publish_only() -> void:
+	var text := _list("src/exploration/OverworldPlayer.gd")
+	assert_true(text.contains("PUBLISH-ONLY test/isolated/test_movement_isolation.gd names src/exploration/OverworldPlayer.gd"),
+		"the isolated consumer of OverworldPlayer.gd was not named:\n%s" % text)
+	var control := _list("src/battle/BattleManager.gd")
+	assert_false(control.contains("PUBLISH-ONLY"), "CONTROL: BattleManager.gd, which no isolated test names, was flagged:\n%s" % control)
