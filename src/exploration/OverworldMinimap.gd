@@ -30,6 +30,9 @@ var _label_rects: Array[Rect2] = []
 var _marker_rects: Array[Rect2] = []
 var _labels: Array[Label] = []
 var _player_ref: Node2D
+var _transitions: Dictionary = {}
+var _tile_size: int = 32
+var _last_atlas_tile := Vector2i(-1, -1)  ## the World Map is told only when the party reaches a new tile
 var _map_width: float
 var _map_height: float
 
@@ -86,6 +89,8 @@ func setup(parent: Node, player: Node2D, map_w: int, map_h: int, tile_size: int,
 	_player_ref = player
 	_map_width = float(map_w * tile_size)
 	_map_height = float(map_h * tile_size)
+	_transitions = transitions
+	_tile_size = tile_size
 
 	_canvas = CanvasLayer.new()
 	_canvas.name = "Minimap"
@@ -202,7 +207,7 @@ func _exit_tree() -> void:
 		GameState.text_size_scale_changed.disconnect(_on_text_size_changed)
 
 
-func _get_dot_type(key: String) -> String:
+static func _get_dot_type(key: String) -> String:
 	# Castle BEFORE the generic "entrance" arm — castle_entrance rendered as an unlabeled
 	# green village dot for two weeks and read as "the castle is not on the map".
 	if "castle" in key:
@@ -329,6 +334,10 @@ func update(player_pos: Vector2) -> void:
 		return
 	var map_pos = _world_to_minimap(player_pos)
 	_player_dot.position = map_pos - Vector2(PLAYER_DOT_SIZE / 2, PLAYER_DOT_SIZE / 2)
+	var tile := Vector2i(floori(player_pos.x / _tile_size), floori(player_pos.y / _tile_size))
+	if tile != _last_atlas_tile:
+		_last_atlas_tile = tile
+		WorldAtlas.reveal(int(GameState.current_world), tile, _transitions, _tile_size)
 
 	# Pulse objective marker
 	if _objective_dot:
