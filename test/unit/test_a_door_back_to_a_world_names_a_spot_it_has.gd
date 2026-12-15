@@ -45,9 +45,16 @@ func after_each() -> void:
 	await get_tree().process_frame
 
 
-## The built scene, or null for a script that is not a Node (the map folders hold a few helpers).
+## True when a script's own source says it is not a scene, so it holds no door (InteriorPlacementSweep today).
+func _declares_non_node(path: String) -> bool:
+	return RegEx.create_from_string("(?m)^extends\\s+(RefCounted|Resource|Object)\\b").search(FileAccess.get_file_as_string(path)) != null
+
+
+## The built scene, or null when it did not load or did not make a Node; the caller judges which.
 func _build(path: String) -> Node:
 	var res = load(path)
+	if res == null:
+		return null
 	var made = res.instantiate() if res is PackedScene else res.new()
 	if not (made is Node):
 		return null
@@ -100,9 +107,15 @@ func test_every_door_to_a_world_names_a_spot_that_world_has() -> void:
 	var doors := 0
 	var built := 0
 	var bad: Array = []
+	var skipped: Array = []
+	var unbuilt: Array = []
 	for path in sources:
+		if _declares_non_node(path):
+			skipped.append(path.get_file())
+			continue
 		var scene: Node = await _build(path)
 		if scene == null:
+			unbuilt.append(path.get_file())
 			continue
 		built += 1
 		for d in _doors_to_worlds(scene):
@@ -112,5 +125,7 @@ func test_every_door_to_a_world_names_a_spot_that_world_has() -> void:
 		scene.free()
 		await get_tree().process_frame
 	gut.p("  %d doors to a world across %d scenes built of %d scripts" % [doors, built, sources.size()])
+	assert_eq(unbuilt, [], "a map script did not build, so its doors went unjudged: %s" % ", ".join(unbuilt))
+	assert_eq(built + skipped.size(), sources.size(), "CONTROL: every script was built or skipped by its own declaration (skipped: %s)" % ", ".join(skipped))
 	assert_gt(doors, 15, "CONTROL: doors to the overworlds were found")
 	assert_eq(bad, [], "a door to a world names a spot that world does not build: %s" % "; ".join(bad))
