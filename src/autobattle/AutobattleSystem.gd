@@ -592,8 +592,8 @@ func validate_rule(rule: Dictionary, deep_check_character_id: String = "") -> Ar
 		return errors
 	## ⛔ A RULE-LEVEL `logic` OTHER THAN "AND" IS REFUSED, BECAUSE THE LIVE EVALUATOR
 	## IGNORES THE KEY. `_evaluate_grid_rule` hard-ANDs its conditions and never reads
-	## `logic`; the only function that honours it, `_evaluate_rule`, is dead (its own
-	## comment says so, and it has no caller in src/). `create_rule` writes
+	## `logic`; the only function that honoured it, `_evaluate_rule`, was dead and is
+	## retired (see the RETIRED note above `_get_default_action`). `create_rule` writes
 	## `"logic": "AND"`, so the key IS part of the shared format — which is why a
 	## hand-edited or imported script could carry "OR", validate clean, and then fire
 	## only when EVERY condition held. Silently inverted, not rejected.
@@ -2598,10 +2598,9 @@ func add_rule(script: Dictionary, rule: Dictionary) -> void:
 ##
 ## It was also the last writer of the rule-level `logic` key, which `validate_rule` now
 ## refuses on any value but "AND": a builder stamping a key the validator rejects is a
-## contradiction to leave in a public API. The matching reader, `_evaluate_rule`, is the
-## other half of the same fossil and is likewise dead: nothing in src/ CALLS it, only its
-## own definition declares it. It is left in place HERE only to keep this change to one
-## symbol; removing a function and rewriting its last reader are two reviews, not one.
+## contradiction to leave in a public API. The matching reader, `_evaluate_rule`, was the
+## other half of the same fossil and was retired separately (the RETIRED note above
+## `_get_default_action`).
 ##
 ## If a rule builder is wanted again, build the GRID shape and assert it against
 ## `validate_rule` in the same test — see `test_a_builder_emits_what_the_validator_accepts`.
