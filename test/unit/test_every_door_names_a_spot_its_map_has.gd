@@ -127,6 +127,7 @@ func test_every_door_names_a_spot_its_map_has() -> void:
 	var keys: Array = paths.keys()
 	keys.sort()
 	var spots := {}
+	var crystals: Array = []
 	var doors: Array = []
 	var unbuilt: Array = []
 	var skipped := 0
@@ -141,6 +142,8 @@ func test_every_door_names_a_spot_its_map_has() -> void:
 		var sp = scene.get("spawn_points")
 		spots[path] = (sp as Dictionary).keys() if sp is Dictionary else []
 		for n in scene.find_children("*", "Area2D", true, false):
+			if n is SavePoint:
+				crystals.append(path)
 			if n is AreaTransition:
 				doors.append([(path as String).get_file(), str(n.name), n.target_map, n.target_spawn])
 		scene.free()
@@ -172,3 +175,15 @@ func test_every_door_names_a_spot_its_map_has() -> void:
 			tp_bad.append("%s spot '%s'" % [id, e.get("spawn", "")])
 	gut.p("  teleport: %d of %d destinations judged" % [tp_judged, dests.size()])
 	assert_eq(tp_bad, [], "a teleport destination names a spot its map does not build: %s" % "; ".join(tp_bad))
+	## A crystal makes its map a fast-travel destination, and FastTravelMenu.spot_for names where you arrive.
+	var ft_bad: Array = []
+	var ft_judged := 0
+	for id in table:
+		if not crystals.has(table[id]):
+			continue
+		ft_judged += 1
+		if not (spots[table[id]] as Array).has(FastTravelMenu.spot_for(id)):
+			ft_bad.append("%s spot '%s'" % [id, FastTravelMenu.spot_for(id)])
+	gut.p("  fast travel: %d crystal maps judged" % ft_judged)
+	assert_gt(ft_judged, 10, "CONTROL: maps that build a save crystal were found")
+	assert_eq(ft_bad, [], "a fast travel to a crystal's map names a spot it does not build: %s" % "; ".join(ft_bad))

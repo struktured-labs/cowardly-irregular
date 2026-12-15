@@ -87,6 +87,14 @@ func _refresh_for_pad() -> void:
 	_build_ui()
 
 
+## The spot a fast travel to map_id arrives at: its teleport entry's spot, else "default".
+static func spot_for(map_id: String) -> String:
+	for dest in TeleportMenu.DESTINATIONS:
+		if dest["id"] == map_id:
+			return str(dest.get("spawn", "default"))
+	return "default"
+
+
 func _collect_rows() -> void:
 	_rows.clear()
 	var meta: Dictionary = {}
@@ -98,7 +106,7 @@ func _collect_rows() -> void:
 			continue
 		var m: Dictionary = meta.get(map_id, {})
 		var label: String = m.get("label", str(map_id).replace("_", " ").capitalize())
-		var spawn: String = m.get("spawn", "default")
+		var spawn: String = spot_for(map_id)
 		var cost: int = travel_cost(current_map_id, map_id)
 		_rows.append({"id": map_id, "label": label, "spawn": spawn,
 			"cost": cost, "affordable": gold >= cost})
