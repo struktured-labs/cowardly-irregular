@@ -1435,9 +1435,15 @@ def boss_scene_jobs(speakers: list, sfx: dict, scenes: dict, tuning: dict) -> tu
                 ref = re.search(r"voice_refs/(\S+?\.wav)", str(e.get("voice", "")))
                 got = re.search(r"exaggeration ([\d.]+) cfg ([\d.]+)", str(e.get("model", "")))
                 cast.setdefault((ref.group(1), got[1], got[2]) if ref and got else None, []).append((k, e))
-        if len(cast) != 1 or None in cast:
-            raise SystemExit(f"--boss-scenes cannot cast {who!r}: its recorded lines name {len(cast)} voice/delivery pair(s), not one")
-        (wav, ex, cfg), recs = next(iter(cast.items()))
+        if None in cast:
+            raise SystemExit(f"--boss-scenes cannot cast {who!r}: a recorded line names no voice_refs/ file or no exaggeration/cfg")
+        if len({w for w, _ex, _cfg in cast}) != 1:
+            raise SystemExit(f"--boss-scenes cannot cast {who!r}: its recorded lines use {len({w for w, _ex, _cfg in cast})} voices, not one")
+        everyone = sorted(r for v in cast.values() for r in v)
+        (wav, ex, cfg), recs = max(cast.items(), key=lambda x: len(x[1]))
+        if len(recs) * 2 <= len(everyone):
+            raise SystemExit(f"--boss-scenes cannot cast {who!r}: no delivery is used by most of its {len(everyone)} recorded lines")
+        recs = everyone
         if any(b in wav or any(b in k for k, _ in recs) for b in BOSS_RECAST_BARRED):
             raise SystemExit(f"--boss-scenes will not render {who!r}: Glacius is not to be recorded")
         stem = re.sub(r"_\d+$", "", recs[0][0])
@@ -1849,13 +1855,28 @@ def _boss_rec(key: str, line: str, who: str, wav: str, ex: str = "0.4") -> tuple
 
 
 _SCENE_FIX = (dict([_boss_rec("boss_line_arb_00", "Pop quiz.", "Arbiter", "arb.wav"), _boss_rec("boss_line_arb_01", "Wrong.", "Arbiter", "arb.wav"),
-                    _boss_rec("boss_line_two_00", "A.", "Two", "t1.wav"), _boss_rec("boss_line_two_01", "B.", "Two", "t2.wav"),
+                    _boss_rec("boss_line_two_00", "A.", "Two", "t1.wav"), _boss_rec("boss_line_two_01", "B.", "Two", "t2.wav"), _boss_rec("boss_line_two_02", "E.", "Two", "t1.wav"),
                     _boss_rec("boss_line_ice_dragon_00", "Cold.", "Glacius", "ice_dragon.wav")]),
               {"w2_a": {"steps": [{"speaker": "Arbiter", "text": "Order."}, {"speaker": "Arbiter", "text": "Wrong."},
                                   {"speaker": "Arbiter", "text": "The Arbiter sighs. 'Again.'"}, {"speaker": "Two", "text": "C."},
                                   {"speaker": "Glacius", "text": "Colder."}]},
                "w2_b": {"steps": [{"speaker": "Arbiter", "text": "Grade: F."}, {"speaker": "Arbiter", "text": "Order."}]}},
               {})
+
+
+def _cast_exags(who: list, sfx: dict, scenes: dict) -> list:
+    try:
+        return [j["meta"]["exag"] for j in boss_scene_jobs(who, sfx, scenes, {})[0]]
+    except SystemExit as e:
+        return [str(e)]
+
+
+def _scene_refusal_in(who: str, sfx: dict) -> str:
+    try:
+        boss_scene_jobs([who], sfx, {"s": {"steps": [{"speaker": who, "text": "Z."}]}}, {})
+    except SystemExit as e:
+        return str(e)
+    return ""
 
 
 def _scene_refusal(who: str) -> str:
@@ -2087,10 +2108,15 @@ def selftest() -> int:
         ("a silent boss line is cast in the voice its recorded lines share, numbered after its last key; a duplicate is cast once",
          [(j["key"], j["text"], j["meta"]["voice"], j["meta"]["exag"], j["scene"]) for j in boss_scene_jobs(["Arbiter"], *_SCENE_FIX)[0]]
          == [("boss_line_arb_02", "Order.", "arb.wav", "0.4", "w2_a"), ("boss_line_arb_03", "Grade: F.", "arb.wav", "0.4", "w2_b")]),
+        ("one voice with a line retaken at another delivery casts in the delivery most lines use; a tie is refused",
+         _cast_exags(["Cur"], dict([_boss_rec("boss_line_cur_00", "A.", "Cur", "c.wav"), _boss_rec("boss_line_cur_01", "B.", "Cur", "c.wav"),
+                                                                      _boss_rec("boss_line_cur_02", "C.", "Cur", "c.wav", "0.35")]),
+                                                 {"s": {"steps": [{"speaker": "Cur", "text": "D."}]}}) == ["0.4"]
+         and "no delivery is used by most" in _scene_refusal_in("Tie", dict([_boss_rec("boss_line_tie_00", "A.", "Tie", "t.wav"), _boss_rec("boss_line_tie_01", "B.", "Tie", "t.wav", "0.35")]))),
         ("a silent boss line that opens with a stage direction is held, not recorded",
          [(w, l) for w, _s, l in boss_scene_jobs(["Arbiter"], *_SCENE_FIX)[1]] == [("Arbiter", "The Arbiter sighs. 'Again.'")]),
         ("a boss recorded in two voices, Glacius, or one with nothing silent is refused rather than guessed",
-         _scene_refusal("Two") .startswith("--boss-scenes cannot cast 'Two'") and "Glacius" in _scene_refusal("Glacius")
+         "use 2 voices" in _scene_refusal("Two") and "Glacius" in _scene_refusal("Glacius")
          and "no silent cutscene line" in _scene_refusal("Nobody")),
         ("a boss line's opening stage direction is told from its speech, possessive included; a quote inside speech is not one",
          [stage_narration(_LOCK["line"], "Lockward"),
