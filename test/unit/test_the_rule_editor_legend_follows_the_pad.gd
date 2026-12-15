@@ -169,3 +169,39 @@ func test_a_pad_change_under_the_composer_defers_and_then_lands() -> void:
 		"cancelling the composer must apply the deferred rebuild — cancelling performs no other "
 		+ "action, so nothing else would rebuild and the legend stays stale for the session")
 	assert_gt(_legend_texts(ed).size(), 3, "…and the legend must be back")
+
+
+## A rebind, a profile cycle or the Nintendo toggle moves Confirm/Back with no pad coming or going, so
+## joy_connection_changed never fires: the legend must follow bindings_changed too, keep the grid, and
+## still defer under an open modal.
+func test_a_rebind_rebuilds_the_legend_and_keeps_the_grid() -> void:
+	var ed = await _editor()
+	var rows: int = ed.rules.size()
+	var found: Array = []
+	_labels(ed, found)
+	(found[0] as Label).text = SENTINEL
+	assert_true(SENTINEL in _legend_texts(ed), "CONTROL: the sentinel must be on screen to begin with")
+
+	InputProfileManager.bindings_changed.emit()
+	await get_tree().process_frame
+
+	assert_false(SENTINEL in _legend_texts(ed),
+		"the bindings changed and this legend was not re-derived — after the Nintendo toggle it names Confirm and Back swapped")
+	assert_eq(ed.rules.size(), rows, "…the rules themselves must be untouched")
+	assert_gt(ed._grid_container.get_child_count(), 0, "…and the grid must be repopulated")
+
+
+func test_a_rebind_under_a_modal_defers() -> void:
+	var ed = await _editor()
+	var stand_in := Control.new()
+	ed.add_child(stand_in)
+	ed._rule_composer_overlay = stand_in
+
+	InputProfileManager.bindings_changed.emit()
+	await get_tree().process_frame
+
+	assert_true(is_instance_valid(stand_in), "a rebind must NOT rebuild under the composer and destroy it")
+	assert_true(ed._pad_change_pending, "…and the rebuild must be remembered rather than dropped")
+	ed._on_composer_cancelled()
+	await get_tree().process_frame
+
