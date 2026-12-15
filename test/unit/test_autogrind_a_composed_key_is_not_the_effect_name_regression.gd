@@ -135,35 +135,45 @@ func test_live_lands_the_same_two_keys() -> void:
 			"live must not leave the authored effect name behind for " + pair[0])
 
 
-func _aliases(path: String) -> Dictionary:
-	## Derive the alias table from a file: `if status_to_add == "X":` then `status_to_add = "Y"`.
+func _aliases(engine: String) -> Dictionary:
+	## Derived by CALLING the applier on every authored effect: an alias is what lands, not what the source spells.
+	var effects: Dictionary = {}
+	for k in Combatant.STATUS_ALIASES:
+		effects[str(k)] = true
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/abilities.json"))
+	for d in data.values():
+		if d is Dictionary:
+			for key in ["effect", "secondary_effect"]:
+				var e: String = str((d as Dictionary).get(key, ""))
+				if e != "" and e != "random_debuff":
+					effects[e] = true
+	var bm: Node = get_node_or_null("/root/BattleManager")
+	if engine == "live" and bm == null:
+		return {}
+	var res = load("res://src/autogrind/HeadlessBattleResolver.gd").new()
 	var out: Dictionary = {}
-	var guard := RegEx.new()
-	guard.compile("if\\s+status_to_add\\s*==\\s*\"([a-z_]+)\"\\s*:")
-	var assign := RegEx.new()
-	assign.compile("^\\s*status_to_add\\s*=\\s*\"([a-z_]+)\"")
-	var pending: String = ""
-	for line in FileAccess.get_file_as_string(path).split("\n"):
-		var l: String = str(line)
-		if l.strip_edges().begins_with("#"):
-			continue
-		var g := guard.search(l)
-		if g != null:
-			pending = g.get_string(1)
-			continue
-		if pending != "":
-			var a := assign.search(l)
-			if a != null:
-				out[pending] = a.get_string(1)
-			pending = ""
+	for e in effects:
+		var caster := Combatant.new()
+		caster.initialize({"name": "Caster", "max_hp": 100, "attack": 10, "defense": 10, "magic": 10, "speed": 10})
+		add_child_autofree(caster)
+		var t := Combatant.new()
+		t.initialize({"name": "Target", "max_hp": 100, "attack": 10, "defense": 10, "magic": 10, "speed": 10})
+		add_child_autofree(t)
+		var ab := {"type": "magic", "effect": e, "effect_chance": 1.0, "duration": 3}
+		if engine == "live":
+			bm._apply_ability_status(caster, t, ab)
+		else:
+			res._maybe_inflict_status(caster, t, ab, "probe")
+		if t.status_effects.size() == 1 and str(t.status_effects[0]) != str(e):
+			out[str(e)] = str(t.status_effects[0])
 	return out
 
 
 func test_the_two_engines_alias_the_same_set() -> void:
 	## The twin-drift class this lane keeps hitting: an alias added to one engine and not the other
 	## is invisible to any key census, because both engines "handle" the effect.
-	var live: Dictionary = _aliases(BM_PATH)
-	var grind: Dictionary = _aliases(HEADLESS_PATH)
+	var live: Dictionary = _aliases("live")
+	var grind: Dictionary = _aliases("grind")
 	assert_gt(live.size(), 2, "CONTROL: the scan must find live's alias table, or it measures its regex")
 	var live_keys: Array = live.keys()
 	live_keys.sort()
@@ -179,7 +189,7 @@ func test_the_two_engines_alias_the_same_set() -> void:
 func test_every_alias_target_is_a_key_something_reads() -> void:
 	## An alias whose TARGET nothing reads is the original defect wearing a fix. Measured against the
 	## two files that consume status keys, not against the aliasing files' own lines.
-	var live: Dictionary = _aliases(BM_PATH)
+	var live: Dictionary = _aliases("live")
 	assert_gt(live.size(), 2, "CONTROL: aliases must have been found")
 	var combatant_src: String = FileAccess.get_file_as_string(COMBATANT_PATH)
 	var bm_src: String = FileAccess.get_file_as_string(BM_PATH)
@@ -198,7 +208,7 @@ func test_every_alias_target_is_a_key_something_reads() -> void:
 
 func test_the_alias_scan_can_actually_say_missing() -> void:
 	## Without this, both scans above are green whenever the regex finds nothing.
-	var live: Dictionary = _aliases(BM_PATH)
+	var live: Dictionary = _aliases("live")
 	assert_true(live.has("amplify_poison"), "the scan must see the alias this file added")
 	assert_eq(str(live.get("amplify_poison", "")), "festered", "and read its target, not its name")
 	assert_false(live.has("a_key_no_engine_aliases"), "CONTROL: membership reds on an absent alias")

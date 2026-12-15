@@ -109,7 +109,7 @@ func test_random_debuff_is_the_one_that_defaults_to_certain() -> void:
 	assert_eq(float(result["rate"]), 1.0, "it lands every time")
 	assert_gt((result["seen"] as Array).size(), 1, "and draws varied debuffs from the pool, not one fixed status (%s)" % str(result["seen"]))
 	for status in result["seen"]:
-		assert_true(ResolverScript._RANDOM_DEBUFF_POOL.has(str(status)) or str(status) == "burning",
+		assert_true(BattleManager.RANDOM_DEBUFF_POOL.has(str(status)) or str(status) == "burning",
 			"every drawn debuff comes from the pool (%s)" % str(status))
 
 

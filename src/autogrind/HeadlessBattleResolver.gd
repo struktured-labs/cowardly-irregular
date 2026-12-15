@@ -2346,12 +2346,10 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 ## blinded, plague_bite never poisoned at its authored 1.0, and no enemy ever stunned the party. A
 ## player spends hours in the grind, so this is not a corner.
 ##
-## Mirrors BattleManager:4899-4920 — the parity anchor, including both of its aliases and its
-## deliberate 0.0 default (a damaging ability opts IN to a status by authoring a chance; only
-## `random_debuff` defaults to 1.0, because two abilities present the debuff as their headline and
-## omit the key). Kept as literal arms rather than a shared helper for the reason this file's other
-## mirrors are: the two engines are separate implementations, and the parity guard scans both.
-const _RANDOM_DEBUFF_POOL := ["poison", "blind", "burn", "confuse", "fear", "silence", "curse"]
+## Mirrors BattleManager._apply_ability_status, including its deliberate 0.0 default (a damaging
+## ability opts IN to a status by authoring a chance; only `random_debuff` defaults to 1.0, because
+## two abilities present the debuff as their headline and omit the key). The renames and the debuff
+## pool are SHARED (Combatant.STATUS_ALIASES, BattleManager.RANDOM_DEBUFF_POOL), not copied.
 
 
 ## The magic/physical half of stat-down application, mirroring BattleManager._apply_stat_down.
@@ -2409,30 +2407,14 @@ func _maybe_inflict_status(caster, target, ability: Dictionary, ability_id: Stri
 		return
 	var status_to_add := effect
 	if effect == "random_debuff":
-		status_to_add = _RANDOM_DEBUFF_POOL[randi() % _RANDOM_DEBUFF_POOL.size()]
-	## freeze aliases to stun and burn to burning — the DoT ticks only "burning", and both aliases
-	## are applied at the same point live applies them, so the cleanse lists match too.
-	if status_to_add == "freeze":
-		status_to_add = "stun"
-	if status_to_add == "burn":
-		status_to_add = "burning"
-	## ⛔ THE GRIND MODELLED DISPEL NOT AT ALL, so void_breath (Umbraxis, 28 MP, all enemies) and
-	## null_touch (null_entity, POOLED in abstract_overworld) stripped nothing here after live was
-	## fixed. An ACTION, not a status token — same shape as doom, and it returns like live does.
+		status_to_add = BattleManager.RANDOM_DEBUFF_POOL[randi() % BattleManager.RANDOM_DEBUFF_POOL.size()]
+	status_to_add = Combatant.resolve_status_alias(status_to_add)  # the same table live's applier and every reader use
+	## Dispel is an ACTION, not a status token, and returns as live's does.
 	if status_to_add == "erase" or status_to_add == "dispel":
 		var cleared: int = target.dispel()
 		_log("%s strips %s's enhancements (%d cleared)" % [caster.combatant_name, target.combatant_name, cleared])
 		return
-	## ability_silence lands as "silence" — the key both engines' gates read.
-	if status_to_add == "ability_silence":
-		status_to_add = "silence"
-	## Twin of BattleManager:5098 — the authored effect name is not the key Combatant ticks.
-	if status_to_add == "amplify_poison":
-		status_to_add = "festered"
-	if status_to_add == "memory_leak_status":
-		status_to_add = "memory_leak"
-	## doom is a COUNTER, not a status, in both engines: Combatant.doom_counter ticks down and KOs,
-	## and this file already CURES it in the cleanse arm while nothing could ever set it.
+	## doom is a COUNTER, not a status, in both engines: Combatant.doom_counter ticks down and KOs.
 	if status_to_add == "doom":
 		target.doom_counter = int(ability.get("countdown", 3))
 		_log("%s dooms %s in %d (%s)" % [caster.combatant_name, target.combatant_name, target.doom_counter, ability_id])

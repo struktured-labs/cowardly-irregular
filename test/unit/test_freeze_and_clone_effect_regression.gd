@@ -14,11 +14,10 @@ extends GutTest
 func test_freeze_alias_present_in_both_dispatch_sites() -> void:
 	var src: String = FileAccess.get_file_as_string("res://src/battle/BattleManager.gd")
 	# Was 2 sites (the block was duplicated); now one owner both executors call.
-	var count = src.count("if status_to_add == \"freeze\":")
-	assert_eq(count, 1,
-		"the freeze alias has ONE owner since 2026-09-16 (found %d)" % count)
-	assert_true(_owner_body().contains("if status_to_add == \"freeze\":"),
-		"and it is _apply_ability_status that owns it")
+	assert_ne(src, "", "BattleManager must be readable")
+	assert_true(Combatant.STATUS_ALIASES.has("freeze"), "the freeze alias lives in the shared table")
+	assert_true(_owner_body().contains("Combatant.resolve_status_alias(status_to_add)"),
+		"and _apply_ability_status applies that table")
 	assert_eq(_owner_callers(), 2,
 		"and BOTH physical and magic dispatch still reach that owner — the property this arm has always been about")
 
@@ -27,10 +26,8 @@ func test_freeze_alias_maps_to_stun() -> void:
 	var src: String = FileAccess.get_file_as_string("res://src/battle/BattleManager.gd")
 	# The alias body is the only reason freeze becomes stun — no other engine
 	# code reads has_status("freeze"), so this pin protects the whole loop.
-	var idx: int = src.find("if status_to_add == \"freeze\":")
-	assert_gt(idx, -1)
-	var window: String = src.substr(idx, 80)
-	assert_true(window.contains("status_to_add = \"stun\""),
+	assert_ne(src, "", "BattleManager must be readable")
+	assert_eq(Combatant.resolve_status_alias("freeze"), "stun",
 		"the alias must map to stun (CC arm already skip-turns stunned combatants)")
 
 
