@@ -761,6 +761,42 @@ def _ensure_cublas_on_path() -> None:
     _preload_cuda_libs(extra)
 
 
+def _tts_get(url: str):
+    try:
+        with urllib.request.urlopen(url, timeout=5) as r:
+            return r.status, json.loads(r.read() or b"null")
+    except urllib.error.HTTPError as e:
+        return e.code, None
+
+
+def tts_preflight(jobs: list, get=None) -> str:
+    """Why these jobs cannot record on the server as it stands ("" if they can): asked before the first take, not discovered at it."""
+    get = get or _tts_get
+    base = TTS_URL.split("/v1/", 1)[0]
+    metas = [rec.get("meta") or VOICE_META[rec["job"]] for rec in jobs]
+    try:
+        code, body = get(base + "/v1/audio/voices")
+    except (OSError, ValueError) as e:
+        return (f"no TTS server answers at {base} ({e}): start the install's server.py"
+                + (" with COWIR_TTS_DEV=1" if any(m.get("delivery") for m in metas) else "")
+                + " and wait for its log to say 'Found N predefined voices'; nothing was recorded")
+    if code != 200 or not isinstance(body, dict):
+        return f"the TTS server at {base} answered /v1/audio/voices with {code}; nothing was recorded"
+    missing = sorted({m["voice"] for m in metas} - set(body.get("voices") or []))
+    if missing:
+        return (f"the TTS server has no {', '.join(missing)}: copy them from voice_refs/ into its voices/ folder "
+                f"(or pass --voices-dir); nothing was recorded")
+    if any(m.get("delivery") for m in metas):
+        try:
+            code, _b = get(base + "/get_predefined_voices")
+        except (OSError, ValueError) as e:
+            code = str(e)
+        if code != 200:
+            return (f"these takes carry their own delivery, which needs the dev-only /tts route, and the server at {base} "
+                    f"keeps it closed ({code}): restart server.py with COWIR_TTS_DEV=1; nothing was recorded")
+    return ""
+
+
 def ensure_whisper_runtime() -> None:
     if "faster_whisper" in sys.modules:
         _ensure_cublas_on_path()
@@ -2300,6 +2336,18 @@ def selftest() -> int:
          == "hero_line_mage_0010,voice_bard_victory_1,boss_line_pyrroth_31"),
         ("a Glacius line is refused, by key or by voice file", _refuses(lambda: boss_recast_jobs(["boss_line_glacius_02"], _BOSS_SFX, _BOSS_TUNE))
          and _refuses(lambda: boss_recast_jobs(["boss_line_frost_03"], _BOSS_SFX, _BOSS_TUNE))),
+        ("a recording asks the server before the first take: down, missing a voice, or closed to a delivery are each refused by name",
+         (lambda jobs, ok: [
+             "no TTS server answers" in tts_preflight(jobs, lambda u: (_ for _ in ()).throw(ConnectionRefusedError("refused"))),
+             "COWIR_TTS_DEV=1" in tts_preflight(jobs, lambda u: (_ for _ in ()).throw(ConnectionRefusedError("refused"))),
+             "with 500" in tts_preflight(jobs, lambda u: (500, None)),
+             "with 503" in tts_preflight(jobs, lambda u: (503, ok)),
+             "no b.wav" in tts_preflight(jobs, lambda u: (200, {"voices": ["a.wav"]}) if u.endswith("/v1/audio/voices") else (200, [])),
+             "dev-only /tts" in tts_preflight(jobs, lambda u: (200, ok) if u.endswith("/v1/audio/voices") else (404, None)),
+             tts_preflight(jobs, lambda u: (200, ok) if u.endswith("/v1/audio/voices") else (200, [])) == "",
+             tts_preflight(jobs[:1], lambda u: (200, ok) if u.endswith("/v1/audio/voices") else (404, None)) == ""])(
+             [{"job": "x", "meta": {"voice": "a.wav"}}, {"job": "y", "meta": {"voice": "b.wav", "delivery": {"exaggeration": 0.5, "cfg_weight": 0.5}}}],
+             {"voices": ["a.wav", "b.wav"]}) == [True] * 8),
         ("a boss line with no recording is refused", _refuses(lambda: boss_recast_jobs(["boss_line_nobody_00"], _BOSS_SFX, _BOSS_TUNE))),
         ("an audit-only or recast-only option without its mode is refused rather than dropped on the way to a render",
          [orphan_flags(argparse.Namespace(**{**_NO_FLAGS, **f})) for f in
@@ -2470,6 +2518,9 @@ def main() -> int:
             print(f"  staged {v} into {args.voices_dir}", flush=True)
         if absent:
             raise SystemExit(f"--voices-dir: no voice_refs/ copy of {', '.join(absent)}; nothing rendered")
+    problem = tts_preflight(renderable)
+    if problem:
+        raise SystemExit(problem)
     results = render_jobs(renderable, args.out)
     write_report(results, skipped, args.out)
     print(f"\nDONE {len(results)} clips -> {args.out}", flush=True)
