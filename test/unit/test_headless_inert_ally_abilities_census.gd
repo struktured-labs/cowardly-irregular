@@ -123,10 +123,21 @@ func _inert_ids() -> Array[String]:
 			target.add_status("blind", 3)
 		resolver._player_party = [caster, target]
 		resolver._enemy_party = []
-		var before := _fingerprint(target)
+		## Mimic and Rules Lawyer act on the cast before them; with none they correctly do nothing, so give them the target's Cure.
+		if _effect_of(ability_id) in BattleManager.READS_LAST_CAST_EFFECTS:
+			resolver._last_cast_id = "cure"
+			resolver._last_cast_caster = target
+			resolver._last_party_cast_id = "cure"
+		## Clone Self adds a body rather than changing one: give its caster a species and count the enemy side.
+		if _effect_of(ability_id) == "summon_clone":
+			caster.set_meta("monster_type", "rogue_process")
+		var before := _fingerprint(target) + [resolver._enemy_party.size()]
 		resolver._resolve_ability(caster, ability_id, [target])
-		if _fingerprint(target) == before:
+		if _fingerprint(target) + [resolver._enemy_party.size()] == before:
 			inert.append(ability_id)
+		for spawned in resolver._enemy_party:
+			if is_instance_valid(spawned) and not spawned.is_inside_tree():
+				spawned.free()
 	return inert
 
 

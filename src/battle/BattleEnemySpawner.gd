@@ -189,6 +189,55 @@ func _init(scene) -> void:
 
 
 ## Mid-battle summon row. MONSTER_TYPES wins when it lists the id; otherwise monsters.json, so a species outside the early-game roster can still join the fight.
+## A summoned monster before any scene dresses it: BattleScene's summons and the grind's Clone Self both build it here.
+static func build_summon(monster_type: String, taken_names: Array) -> Combatant:
+	var monster_data: Dictionary = resolve_summon_record(monster_type)
+	if monster_data.is_empty():
+		return null
+	var enemy := Combatant.new()
+	var stats: Dictionary = monster_data["stats"].duplicate()
+	stats["name"] = pick_summon_name(str(monster_data["name"]), taken_names)
+	enemy.initialize(stats)
+	enemy.set_meta("monster_type", monster_type)
+	enemy.set_meta("summoned", true)
+	for weakness in monster_data.get("weaknesses", []):
+		enemy.elemental_weaknesses.append(str(weakness))
+	for resistance in monster_data.get("resistances", []):
+		enemy.elemental_resistances.append(str(resistance))
+	# Catalog species carry their kit; the hardcoded roster does not, and must not pick one up.
+	var kit: Variant = monster_data.get("abilities", [])
+	if kit is Array and not (kit as Array).is_empty():
+		enemy.job = {"abilities": (kit as Array).duplicate(), "name": str(monster_data.get("name", monster_type))}
+	return enemy
+
+
+static func summon_names_taken(enemies: Array) -> Array:
+	var out: Array = []
+	for e in enemies:
+		if is_instance_valid(e) and BattleUIManager.lists_enemy_in_status_panel(e):
+			out.append(str(e.combatant_name))
+	return out
+
+
+static func pick_summon_name(base_name: String, taken: Array) -> String:
+	if taken.is_empty():
+		return base_name
+	var used: Dictionary = {}
+	for n in taken:
+		var s := str(n)
+		if s == base_name:
+			used[""] = true
+			continue
+		used[s.trim_prefix(base_name).strip_edges()] = true
+	for letter in ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"]:
+		if not used.has(letter):
+			return base_name + " " + letter
+	var i := 2
+	while used.has(str(i)):
+		i += 1
+	return base_name + " " + str(i)
+
+
 static func resolve_summon_record(monster_type: String) -> Dictionary:
 	if monster_type == "":
 		return {}

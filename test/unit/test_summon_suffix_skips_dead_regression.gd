@@ -43,5 +43,9 @@ func test_a_freed_entry_is_skipped_not_fatal() -> void:
 func test_the_summon_path_names_from_the_whole_field() -> void:
 	var text := _read(BATTLE_SCENE_PATH)
 	var fn := text.substr(text.find("func _on_monster_summoned"), 1200)
-	assert_true(fn.contains("pick_summon_name(str(monster_data[\"name\"]), summon_names_taken(test_enemies))"),
+	assert_true(fn.contains("build_summon(monster_type, summon_names_taken(test_enemies))"),
 		"_on_monster_summoned must pick from every enemy's name, not a living-only list")
+	var sp := _read("res://src/battle/BattleEnemySpawner.gd")
+	var build := sp.substr(sp.find("static func build_summon("), 900)
+	assert_true(build.contains("pick_summon_name(str(monster_data[\"name\"]), taken_names)"),
+		"and the shared build names the summon from exactly the names it was handed")
