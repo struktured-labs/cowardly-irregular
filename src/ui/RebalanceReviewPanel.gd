@@ -63,6 +63,13 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build_ui()
 	_refresh()
+	PadCaptionRefresh.watch(self, _refresh_legend_for_pad)  # the legend names Apply, Dismiss and Close
+
+
+## In place: the legend's row is a fixed box, and a rebuild would drop the proposal being read.
+func _refresh_legend_for_pad() -> void:
+	if _hint_label != null and is_instance_valid(_hint_label):
+		_hint_label.text = _legend_text()
 
 
 func _build_ui() -> void:

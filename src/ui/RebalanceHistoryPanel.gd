@@ -39,6 +39,7 @@ const HINT_FONT := 14
 const EMPTY_TEXT := "No applied history yet. Defeat a boss or wipe a few times (with auto-rebalance ON) to start seeing entries here."
 const RESET_COLOR := Color(0.55, 0.75, 0.95)
 
+var _hint: Label = null  # the Close hint, re-derived in place on a pad change
 var _list_label: RichTextLabel
 var _empty_label: Label
 var _modifiers_label: RichTextLabel
@@ -56,6 +57,18 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build_ui()
 	_render_history()
+	PadCaptionRefresh.watch(self, _refresh_hint_for_pad)  # the hint names Close
+
+
+## In place: a rebuild would re-render the whole history list for one caption.
+func _refresh_hint_for_pad() -> void:
+	if _hint != null and is_instance_valid(_hint):
+		_set_hint_text(_hint)
+
+
+## Kept in the literal .text form, so a reader of the source still finds the caption.
+func _set_hint_text(hint: Label) -> void:
+	hint.text = "[%s/Esc] Close" % InputProfileManager.hint_for_action("ui_cancel")
 
 
 func _build_ui() -> void:
@@ -152,7 +165,8 @@ func _build_ui() -> void:
 	add_child(_reset_btn)
 
 	var hint := Label.new()
-	hint.text = "[%s/Esc] Close" % InputProfileManager.hint_for_action("ui_cancel")
+	_hint = hint
+	_set_hint_text(hint)
 	hint.add_theme_font_size_override("font_size", TextScale.scaled(HINT_FONT))
 	hint.add_theme_color_override("font_color", TEXT_COLOR)
 	hint.position = Vector2(panel_x + panel_w - 200, panel_y + panel_h - 28)

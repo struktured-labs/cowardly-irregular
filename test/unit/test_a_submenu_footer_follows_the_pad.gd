@@ -28,9 +28,11 @@ const SCREENS := [
 	"res://src/ui/CompanionAskMenu.gd",
 	"res://src/ui/CharacterCreationScreen.gd",
 	"res://src/ui/VirtualKeyboard.gd",
+	"res://src/ui/RebalanceReviewPanel.gd",
+	"res://src/ui/RebalanceHistoryPanel.gd",
 ]
 ## A word only the footer carries, per screen; most say RClick, five do not.
-const MARKERS := {"BossSelectorMenu.gd": "Navigate", "PartyStatusScreen.gd": "Switch member", "LensMenu.gd": "] Assign", "FastTravelMenu.gd": "to page", "JukeboxMenu.gd": "Stop & Back", "FormationsMenu.gd": "Browse", "RecordsMenu.gd": " Close", "CompanionAskMenu.gd": " Ask ", "CharacterCreationScreen.gd": "] Next Char", "VirtualKeyboard.gd": ":Type"}
+const MARKERS := {"BossSelectorMenu.gd": "Navigate", "PartyStatusScreen.gd": "Switch member", "LensMenu.gd": "] Assign", "FastTravelMenu.gd": "to page", "JukeboxMenu.gd": "Stop & Back", "FormationsMenu.gd": "Browse", "RecordsMenu.gd": " Close", "CompanionAskMenu.gd": " Ask ", "CharacterCreationScreen.gd": "] Next Char", "VirtualKeyboard.gd": ":Type", "RebalanceReviewPanel.gd": " Dismiss", "RebalanceHistoryPanel.gd": "/Esc] Close"}
 ## The action each footer derives a button from; most name Back, Crystal Warp names only its paging shoulders.
 const DERIVED_FROM := {"FastTravelMenu.gd": "battle_defer"}
 
