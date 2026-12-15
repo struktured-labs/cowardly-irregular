@@ -1295,6 +1295,10 @@ def art_worlds(repo: Path) -> list:
     return re.findall(r'"(\w+)"', m[1]) if m else []
 
 
+def no_worlds_warning(worlds: list) -> str:
+    return "" if worlds else "WARNING    no `const ART_WORLDS := [...]` in src/exploration/Signpost.gd: every boss's world below is a guess from its scene filename"
+
+
 def boss_worlds(sfx: dict, worlds: list) -> dict:
     out: dict = {}
     for k, e in sfx.items():
@@ -1310,7 +1314,7 @@ def recording_plan(silent: dict, cost: dict, runway=None, voice_world=None) -> l
     plan, total = [], 0
     for who in sorted(silent, key=lambda w: (world(w), cost[w], w)):
         total += cost[who]
-        plan.append((world(who), who, cost[who], total, runway is None or total <= runway))
+        plan.append((world(who) if who in voice_world else f"{world(who)}? (scene file)", who, cost[who], total, runway is None or total <= runway))
     return plan
 
 
@@ -2141,14 +2145,15 @@ def selftest() -> int:
         ("the audit's silent bosses are a recording plan: earliest world first, cheapest first within it, a running total, and a runway that marks where the budget ends",
          recording_plan({"Late": [("world5_x", "A.")], "Big": [("world2_x", "B.")], "Small": [("world2_y", "C."), ("world4_z", "D.")], "Odd": [("intro", "E.")]},
                         {"Late": 100, "Big": 300, "Small": 200, "Odd": 1}, 500)
-         == [(2, "Small", 200, 200, True), (2, "Big", 300, 500, True), (5, "Late", 100, 600, False), (99, "Odd", 1, 601, False)]
+         == [("2? (scene file)", "Small", 200, 200, True), ("2? (scene file)", "Big", 300, 500, True), ("5? (scene file)", "Late", 100, 600, False), ("99? (scene file)", "Odd", 1, 601, False)]
          and all(f for *_x, f in recording_plan({"A": [("world3_q", "Z.")]}, {"A": 10**9}))),
-        ("a masterite takes its world from its voice, since its scenes are filed one world below it; the filename is only a fallback",
+        ("a masterite takes its world from its voice, since its scenes are filed one world below it; a filename guess is marked, and an unreadable world list warns",
          boss_worlds({"boss_line_a_00": {"speaker": "Ind", "voice": "clone, voice_refs/masterite_arbiter_industrial.wav"},
                       "boss_line_b_00": {"speaker": "Odd", "voice": "voice_refs/someone_else.wav"}, "sfx_x": {"speaker": "Ind", "voice": "voice_refs/x_suburban.wav"}},
                      ["medieval", "suburban", "steampunk", "industrial"]) == {"Ind": 4}
-         and [w for w, *_r in recording_plan({"Ind": [("world3_x", "A.")], "Odd": [("world3_y", "B.")]}, {"Ind": 1, "Odd": 2}, None, {"Ind": 4})] == [3, 4]
-         and art_worlds(REPO)[:2] == ["medieval", "suburban"] and len(art_worlds(REPO)) == 6),
+         and [w for w, *_r in recording_plan({"Ind": [("world3_x", "A.")], "Odd": [("world3_y", "B.")]}, {"Ind": 1, "Odd": 2}, None, {"Ind": 4})] == ["3? (scene file)", 4]
+         and art_worlds(REPO)[:2] == ["medieval", "suburban"] and len(art_worlds(REPO)) == 6
+         and no_worlds_warning([]).startswith("WARNING") and no_worlds_warning(["medieval"]) == ""),
         ("a perfect in-range take ends the search", seed_search_done(1.0, True, True, None)),
         ("a perfect take out of range does not end it", not seed_search_done(1.0, False, True, None) and not seed_search_done(1.0, True, False, None)),
         ("the first passing take does not end the search", not seed_search_done(0.985, True, True, 0)),
@@ -2442,7 +2447,10 @@ def main() -> int:
         deploy_sh = (repo / "tools" / "deploy_web.sh").read_text() if (repo / "tools" / "deploy_web.sh").is_file() else ""
         sizes, basis = packed_clip_sizes(repo, sfx)
         cost = silent_web_cost(sfx, silent, sizes)
-        for w, who, c, total, fits in recording_plan(silent, cost, args.runway, boss_worlds(sfx, art_worlds(repo))):
+        worlds = art_worlds(repo)
+        if no_worlds_warning(worlds):
+            print(no_worlds_warning(worlds))
+        for w, who, c, total, fits in recording_plan(silent, cost, args.runway, boss_worlds(sfx, worlds)):
             rows = silent[who]
             mark = "" if args.runway is None else ("  fits" if fits else "  OVER")
             print(f"SILENT     {len(rows):4}  {who:32}  ~{c / 1e6:4.2f} MB  W{w}  then ~{total / 1e6:5.2f} MB{mark}  e.g. {rows[0][0]}: {rows[0][1][:50]}")
