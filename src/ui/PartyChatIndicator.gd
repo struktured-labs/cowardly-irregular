@@ -42,6 +42,7 @@ func _ready() -> void:
 		PartyChatSystem.chats_changed.connect(_refresh)
 	# A pad plugged in or pulled out changes which button the chip names.
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+	PadCaptionRefresh.watch(self, func() -> void: _refresh())  # a rebind, a profile cycle, the Nintendo toggle: no pad event fires
 	# A kept node: a Text Size change made in Settings must reach it, even while the field HUD hides it.
 	if GameState and GameState.has_signal("text_size_scale_changed"):
 		GameState.text_size_scale_changed.connect(_on_text_size_changed)
