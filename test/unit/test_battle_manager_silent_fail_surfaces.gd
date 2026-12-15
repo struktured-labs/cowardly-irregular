@@ -126,5 +126,5 @@ func test_tick_220_cutscene_helper_present() -> void:
 
 func test_tick_216_autobattle_warnings_present() -> void:
 	var ab: String = FileAccess.get_file_as_string("res://src/autobattle/AutobattleSystem.gd")
-	assert_true(ab.contains("[AutobattleSystem] _evaluate_condition: unknown ConditionType"),
-		"tick 216 autobattle warning preserved")
+	assert_true(ab.contains("[AutobattleSystem] _compare_str: unknown op="),
+		"tick 216 autobattle warning preserved (on the live comparison; the enum evaluator was retired)")

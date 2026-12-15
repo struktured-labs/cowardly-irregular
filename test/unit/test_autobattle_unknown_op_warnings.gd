@@ -30,48 +30,12 @@ func _read(p: String) -> String:
 	return t
 
 
-# ── _evaluate_condition: unknown ConditionType ────────────────────────
-
-func test_evaluate_condition_warns_on_unknown_type() -> void:
+func test_the_dead_enum_evaluator_stays_retired() -> void:
+	## Its warnings were pinned here while nothing called it; the live evaluator's own warnings are pinned below.
 	var src := _read(AUTOBATTLE_SYSTEM)
-	# Find _evaluate_condition body.
-	var fn_idx: int = src.find("func _evaluate_condition(combatant: Combatant, condition: Dictionary) -> bool:")
-	assert_gt(fn_idx, -1)
-	var next_fn: int = src.find("\nfunc ", fn_idx + 1)
-	var body: String = src.substr(fn_idx, next_fn - fn_idx)
-	assert_true(body.contains("[AutobattleSystem] _evaluate_condition: unknown ConditionType"),
-		"_evaluate_condition must push_warning on unknown enum value")
-	assert_true(body.contains("autobattle may silently misbehave"),
-		"warning must mention silent-misbehavior consequence")
-	assert_true(body.contains("check rule JSON for stale type values"),
-		"warning must hint at the likely cause (stale rule JSON)")
-
-
-func test_evaluate_condition_still_returns_false_on_unknown() -> void:
-	# Pin: defensive fallback preserved — bad enum value doesn't
-	# crash the battle, just refuses to match the rule.
-	var src := _read(AUTOBATTLE_SYSTEM)
-	var fn_idx: int = src.find("func _evaluate_condition(combatant: Combatant, condition: Dictionary) -> bool:")
-	var next_fn: int = src.find("\nfunc ", fn_idx + 1)
-	var body: String = src.substr(fn_idx, next_fn - fn_idx)
-	# After the push_warning, the function must still `return false`.
-	var warn_idx: int = body.find("[AutobattleSystem] _evaluate_condition: unknown ConditionType")
-	assert_gt(warn_idx, -1)
-	var post_warn: String = body.substr(warn_idx, 400)
-	assert_true(post_warn.contains("return false"),
-		"defensive `return false` fallback must follow the warning")
-
-
-# ── _compare: unknown CompareOp ───────────────────────────────────────
-
-func test_compare_warns_on_unknown_op() -> void:
-	var src := _read(AUTOBATTLE_SYSTEM)
-	var fn_idx: int = src.find("func _compare(a: float, op: CompareOp, b: float) -> bool:")
-	assert_gt(fn_idx, -1)
-	var next_fn: int = src.find("\nfunc ", fn_idx + 1)
-	var body: String = src.substr(fn_idx, next_fn - fn_idx)
-	assert_true(body.contains("[AutobattleSystem] _compare: unknown CompareOp"),
-		"_compare must push_warning on unknown enum value")
+	for dead in ["func _evaluate_rule(", "func _evaluate_condition(", "func _compare("]:
+		assert_false(src.contains(dead), "%s had no caller since c9b57d6f6 and is retired; extend _evaluate_grid_condition instead" % dead)
+	assert_true(src.contains("func _evaluate_grid_rule(") and src.contains("func _evaluate_grid_condition("), "CONTROL: the live evaluator is still here")
 
 
 # ── _compare_str: unknown op string ───────────────────────────────────
@@ -98,25 +62,6 @@ func test_existing_grid_condition_warning_preserved() -> void:
 	var src := _read(AUTOBATTLE_SYSTEM)
 	assert_true(src.contains("AutobattleSystem: Unknown condition type"),
 		"existing _evaluate_grid_condition unknown-type warning preserved")
-
-
-# ── Match coverage is complete: warnings only fire on unknown ─────────
-
-func test_evaluate_condition_match_covers_known_types() -> void:
-	# Negative-regression: verify every ConditionType enum value
-	# still has a match arm. A new enum value forgotten in the match
-	# would trip the new warning at runtime — but better to catch
-	# it statically.
-	var src := _read(AUTOBATTLE_SYSTEM)
-	# Pin a representative subset of the existing match arms.
-	for arm in ["ConditionType.HP_PERCENT:", "ConditionType.MP_PERCENT:",
-			"ConditionType.AP_VALUE:", "ConditionType.HAS_STATUS:",
-			"ConditionType.TARGET_HP_PERCENT:", "ConditionType.TURN_COUNT:",
-			"ConditionType.ENEMY_COUNT:", "ConditionType.ALLY_COUNT:",
-			"ConditionType.ITEM_COUNT:", "ConditionType.ALWAYS:",
-			"ConditionType.CUSTOM:"]:
-		assert_true(src.contains(arm),
-			"match arm '%s' must remain" % arm)
 
 
 # ── Cross-pin: prior cutscene silent-failure work preserved ───────────

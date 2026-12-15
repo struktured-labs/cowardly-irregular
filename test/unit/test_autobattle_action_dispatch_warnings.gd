@@ -115,16 +115,9 @@ func test_action_type_to_string_fallback_preserved() -> void:
 
 # ── Symmetry: cross-pin tick 216's warnings still in place ────────────
 
-func test_tick_216_evaluate_condition_warning_preserved() -> void:
-	var src := _read(AUTOBATTLE_SYSTEM)
-	assert_true(src.contains("[AutobattleSystem] _evaluate_condition: unknown ConditionType"),
-		"tick 216 _evaluate_condition warning preserved")
-
-
 func test_tick_216_compare_warnings_preserved() -> void:
+	## The enum _evaluate_condition/_compare pair was dead and is retired; _compare_str is the live comparison.
 	var src := _read(AUTOBATTLE_SYSTEM)
-	assert_true(src.contains("[AutobattleSystem] _compare: unknown CompareOp"),
-		"tick 216 _compare warning preserved")
 	assert_true(src.contains("[AutobattleSystem] _compare_str: unknown op="),
 		"tick 216 _compare_str warning preserved")
 
