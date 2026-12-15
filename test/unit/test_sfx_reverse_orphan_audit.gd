@@ -184,7 +184,16 @@ func _fallback_targets(sfx: Dictionary) -> Dictionary:
 	return targets
 
 
-func _unreachable(sfx: Dictionary, fallback_targets: Dictionary, all_text: String,
+func _literal_keys(sfx: Dictionary, all_text: String) -> Dictionary:
+	## One scan per corpus: the literal test does not depend on the prefixes, so 17 resolver calls must not repeat it.
+	var out := {}
+	for key_variant in sfx.keys():
+		var key: String = str(key_variant)
+		if all_text.contains("\"%s\"" % key) or all_text.contains("'%s'" % key):
+			out[key] = true
+	return out
+
+func _unreachable(sfx: Dictionary, fallback_targets: Dictionary, literal_keys: Dictionary,
 		src_text: String, active_prefixes: Array) -> Array[String]:
 	## The resolver, parameterised by WHICH dynamic prefixes are in play. The backward arm
 	## re-runs it with one prefix withheld; sharing the function is the point, because a
@@ -195,7 +204,7 @@ func _unreachable(sfx: Dictionary, fallback_targets: Dictionary, all_text: Strin
 		if fallback_targets.has(key):
 			continue
 		# literal reference anywhere in src/ or data/
-		if all_text.contains("\"%s\"" % key) or all_text.contains("'%s'" % key):
+		if literal_keys.has(key):
 			continue
 		# runtime-constructed via a live concatenation site
 		var dynamic := false
@@ -219,6 +228,7 @@ func test_no_unreachable_sfx_keys() -> void:
 	var src_text := _slurp_dir("res://src", ".gd")
 	var data_text := _slurp_dir("res://data", ".json", "sfx_manifest.json")
 	var all_text := src_text + data_text
+	var literal_keys := _literal_keys(sfx, all_text)
 
 	## fallback_to targets are reachable via the fallback chain, and VARIANTS are a second
 	## live mechanism this audit did not model: _try_play_sfx_from_manifest picks randomly from
@@ -230,7 +240,7 @@ func test_no_unreachable_sfx_keys() -> void:
 	## covers every FUTURE variant with no list to maintain.
 	var fallback_targets := _fallback_targets(sfx)
 
-	var unreachable := _unreachable(sfx, fallback_targets, all_text, src_text, DYNAMIC_PREFIXES.keys())
+	var unreachable := _unreachable(sfx, fallback_targets, literal_keys, src_text, DYNAMIC_PREFIXES.keys())
 
 	assert_eq(unreachable.size(), 0,
 		("UNREACHABLE SFX keys — %d asset(s) nothing can ever play: %s\n" +
@@ -444,6 +454,7 @@ func test_every_dynamic_prefix_exemption_is_load_bearing() -> void:
 	var src_text := _slurp_dir("res://src", ".gd")
 	var data_text := _slurp_dir("res://data", ".json", "sfx_manifest.json")
 	var all_text := src_text + data_text
+	var literal_keys := _literal_keys(sfx, all_text)
 	var fallback_targets := _fallback_targets(sfx)
 	var all_prefixes: Array = DYNAMIC_PREFIXES.keys()
 
@@ -453,7 +464,7 @@ func test_every_dynamic_prefix_exemption_is_load_bearing() -> void:
 	assert_gt(src_text.length(), 100000,
 		"control: src corpus is %d chars — too small to have read src/, so inertness below is an artifact" % src_text.length())
 	assert_gt(sfx.size(), 100, "control: manifest holds %d keys" % sfx.size())
-	var baseline := _unreachable(sfx, fallback_targets, all_text, src_text, all_prefixes)
+	var baseline := _unreachable(sfx, fallback_targets, literal_keys, src_text, all_prefixes)
 	assert_eq(baseline.size(), 0,
 		"control: the audit is already RED (%s) — this arm's deltas are not interpretable until test_no_unreachable_sfx_keys is green" % [baseline])
 
@@ -461,7 +472,7 @@ func test_every_dynamic_prefix_exemption_is_load_bearing() -> void:
 	## or the delta machinery is broken and the whole table would score green by measuring nothing.
 	var probe := all_prefixes.duplicate()
 	probe.erase("voice_")
-	var probe_delta := _unreachable(sfx, fallback_targets, all_text, src_text, probe).size() - baseline.size()
+	var probe_delta := _unreachable(sfx, fallback_targets, literal_keys, src_text, probe).size() - baseline.size()
 	assert_gt(probe_delta, 0,
 		"control: withholding voice_ (30 keys, none literal) exposed %d new unreachable keys — the delta instrument is broken, so every 'load-bearing' verdict below is vacuous" % probe_delta)
 
@@ -469,7 +480,7 @@ func test_every_dynamic_prefix_exemption_is_load_bearing() -> void:
 	for prefix in all_prefixes:
 		var without := all_prefixes.duplicate()
 		without.erase(prefix)
-		if _unreachable(sfx, fallback_targets, all_text, src_text, without).size() == baseline.size():
+		if _unreachable(sfx, fallback_targets, literal_keys, src_text, without).size() == baseline.size():
 			inert.append(str(prefix))
 
 	assert_eq(inert.size(), 0,
