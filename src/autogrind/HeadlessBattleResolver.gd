@@ -2362,9 +2362,7 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 ## damaging hit behind an effect_chance roll. Live splits them the same way, and collapsing them
 ## would merge two executors that apply the same names under different conditions.
 ##
-## ⚠️ `magic_down` IS DELIBERATELY ABSENT, matching live: it has no owner on either path, so giving
-## it one here would invent a debuff name rather than mirror one. corruption_wave still writes a
-## token in BOTH engines, which is agreement rather than a gap. @cowir-battle holds that call.
+## magic_down is "Mind Fog" in both engines since 2026-12-15 (corruption_wave); before that it wrote an inert token.
 func _apply_stat_down(target, effect: String, stat_modifier: float, duration: int) -> bool:
 	match effect:
 		"defense_down":
@@ -2373,6 +2371,8 @@ func _apply_stat_down(target, effect: String, stat_modifier: float, duration: in
 			target.add_debuff("Soul Sap", "magic_defense", stat_modifier, duration)
 		"attack_down":
 			target.add_debuff("Weaken", "attack", stat_modifier, duration)
+		"magic_down":
+			target.add_debuff("Mind Fog", "magic", stat_modifier, duration)
 		"speed_down":
 			target.add_debuff("Slow", "speed", stat_modifier, duration)
 		"all_stats_down":
