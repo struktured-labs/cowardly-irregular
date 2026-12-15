@@ -1271,6 +1271,20 @@ def web_ship_terms(deploy_sh: str) -> str:
     return f"{tier}, " + (f"{int(cap[1]):,} B cap" if cap else "cap unknown: no PCK_LIMIT in tools/deploy_web.sh")
 
 
+def packed_clip_sizes(repo: Path, sfx: dict) -> tuple:
+    raw, packed = {}, {}
+    for e in sfx.values():
+        f = repo / e["file"] if isinstance(e, dict) and e.get("file") else None
+        if not f or not f.is_file():
+            continue
+        raw[e["file"]] = f.stat().st_size
+        imp = Path(str(f) + ".import")
+        res = re.search(r'^path="res://(.+?)"', imp.read_text(), re.M) if imp.is_file() else None
+        if res and (repo / res[1]).is_file():
+            packed[e["file"]] = (repo / res[1]).stat().st_size + imp.stat().st_size
+    return (packed, "imported copies, as the web pck packs them") if packed else (raw, "raw oggs, so it runs low: no import cache here, and the pck packs Godot's larger imported copies")
+
+
 def silent_web_cost(sfx: dict, silent: dict, sizes: dict) -> dict:
     """{boss: bytes}: what recording its distinct silent lines would add to the web pck (voice ships at master). A clip is a
     fixed overhead plus a rate per spoken character, fitted over every recorded boss line on disk: held out one boss at a
@@ -1969,6 +1983,25 @@ _RHO = {"court": ["K AO1 R T"], "caught": ["K AA1 T", "K AO1 T"], "mana": ["M AA
         "is": ["IH1 Z"], "in": ["IH0 N"], "session": ["S EH1 SH AH0 N"]}
 
 
+def _packed_probe() -> tuple:
+    import tempfile
+    with tempfile.TemporaryDirectory(dir=REPO / "tmp") as d:
+        r = Path(d)
+        (r / "a.ogg").write_bytes(b"x" * 100)
+        (r / "b.ogg").write_bytes(b"x" * 50)
+        (r / ".godot").mkdir()
+        (r / ".godot" / "a.res").write_bytes(b"y" * 130)
+        (r / "a.ogg.import").write_text('[remap]\npath="res://.godot/a.res"\n')
+        (r / "b.ogg.import").write_text('[remap]\npath="res://.godot/gone.res"\n')
+        sfx = {"a": {"file": "a.ogg"}, "b": {"file": "b.ogg"}, "c": {"file": "missing.ogg"}}
+        try:
+            both = packed_clip_sizes(r, sfx)
+            (r / "a.ogg.import").unlink()
+            return both, packed_clip_sizes(r, sfx)
+        except OSError as e:
+            return ({}, f"raised {e}"), ({}, "")
+
+
 def _stage_probe() -> tuple:
     with tempfile.TemporaryDirectory(dir=REPO / "tmp") as d:
         refs, voices = Path(d) / "refs", Path(d) / "voices"
@@ -2073,6 +2106,9 @@ def selftest() -> int:
          and web_ship_terms('PCK_LIMIT=150000000\nWEB_VOICE_KBPS="${WEB_VOICE_KBPS:-40}"\n') == "voice ships at 40 kbps, so this master-size estimate runs high, 150,000,000 B cap"
          and web_ship_terms("") == "voice tier unknown: no WEB_VOICE_KBPS default in tools/deploy_web.sh, cap unknown: no PCK_LIMIT in tools/deploy_web.sh"
          and "unknown" not in web_ship_terms((REPO / "tools" / "deploy_web.sh").read_text())),
+        ("the audit prices a clip by what the pck packs, its imported copy plus its .import, and says so when only raw oggs are on disk",
+         (lambda got: got[0] == ({"a.ogg": 130 + len('[remap]\npath="res://.godot/a.res"\n')}, "imported copies, as the web pck packs them")
+          and got[1][0] == {"a.ogg": 100, "b.ogg": 50} and got[1][1].startswith("raw oggs"))(_packed_probe())),
         ("a perfect in-range take ends the search", seed_search_done(1.0, True, True, None)),
         ("a perfect take out of range does not end it", not seed_search_done(1.0, False, True, None) and not seed_search_done(1.0, True, False, None)),
         ("the first passing take does not end the search", not seed_search_done(0.985, True, True, 0)),
@@ -2362,12 +2398,12 @@ def main() -> int:
         scenes = {p.stem: json.loads(p.read_text()) for p in sorted((repo / "data" / "cutscenes").glob("*.json"))}
         silent = silent_boss_scene_lines(sfx, scenes)
         deploy_sh = (repo / "tools" / "deploy_web.sh").read_text() if (repo / "tools" / "deploy_web.sh").is_file() else ""
-        cost = silent_web_cost(sfx, silent, {e["file"]: (repo / e["file"]).stat().st_size for e in sfx.values()
-                                             if isinstance(e, dict) and e.get("file") and (repo / e["file"]).is_file()})
+        sizes, basis = packed_clip_sizes(repo, sfx)
+        cost = silent_web_cost(sfx, silent, sizes)
         for who, rows in sorted(silent.items(), key=lambda x: (-len(x[1]), x[0])):
             print(f"SILENT     {len(rows):4}  {who:32}  ~{cost[who] / 1e6:4.2f} MB  e.g. {rows[0][0]}: {rows[0][1][:60]}")
         print(f"{sum(len(v) for v in silent.values())} cutscene line(s) from {len(silent)} voiced boss(es) with no recording (they play as blips);"
-              f" recording them all would add ~{sum(cost.values()) / 1e6:.1f} MB to the web pck ({web_ship_terms(deploy_sh)}).")
+              f" recording them all would add ~{sum(cost.values()) / 1e6:.1f} MB to the web pck ({web_ship_terms(deploy_sh)}); priced on {len(sizes)} clips' {basis}.")
         near = near_name_speakers(sfx, scenes)
         for sp, (who, n) in sorted(near.items()):
             print(f"NEAR-NAME  {n:4}  {sp!r} is spelled almost like the voiced {who!r}")
