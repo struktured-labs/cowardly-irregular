@@ -13,9 +13,8 @@ extends GutTest
 ##     for condition in rule["conditions"]:
 ##         if not _evaluate_grid_condition(combatant, condition): return false
 ##
-## and which never reads `logic`. The only function that honours the key,
-## `_evaluate_rule`, is dead — its own comment says so and it has no caller in `src/`
-## (measured: one occurrence of `_evaluate_rule(` in all of `src/`, its own definition).
+## and which never reads `logic`. The only function that honoured the key,
+## `_evaluate_rule`, was dead (no caller in `src/`) and has since been retired (#800).
 ##
 ## And `validate_rule` whitelisted no rule-level key, so the import choke point at
 ## `ScriptShareManager.validate_imported_script` — which runs every imported rule through

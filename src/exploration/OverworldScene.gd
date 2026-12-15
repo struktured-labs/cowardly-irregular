@@ -447,19 +447,20 @@ func _setup_transitions() -> void:
 
 	# Whispering Cave - spawn on adjacent path, not inside mountain
 	var cave_pos = spawn_points.get("cave_entrance", Vector2(96, 96))
-	_add_area_transition("CaveEntrance", "whispering_cave", "entrance", cave_pos, "Enter Cave")
+	## A dungeon builds "default" (its entrance) and no "entrance", so these doors name "default", as W2-W6's do.
+	_add_area_transition("CaveEntrance", "whispering_cave", "default", cave_pos, "Enter Cave")
 	spawn_points["cave_entrance"] = cave_pos + Vector2(TILE_SIZE, 0)  # Path next to cave
 
 	# Dragon caves
-	_add_area_transition("IceDragonCave", "ice_dragon_cave", "entrance",
+	_add_area_transition("IceDragonCave", "ice_dragon_cave", "default",
 		spawn_points.get("ice_dragon_cave", Vector2.ZERO), "Enter Glacial Sanctum")
-	_add_area_transition("ShadowDragonCave", "shadow_dragon_cave", "entrance",
+	_add_area_transition("ShadowDragonCave", "shadow_dragon_cave", "default",
 		spawn_points.get("shadow_dragon_cave", Vector2.ZERO), "Enter Abyssal Hollow")
-	_add_area_transition("LightningDragonCave", "lightning_dragon_cave", "entrance",
+	_add_area_transition("LightningDragonCave", "lightning_dragon_cave", "default",
 		spawn_points.get("lightning_dragon_cave", Vector2.ZERO), "Enter Stormspire")
-	_add_area_transition("FireDragonCave", "fire_dragon_cave", "entrance",
+	_add_area_transition("FireDragonCave", "fire_dragon_cave", "default",
 		spawn_points.get("fire_dragon_cave", Vector2.ZERO), "Enter Infernal Grotto")
-	_add_area_transition("BackwardsWarren", "backwards_warren", "entrance",
+	_add_area_transition("BackwardsWarren", "backwards_warren", "default",
 		spawn_points.get("backwards_warren_cave", Vector2.ZERO), "Enter the Backwards Warren")
 
 	# Villages
@@ -493,7 +494,7 @@ func _setup_transitions() -> void:
 	# get_story_flag would silently miss that and the player would be
 	# stranded mid-W1.
 	if gs and gs.has_method("is_story_flag_set") and _castle_is_earned(gs):
-		_add_area_transition("CastleHarmonia", "castle_harmonia", "castle_entrance",
+		_add_area_transition("CastleHarmonia", "castle_harmonia", "default",
 			spawn_points.get("castle_entrance", Vector2.ZERO), "Enter Castle Harmonia")
 
 		# Scriptura capital district — the capital notices Harmonia once the cave

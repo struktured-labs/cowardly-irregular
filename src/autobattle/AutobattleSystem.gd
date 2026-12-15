@@ -592,8 +592,8 @@ func validate_rule(rule: Dictionary, deep_check_character_id: String = "") -> Ar
 		return errors
 	## ⛔ A RULE-LEVEL `logic` OTHER THAN "AND" IS REFUSED, BECAUSE THE LIVE EVALUATOR
 	## IGNORES THE KEY. `_evaluate_grid_rule` hard-ANDs its conditions and never reads
-	## `logic`; the only function that honours it, `_evaluate_rule`, is dead (its own
-	## comment says so, and it has no caller in src/). `create_rule` writes
+	## `logic`; the only function that honoured it, `_evaluate_rule`, was dead and is
+	## retired (see the RETIRED note above `_get_default_action`). `create_rule` writes
 	## `"logic": "AND"`, so the key IS part of the shared format — which is why a
 	## hand-edited or imported script could carry "OR", validate clean, and then fire
 	## only when EVERY condition held. Silently inverted, not rejected.
@@ -2390,108 +2390,7 @@ func _save_character_scripts() -> void:
 	_save_character_profiles()
 
 
-func _evaluate_rule(combatant: Combatant, rule: Dictionary) -> bool:
-	"""Evaluate if a rule's conditions are met"""
-	if not rule.has("conditions"):
-		return true  # No conditions = always match
-
-	var conditions = rule["conditions"]
-	## ⛔ "OR" IS NOT SUPPORTED AND THIS FUNCTION IS DEAD — `_evaluate_grid_rule` is the live path
-	## and hard-ANDs its conditions. This branch below is the ONLY code that honours `logic`,
-	## and nothing calls it, which is why a rule carrying logic:"OR" used to validate, share,
-	## and then run as AND — silently inverted. `validate_rule` now REFUSES a rule-level
-	## `logic` other than "AND", so that no longer reaches a player; do not read this `if`
-	## as evidence that OR works. `.455` ships a pass that expands OR into separate rules.
-	var logic = rule.get("logic", "AND")
-
-	var results = []
-	for condition in conditions:
-		results.append(_evaluate_condition(combatant, condition))
-
-	if logic == "AND":
-		return not (false in results)
-	else:  # OR
-		return true in results
-
-
-func _evaluate_condition(combatant: Combatant, condition: Dictionary) -> bool:
-	"""Evaluate a single condition"""
-	var type = condition.get("type", ConditionType.ALWAYS)
-	var compare_op = condition.get("compare_op", CompareOp.LESS_THAN)
-	var value = condition.get("value", 0)
-
-	match type:
-		ConditionType.HP_PERCENT:
-			var hp_pct = combatant.get_hp_percentage()
-			return _compare(hp_pct, compare_op, value)
-
-		ConditionType.MP_PERCENT:
-			var mp_pct = combatant.get_mp_percentage()
-			return _compare(mp_pct, compare_op, value)
-
-		ConditionType.AP_VALUE:
-			return _compare(combatant.current_ap, compare_op, value)
-
-		ConditionType.HAS_STATUS:
-			var status_name = Combatant.resolve_status_alias(str(condition.get("status", "")))
-			return combatant.has_status_named(status_name)
-
-		ConditionType.TARGET_HP_PERCENT:
-			# Get lowest HP enemy
-			var target = _get_lowest_hp_enemy(combatant)
-			if target:
-				return _compare(target.get_hp_percentage(), compare_op, value)
-			return false
-
-		ConditionType.TURN_COUNT:
-			var battle_mgr2 = get_node_or_null("/root/BattleManager")
-			if battle_mgr2:
-				return _compare(battle_mgr2.current_round, compare_op, value)
-			return false
-
-		ConditionType.ENEMY_COUNT:
-			var enemies = _get_enemies_for(combatant)
-			return _compare(enemies.size(), compare_op, value)
-
-		ConditionType.ALLY_COUNT:
-			var allies = _get_allies_for(combatant)
-			return _compare(allies.size(), compare_op, value)
-
-		ConditionType.ITEM_COUNT:
-			var item_id = condition.get("item_id", "")
-			var count = _get_item_count(combatant, item_id)
-			return _compare(count, compare_op, value)
-
-		ConditionType.ALWAYS:
-			return true
-
-		ConditionType.CUSTOM:
-			push_warning("AutobattleSystem: CUSTOM conditions not yet implemented")
-			return false
-
-	# Tick 216: unknown ConditionType enum value — save drift, deprecated value left in a rule, Scriptweaver custom condition not registered. Pre-fix this returned false silently and the autobattle rule never matched — player thinks their script is broken and can't diagnose.
-	push_warning("[AutobattleSystem] _evaluate_condition: unknown ConditionType=%s — rule will NOT match (autobattle may silently misbehave; check rule JSON for stale type values)" % str(type))
-	return false
-
-
-func _compare(a: float, op: CompareOp, b: float) -> bool:
-	"""Compare two values with an operator"""
-	match op:
-		CompareOp.LESS_THAN:
-			return a < b
-		CompareOp.LESS_EQUAL:
-			return a <= b
-		CompareOp.EQUAL:
-			return a == b
-		CompareOp.GREATER_EQUAL:
-			return a >= b
-		CompareOp.GREATER_THAN:
-			return a > b
-		CompareOp.NOT_EQUAL:
-			return a != b
-	# Tick 216: unknown CompareOp — same silent-fail class as above. A condition with a bad op silently never matches.
-	push_warning("[AutobattleSystem] _compare: unknown CompareOp=%s — comparison treated as false (check rule JSON for stale op values)" % str(op))
-	return false
+## RETIRED: an enum-keyed `_evaluate_rule`/`_evaluate_condition`/`_compare` had no caller since c9b57d6f6; rules run through `_evaluate_grid_rule`.
 
 
 ## RETIRED 2026-09-11: `_rule_to_action` had ZERO production callers and `_get_target_for_rule` had
@@ -2699,10 +2598,9 @@ func add_rule(script: Dictionary, rule: Dictionary) -> void:
 ##
 ## It was also the last writer of the rule-level `logic` key, which `validate_rule` now
 ## refuses on any value but "AND": a builder stamping a key the validator rejects is a
-## contradiction to leave in a public API. The matching reader, `_evaluate_rule`, is the
-## other half of the same fossil and is likewise dead: nothing in src/ CALLS it, only its
-## own definition declares it. It is left in place HERE only to keep this change to one
-## symbol; removing a function and rewriting its last reader are two reviews, not one.
+## contradiction to leave in a public API. The matching reader, `_evaluate_rule`, was the
+## other half of the same fossil and was retired separately (the RETIRED note above
+## `_get_default_action`).
 ##
 ## If a rule builder is wanted again, build the GRID shape and assert it against
 ## `validate_rule` in the same test — see `test_a_builder_emits_what_the_validator_accepts`.
