@@ -335,7 +335,7 @@ static func entrance_spawn_px(rows: Array, authored: Vector2, map_w: int, map_h:
 static func _fallback_spawn_is_open(rows: Array, fallback: Vector2, map_w: int, map_h: int, tile: int) -> bool:
 	if _layout_blocked(rows, int(fallback.x), int(fallback.y), map_w, map_h):
 		return false
-	return not _point_in_stair(rows, fallback.x * tile, fallback.y * tile, map_w, map_h, tile)
+	return not _body_in_stair(rows, fallback.x * tile, fallback.y * tile, map_w, map_h, tile)
 
 
 static func _open_landing_cell(rows: Array, map_w: int, map_h: int, tile: int) -> Vector2i:
@@ -370,7 +370,7 @@ static func _landing_ok(rows: Array, cell: Vector2i, map_w: int, map_h: int, til
 		return false
 	var px := float(cell.x * tile) + float(tile) * 0.5
 	var py := float(cell.y * tile) + float(tile) * 0.5
-	return not _point_in_stair(rows, px, py, map_w, map_h, tile)
+	return not _body_in_stair(rows, px, py, map_w, map_h, tile)
 
 
 static func _reaches_marker(rows: Array, start: Vector2i, markers: Array[Vector2i], map_w: int, map_h: int) -> bool:
@@ -406,8 +406,14 @@ static func _nearest_manhattan(cell: Vector2i, anchors: Array[Vector2i]) -> int:
 	return best
 
 
-static func _point_in_stair(rows: Array, px: float, py: float, map_w: int, map_h: int, tile: int) -> bool:
-	var half := InteractGeometry.STAIRS_BOX.x * 0.5
+## A landing judged by its centre alone sat Fire floor 5's feet in its down stairs, which fired on frame 2.
+static func _body_in_stair(rows: Array, px: float, py: float, map_w: int, map_h: int, tile: int) -> bool:
+	var feet := Vector2(px, py) + InteractGeometry.PLAYER_COLLISION_OFFSET
+	return _point_in_stair(rows, feet.x, feet.y, map_w, map_h, tile, InteractGeometry.PLAYER_COLLISION_RADIUS)
+
+
+static func _point_in_stair(rows: Array, px: float, py: float, map_w: int, map_h: int, tile: int, reach: float = 0.0) -> bool:
+	var half := InteractGeometry.STAIRS_BOX.x * 0.5 + reach
 	var markers := _last_stair_markers(rows, map_w, map_h)
 	for key in markers:
 		var s: Vector2i = markers[key]
