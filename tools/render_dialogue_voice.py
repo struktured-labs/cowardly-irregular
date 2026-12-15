@@ -1041,7 +1041,7 @@ def work_dir(out, repo: Path, name: str) -> Path:
     return Path(out) if out is not None else Path(repo) / "tmp" / name
 
 
-_NO_FLAGS = {"playlist": None, "audit": False, "audit_barks": False, "audit_base": "", "say": [], "recast": ""}
+_NO_FLAGS = {"playlist": None, "audit": False, "audit_barks": False, "audit_base": "", "say": [], "recast": "", "runway": None}
 
 
 def orphan_flags(args: argparse.Namespace) -> list:
@@ -1053,6 +1053,8 @@ def orphan_flags(args: argparse.Namespace) -> list:
         out.append("--audit-base needs --audit")
     if args.say and not args.recast:
         out.append("--say needs --recast")
+    if args.runway is not None and not args.audit:
+        out.append("--runway needs --audit")
     return out
 
 
@@ -1060,6 +1062,8 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("files", nargs="*", type=Path, help="Dialogue JSON files (cutscenes, etc.)")
     p.add_argument("--audit-base", default="", metavar="REF", help="With --audit: mark each line shipped (REF holds this take), replaced or new, e.g. origin/main")
+    p.add_argument("--runway", type=int, default=None, metavar="BYTES",
+                   help="With --audit: mark which silent bosses fit in this much web pck headroom, recorded in story order")
     p.add_argument("--audit", action="store_true", help="List recorded lines whose take was passed on a look-alike word (the listening list), and exit")
     p.add_argument("--list", action="store_true", help="Print extractable lines and exit")
     p.add_argument("--apply", action="store_true", help="Copy oggs into assets/audio/sfx and merge data/sfx_manifest.json")
@@ -1283,6 +1287,15 @@ def packed_clip_sizes(repo: Path, sfx: dict) -> tuple:
         if res and (repo / res[1]).is_file():
             packed[e["file"]] = (repo / res[1]).stat().st_size + imp.stat().st_size
     return (packed, "imported copies, as the web pck packs them") if packed else (raw, "raw oggs, so it runs low: no import cache here, and the pck packs Godot's larger imported copies")
+
+
+def recording_plan(silent: dict, cost: dict, runway=None) -> list:
+    world = lambda rows: min((int(m[1]) for s, _t in rows if (m := re.match(r"world(\d+)_", s))), default=99)
+    plan, total = [], 0
+    for who in sorted(silent, key=lambda w: (world(silent[w]), cost[w], w)):
+        total += cost[who]
+        plan.append((world(silent[who]), who, cost[who], total, runway is None or total <= runway))
+    return plan
 
 
 def silent_web_cost(sfx: dict, silent: dict, sizes: dict) -> dict:
@@ -2109,6 +2122,11 @@ def selftest() -> int:
         ("the audit prices a clip by what the pck packs, its imported copy plus its .import, and says so when only raw oggs are on disk",
          (lambda got: got[0] == ({"a.ogg": 130 + len('[remap]\npath="res://.godot/a.res"\n')}, "imported copies, as the web pck packs them")
           and got[1][0] == {"a.ogg": 100, "b.ogg": 50} and got[1][1].startswith("raw oggs"))(_packed_probe())),
+        ("the audit's silent bosses are a recording plan: earliest world first, cheapest first within it, a running total, and a runway that marks where the budget ends",
+         recording_plan({"Late": [("world5_x", "A.")], "Big": [("world2_x", "B.")], "Small": [("world2_y", "C."), ("world4_z", "D.")], "Odd": [("intro", "E.")]},
+                        {"Late": 100, "Big": 300, "Small": 200, "Odd": 1}, 500)
+         == [(2, "Small", 200, 200, True), (2, "Big", 300, 500, True), (5, "Late", 100, 600, False), (99, "Odd", 1, 601, False)]
+         and all(f for *_x, f in recording_plan({"A": [("world3_q", "Z.")]}, {"A": 10**9}))),
         ("a perfect in-range take ends the search", seed_search_done(1.0, True, True, None)),
         ("a perfect take out of range does not end it", not seed_search_done(1.0, False, True, None) and not seed_search_done(1.0, True, False, None)),
         ("the first passing take does not end the search", not seed_search_done(0.985, True, True, 0)),
@@ -2304,8 +2322,10 @@ def selftest() -> int:
         ("an audit-only or recast-only option without its mode is refused rather than dropped on the way to a render",
          [orphan_flags(argparse.Namespace(**{**_NO_FLAGS, **f})) for f in
           ({"playlist": Path("p.m3u")}, {"playlist": Path("p.m3u"), "audit": True}, {"playlist": Path("p.m3u"), "audit_barks": True},
-           {"audit_base": "origin/main"}, {"audit_base": "origin/main", "audit": True}, {"say": ["k=v"]}, {"say": ["k=v"], "recast": "k"}, {})]
-         == [["--playlist needs --audit or --audit-barks"], [], [], ["--audit-base needs --audit"], [], ["--say needs --recast"], [], []]),
+           {"audit_base": "origin/main"}, {"audit_base": "origin/main", "audit": True}, {"say": ["k=v"]}, {"say": ["k=v"], "recast": "k"}, {},
+           {"runway": 5}, {"runway": 5, "audit": True}, {"runway": 0})]
+         == [["--playlist needs --audit or --audit-barks"], [], [], ["--audit-base needs --audit"], [], ["--say needs --recast"], [], [],
+             ["--runway needs --audit"], [], ["--runway needs --audit"]]),
         ("a boss take's source_sha hashes its line, as the recorded ones do",
          _boss_take_sha() == hashlib.sha256(b"Burn.").hexdigest()[:16]),
     ]
@@ -2400,8 +2420,10 @@ def main() -> int:
         deploy_sh = (repo / "tools" / "deploy_web.sh").read_text() if (repo / "tools" / "deploy_web.sh").is_file() else ""
         sizes, basis = packed_clip_sizes(repo, sfx)
         cost = silent_web_cost(sfx, silent, sizes)
-        for who, rows in sorted(silent.items(), key=lambda x: (-len(x[1]), x[0])):
-            print(f"SILENT     {len(rows):4}  {who:32}  ~{cost[who] / 1e6:4.2f} MB  e.g. {rows[0][0]}: {rows[0][1][:60]}")
+        for w, who, c, total, fits in recording_plan(silent, cost, args.runway):
+            rows = silent[who]
+            mark = "" if args.runway is None else ("  fits" if fits else "  OVER")
+            print(f"SILENT     {len(rows):4}  {who:32}  ~{c / 1e6:4.2f} MB  W{w}  then ~{total / 1e6:5.2f} MB{mark}  e.g. {rows[0][0]}: {rows[0][1][:50]}")
         print(f"{sum(len(v) for v in silent.values())} cutscene line(s) from {len(silent)} voiced boss(es) with no recording (they play as blips);"
               f" recording them all would add ~{sum(cost.values()) / 1e6:.1f} MB to the web pck ({web_ship_terms(deploy_sh)}); priced on {len(sizes)} clips' {basis}.")
         near = near_name_speakers(sfx, scenes)
