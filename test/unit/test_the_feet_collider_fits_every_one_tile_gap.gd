@@ -10,6 +10,7 @@ const T := 32.0
 const INTERIORS := "res://src/maps/interiors"
 const VILLAGES := "res://src/maps/villages"
 const CAVE := "res://src/maps/dungeons/WhisperingCave.gd"
+const DUNGEONS := "res://src/maps/dungeons"
 const MAX_PER_AXIS := 4
 const BFS_CAP := 6000
 const SPEED := 220.0
@@ -146,6 +147,10 @@ func _judge(label: String, scene: Node) -> Dictionary:
 	## A walk that crosses a stair or door rebuilds the map under it, so later passages are judged against another floor.
 	for a in scene.find_children("*", "Area2D", true, false):
 		(a as Area2D).set_deferred("monitoring", false)
+	## A puzzle portal polls the player's tile in _process and warps floors with no Area2D, so it pauses too.
+	for n in scene.find_children("*", "Node", true, false):
+		if n is DungeonPuzzleLayer:
+			n.process_mode = Node.PROCESS_MODE_DISABLED
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	var p := _passages(player)
@@ -179,20 +184,25 @@ func _run(paths: Array, prep: Callable = Callable()) -> Dictionary:
 	var stuck: Array = []
 	var floors: Array = []
 	var floors_after: Array = []
+	var totals: Array = []
 	for path in paths:
 		var scene: Node = load(path).new()
 		if prep.is_valid():
 			prep.call(scene)
 		_vp.add_child(scene)
+		## Off before the first physics step: Fire cave floor 5 spawns the body in its down stairs, which fire on frame 2.
+		for a in scene.find_children("*", "Area2D", true, false):
+			(a as Area2D).set_deferred("monitoring", false)
 		await get_tree().process_frame
 		floors.append(scene.get("current_floor"))
 		var r: Dictionary = await _judge(str(path).get_file().get_basename(), scene)
 		floors_after.append(scene.get("current_floor"))
+		totals.append(scene.get("total_floors"))
 		walked += int(r["walked"])
 		stuck.append_array(r["stuck"])
 		scene.free()
 		await get_tree().process_frame
-	return {"walked": walked, "stuck": stuck, "floors": floors, "floors_after": floors_after}
+	return {"walked": walked, "stuck": stuck, "floors": floors, "floors_after": floors_after, "totals": totals}
 
 
 func test_the_tightest_gap_is_still_passable_by_the_real_body() -> void:
@@ -250,3 +260,31 @@ func test_every_whispering_cave_passage_admits_the_body() -> void:
 			stuck.append("floor %d %s" % [f, line])
 	assert_gt(walked, 0, "CONTROL: the cave had a 1-tile passage to walk")
 	assert_eq(stuck, [], "the feet collider jams in a 1-tile cave passage: %s" % ", ".join(stuck))
+
+
+func test_every_dungeon_floor_passage_admits_the_body() -> void:
+	## Every DragonCave dungeon (dragon caves, Castle Harmonia, the W2-W6 dungeons), every floor, triggers off as above.
+	var paths: Array = []
+	for f in DirAccess.get_files_at(DUNGEONS):
+		if f.ends_with(".gd") and f != "DragonCave.gd" and (load(DUNGEONS + "/" + f) as Script).get_base_script() == load(DUNGEONS + "/DragonCave.gd"):
+			paths.append(DUNGEONS + "/" + f)
+	assert_gt(paths.size(), 10, "CONTROL: the dungeon list is derived, not empty (%d)" % paths.size())
+	var stuck: Array = []
+	var walked := 0
+	var floors_seen := 0
+	for path in paths:
+		var total := 1
+		var f := 1
+		while f <= total:
+			var r: Dictionary = await _run([path], func(sc): sc.set("current_floor", f); sc.set_meta("restoring_floor", true))
+			assert_eq(r["floors"], [f], "CONTROL: %s built floor %d" % [path.get_file(), f])
+			assert_eq(r["floors_after"], [f], "CONTROL: %s floor %d alone was walked" % [path.get_file(), f])
+			total = int(r["totals"][0])
+			floors_seen += 1
+			walked += int(r["walked"])
+			for line in r["stuck"]:
+				stuck.append("%s floor %d %s" % [path.get_file(), f, line])
+			f += 1
+	gut.p("  dungeons %d  floors %d  passages walked %d" % [paths.size(), floors_seen, walked])
+	assert_gt(walked, 0, "CONTROL: some dungeon had a 1-tile passage to walk")
+	assert_eq(stuck, [], "the feet collider jams in a 1-tile dungeon passage: %s" % ", ".join(stuck))
