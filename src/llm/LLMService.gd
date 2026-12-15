@@ -604,8 +604,10 @@ func abort_all_conversations() -> void:
 ## _process_queue() and submit the next queued request — while cancel_all is
 ## still trying to drain it.  The _draining flag below additionally no-ops
 ## _process_queue so re-entrancy is double-safe.
-func cancel_all(reason: String = "scene_change") -> void:
+## Returns how many requests it cancelled; a spared request is not counted.
+func cancel_all(reason: String = "scene_change") -> int:
 	_draining = true
+	var cancelled: int = 0
 	## A scene change spares a request that belongs to no scene (opts.outlives_scene_change); any other reason cancels everything.
 	var spare: bool = reason == "scene_change"
 
@@ -618,6 +620,7 @@ func cancel_all(reason: String = "scene_change") -> void:
 		if in_id != "":
 			## No _cancelled_ids entry: an in-flight id is never in _queue, so
 			## _process_queue — the only reader — can never see it.
+			cancelled += 1
 			_resolve_box(in_id, null)
 			_pending_boxes.erase(in_id)
 
@@ -629,6 +632,7 @@ func cancel_all(reason: String = "scene_change") -> void:
 			kept.append(item)
 			continue
 		var id: String = item["id"]
+		cancelled += 1
 		_resolve_box(id, null)
 		_pending_boxes.erase(id)
 	_queue.clear()
@@ -647,9 +651,19 @@ func cancel_all(reason: String = "scene_change") -> void:
 	clear_cache()
 
 	_draining = false
-	print("[LLMService] cancel_all: %s" % reason)
+	var line: String = cancel_line(reason, cancelled, kept.size() + (1 if keep_inflight else 0))
+	if line != "":
+		print(line)  # silent when nothing was waiting: a scene change with no request is not news
 	## A spared request that was waiting behind a cancelled one goes out now.
 	_process_queue()
+	return cancelled
+
+
+## The log line for a cancel, naming what it dropped and spared; "" when there was nothing to drop or spare.
+static func cancel_line(reason: String, cancelled: int, spared: int) -> String:
+	if cancelled == 0 and spared == 0:
+		return ""
+	return "[LLMService] cancel_all: %s — cancelled %d, spared %d" % [reason, cancelled, spared]
 
 
 # ── Internal: request dispatch ────────────────────────────────────────────────

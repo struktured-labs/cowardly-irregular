@@ -127,6 +127,6 @@ func test_the_alias_and_the_icon_key_still_agree() -> void:
 	# the icon silently drift again.
 	var bm := FileAccess.get_file_as_string("res://src/battle/BattleManager.gd")
 	assert_ne(bm, "", "BattleManager must be readable or this assertion is vacuous")
-	var aliased: bool = bm.contains("status_to_add = \"burning\"")
+	var aliased: bool = Combatant.STATUS_ALIASES.values().has("burning") and bm.contains("Combatant.resolve_status_alias(status_to_add)")
 	assert_eq(aliased, _config_keys().has("burning"),
 		"the aliased status name and the icon key must stay in step — one without the other is the grey-badge bug in either direction")

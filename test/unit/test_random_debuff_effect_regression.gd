@@ -57,15 +57,10 @@ func test_random_debuff_pool_exists() -> void:
 	# The random pick must be a REAL status name — not "random_debuff"
 	# (inert) or some other sentinel.
 	var src := _read(BATTLE_MANAGER_PATH)
-	assert_true(src.contains("_RANDOM_DEBUFF_POOL"),
-		"a _RANDOM_DEBUFF_POOL const must exist to define the candidate debuffs")
-	# Spot-check a few canonical debuff names.
-	var pool_idx: int = src.find("_RANDOM_DEBUFF_POOL")
-	assert_gt(pool_idx, -1)
-	var pool_slice: String = src.substr(pool_idx, 400)
-	assert_true(pool_slice.contains("\"poison\""),
+	assert_ne(src, "", "BattleManager must be readable")
+	assert_true(BattleManager.RANDOM_DEBUFF_POOL.has("poison"),
 		"pool must include poison (the canonical DOT debuff)")
-	assert_true(pool_slice.contains("\"blind\""),
+	assert_true(BattleManager.RANDOM_DEBUFF_POOL.has("blind"),
 		"pool must include blind (used by miss math)")
 
 
@@ -77,7 +72,7 @@ func test_random_debuff_reassigns_status() -> void:
 	# to a real entry from the pool. End-to-end behavioral test would
 	# need a full BattleManager setup; source pin is rigorous enough.
 	var src := _read(BATTLE_MANAGER_PATH)
-	var branch_idx: int = src.find("status_to_add = _RANDOM_DEBUFF_POOL")
+	var branch_idx: int = src.find("status_to_add = RANDOM_DEBUFF_POOL[")
 	assert_gt(branch_idx, -1,
 		"random_debuff special-case must reassign status_to_add to a real entry from the pool — pre-fix the literal 'random_debuff' string got added as an inert status")
 

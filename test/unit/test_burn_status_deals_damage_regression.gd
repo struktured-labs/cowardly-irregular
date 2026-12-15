@@ -9,7 +9,7 @@ extends GutTest
 ##
 ## Nothing authors `"burning"`. Five abilities author `"burn"` —
 ## boiler_burst, fire_breath, flame_wall, scalding_mist, steam_vent — and
-## `_RANDOM_DEBUFF_POOL` can roll it too. The apply path accepts both spellings,
+## `BattleManager.RANDOM_DEBUFF_POOL` can roll it too. The apply path accepts both spellings,
 ## so the status landed, showed its BURN badge, appeared in the log, and ticked
 ## for nothing.
 ##
@@ -136,10 +136,9 @@ func test_apply_path_aliases_burn_to_burning() -> void:
 	# duplicated and fixing one would leave the other dead.
 	var src := FileAccess.get_file_as_string(BM_SRC)
 	assert_ne(src, "", "the file must be readable or this assertion is vacuous")
-	assert_eq(src.count("status_to_add = \"burning\""), 1,
-		"one owner: the two verbatim copies collapsed into _apply_ability_status (2026-09-16)")
-	assert_true(_owner_body().contains("status_to_add = \"burning\""),
-		"and the alias lives INSIDE that owner, not in an unreached leftover")
+	assert_eq(str(Combatant.STATUS_ALIASES.get("burn", "")), "burning", "the shared alias table sends burn to burning")
+	assert_true(_owner_body().contains("Combatant.resolve_status_alias(status_to_add)"),
+		"and the owner applies that table, not a private copy of it")
 	assert_eq(_owner_callers(), 2,
 		"and both damage executors still reach it — the count the two-copy pin was really defending")
 
@@ -148,10 +147,11 @@ func test_freeze_alias_still_present() -> void:
 	# The precedent this was modelled on. If freeze->stun is ever removed, the
 	# burn alias sitting beside it should be re-examined at the same time.
 	var src := FileAccess.get_file_as_string(BM_SRC)
-	assert_eq(src.count("status_to_add = \"stun\""), 1,
-		"freeze->stun sits beside burn->burning in the one owner; if it moves, re-examine both")
-	assert_true(_owner_body().contains("status_to_add = \"stun\""),
-		"and inside _apply_ability_status, where burn->burning is")
+	assert_ne(src, "", "BattleManager must be readable")
+	assert_eq(str(Combatant.STATUS_ALIASES.get("freeze", "")), "stun",
+		"freeze->stun sits beside burn->burning in the shared table; if it moves, re-examine both")
+	assert_true(_owner_body().contains("Combatant.resolve_status_alias(status_to_add)"),
+		"and _apply_ability_status applies that table")
 
 
 ## ── the corpus this defends ──────────────────────────────────────────

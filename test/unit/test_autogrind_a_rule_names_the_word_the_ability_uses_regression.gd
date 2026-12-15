@@ -125,34 +125,44 @@ func test_resolution_does_not_invent_a_match() -> void:
 		"`slow` lands nowhere and must stay false — it was removed from the ring for that reason")
 
 
-func _applier_aliases(path: String = BM_PATH) -> Dictionary:
-	## Derived from an APPLIER, which is the authority on what lands. BOTH engines alias, so the
-	## path is a parameter — pinning the rule side to live alone leaves a grind-side drift invisible,
-	## on a fix whose whole subject is the two engines disagreeing about a key (cowir-battle).
+func _applier_aliases(engine: String) -> Dictionary:
+	## Derived by CALLING the applier on every authored effect: an alias is what lands, not what the source spells.
+	var effects: Dictionary = {}
+	for k in Combatant.STATUS_ALIASES:
+		effects[str(k)] = true
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/abilities.json"))
+	for d in data.values():
+		if d is Dictionary:
+			for key in ["effect", "secondary_effect"]:
+				var e: String = str((d as Dictionary).get(key, ""))
+				if e != "" and e != "random_debuff":
+					effects[e] = true
+	var bm: Node = get_node_or_null("/root/BattleManager")
+	if engine == "live" and bm == null:
+		return {}
+	var res = load("res://src/autogrind/HeadlessBattleResolver.gd").new()
 	var out: Dictionary = {}
-	var guard := RegEx.create_from_string("if\\s+status_to_add\\s*==\\s*\"([a-z_]+)\"\\s*:")
-	var assign := RegEx.create_from_string("^\\s*status_to_add\\s*=\\s*\"([a-z_]+)\"")
-	var pending: String = ""
-	for line in FileAccess.get_file_as_string(path).split("\n"):
-		var l: String = str(line)
-		if l.strip_edges().begins_with("#"):
-			continue
-		var g := guard.search(l)
-		if g != null:
-			pending = g.get_string(1)
-			continue
-		if pending != "":
-			var a := assign.search(l)
-			if a != null:
-				out[pending] = a.get_string(1)
-			pending = ""
+	for e in effects:
+		var caster := Combatant.new()
+		caster.initialize({"name": "Caster", "max_hp": 100, "attack": 10, "defense": 10, "magic": 10, "speed": 10})
+		add_child_autofree(caster)
+		var t := Combatant.new()
+		t.initialize({"name": "Target", "max_hp": 100, "attack": 10, "defense": 10, "magic": 10, "speed": 10})
+		add_child_autofree(t)
+		var ab := {"type": "magic", "effect": e, "effect_chance": 1.0, "duration": 3}
+		if engine == "live":
+			bm._apply_ability_status(caster, t, ab)
+		else:
+			res._maybe_inflict_status(caster, t, ab, "probe")
+		if t.status_effects.size() == 1 and str(t.status_effects[0]) != str(e):
+			out[str(e)] = str(t.status_effects[0])
 	return out
 
 
 func test_the_rule_side_table_matches_the_applier() -> void:
 	## The rule side holds its own copy. If the applier adds an alias and this does not, the new
 	## status is exactly as unmatchable as burn was — the defect returns under a different name.
-	var applier: Dictionary = _applier_aliases()
+	var applier: Dictionary = _applier_aliases("live")
 	assert_gt(applier.size(), 2, "CONTROL: the applier's alias table must be found, or this is vacuous")
 	var rules: Dictionary = Combatant.STATUS_ALIASES
 	var a_keys: Array = applier.keys()
@@ -168,8 +178,8 @@ func test_the_rule_side_table_matches_the_applier() -> void:
 
 func test_both_engines_alias_alike_and_the_rule_side_knows_it() -> void:
 	## The rule side is ONE table and there are TWO appliers. They agree today and nothing said so.
-	var live: Dictionary = _applier_aliases(BM_PATH)
-	var grind: Dictionary = _applier_aliases(HBR_PATH)
+	var live: Dictionary = _applier_aliases("live")
+	var grind: Dictionary = _applier_aliases("grind")
 	assert_gt(grind.size(), 2, "CONTROL: the grind applier's table must be found, or this is vacuous")
 	var g_keys: Array = grind.keys()
 	g_keys.sort()
@@ -187,7 +197,7 @@ func test_every_ring_entry_can_be_true_after_resolution() -> void:
 	## The ring guard's question, asked against what LANDS rather than what is authored — the
 	## distinction that let `burn` sit in the ring while `slow` was removed for the same defect.
 	var ab: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/abilities.json"))
-	var applier: Dictionary = _applier_aliases()
+	var applier: Dictionary = _applier_aliases("live")
 	var landed: Dictionary = {}
 	for d in ab.values():
 		for key in ["effect", "secondary_effect"]:
@@ -210,7 +220,7 @@ func test_every_ring_entry_can_be_true_after_resolution() -> void:
 
 func test_the_landed_derivation_can_actually_say_dead() -> void:
 	## Without this the arm above is green whenever the derivation is broken.
-	var applier: Dictionary = _applier_aliases()
+	var applier: Dictionary = _applier_aliases("live")
 	assert_true(applier.has("burn"), "the derivation must see the burn alias it is built around")
 	assert_eq(str(applier.get("burn", "")), "burning", "and read where it lands")
 	assert_eq(Combatant.resolve_status_alias("slow"), "slow",
