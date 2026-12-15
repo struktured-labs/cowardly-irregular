@@ -26,7 +26,7 @@ func after_each() -> void:
 		_guard.restore()
 
 
-func _process() -> Combatant:
+func _rogue() -> Combatant:
 	var c: Combatant = BattleEnemySpawner.build_summon("rogue_process", [])
 	add_child_autofree(c)
 	c.remove_meta("summoned")
@@ -55,7 +55,7 @@ func test_the_subject_exposes_what_these_arms_drive() -> void:
 
 
 func test_a_grind_clone_self_forks_a_copy_like_live() -> void:
-	var parent := _process()
+	var parent := _rogue()
 	_res._player_party = [_hero()]
 	_res._enemy_party = [parent]
 	_res._resolve_ability(parent, "clone_self", [parent])
@@ -70,10 +70,10 @@ func test_a_grind_clone_self_forks_a_copy_like_live() -> void:
 
 
 func test_a_full_field_takes_no_clone() -> void:
-	var parent := _process()
+	var parent := _rogue()
 	var field: Array = [parent]
 	for i in 4:
-		field.append(_process())
+		field.append(_rogue())
 	_res._player_party = [_hero()]
 	_res._enemy_party = field
 	_res._resolve_ability(parent, "clone_self", [parent])
@@ -87,7 +87,7 @@ func test_a_full_field_takes_no_clone() -> void:
 
 
 func test_a_clone_pays_like_its_parent() -> void:
-	var parent := _process()
+	var parent := _rogue()
 	_res._player_party = [_hero()]
 	_res._enemy_party = [parent]
 	var alone: int = int(_res._build_results(true).get("exp_gained", 0))
