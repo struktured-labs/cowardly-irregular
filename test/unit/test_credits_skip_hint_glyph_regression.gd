@@ -55,3 +55,22 @@ func test_the_roll_names_no_cap_when_no_pad_is_attached() -> void:
 		"with no pad the roll must name the KEY alone; a family glyph is hardware the player does not have")
 	assert_eq(CreditsSequence.skip_hint_text(XBOX), "%s / Esc: Skip" % _cancel_caps()[XBOX],
 		"control: the ROLL still gets its cap for an explicitly NAMED device, so the guard is keyed to pad ABSENCE and not to the argument being omitted")
+
+
+## The roll runs for minutes, so a pad plugged in or pulled, a rebind or the Nintendo toggle can land
+## mid-roll: the hint must be re-derived then, in place (a rebuild would restart the roll).
+func test_a_rolling_hint_follows_a_pad_or_binding_change() -> void:
+	var credits := CreditsSequence.new()
+	add_child_autofree(credits)
+	credits._build_ui()
+	var label: Label = credits._skip_hint
+	for fire in [func(): InputProfileManager.input_device_changed.emit(true), func(): InputProfileManager.bindings_changed.emit()]:
+		label.text = "ZZZ_STALE"
+		await get_tree().process_frame
+		assert_eq(label.text, "ZZZ_STALE", "CONTROL: with nothing fired the sentinel survives")
+		fire.call()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		assert_eq(credits._skip_hint, label, "the hint was re-derived in place, not rebuilt")
+		assert_eq(label.text, CreditsSequence.skip_hint_text(), "a pad or binding change mid-roll left the skip hint naming the old button")
+

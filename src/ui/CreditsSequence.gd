@@ -33,7 +33,13 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	pass
+	PadCaptionRefresh.watch(self, _refresh_skip_hint)  # the roll runs for minutes: a pad plugged in or a rebind mid-roll changes the cap
+
+
+## In place: the hint sits in a fixed box, and a rebuild would restart the roll.
+func _refresh_skip_hint() -> void:
+	if _skip_hint != null and is_instance_valid(_skip_hint):
+		_skip_hint.text = skip_hint_text()
 
 
 ## The cap printed on the pad's cancel button, resolved per device by InputProfileManager — a frozen "B" is true on one pad family and every world ending showed it to the rest.
