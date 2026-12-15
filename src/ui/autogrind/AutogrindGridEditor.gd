@@ -121,6 +121,12 @@ func _ready() -> void:
 	## A pad arriving mid-edit left the keyboard legend up; unplugging left pad names for a device
 	## that is gone. Godot disconnects Input for us when this editor is freed.
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+	InputProfileManager.bindings_changed.connect(_on_bindings_changed)  # a rebind, a profile cycle, the Nintendo toggle: no pad event fires
+
+
+## Same rebuild, same composer deferral; the autobattle editor's twin does the same.
+func _on_bindings_changed() -> void:
+	_on_joy_connection_changed(-1, false)
 
 
 func _on_joy_connection_changed(_device: int, _connected: bool) -> void:

@@ -172,3 +172,36 @@ func test_the_editor_rebuilds_and_defers_under_the_composer() -> void:
 		"the editor rebuilt under an open composer — that destroys the composition the player is writing")
 	assert_true(_editor._pad_change_pending, "the skipped rebuild was not remembered")
 	_editor._rule_composer_overlay = null
+
+
+## Arm 7: a rebind, a profile cycle or the Nintendo toggle (which swaps Confirm/Back) fires no pad
+## event, so the editor must hear bindings_changed too, and still defer under the composer.
+func test_the_editor_rebuilds_on_a_rebind_and_defers_under_the_composer() -> void:
+	var before: Array = []
+	for c in _editor.get_children():
+		before.append(c.get_instance_id())
+	InputProfileManager.bindings_changed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var after: Array = []
+	for c in _editor.get_children():
+		after.append(c.get_instance_id())
+	assert_ne(before, after, "the bindings changed and the grid editor kept its build-time legend")
+
+	var stand_in := Control.new()
+	_editor.add_child(stand_in)
+	_editor._rule_composer_overlay = stand_in
+	var mid: Array = []
+	for c in _editor.get_children():
+		mid.append(c.get_instance_id())
+	InputProfileManager.bindings_changed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var post: Array = []
+	for c in _editor.get_children():
+		post.append(c.get_instance_id())
+	assert_eq(mid, post, "the editor rebuilt under an open composer on a rebind")
+	assert_true(_editor._pad_change_pending, "the skipped rebuild was not remembered")
+	_editor._rule_composer_overlay = null
+	_editor._pad_change_pending = false
+
