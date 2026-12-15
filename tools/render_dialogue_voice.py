@@ -2005,11 +2005,11 @@ def selftest() -> int:
          and "not in this repo either" in explain_404("x.wav", "Predefined voice file 'x.wav' not found.", False)
          and "COWIR_TTS_DEV=1" in explain_404("x.wav", "not found", True)
          and "COWIR_TTS_DEV" not in explain_404("x.wav", "Predefined voice file 'x.wav' not found.", True)),
-        ("the audit's web cap and voice tier are read from deploy_web.sh, and a missing or changed one is said, not assumed",
+        ("the audit's web cap and voice tier are read from deploy_web.sh, a missing or changed one is said, and the real script still spells both",
          web_ship_terms('PCK_LIMIT=199000000   # x\nWEB_VOICE_KBPS="${WEB_VOICE_KBPS:-0}"\n') == "voice ships at master, 199,000,000 B cap"
          and web_ship_terms('PCK_LIMIT=150000000\nWEB_VOICE_KBPS="${WEB_VOICE_KBPS:-40}"\n') == "voice ships at 40 kbps, so this master-size estimate runs high, 150,000,000 B cap"
          and web_ship_terms("") == "voice tier unknown: no WEB_VOICE_KBPS default in tools/deploy_web.sh, cap unknown: no PCK_LIMIT in tools/deploy_web.sh"
-         and web_ship_terms((REPO / "tools" / "deploy_web.sh").read_text()).endswith(" B cap")),
+         and "unknown" not in web_ship_terms((REPO / "tools" / "deploy_web.sh").read_text())),
         ("a perfect in-range take ends the search", seed_search_done(1.0, True, True, None)),
         ("a perfect take out of range does not end it", not seed_search_done(1.0, False, True, None) and not seed_search_done(1.0, True, False, None)),
         ("the first passing take does not end the search", not seed_search_done(0.985, True, True, 0)),
