@@ -199,6 +199,12 @@ func _ready() -> void:
 	## editors must not drift apart — this is the sibling it was not applied to. Godot drops the
 	## Input connection when this editor is freed.
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+	InputProfileManager.bindings_changed.connect(_on_bindings_changed)  # a rebind, a profile cycle, the Nintendo toggle: no pad event fires
+
+
+## Same rebuild, same modal deferral. Not PadCaptionRefresh: its input_device_changed also fires on a plug, which would rebuild twice.
+func _on_bindings_changed() -> void:
+	_on_joy_connection_changed(-1, false)
 
 
 ## ⚠️ REBUILD AND REFRESH, NOT REBUILD ALONE — AND THIS IS WHERE THE SIBLING'S FIX DOES NOT

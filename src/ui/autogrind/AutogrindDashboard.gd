@@ -103,6 +103,7 @@ func _ready() -> void:
 	_clock_base_tick = _session_start_time
 	call_deferred("_build_ui")
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+	PadCaptionRefresh.watch(self, func() -> void: _refresh_input_hints())  # a rebind, a profile cycle, the Nintendo toggle: no pad event fires
 
 
 ## A pad arriving or leaving changes every derived button name; a full rebuild would drop the battle log.

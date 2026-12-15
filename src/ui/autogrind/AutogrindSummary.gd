@@ -31,6 +31,7 @@ var _dismiss_label: Label = null
 ## The prompt is derived once at build; a pad plugged in while the summary is up must re-derive it.
 func _ready() -> void:
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+	PadCaptionRefresh.watch(self, func() -> void: _refresh_input_hints())  # a rebind, a profile cycle, the Nintendo toggle: no pad event fires
 
 
 func _on_joy_connection_changed(_device: int, _connected: bool) -> void:
