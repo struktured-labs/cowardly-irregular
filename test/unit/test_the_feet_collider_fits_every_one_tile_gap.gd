@@ -147,6 +147,10 @@ func _judge(label: String, scene: Node) -> Dictionary:
 	## A walk that crosses a stair or door rebuilds the map under it, so later passages are judged against another floor.
 	for a in scene.find_children("*", "Area2D", true, false):
 		(a as Area2D).set_deferred("monitoring", false)
+	## A puzzle portal polls the player's tile in _process and warps floors with no Area2D, so it pauses too.
+	for n in scene.find_children("*", "Node", true, false):
+		if n is DungeonPuzzleLayer:
+			n.process_mode = Node.PROCESS_MODE_DISABLED
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	var p := _passages(player)
@@ -186,6 +190,9 @@ func _run(paths: Array, prep: Callable = Callable()) -> Dictionary:
 		if prep.is_valid():
 			prep.call(scene)
 		_vp.add_child(scene)
+		## Off before the first physics step: Fire cave floor 5 spawns the body in its down stairs, which fire on frame 2.
+		for a in scene.find_children("*", "Area2D", true, false):
+			(a as Area2D).set_deferred("monitoring", false)
 		await get_tree().process_frame
 		floors.append(scene.get("current_floor"))
 		var r: Dictionary = await _judge(str(path).get_file().get_basename(), scene)
