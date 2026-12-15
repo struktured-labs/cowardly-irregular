@@ -1289,12 +1289,28 @@ def packed_clip_sizes(repo: Path, sfx: dict) -> tuple:
     return (packed, "imported copies, as the web pck packs them") if packed else (raw, "raw oggs, so it runs low: no import cache here, and the pck packs Godot's larger imported copies")
 
 
-def recording_plan(silent: dict, cost: dict, runway=None) -> list:
-    world = lambda rows: min((int(m[1]) for s, _t in rows if (m := re.match(r"world(\d+)_", s))), default=99)
+def art_worlds(repo: Path) -> list:
+    src = repo / "src" / "exploration" / "Signpost.gd"
+    m = re.search(r"const ART_WORLDS := \[([^\]]*)\]", src.read_text()) if src.is_file() else None
+    return re.findall(r'"(\w+)"', m[1]) if m else []
+
+
+def boss_worlds(sfx: dict, worlds: list) -> dict:
+    out: dict = {}
+    for k, e in sfx.items():
+        ref = re.search(r"voice_refs/\S*?_([a-z]+)\.wav", str(e.get("voice", ""))) if k.startswith("boss_line_") and isinstance(e, dict) else None
+        if ref and ref[1] in worlds:
+            out.setdefault(str(e.get("speaker", "")), worlds.index(ref[1]) + 1)
+    return out
+
+
+def recording_plan(silent: dict, cost: dict, runway=None, voice_world=None) -> list:
+    voice_world = voice_world or {}
+    world = lambda w: voice_world.get(w) or min((int(m[1]) for s, _t in silent[w] if (m := re.match(r"world(\d+)_", s))), default=99)
     plan, total = [], 0
-    for who in sorted(silent, key=lambda w: (world(silent[w]), cost[w], w)):
+    for who in sorted(silent, key=lambda w: (world(w), cost[w], w)):
         total += cost[who]
-        plan.append((world(silent[who]), who, cost[who], total, runway is None or total <= runway))
+        plan.append((world(who), who, cost[who], total, runway is None or total <= runway))
     return plan
 
 
@@ -2127,6 +2143,12 @@ def selftest() -> int:
                         {"Late": 100, "Big": 300, "Small": 200, "Odd": 1}, 500)
          == [(2, "Small", 200, 200, True), (2, "Big", 300, 500, True), (5, "Late", 100, 600, False), (99, "Odd", 1, 601, False)]
          and all(f for *_x, f in recording_plan({"A": [("world3_q", "Z.")]}, {"A": 10**9}))),
+        ("a masterite takes its world from its voice, since its scenes are filed one world below it; the filename is only a fallback",
+         boss_worlds({"boss_line_a_00": {"speaker": "Ind", "voice": "clone, voice_refs/masterite_arbiter_industrial.wav"},
+                      "boss_line_b_00": {"speaker": "Odd", "voice": "voice_refs/someone_else.wav"}, "sfx_x": {"speaker": "Ind", "voice": "voice_refs/x_suburban.wav"}},
+                     ["medieval", "suburban", "steampunk", "industrial"]) == {"Ind": 4}
+         and [w for w, *_r in recording_plan({"Ind": [("world3_x", "A.")], "Odd": [("world3_y", "B.")]}, {"Ind": 1, "Odd": 2}, None, {"Ind": 4})] == [3, 4]
+         and art_worlds(REPO)[:2] == ["medieval", "suburban"] and len(art_worlds(REPO)) == 6),
         ("a perfect in-range take ends the search", seed_search_done(1.0, True, True, None)),
         ("a perfect take out of range does not end it", not seed_search_done(1.0, False, True, None) and not seed_search_done(1.0, True, False, None)),
         ("the first passing take does not end the search", not seed_search_done(0.985, True, True, 0)),
@@ -2420,7 +2442,7 @@ def main() -> int:
         deploy_sh = (repo / "tools" / "deploy_web.sh").read_text() if (repo / "tools" / "deploy_web.sh").is_file() else ""
         sizes, basis = packed_clip_sizes(repo, sfx)
         cost = silent_web_cost(sfx, silent, sizes)
-        for w, who, c, total, fits in recording_plan(silent, cost, args.runway):
+        for w, who, c, total, fits in recording_plan(silent, cost, args.runway, boss_worlds(sfx, art_worlds(repo))):
             rows = silent[who]
             mark = "" if args.runway is None else ("  fits" if fits else "  OVER")
             print(f"SILENT     {len(rows):4}  {who:32}  ~{c / 1e6:4.2f} MB  W{w}  then ~{total / 1e6:5.2f} MB{mark}  e.g. {rows[0][0]}: {rows[0][1][:50]}")
