@@ -7,7 +7,7 @@ extends GutTest
 ##    does NOT stop the exporter — the exclude filter is the only wall.
 ## 2. W4-W6 music (75 MB of deep-endgame audio, graceful procedural
 ##    fallback when missing) is web-excluded; desktop keeps it all.
-## The deploy pipeline additionally hard-fails on pck ≥ 190 MB.
+## The deploy pipeline additionally hard-fails at PCK_LIMIT in tools/deploy_web.sh.
 
 ## ⚠️ cutscene_w6* was here until 2026-09-11 and was REMOVED DELIBERATELY.
 ## Its nine beds ship now: world6_ending stopped its music, requested

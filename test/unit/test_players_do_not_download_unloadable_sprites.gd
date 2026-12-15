@@ -6,7 +6,7 @@ extends GutTest
 ## them. They were shipping in every build: 1.92 MB of art a player downloads and cannot see.
 ##
 ## That is small against a 321 MB desktop download and NOT small against the web build, whose
-## pipeline hard-fails at a 190 MB pck — headroom spent on art nothing loads.
+## pipeline hard-fails at its PCK_LIMIT (tools/deploy_web.sh) — headroom spent on art nothing loads.
 ##
 ## ⛔ THE DANGEROUS DIRECTION IS THE OTHER ONE. An over-broad filter ships a game with no party
 ## sprites, which is far worse than shipping spare ones, so the first arm below exists to fail

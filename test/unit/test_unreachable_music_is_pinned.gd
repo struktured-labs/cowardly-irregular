@@ -6,7 +6,7 @@ extends GutTest
 ## That is not a bug to fix by deleting — four of the eight are finished pieces
 ## for scenes the story lane has not written yet ("Nobody Special", "The Loop
 ## Completed") — but it must not be invisible either, because the web pck is
-## capped near 190 MB and an untracked 12 MB is a cost nobody is deciding to pay.
+## capped by PCK_LIMIT in tools/deploy_web.sh and an untracked 12 MB is a cost nobody is deciding to pay.
 ##
 ## ⚠️ I PUBLISHED "0 orphans, every track is referenced" EARLIER THE SAME DAY.
 ## That sweep searched a corpus that INCLUDED data/music_manifest.json — the
