@@ -27,9 +27,10 @@ const SCREENS := [
 	"res://src/ui/RecordsMenu.gd",
 	"res://src/ui/CompanionAskMenu.gd",
 	"res://src/ui/CharacterCreationScreen.gd",
+	"res://src/ui/VirtualKeyboard.gd",
 ]
 ## A word only the footer carries, per screen; most say RClick, five do not.
-const MARKERS := {"BossSelectorMenu.gd": "Navigate", "PartyStatusScreen.gd": "Switch member", "LensMenu.gd": "] Assign", "FastTravelMenu.gd": "to page", "JukeboxMenu.gd": "Stop & Back", "FormationsMenu.gd": "Browse", "RecordsMenu.gd": " Close", "CompanionAskMenu.gd": " Ask ", "CharacterCreationScreen.gd": "] Next Char"}
+const MARKERS := {"BossSelectorMenu.gd": "Navigate", "PartyStatusScreen.gd": "Switch member", "LensMenu.gd": "] Assign", "FastTravelMenu.gd": "to page", "JukeboxMenu.gd": "Stop & Back", "FormationsMenu.gd": "Browse", "RecordsMenu.gd": " Close", "CompanionAskMenu.gd": " Ask ", "CharacterCreationScreen.gd": "] Next Char", "VirtualKeyboard.gd": ":Type"}
 ## The action each footer derives a button from; most name Back, Crystal Warp names only its paging shoulders.
 const DERIVED_FROM := {"FastTravelMenu.gd": "battle_defer"}
 
@@ -386,3 +387,25 @@ func test_character_creation_keeps_its_name_grid_after_a_pad_change() -> void:
 	assert_same(m._name_grid_hint, grid_hint, "a pad change rebuilt the name grid's hint")
 	assert_same(m._instructions, bar, "a pad change rebuilt the instruction bar")
 	assert_true(is_instance_valid(grid) and not grid.is_queued_for_deletion(), "the name grid must still be open")
+
+
+## The name keyboard rebuilds (its help line sizes the panel) and keeps the title, the name typed so far, the cursor and the case.
+func test_the_name_keyboard_keeps_the_name_after_a_pad_change() -> void:
+	var m = await _open("res://src/ui/VirtualKeyboard.gd")
+	m.setup("Name your hero", "Ada", 12)
+	m.char_set = 1
+	m._refresh_keys()
+	m.cursor_row = 2
+	m.cursor_col = 3
+	m._update_cursor()
+	var kids_before: int = m.get_child_count()
+	var cursor_before: Vector2 = m._cursor_rect.position
+	assert_eq(m._title_label.text, "Name your hero", "CONTROL: setup titled the keyboard")
+	InputProfileManager.input_device_changed.emit(false)
+	for _i in 3:
+		await get_tree().process_frame
+	assert_eq(m.get_child_count(), kids_before, "a pad change stacked a second keyboard on the first")
+	assert_eq(m._title_label.text, "Name your hero", "a pad change dropped the keyboard's title")
+	assert_string_contains(m._input_display.text, "Ada", "a pad change dropped the name being typed")
+	assert_eq([m.cursor_row, m.cursor_col, m.char_set], [2, 3, 1], "a pad change moved the cursor or the case")
+	assert_eq(m._cursor_rect.position, cursor_before, "the cursor box must sit on the same key after the rebuild")
