@@ -546,6 +546,16 @@ def tts_request(text: str, voice: str, seed: int, delivery: dict | None = None) 
                  "exaggeration": delivery["exaggeration"], "cfg_weight": delivery["cfg_weight"]}
 
 
+def explain_404(voice: str, detail: str, have_ref: bool) -> str:
+    """Why the server 404'd a take: a server without COWIR_TTS_DEV answers every dev route "not found", while a dev server
+    names the voice file it lacks. The two need different fixes, and one message for both sent a missing ref to a restart."""
+    if "voice file" in detail or "audio file" in detail:
+        src = f"copy voice_refs/{voice} (tracked in this repo)" if have_ref else f"voice_refs/{voice} is not in this repo either; record or restore it, then copy it"
+        return f"the TTS server has no {voice} (it said: {detail}): {src} into the server's voices/ folder (the /tts route reads it per request; no restart)."
+    return (f"{voice} needs the dev-only /tts route, which cowir_tts.py start never opens (it drops COWIR_TTS_DEV): "
+            f"run the install's server.py yourself with COWIR_TTS_DEV=1, with {voice} in its voices/ (server said: {detail or 'nothing'})")
+
+
 def synthesize(text: str, voice: str, seed: int, delivery: dict | None = None) -> bytes:
     url, payload = tts_request(text, voice, seed, delivery)
     body = json.dumps(payload).encode()
@@ -559,8 +569,11 @@ def synthesize(text: str, voice: str, seed: int, delivery: dict | None = None) -
         resp = urllib.request.urlopen(req, timeout=120)
     except urllib.error.HTTPError as e:
         if delivery and e.code == 404:
-            raise SystemExit(f"{voice} needs the dev-only /tts route, which cowir_tts.py start never opens (it drops COWIR_TTS_DEV): "
-                             f"run the install's server.py yourself with COWIR_TTS_DEV=1, and {voice} in its voices/") from e
+            try:
+                detail = str(json.loads(e.read() or b"{}").get("detail", ""))
+            except (ValueError, AttributeError):
+                detail = ""
+            raise SystemExit(explain_404(voice, detail, (REPO / "voice_refs" / voice).is_file())) from e
         raise
     with resp:
         data = resp.read()
@@ -1977,6 +1990,12 @@ def selftest() -> int:
                                            {"queue": ["K Y UW1"], "cue": ["K Y UW1"], "bread": ["B R EH1 D"], "brain": ["B R EY1 N"]})] == ["b", "a"]),
         ("without a dictionary no line is marked homophones-only",
          not any(r["homophones_only"] for r in audit_manifest({"a": {"line": "The queue is yours.", "whisper_heard": "The cue is yours."}}, {}))),
+        ("a 404 naming a missing voice file says copy the tracked ref, and only a bare 404 blames the closed dev route",
+         explain_404("x.wav", "Predefined voice file 'x.wav' not found.", True).startswith("the TTS server has no x.wav")
+         and "copy voice_refs/x.wav (tracked" in explain_404("x.wav", "Predefined voice file 'x.wav' not found.", True)
+         and "not in this repo either" in explain_404("x.wav", "Predefined voice file 'x.wav' not found.", False)
+         and "COWIR_TTS_DEV=1" in explain_404("x.wav", "not found", True)
+         and "COWIR_TTS_DEV" not in explain_404("x.wav", "Predefined voice file 'x.wav' not found.", True)),
         ("a perfect in-range take ends the search", seed_search_done(1.0, True, True, None)),
         ("a perfect take out of range does not end it", not seed_search_done(1.0, False, True, None) and not seed_search_done(1.0, True, False, None)),
         ("the first passing take does not end the search", not seed_search_done(0.985, True, True, 0)),
