@@ -487,6 +487,10 @@ static func replay_targets(caster, ability: Dictionary, allies: Array, foes: Arr
 	return [caster]
 
 
+## What random_debuff draws from; the grind draws from the same list.
+const RANDOM_DEBUFF_POOL: Array[String] = ["poison", "blind", "burn", "confuse", "fear", "silence", "curse"]
+
+
 ## Effects that read the last cast rather than being one; recording them would make Mimic copy itself and Rules Lawyer cite itself.
 const READS_LAST_CAST_EFFECTS: Array[String] = ["copy_last_ability", "negate_last_ability"]
 
@@ -7373,28 +7377,11 @@ func _apply_ability_status(caster: Combatant, target: Combatant, ability: Dictio
 		return
 	var status_to_add: String = effect
 	if effect == "random_debuff":
-		const _RANDOM_DEBUFF_POOL := [
-			"poison", "blind", "burn", "confuse", "fear", "silence", "curse",
-		]
-		status_to_add = _RANDOM_DEBUFF_POOL[randi() % _RANDOM_DEBUFF_POOL.size()]
-	# freeze aliases to stun — 3 ice abilities authored "freeze" but no code path read it (audit 2026-07-03)
+		status_to_add = RANDOM_DEBUFF_POOL[randi() % RANDOM_DEBUFF_POOL.size()]
 	var log_effect: String = status_to_add
-	if status_to_add == "freeze":
-		status_to_add = "stun"
-	# burn aliases to burning — 5 fire abilities AND the random-debuff pool author "burn", but the 8%/turn DoT in Combatant ticks only "burning". Measured: burn 100->100, burning 100->92. Aliasing at apply (not widening the tick) also gets burn into the cleanse and negative-status lists, which already say "burning".
-	if status_to_add == "burn":
-		status_to_add = "burning"
-	## null_field authors ability_silence and is type "magic", so it lands HERE, never at _execute_support_ability's arm for it — and the gate is has_status("silence") (JobSystem:721, BattleManager:4669/7767).
-	if status_to_add == "ability_silence":
-		status_to_add = "silence"
-	## amplify_poison and memory_leak_status name the EFFECT; Combatant:784/:842 read "festered"/"memory_leak". Same alias class as freeze and burn above — fester and memory_leak are type "magic", so they arrive HERE and never at _execute_support_ability's arms for those effects.
-	if status_to_add == "amplify_poison":
-		status_to_add = "festered"
-	if status_to_add == "memory_leak_status":
-		status_to_add = "memory_leak"
-	## erase/dispel is an ACTION, not a status token. Its arm lives in _execute_support_ability,
-	## which a `magic`-typed ability never reaches — so void_breath and null_touch landed an inert
-	## "dispel"/"erase" key here while the executor holding the real behaviour was unreachable.
+	## The writer reads the same table the readers (rules, cues) do, so a new alias cannot land under its raw name.
+	status_to_add = Combatant.resolve_status_alias(status_to_add)
+	## erase/dispel is an ACTION, not a status token; a magic-typed ability never reaches the support arm that holds it.
 	if status_to_add == "erase" or status_to_add == "dispel":
 		_dispel_target_and_log(target)
 		return
