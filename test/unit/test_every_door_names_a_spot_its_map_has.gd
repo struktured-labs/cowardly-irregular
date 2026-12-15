@@ -5,6 +5,8 @@ extends GutTest
 ## The map table is derived from GameLoop's own dispatch; every scene is built once and every door is judged against its target.
 
 const GAMELOOP := "res://src/GameLoop.gd"
+## The debug teleport list (his playtest route into any map) hands its spot to the same spawn_player_at.
+const TELEPORT := "res://src/ui/TeleportMenu.gd"
 const DOOR_DIRS := ["res://src/maps/villages", "res://src/maps/dungeons", "res://src/maps/interiors"]
 const WORLDS := ["overworld", "suburban_overworld", "steampunk_overworld", "industrial_overworld", "futuristic_overworld", "abstract_overworld"]
 ## A story flag that earns Castle Harmonia, the Scriptura road and the W2 portal; set for the build and restored after.
@@ -155,3 +157,18 @@ func test_every_door_names_a_spot_its_map_has() -> void:
 	assert_eq(unbuilt, [], "a map script did not build, so its doors and spots went unread: %s" % ", ".join(unbuilt))
 	assert_gt(judged, 40, "CONTROL: doors into villages, dungeons and rooms were judged")
 	assert_eq(bad, [], "a door names a spot its map does not build: %s" % "; ".join(bad))
+	var dests: Array = load(TELEPORT).get_script_constant_map().get("DESTINATIONS", [])
+	assert_gt(dests.size(), 40, "CONTROL: the teleport list was read (%d)" % dests.size())
+	var tp_bad: Array = []
+	var tp_judged := 0
+	for e in dests:
+		var id := str((e as Dictionary).get("id", ""))
+		var path := str(table.get(id, ""))
+		if path == "" or not spots.has(path):
+			tp_bad.append("'%s' is not a map the table builds" % id)
+			continue
+		tp_judged += 1
+		if not (spots[path] as Array).has(str(e.get("spawn", ""))):
+			tp_bad.append("%s spot '%s'" % [id, e.get("spawn", "")])
+	gut.p("  teleport: %d of %d destinations judged" % [tp_judged, dests.size()])
+	assert_eq(tp_bad, [], "a teleport destination names a spot its map does not build: %s" % "; ".join(tp_bad))

@@ -17,7 +17,7 @@ const DESTINATIONS: Array = [
 	{"id": "overworld",              "label": "Medieval Overworld",   "spawn": "default",     "section": "World 1: Medieval"},
 	{"id": "harmonia_village",       "label": "Harmonia Village",     "spawn": "default",     "section": ""},
 	{"id": "whispering_cave",        "label": "Whispering Cave",      "spawn": "default",     "section": ""},
-	{"id": "castle_harmonia",        "label": "Castle Harmonia (Mordaine)", "spawn": "castle_entrance", "section": ""},
+	{"id": "castle_harmonia",        "label": "Castle Harmonia (Mordaine)", "spawn": "default", "section": ""},
 	# --- World 2: Suburban ---
 	{"id": "suburban_overworld",     "label": "Suburban Sprawl",      "spawn": "entrance",    "section": "World 2: Suburban"},
 	{"id": "maple_heights_village",  "label": "Maple Heights",        "spawn": "default",     "section": ""},
@@ -51,7 +51,7 @@ const DESTINATIONS: Array = [
 	{"id": "sandrift_village",       "label": "Sandrift Village",     "spawn": "default",     "section": ""},
 	{"id": "ironhaven_village",      "label": "Ironhaven Village",    "spawn": "default",     "section": ""},
 	# --- Interiors ---
-	{"id": "tavern_interior",        "label": "Tavern (Harmonia)",    "spawn": "default",     "section": "Interiors"},
+	{"id": "tavern_interior",        "label": "Tavern (Harmonia)",    "spawn": "entrance",     "section": "Interiors"},
 	{"id": "harmonia_chapel",        "label": "Chapel (Harmonia)",    "spawn": "entrance",    "section": ""},
 	{"id": "harmonia_library",       "label": "Library (Harmonia)",   "spawn": "entrance",    "section": ""},
 	{"id": "eldertree_hollow",       "label": "The Hollow (Eldertree)","spawn": "entrance",   "section": ""},
