@@ -1796,6 +1796,7 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 			## Accumulated ACROSS the cast, because live's recoil is proportional to the whole volley
 			## (BattleManager:4981/5172) — stack_overflow hits all_enemies and pays 20% of the total.
 			var total_for_recoil: int = 0
+			var struck: Array = []
 			for target in targets:
 				if target and target.is_alive:
 					## Before Magic Block, matching live: a phase-out misses the spell and leaves the ward up.
@@ -1895,7 +1896,11 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 					_log("%s casts %s on %s for %d" % [caster.combatant_name, ability_id, target.combatant_name, dealt])
 					total_for_recoil += dealt
 					_maybe_inflict_status(caster, target, ability, ability_id)
+					if target.is_alive:
+						struck.append(target)
 					_maybe_monster_counter(target, caster)
+			## Live's magic executor applies the secondary on the targets it reached; so does this.
+			_apply_secondary_effect(caster, ability, struck, ability_id)
 			_recoil_to(caster, ability, total_for_recoil, ability_id)
 
 		"physical":
