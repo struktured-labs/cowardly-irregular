@@ -30,6 +30,7 @@ import os
 import re
 import subprocess
 import sys
+import shutil
 import tempfile
 import urllib.error
 import urllib.request
@@ -785,6 +786,23 @@ def take_source_sha(rec: dict, line: str, ogg: Path) -> str:
     return hashlib.sha256(ogg.read_bytes()).hexdigest()[:16]
 
 
+def stage_voices(jobs: list, voices_dir: Path, refs: Path) -> tuple:
+    """(copied, absent): put each voice these jobs need into the TTS server's voices/ from the repo's tracked refs, before
+    the first take. The installer ships only the tuned player voices, so a boss recorded for the first time was missing
+    (#766). A file already there is never overwritten; a voice the repo has no ref for is returned, not guessed."""
+    copied, absent = [], []
+    for voice in sorted({(r.get("meta") or VOICE_META.get(r["job"], {})).get("voice", "") for r in jobs} - {""}):
+        dest, src = voices_dir / voice, refs / voice
+        if dest.is_file():
+            continue
+        if not src.is_file():
+            absent.append(voice)
+            continue
+        shutil.copy2(src, dest)
+        copied.append(voice)
+    return copied, absent
+
+
 def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
     ensure_whisper_runtime()
     wav_dir = out / "wav"
@@ -1029,6 +1047,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--playlist", type=Path, default=None, metavar="FILE.m3u", help="With --audit: also write the lines still to listen to as a playlist, in audit order, titled with what each should say")
     p.add_argument("--cleared", default="", metavar="KEY[,KEY...]", help="Record that you listened to these keys' current takes and they say the line; --audit stops listing them until the take changes")
     p.add_argument("--boss-scenes", action="append", default=[], metavar="SPEAKER", help="Record the cutscene lines this voiced boss speaks with no recording, in the voice its recorded lines share (repeatable; the audit's SILENT list names them)")
+    p.add_argument("--voices-dir", type=Path, metavar="DIR", help="The TTS server's voices/ folder: copy in, from voice_refs/, any voice these clips need that it lacks (never overwrites), before rendering")
     p.add_argument("--cap", type=int, default=150, help="Refuse to render more than this many clips (Phase 1 budget is 107)")
     args = p.parse_args()
     orphans = orphan_flags(args)
@@ -1882,6 +1901,17 @@ _RHO = {"court": ["K AO1 R T"], "caught": ["K AA1 T", "K AO1 T"], "mana": ["M AA
         "is": ["IH1 Z"], "in": ["IH0 N"], "session": ["S EH1 SH AH0 N"]}
 
 
+def _stage_probe() -> tuple:
+    with tempfile.TemporaryDirectory(dir=REPO / "tmp") as d:
+        refs, voices = Path(d) / "refs", Path(d) / "voices"
+        refs.mkdir(), voices.mkdir()
+        (refs / "new.wav").write_bytes(b"ref"), (refs / "have.wav").write_bytes(b"ref")
+        (voices / "have.wav").write_bytes(b"server's own")
+        jobs = [{"job": "x", "meta": {"voice": v}} for v in ("new.wav", "have.wav", "gone.wav", "new.wav")]
+        copied, absent = stage_voices(jobs, voices, refs)
+        return copied, absent, (voices / "have.wav").read_bytes() if (voices / "new.wav").is_file() and (voices / "new.wav").read_bytes() == b"ref" else b"not copied"
+
+
 def selftest() -> int:
     """Arms for score_heard: each must hold, or a take that drops words can be accepted."""
     arms = [
@@ -1964,6 +1994,8 @@ def selftest() -> int:
                                            {"queue": ["K Y UW1"], "cue": ["K Y UW1"], "bread": ["B R EH1 D"], "brain": ["B R EY1 N"]})] == ["b", "a"]),
         ("without a dictionary no line is marked homophones-only",
          not any(r["homophones_only"] for r in audit_manifest({"a": {"line": "The queue is yours.", "whisper_heard": "The cue is yours."}}, {}))),
+        ("the recorder stages each missing voice from voice_refs once, never overwrites one, and names a voice it has no ref for",
+         _stage_probe() == (["new.wav"], ["gone.wav"], b"server's own")),
         ("a perfect in-range take ends the search", seed_search_done(1.0, True, True, None)),
         ("a perfect take out of range does not end it", not seed_search_done(1.0, False, True, None) and not seed_search_done(1.0, True, False, None)),
         ("the first passing take does not end the search", not seed_search_done(0.985, True, True, 0)),
@@ -2296,6 +2328,14 @@ def main() -> int:
     if not renderable:
         print("nothing to render", flush=True)
         return 0
+    if args.voices_dir:
+        if not args.voices_dir.is_dir():
+            raise SystemExit(f"--voices-dir {args.voices_dir} is not a folder (the server's voices/, e.g. <install>/voices)")
+        copied, absent = stage_voices(renderable, args.voices_dir, REPO / "voice_refs")
+        for v in copied:
+            print(f"  staged {v} into {args.voices_dir}", flush=True)
+        if absent:
+            raise SystemExit(f"--voices-dir: no voice_refs/ copy of {', '.join(absent)}; nothing rendered")
     results = render_jobs(renderable, args.out)
     write_report(results, skipped, args.out)
     print(f"\nDONE {len(results)} clips -> {args.out}", flush=True)
