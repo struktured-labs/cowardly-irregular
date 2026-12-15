@@ -173,6 +173,7 @@ func _ready() -> void:
 	## whose entire job is telling them which button to press. Reachable from the title screen,
 	## ControlsMenu and GameLoop's F1.
 	Input.joy_connection_changed.connect(_on_pad_changed)
+	PadCaptionRefresh.watch(self, _refresh_for_bindings)  # a rebind, a profile cycle and the Nintendo toggle move the buttons too
 	# No grab_focus(): this Control is FOCUS_NONE so it was always refused; input arrives via _input.
 
 
@@ -206,6 +207,11 @@ func _on_pad_changed(_device: int, _connected: bool) -> void:
 
 ## With a pad, the glyph printed on it; with none, the FACE — never one family's letter, which
 ## is what glyph_for_action returns on an empty device name.
+## The same re-derivation for what joy_connection_changed never reports: a rebind, a profile cycle, the Nintendo toggle.
+func _refresh_for_bindings() -> void:
+	_on_pad_changed(-1, false)
+
+
 static func _face_cell(action: String, fallback_face: String) -> String:
 	if not InputProfileManager:
 		return "%s face" % fallback_face

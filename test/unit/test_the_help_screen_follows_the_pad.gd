@@ -106,3 +106,20 @@ func test_the_listener_does_not_outlive_the_overlay() -> void:
 	assert_eq(Input.get_signal_connection_list("joy_connection_changed").size(), before - 1,
 		"freeing the overlay must drop its joy_connection_changed connection: %d -> %d"
 			% [before, Input.get_signal_connection_list("joy_connection_changed").size()])
+
+
+## A rebind, a profile cycle or the Nintendo toggle moves which button does what without any pad
+## coming or going, so joy_connection_changed never fires: the overlay must hear bindings_changed too.
+func test_a_rebind_rebuilds_the_help() -> void:
+	var o = await _overlay()
+	o._scroll_target.text = SENTINEL
+	assert_eq(o._scroll_target.text, SENTINEL, "CONTROL: the sentinel is on the open help")
+
+	InputProfileManager.bindings_changed.emit()
+	for _i in 3:
+		await get_tree().process_frame
+
+	assert_ne(o._scroll_target.text, SENTINEL,
+		"the bindings changed while HOW TO PLAY was open and the text was not re-derived")
+	assert_gt(o._scroll_target.text.length(), 100, "…and the rebuild must produce the real body")
+
