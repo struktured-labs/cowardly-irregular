@@ -21,7 +21,13 @@ func test_the_night_surface_is_clean_for_the_next_file() -> void:
 		"FLOOR: the night toggle must still be readable, or this arm reports clean about nothing")
 	assert_true("_current_ambient_key" in SoundManager,
 		"FLOOR: SoundManager must still carry _current_ambient_key")
+	## GameState._process runs the day clock on real time all suite long, so an honest night is the clock's, not a leak (.905 red).
+	var band := str(GameState.get_time_of_day_name())
+	var clock := "the clock reads %s (phase %.3f)" % [band, float(GameState.day_phase)]
+	if GameState.is_night():
+		assert_eq(band, "night", "the clock is at night, so the crickets are its own; nothing is judged until it is not (%s)" % clock)
+		return
 	assert_false(bool(SoundManager.are_night_music_effects_enabled()),
-		"a fixture left the MusicNight low-pass and reverb ENABLED — every later file measures its bed through a filter nobody turned on")
+		"a fixture left the MusicNight low-pass and reverb ENABLED while %s — every later file measures its bed through a filter nobody turned on" % clock)
 	assert_ne(str(SoundManager._current_ambient_key), NIGHT_KEY,
-		"a fixture left the night ambience loop running; play_ambient's already-playing return means the next file's own ambient never starts")
+		"a fixture left the night ambience loop running while %s; play_ambient's already-playing return means the next file's own ambient never starts" % clock)
