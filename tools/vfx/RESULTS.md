@@ -52,3 +52,14 @@ KEEP: 1, 2, 3, 4, 6
 
 This one is close to taste: the burst *growing* through the hit-stop may be the look the person
 wants. Per the review skill it goes back to the person, framed by layer.
+
+## Fire take 3 / take 4: flashier than both (prototype, unwired)
+
+Asked for by struktured (2026-12-16): flashier than the old Fire and the dash-slash, quick, the cast pose untouched.
+`proto_fire_take3` keeps the old Fire's timing (hit at 0.88, last phase ends 1.55 vs 1.6) and adds a bigger gather and
+bolt, an 8-frame palette-cycled flame pillar, a white-hot flash, shake and hit-stop, a large fire ring and 30 lingering embers.
+
+Measured on one clock (`fire_three_way.png`): peak activity **9.6** against 3.5 (old Fire) and 4.3 (dash-slash). Review
+take 3 -> 4, one change: the pillar rose before the bolt arrived (layer 3 at 0.80); it now starts as the bolt lands
+(0.87, dur 0.24). Frames before that window are identical between the takes. It settles ~0.6 s later than the old Fire
+(the embers linger); the turn itself is unchanged. No ability names it until he picks.

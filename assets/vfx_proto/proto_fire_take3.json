@@ -1,7 +1,7 @@
 {
  "id": "proto_fire_take3",
- "take": 3,
- "label": "PROTOTYPE: Fire take 3, flashier than fire_battle and the dash-slash: bigger gather and bolt, a palette-cycled flame pillar, white-hot flash, shake, lingering embers",
+ "take": 4,
+ "label": "PROTOTYPE: Fire take 3, flashier than fire_battle and the dash-slash: bigger gather and bolt, a palette-cycled flame pillar, white-hot flash, shake, lingering embers; take 4: the pillar starts as the bolt lands (review)",
  "clip": {
   "job": "mage",
   "anim": "cast"
@@ -55,10 +55,10 @@
   {
    "layer": "3 pillar",
    "kind": "frames",
-   "at": 0.8,
+   "at": 0.87,
    "texture": "res://assets/vfx_proto/fire3_pillar.png",
    "hframes": 8,
-   "dur": 0.4,
+   "dur": 0.24,
    "fade": 0.08,
    "scale": 3.0,
    "anchor": "bottom",
