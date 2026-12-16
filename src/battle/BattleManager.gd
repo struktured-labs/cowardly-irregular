@@ -319,6 +319,8 @@ var _last_ability_cast_id: String = ""
 var _last_ability_cast_caster: Combatant = null
 ## Mimic "copies the last ability used by a party member": the last cast by the player side only.
 var _last_party_cast_id: String = ""
+## Party casts this battle, caster -> {ability id -> uses}; Player Knowledge reads its target's.
+var _ability_uses: Dictionary = {}
 var _first_damage_round: int = -1    # Round when first damage was dealt to any enemy
 var _first_damage_phase: int = -1    # Execution phase when first damage was dealt
 var _execution_phase_count: int = 0  # Number of execution phases so far
@@ -703,6 +705,7 @@ func start_battle(players: Array[Combatant], enemies: Array[Combatant]) -> void:
 	impact_hold = 0.0
 	_last_ability_cast_caster = null
 	_last_party_cast_id = ""
+	_ability_uses = {}
 
 	## Tick 419: gate escape on boss presence. Pre-fix escape_allowed
 	## defaulted to true and no code path ever set it false — players
@@ -6960,6 +6963,7 @@ func _execute_ability(caster: Combatant, ability_id: String, targets: Array, for
 		_last_ability_cast_caster = caster
 		if caster in player_party:
 			_last_party_cast_id = ability_id
+			note_ability_use(_ability_uses, caster, ability_id)
 
 	## #763: wait for the projectile to land. Only the outermost cast waits (a Mimic replay nested inside
 	## an ability resolves right after its parent's impact).
@@ -7455,10 +7459,35 @@ func _drain_to_caster(caster: Combatant, actual_damage: int, ability: Dictionary
 
 
 ## A spell's power before its multiplier: the caster's magic, except Complement, which turns the target's own defense on it.
-static func _magic_base(caster, target, ability: Dictionary) -> float:
-	if str(ability.get("scales_with", "")) == "target_defense" and target != null:
-		return float(target.get_buffed_stat("defense", target.defense))
+## Player Knowledge reads its target's habits: this much more per use of the target's favourite ability this battle.
+const KNOWLEDGE_PER_USE := 0.1
+## Uses past this add nothing: Player Knowledge tops out at double.
+const KNOWLEDGE_CAP_USES := 10
+
+
+static func _magic_base(caster, target, ability: Dictionary, target_uses: Dictionary = {}) -> float:
+	match str(ability.get("scales_with", "")):
+		"target_defense":
+			if target != null:
+				return float(target.get_buffed_stat("defense", target.defense))
+		"most_used_ability":
+			return float(caster.get_buffed_stat("magic", caster.magic)) * knowledge_multiplier(target_uses)
 	return float(caster.get_buffed_stat("magic", caster.magic))
+
+
+## 1.0 plus KNOWLEDGE_PER_USE for each use of the most-used ability in `uses` (id -> count), capped.
+static func knowledge_multiplier(uses: Dictionary) -> float:
+	var top := 0
+	for n in uses.values():
+		top = maxi(top, int(n))
+	return 1.0 + KNOWLEDGE_PER_USE * mini(top, KNOWLEDGE_CAP_USES)
+
+
+## Counts one party cast in `book` (caster -> {ability id -> uses}); both engines keep one per battle.
+static func note_ability_use(book: Dictionary, caster, ability_id: String) -> void:
+	var mine: Dictionary = book.get(caster, {})
+	mine[ability_id] = int(mine.get(ability_id, 0)) + 1
+	book[caster] = mine
 
 
 func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Array) -> void:
@@ -7530,7 +7559,7 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 			_trigger_monster_counter(target, caster)
 			continue
 
-		var damage = int(_magic_base(caster, target, ability) * multiplier * DamageRules.spread_factor(targets.size(), caster in enemy_party))
+		var damage = int(_magic_base(caster, target, ability, _ability_uses.get(target, {})) * multiplier * DamageRules.spread_factor(targets.size(), caster in enemy_party))
 		var mag_vrange = volatility.get_variance_range(caster) if volatility else Vector2(0.9, 1.1)
 		damage = int(damage * randf_range(mag_vrange.x, mag_vrange.y))
 		## Tick 437: damage_variance amplifies the magic-damage roll
@@ -7802,8 +7831,8 @@ func estimate_ability_breakdown(attacker: Combatant, target: Combatant, ability:
 	var stat_val: int
 	var stat_name: String
 	if is_magical:
-		stat_val = int(_magic_base(attacker, target, ability))
-		stat_name = "TARGET DEF" if str(ability.get("scales_with", "")) == "target_defense" else "MAG"
+		stat_val = int(_magic_base(attacker, target, ability, _ability_uses.get(target, {})))
+		stat_name = {"target_defense": "TARGET DEF", "most_used_ability": "MAG x HABIT"}.get(str(ability.get("scales_with", "")), "MAG")
 	else:
 		## The executor's own base: the scales_with stat, fear, missing HP. `stat_val` is then its amount at x1.0.
 		stat_val = _physical_ability_amount(attacker, ability.merged({"damage_multiplier": 1.0}, true))
