@@ -1,11 +1,11 @@
 extends GutTest
 
 ## A key-item reveal whose item has no effects must not promise a stat, a restore or a passive; the popup shows the promise and nothing keeps it.
-## 2026-12-16 cowir-story: 18 fragment reveals promised one ("Grants +30 DEF", "the passive Passage"); every item's effects were empty and no code read them.
+## 2026-12-16 cowir-story: 19 fragment reveals promised one ("Grants +30 DEF", "expire in half their normal time"); every item's effects were empty and no code read them.
 
 const CUTSCENES := "res://data/cutscenes"
 const ITEMS := "res://data/items.json"
-const PROMISE := "\\bGrants?\\b|\\bRestores\\b|\\+\\d|\\bpassive\\b"
+const PROMISE := "(?i)\\bGrants?\\b|\\bRestores\\b|\\+\\d|\\bpassive\\b|\\b(?:half|double|twice) (?:their|its|the)\\b|\\b(?:less|more|extra|bonus) (?:damage|HP|MP|defen[cs]e|speed)\\b|\\bonce per (?:battle|dungeon|turn|round)\\b|\\b(?:each|every|per) (?:battle|turn|round)\\b"
 
 
 func _promises(text: String) -> bool:
@@ -42,6 +42,9 @@ func test_the_promise_reader_knows_a_promise_from_flavour() -> void:
 	assert_true(_promises("A stop sign. Grants +30 DEF. Tooltip: \"You may cross.\""), "CONTROL: a stat grant is a promise")
 	assert_true(_promises("Grants the passive Passage: once per dungeon, bypass one door."), "CONTROL: a passive is a promise")
 	assert_true(_promises("Restores 30% MP and SP to all party members."), "CONTROL: a restore is a promise")
+	assert_true(_promises("status effects expire in half their normal time"), "CONTROL: a prose duration change is a promise (adhoc 35159)")
+	assert_true(_promises("The bearer takes less damage from the first hit in each battle."), "CONTROL: prose damage and per-battle promises are caught")
+	assert_true(_promises("Once per dungeon, bypass one locked door."), "CONTROL: a once-per allowance is a promise, case aside")
 	assert_false(_promises("Tooltip: \"Simulation 4001. Sample size: 1. Confidence: 100%.\""), "CONTROL: a number in a tooltip is flavour")
 	assert_false(_promises("A calling card, worn at the edges. The Tempo's mark."), "CONTROL: plain flavour is not a promise")
 
