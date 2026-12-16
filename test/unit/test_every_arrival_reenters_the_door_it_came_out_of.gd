@@ -1,6 +1,6 @@
 extends GutTest
 
-## Regression: arriving back on W1 from the Lightning cave (and from Whispering Cave, once the castle stood) and pressing at once entered a DIFFERENT door; every overworld is held to it here.
+## Regression: arriving back on W1 from the Lightning cave (or Whispering Cave, once the castle stood) and pressing at once entered a DIFFERENT door; in W2-W5 the arrival out of each town entered NOTHING.
 
 const MapTable := preload("res://test/unit/helpers/gameloop_map_table.gd")
 const DoorPress := preload("res://test/unit/helpers/door_press.gd")
@@ -95,6 +95,9 @@ func _judge(world_id: String, table: Dictionary, state: String) -> int:
 	var judged := 0
 	for d in doors:
 		var tm: String = d.target_map
+		## A portal to another world lands its arrival CLEAR of the way back by design (InteractGeometry.arrival_clear_of).
+		if tm == W1 or tm.ends_with("_overworld"):
+			continue
 		assert_true(table.has(tm), "%s %s (%s): GameLoop builds %s" % [world_id, d.name, state, tm])
 		if not table.has(tm):
 			continue

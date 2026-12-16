@@ -590,6 +590,8 @@ func _setup_transitions() -> void:
 	maple_heights_trans.position = spawn_points.get("maple_heights_entrance", Vector2(1232, 112))
 	maple_heights_trans.position += Vector2(0, InteractGeometry.MODE7_TRIGGER_Y_OFFSET)  # W1 log-warp recipe (audit defect #1)
 	_setup_transition_collision(maple_heights_trans, InteractGeometry.ENTRANCE_BOX_MODE7)
+	if mode7_enabled:
+		InteractGeometry.reach_painted_landmark(maple_heights_trans, spawn_points.get("maple_heights_entrance", maple_heights_trans.position))
 	maple_heights_trans.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(maple_heights_trans)
 

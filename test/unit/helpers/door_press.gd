@@ -26,7 +26,7 @@ static func stand(t: GutTest, world: Node, at: Vector2) -> Node2D:
 static func close_hints(t: GutTest) -> void:
 	TutorialHints._pending.clear()
 	for h in t.get_tree().root.find_children("*", "", true, false):
-		if h is TutorialHint:
+		if is_instance_valid(h) and h is TutorialHint:
 			h.free()
 
 
