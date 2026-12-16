@@ -13,7 +13,7 @@ extends GutTest
 ## measurement is in this file rather than the claim.
 ##
 ## ⚠️ NOT a balance change, and the distinction matters because two abilities of the same shape ARE
-## held for struktured (frost_armor's retaliation, subset_drain's secondary): those need an invented
+## were held for struktured (frost_armor's retaliation, subset_drain's secondary; both since wired): those needed an invented
 ## number or add a promise the data does not carry. This one authors its own 40 and its own 3 turns,
 ## and the current behaviour is "a player pays MP and receives nothing" — the same class as esuna
 ## writing a junk status, or pray damaging the ally it restores, both fixed here as bugs.

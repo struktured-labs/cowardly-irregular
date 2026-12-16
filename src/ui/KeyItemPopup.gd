@@ -288,6 +288,7 @@ func _present(item: Dictionary) -> void:
 	hint.add_theme_color_override("font_color", HINT_COLOR)
 	_panel.add_child(hint)
 	_hint = hint
+	PadCaptionRefresh.watch(self, _refresh_hint_for_pad)  # it waits on a press for as long as the player likes
 
 	# Entrance tween
 	_panel.scale = Vector2(0.85, 0.85)
@@ -303,6 +304,12 @@ func _present(item: Dictionary) -> void:
 	# Stinger
 	if SoundManager and SoundManager.has_method("play_ui"):
 		SoundManager.play_pickup("item_obtain")
+
+
+## In place: the hint keeps its box; only the button it names is re-derived.
+func _refresh_hint_for_pad() -> void:
+	if _hint != null and is_instance_valid(_hint) and not _dismissing:
+		_hint.text = continue_hint_text()
 
 
 func _input(event: InputEvent) -> void:

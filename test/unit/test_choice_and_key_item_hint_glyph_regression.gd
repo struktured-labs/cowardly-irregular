@@ -165,3 +165,25 @@ func test_a_carried_top_that_no_longer_fits_is_lifted_onto_the_screen() -> void:
 	assert_almost_eq(menu._panel.position.y + menu._panel.size.y, vp_h, 0.5, "a rebuilt panel taller than its carried top allows must end at the screen's bottom edge")
 	menu.dismiss()
 	await get_tree().process_frame
+
+
+## The reveal waits on a press for as long as the player likes, so a pad plugged in or pulled, a rebind
+## or the Nintendo toggle can land while it is up: the hint is re-derived in place.
+func test_an_open_key_item_hint_follows_a_pad_or_binding_change() -> void:
+	var host := Node.new()
+	add_child_autofree(host)
+	var popup := KeyItemPopup.show_item(host, {"name": "Crimson Shard", "description": "A shard of the Elder Flame."})
+	var hint: Label = popup._hint
+	assert_not_null(hint, "CONTROL: the reveal keeps its hint to refresh")
+	for fire in [func(): InputProfileManager.input_device_changed.emit(true), func(): InputProfileManager.bindings_changed.emit()]:
+		hint.text = "ZZZ_STALE"
+		await get_tree().process_frame
+		assert_eq(hint.text, "ZZZ_STALE", "CONTROL: with nothing fired the sentinel survives")
+		fire.call()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		assert_true(is_instance_valid(popup) and not popup.is_queued_for_deletion() and not popup._dismissing,
+			"a pad change must not free or dismiss the reveal: a grant_item cutscene waits on it and would end the reveal unpressed")
+		assert_eq(popup._hint, hint, "the hint was re-derived in place, not rebuilt")
+		assert_eq(hint.text, KeyItemPopup.continue_hint_text(), "a pad or binding change left the key-item hint naming the old button")
+

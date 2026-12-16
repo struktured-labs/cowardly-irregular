@@ -14,8 +14,8 @@ extends GutTest
 ## half that matters for a mode whose whole point is testing rules.
 ##
 ## Support secondaries were the original gap. `toxic_embrace` is physical, and both engines now apply
-## its speed_down from the physical arm. `subset_drain` stays magic, so its magic_down stays dropped
-## on both sides — a design hold, and applying it only here would make the grind harsher than live.
+## its speed_down from the physical arm. `subset_drain` is magic, and since 2026-12-15 both engines'
+## magic arms apply its magic_down too (cowir-battle, under the 2026-12-10 lanes-decide rule).
 ##
 ## Fifth instance of this resolver's documented class: heal_amount, mp_amount, hits, drain_percentage.
 
@@ -116,8 +116,7 @@ func test_an_ability_with_no_secondary_applies_nothing_extra() -> void:
 
 
 func test_subset_drain_stays_magic_and_toxic_embrace_stays_physical() -> void:
-	## subset_drain's magic_down is a design hold: the magic arm must not grow a secondary call just
-	## because the ability changed type. toxic_embrace stays physical, and the physical arm applies it.
+	## Both arms apply a secondary now (subset_drain on magic since 2026-12-15); a type change still needs a look.
 	for pair in [["subset_drain", "magic"], ["toxic_embrace", "physical"]]:
 		var ab: Dictionary = _authored(pair[0])
 		if ab.is_empty():
@@ -186,8 +185,7 @@ func test_the_dispatcher_mirrors_the_live_defaults() -> void:
 ##
 ## The physical arm now calls the dispatcher too, because toxic_embrace is a strike with a secondary.
 ## `hits`, `drain_percentage` and `scales_with` still belong to the damage step. No ability that
-## reaches the dispatcher authors one of those beside a secondary. subset_drain is magic, so it does
-## not reach the dispatcher — magic_down stays a hold — and is excluded from that pairing check.
+## reaches the dispatcher authors one of those beside a secondary. Magic reaches it too since 2026-12-15 (subset_drain).
 func test_no_ability_exercises_both_the_support_and_the_damage_mechanisms() -> void:
 	var abilities: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/abilities.json"))
 	var damage_keys: Array = ["hits", "drain_percentage", "scales_with"]
@@ -199,15 +197,15 @@ func test_no_ability_exercises_both_the_support_and_the_damage_mechanisms() -> v
 			continue
 		checked += 1
 		var typ := str(a.get("type", ""))
-		if typ != "support" and typ != "physical":
-			continue  # magic (subset_drain) still does not reach the dispatcher
+		if typ != "support" and typ != "physical" and typ != "magic":
+			continue
 		for k in damage_keys:
 			if a.has(k):
 				both.append("%s (%s)" % [aid, k])
 	assert_gt(checked, 5, "CONTROL: the corpus must still hold abilities authoring a secondary")
 	assert_eq(both, [],
 		"%s authors a secondary AND a damage-arm key — the first ability to exercise an interaction nobody designed. Decide the order deliberately rather than letting the next merge pick it" % str(both))
-	## Physical applies secondaries (toxic_embrace). Magic does not (subset_drain / magic_down).
+	## Physical applies secondaries (toxic_embrace), and so does magic (subset_drain's magic_down).
 	var code: String = GdSource.code_of(SRC)
 	var phys: int = code.find('"physical":')
 	var magic: int = code.find('"magic":')
@@ -217,8 +215,8 @@ func test_no_ability_exercises_both_the_support_and_the_damage_mechanisms() -> v
 	var magic_arm: String = code.substr(magic, code.find("\n\t\t\"", magic + 12) - magic)
 	assert_true(phys_arm.contains("_apply_secondary_effect("),
 		"the physical arm must call the secondary dispatcher — toxic_embrace's slow is a physical strike")
-	assert_false(magic_arm.contains("_apply_secondary_effect("),
-		"the magic arm must not call it — subset_drain's magic_down is a design hold")
+	assert_true(magic_arm.contains("_apply_secondary_effect("),
+		"the magic arm must call it — subset_drain promises to reduce magic as well as attack")
 
 
 ## ⛔ `seed()` SETS THE PROCESS-WIDE RNG AND GUT RUNS EVERY FILE IN ONE PROCESS, so a file that
