@@ -116,7 +116,7 @@
       "type": "grant_item",
       "item": "curator_budget_fragment",
       "name": "Curator's Final Ledger",
-      "description": "A ledger where the final page says only: 'enough.' Restores 30% MP and SP to all party members. The books are balanced. Tooltip: \"Every surplus, allocated. Final entry: rest.\""
+      "description": "A ledger where the final page says only: 'enough.' The books are balanced. Tooltip: \"Every surplus, allocated. Final entry: rest.\""
     },
     {
       "type": "set_flag",

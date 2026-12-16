@@ -116,7 +116,7 @@
       "type": "grant_item",
       "item": "arbiters_recognition",
       "name": "Arbiter's Recognition",
-      "description": "A piece of steel that still holds the shape of a blade. The Arbiter's final assessment, material form. Grants +10% critical hit rate on attacks made during the first round of combat."
+      "description": "A piece of steel that still holds the shape of a blade. The Arbiter's final assessment, material form."
     },
     {
       "type": "set_flag",

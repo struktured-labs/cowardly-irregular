@@ -116,7 +116,7 @@
       "type": "grant_item",
       "item": "world4_fragment_arbiter_digital",
       "name": "Arbiter's Performance Report",
-      "description": "A benchmark report where the optimal baseline is the party's own data. The model was wrong once. Grants +5% to all stats — the Arbiter's post-hoc update to the model. Tooltip: \"Simulation 4001. Sample size: 1. Confidence: 100%.\""
+      "description": "A benchmark report where the optimal baseline is the party's own data. The model was wrong once. Tooltip: \"Simulation 4001. Sample size: 1. Confidence: 100%.\""
     },
     {
       "type": "set_flag",

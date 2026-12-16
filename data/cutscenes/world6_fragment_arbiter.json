@@ -116,7 +116,7 @@
       "type": "grant_item",
       "item": "world5_fragment_arbiter_abstract",
       "name": "Arbiter's Stopped Question",
-      "description": "A question mark that has stopped asking. Grants +12 MP and the passive Sufficient: the bearer's spells always meet their minimum damage threshold regardless of resistance. The Arbiter found the function. She stopped asking whether it was enough. Tooltip: \"Evaluation: suspended. Reason: unnecessary.\""
+      "description": "A question mark that has stopped asking. The Arbiter found the function. She stopped asking whether it was enough. Tooltip: \"Evaluation: suspended. Reason: unnecessary.\""
     },
     {
       "type": "set_flag",

@@ -116,7 +116,7 @@
       "type": "grant_item",
       "item": "world5_fragment_warden_abstract",
       "name": "Warden's Former Form",
-      "description": "A shape that used to be a wall. The same geometry; the function reversed. Grants the passive Passage: once per dungeon, the party may bypass one locked door or barrier without a key. The warden is still there. She just isn't stopping you anymore. Tooltip: \"Wall. Doorway. The shape hasn't changed.\""
+      "description": "A shape that used to be a wall. The same geometry; the function reversed. The warden is still there. She just isn't stopping you anymore. Tooltip: \"Wall. Doorway. The shape hasn't changed.\""
     },
     {
       "type": "set_flag",

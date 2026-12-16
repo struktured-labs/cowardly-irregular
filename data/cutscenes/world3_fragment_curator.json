@@ -116,7 +116,7 @@
       "type": "grant_item",
       "item": "world3_fragment_curator_steampunk",
       "name": "Curator's Warm Zero",
-      "description": "A flow meter reading zero that is still warm. Grants +6 MP and restores 10 MP at the start of each battle. Something is moving through the bearer that no measurement catches. Tooltip: \"Reading: 0. Temperature: not zero. Contents: unresolved.\""
+      "description": "A flow meter reading zero that is still warm. Something is moving through the bearer that no measurement catches. Tooltip: \"Reading: 0. Temperature: not zero. Contents: unresolved.\""
     },
     {
       "type": "set_flag",
