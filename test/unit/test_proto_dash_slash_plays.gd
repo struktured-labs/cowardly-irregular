@@ -98,7 +98,11 @@ func test_the_wired_copy_matches_the_prototype_file() -> void:
 	## The game reads data/vfx_sequences.json; the clip tool and the review pass read the asset file. They must not drift.
 	var wired: Dictionary = FractalFX.load_sequence("proto_dash_slash")
 	assert_false(wired.is_empty(), "CONTROL: the game can load the sequence by id")
-	assert_eq(JSON.stringify(wired.get("phases", [])), JSON.stringify(_seq().get("phases", [])), "same phases in both files")
+	## Fire's copy drops layer 2 (the dash): no caster lunge on a spell (struktured 2026-12-16). Every other phase is the file's.
+	var undashed: Array = _seq().get("phases", []).filter(func(p): return not str(p.get("layer", "")).begins_with("2 "))
+	assert_eq(JSON.stringify(wired.get("phases", [])), JSON.stringify(undashed), "the prototype's phases, minus the dash")
+	for p in wired.get("phases", []):
+		assert_ne(str(p.get("kind", "")), "lunge", "a cast never moves the caster")
 	assert_almost_eq(float(wired.get("impact", -1.0)), float(_seq().get("impact", -2.0)), 0.0001, "same impact time")
 
 

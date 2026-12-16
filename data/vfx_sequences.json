@@ -274,7 +274,7 @@
     "proto_dash_slash": {
       "id": "proto_dash_slash",
       "take": 2,
-      "label": "PROTOTYPE on Fire (Ignis): the layered dash-slash from assets/vfx_proto, cast by the Mage",
+      "label": "PROTOTYPE on Fire (Ignis): the layered dash-slash, minus its dash (no caster lunge; struktured 2026-12-16), cast by the Mage",
       "clip": {
         "job": "mage",
         "anim": "cast"
@@ -299,56 +299,6 @@
           "dur": 0.12,
           "scale": 1.6,
           "palette": "void"
-        },
-        {
-          "layer": "2 dash",
-          "kind": "lunge",
-          "at": 0.08,
-          "actor": "caster",
-          "toward": "target",
-          "distance": 0.75,
-          "dur": 0.14,
-          "hold": 0.14,
-          "back": 0.22,
-          "ghost_every": 0.02,
-          "ghost_color": [
-            0.7,
-            0.4,
-            1.0,
-            0.5
-          ],
-          "ghost_fade": 0.18
-        },
-        {
-          "layer": "2 dash",
-          "kind": "streak",
-          "at": 0.08,
-          "dur": 0.12,
-          "life": 0.08,
-          "width": 0.7,
-          "palette": "void"
-        },
-        {
-          "layer": "2 dash",
-          "kind": "puff",
-          "origin": "caster",
-          "at": 0.08,
-          "dur": 0.35,
-          "count": 4,
-          "spread": [
-            14,
-            6
-          ],
-          "size": 1.4,
-          "palette": "smoke",
-          "drift": [
-            18,
-            -6
-          ],
-          "offset": [
-            0,
-            40
-          ]
         },
         {
           "layer": "3 slash",
