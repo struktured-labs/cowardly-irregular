@@ -15,8 +15,10 @@ func _titles() -> Array:
 	var bosses: Dictionary = doc.get("bosses", doc) if doc is Dictionary else {}
 	var out: Array = []
 	for id in bosses:
+		if not str(id).begins_with("masterite_") or not (bosses[id] is Dictionary):
+			continue
 		var name := str((bosses[id] as Dictionary).get("display_name", ""))
-		if str(id).begins_with("masterite_") and name.contains(" of "):
+		if name.contains(" of "):
 			out.append(name)
 	return out
 
@@ -60,6 +62,8 @@ func _corpus() -> Array:
 	var items = JSON.parse_string(FileAccess.get_file_as_string(ITEMS))
 	if items is Dictionary:
 		for id in items:
+			if not (items[id] is Dictionary):
+				continue
 			for field in ITEM_FIELDS:
 				out.append(["items.%s.%s" % [id, field], str((items[id] as Dictionary).get(field, ""))])
 	return out
