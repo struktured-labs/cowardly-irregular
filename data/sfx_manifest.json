@@ -20440,16 +20440,16 @@
       "description": "Calibrant voiced line (cutscene world5_chapter4)",
       "file": "assets/audio/sfx/boss_line_the_calibrant_17.ogg",
       "speaker": "Calibrant",
-      "line": "I have been trying, across five worlds and twenty-two Masterites and four masks and one increasingly desperate direct engagement, to build something that could challenge you. And I have failed. Completely. Comprehensively.",
-      "spoken": "I have been trying, across five worlds and twenty-two Masterites and four masks and one increasingly desperate direct engagement, to build something that could challenge you. And I have failed. Completely. Comprehensively.",
-      "source_sha": "fc2f9ad7513f8622",
+      "line": "I have been trying, across five worlds and twenty-four Masterites and four masks and one increasingly desperate direct engagement, to build something that could challenge you. And I have failed. Completely. Comprehensively.",
+      "spoken": "I have been trying, across five worlds and twenty-four Masterites and four masks and one increasingly desperate direct engagement, to build something that could challenge you. And I have failed. Completely. Comprehensively.",
+      "source_sha": "1fd3a35d499c3a4b",
       "voice": "Chatterbox clone of LibriTTS-R 4992, reference -3 st formants shifted, voice_refs/the_calibrant.wav (CC BY 4.0)",
       "voice_gender": "ambiguous",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.35 cfg 0.5",
       "seed": 42,
-      "whisper_heard": "I have been trying, across five worlds and twenty-two masterites and four masks, and  one increasingly desperate direct engagement to build something that could challenge you,  and I have failed completely, comprehensively.",
+      "whisper_heard": "I have been trying across five worlds and 24 masterites and four masks and one increasingly desperate direct engagement to build something that could challenge you. And I have failed. Completely. Comprehensively.",
       "whisper_score": 1.0,
-      "gain_db": 0.2
+      "gain_db": 2.7
     },
     "boss_line_the_calibrant_18": {
       "description": "Calibrant voiced line (cutscene world5_chapter4)",
