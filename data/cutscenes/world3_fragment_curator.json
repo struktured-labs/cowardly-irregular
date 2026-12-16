@@ -1,9 +1,9 @@
 {
   "id": "world3_fragment_curator",
   "title": "Fragment: The Warm Zero",
-  "world": 3,
+  "world": 4,
   "trigger": "curator_pipeline_defeated",
-  "background": "steampunk_workshop",
+  "background": "industrial_furnace",
   "location": "ironhaven_pipeline_junction_four",
   "description": "Found at Junction Four in the Ironhaven pipeline system after defeating the Curator of the Pipeline. A flow meter, removed from its fitting and set upright against the junction wall, reading zero — but warm in the way of something that has recently carried a great deal.",
   "steps": [
@@ -13,7 +13,7 @@
     },
     {
       "type": "play_music",
-      "track": "cutscene_w3_pattern_recognized"
+      "track": "cutscene_w4_foreman_confession"
     },
     {
       "type": "wait",
