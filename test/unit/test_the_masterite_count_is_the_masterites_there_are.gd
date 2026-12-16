@@ -1,7 +1,10 @@
 extends GutTest
 
-## When a scene counts the Masterites (a count of ten or more: the whole programme, not "two Masterites" met so far), it says how many the game has.
-## 2026-12-16 cowir-story: the Calibrant and No One said "twenty-two", the design doc's count with a two-boss W3; W3 shipped four, so there are 24.
+## When a scene counts the Masterites (ten or more, not "two Masterites" met so far), it states the number the game has for what that scene can know.
+## 2026-12-16 cowir-story: four lines said "twenty-two", the design doc's count with a two-boss W3. W3 shipped four: 20 before W6 is played, 24 in all.
+
+## What each counting scene can know: "built" = the five worlds before W6 (said before W6's four are met), "all" = every world.
+const SCOPE := {"world5_chapter4": "built", "world6_chapter2": "built", "world6_chapter3": "all"}
 
 const CUTSCENES := "res://data/cutscenes"
 const BOSSES := "res://data/boss_dialogue.json"
@@ -36,14 +39,17 @@ func _counts(text: String) -> Array:
 	return out
 
 
-func _total() -> int:
+## {"built": masterites outside W6, "all": every masterite} from boss_dialogue.json.
+func _totals() -> Dictionary:
 	var doc = JSON.parse_string(FileAccess.get_file_as_string(BOSSES))
 	var bosses: Dictionary = doc.get("bosses", doc) if doc is Dictionary else {}
-	var n := 0
+	var out := {"built": 0, "all": 0}
 	for id in bosses:
 		if str(id).begins_with("masterite_"):
-			n += 1
-	return n
+			out["all"] += 1
+			if not str(id).ends_with("_abstract"):
+				out["built"] += 1
+	return out
 
 
 func _strings(o, out: Array) -> void:
@@ -64,20 +70,23 @@ func test_the_count_reader_reads_a_count() -> void:
 	assert_eq(_counts("Two Masterites. Different worlds, different roles."), [], "CONTROL: a few met so far is not a count of them all")
 
 
-func test_every_count_of_the_masterites_is_the_number_there_are() -> void:
-	var total := _total()
-	assert_eq(total, 24, "FLOOR: boss_dialogue.json defines every world's masterites (4 archetypes x 6 worlds)")
+func test_every_count_of_the_masterites_is_the_number_its_scene_can_know() -> void:
+	var totals := _totals()
+	assert_eq(totals, {"built": 20, "all": 24}, "FLOOR: boss_dialogue.json defines 4 archetypes x 6 worlds, 4 of them in W6")
 	var judged := 0
 	var bad: Array = []
 	for f in DirAccess.get_files_at(CUTSCENES):
 		if not f.ends_with(".json"):
 			continue
+		var scene := f.get_basename()
 		var all: Array = []
 		_strings(JSON.parse_string(FileAccess.get_file_as_string(CUTSCENES.path_join(f))), all)
 		for s in all:
 			for n in _counts(s):
 				judged += 1
-				if n != total:
-					bad.append("%s says %d: %s" % [f.get_basename(), n, s.substr(0, 90)])
+				if not SCOPE.has(scene):
+					bad.append("%s counts %d Masterites but SCOPE does not say what it can know: %s" % [scene, n, s.substr(0, 90)])
+				elif n != totals[SCOPE[scene]]:
+					bad.append("%s says %d, its scope '%s' is %d: %s" % [scene, n, SCOPE[scene], totals[SCOPE[scene]], s.substr(0, 90)])
 	assert_gte(judged, 4, "FLOOR: the scenes that count the Masterites are read (%d counts)" % judged)
-	assert_eq(bad, [], "a scene counts a number of Masterites the game does not have (%d)" % total)
+	assert_eq(bad, [], "a scene counts a number of Masterites it cannot know")
