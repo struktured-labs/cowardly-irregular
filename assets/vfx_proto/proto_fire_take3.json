@@ -1,0 +1,155 @@
+{
+ "id": "proto_fire_take3",
+ "take": 3,
+ "label": "PROTOTYPE: Fire take 3, flashier than fire_battle and the dash-slash: bigger gather and bolt, a palette-cycled flame pillar, white-hot flash, shake, lingering embers",
+ "clip": {
+  "job": "mage",
+  "anim": "cast"
+ },
+ "start": 0.15,
+ "impact": 0.88,
+ "start_note": "fire_battle's own timing: the gather starts with the cast pose and the bolt leaves on its release frame",
+ "phases": [
+  {
+   "layer": "1 anticipation",
+   "kind": "gather",
+   "sfx": "beat_fire_open",
+   "origin": "hand",
+   "at": 0.0,
+   "dur": 0.6,
+   "count": 30,
+   "palette": "flame"
+  },
+  {
+   "layer": "1 anticipation",
+   "kind": "ring",
+   "origin": "caster",
+   "at": 0.45,
+   "dur": 0.18,
+   "scale": 2.4,
+   "palette": "fire"
+  },
+  {
+   "layer": "1 anticipation",
+   "kind": "flash",
+   "origin": "hand",
+   "at": 0.56,
+   "dur": 0.06,
+   "size": 2.6,
+   "alpha": 0.8,
+   "palette": "fire"
+  },
+  {
+   "layer": "2 travel",
+   "kind": "bolt",
+   "at": 0.6,
+   "dur": 0.28,
+   "arc_height": 44,
+   "palette": "fire",
+   "trail_palette": "flame",
+   "trail_spacing": 7,
+   "size": 2.2,
+   "sfx": "beat_fire_burst",
+   "palette_t3": "fire"
+  },
+  {
+   "layer": "3 pillar",
+   "kind": "frames",
+   "at": 0.8,
+   "texture": "res://assets/vfx_proto/fire3_pillar.png",
+   "hframes": 8,
+   "dur": 0.4,
+   "fade": 0.08,
+   "scale": 3.0,
+   "anchor": "bottom",
+   "z": 3,
+   "offset": [
+    0,
+    12
+   ]
+  },
+  {
+   "layer": "4 sparks",
+   "kind": "emit",
+   "at": 0.88,
+   "count": 22,
+   "arc": 150,
+   "heading": 270,
+   "radius": 110,
+   "life": 0.45,
+   "size": 0.9,
+   "palette": "fire",
+   "bloom": true
+  },
+  {
+   "layer": "5 impact",
+   "kind": "eruption",
+   "at": 0.88,
+   "power": 1.3,
+   "boost": 2.2,
+   "sfx": "beat_fire_impact",
+   "element": "fire"
+  },
+  {
+   "layer": "5 impact",
+   "kind": "flash",
+   "at": 0.88,
+   "dur": 0.18,
+   "size": 9.0,
+   "alpha": 1.0
+  },
+  {
+   "layer": "5 impact",
+   "kind": "impact_frame",
+   "at": 0.88,
+   "actor": "target",
+   "frame": 0.04
+  },
+  {
+   "layer": "5 impact",
+   "kind": "hitstop",
+   "at": 0.88,
+   "dur": 0.1
+  },
+  {
+   "layer": "5 impact",
+   "kind": "shake",
+   "at": 0.88,
+   "intensity": 10,
+   "dur": 0.22
+  },
+  {
+   "layer": "5 impact",
+   "kind": "ring",
+   "at": 0.88,
+   "dur": 0.32,
+   "palette": "fire",
+   "scale": 5.0
+  },
+  {
+   "layer": "6 afterglow",
+   "kind": "fall",
+   "at": 1.0,
+   "dur": 0.55,
+   "count": 30,
+   "palette": "ember"
+  },
+  {
+   "layer": "6 afterglow",
+   "kind": "frames",
+   "at": 1.14,
+   "texture": "res://assets/vfx_proto/fire3_fade.png",
+   "hframes": 6,
+   "dur": 0.36,
+   "fade": 0.06,
+   "scale": 3.0,
+   "anchor": "bottom",
+   "z": 1,
+   "offset": [
+    0,
+    10
+   ],
+   "alpha": 0.9
+  }
+ ]
+}
