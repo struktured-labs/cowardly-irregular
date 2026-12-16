@@ -41,16 +41,19 @@ func _combatant(name: String) -> Combatant:
 
 
 ## The modifier that actually landed on the target under this ability's own name, or NAN.
+## Bark lands at its authored 0.4, so cast until it lands: this measures strength, not odds (0.6^60 ~ 5e-14).
 func _landed_modifier(ability_id: String) -> float:
 	var caster := _combatant("Caster")
 	var target := _combatant("Target")
 	_res._player_party = [caster]
 	_res._enemy_party = [target]
-	_res._resolve_ability(caster, ability_id, [target])
-	for pool in [target.active_buffs, target.active_debuffs]:
-		for entry in pool:
-			if str(entry["effect"]) == ability_id:
-				return float(entry["modifier"])
+	for _try in 60:
+		caster.current_mp = caster.max_mp
+		_res._resolve_ability(caster, ability_id, [target])
+		for pool in [target.active_buffs, target.active_debuffs]:
+			for entry in pool:
+				if str(entry["effect"]) == ability_id:
+					return float(entry["modifier"])
 	return NAN
 
 
