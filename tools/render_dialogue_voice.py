@@ -883,7 +883,10 @@ def box_closed_reason(script: Path = BOX_BUSY) -> str:
     if not script.exists():
         print(f"  WARNING: {script} is missing, so a fold cannot be seen; set COWIR_BOX_BUSY", flush=True)
         return ""
-    marker = Path(subprocess.run([str(script), "--marker"], capture_output=True, text=True, timeout=30).stdout.strip() or "/nonexistent")
+    path = subprocess.run([str(script), "--marker"], capture_output=True, text=True, timeout=30).stdout.strip()
+    if not path:
+        print(f"  WARNING: {script} --marker printed no path, so a fold cannot be seen", flush=True)
+    marker = Path(path or "/nonexistent")
     if marker.is_file():
         info = dict(l.split("=", 1) for l in marker.read_text().splitlines() if "=" in l)
         pid = info.get("pid", "")
@@ -892,6 +895,8 @@ def box_closed_reason(script: Path = BOX_BUSY) -> str:
     pub = subprocess.run([str(script), "--publish"], capture_output=True, text=True, timeout=60)
     if pub.returncode == 0:
         return "a publish holds the box (" + " ".join(pub.stdout.split()) + ")"
+    if pub.returncode != 1:
+        print(f"  WARNING: {script} --publish exited {pub.returncode}, so a publish cannot be seen", flush=True)
     return ""
 
 
@@ -1928,8 +1933,16 @@ def _the_box_is_read_like_box_busy() -> bool:
         (d / "pub").write_text("")
         pub = box_closed_reason(stub)
         gone = box_closed_reason(d / "absent.sh") == ""
+        import contextlib, io
+        broke = d / "broken.sh"
+        broke.write_text('#!/usr/bin/env bash\n[ "$1" = --marker ] && exit 0\nexit 2\n')
+        broke.chmod(0o755)
+        heard = io.StringIO()
+        with contextlib.redirect_stdout(heard):
+            silent = box_closed_reason(broke)
+        loud = "--marker printed no path" in heard.getvalue() and "--publish exited 2" in heard.getvalue()
         return (free and "a fold holds the box (chain999" in fold and stops and stale
-                and pub.startswith("a publish holds the box (v3.33.1-alpha") and gone)
+                and pub.startswith("a publish holds the box (v3.33.1-alpha") and gone and silent == "" and loud)
 
 
 def _bark_cache_survives_a_cut() -> bool:
@@ -2352,7 +2365,7 @@ def _stage_probe() -> tuple:
 def selftest() -> int:
     """Arms for score_heard: each must hold, or a take that drops words can be accepted."""
     arms = [
-        ("a fold or a publish holding the box stops the recorder before a take; a dead marker or a free box does not", _the_box_is_read_like_box_busy()),
+        ("a fold or a publish holding the box stops the recorder before a take; a dead marker or a free box does not; a broken box_busy warns", _the_box_is_read_like_box_busy()),
         ("the recorder asks the box before loading Whisper, and again before every take", (lambda src: -1 < src.find("refuse_if_the_box_is_closed()") < src.find("ensure_whisper_runtime()") and "        refuse_if_the_box_is_closed()\n        job = " in src)(__import__("inspect").getsource(render_jobs))),
         ("exact", score_heard("The same hand as the chart.", "the same hand as the chart,") == 1.0),
         ("dropped word stays under the bar", score_heard("The same hand as the chart.", "Same hand as the chart. Ha!") < 0.95),
