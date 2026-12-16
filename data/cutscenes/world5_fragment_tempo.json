@@ -116,7 +116,7 @@
       "type": "grant_item",
       "item": "world4_fragment_tempo_digital",
       "name": "Tempo's Paused Cycle",
-      "description": "A single clock cycle frozen mid-tick. The first one she kept for herself. Grants the Pause ability: once per battle, delay the next enemy action by 1 full turn. Tooltip: \"400,000 per second. This one was mine.\""
+      "description": "A single clock cycle frozen mid-tick. The first one she kept for herself. Tooltip: \"400,000 per second. This one was mine.\""
     },
     {
       "type": "set_flag",

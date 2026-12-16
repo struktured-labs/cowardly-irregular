@@ -116,7 +116,7 @@
       "type": "grant_item",
       "item": "tempo_rush_fragment",
       "name": "Tempo's Last Receipt",
-      "description": "A receipt for something delivered to nowhere, on time. Grants +3 SPD. The bearer always arrives. Tooltip: \"Delivered. Destination unknown. On time.\""
+      "description": "A receipt for something delivered to nowhere, on time. The bearer always arrives. Tooltip: \"Delivered. Destination unknown. On time.\""
     },
     {
       "type": "set_flag",

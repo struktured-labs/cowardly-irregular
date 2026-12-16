@@ -116,7 +116,7 @@
       "type": "grant_item",
       "item": "world4_fragment_warden_digital",
       "name": "Warden's Unfinished Rule",
-      "description": "A firewall rule file with the final entry unfinished: Allow... The Warden stopped mid-condition. Grants passive: the bearer cannot be blocked by status effects on the first attempt — the rule that was being written when the wall came down. Tooltip: \"RULE_LAST: Allow [condition pending].\""
+      "description": "A firewall rule file with the final entry unfinished: Allow... The Warden stopped mid-condition. Tooltip: \"RULE_LAST: Allow [condition pending].\""
     },
     {
       "type": "set_flag",

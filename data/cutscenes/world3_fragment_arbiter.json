@@ -116,7 +116,7 @@
       "type": "grant_item",
       "item": "world3_fragment_arbiter_steampunk",
       "name": "Arbiter's Calibration Log",
-      "description": "A log where every entry is optimized except one, which is only circled. Grants +8 MP. The bearer's magic spells sometimes produce an unexplained secondary effect — the unresolved deviation, still running. Tooltip: \"Source unresolved. Filed under: acceptable.\""
+      "description": "A log where every entry is optimized except one, which is only circled. Tooltip: \"Source unresolved. Filed under: acceptable.\""
     },
     {
       "type": "set_flag",

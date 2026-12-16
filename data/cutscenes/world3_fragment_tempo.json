@@ -116,7 +116,7 @@
       "type": "grant_item",
       "item": "world3_fragment_tempo_steampunk",
       "name": "Tempo's Impossible Timecard",
-      "description": "A timecard punched at a time no clock has ever shown. Grants +4 SPD and reduces cooldown on all timed abilities by 1. The bearer exists slightly outside the factory's accounting of when things happen. Tooltip: \"Clocked in before the clock. Clocked out when the work was done.\""
+      "description": "A timecard punched at a time no clock has ever shown. The bearer exists slightly outside the factory's accounting of when things happen. Tooltip: \"Clocked in before the clock. Clocked out when the work was done.\""
     },
     {
       "type": "set_flag",
