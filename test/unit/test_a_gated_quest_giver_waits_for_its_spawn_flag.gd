@@ -9,6 +9,7 @@ const GIVERS := {
 	"madame_orrery_w1": "res://src/exploration/OverworldScene.gd",
 	"casper_kid": "res://src/maps/villages/MapleHeightsVillage.gd",
 	"race_condition_pair": "res://src/maps/villages/NodePrimeVillage.gd",
+	"madame_orrery_w6": "res://src/maps/villages/VertexVillage.gd",
 }
 
 ## A live quest whose spawn_flag is honoured some other way. The reason is the deliverable, not a skip.

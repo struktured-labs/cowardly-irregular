@@ -244,7 +244,24 @@ func _setup_npcs() -> void:
 	traveler.sprite_archetype = "traveler"  # draws her own traveler sheet in each world; plain "mysterious" is the hooded figure
 	traveler.npc_id = "traveler_w6"
 	npcs.add_child(traveler)
+	_place_orrery()
 	_place_masterites()
+
+
+## world6_last_appointment: the Orrery chain's finale. Five Fool Card marks call her here, mirroring the Traveler across the way out.
+func _place_orrery() -> void:
+	if not GameState.is_story_flag_set("quest_wiring_fool_card_five_marks"):
+		return
+	var orrery = _create_npc("Madame Orrery", "mysterious", Vector2(4 * TILE_SIZE, 13 * TILE_SIZE), [
+		"Six worlds of notes to compare.",
+		"The waiting doesn't mind. The waiting is the one thing that has never minded."
+	])
+	orrery.npc_id = "madame_orrery_w6"
+	orrery.modulate = Color(1.0, 1.0, 1.0, 0.7)  # a presence more than a person, as the quest's notes ask
+	npcs.add_child(orrery)
+	_add_quest_examine_point("world6_last_appointment", "quest_world6_last_appointment_route_heard", "Sit with her",
+		"She tells it plainly. A wagon on a castle road. A strip mall. A foundry, a factory, a network that sent her the long way. Here, where the road stops. Six worlds, one question, asked of strangers.",
+		"Two places to sit, worn into the gray. One of them is still warm.", Vector2(6.5 * TILE_SIZE, 14.5 * TILE_SIZE))
 
 
 ## W6's three village Masterites. The Null Chamber already fights curator_abstract; these are the other
