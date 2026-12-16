@@ -4,7 +4,7 @@
   "world": 6,
   "trigger": "world6_calibrant_question",
   "background": "vertex_village",
-  "description": "The Calibrant asks the question they built this entire world to ask. Twenty-two Masterites, six worlds, four masks — all leading to this. 'What is a game without challenge?' The answer depends on who is answering.",
+  "description": "The Calibrant asks the question they built this entire world to ask. Twenty-four Masterites, six worlds, four masks — all leading to this. 'What is a game without challenge?' The answer depends on who is answering.",
   "steps": [
     {
       "type": "letterbox_in",
@@ -29,7 +29,7 @@
     {
       "type": "narration",
       "lines": [
-        "Twenty-two Masterites. Six worlds. Four archetypes.",
+        "Twenty-four Masterites. Six worlds. Four archetypes.",
         "All of them reflections of the same question, the same test, the same desperate attempt by a system to measure something that refused to be measured.",
         "And at the end of the measurement, something unmeasured remained: the fact of the measuring. The relationship between the measurer and the measured."
       ]
