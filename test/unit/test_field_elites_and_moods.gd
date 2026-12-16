@@ -67,13 +67,24 @@ func test_a_field_elite_never_moves() -> void:
 	var ord := _make(false)
 	ord.global_position = Vector2.ZERO
 	ord._pick_wander_dir()
-	## Ask if it EVER left, not where it ended: wander, idle, then the reverse direction lands exactly on the origin about 1 run in 500.
+	## Ask if it EVER left, not where it ended: wander, idle, then the reverse direction lands exactly on the origin (16 of 5000 runs, measured).
 	var ord_drift := 0.0
 	for _i in range(30):
 		ord._process(0.1)
 		ord_drift = maxf(ord_drift, ord.global_position.length())
 	assert_gt(ord_drift, 0.0,
 		"CONTROL: an ordinary roamer did not move either -- this probe cannot detect motion")
+
+	# CONTROL under the elite's own conditions: the same player 40px away, so the elite's stillness is its flag, not the player.
+	var near := _make(false)
+	near.set_player_ref(player)
+	near.global_position = Vector2.ZERO
+	var near_drift := 0.0
+	for _i in range(30):
+		near._process(0.1)
+		near_drift = maxf(near_drift, near.global_position.length())
+	assert_gt(near_drift, 0.0,
+		"CONTROL: an ordinary roamer with the elite's player 40px away did not move -- the elite's stillness may be the player, not its flag")
 
 
 func test_touching_an_elite_asks_instead_of_starting_a_fight() -> void:
