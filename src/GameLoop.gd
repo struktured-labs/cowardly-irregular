@@ -3005,7 +3005,7 @@ func _get_pending_story_cutscene() -> String:
 		if _current_map_id == "vertex_village":
 			return "world6_ending"
 
-	# ===== MASTERITE FRAGMENT REVEALS — 20 scenes, 0 callers until 2026-09-11 =====
+	# ===== MASTERITE FRAGMENT REVEALS — one per masterite (24), 0 callers until 2026-09-11 =====
 	# Each keys on the flag its masterite's defeat writes — a DragonCave subclass writes cutscene_flag_<arch>_<theme>_defeated
 	# into game_constants, a W1 MasteriteEncounter writes w1_<arch>_defeated into story_flags — and, once that world's
 	# aftermath scene is wired, chains behind it. 12 of the 20 wait on dungeons that do not exist yet.
@@ -3223,6 +3223,11 @@ const _FRAGMENT_GATES := {
 	# world3_tempo_defeat is in the completion map but no gate returns it (the world3 tempo gate now dispatches the Grand Schedule scenes) — waiting on it would block this reveal forever, so it waits on nothing until that aftermath is dispatched.
 	"world3_fragment_tempo": {"flag": "cutscene_flag_tempo_industrial_defeated", "after": ""},
 	"world3_fragment_warden": {"flag": "cutscene_flag_warden_industrial_defeated", "after": "world3_warden_defeat"},
+	# The W3 steampunk four are named for the boss, like their intros and aftermaths (world3_fragment_<arch> is the industrial set).
+	"world3_fragment_standing_order": {"flag": "cutscene_flag_warden_steampunk_defeated", "after": "world3_standing_order_defeat"},
+	"world3_fragment_tolerance_limit": {"flag": "cutscene_flag_arbiter_steampunk_defeated", "after": "world3_tolerance_limit_defeat"},
+	"world3_fragment_requisition": {"flag": "cutscene_flag_curator_steampunk_defeated", "after": "world3_requisition_defeat"},
+	"world3_fragment_grand_schedule": {"flag": "cutscene_flag_tempo_steampunk_defeated", "after": "world3_grand_schedule_defeat"},
 	"world5_fragment_arbiter": {"flag": "cutscene_flag_arbiter_futuristic_defeated", "after": "world4_arbiter_defeat"},
 	"world5_fragment_curator": {"flag": "cutscene_flag_curator_futuristic_defeated", "after": "world4_curator_defeat"},
 	"world5_fragment_tempo": {"flag": "cutscene_flag_tempo_futuristic_defeated", "after": "world4_tempo_defeat"},
@@ -3329,6 +3334,10 @@ const _CUTSCENE_COMPLETION_FLAGS := {
 	"world3_fragment_curator":         "cutscene_flag_world3_fragment_curator_complete",
 	"world3_fragment_tempo":           "cutscene_flag_world3_fragment_tempo_complete",
 	"world3_fragment_warden":          "cutscene_flag_world3_fragment_warden_complete",
+	"world3_fragment_standing_order":          "cutscene_flag_world3_fragment_standing_order_complete",
+	"world3_fragment_tolerance_limit":         "cutscene_flag_world3_fragment_tolerance_limit_complete",
+	"world3_fragment_requisition":             "cutscene_flag_world3_fragment_requisition_complete",
+	"world3_fragment_grand_schedule":          "cutscene_flag_world3_fragment_grand_schedule_complete",
 	"world5_fragment_arbiter":         "cutscene_flag_world5_fragment_arbiter_complete",
 	"world5_fragment_curator":         "cutscene_flag_world5_fragment_curator_complete",
 	"world5_fragment_tempo":           "cutscene_flag_world5_fragment_tempo_complete",
