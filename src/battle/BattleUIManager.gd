@@ -102,6 +102,11 @@ func _apply_panel_transparency() -> void:
 		panel.add_theme_stylebox_override("panel", sb)
 
 
+## "Minus" is Nintendo's name for this button; Xbox prints Back and PlayStation Share, so it is derived.
+static func auto_toggle_tooltip() -> String:
+	return "Toggle global autobattle (sticky). Same as %s / F6." % InputProfileManager.hint_for_action("battle_toggle_auto")
+
+
 func _create_auto_toggle_button() -> void:
 	"""Mouse-clickable global autobattle toggle. Pure mouse-path access
 	to the same sticky toggle Minus/F6 trigger from the keyboard/gamepad.
@@ -145,9 +150,11 @@ func _create_auto_toggle_button() -> void:
 	_auto_toggle_button.add_theme_stylebox_override("normal", sb_normal)
 	_auto_toggle_button.add_theme_stylebox_override("hover", sb_hover)
 	_auto_toggle_button.add_theme_stylebox_override("pressed", sb_pressed)
-	# "Minus" is Nintendo's name for this button; Xbox prints Back and PlayStation Share.
-	_auto_toggle_button.tooltip_text = "Toggle global autobattle (sticky). Same as %s / F6." % (
-		InputProfileManager.hint_for_action("battle_toggle_auto"))
+	_auto_toggle_button.tooltip_text = auto_toggle_tooltip()
+	var btn := _auto_toggle_button
+	PadCaptionRefresh.watch(btn, func() -> void:  # a battle runs for minutes: a pad can sleep or wake under it
+		if is_instance_valid(btn):
+			btn.tooltip_text = auto_toggle_tooltip())
 	_auto_toggle_button.pressed.connect(_on_auto_toggle_pressed)
 	var row := party_header_row()
 	if row:
