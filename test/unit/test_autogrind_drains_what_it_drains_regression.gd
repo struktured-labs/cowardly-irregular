@@ -81,44 +81,36 @@ func test_a_drain_heals_the_caster_for_its_authored_share() -> void:
 		"soul_drain drains %d%% of damage dealt — %d of %d — and the grind healed %d" % [pct, expected, got["dealt"], got["healed"]])
 
 
-## ⛔ THIS ARM USED TO ASSERT THE OPPOSITE, AND IT WAS WRONG. I wired the drain into BOTH damage arms
-## and pinned it here. Live reads `drain_percentage` ONLY in `_execute_magic_ability`, so `dark_slash`
-## (physical, 30%) heals its caster in NEITHER engine — and draining it here made the grind heal
-## `bone_warden` and `shadow_knight`, both POOLED, where the game does not. Caught by @cowir-battle's
-## 2d14d92d, whose distinction is the one I had missed: "is this key read at all" is a different
-## question from "is it read on the path this ability takes", and my ledger only asked the first.
-##
-## A grind that is HARSHER than the game it simulates is the same defect as one that is softer. I
-## stated that rule twice today and then failed to apply it to my own two previous hours.
-func test_the_physical_arm_does_NOT_drain_because_live_does_not() -> void:
+## History: this arm once asserted the grind's physical arm did NOT drain, because live read the key only
+## in _execute_magic_ability (@cowir-battle 2d14d92d). Live's physical executor drains too since
+## 2026-12-16 (Dark Slash "drains life"), so the parity now runs the other way and the grind must follow.
+func test_the_physical_arm_drains_because_live_does() -> void:
 	var ab: Dictionary = _authored("dark_slash")
 	if ab.is_empty():
 		pass_test("JobSystem autoload unavailable")
 		return
 	assert_eq(str(ab.get("type", "")), "physical", "CONTROL: dark_slash must still take the physical arm")
-	assert_gt(float(ab.get("drain_percentage", 0)), 0.0,
-		"CONTROL: it must still AUTHOR a drain — that is what makes this a parity question rather than a no-op")
+	var pct: float = float(ab.get("drain_percentage", 0))
+	assert_gt(pct, 0.0, "CONTROL: it must still AUTHOR a drain")
 	var caster := _combatant("Bone Warden", 500, 100)
 	var target := _combatant("Victim", 99999)
 	var got: Dictionary = _cast("dark_slash", caster, target)
-	assert_gt(int(got["dealt"]), 0, "CONTROL: the strike must land, or 'healed nothing' is vacuous")
-	assert_eq(int(got["healed"]), 0,
-		"the physical arm drained %d HP — live's drain lives in _execute_magic_ability, so this heals a pooled monster the game never heals" % got["healed"])
+	assert_gt(int(got["dealt"]), 0, "CONTROL: the strike must land, or the drain is vacuous")
+	assert_eq(int(got["healed"]), int(int(got["dealt"]) * pct / 100.0),
+		"the physical arm drains %d%% of %d dealt, as live's physical executor does" % [pct, got["dealt"]])
 
 
-## The parity claim above is about LIVE's structure, so it is asserted against live rather than
-## remembered. If BattleManager ever reads drain_percentage on the physical path, the grind must
-## follow and this reds.
-func test_live_still_reads_the_drain_on_the_magic_path_only() -> void:
+## The parity claim is about LIVE's structure, so it is asserted against live rather than remembered:
+## both live damage executors must drain through the one helper the grind mirrors.
+func test_live_drains_on_both_damage_paths() -> void:
 	var live: String = GdSource.code_of("res://src/battle/BattleManager.gd")
 	assert_gt(live.length(), 50000, "CONTROL: BattleManager was actually read")
-	var at: int = live.find('ability.get("drain_percentage"')
-	assert_gt(at, 0, "CONTROL: live must still read the key at all")
-	var before: String = live.substr(0, at)
-	var owner: int = before.rfind("func _execute_")
-	var owner_line: String = before.substr(owner, 40)
-	assert_true(owner_line.begins_with("func _execute_magic_ability"),
-		"live now reads drain_percentage inside %s — the grind drains only on the magic path and must be taught to follow" % owner_line)
+	for fn in ["func _execute_physical_ability", "func _execute_magic_ability"]:
+		var at: int = live.find(fn)
+		assert_gt(at, 0, "CONTROL: %s exists" % fn)
+		var end: int = live.find("\nfunc ", at + 10)
+		assert_true(live.substr(at, end - at).contains("_drain_to_caster("),
+			"%s no longer drains: the grind drains on that arm and must follow live back" % fn)
 
 
 func test_a_non_draining_ability_heals_nobody() -> void:
@@ -153,10 +145,9 @@ func test_a_multi_hit_drain_would_drain_the_whole_volley() -> void:
 	var code: String = GdSource.code_of(SRC)
 	assert_true(code.contains("_drain_to(caster, dealt, drain_pct"),
 		"the magic arm must drain from the accumulated volley total")
-	## And the physical arm must NOT, because live's drain is on the magic path. Asserted as an absence
-	## so re-adding it reds, rather than being left as a fact about today's file.
-	assert_false(code.contains("_drain_to(caster, dmg"),
-		"the physical arm drains again — live reads drain_percentage only in _execute_magic_ability")
+	## And the physical arm, from its own summed volley.
+	assert_true(code.contains("_drain_to(caster, dmg"),
+		"the physical arm must drain from its summed hits too, as live's physical executor does")
 
 
 func test_every_authored_drainer_is_reachable_in_a_grind() -> void:
