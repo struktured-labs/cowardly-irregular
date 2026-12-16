@@ -139,8 +139,6 @@ const UNREAD_BY_THE_LIVE_ENGINE := ["bark", "bp_cost", "bp_gain", "damage_reduct
 const DECLARED_ORPHANS := {
 	"boss_ultimate:royal_flush": "magic; the executor deals the damage and the AI decides WHEN: BattleManager._ultimate_action reads it (the charge/release clock, HP gate, chance, cap, cooldown) before any action is queued. Rat King's one spell, struktured 2026-11-30 (t337u)",
 	"boss_ultimate:magma_eruption": "magic; same owner as royal_flush: BattleManager._ultimate_action reads the block (charge turn, chance, cap, cooldown, interrupts) before any action is queued, and the executor deals the damage. Pyrroth's telegraphed eruption, struktured 2026-11-30 (cowir-main 29781)",
-	"scales_with:complement": "magic; scales_with is read only in _execute_physical_ability, and `target_defense` has no reader anywhere — it scales from attack in both engines. Caster empty_set is POOLED (cowir-autogrind 11601)",
-	"scales_with:player_knowledge": "magic; same reader, and `most_used_ability` has no reader anywhere either",
 	"bark:cheese_it": "summon; the Cheese It! shout is staged by the boss-line cue boss_line_cave_rat_king_cheese_it, not by this ability key. The executor for type summon never reads `bark`",
 	"effect_chance:bark": "support; effect_chance is read in the physical and magic executors. Support rolls `success_rate` instead, which defaults to 1.0 — so the authored chance is ignored and the effect always lands",
 	"effect_chance:peace_sign": "support; same",

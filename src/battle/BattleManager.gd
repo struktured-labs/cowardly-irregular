@@ -7454,13 +7454,19 @@ func _drain_to_caster(caster: Combatant, actual_damage: int, ability: Dictionary
 		print("  → %s drains %d HP!" % [caster.combatant_name, drained])
 
 
+## A spell's power before its multiplier: the caster's magic, except Complement, which turns the target's own defense on it.
+static func _magic_base(caster, target, ability: Dictionary) -> float:
+	if str(ability.get("scales_with", "")) == "target_defense" and target != null:
+		return float(target.get_buffed_stat("defense", target.defense))
+	return float(caster.get_buffed_stat("magic", caster.magic))
+
+
 func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Array) -> void:
 	# Pacify silences offensive magic too.
 	if caster.has_status("pacify"):
 		battle_log_message.emit("[color=cyan]%s is pacified — the spell fizzles![/color]" % caster.combatant_name)
 		return
 
-	var base_damage = caster.get_buffed_stat("magic", caster.magic)
 	var multiplier = ability.get("damage_multiplier", 1.0)
 	var element = ability.get("element", "")
 
@@ -7524,7 +7530,7 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 			_trigger_monster_counter(target, caster)
 			continue
 
-		var damage = int(base_damage * multiplier * DamageRules.spread_factor(targets.size(), caster in enemy_party))
+		var damage = int(_magic_base(caster, target, ability) * multiplier * DamageRules.spread_factor(targets.size(), caster in enemy_party))
 		var mag_vrange = volatility.get_variance_range(caster) if volatility else Vector2(0.9, 1.1)
 		damage = int(damage * randf_range(mag_vrange.x, mag_vrange.y))
 		## Tick 437: damage_variance amplifies the magic-damage roll
@@ -7796,8 +7802,8 @@ func estimate_ability_breakdown(attacker: Combatant, target: Combatant, ability:
 	var stat_val: int
 	var stat_name: String
 	if is_magical:
-		stat_val = attacker.get_buffed_stat("magic", attacker.magic)
-		stat_name = "MAG"
+		stat_val = int(_magic_base(attacker, target, ability))
+		stat_name = "TARGET DEF" if str(ability.get("scales_with", "")) == "target_defense" else "MAG"
 	else:
 		## The executor's own base: the scales_with stat, fear, missing HP. `stat_val` is then its amount at x1.0.
 		stat_val = _physical_ability_amount(attacker, ability.merged({"damage_multiplier": 1.0}, true))

@@ -1809,7 +1809,7 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 						_log("%s's Magic Block cancels the spell!" % target.combatant_name)
 						_maybe_monster_counter(target, caster)
 						continue
-					var base_dmg = int(caster.get_buffed_stat("magic", caster.magic) * power * DamageRules.spread_factor(targets.size(), caster in _enemy_party))
+					var base_dmg = int(BattleManager._magic_base(caster, target, ability) * power * DamageRules.spread_factor(targets.size(), caster in _enemy_party))
 					## Doubles, mirroring BattleManager:5054 — live's own comment calls it "a rough
 					## compensation for take_damage's defense formula" rather than a true-damage path, and
 					## the grind must compensate the same way or phantom_byte lands at half strength here.
@@ -2454,10 +2454,8 @@ func _drain_to(caster, damage_dealt: int, drain_pct: float, ability_id: String) 
 ## poverty damage — the live engine's own words for the same bug when IT had it (tick 437). rat_guard
 ## (pooled) casts guard_strike; throw_shuriken and last_stand_ability are job abilities.
 ##
-## ⛔ `target_defense` and `most_used_ability` are NOT here, and that is deliberate: LIVE reads neither
-## (0 references), so `complement` and `player_knowledge` scale from attack in both engines. Wiring
-## them here alone would push the simulation past the game it simulates. Declared, with an arm that
-## reds if live starts reading either.
+## `target_defense` is not here: it is Complement's, a MAGIC ability, and both engines read it in
+## BattleManager._magic_base. `most_used_ability` has no reader in either engine (player_knowledge).
 func _scaled_base(caster, ability: Dictionary) -> int:
 	match str(ability.get("scales_with", "")):
 		"defense":

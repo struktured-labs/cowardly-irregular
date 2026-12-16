@@ -9,13 +9,9 @@ extends GutTest
 ##   throw_shuriken      scales_with=speed        job ability
 ##   last_stand_ability  scales_with=missing_hp   job ability — a multiplier, not a base-stat swap
 ##
-## ⛔ TWO VARIANTS ARE DELIBERATELY NOT IMPLEMENTED, and they are declared rather than forgotten.
-## `target_defense` (complement, cast by the pooled empty_set) and `most_used_ability`
-## (player_knowledge) have ZERO references in BattleManager — live scales both from attack, exactly as
-## the grind does. Wiring them here alone would push the simulation past the game it simulates, which
-## is this file's failure mode inverted. Arm 4 reds if live starts reading either, so the exclusion
-## cannot outlive its reason; `complement` is worth @cowir-battle's attention because a pooled monster
-## casts it and its authored scaling does nothing in EITHER engine.
+## `target_defense` is Complement's, a MAGIC ability: both engines read it in BattleManager._magic_base
+## (2026-12-16), so it stays out of the PHYSICAL helper below. `most_used_ability` (player_knowledge) is
+## still unread in both; arm 4 reds if live starts reading it.
 ##
 ## Sixth instance of this resolver's documented class: heal_amount, mp_amount, hits,
 ## drain_percentage, secondary_effect, and now this.
@@ -107,15 +103,26 @@ func test_last_stand_hits_harder_the_lower_the_casters_hp() -> void:
 	assert_eq(_damage_of("attack_ability_that_does_not_exist", plain), 0, "CONTROL: an unknown id is a no-op")
 
 
-func test_the_two_unimplemented_variants_are_dead_in_live_too() -> void:
-	## DECLARED. If live starts reading either, the grind must follow and this arm says so.
+func test_the_unimplemented_variant_is_dead_in_live_too() -> void:
+	## DECLARED. If live starts reading it, the grind must follow and this arm says so.
 	var live: String = GdSource.code_of(LIVE)
 	assert_gt(live.length(), 10000, "CONTROL: BattleManager was actually read")
 	assert_true(live.contains('scales_with == "missing_hp"'),
 		"CONTROL: live must still read the variant we DO mirror, or this arm is measuring an empty file")
-	for dead in ["target_defense", "most_used_ability"]:
-		assert_false(live.contains('"%s"' % dead),
-			"live now reads scales_with=%s — the grind scales it from attack and must be taught to follow" % dead)
+	assert_false(live.contains('"most_used_ability"'),
+		"live now reads scales_with=most_used_ability — the grind scales it from attack and must be taught to follow")
+
+
+func test_complement_scales_in_one_shared_place() -> void:
+	## Both engines' magic arms take their base from the one helper that reads target_defense.
+	var live: String = GdSource.code_of(LIVE)
+	var grind: String = GdSource.code_of(SRC)
+	var at: int = live.find("static func _magic_base(")
+	assert_gt(at, 0, "CONTROL: the shared magic base must exist")
+	assert_true(live.substr(at, live.find("\nfunc ", at + 10) - at).contains('"target_defense"'),
+		"_magic_base must read Complement's target_defense")
+	assert_true(grind.contains("BattleManager._magic_base(caster, target, ability)"),
+		"the grind's magic arm must take its base from the same helper live does")
 
 
 func test_the_resolver_mirrors_the_live_variants_and_default() -> void:
