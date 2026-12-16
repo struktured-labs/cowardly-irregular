@@ -82,6 +82,32 @@ func test_five_marks_bring_her_to_vertex_where_she_can_be_reached() -> void:
 		assert_true(v._is_cell_walkable(_cell(seat)), "the seat is where the party can walk up to it")
 
 
+## The village guards build Vertex with no flags, so they never see her; this arm judges her cell the way they would.
+func test_she_and_her_seat_stand_where_authored_and_alone() -> void:
+	GameState.set_story_flag(MARKS, true)
+	var v: Node = await _vertex()
+	var orrery: Node = _npc(v, GIVER)
+	var seat: Node = _seat(v)
+	assert_not_null(orrery, "CONTROL: she is built with five marks")
+	assert_not_null(seat, "CONTROL: so is the seat")
+	if orrery == null or seat == null:
+		return
+	assert_eq(orrery.position, Vector2(4 * 32, 13 * 32), "she was not relocated off an impassable cell")
+	var others := 0
+	for n in v.npcs.get_children():
+		if n == orrery or n == seat or not (n is Node2D):
+			continue
+		others += 1
+		assert_ne(_cell(n), _cell(orrery), "%s shares her cell" % n.name)
+		assert_ne(_cell(n), _cell(seat), "%s shares the seat's cell" % n.name)
+		assert_gt((n as Node2D).position.distance_to(seat.position), 64.0, "%s is close enough to the seat to contest a press" % n.name)
+	assert_gt(others, 4, "FLOOR: Vertex's other NPCs were compared (%d)" % others)
+	assert_gt(orrery.position.distance_to(seat.position), 64.0, "her talk and the seat's examine do not contest one press")
+	var save_cell := Vector2i(floori(v._get_save_point_position().x / 32.0), floori(v._get_save_point_position().y / 32.0))
+	assert_ne(_cell(orrery), save_cell, "she does not stand on the save point")
+	assert_ne(_cell(seat), save_cell, "nor does the seat")
+
+
 func test_sitting_with_her_hears_the_route_and_her_question_ends_the_chain() -> void:
 	GameState.set_story_flag(MARKS, true)
 	var v: Node = await _vertex()
