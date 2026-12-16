@@ -1982,9 +1982,8 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 						var hit_dealt: int = hit_before - target.current_hp
 						dmg += hit_dealt
 						_maybe_heal_from_damage(target, hit_dealt, "")
-					## NO DRAIN HERE, deliberately: live reads drain_percentage only in _execute_magic_ability, so
-					## dark_slash (physical, 30%) heals its caster in NEITHER engine. Draining here would make the
-					## grind heal bone_warden and shadow_knight where the game does not (@cowir-battle 2d14d92d).
+					## Dark Slash (physical, 30%) drains here as live's physical executor does, from the summed hits.
+					_drain_to(caster, dmg, drain_pct, ability_id)
 					_log("%s uses %s on %s for %d" % [caster.combatant_name, ability_id, target.combatant_name, dmg])
 					_maybe_inflict_status(caster, target, ability, ability_id)
 					if target.is_alive:
@@ -2050,7 +2049,7 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 						## debuff a single stat and look like it worked.
 						## `modifier` above, not a third local re-read with a third default: this line
 						## spelled the same lookup with 0.75 where live uses its shared 1.0.
-						var down_chance: float = _resisted_support_chance(target, float(ability.get("success_rate", 1.0)))
+						var down_chance: float = _resisted_support_chance(target, _support_chance(ability))
 						if down_chance < 1.0 and (down_chance <= 0.0 or randf() >= down_chance):
 							continue
 						target.add_debuff("Despair (ATK)", "attack", modifier, duration)
@@ -2151,7 +2150,7 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 					elif effect == "ability_weaken":
 						## Twin of live's ability_weaken arm (deprecate): ATK and MAG debuff, default BattleManager.ABILITY_WEAKEN_MOD, behind the harm roll.
 						var weaken_mod: float = float(ability.get("stat_modifier", BattleManager.ABILITY_WEAKEN_MOD))
-						var weaken_chance: float = _resisted_support_chance(target, float(ability.get("success_rate", 1.0)))
+						var weaken_chance: float = _resisted_support_chance(target, _support_chance(ability))
 						if weaken_chance <= 0.0 or randf() >= weaken_chance:
 							_log("%s resists %s" % [target.combatant_name, ability_id])
 							continue
@@ -2255,7 +2254,7 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 						## it. An effect we do not model is a NO-OP, never damage.
 						## Harmful names read the ring. Wards that fall through here (barrier, reflect) do not.
 						if BattleManager.support_effect_is_harmful(effect):
-							var ailment_chance: float = _resisted_support_chance(target, float(ability.get("success_rate", 1.0)))
+							var ailment_chance: float = _resisted_support_chance(target, _support_chance(ability))
 							if ailment_chance < 1.0 and (ailment_chance <= 0.0 or randf() >= ailment_chance):
 								continue
 						target.add_status(effect, duration)
@@ -2265,7 +2264,7 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 					stat = "attack"
 				## Same predicate as live. A modifier below 1.0 is not a debuff: Hedge Position is 0.5 and a buff.
 				if modifier < 1.0 and BattleManager.support_effect_is_harmful(effect):
-					var debuff_chance: float = _resisted_support_chance(target, float(ability.get("success_rate", 1.0)))
+					var debuff_chance: float = _resisted_support_chance(target, _support_chance(ability))
 					if debuff_chance < 1.0 and (debuff_chance <= 0.0 or randf() >= debuff_chance):
 						continue
 				if modifier >= 1.0:
@@ -2552,6 +2551,11 @@ func _steal_share(before_base: int, after_base: int) -> int:
 
 
 ## Live's chance-minus-ring helper. The resist sum stays here; the clamp does not.
+## Live's support roll: success_rate, else effect_chance (lullaby's 0.6), else certain.
+func _support_chance(ability: Dictionary) -> float:
+	return float(ability.get("success_rate", ability.get("effect_chance", 1.0)))
+
+
 func _resisted_support_chance(target, chance: float) -> float:
 	return BattleManager.resisted_status_chance(chance, _sum_equipment_special_effect(target, "status_resistance"))
 

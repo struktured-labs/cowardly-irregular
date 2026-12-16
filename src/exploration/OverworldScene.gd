@@ -450,6 +450,9 @@ func _setup_transitions() -> void:
 	## A dungeon builds "default" (its entrance) and no "entrance", so these doors name "default", as W2-W6's do.
 	_add_area_transition("CaveEntrance", "whispering_cave", "default", cave_pos, "Enter Cave")
 	spawn_points["cave_entrance"] = cave_pos + Vector2(TILE_SIZE, 0)  # Path next to cave
+	## One tile east ties Whispering Cave with Castle Harmonia two tiles east, and the castle won; arrive on the grass 2 tiles south instead.
+	if mode7_enabled:
+		spawn_points["cave_entrance"] = cave_pos + Vector2(0, TILE_SIZE * 2)
 
 	# Dragon caves
 	_add_area_transition("IceDragonCave", "ice_dragon_cave", "default",
@@ -458,6 +461,9 @@ func _setup_transitions() -> void:
 		spawn_points.get("shadow_dragon_cave", Vector2.ZERO), "Enter Abyssal Hollow")
 	_add_area_transition("LightningDragonCave", "lightning_dragon_cave", "default",
 		spawn_points.get("lightning_dragon_cave", Vector2.ZERO), "Enter Stormspire")
+	## Drawn 140.6 px north, an arrival ON the Lightning cave stands on Sandrift's painting 4 tiles up; arrive 2 tiles south, on the cave's own.
+	if mode7_enabled and spawn_points.has("lightning_dragon_cave"):
+		spawn_points["lightning_cave_entrance"] = spawn_points.get("lightning_dragon_cave", Vector2.ZERO) + Vector2(0, TILE_SIZE * 2)
 	_add_area_transition("FireDragonCave", "fire_dragon_cave", "default",
 		spawn_points.get("fire_dragon_cave", Vector2.ZERO), "Enter Infernal Grotto")
 	_add_area_transition("BackwardsWarren", "backwards_warren", "default",
@@ -529,9 +535,24 @@ func _add_area_transition(trans_name: String, target_map: String, target_spawn: 
 	# shorter than 6 tiles no longer reaches the landmark it belongs to. Sandrift became
 	# unenterable. Overlaps are resolved by AreaTransition instead -- nearest destination wins.
 	_setup_transition_collision(trans, Vector2(TILE_SIZE * 2, TILE_SIZE * 6))
+	if mode7_enabled:
+		_reach_the_painted_landmark(trans)
+		trans.painted_landmark_offset = pos - trans.position
 	trans.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(trans)
 
+
+
+## The painted town or cave is terrain, drawn MODE7_GROUND_DISPLACEMENT_PX south of the player and the door's gate; stretch the box south over the painting and its own tile row.
+const PAINTED_LANDMARK_REACH: float = InteractGeometry.MODE7_GROUND_DISPLACEMENT_PX + TILE_SIZE
+
+
+static func _reach_the_painted_landmark(trans: Area2D) -> void:
+	for c in trans.get_children():
+		if c is CollisionShape2D and (c as CollisionShape2D).shape is RectangleShape2D:
+			var shape: RectangleShape2D = (c as CollisionShape2D).shape
+			shape.size.y += PAINTED_LANDMARK_REACH
+			(c as CollisionShape2D).position.y += PAINTED_LANDMARK_REACH * 0.5
 
 
 func _setup_transition_collision(trans: Area2D, size: Vector2) -> void:
@@ -718,7 +739,7 @@ func _place_wanderers() -> void:
 			"hints": [
 				{"flag": "", "text": "Head west across the bridges — Harmonia Village is just past them."},
 				{"flag": "prologue_complete", "text": "Elder Theron mentioned a cave northwest of the village. Sounds dangerous."},
-				{"flag": "chapter1_complete", "text": "The Whispering Cave? Northwest of here. Bring potions."},
+				{"flag": "chapter1_complete", "text": "The Whispering Cave? West of here. Bring potions."},
 				{"flag": "rat_king_defeated", "text": "That castle on the ridge past Harmonia... I'd swear it wasn't there last week."},
 				{"flag": "world1_mordaine_defeated", "text": "That portal south of the bridge leads somewhere... different."},
 			],

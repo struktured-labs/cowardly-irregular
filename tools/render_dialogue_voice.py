@@ -175,9 +175,18 @@ def _existing_max(repo: Path, job: str) -> int:
     return mx
 
 
+# --reword KEY=TEXT: a recorded hero line whose dialogue now says TEXT, re-taken under its own key.
+REWORDS: dict = {}
+
+
+def reworded(sfx: dict, rewords: dict) -> dict:
+    """The manifest as a --reword run reads it: each reworded key's line and spoken are its new TEXT, so the dialogue saying TEXT resolves to that key."""
+    return {**sfx, **{k: {**sfx[k], "line": t, "spoken": t} for k, t in rewords.items() if isinstance(sfx.get(k), dict)}}
+
+
 def _manifest_sfx(repo: Path) -> dict:
     path = repo / "data" / "sfx_manifest.json"
-    return json.loads(path.read_text()).get("sfx", {}) if path.exists() else {}
+    return reworded(json.loads(path.read_text()).get("sfx", {}) if path.exists() else {}, REWORDS)
 
 
 # A re-cast replaces only the take; the line, its respelling and its description stay as recorded.
@@ -199,12 +208,14 @@ def recast_record(rec: dict, existing: str, sfx: dict, say: str = "") -> dict:
     return out
 
 
-def recast_entry(old: dict, new: dict, respelled: bool = False) -> dict:
+def recast_entry(old: dict, new: dict, respelled: bool = False, reworded: bool = False) -> dict:
     """The recorded entry with only the take's own fields replaced, plus its respelling when --say gave a new one."""
     entry = dict(old)
     entry.update({k: new[k] for k in RECAST_FIELDS if k in new})
-    if respelled:
+    if respelled or reworded:
         entry["spoken"] = new["spoken"]
+    if reworded:
+        entry["line"] = new["line"]
     return entry
 
 
@@ -219,6 +230,14 @@ def parse_say(items: list) -> dict:
     return out
 
 
+def reword_keys(rewords: dict, recast: frozenset, sfx: dict) -> dict:
+    """--reword's KEY=TEXT, refused unless KEY is a recorded hero line being re-cast."""
+    bad = sorted(k for k in rewords if k not in recast or not k.startswith("hero_line_") or not isinstance(sfx.get(k), dict))
+    if bad:
+        raise SystemExit(f"--reword names keys that are not recorded hero lines being re-cast: {', '.join(bad)}")
+    return rewords
+
+
 def say_for_dialogue(say: dict, recast: frozenset, routed: set) -> dict:
     """Refuses a --say for a key not being re-cast; returns the ones left for the dialogue files (barks and boss lines took theirs)."""
     stray = sorted(set(say) - set(recast))
@@ -228,10 +247,7 @@ def say_for_dialogue(say: dict, recast: frozenset, routed: set) -> dict:
 
 
 def _already_recorded(repo: Path, speaker: str, text: str) -> str:
-    path = repo / "data" / "sfx_manifest.json"
-    if not path.exists():
-        return ""
-    sfx = json.loads(path.read_text()).get("sfx", {})
+    sfx = _manifest_sfx(repo)
     want = " ".join(text.strip().split())
     sp = speaker.strip()
     for k, e in sfx.items():
@@ -588,6 +604,12 @@ def synthesize_take(meta: dict, text: str, seed: int, synth=None) -> bytes:
     return (synth or synthesize)(text, meta["voice"], seed, meta.get("delivery"))
 
 
+def take_cache_name(key: str, seed: int, meta: dict, spoken: str) -> str:
+    """A cached take's file name: everything synthesize_take reads, so an edited line or a re-voiced speaker never reuses old audio."""
+    what = json.dumps([meta.get("voice"), meta.get("delivery"), spoken], sort_keys=True, default=str)
+    return f"{key}_s{seed}_{hashlib.sha256(what.encode()).hexdigest()[:12]}.wav"
+
+
 def wav_duration(path: Path) -> float:
     out = subprocess.check_output([
         "ffprobe", "-v", "error", "-show_entries", "format=duration",
@@ -871,7 +893,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
         best = None
         extra_tried = None
         for seed in SEEDS:
-            wav_path = seed_dir / f"{key}_s{seed}.wav"
+            wav_path = seed_dir / take_cache_name(key, seed, meta, spoken)
             if wav_path.exists() and wav_path.stat().st_size > 1000:
                 print(f"  seed {seed}: reuse {wav_path.name}", flush=True)
             else:
@@ -1092,7 +1114,7 @@ def apply_to_repo(results: list[dict], repo: Path) -> None:
         dest.write_bytes(src.read_bytes())
         new = manifest_entry(r)
         if r.get("recast") and r["key"] in sfx:
-            sfx[r["key"]] = recast_entry(sfx[r["key"]], new, bool(r.get("respelled")))
+            sfx[r["key"]] = recast_entry(sfx[r["key"]], new, bool(r.get("respelled")), r["key"] in REWORDS)
         else:
             sfx = manifest["sfx"] = insert_beside(sfx, r["key"], new)
         print(f"  wrote {dest.relative_to(repo)}  manifest key {r['key']}", flush=True)
@@ -1105,7 +1127,7 @@ def work_dir(out, repo: Path, name: str) -> Path:
     return Path(out) if out is not None else Path(repo) / "tmp" / name
 
 
-_NO_FLAGS = {"playlist": None, "audit": False, "audit_barks": False, "audit_base": "", "say": [], "recast": "", "runway": None}
+_NO_FLAGS = {"playlist": None, "audit": False, "audit_barks": False, "audit_base": "", "say": [], "reword": [], "recast": "", "runway": None}
 
 
 def orphan_flags(args: argparse.Namespace) -> list:
@@ -1117,8 +1139,10 @@ def orphan_flags(args: argparse.Namespace) -> list:
         out.append("--audit-base needs --audit")
     if args.say and not args.recast:
         out.append("--say needs --recast")
-    if args.runway is not None and not args.audit:
-        out.append("--runway needs --audit")
+    if args.reword and not args.recast:
+        out.append("--reword needs --recast")
+    if args.runway is not None and not (args.audit or "next" in (getattr(args, "boss_scenes", None) or [])):
+        out.append("--runway needs --audit or --boss-scenes next")
     return out
 
 
@@ -1127,7 +1151,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("files", nargs="*", type=Path, help="Dialogue JSON files (cutscenes, etc.)")
     p.add_argument("--audit-base", default="", metavar="REF", help="With --audit: mark each line shipped (REF holds this take), replaced or new, e.g. origin/main")
     p.add_argument("--runway", type=int, default=None, metavar="BYTES",
-                   help="With --audit: mark which silent bosses fit in this much web pck headroom, recorded in story order")
+                   help="With --audit: mark which silent bosses fit in this much web pck headroom, recorded in story order. With --boss-scenes next: skip a boss larger than this")
     p.add_argument("--audit", action="store_true", help="List recorded lines whose take was passed on a look-alike word (the listening list), and exit")
     p.add_argument("--list", action="store_true", help="Print extractable lines and exit")
     p.add_argument("--apply", action="store_true", help="Copy oggs into assets/audio/sfx and merge data/sfx_manifest.json")
@@ -1135,6 +1159,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--out", type=Path, default=None, help="Working directory for wav/ogg/reports (default: tmp/dialogue-voice-out in --repo)")
     p.add_argument("--repo", type=Path, default=REPO, help="Repo root (defaults to the tree this tool lives in)")
     p.add_argument("--recast", default="", metavar="KEY[,KEY...]", help="Render these already-recorded keys again under their own keys (and only these); --apply replaces the take, keeping the line and its respelling")
+    p.add_argument("--reword", action="append", default=[], metavar="KEY=TEXT", help="With --recast, for a hero line whose dialogue now says TEXT: re-take it under its own key, and --apply records TEXT as its line and spoken")
     p.add_argument("--say", action="append", default=[], metavar="KEY=TEXT", help="With --recast: the engine reads TEXT for KEY instead of its recorded respelling (the take is scored against TEXT; --apply records it as the key's spoken)")
     p.add_argument("--audit-barks", action="store_true", help="Transcribe every party bark (cached in tmp/bark_heard.json by take) and list those that do not say the text their key shows")
     p.add_argument("--playlist", type=Path, default=None, metavar="FILE.m3u", help="With --audit: also write the lines still to listen to as a playlist, in audit order, titled with what each should say")
@@ -1395,6 +1420,22 @@ def silent_web_cost(sfx: dict, silent: dict, sizes: dict) -> dict:
     return {who: round(sum(over + rate * len(t) for t in {_line_key(t) for _s, t in rows})) for who, rows in silent.items()}
 
 
+def next_boss(sfx: dict, scenes: dict, tuning: dict, cost: dict, voice_world=None, runway=None) -> tuple:
+    """(boss, world, bytes, skipped): the first boss in the audit's recording plan that --boss-scenes can cast within runway bytes, and why each one before it cannot."""
+    skipped = []
+    for w, who, c, _total, _fits in recording_plan(silent_boss_scene_lines(sfx, scenes), cost, None, voice_world):
+        try:
+            boss_scene_jobs([who], sfx, scenes, tuning)
+        except SystemExit as e:
+            skipped.append((who, str(e)))
+            continue
+        if runway is not None and c > runway:
+            skipped.append((who, f"~{c} B on the web pck is OVER the --runway {runway} B by {c - runway} B"))
+            continue
+        return who, w, c, skipped
+    raise SystemExit("--boss-scenes next: no silent boss can be cast" + (f" within --runway {runway} B" if runway is not None else "") + "".join(f"\n  {who}: {why}" for who, why in skipped))
+
+
 def near_name_speakers(sfx: dict, scenes: dict, cutoff: float = 0.9) -> dict:
     """{shown speaker: (recorded boss, line count)}: a cutscene speaker no recording answers to, spelled almost like a voiced boss, so its lines play as blips."""
     import difflib
@@ -1425,11 +1466,22 @@ def near_name_speakers(sfx: dict, scenes: dict, cutoff: float = 0.9) -> dict:
     return out
 
 
+def wordless(text: str) -> bool:
+    """A line with no letter or digit ("...", "—"): a transcript has no word to compare, so its score is always 0 and judges nothing."""
+    return not re.search(r"[^\W_]", str(text))
+
+
+def wordless_lines(sfx: dict) -> list:
+    """Keys of recorded, uncleared takes of a wordless line: only an ear can judge them, so they are listed apart from BELOW BAR."""
+    return sorted(k for k, e in sfx.items() if isinstance(e, dict) and e.get("line") and e.get("whisper_heard")
+                  and not heard_ok(e) and wordless(str(e.get("spoken") or e["line"])))
+
+
 def below_bar_lines(sfx: dict, bar: float = 0.95) -> list:
-    """[(key, score)] for recorded lines whose stored transcript scores under the bar and nobody has cleared: a repeat or a restart swaps no word, so --audit's look-alike list never shows them."""
+    """[(key, score)] for recorded lines whose stored transcript scores under the bar and nobody has cleared: a repeat or a restart swaps no word, so --audit's look-alike list never shows them. Wordless lines are wordless_lines', not these."""
     out = []
     for key, e in sfx.items():
-        if isinstance(e, dict) and e.get("line") and e.get("whisper_heard") and not heard_ok(e):
+        if isinstance(e, dict) and e.get("line") and e.get("whisper_heard") and not heard_ok(e) and not wordless(str(e.get("spoken") or e["line"])):
             sc = score_heard(str(e.get("spoken") or e["line"]), str(e["whisper_heard"]))
             if sc < bar:
                 out.append((key, sc))
@@ -1686,6 +1738,43 @@ def bark_heard(repo: Path, sfx: dict, keys: list, cache: Path) -> dict:
         old[k] = {"sha": sha, "heard": out[k]}
         cache.write_text(json.dumps(old, indent=1, ensure_ascii=False) + "\n")
     return out
+
+
+def _exits(fn) -> bool:
+    """True when fn refuses with SystemExit."""
+    try:
+        fn()
+    except SystemExit:
+        return True
+    return False
+
+
+def _a_reworded_line_keeps_its_key() -> bool:
+    """A cutscene now saying NEW for a recorded OLD line: without --reword the key is lost, with it the key is re-taken saying NEW and found."""
+    k, old, new = "hero_line_mage_0005", "After the Warden of the Mainspring fight.", "After the Standing Order fight."
+    with tempfile.TemporaryDirectory(dir=REPO / "tmp") as d:
+        repo = Path(d)
+        (repo / "data" / "cutscenes").mkdir(parents=True)
+        (repo / "data" / "sfx_manifest.json").write_text(json.dumps({"sfx": {k: {"speaker": "Mage", "line": old, "spoken": old, "seed": 7}}}))
+        scene = repo / "data" / "cutscenes" / "s.json"
+        scene.write_text(json.dumps({"id": "s", "steps": [{"speaker": "Mage", "text": new}]}))
+        saved = dict(REWORDS)
+        REWORDS.clear()
+        try:
+            try:
+                extract_jobs([scene], repo, frozenset({k}))
+                lost = False
+            except SystemExit:
+                lost = True
+            REWORDS[k] = new
+            got, _ = extract_jobs([scene], repo, frozenset({k}))
+            found = recast_sources([k], _manifest_sfx(repo), repo / "data") == [scene]
+        except SystemExit:
+            return False
+        finally:
+            REWORDS.clear()
+            REWORDS.update(saved)
+        return lost and found and [(r["existing_key"], r.get("spoken")) for r in got] == [(k, new)]
 
 
 def _cuda_preload_by_path() -> bool:
@@ -2056,6 +2145,14 @@ def _scene_refusal_in(who: str, sfx: dict) -> str:
     return ""
 
 
+def _refusal_text(fn) -> str:
+    try:
+        fn()
+    except SystemExit as e:
+        return str(e)
+    return ""
+
+
 def _scene_refusal(who: str) -> str:
     try:
         boss_scene_jobs([who], *_SCENE_FIX)
@@ -2287,8 +2384,25 @@ def selftest() -> int:
                           "boss_line_u_00": {"speaker": "U", "line": "Hm.", "file": "gone"}},
                          {"W": [("s", "Pass."), ("t", "Pass."), ("s", "Go.")], "U": [("s", "Yes.")]}, {"a": 1000, "b": 1200})
          == {"W": 1800, "U": 900}),
+        ("--boss-scenes next is the recording plan's first boss it can cast; each one it passes over is named with the refusal",
+         (lambda r: (r[0], [w for w, _y in r[3]], all(y for _w, y in r[3])))(next_boss(*_SCENE_FIX, {"Glacius": 1, "Two": 2, "Arbiter": 3}))
+         == ("Arbiter", ["Glacius", "Two"], True)
+         and next_boss(*_SCENE_FIX, {"Glacius": 3, "Two": 2, "Arbiter": 1})[3] == []
+         and next_boss(*_SCENE_FIX, {"Glacius": 1, "Two": 2, "Arbiter": 3}, {"Two": 1})[0] == "Arbiter"
+         and "no silent boss can be cast" in _refusal_text(lambda: next_boss(
+             {k: v for k, v in _SCENE_FIX[0].items() if "arb" not in k}, _SCENE_FIX[1], {}, {"Glacius": 1, "Two": 2}))),
+        ("--boss-scenes next skips a boss larger than --runway with its size, takes one that fits exactly, and says when none fits",
+         _refusal_text(lambda: next_boss(*_SCENE_FIX, {"Glacius": 1, "Two": 2, "Arbiter": 3}, None, 3)) == ""
+         and next_boss(*_SCENE_FIX, {"Glacius": 1, "Two": 2, "Arbiter": 3}, None, 3)[0] == "Arbiter"
+         and (lambda t: "within --runway 2 B" in t and "Arbiter: ~3 B on the web pck is OVER the --runway 2 B by 1 B" in t)(
+             _refusal_text(lambda: next_boss(*_SCENE_FIX, {"Glacius": 1, "Two": 2, "Arbiter": 3}, None, 2)))),
         ("an unvoiced speaker and an ellipsis are not counted", silent_boss_scene_lines({"boss_line_w_00": {"speaker": "Warden", "line": "Halt."}}, {"s": [{"speaker": "Guard", "text": "Pass."}, {"speaker": "Warden", "text": "..."}]}) == {}),
         ("a take that repeats its line is below the bar", below_bar_lines({"a": {"line": "That happens.", "whisper_heard": "That happens. That happens."}, "b": {"line": "Go.", "whisper_heard": "Go."}}) == [("a", score_heard("That happens.", "That happens. That happens."))]),
+        ("a wordless line is listed apart, not below the bar; one with a word in it still is",
+         (lambda sfx: below_bar_lines(sfx) == [("w", score_heard("Hm.", "Ha ha."))] and wordless_lines(sfx) == ["e"])(
+             {"e": {"line": "...", "whisper_heard": "Mm-hmm"}, "d": {"line": "\u2014", "whisper_heard": "Uh", "source_sha": "x1", "listened_ok": "x1"},
+              "w": {"line": "Hm.", "whisper_heard": "Ha ha."}})
+         and wordless("...") and wordless(" \u2014 ") and not wordless("Hm.") and not wordless("44") and not wordless("Ça")),
         ("a cleared take is not listed again", below_bar_lines({"a": {"line": "That happens.", "whisper_heard": "That happens. That happens.", "source_sha": "ab12", "listened_ok": "ab12"}}) == []),
         ("a long take with one misheard name still passes", score_heard('I built everything. Every world, every system, every npc with their small lives and their small purposes. I built the goblin with two behaviors. I built the Warden who waited three hundred years. I built Mordaine, who ran the numbers, who believed in the numbers, who dissolved when the numbers ran out.', 'I built everything. Every world, every system, every npc with their small lives and their small purposes. I built the goblin with two behaviors. I built the Warden who waited three hundred years. I built Mordane, who ran the numbers, who believed in the numbers, who dissolved when the numbers ran out.') >= 0.95),
         ("a dropped article is a near name", near_name_speakers({"boss_line_t_00": {"speaker": "Tempo of the Rush Hour", "line": "Go."}}, {"s": [{"speaker": "Tempo of Rush Hour", "text": "Hurry."}, {"speaker": "Tempo of Rush Hour", "text": "Now."}]}) == {"Tempo of Rush Hour": ("Tempo of the Rush Hour", 2)}),
@@ -2432,14 +2546,33 @@ def selftest() -> int:
              tts_preflight(jobs[:1], lambda u: (200, ok) if u.endswith("/v1/audio/voices") else (404, None)) == ""])(
              [{"job": "x", "meta": {"voice": "a.wav"}}, {"job": "y", "meta": {"voice": "b.wav", "delivery": {"exaggeration": 0.5, "cfg_weight": 0.5}}}],
              {"voices": ["a.wav", "b.wav"]}) == [True] * 8),
+        ("a reworded line is re-taken under its own key, saying its new words", _a_reworded_line_keeps_its_key()),
+        ("--apply of a reworded take records its new line and spoken; a plain re-cast keeps the line",
+         recast_entry({"line": "L", "spoken": "S", "seed": 42}, {"line": "X", "spoken": "Y", "seed": 10}, False, True) == {"line": "X", "spoken": "Y", "seed": 10}
+         and recast_entry({"line": "L", "spoken": "S", "seed": 42}, {"line": "X", "spoken": "Y", "seed": 10}) == {"line": "L", "spoken": "S", "seed": 10}),
+        ("--apply hands a reworded key's rewording to recast_entry",
+         'recast_entry(sfx[r["key"]], new, bool(r.get("respelled")), r["key"] in REWORDS)' in __import__("inspect").getsource(apply_to_repo)),
+        ("--reword refuses a key not being re-cast, not a hero line, or not recorded",
+         all(_exits(lambda r=r: reword_keys(r, frozenset({"hero_line_mage_0005", "boss_line_x_01", "hero_line_mage_0009"}), {"hero_line_mage_0005": {}, "hero_line_mage_0006": {}, "boss_line_x_01": {}}))
+             for r in ({"hero_line_mage_0006": "t"}, {"boss_line_x_01": "t"}, {"hero_line_mage_0009": "t"}))
+         and reword_keys({"hero_line_mage_0005": "t"}, frozenset({"hero_line_mage_0005"}), {"hero_line_mage_0005": {}}) == {"hero_line_mage_0005": "t"}),
         ("a boss line with no recording is refused", _refuses(lambda: boss_recast_jobs(["boss_line_nobody_00"], _BOSS_SFX, _BOSS_TUNE))),
         ("an audit-only or recast-only option without its mode is refused rather than dropped on the way to a render",
          [orphan_flags(argparse.Namespace(**{**_NO_FLAGS, **f})) for f in
           ({"playlist": Path("p.m3u")}, {"playlist": Path("p.m3u"), "audit": True}, {"playlist": Path("p.m3u"), "audit_barks": True},
            {"audit_base": "origin/main"}, {"audit_base": "origin/main", "audit": True}, {"say": ["k=v"]}, {"say": ["k=v"], "recast": "k"}, {},
-           {"runway": 5}, {"runway": 5, "audit": True}, {"runway": 0})]
+           {"runway": 5}, {"runway": 5, "audit": True}, {"runway": 0}, {"runway": 5, "boss_scenes": ["next"]}, {"runway": 5, "boss_scenes": ["Arbiter"]}, {"reword": ["k=v"]}, {"reword": ["k=v"], "recast": "k"})]
          == [["--playlist needs --audit or --audit-barks"], [], [], ["--audit-base needs --audit"], [], ["--say needs --recast"], [], [],
-             ["--runway needs --audit"], [], ["--runway needs --audit"]]),
+             ["--runway needs --audit or --boss-scenes next"], [], ["--runway needs --audit or --boss-scenes next"], [], ["--runway needs --audit or --boss-scenes next"], ["--reword needs --recast"], []]),
+        ("a cached take is reused only for the same words, voice and delivery under its key and seed",
+         (lambda m: take_cache_name("k", 7, m, "twenty") == take_cache_name("k", 7, dict(m), "twenty")
+          and len({take_cache_name("k", 7, m, "twenty"), take_cache_name("k", 7, m, "twenty-four"),
+                   take_cache_name("k", 7, {**m, "voice": "other.wav"}, "twenty"),
+                   take_cache_name("k", 7, {**m, "delivery": {"exaggeration": 0.5}}, "twenty"),
+                   take_cache_name("k", 42, m, "twenty"), take_cache_name("j", 7, m, "twenty")}) == 6)(
+             {"voice": "the_calibrant.wav", "delivery": {"exaggeration": 0.35}})),
+        ("render_jobs names every cached take through take_cache_name, never by key and seed alone",
+         (lambda src: "take_cache_name(key, seed, meta, spoken)" in src and "_s{seed}" not in src)(__import__("inspect").getsource(render_jobs))),
         ("a boss take's source_sha hashes its line, as the recorded ones do",
          _boss_take_sha() == hashlib.sha256(b"Burn.").hexdigest()[:16]),
     ]
@@ -2521,6 +2654,8 @@ def main() -> int:
         for k, sc in under:
             print(f"BELOW BAR  {k:44}  {sc:.2f}  {sfx[k].get('spoken') or sfx[k]['line']!r:.60}  | heard: {sfx[k]['whisper_heard'][:60]}")
         print(f"{len(under)} recorded line(s) whose transcript scores under 0.95 (a repeat or restart swaps no word; listen, then --cleared KEY).")
+        for k in wordless_lines(sfx):
+            print(f"WORDLESS   {k:44}  {sfx[k].get('spoken') or sfx[k]['line']!r:.60}  | heard: {sfx[k]['whisper_heard'][:60]}  (no word to score; listen, then --cleared KEY)")
         gone = unreached_lines(sfx, authored_texts(repo))
         for k in gone:
             print(f"UNREACHED  {k:44}  no dialogue says: {sfx[k]['line'][:90]}")
@@ -2549,6 +2684,7 @@ def main() -> int:
         print(f"{len(near)} cutscene speaker(s) one spelling away from a voiced boss ({sum(n for _, n in near.values())} line(s) play as blips).")
         return 0
     recast = frozenset(k for k in args.recast.split(",") if k)
+    REWORDS.update(reword_keys(parse_say(args.reword), recast, _manifest_sfx(repo)))
     say = parse_say(args.say)
     texts = bark_texts(json.loads((repo / "data" / "job_personas.json").read_text()))
     barks = bark_recast_jobs(sorted(k for k in recast if k.startswith("voice_")), texts, _manifest_sfx(repo))
@@ -2558,6 +2694,14 @@ def main() -> int:
     recast -= {b["key"] for b in barks}
     if args.boss_scenes:
         scenes = {p.stem: json.loads(p.read_text()) for p in sorted((repo / "data" / "cutscenes").glob("*.json"))}
+        if "next" in args.boss_scenes:
+            sfx = _manifest_sfx(repo)
+            cost = silent_web_cost(sfx, silent_boss_scene_lines(sfx, scenes), packed_clip_sizes(repo, sfx)[0])
+            who, w, c, skipped = next_boss(sfx, scenes, tuning, cost, boss_worlds(sfx, art_worlds(repo)), args.runway)
+            for s_who, why in skipped:
+                print(f"  SKIP {s_who}: {why}", flush=True)
+            print(f"  NEXT {who} (W{w}, ~{c / 1e6:.2f} MB on the web pck)", flush=True)
+            args.boss_scenes = [who if b == "next" else b for b in args.boss_scenes]
         found, held = boss_scene_jobs(args.boss_scenes, _manifest_sfx(repo), scenes, tuning)
         for who, scene, line in held:
             print(f"  HELD {who} {scene}: opens with a stage direction or its own label, not recorded: {line[:80]}", flush=True)

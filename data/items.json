@@ -1313,7 +1313,7 @@
     "name": "Tempo's Quarry",
     "category": 4,
     "target_type": 4,
-    "description": "A calling card, worn at the edges. The Tempo's mark. The Tempo of the Mainspring has additional dialogue if this is in inventory.",
+    "description": "A calling card, worn at the edges. The Tempo's mark.",
     "effects": {},
     "cost": 0,
     "flavor": "Two words, in a slanted hand that enjoyed itself while writing: Good run."
@@ -1430,23 +1430,23 @@
   },
   "world3_fragment_warden_steampunk": {
     "id": "world3_fragment_warden_steampunk",
-    "name": "Mainspring Fragment",
+    "name": "Threshold Gauge",
     "category": 4,
     "target_type": 4,
-    "description": "A brass coil from the Warden of the Mainspring's casing. Slightly warm. Still under tension, despite having nothing to wind anymore.",
+    "description": "A pressure gauge on a length of copper pipe from Station Seven on the Assembly Floor, stopped exactly on the line between pass and fail. The Warden of the Assembly Line's last instrument.",
     "effects": {},
     "cost": 0,
-    "flavor": "The Warden's job was to hold the spring. The Warden held the spring for as long as the Warden was the Warden. The spring is no longer wound by the Warden. The spring is, somehow, still wound."
+    "flavor": "Neither failing nor passing. Holding."
   },
   "world3_fragment_tempo_steampunk": {
     "id": "world3_fragment_tempo_steampunk",
-    "name": "Escapement Fragment",
+    "name": "Tempo's Impossible Timecard",
     "category": 4,
     "target_type": 4,
-    "description": "A single tooth from the Tempo of the Mainspring's escapement wheel. Each tooth was a heartbeat. This one was the last one before the gear stopped.",
+    "description": "A timecard from the Timekeeping Post, already stamped, at a time no clock in the building has ever shown. The Tempo of the Shift's last punch.",
     "effects": {},
     "cost": 0,
-    "flavor": "Tick. The fragment does not tick anymore. The not-ticking is louder than the ticking ever was."
+    "flavor": "Clocked in before the clock. Clocked out when the work was done."
   },
   "world3_fragment_arbiter_steampunk": {
     "id": "world3_fragment_arbiter_steampunk",
@@ -1467,6 +1467,46 @@
     "effects": {},
     "cost": 0,
     "flavor": "Column 1: pressure in. Column 2: pressure out. Column 3: where the missing pressure went. Column 3 is blank, except at the bottom, where the Curator wrote 'noted' in their own hand."
+  },
+  "world3_fragment_standing_order": {
+    "id": "world3_fragment_standing_order",
+    "name": "Unfinished Order",
+    "category": 4,
+    "target_type": 4,
+    "description": "A brass plate pried from Brasston's concrete street: THIS STREET IS CLOSED BY STANDING ORDER UNTIL, and then a blank line. The Standing Order stood on it for the whole of the order.",
+    "effects": {},
+    "cost": 0,
+    "flavor": "Rescission requires an authority above the order. The order, it turns out, never had one either."
+  },
+  "world3_fragment_tolerance_limit": {
+    "id": "world3_fragment_tolerance_limit",
+    "name": "Worn Master Block",
+    "category": 4,
+    "target_type": 4,
+    "description": "The steel reference block The Tolerance Limit measured every part in Brasston against. Ten thousand closings of the caliper took a little off it each time, until the standard no longer met its own specification.",
+    "effects": {},
+    "cost": 0,
+    "flavor": "Deviation was never in the parts."
+  },
+  "world3_fragment_requisition": {
+    "id": "world3_fragment_requisition",
+    "name": "First Requisition",
+    "category": 4,
+    "target_type": 4,
+    "description": "A yellowed form from the one unstencilled crate on Brasston's top street. Requested: one clerk, to hold things until they can be paid for. Amount: to be determined. It never was.",
+    "effects": {},
+    "cost": 0,
+    "flavor": "Held, not refused. Nothing here was ever refused."
+  },
+  "world3_fragment_grand_schedule": {
+    "id": "world3_fragment_grand_schedule",
+    "name": "Seven-Second Watch",
+    "category": 4,
+    "target_type": 4,
+    "description": "A brass pocket watch from the last tooth of the Mechanism's gear-train. It runs exactly seven seconds behind every clock in Brasston, and always has. The difference had to be kept somewhere.",
+    "effects": {},
+    "cost": 0,
+    "flavor": "Early entries are also variance. The Schedule does not prefer."
   },
   "world4_fragment_warden_digital": {
     "id": "world4_fragment_warden_digital",

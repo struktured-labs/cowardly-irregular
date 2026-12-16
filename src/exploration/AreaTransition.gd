@@ -23,6 +23,8 @@ signal transition_triggered(target_map: String, spawn_point: String)
 @export var show_gate_visual: bool = true  # Draw a visible gate/archway
 ## A door on a drawn building has no archway but keeps its signpost (BaseVillage._hide_what_the_art_draws).
 var label_without_gate: bool = false
+## Mode 7 only: the painted landmark this door's gate leads to, relative to the door. Set, a stacked door is ranked by where the player is DRAWN.
+var painted_landmark_offset: Variant = null
 
 ## Gate visual colors per exit type
 const GATE_COLORS = {
@@ -370,7 +372,7 @@ func _a_nearer_transition_has(player: Node2D) -> bool:
 	var parent := get_parent()
 	if parent == null or player == null:
 		return false
-	var mine: float = global_position.distance_to(player.global_position)
+	var mine: float = _rank_distance(player)
 	for other in parent.get_children():
 		if other == self or not (other is AreaTransition):
 			continue
@@ -378,9 +380,18 @@ func _a_nearer_transition_has(player: Node2D) -> bool:
 			continue
 		if other._get_player_in_zone() != player:
 			continue
-		if other.global_position.distance_to(player.global_position) < mine:
+		if other._rank_distance(player) < mine:
 			return true
 	return false
+
+
+## How far this door is from the player. A door with a painted landmark measures from where the player is DRAWN (his true spot less MODE7_GROUND_DISPLACEMENT_PX) to its gate-to-painting segment.
+func _rank_distance(player: Node2D) -> float:
+	if painted_landmark_offset == null:
+		return global_position.distance_to(player.global_position)
+	var drawn: Vector2 = player.global_position - Vector2(0, InteractGeometry.MODE7_GROUND_DISPLACEMENT_PX)
+	var on_segment: Vector2 = Geometry2D.get_closest_point_to_segment(drawn, global_position, global_position + (painted_landmark_offset as Vector2))
+	return on_segment.distance_to(drawn)
 
 ## ⛔ THE PROMPT IS CENTRED ON THE DOOR, AT WHATEVER WIDTH ITS TEXT NEEDS. `FLAT_OFFSET.x = -40`
 ## centres a label 80 px wide and nothing held it at 80, so the prompt drew at content width and its

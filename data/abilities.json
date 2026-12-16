@@ -665,11 +665,9 @@
     "type": "physical",
     "animation": "attack",
     "mp_cost": 8,
-    "description": "A powerful bite attack that deals double damage when below 30% HP",
+    "description": "A frenzied, desperate bite that deals double damage",
     "damage_multiplier": 2.0,
     "target_type": "single_enemy",
-    "condition": "low_hp_threshold",
-    "threshold": 0.3,
     "vfx": {
       "family": "bite_big"
     }
