@@ -266,6 +266,7 @@ func _present(recipe: Dictionary) -> void:
 	_place(flav_l, Vector2(text_x, ty))
 	_place(hint, Vector2(0, ph - pad * 0.5 - hint_h))
 	hint.modulate.a = 0.0
+	PadCaptionRefresh.watch(self, _refresh_hint_for_pad)  # it waits on a press for as long as the player likes
 
 	_play_entrance(recipe)
 
@@ -413,6 +414,13 @@ func dismiss() -> void:
 	if _dismissing or _panel == null or not is_instance_valid(_panel):
 		return
 	_dismiss()
+
+
+## In place: the hint keeps its box and its fade; only the control it names is re-derived.
+func _refresh_hint_for_pad() -> void:
+	var hint: Label = _texts.get("hint", null)
+	if hint != null and is_instance_valid(hint) and not _dismissing:
+		hint.text = continue_hint()
 
 
 func _input(event: InputEvent) -> void:
