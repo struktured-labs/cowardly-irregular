@@ -1331,6 +1331,19 @@ def silent_web_cost(sfx: dict, silent: dict, sizes: dict) -> dict:
     return {who: round(sum(over + rate * len(t) for t in {_line_key(t) for _s, t in rows})) for who, rows in silent.items()}
 
 
+def next_boss(sfx: dict, scenes: dict, tuning: dict, cost: dict, voice_world=None) -> tuple:
+    """(boss, world, bytes, skipped): the first boss in the audit's recording plan that --boss-scenes can cast, and why each one before it cannot."""
+    skipped = []
+    for w, who, c, _total, _fits in recording_plan(silent_boss_scene_lines(sfx, scenes), cost, None, voice_world):
+        try:
+            boss_scene_jobs([who], sfx, scenes, tuning)
+        except SystemExit as e:
+            skipped.append((who, str(e)))
+            continue
+        return who, w, c, skipped
+    raise SystemExit("--boss-scenes next: no silent boss can be cast" + "".join(f"\n  {who}: {why}" for who, why in skipped))
+
+
 def near_name_speakers(sfx: dict, scenes: dict, cutoff: float = 0.9) -> dict:
     """{shown speaker: (recorded boss, line count)}: a cutscene speaker no recording answers to, spelled almost like a voiced boss, so its lines play as blips."""
     import difflib
@@ -1992,6 +2005,14 @@ def _scene_refusal_in(who: str, sfx: dict) -> str:
     return ""
 
 
+def _refusal_text(fn) -> str:
+    try:
+        fn()
+    except SystemExit as e:
+        return str(e)
+    return ""
+
+
 def _scene_refusal(who: str) -> str:
     try:
         boss_scene_jobs([who], *_SCENE_FIX)
@@ -2212,6 +2233,13 @@ def selftest() -> int:
                           "boss_line_u_00": {"speaker": "U", "line": "Hm.", "file": "gone"}},
                          {"W": [("s", "Pass."), ("t", "Pass."), ("s", "Go.")], "U": [("s", "Yes.")]}, {"a": 1000, "b": 1200})
          == {"W": 1800, "U": 900}),
+        ("--boss-scenes next is the recording plan's first boss it can cast; each one it passes over is named with the refusal",
+         (lambda r: (r[0], [w for w, _y in r[3]], all(y for _w, y in r[3])))(next_boss(*_SCENE_FIX, {"Glacius": 1, "Two": 2, "Arbiter": 3}))
+         == ("Arbiter", ["Glacius", "Two"], True)
+         and next_boss(*_SCENE_FIX, {"Glacius": 3, "Two": 2, "Arbiter": 1})[3] == []
+         and next_boss(*_SCENE_FIX, {"Glacius": 1, "Two": 2, "Arbiter": 3}, {"Two": 1})[0] == "Arbiter"
+         and "no silent boss can be cast" in _refusal_text(lambda: next_boss(
+             {k: v for k, v in _SCENE_FIX[0].items() if "arb" not in k}, _SCENE_FIX[1], {}, {"Glacius": 1, "Two": 2}))),
         ("an unvoiced speaker and an ellipsis are not counted", silent_boss_scene_lines({"boss_line_w_00": {"speaker": "Warden", "line": "Halt."}}, {"s": [{"speaker": "Guard", "text": "Pass."}, {"speaker": "Warden", "text": "..."}]}) == {}),
         ("a take that repeats its line is below the bar", below_bar_lines({"a": {"line": "That happens.", "whisper_heard": "That happens. That happens."}, "b": {"line": "Go.", "whisper_heard": "Go."}}) == [("a", score_heard("That happens.", "That happens. That happens."))]),
         ("a cleared take is not listed again", below_bar_lines({"a": {"line": "That happens.", "whisper_heard": "That happens. That happens.", "source_sha": "ab12", "listened_ok": "ab12"}}) == []),
@@ -2471,6 +2499,14 @@ def main() -> int:
     recast -= {b["key"] for b in barks}
     if args.boss_scenes:
         scenes = {p.stem: json.loads(p.read_text()) for p in sorted((repo / "data" / "cutscenes").glob("*.json"))}
+        if "next" in args.boss_scenes:
+            sfx = _manifest_sfx(repo)
+            cost = silent_web_cost(sfx, silent_boss_scene_lines(sfx, scenes), packed_clip_sizes(repo, sfx)[0])
+            who, w, c, skipped = next_boss(sfx, scenes, tuning, cost, boss_worlds(sfx, art_worlds(repo)))
+            for s_who, why in skipped:
+                print(f"  SKIP {s_who}: {why}", flush=True)
+            print(f"  NEXT {who} (W{w}, ~{c / 1e6:.2f} MB on the web pck)", flush=True)
+            args.boss_scenes = [who if b == "next" else b for b in args.boss_scenes]
         found, held = boss_scene_jobs(args.boss_scenes, _manifest_sfx(repo), scenes, tuning)
         for who, scene, line in held:
             print(f"  HELD {who} {scene}: opens with a stage direction or its own label, not recorded: {line[:80]}", flush=True)
