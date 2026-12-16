@@ -1626,9 +1626,16 @@ func _submenu_right_wall() -> float:
 	return right
 
 
+## Narrower than this beside the enemy panel, the Ability list covers the panel instead of breaking names mid-word.
+const ABILITY_LIST_MIN_ROOM := 260
+
+
 ## At 200% the Ability list may cover the enemy panel (struktured's option A): beside it, the pixel face left a 99 px name column.
+## It may also when the command menu was pushed left off the front-rank actor: "Glacie / s" (struktured's Rogue, 2026-12-16).
 func _ability_list_covers_enemies() -> bool:
-	return TextScale.scaled(100) >= 200
+	if TextScale.scaled(100) >= 200:
+		return true
+	return minf(_text_left() - 6.0, _submenu_right_wall()) - _submenu_left_bound(false) < ABILITY_LIST_MIN_ROOM
 
 
 ## The leftmost x a submenu may rest at: clear of the enemy status panel when one is showing, else the screen margin.
