@@ -36,7 +36,7 @@ func after_each() -> void:
 		SoundManager.stop_music()
 
 
-# Through the setter, so the soundscape and lighting hear the band change back; a bare field write left them on the rest's band (gate .905).
+# Through the setter, so the soundscape and lighting hear the band change back; a bare field write would leave them on the old band (found while chasing .905).
 func _restore_clock() -> void:
 	GameState.set_day_phase(_phase_before)
 
