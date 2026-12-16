@@ -7484,6 +7484,7 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 	var total_dealt_for_recoil: int = 0
 	var sig_braced := false
 	var sig_detonated := false
+	var struck: Array = []
 
 	for target in targets:
 		if not target or not is_instance_valid(target) or not target.is_alive:
@@ -7659,9 +7660,13 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 		# Apply status effect if ability has one — ONE owner, see _apply_ability_status
 		sig_detonated = sig_detonated or (was_branded and not target.has_status(Combatant.EMBER_BRAND))
 		_apply_ability_status(caster, target, ability)
+		if target.is_alive:
+			struck.append(target)
 
 		_trigger_monster_counter(target, caster)
 
+	## subset_drain's magic_down: a spell's secondary lands on the targets it reached, as a physical strike's does.
+	_apply_secondary_effect(caster, ability, struck)
 	_say_signature_cast(caster, ability, sig_braced, sig_detonated)
 
 	## Tick 432: damage_to_self_pct caster recoil. Applied AFTER the
