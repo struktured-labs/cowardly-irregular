@@ -4,7 +4,7 @@ extends GutTest
 ##
 ##   arbiter_grade_fragment            reveal "Arbiter's Final Paper"      bag "Grade Fragment"
 ##   curator_budget_fragment           reveal "Curator's Final Ledger"     bag "Budget Fragment"
-##   world3_fragment_tempo_steampunk   reveal "Tempo's Impossible Timecard" bag "Escapement Fragment"
+##   world3_fragment_curator_steampunk reveal "Curator's Warm Zero"         bag "Steam Ledger Fragment"
 ##
 ## `_step_grant_item` passes the STEP's `name` to the popup, and all 16 items are category 4 (key
 ## items), which `ItemsMenu` lists — it filters only OFFENSIVE. So the player is told one name at the
