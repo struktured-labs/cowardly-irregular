@@ -47,7 +47,8 @@ fi
 # Shared mutable state keyed by nothing is the same class as user:// keying by app name.
 GUT_LOG="tmp/gut_manual_godot.$$.log"
 RUN_LOG="tmp/run_tests_last.$$.log"
-BASE=(godot --headless --audio-driver Dummy --log-file "$GUT_LOG" -s addons/gut/gut_cmdln.gd -gprefix=test_ -gsuffix=.gd -gexit)
+# The pre-run hook pauses GameState's real-time day/weather clocks, so no file's outcome depends on the hour it ran (.905).
+BASE=(godot --headless --audio-driver Dummy --log-file "$GUT_LOG" -s addons/gut/gut_cmdln.gd -gprefix=test_ -gsuffix=.gd -gexit -gpre_run_script=res://test/hooks/pause_the_live_clocks.gd)
 
 # HIDE THE HOST'S CONTROLLERS. Headless godot enumerates a plugged-in pad, and every "no pad attached"
 # arm then goes RED: 17 across 10 files of one 92-file corpus with struktured's 8BitDo awake
