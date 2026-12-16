@@ -1433,7 +1433,7 @@
     "name": "Threshold Gauge",
     "category": 4,
     "target_type": 4,
-    "description": "A pressure gauge on a length of copper pipe from Station Seven on Ironhaven's assembly floor, stopped exactly on the line between pass and fail. The Warden of the Assembly Line's last instrument.",
+    "description": "A pressure gauge on a length of copper pipe from Station Seven on the Assembly Floor, stopped exactly on the line between pass and fail. The Warden of the Assembly Line's last instrument.",
     "effects": {},
     "cost": 0,
     "flavor": "Neither failing nor passing. Holding."
@@ -1443,7 +1443,7 @@
     "name": "Tempo's Impossible Timecard",
     "category": 4,
     "target_type": 4,
-    "description": "A timecard from the Ironhaven Timekeeping Post, already stamped, at a time no clock in the building has ever shown. The Tempo of the Shift's last punch.",
+    "description": "A timecard from the Timekeeping Post, already stamped, at a time no clock in the building has ever shown. The Tempo of the Shift's last punch.",
     "effects": {},
     "cost": 0,
     "flavor": "Clocked in before the clock. Clocked out when the work was done."
