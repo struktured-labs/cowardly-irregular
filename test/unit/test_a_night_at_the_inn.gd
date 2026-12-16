@@ -24,7 +24,8 @@ func after_each() -> void:
 	if _host and is_instance_valid(_host):
 		_host.free()
 	_host = null
-	GameState.day_phase = _phase_before
+	# Through the setter, so the soundscape hears the band change back; a bare field write left it on night (gate .905).
+	GameState.set_day_phase(_phase_before)
 	InputLockManager.pop_lock(InnRestSequence.LOCK_ID)
 	# Every arm starts the 5.7 s ditty and most never stop it; leave the next file the silence this one found
 	# (cowir-sprites 21863: a derived run's second mixer stall latched in this file).

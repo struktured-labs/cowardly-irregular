@@ -30,7 +30,8 @@ func after_each() -> void:
 	if _host and is_instance_valid(_host):
 		_host.free()
 	_host = null
-	GameState.day_phase = _phase_before
+	# Through the setter, so the soundscape hears the band change back; a bare field write left it on the rest's band.
+	GameState.set_day_phase(_phase_before)
 	InputLockManager.pop_lock(InnRestSequence.LOCK_ID)
 	if SoundManager:
 		SoundManager.stop_music()
