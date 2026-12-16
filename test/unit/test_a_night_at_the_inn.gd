@@ -43,8 +43,9 @@ func test_the_teardown_tells_the_listeners_the_clock_went_back() -> void:
 	assert_ne(GameState.get_time_of_day_name(), home_band, "CONTROL: the clock left the band it will be restored to")
 	watch_signals(GameState)
 	_restore_clock()
-	assert_signal_emitted_with_parameters(GameState, "time_of_day_changed", [GameState.get_time_of_day_name()],
+	assert_signal_emitted(GameState, "time_of_day_changed",
 		"restoring the clock across a band must fire time_of_day_changed, or the soundscape stays on the old band")
+	assert_signal_emitted_with_parameters(GameState, "time_of_day_changed", [home_band])
 
 
 func _until_skippable(seq: InnRestSequence) -> bool:
