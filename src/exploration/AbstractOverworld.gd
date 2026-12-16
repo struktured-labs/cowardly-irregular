@@ -265,7 +265,7 @@ func _place_signposts() -> void:
 		# The Catalog (west)
 		{"pos": Vector2(7, 16), "text": "← The Catalog · removed things"},
 		# Null Chamber dungeon
-		{"pos": Vector2(5, 18), "text": "↓ Null Chamber — dungeon ∅"},
+		{"pos": Vector2(5, 18), "text": "↑ Null Chamber — dungeon ∅"},
 		# Echo Chamber (east)
 		{"pos": Vector2(31, 16), "text": "→ Echo Chamber · identical rooms"},
 		# The Threshold (north)
