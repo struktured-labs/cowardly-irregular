@@ -18,6 +18,7 @@ func _init() -> void:
 	var seed := 399
 	var power := 1.0
 	var tier := 1
+	var seq_file := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seq="):
 			seq_id = a.get_slice("=", 1)
@@ -29,14 +30,20 @@ func _init() -> void:
 			power = float(a.get_slice("=", 1))
 		elif a.begins_with("--tier="):
 			tier = int(a.get_slice("=", 1))
+		elif a.begins_with("--seq-file="):
+			seq_file = a.get_slice("=", 1)
 	await process_frame
 	await process_frame
-	var seq: Dictionary = FX.load_sequence(seq_id)
+	## A prototype keeps its sequence in its own file (assets/vfx_proto/) until it is promoted into vfx_sequences.json.
+	var seq: Dictionary = FX.load_sequence(seq_id) if seq_file == "" else _seq_from_file(seq_file)
+	if seq_file != "":
+		seq_id = str(seq.get("id", seq_file.get_file().get_basename()))
 	if seq.is_empty():
 		push_error("[FXCLIP] no sequence '%s' in %s" % [seq_id, FX.SEQUENCES_PATH])
 		quit(2)
 		return
-	var physical := seq_id.begins_with("strike")
+	var clip: Dictionary = seq.get("clip", {}) if seq.get("clip") is Dictionary else {}
+	var physical := seq_id.begins_with("strike") or bool(clip.get("physical", false))
 	var stage := Node2D.new()
 	root.add_child(stage)
 	_backdrop(stage)
@@ -47,8 +54,8 @@ func _init() -> void:
 	stage.add_child(_cam)
 	_cam.make_current()
 
-	var job := "fighter" if physical else "mage"
-	var anim := "attack" if physical else "cast"
+	var job := str(clip.get("job", "fighter" if physical else "mage"))
+	var anim := str(clip.get("anim", "attack" if physical else "cast"))
 	var caster := _strip("res://assets/sprites/jobs/%s/%s.png" % [job, anim], 256, 8.0)
 	var idle := _strip("res://assets/sprites/jobs/%s/idle.png" % job, 256, 8.0)
 	var target := _strip("res://assets/sprites/monsters/goblin.png", 128, 8.0, 0, 2)
@@ -92,6 +99,11 @@ func _init() -> void:
 	print("[FXCLIP] done seq=%s flames=%d" % [seq_id, fx.spawned])
 	Engine.time_scale = 1.0
 	quit(0)
+
+
+func _seq_from_file(path: String) -> Dictionary:
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return parsed if parsed is Dictionary else {}
 
 
 func _wait_real(seconds: float) -> void:
