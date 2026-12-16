@@ -1152,6 +1152,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--audit-base", default="", metavar="REF", help="With --audit: mark each line shipped (REF holds this take), replaced or new, e.g. origin/main")
     p.add_argument("--runway", type=int, default=None, metavar="BYTES",
                    help="With --audit: mark which silent bosses fit in this much web pck headroom, recorded in story order. With --boss-scenes next: skip a boss larger than this")
+    p.add_argument("--unspoken-on", default="", metavar="REF", help="List recorded lines this tree's dialogue speaks that REF's no longer does (exit 1 if any), e.g. a story branch before it folds")
     p.add_argument("--audit", action="store_true", help="List recorded lines whose take was passed on a look-alike word (the listening list), and exit")
     p.add_argument("--list", action="store_true", help="Print extractable lines and exit")
     p.add_argument("--apply", action="store_true", help="Copy oggs into assets/audio/sfx and merge data/sfx_manifest.json")
@@ -1501,6 +1502,45 @@ def shadowed_lines(sfx: dict) -> list:
             out.append((key, winner))
         seen.append((key, want, who))
     return out
+
+
+def texts_at_ref(repo: Path, ref: str) -> set:
+    """authored_texts of the data/ tree at a git ref (a branch, tag or SHA), read with git archive, never checked out."""
+    import io, tarfile
+    got = subprocess.run(["git", "-C", str(repo), "archive", ref, "data"], capture_output=True)
+    if got.returncode != 0:
+        raise SystemExit(f"--unspoken-on: git cannot read data/ at {ref!r}: {got.stderr.decode().strip()[:200]}")
+    with tempfile.TemporaryDirectory(dir=repo / "tmp") as d:
+        with tarfile.open(fileobj=io.BytesIO(got.stdout)) as tar:
+            tar.extractall(d, filter="data")
+        return authored_texts(Path(d))
+
+
+def unspoken_on(sfx: dict, here: set, there: set) -> list:
+    """Recorded lines this tree's dialogue still speaks and `there` no longer does: what a dialogue branch would leave unplayed."""
+    return sorted(set(unreached_lines(sfx, there)) - set(unreached_lines(sfx, here)))
+
+
+def _a_ref_is_read_without_a_checkout() -> bool:
+    """texts_at_ref reads data/ at a commit of a throwaway repo, and refuses a ref git cannot read."""
+    with tempfile.TemporaryDirectory(dir=REPO / "tmp") as d:
+        r = Path(d)
+        (r / "data").mkdir()
+        (r / "tmp").mkdir()
+        (r / "data" / "x.json").write_text(json.dumps({"steps": [{"text": "The plate was under my feet."}]}))
+        g = ["git", "-C", d, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+        for cmd in (["init", "-q"], ["add", "data"], ["commit", "-q", "-m", "c"]):
+            subprocess.run(g + cmd, check=True, capture_output=True)
+        (r / "data" / "x.json").write_text(json.dumps({"steps": [{"text": "Edited, not committed."}]}))
+        at = texts_at_ref(r, "HEAD")
+        try:
+            texts_at_ref(r, "no-such-ref")
+            refused = False
+        except SystemExit:
+            refused = True
+        except Exception:
+            refused = False
+        return _panel_text("The plate was under my feet.") in at and _panel_text("Edited, not committed.") not in at and refused
 
 
 def unreached_lines(sfx: dict, texts: set) -> list:
@@ -2556,6 +2596,11 @@ def selftest() -> int:
          all(_exits(lambda r=r: reword_keys(r, frozenset({"hero_line_mage_0005", "boss_line_x_01", "hero_line_mage_0009"}), {"hero_line_mage_0005": {}, "hero_line_mage_0006": {}, "boss_line_x_01": {}}))
              for r in ({"hero_line_mage_0006": "t"}, {"boss_line_x_01": "t"}, {"hero_line_mage_0009": "t"}))
          and reword_keys({"hero_line_mage_0005": "t"}, frozenset({"hero_line_mage_0005"}), {"hero_line_mage_0005": {}}) == {"hero_line_mage_0005": "t"}),
+        ("a dialogue branch is asked which recorded lines it would leave unplayed; one already unplayed here is not its doing",
+         unspoken_on({"hero_line_a_0001": {"line": "Kept."}, "boss_line_b_01": {"line": "Edited away."}, "hero_line_c_0002": {"line": "Gone already."},
+                      "voice_d_hit": {"line": "Not a scene line."}},
+                     {_panel_text("Kept."), _panel_text("Edited away.")}, {_panel_text("Kept.")}) == ["boss_line_b_01"]),
+        ("--unspoken-on reads a ref's committed data/, not the working tree, and refuses a ref git cannot read", _a_ref_is_read_without_a_checkout()),
         ("a boss line with no recording is refused", _refuses(lambda: boss_recast_jobs(["boss_line_nobody_00"], _BOSS_SFX, _BOSS_TUNE))),
         ("an audit-only or recast-only option without its mode is refused rather than dropped on the way to a render",
          [orphan_flags(argparse.Namespace(**{**_NO_FLAGS, **f})) for f in
@@ -2596,6 +2641,14 @@ def main() -> int:
         path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
         print(f"cleared {len(done)} take(s) as listened to: {', '.join(done)}")
         return 0
+    if args.unspoken_on:
+        sfx = _manifest_sfx(repo)
+        lost = unspoken_on(sfx, authored_texts(repo), texts_at_ref(repo, args.unspoken_on))
+        for k in lost:
+            print(f"UNSPOKEN-ON  {k:44}  {sfx[k].get('speaker', '')}: {sfx[k]['line'][:90]}")
+        print(f"{len(lost)} recorded line(s) this tree speaks that {args.unspoken_on} would leave unplayed "
+              "(re-take each with --recast KEY --reword KEY=TEXT, as a pair of that branch).")
+        return 1 if lost else 0
     if args.audit_barks:
         sfx = _manifest_sfx(repo)
         texts = bark_texts(json.loads((repo / "data" / "job_personas.json").read_text()))
