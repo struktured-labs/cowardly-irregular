@@ -1560,10 +1560,19 @@ def texts_at_ref(repo: Path, ref: str) -> set:
     return data_at_ref(repo, ref)[0]
 
 
+def newer_recordings(base_sfx: dict, ref_sfx: dict) -> list:
+    """hero/boss lines REF's manifest records and BASE's does not: BASE is behind, so those takes go unjudged."""
+    return sorted(k for k in ref_sfx if k.startswith(("hero_line_", "boss_line_")) and k not in base_sfx)
+
+
 def unspoken_sides(repo: Path, base: str, ref: str) -> tuple:
     """(sfx, here, there) for --unspoken-on, both sides read from refs; an empty side is refused, since it would report a false clean."""
     here, sfx = data_at_ref(repo, base)
-    there, _ = data_at_ref(repo, ref)
+    there, ref_sfx = data_at_ref(repo, ref)
+    ahead = newer_recordings(sfx, ref_sfx)
+    if ahead:
+        print(f"  WARNING: {ref} records {len(ahead)} line(s) {base} does not (e.g. {ahead[0]}), so {base} is behind "
+              "and those takes are not judged: fetch, or pass a newer --unspoken-base", flush=True)
     if not any(k.startswith(("hero_line_", "boss_line_")) for k in sfx):
         _unreadable(f"{base!r} has no recorded hero_line/boss_line in its manifest, so nothing could be judged")
     for name, side in ((base, here), (ref, there)):
@@ -2700,6 +2709,9 @@ def selftest() -> int:
          all(_exits(lambda r=r: reword_keys(r, frozenset({"hero_line_mage_0005", "boss_line_x_01", "hero_line_mage_0009"}), {"hero_line_mage_0005": {}, "hero_line_mage_0006": {}, "boss_line_x_01": {}}))
              for r in ({"hero_line_mage_0006": "t"}, {"boss_line_x_01": "t"}, {"hero_line_mage_0009": "t"}))
          and reword_keys({"hero_line_mage_0005": "t"}, frozenset({"hero_line_mage_0005"}), {"hero_line_mage_0005": {}}) == {"hero_line_mage_0005": "t"}),
+        ("a branch that records lines its base does not names them, so a stale base cannot pass for clean",
+         newer_recordings({"hero_line_a_0001": {}, "voice_x_hit": {}}, {"hero_line_a_0001": {}, "boss_line_b_02": {}, "hero_line_c_0003": {},
+                                                                    "voice_y_hit": {}}) == ["boss_line_b_02", "hero_line_c_0003"]),
         ("a dialogue branch is asked which recorded lines it would leave unplayed; one already unplayed here is not its doing",
          unspoken_on({"hero_line_a_0001": {"line": "Kept."}, "boss_line_b_01": {"line": "Edited away."}, "hero_line_c_0002": {"line": "Gone already."},
                       "voice_d_hit": {"line": "Not a scene line."}},
@@ -2747,7 +2759,9 @@ def main() -> int:
         return 0
     if args.unspoken_on:
         sfx, here, there = unspoken_sides(repo, args.unspoken_base, args.unspoken_on)
-        print(f"judging the recordings of {args.unspoken_base} against {args.unspoken_on}", flush=True)
+        at = subprocess.run(["git", "-C", str(repo), "rev-parse", "--short", "HEAD" if args.unspoken_base == "." else args.unspoken_base],
+                            capture_output=True, text=True).stdout.strip()
+        print(f"judging the recordings of {args.unspoken_base} ({at}) against {args.unspoken_on}", flush=True)
         lost = unspoken_on(sfx, here, there)
         for k in lost:
             print(f"UNSPOKEN-ON  {k:44}  {sfx[k].get('speaker', '')}: {sfx[k]['line'][:90]}")
