@@ -9,9 +9,8 @@ extends GutTest
 ##   throw_shuriken      scales_with=speed        job ability
 ##   last_stand_ability  scales_with=missing_hp   job ability — a multiplier, not a base-stat swap
 ##
-## `target_defense` is Complement's, a MAGIC ability: both engines read it in BattleManager._magic_base
-## (2026-12-16), so it stays out of the PHYSICAL helper below. `most_used_ability` (player_knowledge) is
-## still unread in both; arm 4 reds if live starts reading it.
+## `target_defense` (Complement) and `most_used_ability` (Player Knowledge) are MAGIC abilities: both
+## engines read them in BattleManager._magic_base (2026-12-16), so they stay out of the PHYSICAL helper below.
 ##
 ## Sixth instance of this resolver's documented class: heal_amount, mp_amount, hits,
 ## drain_percentage, secondary_effect, and now this.
@@ -103,14 +102,18 @@ func test_last_stand_hits_harder_the_lower_the_casters_hp() -> void:
 	assert_eq(_damage_of("attack_ability_that_does_not_exist", plain), 0, "CONTROL: an unknown id is a no-op")
 
 
-func test_the_unimplemented_variant_is_dead_in_live_too() -> void:
-	## DECLARED. If live starts reading it, the grind must follow and this arm says so.
+func test_player_knowledge_reads_habits_in_one_shared_place() -> void:
+	## Live counts party casts and reads them in _magic_base; the grind must count the same way and pass them.
 	var live: String = GdSource.code_of(LIVE)
-	assert_gt(live.length(), 10000, "CONTROL: BattleManager was actually read")
-	assert_true(live.contains('scales_with == "missing_hp"'),
-		"CONTROL: live must still read the variant we DO mirror, or this arm is measuring an empty file")
-	assert_false(live.contains('"most_used_ability"'),
-		"live now reads scales_with=most_used_ability — the grind scales it from attack and must be taught to follow")
+	var grind: String = GdSource.code_of(SRC)
+	var at: int = live.find("static func _magic_base(")
+	assert_gt(at, 0, "CONTROL: the shared magic base must exist")
+	assert_true(live.substr(at, live.find("\nfunc ", at + 10) - at).contains('"most_used_ability"'),
+		"_magic_base must read Player Knowledge's most_used_ability")
+	assert_true(live.contains("note_ability_use(_ability_uses, caster, ability_id)"),
+		"live must count each party cast for Player Knowledge to read")
+	assert_true(grind.contains("BattleManager.note_ability_use(_ability_uses, caster, ability_id)"),
+		"the grind must count party casts the same way, or Player Knowledge is weaker there than in the game")
 
 
 func test_complement_scales_in_one_shared_place() -> void:
@@ -121,7 +124,7 @@ func test_complement_scales_in_one_shared_place() -> void:
 	assert_gt(at, 0, "CONTROL: the shared magic base must exist")
 	assert_true(live.substr(at, live.find("\nfunc ", at + 10) - at).contains('"target_defense"'),
 		"_magic_base must read Complement's target_defense")
-	assert_true(grind.contains("BattleManager._magic_base(caster, target, ability)"),
+	assert_true(grind.contains("BattleManager._magic_base(caster, target, ability, _ability_uses.get(target, {}))"),
 		"the grind's magic arm must take its base from the same helper live does")
 
 
