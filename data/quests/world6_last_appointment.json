@@ -7,7 +7,7 @@
   "prereq_flag": "quest_wiring_fool_card_five_marks",
   "giver": {
     "npc_id": "madame_orrery_w6",
-    "display_name": "Something That Feels Like Waiting",
+    "display_name": "Madame Orrery",
     "location": {"map_id": "vertex_village", "near": "near_the_traveler_but_not_quite"},
     "spawn_flag": "quest_wiring_fool_card_five_marks"
   },

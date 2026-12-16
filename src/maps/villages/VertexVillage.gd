@@ -252,7 +252,7 @@ func _setup_npcs() -> void:
 func _place_orrery() -> void:
 	if not GameState.is_story_flag_set("quest_wiring_fool_card_five_marks"):
 		return
-	var orrery = _create_npc("Something That Feels Like Waiting", "mysterious", Vector2(4 * TILE_SIZE, 13 * TILE_SIZE), [
+	var orrery = _create_npc("Madame Orrery", "mysterious", Vector2(4 * TILE_SIZE, 13 * TILE_SIZE), [
 		"Six worlds of notes to compare.",
 		"The waiting doesn't mind. The waiting is the one thing that has never minded."
 	])
