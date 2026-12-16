@@ -874,7 +874,35 @@ def stage_voices(jobs: list, voices_dir: Path, refs: Path) -> tuple:
     return copied, absent
 
 
+# The fleet's box protocol: no TTS or Whisper while a fold chain/gate or a publish holds the box.
+BOX_BUSY = Path(os.environ.get("COWIR_BOX_BUSY", str(Path.home() / "projects" / "cowir-main" / "tools" / "box_busy.sh")))
+
+
+def box_closed_reason(script: Path = BOX_BUSY) -> str:
+    """Why a fold or a publish holds the box ("" when neither does); a missing script is a warning, not a stop."""
+    if not script.exists():
+        print(f"  WARNING: {script} is missing, so a fold cannot be seen; set COWIR_BOX_BUSY", flush=True)
+        return ""
+    marker = Path(subprocess.run([str(script), "--marker"], capture_output=True, text=True, timeout=30).stdout.strip() or "/nonexistent")
+    if marker.is_file():
+        info = dict(l.split("=", 1) for l in marker.read_text().splitlines() if "=" in l)
+        pid = info.get("pid", "")
+        if pid.isdigit() and Path(f"/proc/{pid}").exists():
+            return f"a fold holds the box ({info.get('what', '?')}, pid {pid}, since {info.get('since', '?')})"
+    pub = subprocess.run([str(script), "--publish"], capture_output=True, text=True, timeout=60)
+    if pub.returncode == 0:
+        return "a publish holds the box (" + " ".join(pub.stdout.split()) + ")"
+    return ""
+
+
+def refuse_if_the_box_is_closed(script: Path = BOX_BUSY) -> None:
+    why = box_closed_reason(script)
+    if why:
+        raise SystemExit(f"stopped before the next take: {why}. Re-run after END; takes already made are cached and reused.")
+
+
 def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
+    refuse_if_the_box_is_closed()
     ensure_whisper_runtime()
     wav_dir = out / "wav"
     seed_dir = out / "seeds"
@@ -882,6 +910,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
     seed_dir.mkdir(parents=True, exist_ok=True)
     results: list[dict] = []
     for rec in jobs:
+        refuse_if_the_box_is_closed()
         job = rec["job"]
         meta = rec.get("meta") or VOICE_META[job]
         n = rec["index"]
@@ -1830,6 +1859,32 @@ def _cuda_preload_by_path() -> bool:
         return got == list(CUDA_PRELOAD) and seen == [str(cublas / "libcublas.so.12"), str(cudnn / "libcudnn.so.9")]
 
 
+def _the_box_is_read_like_box_busy() -> bool:
+    """A stand-in box_busy.sh: a live fold marker or a publish stops the recorder; a dead marker, a free box or no script does not."""
+    with tempfile.TemporaryDirectory(dir=REPO / "tmp") as d:
+        d = Path(d)
+        marker, stub = d / "BOX_BUSY", d / "box_busy.sh"
+        stub.write_text(f'#!/usr/bin/env bash\n[ "$1" = --marker ] && {{ echo {marker}; exit 0; }}\n'
+                        f'[ "$1" = --publish ] && [ -f {d}/pub ] && {{ echo v3.33.1-alpha cowir-deploy; exit 0; }}\nexit 1\n')
+        stub.chmod(0o755)
+        dead = next(p for p in range(4194303, 4000000, -1) if not Path(f"/proc/{p}").exists())
+        free = box_closed_reason(stub) == ""
+        marker.write_text(f"pid={os.getpid()}\nwhat=chain999\nsince=00:00:00Z\n")
+        fold = box_closed_reason(stub)
+        try:
+            refuse_if_the_box_is_closed(stub)
+            stops = False
+        except SystemExit:
+            stops = True
+        marker.write_text(f"pid={dead}\nwhat=chain999\n")
+        stale = box_closed_reason(stub) == ""
+        (d / "pub").write_text("")
+        pub = box_closed_reason(stub)
+        gone = box_closed_reason(d / "absent.sh") == ""
+        return (free and "a fold holds the box (chain999" in fold and stops and stale
+                and pub.startswith("a publish holds the box (v3.33.1-alpha") and gone)
+
+
 def _bark_cache_survives_a_cut() -> bool:
     """A run cut off after one transcription keeps that one: the next run does not hear it again."""
     g, heard = globals(), []
@@ -2250,6 +2305,8 @@ def _stage_probe() -> tuple:
 def selftest() -> int:
     """Arms for score_heard: each must hold, or a take that drops words can be accepted."""
     arms = [
+        ("a fold or a publish holding the box stops the recorder before a take; a dead marker or a free box does not", _the_box_is_read_like_box_busy()),
+        ("the recorder asks the box before loading Whisper, and again before every take", (lambda src: -1 < src.find("refuse_if_the_box_is_closed()") < src.find("ensure_whisper_runtime()") and "        refuse_if_the_box_is_closed()\n        job = " in src)(__import__("inspect").getsource(render_jobs))),
         ("exact", score_heard("The same hand as the chart.", "the same hand as the chart,") == 1.0),
         ("dropped word stays under the bar", score_heard("The same hand as the chart.", "Same hand as the chart. Ha!") < 0.95),
         ("dropped word, nothing added, stays under", score_heard("The same hand as the chart.", "Same hand as the chart.") < 0.95),

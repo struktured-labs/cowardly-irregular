@@ -124,7 +124,7 @@
       "type": "grant_item",
       "item": "world5_fragment_curator_abstract",
       "name": "Curator's Kept Thing",
-      "description": "The one thing entropy chose to remember. It doesn't dissolve. Nothing about the bearer dissolves while they carry it — status effects expire in half their normal time (good and bad alike). The Curator chose. Tooltip: \"I didn't know I could choose.\""
+      "description": "The one thing entropy chose to remember. It doesn't dissolve. Nothing about the bearer dissolves while they carry it. The Curator chose. Tooltip: \"I didn't know I could choose.\""
     },
     {
       "type": "set_flag",

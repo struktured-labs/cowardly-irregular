@@ -181,7 +181,8 @@ func test_no_shipped_damaging_ability_previews_wildly_wrong() -> void:
 		## Physical takes the executor's own amount (scales_with, fear, missing HP) and runs `hits`
 		## take_damage calls; magic reads MAG and lands once. Assuming ATK for every physical ability was
 		## the preview defect this file missed, because the replica assumed it too.
-		var amount: int = int(caster.magic * mult) if t == "magic" else bm._physical_ability_amount(caster, a)
+		## Magic's base is _magic_base: the caster's MAG, or the target's DEF for Complement (2026-12-16).
+		var amount: int = int(bm._magic_base(caster, _target(99999, 100), a) * mult) if t == "magic" else bm._physical_ability_amount(caster, a)
 		var hits: int = maxi(1, int(a.get("hits", 1)))  # both executors read hits since 2026-10-06
 		var actual: int = _target(99999, 100).take_damage(amount, t == "magic") * hits
 		if abs(previewed - actual) > maxi(2, int(actual * 0.15)):
