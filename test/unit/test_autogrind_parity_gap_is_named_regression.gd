@@ -443,7 +443,7 @@ const GRIND_PATH_MARKER := {
 	"stat": "ability.get(\"stat\"",
 	## ⚠️ ALL FOUR secondary_* KEYS, AND THREE OF THEM WERE INVISIBLE TO THIS MAP UNTIL 2026-09-16.
 	## They live in `_apply_secondary_effect`. Support calls it, and so does the physical executor —
-	## toxic_embrace's speed_down. The magic executor does not (subset_drain's magic_down is a hold).
+	## toxic_embrace's speed_down. The magic executor does too since 2026-12-15 (subset_drain's magic_down).
 	## One marker covers the four: they are the same call.
 	"secondary_effect": "_apply_secondary_effect(",
 	"secondary_chance": "_apply_secondary_effect(",

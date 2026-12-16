@@ -139,7 +139,6 @@ const UNREAD_BY_THE_LIVE_ENGINE := ["bark", "bp_cost", "bp_gain", "condition", "
 const DECLARED_ORPHANS := {
 	"boss_ultimate:royal_flush": "magic; the executor deals the damage and the AI decides WHEN: BattleManager._ultimate_action reads it (the charge/release clock, HP gate, chance, cap, cooldown) before any action is queued. Rat King's one spell, struktured 2026-11-30 (t337u)",
 	"boss_ultimate:magma_eruption": "magic; same owner as royal_flush: BattleManager._ultimate_action reads the block (charge turn, chance, cap, cooldown, interrupts) before any action is queued, and the executor deals the damage. Pyrroth's telegraphed eruption, struktured 2026-11-30 (cowir-main 29781)",
-	"secondary_effect:subset_drain": "magic; _apply_secondary_effect runs from support and physical, not from _execute_magic_ability. Description promises 'reducing magic and attack' and only attack lands. magic_down is a design hold. Caster empty_set is POOLED — wiring it makes W6 encounters harder. struktured's call (cowir-autogrind 11595, cowir-battle 11599)",
 	"scales_with:complement": "magic; scales_with is read only in _execute_physical_ability, and `target_defense` has no reader anywhere — it scales from attack in both engines. Caster empty_set is POOLED (cowir-autogrind 11601)",
 	"scales_with:player_knowledge": "magic; same reader, and `most_used_ability` has no reader anywhere either",
 	"drain_percentage:dark_slash": "physical; drain_percentage is read only in _execute_magic_ability, so the one physical drain heals its caster nothing",
@@ -158,7 +157,6 @@ const DECLARED_ORPHANS := {
 	"damage_reduction:default": "support; see bp_cost:brave",
 	"next_crit:shadow_step": "support; DECORATIVE, not dead — the guaranteed crit is wired through the shadow_step STATUS (`BattleManager._calculate_crit_chance` returns 1.0 for it), so the behaviour the description promises does happen and this key is simply not how. Wiring it would be a refactor with no player-visible change",
 	"evasion_bonus:shadow_step": "support; same shape — the 100%% dodge is wired through the status (`BattleManager._target_dodges_physical` — QUALIFIED: the grind has a twin of that name), not through this key",
-	"secondary_modifier:subset_drain": "magic; travels with secondary_effect and is read in the same helper. Wiring one without the other is meaningless",
 	## ── surfaced 2026-09-17 when TYPE_EXECUTOR stopped naming six of the ten authored types ──
 	"penalty:warp_to_boss": "meta; the FIRST finding from a type that had never been routed. `penalty: no_dungeon_loot` has no reader, and the arm handling this ability says so in its own comment (BattleManager:6799 — enforcement 'lives in the warp implementation, a future tick'). The warp is itself a pending flag, so the penalty cannot be enforced before the thing it penalises exists. Declared, not held: there is no decision until the warp lands",
 	"damage_multiplier:absorb_meaning": "support; authored 0.0, so a reader and no reader produce the IDENTICAL battle. Decorative — declared so the next census does not read it as a live zero-damage bug",
@@ -355,13 +353,10 @@ func test_a_declaration_does_not_outlive_the_thing_it_declares() -> void:
 
 func test_the_set_is_not_empty_and_names_its_worst_case() -> void:
 	## If this ever empties, the guard has outlived its subject and should be deleted rather than kept
-	## as a green nothing. subset_drain is the pooled secondary that still does not land (magic_down
-	## is a design hold). toxic_embrace's speed_down is wired on the physical path.
+	## as a green nothing. Both secondaries are wired now: toxic_embrace's on the physical path, subset_drain's on magic (2026-12-15).
 	assert_gt(DECLARED_ORPHANS.size(), 0, "an empty set means the class is gone — delete this file rather than keep it green")
-	assert_true(DECLARED_ORPHANS.has("secondary_effect:subset_drain"),
-		"subset_drain is cast by a pooled monster and its magic_down stays named")
-	assert_true(str(DECLARED_ORPHANS["secondary_effect:subset_drain"]).contains("struktured"),
-		"and records whose call it is")
+	assert_false(DECLARED_ORPHANS.has("secondary_effect:subset_drain"),
+		"subset_drain's magic_down is wired on the magic path — a declaration here would be a lie")
 	assert_false(DECLARED_ORPHANS.has("secondary_effect:toxic_embrace"),
 		"toxic_embrace's slow is wired — a declaration here would be a lie")
 
