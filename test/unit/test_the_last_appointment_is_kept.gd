@@ -108,6 +108,38 @@ func test_she_and_her_seat_stand_where_authored_and_alone() -> void:
 	assert_ne(_cell(seat), save_cell, "nor does the seat")
 
 
+## The real press router, not a distance: from a cell beside each, facing it, the press must land on it.
+func test_a_press_reaches_her_and_the_seat_and_never_swaps_them() -> void:
+	GameState.set_story_flag(MARKS, true)
+	var v: Node = await _vertex()
+	var orrery: Node2D = _npc(v, GIVER) as Node2D
+	var seat: Node2D = _seat(v) as Node2D
+	assert_not_null(orrery, "CONTROL: she is built with five marks")
+	assert_not_null(seat, "CONTROL: so is the seat")
+	if orrery == null or seat == null:
+		return
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var space: PhysicsDirectSpaceState2D = (v.get_parent() as SubViewport).world_2d.direct_space_state
+	var reached := {"her": 0, "seat": 0}
+	var swapped: Array = []
+	for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		var at_her: Vector2 = InteractGeometry.anchor(orrery) - d * 32.0
+		if v._is_cell_walkable(Vector2i(floori(at_her.x / 32.0), floori(at_her.y / 32.0))) and InteractGeometry.press_target_at(at_her, d, space, get_tree()) == orrery:
+			reached["her"] += 1
+		var at_seat: Vector2 = seat.global_position - d * 32.0
+		if not v._is_cell_walkable(Vector2i(floori(at_seat.x / 32.0), floori(at_seat.y / 32.0))):
+			continue
+		var won: Node2D = InteractGeometry.press_target_at(at_seat, d, space, get_tree(), seat)
+		if won == seat:
+			reached["seat"] += 1
+		elif won == orrery:
+			swapped.append("facing %s toward the seat from %s" % [d, at_seat])
+	assert_gt(reached["her"], 0, "a press beside her, facing her, talks to her")
+	assert_gt(reached["seat"], 0, "a press beside the seat, facing it, sits down")
+	assert_eq(swapped, [], "a press aimed at the seat lands on her instead")
+
+
 func test_sitting_with_her_hears_the_route_and_her_question_ends_the_chain() -> void:
 	GameState.set_story_flag(MARKS, true)
 	var v: Node = await _vertex()
