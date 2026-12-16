@@ -174,7 +174,8 @@ func _presets() -> Array:
 func test_a_pushed_list_keeps_names_whole_at_every_text_size() -> void:
 	## Names grow with Text Size, so the room a list needs grows with them: judged at every preset, hard and mild pushes.
 	var judged := 0
-	for scale in _presets():
+	var presets := _presets()
+	for scale in presets:
 		GameState.text_size_scale = float(scale)
 		for job in ["rogue", "mage"]:
 			for gap in [PUSHED_GAP, MILD_GAP]:
@@ -185,7 +186,7 @@ func test_a_pushed_list_keeps_names_whole_at_every_text_size() -> void:
 				assert_eq(_broken_words(opened[1]), [], "%s at %d%%, root %d px right of the enemy panel: no name breaks mid-word" % [job, int(float(scale) * 100.0), int(gap)])
 				(opened[0] as Win98Menu).force_close()
 				await get_tree().process_frame
-	assert_gt(judged, 8, "CONTROL: every preset was judged for both jobs and both pushes (%d)" % judged)
+	assert_eq(judged, presets.size() * 4, "CONTROL: every preset was judged for both jobs and both pushes")
 
 
 func test_at_the_usual_column_the_list_keeps_off_the_enemy_panel() -> void:
