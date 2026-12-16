@@ -141,7 +141,6 @@ const DECLARED_ORPHANS := {
 	"boss_ultimate:magma_eruption": "magic; same owner as royal_flush: BattleManager._ultimate_action reads the block (charge turn, chance, cap, cooldown, interrupts) before any action is queued, and the executor deals the damage. Pyrroth's telegraphed eruption, struktured 2026-11-30 (cowir-main 29781)",
 	"scales_with:complement": "magic; scales_with is read only in _execute_physical_ability, and `target_defense` has no reader anywhere — it scales from attack in both engines. Caster empty_set is POOLED (cowir-autogrind 11601)",
 	"scales_with:player_knowledge": "magic; same reader, and `most_used_ability` has no reader anywhere either",
-	"drain_percentage:dark_slash": "physical; drain_percentage is read only in _execute_magic_ability, so the one physical drain heals its caster nothing",
 	"bark:cheese_it": "summon; the Cheese It! shout is staged by the boss-line cue boss_line_cave_rat_king_cheese_it, not by this ability key. The executor for type summon never reads `bark`",
 	## ── surfaced 2026-09-16 when the key set stopped being hand-picked ──
 	"trigger:counter": "physical; `trigger: on_hit` has no reader, so Counter is a normal turn action rather than a reaction. The reactive mechanic EXISTS but is monster-only — _trigger_monster_counter returns early unless the counter-er is in enemy_party — so giving the Ninja a real on_hit reaction is new behaviour, not a repair. Its `target_type: last_attacker` is also read nowhere and degrades to the first alive enemy through the live menu's default arm",

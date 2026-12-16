@@ -1982,9 +1982,8 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 						var hit_dealt: int = hit_before - target.current_hp
 						dmg += hit_dealt
 						_maybe_heal_from_damage(target, hit_dealt, "")
-					## NO DRAIN HERE, deliberately: live reads drain_percentage only in _execute_magic_ability, so
-					## dark_slash (physical, 30%) heals its caster in NEITHER engine. Draining here would make the
-					## grind heal bone_warden and shadow_knight where the game does not (@cowir-battle 2d14d92d).
+					## Dark Slash (physical, 30%) drains here as live's physical executor does, from the summed hits.
+					_drain_to(caster, dmg, drain_pct, ability_id)
 					_log("%s uses %s on %s for %d" % [caster.combatant_name, ability_id, target.combatant_name, dmg])
 					_maybe_inflict_status(caster, target, ability, ability_id)
 					if target.is_alive:

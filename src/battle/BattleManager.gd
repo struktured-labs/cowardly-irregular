@@ -7264,6 +7264,7 @@ func _execute_physical_ability(caster: Combatant, ability: Dictionary, targets: 
 		var log_msg = "  → [color=%s]%s[/color] takes [color=yellow]%d[/color] damage!%s%s" % [AccessibilityPalette.penalty_bbcode(), target.combatant_name, actual_damage, hits_text, crit_text]
 		battle_log_message.emit(log_msg)
 		print("  → %s takes %d damage!" % [target.combatant_name, actual_damage])
+		_drain_to_caster(caster, actual_damage, ability)
 
 		# Apply status effect if ability has one — ONE owner, see _apply_ability_status
 		_apply_ability_status(caster, target, ability)
@@ -7439,6 +7440,20 @@ func _element_buff_bonus(c: Combatant, element: String) -> float:
 	return best
 
 
+## The caster heals drain_pct% of what the hit dealt; magic and physical both drain through here (Dark Slash is physical).
+## heal() returns what LANDED (clamped at max_hp, halved by curse, zero on a dead caster), so the popup and log say that.
+func _drain_to_caster(caster: Combatant, actual_damage: int, ability: Dictionary) -> void:
+	var drain_pct := float(ability.get("drain_percentage", 0))
+	if drain_pct <= 0.0 or actual_damage <= 0 or caster == null:
+		return
+	var drained: int = caster.heal(int(actual_damage * drain_pct / 100.0))
+	if drained > 0:
+		healing_done.emit(caster, drained)
+		var drain_log = "  → [color=white]%s[/color] drains [color=%s]%d[/color] HP!" % [caster.combatant_name, AccessibilityPalette.bonus_bbcode(), drained]
+		battle_log_message.emit(drain_log)
+		print("  → %s drains %d HP!" % [caster.combatant_name, drained])
+
+
 func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Array) -> void:
 	# Pacify silences offensive magic too.
 	if caster.has_status("pacify"):
@@ -7448,7 +7463,6 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 	var base_damage = caster.get_buffed_stat("magic", caster.magic)
 	var multiplier = ability.get("damage_multiplier", 1.0)
 	var element = ability.get("element", "")
-	var drain_pct = ability.get("drain_percentage", 0)
 
 	## Tick 458: equipment.json special_effects.<element>_damage_bonus
 	## family. fire_damage_bonus is authored on flame_sword (1.5);
@@ -7645,17 +7659,7 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 		battle_log_message.emit(log_msg)
 		print("  → %s takes %d %s damage! (terrain %.2fx weather %.2fx)" % [target.combatant_name, actual_damage, elem_text, terrain_mod, weather_mod])
 
-		if drain_pct > 0:
-			## heal() returns what LANDED — clamped at max_hp, halved by curse, and zero on a caster
-			## killed mid-cast by a counter. The popup and the log both said what was ASKED FOR, so a
-			## full-HP or cursed drainer read a number they never received. The grind has logged the
-			## return since it was written (_drain_to); this is live catching up.
-			var drained: int = caster.heal(int(actual_damage * drain_pct / 100.0))
-			if drained > 0:
-				healing_done.emit(caster, drained)
-				var drain_log = "  → [color=white]%s[/color] drains [color=%s]%d[/color] HP!" % [caster.combatant_name, AccessibilityPalette.bonus_bbcode(), drained]
-				battle_log_message.emit(drain_log)
-				print("  → %s drains %d HP!" % [caster.combatant_name, drained])
+		_drain_to_caster(caster, actual_damage, ability)
 
 		# Apply status effect if ability has one — ONE owner, see _apply_ability_status
 		sig_detonated = sig_detonated or (was_branded and not target.has_status(Combatant.EMBER_BRAND))

@@ -13,6 +13,10 @@ const PLACE_BACKDROP := {
 	"world2_fragment_curator": "community_center",      # hoa_community_center
 	"world2_fragment_tempo": "maple_heights_street",    # maple_heights_outroad
 	"world3_fragment_warden": "mechanism_interior",     # ironhaven assembly floor, conveyors and steam
+	"world3_fragment_standing_order": "brasston_square",   # brasston_concrete_street_pale_ring
+	"world3_fragment_tolerance_limit": "brasston_square",  # brasston_run_past_the_inn
+	"world3_fragment_requisition": "brasston_square",      # brasston_top_street_crates
+	"world3_fragment_grand_schedule": "mechanism_interior",  # steampunk_mechanism_gear_train
 }
 
 
@@ -65,7 +69,7 @@ func _bed(scene: Dictionary) -> String:
 
 func test_the_fragment_scan_finds_the_whole_set() -> void:
 	var s := _fragment_scenes()
-	assert_eq(s.size(), 20, "CONTROL: the fragment set is 4 archetypes x 5 worlds; found %d" % s.size())
+	assert_eq(s.size(), 24, "CONTROL: one fragment per masterite, 4 archetypes x 6 themes (W3 steampunk's four are named for the boss); found %d" % s.size())
 	assert_true(s.has("world1_fragment_warden"), "CONTROL: a known fragment scene must be found")
 	assert_false(s.has("world4_fragment_warden"),
 		"there is no world4 fragment set — if one was authored, raise this count")
