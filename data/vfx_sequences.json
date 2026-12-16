@@ -274,7 +274,7 @@
     "proto_dash_slash": {
       "id": "proto_dash_slash",
       "take": 2,
-      "label": "PROTOTYPE on Fire (Ignis): the layered dash-slash, minus its dash (no caster lunge; struktured 2026-12-16), cast by the Mage",
+      "label": "PROTOTYPE on Fire (Ignis): the dash-slash layers as a flourish around the casting Mage (no lunge), the hit on the enemy (struktured 2026-12-16)",
       "clip": {
         "job": "mage",
         "anim": "cast"
@@ -301,6 +301,37 @@
           "palette": "void"
         },
         {
+          "layer": "2 dash",
+          "kind": "streak",
+          "at": 0.08,
+          "dur": 0.12,
+          "life": 0.08,
+          "width": 0.7,
+          "palette": "void"
+        },
+        {
+          "layer": "2 dash",
+          "kind": "puff",
+          "origin": "caster",
+          "at": 0.08,
+          "dur": 0.35,
+          "count": 4,
+          "spread": [
+            14,
+            6
+          ],
+          "size": 1.4,
+          "palette": "smoke",
+          "drift": [
+            18,
+            -6
+          ],
+          "offset": [
+            0,
+            40
+          ]
+        },
+        {
           "layer": "3 slash",
           "kind": "frames",
           "at": 0.2,
@@ -314,7 +345,8 @@
           "offset": [
             0,
             -10
-          ]
+          ],
+          "origin": "caster"
         },
         {
           "layer": "3 slash",
@@ -327,7 +359,8 @@
           "dur": 0.1,
           "life": 0.18,
           "size": 0.9,
-          "palette": "steel"
+          "palette": "steel",
+          "origin": "caster"
         },
         {
           "layer": "4 sparks",
@@ -406,7 +439,8 @@
             0,
             -10
           ],
-          "alpha": 0.9
+          "alpha": 0.9,
+          "origin": "caster"
         },
         {
           "layer": "6 afterglow",
@@ -423,7 +457,8 @@
           "drift": [
             0,
             -14
-          ]
+          ],
+          "origin": "caster"
         }
       ]
     },
