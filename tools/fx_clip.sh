@@ -16,6 +16,8 @@ for a in "$@"; do
   case "$a" in
     --speed=*) SPEED="${a#--speed=}" ;;
     --power=*|--tier=*) EXTRA+=("$a"); TAG="$TAG${a#--}" ;;
+    --seq-file=*) EXTRA+=("$a"); SEQS+=("$(basename "${a#--seq-file=}" .json)") ;;  # a prototype's own file
+    --take=*) TAG="${TAG}take${a#--take=}" ;;
     *) SEQS+=("$a") ;;
   esac
 done

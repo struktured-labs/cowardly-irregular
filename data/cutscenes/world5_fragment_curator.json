@@ -116,7 +116,7 @@
       "type": "grant_item",
       "item": "world4_fragment_curator_digital",
       "name": "Curator's Warm Address",
-      "description": "A memory pointer to something that was deleted but left a warm spot. Grants +10 max MP. The bearer retains the effects of one expired buff per battle — something the memory pool forgot to reclaim. Tooltip: \"Address: 0x[freed]. Contents: unknown. Temperature: residual.\""
+      "description": "A memory pointer to something that was deleted but left a warm spot. Tooltip: \"Address: 0x[freed]. Contents: unknown. Temperature: residual.\""
     },
     {
       "type": "set_flag",
