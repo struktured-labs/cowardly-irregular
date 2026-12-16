@@ -116,8 +116,8 @@ func test_the_gate_table_is_the_data_every_fragment_scene_maps_to_its_masterites
 			assert_eq(str(_loop._CUTSCENE_COMPLETION_FLAGS.get(cid, "")), "cutscene_flag_%s_complete" % cid, "%s is in the completion map" % cid)
 		f = dir.get_next()
 	dir.list_dir_end()
-	assert_eq(seen, 20, "control: 20 fragment scenes on disk")
-	assert_eq(_loop._FRAGMENT_GATES.size(), 20, "and no gate without a scene")
+	assert_eq(seen, 24, "control: 24 fragment scenes on disk, one per masterite (W3's steampunk four added 2026-12-16)")
+	assert_eq(_loop._FRAGMENT_GATES.size(), 24, "and no gate without a scene")
 
 
 func test_each_fragment_plays_once_its_masterite_falls_and_then_never_again() -> void:

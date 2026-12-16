@@ -1,0 +1,122 @@
+{
+  "id": "world3_fragment_standing_order",
+  "title": "Fragment: Until",
+  "world": 3,
+  "trigger": "warden_standing_order_defeated",
+  "background": "brasston_square",
+  "location": "brasston_concrete_street_pale_ring",
+  "description": "Found in the pale ring on Brasston's concrete street after defeating The Standing Order. A brass plate riveted into the pavement where it had stood, worn bright by its feet, with one line on it nobody ever finished.",
+  "steps": [
+    {
+      "type": "letterbox_in",
+      "duration": 0.4
+    },
+    {
+      "type": "play_music",
+      "track": "cutscene_w3_pattern_recognized"
+    },
+    {
+      "type": "wait",
+      "duration": 0.8
+    },
+    {
+      "type": "narration",
+      "lines": [
+        "Where The Standing Order had stood, the pavement was still worn pale in a ring. In the middle of the ring, where its feet had been, the concrete gave way to brass: a plate the size of a ledger page, riveted flush to the street and polished bright by years of standing on it.",
+        "The engraving was plain, the way an order is plain. THIS STREET IS CLOSED BY STANDING ORDER UNTIL — and then a line, ruled neatly across the brass, with nothing written on it."
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.8
+    },
+    {
+      "type": "narration",
+      "text": "The rivets came out more easily than they should have, as though they had only been waiting to be asked. When the plate came up off the street the gauge's voice came with it, quieter now, reading something it had never been told to read."
+    },
+    {
+      "type": "wait",
+      "duration": 0.6
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "The Standing Order",
+          "text": "That plate was under my feet for the whole of the order. I did not read it. Reading it was not among the instructions.",
+          "theme": "enemy",
+          "portrait": "masterite_warden_steampunk"
+        },
+        {
+          "speaker": "The Standing Order",
+          "text": "It says the street is closed. It does not say until when. The line for 'until' was left blank.",
+          "theme": "enemy",
+          "portrait": "masterite_warden_steampunk"
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.7
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "The Standing Order",
+          "text": "Whoever wrote it meant to come back and fill in the line. A ruled line is a promise to return.",
+          "theme": "enemy",
+          "portrait": "masterite_warden_steampunk"
+        },
+        {
+          "speaker": "The Standing Order",
+          "text": "Nobody returned. I have been standing on an unfinished sentence.",
+          "theme": "enemy",
+          "portrait": "masterite_warden_steampunk"
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 1.0
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "The Standing Order",
+          "text": "Keep it. An order with a blank line is not an order. It is a draft.",
+          "theme": "enemy",
+          "portrait": "masterite_warden_steampunk"
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 1.0
+    },
+    {
+      "type": "narration",
+      "text": "The plate was heavier than it looked, and warm on one side only — the side that had faced up, into the feet of the thing that had guarded it. Turned over, the underside was rough and unpolished. Nobody had ever needed to look at it."
+    },
+    {
+      "type": "wait",
+      "duration": 0.5
+    },
+    {
+      "type": "grant_item",
+      "item": "world3_fragment_standing_order",
+      "name": "Unfinished Order",
+      "description": "A brass plate pried from Brasston's concrete street: THIS STREET IS CLOSED BY STANDING ORDER UNTIL, and then a blank line. The Standing Order stood on it for the whole of the order."
+    },
+    {
+      "type": "set_flag",
+      "flag": "fragment_standing_order_collected",
+      "value": true
+    },
+    {
+      "type": "letterbox_out",
+      "duration": 0.4
+    }
+  ]
+}
