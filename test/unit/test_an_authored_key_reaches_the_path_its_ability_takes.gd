@@ -81,7 +81,7 @@ func _all_executors() -> Array:
 
 ## ⛔ THIS WAS A HAND-LIST OF SIX KEYS AND abilities.json AUTHORS SEVENTY. Everything not on the list
 ## was invisible to the ratchet — including `condition` and `threshold` on the TUTORIAL BOSS's
-## `desperate_bite`, `trigger` on `counter`, and three Guardian BP keys. Same defect
+## `desperate_bite` (since removed with its text fixed), `trigger` on `counter`, and three Guardian BP keys. Same defect
 ## test_status_icons_cover_applied_statuses names in its own header ("a hand-list is what let nine
 ## accumulate"), in the file I wrote to catch that class. The set is DERIVED from the data now, and a
 ## key leaves scope only by being declared below with who reads it instead.
@@ -123,16 +123,16 @@ const OUT_OF_SCOPE := {
 ## Mechanical keys the live engine reads NOWHERE AT ALL. That is axis 1 —
 ## test_ability_effect_keys_reach_the_engine_regression's subject — and listing them here keeps this
 ## file's anti-vacuity arm honest rather than letting a key be "not read on its path" when the truth
-## is "not read anywhere". Four of the eight are one authored feature each:
+## is "not read anywhere". By feature:
 ##   bp_cost · bp_gain · damage_reduction   the Guardian's Brave/Default BP stacking, which CLAUDE.md
 ##                                          lists under "Future: Combat System Mutation" — unbuilt by
 ##                                          design, not broken
-##   condition · threshold                  desperate_bite, see DECLARED_ORPHANS
 ##   next_crit                              shadow_step's guaranteed crit IS wired, by status rather
 ##                                          than by this key (`BattleManager._calculate_crit_chance`) — decorative, not dead
 ##   trigger                                counter, see DECLARED_ORPHANS
-const UNREAD_BY_THE_LIVE_ENGINE := ["bark", "bp_cost", "bp_gain", "condition", "damage_reduction",
-	"next_crit", "threshold", "trigger"]
+## (condition · threshold left with desperate_bite's dead condition, 2026-12-15: its text now matches the unconditional 2.0.)
+const UNREAD_BY_THE_LIVE_ENGINE := ["bark", "bp_cost", "bp_gain", "damage_reduction",
+	"next_crit", "trigger"]
 
 ## key -> ability ids whose own executor does not read it, and who holds the call.
 ## Every entry is a BALANCE decision, not an oversight to fix quietly.
@@ -149,8 +149,6 @@ const DECLARED_ORPHANS := {
 	"effect_chance:puppy_eyes": "support; same",
 	"effect_chance:lullaby": "song; same, routed to the support executor. The Bard's sleep is authored at 0.6 and lands at 1.0",
 	## ── surfaced 2026-09-16 when the key set stopped being hand-picked ──
-	"condition:desperate_bite": "physical; `condition` and `threshold` have NO reader in the battle code, so the 2.0 multiplier applies unconditionally while the description says 'deals double damage when below 30% HP'. ⚠️ THE FIX DIRECTION IS AMBIGUOUS AND THAT IS WHY IT IS HERE: read 2.0 as the CONDITIONAL value and the ability is currently twice as strong as authored; read it as the BASE and the condition should double it to 4.0. Both are grammatical. Measured: 2.0 is 5th of 62 monster physical abilities (median 1.30), and the Rat King's other physical is 0.8. Casters are cave_rat_king — the TUTORIAL BOSS every player fights — and cleric_survive_target, the Cleric's spotlight duel. struktured's call",
-	"threshold:desperate_bite": "physical; the other half of the same key pair. Wiring one without the other is meaningless",
 	"trigger:counter": "physical; `trigger: on_hit` has no reader, so Counter is a normal turn action rather than a reaction. The reactive mechanic EXISTS but is monster-only — _trigger_monster_counter returns early unless the counter-er is in enemy_party — so giving the Ninja a real on_hit reaction is new behaviour, not a repair. Its `target_type: last_attacker` is also read nowhere and degrades to the first alive enemy through the live menu's default arm",
 	"trigger:royal_spite": "physical; same as trigger:counter — the Rat King's Royal Spite is reached only by _trigger_monster_counter, never by `trigger`. Authored so AbilityFacts' Triggers row reads as Counter's does (cowir-adhoc 25474)",
 	"bp_cost:brave": "support; the Guardian's Brave/Default BP stacking is listed in CLAUDE.md under 'Future: Combat System Mutation'. Unbuilt by design — declared so it cannot be mistaken for a regression",
