@@ -8470,7 +8470,8 @@ func _execute_support_ability(caster: Combatant, ability: Dictionary, targets: A
 	## so every one of them applied at 1.0 — mathematically inert, and the log announced "+0%".
 	## No ability authors BOTH keys, so the fallback is unambiguous.
 	var stat_modifier = ability.get("stat_modifier", ability.get("modifier", 1.0))
-	var success_rate = ability.get("success_rate", 1.0)
+	## Lullaby, bark, peace_sign and puppy_eyes author effect_chance and no success_rate; no ability authors both.
+	var success_rate = ability.get("success_rate", ability.get("effect_chance", 1.0))
 
 	## Tick 441: encore passive — passives.json authors
 	## meta_effects.song_duration_bonus = 1 with description
