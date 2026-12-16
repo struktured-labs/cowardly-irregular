@@ -37,7 +37,7 @@ Known limit: `handed: true` mirrors offsets for an enemy caster but does not fli
 so an enemy using this slash would sweep the party's way. A `flip_with_hand` key on `_frames`
 would fix it.
 
-## Layers (take history in `RESULTS.md`)
+## Layers (take history and frame sheets in `RESULTS.md`, `results/`)
 
 | # | layer | phases |
 |---|---|---|

@@ -17,9 +17,12 @@ func _handled_kinds() -> Array:
 	var src := FileAccess.get_file_as_string(FX_SRC)
 	var body := src.substr(src.find("func _run("), src.find("# ── the recursive emitter") - src.find("func _run("))
 	var out: Array = []
-	var re := RegEx.create_from_string("\\n\\t\\t\"([a-z_]+)\"")
-	for m in re.search_all(body):
-		out.append(m.get_string(1))
+	## An arm may name several kinds ("eruption", "pillar", ...): take every quoted name on a match line.
+	var line_re := RegEx.create_from_string("\\n\\t\\t(\"[a-z_]+\"(?:, \"[a-z_]+\")*):")
+	var name_re := RegEx.create_from_string("\"([a-z_]+)\"")
+	for m in line_re.search_all(body):
+		for k in name_re.search_all(m.get_string(1)):
+			out.append(k.get_string(1))
 	return out
 
 

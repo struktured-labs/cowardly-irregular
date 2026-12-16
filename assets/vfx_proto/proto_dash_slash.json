@@ -1,6 +1,6 @@
 {
   "id": "proto_dash_slash",
-  "take": 1,
+  "take": 2,
   "label": "PROTOTYPE: Rogue dash-slash, six layered passes (sprite strips over FractalFX light)",
   "clip": {
     "job": "rogue",
@@ -52,8 +52,8 @@
       "kind": "streak",
       "at": 0.08,
       "dur": 0.12,
-      "life": 0.25,
-      "width": 1.4,
+      "life": 0.08,
+      "width": 0.7,
       "palette": "void"
     },
     {

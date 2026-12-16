@@ -94,6 +94,8 @@ func _init() -> void:
 	var total: float = fx.play(seq, Vector2(caster.position.x - 40, caster.position.y) if physical else hand,
 		target.position + Vector2(0, -10), power)
 	print("[FXCLIP] seq=%s speed=%s total_battle_s=%.2f real_s=%.2f" % [seq_id, str(speed), total, total / speed])
+	## The movie frame play() fired on: tools/vfx/clipkit.py anchors battle time here instead of guessing an onset.
+	print("[FXCLIP] play_frame=%d" % Engine.get_frames_drawn())
 	await create_timer(total).timeout
 	await _wait_real(0.6)
 	print("[FXCLIP] done seq=%s flames=%d" % [seq_id, fx.spawned])

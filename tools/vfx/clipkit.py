@@ -42,8 +42,22 @@ def activity(paths: list, scale: int = 4) -> list:
     return [ImageStat.Stat(ImageChops.difference(small(p), base)).mean[0] for p in paths]
 
 
-def onset_and_settle(act: list, onset: float) -> tuple:
-    on = next((i for i, a in enumerate(act) if a > onset), 0)
+def play_index(paths: list) -> int | None:
+    """List index of the movie frame play() fired on, from fx_clip's own log (<clip>.log beside the directory)."""
+    log = paths[0].parent.with_suffix(".log")
+    if not log.exists():
+        return None
+    for line in log.read_text(errors="replace").splitlines():
+        if line.startswith("[FXCLIP] play_frame="):
+            n = int(line.split("=", 1)[1])
+            return next((i for i, p in enumerate(paths) if int(p.stem[1:]) >= n), None)
+    return None
+
+
+def onset_and_settle(act: list, onset: float, paths: list | None = None) -> tuple:
+    ## The logged play() frame is exact; a brightness onset misses a faint anticipation layer (take 1 read 0.08 s late).
+    exact = play_index(paths) if paths else None
+    on = exact if exact is not None else next((i for i, a in enumerate(act) if a > onset), 0)
     peak = max(range(len(act)), key=act.__getitem__)
     settle = len(act) - 1
     floor = max(onset, act[peak] * 0.04)
@@ -77,7 +91,7 @@ def _thumb(p: Path, width: int) -> Image.Image:
 def sheet(clip: Path, every: int, cols: int, width: int, speed: float, onset: float) -> Image.Image:
     paths = frames(clip)
     act = activity(paths)
-    on, peak, settle = onset_and_settle(act, onset)
+    on, peak, settle = onset_and_settle(act, onset, paths)
     picks = list(range(max(on - 1, 0), settle + 1, every))
     if peak not in picks:
         picks = sorted(picks + [peak])
@@ -102,7 +116,7 @@ def compare(a: Path, b: Path, every: int, width: int, speed: float, onset: float
     for clip in (a, b):
         paths = frames(clip)
         act = activity(paths)
-        on, peak, settle = onset_and_settle(act, onset)
+        on, peak, settle = onset_and_settle(act, onset, paths)
         meta.append((clip, paths, on, peak, settle))
         span = max(span, settle - on + 2)
     cols = list(range(-1, span, every))
@@ -127,7 +141,7 @@ def compare(a: Path, b: Path, every: int, width: int, speed: float, onset: float
 def timeline(clip: Path, speed: float, onset: float, layers: Path | None) -> tuple:
     paths = frames(clip)
     act = activity(paths)
-    on, peak, settle = onset_and_settle(act, onset)
+    on, peak, settle = onset_and_settle(act, onset, paths)
     w, h, pad = 900, 260, 34
     out = Image.new("RGB", (w, h), BG)
     d = ImageDraw.Draw(out)
