@@ -229,35 +229,70 @@ func after_each() -> void:
 
 # ── BattleManager gating ─────────────────────────────────────────────────────
 
-func test_maybe_fire_party_line_no_op_when_flag_off() -> void:
+## A model that counts what it is asked; nothing reaches it while the flag is off.
+class CountingModel extends LLMBackend:
+	var asked: int = 0
+	func backend_id() -> String: return "counting_model"
+	func is_ready() -> bool: return true
+	func supports_json() -> bool: return true
+	func submit(_id: String, _p: String, _o: Dictionary = {}) -> void:
+		asked += 1
+	func cancel_all() -> void: pass
+
+
+## The flag off is not silence: the scripted line speaks (tick 120) and the LLM is never asked. This arm said "no-op" and asserted true.
+func test_maybe_fire_party_line_flag_off_speaks_scripted_and_never_asks_the_llm() -> void:
 	var bm: Node = get_node_or_null("/root/BattleManager")
 	var gs: Node = get_node_or_null("/root/GameState")
-	if bm == null or gs == null:
+	var llm: Node = get_node_or_null("/root/LLMService")
+	if bm == null or gs == null or llm == null:
 		pending("autoloads unavailable")
 		return
 	if not bm.has_method("_maybe_fire_party_line"):
 		fail_test("_maybe_fire_party_line is missing — Phase C IS landed, so a rename here used to SKIP silently")
 		return
-	var prior: bool = gs.party_llm_dialogue_enabled
+	var scripted: Array = []
+	for entry in PartyPersonas._data["fighter"]["trigger_voices"]["victory"]:
+		scripted.append(str(entry["line"]) if entry is Dictionary else str(entry))
+	assert_gt(scripted.size(), 0, "CONTROL: the fighter has scripted victory lines")
+	var prior_flag: bool = gs.party_llm_dialogue_enabled
+	var prior_enabled: bool = llm.llm_enabled
+	var prior_backends: Array = llm._backends.duplicate()
+	var prior_active = llm._active_backend
+	var model := CountingModel.new()
+	llm.add_child(model)
+	llm._backends.clear()
+	llm._backends.append(model)
+	llm._active_backend = model
+	llm.llm_enabled = true
 	gs.party_llm_dialogue_enabled = false
-	# Build a fixture combatant inside the player_party temporarily.
 	var c: Combatant = Combatant.new()
 	c.combatant_name = "FixturePC"
+	c.job = {"id": "fighter"}
 	c.max_hp = 100; c.current_hp = 100
 	c.is_alive = true
 	add_child_autofree(c)
-	## Tick 182: typed-array trap fix — Array[Combatant] field
-	## with generic [c] literal silently SCRIPT ERROR'd and
-	## aborted the test before the assert.
-	var snapshot: Array[Combatant] = bm.player_party.duplicate()
 	var typed_party: Array[Combatant] = [c]
 	bm.player_party = typed_party
-	# With flag OFF, calling the hook is a silent no-op — no exception, no log.
-	bm._maybe_fire_party_line(c, "turn_start", {})
-	# Restore.
-	bm.player_party = snapshot
-	gs.party_llm_dialogue_enabled = prior
-	assert_true(true, "hook must not crash when called with flag off (sanity)")
+	var heard: Array = []
+	var on_line := func(_who, line: String, _key: String) -> void: heard.append(line)
+	bm.party_combat_line.connect(on_line)
+	assert_true(llm.is_available(), "CONTROL: a model is up, so only the flag keeps it out")
+	bm._maybe_fire_party_line(c, "victory", {})
+	await get_tree().process_frame
+	bm.party_combat_line.disconnect(on_line)
+	assert_eq(model.asked, 0, "with the flag off, the LLM is never asked for a party line")
+	assert_eq(heard.size(), 1, "with the flag off, the party still speaks one line")
+	if heard.size() == 1:
+		assert_has(scripted, heard[0], "and it is one of the fighter's scripted victory lines")
+	gs.party_llm_dialogue_enabled = prior_flag
+	llm.llm_enabled = prior_enabled
+	llm._backends.clear()
+	for b in prior_backends:
+		llm._backends.append(b)
+	llm._active_backend = prior_active
+	llm.remove_child(model)
+	model.free()
 
 
 func test_cooldown_dictionary_clears_on_battle_start() -> void:
