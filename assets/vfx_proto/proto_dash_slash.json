@@ -1,0 +1,207 @@
+{
+  "id": "proto_dash_slash",
+  "take": 2,
+  "label": "PROTOTYPE: Rogue dash-slash, six layered passes (sprite strips over FractalFX light)",
+  "clip": {
+    "job": "rogue",
+    "anim": "attack",
+    "physical": true
+  },
+  "handed": true,
+  "impact": 0.22,
+  "phases": [
+    {
+      "layer": "1 anticipation",
+      "kind": "flash",
+      "origin": "caster",
+      "at": 0.0,
+      "dur": 0.08,
+      "size": 2.2,
+      "alpha": 0.6
+    },
+    {
+      "layer": "1 anticipation",
+      "kind": "ring",
+      "origin": "caster",
+      "at": 0.0,
+      "dur": 0.12,
+      "scale": 1.6,
+      "palette": "void"
+    },
+    {
+      "layer": "2 dash",
+      "kind": "lunge",
+      "at": 0.08,
+      "actor": "caster",
+      "toward": "target",
+      "distance": 0.75,
+      "dur": 0.14,
+      "hold": 0.14,
+      "back": 0.22,
+      "ghost_every": 0.02,
+      "ghost_color": [
+        0.7,
+        0.4,
+        1.0,
+        0.5
+      ],
+      "ghost_fade": 0.18
+    },
+    {
+      "layer": "2 dash",
+      "kind": "streak",
+      "at": 0.08,
+      "dur": 0.12,
+      "life": 0.08,
+      "width": 0.7,
+      "palette": "void"
+    },
+    {
+      "layer": "2 dash",
+      "kind": "puff",
+      "origin": "caster",
+      "at": 0.08,
+      "dur": 0.35,
+      "count": 4,
+      "spread": [
+        14,
+        6
+      ],
+      "size": 1.4,
+      "palette": "smoke",
+      "drift": [
+        18,
+        -6
+      ],
+      "offset": [
+        0,
+        40
+      ]
+    },
+    {
+      "layer": "3 slash",
+      "kind": "frames",
+      "at": 0.2,
+      "texture": "res://assets/vfx_proto/dash_slash_arc.png",
+      "hframes": 6,
+      "dur": 0.16,
+      "fade": 0.06,
+      "scale": 3.0,
+      "anchor": "center",
+      "z": 2,
+      "offset": [
+        0,
+        -10
+      ]
+    },
+    {
+      "layer": "3 slash",
+      "kind": "slash",
+      "at": 0.21,
+      "from": -20,
+      "to": -160,
+      "radius": 62,
+      "count": 12,
+      "dur": 0.1,
+      "life": 0.18,
+      "size": 0.9,
+      "palette": "steel"
+    },
+    {
+      "layer": "4 sparks",
+      "kind": "emit",
+      "at": 0.22,
+      "count": 9,
+      "arc": 120,
+      "heading": 180,
+      "radius": 70,
+      "life": 0.3,
+      "size": 0.7,
+      "palette": "spark",
+      "bloom": false
+    },
+    {
+      "layer": "5 impact",
+      "kind": "frames",
+      "at": 0.22,
+      "texture": "res://assets/vfx_proto/dash_slash_burst.png",
+      "hframes": 4,
+      "dur": 0.12,
+      "fade": 0.05,
+      "scale": 3.0,
+      "anchor": "center",
+      "z": 3,
+      "sfx": "beat_power_strike_impact"
+    },
+    {
+      "layer": "5 impact",
+      "kind": "impact_frame",
+      "at": 0.22,
+      "actor": "target",
+      "frame": 0.03
+    },
+    {
+      "layer": "5 impact",
+      "kind": "hitstop",
+      "at": 0.22,
+      "dur": 0.08
+    },
+    {
+      "layer": "5 impact",
+      "kind": "flash",
+      "at": 0.22,
+      "dur": 0.08,
+      "size": 3.0,
+      "alpha": 0.7
+    },
+    {
+      "layer": "5 impact",
+      "kind": "shake",
+      "at": 0.22,
+      "intensity": 6,
+      "dur": 0.16
+    },
+    {
+      "layer": "5 impact",
+      "kind": "knockback",
+      "at": 0.26,
+      "actor": "target",
+      "distance": 16,
+      "dur": 0.24
+    },
+    {
+      "layer": "6 afterglow",
+      "kind": "frames",
+      "at": 0.36,
+      "texture": "res://assets/vfx_proto/dash_slash_fade.png",
+      "hframes": 5,
+      "dur": 0.3,
+      "fade": 0.1,
+      "scale": 3.0,
+      "anchor": "center",
+      "z": 1,
+      "offset": [
+        0,
+        -10
+      ],
+      "alpha": 0.9
+    },
+    {
+      "layer": "6 afterglow",
+      "kind": "puff",
+      "at": 0.4,
+      "dur": 0.45,
+      "count": 5,
+      "spread": [
+        30,
+        10
+      ],
+      "size": 1.2,
+      "palette": "void",
+      "drift": [
+        0,
+        -14
+      ]
+    }
+  ]
+}
