@@ -1,0 +1,122 @@
+{
+  "id": "world3_fragment_tolerance_limit",
+  "title": "Fragment: The Master Block",
+  "world": 3,
+  "trigger": "arbiter_tolerance_limit_defeated",
+  "background": "brasston_square",
+  "location": "brasston_run_past_the_inn",
+  "description": "Found on the run past the inn after defeating The Tolerance Limit. The steel block every part in the district was measured against, worn smooth by the caliper that measured against it.",
+  "steps": [
+    {
+      "type": "letterbox_in",
+      "duration": 0.4
+    },
+    {
+      "type": "play_music",
+      "track": "cutscene_w3_pattern_recognized"
+    },
+    {
+      "type": "wait",
+      "duration": 0.8
+    },
+    {
+      "type": "narration",
+      "lines": [
+        "On the run past the inn, at the place where The Tolerance Limit had stood with its arms open to the width of a man, a small steel block sat on a square of felt. It was the only thing on that street that anyone had ever set down carefully.",
+        "It had been a perfect rectangle once. The edges had gone soft, and two of the faces had a shallow dip in them, the exact shape of a caliper's jaw."
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.8
+    },
+    {
+      "type": "narration",
+      "text": "Lifting it off the felt set off the measuring voice one more time, slower than before, as if it were reading a scale it no longer trusted."
+    },
+    {
+      "type": "wait",
+      "duration": 0.6
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "The Tolerance Limit",
+          "text": "MEASURING. ...That is the master block. Every part that entered the district was measured against it.",
+          "theme": "enemy",
+          "portrait": "masterite_arbiter_steampunk"
+        },
+        {
+          "speaker": "The Tolerance Limit",
+          "text": "Ten thousand closings of the caliper. Each one took a little off the block. Too little to record.",
+          "theme": "enemy",
+          "portrait": "masterite_arbiter_steampunk"
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.7
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "The Tolerance Limit",
+          "text": "By the time you arrived, the standard was out of its own tolerance. I measured everything against a thing that no longer met the specification.",
+          "theme": "enemy",
+          "portrait": "masterite_arbiter_steampunk"
+        },
+        {
+          "speaker": "The Tolerance Limit",
+          "text": "Deviation was never in the parts.",
+          "theme": "enemy",
+          "portrait": "masterite_arbiter_steampunk"
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 1.0
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "The Tolerance Limit",
+          "text": "Take it. It is not a standard any more. It is a record of how long I was careful.",
+          "theme": "enemy",
+          "portrait": "masterite_arbiter_steampunk"
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 1.0
+    },
+    {
+      "type": "narration",
+      "text": "The felt stayed behind on the street, with a clean rectangle pressed into it where the block had been. It looked, for a moment, like the outline of something that was supposed to fit there and no longer did."
+    },
+    {
+      "type": "wait",
+      "duration": 0.5
+    },
+    {
+      "type": "grant_item",
+      "item": "world3_fragment_tolerance_limit",
+      "name": "Worn Master Block",
+      "description": "The steel reference block The Tolerance Limit measured every part in Brasston against. Ten thousand closings of the caliper took a little off it each time, until the standard no longer met its own specification."
+    },
+    {
+      "type": "set_flag",
+      "flag": "fragment_tolerance_limit_collected",
+      "value": true
+    },
+    {
+      "type": "letterbox_out",
+      "duration": 0.4
+    }
+  ]
+}

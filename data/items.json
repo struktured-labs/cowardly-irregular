@@ -1468,6 +1468,46 @@
     "cost": 0,
     "flavor": "Column 1: pressure in. Column 2: pressure out. Column 3: where the missing pressure went. Column 3 is blank, except at the bottom, where the Curator wrote 'noted' in their own hand."
   },
+  "world3_fragment_standing_order": {
+    "id": "world3_fragment_standing_order",
+    "name": "Unfinished Order",
+    "category": 4,
+    "target_type": 4,
+    "description": "A brass plate pried from Brasston's concrete street: THIS STREET IS CLOSED BY STANDING ORDER UNTIL, and then a blank line. The Standing Order stood on it for the whole of the order.",
+    "effects": {},
+    "cost": 0,
+    "flavor": "Rescission requires an authority above the order. The order, it turns out, never had one either."
+  },
+  "world3_fragment_tolerance_limit": {
+    "id": "world3_fragment_tolerance_limit",
+    "name": "Worn Master Block",
+    "category": 4,
+    "target_type": 4,
+    "description": "The steel reference block The Tolerance Limit measured every part in Brasston against. Ten thousand closings of the caliper took a little off it each time, until the standard no longer met its own specification.",
+    "effects": {},
+    "cost": 0,
+    "flavor": "Deviation was never in the parts."
+  },
+  "world3_fragment_requisition": {
+    "id": "world3_fragment_requisition",
+    "name": "First Requisition",
+    "category": 4,
+    "target_type": 4,
+    "description": "A yellowed form from the one unstencilled crate on Brasston's top street. Requested: one clerk, to hold things until they can be paid for. Amount: to be determined. It never was.",
+    "effects": {},
+    "cost": 0,
+    "flavor": "Held, not refused. Nothing here was ever refused."
+  },
+  "world3_fragment_grand_schedule": {
+    "id": "world3_fragment_grand_schedule",
+    "name": "Seven-Second Watch",
+    "category": 4,
+    "target_type": 4,
+    "description": "A brass pocket watch from the last tooth of the Mechanism's gear-train. It runs exactly seven seconds behind every clock in Brasston, and always has. The difference had to be kept somewhere.",
+    "effects": {},
+    "cost": 0,
+    "flavor": "Early entries are also variance. The Schedule does not prefer."
+  },
   "world4_fragment_warden_digital": {
     "id": "world4_fragment_warden_digital",
     "name": "Firewall Rule Fragment",

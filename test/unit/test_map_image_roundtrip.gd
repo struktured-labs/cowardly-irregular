@@ -51,7 +51,7 @@ const GOLDEN_LANDMARKS := {
 	"3": ["20,114"],
 	"4": ["164,112"],
 	"5": ["112,65"],  # 2026-09-06: The Backwards Warren entrance (deliberate single-pixel landmark add)
-	"C": ["6,40", "4,42"],
+	"C": ["4,42"],  # 2026-12-16: the ASCII cave mouth (3,20)+(2,21) scaled 2x apart; (6,40) stood alone on the path, a door-less cave. Repainted as path
 	"D": ["20,110"],
 	"E": ["58,12"],
 	"G": ["146,16"],
@@ -63,14 +63,14 @@ const GOLDEN_LANDMARKS := {
 }
 
 const GOLDEN_CENSUS := {
-	".": 768,
+	".": 769,  # 2026-12-16: the stray C at (6,40) became path
 	"1": 1,
 	"2": 1,
 	"3": 1,
 	"4": 1,
 	"5": 1,
 	"B": 295,
-	"C": 2,
+	"C": 1,
 	"D": 1,
 	"E": 1,
 	"F": 4041,
@@ -151,7 +151,7 @@ func test_every_landmark_survives_at_its_exact_coordinates() -> void:
 		if got != want:
 			problems.append("'%s': golden [%s] but png [%s]" % [ch, ", ".join(want), ", ".join(got)])
 	# without this, a run where the golden table was emptied would report zero problems
-	assert_eq(total_placed, 16, "the golden table must describe 16 landmark placements (15 + the 2026-09-06 Warren '5')")
+	assert_eq(total_placed, 15, "the golden table must describe 15 landmark placements (15 + the 2026-09-06 Warren '5' - the 2026-12-16 stray C)")
 	assert_true(problems.is_empty(), "landmark placement changed:\n  %s" % "\n  ".join(problems))
 
 

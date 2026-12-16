@@ -6,7 +6,7 @@ extends GutTest
 ## dungeons that do not exist yet" — and two W2 defeats were simply GRANTED when the preceding
 ## cutscene ended, which is why the campaign spine still reached the ending.
 ##
-## `_FRAGMENT_GATES` is the register that makes this checkable: 20 authored reveal scenes, each
+## `_FRAGMENT_GATES` is the register that makes this checkable: 24 authored reveal scenes, each
 ## keyed on one Masterite's defeat flag. A flag with no writer is a scene no player can ever see,
 ## and nothing else in the repo reports it — the gate just never opens.
 ##
@@ -53,12 +53,12 @@ func _gated_flags() -> Array:
 	return out
 
 
-func test_the_register_still_holds_all_twenty_reveals() -> void:
+func test_the_register_holds_one_reveal_per_masterite() -> void:
 	## CONTROL for every arm below: they quantify over this list, so a parse that returns nothing
 	## would report a clean sweep of an empty set. Six worlds, four archetypes.
 	var flags := _gated_flags()
-	assert_eq(flags.size(), 20,
-		"_FRAGMENT_GATES must name 20 defeat flags (6 worlds designed for 4 Masterites, less the two the W3 numbering offset leaves ungated); parsed %d: %s" % [flags.size(), str(flags)])
+	assert_eq(flags.size(), 24,
+		"_FRAGMENT_GATES must name 24 defeat flags, one per Masterite (6 worlds x 4; W3 steampunk's four were ungated until 2026-12-16); parsed %d: %s" % [flags.size(), str(flags)])
 	var unique := {}
 	for f in flags:
 		unique[f] = true

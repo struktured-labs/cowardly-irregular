@@ -127,7 +127,7 @@ func test_every_gated_cutscene_has_a_completion_flag() -> void:
 	# is indistinguishable from a clean one in the assertion below.
 	assert_gt(flagged.size(), 60, "flag map should hold 80+ ids — read %d" % flagged.size())
 	assert_gt(returned.size(), 50, "the gate returns 60+ ids literally — read %d" % returned.size())
-	assert_gt(fragments.size(), 10, "the fragment table holds 20 ids — read %d" % fragments.size())
+	assert_gt(fragments.size(), 10, "the fragment table holds one id per masterite — read %d" % fragments.size())
 
 	var unflagged: Array = []
 	for id in returned:

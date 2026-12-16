@@ -739,7 +739,7 @@ func _place_wanderers() -> void:
 			"hints": [
 				{"flag": "", "text": "Head west across the bridges — Harmonia Village is just past them."},
 				{"flag": "prologue_complete", "text": "Elder Theron mentioned a cave northwest of the village. Sounds dangerous."},
-				{"flag": "chapter1_complete", "text": "The Whispering Cave? Northwest of here. Bring potions."},
+				{"flag": "chapter1_complete", "text": "The Whispering Cave? West of here. Bring potions."},
 				{"flag": "rat_king_defeated", "text": "That castle on the ridge past Harmonia... I'd swear it wasn't there last week."},
 				{"flag": "world1_mordaine_defeated", "text": "That portal south of the bridge leads somewhere... different."},
 			],

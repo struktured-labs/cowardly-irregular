@@ -1,0 +1,122 @@
+{
+  "id": "world3_fragment_grand_schedule",
+  "title": "Fragment: Seven Seconds",
+  "world": 3,
+  "trigger": "tempo_grand_schedule_defeated",
+  "background": "mechanism_interior",
+  "location": "steampunk_mechanism_gear_train",
+  "description": "Found in the gear-train of the Steampunk Mechanism after defeating The Grand Schedule. A pocket watch hung on the last tooth of the train, running exactly seven seconds behind every clock in Brasston.",
+  "steps": [
+    {
+      "type": "letterbox_in",
+      "duration": 0.4
+    },
+    {
+      "type": "play_music",
+      "track": "cutscene_w3_calibrant_revealed"
+    },
+    {
+      "type": "wait",
+      "duration": 0.8
+    },
+    {
+      "type": "narration",
+      "lines": [
+        "The gear-train had stopped disagreeing with itself. Each tooth had found its place again, but none of them were pushing; the whole train stood still, like an orchestra that has played the last note and is waiting to be told it may put its instruments down.",
+        "On the very last tooth, where the train ended against the wall, hung a pocket watch on a short brass chain. It was ticking. It was the only thing in the room that was."
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.8
+    },
+    {
+      "type": "narration",
+      "text": "Every clock in Brasston had lost its agreement with the others when The Grand Schedule fell. This one had never agreed in the first place. It read seven seconds behind all of them."
+    },
+    {
+      "type": "wait",
+      "duration": 0.6
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "The Grand Schedule",
+          "text": "VARIANCE: seven seconds. Located.",
+          "theme": "enemy",
+          "portrait": "masterite_tempo_steampunk"
+        },
+        {
+          "speaker": "The Grand Schedule",
+          "text": "Every arrival in Brasston was seven seconds early. The Schedule kept the difference.",
+          "theme": "enemy",
+          "portrait": "masterite_tempo_steampunk"
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.7
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "The Grand Schedule",
+          "text": "It was to be returned at the end of the day. The end of the day was not scheduled.",
+          "theme": "enemy",
+          "portrait": "masterite_tempo_steampunk"
+        },
+        {
+          "speaker": "The Grand Schedule",
+          "text": "Eleven years of seven seconds. Held in one watch.",
+          "theme": "enemy",
+          "portrait": "masterite_tempo_steampunk"
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 1.0
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "The Grand Schedule",
+          "text": "Return it. ...There is no entry for that. Return it anyway.",
+          "theme": "enemy",
+          "portrait": "masterite_tempo_steampunk"
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 1.0
+    },
+    {
+      "type": "narration",
+      "text": "The watch came off the tooth without resistance. Somewhere above, very faintly, a lamplighter on a ladder took his time with a wick he had always been made to hurry."
+    },
+    {
+      "type": "wait",
+      "duration": 0.5
+    },
+    {
+      "type": "grant_item",
+      "item": "world3_fragment_grand_schedule",
+      "name": "Seven-Second Watch",
+      "description": "A brass pocket watch from the last tooth of the Mechanism's gear-train. It runs exactly seven seconds behind every clock in Brasston, and always has. The difference had to be kept somewhere."
+    },
+    {
+      "type": "set_flag",
+      "flag": "fragment_grand_schedule_collected",
+      "value": true
+    },
+    {
+      "type": "letterbox_out",
+      "duration": 0.4
+    }
+  ]
+}

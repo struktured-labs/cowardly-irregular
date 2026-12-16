@@ -1,0 +1,122 @@
+{
+  "id": "world3_fragment_requisition",
+  "title": "Fragment: The First Entry",
+  "world": 3,
+  "trigger": "curator_requisition_defeated",
+  "background": "brasston_square",
+  "location": "brasston_top_street_crates",
+  "description": "Found among the crates on Brasston's top street after defeating The Requisition. Every crate had been turned APPROVED side out, except one that had never been stencilled at all.",
+  "steps": [
+    {
+      "type": "letterbox_in",
+      "duration": 0.4
+    },
+    {
+      "type": "play_music",
+      "track": "cutscene_w3_pattern_recognized"
+    },
+    {
+      "type": "wait",
+      "duration": 0.8
+    },
+    {
+      "type": "narration",
+      "lines": [
+        "Every crate on the top street faced APPROVED side out now, in a long careful row. Every crate but one. It sat at the end of the row by the north stair, smaller than the rest, and it had no stencil on any side at all. Not APPROVED. Not HELD. Nothing.",
+        "Its lid had never been nailed down. Inside, under straw gone grey with age, lay a single sheet of paper, folded once."
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.8
+    },
+    {
+      "type": "narration",
+      "text": "The paper was a requisition form, the old kind, with columns ruled by hand. When it came out of the straw a pen scratched somewhere nearby, entering a line that had waited a very long time to be entered."
+    },
+    {
+      "type": "wait",
+      "duration": 0.6
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "The Requisition",
+          "text": "ENTRY NOTED. That crate was never stencilled. Not approved. Not held. It had no line.",
+          "theme": "enemy",
+          "portrait": "masterite_curator_steampunk"
+        },
+        {
+          "speaker": "The Requisition",
+          "text": "It is the first entry. The requisition for me.",
+          "theme": "enemy",
+          "portrait": "masterite_curator_steampunk"
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.7
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "The Requisition",
+          "text": "Requested: one clerk, to hold things until they can be paid for. Amount: to be determined.",
+          "theme": "enemy",
+          "portrait": "masterite_curator_steampunk"
+        },
+        {
+          "speaker": "The Requisition",
+          "text": "It was never determined. So I held. Everything. Until.",
+          "theme": "enemy",
+          "portrait": "masterite_curator_steampunk"
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 1.0
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "The Requisition",
+          "text": "ENTRY: one requisition, fulfilled. Disposition: ...late.",
+          "theme": "enemy",
+          "portrait": "masterite_curator_steampunk"
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 1.0
+    },
+    {
+      "type": "narration",
+      "text": "Folded back along its crease, the form showed one more line at the very bottom, written in a different hand and much smaller: approved, pending funding. Somebody had said yes once. They had just never paid for it."
+    },
+    {
+      "type": "wait",
+      "duration": 0.5
+    },
+    {
+      "type": "grant_item",
+      "item": "world3_fragment_requisition",
+      "name": "First Requisition",
+      "description": "A yellowed form from the one unstencilled crate on Brasston's top street. Requested: one clerk, to hold things until they can be paid for. Amount: to be determined. It never was."
+    },
+    {
+      "type": "set_flag",
+      "flag": "fragment_requisition_collected",
+      "value": true
+    },
+    {
+      "type": "letterbox_out",
+      "duration": 0.4
+    }
+  ]
+}
