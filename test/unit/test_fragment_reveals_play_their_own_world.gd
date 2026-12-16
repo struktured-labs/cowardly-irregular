@@ -1,9 +1,12 @@
 extends GutTest
 
-## Every worldN fragment reveal must sound and look like world N. W5 and W6 named the PREVIOUS world's bed and backdrop.
+## Every fragment reveal must sound and look like the world its boss falls in. W5 and W6 named the PREVIOUS world's bed and backdrop.
 
 const CUTSCENE_DIR := "res://data/cutscenes"
 const MUSIC_MANIFEST := "res://data/music_manifest.json"
+const GAMELOOP := "res://src/GameLoop.gd"
+## A gate flag's theme names its world; W1's flags are w1_-prefixed.
+const THEME_WORLD := {"suburban": 2, "steampunk": 3, "industrial": 4, "futuristic": 5, "abstract": 6}
 
 ## A fragment shows where it happened: its authored `location`, on the still that is that place (nothing reads the field).
 const PLACE_BACKDROP := {
@@ -12,7 +15,10 @@ const PLACE_BACKDROP := {
 	"world2_fragment_arbiter": "suburban_school",       # maple_heights_room_204, a classroom
 	"world2_fragment_curator": "community_center",      # hoa_community_center
 	"world2_fragment_tempo": "maple_heights_street",    # maple_heights_outroad
-	"world3_fragment_warden": "mechanism_interior",     # ironhaven assembly floor, conveyors and steam
+	"world3_fragment_warden": "industrial_factory",     # ironhaven assembly floor station seven, the conveyor line
+	"world3_fragment_arbiter": "director_office",       # ironhaven control room log shelf, the filing cabinets
+	"world3_fragment_curator": "industrial_furnace",    # ironhaven pipeline junction four, "The Warm Zero"
+	"world3_fragment_tempo": "rivet_row_factory",       # ironhaven timekeeping post, the yard at shift change
 	"world3_fragment_standing_order": "brasston_square",   # brasston_concrete_street_pale_ring
 	"world3_fragment_tolerance_limit": "brasston_square",  # brasston_run_past_the_inn
 	"world3_fragment_requisition": "brasston_square",      # brasston_top_street_crates
@@ -56,8 +62,19 @@ func _fragment_scenes() -> Dictionary:
 	return out
 
 
-func _world_of(scene_id: String) -> int:
-	return int(scene_id.substr(5, 1)) if scene_id.begins_with("world") else 0
+## The world a scene declares, which the director colours its backdrop by and the gallery files it under; the file's worldN prefix is not it (world3_fragment_<archetype> is W4's industrial set).
+func _world_of(scene: Dictionary) -> int:
+	return int(scene.get("world", 0))
+
+
+## The world a gate flag's boss falls in, or 0 when the flag names none.
+func _flag_world(flag: String) -> int:
+	if flag.begins_with("w1_"):
+		return 1
+	for theme in THEME_WORLD:
+		if flag.ends_with("_%s_defeated" % theme):
+			return THEME_WORLD[theme]
+	return 0
 
 
 func _bed(scene: Dictionary) -> String:
@@ -79,7 +96,7 @@ func test_every_fragment_bed_belongs_to_its_own_world() -> void:
 	var offenders: Array = []
 	var scenes_once := _fragment_scenes()
 	for id in scenes_once:
-		var w := _world_of(id)
+		var w := _world_of(scenes_once[id])
 		var bed := _bed(scenes_once[id])
 		assert_ne(bed, "", "%s must name a music bed" % id)
 		if not bed.begins_with("cutscene_w%d_" % w):
@@ -99,7 +116,7 @@ func test_every_fragment_backdrop_belongs_to_its_own_world() -> void:
 	var offenders: Array = []
 	var scenes_once := _fragment_scenes()
 	for id in scenes_once:
-		var w := _world_of(id)
+		var w := _world_of(scenes_once[id])
 		var bg := str(scenes_once[id].get("background", ""))
 		if not worlds.get(w, {}).has(bg):
 			offenders.append("%s (world %d) shows %s, not one of world %d's %s" % [id, w, bg, w, str(worlds.get(w, {}).keys())])
@@ -108,6 +125,28 @@ func test_every_fragment_backdrop_belongs_to_its_own_world() -> void:
 		("the backdrop slid with the bed and is the half that is actually visible: W5's digital-perimeter "
 		+ "fragments rendered industrial_factory (W4) and W6's abstract-threshold fragments rendered "
 		+ "node_prime (W5). Both resolve to real assets, so this was on screen, not inert. Offenders: %s") % str(offenders))
+
+
+func test_a_fragment_declares_the_world_its_boss_falls_in() -> void:
+	var s: GDScript = load(GAMELOOP)
+	assert_not_null(s, "GameLoop.gd must load")
+	var gates: Dictionary = s.get_script_constant_map().get("_FRAGMENT_GATES", {}) if s else {}
+	var scenes := _fragment_scenes()
+	assert_eq(gates.size(), scenes.size(), "CONTROL: one gate per fragment scene (%d gates, %d scenes)" % [gates.size(), scenes.size()])
+	assert_eq(_flag_world(str(gates.get("world3_fragment_warden", {}).get("flag", ""))), 4,
+		"CONTROL: the industrial Warden's gate reads as world 4: %s" % str(gates.get("world3_fragment_warden", {})))
+	var offenders: Array = []
+	for id in gates:
+		var boss_world := _flag_world(str(gates[id].get("flag", "")))
+		assert_gt(boss_world, 0, "%s's gate flag %s must name its world" % [id, gates[id].get("flag", "")])
+		var declared := _world_of(scenes.get(id, {}))
+		if declared != boss_world:
+			offenders.append("%s declares world %d, its boss falls in world %d" % [id, declared, boss_world])
+	offenders.sort()
+	assert_eq(offenders, [],
+		("a fragment is the world its boss falls in: the director tints its backdrop by `world` and the gallery files it "
+		+ "there. The four industrial reveals said world 3, so a W4 boss's fragment played a steampunk room to W3's bed. "
+		+ "Offenders: %s") % str(offenders))
 
 
 func test_every_fragment_bed_resolves_in_the_music_manifest() -> void:
