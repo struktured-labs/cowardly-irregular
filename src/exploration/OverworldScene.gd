@@ -531,6 +531,7 @@ func _add_area_transition(trans_name: String, target_map: String, target_spawn: 
 	_setup_transition_collision(trans, Vector2(TILE_SIZE * 2, TILE_SIZE * 6))
 	if mode7_enabled:
 		_reach_the_painted_landmark(trans)
+		trans.painted_landmark_offset = pos - trans.position
 	trans.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(trans)
 
