@@ -588,6 +588,12 @@ def synthesize_take(meta: dict, text: str, seed: int, synth=None) -> bytes:
     return (synth or synthesize)(text, meta["voice"], seed, meta.get("delivery"))
 
 
+def take_cache_name(key: str, seed: int, meta: dict, spoken: str) -> str:
+    """A cached take's file name: everything synthesize_take reads, so an edited line or a re-voiced speaker never reuses old audio."""
+    what = json.dumps([meta.get("voice"), meta.get("delivery"), spoken], sort_keys=True, default=str)
+    return f"{key}_s{seed}_{hashlib.sha256(what.encode()).hexdigest()[:12]}.wav"
+
+
 def wav_duration(path: Path) -> float:
     out = subprocess.check_output([
         "ffprobe", "-v", "error", "-show_entries", "format=duration",
@@ -871,7 +877,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
         best = None
         extra_tried = None
         for seed in SEEDS:
-            wav_path = seed_dir / f"{key}_s{seed}.wav"
+            wav_path = seed_dir / take_cache_name(key, seed, meta, spoken)
             if wav_path.exists() and wav_path.stat().st_size > 1000:
                 print(f"  seed {seed}: reuse {wav_path.name}", flush=True)
             else:
@@ -2476,6 +2482,15 @@ def selftest() -> int:
            {"runway": 5}, {"runway": 5, "audit": True}, {"runway": 0}, {"runway": 5, "boss_scenes": ["next"]}, {"runway": 5, "boss_scenes": ["Arbiter"]})]
          == [["--playlist needs --audit or --audit-barks"], [], [], ["--audit-base needs --audit"], [], ["--say needs --recast"], [], [],
              ["--runway needs --audit or --boss-scenes next"], [], ["--runway needs --audit or --boss-scenes next"], [], ["--runway needs --audit or --boss-scenes next"]]),
+        ("a cached take is reused only for the same words, voice and delivery under its key and seed",
+         (lambda m: take_cache_name("k", 7, m, "twenty") == take_cache_name("k", 7, dict(m), "twenty")
+          and len({take_cache_name("k", 7, m, "twenty"), take_cache_name("k", 7, m, "twenty-four"),
+                   take_cache_name("k", 7, {**m, "voice": "other.wav"}, "twenty"),
+                   take_cache_name("k", 7, {**m, "delivery": {"exaggeration": 0.5}}, "twenty"),
+                   take_cache_name("k", 42, m, "twenty"), take_cache_name("j", 7, m, "twenty")}) == 6)(
+             {"voice": "the_calibrant.wav", "delivery": {"exaggeration": 0.35}})),
+        ("render_jobs names every cached take through take_cache_name, never by key and seed alone",
+         (lambda src: "take_cache_name(key, seed, meta, spoken)" in src and "_s{seed}" not in src)(__import__("inspect").getsource(render_jobs))),
         ("a boss take's source_sha hashes its line, as the recorded ones do",
          _boss_take_sha() == hashlib.sha256(b"Burn.").hexdigest()[:16]),
     ]
