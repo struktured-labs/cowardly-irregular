@@ -124,7 +124,7 @@
       "type": "grant_item",
       "item": "tempos_quarry",
       "name": "Tempo's Quarry",
-      "description": "A calling card, worn at the edges. The Tempo's mark. Grants a small SPD bonus. Tooltip: \"Good run.\""
+      "description": "A calling card, worn at the edges. The Tempo's mark. Tooltip: \"Good run.\""
     },
     {
       "type": "set_flag",

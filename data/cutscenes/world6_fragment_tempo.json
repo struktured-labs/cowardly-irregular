@@ -116,7 +116,7 @@
       "type": "grant_item",
       "item": "world5_fragment_tempo_abstract",
       "name": "Tempo's Gap",
-      "description": "The space between moments where the Tempo of Sequence stood. She was before. Now she is also after. Grants the passive Interval: the bearer acts once before the sequence of each round resolves, outside of turn order. Tooltip: \"Before. And now: after. She finally has both.\""
+      "description": "The space between moments where the Tempo of Sequence stood. She was before. Now she is also after. Tooltip: \"Before. And now: after. She finally has both.\""
     },
     {
       "type": "set_flag",
