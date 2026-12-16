@@ -450,6 +450,9 @@ func _setup_transitions() -> void:
 	## A dungeon builds "default" (its entrance) and no "entrance", so these doors name "default", as W2-W6's do.
 	_add_area_transition("CaveEntrance", "whispering_cave", "default", cave_pos, "Enter Cave")
 	spawn_points["cave_entrance"] = cave_pos + Vector2(TILE_SIZE, 0)  # Path next to cave
+	## One tile east ties Whispering Cave with Castle Harmonia two tiles east, and the castle won; arrive on the grass 2 tiles south instead.
+	if mode7_enabled:
+		spawn_points["cave_entrance"] = cave_pos + Vector2(0, TILE_SIZE * 2)
 
 	# Dragon caves
 	_add_area_transition("IceDragonCave", "ice_dragon_cave", "default",
@@ -458,6 +461,9 @@ func _setup_transitions() -> void:
 		spawn_points.get("shadow_dragon_cave", Vector2.ZERO), "Enter Abyssal Hollow")
 	_add_area_transition("LightningDragonCave", "lightning_dragon_cave", "default",
 		spawn_points.get("lightning_dragon_cave", Vector2.ZERO), "Enter Stormspire")
+	## Drawn 140.6 px north, an arrival ON the Lightning cave stands on Sandrift's painting 4 tiles up; arrive 2 tiles south, on the cave's own.
+	if mode7_enabled and spawn_points.has("lightning_dragon_cave"):
+		spawn_points["lightning_cave_entrance"] = spawn_points.get("lightning_dragon_cave", Vector2.ZERO) + Vector2(0, TILE_SIZE * 2)
 	_add_area_transition("FireDragonCave", "fire_dragon_cave", "default",
 		spawn_points.get("fire_dragon_cave", Vector2.ZERO), "Enter Infernal Grotto")
 	_add_area_transition("BackwardsWarren", "backwards_warren", "default",
