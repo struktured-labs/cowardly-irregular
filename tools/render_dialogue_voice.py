@@ -903,6 +903,8 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
             "duration": round(best["dur"], 3),
             "whisper_heard": best["heard"],
             "whisper_score": round(best["score"], 3),
+            "len_ok": bool(best["ok_len"]),
+            "passes": bool(best["score"] >= 0.95 and best["ok_len"]),
             "lufs": lufs,
             "peak": peak,
             "gain_db": g,
@@ -919,6 +921,26 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
             flush=True,
         )
     return results
+
+
+def weak_picks(results: list[dict]) -> list:
+    """The picks a listener should hear before shipping: under the 0.95 bar, or too short or long for the line."""
+    out = []
+    for r in results:
+        if r.get("passes", True):
+            continue
+        why = [] if r.get("len_ok", True) else [f"length {r['duration']:.2f}s"]
+        if int(r["whisper_score"] * 1000) < 950:
+            why.insert(0, f"heard {int(r['whisper_score'] * 100) / 100:.2f}")  # truncate: a 0.949 must not print as the bar
+        out.append((r["key"], ", ".join(why) or "under the bar", r["whisper_heard"]))
+    return out
+
+
+def render_verdict(results: list[dict]) -> str:
+    weak = weak_picks(results)
+    if not weak:
+        return f"VERDICT    all {len(results)} picks pass (heard >= 0.95, length ok)"
+    return f"VERDICT    {len(weak)} of {len(results)} picks are weak; hear them first: " + "; ".join(f"{k} ({why})" for k, why, _h in weak)
 
 
 def write_report(results: list[dict], skipped: list[dict], out: Path) -> None:
@@ -938,6 +960,12 @@ def write_report(results: list[dict], skipped: list[dict], out: Path) -> None:
         lines.append(f"# below target: these play quieter than {TARGET_LUFS} LUFS even at the capped gain; re-cast or accept")
         for r in quiet:
             lines.append(f"{r['key']}\t{r['line']}\tgain {r['gain_db']:+}\tshort {r['short_of_target_db']} dB")
+    weak = weak_picks(results)
+    if weak:
+        lines.append("")
+        lines.append("# weak picks: no seed reached 0.95 at a fitting length; hear these before shipping")
+        for k, why, heard in weak:
+            lines.append(f"{k}\t{why}\theard {heard!r}")
     if skipped:
         lines.append("")
         lines.append("# fighter lines skipped (ElevenLabs Harry; no paid calls)")
@@ -2164,6 +2192,17 @@ def selftest() -> int:
          and list(insert_beside({"a_00": 1, "c": 4}, "z_00", 9)) == ["a_00", "c", "z_00"]
          and insert_beside({"b_00": 1, "c": 4}, "b_00", 7) == {"b_00": 7, "c": 4}
          and list(insert_beside({"b_00": 1, "c": 4}, "b_00", 7)) == ["b_00", "c"]),
+        ("a render names its weak picks, and only those: under the bar (truncated, so 0.949 is not 0.95) or a misfit length",
+         [(k, why) for k, why, _h in weak_picks([
+             {"key": "a", "passes": True, "len_ok": True, "whisper_score": 1.0, "duration": 2.0, "whisper_heard": "x"},
+             {"key": "b", "passes": False, "len_ok": True, "whisper_score": 0.949, "duration": 2.0, "whisper_heard": "x"},
+             {"key": "c", "passes": False, "len_ok": False, "whisper_score": 0.97, "duration": 9.5, "whisper_heard": "x"},
+             {"key": "d", "passes": False, "len_ok": False, "whisper_score": 0.5, "duration": 0.4, "whisper_heard": "x"}])]
+         == [("b", "heard 0.94"), ("c", "length 9.50s"), ("d", "heard 0.50, length 0.40s")]
+         and render_verdict([{"key": "a", "passes": True}]).startswith("VERDICT    all 1 picks pass")
+         and "2 of 3 picks are weak" in render_verdict([{"key": "a", "passes": True},
+             {"key": "b", "passes": False, "len_ok": True, "whisper_score": 0.9, "duration": 1.0, "whisper_heard": "x"},
+             {"key": "c", "passes": False, "len_ok": False, "whisper_score": 1.0, "duration": 1.0, "whisper_heard": "x"}])),
         ("a passing take keeps looking for EXTRA_SEEDS_AFTER_PASS more", not seed_search_done(0.97, True, True, EXTRA_SEEDS_AFTER_PASS - 1) and seed_search_done(0.97, True, True, EXTRA_SEEDS_AFTER_PASS)),
         ("with nothing passed yet, the search goes on", not seed_search_done(0.9, True, True, None)),
         ("a number heard as digits scores as the words it is", score_heard("Forty-seven complaints. Seven flagged red.", "47 complaints. 7 flagged red.") == 1.0),
@@ -2525,6 +2564,7 @@ def main() -> int:
     results = render_jobs(renderable, args.out)
     write_report(results, skipped, args.out)
     print(f"\nDONE {len(results)} clips -> {args.out}", flush=True)
+    print(render_verdict(results), flush=True)
     if args.apply:
         apply_to_repo(keep_better_takes(results, repo), repo)
     return 0
