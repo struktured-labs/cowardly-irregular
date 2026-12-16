@@ -46,7 +46,9 @@ func _ability_sequence(id: String) -> String:
 
 func test_each_fire_tier_plays_its_own_sequence_in_fires_own_look() -> void:
 	var problems: Array = []
-	for pair in [["fire", "fire_battle"], ["fira", "fira_battle"], ["firaga", "glory_firaga"]]:
+	## Basic Fire plays the dash-slash prototype since struktured's 2026-12-16 ruling; Fira and up keep Fire's own look.
+	assert_eq(_ability_sequence("fire"), "proto_dash_slash", "Fire plays the dash-slash prototype")
+	for pair in [["fira", "fira_battle"], ["firaga", "glory_firaga"]]:
 		assert_eq(_ability_sequence(pair[0]), pair[1], "%s plays %s" % pair)
 		var kinds := _kinds(_seq(pair[1]))
 		for k in kinds:
