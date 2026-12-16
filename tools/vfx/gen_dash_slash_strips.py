@@ -69,9 +69,17 @@ def _crescent(w: int, h: int, a0: float, a1: float, thick: float, colours: list,
     return im
 
 
+## The ramps each layer draws from; "fire" is Fire's own look (struktured 2026-12-16: the dash-slash on Ignis).
+SCHEMES = {
+    "slash": {"edge": "steel", "body": "void", "spark": "spark", "prefix": "dash_slash"},
+    "fire": {"edge": "flame", "body": "ember", "spark": "fire", "prefix": "fire_slash"},
+}
+SCHEME = SCHEMES["slash"]
+
+
 def arc_strip(pal: dict, frames: int = 6, w: int = 72, h: int = 48) -> Image.Image:
-    steel = ramps.steps("steel", 3, pal)
-    void = ramps.steps("void", 4, pal)
+    steel = ramps.steps(SCHEME["edge"], 3, pal)
+    void = ramps.steps(SCHEME["body"], 4, pal)
     colours = [steel[0], steel[1], void[1], void[3]]
     cells = []
     start, end = -10.0, -170.0  # right to left: the party stands right of what it cuts
@@ -84,7 +92,7 @@ def arc_strip(pal: dict, frames: int = 6, w: int = 72, h: int = 48) -> Image.Ima
 
 
 def burst_strip(pal: dict, frames: int = 4, size: int = 40) -> Image.Image:
-    spark = ramps.steps("spark", 4, pal)
+    spark = ramps.steps(SCHEME["spark"], 4, pal)
     cells = []
     c = size / 2
     for i in range(frames):
@@ -115,8 +123,8 @@ def burst_strip(pal: dict, frames: int = 4, size: int = 40) -> Image.Image:
 
 
 def fade_strip(pal: dict, frames: int = 5, w: int = 72, h: int = 48) -> Image.Image:
-    void = ramps.steps("void", 4, pal)
-    steel = ramps.steps("steel", 3, pal)
+    void = ramps.steps(SCHEME["body"], 4, pal)
+    steel = ramps.steps(SCHEME["edge"], 3, pal)
     base = _crescent(w, h, -10.0, -170.0, 9.0, [steel[1], void[1], void[2], void[3]], 1.6)
     src = base.load()
     cells = []
@@ -143,11 +151,14 @@ def fade_strip(pal: dict, frames: int = 5, w: int = 72, h: int = 48) -> Image.Im
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--scheme", choices=sorted(SCHEMES), default="slash")
     args = ap.parse_args()
+    global SCHEME
+    SCHEME = SCHEMES[args.scheme]
     args.out.mkdir(parents=True, exist_ok=True)
     pal = ramps.load_palettes()
     for name, im in (("arc", arc_strip(pal)), ("burst", burst_strip(pal)), ("fade", fade_strip(pal))):
-        p = args.out / f"dash_slash_{name}.png"
+        p = args.out / f"{SCHEME['prefix']}_{name}.png"
         im.save(p)
         print(f"{p}  {im.size[0]}x{im.size[1]}")
 

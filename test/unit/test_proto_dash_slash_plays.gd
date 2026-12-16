@@ -5,6 +5,8 @@ extends GutTest
 
 const SEQ := "res://assets/vfx_proto/proto_dash_slash.json"
 const FX_SRC := "res://src/battle/FractalFX.gd"
+const BattleSceneScript := preload("res://src/battle/BattleScene.gd")
+const FIRE_PALETTE := {"void": "ember", "steel": "flame", "spark": "fire"}
 
 
 func _seq() -> Dictionary:
@@ -106,6 +108,11 @@ func test_the_wired_copy_matches_the_prototype_file() -> void:
 		var q: Dictionary = p.duplicate(true)
 		if str(q.get("layer", "")).begins_with("3 ") or str(q.get("layer", "")).begins_with("6 "):
 			q["origin"] = "caster"
+		## Recoloured as fire (review take 2): the same layers on Fire's own ramps and the fire strips.
+		if FIRE_PALETTE.has(str(q.get("palette", ""))):
+			q["palette"] = FIRE_PALETTE[str(q["palette"])]
+		if q.has("texture"):
+			q["texture"] = str(q["texture"]).replace("/dash_slash_", "/fire_slash_")
 		want.append(q)
 	assert_eq(JSON.stringify(wired.get("phases", [])), JSON.stringify(want), "the prototype's phases, flourish moved to the caster, no lunge")
 	for p in wired.get("phases", []):
@@ -130,4 +137,4 @@ func test_a_fire_cast_still_burns_and_has_a_sequence_to_play() -> void:
 	BattleManager.enemy_party.clear()
 	assert_gt(hp0 - slime.current_hp, 0, "Fire still deals damage")
 	assert_eq(str(AbilityVFX.resolve(JobSystem.get_ability("fire")).get("sequence", "")), "proto_dash_slash", "and resolves to the prototype look")
-	assert_gt(BattleScene.sequence_total("proto_dash_slash"), 0.3, "which BattleScene can time")
+	assert_gt(BattleSceneScript.sequence_total("proto_dash_slash"), 0.3, "which BattleScene can time")

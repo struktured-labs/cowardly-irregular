@@ -274,7 +274,7 @@
     "proto_dash_slash": {
       "id": "proto_dash_slash",
       "take": 2,
-      "label": "PROTOTYPE on Fire (Ignis): the dash-slash layers as a flourish around the casting Mage (no lunge), the hit on the enemy (struktured 2026-12-16)",
+      "label": "PROTOTYPE on Fire (Ignis): the dash-slash layers as a flourish around the casting Mage (no lunge), the hit on the enemy (struktured 2026-12-16); recoloured as fire (review take 2)",
       "clip": {
         "job": "mage",
         "anim": "cast"
@@ -298,7 +298,7 @@
           "at": 0.0,
           "dur": 0.12,
           "scale": 1.6,
-          "palette": "void"
+          "palette": "ember"
         },
         {
           "layer": "2 dash",
@@ -307,7 +307,7 @@
           "dur": 0.12,
           "life": 0.08,
           "width": 0.7,
-          "palette": "void"
+          "palette": "ember"
         },
         {
           "layer": "2 dash",
@@ -335,7 +335,7 @@
           "layer": "3 slash",
           "kind": "frames",
           "at": 0.2,
-          "texture": "res://assets/vfx_proto/dash_slash_arc.png",
+          "texture": "res://assets/vfx_proto/fire_slash_arc.png",
           "hframes": 6,
           "dur": 0.16,
           "fade": 0.06,
@@ -359,7 +359,7 @@
           "dur": 0.1,
           "life": 0.18,
           "size": 0.9,
-          "palette": "steel",
+          "palette": "flame",
           "origin": "caster"
         },
         {
@@ -372,14 +372,14 @@
           "radius": 70,
           "life": 0.3,
           "size": 0.7,
-          "palette": "spark",
+          "palette": "fire",
           "bloom": false
         },
         {
           "layer": "5 impact",
           "kind": "frames",
           "at": 0.22,
-          "texture": "res://assets/vfx_proto/dash_slash_burst.png",
+          "texture": "res://assets/vfx_proto/fire_slash_burst.png",
           "hframes": 4,
           "dur": 0.12,
           "fade": 0.05,
@@ -428,7 +428,7 @@
           "layer": "6 afterglow",
           "kind": "frames",
           "at": 0.36,
-          "texture": "res://assets/vfx_proto/dash_slash_fade.png",
+          "texture": "res://assets/vfx_proto/fire_slash_fade.png",
           "hframes": 5,
           "dur": 0.3,
           "fade": 0.1,
@@ -453,7 +453,7 @@
             10
           ],
           "size": 1.2,
-          "palette": "void",
+          "palette": "ember",
           "drift": [
             0,
             -14
