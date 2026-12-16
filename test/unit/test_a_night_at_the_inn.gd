@@ -24,12 +24,28 @@ func after_each() -> void:
 	if _host and is_instance_valid(_host):
 		_host.free()
 	_host = null
-	GameState.day_phase = _phase_before
+	_restore_clock()
 	InputLockManager.pop_lock(InnRestSequence.LOCK_ID)
 	# Every arm starts the 5.7 s ditty and most never stop it; leave the next file the silence this one found
 	# (cowir-sprites 21863: a derived run's second mixer stall latched in this file).
 	if SoundManager:
 		SoundManager.stop_music()
+
+
+# Through the setter, so the soundscape and lighting hear the band change back; a bare field write would leave them on the old band (found while chasing .905).
+func _restore_clock() -> void:
+	GameState.set_day_phase(_phase_before)
+
+
+func test_the_teardown_tells_the_listeners_the_clock_went_back() -> void:
+	var home_band: String = GameState.get_time_of_day_name()
+	GameState.set_day_phase(0.30 if home_band == "night" else 0.80)
+	assert_ne(GameState.get_time_of_day_name(), home_band, "CONTROL: the clock left the band it will be restored to")
+	watch_signals(GameState)
+	_restore_clock()
+	assert_signal_emitted(GameState, "time_of_day_changed",
+		"restoring the clock across a band must fire time_of_day_changed, or the soundscape stays on the old band")
+	assert_signal_emitted_with_parameters(GameState, "time_of_day_changed", [home_band])
 
 
 func _until_skippable(seq: InnRestSequence) -> bool:

@@ -529,9 +529,23 @@ func _add_area_transition(trans_name: String, target_map: String, target_spawn: 
 	# shorter than 6 tiles no longer reaches the landmark it belongs to. Sandrift became
 	# unenterable. Overlaps are resolved by AreaTransition instead -- nearest destination wins.
 	_setup_transition_collision(trans, Vector2(TILE_SIZE * 2, TILE_SIZE * 6))
+	if mode7_enabled:
+		_reach_the_painted_landmark(trans)
 	trans.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(trans)
 
+
+
+## The painted town or cave is terrain, drawn MODE7_GROUND_DISPLACEMENT_PX south of the player and the door's gate; stretch the box south over the painting and its own tile row.
+const PAINTED_LANDMARK_REACH: float = InteractGeometry.MODE7_GROUND_DISPLACEMENT_PX + TILE_SIZE
+
+
+static func _reach_the_painted_landmark(trans: Area2D) -> void:
+	for c in trans.get_children():
+		if c is CollisionShape2D and (c as CollisionShape2D).shape is RectangleShape2D:
+			var shape: RectangleShape2D = (c as CollisionShape2D).shape
+			shape.size.y += PAINTED_LANDMARK_REACH
+			(c as CollisionShape2D).position.y += PAINTED_LANDMARK_REACH * 0.5
 
 
 func _setup_transition_collision(trans: Area2D, size: Vector2) -> void:
