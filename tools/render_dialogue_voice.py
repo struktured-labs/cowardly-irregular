@@ -175,9 +175,18 @@ def _existing_max(repo: Path, job: str) -> int:
     return mx
 
 
+# --reword KEY=TEXT: a recorded hero line whose dialogue now says TEXT, re-taken under its own key.
+REWORDS: dict = {}
+
+
+def reworded(sfx: dict, rewords: dict) -> dict:
+    """The manifest as a --reword run reads it: each reworded key's line and spoken are its new TEXT, so the dialogue saying TEXT resolves to that key."""
+    return {**sfx, **{k: {**sfx[k], "line": t, "spoken": t} for k, t in rewords.items() if isinstance(sfx.get(k), dict)}}
+
+
 def _manifest_sfx(repo: Path) -> dict:
     path = repo / "data" / "sfx_manifest.json"
-    return json.loads(path.read_text()).get("sfx", {}) if path.exists() else {}
+    return reworded(json.loads(path.read_text()).get("sfx", {}) if path.exists() else {}, REWORDS)
 
 
 # A re-cast replaces only the take; the line, its respelling and its description stay as recorded.
@@ -199,12 +208,14 @@ def recast_record(rec: dict, existing: str, sfx: dict, say: str = "") -> dict:
     return out
 
 
-def recast_entry(old: dict, new: dict, respelled: bool = False) -> dict:
+def recast_entry(old: dict, new: dict, respelled: bool = False, reworded: bool = False) -> dict:
     """The recorded entry with only the take's own fields replaced, plus its respelling when --say gave a new one."""
     entry = dict(old)
     entry.update({k: new[k] for k in RECAST_FIELDS if k in new})
-    if respelled:
+    if respelled or reworded:
         entry["spoken"] = new["spoken"]
+    if reworded:
+        entry["line"] = new["line"]
     return entry
 
 
@@ -219,6 +230,14 @@ def parse_say(items: list) -> dict:
     return out
 
 
+def reword_keys(rewords: dict, recast: frozenset, sfx: dict) -> dict:
+    """--reword's KEY=TEXT, refused unless KEY is a recorded hero line being re-cast."""
+    bad = sorted(k for k in rewords if k not in recast or not k.startswith("hero_line_") or not isinstance(sfx.get(k), dict))
+    if bad:
+        raise SystemExit(f"--reword names keys that are not recorded hero lines being re-cast: {', '.join(bad)}")
+    return rewords
+
+
 def say_for_dialogue(say: dict, recast: frozenset, routed: set) -> dict:
     """Refuses a --say for a key not being re-cast; returns the ones left for the dialogue files (barks and boss lines took theirs)."""
     stray = sorted(set(say) - set(recast))
@@ -228,10 +247,7 @@ def say_for_dialogue(say: dict, recast: frozenset, routed: set) -> dict:
 
 
 def _already_recorded(repo: Path, speaker: str, text: str) -> str:
-    path = repo / "data" / "sfx_manifest.json"
-    if not path.exists():
-        return ""
-    sfx = json.loads(path.read_text()).get("sfx", {})
+    sfx = _manifest_sfx(repo)
     want = " ".join(text.strip().split())
     sp = speaker.strip()
     for k, e in sfx.items():
@@ -1098,7 +1114,7 @@ def apply_to_repo(results: list[dict], repo: Path) -> None:
         dest.write_bytes(src.read_bytes())
         new = manifest_entry(r)
         if r.get("recast") and r["key"] in sfx:
-            sfx[r["key"]] = recast_entry(sfx[r["key"]], new, bool(r.get("respelled")))
+            sfx[r["key"]] = recast_entry(sfx[r["key"]], new, bool(r.get("respelled")), r["key"] in REWORDS)
         else:
             sfx = manifest["sfx"] = insert_beside(sfx, r["key"], new)
         print(f"  wrote {dest.relative_to(repo)}  manifest key {r['key']}", flush=True)
@@ -1111,7 +1127,7 @@ def work_dir(out, repo: Path, name: str) -> Path:
     return Path(out) if out is not None else Path(repo) / "tmp" / name
 
 
-_NO_FLAGS = {"playlist": None, "audit": False, "audit_barks": False, "audit_base": "", "say": [], "recast": "", "runway": None}
+_NO_FLAGS = {"playlist": None, "audit": False, "audit_barks": False, "audit_base": "", "say": [], "reword": [], "recast": "", "runway": None}
 
 
 def orphan_flags(args: argparse.Namespace) -> list:
@@ -1123,6 +1139,8 @@ def orphan_flags(args: argparse.Namespace) -> list:
         out.append("--audit-base needs --audit")
     if args.say and not args.recast:
         out.append("--say needs --recast")
+    if args.reword and not args.recast:
+        out.append("--reword needs --recast")
     if args.runway is not None and not (args.audit or "next" in (getattr(args, "boss_scenes", None) or [])):
         out.append("--runway needs --audit or --boss-scenes next")
     return out
@@ -1141,6 +1159,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--out", type=Path, default=None, help="Working directory for wav/ogg/reports (default: tmp/dialogue-voice-out in --repo)")
     p.add_argument("--repo", type=Path, default=REPO, help="Repo root (defaults to the tree this tool lives in)")
     p.add_argument("--recast", default="", metavar="KEY[,KEY...]", help="Render these already-recorded keys again under their own keys (and only these); --apply replaces the take, keeping the line and its respelling")
+    p.add_argument("--reword", action="append", default=[], metavar="KEY=TEXT", help="With --recast, for a hero line whose dialogue now says TEXT: re-take it under its own key, and --apply records TEXT as its line and spoken")
     p.add_argument("--say", action="append", default=[], metavar="KEY=TEXT", help="With --recast: the engine reads TEXT for KEY instead of its recorded respelling (the take is scored against TEXT; --apply records it as the key's spoken)")
     p.add_argument("--audit-barks", action="store_true", help="Transcribe every party bark (cached in tmp/bark_heard.json by take) and list those that do not say the text their key shows")
     p.add_argument("--playlist", type=Path, default=None, metavar="FILE.m3u", help="With --audit: also write the lines still to listen to as a playlist, in audit order, titled with what each should say")
@@ -1719,6 +1738,43 @@ def bark_heard(repo: Path, sfx: dict, keys: list, cache: Path) -> dict:
         old[k] = {"sha": sha, "heard": out[k]}
         cache.write_text(json.dumps(old, indent=1, ensure_ascii=False) + "\n")
     return out
+
+
+def _exits(fn) -> bool:
+    """True when fn refuses with SystemExit."""
+    try:
+        fn()
+    except SystemExit:
+        return True
+    return False
+
+
+def _a_reworded_line_keeps_its_key() -> bool:
+    """A cutscene now saying NEW for a recorded OLD line: without --reword the key is lost, with it the key is re-taken saying NEW and found."""
+    k, old, new = "hero_line_mage_0005", "After the Warden of the Mainspring fight.", "After the Standing Order fight."
+    with tempfile.TemporaryDirectory(dir=REPO / "tmp") as d:
+        repo = Path(d)
+        (repo / "data" / "cutscenes").mkdir(parents=True)
+        (repo / "data" / "sfx_manifest.json").write_text(json.dumps({"sfx": {k: {"speaker": "Mage", "line": old, "spoken": old, "seed": 7}}}))
+        scene = repo / "data" / "cutscenes" / "s.json"
+        scene.write_text(json.dumps({"id": "s", "steps": [{"speaker": "Mage", "text": new}]}))
+        saved = dict(REWORDS)
+        REWORDS.clear()
+        try:
+            try:
+                extract_jobs([scene], repo, frozenset({k}))
+                lost = False
+            except SystemExit:
+                lost = True
+            REWORDS[k] = new
+            got, _ = extract_jobs([scene], repo, frozenset({k}))
+            found = recast_sources([k], _manifest_sfx(repo), repo / "data") == [scene]
+        except SystemExit:
+            return False
+        finally:
+            REWORDS.clear()
+            REWORDS.update(saved)
+        return lost and found and [(r["existing_key"], r.get("spoken")) for r in got] == [(k, new)]
 
 
 def _cuda_preload_by_path() -> bool:
@@ -2490,14 +2546,24 @@ def selftest() -> int:
              tts_preflight(jobs[:1], lambda u: (200, ok) if u.endswith("/v1/audio/voices") else (404, None)) == ""])(
              [{"job": "x", "meta": {"voice": "a.wav"}}, {"job": "y", "meta": {"voice": "b.wav", "delivery": {"exaggeration": 0.5, "cfg_weight": 0.5}}}],
              {"voices": ["a.wav", "b.wav"]}) == [True] * 8),
+        ("a reworded line is re-taken under its own key, saying its new words", _a_reworded_line_keeps_its_key()),
+        ("--apply of a reworded take records its new line and spoken; a plain re-cast keeps the line",
+         recast_entry({"line": "L", "spoken": "S", "seed": 42}, {"line": "X", "spoken": "Y", "seed": 10}, False, True) == {"line": "X", "spoken": "Y", "seed": 10}
+         and recast_entry({"line": "L", "spoken": "S", "seed": 42}, {"line": "X", "spoken": "Y", "seed": 10}) == {"line": "L", "spoken": "S", "seed": 10}),
+        ("--apply hands a reworded key's rewording to recast_entry",
+         'recast_entry(sfx[r["key"]], new, bool(r.get("respelled")), r["key"] in REWORDS)' in __import__("inspect").getsource(apply_to_repo)),
+        ("--reword refuses a key not being re-cast, not a hero line, or not recorded",
+         all(_exits(lambda r=r: reword_keys(r, frozenset({"hero_line_mage_0005", "boss_line_x_01", "hero_line_mage_0009"}), {"hero_line_mage_0005": {}, "hero_line_mage_0006": {}, "boss_line_x_01": {}}))
+             for r in ({"hero_line_mage_0006": "t"}, {"boss_line_x_01": "t"}, {"hero_line_mage_0009": "t"}))
+         and reword_keys({"hero_line_mage_0005": "t"}, frozenset({"hero_line_mage_0005"}), {"hero_line_mage_0005": {}}) == {"hero_line_mage_0005": "t"}),
         ("a boss line with no recording is refused", _refuses(lambda: boss_recast_jobs(["boss_line_nobody_00"], _BOSS_SFX, _BOSS_TUNE))),
         ("an audit-only or recast-only option without its mode is refused rather than dropped on the way to a render",
          [orphan_flags(argparse.Namespace(**{**_NO_FLAGS, **f})) for f in
           ({"playlist": Path("p.m3u")}, {"playlist": Path("p.m3u"), "audit": True}, {"playlist": Path("p.m3u"), "audit_barks": True},
            {"audit_base": "origin/main"}, {"audit_base": "origin/main", "audit": True}, {"say": ["k=v"]}, {"say": ["k=v"], "recast": "k"}, {},
-           {"runway": 5}, {"runway": 5, "audit": True}, {"runway": 0}, {"runway": 5, "boss_scenes": ["next"]}, {"runway": 5, "boss_scenes": ["Arbiter"]})]
+           {"runway": 5}, {"runway": 5, "audit": True}, {"runway": 0}, {"runway": 5, "boss_scenes": ["next"]}, {"runway": 5, "boss_scenes": ["Arbiter"]}, {"reword": ["k=v"]}, {"reword": ["k=v"], "recast": "k"})]
          == [["--playlist needs --audit or --audit-barks"], [], [], ["--audit-base needs --audit"], [], ["--say needs --recast"], [], [],
-             ["--runway needs --audit or --boss-scenes next"], [], ["--runway needs --audit or --boss-scenes next"], [], ["--runway needs --audit or --boss-scenes next"]]),
+             ["--runway needs --audit or --boss-scenes next"], [], ["--runway needs --audit or --boss-scenes next"], [], ["--runway needs --audit or --boss-scenes next"], ["--reword needs --recast"], []]),
         ("a cached take is reused only for the same words, voice and delivery under its key and seed",
          (lambda m: take_cache_name("k", 7, m, "twenty") == take_cache_name("k", 7, dict(m), "twenty")
           and len({take_cache_name("k", 7, m, "twenty"), take_cache_name("k", 7, m, "twenty-four"),
@@ -2618,6 +2684,7 @@ def main() -> int:
         print(f"{len(near)} cutscene speaker(s) one spelling away from a voiced boss ({sum(n for _, n in near.values())} line(s) play as blips).")
         return 0
     recast = frozenset(k for k in args.recast.split(",") if k)
+    REWORDS.update(reword_keys(parse_say(args.reword), recast, _manifest_sfx(repo)))
     say = parse_say(args.say)
     texts = bark_texts(json.loads((repo / "data" / "job_personas.json").read_text()))
     barks = bark_recast_jobs(sorted(k for k in recast if k.startswith("voice_")), texts, _manifest_sfx(repo))
