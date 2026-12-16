@@ -140,10 +140,6 @@ const DECLARED_ORPHANS := {
 	"boss_ultimate:royal_flush": "magic; the executor deals the damage and the AI decides WHEN: BattleManager._ultimate_action reads it (the charge/release clock, HP gate, chance, cap, cooldown) before any action is queued. Rat King's one spell, struktured 2026-11-30 (t337u)",
 	"boss_ultimate:magma_eruption": "magic; same owner as royal_flush: BattleManager._ultimate_action reads the block (charge turn, chance, cap, cooldown, interrupts) before any action is queued, and the executor deals the damage. Pyrroth's telegraphed eruption, struktured 2026-11-30 (cowir-main 29781)",
 	"bark:cheese_it": "summon; the Cheese It! shout is staged by the boss-line cue boss_line_cave_rat_king_cheese_it, not by this ability key. The executor for type summon never reads `bark`",
-	"effect_chance:bark": "support; effect_chance is read in the physical and magic executors. Support rolls `success_rate` instead, which defaults to 1.0 — so the authored chance is ignored and the effect always lands",
-	"effect_chance:peace_sign": "support; same",
-	"effect_chance:puppy_eyes": "support; same",
-	"effect_chance:lullaby": "song; same, routed to the support executor. The Bard's sleep is authored at 0.6 and lands at 1.0",
 	## ── surfaced 2026-09-16 when the key set stopped being hand-picked ──
 	"trigger:counter": "physical; `trigger: on_hit` has no reader, so Counter is a normal turn action rather than a reaction. The reactive mechanic EXISTS but is monster-only — _trigger_monster_counter returns early unless the counter-er is in enemy_party — so giving the Ninja a real on_hit reaction is new behaviour, not a repair. Its `target_type: last_attacker` is also read nowhere and degrades to the first alive enemy through the live menu's default arm",
 	"trigger:royal_spite": "physical; same as trigger:counter — the Rat King's Royal Spite is reached only by _trigger_monster_counter, never by `trigger`. Authored so AbilityFacts' Triggers row reads as Counter's does (cowir-adhoc 25474)",
