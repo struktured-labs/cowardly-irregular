@@ -210,3 +210,24 @@ func test_the_panel_hugs_its_widest_line() -> void:
 	var slack: float = r.panel_node().size.x - right
 	assert_lt(slack, RecipeReveal.k(RecipeReveal.PAD) * 2.5, "the panel runs %d px past its widest line" % int(slack))
 	r.free()
+
+
+## The reveal waits on a press for as long as the player likes, so a pad plugged in or pulled, a rebind
+## or the Nintendo toggle can land while it is up: the hint is re-derived in place and the reveal stays.
+func test_an_open_reveal_hint_follows_a_pad_or_binding_change() -> void:
+	var r: RecipeReveal = await _reveal(SHORT)
+	var hint: Label = r._texts.get("hint", null)
+	assert_not_null(hint, "CONTROL: the reveal keeps its hint label")
+	if hint == null:
+		return
+	for fire in [func(): InputProfileManager.input_device_changed.emit(true), func(): InputProfileManager.bindings_changed.emit()]:
+		hint.text = "ZZZ_STALE"
+		await get_tree().process_frame
+		assert_eq(hint.text, "ZZZ_STALE", "CONTROL: with nothing fired the sentinel survives")
+		fire.call()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		assert_true(is_instance_valid(r) and not r.is_queued_for_deletion() and not r._dismissing, "a pad change must not free or dismiss the reveal")
+		assert_eq(r._texts.get("hint", null), hint, "the hint was re-derived in place, not rebuilt")
+		assert_eq(hint.text, RecipeReveal.continue_hint(), "a pad or binding change left the recipe reveal's hint naming the old control")
+
