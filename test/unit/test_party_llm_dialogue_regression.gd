@@ -198,10 +198,15 @@ func test_party_personas_trigger_voices_present_for_each_event() -> void:
 ## did not. Restores the PRIOR value rather than a fresh default, so this file cannot mask a
 ## leaker that ran before it.
 var _bm_snapshot: Dictionary = {}
+## LLM and GameState fields the flag-off arm changes; put back in after_each so an abort mid-arm cannot strand them.
+var _llm_saved: Dictionary = {}
+var _counting_model: Node = null
+var _line_listener: Callable = Callable()
 
 
 func before_each() -> void:
 	PartyPersonas._recent_spoken.clear()  # the pick window leaks across FILES; see test_a_voice_store_is_left_as_it_was_found
+	_save_llm_state()
 	var bm: Node = get_node_or_null("/root/BattleManager")
 	if bm == null:
 		return
@@ -218,6 +223,7 @@ func before_each() -> void:
 
 func after_each() -> void:
 	PartyPersonas._recent_spoken.clear()  # the pick window leaks across FILES; see test_a_voice_store_is_left_as_it_was_found
+	_restore_llm_state()
 	var bm: Node = get_node_or_null("/root/BattleManager")
 	if bm == null or _bm_snapshot.is_empty():
 		return
@@ -225,6 +231,40 @@ func after_each() -> void:
 		bm._cleanup_battle()
 	for n in _bm_snapshot:
 		bm.set(str(n), _bm_snapshot[n])
+
+
+func _save_llm_state() -> void:
+	_llm_saved.clear()
+	var gs: Node = get_node_or_null("/root/GameState")
+	var llm: Node = get_node_or_null("/root/LLMService")
+	if gs != null:
+		_llm_saved["flag"] = gs.party_llm_dialogue_enabled
+	if llm != null:
+		_llm_saved["enabled"] = llm.llm_enabled
+		_llm_saved["backends"] = llm._backends.duplicate()
+		_llm_saved["active"] = llm._active_backend
+
+
+func _restore_llm_state() -> void:
+	var gs: Node = get_node_or_null("/root/GameState")
+	var llm: Node = get_node_or_null("/root/LLMService")
+	var bm: Node = get_node_or_null("/root/BattleManager")
+	if bm != null and _line_listener.is_valid() and bm.party_combat_line.is_connected(_line_listener):
+		bm.party_combat_line.disconnect(_line_listener)
+	_line_listener = Callable()
+	if gs != null and _llm_saved.has("flag"):
+		gs.party_llm_dialogue_enabled = _llm_saved["flag"]
+	if llm != null and _llm_saved.has("backends"):
+		llm.llm_enabled = _llm_saved["enabled"]
+		llm._backends.clear()
+		for b in _llm_saved["backends"]:
+			llm._backends.append(b)
+		llm._active_backend = _llm_saved["active"]
+	if _counting_model != null and is_instance_valid(_counting_model):
+		if _counting_model.get_parent() != null:
+			_counting_model.get_parent().remove_child(_counting_model)
+		_counting_model.free()
+	_counting_model = null
 
 
 # ── BattleManager gating ─────────────────────────────────────────────────────
@@ -255,11 +295,8 @@ func test_maybe_fire_party_line_flag_off_speaks_scripted_and_never_asks_the_llm(
 	for entry in PartyPersonas._data["fighter"]["trigger_voices"]["victory"]:
 		scripted.append(str(entry["line"]) if entry is Dictionary else str(entry))
 	assert_gt(scripted.size(), 0, "CONTROL: the fighter has scripted victory lines")
-	var prior_flag: bool = gs.party_llm_dialogue_enabled
-	var prior_enabled: bool = llm.llm_enabled
-	var prior_backends: Array = llm._backends.duplicate()
-	var prior_active = llm._active_backend
 	var model := CountingModel.new()
+	_counting_model = model
 	llm.add_child(model)
 	llm._backends.clear()
 	llm._backends.append(model)
@@ -276,23 +313,15 @@ func test_maybe_fire_party_line_flag_off_speaks_scripted_and_never_asks_the_llm(
 	bm.player_party = typed_party
 	var heard: Array = []
 	var on_line := func(_who, line: String, _key: String) -> void: heard.append(line)
+	_line_listener = on_line
 	bm.party_combat_line.connect(on_line)
 	assert_true(llm.is_available(), "CONTROL: a model is up, so only the flag keeps it out")
 	bm._maybe_fire_party_line(c, "victory", {})
 	await get_tree().process_frame
-	bm.party_combat_line.disconnect(on_line)
 	assert_eq(model.asked, 0, "with the flag off, the LLM is never asked for a party line")
 	assert_eq(heard.size(), 1, "with the flag off, the party still speaks one line")
 	if heard.size() == 1:
 		assert_has(scripted, heard[0], "and it is one of the fighter's scripted victory lines")
-	gs.party_llm_dialogue_enabled = prior_flag
-	llm.llm_enabled = prior_enabled
-	llm._backends.clear()
-	for b in prior_backends:
-		llm._backends.append(b)
-	llm._active_backend = prior_active
-	llm.remove_child(model)
-	model.free()
 
 
 func test_cooldown_dictionary_clears_on_battle_start() -> void:

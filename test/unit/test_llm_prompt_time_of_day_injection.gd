@@ -25,6 +25,20 @@ extends GutTest
 const DP := preload("res://src/llm/DialoguePrompts.gd")
 const DYN_CONV_PATH: String = "res://src/llm/DynamicConversation.gd"
 
+## The clock as this arm found it; put back in after_each so an abort mid-arm cannot leave it moved.
+var _phase_before: float = -1.0
+
+
+func before_each() -> void:
+	var gs: Node = get_node_or_null("/root/GameState")
+	_phase_before = float(gs.day_phase) if gs != null else -1.0
+
+
+func after_each() -> void:
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null and _phase_before >= 0.0 and not is_equal_approx(float(gs.day_phase), _phase_before):
+		gs.set_day_phase(_phase_before)  # through the signal, so the soundscape follows the clock back
+
 
 func _read(path: String) -> String:
 	var f = FileAccess.open(path, FileAccess.READ)
@@ -140,12 +154,10 @@ func test_resolve_time_of_day_reads_gamestate_when_present() -> void:
 	var DC: Script = load(DYN_CONV_PATH)
 	var dc = DC.new()
 	add_child_autofree(dc)
-	var before: float = gs.day_phase
 	for pair in [[0.05, "dawn"], [0.30, "day"], [0.55, "dusk"], [0.80, "night"]]:
 		gs.set_day_phase(pair[0])
 		assert_eq(gs.get_time_of_day_name(), pair[1], "CONTROL: phase %.2f is %s" % [pair[0], pair[1]])
 		assert_eq(dc._resolve_time_of_day(), pair[1], "the NPC prompt reads the clock's band at phase %.2f" % pair[0])
-	gs.set_day_phase(before)  # through the signal, so the soundscape follows the clock back
 
 
 # ── Source-inspection regression pins
