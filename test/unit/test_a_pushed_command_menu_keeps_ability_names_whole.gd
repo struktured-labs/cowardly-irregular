@@ -161,6 +161,33 @@ func test_the_mages_list_stays_whole_when_its_menu_is_pushed_left() -> void:
 	await _judge_pushed("mage")
 
 
+## A push just past the raw threshold: room about 272 px, which holds names at 100% but not necessarily when they scale (cowir-adhoc 35340).
+const MILD_GAP := 250.0
+
+
+func _presets() -> Array:
+	var p: Array = (load("res://src/ui/SettingsMenu.gd") as GDScript).get_script_constant_map().get("TEXT_SIZE_PRESETS", [])
+	assert_gt(p.size(), 1, "FLOOR: SettingsMenu.TEXT_SIZE_PRESETS must hold more than one step (%s)" % [p])
+	return p
+
+
+func test_a_pushed_list_keeps_names_whole_at_every_text_size() -> void:
+	## Names grow with Text Size, so the room a list needs grows with them: judged at every preset, hard and mild pushes.
+	var judged := 0
+	for scale in _presets():
+		GameState.text_size_scale = float(scale)
+		for job in ["rogue", "mage"]:
+			for gap in [PUSHED_GAP, MILD_GAP]:
+				var opened: Array = await _open(job, gap)
+				if opened.is_empty():
+					continue
+				judged += 1
+				assert_eq(_broken_words(opened[1]), [], "%s at %d%%, root %d px right of the enemy panel: no name breaks mid-word" % [job, int(float(scale) * 100.0), int(gap)])
+				(opened[0] as Win98Menu).force_close()
+				await get_tree().process_frame
+	assert_gt(judged, 8, "CONTROL: every preset was judged for both jobs and both pushes (%d)" % judged)
+
+
 func test_at_the_usual_column_the_list_keeps_off_the_enemy_panel() -> void:
 	## CONTROL: the shipped layout at 100% is unchanged; the panel is covered only when the gap is too narrow.
 	var opened: Array = await _open("mage", USUAL_GAP)
