@@ -31,7 +31,7 @@ func test_the_scale_is_a_whole_number_that_covers_the_screen() -> void:
 
 func test_every_layer_is_snes_true() -> void:
 	## Each pixel of every layered backdrop sits on the SNES 15-bit grid (multiples of 8) and is fully opaque or fully clear.
-	var folders: Array = BB.LAYERED_BACKDROPS.values()
+	var folders: Array = BB.all_layered_folders()
 	assert_gt(folders.size(), 1, "FLOOR: more than one terrain has a layered backdrop (%s)" % str(folders))
 	for folder in folders:
 		_judge_folder(str(folder))
@@ -119,21 +119,57 @@ func test_the_clouds_drift_in_whole_pixels_and_the_grass_sways() -> void:
 	assert_ne(grass.frame, f0, "the grass stepped to another frame")
 
 
-func test_a_forest_battle_draws_its_own_layers() -> void:
+func test_the_w1_forest_draws_its_own_layers() -> void:
+	## W1's overworld forest zone and Eldertree: the places the forest was drawn for.
+	for source in ["overworld", "eldertree_village", "eldertree_hollow", "eldertree_grafting_house"]:
+		var root := _layered_root_for(BB.TerrainType.FOREST, source)
+		assert_not_null(root, "a FOREST battle from %s builds the layered backdrop" % source)
+		if root == null:
+			continue
+		var folder := BB.layered_folder_for(BB.TerrainType.FOREST, source)
+		assert_eq(root.get_child_count(), BB.load_layer_spec(folder).get("layers", []).size(), "one sprite per forest layer (%s)" % source)
+		assert_true((root.get_child(0) as Sprite2D).texture.resource_path.contains("w1_forest"), "and they are the forest's (%s)" % source)
+
+
+func test_w2s_park_keeps_its_old_forest() -> void:
+	## W2's Suburban park sends "forest" too; the W1 forest was not drawn for it.
+	for source in ["suburban_overworld", ""]:
+		assert_null(_layered_root_for(BB.TerrainType.FOREST, source), "a FOREST battle from '%s' keeps battle_forest.png" % source)
+	assert_true(BB.layered_folder_for(BB.TerrainType.FOREST, "eldertree_village").contains("w1_forest"), "CONTROL: the W1 forest is still layered")
+
+
+func test_the_w1_cave_draws_its_own_layers() -> void:
+	## Whispering Cave, the Backwards Warren and the Rat King's fight: the three W1 places the cave was drawn for.
+	for source in ["whispering_cave", "backwards_warren", "cave_rat_king"]:
+		var root := _layered_root_for(BB.TerrainType.CAVE, source)
+		assert_not_null(root, "a CAVE battle from %s builds the layered backdrop" % source)
+		if root == null:
+			continue
+		var folder := BB.layered_folder_for(BB.TerrainType.CAVE, source)
+		assert_eq(root.get_child_count(), BB.load_layer_spec(folder).get("layers", []).size(), "one sprite per cave layer (%s)" % source)
+		assert_true((root.get_child(0) as Sprite2D).texture.resource_path.contains("w1_cave"), "and they are the cave's (%s)" % source)
+
+
+func test_every_other_cave_keeps_its_old_backdrop() -> void:
+	## CAVE also covers the dragon caves, W2's Suburban Underground, the dungeon fallback and two dragon fights: none was redrawn.
+	var others := ["lightning_dragon", "shadow_dragon", "ice_dragon_cave", "shadow_dragon_cave", "lightning_dragon_cave",
+		"fire_dragon_cave", "suburban_underground", "contrarian_depths", ""]
+	for source in others:
+		var root := _layered_root_for(BB.TerrainType.CAVE, source)
+		assert_null(root, "a CAVE battle from '%s' keeps the old backdrop" % source)
+	assert_true(BB.layered_folder_for(BB.TerrainType.CAVE, "whispering_cave").contains("w1_cave"), "CONTROL: the W1 cave is still layered")
+
+
+func _layered_root_for(terrain: int, source: String) -> Control:
+	if _bg and is_instance_valid(_bg):
+		_bg.free()
 	_bg = BB.new()
 	add_child(_bg)
 	_bg.size = Vector2(1280, 720)
-	_bg.current_terrain = BB.TerrainType.FOREST
+	_bg.backdrop_source = source
+	_bg.current_terrain = terrain
 	_bg._draw_background_immediate()
-	var root: Control = _bg.get_node_or_null("LayeredBackdrop")
-	assert_not_null(root, "a FOREST battle builds the layered backdrop")
-	if root == null:
-		return
-	var folder: String = str(BB.LAYERED_BACKDROPS.get(BB.TerrainType.FOREST, ""))
-	assert_ne(folder, "", "FLOOR: FOREST has a layered folder")
-	var spec: Dictionary = BB.load_layer_spec(folder)
-	assert_eq(root.get_child_count(), spec.get("layers", []).size(), "one sprite per forest layer")
-	assert_true((root.get_child(0) as Sprite2D).texture.resource_path.contains("w1_forest"), "and they are the forest's, not the plains'")
+	return _bg.get_node_or_null("LayeredBackdrop")
 
 
 func test_another_terrain_keeps_its_own_backdrop() -> void:
