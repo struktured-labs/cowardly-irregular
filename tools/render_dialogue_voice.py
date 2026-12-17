@@ -1039,7 +1039,11 @@ def render_verdict(results: list[dict]) -> str:
     weak = weak_picks(results)
     if not weak:
         return f"VERDICT    all {len(results)} picks pass (heard >= 0.95, length ok)"
-    return f"VERDICT    {len(weak)} of {len(results)} picks are weak; hear them first: " + "; ".join(f"{k} ({why})" for k, why, _h in weak)
+    rows = {r["key"]: r for r in results}
+    ears = {k: mishearing_verdict(str(rows[k].get("spoken") or rows[k].get("line") or ""), heard, rows[k].get("seeds_heard") or [], of_shipped=False)
+            for k, _w, heard in weak}
+    return (f"VERDICT    {len(weak)} of {len(results)} picks are weak; hear them first: " + "; ".join(f"{k} ({why})" for k, why, _h in weak)
+            + "".join(f"\n           {k}: {ears[k]}" for k, _w, _h in weak if ears.get(k)))
 
 
 def write_report(results: list[dict], skipped: list[dict], out: Path) -> None:
@@ -1122,7 +1126,7 @@ def recast_keeps(results: list, olds: dict) -> tuple:
     return keep, held
 
 
-def mishearing_verdict(spoken: str, shipped_heard: str, seeds_heard: list) -> str:
+def mishearing_verdict(spoken: str, shipped_heard: str, seeds_heard: list, of_shipped: bool = True) -> str:
     """Why a held re-take could not beat the shipped one: per look-alike word, one substitute on >= 3/4 of seeds is an ear (Whisper's, or the voice's accent); a scatter is the delivery."""
     out = []
     for w in sorted({a for a, _, _ in look_alikes(spoken, shipped_heard)}):
@@ -1137,7 +1141,7 @@ def mishearing_verdict(spoken: str, shipped_heard: str, seeds_heard: list) -> st
         if n * 4 >= len(subs) * 3:
             said = Counter(x for x in subs if x.rstrip("s") == top).most_common(1)[0][0]
             same = ({a: b for a, b, _ in look_alikes(spoken, shipped_heard)}.get(w) or "").rstrip("s") == top
-            out.append(f"{n} of {len(subs)} seeds heard {w!r} as {said!r}{', as the shipped take does' if same else ''}: "
+            out.append(f"{n} of {len(subs)} seeds heard {w!r} as {said!r}{', as the shipped take does' if same and of_shipped else ''}: "
                        "likely Whisper's ear or the voice's accent, not the take (listen, then --cleared KEY)")
         else:
             out.append(f"no seed ({len(subs)}) said {w!r}; the seeds heard it {len(set(subs))} ways ({', '.join(sorted(set(subs)))}): likely the delivery (try --say KEY=<respelling>)")
@@ -2768,6 +2772,15 @@ def selftest() -> int:
          and "2 of 3 picks are weak" in render_verdict([{"key": "a", "passes": True},
              {"key": "b", "passes": False, "len_ok": True, "whisper_score": 0.9, "duration": 1.0, "whisper_heard": "x"},
              {"key": "c", "passes": False, "len_ok": False, "whisper_score": 1.0, "duration": 1.0, "whisper_heard": "x"}])),
+        ("a weak pick whose seeds all mishear one word the same way is named as an ear, under the verdict; a scatter is named as the delivery",
+         (lambda v: "voice_c: 4 of 4 seeds heard 'loot' as 'lut'" in v and "not the take" in v
+          and "shipped" not in v and "voice_d: no seed (4) said 'tell'" in v and "voice_e:" not in v)(render_verdict([
+             {"key": "voice_c", "passes": False, "len_ok": True, "whisper_score": 0.88, "duration": 1.8, "line": "Amen. And loot.",
+              "whisper_heard": "Amen and Lut.", "seeds_heard": ["Amen and Lut."] * 4},
+             {"key": "voice_d", "passes": False, "len_ok": True, "whisper_score": 0.9, "duration": 1.8, "line": "Got a tell.",
+              "whisper_heard": "Got a fell.", "seeds_heard": ["Got a fell.", "Got a bell.", "Got a well.", "Got a cell."]},
+             {"key": "voice_e", "passes": False, "len_ok": True, "whisper_score": 0.9, "duration": 1.8, "line": "Hi there.",
+              "whisper_heard": "Hi their.", "seeds_heard": []}]))),
         ("a passing take keeps looking for EXTRA_SEEDS_AFTER_PASS more", not seed_search_done(0.97, True, True, EXTRA_SEEDS_AFTER_PASS - 1) and seed_search_done(0.97, True, True, EXTRA_SEEDS_AFTER_PASS)),
         ("with nothing passed yet, the search goes on", not seed_search_done(0.9, True, True, None)),
         ("a number heard as digits scores as the words it is", score_heard("Forty-seven complaints. Seven flagged red.", "47 complaints. 7 flagged red.") == 1.0),
