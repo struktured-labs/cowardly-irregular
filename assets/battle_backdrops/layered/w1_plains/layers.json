@@ -1,0 +1,26 @@
+{
+ "size": [
+  320,
+  180
+ ],
+ "layers": [
+  {
+   "texture": "sky.png"
+  },
+  {
+   "texture": "far.png"
+  },
+  {
+   "texture": "clouds.png",
+   "drift": -2.0
+  },
+  {
+   "texture": "hills.png"
+  },
+  {
+   "texture": "ground.png",
+   "frames": 3,
+   "fps": 1.5
+  }
+ ]
+}

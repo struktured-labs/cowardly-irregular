@@ -1,0 +1,119 @@
+extends GutTest
+## The layered W1 plains backdrop (cowir-main 35258): whole-number scale, nearest filter, 15-bit colours, drifting clouds, swaying grass.
+
+const BB := preload("res://src/battle/BattleBackground.gd")
+const PLAINS_DIR := "res://assets/battle_backdrops/layered/w1_plains/"
+
+var _bg: Control = null
+
+
+func after_each() -> void:
+	if _bg and is_instance_valid(_bg):
+		_bg.free()
+	_bg = null
+
+
+func _spec() -> Dictionary:
+	var spec: Dictionary = BB.load_layer_spec(PLAINS_DIR)
+	assert_false(spec.is_empty(), "FLOOR: %slayers.json loads" % PLAINS_DIR)
+	return spec
+
+
+func test_the_scale_is_a_whole_number_that_covers_the_screen() -> void:
+	var native := Vector2(320, 180)
+	assert_eq(BB.integer_cover_scale(native, Vector2(1280, 720)), 4, "1280x720 is exactly 4x")
+	assert_eq(BB.integer_cover_scale(native, Vector2(1920, 1080)), 6, "1080p is exactly 6x")
+	assert_eq(BB.integer_cover_scale(native, Vector2(1366, 768)), 5, "an odd laptop size rounds UP so nothing shows at the edge")
+	for vp in [Vector2(1280, 720), Vector2(1366, 768), Vector2(1600, 900), Vector2(800, 600)]:
+		var s: int = BB.integer_cover_scale(native, vp)
+		assert_true(native.x * s >= vp.x and native.y * s >= vp.y, "%s covers %s at %dx" % [native, vp, s])
+
+
+func test_every_layer_is_snes_true() -> void:
+	## Each pixel sits on the SNES 15-bit grid (multiples of 8) and is fully opaque or fully clear.
+	var spec := _spec()
+	var w := int(spec["size"][0])
+	var h := int(spec["size"][1])
+	var checked := 0
+	for layer in spec.get("layers", []):
+		var path: String = PLAINS_DIR + str(layer["texture"])
+		var img := Image.load_from_file(ProjectSettings.globalize_path(path))
+		assert_not_null(img, "%s loads" % path)
+		if img == null:
+			continue
+		assert_eq(img.get_size(), Vector2i(w * int(layer.get("frames", 1)), h), "%s is native size, one cell per frame" % path)
+		var off_grid := 0
+		var half_alpha := 0
+		for y in range(0, img.get_height(), 3):
+			for x in range(0, img.get_width(), 3):
+				var c := img.get_pixel(x, y)
+				var a8 := int(round(c.a * 255.0))
+				if a8 != 0 and a8 != 255:
+					half_alpha += 1
+				if a8 == 255:
+					for v in [c.r8, c.g8, c.b8]:
+						if v % 8 != 0:
+							off_grid += 1
+		assert_eq(off_grid, 0, "%s: every colour is on the 15-bit grid" % path)
+		assert_eq(half_alpha, 0, "%s: no half-transparent pixels" % path)
+		checked += 1
+	assert_eq(checked, spec.get("layers", []).size(), "CONTROL: every layer was read")
+
+
+func _plains_background() -> Control:
+	_bg = BB.new()
+	add_child(_bg)
+	_bg.size = Vector2(1280, 720)
+	_bg.current_terrain = BB.TerrainType.PLAINS
+	_bg._draw_background_immediate()
+	return _bg
+
+
+func test_a_plains_battle_draws_the_layers_whole_and_nearest() -> void:
+	var bg := _plains_background()
+	var root: Control = bg.get_node_or_null("LayeredBackdrop")
+	assert_not_null(root, "a PLAINS battle builds the layered backdrop")
+	if root == null:
+		return
+	assert_eq(root.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST, "nearest filtering, no smoothing")
+	var sprites := root.get_children()
+	assert_eq(sprites.size(), _spec()["layers"].size(), "one sprite per layer, in layers.json order")
+	for sp in sprites:
+		assert_eq(sp.scale.x, floorf(sp.scale.x), "%s draws at a whole-number scale" % sp.texture.resource_path)
+		assert_eq(sp.scale.x, sp.scale.y, "square pixels")
+		assert_eq(sp.position, sp.position.floor(), "it sits on whole screen pixels")
+
+
+func test_the_clouds_drift_in_whole_pixels_and_the_grass_sways() -> void:
+	var bg := _plains_background()
+	var root: Control = bg.get_node_or_null("LayeredBackdrop")
+	assert_not_null(root, "FLOOR: the layered backdrop was built")
+	if root == null:
+		return
+	var clouds: Sprite2D = null
+	var grass: Sprite2D = null
+	for sp in root.get_children():
+		if sp.region_enabled:
+			clouds = sp
+		elif sp.hframes > 1:
+			grass = sp
+	assert_not_null(clouds, "a drifting layer exists")
+	assert_not_null(grass, "a framed layer exists")
+	if clouds == null or grass == null:
+		return
+	var x0 := clouds.region_rect.position.x
+	var f0 := grass.frame
+	bg._process(1.5)
+	assert_ne(clouds.region_rect.position.x, x0, "the clouds moved")
+	assert_eq(clouds.region_rect.position.x, floorf(clouds.region_rect.position.x), "by whole native pixels")
+	assert_ne(grass.frame, f0, "the grass stepped to another frame")
+
+
+func test_another_terrain_keeps_its_own_backdrop() -> void:
+	## CONTROL: only terrains with a layered folder take this path.
+	_bg = BB.new()
+	add_child(_bg)
+	_bg.size = Vector2(1280, 720)
+	_bg.current_terrain = BB.TerrainType.COAST
+	_bg._draw_background_immediate()
+	assert_null(_bg.get_node_or_null("LayeredBackdrop"), "COAST still draws its painted backdrop")
