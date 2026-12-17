@@ -1,10 +1,10 @@
 {
   "id": "world2_chapter3",
-  "title": "Garage Sales and Other Hazards",
+  "title": "Nobody at the Crosswalk",
   "world": 2,
   "trigger": "world2_warden_aftermath",
   "background": "suburban_park",
-  "description": "The garage sale on Oak Street. An enchanted sweater, a ceramic rooster, a garden gnome, and a bread maker with unresolved ambitions. Everything must go. It doesn't say it has to be easy.",
+  "description": "The crossing is unguarded, and Maple Heights starts slipping off its schedule: a late sprinkler, a mail route walked twice, a carrier who no longer knows which side of the street comes first. On Oak Street, a card table comes out of a garage.",
   "steps": [
     {
       "type": "letterbox_in",
@@ -22,35 +22,104 @@
     {
       "type": "narration",
       "lines": [
-        "The garage sale on Oak Street had a sign: EVERYTHING MUST GO.",
-        "The tables were covered with the detritus of suburban accumulation. Behind them, an older woman in a floral dress sat in a lawn chair reading a paperback, the entirety of her garage laid out for the neighborhood's consideration.",
-        "A portable radio played an oldies station with the low volume of something that was always on, had always been on, would always be on."
+        "The crosswalk was empty. Not empty the way it had always been empty. Empty the way a chair is empty after someone has stood up from it.",
+        "Down the block, a sprinkler came on four minutes late. No one in Maple Heights had ever seen a sprinkler come on late. Several people came outside to look at it."
       ]
     },
     {
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Garage Sale Woman",
-          "text": "Half off everything. Cash only. No returns.",
-          "theme": "mysterious",
-          "portrait": "mysterious"
-        },
-        {
-          "speaker": "Cleric",
-          "text": "I'm just going to look.",
-          "theme": "cleric",
-          "portrait": "cleric"
+          "speaker": "Mage",
+          "text": "The sprinklers are off schedule.",
+          "theme": "mage",
+          "portrait": "mage"
         },
         {
           "speaker": "Rogue",
-          "text": "Don't touch anything.",
+          "text": "Everything's off schedule. The mail carrier just walked past the same house twice.",
           "theme": "rogue",
           "portrait": "rogue"
         },
         {
           "speaker": "Cleric",
-          "text": "It's a garage sale. I'm allowed to touch things.",
+          "text": "She held this whole street together, and nobody knew she was doing it.",
+          "theme": "cleric",
+          "portrait": "cleric"
+        },
+        {
+          "speaker": "Fighter",
+          "text": "She held it in place. That's not the same thing.",
+          "theme": "fighter",
+          "portrait": "fighter"
+        },
+        {
+          "speaker": "Bard",
+          "text": "It is from the inside, I'd guess.",
+          "theme": "bard",
+          "portrait": "bard"
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.5
+    },
+    {
+      "type": "narration",
+      "text": "The Mail Carrier stood at the corner with a letter in each hand, reading the two addresses as if one of them might change its mind."
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Mail Carrier",
+          "text": "Was that you? At the crossing?",
+          "theme": "elder",
+          "portrait": "elder"
+        },
+        {
+          "speaker": "Rogue",
+          "text": "Depends what happened at the crossing.",
+          "theme": "rogue",
+          "portrait": "rogue"
+        },
+        {
+          "speaker": "Mail Carrier",
+          "text": "Nothing. That's the trouble. Thirty years, nothing ever happened at that crossing. Now nothing is happening there on purpose.",
+          "theme": "elder",
+          "portrait": "elder"
+        },
+        {
+          "speaker": "Mail Carrier",
+          "text": "I've walked this route since before the houses. Today I don't know which side of the street I start on.",
+          "theme": "elder",
+          "portrait": "elder"
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "duration": 0.4
+    },
+    {
+      "type": "dialogue",
+      "lines": [
+        {
+          "speaker": "Mage",
+          "text": "If routine was holding the suburb together, the suburb is about to find out what it does without it.",
+          "theme": "mage",
+          "portrait": "mage"
+        },
+        {
+          "speaker": "Bard",
+          "text": "Some of it will try very hard to stay exactly the same.",
+          "theme": "bard",
+          "portrait": "bard"
+        },
+        {
+          "speaker": "Cleric",
+          "text": "And some of it will put everything it owns on a table in the driveway.",
           "theme": "cleric",
           "portrait": "cleric"
         }
@@ -62,164 +131,7 @@
     },
     {
       "type": "narration",
-      "text": "She picked up a sweater. The sweater resisted. Not with the passive resistance of a sweater that has tangled on something. With the active resistance of a sweater that has decided it does not want to leave."
-    },
-    {
-      "type": "wait",
-      "duration": 0.4
-    },
-    {
-      "type": "dialogue",
-      "lines": [
-        {
-          "speaker": "Cleric",
-          "text": "I probably shouldn't have touched the sweater.",
-          "theme": "cleric",
-          "portrait": "cleric"
-        },
-        {
-          "speaker": "Rogue",
-          "text": "No one told us about the sweater.",
-          "theme": "rogue",
-          "portrait": "rogue"
-        },
-        {
-          "speaker": "Garage Sale Woman",
-          "text": "The sign says everything must go. It doesn't say it has to be easy.",
-          "theme": "mysterious",
-          "portrait": "mysterious"
-        }
-      ]
-    },
-    {
-      "type": "wait",
-      "duration": 0.2
-    },
-    {
-      "type": "screen_shake",
-      "duration": 0.3,
-      "intensity": 3.0
-    },
-    {
-      "type": "narration",
-      "text": "The garden gnome, which had been at the far end of the table, was now directly in front of the Rogue. Its smile was technically a smile in the same way that a trapdoor is technically a floor."
-    },
-    {
-      "type": "dialogue",
-      "lines": [
-        {
-          "speaker": "Rogue",
-          "text": "I was looking at that gnome. Earlier. I was wondering about the smile.",
-          "theme": "rogue",
-          "portrait": "rogue"
-        },
-        {
-          "speaker": "Mage",
-          "text": "The ceramic rooster is also moving. And the mixing bowls. And \u2014 why is the bread maker doing that.",
-          "theme": "mage",
-          "portrait": "mage"
-        },
-        {
-          "speaker": "Fighter",
-          "text": "The bread maker has apparently decided this is its moment.",
-          "theme": "fighter",
-          "portrait": "fighter"
-        },
-        {
-          "speaker": "Bard",
-          "text": "I have a lot of questions about the bread maker.",
-          "theme": "bard",
-          "portrait": "bard"
-        }
-      ]
-    },
-    {
-      "type": "screen_shake",
-      "duration": 0.2,
-      "intensity": 4.0
-    },
-    {
-      "type": "narration",
-      "text": "The garden gnome lunged. What followed was a full engagement with four enchanted garage sale items across a cluttered suburban driveway, which required more spatial awareness than any of the cave fights had."
-    },
-    {
-      "type": "narration",
-      "text": "The ceramic rooster's pecking attack was technically weaker than most cave goblins, but it was ceramic and therefore could not be persuaded to stop by being spoken to. The mixing bowls operated in formation. The gnome was fast in the specific way of things that should not be fast, which is to say startlingly."
-    },
-    {
-      "type": "narration",
-      "text": "The Rogue solved the mixing bowl formation problem by the simple expedient of stacking them in a different order, which seemed to break the enchantment. The sweater, finally, let go."
-    },
-    {
-      "type": "wait",
-      "duration": 0.5
-    },
-    {
-      "type": "dialogue",
-      "lines": [
-        {
-          "speaker": "Garage Sale Woman",
-          "text": "You can keep the sweater. You earned it.",
-          "theme": "mysterious",
-          "portrait": "mysterious"
-        }
-      ]
-    },
-    {
-      "type": "wait",
-      "duration": 0.4
-    },
-    {
-      "type": "narration",
-      "text": "She had not looked up during any of this. The Cleric examined the sweater. It was warm. It had a small embroidered bear on the pocket. It was, all things considered, quite nice."
-    },
-    {
-      "type": "dialogue",
-      "lines": [
-        {
-          "speaker": "Cleric",
-          "text": "Is everything here enchanted?",
-          "theme": "cleric",
-          "portrait": "cleric"
-        },
-        {
-          "speaker": "Garage Sale Woman",
-          "text": "Not everything. Some of it is just old. The trick is knowing which is which before you pick it up.",
-          "theme": "mysterious",
-          "portrait": "mysterious"
-        },
-        {
-          "speaker": "Garage Sale Woman",
-          "text": "The bread maker came with the house. I stopped questioning it.",
-          "theme": "mysterious",
-          "portrait": "mysterious"
-        },
-        {
-          "speaker": "Mage",
-          "text": "What was it doing before we arrived?",
-          "theme": "mage",
-          "portrait": "mage"
-        },
-        {
-          "speaker": "Garage Sale Woman",
-          "text": "Waiting.",
-          "theme": "mysterious",
-          "portrait": "mysterious"
-        }
-      ]
-    },
-    {
-      "type": "wait",
-      "duration": 0.6
-    },
-    {
-      "type": "narration",
-      "text": "The Cleric kept the sweater. They moved on."
-    },
-    {
-      "type": "give_item",
-      "item": "enchanted_sweater",
-      "quantity": 1
+      "text": "On Oak Street, someone was already carrying a card table out of a garage."
     },
     {
       "type": "set_flag",
