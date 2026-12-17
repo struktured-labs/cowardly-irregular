@@ -1,7 +1,7 @@
 extends GutTest
 
 ## PROTOTYPE (proto/ai-vfx-skillset): the layered dash-slash in assets/vfx_proto/ plays on the real FractalFX path.
-## Wired to Fire (Ignis) for struktured to play; this proves the sequence, its strips and its layers are sound.
+## Played on Fire in .910; struktured ruled it less flashy than Fire's own look, so it is kept but unwired (2026-12-16).
 
 const SEQ := "res://assets/vfx_proto/proto_dash_slash.json"
 const FX_SRC := "res://src/battle/FractalFX.gd"
@@ -86,17 +86,21 @@ func test_it_plays_headless_and_draws_every_strip() -> void:
 		assert_true(drawn.has(n), "%s was drawn (drew: %s)" % [n, str(drawn.keys())])
 
 
-func test_fire_plays_the_dash_slash_and_only_its_look_changed() -> void:
+func test_fire_keeps_its_own_look_and_nothing_plays_the_prototype() -> void:
+	## A VFX replaces an existing look only after beating it side by side (struktured 2026-12-16).
 	var abilities = JSON.parse_string(FileAccess.get_file_as_string("res://data/abilities.json"))
+	assert_gt(abilities.size(), 100, "CONTROL: abilities.json was read")
 	var fire: Dictionary = abilities.get("fire", {})
-	assert_eq(str(fire.get("vfx", {}).get("sequence", "")), "proto_dash_slash", "Fire names the prototype sequence")
-	## Visual only: Fire's numbers as they were before the prototype (main f110a9ebe).
+	assert_eq(str(fire.get("vfx", {}).get("sequence", "")), "fire_battle", "Fire plays its own look, fire_battle")
 	assert_eq([int(fire.get("mp_cost", 0)), float(fire.get("damage_multiplier", 0)), str(fire.get("element", "")), str(fire.get("target_type", ""))],
 		[8, 2.0, "fire", "single_enemy"], "Fire's cost, power, element and targeting are unchanged")
-	assert_ne(str(abilities.get("fira", {}).get("vfx", {}).get("sequence", "")), "proto_dash_slash", "Fira keeps its own look")
+	for id in abilities:
+		var a = abilities[id]
+		if a is Dictionary and a.get("vfx") is Dictionary:
+			assert_ne(str(a["vfx"].get("sequence", "")), "proto_dash_slash", "%s plays the unwired prototype" % id)
 
 
-func test_the_wired_copy_matches_the_prototype_file() -> void:
+func test_the_kept_copy_matches_the_prototype_file() -> void:
 	## The game reads data/vfx_sequences.json; the clip tool and the review pass read the asset file. They must not drift.
 	var wired: Dictionary = FractalFX.load_sequence("proto_dash_slash")
 	assert_false(wired.is_empty(), "CONTROL: the game can load the sequence by id")
@@ -121,8 +125,8 @@ func test_the_wired_copy_matches_the_prototype_file() -> void:
 			assert_eq(str(p.get("origin", "target")), "target", "the hit lands on the enemy: %s" % p.get("kind"))
 
 
-func test_a_fire_cast_still_burns_and_has_a_sequence_to_play() -> void:
-	## Smoke: the live executor casts Fire as before, and BattleScene finds a playable sequence for it.
+func test_a_fire_cast_still_burns_and_the_kept_prototype_still_times() -> void:
+	## Smoke: the live executor casts Fire as before with its own look; the kept sequence stays playable.
 	var mage := Combatant.new()
 	mage.initialize({"name": "Mage", "max_hp": 500, "max_mp": 99, "attack": 10, "defense": 10, "magic": 60, "speed": 10})
 	add_child_autofree(mage)
@@ -136,5 +140,5 @@ func test_a_fire_cast_still_burns_and_has_a_sequence_to_play() -> void:
 	BattleManager.player_party.clear()
 	BattleManager.enemy_party.clear()
 	assert_gt(hp0 - slime.current_hp, 0, "Fire still deals damage")
-	assert_eq(str(AbilityVFX.resolve(JobSystem.get_ability("fire")).get("sequence", "")), "proto_dash_slash", "and resolves to the prototype look")
-	assert_gt(BattleSceneScript.sequence_total("proto_dash_slash"), 0.3, "which BattleScene can time")
+	assert_eq(str(AbilityVFX.resolve(JobSystem.get_ability("fire")).get("sequence", "")), "fire_battle", "and resolves to its own look")
+	assert_gt(BattleSceneScript.sequence_total("proto_dash_slash"), 0.3, "the kept prototype can still be timed")
