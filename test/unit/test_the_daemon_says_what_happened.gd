@@ -48,7 +48,7 @@ func test_every_outcome_the_request_path_sets_has_a_line() -> void:
 	# half the outcomes -- @cowir-adhoc measured that exact shape costing 55% of a corpus under a
 	# `> 500` control. A broken parser now reds with the missing name, and a NEW status is still
 	# caught by the line arm below, which runs over whatever the derivation returns.
-	for known in ["failed_no_tree", "failed_unavailable", "failed_fallback", "awaiting_llm", "proposed", "failed_bad_index"]:
+	for known in ["failed_no_tree", "failed_unavailable", "failed_dialogue_off", "failed_fallback", "awaiting_llm", "proposed", "failed_bad_index"]:
 		assert_true(statuses.has(known),
 			"CONTROL: the derivation missed %s, so this arm judges a subset of the outcomes" % known)
 	# EXEMPT, not skipped silently: :93 requires awaiting_llm to stay EMPTY because it is the
@@ -74,6 +74,7 @@ func test_every_outcome_the_request_path_sets_has_a_line() -> void:
 func test_a_failure_line_names_the_trigger_and_the_reason() -> void:
 	for pair in [["failed_no_tree", "no scene tree"],
 			["failed_unavailable", "no LLM backend"],
+			["failed_dialogue_off", "Dynamic Dialogue is off"],
 			["failed_fallback", "not usable"]]:
 		var line: String = Daemon.outcome_line("party_wipe", str(pair[0]))
 		assert_string_contains(line, "party_wipe", "%s must name the trigger that produced nothing" % str(pair[0]))

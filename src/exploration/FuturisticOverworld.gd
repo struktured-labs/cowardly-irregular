@@ -590,6 +590,9 @@ func _setup_transitions() -> void:
 		forward_portal.position += Vector2(0, InteractGeometry.ENTRANCE_BOX_MODE7.y)
 		forward_portal.position += Vector2(0, InteractGeometry.MODE7_TRIGGER_Y_OFFSET)  # W1 log-warp recipe (audit defect #1)
 		_setup_transition_collision(forward_portal, InteractGeometry.ENTRANCE_BOX_MODE7)
+		## The one-box-south move above put this box on the old fixed arrival from W6, so derive it from the box it must clear.
+		spawn_points["from_abstract"] = InteractGeometry.arrival_clear_of(
+			forward_portal.position, InteractGeometry.ENTRANCE_BOX_MODE7, float(MAP_HEIGHT * TILE_SIZE))
 		forward_portal.transition_triggered.connect(_on_transition_triggered)
 		transitions.add_child(forward_portal)
 

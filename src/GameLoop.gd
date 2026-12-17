@@ -5993,6 +5993,8 @@ func _start_battle_async(specific_enemies: Array = [], is_encounter: bool = fals
 		for k in battle_scene.autogrind_enemy_data.size():
 			battle_scene.autogrind_enemy_data[k]["id"] = "hero_mimic_%d" % k  # each is its own copy: no lettered duplicate suffix
 
+	# The place this fight comes from: a boss fight by its boss, anything else by the map
+	battle_scene.set_backdrop_source(str(enemy_ids[0]) if has_enemies and not is_encounter else _current_map_id)
 	# Route enemies to the correct BattleScene property
 	if has_enemies and is_encounter:
 		# Random encounter from exploration — use encounter_enemies path
@@ -7836,6 +7838,7 @@ func _start_autogrind_battle(enemy_data: Array) -> void:
 	battle_scene.managed_by_game_loop = true
 	battle_scene.set_party(party)
 	battle_scene.autogrind_enemy_data = enemy_data
+	battle_scene.set_backdrop_source(_current_map_id)
 	battle_scene.set_terrain(_current_terrain)
 
 	add_child(battle_scene)
