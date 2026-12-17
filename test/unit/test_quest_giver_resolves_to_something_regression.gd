@@ -38,7 +38,6 @@ const UNWIRED_BY_DESIGN := [
 	# name-slug fallback had been resolving them to shift_foreman_grix etc. instead.
 	# C -- no candidate NPC exists yet
 	"rat_patrol_junction",
-	"madame_orrery_w6",
 ]
 
 

@@ -405,6 +405,20 @@ static func setup_trigger_collision(area: Area2D, size: Vector2, offset: Vector2
 ## claimed "the cells already holding something a player can interact with". Measured 2026-10-13:
 ## ten press contests across Frosthold, NodePrime and Vertex where an authored examine lost its
 ## prose to the save crystal, none of them visible to that scan.
+## A painted town is terrain, drawn MODE7_GROUND_DISPLACEMENT_PX south of the player: stretch the door's box south to its tile row below the painting (as W1 does) and rank presses by the painting.
+static func reach_painted_landmark(trans: Area2D, landmark: Vector2) -> void:
+	var bottom := landmark.y + MODE7_GROUND_DISPLACEMENT_PX + TILE
+	for c in trans.get_children():
+		if c is CollisionShape2D and (c as CollisionShape2D).shape is RectangleShape2D:
+			var cs := c as CollisionShape2D
+			var shape := cs.shape as RectangleShape2D
+			var grow := bottom - (trans.position.y + cs.position.y + shape.size.y * 0.5)
+			if grow > 0.0:
+				shape.size.y += grow
+				cs.position.y += grow * 0.5
+	trans.set("painted_landmark_offset", landmark - trans.position)
+
+
 static func occupied_cells(root: Node, tile: float, except: Node = null) -> Array:
 	var out: Array = []
 	if root == null:

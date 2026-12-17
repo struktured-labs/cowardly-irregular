@@ -586,6 +586,8 @@ func _setup_transitions() -> void:
 	brasston_trans.position = spawn_points.get("brasston_entrance", Vector2(176, 848))
 	brasston_trans.position += Vector2(0, InteractGeometry.MODE7_TRIGGER_Y_OFFSET)  # W1 log-warp recipe (audit defect #1)
 	_setup_transition_collision(brasston_trans, InteractGeometry.ENTRANCE_BOX_MODE7)
+	if mode7_enabled:
+		InteractGeometry.reach_painted_landmark(brasston_trans, spawn_points.get("brasston_entrance", brasston_trans.position))
 	brasston_trans.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(brasston_trans)
 
