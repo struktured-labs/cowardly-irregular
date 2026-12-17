@@ -250,7 +250,7 @@ func _place_signposts() -> void:
 		# Steam pipe area
 		{"pos": Vector2(16, 35), "text": "← Steam Pipes · watch the vents"},
 		# Steampunk Mechanism dungeon
-		{"pos": Vector2(46, 30), "text": "↓ The Grand Mechanism — dungeon ⚙"},
+		{"pos": Vector2(48, 28), "text": "↓ The Grand Mechanism — dungeon ⚙"},
 	]
 	for s in signs:
 		var post = Signpost.new()
