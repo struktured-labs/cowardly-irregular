@@ -86,6 +86,8 @@ const BATTLE_FX_FLAGS := [
 ]
 var dash_always_on: bool = false  # Item 9: dash without holding the button
 var llm_enabled: bool = not OS.has_feature("web")  # Wave C: dynamic dialogue toggle (off by default on web)
+## The master switch: LLMService.is_available() is false without it; test_dynamic_dialogue_says_it_is_the_master_switch.
+const DYNAMIC_DIALOGUE_DESCRIPTION := "Master switch for every LLM feature: NPC talk, boss lines, and each LLM option below need it ON"
 var boss_llm_strategy_enabled: bool = false  # Phase 1 boss-AI strategic-intent toggle (opt-in)
 var party_llm_dialogue_enabled: bool = false  # Party LLM combat-line toggle (opt-in)
 var llm_custom_backend_enabled: bool = false  # tick 40: BYOK master switch (opt-in; web build hides entirely)
@@ -552,7 +554,7 @@ func _build_ui() -> void:
 	var llm_idx: int = _settings_items.size()
 	var llm_item = _create_toggle_setting(
 		"Dynamic Dialogue (experimental)",
-		"Let an LLM steer NPC conversation lines",
+		DYNAMIC_DIALOGUE_DESCRIPTION,
 		llm_enabled,
 		llm_idx
 	)
