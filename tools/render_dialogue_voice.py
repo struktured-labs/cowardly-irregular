@@ -258,6 +258,35 @@ def _already_recorded(repo: Path, speaker: str, text: str) -> str:
     return ""
 
 
+def unvoiced_speakers(files: list, repo: Path) -> dict:
+    """Speaker -> line count for every non-party speaker in these files: this tool voices only the party (bosses go by --boss-scenes)."""
+    names = load_party_speakers(repo)
+    out: dict = {}
+    for path in files:
+        lines: list = []
+        walk_speaker_text(json.loads(Path(path).read_text()), lines)
+        for speaker, text in lines:
+            if speaker.strip() and not party_job_for(speaker, names) and not is_ellipsis_only(text):
+                out[speaker.strip()] = out.get(speaker.strip(), 0) + 1
+    return out
+
+
+def unvoiced_note(who: dict) -> str:
+    return (f"not voiced here: {sum(who.values())} line(s) from {', '.join(f'{k} x{n}' for k, n in sorted(who.items()))}"
+            " (a boss goes by --boss-scenes; any other speaker stays text)") if who else ""
+
+
+def _unvoiced_case() -> bool:
+    """A Mage line, two Mail Carrier lines, a Busker (the steampunk Bard) and an Elder ellipsis: only the Mail Carrier is unvoiced."""
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d, "c.json")
+        f.write_text(json.dumps({"steps": [{"speaker": "Mage", "text": "Hi."}, {"speaker": "Mail Carrier", "text": "Was that you?"},
+                                           {"speaker": "Mail Carrier", "text": "Nothing."}, {"speaker": "Busker", "text": "La."},
+                                           {"speaker": "Elder", "text": "..."}]}))
+        return (unvoiced_speakers([f], REPO) == {"Mail Carrier": 2}
+                and unvoiced_note({"Mail Carrier": 2}).startswith("not voiced here: 2 line(s) from Mail Carrier x2") and unvoiced_note({}) == "")
+
+
 def extract_jobs(files: list[Path], repo: Path, recast: frozenset = frozenset(), say: dict = None) -> tuple[list[dict], list[dict]]:
     say = say or {}
     if set(say) - set(recast):
@@ -2841,6 +2870,8 @@ def selftest() -> int:
         ("the exact name, a titled name and a stranger are not near names", near_name_speakers({"boss_line_t_00": {"speaker": "Tempo", "line": "Go."}}, {"s": [{"speaker": "Tempo", "text": "a"}, {"speaker": "Old Tempo", "text": "b"}, {"speaker": "Milo", "text": "c"}]}) == {}),
         ("the same line from another speaker is not shadowed", shadowed_lines({"a": {"speaker": "Mage", "line": "Go."}, "b": {"speaker": "Bard", "line": "Go."}}) == []),
         ("a rewritten boss line is unreached", unreached_lines({"boss_line_a_02": {"line": "Burn."}}, authored_from({"d": ["Pyrroth: Freeze."]})) == ["boss_line_a_02"]),
+        ("the extract names every speaker it does not voice, with a count, and none of the party's",
+         _unvoiced_case() and (lambda t: "print(unvoiced_note(unvoiced_speakers(files, repo)), flush=True)" in t)((lambda u: u[u.find("\ndef main("):])(Path(__file__).read_text()))),
         ("--drop-unreached deletes only what no dialogue reaches, never an ElevenLabs take, and keeps a file another key still names",
          _drop_unreached_case()),
         ("a doubled space does not unreach a recording", unreached_lines({"hero_line_a_0001": {"line": "One  two."}}, authored_from({"x": ["One two."]})) == []),
@@ -3221,6 +3252,8 @@ def main() -> int:
         f"from {len(files)} file(s)",
         flush=True,
     )
+    if unvoiced_note(unvoiced_speakers(files, repo)):
+        print(unvoiced_note(unvoiced_speakers(files, repo)), flush=True)
     if args.list:
         for rec in renderable:
             print(f"  {rec['job']:7} {rec['scene']:28} [{rec['index']}] {rec['text']}")
