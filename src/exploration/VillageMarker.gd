@@ -9,14 +9,48 @@ var village_name: String = "Village"
 var roof_color: Color = Color(0.65, 0.2, 0.15)
 var wall_color: Color = Color(0.75, 0.65, 0.5)
 
+var is_dungeon := false  ## draws a stairwell going down instead of houses
+
 var _label: Label
 var _banner_bg: ColorRect
 const BANNER_PAD: float = 8.0
 
 
+## A later world's dungeon door, which the map does not paint: a stone stairwell going down, under its name.
+static func dungeon(label: String, at: Vector2, stone: Color) -> VillageMarker:
+	var m := VillageMarker.new()
+	m.village_name = label
+	m.is_dungeon = true
+	m.wall_color = stone
+	m.position = at
+	return m
+
+
 func _ready() -> void:
-	_draw_buildings()
+	if is_dungeon:
+		_draw_stairwell()
+	else:
+		_draw_buildings()
 	_draw_banner()
+
+
+func _draw_stairwell() -> void:
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	for y in range(6, 30):
+		for x in range(4, 28):
+			var edge := x < 7 or x > 24 or y < 9
+			img.set_pixel(x, y, wall_color if edge else Color(0.05, 0.04, 0.06))
+	for i in range(4):
+		var row := 12 + i * 4
+		var inset := 7 + i * 2
+		for x in range(inset, 32 - inset):
+			img.set_pixel(x, row, wall_color.darkened(0.35 + i * 0.12))
+	var well := Sprite2D.new()
+	well.name = "Stairwell"
+	well.texture = ImageTexture.create_from_image(img)
+	well.scale = Vector2(2.5, 2.5)
+	well.z_index = 1
+	add_child(well)
 
 
 func _draw_buildings() -> void:
