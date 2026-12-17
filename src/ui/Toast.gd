@@ -29,6 +29,10 @@ const TEXT_PAD := 12.0
 const HUD_GAP := 6.0
 ## TutorialHint joins this group so a toast can settle below an open hint (OverworldMinimap.HUD_GROUP is the HUD's).
 const HINT_GROUP := &"tutorial_hints"
+## A battle speech bubble joins this group: a toast seats clear of it, and the bubble steps clear of a toast (live_rects).
+const SPEECH_GROUP := &"battle_speech_bubbles"
+## A seated bubble floats this far up over its hold, so a toast keeps clear of where it will be, not only where it is.
+const SPEECH_FLOAT_PX := 10.0
 
 
 ## The y of the first band [x, x+w) × `band_h` that overlaps no live toast and no HUD block already on screen; -1 if none
@@ -78,6 +82,21 @@ static func _hud_blocks(parent: Node) -> Array:
 			var r: Rect2 = h.panel_rect()
 			if r.has_area():
 				out.append(r)
+	for b in parent.get_tree().get_nodes_in_group(SPEECH_GROUP):
+		if b.has_method("drawn_rect") and b.get_viewport() == vp:
+			var r: Rect2 = b.drawn_rect()
+			if r.has_area():
+				out.append(r.grow_individual(0.0, SPEECH_FLOAT_PX, 0.0, 0.0))
+	return out
+
+
+## The screen rects of the toasts drawn now on `vp`; a speech bubble keeps out of them.
+static func live_rects(vp: Viewport) -> Array:
+	var out: Array = []
+	for live in _active_layers:
+		if is_instance_valid(live) and (live as CanvasLayer).visible and live.is_inside_tree() and (vp == null or live.get_viewport() == vp):
+			out.append(Rect2(float(live.get_meta("toast_x", 0.0)), float(live.get_meta("toast_y", BASE_Y)),
+				float(live.get_meta("toast_w", 1280.0)), float(live.get_meta("toast_h", LINE_BAND))))
 	return out
 
 

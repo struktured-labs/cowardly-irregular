@@ -239,6 +239,7 @@ static func spawn(parent: Node, anchor_global_pos: Vector2, speaker_name: String
 		if is_instance_valid(oldest["bubble"]):
 			oldest["bubble"].queue_free()
 	var b := BattleSpeechBubble.new()
+	b.add_to_group(Toast.SPEECH_GROUP)
 	# No divisor: `/ maxf(1.0, Engine.time_scale)` could only divide above engine 1.0, which is
 	# exactly where the suppression above has already returned null — inert at every spawnable
 	# speed. The tween already scales, so a voiceless hold is 2 BATTLE seconds at any of them.
@@ -379,12 +380,16 @@ func _finalize_layout(bubble: PanelContainer, pointer: Polygon2D, anchor_x: floa
 	_retire_overlapped_elders()
 
 
-## The keep-out rects as they are this frame.
+## The keep-out rects as they are this frame: the caller's (the open command menu) and every toast on screen.
 func _keep_out_now() -> Array:
-	if not _keep_out.is_valid():
-		return []
-	var rects = _keep_out.call()
-	return (rects as Array).duplicate() if rects is Array else []
+	var out: Array = []
+	if _keep_out.is_valid():
+		var rects = _keep_out.call()
+		if rects is Array:
+			out = (rects as Array).duplicate()
+	if is_inside_tree():
+		out.append_array(Toast.live_rects(get_viewport()))
+	return out
 
 
 ## struktured 2026-11-19 ("the speech bubbles cut off text"): a line spoken at turn start was laid out before the command
@@ -470,10 +475,8 @@ func _covers_anchor(x: float, bubble_width: float, anchor_x: float) -> bool:
 
 ## Slides past the open command menu, away from the speaker; if it cannot fit on screen it stays put and the menu (z 100) draws over it.
 func _clear_keep_out(x: float, size: Vector2, anchor_x: float, left: float = LEFT_COLUMN_CLEAR) -> float:
-	if not _keep_out.is_valid():
-		return x
-	var rects = _keep_out.call()
-	if not (rects is Array) or (rects as Array).is_empty():
+	var rects := _keep_out_now()
+	if rects.is_empty():
 		return x
 	var off: Vector2 = global_position - position
 	var go_left: bool = x + size.x * 0.5 < anchor_x
@@ -503,11 +506,7 @@ func _onto_the_column_last(size: Vector2, anchor_x: float) -> void:
 
 ## The keep-out rect this bubble would sit under at x, or an empty rect.
 func _covering_rect(x: float, size: Vector2) -> Rect2:
-	if not _keep_out.is_valid():
-		return Rect2()
-	var rects = _keep_out.call()
-	if not (rects is Array):
-		return Rect2()
+	var rects := _keep_out_now()
 	var off: Vector2 = global_position - position
 	var mine := Rect2(Vector2(x, position.y - _float_px) + off, Vector2(size.x, size.y + _float_px))
 	for r in rects:
