@@ -1706,6 +1706,15 @@ def _a_ref_is_read_without_a_checkout() -> bool:
                 and code(lambda: unspoken_sides(r, "HEAD", "HEAD~3")) == 2)
 
 
+def elevenlabs_take(e: dict) -> bool:
+    """A take made with ElevenLabs: struktured keeps those files on disk, so an orphan list says so beside the key."""
+    return any("eleven" in str(e.get(f, "")).lower() for f in ("model", "voice", "source"))
+
+
+def keep_note(e: dict) -> str:
+    return "  (ElevenLabs take: keep the file, never a clone reference)" if elevenlabs_take(e) else ""
+
+
 def unreached_lines(sfx: dict, texts: set) -> list:
     """hero_line and boss_line keys whose recorded line no authored text matches: the game finds a clip by its text, so an edit leaves it unplayed."""
     return sorted(k for k, e in sfx.items() if k.startswith(("hero_line_", "boss_line_")) and isinstance(e, dict) and e.get("line")
@@ -2788,6 +2797,13 @@ def selftest() -> int:
         ("the same line from another speaker is not shadowed", shadowed_lines({"a": {"speaker": "Mage", "line": "Go."}, "b": {"speaker": "Bard", "line": "Go."}}) == []),
         ("a rewritten boss line is unreached", unreached_lines({"boss_line_a_02": {"line": "Burn."}}, authored_from({"d": ["Pyrroth: Freeze."]})) == ["boss_line_a_02"]),
         ("a doubled space does not unreach a recording", unreached_lines({"hero_line_a_0001": {"line": "One  two."}}, authored_from({"x": ["One two."]})) == []),
+        ("an orphan list marks an ElevenLabs take to keep, by model, voice or source, and never a free-engine one",
+         [elevenlabs_take(e) for e in ({"model": "eleven_multilingual_v2 · stability 0.5"}, {"source": "elevenlabs_foley"}, {"voice": "ElevenLabs Harry"},
+                                       {"model": "chatterbox 0.1.7 (resemble-ai) local"}, {})] == [True, True, True, False, False]
+         and "keep the file" in keep_note({"model": "eleven_multilingual_v2"}) and keep_note({"model": "chatterbox"}) == ""
+         and (lambda u: all(t in u for t in ("{sfx[k]['line'][:90]}{keep_note(sfx[k])}\")\n        print(f\"{len(lost)}",
+                                              "{sfx[k]['line'][:90]}{keep_note(sfx[k])}\")\n        print(f\"{len(gone)}")))(
+             (lambda t: t[t.find("\ndef main("):])(Path(__file__).read_text()))),
         ("a cleared take leaves the listen list", _audit_after_clear()[0]),
         ("a re-recorded take is listed again though its old take was cleared", _audit_after_clear()[1]),
         ("a re-recorded take whose source_sha hashes the text is listed again", _rerecord_same_text_reopens()),
@@ -3007,9 +3023,10 @@ def main() -> int:
         print(f"judging the recordings of {args.unspoken_base} ({at}) against {args.unspoken_on}", flush=True)
         lost = unspoken_on(sfx, here, there)
         for k in lost:
-            print(f"UNSPOKEN-ON  {k:44}  {sfx[k].get('speaker', '')}: {sfx[k]['line'][:90]}")
+            print(f"UNSPOKEN-ON  {k:44}  {sfx[k].get('speaker', '')}: {sfx[k]['line'][:90]}{keep_note(sfx[k])}")
         print(f"{len(lost)} recorded line(s) {args.unspoken_base} speaks that {args.unspoken_on} would leave unplayed "
-              "(re-take each with --recast KEY --reword KEY=TEXT, as a pair of that branch).")
+              "(re-take each with --recast KEY --reword KEY=TEXT, as a pair of that branch)"
+              f"; {sum(elevenlabs_take(sfx[k]) for k in lost)} of them ElevenLabs takes to keep on disk.")
         return 1 if lost else 0
     if args.audit_barks:
         sfx = _manifest_sfx(repo)
@@ -3082,8 +3099,9 @@ def main() -> int:
             print(f"WORDLESS   {k:44}  {sfx[k].get('spoken') or sfx[k]['line']!r:.60}  | heard: {sfx[k]['whisper_heard'][:60]}  (no word to score; listen, then --cleared KEY)")
         gone = unreached_lines(sfx, authored_texts(repo))
         for k in gone:
-            print(f"UNREACHED  {k:44}  no dialogue says: {sfx[k]['line'][:90]}")
-        print(f"{len(gone)} recorded line(s) no authored dialogue reaches (the text was edited or split after recording).")
+            print(f"UNREACHED  {k:44}  no dialogue says: {sfx[k]['line'][:90]}{keep_note(sfx[k])}")
+        print(f"{len(gone)} recorded line(s) no authored dialogue reaches (the text was edited or split after recording)"
+              f"; {sum(elevenlabs_take(sfx[k]) for k in gone)} of them ElevenLabs takes to keep on disk.")
         shadowed = shadowed_lines(sfx)
         for k, w in shadowed:
             print(f"SHADOWED   {k:44}  never plays: {w} has the same speaker and line and comes first")
