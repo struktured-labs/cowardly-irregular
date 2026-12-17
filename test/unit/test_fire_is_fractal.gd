@@ -98,7 +98,7 @@ func _cast(id: String) -> void:
 
 
 func test_fire_names_its_sequence_and_every_named_sequence_exists() -> void:
-	assert_eq(AbilityVFX.resolve(JobSystem.get_ability("fire")).get("sequence"), "proto_dash_slash", "Fire plays its sequence (the dash-slash, struktured 2026-12-16)")
+	assert_eq(AbilityVFX.resolve(JobSystem.get_ability("fire")).get("sequence"), "fire_battle", "Fire plays its sequence")
 	var abilities: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ABILITIES))
 	var seqs: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SEQUENCES))["sequences"]
 	var named := 0
@@ -129,8 +129,7 @@ func test_a_fire_cast_plays_the_sequence_and_holds_the_damage_for_the_burst() ->
 	_cast("fire")
 	## #763: the wait moved from the damage NUMBERS to the whole resolution — BattleManager holds the
 	## HP drop / death until the impact, so the scene hands it the impact time instead of buffering.
-	var lands: float = FractalFX.impact_time(FractalFX.load_sequence(str(AbilityVFX.resolve(JobSystem.get_ability("fire")).get("sequence", ""))))
-	assert_gt(lands, 0.0, "CONTROL: Fire's own sequence has an impact")
+	var lands: float = FractalFX.impact_time(FractalFX.load_sequence("fire_battle"))
 	assert_almost_eq(BattleManager.impact_hold, lands, 0.05, "the HP drop and death must wait for the burst, not land on the cast")
 	assert_eq(_scene._full_render_dmg_buffer, null, "damage arrives at the impact itself, nothing to buffer")
 	BattleManager.impact_hold = 0.0

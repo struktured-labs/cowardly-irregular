@@ -583,6 +583,8 @@ func _setup_transitions() -> void:
 	rivet_row_trans.position = spawn_points.get("rivet_row_entrance", Vector2(1776, 560))
 	rivet_row_trans.position += Vector2(0, InteractGeometry.MODE7_TRIGGER_Y_OFFSET)  # W1 log-warp recipe (audit defect #1)
 	_setup_transition_collision(rivet_row_trans, InteractGeometry.ENTRANCE_BOX_MODE7)
+	if mode7_enabled:
+		InteractGeometry.reach_painted_landmark(rivet_row_trans, spawn_points.get("rivet_row_entrance", rivet_row_trans.position))
 	rivet_row_trans.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(rivet_row_trans)
 

@@ -603,6 +603,8 @@ func _setup_transitions() -> void:
 	node_prime_trans.position = spawn_points.get("node_prime_entrance", Vector2(1616, 656))
 	node_prime_trans.position += Vector2(0, InteractGeometry.MODE7_TRIGGER_Y_OFFSET)  # W1 log-warp recipe (audit defect #1)
 	_setup_transition_collision(node_prime_trans, InteractGeometry.ENTRANCE_BOX_MODE7)
+	if mode7_enabled:
+		InteractGeometry.reach_painted_landmark(node_prime_trans, spawn_points.get("node_prime_entrance", node_prime_trans.position))
 	node_prime_trans.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(node_prime_trans)
 
