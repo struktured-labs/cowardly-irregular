@@ -7301,8 +7301,9 @@
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
-      "seed": 8,
-      "whisper_heard": "UNACCEPTABLE VARIANCE DAH!"
+      "seed": 77,
+      "whisper_heard": "UNACCEPTABLE VARIANTS",
+      "gain_db": 0.0
     },
     "voice_mage_big_hit_taken_12": {
       "description": "Mage party voice line — big hit taken (variant 12)",
