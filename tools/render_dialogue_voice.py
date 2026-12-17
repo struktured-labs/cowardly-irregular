@@ -2173,7 +2173,10 @@ def listen_page(items: list, repo: Path) -> str:
                     f'<p class="says">{H.escape(it["says"])}</p><p class="heard">Whisper heard: {H.escape(it["heard"])}</p>'
                     f'<p class="why">{H.escape(it["why"])}</p>{audio}</li>')
     body = "\n".join(rows) if rows else '<p class="empty">Nothing to listen to: every recorded take is scored, a homophone, or cleared.</p>'
-    return f"""<title>Voice Listening List</title>
+    return f"""<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice Listening List</title>
+<meta name="claude:search" content="A listening list of recorded game voice lines that a speech recogniser could not confirm. Each card shows the line, what was heard, why it is listed and an audio player; ticking the ones that sound right builds a command to mark them cleared.">
 <style>
 :root {{ --bg:#f6f4ef; --card:#fffdf8; --fg:#24211c; --dim:#6b655b; --line:#ddd6c8; --accent:#8a4b16; }}
 @media (prefers-color-scheme: dark) {{ :root:not([data-theme="light"]) {{ --bg:#1b1916; --card:#24211d; --fg:#ece6da; --dim:#a39b8d; --line:#3a352e; --accent:#e0a46a; color-scheme:dark }} }}
@@ -2248,7 +2251,8 @@ def _listen_page_case() -> bool:
                 and "Bread &amp; &lt;butter&gt;" in page and "<butter>" not in page and "A re-take was held: 5 of 5" in page
                 and page.count("data:audio/ogg;base64,") == 1 and base64.b64encode(b"OggS-aaa").decode() in page
                 and "an LFS pointer, not audio" in page and "no audio file on disk" in page and page.count('class="take"') == 3
-                and "--cleared " in page and "Nothing to listen to" in listen_page([], r))
+                and "--cleared " in page and "Nothing to listen to" in listen_page([], r)
+                and page.startswith("<!DOCTYPE html>") and '<meta charset="utf-8">' in page[:200])
 
 
 def audit_manifest(sfx: dict, pron: dict = None, base: dict = None) -> list:
