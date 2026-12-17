@@ -7301,8 +7301,9 @@
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
-      "seed": 8,
-      "whisper_heard": "UNACCEPTABLE VARIANCE DAH!"
+      "seed": 77,
+      "whisper_heard": "UNACCEPTABLE VARIANTS",
+      "gain_db": 0.0
     },
     "voice_mage_big_hit_taken_12": {
       "description": "Mage party voice line — big hit taken (variant 12)",
@@ -27998,62 +27999,6 @@
       "whisper_heard": "Why doesn't anyone question it?",
       "gain_db": 0.2
     },
-    "hero_line_cleric_0038": {
-      "description": "Cleric voiced dialogue (world2_chapter3)",
-      "file": "assets/audio/sfx/hero_line_cleric_0038.ogg",
-      "speaker": "Cleric",
-      "line": "I'm just going to look.",
-      "spoken": "I'm just going to look.",
-      "source_sha": "eb0c281dc2cf784a",
-      "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
-      "voice_gender": "female",
-      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "I'm just going to look.",
-      "gain_db": 2.7
-    },
-    "hero_line_rogue_0064": {
-      "description": "Rogue voiced dialogue (world2_chapter3)",
-      "file": "assets/audio/sfx/hero_line_rogue_0064.ogg",
-      "speaker": "Rogue",
-      "line": "Don't touch anything.",
-      "spoken": "Don't touch anything.",
-      "source_sha": "191a2c2a21231b1b",
-      "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
-      "voice_gender": "ambiguous",
-      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
-      "seed": 10,
-      "whisper_heard": "Don't touch anything.",
-      "gain_db": 0.2
-    },
-    "hero_line_cleric_0039": {
-      "description": "Cleric voiced dialogue (world2_chapter3)",
-      "file": "assets/audio/sfx/hero_line_cleric_0039.ogg",
-      "speaker": "Cleric",
-      "line": "It's a garage sale. I'm allowed to touch things.",
-      "spoken": "It's a garage sale. I'm allowed to touch things.",
-      "source_sha": "b870cfef7c0065e9",
-      "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
-      "voice_gender": "female",
-      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "It's a garage sale. I'm allowed to touch things.",
-      "gain_db": 1.6
-    },
-    "hero_line_cleric_0040": {
-      "description": "Cleric voiced dialogue (world2_chapter3)",
-      "file": "assets/audio/sfx/hero_line_cleric_0040.ogg",
-      "speaker": "Cleric",
-      "line": "I probably shouldn't have touched the sweater.",
-      "spoken": "I probably shouldn't have touched the sweater.",
-      "source_sha": "79b6f53e91e2b61c",
-      "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
-      "voice_gender": "female",
-      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
-      "seed": 42,
-      "whisper_heard": "I probably shouldn't have touched the sweater.",
-      "gain_db": 3.7
-    },
     "hero_line_rogue_0065": {
       "description": "Rogue voiced dialogue (world2_chapter3)",
       "file": "assets/audio/sfx/hero_line_rogue_0065.ogg",
@@ -28067,48 +28012,6 @@
       "seed": 42,
       "whisper_heard": "No one told us about the sweater.",
       "gain_db": 0.5
-    },
-    "hero_line_rogue_0066": {
-      "description": "Rogue voiced dialogue (world2_chapter3)",
-      "file": "assets/audio/sfx/hero_line_rogue_0066.ogg",
-      "speaker": "Rogue",
-      "line": "I was looking at that gnome. Earlier. I was wondering about the smile.",
-      "spoken": "I was looking at that gnome. Earlier. I was wondering about the smile.",
-      "source_sha": "ecdf21ca80eecc6a",
-      "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
-      "voice_gender": "ambiguous",
-      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
-      "seed": 42,
-      "whisper_heard": "I was looking at that gnome earlier. I was wondering about the smile.",
-      "gain_db": -0.4
-    },
-    "hero_line_mage_0080": {
-      "description": "Mage voiced dialogue (world2_chapter3)",
-      "file": "assets/audio/sfx/hero_line_mage_0080.ogg",
-      "speaker": "Mage",
-      "line": "The ceramic rooster is also moving. And the mixing bowls. And — why is the bread maker doing that.",
-      "spoken": "The ceramic rooster is also moving. And the mixing bowls. And — why is the bread maker doing that.",
-      "source_sha": "261a37d5a7396ea9",
-      "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
-      "voice_gender": "male",
-      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
-      "seed": 10,
-      "whisper_heard": "the ceramic rooster is also moving and the mixing bowls and why is the bread maker doing that",
-      "gain_db": -1.0
-    },
-    "hero_line_bard_0068": {
-      "description": "Bard voiced dialogue (world2_chapter3)",
-      "file": "assets/audio/sfx/hero_line_bard_0068.ogg",
-      "speaker": "Bard",
-      "line": "I have a lot of questions about the bread maker.",
-      "spoken": "I have a lot of questions about the bread maker.",
-      "source_sha": "149ef97bb31c1205",
-      "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
-      "voice_gender": "female",
-      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
-      "seed": 10,
-      "whisper_heard": "I have a lot of questions about the bread maker.",
-      "gain_db": 0.1
     },
     "hero_line_cleric_0041": {
       "description": "Cleric voiced dialogue (world2_chapter3)",
@@ -36790,6 +36693,34 @@
       "whisper_heard": "That's not a wait time. That's a system designed to not resolve anything. You don't laminate a number you intend to improve.",
       "gain_db": 0.0
     },
+    "hero_line_rogue_0222": {
+      "description": "Rogue voiced dialogue (world2_chapter3)",
+      "file": "assets/audio/sfx/hero_line_rogue_0222.ogg",
+      "speaker": "Rogue",
+      "line": "Everything's off schedule. The mail carrier just walked past the same house twice.",
+      "spoken": "Everything's off schedule. The mail carrier just walked past the same house twice.",
+      "source_sha": "6d6534cc773fcfa2",
+      "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
+      "voice_gender": "ambiguous",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
+      "seed": 42,
+      "whisper_heard": "Everything's off schedule. The mail carrier just walked past the same house twice.",
+      "gain_db": 0.7
+    },
+    "hero_line_rogue_0223": {
+      "description": "Rogue voiced dialogue (world2_chapter3)",
+      "file": "assets/audio/sfx/hero_line_rogue_0223.ogg",
+      "speaker": "Rogue",
+      "line": "Depends what happened at the crossing.",
+      "spoken": "Depends what happened at the crossing.",
+      "source_sha": "e06602c7a093417c",
+      "voice": "Chatterbox clone of LibriTTS-R speaker 8224 (CC BY 4.0), reference +1.5 st, voice_refs/rogue.wav",
+      "voice_gender": "ambiguous",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.55 cfg 0.4",
+      "seed": 42,
+      "whisper_heard": "Depends what happened at the crossing.",
+      "gain_db": 2.7
+    },
     "hero_line_mage_0281": {
       "description": "Mage voiced dialogue (world2_forms_in_triplicate)",
       "file": "assets/audio/sfx/hero_line_mage_0281.ogg",
@@ -36958,6 +36889,34 @@
       "whisper_heard": "Free. One call. Everything it was holding goes back to the pool.",
       "gain_db": -0.1
     },
+    "hero_line_mage_0292": {
+      "description": "Mage voiced dialogue (world2_chapter3)",
+      "file": "assets/audio/sfx/hero_line_mage_0292.ogg",
+      "speaker": "Mage",
+      "line": "The sprinklers are off schedule.",
+      "spoken": "The sprinklers are off schedule.",
+      "source_sha": "1fbcbf07b6e9f784",
+      "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
+      "voice_gender": "male",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
+      "seed": 100,
+      "whisper_heard": "The sprinklers are off schedule.",
+      "gain_db": 0.5
+    },
+    "hero_line_mage_0293": {
+      "description": "Mage voiced dialogue (world2_chapter3)",
+      "file": "assets/audio/sfx/hero_line_mage_0293.ogg",
+      "speaker": "Mage",
+      "line": "If routine was holding the suburb together, the suburb is about to find out what it does without it.",
+      "spoken": "If routine was holding the suburb together, the suburb is about to find out what it does without it.",
+      "source_sha": "79f1643a017e7a30",
+      "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
+      "voice_gender": "male",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
+      "seed": 42,
+      "whisper_heard": "If routine was holding the suburb together, the suburb is about to find out what it does without it.",
+      "gain_db": 1.0
+    },
     "hero_line_bard_0200": {
       "description": "Bard voiced dialogue (world6_the_last_thing)",
       "file": "assets/audio/sfx/hero_line_bard_0200.ogg",
@@ -36971,6 +36930,34 @@
       "seed": 42,
       "whisper_heard": "It's friendship, or the thing before friendship that makes friendship possible.",
       "gain_db": 3.8
+    },
+    "hero_line_bard_0201": {
+      "description": "Bard voiced dialogue (world2_chapter3)",
+      "file": "assets/audio/sfx/hero_line_bard_0201.ogg",
+      "speaker": "Bard",
+      "line": "It is from the inside, I'd guess.",
+      "spoken": "It is from the inside, I'd guess.",
+      "source_sha": "47d3c51d699e96eb",
+      "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
+      "voice_gender": "female",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
+      "seed": 42,
+      "whisper_heard": "It is from the inside, I'd guess.",
+      "gain_db": -0.3
+    },
+    "hero_line_bard_0202": {
+      "description": "Bard voiced dialogue (world2_chapter3)",
+      "file": "assets/audio/sfx/hero_line_bard_0202.ogg",
+      "speaker": "Bard",
+      "line": "Some of it will try very hard to stay exactly the same.",
+      "spoken": "Some of it will try very hard to stay exactly the same.",
+      "source_sha": "f93ccf3fb606b42e",
+      "voice": "Chatterbox clone of LibriTTS-R speakers 3575 (+2.5 st) + 4507 blend (CC BY 4.0), voice_refs/bard.wav",
+      "voice_gender": "female",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.9 cfg 0.3",
+      "seed": 42,
+      "whisper_heard": "Some of it will try very hard to stay exactly the same.",
+      "gain_db": 2.6
     },
     "timed_gate_tick": {
       "file": "assets/audio/sfx/timed_gate_tick.ogg",
@@ -39285,6 +39272,34 @@
       "seed": 100,
       "whisper_heard": "i do not know what i designed for now when i try to reconstruct the original intent the original intent was mastery evaluation but you cannot get angry at a mastery evaluation on behalf of an npc that is not a mastery metric that is",
       "gain_db": 2.7
+    },
+    "hero_line_cleric_0181": {
+      "description": "Cleric voiced dialogue (world2_chapter3)",
+      "file": "assets/audio/sfx/hero_line_cleric_0181.ogg",
+      "speaker": "Cleric",
+      "line": "She held this whole street together, and nobody knew she was doing it.",
+      "spoken": "She held this whole street together, and nobody knew she was doing it.",
+      "source_sha": "687bd7ddee50be18",
+      "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
+      "voice_gender": "female",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
+      "seed": 42,
+      "whisper_heard": "She held this whole street together, and nobody knew she was doing it.",
+      "gain_db": 1.9
+    },
+    "hero_line_cleric_0182": {
+      "description": "Cleric voiced dialogue (world2_chapter3)",
+      "file": "assets/audio/sfx/hero_line_cleric_0182.ogg",
+      "speaker": "Cleric",
+      "line": "And some of it will put everything it owns on a table in the driveway.",
+      "spoken": "And some of it will put everything it owns on a table in the driveway.",
+      "source_sha": "ab610d6aa4400ed5",
+      "voice": "Chatterbox clone of VCTK speaker p240 (Southern England, CC BY 4.0), voice_refs/cleric.wav",
+      "voice_gender": "female",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.5 cfg 0.5",
+      "seed": 42,
+      "whisper_heard": "and some of it will put everything it owns on a table in the driveway.",
+      "gain_db": 1.9
     },
     "boss_line_masterite_arbiter_suburban_06": {
       "description": "Arbiter of the Grade voiced dialogue (world2_arbiter_defeat)",

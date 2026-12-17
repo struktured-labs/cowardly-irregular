@@ -492,6 +492,9 @@ func _setup_transitions() -> void:
 	if gs and (gs.is_world_unlocked(2) or gs.game_constants.get("cutscene_flag_world1_mordaine_defeated", false)):
 		_add_area_transition("WorldPortal", "suburban_overworld", "entrance",
 			spawn_points.get("steampunk_portal", Vector2.ZERO), "Enter the Mundane Sprawl")
+		var world_portal: Area2D = transitions.get_node_or_null("WorldPortal")
+		if world_portal != null:  # W2's way home lands clear of this box, not on the painted portal inside it
+			spawn_points["suburban_portal"] = InteractGeometry.arrival_clear_of_area(world_portal, float(MAP_HEIGHT * TILE_SIZE))
 
 	# Castle Harmonia — gated on rat_king_defeated (Rat King reveals castle).
 	# Tick 335: dual-namespace check via GameState.is_story_flag_set so a

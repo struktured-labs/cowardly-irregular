@@ -87,6 +87,8 @@ const BATTLE_FX_FLAGS := [
 var dash_always_on: bool = false  # Item 9: dash without holding the button
 var llm_enabled: bool = not OS.has_feature("web")  # Wave C: dynamic dialogue toggle (off by default on web)
 var boss_llm_strategy_enabled: bool = false  # Phase 1 boss-AI strategic-intent toggle (opt-in)
+## Names exactly BattleManager's strategy allowlist; test_the_boss_strategy_setting_names_its_bosses derives it.
+const BOSS_STRATEGY_DESCRIPTION := "Mordaine and the four W1 dragons pick phase posture via LLM (needs Dynamic Dialogue ON)"
 var party_llm_dialogue_enabled: bool = false  # Party LLM combat-line toggle (opt-in)
 var llm_custom_backend_enabled: bool = false  # tick 40: BYOK master switch (opt-in; web build hides entirely)
 ## Names every rebalance trigger GameLoop fires; test_a_rebalance_says_when_it_runs derives that set.
@@ -569,7 +571,7 @@ func _build_ui() -> void:
 	var boss_llm_idx: int = _settings_items.size()
 	var boss_llm_item = _create_toggle_setting(
 		"LLM Boss Strategy (experimental)",
-		"W1 bosses pick phase posture via LLM (needs Dynamic Dialogue ON)",
+		BOSS_STRATEGY_DESCRIPTION,
 		boss_llm_strategy_enabled,
 		boss_llm_idx
 	)
