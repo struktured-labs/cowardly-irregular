@@ -435,6 +435,11 @@ def _number_and(text: str) -> str:
     return _NUMBER_AND.sub(r"\1 ", text)
 
 
+def take_rank(c: dict, line: str) -> tuple:
+    """Seed order: passing, length, loudness, then a clean ending before score, so a stray trailing syllable never wins on a closer spelling."""
+    return (c["score"] >= 0.95, c["ok_len"], c["ok_loud"], c.get("clean_end", True), c["score"], -abs(c["dur"] - max(1.0, word_count(line) / 3.0)))
+
+
 def score_heard(expected: str, heard: str) -> float:
     # A number heard as digits is not a different word: also score with both sides spelled, and keep the better.
     se, sh = _number_and(spell_numbers(expected)), _number_and(spell_numbers(heard))
@@ -987,9 +992,8 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
                 "seed": seed, "dur": dur, "heard": heard, "score": sc,
                 "wav": wav_path, "ok_len": ok_len, "ok_loud": ok_loud,
             }
-            if best is None or (sc >= 0.95, ok_len, ok_loud, sc, -abs(dur - max(1.0, word_count(line) / 3.0))) > (
-                best["score"] >= 0.95, best["ok_len"], best["ok_loud"], best["score"], -abs(best["dur"] - max(1.0, word_count(line) / 3.0))
-            ):
+            cand["clean_end"] = not runs_on(spoken, heard)
+            if best is None or take_rank(cand, line) > take_rank(best, line):
                 best = cand
             if extra_tried is not None:
                 extra_tried += 1
@@ -1131,7 +1135,7 @@ def current_heard(repo: Path, entry: dict, cached: dict) -> str | None:
 
 
 def recast_keeps(results: list, olds: dict) -> tuple:
-    """(keep, held): a re-recorded take replaces the shipped one only when Whisper scores it higher.
+    """(keep, held): a re-recorded take replaces the shipped one when it ends clean where the shipped one ran on, or Whisper scores it higher.
 
     olds maps a key to what the shipped take was heard saying (None when unknown). A respelled take (--say) is
     scored against new text, so it is kept; so is any new line, and any take whose old one was never heard."""
@@ -1141,8 +1145,9 @@ def recast_keeps(results: list, olds: dict) -> tuple:
         if not r.get("recast") or r.get("respelled") or heard is None:
             keep.append(r)
             continue
-        old = round(score_heard(str(r.get("spoken") or r["line"]), heard), 3)
-        (keep if r["whisper_score"] > old else held).append(r)
+        said = str(r.get("spoken") or r["line"])
+        old = round(score_heard(said, heard), 3)
+        (keep if (not runs_on(said, r.get("whisper_heard") or ""), r["whisper_score"]) > (not runs_on(said, heard), old) else held).append(r)
     return keep, held
 
 
@@ -1901,6 +1906,16 @@ def stage_narration(line: str, speaker: str) -> tuple:
 
 def _words(t: str) -> list:
     return re.findall(r"[a-z0-9]+", (t or "").lower())
+
+
+def runs_on(expected: str, heard: str) -> bool:
+    """The take carries on past the script's last word (a stray "DAH!" or "You."): words after its last match, or more words than written."""
+    ws, wh = _words(spell_numbers(expected)), _words(spell_numbers(heard))
+    if not ws or not wh:
+        return False
+    if ws[-1] in wh:
+        return len(wh) - 1 - wh[::-1].index(ws[-1]) < len(wh) - 1
+    return len(wh) > len(ws)
 
 
 def is_speaker_label(label: str, speaker: str) -> bool:
@@ -2719,6 +2734,23 @@ def selftest() -> int:
              bark_listen_items([(0.4, "voice_a_b", "Ow!", "Oh"), (0.7, "voice_a_c", "Go!", "No")], {"voice_a_b": {"file": "b.ogg"}, "voice_a_c": {"file": "c.ogg"}}))
          and (lambda t: "args.listen_page.write_text(listen_page(bark_listen_items(low, sfx), repo))" in t[t.find("    if args.audit_barks:"):t.find("    if args.audit:\n")])(
              (lambda u: u[u.find("\ndef main("):])(Path(__file__).read_text()))),
+        ("a take that runs on past the script's last word is marked, and loses to a clean ending that spells a word worse",
+         [runs_on(e, h) for e, h in (("Unacceptable variance.", "UNACCEPTABLE VARIANCE DAH!"), ("Unacceptable variance.", "Unacceptable variants."),
+                                      ("Unacceptable variance.", "Unacceptable variants. You."), ("The sprinklers are off schedule.", "Sprinklers are off schedule. Day!"),
+                                      ("The sprinklers are off schedule.", "The sprinklers are off schedule."), ("Level 5 it is.", "Level five it is."), ("", "Hm."))]
+         == [True, False, True, True, False, False, False]
+         and (lambda d, c: take_rank(c, "Unacceptable variance.") > take_rank(d, "Unacceptable variance."))(
+             {"score": 0.913, "ok_len": True, "ok_loud": True, "clean_end": False, "dur": 2.52},
+             {"score": 0.905, "ok_len": True, "ok_loud": True, "clean_end": True, "dur": 2.04})
+         and (lambda d, c: take_rank(d, "Hi there.") > take_rank(c, "Hi there."))(
+             {"score": 0.96, "ok_len": True, "ok_loud": True, "clean_end": False, "dur": 1.0},
+             {"score": 0.90, "ok_len": True, "ok_loud": True, "clean_end": True, "dur": 1.0})
+         and recast_keeps([{"key": "k", "recast": True, "line": "Unacceptable variance.", "whisper_heard": "Unacceptable variants.", "whisper_score": 0.905}],
+                          {"k": "UNACCEPTABLE VARIANCE DAH!"})[0] != []
+         and recast_keeps([{"key": "k", "recast": True, "line": "Unacceptable variance.", "whisper_heard": "Variance! DAH", "whisper_score": 0.6}],
+                          {"k": "Unacceptable variance. Hm."})[1] != []
+         and (lambda t: "cand[\"clean_end\"] = not runs_on(spoken, heard)" in t and "take_rank(cand, line) > take_rank(best, line)" in t)(
+             (lambda u: u[u.find("\ndef render_jobs("):u.find("\ndef ", u.find("\ndef render_jobs(") + 1)])(Path(__file__).read_text()))),
         ("a misheard word is not a drop", _drops("Court magic.", "Caught magic!") == []),
         ("an unrelated extra word does not excuse a drop", _drops("The same hand as the chart.", "Same hand as the chart. Ha!") == ["the"]),
         ("an ordinal heard as digits scores as the words it is", score_heard("We're the seven hundred and forty-third.", "We're the 743rd.") == 1.0),
