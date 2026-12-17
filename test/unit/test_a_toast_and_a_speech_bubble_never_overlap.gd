@@ -103,6 +103,24 @@ func test_a_toast_gives_way_to_a_bubble_that_arrives_over_it() -> void:
 	assert_eq(_toast_rects().size(), LINES.size(), "and every toast is drawn again")
 
 
+func test_a_toast_that_waited_for_a_bubble_returns_when_it_leaves() -> void:
+	for line in LINES:
+		Toast.show(_host, line, Toast.SUCCESS_COLOR)
+	var b := _bubble()
+	assert_not_null(b, "the bubble spawns at engine 0.25")
+	if b == null:
+		return
+	await _settle()
+	## A bubble as tall as the screen leaves no clear row: every toast must wait for it.
+	Toast.make_room(Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size), get_viewport())
+	assert_eq(Toast.waiting_count(get_viewport()), LINES.size(), "CONTROL: with no clear row every toast waits")
+	assert_eq(_toast_rects().size(), 0, "and none is drawn under the bubble")
+	b.free()
+	await _settle()
+	assert_eq(Toast.waiting_count(get_viewport()), 0, "the bubble's exit brings every waiting toast back")
+	assert_eq(_toast_rects().size(), LINES.size(), "each one drawn again, none lost")
+
+
 func test_one_members_learns_share_one_toast() -> void:
 	var gl_script: GDScript = load("res://src/GameLoop.gd")
 	assert_eq(gl_script.learned_toast_text("Mage", ["Ignis Maximus"]), "Mage learned Ignis Maximus!")

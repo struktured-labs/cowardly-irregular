@@ -124,9 +124,7 @@ static func make_room(rect: Rect2, vp: Viewport) -> void:
 		live.visible = false
 		if not _reseat(live, vp, [cover]):
 			live.set_meta("toast_waiting", true)
-			var tw = live.get_meta("toast_tween", null)
-			if tw is Tween and (tw as Tween).is_valid():
-				(tw as Tween).pause()
+			_set_clock(live, false)
 
 
 ## A bubble left: every waiting toast that now has a clear row shows again and its clock resumes.
@@ -136,9 +134,18 @@ static func resume_waiting(vp: Viewport) -> void:
 			continue
 		if _reseat(live, vp, []):
 			live.set_meta("toast_waiting", false)
-			var tw = live.get_meta("toast_tween", null)
-			if tw is Tween and (tw as Tween).is_valid():
-				(tw as Tween).play()
+			_set_clock(live, true)
+
+
+static func _set_clock(live: Node, running: bool) -> void:
+	if not live.has_meta("toast_tween"):
+		return
+	var tw = live.get_meta("toast_tween")
+	if tw is Tween and (tw as Tween).is_valid():
+		if running:
+			(tw as Tween).play()
+		else:
+			(tw as Tween).pause()
 
 
 ## Moves a hidden toast to the first clear row and shows it; false if no row is clear.
