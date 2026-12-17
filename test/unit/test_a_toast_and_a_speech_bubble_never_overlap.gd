@@ -89,6 +89,9 @@ func test_a_bubble_steps_clear_of_toasts_already_up() -> void:
 	var said: Rect2 = b.drawn_rect()
 	for r in rects:
 		assert_false(said.intersects(r), "the bubble at %s keeps off the toast at %s" % [said, r])
+	var col := float((load("res://src/battle/BattleUIManager.gd") as GDScript).get_script_constant_map().get("LEFT_COLUMN_RIGHT", -1.0))
+	assert_gt(col, 0.0, "FLOOR: BattleUIManager.LEFT_COLUMN_RIGHT")
+	assert_true(not said.has_area() or said.position.x >= col, "a toast never pushes the bubble onto the ENEMIES column (x %.0f < %.0f)" % [said.position.x, col])
 	_clear_toasts()
 	await _settle()
 	assert_true(b.drawn_rect().has_area(), "and once the toasts are gone the line is drawn, not lost")
