@@ -54,7 +54,7 @@ extends GutTest
 const READER_DIRS := ["res://src/exploration", "res://src/maps/villages", "res://src/maps/dungeons", "res://src/maps/interiors"]
 const VILLAGE_DIR := "res://src/maps/villages"
 const QUEST_DIR := "res://data/quests"
-const WRITER_DIRS := ["res://src", "res://src/cutscene", "res://src/exploration", "res://src/meta", "res://src/quests", "res://src/maps/villages", "res://src/maps/dungeons"]
+const WRITER_DIRS := ["res://src", "res://src/exploration", "res://src/meta", "res://src/quests", "res://src/maps/villages", "res://src/maps/dungeons"]
 
 
 func _read_all(dirs: Array) -> String:
@@ -214,6 +214,15 @@ func _writers() -> Dictionary:
 	if cflags < 20:
 		thin.append("cutscene flag steps matched %d (floor 20)" % cflags)
 
+	# src/cutscene holds reads too (PartyChatSystem's unlocks name cutscene_flag_*), so only its set_story_flag literals count as writes.
+	var rx_cut := RegEx.create_from_string("set_story_flag\\(\"([a-z0-9_]+)\"")
+	var cut_writes := 0
+	for m in rx_cut.search_all(_read_all(["res://src/cutscene"])):
+		written[m.get_string(1)] = true
+		cut_writes += 1
+	if cut_writes < 1:
+		thin.append("src/cutscene set_story_flag literals matched %d (floor 1)" % cut_writes)
+
 	assert_eq(thin, [],
 		"a writer definer stopped matching -- every flag it used to cover now reads as a door that can never open: %s" % str(thin))
 	return written
@@ -225,6 +234,7 @@ func test_no_map_gates_on_a_flag_nothing_writes() -> void:
 		"CONTROL: only %d gate flags found across every map script -- the reader scan is broken and the zero below is free" % gates.size())
 	var written := _writers()
 	assert_gt(written.size(), 60, "CONTROL: only %d writable flags collected" % written.size())
+	assert_true(written.has("quest_wiring_fool_card_five_marks"), "CONTROL: CutsceneDirector's five-marks write is found")
 
 	var sealed: Array = []
 	for g in gates:
