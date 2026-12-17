@@ -257,6 +257,8 @@ func _run(phase: Dictionary, from: Vector2, to: Vector2, power: float) -> void:
 		"eruption", "pillar", "gather", "fall", "rise":
 			if on_element_phase.is_valid():
 				on_element_phase.call(str(phase["kind"]), at_pos, from, power, phase)
+			else:
+				push_warning("[FractalFX] '%s' needs on_element_phase (EffectSystem draws it); nothing drew this phase" % str(phase["kind"]))
 		_:
 			push_warning("[FractalFX] unknown phase kind '%s'" % str(phase.get("kind", "")))
 
