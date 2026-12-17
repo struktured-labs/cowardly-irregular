@@ -235,6 +235,7 @@ var _background_elements: Array[Node] = []
 ## Artist backdrop — when present, replaces procedural generation
 var _using_artist_backdrop: bool = false
 var _artist_backdrop_rect: TextureRect = null
+var _artist_scale := 1  # the whole-number scale the painted backdrop is drawn at
 
 ## Terrain name → backdrop image path mapping
 const BACKDROP_PATHS = {
@@ -635,10 +636,18 @@ func _try_load_artist_backdrop() -> bool:
 
 	_artist_backdrop_rect = TextureRect.new()
 	_artist_backdrop_rect.texture = tex
-	_artist_backdrop_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_artist_backdrop_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_artist_backdrop_rect.stretch_mode = TextureRect.STRETCH_SCALE
 	_artist_backdrop_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_artist_backdrop_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_artist_backdrop_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	## Cover the screen at a WHOLE-number scale, so every source pixel is the same size on screen (2.8125x made them 2 or 3 px)
+	var vp := get_viewport_rect().size
+	if vp.x <= 0.0 or vp.y <= 0.0:
+		vp = Vector2(1280, 720)
+	var native := tex.get_size()
+	_artist_scale = integer_cover_scale(native, vp)
+	_artist_backdrop_rect.size = native * _artist_scale
+	_artist_backdrop_rect.position = ((vp - native * _artist_scale) * 0.5).floor()
 	add_child(_artist_backdrop_rect)
 	move_child(_artist_backdrop_rect, 0)
 
