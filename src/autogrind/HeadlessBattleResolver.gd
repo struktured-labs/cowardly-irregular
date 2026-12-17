@@ -82,6 +82,8 @@ var _last_cast_id: String = ""
 var _last_cast_caster = null
 ## Twin of BattleManager._last_party_cast_id: the last player-side cast, which Mimic copies.
 var _last_party_cast_id: String = ""
+## Party casts this battle, as live keeps them; Player Knowledge reads its target's.
+var _ability_uses: Dictionary = {}
 
 
 func resolve_battle(player_party: Array, enemy_party: Array) -> Dictionary:
@@ -96,6 +98,7 @@ func resolve_battle(player_party: Array, enemy_party: Array) -> Dictionary:
 	_last_cast_id = ""
 	_last_cast_caster = null
 	_last_party_cast_id = ""
+	_ability_uses = {}
 
 	## A BATTLE STARTS CLEAN, mirroring BattleManager.start_battle:519-534 field for field and with
 	## the same scope (all combatants, not just the party). Live's own comment says why: so nothing
@@ -1731,6 +1734,7 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 		_last_cast_caster = caster
 		if caster in _player_party:
 			_last_party_cast_id = ability_id
+			BattleManager.note_ability_use(_ability_uses, caster, ability_id)
 
 	## Tick 393: dispatch on `type` (the canonical abilities.json
 	## schema field) instead of `category` (which no ability authors).
@@ -1809,7 +1813,7 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 						_log("%s's Magic Block cancels the spell!" % target.combatant_name)
 						_maybe_monster_counter(target, caster)
 						continue
-					var base_dmg = int(BattleManager._magic_base(caster, target, ability) * power * DamageRules.spread_factor(targets.size(), caster in _enemy_party))
+					var base_dmg = int(BattleManager._magic_base(caster, target, ability, _ability_uses.get(target, {})) * power * DamageRules.spread_factor(targets.size(), caster in _enemy_party))
 					## Doubles, mirroring BattleManager:5054 — live's own comment calls it "a rough
 					## compensation for take_damage's defense formula" rather than a true-damage path, and
 					## the grind must compensate the same way or phantom_byte lands at half strength here.
@@ -2454,8 +2458,8 @@ func _drain_to(caster, damage_dealt: int, drain_pct: float, ability_id: String) 
 ## poverty damage — the live engine's own words for the same bug when IT had it (tick 437). rat_guard
 ## (pooled) casts guard_strike; throw_shuriken and last_stand_ability are job abilities.
 ##
-## `target_defense` is not here: it is Complement's, a MAGIC ability, and both engines read it in
-## BattleManager._magic_base. `most_used_ability` has no reader in either engine (player_knowledge).
+## `target_defense` (Complement) and `most_used_ability` (Player Knowledge) are not here: both are MAGIC
+## abilities, and both engines read them in BattleManager._magic_base.
 func _scaled_base(caster, ability: Dictionary) -> int:
 	match str(ability.get("scales_with", "")):
 		"defense":

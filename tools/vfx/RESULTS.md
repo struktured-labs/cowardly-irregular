@@ -52,3 +52,18 @@ KEEP: 1, 2, 3, 4, 6
 
 This one is close to taste: the burst *growing* through the hit-stop may be the look the person
 wants. Per the review skill it goes back to the person, framed by layer.
+
+## Fire (Ignis), .910: tried, lost, unwired for .911
+
+The dash-slash, recoloured as fire and flourishing around the caster, shipped as Fire's look in
+.910. struktured played it on moonshot (2026-12-16): "arguably worse than my prior version, less
+impressive and flashy." **It lost because it is less flashy than the old Fire (`fire_battle`).**
+Fire plays `fire_battle` again from .911.
+
+Kept in the repo, unwired: the `proto_dash_slash` sequence, the fire strips, the skills and these
+tools. `test_proto_dash_slash_plays` reds if any ability names the prototype.
+
+**The bar for the next attempt:** a VFX replaces an existing look only after it beats that look
+**side by side**, on the same clock (`clipkit compare`, old take vs new), before it is wired. Take 1
+vs take 2 compared two prototypes with each other, so nobody ever put the prototype next to the look
+it was replacing. That missing comparison is why this lost in play rather than in review.
