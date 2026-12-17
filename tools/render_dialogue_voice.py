@@ -1118,14 +1118,19 @@ def recast_keeps(results: list, olds: dict) -> tuple:
 
 
 def mishearing_verdict(spoken: str, shipped_heard: str, seeds_heard: list) -> str:
-    """Why a held re-take could not beat the shipped one: per look-alike word, the same substitute on every seed is Whisper's ear; a different one each time is the delivery."""
+    """Why a held re-take could not beat the shipped one: per look-alike word, one substitute on >= 3/4 of seeds is an ear (Whisper's, or the voice's accent); a scatter is the delivery."""
     out = []
     for w in sorted({a for a, _, _ in look_alikes(spoken, shipped_heard)}):
         subs = [{a: b for a, b, _ in look_alikes(spoken, h)}.get(w) for h in seeds_heard]
         if not subs or any(x is None for x in subs):
             continue
-        if len({x.rstrip("s") for x in subs}) == 1:
-            out.append(f"every seed ({len(subs)}) heard {w!r} as {subs[0]!r}, as the shipped take does: likely Whisper's ear, not the take (listen, then --cleared KEY)")
+        from collections import Counter
+        top, n = Counter(x.rstrip("s") for x in subs).most_common(1)[0]
+        if n * 4 >= len(subs) * 3:
+            said = Counter(x for x in subs if x.rstrip("s") == top).most_common(1)[0][0]
+            same = ({a: b for a, b, _ in look_alikes(spoken, shipped_heard)}.get(w) or "").rstrip("s") == top
+            out.append(f"{n} of {len(subs)} seeds heard {w!r} as {said!r}{', as the shipped take does' if same else ''}: "
+                       "likely Whisper's ear or the voice's accent, not the take (listen, then --cleared KEY)")
         else:
             out.append(f"no seed ({len(subs)}) said {w!r}; the seeds heard it {len(set(subs))} ways ({', '.join(sorted(set(subs)))}): likely the delivery (try --say KEY=<respelling>)")
     return "; ".join(out)
@@ -2394,13 +2399,17 @@ def selftest() -> int:
         ("a numeral is not a drop", _drops("We've had about forty percent of each, so far.", "We've had about 40% of each, so far.") == []),
         ("a misheard name is not a drop", score_heard("Mordaine wrote a guide to defeating her?", "Mordain wrote a guide to defeating her?") >= 0.95),
         ("a fused possessive is not a drop", _drops("Square's that way.", "Squares that way.") == []),
-        ("a held re-take says whose ear failed: one substitute on every seed is Whisper's, a different one each seed is the delivery, and a seed that said it is neither",
+        ("a held re-take says whose ear failed: one substitute on most seeds is an ear (Whisper's or the accent), a scatter is the delivery, and a seed that said it is neither",
          "Whisper's ear" in mishearing_verdict("The mana here is under pressure.", "The manor here is under pressure.", ["The manor here is under pressure."] * 5)
          and "the delivery" in mishearing_verdict("MEASURING. Hold still.", "MEA assuring hold still",
                                                   ["MEA assuring hold still", "Emmy assuring. Hold still.", "Mashering. Hold still.", "Maturing. Hold still."])
          and mishearing_verdict("The mana here is under pressure.", "The manor here is under pressure.",
                                 ["The manor here is under pressure.", "The mana here is under pressure."]) == ""
-         and mishearing_verdict("Bread for the road.", "Bread for the road.", ["Brain for the road."]) == ""),
+         and mishearing_verdict("Bread for the road.", "Bread for the road.", ["Brain for the road."]) == ""
+         and (lambda v: "accent" in v and "'vaults'" in v and "as the shipped take does" not in v)(mishearing_verdict(
+             "You throw volts at a volt dragon!", "You throw bolts at a Volt Dragon,",
+             ["You throw vaults at a vault dragon."] * 6 + ["You throw vault to the vault dragon.", "You throw bolts at a Volt Dragon,"]))
+         and "as the shipped take does" in mishearing_verdict("The mana here is under pressure.", "The manor here is under pressure.", ["The manor here is under pressure."] * 5)),
         ("every seed's hearing reaches the held-take verdict", (lambda body: -1 < body("render_jobs").find("seeds_heard.append(heard)")
          < body("render_jobs").find('"seeds_heard": list(seeds_heard)') and "why = mishearing_verdict(" in body("keep_better_takes"))(
             lambda fn: (lambda src: src[src.find(f"\ndef {fn}("):src.find("\ndef ", src.find(f"\ndef {fn}(") + 1)])(Path(__file__).read_text()))),
