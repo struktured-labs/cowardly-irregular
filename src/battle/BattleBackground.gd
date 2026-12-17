@@ -259,6 +259,7 @@ const BACKDROP_PATHS = {
 ## Layered SNES backdrops: a folder of native-size layers + layers.json, drawn at an integer scale with nearest filtering
 const LAYERED_BACKDROPS = {
 	TerrainType.PLAINS: "res://assets/battle_backdrops/layered/w1_plains/",
+	TerrainType.FOREST: "res://assets/battle_backdrops/layered/w1_forest/",
 }
 var _layered_root: Control = null
 var _layered_anim: Array = []  # [{sprite, drift, frames, fps}]

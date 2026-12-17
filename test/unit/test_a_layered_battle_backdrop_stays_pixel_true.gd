@@ -30,13 +30,23 @@ func test_the_scale_is_a_whole_number_that_covers_the_screen() -> void:
 
 
 func test_every_layer_is_snes_true() -> void:
-	## Each pixel sits on the SNES 15-bit grid (multiples of 8) and is fully opaque or fully clear.
-	var spec := _spec()
+	## Each pixel of every layered backdrop sits on the SNES 15-bit grid (multiples of 8) and is fully opaque or fully clear.
+	var folders: Array = BB.LAYERED_BACKDROPS.values()
+	assert_gt(folders.size(), 1, "FLOOR: more than one terrain has a layered backdrop (%s)" % str(folders))
+	for folder in folders:
+		_judge_folder(str(folder))
+
+
+func _judge_folder(folder: String) -> void:
+	var spec: Dictionary = BB.load_layer_spec(folder)
+	assert_false(spec.is_empty(), "%slayers.json loads" % folder)
+	if spec.is_empty():
+		return
 	var w := int(spec["size"][0])
 	var h := int(spec["size"][1])
 	var checked := 0
 	for layer in spec.get("layers", []):
-		var path: String = PLAINS_DIR + str(layer["texture"])
+		var path: String = folder + str(layer["texture"])
 		var img := Image.load_from_file(ProjectSettings.globalize_path(path))
 		assert_not_null(img, "%s loads" % path)
 		if img == null:
@@ -57,7 +67,7 @@ func test_every_layer_is_snes_true() -> void:
 		assert_eq(off_grid, 0, "%s: every colour is on the 15-bit grid" % path)
 		assert_eq(half_alpha, 0, "%s: no half-transparent pixels" % path)
 		checked += 1
-	assert_eq(checked, spec.get("layers", []).size(), "CONTROL: every layer was read")
+	assert_eq(checked, spec.get("layers", []).size(), "CONTROL: every layer of %s was read" % folder)
 
 
 func _plains_background() -> Control:
@@ -107,6 +117,21 @@ func test_the_clouds_drift_in_whole_pixels_and_the_grass_sways() -> void:
 	assert_ne(clouds.region_rect.position.x, x0, "the clouds moved")
 	assert_eq(clouds.region_rect.position.x, floorf(clouds.region_rect.position.x), "by whole native pixels")
 	assert_ne(grass.frame, f0, "the grass stepped to another frame")
+
+
+func test_a_forest_battle_draws_its_own_layers() -> void:
+	_bg = BB.new()
+	add_child(_bg)
+	_bg.size = Vector2(1280, 720)
+	_bg.current_terrain = BB.TerrainType.FOREST
+	_bg._draw_background_immediate()
+	var root: Control = _bg.get_node_or_null("LayeredBackdrop")
+	assert_not_null(root, "a FOREST battle builds the layered backdrop")
+	if root == null:
+		return
+	var spec: Dictionary = BB.load_layer_spec(BB.LAYERED_BACKDROPS[BB.TerrainType.FOREST])
+	assert_eq(root.get_child_count(), spec.get("layers", []).size(), "one sprite per forest layer")
+	assert_true((root.get_child(0) as Sprite2D).texture.resource_path.contains("w1_forest"), "and they are the forest's, not the plains'")
 
 
 func test_another_terrain_keeps_its_own_backdrop() -> void:
