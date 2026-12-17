@@ -126,6 +126,14 @@ func test_one_members_learns_share_one_toast() -> void:
 	assert_eq(gl_script.learned_toast_text("Mage", ["Ignis Maximus"]), "Mage learned Ignis Maximus!")
 	assert_eq(gl_script.learned_toast_text("Mage", ["Ignis Maximus", "Glacies Maxima", "Fulmen Maximum"]),
 		"Mage learned Ignis Maximus, Glacies Maxima and Fulmen Maximum!")
+	## A 1-to-16 level burst taught 8 at once and the list ran across both side panels: past three, the rest are counted.
+	var eight := ["Telum Umbrae", "Catena Fulminis", "Ignis Maior", "Glacies Maior", "Fulmen Maius", "Ignis Maximus", "Glacies Maxima", "Fulmen Maximum"]
+	var said: String = gl_script.learned_toast_text("Mage", eight)
+	assert_eq(said, "Mage learned Telum Umbrae, Catena Fulminis and 6 more!")
+	var font: Font = ThemeDB.fallback_font
+	var col := float((load("res://src/battle/BattleUIManager.gd") as GDScript).get_script_constant_map().get("LEFT_COLUMN_RIGHT", -1.0))
+	assert_lt(font.get_string_size(said, HORIZONTAL_ALIGNMENT_CENTER, -1, Toast.FONT_SIZE).x, 1280.0 - 2.0 * col,
+		"the burst's toast fits between the side panels on one line")
 	var gl: Node = gl_script.new()
 	var mage := Combatant.new()
 	var bard := Combatant.new()

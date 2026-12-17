@@ -87,6 +87,8 @@ var current_scene: Node = null
 
 ## Persistent party data
 var party: Array[Combatant] = []
+## A learned toast names at most this many abilities; the rest are counted.
+const LEARNED_TOAST_NAMES := 3
 ## Learned abilities waiting for this frame's one toast per member: Combatant -> Array of names.
 var _learned_burst: Dictionary = {}
 var battles_won: int = 0
@@ -4164,14 +4166,16 @@ func _flush_learned_toasts() -> void:
 			Toast.show(self, learned_toast_text(member.combatant_name, burst[member]), Toast.SUCCESS_COLOR)
 
 
-## "Mage learned Ignis Maximus!" for one; "Mage learned A, B and C!" for a burst.
+## "Mage learned A!", "Mage learned A, B and C!", and past three "Mage learned A, B and 5 more!" so a toast stays one line.
 static func learned_toast_text(who: String, names: Array) -> String:
 	if names.size() <= 1:
 		return "%s learned %s!" % [who, str(names[0]) if names.size() == 1 else "something"]
+	var shown: int = names.size() - 1 if names.size() <= LEARNED_TOAST_NAMES else LEARNED_TOAST_NAMES - 1
 	var head := PackedStringArray()
-	for n in names.slice(0, names.size() - 1):
+	for n in names.slice(0, shown):
 		head.append(str(n))
-	return "%s learned %s and %s!" % [who, ", ".join(head), str(names[-1])]
+	var tail: String = str(names[-1]) if shown == names.size() - 1 else "%d more" % (names.size() - shown)
+	return "%s learned %s and %s!" % [who, ", ".join(head), tail]
 
 
 func _on_party_leveled_up(new_level: int, member: Combatant) -> void:
