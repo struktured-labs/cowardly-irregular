@@ -1,9 +1,9 @@
 {
   "id": "world3_fragment_tempo",
   "title": "Fragment: The Missing Shift",
-  "world": 3,
+  "world": 4,
   "trigger": "tempo_shift_defeated",
-  "background": "steampunk_workshop",
+  "background": "rivet_row_factory",
   "location": "ironhaven_timekeeping_post",
   "description": "Found at the Ironhaven Timekeeping Post after defeating the Tempo of the Shift. A timecard in the punch-slot, already stamped, with a time on it that no clock in the building has ever shown.",
   "steps": [
@@ -13,7 +13,7 @@
     },
     {
       "type": "play_music",
-      "track": "cutscene_w3_pattern_recognized"
+      "track": "cutscene_w4_foreman_confession"
     },
     {
       "type": "wait",
