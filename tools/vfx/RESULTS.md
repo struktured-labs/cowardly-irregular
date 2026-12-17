@@ -59,7 +59,15 @@ Asked for by struktured (2026-12-16): flashier than the old Fire and the dash-sl
 `proto_fire_take3` keeps the old Fire's timing (hit at 0.88, last phase ends 1.55 vs 1.6) and adds a bigger gather and
 bolt, an 8-frame palette-cycled flame pillar, a white-hot flash, shake and hit-stop, a large fire ring and 30 lingering embers.
 
-Measured on one clock (`fire_three_way.png`): peak activity **9.6** against 3.5 (old Fire) and 4.3 (dash-slash). Review
+~~Measured on one clock (`fire_three_way.png`): peak activity 9.6 against 3.5 (old Fire) and 4.3 (dash-slash).~~
+**WRONG, corrected 2026-12-17 (struktured: "U are skipping the entire seq of the og one").** `tools/fx_clip.gd` stages a mock
+battle and never wires `FractalFX.on_element_phase`, so every `gather` / `eruption` / `pillar` / `fall` / `rise` phase is
+skipped there without a warning: 3 of the old Fire's 6 phases (its gather, its eruption, its embers), and the same 3 of
+take 4's. 57 of the 103 sequences in `data/vfx_sequences.json` use one of those kinds. Captured again in a REAL battle
+(`tools/cast_clip.sh`: Mage on a goblin, 1.5x, 198 frames / 6.6 s each): peak activity **24.0** old Fire, **26.0** take 4,
+**14.3** dash-slash. Sheet: `fire_three_way_real.png`; clips `fire_real_{old,dash,take4}.{mp4,gif}`. Take 4 is the old
+Fire's whole sequence plus a flame pillar, a white flash, sparks and a ring: flashier at the hit, by about 8% at the peak,
+not the 3x the mock claimed. Review
 take 3 -> 4, one change: the pillar rose before the bolt arrived (layer 3 at 0.80); it now starts as the bolt lands
 (0.87, dur 0.24). Frames before that window are identical between the takes. It settles ~0.6 s later than the old Fire
 (the embers linger); the turn itself is unchanged. No ability names it until he picks.
