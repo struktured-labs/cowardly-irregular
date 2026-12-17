@@ -29,21 +29,28 @@ func test_the_clip_hands_element_phases_to_effect_system() -> void:
 	assert_true(src.contains("_element_runs < expected"), "and refuses a clip that drew fewer than the sequence holds")
 
 
+var _seen: Array = []
+
+
+func _note_kind(kind: String, _at: Vector2, _from: Vector2, _power: float, _phase: Dictionary) -> void:
+	_seen.append(kind)
+
+
 func test_fractal_fx_hands_every_element_kind_to_its_hook() -> void:
+	## A member hook, cleared after, and the release timer waited out: as test_fire_erupts_in_phases does (a lambda here corrupted the heap at exit).
+	_seen.clear()
 	var host := Node2D.new()
 	add_child_autofree(host)
 	var fx := FractalFX.new(host)
-	var seen: Array = []
-	fx.on_element_phase = func(kind: String, _at: Vector2, _from: Vector2, _power: float, _phase: Dictionary) -> void: seen.append(kind)
+	fx.on_element_phase = _note_kind
 	var phases: Array = []
 	for k in ELEMENT_KINDS:
 		phases.append({"kind": k, "at": 0.0})
-	fx.play({"phases": phases}, Vector2(600, 300), Vector2(200, 300))
-	for i in 30:
-		await get_tree().process_frame
-		if seen.size() >= ELEMENT_KINDS.size():
-			break
+	var total: float = fx.play({"phases": phases}, Vector2(600, 300), Vector2(200, 300))
+	fx.on_element_phase = Callable()
+	var seen := _seen.duplicate()
 	seen.sort()
 	var want := ELEMENT_KINDS.duplicate()
 	want.sort()
 	assert_eq(seen, want, "every element kind reaches the hook, none is drawn or dropped inside FractalFX")
+	await get_tree().create_timer(total + 0.6).timeout
