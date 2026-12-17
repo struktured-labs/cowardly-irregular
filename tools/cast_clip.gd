@@ -3,7 +3,7 @@ extends SceneTree
 ## A clip of one ability cast over a REAL battle, for --write-movie capture at a fixed fps: the mage's (or any job's)
 ## cast through BattleManager's own execution path, so the clip shows what a player sees and hears.
 ## Run through tools/cast_clip.sh (it owns the sandbox, xvfb, the pad jail and the encode).
-## Args: --ability=<id | attack> [--target=<foe index>] [--foe_hits=<job>: that foe swings at the hero] [--terrain=<name>] --job=<caster job, default mage> --foes=<n, default 3> --level=<party level, default 16>
+## Args: --ability=<id | attack> [--target=<foe index>] [--foe_hits=<job>: that foe swings at the hero] [--terrain=<name>] [--map=<map id>] --job=<caster job, default mage> --foes=<n, default 3> --level=<party level, default 16>
 ##       --seconds=<length kept by the encode> --speed=<engine time_scale, default: the game's own>
 
 func _init() -> void:
@@ -16,6 +16,7 @@ func _init() -> void:
 	var target_idx := 0   # which foe a single-target cast or a plain `--ability=attack` aims at (rows differ, so the lunge does)
 	var foe_hits := ""    # a job id: the foe at --target swings at that hero instead
 	var terrain := ""     # a battle terrain (plains, forest, cave, ...): the backdrop the fight stands on; default GameLoop's own
+	var map_id := ""      # the map the fight comes from (whispering_cave, ...): some backdrops are drawn for one place
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--ability="):
 			ability = a.get_slice("=", 1)
@@ -35,6 +36,8 @@ func _init() -> void:
 			foe_hits = a.get_slice("=", 1)
 		elif a.begins_with("--terrain="):
 			terrain = a.get_slice("=", 1)
+		elif a.begins_with("--map="):
+			map_id = a.get_slice("=", 1)
 	await process_frame
 	await process_frame
 	var gs = root.get_node_or_null("GameState")
@@ -69,6 +72,8 @@ func _init() -> void:
 	var ids: Array = []
 	for i in foes:
 		ids.append("goblin")
+	if map_id != "":
+		gl._current_map_id = map_id
 	if terrain != "":
 		gl._current_terrain = terrain
 	await gl._start_battle_async(ids, true)

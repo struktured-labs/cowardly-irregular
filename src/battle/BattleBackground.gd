@@ -259,8 +259,13 @@ const BACKDROP_PATHS = {
 ## Layered SNES backdrops: a folder of native-size layers + layers.json, drawn at an integer scale with nearest filtering
 const LAYERED_BACKDROPS = {
 	TerrainType.PLAINS: "res://assets/battle_backdrops/layered/w1_plains/",
-	TerrainType.FOREST: "res://assets/battle_backdrops/layered/w1_forest/",
 }
+## Layered backdrops drawn for particular places, keyed by terrain then by the battle's source (map id, or boss id)
+const LAYERED_BY_SOURCE = {
+	TerrainType.FOREST: {"overworld": "res://assets/battle_backdrops/layered/w1_forest/", "eldertree_village": "res://assets/battle_backdrops/layered/w1_forest/", "eldertree_hollow": "res://assets/battle_backdrops/layered/w1_forest/", "eldertree_grafting_house": "res://assets/battle_backdrops/layered/w1_forest/"},
+	TerrainType.CAVE: {"whispering_cave": "res://assets/battle_backdrops/layered/w1_cave/", "backwards_warren": "res://assets/battle_backdrops/layered/w1_cave/", "cave_rat_king": "res://assets/battle_backdrops/layered/w1_cave/"},
+}
+var backdrop_source: String = ""  # the map or boss this battle comes from; set before the terrain
 var _layered_root: Control = null
 var _layered_anim: Array = []  # [{sprite, drift, frames, fps}]
 var _layered_scale: int = 1
@@ -681,8 +686,22 @@ static func integer_cover_scale(native: Vector2, viewport: Vector2) -> int:
 	return maxi(1, int(ceil(maxf(viewport.x / native.x, viewport.y / native.y))))
 
 
+static func layered_folder_for(terrain: int, source: String) -> String:
+	var by_place: Dictionary = LAYERED_BY_SOURCE.get(terrain, {})
+	return str(by_place.get(source, LAYERED_BACKDROPS.get(terrain, "")))
+
+
+static func all_layered_folders() -> Array:
+	var out: Array = LAYERED_BACKDROPS.values()
+	for by_place in LAYERED_BY_SOURCE.values():
+		for f in by_place.values():
+			if not out.has(f):
+				out.append(f)
+	return out
+
+
 func _try_load_layered_backdrop() -> bool:
-	var folder: String = LAYERED_BACKDROPS.get(current_terrain, "")
+	var folder := layered_folder_for(current_terrain, backdrop_source)
 	if folder == "":
 		return false
 	var spec := load_layer_spec(folder)
