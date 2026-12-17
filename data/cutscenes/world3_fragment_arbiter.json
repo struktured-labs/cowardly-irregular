@@ -1,9 +1,9 @@
 {
   "id": "world3_fragment_arbiter",
   "title": "Fragment: The Circled Entry",
-  "world": 3,
+  "world": 4,
   "trigger": "arbiter_efficiency_defeated",
-  "background": "steampunk_workshop",
+  "background": "director_office",
   "location": "ironhaven_control_room_logshelf",
   "description": "Found on the log shelf in the Ironhaven Control Room after defeating the Arbiter of Efficiency. A calibration log, bound in worn leather, open to a page where one entry has been circled in a hand that is not the same as the hand that wrote the rest.",
   "steps": [
@@ -13,7 +13,7 @@
     },
     {
       "type": "play_music",
-      "track": "cutscene_w3_pattern_recognized"
+      "track": "cutscene_w4_foreman_confession"
     },
     {
       "type": "wait",
