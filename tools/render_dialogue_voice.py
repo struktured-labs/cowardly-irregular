@@ -1232,6 +1232,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--unspoken-on", default="", metavar="REF", help="List recorded lines BASE's dialogue speaks that REF's no longer does (exit 1 if any, 2 if a side cannot be read), e.g. a story branch before it folds")
     p.add_argument("--unspoken-base", default="origin/main", metavar="BASE", help="With --unspoken-on: the ref whose recordings and dialogue are judged (default origin/main; '.' = this working tree)")
     p.add_argument("--audit", action="store_true", help="List recorded lines whose take was passed on a look-alike word (the listening list), and exit")
+    p.add_argument("--drop-unreached", action="store_true",
+                   help="List recordings no authored dialogue reaches (a rewrite orphaned them); with --apply delete them. ElevenLabs takes are never deleted")
     p.add_argument("--list", action="store_true", help="Print extractable lines and exit")
     p.add_argument("--apply", action="store_true", help="Copy oggs into assets/audio/sfx and merge data/sfx_manifest.json")
     p.add_argument("--apply-only", action="store_true", help="Merge already-rendered --out results into the repo without synthesizing again")
@@ -1713,6 +1715,49 @@ def elevenlabs_take(e: dict) -> bool:
 
 def keep_note(e: dict) -> str:
     return "  (ElevenLabs take: keep the file, never a clone reference)" if elevenlabs_take(e) else ""
+
+
+def drop_unreached(repo: Path, apply: bool) -> tuple:
+    """Recordings no dialogue reaches, minus ElevenLabs takes (kept on disk); with apply, delete their entries, OGGs and sidecars."""
+    mp = repo / "data" / "sfx_manifest.json"
+    manifest = json.loads(mp.read_text())
+    sfx = manifest["sfx"]
+    gone = unreached_lines(sfx, authored_texts(repo))
+    kept = [k for k in gone if elevenlabs_take(sfx[k])]
+    drop = [k for k in gone if k not in kept]
+    if apply and drop:
+        for k in drop:
+            f = sfx.pop(k)["file"]
+            if not any(isinstance(e, dict) and e.get("file") == f for e in sfx.values()):
+                for q in (repo / f, repo / (f + ".import")):
+                    q.unlink(missing_ok=True)
+        mp.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
+    return drop, kept
+
+
+def _drop_unreached_case() -> bool:
+    """A fixture repo: one reached take, one orphan, one ElevenLabs orphan, one orphan sharing its file with a reached key."""
+    with tempfile.TemporaryDirectory() as d:
+        r = Path(d)
+        (r / "data" / "cutscenes").mkdir(parents=True)
+        (r / "assets" / "audio" / "sfx").mkdir(parents=True)
+        (r / "data" / "cutscenes" / "c.json").write_text(json.dumps({"steps": [{"speaker": "Mage", "text": "Still said."}]}))
+        sfx = {"hero_line_mage_0001": {"speaker": "Mage", "line": "Still said.", "file": "assets/audio/sfx/a.ogg"},
+               "hero_line_mage_0002": {"speaker": "Mage", "line": "Cut line.", "file": "assets/audio/sfx/b.ogg"},
+               "hero_line_fighter_0001": {"speaker": "Fighter", "line": "Cut too.", "model": "eleven_multilingual_v2", "file": "assets/audio/sfx/c.ogg"},
+               "hero_line_mage_0003": {"speaker": "Mage", "line": "Old twin.", "file": "assets/audio/sfx/a.ogg"}}
+        (r / "data" / "sfx_manifest.json").write_text(json.dumps({"version": 3, "sfx": sfx}))
+        for n in "abc":
+            (r / "assets" / "audio" / "sfx" / f"{n}.ogg").write_bytes(b"OggS")
+            (r / "assets" / "audio" / "sfx" / f"{n}.ogg.import").write_text("x")
+        dry = drop_unreached(r, False)
+        untouched = sorted(p.name for p in (r / "assets" / "audio" / "sfx").iterdir()) == ["a.ogg", "a.ogg.import", "b.ogg", "b.ogg.import", "c.ogg", "c.ogg.import"]
+        done = drop_unreached(r, True)
+        left = json.loads((r / "data" / "sfx_manifest.json").read_text())
+        files = sorted(p.name for p in (r / "assets" / "audio" / "sfx").iterdir())
+        return (dry == (["hero_line_mage_0002", "hero_line_mage_0003"], ["hero_line_fighter_0001"]) and untouched and done == dry
+                and sorted(left["sfx"]) == ["hero_line_fighter_0001", "hero_line_mage_0001"] and left["version"] == 3
+                and files == ["a.ogg", "a.ogg.import", "c.ogg", "c.ogg.import"])
 
 
 def unreached_lines(sfx: dict, texts: set) -> list:
@@ -2796,6 +2841,8 @@ def selftest() -> int:
         ("the exact name, a titled name and a stranger are not near names", near_name_speakers({"boss_line_t_00": {"speaker": "Tempo", "line": "Go."}}, {"s": [{"speaker": "Tempo", "text": "a"}, {"speaker": "Old Tempo", "text": "b"}, {"speaker": "Milo", "text": "c"}]}) == {}),
         ("the same line from another speaker is not shadowed", shadowed_lines({"a": {"speaker": "Mage", "line": "Go."}, "b": {"speaker": "Bard", "line": "Go."}}) == []),
         ("a rewritten boss line is unreached", unreached_lines({"boss_line_a_02": {"line": "Burn."}}, authored_from({"d": ["Pyrroth: Freeze."]})) == ["boss_line_a_02"]),
+        ("--drop-unreached deletes only what no dialogue reaches, never an ElevenLabs take, and keeps a file another key still names",
+         _drop_unreached_case()),
         ("a doubled space does not unreach a recording", unreached_lines({"hero_line_a_0001": {"line": "One  two."}}, authored_from({"x": ["One two."]})) == []),
         ("an orphan list marks an ElevenLabs take to keep, by model, voice or source, and never a free-engine one",
          [elevenlabs_take(e) for e in ({"model": "eleven_multilingual_v2 · stability 0.5"}, {"source": "elevenlabs_foley"}, {"voice": "ElevenLabs Harry"},
@@ -3053,6 +3100,15 @@ def main() -> int:
             print(f"wrote {len(low)} bark(s) to listen to into {args.playlist}; clear each with --cleared KEY")
         if recast_arg(low):
             print(f"re-record the ones that are wrong (drop a key you cleared by ear): --recast {recast_arg(low)}")
+        return 0
+    if args.drop_unreached:
+        drop, kept = drop_unreached(repo, args.apply)
+        m = json.loads((repo / "data" / "sfx_manifest.json").read_text())["sfx"] if not args.apply else {}
+        for k in drop:
+            print(f"{'DROPPED' if args.apply else 'WOULD DROP'}  {k}" + (f"  {m[k].get('speaker', '')}: {m[k]['line'][:80]}" if k in m else ""))
+        for k in kept:
+            print(f"KEPT  {k}  (ElevenLabs take: never deleted)")
+        print(f"{len(drop)} unreached recording(s) {'dropped' if args.apply else 'to drop (rerun with --apply)'}; {len(kept)} ElevenLabs take(s) kept on disk.")
         return 0
     if args.audit:
         sfx = _manifest_sfx(repo)
