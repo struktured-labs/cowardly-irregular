@@ -277,7 +277,7 @@ func _on_probe_completed(result: int, response_code: int, _headers: PackedString
 	if not _first_probe_done:
 		_first_probe_done = true
 		if not now_ready:
-			push_warning("[HTTPBackend] %s" % unavailable_reason())
+			push_warning("[HTTPBackend] %s %s" % [unavailable_reason(), dialogue_consequence(false, dialogue_enabled())])
 		availability_changed.emit(now_ready)
 		return
 	if was_ready == now_ready:
@@ -315,7 +315,8 @@ func unavailable_kind() -> String:
 	return str(KIND_FOR_CODE.get(_last_probe_code, KIND_FALLBACK))
 
 
-## Why the backend is unavailable, for the log. The credential case is split out because
+## Why the backend is unavailable, about the server only: what dialogue does about it is
+## dialogue_consequence's, which knows the toggle. The credential case is split out because
 ## "retrying every 30s" is a promise a 401 can never keep: no amount of waiting fixes a
 ## rejected key, and the player has to go edit it.
 func unavailable_reason() -> String:
@@ -328,9 +329,9 @@ func unavailable_reason() -> String:
 		"rate_limited":
 			return "%s answered HTTP 429 (rate limited) - re-probing every %ds; this one does clear on its own." % [_probe_url(), every]
 		"http_error":
-			return "LLM server at %s answered HTTP %d - dynamic dialogue will use fallbacks. Re-probing every %ds." % [_probe_url(), _last_probe_code, every]
+			return "LLM server at %s answered HTTP %d. Re-probing every %ds." % [_probe_url(), _last_probe_code, every]
 		_:
-			return "LLM server unreachable at %s - dynamic dialogue will use fallbacks. Re-probing every %ds; no restart needed once it's up." % [_probe_url(), every]
+			return "LLM server unreachable at %s. Re-probing every %ds; no restart needed once it's up." % [_probe_url(), every]
 
 
 ## The player-facing consequence of a reachability change; the toggle is LLMService's, not ours.
