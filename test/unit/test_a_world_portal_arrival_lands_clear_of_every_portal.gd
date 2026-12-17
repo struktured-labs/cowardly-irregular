@@ -1,6 +1,6 @@
 extends GutTest
 
-## Regression: returning from W6 to W5 landed INSIDE W5's portal back to W6, so its prompt was up as the world faded in and one press left again.
+## Regression: returning from W6 to W5, and from W2 to W1, landed INSIDE the portal straight back, so its prompt was up as the world faded in and one press left again.
 
 const MapTable := preload("res://test/unit/helpers/gameloop_map_table.gd")
 
@@ -21,9 +21,13 @@ func after_each() -> void:
 	await get_tree().process_frame
 
 
-## A portal joins two worlds: W2-W6 are "<world>_overworld"; W1 ("overworld") is out of scope here.
+## A portal joins two worlds: W1 is "overworld", W2-W6 are "<world>_overworld".
+func _is_world(id: String) -> bool:
+	return id == "overworld" or id.ends_with("_overworld")
+
+
 func _is_world_portal(t: AreaTransition) -> bool:
-	return str(t.target_map).ends_with("_overworld")
+	return _is_world(str(t.target_map))
 
 
 func _open(path: String) -> Node:
@@ -32,7 +36,8 @@ func _open(path: String) -> Node:
 	_vp = SubViewport.new()
 	_vp.world_2d = World2D.new()
 	add_child(_vp)
-	var w: Node = load(path).new()
+	var res = load(path)
+	var w: Node = res.instantiate() if res is PackedScene else res.new()
 	_vp.add_child(w)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -56,11 +61,11 @@ func _box(t: AreaTransition) -> Rect2:
 	return Rect2()
 
 
-## Every (source world, portal name, target world, spawn key) the W2-W6 portals name, derived from the built worlds.
+## Every (source world, portal name, target world, spawn key) the W1-W6 portals name, derived from the built worlds.
 func _routes(table: Dictionary) -> Array:
 	var out: Array = []
 	for id in table:
-		if not str(id).ends_with("_overworld"):
+		if not _is_world(str(id)):
 			continue
 		var w: Node = await _open(table[id])
 		for p in _portals(w):
@@ -70,7 +75,12 @@ func _routes(table: Dictionary) -> Array:
 
 func test_every_world_portal_route_is_judged() -> void:
 	var routes: Array = await _routes(MapTable.read()["table"])
-	assert_gt(routes.size(), 7, "CONTROL: W2-W6 carry a portal each way between neighbours; found %d" % routes.size())
+	assert_gt(routes.size(), 9, "CONTROL: W1-W6 carry a portal each way between neighbours; found %d" % routes.size())
+	var w1 := 0
+	for r in routes:
+		if r["from"] == "overworld" or r["to"] == "overworld":
+			w1 += 1
+	assert_eq(w1, 2, "CONTROL: both directions of W1<->W2 are in the corpus (found %d)" % w1)
 	var back := 0
 	for r in routes:
 		if r["portal"] != "WorldPortal":
@@ -97,5 +107,5 @@ func test_no_portal_arrival_lands_inside_a_portal() -> void:
 		for p in _portals(w):
 			if _box(p).has_point(at):
 				inside.append("%s -> %s lands at %s, inside %s's box %s (to %s)" % [r["from"], r["to"], at, p.name, _box(p), p.target_map])
-	assert_gt(judged, 7, "CONTROL: only %d arrivals judged" % judged)
+	assert_gt(judged, 9, "CONTROL: only %d arrivals judged" % judged)
 	assert_eq(inside, [], "%d portal arrival(s) land inside a portal: %s" % [inside.size(), "; ".join(inside)])
