@@ -24,6 +24,7 @@ TRUNK = [snes(*c) for c in [(40, 32, 24), (64, 48, 32), (96, 72, 48), (24, 16, 1
 LEAF = [snes(*c) for c in [(24, 64, 32), (40, 96, 40), (72, 136, 56), (16, 40, 24)]]
 FLOOR = [snes(*c) for c in [(32, 64, 32), (40, 80, 40), (56, 104, 48), (72, 56, 40), (200, 64, 56), (232, 224, 208)]]
 SHAFT = snes(96, 136, 72)
+GROUND = 104  # the floor's top row: the party and the foes stand between native y 117 and 165, so all of them stand on moss
 
 
 def deep(rng: random.Random) -> Image.Image:
@@ -31,14 +32,14 @@ def deep(rng: random.Random) -> Image.Image:
     im = Image.new("RGBA", (W, H), (*DEEP[0], 255))
     px = im.load()
     for y in range(H):
-        t = max(0.0, min(1.0, (y - 20) / 110.0)) * (len(DEEP) - 1)
+        t = max(0.0, min(1.0, (y - 14) / (GROUND - 14.0))) * (len(DEEP) - 1)
         i = min(len(DEEP) - 2, int(t))
         f = t - i
         for x in range(W):
             px[x, y] = (*(DEEP[i + 1] if f * 16 > BAYER4[y % 4][x % 4] else DEEP[i]), 255)
     for _ in range(14):  # far trunks, one flat shade darker than the haze behind them
         x0, w = rng.randrange(W), rng.randint(3, 6)
-        for y in range(0, 140):
+        for y in range(0, GROUND + 2):
             for x in range(x0, x0 + w):
                 px[x % W, y] = (*DEEP[1], 255)
     return im
@@ -49,7 +50,7 @@ def shafts(frame: int) -> Image.Image:
     im = blank()
     px = im.load()
     for cx, width, base in [(70, 14, 3), (150, 10, 2), (236, 18, 4)]:
-        for y in range(10, 150):
+        for y in range(10, GROUND + 6):
             off = int((y - 10) * 0.35)
             density = base + (frame if (y // 12) % 2 else 2 - frame)
             for x in range(cx + off - width // 2, cx + off + width // 2):
@@ -63,8 +64,8 @@ def trunks(rng: random.Random) -> Image.Image:
     px = im.load()
     for x0, w in [(18, 22), (104, 16), (196, 26), (286, 18)]:
         x0 += rng.randint(-4, 4)
-        for y in range(0, 150):
-            flare = max(0, (y - 128) // 3)  # roots spread at the base
+        for y in range(0, GROUND + 4):
+            flare = max(0, (y - (GROUND - 10)) // 3)  # roots spread at the base
             for x in range(x0 - flare, x0 + w + flare):
                 rel = (x - x0 + flare) / float(w + 2 * flare)
                 c = TRUNK[2] if rel < 0.22 else (TRUNK[1] if rel < 0.7 else TRUNK[0])
@@ -98,7 +99,7 @@ def floor(rng: random.Random) -> Image.Image:
     """The battlefield floor: low contrast moss, so the actors read over it, with roots and a few mushrooms."""
     im = blank()
     px = im.load()
-    top = 138
+    top = GROUND
     for y in range(top, H):
         for x in range(W):
             px[x, y] = (*(FLOOR[1] if (x // 4 + y // 2) % 5 else FLOOR[0]), 255)
