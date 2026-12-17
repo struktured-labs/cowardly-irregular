@@ -87,6 +87,8 @@ var current_scene: Node = null
 
 ## Persistent party data
 var party: Array[Combatant] = []
+## Learned abilities waiting for this frame's one toast per member: Combatant -> Array of names.
+var _learned_burst: Dictionary = {}
 var battles_won: int = 0
 
 ## Shared equipment pool (unequipped items available to all party members)
@@ -4142,9 +4144,34 @@ func _on_party_ability_learned(ability_id: String, member: Combatant) -> void:
 		if not a.is_empty() and a.has("name"):
 			ability_name = str(a["name"])
 	if Toast:
-		Toast.show(self,
-			"%s learned %s!" % [member.combatant_name, ability_name],
-			Toast.SUCCESS_COLOR)
+		_queue_learned_toast(member, ability_name)
+
+
+## One member's learns from the same moment share ONE toast; five rows held the battle's speech band (cowir-main 35861).
+func _queue_learned_toast(member: Combatant, ability_name: String) -> void:
+	if _learned_burst.is_empty():
+		_flush_learned_toasts.call_deferred()
+	if not _learned_burst.has(member):
+		_learned_burst[member] = []
+	(_learned_burst[member] as Array).append(ability_name)
+
+
+func _flush_learned_toasts() -> void:
+	var burst: Dictionary = _learned_burst
+	_learned_burst = {}
+	for member in burst:
+		if is_instance_valid(member):
+			Toast.show(self, learned_toast_text(member.combatant_name, burst[member]), Toast.SUCCESS_COLOR)
+
+
+## "Mage learned Ignis Maximus!" for one; "Mage learned A, B and C!" for a burst.
+static func learned_toast_text(who: String, names: Array) -> String:
+	if names.size() <= 1:
+		return "%s learned %s!" % [who, str(names[0]) if names.size() == 1 else "something"]
+	var head := PackedStringArray()
+	for n in names.slice(0, names.size() - 1):
+		head.append(str(n))
+	return "%s learned %s and %s!" % [who, ", ".join(head), str(names[-1])]
 
 
 func _on_party_leveled_up(new_level: int, member: Combatant) -> void:

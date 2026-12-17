@@ -76,22 +76,48 @@ func test_a_toast_seats_clear_of_a_bubble_already_up() -> void:
 		assert_false((r as Rect2).intersects(floated), "a toast at %s keeps off the bubble at %s" % [r, said])
 
 
-func test_a_bubble_steps_clear_of_toasts_already_up() -> void:
+func test_a_toast_gives_way_to_a_bubble_that_arrives_over_it() -> void:
 	for line in LINES:
 		Toast.show(_host, line, Toast.SUCCESS_COLOR)
-	var rects := _toast_rects()
-	assert_eq(rects.size(), LINES.size(), "every toast is up")
-	var b := _bubble()
+	var before := _toast_rects()
+	assert_eq(before.size(), LINES.size(), "every toast is up")
+	## A party speaker, left-preferring like the real battle's: the bubble seats where it always did.
+	var b := BattleSpeechBubble.spawn(_host, Vector2(720, 230), "Fighter", "They moved. Now I move.", Color.ORANGE, 30.0, "", false)
 	assert_not_null(b, "the bubble spawns at engine 0.25")
 	if b == null:
 		return
 	await _settle()
 	var said: Rect2 = b.drawn_rect()
-	for r in rects:
-		assert_false(said.intersects(r), "the bubble at %s keeps off the toast at %s" % [said, r])
+	assert_true(said.has_area(), "the bubble is drawn, not held back by the toasts")
 	var col := float((load("res://src/battle/BattleUIManager.gd") as GDScript).get_script_constant_map().get("LEFT_COLUMN_RIGHT", -1.0))
 	assert_gt(col, 0.0, "FLOOR: BattleUIManager.LEFT_COLUMN_RIGHT")
-	assert_true(not said.has_area() or said.position.x >= col, "a toast never pushes the bubble onto the ENEMIES column (x %.0f < %.0f)" % [said.position.x, col])
-	_clear_toasts()
+	assert_true(said.position.x >= col, "the bubble stays off the ENEMIES column (x %.0f < %.0f)" % [said.position.x, col])
+	assert_true(before.any(func(r): return (r as Rect2).intersects(said)), "CONTROL: the bubble seated over a toast's row, so that toast had to give way")
+	for r in _toast_rects():
+		assert_false((r as Rect2).intersects(said), "a toast at %s keeps off the bubble at %s" % [r, said])
+	var shown := _toast_rects().size()
+	assert_eq(shown + Toast.waiting_count(get_viewport()), LINES.size(), "every toast is shown or waiting, none dropped")
+	b.free()
 	await _settle()
-	assert_true(b.drawn_rect().has_area(), "and once the toasts are gone the line is drawn, not lost")
+	assert_eq(Toast.waiting_count(get_viewport()), 0, "once the bubble goes, no toast is still waiting")
+	assert_eq(_toast_rects().size(), LINES.size(), "and every toast is drawn again")
+
+
+func test_one_members_learns_share_one_toast() -> void:
+	var gl_script: GDScript = load("res://src/GameLoop.gd")
+	assert_eq(gl_script.learned_toast_text("Mage", ["Ignis Maximus"]), "Mage learned Ignis Maximus!")
+	assert_eq(gl_script.learned_toast_text("Mage", ["Ignis Maximus", "Glacies Maxima", "Fulmen Maximum"]),
+		"Mage learned Ignis Maximus, Glacies Maxima and Fulmen Maximum!")
+	var gl: Node = gl_script.new()
+	var mage := Combatant.new()
+	var bard := Combatant.new()
+	for n in ["Ignis Maximus", "Glacies Maxima", "Fulmen Maximum"]:
+		gl._queue_learned_toast(mage, n)
+	gl._queue_learned_toast(bard, "Discord")
+	assert_eq(gl._learned_burst.size(), 2, "one toast per member, not one per ability")
+	assert_eq((gl._learned_burst[mage] as Array).size(), 3, "the Mage's three learns ride one toast")
+	gl._learned_burst = {}
+	await get_tree().process_frame  # the deferred flush finds nothing and shows nothing
+	gl.free()
+	mage.free()
+	bard.free()

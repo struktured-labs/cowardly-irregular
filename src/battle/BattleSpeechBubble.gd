@@ -380,16 +380,18 @@ func _finalize_layout(bubble: PanelContainer, pointer: Polygon2D, anchor_x: floa
 	_retire_overlapped_elders()
 
 
-## The keep-out rects as they are this frame: the caller's (the open command menu) and every toast on screen.
-func _keep_out_now(with_toasts: bool = true) -> Array:
-	var out: Array = []
-	if _keep_out.is_valid():
-		var rects = _keep_out.call()
-		if rects is Array:
-			out = (rects as Array).duplicate()
-	if with_toasts and is_inside_tree():
-		out.append_array(Toast.live_rects(get_viewport()))
-	return out
+## Leaving the screen: a toast that waited for this bubble takes its row back.
+func _exit_tree() -> void:
+	remove_from_group(Toast.SPEECH_GROUP)
+	Toast.resume_waiting(get_viewport())
+
+
+## The keep-out rects as they are this frame.
+func _keep_out_now() -> Array:
+	if not _keep_out.is_valid():
+		return []
+	var rects = _keep_out.call()
+	return (rects as Array).duplicate() if rects is Array else []
 
 
 ## struktured 2026-11-19 ("the speech bubbles cut off text"): a line spoken at turn start was laid out before the command
@@ -448,6 +450,8 @@ func reclear() -> void:
 	_waiting_behind_menu = _covering_rect(position.x, size).size != Vector2.ZERO
 	_panel.visible = not _waiting_behind_menu
 	_pointer.visible = not _waiting_behind_menu
+	if _panel.visible:
+		Toast.make_room(_screen_rect(), get_viewport())
 	## An undrawn bubble keeps its hold: the clock stops while the menu covers it and the whole hold plays once it is drawn.
 	if _waiting_behind_menu and _float_tween != null and _float_tween.is_valid():
 		_float_tween.pause()
@@ -474,9 +478,11 @@ func _covers_anchor(x: float, bubble_width: float, anchor_x: float) -> bool:
 
 
 ## Slides past the open command menu, away from the speaker; if it cannot fit on screen it stays put and the menu (z 100) draws over it.
-func _clear_keep_out(x: float, size: Vector2, anchor_x: float, left: float = LEFT_COLUMN_CLEAR, with_toasts: bool = true) -> float:
-	var rects := _keep_out_now(with_toasts)
-	if rects.is_empty():
+func _clear_keep_out(x: float, size: Vector2, anchor_x: float, left: float = LEFT_COLUMN_CLEAR) -> float:
+	if not _keep_out.is_valid():
+		return x
+	var rects = _keep_out.call()
+	if not (rects is Array) or (rects as Array).is_empty():
 		return x
 	var off: Vector2 = global_position - position
 	var go_left: bool = x + size.x * 0.5 < anchor_x
@@ -500,14 +506,17 @@ func _clear_keep_out(x: float, size: Vector2, anchor_x: float, left: float = LEF
 
 ## Last resort: still under the menu after the slide and the rise, it may slide onto the column; the menu hides a line, the column only covers status text.
 func _onto_the_column_last(size: Vector2, anchor_x: float) -> void:
-	## Only the menu earns the column: a toast fades on its own, so the bubble waits for it instead (cowir-main 35861).
-	if _covering_rect(position.x, size, false).size != Vector2.ZERO:
-		position.x = _clear_keep_out(position.x, size, anchor_x, EDGE_MARGIN, false)
+	if _covering_rect(position.x, size).size != Vector2.ZERO:
+		position.x = _clear_keep_out(position.x, size, anchor_x, EDGE_MARGIN)
 
 
 ## The keep-out rect this bubble would sit under at x, or an empty rect.
-func _covering_rect(x: float, size: Vector2, with_toasts: bool = true) -> Rect2:
-	var rects := _keep_out_now(with_toasts)
+func _covering_rect(x: float, size: Vector2) -> Rect2:
+	if not _keep_out.is_valid():
+		return Rect2()
+	var rects = _keep_out.call()
+	if not (rects is Array):
+		return Rect2()
 	var off: Vector2 = global_position - position
 	var mine := Rect2(Vector2(x, position.y - _float_px) + off, Vector2(size.x, size.y + _float_px))
 	for r in rects:

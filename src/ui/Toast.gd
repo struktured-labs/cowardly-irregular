@@ -90,14 +90,71 @@ static func _hud_blocks(parent: Node) -> Array:
 	return out
 
 
-## The screen rects of the toasts drawn now on `vp`; a speech bubble keeps out of them.
+## The screen rects of the toasts drawn now on `vp`.
 static func live_rects(vp: Viewport) -> Array:
 	var out: Array = []
 	for live in _active_layers:
-		if is_instance_valid(live) and (live as CanvasLayer).visible and live.is_inside_tree() and (vp == null or live.get_viewport() == vp):
-			out.append(Rect2(float(live.get_meta("toast_x", 0.0)), float(live.get_meta("toast_y", BASE_Y)),
-				float(live.get_meta("toast_w", 1280.0)), float(live.get_meta("toast_h", LINE_BAND))))
+		if _on(live, vp) and (live as CanvasLayer).visible:
+			out.append(_rect_of(live))
 	return out
+
+
+## The toasts that gave way to a speech bubble and wait, hidden with their clock paused.
+static func waiting_count(vp: Viewport) -> int:
+	return _active_layers.filter(func(l): return _on(l, vp) and bool(l.get_meta("toast_waiting", false))).size()
+
+
+static func _on(live, vp: Viewport) -> bool:
+	return is_instance_valid(live) and live.is_inside_tree() and (vp == null or live.get_viewport() == vp)
+
+
+static func _rect_of(live: Node) -> Rect2:
+	return Rect2(float(live.get_meta("toast_x", 0.0)), float(live.get_meta("toast_y", BASE_Y)),
+		float(live.get_meta("toast_w", 1280.0)), float(live.get_meta("toast_h", LINE_BAND)))
+
+
+## A speech bubble just seated over `rect`: each toast under it moves to a clear row, else waits hidden with its clock paused.
+static func make_room(rect: Rect2, vp: Viewport) -> void:
+	if vp == null or not rect.has_area():
+		return
+	var cover := rect.grow_individual(0.0, SPEECH_FLOAT_PX, 0.0, 0.0)
+	for live in _active_layers.duplicate():
+		if not _on(live, vp) or not (live as CanvasLayer).visible or not _rect_of(live).intersects(cover):
+			continue
+		live.visible = false
+		if not _reseat(live, vp, [cover]):
+			live.set_meta("toast_waiting", true)
+			var tw = live.get_meta("toast_tween", null)
+			if tw is Tween and (tw as Tween).is_valid():
+				(tw as Tween).pause()
+
+
+## A bubble left: every waiting toast that now has a clear row shows again and its clock resumes.
+static func resume_waiting(vp: Viewport) -> void:
+	for live in _active_layers.duplicate():
+		if not _on(live, vp) or not bool(live.get_meta("toast_waiting", false)):
+			continue
+		if _reseat(live, vp, []):
+			live.set_meta("toast_waiting", false)
+			var tw = live.get_meta("toast_tween", null)
+			if tw is Tween and (tw as Tween).is_valid():
+				(tw as Tween).play()
+
+
+## Moves a hidden toast to the first clear row and shows it; false if no row is clear.
+static func _reseat(live: Node, vp: Viewport, extra: Array) -> bool:
+	var t := _rect_of(live)
+	var blocks: Array = _hud_blocks(live.get_parent())
+	blocks.append_array(extra)
+	var y := _free_y(t.size.y, t.position.x, t.size.x, vp.get_visible_rect().size.y, blocks, vp)
+	if y < 0.0:
+		return false
+	live.set_meta("toast_y", y)
+	for c in live.get_children():
+		if c is Control:
+			(c as Control).position.y = y + (2.0 if c.name == "Shadow" else 0.0)
+	live.visible = true
+	return true
 
 
 static func show(parent: Node, text: String, color: Color = DEFAULT_COLOR, hold_s: float = 2.0) -> void:
@@ -190,6 +247,7 @@ static func show(parent: Node, text: String, color: Color = DEFAULT_COLOR, hold_
 	layer.set_meta("toast_extra_h", band_h - LINE_BAND)
 
 	var tween := layer.create_tween()
+	layer.set_meta("toast_tween", tween)
 	tween.tween_property(label, "modulate:a", 1.0, 0.3)
 	tween.parallel().tween_property(shadow, "modulate:a", 1.0, 0.3)
 	tween.tween_interval(hold_s)
@@ -197,6 +255,7 @@ static func show(parent: Node, text: String, color: Color = DEFAULT_COLOR, hold_
 	tween.parallel().tween_property(shadow, "modulate:a", 0.0, 0.5)
 	# Tick 205: drop layer from active list as it fades — next toast won't inherit a stale slot.
 	tween.tween_callback(func(): _active_layers.erase(layer))
+	tween.tween_callback(func(): resume_waiting(layer.get_viewport()) if layer.is_inside_tree() else null)
 	tween.tween_callback(layer.queue_free)
 
 
