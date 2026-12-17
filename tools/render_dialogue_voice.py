@@ -1335,7 +1335,7 @@ def heard_after(heard: str, word: str) -> set:
 _CMU_SCRIPT = "import cmudict,json,sys;d=cmudict.dict();w=json.load(sys.stdin);json.dump({x:[' '.join(p) for p in d.get(x,[])] for x in w},sys.stdout)"
 
 
-# Words our lines use that CMU lacks, spelled in CMU's own phones; only where the reading is not in doubt.
+# Words our lines use that CMU lacks, in CMU's phones: real words only where the reading is not in doubt; coined ones (masterite) are our authored reading.
 EXTRA_PRON = {"wyrm": ["W ER1 M"], "wains": ["W EY1 N Z"], "masterite": ["M AE1 S T ER0 AY2 T"], "masterites": ["M AE1 S T ER0 AY2 T S"]}
 
 
