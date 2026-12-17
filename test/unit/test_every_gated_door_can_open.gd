@@ -54,7 +54,7 @@ extends GutTest
 const READER_DIRS := ["res://src/exploration", "res://src/maps/villages", "res://src/maps/dungeons", "res://src/maps/interiors"]
 const VILLAGE_DIR := "res://src/maps/villages"
 const QUEST_DIR := "res://data/quests"
-const WRITER_DIRS := ["res://src", "res://src/exploration", "res://src/meta", "res://src/quests", "res://src/maps/villages", "res://src/maps/dungeons"]
+const WRITER_DIRS := ["res://src", "res://src/cutscene", "res://src/exploration", "res://src/meta", "res://src/quests", "res://src/maps/villages", "res://src/maps/dungeons"]
 
 
 func _read_all(dirs: Array) -> String:
