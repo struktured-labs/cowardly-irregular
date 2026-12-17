@@ -160,6 +160,25 @@ func test_every_other_cave_keeps_its_old_backdrop() -> void:
 	assert_true(BB.layered_folder_for(BB.TerrainType.CAVE, "whispering_cave").contains("w1_cave"), "CONTROL: the W1 cave is still layered")
 
 
+func test_harmonia_draws_its_own_layers() -> void:
+	## Harmonia's square and its four rooms: the place the town backdrop was drawn for.
+	for source in ["harmonia_village", "tavern_interior", "harmonia_chapel", "harmonia_library", "harmonia_cartographer"]:
+		var root := _layered_root_for(BB.TerrainType.VILLAGE, source)
+		assert_not_null(root, "a VILLAGE battle from %s builds the layered backdrop" % source)
+		if root == null:
+			continue
+		var folder := BB.layered_folder_for(BB.TerrainType.VILLAGE, source)
+		assert_eq(root.get_child_count(), BB.load_layer_spec(folder).get("layers", []).size(), "one sprite per town layer (%s)" % source)
+		assert_true((root.get_child(0) as Sprite2D).texture.resource_path.contains("w1_harmonia"), "and they are Harmonia's (%s)" % source)
+
+
+func test_every_other_village_keeps_its_old_backdrop() -> void:
+	## VILLAGE also covers Castle Harmonia and the village/town/castle map-id fallbacks: none was redrawn.
+	for source in ["castle_harmonia", "some_town", "castle_somewhere", ""]:
+		assert_null(_layered_root_for(BB.TerrainType.VILLAGE, source), "a VILLAGE battle from '%s' keeps battle_village.png" % source)
+	assert_true(BB.layered_folder_for(BB.TerrainType.VILLAGE, "harmonia_village").contains("w1_harmonia"), "CONTROL: Harmonia is still layered")
+
+
 func _layered_root_for(terrain: int, source: String) -> Control:
 	if _bg and is_instance_valid(_bg):
 		_bg.free()
