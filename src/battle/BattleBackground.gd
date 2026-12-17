@@ -259,10 +259,10 @@ const BACKDROP_PATHS = {
 ## Layered SNES backdrops: a folder of native-size layers + layers.json, drawn at an integer scale with nearest filtering
 const LAYERED_BACKDROPS = {
 	TerrainType.PLAINS: "res://assets/battle_backdrops/layered/w1_plains/",
-	TerrainType.FOREST: "res://assets/battle_backdrops/layered/w1_forest/",
 }
 ## Layered backdrops drawn for particular places, keyed by terrain then by the battle's source (map id, or boss id)
 const LAYERED_BY_SOURCE = {
+	TerrainType.FOREST: {"overworld": "res://assets/battle_backdrops/layered/w1_forest/", "eldertree_village": "res://assets/battle_backdrops/layered/w1_forest/", "eldertree_hollow": "res://assets/battle_backdrops/layered/w1_forest/", "eldertree_grafting_house": "res://assets/battle_backdrops/layered/w1_forest/"},
 	TerrainType.CAVE: {"whispering_cave": "res://assets/battle_backdrops/layered/w1_cave/", "backwards_warren": "res://assets/battle_backdrops/layered/w1_cave/", "cave_rat_king": "res://assets/battle_backdrops/layered/w1_cave/"},
 }
 var backdrop_source: String = ""  # the map or boss this battle comes from; set before the terrain

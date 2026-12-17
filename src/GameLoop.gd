@@ -7838,6 +7838,7 @@ func _start_autogrind_battle(enemy_data: Array) -> void:
 	battle_scene.managed_by_game_loop = true
 	battle_scene.set_party(party)
 	battle_scene.autogrind_enemy_data = enemy_data
+	battle_scene.set_backdrop_source(_current_map_id)
 	battle_scene.set_terrain(_current_terrain)
 
 	add_child(battle_scene)
