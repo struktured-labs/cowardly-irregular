@@ -1,5 +1,5 @@
 {
-  "description": "Environmental examine texts for props the player can interact with. 45 entries. `scene` is a REAL map id as TeleportMenu.MAP_IDS and GameLoop list them -- it was authored against the MUSIC BED namespace (village_harmonia) and re-keyed 2026-10-12, because a consumer that translated bed names to map ids would be a second source of truth for map identity. Each entry has a prop type, a display name, and the text shown on examine.",
+  "description": "Environmental examine texts for props the player can interact with. 51 entries. `scene` is a REAL map id as TeleportMenu.MAP_IDS and GameLoop list them -- it was authored against the MUSIC BED namespace (village_harmonia) and re-keyed 2026-10-12, because a consumer that translated bed names to map ids would be a second source of truth for map identity. Each entry has a prop type, a display name, and the text shown on examine.",
   "schema_version": 2,
   "examines": {
     "harmonia_well": {
@@ -316,6 +316,53 @@
       "prop": "quenching_corner",
       "name": "The Quenching Barrel",
       "text": "The barrel the smith drops hot steel into. The water is black and still faintly warm. Scale and cinder have settled at the bottom in a layer deep enough to stand a bar upright in, which means nobody has emptied it in a working lifetime."
+    },
+    "rat_patrol_junction": {
+      "world": 4,
+      "scene": "rivet_row_tunnels",
+      "prop": "junction",
+      "name": "Clockwork Rat Patrol Junction",
+      "text": "TODO story: the junction's idle line (Below Specification's giver)."
+    },
+    "tunnels_scorch": {
+      "world": 4,
+      "scene": "rivet_row_tunnels",
+      "prop": "scorch",
+      "name": "Scorch Mark",
+      "text": "TODO story: what the detonation scorch shows (problem identified).",
+      "idle": "TODO story: a scorch mark on the hot tunnel wall."
+    },
+    "tunnels_message_tube": {
+      "world": 4,
+      "scene": "rivet_row_tunnels",
+      "prop": "message_tube",
+      "name": "Legacy Message Tube",
+      "text": "TODO story: the report goes into a channel older than the Director (submitted).",
+      "idle": "TODO story: a brass message tube, older than the plant."
+    },
+    "tunnels_cool_section": {
+      "world": 4,
+      "scene": "rivet_row_tunnels",
+      "prop": "cool_section",
+      "name": "Cogsworth-era Section",
+      "text": "TODO story: the air cools; Cogsworth-era fittings (cool section found).",
+      "idle": "TODO story: the tunnel's temperature changes here."
+    },
+    "tunnels_beacon_niche": {
+      "world": 4,
+      "scene": "rivet_row_tunnels",
+      "prop": "beacon_niche",
+      "name": "Quiet Niche",
+      "text": "TODO story: Sprocket's chip goes in and starts to hum (beacon placed).",
+      "idle": "TODO story: a quiet niche in the cool section."
+    },
+    "tunnels_archive_placard": {
+      "world": 4,
+      "scene": "rivet_row_tunnels",
+      "prop": "archive_placard",
+      "name": "LEGACY ARCHIVE — INACTIVE",
+      "text": "TODO story: the Director's unfinished decisions, and forty-seven landscapes (archive reached).",
+      "idle": "TODO story: a placard: LEGACY ARCHIVE — INACTIVE."
     }
   }
 }

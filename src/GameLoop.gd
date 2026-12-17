@@ -60,6 +60,7 @@ const ShadowDragonCaveScript = preload("res://src/maps/dungeons/ShadowDragonCave
 const LightningDragonCaveScript = preload("res://src/maps/dungeons/LightningDragonCave.gd")
 const FireDragonCaveScript = preload("res://src/maps/dungeons/FireDragonCave.gd")
 const AssemblyCoreScript = preload("res://src/maps/dungeons/AssemblyCore.gd")
+const RivetRowTunnelsScript = preload("res://src/maps/dungeons/RivetRowTunnels.gd")
 const RootProcessScript = preload("res://src/maps/dungeons/RootProcess.gd")
 const NullChamberScript = preload("res://src/maps/dungeons/NullChamber.gd")
 const SuburbanUndergroundScript = preload("res://src/maps/dungeons/SuburbanUnderground.gd")
@@ -5285,6 +5286,8 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 			exploration_scene = _create_dragon_cave_from_script(ContrarianDepthsScript)
 		"assembly_core":
 			exploration_scene = _create_dragon_cave_from_script(AssemblyCoreScript)
+		"rivet_row_tunnels":
+			exploration_scene = _create_dragon_cave_from_script(RivetRowTunnelsScript)
 		"root_process":
 			exploration_scene = _create_dragon_cave_from_script(RootProcessScript)
 		"null_chamber":
