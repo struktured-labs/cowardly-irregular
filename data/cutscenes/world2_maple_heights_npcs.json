@@ -1,6 +1,6 @@
 {
   "id": "world2_maple_heights_npcs",
-  "title": "Maple Heights",
+  "title": "Maple Heights Village",
   "world": 2,
   "keep_music": true,
   "trigger": "world2_maple_heights_entry",
