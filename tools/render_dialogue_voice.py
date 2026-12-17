@@ -258,6 +258,35 @@ def _already_recorded(repo: Path, speaker: str, text: str) -> str:
     return ""
 
 
+def unvoiced_speakers(files: list, repo: Path) -> dict:
+    """Speaker -> line count for every non-party speaker in these files: this tool voices only the party (bosses go by --boss-scenes)."""
+    names = load_party_speakers(repo)
+    out: dict = {}
+    for path in files:
+        lines: list = []
+        walk_speaker_text(json.loads(Path(path).read_text()), lines)
+        for speaker, text in lines:
+            if speaker.strip() and not party_job_for(speaker, names) and not is_ellipsis_only(text):
+                out[speaker.strip()] = out.get(speaker.strip(), 0) + 1
+    return out
+
+
+def unvoiced_note(who: dict) -> str:
+    return (f"not voiced here: {sum(who.values())} line(s) from {', '.join(f'{k} x{n}' for k, n in sorted(who.items()))}"
+            " (a boss goes by --boss-scenes; any other speaker stays text)") if who else ""
+
+
+def _unvoiced_case() -> bool:
+    """A Mage line, two Mail Carrier lines, a Busker (the steampunk Bard) and an Elder ellipsis: only the Mail Carrier is unvoiced."""
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d, "c.json")
+        f.write_text(json.dumps({"steps": [{"speaker": "Mage", "text": "Hi."}, {"speaker": "Mail Carrier", "text": "Was that you?"},
+                                           {"speaker": "Mail Carrier", "text": "Nothing."}, {"speaker": "Busker", "text": "La."},
+                                           {"speaker": "Elder", "text": "..."}]}))
+        return (unvoiced_speakers([f], REPO) == {"Mail Carrier": 2}
+                and unvoiced_note({"Mail Carrier": 2}).startswith("not voiced here: 2 line(s) from Mail Carrier x2") and unvoiced_note({}) == "")
+
+
 def extract_jobs(files: list[Path], repo: Path, recast: frozenset = frozenset(), say: dict = None) -> tuple[list[dict], list[dict]]:
     say = say or {}
     if set(say) - set(recast):
@@ -404,6 +433,11 @@ _NUMBER_AND = re.compile(r"\b(hundred|thousand|million|billion) and (?=(?:" + "|
 def _number_and(text: str) -> str:
     """ "seven hundred and forty-third" -> "seven hundred forty-third": the "and" is spoken style, not a word Whisper's digits carry."""
     return _NUMBER_AND.sub(r"\1 ", text)
+
+
+def take_rank(c: dict, line: str) -> tuple:
+    """Seed order: passing, length, loudness, then a clean ending before score, so a stray trailing syllable never wins on a closer spelling."""
+    return (c["score"] >= 0.95, c["ok_len"], c["ok_loud"], c.get("clean_end", True), c["score"], -abs(c["dur"] - max(1.0, word_count(line) / 3.0)))
 
 
 def score_heard(expected: str, heard: str) -> float:
@@ -958,9 +992,8 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
                 "seed": seed, "dur": dur, "heard": heard, "score": sc,
                 "wav": wav_path, "ok_len": ok_len, "ok_loud": ok_loud,
             }
-            if best is None or (sc >= 0.95, ok_len, ok_loud, sc, -abs(dur - max(1.0, word_count(line) / 3.0))) > (
-                best["score"] >= 0.95, best["ok_len"], best["ok_loud"], best["score"], -abs(best["dur"] - max(1.0, word_count(line) / 3.0))
-            ):
+            cand["clean_end"] = not runs_on(spoken, heard)
+            if best is None or take_rank(cand, line) > take_rank(best, line):
                 best = cand
             if extra_tried is not None:
                 extra_tried += 1
@@ -1102,7 +1135,7 @@ def current_heard(repo: Path, entry: dict, cached: dict) -> str | None:
 
 
 def recast_keeps(results: list, olds: dict) -> tuple:
-    """(keep, held): a re-recorded take replaces the shipped one only when Whisper scores it higher.
+    """(keep, held): a re-recorded take replaces the shipped one when it ends clean where the shipped one ran on, or Whisper scores it higher.
 
     olds maps a key to what the shipped take was heard saying (None when unknown). A respelled take (--say) is
     scored against new text, so it is kept; so is any new line, and any take whose old one was never heard."""
@@ -1112,8 +1145,9 @@ def recast_keeps(results: list, olds: dict) -> tuple:
         if not r.get("recast") or r.get("respelled") or heard is None:
             keep.append(r)
             continue
-        old = round(score_heard(str(r.get("spoken") or r["line"]), heard), 3)
-        (keep if r["whisper_score"] > old else held).append(r)
+        said = str(r.get("spoken") or r["line"])
+        old = round(score_heard(said, heard), 3)
+        (keep if (not runs_on(said, r.get("whisper_heard") or ""), r["whisper_score"]) > (not runs_on(said, heard), old) else held).append(r)
     return keep, held
 
 
@@ -1214,6 +1248,8 @@ def orphan_flags(args: argparse.Namespace) -> list:
         out.append("--listen-page needs --audit or --audit-barks")
     if args.audit_base and not args.audit:
         out.append("--audit-base needs --audit")
+    if getattr(args, "drop_anyway", False) and not (getattr(args, "drop_unreached", False) and getattr(args, "apply", False)):
+        out.append("--drop-anyway needs --drop-unreached --apply")
     if args.say and not args.recast:
         out.append("--say needs --recast")
     if args.reword and not args.recast:
@@ -1232,6 +1268,9 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--unspoken-on", default="", metavar="REF", help="List recorded lines BASE's dialogue speaks that REF's no longer does (exit 1 if any, 2 if a side cannot be read), e.g. a story branch before it folds")
     p.add_argument("--unspoken-base", default="origin/main", metavar="BASE", help="With --unspoken-on: the ref whose recordings and dialogue are judged (default origin/main; '.' = this working tree)")
     p.add_argument("--audit", action="store_true", help="List recorded lines whose take was passed on a look-alike word (the listening list), and exit")
+    p.add_argument("--drop-unreached", action="store_true",
+                   help="List recordings no authored dialogue reaches (a rewrite orphaned them); with --apply delete them. ElevenLabs takes are never deleted")
+    p.add_argument("--drop-anyway", action="store_true", help="With --drop-unreached --apply: allow more than DROP_CAP (25) deletions")
     p.add_argument("--list", action="store_true", help="Print extractable lines and exit")
     p.add_argument("--apply", action="store_true", help="Copy oggs into assets/audio/sfx and merge data/sfx_manifest.json")
     p.add_argument("--apply-only", action="store_true", help="Merge already-rendered --out results into the repo without synthesizing again")
@@ -1707,12 +1746,79 @@ def _a_ref_is_read_without_a_checkout() -> bool:
 
 
 def elevenlabs_take(e: dict) -> bool:
-    """A take made with ElevenLabs: struktured keeps those files on disk, so an orphan list says so beside the key."""
-    return any("eleven" in str(e.get(f, "")).lower() for f in ("model", "voice", "source"))
+    """A take made with ElevenLabs (prompt_influence is its sound-generation parameter): struktured keeps those files on disk."""
+    return "prompt_influence" in e or any("eleven" in str(e.get(f, "")).lower() for f in ("model", "voice", "source"))
 
 
 def keep_note(e: dict) -> str:
     return "  (ElevenLabs take: keep the file, never a clone reference)" if elevenlabs_take(e) else ""
+
+
+DROP_CAP = 25
+
+
+def drop_unreached(repo: Path, apply: bool, anyway: bool = False) -> tuple:
+    """Recordings no dialogue reaches, minus ElevenLabs takes (kept on disk); with apply, delete their entries, OGGs and sidecars.
+    --apply refuses on an empty authored set (wrong --repo, partial data/) or more than DROP_CAP drops, unless anyway."""
+    mp = repo / "data" / "sfx_manifest.json"
+    manifest = json.loads(mp.read_text())
+    sfx = manifest["sfx"]
+    texts = authored_texts(repo)
+    if apply and not texts:
+        raise SystemExit(f"--drop-unreached --apply refused: {repo / 'data'} holds no authored dialogue, so every recording would read as unreached")
+    gone = unreached_lines(sfx, texts)
+    kept = [k for k in gone if elevenlabs_take(sfx[k])]
+    drop = [k for k in gone if k not in kept]
+    if apply and len(drop) > DROP_CAP and not anyway:
+        raise SystemExit(f"--drop-unreached --apply refused: {len(drop)} recordings would be deleted, over the cap of {DROP_CAP}"
+                         " (a partial data/ or the wrong --repo reads as mass orphaning); check the dry run, then add --drop-anyway")
+    if apply and drop:
+        for k in drop:
+            f = sfx.pop(k)["file"]
+            if not any(isinstance(e, dict) and e.get("file") == f for e in sfx.values()):
+                for q in (repo / f, repo / (f + ".import")):
+                    q.unlink(missing_ok=True)
+        mp.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
+    return drop, kept
+
+
+def _drop_unreached_case() -> dict:
+    """A fixture repo: one reached take, one orphan, one ElevenLabs orphan, one orphan sharing its file with a reached key."""
+    with tempfile.TemporaryDirectory() as d:
+        r = Path(d)
+        (r / "data" / "cutscenes").mkdir(parents=True)
+        (r / "assets" / "audio" / "sfx").mkdir(parents=True)
+        (r / "data" / "cutscenes" / "c.json").write_text(json.dumps({"steps": [{"speaker": "Mage", "text": "Still said."}]}))
+        sfx = {"hero_line_mage_0001": {"speaker": "Mage", "line": "Still said.", "file": "assets/audio/sfx/a.ogg"},
+               "hero_line_mage_0002": {"speaker": "Mage", "line": "Cut line.", "file": "assets/audio/sfx/b.ogg"},
+               "hero_line_fighter_0001": {"speaker": "Fighter", "line": "Cut too.", "model": "eleven_multilingual_v2", "file": "assets/audio/sfx/c.ogg"},
+               "hero_line_mage_0003": {"speaker": "Mage", "line": "Old twin.", "file": "assets/audio/sfx/a.ogg"}}
+        (r / "data" / "sfx_manifest.json").write_text(json.dumps({"version": 3, "sfx": sfx}))
+        for n in "abc":
+            (r / "assets" / "audio" / "sfx" / f"{n}.ogg").write_bytes(b"OggS")
+            (r / "assets" / "audio" / "sfx" / f"{n}.ogg.import").write_text("x")
+        many = dict(sfx, **{f"hero_line_mage_{n:04}": {"speaker": "Mage", "line": f"Gone {n}.", "file": "assets/audio/sfx/b.ogg"} for n in range(10, 10 + DROP_CAP)})
+        (r / "data" / "sfx_manifest.json").write_text(json.dumps({"version": 3, "sfx": many}))
+        over = _exits(lambda: drop_unreached(r, True)) and len(json.loads((r / "data" / "sfx_manifest.json").read_text())["sfx"]) == len(many)
+        let: list = []
+        over = (over and not _exits(lambda: let.append(drop_unreached(r, True, anyway=True))) and len(let[0][0]) == DROP_CAP + 2
+                and len(json.loads((r / "data" / "sfx_manifest.json").read_text())["sfx"]) == 2)
+        for n in "abc":
+            (r / "assets" / "audio" / "sfx" / f"{n}.ogg").write_bytes(b"OggS")
+            (r / "assets" / "audio" / "sfx" / f"{n}.ogg.import").write_text("x")
+        (r / "data" / "cutscenes" / "c.json").rename(r / "c.json")
+        (r / "data" / "sfx_manifest.json").write_text(json.dumps({"version": 3, "sfx": sfx}))
+        empty = _exits(lambda: drop_unreached(r, True, anyway=True)) and (r / "assets" / "audio" / "sfx" / "b.ogg").exists()
+        (r / "c.json").rename(r / "data" / "cutscenes" / "c.json")
+        dry = drop_unreached(r, False)
+        untouched = sorted(p.name for p in (r / "assets" / "audio" / "sfx").iterdir()) == ["a.ogg", "a.ogg.import", "b.ogg", "b.ogg.import", "c.ogg", "c.ogg.import"]
+        done = drop_unreached(r, True)
+        left = json.loads((r / "data" / "sfx_manifest.json").read_text())
+        files = sorted(p.name for p in (r / "assets" / "audio" / "sfx").iterdir())
+        return {"cap": over, "empty": empty,
+                "drop": (dry == (["hero_line_mage_0002", "hero_line_mage_0003"], ["hero_line_fighter_0001"]) and untouched and done == dry
+                         and sorted(left["sfx"]) == ["hero_line_fighter_0001", "hero_line_mage_0001"] and left["version"] == 3
+                         and files == ["a.ogg", "a.ogg.import", "c.ogg", "c.ogg.import"])}
 
 
 def unreached_lines(sfx: dict, texts: set) -> list:
@@ -1800,6 +1906,16 @@ def stage_narration(line: str, speaker: str) -> tuple:
 
 def _words(t: str) -> list:
     return re.findall(r"[a-z0-9]+", (t or "").lower())
+
+
+def runs_on(expected: str, heard: str) -> bool:
+    """The take carries on past the script's last word (a stray "DAH!" or "You."): words after its last match, or more words than written."""
+    ws, wh = _words(spell_numbers(expected)), _words(spell_numbers(heard))
+    if not ws or not wh:
+        return False
+    if ws[-1] in wh:
+        return len(wh) - 1 - wh[::-1].index(ws[-1]) < len(wh) - 1
+    return len(wh) > len(ws)
 
 
 def is_speaker_label(label: str, speaker: str) -> bool:
@@ -2618,6 +2734,23 @@ def selftest() -> int:
              bark_listen_items([(0.4, "voice_a_b", "Ow!", "Oh"), (0.7, "voice_a_c", "Go!", "No")], {"voice_a_b": {"file": "b.ogg"}, "voice_a_c": {"file": "c.ogg"}}))
          and (lambda t: "args.listen_page.write_text(listen_page(bark_listen_items(low, sfx), repo))" in t[t.find("    if args.audit_barks:"):t.find("    if args.audit:\n")])(
              (lambda u: u[u.find("\ndef main("):])(Path(__file__).read_text()))),
+        ("a take that runs on past the script's last word is marked, and loses to a clean ending that spells a word worse",
+         [runs_on(e, h) for e, h in (("Unacceptable variance.", "UNACCEPTABLE VARIANCE DAH!"), ("Unacceptable variance.", "Unacceptable variants."),
+                                      ("Unacceptable variance.", "Unacceptable variants. You."), ("The sprinklers are off schedule.", "Sprinklers are off schedule. Day!"),
+                                      ("The sprinklers are off schedule.", "The sprinklers are off schedule."), ("Level 5 it is.", "Level five it is."), ("", "Hm."))]
+         == [True, False, True, True, False, False, False]
+         and (lambda d, c: take_rank(c, "Unacceptable variance.") > take_rank(d, "Unacceptable variance."))(
+             {"score": 0.913, "ok_len": True, "ok_loud": True, "clean_end": False, "dur": 2.52},
+             {"score": 0.905, "ok_len": True, "ok_loud": True, "clean_end": True, "dur": 2.04})
+         and (lambda d, c: take_rank(d, "Hi there.") > take_rank(c, "Hi there."))(
+             {"score": 0.96, "ok_len": True, "ok_loud": True, "clean_end": False, "dur": 1.0},
+             {"score": 0.90, "ok_len": True, "ok_loud": True, "clean_end": True, "dur": 1.0})
+         and recast_keeps([{"key": "k", "recast": True, "line": "Unacceptable variance.", "whisper_heard": "Unacceptable variants.", "whisper_score": 0.905}],
+                          {"k": "UNACCEPTABLE VARIANCE DAH!"})[0] != []
+         and recast_keeps([{"key": "k", "recast": True, "line": "Unacceptable variance.", "whisper_heard": "Variance! DAH", "whisper_score": 0.6}],
+                          {"k": "Unacceptable variance. Hm."})[1] != []
+         and (lambda t: "cand[\"clean_end\"] = not runs_on(spoken, heard)" in t and "take_rank(cand, line) > take_rank(best, line)" in t)(
+             (lambda u: u[u.find("\ndef render_jobs("):u.find("\ndef ", u.find("\ndef render_jobs(") + 1)])(Path(__file__).read_text()))),
         ("a misheard word is not a drop", _drops("Court magic.", "Caught magic!") == []),
         ("an unrelated extra word does not excuse a drop", _drops("The same hand as the chart.", "Same hand as the chart. Ha!") == ["the"]),
         ("an ordinal heard as digits scores as the words it is", score_heard("We're the seven hundred and forty-third.", "We're the 743rd.") == 1.0),
@@ -2810,10 +2943,19 @@ def selftest() -> int:
         ("the exact name, a titled name and a stranger are not near names", near_name_speakers({"boss_line_t_00": {"speaker": "Tempo", "line": "Go."}}, {"s": [{"speaker": "Tempo", "text": "a"}, {"speaker": "Old Tempo", "text": "b"}, {"speaker": "Milo", "text": "c"}]}) == {}),
         ("the same line from another speaker is not shadowed", shadowed_lines({"a": {"speaker": "Mage", "line": "Go."}, "b": {"speaker": "Bard", "line": "Go."}}) == []),
         ("a rewritten boss line is unreached", unreached_lines({"boss_line_a_02": {"line": "Burn."}}, authored_from({"d": ["Pyrroth: Freeze."]})) == ["boss_line_a_02"]),
+        ("the extract names every speaker it does not voice, with a count, and none of the party's",
+         _unvoiced_case() and (lambda t: "print(unvoiced_note(unvoiced_speakers(files, repo)), flush=True)" in t)((lambda u: u[u.find("\ndef main("):])(Path(__file__).read_text()))),
+        ("--drop-unreached deletes only what no dialogue reaches, never an ElevenLabs take, and keeps a file another key still names",
+         _drop_unreached_case()["drop"]),
+        ("--drop-unreached --apply refuses more than DROP_CAP deletions and deletes nothing; --drop-anyway lets them through", _drop_unreached_case()["cap"]),
+        ("--drop-unreached --apply refuses a repo with no authored dialogue, even with --drop-anyway, and deletes nothing", _drop_unreached_case()["empty"]),
+        ("--drop-anyway is refused beside anything but --drop-unreached --apply",
+         orphan_flags(argparse.Namespace(**{**_NO_FLAGS, "drop_anyway": True, "drop_unreached": True})) == ["--drop-anyway needs --drop-unreached --apply"]
+         and orphan_flags(argparse.Namespace(**{**_NO_FLAGS, "drop_anyway": True, "drop_unreached": True, "apply": True})) == []),
         ("a doubled space does not unreach a recording", unreached_lines({"hero_line_a_0001": {"line": "One  two."}}, authored_from({"x": ["One two."]})) == []),
         ("an orphan list marks an ElevenLabs take to keep, by model, voice or source, and never a free-engine one",
          [elevenlabs_take(e) for e in ({"model": "eleven_multilingual_v2 · stability 0.5"}, {"source": "elevenlabs_foley"}, {"voice": "ElevenLabs Harry"},
-                                       {"model": "chatterbox 0.1.7 (resemble-ai) local"}, {})] == [True, True, True, False, False]
+                                       {"model": "chatterbox 0.1.7 (resemble-ai) local"}, {}, {"prompt": "a thud", "prompt_influence": 0.3})] == [True, True, True, False, False, True]
          and "keep the file" in keep_note({"model": "eleven_multilingual_v2"}) and keep_note({"model": "chatterbox"}) == ""
          and (lambda u: all(t in u for t in ("{sfx[k]['line'][:90]}{keep_note(sfx[k])}\")\n        print(f\"{len(lost)}",
                                               "{sfx[k]['line'][:90]}{keep_note(sfx[k])}\")\n        print(f\"{len(gone)}")))(
@@ -3071,6 +3213,15 @@ def main() -> int:
         if recast_arg(low):
             print(f"re-record the ones that are wrong (drop a key you cleared by ear): --recast {recast_arg(low)}")
         return 0
+    if args.drop_unreached:
+        drop, kept = drop_unreached(repo, args.apply, args.drop_anyway)
+        m = json.loads((repo / "data" / "sfx_manifest.json").read_text())["sfx"] if not args.apply else {}
+        for k in drop:
+            print(f"{'DROPPED' if args.apply else 'WOULD DROP'}  {k}" + (f"  {m[k].get('speaker', '')}: {m[k]['line'][:80]}" if k in m else ""))
+        for k in kept:
+            print(f"KEPT  {k}  (ElevenLabs take: never deleted)")
+        print(f"{len(drop)} unreached recording(s) {'dropped' if args.apply else 'to drop (rerun with --apply)'}; {len(kept)} ElevenLabs take(s) kept on disk.")
+        return 0
     if args.audit:
         sfx = _manifest_sfx(repo)
         words = {w for e in sfx.values() if isinstance(e, dict) and e.get("whisper_heard") and e.get("line")
@@ -3182,6 +3333,8 @@ def main() -> int:
         f"from {len(files)} file(s)",
         flush=True,
     )
+    if unvoiced_note(unvoiced_speakers(files, repo)):
+        print(unvoiced_note(unvoiced_speakers(files, repo)), flush=True)
     if args.list:
         for rec in renderable:
             print(f"  {rec['job']:7} {rec['scene']:28} [{rec['index']}] {rec['text']}")
