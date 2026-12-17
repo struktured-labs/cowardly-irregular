@@ -1,6 +1,6 @@
 {
   "id": "world2_chapter4_garage",
-  "title": "Garage Sales and Other Hazards",
+  "title": "The Garage Sale",
   "world": 2,
   "trigger": "enter_oak_street",
   "background": "suburban_neighborhood",

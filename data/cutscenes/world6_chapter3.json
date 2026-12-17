@@ -1,6 +1,6 @@
 {
   "id": "world6_chapter3",
-  "title": "The Question",
+  "title": "The Final Question",
   "world": 6,
   "trigger": "world6_calibrant_question",
   "background": "vertex_village",

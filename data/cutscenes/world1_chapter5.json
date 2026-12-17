@@ -1,6 +1,6 @@
 {
   "id": "world1_chapter5",
-  "title": "The Forest That Remembered",
+  "title": "Into the Forest",
   "world": 1,
   "trigger": "enter_corrupted_forest",
   "background": "prologue_forest",
