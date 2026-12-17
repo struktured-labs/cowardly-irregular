@@ -606,6 +606,10 @@ func _setup_transitions() -> void:
 	underground_trans.position += Vector2(0, InteractGeometry.MODE7_TRIGGER_Y_OFFSET)  # W1 log-warp recipe (audit defect #1)
 	spawn_points["from_underground"] = underground_trans.position
 	_setup_transition_collision(underground_trans, InteractGeometry.ENTRANCE_BOX_MODE7)
+	var underground_at: Vector2 = underground_trans.position - Vector2(0, InteractGeometry.MODE7_TRIGGER_Y_OFFSET)
+	if mode7_enabled:
+		InteractGeometry.reach_painted_landmark(underground_trans, underground_at)
+	add_child(VillageMarker.dungeon("SUBURBAN UNDERGROUND", underground_at, Color(0.45, 0.42, 0.4)))
 	underground_trans.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(underground_trans)
 

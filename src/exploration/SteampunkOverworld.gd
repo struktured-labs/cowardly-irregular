@@ -602,6 +602,10 @@ func _setup_transitions() -> void:
 	mechanism_trans.position += Vector2(0, InteractGeometry.MODE7_TRIGGER_Y_OFFSET)  # W1 log-warp recipe (audit defect #1)
 	spawn_points["from_mechanism"] = mechanism_trans.position
 	_setup_transition_collision(mechanism_trans, InteractGeometry.ENTRANCE_BOX_MODE7)
+	var mechanism_at: Vector2 = mechanism_trans.position - Vector2(0, InteractGeometry.MODE7_TRIGGER_Y_OFFSET)
+	if mode7_enabled:
+		InteractGeometry.reach_painted_landmark(mechanism_trans, mechanism_at)
+	add_child(VillageMarker.dungeon("THE GRAND MECHANISM", mechanism_at, Color(0.55, 0.4, 0.25)))
 	mechanism_trans.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(mechanism_trans)
 
