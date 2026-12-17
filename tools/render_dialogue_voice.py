@@ -1312,7 +1312,36 @@ def sound_of_pair(a: str, b: str, pron: dict, non_rhotic: bool = False) -> str:
     return "differs"
 
 
+def _flat_phones(phones: str) -> str:
+    """Phones without stress, an R straight after ER folded into it (the linking r of "master rights")."""
+    return re.sub(r"\bER R\b", "ER", re.sub(r"\d", "", phones))
+
+
+def split_sound(word: str, heard: str, nexts: set, pron: dict) -> str:
+    """The heard word plus the one after it, when together they say the script word ("masterites" as "master rights"); else ""."""
+    mine = {_flat_phones(x) for x in pron.get(word) or []}
+    for n in sorted(nexts):
+        if mine & {_flat_phones(f"{a} {b}") for a in pron.get(heard) or [] for b in pron.get(n) or []}:
+            return n
+    return ""
+
+
+def heard_after(heard: str, word: str) -> set:
+    """Every word Whisper heard straight after this one."""
+    hw = norm(spell_numbers(heard)).split()
+    return {b for a, b in zip(hw, hw[1:]) if a == word}
+
+
 _CMU_SCRIPT = "import cmudict,json,sys;d=cmudict.dict();w=json.load(sys.stdin);json.dump({x:[' '.join(p) for p in d.get(x,[])] for x in w},sys.stdout)"
+
+
+# Words our lines use that CMU lacks, in CMU's phones: real words only where the reading is not in doubt; coined ones (masterite) are our authored reading.
+EXTRA_PRON = {"wyrm": ["W ER1 M"], "wains": ["W EY1 N Z"], "masterite": ["M AE1 S T ER0 AY2 T"], "masterites": ["M AE1 S T ER0 AY2 T S"]}
+
+
+def with_extra_pron(found: dict, words: set) -> dict:
+    """found, with EXTRA_PRON filling each asked-for word CMU had no entry for; CMU's own entry always wins."""
+    return {**found, **{w: EXTRA_PRON[w] for w in words if w in EXTRA_PRON and not found.get(w)}}
 
 
 def cmu_pronunciations(words: set) -> dict:
@@ -1320,13 +1349,13 @@ def cmu_pronunciations(words: set) -> dict:
     try:
         import cmudict
         d = cmudict.dict()
-        return {w: [" ".join(p) for p in d.get(w, [])] for w in words}
+        return with_extra_pron({w: [" ".join(p) for p in d.get(w, [])] for w in words}, words)
     except ImportError:
         pass
     try:
         out = subprocess.run(["uv", "run", "--no-project", "--with", "cmudict", "python", "-c", _CMU_SCRIPT],
                              input=json.dumps(sorted(words)), capture_output=True, text=True, timeout=300, check=True)
-        return json.loads(out.stdout)
+        return with_extra_pron(json.loads(out.stdout), words)
     except (OSError, subprocess.SubprocessError, ValueError):
         return {}
 
@@ -2167,7 +2196,11 @@ def audit_manifest(sfx: dict, pron: dict = None, base: dict = None) -> list:
     for r in rows:
         nr = is_non_rhotic(sfx[r["key"]].get("voice", ""))
         r["sounds"] = [sound_of_pair(w, h, pron or {}, nr) for w, h, _ in r["pairs"]]
-        r["homophones_only"] = all(x in ("same", "same without r") for x in r["sounds"])
+        for i, (w, h, _) in enumerate(r["pairs"]):
+            n = "" if r["sounds"][i] in ("same", "same without r") else split_sound(w, h, heard_after(r["heard"], h), pron or {})
+            if n:
+                r["sounds"][i] = f"same as '{h} {n}'"
+        r["homophones_only"] = all(x in ("same", "same without r") or x.startswith("same as '") for x in r["sounds"])
         r["cleared"] = heard_ok(sfx[r["key"]])
         if base is not None:
             r["status"] = take_status(r["key"], sfx, base)
@@ -2801,6 +2834,25 @@ def selftest() -> int:
                       "voice_d_hit": {"line": "Not a scene line."}},
                      {_panel_text("Kept."), _panel_text("Edited away.")}, {_panel_text("Kept.")}) == ["boss_line_b_01"]),
         ("--unspoken-on reads both sides and the manifest from refs, not the working tree; an unreadable or empty side exits 2, never a false clean", _a_ref_is_read_without_a_checkout()),
+        ("a word CMU lacks is filled from EXTRA_PRON, so wyrm->worm is a homophone; CMU's own entry still wins",
+         sound_of_pair("wyrm", "worm", with_extra_pron({"wyrm": [], "worm": ["W ER1 M"]}, {"wyrm", "worm"})) == "same"
+         and sound_of_pair("wains", "wanes", with_extra_pron({"wanes": ["W EY1 N Z"]}, {"wains", "wanes"})) == "same"
+         and with_extra_pron({"wyrm": ["X"]}, {"wyrm"})["wyrm"] == ["X"] and "wyrm" not in with_extra_pron({}, {"worm"})
+         and (lambda src: src.count("with_extra_pron(") == 2)(Path(__file__).read_text()[Path(__file__).read_text().find("\ndef cmu_pronunciations("):
+                                                                   Path(__file__).read_text().find("\ndef take_status(")])),
+        ("a script word heard split in two is a homophone only when the two heard words together say it",
+         (lambda pron: split_sound("masterites", "master", {"rights"}, pron) == "rights"
+          and split_sound("masterites", "master", {"writes"}, pron) == "" and split_sound("masterites", "master", set(), pron) == ""
+          and split_sound("bread", "brain", {"rights"}, pron) == ""
+          and heard_after("The master rights? The master plan.", "master") == {"rights", "plan"}
+          and (lambda rows: rows["a"]["homophones_only"] and rows["a"]["sounds"] == ["same as 'master rights'"]
+               and not rows["b"]["homophones_only"] and rows["b"]["sounds"] == ["differs"])({r["key"]: r for r in audit_manifest({
+              "a": {"line": "The memos, the Masterites? Because", "whisper_heard": "The memos? The master rights? Because", "voice": ""},
+              "b": {"line": "The memos, the Masterites? Because", "whisper_heard": "The memos? The master writes? Because", "voice": ""}}, pron)}))(
+             {"masterites": ["M AE1 S T ER0 AY2 T S"], "master": ["M AE1 S T ER0"], "rights": ["R AY1 T S"], "writes": ["R AY1 T S Z"],
+              "bread": ["B R EH1 D"], "brain": ["B R EY1 N"]})),
+        ("the audit looks up the word Whisper heard after each look-alike, so a split can be sounded out",
+         (lambda src: 'for w in (p[0], p[1], *heard_after(e["whisper_heard"], p[1]))}' in src[src.find("\ndef main("):])(Path(__file__).read_text())),
         ("a boss line with no recording is refused", _refuses(lambda: boss_recast_jobs(["boss_line_nobody_00"], _BOSS_SFX, _BOSS_TUNE))),
         ("an audit-only or recast-only option without its mode is refused rather than dropped on the way to a render",
          [orphan_flags(argparse.Namespace(**{**_NO_FLAGS, **f})) for f in
@@ -2881,7 +2933,8 @@ def main() -> int:
     if args.audit:
         sfx = _manifest_sfx(repo)
         words = {w for e in sfx.values() if isinstance(e, dict) and e.get("whisper_heard") and e.get("line")
-                 for p in look_alikes(e.get("spoken") or e["line"], e["whisper_heard"]) for w in p[:2]}
+                 for p in look_alikes(e.get("spoken") or e["line"], e["whisper_heard"])
+                 for w in (p[0], p[1], *heard_after(e["whisper_heard"], p[1]))}
         pron = cmu_pronunciations(words)
         if not pron:
             print("WARNING: no pronouncing dictionary (cmudict not importable and uv failed); no line is marked as homophones-only", flush=True)
