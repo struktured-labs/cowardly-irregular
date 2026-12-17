@@ -23,9 +23,9 @@ func _allowlist() -> Array:
 	var src: String = FileAccess.get_file_as_string(BATTLE_MANAGER)
 	var start: int = src.find("func _should_use_llm_strategy(")
 	assert_gt(start, -1, "CONTROL: the strategy gate must be found")
-	var open_at: int = src.find("const ALLOWLIST", start)
+	var open_at: int = src.find("= [", src.find("const ALLOWLIST", start))
 	var close_at: int = src.find("]", open_at)
-	assert_gt(open_at, -1, "CONTROL: the gate's ALLOWLIST must be found")
+	assert_gt(open_at, -1, "CONTROL: the gate's ALLOWLIST literal must be found")
 	var re := RegEx.new()
 	re.compile("\"([a-z_]+)\"")
 	var out: Array = []
