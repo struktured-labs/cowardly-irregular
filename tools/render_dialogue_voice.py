@@ -2431,12 +2431,6 @@ def selftest() -> int:
         ("every seed's hearing reaches the held-take verdict", (lambda body: -1 < body("render_jobs").find("seeds_heard.append(heard)")
          < body("render_jobs").find('"seeds_heard": list(seeds_heard)') and "why = mishearing_verdict(" in body("keep_better_takes"))(
             lambda fn: (lambda src: src[src.find(f"\ndef {fn}("):src.find("\ndef ", src.find(f"\ndef {fn}(") + 1)])(Path(__file__).read_text()))),
-        ("a word CMU lacks is filled from EXTRA_PRON, so wyrm->worm is a homophone; CMU's own entry still wins",
-         sound_of_pair("wyrm", "worm", with_extra_pron({"wyrm": [], "worm": ["W ER1 M"]}, {"wyrm", "worm"})) == "same"
-         and sound_of_pair("wains", "wanes", with_extra_pron({"wanes": ["W EY1 N Z"]}, {"wains", "wanes"})) == "same"
-         and with_extra_pron({"wyrm": ["X"]}, {"wyrm"})["wyrm"] == ["X"] and "wyrm" not in with_extra_pron({}, {"worm"})
-         and (lambda src: src.count("with_extra_pron(") == 2)(Path(__file__).read_text()[Path(__file__).read_text().find("\ndef cmu_pronunciations("):
-                                                                   Path(__file__).read_text().find("\ndef take_status(")])),
         ("a misheard word is not a drop", _drops("Court magic.", "Caught magic!") == []),
         ("an unrelated extra word does not excuse a drop", _drops("The same hand as the chart.", "Same hand as the chart. Ha!") == ["the"]),
         ("an ordinal heard as digits scores as the words it is", score_heard("We're the seven hundred and forty-third.", "We're the 743rd.") == 1.0),
@@ -2783,6 +2777,12 @@ def selftest() -> int:
                       "voice_d_hit": {"line": "Not a scene line."}},
                      {_panel_text("Kept."), _panel_text("Edited away.")}, {_panel_text("Kept.")}) == ["boss_line_b_01"]),
         ("--unspoken-on reads both sides and the manifest from refs, not the working tree; an unreadable or empty side exits 2, never a false clean", _a_ref_is_read_without_a_checkout()),
+        ("a word CMU lacks is filled from EXTRA_PRON, so wyrm->worm is a homophone; CMU's own entry still wins",
+         sound_of_pair("wyrm", "worm", with_extra_pron({"wyrm": [], "worm": ["W ER1 M"]}, {"wyrm", "worm"})) == "same"
+         and sound_of_pair("wains", "wanes", with_extra_pron({"wanes": ["W EY1 N Z"]}, {"wains", "wanes"})) == "same"
+         and with_extra_pron({"wyrm": ["X"]}, {"wyrm"})["wyrm"] == ["X"] and "wyrm" not in with_extra_pron({}, {"worm"})
+         and (lambda src: src.count("with_extra_pron(") == 2)(Path(__file__).read_text()[Path(__file__).read_text().find("\ndef cmu_pronunciations("):
+                                                                   Path(__file__).read_text().find("\ndef take_status(")])),
         ("a boss line with no recording is refused", _refuses(lambda: boss_recast_jobs(["boss_line_nobody_00"], _BOSS_SFX, _BOSS_TUNE))),
         ("an audit-only or recast-only option without its mode is refused rather than dropped on the way to a render",
          [orphan_flags(argparse.Namespace(**{**_NO_FLAGS, **f})) for f in
