@@ -48,8 +48,7 @@ func _toast_rects() -> Array:
 
 
 func test_the_floor_names_what_this_file_drives() -> void:
-	assert_true(Toast.has_method("live_rects"), "FLOOR: Toast.live_rects")
-	assert_true("SPEECH_GROUP" in Toast, "FLOOR: Toast.SPEECH_GROUP")
+	## Toast's members are class_name reaches, so a missing one stops this file from parsing at all (EC 3): no floor needed.
 	var probe := BattleSpeechBubble.new()
 	assert_true(probe.has_method("drawn_rect") and probe.has_method("_keep_out_now"), "FLOOR: BattleSpeechBubble.drawn_rect / _keep_out_now")
 	probe.free()
