@@ -346,6 +346,7 @@ var _all_autobattle_enabled: bool = false  # True when all players are on autoba
 
 ## Terrain/background
 var _current_terrain: String = "plains"
+var _backdrop_source: String = ""  # map id, or boss id, for a backdrop drawn for one place
 var _battle_background: BattleBackgroundClass = null
 
 ## Mode 7 perspective floor overlay. Disabled by default per BDFFHD-layout
@@ -398,6 +399,13 @@ func set_party(party: Array[Combatant]) -> void:
 	"""Set external party from GameLoop"""
 	party_members = party
 	_has_external_party = true
+
+
+func set_backdrop_source(source: String) -> void:
+	_backdrop_source = source
+	if _battle_background and is_instance_valid(_battle_background):
+		_battle_background.backdrop_source = source
+		_battle_background.set_terrain_from_string(_current_terrain)
 
 
 func set_terrain(terrain: String) -> void:
@@ -767,6 +775,7 @@ func _create_battle_background() -> void:
 	add_child(_battle_background)
 	move_child(_battle_background, 0)
 	# Apply current terrain
+	_battle_background.backdrop_source = _backdrop_source
 	_battle_background.set_terrain_from_string(_current_terrain)
 	# Give EffectSystem a reference so it can tint the background during spells
 	EffectSystem.battle_background = _battle_background

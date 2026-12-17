@@ -287,6 +287,8 @@ static func outcome_line(trigger: String, status: String, proposal: Dictionary =
 			return "[REBALANCE] %s produced no proposal — no scene tree" % trigger
 		"failed_unavailable":
 			return "[REBALANCE] %s produced no proposal — no LLM backend reachable" % trigger
+		"failed_dialogue_off":
+			return "[REBALANCE] %s produced no proposal — Dynamic Dialogue is off in Settings, and the daemon asks through it" % trigger
 		"failed_fallback":
 			return "[REBALANCE] %s produced no proposal — %s" % [trigger, fallback_cause(str(proposal.get("fail_reason", "")))]
 		"failed_bad_index":
@@ -339,6 +341,11 @@ func request_llm_proposal(proposal_idx: int, recent_events: Array = []) -> bool:
 		print(outcome_line(str(trigger), str(proposal["status"]), proposal))
 		return false
 	var svc: Node = tree.root.get_node_or_null("LLMService")
+	# is_available() is false for the toggle too; a toggle is not an unreachable server.
+	if svc != null and "llm_enabled" in svc and not bool(svc.llm_enabled):
+		proposal["status"] = "failed_dialogue_off"
+		print(outcome_line(str(trigger), str(proposal["status"]), proposal))
+		return false
 	if svc == null or not svc.has_method("complete_json") or not svc.is_available():
 		proposal["status"] = "failed_unavailable"
 		print(outcome_line(str(trigger), str(proposal["status"]), proposal))
