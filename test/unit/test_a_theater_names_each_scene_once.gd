@@ -37,7 +37,7 @@ func test_the_renamed_scenes_are_told_apart() -> void:
 	var pairs := [
 		[1, "into the forest", "tempo's chase"],
 		[2, "maple heights", "maple heights village"],
-		[2, "garage sales and other hazards", "the garage sale"],
+		[2, "nobody at the crosswalk", "the garage sale"],
 		[6, "the question", "the final question"],
 	]
 	for p in pairs:

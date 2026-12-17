@@ -1,11 +1,9 @@
 extends GutTest
 
-## After the suburban Warden, world2_chapter3 plays on any map and hands the
-## Cleric the Enchanted Sweater. Entering Maple Heights then plays
-## world2_chapter4_garage, a second Oak Street sale that gives the same
-## sweater again. The items menu showed Enchanted Sweater x2. It is a key
-## item (category META). A second cutscene grant must not add another copy.
-## A consumable granted the same way still stacks.
+## world2_chapter3 and world2_chapter4_garage once played the same Oak Street sale and both gave the
+## Enchanted Sweater, so the items menu showed x2. Chapter 3 is now the Warden aftermath and gives
+## nothing; the garage sale is the one grant. A second grant of this key item (category META) must
+## still not add another copy. A consumable granted the same way still stacks.
 
 const STUB := "res://test/unit/_test_game_loop_stub.gd"
 const SWEATER := "enchanted_sweater"
@@ -144,10 +142,9 @@ func _landed(steps: Array, item_id: String) -> int:
 
 func test_both_oak_street_scenes_leave_one_sweater() -> void:
 	var grants := _sweater_grants()
-	assert_eq(grants.size(), 2,
-		"chapter 3 and the Maple Heights garage sale both still hand over the Enchanted Sweater — the bag is what must stay at one")
-	assert_eq(_landed(grants, SWEATER), 1,
-		"playing both Oak Street scenes must leave one Enchanted Sweater, not two")
+	assert_eq(grants.size(), 1, "only the Maple Heights garage sale hands over the Enchanted Sweater")
+	assert_eq(_landed(grants + grants, SWEATER), 1,
+		"a second grant of the sweater must leave one Enchanted Sweater, not two")
 
 
 func test_a_second_potion_still_stacks() -> void:
