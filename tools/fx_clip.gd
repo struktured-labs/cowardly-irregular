@@ -88,6 +88,14 @@ func _init() -> void:
 	fx.actors = {"caster": caster, "target": target}
 	fx.on_shake = _shake
 	fx.tier = tier
+	## gather / eruption / pillar / fall / rise are drawn by EffectSystem, as in battle; unhooked, half of fire_battle never drew (struktured 2026-12-17).
+	_effects = root.get_node_or_null("EffectSystem")
+	if _effects == null or not _effects.has_method("run_element_phase"):
+		push_error("[FXCLIP] no EffectSystem autoload: element phases cannot draw")
+		quit(4)
+		return
+	fx.on_element_phase = _run_element
+	var expected := _element_phase_count(seq, tier)
 	caster.play("default")
 	caster.animation_finished.connect(func() -> void: caster.play("idle"), CONNECT_ONE_SHOT)
 	var hand := caster.position + Vector2(-70, -20)
@@ -98,9 +106,32 @@ func _init() -> void:
 	print("[FXCLIP] play_frame=%d" % Engine.get_frames_drawn())
 	await create_timer(total).timeout
 	await _wait_real(0.6)
-	print("[FXCLIP] done seq=%s flames=%d" % [seq_id, fx.spawned])
+	print("[FXCLIP] done seq=%s flames=%d element_phases=%d of %d" % [seq_id, fx.spawned, _element_runs, expected])
+	if _element_runs < expected:
+		push_error("[FXCLIP] %s: only %d of %d element phases drew; the clip is missing part of the sequence" % [seq_id, _element_runs, expected])
+		Engine.time_scale = 1.0
+		quit(5)
+		return
 	Engine.time_scale = 1.0
 	quit(0)
+
+
+var _effects: Node = null
+var _element_runs := 0
+
+
+func _run_element(kind: String, at: Vector2, from: Vector2, power: float, phase: Dictionary) -> void:
+	_element_runs += 1
+	_effects.run_element_phase(kind, at, from, power, phase)
+
+
+## The sequence's phases FractalFX hands to on_element_phase at this tier.
+static func _element_phase_count(seq: Dictionary, tier: int) -> int:
+	var n := 0
+	for p in seq.get("phases", []):
+		if p is Dictionary and str(p.get("kind", "")) in ["eruption", "pillar", "gather", "fall", "rise"] and int(p.get("min_tier", 1)) <= tier:
+			n += 1
+	return n
 
 
 func _seq_from_file(path: String) -> Dictionary:

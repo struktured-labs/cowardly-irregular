@@ -1124,6 +1124,9 @@ def mishearing_verdict(spoken: str, shipped_heard: str, seeds_heard: list) -> st
         subs = [{a: b for a, b, _ in look_alikes(spoken, h)}.get(w) for h in seeds_heard]
         if not subs or any(x is None for x in subs):
             continue
+        if len(subs) < 3:
+            out.append(f"{w!r}: too few seeds ({len(subs)}) to say whose ear failed (listen)")
+            continue
         from collections import Counter
         top, n = Counter(x.rstrip("s") for x in subs).most_common(1)[0]
         if n * 4 >= len(subs) * 3:
@@ -1144,11 +1147,25 @@ def keep_better_takes(results: list, repo: Path) -> list:
     olds = {r["key"]: current_heard(repo, sfx[r["key"]], cache.get(r["key"])) for r in results
             if r.get("recast") and isinstance(sfx.get(r["key"]), dict)}
     keep, held = recast_keeps(results, olds)
+    ears = {}
     for r in held:
         why = mishearing_verdict(str(r.get("spoken") or r["line"]), olds.get(r["key"]) or "", r.get("seeds_heard") or [])
         print(f"  HELD {r['key']}: new take scores {r['whisper_score']:.2f}, no better than the shipped one; left as it is"
               + (f"\n       {why}" if why else ""), flush=True)
+        ears[r["key"]] = {"take": take_of(sfx[r["key"]]), "verdict": why}
+    if ears:
+        held_path = repo / "tmp" / "recast_held.json"
+        held_path.parent.mkdir(parents=True, exist_ok=True)
+        prior = json.loads(held_path.read_text()) if held_path.exists() else {}
+        held_path.write_text(json.dumps({**prior, **ears}, indent=1, sort_keys=True))
     return keep
+
+
+def held_ears(rows: list, sfx: dict, held: dict) -> list:
+    """Audit keys a --recast already held on an ear (Whisper's or the accent) for the take still shipped: re-recording them repeats the same verdict."""
+    return [r["key"] for r in rows if not r["homophones_only"] and not r["cleared"]
+            and isinstance(held.get(r["key"]), dict) and all("likely Whisper's ear" in v for v in str(held[r["key"]].get("verdict") or "-").split("; "))
+            and held[r["key"]].get("take") == take_of(sfx.get(r["key"]) or {})]
 
 
 def insert_beside(sfx: dict, key: str, entry) -> dict:
@@ -2092,12 +2109,12 @@ def recast_arg(low: list) -> str:
     return ",".join(key for _got, key, _want, _h in low if key.split("_")[1] in VOICE_META)
 
 
-def audit_recast_arg(rows: list, sfx: dict) -> str:
+def audit_recast_arg(rows: list, sfx: dict, skip: tuple = ()) -> str:
     """The --recast value for the audit's lines still to listen to that this tool can re-record: free-engine heroes and barks, and boss lines but Glacius."""
     keys = []
     for r in rows:
         k = r["key"]
-        if r["homophones_only"] or r["cleared"]:
+        if r["homophones_only"] or r["cleared"] or k in skip:
             continue
         if k.startswith(("hero_line_", "voice_")):
             if k.split("_")[2 if k.startswith("hero_line_") else 1] in VOICE_META:
@@ -2417,7 +2434,7 @@ def selftest() -> int:
         ("a numeral is not a drop", _drops("We've had about forty percent of each, so far.", "We've had about 40% of each, so far.") == []),
         ("a misheard name is not a drop", score_heard("Mordaine wrote a guide to defeating her?", "Mordain wrote a guide to defeating her?") >= 0.95),
         ("a fused possessive is not a drop", _drops("Square's that way.", "Squares that way.") == []),
-        ("a held re-take says whose ear failed: one substitute on most seeds is an ear (Whisper's or the accent), a scatter is the delivery, and a seed that said it is neither",
+        ("a held re-take says whose ear failed: one substitute on most seeds is an ear (Whisper's or the accent), a scatter is the delivery; a seed that said it says nothing, and under 3 seeds says too few",
          "Whisper's ear" in mishearing_verdict("The mana here is under pressure.", "The manor here is under pressure.", ["The manor here is under pressure."] * 5)
          and "the delivery" in mishearing_verdict("MEASURING. Hold still.", "MEA assuring hold still",
                                                   ["MEA assuring hold still", "Emmy assuring. Hold still.", "Mashering. Hold still.", "Maturing. Hold still."])
@@ -2427,9 +2444,25 @@ def selftest() -> int:
          and (lambda v: "accent" in v and "'vaults'" in v and "as the shipped take does" not in v)(mishearing_verdict(
              "You throw volts at a volt dragon!", "You throw bolts at a Volt Dragon,",
              ["You throw vaults at a vault dragon."] * 6 + ["You throw vault to the vault dragon.", "You throw bolts at a Volt Dragon,"]))
-         and "as the shipped take does" in mishearing_verdict("The mana here is under pressure.", "The manor here is under pressure.", ["The manor here is under pressure."] * 5)),
+         and "as the shipped take does" in mishearing_verdict("The mana here is under pressure.", "The manor here is under pressure.", ["The manor here is under pressure."] * 5)
+         and mishearing_verdict("The mana here is under pressure.", "The manor here is under pressure.", ["The manor here is under pressure."] * 2) == "'mana': too few seeds (2) to say whose ear failed (listen)"
+         and mishearing_verdict("The mana here is under pressure.", "The manor here is under pressure.", ["The manor here is under pressure."] * 3).startswith("3 of 3 seeds")),
         ("every seed's hearing reaches the held-take verdict", (lambda body: -1 < body("render_jobs").find("seeds_heard.append(heard)")
          < body("render_jobs").find('"seeds_heard": list(seeds_heard)') and "why = mishearing_verdict(" in body("keep_better_takes"))(
+            lambda fn: (lambda src: src[src.find(f"\ndef {fn}("):src.find("\ndef ", src.find(f"\ndef {fn}(") + 1)])(Path(__file__).read_text()))),
+        ("the audit does not re-suggest a take a --recast held on an ear, until that take changes or the verdict was the delivery",
+         (lambda rows, sfx: held_ears(rows, sfx, {
+             "hero_line_mage_a": {"take": "t1", "verdict": "5 of 5 seeds heard 'x' as 'y': likely Whisper's ear or the voice's accent, not the take"},
+             "hero_line_mage_b": {"take": "old", "verdict": "5 of 5 seeds heard 'x' as 'y': likely Whisper's ear or the voice's accent, not the take"},
+             "hero_line_mage_c": {"take": "t3", "verdict": "no seed (5) said 'x'; the seeds heard it 3 ways (p, q, r): likely the delivery (try --say KEY=<respelling>)"},
+             "hero_line_mage_e": {"take": "t5", "verdict": "5 of 5 seeds heard 'x' as 'y': likely Whisper's ear or the voice's accent, not the take; no seed (5) said 'z'; the seeds heard it 3 ways (p, q, r): likely the delivery (try --say KEY=<respelling>)"},
+             "hero_line_mage_f": {"take": "t6", "verdict": ""},
+             "hero_line_mage_d": {"take": "t4", "verdict": "5 of 5 seeds heard 'x' as 'y': likely Whisper's ear or the voice's accent, not the take"}}) == ["hero_line_mage_a"]
+          and audit_recast_arg(rows, sfx, ("hero_line_mage_a",)).split(",") == ["hero_line_mage_b", "hero_line_mage_c", "hero_line_mage_e", "hero_line_mage_f"])(
+             [{"key": f"hero_line_mage_{k}", "homophones_only": False, "cleared": k == "d"} for k in "abcdef"],
+             {f"hero_line_mage_{k}": {"source_sha": f"t{i}"} for i, k in enumerate("abcdef", 1)})),
+        ("a held --recast leaves its verdict and take where the audit reads it", (lambda body: 'repo / "tmp" / "recast_held.json"' in body("keep_better_takes")
+         and '"take": take_of(sfx[r["key"]])' in body("keep_better_takes") and 'held_ears(rows, sfx, json.loads(held_path.read_text())' in body("main") and "audit_recast_arg(rows, sfx, tuple(ears))" in body("main"))(
             lambda fn: (lambda src: src[src.find(f"\ndef {fn}("):src.find("\ndef ", src.find(f"\ndef {fn}(") + 1)])(Path(__file__).read_text()))),
         ("a misheard word is not a drop", _drops("Court magic.", "Caught magic!") == []),
         ("an unrelated extra word does not excuse a drop", _drops("The same hand as the chart.", "Same hand as the chart. Ha!") == ["the"]),
@@ -2881,8 +2914,12 @@ def main() -> int:
         if args.playlist:
             args.playlist.write_text(audit_playlist(rows, sfx, repo))
             print(f"wrote {listen} line(s) to listen to into {args.playlist}; clear each with --cleared KEY")
-        if audit_recast_arg(rows, sfx):
-            print(f"re-record the ones that are wrong (drop a key you cleared by ear): --recast {audit_recast_arg(rows, sfx)}")
+        held_path = repo / "tmp" / "recast_held.json"
+        ears = held_ears(rows, sfx, json.loads(held_path.read_text()) if held_path.exists() else {})
+        if ears:
+            print(f"{len(ears)} already re-taken and held on an ear, not the take (listen, then --cleared KEY): {', '.join(ears)}")
+        if audit_recast_arg(rows, sfx, tuple(ears)):
+            print(f"re-record the ones that are wrong (drop a key you cleared by ear): --recast {audit_recast_arg(rows, sfx, tuple(ears))}")
         if base is not None:
             from collections import Counter
             by = Counter(r["status"] for r in rows if not r["homophones_only"] and not r["cleared"])
