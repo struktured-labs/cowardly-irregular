@@ -578,6 +578,7 @@ func _setup_transitions() -> void:
 	null_trans.indicator_text = "Enter the Null Chamber"
 	null_trans.position = Vector2(5 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2, 16 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2)
 	_setup_transition_collision(null_trans, Vector2(TILE_SIZE * 2, TILE_SIZE * 2))
+	add_child(VillageMarker.dungeon("NULL CHAMBER", null_trans.position, Color(0.55, 0.55, 0.6)))
 	null_trans.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(null_trans)
 	transitions.add_child(vertex_trans)
