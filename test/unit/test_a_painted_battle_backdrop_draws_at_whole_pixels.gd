@@ -34,6 +34,17 @@ func _rect_for(terrain: int) -> TextureRect:
 	return _bg.get("_artist_backdrop_rect") as TextureRect
 
 
+func _draws_nearest(item: CanvasItem) -> bool:
+	## An inherited filter resolves up the tree to the project default (0 = nearest there).
+	var node: Node = item
+	while node is CanvasItem:
+		var f := (node as CanvasItem).texture_filter
+		if f != CanvasItem.TEXTURE_FILTER_PARENT_NODE:
+			return f == CanvasItem.TEXTURE_FILTER_NEAREST
+		node = node.get_parent()
+	return int(ProjectSettings.get_setting("rendering/textures/canvas_textures/default_texture_filter", 1)) == 0
+
+
 func test_every_painted_backdrop_uses_whole_screen_pixels() -> void:
 	var terrains := _painted_terrains()
 	assert_gt(terrains.size(), 8, "FLOOR: the painted backdrops were found (%d)" % terrains.size())
@@ -51,7 +62,7 @@ func test_every_painted_backdrop_uses_whole_screen_pixels() -> void:
 		assert_eq(k.x, k.y, "%s: one scale both ways, so a source pixel stays square" % name)
 		assert_true(rect.size.x >= vp.x and rect.size.y >= vp.y, "%s: it covers the screen (%s)" % [name, rect.size])
 		assert_eq(rect.position, ((vp - rect.size) * 0.5).floor(), "%s: centred on a whole pixel" % name)
-		assert_eq(rect.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST, "%s: nearest filtering" % name)
+		assert_true(_draws_nearest(rect), "%s: the filter it draws with is nearest" % name)
 		judged += 1
 	assert_eq(judged, terrains.size(), "CONTROL: every painted backdrop was judged")
 
