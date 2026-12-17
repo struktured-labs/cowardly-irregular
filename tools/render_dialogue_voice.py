@@ -1202,7 +1202,7 @@ def work_dir(out, repo: Path, name: str) -> Path:
     return Path(out) if out is not None else Path(repo) / "tmp" / name
 
 
-_NO_FLAGS = {"playlist": None, "audit": False, "audit_barks": False, "audit_base": "", "say": [], "reword": [], "recast": "", "runway": None}
+_NO_FLAGS = {"playlist": None, "listen_page": None, "audit": False, "audit_barks": False, "audit_base": "", "say": [], "reword": [], "recast": "", "runway": None}
 
 
 def orphan_flags(args: argparse.Namespace) -> list:
@@ -1210,6 +1210,8 @@ def orphan_flags(args: argparse.Namespace) -> list:
     out = []
     if args.playlist and not (args.audit or args.audit_barks):
         out.append("--playlist needs --audit or --audit-barks")
+    if args.listen_page and not args.audit:
+        out.append("--listen-page needs --audit")
     if args.audit_base and not args.audit:
         out.append("--audit-base needs --audit")
     if args.say and not args.recast:
@@ -1239,6 +1241,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--reword", action="append", default=[], metavar="KEY=TEXT", help="With --recast, for a hero line whose dialogue now says TEXT: re-take it under its own key, and --apply records TEXT as its line and spoken")
     p.add_argument("--say", action="append", default=[], metavar="KEY=TEXT", help="With --recast: the engine reads TEXT for KEY instead of its recorded respelling (the take is scored against TEXT; --apply records it as the key's spoken)")
     p.add_argument("--audit-barks", action="store_true", help="Transcribe every party bark (cached in tmp/bark_heard.json by take) and list those that do not say the text their key shows")
+    p.add_argument("--listen-page", type=Path, default=None, metavar="FILE.html", help="With --audit: also write one page of every take only an ear can judge, with its audio; ticks build the --cleared command")
     p.add_argument("--playlist", type=Path, default=None, metavar="FILE.m3u", help="With --audit: also write the lines still to listen to as a playlist, in audit order, titled with what each should say")
     p.add_argument("--cleared", default="", metavar="KEY[,KEY...]", help="Record that you listened to these keys' current takes and they say the line; --audit stops listing them until the take changes")
     p.add_argument("--boss-scenes", action="append", default=[], metavar="SPEAKER", help="Record the cutscene lines this voiced boss speaks with no recording, in the voice its recorded lines share (repeatable; the audit's SILENT list names them)")
@@ -2154,6 +2157,99 @@ def audit_playlist(rows: list, sfx: dict, repo: Path) -> str:
         out.append(str((repo / e["file"]).resolve()))
     return "\n".join(out) + "\n"
 
+def listen_page(items: list, repo: Path) -> str:
+    """One self-contained HTML page of the takes only an ear can judge: each with its text, what Whisper heard, why it is listed and its audio; ticks build the --cleared command."""
+    import base64
+    import html as H
+    groups = {"listen": "A word may sound different", "below": "Transcript under the bar", "wordless": "No word to score"}
+    rows = []
+    for it in items:
+        f = repo / str(it["file"])
+        raw = f.read_bytes() if f.is_file() else b""
+        audio = (f'<audio controls preload="none" src="data:audio/ogg;base64,{base64.b64encode(raw).decode()}"></audio>' if raw[:4] == b"OggS"
+                 else f'<p class="missing">{"an LFS pointer, not audio: git lfs pull" if raw.startswith(b"version https://git-lfs") else "no audio file on disk"}</p>')
+        rows.append(f'<li class="take" data-key="{H.escape(it["key"], quote=True)}"><div class="head"><label><input type="checkbox"> sounds right</label>'
+                    f'<code>{H.escape(it["key"])}</code><span class="group">{H.escape(groups.get(it["group"], it["group"]))}</span></div>'
+                    f'<p class="says">{H.escape(it["says"])}</p><p class="heard">Whisper heard: {H.escape(it["heard"])}</p>'
+                    f'<p class="why">{H.escape(it["why"])}</p>{audio}</li>')
+    body = "\n".join(rows) if rows else '<p class="empty">Nothing to listen to: every recorded take is scored, a homophone, or cleared.</p>'
+    return f"""<title>Voice Listening List</title>
+<style>
+:root {{ --bg:#f6f4ef; --card:#fffdf8; --fg:#24211c; --dim:#6b655b; --line:#ddd6c8; --accent:#8a4b16; }}
+@media (prefers-color-scheme: dark) {{ :root:not([data-theme="light"]) {{ --bg:#1b1916; --card:#24211d; --fg:#ece6da; --dim:#a39b8d; --line:#3a352e; --accent:#e0a46a; color-scheme:dark }} }}
+:root[data-theme="dark"] {{ --bg:#1b1916; --card:#24211d; --fg:#ece6da; --dim:#a39b8d; --line:#3a352e; --accent:#e0a46a; color-scheme:dark }}
+body {{ background:var(--bg); color:var(--fg); font:15px/1.5 system-ui,sans-serif; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px)); padding-block:16px 120px; }}
+main {{ max-width:46rem; margin:0 auto; }} h1 {{ font-size:1.4rem; text-wrap:balance; }}
+ol {{ list-style:none; padding:0; display:grid; gap:12px; }}
+.take {{ background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px; min-width:0; }}
+.head {{ display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; }} code {{ overflow-wrap:anywhere; color:var(--dim); }}
+.group {{ font-size:.75rem; letter-spacing:.04em; text-transform:uppercase; color:var(--accent); }}
+.says {{ font-size:1.05rem; margin:.5em 0 .2em; }} .heard,.why {{ color:var(--dim); margin:.2em 0; }} audio {{ width:100%; margin-top:6px; }}
+footer {{ position:fixed; left:0; right:0; bottom:0; background:var(--card); border-top:1px solid var(--line); padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px)); }}
+#cmd {{ display:block; overflow-x:auto; white-space:pre; padding:6px; border:1px solid var(--line); border-radius:4px; }} button {{ margin-top:6px; }}
+</style>
+<main><h1>Voice Listening List</h1>
+<p>{len(items)} take(s) only an ear can judge. Play each one; tick the ones that say their line right. The footer builds the command that records it.</p>
+<ol>
+{body}
+</ol></main>
+<footer><code id="cmd"></code><button type="button" id="copy">Copy command</button></footer>
+<script>
+const BASE = "uv run --no-project python3 tools/render_dialogue_voice.py --cleared ";
+function keys() {{ return [...document.querySelectorAll(".take")].filter(li => li.querySelector("input").checked).map(li => li.dataset.key); }}
+function draw() {{ const k = keys(); document.getElementById("cmd").textContent = k.length ? BASE + k.join(",") : "Tick a take that sounds right."; }}
+document.addEventListener("change", draw); draw();
+document.getElementById("copy").addEventListener("click", () => {{
+  const t = document.getElementById("cmd").textContent;
+  navigator.clipboard.writeText(t).catch(() => {{ const r = document.createRange(); r.selectNodeContents(document.getElementById("cmd")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }});
+}});
+</script>
+"""
+
+
+def listen_items(rows: list, sfx: dict, held: dict) -> list:
+    """The audit's look-alike lines still to listen to, then its below-bar and wordless lines, as listen_page items."""
+    out = []
+    for r in rows:
+        if r["homophones_only"] or r["cleared"]:
+            continue
+        e = sfx[r["key"]]
+        why = ", ".join(f"{w} heard as {h} ({snd})" for (w, h, _x), snd in zip(r["pairs"], r["sounds"]))
+        v = (held.get(r["key"]) or {}) if isinstance(held.get(r["key"]), dict) else {}
+        if v.get("verdict") and v.get("take") == take_of(e):
+            why += f". A re-take was held: {v['verdict']}"
+        out.append({"key": r["key"], "group": "listen", "says": str(e.get("spoken") or e["line"]), "heard": r["heard"], "why": why, "file": e["file"]})
+    for k, sc in below_bar_lines(sfx):
+        out.append({"key": k, "group": "below", "says": str(sfx[k].get("spoken") or sfx[k]["line"]), "heard": sfx[k]["whisper_heard"],
+                    "why": f"transcript scores {sc:.2f} (a repeat or a restart swaps no word)", "file": sfx[k]["file"]})
+    for k in wordless_lines(sfx):
+        out.append({"key": k, "group": "wordless", "says": str(sfx[k].get("spoken") or sfx[k]["line"]), "heard": sfx[k]["whisper_heard"],
+                    "why": "no word to score", "file": sfx[k]["file"]})
+    seen: set = set()
+    return [it for it in out if not (it["key"] in seen or seen.add(it["key"]))]
+
+
+def _listen_page_case() -> bool:
+    """listen_page/listen_items on a temp repo: a key in two groups appears once, text is escaped, each take embeds its own bytes."""
+    import base64
+    with tempfile.TemporaryDirectory() as d:
+        r = Path(d)
+        (r / "a.ogg").write_bytes(b"OggS-aaa")
+        (r / "b.ogg").write_bytes(b"version https://git-lfs.github.com/spec/v1\noid sha256:x\n")
+        sfx = {"a": {"line": "Bread & <butter>", "whisper_heard": "Brain and butter", "file": "a.ogg"},
+               "b": {"line": "Ow ow ow!", "whisper_heard": "Ow. Ow.", "file": "b.ogg"},
+               "c": {"line": "...", "whisper_heard": "Mm-hmm", "file": "gone.ogg"}}
+        rows = [{"key": "a", "pairs": [("bread", "brain", 0.5)], "sounds": ["differs"], "homophones_only": False, "cleared": False, "heard": "Brain and butter"},
+                {"key": "z", "pairs": [("q", "cue", 0.5)], "sounds": ["same"], "homophones_only": True, "cleared": False, "heard": "cue"}]
+        items = listen_items(rows, {**sfx, "z": {"line": "Queue it.", "whisper_heard": "Queue it.", "file": "a.ogg"}},
+                             {"a": {"take": take_of(sfx["a"]), "verdict": "5 of 5 seeds heard 'bread' as 'brain'"}})
+        page = listen_page(items, r)
+        return ([i["key"] for i in items] == ["a", "b", "c"] and [i["group"] for i in items] == ["listen", "below", "wordless"]
+                and "Bread &amp; &lt;butter&gt;" in page and "<butter>" not in page and "A re-take was held: 5 of 5" in page
+                and page.count("data:audio/ogg;base64,") == 1 and base64.b64encode(b"OggS-aaa").decode() in page
+                and "an LFS pointer, not audio" in page and "no audio file on disk" in page and page.count('class="take"') == 3
+                and "--cleared " in page and "Nothing to listen to" in listen_page([], r))
+
 
 def audit_manifest(sfx: dict, pron: dict = None, base: dict = None) -> list:
     """Every recorded line with a look-alike credit: lines with a different-sounding word first, homophone-only lines last."""
@@ -2455,6 +2551,13 @@ def selftest() -> int:
         ("a held --recast leaves its verdict and take where the audit reads it", (lambda body: 'repo / "tmp" / "recast_held.json"' in body("keep_better_takes")
          and '"take": take_of(sfx[r["key"]])' in body("keep_better_takes") and 'held_ears(rows, sfx, json.loads(held_path.read_text())' in body("main") and "audit_recast_arg(rows, sfx, tuple(ears))" in body("main"))(
             lambda fn: (lambda src: src[src.find(f"\ndef {fn}("):src.find("\ndef ", src.find(f"\ndef {fn}(") + 1)])(Path(__file__).read_text()))),
+        ("the listening page lists each take once, escaped, with its own audio; a missing file or an LFS pointer is said, not played",
+         _listen_page_case()),
+        ("the audit writes the listening page from the same rows it prints, and --listen-page needs --audit",
+         (lambda src: "listen_items(rows, sfx, json.loads(held_path.read_text())" in src and "args.listen_page.write_text(listen_page(items, repo))" in src)(
+             (lambda t: t[t.find("\ndef main("):])(Path(__file__).read_text()))
+         and orphan_flags(argparse.Namespace(**{**_NO_FLAGS, "listen_page": Path("x.html")})) == ["--listen-page needs --audit"]
+         and orphan_flags(argparse.Namespace(**{**_NO_FLAGS, "listen_page": Path("x.html"), "audit": True})) == []),
         ("a misheard word is not a drop", _drops("Court magic.", "Caught magic!") == []),
         ("an unrelated extra word does not excuse a drop", _drops("The same hand as the chart.", "Same hand as the chart. Ha!") == ["the"]),
         ("an ordinal heard as digits scores as the words it is", score_heard("We're the seven hundred and forty-third.", "We're the 743rd.") == 1.0),
@@ -2910,6 +3013,10 @@ def main() -> int:
             by = Counter(r["status"] for r in rows if not r["homophones_only"] and not r["cleared"])
             print(f"of the {listen} to listen to, against {args.audit_base}: {by['shipped']} shipped (this take is there), "
                   f"{by['replaced']} replaced (another take is there), {by['new']} new (not there).")
+        if args.listen_page:
+            items = listen_items(rows, sfx, json.loads(held_path.read_text()) if held_path.exists() else {})
+            args.listen_page.write_text(listen_page(items, repo))
+            print(f"wrote {len(items)} take(s) to listen to into {args.listen_page}; tick the right ones and paste the command it builds")
         under = below_bar_lines(sfx)
         for k, sc in under:
             print(f"BELOW BAR  {k:44}  {sc:.2f}  {sfx[k].get('spoken') or sfx[k]['line']!r:.60}  | heard: {sfx[k]['whisper_heard'][:60]}")
