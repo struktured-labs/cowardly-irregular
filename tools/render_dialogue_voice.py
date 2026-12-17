@@ -1124,6 +1124,9 @@ def mishearing_verdict(spoken: str, shipped_heard: str, seeds_heard: list) -> st
         subs = [{a: b for a, b, _ in look_alikes(spoken, h)}.get(w) for h in seeds_heard]
         if not subs or any(x is None for x in subs):
             continue
+        if len(subs) < 3:
+            out.append(f"{w!r}: too few seeds ({len(subs)}) to say whose ear failed (listen)")
+            continue
         from collections import Counter
         top, n = Counter(x.rstrip("s") for x in subs).most_common(1)[0]
         if n * 4 >= len(subs) * 3:
@@ -2399,7 +2402,7 @@ def selftest() -> int:
         ("a numeral is not a drop", _drops("We've had about forty percent of each, so far.", "We've had about 40% of each, so far.") == []),
         ("a misheard name is not a drop", score_heard("Mordaine wrote a guide to defeating her?", "Mordain wrote a guide to defeating her?") >= 0.95),
         ("a fused possessive is not a drop", _drops("Square's that way.", "Squares that way.") == []),
-        ("a held re-take says whose ear failed: one substitute on most seeds is an ear (Whisper's or the accent), a scatter is the delivery, and a seed that said it is neither",
+        ("a held re-take says whose ear failed: one substitute on most seeds is an ear (Whisper's or the accent), a scatter is the delivery; a seed that said it says nothing, and under 3 seeds says too few",
          "Whisper's ear" in mishearing_verdict("The mana here is under pressure.", "The manor here is under pressure.", ["The manor here is under pressure."] * 5)
          and "the delivery" in mishearing_verdict("MEASURING. Hold still.", "MEA assuring hold still",
                                                   ["MEA assuring hold still", "Emmy assuring. Hold still.", "Mashering. Hold still.", "Maturing. Hold still."])
@@ -2409,7 +2412,9 @@ def selftest() -> int:
          and (lambda v: "accent" in v and "'vaults'" in v and "as the shipped take does" not in v)(mishearing_verdict(
              "You throw volts at a volt dragon!", "You throw bolts at a Volt Dragon,",
              ["You throw vaults at a vault dragon."] * 6 + ["You throw vault to the vault dragon.", "You throw bolts at a Volt Dragon,"]))
-         and "as the shipped take does" in mishearing_verdict("The mana here is under pressure.", "The manor here is under pressure.", ["The manor here is under pressure."] * 5)),
+         and "as the shipped take does" in mishearing_verdict("The mana here is under pressure.", "The manor here is under pressure.", ["The manor here is under pressure."] * 5)
+         and mishearing_verdict("The mana here is under pressure.", "The manor here is under pressure.", ["The manor here is under pressure."] * 2) == "'mana': too few seeds (2) to say whose ear failed (listen)"
+         and mishearing_verdict("The mana here is under pressure.", "The manor here is under pressure.", ["The manor here is under pressure."] * 3).startswith("3 of 3 seeds")),
         ("every seed's hearing reaches the held-take verdict", (lambda body: -1 < body("render_jobs").find("seeds_heard.append(heard)")
          < body("render_jobs").find('"seeds_heard": list(seeds_heard)') and "why = mishearing_verdict(" in body("keep_better_takes"))(
             lambda fn: (lambda src: src[src.find(f"\ndef {fn}("):src.find("\ndef ", src.find(f"\ndef {fn}(") + 1)])(Path(__file__).read_text()))),
