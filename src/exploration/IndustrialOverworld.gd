@@ -547,12 +547,14 @@ func _setup_transitions() -> void:
 	var back_portal = AreaTransitionScript.new()
 	back_portal.name = "BackPortal"
 	back_portal.target_map = "steampunk_overworld"
-	back_portal.target_spawn = "station"
+	back_portal.target_spawn = "from_industrial"
 	back_portal.require_interaction = true
 	back_portal.indicator_text = "Return to the Clockwork Dominion"
 	back_portal.position = Vector2(29 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2, 41 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2)
 	back_portal.position += Vector2(0, InteractGeometry.MODE7_TRIGGER_Y_OFFSET)  # W1 log-warp recipe (audit defect #1)
 	_setup_transition_collision(back_portal, InteractGeometry.ENTRANCE_BOX_MODE7)
+	if mode7_enabled:
+		InteractGeometry.reach_painted_landmark(back_portal, back_portal.position)  # a press drawn on its gate enters
 	back_portal.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(back_portal)
 
@@ -570,6 +572,9 @@ func _setup_transitions() -> void:
 		forward_portal.position += Vector2(0, InteractGeometry.ENTRANCE_BOX_MODE7.y)
 		forward_portal.position += Vector2(0, InteractGeometry.MODE7_TRIGGER_Y_OFFSET)  # W1 log-warp recipe (audit defect #1)
 		_setup_transition_collision(forward_portal, InteractGeometry.ENTRANCE_BOX_MODE7)
+		if mode7_enabled:
+			InteractGeometry.reach_painted_landmark(forward_portal, forward_portal.position)  # a press drawn on its gate enters
+		spawn_points["from_futuristic"] = InteractGeometry.arrival_clear_of_area(forward_portal, float(MAP_HEIGHT * TILE_SIZE))  # W5's way back, clear of this box
 		forward_portal.transition_triggered.connect(_on_transition_triggered)
 		transitions.add_child(forward_portal)
 

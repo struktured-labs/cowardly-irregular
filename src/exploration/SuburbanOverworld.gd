@@ -562,6 +562,8 @@ func _setup_transitions() -> void:
 	portal_trans.position = Vector2(25 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2, 36 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2)
 	portal_trans.position += Vector2(0, InteractGeometry.MODE7_TRIGGER_Y_OFFSET)  # W1 log-warp recipe (audit defect #1)
 	_setup_transition_collision(portal_trans, InteractGeometry.ENTRANCE_BOX_MODE7)
+	if mode7_enabled:
+		InteractGeometry.reach_painted_landmark(portal_trans, portal_trans.position)  # a press drawn on its gate enters
 	portal_trans.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(portal_trans)
 
@@ -577,6 +579,8 @@ func _setup_transitions() -> void:
 		forward_portal.position = Vector2(47 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2, 20 * MAP_SCALE * TILE_SIZE + TILE_SIZE / 2)
 		forward_portal.position += Vector2(0, InteractGeometry.MODE7_TRIGGER_Y_OFFSET)  # W1 log-warp recipe (audit defect #1)
 		_setup_transition_collision(forward_portal, InteractGeometry.ENTRANCE_BOX_MODE7)
+		if mode7_enabled:
+			InteractGeometry.reach_painted_landmark(forward_portal, forward_portal.position)  # a press drawn on its gate enters
 		forward_portal.transition_triggered.connect(_on_transition_triggered)
 		transitions.add_child(forward_portal)
 
