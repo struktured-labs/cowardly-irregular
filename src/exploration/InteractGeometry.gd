@@ -125,6 +125,17 @@ static func arrival_clear_of(trigger_pos: Vector2, box: Vector2, map_px_height: 
 	var toward: float = 1.0 if trigger_pos.y < map_px_height * 0.5 else -1.0
 	return trigger_pos + Vector2(0.0, toward * (box.y * 0.5 + ARRIVAL_CLEARANCE_PX))
 
+## An arrival clear of a door's BUILT box, stretched or not: south of it in the map's top half, north of it in the bottom half.
+static func arrival_clear_of_area(trans: Area2D, map_px_height: float) -> Vector2:
+	for c in trans.get_children():
+		if c is CollisionShape2D and (c as CollisionShape2D).shape is RectangleShape2D:
+			var cs := c as CollisionShape2D
+			var half: float = ((cs.shape as RectangleShape2D).size.y) * 0.5
+			if trans.position.y < map_px_height * 0.5:
+				return Vector2(trans.position.x, trans.position.y + cs.position.y + half + ARRIVAL_CLEARANCE_PX)
+			return Vector2(trans.position.x, trans.position.y + cs.position.y - half - ARRIVAL_CLEARANCE_PX)
+	return trans.position
+
 # -- Class D: auto-sensors --
 const AUTO_SENSOR_SLOP := 8.0
 const STAIRS_BOX := Vector2(48, 48)  # unifies UP 32x32 / DOWN 64x64

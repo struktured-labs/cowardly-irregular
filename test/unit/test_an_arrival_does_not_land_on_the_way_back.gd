@@ -78,7 +78,7 @@ func _back_portal(world: Node) -> Dictionary:
 		return {}
 	for c in found.get_children():
 		if c is CollisionShape2D and (c as CollisionShape2D).shape is RectangleShape2D:
-			return {"pos": (found as Node2D).global_position,
+			return {"pos": (found as Node2D).global_position + (c as CollisionShape2D).position,  # a stretched box is offset from its node
 				"box": ((c as CollisionShape2D).shape as RectangleShape2D).size,
 				"require_interaction": bool(found.require_interaction) if "require_interaction" in found else false}
 	return {}

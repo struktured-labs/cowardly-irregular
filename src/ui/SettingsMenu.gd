@@ -89,6 +89,8 @@ var llm_enabled: bool = not OS.has_feature("web")  # Wave C: dynamic dialogue to
 var boss_llm_strategy_enabled: bool = false  # Phase 1 boss-AI strategic-intent toggle (opt-in)
 var party_llm_dialogue_enabled: bool = false  # Party LLM combat-line toggle (opt-in)
 var llm_custom_backend_enabled: bool = false  # tick 40: BYOK master switch (opt-in; web build hides entirely)
+## Names every rebalance trigger GameLoop fires; test_a_rebalance_says_when_it_runs derives that set.
+const REBALANCE_DESCRIPTION := "Proposes difficulty nudges after wipes, boss wins, level-ups and new areas (needs Dynamic Dialogue ON)"
 var llm_rebalance_enabled: bool = false  # tick 42: LLM-guided rebalance daemon (opt-in)
 var debug_all_pcs_unlocked: bool = false  # Bypass spotlight gates; only visible when debug_log_enabled
 var dev_full_kits: bool = false  # Item 18: grant all level-gated abilities to the party (testing)
@@ -612,7 +614,7 @@ func _build_ui() -> void:
 	var reb_idx: int = _settings_items.size()
 	var reb_item = _create_toggle_setting(
 		"LLM Auto-Rebalance (experimental)",
-		"Game proposes difficulty nudges after wipes / boss wins (needs Dynamic Dialogue ON)",
+		REBALANCE_DESCRIPTION,
 		llm_rebalance_enabled,
 		reb_idx
 	)
