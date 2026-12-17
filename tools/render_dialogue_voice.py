@@ -1315,18 +1315,27 @@ def sound_of_pair(a: str, b: str, pron: dict, non_rhotic: bool = False) -> str:
 _CMU_SCRIPT = "import cmudict,json,sys;d=cmudict.dict();w=json.load(sys.stdin);json.dump({x:[' '.join(p) for p in d.get(x,[])] for x in w},sys.stdout)"
 
 
+# Words our lines use that CMU lacks, spelled in CMU's own phones; only where the reading is not in doubt.
+EXTRA_PRON = {"wyrm": ["W ER1 M"], "wains": ["W EY1 N Z"]}
+
+
+def with_extra_pron(found: dict, words: set) -> dict:
+    """found, with EXTRA_PRON filling each asked-for word CMU had no entry for; CMU's own entry always wins."""
+    return {**found, **{w: EXTRA_PRON[w] for w in words if w in EXTRA_PRON and not found.get(w)}}
+
+
 def cmu_pronunciations(words: set) -> dict:
     """CMU pronouncing dictionary entries for these words: imported if installed, else through uv; {} if neither."""
     try:
         import cmudict
         d = cmudict.dict()
-        return {w: [" ".join(p) for p in d.get(w, [])] for w in words}
+        return with_extra_pron({w: [" ".join(p) for p in d.get(w, [])] for w in words}, words)
     except ImportError:
         pass
     try:
         out = subprocess.run(["uv", "run", "--no-project", "--with", "cmudict", "python", "-c", _CMU_SCRIPT],
                              input=json.dumps(sorted(words)), capture_output=True, text=True, timeout=300, check=True)
-        return json.loads(out.stdout)
+        return with_extra_pron(json.loads(out.stdout), words)
     except (OSError, subprocess.SubprocessError, ValueError):
         return {}
 
@@ -2801,6 +2810,12 @@ def selftest() -> int:
                       "voice_d_hit": {"line": "Not a scene line."}},
                      {_panel_text("Kept."), _panel_text("Edited away.")}, {_panel_text("Kept.")}) == ["boss_line_b_01"]),
         ("--unspoken-on reads both sides and the manifest from refs, not the working tree; an unreadable or empty side exits 2, never a false clean", _a_ref_is_read_without_a_checkout()),
+        ("a word CMU lacks is filled from EXTRA_PRON, so wyrm->worm is a homophone; CMU's own entry still wins",
+         sound_of_pair("wyrm", "worm", with_extra_pron({"wyrm": [], "worm": ["W ER1 M"]}, {"wyrm", "worm"})) == "same"
+         and sound_of_pair("wains", "wanes", with_extra_pron({"wanes": ["W EY1 N Z"]}, {"wains", "wanes"})) == "same"
+         and with_extra_pron({"wyrm": ["X"]}, {"wyrm"})["wyrm"] == ["X"] and "wyrm" not in with_extra_pron({}, {"worm"})
+         and (lambda src: src.count("with_extra_pron(") == 2)(Path(__file__).read_text()[Path(__file__).read_text().find("\ndef cmu_pronunciations("):
+                                                                   Path(__file__).read_text().find("\ndef take_status(")])),
         ("a boss line with no recording is refused", _refuses(lambda: boss_recast_jobs(["boss_line_nobody_00"], _BOSS_SFX, _BOSS_TUNE))),
         ("an audit-only or recast-only option without its mode is refused rather than dropped on the way to a render",
          [orphan_flags(argparse.Namespace(**{**_NO_FLAGS, **f})) for f in
