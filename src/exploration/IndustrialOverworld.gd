@@ -601,6 +601,10 @@ func _setup_transitions() -> void:
 	assembly_trans.position += Vector2(0, InteractGeometry.MODE7_TRIGGER_Y_OFFSET)  # W1 log-warp recipe (audit defect #1)
 	spawn_points["from_assembly"] = assembly_trans.position
 	_setup_transition_collision(assembly_trans, InteractGeometry.ENTRANCE_BOX_MODE7)
+	var assembly_at: Vector2 = assembly_trans.position - Vector2(0, InteractGeometry.MODE7_TRIGGER_Y_OFFSET)
+	if mode7_enabled:
+		InteractGeometry.reach_painted_landmark(assembly_trans, assembly_at)
+	add_child(VillageMarker.dungeon("ASSEMBLY CORE", assembly_at, Color(0.4, 0.4, 0.45)))
 	assembly_trans.transition_triggered.connect(_on_transition_triggered)
 	transitions.add_child(assembly_trans)
 
