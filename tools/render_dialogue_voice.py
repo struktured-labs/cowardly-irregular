@@ -1707,8 +1707,8 @@ def _a_ref_is_read_without_a_checkout() -> bool:
 
 
 def elevenlabs_take(e: dict) -> bool:
-    """A take made with ElevenLabs: struktured keeps those files on disk, so an orphan list says so beside the key."""
-    return any("eleven" in str(e.get(f, "")).lower() for f in ("model", "voice", "source"))
+    """A take made with ElevenLabs (prompt_influence is its sound-generation parameter): struktured keeps those files on disk."""
+    return "prompt_influence" in e or any("eleven" in str(e.get(f, "")).lower() for f in ("model", "voice", "source"))
 
 
 def keep_note(e: dict) -> str:
@@ -2799,7 +2799,7 @@ def selftest() -> int:
         ("a doubled space does not unreach a recording", unreached_lines({"hero_line_a_0001": {"line": "One  two."}}, authored_from({"x": ["One two."]})) == []),
         ("an orphan list marks an ElevenLabs take to keep, by model, voice or source, and never a free-engine one",
          [elevenlabs_take(e) for e in ({"model": "eleven_multilingual_v2 · stability 0.5"}, {"source": "elevenlabs_foley"}, {"voice": "ElevenLabs Harry"},
-                                       {"model": "chatterbox 0.1.7 (resemble-ai) local"}, {})] == [True, True, True, False, False]
+                                       {"model": "chatterbox 0.1.7 (resemble-ai) local"}, {}, {"prompt": "a thud", "prompt_influence": 0.3})] == [True, True, True, False, False, True]
          and "keep the file" in keep_note({"model": "eleven_multilingual_v2"}) and keep_note({"model": "chatterbox"}) == ""
          and (lambda u: all(t in u for t in ("{sfx[k]['line'][:90]}{keep_note(sfx[k])}\")\n        print(f\"{len(lost)}",
                                               "{sfx[k]['line'][:90]}{keep_note(sfx[k])}\")\n        print(f\"{len(gone)}")))(
