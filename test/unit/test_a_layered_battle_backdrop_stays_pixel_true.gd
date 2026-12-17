@@ -136,6 +136,23 @@ func test_a_forest_battle_draws_its_own_layers() -> void:
 	assert_true((root.get_child(0) as Sprite2D).texture.resource_path.contains("w1_forest"), "and they are the forest's, not the plains'")
 
 
+func test_a_cave_battle_draws_its_own_layers() -> void:
+	_bg = BB.new()
+	add_child(_bg)
+	_bg.size = Vector2(1280, 720)
+	_bg.current_terrain = BB.TerrainType.CAVE
+	_bg._draw_background_immediate()
+	var root: Control = _bg.get_node_or_null("LayeredBackdrop")
+	assert_not_null(root, "a CAVE battle builds the layered backdrop")
+	if root == null:
+		return
+	var folder: String = str(BB.LAYERED_BACKDROPS.get(BB.TerrainType.CAVE, ""))
+	assert_ne(folder, "", "FLOOR: CAVE has a layered folder")
+	var spec: Dictionary = BB.load_layer_spec(folder)
+	assert_eq(root.get_child_count(), spec.get("layers", []).size(), "one sprite per cave layer")
+	assert_true((root.get_child(0) as Sprite2D).texture.resource_path.contains("w1_cave"), "and they are the cave's, not another terrain's")
+
+
 func test_another_terrain_keeps_its_own_backdrop() -> void:
 	## CONTROL: only terrains with a layered folder take this path.
 	_bg = BB.new()

@@ -1,0 +1,27 @@
+{
+ "size": [
+  320,
+  180
+ ],
+ "layers": [
+  {
+   "texture": "wall.png"
+  },
+  {
+   "texture": "crystals.png",
+   "frames": 3,
+   "fps": 1.2
+  },
+  {
+   "texture": "torches.png",
+   "frames": 3,
+   "fps": 6.0
+  },
+  {
+   "texture": "floor.png"
+  },
+  {
+   "texture": "stalactites.png"
+  }
+ ]
+}
