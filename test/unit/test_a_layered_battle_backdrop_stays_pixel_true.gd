@@ -129,7 +129,9 @@ func test_a_forest_battle_draws_its_own_layers() -> void:
 	assert_not_null(root, "a FOREST battle builds the layered backdrop")
 	if root == null:
 		return
-	var spec: Dictionary = BB.load_layer_spec(BB.LAYERED_BACKDROPS[BB.TerrainType.FOREST])
+	var folder: String = str(BB.LAYERED_BACKDROPS.get(BB.TerrainType.FOREST, ""))
+	assert_ne(folder, "", "FLOOR: FOREST has a layered folder")
+	var spec: Dictionary = BB.load_layer_spec(folder)
 	assert_eq(root.get_child_count(), spec.get("layers", []).size(), "one sprite per forest layer")
 	assert_true((root.get_child(0) as Sprite2D).texture.resource_path.contains("w1_forest"), "and they are the forest's, not the plains'")
 
