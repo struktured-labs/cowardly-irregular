@@ -1,6 +1,6 @@
 extends GutTest
 
-## Regression: no W2-W5 dungeon door was drawn at all (the map paints none, and no marker stood there); a player found it from a sign. Each now shows a stairwell, and a press on it enters.
+## Regression: no W2-W6 dungeon door was drawn at all (the map paints none, and no marker stood there); a player found it from a sign. Each now shows a stairwell, and a press on it enters.
 
 const DoorPress := preload("res://test/unit/helpers/door_press.gd")
 ## [world script, the dungeon its door leads to]
@@ -9,6 +9,7 @@ const DUNGEONS := [
 	["res://src/exploration/SteampunkOverworld.gd", "steampunk_mechanism"],
 	["res://src/exploration/IndustrialOverworld.gd", "assembly_core"],
 	["res://src/exploration/FuturisticOverworld.gd", "root_process"],
+	["res://src/exploration/AbstractOverworld.gd", "null_chamber"],
 ]
 
 var _vp: SubViewport = null
@@ -49,6 +50,11 @@ func _door(target: String) -> AreaTransition:
 	return null
 
 
+## How far north of its drawn spot a door's trigger stands: MODE7_TRIGGER_Y_OFFSET in Mode 7, nothing in a flat world.
+func _lift() -> Vector2:
+	return Vector2(0, InteractGeometry.MODE7_TRIGGER_Y_OFFSET) if _w.get("mode7_enabled") else Vector2.ZERO
+
+
 ## The dungeon marker nearest `at`, or null.
 func _marker_near(at: Vector2) -> VillageMarker:
 	var best: VillageMarker = null
@@ -65,7 +71,7 @@ func test_each_dungeon_door_has_a_stairwell_at_it() -> void:
 		assert_not_null(d, "CONTROL: %s builds its door to %s" % [row[0].get_file(), row[1]])
 		if d == null:
 			continue
-		var anchor: Vector2 = d.position - Vector2(0, InteractGeometry.MODE7_TRIGGER_Y_OFFSET)
+		var anchor: Vector2 = d.position - _lift()
 		var m := _marker_near(anchor)
 		assert_not_null(m, "%s: a stairwell marks the door to %s" % [row[0].get_file(), row[1]])
 		if m != null:
@@ -80,10 +86,10 @@ func test_a_press_drawn_on_the_stairwell_enters_its_dungeon() -> void:
 		if d == null:
 			fail_test("CONTROL: %s builds its door to %s" % [row[0].get_file(), row[1]])
 			continue
-		var m := _marker_near(d.position)
+		var m := _marker_near(d.position - _lift())
 		if m == null:
 			fail_test("%s: no stairwell to stand on" % row[1])
 			continue
-		## Drawn MODE7_GROUND_DISPLACEMENT_PX north of his body, the player stands on the drawing with his body that far south of it.
-		var fired: Array = await DoorPress.press_at(self, _vp, _w, m.position + Vector2(0, InteractGeometry.MODE7_GROUND_DISPLACEMENT_PX))
+		## In Mode 7 he is drawn MODE7_GROUND_DISPLACEMENT_PX north of his body, so to stand on the drawing his body is that far south of it.
+		var fired: Array = await DoorPress.press_at(self, _vp, _w, m.position - _lift())
 		assert_eq(fired, [row[1]], "%s: a press drawn on the stairwell enters %s" % [row[0].get_file(), row[1]])
