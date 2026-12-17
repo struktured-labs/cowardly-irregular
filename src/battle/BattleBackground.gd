@@ -256,6 +256,14 @@ const BACKDROP_PATHS = {
 	TerrainType.ABSTRACT: "res://assets/sprites/backgrounds/battle_world6_abstract.png",
 }
 
+## Layered SNES backdrops: a folder of native-size layers + layers.json, drawn at an integer scale with nearest filtering
+const LAYERED_BACKDROPS = {
+	TerrainType.PLAINS: "res://assets/battle_backdrops/layered/w1_plains/",
+}
+var _layered_root: Control = null
+var _layered_anim: Array = []  # [{sprite, drift, frames, fps}]
+var _layered_scale: int = 1
+
 ## Seed-based RNG for reproducible but varied backgrounds
 var background_seed: int = 0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -398,6 +406,9 @@ func _process(delta: float) -> void:
 			_layer_mid.position.y = sin(_parallax_time * 0.9 + 0.7) * _unrest_amplitude * 0.6
 			_layer_near.position.y = sin(_parallax_time * 0.9 + 1.4) * _unrest_amplitude
 
+	if not _layered_anim.is_empty():
+		_animate_layers()
+
 	if _sky_rect and is_instance_valid(_sky_rect):
 		var pulse = sin(_parallax_time * 0.4) * 0.025
 		var brightness = 1.0 + pulse
@@ -523,6 +534,10 @@ func _draw_background_immediate() -> void:
 	_sky_rect = null
 	_sky_base_modulate = Color.WHITE
 	_using_artist_backdrop = false
+	_layered_anim.clear()
+	if _layered_root and is_instance_valid(_layered_root):
+		_layered_root.queue_free()
+	_layered_root = null
 
 	# Clear artist backdrop if present
 	if _artist_backdrop_rect and is_instance_valid(_artist_backdrop_rect):
@@ -559,6 +574,10 @@ func _draw_background_immediate() -> void:
 	var vp = get_viewport_rect().size
 	if vp.x > 0 and vp.y > 0:
 		size = vp
+
+	if _try_load_layered_backdrop():
+		print("[BG] Layered backdrop loaded for terrain %d, scale=%d" % [current_terrain, _layered_scale])
+		return
 
 	# Try artist backdrop first — if available, skip procedural generation
 	if _try_load_artist_backdrop():
@@ -636,6 +655,98 @@ func _try_load_artist_backdrop() -> bool:
 	_sky_base_modulate = tint
 	_using_artist_backdrop = true
 	return true
+
+
+## The web build at ?lowmem=1 keeps the layered look but stops animating it.
+static func _low_memory() -> bool:
+	if not OS.has_feature("web"):
+		return false
+	var hit: Variant = JavaScriptBridge.eval("(new URLSearchParams(window.location.search)).get('lowmem') === '1'", true)
+	return hit == true
+
+
+static func load_layer_spec(folder: String) -> Dictionary:
+	var f := FileAccess.open(folder + "layers.json", FileAccess.READ)
+	if f == null:
+		return {}
+	var spec: Variant = JSON.parse_string(f.get_as_text())
+	return spec if spec is Dictionary else {}
+
+
+## Smallest whole-number scale at which the native art covers the viewport.
+static func integer_cover_scale(native: Vector2, viewport: Vector2) -> int:
+	if native.x <= 0.0 or native.y <= 0.0:
+		return 1
+	return maxi(1, int(ceil(maxf(viewport.x / native.x, viewport.y / native.y))))
+
+
+func _try_load_layered_backdrop() -> bool:
+	var folder: String = LAYERED_BACKDROPS.get(current_terrain, "")
+	if folder == "":
+		return false
+	var spec := load_layer_spec(folder)
+	var native_arr: Array = spec.get("size", [])
+	var layers: Array = spec.get("layers", [])
+	if native_arr.size() != 2 or layers.is_empty():
+		push_warning("[BG] layered backdrop %s has no usable layers.json" % folder)
+		return false
+	var native := Vector2(float(native_arr[0]), float(native_arr[1]))
+	var vp := get_viewport_rect().size
+	if vp.x <= 0.0 or vp.y <= 0.0:
+		vp = Vector2(1280, 720)
+	_layered_scale = integer_cover_scale(native, vp)
+	var animate := not _low_memory()
+	var root := Control.new()
+	root.name = "LayeredBackdrop"
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.clip_contents = true
+	root.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var origin := ((vp - native * _layered_scale) * 0.5).floor()
+	for layer in layers:
+		var tex := load(folder + str(layer.get("texture", ""))) as Texture2D
+		if tex == null:
+			push_warning("[BG] layered backdrop %s: missing %s" % [folder, layer.get("texture", "")])
+			root.free()
+			return false
+		var sp := Sprite2D.new()
+		sp.texture = tex
+		sp.centered = false
+		sp.position = origin
+		sp.scale = Vector2(_layered_scale, _layered_scale)
+		var frames := int(layer.get("frames", 1))
+		var drift := float(layer.get("drift", 0.0))
+		if drift != 0.0:
+			sp.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+			sp.region_enabled = true
+			sp.region_rect = Rect2(Vector2.ZERO, native)
+		elif frames > 1:
+			sp.hframes = frames
+		root.add_child(sp)
+		if animate and (drift != 0.0 or frames > 1):
+			_layered_anim.append({"sprite": sp, "drift": drift, "frames": frames, "fps": float(layer.get("fps", 1.0)), "w": native.x})
+	add_child(root)
+	move_child(root, 0)
+	_layered_root = root
+	var tint_data = TIME_TINTS.get(current_time_of_day, TIME_TINTS[TimeOfDay.DAY])
+	var tint = Color(1.0 + tint_data["r"], 1.0 + tint_data["g"], 1.0 + tint_data["b"], 1.0) * (1.0 + tint_data["brightness"])
+	root.modulate = tint
+	_sky_rect = null
+	_sky_base_modulate = tint
+	_using_artist_backdrop = true
+	return true
+
+
+## Drift moves whole native pixels and frame strips step at their fps, so nothing shimmers between pixels.
+func _animate_layers() -> void:
+	for a in _layered_anim:
+		var sp: Sprite2D = a["sprite"]
+		if not is_instance_valid(sp):
+			continue
+		if a["drift"] != 0.0:
+			sp.region_rect.position.x = fposmod(floorf(_parallax_time * a["drift"]), a["w"])
+		elif a["frames"] > 1:
+			sp.frame = int(_parallax_time * a["fps"]) % int(a["frames"])
 
 
 func _add_to_layer(element: Node, layer: Control) -> void:

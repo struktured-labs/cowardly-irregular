@@ -244,7 +244,7 @@ func _place_signposts() -> void:
 		# Chemical zone warning (west)
 		{"pos": Vector2(12, 17), "text": "← Chemical Zone ⚠ Toxic sludge"},
 		# Assembly Core dungeon
-		{"pos": Vector2(8, 23), "text": "↓ Assembly Core — dungeon ⚒"},
+		{"pos": Vector2(14, 23), "text": "↓ Assembly Core — dungeon ⚒"},
 		# Factory floor & break room
 		{"pos": Vector2(26, 17), "text": "Factory Floor · assembly here"},
 		{"pos": Vector2(36, 22), "text": "Break Room · save crystal"},

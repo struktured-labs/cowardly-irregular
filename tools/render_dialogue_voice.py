@@ -925,6 +925,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
         target = level_target(rec)
         print(f"\n=== {job} {rec['scene']} [{n}] {line!r} ===", flush=True)
         best = None
+        seeds_heard: list = []
         extra_tried = None
         for seed in SEEDS:
             wav_path = seed_dir / take_cache_name(key, seed, meta, spoken)
@@ -944,6 +945,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
                 print(f"  seed {seed}: WHISPER FAIL {e}", flush=True)
                 continue
             sc = score_heard(spoken, heard)
+            seeds_heard.append(heard)
             ok_len = duration_ok(line, dur)
             t_lufs, t_peak = loudness(wav_path)
             need = 99.0 if t_lufs is None else target - t_lufs
@@ -994,6 +996,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
             "seed": best["seed"],
             "duration": round(best["dur"], 3),
             "whisper_heard": best["heard"],
+            "seeds_heard": list(seeds_heard),
             "whisper_score": round(best["score"], 3),
             "len_ok": bool(best["ok_len"]),
             "passes": bool(best["score"] >= 0.95 and best["ok_len"]),
@@ -1114,6 +1117,25 @@ def recast_keeps(results: list, olds: dict) -> tuple:
     return keep, held
 
 
+def mishearing_verdict(spoken: str, shipped_heard: str, seeds_heard: list) -> str:
+    """Why a held re-take could not beat the shipped one: per look-alike word, one substitute on >= 3/4 of seeds is an ear (Whisper's, or the voice's accent); a scatter is the delivery."""
+    out = []
+    for w in sorted({a for a, _, _ in look_alikes(spoken, shipped_heard)}):
+        subs = [{a: b for a, b, _ in look_alikes(spoken, h)}.get(w) for h in seeds_heard]
+        if not subs or any(x is None for x in subs):
+            continue
+        from collections import Counter
+        top, n = Counter(x.rstrip("s") for x in subs).most_common(1)[0]
+        if n * 4 >= len(subs) * 3:
+            said = Counter(x for x in subs if x.rstrip("s") == top).most_common(1)[0][0]
+            same = ({a: b for a, b, _ in look_alikes(spoken, shipped_heard)}.get(w) or "").rstrip("s") == top
+            out.append(f"{n} of {len(subs)} seeds heard {w!r} as {said!r}{', as the shipped take does' if same else ''}: "
+                       "likely Whisper's ear or the voice's accent, not the take (listen, then --cleared KEY)")
+        else:
+            out.append(f"no seed ({len(subs)}) said {w!r}; the seeds heard it {len(set(subs))} ways ({', '.join(sorted(set(subs)))}): likely the delivery (try --say KEY=<respelling>)")
+    return "; ".join(out)
+
+
 def keep_better_takes(results: list, repo: Path) -> list:
     """The results worth applying: prints each re-record that did not beat the take it would replace, and leaves that take alone."""
     sfx = _manifest_sfx(repo)
@@ -1123,7 +1145,9 @@ def keep_better_takes(results: list, repo: Path) -> list:
             if r.get("recast") and isinstance(sfx.get(r["key"]), dict)}
     keep, held = recast_keeps(results, olds)
     for r in held:
-        print(f"  HELD {r['key']}: new take scores {r['whisper_score']:.2f}, no better than the shipped one; left as it is", flush=True)
+        why = mishearing_verdict(str(r.get("spoken") or r["line"]), olds.get(r["key"]) or "", r.get("seeds_heard") or [])
+        print(f"  HELD {r['key']}: new take scores {r['whisper_score']:.2f}, no better than the shipped one; left as it is"
+              + (f"\n       {why}" if why else ""), flush=True)
     return keep
 
 
@@ -1565,10 +1589,19 @@ def texts_at_ref(repo: Path, ref: str) -> set:
     return data_at_ref(repo, ref)[0]
 
 
+def newer_recordings(base_sfx: dict, ref_sfx: dict) -> list:
+    """hero/boss lines REF's manifest records and BASE's does not: BASE is behind, so those takes go unjudged."""
+    return sorted(k for k in ref_sfx if k.startswith(("hero_line_", "boss_line_")) and k not in base_sfx)
+
+
 def unspoken_sides(repo: Path, base: str, ref: str) -> tuple:
     """(sfx, here, there) for --unspoken-on, both sides read from refs; an empty side is refused, since it would report a false clean."""
     here, sfx = data_at_ref(repo, base)
-    there, _ = data_at_ref(repo, ref)
+    there, ref_sfx = data_at_ref(repo, ref)
+    ahead = newer_recordings(sfx, ref_sfx)
+    if ahead:
+        print(f"  WARNING: {ref} records {len(ahead)} line(s) {base} does not (e.g. {ahead[0]}), so {base} is behind "
+              "and those takes are not judged: fetch, or pass a newer --unspoken-base", flush=True)
     if not any(k.startswith(("hero_line_", "boss_line_")) for k in sfx):
         _unreadable(f"{base!r} has no recorded hero_line/boss_line in its manifest, so nothing could be judged")
     for name, side in ((base, here), (ref, there)):
@@ -2375,6 +2408,20 @@ def selftest() -> int:
         ("a numeral is not a drop", _drops("We've had about forty percent of each, so far.", "We've had about 40% of each, so far.") == []),
         ("a misheard name is not a drop", score_heard("Mordaine wrote a guide to defeating her?", "Mordain wrote a guide to defeating her?") >= 0.95),
         ("a fused possessive is not a drop", _drops("Square's that way.", "Squares that way.") == []),
+        ("a held re-take says whose ear failed: one substitute on most seeds is an ear (Whisper's or the accent), a scatter is the delivery, and a seed that said it is neither",
+         "Whisper's ear" in mishearing_verdict("The mana here is under pressure.", "The manor here is under pressure.", ["The manor here is under pressure."] * 5)
+         and "the delivery" in mishearing_verdict("MEASURING. Hold still.", "MEA assuring hold still",
+                                                  ["MEA assuring hold still", "Emmy assuring. Hold still.", "Mashering. Hold still.", "Maturing. Hold still."])
+         and mishearing_verdict("The mana here is under pressure.", "The manor here is under pressure.",
+                                ["The manor here is under pressure.", "The mana here is under pressure."]) == ""
+         and mishearing_verdict("Bread for the road.", "Bread for the road.", ["Brain for the road."]) == ""
+         and (lambda v: "accent" in v and "'vaults'" in v and "as the shipped take does" not in v)(mishearing_verdict(
+             "You throw volts at a volt dragon!", "You throw bolts at a Volt Dragon,",
+             ["You throw vaults at a vault dragon."] * 6 + ["You throw vault to the vault dragon.", "You throw bolts at a Volt Dragon,"]))
+         and "as the shipped take does" in mishearing_verdict("The mana here is under pressure.", "The manor here is under pressure.", ["The manor here is under pressure."] * 5)),
+        ("every seed's hearing reaches the held-take verdict", (lambda body: -1 < body("render_jobs").find("seeds_heard.append(heard)")
+         < body("render_jobs").find('"seeds_heard": list(seeds_heard)') and "why = mishearing_verdict(" in body("keep_better_takes"))(
+            lambda fn: (lambda src: src[src.find(f"\ndef {fn}("):src.find("\ndef ", src.find(f"\ndef {fn}(") + 1)])(Path(__file__).read_text()))),
         ("a misheard word is not a drop", _drops("Court magic.", "Caught magic!") == []),
         ("an unrelated extra word does not excuse a drop", _drops("The same hand as the chart.", "Same hand as the chart. Ha!") == ["the"]),
         ("an ordinal heard as digits scores as the words it is", score_heard("We're the seven hundred and forty-third.", "We're the 743rd.") == 1.0),
@@ -2713,6 +2760,9 @@ def selftest() -> int:
          all(_exits(lambda r=r: reword_keys(r, frozenset({"hero_line_mage_0005", "boss_line_x_01", "hero_line_mage_0009"}), {"hero_line_mage_0005": {}, "hero_line_mage_0006": {}, "boss_line_x_01": {}}))
              for r in ({"hero_line_mage_0006": "t"}, {"boss_line_x_01": "t"}, {"hero_line_mage_0009": "t"}))
          and reword_keys({"hero_line_mage_0005": "t"}, frozenset({"hero_line_mage_0005"}), {"hero_line_mage_0005": {}}) == {"hero_line_mage_0005": "t"}),
+        ("a branch that records lines its base does not names them, so a stale base cannot pass for clean",
+         newer_recordings({"hero_line_a_0001": {}, "voice_x_hit": {}}, {"hero_line_a_0001": {}, "boss_line_b_02": {}, "hero_line_c_0003": {},
+                                                                    "voice_y_hit": {}}) == ["boss_line_b_02", "hero_line_c_0003"]),
         ("a dialogue branch is asked which recorded lines it would leave unplayed; one already unplayed here is not its doing",
          unspoken_on({"hero_line_a_0001": {"line": "Kept."}, "boss_line_b_01": {"line": "Edited away."}, "hero_line_c_0002": {"line": "Gone already."},
                       "voice_d_hit": {"line": "Not a scene line."}},
@@ -2760,7 +2810,9 @@ def main() -> int:
         return 0
     if args.unspoken_on:
         sfx, here, there = unspoken_sides(repo, args.unspoken_base, args.unspoken_on)
-        print(f"judging the recordings of {args.unspoken_base} against {args.unspoken_on}", flush=True)
+        at = subprocess.run(["git", "-C", str(repo), "rev-parse", "--short", "HEAD" if args.unspoken_base == "." else args.unspoken_base],
+                            capture_output=True, text=True).stdout.strip()
+        print(f"judging the recordings of {args.unspoken_base} ({at}) against {args.unspoken_on}", flush=True)
         lost = unspoken_on(sfx, here, there)
         for k in lost:
             print(f"UNSPOKEN-ON  {k:44}  {sfx[k].get('speaker', '')}: {sfx[k]['line'][:90]}")

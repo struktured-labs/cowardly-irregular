@@ -1643,7 +1643,7 @@
     "name": "Research Pass",
     "category": 4,
     "target_type": 4,
-    "description": "Grants one free translation at any Scriptweaver's Guild branch. In Scriptura it unlocks one otherwise-locked lore document.",
+    "description": "A Scriptweaver's Guild research pass, made out to the party in the scholar's own hand.",
     "effects": {},
     "cost": 0,
     "flavor": "Stamped, signed, and validated in three places. The Guild does not give these out. The Guild gave this one out. The scholar would prefer you not mention it."

@@ -114,7 +114,9 @@ func _judge(world_id: String, table: Dictionary, state: String) -> int:
 
 
 func test_the_worlds_are_derived_from_gameloop() -> void:
-	var worlds := _worlds(MapTable.read()["table"])
+	var table: Dictionary = MapTable.read()["table"]
+	assert_gt(table.size(), 40, "CONTROL: the map table is derived from GameLoop")
+	var worlds := _worlds(table)
 	assert_eq(worlds.size(), 6, "CONTROL: GameLoop builds six overworlds: %s" % str(worlds))
 	assert_true(worlds.has(W1), "CONTROL: W1's id is %s" % W1)
 
@@ -123,7 +125,7 @@ func test_every_arrival_pressed_at_once_enters_the_door_it_came_out_of() -> void
 	var table: Dictionary = MapTable.read()["table"]
 	for world_id in _worlds(table):
 		var judged := await _judge(world_id, table, "default")
-		assert_gt(judged, 0, "%s: its arrivals were judged" % world_id)
+		assert_gt(judged, 10 if world_id == W1 else 0, "%s: its arrivals were judged (%d)" % [world_id, judged])
 
 
 func test_after_mordaine_every_w1_arrival_still_reenters() -> void:

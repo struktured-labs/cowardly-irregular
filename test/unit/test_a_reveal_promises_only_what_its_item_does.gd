@@ -63,3 +63,20 @@ func test_no_reveal_promises_what_its_item_cannot_do() -> void:
 			bad.append("%s grants %s: %s" % [r[0], r[1], (r[2] as String).substr(0, 100)])
 	assert_gte(judged, 18, "FLOOR: the effect-less reveals are judged (%d), every fragment among them" % judged)
 	assert_eq(bad, [], "a reveal promises a bonus its item has no effects to give")
+
+
+## The bag shows an item's description too; flavour is exempt, as it hedges ("May grant access...") rather than promises.
+## 2026-12-16 cowir-story: the Research Pass promised "one free translation at any Scriptweaver's Guild branch"; nothing reads it.
+func test_no_effectless_item_describes_a_bonus_in_the_bag() -> void:
+	var items = JSON.parse_string(FileAccess.get_file_as_string(ITEMS))
+	assert_true(items is Dictionary, "CONTROL: items.json parses")
+	if not (items is Dictionary):
+		return
+	var inert := _inert()
+	assert_gt(inert.size(), 100, "FLOOR: the effect-less items are judged (%d)" % inert.size())
+	var bad: Array = []
+	for id in inert:
+		var text := str((items[id] as Dictionary).get("description", ""))
+		if _promises(text):
+			bad.append("%s: %s" % [id, text.substr(0, 100)])
+	assert_eq(bad, [], "an item with no effects describes a bonus in the bag")
