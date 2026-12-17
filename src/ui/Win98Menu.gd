@@ -1626,16 +1626,44 @@ func _submenu_right_wall() -> float:
 	return right
 
 
-## Narrower than this beside the enemy panel, the Ability list covers the panel instead of breaking names mid-word.
-const ABILITY_LIST_MIN_ROOM := 260
+## The items of the list being opened, so the cover decision can measure them before the list is built.
+var _opening_items: Array = []
+
+
+## The narrowest list in which every row's longest single word fits its name column (the same arithmetic as _build_menu).
+func _whole_word_width(items: Array) -> int:
+	var row_font := _row_label_font_size()
+	var cost_font := _cost_label_font_size()
+	var cost_column := COST_COLUMN_WIDTH
+	var badge_column := 0
+	for item in items:
+		if item is Dictionary and item.has("cost"):
+			cost_column = maxi(cost_column, _text_px("%d MP" % int(item["cost"]), cost_font) + 8)
+		if item is Dictionary and str(item.get("badge", "")) != "":
+			badge_column = maxi(badge_column, _text_px(str(item["badge"]), cost_font) + 8)
+	var need := 0
+	for item in items:
+		if not (item is Dictionary):
+			continue
+		var shown := str(item.get("label", "Item")) + (" >" if item.has("submenu") else "")
+		var word := 0
+		for w in shown.split(" ", false):
+			word = maxi(word, _text_px(w, row_font))
+		var fixed: int = MENU_PADDING * 2 + TILE_SIZE * 2 + _label_gutter() + 4 + _icon_advance(item)
+		fixed += (cost_column if item.has("cost") else 0) + (badge_column if str(item.get("badge", "")) != "" else 0)
+		need = maxi(need, word + fixed)
+	return need
 
 
 ## At 200% the Ability list may cover the enemy panel (struktured's option A): beside it, the pixel face left a 99 px name column.
-## It may also when the command menu was pushed left off the front-rank actor: "Glacie / s" (struktured's Rogue, 2026-12-16).
-func _ability_list_covers_enemies() -> bool:
+## Otherwise it covers the panel only when the room beside it would break a name mid-word ("Glacie / s", his Rogue, 2026-12-16).
+func _ability_list_covers_enemies(items: Array = []) -> bool:
 	if TextScale.scaled(100) >= 200:
 		return true
-	return minf(_text_left() - 6.0, _submenu_right_wall()) - _submenu_left_bound(false) < ABILITY_LIST_MIN_ROOM
+	if items.is_empty():
+		items = _opening_items
+	var beside := minf(_text_left() - 6.0, _submenu_right_wall()) - _submenu_left_bound(false)
+	return beside < float(maxi(210, _whole_word_width(items)))
 
 
 ## The leftmost x a submenu may rest at: clear of the enemy status panel when one is showing, else the screen margin.
@@ -1663,7 +1691,7 @@ func _submenu_rest_position(parent_index: int, submenu_size: Vector2, descriptio
 		pos.y = global_position.y + item_y
 	var vp := get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720)
 	# A third-level list has no room left of its parent: it overlaps the (dimmed) parent rather than the enemy panel.
-	var covers := submenu != null and is_instance_valid(submenu) and submenu._names_whole and _ability_list_covers_enemies()
+	var covers := submenu != null and is_instance_valid(submenu) and submenu._names_whole and _ability_list_covers_enemies(submenu.menu_items)
 	var min_x := _submenu_left_bound(covers) if expand_left else 10.0
 	var max_x := (_submenu_right_wall() if expand_left else vp.x - 10.0) - submenu_size.x
 	pos.x = clampf(pos.x, min_x, maxf(min_x, max_x))
@@ -1711,6 +1739,7 @@ func _open_submenu(parent_index: int, item: Dictionary) -> void:
 	submenu.expand_up = expand_up
 	submenu.z_index = z_index + 1
 	submenu._names_whole = str(item.get("id", "")) == "ability_menu"
+	_opening_items = submenu_items if submenu_items is Array else []
 	submenu._width_cap = _submenu_width_cap(submenu._names_whole)
 	submenu.screen_floor_y = screen_floor_y
 

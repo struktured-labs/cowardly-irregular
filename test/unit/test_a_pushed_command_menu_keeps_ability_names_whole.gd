@@ -3,7 +3,7 @@ extends GutTest
 ## CM-97 reopened (struktured 2026-12-16, .910): "the rogue ability menu is still wrapping around strangely, it's just his",
 ## "maybe because he is furthest left". The front-rank actor's command menu is pushed left off them (menu_clear_of), which left the
 ## Ability list 113 px beside the enemy panel; floored at 210 it broke names mid-word ("Glacie / s", 8-line rows). Measured in a
-## real battle by tools/ability_list_slot_shots.sh. Fix: below ABILITY_LIST_MIN_ROOM the list covers the enemy panel, as at 200%.
+## real battle by tools/ability_list_slot_shots.sh. Fix: when the room beside the enemy panel would break a name mid-word, the list covers it.
 
 const MenuScript = preload("res://src/battle/BattleCommandMenu.gd")
 const SceneScript = preload("res://src/battle/BattleScene.gd")
@@ -144,10 +144,10 @@ func _judge_pushed(job: String) -> void:
 	var r: Rect2 = sub.get_global_rect()
 	gut.p("    %s pushed: root text at %d, list %d..%d, lines %s" % [job, int(root._text_left()), int(r.position.x), int(r.end.x), str(sub._row_line_counts)])
 	assert_lt(r.position.x, (opened[2] as Control).get_global_rect().end.x, "%s: with the root pushed left, the list covers the enemy panel" % job)
-	## Read at run time so the file still runs on a tree without the const, and its arms red by name.
-	var min_room: int = int((Win98Menu as Script).get_script_constant_map().get("ABILITY_LIST_MIN_ROOM", 0))
-	assert_gt(min_room, 210, "FLOOR: Win98Menu.ABILITY_LIST_MIN_ROOM must exist and exceed the old 210 floor (%d)" % min_room)
-	assert_gte(r.size.x, float(min_room), "%s: and is at least ABILITY_LIST_MIN_ROOM wide (%d)" % [job, int(r.size.x)])
+	## Checked at run time so the file still runs on a tree without the method, and its arms red by name.
+	assert_true(root.has_method("_whole_word_width"), "FLOOR: Win98Menu._whole_word_width must exist")
+	if root.has_method("_whole_word_width"):
+		assert_gte(r.size.x, float(root.call("_whole_word_width", sub.menu_items)), "%s: and is wide enough to keep every word whole (%d)" % [job, int(r.size.x)])
 	assert_eq(_broken_words(sub), [], "%s: no name breaks mid-word" % job)
 	root.force_close()
 
@@ -174,6 +174,7 @@ func _presets() -> Array:
 func test_a_pushed_list_keeps_names_whole_at_every_text_size() -> void:
 	## Names grow with Text Size, so the room a list needs grows with them: judged at every preset, hard and mild pushes.
 	var judged := 0
+	var no_room: Array = []
 	var presets := _presets()
 	for scale in presets:
 		GameState.text_size_scale = float(scale)
@@ -183,10 +184,21 @@ func test_a_pushed_list_keeps_names_whole_at_every_text_size() -> void:
 				if opened.is_empty():
 					continue
 				judged += 1
-				assert_eq(_broken_words(opened[1]), [], "%s at %d%%, root %d px right of the enemy panel: no name breaks mid-word" % [job, int(float(scale) * 100.0), int(gap)])
+				var root: Win98Menu = opened[0]
+				var sub: Win98Menu = opened[1]
+				var cell := "%s at %d%%, root %d px right of the enemy panel" % [job, int(float(scale) * 100.0), int(gap)]
+				## Option (d) keeps the list off the root's text; where even the whole width left of it cannot hold a word, it must take all of it.
+				var legal := minf(root._text_left() - 6.0, root._submenu_right_wall()) - float(root.MENU_SCREEN_MARGIN)
+				if root.has_method("_whole_word_width") and float(root.call("_whole_word_width", sub.menu_items)) > legal:
+					no_room.append(cell)
+					assert_lte(sub.get_global_rect().position.x, float(root.MENU_SCREEN_MARGIN) + 1.0, "%s: no legal room for a whole word, so the list takes all of it" % cell)
+				else:
+					assert_eq(_broken_words(sub), [], "%s: no name breaks mid-word" % cell)
 				(opened[0] as Win98Menu).force_close()
 				await get_tree().process_frame
 	assert_eq(judged, presets.size() * 4, "CONTROL: every preset was judged for both jobs and both pushes")
+	gut.p("    no legal room for a whole word (held for struktured, option d): %s" % str(no_room))
+	assert_lt(no_room.size(), judged / 2, "CONTROL: most cells are judged on whole words, not excused (%s)" % str(no_room))
 
 
 func test_at_the_usual_column_the_list_keeps_off_the_enemy_panel() -> void:
