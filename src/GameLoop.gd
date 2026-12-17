@@ -5620,6 +5620,8 @@ func _prewarm_area_sprites() -> void:
 			common_enemies = ["bat", "goblin", "skeleton", "cartographer_wraith"]
 		"assembly_core":
 			common_enemies = ["conveyor_gremlin", "toxic_sludge", "assembly_line_automaton", "masterite_warden_industrial"]
+		"rivet_row_tunnels":
+			common_enemies = ["conveyor_gremlin", "toxic_sludge"]
 		"root_process":
 			common_enemies = ["rogue_process", "memory_leak", "recursive_loop", "data_wraith", "masterite_arbiter_futuristic"]
 		"null_chamber":
@@ -6978,7 +6980,7 @@ func _get_terrain_for_map(map_id: String) -> String:
 			return "lava_cave"
 		"backwards_warren":
 			return "cave"
-		"assembly_core":
+		"assembly_core", "rivet_row_tunnels":
 			return "industrial"
 		"root_process":
 			return "digital"
