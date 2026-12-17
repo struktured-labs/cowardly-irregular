@@ -1243,6 +1243,8 @@ def orphan_flags(args: argparse.Namespace) -> list:
         out.append("--listen-page needs --audit")
     if args.audit_base and not args.audit:
         out.append("--audit-base needs --audit")
+    if getattr(args, "drop_anyway", False) and not (getattr(args, "drop_unreached", False) and getattr(args, "apply", False)):
+        out.append("--drop-anyway needs --drop-unreached --apply")
     if args.say and not args.recast:
         out.append("--say needs --recast")
     if args.reword and not args.recast:
@@ -1263,6 +1265,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--audit", action="store_true", help="List recorded lines whose take was passed on a look-alike word (the listening list), and exit")
     p.add_argument("--drop-unreached", action="store_true",
                    help="List recordings no authored dialogue reaches (a rewrite orphaned them); with --apply delete them. ElevenLabs takes are never deleted")
+    p.add_argument("--drop-anyway", action="store_true", help="With --drop-unreached --apply: allow more than DROP_CAP (25) deletions")
     p.add_argument("--list", action="store_true", help="Print extractable lines and exit")
     p.add_argument("--apply", action="store_true", help="Copy oggs into assets/audio/sfx and merge data/sfx_manifest.json")
     p.add_argument("--apply-only", action="store_true", help="Merge already-rendered --out results into the repo without synthesizing again")
@@ -1746,14 +1749,24 @@ def keep_note(e: dict) -> str:
     return "  (ElevenLabs take: keep the file, never a clone reference)" if elevenlabs_take(e) else ""
 
 
-def drop_unreached(repo: Path, apply: bool) -> tuple:
-    """Recordings no dialogue reaches, minus ElevenLabs takes (kept on disk); with apply, delete their entries, OGGs and sidecars."""
+DROP_CAP = 25
+
+
+def drop_unreached(repo: Path, apply: bool, anyway: bool = False) -> tuple:
+    """Recordings no dialogue reaches, minus ElevenLabs takes (kept on disk); with apply, delete their entries, OGGs and sidecars.
+    --apply refuses on an empty authored set (wrong --repo, partial data/) or more than DROP_CAP drops, unless anyway."""
     mp = repo / "data" / "sfx_manifest.json"
     manifest = json.loads(mp.read_text())
     sfx = manifest["sfx"]
-    gone = unreached_lines(sfx, authored_texts(repo))
+    texts = authored_texts(repo)
+    if apply and not texts:
+        raise SystemExit(f"--drop-unreached --apply refused: {repo / 'data'} holds no authored dialogue, so every recording would read as unreached")
+    gone = unreached_lines(sfx, texts)
     kept = [k for k in gone if elevenlabs_take(sfx[k])]
     drop = [k for k in gone if k not in kept]
+    if apply and len(drop) > DROP_CAP and not anyway:
+        raise SystemExit(f"--drop-unreached --apply refused: {len(drop)} recordings would be deleted, over the cap of {DROP_CAP}"
+                         " (a partial data/ or the wrong --repo reads as mass orphaning); check the dry run, then add --drop-anyway")
     if apply and drop:
         for k in drop:
             f = sfx.pop(k)["file"]
@@ -1764,7 +1777,7 @@ def drop_unreached(repo: Path, apply: bool) -> tuple:
     return drop, kept
 
 
-def _drop_unreached_case() -> bool:
+def _drop_unreached_case() -> dict:
     """A fixture repo: one reached take, one orphan, one ElevenLabs orphan, one orphan sharing its file with a reached key."""
     with tempfile.TemporaryDirectory() as d:
         r = Path(d)
@@ -1779,14 +1792,28 @@ def _drop_unreached_case() -> bool:
         for n in "abc":
             (r / "assets" / "audio" / "sfx" / f"{n}.ogg").write_bytes(b"OggS")
             (r / "assets" / "audio" / "sfx" / f"{n}.ogg.import").write_text("x")
+        many = dict(sfx, **{f"hero_line_mage_{n:04}": {"speaker": "Mage", "line": f"Gone {n}.", "file": "assets/audio/sfx/b.ogg"} for n in range(10, 10 + DROP_CAP)})
+        (r / "data" / "sfx_manifest.json").write_text(json.dumps({"version": 3, "sfx": many}))
+        over = _exits(lambda: drop_unreached(r, True)) and len(json.loads((r / "data" / "sfx_manifest.json").read_text())["sfx"]) == len(many)
+        let: list = []
+        over = (over and not _exits(lambda: let.append(drop_unreached(r, True, anyway=True))) and len(let[0][0]) == DROP_CAP + 2
+                and len(json.loads((r / "data" / "sfx_manifest.json").read_text())["sfx"]) == 2)
+        for n in "abc":
+            (r / "assets" / "audio" / "sfx" / f"{n}.ogg").write_bytes(b"OggS")
+            (r / "assets" / "audio" / "sfx" / f"{n}.ogg.import").write_text("x")
+        (r / "data" / "cutscenes" / "c.json").rename(r / "c.json")
+        (r / "data" / "sfx_manifest.json").write_text(json.dumps({"version": 3, "sfx": sfx}))
+        empty = _exits(lambda: drop_unreached(r, True, anyway=True)) and (r / "assets" / "audio" / "sfx" / "b.ogg").exists()
+        (r / "c.json").rename(r / "data" / "cutscenes" / "c.json")
         dry = drop_unreached(r, False)
         untouched = sorted(p.name for p in (r / "assets" / "audio" / "sfx").iterdir()) == ["a.ogg", "a.ogg.import", "b.ogg", "b.ogg.import", "c.ogg", "c.ogg.import"]
         done = drop_unreached(r, True)
         left = json.loads((r / "data" / "sfx_manifest.json").read_text())
         files = sorted(p.name for p in (r / "assets" / "audio" / "sfx").iterdir())
-        return (dry == (["hero_line_mage_0002", "hero_line_mage_0003"], ["hero_line_fighter_0001"]) and untouched and done == dry
-                and sorted(left["sfx"]) == ["hero_line_fighter_0001", "hero_line_mage_0001"] and left["version"] == 3
-                and files == ["a.ogg", "a.ogg.import", "c.ogg", "c.ogg.import"])
+        return {"cap": over, "empty": empty,
+                "drop": (dry == (["hero_line_mage_0002", "hero_line_mage_0003"], ["hero_line_fighter_0001"]) and untouched and done == dry
+                         and sorted(left["sfx"]) == ["hero_line_fighter_0001", "hero_line_mage_0001"] and left["version"] == 3
+                         and files == ["a.ogg", "a.ogg.import", "c.ogg", "c.ogg.import"])}
 
 
 def unreached_lines(sfx: dict, texts: set) -> list:
@@ -2873,7 +2900,12 @@ def selftest() -> int:
         ("the extract names every speaker it does not voice, with a count, and none of the party's",
          _unvoiced_case() and (lambda t: "print(unvoiced_note(unvoiced_speakers(files, repo)), flush=True)" in t)((lambda u: u[u.find("\ndef main("):])(Path(__file__).read_text()))),
         ("--drop-unreached deletes only what no dialogue reaches, never an ElevenLabs take, and keeps a file another key still names",
-         _drop_unreached_case()),
+         _drop_unreached_case()["drop"]),
+        ("--drop-unreached --apply refuses more than DROP_CAP deletions and deletes nothing; --drop-anyway lets them through", _drop_unreached_case()["cap"]),
+        ("--drop-unreached --apply refuses a repo with no authored dialogue, even with --drop-anyway, and deletes nothing", _drop_unreached_case()["empty"]),
+        ("--drop-anyway is refused beside anything but --drop-unreached --apply",
+         orphan_flags(argparse.Namespace(**{**_NO_FLAGS, "drop_anyway": True, "drop_unreached": True})) == ["--drop-anyway needs --drop-unreached --apply"]
+         and orphan_flags(argparse.Namespace(**{**_NO_FLAGS, "drop_anyway": True, "drop_unreached": True, "apply": True})) == []),
         ("a doubled space does not unreach a recording", unreached_lines({"hero_line_a_0001": {"line": "One  two."}}, authored_from({"x": ["One two."]})) == []),
         ("an orphan list marks an ElevenLabs take to keep, by model, voice or source, and never a free-engine one",
          [elevenlabs_take(e) for e in ({"model": "eleven_multilingual_v2 · stability 0.5"}, {"source": "elevenlabs_foley"}, {"voice": "ElevenLabs Harry"},
@@ -3133,7 +3165,7 @@ def main() -> int:
             print(f"re-record the ones that are wrong (drop a key you cleared by ear): --recast {recast_arg(low)}")
         return 0
     if args.drop_unreached:
-        drop, kept = drop_unreached(repo, args.apply)
+        drop, kept = drop_unreached(repo, args.apply, args.drop_anyway)
         m = json.loads((repo / "data" / "sfx_manifest.json").read_text())["sfx"] if not args.apply else {}
         for k in drop:
             print(f"{'DROPPED' if args.apply else 'WOULD DROP'}  {k}" + (f"  {m[k].get('speaker', '')}: {m[k]['line'][:80]}" if k in m else ""))
