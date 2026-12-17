@@ -128,10 +128,16 @@ func test_recall_survives_a_save_roundtrip_through_json() -> void:
 		"memory must ride the save — an NPC that forgets on reload is the bug this fixes")
 
 
+## The refused calls run before any assert: an abort there is Risky (EC 4), where after one it scored Passing.
 func test_no_game_state_is_refused_not_crashed() -> void:
+	var bare := Node.new()
+	add_child_autofree(bare)
+	CM.remember(null, "elder_theron", ["x"])
+	CM.remember(bare, "elder_theron", ["x"])
 	assert_eq(CM.recall(null, "elder_theron"), [], "a null GameState must recall nothing")
-	CM.remember(null, "elder_theron", ["x"])  # must not throw
-	assert_true(true, "remember() with no GameState must be a no-op, not a crash")
+	assert_eq(CM.recall(bare, "elder_theron"), [], "a node with no game_constants must recall nothing")
+	CM.remember(_gs, "elder_theron", ["x"])
+	assert_eq(CM.recall(_gs, "elder_theron"), ["x"], "CONTROL: the same call with a real store keeps the line")
 
 
 func test_unnamed_npc_is_refused() -> void:
