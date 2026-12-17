@@ -1210,8 +1210,8 @@ def orphan_flags(args: argparse.Namespace) -> list:
     out = []
     if args.playlist and not (args.audit or args.audit_barks):
         out.append("--playlist needs --audit or --audit-barks")
-    if args.listen_page and not args.audit:
-        out.append("--listen-page needs --audit")
+    if args.listen_page and not (args.audit or args.audit_barks):
+        out.append("--listen-page needs --audit or --audit-barks")
     if args.audit_base and not args.audit:
         out.append("--audit-base needs --audit")
     if args.say and not args.recast:
@@ -2199,7 +2199,7 @@ def listen_page(items: list, repo: Path) -> str:
     """One self-contained HTML page of the takes only an ear can judge: each with its text, what Whisper heard, why it is listed and its audio; ticks build the --cleared command."""
     import base64
     import html as H
-    groups = {"listen": "A word may sound different", "below": "Transcript under the bar", "wordless": "No word to score"}
+    groups = {"listen": "A word may sound different", "below": "Transcript under the bar", "wordless": "No word to score", "bark": "Party bark under the bar"}
     rows = []
     for it in items:
         f = repo / str(it["file"])
@@ -2246,6 +2246,12 @@ document.getElementById("copy").addEventListener("click", () => {{
 }});
 </script>
 """
+
+
+def bark_listen_items(low: list, sfx: dict) -> list:
+    """--audit-barks' barks under the bar, worst first, as listen_page items."""
+    return [{"key": key, "group": "bark", "says": want, "heard": h, "why": f"transcript scores {got:.2f}", "file": sfx[key]["file"]}
+            for got, key, want, h in low]
 
 
 def listen_items(rows: list, sfx: dict, held: dict) -> list:
@@ -2602,8 +2608,16 @@ def selftest() -> int:
         ("the audit writes the listening page from the same rows it prints, and --listen-page needs --audit",
          (lambda src: "listen_items(rows, sfx, json.loads(held_path.read_text())" in src and "args.listen_page.write_text(listen_page(items, repo))" in src)(
              (lambda t: t[t.find("\ndef main("):])(Path(__file__).read_text()))
-         and orphan_flags(argparse.Namespace(**{**_NO_FLAGS, "listen_page": Path("x.html")})) == ["--listen-page needs --audit"]
-         and orphan_flags(argparse.Namespace(**{**_NO_FLAGS, "listen_page": Path("x.html"), "audit": True})) == []),
+         and orphan_flags(argparse.Namespace(**{**_NO_FLAGS, "listen_page": Path("x.html")})) == ["--listen-page needs --audit or --audit-barks"]
+         and orphan_flags(argparse.Namespace(**{**_NO_FLAGS, "listen_page": Path("x.html"), "audit": True})) == []
+         and orphan_flags(argparse.Namespace(**{**_NO_FLAGS, "listen_page": Path("x.html"), "audit_barks": True})) == []),
+        ("--audit-barks writes its barks under the bar to the listening page, worst first, each with its score",
+         (lambda items: [i["key"] for i in items] == ["voice_a_b", "voice_a_c"] and {i["group"] for i in items} == {"bark"}
+          and items[0]["why"] == "transcript scores 0.40" and items[0]["file"] == "b.ogg"
+          and "Party bark under the bar" in listen_page(items, Path(tempfile.gettempdir())))(
+             bark_listen_items([(0.4, "voice_a_b", "Ow!", "Oh"), (0.7, "voice_a_c", "Go!", "No")], {"voice_a_b": {"file": "b.ogg"}, "voice_a_c": {"file": "c.ogg"}}))
+         and (lambda t: "args.listen_page.write_text(listen_page(bark_listen_items(low, sfx), repo))" in t[t.find("    if args.audit_barks:"):t.find("    if args.audit:\n")])(
+             (lambda u: u[u.find("\ndef main("):])(Path(__file__).read_text()))),
         ("a misheard word is not a drop", _drops("Court magic.", "Caught magic!") == []),
         ("an unrelated extra word does not excuse a drop", _drops("The same hand as the chart.", "Same hand as the chart. Ha!") == ["the"]),
         ("an ordinal heard as digits scores as the words it is", score_heard("We're the seven hundred and forty-third.", "We're the 743rd.") == 1.0),
@@ -3051,6 +3065,9 @@ def main() -> int:
         if args.playlist:
             args.playlist.write_text(bark_playlist(low, sfx, repo))
             print(f"wrote {len(low)} bark(s) to listen to into {args.playlist}; clear each with --cleared KEY")
+        if args.listen_page:
+            args.listen_page.write_text(listen_page(bark_listen_items(low, sfx), repo))
+            print(f"wrote {len(low)} bark(s) to listen to into {args.listen_page}; tick the right ones and paste the command it builds")
         if recast_arg(low):
             print(f"re-record the ones that are wrong (drop a key you cleared by ear): --recast {recast_arg(low)}")
         return 0
