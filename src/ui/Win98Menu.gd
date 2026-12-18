@@ -1016,6 +1016,9 @@ func _effective_width_cap(viewport_width: int) -> int:
 	var half := maxi(210, int(viewport_width / 2.0))
 	if _width_cap <= 0:
 		return half
+	## An Ability list's cap already stops at the party panel (ruling 8); half the screen would wrap its longest names again (adhoc 36044).
+	if _names_whole:
+		return clampi(_width_cap, 210, viewport_width - 2 * MENU_SCREEN_MARGIN)
 	return clampi(_width_cap, 210, half)
 
 
