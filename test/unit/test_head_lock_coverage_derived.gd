@@ -44,6 +44,7 @@ const EXEMPT := {
 	"granny_kaya": "ARTIST-drawn (T2, 2026-10-15): 48px cells and a walk whose head bobs by her hand, as Rotha's does. Never run the head-lock repair over her frames.",
 	"bill": "ARTIST-drawn (T2, 2026-10-25): 48px cells and a walk whose head bobs by his hand, as Rotha's does. Never run the head-lock repair over his frames.",
 	"village_knight": "ARTIST-drawn (T2, 2026-11-03): 64px cells and a walk whose head bobs by his hand, as Roy's does. Never run the head-lock repair over his frames.",
+	"rat_patrol_junction": "Not a walker: a relay box drawn in code (T1, 2026-12-18) whose 4 frames are an idle where the top rat's wind-up key turns and a rat twitches ON PURPOSE. A head lock would freeze the animation it exists for.",
 }
 
 

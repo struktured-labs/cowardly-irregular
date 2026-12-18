@@ -60,6 +60,7 @@ const ShadowDragonCaveScript = preload("res://src/maps/dungeons/ShadowDragonCave
 const LightningDragonCaveScript = preload("res://src/maps/dungeons/LightningDragonCave.gd")
 const FireDragonCaveScript = preload("res://src/maps/dungeons/FireDragonCave.gd")
 const AssemblyCoreScript = preload("res://src/maps/dungeons/AssemblyCore.gd")
+const RivetRowTunnelsScript = preload("res://src/maps/dungeons/RivetRowTunnels.gd")
 const RootProcessScript = preload("res://src/maps/dungeons/RootProcess.gd")
 const NullChamberScript = preload("res://src/maps/dungeons/NullChamber.gd")
 const SuburbanUndergroundScript = preload("res://src/maps/dungeons/SuburbanUnderground.gd")
@@ -5316,6 +5317,8 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 			exploration_scene = _create_dragon_cave_from_script(ContrarianDepthsScript)
 		"assembly_core":
 			exploration_scene = _create_dragon_cave_from_script(AssemblyCoreScript)
+		"rivet_row_tunnels":
+			exploration_scene = _create_dragon_cave_from_script(RivetRowTunnelsScript)
 		"root_process":
 			exploration_scene = _create_dragon_cave_from_script(RootProcessScript)
 		"null_chamber":
@@ -5648,6 +5651,8 @@ func _prewarm_area_sprites() -> void:
 			common_enemies = ["bat", "goblin", "skeleton", "cartographer_wraith"]
 		"assembly_core":
 			common_enemies = ["conveyor_gremlin", "toxic_sludge", "assembly_line_automaton", "masterite_warden_industrial"]
+		"rivet_row_tunnels":
+			common_enemies = ["conveyor_gremlin", "toxic_sludge"]
 		"root_process":
 			common_enemies = ["rogue_process", "memory_leak", "recursive_loop", "data_wraith", "masterite_arbiter_futuristic"]
 		"null_chamber":
@@ -7006,7 +7011,7 @@ func _get_terrain_for_map(map_id: String) -> String:
 			return "lava_cave"
 		"backwards_warren":
 			return "cave"
-		"assembly_core":
+		"assembly_core", "rivet_row_tunnels":
 			return "industrial"
 		"root_process":
 			return "digital"

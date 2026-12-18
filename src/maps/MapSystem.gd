@@ -23,6 +23,7 @@ const DUNGEON_MAP_IDS: PackedStringArray = [
 	"steampunk_mechanism", "suburban_underground", "vertex_apex",
 	"vertex_antechamber",
 	"backwards_warren",
+	"rivet_row_tunnels",
 ]
 
 

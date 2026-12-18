@@ -17,6 +17,7 @@ const DUNGEONS := [
 	"res://src/maps/dungeons/RootProcess.gd",
 	"res://src/maps/dungeons/NullChamber.gd",
 	"res://src/maps/dungeons/ContrarianDepths.gd",
+	"res://src/maps/dungeons/RivetRowTunnels.gd",
 ]
 
 var _saved_constants: Dictionary = {}

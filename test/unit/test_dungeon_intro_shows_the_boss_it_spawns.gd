@@ -26,6 +26,11 @@ const BOSS_ID_ROUTED_AT_RUNTIME := {
 	"VertexAntechamber.gd": "boss_id is chosen by TrialRouting from how the save played, so there is no literal to scrape — the whole point of the routed arena. It authors no boss_cutscene_id either: the three intros are cowir-story's",
 }
 
+## A third reason, kept apart from the two above: a dungeon with no boss at all clears boss_id so DragonCave's default is never read.
+const BOSSLESS_BY_DESIGN := {
+	"RivetRowTunnels.gd": "the W4 maintenance tunnels are a quest map with no B tile; boss_id = \"\" so the base class's 'dragon' default never reaches a lookup",
+}
+
 var _monsters: Dictionary
 
 
@@ -122,6 +127,7 @@ func test_the_scraper_covers_every_script_that_declares_a_boss() -> void:
 	unscraped.sort()
 	var excused: Array = NOT_A_DUNGEON_INSTANCE.keys()
 	excused.append_array(BOSS_ID_ROUTED_AT_RUNTIME.keys())
+	excused.append_array(BOSSLESS_BY_DESIGN.keys())
 	excused.sort()
 	assert_eq(unscraped, excused,
 		("a script under %s declares a boss_id but the scrape below did not capture it, so it is "
