@@ -141,6 +141,7 @@ func _ready() -> void:
 	add_child(_blip_player)
 	_build_ui()
 	visible = false
+	PadCaptionRefresh.watch(self, _refresh_hint_for_pad)
 
 
 func _exit_tree() -> void:
@@ -671,12 +672,23 @@ func _finish_typing() -> void:
 		# Mouse-wheel fallback for the residue paging cannot split: a single word wider than the box.
 		_text_label.scroll_active = true
 	if _advance_hint and is_instance_valid(_advance_hint):
-		_advance_hint.text = advance_hint_text()  # re-resolved per line, same reason as CutsceneDialogue
-		# A paged line must say so, or the player cannot tell a full box from a continued one.
-		if _pages.size() > 1:
-			_advance_hint.text = "%s  (%d/%d)" % [_advance_hint.text, _page_index + 1, _pages.size()]
-		_place_advance_hint()
+		_compose_advance_hint()
 		_advance_hint.visible = true
+
+
+func _compose_advance_hint() -> void:
+	_advance_hint.text = advance_hint_text()  # re-resolved per line, same reason as CutsceneDialogue
+	# A paged line must say so, or the player cannot tell a full box from a continued one.
+	if _pages.size() > 1:
+		_advance_hint.text = "%s  (%d/%d)" % [_advance_hint.text, _page_index + 1, _pages.size()]
+	_place_advance_hint()
+
+
+## A boss line waits on a press: a pad plugged in, pulled or rebound meanwhile re-derives the shown hint.
+func _refresh_hint_for_pad() -> void:
+	if _advance_hint == null or not is_instance_valid(_advance_hint) or not _advance_hint.visible or _is_typing:
+		return
+	_compose_advance_hint()
 
 
 func _advance_dialogue() -> void:
