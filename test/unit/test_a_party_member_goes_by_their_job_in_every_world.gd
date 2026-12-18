@@ -15,11 +15,12 @@ func _fault(names: Dictionary, world, portrait: String, speaker: String) -> Stri
 		return ""
 	if speaker == portrait or speaker == portrait.capitalize():
 		return ""
-	var theme := str(names.get("worlds", {}).get(str(world), ""))
+	var wkey := str(int(world)) if (world is int or world is float) else str(world)  # JSON parses 3 as 3.0
+	var theme := str(names.get("worlds", {}).get(wkey, ""))
 	var own := str(names.get("jobs", {}).get(portrait, {}).get(theme, ""))
 	if own != "" and speaker == own:
 		return ""
-	return "%s portrait as \"%s\" in world %s (allowed: %s / %s)" % [portrait, speaker, str(world), portrait.capitalize(), own]
+	return "%s portrait as \"%s\" in world %s (allowed: %s / %s)" % [portrait, speaker, wkey, portrait.capitalize(), own]
 
 
 func _collect(o, out: Array) -> void:
