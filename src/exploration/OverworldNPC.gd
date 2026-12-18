@@ -1333,9 +1333,13 @@ func _start_dialogue() -> void:
 			await quest_sys.run_giver_dialogue(get_npc_id(), self)
 			was_giver = true
 		elif not has_giver:
+			# A choice another quest addresses to this NPC (a countersign, a rumor) plays here; it ran only on the giver path before.
+			var chose: bool = await quest_sys.run_open_choice(get_npc_id(), self)
 			var done_qid: String = quest_sys.notify_talk(get_npc_id())
 			if done_qid != "":
 				await quest_sys.run_completion_dialogue(done_qid, self)
+				was_giver = true
+			elif chose:
 				was_giver = true
 		if qplayer and is_instance_valid(qplayer) and qplayer.has_method("set_can_move"):
 			qplayer.set_can_move(true)
