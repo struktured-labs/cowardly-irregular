@@ -34,6 +34,8 @@ const LATE_GIVERS := {
 	"world6_before_she_left": "traveler_w6",
 	## Node Prime's district: "keeping more than it can carry", true of neither ending. 2026-11-30.
 	"world5_allocated_never_freed": "memory_leak_district",
+	## Orrery at the Vertex: "The waiting doesn't mind", after the last appointment ended the wait. 2026-12-18.
+	"world6_last_appointment": "madame_orrery_w6",
 }
 ## Rivet Row givers whose own lines still describe the grievance (Voss's shift log, Dorrit's training, Grix's stock orders). 2026-11-29.
 const W4_GIVERS := {
