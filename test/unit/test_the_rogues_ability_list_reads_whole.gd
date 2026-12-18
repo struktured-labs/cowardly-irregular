@@ -167,8 +167,13 @@ func _faults(root: Win98Menu, sub: Win98Menu, tag: String) -> Array:
 	var r: Rect2 = sub.get_global_rect()
 	if r.position.x < -0.5 or r.end.x > vp.x + 0.5:
 		out.append("%s: the list runs off the screen (%d..%d of %d)" % [tag, int(r.position.x), int(r.end.x), int(vp.x)])
-	if r.end.x > root._text_left() + 0.5:
-		out.append("%s: the list covers the command menu's text (ends %d, text at %d)" % [tag, int(r.end.x), int(root._text_left())])
+	## Ruling 8 (struktured 2026-12-18): it may cover the command menu's text to keep "Backstab" on one line, never the party panel.
+	var party := root.get_tree().root.find_child("PartyStatusPanel", true, false) as Control
+	if party and r.end.x > party.get_global_rect().position.x - 8.0 + 0.5:
+		out.append("%s: the list runs onto the party panel (ends %d)" % [tag, int(r.end.x)])
+	for i in sub._row_line_counts.size():
+		if int(sub._row_line_counts[i]) > 1:
+			out.append("%s: '%s' takes a second line" % [tag, str(sub.menu_items[i].get("label", ""))])
 	for l in _name_labels(sub):
 		var why: String = _cut(sub, l as Label)
 		if why != "":

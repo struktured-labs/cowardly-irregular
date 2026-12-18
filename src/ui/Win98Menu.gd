@@ -1595,11 +1595,10 @@ func _submenu_width_cap(names_whole: bool = false) -> int:
 	var half := maxi(210, int(viewport_width / 2.0))
 	if not expand_left or not is_inside_tree():
 		return half
-	## struktured 2026-11-30, option (d): an Ability list may cover the gap and the root's cursor column, never the root's TEXT, so the
-	## command menu stays readable for every job; a name wider than that wraps onto its own second row. Others stay left of the parent.
+	## struktured 2026-12-18 (ruling 8, over option (d)): the Ability list may cover the command menu's text so its names stay on one line;
+	## it still stops at the party panel, and wraps only when even that cannot hold a name. Others stay left of the parent.
 	if names_whole:
-		var reach := minf(_text_left() - 6.0, _submenu_right_wall())
-		return clampi(int(floor(reach - _submenu_left_bound(_ability_list_covers_enemies()))), 210, half)
+		return maxi(210, int(floor(_submenu_right_wall() - _submenu_left_bound(_ability_list_covers_enemies()))))
 	var room := int(floor(global_position.x - 6.0 - _submenu_left_bound()))
 	if room < 210:
 		return half
