@@ -8,6 +8,7 @@ const W3 := "world3_delay_in_everything"
 const NPC_ID := "sprocket_brasston"
 const CHIP := "quest_world4_below_specification_beacon_obtained"
 const FIXED := "quest_world3_delay_in_everything_complete"
+const LATE := "quest_world4_below_specification_late"
 
 var _qs: Node
 var _real: Dictionary = {}
@@ -21,7 +22,7 @@ func before_each() -> void:
 		_real[qid] = (_qs.get_quest(qid) as Dictionary).duplicate(true)
 		_held_states[qid] = GameState.quests.get(qid, null)
 	_held_flags.clear()
-	for f in [CHIP, FIXED]:
+	for f in [CHIP, FIXED, LATE]:
 		if GameState.story_flags.has(f):
 			_held_flags[f] = GameState.story_flags[f]
 		GameState.story_flags.erase(f)
@@ -39,7 +40,7 @@ func after_each() -> void:
 			GameState.quests.erase(qid)
 		else:
 			GameState.quests[qid] = _held_states[qid]
-	for f in [CHIP, FIXED]:
+	for f in [CHIP, FIXED, LATE]:
 		GameState.story_flags.erase(f)
 	for f in _held_flags:
 		GameState.story_flags[f] = _held_flags[f]
@@ -112,6 +113,8 @@ func test_after_his_fix_he_answers_on_time() -> void:
 	await _settle()
 	assert_true(_qs._flag(CHIP), "the chip is obtained")
 	assert_eq(_qs.get_objective_index(QID), 3, "and the beacon goes on to the niche")
+	assert_false(_qs._flag(LATE), "an on-time chip is not the late path")
+	assert_eq(_qs.completion_lines(QID), _real[QID]["dialogue"]["complete"], "so his turn-in is the on-time ending")
 
 
 func test_while_he_still_offers_his_own_quest_the_chip_is_asked_first() -> void:
@@ -129,3 +132,24 @@ func test_while_he_still_offers_his_own_quest_the_chip_is_asked_first() -> void:
 	assert_eq(_qs.get_objective_index(QID), 3, "and the quest moves on")
 	var offer: Node = await _menu("QuestOfferChoice")
 	assert_not_null(offer, "his own offer still follows")
+
+
+func test_a_late_chip_makes_his_turn_in_late_too() -> void:
+	_arm("")
+	assert_eq(str(_real[QID]["objectives"][2]["choices"][1].get("sets", "")), LATE, "the late chip marks the late path")
+	_qs._quests[QID]["dialogue"] = _real[QID]["dialogue"].duplicate(true)
+	assert_eq(_qs.completion_lines(QID), _real[QID]["dialogue"]["complete"], "CONTROL: before the chip, the on-time ending")
+	_qs.run_open_choice(NPC_ID, _stand_in())
+	var menu: Node = await _menu("QuestChoice")
+	assert_not_null(menu, "Sprocket asks about the chip")
+	if menu == null:
+		return
+	menu._selection = 0
+	menu._confirm()
+	await _settle()
+	assert_true(_qs._flag(LATE), "the late chip sets the late path")
+	var late: Array = _qs.completion_lines(QID)
+	assert_eq(late, _real[QID]["dialogue"].get("complete_late", []), "his turn-in plays the late ending")
+	assert_gt(late.size(), 0, "and the late ending is authored")
+	for line in late:
+		assert_true(str(line["text"]).begins_with("..."), "every late turn-in line arrives late: %s" % line["text"])

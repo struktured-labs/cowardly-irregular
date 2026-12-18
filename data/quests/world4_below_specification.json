@@ -28,6 +28,12 @@
     "ready_to_turn_in": [
       {"speaker": "Sprocket", "text": "The chip held? The little ones found it?", "theme": "villager"}
     ],
+    "complete_late": [
+      {"speaker": "Sprocket", "text": "...Ha! My calibration chip is a lighthouse for clockwork rats two worlds from home. That's the best thing any part of mine has ever done, and I once fixed the Junction's grand chime blindfolded.", "theme": "villager"},
+      {"speaker": "Sprocket", "text": "...They moved toward what sounded familiar. Everything does. That's not a mechanism thing — that's just true, and mechanisms are honest about it.", "theme": "villager"},
+      {"speaker": "Sprocket", "text": "...Check on them when you pass through. Things that loop still notice who visits.", "theme": "villager"},
+      {"speaker": "Sprocket", "text": "...Sorry. That took a while to reach me. Worth the wait, though.", "theme": "villager"}
+    ],
     "complete": [
       {"speaker": "Sprocket", "text": "Ha! My calibration chip is a lighthouse for clockwork rats two worlds from home. That's the best thing any part of mine has ever done, and I once fixed the Junction's grand chime blindfolded.", "theme": "villager"},
       {"speaker": "Sprocket", "text": "They moved toward what sounded familiar. Everything does. That's not a mechanism thing — that's just true, and mechanisms are honest about it.", "theme": "villager"},
@@ -60,7 +66,7 @@
           {"speaker": "Sprocket", "text": "A chip that sounds like home. For clockwork rats. Two worlds away.", "theme": "villager"},
           {"speaker": "Sprocket", "text": "Best commission I've had in years. Junction resonance, tuned off the grand chime. They'll hear Brasston in it.", "theme": "villager"}
         ]},
-        {"label": "Ask for a chip that sounds like home", "at_npc": "sprocket_brasston", "unless_flag": "quest_world3_delay_in_everything_complete", "lines": [
+        {"label": "Ask for a chip that sounds like home", "at_npc": "sprocket_brasston", "unless_flag": "quest_world3_delay_in_everything_complete", "sets": "quest_world4_below_specification_late", "lines": [
           {"speaker": "Sprocket", "text": "...A chip that sounds like home?", "theme": "villager"},
           {"speaker": "Sprocket", "text": "...Sorry. Everything reaches me a bit late these days. Seven seconds, give or take.", "theme": "villager"},
           {"speaker": "Sprocket", "text": "...Here. Junction resonance. If they're anything like me, they'll get there eventually.", "theme": "villager"}
