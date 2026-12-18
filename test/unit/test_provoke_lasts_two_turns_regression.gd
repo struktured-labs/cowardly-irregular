@@ -63,11 +63,14 @@ func test_a_menu_or_autobattle_provoke_lasts_two_turns() -> void:
 	assert_true(enemy.has_status(key), "provoke must lock the enemy onto the fighter")
 	assert_eq(int(enemy.status_durations.get(key, -1)), promised,
 		"the lock must be the authored 2 turns, not add_status's default of 3")
+	## A turn is the enemy acting, then the round tick (struktured 2026-12-18: a taunt is spent by its victim's turns).
 	for _i in promised - 1:
+		enemy.spend_restriction_clocks()
 		enemy.end_turn()
-	assert_true(enemy.has_status(key), "one round in, the 2-turn lock must still hold")
+	assert_true(enemy.has_status(key), "one turn in, the 2-turn lock must still hold")
+	enemy.spend_restriction_clocks()
 	enemy.end_turn()
-	assert_false(enemy.has_status(key), "after 2 rounds the lock the description promised must be gone")
+	assert_false(enemy.has_status(key), "after 2 turns the lock the description promised must be gone")
 
 
 func test_a_grind_provoke_stores_the_same_two_turns() -> void:

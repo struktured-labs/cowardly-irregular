@@ -27,6 +27,18 @@ func _handler_body() -> String:
 	return src.substr(idx, next_fn - idx) if next_fn > -1 else src.substr(idx)
 
 
+## The toast itself moved out of the handler into the burst flush (cowir-main 35861: one toast per member).
+func _toast_body() -> String:
+	var src := _read(GAME_LOOP)
+	var out := ""
+	for fn in ["func _flush_learned_toasts", "func learned_toast_text"]:
+		var idx: int = src.find(fn)
+		assert_gt(idx, -1, fn + " must exist")
+		var next_fn: int = src.find("\nfunc ", idx + 1)
+		out += src.substr(idx, next_fn - idx) if next_fn > -1 else src.substr(idx)
+	return out
+
+
 func test_fallback_prettifies_via_replace_and_capitalize() -> void:
 	# Pin the canonical prettifier: replace("_", " ").capitalize().
 	# String.capitalize() in GDScript title-cases each word.
@@ -75,8 +87,8 @@ func test_capitalize_actually_title_cases_snake_case() -> void:
 func test_toast_format_string_unchanged() -> void:
 	# Pin the toast message format. Changing "%s learned %s!" would
 	# break L10n / quest-log matchers that may look for this string.
-	var body := _handler_body()
-	assert_true(body.contains("\"%s learned %s!\" % [member.combatant_name, ability_name]"),
+	var body := _toast_body()
+	assert_true(body.contains("\"%s learned %s!\" % [who, "),
 		"toast format string must remain '%s learned %s!' — consumers may match on this")
 
 
@@ -91,6 +103,6 @@ func test_null_member_guard_preserved() -> void:
 func test_toast_color_unchanged() -> void:
 	# Don't regress the SUCCESS_COLOR — green/positive toast is the
 	# right semantic for an ability unlock.
-	var body := _handler_body()
+	var body := _toast_body()
 	assert_true(body.contains("Toast.SUCCESS_COLOR"),
 		"toast color must remain SUCCESS_COLOR — ability unlock is a positive event")

@@ -39,10 +39,15 @@ func _secondaries() -> Array:
 
 ## A level-99 Rogue, so every level unlock is in the list, borrowing `secondary`'s kit when one is named.
 func _rogue(secondary: String) -> Combatant:
+	return _actor("rogue", secondary)
+
+
+## A level-99 `job`, so every one of its own level unlocks is in its list.
+func _actor(job_id: String, secondary: String = "") -> Combatant:
 	var c := Combatant.new()
 	autofree(c)
-	c.combatant_name = "Rogue"
-	c.job = (JobSystem.jobs["rogue"] as Dictionary).duplicate(true)
+	c.combatant_name = job_id.capitalize()
+	c.job = (JobSystem.jobs[job_id] as Dictionary).duplicate(true)
 	c.job_level = 99
 	if secondary != "":
 		c.secondary_job = JobSystem.jobs[secondary]
@@ -167,8 +172,13 @@ func _faults(root: Win98Menu, sub: Win98Menu, tag: String) -> Array:
 	var r: Rect2 = sub.get_global_rect()
 	if r.position.x < -0.5 or r.end.x > vp.x + 0.5:
 		out.append("%s: the list runs off the screen (%d..%d of %d)" % [tag, int(r.position.x), int(r.end.x), int(vp.x)])
-	if r.end.x > root._text_left() + 0.5:
-		out.append("%s: the list covers the command menu's text (ends %d, text at %d)" % [tag, int(r.end.x), int(root._text_left())])
+	## Ruling 8 (struktured 2026-12-18): it may cover the command menu's text to keep "Backstab" on one line, never the party panel.
+	var party := root.get_tree().root.find_child("PartyStatusPanel", true, false) as Control
+	if party and r.end.x > party.get_global_rect().position.x - 8.0 + 0.5:
+		out.append("%s: the list runs onto the party panel (ends %d)" % [tag, int(r.end.x)])
+	for i in sub._row_line_counts.size():
+		if int(sub._row_line_counts[i]) > 1:
+			out.append("%s: '%s' takes a second line" % [tag, str(sub.menu_items[i].get("label", ""))])
 	for l in _name_labels(sub):
 		var why: String = _cut(sub, l as Label)
 		if why != "":
@@ -179,7 +189,7 @@ func _faults(root: Win98Menu, sub: Win98Menu, tag: String) -> Array:
 func test_the_floor_names_every_member_this_file_drives() -> void:
 	var m := Win98Menu.new()
 	autofree(m)
-	for p in ["_row_lines", "_names_whole", "_panel_fill", "style", "submenu", "selected_index", "_scroll_offset", "_max_visible_rows", "menu_items"]:
+	for p in ["_row_lines", "_names_whole", "_panel_fill", "style", "submenu", "selected_index", "_scroll_offset", "_max_visible_rows", "menu_items", "_row_line_counts"]:
 		assert_true(p in m, "FLOOR: Win98Menu.%s" % p)
 	for f in ["setup", "_open_submenu", "_text_left", "_nav_step", "_get_items_container", "_row_top", "force_close"]:
 		assert_true(m.has_method(f), "FLOOR: Win98Menu.%s()" % f)
@@ -202,6 +212,33 @@ func test_the_rogues_battle_list_reads_whole_with_any_secondary_at_any_size() ->
 			await get_tree().process_frame
 	assert_eq(judged, _presets().size() * _secondaries().size(), "CONTROL: every size and kit was judged")
 	assert_eq(faults, [], "the Rogue's Ability list:\n%s" % "\n".join(PackedStringArray(faults)))
+
+
+## adhoc 36047: a borrowed secondary is only that job's BASE kit; its own level unlocks (Summoner's "Summon Surge Protector") are its
+## primary's. Ruling 8 is "names fit", so every job's own level-99 list is judged too, at every size.
+func test_every_jobs_own_list_reads_whole_at_any_size() -> void:
+	var faults: Array = []
+	var judged := 0
+	var longest := ""
+	for s in _presets():
+		for job_id in _secondaries():
+			if job_id == "":
+				continue
+			var actor := _actor(job_id)
+			var opened: Array = await _open(actor, float(s))
+			if opened.size() != 2:
+				faults.append("%s at %s: the list did not open" % [job_id, s])
+				continue
+			judged += 1
+			for item in (opened[1] as Win98Menu).menu_items:
+				var l := str((item as Dictionary).get("label", ""))
+				if l.length() > longest.length():
+					longest = l
+			faults.append_array(_faults(opened[0], opened[1], "%d%% %s" % [int(roundf(float(s) * 100.0)), job_id]))
+			(opened[0] as Win98Menu).force_close()
+	assert_eq(judged, _presets().size() * (_secondaries().size() - 1), "CONTROL: every job's own list was judged at every size")
+	assert_gt(longest.length(), 30, "CONTROL: the corpus holds a long name (%s)" % longest)
+	assert_eq(faults, [], "every job's own Ability list:\n%s" % "\n".join(PackedStringArray(faults)))
 
 
 ## Each ability's target list opens beside the Ability list, on screen and clear of it.
