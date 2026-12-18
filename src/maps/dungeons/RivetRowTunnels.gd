@@ -141,7 +141,7 @@ func _place_junction(entry: Dictionary, floor_num: int) -> void:
 	npc.name = "Junction_" + JUNCTION_ID
 	npc.npc_id = "rat_patrol_junction"
 	npc.npc_name = str(entry.get("name", "Clockwork Rat Patrol Junction"))
-	npc.npc_type = "mysterious"
+	npc.npc_type = "guard"  # not "mysterious": that is Orrery's look, and she is in this quest chain
 	var lines: Array = []
 	if str(entry.get("text", "")) != "":
 		lines.append(str(entry["text"]))
