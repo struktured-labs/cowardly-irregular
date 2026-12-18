@@ -136,6 +136,14 @@
 		"has_save_point": true,
 		"npcs": ["union_rep", "company_store_clerk", "exhausted_shift_worker", "foreman_off_duty"]
 	},
+	"rivet_row_tunnels": {
+		"id": "rivet_row_tunnels",
+		"name": "Rivet Row Maintenance Tunnels",
+		"type": "dungeon",
+		"description": "Pre-factory tunnels under Rivet Row. The near section runs hot; further in, the fittings are Cogsworth-era and the air is cooler.",
+		"map_id": "rivet_row_tunnels",
+		"has_save_point": true
+	},
 
 	"node_prime_village": {
 		"id": "node_prime_village",

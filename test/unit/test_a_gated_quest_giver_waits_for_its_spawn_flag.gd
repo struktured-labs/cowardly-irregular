@@ -10,6 +10,7 @@ const GIVERS := {
 	"casper_kid": "res://src/maps/villages/MapleHeightsVillage.gd",
 	"race_condition_pair": "res://src/maps/villages/NodePrimeVillage.gd",
 	"madame_orrery_w6": "res://src/maps/villages/VertexVillage.gd",
+	"rat_patrol_junction": "res://src/maps/dungeons/RivetRowTunnels.gd",
 }
 
 ## A live quest whose spawn_flag is honoured some other way. The reason is the deliverable, not a skip.
@@ -64,6 +65,8 @@ func _has_npc(n: Node, npc_id: String) -> bool:
 
 func _built_has(path: String, npc_id: String) -> bool:
 	var scene: Node = (load(path) as GDScript).new()
+	if "cave_id" in scene:
+		GameState.game_constants.erase(str(scene.cave_id) + "_floor")  # a dungeon builds its saved floor; the giver stands on floor 1
 	add_child_autofree(scene)
 	await get_tree().process_frame
 	return _has_npc(scene, npc_id)

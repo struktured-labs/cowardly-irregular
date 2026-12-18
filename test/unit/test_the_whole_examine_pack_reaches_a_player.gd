@@ -23,6 +23,7 @@ const PACK := "res://data/examine_texts.json"
 const WIRED := {
 	"castle_harmonia": "res://src/maps/dungeons/CastleHarmonia.gd",
 	"assembly_core": "res://src/maps/dungeons/AssemblyCore.gd",
+	"rivet_row_tunnels": "res://src/maps/dungeons/RivetRowTunnels.gd",
 	"abstract_overworld": "res://src/exploration/AbstractOverworld.gd",
 	"_villages": "res://src/maps/villages/BaseVillage.gd",
 	"_interiors": "res://src/maps/interiors/BaseInterior.gd",

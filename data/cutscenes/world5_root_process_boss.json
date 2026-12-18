@@ -36,7 +36,7 @@
           "portrait": "masterite_arbiter_futuristic"
         },
         {
-          "speaker": "Debugger",
+          "speaker": "Mage",
           "text": "And after we begin?",
           "theme": "mage",
           "portrait": "mage"
@@ -48,7 +48,7 @@
           "portrait": "masterite_arbiter_futuristic"
         },
         {
-          "speaker": "Admin",
+          "speaker": "Fighter",
           "text": "That's almost a compliment.",
           "theme": "fighter",
           "portrait": "fighter"

@@ -28,7 +28,7 @@
           "portrait": "mysterious"
         },
         {
-          "speaker": "Debugger",
+          "speaker": "Mage",
           "text": "...You're not attacking.",
           "theme": "mage",
           "portrait": "mage"
@@ -55,7 +55,7 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Debugger",
+          "speaker": "Mage",
           "text": "Do you... know what you are?",
           "theme": "mage",
           "portrait": "mage"
@@ -88,7 +88,7 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Daemon",
+          "speaker": "Cleric",
           "text": "We could free you.",
           "theme": "cleric",
           "portrait": "cleric"
@@ -106,7 +106,7 @@
           "portrait": "mysterious"
         },
         {
-          "speaker": "Daemon",
+          "speaker": "Cleric",
           "text": "And if we leave you?",
           "theme": "cleric",
           "portrait": "cleric"
@@ -127,7 +127,7 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Admin",
+          "speaker": "Fighter",
           "text": "We'll leave it.",
           "theme": "fighter",
           "portrait": "fighter"

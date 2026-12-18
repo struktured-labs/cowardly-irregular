@@ -22,7 +22,7 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Chem Tech",
+          "speaker": "Mage",
           "text": "You are holding the egg. I can see it from here.",
           "theme": "mage",
           "portrait": "mage"
@@ -34,7 +34,7 @@
           "portrait": "shopkeeper"
         },
         {
-          "speaker": "Chem Tech",
+          "speaker": "Mage",
           "text": "Then what is?",
           "theme": "mage",
           "portrait": "mage"
@@ -55,7 +55,7 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Union Agitator",
+          "speaker": "Rogue",
           "text": "Put it on the manifest.",
           "theme": "rogue",
           "portrait": "rogue"
@@ -67,7 +67,7 @@
           "portrait": "shopkeeper"
         },
         {
-          "speaker": "Union Agitator",
+          "speaker": "Rogue",
           "text": "So the egg is unreachable until next Tuesday.",
           "theme": "rogue",
           "portrait": "rogue"
@@ -88,7 +88,7 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Line Worker",
+          "speaker": "Fighter",
           "text": "...Can we have two eggs if we come back on Thursday of next week?",
           "theme": "fighter",
           "portrait": "fighter"
@@ -100,13 +100,13 @@
           "portrait": "shopkeeper"
         },
         {
-          "speaker": "Line Worker",
+          "speaker": "Fighter",
           "text": "Understood. One egg.",
           "theme": "fighter",
           "portrait": "fighter"
         },
         {
-          "speaker": "Line Worker",
+          "speaker": "Fighter",
           "text": "Thank you for your service.",
           "theme": "fighter",
           "portrait": "fighter"

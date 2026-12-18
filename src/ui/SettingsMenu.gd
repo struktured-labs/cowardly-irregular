@@ -97,6 +97,8 @@ var llm_custom_backend_enabled: bool = false  # tick 40: BYOK master switch (opt
 ## Off still plays scripted lines (BattleManager's fallback); test_party_dialogue_says_scripted_lines_play_without_it.
 const PARTY_DIALOGUE_DESCRIPTION := "Party battle lines are written live by the LLM instead of scripted (needs Dynamic Dialogue ON)"
 const REBALANCE_DESCRIPTION := "Proposes difficulty nudges after wipes, boss wins, level-ups and new areas (needs Dynamic Dialogue ON)"
+## Every provider it names is a BYOKConfigPanel preset; test_the_byok_setting_says_what_it_is.
+const BYOK_DESCRIPTION := "Use your own LLM server or API key: OpenAI, OpenRouter, Groq, local Ollama and more. Set it up in 'Configure BYOK' below."
 var llm_rebalance_enabled: bool = false  # tick 42: LLM-guided rebalance daemon (opt-in)
 var debug_all_pcs_unlocked: bool = false  # Bypass spotlight gates; only visible when debug_log_enabled
 var dev_full_kits: bool = false  # Item 18: grant all level-gated abilities to the party (testing)
@@ -603,7 +605,7 @@ func _build_ui() -> void:
 		var byok_idx: int = _settings_items.size()
 		var byok_item = _create_toggle_setting(
 			"Custom LLM Backend / BYOK (experimental)",
-			"Use a custom HTTPBackend (OpenAI / Ollama). Enter URL + model + key via 'Configure BYOK' below.",
+			BYOK_DESCRIPTION,
 			llm_custom_backend_enabled,
 			byok_idx
 		)
