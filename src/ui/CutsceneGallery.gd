@@ -169,7 +169,8 @@ static func is_scene_seen(id: String, flags: Array, owners: Dictionary, constant
 
 func _build_ui() -> void:
 	for child in get_children():
-		child.queue_free()
+		if child != _cutscene_director:  # a pad rebuild freed the replay mid-scene and left the gallery hidden and deaf
+			child.queue_free()
 	_world_tabs.clear()
 	_item_rows.clear()
 

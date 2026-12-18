@@ -41,6 +41,7 @@ CONTRACT (cowir-main, 2026-09-28)
    the budget gdb is killed and the process gets SIGCONT so a ptrace-stop cannot outlive it. Your
    own wedge handling then proceeds. At most one capture per run.
 SPINWATCH_OFF=1 execs the command directly: no fork, nothing watched.
+--spin-cpu F lowers the 0.90 CPU floor; only --selftest uses it, so a loaded box cannot starve its spinner.
 --probe-after S is a WIRING CHECK: after S seconds it captures the mix-cadence thread even though
 nothing spins, proving attach, symbols and the hand-off on this box. Never put it under a gate.
 
@@ -107,8 +108,8 @@ def mixer_like(history, cadence_window=5.0):
     return False
 
 
-def spinning(history, window):
-    """True if the trailing `window` seconds are >= 90% CPU with <= 1 wake, ending in state R."""
+def spinning(history, window, spin_cpu=SPIN_CPU):
+    """True if the trailing `window` seconds are >= spin_cpu (default 90%) CPU with <= 1 wake, ending in state R."""
     if len(history) < 2 or history[-1][3] != "R":
         return False
     end = history[-1]
@@ -120,16 +121,16 @@ def spinning(history, window):
     if start is None:
         return False
     dt = end[0] - start[0]
-    return (end[1] - start[1]) >= SPIN_CPU * dt * CLK and (end[2] - start[2]) <= SPIN_MAX_WAKES
+    return (end[1] - start[1]) >= spin_cpu * dt * CLK and (end[2] - start[2]) <= SPIN_MAX_WAKES
 
 
-def classify(histories, main_tid, window, cadence_window=5.0):
+def classify(histories, main_tid, window, cadence_window=5.0, spin_cpu=SPIN_CPU):
     """The tid of the first mixer-like non-main thread that is spinning, else None."""
     for tid, hist in histories.items():
         if tid == main_tid:
             continue
         healthy = [h for h in hist if h[3] != "R" or h[4] in TIMER_WAITS]
-        if mixer_like(healthy, cadence_window) and spinning(hist, window):
+        if mixer_like(healthy, cadence_window) and spinning(hist, window, spin_cpu):
             return tid
     return None
 
@@ -238,7 +239,8 @@ def _read_lines(fd, buf):
     return buf + chunk.decode(), False
 
 
-def run(cmd, window, gdb_budget, gdb_bin, exe_prefix, out_dir, interval=1.0, cadence_window=5.0, probe_after=0.0):
+def run(cmd, window, gdb_budget, gdb_bin, exe_prefix, out_dir, interval=1.0, cadence_window=5.0, probe_after=0.0,
+        spin_cpu=SPIN_CPU):
     if os.environ.get("SPINWATCH_OFF") == "1":
         os.execvp(cmd[0], cmd)
     report_r, report_w = os.pipe()
@@ -297,7 +299,7 @@ def run(cmd, window, gdb_budget, gdb_bin, exe_prefix, out_dir, interval=1.0, cad
                 if len(hist) > 600:
                     del hist[:300]
             per_pid = {tid: histories[(p, tid)] for tid in snap}
-            hit = classify(per_pid, str(p), window, cadence_window)
+            hit = classify(per_pid, str(p), window, cadence_window, spin_cpu)
             reason = "spin"
             if not hit and probe_after and now - started >= probe_after:
                 hit = next((t for t, h in per_pid.items() if t != str(p) and mixer_like(h, cadence_window)), None)
@@ -433,7 +435,8 @@ def _selftest():
         with open(hang_gdb, "w") as fh:
             fh.write("#!/usr/bin/env python3\nimport time\ntime.sleep(3600)\n")
         os.chmod(hang_gdb, 0o755)
-        fast = ["--interval", "0.2", "--cadence-window", "1", "--window", "1", "--exe-prefix", exe_prefix]
+        # The capture arms test wiring, not the 90% threshold (the literal arms above do): a loaded box starves the spinner (.917).
+        fast = ["--interval", "0.2", "--cadence-window", "1", "--window", "1", "--exe-prefix", exe_prefix, "--spin-cpu", "0.1"]
         hit_dir, hang_dir = os.path.join(work, "hit"), os.path.join(work, "hang")
         t0 = time.monotonic()
         hit = subprocess.Popen(me + fast + ["--gdb", fake_gdb, "--out-dir", hit_dir, "--", sys.executable, spinner],
@@ -474,7 +477,8 @@ def main(argv):
         sys.stderr.write("spinwatch: nothing to run after --\n")
         return 2
     cfg = {"--window": "10", "--gdb-budget": "120", "--gdb": "gdb", "--exe-prefix": "godot",
-           "--out-dir": os.path.join(REPO, "tmp"), "--interval": "1", "--cadence-window": "5", "--probe-after": "0"}
+           "--out-dir": os.path.join(REPO, "tmp"), "--interval": "1", "--cadence-window": "5", "--probe-after": "0",
+           "--spin-cpu": str(SPIN_CPU)}
     i = 0
     while i < len(opts):
         if opts[i] not in cfg or i + 1 >= len(opts):
@@ -483,7 +487,7 @@ def main(argv):
         cfg[opts[i]] = opts[i + 1]
         i += 2
     run(cmd, float(cfg["--window"]), float(cfg["--gdb-budget"]), cfg["--gdb"], cfg["--exe-prefix"], cfg["--out-dir"],
-        float(cfg["--interval"]), float(cfg["--cadence-window"]), float(cfg["--probe-after"]))
+        float(cfg["--interval"]), float(cfg["--cadence-window"]), float(cfg["--probe-after"]), float(cfg["--spin-cpu"]))
     return 0
 
 
