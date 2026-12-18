@@ -80,7 +80,9 @@ func test_it_drains_without_funding_other_spells() -> void:
 func test_a_live_cast_refills_the_curator() -> void:
 	var ab := _authored()
 	var drain: int = int(ab.get("drain_mp", 0))
-	assert_eq(_live_gain(ab), drain, "a live cast restores the authored %d MP" % drain)
+	var gain: int = _live_gain(ab)
+	assert_gt(gain, 0, "a live cast of the Curators' drain restores the Curator's MP")
+	assert_eq(gain, drain, "a live cast restores the authored %d MP" % drain)
 
 
 func test_without_the_key_a_live_cast_restores_nothing() -> void:
