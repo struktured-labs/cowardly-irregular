@@ -5,20 +5,17 @@ extends GutTest
 ## fixed offsets that landed inside maze walls. All of them now stand centred on a free plain-floor cell. Walks every
 ## floor of every dungeon that places signs and checks each live Signpost.
 
-const DUNGEONS := [
-	"res://src/maps/dungeons/WhisperingCave.gd",
-	"res://src/maps/dungeons/FireDragonCave.gd",
-	"res://src/maps/dungeons/IceDragonCave.gd",
-	"res://src/maps/dungeons/LightningDragonCave.gd",
-	"res://src/maps/dungeons/ShadowDragonCave.gd",
-	"res://src/maps/dungeons/CastleHarmonia.gd",
-	"res://src/maps/dungeons/SuburbanUnderground.gd",
-	"res://src/maps/dungeons/SteampunkMechanism.gd",
-	"res://src/maps/dungeons/AssemblyCore.gd",
-	"res://src/maps/dungeons/RootProcess.gd",
-	"res://src/maps/dungeons/NullChamber.gd",
-	"res://src/maps/dungeons/ContrarianDepths.gd",
-]
+const DUNGEON_DIR := "res://src/maps/dungeons"
+## WhisperingCave predates DragonCave and extends Node2D, so the source scan cannot find it by its base class.
+const NOT_A_DRAGON_CAVE_BUT_A_DUNGEON := ["res://src/maps/dungeons/WhisperingCave.gd"]
+## Read from the folder: the hand list this replaced missed RivetRowTunnels, VertexAntechamber and VertexApex.
+static func _dungeons() -> Array:
+	var out: Array = NOT_A_DRAGON_CAVE_BUT_A_DUNGEON.duplicate()
+	for f in DirAccess.get_files_at(DUNGEON_DIR):
+		if f.ends_with(".gd") and FileAccess.get_file_as_string(DUNGEON_DIR + "/" + f).begins_with("extends DragonCave"):
+			out.append(DUNGEON_DIR + "/" + f)
+	out.sort()
+	return out
 
 var _saved_constants: Dictionary = {}
 
@@ -42,7 +39,11 @@ func _signs(cave: Node) -> Array:
 
 func test_every_dungeon_sign_stands_centred_on_free_floor() -> void:
 	var checked := 0
-	for path in DUNGEONS:
+	var dungeons := _dungeons()
+	assert_true(dungeons.size() >= 15, "CONTROL: the folder scan found the dungeons (%s)" % str(dungeons))
+	for named in ["RivetRowTunnels.gd", "VertexApex.gd", "WhisperingCave.gd"]:
+		assert_has(dungeons, DUNGEON_DIR + "/" + named, "CONTROL: the scan reaches " + named)
+	for path in dungeons:
 		var vp := SubViewport.new()
 		vp.size = Vector2i(64, 64)
 		add_child_autofree(vp)

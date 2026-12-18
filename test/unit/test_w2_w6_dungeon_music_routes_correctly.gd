@@ -20,6 +20,7 @@ const W2_W6_DUNGEONS: Array[Array] = [
 	["res://src/maps/dungeons/SuburbanUnderground.gd",  "suburban_dungeon"],
 	["res://src/maps/dungeons/SteampunkMechanism.gd",   "steampunk_dungeon"],
 	["res://src/maps/dungeons/AssemblyCore.gd",         "industrial_dungeon"],
+	["res://src/maps/dungeons/RivetRowTunnels.gd",      "industrial_dungeon"],
 	["res://src/maps/dungeons/RootProcess.gd",          "digital_dungeon"],
 	["res://src/maps/dungeons/NullChamber.gd",          "abstract_dungeon"],
 ]
