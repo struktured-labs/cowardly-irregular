@@ -134,7 +134,8 @@ static func px(base: int, k: float) -> int:
 
 func _build_ui() -> void:
 	for child in get_children():
-		child.queue_free()
+		if child != _atlas:  # an open map survives a pad rebuild; it closed under the player's eyes
+			child.queue_free()
 	_world_cards.clear()
 
 	var vp := get_viewport_rect().size
@@ -208,6 +209,8 @@ func _build_ui() -> void:
 	# Added LAST so it's on top of card click handlers (PASS lets clicks
 	# propagate to cards, but right-click is consumed here).
 	MenuMouseHelper.add_right_click_cancel(self, _close)
+	if _atlas != null and is_instance_valid(_atlas):
+		move_child(_atlas, -1)  # and stays drawn over the rebuilt list
 
 
 func _build_card(world: Dictionary, sz: Vector2) -> Control:
