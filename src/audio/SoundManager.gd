@@ -3407,7 +3407,7 @@ func _get_current_world_suffix() -> String:
 			return "suburban"
 		"overworld_steampunk", "steampunk_overworld", "brasston_village", "steampunk_dungeon", "steampunk_mechanism":
 			return "steampunk"
-		"overworld_industrial", "industrial_overworld", "rivet_row_village", "industrial_dungeon", "assembly_core":
+		"overworld_industrial", "industrial_overworld", "rivet_row_village", "industrial_dungeon", "assembly_core", "rivet_row_tunnels":
 			return "industrial"
 		"overworld_futuristic", "futuristic_overworld", "node_prime_village", "digital_dungeon", "root_process":
 			return "digital"

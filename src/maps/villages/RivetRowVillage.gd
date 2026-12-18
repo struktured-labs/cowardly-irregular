@@ -197,6 +197,7 @@ func _setup_buildings() -> void:
 	# South face of the GGG building (cols 12-14, rows 2-4) — the safety office.
 	spawn_points["incident_exit"] = Vector2(15 * TILE_SIZE,7.5 * TILE_SIZE)
 	_add_interior_door("IncidentBoardDoor", "rivet_row_incident_board", "Enter Incident Board", Vector2(15 * TILE_SIZE,6.5 * TILE_SIZE))
+	_add_tunnels_hatch()
 
 	# === FREIGHT ELEVATOR === hauls pallets (and the player) up to the dock tier, alongside the ramp at row2.
 	# armor_clank was a medieval plate-armour SALUTE (its W1 warden cue); this is a W4 pallet lift.
@@ -396,3 +397,24 @@ func _get_ambient_walkers() -> Array:
 		{"name": "Rivet Counter Hobb", "archetype": "old_man", "line": "Four million and twelve. Four million and thirteen. Don't talk to me."},
 		{"name": "Lunch-Pail Tess", "archetype": "child", "line": "Bringing Dad his lunch. It's a sandwich. It's always a sandwich."},
 	]
+
+
+## The pre-factory tunnels: world3_orrery's key opens this hatch, which "otherwise has no apparent function".
+const TUNNELS_HATCH_POS := Vector2(22 * TILE_SIZE, 17 * TILE_SIZE)
+
+
+func _add_tunnels_hatch(party: Variant = null) -> void:
+	spawn_points["from_tunnels"] = Vector2(22 * TILE_SIZE, 18 * TILE_SIZE)  # inside the hatch's press box, one row south of it
+	if RivetRowTunnelsScene.party_holds_a_key(party if party is Array else _current_party()):
+		_add_interior_door("TunnelsHatch", "rivet_row_tunnels", "Enter Tunnels", TUNNELS_HATCH_POS)
+		return
+	var hatch := ReadableProp.new()
+	hatch.name = "TunnelsHatch"
+	hatch.position = TUNNELS_HATCH_POS + Vector2(0, TILE_SIZE * 0.5)
+	hatch.setup("Maintenance Hatch", func(): return ["A maintenance hatch, older than the factory around it. The lock takes no key anyone here has ever been issued."])
+	buildings.add_child(hatch)
+
+
+func _current_party() -> Array:
+	var gl = get_tree().root.get_node_or_null("GameLoop") if is_inside_tree() else null
+	return gl.party if gl != null and "party" in gl else []

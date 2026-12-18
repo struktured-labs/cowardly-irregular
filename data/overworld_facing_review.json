@@ -16,15 +16,15 @@
       "strip": "res://docs/art/facing/overworld_monster_sheets/goblin.png",
       "reviewed": "2026-11-01, cowir-sprites, at 6x: goblin/skeleton/snake/troll/wolf in profile toward travel; bat/ghost/imp/slime/spider are drawn front-on, so facing is not defined for them and the pin only stops an unreviewed redraw"
     },
-    "overworld_monster_sheets/prince_snary": {
-      "sheet_sha256": "ca19c9171d7c44abbc6560bfd8d82289ef552153e7320a8557e70b876f0af17a",
-      "strip": "res://docs/art/facing/overworld_monster_sheets/prince_snary.png",
-      "reviewed": "2026-11-30, cowir-sprites, by eye at 3x: DOWN the face with both eyes, LEFT snout and eye to the left, RIGHT to the right, UP the back of the head (lava spine, no eyes)"
-    },
     "overworld_monster_sheets/imp": {
       "sheet_sha256": "1c27fd47586393e924f637908903bd21cc00536ce02ffd3323ee40b1d8377e27",
       "strip": "res://docs/art/facing/overworld_monster_sheets/imp.png",
       "reviewed": "2026-11-01, cowir-sprites, at 6x: goblin/skeleton/snake/troll/wolf in profile toward travel; bat/ghost/imp/slime/spider are drawn front-on, so facing is not defined for them and the pin only stops an unreviewed redraw"
+    },
+    "overworld_monster_sheets/prince_snary": {
+      "sheet_sha256": "ca19c9171d7c44abbc6560bfd8d82289ef552153e7320a8557e70b876f0af17a",
+      "strip": "res://docs/art/facing/overworld_monster_sheets/prince_snary.png",
+      "reviewed": "2026-11-30, cowir-sprites, by eye at 3x: DOWN the face with both eyes, LEFT snout and eye to the left, RIGHT to the right, UP the back of the head (lava spine, no eyes)"
     },
     "overworld_monster_sheets/skeleton": {
       "sheet_sha256": "81b1ea98ecc61ab1f3adbc0b77b6640a60571e0d4bd5cb14de2f0d8fd975dde2",
@@ -650,6 +650,11 @@
       "sheet_sha256": "6bfcd06aa74b8b5293fd0c49e2642de0ac6ed1e6814964ed705e3f0026adcdc1",
       "strip": "res://docs/art/facing/overworld_npc_sheets/race_condition_digital.png",
       "reviewed": "2026-11-30, cowir-sprites, by eye at 4x after the DY=0 re-cut: DOWN both faces, LEFT both face left (the original leads), RIGHT both face right, UP both backs of heads; the pair stand level"
+    },
+    "overworld_npc_sheets/rat_patrol_junction": {
+      "sheet_sha256": "9ccc3810fc6d8ea776e7dc17b95e1438c37ef5e949563b5c476d95d2462652e4",
+      "strip": "res://docs/art/facing/overworld_npc_sheets/rat_patrol_junction.png",
+      "reviewed": "cowir-sprites 2026-12-18: looked at the strip and a 6x zoom; DOWN shows the gauge face, UP the back panel, LEFT has every rat's nose and the lamp on the left, RIGHT is LEFT mirrored to the byte (checked per frame)"
     },
     "overworld_npc_sheets/rotha": {
       "sheet_sha256": "12b814e7474ebebde799b35fbd7736e38b14147252681dd68eb5e02dae9ec894",

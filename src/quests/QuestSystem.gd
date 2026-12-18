@@ -352,6 +352,18 @@ const DIALOGUE_EMITTERS: Dictionary = {
 ## Choice emitters: the current custom objective authors `choices` (label, optional requires_item, lines, optional sets); the player
 ## picks one at this NPC, its lines play, its `sets` variant flag and the step's flag are set. Cancel leaves the step open.
 const CHOICE_EMITTERS: Dictionary = {
+	"madame_orrery_w4": [
+		{"quest": "world4_form_exception_alpha", "flag": "quest_world4_form_exception_alpha_countersigned"},
+	],
+	"union_rep_w4": [
+		{"quest": "world4_form_exception_alpha", "flag": "quest_world4_form_exception_alpha_countersigned"},
+	],
+	"sprocket_brasston": [
+		{"quest": "world4_below_specification", "flag": "quest_world4_below_specification_beacon_obtained"},
+	],
+	"dorrit_w4": [
+		{"quest": "world4_the_watercolors", "flag": "quest_world4_the_watercolors_archive_located"},
+	],
 	"last_shopkeeper_w6": [
 		{"quest": "world6_the_last_thing", "flag": "quest_world6_the_last_thing_items_recalled"},
 	],
@@ -546,7 +558,8 @@ func run_giver_dialogue(npc_id: String, npc: Node) -> void:
 	var dlg: Dictionary = q.get("dialogue", {})
 
 	if is_offerable(qid):
-		# An offer must not swallow OTHER quests' business here — this is the only notify_talk on the offer path
+		# An offer must not swallow OTHER quests' business here — a choice another quest asks at this NPC, then its talk
+		await _run_choice_emitter(npc_id, npc)
 		var other_qid := notify_talk(npc_id)
 		if other_qid != "":
 			await run_completion_dialogue(other_qid, npc)
