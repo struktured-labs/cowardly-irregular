@@ -1,6 +1,5 @@
 {
   "id": "world4_the_watercolors",
-  "wiring_pending": true,
   "title": "The Watercolors",
   "world": 4,
   "giver": {
@@ -53,7 +52,14 @@
       "description": "Learn where the Director archives what she doesn't finish deciding about.",
       "type": "custom",
       "required_flag": "quest_world4_the_watercolors_archive_located",
-      "flag_on_complete": "quest_world4_the_watercolors_archive_located"
+      "flag_on_complete": "quest_world4_the_watercolors_archive_located",
+      "choices": [
+        {"label": "Ask where the Director keeps what she never decided", "at_npc": "dorrit_w4", "lines": [
+          {"speaker": "Dorrit", "text": "Things she archived instead of deleting? Everyone on the line has heard of it. Nobody says it twice.", "theme": "villager"},
+          {"speaker": "Dorrit", "text": "There's a section under the factory, older than the factory. The maps call it LEGACY ARCHIVE, INACTIVE. Inactive means she stopped deciding about it. It doesn't mean she stopped going.", "theme": "villager"},
+          {"speaker": "Dorrit", "text": "If the Foreman's paintings are anywhere, they're down there, filed under pending. I know what that's like. Three months, my form sat there.", "theme": "villager"}
+        ]}
+      ]
     },
     {
       "step": 3,

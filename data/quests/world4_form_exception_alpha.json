@@ -1,6 +1,5 @@
 {
   "id": "world4_form_exception_alpha",
-  "wiring_pending": true,
   "title": "Form Exception-Alpha",
   "world": 4,
   "prereq_flag": "cutscene_flag_world4_chapter2_complete",
@@ -54,7 +53,18 @@
       "description": "Get a counter-signature from outside the chain of command.",
       "type": "custom",
       "required_flag": "quest_world4_form_exception_alpha_countersigned",
-      "flag_on_complete": "quest_world4_form_exception_alpha_countersigned"
+      "flag_on_complete": "quest_world4_form_exception_alpha_countersigned",
+      "choices": [
+        {"label": "Ask her to countersign Form Exception-Alpha", "at_npc": "madame_orrery_w4", "lines": [
+          {"speaker": "Madame Orrery", "text": "Form Exception-Alpha. Ten pages, filled out correctly. Of course they are.", "theme": "mysterious"},
+          {"speaker": "Madame Orrery", "text": "External consultant. Approved vendor. Form 29-C signatory authority. The Company gave me that stamp so I would approve its paperwork. It never imagined I'd approve anyone else's.", "theme": "mysterious"},
+          {"speaker": "Madame Orrery", "text": "There. Countersigned. Tell Dorrit the stamp is real. It's the only thing in this office that is.", "theme": "mysterious"}
+        ]},
+        {"label": "Ask him to sign under the old labor clause", "at_npc": "union_rep_w4", "requires_flag": "quest_world4_words_per_conversation_complete", "lines": [
+          {"speaker": "Union Rep", "text": "Seven words: exception report, witness signature, pre-Director labor clause.", "theme": "villager"},
+          {"speaker": "Union Rep", "text": "Signed. She picked the small ask. Small asks are the hardest to refuse.", "theme": "villager"}
+        ]}
+      ]
     },
     {
       "step": 3,
