@@ -451,6 +451,11 @@ def score_heard(expected: str, heard: str) -> float:
     return min(best, 0.94) if digits_dropped(expected, heard) else best
 
 
+def score_take(line: str, spoken: str, heard: str) -> float:
+    """How well a take says its line: a respelling only steers the engine, so a take heard as the line itself ("Yesss." heard "Yes.") is clean."""
+    return max(score_heard(spoken or line, heard), score_heard(line, heard))
+
+
 def digits_dropped(expected: str, heard: str) -> bool:
     """True when the take writes digits yet lacks one the line has: "Page 144" heard "Page 104", "0.00014" heard "0.014".
 
@@ -978,7 +983,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
             except Exception as e:
                 print(f"  seed {seed}: WHISPER FAIL {e}", flush=True)
                 continue
-            sc = score_heard(spoken, heard)
+            sc = score_take(line, spoken, heard)
             seeds_heard.append(heard)
             ok_len = duration_ok(line, dur)
             t_lufs, t_peak = loudness(wav_path)
@@ -1156,7 +1161,7 @@ def recast_keeps(results: list, olds: dict) -> tuple:
             keep.append(r)
             continue
         said = str(r.get("spoken") or r["line"])
-        old = round(score_heard(said, heard), 3)
+        old = round(score_take(str(r["line"]), said, heard), 3)
         (keep if (not runs_on(said, r.get("whisper_heard") or ""), r["whisper_score"]) > (not runs_on(said, heard), old) else held).append(r)
     return keep, held
 
@@ -1640,10 +1645,16 @@ def below_bar_lines(sfx: dict, bar: float = 0.95) -> list:
     out = []
     for key, e in sfx.items():
         if isinstance(e, dict) and e.get("line") and e.get("whisper_heard") and not heard_ok(e) and not wordless(str(e.get("spoken") or e["line"])):
-            sc = score_heard(str(e.get("spoken") or e["line"]), str(e["whisper_heard"]))
+            sc = score_take(str(e["line"]), str(e.get("spoken") or ""), str(e["whisper_heard"]))
             if sc < bar:
                 out.append((key, sc))
     return sorted(out, key=lambda x: (x[1], x[0]))
+
+
+def line_only_lines(sfx: dict, bar: float = 0.95) -> list:
+    """Uncleared respelled takes that pass only because they were heard as the line, not as their respelling: the score no longer flags them, so an ear still should."""
+    return sorted(k for k, e in sfx.items() if isinstance(e, dict) and e.get("line") and e.get("spoken") and e.get("whisper_heard") and not heard_ok(e)
+                  and score_heard(str(e["spoken"]), str(e["whisper_heard"])) < bar <= score_heard(str(e["line"]), str(e["whisper_heard"])))
 
 
 def shadowed_lines(sfx: dict) -> list:
@@ -2399,6 +2410,9 @@ def listen_items(rows: list, sfx: dict, held: dict) -> list:
     for k, sc in below_bar_lines(sfx):
         out.append({"key": k, "group": "below", "says": str(sfx[k].get("spoken") or sfx[k]["line"]), "heard": sfx[k]["whisper_heard"],
                     "why": f"transcript scores {sc:.2f} (a repeat or a restart swaps no word)", "file": sfx[k]["file"]})
+    for k in line_only_lines(sfx):
+        out.append({"key": k, "group": "below", "says": str(sfx[k]["spoken"]), "heard": sfx[k]["whisper_heard"],
+                    "why": "heard as its line, not its respelling", "file": sfx[k]["file"]})
     for k in wordless_lines(sfx):
         out.append({"key": k, "group": "wordless", "says": str(sfx[k].get("spoken") or sfx[k]["line"]), "heard": sfx[k]["whisper_heard"],
                     "why": "no word to score", "file": sfx[k]["file"]})
@@ -2792,6 +2806,16 @@ def selftest() -> int:
          recast_entry({"line": "L", "spoken": "S", "seed": 42}, {"line": "X", "spoken": "NEW", "seed": 10}, True) == {"line": "L", "spoken": "NEW", "seed": 10}),
         ("a number respelled in words and heard as digits is clean", score_heard("Being zero point zero zero zero one four.", "Being 0.00014.") == 1.0),
         ("a respelled number heard with a zero missing is not", score_heard("Being zero point zero zero zero one four.", "Being 0.0014.") < 0.95),
+        ("a respelled take heard as its line is clean, as its respelling too, as neither is not",
+         score_take("Yes.", "Yesss.", "Yes.") == 1.0 and score_take("Yes.", "Yesss.", "Yesss.") == 1.0 and score_take("No.", "Nooo.", "Plop!") < 0.95),
+        ("audit's BELOW BAR judges a respelled take by its line, not its respelling",
+         below_bar_lines({"y": {"line": "Yes.", "spoken": "Yesss.", "whisper_heard": "Yes."},
+                          "n": {"line": "No.", "spoken": "Nooo.", "whisper_heard": "Plop!"}}) == [("n", score_take("No.", "Nooo.", "Plop!"))]),
+        ("a take that passes only as its line still asks for an ear, until cleared",
+         line_only_lines({"y": {"line": "Yes.", "spoken": "Yesss.", "whisper_heard": "Yes."},
+                          "s": {"line": "Yes.", "spoken": "Yes!", "whisper_heard": "Yes."},
+                          "n": {"line": "No.", "spoken": "Nooo.", "whisper_heard": "Plop!"},
+                          "c": {"line": "Yes.", "spoken": "Yesss.", "whisper_heard": "Yes.", "source_sha": "ab", "listened_ok": "ab"}}) == ["y"]),
         ("a compound heard as two words is not a look-alike",
          look_alikes("The birdsong loops. The Scriptweavers guild.", "The bird song loops. The script weavers guild.") == []),
         ("a compound heard as two DIFFERENT words still is",
@@ -3310,6 +3334,8 @@ def main() -> int:
         print(f"{len(under)} recorded line(s) whose transcript scores under 0.95 (a repeat or restart swaps no word; listen, then --cleared KEY).")
         for k in wordless_lines(sfx):
             print(f"WORDLESS   {k:44}  {sfx[k].get('spoken') or sfx[k]['line']!r:.60}  | heard: {sfx[k]['whisper_heard'][:60]}  (no word to score; listen, then --cleared KEY)")
+        for k in line_only_lines(sfx):
+            print(f"LINE ONLY  {k:44}  {sfx[k]['spoken']!r:.60}  | heard: {sfx[k]['whisper_heard'][:60]}  (heard as its line, not its respelling; listen, then --cleared KEY)")
         gone = unreached_lines(sfx, authored_texts(repo))
         for k in gone:
             print(f"UNREACHED  {k:44}  no dialogue says: {sfx[k]['line'][:90]}{keep_note(sfx[k])}")

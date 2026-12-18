@@ -48,7 +48,6 @@ const DECLARED := {
 	"shadow_step:crit": "support; the guaranteed crit IS delivered, through the shadow_step STATUS rather than a crit_chance key (_calculate_crit_chance returns 1.0 for it, BattleManager:5272). The description is honest and the key is simply not how — declared so nobody 'fixes' a working ability. ⚠️ This entry was DELETED and restored within one pass: under the loose map `effect` satisfied 'crit' and the stale-declaration arm correctly removed it; under the value-checking map it is a finding again. The declaration follows the instrument, which is the point of having the arm both ways",
 	"masterite_haste:blind": "support; FLAVOUR, declared rather than pattern-matched away. \"Accelerates to BLINDING speed\" is an adverb, not the blind status. A boundary at the word START is required — descriptions legitimately say \"blinds the target\" — so a stem match cannot separate the two and a human reading is the only instrument. Declared, not silenced",
 	"masterite_time_tax:steal": "support; FLAVOUR, same shape. \"STEALS moments from every opponent\" is a speed debuff written in the Curator's voice; the ability authors stat_modifier and means it. Declared",
-	"masterite_mana_drain:drains magical energy": "magic; authors NO drain_mp while the mechanic exists and two abilities use it (data_drain 20, memory_drain 15). Cast by all six masterite_curator_* bosses, whose whole theme is attacking resources — CLAUDE.md's Curator Lens is an MP tithe. Wiring it restores the boss's own MP and makes the fight longer. struktured's call, not a repair",
 }
 
 
