@@ -52,10 +52,20 @@
     {
       "step": 3,
       "description": "Ask Sprocket for a resonance calibration chip that sounds like home.",
-      "type": "talk",
-      "target_npc": "sprocket_brasston",
-      "required_flag": "quest_world4_below_specification_cool_section_found",
-      "flag_on_complete": "quest_world4_below_specification_beacon_obtained"
+      "type": "custom",
+      "required_flag": "quest_world4_below_specification_beacon_obtained",
+      "flag_on_complete": "quest_world4_below_specification_beacon_obtained",
+      "choices": [
+        {"label": "Ask for a chip that sounds like home", "at_npc": "sprocket_brasston", "requires_flag": "quest_world3_delay_in_everything_complete", "lines": [
+          {"speaker": "Sprocket", "text": "A chip that sounds like home. For clockwork rats. Two worlds away.", "theme": "villager"},
+          {"speaker": "Sprocket", "text": "Best commission I've had in years. Junction resonance, tuned off the grand chime. They'll hear Brasston in it.", "theme": "villager"}
+        ]},
+        {"label": "Ask for a chip that sounds like home", "at_npc": "sprocket_brasston", "unless_flag": "quest_world3_delay_in_everything_complete", "lines": [
+          {"speaker": "Sprocket", "text": "...A chip that sounds like home?", "theme": "villager"},
+          {"speaker": "Sprocket", "text": "...Sorry. Everything reaches me a bit late these days. Seven seconds, give or take.", "theme": "villager"},
+          {"speaker": "Sprocket", "text": "...Here. Junction resonance. If they're anything like me, they'll get there eventually.", "theme": "villager"}
+        ]}
+      ]
     },
     {
       "step": 4,
