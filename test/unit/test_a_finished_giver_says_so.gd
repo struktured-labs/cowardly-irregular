@@ -24,6 +24,8 @@ const W2_GIVERS := {
 	## Reg's route gossip ("Kids not missing, exactly. Relocated.") and the teen's mall log, both still open. 2026-11-30.
 	"world2_relocated": "mail_carrier_w2",
 	"world2_configuration_pending": "surplus_teen_w2",
+	## The Community Center board: its 14-18 month wait notice, after the seven complaints were processed. 2026-12-18.
+	"world2_forms_in_triplicate": "community_bulletin_board",
 }
 ## Later-world givers whose own lines still describe the mystery (Sprocket's seven seconds, Clem's thing in the pipes, the Traveler still walking). 2026-11-28.
 const LATE_GIVERS := {
@@ -34,6 +36,8 @@ const LATE_GIVERS := {
 	"world6_before_she_left": "traveler_w6",
 	## Node Prime's district: "keeping more than it can carry", true of neither ending. 2026-11-30.
 	"world5_allocated_never_freed": "memory_leak_district",
+	## Orrery at the Vertex: "The waiting doesn't mind", after the last appointment ended the wait. 2026-12-18.
+	"world6_last_appointment": "madame_orrery_w6",
 }
 ## Rivet Row givers whose own lines still describe the grievance (Voss's shift log, Dorrit's training, Grix's stock orders). 2026-11-29.
 const W4_GIVERS := {
@@ -163,3 +167,20 @@ func test_the_tunnels_junction_stops_ticking_too_fast() -> void:
 	var after: Array = junction._static_source_lines(QuestSystem)
 	assert_eq(after, _authored(qid), "after the beacon it speaks the quest's after-lines")
 	assert_false(str(after).contains("ticking too fast"), "and no longer the overwound spring")
+
+
+## The board is an Area2D, not an OverworldNPC, so its own read path must reach the after-lines too.
+func test_the_bulletin_board_shows_the_processed_backlog() -> void:
+	var qid := "world2_forms_in_triplicate"
+	var board: Node = load("res://src/exploration/BulletinBoard.gd").new()
+	add_child_autofree(board)
+	var authored: Array = _authored(qid)
+	assert_gt(authored.size(), 1, "CONTROL: the quest authors after-lines for the board")
+	_set_state(qid, "")
+	var before: String = board._idle_line(QuestSystem, board.IDLE_LINE)
+	assert_false(authored.has(before), "before the quest the board reads its usual line")
+	_set_state(qid, "complete")
+	var read: Array = []
+	for _i in range(authored.size()):
+		read.append(board._idle_line(QuestSystem, board.IDLE_LINE))
+	assert_eq(read, authored, "after it, each read shows the next after-line")
