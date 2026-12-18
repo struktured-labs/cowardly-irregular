@@ -1,0 +1,34 @@
+{
+ "size": [
+  320,
+  180
+ ],
+ "layers": [
+  {
+   "texture": "sky.png"
+  },
+  {
+   "texture": "clouds.png",
+   "drift": -1.5
+  },
+  {
+   "texture": "castle.png"
+  },
+  {
+   "texture": "smoke.png",
+   "frames": 3,
+   "fps": 2.0
+  },
+  {
+   "texture": "town.png"
+  },
+  {
+   "texture": "square.png"
+  },
+  {
+   "texture": "banners.png",
+   "frames": 3,
+   "fps": 3.0
+  }
+ ]
+}
