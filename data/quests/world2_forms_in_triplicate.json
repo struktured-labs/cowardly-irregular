@@ -31,6 +31,12 @@
       {"speaker": "Mail Carrier", "text": "Official public record. Seven complaints, fourteen to eighteen months early. The HOA is going to be very polite about this and then very quiet about this.", "theme": "villager"},
       {"speaker": "Mail Carrier", "text": "The one from Phil — the old man's complaint. 'Something is wrong with the counting.' I hand-delivered that one myself, years ago. I always wondered where it went. Now I know: nowhere. It went nowhere on purpose.", "theme": "villager"},
       {"speaker": "Mail Carrier", "text": "Show him it's filed, if you're ever back that way. I think it would matter to him. Things that are written down matter to him.", "theme": "villager"}
+    ],
+    "idle_after_complete": [
+      "The laminated notice has a new stamp across it: SEVEN COMPLAINTS — PROCESSED.",
+      "Under ESTIMATED WAIT TIME, someone has crossed out 14-18 MONTHS and written: done.",
+      "Complaint #060 is pinned back up, stamped FILED. Beside it, a small and careful checkmark.",
+      "Bake sales, lost cats, and a noticeably shorter stack of formal complaints."
     ]
   },
   "objectives": [

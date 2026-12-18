@@ -182,7 +182,8 @@ func _ready() -> void:
 		## tracked differently — the cave_id "_floor" key gate above
 		## already validates this is a dragon-style dungeon.
 		var skip_pending: bool = bool(GameState.game_constants.get("meta_dungeon_skip_pending", false))
-		if skip_pending and not boss_defeated and total_floors >= 1:
+		## A bossless dungeon (the Rivet Row tunnels) has no boss room to warp to, so it leaves the skip for one that does.
+		if skip_pending and not boss_defeated and boss_id != "" and total_floors >= 1:
 			current_floor = total_floors
 			GameState.game_constants[floor_key] = total_floors
 			GameState.game_constants["meta_dungeon_skip_pending"] = false

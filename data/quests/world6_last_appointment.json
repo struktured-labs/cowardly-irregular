@@ -34,6 +34,12 @@
     "complete": [
       {"speaker": "Madame Orrery", "text": "Good. That's enough.", "theme": "mysterious"},
       {"speaker": "Madame Orrery", "text": "I think I'll stop here for a while.", "theme": "mysterious"}
+    ],
+    "idle_after_complete": [
+      "Still here. It turns out stopping is something you keep doing, not something you did once.",
+      "I tried to write a note this morning, out of habit. All it said was: sat. Watched. Stayed.",
+      "I'm watching from close up now. You move differently than you look from a distance. Less certain. Better.",
+      "Has the Bard put me in the chronicle yet? Don't tell me. I'd like one thing I didn't see coming."
     ]
   },
   "objectives": [
