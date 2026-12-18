@@ -1867,7 +1867,7 @@ def recast_sources(keys: list, sfx: dict, data: Path) -> list:
     return sorted(found)
 
 
-def bark_recast_jobs(keys: list, texts: dict, sfx: dict) -> list:
+def bark_recast_jobs(keys: list, texts: dict, sfx: dict, say: dict | None = None) -> list:
     """Render jobs for already-recorded party barks, under their own keys, saying the text their bubble shows."""
     jobs = []
     for key in keys:
@@ -1878,7 +1878,8 @@ def bark_recast_jobs(keys: list, texts: dict, sfx: dict) -> list:
             raise SystemExit(f"--recast cannot render {key}: no free-engine voice for the {job} (Fighter waits on the Harry ruling)")
         text = texts[key]
         jobs.append({"job": job, "key": key, "existing_key": key, "recast": True, "speaker": VOICE_META[job]["speaker"],
-                     "text": text, "spoken": sfx[key].get("spoken") or spoken_form(text), "file": "data/job_personas.json",
+                     "text": text, "spoken": (say or {}).get(key) or sfx[key].get("spoken") or spoken_form(text), "respelled": bool((say or {}).get(key)),
+                     "file": "data/job_personas.json",
                      "scene": "party_barks", "cutscene_id": "party_barks", "index": 0})
     return jobs
 
@@ -3000,6 +3001,12 @@ def selftest() -> int:
         ("a cleared bark leaves the list until its take changes", _bark_after_clear()),
         ("the bark playlist holds the barks under the bar, worst first", _bark_playlist_order()),
         ("a re-cast bark keeps its own key and says its bubble's text", [(j["key"], j["job"], j["text"]) for j in bark_recast_jobs(["voice_rogue_victory_2"], {"voice_rogue_victory_2": "Mine."}, {"voice_rogue_victory_2": {"file": "f"}})] == [("voice_rogue_victory_2", "rogue", "Mine.")]),
+        ("a --say on a re-cast bark is what the engine reads, marked respelled; the bubble's text is unchanged; without one the bark is not respelled",
+         [(j["text"], j["spoken"], j["respelled"]) for j in bark_recast_jobs(["voice_cleric_victory_12"], {"voice_cleric_victory_12": "Amen. And loot."},
+                                                                              {"voice_cleric_victory_12": {"file": "f"}}, {"voice_cleric_victory_12": "Amen. And loot!"})]
+         == [("Amen. And loot.", "Amen. And loot!", True)]
+         and [j["respelled"] for j in bark_recast_jobs(["voice_rogue_victory_2"], {"voice_rogue_victory_2": "Mine."}, {"voice_rogue_victory_2": {"file": "f"}})] == [False]
+         and "texts, _manifest_sfx(repo), say)" in __import__("inspect").getsource(main)),
         ("a bark with no recording is refused, not rendered new", _refuses(lambda: bark_recast_jobs(["voice_rogue_x"], {"voice_rogue_x": "Hi."}, {}))),
         ("a re-cast bark renders under its own key, a line under its hero_line number", [job_key(j) for j in bark_recast_jobs(["voice_rogue_victory_2"], {"voice_rogue_victory_2": "Mine."}, {"voice_rogue_victory_2": {"file": "f"}})] + [job_key({"job": "rogue", "index": 7})] == ["voice_rogue_victory_2", variant_key("rogue", 7)]),
         ("a re-recorded bark keeps the text sha the game compares, not its audio's", _bark_sha_is_its_text()),
@@ -3297,7 +3304,7 @@ def main() -> int:
     REWORDS.update(reword_keys(parse_say(args.reword), recast, _manifest_sfx(repo)))
     say = parse_say(args.say)
     texts = bark_texts(json.loads((repo / "data" / "job_personas.json").read_text()))
-    barks = bark_recast_jobs(sorted(k for k in recast if k.startswith("voice_")), texts, _manifest_sfx(repo))
+    barks = bark_recast_jobs(sorted(k for k in recast if k.startswith("voice_")), texts, _manifest_sfx(repo), say)
     tuning = json.loads((repo / TUNING).read_text()).get("voices", {}) if (repo / TUNING).exists() else {}
     barks += boss_recast_jobs(sorted(k for k in recast if k.startswith("boss_line_")), _manifest_sfx(repo), tuning, say)
     say = say_for_dialogue(say, recast, {b["key"] for b in barks})
