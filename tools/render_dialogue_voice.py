@@ -1051,16 +1051,22 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
     return results
 
 
+QUIET_PICK_DB = 3.0  # a pick this far under its level target even at full gain is audibly quiet; the per-seed 1 dB warning is not
+
+
 def weak_picks(results: list[dict]) -> list:
-    """The picks a listener should hear before shipping: under the 0.95 bar, or too short or long for the line."""
+    """The picks a listener should hear before shipping: under the 0.95 bar, too short or long for the line, or audibly quiet."""
     out = []
     for r in results:
-        if r.get("passes", True):
+        short = float(r.get("short_of_target_db") or 0)
+        if r.get("passes", True) and short <= QUIET_PICK_DB:
             continue
         why = [] if r.get("len_ok", True) else [f"length {r['duration']:.2f}s"]
-        if int(r["whisper_score"] * 1000) < 950:
+        if int(r.get("whisper_score", 1.0) * 1000) < 950:
             why.insert(0, f"heard {int(r['whisper_score'] * 100) / 100:.2f}")  # truncate: a 0.949 must not print as the bar
-        out.append((r["key"], ", ".join(why) or "under the bar", r["whisper_heard"]))
+        if short > QUIET_PICK_DB:
+            why.append(f"plays {short:.1f} dB quiet")
+        out.append((r["key"], ", ".join(why) or "under the bar", r.get("whisper_heard", "")))
     return out
 
 
@@ -2883,6 +2889,14 @@ def selftest() -> int:
               "whisper_heard": "Got a fell.", "seeds_heard": ["Got a fell.", "Got a bell.", "Got a well.", "Got a cell."]},
              {"key": "voice_e", "passes": False, "len_ok": True, "whisper_score": 0.9, "duration": 1.8, "line": "Hi there.",
               "whisper_heard": "Hi their.", "seeds_heard": []}]))),
+        ("a passing pick that plays audibly quiet is weak and says by how much; one inside QUIET_PICK_DB is not",
+         [(k, why) for k, why, _h in weak_picks([
+             {"key": "yes", "passes": True, "len_ok": True, "whisper_score": 1.0, "duration": 1.16, "whisper_heard": "Yes.", "short_of_target_db": 12.6},
+             {"key": "ok", "passes": True, "len_ok": True, "whisper_score": 1.0, "duration": 2.0, "whisper_heard": "x", "short_of_target_db": 1.1},
+             {"key": "both", "passes": False, "len_ok": True, "whisper_score": 0.9, "duration": 2.0, "whisper_heard": "x", "short_of_target_db": 4.0}])]
+         == [("yes", "plays 12.6 dB quiet"), ("both", "heard 0.90, plays 4.0 dB quiet")]
+         and "1 of 1 picks are weak" in render_verdict([{"key": "yes", "passes": True, "len_ok": True, "whisper_score": 1.0, "duration": 1.16,
+                                                         "whisper_heard": "Yes.", "short_of_target_db": 12.6, "line": "Yes."}])),
         ("a passing take keeps looking for EXTRA_SEEDS_AFTER_PASS more", not seed_search_done(0.97, True, True, EXTRA_SEEDS_AFTER_PASS - 1) and seed_search_done(0.97, True, True, EXTRA_SEEDS_AFTER_PASS)),
         ("with nothing passed yet, the search goes on", not seed_search_done(0.9, True, True, None)),
         ("a number heard as digits scores as the words it is", score_heard("Forty-seven complaints. Seven flagged red.", "47 complaints. 7 flagged red.") == 1.0),
