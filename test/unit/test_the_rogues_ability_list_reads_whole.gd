@@ -184,7 +184,7 @@ func _faults(root: Win98Menu, sub: Win98Menu, tag: String) -> Array:
 func test_the_floor_names_every_member_this_file_drives() -> void:
 	var m := Win98Menu.new()
 	autofree(m)
-	for p in ["_row_lines", "_names_whole", "_panel_fill", "style", "submenu", "selected_index", "_scroll_offset", "_max_visible_rows", "menu_items"]:
+	for p in ["_row_lines", "_names_whole", "_panel_fill", "style", "submenu", "selected_index", "_scroll_offset", "_max_visible_rows", "menu_items", "_row_line_counts"]:
 		assert_true(p in m, "FLOOR: Win98Menu.%s" % p)
 	for f in ["setup", "_open_submenu", "_text_left", "_nav_step", "_get_items_container", "_row_top", "force_close"]:
 		assert_true(m.has_method(f), "FLOOR: Win98Menu.%s()" % f)
