@@ -97,6 +97,7 @@ func _ready() -> void:
 	_setup_decorations()
 	_setup_fireplace_anim()
 	_setup_npcs()
+	PadCaptionRefresh.watch(self, _refresh_rest_prompt_for_pad)  # the pending prompt names Confirm/Back and waits for an answer
 	# msg 2764: sweep NPCs off walls + furniture footprints so no one
 	# ends up standing on a table. Shared utility with BaseInterior.
 	InteriorPlacementSweep.sweep(self, npcs, decorations, INN_LAYOUT, "inn_interior")
@@ -1544,6 +1545,22 @@ func _show_rest_prompt() -> void:
 		SoundManager.play_ui("menu_open")
 
 
+## A pending prompt stays up while it waits, and its Confirm/Back were frozen at the pad it opened under; re-derive in place.
+func _refresh_rest_prompt_for_pad() -> void:
+	if not _rest_pending or _rest_dialog == null or not is_instance_valid(_rest_dialog):
+		return
+	var label := _rest_dialog.find_child("RestText", true, false) as Label
+	if label == null:
+		return
+	var text := _rest_prompt_text()
+	label.text = text
+	var panel := label.get_parent() as Control
+	var k := float(TextScale.scaled(DIALOG_FONT)) / float(DIALOG_FONT)
+	panel.size = dialog_size(text)
+	panel.position.x = -panel.size.x / 2
+	label.size = panel.size - Vector2(DIALOG_PAD, DIALOG_PAD) * 2.0 * k
+
+
 ## struktured 2026-08-22 "village inn purcahsde flow is still awkward": the prompt named the PRICE and never the player's PURSE, so "can I afford this" was only answerable by committing and being refused.
 func _rest_prompt_text() -> String:
 	var purse: int = -1
@@ -1753,6 +1770,7 @@ func _make_inn_dialog(text: String) -> CanvasLayer:
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.text = text
+	label.name = "RestText"
 	panel.add_child(label)
 
 	add_child(layer)
