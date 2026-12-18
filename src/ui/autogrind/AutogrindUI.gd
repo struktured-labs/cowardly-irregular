@@ -235,6 +235,10 @@ var _ludicrous_toggle_label: Label
 var _options_ring: Control = null
 ## Set when a pad connects/disconnects while the options ring is open; applied when the ring closes.
 var _pad_change_pending: bool = false
+## The permadeath confirmation. It was mouse-only: no input arm knew it existed, so a pad could not answer it.
+var _permadeath_overlay: Control = null
+var _permadeath_buttons: Array = []  # [YES, NO]
+var _permadeath_focus: int = 1  # starts on NO: the stake is irreversible
 
 ## Region ID for CSI lookups (derived from _region_name)
 var _region_id: String = ""
@@ -269,7 +273,7 @@ func _on_joy_connection_changed(_device: int, _connected: bool) -> void:
 		return
 	## ⛔ _build_ui frees EVERY child and the options ring IS one, so rebuilding under an open ring
 	## would vanish it mid-selection. Defer instead; _close_options_ring applies it.
-	if _options_ring and is_instance_valid(_options_ring):
+	if (_options_ring and is_instance_valid(_options_ring)) or _permadeath_open():
 		_pad_change_pending = true
 		return
 	_build_ui()
@@ -1877,6 +1881,10 @@ func _input(event: InputEvent) -> void:
 	## A live tutorial hint owns the press — every other _input consumer gates on this and these
 	## two did not, leaving them protected only by tree order (a hint parented elsewhere is a sibling).
 	if TutorialHint.is_any_active():
+		return
+
+	if _permadeath_open():
+		_permadeath_input(event)
 		return
 
 	# _input beats the ring's _unhandled_input, so without this the console eats its d-pad
@@ -3780,11 +3788,14 @@ func _toggle_permadeath_staking() -> void:
 func _show_permadeath_confirmation() -> void:
 	"""Show a Win98-style confirmation dialog warning about permanent death risk."""
 	# Create overlay
+	if _permadeath_open():
+		return
 	var overlay := ColorRect.new()
 	overlay.color = Color(0.0, 0.0, 0.0, 0.7)
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.z_index = 100
 	add_child(overlay)
+	_permadeath_overlay = overlay
 
 	var dialog := Control.new()
 	dialog.name = "PermadeathDialog"
@@ -3845,12 +3856,7 @@ func _show_permadeath_confirmation() -> void:
 	confirm_btn.add_child(c_lbl)
 
 	MenuMouseHelper.make_clickable(confirm_btn, 0, confirm_btn.size.x, confirm_btn.size.y,
-		func() -> void:
-			AutogrindSystem.enable_permadeath_staking(true)
-			_log_message("[color=%s]PERMADEATH STAKES ENABLED! +%d%%%% efficiency growth.[/color]" % [AccessibilityPalette.penalty_bbcode(), AutogrindSystem.staking_growth_bonus_percent()])
-			overlay.queue_free()
-			_build_ui()
-			SoundManager.play_ui("menu_select"),
+		func() -> void: _confirm_permadeath(),
 		func() -> void: pass)
 	dialog.add_child(confirm_btn)
 	_fit_modal_btn(confirm_btn, c_lbl, c_bg)
@@ -3876,15 +3882,69 @@ func _show_permadeath_confirmation() -> void:
 	cancel_btn.add_child(ca_lbl)
 
 	MenuMouseHelper.make_clickable(cancel_btn, 0, cancel_btn.size.x, cancel_btn.size.y,
-		func() -> void:
-			overlay.queue_free()
-			SoundManager.play_ui("menu_cancel"),
+		func() -> void: _cancel_permadeath(),
 		func() -> void: pass)
 	dialog.add_child(cancel_btn)
 	_fit_modal_btn(cancel_btn, ca_lbl, ca_bg)
 	_fit_modal_btn.bind(cancel_btn, ca_lbl, ca_bg).call_deferred()
 	_seat_modal_buttons(dialog, confirm_btn, cancel_btn)
 	_seat_modal_buttons.bind(dialog, confirm_btn, cancel_btn).call_deferred()
+	_permadeath_buttons = [confirm_btn, cancel_btn]
+	_permadeath_focus = 1
+	_paint_permadeath_focus()
+
+
+func _permadeath_open() -> bool:
+	return _permadeath_overlay != null and is_instance_valid(_permadeath_overlay) \
+		and not _permadeath_overlay.is_queued_for_deletion()
+
+
+## Left/Right pick YES or NO, Confirm presses the picked one, Cancel is always NO.
+func _permadeath_input(event: InputEvent) -> void:
+	var nav: String = MenuNav.step(event)
+	if nav == "ui_left" or nav == "ui_right":
+		_permadeath_focus = 1 - _permadeath_focus
+		_paint_permadeath_focus()
+		SoundManager.play_ui("menu_move")
+	elif event.is_action_pressed("ui_accept") and not event.is_echo():
+		if _permadeath_focus == 0:
+			_confirm_permadeath()
+		else:
+			_cancel_permadeath()
+	elif event.is_action_pressed("ui_cancel") and not event.is_echo():
+		_cancel_permadeath()
+	get_viewport().set_input_as_handled()
+
+
+func _paint_permadeath_focus() -> void:
+	for i in _permadeath_buttons.size():
+		var b = _permadeath_buttons[i]
+		if b and is_instance_valid(b):
+			b.modulate = Color.WHITE if i == _permadeath_focus else Color(1, 1, 1, 0.45)
+
+
+func _close_permadeath() -> void:
+	if _permadeath_overlay and is_instance_valid(_permadeath_overlay):
+		_permadeath_overlay.queue_free()
+	_permadeath_overlay = null
+	_permadeath_buttons = []
+
+
+func _confirm_permadeath() -> void:
+	_close_permadeath()
+	_pad_change_pending = false
+	AutogrindSystem.enable_permadeath_staking(true)
+	_log_message("[color=%s]PERMADEATH STAKES ENABLED! +%d%%%% efficiency growth.[/color]" % [AccessibilityPalette.penalty_bbcode(), AutogrindSystem.staking_growth_bonus_percent()])
+	_build_ui()
+	SoundManager.play_ui("menu_select")
+
+
+func _cancel_permadeath() -> void:
+	_close_permadeath()
+	SoundManager.play_ui("menu_cancel")
+	if _pad_change_pending:
+		_pad_change_pending = false
+		_build_ui()
 
 
 func _get_condition_slots_for_row(row_idx: int) -> int:

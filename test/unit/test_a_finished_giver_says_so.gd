@@ -40,6 +40,8 @@ const W4_GIVERS := {
 	"world4_words_per_conversation": "union_rep_w4",
 	"world4_form_exception_alpha": "dorrit_w4",
 	"world4_the_watercolors": "foreman_w4",
+	## The tunnels' junction: "a spring is ticking too fast", after the beacon walked the rats to the cool section. 2026-12-18.
+	"world4_below_specification": "rat_patrol_junction",
 }
 const OPEN_LINE := "There's a man on the road east in gold armor. He won't move."
 
@@ -125,3 +127,39 @@ func test_a_giver_named_but_not_ided_hears_the_ending() -> void:
 	assert_eq(flux._static_source_lines(QuestSystem), _authored(qid), "Flux speaks his after-lines once Hartwick is found")
 	_set_state(qid, "active")
 	assert_eq(flux._static_source_lines(QuestSystem), [OPEN_LINE], "and his own lines before")
+
+
+## The junction is placed by RivetRowTunnels with its examine text as its lines, so judge the real map's node, not a stand-in.
+func test_the_tunnels_junction_stops_ticking_too_fast() -> void:
+	var qid := "world4_below_specification"
+	var gate := "cutscene_flag_world4_chapter2_complete"
+	var had_gate: bool = GameState.story_flags.has(gate)
+	var old_gate: Variant = GameState.story_flags.get(gate)
+	GameState.set_story_flag(gate, true)
+	var vp := SubViewport.new()
+	vp.size = Vector2i(64, 64)
+	add_child_autofree(vp)
+	var cave = load("res://src/maps/dungeons/RivetRowTunnels.gd").new()
+	vp.add_child(cave)
+	await get_tree().process_frame
+	cave._generate_map_for_floor(1)
+	cave._setup_transitions_for_floor(1)
+	var junction: Node = null
+	for c in cave.transitions.get_children():
+		if c is OverworldNPC and not c.is_queued_for_deletion() and c.npc_id == "rat_patrol_junction":
+			junction = c
+	if had_gate:
+		GameState.story_flags[gate] = old_gate
+	else:
+		GameState.story_flags.erase(gate)
+	assert_not_null(junction, "CONTROL: the tunnels place the junction on floor 1")
+	if junction == null:
+		return
+	var own: Array = junction.dialogue_lines.duplicate()
+	assert_true(str(own).contains("ticking too fast"), "CONTROL: its own line still says the spring runs fast")
+	_set_state(qid, "active")
+	assert_eq(junction._static_source_lines(QuestSystem), own, "mid-quest it keeps its own line")
+	_set_state(qid, "complete")
+	var after: Array = junction._static_source_lines(QuestSystem)
+	assert_eq(after, _authored(qid), "after the beacon it speaks the quest's after-lines")
+	assert_false(str(after).contains("ticking too fast"), "and no longer the overwound spring")

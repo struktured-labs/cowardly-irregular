@@ -36,6 +36,7 @@ const KNOWN_DOUBLE_CALLERS := {
 	"ItemsMenu.gd": "one per mode handler (_handle_item_list_input / _handle_target_selection_input)",
 	"EquipmentMenu.gd": "one per mode handler (_handle_slot_input / _handle_item_input)",
 	"SettingsMenu.gd": "_input dispatches to the quit-confirm's own handler and RETURNS before its own chain",
+	"AutogrindUI.gd": "_input dispatches to the permadeath prompt's own handler and RETURNS before its own chain",
 }
 
 

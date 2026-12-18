@@ -22,6 +22,7 @@ const PUZZLE_DUNGEONS := [
 	"res://src/maps/dungeons/CastleHarmonia.gd",
 	"res://src/maps/dungeons/ContrarianDepths.gd",
 	"res://src/maps/dungeons/AssemblyCore.gd",
+	"res://src/maps/dungeons/RivetRowTunnels.gd",
 	"res://src/maps/dungeons/NullChamber.gd",
 	"res://src/maps/dungeons/RootProcess.gd",
 	"res://src/maps/dungeons/SteampunkMechanism.gd",
