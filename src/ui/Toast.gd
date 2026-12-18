@@ -231,7 +231,9 @@ static func show(parent: Node, text: String, color: Color = DEFAULT_COLOR, hold_
 		if is_instance_valid(oldest):
 			oldest.visible = false
 			oldest.queue_free()
-	var y: float = y_clear if y_clear >= 0.0 else maxf(BASE_Y, _free_y(band_h, x, w, vp_size.y, blocks, parent.get_viewport()))
+	var y: float = maxf(BASE_Y, _free_y(band_h, x, w, vp_size.y, blocks, parent.get_viewport()))
+	if y_clear >= 0.0:
+		y = y_clear
 
 	var layer := CanvasLayer.new()
 	layer.layer = 80

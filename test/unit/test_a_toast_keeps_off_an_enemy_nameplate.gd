@@ -4,11 +4,15 @@ extends GutTest
 
 const SCENE := "res://src/battle/BattleScene.tscn"
 const LINE := "Fighter learned Shield Bash and Slash!"
+const BattleState := preload("res://test/unit/helpers/battle_state.gd")
 
 var _host: Control = null
+var _guard: RefCounted = null
 
 
 func before_each() -> void:
+	_guard = BattleState.new()
+	_guard.snapshot()
 	_clear_toasts()
 	_host = Control.new()
 	_host.size = Vector2(1280, 720)
@@ -19,6 +23,8 @@ func after_each() -> void:
 	_clear_toasts()
 	if is_instance_valid(_host):
 		_host.free()
+	if _guard != null:
+		_guard.restore()
 
 
 func _clear_toasts() -> void:
