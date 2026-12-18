@@ -104,7 +104,12 @@ func test_an_npc_with_no_choice_addressed_to_it_is_not_asked() -> void:
 	var q: Dictionary = _qs._quests[QID]
 	q["objectives"][1]["choices"] = [{"label": "Elsewhere", "at_npc": "zz_elsewhere", "lines": []}]
 	assert_false(_qs.has_open_choice(NPC_ID), "nothing is addressed here, so no ? marker")
-	assert_false(await _qs.run_open_choice(NPC_ID, _stand_in()), "and no menu")
+	_qs.run_open_choice(NPC_ID, _stand_in())
+	var menu: Node = await _menu()
+	assert_null(menu, "and no menu opens here")
+	if menu != null:
+		menu._cancel()
+		await _settle()
 	assert_false(_qs._flag(FLAG), "the step stays open for the NPC it names")
 
 
