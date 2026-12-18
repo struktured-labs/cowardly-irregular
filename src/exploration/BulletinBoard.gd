@@ -12,6 +12,7 @@ const TILE_SIZE: int = 32
 
 var npc_id: String = "community_bulletin_board"
 var npc_name: String = "Bulletin Board"
+const IDLE_LINE := "Bake sales, lost cats, and a surprising number of formal complaints."
 
 const COMPLAINTS := [
 	"COMPLAINT #041: strip mall rearranged again. Third filing.",
@@ -135,16 +136,16 @@ func _examine() -> void:
 		_toast(COMPLAINTS[_complaint_idx % COMPLAINTS.size()])
 		_complaint_idx += 1
 	else:
-		_toast(_idle_line(qs))
+		_toast(_idle_line(qs, IDLE_LINE))
 	if player and is_instance_valid(player) and player.has_method("set_can_move"):
 		player.set_can_move(true)
 
 
 ## Once the backlog is processed the board reads its quest's idle_after_complete, one line per read.
-func _idle_line(qs: Node) -> String:
+func _idle_line(qs: Node, fallback: String) -> String:
 	var after: Array = qs.idle_after_complete_for(npc_id) if qs != null and qs.has_method("idle_after_complete_for") else []
 	if after.is_empty():
-		return "Bake sales, lost cats, and a surprising number of formal complaints."
+		return fallback
 	var line := str(after[_after_idx % after.size()])
 	_after_idx += 1
 	return line

@@ -177,10 +177,10 @@ func test_the_bulletin_board_shows_the_processed_backlog() -> void:
 	var authored: Array = _authored(qid)
 	assert_gt(authored.size(), 1, "CONTROL: the quest authors after-lines for the board")
 	_set_state(qid, "")
-	var before: String = board._idle_line(QuestSystem)
+	var before: String = board._idle_line(QuestSystem, board.IDLE_LINE)
 	assert_false(authored.has(before), "before the quest the board reads its usual line")
 	_set_state(qid, "complete")
 	var read: Array = []
 	for _i in range(authored.size()):
-		read.append(board._idle_line(QuestSystem))
+		read.append(board._idle_line(QuestSystem, board.IDLE_LINE))
 	assert_eq(read, authored, "after it, each read shows the next after-line")
