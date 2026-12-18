@@ -901,7 +901,8 @@ func _update_floor_encounters(floor_num: int) -> void:
 	encounter_rate *= minf(1.0, float(MAP_WIDTH * MAP_HEIGHT) / float(maxi(sz.x * sz.y, 1)))
 	var pool = floor_encounter_pools.get(floor_num, [])
 
-	var is_boss_floor = (floor_num == total_floors)
+	## A bossless dungeon (the Rivet Row tunnels) keeps its last floor's authored encounters.
+	var is_boss_floor = (floor_num == total_floors) and boss_id != ""
 	if is_boss_floor:
 		encounter_rate = 0.0
 		controller.encounter_enabled = false
