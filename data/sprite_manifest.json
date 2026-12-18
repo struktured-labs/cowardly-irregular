@@ -1055,8 +1055,8 @@
           "end": 7
         }
       },
-      "tier": "T2",
-      "source": "gpt-image-1 4-pose contact-sheet anchored to artist goblin reference (tools/regen_monster_artist_style.py). aristocratic courtier NPC — Bard spotlight-duel miniboss (msg 1950). Non-HP win: talked-down via status/song thresholds.",
+      "tier": "T1",
+      "source": "gpt-image-1 4-pose contact-sheet anchored to artist goblin reference (tools/regen_monster_artist_style.py). aristocratic courtier NPC — Bard spotlight-duel miniboss (msg 1950). Non-HP win: talked-down via status/song thresholds. [Tier corrected T2 -> T1 on 2026-12-18 (cowir-sprites): these pixels came from gpt-image-1, and the pipeline rule is that AI output is T1 until the artist redraws or approves it. A sprites lane had already called promoting AI art to T2 a mistake on 2026-07-12.]",
       "drawn_facing": "right",
       "facing_reviewed": "0cc578f13b106bf71b719bb1d57e11082ec0debb68f5935aadd8613c7f991479"
     },
@@ -1296,8 +1296,8 @@
           "end": 7
         }
       },
-      "tier": "T2",
-      "source": "gpt-image-1 4-pose contact-sheet anchored to artist goblin reference (tools/regen_monster_artist_style.py). spectral sustained-pressure target — Cleric spotlight-duel miniboss (msg 1950). Non-HP win: outlast, not defeat.",
+      "tier": "T1",
+      "source": "gpt-image-1 4-pose contact-sheet anchored to artist goblin reference (tools/regen_monster_artist_style.py). spectral sustained-pressure target — Cleric spotlight-duel miniboss (msg 1950). Non-HP win: outlast, not defeat. [Tier corrected T2 -> T1 on 2026-12-18 (cowir-sprites): these pixels came from gpt-image-1, and the pipeline rule is that AI output is T1 until the artist redraws or approves it. A sprites lane had already called promoting AI art to T2 a mistake on 2026-07-12.]",
       "drawn_facing": "front",
       "facing_reviewed": "9eac18e9c3e8b010a09625016353afdc6ac679a4803f2cd4d76d57b6f7aebe6a"
     },
@@ -1707,8 +1707,8 @@
           "end": 7
         }
       },
-      "tier": "T2",
-      "source": "gpt-image-1 4-pose contact-sheet anchored to artist goblin reference (tools/regen_monster_artist_style.py). chivalric plate skeleton — Fighter spotlight-duel miniboss (msg 1950)",
+      "tier": "T1",
+      "source": "gpt-image-1 4-pose contact-sheet anchored to artist goblin reference (tools/regen_monster_artist_style.py). chivalric plate skeleton — Fighter spotlight-duel miniboss (msg 1950) [Tier corrected T2 -> T1 on 2026-12-18 (cowir-sprites): these pixels came from gpt-image-1, and the pipeline rule is that AI output is T1 until the artist redraws or approves it. A sprites lane had already called promoting AI art to T2 a mistake on 2026-07-12.]",
       "drawn_facing": "right",
       "facing_reviewed": "0fb9c969d80d0e447314bfe60a310a9c66073b967ea626fa948eb278caa5bb1b"
     },
@@ -2090,8 +2090,8 @@
           "end": 7
         }
       },
-      "tier": "T2",
-      "source": "gpt-image-1 4-pose contact-sheet anchored to artist bat reference (tools/regen_monster_artist_style.py) — bespoke prompt with EXACTLY-ONE-SUBJECT-PER-FRAME discipline. Playtest bug fix (cowir-main msgs 2560/2561): W1 multi-subject defect regen.",
+      "tier": "T1",
+      "source": "gpt-image-1 4-pose contact-sheet anchored to artist bat reference (tools/regen_monster_artist_style.py) — bespoke prompt with EXACTLY-ONE-SUBJECT-PER-FRAME discipline. Playtest bug fix (cowir-main msgs 2560/2561): W1 multi-subject defect regen. [Tier corrected T2 -> T1 on 2026-12-18 (cowir-sprites): these pixels came from gpt-image-1, and the pipeline rule is that AI output is T1 until the artist redraws or approves it. A sprites lane had already called promoting AI art to T2 a mistake on 2026-07-12.]",
       "drawn_facing": "right",
       "facing_reviewed": "988c164ebf5aaee3fbc4cccb0efb08aa06caa69ffff46ba3507482ccf32034f5"
     },
@@ -2190,8 +2190,8 @@
           "end": 7
         }
       },
-      "tier": "T2",
-      "source": "gpt-image-1 4-pose contact-sheet anchored to artist goblin reference (tools/regen_monster_artist_style.py). crystalline prism construct — Mage spotlight-duel miniboss (msg 1950). Rotating elemental weakness, read-and-exploit-live.",
+      "tier": "T1",
+      "source": "gpt-image-1 4-pose contact-sheet anchored to artist goblin reference (tools/regen_monster_artist_style.py). crystalline prism construct — Mage spotlight-duel miniboss (msg 1950). Rotating elemental weakness, read-and-exploit-live. [Tier corrected T2 -> T1 on 2026-12-18 (cowir-sprites): these pixels came from gpt-image-1, and the pipeline rule is that AI output is T1 until the artist redraws or approves it. A sprites lane had already called promoting AI art to T2 a mistake on 2026-07-12.]",
       "drawn_facing": "front",
       "facing_reviewed": "758c4abfa8487461c5752975c6485e9eac85f87d18deab6014e97aaf47491ef6"
     },
@@ -3231,8 +3231,8 @@
           "end": 7
         }
       },
-      "tier": "T2",
-      "source": "gpt-image-1 4-pose contact-sheet anchored to artist goblin reference (tools/regen_monster_artist_style.py). chained treasure-guardian construct — Rogue spotlight-duel miniboss (msg 1950). High-evade + Steal/backstab-solves.",
+      "tier": "T1",
+      "source": "gpt-image-1 4-pose contact-sheet anchored to artist goblin reference (tools/regen_monster_artist_style.py). chained treasure-guardian construct — Rogue spotlight-duel miniboss (msg 1950). High-evade + Steal/backstab-solves. [Tier corrected T2 -> T1 on 2026-12-18 (cowir-sprites): these pixels came from gpt-image-1, and the pipeline rule is that AI output is T1 until the artist redraws or approves it. A sprites lane had already called promoting AI art to T2 a mistake on 2026-07-12.]",
       "drawn_facing": "right",
       "facing_reviewed": "f97a301b24a617d54f9ce193e3625cff1327a59ed24bb8c92cc7c85bebcc0f29"
     },
@@ -3794,8 +3794,8 @@
           "end": 7
         }
       },
-      "tier": "T2",
-      "source": "gpt-image-1 4-pose contact-sheet anchored to artist bat reference (tools/regen_monster_artist_style.py) — bespoke prompt with EXACTLY-ONE-SUBJECT-PER-FRAME discipline. Playtest bug fix (cowir-main msgs 2560/2561): W1 multi-subject defect regen.",
+      "tier": "T1",
+      "source": "gpt-image-1 4-pose contact-sheet anchored to artist bat reference (tools/regen_monster_artist_style.py) — bespoke prompt with EXACTLY-ONE-SUBJECT-PER-FRAME discipline. Playtest bug fix (cowir-main msgs 2560/2561): W1 multi-subject defect regen. [Tier corrected T2 -> T1 on 2026-12-18 (cowir-sprites): these pixels came from gpt-image-1, and the pipeline rule is that AI output is T1 until the artist redraws or approves it. A sprites lane had already called promoting AI art to T2 a mistake on 2026-07-12.]",
       "drawn_facing": "front",
       "facing_reviewed": "d0fc93e2ad7363ae3e22f15c3642b6e5f48eead29cea147493cf759a9daa9653"
     },
@@ -4173,8 +4173,8 @@
           "end": 7
         }
       },
-      "tier": "T2",
-      "source": "gpt-image-1 4-pose contact-sheet anchored to artist bat reference (tools/regen_monster_artist_style.py) — bespoke prompt with EXACTLY-ONE-SUBJECT-PER-FRAME discipline. Playtest bug fix (cowir-main msgs 2560/2561): W1 multi-subject defect regen.",
+      "tier": "T1",
+      "source": "gpt-image-1 4-pose contact-sheet anchored to artist bat reference (tools/regen_monster_artist_style.py) — bespoke prompt with EXACTLY-ONE-SUBJECT-PER-FRAME discipline. Playtest bug fix (cowir-main msgs 2560/2561): W1 multi-subject defect regen. [Tier corrected T2 -> T1 on 2026-12-18 (cowir-sprites): these pixels came from gpt-image-1, and the pipeline rule is that AI output is T1 until the artist redraws or approves it. A sprites lane had already called promoting AI art to T2 a mistake on 2026-07-12.]",
       "drawn_facing": "right",
       "facing_reviewed": "a00218b9b11ec74e772ebefbc2be5b1e5c671e25d6aa798129a1342cf4598a32"
     },
