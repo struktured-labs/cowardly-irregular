@@ -322,47 +322,47 @@
       "scene": "rivet_row_tunnels",
       "prop": "junction",
       "name": "Clockwork Rat Patrol Junction",
-      "text": "TODO story: the junction's idle line, before the player has heard what Below Specification asks."
+      "text": "Wheel-tracks loop the junction floor, worn into the stone in tight circles. Somewhere close, a spring is ticking too fast."
     },
     "tunnels_scorch": {
       "world": 4,
       "scene": "rivet_row_tunnels",
       "prop": "scorch",
       "name": "Scorch Mark",
-      "text": "TODO story: what the detonation scorch shows, so the party understands the rats are overloading, not attacking.",
-      "idle": "TODO story: a scorch mark on the hot tunnel wall."
+      "text": "A palm-wide scorch on the hot wall, with bright brass beneath it: a mainspring that let go all at once. No tooth marks. No claw scratches. Nothing attacked anything here. Something ran too hot for too long, and broke.",
+      "idle": "A palm-wide scorch on the hot tunnel wall. The brass beneath it is still bright."
     },
     "tunnels_message_tube": {
       "world": 4,
       "scene": "rivet_row_tunnels",
       "prop": "message_tube",
       "name": "Legacy Message Tube",
-      "text": "TODO story: the report goes into a channel older than the Director (submitted).",
-      "idle": "TODO story: a brass message tube, older than the plant."
+      "text": "A pneumatic tube stamped with a Cogsworth crest, older than the factory above it. The carrier still takes a folded form. You feed in Form Exception-Alpha, countersigned, and pull the lever. Far down the line, something old goes thunk, and keeps it.",
+      "idle": "A pneumatic message tube, older than the factory. Its brass mouth is polished, though nobody down here admits to using it."
     },
     "tunnels_cool_section": {
       "world": 4,
       "scene": "rivet_row_tunnels",
       "prop": "cool_section",
       "name": "Cogsworth-era Section",
-      "text": "TODO story: the air cools; Cogsworth-era fittings (cool section found).",
-      "idle": "TODO story: the tunnel's temperature changes here."
+      "text": "The air changes. The rivets here are domed, not flat, and the vent grilles are cast iron, shaped like leaves. Cogsworth-era work. It breathes slowly, the way the old junction did, and it is cool enough to rest in.",
+      "idle": "Cast-iron grilles shaped like leaves, breathing slow, cool air. Older than anything above them."
     },
     "tunnels_beacon_niche": {
       "world": 4,
       "scene": "rivet_row_tunnels",
       "prop": "beacon_niche",
       "name": "Quiet Niche",
-      "text": "TODO story: Sprocket's chip goes in and starts to hum (beacon placed).",
-      "idle": "TODO story: a quiet niche in the cool section."
+      "text": "You seat Sprocket's chip in the niche and close the panel. It ticks slowly, a Brasston tick. For a while nothing happens. Then, from the hot tunnels behind you, a rat trundles in, slows, and sits down.",
+      "idle": "A small niche in the cool wall, behind a hinged brass panel. From inside, something may or may not be ticking."
     },
     "tunnels_archive_placard": {
       "world": 4,
       "scene": "rivet_row_tunnels",
       "prop": "archive_placard",
       "name": "LEGACY ARCHIVE — INACTIVE",
-      "text": "TODO story: the Director's unfinished decisions, and forty-seven landscapes (archive reached).",
-      "idle": "TODO story: a placard: LEGACY ARCHIVE — INACTIVE."
+      "text": "LEGACY ARCHIVE — INACTIVE. Behind it, a climate-controlled room. On the nearest rack, forty-seven flat frames, each wrapped, each tagged in the Director's hand: PENDING. The tags are dated across years. Someone checked on these every audit cycle and never once decided.",
+      "idle": "LEGACY ARCHIVE — INACTIVE. The only room down here that is kept cool on purpose."
     }
   }
 }
