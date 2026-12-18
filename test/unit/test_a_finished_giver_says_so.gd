@@ -24,6 +24,8 @@ const W2_GIVERS := {
 	## Reg's route gossip ("Kids not missing, exactly. Relocated.") and the teen's mall log, both still open. 2026-11-30.
 	"world2_relocated": "mail_carrier_w2",
 	"world2_configuration_pending": "surplus_teen_w2",
+	## The Community Center board: its 14-18 month wait notice, after the seven complaints were processed. 2026-12-18.
+	"world2_forms_in_triplicate": "community_bulletin_board",
 }
 ## Later-world givers whose own lines still describe the mystery (Sprocket's seven seconds, Clem's thing in the pipes, the Traveler still walking). 2026-11-28.
 const LATE_GIVERS := {
@@ -165,3 +167,20 @@ func test_the_tunnels_junction_stops_ticking_too_fast() -> void:
 	var after: Array = junction._static_source_lines(QuestSystem)
 	assert_eq(after, _authored(qid), "after the beacon it speaks the quest's after-lines")
 	assert_false(str(after).contains("ticking too fast"), "and no longer the overwound spring")
+
+
+## The board is an Area2D, not an OverworldNPC, so its own read path must reach the after-lines too.
+func test_the_bulletin_board_shows_the_processed_backlog() -> void:
+	var qid := "world2_forms_in_triplicate"
+	var board: Node = load("res://src/exploration/BulletinBoard.gd").new()
+	add_child_autofree(board)
+	var authored: Array = _authored(qid)
+	assert_gt(authored.size(), 1, "CONTROL: the quest authors after-lines for the board")
+	_set_state(qid, "")
+	var before: String = board._idle_line(QuestSystem)
+	assert_false(authored.has(before), "before the quest the board reads its usual line")
+	_set_state(qid, "complete")
+	var read: Array = []
+	for _i in range(authored.size()):
+		read.append(board._idle_line(QuestSystem))
+	assert_eq(read, authored, "after it, each read shows the next after-line")
