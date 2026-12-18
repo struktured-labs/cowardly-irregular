@@ -1386,6 +1386,7 @@
     "mp_cost": 8,
     "description": "Drains magical energy from the target",
     "damage_multiplier": 1.2,
+    "drain_mp": 8,
     "target_type": "single_enemy",
     "element": "dark"
   },
