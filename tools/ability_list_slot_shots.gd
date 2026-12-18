@@ -47,6 +47,11 @@ func _init() -> void:
 	if dbg and dbg.has_method("set_enabled"):
 		dbg.set_enabled(false)
 	var bm = root.get_node("BattleManager")
+	## set_dev_full_kits fires a "learned" toast per unlock; they are setup noise and drew over the list being shot.
+	for l in Toast._active_layers:
+		if is_instance_valid(l):
+			l.queue_free()
+	Toast._active_layers.clear()
 	for turn in gl.party.size():
 		var menu = null
 		for i in 600:
