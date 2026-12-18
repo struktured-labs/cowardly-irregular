@@ -1667,6 +1667,8 @@ const PORTRAIT_SPRITES = {
 	## a fairy and a ghost both resolved to the young_man/young_woman name-hash pair.
 	"fairy": "res://assets/sprites/portraits/npcs/fairy.png",
 	"ghost": "res://assets/sprites/portraits/npcs/ghost.png",
+	## W4 tunnels quest giver: a relay box with wind-up rats, so no drawn human face (cut from its own sheet).
+	"rat_patrol_junction": "res://assets/sprites/portraits/npcs/rat_patrol_junction.png",
 }
 
 ## Named-principal + archetype → existing procedural fallback. Any key here without a PNG on disk renders via the mapped procedural until cowir-sprites' art lands (matches the pre-fix visual so nothing regresses on interim frames).

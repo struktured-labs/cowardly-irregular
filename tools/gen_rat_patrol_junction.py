@@ -1,9 +1,10 @@
 """The Rat Patrol Junction (W4 Rivet Row tunnels quest giver): a brass relay box with three wind-up rats on it.
 
 T1, drawn entirely in code (no API spend, no source image). Usage: uv run python tools/gen_rat_patrol_junction.py
-Writes assets/sprites/npcs/rat_patrol_junction/overworld.png: 4 rows (walk_down, walk_left, walk_right, walk_up)
+Writes assets/sprites/npcs/rat_patrol_junction/overworld.png (4 rows (walk_down, walk_left, walk_right, walk_up)
 x 4 frames of 48px cells. It never walks; the frames are its idle (keys turn, the relay lamp blinks, a rat twitches).
-walk_right is walk_left mirrored to the byte.
+walk_right is walk_left mirrored to the byte), and assets/sprites/portraits/npcs/rat_patrol_junction.png, its dialogue
+face: the top rat, conduit and gauge cropped from the DOWN frame and scaled 9x, so the face is the body it rides.
 """
 import argparse
 from pathlib import Path
@@ -209,14 +210,30 @@ def build() -> Image.Image:
     return sheet
 
 
+## The portrait's crop of the DOWN frame 0 cell: the top rat, the conduit, the gauge and the lamp.
+BUST = (10, 4, 38, 32)
+PORTRAIT = 256
+
+
+def portrait(sheet: Image.Image) -> Image.Image:
+    bust = sheet.crop((0, 0, CELL, CELL)).crop(BUST)
+    scale = PORTRAIT // bust.width
+    big = bust.resize((bust.width * scale, bust.height * scale), Image.NEAREST)
+    out = Image.new("RGBA", (PORTRAIT, PORTRAIT), (0, 0, 0, 0))
+    out.alpha_composite(big, ((PORTRAIT - big.width) // 2, (PORTRAIT - big.height) // 2))
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="assets/sprites/npcs/rat_patrol_junction/overworld.png")
+    ap.add_argument("--portrait-out", default="assets/sprites/portraits/npcs/rat_patrol_junction.png")
     args = ap.parse_args()
-    out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    build().save(out)
-    print(f"wrote {out}")
+    sheet = build()
+    for path, image in ((Path(args.out), sheet), (Path(args.portrait_out), portrait(sheet))):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        image.save(path)
+        print(f"wrote {path}")
 
 
 if __name__ == "__main__":
