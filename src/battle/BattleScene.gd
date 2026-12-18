@@ -2044,6 +2044,7 @@ func _add_name_plate(sprite: AnimatedSprite2D, label: Label) -> void:
 		return
 	var plate := Panel.new()
 	plate.name = "NamePlate"
+	plate.add_to_group(Toast.NAMEPLATE_GROUP)
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
 	style.bg_color = NAME_PLATE_COLOR
