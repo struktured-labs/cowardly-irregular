@@ -34,14 +34,14 @@ func _init() -> void:
 		1: [
 			"MMMMMMMMMMMMMMMMMMMM",
 			"MU.....MMMMMMMMMMMMM",
-			"MMMMMM.MMMMMMMMMMMMM",
+			"MMM....MMMMMMMMMMMMM",
 			"MMMMMM.......MMMMMMM",
 			"MMMMMMMMMMMM.MMMMMMM",
 			"MM.........M.MMMMMMM",
 			"MM.MMMMMMM.M.MMMMMMM",
 			"MM.M.....M.M.......M",
 			"MM.M.....M.MMMMMMM.M",
-			"MM.M.....M.........M",
+			"MM.M....TM.........M",
 			"MM.MMM.MMMMMMMMM.M.M",
 			"MM...............M.M",
 			"MMMMMMMMMMMMMMMMMM.M",
@@ -53,13 +53,13 @@ func _init() -> void:
 			"MMMMMMMMMMMMMMMMMMMM",
 			"MMMMMMMMMMMMMMMMMMMM",
 			"MM.............U..MM",
-			"MM.MMMMMMMMMMMMMMMMM",
+			"MM.MMMMMMM....MMMMMM",
 			"MM.MMMMMMMMMMMMMMMMM",
 			"MM......MMMMMMMMMMMM",
 			"MMMMMMM.MMMMMMMMMMMM",
 			"MM..........MMMMMMMM",
 			"MM.MMMMMMMM.MMMMMMMM",
-			"MM.M......M.MMMMMMMM",
+			"MM.M.....TM.MMMMMMMM",
 			"MM.M......M.....MMMM",
 			"MM.M......MMMM..MMMM",
 			"MM.MMMM.MMMMMM..MMMM",
@@ -69,8 +69,8 @@ func _init() -> void:
 		],
 	}
 	floor_spawn_points = {
-		1: {"entrance": Vector2(2, 1)},
-		2: {"entrance": Vector2(14, 2)},
+		1: {"entrance": Vector2(5, 2)},
+		2: {"entrance": Vector2(12, 3)},
 	}
 	floor_encounter_pools = {
 		1: ["conveyor_gremlin", "toxic_sludge"],

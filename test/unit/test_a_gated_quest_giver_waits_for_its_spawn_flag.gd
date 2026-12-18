@@ -65,6 +65,8 @@ func _has_npc(n: Node, npc_id: String) -> bool:
 
 func _built_has(path: String, npc_id: String) -> bool:
 	var scene: Node = (load(path) as GDScript).new()
+	if "cave_id" in scene:
+		GameState.game_constants.erase(str(scene.cave_id) + "_floor")  # a dungeon builds its saved floor; the giver stands on floor 1
 	add_child_autofree(scene)
 	await get_tree().process_frame
 	return _has_npc(scene, npc_id)

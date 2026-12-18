@@ -404,7 +404,7 @@ const TUNNELS_HATCH_POS := Vector2(22 * TILE_SIZE, 17 * TILE_SIZE)
 
 
 func _add_tunnels_hatch(party: Variant = null) -> void:
-	spawn_points["from_tunnels"] = TUNNELS_HATCH_POS + Vector2(0, TILE_SIZE)
+	spawn_points["from_tunnels"] = Vector2(22 * TILE_SIZE, 18 * TILE_SIZE)  # inside the hatch's press box, one row south of it
 	if RivetRowTunnelsScene.party_holds_a_key(party if party is Array else _current_party()):
 		_add_interior_door("TunnelsHatch", "rivet_row_tunnels", "Enter Tunnels", TUNNELS_HATCH_POS)
 		return
