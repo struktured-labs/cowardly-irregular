@@ -114,6 +114,7 @@ func test_after_his_fix_he_answers_on_time() -> void:
 	assert_true(_qs._flag(CHIP), "the chip is obtained")
 	assert_eq(_qs.get_objective_index(QID), 3, "and the beacon goes on to the niche")
 	assert_false(_qs._flag(LATE), "an on-time chip is not the late path")
+	_qs._quests[QID]["dialogue"] = _real[QID]["dialogue"].duplicate(true)
 	assert_eq(_qs.completion_lines(QID), _real[QID]["dialogue"]["complete"], "so his turn-in is the on-time ending")
 
 
