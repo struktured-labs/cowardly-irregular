@@ -4,14 +4,6 @@ class_name RivetRowTunnelsScene
 ## Rivet Row's maintenance tunnels (W4): the map three W4 quests were written against. No boss; floor 1 runs hot, floor 2 is the older Cogsworth-era section.
 
 const _EXAMINE_PACK := "res://data/examine_texts.json"
-## Quest points: pack key -> [floor, cell, quest_id, the custom step's flag].
-const _QUEST_MARKS := {
-	"tunnels_scorch": [1, Vector2(4, 7), "world4_below_specification", "quest_world4_below_specification_problem_identified"],
-	"tunnels_message_tube": [1, Vector2(3, 5), "world4_form_exception_alpha", "quest_world4_form_exception_alpha_submitted"],
-	"tunnels_cool_section": [2, Vector2(7, 7), "world4_below_specification", "quest_world4_below_specification_cool_section_found"],
-	"tunnels_beacon_niche": [2, Vector2(15, 11), "world4_below_specification", "quest_world4_below_specification_beacon_placed"],
-	"tunnels_archive_placard": [2, Vector2(6, 10), "world4_the_watercolors", "quest_world4_the_watercolors_archive_reached"],
-}
 ## The Below Specification giver, at the hot section.
 const JUNCTION_ID := "rat_patrol_junction"
 const JUNCTION_MARK := [1, Vector2(6, 8)]
@@ -110,24 +102,38 @@ func _get_torch_tint() -> Color:
 func _setup_transitions_for_floor(floor_num: int) -> void:
 	super._setup_transitions_for_floor(floor_num)
 	var pack := _load_examine_pack()
-	for key in _QUEST_MARKS.keys():
-		var mark: Array = _QUEST_MARKS[key]
-		if int(mark[0]) != floor_num:
-			continue
-		var entry: Dictionary = pack.get(key, {}) if pack.get(key, {}) is Dictionary else {}
-		if str(entry.get("text", "")) == "":
-			push_warning("[%s] quest point '%s' has no authored text; placing nothing rather than a silent examine" % [cave_id, key])
-			continue
-		var point := QuestExaminePoint.new()
-		point.name = "Quest_" + str(key)
-		point.quest_id = str(mark[2])
-		point.flag = str(mark[3])
-		point.examine_text = str(entry.get("text", ""))
-		point.idle_text = str(entry.get("idle", ""))
-		point.position = _sign_position(Vector2i(mark[1] as Vector2), floor_num)
-		transitions.add_child(point)
-	if int(JUNCTION_MARK[0]) == floor_num:
+	match floor_num:
+		1:
+			_add_quest_point("world4_below_specification", "quest_world4_below_specification_problem_identified", "tunnels_scorch", Vector2(4, 7), pack, floor_num)
+			_add_quest_point("world4_form_exception_alpha", "quest_world4_form_exception_alpha_submitted", "tunnels_message_tube", Vector2(3, 5), pack, floor_num)
+		2:
+			_add_quest_point("world4_below_specification", "quest_world4_below_specification_cool_section_found", "tunnels_cool_section", Vector2(7, 7), pack, floor_num)
+			_add_quest_point("world4_below_specification", "quest_world4_below_specification_beacon_placed", "tunnels_beacon_niche", Vector2(15, 11), pack, floor_num)
+			_add_quest_point("world4_the_watercolors", "quest_world4_the_watercolors_archive_reached", "tunnels_archive_placard", Vector2(6, 10), pack, floor_num)
+	if int(JUNCTION_MARK[0]) == floor_num and _junction_is_out():
 		_place_junction(pack.get(JUNCTION_ID, {}) if pack.get(JUNCTION_ID, {}) is Dictionary else {}, floor_num)
+
+
+## One custom step's point; its words come from the examine pack under key.
+func _add_quest_point(quest_id: String, flag: String, key: String, cell: Vector2, pack: Dictionary, floor_num: int) -> void:
+	var entry: Dictionary = pack.get(key, {}) if pack.get(key, {}) is Dictionary else {}
+	if str(entry.get("text", "")) == "":
+		push_warning("[%s] quest point '%s' has no authored text; placing nothing rather than a silent examine" % [cave_id, key])
+		return
+	var point := QuestExaminePoint.new()
+	point.name = "Quest_" + key
+	point.quest_id = quest_id
+	point.flag = flag
+	point.examine_text = str(entry.get("text", ""))
+	point.idle_text = str(entry.get("idle", ""))
+	point.position = _sign_position(Vector2i(cell), floor_num)
+	transitions.add_child(point)
+
+
+## Below Specification's giver.spawn_flag: the rats appear after W4 chapter 2.
+func _junction_is_out() -> bool:
+	var gs = get_node_or_null("/root/GameState")
+	return gs != null and gs.is_story_flag_set("cutscene_flag_world4_chapter2_complete")
 
 
 func _place_junction(entry: Dictionary, floor_num: int) -> void:

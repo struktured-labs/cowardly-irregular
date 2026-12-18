@@ -17,6 +17,19 @@ const EXPECTED := {
 	"quest_world4_the_watercolors_archive_reached": "world4_the_watercolors",
 }
 
+var _saved_flags: Dictionary = {}
+var _saved_consts: Dictionary = {}
+
+
+func before_each() -> void:
+	_saved_flags = GameState.story_flags.duplicate(true)
+	_saved_consts = GameState.game_constants.duplicate(true)
+
+
+func after_each() -> void:
+	GameState.story_flags = _saved_flags.duplicate(true)
+	GameState.game_constants = _saved_consts.duplicate(true)
+
 
 func _cave() -> Node:
 	var vp := SubViewport.new()
@@ -55,6 +68,7 @@ func test_gameloop_builds_the_tunnels_map() -> void:
 
 
 func test_every_quest_point_and_the_giver_stand_where_the_entrance_can_walk() -> void:
+	GameState.set_story_flag("cutscene_flag_world4_chapter2_complete", true)
 	var cave = _cave()
 	await get_tree().process_frame
 	var tile: int = cave.TILE_SIZE

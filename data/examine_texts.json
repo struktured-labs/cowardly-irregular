@@ -322,14 +322,14 @@
       "scene": "rivet_row_tunnels",
       "prop": "junction",
       "name": "Clockwork Rat Patrol Junction",
-      "text": "TODO story: the junction's idle line (Below Specification's giver)."
+      "text": "TODO story: the junction's idle line, before the player has heard what Below Specification asks."
     },
     "tunnels_scorch": {
       "world": 4,
       "scene": "rivet_row_tunnels",
       "prop": "scorch",
       "name": "Scorch Mark",
-      "text": "TODO story: what the detonation scorch shows (problem identified).",
+      "text": "TODO story: what the detonation scorch shows, so the party understands the rats are overloading, not attacking.",
       "idle": "TODO story: a scorch mark on the hot tunnel wall."
     },
     "tunnels_message_tube": {
