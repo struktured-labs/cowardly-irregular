@@ -132,13 +132,27 @@ func _on_bindings_changed() -> void:
 func _on_joy_connection_changed(_device: int, _connected: bool) -> void:
 	if not is_inside_tree():
 		return
-	## ⛔ _build_ui frees EVERY child and the composer overlay IS one, so rebuilding under it would
-	## destroy the player's in-progress composition. Defer; the cancel path applies it, and the
-	## INSTALL path already reloads and rebuilds on its own.
-	if _rule_composer_overlay and is_instance_valid(_rule_composer_overlay):
+	## ⛔ _build_ui frees EVERY child, and the composer, the rename keyboard and the restore prompt are
+	## children: a rebuild under one destroyed it (and the name being typed). Defer; each close applies it.
+	if _modal_open():
 		_pad_change_pending = true
 		return
 	_build_ui()
+
+
+## The overlays _input yields to, the same set the autobattle editor's _modal_open guards.
+func _modal_open() -> bool:
+	for m in [_rule_composer_overlay, _keyboard, _reset_confirm]:
+		if m and is_instance_valid(m):
+			return true
+	return false
+
+
+## A pad change deferred under an overlay is applied once the last one closes.
+func _apply_pending_pad_change() -> void:
+	if _pad_change_pending and not _modal_open() and is_inside_tree():
+		_pad_change_pending = false
+		_build_ui()
 
 
 func setup(party_members: Array = []) -> void:
@@ -1985,9 +1999,8 @@ func _dismiss_composer() -> void:
 		_pad_change_pending = false
 		_build_ui()
 		_refresh_grid()
-	elif _pad_change_pending:
-		_pad_change_pending = false
-		_build_ui()
+	else:
+		_apply_pending_pad_change()
 
 
 func _open_rule_composer_overlay() -> void:
@@ -2125,6 +2138,7 @@ func _dismiss_reset_confirm() -> void:
 	if _reset_confirm and is_instance_valid(_reset_confirm):
 		_reset_confirm.queue_free()
 	_reset_confirm = null
+	_apply_pending_pad_change()
 
 
 ## Reports what it replaced -- a silent repair has the same shape as the defect it fixes.
@@ -2163,6 +2177,7 @@ func _on_profile_renamed(new_name: String) -> void:
 	if _keyboard:
 		_keyboard.queue_free()
 		_keyboard = null
+	_apply_pending_pad_change()
 
 	var profile_idx = AutogrindSystem.get_active_autogrind_profile_index()
 	if AutogrindSystem.rename_autogrind_profile(profile_idx, new_name):
@@ -2177,6 +2192,7 @@ func _on_rename_cancelled() -> void:
 	if _keyboard:
 		_keyboard.queue_free()
 		_keyboard = null
+	_apply_pending_pad_change()
 	SoundManager.play_ui("menu_close")
 
 
