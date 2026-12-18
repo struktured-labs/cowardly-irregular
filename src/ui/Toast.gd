@@ -33,6 +33,8 @@ const HINT_GROUP := &"tutorial_hints"
 const SPEECH_GROUP := &"battle_speech_bubbles"
 ## A seated bubble floats this far up over its hold, so a toast keeps clear of where it will be, not only where it is.
 const SPEECH_FLOAT_PX := 10.0
+## A battle nameplate (BattleScene._add_name_plate): a toast keeps off it when a row allows, never at the cost of a toast (cowir-main 35994).
+const NAMEPLATE_GROUP := &"battle_name_plates"
 
 
 ## The y of the first band [x, x+w) × `band_h` that overlaps no live toast and no HUD block already on screen; -1 if none
@@ -64,6 +66,22 @@ static func _free_y(band_h: float, x: float = 0.0, w: float = 1280.0, view_h: fl
 		if clear:
 			return y
 	return -1.0
+
+
+## Each shown battle nameplate's screen rect, with the HUD gap round it.
+static func _nameplate_rects(parent: Node) -> Array:
+	var out: Array = []
+	if parent == null or not parent.is_inside_tree():
+		return out
+	var vp: Viewport = parent.get_viewport()
+	for p in parent.get_tree().get_nodes_in_group(NAMEPLATE_GROUP):
+		var c := p as Control
+		if c == null or c.get_viewport() != vp or not c.is_visible_in_tree() or c.modulate.a <= 0.0:
+			continue
+		var r: Rect2 = c.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, c.size)
+		if r.has_area():
+			out.append(r.grow(HUD_GAP))
+	return out
 
 
 ## Every HUD block a toast must not land on: the reserved HUD (minimap, quest tracker, zone banner) and an open hint.
@@ -199,6 +217,10 @@ static func show(parent: Node, text: String, color: Color = DEFAULT_COLOR, hold_
 			text, HORIZONTAL_ALIGNMENT_CENTER, w, px).y)
 	var x: float = floorf((vp_size.x - w) / 2.0)
 	var blocks: Array = _hud_blocks(parent)
+	var y_clear := -1.0
+	var plates: Array = _nameplate_rects(parent)
+	if not plates.is_empty() and _active_layers.size() < MAX_STACK:
+		y_clear = _free_y(band_h, x, w, vp_size.y, blocks + plates, parent.get_viewport())
 
 	## A toast takes the first ROW whose band is clear of every live toast, by their recorded rects. The stack used to
 	## place by COUNT (`size() * row`), so once an older toast had faded the next one landed on a row still in use, and
@@ -209,7 +231,7 @@ static func show(parent: Node, text: String, color: Color = DEFAULT_COLOR, hold_
 		if is_instance_valid(oldest):
 			oldest.visible = false
 			oldest.queue_free()
-	var y: float = maxf(BASE_Y, _free_y(band_h, x, w, vp_size.y, blocks, parent.get_viewport()))
+	var y: float = y_clear if y_clear >= 0.0 else maxf(BASE_Y, _free_y(band_h, x, w, vp_size.y, blocks, parent.get_viewport()))
 
 	var layer := CanvasLayer.new()
 	layer.layer = 80
