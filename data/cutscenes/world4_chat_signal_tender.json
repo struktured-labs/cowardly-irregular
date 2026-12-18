@@ -28,7 +28,7 @@
           "portrait": "herta"
         },
         {
-          "speaker": "Line Worker",
+          "speaker": "Fighter",
           "text": "Why two bells?",
           "theme": "fighter",
           "portrait": "fighter"
@@ -49,7 +49,7 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Saboteur",
+          "speaker": "Rogue",
           "text": "You could do it with one bell and two lamps, actually.",
           "theme": "rogue",
           "portrait": "rogue"
@@ -61,7 +61,7 @@
           "portrait": "herta"
         },
         {
-          "speaker": "Saboteur",
+          "speaker": "Rogue",
           "text": "Redundant channel. Lamp and bell cross-verify. Fewer bell swings per shift. Your arm lasts longer.",
           "theme": "rogue",
           "portrait": "rogue"
@@ -73,7 +73,7 @@
           "portrait": "herta"
         },
         {
-          "speaker": "Saboteur",
+          "speaker": "Rogue",
           "text": "And I could do the job.",
           "theme": "rogue",
           "portrait": "rogue"
@@ -88,22 +88,22 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Union Agitator",
+          "speaker": "Mage",
           "text": "Don't.",
-          "theme": "rogue",
-          "portrait": "rogue"
+          "theme": "mage",
+          "portrait": "mage"
         },
         {
-          "speaker": "Saboteur",
+          "speaker": "Rogue",
           "text": "But—",
           "theme": "rogue",
           "portrait": "rogue"
         },
         {
-          "speaker": "Union Agitator",
+          "speaker": "Mage",
           "text": "Nineteen years of her arm. Don't.",
-          "theme": "rogue",
-          "portrait": "rogue"
+          "theme": "mage",
+          "portrait": "mage"
         }
       ]
     },

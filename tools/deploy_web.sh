@@ -109,7 +109,10 @@ WEB_AUDIO_KBPS="${WEB_AUDIO_KBPS:-24}"
 # now that music lives in sibling pcks and the ZIP can use itch's 500 MB total (measured
 # master-voice export: 390,687,346 B / 372.59 MiB extracted, under the 490 MB gate).
 # 32k @ 24000 remains the diet rung if a future library overflows the total.
-WEB_VOICE_KBPS="${WEB_VOICE_KBPS:-0}"
+# 2026-12-18 (struktured ruling 1, relayed by cowir-main, confirmed direct): web carries the SAME
+# voice as desktop at lower quality, so every boss line fits. 32k @ 24000: 2,836 clips 107.45 ->
+# 58.47 MB, both decode gates clean; Whisper on 62 clips heard 0.993 mean, same as master.
+WEB_VOICE_KBPS="${WEB_VOICE_KBPS:-32}"
 WEB_VOICE_AR="${WEB_VOICE_AR:-24000}"
 
 # Gate 3b-voice's bands: packed .oggvorbisstr bytes / staged tier bytes, per clip and median.

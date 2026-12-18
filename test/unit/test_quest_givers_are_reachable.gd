@@ -11,8 +11,8 @@ const NPC_SRC := "res://src/exploration/OverworldNPC.gd"
 ## counter-signature, a compression puzzle, an archive in maintenance tunnels that has no map).
 ## Placing them would ship startable-but-unfinishable quests — the W1 trap, on purpose.
 ## 2026-09-11 (cowir-story 239ba029): foreman/union_rep/dorrit/madame_orrery_w4 + firewall_attendant_w5 now have ids and left this list.
+## 2026-12-17: rat_patrol_junction is placed in RivetRowTunnels, the map it was waiting for.
 const AUTHORED_AHEAD := {
-	"rat_patrol_junction": "W4 — sited in rivet_row_tunnels, which exists as no map",
 }
 
 ## One NAMED member per resolution path — a count control passes on a sweep that resolved nothing.
@@ -257,8 +257,6 @@ func test_a_placed_giver_implies_every_talk_target_is_placed() -> void:
 ##   grows   -> a giver was placed ahead of its emitters again
 ##   shrinks -> someone built the mechanic; delete the line
 const DEAD_END_CUSTOM_STEPS := {
-	"world4_form_exception_alpha": "step 3 (submitted) = the legacy message tube in rivet_row_tunnels, which exists as NO SCRIPT under src/maps. Step 2 IS buildable — madame_orrery_w4 counter-signs and is placed in RivetRowVillage — but building step 2 alone moves the stall from obj 1 to obj 2. The map is the blocker, not the emitter.",
-	"world4_the_watercolors": "step 3 (archive_reached) = entering the LEGACY ARCHIVE, same absent rivet_row_tunnels. Tunnel ACCESS is itself gated on redundant_blueprint (Chain B W3) or cogsworth_calibration_key (Orrery W3), enforced at the door per the quest's notes. Step 2 is dorrit_w4 rumor dialogue and buildable; alone it only moves the stall.",
 }
 
 

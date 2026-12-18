@@ -1,5 +1,5 @@
 {
-  "description": "Environmental examine texts for props the player can interact with. 45 entries. `scene` is a REAL map id as TeleportMenu.MAP_IDS and GameLoop list them -- it was authored against the MUSIC BED namespace (village_harmonia) and re-keyed 2026-10-12, because a consumer that translated bed names to map ids would be a second source of truth for map identity. Each entry has a prop type, a display name, and the text shown on examine.",
+  "description": "Environmental examine texts for props the player can interact with. 51 entries. `scene` is a REAL map id as TeleportMenu.MAP_IDS and GameLoop list them -- it was authored against the MUSIC BED namespace (village_harmonia) and re-keyed 2026-10-12, because a consumer that translated bed names to map ids would be a second source of truth for map identity. Each entry has a prop type, a display name, and the text shown on examine.",
   "schema_version": 2,
   "examines": {
     "harmonia_well": {
@@ -316,6 +316,53 @@
       "prop": "quenching_corner",
       "name": "The Quenching Barrel",
       "text": "The barrel the smith drops hot steel into. The water is black and still faintly warm. Scale and cinder have settled at the bottom in a layer deep enough to stand a bar upright in, which means nobody has emptied it in a working lifetime."
+    },
+    "rat_patrol_junction": {
+      "world": 4,
+      "scene": "rivet_row_tunnels",
+      "prop": "junction",
+      "name": "Clockwork Rat Patrol Junction",
+      "text": "Wheel-tracks loop the junction floor, worn into the stone in tight circles. Somewhere close, a spring is ticking too fast."
+    },
+    "tunnels_scorch": {
+      "world": 4,
+      "scene": "rivet_row_tunnels",
+      "prop": "scorch",
+      "name": "Scorch Mark",
+      "text": "A palm-wide scorch on the hot wall, with bright brass beneath it: a mainspring that let go all at once. No tooth marks. No claw scratches. Nothing attacked anything here. Something ran too hot for too long, and broke.",
+      "idle": "A palm-wide scorch on the hot tunnel wall. The brass beneath it is still bright."
+    },
+    "tunnels_message_tube": {
+      "world": 4,
+      "scene": "rivet_row_tunnels",
+      "prop": "message_tube",
+      "name": "Legacy Message Tube",
+      "text": "A pneumatic tube stamped with a Cogsworth crest, older than the factory above it. The carrier still takes a folded form. You feed in Form Exception-Alpha, countersigned, and pull the lever. Far down the line, something old goes thunk, and keeps it.",
+      "idle": "A pneumatic message tube, older than the factory. Its brass mouth is polished, though nobody down here admits to using it."
+    },
+    "tunnels_cool_section": {
+      "world": 4,
+      "scene": "rivet_row_tunnels",
+      "prop": "cool_section",
+      "name": "Cogsworth-era Section",
+      "text": "The air changes. The rivets here are domed, not flat, and the vent grilles are cast iron, shaped like leaves. Cogsworth-era work. It breathes slowly, the way the old junction did, and it is cool enough to rest in.",
+      "idle": "Cast-iron grilles shaped like leaves, breathing slow, cool air. Older than anything above them."
+    },
+    "tunnels_beacon_niche": {
+      "world": 4,
+      "scene": "rivet_row_tunnels",
+      "prop": "beacon_niche",
+      "name": "Quiet Niche",
+      "text": "You seat Sprocket's chip in the niche and close the panel. It ticks slowly, a Brasston tick. For a while nothing happens. Then, from the hot tunnels behind you, a rat trundles in, slows, and sits down.",
+      "idle": "A small niche in the cool wall, behind a hinged brass panel. From inside, something may or may not be ticking."
+    },
+    "tunnels_archive_placard": {
+      "world": 4,
+      "scene": "rivet_row_tunnels",
+      "prop": "archive_placard",
+      "name": "LEGACY ARCHIVE — INACTIVE",
+      "text": "LEGACY ARCHIVE — INACTIVE. Behind it, a climate-controlled room. On the nearest rack, forty-seven flat frames, each wrapped, each tagged in the Director's hand: PENDING. The tags are dated across years. Someone checked on these every audit cycle and never once decided.",
+      "idle": "LEGACY ARCHIVE — INACTIVE. The only room down here that is kept cool on purpose."
     }
   }
 }

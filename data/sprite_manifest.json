@@ -6523,6 +6523,32 @@
         }
       },
       "source": "Derived T1 (no API spend): young_man_digital drawn twice per cell, the echo hue-shifted half a turn and stood one pixel behind -- tools/gen_race_condition_pair.py, struktured 2026-11-30 ('you decide'; main picked a figure that reads as two). T1: artist veto applies."
+    },
+    "rat_patrol_junction": {
+      "path": "res://assets/sprites/npcs/rat_patrol_junction/overworld.png",
+      "frame_width": 48,
+      "frame_height": 48,
+      "fps": 4,
+      "tier": "T1",
+      "animations": {
+        "walk_down": {
+          "row": 0,
+          "frames": 4
+        },
+        "walk_left": {
+          "row": 1,
+          "frames": 4
+        },
+        "walk_right": {
+          "row": 2,
+          "frames": 4
+        },
+        "walk_up": {
+          "row": 3,
+          "frames": 4
+        }
+      },
+      "source": "Drawn T1 in code (no API spend, no source image): a brass relay box with three wind-up rats, its 4 frames an idle (keys turn, the lamp blinks, a rat twitches); walk_right is walk_left mirrored -- tools/gen_rat_patrol_junction.py, for the W4 Rivet Row tunnels quest giver at overworld's request (2026-12-18, so it stops wearing Orrery's 'mysterious' look). T1: artist veto applies."
     }
   },
   "overworld_player_sheets": {

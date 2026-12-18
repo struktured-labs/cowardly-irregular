@@ -94,7 +94,7 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Form",
+          "speaker": "Fighter",
           "text": "We're going to try to stop this.",
           "theme": "fighter",
           "portrait": "fighter"
