@@ -429,6 +429,7 @@ func _ready() -> void:
 	_setup_typing_timer()
 	_build_ui()
 	visible = false
+	PadCaptionRefresh.watch(self, _refresh_hint_for_pad)
 
 
 func _exit_tree() -> void:
@@ -1334,13 +1335,24 @@ func _finish_typing() -> void:
 		# Enable scroll after typing so the player can read overflow
 		_text_label.scroll_active = true
 	if _advance_hint and is_instance_valid(_advance_hint):
-		_advance_hint.text = advance_hint_text()  # re-resolved per line: a pad plugged in mid-scene changes the cap
-		# A paged line must say so, or the player cannot tell a full box from a continued one.
-		if _pages.size() > 1:
-			_advance_hint.text = "%s  (%d/%d)" % [_advance_hint.text, _page_index + 1, _pages.size()]
-		_advance_hint.text += _backlog_hint_fragment()
-		_place_advance_hint()
+		_compose_advance_hint()
 		_advance_hint.visible = true
+
+
+func _compose_advance_hint() -> void:
+	_advance_hint.text = advance_hint_text()  # re-resolved per line: a pad plugged in mid-scene changes the cap
+	# A paged line must say so, or the player cannot tell a full box from a continued one.
+	if _pages.size() > 1:
+		_advance_hint.text = "%s  (%d/%d)" % [_advance_hint.text, _page_index + 1, _pages.size()]
+	_advance_hint.text += _backlog_hint_fragment()
+	_place_advance_hint()
+
+
+## A line can wait on a press for as long as the player likes: a pad plugged in, pulled or rebound meanwhile re-derives the shown hint.
+func _refresh_hint_for_pad() -> void:
+	if _advance_hint == null or not is_instance_valid(_advance_hint) or not _advance_hint.visible or _is_typing or _thinking:
+		return
+	_compose_advance_hint()
 
 
 func _advance_dialogue() -> void:
@@ -1667,6 +1679,8 @@ const PORTRAIT_SPRITES = {
 	## a fairy and a ghost both resolved to the young_man/young_woman name-hash pair.
 	"fairy": "res://assets/sprites/portraits/npcs/fairy.png",
 	"ghost": "res://assets/sprites/portraits/npcs/ghost.png",
+	## W4 tunnels quest giver: a relay box with wind-up rats, so no drawn human face (cut from its own sheet).
+	"rat_patrol_junction": "res://assets/sprites/portraits/npcs/rat_patrol_junction.png",
 }
 
 ## Named-principal + archetype → existing procedural fallback. Any key here without a PNG on disk renders via the mapped procedural until cowir-sprites' art lands (matches the pre-fix visual so nothing regresses on interim frames).

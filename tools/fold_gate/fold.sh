@@ -14,7 +14,8 @@
 # Each tip is merged only if the announced sha is ON origin/lane/<branch> (the READYed commit is merged
 # even when the branch has moved on since), and its three-dot diff deletes nothing undeclared (a stale tree reverts a release that
 # way, .681). A conflicting merge is aborted and reported, never committed. Exit 0 = every tip merged;
-# 1 = some tip was skipped (the fold still exists, built from the rest, so read the report); 2 = usage.
+# 1 = some tip was skipped (the fold still exists, built from the rest, but NO gate scripts are written unless
+#     FOLD_GATE_PARTIAL=1, so chain_when_quiet cannot gate it by accident); 2 = usage.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ## FOLD_REPO points the fold at another checkout (fold_selftest.sh uses a throwaway worktree).
@@ -92,5 +93,11 @@ TRAILER="Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: ${CLAUDE_SESSION_URL:-https://claude.ai/code/session_0138SrA9DzyyHhWtSHVMBT8x}"
 git commit -qam "chore: bump to v$NEXT" -m "$TRAILER" || exit 2
 echo "fold v$NEXT @ $(git rev-parse --short HEAD) · deletions vs main: $(git diff --name-status origin/main...HEAD | grep -c '^D')"
+## A skipped tip leaves no gate scripts, so chain_when_quiet refuses (.917: a gate launched on a 6-of-7 fold).
+if [ "$SKIPPED" != 0 ] && [ -z "${FOLD_GATE_PARTIAL:-}" ]; then
+  rm -f "tmp/chain$NNN.sh" "tmp/gate$NNN.sh" "tmp/rungate$NNN.sh" "tmp/wedgewatch$NNN.sh"
+  echo "fold.sh: gate scripts NOT written — a tip was skipped; fix or drop it and rebuild (FOLD_GATE_PARTIAL=1 gates this fold as is)"
+  exit 1
+fi
 tools/fold_gate/make.sh "$NNN" || exit 2
 exit "$SKIPPED"

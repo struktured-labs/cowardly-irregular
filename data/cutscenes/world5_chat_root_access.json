@@ -28,7 +28,7 @@
           "portrait": "mysterious"
         },
         {
-          "speaker": "Debugger",
+          "speaker": "Mage",
           "text": "Okay. What do you do, mostly?",
           "theme": "mage",
           "portrait": "mage"
@@ -55,7 +55,7 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Debugger",
+          "speaker": "Mage",
           "text": "What stops you from using them to leave?",
           "theme": "mage",
           "portrait": "mage"
@@ -88,7 +88,7 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Admin",
+          "speaker": "Fighter",
           "text": "That's the most horrifying thing anyone has said to me this month.",
           "theme": "fighter",
           "portrait": "fighter"
@@ -100,7 +100,7 @@
           "portrait": "mysterious"
         },
         {
-          "speaker": "Admin",
+          "speaker": "Fighter",
           "text": "...Yes.",
           "theme": "fighter",
           "portrait": "fighter"

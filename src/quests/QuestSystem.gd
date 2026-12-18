@@ -352,6 +352,18 @@ const DIALOGUE_EMITTERS: Dictionary = {
 ## Choice emitters: the current custom objective authors `choices` (label, optional requires_item, lines, optional sets); the player
 ## picks one at this NPC, its lines play, its `sets` variant flag and the step's flag are set. Cancel leaves the step open.
 const CHOICE_EMITTERS: Dictionary = {
+	"madame_orrery_w4": [
+		{"quest": "world4_form_exception_alpha", "flag": "quest_world4_form_exception_alpha_countersigned"},
+	],
+	"union_rep_w4": [
+		{"quest": "world4_form_exception_alpha", "flag": "quest_world4_form_exception_alpha_countersigned"},
+	],
+	"sprocket_brasston": [
+		{"quest": "world4_below_specification", "flag": "quest_world4_below_specification_beacon_obtained"},
+	],
+	"dorrit_w4": [
+		{"quest": "world4_the_watercolors", "flag": "quest_world4_the_watercolors_archive_located"},
+	],
 	"last_shopkeeper_w6": [
 		{"quest": "world6_the_last_thing", "flag": "quest_world6_the_last_thing_items_recalled"},
 	],
@@ -495,6 +507,8 @@ func giver_business_kind(npc_id: String) -> String:
 		var req: String = obj.get("required_flag", "")
 		if req == "" or _flag(req):
 			return "talk"
+	if has_open_choice(npc_id):
+		return "talk"
 	return ""
 
 
@@ -544,7 +558,8 @@ func run_giver_dialogue(npc_id: String, npc: Node) -> void:
 	var dlg: Dictionary = q.get("dialogue", {})
 
 	if is_offerable(qid):
-		# An offer must not swallow OTHER quests' business here — this is the only notify_talk on the offer path
+		# An offer must not swallow OTHER quests' business here — a choice another quest asks at this NPC, then its talk
+		await _run_choice_emitter(npc_id, npc)
 		var other_qid := notify_talk(npc_id)
 		if other_qid != "":
 			await run_completion_dialogue(other_qid, npc)
@@ -663,13 +678,17 @@ func _run_choice_emitter(npc_id: String, npc: Node) -> bool:
 			return await _run_beats(qid, flag, obj, npc)
 		var offered: Array = []
 		var labels: Array = []
+		var addressed := 0
 		for c in obj.get("choices", []):
-			var need: String = str(c.get("requires_item", ""))
-			if need == "" or _holds_item(need):
+			if not _choice_addressed_to(c, npc_id):
+				continue
+			addressed += 1
+			if _choice_open(c):
 				offered.append(c)
 				labels.append(str(c.get("label", "")))
 		if offered.is_empty():
-			push_warning("[QuestSystem] %s: no authored choice is open to this party, so %s cannot be set" % [qid, flag])
+			if addressed > 0:
+				push_warning("[QuestSystem] %s: no authored choice is open to this party, so %s cannot be set" % [qid, flag])
 			continue
 		var i: int = labels.find(await _present_choices(npc, "QuestChoice", labels))
 		if i < 0:
@@ -685,6 +704,46 @@ func _run_choice_emitter(npc_id: String, npc: Node) -> bool:
 		notify_flag(flag)
 		return true
 	return false
+
+
+## A choice with `at_npc` is asked only at that NPC; one without is asked at every NPC its quest lists in CHOICE_EMITTERS.
+func _choice_addressed_to(c: Dictionary, npc_id: String) -> bool:
+	var at: String = str(c.get("at_npc", ""))
+	return at == "" or at == npc_id
+
+
+## Open when the party holds `requires_item`, has `requires_flag`, and lacks `unless_flag` (each optional).
+func _choice_open(c: Dictionary) -> bool:
+	var item: String = str(c.get("requires_item", ""))
+	if item != "" and not _holds_item(item):
+		return false
+	var need: String = str(c.get("requires_flag", ""))
+	if need != "" and not _flag(need):
+		return false
+	var bar: String = str(c.get("unless_flag", ""))
+	return bar == "" or not _flag(bar)
+
+
+## True when a CHOICE_EMITTERS step is current and this NPC has a choice open for it now (markerless quests excluded).
+func has_open_choice(npc_id: String) -> bool:
+	for emitter in CHOICE_EMITTERS.get(npc_id, []):
+		var qid: String = emitter["quest"]
+		if get_state(qid) != "active" or _flag(emitter["flag"]) or bool(get_quest(qid).get("markerless", false)):
+			continue
+		var obj: Dictionary = _objective(get_quest(qid), get_objective_index(qid))
+		if obj.get("type", "") != "custom" or obj.get("required_flag", "") != emitter["flag"]:
+			continue
+		if obj.has("beats"):
+			return true
+		for c in obj.get("choices", []):
+			if _choice_addressed_to(c, npc_id) and _choice_open(c):
+				return true
+	return false
+
+
+## The choice path for an NPC with no giver business of its own; true when a choice was taken.
+func run_open_choice(npc_id: String, npc: Node) -> bool:
+	return await _run_choice_emitter(npc_id, npc)
 
 
 ## A choice's own keepsake (`grants_item`), given and announced the moment it is chosen, not at the turn-in.

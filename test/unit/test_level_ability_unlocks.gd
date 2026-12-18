@@ -103,6 +103,8 @@ func test_game_loop_wires_ability_learned_listener() -> void:
 
 func test_game_loop_toasts_on_ability_learned() -> void:
 	var body := _body_of(GAME_LOOP, "_on_party_ability_learned")
+	assert_true(body.contains("_queue_learned_toast"), "handler must queue the unlock toast")
+	body = _body_of(GAME_LOOP, "_flush_learned_toasts") + _body_of(GAME_LOOP, "learned_toast_text")
 	assert_true(body.contains("Toast.show"),
 		"handler must Toast the unlock — without it the player has no idea they got something new")
 	assert_true(body.contains("learned"),

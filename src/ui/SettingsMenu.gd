@@ -86,6 +86,8 @@ const BATTLE_FX_FLAGS := [
 ]
 var dash_always_on: bool = false  # Item 9: dash without holding the button
 var llm_enabled: bool = not OS.has_feature("web")  # Wave C: dynamic dialogue toggle (off by default on web)
+## The master switch: LLMService.is_available() is false without it; test_dynamic_dialogue_says_it_is_the_master_switch.
+const DYNAMIC_DIALOGUE_DESCRIPTION := "Master switch for every LLM feature: NPC talk, boss lines, and each LLM option below need it ON"
 var boss_llm_strategy_enabled: bool = false  # Phase 1 boss-AI strategic-intent toggle (opt-in)
 ## Names exactly BattleManager's strategy allowlist; test_the_boss_strategy_setting_names_its_bosses derives it.
 const BOSS_STRATEGY_DESCRIPTION := "Mordaine and the four W1 dragons pick phase posture via LLM (needs Dynamic Dialogue ON)"
@@ -93,6 +95,8 @@ var party_llm_dialogue_enabled: bool = false  # Party LLM combat-line toggle (op
 var llm_custom_backend_enabled: bool = false  # tick 40: BYOK master switch (opt-in; web build hides entirely)
 ## Names every rebalance trigger GameLoop fires; test_a_rebalance_says_when_it_runs derives that set.
 const REBALANCE_DESCRIPTION := "Proposes difficulty nudges after wipes, boss wins, level-ups and new areas (needs Dynamic Dialogue ON)"
+## Every provider it names is a BYOKConfigPanel preset; test_the_byok_setting_says_what_it_is.
+const BYOK_DESCRIPTION := "Use your own LLM server or API key: OpenAI, OpenRouter, Groq, local Ollama and more. Set it up in 'Configure BYOK' below."
 var llm_rebalance_enabled: bool = false  # tick 42: LLM-guided rebalance daemon (opt-in)
 var debug_all_pcs_unlocked: bool = false  # Bypass spotlight gates; only visible when debug_log_enabled
 var dev_full_kits: bool = false  # Item 18: grant all level-gated abilities to the party (testing)
@@ -554,7 +558,7 @@ func _build_ui() -> void:
 	var llm_idx: int = _settings_items.size()
 	var llm_item = _create_toggle_setting(
 		"Dynamic Dialogue (experimental)",
-		"Let an LLM steer NPC conversation lines",
+		DYNAMIC_DIALOGUE_DESCRIPTION,
 		llm_enabled,
 		llm_idx
 	)
@@ -599,7 +603,7 @@ func _build_ui() -> void:
 		var byok_idx: int = _settings_items.size()
 		var byok_item = _create_toggle_setting(
 			"Custom LLM Backend / BYOK (experimental)",
-			"Use a custom HTTPBackend (OpenAI / Ollama). Enter URL + model + key via 'Configure BYOK' below.",
+			BYOK_DESCRIPTION,
 			llm_custom_backend_enabled,
 			byok_idx
 		)

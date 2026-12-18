@@ -28,7 +28,7 @@
           "portrait": "shopkeeper"
         },
         {
-          "speaker": "Daemon",
+          "speaker": "Cleric",
           "text": "My... what?",
           "theme": "cleric",
           "portrait": "cleric"
@@ -40,7 +40,7 @@
           "portrait": "shopkeeper"
         },
         {
-          "speaker": "Daemon",
+          "speaker": "Cleric",
           "text": "I'm not sure I have either of those problems.",
           "theme": "cleric",
           "portrait": "cleric"
@@ -67,7 +67,7 @@
           "portrait": "shopkeeper"
         },
         {
-          "speaker": "Debugger",
+          "speaker": "Mage",
           "text": "Those are not medications.",
           "theme": "mage",
           "portrait": "mage"
@@ -94,7 +94,7 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Payload",
+          "speaker": "Rogue",
           "text": "Does any of this work?",
           "theme": "rogue",
           "portrait": "rogue"
@@ -112,7 +112,7 @@
           "portrait": "shopkeeper"
         },
         {
-          "speaker": "Admin",
+          "speaker": "Fighter",
           "text": "...What's the advice?",
           "theme": "fighter",
           "portrait": "fighter"

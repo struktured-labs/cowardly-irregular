@@ -53,6 +53,7 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_STOP
 	_build()
 	MenuMouseHelper.add_right_click_cancel(self, _close)
+	PadCaptionRefresh.watch(self, _refresh_footer_for_pad)
 
 
 ## The map image as the player is allowed to see it: terrain where explored, fog elsewhere, landmark pixels painted over.
@@ -320,6 +321,20 @@ func _place_name(lbl: Label, dot_px: float, bounds: Rect2, taken: Array[Rect2]) 
 func footer_text() -> String:
 	return "↑↓←→ Pan   %s / %s / Wheel: Zoom   %s / RClick: Close" % [InputProfileManager.hint_for_action("battle_defer"),
 		InputProfileManager.hint_for_action("battle_advance"), InputProfileManager.hint_for_action("ui_cancel")]
+
+
+## Re-derives the footer when the pad changes and keeps the map above it; the view itself is not rebuilt.
+func _refresh_footer_for_pad() -> void:
+	if not is_instance_valid(_footer) or not is_instance_valid(_frame):
+		return
+	_footer.text = footer_text()
+	var vp := get_viewport_rect().size
+	if vp.x <= 0:
+		vp = Vector2(1280, 720)
+	var footer_h := ceilf(_footer.get_combined_minimum_size().y)
+	_footer.position = Vector2(24, vp.y - 12 - footer_h)
+	_frame.size.y = maxf(64.0, _footer.position.y - 8 - _frame.position.y)
+	_layout()
 
 
 func set_zoom(i: int) -> void:

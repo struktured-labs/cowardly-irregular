@@ -334,7 +334,9 @@ func test_a_withheld_quest_is_fully_unemittable() -> void:
 		qf = qd.get_next()
 	qd.list_dir_end()
 
-	assert_gt(withheld, 0, "VOID: no quest carries wiring_pending, so this arm examined nobody")
+	if withheld == 0:
+		pending("no quest carries wiring_pending (the last two shipped 2026-12-18); this expiry judges the next one")
+		return
 	gut.p("  %d withheld quests · %d custom flags · %d emittable (strict) · %d mentioned (broad)" % [
 		withheld, flags, stale.size(), mentioned])
 	assert_eq(stale, [], "every custom flag of these quests can now be notified — drop "

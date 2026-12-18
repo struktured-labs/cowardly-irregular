@@ -36,7 +36,7 @@
           "portrait": "masterite_warden_industrial"
         },
         {
-          "speaker": "Line Worker",
+          "speaker": "Fighter",
           "text": "We don't have one.",
           "theme": "fighter",
           "portrait": "fighter"
@@ -48,7 +48,7 @@
           "portrait": "masterite_warden_industrial"
         },
         {
-          "speaker": "Chem Tech",
+          "speaker": "Mage",
           "text": "What's in the other thirteen sections?",
           "theme": "mage",
           "portrait": "mage"

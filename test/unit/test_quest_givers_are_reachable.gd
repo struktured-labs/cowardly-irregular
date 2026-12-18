@@ -257,8 +257,6 @@ func test_a_placed_giver_implies_every_talk_target_is_placed() -> void:
 ##   grows   -> a giver was placed ahead of its emitters again
 ##   shrinks -> someone built the mechanic; delete the line
 const DEAD_END_CUSTOM_STEPS := {
-	"world4_form_exception_alpha": "step 2 (countersigned) = madame_orrery_w4's counter-signature, which nothing emits yet (cowir-story, stacked on the tunnels branch). Step 3, the legacy message tube, is built in RivetRowTunnels; building it alone moved the stall from obj 3 to obj 2.",
-	"world4_the_watercolors": "step 2 (archive_located) = dorrit_w4's archive rumor, which nothing emits yet (cowir-story, stacked on the tunnels branch). Step 3, the LEGACY ARCHIVE, is built in RivetRowTunnels; building it alone moved the stall from obj 3 to obj 2.",
 }
 
 
