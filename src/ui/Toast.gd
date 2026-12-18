@@ -35,6 +35,8 @@ const SPEECH_GROUP := &"battle_speech_bubbles"
 const SPEECH_FLOAT_PX := 10.0
 ## A battle nameplate (BattleScene._add_name_plate): a toast keeps off it when a row allows, never at the cost of a toast (cowir-main 35994).
 const NAMEPLATE_GROUP := &"battle_name_plates"
+## Every open Win98Menu (it joins this in _ready): a toast keeps off the menu being chosen from, on the same soft terms.
+const MENU_GROUP := &"win98_menus"
 
 
 ## The y of the first band [x, x+w) × `band_h` that overlaps no live toast and no HUD block already on screen; -1 if none
@@ -68,13 +70,13 @@ static func _free_y(band_h: float, x: float = 0.0, w: float = 1280.0, view_h: fl
 	return -1.0
 
 
-## Each shown battle nameplate's screen rect, with the HUD gap round it.
-static func _nameplate_rects(parent: Node) -> Array:
+## Each shown nameplate's and open menu's screen rect, with the HUD gap round it.
+static func _soft_rects(parent: Node) -> Array:
 	var out: Array = []
 	if parent == null or not parent.is_inside_tree():
 		return out
 	var vp: Viewport = parent.get_viewport()
-	for p in parent.get_tree().get_nodes_in_group(NAMEPLATE_GROUP):
+	for p in parent.get_tree().get_nodes_in_group(NAMEPLATE_GROUP) + parent.get_tree().get_nodes_in_group(MENU_GROUP):
 		var c := p as Control
 		if c == null or c.get_viewport() != vp or not c.is_visible_in_tree() or c.modulate.a <= 0.0:
 			continue
@@ -218,7 +220,7 @@ static func show(parent: Node, text: String, color: Color = DEFAULT_COLOR, hold_
 	var x: float = floorf((vp_size.x - w) / 2.0)
 	var blocks: Array = _hud_blocks(parent)
 	var y_clear := -1.0
-	var plates: Array = _nameplate_rects(parent)
+	var plates: Array = _soft_rects(parent)
 	if not plates.is_empty() and _active_layers.size() < MAX_STACK:
 		y_clear = _free_y(band_h, x, w, vp_size.y, blocks + plates, parent.get_viewport())
 

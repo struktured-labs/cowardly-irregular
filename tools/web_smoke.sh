@@ -42,6 +42,25 @@ resolve_playwright() {
     return 4
 }
 
+# The MODULE is found above; the BROWSERS are a second lookup, and Playwright does it itself:
+# PLAYWRIGHT_BROWSERS_PATH, else ${XDG_CACHE_HOME:-$HOME/.cache}/ms-playwright. A caller that
+# sandboxes XDG_CACHE_HOME (the lane rule for every gate run) hid the real install, and gate 5 died
+# "Executable doesn't exist at <sandbox>/ms-playwright/..." -- twice on #913's export (cowir-deploy,
+# 2026-12-18), a red about the sandbox, not the build. Prints a dir to export, or nothing.
+#   nothing: PLAYWRIGHT_BROWSERS_PATH already set (the caller's word wins), or the default exists,
+#            or no fallback exists either (Playwright then fails with its own message, as before).
+#   $HOME/.cache/ms-playwright: the default is missing only because XDG_CACHE_HOME moved it.
+resolve_browsers() {
+    [ -n "${PLAYWRIGHT_BROWSERS_PATH:-}" ] && return 0
+    local def="${XDG_CACHE_HOME:-$HOME/.cache}/ms-playwright" real="$HOME/.cache/ms-playwright"
+    [ -d "$def" ] && return 0
+    if [ "$def" != "$real" ] && [ -d "$real" ]; then
+        echo "[WEB-SMOKE] browsers: $def is absent (XDG_CACHE_HOME is sandboxed); using $real" >&2
+        printf '%s\n' "$real"
+    fi
+    return 0
+}
+
 # start_server PORT DIR -> sets SERVER (pid) and BOUND (port). 0 = THIS process listens on BOUND · 4 = it
 # never did. It used to be `server & sleep 1` and then load the page: when the port was already held, the
 # server died on EADDRINUSE, the other listener answered, and the smoke booted SOMEONE ELSE'S build
@@ -115,6 +134,25 @@ selftest() {
     out="$(resolve_playwright 2>/dev/null)" && rc=0 || rc=$?
     check "this machine" 0 "$rc" "(${out:-none})"
 
+    # 5b. THE BROWSERS LOOKUP. Exact expected output per arm (a dir, or nothing), so an arm that
+    #     prints the wrong dir reds as loudly as one that prints none. Arm "sandboxed" is the one the
+    #     change exists for; the other four pin that it never overrides a lookup that already works.
+    mkdir -p "$tmp/bh/.cache/ms-playwright" "$tmp/bh_none" "$tmp/xc_empty" "$tmp/xc_has/ms-playwright"
+    bcheck() { # label expected actual
+        if [ "$2" = "$3" ]; then pass=$((pass + 1)); echo "  ok    browsers ${1} -> '${3}'"
+        else fail=$((fail + 1)); echo "  FAIL  browsers ${1} -> '${3}', expected '${2}'" >&2; fi
+    }
+    bcheck "sandboxed cache, real install" "$tmp/bh/.cache/ms-playwright" \
+        "$(env -u PLAYWRIGHT_BROWSERS_PATH HOME="$tmp/bh" XDG_CACHE_HOME="$tmp/xc_empty" bash -c "$(declare -f resolve_browsers); resolve_browsers" 2>/dev/null)"
+    bcheck "caller's PLAYWRIGHT_BROWSERS_PATH wins" "" \
+        "$(PLAYWRIGHT_BROWSERS_PATH=/x HOME="$tmp/bh" XDG_CACHE_HOME="$tmp/xc_empty" bash -c "$(declare -f resolve_browsers); resolve_browsers" 2>/dev/null)"
+    bcheck "sandbox that holds its own browsers" "" \
+        "$(env -u PLAYWRIGHT_BROWSERS_PATH HOME="$tmp/bh" XDG_CACHE_HOME="$tmp/xc_has" bash -c "$(declare -f resolve_browsers); resolve_browsers" 2>/dev/null)"
+    bcheck "XDG_CACHE_HOME unset" "" \
+        "$(env -u PLAYWRIGHT_BROWSERS_PATH -u XDG_CACHE_HOME HOME="$tmp/bh" bash -c "$(declare -f resolve_browsers); resolve_browsers" 2>/dev/null)"
+    bcheck "sandboxed, no real install either" "" \
+        "$(env -u PLAYWRIGHT_BROWSERS_PATH HOME="$tmp/bh_none" XDG_CACHE_HOME="$tmp/xc_empty" bash -c "$(declare -f resolve_browsers); resolve_browsers" 2>/dev/null)"
+
     # 6. THE SERVER OWNS ITS PORT. Port 0: it binds a free port and serves OUR directory (a marker file
     #    read back over HTTP, so "something answered" cannot pass for "our server answered").
     mkdir -p "$tmp/www"; echo "smoke-$$-marker" > "$tmp/www/marker.txt"
@@ -150,6 +188,8 @@ esac
 
 PORT="${1:-0}"   # 0 = a free port the OS picks (was a fixed 8371)
 PW_DIR="$(resolve_playwright)" || exit $?
+_PW_BROWSERS="$(resolve_browsers)"
+[ -n "$_PW_BROWSERS" ] && export PLAYWRIGHT_BROWSERS_PATH="$_PW_BROWSERS"
 mkdir -p tmp
 SERVER=""; BOUND=""
 trap '[ -n "$SERVER" ] && kill "$SERVER" 2>/dev/null || true' EXIT

@@ -38,6 +38,7 @@ func test_each_dungeon_names_its_theme() -> void:
 		"res://src/maps/dungeons/SuburbanUnderground.gd": "drain",
 		"res://src/maps/dungeons/SteampunkMechanism.gd": "steam",
 		"res://src/maps/dungeons/AssemblyCore.gd": "steam",
+		"res://src/maps/dungeons/RivetRowTunnels.gd": "steam",
 		"res://src/maps/dungeons/CastleHarmonia.gd": "castle",
 	}
 	for path in want:
