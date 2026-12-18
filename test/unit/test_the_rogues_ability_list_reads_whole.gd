@@ -39,10 +39,15 @@ func _secondaries() -> Array:
 
 ## A level-99 Rogue, so every level unlock is in the list, borrowing `secondary`'s kit when one is named.
 func _rogue(secondary: String) -> Combatant:
+	return _actor("rogue", secondary)
+
+
+## A level-99 `job`, so every one of its own level unlocks is in its list.
+func _actor(job_id: String, secondary: String = "") -> Combatant:
 	var c := Combatant.new()
 	autofree(c)
-	c.combatant_name = "Rogue"
-	c.job = (JobSystem.jobs["rogue"] as Dictionary).duplicate(true)
+	c.combatant_name = job_id.capitalize()
+	c.job = (JobSystem.jobs[job_id] as Dictionary).duplicate(true)
 	c.job_level = 99
 	if secondary != "":
 		c.secondary_job = JobSystem.jobs[secondary]
@@ -207,6 +212,33 @@ func test_the_rogues_battle_list_reads_whole_with_any_secondary_at_any_size() ->
 			await get_tree().process_frame
 	assert_eq(judged, _presets().size() * _secondaries().size(), "CONTROL: every size and kit was judged")
 	assert_eq(faults, [], "the Rogue's Ability list:\n%s" % "\n".join(PackedStringArray(faults)))
+
+
+## adhoc 36047: a borrowed secondary is only that job's BASE kit; its own level unlocks (Summoner's "Summon Surge Protector") are its
+## primary's. Ruling 8 is "names fit", so every job's own level-99 list is judged too, at every size.
+func test_every_jobs_own_list_reads_whole_at_any_size() -> void:
+	var faults: Array = []
+	var judged := 0
+	var longest := ""
+	for s in _presets():
+		for job_id in _secondaries():
+			if job_id == "":
+				continue
+			var actor := _actor(job_id)
+			var opened: Array = await _open(actor, float(s))
+			if opened.size() != 2:
+				faults.append("%s at %s: the list did not open" % [job_id, s])
+				continue
+			judged += 1
+			for item in (opened[1] as Win98Menu).menu_items:
+				var l := str((item as Dictionary).get("label", ""))
+				if l.length() > longest.length():
+					longest = l
+			faults.append_array(_faults(opened[0], opened[1], "%d%% %s" % [int(roundf(float(s) * 100.0)), job_id]))
+			(opened[0] as Win98Menu).force_close()
+	assert_eq(judged, _presets().size() * (_secondaries().size() - 1), "CONTROL: every job's own list was judged at every size")
+	assert_gt(longest.length(), 30, "CONTROL: the corpus holds a long name (%s)" % longest)
+	assert_eq(faults, [], "every job's own Ability list:\n%s" % "\n".join(PackedStringArray(faults)))
 
 
 ## Each ability's target list opens beside the Ability list, on screen and clear of it.
