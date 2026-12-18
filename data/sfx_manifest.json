@@ -33462,7 +33462,7 @@
     "hero_line_rogue_0159": {
       "description": "Saboteur voiced dialogue (world4_chat_signal_tender)",
       "file": "assets/audio/sfx/hero_line_rogue_0159.ogg",
-      "speaker": "Saboteur",
+      "speaker": "Rogue",
       "line": "You could do it with one bell and two lamps, actually.",
       "spoken": "You could do it with one bell and two lamps, actually.",
       "source_sha": "3648cb59f91e08b3",
@@ -33476,7 +33476,7 @@
     "hero_line_rogue_0160": {
       "description": "Saboteur voiced dialogue (world4_chat_signal_tender)",
       "file": "assets/audio/sfx/hero_line_rogue_0160.ogg",
-      "speaker": "Saboteur",
+      "speaker": "Rogue",
       "line": "Redundant channel. Lamp and bell cross-verify. Fewer bell swings per shift. Your arm lasts longer.",
       "spoken": "Redundant channel. Lamp and bell cross-verify. Fewer bell swings per shift. Your arm lasts longer.",
       "source_sha": "10d81d590fed3163",
@@ -33490,7 +33490,7 @@
     "hero_line_rogue_0161": {
       "description": "Saboteur voiced dialogue (world4_chat_signal_tender)",
       "file": "assets/audio/sfx/hero_line_rogue_0161.ogg",
-      "speaker": "Saboteur",
+      "speaker": "Rogue",
       "line": "And I could do the job.",
       "spoken": "And I could do the job.",
       "source_sha": "c6013e5b9da0a2b3",
@@ -33504,7 +33504,7 @@
     "hero_line_rogue_0162": {
       "description": "Saboteur voiced dialogue (world4_chat_signal_tender)",
       "file": "assets/audio/sfx/hero_line_rogue_0162.ogg",
-      "speaker": "Saboteur",
+      "speaker": "Rogue",
       "line": "But—",
       "spoken": "But—",
       "source_sha": "4393f45900b10a5b",

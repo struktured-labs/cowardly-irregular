@@ -22,25 +22,25 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Union Agitator",
+          "speaker": "Rogue",
           "text": "Take one. It's free.",
           "theme": "rogue",
           "portrait": "rogue"
         },
         {
-          "speaker": "Line Worker",
+          "speaker": "Fighter",
           "text": "Is it approved?",
           "theme": "fighter",
           "portrait": "fighter"
         },
         {
-          "speaker": "Union Agitator",
+          "speaker": "Rogue",
           "text": "...",
           "theme": "rogue",
           "portrait": "rogue"
         },
         {
-          "speaker": "Union Agitator",
+          "speaker": "Rogue",
           "text": "I'm going to need you to take one.",
           "theme": "rogue",
           "portrait": "rogue"
@@ -63,25 +63,25 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Line Worker",
+          "speaker": "Fighter",
           "text": "This is... twelve pages.",
           "theme": "fighter",
           "portrait": "fighter"
         },
         {
-          "speaker": "Union Agitator",
+          "speaker": "Rogue",
           "text": "Most of them are about lunch.",
           "theme": "rogue",
           "portrait": "rogue"
         },
         {
-          "speaker": "Line Worker",
+          "speaker": "Fighter",
           "text": "Lunch?",
           "theme": "fighter",
           "portrait": "fighter"
         },
         {
-          "speaker": "Union Agitator",
+          "speaker": "Rogue",
           "text": "The length of it. The right to it. The structural significance of not working through it.",
           "theme": "rogue",
           "portrait": "rogue"
@@ -96,25 +96,25 @@
       "type": "dialogue",
       "lines": [
         {
-          "speaker": "Chem Tech",
+          "speaker": "Mage",
           "text": "Can I have one?",
           "theme": "mage",
           "portrait": "mage"
         },
         {
-          "speaker": "Union Agitator",
+          "speaker": "Rogue",
           "text": "You don't strike me as an organizer.",
           "theme": "rogue",
           "portrait": "rogue"
         },
         {
-          "speaker": "Chem Tech",
+          "speaker": "Mage",
           "text": "I want to read the one about lunch.",
           "theme": "mage",
           "portrait": "mage"
         },
         {
-          "speaker": "Union Agitator",
+          "speaker": "Rogue",
           "text": "That's how we start.",
           "theme": "rogue",
           "portrait": "rogue"
