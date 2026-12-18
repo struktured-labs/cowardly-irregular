@@ -128,6 +128,7 @@ static func make_room(rect: Rect2, vp: Viewport) -> void:
 
 
 ## A bubble left: every waiting toast that now has a clear row shows again and its clock resumes.
+## With no bubble left to wait for and still no row, it is dropped: kept, a later battle's bubble would bring it back out of context (adhoc 35996).
 static func resume_waiting(vp: Viewport) -> void:
 	for live in _active_layers.duplicate():
 		if not _on(live, vp) or not bool(live.get_meta("toast_waiting", false)):
@@ -135,6 +136,13 @@ static func resume_waiting(vp: Viewport) -> void:
 		if _reseat(live, vp, []):
 			live.set_meta("toast_waiting", false)
 			_set_clock(live, true)
+		elif not _bubble_on(live.get_tree(), vp):
+			_active_layers.erase(live)
+			live.queue_free()
+
+
+static func _bubble_on(tree: SceneTree, vp: Viewport) -> bool:
+	return tree.get_nodes_in_group(SPEECH_GROUP).any(func(b): return b.get_viewport() == vp)
 
 
 static func _set_clock(live: Node, running: bool) -> void:

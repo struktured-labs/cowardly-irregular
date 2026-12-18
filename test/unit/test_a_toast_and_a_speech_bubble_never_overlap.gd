@@ -121,6 +121,31 @@ func test_a_toast_that_waited_for_a_bubble_returns_when_it_leaves() -> void:
 	assert_eq(_toast_rects().size(), LINES.size(), "each one drawn again, none lost")
 
 
+func test_a_toast_left_with_no_bubble_and_no_row_is_dropped_not_kept() -> void:
+	for line in LINES:
+		Toast.show(_host, line, Toast.SUCCESS_COLOR)
+	var b := _bubble()
+	assert_not_null(b, "the bubble spawns at engine 0.25")
+	if b == null:
+		return
+	await _settle()
+	Toast.make_room(Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size), get_viewport())
+	assert_eq(Toast.waiting_count(get_viewport()), LINES.size(), "CONTROL: every toast waits for the bubble")
+	## A hint panel over the whole screen: when the bubble goes, no toast can find a row.
+	var hint := Control.new()
+	var s := GDScript.new()
+	s.source_code = "extends Control\nfunc panel_rect() -> Rect2:\n\treturn Rect2(0, 0, 1280, 720)\n"
+	s.reload()
+	hint.set_script(s)
+	hint.add_to_group(Toast.HINT_GROUP)
+	_host.add_child(hint)
+	b.free()
+	await _settle()
+	assert_eq(Toast.waiting_count(get_viewport()), 0, "no toast is left waiting for a bubble that is gone")
+	assert_eq(Toast._active_layers.filter(func(l): return is_instance_valid(l)).size(), 0,
+		"they are dropped, so a later battle's bubble cannot bring them back out of context")
+
+
 func test_one_members_learns_share_one_toast() -> void:
 	var gl_script: GDScript = load("res://src/GameLoop.gd")
 	assert_eq(gl_script.learned_toast_text("Mage", ["Ignis Maximus"]), "Mage learned Ignis Maximus!")
