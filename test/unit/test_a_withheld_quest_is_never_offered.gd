@@ -24,6 +24,8 @@ const QUEST_DIR := "res://data/quests"
 ## The control. Same SHAPE as world4_form_exception_alpha — unstarted, prereq-gated, giver placed —
 ## but wired, so it must still be offered. Without it, an arm that refuses EVERYTHING passes.
 const WIRED_CONTROL := "w1_ironhaven_flame_speaks_wrong"
+## When no quest on disk is withheld (the last two shipped 2026-12-18), this one is withheld for the file: placed sole giver, real prereq.
+const PLANT := "world4_form_exception_alpha"
 
 var _quests: Dictionary = {}
 var _skips: Array = []
@@ -34,6 +36,7 @@ var _saved_quests: Dictionary = {}
 ## `after_each`, never inline: an abort below the removal would strand the autoload's loaded data
 ## with the key off, and every later test in the process would then see a withheld quest as open.
 var _unkeyed: Array = []
+var _planted: bool = false
 
 
 func before_all() -> void:
@@ -54,6 +57,17 @@ func before_all() -> void:
 			_skips.append("%s has no id" % f)
 			continue
 		_quests[qid] = parsed
+	if _withheld_ids().is_empty() and _qs != null and _quests.has(PLANT):
+		var live: Dictionary = _qs.get_quest(PLANT)
+		if not live.is_empty():
+			(_quests[PLANT] as Dictionary)["wiring_pending"] = true
+			live["wiring_pending"] = true
+			_planted = true
+
+
+func after_all() -> void:
+	if _planted and _qs != null:
+		(_qs.get_quest(PLANT) as Dictionary).erase("wiring_pending")
 
 
 func before_each() -> void:
@@ -89,7 +103,7 @@ func test_the_quest_corpus_is_whole() -> void:
 	assert_gt(_quests.size(), 25, "VOID: the quest corpus did not load, so nothing below holds")
 	var withheld: Array = _withheld_ids()
 	assert_gt(withheld.size(), 0, "VOID: no quest carries wiring_pending, so every arm below examines nobody")
-	gut.p("  %d quests · %d withheld: %s" % [_quests.size(), withheld.size(), withheld])
+	gut.p("  %d quests · %d withheld%s: %s" % [_quests.size(), withheld.size(), " (planted)" if _planted else "", withheld])
 
 
 ## ⛔ THE DEFECT ARM. Talk, accept, stuck — this is what must not be reachable.
@@ -214,7 +228,9 @@ func test_every_documented_dead_end_is_withheld() -> void:
 	if other == null:
 		return
 	var listed: Dictionary = other.DEAD_END_CUSTOM_STEPS
-	assert_gt(listed.size(), 0, "VOID: the allowlist is empty, so this arm examined nobody")
+	if listed.is_empty():
+		pending("no documented dead end is left (the last two were built 2026-12-18); this arm judges the next one")
+		return
 	var open_dead_ends: Array = []
 	for qid in listed:
 		var q: Dictionary = _quests.get(str(qid), {})
