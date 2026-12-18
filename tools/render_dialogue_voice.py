@@ -1651,6 +1651,12 @@ def below_bar_lines(sfx: dict, bar: float = 0.95) -> list:
     return sorted(out, key=lambda x: (x[1], x[0]))
 
 
+def line_only_lines(sfx: dict, bar: float = 0.95) -> list:
+    """Uncleared respelled takes that pass only because they were heard as the line, not as their respelling: the score no longer flags them, so an ear still should."""
+    return sorted(k for k, e in sfx.items() if isinstance(e, dict) and e.get("line") and e.get("spoken") and e.get("whisper_heard") and not heard_ok(e)
+                  and score_heard(str(e["spoken"]), str(e["whisper_heard"])) < bar <= score_heard(str(e["line"]), str(e["whisper_heard"])))
+
+
 def shadowed_lines(sfx: dict) -> list:
     """(key, winner): recordings whose own speaker and line resolve to an EARLIER entry, so SoundManager.voiced_line_clip never plays them."""
     seen: list = []
@@ -2404,6 +2410,9 @@ def listen_items(rows: list, sfx: dict, held: dict) -> list:
     for k, sc in below_bar_lines(sfx):
         out.append({"key": k, "group": "below", "says": str(sfx[k].get("spoken") or sfx[k]["line"]), "heard": sfx[k]["whisper_heard"],
                     "why": f"transcript scores {sc:.2f} (a repeat or a restart swaps no word)", "file": sfx[k]["file"]})
+    for k in line_only_lines(sfx):
+        out.append({"key": k, "group": "below", "says": str(sfx[k]["spoken"]), "heard": sfx[k]["whisper_heard"],
+                    "why": "heard as its line, not its respelling", "file": sfx[k]["file"]})
     for k in wordless_lines(sfx):
         out.append({"key": k, "group": "wordless", "says": str(sfx[k].get("spoken") or sfx[k]["line"]), "heard": sfx[k]["whisper_heard"],
                     "why": "no word to score", "file": sfx[k]["file"]})
@@ -2802,6 +2811,11 @@ def selftest() -> int:
         ("audit's BELOW BAR judges a respelled take by its line, not its respelling",
          below_bar_lines({"y": {"line": "Yes.", "spoken": "Yesss.", "whisper_heard": "Yes."},
                           "n": {"line": "No.", "spoken": "Nooo.", "whisper_heard": "Plop!"}}) == [("n", score_take("No.", "Nooo.", "Plop!"))]),
+        ("a take that passes only as its line still asks for an ear, until cleared",
+         line_only_lines({"y": {"line": "Yes.", "spoken": "Yesss.", "whisper_heard": "Yes."},
+                          "s": {"line": "Yes.", "spoken": "Yes!", "whisper_heard": "Yes."},
+                          "n": {"line": "No.", "spoken": "Nooo.", "whisper_heard": "Plop!"},
+                          "c": {"line": "Yes.", "spoken": "Yesss.", "whisper_heard": "Yes.", "source_sha": "ab", "listened_ok": "ab"}}) == ["y"]),
         ("a compound heard as two words is not a look-alike",
          look_alikes("The birdsong loops. The Scriptweavers guild.", "The bird song loops. The script weavers guild.") == []),
         ("a compound heard as two DIFFERENT words still is",
@@ -3320,6 +3334,8 @@ def main() -> int:
         print(f"{len(under)} recorded line(s) whose transcript scores under 0.95 (a repeat or restart swaps no word; listen, then --cleared KEY).")
         for k in wordless_lines(sfx):
             print(f"WORDLESS   {k:44}  {sfx[k].get('spoken') or sfx[k]['line']!r:.60}  | heard: {sfx[k]['whisper_heard'][:60]}  (no word to score; listen, then --cleared KEY)")
+        for k in line_only_lines(sfx):
+            print(f"LINE ONLY  {k:44}  {sfx[k]['spoken']!r:.60}  | heard: {sfx[k]['whisper_heard'][:60]}  (heard as its line, not its respelling; listen, then --cleared KEY)")
         gone = unreached_lines(sfx, authored_texts(repo))
         for k in gone:
             print(f"UNREACHED  {k:44}  no dialogue says: {sfx[k]['line'][:90]}{keep_note(sfx[k])}")
