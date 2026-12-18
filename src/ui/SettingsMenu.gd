@@ -94,6 +94,8 @@ const BOSS_STRATEGY_DESCRIPTION := "Mordaine and the four W1 dragons pick phase 
 var party_llm_dialogue_enabled: bool = false  # Party LLM combat-line toggle (opt-in)
 var llm_custom_backend_enabled: bool = false  # tick 40: BYOK master switch (opt-in; web build hides entirely)
 ## Names every rebalance trigger GameLoop fires; test_a_rebalance_says_when_it_runs derives that set.
+## Off still plays scripted lines (BattleManager's fallback); test_party_dialogue_says_scripted_lines_play_without_it.
+const PARTY_DIALOGUE_DESCRIPTION := "Party battle lines are written live by the LLM instead of scripted (needs Dynamic Dialogue ON)"
 const REBALANCE_DESCRIPTION := "Proposes difficulty nudges after wipes, boss wins, level-ups and new areas (needs Dynamic Dialogue ON)"
 var llm_rebalance_enabled: bool = false  # tick 42: LLM-guided rebalance daemon (opt-in)
 var debug_all_pcs_unlocked: bool = false  # Bypass spotlight gates; only visible when debug_log_enabled
@@ -585,7 +587,7 @@ func _build_ui() -> void:
 	var party_llm_idx: int = _settings_items.size()
 	var party_llm_item = _create_toggle_setting(
 		"LLM Party Dialogue (experimental)",
-		"Party speaks in-character battle lines via LLM (needs Dynamic Dialogue ON)",
+		PARTY_DIALOGUE_DESCRIPTION,
 		party_llm_dialogue_enabled,
 		party_llm_idx
 	)
