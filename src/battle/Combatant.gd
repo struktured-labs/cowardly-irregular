@@ -817,6 +817,9 @@ func add_status(status: String, duration: int = 3) -> void:
 	# Round-start ticks before anyone acts, so a fresh Shadow Step must survive that one tick to reach the swing it promised.
 	if status == "shadow_step":
 		set_meta("_shadow_step_unswung", true)
+	# A taunt holds until its victim has had a turn under it; a round that ends before that does not spend it (struktured 2026-12-18).
+	if status.begins_with("taunted_"):
+		set_meta(TAUNT_UNACTED_META, true)
 	# Tick 285: refresh duration when re-applying the same status.
 	# Pre-fix this was a silent no-op when the status already existed —
 	# the player couldn't extend a beneficial DOT (regen) or refresh
@@ -941,6 +944,9 @@ const ACTION_CLOCK_STATUSES: Array[String] = [
 	"stun", "charm", "sleep", "confuse", "fear", "pacify", "silence", "cannot_act",
 ]
 
+## Set while a taunted combatant has not yet acted under its taunt; the round tick leaves the taunt alone until then.
+const TAUNT_UNACTED_META := &"_taunt_unacted"
+
 ## Locks that replace a committed pooled strike. Fear still swings; pacify and silence are not strikes.
 const GROUP_ACTION_LOCKS: Array[String] = ["stun", "cannot_act", "sleep", "confuse", "charm"]
 
@@ -1003,6 +1009,8 @@ static func control_lock_label(status: String) -> String:
 
 ## Silence, pacify, and a fear that did not skip: the action already read the status. Spend one point now.
 func spend_restriction_clocks() -> void:
+	if has_meta(TAUNT_UNACTED_META):
+		remove_meta(TAUNT_UNACTED_META)
 	spend_action_clock("silence")
 	spend_action_clock("pacify")
 	spend_action_clock("fear")
@@ -1258,6 +1266,8 @@ func update_buff_durations() -> void:
 		# The first tick after a fresh step is the boundary before the swing, so it does not spend the turn. A swing clears the flag, so a step-and-strike in one round still ends on the next tick.
 		if str(status) == "shadow_step" and has_meta("_shadow_step_unswung"):
 			remove_meta("_shadow_step_unswung")
+			continue
+		if str(status).begins_with("taunted_") and has_meta(TAUNT_UNACTED_META):
 			continue
 		if status_durations[status] > 0:  # -1 = permanent
 			status_durations[status] -= 1

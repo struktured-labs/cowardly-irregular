@@ -202,9 +202,9 @@ func test_a_list_with_no_room_wraps_as_the_last_resort() -> void:
 	assert_eq(wide._row_lines, 1, "given the width, the same list stays on one line: width comes before wrap")
 
 
-## struktured 2026-11-30, option (d): the Ability list may take the gap and the root's cursor column, never the root's TEXT; a name
-## too wide for that wraps onto its own second row. At 200% it may also cover the enemy panel (option A, board item ability-list-200).
-func test_a_wide_list_stops_before_the_roots_text() -> void:
+## struktured 2026-12-18, ruling 8 (over option (d)): at 200% the "Backstab" wrap looks bad. The Ability list widens so every name fits
+## one line, covering the command menu's text if it must; it stays inside the screen and clear of the party panel.
+func test_a_wide_list_keeps_every_name_on_one_line() -> void:
 	var opened: Array = await _open_fighter_list(2.0)
 	if opened.is_empty():
 		return
@@ -270,14 +270,17 @@ func _open_fighter_list(scale: float) -> Array:
 
 
 func _judge_the_open_list(root: Win98Menu, sub: Win98Menu, r: Rect2, text_left: float) -> void:
-	assert_lte(r.end.x, text_left + 0.5, "it ends before the root's text (ends %d, text at %d)" % [int(r.end.x), int(text_left)])
-	var two := 0
-	for n in sub._row_line_counts:
-		if int(n) > 1:
-			two += 1
-	assert_gt(two, 0, "CONTROL: held there, some real name needed a second line, so the wrap is what kept it whole")
-	assert_lt(two, sub._row_line_counts.size(), "and only the long names took one: the rest stay on one line")
-	gut.p("200%% Fighter: list %d..%d, root text at %d, %d of %d rows on two lines" % [int(r.position.x), int(r.end.x), int(text_left), two, sub._row_line_counts.size()])
+	assert_gt(r.end.x, text_left, "CONTROL: its names needed more than the room left of the root's text, so it reaches over it (ends %d, text at %d)" % [int(r.end.x), int(text_left)])
+	var party := root.get_tree().root.find_child("PartyStatusPanel", true, false) as Control
+	assert_not_null(party, "CONTROL: the party panel is up")
+	if party:
+		assert_lte(r.end.x, party.get_global_rect().position.x - 8.0 + 0.5, "it stops clear of the party panel (ends %d)" % int(r.end.x))
+	var two: Array = []
+	for i in sub._row_line_counts.size():
+		if int(sub._row_line_counts[i]) > 1:
+			two.append(str(sub.menu_items[i].get("label", "")))
+	assert_eq(two, [], "every name sits on one line at 200%%: %s" % ", ".join(PackedStringArray(two)))
+	gut.p("200%% Fighter: list %d..%d, root text at %d, %d rows" % [int(r.position.x), int(r.end.x), int(text_left), sub._row_line_counts.size()])
 	var cut: Array = []
 	for l in _name_labels(sub):
 		var why: String = _cut(sub, l as Label)

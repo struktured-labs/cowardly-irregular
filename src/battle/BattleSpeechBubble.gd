@@ -239,6 +239,7 @@ static func spawn(parent: Node, anchor_global_pos: Vector2, speaker_name: String
 		if is_instance_valid(oldest["bubble"]):
 			oldest["bubble"].queue_free()
 	var b := BattleSpeechBubble.new()
+	b.add_to_group(Toast.SPEECH_GROUP)
 	# No divisor: `/ maxf(1.0, Engine.time_scale)` could only divide above engine 1.0, which is
 	# exactly where the suppression above has already returned null — inert at every spawnable
 	# speed. The tween already scales, so a voiceless hold is 2 BATTLE seconds at any of them.
@@ -379,6 +380,12 @@ func _finalize_layout(bubble: PanelContainer, pointer: Polygon2D, anchor_x: floa
 	_retire_overlapped_elders()
 
 
+## Leaving the screen: a toast that waited for this bubble takes its row back.
+func _exit_tree() -> void:
+	remove_from_group(Toast.SPEECH_GROUP)
+	Toast.resume_waiting(get_viewport())
+
+
 ## The keep-out rects as they are this frame.
 func _keep_out_now() -> Array:
 	if not _keep_out.is_valid():
@@ -443,6 +450,8 @@ func reclear() -> void:
 	_waiting_behind_menu = _covering_rect(position.x, size).size != Vector2.ZERO
 	_panel.visible = not _waiting_behind_menu
 	_pointer.visible = not _waiting_behind_menu
+	if _panel.visible:
+		Toast.make_room(_screen_rect(), get_viewport())
 	## An undrawn bubble keeps its hold: the clock stops while the menu covers it and the whole hold plays once it is drawn.
 	if _waiting_behind_menu and _float_tween != null and _float_tween.is_valid():
 		_float_tween.pause()
