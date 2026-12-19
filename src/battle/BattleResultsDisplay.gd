@@ -58,6 +58,15 @@ func on_mp_restored(target: Combatant, amount: int) -> void:
 		spawn_heal_glow(pos, AccessibilityPalette.mp())
 
 
+## A drain's victim: "-N MP" in the MP colour, no glow (a loss is not a heal).
+func on_mp_drained(target: Combatant, amount: int) -> void:
+	if amount <= 0:
+		return
+	var pos = _get_combatant_sprite_position(target)
+	if pos != Vector2.ZERO:
+		spawn_damage_number(pos, amount, false, false, "mp")
+
+
 func on_ap_granted(target: Combatant, amount: int) -> void:
 	if amount <= 0:
 		return
