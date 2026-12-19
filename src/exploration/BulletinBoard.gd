@@ -80,7 +80,7 @@ func _setup_collision() -> void:
 
 func _setup_indicator() -> void:
 	_indicator = Label.new()
-	_indicator.text = "%s Read board" % InputProfileManager.hint_for_action("ui_accept")
+	PadCaptionRefresh.accept_prompt(_indicator, "Read board")
 	_indicator.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_indicator.position = Vector2(-48, -36)
 	_indicator.size = Vector2(96, 14)

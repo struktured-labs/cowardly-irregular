@@ -550,6 +550,7 @@ func _ready() -> void:
 	BattleManager.steal_resolved.connect(_on_steal_resolved)
 	BattleManager.healing_done.connect(_on_healing_done)
 	BattleManager.mp_restored.connect(_on_mp_restored)
+	BattleManager.mp_drained.connect(_on_mp_drained)
 	BattleManager.ap_granted.connect(_on_ap_granted)
 	if BattleManager.has_signal("full_bank_unleashed"):
 		BattleManager.full_bank_unleashed.connect(_on_full_bank_unleashed)
@@ -708,6 +709,8 @@ func _exit_tree() -> void:
 		BattleManager.healing_done.disconnect(_on_healing_done)
 	if BattleManager.mp_restored.is_connected(_on_mp_restored):
 		BattleManager.mp_restored.disconnect(_on_mp_restored)
+	if BattleManager.mp_drained.is_connected(_on_mp_drained):
+		BattleManager.mp_drained.disconnect(_on_mp_drained)
 	if BattleManager.ap_granted.is_connected(_on_ap_granted):
 		BattleManager.ap_granted.disconnect(_on_ap_granted)
 	if BattleManager.has_signal("full_bank_unleashed") and BattleManager.full_bank_unleashed.is_connected(_on_full_bank_unleashed):
@@ -8349,6 +8352,10 @@ func _on_healing_done(target: Combatant, amount: int) -> void:
 
 func _on_mp_restored(target: Combatant, amount: int) -> void:
 	_results_display.on_mp_restored(target, amount)
+
+
+func _on_mp_drained(target: Combatant, amount: int) -> void:
+	_results_display.on_mp_drained(target, amount)
 
 
 ## An AP grant pops RED and sounded like an HP heal. Its sibling _on_mp_restored plays nothing, so

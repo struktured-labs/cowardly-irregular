@@ -77,7 +77,7 @@ func test_no_prompt_freezes_a_face_letter() -> void:
 		var src := _read(fname)
 		if frozen.search(src) != null:
 			offenders.append(fname)
-		if not src.contains("hint_for_action"):
+		if not src.contains("hint_for_action") and not src.contains("PadCaptionRefresh.accept_prompt("):
 			offenders.append("%s does not derive its prompt" % fname)
 	assert_eq(offenders, [] as Array[String],
 		"an interact prompt hardcodes a face letter — right on Nintendo, wrong on every other pad " +
@@ -275,7 +275,7 @@ func test_no_indicator_text_override_freezes_a_cap() -> void:
 			var line: String = raw.strip_edges()
 			if line.begins_with("#"):
 				continue
-			if not line.contains("indicator_text"):
+			if not line.contains("indicator_text") and not line.contains("indicator_verb"):
 				continue
 			if not _frozen_code_lines(line).is_empty():
 				offenders.append("%s :: %s" % [path.get_file(), line.substr(0, 60)])
@@ -302,7 +302,9 @@ func _indicator_forwarders() -> Array[String]:
 				continue
 			# assigns indicator_text from something that is NOT a string literal == forwards a param
 			var eq := line.find("indicator_text =")
-			if eq == -1 or line.contains("indicator_text =="):
+			if eq == -1:
+				eq = line.find("indicator_verb =")
+			if eq == -1 or line.contains("indicator_text ==") or line.contains("indicator_verb =="):
 				continue
 			var rhs: String = line.substr(eq + 16).strip_edges()
 			if rhs.begins_with("\"") or rhs == "":

@@ -18,7 +18,10 @@ const TILE_SIZE: int = 32
 @export var flavor_line: String = "The door doesn't budge."
 
 ## Optional [A] indicator label — leave default or tune per instance.
-@export var indicator_text: String = "%s Examine" % InputProfileManager.hint_for_action("ui_accept")
+## The words after the button; the button is derived from the pad on every pad change.
+@export var indicator_verb: String = "Examine"
+## A full caption with NO button in it; when set it replaces button + verb.
+@export var indicator_text: String = ""
 
 ## Trigger zone radius in pixels. Default is comfortable for a 1-2 tile
 ## door footprint; enlarge for wider doors.
@@ -49,7 +52,7 @@ func _setup_collision() -> void:
 
 func _setup_indicator() -> void:
 	_indicator = Label.new()
-	_indicator.text = indicator_text
+	_indicator.text = _indicator_caption()
 	_indicator.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_indicator.position = Vector2(-56, -40)
 	_indicator.size = Vector2(112, 14)
@@ -59,7 +62,20 @@ func _setup_indicator() -> void:
 	_indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Mode7Prompt.style_interact_prompt(_indicator)
 	add_child(_indicator)
+	PadCaptionRefresh.watch(self, _refresh_indicator_for_pad)
 
+
+
+func _indicator_caption() -> String:
+	if indicator_text != "":
+		return indicator_text
+	var hint: String = InputProfileManager.hint_for_action("ui_accept")
+	return "%s %s" % [hint, indicator_verb] if hint != "" else indicator_verb
+
+
+func _refresh_indicator_for_pad() -> void:
+	if _indicator and is_instance_valid(_indicator):
+		_indicator.text = _indicator_caption()
 
 func _on_body_entered(body: Node2D) -> void:
 	if body.is_in_group("player") or body.has_method("set_can_move"):
