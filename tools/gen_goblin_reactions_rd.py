@@ -1,4 +1,4 @@
-"""Goblin hit/dead gap-fill frames from RetroDiffusion (AI art on Leo's artist sheet).
+"""Goblin hit/dead gap-fill frames from RetroDiffusion, in their own T1 sheet beside Leo's.
 
 Leo drew the goblin's Idle (frames 0-2) and ATK (3-8) tags only, so the game reused the
 attack windup as "hit" and a plain idle as "dead". gpt-image could not draw reaction poses
@@ -8,7 +8,7 @@ idle frame and his palette, keeps the goblin upright, on-model and on his baseli
 Usage (RD_API_KEY from setenv.sh):
   uv run --no-project --with requests --with pillow python tools/gen_goblin_reactions_rd.py --check   # free price check
   uv run --no-project --with requests --with pillow python tools/gen_goblin_reactions_rd.py --generate  # ~$1.28 -> tmp/rdtest/
-  uv run --no-project --with requests --with pillow python tools/gen_goblin_reactions_rd.py --splice    # frames 9-10 into goblin.png
+  uv run --no-project --with requests --with pillow python tools/gen_goblin_reactions_rd.py --splice    # writes goblin_reactions.png
 
 Chosen 2026-12-19 after viewing tmp/rdtest/compare.png: C_edit_hit_1 (the stronger flinch)
 and D_edit_dead_0 (slumped to his knees). Generation is not deterministic (no seed), so a
@@ -32,7 +32,7 @@ OUT = ROOT / "tmp" / "rdtest"
 SHEET = ROOT / "assets" / "sprites" / "monsters" / "goblin.png"
 API = "https://api.retrodiffusion.ai/v2/inferences"
 FRAME = 128
-ARTIST_FRAMES = 9  # Leo's frames 0-8; everything after is gap-fill
+ARTIST_FRAMES = 9  # Leo's frames 0-8 in goblin.png (read only)
 HIT_PICK, DEAD_PICK = "C_edit_hit_1", "D_edit_dead_0"
 BASELINE_Y = 94  # bottom opaque row of Leo's idle feet (getbbox bottom 95 is exclusive)
 
@@ -114,16 +114,18 @@ def generate(check: bool) -> None:
     print(f"TOTAL ${total:.2f}")
 
 
+REACTIONS = ROOT / "assets" / "sprites" / "monsters" / "goblin_reactions.png"
+
+
 def splice() -> None:
-    sheet = Image.open(SHEET).convert("RGBA")
-    out = Image.new("RGBA", (FRAME * (ARTIST_FRAMES + 2), FRAME), (0, 0, 0, 0))
-    out.paste(sheet.crop((0, 0, FRAME * ARTIST_FRAMES, FRAME)), (0, 0))  # Leo's frames, byte-for-byte pixels
-    for slot, pick in ((ARTIST_FRAMES, HIT_PICK), (ARTIST_FRAMES + 1, DEAD_PICK)):
+    """Write the chosen frames to their OWN T1 sheet; Leo's goblin.png is never opened for writing."""
+    out = Image.new("RGBA", (FRAME * 2, FRAME), (0, 0, 0, 0))
+    for slot, pick in ((0, HIT_PICK), (1, DEAD_PICK)):
         im = Image.open(OUT / f"{pick}.png").convert("RGBA")
         dy = BASELINE_Y - (im.getbbox()[3] - 1)  # sit the feet on Leo's baseline
         out.paste(im, (FRAME * slot, dy), im)
-    out.save(SHEET)
-    print(f"wrote {SHEET.relative_to(ROOT)} {out.size}")
+    out.save(REACTIONS)
+    print(f"wrote {REACTIONS.relative_to(ROOT)} {out.size}  (frame 0 = hit, 1 = dead)")
 
 
 if __name__ == "__main__":
