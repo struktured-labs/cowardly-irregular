@@ -69,6 +69,9 @@ func _read(p: String) -> String:
 	return t
 
 
+# The Theater only lists scenes and replays entry.id; its NOT_IN_THEATER names are exclusions, not wiring.
+const THEATER_LIST := "res://src/ui/CutsceneGallery.gd"
+
 # Recursively grep res://src for a literal reference to the cutscene id.
 func _has_code_reference(cutscene_id: String) -> bool:
 	# Two forms count as a reference:
@@ -94,7 +97,7 @@ func _walk_for_ref(dir: DirAccess, base: String, cutscene_id: String) -> bool:
 			if subdir != null and _walk_for_ref(subdir, full, cutscene_id):
 				dir.list_dir_end()
 				return true
-		elif entry.ends_with(".gd"):
+		elif entry.ends_with(".gd") and full != THEATER_LIST:
 			var content: String = FileAccess.get_file_as_string(full)
 			if content.contains("\"" + cutscene_id + "\""):
 				dir.list_dir_end()
