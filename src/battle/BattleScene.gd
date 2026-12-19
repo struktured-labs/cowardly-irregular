@@ -6974,13 +6974,16 @@ func _apply_hitstop(attacker_sprite: Node2D, target_sprite: Node2D) -> void:
 	var held_lunge: bool = duration > 0.07 and lunge is Tween and lunge.is_valid() and lunge.is_running()
 	if held_lunge:
 		lunge.pause()
+	## The timer outlives a sprite freed mid-stop, and a freed Object captured by a lambda logs an engine error on call.
+	var attacker_ref: WeakRef = weakref(attacker_sprite) if is_instance_valid(attacker_sprite) else null
 	get_tree().create_timer(duration).timeout.connect(func():
 		for s in frozen:
 			if is_instance_valid(s):
 				(s as AnimatedSprite2D).speed_scale = 1.0
 		## Resume only the sprite's CURRENT lunge: a replaced one may be killed this frame (valid, dead) and play() errors on it.
 		if held_lunge and lunge.is_valid():
-			if is_instance_valid(attacker_sprite) and attacker_sprite.has_meta("attack_tween") and attacker_sprite.get_meta("attack_tween") == lunge:
+			var atk: Object = attacker_ref.get_ref() if attacker_ref != null else null
+			if atk != null and atk.has_meta("attack_tween") and atk.get_meta("attack_tween") == lunge:
 				lunge.play()
 			else:
 				lunge.kill()
