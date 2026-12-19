@@ -1640,6 +1640,15 @@ def wordless_lines(sfx: dict) -> list:
                   and not heard_ok(e) and wordless(str(e.get("spoken") or e["line"])))
 
 
+NUMERIC_FIELDS = ("seed", "whisper_score", "gain_db")
+
+
+def numeric_field_errors(sfx: dict) -> list:
+    """(key, field, value) for a recorded number stored as anything but a number: the 26 Pyrroth takes of 9997c9f56 held "1.0" and "7" as text, so a numeric read would have broken on them. None stays legal: an ElevenLabs take has no seed."""
+    return sorted((k, f, e[f]) for k, e in sfx.items() if isinstance(e, dict) for f in NUMERIC_FIELDS
+                  if f in e and e[f] is not None and (isinstance(e[f], bool) or not isinstance(e[f], (int, float))))
+
+
 _NONVERBAL_TRIM = ".,!?;:~-()[]{}<>\"'* "
 
 
@@ -3015,6 +3024,12 @@ def selftest() -> int:
              {"e": {"line": "...", "whisper_heard": "Mm-hmm"}, "d": {"line": "\u2014", "whisper_heard": "Uh", "source_sha": "x1", "listened_ok": "x1"},
               "w": {"line": "Hm.", "whisper_heard": "Ha ha."}})
          and wordless("...") and wordless(" \u2014 ") and not wordless("Hm.") and not wordless("44") and not wordless("Ça")),
+        ("a seed, score or gain stored as text (or as a bool) is NOT A NUMBER; real numbers, a null seed and absent fields pass",
+         numeric_field_errors({"t": {"seed": "7", "whisper_score": "1.0", "gain_db": -2.0}, "b": {"whisper_score": True},
+                               "n": {"seed": 42, "whisper_score": 1.0, "gain_db": 0}, "e": {"seed": None}, "a": {"line": "Go."}, "x": "not an entry"})
+         == [("b", "whisper_score", True), ("t", "seed", "7"), ("t", "whisper_score", "1.0")]),
+        ("the shipped manifest stores every recorded seed, score and gain as a number",
+         numeric_field_errors(_manifest_sfx(REPO)) == []),
         ("a pure squeak plays as the SFX; a squeak with words, or a squeak-like word, does not",
          all(plays_as_sfx(t) for t in ("SQUEAK.", "Squeeeak!", "*squeak*", "SQUEAK SQUEAK!", "Squeak?!", "'SQUEAK.'", "Cave Rat King: SQUEAK."))
          and not any(plays_as_sfx(t) for t in ("Squeak! Mine!", "Cheese it!", "Squeaky.", "Squawk!", "Speak.", "...", ""))),
@@ -3358,6 +3373,8 @@ def main() -> int:
         sfx_only = sorted(k for k, e in sfx.items() if isinstance(e, dict) and e.get("line") and e.get("whisper_heard") and plays_as_sfx(str(e["line"])))
         if sfx_only:
             print(f"{len(sfx_only)} recorded line(s) play rat_king_squeak instead of their clip, so no take of theirs is judged: {', '.join(sfx_only)}")
+        for k, f, v in numeric_field_errors(sfx):
+            print(f"NOT A NUMBER  {k:41}  {f}={v!r}  (a recorded {f} must be a number, not text)")
         for k in wordless_lines(sfx):
             print(f"WORDLESS   {k:44}  {sfx[k].get('spoken') or sfx[k]['line']!r:.60}  | heard: {sfx[k]['whisper_heard'][:60]}  (no word to score; listen, then --cleared KEY)")
         for k in line_only_lines(sfx):
