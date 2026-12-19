@@ -116,7 +116,7 @@ const NO_EVIDENCE_TRIGGERS: Array[String] = [TRIGGER_LEVEL_UP, TRIGGER_AREA_ENTE
 const AUTO_APPLY_CONFIDENCE: float = 0.7
 
 ## The player's words for each trigger; the review panel showed the raw token ("level_up").
-const TRIGGER_WORDS := {
+const WORDS_FOR_TRIGGER := {
 	TRIGGER_PARTY_WIPE: "a party wipe",
 	TRIGGER_BOSS_DEFEAT: "a boss win",
 	TRIGGER_LEVEL_UP: "a level-up",
@@ -684,7 +684,7 @@ func format_for_review(proposal: Dictionary) -> String:
 	var confidence: float = float(proposal.get("confidence", 0.0))
 	var trigger: String = str(proposal.get("trigger", "?"))
 	lines.append("Verdict: %s (confidence %.0f%%)" % [verdict, confidence * 100.0])
-	lines.append("Came from: %s" % str(TRIGGER_WORDS.get(trigger, trigger)))
+	lines.append("Came from: %s" % str(WORDS_FOR_TRIGGER.get(trigger, trigger)))
 	var held: String = held_because(proposal)
 	if held != "":
 		lines.append("Waiting for you because %s" % held)

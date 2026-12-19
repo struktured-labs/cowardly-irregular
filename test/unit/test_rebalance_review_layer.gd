@@ -174,13 +174,13 @@ func test_every_trigger_reads_in_the_players_words() -> void:
 	var consts: Dictionary = load(DAEMON_PATH).get_script_constant_map()
 	var triggers: Array = []
 	for k in consts:
-		if str(k).begins_with("TRIGGER_") and str(k) != "TRIGGER_WORDS":
+		if str(k).begins_with("TRIGGER_"):
 			triggers.append(str(consts[k]))
 	assert_gt(triggers.size(), 4, "CONTROL: the TRIGGER_ consts must be found")
-	var words: Dictionary = consts.get("TRIGGER_WORDS", {})
-	assert_false(words.is_empty(), "RebalanceDaemon.TRIGGER_WORDS is gone, so the panel prints raw tokens again")
+	var words: Dictionary = consts.get("WORDS_FOR_TRIGGER", {})
+	assert_false(words.is_empty(), "RebalanceDaemon.WORDS_FOR_TRIGGER is gone, so the panel prints raw tokens again")
 	for trigger in triggers:
-		assert_true(words.has(trigger), "TRIGGER_WORDS has no player word for '%s'" % trigger)
+		assert_true(words.has(trigger), "WORDS_FOR_TRIGGER has no player word for '%s'" % trigger)
 		var msg: String = daemon.format_for_review({"trigger": trigger, "verdict": "nudge_easier", "confidence": 0.5, "deltas": []})
 		assert_true(msg.contains("Came from: %s" % str(words.get(trigger, "?"))),
 			"the review text must name '%s' in words: %s" % [trigger, msg])
