@@ -14,6 +14,7 @@ const NEAR_TILES := 2.0
 var _vp: SubViewport = null
 var _saved: Dictionary = {}
 const FLAGS := ["world1_mordaine_defeated", "world6_chapter3_complete", "w6_trial_passed"]
+const LEAKED_FLOOR := "castle_harmonia_floor"
 
 
 ## Late game: every gated door (castle, portals, the Vertex rooms) is built, so every overlap is in play.
@@ -23,9 +24,17 @@ func before_each() -> void:
 		_saved[f] = GameState.is_story_flag_set(f)
 		GameState.set_story_flag(f, true)
 	GameState.worlds_unlocked = 6
+	## Plant the leak that turned .925 red, so a build that honours a saved deep floor reds here in every run, not only in suite order.
+	_saved["had_floor"] = GameState.game_constants.has(LEAKED_FLOOR)
+	_saved["floor"] = GameState.game_constants.get(LEAKED_FLOOR, 0)
+	GameState.game_constants[LEAKED_FLOOR] = 3
 
 
 func after_each() -> void:
+	if _saved.get("had_floor", false):
+		GameState.game_constants[LEAKED_FLOOR] = _saved["floor"]
+	else:
+		GameState.game_constants.erase(LEAKED_FLOOR)
 	GameState.worlds_unlocked = _saved.get("worlds", GameState.worlds_unlocked)
 	for f in FLAGS:
 		GameState.set_story_flag(f, bool(_saved.get(f, false)))
@@ -47,6 +56,8 @@ func _open(path: String) -> Node:
 	add_child(_vp)
 	var res = load(path)
 	var w: Node = res.instantiate() if res is PackedScene else res.new()
+	## A dungeon reopens on its saved floor, and only floor 1 has the way out; another test's leaked <cave_id>_floor read as "no exit back" (.925 red).
+	w.set_meta("restoring_floor", true)
 	_vp.add_child(w)
 	await get_tree().process_frame
 	await get_tree().process_frame
