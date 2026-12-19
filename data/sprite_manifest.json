@@ -1988,18 +1988,18 @@
           "impact": 2
         },
         "hit": {
-          "start": 3,
-          "end": 3
+          "start": 9,
+          "end": 9
         },
         "dead": {
-          "start": 0,
-          "end": 0
+          "start": 10,
+          "end": 10
         }
       },
       "tier": "T2",
-      "source": "artist aseprite — Game graphics - Characters/enemies/Goblin 1 anims.aseprite (Idle tag frames 0-2, ATK tag frames 3-8). The artist authored NO hit and NO dead. hit -> frame 3 is the ATTACK WINDUP and dead -> frame 0 is a plain IDLE: both are REUSED placeholders, not reaction art, so the goblin visibly neither flinches nor falls. Dedicated hit/dead frames are an ARTIST ask — gpt-image gap-fill was attempted 2026-07-28 and rejected on visual review (renders the figure rotated/sprawled; 3rd consecutive failure of that pose class).",
+      "source": "artist aseprite — Game graphics - Characters/enemies/Goblin 1 anims.aseprite (Idle tag frames 0-2, ATK tag frames 3-8). The artist authored NO hit and NO dead. Frames 9 (hit) and 10 (dead) are AI GAP-FILL (T1 quality, not artist art), added 2026-12-19 by tools/gen_goblin_reactions_rd.py: RetroDiffusion rd_pro__edit applied to Leo's idle frame 0, locked to this sheet's own 68-colour palette, feet set on his baseline. Frames 0-8 are Leo's pixels unchanged. gpt-image was tried for these poses on 2026-07-28 and rejected (it drew the figure rotated/sprawled). Before this change hit reused the attack windup (frame 3) and dead reused idle (frame 0). The artist may replace 9-10 at any time.",
       "drawn_facing": "left",
-      "facing_reviewed": "eb3bafe78fd2659c819804cf337b8a60399b00551e46e34acd9f49da64bf1344"
+      "facing_reviewed": "77d47944e38f91df0040cd5f33fad2b39f98ce42f0eeff8269e7fc29083c303e"
     },
     "ice_dragon": {
       "path": "res://assets/sprites/monsters/ice_dragon.png",
