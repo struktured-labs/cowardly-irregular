@@ -190,7 +190,7 @@ def _manifest_sfx(repo: Path) -> dict:
 
 
 # A re-cast replaces only the take; the line, its respelling and its description stay as recorded.
-RECAST_FIELDS = ("source_sha", "seed", "whisper_heard", "gain_db", "voice", "voice_gender", "model")
+RECAST_FIELDS = ("source_sha", "seed", "whisper_heard", "whisper_score", "gain_db", "voice", "voice_gender", "model")
 
 
 def recast_record(rec: dict, existing: str, sfx: dict, say: str = "") -> dict:
@@ -1137,7 +1137,7 @@ def manifest_entry(r: dict) -> dict:
         "seed": r["seed"],
         "whisper_heard": r["whisper_heard"],
         "gain_db": r["gain_db"],
-    }
+    } | ({"whisper_score": round(float(r["whisper_score"]), 3)} if "whisper_score" in r else {})
 
 
 def current_heard(repo: Path, entry: dict, cached: dict) -> str | None:
@@ -3239,6 +3239,12 @@ def selftest() -> int:
                    take_cache_name("k", 7, {**m, "delivery": {"exaggeration": 0.5}}, "twenty"),
                    take_cache_name("k", 42, m, "twenty"), take_cache_name("j", 7, m, "twenty")}) == 6)(
              {"voice": "the_calibrant.wav", "delivery": {"exaggeration": 0.35}})),
+        ("a re-take writes its own whisper_score over the old take's, and a take without one leaves no score behind",
+         recast_entry({"line": "L", "whisper_heard": "Ow. Ow.", "whisper_score": 0.8}, manifest_entry(
+             {"key": "k", "speaker": "S", "scene": "x", "line": "L", "source_sha": "a", "voice": "v", "voice_gender": "male", "model": "m",
+              "seed": 42, "whisper_heard": "OW! OW! OW!", "whisper_score": 0.99987, "gain_db": -2.0}))["whisper_score"] == 1.0
+         and "whisper_score" not in manifest_entry({"key": "k", "speaker": "S", "scene": "x", "line": "L", "source_sha": "a", "voice": "v",
+                                                    "voice_gender": "male", "model": "m", "seed": 42, "whisper_heard": "L", "gain_db": 0.0})),
         ("render_jobs names every cached take through take_cache_name, never by key and seed alone",
          (lambda src: "take_cache_name(key, seed, meta, spoken)" in src and "_s{seed}" not in src)(__import__("inspect").getsource(render_jobs))),
         ("a boss take's source_sha hashes its line, as the recorded ones do",
