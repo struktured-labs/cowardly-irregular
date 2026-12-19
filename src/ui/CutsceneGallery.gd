@@ -44,6 +44,10 @@ const NOT_IN_THEATER := {
 	"world3_warden_intro": "nothing plays it: Assembly Core opens with world4_assembly_boss",
 	"world4_arbiter_intro": "nothing plays it: Root Process opens with world5_root_process_boss",
 	"world5_curator_intro": "nothing plays it: Null Chamber opens with world6_null_chamber_boss",
+	"world2_epilogue": "an unwired epilogue: the World 2-to-3 transition plays without it while it has no completion flag",
+	"world3_epilogue": "an unwired epilogue: the World 3-to-4 transition plays without it while it has no completion flag",
+	"world4_epilogue": "an unwired epilogue: the World 4-to-5 transition plays without it while it has no completion flag",
+	"world5_epilogue": "an unwired epilogue: the World 5-to-6 transition plays without it while it has no completion flag",
 }
 
 const WORLD_NAMES := {

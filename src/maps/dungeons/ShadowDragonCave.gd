@@ -147,7 +147,7 @@ const _LORE := {
 		{"pos": Vector2(2, 1), "text": "That chest looks too easy. Everything down here looks too easy."},
 	],
 	4: [
-		{"pos": Vector2(2, 1), "text": "A lever, conveniently unlabeled. What could possibly go wrong."},
+		{"pos": Vector2(2, 1), "text": "Another lever. Its shadow points the other way. Pull whichever one you trust."},
 	],
 	5: [
 		{"pos": Vector2(9, 11), "text": "The Abyss doesn't stare back. It already knows what it will see."},

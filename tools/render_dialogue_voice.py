@@ -1640,11 +1640,27 @@ def wordless_lines(sfx: dict) -> list:
                   and not heard_ok(e) and wordless(str(e.get("spoken") or e["line"])))
 
 
+_NONVERBAL_TRIM = ".,!?;:~-()[]{}<>\"'* "
+
+
+def plays_as_sfx(line: str) -> bool:
+    """A line that is only squeaks ("SQUEAK.", "Squeeeak!", "*squeak*"): the game plays rat_king_squeak for it and never its clip (DialoguePrompts.vocal_sfx_plan, sfx_at "only")."""
+    s = str(line).strip().replace("*", "")
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in "'\"":
+        s = s[1:-1].strip()
+    head, sep, body = s.partition(": ")
+    if sep and 0 < len(head) <= 40:
+        s = body.strip()
+    cores = [t.strip(_NONVERBAL_TRIM).lower() for t in s.split()]
+    cores = [c for c in cores if c]
+    return bool(cores) and all(c.startswith("sque") and c.endswith("ak") and len(c) >= 6 and not c[4:-2].replace("e", "") for c in cores)
+
+
 def below_bar_lines(sfx: dict, bar: float = 0.95) -> list:
     """[(key, score)] for recorded lines whose stored transcript scores under the bar and nobody has cleared: a repeat or a restart swaps no word, so --audit's look-alike list never shows them. Wordless lines are wordless_lines', not these."""
     out = []
     for key, e in sfx.items():
-        if isinstance(e, dict) and e.get("line") and e.get("whisper_heard") and not heard_ok(e) and not wordless(str(e.get("spoken") or e["line"])):
+        if isinstance(e, dict) and e.get("line") and e.get("whisper_heard") and not heard_ok(e) and not wordless(str(e.get("spoken") or e["line"])) and not plays_as_sfx(str(e["line"])):
             sc = score_take(str(e["line"]), str(e.get("spoken") or ""), str(e["whisper_heard"]))
             if sc < bar:
                 out.append((key, sc))
@@ -1653,7 +1669,7 @@ def below_bar_lines(sfx: dict, bar: float = 0.95) -> list:
 
 def line_only_lines(sfx: dict, bar: float = 0.95) -> list:
     """Uncleared respelled takes that pass only because they were heard as the line, not as their respelling: the score no longer flags them, so an ear still should."""
-    return sorted(k for k, e in sfx.items() if isinstance(e, dict) and e.get("line") and e.get("spoken") and e.get("whisper_heard") and not heard_ok(e)
+    return sorted(k for k, e in sfx.items() if isinstance(e, dict) and e.get("line") and e.get("spoken") and e.get("whisper_heard") and not heard_ok(e) and not plays_as_sfx(str(e["line"]))
                   and score_heard(str(e["spoken"]), str(e["whisper_heard"])) < bar <= score_heard(str(e["line"]), str(e["whisper_heard"])))
 
 
@@ -2999,6 +3015,13 @@ def selftest() -> int:
              {"e": {"line": "...", "whisper_heard": "Mm-hmm"}, "d": {"line": "\u2014", "whisper_heard": "Uh", "source_sha": "x1", "listened_ok": "x1"},
               "w": {"line": "Hm.", "whisper_heard": "Ha ha."}})
          and wordless("...") and wordless(" \u2014 ") and not wordless("Hm.") and not wordless("44") and not wordless("Ça")),
+        ("a pure squeak plays as the SFX; a squeak with words, or a squeak-like word, does not",
+         all(plays_as_sfx(t) for t in ("SQUEAK.", "Squeeeak!", "*squeak*", "SQUEAK SQUEAK!", "Squeak?!", "'SQUEAK.'", "Cave Rat King: SQUEAK."))
+         and not any(plays_as_sfx(t) for t in ("Squeak! Mine!", "Cheese it!", "Squeaky.", "Squawk!", "Speak.", "...", ""))),
+        ("a line that plays as the SFX is judged by no list: its clip never plays",
+         (lambda sfx: below_bar_lines(sfx) == [("w", score_heard("Hm.", "Ha ha."))] and line_only_lines(sfx) == [])(
+             {"q": {"line": "SQUEAK.", "whisper_heard": "Cake Eek"}, "r": {"line": "Squeeeak!", "spoken": "Skweek!", "whisper_heard": "Squeeeak."},
+              "w": {"line": "Hm.", "whisper_heard": "Ha ha."}})),
         ("a cleared take is not listed again", below_bar_lines({"a": {"line": "That happens.", "whisper_heard": "That happens. That happens.", "source_sha": "ab12", "listened_ok": "ab12"}}) == []),
         ("a long take with one misheard name still passes", score_heard('I built everything. Every world, every system, every npc with their small lives and their small purposes. I built the goblin with two behaviors. I built the Warden who waited three hundred years. I built Mordaine, who ran the numbers, who believed in the numbers, who dissolved when the numbers ran out.', 'I built everything. Every world, every system, every npc with their small lives and their small purposes. I built the goblin with two behaviors. I built the Warden who waited three hundred years. I built Mordane, who ran the numbers, who believed in the numbers, who dissolved when the numbers ran out.') >= 0.95),
         ("a dropped article is a near name", near_name_speakers({"boss_line_t_00": {"speaker": "Tempo of the Rush Hour", "line": "Go."}}, {"s": [{"speaker": "Tempo of Rush Hour", "text": "Hurry."}, {"speaker": "Tempo of Rush Hour", "text": "Now."}]}) == {"Tempo of Rush Hour": ("Tempo of the Rush Hour", 2)}),
@@ -3332,6 +3355,9 @@ def main() -> int:
         for k, sc in under:
             print(f"BELOW BAR  {k:44}  {sc:.2f}  {sfx[k].get('spoken') or sfx[k]['line']!r:.60}  | heard: {sfx[k]['whisper_heard'][:60]}")
         print(f"{len(under)} recorded line(s) whose transcript scores under 0.95 (a repeat or restart swaps no word; listen, then --cleared KEY).")
+        sfx_only = sorted(k for k, e in sfx.items() if isinstance(e, dict) and e.get("line") and e.get("whisper_heard") and plays_as_sfx(str(e["line"])))
+        if sfx_only:
+            print(f"{len(sfx_only)} recorded line(s) play rat_king_squeak instead of their clip, so no take of theirs is judged: {', '.join(sfx_only)}")
         for k in wordless_lines(sfx):
             print(f"WORDLESS   {k:44}  {sfx[k].get('spoken') or sfx[k]['line']!r:.60}  | heard: {sfx[k]['whisper_heard'][:60]}  (no word to score; listen, then --cleared KEY)")
         for k in line_only_lines(sfx):
