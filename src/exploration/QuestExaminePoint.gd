@@ -16,7 +16,10 @@ const TOAST_BASELINE_Y := -58.0  ## where the authored rect's top sat; the botto
 
 @export var quest_id: String = ""
 @export var flag: String = ""
-@export var indicator_text: String = "%s Examine" % InputProfileManager.hint_for_action("ui_accept")
+## The words after the button; the button is derived from the pad on every pad change.
+@export var indicator_verb: String = "Examine"
+## A full caption with NO button in it; when set it replaces button + verb.
+@export var indicator_text: String = ""
 @export var examine_text: String = ""
 @export var idle_text: String = ""
 @export var glyph_color: Color = Color(0.85, 0.78, 0.5)
@@ -82,7 +85,7 @@ func _setup_collision() -> void:
 
 func _setup_indicator() -> void:
 	_indicator = Label.new()
-	_indicator.text = indicator_text
+	_indicator.text = _indicator_caption()
 	_indicator.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_indicator.position = Vector2(-72, -40)
 	_indicator.size = Vector2(144, 14)
@@ -92,6 +95,7 @@ func _setup_indicator() -> void:
 	_indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Mode7Prompt.style_interact_prompt(_indicator)
 	add_child(_indicator)
+	PadCaptionRefresh.watch(self, _refresh_indicator_for_pad)
 
 
 ## Live only while THIS flag is the current objective's requirement — setting it on a
@@ -110,6 +114,18 @@ func _is_live() -> bool:
 	var obj: Dictionary = objectives[idx]
 	return obj.get("type", "") == "custom" and obj.get("required_flag", "") == flag
 
+
+
+func _indicator_caption() -> String:
+	if indicator_text != "":
+		return indicator_text
+	var hint: String = InputProfileManager.hint_for_action("ui_accept")
+	return "%s %s" % [hint, indicator_verb] if hint != "" else indicator_verb
+
+
+func _refresh_indicator_for_pad() -> void:
+	if _indicator and is_instance_valid(_indicator):
+		_indicator.text = _indicator_caption()
 
 func _on_body_entered(body: Node2D) -> void:
 	if body.is_in_group("player") or body.has_method("set_can_move"):

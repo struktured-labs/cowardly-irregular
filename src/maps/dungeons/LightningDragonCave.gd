@@ -141,10 +141,10 @@ const _LORE := {
 		{"pos": Vector2(2, 1), "text": "The pylon needs weight on it. There's a block for that."},
 	],
 	3: [
-		{"pos": Vector2(2, 1), "text": "The way on is locked. The key is somewhere in this maze."},
+		{"pos": Vector2(2, 1), "text": "The way on is locked. The key is somewhere on this floor, probably holding a charge."},
 	],
 	4: [
-		{"pos": Vector2(2, 1), "text": "A lever, conveniently unlabeled. What could possibly go wrong."},
+		{"pos": Vector2(2, 1), "text": "A lever. It sparks when you look at it. It sparks when you don't, too."},
 	],
 	5: [
 		{"pos": Vector2(9, 11), "text": "Spire Summit. Voltharion has been counting the milliseconds until you arrived."},

@@ -91,6 +91,9 @@ func _create_label() -> void:
 			elif kind == "ap":
 				color = AccessibilityPalette.ap()
 				text = "+%d AP" % value
+		elif kind == "mp":
+			color = AccessibilityPalette.mp()
+			text = "-%d MP" % value
 		elif is_critical:
 			color = _crit_color()
 		else:
