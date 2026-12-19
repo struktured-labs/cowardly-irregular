@@ -1992,14 +1992,14 @@
           "end": 0,
           "path": "res://assets/sprites/monsters/goblin_reactions.png",
           "tier": "T1",
-          "facing_reviewed": "c8c44de7094a8fa6f0859c54700a9175a48bff3c299cd3f8cd8fc7ff687a73b9"
+          "facing_reviewed": "14b3a5cd6df61611b94d3e0d8eb4d381f7a2cf551a3faeb2879a2fc7dfb34a7e"
         },
         "dead": {
           "start": 1,
           "end": 1,
           "path": "res://assets/sprites/monsters/goblin_reactions.png",
           "tier": "T1",
-          "facing_reviewed": "c8c44de7094a8fa6f0859c54700a9175a48bff3c299cd3f8cd8fc7ff687a73b9"
+          "facing_reviewed": "14b3a5cd6df61611b94d3e0d8eb4d381f7a2cf551a3faeb2879a2fc7dfb34a7e"
         }
       },
       "tier": "T2",
