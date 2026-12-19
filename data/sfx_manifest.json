@@ -21449,6 +21449,20 @@
       "whisper_heard": "I think the answer to why might have been in that deviation. I filed it away efficiently.",
       "gain_db": 5.0
     },
+    "boss_line_masterite_arbiter_industrial_32": {
+      "description": "Arbiter of Efficiency voiced dialogue (world3_arbiter_defeat)",
+      "file": "assets/audio/sfx/boss_line_masterite_arbiter_industrial_32.ogg",
+      "speaker": "Arbiter of Efficiency",
+      "line": "No.",
+      "spoken": "No.",
+      "source_sha": "055ae95a58b73f14",
+      "voice": "Chatterbox clone of LibriTTS-R 1089, reference -2 st formants shifted, voice_refs/masterite_arbiter_industrial.wav (CC BY 4.0)",
+      "voice_gender": "male",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.4 cfg 0.5 · the word cut from boss_line_masterite_arbiter_industrial_05 (its own 'No wind-up.'), heard alone as 'No.'",
+      "seed": 42,
+      "whisper_heard": "No.",
+      "gain_db": 4.7
+    },
     "boss_line_masterite_curator_industrial_00": {
       "description": "Curator of the Pipeline voiced line (monsters masterite_curator_industrial.intro)",
       "file": "assets/audio/sfx/boss_line_masterite_curator_industrial_00.ogg",
