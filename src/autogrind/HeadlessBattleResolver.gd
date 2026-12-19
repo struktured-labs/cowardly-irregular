@@ -1895,7 +1895,7 @@ func _resolve_ability(caster, ability_id: String, targets: Array, free: bool = f
 					_drain_to(caster, dealt, drain_pct, ability_id)
 					## PER TARGET and gated on damage landing, mirroring BattleManager:5085-5090 — so
 					## memory_drain (all_enemies) stacks its restore across the party exactly as live does.
-					_siphon_mp(caster, ability, dealt, ability_id)
+					_siphon_mp(caster, target, ability, dealt, ability_id)
 					## No heal-from-damage on a spell: the_absence feeds on physical damage only, as live.
 					_log("%s casts %s on %s for %d" % [caster.combatant_name, ability_id, target.combatant_name, dealt])
 					total_for_recoil += dealt
@@ -2622,10 +2622,11 @@ func _apply_secondary_effect(caster, ability: Dictionary, primary_targets: Array
 ##
 ## Magic arm ONLY, because live reads drain_mp only in _execute_magic_ability and both owners are
 ## type=magic. Adding it elsewhere would make the grind harsher than the game it simulates.
-func _siphon_mp(caster, ability: Dictionary, damage_dealt: int, ability_id: String) -> void:
-	var amount: int = int(ability.get("drain_mp", 0))
+func _siphon_mp(caster, target, ability: Dictionary, damage_dealt: int, ability_id: String) -> void:
+	var amount: int = BattleManager.mp_drained_from(target, int(ability.get("drain_mp", 0)))
 	if amount <= 0 or damage_dealt <= 0 or caster == null or not caster.is_alive:
 		return
+	target.current_mp -= amount
 	var restored: int = caster.restore_mp(amount)
 	if restored > 0:
 		_log("%s siphons %d MP with %s" % [caster.combatant_name, restored, ability_id])
