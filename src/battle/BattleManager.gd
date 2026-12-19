@@ -7490,6 +7490,13 @@ static func note_ability_use(book: Dictionary, caster, ability_id: String) -> vo
 	book[caster] = mine
 
 
+## The MP a drain takes from `target`: the authored amount, never more than the target holds (both engines call this).
+static func mp_drained_from(target, authored: int) -> int:
+	if authored <= 0 or target == null:
+		return 0
+	return clampi(authored, 0, maxi(0, int(target.current_mp)))
+
+
 func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Array) -> void:
 	# Pacify silences offensive magic too.
 	if caster.has_status("pacify"):
@@ -7654,12 +7661,13 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 		## back. Applied per-target so memory_drain (all_enemies)
 		## stacks the restore across the hit count, matching the
 		## "drains memories and MP from all enemies" description.
-		var drain_mp_amount: int = int(ability.get("drain_mp", 0))
+		var drain_mp_amount: int = mp_drained_from(target, int(ability.get("drain_mp", 0)))
 		if drain_mp_amount > 0 and actual_damage > 0 and caster != null and caster.is_alive:
+			target.current_mp -= drain_mp_amount
 			var restored: int = caster.restore_mp(drain_mp_amount)
 			if restored > 0:
 				mp_restored.emit(caster, restored)
-				battle_log_message.emit("[color=cyan]%s drains %d MP from %s![/color]" % [caster.combatant_name, restored, target.combatant_name])
+			battle_log_message.emit("[color=cyan]%s drains %d MP from %s![/color]" % [caster.combatant_name, drain_mp_amount, target.combatant_name])
 
 		## Tick 421: permadeath enforcement for magic ability path —
 		## soul_reap / final_death from the reaper land here.
