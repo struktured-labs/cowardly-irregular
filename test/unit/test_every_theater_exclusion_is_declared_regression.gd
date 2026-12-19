@@ -11,6 +11,8 @@ const GALLERY := "res://src/ui/CutsceneGallery.gd"
 const PARTY_CHAT := "res://src/cutscene/PartyChatSystem.gd"
 const PARTY_CHAT_REASON := "Party Chat replays"
 const UNPLAYED_REASON := "nothing plays it"
+const UNWIRED_EPILOGUE_REASON := "an unwired epilogue"
+const GAME_LOOP := "res://src/GameLoop.gd"
 
 const SRC_DIRS := ["res://src/"]
 
@@ -257,3 +259,17 @@ func test_every_theater_scene_is_named_by_something_that_could_play_it() -> void
 		if not (blob.contains("\"%s\"" % id) or data.has(id)):
 			never.append(id)
 	assert_eq(never, [], "these Theater scenes are named nowhere in src/ or data/, so they stay locked forever: wire them, or leave them out in NOT_IN_THEATER with a 'nothing plays it' reason")
+
+
+## GameLoop skips an epilogue that has no completion flag; once one gains a flag it plays, and leaving it out of the Theater would hide it.
+func test_an_unwired_epilogue_reason_is_still_true() -> void:
+	var flags: Dictionary = load(GAME_LOOP).get_script_constant_map().get("_CUTSCENE_COMPLETION_FLAGS", {})
+	assert_gt(flags.size(), 50, "CONTROL: GameLoop's completion map is read")
+	assert_true(flags.has("world1_epilogue"), "CONTROL: a wired epilogue reads as wired")
+	var checked := 0
+	for id in CutsceneGallery.NOT_IN_THEATER:
+		if not str(CutsceneGallery.NOT_IN_THEATER[id]).begins_with(UNWIRED_EPILOGUE_REASON):
+			continue
+		checked += 1
+		assert_false(flags.has(id), "%s is left out as an unwired epilogue, but GameLoop now gives it a completion flag, so it plays: let it into the Theater" % id)
+	assert_eq(checked, 4, "CONTROL: the four unwired epilogues (worlds 2-5) were checked")
