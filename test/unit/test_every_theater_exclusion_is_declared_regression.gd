@@ -242,3 +242,18 @@ func test_an_unplayed_reason_is_still_true() -> void:
 	assert_gt(checked, 0, "CONTROL: at least one unplayed exclusion was checked")
 	assert_false(blob.contains("NOT_IN_THEATER := {"), "CONTROL: the Theater's own list is not read as a caller")
 
+
+
+## A scene nothing names can never be seen, so its Theater row stays "??? (locked)" and the count never reaches its total.
+func test_every_theater_scene_is_named_by_something_that_could_play_it() -> void:
+	var blob := _src_code_blob()
+	var data := _data_values()
+	var listed := _theater_ids()
+	assert_gt(listed.size(), 150, "CONTROL: the Theater's own list is read")
+	assert_true(blob.contains("\"world1_prologue\""), "CONTROL: a scene the story gate returns is found in src/")
+	assert_true(data.has("world1_orrery"), "CONTROL: a quest's cutscene_on_complete is found in data/")
+	var never: Array = []
+	for id in listed:
+		if not (blob.contains("\"%s\"" % id) or data.has(id)):
+			never.append(id)
+	assert_eq(never, [], "these Theater scenes are named nowhere in src/ or data/, so they stay locked forever: wire them, or leave them out in NOT_IN_THEATER with a 'nothing plays it' reason")
