@@ -177,10 +177,12 @@ func test_every_trigger_reads_in_the_players_words() -> void:
 		if str(k).begins_with("TRIGGER_") and str(k) != "TRIGGER_WORDS":
 			triggers.append(str(consts[k]))
 	assert_gt(triggers.size(), 4, "CONTROL: the TRIGGER_ consts must be found")
+	var words: Dictionary = consts.get("TRIGGER_WORDS", {})
+	assert_false(words.is_empty(), "RebalanceDaemon.TRIGGER_WORDS is gone, so the panel prints raw tokens again")
 	for trigger in triggers:
-		assert_true(daemon.TRIGGER_WORDS.has(trigger), "TRIGGER_WORDS has no player word for '%s'" % trigger)
+		assert_true(words.has(trigger), "TRIGGER_WORDS has no player word for '%s'" % trigger)
 		var msg: String = daemon.format_for_review({"trigger": trigger, "verdict": "nudge_easier", "confidence": 0.5, "deltas": []})
-		assert_true(msg.contains("Came from: %s" % str(daemon.TRIGGER_WORDS.get(trigger, "?"))),
+		assert_true(msg.contains("Came from: %s" % str(words.get(trigger, "?"))),
 			"the review text must name '%s' in words: %s" % [trigger, msg])
 		if trigger.contains("_"):
 			assert_false(msg.contains(trigger), "the raw token '%s' leaked into the review text: %s" % [trigger, msg])
@@ -189,6 +191,7 @@ func test_every_trigger_reads_in_the_players_words() -> void:
 ## Each gate try_auto_apply holds a proposal at must be the reason the panel gives.
 func test_a_held_proposal_says_why_it_waits() -> void:
 	var daemon = _make_daemon()
+	assert_true(daemon.has_method("held_because"), "RebalanceDaemon.held_because is gone, so the panel cannot say why a proposal waits")
 	var cases := [
 		{"name": "no-evidence trigger", "trigger": "level_up", "confidence": 0.9, "mult": 1.05, "says": "level-up"},
 		{"name": "low confidence", "trigger": "party_wipe", "confidence": 0.5, "mult": 1.05, "says": "50% sure"},
@@ -204,7 +207,8 @@ func test_a_held_proposal_says_why_it_waits() -> void:
 			"a proposal held for %s must say so: %s" % [c["name"], msg])
 	var passes: Dictionary = {"trigger": "party_wipe", "verdict": "nudge_easier", "confidence": 0.9,
 		"deltas": [{"constant": "exp_multiplier", "multiplier": 1.05}]}
-	assert_eq(daemon.held_because(passes), "", "a proposal every gate passes must not claim a reason to wait")
+	if daemon.has_method("held_because"):
+		assert_eq(daemon.held_because(passes), "", "a proposal every gate passes must not claim a reason to wait")
 
 
 ## Runs LAST (GUT keeps source order): the file must hand the next one the constants it was given.
