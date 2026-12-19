@@ -94,6 +94,27 @@ func test_scholar_dialogue_emitter_path() -> void:
 	assert_eq(_qs.get_objective_index("world1_untested_edge"), 2)
 
 
+## 2026-12-19: Bram's hint read "...or the Guild scribes in Scriptura read worse every day", which named neither route as a route.
+func test_brams_hint_names_both_readers_as_options() -> void:
+	var lines: Array = _qs.get_quest("world1_untested_edge").get("dialogue", {}).get("in_progress", [])
+	assert_eq(lines.size(), 1, "CONTROL: Bram has one in-progress hint")
+	var hint: String = str(lines[0].get("text", "")) if lines.size() == 1 else ""
+	var sentences: Array = []
+	for s in hint.split(".", false):
+		if s.strip_edges() != "":
+			sentences.append(s.strip_edges())
+	var mage := -1
+	var guild := -1
+	for i in range(sentences.size()):
+		if mage < 0 and (sentences[i] as String).to_lower().contains("mage"):
+			mage = i
+		if guild < 0 and (sentences[i] as String).contains("Scriptura"):
+			guild = i
+	assert_true(mage >= 0, "path A: a mage can raise the inscription")
+	assert_true(guild >= 0, "path B: the Guild in Scriptura can read it")
+	assert_ne(mage, guild, "each route is its own option, not one tangled clause")
+
+
 func test_dialogue_emitter_inert_when_quest_inactive() -> void:
 	# Talking to the scholar with no active quest must NOT set the flag.
 	_qs.notify_talk("guild_scholar_scriptura")
