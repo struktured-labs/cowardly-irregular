@@ -46,6 +46,8 @@ extends GutTest
 const GAME_LOOP := "res://src/GameLoop.gd"
 const CUTSCENE_DIR := "res://data/cutscenes"
 const GATE_FN := "func _get_pending_story_cutscene"
+## The Theater only lists scenes and replays entry.id; its NOT_IN_THEATER names are exclusions, not wiring.
+const THEATER_LIST := "res://src/ui/CutsceneGallery.gd"
 ## A floor, not a count — the extractor must keep finding gates or its silence means nothing.
 const MIN_GATES := 40
 ## A scene that REPLACES another is gated on that other's flag by design. Declared here with the reason, and only
@@ -183,7 +185,7 @@ func _src() -> String:
 				continue
 			dirs.append(d.trim_suffix("/") + "/" + sub)
 		for f in DirAccess.get_files_at(d):
-			if f.ends_with(".gd") and d.begins_with("res://src"):
+			if f.ends_with(".gd") and d.begins_with("res://src") and d.trim_suffix("/") + "/" + f != THEATER_LIST:
 				parts.append(_read(d.trim_suffix("/") + "/" + f))
 			elif f.ends_with(".tscn"):
 				parts.append(_read(d.trim_suffix("/") + "/" + f))
