@@ -37,6 +37,23 @@ const CASES := [
 		"flag": "w5_entered",
 		"label": "Root Process",
 	},
+	## These two already returned to their doors; they were simply never checked.
+	{
+		"world": preload("res://src/exploration/SuburbanOverworld.gd"),
+		"dungeon": preload("res://src/maps/dungeons/SuburbanUnderground.gd"),
+		"target": "suburban_underground",
+		"map": "suburban_overworld",
+		"flag": "w2_entered",
+		"label": "Suburban Underground",
+	},
+	{
+		"world": preload("res://src/exploration/AbstractOverworld.gd"),
+		"dungeon": preload("res://src/maps/dungeons/NullChamber.gd"),
+		"target": "null_chamber",
+		"map": "abstract_overworld",
+		"flag": "w6_entered",
+		"label": "Null Chamber",
+	},
 ]
 
 var _saved_flags: Dictionary = {}
@@ -135,6 +152,14 @@ func test_leaving_the_assembly_core_puts_you_back_at_its_door() -> void:
 
 func test_leaving_the_root_process_puts_you_back_at_its_door() -> void:
 	await _leave_and_land(CASES[2])
+
+
+func test_leaving_the_suburban_underground_puts_you_back_at_its_door() -> void:
+	await _leave_and_land(CASES[3])
+
+
+func test_leaving_the_null_chamber_puts_you_back_at_its_door() -> void:
+	await _leave_and_land(CASES[4])
 
 
 func test_debug_and_crystal_warps_keep_their_overworld_entrances() -> void:
