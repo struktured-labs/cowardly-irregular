@@ -142,7 +142,7 @@ const _LORE := {
 		{"pos": Vector2(4, 1), "text": "A lever, half-buried in frost. Someone clearly meant to come back for it."},
 	],
 	2: [
-		{"pos": Vector2(2, 1), "text": "A lever, half-buried in frost. Someone clearly meant to come back for it."},
+		{"pos": Vector2(2, 1), "text": "Another lever under the frost. Whoever left the first never came back for this one either."},
 	],
 	3: [
 		{"pos": Vector2(2, 1), "text": "Ice doesn't let you stop. Aim before you push off."},
