@@ -363,7 +363,9 @@ func dungeon_escape_blocked_reason(item_id: String, ctx: Dictionary = {}) -> Str
 			var floor_num: int = int(scene.current_floor)
 			var total: int = int(scene.total_floors)
 			var boss_cleared: bool = bool(scene.boss_defeated) if "boss_defeated" in scene else false
-			if total >= 1 and floor_num == total and not boss_cleared:
+			## A bossless dungeon (the Rivet Row tunnels) has no boss room, so its last floor is just a floor.
+			var has_boss: bool = str(scene.boss_id) != "" if "boss_id" in scene else true
+			if total >= 1 and floor_num == total and has_boss and not boss_cleared:
 				return "%s won't work in a boss room" % name
 		if dungeon_escape_destination(scene).is_empty():
 			return "%s can't find the way out" % name
