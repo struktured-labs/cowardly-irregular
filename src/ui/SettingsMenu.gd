@@ -96,7 +96,7 @@ var llm_custom_backend_enabled: bool = false  # tick 40: BYOK master switch (opt
 ## Names every rebalance trigger GameLoop fires; test_a_rebalance_says_when_it_runs derives that set.
 ## Off still plays scripted lines (BattleManager's fallback); test_party_dialogue_says_scripted_lines_play_without_it.
 const PARTY_DIALOGUE_DESCRIPTION := "Party battle lines are written live by the LLM instead of scripted (needs Dynamic Dialogue ON)"
-const REBALANCE_DESCRIPTION := "Proposes difficulty nudges after wipes, boss wins, level-ups and new areas (needs Dynamic Dialogue ON)"
+const REBALANCE_DESCRIPTION := "Retunes difficulty itself: after wipes and boss wins, small confident nudges apply at once; bigger ones, and any from level-ups or new areas, wait for your review (needs Dynamic Dialogue ON)"
 ## Every provider it names is a BYOKConfigPanel preset; test_the_byok_setting_says_what_it_is.
 const BYOK_DESCRIPTION := "Use your own LLM server or API key: OpenAI, OpenRouter, Groq, local Ollama and more. Set it up in 'Configure BYOK' below."
 var llm_rebalance_enabled: bool = false  # tick 42: LLM-guided rebalance daemon (opt-in)
@@ -614,11 +614,7 @@ func _build_ui() -> void:
 		MenuMouseHelper.make_clickable(byok_item, byok_idx, 400, 60,
 			_on_setting_click.bind(byok_idx), _on_setting_hover.bind(byok_idx))
 
-	# tick 42: Rebalance Daemon master switch. Per user directive
-	# 2026-06-22 — the game self-tunes difficulty using LLM guidance.
-	# Off by default; the daemon proposes small game_constants nudges
-	# on party-wipe / boss-defeat triggers. UI for reviewing pending
-	# proposals lands later — for now this just gates the trigger calls.
+	# Rebalance Daemon master switch; held proposals surface as "Review Rebalance Proposals" below.
 	var reb_idx: int = _settings_items.size()
 	var reb_item = _create_toggle_setting(
 		"LLM Auto-Rebalance (experimental)",
