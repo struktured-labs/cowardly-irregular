@@ -9735,14 +9735,14 @@
       "file": "assets/audio/sfx/boss_line_cave_rat_king_09.ogg",
       "speaker": "Cave Rat King",
       "line": "SQUEAK.",
-      "spoken": "",
+      "spoken": "Squeak.",
       "source_sha": "e2dfd6f2913c2379",
       "voice": "Chatterbox clone of VCTK p227 (CC BY 4.0), reference +7 st formants shifted, voice_refs/cave_rat_king.wav",
       "voice_gender": "male",
-      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.85 cfg 0.3",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.85 cfg 0.3 · the word cut from its own carrier take 'I have one word for you. Squeak.' (seed 42), heard alone as 'Squeak.'",
       "seed": 42,
-      "whisper_heard": "Cake Eek",
-      "gain_db": -0.5
+      "whisper_heard": "Squeak.",
+      "gain_db": 3.0
     },
     "boss_line_cave_rat_king_10": {
       "description": "Cave Rat King voiced line (cutscene world1_rat_king_defeat)",
@@ -15082,14 +15082,15 @@
       "file": "assets/audio/sfx/boss_line_cave_rat_king_bark_windup_2.ogg",
       "speaker": "Cave Rat King",
       "line": "Squeeeak!",
-      "spoken": "",
+      "spoken": "Squeak!",
       "source_sha": "d275c9abf62c48be",
       "voice": "Chatterbox clone of VCTK p227 (CC BY 4.0), reference +7 st formants shifted, voice_refs/cave_rat_king.wav",
       "voice_gender": "male",
-      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.85 cfg 0.3 · leading/trailing silence trimmed",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.85 cfg 0.3 · the word cut from its own carrier take 'Hear the royal battle cry! Squeak!' (seed 42), heard alone as 'Squeak!'",
       "seed": 42,
-      "whisper_heard": "Sawaso Yaga!",
-      "whisper_score": 1.0
+      "whisper_heard": "Squeak!",
+      "whisper_score": 1.0,
+      "gain_db": 2.8
     },
     "boss_line_chancellor_mordaine_bark_big_hit_0": {
       "description": "Mordaine battle bark (big_hit, data/boss_barks.json)",
