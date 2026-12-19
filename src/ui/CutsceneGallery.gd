@@ -36,6 +36,14 @@ const NOT_IN_THEATER := {
 	"world5_guidance_core": "a Party Chat tip, which Party Chat replays",
 	"world6_guidance_question": "a Party Chat tip, which Party Chat replays",
 	"world2_oak_street_npcs": "nothing plays it: Oak Street has no map",
+	"world1_arbiter_intro": "nothing plays it: world1_arbiter_encounter introduces this Masterite",
+	"world1_curator_intro": "nothing plays it: world1_curator_encounter introduces this Masterite",
+	"world1_tempo_intro": "nothing plays it: world1_tempo_encounter introduces this Masterite",
+	"world1_warden_intro": "nothing plays it: world1_warden_encounter introduces this Masterite",
+	"world2_arbiter_intro": "nothing plays it: world2_chapter4 is this Masterite's intro, and playing this would cancel it",
+	"world3_warden_intro": "nothing plays it: Assembly Core opens with world4_assembly_boss",
+	"world4_arbiter_intro": "nothing plays it: Root Process opens with world5_root_process_boss",
+	"world5_curator_intro": "nothing plays it: Null Chamber opens with world6_null_chamber_boss",
 }
 
 const WORLD_NAMES := {
