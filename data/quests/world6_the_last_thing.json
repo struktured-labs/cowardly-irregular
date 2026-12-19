@@ -33,6 +33,11 @@
       {"speaker": "Shopkeeper", "text": "Commerce requires a difference in value between buyer and seller. In this world, you have more value than anything I can offer. But you gave me something anyway. That's not commerce. That's—", "theme": "mysterious"},
       {"speaker": "Bard", "text": "It's friendship. Or the thing before friendship that makes friendship possible.", "theme": "bard"},
       {"speaker": "Shopkeeper", "text": "I'll keep that. Tell them I said so — any of me. Tell them the one at the end said everything is already paid for.", "theme": "mysterious"}
+    ],
+    "idle_after_complete": [
+      "I'll be here. Being here was always the part I was good at. Now it's also the part I like.",
+      "Nothing on this counter is for sale anymore. Take something if it helps. That's the other half of the word.",
+      "Every version of me heard you, I think. Somewhere a shop in a castle town just felt warmer and doesn't know why."
     ]
   },
   "objectives": [

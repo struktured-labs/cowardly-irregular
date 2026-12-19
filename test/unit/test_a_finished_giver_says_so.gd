@@ -38,6 +38,8 @@ const LATE_GIVERS := {
 	"world5_allocated_never_freed": "memory_leak_district",
 	## Orrery at the Vertex: "The waiting doesn't mind", after the last appointment ended the wait. 2026-12-18.
 	"world6_last_appointment": "madame_orrery_w6",
+	## The Vertex Shopkeeper: "..." and waiting, after the party gave them the word for what this is. 2026-12-19.
+	"world6_the_last_thing": "last_shopkeeper_w6",
 }
 ## Rivet Row givers whose own lines still describe the grievance (Voss's shift log, Dorrit's training, Grix's stock orders). 2026-11-29.
 const W4_GIVERS := {
