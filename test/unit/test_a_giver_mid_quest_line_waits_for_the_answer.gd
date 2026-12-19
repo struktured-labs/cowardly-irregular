@@ -6,6 +6,8 @@ const TOLD_LATER := {
 	"world2_wrong_blue": {"by": "surplus_teen_w2", "words": ["one digit", "digit off"]},
 	"world1_thirty_seven": {"by": "guild_scholar_scriptura", "words": ["book", "overdue", "palace district"]},
 	"world5_termination_condition": {"by": "quest_world5_termination_condition_stack_read", "words": ["message", "first person", "sender"]},
+	"world2_forms_in_triplicate": {"by": "quest_world2_forms_in_triplicate_backlog_obtained", "words": ["forty-seven", "flagged", "review queue"]},
+	"world5_allocated_never_freed": {"by": "quest_world5_allocated_never_freed_origin_found", "words": ["remember_all", "version 0.3", "wanted"]},
 }
 
 
