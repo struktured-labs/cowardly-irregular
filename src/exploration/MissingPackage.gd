@@ -77,7 +77,7 @@ func _setup_collision() -> void:
 
 func _setup_indicator() -> void:
 	_indicator = Label.new()
-	_indicator.text = "%s Investigate yard" % InputProfileManager.hint_for_action("ui_accept")
+	PadCaptionRefresh.accept_prompt(_indicator, "Investigate yard")
 	_indicator.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_indicator.position = Vector2(-64, -40)
 	_indicator.size = Vector2(128, 14)
