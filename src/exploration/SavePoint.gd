@@ -25,6 +25,7 @@ func _ready() -> void:
 	_setup_sprite()
 	_setup_collision()
 	_setup_indicator()
+	PadCaptionRefresh.watch(self, _refresh_indicator_for_pad)  # the prompt was derived once per map load
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	add_to_group("interactables")
@@ -152,6 +153,12 @@ func _setup_indicator() -> void:
 	Mode7Prompt.style_interact_prompt(_indicator)
 	_indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_indicator)
+
+
+## A pad plugged in after the map loaded left "X Save" (the keyboard key) floating over the crystal until the next save.
+func _refresh_indicator_for_pad() -> void:
+	if _indicator and is_instance_valid(_indicator):
+		_indicator.text = _indicator_text()
 
 
 ## "<advance> Warp" appears once another crystal is attuned somewhere else.
