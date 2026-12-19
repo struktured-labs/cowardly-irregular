@@ -15,6 +15,9 @@ const ENCOUNTER_FLAG := "world1_warden_encounter_complete"
 const TALLY_FLAG := "quest_world1_thirty_seven_tally_examined"
 const MARK_FLAG := "quest_world1_thirty_seven_mark_added"
 const TILE_SIZE: int = 32
+const COUNT_LINE := "Thirty-seven marks. Someone counted every attempt."
+## After the 38th-mark ritual the wall's count includes the party's own chalk.
+const MARKED_LINE := "Thirty-eight marks now. Yours is the only one that kept going."
 
 ## QuestSystem giver identity + dialogue-presenter name.
 var npc_id: String = "warden_tally_wall"
@@ -162,7 +165,7 @@ func _examine() -> void:
 		elif qs and qs.get_state(QUEST_ID) == "complete" and not GameState.get_story_flag(MARK_FLAG):
 			await _offer_thirty_eighth_mark()
 		else:
-			_toast("Thirty-seven marks. Someone counted every attempt.")
+			_toast(MARKED_LINE if _has_our_mark() else COUNT_LINE)
 
 	if player and is_instance_valid(player) and player.has_method("set_can_move"):
 		player.set_can_move(true)
@@ -192,6 +195,11 @@ func _offer_thirty_eighth_mark() -> void:
 		_toast("You add your mark beside the others.")
 	else:
 		_toast("The wall keeps its count.")
+
+
+## The flag stays out of the _toast expression, so the toast-fit guard reads only the two lines as text.
+func _has_our_mark() -> bool:
+	return GameState.get_story_flag(MARK_FLAG)
 
 
 func _toast(text: String) -> void:
