@@ -11,6 +11,8 @@ const GALLERY := "res://src/ui/CutsceneGallery.gd"
 const PARTY_CHAT := "res://src/cutscene/PartyChatSystem.gd"
 const PARTY_CHAT_REASON := "Party Chat replays"
 const UNPLAYED_REASON := "nothing plays it"
+const UNWIRED_EPILOGUE_REASON := "an unwired epilogue"
+const GAME_LOOP := "res://src/GameLoop.gd"
 
 const SRC_DIRS := ["res://src/"]
 
@@ -113,10 +115,10 @@ func _collect_strings(node: Variant, out: Dictionary) -> void:
 ## subject. A line-based scan sees `play_cutscene(` and an EMPTY argument when the id sits on the
 ## next line — invisible, in the direction that passes. Measured 2026-09-16: 12 call sites, 0
 ## wrapped, so this changes nothing today and stops the parser depending on that.
-func _joined_code_lines() -> Array:
+func _joined_code_lines(blob: String = "") -> Array:
 	var out: Array = []
 	var buf := ""
-	for raw in _src_code_blob().split("\n"):
+	for raw in (blob if blob != "" else _src_code_blob()).split("\n"):
 		buf += (" " if buf != "" else "") + str(raw).strip_edges()
 		if buf.count("(") <= buf.count(")"):
 			out.append(buf)
@@ -127,9 +129,9 @@ func _joined_code_lines() -> Array:
 
 
 ## Every play_cutscene() argument in src/, comments stripped, as written.
-func _play_cutscene_arguments() -> Array:
+func _play_cutscene_arguments(blob: String = "") -> Array:
 	var out: Array = []
-	for raw in _joined_code_lines():
+	for raw in _joined_code_lines(blob):
 		var line: String = raw
 		var at := line.find("play_cutscene(")
 		while at >= 0:
@@ -257,3 +259,24 @@ func test_every_theater_scene_is_named_by_something_that_could_play_it() -> void
 		if not (blob.contains("\"%s\"" % id) or data.has(id)):
 			never.append(id)
 	assert_eq(never, [], "these Theater scenes are named nowhere in src/ or data/, so they stay locked forever: wire them, or leave them out in NOT_IN_THEATER with a 'nothing plays it' reason")
+
+
+## GameLoop skips an epilogue that has no completion flag; once one gains a flag it plays, and leaving it out of the Theater would hide it.
+func test_an_unwired_epilogue_reason_is_still_true() -> void:
+	var flags: Dictionary = load(GAME_LOOP).get_script_constant_map().get("_CUTSCENE_COMPLETION_FLAGS", {})
+	assert_gt(flags.size(), 50, "CONTROL: GameLoop's completion map is read")
+	assert_true(flags.has("world1_epilogue"), "CONTROL: a wired epilogue reads as wired")
+	var checked := 0
+	for id in CutsceneGallery.NOT_IN_THEATER:
+		if not str(CutsceneGallery.NOT_IN_THEATER[id]).begins_with(UNWIRED_EPILOGUE_REASON):
+			continue
+		checked += 1
+		assert_false(flags.has(id), "%s is left out as an unwired epilogue, but GameLoop now gives it a completion flag, so it plays: let it into the Theater" % id)
+	assert_eq(checked, 4, "CONTROL: the four unwired epilogues (worlds 2-5) were checked")
+
+
+## Two scene guards skip this file because NOT_IN_THEATER names scenes NOT played; that holds only while the Theater replays entry.id and nothing else.
+func test_the_theater_plays_no_scene_by_name() -> void:
+	var code := GdSource.code_of(GALLERY)
+	assert_true(code.contains("NOT_IN_THEATER"), "CONTROL: the Theater's own source is read")
+	assert_eq(_play_cutscene_arguments(code), ["entry.id"], "the Theater plays a scene some other way than the replay of entry.id; test_orphan_boss_cutscene_registry and test_no_scene_cancels_another_scenes_gate_regression skip this file (THEATER_LIST), so drop that skip or keep the Theater playing only entry.id")

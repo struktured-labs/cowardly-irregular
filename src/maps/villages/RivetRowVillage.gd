@@ -339,7 +339,7 @@ func _setup_quest_points() -> void:
 	var window = ExamineScript.new()
 	window.quest_id = "world4_words_per_conversation"
 	window.flag = "quest_world4_words_per_conversation_petition_submitted"
-	window.indicator_text = "%s File Form 99-Theta" % InputProfileManager.hint_for_action("ui_accept")
+	window.indicator_verb = "File Form 99-Theta"
 	window.examine_text = "Form 99-Theta: EMPLOYEE EXPRESSION REQUEST. Forty pages. Twelve are relevant. Twenty-eight are the same page, reprinted, asking whether you are certain. You are. You write it twelve words at a time, the way he taught you, and the tray accepts it without comment."
 	window.idle_text = "A filing window, shuttered at the bottom, with a tray worn smooth by forms."
 	window.position = Vector2(23 * TILE_SIZE, 8 * TILE_SIZE)
