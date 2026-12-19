@@ -41401,15 +41401,15 @@
       "description": "Mage voiced dialogue (world1_thirty_seven)",
       "file": "assets/audio/sfx/hero_line_mage_0280.ogg",
       "speaker": "Mage",
-      "line": "The Guild scholar wants his overdue book found before he opens the restricted stacks. Academics. The palace district, he said. 'It was checked out and never returned.' He said it like a bereavement.",
-      "spoken": "The Guild scholar wants his overdue book found before he opens the restricted stacks. Academics. The palace district, he said. 'It was checked out and never returned.' He said it like a bereavement.",
-      "source_sha": "dcef634b649be546",
+      "line": "The answer's in the Scriptweaver's Guild, if it's anywhere: the restricted stacks, filed under something misleading. Getting in will cost a favor. With academics it always does.",
+      "spoken": "The answer's in the Scriptweaver's Guild, if it's anywhere: the restricted stacks, filed under something misleading. Getting in will cost a favor. With academics it always does.",
+      "source_sha": "fe500d13b5cfe6b0",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
-      "seed": 42,
-      "whisper_heard": "The Guild Scholar wants his overdue book found before he opens the restricted stacks. Academics! The Palace District, he said. It was checked out and never returned. He said it like a bereavement.",
-      "gain_db": 0.5
+      "seed": 100,
+      "whisper_heard": "The answer's in the Scriptweaver's Guild, if it's anywhere, the restricted stacks filed under something misleading. Getting in will cost a favour. With academics, it always does.",
+      "gain_db": 1.0
     },
     "hero_line_rogue_0221": {
       "description": "Rogue voiced dialogue (world2_forms_in_triplicate)",
