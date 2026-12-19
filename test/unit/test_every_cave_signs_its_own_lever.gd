@@ -12,9 +12,9 @@ const CAVES := [
 func _signs(path: String) -> Array:
 	var lore: Variant = (load(path) as GDScript).get_script_constant_map().get("_LORE", {})
 	var out: Array = []
-	for floor in (lore as Dictionary):
-		for sign in lore[floor]:
-			out.append({"at": "%s f%s" % [path.get_file(), floor], "text": str(sign.get("text", ""))})
+	for level in (lore as Dictionary):
+		for entry in lore[level]:
+			out.append({"at": "%s f%s" % [path.get_file(), level], "text": str(entry.get("text", ""))})
 	return out
 
 
