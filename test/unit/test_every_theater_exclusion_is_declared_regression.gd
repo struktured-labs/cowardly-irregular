@@ -113,10 +113,10 @@ func _collect_strings(node: Variant, out: Dictionary) -> void:
 ## subject. A line-based scan sees `play_cutscene(` and an EMPTY argument when the id sits on the
 ## next line — invisible, in the direction that passes. Measured 2026-09-16: 12 call sites, 0
 ## wrapped, so this changes nothing today and stops the parser depending on that.
-func _joined_code_lines() -> Array:
+func _joined_code_lines(blob: String = "") -> Array:
 	var out: Array = []
 	var buf := ""
-	for raw in _src_code_blob().split("\n"):
+	for raw in (blob if blob != "" else _src_code_blob()).split("\n"):
 		buf += (" " if buf != "" else "") + str(raw).strip_edges()
 		if buf.count("(") <= buf.count(")"):
 			out.append(buf)
@@ -127,9 +127,9 @@ func _joined_code_lines() -> Array:
 
 
 ## Every play_cutscene() argument in src/, comments stripped, as written.
-func _play_cutscene_arguments() -> Array:
+func _play_cutscene_arguments(blob: String = "") -> Array:
 	var out: Array = []
-	for raw in _joined_code_lines():
+	for raw in _joined_code_lines(blob):
 		var line: String = raw
 		var at := line.find("play_cutscene(")
 		while at >= 0:
@@ -257,3 +257,10 @@ func test_every_theater_scene_is_named_by_something_that_could_play_it() -> void
 		if not (blob.contains("\"%s\"" % id) or data.has(id)):
 			never.append(id)
 	assert_eq(never, [], "these Theater scenes are named nowhere in src/ or data/, so they stay locked forever: wire them, or leave them out in NOT_IN_THEATER with a 'nothing plays it' reason")
+
+
+## Two scene guards skip this file because NOT_IN_THEATER names scenes NOT played; that holds only while the Theater replays entry.id and nothing else.
+func test_the_theater_plays_no_scene_by_name() -> void:
+	var code := GdSource.code_of(GALLERY)
+	assert_true(code.contains("NOT_IN_THEATER"), "CONTROL: the Theater's own source is read")
+	assert_eq(_play_cutscene_arguments(code), ["entry.id"], "the Theater plays a scene some other way than the replay of entry.id; test_orphan_boss_cutscene_registry and test_no_scene_cancels_another_scenes_gate_regression skip this file (THEATER_LIST), so drop that skip or keep the Theater playing only entry.id")
