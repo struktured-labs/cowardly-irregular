@@ -15026,11 +15026,11 @@
       "source_sha": "ac58978c2e29e197",
       "voice": "Chatterbox clone of VCTK p227 (CC BY 4.0), reference +7 st formants shifted, voice_refs/cave_rat_king.wav",
       "voice_gender": "male",
-      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.85 cfg 0.3 · leading/trailing silence trimmed",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.85 cfg 0.3 · leading/trailing silence trimmed · cut at 0.68 s, before a stray second syllable Whisper heard as 'Yo!' (1.08-1.52 s)",
       "seed": 10,
-      "whisper_heard": "Victory. Yo!",
+      "whisper_heard": "Victory.",
       "whisper_score": 1.0,
-      "gain_db": -1.8
+      "gain_db": 0.2
     },
     "boss_line_cave_rat_king_bark_party_wipe_2": {
       "description": "Cave Rat King battle bark (party_wipe, data/boss_barks.json)",
