@@ -1,17 +1,18 @@
 extends GutTest
-## 2026-12-19 (cowir-story): a giver speaks its in_progress line from the step after the accept, so it must not quote a later step (Casper's "one digit off", the wall's overdue book).
+## 2026-12-19 (cowir-story): a giver speaks its in_progress line from the step after the accept, so it must not quote a later step (Casper's "one digit off", the wall's overdue book, the stack's message).
 
-## quest id -> {the NPC whose talk step first tells it, the words it tells}
+## quest id -> {the step that first tells it (its target_npc or required_flag), the words it tells}
 const TOLD_LATER := {
 	"world2_wrong_blue": {"by": "surplus_teen_w2", "words": ["one digit", "digit off"]},
 	"world1_thirty_seven": {"by": "guild_scholar_scriptura", "words": ["book", "overdue", "palace district"]},
+	"world5_termination_condition": {"by": "quest_world5_termination_condition_stack_read", "words": ["message", "first person", "sender"]},
 }
 
 
-func _step_of(q: Dictionary, npc: String) -> int:
+func _step_of(q: Dictionary, by: String) -> int:
 	var objectives: Array = q.get("objectives", [])
 	for i in range(objectives.size()):
-		if str(objectives[i].get("target_npc", "")) == npc:
+		if by in [str(objectives[i].get("target_npc", "")), str(objectives[i].get("required_flag", ""))]:
 			return i
 	return -1
 
@@ -26,4 +27,4 @@ func test_a_givers_mid_quest_line_does_not_quote_a_later_step() -> void:
 		for l in lines:
 			var t: String = str(l.get("text", "") if l is Dictionary else l).to_lower()
 			for w in told.words:
-				assert_false(t.contains(w), "%s: the giver's mid-quest line says '%s' before %s has told it" % [qid, w, told.by])
+				assert_false(t.contains(w), "%s: the giver's mid-quest line says '%s' before step '%s' has told it" % [qid, w, told.by])
