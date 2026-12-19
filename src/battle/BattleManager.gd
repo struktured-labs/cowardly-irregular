@@ -42,6 +42,8 @@ signal steal_resolved(caster: Combatant, target: Combatant, success: bool)
 signal healing_done(target: Combatant, amount: int)
 ## struktured 2026-09-07: MP gains and ability AP grants get their own popups (purple / red) — never healing_done's green.
 signal mp_restored(target: Combatant, amount: int)
+## MP a drain took from its target, so the victim shows the loss the caster's popup shows as a gain.
+signal mp_drained(target: Combatant, amount: int)
 signal ap_granted(target: Combatant, amount: int)
 signal battle_log_message(message: String)
 signal monster_summoned(monster_type: String, summoner: Combatant)
@@ -7664,6 +7666,7 @@ func _execute_magic_ability(caster: Combatant, ability: Dictionary, targets: Arr
 		var drain_mp_amount: int = mp_drained_from(target, int(ability.get("drain_mp", 0)))
 		if drain_mp_amount > 0 and actual_damage > 0 and caster != null and caster.is_alive:
 			target.current_mp -= drain_mp_amount
+			mp_drained.emit(target, drain_mp_amount)
 			var restored: int = caster.restore_mp(drain_mp_amount)
 			if restored > 0:
 				mp_restored.emit(caster, restored)
