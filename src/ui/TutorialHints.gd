@@ -302,6 +302,8 @@ static func _present(parent: Node, hint_id: String, key: String) -> void:
 	var hint = TutorialHint.new()
 	parent.add_child(hint)
 	hint.show_hint(key, hint_data["title"], resolve_tokens(hint_data["body"]), float(hint_data.get("min_dismiss", 0.0)))
+	if is_instance_valid(hint) and not hint.is_queued_for_deletion():
+		hint.follow_pad(str(hint_data["body"]))
 	# Auto-cleanup after dismissal
 	hint.hint_dismissed.connect(func(_id): hint.queue_free())
 	## Drain on BOTH paths: _exit_tree releases the active gate without emitting
