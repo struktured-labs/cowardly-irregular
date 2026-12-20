@@ -115,8 +115,12 @@ const NO_EVIDENCE_TRIGGERS: Array[String] = [TRIGGER_LEVEL_UP, TRIGGER_AREA_ENTE
 ## goes to review even if deltas are in the safe band.
 const AUTO_APPLY_CONFIDENCE: float = 0.7
 
+## The trigger a player's own reset is logged under; not a TRIGGER_ const because nothing fires it.
+const RESET_TRIGGER := "manual_reset"
+
 ## The player's words for each trigger; the review panel showed the raw token ("level_up").
 const WORDS_FOR_TRIGGER := {
+	RESET_TRIGGER: "your reset",
 	TRIGGER_PARTY_WIPE: "a party wipe",
 	TRIGGER_BOSS_DEFEAT: "a boss win",
 	TRIGGER_LEVEL_UP: "a level-up",
@@ -628,7 +632,7 @@ func reset_to_defaults() -> Dictionary:
 			"multiplier": 1.0 / float(changed[c]) if float(changed[c]) != 0.0 else 1.0,
 		})
 	var entry: Dictionary = {
-		"trigger": "manual_reset",
+		"trigger": RESET_TRIGGER,
 		"ts": int(Time.get_unix_time_from_system()),
 		"context_summary": "player reset",
 		"status": "reset",
@@ -652,6 +656,11 @@ func needs_review_count() -> int:
 		if str(p.get("status", "")) == "needs_review":
 			c += 1
 	return c
+
+
+## One lookup for every surface that names a trigger, so the review and history panels cannot word it apart.
+func trigger_words(trigger: String) -> String:
+	return str(WORDS_FOR_TRIGGER.get(trigger, trigger))
 
 
 ## Why try_auto_apply sent this to review, in its gate order; "" for one it would have applied.
@@ -684,7 +693,7 @@ func format_for_review(proposal: Dictionary) -> String:
 	var confidence: float = float(proposal.get("confidence", 0.0))
 	var trigger: String = str(proposal.get("trigger", "?"))
 	lines.append("Verdict: %s (confidence %.0f%%)" % [verdict, confidence * 100.0])
-	lines.append("Came from: %s" % str(WORDS_FOR_TRIGGER.get(trigger, trigger)))
+	lines.append("Came from: %s" % trigger_words(trigger))
 	var held: String = held_because(proposal)
 	if held != "":
 		lines.append("Waiting for you because %s" % held)

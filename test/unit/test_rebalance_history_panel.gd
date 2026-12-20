@@ -158,3 +158,24 @@ func test_active_modifiers_empty_state_says_all_defaults() -> void:
 	var src := _read(PANEL)
 	assert_true(src.contains("(all defaults)"),
 		"empty state must surface '(all defaults)' so the player knows the daemon HASN'T modified anything yet")
+
+
+## A history row printed "trigger=level_up"; it must name each trigger the daemon logs in the player's words.
+func test_a_history_row_names_its_trigger_in_words() -> void:
+	var daemon = load("res://src/llm/RebalanceDaemon.gd").new()
+	assert_true(daemon.has_method("trigger_words"), "RebalanceDaemon.trigger_words is gone, so the row falls back to the raw token")
+	var consts: Dictionary = load("res://src/llm/RebalanceDaemon.gd").get_script_constant_map()
+	var logged: Array = [str(consts.get("RESET_TRIGGER", "?RESET_TRIGGER"))]
+	for k in consts:
+		if str(k).begins_with("TRIGGER_"):
+			logged.append(str(consts[k]))
+	assert_gt(logged.size(), 5, "CONTROL: the TRIGGER_ consts and RESET_TRIGGER must be found")
+	var panel = load("res://src/ui/RebalanceHistoryPanel.gd").new()
+	for trigger in logged:
+		var row: String = panel._format_entry({"status": "applied", "ts": 0, "trigger": trigger}, daemon)
+		var word: String = str(daemon.trigger_words(trigger)) if daemon.has_method("trigger_words") else "?"
+		assert_ne(word, trigger if trigger.contains("_") else "?", "no player word for '%s'" % trigger)
+		assert_true(row.contains("from %s" % word), "the row must say where '%s' came from in words: %s" % [trigger, row])
+		if trigger.contains("_"):
+			assert_false(row.contains(trigger), "the raw token '%s' leaked into a history row: %s" % [trigger, row])
+	panel.free()

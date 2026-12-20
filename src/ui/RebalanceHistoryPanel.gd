@@ -243,11 +243,12 @@ func _format_entry(entry: Dictionary, daemon) -> String:
 	if summary == "":
 		summary = "(no summary)"
 
-	var line1: String = "[color=#%s]%s[/color] %s  •  trigger=%s" % [
+	var said: String = daemon.trigger_words(trigger) if daemon.has_method("trigger_words") else trigger
+	var line1: String = "[color=#%s]%s[/color] %s  •  from %s" % [
 		color.to_html(false),
 		tag,
 		when_str,
-		trigger]
+		said]
 	var line2: String = "  %s" % summary
 	var line3: String = ""
 	if verdict != "":
