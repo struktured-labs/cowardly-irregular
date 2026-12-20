@@ -6,11 +6,29 @@ const KEY := "pad_follow_probe"
 const RAW := "Approach a glowing crystal and press {confirm} to save your progress."
 
 
+var _saved := {}
+
+
+## Restore, not erase: save_crystal's shown state may be set by an earlier test or the run, and a later one must find it as it was.
+func before_each() -> void:
+	_saved = {}
+	for k in [KEY, "save_crystal"]:
+		_saved["s_" + k] = TutorialHint._shown_hints.get(k, null)
+		_saved["g_" + k] = GameState.game_constants.get("tutorial_" + k, null)
+
+
 func after_each() -> void:
-	TutorialHint._shown_hints.erase(KEY)
-	TutorialHint._shown_hints.erase("save_crystal")
-	GameState.game_constants.erase("tutorial_" + KEY)
-	GameState.game_constants.erase("tutorial_save_crystal")
+	for k in [KEY, "save_crystal"]:
+		var s = _saved.get("s_" + k)
+		var g = _saved.get("g_" + k)
+		if s == null:
+			TutorialHint._shown_hints.erase(k)
+		else:
+			TutorialHint._shown_hints[k] = s
+		if g == null:
+			GameState.game_constants.erase("tutorial_" + k)
+		else:
+			GameState.game_constants["tutorial_" + k] = g
 
 
 func _fire_each_change(body: Label, raw: String) -> void:
