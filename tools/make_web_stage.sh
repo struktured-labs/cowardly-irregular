@@ -42,6 +42,12 @@ STAGE="tmp/web_stage"
 
 BITRATE="${1:-48}"
 TIER="tmp/web_audio/music_${BITRATE}k"
+# STREAM: "stream" ships the 96k masters as loose files beside index.html, fetched one track at a
+# time (src/audio/WebMusicStreamer.gd), and keeps music out of every pck. The shell preloads every
+# pck into the tab's memory, which is what crashed a Tesla's browser at New Game (2026-12-06).
+STREAM=0
+if [ "$BITRATE" = "stream" ]; then STREAM=1; TIER="assets/audio/music"; fi
+export STREAM
 # VOICE: $2 = kbps, $3 = sample rate (deploy_web.sh's WEB_VOICE_KBPS / WEB_VOICE_AR). 0 = no voice
 # tier: the stage keeps the voice masters, byte-for-byte what shipped before this existed.
 VOICE_KBPS="${2:-0}"
@@ -50,8 +56,12 @@ case "$VOICE_KBPS" in ''|*[!0-9]*) echo "[stage] REFUSED: voice kbps must be an 
 PCK_LIMIT=199000000   # itch refuses an HTML5 embed containing any file >= 200 MB
 
 # ── 1. the compressed tier ──────────────────────────────────────────────────
-echo "[stage] 1/4 audio tier @ ${BITRATE} kbps"
-./tools/make_web_audio.sh "$BITRATE" >/dev/null
+if [ "$STREAM" -eq 1 ]; then
+    echo "[stage] 1/4 music STREAMED at master quality — no tier, nothing transcoded"
+else
+    echo "[stage] 1/4 audio tier @ ${BITRATE} kbps"
+    ./tools/make_web_audio.sh "$BITRATE" >/dev/null
+fi
 TIER_N=$(find "$TIER" -name '*.ogg' | wc -l)
 SRC_N=$(find assets/audio/music -name '*.ogg' | wc -l)
 # Every master must have a transcode. A short tier silently ships fewer tracks
@@ -169,8 +179,10 @@ else
 fi
 
 echo "[stage] 3/4 swapping audio + deriving the exclusion list"
-rm -f "$STAGE"/assets/audio/music/*.ogg
-cp "$TIER"/*.ogg "$STAGE/assets/audio/music/"
+if [ "$STREAM" -eq 0 ]; then
+    rm -f "$STAGE"/assets/audio/music/*.ogg
+    cp "$TIER"/*.ogg "$STAGE/assets/audio/music/"
+fi
 if [ -n "$VOICE_TIER" ]; then
     # Baselined the same way as music, and verified at the end: the voice masters live beside
     # every other sfx, so the WHOLE sfx dir is signed. No rm here — sfx holds 300+ files that are
@@ -235,6 +247,14 @@ for f in _do:
         sys.exit(f"[stage] BLOCKED: desktop_only names {f}, which is not on disk.")
 kept += _do
 print(f"[stage]     desktop_only: {len(_do)} music master(s) kept off web")
+if os.environ.get("STREAM") == "1":
+    _ship = sorted(os.path.basename(f) for f in glob.glob("assets/audio/music/*.ogg")
+                   if f not in set(_do))
+    kept.append("assets/audio/music/*.ogg")
+    _json.dump({"base": "music/", "files": _ship},
+               open(os.path.join(stage, "data", "web_music_stream.json"), "w"), indent=0)
+    open(os.path.join(stage, ".streamed_music"), "w").write("\n".join(_ship) + "\n")
+    print(f"[stage]     STREAM: {len(_ship)} track(s) leave the pck and ship beside index.html")
 open(p, "w").write(s[:j+16] + ", ".join(kept) + s[k:])
 
 # DERIVE how many masters should survive the SURVIVING filters. Comparing against
@@ -252,7 +272,7 @@ for x in kept:
         # doubled the excluded count (2 -> 4) and understated `expected` by 2 --
         # a weaker assertion that still passes, which is the direction that hides.
         excluded.update(f for f in _g.glob(x) if f.endswith(".ogg"))
-expected = len(masters - excluded)
+expected = 0 if os.environ.get("STREAM") == "1" else len(masters - excluded)
 print(f"[stage]     expect {expected} of {len(masters)} masters packed "
       f"({len(excluded)} deliberately excluded)")
 open(os.path.join(stage, ".expected_music"), "w").write(str(expected))
@@ -349,12 +369,24 @@ PCK="$STAGE/builds/web/index.pck"
 # index.pck of 96k music plus the rest would fail; the official total is higher.
 # Split music into sibling packs first, THEN enforce PCK_LIMIT on every file
 # (still 199,000,000 B — this gate is not bypassed) and the 490 MB total.
-if [ ! -f tools/pck_split_web_music.py ]; then
+if [ "$STREAM" -eq 1 ]; then
+    mkdir -p "$STAGE/builds/web/music"
+    while IFS= read -r f; do
+        [ -n "$f" ] && cp "assets/audio/music/$f" "$STAGE/builds/web/music/$f"
+    done < "$STAGE/.streamed_music"
+    _want=$(command grep -c . "$STAGE/.streamed_music")
+    _got=$(find "$STAGE/builds/web/music" -name '*.ogg' | wc -l)
+    [ "$_got" -eq "$_want" ] && [ "$_got" -gt 0 ] || {
+        echo "[stage] BLOCKED: ${_got} streamed music files beside the build, the index names ${_want}." >&2; exit 4; }
+    command grep -q 'GODOT_EXTRA_PACKS = \[\];' "$STAGE/builds/web/index.html" || {
+        echo "[stage] BLOCKED: streaming build still lists extra packs for the shell to preload." >&2; exit 4; }
+    echo "[stage] STREAM: ${_got} music file(s) beside index.html, $(du -cb "$STAGE"/builds/web/music/*.ogg | tail -1 | cut -f1) B"
+elif [ ! -f tools/pck_split_web_music.py ]; then
     echo "[stage] BLOCKED: tools/pck_split_web_music.py missing — refusing to ship a single" >&2
     echo "        pck that may overflow itch's per-file cap, or to skip the split." >&2
     exit 4
 fi
-python3 tools/pck_split_web_music.py "$PCK" --limit="$PCK_LIMIT" --patch-shell || {
+[ "$STREAM" -eq 1 ] || python3 tools/pck_split_web_music.py "$PCK" --limit="$PCK_LIMIT" --patch-shell || {
     echo "[stage] BLOCKED: could not split music out of the web pck or the extracted tree" >&2
     echo "        does not fit itch's HTML5 limits — see above." >&2
     exit 4
