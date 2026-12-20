@@ -138,8 +138,8 @@ func test_format_for_review_includes_verdict_confidence_deltas() -> void:
 		],
 	}
 	var msg: String = daemon.format_for_review(prop)
-	assert_true(msg.contains("nudge_easier"),
-		"display must show the verdict")
+	assert_true(msg.contains("make it easier"),
+		"display must show the verdict, in the player's words")
 	assert_true(msg.contains("80%") or msg.contains("80 %"),
 		"display must show confidence as percentage")
 	assert_true(msg.contains("a party wipe"),
@@ -209,6 +209,25 @@ func test_a_held_proposal_says_why_it_waits() -> void:
 		"deltas": [{"constant": "exp_multiplier", "multiplier": 1.05}]}
 	if daemon.has_method("held_because"):
 		assert_eq(daemon.held_because(passes), "", "a proposal every gate passes must not claim a reason to wait")
+
+
+## Both panels printed the schema token ("nudge_easier"); every verdict the LLM may return needs words.
+func test_every_verdict_reads_in_the_players_words() -> void:
+	var daemon = _make_daemon()
+	assert_true(daemon.has_method("verdict_words"), "RebalanceDaemon.verdict_words is gone, so the panels print schema tokens")
+	var schema: Dictionary = load(DAEMON_PATH).get_script_constant_map().get("REBALANCE_SCHEMA", {})
+	var verdicts: Array = schema.get("verdict", [])
+	assert_eq(verdicts.size(), 3, "CONTROL: the verdict enum must be read from REBALANCE_SCHEMA")
+	var panel = load("res://src/ui/RebalanceHistoryPanel.gd").new()
+	for verdict in verdicts:
+		var word: String = str(daemon.verdict_words(verdict)) if daemon.has_method("verdict_words") else str(verdict)
+		assert_ne(word, str(verdict), "no player word for the verdict '%s'" % verdict)
+		var review: String = daemon.format_for_review({"trigger": "party_wipe", "verdict": verdict, "confidence": 0.8, "deltas": []})
+		var row: String = panel._format_entry({"status": "applied", "ts": 0, "trigger": "party_wipe", "verdict": verdict, "confidence": 0.8}, daemon)
+		for pair in [["review", review], ["history", row]]:
+			assert_true(str(pair[1]).contains(word), "the %s text must say '%s' for %s: %s" % [pair[0], word, verdict, pair[1]])
+			assert_false(str(pair[1]).contains(str(verdict)), "the token '%s' leaked into the %s text: %s" % [verdict, pair[0], pair[1]])
+	panel.free()
 
 
 ## Runs LAST (GUT keeps source order): the file must hand the next one the constants it was given.

@@ -252,7 +252,8 @@ func _format_entry(entry: Dictionary, daemon) -> String:
 	var line2: String = "  %s" % summary
 	var line3: String = ""
 	if verdict != "":
-		line3 = "  verdict=%s  confidence=%.0f%%" % [verdict, confidence * 100.0]
+		var verdict_said: String = daemon.verdict_words(verdict) if daemon.has_method("verdict_words") else verdict
+		line3 = "  The AI said: %s (%.0f%% sure)" % [verdict_said, confidence * 100.0]
 	return "\n".join([line1, line2, line3] if line3 != "" else [line1, line2])
 
 

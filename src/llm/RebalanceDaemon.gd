@@ -658,6 +658,19 @@ func needs_review_count() -> int:
 	return c
 
 
+## The player's words for each verdict; the panels showed the schema token ("nudge_easier").
+const WORDS_FOR_VERDICT := {
+	"nudge_easier": "make it easier",
+	"nudge_harder": "make it harder",
+	"no_change": "leave it as it is",
+}
+
+
+## The panels' wording for a verdict; the log keeps the token, which is what gets grepped.
+func verdict_words(verdict: String) -> String:
+	return str(WORDS_FOR_VERDICT.get(verdict, verdict))
+
+
 ## One lookup for every surface that names a trigger, so the review and history panels cannot word it apart.
 func trigger_words(trigger: String) -> String:
 	return str(WORDS_FOR_TRIGGER.get(trigger, trigger))
@@ -692,7 +705,7 @@ func format_for_review(proposal: Dictionary) -> String:
 	var verdict: String = str(proposal.get("verdict", "?"))
 	var confidence: float = float(proposal.get("confidence", 0.0))
 	var trigger: String = str(proposal.get("trigger", "?"))
-	lines.append("Verdict: %s (confidence %.0f%%)" % [verdict, confidence * 100.0])
+	lines.append("The AI says: %s (%.0f%% sure)" % [verdict_words(verdict), confidence * 100.0])
 	lines.append("Came from: %s" % trigger_words(trigger))
 	var held: String = held_because(proposal)
 	if held != "":
