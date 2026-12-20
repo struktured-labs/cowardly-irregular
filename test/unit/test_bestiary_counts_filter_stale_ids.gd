@@ -16,10 +16,27 @@ extends GutTest
 ## dict (preserving historical data) but don't inflate the count.
 
 
+## The wipe below must be undone: orphan ids and an emptied bestiary would otherwise reach every later test.
+var _had := {}
+var _was := {}
+
+
 func before_each() -> void:
+	for k in ["seen_monsters", "defeated_monsters"]:
+		_had[k] = GameState.game_constants.has(k)
+		_was[k] = GameState.game_constants.get(k, {}).duplicate(true) if _had[k] else {}
 	# Wipe seen/defeated state so previous tests don't bleed into ours.
 	GameState.game_constants["seen_monsters"] = {}
 	GameState.game_constants["defeated_monsters"] = {}
+	BestiarySystem.reload()
+
+
+func after_each() -> void:
+	for k in ["seen_monsters", "defeated_monsters"]:
+		if _had[k]:
+			GameState.game_constants[k] = _was[k]
+		else:
+			GameState.game_constants.erase(k)
 	BestiarySystem.reload()
 
 
