@@ -1031,8 +1031,11 @@ func _handle_name_input(event: InputEvent, nav: String = "") -> void:
 		get_viewport().set_input_as_handled()
 
 	elif event.is_action_pressed("ui_cancel"):
-		# Delete last character
-		if current.name.length() > 0:
+		# Android Back abandons the edit. DEL remains available in the grid.
+		if event.has_meta("android_back"):
+			current.name = _name_before_edit
+			_close_name_grid()
+		elif current.name.length() > 0:
 			current.name = current.name.substr(0, current.name.length() - 1)
 			_update_name_display_in_grid()
 			SoundManager.play_ui("menu_cancel")
