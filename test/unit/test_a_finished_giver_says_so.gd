@@ -200,3 +200,36 @@ func test_orrery_stops_waiting_to_read_the_cards() -> void:
 	var after: Array = orrery._static_source_lines(QuestSystem)
 	assert_eq(after, _authored(qid), "after the reading she speaks the quest's after-lines")
 	assert_false(str(after).contains("will keep"), "and no longer says the cards are still waiting")
+
+
+## Helpers whose own lines go stale (Aldrin: "I write letters home I don't send", Hartwick hiding who he was). 2026-12-21.
+const HELPERS := {
+	"world1_word_from_capital": "aldrin_scriptura",
+	"world3_before_the_regulator": "cornelius_hartwick",
+}
+
+
+func test_a_helper_remembers_how_the_quest_ended() -> void:
+	for qid in HELPERS:
+		var id: String = HELPERS[qid]
+		var authored: Array = (QuestSystem.get_quest(qid).get("helpers_after_complete", {}) as Dictionary).get(id, [])
+		assert_gt(authored.size(), 1, "%s authors after-lines for %s" % [qid, id])
+		var npc: Node = _giver(id)
+		for state in ["", "active"]:
+			_set_state(qid, state)
+			assert_eq(npc._static_source_lines(QuestSystem), [OPEN_LINE], "%s keeps their own lines in state '%s'" % [id, state])
+		_set_state(qid, "complete")
+		assert_eq(npc._static_source_lines(QuestSystem), authored, "%s speaks the after-lines once %s is done" % [id, qid])
+
+
+## A helpers entry must name an NPC the quest really sends you to, or its lines can never be earned.
+func test_every_helper_entry_names_a_step_npc() -> void:
+	var seen: int = 0
+	for qid in QuestSystem._quests:
+		var q: Dictionary = QuestSystem.get_quest(qid)
+		var targets: Array = (q.get("objectives", []) as Array).map(func(o): return str(o.get("target_npc", "")))
+		for id in (q.get("helpers_after_complete", {}) as Dictionary):
+			seen += 1
+			assert_true(targets.has(id), "%s: '%s' is not the target of any step" % [qid, id])
+			assert_ne(str(q.get("giver", {}).get("npc_id", "")), id, "%s: the giver uses idle_after_complete" % qid)
+	assert_gte(seen, HELPERS.size(), "CONTROL: the helper entries were read")
