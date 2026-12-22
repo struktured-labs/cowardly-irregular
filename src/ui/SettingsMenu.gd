@@ -130,7 +130,7 @@ var _rebalance_review_open: bool = false  ## tick 49
 var _byok_config_open: bool = false  ## tick 50
 var _live_voice_config_open: bool = false
 var can_reach_servers: bool = LLMContext.can_reach_a_server()  ## False hides the server rows; a test sets it before _ready
-var show_llm_rows: bool = LLMContext.shows_llm_rows()  ## False hides the four LLM switches; a test sets it before _ready
+var show_llm_rows: bool = LLMContext.llm_possible()  ## False hides the four LLM switches; a test sets it before _ready
 var _rebalance_history_open: bool = false  ## tick 54
 ## When true, hides the "Quit to Title" action (we're already on the title screen)
 var from_title: bool = false

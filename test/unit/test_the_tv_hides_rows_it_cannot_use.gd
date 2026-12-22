@@ -32,8 +32,8 @@ func test_the_android_preset_still_has_no_internet_permission() -> void:
 
 
 func test_only_android_hides_the_llm_switches() -> void:
-	assert_true(LLMContext.shows_llm_rows_for(false), "desktop and web keep the LLM switches")
-	assert_false(LLMContext.shows_llm_rows_for(true), "nothing can ever answer them on the TV")
+	assert_true(LLMContext.llm_possible_for(false), "desktop and web keep the LLM switches")
+	assert_false(LLMContext.llm_possible_for(true), "nothing can ever answer them on the TV")
 
 
 func _row_ids(servers: bool, switches: bool) -> Array:
@@ -66,3 +66,24 @@ func test_the_composer_does_not_send_the_tv_to_a_hidden_row() -> void:
 	assert_true(why.contains("rule grid"), "it must still say what does work: %s" % why)
 	for dead in ["BYOK", "Ollama", "Settings"]:
 		assert_false(why.contains(dead), "'%s' is not something the TV can use: %s" % [dead, why])
+
+
+## The TV ran .924, which saved Dynamic Dialogue ON; with its row hidden, nothing on the TV could turn it off again.
+func test_a_saved_on_does_not_switch_the_llm_on_where_nothing_answers() -> void:
+	for possible in [true, false]:
+		var svc = load("res://src/llm/LLMService.gd").new()
+		assert_true("llm_possible" in svc, "LLMService.llm_possible is gone, so this cannot stand on the TV's side")
+		svc.set("llm_possible", possible)
+		svc.llm_enabled = false
+		svc.llm_enabled = true
+		assert_eq(svc.llm_enabled, possible, "a saved ON must take effect only where something can answer (possible=%s)" % possible)
+		svc.free()
+
+
+## The guard sits on the service, so each load site must keep handing its saved value to it.
+func test_every_load_of_the_saved_switch_goes_through_the_service() -> void:
+	for path in ["res://src/meta/GameState.gd", "res://src/save/SaveSystem.gd"]:
+		var src: String = FileAccess.get_file_as_string(path)
+		var loads: int = src.count("llm_enabled = bool(")
+		assert_gt(loads, 0, "CONTROL: %s must load the saved switch" % path)
+		assert_eq(src.count("svc.llm_enabled = "), loads, "%s loads the switch without handing it to LLMService" % path)
