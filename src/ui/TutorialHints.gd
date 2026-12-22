@@ -218,6 +218,8 @@ static func resolve_tokens(text: String) -> String:
 	if ml and ml is SceneTree:
 		ipm = (ml as SceneTree).root.get_node_or_null("/root/InputProfileManager")
 	var out := text
+	if Win98Menu.remote_only():
+		out = out.replace("{advance}", Win98Menu.REMOTE_ADVANCE).replace("{defer}", "Defer in the menu").replace("{move}", "the D-pad")
 	out = out.replace("{confirm}", _control_name(ipm, "ui_accept", "X"))
 	out = out.replace("{cancel}", _control_name(ipm, "ui_cancel", "Z"))
 	out = out.replace("{move}", "D-pad, left stick or the arrow keys")
