@@ -30,6 +30,8 @@ version_code() {
 # priority, under a memory cap and a clock. $1 names the step; its output goes to a log.
 run_godot() {
     local step="$1" log="$PWD/tmp/android_logs/$1.log" xdg; shift
+    # make_web_stage.sh's copy has no tmp/, so no tmp/.gdignore: godot would scan the build's own scratch.
+    mkdir -p tmp; [[ -e tmp/.gdignore ]] || : > tmp/.gdignore
     xdg="$(./tools/export_sandbox.sh "$PWD/tmp/android_xdg")" || return
     ./tools/bounded_godot.sh --label "android $step" --budget "${ANDROID_GODOT_BUDGET:-3600}" --log "$log" -- \
         systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 -- nice -n 19 \
@@ -63,6 +65,7 @@ if [[ ${1:-} == --selftest ]]; then
     ok "godot gets the sandbox, nice 19 and its arguments" "$(cat "$T/proj/tmp/android_logs/import.log")" \
         "xdg=$T/proj/tmp/android_xdg nice=19 args=--headless --path $T/proj --import"
     ok "the sandbox resolves the export templates" "$([[ -d $T/proj/tmp/android_xdg/godot/export_templates/4.4.1.stable ]] && echo yes)" yes
+    ok "a tree without tmp/.gdignore gets one" "$([[ -e $T/proj/tmp/.gdignore ]] && echo yes)" yes
     ec=0; STUB_EC=7 go export --export-debug || ec=$?
     ok "the wrapper returns godot's failure" "$ec" 7
     ec=0; (cd "$T/proj" && PATH="$T/bin:$PATH" EXPORT_TEMPLATES_DIR="$T/none" run_godot notpl --import) 2>/dev/null || ec=$?
