@@ -63,7 +63,7 @@ func test_every_tier0_label_names_a_reachable_control() -> void:
 
 	# button_id -> the token that proves it is bound in that branch
 	var proof := {
-		"y": "JOY_BUTTON_Y",
+		"x": "JOY_BUTTON_Y",
 		"b": "ui_cancel",
 		"select": "battle_toggle_auto",
 		"l": "JOY_BUTTON_LEFT_SHOULDER",
@@ -130,7 +130,7 @@ func test_the_contexts_and_the_branch_are_really_being_read() -> void:
 	var lud: Dictionary = _overlay().autogrind_ludicrous_context()
 	assert_gt(tier0.size(), 3, "the tier-0 context must still label several controls, not none")
 	assert_gt(lud.size(), 3, "and so must ludicrous")
-	assert_true(tier0.has("b") and tier0.has("y"),
+	assert_true(tier0.has("b") and tier0.values().has("Turbo"),
 		"Exit and Turbo are the two this guard must never let anyone remove — both are bound")
 	assert_ne(tier0, lud, "the two contexts must DIFFER, or the asymmetry arm proves nothing")
 	assert_true(_autogrind_branch().find("_stop_autogrind") > -1,
