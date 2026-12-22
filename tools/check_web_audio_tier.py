@@ -37,6 +37,9 @@ victory.ogg. Attributing packed bytes by basename once produced a figure 13x too
 lane. Prefer --stage; the fallback exists so the tool still says something about a pck whose
 stage is gone, and what it says there is "ambiguous", never a guess.
 
+    An Android APK works too, in place of the pck: its zip holds res://X as assets/X, the same
+    .godot/imported artifacts and the same .import sidecars, so every arm below reads it unchanged.
+
     tools/check_web_audio_tier.py <index.pck> <tier dir> [--stage=DIR] [--expect-tracks=N]
                                  [--cache-line=BYTES] [--require-under-cache-line]
 
@@ -158,6 +161,23 @@ def all_web_pck_entries(path):
     return out
 
 
+def apk_entries(path):
+    """Every (res path -> uncompressed size) in an Android APK: Godot stores res://X as assets/X, one zip entry per file.
+
+    The uncompressed size is the artifact's own length, the figure a pck table declares, so the same bands judge both.
+    """
+    import zipfile
+    with zipfile.ZipFile(path) as z:
+        return {i.filename[len("assets/"):]: i.file_size for i in z.infolist()
+                if i.filename.startswith("assets/") and not i.is_dir()}
+
+
+def artifact_entries(path):
+    """The file table of whatever the export produced: an APK (a zip) or a web pck and its music siblings."""
+    import zipfile
+    return apk_entries(path) if zipfile.is_zipfile(path) else all_web_pck_entries(path)
+
+
 def import_artifact(stage, name):
     """The artifact a staged source declares, from its own .import sidecar."""
     sidecar = os.path.join(stage, SUBDIR, name + ".ogg.import")
@@ -210,7 +230,11 @@ def main():
         die("--record writes the MUSIC reference that make_web_audio.sh's size projection reads "
             "(packed_music_bytes); a non-music tier must not overwrite it")
 
-    entries = all_web_pck_entries(pck_path)
+    import zipfile
+    is_apk = zipfile.is_zipfile(pck_path)
+    if is_apk and opts.get("record"):
+        die("--record writes the WEB music reference make_web_audio.sh projects from; an APK must not overwrite it")
+    entries = artifact_entries(pck_path)
     file_size = os.path.getsize(pck_path)
     table_total = sum(entries.values())
 
@@ -220,7 +244,8 @@ def main():
         die(f"no .ogg in {tier} — an empty tier would satisfy every ratio below it.")
     # desktop_only music (data/music_manifest.json) is transcoded with the rest but kept out of the
     # Web pck by make_web_stage.sh, so it is not owed here; check_pck_complete.py blocks a leak.
-    if SUBDIR == "assets/audio/music":
+    # Web only: desktop_only keeps a track off the web pck, and an APK carries every master.
+    if SUBDIR == "assets/audio/music" and not is_apk:
         _mp = os.path.join(stage or ".", "data", "music_manifest.json")
         if os.path.isfile(_mp):
             _m = json.load(open(_mp, encoding="utf-8"))
@@ -320,7 +345,9 @@ def main():
     if matched != expect:
         bad.append(f"resolved {matched} entries under {SUBDIR}, expected {expect} — a TIER CHANGE must "
                    f"not remove tracks")
-    if file_size >= cache_line:
+    if is_apk:
+        print(f"[tier] APK: no browser cache line applies; audio {packed_total:,} B of {table_total:,} B uncompressed")
+    elif file_size >= cache_line:
         # THE SIZE FACT IS TRUE IN EVERY STATE; THE PER-VISIT CONCLUSION IS NOT.
         # This used to append "a returning player re-downloads the whole build every visit"
         # unconditionally — and since the PWA flag landed that is false, so one run printed it

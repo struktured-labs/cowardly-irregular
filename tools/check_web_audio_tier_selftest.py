@@ -53,9 +53,18 @@ def write_pck(path, entries, pad=0):
             f.write(b"\0" * pad)
 
 
+def write_apk(path, entries):
+    """An Android APK as Godot exports one: each res://X stored as assets/X, here with a body of its declared size."""
+    import zipfile
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("AndroidManifest.xml", b"\0" * 64)
+        for p, size in entries:
+            z.writestr("assets/" + p, b"\0" * size)
+
+
 def build(root, names, src_size=600_000, ratio=1.06, stage_size=None, stage_scramble=False,
           skip_stage=None, skip_entry=None, dup=None, one_off=None, table_pad=0, file_pad=0,
-          subdir=("assets", "audio", "music")):
+          subdir=("assets", "audio", "music"), apk=False):
     """A tier, a stage that mirrors it, and a pck whose artifacts wrap the tier's files."""
     tier = os.path.join(root, "tier")
     music = os.path.join(root, "stage", *subdir)
@@ -88,6 +97,10 @@ def build(root, names, src_size=600_000, ratio=1.06, stage_size=None, stage_scra
                             int(src_size * ratio)))
     if table_pad:
         entries.append(("main.tscn", table_pad))
+    if apk:
+        pck = os.path.join(root, "game.apk")
+        write_apk(pck, entries)
+        return pck, tier, os.path.join(root, "stage")
     pck = os.path.join(root, "index.pck")
     write_pck(pck, entries, pad=file_pad)
     return pck, tier, os.path.join(root, "stage")
@@ -237,6 +250,13 @@ def main():
             f.write('{"t": {"file": "res://assets/audio/music/track042.ogg"}}')
         ec, out = run(pck, tier, f"--stage={stage}")
         check("CONTROL: the same pck without the flag FAILS", ec, 5, out, "track042")
+        # An APK is not the web: desktop_only does not excuse a track missing from it.
+        pck, tier, stage = build(sub("doapk"), names, skip_entry="track042", apk=True)
+        os.makedirs(os.path.join(stage, "data"), exist_ok=True)
+        with open(os.path.join(stage, "data", "music_manifest.json"), "w") as f:
+            f.write('{"t": {"file": "res://assets/audio/music/track042.ogg", "desktop_only": true}}')
+        ec, out = run(pck, tier, f"--stage={stage}")
+        check("an APK missing a desktop_only track still FAILS (desktop_only is web only)", ec, 5, out, "track042")
 
         # ── --subdir: the web VOICE tier lives under assets/audio/sfx and brings its own bands.
         #    Voice lines are ~16 KB, so the fixed import overhead weighs more than on a 500 KB
@@ -267,6 +287,23 @@ def main():
         ec, out = run(pck, tier, f"--stage={stage}", "--subdir=assets/audio/sfx",
                       "--ratio-band=wide", "--median-band=1.00,1.40")
         check("a malformed band is BLOCKED", ec, 2, out, "not LO,HI")
+
+        # ── an Android APK in place of the pck: the same arms read assets/X as res://X.
+        pck, tier, stage = build(sub("apk1"), names, apk=True)
+        ec, out = run(pck, tier, f"--stage={stage}", "--expect-tracks=161")
+        check("an APK carrying the tier passes", ec, 0, out, "161/161 tier tracks resolved")
+        check("...and is judged as an APK, with no cache line", 0 if "APK: no browser cache line" in out else 1, 0)
+        pck, tier, stage = build(sub("apk2"), names, ratio=1.25, apk=True)
+        ec, out = run(pck, tier, f"--stage={stage}")
+        check("an APK whose music is another bitrate FAILS on the median", ec, 5, out, "MEDIAN packed/tier")
+        pck, tier, stage = build(sub("apk3"), names, skip_entry="track099", apk=True)
+        ec, out = run(pck, tier, f"--stage={stage}")
+        check("an APK missing an imported track FAILS", ec, 5, out, "track099")
+        ec, out = run(pck, tier, f"--stage={stage}", f"--record={os.path.join(root, 'apkref.txt')}")
+        check("an APK with --record is BLOCKED (the web reference)", ec, 2, out, "an APK must not overwrite")
+        pck, tier, stage = build(sub("apk4"), voice, src_size=16_000, ratio=1.35, subdir=SFX, apk=True)
+        ec, out = run(pck, tier, f"--stage={stage}", "--subdir=assets/audio/sfx", *VB)
+        check("an APK voice tier under sfx passes with its own bands", ec, 0, out, "40/40 byte-identical")
 
     print(f"\n{'FAILED: ' + ', '.join(fails) if fails else 'all arms as expected'}")
     return 1 if fails else 0
