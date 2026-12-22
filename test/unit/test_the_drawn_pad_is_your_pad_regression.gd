@@ -108,10 +108,11 @@ func test_no_face_letter_is_welded_into_a_drawing_call() -> void:
 	## _face_print the wrong index and every behavioural arm above still passes, because with no
 	## pad they all return the position initial regardless. This is the one claim that needs the
 	## source — the mapping is invisible in a headless render.
-	for pair in [["POS_A", "_face_print(1, \"E\")"], ["POS_B", "_face_print(0, \"S\")"],
-			["POS_X", "_face_print(3, \"N\")"], ["POS_Y", "_face_print(2, \"W\")"]]:
-		assert_true(src.find("%s, %s" % [pair[0], pair[1]]) > -1,
-			"%s must draw the letter for %s — POS_A is rightmost (east, index 1), POS_B lowest " % pair +
+	var map: Dictionary = load(OVERLAY_PATH).FACE_BUTTON
+	for row in [["a", "POS_A", "E", EAST], ["b", "POS_B", "S", SOUTH], ["x", "POS_X", "N", NORTH], ["y", "POS_Y", "W", WEST]]:
+		assert_eq(int(map.get(row[0], -1)), row[3], "FACE_BUTTON[%s] must be the %s face's index" % [row[0], row[2]])
+		assert_true(src.find("%s, _face_print(FACE_BUTTON[\"%s\"], \"%s\")" % [row[1], row[0], row[2]]) > -1,
+			"%s must draw the letter through FACE_BUTTON[%s] — POS_A is rightmost (east, 1), POS_B lowest " % [row[1], row[0]] +
 			"(south, 0), POS_X topmost (north, 3), POS_Y leftmost (west, 2)")
 
 
