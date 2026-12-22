@@ -108,7 +108,18 @@ func test_a_real_fast_grind_pause_reaches_the_dashboard() -> void:
 	await wait_frames(2)
 	assert_true(_gl._autogrind_controller.is_paused(), "CONTROL: the grind must actually pause")
 	assert_true(_gl._is_autogrinding, "CONTROL: the grind must still be running (no defeat) when the pause is checked")
+	if not _dashboard_is_up("when the pause is checked"):
+		return
 	assert_true(_gl._autogrind_dashboard._paused_label.visible, "the dashboard must show the pause, or it reads as hung")
 	_gl._toggle_autogrind_pause()
 	await wait_frames(2)
+	if not _dashboard_is_up("after the resume"):
+		return
 	assert_false(_gl._autogrind_dashboard._paused_label.visible, "and clear it when the grind resumes")
+
+
+## A dashboard that vanished mid-arm must red by name: reading its label aborts the body, and GUT counts that as a pass (.929 sweep).
+func _dashboard_is_up(at: String) -> bool:
+	var up: bool = _gl._autogrind_dashboard != null and is_instance_valid(_gl._autogrind_dashboard)
+	assert_true(up, "the dashboard is gone %s (grinding=%s, corruption=%.2f)" % [at, _gl._is_autogrinding, AutogrindSystem.meta_corruption_level])
+	return up
