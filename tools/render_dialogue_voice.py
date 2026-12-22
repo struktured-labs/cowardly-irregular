@@ -1640,6 +1640,15 @@ def wordless_lines(sfx: dict) -> list:
                   and not heard_ok(e) and wordless(str(e.get("spoken") or e["line"])))
 
 
+NUMERIC_FIELDS = ("seed", "whisper_score", "gain_db")
+
+
+def numeric_field_errors(sfx: dict) -> list:
+    """(key, field, value) for a recorded number stored as anything but a number: the 26 Pyrroth takes of 9997c9f56 held "1.0" and "7" as text, so a numeric read would have broken on them. None stays legal: an ElevenLabs take has no seed."""
+    return sorted((k, f, e[f]) for k, e in sfx.items() if isinstance(e, dict) for f in NUMERIC_FIELDS
+                  if f in e and e[f] is not None and (isinstance(e[f], bool) or not isinstance(e[f], (int, float))))
+
+
 _NONVERBAL_TRIM = ".,!?;:~-()[]{}<>\"'* "
 
 
@@ -1654,6 +1663,13 @@ def plays_as_sfx(line: str) -> bool:
     cores = [t.strip(_NONVERBAL_TRIM).lower() for t in s.split()]
     cores = [c for c in cores if c]
     return bool(cores) and all(c.startswith("sque") and c.endswith("ak") and len(c) >= 6 and not c[4:-2].replace("e", "") for c in cores)
+
+
+def refuse_sfx_recast(recast, sfx: dict) -> None:
+    """--recast of a line the game plays as rat_king_squeak would re-take a clip no player hears (the .923 red)."""
+    hit = sorted(k for k in recast if isinstance(sfx.get(k), dict) and plays_as_sfx(str(sfx[k].get("line", ""))))
+    if hit:
+        raise SystemExit(f"refusing --recast {', '.join(hit)}: the line plays rat_king_squeak (DialoguePrompts.vocal_sfx_plan, sfx_at \"only\"), so the game never plays its clip")
 
 
 def below_bar_lines(sfx: dict, bar: float = 0.95) -> list:
@@ -2459,13 +2475,19 @@ def _listen_page_case() -> bool:
                 and page.startswith("<!DOCTYPE html>") and '<meta charset="utf-8">' in page[:200])
 
 
+def audit_text(e: dict) -> str:
+    """The rendering a take is judged against, as score_take does: a respelled take heard as its line ("Yesss." heard "Yes.") is audited against the line; LINE ONLY lists it for an ear instead."""
+    spoken, line, heard = str(e.get("spoken") or ""), str(e["line"]), str(e["whisper_heard"])
+    return line if not spoken or score_heard(line, heard) > score_heard(spoken, heard) else spoken
+
+
 def audit_manifest(sfx: dict, pron: dict = None, base: dict = None) -> list:
     """Every recorded line with a look-alike credit: lines with a different-sounding word first, homophone-only lines last."""
     rows = []
     for key, e in sfx.items():
         if not (isinstance(e, dict) and e.get("whisper_heard") and e.get("line")):
             continue
-        pairs = look_alikes(e.get("spoken") or e["line"], e["whisper_heard"])
+        pairs = look_alikes(audit_text(e), e["whisper_heard"])
         if pairs:
             rows.append({"key": key, "pairs": pairs, "weakest": min(p[2] for p in pairs), "heard": e["whisper_heard"]})
     for r in rows:
@@ -2884,6 +2906,12 @@ def selftest() -> int:
                                            {"queue": ["K Y UW1"], "cue": ["K Y UW1"], "bread": ["B R EH1 D"], "brain": ["B R EY1 N"]})] == ["b", "a"]),
         ("without a dictionary no line is marked homophones-only",
          not any(r["homophones_only"] for r in audit_manifest({"a": {"line": "The queue is yours.", "whisper_heard": "The cue is yours."}}, {}))),
+        ("a respelled take heard as its line is audited against the line, as score_take judges it; one heard as its respelling still is not",
+         sorted(r["key"] for r in audit_manifest({"y": {"line": "Yes.", "spoken": "Yesss.", "whisper_heard": "Yes."},
+                                             "s": {"line": "Sincere.", "spoken": "Swayed.", "whisper_heard": "Suede."},
+                                             "p": {"line": "An ember wyrm.", "whisper_heard": "An ember worm."}}, {})) == ["p", "s"]
+         and audit_text({"line": "Yes.", "spoken": "Yesss.", "whisper_heard": "Yes."}) == "Yes."
+         and audit_text({"line": "Sincere.", "spoken": "Swayed.", "whisper_heard": "Suede."}) == "Swayed."),
         ("a 404 naming a missing voice file says copy the tracked ref, and only a bare 404 blames the closed dev route",
          explain_404("x.wav", "Predefined voice file 'x.wav' not found.", True).startswith("the TTS server has no x.wav")
          and "copy voice_refs/x.wav (tracked" in explain_404("x.wav", "Predefined voice file 'x.wav' not found.", True)
@@ -3015,9 +3043,23 @@ def selftest() -> int:
              {"e": {"line": "...", "whisper_heard": "Mm-hmm"}, "d": {"line": "\u2014", "whisper_heard": "Uh", "source_sha": "x1", "listened_ok": "x1"},
               "w": {"line": "Hm.", "whisper_heard": "Ha ha."}})
          and wordless("...") and wordless(" \u2014 ") and not wordless("Hm.") and not wordless("44") and not wordless("Ça")),
+        ("a seed, score or gain stored as text (or as a bool) is NOT A NUMBER; real numbers, a null seed and absent fields pass",
+         numeric_field_errors({"t": {"seed": "7", "whisper_score": "1.0", "gain_db": -2.0}, "b": {"whisper_score": True},
+                               "n": {"seed": 42, "whisper_score": 1.0, "gain_db": 0}, "e": {"seed": None}, "a": {"line": "Go."}, "x": "not an entry"})
+         == [("b", "whisper_score", True), ("t", "seed", "7"), ("t", "whisper_score", "1.0")]),
+        ("the shipped manifest stores every recorded seed, score and gain as a number",
+         numeric_field_errors(_manifest_sfx(REPO)) == []),
         ("a pure squeak plays as the SFX; a squeak with words, or a squeak-like word, does not",
          all(plays_as_sfx(t) for t in ("SQUEAK.", "Squeeeak!", "*squeak*", "SQUEAK SQUEAK!", "Squeak?!", "'SQUEAK.'", "Cave Rat King: SQUEAK."))
          and not any(plays_as_sfx(t) for t in ("Squeak! Mine!", "Cheese it!", "Squeaky.", "Squawk!", "Speak.", "...", ""))),
+        ("--recast refuses a key whose line plays as the SFX, naming it; a spoken line, an unknown key and no key pass",
+         (lambda sfx: "boss_line_rk_09" in _refusal_text(lambda: refuse_sfx_recast(frozenset({"boss_line_rk_09", "boss_line_rk_01"}), sfx))
+          and "boss_line_rk_01" not in _refusal_text(lambda: refuse_sfx_recast(frozenset({"boss_line_rk_09", "boss_line_rk_01"}), sfx))
+          and not _refuses(lambda: refuse_sfx_recast(frozenset({"boss_line_rk_01", "nope"}), sfx))
+          and not _refuses(lambda: refuse_sfx_recast(frozenset(), sfx)))(
+             {"boss_line_rk_09": {"line": "SQUEAK."}, "boss_line_rk_01": {"line": "Squeak! Mine!"}})),
+        ("main refuses an SFX-routed --recast before it reads, renders or applies anything",
+         (lambda t: 'recast = frozenset(k for k in args.recast.split(",") if k)\n    refuse_sfx_recast(recast, _manifest_sfx(repo))\n' in t)((lambda u: u[u.find("\ndef main("):])(Path(__file__).read_text()))),
         ("a line that plays as the SFX is judged by no list: its clip never plays",
          (lambda sfx: below_bar_lines(sfx) == [("w", score_heard("Hm.", "Ha ha."))] and line_only_lines(sfx) == [])(
              {"q": {"line": "SQUEAK.", "whisper_heard": "Cake Eek"}, "r": {"line": "Squeeeak!", "spoken": "Skweek!", "whisper_heard": "Squeeeak."},
@@ -3358,6 +3400,8 @@ def main() -> int:
         sfx_only = sorted(k for k, e in sfx.items() if isinstance(e, dict) and e.get("line") and e.get("whisper_heard") and plays_as_sfx(str(e["line"])))
         if sfx_only:
             print(f"{len(sfx_only)} recorded line(s) play rat_king_squeak instead of their clip, so no take of theirs is judged: {', '.join(sfx_only)}")
+        for k, f, v in numeric_field_errors(sfx):
+            print(f"NOT A NUMBER  {k:41}  {f}={v!r}  (a recorded {f} must be a number, not text)")
         for k in wordless_lines(sfx):
             print(f"WORDLESS   {k:44}  {sfx[k].get('spoken') or sfx[k]['line']!r:.60}  | heard: {sfx[k]['whisper_heard'][:60]}  (no word to score; listen, then --cleared KEY)")
         for k in line_only_lines(sfx):
@@ -3391,6 +3435,7 @@ def main() -> int:
         print(f"{len(near)} cutscene speaker(s) one spelling away from a voiced boss ({sum(n for _, n in near.values())} line(s) play as blips).")
         return 0
     recast = frozenset(k for k in args.recast.split(",") if k)
+    refuse_sfx_recast(recast, _manifest_sfx(repo))
     REWORDS.update(reword_keys(parse_say(args.reword), recast, _manifest_sfx(repo)))
     say = parse_say(args.say)
     texts = bark_texts(json.loads((repo / "data" / "job_personas.json").read_text()))

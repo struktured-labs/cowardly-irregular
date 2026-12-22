@@ -757,14 +757,12 @@ func _setup_npcs() -> void:
 	# Dr. Temporal (near suburban portal) — uses dedicated sprite_archetype
 	# rather than the generic "mysterious" NPC type so other mysterious NPCs
 	# (if any) keep their procedural fallback.
-	# ui_accept is joypad button 1 — the EAST face — so the old frozen "press A" was right on Nintendo
-	# pads only. Derived at spawn; the village re-instances on entry, so it refreshes per visit.
-	var _portal_confirm: String = InputProfileManager.hint_for_action("ui_accept")
+	# ui_accept is the EAST face, so a frozen "press A" was right on Nintendo only; {confirm} resolves when he SPEAKS, so a pad plugged in mid-visit is named.
 	var temporal = _create_npc("Dr. Temporal", "mysterious", Vector2(26 * TILE_SIZE, 15 * TILE_SIZE), [
 		"This device materialized overnight... it hums with a '16-bit' frequency.",
 		"My instruments detect suburban housing developments on the other side.",
 		"Strip malls. Parking lots. The horror.",
-		"Step on the pad and press %s to activate. If you dare." % _portal_confirm
+		"Step on the pad and press {confirm} to activate. If you dare."
 	])
 	temporal.sprite_archetype = "dr_temporal"
 	npcs.add_child(temporal)
