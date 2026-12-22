@@ -2732,6 +2732,7 @@ func _build_weather_layer() -> void:
 	_weather_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_weather_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_weather_overlay.color = Color(0, 0, 0, 0)
+	_weather_overlay.visible = false  # Godot still blends a full-screen ColorRect whose own colour is at alpha 0
 	add_child(_weather_overlay)
 	if ui_root:
 		# Above the battlefield, below every menu/panel.
@@ -2779,6 +2780,7 @@ func _process_weather_layer(delta: float) -> void:
 		_weather_rendered = condition
 		var tint: Color = BATTLE_WEATHER_TINTS.get(condition, Color(0, 0, 0, 0))
 		_weather_overlay.color = tint
+		_weather_overlay.visible = tint.a > 0.0
 		_weather_rain.emitting = condition in ["drizzle", "rain", "storm"]
 		var drops := 200 if condition == "storm" else 80
 		_weather_rain.amount = drops / 2 if OS.has_feature("android") else drops
@@ -4281,8 +4283,13 @@ func _play_ability_sequence(caster: Combatant, caster_sprite: Node2D, animator: 
 	_flush_full_render_damage()
 
 
+## The last dim asked for, so a fade-out that ends under a newer dim does not hide it.
+var _full_render_dimmed := false
+
+
 ## Dim sits between the parallax background (z -100..-10) and combatant sprites (z 0).
 func _full_render_set_dim(on: bool) -> void:
+	_full_render_dimmed = on
 	if _full_render_dim_rect == null or not is_instance_valid(_full_render_dim_rect):
 		_full_render_dim_rect = ColorRect.new()
 		_full_render_dim_rect.name = "FullRenderDim"
@@ -4293,6 +4300,16 @@ func _full_render_set_dim(on: bool) -> void:
 		add_child(_full_render_dim_rect)
 	var t := create_tween()
 	t.tween_property(_full_render_dim_rect, "color:a", 0.38 if on else 0.0, 0.15)
+	if on:
+		_full_render_dim_rect.visible = true
+	else:
+		t.tween_callback(_rest_full_render_dim)
+
+
+## The dim outlives every cast; at rest it was a full screen of alpha-0 blending for the rest of the battle.
+func _rest_full_render_dim() -> void:
+	if not _full_render_dimmed and _full_render_dim_rect != null and is_instance_valid(_full_render_dim_rect):
+		_full_render_dim_rect.visible = false
 
 
 ## Six element-colored motes converge on the caster during the gather beat.
