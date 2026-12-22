@@ -584,7 +584,12 @@ def spoken_form(text: str) -> str:
     return s
 
 
-def duration_ok(text: str, dur: float) -> bool:
+BARK_MAX_SEC = 1.75  # test_a_boss_barks_in_battle's cap on a boss bark; a selftest arm holds the two together
+
+
+def duration_ok(text: str, dur: float, key: str = "") -> bool:
+    if re.match(r"boss_line_.+_bark_", key) and dur > BARK_MAX_SEC:
+        return False
     words = word_count(text)
     # Comfortable spoken rate is ~2.5–4.5 words/sec, plus a little tail.
     lo = max(MIN_SEC, words * 0.16)
@@ -985,7 +990,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
                 continue
             sc = score_take(line, spoken, heard)
             seeds_heard.append(heard)
-            ok_len = duration_ok(line, dur)
+            ok_len = duration_ok(line, dur, key)
             t_lufs, t_peak = loudness(wav_path)
             need = 99.0 if t_lufs is None else target - t_lufs
             ok_loud = t_lufs is not None and short_of_target(t_lufs, t_peak, target) <= LOUD_TOLERANCE_DB
@@ -3093,6 +3098,13 @@ def selftest() -> int:
          len(recast_keeps([{"key": "k", "line": "Hi.", "recast": True, "whisper_score": 0.5}], {"k": None})[0]) == 1),
         ("a new line is applied even when the key already exists in olds",
          len(recast_keeps([{"key": "k", "line": "Hi.", "whisper_score": 0.5}], {"k": "Hi."})[0]) == 1),
+        ("a boss bark over the battle test's cap is too long, though the same line spoken elsewhere is not",
+         not duration_ok("Ow-ow-ow!", 2.08, "boss_line_lightning_dragon_bark_big_hit_0") and duration_ok("Ow-ow-ow!", 1.41, "boss_line_lightning_dragon_bark_big_hit_0")
+         and duration_ok("Ow-ow-ow!", 2.08, "boss_line_lightning_dragon_3") and duration_ok("Ow-ow-ow!", 2.08)),
+        ("the bark cap is the battle test's own number",
+         re.findall(r"get_length\(\) > ([0-9.]+)", (REPO / "test/unit/test_a_boss_barks_in_battle.gd").read_text()) == [str(BARK_MAX_SEC)]),
+        ("the renderer judges a take's length by its key",
+         (lambda u: "duration_ok(line, dur, key)" in u[u.find("\ndef render_jobs("):u.find("\ndef ", u.find("\ndef render_jobs(") + 1)])(Path(__file__).read_text())),
         ("a bark audit with a take to transcribe finds Whisper first", _bark_heard_runtime()[0]),
         ("a bark audit served from its cache needs no Whisper", _bark_heard_runtime()[1]),
         ("a bark audit cut off keeps what it already heard", _bark_cache_survives_a_cut()),
