@@ -142,8 +142,8 @@ func test_format_for_review_includes_verdict_confidence_deltas() -> void:
 		"display must show the verdict")
 	assert_true(msg.contains("80%") or msg.contains("80 %"),
 		"display must show confidence as percentage")
-	assert_true(msg.contains("party_wipe"),
-		"display must show what triggered the proposal")
+	assert_true(msg.contains("a party wipe"),
+		"display must show what triggered the proposal, in the player's words")
 	assert_true(msg.contains("Three wipes in a row"),
 		"display must surface the LLM's reason")
 	assert_true(msg.contains("exp_multiplier"),
@@ -166,6 +166,49 @@ func test_format_for_review_handles_empty_deltas() -> void:
 	var msg: String = daemon.format_for_review(prop)
 	assert_true(msg.contains("no concrete deltas") or msg.contains("(no"),
 		"empty deltas must surface as an explicit note — silent omission would look like a bug to the user")
+
+
+## The panel printed "Trigger: level_up"; every trigger the daemon defines needs a player word.
+func test_every_trigger_reads_in_the_players_words() -> void:
+	var daemon = _make_daemon()
+	var consts: Dictionary = load(DAEMON_PATH).get_script_constant_map()
+	var triggers: Array = []
+	for k in consts:
+		if str(k).begins_with("TRIGGER_"):
+			triggers.append(str(consts[k]))
+	assert_gt(triggers.size(), 4, "CONTROL: the TRIGGER_ consts must be found")
+	var words: Dictionary = consts.get("WORDS_FOR_TRIGGER", {})
+	assert_false(words.is_empty(), "RebalanceDaemon.WORDS_FOR_TRIGGER is gone, so the panel prints raw tokens again")
+	for trigger in triggers:
+		assert_true(words.has(trigger), "WORDS_FOR_TRIGGER has no player word for '%s'" % trigger)
+		var msg: String = daemon.format_for_review({"trigger": trigger, "verdict": "nudge_easier", "confidence": 0.5, "deltas": []})
+		assert_true(msg.contains("Came from: %s" % str(words.get(trigger, "?"))),
+			"the review text must name '%s' in words: %s" % [trigger, msg])
+		if trigger.contains("_"):
+			assert_false(msg.contains(trigger), "the raw token '%s' leaked into the review text: %s" % [trigger, msg])
+
+
+## Each gate try_auto_apply holds a proposal at must be the reason the panel gives.
+func test_a_held_proposal_says_why_it_waits() -> void:
+	var daemon = _make_daemon()
+	assert_true(daemon.has_method("held_because"), "RebalanceDaemon.held_because is gone, so the panel cannot say why a proposal waits")
+	var cases := [
+		{"name": "no-evidence trigger", "trigger": "level_up", "confidence": 0.9, "mult": 1.05, "says": "level-up"},
+		{"name": "low confidence", "trigger": "party_wipe", "confidence": 0.5, "mult": 1.05, "says": "50% sure"},
+		{"name": "past the band", "trigger": "party_wipe", "confidence": 0.9, "mult": 1.30, "says": "+30%"},
+	]
+	for c in cases:
+		var idx: int = _append_pending(daemon, "nudge_easier", float(c["confidence"]),
+			[{"constant": "exp_multiplier", "multiplier": float(c["mult"]), "reason": "x"}], "pending")
+		daemon.pending[idx]["trigger"] = str(c["trigger"])
+		assert_eq(daemon.try_auto_apply(idx), daemon.APPLY_NEEDS_REVIEW, "CONTROL: %s must be held by the real gate" % c["name"])
+		var msg: String = daemon.format_for_review(daemon.pending[idx])
+		assert_true(msg.contains("Waiting for you because") and msg.contains(str(c["says"])),
+			"a proposal held for %s must say so: %s" % [c["name"], msg])
+	var passes: Dictionary = {"trigger": "party_wipe", "verdict": "nudge_easier", "confidence": 0.9,
+		"deltas": [{"constant": "exp_multiplier", "multiplier": 1.05}]}
+	if daemon.has_method("held_because"):
+		assert_eq(daemon.held_because(passes), "", "a proposal every gate passes must not claim a reason to wait")
 
 
 ## Runs LAST (GUT keeps source order): the file must hand the next one the constants it was given.
