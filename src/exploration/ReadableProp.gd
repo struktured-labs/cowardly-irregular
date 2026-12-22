@@ -284,6 +284,7 @@ func _open_panel() -> void:
 	_footer_label.add_theme_color_override("font_color", Color(0.62, 0.58, 0.48))
 	_footer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	panel.add_child(_footer_label)
+	PadCaptionRefresh.watch(_footer_label, _render_footer)  # a pad plugged in or a rebind mid-read
 
 	add_child(_layer)
 	_render_page()
@@ -308,7 +309,11 @@ func _render_page() -> void:
 		_heading_label.text = e["heading"] if e["heading"] != "" else display_name
 	if _body_label:
 		_body_label.text = e["body"]
-	if _footer_label:
+	_render_footer()
+
+
+func _render_footer() -> void:
+	if _footer_label and is_instance_valid(_footer_label):
 		var close := "[%s] Close" % close_glyph()
 		var nav := "[<-/->] Page   " + close if _entries.size() > 1 else close
 		_footer_label.text = "%d / %d      %s" % [_page + 1, _entries.size(), nav]
