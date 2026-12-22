@@ -68,7 +68,7 @@ const MODE_CHOICE := "choice"
 
 # ── Configuration ─────────────────────────────────────────────────────────────
 ## Master enable flag — when false, every call returns its fallback immediately.
-var llm_enabled: bool = true
+var llm_enabled: bool = LLMContext.dynamic_dialogue_default()
 
 ## Backend instances (set up in _ready; replaceable for testing).
 var _backends: Array[LLMBackend] = []
