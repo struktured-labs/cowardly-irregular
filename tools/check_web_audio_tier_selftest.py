@@ -162,6 +162,13 @@ def main():
         check("a whole-population shift FAILS on the median", ec, 5, out, "MEDIAN packed/tier")
         check("...with no per-file line at all", 0 if "outside [0.95" not in out else 1, 0)
 
+        # Every track faulted: ten are named, the rest counted, and the median line still prints.
+        pck, tier, stage = build(sub("f2"), names, ratio=1.9)
+        ec, out = run(pck, tier, f"--stage={stage}")
+        check("a wholly wrong pck counts its faults past ten", ec, 5, out, "and 151 more tracks")
+        check("...naming exactly ten", out.count("NOT the staged tier's audio"), 10)
+        check("...and still prints the median verdict", 0 if "MEDIAN packed/tier" in out else 1, 0)
+
         # ── the artifact is declared but absent from the pck
         pck, tier, stage = build(sub("g"), names, skip_entry="track013")
         ec, out = run(pck, tier, f"--stage={stage}")

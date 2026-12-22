@@ -304,6 +304,7 @@ def main():
     bad.extend(swapped_bad[:8])
     if len(swapped_bad) > 8:
         bad.append(f"... and {len(swapped_bad)-8} more tracks differ between stage and tier")
+    first_track_fault = len(bad)
     for name, src_size in sorted(tracks.items()):
         if stage:
             art, err = import_artifact(stage, name)
@@ -331,6 +332,11 @@ def main():
         if not (RATIO_LO <= ratio <= RATIO_HI):
             bad.append(f"{name}: packed {size:,} B vs tier {src_size:,} B — ratio {ratio:.3f} "
                        f"outside [{RATIO_LO}, {RATIO_HI}]; this is NOT the staged tier's audio")
+
+    # A wrong artifact faults every track; the population lines below must not scroll away behind 3,200 of these.
+    faults = len(bad) - first_track_fault
+    if faults > 10:
+        bad[first_track_fault + 10:] = [f"... and {faults - 10} more tracks with a fault of their own"]
 
     expect = int(opts.get("expect-tracks", len(tracks)))
     print(f"[tier] pck FILE {file_size:,} B = {file_size/1048576:.2f} MiB "
