@@ -770,6 +770,8 @@ static func victory_fps(frame_count: int, base_fps: float) -> float:
 
 ## Where the TV build keeps its trimmed strips (tools/android/pack_party.gd); empty everywhere else, so the PNG is read.
 static var packs_root: String = "res://tv_frames/" if OS.has_feature("android") else ""
+## Battle sheets the TV had to read whole, each named once in the log: a real run shows whether the originals can leave the APK.
+static var pack_misses: Dictionary = {}
 
 
 ## The trimmed strip for a sheet, or null. The packer decides which sheets get one; idle and walk never do.
@@ -821,6 +823,9 @@ static func _load_external_sheet(sheet_data: Dictionary, job_id: String) -> Spri
 
 		# TV packs trim transparent borders losslessly, costumes included; a sheet with no pack is read whole.
 		var packed: SpriteFrames = packed_strip(sheet_path)
+		if packed == null and packs_root != "" and anim_name not in ["idle", "walk"] and not pack_misses.has(sheet_path):
+			pack_misses[sheet_path] = true
+			print("[SPRITES] TV pack missing, reading the whole sheet: ", sheet_path)
 		var texture: Texture2D
 		var frame_count: int
 		if packed:

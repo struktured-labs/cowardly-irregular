@@ -17,6 +17,7 @@ func before_each() -> void:
 func after_each() -> void:
 	GameState.current_world = _world
 	Loader.packs_root = _root
+	Loader.pack_misses.clear()
 	_wipe(ROOT)
 
 
@@ -99,7 +100,12 @@ func test_a_trimmed_costume_draws_the_same_frames_at_the_same_pace() -> void:
 	for path in [costume, base]:
 		_pack(path, strips[path])
 	Loader.packs_root = ROOT
+	assert_eq(Loader.pack_misses, {}, "off the TV nothing is a miss")
 	var trimmed := Loader._load_external_sheet(sheet, "")
+	assert_gt(Loader.pack_misses.size(), 0, "a sheet with no strip is recorded for the TV log")
+	assert_false(Loader.pack_misses.has("res://" + costume), "the trimmed costume is not a miss")
+	for path in Loader.pack_misses:
+		assert_false(path.get_file().begins_with("idle") or path.get_file().begins_with("walk"), path + " is whole on purpose")
 
 	assert_eq(trimmed.get_frame_count(anim), whole.get_frame_count(anim))
 	assert_eq(trimmed.get_animation_speed(anim), whole.get_animation_speed(anim), "the pace is still matched to the base sheet")
