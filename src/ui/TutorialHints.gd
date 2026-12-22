@@ -251,7 +251,7 @@ static func resolve_tokens(text: String) -> String:
 ## my branches together and sweeping on a `hint` PATTERN rather than the files I picked by hand.
 static func _options_name(ipm) -> String:
 	var generic := "either shoulder or the O key"
-	if ipm == null or Input.get_connected_joypads().is_empty():
+	if ipm == null or RealPads.none():
 		return generic
 	if not ipm.has_method("button_name_for_index"):
 		return generic
@@ -273,7 +273,7 @@ static func _field_menu_name(ipm, device_name: String = "") -> String:
 		return OS.get_keycode_string(OverworldMenu.TOGGLE_KEY)
 	var key: String = ipm.first_key_label(OverworldMenu.FIELD_MENU_ACTION,
 		OS.get_keycode_string(OverworldMenu.TOGGLE_KEY))
-	if device_name == "" and Input.get_connected_joypads().is_empty():
+	if device_name == "" and RealPads.none():
 		return key
 	var bound: Array = ipm.get_current_button_indices(OverworldMenu.FIELD_MENU_ACTION)
 	var idx: int = int(bound[0]) if not bound.is_empty() else OverworldMenu.TOGGLE_PAD_BUTTON
@@ -293,7 +293,7 @@ static func _control_name(ipm, action: String, fallback_key: String) -> String:
 		var label: String = ipm.get_action_key_label(action)
 		if label != "" and label != "—":
 			key = label.split(" / ")[0]
-	if Input.get_connected_joypads().is_empty():
+	if RealPads.none():
 		return key
 	var glyph: String = ipm.hint_for_action(action)
 	return "%s / %s" % [glyph, key] if glyph != "" and glyph != key else key

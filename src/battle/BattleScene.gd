@@ -2870,7 +2870,7 @@ func _grind_console_controls() -> String:
 	var ipm = Engine.get_main_loop().root.get_node_or_null("InputProfileManager")
 	if ipm == null:
 		return "Y:Turbo T:Tier Z/Esc:Exit P:Pause"
-	if Input.get_connected_joypads().is_empty():
+	if RealPads.none():
 		## Keyboard-only: name the keys the AUTOGRIND arms actually test.
 		return "Y:Turbo T:Tier %s/Esc:Exit P:Pause" % ipm.first_key_label("ui_cancel", "Z")
 	var turbo: String = ipm.button_name_for_index(JOY_BUTTON_Y)

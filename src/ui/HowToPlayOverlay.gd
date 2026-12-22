@@ -215,7 +215,7 @@ func _refresh_for_bindings() -> void:
 static func _face_cell(action: String, fallback_face: String) -> String:
 	if not InputProfileManager:
 		return "%s face" % fallback_face
-	if Input.get_connected_joypads().is_empty():
+	if RealPads.none():
 		var pos: String = InputProfileManager.face_position_for_action(action)
 		return "%s face" % (pos if pos != "" else fallback_face)
 	return "%s Button" % InputProfileManager.glyph_for_action(action)
@@ -229,7 +229,7 @@ static func _face_cell(action: String, fallback_face: String) -> String:
 static func _face_cell_for_index(button_index: int, fallback_face: String) -> String:
 	if not InputProfileManager:
 		return "%s face" % fallback_face
-	if Input.get_connected_joypads().is_empty():
+	if RealPads.none():
 		return "%s face" % InputProfileManager.FACE_POSITIONS.get(button_index, fallback_face)
 	var g: String = InputProfileManager.face_glyph_for_index(button_index)
 	if g == "?" or g == "":

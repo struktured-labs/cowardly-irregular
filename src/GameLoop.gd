@@ -1565,7 +1565,9 @@ func _input(event: InputEvent) -> void:
 	if x_pressed:
 		## The console leaves Y unhandled when there is nothing to resume, and the menu opened on top of it; its siblings above already gate.
 		if _autogrind_ui_open():
-			get_viewport().set_input_as_handled()
+			# Escape (a remote's Back) is also Back for the console's ring, which reads it in _unhandled_input.
+			if not (event is InputEventKey and event.keycode == KEY_ESCAPE):
+				get_viewport().set_input_as_handled()
 			return
 		# A field screen that leaves the toggle unhandled must not get the menu opened on top of it (measured: Settings, Party Chat).
 		if _field_modal_open():

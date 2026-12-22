@@ -12,12 +12,19 @@ const REMOTE_NAMES := {KEY_ENTER: "OK", KEY_ESCAPE: "Back"}
 
 ## A TV with no pad: only OK, Back and the d-pad exist.
 static func remote_only() -> bool:
-	return tv_remote and Input.get_connected_joypads().is_empty()
+	return tv_remote and RealPads.none()
 
 
-## A fresh press of one of the remote's d-pad keys. By key, not action: ui_left also binds the stick, which bursts.
+const REMOTE_DPAD := {KEY_UP: JOY_BUTTON_DPAD_UP, KEY_DOWN: JOY_BUTTON_DPAD_DOWN, KEY_LEFT: JOY_BUTTON_DPAD_LEFT, KEY_RIGHT: JOY_BUTTON_DPAD_RIGHT}
+
+
+## A fresh press of one of the remote's d-pad keys, sent as an arrow key or a d-pad button. Not by action: ui_left also binds the stick, which bursts.
 static func remote_pressed(event: InputEvent, key: Key) -> bool:
-	return remote_only() and event is InputEventKey and event.pressed and not event.is_echo() and event.keycode == key
+	if not remote_only() or not event.is_pressed() or event.is_echo():
+		return false
+	if event is InputEventJoypadButton:
+		return event.button_index == REMOTE_DPAD.get(key, -1)
+	return event is InputEventKey and event.keycode == key
 
 
 ## What a player calls Escape here.

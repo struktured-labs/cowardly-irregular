@@ -2497,7 +2497,7 @@ const HINT_KEYBOARD_TEXT := "[Q] Defer  ·  [W] Advance  ·  [`] Speed  ·  [Y] 
 ## bar since 2026-10-12 (struktured): it is the cheapest control in the battle and it appeared only
 ## on the How to Play screen, so a player who never opened that screen never learned it existed.
 static func repeat_hint() -> String:
-	if Input.get_connected_joypads().is_empty():
+	if RealPads.none():
 		return "Y"
 	if not InputProfileManager:
 		return "Y"
@@ -2508,7 +2508,7 @@ static func repeat_hint() -> String:
 ## The Speed token alone, for callers that need it outside the bar. Speed is raw JOY_BUTTON_Y with
 ## no InputMap action, so hint_for_action cannot reach it — this is the one place that knows.
 static func speed_hint() -> String:
-	if Input.get_connected_joypads().is_empty():
+	if RealPads.none():
 		return "the %s key" % speed_key_label()
 	if not InputProfileManager:
 		return "X"
@@ -2557,7 +2557,7 @@ static func _keyboard_hint_text() -> String:
 
 ## Android TV with no pad: the remote has OK, Back and a d-pad, so Right queues the highlighted action (nothing else on it could).
 static func remote_only() -> bool:
-	return KeyLabel.tv_remote and Input.get_connected_joypads().is_empty()
+	return KeyLabel.remote_only()
 
 
 ## What a remote calls Advance in battle. Not a KeyLabel name: elsewhere battle_advance pages, and Right does not.
@@ -2571,7 +2571,7 @@ static func hint_text() -> String:
 	# "Ⓨ Speed · [Select] Auto" — a pad glyph and a pad button, neither of which exists on a
 	# keyboard. The real keys are ` and Tab. face_glyph_for_index falls back to the xbox family
 	# rather than "?", so the HINT_DEFAULT_TEXT path never ran and the [X] literal was moot.
-	if Input.get_connected_joypads().is_empty():
+	if RealPads.none():
 		return _keyboard_hint_text()
 	if not InputProfileManager:
 		return HINT_DEFAULT_TEXT
@@ -3023,7 +3023,7 @@ func _input(event: InputEvent) -> void:
 			_refuse_go_back()
 		get_viewport().set_input_as_handled()
 
-	elif nav == "ui_right" and battle_mode and Win98Menu.remote_only():
+	elif battle_mode and KeyLabel.remote_pressed(event, KEY_RIGHT):
 		_handle_advance_input()
 		get_viewport().set_input_as_handled()
 

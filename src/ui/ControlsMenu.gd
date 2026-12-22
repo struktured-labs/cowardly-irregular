@@ -359,13 +359,13 @@ func _footer_text() -> String:
 ## pad, face_glyph_for_index falls back to the xbox table, so a glyph here would be an Xbox answer
 ## printed unlabelled on the one screen a player opens to learn their buttons.
 func _gamepad_column() -> String:
-	var pads := Input.get_connected_joypads()
+	var pads := RealPads.ids()
 	if pads.is_empty():
 		return "Gamepad: ←→ Profile · %s Remap · %s Back" % [
 			InputProfileManager.get_action_button_label("ui_accept"),
 			InputProfileManager.get_action_button_label("ui_cancel"),
 		]
-	var pad_name := Input.get_joy_name(pads[0])
+	var pad_name := RealPads.name_of(pads[0])
 	return "Gamepad: ←→ Profile · %s Remap · %s Back" % [
 		InputProfileManager.hint_for_action("ui_accept", pad_name),
 		InputProfileManager.hint_for_action("ui_cancel", pad_name),
@@ -400,7 +400,7 @@ func describe_pad_status(has_pad: bool, pad_name: String, is_known: bool, guid: 
 func refresh_device_label() -> void:
 	if _device_label == null or not is_instance_valid(_device_label):
 		return
-	var pads := Input.get_connected_joypads()
+	var pads := RealPads.ids()
 	var has_pad := not pads.is_empty()
 	var device: int = pads[0] if has_pad else -1
 	var pad_name := Input.get_joy_name(device) if has_pad else ""
@@ -895,7 +895,7 @@ func _restack_box(box: Control) -> void:
 ## times out in 5s) — this is not a lock, it is being offered a control you do not have, which is
 ## the same thing this lane spent .308-.338 removing from captions.
 func _needs_a_pad(message: String) -> bool:
-	if not Input.get_connected_joypads().is_empty():
+	if not RealPads.none():
 		return false
 	_show_flash(message)
 	if SoundManager:
@@ -1057,7 +1057,7 @@ func _set_row_value(row: int, text: String) -> void:
 func _get_nintendo_display() -> String:
 	var on: bool = InputProfileManager.nintendo_mode
 	var face: String = "east" if on else "south"
-	if Input.get_connected_joypads().is_empty():
+	if RealPads.none():
 		return "%s   Confirm = %s face" % ["ON" if on else "OFF", face]
 	var glyph: String = InputProfileManager.glyph_for_action("ui_accept")
 	return "%s   Confirm = %s  (%s face)" % ["ON" if on else "OFF", glyph, face]
@@ -1065,7 +1065,7 @@ func _get_nintendo_display() -> String:
 
 ## An already-mapped pad rarely needs this; an unmapped one always does, so the row says which.
 func _map_pad_hint() -> String:
-	var pads := Input.get_connected_joypads()
+	var pads := RealPads.ids()
 	if pads.is_empty():
 		return "no pad connected"
 	## ⛔ WARNS BEFORE THE PLAYER COMMITS, and the warning CHANGED when the deadline landed: it used
@@ -1078,7 +1078,7 @@ func _map_pad_hint() -> String:
 
 
 func _start_pad_mapping() -> void:
-	var pads := Input.get_connected_joypads()
+	var pads := RealPads.ids()
 	if pads.is_empty():
 		_show_flash("Connect a pad first")
 		return
