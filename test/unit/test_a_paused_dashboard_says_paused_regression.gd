@@ -81,12 +81,16 @@ func test_a_real_fast_grind_pause_reaches_the_dashboard() -> void:
 		m.current_hp = 999999
 		m.defense = 99999
 		m.magic_defense = 99999
+		m.attack = 99999
+		m.magic = 99999
 	## Every stop a grind can take, pinned here: it passed alone and red in a sweep (cowir-main 21385), because a rule,
 	## a battle cap or corruption left by an earlier file stopped this grind inside its first 4 frames and freed the dashboard.
 	AutogrindSystem.interrupt_rules["hp_threshold"] = 0.0
 	AutogrindSystem.interrupt_rules["party_death"] = false
 	AutogrindSystem.interrupt_rules["item_depleted"] = false
-	AutogrindSystem.interrupt_rules["max_battles"] = 100
+	## The hits above end each fight in a round: an Adaptive Slime out-toughened a weak party for 50 rounds and "Battle timed out"
+	## stopped the grind just after the resume (.929 sweep). Quick fights mean many of them, so the cap must be out of reach.
+	AutogrindSystem.interrupt_rules["max_battles"] = 1000000
 	AutogrindSystem.interrupt_rules["corruption_limit"] = 4.5
 	AutogrindSystem.meta_corruption_level = 0.0
 	AutogrindSystem.battles_completed = 0
