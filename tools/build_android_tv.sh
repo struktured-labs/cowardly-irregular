@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Godot 4.4.1 template export + TV resources. Requires JDK 17, ImageMagick,
-# Python 3, curl and tools/setup_android_sdk.sh's SDK. Configure the same SDK
+# Python 3, patch, curl and tools/setup_android_sdk.sh's SDK. Configure the same SDK
 # and debug keystore in Godot. Run once with --import on a fresh checkout.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -31,6 +31,24 @@ echo "56d59c524fc764263ba8d345754d8daf55b1887818b15cd3b594f555d249e2db  $jar" | 
 apktool=(java -Xmx2g -jar "$jar")
 app="$work/app"
 "${apktool[@]}" d -s -p "$work/framework" -o "$app" "$work/game.apk"
+# Godot 4.4.1 can miss surfaceDestroyed + surfaceCreated during a long
+# frame. Latch destruction until GLThread consumes it under its lock,
+# skipping stale swaps and using the existing EGL release/recreate path.
+# Decode only the pinned template's engine dex, leaving other dexes intact.
+echo "d19621e189bef877c7bd11583a26d5f403b3e44e113d39147c1372024e14494c  $app/classes2.dex" | sha256sum -c -
+python3 - "$app/classes2.dex" "$work/engine.apk" <<'PYDEX'
+import sys
+from zipfile import ZipFile
+
+with ZipFile(sys.argv[2], "w") as engine:
+    engine.write(sys.argv[1], "classes.dex")
+PYDEX
+"${apktool[@]}" d -r -p "$work/framework" -o "$work/engine" "$work/engine.apk"
+mv "$work/engine/smali" "$app/smali_classes2"
+mv "$app/classes2.dex" "$work/original.dex"
+thread="$app/smali_classes2/org/godotengine/godot/gl/GLSurfaceView\$GLThread.smali"
+patch --batch --fuzz=0 "$thread" < tools/android/godot-4.4.1-surface.patch
+
 # Compile against a signature stub. The template supplies the real GodotApp
 # at runtime. Only the TV subclass goes into the additional dex.
 platform="${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}/platforms/android-34/android.jar"
@@ -97,6 +115,10 @@ from zipfile import ZipFile
 
 with ZipFile(sys.argv[1]) as source, ZipFile(sys.argv[2]) as final:
     for entry in source.infolist():
+        if entry.filename == "classes2.dex":
+            if b"mSurfaceLost" not in final.read(entry.filename):
+                sys.exit("Missing GLThread surface fix")
+            continue
         if entry.filename.startswith(("assets/", "lib/", "classes")):
             if final.getinfo(entry.filename).CRC != entry.CRC:
                 sys.exit("Changed payload: " + entry.filename)
