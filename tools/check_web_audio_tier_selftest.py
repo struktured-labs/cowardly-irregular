@@ -21,6 +21,7 @@ only covers what you got right is a selftest that agrees with you:
 """
 import hashlib
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -319,6 +320,61 @@ def main():
         pck, tier, stage = build(sub("apk4"), voice, src_size=16_000, ratio=1.35, subdir=SFX, apk=True)
         ec, out = run(pck, tier, f"--stage={stage}", "--subdir=assets/audio/sfx", *VB)
         check("an APK voice tier under sfx passes with its own bands", ec, 0, out, "40/40 byte-identical")
+
+        # ── check_android_audio.sh: both tiers of one APK, in a fake project holding the real tools.
+        def android(d, music_ratio=1.06, voice_ratio=1.11, skip=None, marker=True, bands=True):
+            root_d = sub(d)
+            tools = os.path.join(root_d, "tools")
+            os.makedirs(tools)
+            for t in ("check_android_audio.sh", "check_web_audio_tier.py"):
+                shutil.copy(os.path.join(HERE, t), tools)
+            real = open(os.path.join(HERE, "deploy_web.sh"), encoding="utf-8").read()
+            with open(os.path.join(tools, "deploy_web.sh"), "w") as f:
+                f.write(real if bands else real.replace("VOICE_RATIO_BAND=", "RENAMED_BAND="))
+            few = names[:12]
+            _p, mt, st = build(os.path.join(root_d, "m"), few, src_size=60_000)
+            _p, vt, sv = build(os.path.join(root_d, "v"), voice, src_size=16_000, subdir=SFX)
+            for src, dst in ((mt, "tmp/web_audio/music_48k"), (vt, "tmp/web_audio/voice_32k_24000"),
+                             (st, "tmp/web_stage"), (sv, "tmp/web_stage"), (mt, "assets/audio/music")):
+                shutil.copytree(src, os.path.join(root_d, dst), dirs_exist_ok=True)
+            if marker:
+                with open(os.path.join(root_d, "tmp/web_stage.voice_tier"), "w") as f:
+                    f.write("tmp/web_audio/voice_32k_24000")
+            art = ".godot/imported/{0}.ogg-{1}.oggvorbisstr"
+            ent = [(art.format(n, hashlib.md5(n.encode()).hexdigest()), int(size * r))
+                   for ns, size, r in ((few, 60_000, music_ratio), (voice, 16_000, voice_ratio)) for n in ns if n != skip]
+            apk = os.path.join(root_d, "game.apk")
+            write_apk(apk, ent)
+            return root_d, apk
+
+        def both(root_d, *args):
+            r = subprocess.run(["bash", os.path.join(root_d, "tools", "check_android_audio.sh"), *args], capture_output=True, text=True)
+            return r.returncode, r.stdout + r.stderr
+
+        d, apk = android("and1")
+        ec, out = both(d, apk, "48")
+        check("an APK with both tiers passes the Android check", ec, 0, out, "are both the staged tiers")
+        check("...having resolved the voice too", 0 if "40/40 tier tracks resolved" in out else 1, 0)
+        ec, out = both(d, apk, "24")
+        check("a music rate the stage was not built at is BLOCKED", ec, 2, out, "was the stage built at 24k")
+        ec, out = both(d, os.path.join(d, "none.apk"), "48")
+        check("a missing APK is BLOCKED", ec, 2, out, "no APK at")
+        d, apk = android("and2", voice_ratio=1.9)
+        ec, out = both(d, apk, "48")
+        check("master voice beside staged music FAILS", ec, 5, out, "does not carry the staged audio")
+        d, apk = android("and3", music_ratio=1.8)
+        ec, out = both(d, apk, "48")
+        check("master music beside staged voice FAILS", ec, 5, out, "does not carry the staged audio")
+        check("...and the voice was still judged", 0 if "40/40 tier tracks resolved" in out else 1, 0)
+        d, apk = android("and4", skip="track003")
+        ec, out = both(d, apk, "48")
+        check("one missing music track FAILS the Android check", ec, 5, out, "track003")
+        d, apk = android("and5", marker=False)
+        ec, out = both(d, apk, "48")
+        check("a stage with no voice tier is BLOCKED", ec, 2, out, "recorded no voice tier")
+        d, apk = android("and6", bands=False)
+        ec, out = both(d, apk, "48")
+        check("a band deploy_web.sh no longer states is BLOCKED", ec, 2, out, "no longer states")
 
     print(f"\n{'FAILED: ' + ', '.join(fails) if fails else 'all arms as expected'}")
     return 1 if fails else 0
