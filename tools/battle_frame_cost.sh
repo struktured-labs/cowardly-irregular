@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # What one battle frame costs: canvas draw calls, screens of fill by item, and script time by _process. Prints "[COST]" lines.
 # Sandboxed through tools/shot_sandbox.sh (private Xvfb, redirected profile).
-#   tools/battle_frame_cost.sh [--grind | --field] [--ids=a,b,c]
+#   tools/battle_frame_cost.sh [--grind | --field | --starts] [--ids=a,b,c]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=tools/shot_sandbox.sh

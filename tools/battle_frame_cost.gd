@@ -2,7 +2,7 @@ extends SceneTree
 
 ## What ONE battle frame costs, in numbers that do not depend on this box: canvas draw calls, the screens of fill each big rect or
 ## sprite asks for, and which scripts spend the frame (the TCL ran a grind battle at ~11 fps, cowir-main 37853).
-##   tools/battle_frame_cost.sh [--grind | --field] [--ids=a,b,c]
+##   tools/battle_frame_cost.sh [--grind | --field | --starts] [--ids=a,b,c]
 ## Microseconds are THIS box's; read them as shares, not as the TV's.
 
 const SAMPLE_FRAMES := 600
@@ -36,6 +36,10 @@ func _init() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
+	if "--starts" in args:
+		await _starts(gl, ids)
+		quit(0)
+		return
 	if "--field" in args:
 		gl._start_exploration()
 		await create_timer(4.0, true, false, true).timeout
@@ -107,6 +111,57 @@ func _sample(label: String) -> void:
 	print("[COST] %s: frame %.2f ms median, %.2f p95, %.2f worst; render cpu %.2f gpu %.2f; canvas draw calls %d; fill %.2f screens; nodes %d; time_scale %.2f; battle state %s" % [
 		label, gaps[SAMPLE_FRAMES / 2], gaps[int(n * 0.95)], gaps[-1], cpu / n, gpu / n, int(calls / n), fill / maxi(fills, 1),
 		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), Engine.time_scale, str(root.get_node("BattleManager").current_state)])
+
+
+## Five battles built one after another, as a grind builds them, each part timed; then the loader and the figure cache alone.
+func _starts(gl: Node, ids: Array) -> void:
+	var packed: PackedScene = load("res://src/battle/BattleScene.tscn")
+	var enemies: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/monsters.json"))
+	for n in 5:
+		var t0 := Time.get_ticks_usec()
+		var scene = packed.instantiate()
+		var made := float(Time.get_ticks_usec() - t0) / 1000.0
+		scene.set_script(load("res://tools/battle_start_timed.gd"))
+		scene.managed_by_game_loop = true
+		scene.set_party(gl.party)
+		var rows: Array = []
+		for id in ids:
+			rows.append((enemies[id] as Dictionary).duplicate(true))
+		scene.autogrind_enemy_data = rows
+		scene.set_backdrop_source("overworld")
+		scene.set_terrain("plains")
+		scene.turbo_mode = true
+		gl.add_child(scene)
+		var f0 := Time.get_ticks_usec()
+		await process_frame
+		await process_frame
+		print("[COST] START %d: instantiate %.1f ms; next two frames %.1f ms" % [n + 1, made, float(Time.get_ticks_usec() - f0) / 1000.0])
+		for k in scene.spent:
+			print("[COST]   %7.1f ms  %s" % [scene.spent[k], k])
+		root.get_node("BattleManager").end_battle_silently() if root.get_node("BattleManager").has_method("end_battle_silently") else null
+		scene.queue_free()
+		for i in 5:
+			await process_frame
+	var loader = load("res://src/battle/sprites/HybridSpriteLoader.gd")
+	var aura = load("res://src/battle/AdvanceAura.gd")
+	for pass_n in 2:
+		var t := Time.get_ticks_usec()
+		var sheets: Array = []
+		for m in gl.party:
+			sheets.append(loader.load_sprite_frames(null, str(m.job.get("id", "fighter"))))
+		var party_ms := float(Time.get_ticks_usec() - t) / 1000.0
+		t = Time.get_ticks_usec()
+		for id in ids:
+			sheets.append(loader.load_monster_sprite_frames(id))
+		var monster_ms := float(Time.get_ticks_usec() - t) / 1000.0
+		t = Time.get_ticks_usec()
+		for f in sheets:
+			if f != null and f.has_animation(&"idle"):
+				aura.figure_rect_of(f.get_frame_texture(&"idle", 0))
+		print("[COST] LOADER pass %d: party sheets %.1f ms, monster sheets %.1f ms, figure_rect_of on their idle frames %.1f ms" % [
+			pass_n + 1, party_ms, monster_ms, float(Time.get_ticks_usec() - t) / 1000.0])
+		sheets.clear()
+		await process_frame
 
 
 const SLOW_MS := 40.0
