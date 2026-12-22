@@ -5774,7 +5774,8 @@ func _on_selection_turn_started(combatant: Combatant) -> void:
 			TutorialHints.show(self, "advance_defer")
 		# BDFFHD signature step-out toward the enemies — clear who's-up cue.
 		_step_active_pc(combatant, true)
-	if use_win98_menus and is_player:
+	# Autobattle ends this turn before the frame draws: 722 menus were built and thrown away in one of his sessions.
+	if use_win98_menus and is_player and not BattleManager.opening_auto_turn:
 		_show_win98_command_menu(combatant)
 
 
