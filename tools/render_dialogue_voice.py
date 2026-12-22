@@ -2475,13 +2475,19 @@ def _listen_page_case() -> bool:
                 and page.startswith("<!DOCTYPE html>") and '<meta charset="utf-8">' in page[:200])
 
 
+def audit_text(e: dict) -> str:
+    """The rendering a take is judged against, as score_take does: a respelled take heard as its line ("Yesss." heard "Yes.") is audited against the line; LINE ONLY lists it for an ear instead."""
+    spoken, line, heard = str(e.get("spoken") or ""), str(e["line"]), str(e["whisper_heard"])
+    return line if not spoken or score_heard(line, heard) > score_heard(spoken, heard) else spoken
+
+
 def audit_manifest(sfx: dict, pron: dict = None, base: dict = None) -> list:
     """Every recorded line with a look-alike credit: lines with a different-sounding word first, homophone-only lines last."""
     rows = []
     for key, e in sfx.items():
         if not (isinstance(e, dict) and e.get("whisper_heard") and e.get("line")):
             continue
-        pairs = look_alikes(e.get("spoken") or e["line"], e["whisper_heard"])
+        pairs = look_alikes(audit_text(e), e["whisper_heard"])
         if pairs:
             rows.append({"key": key, "pairs": pairs, "weakest": min(p[2] for p in pairs), "heard": e["whisper_heard"]})
     for r in rows:
@@ -2900,6 +2906,12 @@ def selftest() -> int:
                                            {"queue": ["K Y UW1"], "cue": ["K Y UW1"], "bread": ["B R EH1 D"], "brain": ["B R EY1 N"]})] == ["b", "a"]),
         ("without a dictionary no line is marked homophones-only",
          not any(r["homophones_only"] for r in audit_manifest({"a": {"line": "The queue is yours.", "whisper_heard": "The cue is yours."}}, {}))),
+        ("a respelled take heard as its line is audited against the line, as score_take judges it; one heard as its respelling still is not",
+         sorted(r["key"] for r in audit_manifest({"y": {"line": "Yes.", "spoken": "Yesss.", "whisper_heard": "Yes."},
+                                             "s": {"line": "Sincere.", "spoken": "Swayed.", "whisper_heard": "Suede."},
+                                             "p": {"line": "An ember wyrm.", "whisper_heard": "An ember worm."}}, {})) == ["p", "s"]
+         and audit_text({"line": "Yes.", "spoken": "Yesss.", "whisper_heard": "Yes."}) == "Yes."
+         and audit_text({"line": "Sincere.", "spoken": "Swayed.", "whisper_heard": "Suede."}) == "Swayed."),
         ("a 404 naming a missing voice file says copy the tracked ref, and only a bare 404 blames the closed dev route",
          explain_404("x.wav", "Predefined voice file 'x.wav' not found.", True).startswith("the TTS server has no x.wav")
          and "copy voice_refs/x.wav (tracked" in explain_404("x.wav", "Predefined voice file 'x.wav' not found.", True)
