@@ -79,6 +79,42 @@ func test_every_landmark_a_world_travels_to_has_a_name() -> void:
 		"a landmark the player travels to has no minimap name, and the minimap now SKIPS what it cannot name, so it does not appear on the map at all: %s" % str(nameless))
 
 
+## A W2-W6 dungeon door is placed from a literal and its key read only via overworld_exit_spawn, so the rule above missed all five; Vertex's gated rooms stay unmarked.
+const GATED_DUNGEON_DOORS := {"antechamber": "VertexAntechamber", "apex": "VertexApex"}
+
+
+func test_every_later_world_dungeon_door_is_named() -> void:
+	var names: Dictionary = load(MINIMAP).SHORT_NAMES
+	var world_ids := ["suburban_overworld", "steampunk_overworld", "industrial_overworld", "futuristic_overworld", "abstract_overworld"]
+	var nameless: Array = []
+	var seen := 0
+	for f in DirAccess.get_files_at("res://src/maps/dungeons"):
+		if not f.ends_with(".gd"):
+			continue
+		var path := "res://src/maps/dungeons/" + f
+		if not FileAccess.get_file_as_string(path).begins_with("extends DragonCave"):
+			continue
+		var d = load(path).new()
+		var exit_map := str(d.overworld_exit_map)
+		var exit_spawn := str(d.overworld_exit_spawn)
+		d.free()
+		if not (exit_map in world_ids) or GATED_DUNGEON_DOORS.has(exit_spawn):
+			continue
+		seen += 1
+		if not names.has(exit_spawn):
+			nameless.append("%s -> %s/%s" % [f, exit_map, exit_spawn])
+	assert_gt(seen, 4, "CONTROL: the five W2-W6 masterite dungeons exit to their worlds; found %d" % seen)
+	assert_eq(nameless, [], "a later-world dungeon door has no minimap name, so it draws no marker: %s" % str(nameless))
+	for k in GATED_DUNGEON_DOORS:
+		assert_false(names.has(k), "%s's door is gated behind world6_chapter3; naming '%s' marks it before it exists" % [GATED_DUNGEON_DOORS[k], k])
+
+
+func test_a_dungeon_door_is_drawn_as_a_cave() -> void:
+	var mm = load(MINIMAP)
+	for k in ["from_underground", "from_mechanism", "from_assembly", "from_root", "catalog"]:
+		assert_eq(mm._get_dot_type(k), "cave", "%s is a dungeon door and must use the cave colour, not the village fallback" % k)
+
+
 func test_the_scan_can_tell_a_landmark_from_an_arrival_point() -> void:
 	# CONTROL: suburban_portal is written by W1 and never read there — an arrival point that reads
 	# like a destination. If the discriminator ever calls it a landmark, the sweep above is measuring
