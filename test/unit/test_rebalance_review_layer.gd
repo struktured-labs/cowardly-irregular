@@ -138,16 +138,16 @@ func test_format_for_review_includes_verdict_confidence_deltas() -> void:
 		],
 	}
 	var msg: String = daemon.format_for_review(prop)
-	assert_true(msg.contains("nudge_easier"),
-		"display must show the verdict")
+	assert_true(msg.contains("make it easier"),
+		"display must show the verdict, in the player's words")
 	assert_true(msg.contains("80%") or msg.contains("80 %"),
 		"display must show confidence as percentage")
 	assert_true(msg.contains("a party wipe"),
 		"display must show what triggered the proposal, in the player's words")
 	assert_true(msg.contains("Three wipes in a row"),
 		"display must surface the LLM's reason")
-	assert_true(msg.contains("exp_multiplier"),
-		"display must list constant names from the deltas")
+	assert_true(msg.contains("XP rate"),
+		"display must list what each delta moves, in the player's words")
 	assert_true(msg.contains("+10%"),
 		"display must format delta multipliers as signed percentages")
 
@@ -209,6 +209,47 @@ func test_a_held_proposal_says_why_it_waits() -> void:
 		"deltas": [{"constant": "exp_multiplier", "multiplier": 1.05}]}
 	if daemon.has_method("held_because"):
 		assert_eq(daemon.held_because(passes), "", "a proposal every gate passes must not claim a reason to wait")
+
+
+## Both panels printed the schema token ("nudge_easier"); every verdict the LLM may return needs words.
+func test_every_verdict_reads_in_the_players_words() -> void:
+	var daemon = _make_daemon()
+	assert_true(daemon.has_method("verdict_words"), "RebalanceDaemon.verdict_words is gone, so the panels print schema tokens")
+	var schema: Dictionary = load(DAEMON_PATH).get_script_constant_map().get("REBALANCE_SCHEMA", {})
+	var verdicts: Array = schema.get("verdict", [])
+	assert_eq(verdicts.size(), 3, "CONTROL: the verdict enum must be read from REBALANCE_SCHEMA")
+	var panel = load("res://src/ui/RebalanceHistoryPanel.gd").new()
+	for verdict in verdicts:
+		var word: String = str(daemon.verdict_words(verdict)) if daemon.has_method("verdict_words") else str(verdict)
+		assert_ne(word, str(verdict), "no player word for the verdict '%s'" % verdict)
+		var review: String = daemon.format_for_review({"trigger": "party_wipe", "verdict": verdict, "confidence": 0.8, "deltas": []})
+		var row: String = panel._format_entry({"status": "applied", "ts": 0, "trigger": "party_wipe", "verdict": verdict, "confidence": 0.8}, daemon)
+		for pair in [["review", review], ["history", row]]:
+			assert_true(str(pair[1]).contains(word), "the %s text must say '%s' for %s: %s" % [pair[0], word, verdict, pair[1]])
+			assert_false(str(pair[1]).contains(str(verdict)), "the token '%s' leaked into the %s text: %s" % [verdict, pair[0], pair[1]])
+	panel.free()
+
+
+## The review, the toast and the reset line all printed "exp_multiplier"; every dial the AI may turn needs words.
+func test_every_dial_reads_in_the_players_words() -> void:
+	var daemon = _make_daemon()
+	assert_true(daemon.has_method("constant_words"), "RebalanceDaemon.constant_words is gone, so the panels print constant names")
+	var dials: Array = load(DAEMON_PATH).get_script_constant_map().get("ALLOWED_CONSTANTS", [])
+	assert_gt(dials.size(), 2, "CONTROL: the dials must be read from ALLOWED_CONSTANTS")
+	for dial in dials:
+		var word: String = str(daemon.constant_words(dial)) if daemon.has_method("constant_words") else str(dial)
+		assert_ne(word, str(dial), "no player word for the dial '%s'" % dial)
+		var moved: Array = [{"constant": dial, "before": 1.0, "after": 1.05, "multiplier": 1.05}]
+		var stuck: Array = [{"constant": dial, "before": 1.15, "after": 1.15, "multiplier": 1.05}]
+		var texts: Dictionary = {
+			"review": daemon.format_for_review({"trigger": "party_wipe", "verdict": "nudge_easier", "confidence": 0.8, "deltas": [{"constant": dial, "multiplier": 1.05, "reason": "x"}]}),
+			"toast": daemon.summarize_applied({"verdict": "nudge_easier", "applied_changes": moved}),
+			"limit": daemon.summarize_applied({"verdict": "nudge_easier", "applied_changes": stuck}),
+			"reset": daemon.summarize_applied({"status": "reset", "applied_changes": moved}),
+		}
+		for where in texts:
+			assert_true(str(texts[where]).contains(word), "the %s text must say '%s': %s" % [where, word, texts[where]])
+			assert_false(str(texts[where]).contains(str(dial)), "'%s' leaked into the %s text: %s" % [dial, where, texts[where]])
 
 
 ## Runs LAST (GUT keeps source order): the file must hand the next one the constants it was given.

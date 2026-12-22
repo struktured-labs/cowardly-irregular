@@ -158,3 +158,64 @@ func test_active_modifiers_empty_state_says_all_defaults() -> void:
 	var src := _read(PANEL)
 	assert_true(src.contains("(all defaults)"),
 		"empty state must surface '(all defaults)' so the player knows the daemon HASN'T modified anything yet")
+
+
+## A history row printed "trigger=level_up"; it must name each trigger the daemon logs in the player's words.
+func test_a_history_row_names_its_trigger_in_words() -> void:
+	var daemon = load("res://src/llm/RebalanceDaemon.gd").new()
+	assert_true(daemon.has_method("trigger_words"), "RebalanceDaemon.trigger_words is gone, so the row falls back to the raw token")
+	var consts: Dictionary = load("res://src/llm/RebalanceDaemon.gd").get_script_constant_map()
+	var logged: Array = [str(consts.get("RESET_TRIGGER", "?RESET_TRIGGER"))]
+	for k in consts:
+		if str(k).begins_with("TRIGGER_"):
+			logged.append(str(consts[k]))
+	assert_gt(logged.size(), 5, "CONTROL: the TRIGGER_ consts and RESET_TRIGGER must be found")
+	var panel = load("res://src/ui/RebalanceHistoryPanel.gd").new()
+	for trigger in logged:
+		var row: String = panel._format_entry({"status": "applied", "ts": 0, "trigger": trigger}, daemon)
+		var word: String = str(daemon.trigger_words(trigger)) if daemon.has_method("trigger_words") else "?"
+		assert_ne(word, trigger if trigger.contains("_") else "?", "no player word for '%s'" % trigger)
+		assert_true(row.contains("from %s" % word), "the row must say where '%s' came from in words: %s" % [trigger, row])
+		if trigger.contains("_"):
+			assert_false(row.contains(trigger), "the raw token '%s' leaked into a history row: %s" % [trigger, row])
+	panel.free()
+
+
+## A reset is logged with verdict "no_change", so its row credited the AI with the player's own decision.
+func test_a_players_reset_is_not_put_in_the_ais_mouth() -> void:
+	var gs: Node = get_tree().root.get_node_or_null("GameState")
+	var daemon = load("res://src/llm/RebalanceDaemon.gd").new()
+	var allowed: Array = load("res://src/llm/RebalanceDaemon.gd").get_script_constant_map().get("ALLOWED_CONSTANTS", [])
+	assert_gt(allowed.size(), 0, "CONTROL: ALLOWED_CONSTANTS must be found")
+	var kept: Dictionary = gs.game_constants.duplicate(true)
+	gs.game_constants[allowed[0]] = 1.1
+	daemon.reset_to_defaults()
+	gs.game_constants = kept
+	assert_eq(daemon.applied.size(), 1, "CONTROL: the reset must log one entry")
+	var entry: Dictionary = daemon.applied[0] if daemon.applied.size() == 1 else {}
+	var panel = load("res://src/ui/RebalanceHistoryPanel.gd").new()
+	var row: String = panel._format_entry(entry, daemon)
+	assert_true(row.contains("[RESET]"), "CONTROL: this must be the reset row: %s" % row)
+	assert_false(row.contains("The AI said"), "the player reset the modifiers, the AI said nothing: %s" % row)
+	var nudge: Dictionary = {"status": "applied", "ts": 0, "trigger": "party_wipe", "verdict": "nudge_easier", "confidence": 0.8}
+	assert_true(panel._format_entry(nudge, daemon).contains("The AI said"), "CONTROL: a real proposal still quotes the AI")
+	panel.free()
+
+
+## The header read "Currently Active: exp_multiplier +10%"; the built panel must name each dial in words.
+func test_the_active_header_names_each_dial_in_words() -> void:
+	var gs: Node = get_tree().root.get_node_or_null("GameState")
+	assert_not_null(gs.get("rebalance_daemon"), "CONTROL: the panel reads its words from GameState.rebalance_daemon")
+	var dials: Array = load("res://src/llm/RebalanceDaemon.gd").get_script_constant_map().get("ALLOWED_CONSTANTS", [])
+	assert_gt(dials.size(), 2, "CONTROL: ALLOWED_CONSTANTS must be found")
+	var kept: Dictionary = gs.game_constants.duplicate(true)
+	for dial in dials:
+		gs.game_constants[dial] = 1.1
+	var panel = load("res://src/ui/RebalanceHistoryPanel.gd").new()
+	add_child_autofree(panel)
+	panel._render_active_modifiers()
+	var header: String = panel._modifiers_label.text
+	gs.game_constants = kept
+	assert_eq(header.count("+10%"), dials.size(), "CONTROL: every dial must be in the header: %s" % header)
+	for dial in dials:
+		assert_false(header.contains(str(dial)), "'%s' leaked into the active header: %s" % [dial, header])

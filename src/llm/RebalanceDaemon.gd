@@ -115,8 +115,12 @@ const NO_EVIDENCE_TRIGGERS: Array[String] = [TRIGGER_LEVEL_UP, TRIGGER_AREA_ENTE
 ## goes to review even if deltas are in the safe band.
 const AUTO_APPLY_CONFIDENCE: float = 0.7
 
+## The trigger a player's own reset is logged under; not a TRIGGER_ const because nothing fires it.
+const RESET_TRIGGER := "manual_reset"
+
 ## The player's words for each trigger; the review panel showed the raw token ("level_up").
 const WORDS_FOR_TRIGGER := {
+	RESET_TRIGGER: "your reset",
 	TRIGGER_PARTY_WIPE: "a party wipe",
 	TRIGGER_BOSS_DEFEAT: "a boss win",
 	TRIGGER_LEVEL_UP: "a level-up",
@@ -631,7 +635,7 @@ func reset_to_defaults() -> Dictionary:
 			"multiplier": 1.0 / float(changed[c]) if float(changed[c]) != 0.0 else 1.0,
 		})
 	var entry: Dictionary = {
-		"trigger": "manual_reset",
+		"trigger": RESET_TRIGGER,
 		"ts": int(Time.get_unix_time_from_system()),
 		"context_summary": "player reset",
 		"status": "reset",
@@ -655,6 +659,37 @@ func needs_review_count() -> int:
 		if str(p.get("status", "")) == "needs_review":
 			c += 1
 	return c
+
+
+## The player's words for each verdict; the panels showed the schema token ("nudge_easier").
+const WORDS_FOR_VERDICT := {
+	"nudge_easier": "make it easier",
+	"nudge_harder": "make it harder",
+	"no_change": "leave it as it is",
+}
+
+
+## The panels' wording for a verdict; the log keeps the token, which is what gets grepped.
+func verdict_words(verdict: String) -> String:
+	return str(WORDS_FOR_VERDICT.get(verdict, verdict))
+
+
+## The player's words for each constant in ALLOWED_CONSTANTS; the toast and both panels printed "exp_multiplier".
+const WORDS_FOR_CONSTANT := {
+	"exp_multiplier": "XP rate",
+	"gold_multiplier": "gold rate",
+	"encounter_rate": "encounter rate",
+}
+
+
+## An unlisted name comes back as it is, so a refused proposal still shows what the model asked for.
+func constant_words(constant_name: String) -> String:
+	return str(WORDS_FOR_CONSTANT.get(constant_name, constant_name))
+
+
+## One lookup for every surface that names a trigger, so the review and history panels cannot word it apart.
+func trigger_words(trigger: String) -> String:
+	return str(WORDS_FOR_TRIGGER.get(trigger, trigger))
 
 
 ## Why try_auto_apply sent this to review, in its gate order; "" for one it would have applied.
@@ -686,8 +721,8 @@ func format_for_review(proposal: Dictionary) -> String:
 	var verdict: String = str(proposal.get("verdict", "?"))
 	var confidence: float = float(proposal.get("confidence", 0.0))
 	var trigger: String = str(proposal.get("trigger", "?"))
-	lines.append("Verdict: %s (confidence %.0f%%)" % [verdict, confidence * 100.0])
-	lines.append("Came from: %s" % str(WORDS_FOR_TRIGGER.get(trigger, trigger)))
+	lines.append("The AI says: %s (%.0f%% sure)" % [verdict_words(verdict), confidence * 100.0])
+	lines.append("Came from: %s" % trigger_words(trigger))
 	var held: String = held_because(proposal)
 	if held != "":
 		lines.append("Waiting for you because %s" % held)
@@ -700,7 +735,7 @@ func format_for_review(proposal: Dictionary) -> String:
 		for delta in deltas:
 			if delta is Dictionary:
 				var d: Dictionary = delta
-				var c_name: String = str(d.get("constant", "?"))
+				var c_name: String = constant_words(str(d.get("constant", "?")))
 				var mult: float = float(d.get("multiplier", 1.0))
 				var pct: int = int(round((mult - 1.0) * 100.0))
 				var sign: String = "+" if pct >= 0 else ""
@@ -747,7 +782,7 @@ func summarize_applied(proposal: Dictionary) -> String:
 			return "Player reset: already at defaults."
 		var names: Array[String] = []
 		for c in changes_r:
-			names.append(str(c.get("constant", "?")))
+			names.append(constant_words(str(c.get("constant", "?"))))
 		return "Player reset: " + ", ".join(names) + " → 1.00"
 	if verdict == "no_change":
 		return "Auto-rebalance: no change needed."
@@ -758,7 +793,7 @@ func summarize_applied(proposal: Dictionary) -> String:
 	# request; the cumulative band can shrink or erase it at write time.
 	var parts: Array[String] = []
 	for c in changes:
-		var name: String = str(c.get("constant", "?"))
+		var name: String = constant_words(str(c.get("constant", "?")))
 		var before: float = float(c.get("before", 0.0))
 		var after: float = float(c.get("after", 0.0))
 		if is_equal_approx(before, after) or is_zero_approx(before):
