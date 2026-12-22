@@ -290,6 +290,12 @@ func _setup_treasures() -> void:
 	treasures.add_child(chest3)
 
 
+## Chapter 11 is the scene in the Coordinator's empty office. Same pattern as W1's _chancellor_gone; read when the map is built.
+func _coordinator_gone() -> bool:
+	var gs = get_node_or_null("/root/GameState")
+	return gs != null and gs.is_story_flag_set("chapter11_complete")
+
+
 func _setup_npcs() -> void:
 	# Neighborhood Dad (BBQ tips / gameplay hints)
 	var dad = _create_npc("Neighborhood Dad", "villager", Vector2(9 * TILE_SIZE,14 * TILE_SIZE), [
@@ -306,6 +312,7 @@ func _setup_npcs() -> void:
 	# forms_in_triplicate turn-in (quest data npc_id mail_carrier_w2). Her
 	# route sees everything; QuestSystem owns her dialogue when quest
 	# business exists, these lines are the idle fallback.
+	var _reg_on_the_coordinator := "The Coordinator's mailbox is full, by the way. Nobody's emptying it." if _coordinator_gone() else "Nobody files about that one. You met the Coordinator yet?"
 	var mailman = _create_npc("Mail Carrier Reg", "guard", Vector2(21 * TILE_SIZE,6 * TILE_SIZE), [
 		"Mail call! Uh... none for you, actually.",
 		"But I heard some things on my route today.",
@@ -313,7 +320,7 @@ func _setup_npcs() -> void:
 		"The Hendersons got a new car. Very suspicious.",
 		"And someone filed a complaint about reality 'feeling off'.",
 		"Appliances going rogue. Kids not missing, exactly. Relocated.",
-		"Nobody files about that one. You met the Coordinator yet?",
+		_reg_on_the_coordinator,
 		"Probably nothing. Here's a coupon."
 	])
 	mailman.npc_id = "mail_carrier_w2"
@@ -338,7 +345,7 @@ func _setup_npcs() -> void:
 	# roster entry at all, so recovering the beat meant authoring the character rather than
 	# re-speakering. He sells medieval surplus off a folding table beside the HOA-approved Mart, and
 	# Mail Carrier Reg already NAMES the Coordinator; Ray is the first to say they are coming for you.
-	var surplus = _create_npc("Surplus Ray", "villager", Vector2(11 * TILE_SIZE,10 * TILE_SIZE), [
+	var _ray_pre := [
 		"Everything's half off. We got a huge shipment in from... I don't know, the warehouse?",
 		"It just shows up. You want to know where it comes from? So do I. I just ring them up.",
 		"The potions work. They're the only things that do.",
@@ -346,7 +353,14 @@ func _setup_npcs() -> void:
 		"You're from the other side of the portal, aren't you. Don't worry about it.",
 		"People come through sometimes. You get used to it.",
 		"The HOA keeps tabs on everything. The Coordinator will find you within the day. Stock up first.",
-	])
+	]
+	var _ray_after_coordinator := [
+		"Everything's still half off. Nobody's sent a new price list since the Coordinator's office went dark.",
+		"The trucks still show up, though. I asked the driver who signs for them now. He'd been hoping I knew.",
+		"The HOA mailed out a survey. One question: 'How are you?' No scale. I've been stuck on it all morning.",
+		"The potions still work. The weapons are still decorative. I still have to say that. I checked.",
+	]
+	var surplus = _create_npc("Surplus Ray", "villager", Vector2(11 * TILE_SIZE,10 * TILE_SIZE), _ray_after_coordinator if _coordinator_gone() else _ray_pre)
 	surplus.npc_id = "surplus_ray_w2"
 	surplus.sprite_archetype = "young_man"  ## pinned: the name-hash pair drew the other sex
 	npcs.add_child(surplus)
