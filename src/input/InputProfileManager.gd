@@ -204,6 +204,8 @@ signal input_device_changed(connected: bool)
 ## changing their controls named the OLD buttons. Worse than wrong: the toggle SWAPS ui_accept and
 ## ui_cancel, so the stale caption names the button that now does the opposite thing.
 signal bindings_changed
+## A TV remote's Back. It reaches the game as a tap with no length, so a hold-to-do prompt needs this instead.
+signal remote_back
 
 var profile_chosen_by_user: bool = false
 
@@ -224,6 +226,7 @@ func _notification(what: int) -> void:
 # Use the same path as physical Escape, including overlays that inspect
 # keycode and screens that poll action state. KEY_BACK itself stays unbound.
 func _send_back() -> void:
+	remote_back.emit()
 	for down in [true, false]:
 		var event := InputEventKey.new()
 		event.keycode = KEY_ESCAPE
