@@ -92,6 +92,29 @@ func test_going_back_to_an_autobattled_member_is_not_automatic() -> void:
 	assert_eq(_seen, [["Fighter", false]], "the player asked for the Fighter's turn, so his menu must open")
 
 
+## Autobattle switched off on the very turn whose menu was skipped: that turn is the player's and must not sit without one.
+func _switched_off_mid_announcement(switch_off: Callable) -> void:
+	_stage()
+	BattleManager.selection_turn_started.connect(func(_c): switch_off.call(), CONNECT_ONE_SHOT)
+	BattleManager._process_next_selection()
+	assert_eq(_seen, [["Fighter", true], ["Fighter", false]], "the turn is announced again, this time for the player")
+	assert_eq(BattleManager.current_combatant.combatant_name, "Fighter", "it is still the Fighter's turn")
+	assert_eq(BattleManager.current_state, BattleManager.BattleState.PLAYER_SELECTING, "waiting on the player")
+	assert_eq(BattleManager.pending_actions.size(), 0, "and nothing was picked for him")
+
+
+func test_one_member_switched_off_gets_his_menu() -> void:
+	_switched_off_mid_announcement(func(): AutobattleSystem.set_autobattle_enabled("fighter", false))
+
+
+func test_everyone_switched_off_gets_the_menu_too() -> void:
+	BattleManager.is_autobattle_enabled = true
+	_switched_off_mid_announcement(func():
+		BattleManager.is_autobattle_enabled = false
+		for id in AutobattleSystem.autobattle_enabled:
+			AutobattleSystem.autobattle_enabled[id] = false)
+
+
 func test_the_scene_opens_a_menu_only_for_the_player() -> void:
 	var party := _stage()
 	var scene := QuietScene.new()

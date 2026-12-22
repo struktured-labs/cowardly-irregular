@@ -2289,6 +2289,7 @@ func _process_next_selection() -> void:
 
 	opening_auto_turn = current_combatant in player_party \
 			and (is_autobattle_enabled or AutobattleSystem.is_autobattle_enabled(_get_character_id(current_combatant)))
+	var menu_was_skipped := opening_auto_turn
 	selection_turn_started.emit(current_combatant)
 	opening_auto_turn = false
 
@@ -2335,6 +2336,9 @@ func _process_next_selection() -> void:
 		return
 	if current_state == BattleState.ENEMY_SELECTING or is_autobattle_enabled or is_char_autobattle or is_spotlight_locked or is_player_trusted:
 		_process_ai_selection(current_combatant)
+	elif menu_was_skipped:
+		# Autobattle went off while the turn was being announced: it is the player's now, so announce it again for its menu.
+		selection_turn_started.emit(current_combatant)
 
 
 ## Trust option (a) constants + window state. A REACTION window, so WALL seconds (controller 21831, main 21836): in
