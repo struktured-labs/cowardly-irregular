@@ -2555,7 +2555,18 @@ static func _keyboard_hint_text() -> String:
 	return "[%s] Defer  ·  [%s] Advance  ·  [%s] Speed  ·  [Y] Repeat  ·  [%s] Auto  ·  [F5] Rules  ·  [%s] Log" % [defer, adv, speed_key_label(), auto, log_key]
 
 
+## Android TV with no pad: the remote has OK, Back and a d-pad, so Right queues the highlighted action (nothing else on it could).
+static func remote_only() -> bool:
+	return KeyLabel.tv_remote and Input.get_connected_joypads().is_empty()
+
+
+## What a remote calls Advance in battle. Not a KeyLabel name: elsewhere battle_advance pages, and Right does not.
+const REMOTE_ADVANCE := "Right"
+
+
 static func hint_text() -> String:
+	if remote_only():
+		return "[%s] Choose  ·  [%s] Advance  ·  [%s] Undo" % [KeyLabel.first_key("ui_accept", "OK"), REMOTE_ADVANCE, KeyLabel.first_key("ui_cancel", "Back")]
 	# NO PAD = KEYBOARD VOCABULARY. Measured 2026-09-11: with zero pads this returned
 	# "Ⓨ Speed · [Select] Auto" — a pad glyph and a pad button, neither of which exists on a
 	# keyboard. The real keys are ` and Tab. face_glyph_for_index falls back to the xbox family
@@ -2724,7 +2735,9 @@ func _update_hint_bar() -> void:
 		# HOLD/tap use battle_defer — derived, since a bare letter names one input only; Xbox calls it
 		# LB and PlayStation L1, so the bare letter was right on one family only.
 		var g_l: String = InputProfileManager.hint_for_action("battle_defer")
-		if n >= root._max_queue_size:
+		if remote_only():
+			label.text = "%s %s  ·  %s Undo  ·  queued %d/%d%s" % [g_ok, "Commit" if n >= root._max_queue_size else "Add+Commit", g_no, n, root._max_queue_size, " FULL" if n >= root._max_queue_size else ""]
+		elif n >= root._max_queue_size:
 			# FULL (work order 2026-09-14): Confirm now commits exactly the queue, so "Add" would be false.
 			label.text = "%s Commit  ·  tap %s/%s Undo  ·  queued %d/%d FULL" % [g_ok, g_l, g_no, n, root._max_queue_size]
 		else:
@@ -3004,6 +3017,10 @@ func _input(event: InputEvent) -> void:
 			force_close()
 		elif is_root_menu:
 			_refuse_go_back()
+		get_viewport().set_input_as_handled()
+
+	elif nav == "ui_right" and battle_mode and Win98Menu.remote_only():
+		_handle_advance_input()
 		get_viewport().set_input_as_handled()
 
 	# Left confirms and Right goes back on a left-expanding menu, swapped if it expands right. Off unless opted in; the press is still consumed.
