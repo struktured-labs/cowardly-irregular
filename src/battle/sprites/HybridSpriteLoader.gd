@@ -475,6 +475,18 @@ static func load_sprite_frames(customization, primary_job_id: String, secondary_
 	return _SnesPartySprites.create_sprite_frames(customization, primary_job_id, secondary_job_id, weapon_id, armor_id, accessory_id)
 
 
+## The sheet a monster animation is cut from: its own "path" when it has one, else the row's. An animation
+## gets its own file so AI gap-fill frames stay OUT of an artist's sheet (goblin hit/dead, 2026-12-19).
+static func animation_sheet_path(sheet_data: Dictionary, anim_name: String, monster_id: String = "") -> String:
+	var row_path: String = str(sheet_data.get("path", "res://assets/sprites/monsters/%s.png" % monster_id))
+	var anims: Variant = sheet_data.get("animations", {})
+	if anims is Dictionary and (anims as Dictionary).get(anim_name) is Dictionary:
+		var own: String = str(((anims as Dictionary)[anim_name] as Dictionary).get("path", ""))
+		if own != "":
+			return own
+	return row_path
+
+
 ## Load monster sprite frames from manifest. Returns null if no entry exists,
 ## allowing the caller to fall back to procedural generation.
 ## Monster sheet schema (in manifest under "monster_sheets"):
@@ -484,6 +496,7 @@ static func load_sprite_frames(customization, primary_job_id: String, secondary_
 ##     "animations": {
 ##       "idle":   {"start": 0, "end": 1},
 ##       "attack": {"start": 2, "end": 3},
+##       "hit":    {"start": 0, "end": 0, "path": "res://.../<id>_reactions.png"},  # optional own sheet
 ##       ...
 ##     }
 ##   }
@@ -511,6 +524,11 @@ static func monster_frame_texture(monster_id: String, anim: String = "idle") -> 
 	var frame_idx: int = 0
 	if animations.has(anim):
 		frame_idx = int((animations[anim] as Dictionary).get("start", 0))
+	var anim_path: String = animation_sheet_path(sheet_data, anim, monster_id)
+	if anim_path != sheet_path:
+		texture = load(anim_path) as Texture2D if ResourceLoader.exists(anim_path) else null
+		if texture == null:
+			return null
 	var cols_per_row: int = maxi(1, texture.get_width() / frame_width)
 	var atlas := AtlasTexture.new()
 	atlas.atlas = texture
@@ -556,11 +574,18 @@ static func load_monster_sprite_frames(monster_id: String, base_id: String = "")
 	## An animation's optional "impact": the frame (0-based, within the animation) its hit lands on.
 	## BattleAnimator.impact_time reads it; absent = the hit lands on the first frame, as it always has.
 	var impact_frames: Dictionary = {}
-	# maxi() floors a NARROW sheet at one column; a ZERO declaration is refused above, because this division runs first.
-	var cols_per_row: int = maxi(1, texture.get_width() / frame_width)
 
 	for anim_name in animations:
 		var anim_data = animations[anim_name]
+		var anim_texture: Texture2D = texture
+		var anim_path: String = animation_sheet_path(sheet_data, anim_name, monster_id)
+		if anim_path != sheet_path:
+			anim_texture = load(anim_path) as Texture2D if ResourceLoader.exists(anim_path) else null
+			if anim_texture == null:
+				push_warning("[SPRITES] Monster animation sheet not found: %s (%s.%s)" % [anim_path, monster_id, anim_name])
+				continue
+		# maxi() floors a NARROW sheet at one column; a ZERO declaration is refused above, because this division runs first.
+		var anim_cols: int = maxi(1, anim_texture.get_width() / frame_width)
 		var start_frame: int = anim_data.get("start", 0)
 		var end_frame: int = anim_data.get("end", start_frame)
 		if anim_data.has("impact"):
@@ -578,10 +603,10 @@ static func load_monster_sprite_frames(monster_id: String, base_id: String = "")
 		sprite_frames.set_animation_loop(anim_name, anim_name == "idle")
 
 		for frame_idx in range(start_frame, end_frame + 1):
-			var col: int = frame_idx % cols_per_row
-			var row: int = frame_idx / cols_per_row
+			var col: int = frame_idx % anim_cols
+			var row: int = frame_idx / anim_cols
 			var atlas = AtlasTexture.new()
-			atlas.atlas = texture
+			atlas.atlas = anim_texture
 			atlas.region = Rect2(col * frame_width, row * frame_height, frame_width, frame_height)
 			sprite_frames.add_frame(anim_name, atlas)
 

@@ -1656,6 +1656,13 @@ def plays_as_sfx(line: str) -> bool:
     return bool(cores) and all(c.startswith("sque") and c.endswith("ak") and len(c) >= 6 and not c[4:-2].replace("e", "") for c in cores)
 
 
+def refuse_sfx_recast(recast, sfx: dict) -> None:
+    """--recast of a line the game plays as rat_king_squeak would re-take a clip no player hears (the .923 red)."""
+    hit = sorted(k for k in recast if isinstance(sfx.get(k), dict) and plays_as_sfx(str(sfx[k].get("line", ""))))
+    if hit:
+        raise SystemExit(f"refusing --recast {', '.join(hit)}: the line plays rat_king_squeak (DialoguePrompts.vocal_sfx_plan, sfx_at \"only\"), so the game never plays its clip")
+
+
 def below_bar_lines(sfx: dict, bar: float = 0.95) -> list:
     """[(key, score)] for recorded lines whose stored transcript scores under the bar and nobody has cleared: a repeat or a restart swaps no word, so --audit's look-alike list never shows them. Wordless lines are wordless_lines', not these."""
     out = []
@@ -3018,6 +3025,14 @@ def selftest() -> int:
         ("a pure squeak plays as the SFX; a squeak with words, or a squeak-like word, does not",
          all(plays_as_sfx(t) for t in ("SQUEAK.", "Squeeeak!", "*squeak*", "SQUEAK SQUEAK!", "Squeak?!", "'SQUEAK.'", "Cave Rat King: SQUEAK."))
          and not any(plays_as_sfx(t) for t in ("Squeak! Mine!", "Cheese it!", "Squeaky.", "Squawk!", "Speak.", "...", ""))),
+        ("--recast refuses a key whose line plays as the SFX, naming it; a spoken line, an unknown key and no key pass",
+         (lambda sfx: "boss_line_rk_09" in _refusal_text(lambda: refuse_sfx_recast(frozenset({"boss_line_rk_09", "boss_line_rk_01"}), sfx))
+          and "boss_line_rk_01" not in _refusal_text(lambda: refuse_sfx_recast(frozenset({"boss_line_rk_09", "boss_line_rk_01"}), sfx))
+          and not _refuses(lambda: refuse_sfx_recast(frozenset({"boss_line_rk_01", "nope"}), sfx))
+          and not _refuses(lambda: refuse_sfx_recast(frozenset(), sfx)))(
+             {"boss_line_rk_09": {"line": "SQUEAK."}, "boss_line_rk_01": {"line": "Squeak! Mine!"}})),
+        ("main refuses an SFX-routed --recast before it reads, renders or applies anything",
+         (lambda t: 'recast = frozenset(k for k in args.recast.split(",") if k)\n    refuse_sfx_recast(recast, _manifest_sfx(repo))\n' in t)((lambda u: u[u.find("\ndef main("):])(Path(__file__).read_text()))),
         ("a line that plays as the SFX is judged by no list: its clip never plays",
          (lambda sfx: below_bar_lines(sfx) == [("w", score_heard("Hm.", "Ha ha."))] and line_only_lines(sfx) == [])(
              {"q": {"line": "SQUEAK.", "whisper_heard": "Cake Eek"}, "r": {"line": "Squeeeak!", "spoken": "Skweek!", "whisper_heard": "Squeeeak."},
@@ -3391,6 +3406,7 @@ def main() -> int:
         print(f"{len(near)} cutscene speaker(s) one spelling away from a voiced boss ({sum(n for _, n in near.values())} line(s) play as blips).")
         return 0
     recast = frozenset(k for k in args.recast.split(",") if k)
+    refuse_sfx_recast(recast, _manifest_sfx(repo))
     REWORDS.update(reword_keys(parse_say(args.reword), recast, _manifest_sfx(repo)))
     say = parse_say(args.say)
     texts = bark_texts(json.loads((repo / "data" / "job_personas.json").read_text()))
