@@ -23,6 +23,10 @@ const BODY_CENTER = Vector2(160, 105)
 const BODY_SIZE = Vector2(280, 140)
 
 const POS_DPAD = Vector2(75, 95)
+## Which joypad button each drawn face circle IS (Godot: A south, B east, X west, Y north). Drawing and every context read this.
+const FACE_BUTTON := {"a": JOY_BUTTON_B, "b": JOY_BUTTON_A, "x": JOY_BUTTON_Y, "y": JOY_BUTTON_X}
+## The other drawn buttons, as the joypad button each IS.
+const OTHER_BUTTON := {"l": JOY_BUTTON_LEFT_SHOULDER, "r": JOY_BUTTON_RIGHT_SHOULDER, "select": JOY_BUTTON_BACK, "start": JOY_BUTTON_START}
 const POS_A = Vector2(258, 100)
 const POS_B = Vector2(238, 120)
 const POS_X = Vector2(238, 80)
@@ -160,8 +164,25 @@ func _on_pad_changed(_device: int, _connected: bool) -> void:
 
 
 func set_context(context: Dictionary) -> void:
+	_context_source = Callable()
 	_button_labels = context
 	queue_redraw()
+
+
+## A context built from the live bindings: rebuilt whenever a pad comes, goes or is rebound.
+func set_context_source(source: Callable) -> void:
+	set_context(source.call())
+	_context_source = source
+	PadCaptionRefresh.watch(self, _rebuild_context)
+
+
+var _context_source: Callable = Callable()
+
+
+func _rebuild_context() -> void:
+	if _context_source.is_valid():
+		_button_labels = _context_source.call()
+		queue_redraw()
 
 
 func _draw() -> void:
@@ -180,10 +201,10 @@ func _draw() -> void:
 	_draw_dpad(POS_DPAD)
 
 	# The POSITIONS are physical; only the letters on them were Nintendo's. Index per FACE_GLYPHS.
-	_draw_face_button(POS_A, _face_print(1, "E"), "a")
-	_draw_face_button(POS_B, _face_print(0, "S"), "b")
-	_draw_face_button(POS_X, _face_print(3, "N"), "x")
-	_draw_face_button(POS_Y, _face_print(2, "W"), "y")
+	_draw_face_button(POS_A, _face_print(FACE_BUTTON["a"], "E"), "a")
+	_draw_face_button(POS_B, _face_print(FACE_BUTTON["b"], "S"), "b")
+	_draw_face_button(POS_X, _face_print(FACE_BUTTON["x"], "N"), "x")
+	_draw_face_button(POS_Y, _face_print(FACE_BUTTON["y"], "W"), "y")
 
 	_draw_small_button(POS_SELECT, "select")
 	_draw_small_button(POS_START, "start")
@@ -323,13 +344,53 @@ func _draw_label_for(button_id: String, button_pos: Vector2) -> void:
 ## same pair removed from the battle hint bar); Navigate reaches no d-pad handler; and Rules needs
 ## the dashboard, which tier 0 does not show — it is correct in the ludicrous context below.
 static func autogrind_context() -> Dictionary:
-	return {
-		"y": "Turbo",
-		"b": "Exit",
+	var ctx := {
 		"l": "Tier (L+R)",
 		"r": "Tier (L+R)",
-		"select": "Pause",
 	}
+	# GameLoop toggles turbo on raw JOY_BUTTON_Y, the NORTH face; the label hung on the west circle until .926.
+	ctx[face_id_for(JOY_BUTTON_Y)] = "Turbo"
+	# Exit and Pause are ACTIONS in the grind branch (ui_cancel, battle_toggle_auto), so they sit where the player bound them.
+	_put(ctx, action_id("ui_cancel", "b"), "Exit")
+	_put(ctx, action_id("battle_toggle_auto", "select"), "Pause")
+	return ctx
+
+
+## The drawn button the action's first pad binding lands on, or `fallback` when none is drawn.
+static func action_id(action: String, fallback: String) -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var ipm: Node = tree.root.get_node_or_null(^"InputProfileManager") if tree else null
+	if ipm == null:
+		return fallback
+	for idx in ipm.get_current_button_indices(action):
+		var id := button_id_for(int(idx))
+		if id != "":
+			return id
+	return fallback
+
+
+## Any drawn button (face, shoulder, Select, Start) that IS joypad button `index`, or "".
+static func button_id_for(index: int) -> String:
+	var face := face_id_for(index)
+	if face != "":
+		return face
+	for id in OTHER_BUTTON:
+		if int(OTHER_BUTTON[id]) == index:
+			return id
+	return ""
+
+
+## Two controls on one button share its label rather than one silently replacing the other.
+static func _put(ctx: Dictionary, id: String, label: String) -> void:
+	ctx[id] = label if not ctx.has(id) else "%s / %s" % [ctx[id], label]
+
+
+## The drawn face circle that IS joypad button `index`, or "" when it is not a face button.
+static func face_id_for(index: int) -> String:
+	for id in FACE_BUTTON:
+		if int(FACE_BUTTON[id]) == index:
+			return id
+	return ""
 
 ## Rules belongs where the DASHBOARD is up, because its classify_event maps JOY_BUTTON_START ->
 ## adjust_rules. The dashboard appears in ludicrous (GameLoop:5593) and at tier 1 (:6236); the
@@ -341,11 +402,13 @@ static func autogrind_context() -> Dictionary:
 ## `test_autogrind_adjust_rules_has_a_route_regression.test_the_live_dashboard_signal_is_connected`
 ## pins the connection, so this stays true without a second guard here.
 static func autogrind_ludicrous_context() -> Dictionary:
-	return {
-		"b": "Exit",
+	# The dashboard classifies Pause and Rules on RAW Back/Start; Exit is still the ui_cancel action.
+	var ctx := {
 		"l": "Tier (L+R)",
 		"r": "Tier (L+R)",
 		"select": "Pause",
 		"start": "Rules",
 	}
+	_put(ctx, action_id("ui_cancel", "b"), "Exit")
+	return ctx
 

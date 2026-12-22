@@ -199,8 +199,10 @@ static var _manifest_loaded: bool = false
 ## declaration is where the seventh will look. Duplicate before you hold it.
 static var _sfx_manifest: Dictionary = {}
 static var _sfx_manifest_loaded: bool = false
-# Cache loaded AudioStream objects so we only hit disk once per key
+# Reuse streams across plays. Bound retention on memory-constrained TVs.
 static var _sfx_stream_cache: Dictionary = {}
+const ANDROID_SFX_CACHE_LIMIT := 96
+
 # Per-key cooldown timestamps to prevent SFX pileup at high battle speeds
 var _sfx_cooldowns: Dictionary = {}
 ## One AudioStreamGenerator per player, kept for the process: 4.4's generator playback holds a RAW pointer to its stream, so a fading playback outlived a freed generator and the mix thread spun on garbage.
@@ -1136,6 +1138,14 @@ static func _load_sfx_manifest() -> void:
 		print("[SFX] Loaded sfx manifest: %d sounds" % _sfx_manifest.size())
 
 
+static func _cache_sfx(key: String, stream: AudioStream) -> void:
+	# Only called on misses. Dictionary order is insertion order. Active
+	# players retain their own streams when the oldest cache entry expires.
+	if OS.has_feature("android") and _sfx_stream_cache.size() >= ANDROID_SFX_CACHE_LIMIT:
+		_sfx_stream_cache.erase(_sfx_stream_cache.keys()[0])
+	_sfx_stream_cache[key] = stream
+
+
 func _try_play_sfx_from_manifest(player: AudioStreamPlayer, sound_key: String, volume_db_override: float = NAN, pitch_scale: float = 1.0, pitch_jitter: bool = true) -> bool:
 	"""Try to play a file-based SFX from the manifest. Returns true if successful.
 	volume_db_override: if NAN, leaves volume_db UNTOUCHED — the channel base only on a player nothing re-levels.
@@ -1208,13 +1218,13 @@ func _try_play_sfx_from_manifest(player: AudioStreamPlayer, sound_key: String, v
 	# Try loading directly — skip existence checks that can fail in web/PCK exports
 	var stream = load(path) as AudioStream
 	if not stream:
-		_sfx_stream_cache[resolved_key] = null
+		_cache_sfx(resolved_key, null)
 		var fallback_key: String = str(entry.get("fallback_to", ""))
 		if fallback_key != "" and fallback_key != sound_key and _sfx_manifest.has(fallback_key):
 			return _try_play_sfx_from_manifest(player, fallback_key, volume_db_override, pitch_scale, pitch_jitter)
 		push_warning("[SFX] Failed to load: %s (key: %s)" % [path, resolved_key])
 		return false
-	_sfx_stream_cache[resolved_key] = stream
+	_cache_sfx(resolved_key, stream)
 	player.stream = stream
 	if not is_nan(volume_db_override):
 		player.volume_db = volume_db_override

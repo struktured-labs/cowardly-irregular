@@ -194,7 +194,7 @@ func spawn_burst(pos: Vector2, dir: Vector2, count: int, color: Color, speed: fl
 	if emitter == null:
 		return
 	emitter.global_position = pos
-	emitter.amount = count
+	emitter.amount = ceili(count * 0.5) if OS.has_feature("android") else count
 	emitter.direction = dir if dir != Vector2.ZERO else Vector2(0, -1)
 	emitter.initial_velocity_min = speed * 0.7
 	emitter.initial_velocity_max = speed * 1.3

@@ -10820,9 +10820,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "7",
+      "seed": 7,
       "whisper_heard": "The floor is listening to me. You should be too.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 0.6
     },
     "boss_line_pyrroth_61": {
@@ -10835,9 +10835,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "2024",
+      "seed": 2024,
       "whisper_heard": "Feel that heat underfoot, next turn it answers.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 1.6
     },
     "boss_line_pyrroth_62": {
@@ -10850,9 +10850,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "42",
+      "seed": 42,
       "whisper_heard": "Up through the stone. Nowhere to script around that.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 1.6
     },
     "boss_line_pyrroth_63": {
@@ -10865,9 +10865,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "42",
+      "seed": 42,
       "whisper_heard": "You stood there. A macro would have stood there too.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 1.4
     },
     "boss_line_pyrroth_64": {
@@ -10880,9 +10880,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "42",
+      "seed": 42,
       "whisper_heard": "You braced. Good. Someone in there is paying attention.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 0.7
     },
     "boss_line_pyrroth_65": {
@@ -10895,9 +10895,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "42",
+      "seed": 42,
       "whisper_heard": "Half a mountain still hurts, but you knew it was coming.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 0.5
     },
     "boss_line_pyrroth_66": {
@@ -10910,9 +10910,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "42",
+      "seed": 42,
       "whisper_heard": "When the floor glows, brace. I only warn you once. Then I stop being polite.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 0.1
     },
     "boss_line_pyrroth_67": {
@@ -10925,9 +10925,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "42",
+      "seed": 42,
       "whisper_heard": "You. I've marked you. Next breath has your name on it.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 0.7
     },
     "boss_line_pyrroth_68": {
@@ -10940,9 +10940,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "42",
+      "seed": 42,
       "whisper_heard": "Told you it was yours.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 0.7
     },
     "boss_line_pyrroth_69": {
@@ -10955,9 +10955,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "42",
+      "seed": 42,
       "whisper_heard": "branded and burned, in that order.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 1.0
     },
     "boss_line_pyrroth_70": {
@@ -10970,9 +10970,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "42",
+      "seed": 42,
       "whisper_heard": "You put it out. By hand, I'll allow it.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 0.8
     },
     "boss_line_pyrroth_71": {
@@ -10985,9 +10985,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "42",
+      "seed": 42,
       "whisper_heard": "Cold on a brand. Clever. Annoying, but clever.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 1.5
     },
     "boss_line_pyrroth_72": {
@@ -11000,9 +11000,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "42",
+      "seed": 42,
       "whisper_heard": "I pick one of you. You'll know which. Cold helps. Panic doesn't.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 0.4
     },
     "boss_line_pyrroth_73": {
@@ -11015,9 +11015,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "17",
+      "seed": 17,
       "whisper_heard": "Enough grading now. I just burn",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 1.3
     },
     "boss_line_pyrroth_74": {
@@ -11030,9 +11030,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "7",
+      "seed": 7,
       "whisper_heard": "Twice as fast. Keep up or loop.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 1.2
     },
     "boss_line_pyrroth_75": {
@@ -11045,9 +11045,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "42",
+      "seed": 42,
       "whisper_heard": "This is the part the macros never reach.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 0.8
     },
     "boss_line_pyrroth_76": {
@@ -11060,9 +11060,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "42",
+      "seed": 42,
       "whisper_heard": "Still standing in all this? Fine, earn it.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 0.3
     },
     "boss_line_pyrroth_77": {
@@ -11075,9 +11075,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "42",
+      "seed": 42,
       "whisper_heard": "The whole mountain is mine to throw. I'm only deciding where.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 0.3
     },
     "boss_line_pyrroth_78": {
@@ -11090,9 +11090,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "42",
+      "seed": 42,
       "whisper_heard": "Watch the stone, not me. That's the only hint you get.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 0.6
     },
     "boss_line_pyrroth_79": {
@@ -11105,9 +11105,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "7",
+      "seed": 7,
       "whisper_heard": "Deep heat is patient. So am I. Briefly.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 1.0
     },
     "boss_line_pyrroth_80": {
@@ -11120,9 +11120,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "42",
+      "seed": 42,
       "whisper_heard": "One of you is careless. I'm about to find out which.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 1.0
     },
     "boss_line_pyrroth_81": {
@@ -11135,9 +11135,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "42",
+      "seed": 42,
       "whisper_heard": "I don't burn crowds. I burn a name.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 0.1
     },
     "boss_line_pyrroth_82": {
@@ -11150,9 +11150,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "42",
+      "seed": 42,
       "whisper_heard": "Pick a hero to protect. You'll want to have picked.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 1.2
     },
     "boss_line_pyrroth_83": {
@@ -11165,9 +11165,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "42",
+      "seed": 42,
       "whisper_heard": "No more lessons, just heat.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 1.3
     },
     "boss_line_pyrroth_84": {
@@ -11180,9 +11180,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "42",
+      "seed": 42,
       "whisper_heard": "I'm done holding the furnace shut.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 0.5
     },
     "boss_line_pyrroth_85": {
@@ -11195,9 +11195,9 @@
       "voice": "Chatterbox clone of VCTK p226 (Surrey), reference -4 st formants shifted, voice_refs/pyrroth.wav (CC BY 4.0)",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.6 cfg 0.4",
-      "seed": "42",
+      "seed": 42,
       "whisper_heard": "Faster now. Your script can't read this tempo.",
-      "whisper_score": "1.0",
+      "whisper_score": 1.0,
       "gain_db": 1.3
     },
     "boss_line_glacius_00": {
@@ -15630,14 +15630,15 @@
       "file": "assets/audio/sfx/boss_line_lightning_dragon_bark_big_hit_0.ogg",
       "speaker": "Voltharion",
       "line": "Ow-ow-ow!",
-      "spoken": "Ow ow ow!",
+      "spoken": "Ow-ow-ow!",
       "source_sha": "e01c5140b82aadfa",
       "voice": "Chatterbox clone of VCTK p243 (London), reference +2 st formants shifted, voice_refs/voltharion.wav (CC BY 4.0)",
       "voice_gender": "male",
-      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.95 cfg 0.3 · leading/trailing silence trimmed",
-      "seed": 7,
-      "whisper_heard": "Ow. Ow.",
-      "whisper_score": 0.8
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.95 cfg 0.3",
+      "seed": 123,
+      "whisper_heard": "Ow, ow, ow.",
+      "whisper_score": 1.0,
+      "gain_db": 3.6
     },
     "boss_line_lightning_dragon_bark_big_hit_1": {
       "description": "Voltharion battle bark (big_hit, data/boss_barks.json)",
@@ -41597,14 +41598,14 @@
       "description": "Mage voiced dialogue (world2_forms_in_triplicate)",
       "file": "assets/audio/sfx/hero_line_mage_0282.ogg",
       "speaker": "Mage",
-      "line": "Forty-seven complaints. Seven flagged red, auto-escalated to a review queue that has never contained an item. The system is a loop wearing a filing cabinet.",
-      "spoken": "Forty-seven complaints. Seven flagged red, auto-escalated to a review queue that has never contained an item. The system is a loop wearing a filing cabinet.",
-      "source_sha": "b34d38025c31baa5",
+      "line": "A laminated wait time means nobody here plans to open that backlog. So we open it, and we keep going until something gets processed.",
+      "spoken": "A laminated wait time means nobody here plans to open that backlog. So we open it, and we keep going until something gets processed.",
+      "source_sha": "44551271f890dc7d",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
-      "seed": 3,
-      "whisper_heard": "47 complaints, 7 flagged red, auto-escalated to a review queue that has never contained an item. The system is a loop wearing a filing cabinet.",
+      "seed": 42,
+      "whisper_heard": "A laminated wait time means nobody here plans to open that backlog. So we open it and we keep going until something gets processed.",
       "gain_db": 1.7
     },
     "hero_line_mage_0283": {
@@ -41709,15 +41710,15 @@
       "description": "Mage voiced dialogue (world5_allocated_never_freed)",
       "file": "assets/audio/sfx/hero_line_mage_0289.ogg",
       "speaker": "Mage",
-      "line": "The function is called remember_all(). Once per NPC encounter. It allocates a block for 'every detail of the interaction' and never frees it. Version 0.3 — older than everything except the goblin. This isn't a bug. Someone WANTED every interaction remembered. They just never designed the letting-go.",
-      "spoken": "The function is called remember_all(). Once per NPC encounter. It allocates a block for 'every detail of the interaction' and never frees it. Version 0.3 — older than everything except the goblin. This isn't a bug. Someone WANTED every interaction remembered. They just never designed the letting-go.",
-      "source_sha": "d7e80c008dbb9294",
+      "line": "Whatever is keeping all this has done it since the first world, every time, without missing once. Know why before you decide what it deserves.",
+      "spoken": "Whatever is keeping all this has done it since the first world, every time, without missing once. Know why before you decide what it deserves.",
+      "source_sha": "fcce55d004086071",
       "voice": "Chatterbox clone of VCTK speaker p254 (Surrey, CC BY 4.0), voice_refs/mage.wav",
       "voice_gender": "male",
       "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.8 cfg 0.3",
       "seed": 42,
-      "whisper_heard": "the function is called remember all once per npc encounter it allocates a block for every detail of the interaction and never frees it version 0.3 older than everything except the goblin this isn't a bug someone wanted every interaction remembered they just never designed the letting go",
-      "gain_db": 2.0
+      "whisper_heard": "Whatever is keeping all this has done it since the first world, every time, without missing, once. Know why, before you decide what it deserves.",
+      "gain_db": 0.7
     },
     "hero_line_mage_0290": {
       "description": "Mage voiced dialogue (world5_allocated_never_freed)",

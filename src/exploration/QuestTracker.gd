@@ -320,13 +320,16 @@ static func _pick_tracked_quest(active: Array, last_progressed: String) -> Strin
 
 func _process(delta: float) -> void:
 	_poll_timer += delta
-	if _poll_timer >= POLL_INTERVAL:
+	# Overworld parents also call update every frame. One 5 Hz poll is
+	# enough for text, quest flag scans and font measurement on Android.
+	if _poll_timer >= (0.2 if OS.has_feature("android") else POLL_INTERVAL):
 		_poll_timer = 0.0
 		_update_objective()
 
 
 func update() -> void:
-	_update_objective()
+	if not OS.has_feature("android"):
+		_update_objective()
 
 
 ## A single flag, or every flag in all_flags. Empty all_flags never matches, so a blank list cannot skip the spine.

@@ -86,9 +86,14 @@ func _door_scripts() -> Array:
 
 func test_the_world_table_is_the_one_gameloop_dispatches() -> void:
 	var src := FileAccess.get_file_as_string("res://src/GameLoop.gd")
+	var table: Dictionary = preload("res://test/unit/helpers/gameloop_map_table.gd").read()["table"]
 	for id in OVERWORLDS:
 		assert_true(src.contains('"%s":' % id), "CONTROL: GameLoop dispatches a map id '%s'" % id)
-		assert_true(src.contains('preload("%s")' % OVERWORLDS[id]), "CONTROL: GameLoop builds %s from %s" % [id, OVERWORLDS[id]])
+		## World 1 is the dispatch's default arm, a preloaded scene; the other worlds are rows of its map table.
+		var built: String = str(table.get(id, ""))
+		if id == "overworld" and src.contains('preload("%s")' % OVERWORLDS[id]):
+			built = OVERWORLDS[id]
+		assert_eq(built, OVERWORLDS[id], "CONTROL: GameLoop builds %s from %s" % [id, OVERWORLDS[id]])
 
 
 func test_every_door_to_a_world_names_a_spot_that_world_has() -> void:

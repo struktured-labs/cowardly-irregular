@@ -573,8 +573,9 @@ func _update_animation(delta: float) -> void:
 		var effective_frame_time = ANIM_SPEED / max(speed_factor, 0.3)
 		_anim_timer += delta
 		if _anim_timer >= effective_frame_time:
-			_anim_timer -= effective_frame_time
-			_anim_frame = (_anim_frame + 1) % WALK_FRAMES
+			var steps := floori(_anim_timer / effective_frame_time)
+			_anim_timer -= steps * effective_frame_time
+			_anim_frame = (_anim_frame + steps) % WALK_FRAMES
 			_update_sprite()
 	else:
 		if _anim_frame != 0:

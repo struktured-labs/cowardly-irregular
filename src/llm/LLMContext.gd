@@ -39,6 +39,16 @@ const MAX_PARTY_FULL:     int = 5    # Max party members in full detail (strict-
 const MAX_JSON_BYTES:     int = 2048 # ~2 KB JSON budget guard.
 
 
+## Dynamic Dialogue's default: off where no backend can answer (web cannot reach one, an Android TV has none).
+static func dynamic_dialogue_default_for(is_web: bool, is_android: bool) -> bool:
+	return not (is_web or is_android)
+
+
+## The default for the platform this build runs on; every llm_enabled initialiser reads it.
+static func dynamic_dialogue_default() -> bool:
+	return dynamic_dialogue_default_for(OS.has_feature("web"), OS.has_feature("android"))
+
+
 # ── Public API ────────────────────────────────────────────────────────────────
 
 ## Build a context Dictionary from the current GameState (must be an autoload).

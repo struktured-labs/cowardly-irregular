@@ -34,11 +34,75 @@
 # is true about this function and false about every real invocation: one lane did exactly
 # that tonight, and tools/make_web_audio.sh had been doing it in code since .357.
 #         tools/make_web_stage.sh --clean       delete the stage, free the disk
+#         tools/make_web_stage.sh --stage-only BITRATE [VOICE_KBPS [VOICE_AR]]
+#             build the staged tree and STOP before the import and the Web export. For a build that
+#             exports another preset from the same audio (the Android TV APK). The caller imports.
+#             Accepted in any position: a flag that was ignored would run the export it meant to skip.
+#         tools/make_web_stage.sh --selftest    both paths, in a fake project with a stub exporter
 set -euo pipefail
 cd "$(cd "$(dirname "$0")/.." && pwd)"
 
 STAGE="tmp/web_stage"
 [ "${1:-}" = "--clean" ] && { rm -rf "$STAGE" tmp/web_stage.id; echo "[stage] removed $STAGE (+ its reuse marker)"; exit 0; }
+
+if [ "${1:-}" = "--selftest" ]; then
+    # A COPY of this script runs in a fake project: the tier builders and the exporter are stubs,
+    # the copy, the audio swap, the preset edit and the masters check are the shipped code.
+    T="$(mktemp -d "$PWD/tmp/stage_selftest.XXXXXX")"; trap 'rm -rf "$T"' EXIT
+    fails=0
+    ok() { if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FAIL $1 (got '$2', want '$3')"; fails=$((fails+1)); fi; }
+    mk() {
+        mkdir -p "$1/tools" "$1/tmp" "$1/data" "$1/assets/audio/music" "$1/assets/audio/sfx"
+        cp tools/make_web_stage.sh tools/check_masters_untouched.sh "$1/tools/"
+        echo x > "$1/project.godot"; echo '{"tracks":{}}' > "$1/data/music_manifest.json"
+        printf '[preset.0]\nname="Web"\nexclude_filter="docs/*, assets/audio/music/b*.ogg"\n' > "$1/export_presets.cfg"
+        echo master-a > "$1/assets/audio/music/a.ogg"; echo master-b > "$1/assets/audio/music/b.ogg"
+        echo master-v > "$1/assets/audio/sfx/voice_x.ogg"; echo cue > "$1/assets/audio/sfx/hit.ogg"
+        printf '#!/usr/bin/env bash\nd=tmp/web_audio/music_${1}k; mkdir -p $d; for f in a b; do echo tier-$f > $d/$f.ogg; done\n' > "$1/tools/make_web_audio.sh"
+        printf '#!/usr/bin/env bash\n[ "$1" = --list ] && { echo assets/audio/sfx/voice_x.ogg; exit 0; }\nd=tmp/web_audio/voice_${1}k_$2; mkdir -p $d; echo tier-v > $d/voice_x.ogg; echo $d\n' > "$1/tools/make_web_voice.sh"
+        # The stub exporter: records which step called it, and writes the pck and the log a real export would.
+        printf '#!/usr/bin/env bash\necho "$2" >> ../calls\ncase "$2" in *import*) mkdir -p .godot/imported ;; *export*) mkdir -p builds/web; echo pck > builds/web/index.pck; for f in a b; do echo "Storing File: res://assets/audio/music/$f.ogg"; done > ../stage_export.log ;; esac\n' > "$1/tools/bounded_godot.sh"
+        printf '#!/usr/bin/env bash\nexit 0\n' > "$1/tools/check_import_ok.sh"
+        printf '#!/usr/bin/env bash\necho "$1"\n' > "$1/tools/export_sandbox.sh"
+        echo 'pass' > "$1/tools/pck_split_web_music.py"; echo 'pass' > "$1/tools/check_pck_complete.py"
+        chmod +x "$1"/tools/*.sh
+    }
+    go() { local d="$1"; shift; ( cd "$d" && rm -f tmp/calls && bash tools/make_web_stage.sh "$@" > tmp/out 2>&1 ); }
+    calls() { if [ -f "$1/tmp/calls" ]; then paste -sd, "$1/tmp/calls"; else echo none; fi; }
+    tree() { ( cd "$1/tmp/web_stage" && find . -type f ! -path './builds/*' ! -path './.godot/*' | sort | xargs md5sum ); }
+    mk "$T/plain"; go "$T/plain" 24 32 24000 && r=0 || r=$?
+    ok "a plain call succeeds" "$r" 0
+    ok "a plain call still imports AND exports" "$(calls "$T/plain")" "stage import,stage export"
+    ok "a plain call leaves the pck" "$(cat "$T/plain/tmp/web_stage/builds/web/index.pck" 2>/dev/null)" pck
+    mk "$T/only"; go "$T/only" --stage-only 24 32 24000 && r=0 || r=$?
+    ok "--stage-only succeeds" "$r" 0
+    ok "--stage-only never calls the engine" "$(calls "$T/only")" none
+    ok "--stage-only leaves no pck" "$(find "$T/only/tmp/web_stage" -name '*.pck' | wc -l)" 0
+    ok "--stage-only stages the music tier" "$(cat "$T/only/tmp/web_stage/assets/audio/music/a.ogg")" tier-a
+    ok "--stage-only stages the voice tier" "$(cat "$T/only/tmp/web_stage/assets/audio/sfx/voice_x.ogg")" tier-v
+    ok "--stage-only leaves the other sfx at master" "$(cat "$T/only/tmp/web_stage/assets/audio/sfx/hit.ogg")" cue
+    ok "both paths stage the same tree" "$(tree "$T/only")" "$(tree "$T/plain")"
+    mk "$T/last"; go "$T/last" 24 32 24000 --stage-only && r=0 || r=$?
+    ok "--stage-only is honoured in the last position" "$r $(calls "$T/last")" "0 none"
+    go "$T/only" 24 32 24000 && r=0 || r=$?
+    ok "a plain call after --stage-only still exports" "$r $(calls "$T/only")" "0 stage import,stage export"
+    # The masters are damaged after the baseline: the tier copy is the last write before the check.
+    for m in plain only; do
+        mk "$T/hurt_$m"; sed -i 's|^cp "$TIER"/\*.ogg.*|&; echo hurt > assets/audio/music/a.ogg|' "$T/hurt_$m/tools/make_web_stage.sh"
+        f=(); [ "$m" = plain ] || f=(--stage-only)
+        go "$T/hurt_$m" "${f[@]}" 24 32 24000 && r=0 || r=$?
+        ok "a damaged master blocks the $m path" "$r" 4
+    done
+    [ "$fails" -eq 0 ] || { echo "SELFTEST FAILED: $fails"; exit 1; }
+    echo "selftest: all arms as expected"; exit 0
+fi
+
+STAGE_ONLY=0
+_ARGS=()
+for _a in "$@"; do
+    if [ "$_a" = "--stage-only" ]; then STAGE_ONLY=1; else _ARGS+=("$_a"); fi
+done
+set -- "${_ARGS[@]}"
 
 BITRATE="${1:-48}"
 TIER="tmp/web_audio/music_${BITRATE}k"
@@ -263,6 +327,27 @@ PY
 # the part we want to be able to re-run cheaply after an interruption.
 printf '%s' "$WANT_ID" > "$STAGE_ID_FILE"
 
+# VERIFIED, NOT ASSERTED. This line used to count files and claim "untouched ... still at
+# 96k" — two things it never measured. It printed the same sentence whatever had happened to
+# the masters, which is the one event it existed to rule out. Demonstrated: a real master
+# transcoded to 48k in place leaves the COUNT identical.
+verify_masters() {
+    if ! ./tools/check_masters_untouched.sh --verify assets/audio/music "$MASTERS_BASELINE"; then
+        echo "[stage] BLOCKED: desktop masters did not survive staging — see above." >&2
+        exit 4
+    fi
+    if [ -n "$VOICE_TIER" ] && ! ./tools/check_masters_untouched.sh --verify assets/audio/sfx "$SFX_BASELINE"; then
+        echo "[stage] BLOCKED: the sfx/voice masters did not survive staging — see above." >&2
+        exit 4
+    fi
+}
+
+if [ "$STAGE_ONLY" -eq 1 ]; then
+    verify_masters
+    echo "[stage] staged: ${STAGE}/ — NOT imported, NOT exported (--stage-only)."
+    exit 0
+fi
+
 # ── 4. import + export + measure the REAL artifact ─────────────────────────
 echo "[stage] 4/4 import + export (first run builds a fresh cache, ~minutes)"
 # SANDBOXED. `--import` is editor-class: it resolves user:// by application name and writes
@@ -394,16 +479,5 @@ else
     exit 4
 fi
 
-# VERIFIED, NOT ASSERTED. This line used to count files and claim "untouched ... still at
-# 96k" — two things it never measured. It printed the same sentence whatever had happened to
-# the masters, which is the one event it existed to rule out. Demonstrated: a real master
-# transcoded to 48k in place leaves the COUNT identical.
-if ! ./tools/check_masters_untouched.sh --verify assets/audio/music "$MASTERS_BASELINE"; then
-    echo "[stage] BLOCKED: desktop masters did not survive staging — see above." >&2
-    exit 4
-fi
-if [ -n "$VOICE_TIER" ] && ! ./tools/check_masters_untouched.sh --verify assets/audio/sfx "$SFX_BASELINE"; then
-    echo "[stage] BLOCKED: the sfx/voice masters did not survive staging — see above." >&2
-    exit 4
-fi
+verify_masters
 echo "[stage] artifact: ${STAGE}/builds/web/  — nothing published."
