@@ -1,7 +1,7 @@
 extends SceneTree
 ## Run in a scratch project so the packer never boots the game or its autoloads.
 ## Keep the logical frame and a transparent gutter for the Advance outline.
-const GUTTER := 8
+const GUTTER := 12
 
 func _initialize() -> void:
 	var source := OS.get_cmdline_user_args()[0]
