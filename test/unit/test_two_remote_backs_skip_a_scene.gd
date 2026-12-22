@@ -110,10 +110,17 @@ func test_the_skip_reaches_across_the_next_dialogue() -> void:
 	assert_true(_d._skipping, "a scene that chains dialogues must still be skippable")
 
 
-func test_a_pop_goes_on_one_back() -> void:
+## Skipping a pop on the signal released the input lock before the Escape was delivered, so one Back also opened the field menu.
+func test_a_pop_is_passed_by_the_back_itself_not_before_it() -> void:
 	_d._pop = true
+	var box := _box(1)
+	watch_signals(box)
+	InputProfileManager.remote_back.emit()
+	assert_false(_d._skipping, "the signal alone must not end a pop")
+	assert_signal_not_emitted(box, "dialogue_finished", "CONTROL: nothing has reached the box yet")
 	InputProfileManager._send_back()
-	assert_true(_d._skipping, "a one-line aside passes on a single tap, as on a pad")
+	Input.flush_buffered_events()
+	assert_signal_emitted(box, "dialogue_finished", "the Back's own Escape passes the aside")
 
 
 func test_the_prompt_names_what_the_tv_player_holds() -> void:

@@ -2701,14 +2701,14 @@ func _get_or_create_dialogue() -> Node:
 ## =====================
 
 func _on_remote_back() -> void:
-	if not _active or _skipping or _battle_in_flight:
+	# A pop is left to the Escape that follows: skipping it here frees input first, and that Escape then opens the field menu.
+	if not _active or _skipping or _battle_in_flight or _pop:
 		return
 	# This Back only closes the backlog or calls off a thinking wait, so it says nothing about the scene.
 	if _dialogue and is_instance_valid(_dialogue) and (_dialogue.is_backlog_open() or _dialogue.is_thinking()):
 		_back_again_left = 0.0
 		return
-	# A pop already goes on one tap; a scene you can lose needs the second.
-	if _pop or _back_again_left > 0.0:
+	if _back_again_left > 0.0:
 		_back_again_left = 0.0
 		_trigger_skip()
 		return
