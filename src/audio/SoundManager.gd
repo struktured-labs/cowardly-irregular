@@ -1548,12 +1548,32 @@ static func voiced_line_clip(speaker: String, text: String) -> String:
 	_load_sfx_manifest()
 	if speaker.strip_edges() == "" or text.strip_edges() == "":
 		return ""
-	var want: String = voiced_line_key("", text)
-	for key in _sfx_manifest:
-		var e = _sfx_manifest[key]
-		if e is Dictionary and e.has("line") and voiced_line_key("", str(e["line"])) == want and speaks_as(str(e.get("speaker", "")), speaker):
+	_index_voiced_lines()
+	for key in _voiced_line_index.get(voiced_line_key("", text), []):
+		var e = _sfx_manifest.get(key)
+		if e is Dictionary and speaks_as(str(e.get("speaker", "")), speaker):
 			return str(key)
 	return ""
+
+
+## Line text -> manifest keys recorded for it, in manifest order: a lookup walked all 3,643 entries per spoken line, hit or miss.
+static var _voiced_line_index: Dictionary = {}
+static var _voiced_line_index_size: int = -1
+
+
+## Built on the first spoken line, and again only when the manifest has gained or lost an entry since.
+static func _index_voiced_lines() -> void:
+	if _voiced_line_index_size == _sfx_manifest.size():
+		return
+	_voiced_line_index = {}
+	for key in _sfx_manifest:
+		var e = _sfx_manifest[key]
+		if e is Dictionary and e.has("line"):
+			var said: String = voiced_line_key("", str(e["line"]))
+			if not _voiced_line_index.has(said):
+				_voiced_line_index[said] = []
+			_voiced_line_index[said].append(key)
+	_voiced_line_index_size = _sfx_manifest.size()
 
 
 ## A panel may name a boss by a titled form ("Pyrroth, the Ember Wyrm", "Chancellor Mordaine") where a cutscene says "Pyrroth".
