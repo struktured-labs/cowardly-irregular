@@ -24,5 +24,5 @@ func test_has_llm_is_hard_false_on_web() -> void:
 	var src := FileAccess.get_file_as_string("res://src/llm/RuleComposer.gd")
 	var i := src.find("func has_llm(")
 	var body := src.substr(i, 300)
-	assert_true("has_feature(\"web\")" in body and "return false" in body,
+	assert_true("if not can_reach_servers:" in body and "return false" in body,
 		"web builds must always report no-LLM — the notice fires for every itch web player")

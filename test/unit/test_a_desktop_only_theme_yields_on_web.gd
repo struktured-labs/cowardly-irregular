@@ -56,3 +56,21 @@ func test_an_absent_theme_yields_to_the_derivation() -> void:
 	assert_eq(scene._declared_music_track(MONSTER), "",
 		"%s's file is not in this build, so the fight must fall through to the bed it plays without a theme, not the procedural arm" % THEME)
 	scene.free()
+
+
+func _flagged(tracks: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for id in tracks:
+		if tracks[id] is Dictionary and (tracks[id] as Dictionary).get("desktop_only", false) == true:
+			out.append(str(id))
+	return out
+
+
+## struktured 2026-12-18: web quality may be lower, but "the amount of content stays same as desktop".
+func test_web_ships_every_track_desktop_ships() -> void:
+	assert_eq(_flagged({"a": {"desktop_only": true}, "b": {}}), ["a"] as Array[String], "CONTROL: the scan sees a flag")
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/music_manifest.json"))
+	var tracks: Dictionary = (parsed as Dictionary).get("tracks", {})
+	assert_gt(tracks.size(), 100, "CONTROL: the manifest was read")
+	assert_eq(_flagged(tracks), [] as Array[String],
+		"these tracks would be missing from the web build; lower the web bitrate before dropping content")

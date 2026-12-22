@@ -15,7 +15,7 @@ itch.io's official HTML5 ZIP limits (https://itch.io/docs/creators/html5):
 The 200 MB cap is PER FILE, not for the whole game. One index.pck that holds the
 whole project plus 96 kbps music overflows 200 MB; the same audio in a sibling
 pack keeps every file under 199,000,000 B and the ZIP under the 500 MB total.
-Loose .ogg files would blow the 1,000-file cap (168 music tracks + thousands of
+Loose .ogg files would blow the 1,000-file cap (201 music tracks + thousands of
 SFX). Extra pcks are the only shape that uses the higher total.
 
 This tool is a BYTE RELOCATION, not a re-encode. It reads the pck Godot just
