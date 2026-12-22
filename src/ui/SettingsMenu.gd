@@ -129,6 +129,8 @@ var _teleport_submenu_open: bool = false
 var _rebalance_review_open: bool = false  ## tick 49
 var _byok_config_open: bool = false  ## tick 50
 var _live_voice_config_open: bool = false
+var can_reach_servers: bool = LLMContext.can_reach_a_server()  ## False hides the server rows; a test sets it before _ready
+var show_llm_rows: bool = LLMContext.llm_possible()  ## False hides the four LLM switches; a test sets it before _ready
 var _rebalance_history_open: bool = false  ## tick 54
 ## When true, hides the "Quit to Title" action (we're already on the title screen)
 var from_title: bool = false
@@ -557,51 +559,52 @@ func _build_ui() -> void:
 	# inside the WASM sandbox). Even when ON, the HTTPBackend probe must
 	# succeed before any actual LLM call goes out — so toggling this with no
 	# server reachable is harmless (every dialogue silently falls back).
-	var llm_idx: int = _settings_items.size()
-	var llm_item = _create_toggle_setting(
-		"Dynamic Dialogue (experimental)",
-		DYNAMIC_DIALOGUE_DESCRIPTION,
-		llm_enabled,
-		llm_idx
-	)
-	vbox.add_child(llm_item)
-	_settings_items.append({"control": llm_item, "type": "toggle", "id": "llm_enabled"})
-	MenuMouseHelper.make_clickable(llm_item, llm_idx, 400, 60,
-		_on_setting_click.bind(llm_idx), _on_setting_hover.bind(llm_idx))
+	if show_llm_rows:
+		var llm_idx: int = _settings_items.size()
+		var llm_item = _create_toggle_setting(
+			"Dynamic Dialogue (experimental)",
+			DYNAMIC_DIALOGUE_DESCRIPTION,
+			llm_enabled,
+			llm_idx
+		)
+		vbox.add_child(llm_item)
+		_settings_items.append({"control": llm_item, "type": "toggle", "id": "llm_enabled"})
+		MenuMouseHelper.make_clickable(llm_item, llm_idx, 400, 60,
+			_on_setting_click.bind(llm_idx), _on_setting_hover.bind(llm_idx))
 
-	# Phase 1: LLM-strategic-boss toggle. Defaults OFF — opt-in for first
-	# plays so vanilla Mordaine stays deterministic. When ON AND
-	# Dynamic Dialogue is also on AND a backend is reachable, the boss's
-	# strategic posture per phase is LLM-picked (intent only — abilities
-	# still come from the existing weighted ladders).
-	var boss_llm_idx: int = _settings_items.size()
-	var boss_llm_item = _create_toggle_setting(
-		"LLM Boss Strategy (experimental)",
-		BOSS_STRATEGY_DESCRIPTION,
-		boss_llm_strategy_enabled,
-		boss_llm_idx
-	)
-	vbox.add_child(boss_llm_item)
-	_settings_items.append({"control": boss_llm_item, "type": "toggle", "id": "boss_llm_strategy_enabled"})
-	MenuMouseHelper.make_clickable(boss_llm_item, boss_llm_idx, 400, 60,
-		_on_setting_click.bind(boss_llm_idx), _on_setting_hover.bind(boss_llm_idx))
+		# Phase 1: LLM-strategic-boss toggle. Defaults OFF — opt-in for first
+		# plays so vanilla Mordaine stays deterministic. When ON AND
+		# Dynamic Dialogue is also on AND a backend is reachable, the boss's
+		# strategic posture per phase is LLM-picked (intent only — abilities
+		# still come from the existing weighted ladders).
+		var boss_llm_idx: int = _settings_items.size()
+		var boss_llm_item = _create_toggle_setting(
+			"LLM Boss Strategy (experimental)",
+			BOSS_STRATEGY_DESCRIPTION,
+			boss_llm_strategy_enabled,
+			boss_llm_idx
+		)
+		vbox.add_child(boss_llm_item)
+		_settings_items.append({"control": boss_llm_item, "type": "toggle", "id": "boss_llm_strategy_enabled"})
+		MenuMouseHelper.make_clickable(boss_llm_item, boss_llm_idx, 400, 60,
+			_on_setting_click.bind(boss_llm_idx), _on_setting_hover.bind(boss_llm_idx))
 
-	var party_llm_idx: int = _settings_items.size()
-	var party_llm_item = _create_toggle_setting(
-		"LLM Party Dialogue (experimental)",
-		PARTY_DIALOGUE_DESCRIPTION,
-		party_llm_dialogue_enabled,
-		party_llm_idx
-	)
-	vbox.add_child(party_llm_item)
-	_settings_items.append({"control": party_llm_item, "type": "toggle", "id": "party_llm_dialogue_enabled"})
-	MenuMouseHelper.make_clickable(party_llm_item, party_llm_idx, 400, 60,
-		_on_setting_click.bind(party_llm_idx), _on_setting_hover.bind(party_llm_idx))
+		var party_llm_idx: int = _settings_items.size()
+		var party_llm_item = _create_toggle_setting(
+			"LLM Party Dialogue (experimental)",
+			PARTY_DIALOGUE_DESCRIPTION,
+			party_llm_dialogue_enabled,
+			party_llm_idx
+		)
+		vbox.add_child(party_llm_item)
+		_settings_items.append({"control": party_llm_item, "type": "toggle", "id": "party_llm_dialogue_enabled"})
+		MenuMouseHelper.make_clickable(party_llm_item, party_llm_idx, 400, 60,
+			_on_setting_click.bind(party_llm_idx), _on_setting_hover.bind(party_llm_idx))
 
 	# tick 40: BYOK toggle — hidden entirely on web build (browser
 	# sandbox can't safely hold the key). Subtitle directs power users
 	# to settings.json until the field-input UI lands in a follow-up.
-	if not OS.has_feature("web"):
+	if can_reach_servers:
 		var byok_idx: int = _settings_items.size()
 		var byok_item = _create_toggle_setting(
 			"Custom LLM Backend / BYOK (experimental)",
@@ -615,17 +618,18 @@ func _build_ui() -> void:
 			_on_setting_click.bind(byok_idx), _on_setting_hover.bind(byok_idx))
 
 	# Rebalance Daemon master switch; held proposals surface as "Review Rebalance Proposals" below.
-	var reb_idx: int = _settings_items.size()
-	var reb_item = _create_toggle_setting(
-		"LLM Auto-Rebalance (experimental)",
-		REBALANCE_DESCRIPTION,
-		llm_rebalance_enabled,
-		reb_idx
-	)
-	vbox.add_child(reb_item)
-	_settings_items.append({"control": reb_item, "type": "toggle", "id": "llm_rebalance_enabled"})
-	MenuMouseHelper.make_clickable(reb_item, reb_idx, 400, 60,
-		_on_setting_click.bind(reb_idx), _on_setting_hover.bind(reb_idx))
+	if show_llm_rows:
+		var reb_idx: int = _settings_items.size()
+		var reb_item = _create_toggle_setting(
+			"LLM Auto-Rebalance (experimental)",
+			REBALANCE_DESCRIPTION,
+			llm_rebalance_enabled,
+			reb_idx
+		)
+		vbox.add_child(reb_item)
+		_settings_items.append({"control": reb_item, "type": "toggle", "id": "llm_rebalance_enabled"})
+		MenuMouseHelper.make_clickable(reb_item, reb_idx, 400, 60,
+			_on_setting_click.bind(reb_idx), _on_setting_hover.bind(reb_idx))
 
 	# Debug: Unlock All Party toggle — bypasses every PC's autobattle_locked
 	# spotlight gate. Honored at BattleManager / BattleCommandMenu / UI gates,
@@ -731,19 +735,19 @@ func _build_ui() -> void:
 	# disabled" against a perfectly healthy Ollama (2026-07-25). Subtitle is the
 	# live state; activating it forces an immediate re-probe. Hidden on web,
 	# which has no reachable HTTP backend to report on.
-	if not OS.has_feature("web"):
+	if can_reach_servers:
 		add_action.call(
 			"LLM Connection",
 			_get_llm_status_subtitle(),
 			"llm_connection")
 	# tick 50: Configure BYOK — always available on desktop, hidden
 	# on web (browser sandbox can't safely hold keys).
-	if not OS.has_feature("web"):
+	if can_reach_servers:
 		add_action.call(
 			"Configure BYOK",
 			"URL + model + API key for a custom LLM backend",
 			"byok_config")
-	if not OS.has_feature("web"):
+	if can_reach_servers:
 		add_action.call(
 			"Configure Live Voice",
 			"A local speech server voices lines the game writes (desktop)",

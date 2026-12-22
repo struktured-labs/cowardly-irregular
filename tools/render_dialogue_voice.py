@@ -587,8 +587,12 @@ def spoken_form(text: str) -> str:
 BARK_MAX_SEC = 1.75  # test_a_boss_barks_in_battle's cap on a boss bark; a selftest arm holds the two together
 
 
+def bark_too_long(key: str, dur: float) -> bool:
+    return bool(re.match(r"boss_line_.+_bark_", key)) and dur > BARK_MAX_SEC
+
+
 def duration_ok(text: str, dur: float, key: str = "") -> bool:
-    if re.match(r"boss_line_.+_bark_", key) and dur > BARK_MAX_SEC:
+    if bark_too_long(key, dur):
         return False
     words = word_count(text)
     # Comfortable spoken rate is ~2.5–4.5 words/sec, plus a little tail.
@@ -1154,13 +1158,21 @@ def current_heard(repo: Path, entry: dict, cached: dict) -> str | None:
     return None
 
 
-def recast_keeps(results: list, olds: dict) -> tuple:
+def recast_keeps(results: list, olds: dict, old_secs: dict | None = None) -> tuple:
     """(keep, held): a re-recorded take replaces the shipped one when it ends clean where the shipped one ran on, or Whisper scores it higher.
 
     olds maps a key to what the shipped take was heard saying (None when unknown). A respelled take (--say) is
-    scored against new text, so it is kept; so is any new line, and any take whose old one was never heard."""
+    scored against new text, so it is kept; so is any new line, and any take whose old one was never heard.
+    old_secs maps a key to the shipped clip's length. A boss bark over the battle test's cap cannot ship, so an over-long
+    re-take is always held, and one that fits and passes replaces an over-long clip however well that was heard."""
     keep, held = [], []
     for r in results:
+        if r.get("recast") and bark_too_long(r["key"], float(r.get("duration") or 0)):
+            held.append(r)
+            continue
+        if r.get("recast") and bark_too_long(r["key"], (old_secs or {}).get(r["key"], 0)) and r["whisper_score"] >= 0.95:
+            keep.append(r)
+            continue
         heard = olds.get(r["key"])
         if not r.get("recast") or r.get("respelled") or heard is None:
             keep.append(r)
@@ -1200,9 +1212,13 @@ def keep_better_takes(results: list, repo: Path) -> list:
     cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
     olds = {r["key"]: current_heard(repo, sfx[r["key"]], cache.get(r["key"])) for r in results
             if r.get("recast") and isinstance(sfx.get(r["key"]), dict)}
-    keep, held = recast_keeps(results, olds)
+    clips = {k: repo / str(sfx[k].get("file") or "") for k in olds if re.match(r"boss_line_.+_bark_", k)}
+    keep, held = recast_keeps(results, olds, {k: wav_duration(f) for k, f in clips.items() if f.is_file()})
     ears = {}
     for r in held:
+        if bark_too_long(r["key"], float(r.get("duration") or 0)):
+            print(f"  HELD {r['key']}: {r['duration']:.2f}s is over the {BARK_MAX_SEC}s a boss bark may run; left as it is", flush=True)
+            continue
         why = mishearing_verdict(str(r.get("spoken") or r["line"]), olds.get(r["key"]) or "", r.get("seeds_heard") or [])
         print(f"  HELD {r['key']}: new take scores {r['whisper_score']:.2f}, no better than the shipped one; left as it is"
               + (f"\n       {why}" if why else ""), flush=True)
@@ -2533,6 +2549,41 @@ def _playlist_holds_the_listen_list() -> bool:
     return paths == [str(Path("/r/a.ogg").resolve())]
 
 
+_OW = "boss_line_lightning_dragon_bark_big_hit_0"
+
+
+def _ow_take(**kw) -> dict:
+    return {"key": _OW, "recast": True, "line": "Ow-ow-ow!", "whisper_heard": "Ow, ow, ow.", "whisper_score": 1.0, "duration": 1.48, **kw}
+
+
+def _overlong_bark_gives_way() -> bool:
+    olds = {_OW: "Ow, ow, ow."}
+    return (len(recast_keeps([_ow_take()], olds, {_OW: 2.08})[0]) == 1 and recast_keeps([_ow_take()], olds, {_OW: 1.41})[0] == []
+            and recast_keeps([_ow_take(whisper_heard="Ow.", whisper_score=0.5)], olds, {_OW: 2.08})[0] == [])
+
+
+def _overlong_bark_is_held() -> bool:
+    long = {"duration": 2.08}
+    return (recast_keeps([_ow_take(**long)], {_OW: "Ow. Ow."}, {_OW: 1.41})[0] == []
+            and recast_keeps([_ow_take(respelled=True, **long)], {_OW: "Ow. Ow."}, {_OW: 1.41})[0] == []
+            and len(recast_keeps([_ow_take(key="boss_line_voltharion_3", **long)], {"boss_line_voltharion_3": "Ow. Ow."})[0]) == 1)
+
+
+def _shipped_bark_is_measured() -> bool:
+    import contextlib, io
+    with tempfile.TemporaryDirectory() as d:
+        repo = Path(d)
+        (repo / "data").mkdir()
+        got = []
+        for secs in (2.08, 1.41):
+            subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", f"sine=duration={secs}", str(repo / "ow.ogg")], check=True)
+            entry = {"file": "ow.ogg", "line": "Ow-ow-ow!", "whisper_heard": "Ow, ow, ow.", "source_sha": "x"}
+            (repo / "data/sfx_manifest.json").write_text(json.dumps({"sfx": {_OW: entry}}))
+            with contextlib.redirect_stdout(io.StringIO()):
+                got.append(len(keep_better_takes([_ow_take()], repo)))
+        return got == [1, 0]
+
+
 def _bark_sha_is_its_text() -> bool:
     with tempfile.TemporaryDirectory() as d:
         ogg = Path(d) / "a.ogg"
@@ -3125,6 +3176,9 @@ def selftest() -> int:
          len(recast_keeps([{"key": "k", "line": "Hi.", "recast": True, "whisper_score": 0.5}], {"k": None})[0]) == 1),
         ("a new line is applied even when the key already exists in olds",
          len(recast_keeps([{"key": "k", "line": "Hi.", "whisper_score": 0.5}], {"k": "Hi."})[0]) == 1),
+        ("a bark that fits replaces an over-long one heard just as well, but not one that fits too", _overlong_bark_gives_way()),
+        ("an over-long bark never replaces the shipped take, however well it was heard or respelled", _overlong_bark_is_held()),
+        ("--apply measures the shipped bark on disk before judging its re-take", _shipped_bark_is_measured()),
         ("a boss bark over the battle test's cap is too long, though the same line spoken elsewhere is not",
          not duration_ok("Ow-ow-ow!", 2.08, "boss_line_lightning_dragon_bark_big_hit_0") and duration_ok("Ow-ow-ow!", 1.41, "boss_line_lightning_dragon_bark_big_hit_0")
          and duration_ok("Ow-ow-ow!", 2.08, "boss_line_lightning_dragon_3") and duration_ok("Ow-ow-ow!", 2.08)),

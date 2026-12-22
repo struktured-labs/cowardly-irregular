@@ -10,6 +10,8 @@ var _arrow_label: Label
 var _target_pos: Vector2 = Vector2.ZERO
 var _player_ref: Node2D
 var _pulse_time: float = 0.0
+var _box := Vector2.ZERO
+var _box_for: Array = []  ## the font and size _box was measured with
 
 const ARROW_MARGIN: float = 60.0
 const ARROW_FONT_SIZE := 14
@@ -25,6 +27,8 @@ const ARROWS = {
 	"down_left": "<v Objective",
 	"down_right": "Objective v>",
 }
+## Clockwise from due right, the way Vector2.angle() turns on screen; each key owns the 45 degrees around its own heading.
+const HEADINGS := ["right", "down_right", "down", "down_left", "left", "up_left", "up", "up_right"]
 
 
 func setup(parent: Node, player: Node2D) -> void:
@@ -76,22 +80,9 @@ func update(player_pos: Vector2) -> void:
 		_arrow_label.visible = false
 		return
 
-	# Determine direction
-	var angle = dir.angle()
-	var dir_key = ""
-	if angle < -2.35:
-		dir_key = "left"
-	elif angle < -0.78:
-		dir_key = "up" if abs(dir.x) < abs(dir.y) * 0.5 else ("up_left" if dir.x < 0 else "up_right")
-	elif angle < 0.78:
-		dir_key = "right" if dir.x > 0 else "left"
-	elif angle < 2.35:
-		dir_key = "down" if abs(dir.x) < abs(dir.y) * 0.5 else ("down_left" if dir.x < 0 else "down_right")
-	else:
-		dir_key = "left"
-
-	_arrow_label.text = ARROWS.get(dir_key, "> Objective")
-	_arrow_label.add_theme_color_override("font_color", Color(ARROW_COLOR.r, ARROW_COLOR.g, ARROW_COLOR.b, alpha))
+	_arrow_label.text = ARROWS[heading_key(dir)]
+	# Fading the label redraws nothing; a colour override re-themed it every frame.
+	_arrow_label.self_modulate.a = alpha
 
 	# Position at screen edge
 	var norm_dir = dir.normalized()
@@ -104,16 +95,25 @@ func update(player_pos: Vector2) -> void:
 	_arrow_label.visible = not ducks_under_a_hint(Rect2(_arrow_label.position, box))
 
 
+## The ARROWS key for a direction: the nearest of the eight.
+static func heading_key(dir: Vector2) -> String:
+	return HEADINGS[posmod(roundi(dir.angle() / (PI / 4.0)), HEADINGS.size())]
+
+
 ## The arrow's box: the widest arrow text at the live font size, never smaller than the authored box.
 func box_size() -> Vector2:
 	var font: Font = _arrow_label.get_theme_font("font") if _arrow_label else null
 	if font == null:
 		return MIN_BOX
 	var px: int = _arrow_label.get_theme_font_size("font_size")
+	if _box_for == [font, px]:
+		return _box
 	var w: float = 0.0
 	for t in ARROWS.values():
 		w = maxf(w, font.get_string_size(str(t), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
-	return Vector2(maxf(MIN_BOX.x, w + 8.0), maxf(MIN_BOX.y, font.get_height(px)))
+	_box_for = [font, px]
+	_box = Vector2(maxf(MIN_BOX.x, w + 8.0), maxf(MIN_BOX.y, font.get_height(px)))
+	return _box
 
 
 func _on_text_size_changed(_scale: float) -> void:
