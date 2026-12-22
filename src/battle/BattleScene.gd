@@ -8467,8 +8467,20 @@ func _crit_flash(sprite: Node2D) -> void:
 	flash_tween.tween_property(sprite, "modulate", rest_modulate(sprite), 0.15).set_delay(0.05)
 
 
+var _crit_banner_frame: int = -1
+var _crit_banner_spots: Dictionary = {}
+
+
 func _spawn_crit_banner(pos: Vector2) -> void:
 	"""Spawn a large 'CRITICAL!' text that scales up and fades"""
+	# Two crits on one target in one frame drew the same word twice at the same spot.
+	var spot := pos.round()
+	if _crit_banner_frame != Engine.get_process_frames():
+		_crit_banner_frame = Engine.get_process_frames()
+		_crit_banner_spots.clear()
+	if _crit_banner_spots.has(spot):
+		return
+	_crit_banner_spots[spot] = true
 	var label = Label.new()
 	label.text = "CRITICAL!"
 	label.add_theme_font_size_override("font_size", TextScale.scaled(22))
@@ -8514,14 +8526,28 @@ func _flash_screen(color: Color, duration: float) -> void:
 	"""Brief screen flash effect for impactful moments"""
 	if _flashes_suppressed():
 		return
-	var flash = ColorRect.new()
+	var key := color.to_html()
+	var flash = _shared_flashes.get(key)
+	if flash == null or not is_instance_valid(flash):
+		flash = ColorRect.new()
+		flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+		flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(flash)
+		_shared_flashes[key] = flash
 	flash.color = color
-	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
-	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(flash)
+	flash.visible = true
+	move_child(flash, -1)  # over whatever arrived since the last one, as a new rect was
+	var running = flash.get_meta("fade") if flash.has_meta("fade") else null
+	if running is Tween and (running as Tween).is_valid():
+		(running as Tween).kill()
 	var tween = create_tween()
+	flash.set_meta("fade", tween)
 	tween.tween_property(flash, "color:a", 0.0, duration)
-	tween.tween_callback(flash.queue_free)
+	tween.tween_callback(flash.hide)
+
+
+## One full-screen rect per flash colour, relit by the next flash. Each crit used to add its own, and a fast round stacked 14 of them (tools/battle_frame_cost.sh --grind).
+var _shared_flashes: Dictionary = {}
 
 
 func _on_battle_log_message(message: String) -> void:
