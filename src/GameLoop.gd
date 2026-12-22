@@ -4754,6 +4754,8 @@ func _kick_off_rebalance_fetch(proposal_idx: int) -> void:
 	var recent: Array = []
 	if "event_log" in GameState and GameState.event_log != null:
 		recent = GameState.event_log.recent(10)
+	if GameState.rebalance_daemon.skip_if_nothing_to_judge(proposal_idx, recent):
+		return
 	var ok: bool = await GameState.rebalance_daemon.request_llm_proposal(proposal_idx, recent)
 	if not ok:
 		return

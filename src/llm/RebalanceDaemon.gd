@@ -111,6 +111,9 @@ const SAFE_DELTA_MAX: float = 1.15
 ## Triggers that say nothing about difficulty by themselves (EVENT_MEANINGS); a nudge from one is never applied unasked.
 const NO_EVIDENCE_TRIGGERS: Array[String] = [TRIGGER_LEVEL_UP, TRIGGER_AREA_ENTERED]
 
+## The recent events that can show the curve is off; without one, a trigger that is no evidence itself leaves nothing to judge.
+const EVIDENCE_EVENTS: Array[String] = [EventLog.TYPE_PARTY_WIPE, EventLog.TYPE_BOSS_DEFEAT]
+
 ## Confidence threshold for auto-apply. Below this and the proposal
 ## goes to review even if deltas are in the safe band.
 const AUTO_APPLY_CONFIDENCE: float = 0.7
@@ -314,6 +317,25 @@ static func outcome_line(trigger: String, status: String, proposal: Dictionary =
 				trigger, str(proposal.get("verdict", "?")),
 				float(proposal.get("confidence", 0.0)) * 100.0, n_deltas]
 	return ""
+
+
+## True when the model has something to judge: the trigger itself is evidence, or a recent event is.
+static func worth_asking(trigger: String, recent_events: Array) -> bool:
+	if trigger not in NO_EVIDENCE_TRIGGERS:
+		return true
+	return recent_events.any(func(ev): return ev is Dictionary and str((ev as Dictionary).get("type", "")) in EVIDENCE_EVENTS)
+
+
+## Drops a proposal the model could only answer "no_change" (9 of 9 in his 12-18 and 12-21 logs), so the one request slot stays free for dialogue.
+func skip_if_nothing_to_judge(proposal_idx: int, recent_events: Array) -> bool:
+	if proposal_idx < 0 or proposal_idx >= pending.size():
+		return false
+	var trigger: String = str(pending[proposal_idx].get("trigger", ""))
+	if worth_asking(trigger, recent_events):
+		return false
+	pending.remove_at(proposal_idx)
+	_log("[REBALANCE] %s: no wipe or boss win lately, so the model was not asked" % trigger)
+	return true
 
 
 ## Why a proposal fell back; his .760 log blamed "the model's reply" for a request a scene change had cancelled.
