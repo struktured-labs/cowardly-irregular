@@ -164,6 +164,8 @@ var previous_round_actions: Dictionary = {}  # {combatant_id: Array[actions]}
 
 ## Battle configuration
 var is_autobattle_enabled: bool = false  # Legacy global flag
+## True only while selection_turn_started announces a turn autobattle plays in the same call; a go-back or a refused pick emits it too and needs the menu.
+var opening_auto_turn: bool = false
 var autobattle_script: Dictionary = {}  # Legacy script
 var escape_allowed: bool = true
 ## A grind's safety stop tripped mid-battle: party turns retreat (one escape try per round, else heal the weakest, else Defer).
@@ -2285,7 +2287,11 @@ func _process_next_selection() -> void:
 			return
 		_filling_repeat = false
 
+	opening_auto_turn = current_combatant in player_party \
+			and (is_autobattle_enabled or AutobattleSystem.is_autobattle_enabled(_get_character_id(current_combatant)))
+	var menu_was_skipped := opening_auto_turn
 	selection_turn_started.emit(current_combatant)
+	opening_auto_turn = false
 
 	# Party-line hook: fire on PC turn start (cooldown-gated, opt-in via GameState flag).
 	if current_combatant in player_party:
@@ -2330,6 +2336,9 @@ func _process_next_selection() -> void:
 		return
 	if current_state == BattleState.ENEMY_SELECTING or is_autobattle_enabled or is_char_autobattle or is_spotlight_locked or is_player_trusted:
 		_process_ai_selection(current_combatant)
+	elif menu_was_skipped:
+		# Autobattle went off while the turn was being announced: it is the player's now, so announce it again for its menu.
+		selection_turn_started.emit(current_combatant)
 
 
 ## Trust option (a) constants + window state. A REACTION window, so WALL seconds (controller 21831, main 21836): in
