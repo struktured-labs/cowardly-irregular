@@ -671,6 +671,19 @@ func verdict_words(verdict: String) -> String:
 	return str(WORDS_FOR_VERDICT.get(verdict, verdict))
 
 
+## The player's words for each constant in ALLOWED_CONSTANTS; the toast and both panels printed "exp_multiplier".
+const WORDS_FOR_CONSTANT := {
+	"exp_multiplier": "XP rate",
+	"gold_multiplier": "gold rate",
+	"encounter_rate": "encounter rate",
+}
+
+
+## An unlisted name comes back as it is, so a refused proposal still shows what the model asked for.
+func constant_words(constant_name: String) -> String:
+	return str(WORDS_FOR_CONSTANT.get(constant_name, constant_name))
+
+
 ## One lookup for every surface that names a trigger, so the review and history panels cannot word it apart.
 func trigger_words(trigger: String) -> String:
 	return str(WORDS_FOR_TRIGGER.get(trigger, trigger))
@@ -719,7 +732,7 @@ func format_for_review(proposal: Dictionary) -> String:
 		for delta in deltas:
 			if delta is Dictionary:
 				var d: Dictionary = delta
-				var c_name: String = str(d.get("constant", "?"))
+				var c_name: String = constant_words(str(d.get("constant", "?")))
 				var mult: float = float(d.get("multiplier", 1.0))
 				var pct: int = int(round((mult - 1.0) * 100.0))
 				var sign: String = "+" if pct >= 0 else ""
@@ -766,7 +779,7 @@ func summarize_applied(proposal: Dictionary) -> String:
 			return "Player reset: already at defaults."
 		var names: Array[String] = []
 		for c in changes_r:
-			names.append(str(c.get("constant", "?")))
+			names.append(constant_words(str(c.get("constant", "?"))))
 		return "Player reset: " + ", ".join(names) + " → 1.00"
 	if verdict == "no_change":
 		return "Auto-rebalance: no change needed."
@@ -777,7 +790,7 @@ func summarize_applied(proposal: Dictionary) -> String:
 	# request; the cumulative band can shrink or erase it at write time.
 	var parts: Array[String] = []
 	for c in changes:
-		var name: String = str(c.get("constant", "?"))
+		var name: String = constant_words(str(c.get("constant", "?")))
 		var before: float = float(c.get("before", 0.0))
 		var after: float = float(c.get("after", 0.0))
 		if is_equal_approx(before, after) or is_zero_approx(before):

@@ -200,3 +200,22 @@ func test_a_players_reset_is_not_put_in_the_ais_mouth() -> void:
 	var nudge: Dictionary = {"status": "applied", "ts": 0, "trigger": "party_wipe", "verdict": "nudge_easier", "confidence": 0.8}
 	assert_true(panel._format_entry(nudge, daemon).contains("The AI said"), "CONTROL: a real proposal still quotes the AI")
 	panel.free()
+
+
+## The header read "Currently Active: exp_multiplier +10%"; the built panel must name each dial in words.
+func test_the_active_header_names_each_dial_in_words() -> void:
+	var gs: Node = get_tree().root.get_node_or_null("GameState")
+	assert_not_null(gs.get("rebalance_daemon"), "CONTROL: the panel reads its words from GameState.rebalance_daemon")
+	var dials: Array = load("res://src/llm/RebalanceDaemon.gd").get_script_constant_map().get("ALLOWED_CONSTANTS", [])
+	assert_gt(dials.size(), 2, "CONTROL: ALLOWED_CONSTANTS must be found")
+	var kept: Dictionary = gs.game_constants.duplicate(true)
+	for dial in dials:
+		gs.game_constants[dial] = 1.1
+	var panel = load("res://src/ui/RebalanceHistoryPanel.gd").new()
+	add_child_autofree(panel)
+	panel._render_active_modifiers()
+	var header: String = panel._modifiers_label.text
+	gs.game_constants = kept
+	assert_eq(header.count("+10%"), dials.size(), "CONTROL: every dial must be in the header: %s" % header)
+	for dial in dials:
+		assert_false(header.contains(str(dial)), "'%s' leaked into the active header: %s" % [dial, header])

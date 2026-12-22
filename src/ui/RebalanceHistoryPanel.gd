@@ -280,11 +280,12 @@ func _render_active_modifiers() -> void:
 		# Only surface DIVERGENT values — 1.0 is the default, no clutter.
 		if abs(v - 1.0) < 0.001:
 			continue
+		var said: String = daemon.constant_words(str(c)) if daemon != null and daemon.has_method("constant_words") else str(c)
 		var pct: int = int(round((v - 1.0) * 100.0))
 		var sign: String = "+" if pct >= 0 else ""
 		var color: Color = APPLIED_COLOR if pct >= 0 else DISMISSED_COLOR
 		parts.append("[color=#%s]%s %s%d%%[/color]" % [
-			color.to_html(false), str(c), sign, pct])
+			color.to_html(false), said, sign, pct])
 	var header: String = "[color=#%s]Currently Active:[/color] " % HEADER_COLOR.to_html(false)
 	if parts.is_empty():
 		_modifiers_label.text = header + "[color=#%s](all defaults)[/color]" % DIM_COLOR.to_html(false)
