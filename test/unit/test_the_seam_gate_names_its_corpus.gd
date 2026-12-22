@@ -217,6 +217,8 @@ func test_the_report_names_the_audio_it_measured() -> void:
 ## again describe audio nobody hears — the exact defect this file exists to prevent.
 ## 32 measured 2026-11-02 for the .761 ruling: 146 beds, 0 cross 12 dB, 4 under 1 dB (closest 0.3).
 ## 24 measured 2026-12-05 after the web default moved to 24k (#424): 152 beds (33 desktop_only skipped), 0 cross 12 dB, 3 under 1 dB (closest danger_suburban 0.5).
+## 24 re-measured 2026-12-22 with all 201 tracks on web: 185 beds, 5 cross 12 dB, and the same 5 cross on the MASTERS by the same amount (within 0.3 dB), so the encode is not the cause.
+## 24 re-measured later that day, after 8 endings were rung over their loop points (crossfade_loop.py --ring): 185 beds, 0 cross on either corpus, 0 padded.
 ## 96 measured 2026-12-05 on tmp/web_audio/music_96k (copy of the 96 kbps mono
 ## desktop masters; make_web_audio.sh copies at >=96): 152 beds, 0 jump more
 ## than 12 dB, 2 under 1 dB (closest 0.5, danger_suburban).

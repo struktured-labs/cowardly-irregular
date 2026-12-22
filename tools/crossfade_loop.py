@@ -290,6 +290,26 @@ def crossfade_loop(body, xfade_n):
     return np.concatenate([blend, body[xfade_n: n - xfade_n]])
 
 
+RING_FADE_S = 0.05
+
+
+def ring_loop(y, end):
+    """Loop at `end` and lay everything after it over the head: an ending that RINGS OUT keeps every note.
+
+    For a piece that stops on a final hit at full level, a fold cuts the ending and blends seconds of two
+    passages. Here the join is y[end - 1] -> y[end], the track's own next sample, so it cannot click.
+    `end` is a beat: final hit + whole beats, less the head's own delay before its first hit.
+    """
+    ring = y[end:].copy()
+    n = min(int(RING_FADE_S * SR), len(ring))
+    if n:
+        ring[-n:] *= np.linspace(1.0, 0.0, n)
+    out = y[:end].copy()
+    k = min(len(ring), len(out))
+    out[:k] += ring[:k]
+    return out
+
+
 def wrap_step_ok(out):
     """Is the wrap a CLICK? Level continuity cannot answer this.
 
@@ -322,11 +342,11 @@ def worst_wrap_step(y):
     return worst
 
 
-def wrap_flat(y):
+def wrap_flat(y, limit=WRAP_OK_DB):
     """Flat at EVERY audit window, not only 0.3s: a short fade hides from any window longer than itself."""
     for ws in SEAM_WINDOWS_S:
         n = int(ws * SR)
-        if len(y) >= 3 * n and abs(db(y[:n]) - db(y[-n:])) > WRAP_OK_DB:
+        if len(y) >= 3 * n and abs(db(y[:n]) - db(y[-n:])) > limit:
             return False
     return True
 
@@ -338,7 +358,7 @@ def wrap_sample(y, seconds=3.0):
     return np.concatenate([one, one])
 
 
-def process(key, path, xfade_s, apply_it, preview_dir, max_trim_db=3.0, source=None, body_end_s=None):
+def process(key, path, xfade_s, apply_it, preview_dir, max_trim_db=3.0, source=None, body_end_s=None, ring=False):
     ## Adopt this file's own format before any analysis: every window size below
     ## is derived from SR, so reading it wrong mis-sizes the seam as well as the
     ## output.
@@ -375,7 +395,7 @@ def process(key, path, xfade_s, apply_it, preview_dir, max_trim_db=3.0, source=N
         if len(body) < xfade_n * 3:
             break
         attempts += 1
-        cand = crossfade_loop(body, xfade_n)
+        cand = ring_loop(y, end) if ring else crossfade_loop(body, xfade_n)
         pk = float(np.max(np.abs(cand)))
         g = 1.0
         if pk >= 1.0:
@@ -393,7 +413,9 @@ def process(key, path, xfade_s, apply_it, preview_dir, max_trim_db=3.0, source=N
         ## itself must be flat. level_ok is body-relative and mis-reads sparse
         ## material; this one cannot, because it compares the two moments the
         ## player actually hears back to back.
-        seam_flat = wrap_flat(scaled)
+        ## A ring joins on the track's own next sample, so what is left of the step is the head's first
+        ## attack: the audit's own bound applies, less the re-encode margin.
+        seam_flat = wrap_flat(scaled, WRAP_JUMP_DB - REENCODE_MARGIN_DB if ring else WRAP_OK_DB)
         if level_ok and click_ok and seam_flat:
             chosen = (end, cand)
             break
@@ -409,7 +431,7 @@ def process(key, path, xfade_s, apply_it, preview_dir, max_trim_db=3.0, source=N
             attempts, SEAM_TOLERANCE_DB, clipped), None
     end, out = chosen
     ## The level and click checks above pass a fold whose two layers disagree on the beat; this one does not.
-    off_ms = fold_offset_ms(y, end, xfade_n, SR)
+    off_ms = None if ring else fold_offset_ms(y, end, xfade_n, SR)
     if off_ms is not None and abs(off_ms) > FOLD_OFFBEAT_MS:
         p = beat_period(y[:end], SR)
         suggest = end / SR - off_ms / 1000.0
@@ -539,6 +561,14 @@ def selftest():
         fails.append("a fold 24 beats in read %s ms off (must be on the beat)" % on)
     if off is None or abs(off) <= FOLD_OFFBEAT_MS:
         fails.append("a fold 24.2 beats in read %s ms off (must be refused: ~100 ms)" % off)
+    ## An ending on a full-level hit: ring_loop must keep every sample's worth of sound and join on the next one.
+    end = int(14.0 * sr)
+    rung = ring_loop(y, end)
+    tail = len(y) - end - int(RING_FADE_S * SR)
+    if len(rung) != end or not np.allclose(rung[:tail] - y[:tail], y[end:end + tail]):
+        fails.append("ring_loop lost part of the ending, or changed the length")
+    if not np.array_equal(rung[len(y) - end:], y[len(y) - end:end]):
+        fails.append("ring_loop touched the body past the ring")
     for f in fails:
         print("SELFTEST FAIL:", f)
     print("selftest: beat %.4f s, on-grid fold %+.1f ms, off-grid fold %+.1f ms -> %s"
@@ -563,6 +593,8 @@ def main():
                     help="decode this UNFOLDED master instead of the manifest's file (one --only)")
     ap.add_argument("--body-end", type=float, default=None, metavar="S",
                     help="cut the body exactly here, in seconds; pick a bar line so the fold is on the beat")
+    ap.add_argument("--ring", action="store_true",
+                    help="with --body-end: loop there and let the rest ring over the head, instead of a fold")
     ap.add_argument("--preview", metavar="DIR", nargs="?", const="tmp/loop_preview",
                     default=None, help="write before/after wrap audio for listening")
     args = ap.parse_args()
@@ -576,6 +608,8 @@ def main():
     keys = args.only or [k for k, v in tracks.items() if v.get("loop") and v.get("file")]
     if (args.source or args.body_end) and len(args.only) != 1:
         sys.exit("--source and --body-end describe ONE track: pass exactly one --only")
+    if args.ring and not args.body_end:
+        sys.exit("--ring needs --body-end: the beat to loop on is read off the track, not searched for")
     missing = [k for k in keys if k not in tracks]
     if missing:
         sys.exit("not in the manifest: %s" % ", ".join(missing))
@@ -587,7 +621,7 @@ def main():
         if not path or not os.path.exists(path):
             continue
         k, why, info = process(key, path, args.xfade, args.apply, args.preview, args.max_trim,
-                               args.source, args.body_end)
+                               args.source, args.body_end, args.ring)
         if why:
             if why.startswith("SKIP "):
                 skipped.append(key)

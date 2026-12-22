@@ -97,7 +97,7 @@ func test_the_row_and_the_open_helper_are_desktop_only() -> void:
 	var src: String = FileAccess.get_file_as_string(MENU)
 	var row: int = src.find("\"Configure Live Voice\"")
 	assert_gt(row, -1, "the Settings row exists")
-	var gate: int = src.rfind("if not OS.has_feature(\"web\"):", row)
+	var gate: int = src.rfind("if can_reach_servers:", row)
 	assert_gt(gate, -1)
 	assert_eq(src.substr(gate, row - gate).count("\n"), 2, "the gate is the line immediately above the add_action call")
 	var at: int = src.find("func _open_live_voice_config")
