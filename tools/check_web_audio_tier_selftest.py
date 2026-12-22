@@ -21,6 +21,7 @@ only covers what you got right is a selftest that agrees with you:
 """
 import hashlib
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -53,9 +54,18 @@ def write_pck(path, entries, pad=0):
             f.write(b"\0" * pad)
 
 
+def write_apk(path, entries):
+    """An Android APK as Godot exports one: each res://X stored as assets/X, here with a body of its declared size."""
+    import zipfile
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("AndroidManifest.xml", b"\0" * 64)
+        for p, size in entries:
+            z.writestr("assets/" + p, b"\0" * size)
+
+
 def build(root, names, src_size=600_000, ratio=1.06, stage_size=None, stage_scramble=False,
           skip_stage=None, skip_entry=None, dup=None, one_off=None, table_pad=0, file_pad=0,
-          subdir=("assets", "audio", "music")):
+          subdir=("assets", "audio", "music"), apk=False):
     """A tier, a stage that mirrors it, and a pck whose artifacts wrap the tier's files."""
     tier = os.path.join(root, "tier")
     music = os.path.join(root, "stage", *subdir)
@@ -88,6 +98,10 @@ def build(root, names, src_size=600_000, ratio=1.06, stage_size=None, stage_scra
                             int(src_size * ratio)))
     if table_pad:
         entries.append(("main.tscn", table_pad))
+    if apk:
+        pck = os.path.join(root, "game.apk")
+        write_apk(pck, entries)
+        return pck, tier, os.path.join(root, "stage")
     pck = os.path.join(root, "index.pck")
     write_pck(pck, entries, pad=file_pad)
     return pck, tier, os.path.join(root, "stage")
@@ -147,6 +161,13 @@ def main():
         ec, out = run(pck, tier, f"--stage={stage}")
         check("a whole-population shift FAILS on the median", ec, 5, out, "MEDIAN packed/tier")
         check("...with no per-file line at all", 0 if "outside [0.95" not in out else 1, 0)
+
+        # Every track faulted: ten are named, the rest counted, and the median line still prints.
+        pck, tier, stage = build(sub("f2"), names, ratio=1.9)
+        ec, out = run(pck, tier, f"--stage={stage}")
+        check("a wholly wrong pck counts its faults past ten", ec, 5, out, "and 151 more tracks")
+        check("...naming exactly ten", out.count("NOT the staged tier's audio"), 10)
+        check("...and still prints the median verdict", 0 if "MEDIAN packed/tier" in out else 1, 0)
 
         # ── the artifact is declared but absent from the pck
         pck, tier, stage = build(sub("g"), names, skip_entry="track013")
@@ -237,6 +258,13 @@ def main():
             f.write('{"t": {"file": "res://assets/audio/music/track042.ogg"}}')
         ec, out = run(pck, tier, f"--stage={stage}")
         check("CONTROL: the same pck without the flag FAILS", ec, 5, out, "track042")
+        # An APK is not the web: desktop_only does not excuse a track missing from it.
+        pck, tier, stage = build(sub("doapk"), names, skip_entry="track042", apk=True)
+        os.makedirs(os.path.join(stage, "data"), exist_ok=True)
+        with open(os.path.join(stage, "data", "music_manifest.json"), "w") as f:
+            f.write('{"t": {"file": "res://assets/audio/music/track042.ogg", "desktop_only": true}}')
+        ec, out = run(pck, tier, f"--stage={stage}")
+        check("an APK missing a desktop_only track still FAILS (desktop_only is web only)", ec, 5, out, "track042")
 
         # ── --subdir: the web VOICE tier lives under assets/audio/sfx and brings its own bands.
         #    Voice lines are ~16 KB, so the fixed import overhead weighs more than on a 500 KB
@@ -267,6 +295,93 @@ def main():
         ec, out = run(pck, tier, f"--stage={stage}", "--subdir=assets/audio/sfx",
                       "--ratio-band=wide", "--median-band=1.00,1.40")
         check("a malformed band is BLOCKED", ec, 2, out, "not LO,HI")
+
+        # ── a split web build: entries come from index.pck AND its music sibling, so the printed
+        #    overhead must be measured against both files (it read -79,267,188 B on the live build).
+        pck, tier, stage = build(sub("split"), names)
+        d = os.path.dirname(pck)
+        os.replace(pck, os.path.join(d, "index.music.1.pck"))
+        # Sparse tail standing in for the payload, so the overhead comes out as the header and table alone.
+        music = os.path.join(d, "index.music.1.pck")
+        os.truncate(music, os.path.getsize(music) + 161 * int(600_000 * 1.06))
+        write_pck(pck, [("main.tscn", 0)])
+        want = sum(os.path.getsize(os.path.join(d, n)) for n in ("index.pck", "index.music.1.pck"))
+        want -= 161 * int(600_000 * 1.06)
+        ec, out = run(pck, tier, f"--stage={stage}", "--expect-tracks=161")
+        check("a split build measures its overhead over every pck it read", ec, 0, out,
+              f"; {want:,} B of header and table")
+
+        # ── an Android APK in place of the pck: the same arms read assets/X as res://X.
+        pck, tier, stage = build(sub("apk1"), names, apk=True)
+        ec, out = run(pck, tier, f"--stage={stage}", "--expect-tracks=161")
+        check("an APK carrying the tier passes", ec, 0, out, "161/161 tier tracks resolved")
+        check("...and is judged as an APK, with no cache line", 0 if "APK: no browser cache line" in out else 1, 0)
+        pck, tier, stage = build(sub("apk2"), names, ratio=1.25, apk=True)
+        ec, out = run(pck, tier, f"--stage={stage}")
+        check("an APK whose music is another bitrate FAILS on the median", ec, 5, out, "MEDIAN packed/tier")
+        pck, tier, stage = build(sub("apk3"), names, skip_entry="track099", apk=True)
+        ec, out = run(pck, tier, f"--stage={stage}")
+        check("an APK missing an imported track FAILS", ec, 5, out, "track099")
+        ec, out = run(pck, tier, f"--stage={stage}", f"--record={os.path.join(root, 'apkref.txt')}")
+        check("an APK with --record is BLOCKED (the web reference)", ec, 2, out, "an APK must not overwrite")
+        pck, tier, stage = build(sub("apk4"), voice, src_size=16_000, ratio=1.35, subdir=SFX, apk=True)
+        ec, out = run(pck, tier, f"--stage={stage}", "--subdir=assets/audio/sfx", *VB)
+        check("an APK voice tier under sfx passes with its own bands", ec, 0, out, "40/40 byte-identical")
+
+        # ── check_android_audio.sh: both tiers of one APK, in a fake project holding the real tools.
+        def android(d, music_ratio=1.06, voice_ratio=1.11, skip=None, marker=True, bands=True):
+            root_d = sub(d)
+            tools = os.path.join(root_d, "tools")
+            os.makedirs(tools)
+            for t in ("check_android_audio.sh", "check_web_audio_tier.py"):
+                shutil.copy(os.path.join(HERE, t), tools)
+            real = open(os.path.join(HERE, "deploy_web.sh"), encoding="utf-8").read()
+            with open(os.path.join(tools, "deploy_web.sh"), "w") as f:
+                f.write(real if bands else real.replace("VOICE_RATIO_BAND=", "RENAMED_BAND="))
+            few = names[:12]
+            _p, mt, st = build(os.path.join(root_d, "m"), few, src_size=60_000)
+            _p, vt, sv = build(os.path.join(root_d, "v"), voice, src_size=16_000, subdir=SFX)
+            for src, dst in ((mt, "tmp/web_audio/music_48k"), (vt, "tmp/web_audio/voice_32k_24000"),
+                             (st, "tmp/web_stage"), (sv, "tmp/web_stage"), (mt, "assets/audio/music")):
+                shutil.copytree(src, os.path.join(root_d, dst), dirs_exist_ok=True)
+            if marker:
+                with open(os.path.join(root_d, "tmp/web_stage.voice_tier"), "w") as f:
+                    f.write("tmp/web_audio/voice_32k_24000")
+            art = ".godot/imported/{0}.ogg-{1}.oggvorbisstr"
+            ent = [(art.format(n, hashlib.md5(n.encode()).hexdigest()), int(size * r))
+                   for ns, size, r in ((few, 60_000, music_ratio), (voice, 16_000, voice_ratio)) for n in ns if n != skip]
+            apk = os.path.join(root_d, "game.apk")
+            write_apk(apk, ent)
+            return root_d, apk
+
+        def both(root_d, *args):
+            r = subprocess.run(["bash", os.path.join(root_d, "tools", "check_android_audio.sh"), *args], capture_output=True, text=True)
+            return r.returncode, r.stdout + r.stderr
+
+        d, apk = android("and1")
+        ec, out = both(d, apk, "48")
+        check("an APK with both tiers passes the Android check", ec, 0, out, "are both the staged tiers")
+        check("...having resolved the voice too", 0 if "40/40 tier tracks resolved" in out else 1, 0)
+        ec, out = both(d, apk, "24")
+        check("a music rate the stage was not built at is BLOCKED", ec, 2, out, "was the stage built at 24k")
+        ec, out = both(d, os.path.join(d, "none.apk"), "48")
+        check("a missing APK is BLOCKED", ec, 2, out, "no APK at")
+        d, apk = android("and2", voice_ratio=1.9)
+        ec, out = both(d, apk, "48")
+        check("master voice beside staged music FAILS", ec, 5, out, "does not carry the staged audio")
+        d, apk = android("and3", music_ratio=1.8)
+        ec, out = both(d, apk, "48")
+        check("master music beside staged voice FAILS", ec, 5, out, "does not carry the staged audio")
+        check("...and the voice was still judged", 0 if "40/40 tier tracks resolved" in out else 1, 0)
+        d, apk = android("and4", skip="track003")
+        ec, out = both(d, apk, "48")
+        check("one missing music track FAILS the Android check", ec, 5, out, "track003")
+        d, apk = android("and5", marker=False)
+        ec, out = both(d, apk, "48")
+        check("a stage with no voice tier is BLOCKED", ec, 2, out, "recorded no voice tier")
+        d, apk = android("and6", bands=False)
+        ec, out = both(d, apk, "48")
+        check("a band deploy_web.sh no longer states is BLOCKED", ec, 2, out, "no longer states")
 
     print(f"\n{'FAILED: ' + ', '.join(fails) if fails else 'all arms as expected'}")
     return 1 if fails else 0
