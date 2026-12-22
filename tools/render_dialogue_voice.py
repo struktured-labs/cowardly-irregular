@@ -2890,6 +2890,12 @@ def selftest() -> int:
                                            {"queue": ["K Y UW1"], "cue": ["K Y UW1"], "bread": ["B R EH1 D"], "brain": ["B R EY1 N"]})] == ["b", "a"]),
         ("without a dictionary no line is marked homophones-only",
          not any(r["homophones_only"] for r in audit_manifest({"a": {"line": "The queue is yours.", "whisper_heard": "The cue is yours."}}, {}))),
+        ("a respelled take heard as its line is audited against the line, as score_take judges it; one heard as its respelling still is not",
+         sorted(r["key"] for r in audit_manifest({"y": {"line": "Yes.", "spoken": "Yesss.", "whisper_heard": "Yes."},
+                                             "s": {"line": "Sincere.", "spoken": "Swayed.", "whisper_heard": "Suede."},
+                                             "p": {"line": "An ember wyrm.", "whisper_heard": "An ember worm."}}, {})) == ["p", "s"]
+         and audit_text({"line": "Yes.", "spoken": "Yesss.", "whisper_heard": "Yes."}) == "Yes."
+         and audit_text({"line": "Sincere.", "spoken": "Swayed.", "whisper_heard": "Suede."}) == "Swayed."),
         ("a 404 naming a missing voice file says copy the tracked ref, and only a bare 404 blames the closed dev route",
          explain_404("x.wav", "Predefined voice file 'x.wav' not found.", True).startswith("the TTS server has no x.wav")
          and "copy voice_refs/x.wav (tracked" in explain_404("x.wav", "Predefined voice file 'x.wav' not found.", True)
@@ -3021,12 +3027,6 @@ def selftest() -> int:
              {"e": {"line": "...", "whisper_heard": "Mm-hmm"}, "d": {"line": "\u2014", "whisper_heard": "Uh", "source_sha": "x1", "listened_ok": "x1"},
               "w": {"line": "Hm.", "whisper_heard": "Ha ha."}})
          and wordless("...") and wordless(" \u2014 ") and not wordless("Hm.") and not wordless("44") and not wordless("Ça")),
-        ("a respelled take heard as its line is audited against the line, as score_take judges it; one heard as its respelling still is not",
-         sorted(r["key"] for r in audit_manifest({"y": {"line": "Yes.", "spoken": "Yesss.", "whisper_heard": "Yes."},
-                                             "s": {"line": "Sincere.", "spoken": "Swayed.", "whisper_heard": "Suede."},
-                                             "p": {"line": "An ember wyrm.", "whisper_heard": "An ember worm."}}, {})) == ["p", "s"]
-         and audit_text({"line": "Yes.", "spoken": "Yesss.", "whisper_heard": "Yes."}) == "Yes."
-         and audit_text({"line": "Sincere.", "spoken": "Swayed.", "whisper_heard": "Suede."}) == "Swayed."),
         ("a pure squeak plays as the SFX; a squeak with words, or a squeak-like word, does not",
          all(plays_as_sfx(t) for t in ("SQUEAK.", "Squeeeak!", "*squeak*", "SQUEAK SQUEAK!", "Squeak?!", "'SQUEAK.'", "Cave Rat King: SQUEAK."))
          and not any(plays_as_sfx(t) for t in ("Squeak! Mine!", "Cheese it!", "Squeaky.", "Squawk!", "Speak.", "...", ""))),
