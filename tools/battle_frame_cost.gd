@@ -138,7 +138,6 @@ func _starts(gl: Node, ids: Array) -> void:
 		print("[COST] START %d: instantiate %.1f ms; next two frames %.1f ms" % [n + 1, made, float(Time.get_ticks_usec() - f0) / 1000.0])
 		for k in scene.spent:
 			print("[COST]   %7.1f ms  %s" % [scene.spent[k], k])
-		root.get_node("BattleManager").end_battle_silently() if root.get_node("BattleManager").has_method("end_battle_silently") else null
 		scene.queue_free()
 		for i in 5:
 			await process_frame
