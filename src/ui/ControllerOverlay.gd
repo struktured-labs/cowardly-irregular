@@ -23,6 +23,8 @@ const BODY_CENTER = Vector2(160, 105)
 const BODY_SIZE = Vector2(280, 140)
 
 const POS_DPAD = Vector2(75, 95)
+## Which joypad button each drawn face circle IS (Godot: A south, B east, X west, Y north). Drawing and every context read this.
+const FACE_BUTTON := {"a": JOY_BUTTON_B, "b": JOY_BUTTON_A, "x": JOY_BUTTON_Y, "y": JOY_BUTTON_X}
 const POS_A = Vector2(258, 100)
 const POS_B = Vector2(238, 120)
 const POS_X = Vector2(238, 80)
@@ -180,10 +182,10 @@ func _draw() -> void:
 	_draw_dpad(POS_DPAD)
 
 	# The POSITIONS are physical; only the letters on them were Nintendo's. Index per FACE_GLYPHS.
-	_draw_face_button(POS_A, _face_print(1, "E"), "a")
-	_draw_face_button(POS_B, _face_print(0, "S"), "b")
-	_draw_face_button(POS_X, _face_print(3, "N"), "x")
-	_draw_face_button(POS_Y, _face_print(2, "W"), "y")
+	_draw_face_button(POS_A, _face_print(FACE_BUTTON["a"], "E"), "a")
+	_draw_face_button(POS_B, _face_print(FACE_BUTTON["b"], "S"), "b")
+	_draw_face_button(POS_X, _face_print(FACE_BUTTON["x"], "N"), "x")
+	_draw_face_button(POS_Y, _face_print(FACE_BUTTON["y"], "W"), "y")
 
 	_draw_small_button(POS_SELECT, "select")
 	_draw_small_button(POS_START, "start")
@@ -323,13 +325,23 @@ func _draw_label_for(button_id: String, button_pos: Vector2) -> void:
 ## same pair removed from the battle hint bar); Navigate reaches no d-pad handler; and Rules needs
 ## the dashboard, which tier 0 does not show — it is correct in the ludicrous context below.
 static func autogrind_context() -> Dictionary:
-	return {
-		"y": "Turbo",
+	var ctx := {
 		"b": "Exit",
 		"l": "Tier (L+R)",
 		"r": "Tier (L+R)",
 		"select": "Pause",
 	}
+	# GameLoop toggles turbo on raw JOY_BUTTON_Y, the NORTH face; the label hung on the west circle until .926.
+	ctx[face_id_for(JOY_BUTTON_Y)] = "Turbo"
+	return ctx
+
+
+## The drawn face circle that IS joypad button `index`, or "" when it is not a face button.
+static func face_id_for(index: int) -> String:
+	for id in FACE_BUTTON:
+		if int(FACE_BUTTON[id]) == index:
+			return id
+	return ""
 
 ## Rules belongs where the DASHBOARD is up, because its classify_event maps JOY_BUTTON_START ->
 ## adjust_rules. The dashboard appears in ludicrous (GameLoop:5593) and at tier 1 (:6236); the
