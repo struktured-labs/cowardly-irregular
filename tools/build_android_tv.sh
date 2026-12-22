@@ -21,6 +21,14 @@ if [[ ${1:-} == --import || ! -f .godot/global_script_class_cache.cfg ]]; then
 fi
 run_godot --export-debug Android "$work/game.apk"
 
+# Keep the pinned Java template (the surface patch targets its exact dex),
+# but run the matching optimized engine without GDScript debug instrumentation.
+release="${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/4.4.1.stable/android_release.apk"
+echo "f5e24726198704e02736db22526e7b0d9aa69755acce799a6e5fa2ba62265d75  $release" | sha256sum -c -
+mkdir "$work/pack"
+echo config_version=5 > "$work/pack/project.godot"
+run_godot --path "$work/pack" --script "$PWD/tools/android/pack_party.gd" -- "$PWD"
+
 jar=${APKTOOL_JAR:-$work/apktool.jar}
 if [[ ! -f "$jar" ]]; then
     curl --http1.1 --retry 3 -fsSL -o "$work/apktool.jar" \
@@ -31,6 +39,17 @@ echo "56d59c524fc764263ba8d345754d8daf55b1887818b15cd3b594f555d249e2db  $jar" | 
 apktool=(java -Xmx2g -jar "$jar")
 app="$work/app"
 "${apktool[@]}" d -s -p "$work/framework" -o "$app" "$work/game.apk"
+mv "$work/pack/tv_frames" "$app/assets/"
+python3 - "$release" "$app" <<'PYLIB'
+import sys
+from pathlib import Path
+from zipfile import ZipFile
+
+with ZipFile(sys.argv[1]) as release:
+    for abi in ("arm64-v8a", "armeabi-v7a"):
+        name = f"lib/{abi}/libgodot_android.so"
+        (Path(sys.argv[2]) / name).write_bytes(release.read(name))
+PYLIB
 # Godot 4.4.1 can miss surfaceDestroyed + surfaceCreated during a long
 # frame. Latch destruction until GLThread consumes it under its lock,
 # skipping stale swaps and using the existing EGL release/recreate path.
@@ -109,18 +128,25 @@ PY
 "$bt/apksigner" verify --verbose --print-certs "$work/signed.apk"
 "$bt/zipalign" -c -p 4 "$work/signed.apk"
 "$bt/aapt2" dump badging "$work/signed.apk"
-python3 - "$work/game.apk" "$work/signed.apk" <<'PY'
+python3 - "$work/game.apk" "$work/signed.apk" "$release" "$app" <<'PY'
 import sys
 from zipfile import ZipFile
 
-with ZipFile(sys.argv[1]) as source, ZipFile(sys.argv[2]) as final:
+with ZipFile(sys.argv[1]) as source, ZipFile(sys.argv[2]) as final, ZipFile(sys.argv[3]) as release:
+    from pathlib import Path
+    packs = Path(sys.argv[4]) / "assets/tv_frames"
+    for path in packs.rglob("*.res"):
+        if final.read(str(path.relative_to(sys.argv[4]))) != path.read_bytes():
+            sys.exit(f"Changed party strip: {path}")
+    final.getinfo("assets/tv_frames/assets/sprites/jobs/mage/victory.png.res")
     for entry in source.infolist():
         if entry.filename == "classes2.dex":
             if b"mSurfaceLost" not in final.read(entry.filename):
                 sys.exit("Missing GLThread surface fix")
             continue
         if entry.filename.startswith(("assets/", "lib/", "classes")):
-            if final.getinfo(entry.filename).CRC != entry.CRC:
+            expected = release.getinfo(entry.filename) if entry.filename.endswith("/libgodot_android.so") else entry
+            if final.getinfo(entry.filename).CRC != expected.CRC:
                 sys.exit("Changed payload: " + entry.filename)
     for abi in ("arm64-v8a", "armeabi-v7a"):
         final.getinfo(f"lib/{abi}/libgodot_android.so")

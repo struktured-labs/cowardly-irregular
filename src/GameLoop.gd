@@ -10,70 +10,89 @@ const CharacterCreationScreenClass = preload("res://src/ui/CharacterCreationScre
 const CustomizationScript = preload("res://src/character/CharacterCustomization.gd")
 const TitleScreenClass = preload("res://src/ui/TitleScreen.gd")
 
-const HarmoniaVillageRes = preload("res://src/maps/villages/HarmoniaVillage.tscn")
-const WhisperingCaveRes = preload("res://src/maps/dungeons/WhisperingCave.tscn")
-const TavernInteriorScript = preload("res://src/maps/interiors/TavernInterior.gd")
-const InnInteriorScript = preload("res://src/maps/interiors/InnInterior.gd")
-const ScripturaPlazaScript = preload("res://src/maps/villages/ScripturaPlaza.gd")
-const ScripturaGuildInteriorScript = preload("res://src/maps/interiors/ScripturaGuildInterior.gd")
-const ScripturaBookshopInteriorScript = preload("res://src/maps/interiors/ScripturaBookshopInterior.gd")
-const ShopInteriorScript = preload("res://src/maps/interiors/ShopInterior.gd")
-const BlacksmithInteriorScript = preload("res://src/maps/interiors/BlacksmithInterior.gd")
-const HarmoniaChapelInteriorScript = preload("res://src/maps/interiors/HarmoniaChapelInterior.gd")
-const HarmoniaCartographerInteriorScript = preload("res://src/maps/interiors/HarmoniaCartographerInterior.gd")
-const EldertreeGraftingHouseInteriorScript = preload("res://src/maps/interiors/EldertreeGraftingHouseInterior.gd")
-const IronhavenStrikeRegistryInteriorScript = preload("res://src/maps/interiors/IronhavenStrikeRegistryInterior.gd")
-const FrostholdMeltwaterClockInteriorScript = preload("res://src/maps/interiors/FrostholdMeltwaterClockInterior.gd")
-const SandriftRainLedgerInteriorScript = preload("res://src/maps/interiors/SandriftRainLedgerInterior.gd")
-const MapleGarageSaleInteriorScript = preload("res://src/maps/interiors/MapleGarageSaleInterior.gd")
-const BrasstonRedundancyArchiveInteriorScript = preload("res://src/maps/interiors/BrasstonRedundancyArchiveInterior.gd")
-const RivetRowIncidentBoardInteriorScript = preload("res://src/maps/interiors/RivetRowIncidentBoardInterior.gd")
-const NodePrimeCacheInteriorScript = preload("res://src/maps/interiors/NodePrimeCacheInterior.gd")
-const GrimhollowLanternDebtInteriorScript = preload("res://src/maps/interiors/GrimhollowLanternDebtInterior.gd")
-const HarmoniaLibraryInteriorScript = preload("res://src/maps/interiors/HarmoniaLibraryInterior.gd")
-const EldertreeHollowTreeInteriorScript = preload("res://src/maps/interiors/EldertreeHollowTreeInterior.gd")
-const FrostholdWardenHutInteriorScript = preload("res://src/maps/interiors/FrostholdWardenHutInterior.gd")
-const SandriftGlassmakerInteriorScript = preload("res://src/maps/interiors/SandriftGlassmakerInterior.gd")
-const GrimhollowWitchHutInteriorScript = preload("res://src/maps/interiors/GrimhollowWitchHutInterior.gd")
-const IronhavenWatchtowerInteriorScript = preload("res://src/maps/interiors/IronhavenWatchtowerInterior.gd")
-const MapleHeightsArcadeInteriorScript = preload("res://src/maps/interiors/MapleHeightsArcadeInterior.gd")
-const BrasstonClockworkLoftInteriorScript = preload("res://src/maps/interiors/BrasstonClockworkLoftInterior.gd")
-const RivetRowUnionHallInteriorScript = preload("res://src/maps/interiors/RivetRowUnionHallInterior.gd")
-const NodePrimeDaemonLoungeInteriorScript = preload("res://src/maps/interiors/NodePrimeDaemonLoungeInterior.gd")
-const VertexThresholdInteriorScript = preload("res://src/maps/interiors/VertexThresholdInterior.gd")
 const RebalanceDaemonScript = preload("res://src/llm/RebalanceDaemon.gd")
-const FrostholdVillageScript = preload("res://src/maps/villages/FrostholdVillage.gd")
-const EldertreeVillageScript = preload("res://src/maps/villages/EldertreeVillage.gd")
-const GrimhollowVillageScript = preload("res://src/maps/villages/GrimhollowVillage.gd")
-const SandriftVillageScript = preload("res://src/maps/villages/SandriftVillage.gd")
-const IronhavenVillageScript = preload("res://src/maps/villages/IronhavenVillage.gd")
-const MapleHeightsVillageScript = preload("res://src/maps/villages/MapleHeightsVillage.gd")
-const MapleStripMallScript = preload("res://src/maps/villages/MapleStripMall.gd")
-const MapleCommunityCenterInteriorScript = preload("res://src/maps/interiors/MapleCommunityCenterInterior.gd")
-const EnrichmentAnnexInteriorScript = preload("res://src/maps/interiors/EnrichmentAnnexInterior.gd")
-const BrasstonVillageScript = preload("res://src/maps/villages/BrasstonVillage.gd")
-const RivetRowVillageScript = preload("res://src/maps/villages/RivetRowVillage.gd")
-const NodePrimeVillageScript = preload("res://src/maps/villages/NodePrimeVillage.gd")
-const VertexVillageScript = preload("res://src/maps/villages/VertexVillage.gd")
-const IceDragonCaveScript = preload("res://src/maps/dungeons/IceDragonCave.gd")
-const ShadowDragonCaveScript = preload("res://src/maps/dungeons/ShadowDragonCave.gd")
-const LightningDragonCaveScript = preload("res://src/maps/dungeons/LightningDragonCave.gd")
-const FireDragonCaveScript = preload("res://src/maps/dungeons/FireDragonCave.gd")
-const AssemblyCoreScript = preload("res://src/maps/dungeons/AssemblyCore.gd")
-const RivetRowTunnelsScript = preload("res://src/maps/dungeons/RivetRowTunnels.gd")
-const RootProcessScript = preload("res://src/maps/dungeons/RootProcess.gd")
-const NullChamberScript = preload("res://src/maps/dungeons/NullChamber.gd")
-const SuburbanUndergroundScript = preload("res://src/maps/dungeons/SuburbanUnderground.gd")
-const CastleHarmoniaScript = preload("res://src/maps/dungeons/CastleHarmonia.gd")
-const SteampunkMechanismScript = preload("res://src/maps/dungeons/SteampunkMechanism.gd")
-const VertexApexScript = preload("res://src/maps/dungeons/VertexApex.gd")
-const VertexAntechamberScript = preload("res://src/maps/dungeons/VertexAntechamber.gd")
-const ContrarianDepthsScript = preload("res://src/maps/dungeons/ContrarianDepths.gd")
-const SteampunkOverworldScript = preload("res://src/exploration/SteampunkOverworld.gd")
-const SuburbanOverworldScript = preload("res://src/exploration/SuburbanOverworld.gd")
-const IndustrialOverworldScript = preload("res://src/exploration/IndustrialOverworld.gd")
-const FuturisticOverworldScript = preload("res://src/exploration/FuturisticOverworld.gd")
-const AbstractOverworldScript = preload("res://src/exploration/AbstractOverworld.gd")
+
+# Keep desktop/web eager loading. Android only needs the maps visited in
+# this session. Retain each after first use to avoid recompiling on return.
+const MAP_PATHS := {
+	"HarmoniaVillageRes": "res://src/maps/villages/HarmoniaVillage.tscn",
+	"WhisperingCaveRes": "res://src/maps/dungeons/WhisperingCave.tscn",
+	"TavernInteriorScript": "res://src/maps/interiors/TavernInterior.gd",
+	"InnInteriorScript": "res://src/maps/interiors/InnInterior.gd",
+	"ScripturaPlazaScript": "res://src/maps/villages/ScripturaPlaza.gd",
+	"ScripturaGuildInteriorScript": "res://src/maps/interiors/ScripturaGuildInterior.gd",
+	"ScripturaBookshopInteriorScript": "res://src/maps/interiors/ScripturaBookshopInterior.gd",
+	"ShopInteriorScript": "res://src/maps/interiors/ShopInterior.gd",
+	"BlacksmithInteriorScript": "res://src/maps/interiors/BlacksmithInterior.gd",
+	"HarmoniaChapelInteriorScript": "res://src/maps/interiors/HarmoniaChapelInterior.gd",
+	"HarmoniaCartographerInteriorScript": "res://src/maps/interiors/HarmoniaCartographerInterior.gd",
+	"EldertreeGraftingHouseInteriorScript": "res://src/maps/interiors/EldertreeGraftingHouseInterior.gd",
+	"IronhavenStrikeRegistryInteriorScript": "res://src/maps/interiors/IronhavenStrikeRegistryInterior.gd",
+	"FrostholdMeltwaterClockInteriorScript": "res://src/maps/interiors/FrostholdMeltwaterClockInterior.gd",
+	"SandriftRainLedgerInteriorScript": "res://src/maps/interiors/SandriftRainLedgerInterior.gd",
+	"MapleGarageSaleInteriorScript": "res://src/maps/interiors/MapleGarageSaleInterior.gd",
+	"BrasstonRedundancyArchiveInteriorScript": "res://src/maps/interiors/BrasstonRedundancyArchiveInterior.gd",
+	"RivetRowIncidentBoardInteriorScript": "res://src/maps/interiors/RivetRowIncidentBoardInterior.gd",
+	"NodePrimeCacheInteriorScript": "res://src/maps/interiors/NodePrimeCacheInterior.gd",
+	"GrimhollowLanternDebtInteriorScript": "res://src/maps/interiors/GrimhollowLanternDebtInterior.gd",
+	"HarmoniaLibraryInteriorScript": "res://src/maps/interiors/HarmoniaLibraryInterior.gd",
+	"EldertreeHollowTreeInteriorScript": "res://src/maps/interiors/EldertreeHollowTreeInterior.gd",
+	"FrostholdWardenHutInteriorScript": "res://src/maps/interiors/FrostholdWardenHutInterior.gd",
+	"SandriftGlassmakerInteriorScript": "res://src/maps/interiors/SandriftGlassmakerInterior.gd",
+	"GrimhollowWitchHutInteriorScript": "res://src/maps/interiors/GrimhollowWitchHutInterior.gd",
+	"IronhavenWatchtowerInteriorScript": "res://src/maps/interiors/IronhavenWatchtowerInterior.gd",
+	"MapleHeightsArcadeInteriorScript": "res://src/maps/interiors/MapleHeightsArcadeInterior.gd",
+	"BrasstonClockworkLoftInteriorScript": "res://src/maps/interiors/BrasstonClockworkLoftInterior.gd",
+	"RivetRowUnionHallInteriorScript": "res://src/maps/interiors/RivetRowUnionHallInterior.gd",
+	"NodePrimeDaemonLoungeInteriorScript": "res://src/maps/interiors/NodePrimeDaemonLoungeInterior.gd",
+	"VertexThresholdInteriorScript": "res://src/maps/interiors/VertexThresholdInterior.gd",
+	"FrostholdVillageScript": "res://src/maps/villages/FrostholdVillage.gd",
+	"EldertreeVillageScript": "res://src/maps/villages/EldertreeVillage.gd",
+	"GrimhollowVillageScript": "res://src/maps/villages/GrimhollowVillage.gd",
+	"SandriftVillageScript": "res://src/maps/villages/SandriftVillage.gd",
+	"IronhavenVillageScript": "res://src/maps/villages/IronhavenVillage.gd",
+	"MapleHeightsVillageScript": "res://src/maps/villages/MapleHeightsVillage.gd",
+	"MapleStripMallScript": "res://src/maps/villages/MapleStripMall.gd",
+	"MapleCommunityCenterInteriorScript": "res://src/maps/interiors/MapleCommunityCenterInterior.gd",
+	"EnrichmentAnnexInteriorScript": "res://src/maps/interiors/EnrichmentAnnexInterior.gd",
+	"BrasstonVillageScript": "res://src/maps/villages/BrasstonVillage.gd",
+	"RivetRowVillageScript": "res://src/maps/villages/RivetRowVillage.gd",
+	"NodePrimeVillageScript": "res://src/maps/villages/NodePrimeVillage.gd",
+	"VertexVillageScript": "res://src/maps/villages/VertexVillage.gd",
+	"IceDragonCaveScript": "res://src/maps/dungeons/IceDragonCave.gd",
+	"ShadowDragonCaveScript": "res://src/maps/dungeons/ShadowDragonCave.gd",
+	"LightningDragonCaveScript": "res://src/maps/dungeons/LightningDragonCave.gd",
+	"FireDragonCaveScript": "res://src/maps/dungeons/FireDragonCave.gd",
+	"AssemblyCoreScript": "res://src/maps/dungeons/AssemblyCore.gd",
+	"RivetRowTunnelsScript": "res://src/maps/dungeons/RivetRowTunnels.gd",
+	"RootProcessScript": "res://src/maps/dungeons/RootProcess.gd",
+	"NullChamberScript": "res://src/maps/dungeons/NullChamber.gd",
+	"SuburbanUndergroundScript": "res://src/maps/dungeons/SuburbanUnderground.gd",
+	"CastleHarmoniaScript": "res://src/maps/dungeons/CastleHarmonia.gd",
+	"SteampunkMechanismScript": "res://src/maps/dungeons/SteampunkMechanism.gd",
+	"VertexApexScript": "res://src/maps/dungeons/VertexApex.gd",
+	"VertexAntechamberScript": "res://src/maps/dungeons/VertexAntechamber.gd",
+	"ContrarianDepthsScript": "res://src/maps/dungeons/ContrarianDepths.gd",
+	"SteampunkOverworldScript": "res://src/exploration/SteampunkOverworld.gd",
+	"SuburbanOverworldScript": "res://src/exploration/SuburbanOverworld.gd",
+	"IndustrialOverworldScript": "res://src/exploration/IndustrialOverworld.gd",
+	"FuturisticOverworldScript": "res://src/exploration/FuturisticOverworld.gd",
+	"AbstractOverworldScript": "res://src/exploration/AbstractOverworld.gd",
+}
+static var _maps: Dictionary = {}
+
+
+static func _static_init() -> void:
+	if not OS.has_feature("android"):
+		for key in MAP_PATHS:
+			_map_resource(key)
+
+
+static func _map_resource(key: String):
+	if not _maps.has(key):
+		_maps[key] = load(MAP_PATHS[key])
+	return _maps[key]
+
 
 enum LoopState {
 	TITLE,
@@ -5228,7 +5247,7 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 		"tavern_interior":
 			exploration_scene = _create_tavern_scene()
 		"inn_interior":
-			exploration_scene = InnInteriorScript.new()
+			exploration_scene = _map_resource("InnInteriorScript").new()
 		"shop_interior_item":
 			exploration_scene = _create_shop_interior(0)
 		"shop_interior_black_magic":
@@ -5238,121 +5257,121 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 		"shop_interior_blacksmith":
 			exploration_scene = _create_shop_interior(3)
 		"blacksmith_interior":
-			exploration_scene = BlacksmithInteriorScript.new()
+			exploration_scene = _map_resource("BlacksmithInteriorScript").new()
 		"scriptura_plaza":
-			exploration_scene = ScripturaPlazaScript.new()
+			exploration_scene = _map_resource("ScripturaPlazaScript").new()
 		"scriptura_guild":
-			exploration_scene = ScripturaGuildInteriorScript.new()
+			exploration_scene = _map_resource("ScripturaGuildInteriorScript").new()
 		"scriptura_bookshop":
-			exploration_scene = ScripturaBookshopInteriorScript.new()
+			exploration_scene = _map_resource("ScripturaBookshopInteriorScript").new()
 		"harmonia_chapel":
-			exploration_scene = HarmoniaChapelInteriorScript.new()
+			exploration_scene = _map_resource("HarmoniaChapelInteriorScript").new()
 		"harmonia_library":
-			exploration_scene = HarmoniaLibraryInteriorScript.new()
+			exploration_scene = _map_resource("HarmoniaLibraryInteriorScript").new()
 		"harmonia_cartographer":
-			exploration_scene = HarmoniaCartographerInteriorScript.new()
+			exploration_scene = _map_resource("HarmoniaCartographerInteriorScript").new()
 		"eldertree_hollow":
-			exploration_scene = EldertreeHollowTreeInteriorScript.new()
+			exploration_scene = _map_resource("EldertreeHollowTreeInteriorScript").new()
 		"eldertree_grafting_house":
-			exploration_scene = EldertreeGraftingHouseInteriorScript.new()
+			exploration_scene = _map_resource("EldertreeGraftingHouseInteriorScript").new()
 		"frosthold_warden_hut":
-			exploration_scene = FrostholdWardenHutInteriorScript.new()
+			exploration_scene = _map_resource("FrostholdWardenHutInteriorScript").new()
 		"frosthold_meltwater_clock":
-			exploration_scene = FrostholdMeltwaterClockInteriorScript.new()
+			exploration_scene = _map_resource("FrostholdMeltwaterClockInteriorScript").new()
 		"sandrift_glassmaker":
-			exploration_scene = SandriftGlassmakerInteriorScript.new()
+			exploration_scene = _map_resource("SandriftGlassmakerInteriorScript").new()
 		"sandrift_rain_ledger":
-			exploration_scene = SandriftRainLedgerInteriorScript.new()
+			exploration_scene = _map_resource("SandriftRainLedgerInteriorScript").new()
 		"grimhollow_witch_hut":
-			exploration_scene = GrimhollowWitchHutInteriorScript.new()
+			exploration_scene = _map_resource("GrimhollowWitchHutInteriorScript").new()
 		"grimhollow_lantern_debt":
-			exploration_scene = GrimhollowLanternDebtInteriorScript.new()
+			exploration_scene = _map_resource("GrimhollowLanternDebtInteriorScript").new()
 		"ironhaven_watchtower":
-			exploration_scene = IronhavenWatchtowerInteriorScript.new()
+			exploration_scene = _map_resource("IronhavenWatchtowerInteriorScript").new()
 		"ironhaven_strike_registry":
-			exploration_scene = IronhavenStrikeRegistryInteriorScript.new()
+			exploration_scene = _map_resource("IronhavenStrikeRegistryInteriorScript").new()
 		"maple_heights_arcade":
-			exploration_scene = MapleHeightsArcadeInteriorScript.new()
+			exploration_scene = _map_resource("MapleHeightsArcadeInteriorScript").new()
 		"maple_garage_sale":
-			exploration_scene = MapleGarageSaleInteriorScript.new()
+			exploration_scene = _map_resource("MapleGarageSaleInteriorScript").new()
 		"maple_heights_strip_mall":
-			exploration_scene = MapleStripMallScript.new()
+			exploration_scene = _map_resource("MapleStripMallScript").new()
 		"maple_community_center":
-			exploration_scene = MapleCommunityCenterInteriorScript.new()
+			exploration_scene = _map_resource("MapleCommunityCenterInteriorScript").new()
 		"enrichment_annex":
-			exploration_scene = EnrichmentAnnexInteriorScript.new()
+			exploration_scene = _map_resource("EnrichmentAnnexInteriorScript").new()
 		"brasston_clockwork_loft":
-			exploration_scene = BrasstonClockworkLoftInteriorScript.new()
+			exploration_scene = _map_resource("BrasstonClockworkLoftInteriorScript").new()
 		"brasston_redundancy_archive":
-			exploration_scene = BrasstonRedundancyArchiveInteriorScript.new()
+			exploration_scene = _map_resource("BrasstonRedundancyArchiveInteriorScript").new()
 		"rivet_row_union_hall":
-			exploration_scene = RivetRowUnionHallInteriorScript.new()
+			exploration_scene = _map_resource("RivetRowUnionHallInteriorScript").new()
 		"rivet_row_incident_board":
-			exploration_scene = RivetRowIncidentBoardInteriorScript.new()
+			exploration_scene = _map_resource("RivetRowIncidentBoardInteriorScript").new()
 		"node_prime_daemon_lounge":
-			exploration_scene = NodePrimeDaemonLoungeInteriorScript.new()
+			exploration_scene = _map_resource("NodePrimeDaemonLoungeInteriorScript").new()
 		"node_prime_cache":
-			exploration_scene = NodePrimeCacheInteriorScript.new()
+			exploration_scene = _map_resource("NodePrimeCacheInteriorScript").new()
 		"vertex_threshold":
-			exploration_scene = VertexThresholdInteriorScript.new()
+			exploration_scene = _map_resource("VertexThresholdInteriorScript").new()
 		"frosthold_village":
-			exploration_scene = FrostholdVillageScript.new()
+			exploration_scene = _map_resource("FrostholdVillageScript").new()
 		"eldertree_village":
-			exploration_scene = EldertreeVillageScript.new()
+			exploration_scene = _map_resource("EldertreeVillageScript").new()
 		"grimhollow_village":
-			exploration_scene = GrimhollowVillageScript.new()
+			exploration_scene = _map_resource("GrimhollowVillageScript").new()
 		"sandrift_village":
-			exploration_scene = SandriftVillageScript.new()
+			exploration_scene = _map_resource("SandriftVillageScript").new()
 		"ironhaven_village":
-			exploration_scene = IronhavenVillageScript.new()
+			exploration_scene = _map_resource("IronhavenVillageScript").new()
 		"ice_dragon_cave":
-			exploration_scene = _create_dragon_cave_from_script(IceDragonCaveScript)
+			exploration_scene = _create_dragon_cave_from_script(_map_resource("IceDragonCaveScript"))
 		"shadow_dragon_cave":
-			exploration_scene = _create_dragon_cave_from_script(ShadowDragonCaveScript)
+			exploration_scene = _create_dragon_cave_from_script(_map_resource("ShadowDragonCaveScript"))
 		"lightning_dragon_cave":
-			exploration_scene = _create_dragon_cave_from_script(LightningDragonCaveScript)
+			exploration_scene = _create_dragon_cave_from_script(_map_resource("LightningDragonCaveScript"))
 		"fire_dragon_cave":
-			exploration_scene = _create_dragon_cave_from_script(FireDragonCaveScript)
+			exploration_scene = _create_dragon_cave_from_script(_map_resource("FireDragonCaveScript"))
 		"backwards_warren":
-			exploration_scene = _create_dragon_cave_from_script(ContrarianDepthsScript)
+			exploration_scene = _create_dragon_cave_from_script(_map_resource("ContrarianDepthsScript"))
 		"assembly_core":
-			exploration_scene = _create_dragon_cave_from_script(AssemblyCoreScript)
+			exploration_scene = _create_dragon_cave_from_script(_map_resource("AssemblyCoreScript"))
 		"rivet_row_tunnels":
-			exploration_scene = _create_dragon_cave_from_script(RivetRowTunnelsScript)
+			exploration_scene = _create_dragon_cave_from_script(_map_resource("RivetRowTunnelsScript"))
 		"root_process":
-			exploration_scene = _create_dragon_cave_from_script(RootProcessScript)
+			exploration_scene = _create_dragon_cave_from_script(_map_resource("RootProcessScript"))
 		"null_chamber":
-			exploration_scene = _create_dragon_cave_from_script(NullChamberScript)
+			exploration_scene = _create_dragon_cave_from_script(_map_resource("NullChamberScript"))
 		"suburban_underground":
-			exploration_scene = _create_dragon_cave_from_script(SuburbanUndergroundScript)
+			exploration_scene = _create_dragon_cave_from_script(_map_resource("SuburbanUndergroundScript"))
 		"castle_harmonia":
-			exploration_scene = _create_dragon_cave_from_script(CastleHarmoniaScript)
+			exploration_scene = _create_dragon_cave_from_script(_map_resource("CastleHarmoniaScript"))
 		"steampunk_mechanism":
-			exploration_scene = _create_dragon_cave_from_script(SteampunkMechanismScript)
+			exploration_scene = _create_dragon_cave_from_script(_map_resource("SteampunkMechanismScript"))
 		"vertex_apex":
-			exploration_scene = _create_dragon_cave_from_script(VertexApexScript)
+			exploration_scene = _create_dragon_cave_from_script(_map_resource("VertexApexScript"))
 		"vertex_antechamber":
-			exploration_scene = _create_dragon_cave_from_script(VertexAntechamberScript)
+			exploration_scene = _create_dragon_cave_from_script(_map_resource("VertexAntechamberScript"))
 		"steampunk_overworld":
-			exploration_scene = SteampunkOverworldScript.new()
+			exploration_scene = _map_resource("SteampunkOverworldScript").new()
 		"suburban_overworld":
-			exploration_scene = SuburbanOverworldScript.new()
+			exploration_scene = _map_resource("SuburbanOverworldScript").new()
 		"industrial_overworld":
-			exploration_scene = IndustrialOverworldScript.new()
+			exploration_scene = _map_resource("IndustrialOverworldScript").new()
 		"futuristic_overworld":
-			exploration_scene = FuturisticOverworldScript.new()
+			exploration_scene = _map_resource("FuturisticOverworldScript").new()
 		"abstract_overworld":
-			exploration_scene = AbstractOverworldScript.new()
+			exploration_scene = _map_resource("AbstractOverworldScript").new()
 		"maple_heights_village":
-			exploration_scene = MapleHeightsVillageScript.new()
+			exploration_scene = _map_resource("MapleHeightsVillageScript").new()
 		"brasston_village":
-			exploration_scene = BrasstonVillageScript.new()
+			exploration_scene = _map_resource("BrasstonVillageScript").new()
 		"rivet_row_village":
-			exploration_scene = RivetRowVillageScript.new()
+			exploration_scene = _map_resource("RivetRowVillageScript").new()
 		"node_prime_village":
-			exploration_scene = NodePrimeVillageScript.new()
+			exploration_scene = _map_resource("NodePrimeVillageScript").new()
 		"vertex_village":
-			exploration_scene = VertexVillageScript.new()
+			exploration_scene = _map_resource("VertexVillageScript").new()
 		_:
 			exploration_scene = OverworldSceneRes.instantiate()
 
@@ -5443,7 +5462,9 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 		SoundManager.set_night_ambience(night_now and outdoor_scene)
 
 	# Pre-warm common area sprites in background (deferred to not block scene setup)
-	call_deferred("_prewarm_area_sprites")
+	# Procedural stand-ins cost seconds on TV even when artist sheets win.
+	if not OS.has_feature("android"):
+		call_deferred("_prewarm_area_sprites")
 
 	# Fire the gated story cutscene ON the freshly-built map (see top-of-function note) — director owns state/locks from here; finish path light-resumes via _resume_exploration_after_cutscene.
 	if pending_story_cutscene != "":
@@ -7072,12 +7093,12 @@ func _get_terrain_for_map(map_id: String) -> String:
 
 func _create_village_scene() -> Node:
 	"""Create Harmonia Village scene (the starter village, extends BaseVillage)."""
-	return HarmoniaVillageRes.instantiate()
+	return _map_resource("HarmoniaVillageRes").instantiate()
 
 
 func _create_cave_scene() -> Node:
 	"""Create Whispering Cave scene and restore floor state"""
-	var cave_scene = WhisperingCaveRes.instantiate()
+	var cave_scene = _map_resource("WhisperingCaveRes").instantiate()
 	if _current_cave_floor > 1 and "current_floor" in cave_scene:
 		cave_scene.current_floor = _current_cave_floor
 		cave_scene.set_meta("restoring_floor", true)  # the cave must not override the floor it is being restored to
@@ -7175,7 +7196,7 @@ func _create_dragon_cave(script_path: String) -> Node:
 
 
 func _create_dragon_cave_from_script(script_res: GDScript) -> Node:
-	"""Create a dragon cave scene from a preloaded script and restore floor state"""
+	"""Create a dragon cave scene from its script and restore floor state"""
 	var cave_scene = script_res.new()
 	if _current_cave_floor > 1 and "current_floor" in cave_scene:
 		cave_scene.current_floor = _current_cave_floor
@@ -7186,7 +7207,7 @@ func _create_dragon_cave_from_script(script_res: GDScript) -> Node:
 
 func _create_tavern_scene() -> Node:
 	"""Create The Dancing Lantern tavern interior scene"""
-	return TavernInteriorScript.new()
+	return _map_resource("TavernInteriorScript").new()
 
 
 func _create_shop_interior(shop_type_value: int) -> Node:
@@ -7197,7 +7218,7 @@ func _create_shop_interior(shop_type_value: int) -> Node:
 	The scene self-themes (palette, decoration, NPCs) from this value; its NAME and
 	KEEPER come from the VillageShop the player walked up to.
 	"""
-	var scene = ShopInteriorScript.new()
+	var scene = _map_resource("ShopInteriorScript").new()
 	scene.shop_type = shop_type_value
 	# The village authored a name and a keeper on the shop you walked up to; use them.
 	var pending_name := _pending_shop_name

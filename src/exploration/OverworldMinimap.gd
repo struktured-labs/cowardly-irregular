@@ -341,7 +341,7 @@ func update(player_pos: Vector2) -> void:
 
 	# Pulse objective marker
 	if _objective_dot:
-		_pulse_time += 0.05
+		_pulse_time += 3.0 * get_process_delta_time()
 		var alpha = 0.4 + 0.6 * abs(sin(_pulse_time * 3.0))
 		_objective_dot.color = Color(OBJECTIVE_COLOR.r, OBJECTIVE_COLOR.g, OBJECTIVE_COLOR.b, alpha)
 
