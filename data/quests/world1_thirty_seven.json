@@ -27,12 +27,12 @@
       {"speaker": "Mage", "text": "The answer's in the Scriptweaver's Guild, if it's anywhere: the restricted stacks, filed under something misleading. Getting in will cost a favor. With academics it always does.", "theme": "mage"}
     ],
     "ready_to_turn_in": [
-      {"speaker": "Guild Scholar", "text": "My book! Where was — no. Don't tell me. The palace district. It's always the palace district. Nobody in that wing has ever respected a due date.", "theme": "villager"}
+      {"speaker": "Scholar-Adept Quill", "text": "My book! Where was — no. Don't tell me. The palace district. It's always the palace district. Nobody in that wing has ever respected a due date.", "theme": "villager"}
     ],
     "complete": [
-      {"speaker": "Guild Scholar", "text": "As promised. The record of the ancient post. It predates the capital's founding — predates every recorded history of the region. Someone put a guardian there before there was anything to guard.", "theme": "villager"},
-      {"speaker": "Guild Scholar", "text": "There's a note in the margin. Older ink. It reads: 'The post was designed. By whom: unclear. Purpose: to measure those who pass. Not to stop them.'", "theme": "villager"},
-      {"speaker": "Guild Scholar", "text": "I've read that note a hundred times. 'Designed.' Strange word for a guardpost. Take the record — and this research pass. You strike me as people who will find something worth translating.", "theme": "villager"}
+      {"speaker": "Scholar-Adept Quill", "text": "As promised. The record of the ancient post. It predates the capital's founding — predates every recorded history of the region. Someone put a guardian there before there was anything to guard.", "theme": "villager"},
+      {"speaker": "Scholar-Adept Quill", "text": "There's a note in the margin. Older ink. It reads: 'The post was designed. By whom: unclear. Purpose: to measure those who pass. Not to stop them.'", "theme": "villager"},
+      {"speaker": "Scholar-Adept Quill", "text": "I've read that note a hundred times. 'Designed.' Strange word for a guardpost. Take the record — and this research pass. You strike me as people who will find something worth translating.", "theme": "villager"}
     ]
   },
   "objectives": [
