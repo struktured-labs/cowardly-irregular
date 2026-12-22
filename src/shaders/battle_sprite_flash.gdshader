@@ -48,8 +48,13 @@ void fragment() {
 			base.rgb = mix(base.rgb, lit * v_modulate.rgb, accent_amount);
 		}
 	}
-	base.rgb = mix(base.rgb, flash_color.rgb, flash_amount * flash_color.a);
-	float n = hash21(floor(UV * dissolve_grid));
-	base.a *= step(dissolve_amount, n);
+	// Idle sprites skip the flash and dissolve math: every battler carries this material, every frame (Android TV fill)
+	if (flash_amount > 0.0) {
+		base.rgb = mix(base.rgb, flash_color.rgb, flash_amount * flash_color.a);
+	}
+	if (dissolve_amount > 0.0) {
+		float n = hash21(floor(UV * dissolve_grid));
+		base.a *= step(dissolve_amount, n);
+	}
 	COLOR = base;
 }

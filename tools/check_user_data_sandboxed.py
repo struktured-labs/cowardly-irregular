@@ -523,6 +523,16 @@ def selftest():
         _outside = [x for x in _all if not (x.startswith("tools/"))]
         check("the derived corpus reaches OUTSIDE tools/", len(_outside) > 0, True)
         check("  ...and it is derived, not a glob", "ls-files" in open(__file__).read(), True)
+        # The Android build ran an unsandboxed --import, export and --script (2026-12-22), and its godot
+        # line spans continuations behind systemd-run, nice and env. If a rewrite takes that line out of
+        # EDITOR_CLASS's sight ("$GODOT" --headless), the sweep above stays green, so pin the file itself.
+        _apk = "tools/build_android_tv.sh"
+        check("the Android build script is in the corpus", _apk in _all, True)
+        f, o, dec, _ = audit([_apk])
+        check("  ...its one godot line is SEEN, and sandboxed", (len(f), o, dec), (0, 1, 0))
+        _src = open(_apk, encoding="utf-8").read()
+        f, o, dec, _ = audit([w("apk.sh", re.sub(r'XDG_DATA_HOME="[^"]*" godot', "godot", _src))])
+        check("  ...and FLAGGED once its XDG_DATA_HOME is gone", len(f), 1)
 
         # a declaration must be able to name a FILE, not only a line fragment.
         # SYNTHETIC since 2026-10-15: EXEMPT is empty, and this pins the MECHANISM rather than

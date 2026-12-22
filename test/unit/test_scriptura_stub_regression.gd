@@ -21,7 +21,7 @@ func test_gameloop_dispatches_the_three_scriptura_maps() -> void:
 	assert_true(g.contains("\"scriptura_plaza\":"), "GameLoop must dispatch scriptura_plaza")
 	assert_true(g.contains("\"scriptura_guild\":"), "GameLoop must dispatch scriptura_guild")
 	assert_true(g.contains("\"scriptura_bookshop\":"), "GameLoop must dispatch scriptura_bookshop")
-	assert_true(g.contains("ScripturaPlazaScript = preload"), "plaza preload present")
+	assert_true(g.contains("\"ScripturaPlazaScript\": \"res://"), "plaza preload present")
 
 
 func test_interiors_are_interior_type_plaza_is_village_type() -> void:

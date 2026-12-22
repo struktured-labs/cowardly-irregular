@@ -1,5 +1,5 @@
 extends RefCounted
-## GameLoop's own map dispatch, read from source: {"table": {map_id: res path}, "unresolved": [map ids whose arm names no preloaded scene]}.
+## GameLoop's own map dispatch, read from source: {"table": {map_id: res path}, "unresolved": [map ids whose arm names no scene]}.
 
 const GAMELOOP := "res://src/GameLoop.gd"
 
@@ -8,6 +8,9 @@ static func read() -> Dictionary:
 	var src := FileAccess.get_file_as_string(GAMELOOP)
 	var consts := {}
 	for m in RegEx.create_from_string('(?m)^const (\\w+)\\s*=\\s*preload\\("([^"]+)"\\)').search_all(src):
+		consts[m.get_string(1)] = m.get_string(2)
+	# Maps load through GameLoop.MAP_PATHS, so its rows name them too.
+	for m in RegEx.create_from_string('(?m)^\\t"(\\w+)":\\s*"(res://[^"]+)"').search_all(src):
 		consts[m.get_string(1)] = m.get_string(2)
 	var lines := src.split("\n")
 	var start := -1

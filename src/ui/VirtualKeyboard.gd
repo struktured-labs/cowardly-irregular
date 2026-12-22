@@ -429,10 +429,10 @@ func _input(event: InputEvent) -> void:
 	# Holding never deleted a second character on a keyboard, and a pad emits no echo at all.
 	# The repeat is real now and lives in _process; it only ever DELETES (see _backspace_step).
 	elif event.is_action_pressed("ui_cancel"):
-		if input_text.length() > 0:
+		if input_text.length() > 0 and not event.has_meta("android_back"):
 			_backspace_step()
 		else:
-			# Cancel if text is empty
+			# Android Back cancels without erasing the text.
 			SoundManager.play_ui("menu_close")
 			cancelled.emit()
 		get_viewport().set_input_as_handled()

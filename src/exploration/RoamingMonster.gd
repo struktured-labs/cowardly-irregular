@@ -455,9 +455,10 @@ func _place_mood_tell() -> void:
 func _tick_anim(delta: float) -> void:
 	_anim_timer += delta
 	if _anim_timer >= 1.0 / ANIM_FPS:
-		_anim_timer -= 1.0 / ANIM_FPS
+		var steps := floori(_anim_timer * ANIM_FPS)
+		_anim_timer -= steps / ANIM_FPS
 		if _dir != Vector2.ZERO or _state == 2:
-			_anim_frame = (_anim_frame + 1) % _cols
+			_anim_frame = (_anim_frame + steps) % _cols
 		else:
 			_anim_frame = 0
 		_apply_frame(_row, _anim_frame)

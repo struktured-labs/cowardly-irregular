@@ -63,7 +63,7 @@ func test_arcade_exit_returns_to_maple_heights() -> void:
 
 func test_game_loop_routes_maple_heights_arcade() -> void:
 	var src := _read(GAME_LOOP)
-	assert_true(src.contains("MapleHeightsArcadeInteriorScript = preload"),
+	assert_true(src.contains("\"MapleHeightsArcadeInteriorScript\": \"res://"),
 		"GameLoop must preload the arcade script")
 	assert_true(src.contains("\"maple_heights_arcade\":"),
 		"GameLoop scene routing must include maple_heights_arcade")

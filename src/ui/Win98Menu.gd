@@ -304,6 +304,9 @@ func _ready() -> void:
 func _on_input_device_changed(_connected: bool) -> void:
 	if is_instance_valid(self) and not _is_closing:
 		_update_hint_bar()
+		# The ability list's "Zoom" chip and its card's "Back" name a button too; re-derive them with the bar.
+		if is_ability_list() and _tooltip_label and is_instance_valid(_tooltip_label):
+			_update_tooltip()
 
 
 var _nav_repeat := MenuRepeat.new(PackedStringArray(["ui_up", "ui_down"]))

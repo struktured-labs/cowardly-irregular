@@ -742,14 +742,15 @@ func _try_load_layered_backdrop() -> bool:
 		var sp := Sprite2D.new()
 		sp.texture = tex
 		sp.centered = false
-		sp.position = origin
 		sp.scale = Vector2(_layered_scale, _layered_scale)
 		var frames := int(layer.get("frames", 1))
 		var drift := float(layer.get("drift", 0.0))
+		var drawn := drawn_region(tex, native, frames, drift)
+		sp.region_enabled = true
+		sp.region_rect = drawn
+		sp.position = origin + Vector2(0.0 if drift != 0.0 or frames > 1 else drawn.position.x, drawn.position.y) * _layered_scale
 		if drift != 0.0:
 			sp.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-			sp.region_enabled = true
-			sp.region_rect = Rect2(Vector2.ZERO, native)
 		elif frames > 1:
 			sp.hframes = frames
 		root.add_child(sp)
@@ -765,6 +766,22 @@ func _try_load_layered_backdrop() -> bool:
 	_sky_base_modulate = tint
 	_using_artist_backdrop = true
 	return true
+
+
+## The part of a layer that has pixels: a mostly-clear layer drawn whole costs a full screen of fill per frame (Android TV, cowir-main 37305).
+static func drawn_region(tex: Texture2D, native: Vector2, frames: int, drift: float) -> Rect2:
+	var full := Rect2(Vector2.ZERO, Vector2(native.x * maxi(frames, 1), native.y) if drift == 0.0 else native)
+	var img: Image = tex.get_image() if tex else null
+	if img == null or img.is_empty():
+		return full
+	if img.is_compressed():
+		img.decompress()
+	var used := Rect2(img.get_used_rect())
+	if not used.has_area():
+		return full
+	if drift != 0.0 or frames > 1:
+		return Rect2(0.0, used.position.y, full.size.x, used.size.y)
+	return used
 
 
 ## Drift moves whole native pixels and frame strips step at their fps, so nothing shimmers between pixels.

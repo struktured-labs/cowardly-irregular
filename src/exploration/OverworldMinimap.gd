@@ -82,7 +82,16 @@ const SHORT_NAMES: Dictionary = {
 	# destination whatever its key says. Named generically because the key (from_industrial) describes
 	# where you arrive FROM, and I did not want to invent a place name from a spawn key.
 	"from_industrial": "Portal",
+	# Each later world's masterite dungeon: these keys are the dungeon's exit spawn, which lands on its door, so they mark the door.
+	"from_underground": "Under",
+	"from_mechanism": "Mechanism",
+	"from_assembly": "Core",
+	"from_root": "Root",
+	"catalog": "Null",
 }
+
+## The W2-W6 dungeon doors above; their keys name none of "cave"/"dragon", so _get_dot_type would colour them as villages.
+const DUNGEON_DOOR_KEYS: Array[String] = ["from_underground", "from_mechanism", "from_assembly", "from_root", "catalog"]
 
 
 func setup(parent: Node, player: Node2D, map_w: int, map_h: int, tile_size: int, transitions: Dictionary) -> void:
@@ -214,7 +223,7 @@ static func _get_dot_type(key: String) -> String:
 		return "castle"
 	if "dragon" in key:
 		return "dragon"
-	if "cave" in key:
+	if "cave" in key or key in DUNGEON_DOOR_KEYS:
 		return "cave"
 	if "village" in key or "entrance" in key:
 		return "village"
@@ -341,7 +350,7 @@ func update(player_pos: Vector2) -> void:
 
 	# Pulse objective marker
 	if _objective_dot:
-		_pulse_time += 0.05
+		_pulse_time += 3.0 * get_process_delta_time()
 		var alpha = 0.4 + 0.6 * abs(sin(_pulse_time * 3.0))
 		_objective_dot.color = Color(OBJECTIVE_COLOR.r, OBJECTIVE_COLOR.g, OBJECTIVE_COLOR.b, alpha)
 

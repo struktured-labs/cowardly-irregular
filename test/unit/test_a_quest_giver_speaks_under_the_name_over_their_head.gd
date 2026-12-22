@@ -35,6 +35,10 @@ func _nameplate(npc_id: String, sources: Array) -> String:
 		var hits := decl.search_all((src as String).substr(0, m.get_start()))
 		if hits.size() > 0:
 			return hits[-1].get_string(1)
+		## Interiors build theirs by hand: quill.npc_name = "Scholar-Adept Quill".
+		var named := RegEx.create_from_string("\\b" + m.get_string(1) + "\\.npc_name\\s*=\\s*\"([^\"]+)\"").search_all((src as String).substr(0, m.get_start()))
+		if named.size() > 0:
+			return named[-1].get_string(1)
 	return ""
 
 
@@ -92,3 +96,49 @@ func test_the_rule_sees_a_giver_with_two_names() -> void:
 	assert_eq(_two_names(q.call("Trude"), titled).size(), 0, "a short form inside the nameplate passes")
 	assert_eq(_two_names(q.call(""), src).size(), 0, "an offer opening in narration is not judged")
 	assert_eq(_two_names({"q": {"giver": {"npc_id": "board"}, "dialogue": {"offer": [{"speaker": "X", "text": "."}]}}}, src).size(), 0, "a giver no map spawns by _create_npc is not judged")
+
+
+const PARTY := ["Fighter", "Cleric", "Mage", "Rogue", "Bard"]
+## Hidden behind another name on purpose: the hand-in is where the Clock Repairman says who he is.
+const ALIASED := ["cornelius_hartwick"]
+
+
+## Every other line a quest NPC speaks: the giver's, and the hand-in's by whoever the last step sends you to. 2026-12-22.
+func _strays(quests: Dictionary, sources: Array) -> Array:
+	var out: Array = []
+	var plates := {}
+	for qid in quests:
+		var q: Dictionary = quests[qid]
+		var giver := str(q.get("giver", {}).get("npc_id", ""))
+		var steps: Array = q.get("objectives", [])
+		var last := str((steps[-1] as Dictionary).get("target_npc", "")) if not steps.is_empty() else ""
+		var dlg: Dictionary = q.get("dialogue", {})
+		for key in dlg:
+			var hand_in: bool = key == "ready_to_turn_in" or str(key).begins_with("complete")
+			var who := last if hand_in and last != "" else giver
+			if not plates.has(who):
+				plates[who] = _norm(_nameplate(who, sources))
+			var plate: String = plates[who]
+			if plate == "" or ALIASED.has(who) or not (dlg[key] is Array):
+				continue
+			for l in dlg[key]:
+				var raw := str((l as Dictionary).get("speaker", "")) if l is Dictionary else ""
+				var said := _norm(raw)
+				if said == "" or PARTY.has(raw) or plate.contains(said) or said.contains(plate):
+					continue
+				var msg := "%s.%s: the nameplate says '%s', the line is spoken by '%s'" % [qid, key, plate, said]
+				if not out.has(msg):
+					out.append(msg)
+	return out
+
+
+func test_every_quest_line_is_spoken_under_the_name_over_their_head() -> void:
+	var quests := {}
+	for f in DirAccess.get_files_at(QUEST_DIR):
+		if f.ends_with(".json"):
+			quests[f] = JSON.parse_string(FileAccess.get_file_as_string(QUEST_DIR + f))
+	var spaths: Array = []
+	_files(SRC_DIR, ".gd", spaths)
+	var sources: Array = spaths.map(func(p): return FileAccess.get_file_as_string(p)).filter(func(s): return s.contains(".npc_id"))
+	assert_eq(_nameplate("guild_scholar_scriptura", sources), "Scholar-Adept Quill", "CONTROL: a hand-built interior NPC's nameplate is found")
+	assert_eq(_strays(quests, sources), [], "quest lines spoken under a name the NPC does not carry")

@@ -22,6 +22,7 @@ WORKFLOW when that test goes red for a sheet you drew:
   1. python3 tools/monster_facing_audit.py contact <id>      (renders EVERY animation frame -- idle, attack, hit, dead -- AS BATTLE FLIPS IT)
   2. LOOK at it. Every frame must face right, the death frames too. If a frame faces the wrong way:
         python3 tools/monster_facing_audit.py mirror <id> <frame> [<frame> ...]    (bakes a per-frame mirror, once)
+     Say <animation>:<frame> (hit:0) when the monster has a second file; artist (T2/T3) files are refused.
   3. python3 tools/monster_facing_audit.py declare <id> left|right|front     (writes drawn_facing + the review pin)
   4. git add the PNG, python3 tools/update_artist_ledger.py (the sprite ledger pins the bytes too).
 Never `pin` blind: the pin is the claim that somebody looked.
@@ -48,7 +49,22 @@ def save(m):
 
 
 def png_sha(entry) -> str:
-    return hashlib.sha256((ROOT / entry["path"].replace("res://", "")).read_bytes()).hexdigest()
+    return file_sha(entry["path"])
+
+
+def file_sha(res_path: str) -> str:
+    return hashlib.sha256((ROOT / res_path.replace("res://", "")).read_bytes()).hexdigest()
+
+
+def anim_path(entry, anim) -> str:
+    """Exactly HybridSpriteLoader.animation_sheet_path: an animation's own "path" wins over the row's."""
+    own = str(entry.get("animations", {}).get(anim, {}).get("path", ""))
+    return own or entry.get("path", "")
+
+
+def own_sheet_anims(entry) -> list:
+    """Animations cut from a file other than the row's (goblin hit/dead live in goblin_reactions.png)."""
+    return sorted(a for a in entry.get("animations", {}) if anim_path(entry, a) != entry.get("path", ""))
 
 
 def flip_for(entry) -> bool:
@@ -73,40 +89,96 @@ def problems(m) -> list:
             out.append(f"{k}: flip_h={e['flip_h']} disagrees with drawn_facing={f}")
         if e.get("facing_reviewed") != png_sha(e):
             out.append(f"{k}: its PNG changed since facing was reviewed (or was never reviewed)")
+        for a in own_sheet_anims(e):
+            if e["animations"][a].get("facing_reviewed") != file_sha(anim_path(e, a)):
+                out.append(f"{k}/{a}: its own PNG changed since facing was reviewed (or was never reviewed)")
     return out
 
 
 def table(m):
     print(f"{'id':36} {'drawn':6} {'flip':5} {'frame_h':7} reviewed")
     for k, e in sorted(m["monster_sheets"].items()):
-        rv = "yes" if e.get("facing_reviewed") == png_sha(e) else "NO"
+        stale = [a for a in own_sheet_anims(e) if e["animations"][a].get("facing_reviewed") != file_sha(anim_path(e, a))]
+        rv = "yes" if e.get("facing_reviewed") == png_sha(e) and not stale else "NO"
         print(f"{k:36} {str(e.get('drawn_facing')):6} {str(flip_for(e)):5} {e.get('frame_height'):<7} {rv}")
 
 
-def frames_of(e):
+def frames_of(e, res_path=None):
     from PIL import Image
-    im = Image.open(ROOT / e["path"].replace("res://", "")).convert("RGBA")
+    im = Image.open(ROOT / (res_path or e["path"]).replace("res://", "")).convert("RGBA")
     fw, fh = e["frame_width"], e["frame_height"]
     cols = max(1, im.width // fw)
     return im, fw, fh, cols
 
 
-def mirror(m, sid, idx):
-    from PIL import Image, ImageOps
+def mirror_target(sid, e, spec) -> tuple:
+    """"hit:0" or "3" -> (sheet res path, frame). Exits rather than guess which file a frame number means.
+
+    goblin's hit frame 0 is in goblin_reactions.png and its idle frame 0 is in Leo's goblin.png, so a bare "0" is two
+    different pictures. Before 2026-12-22 it always meant the row's sheet: it would have rewritten the artist's file."""
+    anim, _, num = spec.rpartition(":")
+    if not num.isdigit() or (":" in spec and anim not in e.get("animations", {})):
+        sys.exit(f"{sid}: {spec!r} is not <frame> or <animation>:<frame>; animations: {', '.join(e.get('animations', {}))}")
+    i = int(num)
+    cells = [(p, l.split("+")) for p, f, l in contact_cells(e) if f == i and (not anim or anim in l.split("+"))]
+    cells = [c for c in cells if not anim or c[0] == anim_path(e, anim)]
+    if not cells:
+        sys.exit(f"{sid}: no animation plays frame {spec}")
+    if len(cells) > 1:
+        sys.exit(f"{sid}: frame {i} is in more than one file; say which: "
+                 + ", ".join(f"{l[0]}:{i} ({Path(p).name})" for p, l in cells))
+    return cells[0][0], i
+
+
+def mirror(m, sid, specs):
+    from PIL import ImageOps
     e = m["monster_sheets"][sid]
-    done = set(e.get("facing_baked_frames", []))
-    if done & set(idx):
-        sys.exit(f"{sid}: frames {sorted(done & set(idx))} are already mirrored; mirroring twice puts them back")
-    im, fw, fh, cols = frames_of(e)
-    for i in idx:
-        c, r = i % cols, i // cols
-        box = (c * fw, r * fh, (c + 1) * fw, (r + 1) * fh)
-        im.paste(ImageOps.mirror(im.crop(box)), box)
-    im.save(ROOT / e["path"].replace("res://", ""))
-    e["facing_baked_frames"] = sorted(done | set(idx))
-    e.pop("facing_reviewed", None)
+    if not specs:
+        sys.exit(f"{sid}: name at least one frame to mirror")
+    want = {}
+    for spec in specs:
+        path, i = mirror_target(sid, e, spec)
+        want.setdefault(path, set()).add(i)
+    # Every refusal comes before the first write, so a refused call changes nothing.
+    holders = {}   # the manifest dicts that carry a file's review pin and its list of mirrored frames
+    for path, idx in want.items():
+        on_row = path == e["path"]
+        holders[path] = [e] if on_row else [e["animations"][a] for a in own_sheet_anims(e) if anim_path(e, a) == path]
+        tiers = {h.get("tier", e.get("tier")) for h in holders[path]}
+        if tiers & {"T2", "T3"}:
+            sys.exit(f"{sid}: {Path(path).name} is artist art ({'/'.join(sorted(map(str, tiers)))}); it is never edited here. "
+                     "Ask the artist, or change drawn_facing if the whole sheet faces the other way")
+        done = {i for h in holders[path] for i in h.get("facing_baked_frames", [])}
+        if done & idx:
+            sys.exit(f"{sid}: frames {sorted(done & idx)} of {Path(path).name} are already mirrored; "
+                     "mirroring twice puts them back")
+    for path, idx in want.items():
+        im, fw, fh, cols = frames_of(e, path)
+        for i in idx:
+            c, r = i % cols, i // cols
+            box = (c * fw, r * fh, (c + 1) * fw, (r + 1) * fh)
+            im.paste(ImageOps.mirror(im.crop(box)), box)
+        im.save(ROOT / path.replace("res://", ""))
+        for h in holders[path]:
+            h["facing_baked_frames"] = sorted(set(h.get("facing_baked_frames", [])) | idx)
+            h.pop("facing_reviewed", None)
+        print(f"{sid}: mirrored frames {sorted(idx)} of {Path(path).name}; now declare it again")
     save(m)
-    print(f"{sid}: mirrored frames {idx}; now declare it again")
+
+
+def contact_cells(e) -> list:
+    """[(sheet res path, frame, "idle+hit"), ...]: every frame any animation names, cut from THAT animation's sheet.
+
+    Row-sheet frames come first, then each own-sheet file's. Before this, an animation with its own "path" was cut from
+    the row's PNG, so `contact goblin` showed Leo's idle where the AI hit and dead frames are (2026-12-20)."""
+    named = {}
+    for anim, rng in e.get("animations", {}).items():
+        lo = int(rng.get("start", 0))
+        hi = int(rng.get("end", lo))
+        for i in range(lo, hi + 1):
+            named.setdefault((anim_path(e, anim), i), []).append(anim)
+    order = lambda key: (key[0] != e.get("path", ""), key[0], key[1])
+    return [(p, i, "+".join(named[(p, i)])) for p, i in sorted(named, key=order)]
 
 
 def contact_frames(e) -> list:
@@ -115,13 +187,7 @@ def contact_frames(e) -> list:
     It used to render idle start/end + attack start/end only. Death and hit frames were never on the sheet, so a pass
     that looked at every contact render still left Glacius, Umbraxis and Voltharion dying facing AWAY from the party
     (main's 12-01 facing pass; fixed on #456). Whatever battle can play is what a reviewer has to see."""
-    named = {}
-    for anim, rng in e.get("animations", {}).items():
-        lo = int(rng.get("start", 0))
-        hi = int(rng.get("end", lo))
-        for i in range(lo, hi + 1):
-            named.setdefault(i, []).append(anim)
-    return [(i, "+".join(named[i])) for i in sorted(named)]
+    return [(i, label) for p, i, label in contact_cells(e) if p == e.get("path", "")]
 
 
 def contact(m, ids):
@@ -129,21 +195,25 @@ def contact(m, ids):
     out = ROOT / "tmp" / "facing_contact.png"
     out.parent.mkdir(exist_ok=True)
     size, head, label = 128, 14, 12
-    rows = [(sid, contact_frames(m["monster_sheets"][sid])) for sid in ids]
+    rows = [(sid, contact_cells(m["monster_sheets"][sid])) for sid in ids]
     width = max(4, max((len(fr) for _, fr in rows), default=4))
     row_h = head + size + label
     c = Image.new("RGBA", (size * width, row_h * len(rows)), (70, 70, 80, 255))
     d = ImageDraw.Draw(c)
     for row, (sid, picks) in enumerate(rows):
         e = m["monster_sheets"][sid]
-        im, fw, fh, cols = frames_of(e)
+        sheets = {p: frames_of(e, p) for p in {p for p, _, _ in picks}}
         y = row * row_h
-        for k, (i, anims) in enumerate(picks):
+        for k, (p, i, anims) in enumerate(picks):
+            im, fw, fh, cols = sheets[p]
+            tag = f"{i} {anims}"
+            if p != e["path"]:
+                tag = f"{anims.split('+')[0]}:{i} own file"   # what `mirror` takes
             f = im.crop(((i % cols) * fw, (i // cols) * fh, (i % cols + 1) * fw, (i // cols + 1) * fh))
             if flip_for(e):
                 f = ImageOps.mirror(f)
             c.alpha_composite(f.resize((size, size), Image.NEAREST), (k * size, y + head))
-            d.text((k * size + 2, y + head + size), f"{i} {anims}"[:20], fill=(200, 220, 255, 255))
+            d.text((k * size + 2, y + head + size), tag[:20], fill=(200, 220, 255, 255))
         d.text((2, y), f"{sid} as battle flips it (drawn_facing={e.get('drawn_facing')}): EVERY frame must face RIGHT, dead too",
                fill=(255, 255, 0, 255))
     c.save(out)
@@ -165,13 +235,98 @@ def selftest():
     lab = dict(contact_frames(shared))
     check("a frame shared by attack, hit and dead is drawn once and says so", lab.get(10) == "attack+hit+dead")
     check("a one-frame animation (no end) is still drawn", [i for i, _ in contact_frames({"animations": {"dead": {"start": 5}}})] == [5])
+    own = {"path": "res://row.png", "animations": {"idle": {"start": 0, "end": 1},
+           "hit": {"start": 0, "end": 0, "path": "res://own.png"}, "dead": {"start": 1, "path": "res://own.png"}}}
+    cells = contact_cells(own)
+    check("an animation with its own path is cut from that file, not from the row's",
+          [(p, i) for p, i, _ in cells] == [("res://row.png", 0), ("res://row.png", 1), ("res://own.png", 0), ("res://own.png", 1)])
+    check("a row frame and an own-file frame with the same index are two cells, not one shared label",
+          dict(((p, i), l) for p, i, l in cells)[("res://row.png", 0)] == "idle")
+    check("contact_frames stays the row sheet's frames only", [i for i, _ in contact_frames(own)] == [0, 1])
     m = load()
+    users = [(sid, a) for sid, e in m["monster_sheets"].items() for a in own_sheet_anims(e)]
+    check(f"CONTROL: the real manifest has {len(users)} animation(s) on their own sheet, so the own-file path is exercised",
+          len(users) > 0)
+    check("on the real manifest every own-sheet animation renders from its own file",
+          all(anim_path(m["monster_sheets"][sid], a) in {p for p, _, l in contact_cells(m["monster_sheets"][sid]) if a in l.split("+")}
+              for sid, a in users))
     old_pick_misses = [sid for sid, e in m["monster_sheets"].items()
                        if {i for i, a in contact_frames(e) if "dead" in a.split("+")} -
                        {int(e["animations"].get(k, {}).get(x, -1)) for k in ("idle", "attack") for x in ("start", "end")}]
     check(f"CONTROL: on the real manifest the old 4-frame pick hid a death frame on {len(old_pick_misses)} of "
           f"{len(m['monster_sheets'])} sheets (so this render matters)", len(old_pick_misses) > 0)
+    selftest_mirror(check)
     sys.exit(1 if fails else 0)
+
+
+def selftest_mirror(check):
+    """Runs the real mirror() on a scratch project, never on the repo's own art."""
+    global ROOT, MANIFEST
+    import copy, tempfile
+    from PIL import Image
+    real = (ROOT, MANIFEST)
+    (ROOT / "tmp").mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=ROOT / "tmp") as d:
+        try:
+            ROOT = Path(d)
+            MANIFEST = ROOT / "data" / "sprite_manifest.json"
+            MANIFEST.parent.mkdir()
+
+            def fresh(row_tier="T1"):
+                for name in ("row", "own"):
+                    im = Image.new("RGBA", (8, 4))
+                    im.putpixel((0, 0), (255, 0, 0, 255))   # frame 0, left edge
+                    im.putpixel((4, 0), (0, 255, 0, 255))   # frame 1, left edge
+                    im.save(ROOT / f"{name}.png")
+                own = lambda i: {"start": i, "end": i, "path": "res://own.png", "tier": "T1", "facing_reviewed": "x"}
+                e = {"path": "res://row.png", "frame_width": 4, "frame_height": 4, "tier": row_tier, "facing_reviewed": "x",
+                     "animations": {"idle": {"start": 0, "end": 0}, "attack": {"start": 1, "end": 1}, "hit": own(0), "dead": own(1)}}
+                return {"monster_sheets": {"m": e}}
+
+            def run(m, *specs):
+                before = {n: file_sha(f"res://{n}.png") for n in ("row", "own")}
+                try:
+                    mirror(m, "m", list(specs))
+                    said = ""
+                except SystemExit as ex:
+                    said = str(ex.code)
+                return said, {n for n in before if file_sha(f"res://{n}.png") != before[n]}
+
+            m = fresh()
+            said, moved = run(m, "0")
+            check("mirror refuses a bare frame number that two files share, and touches neither", bool(said) and not moved)
+            check("  and its refusal names both ways to say it", "idle:0" in said and "hit:0" in said)
+
+            m = fresh("T2")
+            said, moved = run(m, "hit:0")
+            check("mirror hit:0 flips the animation's own file and leaves an artist's row sheet alone", not said and moved == {"own"})
+            im = Image.open(ROOT / "own.png")
+            check("  only that frame moved", im.getpixel((3, 0))[0] == 255 and im.getpixel((4, 0))[1] == 255)
+            a = m["monster_sheets"]["m"]["animations"]
+            check("  every animation on that file loses its review pin; the row keeps its own",
+                  "facing_reviewed" not in a["hit"] and "facing_reviewed" not in a["dead"]
+                  and m["monster_sheets"]["m"].get("facing_reviewed") == "x")
+            said, moved = run(m, "hit:0")
+            check("  mirroring it a second time is refused", "already mirrored" in said and not moved)
+
+            said, moved = run(fresh("T2"), "idle:0")
+            check("mirror refuses an artist (T2) sheet", "artist" in said and not moved)
+            said, moved = run(fresh("T3"), "hit:0", "idle:0")
+            check("a refusal on one frame leaves the others unmirrored too", bool(said) and not moved)
+            said, moved = run(fresh(), "hit:1")
+            check("a frame the animation does not play is refused", bool(said) and not moved)
+
+            m = fresh()
+            said, moved = run(m, "idle:0", "attack:1")
+            check("row frames still mirror by name, and are recorded on the row",
+                  not said and moved == {"row"} and m["monster_sheets"]["m"].get("facing_baked_frames") == [0, 1])
+            m = fresh()
+            for k in ("hit", "dead"):
+                del m["monster_sheets"]["m"]["animations"][k]
+            said, moved = run(m, "0")
+            check("a bare number still works on a monster with one sheet", not said and moved == {"row"})
+        finally:
+            ROOT, MANIFEST = real
 
 
 def main(argv):
@@ -190,10 +345,13 @@ def main(argv):
         e = m["monster_sheets"][sid]
         e["drawn_facing"] = f
         e["facing_reviewed"] = png_sha(e)
+        for a in own_sheet_anims(e):
+            e["animations"][a]["facing_reviewed"] = file_sha(anim_path(e, a))
+            print(f"{sid}/{a}: own sheet pinned to {e['animations'][a]['facing_reviewed'][:12]}")
         save(m)
         print(f"{sid}: drawn_facing={f}, pinned to {e['facing_reviewed'][:12]}")
     elif cmd == "mirror":
-        mirror(m, argv[2], [int(x) for x in argv[3:]])
+        mirror(m, argv[2], argv[3:])
     elif cmd == "contact":
         contact(m, argv[2:])
     elif cmd in ("selftest", "--selftest"):

@@ -39,6 +39,13 @@
       "He has his notebook back. Good. He'll be explaining every page of it to a clock by now."
     ]
   },
+  "helpers_after_complete": {
+    "cornelius_hartwick": [
+      "I've been reading my notebook. I was a better engineer than I remembered, and a worse speller.",
+      "Still clocks, still the other name. But I know whose hands these are again. That helps with the small screws.",
+      "Flux missed me, did he? Out loud? Don't tell him I heard. He'd have to retire a second time."
+    ]
+  },
   "objectives": [
     {
       "step": 1,

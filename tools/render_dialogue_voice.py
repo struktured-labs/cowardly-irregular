@@ -190,7 +190,7 @@ def _manifest_sfx(repo: Path) -> dict:
 
 
 # A re-cast replaces only the take; the line, its respelling and its description stay as recorded.
-RECAST_FIELDS = ("source_sha", "seed", "whisper_heard", "gain_db", "voice", "voice_gender", "model")
+RECAST_FIELDS = ("source_sha", "seed", "whisper_heard", "whisper_score", "gain_db", "voice", "voice_gender", "model")
 
 
 def recast_record(rec: dict, existing: str, sfx: dict, say: str = "") -> dict:
@@ -584,7 +584,12 @@ def spoken_form(text: str) -> str:
     return s
 
 
-def duration_ok(text: str, dur: float) -> bool:
+BARK_MAX_SEC = 1.75  # test_a_boss_barks_in_battle's cap on a boss bark; a selftest arm holds the two together
+
+
+def duration_ok(text: str, dur: float, key: str = "") -> bool:
+    if re.match(r"boss_line_.+_bark_", key) and dur > BARK_MAX_SEC:
+        return False
     words = word_count(text)
     # Comfortable spoken rate is ~2.5–4.5 words/sec, plus a little tail.
     lo = max(MIN_SEC, words * 0.16)
@@ -985,7 +990,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
                 continue
             sc = score_take(line, spoken, heard)
             seeds_heard.append(heard)
-            ok_len = duration_ok(line, dur)
+            ok_len = duration_ok(line, dur, key)
             t_lufs, t_peak = loudness(wav_path)
             need = 99.0 if t_lufs is None else target - t_lufs
             ok_loud = t_lufs is not None and short_of_target(t_lufs, t_peak, target) <= LOUD_TOLERANCE_DB
@@ -1137,7 +1142,7 @@ def manifest_entry(r: dict) -> dict:
         "seed": r["seed"],
         "whisper_heard": r["whisper_heard"],
         "gain_db": r["gain_db"],
-    }
+    } | ({"whisper_score": round(float(r["whisper_score"]), 3)} if "whisper_score" in r else {})
 
 
 def current_heard(repo: Path, entry: dict, cached: dict) -> str | None:
@@ -1638,6 +1643,15 @@ def wordless_lines(sfx: dict) -> list:
     """Keys of recorded, uncleared takes of a wordless line: only an ear can judge them, so they are listed apart from BELOW BAR."""
     return sorted(k for k, e in sfx.items() if isinstance(e, dict) and e.get("line") and e.get("whisper_heard")
                   and not heard_ok(e) and wordless(str(e.get("spoken") or e["line"])))
+
+
+NUMERIC_FIELDS = ("seed", "whisper_score", "gain_db")
+
+
+def numeric_field_errors(sfx: dict) -> list:
+    """(key, field, value) for a recorded number stored as anything but a number: the 26 Pyrroth takes of 9997c9f56 held "1.0" and "7" as text, so a numeric read would have broken on them. None stays legal: an ElevenLabs take has no seed."""
+    return sorted((k, f, e[f]) for k, e in sfx.items() if isinstance(e, dict) for f in NUMERIC_FIELDS
+                  if f in e and e[f] is not None and (isinstance(e[f], bool) or not isinstance(e[f], (int, float))))
 
 
 _NONVERBAL_TRIM = ".,!?;:~-()[]{}<>\"'* "
@@ -2466,13 +2480,19 @@ def _listen_page_case() -> bool:
                 and page.startswith("<!DOCTYPE html>") and '<meta charset="utf-8">' in page[:200])
 
 
+def audit_text(e: dict) -> str:
+    """The rendering a take is judged against, as score_take does: a respelled take heard as its line ("Yesss." heard "Yes.") is audited against the line; LINE ONLY lists it for an ear instead."""
+    spoken, line, heard = str(e.get("spoken") or ""), str(e["line"]), str(e["whisper_heard"])
+    return line if not spoken or score_heard(line, heard) > score_heard(spoken, heard) else spoken
+
+
 def audit_manifest(sfx: dict, pron: dict = None, base: dict = None) -> list:
     """Every recorded line with a look-alike credit: lines with a different-sounding word first, homophone-only lines last."""
     rows = []
     for key, e in sfx.items():
         if not (isinstance(e, dict) and e.get("whisper_heard") and e.get("line")):
             continue
-        pairs = look_alikes(e.get("spoken") or e["line"], e["whisper_heard"])
+        pairs = look_alikes(audit_text(e), e["whisper_heard"])
         if pairs:
             rows.append({"key": key, "pairs": pairs, "weakest": min(p[2] for p in pairs), "heard": e["whisper_heard"]})
     for r in rows:
@@ -2891,6 +2911,12 @@ def selftest() -> int:
                                            {"queue": ["K Y UW1"], "cue": ["K Y UW1"], "bread": ["B R EH1 D"], "brain": ["B R EY1 N"]})] == ["b", "a"]),
         ("without a dictionary no line is marked homophones-only",
          not any(r["homophones_only"] for r in audit_manifest({"a": {"line": "The queue is yours.", "whisper_heard": "The cue is yours."}}, {}))),
+        ("a respelled take heard as its line is audited against the line, as score_take judges it; one heard as its respelling still is not",
+         sorted(r["key"] for r in audit_manifest({"y": {"line": "Yes.", "spoken": "Yesss.", "whisper_heard": "Yes."},
+                                             "s": {"line": "Sincere.", "spoken": "Swayed.", "whisper_heard": "Suede."},
+                                             "p": {"line": "An ember wyrm.", "whisper_heard": "An ember worm."}}, {})) == ["p", "s"]
+         and audit_text({"line": "Yes.", "spoken": "Yesss.", "whisper_heard": "Yes."}) == "Yes."
+         and audit_text({"line": "Sincere.", "spoken": "Swayed.", "whisper_heard": "Suede."}) == "Swayed."),
         ("a 404 naming a missing voice file says copy the tracked ref, and only a bare 404 blames the closed dev route",
          explain_404("x.wav", "Predefined voice file 'x.wav' not found.", True).startswith("the TTS server has no x.wav")
          and "copy voice_refs/x.wav (tracked" in explain_404("x.wav", "Predefined voice file 'x.wav' not found.", True)
@@ -3022,6 +3048,12 @@ def selftest() -> int:
              {"e": {"line": "...", "whisper_heard": "Mm-hmm"}, "d": {"line": "\u2014", "whisper_heard": "Uh", "source_sha": "x1", "listened_ok": "x1"},
               "w": {"line": "Hm.", "whisper_heard": "Ha ha."}})
          and wordless("...") and wordless(" \u2014 ") and not wordless("Hm.") and not wordless("44") and not wordless("Ça")),
+        ("a seed, score or gain stored as text (or as a bool) is NOT A NUMBER; real numbers, a null seed and absent fields pass",
+         numeric_field_errors({"t": {"seed": "7", "whisper_score": "1.0", "gain_db": -2.0}, "b": {"whisper_score": True},
+                               "n": {"seed": 42, "whisper_score": 1.0, "gain_db": 0}, "e": {"seed": None}, "a": {"line": "Go."}, "x": "not an entry"})
+         == [("b", "whisper_score", True), ("t", "seed", "7"), ("t", "whisper_score", "1.0")]),
+        ("the shipped manifest stores every recorded seed, score and gain as a number",
+         numeric_field_errors(_manifest_sfx(REPO)) == []),
         ("a pure squeak plays as the SFX; a squeak with words, or a squeak-like word, does not",
          all(plays_as_sfx(t) for t in ("SQUEAK.", "Squeeeak!", "*squeak*", "SQUEAK SQUEAK!", "Squeak?!", "'SQUEAK.'", "Cave Rat King: SQUEAK."))
          and not any(plays_as_sfx(t) for t in ("Squeak! Mine!", "Cheese it!", "Squeaky.", "Squawk!", "Speak.", "...", ""))),
@@ -3093,6 +3125,13 @@ def selftest() -> int:
          len(recast_keeps([{"key": "k", "line": "Hi.", "recast": True, "whisper_score": 0.5}], {"k": None})[0]) == 1),
         ("a new line is applied even when the key already exists in olds",
          len(recast_keeps([{"key": "k", "line": "Hi.", "whisper_score": 0.5}], {"k": "Hi."})[0]) == 1),
+        ("a boss bark over the battle test's cap is too long, though the same line spoken elsewhere is not",
+         not duration_ok("Ow-ow-ow!", 2.08, "boss_line_lightning_dragon_bark_big_hit_0") and duration_ok("Ow-ow-ow!", 1.41, "boss_line_lightning_dragon_bark_big_hit_0")
+         and duration_ok("Ow-ow-ow!", 2.08, "boss_line_lightning_dragon_3") and duration_ok("Ow-ow-ow!", 2.08)),
+        ("the bark cap is the battle test's own number",
+         re.findall(r"get_length\(\) > ([0-9.]+)", (REPO / "test/unit/test_a_boss_barks_in_battle.gd").read_text()) == [str(BARK_MAX_SEC)]),
+        ("the renderer judges a take's length by its key",
+         (lambda u: "duration_ok(line, dur, key)" in u[u.find("\ndef render_jobs("):u.find("\ndef ", u.find("\ndef render_jobs(") + 1)])(Path(__file__).read_text())),
         ("a bark audit with a take to transcribe finds Whisper first", _bark_heard_runtime()[0]),
         ("a bark audit served from its cache needs no Whisper", _bark_heard_runtime()[1]),
         ("a bark audit cut off keeps what it already heard", _bark_cache_survives_a_cut()),
@@ -3254,6 +3293,12 @@ def selftest() -> int:
                    take_cache_name("k", 7, {**m, "delivery": {"exaggeration": 0.5}}, "twenty"),
                    take_cache_name("k", 42, m, "twenty"), take_cache_name("j", 7, m, "twenty")}) == 6)(
              {"voice": "the_calibrant.wav", "delivery": {"exaggeration": 0.35}})),
+        ("a re-take writes its own whisper_score over the old take's, and a take without one leaves no score behind",
+         recast_entry({"line": "L", "whisper_heard": "Ow. Ow.", "whisper_score": 0.8}, manifest_entry(
+             {"key": "k", "speaker": "S", "scene": "x", "line": "L", "source_sha": "a", "voice": "v", "voice_gender": "male", "model": "m",
+              "seed": 42, "whisper_heard": "OW! OW! OW!", "whisper_score": 0.99987, "gain_db": -2.0}))["whisper_score"] == 1.0
+         and "whisper_score" not in manifest_entry({"key": "k", "speaker": "S", "scene": "x", "line": "L", "source_sha": "a", "voice": "v",
+                                                    "voice_gender": "male", "model": "m", "seed": 42, "whisper_heard": "L", "gain_db": 0.0})),
         ("render_jobs names every cached take through take_cache_name, never by key and seed alone",
          (lambda src: "take_cache_name(key, seed, meta, spoken)" in src and "_s{seed}" not in src)(__import__("inspect").getsource(render_jobs))),
         ("a boss take's source_sha hashes its line, as the recorded ones do",
@@ -3373,6 +3418,8 @@ def main() -> int:
         sfx_only = sorted(k for k, e in sfx.items() if isinstance(e, dict) and e.get("line") and e.get("whisper_heard") and plays_as_sfx(str(e["line"])))
         if sfx_only:
             print(f"{len(sfx_only)} recorded line(s) play rat_king_squeak instead of their clip, so no take of theirs is judged: {', '.join(sfx_only)}")
+        for k, f, v in numeric_field_errors(sfx):
+            print(f"NOT A NUMBER  {k:41}  {f}={v!r}  (a recorded {f} must be a number, not text)")
         for k in wordless_lines(sfx):
             print(f"WORDLESS   {k:44}  {sfx[k].get('spoken') or sfx[k]['line']!r:.60}  | heard: {sfx[k]['whisper_heard'][:60]}  (no word to score; listen, then --cleared KEY)")
         for k in line_only_lines(sfx):
