@@ -299,7 +299,7 @@ static func outcome_line(trigger: String, status: String, proposal: Dictionary =
 		"failed_dialogue_off":
 			return "[REBALANCE] %s produced no proposal — Dynamic Dialogue is off in Settings, and the daemon asks through it" % trigger
 		"failed_fallback":
-			return "[REBALANCE] %s produced no proposal — %s" % [trigger, fallback_cause(str(proposal.get("fail_reason", "")))]
+			return "[REBALANCE] %s produced no proposal — %s" % [trigger, fallback_cause(str(proposal.get("fail_reason", "")), str(proposal.get("fail_detail", "")))]
 		"failed_bad_index":
 			return "[REBALANCE] produced no proposal — index %d is outside pending[%d]" % [
 				int(proposal.get("idx", -1)), int(proposal.get("pending", 0))]
@@ -313,9 +313,11 @@ static func outcome_line(trigger: String, status: String, proposal: Dictionary =
 
 
 ## Why a proposal fell back; his .760 log blamed "the model's reply" for a request a scene change had cancelled.
-static func fallback_cause(reason: String) -> String:
+static func fallback_cause(reason: String, detail: String = "") -> String:
 	match reason:
 		"request failed or cancelled":
+			if detail != "":
+				return "the model never answered: %s" % detail
 			return "the request was cancelled, failed or timed out before the model answered"
 		"no ready backend", "backend cannot produce JSON":
 			return "no backend could answer (%s)" % reason
@@ -365,6 +367,7 @@ func request_llm_proposal(proposal_idx: int, recent_events: Array = []) -> bool:
 	if not (result is Dictionary):
 		proposal["status"] = "failed_fallback"
 		proposal["fail_reason"] = str(report.get("reason", ""))
+		proposal["fail_detail"] = str(report.get("detail", ""))
 		print(outcome_line(str(trigger), str(proposal["status"]), proposal))
 		return false
 	var r: Dictionary = result as Dictionary
