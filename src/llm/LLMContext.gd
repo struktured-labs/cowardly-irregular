@@ -39,9 +39,28 @@ const MAX_PARTY_FULL:     int = 5    # Max party members in full detail (strict-
 const MAX_JSON_BYTES:     int = 2048 # ~2 KB JSON budget guard.
 
 
-## Dynamic Dialogue's default: off where no backend can answer (web cannot reach one, an Android TV has none).
-static func dynamic_dialogue_default_for(is_web: bool, is_android: bool) -> bool:
+## Whether this build can reach an LLM or voice server: a browser cannot, and the Android TV app ships without internet permission.
+static func can_reach_a_server_for(is_web: bool, is_android: bool) -> bool:
 	return not (is_web or is_android)
+
+
+## The answer for the platform this build runs on; the server rows in Settings and the Rule Composer read it.
+static func can_reach_a_server() -> bool:
+	return can_reach_a_server_for(OS.has_feature("web"), OS.has_feature("android"))
+
+
+## Whether anything could ever answer the LLM: never on Android, so its switches hide and the service stays off; web keeps them, starting off.
+static func llm_possible_for(is_android: bool) -> bool:
+	return not is_android
+
+
+static func llm_possible() -> bool:
+	return llm_possible_for(OS.has_feature("android"))
+
+
+## Dynamic Dialogue's default: off where no server can be reached.
+static func dynamic_dialogue_default_for(is_web: bool, is_android: bool) -> bool:
+	return can_reach_a_server_for(is_web, is_android)
 
 
 ## The default for the platform this build runs on; every llm_enabled initialiser reads it.

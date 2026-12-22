@@ -95,8 +95,8 @@ func test_row_is_hidden_on_web() -> void:
 	# unreachable and read as a bug rather than a fact.
 	var src: String = _read(SETTINGS_PATH)
 	var row_at: int = src.find('"llm_connection"')
-	var guard_at: int = src.rfind('if not OS.has_feature("web"):', row_at)
-	assert_gt(guard_at, -1, "the LLM Connection row must sit behind a not-web guard")
+	var guard_at: int = src.rfind("if can_reach_servers:", row_at)
+	assert_gt(guard_at, -1, "the LLM Connection row must sit behind can_reach_servers, which is false on web")
 
 
 func test_handler_waits_longer_than_the_probe_timeout() -> void:

@@ -67,8 +67,13 @@ const MODE_CHOICE := "choice"
 
 
 # ── Configuration ─────────────────────────────────────────────────────────────
+## False on Android, where a saved ON (or a save copied from desktop) must not switch this on; a test sets it.
+var llm_possible: bool = LLMContext.llm_possible()
+
 ## Master enable flag — when false, every call returns its fallback immediately.
-var llm_enabled: bool = LLMContext.dynamic_dialogue_default()
+var llm_enabled: bool = LLMContext.dynamic_dialogue_default():
+	set(value):
+		llm_enabled = value and llm_possible
 
 ## Backend instances (set up in _ready; replaceable for testing).
 var _backends: Array[LLMBackend] = []
