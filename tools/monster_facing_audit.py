@@ -48,7 +48,22 @@ def save(m):
 
 
 def png_sha(entry) -> str:
-    return hashlib.sha256((ROOT / entry["path"].replace("res://", "")).read_bytes()).hexdigest()
+    return file_sha(entry["path"])
+
+
+def file_sha(res_path: str) -> str:
+    return hashlib.sha256((ROOT / res_path.replace("res://", "")).read_bytes()).hexdigest()
+
+
+def anim_path(entry, anim) -> str:
+    """Exactly HybridSpriteLoader.animation_sheet_path: an animation's own "path" wins over the row's."""
+    own = str(entry.get("animations", {}).get(anim, {}).get("path", ""))
+    return own or entry.get("path", "")
+
+
+def own_sheet_anims(entry) -> list:
+    """Animations cut from a file other than the row's (goblin hit/dead live in goblin_reactions.png)."""
+    return sorted(a for a in entry.get("animations", {}) if anim_path(entry, a) != entry.get("path", ""))
 
 
 def flip_for(entry) -> bool:
@@ -73,6 +88,9 @@ def problems(m) -> list:
             out.append(f"{k}: flip_h={e['flip_h']} disagrees with drawn_facing={f}")
         if e.get("facing_reviewed") != png_sha(e):
             out.append(f"{k}: its PNG changed since facing was reviewed (or was never reviewed)")
+        for a in own_sheet_anims(e):
+            if e["animations"][a].get("facing_reviewed") != file_sha(anim_path(e, a)):
+                out.append(f"{k}/{a}: its own PNG changed since facing was reviewed (or was never reviewed)")
     return out
 
 
@@ -83,9 +101,9 @@ def table(m):
         print(f"{k:36} {str(e.get('drawn_facing')):6} {str(flip_for(e)):5} {e.get('frame_height'):<7} {rv}")
 
 
-def frames_of(e):
+def frames_of(e, res_path=None):
     from PIL import Image
-    im = Image.open(ROOT / e["path"].replace("res://", "")).convert("RGBA")
+    im = Image.open(ROOT / (res_path or e["path"]).replace("res://", "")).convert("RGBA")
     fw, fh = e["frame_width"], e["frame_height"]
     cols = max(1, im.width // fw)
     return im, fw, fh, cols
@@ -109,19 +127,28 @@ def mirror(m, sid, idx):
     print(f"{sid}: mirrored frames {idx}; now declare it again")
 
 
+def contact_cells(e) -> list:
+    """[(sheet res path, frame, "idle+hit"), ...]: every frame any animation names, cut from THAT animation's sheet.
+
+    Row-sheet frames come first, then each own-sheet file's. Before this, an animation with its own "path" was cut from
+    the row's PNG, so `contact goblin` showed Leo's idle where the AI hit and dead frames are (2026-12-20)."""
+    named = {}
+    for anim, rng in e.get("animations", {}).items():
+        lo = int(rng.get("start", 0))
+        hi = int(rng.get("end", lo))
+        for i in range(lo, hi + 1):
+            named.setdefault((anim_path(e, anim), i), []).append(anim)
+    order = lambda key: (key[0] != e.get("path", ""), key[0], key[1])
+    return [(p, i, "+".join(named[(p, i)])) for p, i in sorted(named, key=order)]
+
+
 def contact_frames(e) -> list:
     """[(frame, "idle+hit"), ...] for EVERY frame any animation names, in frame order.
 
     It used to render idle start/end + attack start/end only. Death and hit frames were never on the sheet, so a pass
     that looked at every contact render still left Glacius, Umbraxis and Voltharion dying facing AWAY from the party
     (main's 12-01 facing pass; fixed on #456). Whatever battle can play is what a reviewer has to see."""
-    named = {}
-    for anim, rng in e.get("animations", {}).items():
-        lo = int(rng.get("start", 0))
-        hi = int(rng.get("end", lo))
-        for i in range(lo, hi + 1):
-            named.setdefault(i, []).append(anim)
-    return [(i, "+".join(named[i])) for i in sorted(named)]
+    return [(i, label) for p, i, label in contact_cells(e) if p == e.get("path", "")]
 
 
 def contact(m, ids):
@@ -129,16 +156,19 @@ def contact(m, ids):
     out = ROOT / "tmp" / "facing_contact.png"
     out.parent.mkdir(exist_ok=True)
     size, head, label = 128, 14, 12
-    rows = [(sid, contact_frames(m["monster_sheets"][sid])) for sid in ids]
+    rows = [(sid, contact_cells(m["monster_sheets"][sid])) for sid in ids]
     width = max(4, max((len(fr) for _, fr in rows), default=4))
     row_h = head + size + label
     c = Image.new("RGBA", (size * width, row_h * len(rows)), (70, 70, 80, 255))
     d = ImageDraw.Draw(c)
     for row, (sid, picks) in enumerate(rows):
         e = m["monster_sheets"][sid]
-        im, fw, fh, cols = frames_of(e)
+        sheets = {p: frames_of(e, p) for p in {p for p, _, _ in picks}}
         y = row * row_h
-        for k, (i, anims) in enumerate(picks):
+        for k, (p, i, anims) in enumerate(picks):
+            im, fw, fh, cols = sheets[p]
+            if p != e["path"]:
+                anims += " (own file)"
             f = im.crop(((i % cols) * fw, (i // cols) * fh, (i % cols + 1) * fw, (i // cols + 1) * fh))
             if flip_for(e):
                 f = ImageOps.mirror(f)
@@ -165,7 +195,21 @@ def selftest():
     lab = dict(contact_frames(shared))
     check("a frame shared by attack, hit and dead is drawn once and says so", lab.get(10) == "attack+hit+dead")
     check("a one-frame animation (no end) is still drawn", [i for i, _ in contact_frames({"animations": {"dead": {"start": 5}}})] == [5])
+    own = {"path": "res://row.png", "animations": {"idle": {"start": 0, "end": 1},
+           "hit": {"start": 0, "end": 0, "path": "res://own.png"}, "dead": {"start": 1, "path": "res://own.png"}}}
+    cells = contact_cells(own)
+    check("an animation with its own path is cut from that file, not from the row's",
+          [(p, i) for p, i, _ in cells] == [("res://row.png", 0), ("res://row.png", 1), ("res://own.png", 0), ("res://own.png", 1)])
+    check("a row frame and an own-file frame with the same index are two cells, not one shared label",
+          dict(((p, i), l) for p, i, l in cells)[("res://row.png", 0)] == "idle")
+    check("contact_frames stays the row sheet's frames only", [i for i, _ in contact_frames(own)] == [0, 1])
     m = load()
+    users = [(sid, a) for sid, e in m["monster_sheets"].items() for a in own_sheet_anims(e)]
+    check(f"CONTROL: the real manifest has {len(users)} animation(s) on their own sheet, so the own-file path is exercised",
+          len(users) > 0)
+    check("on the real manifest every own-sheet animation renders from its own file",
+          all(anim_path(m["monster_sheets"][sid], a) in {p for p, _, l in contact_cells(m["monster_sheets"][sid]) if a in l.split("+")}
+              for sid, a in users))
     old_pick_misses = [sid for sid, e in m["monster_sheets"].items()
                        if {i for i, a in contact_frames(e) if "dead" in a.split("+")} -
                        {int(e["animations"].get(k, {}).get(x, -1)) for k in ("idle", "attack") for x in ("start", "end")}]
@@ -190,6 +234,9 @@ def main(argv):
         e = m["monster_sheets"][sid]
         e["drawn_facing"] = f
         e["facing_reviewed"] = png_sha(e)
+        for a in own_sheet_anims(e):
+            e["animations"][a]["facing_reviewed"] = file_sha(anim_path(e, a))
+            print(f"{sid}/{a}: own sheet pinned to {e['animations'][a]['facing_reviewed'][:12]}")
         save(m)
         print(f"{sid}: drawn_facing={f}, pinned to {e['facing_reviewed'][:12]}")
     elif cmd == "mirror":
