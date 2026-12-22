@@ -117,13 +117,13 @@ func test_esc_during_text_edit_does_not_close() -> void:
 func test_settings_menu_gates_action_on_non_web() -> void:
 	var src := _read(SETTINGS)
 	# Look for the action row registration; it must be inside a
-	# `not OS.has_feature("web")` guard.
+	# `can_reach_servers` guard.
 	var idx := src.find("\"Configure BYOK\"")
 	assert_gt(idx, -1, "Configure BYOK action label must appear")
 	var window_start: int = max(0, idx - 200)
 	var window: String = src.substr(window_start, 400)
-	assert_true(window.contains("not OS.has_feature(\"web\")"),
-		"Configure BYOK action row must be gated behind `not OS.has_feature('web')`")
+	assert_true(window.contains("if can_reach_servers:"),
+		"Configure BYOK action row must be gated behind can_reach_servers, which is false on web")
 
 
 func test_open_helper_belt_and_suspenders_web_check() -> void:

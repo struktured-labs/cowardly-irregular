@@ -5,10 +5,23 @@ extends RefCounted
 ## letters still named the pre-2026-09-29 layout ("X" for cancel, "Z" for confirm; it is X = Confirm, Z = Back since).
 
 
-## Every key bound to `action`, joined " / ", or "—" when it has none.
+## On Android TV the keyboard is a remote: OK arrives as Enter and Back as Escape. A var so a test can stand in for the TV.
+static var tv_remote: bool = OS.has_feature("android")
+const REMOTE_NAMES := {KEY_ENTER: "OK", KEY_ESCAPE: "Back"}
+
+
+## What a player calls Escape here.
+static func escape_name() -> String:
+	return REMOTE_NAMES[KEY_ESCAPE] if tv_remote else "Esc"
+
+
+## Every key bound to `action`, or on a TV just the remote's button when it has one, joined " / ", or "—" when it has none.
 static func all_keys(action: String) -> String:
 	if not InputMap.has_action(action):
 		return "—"
+	# Escape opens the field menu without being in its binding (OverworldMenu.is_toggle_event).
+	if tv_remote and action == "ui_field_menu":
+		return escape_name()
 	var labels: Array[String] = []
 	for ev in InputMap.action_get_events(action):
 		if ev is InputEventKey:
@@ -17,6 +30,8 @@ static func all_keys(action: String) -> String:
 			var kc: Key = ke.keycode if ke.keycode != 0 else ke.physical_keycode
 			if kc == 0:
 				continue
+			if tv_remote and REMOTE_NAMES.has(kc):
+				return REMOTE_NAMES[kc]
 			var name := OS.get_keycode_string(kc)
 			if name != "":
 				labels.append(name)
