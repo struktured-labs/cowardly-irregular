@@ -1388,6 +1388,7 @@ func _start_dialogue() -> void:
 	if player and player.has_method("set_can_move"):
 		player.set_can_move(false)
 
+	## A line names a control as {confirm} etc., resolved as it is SPOKEN, so the pad in hand now is the one named.
 	var lines: Array = []
 	var _quest_sys_for_lines = get_node_or_null("/root/QuestSystem")
 	var _quest_bucket: String = _quest_state_bucket_for_npc(_quest_sys_for_lines)
@@ -1401,7 +1402,7 @@ func _start_dialogue() -> void:
 			var line_text = base[(i + offset) % n]
 			lines.append({
 				"speaker": npc_name,
-				"text": line_text,
+				"text": TutorialHints.resolve_tokens(str(line_text)),
 				"theme": npc_type,
 				"portrait": _portrait_key(),
 				"hide_portrait": is_object,
@@ -1411,7 +1412,7 @@ func _start_dialogue() -> void:
 		for line_text in source_lines:
 			lines.append({
 				"speaker": npc_name,
-				"text": str(line_text),
+				"text": TutorialHints.resolve_tokens(str(line_text)),
 				"theme": npc_type,
 				"portrait": _portrait_key(),
 				"hide_portrait": is_object,

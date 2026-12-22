@@ -179,6 +179,11 @@ func _dismiss() -> void:
 	_current_hint_id = ""
 
 
+## A hint waits on the player, so its body re-resolves its control tokens when a pad comes, goes or is rebound.
+func follow_pad(raw_body: String) -> void:
+	PadCaptionRefresh.watch(self, func(): _body_label.text = TutorialHints.resolve_tokens(raw_body))
+
+
 func _exit_tree() -> void:
 	# Freed while active (battle end / scene change) — release the input gate so it never sticks.
 	if _active:
