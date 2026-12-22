@@ -288,6 +288,21 @@ def main():
                       "--ratio-band=wide", "--median-band=1.00,1.40")
         check("a malformed band is BLOCKED", ec, 2, out, "not LO,HI")
 
+        # ── a split web build: entries come from index.pck AND its music sibling, so the printed
+        #    overhead must be measured against both files (it read -79,267,188 B on the live build).
+        pck, tier, stage = build(sub("split"), names)
+        d = os.path.dirname(pck)
+        os.replace(pck, os.path.join(d, "index.music.1.pck"))
+        # Sparse tail standing in for the payload, so the overhead comes out as the header and table alone.
+        music = os.path.join(d, "index.music.1.pck")
+        os.truncate(music, os.path.getsize(music) + 161 * int(600_000 * 1.06))
+        write_pck(pck, [("main.tscn", 0)])
+        want = sum(os.path.getsize(os.path.join(d, n)) for n in ("index.pck", "index.music.1.pck"))
+        want -= 161 * int(600_000 * 1.06)
+        ec, out = run(pck, tier, f"--stage={stage}", "--expect-tracks=161")
+        check("a split build measures its overhead over every pck it read", ec, 0, out,
+              f"; {want:,} B of header and table")
+
         # ── an Android APK in place of the pck: the same arms read assets/X as res://X.
         pck, tier, stage = build(sub("apk1"), names, apk=True)
         ec, out = run(pck, tier, f"--stage={stage}", "--expect-tracks=161")

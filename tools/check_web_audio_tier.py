@@ -140,6 +140,15 @@ def pck_entries(path):
     return out
 
 
+def music_siblings(path):
+    """The index.music.N.pck files a split web build ships beside index.pck, sorted; [] for anything else."""
+    d = os.path.dirname(os.path.abspath(path))
+    if os.path.basename(path) != "index.pck" or not os.path.isdir(d):
+        return []
+    return [os.path.join(d, n) for n in sorted(os.listdir(d))
+            if n.startswith("index.music.") and n.endswith(".pck")]
+
+
 def all_web_pck_entries(path):
     """File table of this pck plus sibling index.music.N.pck (post-split web builds).
 
@@ -148,16 +157,12 @@ def all_web_pck_entries(path):
     missing after a correct split.
     """
     out = pck_entries(path)
-    d = os.path.dirname(os.path.abspath(path))
-    base = os.path.basename(path)
-    if base == "index.pck" and os.path.isdir(d):
-        for name in sorted(os.listdir(d)):
-            if name.startswith("index.music.") and name.endswith(".pck"):
-                sib = pck_entries(os.path.join(d, name))
-                clash = set(out) & set(sib)
-                if clash:
-                    die(f"{name} overlaps index.pck: {sorted(clash)[:3]}")
-                out.update(sib)
+    for sibling in music_siblings(path):
+        sib = pck_entries(sibling)
+        clash = set(out) & set(sib)
+        if clash:
+            die(f"{os.path.basename(sibling)} overlaps index.pck: {sorted(clash)[:3]}")
+        out.update(sib)
     return out
 
 
@@ -236,6 +241,8 @@ def main():
         die("--record writes the WEB music reference make_web_audio.sh projects from; an APK must not overwrite it")
     entries = artifact_entries(pck_path)
     file_size = os.path.getsize(pck_path)
+    # The entries above come from every pck read, so their overhead is measured against all of them.
+    read_size = file_size + (0 if is_apk else sum(os.path.getsize(f) for f in music_siblings(pck_path)))
     table_total = sum(entries.values())
 
     tracks = {f[:-4]: os.path.getsize(os.path.join(tier, f))
@@ -327,7 +334,7 @@ def main():
 
     expect = int(opts.get("expect-tracks", len(tracks)))
     print(f"[tier] pck FILE {file_size:,} B = {file_size/1048576:.2f} MiB "
-          f"(table entries {table_total:,} B; {file_size-table_total:,} B of header and table)")
+          f"(table entries {table_total:,} B; {read_size-table_total:,} B of header and table)")
     print(f"[tier] {SUBDIR}: {matched}/{len(tracks)} tier tracks resolved "
           f"{'via the stage .import sidecars' if stage else 'by basename'} · "
           f"{packed_total:,} B packed")
