@@ -7514,11 +7514,11 @@ func _start_autogrind(config: Dictionary) -> void:
 
 	# Show appropriate controller overlay
 	if _autogrind_controller.headless_mode:
-		_show_controller_overlay(ControllerOverlay.autogrind_ludicrous_context())
+		_show_controller_overlay(ControllerOverlay.autogrind_ludicrous_context)
 		_show_autogrind_dashboard()
 		TutorialHints.show(self, "ludicrous_speed")
 	else:
-		_show_controller_overlay(ControllerOverlay.autogrind_context())
+		_show_controller_overlay(ControllerOverlay.autogrind_context)
 
 	# Tutorial hint on first autogrind session
 	TutorialHints.show(self, "autogrind")
@@ -8862,7 +8862,7 @@ func _destroy_autogrind_overlay() -> void:
 		_autogrind_overlay_layer = null
 
 
-func _show_controller_overlay(context: Dictionary) -> void:
+func _show_controller_overlay(context_source: Callable) -> void:
 	if has_node("/root/GameState"):
 		if not GameState.show_controller_overlay:
 			return
@@ -8876,7 +8876,7 @@ func _show_controller_overlay(context: Dictionary) -> void:
 		# Placement belongs to the overlay now — it re-anchors on size_changed; this baked it once.
 		_controller_overlay_layer.add_child(_controller_overlay)
 
-	_controller_overlay.set_context(context)
+	_controller_overlay.set_context_source(context_source)
 	_controller_overlay.visible = true
 
 

@@ -9,10 +9,8 @@ extends GutTest
 const ROOT := "res://src/ui"
 const JOY := "Input.joy_connection_changed.connect("
 const JOY_STRING_FORM := "connect(\"joy_connection_changed\""  # Input.connect("joy_connection_changed", ...) wires the same signal
-## A file that listens for pads but derives nothing from the bindings. Each entry names why.
-const EXEMPT := {
-	"res://src/ui/ControllerOverlay.gd": "draws each face by button INDEX through face_glyph_for_index, which reads the pad family, never a binding",
-}
+## A file that listens for pads but derives nothing from the bindings: path -> why. Empty since the grind legend began placing Exit and Pause by binding.
+const EXEMPT := {}
 
 
 func _walk(dir: String, out: Array) -> void:
@@ -57,6 +55,7 @@ func test_every_pad_listener_in_src_ui_also_hears_a_rebind() -> void:
 ## An exemption that no longer listens, or now hears a rebind anyway, is stale: it would excuse the next file to take its name.
 func test_every_exemption_is_still_a_deaf_listener() -> void:
 	var listeners := _listeners()
+	assert_gt(listeners.size(), 5, "CONTROL: the walk must find the screens that listen for pads, got %d" % listeners.size())
 	for p in EXEMPT:
 		assert_true(p in listeners, "%s is exempt but no longer listens for pads; drop it from EXEMPT" % p)
 		assert_false(_hears_a_rebind(FileAccess.get_file_as_string(p)), "%s is exempt but now hears a rebind; drop it from EXEMPT" % p)
