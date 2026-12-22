@@ -71,6 +71,22 @@ func test_tally_wall_giver_identity_matches_quest() -> void:
 	assert_eq(q.get("giver", {}).get("npc_id", ""), "warden_tally_wall")
 
 
+## 2026-12-19: the wall's mid-quest line named the scholar's overdue book at step 2, before the party had met the scholar.
+func test_the_walls_mid_quest_line_knows_nothing_the_scholar_has_not_said() -> void:
+	var q: Dictionary = _qs.get_quest("world1_thirty_seven")
+	var meet: int = -1
+	for i in range(q.get("objectives", []).size()):
+		if meet < 0 and str(q.objectives[i].get("target_npc", "")) == "guild_scholar_scriptura":
+			meet = i
+	assert_gt(meet, 0, "CONTROL: meeting the scholar is a step after the wall's")
+	var lines: Array = q.get("dialogue", {}).get("in_progress", [])
+	assert_gt(lines.size(), 0, "CONTROL: the wall has a mid-quest line")
+	for l in lines:
+		var t: String = str(l.get("text", "")).to_lower()
+		for told in ["book", "overdue", "palace district"]:
+			assert_false(t.contains(told), "the wall's line plays before the scholar asks, but says '%s'" % told)
+
+
 func test_sword_mage_path_emits_and_advances() -> void:
 	GameState.set_story_flag("cutscene_flag_rat_king_defeated")
 	_qs.accept("world1_untested_edge")
