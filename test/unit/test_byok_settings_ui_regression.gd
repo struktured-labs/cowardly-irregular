@@ -41,7 +41,7 @@ func test_settings_menu_has_local_byok_state() -> void:
 func test_byok_toggle_hidden_on_web() -> void:
 	# Browser sandbox can't safely hold the API key — toggle must not
 	# even appear in web builds. Pin literally: the toggle creation is
-	# inside `if not OS.has_feature("web"):`.
+	# inside `if can_reach_servers:` (false on web and Android).
 	var src := _read(SETTINGS_MENU)
 	var idx := src.find("Custom LLM Backend / BYOK")
 	assert_gt(idx, -1, "BYOK toggle title must appear in the menu builder")
@@ -49,8 +49,8 @@ func test_byok_toggle_hidden_on_web() -> void:
 	# maxi not max: max() returns Variant, and `:=` on a Variant is warning-as-error here.
 	var window_start := maxi(0, idx - 500)
 	var window := src.substr(window_start, idx - window_start)
-	assert_true(window.contains("not OS.has_feature(\"web\")"),
-		"BYOK toggle creation must be gated behind `not OS.has_feature('web')`")
+	assert_true(window.contains("if can_reach_servers:"),
+		"BYOK toggle creation must be gated behind can_reach_servers, which is false on web")
 
 
 func test_toggle_action_calls_save_handler() -> void:

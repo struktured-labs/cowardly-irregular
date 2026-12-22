@@ -129,6 +129,7 @@ var _teleport_submenu_open: bool = false
 var _rebalance_review_open: bool = false  ## tick 49
 var _byok_config_open: bool = false  ## tick 50
 var _live_voice_config_open: bool = false
+var can_reach_servers: bool = LLMContext.can_reach_a_server()  ## False hides the server rows; a test sets it before _ready
 var _rebalance_history_open: bool = false  ## tick 54
 ## When true, hides the "Quit to Title" action (we're already on the title screen)
 var from_title: bool = false
@@ -601,7 +602,7 @@ func _build_ui() -> void:
 	# tick 40: BYOK toggle — hidden entirely on web build (browser
 	# sandbox can't safely hold the key). Subtitle directs power users
 	# to settings.json until the field-input UI lands in a follow-up.
-	if not OS.has_feature("web"):
+	if can_reach_servers:
 		var byok_idx: int = _settings_items.size()
 		var byok_item = _create_toggle_setting(
 			"Custom LLM Backend / BYOK (experimental)",
@@ -731,19 +732,19 @@ func _build_ui() -> void:
 	# disabled" against a perfectly healthy Ollama (2026-07-25). Subtitle is the
 	# live state; activating it forces an immediate re-probe. Hidden on web,
 	# which has no reachable HTTP backend to report on.
-	if not OS.has_feature("web"):
+	if can_reach_servers:
 		add_action.call(
 			"LLM Connection",
 			_get_llm_status_subtitle(),
 			"llm_connection")
 	# tick 50: Configure BYOK — always available on desktop, hidden
 	# on web (browser sandbox can't safely hold keys).
-	if not OS.has_feature("web"):
+	if can_reach_servers:
 		add_action.call(
 			"Configure BYOK",
 			"URL + model + API key for a custom LLM backend",
 			"byok_config")
-	if not OS.has_feature("web"):
+	if can_reach_servers:
 		add_action.call(
 			"Configure Live Voice",
 			"A local speech server voices lines the game writes (desktop)",
