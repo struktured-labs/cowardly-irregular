@@ -50,20 +50,26 @@ func _live_frames() -> Array:
 	var sheets: Dictionary = manifest["monster_sheets"]
 	for key in sheets:
 		var entry: Dictionary = sheets[key]
-		if not ResourceLoader.exists(str(entry["path"])):
-			continue
-		var img: Image = (load(str(entry["path"])) as Texture2D).get_image().duplicate()
-		if img.is_compressed():
-			img.decompress()
-		img.convert(Image.FORMAT_RGBA8)
 		var fw := int(entry["frame_width"])
 		var fh := int(entry["frame_height"])
 		var seen := {}
+		var images := {}
 		for anim in entry["animations"]:
+			## An animation may be cut from its own file (goblin hit/dead); judge the pixels the battle shows.
+			var path := HybridSpriteLoader.animation_sheet_path(entry, str(anim), str(key))
+			if not ResourceLoader.exists(path):
+				continue
+			if not images.has(path):
+				var loaded: Image = (load(path) as Texture2D).get_image().duplicate()
+				if loaded.is_compressed():
+					loaded.decompress()
+				loaded.convert(Image.FORMAT_RGBA8)
+				images[path] = loaded
+			var img: Image = images[path]
 			var r: Dictionary = entry["animations"][anim]
 			for i in range(int(r["start"]), mini(int(r["end"]), img.get_width() / fw - 1) + 1):
-				if not seen.has(i):
-					seen[i] = true
+				if not seen.has("%s#%d" % [path, i]):
+					seen["%s#%d" % [path, i]] = true
 					out.append([key, anim, i, img.get_region(Rect2i(i * fw, 0, fw, fh))])
 	return out
 

@@ -79,6 +79,26 @@ func test_a_facing_declared_on_art_that_has_since_changed_must_be_looked_at_agai
 		+ "Never re-pin blind: %s" % [stale])
 
 
+func test_an_animation_cut_from_its_own_sheet_was_looked_at_too() -> void:
+	## An animation may name its own "path" (goblin hit/dead live in goblin_reactions.png so AI frames stay out of Leo's
+	## file). The row's facing_reviewed pins only the row's PNG, so each such animation pins ITS file's bytes as well.
+	var stale: Array = []
+	var own := 0
+	for id in _sheets():
+		var e: Dictionary = _sheets()[id]
+		for anim in e.get("animations", {}):
+			var a: Dictionary = e["animations"][anim]
+			if str(a.get("path", "")) == "":
+				continue
+			own += 1
+			if str(a.get("facing_reviewed", "")) != FileAccess.get_sha256(str(a["path"])):
+				stale.append("%s/%s" % [id, anim])
+	assert_gt(own, 0, "ANTI-VACUITY: no animation is cut from its own sheet -- the goblin reactions moved or the field was renamed")
+	assert_eq(stale, [],
+		"these animations come from their own PNG and its bytes differ from the ones whose facing was reviewed. Look at them "
+		+ "as the battle flips them (the row's drawn_facing applies), then pin the sha256 in the animation's facing_reviewed: %s" % [stale])
+
+
 func test_the_battle_flips_exactly_the_sheets_drawn_facing_left() -> void:
 	## The battle's own question, both ways round for the frame-size fallback, so neither a 128px nor a 256px guess can
 	## decide a sheet that has declared. flip_h, where still present, must say the same thing (one truth, two spellings).
