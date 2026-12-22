@@ -1974,7 +1974,7 @@ func _apply_strip_buffs_on_round_start() -> void:
 		var member: Combatant = pick[0]
 		var buff_idx: int = pick[1]
 		if buff_idx < member.active_buffs.size():
-			var buff_label: String = str(member.active_buffs[buff_idx].get("effect", "buff"))
+			var buff_label: String = StatusNames.buff_label(member.active_buffs[buff_idx])
 			member.active_buffs.remove_at(buff_idx)
 			member.recalculate_stats() if member.has_method("recalculate_stats") else null
 			battle_log_message.emit("[color=cyan]Optimization removes %s from %s — overhead eliminated.[/color]" % [buff_label, member.combatant_name])
@@ -8932,12 +8932,12 @@ func _execute_support_ability(caster: Combatant, ability: Dictionary, targets: A
 					# Buff index might have shifted? No — we built the
 					# pool just now, no mutations between. Safe to index.
 					var buff_data: Dictionary = target.active_buffs[pick["index"]]
-					picked_label = str(buff_data.get("effect", "buff"))
+					picked_label = StatusNames.buff_label(buff_data)
 					target.active_buffs.remove_at(pick["index"])
 					if target.has_method("recalculate_stats"):
 						target.recalculate_stats()
 				else:
-					picked_label = pick["name"]
+					picked_label = StatusNames.display(pick["name"])
 					target.remove_status(pick["name"])
 				battle_log_message.emit("[color=%s]%s loses %s![/color]" % [AccessibilityPalette.penalty_bbcode(), target.combatant_name, picked_label])
 		## Tick 407: negate_last_ability (rules_lawyer support ability).
