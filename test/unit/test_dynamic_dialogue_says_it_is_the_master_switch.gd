@@ -76,5 +76,5 @@ func test_every_dynamic_dialogue_initialiser_reads_the_one_default() -> void:
 		var m := re.search(FileAccess.get_file_as_string(path))
 		assert_not_null(m, "CONTROL: %s must still declare var llm_enabled: bool" % path)
 		if m != null:
-			assert_eq(m.get_string(1).strip_edges(), "LLMContext.dynamic_dialogue_default()",
+			assert_eq(m.get_string(1).strip_edges().trim_suffix(":"), "LLMContext.dynamic_dialogue_default()",
 				"%s starts llm_enabled from its own expression, so a platform rule there can drift: %s" % [path, m.get_string(1)])

@@ -1,0 +1,57 @@
+extends GutTest
+## 2026-12-22 (cowir-story): Brasston's clocks stop and the factory is deleted row by row, but on a return visit Pendle still said "If it stops, Brasston stops" and Kessler still threatened reassignment.
+
+## map script -> {the flag its last chapter sets, and per villager: words only the old lines hold, words only the new ones do}
+const WORLDS := {
+	"res://src/exploration/SteampunkOverworld.gd": {"flag": "cutscene_flag_world3_complete", "who": {
+		"Pendle": ["If it stops, Brasston stops", "Then it started again"],
+		"Sprocket": ["Like a countdown", "Everything stopped"],
+		"Brigadier Flux": ["the Regulator knows exactly", "the Regulator's gone"],
+	}},
+	"res://src/exploration/IndustrialOverworld.gd": {"flag": "cutscene_flag_world4_complete", "who": {
+		"Foreman Kessler": ["uptime or reassignment", "Nobody's adjusted me"],
+		"Worker #4471": ["Break ends in 6 minutes", "It starts with an N"],
+		"Organizer Mara": ["Don't look at me directly", "You can look at me now"],
+	}},
+}
+
+var _saved: Dictionary
+
+
+func before_each() -> void:
+	_saved = GameState.game_constants.duplicate(true)
+
+
+func after_each() -> void:
+	for path in WORLDS:
+		var flag: String = WORLDS[path].flag
+		if _saved.has(flag):
+			GameState.game_constants[flag] = _saved[flag]
+		else:
+			GameState.game_constants.erase(flag)
+
+
+## The lines each named villager holds in a freshly built map.
+func _lines(path: String, over: bool) -> Dictionary:
+	GameState.game_constants[WORLDS[path].flag] = over
+	var vp := SubViewport.new()
+	vp.size = Vector2i(64, 64)
+	add_child_autofree(vp)
+	var world: Node = load(path).new()
+	vp.add_child(world)
+	var out := {}
+	for n in world.find_children("*", "", true, false):
+		if n is OverworldNPC and WORLDS[path].who.has(n.npc_name):
+			out[n.npc_name] = " | ".join(PackedStringArray(n.dialogue_lines))
+	return out
+
+
+func test_the_people_notice_once_their_world_is_over() -> void:
+	for path in WORLDS:
+		var before := _lines(path, false)
+		var after := _lines(path, true)
+		var who: Dictionary = WORLDS[path].who
+		for name_ in who:
+			assert_true(str(before.get(name_, "")).contains(who[name_][0]), "CONTROL: %s speaks their usual lines until then" % name_)
+			assert_false(str(after.get(name_, "")).contains(who[name_][0]), "%s still talks as if nothing happened" % name_)
+			assert_true(str(after.get(name_, "")).contains(who[name_][1]), "%s has noticed" % name_)

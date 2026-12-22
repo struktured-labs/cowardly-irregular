@@ -48,11 +48,11 @@ func _refresh_skip_hint() -> void:
 ## already names the whole control; same guard as `CutsceneDirector._cancel_pad_segment`.
 static func skip_hint_text(device_name: String = "") -> String:
 	if device_name == "" and Input.get_connected_joypads().is_empty():
-		return "Esc: Skip"
+		return "%s: Skip" % KeyLabel.escape_name()
 	var cap := "B"
 	if InputProfileManager:
 		cap = InputProfileManager.glyph_for_action("ui_cancel", device_name)
-	return "%s / Esc: Skip" % cap
+	return "%s / %s: Skip" % [cap, KeyLabel.escape_name()]
 
 
 ## Plays the credits. If `music_track` is non-empty, it's handed to
