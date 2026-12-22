@@ -265,6 +265,10 @@ func _apply_instructions(instructions: Label) -> void:
 		## Only reachable when an action has NO key event, so it was latent rather than live
 		## once _route derives; left inverted it would resurface the defect on an unbound action.
 		_route("ui_accept", "X"), _route("ui_cancel", "Z"), _route("ui_menu", "Enter"), _skip_route()]
+	# A TV remote has no Start or Tab; its OK on the last character confirms.
+	if KeyLabel.tv_remote and Input.get_connected_joypads().is_empty():
+		instructions.text = "[↑↓] Option  [←→] Change  [%s] Next Char  [%s] Back" % [
+			_route("ui_accept", "X"), _route("ui_cancel", "Z")]
 	## In the pixel face the six routes are 720 px wide at 100%, and the panel is 620: the last two drew 120 px past its
 	## right edge. So whole routes go on as many lines as the panel holds, and two lines fit the 36 px between the option
 	## list and the buttons BY INK: the face inks rows 4..22 of a line, so lines pitched line - line/6 apart (20 at 100%)
