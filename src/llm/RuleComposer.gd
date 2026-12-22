@@ -30,21 +30,24 @@ const UNREADABLE_REPLY := "The model's answer could not be read as rules — try
 
 const DialoguePromptsScript := preload("res://src/llm/DialoguePrompts.gd")
 
+## False on web and Android, where Compose always falls back; a field so a test can stand on either side.
+var can_reach_servers: bool = LLMContext.can_reach_a_server()
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 ## Why has_llm() said no, in the player's words. Mirrors has_llm()'s OWN branches so the
 ## reason cannot drift from the refusal it explains, and names a place to act in each case.
 func llm_unavailable_reason() -> String:
-	if OS.has_feature("web"):
-		return "No LLM backend reachable: web builds cannot run one. The rule grid and presets work fine without it."
+	if not can_reach_servers:
+		return "No LLM backend reachable: this version of the game cannot use one. The rule grid and presets work fine without it."
 	var svc = get_node_or_null("/root/LLMService")
 	if svc != null and "llm_enabled" in svc and not bool(svc.llm_enabled):
 		return "No LLM backend reachable: Dynamic Dialogue is off — turn it on in Settings, then set a server (Configure BYOK, or local Ollama). The rule grid and presets work fine without it."
 	return NO_BACKEND_NOTICE
 
 func has_llm() -> bool:
-	if OS.has_feature("web"):
+	if not can_reach_servers:
 		return false
 	var svc = get_node_or_null("/root/LLMService")
 	if svc == null:

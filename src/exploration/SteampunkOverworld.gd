@@ -631,32 +631,53 @@ func _setup_transition_collision(trans: Area2D, size: Vector2) -> void:
 	trans.add_child(collision)
 
 
+## Chapter 5 stops every clock in Brasston, then the world is still here when you come back. Read when the map is built.
+func _mechanism_stopped() -> bool:
+	var gs = get_node_or_null("/root/GameState")
+	return gs != null and gs.is_story_flag_set("world3_complete")
+
+
 func _setup_npcs() -> void:
+	var _after_the_last_tick := _mechanism_stopped()
 	# === Brigadier Flux - off-grid house, west residential ===
 	var flux = _create_npc("Brigadier Flux", "elder", Vector2(4 * MAP_SCALE * TILE_SIZE, 26 * MAP_SCALE * TILE_SIZE), [
 		"I keep my lamps lit by hand. No gear drives them.",
 		"Everyone says I'm paranoid, but I've SEEN the gears skip.",
 		"One skipped beat and the whole Mechanism resets.",
-		"Mark my words — the Regulator knows exactly what he's doing."
+		"Mark my words — the Regulator's gone, and picked the hour on purpose." if _after_the_last_tick else "Mark my words — the Regulator knows exactly what he's doing."
 	])
 	npcs.add_child(flux)
 
 	# === Sprocket - mechanic, near industrial pipes ===
-	var sprocket = _create_npc("Sprocket", "villager", Vector2(50 * MAP_SCALE * TILE_SIZE, 9 * MAP_SCALE * TILE_SIZE), [
+	var _sprocket_pre := [
 		"Name's Sprocket. I fix things that shouldn't break.",
 		"The pipes in the east district? They're not carrying steam.",
 		"I've heard... ticking. Like a countdown.",
 		"Something inside the Mechanism is waking up."
-	])
+	]
+	var _sprocket_post := [
+		"That ticking in the east pipes? Gone. It got to wherever it was counting to.",
+		"Everything stopped. Then it didn't. I've had the casing off twice and nothing's driving it.",
+		"I fix things that shouldn't break. I don't know what you call a thing that shouldn't run.",
+		"The pipes are carrying steam now, at least. Just steam. I checked that three times.",
+	]
+	var sprocket = _create_npc("Sprocket", "villager", Vector2(50 * MAP_SCALE * TILE_SIZE, 9 * MAP_SCALE * TILE_SIZE), _sprocket_post if _after_the_last_tick else _sprocket_pre)
 	npcs.add_child(sprocket)
 
 	# === Pendle - plaza clocktower keeper (not Cogsworth: that is Brasston's clockwork cat) ===
-	var pendle = _create_npc("Pendle", "guard", Vector2(22 * MAP_SCALE * TILE_SIZE, 17 * MAP_SCALE * TILE_SIZE), [
+	var _pendle_pre := [
 		"The fountain plaza runs like clockwork. Literally.",
 		"Every gear, every pipe, every cobblestone — synchronized.",
 		"I maintain the central clock. If it stops, Brasston stops.",
 		"Don't touch the gears. I mean it."
-	])
+	]
+	var _pendle_post := [
+		"The central clock stopped. I always said if it stopped, Brasston stopped. I was right.",
+		"Then it started again. Nobody wound it. I was standing right there with the key.",
+		"It runs a little slow now. Every gear in the plaza disagrees with its neighbour by a hair.",
+		"You can touch the gears, if you like. I've decided I'm curious.",
+	]
+	var pendle = _create_npc("Pendle", "guard", Vector2(22 * MAP_SCALE * TILE_SIZE, 17 * MAP_SCALE * TILE_SIZE), _pendle_post if _after_the_last_tick else _pendle_pre)
 	npcs.add_child(pendle)
 
 	# === Ember - park area, southern gardens ===

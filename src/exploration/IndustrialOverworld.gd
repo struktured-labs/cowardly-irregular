@@ -628,32 +628,60 @@ func _setup_transition_collision(trans: Area2D, size: Vector2) -> void:
 	trans.add_child(collision)
 
 
+## Chapter 5 deletes the factory row by row, then it is still here when you come back. Read when the map is built.
+func _director_gone() -> bool:
+	var gs = get_node_or_null("/root/GameState")
+	return gs != null and gs.is_story_flag_set("world4_complete")
+
+
 func _setup_npcs() -> void:
+	var _after_the_director := _director_gone()
 	# === Foreman Kessler - central factory floor, speaks in metrics ===
-	var foreman = _create_npc("Foreman Kessler", "guard", Vector2(25 * MAP_SCALE * TILE_SIZE, 15 * MAP_SCALE * TILE_SIZE), [
+	var _foreman_pre := [
 		"Output per unit-hour: 847.3. Acceptable. Barely.",
 		"Your throughput is suboptimal. Adjust or be adjusted.",
 		"Variance detected in sector 7. Variance is entropy. Entropy is waste.",
 		"You want 'motivation'? Here's your motivation: 99.97% uptime or reassignment."
-	])
+	]
+	var _foreman_post := [
+		"Output per unit-hour: unknown. The sheet's blank. The Director's office is just a room now.",
+		"Nine rows of this floor went missing and came back. I counted twice. I'm not paid to count rows.",
+		"Nobody's adjusted me in days. I keep standing up straight for it anyway.",
+		"You want 'motivation'? I looked for it. It wasn't on the sheet. Take a break.",
+	]
+	var foreman = _create_npc("Foreman Kessler", "guard", Vector2(25 * MAP_SCALE * TILE_SIZE, 15 * MAP_SCALE * TILE_SIZE), _foreman_post if _after_the_director else _foreman_pre)
 	npcs.add_child(foreman)
 
 	# === Worker #4471 - worker housing area, on their break ===
-	var worker = _create_npc("Worker #4471", "villager", Vector2(50 * MAP_SCALE * TILE_SIZE, 18 * MAP_SCALE * TILE_SIZE), [
+	var _worker_pre := [
 		"Break started 4 minutes ago. Break ends in 6 minutes.",
 		"I used to have a name. Before the optimization. I think it started with... no.",
 		"They say the old world had 'weekends.' Two days. Just... not working. Imagine.",
 		"Sometimes I dream about grass. Real grass. Not the break room poster."
-	])
+	]
+	var _worker_post := [
+		"My break ended an hour ago. Nobody came to get me. I've been sitting here being nervous about it.",
+		"It starts with an N. My name. That's all I've got so far. It's more than I had.",
+		"Kessler said 'take a break' out loud. Twice. We all wrote down the time.",
+		"Somebody asked what a weekend is for. We're having a meeting about it. A voluntary one.",
+	]
+	var worker = _create_npc("Worker #4471", "villager", Vector2(50 * MAP_SCALE * TILE_SIZE, 18 * MAP_SCALE * TILE_SIZE), _worker_post if _after_the_director else _worker_pre)
 	npcs.add_child(worker)
 
 	# === Organizer Mara - hidden in chemical waste area, whispering ===
-	var organizer = _create_npc("Organizer Mara", "villager", Vector2(6 * MAP_SCALE * TILE_SIZE, 20 * MAP_SCALE * TILE_SIZE), [
+	var _organizer_pre := [
 		"*whispering* Don't look at me directly. The cameras have pattern recognition.",
 		"Before the Optimization, people made things with their HANDS. Imperfectly. Beautifully.",
 		"They replaced friction with efficiency. But friction is how you start fires.",
 		"There's a garden. On the roof. They don't know about it yet. Keep it that way."
-	])
+	]
+	var _organizer_post := [
+		"You can look at me now. The cameras are still up. There's nobody behind them. I checked.",
+		"The garden's not a secret any more. Eleven people came up yesterday. Somebody brought a chair.",
+		"The tomatoes are crooked. Every single one. You should see them.",
+		"I had a speech ready for the day it ended. Nobody needed it. I gave it to the tomatoes.",
+	]
+	var organizer = _create_npc("Organizer Mara", "villager", Vector2(6 * MAP_SCALE * TILE_SIZE, 20 * MAP_SCALE * TILE_SIZE), _organizer_post if _after_the_director else _organizer_pre)
 	npcs.add_child(organizer)
 
 	# === Maintenance Unit M-07 - near pipe cluster, developed a stutter ===
