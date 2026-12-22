@@ -29,6 +29,8 @@ var scanline_intensity: float = 0.0
 var dissolve_progress: float = 0.0
 var cloud_density: float = 0.0
 var cloud_color: Color = Color(1.0, 1.0, 1.0, 1.0)
+## Android TV GPUs (Mali-G52) pay for the sky noise on every frame, so clouds are off there; Mode 7 itself stays on.
+var low_end_device: bool = OS.has_feature("android")
 var _cloud_time: float = 0.0
 
 ## Day/night tint for the Mode 7 view. Cycling worlds read GameState.day_phase (the dial,
@@ -240,6 +242,7 @@ func setup(scene: Node2D, player: Node2D) -> void:
 	_shader_mat.set_shader_parameter("sky_bottom", sky_bottom)
 	_shader_mat.set_shader_parameter("scanline_intensity", scanline_intensity)
 	_shader_mat.set_shader_parameter("dissolve_progress", dissolve_progress)
+	cloud_density = cloud_density_for_device(cloud_density, low_end_device)
 	_shader_mat.set_shader_parameter("cloud_density", cloud_density)
 	_shader_mat.set_shader_parameter("cloud_color", cloud_color)
 	_shader_mat.set_shader_parameter("cloud_scroll", 0.0)
@@ -472,6 +475,11 @@ func play_dissolve_in(duration: float = 0.8) -> void:
 
 
 ## Where the shader draws a point of the flat render (screen UV 0..1): x, y in screen UV and z its horizontal magnification.
+## The cloud density a device draws: none on a low-end device, the preset's own everywhere else.
+static func cloud_density_for_device(density: float, low_end: bool) -> float:
+	return 0.0 if low_end else density
+
+
 static func ground_to_screen(f: Vector2, p_near: float, p_ground: float, p_horizon: float, p_curve: float) -> Vector3:
 	var h: float = exp((f.y - p_ground) / maxf(p_near, 0.001))
 	var x_width: float = p_near / maxf(h, 0.001)
