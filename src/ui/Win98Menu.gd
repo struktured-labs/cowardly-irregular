@@ -2888,6 +2888,10 @@ func _input(event: InputEvent) -> void:
 		if _zoomed and (event.is_action_pressed("ui_accept") or event.is_action_pressed("battle_advance")) and not event.is_echo():
 			get_viewport().set_input_as_handled()
 			return
+		# On a TV remote Right may act on the row (Advance), so it is inert here too.
+		if _zoomed and KeyLabel.remote_pressed(event, KEY_RIGHT):
+			get_viewport().set_input_as_handled()
+			return
 		if _zoomed and event.is_action_pressed("ui_cancel") and not event.is_echo():
 			_toggle_zoom()
 			get_viewport().set_input_as_handled()

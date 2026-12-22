@@ -10,6 +10,16 @@ static var tv_remote: bool = OS.has_feature("android")
 const REMOTE_NAMES := {KEY_ENTER: "OK", KEY_ESCAPE: "Back"}
 
 
+## A TV with no pad: only OK, Back and the d-pad exist.
+static func remote_only() -> bool:
+	return tv_remote and Input.get_connected_joypads().is_empty()
+
+
+## A fresh press of one of the remote's d-pad keys. By key, not action: ui_left also binds the stick, which bursts.
+static func remote_pressed(event: InputEvent, key: Key) -> bool:
+	return remote_only() and event is InputEventKey and event.pressed and not event.is_echo() and event.keycode == key
+
+
 ## What a player calls Escape here.
 static func escape_name() -> String:
 	return REMOTE_NAMES[KEY_ESCAPE] if tv_remote else "Esc"
