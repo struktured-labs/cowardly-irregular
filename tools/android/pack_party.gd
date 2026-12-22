@@ -48,6 +48,8 @@ static func pack_strip(path: String, dest: String, size: Vector2i) -> bool:
 	var sheet := Image.load_from_file(path)
 	if not sheet or sheet.get_height() != size.y or sheet.get_width() % size.x != 0:
 		return false
+	# What the importer does to the sheet desktop reads (process/fix_alpha_border): faint edge pixels take their neighbour's colour.
+	sheet.fix_alpha_edges()
 	var frames := SpriteFrames.new()
 	for i in range(sheet.get_width() / size.x):
 		var cell := sheet.get_region(Rect2i(Vector2i(i * size.x, 0), size))
