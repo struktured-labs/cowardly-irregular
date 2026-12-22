@@ -49,6 +49,15 @@ static func can_reach_a_server() -> bool:
 	return can_reach_a_server_for(OS.has_feature("web"), OS.has_feature("android"))
 
 
+## Whether Settings offers the LLM switches: Android can never answer one; web keeps them, starting off.
+static func shows_llm_rows_for(is_android: bool) -> bool:
+	return not is_android
+
+
+static func shows_llm_rows() -> bool:
+	return shows_llm_rows_for(OS.has_feature("android"))
+
+
 ## Dynamic Dialogue's default: off where no server can be reached.
 static func dynamic_dialogue_default_for(is_web: bool, is_android: bool) -> bool:
 	return can_reach_a_server_for(is_web, is_android)

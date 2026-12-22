@@ -4,6 +4,7 @@ extends GutTest
 
 const MENU := "res://src/ui/SettingsMenu.gd"
 const COMPOSER := "res://src/llm/RuleComposer.gd"
+const LLM_SWITCHES := ["llm_enabled", "boss_llm_strategy_enabled", "party_llm_dialogue_enabled", "llm_rebalance_enabled"]
 const SERVER_ROWS := ["llm_custom_backend_enabled", "llm_connection", "byok_config", "live_voice_config"]
 
 
@@ -30,21 +31,29 @@ func test_the_android_preset_still_has_no_internet_permission() -> void:
 	assert_gt(seen, 0, "CONTROL: an Android preset must be found")
 
 
-func _row_ids(reachable: bool) -> Array:
+func test_only_android_hides_the_llm_switches() -> void:
+	assert_true(LLMContext.shows_llm_rows_for(false), "desktop and web keep the LLM switches")
+	assert_false(LLMContext.shows_llm_rows_for(true), "nothing can ever answer them on the TV")
+
+
+func _row_ids(servers: bool, switches: bool) -> Array:
 	var menu = load(MENU).new()
-	assert_true("can_reach_servers" in menu, "SettingsMenu.can_reach_servers is gone, so this cannot stand on the TV's side")
-	menu.set("can_reach_servers", reachable)
+	for field in ["can_reach_servers", "show_llm_rows"]:
+		assert_true(field in menu, "SettingsMenu.%s is gone, so this cannot stand on another platform's side" % field)
+	menu.set("can_reach_servers", servers)
+	menu.set("show_llm_rows", switches)
 	add_child_autofree(menu)
 	return menu._settings_items.map(func(i): return str(i.get("id", "")))
 
 
-func test_settings_drops_only_the_server_rows() -> void:
-	var desktop: Array = _row_ids(true)
-	var tv: Array = _row_ids(false)
-	for id in SERVER_ROWS:
+func test_settings_drops_only_what_the_platform_cannot_use() -> void:
+	var desktop: Array = _row_ids(true, true)
+	for id in SERVER_ROWS + LLM_SWITCHES:
 		assert_true(desktop.has(id), "CONTROL: desktop must offer '%s'" % id)
-		assert_false(tv.has(id), "'%s' leads nowhere without a network, but the TV still shows it" % id)
-	assert_eq(tv, desktop.filter(func(id): return not SERVER_ROWS.has(id)), "every other row must stay, in order")
+	assert_eq(_row_ids(false, true), desktop.filter(func(id): return not SERVER_ROWS.has(id)),
+		"web loses the server rows and nothing else, in order")
+	assert_eq(_row_ids(false, false), desktop.filter(func(id): return not (SERVER_ROWS + LLM_SWITCHES).has(id)),
+		"the TV loses the server rows and the LLM switches and nothing else, in order")
 
 
 func test_the_composer_does_not_send_the_tv_to_a_hidden_row() -> void:
