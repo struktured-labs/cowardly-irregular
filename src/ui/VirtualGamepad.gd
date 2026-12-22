@@ -41,7 +41,7 @@ func _ready() -> void:
 	## old bottom edge. On a touch device that is the player losing their action buttons.
 	get_viewport().size_changed.connect(_on_viewport_resized)
 	# Auto-detect touch device
-	if _is_touch_device():
+	if _is_touch_device() and not OS.has_feature("android_tv"):
 		_build()
 
 

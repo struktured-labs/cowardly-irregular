@@ -494,6 +494,12 @@ static func _report(opts: Dictionary, reason: String) -> void:
 		(opts["report"] as Dictionary)["reason"] = reason
 
 
+## HOW a request ended with no reply (cancelled by what, timed out, the server's error), beside `reason`, whose fixed strings callers match on.
+static func _report_detail(opts: Dictionary, detail: String) -> void:
+	if opts.get("report") is Dictionary:
+		(opts["report"] as Dictionary)["detail"] = detail
+
+
 func complete_json(prompt: String, schema: Dictionary, fallback: Variant, opts: Dictionary = {}) -> Variant:
 	if not llm_enabled:
 		return fallback
@@ -626,6 +632,7 @@ func cancel_all(reason: String = "scene_change") -> int:
 			## No _cancelled_ids entry: an in-flight id is never in _queue, so
 			## _process_queue — the only reader — can never see it.
 			cancelled += 1
+			_report_detail(_inflight_opts, "cancelled (%s)" % reason)
 			_resolve_box(in_id, null)
 			_pending_boxes.erase(in_id)
 
@@ -638,6 +645,7 @@ func cancel_all(reason: String = "scene_change") -> int:
 			continue
 		var id: String = item["id"]
 		cancelled += 1
+		_report_detail(item["opts"], "cancelled (%s)" % reason)
 		_resolve_box(id, null)
 		_pending_boxes.erase(id)
 	_queue.clear()
@@ -695,6 +703,7 @@ func _submit_and_wait(prompt: String, opts: Dictionary) -> Variant:
 			var dropped: Dictionary = _queue.pop_front()
 			## No _cancelled_ids entry: the id is already out of the queue.
 			var dropped_id: String = dropped["id"]
+			_report_detail(dropped["opts"], "dropped from a full queue")
 			_resolve_box(dropped_id, null)
 			push_warning("[LLMService] Queue overflow — dropped request '%s'." % dropped_id)
 
@@ -769,6 +778,8 @@ func _await_box(id: String, opts: Dictionary = {}) -> void:
 ## Shared by the client timeout and a caller's cancel token: resolve the caller with null, free the queue, abort the backend. A cancel reports no failure.
 func _abandon(id: String, opts: Dictionary, timed_out: bool) -> void:
 	_cancelled_ids[id] = true
+	_report_detail(opts, "timed out after %.0fs%s" % [float(opts.get("client_timeout_sec", CLIENT_TIMEOUT_SEC)),
+		"" if _inflight_id == id else " waiting behind another request"] if timed_out else "cancelled by the caller")
 	_resolve_box(id, null)
 	_pending_boxes.erase(id)
 	if _inflight_id == id:
@@ -815,6 +826,8 @@ func _on_backend_finished(id: String, ok: bool, text: String, error: String) -> 
 
 	_inflight_id = ""
 
+	if not ok:
+		_report_detail(_inflight_opts, error if error != "" else "the server gave no reason")
 	var value: Variant = text if ok else null
 	_resolve_box(id, value)
 	_pending_boxes.erase(id)
@@ -837,6 +850,7 @@ func _process_queue() -> void:
 	if _active_backend == null or not _active_backend.is_ready():
 		# Drain the queue with failures.
 		for item in _queue.duplicate():
+			_report_detail(item["opts"], "the backend went away while it was queued")
 			_resolve_box(item["id"], null)
 			_pending_boxes.erase(item["id"])
 		_queue.clear()

@@ -57,7 +57,7 @@ func update(player_pos: Vector2) -> void:
 	if not _arrow_label or _target_pos == Vector2.ZERO:
 		return
 
-	_pulse_time += 0.04
+	_pulse_time += 2.4 * get_process_delta_time()
 	var alpha = 0.5 + 0.5 * sin(_pulse_time * 3.0)
 
 	var vp = _arrow_label.get_viewport()

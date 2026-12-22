@@ -521,6 +521,17 @@ func idle_after_complete_for(npc_id: String) -> Array:
 		var lines: Variant = (q.get("dialogue", {}) as Dictionary).get("idle_after_complete", [])
 		if lines is Array and not (lines as Array).is_empty():
 			return lines
+	return _helper_lines_after_complete(npc_id)
+
+
+## A step NPC who gave no quest: helpers_after_complete {npc_id: [lines]}, once the quest they helped with is complete.
+func _helper_lines_after_complete(npc_id: String) -> Array:
+	for qid in _quests:
+		var helpers: Variant = (_quests[qid] as Dictionary).get("helpers_after_complete", {})
+		if helpers is Dictionary and (helpers as Dictionary).has(npc_id) and get_state(qid) == "complete":
+			var lines: Variant = helpers[npc_id]
+			if lines is Array and not (lines as Array).is_empty():
+				return lines
 	return []
 
 

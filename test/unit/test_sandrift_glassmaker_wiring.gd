@@ -50,7 +50,7 @@ func test_shop_exit_returns_to_sandrift() -> void:
 
 func test_game_loop_routes_sandrift_glassmaker() -> void:
 	var src := _read(GAME_LOOP)
-	assert_true(src.contains("SandriftGlassmakerInteriorScript = preload"),
+	assert_true(src.contains("\"SandriftGlassmakerInteriorScript\": \"res://"),
 		"GameLoop must preload the shop script")
 	assert_true(src.contains("\"sandrift_glassmaker\":"),
 		"GameLoop scene routing must include sandrift_glassmaker")
