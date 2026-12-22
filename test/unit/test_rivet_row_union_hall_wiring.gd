@@ -58,7 +58,7 @@ func test_hall_exit_returns_to_rivet_row() -> void:
 
 func test_game_loop_routes_rivet_row_union_hall() -> void:
 	var src := _read(GAME_LOOP)
-	assert_true(src.contains("RivetRowUnionHallInteriorScript = preload"),
+	assert_true(src.contains("\"RivetRowUnionHallInteriorScript\": \"res://"),
 		"GameLoop must preload the hall script")
 	assert_true(src.contains("\"rivet_row_union_hall\":"),
 		"GameLoop scene routing must include rivet_row_union_hall")

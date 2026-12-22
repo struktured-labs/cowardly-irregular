@@ -16,6 +16,8 @@ const HARMONIA_GIVERS := {
 	"world1_one_chicken_problem": "farmer_aldwick",
 	"world1_untested_edge": "bram_smith",
 	"world1_word_from_capital": "rowan_harmonia",
+	## Orrery's wagon on the east road: "The cards will keep", after she read them and sent you on. 2026-12-21.
+	"world1_fools_spread": "madame_orrery_w1",
 }
 ## Maple Heights givers whose own lines argue the problem (Gerald: "That flower is NOT a violation.", Casper: "the wrong blue"). 2026-11-28.
 const W2_GIVERS := {
@@ -100,11 +102,11 @@ func test_an_unfinished_quest_keeps_the_givers_own_lines() -> void:
 
 
 func test_a_quest_without_after_lines_changes_nothing() -> void:
-	var qid := "world1_fools_spread"
+	var qid := "world1_chapter_three"
 	assert_true(_authored(qid).is_empty(), "CONTROL: this quest authors none")
-	var orrery: Node = _giver("madame_orrery_w1")
+	var milo: Node = _giver("scholar_milo")
 	_set_state(qid, "complete")
-	assert_eq(orrery._static_source_lines(QuestSystem), [OPEN_LINE], "no idle_after_complete means the giver's own lines")
+	assert_eq(milo._static_source_lines(QuestSystem), [OPEN_LINE], "no idle_after_complete means the giver's own lines")
 
 
 func test_every_w1_giver_with_an_open_problem_has_after_lines() -> void:
@@ -186,3 +188,48 @@ func test_the_bulletin_board_shows_the_processed_backlog() -> void:
 	for _i in range(authored.size()):
 		read.append(board._idle_line(QuestSystem, board.IDLE_LINE))
 	assert_eq(read, authored, "after it, each read shows the next after-line")
+
+
+## The wagon's own line is her decline ("The cards will keep"), so after the reading it must not come back as an after-line either.
+func test_orrery_stops_waiting_to_read_the_cards() -> void:
+	var qid := "world1_fools_spread"
+	var own: String = FileAccess.get_file_as_string("res://src/exploration/OverworldScene.gd")
+	assert_true(own.contains("The cards will keep"), "CONTROL: the wagon's own line still says the cards will keep")
+	var orrery: Node = _giver("madame_orrery_w1")
+	_set_state(qid, "complete")
+	var after: Array = orrery._static_source_lines(QuestSystem)
+	assert_eq(after, _authored(qid), "after the reading she speaks the quest's after-lines")
+	assert_false(str(after).contains("will keep"), "and no longer says the cards are still waiting")
+
+
+## Helpers whose own lines go stale (Aldrin: "I write letters home I don't send", Hartwick hiding who he was). 2026-12-21.
+const HELPERS := {
+	"world1_word_from_capital": "aldrin_scriptura",
+	"world3_before_the_regulator": "cornelius_hartwick",
+}
+
+
+func test_a_helper_remembers_how_the_quest_ended() -> void:
+	for qid in HELPERS:
+		var id: String = HELPERS[qid]
+		var authored: Array = (QuestSystem.get_quest(qid).get("helpers_after_complete", {}) as Dictionary).get(id, [])
+		assert_gt(authored.size(), 1, "%s authors after-lines for %s" % [qid, id])
+		var npc: Node = _giver(id)
+		for state in ["", "active"]:
+			_set_state(qid, state)
+			assert_eq(npc._static_source_lines(QuestSystem), [OPEN_LINE], "%s keeps their own lines in state '%s'" % [id, state])
+		_set_state(qid, "complete")
+		assert_eq(npc._static_source_lines(QuestSystem), authored, "%s speaks the after-lines once %s is done" % [id, qid])
+
+
+## A helpers entry must name an NPC the quest really sends you to, or its lines can never be earned.
+func test_every_helper_entry_names_a_step_npc() -> void:
+	var seen: int = 0
+	for qid in QuestSystem._quests:
+		var q: Dictionary = QuestSystem.get_quest(qid)
+		var targets: Array = (q.get("objectives", []) as Array).map(func(o): return str(o.get("target_npc", "")))
+		for id in (q.get("helpers_after_complete", {}) as Dictionary):
+			seen += 1
+			assert_true(targets.has(id), "%s: '%s' is not the target of any step" % [qid, id])
+			assert_ne(str(q.get("giver", {}).get("npc_id", "")), id, "%s: the giver uses idle_after_complete" % qid)
+	assert_gte(seen, HELPERS.size(), "CONTROL: the helper entries were read")

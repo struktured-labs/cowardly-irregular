@@ -37,6 +37,9 @@ victory.ogg. Attributing packed bytes by basename once produced a figure 13x too
 lane. Prefer --stage; the fallback exists so the tool still says something about a pck whose
 stage is gone, and what it says there is "ambiguous", never a guess.
 
+    An Android APK works too, in place of the pck: its zip holds res://X as assets/X, the same
+    .godot/imported artifacts and the same .import sidecars, so every arm below reads it unchanged.
+
     tools/check_web_audio_tier.py <index.pck> <tier dir> [--stage=DIR] [--expect-tracks=N]
                                  [--cache-line=BYTES] [--require-under-cache-line]
 
@@ -137,6 +140,15 @@ def pck_entries(path):
     return out
 
 
+def music_siblings(path):
+    """The index.music.N.pck files a split web build ships beside index.pck, sorted; [] for anything else."""
+    d = os.path.dirname(os.path.abspath(path))
+    if os.path.basename(path) != "index.pck" or not os.path.isdir(d):
+        return []
+    return [os.path.join(d, n) for n in sorted(os.listdir(d))
+            if n.startswith("index.music.") and n.endswith(".pck")]
+
+
 def all_web_pck_entries(path):
     """File table of this pck plus sibling index.music.N.pck (post-split web builds).
 
@@ -145,17 +157,30 @@ def all_web_pck_entries(path):
     missing after a correct split.
     """
     out = pck_entries(path)
-    d = os.path.dirname(os.path.abspath(path))
-    base = os.path.basename(path)
-    if base == "index.pck" and os.path.isdir(d):
-        for name in sorted(os.listdir(d)):
-            if name.startswith("index.music.") and name.endswith(".pck"):
-                sib = pck_entries(os.path.join(d, name))
-                clash = set(out) & set(sib)
-                if clash:
-                    die(f"{name} overlaps index.pck: {sorted(clash)[:3]}")
-                out.update(sib)
+    for sibling in music_siblings(path):
+        sib = pck_entries(sibling)
+        clash = set(out) & set(sib)
+        if clash:
+            die(f"{os.path.basename(sibling)} overlaps index.pck: {sorted(clash)[:3]}")
+        out.update(sib)
     return out
+
+
+def apk_entries(path):
+    """Every (res path -> uncompressed size) in an Android APK: Godot stores res://X as assets/X, one zip entry per file.
+
+    The uncompressed size is the artifact's own length, the figure a pck table declares, so the same bands judge both.
+    """
+    import zipfile
+    with zipfile.ZipFile(path) as z:
+        return {i.filename[len("assets/"):]: i.file_size for i in z.infolist()
+                if i.filename.startswith("assets/") and not i.is_dir()}
+
+
+def artifact_entries(path):
+    """The file table of whatever the export produced: an APK (a zip) or a web pck and its music siblings."""
+    import zipfile
+    return apk_entries(path) if zipfile.is_zipfile(path) else all_web_pck_entries(path)
 
 
 def import_artifact(stage, name):
@@ -210,8 +235,14 @@ def main():
         die("--record writes the MUSIC reference that make_web_audio.sh's size projection reads "
             "(packed_music_bytes); a non-music tier must not overwrite it")
 
-    entries = all_web_pck_entries(pck_path)
+    import zipfile
+    is_apk = zipfile.is_zipfile(pck_path)
+    if is_apk and opts.get("record"):
+        die("--record writes the WEB music reference make_web_audio.sh projects from; an APK must not overwrite it")
+    entries = artifact_entries(pck_path)
     file_size = os.path.getsize(pck_path)
+    # The entries above come from every pck read, so their overhead is measured against all of them.
+    read_size = file_size + (0 if is_apk else sum(os.path.getsize(f) for f in music_siblings(pck_path)))
     table_total = sum(entries.values())
 
     tracks = {f[:-4]: os.path.getsize(os.path.join(tier, f))
@@ -220,7 +251,8 @@ def main():
         die(f"no .ogg in {tier} — an empty tier would satisfy every ratio below it.")
     # desktop_only music (data/music_manifest.json) is transcoded with the rest but kept out of the
     # Web pck by make_web_stage.sh, so it is not owed here; check_pck_complete.py blocks a leak.
-    if SUBDIR == "assets/audio/music":
+    # Web only: desktop_only keeps a track off the web pck, and an APK carries every master.
+    if SUBDIR == "assets/audio/music" and not is_apk:
         _mp = os.path.join(stage or ".", "data", "music_manifest.json")
         if os.path.isfile(_mp):
             _m = json.load(open(_mp, encoding="utf-8"))
@@ -272,6 +304,7 @@ def main():
     bad.extend(swapped_bad[:8])
     if len(swapped_bad) > 8:
         bad.append(f"... and {len(swapped_bad)-8} more tracks differ between stage and tier")
+    first_track_fault = len(bad)
     for name, src_size in sorted(tracks.items()):
         if stage:
             art, err = import_artifact(stage, name)
@@ -300,9 +333,14 @@ def main():
             bad.append(f"{name}: packed {size:,} B vs tier {src_size:,} B — ratio {ratio:.3f} "
                        f"outside [{RATIO_LO}, {RATIO_HI}]; this is NOT the staged tier's audio")
 
+    # A wrong artifact faults every track; the population lines below must not scroll away behind 3,200 of these.
+    faults = len(bad) - first_track_fault
+    if faults > 10:
+        bad[first_track_fault + 10:] = [f"... and {faults - 10} more tracks with a fault of their own"]
+
     expect = int(opts.get("expect-tracks", len(tracks)))
     print(f"[tier] pck FILE {file_size:,} B = {file_size/1048576:.2f} MiB "
-          f"(table entries {table_total:,} B; {file_size-table_total:,} B of header and table)")
+          f"(table entries {table_total:,} B; {read_size-table_total:,} B of header and table)")
     print(f"[tier] {SUBDIR}: {matched}/{len(tracks)} tier tracks resolved "
           f"{'via the stage .import sidecars' if stage else 'by basename'} · "
           f"{packed_total:,} B packed")
@@ -320,7 +358,9 @@ def main():
     if matched != expect:
         bad.append(f"resolved {matched} entries under {SUBDIR}, expected {expect} — a TIER CHANGE must "
                    f"not remove tracks")
-    if file_size >= cache_line:
+    if is_apk:
+        print(f"[tier] APK: no browser cache line applies; audio {packed_total:,} B of {table_total:,} B uncompressed")
+    elif file_size >= cache_line:
         # THE SIZE FACT IS TRUE IN EVERY STATE; THE PER-VISIT CONCLUSION IS NOT.
         # This used to append "a returning player re-downloads the whole build every visit"
         # unconditionally — and since the PWA flag landed that is false, so one run printed it

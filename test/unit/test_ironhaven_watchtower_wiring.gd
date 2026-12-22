@@ -64,7 +64,7 @@ func test_tower_exit_returns_to_ironhaven() -> void:
 
 func test_game_loop_routes_ironhaven_watchtower() -> void:
 	var src := _read(GAME_LOOP)
-	assert_true(src.contains("IronhavenWatchtowerInteriorScript = preload"),
+	assert_true(src.contains("\"IronhavenWatchtowerInteriorScript\": \"res://"),
 		"GameLoop must preload the tower script")
 	assert_true(src.contains("\"ironhaven_watchtower\":"),
 		"GameLoop scene routing must include ironhaven_watchtower")

@@ -85,7 +85,7 @@ const BATTLE_FX_FLAGS := [
 	["class_attack_fx", "Class Attack Style", "Every class hits in its own handwriting"],
 ]
 var dash_always_on: bool = false  # Item 9: dash without holding the button
-var llm_enabled: bool = not OS.has_feature("web")  # Wave C: dynamic dialogue toggle (off by default on web)
+var llm_enabled: bool = LLMContext.dynamic_dialogue_default()  # off by default on web and Android
 ## The master switch: LLMService.is_available() is false without it; test_dynamic_dialogue_says_it_is_the_master_switch.
 const DYNAMIC_DIALOGUE_DESCRIPTION := "Master switch for every LLM feature: NPC talk, boss lines, and each LLM option below need it ON"
 var boss_llm_strategy_enabled: bool = false  # Phase 1 boss-AI strategic-intent toggle (opt-in)

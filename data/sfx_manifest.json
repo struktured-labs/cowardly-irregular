@@ -15630,14 +15630,15 @@
       "file": "assets/audio/sfx/boss_line_lightning_dragon_bark_big_hit_0.ogg",
       "speaker": "Voltharion",
       "line": "Ow-ow-ow!",
-      "spoken": "Ow ow ow!",
+      "spoken": "Ow-ow-ow!",
       "source_sha": "e01c5140b82aadfa",
       "voice": "Chatterbox clone of VCTK p243 (London), reference +2 st formants shifted, voice_refs/voltharion.wav (CC BY 4.0)",
       "voice_gender": "male",
-      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.95 cfg 0.3 · leading/trailing silence trimmed",
-      "seed": 7,
-      "whisper_heard": "Ow. Ow.",
-      "whisper_score": 0.8
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.95 cfg 0.3",
+      "seed": 123,
+      "whisper_heard": "Ow, ow, ow.",
+      "whisper_score": 1.0,
+      "gain_db": 3.6
     },
     "boss_line_lightning_dragon_bark_big_hit_1": {
       "description": "Voltharion battle bark (big_hit, data/boss_barks.json)",

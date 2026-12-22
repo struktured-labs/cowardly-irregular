@@ -57,7 +57,7 @@ func test_loft_exit_returns_to_brasston() -> void:
 
 func test_game_loop_routes_brasston_clockwork_loft() -> void:
 	var src := _read(GAME_LOOP)
-	assert_true(src.contains("BrasstonClockworkLoftInteriorScript = preload"),
+	assert_true(src.contains("\"BrasstonClockworkLoftInteriorScript\": \"res://"),
 		"GameLoop must preload the loft script")
 	assert_true(src.contains("\"brasston_clockwork_loft\":"),
 		"GameLoop scene routing must include brasston_clockwork_loft")

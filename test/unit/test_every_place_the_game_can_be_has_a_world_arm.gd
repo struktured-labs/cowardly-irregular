@@ -201,7 +201,7 @@ func test_every_loadable_village_sounds_like_its_own_world() -> void:
 
 	## The villages the game can actually LOAD, from GameLoop's own dispatch.
 	var villages: Dictionary = {}
-	for m in RegEx.create_from_string("\"([a-z0-9_]+)\":\\s*\\n\\s*exploration_scene\\s*=\\s*(\\w+)Script\\.new\\(\\)").search_all(gl):
+	for m in RegEx.create_from_string("\"([a-z0-9_]+)\":\\s*\\n\\s*exploration_scene\\s*=\\s*(?:_map_resource\\(\")?(\\w+)Script(?:\"\\))?\\.new\\(\\)").search_all(gl):
 		var script_name: String = m.get_string(2)
 		if script_name.contains("Village") or script_name.contains("Plaza") or script_name.contains("StripMall"):
 			villages[m.get_string(1)] = script_name

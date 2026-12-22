@@ -159,8 +159,10 @@ func test_gated_chain_steps_have_in_voice_refusals() -> void:
 		var q = JSON.parse_string(FileAccess.get_file_as_string("res://data/quests/%s.json" % qid))
 		var locked: Array = q.get("dialogue", {}).get("locked", [])
 		assert_gt(locked.size(), 0, "%s must carry a locked refusal line" % qid)
-		assert_eq(str(locked[0].get("speaker", "")), "Madame Orrery",
-			"%s locked line is Orrery's voice" % qid)
+		## Under the name this world's Orrery goes by: Node Prime's is Orrery_v5.
+		var giver_name: String = str(q.get("giver", {}).get("display_name", ""))
+		assert_true(giver_name.contains("Orrery"), "CONTROL: %s is given by an Orrery" % qid)
+		assert_eq(str(locked[0].get("speaker", "")), giver_name, "%s locked line is Orrery's voice" % qid)
 
 
 func test_finale_quest_gates_on_the_emitted_boolean() -> void:

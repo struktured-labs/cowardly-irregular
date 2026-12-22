@@ -50,7 +50,7 @@ func test_chapel_exit_returns_to_harmonia() -> void:
 
 func test_game_loop_routes_harmonia_chapel() -> void:
 	var src := _read(GAME_LOOP)
-	assert_true(src.contains("HarmoniaChapelInteriorScript = preload"),
+	assert_true(src.contains("\"HarmoniaChapelInteriorScript\": \"res://"),
 		"GameLoop must preload the chapel script for fast scene instantiation")
 	assert_true(src.contains("\"harmonia_chapel\":"),
 		"GameLoop scene-routing match must include the harmonia_chapel case")

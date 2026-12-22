@@ -56,8 +56,10 @@ func test_reset_records_to_applied_history() -> void:
 		"reset must record an applied[] entry — audit trail integrity")
 	assert_true(body.contains("\"status\": \"reset\""),
 		"reset entry must carry status='reset' for the history panel to render the [RESET] tag")
-	assert_true(body.contains("\"trigger\": \"manual_reset\""),
-		"reset entry must carry trigger='manual_reset' so it's distinguishable from LLM proposals")
+	assert_true(body.contains("\"trigger\": RESET_TRIGGER"),
+		"reset entry must carry RESET_TRIGGER so it's distinguishable from LLM proposals")
+	assert_eq(str(load(DAEMON).get_script_constant_map().get("RESET_TRIGGER", "")), "manual_reset",
+		"saved histories hold 'manual_reset', so the const must keep that value")
 
 
 func test_reset_returns_dict_of_what_changed() -> void:
