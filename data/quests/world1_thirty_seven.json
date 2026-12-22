@@ -24,7 +24,7 @@
       {"speaker": "", "text": "The tally stays where it is. It has been waiting three hundred years. It is good at waiting.", "theme": "narrator"}
     ],
     "in_progress": [
-      {"speaker": "Mage", "text": "The Guild scholar wants his overdue book found before he opens the restricted stacks. Academics. The palace district, he said. 'It was checked out and never returned.' He said it like a bereavement.", "theme": "mage"}
+      {"speaker": "Mage", "text": "The answer's in the Scriptweaver's Guild, if it's anywhere: the restricted stacks, filed under something misleading. Getting in will cost a favor. With academics it always does.", "theme": "mage"}
     ],
     "ready_to_turn_in": [
       {"speaker": "Guild Scholar", "text": "My book! Where was — no. Don't tell me. The palace district. It's always the palace district. Nobody in that wing has ever respected a due date.", "theme": "villager"}
