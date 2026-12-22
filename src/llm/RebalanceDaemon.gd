@@ -333,7 +333,10 @@ func skip_if_nothing_to_judge(proposal_idx: int, recent_events: Array) -> bool:
 	var trigger: String = str(pending[proposal_idx].get("trigger", ""))
 	if worth_asking(trigger, recent_events):
 		return false
-	pending.remove_at(proposal_idx)
+	# Marked, not removed: a boss win queued in the same frame is waiting on its own index. Only the tail is safe to drop.
+	pending[proposal_idx]["status"] = "skipped"
+	while not pending.is_empty() and str(pending.back().get("status", "")) == "skipped":
+		pending.pop_back()
 	_log("[REBALANCE] %s: no wipe or boss win lately, so the model was not asked" % trigger)
 	return true
 

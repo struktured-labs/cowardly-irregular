@@ -61,6 +61,21 @@ func test_a_skipped_proposal_leaves_the_queue_and_says_so() -> void:
 	assert_false(d.skip_if_nothing_to_judge(5, QUIET), "an index outside the queue is left for request_llm_proposal to report")
 
 
+## A boss win and its level-up are queued in one frame and fetched later BY INDEX; removing the first lost the second.
+func test_skipping_one_does_not_move_another_waiting_on_its_index() -> void:
+	var d := RebalanceDaemon.new()
+	assert_true(d.consider("level_up", {}), "CONTROL: the level-up is queued first")
+	assert_true(d.consider("boss_defeat", {}), "CONTROL: the boss win is queued behind it")
+	assert_true(d.skip_if_nothing_to_judge(0, QUIET), "CONTROL: the level-up is skipped")
+	assert_eq(d.pending.size(), 2, "the boss win still sits at index 1, where its fetch will look")
+	assert_eq(str(d.pending[1].get("trigger", "")) if d.pending.size() > 1 else "", "boss_defeat", "and it is the boss win")
+	assert_eq(d.needs_review_count(), 0, "a skipped proposal must not read as waiting for the player")
+	d.pending.pop_back()
+	d.pending.append({"trigger": "area_entered", "status": "stub"})
+	assert_true(d.skip_if_nothing_to_judge(1, QUIET), "CONTROL: a later quiet trigger is skipped too")
+	assert_eq(d.pending.size(), 0, "and skipped entries do not pile up and push out proposals waiting for review")
+
+
 func test_a_proposal_with_evidence_stays_queued() -> void:
 	var d := RebalanceDaemon.new()
 	d.consider("party_wipe", {})
