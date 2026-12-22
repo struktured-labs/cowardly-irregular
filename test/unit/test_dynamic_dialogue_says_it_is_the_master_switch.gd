@@ -57,3 +57,24 @@ func test_the_row_shows_that_description() -> void:
 	assert_gt(i, -1, "CONTROL: the Dynamic Dialogue row's title must be found")
 	assert_true(src.substr(i, 200).contains("DYNAMIC_DIALOGUE_DESCRIPTION"),
 		"the row must show the const this file judges, not a second copy of the text")
+
+
+## cowir-main 37314: an Android TV has no backend, so Dynamic Dialogue starts OFF there as on web.
+func test_dynamic_dialogue_starts_off_where_no_backend_can_answer() -> void:
+	assert_true(LLMContext.dynamic_dialogue_default_for(false, false), "desktop keeps Dynamic Dialogue on by default")
+	assert_false(LLMContext.dynamic_dialogue_default_for(true, false), "web starts with Dynamic Dialogue off")
+	assert_false(LLMContext.dynamic_dialogue_default_for(false, true), "Android starts with Dynamic Dialogue off")
+	assert_eq(LLMContext.dynamic_dialogue_default(), LLMContext.dynamic_dialogue_default_for(OS.has_feature("web"), OS.has_feature("android")),
+		"the runtime default must be the platform's row of that table")
+
+
+## Three fields hold the switch; each must start from the one default, or Android drifts on one of them.
+func test_every_dynamic_dialogue_initialiser_reads_the_one_default() -> void:
+	var re := RegEx.new()
+	re.compile("(?m)^var llm_enabled\\s*:\\s*bool\\s*=\\s*(.+?)(\\s*#.*)?$")
+	for path in ["res://src/meta/GameState.gd", "res://src/ui/SettingsMenu.gd", "res://src/llm/LLMService.gd"]:
+		var m := re.search(FileAccess.get_file_as_string(path))
+		assert_not_null(m, "CONTROL: %s must still declare var llm_enabled: bool" % path)
+		if m != null:
+			assert_eq(m.get_string(1).strip_edges(), "LLMContext.dynamic_dialogue_default()",
+				"%s starts llm_enabled from its own expression, so a platform rule there can drift: %s" % [path, m.get_string(1)])

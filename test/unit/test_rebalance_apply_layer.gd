@@ -143,8 +143,8 @@ func test_summarize_applied_formats_percentage() -> void:
 	var msg: String = daemon.summarize_applied(prop)
 	assert_true(msg.contains("Auto-rebalance"),
 		"summary must lead with 'Auto-rebalance' so the Toast reads as a system message")
-	assert_true(msg.contains("exp_multiplier"),
-		"summary must name the constant that changed")
+	assert_true(msg.contains("XP rate"),
+		"summary must name what changed, in the player's words")
 	assert_true(msg.contains("+5%"),
 		"summary must format percentage with sign (+5% for 1.05x)")
 

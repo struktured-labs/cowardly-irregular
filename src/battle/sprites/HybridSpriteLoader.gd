@@ -803,11 +803,22 @@ static func _load_external_sheet(sheet_data: Dictionary, job_id: String) -> Spri
 		if not ResourceLoader.exists(sheet_path):
 			continue
 
-		var texture = load(sheet_path) as Texture2D
-		if not texture:
-			continue
-
-		var frame_count = texture.get_width() / frame_width
+		# TV packs trim transparent borders losslessly. The artist sheet is
+		# still authoritative for dressed variants and non-TV Android builds.
+		var packed: SpriteFrames
+		if OS.has_feature("android") and sheet_path == base_sheet and anim_name not in ["idle", "walk"]:
+			var path := "res://tv_frames/" + sheet_path.trim_prefix("res://") + ".res"
+			if ResourceLoader.exists(path):
+				packed = load(path) as SpriteFrames
+		var texture: Texture2D
+		var frame_count: int
+		if packed:
+			frame_count = packed.get_frame_count(&"default")
+		else:
+			texture = load(sheet_path) as Texture2D
+			if not texture:
+				continue
+			frame_count = texture.get_width() / frame_width
 
 		sprite_frames.add_animation(anim_name)
 		var fps: float = dressed_fps(float(sheet_data.get("fps", 8)), sheet_path, base_sheet, int(frame_count), int(frame_width))
@@ -829,9 +840,13 @@ static func _load_external_sheet(sheet_data: Dictionary, job_id: String) -> Spri
 		sprite_frames.set_animation_loop(anim_name, anim_name in ["idle", "weak"])
 
 		for i in range(frame_count):
-			var atlas = AtlasTexture.new()
-			atlas.atlas = texture
-			atlas.region = Rect2(i * frame_width, 0, frame_width, frame_height)
+			var atlas: AtlasTexture
+			if packed:
+				atlas = packed.get_frame_texture(&"default", i) as AtlasTexture
+			else:
+				atlas = AtlasTexture.new()
+				atlas.atlas = texture
+				atlas.region = Rect2(i * frame_width, 0, frame_width, frame_height)
 			var d: float = float(durations[i]) * pace / 1000.0 if not durations.is_empty() else 1.0
 			sprite_frames.add_frame(anim_name, atlas, d)
 

@@ -67,7 +67,7 @@ func test_library_exit_returns_to_harmonia() -> void:
 
 func test_game_loop_routes_harmonia_library() -> void:
 	var src := _read(GAME_LOOP)
-	assert_true(src.contains("HarmoniaLibraryInteriorScript = preload"),
+	assert_true(src.contains("\"HarmoniaLibraryInteriorScript\": \"res://"),
 		"GameLoop must preload the library script")
 	assert_true(src.contains("\"harmonia_library\":"),
 		"GameLoop scene routing must include harmonia_library")

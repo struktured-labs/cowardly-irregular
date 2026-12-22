@@ -140,6 +140,10 @@ static func _glyph_size(n: int) -> float:
 static func figure_rect_of(tex: Texture2D) -> Rect2:
 	if tex == null:
 		return Rect2()
+	# Trimmed TV textures carry bounds in the original logical cell.
+	if OS.has_feature("android") and tex.has_meta("figure_rect"):
+		var bounds: Rect2 = tex.get_meta("figure_rect")
+		return bounds if bounds.has_area() else Rect2(Vector2.ZERO, tex.get_size())
 	var key: int = tex.get_instance_id()
 	if _figure_cache.has(key):
 		return _figure_cache[key]
@@ -226,6 +230,8 @@ func bind_body(sprite: AnimatedSprite2D) -> void:
 		_outline.name = "AdvanceOutline"
 		var mat := ShaderMaterial.new()
 		mat.shader = _get_outline_shader()
+		if OS.has_feature("android"):
+			mat.set_shader_parameter("directions", 8)
 		_outline.material = mat
 		add_child(_outline)
 	if _front == null or not is_instance_valid(_front):
@@ -307,10 +313,11 @@ static func _get_outline_shader() -> Shader:
 		_outline_shader.code = """shader_type canvas_item;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float radius = 3.0;
+uniform int directions = 16;
 void fragment() {
 	float a = texture(TEXTURE, UV).a;
-	for (int i = 0; i < 16; i++) {
-		float ang = 6.2831853 * float(i) / 16.0;
+	for (int i = 0; i < directions; i++) {
+		float ang = 6.2831853 * float(i) / float(directions);
 		vec2 d = vec2(cos(ang), sin(ang)) * TEXTURE_PIXEL_SIZE * radius;
 		a = max(a, texture(TEXTURE, UV + d).a);
 		a = max(a, texture(TEXTURE, UV + d * 0.5).a);
