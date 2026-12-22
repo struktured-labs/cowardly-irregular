@@ -12,6 +12,7 @@ const PARTY_CHAT := "res://src/cutscene/PartyChatSystem.gd"
 const PARTY_CHAT_REASON := "Party Chat replays"
 const UNPLAYED_REASON := "nothing plays it"
 const UNWIRED_EPILOGUE_REASON := "an unwired epilogue"
+const MAP_ONLY_REASON := "named only by the completion map"
 const GAME_LOOP := "res://src/GameLoop.gd"
 
 const SRC_DIRS := ["res://src/"]
@@ -280,3 +281,23 @@ func test_the_theater_plays_no_scene_by_name() -> void:
 	var code := GdSource.code_of(GALLERY)
 	assert_true(code.contains("NOT_IN_THEATER"), "CONTROL: the Theater's own source is read")
 	assert_eq(_play_cutscene_arguments(code), ["entry.id"], "the Theater plays a scene some other way than the replay of entry.id; test_orphan_boss_cutscene_registry and test_no_scene_cancels_another_scenes_gate_regression skip this file (THEATER_LIST), so drop that skip or keep the Theater playing only entry.id")
+
+
+## The completion map records a flag for a scene; it does not play it, so a scene the map alone names never unlocks.
+func test_a_map_only_reason_is_still_true() -> void:
+	var blob := _src_code_blob()
+	var at := blob.find("const _CUTSCENE_COMPLETION_FLAGS")
+	assert_gt(at, -1, "CONTROL: GameLoop's completion map is in the src blob")
+	var end := blob.find("\n}", at)
+	assert_gt(end, at, "CONTROL: the completion map's closing brace is found")
+	var rest := blob.substr(0, at) + blob.substr(end)
+	assert_true(rest.contains("\"world1_prologue\""), "CONTROL: a scene a gate returns is still named outside the map")
+	var data := _data_values()
+	var checked := 0
+	for id in CutsceneGallery.NOT_IN_THEATER:
+		if not str(CutsceneGallery.NOT_IN_THEATER[id]).begins_with(MAP_ONLY_REASON):
+			continue
+		checked += 1
+		assert_true(blob.substr(at, end - at).contains("\"%s\"" % id), "%s is left out as named only by the completion map, but the map no longer names it: fix the reason" % id)
+		assert_false(rest.contains("\"%s\"" % id) or data.has(id), "%s is left out as named only by the completion map, but src/ or data/ now names it elsewhere, so something may play it: let it into the Theater" % id)
+	assert_gt(checked, 0, "CONTROL: at least one map-only exclusion was checked")
