@@ -33,6 +33,20 @@ static func display(status_name: String) -> String:
 	return status_name.capitalize()
 
 
+## Row names every attack/defense/magic-defense move shares, so they never name the move the player saw (Battle Hymn's row is "Berserk").
+const SHARED_BUFF_ROWS: Array[String] = ["Berserk", "Praesidium", "Velamen"]
+
+
+## What a buff row is called when the player loses it: its own name, or "Attack Up" when the row is an internal id or a shared one.
+static func buff_label(buff: Dictionary) -> String:
+	var effect := str(buff.get("effect", ""))
+	var is_id := effect == "" or effect.contains("_") or effect == effect.to_lower()
+	if not is_id and not SHARED_BUFF_ROWS.has(effect):
+		return effect
+	var stat := str(buff.get("stat", ""))
+	return "%s Up" % StatNames.display_name(stat) if stat != "" else display(effect if effect != "" else "buff")
+
+
 ## Comma-separated names for a menu line. Empty when nothing is on them.
 static func list_line(effects: Array) -> String:
 	var parts := PackedStringArray()

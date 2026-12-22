@@ -122,7 +122,7 @@
       "farewell": "Solidarity on the road. If you see scabs, don't sleep near them."
     },
     "node_prime": {
-      "greeting": "$ innd --greet\nINFO: guest allocation available. Press A to continue.",
+      "greeting": "$ innd --greet\nINFO: guest allocation available. Awaiting input.",
       "rest_prompt": "$ rest --duration=8h --cost=%d --unit=gold\nConfirm? [y/N]",
       "rest_confirm": "$ daemon sleep_cycle.start\nStatus: running. PID: 8047. Do not interrupt.",
       "rest_complete": [

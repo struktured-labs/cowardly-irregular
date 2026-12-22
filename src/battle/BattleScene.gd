@@ -2780,7 +2780,8 @@ func _process_weather_layer(delta: float) -> void:
 		var tint: Color = BATTLE_WEATHER_TINTS.get(condition, Color(0, 0, 0, 0))
 		_weather_overlay.color = tint
 		_weather_rain.emitting = condition in ["drizzle", "rain", "storm"]
-		_weather_rain.amount = 200 if condition == "storm" else 80
+		var drops := 200 if condition == "storm" else 80
+		_weather_rain.amount = drops / 2 if OS.has_feature("android") else drops
 		if _weather_tag:
 			_weather_tag.text = str(WEATHER_TAG_TEXT.get(condition, ""))
 			_weather_tag.visible = _weather_tag.text != ""
@@ -5774,7 +5775,8 @@ func _on_selection_turn_started(combatant: Combatant) -> void:
 			TutorialHints.show(self, "advance_defer")
 		# BDFFHD signature step-out toward the enemies — clear who's-up cue.
 		_step_active_pc(combatant, true)
-	if use_win98_menus and is_player:
+	# Autobattle ends this turn before the frame draws: 722 menus were built and thrown away in one of his sessions.
+	if use_win98_menus and is_player and not BattleManager.opening_auto_turn:
 		_show_win98_command_menu(combatant)
 
 
