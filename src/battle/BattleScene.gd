@@ -2872,7 +2872,7 @@ func _grind_console_controls() -> String:
 	var ipm = Engine.get_main_loop().root.get_node_or_null("InputProfileManager")
 	if ipm == null:
 		return "Y:Turbo T:Tier Z/Esc:Exit P:Pause"
-	if Input.get_connected_joypads().is_empty():
+	if RealPads.none():
 		## Keyboard-only: name the keys the AUTOGRIND arms actually test.
 		return "Y:Turbo T:Tier %s/Esc:Exit P:Pause" % ipm.first_key_label("ui_cancel", "Z")
 	var turbo: String = ipm.button_name_for_index(JOY_BUTTON_Y)
@@ -4847,11 +4847,15 @@ func _on_battle_started() -> void:
 		GameState.game_constants.erase("pending_battle_flavor_line")
 	# Derived: "Select" / "L" / "R" are Nintendo names for buttons Xbox and PlayStation call
 	# Back/LB/RB and Share/L1/R1. Same defect as the hint bar these two sit beneath.
-	_show_hint("autobattle", "Press %s or F6 to enable Autobattle for all characters!"
-		% InputProfileManager.hint_for_action("battle_toggle_auto"))
-	_show_hint("controls", "%s = Defer (skip, +1 AP) | %s = Advance (queue extra actions)"
-		% [InputProfileManager.hint_for_action("battle_defer"),
-			InputProfileManager.hint_for_action("battle_advance")])
+	if Win98Menu.remote_only():
+		_show_hint("autobattle", "Choose Auto in the menu and that character's rules play the turn.")
+		_show_hint("controls", "Defer is in the menu (skip, +1 AP) | %s = Advance (queue extra actions)" % Win98Menu.REMOTE_ADVANCE)
+	else:
+		_show_hint("autobattle", "Press %s or F6 to enable Autobattle for all characters!"
+			% InputProfileManager.hint_for_action("battle_toggle_auto"))
+		_show_hint("controls", "%s = Defer (skip, +1 AP) | %s = Advance (queue extra actions)"
+			% [InputProfileManager.hint_for_action("battle_defer"),
+				InputProfileManager.hint_for_action("battle_advance")])
 
 	_show_chain_intro(BattleManager.chain_link, BattleManager.chain_total)
 
@@ -5788,7 +5792,7 @@ func _on_selection_turn_started(combatant: Combatant) -> void:
 		# Play da-ding sound for player turn
 		SoundManager.play_ui("player_turn")
 		if combatant.current_ap > 0:
-			_show_hint("advance", "You have %d AP! Press %s to queue extra actions." % [combatant.current_ap, InputProfileManager.hint_for_action("battle_advance")])
+			_show_hint("advance", "You have %d AP! Press %s to queue extra actions." % [combatant.current_ap, Win98Menu.REMOTE_ADVANCE if Win98Menu.remote_only() else InputProfileManager.hint_for_action("battle_advance")])
 			TutorialHints.show(self, "advance_defer")
 		# BDFFHD signature step-out toward the enemies — clear who's-up cue.
 		_step_active_pc(combatant, true)

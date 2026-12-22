@@ -110,7 +110,7 @@ static func text_for(n: int, device_name: String = "") -> String:
 static func chat_button(device_name: String = "") -> String:
 	if not InputProfileManager:
 		return ""
-	if device_name != "" or not Input.get_connected_joypads().is_empty():
+	if device_name != "" or not RealPads.none():
 		for ev in InputMap.action_get_events("party_chat"):
 			if ev is InputEventJoypadButton:
 				return InputProfileManager.button_name_for_index((ev as InputEventJoypadButton).button_index, device_name)
