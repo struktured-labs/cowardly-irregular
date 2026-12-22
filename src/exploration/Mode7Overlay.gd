@@ -200,9 +200,6 @@ func apply_preset(world_id: String) -> void:
 
 func setup(scene: Node2D, player: Node2D) -> void:
 	_player_ref = player
-	# Skip three octaves of procedural noise in the sky on mobile GPUs.
-	if OS.has_feature("android"):
-		cloud_density = 0.0
 	var ms = scene.get("MAP_SCALE")
 	var ts = scene.get("TILE_SIZE")
 	if ms != null and ts != null:
