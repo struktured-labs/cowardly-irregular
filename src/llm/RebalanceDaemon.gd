@@ -115,6 +115,15 @@ const NO_EVIDENCE_TRIGGERS: Array[String] = [TRIGGER_LEVEL_UP, TRIGGER_AREA_ENTE
 ## goes to review even if deltas are in the safe band.
 const AUTO_APPLY_CONFIDENCE: float = 0.7
 
+## The player's words for each trigger; the review panel showed the raw token ("level_up").
+const WORDS_FOR_TRIGGER := {
+	TRIGGER_PARTY_WIPE: "a party wipe",
+	TRIGGER_BOSS_DEFEAT: "a boss win",
+	TRIGGER_LEVEL_UP: "a level-up",
+	TRIGGER_AREA_ENTERED: "entering a new area",
+	TRIGGER_MANUAL: "a manual request",
+}
+
 ## CUMULATIVE bound, measured 2026-09-10. SAFE_DELTA_MIN/MAX bound ONE application
 ## and nothing bounded the total, so applies compound: at the band edge 10 reach
 ## 4.05x the authored value, 20 reach 16.37x, 50 reach 1083x — and downward 50
@@ -645,6 +654,27 @@ func needs_review_count() -> int:
 	return c
 
 
+## Why try_auto_apply sent this to review, in its gate order; "" for one it would have applied.
+func held_because(proposal: Dictionary) -> String:
+	if str(proposal.get("verdict", "")) == "no_change":
+		return ""
+	if str(proposal.get("trigger", "")) in NO_EVIDENCE_TRIGGERS:
+		return "a level-up or a new area says nothing about difficulty, so its nudges never apply on their own."
+	var confidence: float = float(proposal.get("confidence", 0.0))
+	if confidence < AUTO_APPLY_CONFIDENCE:
+		return "the AI was only %d%% sure; it applies on its own from %d%%." % [int(round(confidence * 100.0)), int(round(AUTO_APPLY_CONFIDENCE * 100.0))]
+	var deltas: Variant = proposal.get("deltas", [])
+	if deltas is Array:
+		for delta in deltas:
+			if not (delta is Dictionary):
+				continue
+			var mult: float = float((delta as Dictionary).get("multiplier", 1.0))
+			if mult < SAFE_DELTA_MIN or mult > SAFE_DELTA_MAX:
+				var pct: int = int(round((mult - 1.0) * 100.0))
+				return "%s%d%% is a bigger change than it makes on its own (%d%% to +%d%%)." % [_sign(pct), pct, int(round((SAFE_DELTA_MIN - 1.0) * 100.0)), int(round((SAFE_DELTA_MAX - 1.0) * 100.0))]
+	return ""
+
+
 ## Format a proposal for display in the review UI. Returns multi-line
 ## human-readable string (not Toast-sized — the review panel shows
 ## these in a scroll list, not in a toast).
@@ -654,7 +684,10 @@ func format_for_review(proposal: Dictionary) -> String:
 	var confidence: float = float(proposal.get("confidence", 0.0))
 	var trigger: String = str(proposal.get("trigger", "?"))
 	lines.append("Verdict: %s (confidence %.0f%%)" % [verdict, confidence * 100.0])
-	lines.append("Trigger: %s" % trigger)
+	lines.append("Came from: %s" % str(WORDS_FOR_TRIGGER.get(trigger, trigger)))
+	var held: String = held_because(proposal)
+	if held != "":
+		lines.append("Waiting for you because %s" % held)
 	var reason: String = str(proposal.get("reason", ""))
 	if reason != "":
 		lines.append("Reason: %s" % reason)

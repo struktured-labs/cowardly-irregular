@@ -4,6 +4,7 @@ extends RefCounted
 ## One watcher per screen, stored on it as metadata, so it dies with the screen and its connections with it.
 
 const META := &"_pad_caption_refresh"
+const VERB_META := &"_pad_caption_verb"
 
 var _screen: WeakRef
 var _rebuild: Callable
@@ -26,10 +27,11 @@ static func watch(screen: Node, rebuild: Callable) -> void:
 
 
 
-## Sets `label` to "<confirm button> <verb>" now, and again on every pad change while it lives.
+## Sets `label` to "<confirm button> <verb>" now, and again on every pad change while it lives. The LATEST verb wins.
 static func accept_prompt(label: Label, verb: String) -> void:
+	label.set_meta(VERB_META, verb)
 	label.text = accept_caption(verb)
-	watch(label, func(): label.text = accept_caption(verb))
+	watch(label, func(): label.text = accept_caption(str(label.get_meta(VERB_META, ""))))
 
 
 static func accept_caption(verb: String) -> String:
