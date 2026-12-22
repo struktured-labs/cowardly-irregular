@@ -26,6 +26,8 @@ var _skip_hold_time: float = 0.0
 var _battle_in_flight: bool = false
 ## Seconds of courtesy skip hint still to show at scene start (0 once the player holds B, or once it has faded).
 var _skip_hint_left: float = 0.0
+## Seconds left in which a second remote Back skips the scene; 0 = no first tap yet.
+var _back_again_left: float = 0.0
 
 ## Letterbox bars
 var _letterbox_top: ColorRect
@@ -70,6 +72,8 @@ var _own_music_track: String = ""
 const LETTERBOX_HEIGHT: int = 40
 const LETTERBOX_ANIM_DURATION: float = 0.4
 const SKIP_THRESHOLD: float = 1.5
+## A TV remote's Back cannot be held, so two taps this close together stand in for the hold.
+const BACK_AGAIN_SEC: float = 1.0
 ## Courtesy skip hint at scene start: shown faintly for SKIP_HINT_SEC, fading over its last SKIP_HINT_FADE_SEC; a real hold takes over at full alpha.
 const SKIP_HINT_SEC: float = 3.0
 const SKIP_HINT_FADE_SEC: float = 0.6
@@ -84,6 +88,9 @@ const SKIP_PILL_HEIGHT: float = 48.0
 
 ## The prompt names the PHYSICAL cancel cap, resolved per device by InputProfileManager — a frozen "Hold B" is true on one pad family and names another button on the rest.
 static func skip_prompt_text(device_name: String = "") -> String:
+	if KeyLabel.tv_remote:
+		var pad := _cancel_pad_segment(device_name).trim_suffix(" / ")
+		return "Hold %s to skip..." % pad if pad != "" else "%s twice to skip" % KeyLabel.escape_name()
 	return "Hold %sEsc to skip..." % _cancel_pad_segment(device_name)
 
 
@@ -161,6 +168,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()
 	visible = false
+	if InputProfileManager:
+		InputProfileManager.remote_back.connect(_on_remote_back)
 
 
 func _build_ui() -> void:
@@ -287,6 +296,8 @@ func _process(delta: float) -> void:
 
 	# Handle skip input (hold B/X/Escape) — inert while a duel owns the screen, and the hold resets at that boundary
 	var skip_pressed = Input.is_action_pressed("ui_cancel") and not _battle_in_flight
+	if _battle_in_flight:
+		_back_again_left = 0.0  # a tap from before the duel must not count after it
 	if skip_pressed and not _skipping:
 		_skip_hint_left = 0.0  # the player found it; the courtesy hint is done
 		_skip_hold_time += delta
@@ -295,6 +306,11 @@ func _process(delta: float) -> void:
 		_skip_bar.size.x = minf((_skip_hold_time / SKIP_THRESHOLD) * SKIP_BAR_WIDTH, SKIP_BAR_WIDTH)
 		if _skip_hold_time >= SKIP_THRESHOLD:
 			_trigger_skip()
+	elif _back_again_left > 0.0 and not _skipping and not _battle_in_flight:
+		_back_again_left -= delta
+		_skip_indicator.visible = _back_again_left > 0.0
+		_skip_indicator.modulate.a = 1.0
+		_skip_bar.size.x = SKIP_BAR_WIDTH * 0.5
 	elif _skip_hint_left > 0.0 and not _skipping:
 		# Courtesy hint: the prompt used to appear only while B was ALREADY held, so a new player never learned it existed. Show it faintly for the first seconds, fading out.
 		_skip_hint_left -= delta
@@ -347,6 +363,7 @@ func play_cutscene(cutscene_id: String, replay: bool = false) -> void:
 	_replay = replay
 	_music_stopped_by_step = false
 	_skip_hint_left = SKIP_HINT_SEC
+	_back_again_left = 0.0
 	_cutscene_id = cutscene_id
 	_music_after_area = str(data.get("music_after", ""))
 	_active = true
@@ -416,6 +433,7 @@ func play_cutscene_from_data(cutscene_id: String, data: Dictionary, replay: bool
 	_replay = replay
 	_music_stopped_by_step = false
 	_skip_hint_left = SKIP_HINT_SEC
+	_back_again_left = 0.0
 	_cutscene_id = cutscene_id
 	_music_after_area = str(data.get("music_after", ""))
 	_active = true
@@ -2681,6 +2699,22 @@ func _get_or_create_dialogue() -> Node:
 ## =====================
 ## SKIP SYSTEM
 ## =====================
+
+func _on_remote_back() -> void:
+	# A pop is left to the Escape that follows: skipping it here frees input first, and that Escape then opens the field menu.
+	if not _active or _skipping or _battle_in_flight or _pop:
+		return
+	# This Back only closes the backlog or calls off a thinking wait, so it says nothing about the scene.
+	if _dialogue and is_instance_valid(_dialogue) and (_dialogue.is_backlog_open() or _dialogue.is_thinking()):
+		_back_again_left = 0.0
+		return
+	if _back_again_left > 0.0:
+		_back_again_left = 0.0
+		_trigger_skip()
+		return
+	_skip_hint_left = 0.0
+	_back_again_left = BACK_AGAIN_SEC
+
 
 func _trigger_skip() -> void:
 	_skipping = true
