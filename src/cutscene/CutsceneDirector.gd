@@ -73,7 +73,7 @@ const LETTERBOX_HEIGHT: int = 40
 const LETTERBOX_ANIM_DURATION: float = 0.4
 const SKIP_THRESHOLD: float = 1.5
 ## A TV remote's Back cannot be held, so two taps this close together stand in for the hold.
-const BACK_AGAIN_SEC: float = 2.0
+const BACK_AGAIN_SEC: float = 1.0
 ## Courtesy skip hint at scene start: shown faintly for SKIP_HINT_SEC, fading over its last SKIP_HINT_FADE_SEC; a real hold takes over at full alpha.
 const SKIP_HINT_SEC: float = 3.0
 const SKIP_HINT_FADE_SEC: float = 0.6
@@ -2702,6 +2702,10 @@ func _get_or_create_dialogue() -> Node:
 
 func _on_remote_back() -> void:
 	if not _active or _skipping or _battle_in_flight:
+		return
+	# This Back only closes the backlog or calls off a thinking wait, so it says nothing about the scene.
+	if _dialogue and is_instance_valid(_dialogue) and (_dialogue.is_backlog_open() or _dialogue.is_thinking()):
+		_back_again_left = 0.0
 		return
 	# A pop already goes on one tap; a scene you can lose needs the second.
 	if _pop or _back_again_left > 0.0:

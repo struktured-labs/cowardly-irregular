@@ -38,7 +38,7 @@ func test_one_back_arms_and_shows_the_prompt() -> void:
 func test_two_quick_backs_skip() -> void:
 	watch_signals(_d)
 	InputProfileManager._send_back()
-	_d._process(0.5)
+	_d._process(CutsceneDirector.BACK_AGAIN_SEC * 0.5)
 	assert_false(_d._skipping, "CONTROL: the first Back did not skip")
 	InputProfileManager._send_back()
 	assert_true(_d._skipping, "the second Back within the window skips the scene")
@@ -63,6 +63,51 @@ func test_backs_during_a_duel_never_skip() -> void:
 	_d._battle_in_flight = false
 	InputProfileManager._send_back()
 	assert_false(_d._skipping, "and a tap from before the duel does not count after it")
+
+
+func _box(lines: int) -> CutsceneDialogue:
+	var box := CutsceneDialogue.new()
+	add_child_autofree(box)
+	var queue: Array = []
+	for i in lines:
+		queue.append({"speaker": "Theron", "text": "Line %d." % i, "theme": "narrator", "portrait": "narrator"})
+	box.show_dialogue(queue, true)
+	_d._dialogue = box
+	return box
+
+
+func test_a_back_that_closes_the_backlog_does_not_count() -> void:
+	var box := _box(3)
+	for i in 2:
+		box._finish_typing()
+		box._advance_dialogue()
+	box.open_backlog()
+	assert_true(box.is_backlog_open(), "CONTROL: the backlog is up")
+	InputProfileManager._send_back()
+	assert_eq(_d._back_again_left, 0.0, "closing the backlog must not arm the skip")
+	box.close_backlog()
+	InputProfileManager._send_back()
+	assert_false(_d._skipping, "so the next Back is only the first tap")
+	assert_gt(_d._back_again_left, 0.0, "CONTROL: with the backlog shut a Back does arm it")
+
+
+func test_a_back_that_calls_off_a_thinking_wait_does_not_count() -> void:
+	var box := _box(1)
+	box.set_thinking(true)
+	assert_true(box.is_thinking(), "CONTROL: the box is waiting")
+	InputProfileManager._send_back()
+	assert_eq(_d._back_again_left, 0.0, "calling off the wait must not arm the skip")
+	box.set_thinking(false)
+
+
+## Intended: the first Back ends this dialogue, and a quick second one skips the scene even if the next box is already up.
+func test_the_skip_reaches_across_the_next_dialogue() -> void:
+	_box(1)
+	InputProfileManager._send_back()
+	_box(1)
+	_d._process(CutsceneDirector.BACK_AGAIN_SEC * 0.5)
+	InputProfileManager._send_back()
+	assert_true(_d._skipping, "a scene that chains dialogues must still be skippable")
 
 
 func test_a_pop_goes_on_one_back() -> void:
