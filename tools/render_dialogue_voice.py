@@ -2459,13 +2459,19 @@ def _listen_page_case() -> bool:
                 and page.startswith("<!DOCTYPE html>") and '<meta charset="utf-8">' in page[:200])
 
 
+def audit_text(e: dict) -> str:
+    """The rendering a take is judged against, as score_take does: a respelled take heard as its line ("Yesss." heard "Yes.") is audited against the line; LINE ONLY lists it for an ear instead."""
+    spoken, line, heard = str(e.get("spoken") or ""), str(e["line"]), str(e["whisper_heard"])
+    return line if not spoken or score_heard(line, heard) > score_heard(spoken, heard) else spoken
+
+
 def audit_manifest(sfx: dict, pron: dict = None, base: dict = None) -> list:
     """Every recorded line with a look-alike credit: lines with a different-sounding word first, homophone-only lines last."""
     rows = []
     for key, e in sfx.items():
         if not (isinstance(e, dict) and e.get("whisper_heard") and e.get("line")):
             continue
-        pairs = look_alikes(e.get("spoken") or e["line"], e["whisper_heard"])
+        pairs = look_alikes(audit_text(e), e["whisper_heard"])
         if pairs:
             rows.append({"key": key, "pairs": pairs, "weakest": min(p[2] for p in pairs), "heard": e["whisper_heard"]})
     for r in rows:
@@ -3015,6 +3021,12 @@ def selftest() -> int:
              {"e": {"line": "...", "whisper_heard": "Mm-hmm"}, "d": {"line": "\u2014", "whisper_heard": "Uh", "source_sha": "x1", "listened_ok": "x1"},
               "w": {"line": "Hm.", "whisper_heard": "Ha ha."}})
          and wordless("...") and wordless(" \u2014 ") and not wordless("Hm.") and not wordless("44") and not wordless("Ça")),
+        ("a respelled take heard as its line is audited against the line, as score_take judges it; one heard as its respelling still is not",
+         sorted(r["key"] for r in audit_manifest({"y": {"line": "Yes.", "spoken": "Yesss.", "whisper_heard": "Yes."},
+                                             "s": {"line": "Sincere.", "spoken": "Swayed.", "whisper_heard": "Suede."},
+                                             "p": {"line": "An ember wyrm.", "whisper_heard": "An ember worm."}}, {})) == ["p", "s"]
+         and audit_text({"line": "Yes.", "spoken": "Yesss.", "whisper_heard": "Yes."}) == "Yes."
+         and audit_text({"line": "Sincere.", "spoken": "Swayed.", "whisper_heard": "Suede."}) == "Swayed."),
         ("a pure squeak plays as the SFX; a squeak with words, or a squeak-like word, does not",
          all(plays_as_sfx(t) for t in ("SQUEAK.", "Squeeeak!", "*squeak*", "SQUEAK SQUEAK!", "Squeak?!", "'SQUEAK.'", "Cave Rat King: SQUEAK."))
          and not any(plays_as_sfx(t) for t in ("Squeak! Mine!", "Cheese it!", "Squeaky.", "Squawk!", "Speak.", "...", ""))),
