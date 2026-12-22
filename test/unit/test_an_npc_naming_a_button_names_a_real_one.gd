@@ -386,9 +386,9 @@ func test_the_face_button_matcher_discriminates() -> void:
 ## the replacement actually resolves rather than substituting an empty string into the sentence.
 func test_dr_temporal_names_a_button_the_players_pad_has() -> void:
 	var src := _read("res://src/maps/villages/HarmoniaVillage.gd")
-	assert_true(src.contains("InputProfileManager.hint_for_action(\"ui_accept\")"),
-		"Dr. Temporal's portal line must derive the confirm button")
-	var hint: String = InputProfileManager.hint_for_action("ui_accept")
+	assert_true(src.contains("press {confirm} to activate"),
+		"Dr. Temporal's portal line must name the confirm control as a token, resolved when he speaks")
+	var hint: String = TutorialHints.resolve_tokens("{confirm}")
 	assert_gt(hint.length(), 0,
 		"hint_for_action returned empty, so the line renders as 'press  to activate' — the frozen " +
 		"letter would have been better than this")
