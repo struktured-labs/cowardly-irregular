@@ -251,7 +251,8 @@ func _format_entry(entry: Dictionary, daemon) -> String:
 		said]
 	var line2: String = "  %s" % summary
 	var line3: String = ""
-	if verdict != "":
+	# A reset is stored with verdict "no_change", but the player made it and the AI said nothing.
+	if verdict != "" and status != "reset":
 		var verdict_said: String = daemon.verdict_words(verdict) if daemon.has_method("verdict_words") else verdict
 		line3 = "  The AI said: %s (%.0f%% sure)" % [verdict_said, confidence * 100.0]
 	return "\n".join([line1, line2, line3] if line3 != "" else [line1, line2])

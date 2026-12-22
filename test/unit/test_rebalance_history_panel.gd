@@ -179,3 +179,24 @@ func test_a_history_row_names_its_trigger_in_words() -> void:
 		if trigger.contains("_"):
 			assert_false(row.contains(trigger), "the raw token '%s' leaked into a history row: %s" % [trigger, row])
 	panel.free()
+
+
+## A reset is logged with verdict "no_change", so its row credited the AI with the player's own decision.
+func test_a_players_reset_is_not_put_in_the_ais_mouth() -> void:
+	var gs: Node = get_tree().root.get_node_or_null("GameState")
+	var daemon = load("res://src/llm/RebalanceDaemon.gd").new()
+	var allowed: Array = load("res://src/llm/RebalanceDaemon.gd").get_script_constant_map().get("ALLOWED_CONSTANTS", [])
+	assert_gt(allowed.size(), 0, "CONTROL: ALLOWED_CONSTANTS must be found")
+	var kept: Dictionary = gs.game_constants.duplicate(true)
+	gs.game_constants[allowed[0]] = 1.1
+	daemon.reset_to_defaults()
+	gs.game_constants = kept
+	assert_eq(daemon.applied.size(), 1, "CONTROL: the reset must log one entry")
+	var entry: Dictionary = daemon.applied[0] if daemon.applied.size() == 1 else {}
+	var panel = load("res://src/ui/RebalanceHistoryPanel.gd").new()
+	var row: String = panel._format_entry(entry, daemon)
+	assert_true(row.contains("[RESET]"), "CONTROL: this must be the reset row: %s" % row)
+	assert_false(row.contains("The AI said"), "the player reset the modifiers, the AI said nothing: %s" % row)
+	var nudge: Dictionary = {"status": "applied", "ts": 0, "trigger": "party_wipe", "verdict": "nudge_easier", "confidence": 0.8}
+	assert_true(panel._format_entry(nudge, daemon).contains("The AI said"), "CONTROL: a real proposal still quotes the AI")
+	panel.free()
