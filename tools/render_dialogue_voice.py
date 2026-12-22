@@ -190,7 +190,7 @@ def _manifest_sfx(repo: Path) -> dict:
 
 
 # A re-cast replaces only the take; the line, its respelling and its description stay as recorded.
-RECAST_FIELDS = ("source_sha", "seed", "whisper_heard", "gain_db", "voice", "voice_gender", "model")
+RECAST_FIELDS = ("source_sha", "seed", "whisper_heard", "whisper_score", "gain_db", "voice", "voice_gender", "model")
 
 
 def recast_record(rec: dict, existing: str, sfx: dict, say: str = "") -> dict:
@@ -584,7 +584,12 @@ def spoken_form(text: str) -> str:
     return s
 
 
-def duration_ok(text: str, dur: float) -> bool:
+BARK_MAX_SEC = 1.75  # test_a_boss_barks_in_battle's cap on a boss bark; a selftest arm holds the two together
+
+
+def duration_ok(text: str, dur: float, key: str = "") -> bool:
+    if re.match(r"boss_line_.+_bark_", key) and dur > BARK_MAX_SEC:
+        return False
     words = word_count(text)
     # Comfortable spoken rate is ~2.5–4.5 words/sec, plus a little tail.
     lo = max(MIN_SEC, words * 0.16)
@@ -985,7 +990,7 @@ def render_jobs(jobs: list[dict], out: Path) -> list[dict]:
                 continue
             sc = score_take(line, spoken, heard)
             seeds_heard.append(heard)
-            ok_len = duration_ok(line, dur)
+            ok_len = duration_ok(line, dur, key)
             t_lufs, t_peak = loudness(wav_path)
             need = 99.0 if t_lufs is None else target - t_lufs
             ok_loud = t_lufs is not None and short_of_target(t_lufs, t_peak, target) <= LOUD_TOLERANCE_DB
@@ -1137,7 +1142,7 @@ def manifest_entry(r: dict) -> dict:
         "seed": r["seed"],
         "whisper_heard": r["whisper_heard"],
         "gain_db": r["gain_db"],
-    }
+    } | ({"whisper_score": round(float(r["whisper_score"]), 3)} if "whisper_score" in r else {})
 
 
 def current_heard(repo: Path, entry: dict, cached: dict) -> str | None:
@@ -3120,6 +3125,13 @@ def selftest() -> int:
          len(recast_keeps([{"key": "k", "line": "Hi.", "recast": True, "whisper_score": 0.5}], {"k": None})[0]) == 1),
         ("a new line is applied even when the key already exists in olds",
          len(recast_keeps([{"key": "k", "line": "Hi.", "whisper_score": 0.5}], {"k": "Hi."})[0]) == 1),
+        ("a boss bark over the battle test's cap is too long, though the same line spoken elsewhere is not",
+         not duration_ok("Ow-ow-ow!", 2.08, "boss_line_lightning_dragon_bark_big_hit_0") and duration_ok("Ow-ow-ow!", 1.41, "boss_line_lightning_dragon_bark_big_hit_0")
+         and duration_ok("Ow-ow-ow!", 2.08, "boss_line_lightning_dragon_3") and duration_ok("Ow-ow-ow!", 2.08)),
+        ("the bark cap is the battle test's own number",
+         re.findall(r"get_length\(\) > ([0-9.]+)", (REPO / "test/unit/test_a_boss_barks_in_battle.gd").read_text()) == [str(BARK_MAX_SEC)]),
+        ("the renderer judges a take's length by its key",
+         (lambda u: "duration_ok(line, dur, key)" in u[u.find("\ndef render_jobs("):u.find("\ndef ", u.find("\ndef render_jobs(") + 1)])(Path(__file__).read_text())),
         ("a bark audit with a take to transcribe finds Whisper first", _bark_heard_runtime()[0]),
         ("a bark audit served from its cache needs no Whisper", _bark_heard_runtime()[1]),
         ("a bark audit cut off keeps what it already heard", _bark_cache_survives_a_cut()),
@@ -3281,6 +3293,12 @@ def selftest() -> int:
                    take_cache_name("k", 7, {**m, "delivery": {"exaggeration": 0.5}}, "twenty"),
                    take_cache_name("k", 42, m, "twenty"), take_cache_name("j", 7, m, "twenty")}) == 6)(
              {"voice": "the_calibrant.wav", "delivery": {"exaggeration": 0.35}})),
+        ("a re-take writes its own whisper_score over the old take's, and a take without one leaves no score behind",
+         recast_entry({"line": "L", "whisper_heard": "Ow. Ow.", "whisper_score": 0.8}, manifest_entry(
+             {"key": "k", "speaker": "S", "scene": "x", "line": "L", "source_sha": "a", "voice": "v", "voice_gender": "male", "model": "m",
+              "seed": 42, "whisper_heard": "OW! OW! OW!", "whisper_score": 0.99987, "gain_db": -2.0}))["whisper_score"] == 1.0
+         and "whisper_score" not in manifest_entry({"key": "k", "speaker": "S", "scene": "x", "line": "L", "source_sha": "a", "voice": "v",
+                                                    "voice_gender": "male", "model": "m", "seed": 42, "whisper_heard": "L", "gain_db": 0.0})),
         ("render_jobs names every cached take through take_cache_name, never by key and seed alone",
          (lambda src: "take_cache_name(key, seed, meta, spoken)" in src and "_s{seed}" not in src)(__import__("inspect").getsource(render_jobs))),
         ("a boss take's source_sha hashes its line, as the recorded ones do",
