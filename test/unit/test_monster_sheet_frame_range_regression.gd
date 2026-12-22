@@ -26,15 +26,18 @@ func test_every_monster_animation_range_fits_the_sheet() -> void:
 	var checked := 0
 	for id in sheets:
 		var entry: Dictionary = sheets[id]
-		var path: String = str(entry.get("path", ""))
 		var fw: int = int(entry.get("frame_width", 0))
-		if path == "" or fw <= 0 or not ResourceLoader.exists(path):
+		if fw <= 0:
 			continue
-		var tex: Texture2D = load(path)
-		if tex == null:
-			continue
-		var frames: int = int(tex.get_width() / float(fw))
 		for anim in entry.get("animations", {}):
+			## Each animation against ITS sheet: one may be cut from its own file (goblin hit/dead).
+			var path: String = HybridSpriteLoader.animation_sheet_path(entry, str(anim), str(id))
+			if path == "" or not ResourceLoader.exists(path):
+				continue
+			var tex: Texture2D = load(path)
+			if tex == null:
+				continue
+			var frames: int = int(tex.get_width() / float(fw))
 			var r: Dictionary = entry["animations"][anim]
 			checked += 1
 			var s: int = int(r.get("start", 0))
