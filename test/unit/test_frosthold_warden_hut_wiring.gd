@@ -56,7 +56,7 @@ func test_hut_exit_returns_to_frosthold() -> void:
 
 func test_game_loop_routes_frosthold_warden_hut() -> void:
 	var src := _read(GAME_LOOP)
-	assert_true(src.contains("FrostholdWardenHutInteriorScript = preload"),
+	assert_true(src.contains("\"FrostholdWardenHutInteriorScript\": \"res://"),
 		"GameLoop must preload the hut script")
 	assert_true(src.contains("\"frosthold_warden_hut\":"),
 		"GameLoop scene routing must include frosthold_warden_hut")

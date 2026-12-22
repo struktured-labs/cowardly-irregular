@@ -71,7 +71,7 @@ func test_room_exit_returns_to_vertex() -> void:
 
 func test_game_loop_routes_vertex_threshold() -> void:
 	var src := _read(GAME_LOOP)
-	assert_true(src.contains("VertexThresholdInteriorScript = preload"),
+	assert_true(src.contains("\"VertexThresholdInteriorScript\": \"res://"),
 		"GameLoop must preload the script")
 	assert_true(src.contains("\"vertex_threshold\":"),
 		"GameLoop scene routing must include vertex_threshold")

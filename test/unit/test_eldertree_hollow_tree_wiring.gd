@@ -81,7 +81,7 @@ func test_hollow_exit_returns_to_eldertree() -> void:
 
 func test_game_loop_routes_eldertree_hollow() -> void:
 	var src := _read(GAME_LOOP)
-	assert_true(src.contains("EldertreeHollowTreeInteriorScript = preload"),
+	assert_true(src.contains("\"EldertreeHollowTreeInteriorScript\": \"res://"),
 		"GameLoop must preload the hollow script")
 	assert_true(src.contains("\"eldertree_hollow\":"),
 		"GameLoop scene routing must include eldertree_hollow")

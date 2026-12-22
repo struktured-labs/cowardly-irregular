@@ -58,7 +58,7 @@ func test_hut_exit_returns_to_grimhollow() -> void:
 
 func test_game_loop_routes_grimhollow_witch_hut() -> void:
 	var src := _read(GAME_LOOP)
-	assert_true(src.contains("GrimhollowWitchHutInteriorScript = preload"),
+	assert_true(src.contains("\"GrimhollowWitchHutInteriorScript\": \"res://"),
 		"GameLoop must preload the hut script")
 	assert_true(src.contains("\"grimhollow_witch_hut\":"),
 		"GameLoop scene routing must include grimhollow_witch_hut")
