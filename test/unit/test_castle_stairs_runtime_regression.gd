@@ -22,9 +22,12 @@ const TILE := 32
 const _DIRECTIONS := ["ui_up", "ui_down", "ui_left", "ui_right"]
 
 var _viewport: SubViewport
+## A walk up the stairs saves castle_harmonia_floor; without the restore the next castle test opens on that floor (.925 red).
+var _floor_snap: Dictionary = {}
 
 
 func before_each() -> void:
+	_floor_snap = CastleFloor.snapshot()
 	for a in _DIRECTIONS:
 		Input.action_release(a)
 	_viewport = SubViewport.new()
@@ -34,6 +37,7 @@ func before_each() -> void:
 
 func after_each() -> void:
 	_viewport.queue_free()
+	CastleFloor.restore(_floor_snap)
 	for a in _DIRECTIONS:
 		Input.action_release(a)
 
