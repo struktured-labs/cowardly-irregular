@@ -69,6 +69,8 @@ func _init() -> void:
 		quit(1)
 		return
 	await create_timer(3.0, true, false, true).timeout
+	if "--grind" in args:
+		await _watch_actions()
 	for k in (4 if "--grind" in args else 1):
 		await _sample("grind %d" % (k + 1) if "--grind" in args else "battle at the menu")
 	_fill()
@@ -107,18 +109,70 @@ func _sample(label: String) -> void:
 		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), Engine.time_scale, str(root.get_node("BattleManager").current_state)])
 
 
+const SLOW_MS := 40.0
+const WATCH_FRAMES := 2400
+
+
+## A grind as it plays: the fill averaged over frames where an action is executing, and a marker line in the log after every frame
+## over SLOW_MS, so the game's own prints just above it name what ran.
+func _watch_actions() -> void:
+	var bm = root.get_node("BattleManager")
+	var screen := Rect2(Vector2.ZERO, root.get_visible_rect().size)
+	var sum: Dictionary = {}
+	var taken := 0
+	var peak := 0.0
+	var peak_by: Dictionary = {}
+	var slow := 0
+	var slow_ms := 0.0
+	var all_ms := 0.0
+	var last := Time.get_ticks_usec()
+	var prev_nodes := 0
+	for i in WATCH_FRAMES:
+		await process_frame
+		var now := Time.get_ticks_usec()
+		var ms := float(now - last) / 1000.0
+		all_ms += ms
+		var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+		if ms > SLOW_MS:
+			slow += 1
+			slow_ms += ms
+			print("[SLOW] frame %d: %.0f ms, state %s, nodes %d (%+d)" % [i, ms, str(bm.current_state), nodes, nodes - prev_nodes])
+		prev_nodes = nodes
+		if i % 12 == 0 and _find(root) != null and bm.current_state in [bm.BattleState.EXECUTION_PHASE, bm.BattleState.PROCESSING_ACTION]:
+			var by: Dictionary = {}
+			_walk_fill(root, screen, by)
+			var total := 0.0
+			for k in by:
+				total += by[k][0]
+				var row: Array = sum.get(k, [0.0, 0])
+				sum[k] = [row[0] + by[k][0], row[1] + by[k][1]]
+			taken += 1
+			if total > peak:
+				peak = total
+				peak_by = by
+		last = Time.get_ticks_usec()
+	print("[COST] ACTIONS: %d of %d frames over %d ms, holding %.0f%% of the time" % [slow, WATCH_FRAMES, int(SLOW_MS), 100.0 * slow_ms / maxf(all_ms, 0.001)])
+	for k in sum:
+		sum[k] = [sum[k][0] / maxi(taken, 1), sum[k][1] / maxi(taken, 1)]
+	_print_fill("FILL during actions (average of %d frames)" % taken, sum)
+	_print_fill("FILL at its peak", peak_by)
+
+
 ## Every visible canvas item's on-screen area in screens, grouped by what draws it, biggest first.
 func _fill() -> void:
-	var screen := Rect2(Vector2.ZERO, root.get_visible_rect().size)
 	var by: Dictionary = {}
-	_walk_fill(root, screen, by)
+	_walk_fill(root, Rect2(Vector2.ZERO, root.get_visible_rect().size), by)
+	_print_fill("FILL", by)
+
+
+func _print_fill(label: String, by: Dictionary) -> void:
 	var rows: Array = by.keys()
 	rows.sort_custom(func(a, b): return by[a][0] > by[b][0])
 	var total := 0.0
 	for r in rows:
 		total += by[r][0]
-	print("[COST] FILL: %.2f screens per frame" % total)
-	for r in rows.slice(0, 28):
+	print("[COST] %s: %.2f screens per frame" % [label, total])
+	for r in rows.slice(0, 24):
 		if by[r][0] >= 0.02:
 			print("[COST]   %5.2f screens  x%-3d %s" % [by[r][0], by[r][1], r])
 
