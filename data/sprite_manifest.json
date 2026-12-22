@@ -1988,16 +1988,22 @@
           "impact": 2
         },
         "hit": {
-          "start": 3,
-          "end": 3
+          "start": 0,
+          "end": 0,
+          "path": "res://assets/sprites/monsters/goblin_reactions.png",
+          "tier": "T1",
+          "facing_reviewed": "14b3a5cd6df61611b94d3e0d8eb4d381f7a2cf551a3faeb2879a2fc7dfb34a7e"
         },
         "dead": {
-          "start": 0,
-          "end": 0
+          "start": 1,
+          "end": 1,
+          "path": "res://assets/sprites/monsters/goblin_reactions.png",
+          "tier": "T1",
+          "facing_reviewed": "14b3a5cd6df61611b94d3e0d8eb4d381f7a2cf551a3faeb2879a2fc7dfb34a7e"
         }
       },
       "tier": "T2",
-      "source": "artist aseprite — Game graphics - Characters/enemies/Goblin 1 anims.aseprite (Idle tag frames 0-2, ATK tag frames 3-8). The artist authored NO hit and NO dead. hit -> frame 3 is the ATTACK WINDUP and dead -> frame 0 is a plain IDLE: both are REUSED placeholders, not reaction art, so the goblin visibly neither flinches nor falls. Dedicated hit/dead frames are an ARTIST ask — gpt-image gap-fill was attempted 2026-07-28 and rejected on visual review (renders the figure rotated/sprawled; 3rd consecutive failure of that pose class).",
+      "source": "artist aseprite — Game graphics - Characters/enemies/Goblin 1 anims.aseprite (Idle tag frames 0-2, ATK tag frames 3-8). The artist authored NO hit and NO dead. hit and dead are cut from goblin_reactions.png, a SEPARATE T1 file of AI gap-fill (not artist art), added 2026-12-19 by tools/gen_goblin_reactions_rd.py: RetroDiffusion rd_pro__edit applied to Leo's idle frame 0, locked to his sheet's 68-colour palette, feet on his baseline. goblin.png itself is Leo's file, unchanged. gpt-image was tried for these poses on 2026-07-28 and rejected (it drew the figure rotated/sprawled). Before this, hit reused the attack windup (frame 3) and dead reused idle (frame 0). The artist may replace them at any time.",
       "drawn_facing": "left",
       "facing_reviewed": "eb3bafe78fd2659c819804cf337b8a60399b00551e46e34acd9f49da64bf1344"
     },
