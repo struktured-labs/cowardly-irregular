@@ -1558,7 +1558,6 @@ static func voiced_line_clip(speaker: String, text: String) -> String:
 ## Normalised line -> manifest keys, in manifest order. The old walk normalised ~2,470 lines on every spoken or unvoiced line.
 static var _voiced_line_index: Dictionary = {}
 static var _voiced_line_index_size: int = -1
-static var _voiced_line_index_builds: int = 0
 
 
 ## Rebuilt when entries come or go (tests stub and erase them); the game never changes the manifest after loading it.
@@ -1574,7 +1573,6 @@ static func _ensure_voiced_line_index() -> void:
 				_voiced_line_index[k] = []
 			_voiced_line_index[k].append(key)
 	_voiced_line_index_size = _sfx_manifest.size()
-	_voiced_line_index_builds += 1
 
 
 ## A panel may name a boss by a titled form ("Pyrroth, the Ember Wyrm", "Chancellor Mordaine") where a cutscene says "Pyrroth".
