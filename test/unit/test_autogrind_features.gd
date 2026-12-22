@@ -164,7 +164,7 @@ func test_controller_overlay_ludicrous_context() -> void:
 	var ctx = ControllerOverlay.autogrind_ludicrous_context()
 	assert_true(ctx.has("b"), "Ludicrous context should have exit button")
 	assert_true(ctx.has("select"), "Ludicrous context should have pause button")
-	assert_false(ctx.has("y"), "Ludicrous context should not have turbo (no visual battles)")
+	assert_false(ctx.values().has("Turbo"), "Ludicrous context should not have turbo (no visual battles)")
 	assert_false(ctx.has("plus"), "Ludicrous context should not have speed+ (no visual battles)")
 
 

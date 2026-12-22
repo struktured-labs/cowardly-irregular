@@ -83,9 +83,15 @@ static var _maps: Dictionary = {}
 
 
 static func _static_init() -> void:
-	if not OS.has_feature("android"):
-		for key in MAP_PATHS:
-			_map_resource(key)
+	_fill_maps(OS.has_feature("android"))
+
+
+## Loads every map up front, or none when they load on first request (Android).
+static func _fill_maps(on_demand: bool) -> void:
+	if on_demand:
+		return
+	for key in MAP_PATHS:
+		_map_resource(key)
 
 
 static func _map_resource(key: String):
