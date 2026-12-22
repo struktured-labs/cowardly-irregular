@@ -48,6 +48,7 @@ const NOT_IN_THEATER := {
 	"world3_epilogue": "an unwired epilogue: the World 3-to-4 transition plays without it while it has no completion flag",
 	"world4_epilogue": "an unwired epilogue: the World 4-to-5 transition plays without it while it has no completion flag",
 	"world5_epilogue": "an unwired epilogue: the World 5-to-6 transition plays without it while it has no completion flag",
+	"world3_tempo_defeat": "named only by the completion map: no gate returns it until the Tempo of the Shift aftermath is dispatched",
 }
 
 const WORLD_NAMES := {
