@@ -2780,7 +2780,8 @@ func _process_weather_layer(delta: float) -> void:
 		var tint: Color = BATTLE_WEATHER_TINTS.get(condition, Color(0, 0, 0, 0))
 		_weather_overlay.color = tint
 		_weather_rain.emitting = condition in ["drizzle", "rain", "storm"]
-		_weather_rain.amount = 200 if condition == "storm" else 80
+		var drops := 200 if condition == "storm" else 80
+		_weather_rain.amount = drops / 2 if OS.has_feature("android") else drops
 		if _weather_tag:
 			_weather_tag.text = str(WEATHER_TAG_TEXT.get(condition, ""))
 			_weather_tag.visible = _weather_tag.text != ""

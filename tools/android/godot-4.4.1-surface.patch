@@ -1,0 +1,54 @@
+--- GLThread.smali
++++ GLThread.smali
+@@ -45,6 +45,8 @@
+
+ .field private mHasSurface:Z
+
++.field private volatile mSurfaceLost:Z
++
+ .field private mHaveEglContext:Z
+
+ .field private mHaveEglSurface:Z
+@@ -486,6 +488,13 @@
+     .end local v0    # "view":Lorg/godotengine/godot/gl/GLSurfaceView;
+     .end local v18    # "preserveEglContextOnPause":Z
+     :cond_8
++    iget-boolean v0, v1, Lorg/godotengine/godot/gl/GLSurfaceView$GLThread;->mSurfaceLost:Z
++    if-eqz v0, :check_surface
++    const/4 v0, 0x0
++    iput-boolean v0, v1, Lorg/godotengine/godot/gl/GLSurfaceView$GLThread;->mSurfaceLost:Z
++    goto :release_surface
++
++    :check_surface
+     iget-boolean v0, v1, Lorg/godotengine/godot/gl/GLSurfaceView$GLThread;->mHasSurface:Z
+
+     if-nez v0, :cond_a
+@@ -494,6 +503,7 @@
+
+     if-nez v0, :cond_a
+
++    :release_surface
+     .line 1412
+     iget-boolean v0, v1, Lorg/godotengine/godot/gl/GLSurfaceView$GLThread;->mHaveEglSurface:Z
+
+@@ -1095,6 +1105,9 @@
+     :goto_a
+     if-eqz v17, :cond_1d
+
++    iget-boolean v0, v1, Lorg/godotengine/godot/gl/GLSurfaceView$GLThread;->mSurfaceLost:Z
++    if-nez v0, :cond_1d
++
+     .line 1601
+     iget-object v0, v1, Lorg/godotengine/godot/gl/GLSurfaceView$GLThread;->mEglHelper:Lorg/godotengine/godot/gl/GLSurfaceView$EglHelper;
+
+@@ -2175,7 +2188,10 @@
+     :try_start_0
+     iput-boolean v1, p0, Lorg/godotengine/godot/gl/GLSurfaceView$GLThread;->mHasSurface:Z
+
++    const/4 v1, 0x1
++    iput-boolean v1, p0, Lorg/godotengine/godot/gl/GLSurfaceView$GLThread;->mSurfaceLost:Z
++
+     .line 1736
+     invoke-static {}, Lorg/godotengine/godot/gl/GLSurfaceView;->-$$Nest$sfgetsGLThreadManager()Lorg/godotengine/godot/gl/GLSurfaceView$GLThreadManager;
+
+     move-result-object v1

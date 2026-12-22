@@ -115,7 +115,7 @@ func update(player_pos: Vector2) -> void:
 
 	if nearest_dist > DETECTION_RANGE:
 		# No threat — fade out
-		_bar_bg.color.a = maxf(_bar_bg.color.a - 0.05, 0.0)
+		_bar_bg.color.a = maxf(_bar_bg.color.a - 3.0 * get_process_delta_time(), 0.0)
 		_bar_fill.color.a = _bar_bg.color.a
 		_icon_label.add_theme_color_override("font_color", Color(0.9, 0.3, 0.2, _bar_bg.color.a))
 		_bar_fill.size.x = 0

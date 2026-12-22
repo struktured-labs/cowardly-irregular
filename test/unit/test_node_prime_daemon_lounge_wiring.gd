@@ -61,7 +61,7 @@ func test_lounge_exit_returns_to_node_prime() -> void:
 
 func test_game_loop_routes_node_prime_daemon_lounge() -> void:
 	var src := _read(GAME_LOOP)
-	assert_true(src.contains("NodePrimeDaemonLoungeInteriorScript = preload"),
+	assert_true(src.contains("\"NodePrimeDaemonLoungeInteriorScript\": \"res://"),
 		"GameLoop must preload the lounge script")
 	assert_true(src.contains("\"node_prime_daemon_lounge\":"),
 		"GameLoop scene routing must include node_prime_daemon_lounge")

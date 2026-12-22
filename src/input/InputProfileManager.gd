@@ -208,7 +208,33 @@ signal bindings_changed
 var profile_chosen_by_user: bool = false
 
 
+# Android DPAD_CENTER arrives as Enter. Both Enter and Escape also bind
+# Start on desktop, which would open Settings behind field interactions.
+func _configure_remote() -> void:
+	for event in InputMap.action_get_events("ui_menu"):
+		if event is InputEventKey and event.keycode in [KEY_ENTER, KEY_ESCAPE]:
+			InputMap.action_erase_event("ui_menu", event)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and OS.has_feature("android"):
+		_send_back.call_deferred()
+
+
+# Use the same path as physical Escape, including overlays that inspect
+# keycode and screens that poll action state. KEY_BACK itself stays unbound.
+func _send_back() -> void:
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = KEY_ESCAPE
+		event.pressed = down
+		event.set_meta("android_back", true)
+		Input.parse_input_event(event)
+
+
 func _ready() -> void:
+	if OS.has_feature("android"):
+		_configure_remote()
 	custom_bindings = PROFILE_STANDARD.duplicate(true)
 	load_config()
 	match profile_chosen_by_user:
