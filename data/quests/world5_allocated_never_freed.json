@@ -23,7 +23,7 @@
       {"speaker": "", "text": "The district keeps stuttering. The allocation keeps growing. Somewhere, something keeps every detail, because no one ever told it to stop.", "theme": "narrator"}
     ],
     "in_progress": [
-      {"speaker": "Mage", "text": "The function is called remember_all(). Once per NPC encounter. It allocates a block for 'every detail of the interaction' and never frees it. Version 0.3 — older than everything except the goblin. This isn't a bug. Someone WANTED every interaction remembered. They just never designed the letting-go.", "theme": "mage"}
+      {"speaker": "Mage", "text": "Whatever is keeping all this has done it since the first world, every time, without missing once. Know why before you decide what it deserves.", "theme": "mage"}
     ],
     "ready_to_turn_in": [
       {"speaker": "Cached Memory", "text": "You resolved the allocation. I felt the district exhale. Come closer — tell me which way you chose.", "theme": "mysterious"}

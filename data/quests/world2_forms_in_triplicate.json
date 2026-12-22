@@ -22,7 +22,7 @@
       {"speaker": "", "text": "The board stays where it is. The wait time does not change. The wait time has never changed. That is arguably the point of laminating it.", "theme": "narrator"}
     ],
     "in_progress": [
-      {"speaker": "Mage", "text": "Forty-seven complaints. Seven flagged red, auto-escalated to a review queue that has never contained an item. The system is a loop wearing a filing cabinet.", "theme": "mage"}
+      {"speaker": "Mage", "text": "A laminated wait time means nobody here plans to open that backlog. So we open it, and we keep going until something gets processed.", "theme": "mage"}
     ],
     "ready_to_turn_in": [
       {"speaker": "Mail Carrier", "text": "You processed them? All seven? Let me see the receipt stamps. I've never actually seen one before. I want to know what they look like.", "theme": "villager"}
