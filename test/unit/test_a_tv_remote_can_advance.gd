@@ -80,6 +80,48 @@ func test_right_does_nothing_new_on_a_keyboard_or_in_a_shop() -> void:
 	assert_eq(shop.get_queue_count(), 0, "a shop list has no turn to queue")
 
 
+## Settings > Left/Right Confirm makes Right go back (left-expanding) or confirm (right-expanding). On a remote Advance wins: Back and OK already do those.
+func test_right_advances_even_with_left_right_confirm_on() -> void:
+	KeyLabel.tv_remote = true
+	GameState.left_right_confirm = true
+	for expands_left in [true, false]:
+		var m := _menu()
+		m.expand_left = expands_left
+		var ended: Array = []
+		m.actions_submitted.connect(func(a): ended.append(a))
+		m.item_selected.connect(func(id, _d): ended.append(id))
+		_key(m, KEY_RIGHT)
+		_key(m, KEY_RIGHT)
+		assert_eq(m.get_queue_count(), 2, "Right queues, it does not go back or confirm (expand_left=%s)" % expands_left)
+		assert_eq(ended, [], "and the turn is still open")
+	assert_string_contains(Win98Menu.hint_text(), "[Right] Advance", "the hint says what Right does")
+	KeyLabel.tv_remote = false
+	var kb := _menu()
+	_key(kb, KEY_RIGHT)
+	assert_eq(kb.get_queue_count(), 0, "CONTROL: on a keyboard the option keeps Right for going back")
+
+
+func test_right_on_a_row_with_targets_opens_them_and_queues_nothing_yet() -> void:
+	KeyLabel.tv_remote = true
+	var m := _menu()
+	m.menu_items[0] = {"id": "attack_menu", "label": "Attack", "submenu": [
+		{"id": "attack_0", "label": "Slime"}, {"id": "attack_1", "label": "Bat", "reject_reason": "Out of reach"}]}
+	_key(m, KEY_RIGHT)
+	assert_eq(m.get_queue_count(), 0, "a half-chosen action is never queued")
+	assert_true(is_instance_valid(m.submenu), "Right opens the target list, like the pad's R")
+	if not is_instance_valid(m.submenu):
+		return
+	var targets: Win98Menu = m.submenu
+	targets._can_accept_input = true
+	targets.selected_index = 1
+	_key(targets, KEY_RIGHT)
+	assert_eq(m.get_queue_count(), 0, "a target that cannot be picked is refused")
+	targets.selected_index = 0
+	_key(targets, KEY_RIGHT)
+	assert_eq(m.get_queue_count(), 1, "a chosen target queues exactly one action")
+	assert_eq(str(m._queued_actions[0].get("id", "")), "attack_0", "and it is the target, not the row that led to it")
+
+
 func test_the_hint_bar_offers_only_what_a_remote_has() -> void:
 	assert_string_contains(Win98Menu.hint_text(), "Speed", "CONTROL: the keyboard bar offers more")
 	KeyLabel.tv_remote = true
