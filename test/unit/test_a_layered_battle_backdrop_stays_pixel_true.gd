@@ -103,7 +103,7 @@ func test_the_clouds_drift_in_whole_pixels_and_the_grass_sways() -> void:
 	var clouds: Sprite2D = null
 	var grass: Sprite2D = null
 	for sp in root.get_children():
-		if sp.region_enabled:
+		if sp.texture_repeat == CanvasItem.TEXTURE_REPEAT_ENABLED:
 			clouds = sp
 		elif sp.hframes > 1:
 			grass = sp

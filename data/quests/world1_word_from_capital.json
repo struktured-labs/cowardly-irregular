@@ -82,6 +82,13 @@
       "Next spring I'm going to Scriptura myself. The farm can run a week without me. Mother says so. Mostly."
     ]
   },
+  "helpers_after_complete": {
+    "aldrin_scriptura": [
+      "Rowan wrote back. One line, underlined twice: 'EVERY WEEK.' So. Every week.",
+      "I send the letters now. The weather takes up less of them each time.",
+      "She has the ribbon and I have the ring. Between us that's nearly a conversation."
+    ]
+  },
   "objectives": [
     {
       "step": 1,

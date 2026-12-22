@@ -83,10 +83,9 @@ var left_right_confirm: bool = false
 ## The companion's tip when the field menu opens. On unless settings.json says otherwise.
 var companion_menu_tips: bool = true
 var battle_fx_flags: Dictionary = {}  # Sparse per-feature juice overrides (BattleJuice.flag) — the 'ridiculous menu of toggles'
-## Wave C: dynamic-dialogue master switch persisted to user settings. Off by
-## default on web (no HTTP backend reachable from WASM); on by default on
-## desktop. SettingsMenu mirrors this to LLMService.llm_enabled at runtime.
-var llm_enabled: bool = not OS.has_feature("web")
+## Dynamic-dialogue master switch persisted to user settings; off by default on web and Android
+## (LLMContext.dynamic_dialogue_default). SettingsMenu mirrors this to LLMService.llm_enabled at runtime.
+var llm_enabled: bool = LLMContext.dynamic_dialogue_default()
 
 ## Phase-1 LLM-strategic-boss flag — opt-in; see BattleManager._should_use_llm_strategy.
 var boss_llm_strategy_enabled: bool = false

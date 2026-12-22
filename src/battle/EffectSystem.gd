@@ -618,12 +618,16 @@ func _animate_fire(effect: Node2D, on_complete: Callable, power: float = 1.0, bo
 		tween.tween_property(p, "scale", p.scale * Vector2(2.5, 3.0), duration).set_delay(delay)
 		tween.tween_property(p, "rotation", randf_range(-PI, PI), duration).set_delay(delay)
 
-	tween.chain().tween_callback(func():
-		if is_instance_valid(effect):  # may be freed with its battle (or a test) before the eruption ended
-			effect.queue_free()
-		if on_complete.is_valid():
-			on_complete.call()
-	)
+	tween.chain().tween_callback(_finish_effect.bind(weakref(effect), on_complete))
+
+
+## Ends an effect and calls its on_complete. A weak hold, since an effect freed mid-flight (battle torn down, a test) logs "Lambda capture was freed" from a lambda.
+func _finish_effect(effect_ref: WeakRef, on_complete: Callable) -> void:
+	var effect: Object = effect_ref.get_ref()
+	if effect != null:
+		(effect as Node).queue_free()
+	if on_complete.is_valid():
+		on_complete.call()
 
 
 func _create_explosion_ring(color: Color) -> Sprite2D:
@@ -823,14 +827,7 @@ func _animate_ice(effect: Node2D, on_complete: Callable, power: float = 1.0) -> 
 		tween.tween_property(p, "modulate:a", 0.0, duration * 0.3).set_delay(duration * 0.5)
 		tween.tween_property(p, "scale", p.scale * 2.0, duration * 0.4).set_delay(duration * 0.4)
 
-	tween.chain().tween_callback(func():
-		## The effect can be freed before its tween ends (a battle torn down, a grind restart, a test's cleanup);
-		## the callback must still finish, so whoever waits on on_complete is not left hanging.
-		if is_instance_valid(effect):
-			effect.queue_free()
-		if on_complete.is_valid():
-			on_complete.call()
-	)
+	tween.chain().tween_callback(_finish_effect.bind(weakref(effect), on_complete))
 
 
 func _create_ice_particle() -> Sprite2D:
@@ -929,14 +926,7 @@ func _animate_lightning(effect: Node2D, on_complete: Callable, power: float = 1.
 		tween.tween_property(spark, "modulate:a", 0.0, 0.12).set_delay(spark_delay + 0.15)
 		tween.tween_property(spark, "scale", spark.scale * 0.3, 0.2).set_delay(spark_delay + 0.1)
 
-	tween.chain().tween_callback(func():
-		## The effect can be freed before its tween ends (a battle torn down, a grind restart, a test's cleanup);
-		## the callback must still finish, so whoever waits on on_complete is not left hanging.
-		if is_instance_valid(effect):
-			effect.queue_free()
-		if on_complete.is_valid():
-			on_complete.call()
-	)
+	tween.chain().tween_callback(_finish_effect.bind(weakref(effect), on_complete))
 
 
 func _create_spark() -> Sprite2D:
@@ -1031,14 +1021,7 @@ func _animate_holy(effect: Node2D, on_complete: Callable, power: float = 1.0) ->
 		tween.tween_property(ray, "scale", Vector2(0.5, 1.0), duration * 0.4).set_delay(delay)
 		tween.tween_property(ray, "modulate:a", 0.0, duration * 0.3).set_delay(delay + duration * 0.5)
 
-	tween.chain().tween_callback(func():
-		## The effect can be freed before its tween ends (a battle torn down, a grind restart, a test's cleanup);
-		## the callback must still finish, so whoever waits on on_complete is not left hanging.
-		if is_instance_valid(effect):
-			effect.queue_free()
-		if on_complete.is_valid():
-			on_complete.call()
-	)
+	tween.chain().tween_callback(_finish_effect.bind(weakref(effect), on_complete))
 
 
 func _create_holy_ray() -> Sprite2D:
@@ -1114,14 +1097,7 @@ func _animate_dark(effect: Node2D, on_complete: Callable, power: float = 1.0) ->
 		tween.tween_property(p, "scale", Vector2(0.5, 0.5), duration * 0.6).set_delay(delay)
 		tween.tween_property(p, "modulate:a", 0.0, duration * 0.3).set_delay(delay + duration * 0.6)
 
-	tween.chain().tween_callback(func():
-		## The effect can be freed before its tween ends (a battle torn down, a grind restart, a test's cleanup);
-		## the callback must still finish, so whoever waits on on_complete is not left hanging.
-		if is_instance_valid(effect):
-			effect.queue_free()
-		if on_complete.is_valid():
-			on_complete.call()
-	)
+	tween.chain().tween_callback(_finish_effect.bind(weakref(effect), on_complete))
 
 
 func _create_dark_particle() -> Sprite2D:
@@ -1168,14 +1144,7 @@ func _animate_heal(effect: Node2D, on_complete: Callable, power: float = 1.0) ->
 		tween.tween_property(p, "position:y", p.position.y - rise, duration * 0.7).set_delay(delay)
 		tween.tween_property(p, "modulate:a", 0.0, duration * 0.3).set_delay(delay + duration * 0.5)
 
-	tween.chain().tween_callback(func():
-		## The effect can be freed before its tween ends (a battle torn down, a grind restart, a test's cleanup);
-		## the callback must still finish, so whoever waits on on_complete is not left hanging.
-		if is_instance_valid(effect):
-			effect.queue_free()
-		if on_complete.is_valid():
-			on_complete.call()
-	)
+	tween.chain().tween_callback(_finish_effect.bind(weakref(effect), on_complete))
 
 
 func _create_heal_particle() -> Sprite2D:
@@ -1224,14 +1193,7 @@ func _animate_buff(effect: Node2D, on_complete: Callable, power: float = 1.0) ->
 		tween.tween_property(p, "position:y", p.position.y - rise_height, duration * 0.7).set_delay(delay)
 		tween.tween_property(p, "modulate:a", 0.0, duration * 0.3).set_delay(delay + duration * 0.5)
 
-	tween.chain().tween_callback(func():
-		## The effect can be freed before its tween ends (a battle torn down, a grind restart, a test's cleanup);
-		## the callback must still finish, so whoever waits on on_complete is not left hanging.
-		if is_instance_valid(effect):
-			effect.queue_free()
-		if on_complete.is_valid():
-			on_complete.call()
-	)
+	tween.chain().tween_callback(_finish_effect.bind(weakref(effect), on_complete))
 
 
 func _create_buff_arrow() -> Sprite2D:
@@ -1281,14 +1243,7 @@ func _animate_debuff(effect: Node2D, on_complete: Callable, power: float = 1.0) 
 		tween.tween_property(p, "position:y", p.position.y + drop_height, duration * 0.6).set_delay(delay)
 		tween.tween_property(p, "modulate:a", 0.0, duration * 0.3).set_delay(delay + duration * 0.5)
 
-	tween.chain().tween_callback(func():
-		## The effect can be freed before its tween ends (a battle torn down, a grind restart, a test's cleanup);
-		## the callback must still finish, so whoever waits on on_complete is not left hanging.
-		if is_instance_valid(effect):
-			effect.queue_free()
-		if on_complete.is_valid():
-			on_complete.call()
-	)
+	tween.chain().tween_callback(_finish_effect.bind(weakref(effect), on_complete))
 
 
 func _create_debuff_arrow() -> Sprite2D:
@@ -1337,14 +1292,7 @@ func _animate_poison(effect: Node2D, on_complete: Callable, power: float = 1.0) 
 		tween.tween_property(p, "position:y", p.position.y - rise, duration * 0.6).set_delay(delay)
 		tween.tween_property(p, "scale", Vector2(0.0, 0.0), duration * 0.2).set_delay(delay + duration * 0.6)
 
-	tween.chain().tween_callback(func():
-		## The effect can be freed before its tween ends (a battle torn down, a grind restart, a test's cleanup);
-		## the callback must still finish, so whoever waits on on_complete is not left hanging.
-		if is_instance_valid(effect):
-			effect.queue_free()
-		if on_complete.is_valid():
-			on_complete.call()
-	)
+	tween.chain().tween_callback(_finish_effect.bind(weakref(effect), on_complete))
 
 
 func _create_poison_bubble() -> Sprite2D:
@@ -1423,14 +1371,7 @@ func _animate_physical(effect: Node2D, on_complete: Callable, power: float = 1.0
 		tween.tween_property(spark, "position", end_pos, 0.2).set_delay(0.05)
 		tween.tween_property(spark, "modulate:a", 0.0, 0.1).set_delay(0.15)
 
-	tween.chain().tween_callback(func():
-		## The effect can be freed before its tween ends (a battle torn down, a grind restart, a test's cleanup);
-		## the callback must still finish, so whoever waits on on_complete is not left hanging.
-		if is_instance_valid(effect):
-			effect.queue_free()
-		if on_complete.is_valid():
-			on_complete.call()
-	)
+	tween.chain().tween_callback(_finish_effect.bind(weakref(effect), on_complete))
 
 
 func _create_impact_burst() -> Sprite2D:
@@ -1530,14 +1471,7 @@ func _animate_mp_restore(effect: Node2D, on_complete: Callable, power: float = 1
 		# Add slight shimmer rotation
 		tween.tween_property(p, "rotation", randf_range(-0.5, 0.5), duration).set_delay(delay)
 
-	tween.chain().tween_callback(func():
-		## The effect can be freed before its tween ends (a battle torn down, a grind restart, a test's cleanup);
-		## the callback must still finish, so whoever waits on on_complete is not left hanging.
-		if is_instance_valid(effect):
-			effect.queue_free()
-		if on_complete.is_valid():
-			on_complete.call()
-	)
+	tween.chain().tween_callback(_finish_effect.bind(weakref(effect), on_complete))
 
 
 func _create_mp_particle() -> Sprite2D:

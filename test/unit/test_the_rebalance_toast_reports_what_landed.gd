@@ -106,8 +106,8 @@ func test_an_unclamped_change_still_reports_its_real_percentage() -> void:
 	## just as useless as one that lied.
 	var got: Dictionary = _apply_from(1.0, 1.10)
 	assert_almost_eq(float(got["after"]), 1.10, 0.0001, "CONTROL: this must NOT be clamped")
-	assert_eq(str(got["line"]), "Auto-rebalance: exp_multiplier +10%",
-		"an unclamped apply reads exactly as before")
+	assert_eq(str(got["line"]), "Auto-rebalance: XP rate +10%",
+		"an unclamped apply states the change and nothing else")
 
 
 func test_a_downward_nudge_keeps_its_sign() -> void:

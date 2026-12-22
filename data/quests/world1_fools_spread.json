@@ -86,6 +86,11 @@
         "text": "Come find me when you have seen more of the world. I would like to compare notes. I travel in directions the maps do not include.",
         "theme": "mysterious"
       }
+    ],
+    "idle_after_complete": [
+      "The wagon leaves when the road says so. The road has not said so yet.",
+      "The card I gave you: do not read it. It is not finished being written.",
+      "Further on, I think. Somewhere the paperwork is worse."
     ]
   },
   "objectives": [
