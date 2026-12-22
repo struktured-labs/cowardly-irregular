@@ -88,8 +88,10 @@ func test_a_real_fast_grind_pause_reaches_the_dashboard() -> void:
 	AutogrindSystem.interrupt_rules["hp_threshold"] = 0.0
 	AutogrindSystem.interrupt_rules["party_death"] = false
 	AutogrindSystem.interrupt_rules["item_depleted"] = false
-	## The hits above end each fight in a round: an Adaptive Slime out-toughened a weak party for 50 rounds and "Battle timed out"
-	## stopped the grind just after the resume (.929 sweep). Quick fights mean many of them, so the cap must be out of reach.
+	## A random meta-boss, an Adaptive Slime, stalled a weak party for 50 rounds and "Battle timed out" stopped the grind just after
+	## the resume (.929 sweep). The switch, not meta_boss_spawn_chance: that is zeroed at the start and raised by every win.
+	AutogrindSystem.meta_bosses_enabled = false
+	## The party's hits end each fight in a round, so there are many; the cap must be out of reach.
 	AutogrindSystem.interrupt_rules["max_battles"] = 1000000
 	AutogrindSystem.interrupt_rules["corruption_limit"] = 4.5
 	AutogrindSystem.meta_corruption_level = 0.0
