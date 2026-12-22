@@ -343,6 +343,7 @@ func _setup_effects() -> void:
 	_glitch_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_glitch_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(_glitch_overlay)
+	ScreenTint.skip_unseen(_glitch_overlay)
 
 	_glitch_interval = randf_range(15.0, 20.0)
 
@@ -382,6 +383,7 @@ func _process(delta: float) -> void:
 			_glitch_phase = 0
 			_glitch_timer = 0.0
 			_glitch_interval = randf_range(15.0, 20.0)
+	ScreenTint.skip_unseen(_glitch_overlay)
 	if player:
 		if _zone_particles:
 			_zone_particles.update_position(player.position)
