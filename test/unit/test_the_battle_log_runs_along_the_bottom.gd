@@ -226,6 +226,48 @@ func test_a_name_the_strip_would_cover_moves_up_and_back() -> void:
 	assert_almost_eq(plate.position.y, home, 0.01, "with no strip it goes home")
 
 
+## Kept clear of the strip at 200%, the menu came down to one row and stood on the hero's feet (the .933 sweep).
+func test_a_menu_gets_the_strips_room_at_large_text_only() -> void:
+	_scene.log_message("hit")
+	_state(true)
+	assert_true(_strip().visible, "CONTROL: the strip is up")
+	assert_almost_eq(_scene.menu_floor_y(), _strip().rect_for(true).position.y - 4.0, 0.5, "at 100% the menu ends above the strip")
+	GameState.text_size_scale = 2.0
+	assert_almost_eq(_scene.menu_floor_y(), _hint().get_global_rect().position.y - 4.0, 0.5, "at 200% it may use the strip's room, never the hint bar's")
+
+
+func test_the_strip_fades_under_a_menu_and_comes_back() -> void:
+	_scene.log_message("hit")
+	_state(true)
+	var strip := _strip().get_global_rect()
+	_strip().yield_to([Rect2(strip.position - Vector2(0, 200), Vector2(100, 190))])
+	assert_eq(_strip().modulate.a, 1.0, "a menu that ends above it leaves it alone")
+	_strip().yield_to([Rect2(strip.position - Vector2(0, 200), Vector2(100, 210))])
+	assert_eq(_strip().modulate.a, 0.0, "one that lies over it hides its line")
+	_scene._hide_name_plates_under_menus()
+	assert_eq(_strip().modulate.a, 1.0, "with no menu open the scene brings it back")
+
+
+func test_no_name_is_drawn_across_the_open_full_log() -> void:
+	var enemy := AnimatedSprite2D.new()
+	_scene.add_child(enemy)
+	enemy.position = SCREEN / 2.0
+	var plate := Panel.new()
+	plate.name = "NamePlate"
+	plate.size = Vector2(40, 10)
+	enemy.add_child(plate)
+	_scene.enemy_sprite_nodes.append(enemy)
+	_scene._hide_name_plates_under_menus()
+	assert_eq(plate.self_modulate.a, 1.0, "CONTROL: it shows during the fight")
+	_scene._toggle_log_overlay()
+	_scene._hide_name_plates_under_menus()
+	assert_eq(plate.self_modulate.a, 0.0, "gone while the full log is open")
+	_scene._toggle_log_overlay()
+	_scene._hide_name_plates_under_menus()
+	assert_eq(plate.self_modulate.a, 1.0, "and back once it closes")
+	_scene.enemy_sprite_nodes.erase(enemy)
+
+
 ## cowir-deploy's catch in the 200% shot: "Rogue attacks Slime for 38 damage! C…".
 func test_a_critical_is_still_read_at_the_largest_text() -> void:
 	GameState.text_size_scale = 2.0
@@ -284,6 +326,15 @@ func test_every_formation_stands_above_the_strip_with_its_shape_kept() -> void:
 		gut.p("formation %d: ground %s, lifted by %s" % [f, str(ground), str(lift)])
 		closed_up += 1 if homes != slots else 0
 	assert_gt(closed_up, 0, "CONTROL: at least one formation had to close up")
+
+
+func test_at_large_text_the_party_keeps_its_slots() -> void:
+	_scene.current_formation = 0
+	_scene._place_party(false)
+	assert_gt(_scene._party_lift.size(), 0, "CONTROL: at 100% this formation closes up")
+	GameState.text_size_scale = 2.0
+	_scene._place_party(false)
+	assert_eq(_scene._party_lift.size(), 0, "at 200% the menus need the room above a hero")
 
 
 func test_no_enemy_name_or_bar_starts_behind_the_strip_at_any_text_size() -> void:

@@ -144,6 +144,19 @@ static func line_count(choosing: bool, px: int) -> int:
 	return 3 if roomy else 2
 
 
+## At large text a menu needs the strip's room more than he needs its one line: kept clear of it, a menu came down to one row and stood on the hero's feet.
+func keeps_its_place_under_a_menu() -> bool:
+	return line_count(true, TextScale.scaled(BASE_PX)) > 1
+
+
+## Faded while a menu or its description lies over it, or its line reads through the menu's translucent face.
+func yield_to(covers: Array) -> void:
+	var covered := false
+	for r in covers:
+		covered = covered or (r as Rect2).intersects(get_global_rect())
+	modulate.a = 0.0 if covered else 1.0
+
+
 ## Where the strip goes in either state; the battle menu asks for the choosing one before the strip has changed over.
 func rect_for(choosing: bool) -> Rect2:
 	var screen: Vector2 = get_viewport_rect().size

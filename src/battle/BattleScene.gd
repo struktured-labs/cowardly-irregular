@@ -1227,6 +1227,8 @@ func _seat_above_the_log(n: int) -> void:
 	_party_lift.clear()
 	if _log_strip == null or not is_instance_valid(_log_strip) or not _log_strip_is_wanted():
 		return
+	if not _log_strip.keeps_its_place_under_a_menu():
+		return  # large text: a party moved up left two heroes' menus a single row, and the hint bar stood over the same boots before
 	var ys := _formation_ys(n, -1)
 	var span: float = ys.max() - ys.min()
 	var over: float = ys.max() + PARTY_FEET_BELOW_SLOT - (_log_strip.highest_top() - LOG_STRIP_FEET_GAP)
@@ -2774,7 +2776,7 @@ func _build_input_hint_bar() -> void:
 func _build_log_strip(ui_root: Node, hint_panel: Control) -> void:
 	_log_strip = BattleLogStrip.new()
 	_log_strip.hint_bar = hint_panel
-	_log_strip.party_panel = ui_root.get_node_or_null("PartyStatusPanel") as Control
+	_log_strip.party_panel = get_node_or_null("UI/PartyStatusPanel") as Control
 	_log_strip.is_choosing = _command_menu_is_open
 	_log_strip.is_wanted = _log_strip_is_wanted
 	_log_strip.opened.connect(_toggle_log_overlay)
@@ -9401,7 +9403,7 @@ func _spawn_quip_bubble(sprite: Node2D, speaker_name: String, line: String, bord
 func menu_floor_y() -> float:
 	var hint := get_node_or_null("UI/InputHintBar") as Control
 	if hint and hint.is_visible_in_tree():
-		if _log_strip != null and is_instance_valid(_log_strip) and _log_strip.visible:
+		if _log_strip != null and is_instance_valid(_log_strip) and _log_strip.visible and _log_strip.keeps_its_place_under_a_menu():
 			return _log_strip.rect_for(true).position.y - 4.0
 		return hint.get_global_rect().position.y - 4.0
 	return get_viewport_rect().size.y - 10.0
@@ -9411,6 +9413,11 @@ func menu_floor_y() -> float:
 ## A drawn speech bubble hides one the same way: a plate sits where the next speaker down puts its bubble (cowir-adhoc 200%).
 func _hide_name_plates_under_menus() -> void:
 	var menus: Array = _bubble_keep_out_rects()
+	if _log_strip != null and is_instance_valid(_log_strip):
+		_log_strip.yield_to(menus)
+	## Plates draw above the UI, so an open full log had SLIME and BAT written across its lines.
+	if _log_overlay != null and is_instance_valid(_log_overlay) and not _log_overlay.is_queued_for_deletion():
+		menus.append(_log_overlay.get_global_rect())
 	for child in get_children():
 		if child is BattleSpeechBubble and not child.is_queued_for_deletion():
 			var drawn: Rect2 = (child as BattleSpeechBubble).drawn_rect()
