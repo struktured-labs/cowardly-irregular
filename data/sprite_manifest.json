@@ -9257,5 +9257,199 @@
       "tier": "T1",
       "source": "STAND-IN, NOT ARTIST. Distant treeline for CastleVista (the row between Castle Harmonia and Harmonia Village's brick wall on the after_cave pan). gpt-image-2 via tools/gen_castle_treeline.py (medium, 1536x1024, candidate v2), keyed off magenta, box-downscaled to 1:1 village density (16-22 x 24-40 px), 10-colour ramp around the old TREE_DAY fill, 1px outline, binary alpha. Replaces CastleVista._draw_treeline()'s solid green triangles; those survive as _draw_treeline_triangles(), the missing-art fallback. Listed for the artist in docs/art/leo-request-list-2026-09-07.md; artist veto applies."
     }
+  },
+  "muse_sheets": {
+    "glissy": {
+      "path": "res://assets/sprites/muses/glissy.png",
+      "frame_width": 128,
+      "frame_height": 128,
+      "fps": 6,
+      "animations": {
+        "idle": {
+          "start": 0,
+          "end": 1
+        },
+        "play": {
+          "start": 2,
+          "end": 5
+        }
+      },
+      "body": [
+        13,
+        19,
+        102,
+        109
+      ],
+      "tier": "T1",
+      "source": "AI (T1), RetroDiffusion rd_pro__default still + rd_advanced_animation__custom_action, tools/gen_muse_sprites_rd.py, 2026-12-23. The artist may replace it at any time."
+    },
+    "dolce": {
+      "path": "res://assets/sprites/muses/dolce.png",
+      "frame_width": 128,
+      "frame_height": 128,
+      "fps": 6,
+      "animations": {
+        "idle": {
+          "start": 0,
+          "end": 1
+        },
+        "play": {
+          "start": 2,
+          "end": 5
+        }
+      },
+      "body": [
+        14,
+        30,
+        100,
+        98
+      ],
+      "tier": "T1",
+      "source": "AI (T1), RetroDiffusion rd_pro__default still + rd_advanced_animation__custom_action, tools/gen_muse_sprites_rd.py, 2026-12-23. The artist may replace it at any time."
+    },
+    "brava": {
+      "path": "res://assets/sprites/muses/brava.png",
+      "frame_width": 128,
+      "frame_height": 128,
+      "fps": 6,
+      "animations": {
+        "idle": {
+          "start": 0,
+          "end": 1
+        },
+        "play": {
+          "start": 2,
+          "end": 5
+        }
+      },
+      "body": [
+        8,
+        16,
+        111,
+        112
+      ],
+      "tier": "T1",
+      "source": "AI (T1), RetroDiffusion rd_pro__default still + rd_advanced_animation__custom_action, tools/gen_muse_sprites_rd.py, 2026-12-23. The artist may replace it at any time."
+    },
+    "basso": {
+      "path": "res://assets/sprites/muses/basso.png",
+      "frame_width": 128,
+      "frame_height": 128,
+      "fps": 6,
+      "animations": {
+        "idle": {
+          "start": 0,
+          "end": 1
+        },
+        "play": {
+          "start": 2,
+          "end": 5
+        }
+      },
+      "body": [
+        6,
+        10,
+        116,
+        118
+      ],
+      "tier": "T1",
+      "source": "AI (T1), RetroDiffusion rd_pro__default still + rd_advanced_animation__custom_action, tools/gen_muse_sprites_rd.py, 2026-12-23. The artist may replace it at any time."
+    },
+    "stacc": {
+      "path": "res://assets/sprites/muses/stacc.png",
+      "frame_width": 128,
+      "frame_height": 128,
+      "fps": 6,
+      "animations": {
+        "idle": {
+          "start": 0,
+          "end": 1
+        },
+        "play": {
+          "start": 2,
+          "end": 5
+        }
+      },
+      "body": [
+        31,
+        8,
+        66,
+        120
+      ],
+      "tier": "T1",
+      "source": "AI (T1), RetroDiffusion rd_pro__default still + rd_advanced_animation__custom_action, tools/gen_muse_sprites_rd.py, 2026-12-23. The artist may replace it at any time."
+    },
+    "rubato": {
+      "path": "res://assets/sprites/muses/rubato.png",
+      "frame_width": 128,
+      "frame_height": 128,
+      "fps": 6,
+      "animations": {
+        "idle": {
+          "start": 0,
+          "end": 1
+        },
+        "play": {
+          "start": 2,
+          "end": 5
+        }
+      },
+      "body": [
+        6,
+        16,
+        116,
+        112
+      ],
+      "tier": "T1",
+      "source": "AI (T1), RetroDiffusion rd_pro__default still + rd_advanced_animation__custom_action, tools/gen_muse_sprites_rd.py, 2026-12-23. The artist may replace it at any time."
+    },
+    "tutti": {
+      "path": "res://assets/sprites/muses/tutti.png",
+      "frame_width": 128,
+      "frame_height": 128,
+      "fps": 6,
+      "animations": {
+        "idle": {
+          "start": 0,
+          "end": 1
+        },
+        "play": {
+          "start": 2,
+          "end": 5
+        }
+      },
+      "body": [
+        15,
+        25,
+        98,
+        103
+      ],
+      "tier": "T1",
+      "source": "AI (T1), RetroDiffusion rd_pro__default still + rd_advanced_animation__custom_action, tools/gen_muse_sprites_rd.py, 2026-12-23. The artist may replace it at any time."
+    },
+    "caesura": {
+      "path": "res://assets/sprites/muses/caesura.png",
+      "frame_width": 128,
+      "frame_height": 128,
+      "fps": 6,
+      "animations": {
+        "idle": {
+          "start": 0,
+          "end": 1
+        },
+        "play": {
+          "start": 2,
+          "end": 5
+        }
+      },
+      "body": [
+        14,
+        24,
+        100,
+        104
+      ],
+      "tier": "T1",
+      "source": "AI (T1), RetroDiffusion rd_pro__default still + rd_advanced_animation__custom_action, tools/gen_muse_sprites_rd.py, 2026-12-23. The artist may replace it at any time."
+    }
   }
 }
