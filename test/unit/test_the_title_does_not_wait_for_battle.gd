@@ -3,6 +3,7 @@ extends GutTest
 ## The TV sat ~35 s on the splash loading scripts, ~23 of them the battle's, pulled in by a speed ladder that Settings and saves read. GameLoop now loads the battle behind the title there, up front everywhere else.
 
 const Loop = preload("res://src/GameLoop.gd")
+const GdSource := preload("res://test/unit/helpers/gd_source.gd")
 
 var _kept: Dictionary
 
@@ -23,8 +24,12 @@ func test_nothing_outside_a_battle_preloads_the_battle_scene() -> void:
 		var src := FileAccess.get_file_as_string(path)
 		assert_false(src.contains("preload(\"res://src/battle/BattleScene"), "%s makes the title wait for the whole battle" % path)
 	assert_gt(seen, 300, "CONTROL: src/ was read")
-	assert_false(RegEx.create_from_string("\\bBattleAnimator\\.").search(FileAccess.get_file_as_string("res://src/GameLoop.gd")) != null,
-		"GameLoop names BattleAnimator, which loads it at boot")
+	## A class name loads its script when the namer loads; these are what boot (GameLoop, the autoloads, the hints) must not name.
+	var late := RegEx.create_from_string("\\b(BattleAnimator|OverworldMenu|CutsceneDirector|HeadlessBattleResolver|BattleCommandMenu|OverworldScene|BaseVillage)\\b(?!\"|/)")
+	for path in ["res://src/GameLoop.gd", "res://src/battle/BattleManager.gd", "res://src/ui/TutorialHints.gd", "res://src/ui/HowToPlayOverlay.gd"]:
+		for line in GdSource.code_of(path).split("\n"):
+			var m := late.search(RegEx.create_from_string("\"[^\"]*\"").sub(line, "", true))
+			assert_null(m, "%s names %s, which loads it at boot: %s" % [path.get_file(), m.get_string(1) if m else "", line.strip_edges()])
 
 
 ## Continue, New Game and every save run these; a load() there would wait for the whole battle, on the first press.
