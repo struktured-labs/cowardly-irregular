@@ -2617,7 +2617,10 @@ func _apply_world_gradient() -> void:
 func _step_set_background(step: Dictionary) -> void:
 	"""Set a custom backdrop color/gradient mid-cutscene.
 	Usage: {"type": "set_background", "color": "#1a2030"}
-	   or: {"type": "set_background", "top": "#1a2030", "bottom": "#2a3040"}"""
+	   or: {"type": "set_background", "top": "#1a2030", "bottom": "#2a3040"}
+	   or: {"type": "set_background", "still": "kings_small_room"}, a cutscene_backdrops picture; the colours beside it are its fallback."""
+	if step.has("still") and _try_load_backdrop_image({"background": step["still"]}):
+		return
 	if step.has("color"):
 		var c = Color(step["color"])
 		var img = Image.create(2, 2, false, Image.FORMAT_RGBA8)

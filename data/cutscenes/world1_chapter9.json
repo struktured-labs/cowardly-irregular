@@ -72,6 +72,7 @@
     },
     {
       "type": "set_background",
+      "still": "kings_small_room",
       "top": "#2c1e16",
       "bottom": "#0e0908"
     },

@@ -141,3 +141,22 @@ func test_a_live_backdrop_is_the_place_and_a_replay_shows_the_still() -> void:
 		assert_true(d._try_load_backdrop_image(scene), "and has one")
 	d._replay = false
 	assert_false(d._wants_live_backdrop({"background": "throne_room"}), "CONTROL: a scene that does not ask keeps its still")
+
+
+## The words put the king in a small room with one chair; until this the picture behind them was the throne room (2026-12-23).
+func test_the_king_is_met_in_his_small_room() -> void:
+	var d = load("res://src/cutscene/CutsceneDirector.gd").new()
+	add_child_autofree(d)
+	var steps: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/cutscenes/world1_chapter9.json"))["steps"]
+	var turns: Array = steps.filter(func(s): return s["type"] == "set_background")
+	assert_eq(turns.size(), 1, "CONTROL: the scene changes rooms once")
+	d._step_set_background(turns[0])
+	var shown: Texture2D = d._background_texture.texture
+	assert_eq(shown.resource_path.get_file(), "kings_small_room.png", "his own room")
+	var gone: Dictionary = turns[0].duplicate()
+	gone["still"] = "no_such_still"
+	d._step_set_background(gone)
+	assert_ne(d._background_texture.texture, shown, "and a missing picture falls back to its colours")
+	assert_true(d._background_texture.visible)
+	var at := steps.find(turns[0])
+	assert_true(str(steps.slice(at).filter(func(s): return s["type"] == "narration")[0].get("text", "")).contains("one good chair"), "it opens on the line that describes it")

@@ -49,7 +49,7 @@ const STEP_SCHEMA := {
 	"letterbox_out":  {"required": [], "optional": ["duration", "ease", "trans"]},
 	"screen_shake":   {"required": [], "optional": ["duration", "intensity"]},
 	"screen_flash":   {"required": [], "optional": ["duration", "color"]},
-	"set_background": {"required": [], "optional": ["color", "top", "bottom"]},
+	"set_background": {"required": [], "optional": ["still", "color", "top", "bottom"]},
 
 	# Time / flags / items
 	"wait":         {"required": ["duration"], "optional": []},
