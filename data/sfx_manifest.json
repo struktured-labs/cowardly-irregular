@@ -46739,6 +46739,66 @@
       "seed": 42,
       "whisper_heard": "11 minutes. I still have 11 minutes.",
       "gain_db": 4.1
+    },
+    "boss_line_king_aldric_00": {
+      "description": "King Aldric voiced dialogue (world1_chapter9)",
+      "file": "assets/audio/sfx/boss_line_king_aldric_00.ogg",
+      "speaker": "King Aldric",
+      "line": "You shouldn't be here.",
+      "spoken": "You shouldn't be here.",
+      "source_sha": "dbda33900c6e5c28",
+      "voice": "Chatterbox clone of LibriTTS-R 908, pitch -3 st with formants -1.5 st, voice_refs/king_aldric.wav (CC BY 4.0)",
+      "voice_gender": "male",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.3 cfg 0.4",
+      "seed": 8,
+      "whisper_heard": "You shouldn't be here.",
+      "gain_db": 1.9,
+      "whisper_score": 1.0
+    },
+    "boss_line_king_aldric_01": {
+      "description": "King Aldric voiced dialogue (world1_chapter9)",
+      "file": "assets/audio/sfx/boss_line_king_aldric_01.ogg",
+      "speaker": "King Aldric",
+      "line": "She's trying to help. The kingdom was failing. She—",
+      "spoken": "She's trying to help. The kingdom was failing. She...",
+      "source_sha": "0de89533d7c5194a",
+      "voice": "Chatterbox clone of LibriTTS-R 908, pitch -3 st with formants -1.5 st, voice_refs/king_aldric.wav (CC BY 4.0)",
+      "voice_gender": "male",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.3 cfg 0.4",
+      "seed": 1234,
+      "whisper_heard": "She's trying to help the kingdom was failing she",
+      "gain_db": 2.3,
+      "whisper_score": 1.0
+    },
+    "boss_line_king_aldric_02": {
+      "description": "King Aldric voiced dialogue (world1_chapter9)",
+      "file": "assets/audio/sfx/boss_line_king_aldric_02.ogg",
+      "speaker": "King Aldric",
+      "line": "I know what she's done. I know and I cannot—",
+      "spoken": "I know what she's done. I know, and I cannot...",
+      "source_sha": "5afe5dc6ef9ac0a2",
+      "voice": "Chatterbox clone of LibriTTS-R 908, pitch -3 st with formants -1.5 st, voice_refs/king_aldric.wav (CC BY 4.0)",
+      "voice_gender": "male",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.3 cfg 0.4",
+      "seed": 1234,
+      "whisper_heard": "I know what she's done. I know, and I cannot.",
+      "gain_db": 1.4,
+      "whisper_score": 1.0
+    },
+    "boss_line_king_aldric_03": {
+      "description": "King Aldric voiced dialogue (world1_chapter9)",
+      "file": "assets/audio/sfx/boss_line_king_aldric_03.ogg",
+      "speaker": "King Aldric",
+      "line": "I am still here. Somewhere.",
+      "spoken": "I am still here... Somewhere.",
+      "source_sha": "5364274511ea92f6",
+      "voice": "Chatterbox clone of LibriTTS-R 908, pitch -3 st with formants -1.5 st, voice_refs/king_aldric.wav (CC BY 4.0)",
+      "voice_gender": "male",
+      "model": "chatterbox 0.1.7 (resemble-ai) local · exaggeration 0.35 cfg 0.3",
+      "seed": 5,
+      "whisper_heard": "I am still here, somewhere.",
+      "gain_db": 3.8,
+      "whisper_score": 1.0
     }
   }
 }
