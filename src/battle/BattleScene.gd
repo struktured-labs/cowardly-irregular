@@ -10796,7 +10796,10 @@ func _muse_field() -> Vector2:
 
 ## On the grass, and above the input hint bar however many lines it wraps to.
 func _muse_floor_y() -> float:
-	return minf(size.y * 0.872, menu_floor_y())
+	var floor_y := minf(size.y * 0.872, menu_floor_y())
+	var strip := get_node_or_null("UI/BattleLogStrip") as Control
+	# The log strip along the bottom grows with Text Size; she stands on it, never in it.
+	return minf(floor_y, strip.get_global_rect().position.y) if strip != null and strip.is_visible_in_tree() else floor_y
 
 
 ## What a Muse slides along to be clear of: fighters, their name plates, and most of all the open menu.
