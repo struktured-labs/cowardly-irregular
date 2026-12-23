@@ -3427,7 +3427,7 @@ func _solo_song_entry(track_id: String) -> float:
 		return 0.0
 	var row: Dictionary = MusicRhythm.tracks().get(stem, {})
 	return MusicRhythm.resume_point(row, float(_solo_song_left_at[stem]), float(row.get("length_s", 0.0)),
-			float(MusicMechanics.balance("solo_song_lead_in_s", 12.0)))
+			float(MusicMechanics.balance("solo_song_lead_in_s", 4.0)))
 
 
 ## True when manifest id `track` names the file audibly playing now, whichever API started it (an area bed leaves _current_music empty).

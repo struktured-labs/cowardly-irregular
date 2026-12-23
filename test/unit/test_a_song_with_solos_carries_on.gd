@@ -8,8 +8,8 @@ const PLAIN := "battle_bat"
 const BEAT := 60.0 / 113.01
 const FIRST_SOLO := 27.351
 const RUN_END := 39.032
-## Two rounds take about 19 s of his fights, and a Muse can be booked from round 2.
-const LEAD_IN := 12.0
+## A Muse is booked as the fight opens; his median round 1 is 15 s, so waiting for round 2 would outlast most fights.
+const LEAD_IN := 4.0
 
 
 func before_each() -> void:
@@ -31,7 +31,7 @@ func _next(left_at: float) -> float:
 
 
 func test_it_carries_on_from_the_beat_it_was_left_on() -> void:
-	for left in [5.0, 10.0, 15.2, 41.0, 47.7]:
+	for left in [5.0, 10.0, 18.3, 23.2, 41.0, 47.7]:
 		var at := _next(left)
 		assert_between(left - at, 0.0, BEAT + 0.001, "left at %.1f, picked up at %.3f" % [left, at])
 		var beats := (at - float(_row()["offset_ms"]) / 1000.0) / BEAT
@@ -39,7 +39,7 @@ func test_it_carries_on_from_the_beat_it_was_left_on() -> void:
 
 
 func test_a_solo_that_was_cut_off_is_given_back_whole() -> void:
-	for left in [16.5, 25.9, 28.0, 31.0, 33.0, 34.1, 38.9]:
+	for left in [24.5, 25.9, 28.0, 31.0, 33.0, 34.1, 38.9]:
 		assert_between(FIRST_SOLO - _next(left), LEAD_IN, LEAD_IN + BEAT,
 			"left at %.1f, inside the passage or its lead-in: the first solo is a lead-in away" % left)
 
@@ -83,5 +83,5 @@ func test_other_songs_and_an_explicit_position_are_left_alone() -> void:
 	SoundManager.play_music(SONG, true)
 	assert_lt(SoundManager._last_start_position, 4.0, "the Jukebox asks for the song itself, from its start")
 	SoundManager.stop_music()
-	SoundManager.play_music(SONG, false, 22.0)
-	assert_almost_eq(SoundManager._last_start_position, 22.0, 0.01, "a pause menu's own position wins")
+	SoundManager.play_music(SONG, false, 25.0)
+	assert_almost_eq(SoundManager._last_start_position, 25.0, 0.01, "a pause menu's own position wins")
