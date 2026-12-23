@@ -78,7 +78,7 @@ static func k(v: float) -> float:
 static func manifest_section() -> Dictionary:
 	if not FileAccess.file_exists(MANIFEST_PATH):
 		return {}
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST_PATH))
+	var parsed: Variant = SpriteList.at(MANIFEST_PATH)
 	if not (parsed is Dictionary):
 		return {}
 	var e: Variant = (parsed as Dictionary).get(MANIFEST_SECTION, {})

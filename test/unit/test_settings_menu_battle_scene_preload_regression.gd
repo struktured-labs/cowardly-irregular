@@ -72,10 +72,10 @@ func _read(path: String) -> String:
 
 # ── Source pins ───────────────────────────────────────────────────────────────
 
-func test_battle_scene_script_const_exists() -> void:
-	var text := _read(SETTINGS_MENU_PATH)
-	assert_true(text.contains("const BATTLE_SCENE_SCRIPT := preload(\"res://src/battle/BattleScene.gd\")"),
-		"SettingsMenu must declare BATTLE_SCENE_SCRIPT as a preload class const")
+## The title opens Settings, so a preload of BattleScene there made every start load the whole battle.
+func test_settings_does_not_preload_the_battle() -> void:
+	assert_false(_read(SETTINGS_MENU_PATH).contains("preload(\"res://src/battle/BattleScene"),
+		"the speed ladder comes from BattleSpeed, not from the battle scene")
 
 
 func test_no_runtime_load_of_battle_scene() -> void:
@@ -94,7 +94,7 @@ func test_no_runtime_load_of_battle_scene() -> void:
 		if ln.contains("preload("):
 			continue
 		assert_false(ln.contains(needle),
-			"SettingsMenu must NOT use runtime load() for BattleScene.gd — use BATTLE_SCENE_SCRIPT. Offending line: %s" % ln)
+			"SettingsMenu must NOT use runtime load() for BattleScene.gd — use BattleSpeed. Offending line: %s" % ln)
 
 
 func test_save_battle_speed_writes_through_preload_const() -> void:
@@ -104,8 +104,8 @@ func test_save_battle_speed_writes_through_preload_const() -> void:
 	var rest := text.substr(idx)
 	var next_fn := rest.find("\nfunc ", 1)
 	var body := rest.substr(0, next_fn) if next_fn > -1 else rest
-	assert_true(body.contains("BATTLE_SCENE_SCRIPT._battle_speed_index ="),
-		"_save_battle_speed must write BATTLE_SCENE_SCRIPT._battle_speed_index (not via a runtime load var)")
+	assert_true(body.contains("BattleSpeed.index ="),
+		"_save_battle_speed must write BattleSpeed.index (not via a runtime load var)")
 	# And the legacy local var must NOT appear in non-comment code.
 	var lines := body.split("\n")
 	for line in lines:

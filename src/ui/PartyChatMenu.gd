@@ -128,12 +128,12 @@ func _build_panel() -> void:
 
 
 func _hint_text() -> String:
-	return "[%s/Enter/Click] Play   [%s/%s] Page   [%s/Esc/RClick] Close" % [
+	return KeyLabel.on_tv("[%s/Enter/Click] Play   [%s/%s] Page   [%s/Esc/RClick] Close" % [
 		InputProfileManager.hint_for_action("ui_accept"),
 		InputProfileManager.hint_for_action("battle_defer"),
 		InputProfileManager.hint_for_action("battle_advance"),
 		InputProfileManager.hint_for_action("ui_cancel"),
-	]
+	])
 
 
 ## Sets the hint's text and fits it and the list under it; the build and a pad change both come here, so a longer pad hint re-fits.

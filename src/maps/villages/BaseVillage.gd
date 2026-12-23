@@ -445,7 +445,7 @@ static func _building_art_entries() -> Dictionary:
 	if building_art_override is Dictionary:
 		return building_art_override
 	if _art_entry_cache.is_empty():
-		var m: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/sprite_manifest.json"))
+		var m: Variant = SpriteList.at("res://data/sprite_manifest.json")
 		var sec: Variant = (m as Dictionary).get("building_art", {}) if m is Dictionary else {}
 		if sec is Dictionary:
 			for k in sec:
@@ -459,7 +459,7 @@ const MAX_ART_BLOCK_TILES: int = 6
 ## manifest building_art: key -> res:// path of the drawn building.
 static func _building_art_paths() -> Dictionary:
 	if _art_path_cache.is_empty():
-		var m: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/sprite_manifest.json"))
+		var m: Variant = SpriteList.at("res://data/sprite_manifest.json")
 		var sec: Variant = (m as Dictionary).get("building_art", {}) if m is Dictionary else {}
 		if sec is Dictionary:
 			for k in sec:

@@ -43,18 +43,29 @@ func _on_annex_entered() -> void:
 		if obj.get("required_flag", "") == FOUND_FLAG:
 			GameState.set_story_flag(FOUND_FLAG)
 			qs.notify_flag(FOUND_FLAG)
-	if qs.get_state(QUEST_ID) == "complete":
+	## From the rescue on, not from the turn-in: leaving before telling the carrier used to put all six back in the room.
+	if qs.get_state(QUEST_ID) == "complete" or GameState.get_story_flag(FREED_FLAG):
 		_send_kids_home()
 
 
+const OFFICER_AFTER: Array = [
+	"There are six fewer participants than there are cubbies. I have filed this as an attendance issue.",
+	"The children are not enrolled. They are at home. There is a difference. It is not on file yet.",
+	"I took the good crayons out of the cage. Nobody is here to use them. I just wanted to see the green.",
+	"You may stand wherever you like. There is still no yellow line.",
+]
+
+
+## The kids and the officer are placed beside this zone, under the same parent.
 func _send_kids_home() -> void:
-	var scene := get_tree().current_scene
-	if scene == null:
-		return
-	for npc in scene.find_children("*", "Area2D", true, false):
-		if "npc_id" in npc and str(npc.npc_id).begins_with("annex_kid_"):
+	for npc in get_parent().get_children():
+		if not ("npc_id" in npc):
+			continue
+		if str(npc.npc_id).begins_with("annex_kid_"):
 			npc.visible = false
 			npc.monitoring = false
+		elif str(npc.npc_id) == "annex_compliance_officer":
+			npc.dialogue_lines = OFFICER_AFTER.duplicate()
 
 
 func _setup_collision() -> void:
@@ -114,7 +125,12 @@ func _confront() -> void:
 	var relevant: bool = qs != null and qs.get_state(QUEST_ID) == "active" \
 		and GameState.get_story_flag(FOUND_FLAG) and not GameState.get_story_flag(FREED_FLAG)
 	if not relevant:
-		_toast("'Enrichment hours are posted. Visitation requires Form 12-C.'")
+		## The flag stays out of the _toast call: the toast-fit guard reads every string in it as text (see TallyWall).
+		var freed: bool = GameState.get_story_flag(FREED_FLAG)
+		if freed:
+			_toast("'Enrichment hours are posted. They say: none.'")
+		else:
+			_toast("'Enrichment hours are posted. Visitation requires Form 12-C.'")
 		return
 
 	# Path (c) resolution: did we already beat the officer?

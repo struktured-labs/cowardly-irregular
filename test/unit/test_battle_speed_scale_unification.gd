@@ -26,7 +26,7 @@ func test_settings_load_migrates_pre_v2_files() -> void:
 	var mig: int = src.find("settings.get(\"speed_scale_v3\"")
 	assert_gt(mig, -1, "settings load must check the speed_scale_v3 marker")
 	var window: String = src.substr(mig, 400)
-	assert_true(window.contains("_battle_speed_index = BATTLE_SCENE_SCRIPT.DEFAULT_BATTLE_SPEED_INDEX"),
+	assert_true(window.contains("BattleSpeed.index = BattleSpeed.DEFAULT_BATTLE_SPEED_INDEX"),
 		"pre-v3 files must reset to the true default (the named index, 1.5x since 2026-10-30)")
 
 

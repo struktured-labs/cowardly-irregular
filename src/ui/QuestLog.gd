@@ -330,6 +330,7 @@ func _build_ui() -> void:
 	## which three families print as L/LB/L1 and R/RB/R1, so a literal would be right on one pad only.
 	footer.text = "↑↓/D-pad / Wheel: Scroll    %s    %s / RClick: Close" % [
 		page_hint(), InputProfileManager.hint_for_action("ui_cancel")]
+	footer.text = KeyLabel.on_tv(footer.text)
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.position = Vector2(0, footer_y)
 	footer.size = Vector2(vp_size.x, footer_h)

@@ -130,6 +130,7 @@ func _build_ui() -> void:
 		_no = _back_key_besides_unequip()
 	# L/R already cycled the member here (struktured 2026-09-06) but the footer never said so.
 	var footer_text = ("↑↓: Select Slot  %s/Click: Change  %s/RClick: Back" % [_ok, _no] + "  %s/%s: Member" % [InputProfileManager.hint_for_action("battle_defer"), InputProfileManager.hint_for_action("battle_advance")]) if mode == Mode.SLOT_SELECT else ("↑↓: Select  %s/Click: Equip  %s/RClick: Cancel  %s: Unequip" % [_ok, _no, _un])
+	footer_text = KeyLabel.on_tv(footer_text)
 	var footer = Label.new()
 	footer.name = "ScreenFooter"
 	footer.text = footer_text

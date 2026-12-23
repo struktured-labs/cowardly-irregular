@@ -167,6 +167,16 @@ func _setup_npcs() -> void:
 		"Now she stays in her cave. The dunes notice when she's restless.",
 		"If you go to her — bring a token. Glass remembers fire. She'll remember you back.",
 	]
+	## Once Pyrroth is beaten, the people who watched for that dragon stop watching.
+	var _gs := get_node_or_null("/root/GameState")
+	if _gs != null and _gs.is_story_flag_set("fire_dragon_defeated"):
+		senga.dialogue_lines = [
+			"Mind the kiln. It still bites. Some things don't change.",
+			"No glass in the dunes this week. Not a piece. I'm having to make all of it myself.",
+			"She used to cough and I'd have a month's stock. I never thanked her. You don't, do you.",
+			"There's one piece left from her last bad night. It isn't for sale. It's still warm, and I don't ask why.",
+			"The dunes are only dunes now. It's very restful. I don't care for it.",
+		]
 	npcs.add_child(senga)
 
 
