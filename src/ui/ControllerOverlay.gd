@@ -260,7 +260,7 @@ static func drawn_text_rects(context: Dictionary, font: Font = null) -> Dictiona
 ## What THIS pad prints at a face position. With no pad the position itself is the only true
 ## answer — face_glyph_for_index would hand back the xbox table's letter as if it were neutral.
 func _face_print(index: int, position_initial: String) -> String:
-	if Input.get_connected_joypads().is_empty() or not InputProfileManager:
+	if RealPads.none() or not InputProfileManager:
 		return position_initial
 	var g: String = InputProfileManager.face_glyph_for_index(index)
 	return position_initial if g == "" or g == "?" else g
