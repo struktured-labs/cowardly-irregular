@@ -1349,7 +1349,7 @@ func _on_win98_menu_selection(item_id: String, item_data: Variant) -> void:
 			var was_enabled = AutobattleSystem.is_autobattle_enabled(char_id)
 			AutobattleSystem.set_autobattle_enabled(char_id, true)
 			SoundManager.play_ui("autobattle_on")
-			_scene.log_message("[color=%s]%s: Auto (this turn)[/color]" % [AccessibilityPalette.bonus_bbcode(), combatant_for_auto.combatant_name])
+			_scene.log_message("[color=%s]%s: Auto (this turn)[/color]" % [AccessibilityPalette.bonus_bbcode(), combatant_for_auto.combatant_name], false)
 			print("[AUTOBATTLE] %s — one-shot auto turn (sticky was %s)" % [combatant_for_auto.combatant_name, was_enabled])
 			BattleManager.execute_autobattle_for_current()
 			# Restore the sticky state so the [A] indicator and future-turn
@@ -1370,7 +1370,7 @@ func _on_win98_menu_selection(item_id: String, item_data: Variant) -> void:
 			combatant_for_trust.player_trust = not combatant_for_trust.player_trust
 			var new_state = "ON" if combatant_for_trust.player_trust else "OFF"
 			SoundManager.play_ui("autobattle_on" if combatant_for_trust.player_trust else "autobattle_off")
-			_scene.log_message("[color=cyan]%s: Trust %s[/color]" % [combatant_for_trust.combatant_name, new_state])
+			_scene.log_message("[color=cyan]%s: Trust %s[/color]" % [combatant_for_trust.combatant_name, new_state], false)
 			if combatant_for_trust.player_trust:
 				# Trust ON → delegate this turn to the AI (queues an action and
 				# advances the selection order).
@@ -1530,7 +1530,7 @@ func _on_win98_menu_selection(item_id: String, item_data: Variant) -> void:
 	if item_id.begins_with("address_") and item_data is Dictionary and item_data.get("action", "") == "address":
 		var directive: String = str(item_data.get("directive", ""))
 		var persona_id: String = str(item_data.get("persona_id", ""))
-		_scene.log_message("[color=#88ccff]%s: \"%s\"[/color]" % [current.combatant_name, directive])
+		_scene.log_message("[color=#88ccff]%s: \"%s\"[/color]" % [current.combatant_name, directive], false)
 		var landed: bool = BattleManager.try_player_jailbreak_directive(directive)
 		if landed:
 			_scene.log_message("[color=yellow]⚠ DIRECTIVE OVERRIDE ACCEPTED[/color]")
@@ -1701,7 +1701,7 @@ func _on_win98_actions_submitted(actions: Array) -> void:
 	if battle_actions.size() > 0:
 		if not solo_group.is_empty():
 			_scene.log_message("[color=gray]The party move stays out of this queue — Confirm it on its own.[/color]")
-		_scene.log_message("[color=yellow]%s advances with %d actions![/color]" % [current.combatant_name, battle_actions.size()])
+		_scene.log_message("[color=yellow]%s advances with %d actions![/color]" % [current.combatant_name, battle_actions.size()], false)
 		_scene.show_brave_quip(current, battle_actions.size())
 		BattleManager.player_advance(battle_actions)
 		_scene._update_ui()
@@ -1796,7 +1796,7 @@ func _on_win98_go_back_requested() -> void:
 		if AutobattleSystem.is_autobattle_enabled(char_id):
 			AutobattleSystem.set_autobattle_enabled(char_id, false)
 			SoundManager.play_ui("autobattle_off")
-			_scene.log_message("[color=gray]%s: Autobattle disabled (manual control)[/color]" % new_current.combatant_name)
+			_scene.log_message("[color=gray]%s: Autobattle disabled (manual control)[/color]" % new_current.combatant_name, false)
 			_scene._update_ui()
 
 

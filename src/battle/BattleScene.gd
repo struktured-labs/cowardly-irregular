@@ -88,7 +88,8 @@ const ENEMY_SMALL_FRAME_THRESHOLD: int = 128
 @onready var turn_info: Label = $UI/TurnInfoPanel/TurnInfo
 
 ## Full scrollback behind the condensed log strip; condensed view shows only the newest few, fading older ones.
-const LOG_CONDENSED_LINES := 5
+var _log_strip: BattleLogStrip = null
+var _hud_retired := false
 const LOG_HISTORY_CAP := 400
 var _log_history: Array[String] = []
 var _log_overlay: Control = null
@@ -481,13 +482,6 @@ func _ready() -> void:
 	if battle_log:
 		RetroFontClass.configure_battle_log(battle_log)
 	# 2026-07-15 playtest: log viewport was ~4.8 lines tall so the top visible line was permanently half-clipped — snap the panel to a whole line count once layout settles.
-	call_deferred("_snap_battle_log_height")
-	# 2026-10-03 room-to-breathe pass: the ongoing `.resized -> _snap_battle_log_height` hookup
-	# this comment used to describe is GONE — it nudged offset_top by a few px on every resize
-	# with no matching offset_bottom adjustment, which fought _reposition_battle_log_panel_now's
-	# hard CTB-clearance cap and could drift the panel into an overlap after the fact. The panel
-	# is now re-fitted to its EXACT content every time EnemyStatusPanel resizes or turn info
-	# updates, so the one-shot deferred call above is the only snap this file still needs.
 	var log_expand_btn: Button = get_node_or_null("UI/BattleLogPanel/MarginContainer/VBoxContainer/LogHeader/LogExpandButton")
 	if log_expand_btn:
 		log_expand_btn.pressed.connect(_toggle_log_overlay)
@@ -1083,7 +1077,7 @@ func _toggle_battle_speed() -> void:
 func _slow_battle_speed() -> void:
 	if _battle_speed_index <= 0:
 		SoundManager.play_ui("menu_error")
-		log_message("[color=gray]Battle speed: %s is the slowest[/color]" % BATTLE_SPEED_LABELS[_battle_speed_index])
+		log_message("[color=gray]Battle speed: %s is the slowest[/color]" % BATTLE_SPEED_LABELS[_battle_speed_index], false)
 		return
 	_apply_battle_speed_index(_battle_speed_index - 1)
 
@@ -1136,7 +1130,7 @@ func _apply_battle_speed_index(index: int) -> void:
 	_update_speed_indicator()
 	_animate_speed_change()
 	SoundManager.play_ui("speed_change")
-	log_message("[color=gray]Battle speed: %s[/color]" % BATTLE_SPEED_LABELS[_battle_speed_index])
+	log_message("[color=gray]Battle speed: %s[/color]" % BATTLE_SPEED_LABELS[_battle_speed_index], false)
 	## ASK Win98Menu, do not restate: speed is raw JOY_BUTTON_Y with no InputMap action, and that file
 	## is where the pad/keyboard decision already lives — "X" is Nintendo-only and ✕ is Cancel on a DualSense.
 	if Win98Menu.remote_only():
@@ -1172,7 +1166,7 @@ func _repeat_previous_actions() -> void:
 		return
 	if BattleManager.repeat_previous_actions():
 		_close_win98_menu()
-		log_message("[color=yellow]>>> Repeating previous actions![/color]")
+		log_message("[color=yellow]>>> Repeating previous actions![/color]", false)
 		_repeat_cue(true)
 	else:
 		var why: String = str(BattleManager.last_repeat_refusal)
@@ -1329,8 +1323,8 @@ func _shift_area(area: Control, dx: float) -> void:
 
 func _start_test_battle() -> void:
 	"""Start a test battle with sprite display"""
-	log_message("[color=cyan]=== COWARDLY IRREGULAR ===[/color]")
-	log_message("[color=yellow]Battle Start![/color]")
+	log_message("[color=cyan]=== COWARDLY IRREGULAR ===[/color]", false)
+	log_message("[color=yellow]Battle Start![/color]", false)
 
 	# Use external party if provided, otherwise create default party
 	if not _has_external_party:
@@ -2474,27 +2468,6 @@ func _update_turn_info() -> void:
 	_reposition_battle_log_panel()
 
 
-## Shrink the BattleLogPanel by the fractional line so the scrolled-to-bottom log never shows a half-clipped top line (playtest 2026-07-15). Measures the REAL label size post-layout instead of guessing theme metrics.
-func _snap_battle_log_height() -> void:
-	if not battle_log or not is_instance_valid(battle_log):
-		return
-	var f := battle_log.get_theme_font("normal_font")
-	var fs: int = battle_log.get_theme_font_size("normal_font_size")
-	if f == null or fs <= 0:
-		return
-	var line_h: float = f.get_height(fs) + float(battle_log.get_theme_constant("line_separation"))
-	if line_h <= 0.0:
-		return
-	var sb := battle_log.get_theme_stylebox("normal")
-	var inset: float = (sb.get_margin(SIDE_TOP) + sb.get_margin(SIDE_BOTTOM)) if sb else 0.0
-	var text_h: float = battle_log.size.y - inset
-	var frac: float = fmod(text_h, line_h)
-	if frac > 1.0:
-		var log_panel = get_node_or_null("UI/BattleLogPanel")
-		if log_panel:
-			log_panel.offset_top += frac
-
-
 const LOG_PANEL_HEIGHT := 192.0
 const LOG_PANEL_GAP := 8.0
 ## LogHeader row + MarginContainer insets — everything in the panel except the RichTextLabel
@@ -2545,6 +2518,18 @@ func _log_panel_chrome(log_panel: Control) -> float:
 	return maxf(0.0, chrome)
 
 
+## The turn-order card sits right under the enemy list.
+func _seat_turn_order(enemy_bottom: float) -> void:
+	var ctb: Control = _ui_manager._ctb_panel if _ui_manager and "_ctb_panel" in _ui_manager else null
+	if ctb == null or not is_instance_valid(ctb):
+		return
+	var vp_h: float = get_viewport_rect().size.y
+	var card_h: float = ctb.get_combined_minimum_size().y
+	var top: float = minf(enemy_bottom + LOG_PANEL_GAP, vp_h - card_h)
+	ctb.offset_top = top - vp_h
+	ctb.offset_bottom = top + card_h - vp_h
+
+
 func _reposition_battle_log_panel_now() -> void:
 	var log_panel := get_node_or_null("UI/BattleLogPanel")
 	var enemy_panel := get_node_or_null("UI/EnemyStatusPanel")
@@ -2556,6 +2541,11 @@ func _reposition_battle_log_panel_now() -> void:
 	var enemy_bottom: float = enemy_panel.position.y + enemy_panel.size.y
 	if enemy_bottom <= 0.0:
 		return  # layout not settled yet
+	## The log runs along the bottom (BattleLogStrip); this panel is only the grind console's frame now.
+	if not autogrind_console_mode:
+		log_panel.visible = false
+		_seat_turn_order(enemy_bottom)
+		return
 	## A tall roster grows the enemy panel past the turn-order card's default top: slide the
 	## whole card down (top and bottom offsets together). Leave the authored -230/-10
 	## offsets alone when the roster does not cross that rest top — rewriting them from an
@@ -2611,8 +2601,11 @@ func _reposition_battle_log_panel_now() -> void:
 	log_panel.offset_bottom = top + final_height
 
 
-func log_message(message: String) -> void:
-	_ui_manager.log_message(message)
+## Every line of the fight goes through here or _on_battle_log_message: into the full history, and into the strip unless `in_strip` is false
+## (selecting, phase and round markers, speed, formation, speech that has a bubble).
+func log_message(message: String, in_strip: bool = true) -> void:
+	print(message)
+	_record_log(message, in_strip)
 
 
 func _show_hint(hint_id: String, text: String) -> void:
@@ -2695,6 +2688,26 @@ func _build_input_hint_bar() -> void:
 
 	ui_root.add_child(hint_panel)
 	_fit_input_hint_bar()
+	_build_log_strip(ui_root, hint_panel)
+
+
+func _build_log_strip(ui_root: Node, hint_panel: Control) -> void:
+	_log_strip = BattleLogStrip.new()
+	_log_strip.hint_bar = hint_panel
+	_log_strip.party_panel = ui_root.get_node_or_null("PartyStatusPanel") as Control
+	_log_strip.is_choosing = _command_menu_is_open
+	_log_strip.is_wanted = _log_strip_is_wanted
+	_log_strip.opened.connect(_toggle_log_overlay)
+	ui_root.add_child(_log_strip)
+
+
+func _command_menu_is_open() -> bool:
+	return active_win98_menu != null and is_instance_valid(active_win98_menu) and active_win98_menu.visible
+
+
+## Turbo and the grind console show no strip, nor does the results screen.
+func _log_strip_is_wanted() -> bool:
+	return not (turbo_mode or autogrind_console_mode or _hud_retired)
 
 
 ## Gap kept between the hint bar and the left column (enemy list, log, turn order) or the screen edge.
@@ -2873,6 +2886,7 @@ func enable_autogrind_console() -> void:
 		margin.add_child(_autogrind_console)
 	else:
 		log_panel.add_child(_autogrind_console)
+	_reposition_battle_log_panel()  # hidden in a played fight; the console needs its frame back
 
 
 func autogrind_console_log(text: String) -> void:
@@ -4709,7 +4723,7 @@ func _on_bide_pressed() -> void:
 		log_message("No enemies to attack!")
 		return
 
-	log_message("[color=yellow]Advancing![/color]")
+	log_message("[color=yellow]Advancing![/color]", false)
 
 	# Target first alive enemy for now (could add multi-target selection later)
 	var target = alive_enemies[0]
@@ -4743,9 +4757,9 @@ func _on_autobattle_toggled(enabled: bool) -> void:
 	BattleManager.toggle_autobattle(enabled)
 	if enabled:
 		# Tick 239: bonus BBCode (autobattle-enabled feedback).
-		log_message("[color=%s]Autobattle enabled - AI will control your turns[/color]" % AccessibilityPalette.bonus_bbcode())
+		log_message("[color=%s]Autobattle enabled - AI will control your turns[/color]" % AccessibilityPalette.bonus_bbcode(), false)
 	else:
-		log_message("[color=gray]Autobattle disabled - manual control[/color]")
+		log_message("[color=gray]Autobattle disabled - manual control[/color]", false)
 
 
 ## Autobattle system functions
@@ -4763,7 +4777,7 @@ func _enable_all_autobattle() -> void:
 	# Play enable sound
 	SoundManager.play_ui("autobattle_on")
 	# Tick 239: bonus BBCode (all-players autobattle announcement).
-	log_message("[color=%s]>>> AUTOBATTLE: ALL PLAYERS ENABLED[/color]" % AccessibilityPalette.bonus_bbcode())
+	log_message("[color=%s]>>> AUTOBATTLE: ALL PLAYERS ENABLED[/color]" % AccessibilityPalette.bonus_bbcode(), false)
 
 	# Close any open menu
 	_close_win98_menu()
@@ -4824,7 +4838,7 @@ func _cancel_all_autobattle() -> void:
 	if BattleManager and BattleManager.has_method("clear_pending_player_actions"):
 		BattleManager.clear_pending_player_actions()
 
-	log_message("[color=gray]>>> AUTOBATTLE: Disabled for all players[/color]")
+	log_message("[color=gray]>>> AUTOBATTLE: Disabled for all players[/color]", false)
 	_update_ui()
 
 
@@ -4845,7 +4859,7 @@ func _cancel_single_player_autobattle(combatant: Combatant) -> void:
 		_all_autobattle_enabled = false
 
 	SoundManager.play_ui("autobattle_off")
-	log_message("[color=gray]%s: Autobattle disabled[/color]" % combatant.combatant_name)
+	log_message("[color=gray]%s: Autobattle disabled[/color]" % combatant.combatant_name, false)
 
 
 func _flash_sprite(sprite: Sprite2D, flash_color: Color) -> void:
@@ -4867,7 +4881,7 @@ func _flash_sprite(sprite: Sprite2D, flash_color: Color) -> void:
 ## Battle event handlers
 func _on_battle_started() -> void:
 	"""Handle battle start"""
-	log_message("[color=yellow]>>> Battle commenced![/color]")
+	log_message("[color=yellow]>>> Battle commenced![/color]", false)
 	# MimicChest's loud tell, queued because the chest node is gone by battle start.
 	if GameState and "game_constants" in GameState and GameState.game_constants.has("pending_battle_flavor_line"):
 		log_message("[color=orange]%s[/color]" % str(GameState.game_constants["pending_battle_flavor_line"]))
@@ -5084,6 +5098,7 @@ func _get_terrain_battle_track() -> String:
 
 ## Hides what only a live turn uses; the results screen and tools/victory_card_shots.gd both call this, so a shot is a real win.
 func retire_battle_hud() -> void:
+	_hud_retired = true
 	## The header is only rewritten during selection/execution, so "Round 1 - SELECT: Fighter (AP: +1)" sat over VICTORY.
 	var turn_panel := get_node_or_null("UI/TurnInfoPanel") as CanvasItem
 	if turn_panel:
@@ -5150,7 +5165,7 @@ func _on_battle_ended(victory: bool) -> void:
 		log_message("\n[color=%s]=== VICTORY ===[/color]" % AccessibilityPalette.bonus_bbcode())
 		_battle_victory = true
 		if not turbo_mode:
-			log_message("[color=gray]%s to continue...[/color]" % _accept_token())
+			log_message("[color=gray]%s to continue...[/color]" % _accept_token(), false)
 			## A spotlight duel authors its own victory cue; every ordinary fight falls back.
 			SoundManager.play_battle(BattleManager.victory_cue_for(test_enemies))
 			_play_staggered_victory_animations()
@@ -5166,7 +5181,7 @@ func _on_battle_ended(victory: bool) -> void:
 		var _gl_for_prompt: Node = get_node_or_null("/root/GameLoop")
 		var _in_spotlight_prompt: bool = _gl_for_prompt != null and "_spotlight_duel_active" in _gl_for_prompt and bool(_gl_for_prompt._spotlight_duel_active)
 		if not _in_spotlight_prompt:
-			log_message("[color=gray]%s to restart...[/color]" % _accept_token())
+			log_message("[color=gray]%s to restart...[/color]" % _accept_token(), false)
 		_play_boss_beat(false)
 		# Play defeat animation for all party members
 		for animator in party_animators:
@@ -5290,11 +5305,11 @@ func _process(delta: float) -> void:
 			_battle_ended = false
 			if _battle_victory:
 				# Victory - could transition to next scene, for now restart
-				log_message("[color=cyan]Starting new battle...[/color]")
+				log_message("[color=cyan]Starting new battle...[/color]", false)
 				_restart_battle()
 			else:
 				# Defeat - restart
-				log_message("[color=cyan]Retrying battle...[/color]")
+				log_message("[color=cyan]Retrying battle...[/color]", false)
 				_restart_battle()
 
 
@@ -5340,7 +5355,7 @@ func _tick_menu_watchdog() -> void:
 	# A spotlight-locked PC can't hold a manual menu — skip the 3x force-spawn ladder (~10s) and autobattle-resolve now. EXCEPT its own solo duel: the duelist plays manually there, so keep retrying rather than stealing the turn.
 	var own_solo_duel: bool = bm.player_party.size() == 1 and pc in bm.player_party and not pc.is_guest
 	if "autobattle_locked" in pc and pc.autobattle_locked and not own_solo_duel:
-		log_message("[color=orange]⚠ %s auto-resolving turn (spotlight-locked, no manual menu)[/color]" % pc.combatant_name)
+		log_message("[color=orange]⚠ %s auto-resolving turn (spotlight-locked, no manual menu)[/color]" % pc.combatant_name, false)
 		_reset_menu_watchdog()
 		if bm.has_method("execute_autobattle_for_current"):
 			bm.execute_autobattle_for_current()
@@ -5349,13 +5364,13 @@ func _tick_menu_watchdog() -> void:
 	if _menu_wd_retries >= MENU_WATCHDOG_MAX_RETRIES:
 		# Terminal fallback (msg 2379): the menu is genuinely wedged; route via autobattle so the battle continues.
 		push_error("[MENU-WATCHDOG] %s force-spawn failed %dx — routing via autobattle terminal fallback%s" % [pc.combatant_name, _menu_wd_retries, _menu_wd_diag(pc)])
-		log_message("[color=red]⚠ Menu wedged after %d retries — routing via autobattle[/color]" % _menu_wd_retries)
+		log_message("[color=red]⚠ Menu wedged after %d retries — routing via autobattle[/color]" % _menu_wd_retries, false)
 		_reset_menu_watchdog()
 		if bm.has_method("execute_autobattle_for_current"):
 			bm.execute_autobattle_for_current()
 		return
 	push_warning("[MENU-WATCHDOG] %s PLAYER_SELECTING sat %dms without menu — force-spawn attempt %d/%d%s" % [pc.combatant_name, elapsed, _menu_wd_retries + 1, MENU_WATCHDOG_MAX_RETRIES, _menu_wd_diag(pc)])
-	log_message("[color=orange]⚠ Menu recovery — spawning command menu for %s (attempt %d/%d)[/color]" % [pc.combatant_name, _menu_wd_retries + 1, MENU_WATCHDOG_MAX_RETRIES])
+	log_message("[color=orange]⚠ Menu recovery — spawning command menu for %s (attempt %d/%d)[/color]" % [pc.combatant_name, _menu_wd_retries + 1, MENU_WATCHDOG_MAX_RETRIES], false)
 	_menu_wd_started_ms = now
 	_menu_wd_retries += 1
 	_show_win98_command_menu(pc)
@@ -5505,7 +5520,7 @@ func cycle_formation() -> void:
 	current_formation = (current_formation + 1) % PartyFormation.size()
 	var fname = FORMATION_NAMES[current_formation]
 	var desc = FORMATION_DESCRIPTIONS[current_formation]
-	log_message("[color=cyan]Formation: %s — %s[/color]" % [fname, desc])
+	log_message("[color=cyan]Formation: %s — %s[/color]" % [fname, desc], false)
 	SoundManager.play_ui("menu_move")
 	TutorialHints.show(self, "first_formation")
 
@@ -5668,6 +5683,7 @@ func _on_inline_autobattle_editor_closed(editor: Control) -> void:
 
 func _restart_battle() -> void:
 	"""Restart the battle"""
+	_hud_retired = false
 	_battle_ended = false
 	_battle_victory = false
 
@@ -5738,7 +5754,7 @@ func _restart_battle() -> void:
 ## CTB Phase Handlers
 func _on_selection_phase_started() -> void:
 	"""Handle selection phase start"""
-	log_message("\n[color=yellow]>>> Selection Phase[/color]")
+	log_message("\n[color=yellow]>>> Selection Phase[/color]", false)
 	# Subtle tick to signal the start of the player input window
 	SoundManager.play_ui("phase_select")
 
@@ -5808,7 +5824,7 @@ func _dim_inactive_party(active_idx: int, dim_others: bool) -> void:
 func _on_selection_turn_started(combatant: Combatant) -> void:
 	"""Handle selection turn start - show menu for player"""
 	_command_menu.invalidate_alive_cache()
-	log_message("[color=aqua]%s selecting...[/color]" % combatant.combatant_name)
+	log_message("[color=aqua]%s selecting...[/color]" % combatant.combatant_name, false)
 	if BattleManager.opening_auto_turn or not (combatant in BattleManager.player_party):
 		_repaint_soon()
 	else:
@@ -5876,7 +5892,7 @@ func _repaint_now() -> void:
 
 func _on_execution_phase_started() -> void:
 	"""Handle execution phase start - all actions now execute"""
-	log_message("\n[color=yellow]>>> Execution Phase[/color]")
+	log_message("\n[color=yellow]>>> Execution Phase[/color]", false)
 	# Brief low pulse to signal the action window opening
 	SoundManager.play_ui("phase_execute")
 	_repaint_soon()
@@ -7353,7 +7369,7 @@ func _get_combatant_animator(combatant: Combatant) -> BattleAnimatorClass:
 
 func _on_round_ended(round_num: int) -> void:
 	"""Handle round end"""
-	log_message("[color=gray]--- Round %d complete ---[/color]" % round_num)
+	log_message("[color=gray]--- Round %d complete ---[/color]" % round_num, false)
 	_panels_soon()
 	# Refresh status icons to update turn counters after duration ticks
 	for combatant in _status_icon_containers.keys():
@@ -8672,32 +8688,19 @@ var _shared_flashes: Dictionary = {}
 
 
 func _on_battle_log_message(message: String) -> void:
-	"""Display battle log message from BattleManager — kept in full in _log_history,
-	   the condensed panel only ever shows the newest LOG_CONDENSED_LINES."""
+	"""Display battle log message from BattleManager."""
+	_record_log(message, true)
+
+
+func _record_log(message: String, in_strip: bool) -> void:
 	_log_history.append(message)
 	if _log_history.size() > LOG_HISTORY_CAP:
 		_log_history.pop_front()
-	_refresh_condensed_log()
+	if in_strip and _log_strip != null and is_instance_valid(_log_strip):
+		_log_strip.push(message)
 	var full_log: RichTextLabel = _log_overlay.find_child("FullLogText", true, false) if _log_overlay and is_instance_valid(_log_overlay) else null
 	if full_log:
 		full_log.append_text(message + "\n")
-
-
-## The condensed strip: newest LOG_CONDENSED_LINES lines, each dimmer than the one below it —
-## the "older lines fade out" struktured asked for, instead of the old scroll-forever box.
-func _refresh_condensed_log() -> void:
-	if not battle_log or not is_instance_valid(battle_log):
-		return
-	var n := _log_history.size()
-	var shown := mini(n, LOG_CONDENSED_LINES)
-	var out := ""
-	for i in range(shown):
-		var msg: String = _log_history[n - shown + i]
-		var age := shown - 1 - i  # 0 = newest line, largest = oldest visible line
-		var alpha: float = clampf(1.0 - age * 0.22, 0.28, 1.0)
-		out += "[color=#ffffff%02x]%s[/color]\n" % [int(round(alpha * 255.0)), msg]
-	battle_log.text = out
-	battle_log.scroll_to_line(battle_log.get_line_count())
 
 
 ## L toggles the full scrollback overlay — no gamepad binding exists (every face button,
@@ -8824,7 +8827,7 @@ func _on_advance_trash_talk(combatant: Combatant, line: String) -> void:
 	var sprite = _get_combatant_sprite(combatant)
 	if sprite and is_instance_valid(sprite):
 		_spawn_quip_bubble(sprite, combatant.combatant_name, line, _get_job_quip_color(combatant))
-	log_message('[color=yellow]%s: "%s"[/color]' % [combatant.combatant_name, line])
+	log_message('[color=yellow]%s: "%s"[/color]' % [combatant.combatant_name, line], false)
 	_voice_advance_trash_talk(combatant, line)
 
 
@@ -8954,7 +8957,7 @@ func _on_boss_gloat_line(text: String, is_victory: bool) -> void:
 	# conceding in defeat (party won). Both are tagged so the line reads as the
 	# boss speaking, not narration.
 	var color: String = "#cc4444" if not is_victory else "#d8b860"
-	log_message('[color=%s]%s: "%s"[/color]' % [color, _gloat_speaker_name(is_victory), DialoguePrompts.spoken_line(text)])
+	log_message('[color=%s]%s: "%s"[/color]' % [color, _gloat_speaker_name(is_victory), DialoguePrompts.spoken_line(text)], false)
 	_gloat_line = {"text": text, "is_victory": is_victory}
 	_start_gloat_voice(text, is_victory)
 
@@ -9296,6 +9299,8 @@ func _spawn_quip_bubble(sprite: Node2D, speaker_name: String, line: String, bord
 func menu_floor_y() -> float:
 	var hint := get_node_or_null("UI/InputHintBar") as Control
 	if hint and hint.is_visible_in_tree():
+		if _log_strip != null and is_instance_valid(_log_strip) and _log_strip.visible:
+			return _log_strip.rect_for(true).position.y - 4.0
 		return hint.get_global_rect().position.y - 4.0
 	return get_viewport_rect().size.y - 10.0
 
@@ -9670,7 +9675,7 @@ func _show_victory_quip() -> void:
 		return
 	var line = pool[randi() % pool.size()]
 	# Tick 239: bonus BBCode (PC dialogue speaker — positive valence by convention).
-	log_message("[color=%s]%s:[/color] \"%s\"" % [AccessibilityPalette.bonus_bbcode(), speaker.combatant_name, line])
+	log_message("[color=%s]%s:[/color] \"%s\"" % [AccessibilityPalette.bonus_bbcode(), speaker.combatant_name, line], false)
 	var sprite = _get_combatant_sprite(speaker)
 	if sprite and is_instance_valid(sprite):
 		_spawn_quip_bubble(sprite, speaker.combatant_name, line, _get_job_quip_color(speaker), 2.5)
@@ -10470,7 +10475,7 @@ func _show_battle_quip() -> void:
 		if dominant in MONSTER_ENCOUNTER_TEXT:
 			log_message("[color=gray][i]%s[/i][/color]" % MONSTER_ENCOUNTER_TEXT[dominant])
 
-	log_message("[color=#88ccff]%s:[/color] \"%s\"" % [speaker.combatant_name, quip])
+	log_message("[color=#88ccff]%s:[/color] \"%s\"" % [speaker.combatant_name, quip], false)
 
 	# Show as visible speech bubble above the speaker's sprite
 	if not turbo_mode:
@@ -10487,7 +10492,7 @@ func show_brave_quip(combatant: Combatant, action_count: int) -> void:
 	if BRAVE_QUIPS.has(job_id):
 		var pool = BRAVE_QUIPS[job_id]
 		var quip = pool[randi() % pool.size()]
-		log_message("[color=#ffcc44]%s:[/color] \"%s\"" % [combatant.combatant_name, quip])
+		log_message("[color=#ffcc44]%s:[/color] \"%s\"" % [combatant.combatant_name, quip], false)
 
 
 ## Which marker enemy i of `count` stands on: one enemy takes the middle of the field, two take the ends, three take all.

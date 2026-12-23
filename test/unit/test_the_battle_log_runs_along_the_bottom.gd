@@ -1,0 +1,158 @@
+extends GutTest
+
+## struktured 2026-12-23: the left log box was "pathetically small and the text wraps"; "build the log strip along the bottom". One event, one line;
+## two lines above the hint bar while he chooses, three in its place while attacks play. Only events: what is being selected stays in the full log.
+
+const SCREEN := Vector2(1280, 720)
+const LONG := "[color=red]Cave Rat King[/color] calls on every rat in the castle at once and they arrive in [color=yellow]alphabetical order[/color], which takes a while and costs the party dearly, one bite at a time, all the way down the line"
+
+var _scene: Control
+var _saved_scale: float
+var _menu_open := false
+
+
+func before_each() -> void:
+	_saved_scale = float(GameState.text_size_scale)
+	GameState.text_size_scale = 1.0
+	_scene = load("res://src/battle/BattleScene.tscn").instantiate()
+	_scene.managed_by_game_loop = true
+	add_child_autofree(_scene)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_menu_open = false
+	_strip().is_choosing = func() -> bool: return _menu_open
+
+
+func after_each() -> void:
+	GameState.text_size_scale = _saved_scale
+
+
+func _strip() -> BattleLogStrip:
+	return _scene._log_strip
+
+
+func _state(choosing: bool) -> void:
+	_menu_open = choosing
+	if not choosing:
+		_strip()._menu_seen_msec = -100000
+	_strip().refresh()
+
+
+func _hint() -> Control:
+	return _scene.get_node("UI/InputHintBar") as Control
+
+
+func test_three_lines_while_attacks_play_and_two_above_the_hints_while_choosing() -> void:
+	for i in 5:
+		_scene.log_message("Rogue attacks for %d damage!" % i)
+	_state(false)
+	assert_eq(_strip().shown_lines(), ["Rogue attacks for 2 damage!", "Rogue attacks for 3 damage!", "Rogue attacks for 4 damage!"], "the last three, newest at the bottom")
+	assert_eq(_hint().modulate.a, 0.0, "the hint bar steps aside while attacks play")
+	_state(true)
+	assert_eq(_strip().shown_lines(), ["Rogue attacks for 3 damage!", "Rogue attacks for 4 damage!"], "two while he chooses")
+	assert_eq(_hint().modulate.a, 1.0, "and the hint bar is back")
+
+
+func test_the_newest_line_is_the_brightest() -> void:
+	for i in 3:
+		_scene.log_message("hit %d" % i)
+	_state(false)
+	var rows: Array = _strip()._rows
+	assert_eq(rows[2].modulate.a, 1.0, "newest at full strength")
+	assert_lt(rows[1].modulate.a, rows[2].modulate.a, "one older is dimmer")
+	assert_lt(rows[0].modulate.a, rows[1].modulate.a, "and the oldest dimmest")
+
+
+func test_what_is_being_selected_stays_out_but_is_kept() -> void:
+	_scene.log_message("Goblin attacks Fighter for 12 damage!")
+	var fighter := Combatant.new()
+	fighter.initialize({"name": "Fighter", "max_hp": 90, "max_mp": 30, "attack": 10, "defense": 10, "magic": 5, "speed": 8})
+	add_child_autofree(fighter)
+	_scene._on_round_ended(1)
+	_scene._on_execution_phase_started()
+	_state(false)
+	assert_eq(_strip().shown_lines(), ["Goblin attacks Fighter for 12 damage!"], "a phase or round marker does not push the hit out")
+	assert_true("\n".join(_scene._log_history).contains("Execution Phase"), "CONTROL: the marker is in the full log")
+	assert_true("\n".join(_scene._log_history).contains("Round 1 complete"), "CONTROL: so is the round's end")
+
+
+func test_a_battle_manager_message_is_an_event() -> void:
+	BattleManager.battle_log_message.emit("[color=yellow]Cleric uses Cure![/color] Fighter recovers 28 HP.")
+	_state(false)
+	assert_eq(_strip().shown_lines(), ["Cleric uses Cure! Fighter recovers 28 HP."])
+
+
+func test_a_long_line_is_cut_never_wrapped() -> void:
+	for s in [0.8, 1.0, 1.25, 1.5, 2.0]:
+		GameState.text_size_scale = s
+		_scene.log_message(LONG)
+		_scene._fit_input_hint_bar()
+		_state(false)
+		var row: RichTextLabel = _strip()._rows.filter(func(r): return r.visible and r.text != "").back()
+		var font: Font = row.get_theme_font("normal_font")
+		var shown := BattleLogStrip.plain(row.text)
+		assert_true(shown.ends_with("…"), "CONTROL: at %.2f the line is too long and is cut" % s)
+		assert_lte(font.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.scaled(BattleLogStrip.BASE_PX)).x, _strip().size.x - 20.0, "at %.2f it fits the strip" % s)
+		assert_eq(row.get_line_count(), 1, "at %.2f one event is one line" % s)
+
+
+func test_a_cut_line_keeps_its_colours_closed() -> void:
+	var font: Font = _strip()._rows[0].get_theme_font("normal_font")
+	var cut := BattleLogStrip.fit_line(LONG, font, 16, 260.0)
+	assert_eq(cut.count("[color="), cut.count("[/color]"), "every colour opened is closed: %s" % cut)
+	assert_eq(BattleLogStrip.fit_line("[color=red]Hi[/color]", font, 16, 260.0), "[color=red]Hi[/color]", "a line that fits is untouched")
+
+
+func test_it_stays_between_the_panels_and_on_the_screen_at_every_text_size() -> void:
+	for s in [0.8, 1.0, 1.25, 1.5, 2.0]:
+		GameState.text_size_scale = s
+		_scene.log_message("hit")
+		_scene._fit_input_hint_bar()
+		await get_tree().process_frame
+		for choosing in [true, false]:
+			_state(choosing)
+			var r := _strip().get_global_rect()
+			var screen: Vector2 = _scene.get_viewport_rect().size
+			assert_gte(r.position.x, BattleUIManager.LEFT_COLUMN_RIGHT, "%.2f: right of the enemy column" % s)
+			assert_lte(r.end.x, (_scene.get_node("UI/PartyStatusPanel") as Control).get_global_rect().position.x, "%.2f: left of the party" % s)
+			assert_lte(r.end.y, screen.y, "%.2f: on screen" % s)
+			assert_gt(r.position.y, screen.y * 0.75, "%.2f: in the bottom quarter" % s)
+			if choosing:
+				assert_lte(r.end.y, _hint().get_global_rect().position.y, "%.2f: above the hint bar while choosing" % s)
+
+
+func test_the_turn_order_sits_under_the_enemy_list() -> void:
+	_scene._ui_manager.update_turn_info()
+	_scene._reposition_battle_log_panel_now()
+	var enemies := _scene.get_node("UI/EnemyStatusPanel") as Control
+	assert_false((_scene.get_node("UI/BattleLogPanel") as Control).visible, "the old box is gone")
+	var card: Control = _scene._ui_manager._ctb_panel
+	if card == null:
+		pending("no turn-order card in a bare scene")
+		return
+	assert_almost_eq(card.offset_top + _scene.get_viewport_rect().size.y, enemies.position.y + enemies.size.y + _scene.LOG_PANEL_GAP, 1.0, "the card moved up under the enemies")
+
+
+func test_turbo_and_the_grind_console_show_no_strip() -> void:
+	_scene.log_message("hit")
+	_state(false)
+	assert_true(_strip().visible, "CONTROL: a played fight shows it")
+	_scene.turbo_mode = true
+	_state(false)
+	assert_false(_strip().visible, "turbo has none")
+	assert_eq(_hint().modulate.a, 1.0, "and gives the hint bar back")
+	_scene.turbo_mode = false
+	_scene.enable_autogrind_console()
+	_scene._reposition_battle_log_panel_now()
+	_state(false)
+	assert_false(_strip().visible, "nor has the grind console")
+	assert_true((_scene.get_node("UI/BattleLogPanel") as Control).visible, "which keeps its own frame")
+
+
+func test_many_lines_in_one_frame_are_drawn_once() -> void:
+	_state(false)
+	for i in 12:
+		_scene.log_message("hit %d" % i)
+	assert_eq(_strip().shown_lines(), [], "nothing is rebuilt per line")
+	_strip().refresh()
+	assert_eq(_strip().shown_lines(), ["hit 9", "hit 10", "hit 11"], "one rebuild at the frame's end")
