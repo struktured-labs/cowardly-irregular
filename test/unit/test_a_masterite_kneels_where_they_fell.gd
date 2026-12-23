@@ -98,15 +98,31 @@ func test_a_skip_lands_on_the_pose_and_the_exit() -> void:
 	assert_eq(da[1].modulate.a, 1.0, "a skipped fade starts nothing")
 
 
-func test_a_farewell_waits_for_the_village_it_is_staged_in() -> void:
+## Winning and leaving before the scene plays: the road goes on as if the fight had no scene, and the scene is there on a return.
+func test_leaving_early_blocks_nothing_and_loses_nothing() -> void:
 	var consts: Dictionary = GameState.game_constants.duplicate(true)
 	var flags: Dictionary = GameState.story_flags.duplicate(true)
 	var loop = load("res://src/GameLoop.gd").new()
+	var road := ["overworld", "harmonia_village", "castle_harmonia", "fire_dragon_cave", "suburban_overworld"]
+	var past := {"cutscene_flag_prologue_complete": true, "cutscene_flag_chapter1_complete": true, "cutscene_flag_chapter4_complete": true,
+		"cutscene_flag_rat_king_defeated": true, "cutscene_flag_world1_mordaine_watch_road_complete": true}
+	var some_beat := false
 	for arch in VILLAGES:
-		GameState.story_flags = {"w1_%s_defeated" % arch: true}
-		GameState.game_constants = {"cutscene_flag_prologue_complete": true}
-		loop._current_map_id = "overworld"
-		assert_ne(loop._get_pending_story_cutscene(), "world1_%s_defeat" % arch, "%s: not out on the road" % arch)
+		for map_id in road:
+			loop._current_map_id = map_id
+			GameState.game_constants = past.duplicate(true)
+			GameState.story_flags = {}
+			var without: String = loop._get_pending_story_cutscene()
+			some_beat = some_beat or without != ""
+			GameState.game_constants = past.duplicate(true)
+			GameState.story_flags = {"w1_%s_defeated" % arch: true}
+			assert_eq(loop._get_pending_story_cutscene(), without, "%s beaten, now in %s: the story is what it would have been" % [arch, map_id])
+		loop._current_map_id = "%s_village" % VILLAGES[arch].to_lower()
+		var intro := str(loop._VILLAGE_INTROS.get(loop._current_map_id, ""))
+		if intro != "":
+			GameState.game_constants["cutscene_flag_%s_complete" % intro] = true
+		assert_eq(loop._get_pending_story_cutscene(), "world1_%s_defeat" % arch, "%s still says goodbye on a return" % arch)
+	assert_true(some_beat, "CONTROL: the road has story beats of its own to compare")
 	loop.free()
 	GameState.game_constants = consts
 	GameState.story_flags = flags
