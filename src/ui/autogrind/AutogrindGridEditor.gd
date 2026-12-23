@@ -172,7 +172,8 @@ func setup(party_members: Array = []) -> void:
 	rules = loaded_rules.duplicate(true)
 
 	# Fresh/empty profile: invite composing rules instead of silently seeding the default.
-	if rules.size() == 0 and not _splash_shown:
+	# On web and Android TV the composer can never answer, so an empty grid starts from the default rule there.
+	if rules.size() == 0 and not _splash_shown and LLMContext.compose_offered():
 		_splash_shown = true
 		if is_inside_tree():
 			_show_empty_grid_splash()
@@ -295,6 +296,8 @@ func _build_ui() -> void:
 	## GOES with no pad rather than borrowing someone else's key. help1 already names Esc for Back,
 	## and ui_cancel's arm is what saves here (it calls _save_rules), so no way to save is lost.
 	help2.text = "%s:Cycle  -/= or RStick:Adjust  %s:Toggle  Sh+Tab:Profile  Sh+D:Defaults  K:Compose%s" % [_key_and_pad("C", JOY_BUTTON_Y), _key_and_pad("Tab", JOY_BUTTON_Y), _pad_only_token("ui_menu", "Save")]
+	if not LLMContext.compose_offered():
+		help2.text = help2.text.replace("  K:Compose", "")
 	help2.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	help2.add_theme_color_override("font_color", style.text.darkened(0.2))
 	add_child(help2)
@@ -2006,6 +2009,9 @@ func _dismiss_composer() -> void:
 
 func _open_rule_composer_overlay() -> void:
 	"""Open the Rule Composer overlay for the party-level autogrind rules"""
+	if not LLMContext.compose_offered():
+		SoundManager.play_ui("menu_error")
+		return
 	if _rule_composer_overlay and is_instance_valid(_rule_composer_overlay):
 		return
 	_rule_composer_overlay = _RuleComposerOverlayScene.instantiate()

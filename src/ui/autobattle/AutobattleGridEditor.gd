@@ -298,7 +298,8 @@ func setup(char_id: String, char_name: String, char_combatant: Combatant = null,
 	rules = char_script.get("rules", []).duplicate(true)
 
 	# Fresh/empty script: invite the player to compose rules via prompt instead of silently seeding the generic default rule.
-	if rules.size() == 0 and not _splash_shown:
+	# On web and Android TV the composer can never answer, so an empty grid starts from the default rule there.
+	if rules.size() == 0 and not _splash_shown and LLMContext.compose_offered():
 		_splash_shown = true
 		if is_inside_tree():
 			_show_empty_grid_splash()
@@ -435,6 +436,8 @@ func _build_ui() -> void:
 		_pad_only_token("battle_toggle_auto", "Auto"),
 		_pad_only_token("ui_menu", "Save"),
 	]
+	if not LLMContext.compose_offered():
+		help_label2.text = help_label2.text.replace("  K:Compose", "")
 	help_label2.position = Vector2(16, size.y - 28)
 	help_label2.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	help_label2.add_theme_color_override("font_color", style.text.darkened(0.2))
@@ -3089,7 +3092,7 @@ func _apply_option_picker_selection() -> void:
 ## Pad parity for the verbs the legend advertises but only a keyboard could reach.
 ## Each id dispatches to the SAME handler the key binding calls — no duplicated behaviour.
 func _open_more_actions() -> void:
-	_open_option_picker({
+	var spec := {
 		"title": "More Actions",
 		"kind": "more_actions",
 		"selected": 0,
@@ -3104,7 +3107,10 @@ func _open_more_actions() -> void:
 			{"id": "cycle_profile", "label": "Next preset profile           (Shift+Tab)"},
 			{"id": "rename_profile", "label": "Rename profile                (Shift+R)"},
 		],
-	})
+	}
+	if not LLMContext.compose_offered():
+		spec["options"] = (spec["options"] as Array).filter(func(o): return str(o["id"]) != "compose")
+	_open_option_picker(spec)
 
 
 func _commit_more_action(chosen_id: String) -> void:
@@ -4257,6 +4263,9 @@ func _close_share_picker() -> void:
 
 func _open_rule_composer_overlay() -> void:
 	"""Open the Rule Composer overlay for the current character's autobattle script."""
+	if not LLMContext.compose_offered():
+		SoundManager.play_ui("menu_error")
+		return
 	if _rule_composer_overlay and is_instance_valid(_rule_composer_overlay):
 		return
 	_rule_composer_overlay = _RuleComposerOverlayScene.instantiate()
