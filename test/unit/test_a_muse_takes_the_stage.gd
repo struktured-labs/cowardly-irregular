@@ -20,12 +20,14 @@ class Busy:
 
 func _sheet_texture(cells: int = 4) -> Texture2D:
 	var img := Image.create(128 * cells, 128, false, Image.FORMAT_RGBA8)
-	img.fill(Color.WHITE)
+	for i in cells:
+		img.fill_rect(Rect2i(i * 128 + 30, 28, 80, 100), Color.WHITE)
 	return ImageTexture.create_from_image(img)
 
 
 func before_each() -> void:
 	_speed = Engine.time_scale
+	Engine.time_scale = BattleSpeed.DEFAULT_BATTLE_SPEED
 	MuseCameo._frames = {}
 	for id in MuseSystem.roster():
 		MuseCameo._frames[id] = MuseCameo.cut(_sheet_texture(), ROW)
@@ -48,7 +50,7 @@ func _alone(id: String, quick: bool = false, audience: Array = []) -> MuseCameo:
 	var m := MuseCameo.new()
 	add_child_autofree(m)
 	m.set_process(false)
-	m.setup(id, MuseCameo._frames[id], str(MuseSystem.muse(id).get("target", "party")) != "enemies", quick, Rect2(0, 30, 1280, 650), Vector2(900, 360), audience)
+	m.setup(id, MuseCameo._frames[id], str(MuseSystem.muse(id).get("target", "party")) != "enemies", quick, 213.0, 1072.0, 628.0, audience)
 	return m
 
 
@@ -97,6 +99,7 @@ func test_speed_picks_the_version() -> void:
 	assert_false(_cameos()[0].short, "CONTROL: the full turn at the default speed")
 	Engine.time_scale = 1.0
 	_scene._on_muse_answered(FOE_MUSE, [])
+	assert_eq(_cameos().size(), 2, "CONTROL: the foes' Muse came too")
 	assert_true(_cameos()[1].short, "at 4x she keeps the arrival and the tune and drops the rest")
 	_scene._muse_cameos.clear()
 	_scene.turbo_mode = true
@@ -124,17 +127,33 @@ func test_battle_speed_does_not_rush_her() -> void:
 	assert_almost_eq(m.t, 0.1, 0.001, "0.4 battle seconds at 16x is 0.1 on the wall, the clock her caption runs on")
 
 
-func test_she_finds_a_clear_spot() -> void:
-	var stage := Rect2(0, 30, 1280, 650)
-	var home := Vector2(800, 360)
-	var box := Vector2(128, 128)
-	var free: Vector2 = MuseCameo.choose_spot(stage, home, box, [])
-	assert_lt(free.distance_to(home + Vector2(0, 64)), 70.0, "CONTROL: with nothing in the way she stands by her side")
-	var wall := Rect2(600, 200, 400, 300)
-	var at: Vector2 = MuseCameo.choose_spot(stage, home, box, [{"rect": wall, "weight": 1.0}])
-	var r := Rect2(at - Vector2(64, 128), box)
-	assert_false(r.intersects(wall), "she stands clear of whoever is there: %s" % r)
-	assert_true(stage.encloses(r), "and on the screen: %s" % r)
+## struktured: "I was thinking more like the corners".
+func test_each_side_has_its_own_corner_facing_in() -> void:
+	for id in MuseSystem.roster():
+		var m := _alone(id)
+		var r := m.body_rect()
+		assert_almost_eq(r.end.y, 628.0, 0.01, "%s's feet are on the grass" % id)
+		if m.for_party:
+			assert_almost_eq(r.end.x, 1072.0, 0.01, "%s stands in the party's corner, up against the panel" % id)
+			assert_true(m.figure.flip_h, "and faces left, into the field")
+		else:
+			assert_almost_eq(r.position.x, 213.0, 0.01, "%s stands in the foes' corner" % id)
+			assert_false(m.figure.flip_h, "and faces right, into the field")
+
+
+func test_a_taken_corner_slides_her_along_the_edge() -> void:
+	var box := Vector2(80, 100)
+	var free: Vector2 = MuseCameo.choose_spot(253, 640, 628, box, [])
+	assert_eq(free, Vector2(253, 628), "CONTROL: an empty corner is hers")
+	var foe := Rect2(200, 480, 180, 140)
+	var at: Vector2 = MuseCameo.choose_spot(253, 640, 628, box, [{"rect": foe, "weight": 1.0}])
+	assert_eq(at.y, 628.0, "never up into the fight")
+	assert_gt(at.x, 253.0, "towards the middle")
+	assert_lt(at.x, 460.0, "and no further than she has to")
+	var cape := Rect2(200, 520, 60, 10)
+	assert_eq(MuseCameo.choose_spot(253, 640, 628, box, [{"rect": cape, "weight": 1.0}]), Vector2(253, 628), "a cape or a staff tip does not move her")
+	var full: Vector2 = MuseCameo.choose_spot(253, 640, 628, box, [{"rect": Rect2(0, 0, 1280, 720), "weight": 1.0}])
+	assert_eq(full, Vector2(253, 628), "nowhere is clear: she keeps her corner")
 
 
 func test_she_steps_clear_when_the_menu_opens() -> void:
@@ -144,12 +163,22 @@ func test_she_steps_clear_when_the_menu_opens() -> void:
 	var open := [Rect2()]
 	m.menu_rect = func() -> Rect2: return open[0]
 	m.avoid = func() -> Array: return [{"rect": open[0], "weight": 6.0}] if open[0].has_area() else []
-	m.setup(PARTY_MUSE, MuseCameo._frames[PARTY_MUSE], true, false, Rect2(0, 30, 1280, 650), Vector2(700, 360), [])
-	open[0] = Rect2(m._spot - Vector2(100, 160), Vector2(210, 200))
+	m.setup(FOE_MUSE, MuseCameo._frames[FOE_MUSE], false, false, 213.0, 1072.0, 628.0, [])
+	open[0] = Rect2(200, 400, 210, 260)
 	for i in 10:
 		m.advance(0.1)
-	var r := Rect2(m.position - Vector2(64, 128), Vector2(128, 128))
-	assert_false(r.intersects(open[0]), "a cameo can roll just before the command menu opens; she moved off it: %s vs %s" % [r, open[0]])
+	assert_false(m.body_rect().intersects(open[0]), "a cameo can roll just before the command menu opens; she moved off it: %s vs %s" % [m.body_rect(), open[0]])
+	assert_lt(m.position.distance_to(m._spot), 2.0, "and has walked there, not jumped only on paper")
+
+
+func test_a_boss_mid_speech_keeps_the_corners() -> void:
+	var box := BattleDialogue.new()
+	add_child_autofree(box)
+	box.visible = true
+	_scene._battle_dialogue = box
+	_scene._on_muse_answered(PARTY_MUSE, [])
+	assert_eq(_cameos().size(), 0, "his box covers the bottom of the screen; the banner is enough")
+	_scene._battle_dialogue = null
 
 
 func _sprite() -> AnimatedSprite2D:

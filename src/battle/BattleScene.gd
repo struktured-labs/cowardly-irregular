@@ -10672,26 +10672,21 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	tw.tween_interval(MUSIC_CAMEO_SHOW_SEC)
 	tw.tween_property(panel, "modulate:a", 0.0, 0.4)
 	tw.tween_callback(panel.queue_free)
-	_stage_muse(muse, targets, panel)
+	_stage_muse(muse, targets)
 
 
-## The Muse on the field, one at most for each side. No sheet, turbo or the grind console leaves the banner alone. Nothing here waits or holds the fight.
+## The Muse in her side's front corner, one at most for each. No sheet, turbo, the grind console or a boss mid-speech leaves the banner alone. Nothing here waits or holds the fight.
 var _muse_cameos: Dictionary = {}
 
-func _stage_muse(muse: Dictionary, targets: Array, banner: Control) -> void:
+func _stage_muse(muse: Dictionary, targets: Array) -> void:
 	var for_party: bool = str(muse.get("target", "party")) != "enemies"
 	if turbo_mode or autogrind_console_mode or is_instance_valid(_muse_cameos.get(for_party)):
 		return
+	if _battle_dialogue != null and is_instance_valid(_battle_dialogue) and _battle_dialogue.visible:
+		return  # the boss is speaking, over the corners she would use
 	var sheet: SpriteFrames = MuseCameo.frames_for(str(muse.get("id", "")))
 	if sheet == null:
 		return
-	var side: Array = party_sprite_nodes if for_party else enemy_sprite_nodes
-	var home := Vector2(size.x * (0.72 if for_party else 0.28), size.y * 0.5)
-	var standing: Array = side.filter(func(s): return is_instance_valid(s) and s.visible)
-	if not standing.is_empty():
-		home = Vector2.ZERO
-		for s in standing:
-			home += s.get_meta("home_position", s.position) / float(standing.size())
 	var audience: Array = []
 	for c in targets:
 		if not is_instance_valid(c):
@@ -10699,13 +10694,14 @@ func _stage_muse(muse: Dictionary, targets: Array, banner: Control) -> void:
 		var s: Node2D = _get_combatant_sprite(c)
 		if s is AnimatedSprite2D:
 			audience.append({"sprite": s, "animator": _get_combatant_animator(c), "fighter": c})
+	var field := _muse_field()
 	var cameo := MuseCameo.new()
 	cameo.name = "MuseCameo"
-	cameo.avoid = _muse_blocks.bind(weakref(banner))
+	cameo.avoid = _muse_blocks
 	cameo.menu_rect = _open_menu_rect
 	_muse_cameos[for_party] = cameo
 	add_child(cameo)
-	cameo.setup(str(muse.get("id", "")), sheet, for_party, _chosen_scale() > 0.625, Rect2(Vector2(0, 30), size - Vector2(0, 70)), home, audience)
+	cameo.setup(str(muse.get("id", "")), sheet, for_party, _chosen_scale() > 0.625, field.x, field.y, _muse_floor_y(), audience)
 
 
 ## The open command menu with every submenu beside it, or an empty rect.
@@ -10719,21 +10715,36 @@ func _open_menu_rect() -> Rect2:
 	return out
 
 
-## What a Muse should not stand on: fighters, the panels, her own banner, and most of all the open menu.
-func _muse_blocks(banner: WeakRef) -> Array:
+## The field between the side panels, as (left, right): the widest left-column panel on screen, and the PARTY panel, which grows with Text Size.
+func _muse_field() -> Vector2:
+	var out := Vector2(0.0, size.x)
+	for pname in ["EnemyStatusPanel", "BattleLogPanel", "CTBTimeline"]:
+		var c := get_node_or_null("UI/" + pname) as Control
+		if c and c.is_visible_in_tree():
+			out.x = maxf(out.x, c.get_global_rect().end.x)
+	var party := get_node_or_null("UI/PartyStatusPanel") as Control
+	if party and party.is_visible_in_tree():
+		out.y = party.get_global_rect().position.x
+	return out + Vector2(8.0, -8.0)
+
+
+## On the grass, and above the input hint bar however many lines it wraps to.
+func _muse_floor_y() -> float:
+	return minf(size.y * 0.872, menu_floor_y())
+
+
+## What a Muse slides along to be clear of: fighters, their name plates, and most of all the open menu.
+func _muse_blocks() -> Array:
 	var out: Array = []
 	for s in party_sprite_nodes + enemy_sprite_nodes:
-		if is_instance_valid(s) and s.visible:
-			var fig: Rect2 = AdvanceAuraClass.figure_rect_in_sprite(s, &"idle")
-			out.append({"rect": Rect2(s.get_meta("home_position", s.position) + fig.position, fig.size), "weight": 1.0})
-	var ui := get_node_or_null("UI")
-	if ui != null:
-		for c in ui.get_children():
-			if c is PanelContainer and c.is_visible_in_tree():
-				out.append({"rect": c.get_global_rect(), "weight": 3.0})
-	var b: Control = banner.get_ref()
-	if b != null:
-		out.append({"rect": Rect2(b.position, b.size), "weight": 3.0})
+		if not is_instance_valid(s) or not s.visible:
+			continue
+		var fig: Rect2 = AdvanceAuraClass.figure_rect_in_sprite(s, &"idle")
+		out.append({"rect": Rect2(s.get_meta("home_position", s.position) + fig.position, fig.size), "weight": 1.0})
+		for c in s.get_children():
+			if c is Control and c.is_visible_in_tree():
+				var at: Transform2D = c.get_global_transform()
+				out.append({"rect": Rect2(at.origin, c.size * at.get_scale().abs()), "weight": 3.0})
 	var menu := _open_menu_rect()
 	if menu.has_area():
 		out.append({"rect": menu, "weight": 6.0})

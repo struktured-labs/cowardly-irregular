@@ -41,11 +41,17 @@ func _init() -> void:
 	for i in 150:
 		await process_frame
 	print("[MUSE-SHOT] party=%d foes=%d" % [scene.party_sprite_nodes.size(), scene.enemy_sprite_nodes.size()])
+	var talk = scene._battle_dialogue
+	for i in 40:
+		if is_instance_valid(talk) and talk.visible:
+			talk.hide()
+		await process_frame
+	Engine.time_scale = BattleSpeed.DEFAULT_BATTLE_SPEED
 	for id in ["dolce", "brava", "glissy", "basso"]:
 		await _shoot(scene, id, "")
-	var actor = root.get_node("BattleManager").player_party[0]
-	if not is_instance_valid(scene.active_win98_menu):
-		scene._show_win98_command_menu(actor)
+	var party: Array = root.get_node("BattleManager").player_party
+	if not is_instance_valid(scene.active_win98_menu) and not party.is_empty():
+		scene._show_win98_command_menu(party[0])
 	for i in 20:
 		await process_frame
 	print("[MUSE-SHOT] menu %s" % scene._open_menu_rect())
@@ -61,6 +67,16 @@ func _init() -> void:
 		print("[MUSE-SHOT] with submenu %s" % scene._open_menu_rect())
 		await _shoot(scene, "glissy", "_submenu")
 	quit(0)
+
+
+## A script error in _init leaves the engine running; this ends the run instead of holding the box.
+var _began := Time.get_ticks_msec()
+
+func _process(_delta: float) -> bool:
+	if Time.get_ticks_msec() - _began > 150000:
+		print("[MUSE-SHOT] FAIL: took over 150 s")
+		return true
+	return false
 
 
 func _shoot(scene: Node, id: String, tag: String) -> void:
@@ -80,12 +96,12 @@ func _shoot(scene: Node, id: String, tag: String) -> void:
 		return
 	m.set_process(false)
 	for at in [0.25, 1.2, 2.2]:
-		while m.t < at:
+		while is_instance_valid(m) and m.t < at and m.t + 0.05 < m.total():
 			m.advance(0.05)
 		await process_frame
 		await process_frame
 		root.get_viewport().get_texture().get_image().save_png("%s/%s_%s%s_%d.png" % [OUT, _label, id, tag, int(at * 100)])
-	print("[MUSE-SHOT] SCREEN %s%s spot=%s facing=%.0f standin=%s" % [id, tag, m._spot, m._facing, standin])
+	print("[MUSE-SHOT] SCREEN %s%s body=%s facing=%.0f standin=%s" % [id, tag, m.body_rect(), m._facing, standin])
 	m.queue_free()
 	for c in scene.get_children():
 		if c is PanelContainer and str(c.name).begins_with("MusicCameoBanner"):

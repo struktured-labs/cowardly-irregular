@@ -14,7 +14,9 @@ const LEAVE := 0.75
 const SHORT_ARRIVE := 0.12
 const SHORT_PLAY := 0.6
 const SHORT_LEAVE := 0.15
-const SPOT_STEP := 64.0
+const SPOT_STEP := 16.0
+## Overlap a spot may have and still count as clear: a cape or a staff tip, not a body.
+const CLEAR_ENOUGH := 0.08
 const NOTES := 5
 const NOTE_LIFE := 0.9
 const PARTY_INK := Color(1.0, 0.86, 0.42)
@@ -32,9 +34,11 @@ var t: float = 0.0
 var menu_rect: Callable = Callable()
 ## Returns the [{rect, weight}] she should not stand on.
 var avoid: Callable = Callable()
-var _stage: Rect2 = Rect2(0, 0, 1280, 720)
+## The bottom edge she stands on: from between the panels' inner sides, feet at `y`.
+var _left: float = 0.0
+var _right: float = 1280.0
+var _floor: float = 628.0
 var _audience: Array = []
-var _home: Vector2 = Vector2.ZERO
 var _spot: Vector2 = Vector2.ZERO
 var _facing: float = 1.0
 var _menu_seen: Rect2 = Rect2()
@@ -64,6 +68,8 @@ static func cut(tex: Texture2D, row: Dictionary) -> SpriteFrames:
 		return null
 	var anims: Dictionary = row.get("animations", {})
 	var sf := SpriteFrames.new()
+	var img := tex.get_image()
+	var body := Rect2()
 	for anim in ["idle", "play"]:
 		if not (anims.get(anim, null) is Dictionary):
 			return null
@@ -78,40 +84,47 @@ static func cut(tex: Texture2D, row: Dictionary) -> SpriteFrames:
 			cell.atlas = tex
 			cell.region = Rect2(i * w, 0, w, h)
 			sf.add_frame(anim, cell)
+			var used := Rect2(img.get_region(Rect2i(i * w, 0, w, h)).get_used_rect()) if img != null else Rect2()
+			if used.has_area():
+				body = body.merge(used) if body.has_area() else used
+	# What she really fills of her frame: the left corner is narrow, and an empty margin would push her out of it.
+	sf.set_meta("body", body if body.has_area() else Rect2(0, 0, w, h))
 	return sf
 
 
-## Where she stands (her feet): the clearest place for `box` on the stage, near `home`. Overlap costs most, distance breaks ties.
-static func choose_spot(stage: Rect2, home: Vector2, box: Vector2, blocks: Array) -> Vector2:
-	var best := home
+## Her feet, starting in her own corner and sliding along the bottom edge towards the middle until she is clear; never up into the fight (struktured: "more like the corners").
+static func choose_spot(corner_x: float, middle_x: float, feet_y: float, box: Vector2, blocks: Array) -> Vector2:
+	var best := Vector2(corner_x, feet_y)
 	var best_cost := INF
-	var y := stage.position.y + box.y
-	while y <= stage.end.y:
-		var x := stage.position.x + box.x * 0.5
-		while x <= stage.end.x - box.x * 0.5:
-			var r := Rect2(x - box.x * 0.5, y - box.y, box.x, box.y)
-			var cost := Vector2(x, y - box.y * 0.5).distance_to(home) / 700.0
-			for b in blocks:
-				var over: Rect2 = r.intersection(b["rect"])
-				if over.has_area():
-					cost += float(b.get("weight", 1.0)) * over.get_area() / (box.x * box.y) * 4.0
-			if cost < best_cost:
-				best_cost = cost
-				best = Vector2(x, y)
-			x += SPOT_STEP
-		y += SPOT_STEP
+	var way := signf(middle_x - corner_x)
+	var x := corner_x
+	while (middle_x - x) * way >= 0.0:
+		var r := Rect2(x - box.x * 0.5, feet_y - box.y, box.x, box.y)
+		var cost := 0.0
+		for b in blocks:
+			var over: Rect2 = r.intersection(b["rect"])
+			if over.has_area():
+				cost += float(b.get("weight", 1.0)) * over.get_area() / (box.x * box.y)
+		if cost <= CLEAR_ENOUGH:
+			return Vector2(x, feet_y)
+		if cost < best_cost:
+			best_cost = cost
+			best = Vector2(x, feet_y)
+		x += way * SPOT_STEP
 	return best
 
 
-## `audience`: [{sprite, animator, fighter}] of those she touched. `home`: the middle of the side she helps.
-func setup(id: String, sheet: SpriteFrames, helps_party: bool, quick: bool, stage: Rect2, home: Vector2, audience: Array) -> void:
+## `audience`: [{sprite, animator, fighter}] of those she touched. `left`..`right` is the field between the panels; the party's Muse takes its right corner, the foes' its left, and both face in.
+func setup(id: String, sheet: SpriteFrames, helps_party: bool, quick: bool, left: float, right: float, feet_y: float, audience: Array) -> void:
 	muse_id = id
 	for_party = helps_party
 	short = quick
-	_stage = stage
-	_home = home
+	_left = left
+	_right = right
+	_floor = feet_y
+	_facing = -1.0 if helps_party else 1.0
 	_audience = audience
-	z_index = 1  # on the floor among the fighters: a swing that crosses her passes in front
+	z_index = 6  # front of house: before the fighters and their name plates, under popups, banner and menu
 	figure = AnimatedSprite2D.new()
 	figure.sprite_frames = sheet
 	figure.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -167,17 +180,27 @@ func _step_clear_of_the_menu() -> void:
 	if m == _menu_seen:
 		return
 	_menu_seen = m
-	if m.has_area() and m.intersects(Rect2(_spot - Vector2(_box().x * 0.5, _box().y), _box())):
+	if m.has_area() and m.intersects(body_rect()):
 		_take_spot()
 
 
 func _take_spot() -> void:
 	var blocks: Array = avoid.call() if avoid.is_valid() else []
-	_spot = choose_spot(_stage, _home, _box(), blocks)
-	if absf(_home.x - _spot.x) > 1.0:
-		_facing = signf(_home.x - _spot.x)
-	elif not for_party:
-		_facing = -1.0
+	var body := _body()
+	var half := body.size.x * 0.5
+	var at := choose_spot(_right - half if for_party else _left + half, (_left + _right) * 0.5, _floor, body.size, blocks)
+	_spot = at - Vector2((body.get_center().x - _box().x * 0.5) * _facing, 0.0)
+
+
+func _body() -> Rect2:
+	return figure.sprite_frames.get_meta("body", Rect2(Vector2.ZERO, _box()))
+
+
+## Where her body stands on the field once she has taken `_spot`.
+func body_rect() -> Rect2:
+	var body := _body()
+	var mid := _spot.x + (body.get_center().x - _box().x * 0.5) * _facing
+	return Rect2(mid - body.size.x * 0.5, _spot.y - _box().y + body.position.y, body.size.x, body.size.y)
 
 
 func _box() -> Vector2:
@@ -185,7 +208,7 @@ func _box() -> Vector2:
 	return sf.get_frame_texture(&"idle", 0).get_size() if sf != null else Vector2(128, 128)
 
 
-## The three beats, each in her own manner. Sheets face right; `back` is the wing she comes from, behind her.
+## The three beats, each in her own manner. Sheets face right; `back` is the outer edge she comes from, behind her.
 func _pose(what: String, k: float) -> void:
 	var back := -_facing
 	var off := Vector2.ZERO
@@ -279,7 +302,7 @@ func _nudge(a: Dictionary, px: float) -> void:
 	if s.offset != a["last"]:
 		a["released"] = true
 		return
-	s.offset = a["rest"] + Vector2(0.0, px)
+	s.offset = a["rest"] + Vector2(0.0, px / maxf(absf(s.scale.y), 0.01))
 	a["last"] = s.offset
 
 
