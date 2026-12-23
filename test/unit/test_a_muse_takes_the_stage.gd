@@ -288,6 +288,14 @@ func test_an_open_submenu_counts_as_the_menu() -> void:
 	_scene.active_win98_menu = null
 
 
+func test_she_dresses_for_the_world() -> void:
+	var w2: SpriteFrames = MuseCameo.cut(_sheet_texture(), ROW)
+	MuseCameo._frames["dolce_suburban"] = w2
+	assert_eq(MuseCameo.frames_for("dolce", 2), w2, "her World 2 costume, once it is drawn")
+	assert_eq(MuseCameo.frames_for("dolce", 1), MuseCameo._frames["dolce"], "her own look at home")
+	assert_eq(MuseCameo.frames_for("dolce", 3), MuseCameo._frames["dolce"], "and in a world whose costume is not drawn yet")
+
+
 func test_a_bad_row_is_refused_not_drawn_wrong() -> void:
 	assert_not_null(MuseCameo.cut(_sheet_texture(), ROW), "CONTROL: a good row cuts")
 	assert_null(MuseCameo.cut(_sheet_texture(3), ROW), "a row past the sheet's edge")
@@ -303,5 +311,6 @@ func test_every_muse_sheet_in_the_manifest_can_be_used() -> void:
 		pending("no muse_sheets yet; this arm judges the first one")
 		return
 	for id in rows:
-		assert_true(MuseSystem.roster().has(id), "%s is on the roster" % id)
-		assert_not_null(MuseCameo.frames_for(id), "%s's sheet cuts into idle and play" % id)
+		var whose: Array = MuseSystem.roster().keys().filter(func(m): return id == m or HybridSpriteLoader.WORLD_SUFFIXES.slice(1).any(func(w): return id == "%s_%s" % [m, w]))
+		assert_eq(whose.size(), 1, "%s is a Muse on the roster, or her <id>_<world suffix> costume; anything else is never drawn" % id)
+		assert_not_null(MuseCameo._sheet(id), "%s's sheet cuts into idle and play" % id)

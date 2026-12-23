@@ -64,19 +64,28 @@ var _is_over: bool = false
 var _menu_seen: Rect2 = Rect2()
 
 
-## Her idle and play frames from the muse_sheets row, or null when she has no usable sheet yet.
-static func frames_for(id: String) -> SpriteFrames:
-	if _frames.has(id):
-		return _frames[id]
+## Her idle and play frames, dressed for the world she is in: the `<id>_<suffix>` row (dolce_suburban) when there is one, else her own. Null when neither can be used.
+static func frames_for(id: String, world: int = -1) -> SpriteFrames:
+	var suffix := HybridSpriteLoader.world_suffix(world)
+	if suffix != "":
+		var dressed := _sheet("%s_%s" % [id, suffix])
+		if dressed != null:
+			return dressed
+	return _sheet(id)
+
+
+static func _sheet(row_id: String) -> SpriteFrames:
+	if _frames.has(row_id):
+		return _frames[row_id]
 	var out: SpriteFrames = null
-	var row: Variant = (SpriteList.at(MANIFEST).get(SECTION, {}) as Dictionary).get(id, null)
+	var row: Variant = (SpriteList.at(MANIFEST).get(SECTION, {}) as Dictionary).get(row_id, null)
 	if row is Dictionary:
 		var path: String = str((row as Dictionary).get("path", ""))
 		if ResourceLoader.exists(path):
 			out = cut(load(path) as Texture2D, row)
 		if out == null:
-			push_warning("[MUSE] %s's sheet is unusable; only her banner shows: %s" % [id, path])
-	_frames[id] = out
+			push_warning("[MUSE] %s's sheet is unusable: %s" % [row_id, path])
+	_frames[row_id] = out
 	return out
 
 
