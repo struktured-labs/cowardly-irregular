@@ -2910,12 +2910,34 @@ func _generate_impact(playback: AudioStreamGeneratorPlayback, samples: int, freq
 
 
 func _generate_thud(playback: AudioStreamGeneratorPlayback, samples: int, freq: float, rate: int, dur: float) -> void:
+	var frames := _thud_frames(samples, freq, rate, dur)
+	# push_buffer takes all or nothing; a short buffer still gets as much as fits, as before.
+	if not playback.push_buffer(frames):
+		for frame in frames:
+			playback.push_frame(frame)
+
+
+## Every crit (3,969 samples) and every kill (6,174) recomputed the same thud on the main thread; a fast grind lands several in one frame.
+static var _thud_cache: Dictionary = {}
+const THUD_CACHE_LIMIT := 8
+
+
+static func _thud_frames(samples: int, freq: float, rate: int, dur: float) -> PackedVector2Array:
+	var key := "%d|%s|%d|%s" % [samples, freq, rate, dur]
+	if _thud_cache.has(key):
+		return _thud_cache[key]
+	var frames := PackedVector2Array()
+	frames.resize(samples)
 	for i in range(samples):
 		var t = float(i) / rate
 		var f = freq * pow(0.5, t * 10)
 		var envelope = pow(1.0 - (t / dur), 2)
 		var sample = sin(t * f * TAU) * envelope
-		playback.push_frame(Vector2(sample, sample) * 0.4)
+		frames[i] = Vector2(sample, sample) * 0.4
+	# damage_taken's synth fallback bends its freq per hit, so an unbounded cache would grow; crit and kill come first and stay.
+	if _thud_cache.size() < THUD_CACHE_LIMIT:
+		_thud_cache[key] = frames
+	return frames
 
 
 func _generate_sparkle(playback: AudioStreamGeneratorPlayback, samples: int, freq: float, rate: int, dur: float) -> void:
