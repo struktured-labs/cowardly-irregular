@@ -142,22 +142,40 @@ func test_every_world_1_enemy_and_boss_has_something_worth_taking() -> void:
 	assert_false(_db()["rogue_lockward"].has("steal"), "the Lockward keeps his key and his own rules")
 
 
-## Printed for cowir-main: what a grind takes in 100 fights. One enemy, one theft.
+func _worth(id: String) -> int:
+	for row in [ItemSystem.get_item(id), EquipmentSystem.get_weapon(id), EquipmentSystem.get_armor(id), EquipmentSystem.get_accessory(id)]:
+		if not row.is_empty():
+			return int(row.get("cost", 0))
+	return 0
+
+
+## Prints for cowir-main what 100 fights give: one try (the presets steal on turn 1) and trying all fight, beside the same fights' ordinary drops.
 func test_a_grind_takes_at_most_one_item_an_enemy() -> void:
-	var total: Dictionary = {}
 	var rogue := _unit("Rogue")
-	var foes := [_unit("Slime", "slime"), _unit("Bat", "bat"), _unit("Goblin", "goblin")]
-	for i in 100:
-		var r = Resolver.new()
-		for f in foes:
-			f.remove_meta("_robbed")
-		r._player_party = [rogue]
-		r._enemy_party = foes
-		for turn in 6:
-			r._roll_steal(rogue, {}, [foes[turn % 3]], 0.5)
-		var n := 0
-		for item in r._stolen_items:
-			n += int(r._stolen_items[item])
-			total[item] = int(total.get(item, 0)) + int(r._stolen_items[item])
-		assert_lte(n, 3, "three enemies, three thefts at most")
-	gut.p("STEAL YIELD, 100 fights of 3 foes, 6 tries each at 50%%: %s" % str(total))
+	var types := ["slime", "bat", "goblin"]
+	var foes := types.map(func(t): return _unit(t, t))
+	for tries in [1, 6]:
+		var got := {"common": 0, "rare": 0, "worth": 0}
+		var drops := {"n": 0, "worth": 0}
+		for i in 100:
+			var r = Resolver.new()
+			for f in foes:
+				f.remove_meta("_robbed")
+			r._player_party = [rogue]
+			r._enemy_party = foes
+			for turn in tries:
+				r._roll_steal(rogue, {}, [foes[(i + turn) % 3]], 0.5)
+			var n := 0
+			for item in r._stolen_items:
+				var qty := int(r._stolen_items[item])
+				n += qty
+				var rare: bool = types.any(func(t): return _db()[t]["steal"]["rare"] == item)
+				got["rare" if rare else "common"] += qty
+				got["worth"] += qty * _worth(item)
+			assert_lte(n, mini(tries, 3), "never more than one an enemy")
+			var fell: Dictionary = r._roll_drop_tables(types, _db(), 1.0)["item_drops"]
+			for item in fell:
+				drops["n"] += int(fell[item])
+				drops["worth"] += int(fell[item]) * _worth(item)
+		gut.p("STEAL YIELD per 100 fights (slime+bat+goblin), %d tries at 1 in 2: %d common, %d rare, worth %d g in shops | ordinary drops: %d items, %d g" % [
+			tries, got["common"], got["rare"], got["worth"], drops["n"], drops["worth"]])
