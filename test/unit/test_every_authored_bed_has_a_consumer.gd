@@ -79,7 +79,6 @@ const KNOWN_UNREACHED := {
 	"suno_whispering_canopy": "was ambient_forest until 2026-10-30: same finding (7.69) under the forest/swamp overworld bed; Jukebox row only",
 	"suno_dripping_stone": "was ambient_cave until 2026-10-30: same finding (7.49, though its prompt said 'No melody') under the ice zone; Jukebox row only",
 	"cutscene_alt_breaker_speed": "briefed in tools/music_prompts.json shared_tracks (\"Whoever Moves First\"); its scene is the alt_the_breaker novella, which has no cutscene JSON",
-	"cutscene_alt_witness_lament": "briefed (\"For the Guardian Who Did Not Choose the Gate\"); same novella, no scene authored",
 	"cutscene_w5_deprecated_goblin": "briefed (\"The Loop Completed\"); no W5 scene cues it",
 	"theme_snary": "Prince Snary character theme (Carmelo, 2026-12-02 redo); registered unwired by lane/music-snary-theme. cowir-story wires the cutscene/flag cue — DELETE THIS ENTRY in that same commit",
 }
