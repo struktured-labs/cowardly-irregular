@@ -57,15 +57,14 @@ func test_a_bending_pitch_cannot_grow_the_cache_without_end() -> void:
 
 
 func test_a_crit_thud_reaches_the_player_whole() -> void:
-	var empty := AudioStreamPlayer.new()
-	empty.stream = AudioStreamGenerator.new()
-	(empty.stream as AudioStreamGenerator).mix_rate = RATE
-	add_child_autofree(empty)
-	empty.play()
-	var room: int = (empty.get_stream_playback() as AudioStreamGeneratorPlayback).get_frames_available()
+	# The keeper builds every generator (#224), so the empty buffer is read off the thud's own player.
+	var sub: AudioStreamPlayer = SoundManager._sub_player
+	sub.stream = SoundManager._procedural_generator_for(sub, RATE)
+	sub.play()
+	var room: int = (sub.get_stream_playback() as AudioStreamGeneratorPlayback).get_frames_available()
 	assert_gt(room, 6174, "PREMISE: the buffer holds the longest thud, so push_buffer never refuses it")
 	SoundManager.play_crit_thud()
-	assert_true(SoundManager._sub_player.playing, "the thud plays")
-	var left: int = (SoundManager._sub_player.get_stream_playback() as AudioStreamGeneratorPlayback).get_frames_available()
+	assert_true(sub.playing, "the thud plays")
+	var left: int = (sub.get_stream_playback() as AudioStreamGeneratorPlayback).get_frames_available()
 	assert_lt(left, room - 1000, "the samples reached the player; an unchanged buffer means they were made and dropped")
-	SoundManager._sub_player.stop()
+	sub.stop()
