@@ -9,7 +9,7 @@
 		"mood_deadzone": 0.15,
 		"cameo_chance_per_round": 0.12,
 		"cameo_bard_multiplier": 1.5,
-		"cameo_min_round": 2,
+		"cameo_min_round": 1,
 		"cameo_max_per_battle": 1,
 		"cameo_heal_pct": 0.1,
 		"cameo_buff_modifier": 1.15,
