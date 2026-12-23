@@ -146,10 +146,56 @@ func test_a_slow_frame_does_not_lose_the_beat() -> void:
 		_pos += 0.05
 		m.advance(0.05 if i % 5 else 0.0)
 	assert_almost_eq(m.t, 1.0, 0.03, "0.2 s of frames went missing and she is back on the song")
-	var before := m.t
-	_pos = 0.1
-	m.advance(0.02)
-	assert_almost_eq(m.t, before + 0.02, 0.001, "a bed that loops or changes does not drag her with it")
+
+
+## How far from a beat each new strike fell, while the song moves `song` and her clock `mine` a frame.
+func _strikes(m: MuseCameo, bpm: float, song: float, mine: float, frames: int) -> Array:
+	var out: Array = []
+	for i in frames:
+		var was := floorf(m._pulse())
+		_pos += song
+		m.advance(mine)
+		if m.beat(m.t)[0] == "play" and floorf(m._pulse()) > was:
+			out.append(fposmod((_pos - 0.2) * bpm / 60.0, 1.0) * 60.0 / bpm)
+	return out
+
+
+## cowir-battle: one ~220 ms frame at 183 bpm left her between beats until she went.
+func test_a_long_frame_or_a_loop_leaves_her_on_a_beat() -> void:
+	for jump in [0.3, 0.22, -17.13]:
+		_bed(183.0, 30.0)
+		var m := _muse("basso")
+		_strikes(m, 183.0, 0.016, 0.016, int((m._wait + m._arrive) / 0.016) + 4)
+		_pos += jump
+		m.advance(0.05)
+		var after := _strikes(m, 183.0, 0.016, 0.016, 60)
+		assert_gt(after.size(), 0, "CONTROL: she struck again after a %s s jump" % jump)
+		for s in after:
+			assert_lt(s, 0.02, "a %s s jump: every later strike is within a frame of the beat (%.3f s)" % [jump, s])
+		m.free()
+
+
+## The TV: 90 ms of song a frame, of which her clock is given 50.
+func test_a_slow_tv_does_not_settle_late() -> void:
+	_bed(87.0, 30.0)
+	var m := _muse("basso")
+	var hits := _strikes(m, 87.0, 0.09, 0.05, 40)
+	assert_gt(hits.size(), 1, "CONTROL: she struck")
+	for s in hits:
+		assert_lt(s, 0.091, "each strike shows on the first frame after its beat (%.3f s)" % s)
+
+
+func test_a_song_that_speeds_up_takes_her_along() -> void:
+	_bed(120.0, 30.0)
+	var pitch := [1.0]
+	MusicRhythm.set_clock_for_tests(func() -> Dictionary: return {"stem": "probe", "position_s": _pos, "pitch_scale": pitch[0], "length_s": 0.0})
+	var m := _muse("basso")
+	_strikes(m, 120.0, 0.016, 0.016, int((m._wait + m._arrive) / 0.016) + 4)
+	pitch[0] = 1.15
+	var hits := _strikes(m, 120.0, 0.016 * 1.15, 0.016, 60)
+	assert_gt(hits.size(), 0, "CONTROL: she struck after the change")
+	for s in hits:
+		assert_lt(s, 0.03, "danger speeds the bed up mid-tune and she stays on it (%.3f s)" % s)
 
 
 func test_a_muted_bed_is_not_heard() -> void:

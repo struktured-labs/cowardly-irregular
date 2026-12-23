@@ -221,15 +221,16 @@ func advance(sec: float) -> void:
 	queue_redraw()
 
 
-## A slow frame stops her clock and not the song, so she is eased back onto it. A loop or a new bed is a leap; that she ignores and plays on.
+## The song is the truth. A slow frame stops her clock and not the song, so when she is behind she takes the whole gap at once; ahead, she waits for it.
+## Whole beats of gap (a long frame, a loop) are let go: she may play one more or less, but never between beats.
 func _with_the_music(at: float) -> float:
 	if _beat_sec <= 0.0 or t <= 0.0:
 		return at
 	var now := MusicRhythm.beats_now()
 	if now.y <= 0.0:
 		return at
-	var off := (now.x - _beat_at_start) * _beat_sec - at
-	return maxf(t, at + off * 0.5) if absf(off) < _beat_sec * 0.5 else at
+	var off := wrapf((now.x - _beat_at_start) * _beat_sec - at, -_beat_sec * 0.5, _beat_sec * 0.5)
+	return at + off if off > 0.0 else maxf(t, at + off)
 
 
 ## A cameo can roll just before the command menu opens; she walks clear of it rather than play behind it.
