@@ -163,6 +163,7 @@ func _build_ui() -> void:
 		InputProfileManager.hint_for_action("ui_accept"),
 		InputProfileManager.hint_for_action("ui_cancel"),
 	]
+	sub.text = KeyLabel.on_tv(sub.text)
 	sub.position = Vector2(16, _sub_y())
 	var sub_font: Font = _menu_font()
 	_sub_h = sub_font.get_multiline_string_size(sub.text, HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 32.0, TextScale.scaled(14)).y if sub_font else 0.0

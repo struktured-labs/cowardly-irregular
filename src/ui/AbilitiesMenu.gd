@@ -426,7 +426,7 @@ func _build_ui() -> void:
 		footer_text += "  %s: Page  %s: Member" % [_page_hint(), _member_hint()]
 	var footer = Label.new()
 	footer.name = "Footer"
-	footer.text = footer_text
+	footer.text = KeyLabel.on_tv(footer_text)
 	footer.position = Vector2(16, viewport_size.y - _s(32))
 	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)

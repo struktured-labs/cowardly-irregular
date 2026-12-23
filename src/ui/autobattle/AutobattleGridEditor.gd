@@ -421,6 +421,7 @@ func _build_ui() -> void:
 		InputProfileManager.hint_for_action("battle_defer"),
 		"\u25c0" + ("/" + InputProfileManager.trigger_pair_hint() if InputProfileManager.trigger_pair_hint() != "" else ""),
 	]
+	help_label1.text = KeyLabel.on_tv(help_label1.text)
 	help_label1.position = Vector2(16, size.y - 44)
 	help_label1.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	help_label1.add_theme_color_override("font_color", style.text.darkened(0.2))
