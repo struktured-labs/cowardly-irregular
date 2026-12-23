@@ -26,6 +26,9 @@ const PARTY_INK := Color(1.0, 0.86, 0.42)
 const FOE_INK := Color(0.78, 0.6, 1.0)
 const REACT_PX := 5.0
 
+## She has arrived: on the beat when there is one. Her sound starts here.
+signal landed
+
 static var _frames: Dictionary = {}
 
 var muse_id: String = ""
@@ -51,6 +54,7 @@ var _play: float = PLAY
 var _leave: float = LEAVE
 var _beat_sec: float = 0.0
 var _beat_at_start: float = 0.0
+var _has_landed: bool = false
 var _menu_seen: Rect2 = Rect2()
 
 
@@ -167,7 +171,10 @@ func _keep_time(now: Vector2) -> void:
 	_beat_at_start = now.x
 	var to_beat := (1.0 - fposmod(now.x, 1.0)) * _beat_sec
 	_wait = fposmod(to_beat - _arrive, _beat_sec)  # under one beat, always
-	_play = maxf(1.0 if short else 2.0, roundf(_play / _beat_sec)) * _beat_sec
+	var beats := maxf(1.0 if short else 2.0, roundf(_play / _beat_sec))
+	if not short:
+		beats += {"stacc": -1.0, "rubato": 1.0}.get(muse_id, 0.0)  # he is off a beat early, she cannot quite go
+	_play = beats * _beat_sec
 
 
 func total() -> float:
@@ -200,6 +207,9 @@ func _process(delta: float) -> void:
 func advance(sec: float) -> void:
 	t = _with_the_music(t + sec)
 	var now := beat(t)
+	if not _has_landed and not now[0] in ["wait", "arrive"]:
+		_has_landed = true
+		landed.emit()
 	if now[0] == "gone":
 		_settle_audience()
 		queue_free()

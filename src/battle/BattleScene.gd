@@ -10645,7 +10645,6 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	var muse: Dictionary = MuseSystem.muse(muse_id)
 	if muse.is_empty():
 		return
-	SoundManager.play_flourish("muse_cameo")  # own voice, so a petition never cuts the Bard's song cue
 	var panel := PanelContainer.new()
 	panel.name = "MusicCameoBanner"
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -10672,24 +10671,33 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	tw.tween_interval(MUSIC_CAMEO_SHOW_SEC)
 	tw.tween_property(panel, "modulate:a", 0.0, 0.4)
 	tw.tween_callback(panel.queue_free)
-	_stage_muse(muse, targets)
+	var cameo := _stage_muse(muse, targets)
+	if cameo != null:
+		cameo.landed.connect(_play_muse_cue.bind(muse_id))  # on the beat she lands on
+	else:
+		_play_muse_cue(muse_id)
+
+
+## Her sound, on its own voice so a petition never cuts the Bard's song cue.
+func _play_muse_cue(_muse_id: String) -> void:
+	SoundManager.play_flourish("muse_cameo")
 
 
 ## The Muse in her side's front corner, one at most for each. No sheet, turbo, the grind console or a boss mid-speech leaves the banner alone. Nothing here waits or holds the fight.
 var _muse_cameos: Dictionary = {}
 
-func _stage_muse(muse: Dictionary, targets: Array) -> void:
+func _stage_muse(muse: Dictionary, targets: Array) -> MuseCameo:
 	var for_party: bool = str(muse.get("target", "party")) != "enemies"
 	if turbo_mode or autogrind_console_mode or is_instance_valid(_muse_cameos.get(for_party)):
-		return
+		return null
 	if _battle_dialogue != null and is_instance_valid(_battle_dialogue) and _battle_dialogue.visible:
-		return  # the boss is speaking, over the corners she would use
+		return null  # the boss is speaking, over the corners she would use
 	var sheet: SpriteFrames = MuseCameo.frames_for(str(muse.get("id", "")))
 	if sheet == null:
-		return
+		return null
 	var field := _muse_field()
 	if not MuseCameo.fits(sheet, field.x, field.y):
-		return
+		return null
 	var audience: Array = []
 	for c in targets:
 		if not is_instance_valid(c):
@@ -10704,6 +10712,7 @@ func _stage_muse(muse: Dictionary, targets: Array) -> void:
 	_muse_cameos[for_party] = cameo
 	add_child(cameo)
 	cameo.setup(str(muse.get("id", "")), sheet, for_party, _chosen_scale() > 0.625, field.x, field.y, _muse_floor_y(), audience)
+	return cameo
 
 
 ## The open command menu with every submenu beside it, or an empty rect.

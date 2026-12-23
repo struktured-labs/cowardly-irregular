@@ -1,6 +1,6 @@
 extends GutTest
 
-## struktured asked to hear the Muses with the music, "so I can see if it lines up right". They landed anywhere in the beat, and the picture, the notes and the bobbing each kept their own time.
+## struktured, 2026-12-23: "the muse ABSOLUTELY must correlate with the song". They landed anywhere in the beat, and the picture, the notes and the bobbing each kept their own time.
 
 const ROW := {"frame_width": 128, "frame_height": 128, "fps": 6, "animations": {"idle": {"start": 0, "end": 1}, "play": {"start": 2, "end": 5}}}
 
@@ -49,7 +49,7 @@ func _off_beat(b: float) -> float:
 
 
 func test_arrival_and_leaving_land_on_the_beat() -> void:
-	for bpm in [78.0, 120.0, 147.3, 190.0]:
+	for bpm in [78.0, 87.0, 100.0, 183.0]:
 		for began in [0.0, 1.03, 7.77, 31.4]:
 			for quick in [false, true]:
 				_bed(bpm, began)
@@ -62,6 +62,39 @@ func test_arrival_and_leaving_land_on_the_beat() -> void:
 				assert_gte(roundi(m._play / beat), 1 if quick else 2, "she plays at least %d" % (1 if quick else 2))
 				assert_lt(absf(m._play - (MuseCameo.SHORT_PLAY if quick else MuseCameo.PLAY)), beat * 1.01, "for about as long as she always did")
 				m.free()
+
+
+## A track that drifts: every landing and leaving is checked against the shipped table's own map, not a steady tempo.
+func test_a_track_that_drifts_is_followed() -> void:
+	MusicRhythm.reset_for_tests()
+	var stem := ""
+	for k in MusicRhythm.tracks():
+		if not (MusicRhythm.tracks()[k].get("tempo_map", null) as Variant) in [null, []]:
+			stem = k
+			break
+	assert_ne(stem, "", "CONTROL: the table has a drifting track")
+	var row: Dictionary = MusicRhythm.tracks()[stem]
+	for began in [3.0, 20.0, 41.7]:
+		_pos = began
+		MusicRhythm.set_clock_for_tests(func() -> Dictionary: return {"stem": stem, "position_s": _pos})
+		var m := _muse("basso")
+		assert_gt(m._beat_sec, 0.0, "CONTROL: %s at %s s has a beat to follow" % [stem, began])
+		while m.beat(m.t)[0] in ["wait", "arrive"]:
+			_pos += 0.005
+			m.advance(0.005)
+		assert_lt(_off_beat(MusicRhythm._beats_at(row, _pos * 1000.0).x), 0.05, "%s: she lands on its beat" % stem)
+		while m.beat(m.t)[0] == "play":
+			_pos += 0.005
+			m.advance(0.005)
+		assert_lt(_off_beat(MusicRhythm._beats_at(row, _pos * 1000.0).x), 0.05, "%s: and leaves on one" % stem)
+		m.free()
+
+
+func test_two_of_them_joke_in_whole_beats() -> void:
+	_bed(120.0, 3.0)
+	var straight: float = _muse("basso")._play
+	assert_almost_eq(straight - _muse("stacc")._play, 0.5, 0.001, "Stacc is off one beat early")
+	assert_almost_eq(_muse("rubato")._play - straight, 0.5, 0.001, "Rubato stays one more")
 
 
 func test_the_picture_strikes_on_the_beat() -> void:
