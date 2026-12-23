@@ -539,7 +539,7 @@ selftest() {
         case "$b" in reaptest/*) continue ;; esac
         git merge-base --is-ancestor "$b" origin/main 2>/dev/null || continue
         git ls-remote --exit-code --heads "$ORIGIN" "$b" >/dev/null 2>&1 || continue
-        git worktree list --porcelain 2>/dev/null | grep -qx "branch refs/heads/$b" && continue
+        grep -qx "branch refs/heads/$b" <<<"$(git worktree list --porcelain 2>/dev/null)" && continue
         git worktree add "${pfx}8" "$b" >/dev/null 2>&1 || continue
         mb="$b"; break
     done
