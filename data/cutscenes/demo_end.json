@@ -3,16 +3,102 @@
   "title": "End of the Demo",
   "world": 2,
   "trigger": "demo_end",
+  "presentation": "staged",
+  "keep_music": true,
   "background": "suburban_neighborhood",
-  "description": "Demo builds only. Plays once, straight after world2_prologue: the party has stepped through the portal and Lawn Guy has said the meeting is on Thursday. No World 2 story starts after it; World 1 stays playable.",
+  "description": "Demo builds only. Plays once, straight after world2_prologue, on the LIVE street: the five stand there in their World 2 clothes, with the town's own music, for about four seconds before a word is said (cowir-main 38508). No World 2 story starts after it; World 1 stays playable.",
   "steps": [
     {
       "type": "letterbox_in",
       "duration": 0.5
     },
     {
-      "type": "wait",
+      "type": "spawn_actor",
+      "id": "fighter",
+      "kind": "party",
+      "job": "fighter",
+      "at_offset": [
+        0,
+        0
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "cleric",
+      "kind": "party",
+      "job": "cleric",
+      "at_offset": [
+        -56,
+        8
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "mage",
+      "kind": "party",
+      "job": "mage",
+      "at_offset": [
+        56,
+        8
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "rogue",
+      "kind": "party",
+      "job": "rogue",
+      "at_offset": [
+        -112,
+        24
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "bard",
+      "kind": "party",
+      "job": "bard",
+      "at_offset": [
+        112,
+        24
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "camera_focus",
+      "target": "fighter",
       "duration": 0.6
+    },
+    {
+      "type": "wait",
+      "duration": 1.4
+    },
+    {
+      "type": "face_actor",
+      "id": "cleric",
+      "dir": "right"
+    },
+    {
+      "type": "face_actor",
+      "id": "mage",
+      "dir": "left"
+    },
+    {
+      "type": "wait",
+      "duration": 0.8
+    },
+    {
+      "type": "emote",
+      "id": "fighter",
+      "emote": "question",
+      "duration": 0.9
+    },
+    {
+      "type": "wait",
+      "duration": 1.0
     },
     {
       "type": "narration",
@@ -58,6 +144,10 @@
     },
     {
       "type": "wait",
+      "duration": 0.4
+    },
+    {
+      "type": "camera_restore",
       "duration": 0.4
     },
     {

@@ -126,3 +126,24 @@ func test_the_card_ships_and_promises_only_what_is_true() -> void:
 	assert_false("Rat King" in said, "the demo no longer ends there")
 	assert_false("full game" in said, "whether demo saves carry over is not decided")
 	assert_eq(str(GameLoopScript.get_script_constant_map()["_CUTSCENE_COMPLETION_FLAGS"]["demo_end"]), SEEN, "the map writes the flag the gate reads")
+
+
+## cowir-main, 2026-12-23: the changed world must be on screen for a few seconds before the card says anything.
+func test_the_street_and_the_new_clothes_are_seen_first() -> void:
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/cutscenes/demo_end.json"))
+	assert_eq(str(d.get("presentation", "")), "staged", "it plays on the live street, not over a painting")
+	assert_true(bool(d.get("keep_music", false)), "with the town's own music")
+	var jobs: Array = []
+	var held := 0.0
+	for step in d["steps"]:
+		if step["type"] == "narration":
+			break
+		if step["type"] == "spawn_actor":
+			jobs.append(step["job"])
+		if step["type"] == "wait":
+			held += float(step["duration"])
+	jobs.sort()
+	assert_eq(jobs, ["bard", "cleric", "fighter", "mage", "rogue"], "all five stand there")
+	assert_gte(held, 3.0, "for at least three seconds before the first word")
+	for job in jobs:
+		assert_true(FileAccess.file_exists("res://assets/sprites/jobs/%s/overworld_suburban.png" % job), "%s has World 2 clothes" % job)
