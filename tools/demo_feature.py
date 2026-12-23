@@ -156,6 +156,7 @@ def selftest():
         ok("an apk is read", check(os.path.join(d, "g.apk"), True), 0)
         ok("a pack without project.binary is no answer", check(put("e.pck", pack(b"x", b"other\0\0\0")), False), 2)
         ok("a cut project.binary is no answer", check(put("f.pck", pack(binary(b"demo")[:-9])), False), 2)
+        ok("...nor one cut inside the word, which would read as normal", check(put("h.pck", pack(binary(b"android_tv,demo")[:-2])), False), 2)
         ok("junk is no answer", check(put("junk", b"junk" * 9), False), 2)
         ok("a missing file is no answer", check(os.path.join(d, "nope.pck"), False), 2)
 
