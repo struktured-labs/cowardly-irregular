@@ -177,6 +177,7 @@ func test_many_lines_in_one_frame_are_drawn_once() -> void:
 func test_an_autobattled_fight_keeps_the_hint_bar() -> void:
 	_scene.log_message("hit")
 	_menu_open = false
+	_strip()._menu_seen_msec = -100000  # not the grace after a menu, which would keep the bar too
 	_strip().selection_started()
 	_strip().execution_started()
 	_strip().refresh()
