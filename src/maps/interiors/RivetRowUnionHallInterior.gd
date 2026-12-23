@@ -197,6 +197,16 @@ func _setup_npcs() -> void:
 		"If you go to the Assembly Core, don't take their offer. They always make an offer.",
 		"And read the seventh ledger before you leave. We wrote down what the Core asked us. So the next crew knows.",
 	]
+	## Once the Assembly Core's Warden is beaten, the warning about it is over.
+	var gs = get_node_or_null("/root/GameState")
+	if gs != null and gs.is_story_flag_set("warden_industrial_defeated"):
+		vetch.dialogue_lines = [
+			"Easy, friend. Hat off in the hall, out of respect for the second shift. That part doesn't change.",
+			"Their Warden didn't walk the line this cycle. Word came up with the lift that you'd been down there.",
+			"I read the fourteen names out loud last night. First time I got to the end without watching the door.",
+			"They made you an offer, didn't they. You're standing here, so I know what you said.",
+			"The seventh ledger's got a new page. It says what the Core asked you. Under that it just says 'No.'",
+		]
 	npcs.add_child(vetch)
 
 

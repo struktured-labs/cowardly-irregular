@@ -21,6 +21,16 @@ const WORLDS := {
 		"ADMIN-01": ["Unauthorized processes will be terminated", "is not watching"],
 		"DEBUG-7": ["Something keeps rewriting", "Nothing's rewriting"],
 	}},
+	## Indoors: whoever sends you to a dungeon hears that you beat it.
+	"res://src/maps/interiors/BrasstonClockworkLoftInterior.gd": {"flag": "cutscene_flag_world3_complete", "who": {
+		"Magister Clavis": ["doesn't tolerate disagreement", "The pendulums stopped"],
+	}},
+	"res://src/maps/interiors/RivetRowUnionHallInterior.gd": {"flag": "cutscene_flag_warden_industrial_defeated", "who": {
+		"Steward Vetch": ["Walks the line every cycle", "didn't walk the line"],
+	}},
+	"res://src/maps/interiors/NodePrimeDaemonLoungeInterior.gd": {"flag": "cutscene_flag_arbiter_futuristic_defeated", "who": {
+		"SUDO-1": ["Now it kills back", "So you killed Process 1"],
+	}},
 }
 
 var _saved: Dictionary

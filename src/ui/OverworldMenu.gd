@@ -215,6 +215,9 @@ func setup(game_party: Array) -> void:
 	## The companion's row exists only while he walks with the party; its label is CompanionData's.
 	if CompanionAsk.is_available():
 		_menu_options.insert(1, {"id": "companion_ask", "label": CompanionData.ask_label(), "enabled": true})
+	# Party Chat opens on L or a click, and a TV remote has neither.
+	if KeyLabel.remote_only() and PartyChatSystem.has_available_chats():
+		_menu_options.insert(1, {"id": "party_chat", "label": "Party Chat", "enabled": true})
 	# struktured 2026-08-22: always visible. Whether it should be player-facing is DEFERRED.
 	_menu_options.append({"id": "teleport", "label": "Teleport", "enabled": true})
 	_refresh_auto_heal_row()
@@ -1467,6 +1470,9 @@ func _handle_menu_action(action_id: String) -> void:
 			_open_teleport_menu()
 		"companion_ask":
 			_open_companion_ask()
+		"party_chat":
+			menu_action.emit("party_chat", null)
+			_close_menu()
 		_:
 			## A row with no arm is a DEAD ROW: the player selects it and nothing happens, silently.
 			## Four lanes hit this shape on 2026-10-12 (a match with no else, a two-branch

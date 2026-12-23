@@ -53,7 +53,9 @@ if [ "${1:-}" = "--selftest" ]; then
     ok() { if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FAIL $1 (got '$2', want '$3')"; fails=$((fails+1)); fi; }
     mk() {
         mkdir -p "$1/tools" "$1/tmp" "$1/data" "$1/assets/audio/music" "$1/assets/audio/sfx"
-        cp tools/make_web_stage.sh tools/check_masters_untouched.sh "$1/tools/"
+        cp tools/make_web_stage.sh tools/check_masters_untouched.sh tools/slim_sfx_manifest.py "$1/tools/"
+        mkdir -p "$1/src"; echo '_sfx_manifest e["file"] e["line"] e["speaker"]' > "$1/src/SM.gd"
+        echo '{"sfx":{"voice_x":{"file":"v.ogg","line":"Ow.","speaker":"V","prompt":"a note"}}}' > "$1/data/sfx_manifest.json"
         echo x > "$1/project.godot"; echo '{"tracks":{}}' > "$1/data/music_manifest.json"
         printf '[preset.0]\nname="Web"\nexclude_filter="docs/*, assets/audio/music/b*.ogg"\n' > "$1/export_presets.cfg"
         echo master-a > "$1/assets/audio/music/a.ogg"; echo master-b > "$1/assets/audio/music/b.ogg"
@@ -81,11 +83,15 @@ if [ "${1:-}" = "--selftest" ]; then
     ok "--stage-only stages the music tier" "$(cat "$T/only/tmp/web_stage/assets/audio/music/a.ogg")" tier-a
     ok "--stage-only stages the voice tier" "$(cat "$T/only/tmp/web_stage/assets/audio/sfx/voice_x.ogg")" tier-v
     ok "--stage-only leaves the other sfx at master" "$(cat "$T/only/tmp/web_stage/assets/audio/sfx/hit.ogg")" cue
+    ok "the staged sfx manifest keeps what plays and loses its notes" "$(cat "$T/only/tmp/web_stage/data/sfx_manifest.json")" '{"sfx":{"voice_x":{"file":"v.ogg","line":"Ow.","speaker":"V"}}}'
+    ok "the project's own sfx manifest keeps its notes" "$(command grep -c '"prompt":"a note"' "$T/only/data/sfx_manifest.json")" 1
     ok "both paths stage the same tree" "$(tree "$T/only")" "$(tree "$T/plain")"
     mk "$T/last"; go "$T/last" 24 32 24000 --stage-only && r=0 || r=$?
     ok "--stage-only is honoured in the last position" "$r $(calls "$T/last")" "0 none"
     go "$T/only" 24 32 24000 && r=0 || r=$?
     ok "a plain call after --stage-only still exports" "$r $(calls "$T/only")" "0 stage import,stage export"
+    mk "$T/noread"; echo 'nothing here' > "$T/noread/src/SM.gd"; go "$T/noread" 24 32 24000 && r=0 || r=$?
+    ok "a manifest that cannot be slimmed safely blocks, before any export" "$r $(calls "$T/noread")" "4 none"
     # The masters are damaged after the baseline: the tier copy is the last write before the check.
     for m in plain only; do
         mk "$T/hurt_$m"; sed -i 's|^cp "$TIER"/\*.ogg.*|&; echo hurt > assets/audio/music/a.ogg|' "$T/hurt_$m/tools/make_web_stage.sh"
@@ -242,6 +248,9 @@ if [ -n "$VOICE_TIER" ]; then
     SFX_BASELINE="$(./tools/check_masters_untouched.sh --sig assets/audio/sfx)"
     cp "$VOICE_TIER"/*.ogg "$STAGE/assets/audio/sfx/"
 fi
+# The manifest is parsed at every boot and is mostly production notes; only the staged copy loses them.
+python3 tools/slim_sfx_manifest.py "$STAGE" || {
+    echo "[stage] BLOCKED: could not slim the staged sfx manifest — see above." >&2; exit 4; }
 
 python3 - "$STAGE" <<'PY'
 import sys, glob, os

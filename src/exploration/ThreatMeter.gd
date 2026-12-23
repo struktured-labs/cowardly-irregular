@@ -45,7 +45,9 @@ func setup(parent: Node, player: Node2D, spawner: Node) -> void:
 	_icon_label.add_theme_font_size_override("font_size", ICON_FONT_SIZE)
 	TextScale.apply(_icon_label)
 	_layout_icon()
-	_icon_label.add_theme_color_override("font_color", Color(0.9, 0.3, 0.2, 0.0))
+	# White text tinted by self_modulate: recolouring it is free, a colour override re-themes the label every time.
+	_icon_label.add_theme_color_override("font_color", Color.WHITE)
+	_icon_label.self_modulate = Color(0.9, 0.3, 0.2, 0.0)
 	_icon_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.add_child(_icon_label)
 
@@ -117,7 +119,7 @@ func update(player_pos: Vector2) -> void:
 		# No threat — fade out
 		_bar_bg.color.a = maxf(_bar_bg.color.a - 3.0 * get_process_delta_time(), 0.0)
 		_bar_fill.color.a = _bar_bg.color.a
-		_icon_label.add_theme_color_override("font_color", Color(0.9, 0.3, 0.2, _bar_bg.color.a))
+		_icon_label.self_modulate = Color(0.9, 0.3, 0.2, _bar_bg.color.a)
 		_bar_fill.size.x = 0
 		return
 
@@ -133,9 +135,9 @@ func update(player_pos: Vector2) -> void:
 		0.1,
 		alpha
 	)
-	_icon_label.add_theme_color_override("font_color", Color(
+	_icon_label.self_modulate = Color(
 		lerpf(0.8, 1.0, threat),
 		lerpf(0.5, 0.15, threat),
 		0.1,
 		alpha
-	))
+	)
