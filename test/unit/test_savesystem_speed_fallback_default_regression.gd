@@ -29,14 +29,10 @@ func _read(path: String) -> String:
 	return text
 
 
-func test_save_settings_reads_battle_speed_index_via_preload_const() -> void:
+func test_save_settings_reads_the_live_battle_speed() -> void:
 	var text = _read(SAVE_SYSTEM_PATH)
-	# The preload const must exist.
-	assert_true(text.find("const BATTLE_SCENE_SCRIPT := preload(\"res://src/battle/BattleScene.gd\")") > -1,
-		"SaveSystem must preload BattleScene.gd as BATTLE_SCENE_SCRIPT")
-	# save_settings must read battle_speed_index from the preload const.
-	assert_true(text.find("BATTLE_SCENE_SCRIPT._battle_speed_index") > -1,
-		"save_settings must persist BATTLE_SCENE_SCRIPT._battle_speed_index (not a literal)")
+	assert_true(text.find("\"battle_speed_index\": BattleSpeed.index") > -1,
+		"save_settings must persist BattleSpeed.index (not a literal)")
 
 
 func test_no_05x_default_for_battle_speed_index() -> void:

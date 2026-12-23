@@ -20,9 +20,8 @@ const VOLUME_PRESETS = [0, 25, 50, 75, 100]
 const VOLUME_LABELS = ["0", "25", "50", "75", "100"]
 
 ## Same ladder as the in-battle button (preload, not load() — a failed load used to drop the index write).
-const BATTLE_SCENE_SCRIPT := preload("res://src/battle/BattleScene.gd")
-const BATTLE_SPEED_PRESETS: Array[float] = BATTLE_SCENE_SCRIPT.BATTLE_SPEEDS
-const BATTLE_SPEED_LABELS: Array[String] = BATTLE_SCENE_SCRIPT.BATTLE_SPEED_LABELS
+const BATTLE_SPEED_PRESETS: Array[float] = BattleSpeed.BATTLE_SPEEDS
+const BATTLE_SPEED_LABELS: Array[String] = BattleSpeed.BATTLE_SPEED_LABELS
 
 ## Text speed presets
 const TEXT_SPEED_PRESETS = ["slow", "normal", "fast", "instant"]
@@ -43,8 +42,8 @@ var sfx_volume: int = 100  # 0-100
 var sfx_volume_index: int = 4
 var voice_volume: int = 100  # 0-100
 var voice_volume_index: int = 4
-var battle_speed: float = BATTLE_SCENE_SCRIPT.DEFAULT_BATTLE_SPEED
-var battle_speed_index: int = BATTLE_SCENE_SCRIPT.DEFAULT_BATTLE_SPEED_INDEX
+var battle_speed: float = BattleSpeed.DEFAULT_BATTLE_SPEED
+var battle_speed_index: int = BattleSpeed.DEFAULT_BATTLE_SPEED_INDEX
 var text_speed: String = "normal"
 var text_speed_index: int = 1
 # Tick 222: text size scale (accessibility). Defaults to 100% (index 1).
@@ -244,7 +243,7 @@ func _find_volume_preset(value: int) -> int:
 
 func _find_battle_speed_preset(value: float) -> int:
 	"""Find the closest battle speed preset index"""
-	var best_index = BATTLE_SCENE_SCRIPT.DEFAULT_BATTLE_SPEED_INDEX
+	var best_index = BattleSpeed.DEFAULT_BATTLE_SPEED_INDEX
 	var best_diff = 999.0
 	for i in range(BATTLE_SPEED_PRESETS.size()):
 		var diff = abs(BATTLE_SPEED_PRESETS[i] - value)
@@ -1948,10 +1947,10 @@ func _save_battle_speed() -> void:
 	"""Save battle speed default setting + push to BattleScene static."""
 	if GameState:
 		GameState.default_battle_speed = battle_speed
-	# Use the preloaded class const (BATTLE_SCENE_SCRIPT) — preload errors
+	# Use the BattleSpeed class — a parse error there surfaces
 	# at compile time, so no defensive `if BattleSceneScript:` skip is
-	# possible. Mirrors SaveSystem's BATTLE_SCENE_SCRIPT setup.
-	BATTLE_SCENE_SCRIPT._battle_speed_index = battle_speed_index
+	# possible. SaveSystem reads the same class.
+	BattleSpeed.index = battle_speed_index
 	settings_changed.emit("battle_speed", battle_speed)
 	print("[SETTINGS] Default battle speed set to %.2fx" % battle_speed)
 	_persist_settings()
