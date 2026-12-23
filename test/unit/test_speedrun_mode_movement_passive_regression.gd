@@ -31,7 +31,7 @@ func test_movement_path_consults_helper() -> void:
 	var src := _read(PLAYER_PATH)
 	assert_true(src.contains("_party_movement_speed_bonus()"),
 		"OverworldPlayer movement path must consult _party_movement_speed_bonus")
-	assert_true(src.contains("base_speed *= move_bonus"),
+	assert_true(src.contains("base_speed *= _walk_bonus"),
 		"the bonus must MULTIPLY base_speed (not replace it)")
 
 
