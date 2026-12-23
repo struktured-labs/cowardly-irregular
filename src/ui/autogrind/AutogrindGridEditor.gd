@@ -2204,7 +2204,7 @@ func _on_rename_cancelled() -> void:
 ## chain -- ui_accept's arm takes Enter, ui_cancel's takes Escape -- so the token GOES with no pad.
 ## Same helper name and shape as the autobattle editor's, so the two legends cannot drift apart.
 func _pad_only_token(action: String, label: String) -> String:
-	if Input.get_connected_joypads().is_empty():
+	if RealPads.none():
 		return ""
 	return "  %s:%s" % [InputProfileManager.hint_for_action(action), label]
 

@@ -45,7 +45,7 @@ static func confirm_glyph(device_name: String = "") -> String:
 
 ## The pad's share of a hint, empty with no pad so a keyboard player is not shown a cap they do not have.
 static func confirm_pad_segment(device_name: String = "") -> String:
-	if device_name == "" and Input.get_connected_joypads().is_empty():
+	if device_name == "" and RealPads.none():
 		return ""
 	return "%s / " % confirm_glyph(device_name)
 

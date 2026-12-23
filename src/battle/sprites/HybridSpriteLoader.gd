@@ -768,11 +768,29 @@ static func victory_fps(frame_count: int, base_fps: float) -> float:
 	return minf(base_fps, float(frame_count) / MIN_SEC)
 
 
+## Where the TV build keeps its trimmed strips (tools/android/pack_party.gd); empty everywhere else, so the PNG is read.
+static var packs_root: String = "res://tv_frames/" if OS.has_feature("android") else ""
+## Battle sheets the TV had to read whole, each named once in the log: a real run shows whether the originals can leave the APK.
+static var pack_misses: Dictionary = {}
+
+
+## The trimmed strip for a sheet, or null. The packer decides which sheets get one; idle and walk never do.
+static func packed_strip(sheet_path: String) -> SpriteFrames:
+	if packs_root == "":
+		return null
+	var path := packs_root + sheet_path.trim_prefix("res://") + ".res"
+	return load(path) as SpriteFrames if ResourceLoader.exists(path) else null
+
+
 static func dressed_fps(base_fps: float, sheet_path: String, base_sheet: String, frames: int, frame_width: int) -> float:
 	if sheet_path == base_sheet or frames <= 0 or frame_width <= 0:
 		return base_fps
 	if not ResourceLoader.exists(base_sheet):
 		return base_fps
+	# The count is all this needs, so never load a full base sheet the TV has trimmed.
+	var base_pack := packed_strip(base_sheet)
+	if base_pack != null:
+		return retimed_fps(base_fps, frames, base_pack.get_frame_count(&"default"))
 	var base_tex := load(base_sheet) as Texture2D
 	if base_tex == null:
 		return base_fps
@@ -803,13 +821,11 @@ static func _load_external_sheet(sheet_data: Dictionary, job_id: String) -> Spri
 		if not ResourceLoader.exists(sheet_path):
 			continue
 
-		# TV packs trim transparent borders losslessly. The artist sheet is
-		# still authoritative for dressed variants and non-TV Android builds.
-		var packed: SpriteFrames
-		if OS.has_feature("android") and sheet_path == base_sheet and anim_name not in ["idle", "walk"]:
-			var path := "res://tv_frames/" + sheet_path.trim_prefix("res://") + ".res"
-			if ResourceLoader.exists(path):
-				packed = load(path) as SpriteFrames
+		# TV packs trim transparent borders losslessly, costumes included; a sheet with no pack is read whole.
+		var packed: SpriteFrames = packed_strip(sheet_path)
+		if packed == null and packs_root != "" and anim_name not in ["idle", "walk"] and not pack_misses.has(sheet_path):
+			pack_misses[sheet_path] = true
+			print("[SPRITES] TV pack missing, reading the whole sheet: ", sheet_path)
 		var texture: Texture2D
 		var frame_count: int
 		if packed:

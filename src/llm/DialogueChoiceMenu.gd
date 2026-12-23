@@ -49,7 +49,7 @@ var cancellable: bool = true
 static func pad_token(action: String, device_name: String = "") -> String:
 	if InputProfileManager == null:
 		return ""
-	if device_name == "" and Input.get_connected_joypads().is_empty():
+	if device_name == "" and RealPads.none():
 		return ""
 	var cap: String = str(InputProfileManager.glyph_for_action(action, device_name))
 	if cap == "" or cap == "?":
