@@ -684,8 +684,21 @@ func build_command_menu_items_with_targets(combatant: Combatant) -> Array:
 		"data": null,
 		"turnless": true,
 	})
+	# Speed is a raw pad face or the backtick key; a TV remote has neither.
+	if KeyLabel.remote_only():
+		items.append({
+			"id": "battle_speed",
+			"label": _speed_row_label(),
+			"tooltip": "One step faster; after the fastest it starts again at the slowest. Costs no turn.",
+			"data": null,
+			"turnless": true,
+		})
 
 	return items
+
+
+func _speed_row_label() -> String:
+	return "Speed: %s" % _scene.BATTLE_SPEED_LABELS[_scene._battle_speed_index]
 
 
 ## Formula Sight — the Scriptweaver's `show_formulas` meta_effect. The row keeps its "~N dmg"; the
@@ -1738,6 +1751,11 @@ func _cycle_formation_in_place() -> void:
 func _on_win98_turnless_row(item_id: String, _item_data: Variant) -> void:
 	if item_id == "cycle_formation":
 		_cycle_formation_in_place()
+	elif item_id == "battle_speed":
+		_scene._toggle_battle_speed()
+		var menu = _scene.active_win98_menu
+		if menu and is_instance_valid(menu):
+			menu.rename_item("battle_speed", _speed_row_label())
 
 
 func _on_win98_defer_requested() -> void:
