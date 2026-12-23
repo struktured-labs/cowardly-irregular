@@ -61,7 +61,7 @@ The Bard (she) is the one who listens. She narrates, scores the disaster, and re
 6. **No exposition.** A Muse never explains what a Muse is. The Bard may, once per world, and badly.
 7. **They never beg and never lose.** When they leave, it is their decision.
 
-## 5. Roster (8)
+## 5. Roster (8, plus two on the way)
 
 All drafts. Each status uses an effect that already exists in `data/abilities.json`.
 **Candidate statuses** are this doc's phase-0 brainstorm. **In game** is what `data/muses.json` applies on main @ 32739df15 (v3.33.875): one status per Muse. The music lane chose it, and only Dolce, Brava, Glissy and Basso can answer a petition today. Read `data/muses.json`, not this column, when they disagree.
@@ -101,6 +101,37 @@ A Muse arrives because it was asked, plays to be admired, and leaves because it 
 - **The joke in each is timing, not size.** At 4x and above, keep the arrival and the play beat and drop the leaving business.
 - **A Muse is never hit, hurt or pushed.** Its targets react to the mood (they droop, sit up, slip); nothing travels from the Muse to them like a projectile.
 - **Costumes come later.** One cast in its W1 look serves every world until the art is approved. Only Brava's W2 sequins and W3 brass goggles are written so far; the other seven are the story lane's to write first.
+
+### The solo is hers (2026-12-23)
+
+struktured: "if its a guitar solo muse then a guitar should be riffing hard in the song". So a Muse comes for the instrument that is taking the song over, holding that instrument, and never for one she isn't holding.
+
+| Lead in the song | Who comes | Note |
+|---|---|---|
+| Bells, celesta | Dolce | |
+| Drums | Stacc | |
+| Brass | Brava | |
+| Bass | Basso | |
+| Piano | Rubato, at the piano | |
+| **Bowed strings** | **Rubato, with a cello** | Second instrument, second sheet: the same moth, hugging a cello taller than they are |
+| Choir | Tutti | |
+| **Guitar** | **Sforza (new)** | |
+| **Synth** | **Ostina (new)** | |
+| **A rest** | **Caesura** | Her solo is the song stopping: a bar or more where nearly everything drops out. She strikes as it goes quiet |
+| Slide whistle, trombone | Glissy | Few songs lead with one, so she mostly comes for the Bard's Riff |
+| Other winds | nobody yet | One track; better nobody than the wrong Muse |
+
+| New Muse | Personality | Domain | Look | Instrument | Candidate statuses |
+|---|---|---|---|---|---|
+| **Sforza** | Short fuse, huge heart, cannot do anything quietly | Slammed Doors & Last Words | Small shaggy goat on two legs, fringe over the eyes, one boot up on a rock | Battered steel-strung guitar, too big for her | `attack_down` or `fear` (foes) |
+| **Ostina** | Obsessive, serene, sure you'll agree if she says it again | Same Thing Again & Lost Afternoons | Snail whose spiral shell lights up coil by coil, a row of keys along its rim | Her own shell. In W1 people call it an organ, for want of a word | `charm` or `pacify` (foes) |
+
+| | Comes on | Plays | Leaves |
+|---|---|---|---|
+| **Sforza** | Kicks in from the edge, lands boot-first | Head down, whole body in the strum, looks up only for the last chord | Drops the last chord, turns, is gone before it fades |
+| **Ostina** | Already gliding when you notice her | Barely moves; the light runs round her shell, one coil a beat | Glides on, still playing, as if she never stopped |
+
+Draft captions, W1-safe. Sforza: "Sforza kicks the door in. The foes forget their lines." Ostina: "Ostina says it again. And again. The foes start to agree."
 
 ## 6. Story hooks (Phase 1, low scope, nothing built yet)
 
