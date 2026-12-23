@@ -25,6 +25,10 @@ var _polish_tween: Tween = null
 const POPUP_Z := 98
 
 
+func _enter_tree() -> void:
+	_live += 1
+
+
 func _ready() -> void:
 	z_index = POPUP_Z
 	_start_pos = position
@@ -104,7 +108,7 @@ func _create_label() -> void:
 	_label.modulate = color
 	add_child(_label)
 
-	if is_critical:
+	if is_critical and _live <= GLOW_CROWD:
 		_add_crit_glow(text, color)
 
 	_stagger_in()
@@ -115,6 +119,10 @@ func _create_label() -> void:
 	elif is_heal:
 		_heal_bounce_effect()
 
+
+## With more popups than this on screen a crit skips its halo: four extra copies of its text that nobody can pick out of the pile.
+const GLOW_CROWD := 6
+static var _live: int = 0
 
 const BASE_PX := 3
 const BIG_PX := 4
@@ -225,6 +233,7 @@ func _heal_bounce_effect() -> void:
 
 
 func _exit_tree() -> void:
+	_live = maxi(0, _live - 1)
 	if _flash_tween and _flash_tween.is_valid():
 		_flash_tween.kill()
 	_flash_tween = null

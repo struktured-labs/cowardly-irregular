@@ -77,6 +77,8 @@ static func _bound_rows() -> String:
 ## The reference body. Static so a test can pin the VALUE without building a scene tree,
 ## and so callers can render it into their own container if they'd rather not use ours.
 static func build_text() -> String:
+	if KeyLabel.remote_only():
+		return _remote_text()
 	# Guarded because test bootstrap and very early init can reach here before the
 	# autoload exists; the fallback letters are only ever seen in that window.
 	return TitleScreen.build_confirm_cancel_rows(
@@ -125,6 +127,38 @@ optional story conversations. These are flavor, not required.
 - Visit inns to heal and save your progress
 - Check the Bestiary and World Map from the pause menu
 """
+
+
+## A TV remote has OK, Back and four arrows; the rest of what it can do is a row in some menu, so this says which.
+static func _remote_text() -> String:
+	return """[b][color=yellow]YOUR REMOTE[/color][/b]
+[color=lime]Arrows[/color]   Walk, and move through menus
+[color=lime]OK[/color]       Confirm, talk, open
+[color=lime]Back[/color]     Go back. While walking: open the menu (party, items, quests, save, settings)
+         Twice quickly in a cutscene: skip it. While autogrinding: stop
+
+[b][color=yellow]IN BATTLE[/color][/b]
+[color=lime]%s[/color]    Advance: queue the highlighted action. Back takes the last one off, OK commits
+[color=lime]%s[/color]     On an ability: zoom in to read it
+Defer, Auto, Formation and Speed are rows in the battle menu.
+
+[b][color=yellow]IN THE MENU[/color][/b]
+Party Chat (when someone has something to say), Auto-Heal, Auto Rules and Autogrind are rows there.
+To run without holding a button: Settings, then Dash: Always On.
+
+[b][color=yellow]BATTLE SYSTEM (CTB)[/color][/b]
+[color=white]AP (Action Points)[/color] range from -4 to +4.
+  [color=lime]Defer[/color]: skip your turn. Gain +1 AP, take less damage.
+  [color=cyan]Advance[/color]: queue extra actions. Each costs 1 AP.
+    Queue up to %d actions, or %d at a full bank (+%d AP): the last one is free.
+
+[b][color=yellow]AUTOBATTLE[/color][/b]
+This game is designed to be automated! Menu, then Auto Rules:
+  IF [condition] THEN [action]
+Rules are checked top-to-bottom. First match wins.
+
+[color=gray]Repeat and the full battle log need a gamepad. Connect one and this page shows its buttons.[/color]
+""" % [Win98Menu.REMOTE_ADVANCE, AbilityZoom.REMOTE_HINT, BattleManager.ADVANCE_CAP, BattleManager.FULL_BANK_ACTIONS, BattleManager.FULL_BANK_AP]
 
 
 func _ready() -> void:
@@ -179,7 +213,8 @@ func _ready() -> void:
 
 ## The whole body, in ONE place, so the build and the rebuild cannot print different things.
 func _content_text() -> String:
-	return build_text() + "\n[color=gray]%s / Escape to close[/color]" % _close_glyph()
+	var close := KeyLabel.escape_name() if KeyLabel.remote_only() else "%s / Escape" % _close_glyph()
+	return build_text() + "\n[color=gray]%s to close[/color]" % close
 
 
 ## ⚠️ KEEPS THE READING POSITION, AND THE REASON IS NARROWER THAN I FIRST WROTE. I claimed

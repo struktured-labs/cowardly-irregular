@@ -99,6 +99,8 @@ func show_count(n: int) -> void:
 ## "💬 <button> Party Chat (n)", the button DERIVED for the player's device: the frozen "[L]" removed at tick 470 was
 ## wrong per family (button 9 is L, LB or L1), and dropping it left a no-mouse player no way to learn it.
 static func text_for(n: int, device_name: String = "") -> String:
+	if device_name == "" and KeyLabel.remote_only():
+		return "💬 Party Chat (%d) in the menu" % n
 	var key := chat_button(device_name)
 	if key == "":
 		return "💬 Party Chat (%d)" % n

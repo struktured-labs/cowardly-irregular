@@ -130,7 +130,7 @@ static func _glyph_size(n: int) -> float:
 	return 9.0 + 1.5 * float(n)
 
 
-## The opaque bounds of a frame, in that frame's pixels. Cached per texture; the whole frame if unreadable.
+## The opaque bounds of a frame, in that frame's pixels. Cached per picture (picture_key); the whole frame if unreadable.
 ## TWIN, deliberately not shared: HybridSpriteLoader.figure_rect(sheet_path) answers the same
 ## question from a SHEET PATH and falls back to an EMPTY rect, because an absent sheet has no
 ## bounds to guess. This one takes a LIVE TEXTURE and falls back to the whole frame, because a
@@ -144,17 +144,45 @@ static func figure_rect_of(tex: Texture2D) -> Rect2:
 	if OS.has_feature("android") and tex.has_meta("figure_rect"):
 		var bounds: Rect2 = tex.get_meta("figure_rect")
 		return bounds if bounds.has_area() else Rect2(Vector2.ZERO, tex.get_size())
-	var key: int = tex.get_instance_id()
-	if _figure_cache.has(key):
-		return _figure_cache[key]
+	var known: Variant = recall(_figure_cache, tex)
+	if known != null:
+		return known
 	var rect := Rect2(Vector2.ZERO, tex.get_size())
 	var img: Image = tex.get_image()
 	if img != null and not img.is_empty():
 		var used: Rect2i = img.get_used_rect()
 		if used.size.x > 0 and used.size.y > 0:
 			rect = Rect2(used)
-	_figure_cache[key] = rect
+	remember(_figure_cache, tex, rect)
 	return rect
+
+
+## Which picture a texture shows: sheet path, region and size. Every battle builds new AtlasTextures over the same sheets, so
+## an instance id missed every time, and a freed texture's id can come back on another one. "" = made in code, no path.
+static func picture_key(tex: Texture2D) -> String:
+	var atlas := tex as AtlasTexture
+	if atlas == null:
+		return "" if tex.resource_path == "" else "%s|%s" % [tex.resource_path, tex.get_size()]
+	if atlas.atlas == null or atlas.atlas.resource_path == "":
+		return ""
+	return "%s|%s|%s" % [atlas.atlas.resource_path, atlas.region, atlas.get_size()]
+
+
+## What `cache` holds for this picture, or null. A texture with no path is known by itself only, and only while it lives.
+static func recall(cache: Dictionary, tex: Texture2D) -> Variant:
+	var key := picture_key(tex)
+	if key != "":
+		return cache.get(key)
+	var held: Array = cache.get(tex.get_instance_id(), [])
+	return held[1] if not held.is_empty() and (held[0] as WeakRef).get_ref() == tex else null
+
+
+static func remember(cache: Dictionary, tex: Texture2D, value: Variant) -> void:
+	var key := picture_key(tex)
+	if key != "":
+		cache[key] = value
+	else:
+		cache[tex.get_instance_id()] = [weakref(tex), value]
 
 
 func is_active() -> bool:
