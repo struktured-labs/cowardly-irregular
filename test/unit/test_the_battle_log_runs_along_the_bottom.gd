@@ -223,3 +223,15 @@ func test_a_name_the_strip_would_cover_moves_up_and_back() -> void:
 	_strip().visible = false
 	_scene._lift_name_above_strip(enemy, null, plate, plate)
 	assert_almost_eq(plate.position.y, home, 0.01, "with no strip it goes home")
+
+
+## cowir-deploy's catch in the 200% shot: "Rogue attacks Slime for 38 damage! C…".
+func test_a_critical_is_still_read_at_the_largest_text() -> void:
+	GameState.text_size_scale = 2.0
+	_scene._fit_input_hint_bar()
+	_scene.log_message("Rogue attacks [color=red]Slime[/color] for [color=yellow]38[/color] damage! [color=orange]CRITICAL![/color]")
+	_state(false)
+	assert_eq(_strip().shown_lines().back(), "Rogue attacks Slime for 38 damage! CRITICAL!", "the whole line shows")
+	var px: int = _strip()._rows[1].get_theme_font_size("normal_font_size")
+	assert_gte(px, int(TextScale.scaled(BattleLogStrip.BASE_PX) * 0.75), "and stays large (%d px)" % px)
+	assert_eq(BattleLogStrip.px_for(LONG, _strip()._font(), 32, 700.0), 32, "a line that would not fit even so keeps its size and is cut")

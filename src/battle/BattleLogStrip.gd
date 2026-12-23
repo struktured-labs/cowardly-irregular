@@ -176,11 +176,22 @@ func _fill(lines: int, px: int, width: float) -> void:
 		if not row.visible:
 			continue
 		row.custom_minimum_size.y = _row_height(px)
-		for key in [&"normal_font_size", &"bold_font_size", &"italics_font_size"]:
-			row.add_theme_font_size_override(key, px)
 		var at: int = first + i
-		row.text = fit_line(_events[at], _font(), px, room) if at >= 0 else ""
+		var line: String = _events[at] if at >= 0 else ""
+		var own_px := px_for(line, _font(), px, room)
+		for key in [&"normal_font_size", &"bold_font_size", &"italics_font_size"]:
+			row.add_theme_font_size_override(key, own_px)
+		row.text = fit_line(line, _font(), own_px, room)
 		row.modulate.a = AGE_ALPHA[lines - 1 - i]
+
+
+## A line a little too long for a large Text Size gives up some size before it loses its end: "CRITICAL!" comes last.
+static func px_for(bbcode: String, font: Font, px: int, room: float) -> int:
+	var text := plain(bbcode)
+	for p in range(px, maxi(BASE_PX, ceili(px * 0.75)) - 1, -1):
+		if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, p).x <= room:
+			return p
+	return px
 
 
 static func plain(bbcode: String) -> String:
