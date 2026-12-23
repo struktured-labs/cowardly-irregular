@@ -3,7 +3,8 @@
   "title": "Fragment: The Sword Knows",
   "world": 1,
   "trigger": "arbiter_medieval_defeated",
-  "background": "prologue_forest",
+  "background": "cave_entrance",
+  "live_backdrop": true,
   "location": "grimhollow_mine_gate",
   "description": "Found at Grimhollow's mine gate, where the Arbiter fell. A piece of steel holds the shape of a blade that no longer exists. Brief, precise — the way she spoke.",
   "steps": [

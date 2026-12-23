@@ -126,3 +126,18 @@ func test_leaving_early_blocks_nothing_and_loses_nothing() -> void:
 	loop.free()
 	GameState.game_constants = consts
 	GameState.story_flags = flags
+
+
+## The fragment is found where the fight was, and the king is met in the castle: the backdrop is the place itself. The Theater has no such place.
+func test_a_live_backdrop_is_the_place_and_a_replay_shows_the_still() -> void:
+	var d = load("res://src/cutscene/CutsceneDirector.gd").new()
+	add_child_autofree(d)
+	for id in ["fragment_warden", "fragment_tempo", "fragment_arbiter", "fragment_curator", "chapter9"]:
+		var scene: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/cutscenes/world1_%s.json" % id))
+		d._replay = false
+		assert_true(d._wants_live_backdrop(scene), "%s shows where the player stands" % id)
+		d._replay = true
+		assert_false(d._wants_live_backdrop(scene), "%s shows its still in the Theater" % id)
+		assert_true(d._try_load_backdrop_image(scene), "and has one")
+	d._replay = false
+	assert_false(d._wants_live_backdrop({"background": "throne_room"}), "CONTROL: a scene that does not ask keeps its still")

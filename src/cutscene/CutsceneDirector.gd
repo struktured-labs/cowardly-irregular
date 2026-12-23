@@ -384,7 +384,7 @@ func play_cutscene(cutscene_id: String, replay: bool = false) -> void:
 		var cn = data.get("conscript_nearby", null)
 		_conscript_spec = cn if cn is Dictionary else ({} if cn == null else {"radius": CONSCRIPT_RADIUS_DEFAULT})
 		_begin_staging(_scene_spawns_party_puppet(data))
-	elif not _try_load_backdrop_image(data):
+	elif _wants_live_backdrop(data) or not _try_load_backdrop_image(data):
 		await _capture_background()
 
 	# Fade out current music before cutscene begins (smooth transition).
@@ -454,7 +454,7 @@ func play_cutscene_from_data(cutscene_id: String, data: Dictionary, replay: bool
 		var cn = data.get("conscript_nearby", null)
 		_conscript_spec = cn if cn is Dictionary else ({} if cn == null else {"radius": CONSCRIPT_RADIUS_DEFAULT})
 		_begin_staging(_scene_spawns_party_puppet(data))
-	elif not _try_load_backdrop_image(data):
+	elif _wants_live_backdrop(data) or not _try_load_backdrop_image(data):
 		await _capture_background()
 
 	# Same entry fade as play_cutscene — keep the two entry points in sync.
@@ -2522,6 +2522,11 @@ func _has_exploited_systems() -> bool:
 ## =====================
 ## BACKGROUND MANAGEMENT
 ## =====================
+
+## `live_backdrop`: the place the player stands in is the backdrop. A Theater replay stands in no such place, so it shows the authored still.
+func _wants_live_backdrop(data: Dictionary) -> bool:
+	return bool(data.get("live_backdrop", false)) and not _replay
+
 
 func _try_load_backdrop_image(data: Dictionary) -> bool:
 	"""Load the cutscene's backdrop still, assets/cutscene_backdrops/<background>.png.
