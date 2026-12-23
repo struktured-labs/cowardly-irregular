@@ -29,7 +29,12 @@ func after_each() -> void:
 
 
 func _tone() -> AudioStream:
-	return AudioStreamGenerator.new()
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	var silence := PackedByteArray()
+	silence.resize(4410)
+	wav.data = silence
+	return wav
 
 
 func _click() -> bool:
