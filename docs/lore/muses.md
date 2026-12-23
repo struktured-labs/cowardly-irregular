@@ -114,8 +114,9 @@ struktured: "i didnt literally ask for a guitar UNLESS the song has a guitar its
 | Guitar | *Proposed:* Sforza (new) | |
 | Synth | *Proposed:* Ostina (new) | |
 | A rest | *Proposed:* Caesura | Her solo is the song stopping: a bar or more where nearly everything drops out. She strikes as it goes quiet |
-| Slide whistle, trombone | Glissy | Few songs lead with one, so she is a rare visitor until the measured table says otherwise |
-| Other winds | nobody yet | One track; better nobody than the wrong Muse |
+| Slide whistle, trombone | Glissy | |
+| Flute and other whistles | *Proposed:* Glissy | A slide whistle is the flute's disreputable cousin. The first measured table has `battle_slime` led by a flute throughout (provisional, not confirmed by ear) |
+| Reeds (clarinet, sax, oboe) | nobody yet | Better nobody than the wrong Muse |
 
 | Proposed Muse | Personality | Domain | Look | Instrument | Candidate statuses |
 |---|---|---|---|---|---|
