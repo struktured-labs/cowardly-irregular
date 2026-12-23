@@ -73,6 +73,17 @@ if [ "${1:-}" = "--selftest" ]; then
     ok "...and the cache is whole again" "$(cmp -s "$T/short" "$(cached)/voice_b.ogg" && echo short || echo whole)" whole
     v="$(ls "$(cached)"/VERIFIED_*)"; head -2 "$v" > "$T/two"; cp "$T/two" "$v"
     go; ok "a record that misses a clip is not believed" "$r $(marks)" "0 decoded"
+    # The two cowir-deploy built (38027): a damaged record beside a damaged clip.
+    for how in garbled doubled; do
+        d="$(cached)"; v="$(ls "$d"/VERIFIED_*)"; cp "$T/short" "$d/voice_b.ogg"
+        if [ "$how" = garbled ]; then sed 's/^.*voice_b\.ogg$/@@ not a checksum @@/' "$v" > "$T/bad"
+        else { command grep -v 'voice_b\.ogg$' "$v"; command grep 'voice_a\.ogg$' "$v"; } > "$T/bad"; fi
+        ok "CONTROL: the $how record still has three lines" "$(wc -l < "$T/bad")" 3
+        cp "$T/bad" "$v"
+        go; ok "a $how record beside a cut-short clip is not believed" "$r $(marks) $(cmp -s "$T/short" "$T/p/tmp/web_audio/voice_32k_24000/voice_b.ogg" && echo short || echo whole)" "0 decoded whole"
+    done
+    AUDIO_DECODE_TOL_S=9 go; ok "a looser tolerance is another gate" "$r $(marks)" "0 decoded"
+    rm -f "$(cached)"/VERIFIED_*; AUDIO_DECODE_TOL_S=9 go; go; ok "...and its record does not vouch for a normal run" "$r $(marks)" "0 decoded"
     echo '# a stricter gate' >> "$T/p/tools/check_audio_decodes.sh"
     go; ok "a changed gate judges a cached tier afresh" "$r $(said 'restored 3') $(marks)" "0 yes decoded"
     go; ok "...once" "$r $(marks)" "0 not decoded"
@@ -125,18 +136,23 @@ _CACHE_DIR="${_CACHE_ROOT}/voice_${KBPS}k_${AR}_${_key}"
 # a cached tier is the same bytes that already passed. The vouch is the sha256 of every clip AS
 # CHECKED, written only after both gates pass; a restore is believed only when every byte still
 # matches. Its name carries a hash of both gates' code, so a changed gate judges every tier afresh.
-_GATES="$(cat "$0" "$(dirname "$0")/check_audio_decodes.sh" | sha256sum | cut -c1-16)"
+# The tolerance gate 1 is run with is part of the gate: a loose run's record must not vouch for a normal one.
+_GATES="$( { cat "$0" "$(dirname "$0")/check_audio_decodes.sh"; echo "tol=${AUDIO_DECODE_TOL_S:-}"; } | sha256sum | cut -c1-16)"
 _VOUCH="$_CACHE_DIR/VERIFIED_${_GATES}"
+_sums() { ( cd "$OUT_DIR" && sha256sum -- *.ogg ) > "$1"; }
 _VERIFIED=0
 if [ -d "$_CACHE_DIR" ] && [ "$(find "$_CACHE_DIR" -name '*.ogg' | wc -l)" -eq "$TOTAL" ]; then
     cp -a "$_CACHE_DIR"/*.ogg "$OUT_DIR/"
     if [ -s "$_VOUCH" ]; then
-        if [ "$(wc -l < "$_VOUCH")" -eq "$TOTAL" ] && ( cd "$OUT_DIR" && sha256sum -c - ) < "$_VOUCH" >/dev/null 2>&1; then
+        # Sums taken again and compared whole, never `sha256sum -c`: -c skips a garbled line and exits 0,
+        # and a line counted twice hides a missing one (cowir-deploy 38027).
+        if _sums "$OUT_DIR.sums" && cmp -s "$OUT_DIR.sums" "$_VOUCH"; then
             _VERIFIED=1
         else
             echo "[web-voice] the cached tier no longer matches what was checked — discarding it" >&2
             rm -rf "$_CACHE_DIR" "$OUT_DIR"; mkdir -p "$OUT_DIR"
         fi
+        rm -f "$OUT_DIR.sums"
     fi
 fi
 if [ -d "$_CACHE_DIR" ] && [ "$(find "$OUT_DIR" -name '*.ogg' | wc -l)" -eq "$TOTAL" ]; then
@@ -208,7 +224,7 @@ if [ ! -d "$_CACHE_DIR" ]; then
 fi
 # From OUT_DIR, the bytes the gates judged: a short copy into the cache then fails its next restore.
 if [ "$_VERIFIED" -eq 0 ] && [ -d "$_CACHE_DIR" ]; then
-    ( cd "$OUT_DIR" && sha256sum -- *.ogg ) > "$_VOUCH.part" && mv "$_VOUCH.part" "$_VOUCH" \
+    _sums "$_VOUCH.part" && mv "$_VOUCH.part" "$_VOUCH" \
         || { rm -f "$_VOUCH.part"; echo "[web-voice] note: could not record the check — the next run decodes again" >&2; }
 fi
 
