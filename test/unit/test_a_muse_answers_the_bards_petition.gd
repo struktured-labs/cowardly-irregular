@@ -155,7 +155,7 @@ func test_the_song_picks_the_muse_and_the_spell_does_not() -> void:
 func test_a_song_no_muse_holds_brings_nobody() -> void:
 	MuseSystem.enabled_override = 1
 	MuseSystem.forced_roll = 0.0
-	for lead in ["synth", "guitar", "strings", "organ"]:
+	for lead in MusicMechanics.table()["no_muse_holds"]:
 		MusicMechanics.forced_lead = lead
 		await _sing("bard", "riff")
 	assert_eq(_answers, [], "no Muse comes for an instrument she is not holding")

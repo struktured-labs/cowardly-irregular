@@ -246,7 +246,7 @@ func test_cameo_effects_land_through_the_one_muse_path() -> void:
 	assert_true(hero.active_buffs.any(func(b): return str(b.get("stat")) == "attack"), "Brava: a real attack buff, not an inert status")
 	BattleManager.apply_music_cameo(MusicMechanics.muse_for_instrument("piano"))
 	assert_gt(hero.current_hp, 100, "Rubato heals")
-	BattleManager.apply_music_cameo(MusicMechanics.muse_for_instrument("winds"))
+	BattleManager.apply_music_cameo(MusicMechanics.muse_for_instrument("flute"))
 	assert_true(foe.has_status("blind"), "Glissy blinds the foes")
 	BattleManager.enemy_party = [boss]
 	BattleManager.apply_music_cameo(MuseSystem.muse("caesura"))
