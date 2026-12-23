@@ -243,8 +243,13 @@ func test_keep_music_defaults_off_for_every_other_scene() -> void:
 	## then crossfades to the town theme via music_after, instead of a restart when the scene ends.
 	## The three W1 masterite beats joined 2026-12-01: each names its fight's own theme and goes straight into
 	## that fight, so restoring the village bed at the end restarted the theme from 0 under the battle flash.
+	## world1_chapter4 joined 2026-12-23: it no longer plays the Warden's farewell song, whom nobody has fought yet; the party
+	## steps out of the cave onto the overworld, and the overworld's own bed carries on.
+	## demo_end joined 2026-12-23: the card stands on World 2's live street, with the street's own bed.
 	assert_eq(opted, [
+			"demo_end.json",
 			"world1_arbiter_encounter.json",
+			"world1_chapter4.json",
 			"world1_curator_encounter.json",
 			"world1_eldertree_npcs.json",
 			"world1_frosthold_npcs.json",
