@@ -1112,7 +1112,7 @@
     ],
     "exp_reward": 214,
     "gold_reward": 120,
-    "steal": {"common": "holy_water", "rare": "steel_sword"},
+    "steal": {"common": "ether", "rare": "steel_sword"},
     "drop_table": [
       {
         "item": "dark_crystal",
@@ -3798,7 +3798,7 @@
     ],
     "exp_reward": 275,
     "gold_reward": 160,
-    "steal": {"common": "power_drink", "rare": "warriors_belt"},
+    "steal": {"common": "power_drink", "rare": "steel_sword"},
     "drop_table": [
       {
         "item": "masterite_shard",
