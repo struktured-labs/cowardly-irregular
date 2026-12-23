@@ -266,7 +266,7 @@ func _apply_instructions(instructions: Label) -> void:
 		## once _route derives; left inverted it would resurface the defect on an unbound action.
 		_route("ui_accept", "X"), _route("ui_cancel", "Z"), _route("ui_menu", "Enter"), _skip_route()]
 	# A TV remote has no Start or Tab; its OK on the last character confirms.
-	if KeyLabel.tv_remote and Input.get_connected_joypads().is_empty():
+	if KeyLabel.remote_only():
 		instructions.text = "[↑↓] Option  [←→] Change  [%s] Next Char  [%s] Back" % [
 			_route("ui_accept", "X"), _route("ui_cancel", "Z")]
 	## In the pixel face the six routes are 720 px wide at 100%, and the panel is 620: the last two drew 120 px past its
@@ -1149,14 +1149,14 @@ func _confirm_creation() -> void:
 ## `key` is now a FALLBACK for an action with no key event, never the answer.
 func _route(action: String, key: String) -> String:
 	var kb: String = InputProfileManager.first_key_label(action, key)
-	if Input.get_connected_joypads().is_empty():
+	if RealPads.none():
 		return kb
 	var pad: String = InputProfileManager.hint_for_action(action)
 	return "%s/%s" % [kb, pad] if pad != "" and pad != kb else kb
 
 
 func _skip_route() -> String:
-	if Input.get_connected_joypads().is_empty():
+	if RealPads.none():
 		return "Tab"
 	var pad: String = InputProfileManager.button_name_for_index(JOY_BUTTON_Y)
 	return "Tab/%s" % pad if pad != "" else "Tab"

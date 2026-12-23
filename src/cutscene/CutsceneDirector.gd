@@ -96,7 +96,7 @@ static func skip_prompt_text(device_name: String = "") -> String:
 
 ## The pad's share of the prompt, empty with no pad — Esc already names the keyboard hold.
 static func _cancel_pad_segment(device_name: String) -> String:
-	if device_name == "" and Input.get_connected_joypads().is_empty():
+	if device_name == "" and RealPads.none():
 		return ""
 	var glyph := "B"
 	if InputProfileManager:
