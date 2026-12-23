@@ -94,6 +94,10 @@ A Muse arrives because it was asked, plays to be admired, and leaves because it 
 | **Tutti** | Three abreast, in step; the off-model one a step behind | All together, claps between phrases, the odd one half a beat out | Join hands and bow; the odd one bows last |
 | **Caesura** | Simply present | One strike. Then nothing, wing to beak, until it has rung out | Closes an invisible book, and is not there |
 
+- **She plays the song that is playing** (struktured, 2026-12-23: "the muse ABSOLUTELY must correlate with the song"). She lands on a beat, moves on the beat, and her phrase is on her own instrument in the track's key. A Muse does not bring her own tune; she has opinions about yours.
+  - A petitioned Muse is chosen by the Bard's song and then plays along with the battle's.
+  - Off-beat jokes stay jokes against the beat: Stacc leaves a beat early, Rubato holds one beat too long, Tutti's odd one lands on the half beat, Caesura strikes once on the beat and lets the rest go by.
+  - With no beat to follow, she plays to herself.
 - **The joke in each is timing, not size.** At 4x and above, keep the arrival and the play beat and drop the leaving business.
 - **A Muse is never hit, hurt or pushed.** Its targets react to the mood (they droop, sit up, slip); nothing travels from the Muse to them like a projectile.
 - **Costumes come later.** One cast in its W1 look serves every world until the art is approved. Only Brava's W2 sequins and W3 brass goggles are written so far; the other seven are the story lane's to write first.
