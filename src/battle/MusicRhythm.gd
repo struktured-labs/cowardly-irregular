@@ -179,9 +179,9 @@ const SOLO_RUN_GAP_S := 3.0
 
 
 ## Where the next fight should pick a song up, given where the last one left it (both in stream seconds, so danger's speed-up
-## doesn't matter). On a beat; a passage that was cut off, or would start within the lead-in, is given back whole from two
-## bars before it. 0.0 = from the top: no solos, a drifting tempo, or too near the end.
-static func resume_point(row: Dictionary, left_at_s: float, length_s: float, lead_in_s: float = 2.0) -> float:
+## doesn't matter). On a beat. A passage that was cut off, or is less than lead_in_s away, is given back whole with lead_in_s
+## before it, because a Muse can only be booked from round 2. 0.0 = from the top: no solos, a drifting tempo, or too near the end.
+static func resume_point(row: Dictionary, left_at_s: float, length_s: float, lead_in_s: float = 12.0) -> float:
 	var solos: Array = row.get("solos", [])
 	var bpm := float(row.get("bpm", 0.0))
 	if solos.is_empty() or bpm <= 0.0 or not bool(row.get("steady", false)) or left_at_s <= 0.0:
@@ -197,7 +197,7 @@ static func resume_point(row: Dictionary, left_at_s: float, length_s: float, lea
 		var enters: float = float(solo.get("pickup", solo.get("start", INF)))
 		if run_start >= 0.0 and enters - run_end >= SOLO_RUN_GAP_S:
 			if at > run_enters - lead_in_s and left_at_s < run_end:
-				at = run_start - beat * float(row.get("beats_per_bar", 4)) * 2.0
+				at = run_start - ceilf((lead_in_s + run_start - run_enters) / beat) * beat
 				break
 			run_start = -1.0
 		if solo.is_empty():
