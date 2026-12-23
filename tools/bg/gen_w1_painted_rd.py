@@ -210,7 +210,7 @@ def castle(still: Image.Image, town: Image.Image, drop: int) -> Image.Image:
         for y in range(25, 58):
             for x in range(158, 212):
                 r, g, b = src[x, y]
-                if r > g + 2 and r > b + 20 and 0 <= y + drop < H and open_air(x, y + drop):
+                if r > g - 3 and r > b + 4 and 0 <= y + drop < H and open_air(x, y + drop):
                     px[f * W + x, y + drop] = (*snes((r, g, b)), 255)
         top = 27 + drop
         for y in range(max(0, top - 7), top + 1):
