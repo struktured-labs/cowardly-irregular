@@ -5,7 +5,7 @@ extends GutTest
 ## THE GAP THIS CLOSES: AreaTransition.gd validates `target_map == ""` and
 ## nothing else. A typo'd but non-empty id passes, reaches GameLoop's map
 ## dispatch, misses every arm, and hits the default:
-##     _:  exploration_scene = OverworldSceneRes.instantiate()
+##     _:  exploration_scene = _map_resource("OverworldSceneRes").instantiate()
 ## So a mistyped door does NOT fade to nothing — it silently dumps the
 ## player on the overworld. No warning, no error. It LOOKS like it worked,
 ## which is worse than the empty-target failure it's siblings with.
@@ -182,5 +182,5 @@ func test_the_default_arm_is_still_the_silent_overworld_fallback() -> void:
 	var arm := src.find("\n\t\t_:", at)
 	assert_gt(arm, at, "default arm present")
 	var tail: String = src.substr(arm, 400)
-	assert_true(tail.contains("OverworldSceneRes.instantiate()"),
+	assert_true(tail.contains("_map_resource(\"OverworldSceneRes\").instantiate()"),
 		"default still falls back to the overworld — the reason an unresolvable id is invisible rather than fatal")

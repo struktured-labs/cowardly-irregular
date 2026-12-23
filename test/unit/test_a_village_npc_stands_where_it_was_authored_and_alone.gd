@@ -251,7 +251,9 @@ func _router_village_arms() -> int:
 		return 0
 	var re := RegEx.new()
 	re.compile('(?m)^\t\t"([a-z0-9_]+_village)":')
-	return re.search_all(src.substr(at, 9000)).size()
+	# The whole function: a 9000-character window lost the last village when a line above it grew.
+	var end := src.find("\nfunc ", at + 1)
+	return re.search_all(src.substr(at, end - at)).size()
 
 ## This file stands up a map, whose `_ready` calls `play_area_music` — so it writes
 ## `_current_area`, `_current_world_suffix` and `_music_playing` without naming any of them.
