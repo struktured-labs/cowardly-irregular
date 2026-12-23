@@ -60,11 +60,18 @@ func test_the_anvil_grows_as_the_player_walks_up_to_it() -> void:
 
 
 func test_a_sound_without_a_place_keeps_its_own_pan() -> void:
-	assert_false(_event("chicken_cluck").has("at"), "CONTROL: the hens have no coop on the map yet")
-	var here: Dictionary = _heard_from(Vector2(5, 5), "chicken_cluck")
-	var there: Dictionary = _heard_from(Vector2(40, 30), "chicken_cluck")
-	assert_eq(here["pan"], there["pan"])
-	assert_eq(here["volume_db"], there["volume_db"])
+	var ev := {"keys": ["chicken_cluck"], "pan": [0.3, 0.3], "vol_db": [-9.0, -9.0]}
+	for tile in [Vector2(5, 5), Vector2(40, 30)]:
+		_scape.listener_override = tile * TILE
+		_scape.fired.clear()
+		_scape._fire(ev)
+		assert_almost_eq(float(_scape.fired[0]["pan"]), 0.3, 0.001)
+		assert_almost_eq(float(_scape.fired[0]["volume_db"]), -9.0, 0.001)
+
+
+func test_the_hens_are_with_farmer_aldwick() -> void:
+	assert_gt(float(_heard_from(Vector2(6, 4), "chicken_cluck")["pan"]), 0.4)
+	assert_lt(float(_heard_from(Vector2(23, 15), "chicken_cluck")["pan"]), -0.4, "from the square they are to the left")
 
 
 ## The village is about to be rebuilt: a smithy that moves must take its anvil along.
