@@ -29,7 +29,8 @@ for _f in "$@"; do
         echo "[gd-check] $_f: no such file" >&2; _FAIL=1; continue
     fi
     _OUT=$(XDG_DATA_HOME="$_XDG" timeout 180 godot --headless --check-only -s "$_f" 2>&1) || true
-    if printf '%s\n' "$_OUT" | command grep -aqE 'SCRIPT ERROR|Parse Error'; then
+    # A here-string, not a pipe: under pipefail a pipe can miss the match, and here a miss prints "ok".
+    if command grep -aqE 'SCRIPT ERROR|Parse Error' <<<"$_OUT"; then
         printf '  %-44s PARSE ERROR\n' "$_f"
         printf '%s\n' "$_OUT" | command grep -aE 'SCRIPT ERROR|Parse Error' | head -3 | sed 's/^/      /'
         _FAIL=1
