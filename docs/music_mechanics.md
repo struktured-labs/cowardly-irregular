@@ -29,18 +29,21 @@ A Muse shows up in one of two ways:
 - **Cameo (music lane):** at round start the battle track's lead-instrument family may bring its Muse on its own
   (`instrument_muse` in `data/music_mechanics.json`).
 
+The family is cowir-music's measured lead, never the label in `battle_moods.json`. No row, low confidence, or a family no
+Muse holds (synth, guitar, strings) = nobody comes.
+
 At most one Muse per battle, drop-ins and petitions together (`cameo_max_per_battle`).
 
 | Muse | Brought by family | Effect (`status`, PROVISIONAL) | Line |
 |---|---|---|---|
 | Dolce | bells | party regen, 2 turns | cowir-story |
 | Brava | brass | party attack buff ×1.15, 2 turns | cowir-story |
-| Glissy | synth, guitar | blind all foes, 2 turns | placeholder |
+| Glissy | winds | blind all foes, 2 turns | placeholder |
 | Basso | bass | foes defense ×0.85, 2 turns | placeholder |
 | Stacc | drums | foes speed ×0.85, 2 turns | placeholder |
-| Rubato | piano, strings | party heal 10% max HP | placeholder |
+| Rubato | piano | party heal 10% max HP | placeholder |
 | Tutti | choir | party magic buff ×1.15, 2 turns | placeholder |
-| Caesura | winds | silence all foes, 2 turns | placeholder |
+| Caesura | nobody yet | silence all foes, 2 turns | placeholder |
 
 A status Muse aimed at a boss lowers its defense instead. `attack_up` / `magic_up` / `defense_down` / `speed_down` are
 real buffs and debuffs, not inert status labels.
