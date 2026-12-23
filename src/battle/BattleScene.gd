@@ -10638,7 +10638,7 @@ func _beat_popup_position(combatant: Combatant, box: Vector2) -> Vector2:
 const MUSIC_CAMEO_SHOW_SEC := 2.4
 const MUSIC_CAMEO_FONT_PX := 16  # the engine default it drew at before it followed Text Size, so 100% is unchanged
 
-func _on_muse_answered(muse_id: String, _targets: Array) -> void:
+func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	var muse: Dictionary = MuseSystem.muse(muse_id)
 	if muse.is_empty():
 		return
@@ -10669,3 +10669,63 @@ func _on_muse_answered(muse_id: String, _targets: Array) -> void:
 	tw.tween_interval(MUSIC_CAMEO_SHOW_SEC)
 	tw.tween_property(panel, "modulate:a", 0.0, 0.4)
 	tw.tween_callback(panel.queue_free)
+	_stage_muse(muse, targets, panel)
+
+
+## The Muse on the field, one at most for each side. No sheet, turbo or the grind console leaves the banner alone. Nothing here waits or holds the fight.
+var _muse_cameos: Dictionary = {}
+
+func _stage_muse(muse: Dictionary, targets: Array, banner: Control) -> void:
+	var for_party: bool = str(muse.get("target", "party")) != "enemies"
+	if turbo_mode or autogrind_console_mode or is_instance_valid(_muse_cameos.get(for_party)):
+		return
+	var sheet: SpriteFrames = MuseCameo.frames_for(str(muse.get("id", "")))
+	if sheet == null:
+		return
+	var side: Array = party_sprite_nodes if for_party else enemy_sprite_nodes
+	var home := Vector2(size.x * (0.72 if for_party else 0.28), size.y * 0.5)
+	var standing: Array = side.filter(func(s): return is_instance_valid(s) and s.visible)
+	if not standing.is_empty():
+		home = Vector2.ZERO
+		for s in standing:
+			home += s.get_meta("home_position", s.position) / float(standing.size())
+	var audience: Array = []
+	for c in targets:
+		if not is_instance_valid(c):
+			continue
+		var s: Node2D = _get_combatant_sprite(c)
+		if s != null and is_instance_valid(s):
+			audience.append({"sprite": s, "animator": _get_combatant_animator(c)})
+	var cameo := MuseCameo.new()
+	cameo.name = "MuseCameo"
+	cameo.avoid = _muse_blocks.bind(weakref(banner))
+	cameo.menu_rect = _open_menu_rect
+	_muse_cameos[for_party] = cameo
+	add_child(cameo)
+	cameo.setup(str(muse.get("id", "")), sheet, for_party, _chosen_scale() > 0.625, Rect2(Vector2(0, 30), size - Vector2(0, 70)), home, audience)
+
+
+func _open_menu_rect() -> Rect2:
+	var m: Variant = active_win98_menu
+	return Rect2(m.position, m.size) if is_instance_valid(m) and m.visible else Rect2()
+
+
+## What a Muse should not stand on: fighters, the panels, her own banner, and most of all the open menu.
+func _muse_blocks(banner: WeakRef) -> Array:
+	var out: Array = []
+	for s in party_sprite_nodes + enemy_sprite_nodes:
+		if is_instance_valid(s) and s.visible:
+			var fig: Rect2 = AdvanceAuraClass.figure_rect_in_sprite(s, &"idle")
+			out.append({"rect": Rect2(s.get_meta("home_position", s.position) + fig.position, fig.size), "weight": 1.0})
+	var ui := get_node_or_null("UI")
+	if ui != null:
+		for c in ui.get_children():
+			if c is PanelContainer and c.is_visible_in_tree():
+				out.append({"rect": c.get_global_rect(), "weight": 3.0})
+	var b: Control = banner.get_ref()
+	if b != null:
+		out.append({"rect": Rect2(b.position, b.size), "weight": 3.0})
+	var menu := _open_menu_rect()
+	if menu.has_area():
+		out.append({"rect": menu, "weight": 6.0})
+	return out

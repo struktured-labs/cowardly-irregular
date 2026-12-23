@@ -1,0 +1,199 @@
+extends GutTest
+
+## struktured, 2026-12-23: "no muse art? lol thats like half the point". A Muse was a banner of text. With a sheet she now comes on, plays for her side and leaves,
+## and she must never become part of the fight: not a sprite the battle counts, not a hold, not something a grind collects.
+
+const PARTY_MUSE := "dolce"
+const FOE_MUSE := "glissy"
+const ROW := {"frame_width": 128, "frame_height": 128, "fps": 6, "animations": {"idle": {"start": 0, "end": 1}, "play": {"start": 2, "end": 3}}}
+
+var _scene: Control
+var _speed: float
+
+
+class Busy:
+	extends Node
+	var running := true
+	func one_shot_running() -> bool:
+		return running
+
+
+func _sheet_texture(cells: int = 4) -> Texture2D:
+	var img := Image.create(128 * cells, 128, false, Image.FORMAT_RGBA8)
+	img.fill(Color.WHITE)
+	return ImageTexture.create_from_image(img)
+
+
+func before_each() -> void:
+	_speed = Engine.time_scale
+	MuseCameo._frames = {}
+	for id in MuseSystem.roster():
+		MuseCameo._frames[id] = MuseCameo.cut(_sheet_texture(), ROW)
+	_scene = load("res://src/battle/BattleScene.gd").new()
+	add_child_autofree(_scene)
+	await get_tree().process_frame
+	_scene.size = Vector2(1280, 720)
+
+
+func after_each() -> void:
+	Engine.time_scale = _speed
+	MuseCameo._frames = {}
+
+
+func _cameos() -> Array:
+	return _scene.get_children().filter(func(c): return c is MuseCameo and not c.is_queued_for_deletion())
+
+
+func _alone(id: String, quick: bool = false, audience: Array = []) -> MuseCameo:
+	var m := MuseCameo.new()
+	add_child_autofree(m)
+	m.set_process(false)
+	m.setup(id, MuseCameo._frames[id], str(MuseSystem.muse(id).get("target", "party")) != "enemies", quick, Rect2(0, 30, 1280, 650), Vector2(900, 360), audience)
+	return m
+
+
+func test_every_muse_comes_on_plays_and_is_gone() -> void:
+	assert_eq(MuseSystem.roster().size(), 8, "CONTROL: the whole roster")
+	for id in MuseSystem.roster():
+		var m := _alone(id)
+		m.advance(MuseCameo.ARRIVE + 0.01)
+		var seen := 0
+		for i in 14:
+			assert_eq(m.beat(m.t)[0], "play", "CONTROL: %s is playing at %.2f s" % [id, m.t])
+			assert_eq(m.figure.animation, &"play", "%s plays her instrument" % id)
+			seen += 1 if m.figure.modulate.a >= 1.0 and m.figure.position == Vector2.ZERO else 0
+			m.advance(0.1)
+		assert_eq(seen, 14, "%s stands in plain sight for the whole play beat" % id)
+		m.advance(2.0)
+		assert_true(m.is_queued_for_deletion(), "%s leaves by herself, so a grind collects none" % id)
+
+
+func test_a_muse_in_battle_is_no_fighter() -> void:
+	var hold: float = BattleManager.presentation_hold
+	_scene._on_muse_answered(PARTY_MUSE, [])
+	assert_eq(_cameos().size(), 1, "she is on the field")
+	assert_eq(_scene.party_sprite_nodes.size() + _scene.enemy_sprite_nodes.size(), 0, "and in neither list the battle indexes its fighters by")
+	assert_eq(BattleManager.presentation_hold, hold, "nothing waits for her")
+	assert_true(_scene.get_children().any(func(c): return c is PanelContainer and str(c.name).begins_with("MusicCameoBanner")), "her banner is still the caption")
+
+
+func test_no_sheet_leaves_the_banner_alone() -> void:
+	MuseCameo._frames[PARTY_MUSE] = null
+	_scene._on_muse_answered(PARTY_MUSE, [])
+	assert_eq(_cameos().size(), 0, "no art, no figure")
+	assert_true(_scene.get_children().any(func(c): return c is PanelContainer and str(c.name).begins_with("MusicCameoBanner")), "the banner shows as it always has")
+
+
+func test_one_muse_a_side() -> void:
+	_scene._on_muse_answered(PARTY_MUSE, [])
+	_scene._on_muse_answered("brava", [])
+	assert_eq(_cameos().size(), 1, "a second Muse for the same side gets the banner only")
+	_scene._on_muse_answered(FOE_MUSE, [])
+	assert_eq(_cameos().size(), 2, "one for the other side may join")
+
+
+func test_speed_picks_the_version() -> void:
+	_scene._on_muse_answered(PARTY_MUSE, [])
+	assert_false(_cameos()[0].short, "CONTROL: the full turn at the default speed")
+	Engine.time_scale = 1.0
+	_scene._on_muse_answered(FOE_MUSE, [])
+	assert_true(_cameos()[1].short, "at 4x she keeps the arrival and the tune and drops the rest")
+	_scene._muse_cameos.clear()
+	_scene.turbo_mode = true
+	_scene._on_muse_answered(PARTY_MUSE, [])
+	assert_eq(_cameos().size(), 2, "turbo gets the banner only")
+	_scene.turbo_mode = false
+	_scene.autogrind_console_mode = true
+	_scene._on_muse_answered(PARTY_MUSE, [])
+	assert_eq(_cameos().size(), 2, "so does the grind console")
+
+
+func test_a_crits_hitlag_does_not_pass_for_a_slow_speed() -> void:
+	_scene._hitlag_base_scale = 1.0
+	_scene._hitlag_depth = 1
+	Engine.time_scale = 0.1
+	_scene._on_muse_answered(PARTY_MUSE, [])
+	assert_true(_cameos()[0].short, "he chose 4x; the 80 ms after a crit must not give the long version")
+	_scene._hitlag_depth = 0
+
+
+func test_battle_speed_does_not_rush_her() -> void:
+	var m := _alone(PARTY_MUSE)
+	Engine.time_scale = 4.0
+	m._process(0.4)
+	assert_almost_eq(m.t, 0.1, 0.001, "0.4 battle seconds at 16x is 0.1 on the wall, the clock her caption runs on")
+
+
+func test_she_finds_a_clear_spot() -> void:
+	var stage := Rect2(0, 30, 1280, 650)
+	var home := Vector2(800, 360)
+	var box := Vector2(128, 128)
+	var free: Vector2 = MuseCameo.choose_spot(stage, home, box, [])
+	assert_lt(free.distance_to(home + Vector2(0, 64)), 70.0, "CONTROL: with nothing in the way she stands by her side")
+	var wall := Rect2(600, 200, 400, 300)
+	var at: Vector2 = MuseCameo.choose_spot(stage, home, box, [{"rect": wall, "weight": 1.0}])
+	var r := Rect2(at - Vector2(64, 128), box)
+	assert_false(r.intersects(wall), "she stands clear of whoever is there: %s" % r)
+	assert_true(stage.encloses(r), "and on the screen: %s" % r)
+
+
+func test_she_steps_clear_when_the_menu_opens() -> void:
+	var m := MuseCameo.new()
+	add_child_autofree(m)
+	m.set_process(false)
+	var open := [Rect2()]
+	m.menu_rect = func() -> Rect2: return open[0]
+	m.avoid = func() -> Array: return [{"rect": open[0], "weight": 6.0}] if open[0].has_area() else []
+	m.setup(PARTY_MUSE, MuseCameo._frames[PARTY_MUSE], true, false, Rect2(0, 30, 1280, 650), Vector2(700, 360), [])
+	open[0] = Rect2(m._spot - Vector2(100, 160), Vector2(210, 200))
+	for i in 10:
+		m.advance(0.1)
+	var r := Rect2(m.position - Vector2(64, 128), Vector2(128, 128))
+	assert_false(r.intersects(open[0]), "a cameo can roll just before the command menu opens; she moved off it: %s vs %s" % [r, open[0]])
+
+
+func test_her_audience_sways_and_is_put_back() -> void:
+	var s := Node2D.new()
+	add_child_autofree(s)
+	var busy := Node2D.new()
+	add_child_autofree(busy)
+	var swing := Busy.new()
+	add_child_autofree(swing)
+	var gone := Node2D.new()
+	var m := _alone(FOE_MUSE, false, [{"sprite": s, "animator": null}, {"sprite": busy, "animator": swing}, {"sprite": gone, "animator": null}])
+	gone.free()
+	m.advance(MuseCameo.ARRIVE + MuseCameo.PLAY * 0.5)
+	assert_ne(s.skew, 0.0, "the foe she plays at sags")
+	assert_eq(busy.skew, 0.0, "one in the middle of a swing is left alone")
+	assert_eq(s.position, Vector2.ZERO, "a reaction never moves anyone")
+	m.advance(5.0)
+	assert_eq(s.skew, 0.0, "and is upright again when she has gone")
+
+
+func test_a_muse_freed_early_lets_her_audience_go() -> void:
+	var s := Node2D.new()
+	add_child_autofree(s)
+	var m := _alone(FOE_MUSE, false, [{"sprite": s, "animator": null}])
+	m.advance(MuseCameo.ARRIVE + MuseCameo.PLAY * 0.5)
+	assert_ne(s.skew, 0.0, "CONTROL: the foe is sagging")
+	m.free()
+	assert_eq(s.skew, 0.0, "a battle that ends mid-tune leaves nobody bent")
+
+
+func test_a_bad_row_is_refused_not_drawn_wrong() -> void:
+	assert_not_null(MuseCameo.cut(_sheet_texture(), ROW), "CONTROL: a good row cuts")
+	assert_null(MuseCameo.cut(_sheet_texture(3), ROW), "a row past the sheet's edge")
+	assert_null(MuseCameo.cut(_sheet_texture(), {"animations": {"idle": {"start": 0, "end": 1}}}), "no play animation")
+	assert_null(MuseCameo.cut(null, ROW), "no picture")
+
+
+## The day the art lands this judges it: every row in the manifest must cut, or that Muse silently stays a banner.
+func test_every_muse_sheet_in_the_manifest_can_be_used() -> void:
+	MuseCameo._frames = {}
+	var rows: Dictionary = SpriteList.at(MuseCameo.MANIFEST).get(MuseCameo.SECTION, {})
+	if rows.is_empty():
+		pending("no muse_sheets yet; this arm judges the first one")
+		return
+	for id in rows:
+		assert_true(MuseSystem.roster().has(id), "%s is on the roster" % id)
+		assert_not_null(MuseCameo.frames_for(id), "%s's sheet cuts into idle and play" % id)

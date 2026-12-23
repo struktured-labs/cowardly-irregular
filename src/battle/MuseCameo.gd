@@ -1,0 +1,299 @@
+class_name MuseCameo
+extends Node2D
+
+## #502: a Muse on the battlefield. She arrives, plays for her side, and leaves because she has decided to (docs/lore/muses.md, "Stage business").
+## BattleScene._on_muse_answered makes one beside its banner; with no sheet there is only the banner. She is never a fighter: not in the sprite lists, never hit, never a hold.
+## Everything is a function of wall-clock seconds, like the banner, so battle speed and hitlag cannot rush or freeze her.
+
+const MANIFEST := "res://data/sprite_manifest.json"
+const SECTION := "muse_sheets"
+const ARRIVE := 0.45
+const PLAY := 1.5
+const LEAVE := 0.75
+## 4x and faster: the arrival and the play beat stay, the leaving business goes (cowir-story).
+const SHORT_ARRIVE := 0.12
+const SHORT_PLAY := 0.6
+const SHORT_LEAVE := 0.15
+const SPOT_STEP := 64.0
+const NOTES := 5
+const NOTE_LIFE := 0.9
+const PARTY_INK := Color(1.0, 0.86, 0.42)
+const FOE_INK := Color(0.78, 0.6, 1.0)
+const REACT_TILT := 0.055
+
+static var _frames: Dictionary = {}
+
+var muse_id: String = ""
+var for_party: bool = true
+var short: bool = false
+var figure: AnimatedSprite2D = null
+var t: float = 0.0
+## Returns the open command menu's rect, or an empty one.
+var menu_rect: Callable = Callable()
+## Returns the [{rect, weight}] she should not stand on.
+var avoid: Callable = Callable()
+var _stage: Rect2 = Rect2(0, 0, 1280, 720)
+var _audience: Array = []
+var _home: Vector2 = Vector2.ZERO
+var _spot: Vector2 = Vector2.ZERO
+var _facing: float = 1.0
+var _menu_seen: Rect2 = Rect2()
+
+
+## Her idle and play frames from the muse_sheets row, or null when she has no usable sheet yet.
+static func frames_for(id: String) -> SpriteFrames:
+	if _frames.has(id):
+		return _frames[id]
+	var out: SpriteFrames = null
+	var row: Variant = (SpriteList.at(MANIFEST).get(SECTION, {}) as Dictionary).get(id, null)
+	if row is Dictionary:
+		var path: String = str((row as Dictionary).get("path", ""))
+		if ResourceLoader.exists(path):
+			out = cut(load(path) as Texture2D, row)
+		if out == null:
+			push_warning("[MUSE] %s's sheet is unusable; only her banner shows: %s" % [id, path])
+	_frames[id] = out
+	return out
+
+
+## Cuts one row of frames by the same start/end shape monster_sheets uses. Null unless both idle and play are there.
+static func cut(tex: Texture2D, row: Dictionary) -> SpriteFrames:
+	var w := int(row.get("frame_width", 128))
+	var h := int(row.get("frame_height", 128))
+	if tex == null or w <= 0 or h <= 0:
+		return null
+	var anims: Dictionary = row.get("animations", {})
+	var sf := SpriteFrames.new()
+	for anim in ["idle", "play"]:
+		if not (anims.get(anim, null) is Dictionary):
+			return null
+		var first := int(anims[anim].get("start", 0))
+		var last := int(anims[anim].get("end", first))
+		if first < 0 or last < first or (last + 1) * w > tex.get_width() or h > tex.get_height():
+			return null
+		sf.add_animation(anim)
+		sf.set_animation_speed(anim, float(row.get("fps", 6)))
+		for i in range(first, last + 1):
+			var cell := AtlasTexture.new()
+			cell.atlas = tex
+			cell.region = Rect2(i * w, 0, w, h)
+			sf.add_frame(anim, cell)
+	return sf
+
+
+## Where she stands (her feet): the clearest place for `box` on the stage, near `home`. Overlap costs most, distance breaks ties.
+static func choose_spot(stage: Rect2, home: Vector2, box: Vector2, blocks: Array) -> Vector2:
+	var best := home
+	var best_cost := INF
+	var y := stage.position.y + box.y
+	while y <= stage.end.y:
+		var x := stage.position.x + box.x * 0.5
+		while x <= stage.end.x - box.x * 0.5:
+			var r := Rect2(x - box.x * 0.5, y - box.y, box.x, box.y)
+			var cost := Vector2(x, y - box.y * 0.5).distance_to(home) / 700.0
+			for b in blocks:
+				var over: Rect2 = r.intersection(b["rect"])
+				if over.has_area():
+					cost += float(b.get("weight", 1.0)) * over.get_area() / (box.x * box.y) * 4.0
+			if cost < best_cost:
+				best_cost = cost
+				best = Vector2(x, y)
+			x += SPOT_STEP
+		y += SPOT_STEP
+	return best
+
+
+## `audience`: [{sprite, animator}] of those she touched. `home`: the middle of the side she helps.
+func setup(id: String, sheet: SpriteFrames, helps_party: bool, quick: bool, stage: Rect2, home: Vector2, audience: Array) -> void:
+	muse_id = id
+	for_party = helps_party
+	short = quick
+	_stage = stage
+	_home = home
+	_audience = audience
+	z_index = 45
+	figure = AnimatedSprite2D.new()
+	figure.sprite_frames = sheet
+	figure.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	figure.animation = &"idle"
+	figure.offset = Vector2(0, -_box().y * 0.5)
+	add_child(figure)
+	_take_spot()
+	position = _spot
+	advance(0.0)
+
+
+func total() -> float:
+	return (SHORT_ARRIVE + SHORT_PLAY + SHORT_LEAVE) if short else (ARRIVE + PLAY + LEAVE)
+
+
+## "arrive", "play", "leave" or "gone" at second `at`, with how far through it is.
+func beat(at: float) -> Array:
+	var a := SHORT_ARRIVE if short else ARRIVE
+	var p := SHORT_PLAY if short else PLAY
+	var l := SHORT_LEAVE if short else LEAVE
+	if at < a:
+		return ["arrive", at / a]
+	if at < a + p:
+		return ["play", (at - a) / p]
+	if at < a + p + l:
+		return ["leave", (at - a - p) / l]
+	return ["gone", 1.0]
+
+
+func _process(delta: float) -> void:
+	advance(delta / maxf(Engine.time_scale, 0.01))
+
+
+func advance(sec: float) -> void:
+	t += sec
+	var now := beat(t)
+	if now[0] == "gone":
+		_settle_audience()
+		queue_free()
+		return
+	_step_clear_of_the_menu()
+	position = position.lerp(_spot, clampf(sec * 8.0, 0.0, 1.0))
+	_pose(str(now[0]), float(now[1]))
+	_react(str(now[0]), float(now[1]))
+	queue_redraw()
+
+
+## A cameo can roll just before the command menu opens; she walks clear of it rather than play behind it.
+func _step_clear_of_the_menu() -> void:
+	if not menu_rect.is_valid():
+		return
+	var m: Rect2 = menu_rect.call()
+	if m == _menu_seen:
+		return
+	_menu_seen = m
+	if m.has_area() and m.intersects(Rect2(_spot - Vector2(_box().x * 0.5, _box().y), _box())):
+		_take_spot()
+
+
+func _take_spot() -> void:
+	var blocks: Array = avoid.call() if avoid.is_valid() else []
+	_spot = choose_spot(_stage, _home, _box(), blocks)
+	if absf(_home.x - _spot.x) > 1.0:
+		_facing = signf(_home.x - _spot.x)
+	elif not for_party:
+		_facing = -1.0
+
+
+func _box() -> Vector2:
+	var sf := figure.sprite_frames
+	return sf.get_frame_texture(&"idle", 0).get_size() if sf != null else Vector2(128, 128)
+
+
+## The three beats, each in her own manner. Sheets face right; `back` is the wing she comes from, behind her.
+func _pose(what: String, k: float) -> void:
+	var back := -_facing
+	var off := Vector2.ZERO
+	var tilt := 0.0
+	var alpha := 1.0
+	var face := _facing
+	if what == "arrive":
+		var e := ease(k, 0.4)
+		alpha = clampf(k * 3.0, 0.0, 1.0)
+		if not short:
+			match muse_id:
+				"dolce":
+					off.y = -70.0 * (1.0 - e)
+				"rubato":
+					off = Vector2(back * 40.0 * (1.0 - e), -50.0 * (1.0 - e) + sin(k * TAU * 2.0) * 5.0)
+				"brava":
+					var h := clampf((k - 0.35) / 0.65, 0.0, 1.0)  # she waits until everyone is looking
+					alpha = 1.0 if h > 0.0 else 0.0
+					off = Vector2(back * 60.0 * (1.0 - h), -sin(h * PI) * 46.0)
+				"basso":
+					off = Vector2(back * 54.0 * (1.0 - k), -absf(sin(k * PI * 2.0)) * 4.0)
+				"glissy":
+					off.x = back * 110.0 * (1.0 - e) + _facing * sin(k * PI) * 26.0
+				"tutti":
+					off = Vector2(back * 64.0 * (1.0 - k), -absf(sin(k * PI * 3.0)) * 8.0)
+				"stacc", "caesura":
+					pass  # suddenly, or simply, there
+				_:
+					off = Vector2(back * 50.0 * (1.0 - e), -sin(k * PI) * 26.0)
+	elif what == "leave":
+		alpha = 1.0 - clampf((k - 0.6) / 0.4, 0.0, 1.0)
+		if not short:
+			var go := clampf((k - 0.45) / 0.55, 0.0, 1.0)
+			var bow := sin(clampf(k / 0.45, 0.0, 1.0) * PI)
+			match muse_id:
+				"dolce":
+					off.y = -60.0 * go
+					tilt = bow * 0.18
+				"stacc":
+					alpha = 1.0 if k < 0.3 else 0.0  # gone a beat too early, mid-bow
+					tilt = bow * 0.3
+				"brava":
+					tilt = absf(sin(clampf(k / 0.8, 0.0, 1.0) * TAU)) * 0.32  # and a second bow nobody asked for
+				"basso":
+					tilt = bow * 0.1
+					face = _facing if go <= 0.0 else back
+					off = Vector2(back * 50.0 * go, -absf(sin(go * PI * 2.0)) * 4.0)
+				"glissy":
+					tilt = -go * 0.5
+					off.x = back * 120.0 * go
+				"rubato":
+					face = back if k < 0.25 or k > 0.5 else _facing  # turns to go, turns back, then goes
+					off = Vector2(back * 40.0 * go, -40.0 * go)
+				"caesura":
+					pass
+				_:
+					tilt = bow * 0.25
+					off.x = back * 50.0 * go
+	figure.position = off
+	figure.rotation = tilt * _facing
+	figure.modulate.a = alpha
+	figure.flip_h = face < 0.0
+	var anim: StringName = &"play" if what == "play" else &"idle"
+	figure.animation = anim
+	var n := figure.sprite_frames.get_frame_count(anim)
+	var step := int(t * figure.sprite_frames.get_animation_speed(anim))
+	# Caesura strikes once and lets it ring; everyone else keeps playing.
+	figure.frame = mini(int(k * n * 2.0), n - 1) if muse_id == "caesura" and what == "play" else step % n
+
+
+## Those she plays for sway to it; the foes she plays at sag. A tilt only: position, scale and tint belong to the fight.
+func _react(what: String, k: float) -> void:
+	var much := clampf(minf(k, 1.0 - k) * 5.0, 0.0, 1.0) if what == "play" else 0.0
+	for a in _audience:
+		var s: Variant = a.get("sprite")
+		if not is_instance_valid(s):
+			continue
+		var an: Variant = a.get("animator")
+		var busy: bool = is_instance_valid(an) and an.one_shot_running()
+		(s as Node2D).skew = 0.0 if busy else much * REACT_TILT * (sin(t * TAU * 1.6) if for_party else 1.0)
+
+
+func _settle_audience() -> void:
+	for a in _audience:
+		if is_instance_valid(a.get("sprite")):
+			(a["sprite"] as Node2D).skew = 0.0
+	_audience = []
+
+
+func _exit_tree() -> void:
+	_settle_audience()
+
+
+## Notes rise from the instrument and fade above her. None travels to a target: a Muse never strikes.
+func _draw() -> void:
+	var now := beat(t)
+	if figure == null or now[0] == "arrive" or now[0] == "gone":
+		return
+	var began := SHORT_ARRIVE if short else ARRIVE
+	var span := SHORT_PLAY if short else PLAY
+	var ink := PARTY_INK if for_party else FOE_INK
+	var count := 1 if muse_id == "caesura" else (2 if short else NOTES)
+	for i in count:
+		var age := (t - began - span * float(i) / float(count)) / NOTE_LIFE
+		if age <= 0.0 or age >= 1.0:
+			continue
+		var at := Vector2(_facing * 22.0 + sin(age * 5.0 + i * 1.9) * 10.0 + (i % 3 - 1) * 14.0, -_box().y * 0.62 - age * 56.0)
+		var c := Color(ink, minf(1.0, (1.0 - age) * 2.0))
+		draw_circle(at, 4.5, c)
+		draw_line(at + Vector2(4, 0), at + Vector2(4, -15), c, 2.0)
+		draw_line(at + Vector2(4, -15), at + Vector2(10, -10), c, 2.0)
