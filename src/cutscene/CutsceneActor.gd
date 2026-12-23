@@ -36,6 +36,7 @@ const EMOTE_GLYPHS: Dictionary = {
 }
 
 var actor_id: String = ""
+var job: String = ""
 var _sprite: Sprite2D
 var _frames: Dictionary = {}
 ## The frame this actor's sheet was actually cut at. FRAME_SIZE is the convention; a sheet may differ,
@@ -73,11 +74,9 @@ static func build(id: String, spec: Dictionary) -> CutsceneActor:
 	a.add_child(a._sprite)
 	var sheet_path: String = ""
 	if str(spec.get("kind", "npc")) == "party":
-		# Party puppets wear the current world's form, same resolution as the live player.
-		# (All staged scenes are W1 today; the post-battle cache caveat is filed against
-		# the shelved puppet-ending and bites nothing that exists.)
-		sheet_path = HybridSpriteLoader.job_asset_path(
-			str(spec.get("job", "fighter")), "overworld", HybridSpriteLoader.current_world_suffix())
+		# Party puppets wear the current world's form, like the live player, unless the scene dresses them for another (`wears`: a world number).
+		a.job = str(spec.get("job", "fighter"))
+		sheet_path = dress_path(a.job, int(spec.get("wears", -1)))
 	elif str(spec.get("kind", "npc")) == "monster":
 		# The figure MasteriteEncounter shows on the map, at the two tiles it fills there.
 		sheet_path = MONSTER_SHEET % str(spec.get("monster", ""))
@@ -94,6 +93,22 @@ static func build(id: String, spec: Dictionary) -> CutsceneActor:
 	a.set_facing_name(str(spec.get("facing", "down")))
 	a.z_index = 5
 	return a
+
+
+## A party member's walk sheet as worn in `world` (-1: the world the player is in).
+static func dress_path(job_id: String, world: int = -1) -> String:
+	return HybridSpriteLoader.job_asset_path(job_id, "overworld", HybridSpriteLoader.world_suffix(world))
+
+
+## Puts on the clothes of `world`, keeping place, facing and step. False when this is no party member or there is no such sheet.
+func wear(world: int = -1) -> bool:
+	return job != "" and _load_sheet(dress_path(job, world))
+
+
+## How white the whole figure is, 0 to 1: the moment one set of clothes becomes the other.
+func set_glare(amount: float) -> void:
+	var v: float = 1.0 + clampf(amount, 0.0, 1.0) * 6.0
+	_sprite.modulate = Color(v, v, v, 1.0)
 
 
 ## Slice a 4-row x WALK_FRAMES grid into AtlasTextures keyed "row_col". The frame size is DERIVED

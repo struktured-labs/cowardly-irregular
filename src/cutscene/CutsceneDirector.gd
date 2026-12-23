@@ -559,11 +559,14 @@ func _execute_step(step: Dictionary) -> void:
 			await _step_battle(step)
 		"spawn_actor":
 			_step_spawn_actor(step)
+			await _step_appear(step)
 		"despawn_actor":
 			await _step_fade_actor(step)
 			_step_despawn_actor(step)
 		"kneel":
 			await _step_kneel(step)
+		"change_clothes":
+			await _step_change_clothes(step)
 		"move_actor":
 			await _step_move_actor(step)
 		"face_actor":
@@ -1614,6 +1617,43 @@ func _step_fade_actor(step: Dictionary) -> void:
 	await _await_tween_hold(tween)
 
 
+## `appear` seconds on spawn_actor: the figure comes out of nothing instead of being there. A skip has them there.
+func _step_appear(step: Dictionary) -> void:
+	var a := _get_actor(str(step.get("id", "")))
+	var duration: float = float(step.get("appear", 0.0))
+	if a == null or duration <= 0.0 or _skipping or not a.is_inside_tree():
+		return
+	a.modulate.a = 0.0
+	var tween := a.create_tween()
+	tween.tween_property(a, "modulate:a", 1.0, duration)
+	await _await_tween_hold(tween)
+	if is_instance_valid(a):
+		a.modulate.a = 1.0
+
+
+## {"type":"change_clothes","id":"fighter","world":2,"duration":0.7}: whitens, changes at the brightest, comes back. No `world`: the one they stand in. A skip has them changed.
+func _step_change_clothes(step: Dictionary) -> void:
+	var a := _get_actor(str(step.get("id", "")))
+	if a == null:
+		return
+	var half: float = float(step.get("duration", 0.7)) * 0.5
+	var show: bool = half > 0.0 and not _skipping and a.is_inside_tree()
+	if show:
+		var up := a.create_tween()
+		up.tween_method(a.set_glare, 0.0, 1.0, half)
+		await _await_tween_hold(up)
+	if not is_instance_valid(a):
+		return
+	if not a.wear(int(step.get("world", -1))):
+		push_warning("CutsceneDirector change_clothes: '%s' has nothing to change into" % str(step.get("id", "")))
+	if show and not _skipping:
+		var down := a.create_tween()
+		down.tween_method(a.set_glare, 1.0, 0.0, half)
+		await _await_tween_hold(down)
+	if is_instance_valid(a):
+		a.set_glare(0.0)
+
+
 ## {"type":"kneel","id":"warden","down":true,"duration":0.5}; `down:false` rises. A skip lands on the pose.
 func _step_kneel(step: Dictionary) -> void:
 	var a := _get_actor(str(step.get("id", "")))
@@ -1635,10 +1675,11 @@ func _step_move_actor(step: Dictionary) -> void:
 	if a == null:
 		return
 	var to = step.get("to", null)
-	if not (to is Array and to.size() >= 2):
-		push_warning("CutsceneDirector move_actor: missing 'to' [x,y]")
+	var by = step.get("by", null)  # from where they stand, for a stage placed on the player
+	if not (to is Array and to.size() >= 2) and not (by is Array and by.size() >= 2):
+		push_warning("CutsceneDirector move_actor: missing 'to' [x,y] or 'by' [dx,dy]")
 		return
-	var target := Vector2(float(to[0]), float(to[1]))
+	var target := Vector2(float(to[0]), float(to[1])) if to is Array else a.global_position + Vector2(float(by[0]), float(by[1]))
 	if _skipping:
 		a.global_position = target
 		a.stand()

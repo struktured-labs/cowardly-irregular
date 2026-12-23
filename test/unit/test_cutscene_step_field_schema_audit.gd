@@ -19,10 +19,11 @@ const KNOWN_ONLY_SEMANTIC := "type"
 const STEP_SCHEMA := {
 	# Actor-lifecycle
 	"spawn_actor":   {"required": ["id", "kind"],
-	                  "optional": ["job", "archetype", "monster", "at", "facing", "replace_npc", "at_offset"]},
+	                  "optional": ["job", "archetype", "monster", "at", "facing", "replace_npc", "at_offset", "wears", "appear"]},
 	"despawn_actor": {"required": ["id"], "optional": ["fade"]},
 	"kneel":         {"required": ["id"], "optional": ["down", "duration"]},
-	"move_actor":    {"required": ["id", "to"], "optional": ["speed"]},
+	"move_actor":    {"required": ["id"], "optional": ["to", "by", "speed"]},  # to OR by
+	"change_clothes": {"required": ["id"], "optional": ["world", "duration"]},
 	"face_actor":    {"required": ["id"], "optional": ["dir", "toward"]},
 	"emote":         {"required": ["id", "emote"], "optional": ["duration"]},
 	"hop":           {"required": ["id"], "optional": ["times", "duration"]},
