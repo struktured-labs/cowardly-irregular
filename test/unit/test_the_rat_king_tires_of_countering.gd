@@ -129,9 +129,9 @@ func test_live_reads_the_shared_rule() -> void:
 	var i := src.find("func _trigger_monster_counter(")
 	assert_gt(i, -1, "FLOOR: BattleManager._trigger_monster_counter is gone")
 	var body := src.substr(i, src.find("\nfunc ", i + 10) - i)
-	assert_string_contains(body, "HeadlessBattleResolver.counter_chance(", "live rolls through the shared chance")
-	assert_string_contains(body, "HeadlessBattleResolver.note_counter(", "live records each counter it fires")
-	assert_string_contains(body, "HeadlessBattleResolver.note_counter_miss(", "live records a missed counter roll")
+	assert_string_contains(body, "MonsterCounter.counter_chance(", "live rolls through the shared chance")
+	assert_string_contains(body, "MonsterCounter.note_counter(", "live records each counter it fires")
+	assert_string_contains(body, "MonsterCounter.note_counter_miss(", "live records a missed counter roll")
 	assert_string_contains(body, "\"counter_decay\"", "live reads the monster's counter_decay")
 	assert_string_contains(body, "\"counter_miss_bonus\"", "live reads the monster's miss bonus")
 

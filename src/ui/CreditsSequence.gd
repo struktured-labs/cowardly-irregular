@@ -184,6 +184,19 @@ func _credits_content(world: int) -> Array:
 	rows.append({"text": "Suno · CogVideoX · SDXL + LoRA · IP-Adapter · ControlNet · ElevenLabs",
 		"size": Vector2(13, 24), "color": TEXT_COLOR, "pad": 60})
 
+	# Licence terms, not a courtesy: CC BY needs the author, the link and "adapted". Full notices ship beside the data packs.
+	rows.append({"text": "Voices & Instruments", "size": Vector2(14, 26), "color": DIM_COLOR})
+	rows.append({"text": "Character voices are synthesised (Chatterbox) from adapted recordings in:",
+		"size": Vector2(13, 24), "color": TEXT_COLOR, "pad": 8})
+	rows.append({"text": "CSTR VCTK Corpus 0.92 · Yamagishi, Veaux, MacDonald · University of Edinburgh · doi.org/10.7488/ds/2645",
+		"size": Vector2(12, 22), "color": DIM_COLOR, "pad": 6})
+	rows.append({"text": "LibriTTS-R · Koizumi et al. · openslr.org/141",
+		"size": Vector2(12, 22), "color": DIM_COLOR, "pad": 6})
+	rows.append({"text": "Both CC BY 4.0 · creativecommons.org/licenses/by/4.0",
+		"size": Vector2(12, 22), "color": DIM_COLOR, "pad": 14})
+	rows.append({"text": "Some instrument sounds: FluidR3 GM soundfont · © Frank Wen, Toby Smithe · MIT",
+		"size": Vector2(12, 22), "color": DIM_COLOR, "pad": 60})
+
 	rows.append({"text": "Built with", "size": Vector2(14, 26), "color": DIM_COLOR})
 	rows.append({"text": "Godot 4 · GDScript · Git worktrees · session-intercom",
 		"size": Vector2(13, 24), "color": TEXT_COLOR, "pad": 60})

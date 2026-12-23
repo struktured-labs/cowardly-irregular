@@ -44,21 +44,21 @@
   "objectives": [
     {
       "step": 1,
-      "description": "Diagnose the leak.",
+      "description": "Trace the stutter in the floor, in Node Prime's south-west corner.",
       "type": "custom",
       "required_flag": "quest_world5_allocated_never_freed_leak_diagnosed",
       "flag_on_complete": "quest_world5_allocated_never_freed_leak_diagnosed"
     },
     {
       "step": 2,
-      "description": "Find where remember_all() came from — and why.",
+      "description": "Find out what keeps making that call. There's a process table close by.",
       "type": "custom",
       "required_flag": "quest_world5_allocated_never_freed_origin_found",
       "flag_on_complete": "quest_world5_allocated_never_freed_origin_found"
     },
     {
       "step": 3,
-      "description": "Choose: free the memory, or build an archive before letting go.",
+      "description": "Choose, back at the district: free the memory, or archive it before letting go.",
       "type": "custom",
       "choices": [
         {
