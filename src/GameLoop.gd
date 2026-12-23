@@ -5526,11 +5526,6 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 	if SoundManager and SoundManager.has_method("set_night_ambience"):
 		SoundManager.set_night_ambience(night_now and outdoor_scene)
 
-	# Pre-warm common area sprites in background (deferred to not block scene setup)
-	# Procedural stand-ins cost seconds on TV even when artist sheets win.
-	if not OS.has_feature("android"):
-		call_deferred("_prewarm_area_sprites")
-
 	# Fire the gated story cutscene ON the freshly-built map (see top-of-function note) — director owns state/locks from here; finish path light-resumes via _resume_exploration_after_cutscene.
 	if pending_story_cutscene != "":
 		_play_story_cutscene(pending_story_cutscene)
@@ -5715,60 +5710,6 @@ func _prewarm_battle_sprites(enemies: Array) -> void:
 		print("[PREWARM] Pre-warming sprite cache: %d monsters, %d party members" % [monster_ids.size(), party_jobs.size()])
 		load("res://src/battle/BattleAnimator.gd").prewarm_cache(monster_ids, party_jobs)  # by path: naming the class loads it at boot
 		print("[PREWARM] Sprite cache pre-warm complete")
-
-
-func _prewarm_area_sprites() -> void:
-	"""Pre-warm common area enemy sprites on scene load for faster first battle."""
-	var common_enemies: Array = []
-	match _current_map_id:
-		"overworld":
-			common_enemies = ["slime", "bat", "goblin"]
-		"whispering_cave":
-			common_enemies = ["bat", "goblin", "skeleton"]
-		"ice_dragon_cave":
-			common_enemies = ["bat", "skeleton", "ice_dragon"]
-		"shadow_dragon_cave":
-			common_enemies = ["specter", "skeleton", "shadow_dragon"]
-		"lightning_dragon_cave":
-			common_enemies = ["goblin", "bat", "lightning_dragon"]
-		"fire_dragon_cave":
-			common_enemies = ["imp", "skeleton", "fire_dragon"]
-		"backwards_warren":
-			common_enemies = ["bat", "goblin", "skeleton", "cartographer_wraith"]
-		"assembly_core":
-			common_enemies = ["conveyor_gremlin", "toxic_sludge", "assembly_line_automaton", "masterite_warden_industrial"]
-		"rivet_row_tunnels":
-			common_enemies = ["conveyor_gremlin", "toxic_sludge"]
-		"root_process":
-			common_enemies = ["rogue_process", "memory_leak", "recursive_loop", "data_wraith", "masterite_arbiter_futuristic"]
-		"null_chamber":
-			common_enemies = ["null_entity", "forgotten_variable", "empty_set", "the_absence", "masterite_curator_abstract"]
-		"suburban_underground":
-			common_enemies = ["spiteful_crow", "unassuming_dog", "skate_punk", "cranky_lady", "masterite_warden_suburban"]
-		"steampunk_mechanism":
-			common_enemies = ["steam_rat", "cog_swarm", "clockwork_sentinel", "brass_golem", "meta_knight"]
-		"steampunk_overworld":
-			common_enemies = ["clockwork_sentinel", "steam_rat", "brass_golem", "cog_swarm", "pipe_phantom"]
-		"suburban_overworld":
-			common_enemies = ["new_age_retro_hippie", "spiteful_crow", "skate_punk"]
-		"industrial_overworld":
-			common_enemies = ["assembly_line_automaton", "rust_elemental", "toxic_sludge"]
-		"futuristic_overworld":
-			common_enemies = ["rogue_process", "memory_leak", "firewall_sentinel"]
-		"abstract_overworld":
-			common_enemies = ["null_entity", "forgotten_variable", "empty_set"]
-		_:
-			if "cave" in _current_map_id:
-				common_enemies = ["bat", "skeleton", "imp"]
-			elif "village" in _current_map_id:
-				common_enemies = []  # Villages are safe zones
-			else:
-				common_enemies = ["slime", "bat"]
-	if common_enemies.size() > 0:
-		var enemy_data: Array = []
-		for eid in common_enemies:
-			enemy_data.append({"id": eid, "type": eid})
-		_prewarm_battle_sprites(enemy_data)
 
 
 ## Mirrors the early returns below, plus the world_transition suppress inside _start_battle_async. MimicChest will not spend itself when this is true.
