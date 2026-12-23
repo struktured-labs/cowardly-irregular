@@ -22,24 +22,25 @@ import subprocess
 import sys
 import tempfile
 
+# Without ".sh": derive_selftest_corpus.py reads a tool's full name here as a call, and would make every publish run its selftest.
 KNOWN = {
-    "tools/capture_is_live.sh": 4,
-    "tools/check_audio_decodes_selftest.sh": 1,
-    "tools/check_fold_train.sh": 8,
-    "tools/check_store_assets.sh": 1,
-    "tools/cue_trace.sh": 1,
-    "tools/cut_tag.sh": 1,
-    "tools/fold_gate/chain_when_quiet.sh": 3,
-    "tools/fold_gate/fold.sh": 1,  # -m1 captured with `|| true`: the text is used, the status is not
-    "tools/fold_gate/fold_selftest.sh": 1,
-    "tools/fold_gate/queue_tip.sh": 3,
-    "tools/gd_code_lines.sh": 1,
-    "tools/pre_ready_guards.sh": 1,
-    "tools/quartus_guard.sh": 8,
-    "tools/reap_probe.sh": 1,
-    "tools/report_split_store_selftest.sh": 2,
-    "tools/smoke_report.sh": 1,
-    "tools/verify_symbols_in_tree.sh": 1,
+    "tools/capture_is_live": 4,
+    "tools/check_audio_decodes_selftest": 1,
+    "tools/check_fold_train": 8,
+    "tools/check_store_assets": 1,
+    "tools/cue_trace": 1,
+    "tools/cut_tag": 1,
+    "tools/fold_gate/chain_when_quiet": 3,
+    "tools/fold_gate/fold": 1,  # -m1 captured with `|| true`: the text is used, the status is not
+    "tools/fold_gate/fold_selftest": 1,
+    "tools/fold_gate/queue_tip": 3,
+    "tools/gd_code_lines": 1,
+    "tools/pre_ready_guards": 1,
+    "tools/quartus_guard": 8,
+    "tools/reap_probe": 1,
+    "tools/report_split_store_selftest": 2,
+    "tools/smoke_report": 1,
+    "tools/verify_symbols_in_tree": 1,
 }
 
 PIPEFAIL = re.compile(r"^\s*set\s+[^#\n]*pipefail", re.M)
@@ -100,7 +101,7 @@ def main(argv):
             print(f"[quiet-grep] cannot read {p}: {e}", file=sys.stderr)
             continue
         read += 1
-        allowed = KNOWN.get(p, 0)
+        allowed = KNOWN.get(p.removesuffix(".sh"), 0)
         if len(found) > allowed:
             new += len(found) - allowed
             print(f"[quiet-grep] {p}: {len(found)} pipe(s) into a quiet grep under pipefail, {allowed} allowed:", file=sys.stderr)
@@ -152,10 +153,10 @@ def selftest():
             f.write(P + "a | grep -q b\n" * n)
             f.flush()
             if known:
-                KNOWN[f.name] = known
+                KNOWN[f.name.removesuffix(".sh")] = known
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 got = main([f.name] if n >= 0 else ["/nonexistent"])
-            KNOWN.pop(f.name, None)
+            KNOWN.pop(f.name.removesuffix(".sh"), None)
         print(f"  {'ok  ' if got == want else 'FAIL'} {label}" + ("" if got == want else f" (exit {got}, want {want})"))
         if got != want:
             fails.append(label)
@@ -166,6 +167,9 @@ def selftest():
     verdict("a listed file with one more is refused", 1, 2, 1)
     verdict("a listed file with fewer passes", 0, 1, 2)
     verdict("reading nothing is not a pass", 2, -1, 0)
+    named = [k for k in KNOWN if k.endswith((".sh", ".py"))]
+    print(f"  {'ok  ' if not named else 'FAIL'} no KNOWN entry reads as a call to that tool {named or ''}")
+    fails += named
     print("selftest: all arms as expected" if not fails else f"SELFTEST FAILED: {len(fails)}")
     return 1 if fails else 0
 
