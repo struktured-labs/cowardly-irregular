@@ -2305,9 +2305,9 @@ func _open_controls_menu() -> void:
 ## this footer names ui_accept/ui_cancel — the exact two actions the Nintendo toggle SWAPS. Left
 ## frozen, it named the button that now does the opposite thing.
 func _footer_text() -> String:
-	return "←→: Adjust  %s/Click: Select  %s/RClick: Back" % [
+	return KeyLabel.on_tv("←→: Adjust  %s/Click: Select  %s/RClick: Back" % [
 		InputProfileManager.hint_for_action("ui_accept"),
-		InputProfileManager.hint_for_action("ui_cancel")]
+		InputProfileManager.hint_for_action("ui_cancel")])
 
 
 func _refresh_footer() -> void:

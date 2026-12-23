@@ -284,6 +284,7 @@ func _build_ui() -> void:
 		InputProfileManager.hint_for_action("battle_defer"),
 		InputProfileManager.hint_for_action("battle_advance"),
 	]
+	help1.text = KeyLabel.on_tv(help1.text)
 	help1.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	help1.add_theme_color_override("font_color", style.text.darkened(0.2))
 	add_child(help1)

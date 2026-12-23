@@ -152,6 +152,7 @@ func _build_ui() -> void:
 		InputProfileManager.hint_for_action("battle_advance")]
 	footer.text = ("↑↓: Select  %s: Page  %s/Click: Use  %s/RClick: Back" % [_pg, _ok, _no]) if mode == 0 \
 		else ("↑↓: Select Target  %s/Click: Confirm  %s/RClick: Cancel" % [_ok, _no])
+	footer.text = KeyLabel.on_tv(footer.text)
 	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	add_child(footer)
