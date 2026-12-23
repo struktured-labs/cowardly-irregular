@@ -129,6 +129,17 @@ static func fits(sheet: SpriteFrames, left: float, right: float) -> bool:
 	return right - left >= (sheet.get_meta("body", Rect2(0, 0, 128, 128)) as Rect2).size.x
 
 
+## How much of a body with its feet at `feet` is covered by the blocks, each by its weight: 0 is clear.
+static func overlap(feet: Vector2, box: Vector2, blocks: Array) -> float:
+	var r := Rect2(feet.x - box.x * 0.5, feet.y - box.y, box.x, box.y)
+	var cost := 0.0
+	for b in blocks:
+		var over: Rect2 = r.intersection(b["rect"])
+		if over.has_area():
+			cost += float(b.get("weight", 1.0)) * over.get_area() / (box.x * box.y)
+	return cost
+
+
 ## Her feet, starting in her own corner and sliding along the bottom edge towards the middle until she is clear; never up into the fight (struktured: "more like the corners").
 static func choose_spot(corner_x: float, middle_x: float, feet_y: float, box: Vector2, blocks: Array) -> Vector2:
 	var best := Vector2(corner_x, feet_y)
@@ -137,12 +148,7 @@ static func choose_spot(corner_x: float, middle_x: float, feet_y: float, box: Ve
 	# Counted, not "until past the middle": a field exactly as wide as she is has no way to go, and that loop never ended.
 	for i in int(absf(middle_x - corner_x) / SPOT_STEP) + 1:
 		var x := corner_x + way * SPOT_STEP * float(i)
-		var r := Rect2(x - box.x * 0.5, feet_y - box.y, box.x, box.y)
-		var cost := 0.0
-		for b in blocks:
-			var over: Rect2 = r.intersection(b["rect"])
-			if over.has_area():
-				cost += float(b.get("weight", 1.0)) * over.get_area() / (box.x * box.y)
+		var cost := overlap(Vector2(x, feet_y), box, blocks)
 		if cost <= CLEAR_ENOUGH:
 			return Vector2(x, feet_y)
 		if cost < best_cost:
@@ -281,11 +287,17 @@ func _step_clear_of_the_menu() -> void:
 		_take_spot()
 
 
+## Her side's corner. The foes' is often taken, and among them she reads as one more to target (cowir-story), so then she plays at them from the party's side; only there does anyone slide.
 func _take_spot() -> void:
 	var blocks: Array = avoid.call() if avoid.is_valid() else []
 	var body := _body()
 	var half := body.size.x * 0.5
-	var at := choose_spot(_right - half if for_party else _left + half, (_left + _right) * 0.5, _floor, body.size, blocks)
+	var left := Vector2(_left + half, _floor)
+	var right := Vector2(_right - half, _floor)
+	var at := left
+	if for_party or overlap(left, body.size, blocks) > CLEAR_ENOUGH:
+		at = choose_spot(right.x, (_left + _right) * 0.5, _floor, body.size, blocks)
+	_facing = 1.0 if at == left else -1.0
 	_spot = at - Vector2((body.get_center().x - _box().x * 0.5) * _facing, 0.0)
 
 

@@ -10674,13 +10674,11 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	var cameo := _stage_muse(muse, targets)
 	if cameo != null:
 		cameo.landed.connect(_play_muse_cue.bind(muse_id))  # on the beat she lands on
-	else:
-		_play_muse_cue(0, 0.0, muse_id)
 
 
-## Her sound, on its own voice so a petition never cuts the Bard's song cue. `beats` of `beat_sec` is her tune on this song; 0 when there is none to follow.
+## Her playing: `beats` of `beat_sec` on this song, 0 when there is none to follow. No arrival chime (struktured 2026-12-23: "distracting"); without a tune of her own she is silent.
 func _play_muse_cue(_beats: int, _beat_sec: float, _muse_id: String) -> void:
-	SoundManager.play_flourish("muse_cameo")
+	pass
 
 
 ## The Muse in her side's front corner. A second call has whoever is on finish on the next beat first. No sheet, turbo, the grind console or a boss mid-speech leaves the banner alone. Nothing here waits or holds the fight.
@@ -10708,8 +10706,7 @@ func _stage_muse(muse: Dictionary, targets: Array) -> MuseCameo:
 	var after := 0.0
 	for key in _muse_cameos:
 		if is_instance_valid(_muse_cameos[key]):
-			var left: float = _muse_cameos[key].bow_out()
-			after = maxf(after, left if key == for_party else 0.0)
+			after = maxf(after, _muse_cameos[key].bow_out())
 	var cameo := MuseCameo.new()
 	cameo.name = "MuseCameo"
 	cameo.avoid = _muse_blocks

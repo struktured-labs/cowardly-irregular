@@ -3,7 +3,6 @@ extends GutTest
 ## struktured, 2026-12-23: "no muse art? lol thats like half the point". A Muse was a banner of text. With a sheet she now comes on, plays for her side and leaves,
 ## and she must never become part of the fight: not a sprite the battle counts, not a hold, not something a grind collects.
 
-const SfxState := preload("res://test/unit/helpers/sfx_state.gd")
 const PARTY_MUSE := "dolce"
 const FOE_MUSE := "glissy"
 const ROW := {"frame_width": 128, "frame_height": 128, "fps": 6, "animations": {"idle": {"start": 0, "end": 1}, "play": {"start": 2, "end": 3}}}
@@ -80,18 +79,6 @@ func test_a_muse_in_battle_is_no_fighter() -> void:
 	assert_true(_scene.get_children().any(func(c): return c is PanelContainer and str(c.name).begins_with("MusicCameoBanner")), "her banner is still the caption")
 
 
-func test_her_sound_starts_when_she_lands() -> void:
-	var sm := get_node("/root/SoundManager")
-	SfxState.release_streams()
-	sm._sfx_cooldowns.clear()
-	_scene._on_muse_answered(PARTY_MUSE, [])
-	assert_null(sm._flourish_player.stream, "still on her way in, so not a note yet")
-	var m: MuseCameo = _cameos()[0]
-	m.advance(MuseCameo.ARRIVE + 0.01)
-	assert_not_null(sm._flourish_player.stream, "she lands and plays")
-	SfxState.release_streams()
-
-
 func test_no_sheet_leaves_the_banner_alone() -> void:
 	MuseCameo._frames[PARTY_MUSE] = null
 	_scene._on_muse_answered(PARTY_MUSE, [])
@@ -108,7 +95,7 @@ func test_a_second_muse_waits_for_the_first_to_go() -> void:
 	_scene._on_muse_answered("brava", [])
 	assert_eq(_cameos().size(), 2, "CONTROL: she was called")
 	var second: MuseCameo = _cameos()[1]
-	first.advance(0.01)
+	first.advance(0.15)  # with no song she rounds off at 0.3 s
 	assert_eq(first.beat(first.t)[0], "leave", "the first finishes up")
 	assert_eq(over[0], 1, "and her sound is told to stop, once")
 	assert_eq(second.beat(second.t)[0], "wait", "the corner is still hers")
@@ -185,6 +172,29 @@ func test_a_taken_corner_slides_her_along_the_edge() -> void:
 	assert_eq(full, Vector2(253, 628), "nowhere is clear: she keeps her corner")
 
 
+func _placed(id: String, blocks: Array) -> MuseCameo:
+	var m := MuseCameo.new()
+	add_child_autofree(m)
+	m.set_process(false)
+	m.avoid = func() -> Array: return blocks
+	m.setup(id, MuseCameo._frames[id], str(MuseSystem.muse(id).get("target", "party")) != "enemies", false, 213.0, 1072.0, 628.0, [])
+	return m
+
+
+## Beside the Goblin, at the Goblin's size, Basso read as a fourth enemy.
+func test_a_taken_foe_corner_sends_her_to_the_other_one() -> void:
+	var goblin := {"rect": Rect2(200, 460, 200, 150), "weight": 1.0}
+	var m := _placed(FOE_MUSE, [goblin])
+	assert_almost_eq(m.body_rect().end.x, 1072.0, 0.01, "she plays from the party's corner")
+	assert_true(m.figure.flip_h, "still facing in, at the foes")
+	var scythe := {"rect": Rect2(900, 460, 200, 150), "weight": 1.0}
+	var both := _placed(FOE_MUSE, [goblin, scythe]).body_rect()
+	assert_almost_eq(both.end.y, 628.0, 0.01, "both taken: she stays on the bottom edge")
+	assert_gt(both.get_center().x, 642.5, "on the party's half: never closer to the middle than the foes' name plates")
+	assert_almost_eq(_placed(PARTY_MUSE, [scythe]).body_rect().get_center().y, 578.0, 0.01, "CONTROL: a party Muse slides too")
+	assert_gt(_placed(PARTY_MUSE, [scythe]).body_rect().get_center().x, 642.5, "and never crosses over to stand among the foes")
+
+
 ## cowir-battle: with the corner already at the middle the search had no way to go and never ended, which would freeze a fight.
 func test_a_field_just_her_width_ends_the_search() -> void:
 	var wall := [{"rect": Rect2(0, 0, 1280, 720), "weight": 1.0}]
@@ -214,6 +224,7 @@ func test_she_steps_clear_when_the_menu_opens() -> void:
 		m.advance(0.1)
 	assert_false(m.body_rect().intersects(open[0]), "a cameo can roll just before the command menu opens; she moved off it: %s vs %s" % [m.body_rect(), open[0]])
 	assert_lt(m.position.distance_to(m._spot), 2.0, "and has walked there, not jumped only on paper")
+	assert_true(m.figure.flip_h, "to the party's corner, still facing in")
 
 
 func test_a_boss_mid_speech_keeps_the_corners() -> void:
