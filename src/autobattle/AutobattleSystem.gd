@@ -2451,7 +2451,7 @@ func _get_enemies_for(combatant: Combatant) -> Array[Combatant]:
 	var is_player = combatant in bm.player_party
 	var enemy_party = bm.enemy_party if is_player else bm.player_party
 	var legal: Array[Combatant] = []
-	for t in DamageRules.legal_hostile_targets(enemy_party.filter(func(e): return e.is_alive), enemy_party):
+	for t in DamageRules.legal_hostile_targets(enemy_party.filter(func(e): return is_instance_valid(e) and e.is_alive), enemy_party):
 		if t is Combatant:
 			legal.append(t)
 	return legal
@@ -2478,7 +2478,7 @@ func _get_allies_for(combatant: Combatant) -> Array[Combatant]:
 		return []
 	var is_player = combatant in bm.player_party
 	var ally_party = bm.player_party if is_player else bm.enemy_party
-	return ally_party.filter(func(a): return a.is_alive)
+	return ally_party.filter(func(a): return is_instance_valid(a) and a.is_alive)
 
 
 func _get_lowest_hp_enemy(combatant: Combatant) -> Combatant:
