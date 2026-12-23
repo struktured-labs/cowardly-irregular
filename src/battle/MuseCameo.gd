@@ -68,7 +68,8 @@ static func cut(tex: Texture2D, row: Dictionary) -> SpriteFrames:
 		return null
 	var anims: Dictionary = row.get("animations", {})
 	var sf := SpriteFrames.new()
-	var img := tex.get_image()
+	var told: Array = row.get("body", [])
+	var img: Image = tex.get_image() if told.size() != 4 else null  # a readback mid-fight, so only when the row does not say
 	var body := Rect2()
 	for anim in ["idle", "play"]:
 		if not (anims.get(anim, null) is Dictionary):
@@ -87,9 +88,16 @@ static func cut(tex: Texture2D, row: Dictionary) -> SpriteFrames:
 			var used := Rect2(img.get_region(Rect2i(i * w, 0, w, h)).get_used_rect()) if img != null else Rect2()
 			if used.has_area():
 				body = body.merge(used) if body.has_area() else used
-	# What she really fills of her frame: the left corner is narrow, and an empty margin would push her out of it.
+	# What she really fills of her frame: the left corner is narrow, and an empty margin would push her out of it. A row may state it as "body": [x, y, w, h].
+	if told.size() == 4:
+		body = Rect2(float(told[0]), float(told[1]), float(told[2]), float(told[3]))
 	sf.set_meta("body", body if body.has_area() else Rect2(0, 0, w, h))
 	return sf
+
+
+## Is there room for her between the panels at all? At a large Text Size there may not be; then she keeps to her banner.
+static func fits(sheet: SpriteFrames, left: float, right: float) -> bool:
+	return right - left >= (sheet.get_meta("body", Rect2(0, 0, 128, 128)) as Rect2).size.x
 
 
 ## Her feet, starting in her own corner and sliding along the bottom edge towards the middle until she is clear; never up into the fight (struktured: "more like the corners").
@@ -97,8 +105,9 @@ static func choose_spot(corner_x: float, middle_x: float, feet_y: float, box: Ve
 	var best := Vector2(corner_x, feet_y)
 	var best_cost := INF
 	var way := signf(middle_x - corner_x)
-	var x := corner_x
-	while (middle_x - x) * way >= 0.0:
+	# Counted, not "until past the middle": a field exactly as wide as she is has no way to go, and that loop never ended.
+	for i in int(absf(middle_x - corner_x) / SPOT_STEP) + 1:
+		var x := corner_x + way * SPOT_STEP * float(i)
 		var r := Rect2(x - box.x * 0.5, feet_y - box.y, box.x, box.y)
 		var cost := 0.0
 		for b in blocks:
@@ -110,7 +119,6 @@ static func choose_spot(corner_x: float, middle_x: float, feet_y: float, box: Ve
 		if cost < best_cost:
 			best_cost = cost
 			best = Vector2(x, feet_y)
-		x += way * SPOT_STEP
 	return best
 
 

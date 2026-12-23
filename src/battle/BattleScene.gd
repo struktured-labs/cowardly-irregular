@@ -10687,6 +10687,9 @@ func _stage_muse(muse: Dictionary, targets: Array) -> void:
 	var sheet: SpriteFrames = MuseCameo.frames_for(str(muse.get("id", "")))
 	if sheet == null:
 		return
+	var field := _muse_field()
+	if not MuseCameo.fits(sheet, field.x, field.y):
+		return
 	var audience: Array = []
 	for c in targets:
 		if not is_instance_valid(c):
@@ -10694,7 +10697,6 @@ func _stage_muse(muse: Dictionary, targets: Array) -> void:
 		var s: Node2D = _get_combatant_sprite(c)
 		if s is AnimatedSprite2D:
 			audience.append({"sprite": s, "animator": _get_combatant_animator(c), "fighter": c})
-	var field := _muse_field()
 	var cameo := MuseCameo.new()
 	cameo.name = "MuseCameo"
 	cameo.avoid = _muse_blocks

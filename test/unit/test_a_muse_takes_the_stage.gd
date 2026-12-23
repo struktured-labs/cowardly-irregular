@@ -156,6 +156,22 @@ func test_a_taken_corner_slides_her_along_the_edge() -> void:
 	assert_eq(full, Vector2(253, 628), "nowhere is clear: she keeps her corner")
 
 
+## cowir-battle: with the corner already at the middle the search had no way to go and never ended, which would freeze a fight.
+func test_a_field_just_her_width_ends_the_search() -> void:
+	var wall := [{"rect": Rect2(0, 0, 1280, 720), "weight": 1.0}]
+	assert_eq(MuseCameo.choose_spot(640, 640, 628, Vector2(80, 100), wall), Vector2(640, 628), "no way to go, so she stays")
+	var sheet: SpriteFrames = MuseCameo._frames[PARTY_MUSE]
+	assert_true(MuseCameo.fits(sheet, 600.0, 680.0), "CONTROL: 80 px of field holds her 80 px body")
+	assert_false(MuseCameo.fits(sheet, 600.0, 679.0), "one less does not, so she stays off rather than under a panel")
+
+
+func test_a_row_may_state_her_body() -> void:
+	var row: Dictionary = ROW.duplicate()
+	row["body"] = [40, 20, 50, 108]
+	assert_eq(MuseCameo.cut(_sheet_texture(), row).get_meta("body"), Rect2(40, 20, 50, 108), "stated, so the sheet need not be read back mid-fight")
+	assert_eq(MuseCameo.cut(_sheet_texture(), ROW).get_meta("body"), Rect2(30, 28, 80, 100), "CONTROL: unstated, it is measured")
+
+
 func test_she_steps_clear_when_the_menu_opens() -> void:
 	var m := MuseCameo.new()
 	add_child_autofree(m)
