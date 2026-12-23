@@ -41,8 +41,9 @@ func _init() -> void:
 		await process_frame
 	Engine.time_scale = BattleSpeed.DEFAULT_BATTLE_SPEED
 	_zero = Time.get_ticks_msec()
-	MusicRhythm.set_clock_for_tests(func() -> Dictionary: return {"stem": SONG, "position_s": _song(), "pitch_scale": 1.0, "length_s": 51.0})
+	load("res://src/battle/MusicRhythm.gd").set_clock_for_tests(func() -> Dictionary: return {"stem": SONG, "position_s": _song(), "pitch_scale": 1.0, "length_s": 51.0})
 	var bm = root.get_node("BattleManager")
+	var cameo = load("res://src/battle/MuseCameo.gd")
 	bm._booked_how = ""
 	bm.muse_answered.connect(func(id, _t): print("[SOLO-SHOT] %s lands at %.2f" % [id, _song()]))
 	bm._book_muse("cameo")
@@ -50,7 +51,7 @@ func _init() -> void:
 		while _song() < at:
 			await process_frame
 		root.get_viewport().get_texture().get_image().save_png("%s/%05.2f.png" % [OUT, at])
-		var on: Array = scene.get_children().filter(func(c): return c is MuseCameo and not c.is_queued_for_deletion())
+		var on: Array = scene.get_children().filter(func(c): return c.get_script() == cameo and not c.is_queued_for_deletion())
 		print("[SOLO-SHOT] SCREEN %.2f (asked %.2f) on stage: %s" % [_song(), at, on.map(func(m): return "%s %s/%s at %s" % [m.muse_id, m.beat(m.t)[0], m.figure.animation, m.body_rect()])])
 	quit(0)
 
