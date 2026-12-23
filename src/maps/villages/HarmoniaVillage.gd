@@ -59,9 +59,20 @@ func _get_save_point_position() -> Vector2:
 const WELL_CELL := Vector2i(25, 20)
 
 
+## Readables beside the thing they describe. Clear of the staged scenes' walks: the square (x 18-28, y 14-17) and x 28 up to y 8.
+const _READ_FROM := {
+	"harmonia_well": WELL_CELL + Vector2i(0, 1),
+	"harmonia_inn_notice": Vector2i(10, 14),
+	"harmonia_market_prices": Vector2i(17, 26),
+	"harmonia_grut_stall": Vector2i(26, 26),
+	"harmonia_broken_cart": Vector2i(35, 26),
+	"harmonia_north_ridge": Vector2i(28, 3),
+}
+
+
 ## The "Stone Well" text is read from the road cell in front of the drawn well (the village sweep keeps a readable off solid cells).
 func _examine_anchor_cell(examine_id: String) -> Vector2i:
-	return WELL_CELL + Vector2i(0, 1) if examine_id == "harmonia_well" else Vector2i(-1, -1)
+	return _READ_FROM.get(examine_id, Vector2i(-1, -1))
 
 
 func _get_player_spawn_fallback() -> Vector2:

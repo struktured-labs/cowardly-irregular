@@ -1543,6 +1543,15 @@ func _resolve_examine_cell(want: Vector2i, taken: Array) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
+## What it says now: the last "after" whose story flag is set, else the text it opened the game with. Read when pressed.
+static func _examine_text_now(entry: Dictionary) -> String:
+	var said := str(entry.get("text", ""))
+	for later in entry.get("after", []):
+		if GameState != null and GameState.is_story_flag_set(str(later.get("flag", ""))):
+			said = str(later.get("text", said))
+	return said
+
+
 ## Place this village's authored examines. A missing entry, an empty text or a cell with nowhere to
 ## go is SKIPPED WITH A WARNING rather than placed — a readable with no text advertises a read it
 ## cannot give, which is the mute-interactable class.
@@ -1577,5 +1586,5 @@ func _place_authored_examines() -> void:
 		var prop := ReadableProp.new()
 		prop.name = "Examine_" + str(examine_id)
 		prop.position = _examine_px(cell)
-		prop.setup(str(entry.get("name", "Examine")), func(): return [text])
+		prop.setup(str(entry.get("name", "Examine")), func(): return [_examine_text_now(entry)])
 		npcs.add_child(prop)
