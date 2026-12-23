@@ -4,6 +4,7 @@ extends Node
 ## Manages scene transitions and player persistence
 
 const BATTLE_SCENE_PATH := "res://src/battle/BattleScene.tscn"
+const CUTSCENE_DIRECTOR_PATH := "res://src/cutscene/CutsceneDirector.gd"
 const OVERWORLD_MENU_PATH := "res://src/ui/OverworldMenu.gd"
 const OverworldSceneRes = preload("res://src/exploration/OverworldScene.tscn")
 const CharacterCreationScreenClass = preload("res://src/ui/CharacterCreationScreen.gd")
@@ -99,7 +100,7 @@ static func _fill_maps(on_demand: bool) -> void:
 
 
 ## What a TV loads behind its title instead of before it, in the order a player can reach it. Everywhere else it is all loaded up front.
-const LATE_PATHS := [OVERWORLD_MENU_PATH, BATTLE_SCENE_PATH]
+const LATE_PATHS := [CUTSCENE_DIRECTOR_PATH, OVERWORLD_MENU_PATH, BATTLE_SCENE_PATH]
 static var _late: Dictionary = {}
 
 
@@ -2425,18 +2426,16 @@ func _on_title_new_game() -> void:
 
 
 ## Lazy accessor — CutsceneDirector is GameLoop-owned, NOT an autoload (QuestSystem's cutscene_on_complete flush + both internal lazy-create sites route here).
-func get_cutscene_director() -> CutsceneDirector:
+func get_cutscene_director() -> Node:
 	if not _cutscene_director:
-		_cutscene_director = CutsceneDirector.new()
+		_cutscene_director = late(CUTSCENE_DIRECTOR_PATH).new()
 		add_child(_cutscene_director)
 	return _cutscene_director
 
 
 func _play_new_game_cutscenes() -> void:
 	"""Play prologue cutscene on new game, then start exploration."""
-	if not _cutscene_director:
-		_cutscene_director = CutsceneDirector.new()
-		add_child(_cutscene_director)
+	get_cutscene_director()
 	## A refused prologue stranded a NEW GAME in LoopState.CUTSCENE with nothing left to emit — no scene, no input, no way out.
 	if not _cutscene_director.can_play("world1_prologue"):
 		push_warning("[GameLoop] world1_prologue was refused — starting exploration rather than waiting for a scene that never began")
@@ -3217,9 +3216,7 @@ func theron_sparring_scene_now() -> String:
 
 ## Plays one of the two sparring scenes. Not _play_story_cutscene: neither is one-shot, and that path refuses a scene when ANY of its five duelists is absent, where only that trial should leave the menu.
 func play_theron_sparring(scene_id: String) -> bool:
-	if not _cutscene_director:
-		_cutscene_director = CutsceneDirector.new()
-		add_child(_cutscene_director)
+	get_cutscene_director()
 	if scene_id == "" or not _cutscene_director.can_play(scene_id):
 		return false
 	if GameState:
@@ -3457,9 +3454,7 @@ const _CUTSCENE_COMPLETION_FLAGS := {
 ## Returns false when the director REFUSED — nothing was committed and the gate is still open.
 func _play_story_cutscene(cutscene_id: String) -> bool:
 	"""Play a story cutscene, then resume exploration."""
-	if not _cutscene_director:
-		_cutscene_director = CutsceneDirector.new()
-		add_child(_cutscene_director)
+	get_cutscene_director()
 	## play_cutscene refuses with a bare return, so every line below it used to be committed to a scene that never began: state stuck in CUTSCENE with nothing left to emit, and the one-shot handler surviving to fire on the NEXT scene's finish — marking THIS cutscene complete without it ever playing.
 	if not _cutscene_director.can_play(cutscene_id):
 		push_warning("[GameLoop] '%s' NOT started — the director refused it; nothing committed, gate left open so it replays on the next check" % cutscene_id)
