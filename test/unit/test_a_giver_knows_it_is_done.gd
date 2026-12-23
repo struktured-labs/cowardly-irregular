@@ -6,7 +6,7 @@ extends GutTest
 ## quest -> [the boss's flag, words that are only true while the boss stands]
 const OPEN_FIGHTS := {
 	"w1_sandrift_water_on_the_road": ["w1_warden_defeated", "who won't move"],
-	"w1_grimhollow_foremans_ledger": ["w1_arbiter_defeated", "There is a man at the gate"],
+	"w1_grimhollow_foremans_ledger": ["w1_arbiter_defeated", "There is a woman at the gate"],
 	"w1_ironhaven_flame_speaks_wrong": ["w1_curator_defeated", "It has not moved since"],
 }
 const SPOKEN := ["offer", "accept", "in_progress"]
