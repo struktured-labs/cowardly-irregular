@@ -1982,38 +1982,38 @@ func _get_monster_sprite_frames(monster_id: String) -> SpriteFrames:
 			return BattleAnimatorClass.create_conveyor_gremlin_sprite_frames()
 		# Suburban monsters (MonsterSpritesExtra)
 		"new_age_retro_hippie":
-			return MonsterSpritesExtra.create_new_age_retro_hippie_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_new_age_retro_hippie_sprite_frames()
 		"spiteful_crow":
-			return MonsterSpritesExtra.create_spiteful_crow_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_spiteful_crow_sprite_frames()
 		"skate_punk":
-			return MonsterSpritesExtra.create_skate_punk_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_skate_punk_sprite_frames()
 		"unassuming_dog":
-			return MonsterSpritesExtra.create_unassuming_dog_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_unassuming_dog_sprite_frames()
 		"cranky_lady":
-			return MonsterSpritesExtra.create_cranky_lady_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_cranky_lady_sprite_frames()
 		"abstract_art":
-			return MonsterSpritesExtra.create_abstract_art_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_abstract_art_sprite_frames()
 		"runaway_dog":
-			return MonsterSpritesExtra.create_runaway_dog_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_runaway_dog_sprite_frames()
 		"couch_potato":
-			return MonsterSpritesExtra.create_couch_potato_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_couch_potato_sprite_frames()
 		"mall_cop":
-			return MonsterSpritesExtra.create_mall_cop_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_mall_cop_sprite_frames()
 		"prank_caller":
-			return MonsterSpritesExtra.create_prank_caller_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_prank_caller_sprite_frames()
 		# Meta/Glitch monsters (MonsterSpritesExtra)
 		"corrupted_sprite":
-			return MonsterSpritesExtra.create_corrupted_sprite_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_corrupted_sprite_sprite_frames()
 		"glitch_entity":
-			return MonsterSpritesExtra.create_glitch_entity_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_glitch_entity_sprite_frames()
 		"script_error":
-			return MonsterSpritesExtra.create_script_error_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_script_error_sprite_frames()
 		"null_entity":
-			return MonsterSpritesExtra.create_null_entity_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_null_entity_sprite_frames()
 		"rogue_process":
-			return MonsterSpritesExtra.create_rogue_process_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_rogue_process_sprite_frames()
 		"memory_leak":
-			return MonsterSpritesExtra.create_memory_leak_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_memory_leak_sprite_frames()
 		_:
 			# Default to slime for unknown types
 			return BattleAnimatorClass.create_slime_sprite_frames()
@@ -4899,7 +4899,7 @@ func _on_battle_started() -> void:
 	if AutobattleSystem.cancel_all_next_turn:
 		_cancel_all_autobattle()
 
-	_update_ui()
+	_panels_soon()
 	# Battle start quips — party members react to encounters
 	_show_battle_quip()
 	# Start battle music - use boss music if fighting a miniboss
@@ -5746,8 +5746,7 @@ func _on_selection_phase_started() -> void:
 	if AutobattleSystem.cancel_all_next_turn:
 		_cancel_all_autobattle()
 
-	_update_turn_info()
-	_update_ui()
+	_repaint_soon()
 
 
 ## BDFFHD signature: the active PC sprite slides slightly toward the
@@ -5813,6 +5812,8 @@ func _on_selection_turn_started(combatant: Combatant) -> void:
 	if BattleManager.opening_auto_turn or not (combatant in BattleManager.player_party):
 		_repaint_soon()
 	else:
+		_repaint_asked = false
+		_strip_asked = false
 		_update_turn_info()
 		_update_ui()
 
@@ -5841,22 +5842,35 @@ func _on_selection_turn_ended(combatant: Combatant) -> void:
 
 
 var _repaint_asked := false
+var _strip_asked := false
 
 
 ## Turn order and side panels, once, at the end of this frame. A round's automatic turns are all chosen inside one frame, and each one
 ## rebuilt the whole strip twice over for a picture nobody saw: ~600 nodes, one slow frame a round in a grind (closing probe, .930).
 func _repaint_soon() -> void:
+	_strip_asked = true
+	_panels_soon()
+
+
+## The side panels alone: an HP or AP change moves nobody in the turn order. Every fighter's +1 AP used to redraw both panels, five times a round.
+func _panels_soon() -> void:
 	if _repaint_asked:
 		return
 	_repaint_asked = true
 	_repaint_now.call_deferred()
 
 
+## Does nothing when a player's turn already painted this frame.
 func _repaint_now() -> void:
+	if not _repaint_asked:
+		return
+	var strip := _strip_asked
 	_repaint_asked = false
+	_strip_asked = false
 	if not is_inside_tree():
 		return
-	_update_turn_info()
+	if strip:
+		_update_turn_info()
 	_update_ui()
 
 
@@ -7340,7 +7354,7 @@ func _get_combatant_animator(combatant: Combatant) -> BattleAnimatorClass:
 func _on_round_ended(round_num: int) -> void:
 	"""Handle round end"""
 	log_message("[color=gray]--- Round %d complete ---[/color]" % round_num)
-	_update_ui()
+	_panels_soon()
 	# Refresh status icons to update turn counters after duration ticks
 	for combatant in _status_icon_containers.keys():
 		if is_instance_valid(combatant) and combatant.is_alive:
@@ -7581,7 +7595,7 @@ func _check_masterite_phase2_music_swap() -> void:
 ## Combatant event handlers
 func _on_party_hp_changed(old_value: int, new_value: int, member_idx: int) -> void:
 	"""Handle party member HP change"""
-	_update_ui()
+	_panels_soon()
 	if new_value < old_value and member_idx < party_animators.size():
 		# Play hit animation when taking damage
 		party_animators[member_idx].play_hit()
@@ -7631,7 +7645,7 @@ func _rest_after_recovery(member_idx: int) -> void:
 
 func _on_party_ap_changed(old_value: int, new_value: int, member_idx: int) -> void:
 	"""Handle party member AP change"""
-	_update_ui()
+	_panels_soon()
 
 
 func _on_status_added(status: String, combatant: Combatant) -> void:

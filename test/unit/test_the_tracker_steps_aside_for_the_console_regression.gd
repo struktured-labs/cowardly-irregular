@@ -180,7 +180,7 @@ func test_ownership_is_derived_from_the_toggle_gate() -> void:
 	var owns := src.substr(src.find("func _a_screen_owns_the_field"), 600)
 	for pred in ["_field_editor_open()", "_field_modal_open()"]:
 		assert_true(pred in owns, "screen ownership must reuse %s, the predicate the field-menu toggle refuses on" % pred)
-	var toggle := src.substr(src.find("var x_pressed := OverworldMenu.is_toggle_event(event)"), 800)
+	var toggle := src.substr(src.find("var x_pressed := FieldMenuKey.is_toggle_event(event)"), 800)
 	assert_true("_field_modal_open()" in toggle, "CONTROL: the toggle gate still refuses on _field_modal_open()")
 
 

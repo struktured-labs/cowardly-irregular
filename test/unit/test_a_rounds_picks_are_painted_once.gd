@@ -132,3 +132,36 @@ func test_a_rebuild_never_holds_two_sets_of_rows() -> void:
 	scene._update_turn_info()
 	assert_eq(rows.get_child_count(), first, "the old rows are out before the new ones go in")
 	assert_true(str(rows.get_child(0).name).begins_with("CTBEntryCard"), "so the new ones keep their names")
+
+
+func test_five_ap_gains_redraw_the_panels_once() -> void:
+	var s: Array = await _stage(true)
+	var scene = s[0]
+	for i in 5:
+		scene._on_party_ap_changed(0, 1, i)
+	assert_eq(scene.panels, 0, "nothing is redrawn while the round is still being set up")
+	await get_tree().process_frame
+	assert_eq(scene.panels, 1, "five fighters' +1 AP is one redraw")
+	assert_eq(scene.strips, 0, "and the turn order, which nobody moved in, is left alone")
+
+
+func test_a_hit_shows_its_new_hp_in_the_same_frame() -> void:
+	var s: Array = await _stage(true)
+	var scene = s[0]
+	var hero: Combatant = s[1][0]
+	hero.current_hp = 1234
+	scene._on_party_hp_changed(5000, 1234, 0)
+	await get_tree().process_frame
+	var label: Label = scene._ui_manager._party_status_boxes[0].find_child("HPLabel", true, false)
+	assert_string_contains(label.text, "1234", "the panel shows the hit by the time the frame is drawn")
+
+
+func test_a_players_turn_is_not_painted_twice() -> void:
+	var s: Array = await _stage(false)
+	var scene = s[0]
+	BattleManager.current_combatant = s[1][0]
+	BattleManager.current_state = BattleManager.BattleState.PLAYER_SELECTING
+	scene._on_party_ap_changed(0, 1, 0)
+	scene._on_selection_turn_started(s[1][0])
+	await get_tree().process_frame
+	assert_eq(scene.panels, 1, "the turn's own paint covers the change that came before it")

@@ -108,5 +108,5 @@ func test_gameloop_wires_overlay_and_band_consumer() -> void:
 	assert_true("DayNightOverlay.new()" in src, "GameLoop must own the overlay")
 	assert_true("time_of_day_changed.connect(_on_time_of_day_changed)" in src,
 		"band-change fan-out must be connected")
-	assert_true("exploration_scene is OverworldScene or exploration_scene is BaseVillage" in src,
+	assert_true("is_outdoor_scene(exploration_scene)" in src,
 		"outdoor gate: overworld + villages tint, interiors/caves do not")

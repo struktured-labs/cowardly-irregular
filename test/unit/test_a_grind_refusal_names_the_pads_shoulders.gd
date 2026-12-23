@@ -77,7 +77,7 @@ func test_every_ring_route_in_the_console_goes_through_the_helper() -> void:
 	var body_end: int = src.find("\nfunc ", body_start + 1)
 	assert_gt(body_end, body_start, "precondition: _options_route has an end")
 	var inside: int = src.substr(body_start, body_end - body_start).count("OPTIONS ▸")
-	assert_eq(inside, 2, "CONTROL: the helper writes the route twice, once per branch")
+	assert_eq(inside, 3, "CONTROL: the helper writes the route once per branch: a TV remote, a keyboard, a pad")
 	assert_eq(src.count("OPTIONS ▸"), inside,
 		"a refusal wrote 'OPTIONS ▸' itself instead of asking _options_route, so a pad reads a key it lacks")
 	for route in ROUTES:
