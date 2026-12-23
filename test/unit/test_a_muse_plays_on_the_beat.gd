@@ -59,8 +59,8 @@ func test_arrival_and_leaving_land_on_the_beat() -> void:
 				assert_lt(m._wait, beat, "%s bpm: she waits less than one beat" % bpm)
 				assert_almost_eq(_off_beat(_beats(bpm, began, lands)), 0.0, 0.01, "%s bpm from %s s: her arrival ends on a beat" % [bpm, began])
 				assert_almost_eq(_off_beat(_beats(bpm, began, lands + m._play)), 0.0, 0.01, "and she starts to leave on one")
-				assert_gte(roundi(m._play / beat), 1 if quick else 2, "she plays at least %d" % (1 if quick else 2))
-				assert_lt(absf(m._play - (MuseCameo.SHORT_PLAY if quick else MuseCameo.PLAY)), beat * 1.01, "for about as long as she always did")
+				var want := 2 if quick else (8 if beat * 8.0 <= 4.001 else 4)
+				assert_eq(roundi(m._play / beat), want, "%s bpm: two bars, one when two pass 4 s, two beats at 4x" % bpm)
 				m.free()
 
 
@@ -90,6 +90,27 @@ func test_a_track_that_drifts_is_followed() -> void:
 		m.free()
 
 
+func test_the_sound_is_handed_the_same_length() -> void:
+	_bed(100.0, 3.0)
+	var m := _muse("basso")
+	var told: Array = []
+	m.landed.connect(func(beats, beat_sec): told.append([beats, beat_sec]))
+	while m.beat(m.t)[0] != "leave" and m.t < 20.0:
+		_pos += 0.01
+		m.advance(0.01)
+	assert_eq(told.size(), 1, "she lands once")
+	assert_eq(told[0][0], 4, "one bar at 100 bpm, since two would take 4.8 s")
+	assert_almost_eq(told[0][1], 0.6, 0.001, "of 0.6 s beats")
+
+
+func test_called_off_she_ends_on_a_beat() -> void:
+	_bed(120.0, 3.0)
+	var m := _muse("basso")
+	m.advance(m._wait + m._arrive + 0.7)
+	m.bow_out()
+	assert_almost_eq(m._play, 1.0, 0.001, "0.7 s in at 120 bpm, so she finishes the second beat")
+
+
 func test_two_of_them_joke_in_whole_beats() -> void:
 	_bed(120.0, 3.0)
 	var straight: float = _muse("basso")._play
@@ -102,14 +123,14 @@ func test_the_picture_strikes_on_the_beat() -> void:
 	var m := _muse("basso")
 	var strikes: Array = []
 	var last := -1
-	while m.beat(m.t)[0] != "gone" and strikes.size() < 40:
+	while m.beat(m.t)[0] != "gone" and strikes.size() < 40 and m.t < 20.0:
 		_pos += 0.01
 		m.advance(0.01)
 		if m.figure.animation == &"play" and m.beat(m.t)[0] == "play":
 			if m.figure.frame == 0 and last != 0:
 				strikes.append(_off_beat(_beats(120.0, 3.0, m.t)))
 			last = m.figure.frame
-	assert_eq(strikes.size(), 3, "1.5 s at 120 bpm is three beats, one time through the picture on each")
+	assert_eq(strikes.size(), 8, "two bars at 120 bpm are eight beats, one time through the picture on each")
 	for s in strikes:
 		assert_lt(s, 0.05, "and each starts on the beat")
 

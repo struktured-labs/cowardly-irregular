@@ -167,6 +167,12 @@ static func judge_now(autobattle: bool = false) -> Dictionary:
 	return judge(str(c.get("stem", "")), float(c.get("position_s", -1.0)), float(c.get("pitch_scale", 1.0)), float(c.get("length_s", 0.0)), float(c.get("correction_s", 0.0)))
 
 
+## Beats to a bar of the audible bed, 4 when it does not say.
+static func bar_now() -> int:
+	var row: Variant = tracks().get(str(clock().get("stem", "")), null)
+	return maxi(1, int((row as Dictionary).get("beats_per_bar", 4))) if row is Dictionary else 4
+
+
 ## Where the audible bed is on its own beat grid: (beats since the first, real seconds a beat takes). (0, 0) with no row, no bed, or nothing to hear.
 static func beats_now() -> Vector2:
 	var c := clock()

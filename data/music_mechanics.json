@@ -30,6 +30,7 @@
 		"rhythm_latency_comp": true,
 		"rhythm_autobattle": false
 	},
+	"no_muse_holds": ["synth", "guitar", "strings", "winds"],
 	"instrument_muse": {
 		"bells": "dolce",
 		"drums": "stacc",

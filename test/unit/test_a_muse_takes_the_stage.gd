@@ -99,12 +99,29 @@ func test_no_sheet_leaves_the_banner_alone() -> void:
 	assert_true(_scene.get_children().any(func(c): return c is PanelContainer and str(c.name).begins_with("MusicCameoBanner")), "the banner shows as it always has")
 
 
-func test_one_muse_a_side() -> void:
+func test_a_second_muse_waits_for_the_first_to_go() -> void:
+	_scene._on_muse_answered(PARTY_MUSE, [])
+	var first: MuseCameo = _cameos()[0]
+	first.advance(MuseCameo.ARRIVE + 0.2)
+	var over := [0]
+	first.tune_over.connect(func(): over[0] += 1)
+	_scene._on_muse_answered("brava", [])
+	assert_eq(_cameos().size(), 2, "CONTROL: she was called")
+	var second: MuseCameo = _cameos()[1]
+	first.advance(0.01)
+	assert_eq(first.beat(first.t)[0], "leave", "the first finishes up")
+	assert_eq(over[0], 1, "and her sound is told to stop, once")
+	assert_eq(second.beat(second.t)[0], "wait", "the corner is still hers")
+	assert_eq(second.figure.modulate.a, 0.0, "so the next one is not on yet")
+	assert_gte(second._wait, first.total() - first.t, "and waits until it is empty")
+
+
+func test_one_called_off_before_she_shows_never_comes() -> void:
 	_scene._on_muse_answered(PARTY_MUSE, [])
 	_scene._on_muse_answered("brava", [])
-	assert_eq(_cameos().size(), 1, "a second Muse for the same side gets the banner only")
-	_scene._on_muse_answered(FOE_MUSE, [])
-	assert_eq(_cameos().size(), 2, "one for the other side may join")
+	_scene._on_muse_answered("rubato", [])
+	var ids: Array = _cameos().map(func(m): return m.muse_id)
+	assert_eq(ids, [PARTY_MUSE, "rubato"], "three calls at once are not three Muses in a row")
 
 
 func test_speed_picks_the_version() -> void:
@@ -114,7 +131,6 @@ func test_speed_picks_the_version() -> void:
 	_scene._on_muse_answered(FOE_MUSE, [])
 	assert_eq(_cameos().size(), 2, "CONTROL: the foes' Muse came too")
 	assert_true(_cameos()[1].short, "at 4x she keeps the arrival and the tune and drops the rest")
-	_scene._muse_cameos.clear()
 	_scene.turbo_mode = true
 	_scene._on_muse_answered(PARTY_MUSE, [])
 	assert_eq(_cameos().size(), 2, "turbo gets the banner only")
@@ -248,7 +264,10 @@ func test_a_muse_freed_early_lets_her_audience_go() -> void:
 	var m := _alone(FOE_MUSE, false, [{"sprite": s, "animator": null}])
 	m.advance(MuseCameo.ARRIVE + MuseCameo.PLAY * 0.5)
 	assert_ne(s.offset, Vector2(3, -7), "CONTROL: the foe is sagging")
+	var over := [0]
+	m.tune_over.connect(func(): over[0] += 1)
 	m.free()
+	assert_eq(over[0], 1, "her sound is told to stop, or it would play over the victory music")
 	assert_eq(s.offset, Vector2(3, -7), "a battle that ends mid-tune leaves nobody sunk")
 
 

@@ -288,6 +288,9 @@ static func roll_cameo(round_num: int, has_bard: bool, roll: float, autobattle: 
 		chance *= float(balance("cameo_bard_multiplier", 1.5))
 	if not _force_cameo() and roll >= chance:
 		return {}
+	## struktured: a Muse must be the instrument you hear, so nobody comes for one that no Muse is holding yet.
+	if latched_instrument() in (table().get("no_muse_holds", []) as Array):
+		return {}
 	## The caller applies it through BattleManager._muse_appear, which counts it (note_muse_appeared).
 	return muse_for_instrument(latched_instrument())
 

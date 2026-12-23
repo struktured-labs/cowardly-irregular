@@ -14,6 +14,9 @@ const LEAVE := 0.75
 const SHORT_ARRIVE := 0.12
 const SHORT_PLAY := 0.6
 const SHORT_LEAVE := 0.15
+## On a song she plays two bars, or one when two would pass this (struktured: a solo Muse should be "riffing hard in the song").
+const TWO_BARS_MAX := 4.0
+const SHORT_BEATS := 2
 ## Beats she can keep: outside this a tempo reads as a tremble or a stall, and she keeps her own time.
 const BEAT_SEC_MIN := 0.25
 const BEAT_SEC_MAX := 1.2
@@ -26,8 +29,10 @@ const PARTY_INK := Color(1.0, 0.86, 0.42)
 const FOE_INK := Color(0.78, 0.6, 1.0)
 const REACT_PX := 5.0
 
-## She has arrived: on the beat when there is one. Her sound starts here.
-signal landed
+## She has arrived: on the beat when there is one. Her sound starts here, for `beats` of `beat_sec` each; 0 beats = no song to follow.
+signal landed(beats: int, beat_sec: float)
+## Her tune is done or cut short (called off, or the battle ended): anything still sounding stops here.
+signal tune_over
 
 static var _frames: Dictionary = {}
 
@@ -55,6 +60,7 @@ var _leave: float = LEAVE
 var _beat_sec: float = 0.0
 var _beat_at_start: float = 0.0
 var _has_landed: bool = false
+var _is_over: bool = false
 var _menu_seen: Rect2 = Rect2()
 
 
@@ -136,8 +142,8 @@ static func choose_spot(corner_x: float, middle_x: float, feet_y: float, box: Ve
 	return best
 
 
-## `audience`: [{sprite, animator, fighter}] of those she touched. `left`..`right` is the field between the panels; the party's Muse takes its right corner, the foes' its left, and both face in.
-func setup(id: String, sheet: SpriteFrames, helps_party: bool, quick: bool, left: float, right: float, feet_y: float, audience: Array) -> void:
+## `audience`: [{sprite, animator, fighter}] of those she touched. `after`: seconds the corner is still taken. `left`..`right` is the field between the panels; the party's Muse takes its right corner, the foes' its left, and both face in.
+func setup(id: String, sheet: SpriteFrames, helps_party: bool, quick: bool, left: float, right: float, feet_y: float, audience: Array, after: float = 0.0) -> void:
 	muse_id = id
 	for_party = helps_party
 	short = quick
@@ -155,13 +161,13 @@ func setup(id: String, sheet: SpriteFrames, helps_party: bool, quick: bool, left
 	add_child(figure)
 	_take_spot()
 	position = _spot
-	_keep_time(MusicRhythm.beats_now())
+	_keep_time(MusicRhythm.beats_now(), after)
 	advance(0.0)
 
 
 ## `now`: (beats since the grid's first, seconds a beat takes). Her arrival ends on a beat, she plays a whole number of them, and leaving starts on one.
-func _keep_time(now: Vector2) -> void:
-	_wait = 0.0
+func _keep_time(now: Vector2, after: float = 0.0) -> void:
+	_wait = after
 	_arrive = SHORT_ARRIVE if short else ARRIVE
 	_play = SHORT_PLAY if short else PLAY
 	_leave = SHORT_LEAVE if short else LEAVE
@@ -170,11 +176,29 @@ func _keep_time(now: Vector2) -> void:
 		return
 	_beat_at_start = now.x
 	var to_beat := (1.0 - fposmod(now.x, 1.0)) * _beat_sec
-	_wait = fposmod(to_beat - _arrive, _beat_sec)  # under one beat, always
-	var beats := maxf(1.0 if short else 2.0, roundf(_play / _beat_sec))
-	if not short:
-		beats += {"stacc": -1.0, "rubato": 1.0}.get(muse_id, 0.0)  # he is off a beat early, she cannot quite go
-	_play = beats * _beat_sec
+	_wait = fposmod(to_beat - _arrive, _beat_sec)  # under one beat, unless the corner is taken
+	_wait += ceilf(maxf(0.0, after - _wait) / _beat_sec) * _beat_sec
+	_play = float(_tune_beats()) * _beat_sec
+
+
+## The one place that says how long a tune is; the sound is handed the same number.
+func _tune_beats() -> int:
+	if short:
+		return SHORT_BEATS
+	var bar := MusicRhythm.bar_now()
+	var beats := bar * 2 if bar * 2 * _beat_sec <= TWO_BARS_MAX + 0.001 else bar
+	return beats + int({"stacc": -1, "rubato": 1}.get(muse_id, 0))  # he is off a beat early, she cannot quite go
+
+
+## Another Muse is called: she finishes on the next beat, or never comes on if nobody has seen her yet. Returns the seconds she still needs.
+func bow_out() -> float:
+	if beat(t)[0] == "wait":
+		queue_free()
+		return 0.0
+	if beat(t)[0] != "leave":
+		var done := maxf(0.0, t - _wait - _arrive)
+		_play = minf(_play, ceilf(done / _beat_sec) * _beat_sec if _beat_sec > 0.0 else done)
+	return maxf(0.0, total() - t)
 
 
 func total() -> float:
@@ -209,7 +233,9 @@ func advance(sec: float) -> void:
 	var now := beat(t)
 	if not _has_landed and not now[0] in ["wait", "arrive"]:
 		_has_landed = true
-		landed.emit()
+		landed.emit(roundi(_play / _beat_sec) if _beat_sec > 0.0 else 0, _beat_sec)
+	if now[0] in ["leave", "gone"]:
+		_end_tune()
 	if now[0] == "gone":
 		_settle_audience()
 		queue_free()
@@ -381,7 +407,14 @@ func _settle_audience() -> void:
 	_audience = []
 
 
+func _end_tune() -> void:
+	if _has_landed and not _is_over:
+		_is_over = true
+		tune_over.emit()
+
+
 func _exit_tree() -> void:
+	_end_tune()
 	_settle_audience()
 
 

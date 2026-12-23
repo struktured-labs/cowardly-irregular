@@ -10675,20 +10675,20 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	if cameo != null:
 		cameo.landed.connect(_play_muse_cue.bind(muse_id))  # on the beat she lands on
 	else:
-		_play_muse_cue(muse_id)
+		_play_muse_cue(0, 0.0, muse_id)
 
 
-## Her sound, on its own voice so a petition never cuts the Bard's song cue.
-func _play_muse_cue(_muse_id: String) -> void:
+## Her sound, on its own voice so a petition never cuts the Bard's song cue. `beats` of `beat_sec` is her tune on this song; 0 when there is none to follow.
+func _play_muse_cue(_beats: int, _beat_sec: float, _muse_id: String) -> void:
 	SoundManager.play_flourish("muse_cameo")
 
 
-## The Muse in her side's front corner, one at most for each. No sheet, turbo, the grind console or a boss mid-speech leaves the banner alone. Nothing here waits or holds the fight.
+## The Muse in her side's front corner. A second call has whoever is on finish on the next beat first. No sheet, turbo, the grind console or a boss mid-speech leaves the banner alone. Nothing here waits or holds the fight.
 var _muse_cameos: Dictionary = {}
 
 func _stage_muse(muse: Dictionary, targets: Array) -> MuseCameo:
 	var for_party: bool = str(muse.get("target", "party")) != "enemies"
-	if turbo_mode or autogrind_console_mode or is_instance_valid(_muse_cameos.get(for_party)):
+	if turbo_mode or autogrind_console_mode:
 		return null
 	if _battle_dialogue != null and is_instance_valid(_battle_dialogue) and _battle_dialogue.visible:
 		return null  # the boss is speaking, over the corners she would use
@@ -10705,13 +10705,18 @@ func _stage_muse(muse: Dictionary, targets: Array) -> MuseCameo:
 		var s: Node2D = _get_combatant_sprite(c)
 		if s is AnimatedSprite2D:
 			audience.append({"sprite": s, "animator": _get_combatant_animator(c), "fighter": c})
+	var after := 0.0
+	for key in _muse_cameos:
+		if is_instance_valid(_muse_cameos[key]):
+			var left: float = _muse_cameos[key].bow_out()
+			after = maxf(after, left if key == for_party else 0.0)
 	var cameo := MuseCameo.new()
 	cameo.name = "MuseCameo"
 	cameo.avoid = _muse_blocks
 	cameo.menu_rect = _open_menu_rect
 	_muse_cameos[for_party] = cameo
 	add_child(cameo)
-	cameo.setup(str(muse.get("id", "")), sheet, for_party, _chosen_scale() > 0.625, field.x, field.y, _muse_floor_y(), audience)
+	cameo.setup(str(muse.get("id", "")), sheet, for_party, _chosen_scale() > 0.625, field.x, field.y, _muse_floor_y(), audience, after)
 	return cameo
 
 
