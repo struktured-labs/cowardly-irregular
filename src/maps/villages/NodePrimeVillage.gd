@@ -259,27 +259,51 @@ func _setup_treasures() -> void:
 	ledge_chest.position = Vector2(2 * TILE_SIZE,1 * TILE_SIZE)
 	treasures.add_child(ledge_chest)
 
+## Chapter 5 fades this world to white, then it is still here when you come back. Read when the map is built.
+func _world_faded_out() -> bool:
+	var gs = get_node_or_null("/root/GameState")
+	return gs != null and gs.is_story_flag_set("world5_complete")
+
+
 func _setup_npcs() -> void:
+	var _after_the_white_out := _world_faded_out()
 	# System Admin ADMIN-01 (terminal commands)
-	var admin = _create_npc("ADMIN-01", "guard", Vector2(9 * TILE_SIZE,4 * TILE_SIZE), [
+	var _admin_pre := [
 		"> QUERY: purpose_of_visit",
 		"> INPUT RECEIVED: adventurer",
 		"> STATUS: access_granted",
 		"Proceed to designated rest nodes. Unauthorized processes will be terminated.",
 		"> NOTE: the optimization layer is watching",
 		"> END TRANSMISSION"
-	])
+	]
+	var _admin_post := [
+		"> QUERY: purpose_of_visit",
+		"> INPUT RECEIVED: came back",
+		"> STATUS: access_granted. There was no one to ask, so I granted it.",
+		"Unauthorized processes may stay. I am no longer told which ones they are.",
+		"> NOTE: the optimization layer is not watching. I checked. Nothing checked back.",
+		"> END TRANSMISSION. You can keep talking. It just says that.",
+	]
+	var admin = _create_npc("ADMIN-01", "guard", Vector2(9 * TILE_SIZE,4 * TILE_SIZE), _admin_post if _after_the_white_out else _admin_pre)
 	npcs.add_child(admin)
 
 	# Debugger DEBUG-7 (glitches)
-	var debugger = _create_npc("DEBUG-7", "villager", Vector2(16 * TILE_SIZE,9 * TILE_SIZE), [
+	var _debugger_pre := [
 		"Oh good, you can see me. That means the render pass is working.",
 		"I've been flagging anomalies in sector nine for three cycles.",
 		"Something keeps rewriting the encounter tables.",
 		"I call it a 'glitch.' The admin calls it 'intended behavior.'",
 		"...The admin is lying.",
 		"Also, your HP display flickered on my end. You might want to check that."
-	])
+	]
+	var _debugger_post := [
+		"You're still rendering. After everything went white, I wasn't sure anyone would.",
+		"Nothing's rewriting the encounter tables any more. I keep refreshing them anyway.",
+		"The admin apologized. It came through as a changelog entry. 'Fixed: DEBUG-7 was right.'",
+		"Sector nine's clean. I don't know what to do with a clean sector. I gave it a name.",
+		"Your HP display's steady, by the way. I checked. I always check.",
+	]
+	var debugger = _create_npc("DEBUG-7", "villager", Vector2(16 * TILE_SIZE,9 * TILE_SIZE), _debugger_post if _after_the_white_out else _debugger_pre)
 	npcs.add_child(debugger)
 
 	# Tourist Program TOURIST.EXE (confused)

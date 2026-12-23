@@ -406,7 +406,8 @@ func _build_ui() -> void:
 	# Footer
 	var accept_hint := InputProfileManager.hint_for_action("ui_accept")
 	var cancel_hint := InputProfileManager.hint_for_action("ui_cancel")
-	var zoom_hint := AbilityZoom.hint()
+	var remote := KeyLabel.remote_only()
+	var zoom_hint := "" if remote and current_tab == Tab.PASSIVES else AbilityZoom.hint()
 	var footer_text = "←→/Click: Tab  ↑↓: Select  %s/RClick: Back" % cancel_hint
 	if _zoomed and not _picking:
 		footer_text = "↑↓: Next  %s/%s: Back" % [zoom_hint, cancel_hint] if zoom_hint != "" else "↑↓: Next  %s: Back" % cancel_hint
@@ -416,10 +417,12 @@ func _build_ui() -> void:
 		footer_text = "←→/Click: Tab  ↑↓: Select  %s: Cast  %s/RClick: Back" % [accept_hint, cancel_hint]
 	elif current_tab == Tab.PASSIVES:
 		footer_text = "←→/Click: Tab  ↑↓: Select  %s/Click: Equip/Unequip  %s/RClick: Back" % [accept_hint, cancel_hint]
+	if remote:
+		footer_text = footer_text.replace("←→/Click: Tab", "→: Passives" if current_tab == Tab.ABILITIES else "←: Abilities").replace("/Click", "").replace("/RClick", "")
 	if not _zoomed and not _picking and zoom_hint != "" and _has_selection():
 		footer_text += "  %s: Zoom" % zoom_hint
 	# The triggers step the member and L1/R1 page (Q/W and PgUp/PgDn on keys); named only where they do.
-	if not _zoomed and not _picking and party.size() > 1:
+	if not _zoomed and not _picking and party.size() > 1 and not remote:
 		footer_text += "  %s: Page  %s: Member" % [_page_hint(), _member_hint()]
 	var footer = Label.new()
 	footer.name = "Footer"
@@ -1057,7 +1060,8 @@ func _input(event: InputEvent) -> void:
 		_picking_input(event, nav)
 		return
 
-	if AbilityZoom.pressed(event):
+	# On the Passives tab Left goes back to Abilities, so a remote zooms only from the Abilities tab.
+	if AbilityZoom.pressed(event) and not (current_tab == Tab.PASSIVES and nav == "ui_left"):
 		if _zoomed or _has_selection():
 			_set_zoom(not _zoomed)
 		else:

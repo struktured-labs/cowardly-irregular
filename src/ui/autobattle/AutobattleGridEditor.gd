@@ -326,7 +326,7 @@ func setup(char_id: String, char_name: String, char_combatant: Combatant = null,
 ## Auto and Save are PAD-ONLY arms, so with no pad the token goes rather than render a key the
 ## chain gives to something else — the KEY_TAB arm toggles the ROW, the ui_accept arm edits a cell.
 func _pad_only_token(action: String, label: String) -> String:
-	if Input.get_connected_joypads().is_empty():
+	if RealPads.none():
 		return ""
 	return "  %s:%s" % [InputProfileManager.hint_for_action(action), label]
 

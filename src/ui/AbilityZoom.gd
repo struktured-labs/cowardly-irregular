@@ -10,11 +10,19 @@ const ACTION := &"ability_zoom"
 const MIN_FACTOR := 2.5
 
 
+## A TV remote has no West face or A key; Left is free on both ability lists, so it zooms there.
+const REMOTE_HINT := "Left"
+
+
 static func hint() -> String:
+	if KeyLabel.remote_only():
+		return REMOTE_HINT
 	return InputProfileManager.hint_for_action(String(ACTION))
 
 
 static func pressed(event: InputEvent) -> bool:
+	if KeyLabel.remote_pressed(event, KEY_LEFT):
+		return true
 	return InputMap.has_action(ACTION) and event.is_action_pressed(ACTION) and not event.is_echo()
 
 
