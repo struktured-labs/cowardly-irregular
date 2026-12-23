@@ -4688,7 +4688,7 @@ func _pool_forms_formation(formation_id: String, pool: Array) -> bool:
 		var job_id: String = str(m.job.get("id", "")) if m.job else ""
 		if job_id != "" and job_id not in jobs:
 			jobs.append(job_id)
-	for f in BattleCommandMenu.FORMATIONS:
+	for f in FormationSpecials.FORMATIONS:
 		if str(f.get("id", "")) != formation_id:
 			continue
 		if pool.size() < int(f.get("min_members", 1)):
@@ -5722,7 +5722,7 @@ func _execute_combo_magic(participants: Array, alive_enemies: Array[Combatant], 
 
 ## The AP BattleCommandMenu gated the row on, so the debit cannot drift from the gate
 func _formation_ap_cost(formation_id: String) -> int:
-	for f in BattleCommandMenu.FORMATIONS:
+	for f in FormationSpecials.FORMATIONS:
 		if str(f.get("id", "")) == formation_id:
 			return int(f.get("ap_cost", 2))
 	return 2
@@ -12657,10 +12657,10 @@ func _trigger_monster_counter(monster: Combatant, attacker: Combatant) -> void:
 		return
 	# Probabilistic, and each counter this round halves the next one's odds where counter_decay says so (the Rat King, struktured 2026-11-15).
 	# A failed roll can raise the next check: cave_rat_king authors counter_miss_bonus 0.1 (40%, then 50%, 60%… until it fires).
-	if randf() > HeadlessBattleResolver.counter_chance(float(entry.get("counter_decay", 1.0)), monster, current_round):
-		HeadlessBattleResolver.note_counter_miss(monster, float(entry.get("counter_miss_bonus", 0.0)))
+	if randf() > MonsterCounter.counter_chance(float(entry.get("counter_decay", 1.0)), monster, current_round):
+		MonsterCounter.note_counter_miss(monster, float(entry.get("counter_miss_bonus", 0.0)))
 		return
-	HeadlessBattleResolver.note_counter(monster, current_round)
+	MonsterCounter.note_counter(monster, current_round)
 	var ability: Dictionary = JobSystem.get_ability(ability_id) if JobSystem else {}
 	if ability.is_empty():
 		return

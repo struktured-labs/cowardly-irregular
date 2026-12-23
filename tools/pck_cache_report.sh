@@ -58,8 +58,8 @@ _sw_state() {
     [ -n "$dir" ] && [ -d "$dir" ] || { printf 'unknown'; return; }
     local sw="$dir/index.service.worker.js"
     [ -f "$sw" ] || { printf 'none'; return; }
-    if command grep -aoE '(CACHED_FILES|CACHEABLE_FILES) = \[[^]]*\]' "$sw" \
-         | command grep -qaF 'index.pck'; then printf 'covers'; else printf 'present-uncovered'; fi
+    if command grep -qaF 'index.pck' \
+         <<<"$(command grep -aoE '(CACHED_FILES|CACHEABLE_FILES) = \[[^]]*\]' "$sw")"; then printf 'covers'; else printf 'present-uncovered'; fi
 }
 
 _report() {
@@ -112,7 +112,7 @@ esac
 pass=0; fail=0
 chk() { if [ "$2" = "$3" ]; then pass=$((pass+1)); printf '  ok    %-52s %s\n' "$1" "$2";
         else fail=$((fail+1)); printf '  FAIL  %-52s got %s want %s\n' "$1" "$2" "$3"; fi; }
-said() { printf '%s' "$1" | command grep -qF "$2" && echo yes || echo no; }
+said() { command grep -qF "$2" <<<"$1" && echo yes || echo no; }
 
 LINE=167772160
 # 1/2 — the verdict must SWITCH at the line. A report that always said OVER would pass arm 1
