@@ -31,10 +31,11 @@ func test_pending_check_no_longer_early_returns_before_scene_build() -> void:
 		"the early-return play was the bug — staged scenes rendered over the OLD map")
 	assert_true("pending_story_cutscene = _get_pending_story_cutscene()" in body,
 		"pending id captured at top, played at tail")
-	# The play must come AFTER scene creation (anchor: the prewarm deferred call precedes it).
-	var prewarm_at := body.find("_prewarm_area_sprites")
+	# The play must come AFTER scene creation (anchor: the new scene's night ambience is set just before it).
+	var built_at := body.find("set_night_ambience(night_now")
+	assert_gt(built_at, -1, "CONTROL: the anchor is there")
 	var play_at := body.find("_play_story_cutscene(pending_story_cutscene)")
-	assert_gt(play_at, prewarm_at,
+	assert_gt(play_at, built_at,
 		"cutscene fires at the TAIL, after the destination scene is fully built")
 
 

@@ -86,7 +86,7 @@ while IFS= read -r f; do
 	# Skip binaries: a byte difference proves nothing once either side has been re-encoded,
 	# and there is no line-level notion of "main has this and the branch does not".
 	if ! git show "$MAIN:$f" >/dev/null 2>&1; then SKIP_ABSENT=$((SKIP_ABSENT + 1)); continue; fi
-	if git diff --numstat "$MAIN" "$BRANCH" -- "$f" | grep -q '^-'; then
+	if grep -q '^-' <<<"$(git diff --numstat "$MAIN" "$BRANCH" -- "$f")"; then
 		SKIP_DELETES=$((SKIP_DELETES + 1)); continue
 	fi
 	# STALENESS GATE. "main has a line this branch lacks" is ALSO what every ordinary

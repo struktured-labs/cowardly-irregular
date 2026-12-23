@@ -101,7 +101,7 @@
     },
     {
       "step": 2,
-      "description": "Have the inscription on the hilt read.",
+      "description": "Have the hilt's inscription read: by a mage, or by the Guild in Scriptura.",
       "type": "custom",
       "required_flag": "quest_world1_untested_edge_inscription_read",
       "flag_on_complete": "quest_world1_untested_edge_inscription_read"
