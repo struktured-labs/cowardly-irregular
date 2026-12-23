@@ -35,7 +35,7 @@ func test_the_picture_replaces_the_ground_and_nothing_else() -> void:
 	var ground: Sprite2D = v.get_node_or_null("PaintedGround")
 	var over: TileMapLayer = v.get_node_or_null("TilesOverGround")
 	assert_not_null(ground, "the picture is drawn")
-	assert_not_null(over, "with walls, hedge and water over it")
+	assert_not_null(over, "with the wall and the hedge over it")
 	if ground == null or over == null:
 		return
 	assert_false(ground.centered, "from the map's top-left corner")
@@ -52,9 +52,9 @@ func test_the_picture_replaces_the_ground_and_nothing_else() -> void:
 			var letter: String = str(v._map_rows[y])[x]
 			var drawn: bool = over.get_cell_source_id(Vector2i(x, y)) != -1
 			seen[letter] = seen.get(letter, 0) + 1
-			if drawn != "WeF".contains(letter):
+			if drawn != "We".contains(letter):
 				assert_true(false, "letter %s at %d,%d: tile over the picture = %s" % [letter, x, y, drawn])
-	assert_gt(int(seen.get("F", 0)), 0, "control: Harmonia has its pond")
+	assert_gt(int(seen.get("F", 0)), 0, "control: the fountain has its solid basin")
 	assert_gt(int(seen.get("H", 0)), 0, "control: and building blocks, which the picture runs under")
 
 
@@ -93,3 +93,22 @@ func test_every_shipped_picture_matches_todays_map() -> void:
 		var size: Vector2 = (load(str(rows[area]["path"])) as Texture2D).get_size()
 		assert_eq(Vector2i(size), v._get_map_pixel_size(), "%s: the picture must cover the map exactly" % area)
 	pass_test("%d ground pictures checked" % rows.size())
+
+
+## The 8x6 pond became a paved square: people cross it, and only the fountain's basin stops them.
+func test_the_fountain_square_can_be_crossed() -> void:
+	var v := _build(TiledHarmonia.new())
+	for y in range(10, 15):
+		for x in range(16, 24):
+			var basin: bool = x >= 18 and x <= 21 and (y == 12 or y == 13)
+			assert_eq(v._is_cell_walkable(Vector2i(x, y)), not basin, "square cell %d,%d" % [x, y])
+	var fountain: Node2D = null
+	for b in v.buildings.get_children():
+		if "fountain_name" in b:
+			fountain = b
+	assert_not_null(fountain, "control: the fountain stands")
+	if fountain == null:
+		return
+	var reach := Rect2(fountain.position - fountain.reach_tiles * 16.0, fountain.reach_tiles * 32.0)
+	for c in [Vector2(17, 12), Vector2(22, 13), Vector2(19, 11), Vector2(20, 14)]:
+		assert_true(reach.has_point((c + Vector2(0.5, 0.5)) * 32.0), "the fountain can be read from beside it, at %s" % str(c))

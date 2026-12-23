@@ -90,12 +90,12 @@ func _generate_map() -> void:
 		"We..gfHHHHHHgdppgggAAAAAggdppgPPPPPPgfgg..eW",
 		"We..ggHHHHHHgdppggfAAAAAggdppgPPPPPPgfgg..eW",
 		"We..ggggggggddppppppppppppppppppggggfggg..eW",
-		"We..gfggggggdd^^FFFFFFFFggd^^gggfffgfggg..eW",
-		"We..ggIIIIIIgdppFFFFFFFFggdppGGGGGGgfggg..eW",
-		"We..ggIIIIIIgdppFFFFFFFFggdppGGGGGGggfgg..eW",
-		"We..ggIIIIIIgdppFFFFFFFFggdppGGGGGGggfgg..eW",
-		"We..gfIIIIIIgdppFFFFFFFFggdppGGGGGGgfgfg..eW",
-		"We..ggggggggddppFFFFFFFFggdppggggggggfgg..eW",
+		"We..gfggggggdd^^ppppppppggd^^gggfffgfggg..eW",
+		"We..ggIIIIIIgdppppppppppggdppGGGGGGgfggg..eW",
+		"We..ggIIIIIIgdppppppppppggdppGGGGGGggfgg..eW",
+		"We..ggIIIIIIgdppppFFFFppggdppGGGGGGggfgg..eW",
+		"We..gfIIIIIIgdppppFFFFppggdppGGGGGGgfgfg..eW",
+		"We..ggggggggddppppppppppggdppggggggggfgg..eW",
 		"We..gfggggggddppppppppppppppppppgggfgfgg..eW",
 		"We..gggggggggdppggggfffggggggdpppppggfgg..eW",
 		"We..gfHHHHHHgdppgfgfggggfggdppggBBBBBfgg..eW",
@@ -202,9 +202,9 @@ func _get_atlas_coords(tile_type: int) -> Vector2i:
 	return Vector2i(tile_id % 5, tile_id / 5)
 
 
-## The town wall, the hedge and the pond.
+## The town wall and the hedge. F is the fountain's basin, which the fountain's own art covers.
 func _get_ground_art_tile_letters() -> String:
-	return "WeF"
+	return "We"
 
 
 func _setup_transitions() -> void:
@@ -340,9 +340,9 @@ func _setup_buildings() -> void:
 	fountain.tree_type = "cherry"
 	fountain.art_world = tile_generator._get_sheet_key()
 	fountain.art_village = VillageProp.village_art_key(_get_area_id())
-	## Centred in the 8x6 pond (cols 16-23, rows 9-14); its press area is the pond plus half a tile, so any shore cell reaches it.
+	## Its basin is the solid F block (cols 18-21, rows 12-13) in the paved square; the press area reaches every cell around that block.
 	fountain.position = Vector2(20 * TILE_SIZE, 12 * TILE_SIZE)
-	fountain.reach_tiles = Vector2(9, 7)
+	fountain.reach_tiles = Vector2(6, 6)
 	buildings.add_child(fountain)
 
 	# === TIER DRESSING (CrossCode pass 2026-08-21) ===
