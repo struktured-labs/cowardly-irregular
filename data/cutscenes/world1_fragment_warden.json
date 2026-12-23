@@ -3,7 +3,8 @@
   "title": "Fragment: The Record",
   "world": 1,
   "trigger": "warden_medieval_defeated",
-  "background": "cave_entrance",
+  "background": "prologue_village",
+  "live_backdrop": true,
   "location": "sandrift_road_post",
   "description": "Found at the Warden's empty post on the Sandrift road after defeating him. A memory crystallized in stone — the Warden's final private thought, preserved in the silence he kept for three hundred years.",
   "steps": [

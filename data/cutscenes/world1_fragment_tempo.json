@@ -3,7 +3,8 @@
   "title": "Fragment: The Trail",
   "world": 1,
   "trigger": "tempo_medieval_defeated",
-  "background": "cave_entrance",
+  "background": "prologue_forest",
+  "live_backdrop": true,
   "location": "eldertree_clearing",
   "description": "Found in Eldertree's clearing, where the Tempo was first sighted. A calling card, worn at the edges, left by something that ran very fast and had time to think at the end.",
   "steps": [

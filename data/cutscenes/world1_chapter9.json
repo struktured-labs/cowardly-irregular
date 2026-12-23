@@ -4,7 +4,8 @@
   "world": 1,
   "trigger": "castle_harmonia_floor_3",
   "background": "throne_room",
-  "description": "The palace. King Aldric on his throne. A moment of genuine contact before the performance closes. Critical setup for the Rogue's choice against Mordaine.",
+  "live_backdrop": true,
+  "description": "Castle floor 3, before Mordaine's procedure. King Aldric alone in a small room behind the council chamber. A moment of genuine contact before the performance closes. Critical setup for the Rogue's choice against Mordaine.",
   "steps": [
     {
       "type": "letterbox_in",
@@ -64,6 +65,24 @@
     {
       "type": "play_sfx",
       "sfx": "throne_room_doors"
+    },
+    {
+      "type": "fade_to_black",
+      "duration": 0.4
+    },
+    {
+      "type": "set_background",
+      "still": "kings_small_room",
+      "top": "#2c1e16",
+      "bottom": "#0e0908"
+    },
+    {
+      "type": "wait",
+      "duration": 0.3
+    },
+    {
+      "type": "fade_from_black",
+      "duration": 0.8
     },
     {
       "type": "narration",

@@ -384,7 +384,7 @@ func play_cutscene(cutscene_id: String, replay: bool = false) -> void:
 		var cn = data.get("conscript_nearby", null)
 		_conscript_spec = cn if cn is Dictionary else ({} if cn == null else {"radius": CONSCRIPT_RADIUS_DEFAULT})
 		_begin_staging(_scene_spawns_party_puppet(data))
-	elif not _try_load_backdrop_image(data):
+	elif _wants_live_backdrop(data) or not _try_load_backdrop_image(data):
 		await _capture_background()
 
 	# Fade out current music before cutscene begins (smooth transition).
@@ -454,7 +454,7 @@ func play_cutscene_from_data(cutscene_id: String, data: Dictionary, replay: bool
 		var cn = data.get("conscript_nearby", null)
 		_conscript_spec = cn if cn is Dictionary else ({} if cn == null else {"radius": CONSCRIPT_RADIUS_DEFAULT})
 		_begin_staging(_scene_spawns_party_puppet(data))
-	elif not _try_load_backdrop_image(data):
+	elif _wants_live_backdrop(data) or not _try_load_backdrop_image(data):
 		await _capture_background()
 
 	# Same entry fade as play_cutscene — keep the two entry points in sync.
@@ -560,7 +560,10 @@ func _execute_step(step: Dictionary) -> void:
 		"spawn_actor":
 			_step_spawn_actor(step)
 		"despawn_actor":
+			await _step_fade_actor(step)
 			_step_despawn_actor(step)
+		"kneel":
+			await _step_kneel(step)
 		"move_actor":
 			await _step_move_actor(step)
 		"face_actor":
@@ -1600,6 +1603,32 @@ func _step_despawn_actor(step: Dictionary) -> void:
 	_actors.erase(id)
 
 
+## `fade` seconds on despawn_actor: the figure goes out slowly instead of blinking away. A skip ends it.
+func _step_fade_actor(step: Dictionary) -> void:
+	var a := _get_actor(str(step.get("id", "")))
+	var duration: float = float(step.get("fade", 0.0))
+	if a == null or duration <= 0.0 or _skipping or not a.is_inside_tree():
+		return
+	var tween := a.create_tween()
+	tween.tween_property(a, "modulate:a", 0.0, duration)
+	await _await_tween_hold(tween)
+
+
+## {"type":"kneel","id":"warden","down":true,"duration":0.5}; `down:false` rises. A skip lands on the pose.
+func _step_kneel(step: Dictionary) -> void:
+	var a := _get_actor(str(step.get("id", "")))
+	if a == null:
+		return
+	var to: float = 1.0 if bool(step.get("down", true)) else 0.0
+	var duration: float = float(step.get("duration", 0.5))
+	if duration > 0.0 and not _skipping and a.is_inside_tree():
+		var tween := a.create_tween()
+		tween.tween_method(a.set_kneel, a._kneel, to, duration)
+		await _await_tween_hold(tween)
+	if is_instance_valid(a):
+		a.set_kneel(to)
+
+
 ## Awaited walk; skip/headless snaps to the target instantly (skip contract).
 func _step_move_actor(step: Dictionary) -> void:
 	var a := _get_actor(str(step.get("id", "")))
@@ -2494,6 +2523,11 @@ func _has_exploited_systems() -> bool:
 ## BACKGROUND MANAGEMENT
 ## =====================
 
+## `live_backdrop`: the place the player stands in is the backdrop. A Theater replay stands in no such place, so it shows the authored still.
+func _wants_live_backdrop(data: Dictionary) -> bool:
+	return bool(data.get("live_backdrop", false)) and not _replay
+
+
 func _try_load_backdrop_image(data: Dictionary) -> bool:
 	"""Load the cutscene's backdrop still, assets/cutscene_backdrops/<background>.png.
 	Returns true if a backdrop was loaded, false to fall through to capture/gradient.
@@ -2583,7 +2617,10 @@ func _apply_world_gradient() -> void:
 func _step_set_background(step: Dictionary) -> void:
 	"""Set a custom backdrop color/gradient mid-cutscene.
 	Usage: {"type": "set_background", "color": "#1a2030"}
-	   or: {"type": "set_background", "top": "#1a2030", "bottom": "#2a3040"}"""
+	   or: {"type": "set_background", "top": "#1a2030", "bottom": "#2a3040"}
+	   or: {"type": "set_background", "still": "kings_small_room"}, a cutscene_backdrops picture; the colours beside it are its fallback."""
+	if step.has("still") and _try_load_backdrop_image({"background": step["still"]}):
+		return
 	if step.has("color"):
 		var c = Color(step["color"])
 		var img = Image.create(2, 2, false, Image.FORMAT_RGBA8)

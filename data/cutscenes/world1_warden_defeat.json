@@ -3,11 +3,86 @@
   "title": "Warden of the Old Guard — Aftermath",
   "world": 1,
   "trigger": "boss_warden_medieval_defeated",
-  "background": "cave_entrance",
+  "presentation": "staged",
+  "background": "prologue_village",
   "description": "The Warden kneels after three hundred years of waiting. He gives each party member final words from a soldier who has been watching very carefully. The first Masterite discovers he has questions he cannot answer.",
   "steps": [
     {
       "type": "stop_music"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "warden",
+      "kind": "monster",
+      "monster": "masterite_warden_medieval",
+      "at": [
+        448,
+        512
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "fighter",
+      "kind": "party",
+      "job": "fighter",
+      "at": [
+        448,
+        432
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "cleric",
+      "kind": "party",
+      "job": "cleric",
+      "at": [
+        416,
+        432
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "mage",
+      "kind": "party",
+      "job": "mage",
+      "at": [
+        480,
+        432
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "rogue",
+      "kind": "party",
+      "job": "rogue",
+      "at": [
+        384,
+        432
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "bard",
+      "kind": "party",
+      "job": "bard",
+      "at": [
+        512,
+        432
+      ],
+      "facing": "down"
+    },
+    {
+      "type": "camera_focus",
+      "target": [
+        448,
+        496
+      ],
+      "duration": 0.1
     },
     {
       "type": "letterbox_in",
@@ -20,6 +95,12 @@
     {
       "type": "wait",
       "duration": 1.2
+    },
+    {
+      "type": "kneel",
+      "id": "warden",
+      "down": true,
+      "duration": 0.6
     },
     {
       "type": "narration",
@@ -192,6 +273,11 @@
       "duration": 0.3
     },
     {
+      "type": "hop",
+      "id": "bard",
+      "times": 1
+    },
+    {
       "type": "dialogue",
       "lines": [
         {
@@ -237,6 +323,11 @@
     {
       "type": "wait",
       "duration": 0.5
+    },
+    {
+      "type": "despawn_actor",
+      "id": "warden",
+      "fade": 1.6
     },
     {
       "type": "narration",
