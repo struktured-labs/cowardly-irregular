@@ -3065,16 +3065,16 @@ func _get_pending_story_cutscene() -> String:
 	# into game_constants, a W1 MasteriteEncounter writes w1_<arch>_defeated into story_flags — and, once that world's
 	# aftermath scene is wired, chains behind it. 12 of the 20 wait on dungeons that do not exist yet.
 	# The four village Masterites say goodbye before their fragment is found. A save that already holds the fragment is past it.
-	if _defeat_flag_set("w1_warden_defeated", flags) and not flags.get("cutscene_flag_world1_warden_defeat_complete", false) \
+	if _current_map_id == "sandrift_village" and _defeat_flag_set("w1_warden_defeated", flags) and not flags.get("cutscene_flag_world1_warden_defeat_complete", false) \
 			and not flags.get("cutscene_flag_world1_fragment_warden_complete", false):
 		return "world1_warden_defeat"
-	if _defeat_flag_set("w1_tempo_defeated", flags) and not flags.get("cutscene_flag_world1_tempo_defeat_complete", false) \
+	if _current_map_id == "eldertree_village" and _defeat_flag_set("w1_tempo_defeated", flags) and not flags.get("cutscene_flag_world1_tempo_defeat_complete", false) \
 			and not flags.get("cutscene_flag_world1_fragment_tempo_complete", false):
 		return "world1_tempo_defeat"
-	if _defeat_flag_set("w1_arbiter_defeated", flags) and not flags.get("cutscene_flag_world1_arbiter_defeat_complete", false) \
+	if _current_map_id == "grimhollow_village" and _defeat_flag_set("w1_arbiter_defeated", flags) and not flags.get("cutscene_flag_world1_arbiter_defeat_complete", false) \
 			and not flags.get("cutscene_flag_world1_fragment_arbiter_complete", false):
 		return "world1_arbiter_defeat"
-	if _defeat_flag_set("w1_curator_defeated", flags) and not flags.get("cutscene_flag_world1_curator_defeat_complete", false) \
+	if _current_map_id == "ironhaven_village" and _defeat_flag_set("w1_curator_defeated", flags) and not flags.get("cutscene_flag_world1_curator_defeat_complete", false) \
 			and not flags.get("cutscene_flag_world1_fragment_curator_complete", false):
 		return "world1_curator_defeat"
 	for fid in _FRAGMENT_GATES:

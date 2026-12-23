@@ -560,7 +560,10 @@ func _execute_step(step: Dictionary) -> void:
 		"spawn_actor":
 			_step_spawn_actor(step)
 		"despawn_actor":
+			await _step_fade_actor(step)
 			_step_despawn_actor(step)
+		"kneel":
+			await _step_kneel(step)
 		"move_actor":
 			await _step_move_actor(step)
 		"face_actor":
@@ -1598,6 +1601,32 @@ func _step_despawn_actor(step: Dictionary) -> void:
 	if a:
 		a.queue_free()
 	_actors.erase(id)
+
+
+## `fade` seconds on despawn_actor: the figure goes out slowly instead of blinking away. A skip ends it.
+func _step_fade_actor(step: Dictionary) -> void:
+	var a := _get_actor(str(step.get("id", "")))
+	var duration: float = float(step.get("fade", 0.0))
+	if a == null or duration <= 0.0 or _skipping or not a.is_inside_tree():
+		return
+	var tween := a.create_tween()
+	tween.tween_property(a, "modulate:a", 0.0, duration)
+	await _await_tween_hold(tween)
+
+
+## {"type":"kneel","id":"warden","down":true,"duration":0.5}; `down:false` rises. A skip lands on the pose.
+func _step_kneel(step: Dictionary) -> void:
+	var a := _get_actor(str(step.get("id", "")))
+	if a == null:
+		return
+	var to: float = 1.0 if bool(step.get("down", true)) else 0.0
+	var duration: float = float(step.get("duration", 0.5))
+	if duration > 0.0 and not _skipping and a.is_inside_tree():
+		var tween := a.create_tween()
+		tween.tween_method(a.set_kneel, a._kneel, to, duration)
+		await _await_tween_hold(tween)
+	if is_instance_valid(a):
+		a.set_kneel(to)
 
 
 ## Awaited walk; skip/headless snaps to the target instantly (skip contract).

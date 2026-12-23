@@ -9,6 +9,8 @@ class_name CutsceneActor
 enum Dir { DOWN = 0, LEFT = 1, RIGHT = 2, UP = 3 }
 
 const FRAME_SIZE: int = 32
+const MONSTER_SHEET: String = "res://assets/sprites/monsters/overworld/%s.png"
+const MONSTER_HEIGHT_PX: float = 64.0
 const BUBBLE_MAX_WIDTH: float = 128.0
 const WALK_FRAMES: int = 4
 ## Seconds per walk frame AT THE DEFAULT SPEED. Kept as the anchor rather than the rule: the rule is
@@ -56,9 +58,12 @@ var _emote_label: Label = null
 var _bubble: Control = null
 var _bubble_left: float = 0.0
 var _shake_tween: Tween = null
+const KNEEL_DEPTH: float = 0.25
+## 0 standing, 1 down on one knee: the feet sink out of the frame and the body lowers onto them.
+var _kneel: float = 0.0
 
 
-## spec: {kind:"party"|"npc", job|archetype:String, facing:String}
+## spec: {kind:"party"|"npc"|"monster", job|archetype|monster:String, facing:String}
 static func build(id: String, spec: Dictionary) -> CutsceneActor:
 	var a := CutsceneActor.new()
 	a.actor_id = id
@@ -73,6 +78,9 @@ static func build(id: String, spec: Dictionary) -> CutsceneActor:
 		# the shelved puppet-ending and bites nothing that exists.)
 		sheet_path = HybridSpriteLoader.job_asset_path(
 			str(spec.get("job", "fighter")), "overworld", HybridSpriteLoader.current_world_suffix())
+	elif str(spec.get("kind", "npc")) == "monster":
+		# The figure MasteriteEncounter shows on the map, at the two tiles it fills there.
+		sheet_path = MONSTER_SHEET % str(spec.get("monster", ""))
 	else:
 		sheet_path = HybridSpriteLoader.npc_overworld_path(str(spec.get("archetype", "young_man")))
 	if not a._load_sheet(sheet_path):
@@ -81,6 +89,8 @@ static func build(id: String, spec: Dictionary) -> CutsceneActor:
 		# plays with a flat coloured box standing in for the character. Say so.
 		push_warning("[cutscene] actor '%s' has no sheet at %s — rendering a PLACEHOLDER box, not the character" % [id, sheet_path])
 		a._build_placeholder()
+	if str(spec.get("kind", "npc")) == "monster":
+		a._sprite.scale = Vector2.ONE * (MONSTER_HEIGHT_PX / float(a._frame_px))
 	a.set_facing_name(str(spec.get("facing", "down")))
 	a.z_index = 5
 	return a
@@ -142,6 +152,7 @@ func _build_placeholder() -> void:
 func _apply_frame() -> void:
 	if _sprite and _frames.has("%d_%d" % [_facing, _anim_frame]):
 		_sprite.texture = _frames["%d_%d" % [_facing, _anim_frame]]
+		_apply_kneel()
 
 
 func _process(delta: float) -> void:
@@ -156,6 +167,18 @@ func _process(delta: float) -> void:
 		_anim_time = 0.0
 		_anim_frame = (_anim_frame + 1) % WALK_FRAMES
 		_apply_frame()
+
+
+func _apply_kneel() -> void:
+	var hidden: float = float(_frame_px) * KNEEL_DEPTH * _kneel
+	_sprite.region_enabled = _kneel > 0.0
+	_sprite.region_rect = Rect2(0.0, 0.0, _frame_px, float(_frame_px) - hidden)
+	_sprite.offset.y = hidden * 0.5
+
+
+func set_kneel(amount: float) -> void:
+	_kneel = clampf(amount, 0.0, 1.0)
+	_apply_kneel()
 
 
 ## Awaited walk in GLOBAL space: faces the motion vector, animates the cycle.

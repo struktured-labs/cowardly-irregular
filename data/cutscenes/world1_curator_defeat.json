@@ -3,11 +3,86 @@
   "title": "Curator of the Flame — Aftermath",
   "world": 1,
   "trigger": "boss_curator_medieval_defeated",
+  "presentation": "staged",
   "background": "throne_room",
   "description": "The Curator kneels with academic satisfaction and genuine surprise. Something the Bard did has no category in her records. She begins to share something about the flame — what it's actually for — and runs out of time. Her last words are the game's most open-ended instruction.",
   "steps": [
     {
       "type": "stop_music"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "curator",
+      "kind": "monster",
+      "monster": "masterite_curator_medieval",
+      "at": [
+        448,
+        256
+      ],
+      "facing": "right"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "fighter",
+      "kind": "party",
+      "job": "fighter",
+      "at": [
+        528,
+        272
+      ],
+      "facing": "left"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "cleric",
+      "kind": "party",
+      "job": "cleric",
+      "at": [
+        560,
+        264
+      ],
+      "facing": "left"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "mage",
+      "kind": "party",
+      "job": "mage",
+      "at": [
+        560,
+        304
+      ],
+      "facing": "left"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "rogue",
+      "kind": "party",
+      "job": "rogue",
+      "at": [
+        600,
+        272
+      ],
+      "facing": "left"
+    },
+    {
+      "type": "spawn_actor",
+      "id": "bard",
+      "kind": "party",
+      "job": "bard",
+      "at": [
+        600,
+        312
+      ],
+      "facing": "left"
+    },
+    {
+      "type": "camera_focus",
+      "target": [
+        512,
+        304
+      ],
+      "duration": 0.1
     },
     {
       "type": "letterbox_in",
@@ -20,6 +95,16 @@
     {
       "type": "wait",
       "duration": 1.2
+    },
+    {
+      "type": "kneel",
+      "id": "curator",
+      "down": true,
+      "duration": 0.6
+    },
+    {
+      "type": "play_music",
+      "track": "cutscene_w1_warden_farewell"
     },
     {
       "type": "narration",
@@ -157,6 +242,11 @@
     {
       "type": "narration",
       "text": "The cupped flame on her staff continued to burn. Whatever it was for, it was still burning."
+    },
+    {
+      "type": "despawn_actor",
+      "id": "curator",
+      "fade": 1.6
     },
     {
       "type": "wait",
