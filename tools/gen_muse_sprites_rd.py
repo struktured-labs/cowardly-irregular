@@ -326,7 +326,7 @@ def breathe(im: Image.Image) -> Image.Image:
     return out
 
 
-HELD = ("sforza", "ostina", "rubato_cello")  # no song has been shown to need them yet: assembled in tmp/, not in assets/
+HELD = ("ostina", "rubato_cello")  # no song has been shown to need them yet: assembled in tmp/, not in assets/
 
 
 def splice() -> None:
