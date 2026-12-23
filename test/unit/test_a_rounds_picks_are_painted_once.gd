@@ -152,7 +152,7 @@ func test_a_hit_shows_its_new_hp_in_the_same_frame() -> void:
 	hero.current_hp = 1234
 	scene._on_party_hp_changed(5000, 1234, 0)
 	await get_tree().process_frame
-	var label: Label = scene.get_node("UI/PartyStatusPanel").find_child("HPLabel", true, false)
+	var label: Label = scene._ui_manager._party_status_boxes[0].find_child("HPLabel", true, false)
 	assert_string_contains(label.text, "1234", "the panel shows the hit by the time the frame is drawn")
 
 
