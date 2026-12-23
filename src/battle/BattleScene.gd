@@ -10663,7 +10663,7 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 	panel.z_index = 50
 	add_child(panel)
 	panel.reset_size()
-	panel.position = Vector2((size.x - panel.size.x) * 0.5, size.y * 0.12)
+	panel.position = Vector2((size.x - panel.size.x) * 0.5, banner_top())  # under the round line, which wraps to two at the largest Text Size
 	panel.modulate.a = 0.0
 	var tw := panel.create_tween()
 	tw.set_ignore_time_scale(true)
