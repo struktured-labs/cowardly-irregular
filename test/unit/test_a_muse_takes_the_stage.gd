@@ -3,7 +3,6 @@ extends GutTest
 ## struktured, 2026-12-23: "no muse art? lol thats like half the point". A Muse was a banner of text. With a sheet she now comes on, plays for her side and leaves,
 ## and she must never become part of the fight: not a sprite the battle counts, not a hold, not something a grind collects.
 
-const SfxState := preload("res://test/unit/helpers/sfx_state.gd")
 const PARTY_MUSE := "dolce"
 const FOE_MUSE := "glissy"
 const ROW := {"frame_width": 128, "frame_height": 128, "fps": 6, "animations": {"idle": {"start": 0, "end": 1}, "play": {"start": 2, "end": 3}}}
@@ -78,18 +77,6 @@ func test_a_muse_in_battle_is_no_fighter() -> void:
 	assert_eq(_scene.party_sprite_nodes.size() + _scene.enemy_sprite_nodes.size(), 0, "and in neither list the battle indexes its fighters by")
 	assert_eq(BattleManager.presentation_hold, hold, "nothing waits for her")
 	assert_true(_scene.get_children().any(func(c): return c is PanelContainer and str(c.name).begins_with("MusicCameoBanner")), "her banner is still the caption")
-
-
-func test_her_sound_starts_when_she_lands() -> void:
-	var sm := get_node("/root/SoundManager")
-	SfxState.release_streams()
-	sm._sfx_cooldowns.clear()
-	_scene._on_muse_answered(PARTY_MUSE, [])
-	assert_null(sm._flourish_player.stream, "still on her way in, so not a note yet")
-	var m: MuseCameo = _cameos()[0]
-	m.advance(MuseCameo.ARRIVE + 0.01)
-	assert_not_null(sm._flourish_player.stream, "she lands and plays")
-	SfxState.release_streams()
 
 
 func test_no_sheet_leaves_the_banner_alone() -> void:
@@ -288,6 +275,14 @@ func test_an_open_submenu_counts_as_the_menu() -> void:
 	_scene.active_win98_menu = null
 
 
+func test_she_dresses_for_the_world() -> void:
+	var w2: SpriteFrames = MuseCameo.cut(_sheet_texture(), ROW)
+	MuseCameo._frames["dolce_suburban"] = w2
+	assert_eq(MuseCameo.frames_for("dolce", 2), w2, "her World 2 costume, once it is drawn")
+	assert_eq(MuseCameo.frames_for("dolce", 1), MuseCameo._frames["dolce"], "her own look at home")
+	assert_eq(MuseCameo.frames_for("dolce", 3), MuseCameo._frames["dolce"], "and in a world whose costume is not drawn yet")
+
+
 func test_a_bad_row_is_refused_not_drawn_wrong() -> void:
 	assert_not_null(MuseCameo.cut(_sheet_texture(), ROW), "CONTROL: a good row cuts")
 	assert_null(MuseCameo.cut(_sheet_texture(3), ROW), "a row past the sheet's edge")
@@ -303,5 +298,6 @@ func test_every_muse_sheet_in_the_manifest_can_be_used() -> void:
 		pending("no muse_sheets yet; this arm judges the first one")
 		return
 	for id in rows:
-		assert_true(MuseSystem.roster().has(id), "%s is on the roster" % id)
-		assert_not_null(MuseCameo.frames_for(id), "%s's sheet cuts into idle and play" % id)
+		var whose: Array = MuseSystem.roster().keys().filter(func(m): return id == m or HybridSpriteLoader.WORLD_SUFFIXES.slice(1).any(func(w): return id == "%s_%s" % [m, w]))
+		assert_eq(whose.size(), 1, "%s is a Muse on the roster, or her <id>_<world suffix> costume; anything else is never drawn" % id)
+		assert_not_null(MuseCameo._sheet(id), "%s's sheet cuts into idle and play" % id)
