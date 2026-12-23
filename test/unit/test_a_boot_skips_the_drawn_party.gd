@@ -4,12 +4,16 @@ extends GutTest
 const Loader := preload("res://src/battle/sprites/HybridSpriteLoader.gd")
 const Animator := preload("res://src/battle/BattleAnimator.gd")
 const Scene := preload("res://src/battle/BattleScene.gd")
+## The same three as Script objects: a preloaded class_name is the class, which has no resource_path or constant map to ask.
+const LOADER_PATH := "res://src/battle/sprites/HybridSpriteLoader.gd"
+const ANIMATOR_PATH := "res://src/battle/BattleAnimator.gd"
+const SCENE_PATH := "res://src/battle/BattleScene.gd"
 const GdSource := preload("res://test/unit/helpers/gd_source.gd")
 
 
 func test_the_loader_does_not_pull_the_drawn_party_in() -> void:
 	var held: Array[String] = []
-	var consts: Dictionary = Loader.get_script_constant_map()
+	var consts: Dictionary = (load(LOADER_PATH) as Script).get_script_constant_map()
 	assert_true(consts.has("DRAWN_PARTY"), "CONTROL: the constants are readable")
 	for name in consts:
 		if consts[name] is Script:
@@ -33,16 +37,16 @@ func test_every_job_has_a_sheet_so_the_fallback_is_not_a_players_first_wait() ->
 func test_the_battle_does_not_pull_the_drawn_sprites_in() -> void:
 	var drawn: Array = [Animator.DRAWN_PARTY, Animator.DRAWN_MONSTERS, Animator.DRAWN_MONSTERS_EXTRA, Loader.DRAWN_PARTY]
 	var held: Array[String] = []
-	for script in [Animator, Scene]:
-		for value in script.get_script_constant_map().values():
+	for path in [ANIMATOR_PATH, SCENE_PATH]:
+		for value in (load(path) as Script).get_script_constant_map().values():
 			if value is Script and (value as Script).resource_path in drawn:
 				held.append((value as Script).resource_path)
 	assert_eq(held, [] as Array[String], "every fight would load 313 KB of drawing code again")
 	## A class_name in the code pulls its script in just as a preload does.
-	for path in [Animator.resource_path, Scene.resource_path]:
+	for path in [ANIMATOR_PATH, SCENE_PATH]:
 		var code: String = GdSource.code_of(path)
 		assert_true(code.contains("DRAWN_MONSTERS"), "CONTROL: %s was read" % path)
-		assert_false(RegEx.create_from_string("\\b(MonsterSprites|MonsterSpritesExtra|PartySprites|SnesPartySprites)\\.").search(code) != null, "%s names a drawn class" % path)
+		assert_false(RegEx.create_from_string("\\b(MonsterSprites|MonsterSpritesExtra|PartySprites|SnesPartySprites)\\.(?!gd\\b)").search(code) != null, "%s names a drawn class" % path)
 
 
 func test_every_monster_has_a_sheet_so_no_fight_waits_for_the_fallback() -> void:
@@ -78,7 +82,7 @@ func test_every_drawn_fallback_names_a_function_that_is_there() -> void:
 	var calls := RegEx.create_from_string("load\\((?:BattleAnimatorClass\\.)?(DRAWN_\\w+)\\)\\.(\\w+)\\(")
 	var seen := 0
 	var wrong: Array[String] = []
-	for path in [Animator.resource_path, Scene.resource_path]:
+	for path in [ANIMATOR_PATH, SCENE_PATH]:
 		for hit in calls.search_all(GdSource.code_of(path)):
 			seen += 1
 			if hit.get_string(2) not in has[hit.get_string(1)]:
