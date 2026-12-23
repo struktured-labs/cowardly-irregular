@@ -141,6 +141,44 @@ func test_relocated_annex_entry_emits_found() -> void:
 		"mirror flag gates Casper's respawn + wrong_blue")
 
 
+## The annex as the player walks into it: kids still in the room, and what the officer says.
+func _walk_into_the_annex() -> Dictionary:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(64, 64)
+	add_child_autofree(vp)
+	var room: Node = load("res://src/maps/interiors/EnrichmentAnnexInterior.gd").new()
+	vp.add_child(room)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var out := {"kids": 0, "placed": 0, "officer": ""}
+	for n in room.find_children("*", "", true, false):
+		if not (n is OverworldNPC):
+			continue
+		if str(n.npc_id).begins_with("annex_kid_"):
+			out.placed += 1
+			out.kids += int(n.visible)
+		elif n.npc_id == "annex_compliance_officer":
+			out.officer = " | ".join(PackedStringArray(n.dialogue_lines))
+	return out
+
+
+## 2026-12-23 (cowir-story): freed, but not yet reported to the carrier, all six kids were back in the room on the next visit, and the officer never stopped calling them enrolled.
+func test_freed_kids_stay_home_before_the_turn_in() -> void:
+	GameState.set_story_flag("cutscene_flag_world2_chapter1_complete")
+	_qs.accept("world2_relocated")
+	var before: Dictionary = await _walk_into_the_annex()
+	assert_eq([before.placed, before.kids], [6, 6], "CONTROL: all six kids are in the annex until they are freed")
+	assert_true(str(before.officer).contains("They are enrolled"), "CONTROL: the officer calls them enrolled")
+	GameState.set_story_flag("quest_world2_relocated_kids_freed")
+	_qs.notify_flag("quest_world2_relocated_kids_freed")
+	assert_eq(_qs.get_state("world2_relocated"), "active", "CONTROL: the carrier has not been told yet")
+	assert_eq(_qs.get_objective_index("world2_relocated"), 3, "CONTROL: only the report to the carrier is left")
+	var after: Dictionary = await _walk_into_the_annex()
+	assert_eq([after.placed, after.kids], [6, 0], "freed kids are not back in the annex on the next visit")
+	assert_false(str(after.officer).contains("They are enrolled"), "the officer still calls them enrolled")
+	assert_true(str(after.officer).contains("They are at home"), "the officer has noticed")
+
+
 func test_liberation_source_has_all_three_paths() -> void:
 	var src: String = FileAccess.get_file_as_string("res://src/exploration/AnnexLiberation.gd")
 	assert_true(src.contains("cleric"), "path (a): Cleric-lead walkout")
