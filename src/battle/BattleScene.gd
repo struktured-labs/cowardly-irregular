@@ -5101,6 +5101,9 @@ func _on_battle_ended(victory: bool) -> void:
 	"""Handle battle end"""
 	_end_advance_run()
 	_clear_advance_aura()
+	for m in _muse_cameos.values():
+		if is_instance_valid(m):
+			m.queue_free()  # the results own the screen now
 	_music_follows_hp = false
 	SoundManager.clear_fight_bed()
 	SoundManager.reset_danger()  # a turbo win or an escape starts no new bed, so nothing else would end the speed-up
@@ -10694,8 +10697,8 @@ func _stage_muse(muse: Dictionary, targets: Array, banner: Control) -> void:
 		if not is_instance_valid(c):
 			continue
 		var s: Node2D = _get_combatant_sprite(c)
-		if s != null and is_instance_valid(s):
-			audience.append({"sprite": s, "animator": _get_combatant_animator(c)})
+		if s is AnimatedSprite2D:
+			audience.append({"sprite": s, "animator": _get_combatant_animator(c), "fighter": c})
 	var cameo := MuseCameo.new()
 	cameo.name = "MuseCameo"
 	cameo.avoid = _muse_blocks.bind(weakref(banner))
@@ -10705,9 +10708,15 @@ func _stage_muse(muse: Dictionary, targets: Array, banner: Control) -> void:
 	cameo.setup(str(muse.get("id", "")), sheet, for_party, _chosen_scale() > 0.625, Rect2(Vector2(0, 30), size - Vector2(0, 70)), home, audience)
 
 
+## The open command menu with every submenu beside it, or an empty rect.
 func _open_menu_rect() -> Rect2:
+	var out := Rect2()
 	var m: Variant = active_win98_menu
-	return Rect2(m.position, m.size) if is_instance_valid(m) and m.visible else Rect2()
+	while is_instance_valid(m) and m.visible:
+		var r := Rect2(m.position, m.size)
+		out = out.merge(r) if out.has_area() else r
+		m = m.submenu
+	return out
 
 
 ## What a Muse should not stand on: fighters, the panels, her own banner, and most of all the open menu.

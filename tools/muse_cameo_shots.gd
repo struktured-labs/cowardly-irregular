@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Real battle screenshots of the Muse cameo. Run via tools/muse_cameo_shots.sh (sandboxed). -> tmp/muse_cameo/<name>.png
-## Args: [label] [monster ids...]; default "slimes slime bat goblin".
+## Args: [label] [monster ids...]; default "slimes slime bat goblin". An x2.0 among them sets Text Size.
 ## Uses each Muse's own sheet; one without a sheet is drawn as a stand-in blob, and its [MUSE-SHOT] line says so.
 
 const OUT := "res://tmp/muse_cameo"
@@ -14,7 +14,13 @@ func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var foes: Array = Array(args.slice(1)) if args.size() > 1 else ["slime", "bat", "goblin"]
 	_label = args[0] if args.size() > 0 else _label
+	var text := 1.0
+	for f in foes.duplicate():
+		if str(f).begins_with("x"):
+			text = float(str(f).substr(1))
+			foes.erase(f)
 	var gs = root.get_node_or_null("GameState")
+	gs.text_size_scale = text
 	var hints = load("res://src/ui/TutorialHints.gd")
 	for id in hints.HINTS.keys():
 		gs.game_constants["tutorial_" + str(id)] = true
@@ -45,6 +51,15 @@ func _init() -> void:
 	print("[MUSE-SHOT] menu %s" % scene._open_menu_rect())
 	for id in ["dolce", "glissy"]:
 		await _shoot(scene, id, "_menu")
+	var menu = scene.active_win98_menu
+	if is_instance_valid(menu):
+		for i in menu.menu_items.size():
+			if str(menu.menu_items[i].get("id", "")) == "ability_menu":
+				menu._open_submenu(i, menu.menu_items[i])
+		for i in 30:
+			await process_frame
+		print("[MUSE-SHOT] with submenu %s" % scene._open_menu_rect())
+		await _shoot(scene, "glissy", "_submenu")
 	quit(0)
 
 

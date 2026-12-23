@@ -152,32 +152,63 @@ func test_she_steps_clear_when_the_menu_opens() -> void:
 	assert_false(r.intersects(open[0]), "a cameo can roll just before the command menu opens; she moved off it: %s vs %s" % [r, open[0]])
 
 
-func test_her_audience_sways_and_is_put_back() -> void:
-	var s := Node2D.new()
+func _sprite() -> AnimatedSprite2D:
+	var s := AnimatedSprite2D.new()
+	s.offset = Vector2(3, -7)
 	add_child_autofree(s)
-	var busy := Node2D.new()
-	add_child_autofree(busy)
+	return s
+
+
+func test_her_audience_sags_and_is_put_back() -> void:
+	var s := _sprite()
+	var busy := _sprite()
 	var swing := Busy.new()
 	add_child_autofree(swing)
-	var gone := Node2D.new()
+	var gone := AnimatedSprite2D.new()
 	var m := _alone(FOE_MUSE, false, [{"sprite": s, "animator": null}, {"sprite": busy, "animator": swing}, {"sprite": gone, "animator": null}])
 	gone.free()
 	m.advance(MuseCameo.ARRIVE + MuseCameo.PLAY * 0.5)
-	assert_ne(s.skew, 0.0, "the foe she plays at sags")
-	assert_eq(busy.skew, 0.0, "one in the middle of a swing is left alone")
-	assert_eq(s.position, Vector2.ZERO, "a reaction never moves anyone")
+	assert_gt(s.offset.y, -7.0, "the foe she plays at sags")
+	assert_eq(busy.offset, Vector2(3, -7), "one in the middle of a swing is left alone")
+	assert_eq([s.position, s.scale, s.skew, s.rotation], [Vector2.ZERO, Vector2.ONE, 0.0, 0.0], "only the picture moves; the name and HP bar are the sprite's children")
 	m.advance(5.0)
-	assert_eq(s.skew, 0.0, "and is upright again when she has gone")
+	assert_eq(s.offset, Vector2(3, -7), "and is back where they stood when she has gone")
+
+
+func test_a_death_that_starts_mid_tune_keeps_its_own_offset() -> void:
+	var s := _sprite()
+	var m := _alone(FOE_MUSE, false, [{"sprite": s, "animator": null}])
+	m.advance(MuseCameo.ARRIVE + MuseCameo.PLAY * 0.5)
+	s.offset = Vector2(40, 40)
+	m.advance(0.1)
+	m.advance(5.0)
+	assert_eq(s.offset, Vector2(40, 40), "whoever wrote the offset after her owns it")
 
 
 func test_a_muse_freed_early_lets_her_audience_go() -> void:
-	var s := Node2D.new()
-	add_child_autofree(s)
+	var s := _sprite()
 	var m := _alone(FOE_MUSE, false, [{"sprite": s, "animator": null}])
 	m.advance(MuseCameo.ARRIVE + MuseCameo.PLAY * 0.5)
-	assert_ne(s.skew, 0.0, "CONTROL: the foe is sagging")
+	assert_ne(s.offset, Vector2(3, -7), "CONTROL: the foe is sagging")
 	m.free()
-	assert_eq(s.skew, 0.0, "a battle that ends mid-tune leaves nobody bent")
+	assert_eq(s.offset, Vector2(3, -7), "a battle that ends mid-tune leaves nobody sunk")
+
+
+func test_an_open_submenu_counts_as_the_menu() -> void:
+	var root := Win98Menu.new()
+	add_child_autofree(root)
+	var sub := Win98Menu.new()
+	add_child_autofree(sub)
+	root.position = Vector2(500, 200)
+	root.size = Vector2(200, 200)
+	sub.position = Vector2(300, 150)
+	sub.size = Vector2(200, 200)
+	_scene.active_win98_menu = root
+	assert_eq(_scene._open_menu_rect(), Rect2(500, 200, 200, 200), "CONTROL: the root alone")
+	root.submenu = sub
+	assert_eq(_scene._open_menu_rect(), Rect2(300, 150, 400, 250), "Magic or Items opens beside it, over the field")
+	root.submenu = null
+	_scene.active_win98_menu = null
 
 
 func test_a_bad_row_is_refused_not_drawn_wrong() -> void:

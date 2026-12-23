@@ -19,7 +19,7 @@ const NOTES := 5
 const NOTE_LIFE := 0.9
 const PARTY_INK := Color(1.0, 0.86, 0.42)
 const FOE_INK := Color(0.78, 0.6, 1.0)
-const REACT_TILT := 0.055
+const REACT_PX := 5.0
 
 static var _frames: Dictionary = {}
 
@@ -103,7 +103,7 @@ static func choose_spot(stage: Rect2, home: Vector2, box: Vector2, blocks: Array
 	return best
 
 
-## `audience`: [{sprite, animator}] of those she touched. `home`: the middle of the side she helps.
+## `audience`: [{sprite, animator, fighter}] of those she touched. `home`: the middle of the side she helps.
 func setup(id: String, sheet: SpriteFrames, helps_party: bool, quick: bool, stage: Rect2, home: Vector2, audience: Array) -> void:
 	muse_id = id
 	for_party = helps_party
@@ -111,7 +111,7 @@ func setup(id: String, sheet: SpriteFrames, helps_party: bool, quick: bool, stag
 	_stage = stage
 	_home = home
 	_audience = audience
-	z_index = 45
+	z_index = 1  # on the floor among the fighters: a swing that crosses her passes in front
 	figure = AnimatedSprite2D.new()
 	figure.sprite_frames = sheet
 	figure.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -256,22 +256,37 @@ func _pose(what: String, k: float) -> void:
 	figure.frame = mini(int(k * n * 2.0), n - 1) if muse_id == "caesura" and what == "play" else step % n
 
 
-## Those she plays for sway to it; the foes she plays at sag. A tilt only: position, scale and tint belong to the fight.
+## Those she plays for bob to it; the foes she plays at sag. Only the picture's `offset` moves: a tilt or a shift of the sprite would carry its name and HP bar along.
 func _react(what: String, k: float) -> void:
 	var much := clampf(minf(k, 1.0 - k) * 5.0, 0.0, 1.0) if what == "play" else 0.0
+	var px := -absf(sin(t * TAU * 1.6)) * REACT_PX if for_party else REACT_PX
 	for a in _audience:
-		var s: Variant = a.get("sprite")
-		if not is_instance_valid(s):
-			continue
+		var f: Variant = a.get("fighter")
 		var an: Variant = a.get("animator")
 		var busy: bool = is_instance_valid(an) and an.one_shot_running()
-		(s as Node2D).skew = 0.0 if busy else much * REACT_TILT * (sin(t * TAU * 1.6) if for_party else 1.0)
+		var down: bool = f != null and (not is_instance_valid(f) or not f.is_alive)
+		_nudge(a, 0.0 if busy or down else much * px)
+
+
+## Moves one picture, and lets go for good once anything else (a level-up hop, a death) has written its offset.
+func _nudge(a: Dictionary, px: float) -> void:
+	var s: Variant = a.get("sprite")
+	if a.get("released", false) or not is_instance_valid(s):
+		return
+	if not a.has("rest"):
+		a["rest"] = s.offset
+		a["last"] = s.offset
+	if s.offset != a["last"]:
+		a["released"] = true
+		return
+	s.offset = a["rest"] + Vector2(0.0, px)
+	a["last"] = s.offset
 
 
 func _settle_audience() -> void:
 	for a in _audience:
-		if is_instance_valid(a.get("sprite")):
-			(a["sprite"] as Node2D).skew = 0.0
+		if a.has("rest"):
+			_nudge(a, 0.0)
 	_audience = []
 
 
