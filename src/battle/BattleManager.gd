@@ -425,7 +425,7 @@ const PER_BATTLE_METAS: Array[String] = [
 	"_mind_swap_controller", "_steal_response_consumed", "_swayed_stacks", "_utility_spent",
 	"_signature_fired", "_cadence", "_base_speed", "_boss_face_index", "_calibrant_recalibrated",
 	"_learned_adaptation", "_learns_element_counts", "_last_ability_against", "_bark_n",
-	"_in_shared_damage_redirect", "_shadow_step_unswung", "_armor_thorns_element",
+	"_in_shared_damage_redirect", "_shadow_step_unswung", "_armor_thorns_element", "_robbed",
 	"counter_round", "counters_this_round", "counter_miss_bonus", "_drain_base", "_ult", "_face_signature",
 	## ⚠️ TRAILING UNDERSCORE = PREFIX, and these two are why the clear cannot be exact-match only:
 	## the boss-bark trackers are COMPOSED (`"_bark_adv_" + face_key`), so removing the literal string
@@ -7027,7 +7027,7 @@ func _execute_ability_resolve(caster: Combatant, ability_id: String, ability, ab
 			if bool(ability.get("steals", false)):
 				var _steal_rate: float = _steal_success_rate(caster, float(ability.get("success_rate", 0.5)))
 				for _st in retargeted:
-					if is_instance_valid(_st) and _st is Combatant and _st.is_alive:
+					if is_instance_valid(_st) and _st is Combatant and _st.is_alive and not _st.has_meta("_robbed"):
 						if _first_steal_guaranteed(_st) or randf() < _steal_rate:
 							_award_stolen_gold(caster, _st, "mugs")
 							# msg 2483: Mug is attack + steal in one action, so its steal-success branch fires the same steal_response the pure Steal handler does — Warden's Key path opens either way. Guarded once per fight by _steal_response_consumed inside the helper.
@@ -8179,6 +8179,7 @@ func _award_stolen_gold(caster: Combatant, target: Combatant, verb: String = "st
 		battle_log_message.emit("[color=gray]%s rifles through %s's pack and comes up empty.[/color]" % [
 			caster.combatant_name, target.combatant_name])
 		return
+	target.set_meta("_robbed", true)  # Steal costs nothing (struktured 2026-12-23), so an enemy's pockets are what runs out
 	## The log names the coins add_gold credited. The drop-rate dial is already inside that return.
 	var credited: int = int(GameState.add_gold(gold_amount))
 	print("  → Stole %d gold from %s!" % [credited, target.combatant_name])
@@ -9034,6 +9035,10 @@ func _execute_support_ability(caster: Combatant, ability: Dictionary, targets: A
 			var effective_rate: float = _steal_success_rate(caster, success_rate)
 			for target in targets:
 				if target and is_instance_valid(target) and target.is_alive:
+					if caster in player_party and target.has_meta("_robbed"):
+						battle_log_message.emit("[color=gray]%s has nothing left to steal.[/color]" % target.combatant_name)
+						steal_resolved.emit(caster, target, false)
+						continue
 					if _first_steal_guaranteed(target) or randf() < effective_rate:
 						_award_stolen_gold(caster, target)
 						steal_resolved.emit(caster, target, true)

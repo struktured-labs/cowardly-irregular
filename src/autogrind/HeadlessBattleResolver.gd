@@ -57,7 +57,7 @@ const GROUP_ATTACK_COOLDOWN = 3
 ## RETIREMENT CONDITION, so this note cannot quietly become permanent (@cowir-music's form): the day
 ## the two engines' per-battle state is genuinely the same set, these two collapse into one and this
 ## comment goes with them. Until then the lists disagree BY CONSTRUCTION, not by drift.
-const PER_BATTLE_METAS: Array[String] = ["_next_attack_multiplier", "_regen_per_turn", "_damage_absorb_budget", "_shadow_step_unswung", "counter_round", "counters_this_round", "counter_miss_bonus", "_drain_base", "_struck_by"]
+const PER_BATTLE_METAS: Array[String] = ["_next_attack_multiplier", "_regen_per_turn", "_damage_absorb_budget", "_shadow_step_unswung", "counter_round", "counters_this_round", "counter_miss_bonus", "_drain_base", "_struck_by", "_robbed"]
 var _rounds_since_group_attack: int = 99
 
 var _player_party: Array = []
@@ -2526,6 +2526,9 @@ func _roll_steal(caster, ability: Dictionary, targets: Array, base_rate: float) 
 	for target in targets:
 		if target == null or not is_instance_valid(target) or not target.is_alive:
 			continue
+		if party_side and target.has_meta("_robbed"):
+			_log("%s has nothing left to steal" % target.combatant_name)
+			continue
 		if randf() >= rate:
 			_log("%s fails to steal from %s" % [caster.combatant_name, target.combatant_name])
 			continue
@@ -2535,6 +2538,7 @@ func _roll_steal(caster, ability: Dictionary, targets: Array, base_rate: float) 
 		var amount: int = randi_range(5, 50) * (1 + int(target.max_hp / (target.x10_ratio() * STEAL_GOLD_HP_DIVISOR)))
 		var shown: int = amount
 		if party_side:
+			target.set_meta("_robbed", true)
 			var before: int = _stolen_gold
 			_stolen_gold += amount
 			shown = _steal_share(before, _stolen_gold)

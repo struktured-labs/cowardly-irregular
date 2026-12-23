@@ -792,6 +792,8 @@ func _build_ability_row(ability_id: String, combatant: Combatant, alive_enemies:
 				"label": enemy_label,
 				"data": {"ability_id": ability_id, "target_idx": enemy_idx, "target_type": "enemy", "target_pos": target_pos}
 			}
+			if str(ability.get("effect", "")) == "steal" and enemy.has_meta("_robbed"):
+				row["reject_reason"] = "Nothing left to steal"
 			if _ability_deals_damage(ability):
 				var est: Dictionary = BattleManager.estimate_ability_breakdown(combatant, enemy, ability)
 				var est_ability_dmg: int = int(est["damage"])
