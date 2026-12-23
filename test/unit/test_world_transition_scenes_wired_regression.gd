@@ -19,7 +19,7 @@ func before_each() -> void:
 			"cutscene_flag_world3_complete", "cutscene_flag_world3_chapter5_complete", "cutscene_flag_world3_transition_complete",
 			"cutscene_flag_world3_prologue_complete", "cutscene_flag_world4_prologue_complete",
 			"cutscene_flag_world1_mordaine_defeat_complete", "cutscene_flag_world1_epilogue_complete",
-			"cutscene_flag_world1_transition_complete",
+			"cutscene_flag_world1_transition_complete", "cutscene_flag_world2_prologue_complete",
 			"cutscene_flag_world4_complete", "cutscene_flag_world4_chapter5_complete",
 			"cutscene_flag_world4_transition_complete", "cutscene_flag_world5_prologue_complete",
 			"cutscene_flag_world5_complete", "cutscene_flag_world5_chapter5_complete",
@@ -108,7 +108,8 @@ func test_w1_transition_plays_once_the_epilogue_it_waits_on_is_done() -> void:
 	_flag("cutscene_flag_world1_mordaine_defeat_complete")
 	assert_eq(_pending_on("castle_harmonia"), "world1_epilogue", "control: the epilogue is still first")
 	_flag("cutscene_flag_world1_epilogue_complete")
-	assert_eq(_pending_on("overworld"), "world1_transition", "epilogue done -> the diagram beat is pending")
+	assert_ne(_pending_on("overworld"), "world1_transition", "nobody has stepped through yet")
+	assert_eq(_pending_on("suburban_overworld"), "world1_transition", "the step through the portal plays on arrival")
 	_flag("cutscene_flag_world1_transition_complete")
 	assert_eq(_pending_on("overworld"), "", "and once complete nothing else is pending on W1's map")
 
