@@ -727,6 +727,8 @@ func _exit_tree() -> void:
 		BattleManager.status_resisted.disconnect(_on_status_resisted)
 	if BattleManager.steal_resolved.is_connected(_on_steal_resolved):
 		BattleManager.steal_resolved.disconnect(_on_steal_resolved)
+	if BattleManager.item_stolen.is_connected(_on_item_stolen):
+		BattleManager.item_stolen.disconnect(_on_item_stolen)
 	if BattleManager.hit_negated.is_connected(_on_hit_negated):
 		BattleManager.hit_negated.disconnect(_on_hit_negated)
 	if BattleManager.cast_fizzled.is_connected(_on_cast_fizzled):
