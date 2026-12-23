@@ -83,3 +83,10 @@ func test_a_line_added_later_is_found() -> void:
 	assert_eq(Manager.voiced_line_clip("Probe, the Tester", "A line  added later."), PROBE, "a new entry rebuilds the index")
 	Manager._sfx_manifest.erase(PROBE)
 	assert_eq(Manager.voiced_line_clip("Probe", "A line added later."), "", "and a removed one is gone")
+
+
+## No speaker has the same text recorded twice today, so no shipped line can tell first from last.
+func test_the_first_recording_of_a_repeated_line_wins() -> void:
+	var r: Array = _rows()[0]
+	Manager._sfx_manifest[PROBE] = {"file": "x.ogg", "speaker": r[2], "line": r[3]}
+	assert_eq(Manager.voiced_line_clip(r[2], r[3]), r[0], "a later recording of the same line took over")
