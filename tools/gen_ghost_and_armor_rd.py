@@ -42,6 +42,28 @@ def cut(cell: Image.Image, back: tuple[int, int, int]) -> Image.Image:
     return im
 
 
+def without_arc(im: Image.Image) -> Image.Image:
+    """The swing came with a purple arc cut off by the frame's edge. The battle draws its own slash, so only the armor stays."""
+    px = im.load()
+    for y in range(CELL):
+        for x in range(CELL):
+            r, g, b, a = px[x, y]
+            if a and (x >= 88 or y < 12 or (x >= 80 and y < 22)) and ((b > 120 and b > g + 40) or min(r, g, b) > 200):
+                px[x, y] = (0, 0, 0, 0)
+    left = {(x, y) for y in range(CELL) for x in range(CELL) if px[x, y][3]}
+    while left:  # sparks of it that touch nothing
+        spot, todo = set(), [left.pop()]
+        while todo:
+            x, y = todo.pop()
+            spot.add((x, y))
+            near = {(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)} & left
+            left -= near
+            todo += near
+        for x, y in spot if len(spot) < 14 and max(x for x, _ in spot) >= 80 else ():
+            px[x, y] = (0, 0, 0, 0)
+    return im
+
+
 def build(who: str) -> dict:
     frames, ranges = [], {}
     for anim, keep in USE[who].items():
@@ -49,7 +71,8 @@ def build(who: str) -> dict:
         ranges[anim] = {"start": len(frames), "end": len(frames) + len(keep) - 1}
         for i in keep:
             x, y = i % 2 * CELL, i // 2 * CELL
-            frames.append(cut(strip.crop((x, y, x + CELL, y + CELL)), BACK[who]))
+            frame = cut(strip.crop((x, y, x + CELL, y + CELL)), BACK[who])
+            frames.append(without_arc(frame) if (who, anim) == ("cursed_armor", "attack") and i > 1 else frame)
     down = CELL - max(f.getbbox()[3] for f in frames[:4]) - 4
     sheet = Image.new("RGBA", (OUT * len(frames), OUT))
     for n, f in enumerate(frames):
