@@ -200,3 +200,26 @@ func test_the_real_phase_handlers_drive_it() -> void:
 	_scene._on_selection_phase_started()
 	_scene._on_execution_phase_started()
 	assert_true(_strip()._hands_off, "a round without one is autobattle's")
+
+
+func test_a_name_the_strip_would_cover_moves_up_and_back() -> void:
+	_scene.log_message("hit")
+	_state(false)
+	var enemy := AnimatedSprite2D.new()
+	enemy.scale = Vector2(2, 2)
+	_scene.add_child(enemy)
+	var plate := Panel.new()
+	plate.name = "NamePlate"
+	plate.size = Vector2(40, 10)
+	enemy.add_child(plate)
+	var strip := _strip().get_global_rect()
+	plate.global_position = strip.position + Vector2(20, -8)
+	var home: float = plate.position.y
+	_scene._lift_name_above_strip(enemy, null, plate, plate)
+	assert_lte(plate.global_position.y + 20.0, strip.position.y, "the name ends above the strip")
+	var lifted: float = plate.position.y
+	_scene._lift_name_above_strip(enemy, null, plate, plate)
+	assert_eq(plate.position.y, lifted, "and holds still there")
+	_strip().visible = false
+	_scene._lift_name_above_strip(enemy, null, plate, plate)
+	assert_almost_eq(plate.position.y, home, 0.01, "with no strip it goes home")

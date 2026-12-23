@@ -2706,6 +2706,25 @@ func _build_log_strip(ui_root: Node, hint_panel: Control) -> void:
 	ui_root.add_child(_log_strip)
 
 
+## At the largest Text Size the log strip reaches the lowest enemy's name; the name moves up onto its owner's feet instead of being covered.
+func _lift_name_above_strip(sprite: Node2D, label: Control, plate: Control, probe: Control) -> void:
+	var was: float = float(probe.get_meta(&"strip_lift", 0.0))
+	var at: Rect2 = probe.get_global_transform() * Rect2(Vector2.ZERO, probe.size)
+	at.position.y += was
+	var want := 0.0
+	if _log_strip != null and is_instance_valid(_log_strip) and _log_strip.visible:
+		var strip: Rect2 = _log_strip.get_global_rect()
+		if at.intersects(strip):
+			want = at.end.y - strip.position.y + 2.0
+	var scale_y: float = absf(sprite.global_scale.y)
+	if is_equal_approx(want, was) or scale_y <= 0.0:
+		return
+	for c in [label, plate]:
+		if c != null:
+			c.position.y += (was - want) / scale_y
+	probe.set_meta(&"strip_lift", want)
+
+
 func _command_menu_is_open() -> bool:
 	return active_win98_menu != null and is_instance_valid(active_win98_menu) and active_win98_menu.visible
 
@@ -9331,6 +9350,7 @@ func _hide_name_plates_under_menus() -> void:
 			if label == null and plate == null:
 				continue
 			var probe: Control = plate if plate != null else label
+			_lift_name_above_strip(sprite, label, plate, probe)
 			var rect: Rect2 = probe.get_global_transform() * Rect2(Vector2.ZERO, probe.size)
 			var covered := false
 			for m in menus:
