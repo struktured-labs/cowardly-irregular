@@ -96,6 +96,7 @@ func _ready() -> void:
 	_validate_placements()
 	_setup_player()
 	_setup_camera()
+	_draw_painted_ground()
 	_setup_controller()
 	_setup_save_point()
 	_setup_weather()
@@ -667,6 +668,8 @@ func _fringe_mask(cell: Vector2i) -> int:
 
 ## Grass tufts creep onto neighbouring path/dirt — the cheap half of terrain transitions.
 func _paint_fringe() -> void:
+	if not _painted_ground().is_empty():
+		return  # the picture paints its own soft edges
 	for c in tile_map.get_used_cells():
 		if not _tile_is_open(c) or _face_cells.has(c) or _stair_cells.has(c):
 			continue
@@ -675,6 +678,65 @@ func _paint_fringe() -> void:
 		var m := _fringe_mask(c)
 		if m != 0:
 			overlay_map.set_cell(c, 0, EnvTileSetsScript.atlas_coords(m))
+
+
+## ---- Painted ground: one picture of the whole village floor, made from its map rows (manifest ground_art) ----
+
+const SPRITE_MANIFEST := "res://data/sprite_manifest.json"
+
+
+## This village's row in the manifest's ground_art section; {} = the tiles draw the ground.
+func _ground_art_entry() -> Dictionary:
+	return SpriteList.at(SPRITE_MANIFEST).get("ground_art", {}).get(_get_area_id(), {})
+
+
+## Map letters whose own tile still draws over the picture: walls, hedges, water. Building letters stay out, their art stands on the picture.
+func _get_ground_art_tile_letters() -> String:
+	return ""
+
+
+## What the picture was painted from: a moved path changes this, and the old picture is refused.
+static func ground_rows_hash(map_rows: Array) -> String:
+	return "\n".join(PackedStringArray(map_rows)).sha256_text()
+
+
+## The entry when it may be drawn; a missing file or a picture of an older map falls back to the tiles.
+func _painted_ground() -> Dictionary:
+	var entry: Dictionary = _ground_art_entry()
+	if entry.is_empty():
+		return {}
+	if not ResourceLoader.exists(str(entry.get("path", ""))):
+		push_warning("[VILLAGE] %s: ground picture '%s' is not on disk; the tiles draw the ground" % [_get_area_id(), entry.get("path", "")])
+		return {}
+	if str(entry.get("map_sha256", "")) != ground_rows_hash(_map_rows):
+		push_warning("[VILLAGE] %s: the ground picture was painted from other map rows; repaint it. The tiles draw the ground" % _get_area_id())
+		return {}
+	return entry
+
+
+## Paint only: tile_map keeps deciding walking, heights and collision, but is hidden so the ground is drawn once.
+func _draw_painted_ground() -> void:
+	var entry: Dictionary = _painted_ground()
+	if entry.is_empty() or tile_map == null:
+		return
+	var ground := Sprite2D.new()
+	ground.name = "PaintedGround"
+	ground.centered = false
+	ground.texture = load(str(entry["path"]))
+	add_child(ground)
+	move_child(ground, tile_map.get_index() + 1)
+	var over := TileMapLayer.new()
+	over.name = "TilesOverGround"
+	over.tile_set = tile_map.tile_set
+	over.collision_enabled = false
+	var letters: String = _get_ground_art_tile_letters()
+	for c in tile_map.get_used_cells():
+		var inside: bool = c.y >= 0 and c.y < _map_rows.size() and c.x >= 0 and c.x < str(_map_rows[c.y]).length()
+		if not inside or letters.contains(str(_map_rows[c.y])[c.x]):
+			over.set_cell(c, tile_map.get_cell_source_id(c), tile_map.get_cell_atlas_coords(c), tile_map.get_cell_alternative_tile(c))
+	add_child(over)
+	move_child(over, ground.get_index() + 1)
+	tile_map.visible = false
 
 
 ## Nearest walkable cell center via ring search (radius ≤ 5 tiles);

@@ -202,6 +202,11 @@ func _get_atlas_coords(tile_type: int) -> Vector2i:
 	return Vector2i(tile_id % 5, tile_id / 5)
 
 
+## The town wall, the hedge and the pond.
+func _get_ground_art_tile_letters() -> String:
+	return "WeF"
+
+
 func _setup_transitions() -> void:
 	# Exit back to overworld
 	var exit_trans = AreaTransitionScript.new()
