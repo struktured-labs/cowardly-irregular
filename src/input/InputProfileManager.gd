@@ -245,9 +245,21 @@ func _ready() -> void:
 		false: _autodetect_and_apply()
 	# The pad may enumerate AFTER boot (hotplug, or a wireless dongle settling) — redetect so it isn't stuck on the no-device default.
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+	if KeyLabel.tv_remote:
+		get_tree().root.window_input.connect(_on_window_input)
 
 
-func _on_joy_connection_changed(_device: int, connected: bool) -> void:
+## An unmapped pad proves itself on its first button: re-announce it as the plug it is, so every listening screen redraws.
+## window_input, not _input: a menu that handles the press would hide it from an autoload. Deferred past that press.
+func _on_window_input(event: InputEvent) -> void:
+	if RealPads.saw(event):
+		Input.joy_connection_changed.emit.call_deferred(event.device, true)
+
+
+func _on_joy_connection_changed(device: int, connected: bool) -> void:
+	# A TV remote coming or going as a "gamepad" is no pad change: no chime, no toast, no redraw.
+	if not (RealPads.counts(device) if connected else RealPads.forget(device)):
+		return
 	if connected and not profile_chosen_by_user:
 		_autodetect_and_apply()
 	_announce_pad_change(connected)
@@ -275,14 +287,14 @@ static func pad_change_cue(connected: bool, pads_left: int, since_boot_ms: int) 
 func _announce_pad_change(connected: bool) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	var cue := pad_change_cue(connected, Input.get_connected_joypads().size(), Time.get_ticks_msec())
+	var cue := pad_change_cue(connected, RealPads.ids().size(), Time.get_ticks_msec())
 	if cue != "" and SoundManager:
 		SoundManager.play_ui(cue)
 	if connected:
 		Toast.show_success(self, "Controller connected")
 		return
 	# Only when the LAST pad goes — unplugging one of two is not the player losing control.
-	if Input.get_connected_joypads().is_empty():
+	if RealPads.none():
 		Toast.show_warning(self, "Controller disconnected — keyboard still works")
 
 
@@ -296,13 +308,13 @@ func detect_profile_for_device(device_name: String) -> String:
 
 
 func _autodetect_and_apply() -> void:
-	var pads := Input.get_connected_joypads()
+	var pads := RealPads.ids()
 	match pads.is_empty():
 		true:
 			print("[InputProfileManager] No gamepad connected — applying Standard until one appears")
 			apply_profile("Standard")
 		false:
-			var pad_name: String = Input.get_joy_name(pads[0])
+			var pad_name: String = RealPads.name_of(pads[0])
 			var detected := detect_profile_for_device(pad_name)
 			print("[InputProfileManager] Detected '%s' -> profile '%s'" % [pad_name, detected])
 			apply_profile(detected)
@@ -389,8 +401,8 @@ func _pad_indices_for(action: String) -> Array:
 func glyph_for_action(action: String, device_name: String = "") -> String:
 	var name := device_name
 	if name == "":
-		var pads := Input.get_connected_joypads()
-		name = Input.get_joy_name(pads[0]) if not pads.is_empty() else ""
+		var pads := RealPads.ids()
+		name = RealPads.name_of(pads[0]) if not pads.is_empty() else ""
 	var family: String = face_family_for_device(name)
 	var indices := _pad_indices_for(action)
 	if indices.is_empty():
@@ -431,10 +443,10 @@ func glyph_for_action(action: String, device_name: String = "") -> String:
 func button_name_for_index(button_index: int, device_name: String = "") -> String:
 	var name := device_name
 	if name == "":
-		var pads := Input.get_connected_joypads()
+		var pads := RealPads.ids()
 		if pads.is_empty():
 			return ""   # NO PAD: naming one is the Win98Menu defect — let the caller name the KEY
-		name = Input.get_joy_name(pads[0])
+		name = RealPads.name_of(pads[0])
 	var family: String = face_family_for_device(name)
 	if FACE_GLYPHS.has(family) and FACE_GLYPHS[family].has(button_index):
 		return FACE_GLYPHS[family][button_index]
@@ -446,8 +458,8 @@ func button_name_for_index(button_index: int, device_name: String = "") -> Strin
 func button_name_for_action(action: String, device_name: String = "") -> String:
 	var name := device_name
 	if name == "":
-		var pads := Input.get_connected_joypads()
-		name = Input.get_joy_name(pads[0]) if not pads.is_empty() else ""
+		var pads := RealPads.ids()
+		name = RealPads.name_of(pads[0]) if not pads.is_empty() else ""
 	var indices: Array = _pad_indices_for(action)
 	if indices.is_empty():
 		return ""
@@ -459,7 +471,7 @@ func button_name_for_action(action: String, device_name: String = "") -> String:
 ## pad were connected. Without it the pad branch is unreachable headless, and a mutation deleting the
 ## whole non-face lookup stayed GREEN — measured, which is why the parameter exists.
 func hint_for_action(action: String, device_name: String = "") -> String:
-	if device_name != "" or not Input.get_connected_joypads().is_empty():
+	if device_name != "" or not RealPads.none():
 		var g := glyph_for_action(action, device_name)
 		if g != "?" and g != "":
 			return g
@@ -479,10 +491,10 @@ func hint_for_action(action: String, device_name: String = "") -> String:
 func trigger_pair_hint(device_name: String = "") -> String:
 	var name := device_name
 	if name == "":
-		var pads := Input.get_connected_joypads()
+		var pads := RealPads.ids()
 		if pads.is_empty():
 			return ""
-		name = Input.get_joy_name(pads[0])
+		name = RealPads.name_of(pads[0])
 	var pair: Array = TRIGGER_NAMES.get(face_family_for_device(name), [])
 	return "%s/%s" % pair if pair.size() == 2 else ""
 
@@ -504,8 +516,8 @@ func face_position_for_action(action: String) -> String:
 func face_glyph_for_index(button_index: int, device_name: String = "") -> String:
 	var name := device_name
 	if name == "":
-		var pads := Input.get_connected_joypads()
-		name = Input.get_joy_name(pads[0]) if not pads.is_empty() else ""
+		var pads := RealPads.ids()
+		name = RealPads.name_of(pads[0]) if not pads.is_empty() else ""
 	var table: Dictionary = FACE_GLYPHS[face_family_for_device(name)]
 	return table.get(button_index, "?")
 

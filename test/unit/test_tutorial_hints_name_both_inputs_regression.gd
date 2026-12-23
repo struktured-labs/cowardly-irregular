@@ -56,7 +56,7 @@ func test_with_a_pad_the_token_would_name_the_glyph_beside_the_key() -> void:
 	assert_gt(at, -1, "the resolver must route tokens through the pad-aware helper")
 	var stop := src.find("\nstatic func ", at + 10)
 	var body := src.substr(at, stop - at) if stop > at else src.substr(at)
-	assert_true(body.find("Input.get_connected_joypads().is_empty()") > -1,
+	assert_true(body.find("RealPads.none()") > -1,
 		"the helper must branch on a PAD check, not on whether the autoload exists")
 	assert_true(body.find("hint_for_action") > -1,
 		"and must derive the pad half through hint_for_action, which is pad-guarded internally")

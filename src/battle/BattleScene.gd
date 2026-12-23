@@ -2732,6 +2732,7 @@ func _build_weather_layer() -> void:
 	_weather_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_weather_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_weather_overlay.color = Color(0, 0, 0, 0)
+	_weather_overlay.visible = false  # Godot still blends a full-screen ColorRect whose own colour is at alpha 0
 	add_child(_weather_overlay)
 	if ui_root:
 		# Above the battlefield, below every menu/panel.
@@ -2779,6 +2780,7 @@ func _process_weather_layer(delta: float) -> void:
 		_weather_rendered = condition
 		var tint: Color = BATTLE_WEATHER_TINTS.get(condition, Color(0, 0, 0, 0))
 		_weather_overlay.color = tint
+		_weather_overlay.visible = tint.a > 0.0
 		_weather_rain.emitting = condition in ["drizzle", "rain", "storm"]
 		var drops := 200 if condition == "storm" else 80
 		_weather_rain.amount = drops / 2 if OS.has_feature("android") else drops
@@ -2870,7 +2872,7 @@ func _grind_console_controls() -> String:
 	var ipm = Engine.get_main_loop().root.get_node_or_null("InputProfileManager")
 	if ipm == null:
 		return "Y:Turbo T:Tier Z/Esc:Exit P:Pause"
-	if Input.get_connected_joypads().is_empty():
+	if RealPads.none():
 		## Keyboard-only: name the keys the AUTOGRIND arms actually test.
 		return "Y:Turbo T:Tier %s/Esc:Exit P:Pause" % ipm.first_key_label("ui_cancel", "Z")
 	var turbo: String = ipm.button_name_for_index(JOY_BUTTON_Y)
@@ -4281,8 +4283,13 @@ func _play_ability_sequence(caster: Combatant, caster_sprite: Node2D, animator: 
 	_flush_full_render_damage()
 
 
+## The last dim asked for, so a fade-out that ends under a newer dim does not hide it.
+var _full_render_dimmed := false
+
+
 ## Dim sits between the parallax background (z -100..-10) and combatant sprites (z 0).
 func _full_render_set_dim(on: bool) -> void:
+	_full_render_dimmed = on
 	if _full_render_dim_rect == null or not is_instance_valid(_full_render_dim_rect):
 		_full_render_dim_rect = ColorRect.new()
 		_full_render_dim_rect.name = "FullRenderDim"
@@ -4293,6 +4300,16 @@ func _full_render_set_dim(on: bool) -> void:
 		add_child(_full_render_dim_rect)
 	var t := create_tween()
 	t.tween_property(_full_render_dim_rect, "color:a", 0.38 if on else 0.0, 0.15)
+	if on:
+		_full_render_dim_rect.visible = true
+	else:
+		t.tween_callback(_rest_full_render_dim)
+
+
+## The dim outlives every cast; at rest it was a full screen of alpha-0 blending for the rest of the battle.
+func _rest_full_render_dim() -> void:
+	if not _full_render_dimmed and _full_render_dim_rect != null and is_instance_valid(_full_render_dim_rect):
+		_full_render_dim_rect.visible = false
 
 
 ## Six element-colored motes converge on the caster during the gather beat.
@@ -4830,11 +4847,15 @@ func _on_battle_started() -> void:
 		GameState.game_constants.erase("pending_battle_flavor_line")
 	# Derived: "Select" / "L" / "R" are Nintendo names for buttons Xbox and PlayStation call
 	# Back/LB/RB and Share/L1/R1. Same defect as the hint bar these two sit beneath.
-	_show_hint("autobattle", "Press %s or F6 to enable Autobattle for all characters!"
-		% InputProfileManager.hint_for_action("battle_toggle_auto"))
-	_show_hint("controls", "%s = Defer (skip, +1 AP) | %s = Advance (queue extra actions)"
-		% [InputProfileManager.hint_for_action("battle_defer"),
-			InputProfileManager.hint_for_action("battle_advance")])
+	if Win98Menu.remote_only():
+		_show_hint("autobattle", "Choose Auto in the menu and that character's rules play the turn.")
+		_show_hint("controls", "Defer is in the menu (skip, +1 AP) | %s = Advance (queue extra actions)" % Win98Menu.REMOTE_ADVANCE)
+	else:
+		_show_hint("autobattle", "Press %s or F6 to enable Autobattle for all characters!"
+			% InputProfileManager.hint_for_action("battle_toggle_auto"))
+		_show_hint("controls", "%s = Defer (skip, +1 AP) | %s = Advance (queue extra actions)"
+			% [InputProfileManager.hint_for_action("battle_defer"),
+				InputProfileManager.hint_for_action("battle_advance")])
 
 	_show_chain_intro(BattleManager.chain_link, BattleManager.chain_total)
 
@@ -5771,7 +5792,7 @@ func _on_selection_turn_started(combatant: Combatant) -> void:
 		# Play da-ding sound for player turn
 		SoundManager.play_ui("player_turn")
 		if combatant.current_ap > 0:
-			_show_hint("advance", "You have %d AP! Press %s to queue extra actions." % [combatant.current_ap, InputProfileManager.hint_for_action("battle_advance")])
+			_show_hint("advance", "You have %d AP! Press %s to queue extra actions." % [combatant.current_ap, Win98Menu.REMOTE_ADVANCE if Win98Menu.remote_only() else InputProfileManager.hint_for_action("battle_advance")])
 			TutorialHints.show(self, "advance_defer")
 		# BDFFHD signature step-out toward the enemies — clear who's-up cue.
 		_step_active_pc(combatant, true)
