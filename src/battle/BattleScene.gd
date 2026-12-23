@@ -1980,38 +1980,38 @@ func _get_monster_sprite_frames(monster_id: String) -> SpriteFrames:
 			return BattleAnimatorClass.create_conveyor_gremlin_sprite_frames()
 		# Suburban monsters (MonsterSpritesExtra)
 		"new_age_retro_hippie":
-			return MonsterSpritesExtra.create_new_age_retro_hippie_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_new_age_retro_hippie_sprite_frames()
 		"spiteful_crow":
-			return MonsterSpritesExtra.create_spiteful_crow_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_spiteful_crow_sprite_frames()
 		"skate_punk":
-			return MonsterSpritesExtra.create_skate_punk_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_skate_punk_sprite_frames()
 		"unassuming_dog":
-			return MonsterSpritesExtra.create_unassuming_dog_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_unassuming_dog_sprite_frames()
 		"cranky_lady":
-			return MonsterSpritesExtra.create_cranky_lady_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_cranky_lady_sprite_frames()
 		"abstract_art":
-			return MonsterSpritesExtra.create_abstract_art_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_abstract_art_sprite_frames()
 		"runaway_dog":
-			return MonsterSpritesExtra.create_runaway_dog_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_runaway_dog_sprite_frames()
 		"couch_potato":
-			return MonsterSpritesExtra.create_couch_potato_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_couch_potato_sprite_frames()
 		"mall_cop":
-			return MonsterSpritesExtra.create_mall_cop_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_mall_cop_sprite_frames()
 		"prank_caller":
-			return MonsterSpritesExtra.create_prank_caller_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_prank_caller_sprite_frames()
 		# Meta/Glitch monsters (MonsterSpritesExtra)
 		"corrupted_sprite":
-			return MonsterSpritesExtra.create_corrupted_sprite_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_corrupted_sprite_sprite_frames()
 		"glitch_entity":
-			return MonsterSpritesExtra.create_glitch_entity_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_glitch_entity_sprite_frames()
 		"script_error":
-			return MonsterSpritesExtra.create_script_error_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_script_error_sprite_frames()
 		"null_entity":
-			return MonsterSpritesExtra.create_null_entity_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_null_entity_sprite_frames()
 		"rogue_process":
-			return MonsterSpritesExtra.create_rogue_process_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_rogue_process_sprite_frames()
 		"memory_leak":
-			return MonsterSpritesExtra.create_memory_leak_sprite_frames()
+			return load(BattleAnimatorClass.DRAWN_MONSTERS_EXTRA).create_memory_leak_sprite_frames()
 		_:
 			# Default to slime for unknown types
 			return BattleAnimatorClass.create_slime_sprite_frames()

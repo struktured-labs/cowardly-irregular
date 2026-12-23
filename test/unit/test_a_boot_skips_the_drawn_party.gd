@@ -1,7 +1,10 @@
 extends GutTest
-## The sprite loader preloaded the drawn-party fallback, so every boot parsed 68 KB of code that no job uses: each has a sheet.
+## The pre-art sprites are drawn by code no job or monster needs: each has a sheet. The loader preloaded 68 KB of it, the battle 313 KB.
 
 const Loader := preload("res://src/battle/sprites/HybridSpriteLoader.gd")
+const Animator := preload("res://src/battle/BattleAnimator.gd")
+const Scene := preload("res://src/battle/BattleScene.gd")
+const GdSource := preload("res://test/unit/helpers/gd_source.gd")
 
 
 func test_the_loader_does_not_pull_the_drawn_party_in() -> void:
@@ -25,3 +28,41 @@ func test_every_job_has_a_sheet_so_the_fallback_is_not_a_players_first_wait() ->
 	var missing: Array = JobSystem.jobs.keys().filter(func(id): return not sheets.has(id))
 	assert_gt(JobSystem.jobs.size(), 10, "CONTROL: the jobs loaded")
 	assert_eq(missing, [], "this job would load the fallback in the middle of a fight")
+
+
+func test_the_battle_does_not_pull_the_drawn_sprites_in() -> void:
+	var drawn: Array = [Animator.DRAWN_PARTY, Animator.DRAWN_MONSTERS, Animator.DRAWN_MONSTERS_EXTRA, Loader.DRAWN_PARTY]
+	var held: Array[String] = []
+	for script in [Animator, Scene]:
+		for value in script.get_script_constant_map().values():
+			if value is Script and (value as Script).resource_path in drawn:
+				held.append((value as Script).resource_path)
+	assert_eq(held, [] as Array[String], "every fight would load 313 KB of drawing code again")
+	## A class_name in the code pulls its script in just as a preload does.
+	for path in [Animator.resource_path, Scene.resource_path]:
+		var code: String = GdSource.code_of(path)
+		assert_true(code.contains("DRAWN_MONSTERS"), "CONTROL: %s was read" % path)
+		assert_false(RegEx.create_from_string("\\b(MonsterSprites|MonsterSpritesExtra|PartySprites|SnesPartySprites)\\.").search(code) != null, "%s names a drawn class" % path)
+
+
+func test_every_monster_has_a_sheet_so_no_fight_waits_for_the_fallback() -> void:
+	var sheets: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/sprite_manifest.json"))["monster_sheets"]
+	var monsters: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/monsters.json"))
+	var ids: Array = monsters.keys().filter(func(id): return not str(id).begins_with("_"))
+	assert_gt(ids.size(), 100, "CONTROL: the monsters loaded")
+	assert_eq(ids.filter(func(id): return not sheets.has(id)), [], "this monster would load the fallback in the middle of a fight")
+
+
+func test_the_drawn_monsters_still_draw() -> void:
+	assert_gt(Animator.create_slime_sprite_frames().get_frame_count(&"idle"), 0, "MonsterSprites")
+	assert_gt(Animator.create_hero_sprite_frames().get_frame_count(&"idle"), 0, "PartySprites")
+	assert_gt(load(Animator.DRAWN_MONSTERS_EXTRA).create_spiteful_crow_sprite_frames().get_frame_count(&"idle"), 0, "MonsterSpritesExtra")
+	var scene = autofree(Scene.new())
+	assert_gt(scene._get_monster_sprite_frames("no_such_monster").get_frame_count(&"idle"), 0, "an unknown monster is still a slime")
+
+
+func test_entering_an_area_draws_none_of_them() -> void:
+	## Every area entry on desktop and web drew the old stand-ins for its monsters and the party, pixel by pixel, for sheets to replace.
+	var code: String = GdSource.code_of("res://src/GameLoop.gd")
+	assert_true(code.contains("func _start_exploration("), "CONTROL: GameLoop was read")
+	assert_false(code.contains("_prewarm_area_sprites"), "the area entry draws stand-ins again")
