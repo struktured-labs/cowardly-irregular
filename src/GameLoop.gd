@@ -4,6 +4,7 @@ extends Node
 ## Manages scene transitions and player persistence
 
 const BATTLE_SCENE_PATH := "res://src/battle/BattleScene.tscn"
+const OVERWORLD_MENU_PATH := "res://src/ui/OverworldMenu.gd"
 const OverworldSceneRes = preload("res://src/exploration/OverworldScene.tscn")
 const CharacterCreationScreenClass = preload("res://src/ui/CharacterCreationScreen.gd")
 const CustomizationScript = preload("res://src/character/CharacterCustomization.gd")
@@ -79,14 +80,14 @@ const MAP_PATHS := {
 	"AbstractOverworldScript": "res://src/exploration/AbstractOverworld.gd",
 }
 static var _maps: Dictionary = {}
-static var _battle_scene: PackedScene = null
 
 
 static func _static_init() -> void:
 	var on_demand := OS.has_feature("android")
 	_fill_maps(on_demand)
 	if not on_demand:
-		battle_scene_res()
+		for path in LATE_PATHS:
+			late(path)
 
 
 ## Loads every map up front, or none when they load on first request (Android).
@@ -97,21 +98,40 @@ static func _fill_maps(on_demand: bool) -> void:
 		_map_resource(key)
 
 
-## The battle scene pulls in ~23 scripts, so a TV loads it behind the title instead of before it. A fight that comes first waits for it here.
-static func battle_scene_res() -> PackedScene:
-	if _battle_scene == null:
-		var status := ResourceLoader.load_threaded_get_status(BATTLE_SCENE_PATH)
+## What a TV loads behind its title instead of before it, in the order a player can reach it. Everywhere else it is all loaded up front.
+const LATE_PATHS := [OVERWORLD_MENU_PATH, BATTLE_SCENE_PATH]
+static var _late: Dictionary = {}
+
+
+## A LATE_PATHS resource, loaded now if it is not in yet. One that is part-way in the background is waited for, never started twice.
+static func late(path: String) -> Resource:
+	if not _late.has(path):
+		var res: Resource = null
+		var status := ResourceLoader.load_threaded_get_status(path)
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS or status == ResourceLoader.THREAD_LOAD_LOADED:
-			_battle_scene = ResourceLoader.load_threaded_get(BATTLE_SCENE_PATH) as PackedScene
-		if _battle_scene == null:
-			_battle_scene = load(BATTLE_SCENE_PATH) as PackedScene
-	return _battle_scene
+			res = ResourceLoader.load_threaded_get(path)
+		if res == null:
+			res = load(path)
+		if res == null:
+			return null
+		_late[path] = res
+	return _late[path]
 
 
-## Starts loading the battle scene in the background; does nothing once it is loaded or on its way.
-static func warm_battle_scene() -> void:
-	if _battle_scene == null and ResourceLoader.load_threaded_get_status(BATTLE_SCENE_PATH) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		ResourceLoader.load_threaded_request(BATTLE_SCENE_PATH)
+static func battle_scene_res() -> PackedScene:
+	return late(BATTLE_SCENE_PATH) as PackedScene
+
+
+## Loads LATE_PATHS in the background, one at a time, so two threads never compile scripts that need each other.
+func _warm_late_paths() -> void:
+	for path in LATE_PATHS:
+		if _late.has(path):
+			continue
+		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_request(path)
+		while not _late.has(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+		late(path)
 
 
 static func _map_resource(key: String):
@@ -655,7 +675,7 @@ func _maybe_run_battle_smoke() -> void:
 		await _smoke_shot("settings")
 		_smoke_tap("ui_cancel")
 		await get_tree().create_timer(0.5).timeout
-		_smoke_key(OverworldMenu.TOGGLE_KEY)
+		_smoke_key(FieldMenuKey.TOGGLE_KEY)
 		await get_tree().create_timer(1.0).timeout
 		await _smoke_shot("overworld_menu")
 		# cursor rests on Quest Log — one confirm renders the QuestSystem UI
@@ -1580,7 +1600,7 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 
 	# Open the overworld menu (exploration only); the buttons live in OverworldMenu.is_toggle_event
-	var x_pressed := OverworldMenu.is_toggle_event(event)
+	var x_pressed := FieldMenuKey.is_toggle_event(event)
 
 	if x_pressed:
 		## The console leaves Y unhandled when there is nothing to resume, and the menu opened on top of it; its siblings above already gate.
@@ -1949,7 +1969,7 @@ func _open_overworld_menu() -> void:
 	_overworld_menu_layer.layer = 50
 	add_child(_overworld_menu_layer)
 
-	var OverworldMenuClass = load("res://src/ui/OverworldMenu.gd")
+	var OverworldMenuClass = late(OVERWORLD_MENU_PATH)
 	_overworld_menu = OverworldMenuClass.new()
 	_overworld_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_overworld_menu_layer.add_child(_overworld_menu)
@@ -2338,7 +2358,7 @@ func _show_title_screen() -> void:
 	_title_screen.settings_selected.connect(_on_title_settings)
 
 	print("[GAME] Showing title screen")
-	warm_battle_scene()
+	_warm_late_paths()
 
 
 func _close_title_screen() -> void:

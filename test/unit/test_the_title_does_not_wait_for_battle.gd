@@ -4,15 +4,16 @@ extends GutTest
 
 const Loop = preload("res://src/GameLoop.gd")
 
-var _kept: PackedScene
+var _kept: Dictionary
 
 
 func before_each() -> void:
-	_kept = Loop._battle_scene
+	_kept = Loop._late
+	Loop._late = _kept.duplicate()
 
 
 func after_each() -> void:
-	Loop._battle_scene = _kept
+	Loop._late = _kept
 
 
 func test_nothing_outside_a_battle_preloads_the_battle_scene() -> void:
@@ -50,23 +51,27 @@ func test_the_battle_scene_and_the_save_share_one_formation() -> void:
 	BattleFormation.current = was
 
 
-func test_a_desktop_holds_the_battle_before_the_title() -> void:
-	assert_not_null(_kept, "GameLoop loaded the battle scene when it started")
+func test_a_desktop_holds_every_late_path_before_the_title() -> void:
+	assert_gt(Loop.LATE_PATHS.size(), 1, "CONTROL: something is late on a TV")
+	for path in Loop.LATE_PATHS:
+		assert_true(_kept.has(path), "GameLoop loaded %s when it started" % path)
 
 
-func test_a_fight_during_the_warm_up_waits_for_it() -> void:
-	Loop._battle_scene = null
-	Loop.warm_battle_scene()
-	Loop.warm_battle_scene()
-	var res: PackedScene = Loop.battle_scene_res()
-	assert_true(res != null and res.can_instantiate(), "the fight gets its scene from the warm-up")
-	assert_same(Loop.battle_scene_res(), res, "and the same one next time")
+## A press during the warm-up gets the resource being loaded, and the same one next time.
+func test_a_press_during_the_warm_up_waits_for_it() -> void:
+	for path in Loop.LATE_PATHS:
+		Loop._late = {}
+		ResourceLoader.load_threaded_request(path)
+		var res: Resource = Loop.late(path)
+		assert_not_null(res, "%s comes out of the warm-up" % path)
+		assert_same(Loop.late(path), res, "%s is the same one next time" % path)
 
 
-func test_a_fight_with_no_warm_up_still_gets_its_scene() -> void:
-	Loop._battle_scene = null
-	var res: PackedScene = Loop.battle_scene_res()
-	assert_true(res != null and res.can_instantiate(), "loaded on the spot")
+func test_a_press_with_no_warm_up_still_gets_it() -> void:
+	for path in Loop.LATE_PATHS:
+		Loop._late = {}
+		assert_not_null(Loop.late(path), "%s loads on the spot" % path)
+	assert_true(Loop.battle_scene_res().can_instantiate(), "and a fight can start")
 
 
 func test_the_battle_scene_and_the_ladder_share_one_rung() -> void:
