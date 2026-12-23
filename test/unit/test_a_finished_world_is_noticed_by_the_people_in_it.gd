@@ -13,6 +13,14 @@ const WORLDS := {
 		"Worker #4471": ["Break ends in 6 minutes", "It starts with an N"],
 		"Organizer Mara": ["Don't look at me directly", "You can look at me now"],
 	}},
+	"res://src/exploration/FuturisticOverworld.gd": {"flag": "cutscene_flag_world5_complete", "who": {
+		"root@localhost": ["I'll be reformatted", "Nobody's coming to reformat me"],
+		"THROUGHPUT": ["unauthorized emotional processing", "the word 'fun' is back"],
+	}},
+	"res://src/maps/villages/NodePrimeVillage.gd": {"flag": "cutscene_flag_world5_complete", "who": {
+		"ADMIN-01": ["Unauthorized processes will be terminated", "is not watching"],
+		"DEBUG-7": ["Something keeps rewriting", "Nothing's rewriting"],
+	}},
 }
 
 var _saved: Dictionary

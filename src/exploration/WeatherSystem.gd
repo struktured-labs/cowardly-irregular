@@ -85,6 +85,12 @@ func setup(parent: Node, player: Node2D, world_id: String) -> void:
 	_lightning_flash = _make_flash_rect("LightningFlash", Color(1.0, 1.0, 1.0, 0.0))
 	_glitch_flash = _make_flash_rect("GlitchFlash", Color(0.0, 1.0, 0.8, 0.0))
 	_rendered_condition = ""
+	_skip_unseen_tints()
+
+
+func _skip_unseen_tints() -> void:
+	for rect in [_overlay, _lightning_flash, _glitch_flash]:
+		ScreenTint.skip_unseen(rect)
 
 
 func _make_flash_rect(rect_name: String, color: Color) -> ColorRect:
@@ -146,6 +152,7 @@ func process(delta: float) -> void:
 		if _glitch_timer <= 0.0:
 			_trigger_glitch()
 			_glitch_timer = randf_range(6.0, 18.0)
+	_skip_unseen_tints()
 
 
 func _game_weather() -> String:
