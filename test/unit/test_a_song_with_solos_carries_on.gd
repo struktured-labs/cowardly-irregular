@@ -12,12 +12,19 @@ const RUN_END := 39.032
 const LEAD_IN := 4.0
 
 
+func _by_hand() -> void:
+	BattleManager.turbo_mode = false
+	AutogrindSystem.is_grinding = false
+
+
 func before_each() -> void:
+	_by_hand()
 	SoundManager.stop_music()
 	SoundManager._solo_song_left_at.clear()
 
 
 func after_each() -> void:
+	_by_hand()
 	SoundManager.stop_music()
 	SoundManager._solo_song_left_at.clear()
 
@@ -85,3 +92,18 @@ func test_other_songs_and_an_explicit_position_are_left_alone() -> void:
 	SoundManager.stop_music()
 	SoundManager.play_music(SONG, false, 25.0)
 	assert_almost_eq(SoundManager._last_start_position, 25.0, 0.01, "a pause menu's own position wins")
+
+
+func test_turbo_and_the_grind_neither_move_the_song_nor_get_it() -> void:
+	for how in ["turbo", "grind"]:
+		_by_hand()
+		SoundManager._solo_song_left_at.clear()
+		_leave_at(SONG, 15.0)
+		var by_hand: float = SoundManager._solo_song_left_at[SONG]
+		BattleManager.turbo_mode = how == "turbo"
+		AutogrindSystem.is_grinding = how == "grind"
+		SoundManager.play_music(SONG)
+		assert_lt(SoundManager._last_start_position, 4.0, "%s was given the song's place" % how)
+		SoundManager.stop_music()
+		_leave_at(SONG, 44.0)
+		assert_eq(SoundManager._solo_song_left_at[SONG], by_hand, "%s moved the song's place" % how)

@@ -3410,7 +3410,7 @@ var _solo_song_left_at: Dictionary = {}
 
 
 func _remember_solo_song() -> void:
-	if not _music_playing or not _current_music.begins_with("battle"):
+	if not _music_playing or not _current_music.begins_with("battle") or _fight_is_automated():
 		return
 	var stem := playing_track_stem()
 	var at := playing_track_position()
@@ -3418,9 +3418,17 @@ func _remember_solo_song() -> void:
 		_solo_song_left_at[stem] = at
 
 
+## Turbo and the grind. struktured 2026-12-23: Muses are for playing the classic way, so an automated fight neither moves a
+## song's place nor is given it.
+func _fight_is_automated() -> bool:
+	var battle: Node = get_node_or_null("/root/BattleManager")
+	var grind: Node = get_node_or_null("/root/AutogrindSystem")
+	return (battle != null and bool(battle.get("turbo_mode"))) or (grind != null and bool(grind.get("is_grinding")))
+
+
 ## Boss songs always start from the top. Off switch: balance.solo_songs_carry_on in music_mechanics.json.
 func _solo_song_entry(track_id: String) -> float:
-	if not track_id.begins_with("battle_") or not bool(MusicMechanics.balance("solo_songs_carry_on", true)):
+	if not track_id.begins_with("battle_") or _fight_is_automated() or not bool(MusicMechanics.balance("solo_songs_carry_on", true)):
 		return 0.0
 	var stem: String = str((_music_manifest.get(track_id, {}) as Dictionary).get("file", "")).get_file().get_basename()
 	if not _solo_song_left_at.has(stem):
