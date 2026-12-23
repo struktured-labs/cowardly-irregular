@@ -2864,6 +2864,9 @@ func _nav_is_blocked(ignore_delay: bool = false) -> bool:
 		for n in get_tree().get_nodes_in_group("autobattle_grid_editor"):
 			if is_instance_valid(n) and n.visible:
 				return true
+		# The full battle log is up: a press there must not move or confirm the menu behind it.
+		if preload("res://src/battle/FullLogView.gd").is_open(get_tree()):
+			return true
 	return false
 
 

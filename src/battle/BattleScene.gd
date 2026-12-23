@@ -92,6 +92,7 @@ const LOG_CONDENSED_LINES := 5
 const LOG_HISTORY_CAP := 400
 var _log_history: Array[String] = []
 var _log_overlay: Control = null
+const FullLogView := preload("res://src/battle/FullLogView.gd")
 
 ## Action buttons (legacy - hidden when using Win98 menu)
 @onready var action_menu_panel: PanelContainer = $UI/ActionMenuPanel
@@ -8715,8 +8716,9 @@ func _build_log_overlay() -> void:
 	var ui_root := get_node_or_null("UI")
 	if not ui_root:
 		return
-	var overlay := Control.new()
+	var overlay := FullLogView.new()
 	overlay.name = "FullLogOverlay"
+	overlay.close_requested.connect(_toggle_log_overlay)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 
@@ -8753,7 +8755,7 @@ func _build_log_overlay() -> void:
 	header.add_child(title)
 	var close_btn := Button.new()
 	close_btn.name = "CloseButton"
-	close_btn.text = "✕ Close (L)"
+	overlay.close_btn = close_btn  # it writes the caption, per device
 	close_btn.add_theme_font_size_override("font_size", TextScale.scaled(16))
 	close_btn.pressed.connect(_toggle_log_overlay)
 	header.add_child(close_btn)
@@ -8762,6 +8764,7 @@ func _build_log_overlay() -> void:
 	scroller.name = "FullLogScroll"
 	scroller.custom_minimum_size = Vector2(0, 480)
 	vbox.add_child(scroller)
+	overlay.scroller = scroller
 	var full_log := RichTextLabel.new()
 	full_log.name = "FullLogText"
 	full_log.bbcode_enabled = true
