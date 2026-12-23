@@ -14,8 +14,6 @@ class QuietScene extends BS:
 		pass
 	func _exit_tree() -> void:
 		pass
-	func _flashes_suppressed() -> bool:
-		return false
 
 
 func before_each() -> void:
