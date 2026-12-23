@@ -28,7 +28,9 @@
 		"rhythm_downbeat_min_confidence": 0.5,
 		"music_crit_total_cap": 0.15,
 		"rhythm_latency_comp": true,
-		"rhythm_autobattle": false
+		"rhythm_autobattle": false,
+		"solo_songs_carry_on": true,
+		"solo_song_lead_in_s": 4.0
 	},
 	"no_muse_holds": ["synth", "strings", "organ", "reed"],
 	"instrument_muse": {
