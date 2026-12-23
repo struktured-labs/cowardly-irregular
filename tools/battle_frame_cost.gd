@@ -58,8 +58,8 @@ func _init() -> void:
 			m.current_hp = 999999
 			m.defense = 99999
 			m.magic_defense = 99999
-			m.attack = 9999
-			m.magic = 9999
+			m.attack = 25  # a few hits an enemy, so there are rounds to watch
+			m.magic = 25
 		## The same grind every time: no random meta-boss, no stop rule, a fixed seed. Two runs that fought 8 and 23 battles could not be compared.
 		seed(193764)
 		var ag = root.get_node("AutogrindSystem")
