@@ -164,12 +164,15 @@ func _walk_into_the_annex() -> Dictionary:
 
 ## 2026-12-23 (cowir-story): freed, but not yet reported to the carrier, all six kids were back in the room on the next visit, and the officer never stopped calling them enrolled.
 func test_freed_kids_stay_home_before_the_turn_in() -> void:
+	GameState.set_story_flag("cutscene_flag_world2_chapter1_complete")
 	_qs.accept("world2_relocated")
 	var before: Dictionary = await _walk_into_the_annex()
 	assert_eq([before.placed, before.kids], [6, 6], "CONTROL: all six kids are in the annex until they are freed")
 	assert_true(str(before.officer).contains("They are enrolled"), "CONTROL: the officer calls them enrolled")
 	GameState.set_story_flag("quest_world2_relocated_kids_freed")
+	_qs.notify_flag("quest_world2_relocated_kids_freed")
 	assert_eq(_qs.get_state("world2_relocated"), "active", "CONTROL: the carrier has not been told yet")
+	assert_eq(_qs.get_objective_index("world2_relocated"), 3, "CONTROL: only the report to the carrier is left")
 	var after: Dictionary = await _walk_into_the_annex()
 	assert_eq([after.placed, after.kids], [6, 0], "freed kids are not back in the annex on the next visit")
 	assert_false(str(after.officer).contains("They are enrolled"), "the officer still calls them enrolled")

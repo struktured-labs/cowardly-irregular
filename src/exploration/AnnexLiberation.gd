@@ -125,7 +125,12 @@ func _confront() -> void:
 	var relevant: bool = qs != null and qs.get_state(QUEST_ID) == "active" \
 		and GameState.get_story_flag(FOUND_FLAG) and not GameState.get_story_flag(FREED_FLAG)
 	if not relevant:
-		_toast("'Enrichment hours are posted. They say: none.'" if GameState.get_story_flag(FREED_FLAG) else "'Enrichment hours are posted. Visitation requires Form 12-C.'")
+		## The flag stays out of the _toast call: the toast-fit guard reads every string in it as text (see TallyWall).
+		var freed: bool = GameState.get_story_flag(FREED_FLAG)
+		if freed:
+			_toast("'Enrichment hours are posted. They say: none.'")
+		else:
+			_toast("'Enrichment hours are posted. Visitation requires Form 12-C.'")
 		return
 
 	# Path (c) resolution: did we already beat the officer?
