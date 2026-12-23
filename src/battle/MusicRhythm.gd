@@ -167,6 +167,19 @@ static func judge_now(autobattle: bool = false) -> Dictionary:
 	return judge(str(c.get("stem", "")), float(c.get("position_s", -1.0)), float(c.get("pitch_scale", 1.0)), float(c.get("length_s", 0.0)), float(c.get("correction_s", 0.0)))
 
 
+## Where the audible bed is on its own beat grid: (beats since the first, real seconds a beat takes). (0, 0) with no row, no bed, or nothing to hear.
+static func beats_now() -> Vector2:
+	var c := clock()
+	var row: Variant = tracks().get(str(c.get("stem", "")), null)
+	if not (row is Dictionary) or float(c.get("position_s", -1.0)) < 0.0:
+		return Vector2.ZERO
+	if not _clock.is_valid() and not SoundManager.music_can_be_heard():
+		return Vector2.ZERO
+	var pitch := maxf(float(c.get("pitch_scale", 1.0)), 0.01)
+	var b := _beats_at(row, (float(c["position_s"]) + float(c.get("correction_s", 0.0)) * pitch) * 1000.0)
+	return Vector2(b.x, 60.0 / (b.y * pitch)) if b.y > 0.0 else Vector2.ZERO
+
+
 ## crit_shift + beat bonus, capped at music_crit_total_cap (DamageRules.crit_cap() still applies after).
 static func music_crit_total(crit_shift: float, beat_bonus: float) -> float:
 	if beat_bonus <= 0.0:

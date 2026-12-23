@@ -14,6 +14,9 @@ const LEAVE := 0.75
 const SHORT_ARRIVE := 0.12
 const SHORT_PLAY := 0.6
 const SHORT_LEAVE := 0.15
+## Beats she can keep: outside this a tempo reads as a tremble or a stall, and she keeps her own time.
+const BEAT_SEC_MIN := 0.25
+const BEAT_SEC_MAX := 1.2
 const SPOT_STEP := 16.0
 ## Overlap a spot may have and still count as clear: a cape or a staff tip, not a body.
 const CLEAR_ENOUGH := 0.08
@@ -41,6 +44,13 @@ var _floor: float = 628.0
 var _audience: Array = []
 var _spot: Vector2 = Vector2.ZERO
 var _facing: float = 1.0
+## Her three beats in seconds, after an unseen wait. On the music's beat when it has one (struktured: "so I can see if it lines up right"), else her own time.
+var _wait: float = 0.0
+var _arrive: float = ARRIVE
+var _play: float = PLAY
+var _leave: float = LEAVE
+var _beat_sec: float = 0.0
+var _beat_at_start: float = 0.0
 var _menu_seen: Rect2 = Rect2()
 
 
@@ -141,25 +151,46 @@ func setup(id: String, sheet: SpriteFrames, helps_party: bool, quick: bool, left
 	add_child(figure)
 	_take_spot()
 	position = _spot
+	_keep_time(MusicRhythm.beats_now())
 	advance(0.0)
 
 
+## `now`: (beats since the grid's first, seconds a beat takes). Her arrival ends on a beat, she plays a whole number of them, and leaving starts on one.
+func _keep_time(now: Vector2) -> void:
+	_wait = 0.0
+	_arrive = SHORT_ARRIVE if short else ARRIVE
+	_play = SHORT_PLAY if short else PLAY
+	_leave = SHORT_LEAVE if short else LEAVE
+	_beat_sec = now.y if now.y >= BEAT_SEC_MIN and now.y <= BEAT_SEC_MAX else 0.0
+	if _beat_sec <= 0.0:
+		return
+	_beat_at_start = now.x
+	var to_beat := (1.0 - fposmod(now.x, 1.0)) * _beat_sec
+	_wait = fposmod(to_beat - _arrive, _beat_sec)  # under one beat, always
+	_play = maxf(1.0 if short else 2.0, roundf(_play / _beat_sec)) * _beat_sec
+
+
 func total() -> float:
-	return (SHORT_ARRIVE + SHORT_PLAY + SHORT_LEAVE) if short else (ARRIVE + PLAY + LEAVE)
+	return _wait + _arrive + _play + _leave
 
 
-## "arrive", "play", "leave" or "gone" at second `at`, with how far through it is.
+## "wait", "arrive", "play", "leave" or "gone" at second `at`, with how far through it is.
 func beat(at: float) -> Array:
-	var a := SHORT_ARRIVE if short else ARRIVE
-	var p := SHORT_PLAY if short else PLAY
-	var l := SHORT_LEAVE if short else LEAVE
-	if at < a:
-		return ["arrive", at / a]
-	if at < a + p:
-		return ["play", (at - a) / p]
-	if at < a + p + l:
-		return ["leave", (at - a - p) / l]
+	var x := at - _wait
+	if x < 0.0:
+		return ["wait", 0.0]
+	if x < _arrive:
+		return ["arrive", x / _arrive]
+	if x < _arrive + _play:
+		return ["play", (x - _arrive) / _play]
+	if x < _arrive + _play + _leave:
+		return ["leave", (x - _arrive - _play) / _leave]
 	return ["gone", 1.0]
+
+
+## Beats since the tune began, whole numbers being the strikes; without music, her own 3.2 bobs a second.
+func _pulse() -> float:
+	return (t - _wait - _arrive) / (_beat_sec if _beat_sec > 0.0 else 0.3125)
 
 
 func _process(delta: float) -> void:
@@ -167,7 +198,7 @@ func _process(delta: float) -> void:
 
 
 func advance(sec: float) -> void:
-	t += sec
+	t = _with_the_music(t + sec)
 	var now := beat(t)
 	if now[0] == "gone":
 		_settle_audience()
@@ -178,6 +209,17 @@ func advance(sec: float) -> void:
 	_pose(str(now[0]), float(now[1]))
 	_react(str(now[0]), float(now[1]))
 	queue_redraw()
+
+
+## A slow frame stops her clock and not the song, so she is eased back onto it. A loop or a new bed is a leap; that she ignores and plays on.
+func _with_the_music(at: float) -> float:
+	if _beat_sec <= 0.0 or t <= 0.0:
+		return at
+	var now := MusicRhythm.beats_now()
+	if now.y <= 0.0:
+		return at
+	var off := (now.x - _beat_at_start) * _beat_sec - at
+	return maxf(t, at + off * 0.5) if absf(off) < _beat_sec * 0.5 else at
 
 
 ## A cameo can roll just before the command menu opens; she walks clear of it rather than play behind it.
@@ -223,7 +265,9 @@ func _pose(what: String, k: float) -> void:
 	var tilt := 0.0
 	var alpha := 1.0
 	var face := _facing
-	if what == "arrive":
+	if what == "wait":
+		alpha = 0.0
+	elif what == "arrive":
 		var e := ease(k, 0.4)
 		alpha = clampf(k * 3.0, 0.0, 1.0)
 		if not short:
@@ -283,14 +327,19 @@ func _pose(what: String, k: float) -> void:
 	figure.animation = anim
 	var n := figure.sprite_frames.get_frame_count(anim)
 	var step := int(t * figure.sprite_frames.get_animation_speed(anim))
-	# Caesura strikes once and lets it ring; everyone else keeps playing.
-	figure.frame = mini(int(k * n * 2.0), n - 1) if muse_id == "caesura" and what == "play" else step % n
+	# Caesura strikes once and lets it ring; everyone else keeps playing. On the beat, one time through `play` is one beat, its first frame the strike.
+	if muse_id == "caesura" and what == "play":
+		step = mini(int(_pulse() * n) if _beat_sec > 0.0 else int(k * n * 2.0), n - 1)
+	elif what == "play" and _beat_sec > 0.0:
+		step = int(fposmod(_pulse(), 1.0) * n)
+	figure.frame = step % n
 
 
 ## Those she plays for bob to it; the foes she plays at sag. Only the picture's `offset` moves: a tilt or a shift of the sprite would carry its name and HP bar along.
 func _react(what: String, k: float) -> void:
 	var much := clampf(minf(k, 1.0 - k) * 5.0, 0.0, 1.0) if what == "play" else 0.0
-	var px := -absf(sin(t * TAU * 1.6)) * REACT_PX if for_party else REACT_PX
+	# Down on the beat, both sides: the party springs up between beats, the foes are pressed lower on each.
+	var px := -absf(sin(_pulse() * PI)) * REACT_PX if for_party else REACT_PX * (0.75 + 0.25 * cos(_pulse() * TAU) if _beat_sec > 0.0 else 1.0)
 	for a in _audience:
 		var f: Variant = a.get("fighter")
 		var an: Variant = a.get("animator")
@@ -328,14 +377,13 @@ func _exit_tree() -> void:
 ## Notes rise from the instrument and fade above her. None travels to a target: a Muse never strikes.
 func _draw() -> void:
 	var now := beat(t)
-	if figure == null or now[0] == "arrive" or now[0] == "gone":
+	if figure == null or now[0] in ["wait", "arrive", "gone"]:
 		return
-	var began := SHORT_ARRIVE if short else ARRIVE
-	var span := SHORT_PLAY if short else PLAY
 	var ink := PARTY_INK if for_party else FOE_INK
-	var count := 1 if muse_id == "caesura" else (2 if short else NOTES)
+	var gap := _beat_sec if _beat_sec > 0.0 else _play / float(2 if short else NOTES)
+	var count := 1 if muse_id == "caesura" else roundi(_play / gap)
 	for i in count:
-		var age := (t - began - span * float(i) / float(count)) / NOTE_LIFE
+		var age := (t - _wait - _arrive - gap * float(i)) / NOTE_LIFE
 		if age <= 0.0 or age >= 1.0:
 			continue
 		var at := Vector2(_facing * 22.0 + sin(age * 5.0 + i * 1.9) * 10.0 + (i % 3 - 1) * 14.0, -_box().y * 0.62 - age * 56.0)
