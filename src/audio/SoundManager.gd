@@ -3404,6 +3404,31 @@ func playing_track_clock() -> Dictionary:
 	return {"stem": playing_track_stem(), "position_s": pos, "pitch_scale": _music_player.pitch_scale, "length_s": _music_player.stream.get_length()}
 
 
+## File stem -> stream seconds where the last fight left a battle song that has solos. This session only.
+## A typical fight ends before a song's first solo, and every fight used to start the song at the same place.
+var _solo_song_left_at: Dictionary = {}
+
+
+func _remember_solo_song() -> void:
+	if not _music_playing or not _current_music.begins_with("battle"):
+		return
+	var stem := playing_track_stem()
+	var at := playing_track_position()
+	if at > 0.0 and (MusicRhythm.tracks().get(stem, {}) as Dictionary).has("solos"):
+		_solo_song_left_at[stem] = at
+
+
+## Boss songs always start from the top. Off switch: balance.solo_songs_carry_on in music_mechanics.json.
+func _solo_song_entry(track_id: String) -> float:
+	if not track_id.begins_with("battle_") or not bool(MusicMechanics.balance("solo_songs_carry_on", true)):
+		return 0.0
+	var stem: String = str((_music_manifest.get(track_id, {}) as Dictionary).get("file", "")).get_file().get_basename()
+	if not _solo_song_left_at.has(stem):
+		return 0.0
+	var row: Dictionary = MusicRhythm.tracks().get(stem, {})
+	return MusicRhythm.resume_point(row, float(_solo_song_left_at[stem]), float(row.get("length_s", 0.0)))
+
+
 ## True when manifest id `track` names the file audibly playing now, whichever API started it (an area bed leaves _current_music empty).
 func is_playing_track(track: String) -> bool:
 	_load_music_manifest()
@@ -3584,6 +3609,8 @@ func play_music(track: String, exact: bool = false, resume_at: float = 0.0) -> v
 	## replaced it. Measured 5x in struktured's 2026-10-05 logs, every one a boss fight.
 	_invalidate_pending_area_start()
 
+	_remember_solo_song()
+
 	# Kill any existing crossfade
 	if _crossfade_tween and _crossfade_tween.is_valid():
 		_crossfade_tween.kill()
@@ -3633,7 +3660,7 @@ func play_music(track: String, exact: bool = false, resume_at: float = 0.0) -> v
 		## clears it at its PLAY, which is below two early `return false`s -- so a failed attempt
 		## would leave the position parked for whatever plays next, which is the leak its own
 		## comment warns about ("a parked position outlives its own start").
-		_pending_resume_position = resume_at
+		_pending_resume_position = resume_at if exact or resume_at > 0.0 else _solo_song_entry(manifest_track_id)
 		if _try_play_from_manifest(manifest_track_id):
 			return
 		_pending_resume_position = 0.0
@@ -3901,6 +3928,7 @@ func stop_if_current(track: String) -> void:
 func stop_music(keep_outgoing: bool = false) -> void:
 	"""Stop currently playing music. `keep_outgoing` leaves player B's crossfade running
 	(play_area_music's hand-off); every other caller wants the hard stop."""
+	_remember_solo_song()
 	_kill_fade_in()
 	_music_playing = false
 	_current_music = ""

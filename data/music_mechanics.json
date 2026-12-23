@@ -28,7 +28,8 @@
 		"rhythm_downbeat_min_confidence": 0.5,
 		"music_crit_total_cap": 0.15,
 		"rhythm_latency_comp": true,
-		"rhythm_autobattle": false
+		"rhythm_autobattle": false,
+		"solo_songs_carry_on": true
 	},
 	"instrument_muse": {
 		"bells": "dolce",
