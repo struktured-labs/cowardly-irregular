@@ -5,6 +5,7 @@ extends SceneTree
 
 const CHUNK := 4096
 var _bad := 0
+var _measured := 0
 
 
 func _init() -> void:
@@ -31,8 +32,8 @@ func _init() -> void:
 	else:
 		print("LIFTED not here yet")
 	print("CONTROL a copy 2 ms late reads %.4f (must not be near 0)" % _off(_mix(bed, null, null, 0.0, ["", 10.0, 1.0, 1.0]), _mix(bed, null, null, 0.0, ["", 10.002, 1.0, 1.0])))
-	print("VERDICT %s" % ("in step" if _bad == 0 else "%d FAILED" % _bad))
-	quit(1 if _bad else 0)
+	print("VERDICT %s" % ("in step" if _bad == 0 and _measured == 10 else "%d FAILED, %d of 10 measured" % [_bad, _measured]))
+	quit(0 if _bad == 0 and _measured == 10 else 1)
 
 
 func _say(what: String, which: String, a: Dictionary, b: Dictionary) -> void:
@@ -40,6 +41,7 @@ func _say(what: String, which: String, a: Dictionary, b: Dictionary) -> void:
 	var apart := absf(float(a["at"]) - float(b["at"]))
 	var ok := off < 0.001 and apart < 0.0005 and float(a["loud"]) > 0.01
 	_bad += 0 if ok else 1
+	_measured += 1
 	print("%s  %s, %s: difference %.6f, positions %.6f s apart, level %.3f" % ["ok  " if ok else "FAIL", what, which, off, apart, a["loud"]])
 
 
@@ -62,7 +64,8 @@ func _mix(bed: AudioStream, first: AudioStream, second: AudioStream, mix: float,
 		pair.stream_count = 2
 		pair.set_sync_stream(0, first)
 		pair.set_sync_stream(1, second)
-		SoloLift.set_mix(pair, mix)
+		pair.set_sync_stream_volume(0, linear_to_db(1.0 - mix) if mix < 1.0 else -80.0)  # SoloLift.set_mix, which a -s script cannot load
+		pair.set_sync_stream_volume(1, linear_to_db(mix) if mix > 0.0 else -80.0)
 		stream = pair
 	var p := stream.instantiate_playback()
 	p.start(float(c[1]))
