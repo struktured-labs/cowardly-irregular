@@ -72,6 +72,7 @@ var _ambient_trim_db: float = 0.0  # the playing bed's trim on top of AMBIENT_OF
 var _soundscape: AmbientSoundscape  # bed + scheduled one-shots for places with a recipe in data/ambient_recipes.json
 var _crossfade_tween: Tween = null
 var _solo_lift: SoloLift = null
+var _solo_pairs: Dictionary = {}
 ## The SAME tween when a fade-OUT owns it, so "is the bed on its way to silence" is derived from a live object rather than latched in a bool every kill() site would have to clear.
 var _fade_out_tween: Tween = null
 
@@ -3352,7 +3353,7 @@ func _try_play_from_manifest(track_id: String) -> bool:
 	if stream is AudioStreamOggVorbis:
 		stream.loop = should_loop
 	if should_loop:
-		stream = SoloLift.wrap(stream, path.get_file().get_basename())
+		stream = SoloLift.wrap(stream, path.get_file().get_basename(), _solo_pairs)
 	_music_player.stream = stream
 	_music_player.volume_db = _music_base_db
 	## Incoming beds ramp in; a stinger hits on its downbeat.

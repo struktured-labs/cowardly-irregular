@@ -75,8 +75,8 @@ func test_another_song_ends_it_without_touching_the_outgoing_one() -> void:
 
 func test_songs_without_solos_or_a_copy_play_as_they_always_did() -> void:
 	var bed: AudioStream = load(BED)
-	assert_eq(SoloLift.wrap(bed, "plain"), bed, "no solos")
-	assert_eq(SoloLift.wrap(bed, "probe"), bed, "solos, but no lifted file")
+	assert_eq(SoloLift.wrap(bed, "plain", {}), bed, "no solos")
+	assert_eq(SoloLift.wrap(bed, "probe", {}), bed, "solos, but no lifted file")
 
 
 func test_copies_of_different_length_are_never_paired() -> void:
@@ -92,7 +92,7 @@ func test_every_song_with_solos_ships_a_lifted_copy_that_matches_it() -> void:
 		if (MusicRhythm.tracks()[stem] as Dictionary).get("solos", []).is_empty():
 			continue
 		checked += 1
-		assert_true(SoloLift.wrap(load("res://assets/audio/music/%s.ogg" % stem), stem) is AudioStreamSynchronized, "%s has solos but no matching %s%s.ogg" % [stem, SoloLift.DIR, stem])
+		assert_true(SoloLift.wrap(load("res://assets/audio/music/%s.ogg" % stem), stem, {}) is AudioStreamSynchronized, "%s has solos but no matching %s%s.ogg" % [stem, SoloLift.DIR, stem])
 	assert_gt(checked, 0, "CONTROL: the table has a song with solos")
 
 
@@ -104,3 +104,16 @@ func test_a_muse_s_solo_reaches_the_song_that_is_playing() -> void:
 	assert_true(is_instance_valid(lift) and lift._pair == SoundManager._music_player.stream and lift._parts.size() == 1, "the lift holds the stream that is playing")
 	SoundManager.drop_solo()
 	SoundManager.stop_music()
+
+
+func test_a_song_keeps_one_pair_for_the_session() -> void:
+	MusicRhythm.reset_for_tests()
+	var bed: AudioStream = load(BED)
+	var kept := {}
+	var first := SoloLift.wrap(bed, "battle_slime", kept)
+	assert_true(first is AudioStreamSynchronized, "CONTROL: it is a pair")
+	if not (first is AudioStreamSynchronized):
+		return
+	SoloLift.set_mix(first, 1.0)
+	assert_eq(SoloLift.wrap(bed, "battle_slime", kept), first, "never a new one, so none is freed while the mixer still plays it")
+	assert_almost_eq(db_to_linear(first.get_sync_stream_volume(1)), 0.0, 0.001, "and it always starts on the bed")
