@@ -19,6 +19,7 @@ var _stem: String = ""
 ## Chosen solos still to finish, [first note, last note] in stream seconds.
 var _parts: Array = []
 var _mix: float = 0.0
+var _up: bool = false
 var _ticks: int = 0
 
 
@@ -98,6 +99,7 @@ func _let_go() -> void:
 	_pair = null
 	_parts = []
 	_mix = 0.0
+	_up = false
 	set_process(false)
 
 
@@ -125,6 +127,9 @@ func follow(clock: Dictionary, passed: float) -> void:
 	for p in _parts:
 		if pos >= float(p[0]) - LEAD_S * pitch and pos < float(p[1]) + RING_S:
 			want = 1.0
+	if (want > 0.0) != _up:
+		_up = want > 0.0
+		print("[SOLO] %s %s at %.2f" % ["up" if _up else "back", _stem, pos])
 	_mix = move_toward(_mix, want, passed / (UP_S if want > _mix else DOWN_S))
 	set_mix(_pair, _mix)
 	if _parts.is_empty() and _mix <= 0.0:
