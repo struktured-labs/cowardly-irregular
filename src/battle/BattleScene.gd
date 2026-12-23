@@ -293,7 +293,7 @@ var _party_rank_x: Array[float] = []  # each member's body-centre x, laid out fr
 
 ## Party formation system
 enum PartyFormation { V_FORMATION, FRONT_LINE, BACK_ROW, DIAMOND, SPREAD }
-const FORMATION_NAMES = ["V-Formation", "Front Line", "Back Row", "Diamond", "Spread"]
+const FORMATION_NAMES = BattleFormation.NAMES
 const FORMATION_DESCRIPTIONS = [
 	"Balanced positioning",
 	"+10% ATK, -10% DEF",
@@ -301,7 +301,12 @@ const FORMATION_DESCRIPTIONS = [
 	"Tank absorbs hits",
 	"Resist AoE attacks",
 ]
-static var current_formation: int = PartyFormation.V_FORMATION  # Persists across battles; start_battle reapplies the row's stats after the buff wipe
+## Persists across battles in BattleFormation; start_battle reapplies the row's stats after the buff wipe.
+static var current_formation: int:
+	get:
+		return BattleFormation.current
+	set(value):
+		BattleFormation.current = value
 
 ## Dialogue system
 var _battle_dialogue: BattleDialogueClass = null

@@ -4324,9 +4324,14 @@ const _BOOT_CANARY_SCRIPTS: Array = [
 ]
 
 
+## An exported TV build cannot have a stale class cache, and loading these there would put the battle back in front of the title.
+static func boot_canaries(on_demand: bool) -> Array:
+	return [] if on_demand else _BOOT_CANARY_SCRIPTS
+
+
 func _check_boot_canaries() -> void:
 	var failed: Array[String] = []
-	for path in _BOOT_CANARY_SCRIPTS:
+	for path in boot_canaries(OS.has_feature("android")):
 		var script: Variant = load(path)
 		if script == null:
 			failed.append(str(path))

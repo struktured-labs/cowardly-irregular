@@ -26,6 +26,30 @@ func test_nothing_outside_a_battle_preloads_the_battle_scene() -> void:
 		"GameLoop names BattleAnimator, which loads it at boot")
 
 
+## Continue, New Game and every save run these; a load() there would wait for the whole battle, on the first press.
+func test_loading_a_save_does_not_load_the_battle() -> void:
+	for path in ["res://src/meta/GameState.gd", "res://src/save/SaveSystem.gd", "res://src/ui/SettingsMenu.gd", "res://src/ui/TitleScreen.gd"]:
+		var src := FileAccess.get_file_as_string(path)
+		assert_gt(src.length(), 1000, "CONTROL: %s was read" % path)
+		assert_false(src.contains("load(\"res://src/battle/BattleScene"), "%s loads the whole battle" % path)
+
+
+func test_a_tv_boot_skips_the_canaries_that_load_the_battle() -> void:
+	assert_eq(Loop.boot_canaries(true), [], "a TV loads no canary script before its title")
+	assert_true(Loop.boot_canaries(false).has("res://src/battle/BattleScene.gd"), "a desktop still checks the battle script at boot")
+
+
+func test_the_battle_scene_and_the_save_share_one_formation() -> void:
+	var scene: GDScript = load("res://src/battle/BattleScene.gd")
+	var was: int = BattleFormation.current
+	scene.current_formation = 2
+	assert_eq(GameState._read_party_formation(), 2, "the row chosen in battle is the row saved")
+	GameState._write_party_formation(99)
+	assert_eq(scene.current_formation, BattleFormation.NAMES.size() - 1, "a saved row out of range is clamped to the last one")
+	assert_eq(scene.PartyFormation.size(), BattleFormation.NAMES.size(), "every formation has its name")
+	BattleFormation.current = was
+
+
 func test_a_desktop_holds_the_battle_before_the_title() -> void:
 	assert_not_null(_kept, "GameLoop loaded the battle scene when it started")
 
