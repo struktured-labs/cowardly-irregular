@@ -641,6 +641,7 @@ var _confirm_hint: Label = null
 ## Each legend is written as one `.text = "…"` literal, which is the form test_legend_claims_are_wired reads.
 func _set_footer_text(footer: Label) -> void:
 	footer.text = "↑↓/D-pad:Select  %s/Click:Confirm  %s/RClick:Cancel" % [InputProfileManager.hint_for_action("ui_accept"), InputProfileManager.hint_for_action("ui_cancel")]
+	footer.text = KeyLabel.on_tv(footer.text)
 
 
 func _set_confirm_hint_text(hint: Label) -> void:
@@ -648,6 +649,7 @@ func _set_confirm_hint_text(hint: Label) -> void:
 		InputProfileManager.hint_for_action("ui_accept"),
 		InputProfileManager.hint_for_action("ui_cancel"),
 	]
+	hint.text = KeyLabel.on_tv(hint.text)
 
 
 ## A pad change re-derives the two captions IN PLACE: a rebuild frees every child, the open overwrite dialog with it.

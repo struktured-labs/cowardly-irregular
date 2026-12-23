@@ -125,6 +125,15 @@ func _setup_npcs() -> void:
 		"Form 7-K is for strikes. Form 7-K-b is for strikes that were personal. You'd be surprised how many are.",
 		"There's one strike the registry refuses to file. It's been going on for years. It lives in the cave east of here and it has a NAME.",
 	]
+	## Once Voltharion is beaten, the people who watched for that dragon stop watching.
+	var _gs := get_node_or_null("/root/GameState")
+	if _gs != null and _gs.is_story_flag_set("lightning_dragon_defeated"):
+		hessa.dialogue_lines = [
+			"The strike the registry refused to file? I filed it. Form 7-K-b. It was personal after all.",
+			"The name didn't fit in the box. I've ordered a bigger box. I'm framing the old one.",
+			"Lightning is still honest. There's just less of it with opinions.",
+			"Four bolts last week. FOUR. I've started reading the old pages to pass the time.",
+		]
 	npcs.add_child(hessa)
 
 	# The Ledger — the room's memorable thing, reads REAL battles_won.

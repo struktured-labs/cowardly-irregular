@@ -31,6 +31,26 @@ const WORLDS := {
 	"res://src/maps/interiors/NodePrimeDaemonLoungeInterior.gd": {"flag": "cutscene_flag_arbiter_futuristic_defeated", "who": {
 		"SUDO-1": ["Now it kills back", "So you killed Process 1"],
 	}},
+	## World 1: the people who watch for a dragon, and the office that has been waiting for rain since Pyrroth came. 2026-12-23.
+	"res://src/maps/interiors/FrostholdWardenHutInterior.gd": {"flag": "ice_dragon_defeated", "who": {
+		"Warden Trygg": ["Shivering invites her", "I shivered this morning"],
+	}},
+	"res://src/maps/interiors/GrimhollowWitchHutInterior.gd": {"flag": "shadow_dragon_defeated", "who": {
+		"Old Mire": ["Don't say it three times", "I said her name three times"],
+	}},
+	"res://src/maps/interiors/IronhavenStrikeRegistryInterior.gd": {"flag": "lightning_dragon_defeated", "who": {
+		"Registrar Hessa": ["refuses to file", "I filed it"],
+	}},
+	"res://src/maps/interiors/IronhavenWatchtowerInterior.gd": {"flag": "lightning_dragon_defeated", "who": {
+		"Drogal the Watcher": ["Always the east", "Storm came from the west"],
+	}},
+	"res://src/maps/interiors/SandriftGlassmakerInterior.gd": {"flag": "fire_dragon_defeated", "who": {
+		"Senga the Glassblower": ["Now she stays in her cave", "The dunes are only dunes now"],
+	}},
+	"res://src/maps/interiors/SandriftRainLedgerInterior.gd": {"flag": "fire_dragon_defeated", "who": {
+		"Recorder Amara": ["the book is nearly empty", "Everyone came outside"],
+		"The Rain Ledger": ["It contains one entry", "It contains two entries"],
+	}},
 }
 
 var _saved: Dictionary

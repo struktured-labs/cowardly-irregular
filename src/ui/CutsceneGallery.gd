@@ -265,10 +265,11 @@ func _build_ui() -> void:
 
 
 static func footer_entries() -> Array:
-	return ["←/→: World", "↑/↓ / Wheel: Select",
+	var entries: Array = ["←/→: World", "↑/↓ / Wheel: Select",
 		"%s/%s: Page" % [InputProfileManager.hint_for_action("battle_defer"), InputProfileManager.hint_for_action("battle_advance")],
 		"%s / Enter / Click: Replay" % InputProfileManager.hint_for_action("ui_accept"),
 		"%s / Esc / RClick: Close" % InputProfileManager.hint_for_action("ui_cancel")]
+	return entries.map(KeyLabel.on_tv).filter(func(e): return e != "")
 
 
 ## A wrapped footer breaks only between entries, so no control is split from its verb across lines.

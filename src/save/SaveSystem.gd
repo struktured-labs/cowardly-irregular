@@ -32,12 +32,6 @@ const QUICK_SAVE_SLOT = 99  # Special slot for quick save
 # SaveScreen presents as "Slot 1", silently clobbering the player's manual save.)
 const AUTO_SAVE_SLOT = 98
 
-## Preloaded for the settings save/load path. Promoted from two runtime
-## load("res://src/battle/BattleScene.gd") calls so we don't hit the
-## resource cache twice per session (and so a partial-import race during
-## launch can't silently degrade settings to defaults).
-const BATTLE_SCENE_SCRIPT := preload("res://src/battle/BattleScene.gd")
-
 ## Save data
 var current_save_slot: int = -1
 var auto_save_enabled: bool = true
@@ -1229,20 +1223,20 @@ const SETTINGS_PATH = "user://settings.json"
 ## A v3 battle_speed_index on today's ladder: the old default (index 0) moves to the new default,
 ## every other rung keeps the exact speed the player picked. -1 for an index the old ladder lacked.
 static func migrate_v3_speed_index(v3_index: int) -> int:
-	var legacy: Array[float] = BATTLE_SCENE_SCRIPT.LEGACY_V3_BATTLE_SPEEDS
+	var legacy: Array[float] = BattleSpeed.LEGACY_V3_BATTLE_SPEEDS
 	if v3_index < 0 or v3_index >= legacy.size():
 		return -1
 	if v3_index == 0:
-		return BATTLE_SCENE_SCRIPT.DEFAULT_BATTLE_SPEED_INDEX
-	return BATTLE_SCENE_SCRIPT.BATTLE_SPEEDS.find(legacy[v3_index])
+		return BattleSpeed.DEFAULT_BATTLE_SPEED_INDEX
+	return BattleSpeed.BATTLE_SPEEDS.find(legacy[v3_index])
 
 
 ## A v4 battle_speed_index on today's ladder: every rung keeps the exact speed the player picked. -1 for an index the v4 ladder lacked.
 static func migrate_v4_speed_index(v4_index: int) -> int:
-	var legacy: Array[float] = BATTLE_SCENE_SCRIPT.LEGACY_V4_BATTLE_SPEEDS
+	var legacy: Array[float] = BattleSpeed.LEGACY_V4_BATTLE_SPEEDS
 	if v4_index < 0 or v4_index >= legacy.size():
 		return -1
-	return BATTLE_SCENE_SCRIPT.BATTLE_SPEEDS.find(legacy[v4_index])
+	return BattleSpeed.BATTLE_SPEEDS.find(legacy[v4_index])
 
 
 func save_settings() -> void:
@@ -1253,7 +1247,7 @@ func save_settings() -> void:
 		"speed_scale_v3": true,
 		"speed_scale_v4": true,
 		"speed_scale_v5": true,
-		"battle_speed_index": BATTLE_SCENE_SCRIPT._battle_speed_index,
+		"battle_speed_index": BattleSpeed.index,
 		"show_controller_overlay": GameState.show_controller_overlay if GameState else true,
 		"battle_fx_flags": GameState.battle_fx_flags if GameState else {},
 		"master_volume": AudioServer.get_bus_volume_db(0),
@@ -1399,17 +1393,17 @@ func load_settings() -> void:
 	## A v3 file's index is read against the old ladder; only the old default moves to the new one.
 	var applied_speed_index := -1
 	if not settings.get("speed_scale_v3", false):
-		BATTLE_SCENE_SCRIPT._battle_speed_index = BATTLE_SCENE_SCRIPT.DEFAULT_BATTLE_SPEED_INDEX
+		BattleSpeed.index = BattleSpeed.DEFAULT_BATTLE_SPEED_INDEX
 		if GameState:
-			GameState.default_battle_speed = BATTLE_SCENE_SCRIPT.DEFAULT_BATTLE_SPEED
+			GameState.default_battle_speed = BattleSpeed.DEFAULT_BATTLE_SPEED
 	elif settings.has("battle_speed_index"):
 		var idx = int(settings["battle_speed_index"])
 		if not settings.get("speed_scale_v4", false):
 			idx = migrate_v3_speed_index(idx)
 		elif not settings.get("speed_scale_v5", false):
 			idx = migrate_v4_speed_index(idx)
-		if idx >= 0 and idx < BATTLE_SCENE_SCRIPT.BATTLE_SPEEDS.size():
-			BATTLE_SCENE_SCRIPT._battle_speed_index = idx
+		if idx >= 0 and idx < BattleSpeed.BATTLE_SPEEDS.size():
+			BattleSpeed.index = idx
 			applied_speed_index = idx
 
 	## Autogrind safety limits. Through set_interrupt_rules, which MERGES and CLAMPS — so an old or
@@ -1489,12 +1483,12 @@ func load_settings() -> void:
 		if settings.has("default_battle_speed") and settings.get("speed_scale_v3", false):
 			# Validate against actual BATTLE_SPEEDS — fall back to the default if drift.
 			var raw_speed = float(settings["default_battle_speed"])
-			if not settings.get("speed_scale_v4", false) and is_equal_approx(raw_speed, BATTLE_SCENE_SCRIPT.LEGACY_V3_BATTLE_SPEEDS[0]):
-				raw_speed = BATTLE_SCENE_SCRIPT.DEFAULT_BATTLE_SPEED
-			GameState.default_battle_speed = raw_speed if (raw_speed in BATTLE_SCENE_SCRIPT.BATTLE_SPEEDS) else BATTLE_SCENE_SCRIPT.DEFAULT_BATTLE_SPEED
+			if not settings.get("speed_scale_v4", false) and is_equal_approx(raw_speed, BattleSpeed.LEGACY_V3_BATTLE_SPEEDS[0]):
+				raw_speed = BattleSpeed.DEFAULT_BATTLE_SPEED
+			GameState.default_battle_speed = raw_speed if (raw_speed in BattleSpeed.BATTLE_SPEEDS) else BattleSpeed.DEFAULT_BATTLE_SPEED
 		# Index is what the next battle applies; a stale default lit the wrong chip after save.
 		if applied_speed_index >= 0:
-			GameState.default_battle_speed = BATTLE_SCENE_SCRIPT.BATTLE_SPEEDS[applied_speed_index]
+			GameState.default_battle_speed = BattleSpeed.BATTLE_SPEEDS[applied_speed_index]
 		# Absent key stays off. An old settings.json that never set this must not turn the overlay on.
 		if settings.has("debug_log_enabled"):
 			GameState.debug_log_enabled = bool(settings["debug_log_enabled"])

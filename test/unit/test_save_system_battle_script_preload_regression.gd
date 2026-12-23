@@ -29,12 +29,10 @@ func _read(path: String) -> String:
 
 # ── Source pins ────────────────────────────────────────────────────────────────
 
-func test_battle_scene_preload_const_exists() -> void:
-	var text := _read(SAVE_SYSTEM_PATH)
-	assert_true(text.contains("const BATTLE_SCENE_SCRIPT"),
-		"SaveSystem must declare a BATTLE_SCENE_SCRIPT const")
-	assert_true(text.contains("preload(\"res://src/battle/BattleScene.gd\")"),
-		"BATTLE_SCENE_SCRIPT must be a preload (not a runtime load)")
+## SaveSystem runs at boot, so a preload of BattleScene made every start load the whole battle.
+func test_save_system_does_not_preload_the_battle() -> void:
+	assert_false(_read(SAVE_SYSTEM_PATH).contains("preload(\"res://src/battle/BattleScene"),
+		"the speed ladder comes from BattleSpeed, not from the battle scene")
 
 
 func test_no_runtime_load_of_battle_scene_in_settings_path() -> void:
@@ -60,7 +58,7 @@ func test_no_runtime_load_of_battle_scene_in_settings_path() -> void:
 			continue
 		bad.append("  line %d: %s" % [i + 1, line])
 	assert_eq(bad.size(), 0,
-		"SaveSystem must NOT use runtime load() for BattleScene.gd — use the BATTLE_SCENE_SCRIPT const. Offending lines:\n" + "\n".join(bad))
+		"SaveSystem must NOT use runtime load() for BattleScene.gd — use BattleSpeed. Offending lines:\n" + "\n".join(bad))
 
 
 func test_save_and_load_settings_reference_the_const() -> void:
@@ -76,10 +74,10 @@ func test_save_and_load_settings_reference_the_const() -> void:
 	var load_rest := text.substr(load_idx)
 	var next_fn := load_rest.find("\nfunc ", 1)
 	var load_body := load_rest.substr(0, next_fn) if next_fn > -1 else load_rest
-	assert_true(save_body.contains("BATTLE_SCENE_SCRIPT"),
-		"save_settings must use BATTLE_SCENE_SCRIPT")
-	assert_true(load_body.contains("BATTLE_SCENE_SCRIPT"),
-		"load_settings must use BATTLE_SCENE_SCRIPT")
+	assert_true(save_body.contains("BattleSpeed.index"),
+		"save_settings must save BattleSpeed.index")
+	assert_true(load_body.contains("BattleSpeed.index"),
+		"load_settings must restore BattleSpeed.index")
 
 
 # ── Behavioural roundtrip ──────────────────────────────────────────────────────

@@ -54,6 +54,9 @@ var _param_refused: Dictionary = {}
 # Last known reachability. Refreshed on an interval — never cached for the session.
 var _ready_flag: bool = false
 
+## False on the Android TV, whose app has no internet permission: each boot's probe only logged an engine error and a warning. A test sets it before _ready.
+var can_probe: bool = LLMContext.llm_possible()
+
 # Probe HTTPRequest reference (kept alive until probe completes).
 var _probe_request: HTTPRequest = null
 
@@ -122,6 +125,8 @@ func _ready() -> void:
 
 
 func _start_probe() -> void:
+	if not can_probe:
+		return
 	if _probe_request != null and is_instance_valid(_probe_request):
 		return
 	_probe_request = HTTPRequest.new()

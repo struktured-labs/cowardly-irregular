@@ -328,6 +328,27 @@ static func _roster_for_pool(pool_id: String) -> Array:
 	return []
 
 
+static var _native_rows_kept: Dictionary = {}
+static var catalog_reads: int = 0
+
+
+## Level and max HP of every species, read from monsters.json once. After the Rat King each zone crossing, roamer touch and grind roster ranked by it
+## and parsed all 160 KB again. From the file, not monster_database, so a changed live row cannot move a tier.
+static func _native_rows() -> Dictionary:
+	if not _native_rows_kept.is_empty():
+		return _native_rows_kept
+	catalog_reads += 1
+	var whole: Variant = _read_json("res://data/monsters.json")
+	if whole is Dictionary:
+		for id in whole:
+			var row: Variant = whole[id]
+			if not (row is Dictionary):
+				continue
+			var stats: Variant = (row as Dictionary).get("stats", {})
+			_native_rows_kept[id] = {"level": (row as Dictionary).get("level", 0), "stats": {"max_hp": (stats as Dictionary).get("max_hp", 0) if stats is Dictionary else 0}}
+	return _native_rows_kept
+
+
 ## Native strength of a catalog species: (level, max_hp). Missing rows rank last.
 static func _native_strength(species: String, db: Dictionary) -> Array:
 	var row: Variant = db.get(species, {})
@@ -347,9 +368,7 @@ static func _tier_level_by_species(pool: Array, levels: Array) -> Dictionary:
 	var assigned: Dictionary = {}
 	if levels.is_empty():
 		return assigned
-	var db: Variant = _read_json("res://data/monsters.json")
-	if not (db is Dictionary):
-		db = {}
+	var db: Dictionary = _native_rows()
 	var ranked: Array = _pool_species(pool)
 	ranked.sort_custom(func(a, b):
 		var sa: Array = _native_strength(str(a), db)
