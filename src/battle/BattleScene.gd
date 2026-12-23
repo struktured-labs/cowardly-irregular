@@ -591,7 +591,7 @@ func _ready() -> void:
 	add_child(_muse_cue)
 	_muse_cue.due.connect(_on_muse_due)
 	_muse_cue.lands.connect(_on_muse_lands)
-	BattleManager.muse_booked.connect(_muse_cue.book)
+	BattleManager.muse_booked.connect(_on_muse_booked)
 	if BattleManager.has_signal("beat_hit"):
 		BattleManager.beat_hit.connect(_on_beat_hit)  # beat-timed crit popup
 	BattleManager.monster_summoned.connect(_on_monster_summoned)
@@ -10693,7 +10693,20 @@ func _on_muse_answered(muse_id: String, targets: Array) -> void:
 var _muse_cue: MuseCue = null
 var _muse_landing: bool = false
 
+## struktured 2026-12-23: missing the Muses at speed is "a classic vs automated gaming tension". In turbo and the grind console nobody comes: no figure, no effect, no caption.
+func _nobody_is_listening() -> bool:
+	return turbo_mode or autogrind_console_mode
+
+
+func _on_muse_booked() -> void:
+	if not _nobody_is_listening():
+		_muse_cue.book()
+
+
 func _on_muse_due(act: Dictionary) -> void:
+	if _nobody_is_listening():
+		_muse_cue.cancel()
+		return
 	var muse: Dictionary = MusicMechanics.muse_for_instrument(str(act["instrument"]))
 	var cameo := _stage_muse(muse, [], act)
 	if cameo != null:
@@ -10701,6 +10714,9 @@ func _on_muse_due(act: Dictionary) -> void:
 
 
 func _on_muse_lands(act: Dictionary) -> void:
+	if _nobody_is_listening():
+		_muse_cue.cancel()
+		return
 	_muse_landing = true
 	BattleManager.muse_lands(MusicMechanics.muse_for_instrument(str(act["instrument"])))
 	_muse_landing = false

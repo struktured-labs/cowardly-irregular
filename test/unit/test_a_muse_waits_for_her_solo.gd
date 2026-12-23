@@ -224,3 +224,28 @@ func test_a_booking_in_battle_brings_her_on_with_her_caption_on_the_beat() -> vo
 	assert_eq(captions.call(), 2, "and hers with hers; Glissy's second phrase is not a second entrance")
 	BattleManager.current_state = state
 	BattleManager._booked_how = how
+
+
+## struktured, 2026-12-23: "people wont see the muses unless they play at a slower speed and thats fine". The two arms differ only in turbo.
+func test_nobody_comes_when_nobody_is_listening() -> void:
+	var came := {}
+	for how in ["by hand", "turbo from the start", "turbo as she comes on"]:
+		var scene = load("res://src/battle/BattleScene.gd").new()
+		add_child_autofree(scene)
+		await get_tree().process_frame
+		scene.size = Vector2(1280, 720)
+		scene._muse_cue.set_process(false)
+		var state = BattleManager.current_state
+		BattleManager.current_state = BattleManager.BattleState.EXECUTION_PHASE
+		BattleManager._booked_how = ""
+		scene.turbo_mode = how == "turbo from the start"
+		watch_signals(BattleManager)
+		BattleManager._book_muse("cameo")
+		_play(scene._muse_cue, 25.0, 26.3)
+		scene.turbo_mode = how != "by hand"
+		_play(scene._muse_cue, 26.3, 27.2)
+		came[how] = get_signal_emit_count(BattleManager, "muse_answered")
+		clear_signal_watcher()
+		BattleManager.current_state = state
+		BattleManager._booked_how = ""
+	assert_eq(came, {"by hand": 1, "turbo from the start": 0, "turbo as she comes on": 0})
