@@ -79,6 +79,25 @@ All drafts. Each status uses an effect that already exists in `data/abilities.js
 
 One cast across all worlds. Each world re-costumes them the way it renames the jobs: Brava wears a ruff in W1, sequins in W2 and brass goggles in W3.
 
+### Stage business (2026-12-23, for the cameo art and staging)
+
+A Muse arrives because it was asked, plays to be admired, and leaves because it has decided to. Nobody shoos one off. The three beats below should read without the caption.
+
+| Muse | Comes on | Plays | Leaves |
+|---|---|---|---|
+| **Dolce** | Drifts down slowly and settles, as if onto a cushion | Eyes half shut, one key at a time, a yawn on the last note | Tips her cap, already asleep, and floats up |
+| **Stacc** | Is suddenly there, startled to be there | Short bursts, looking over his shoulder between them | Gone a beat too early, mid-bow |
+| **Brava** | A pause first, so everyone looks; then a grand hop | Chest out, plume up, beak to the rafters | A deep bow, a second bow nobody asked for |
+| **Basso** | Trudges on, unimpressed | Plants his feet, cheeks out, never blinks | One slow nod, turns his back, trudges off |
+| **Glissy** | Slides in from the side and overshoots | One long swoop up, one long swoop down, a wink | Slips on nothing, on purpose, and slides out |
+| **Rubato** | Flutters in late | Leans into the keys, lingers on the last one | Turns to go, turns back, then goes |
+| **Tutti** | Three abreast, in step; the off-model one a step behind | All together, claps between phrases, the odd one half a beat out | Join hands and bow; the odd one bows last |
+| **Caesura** | Simply present | One strike. Then nothing, wing to beak, until it has rung out | Closes an invisible book, and is not there |
+
+- **The joke in each is timing, not size.** At 4x and above, keep the arrival and the play beat and drop the leaving business.
+- **A Muse is never hit, hurt or pushed.** Its targets react to the mood (they droop, sit up, slip); nothing travels from the Muse to them like a projectile.
+- **Costumes come later.** One cast in its W1 look serves every world until the art is approved. Only Brava's W2 sequins and W3 brass goggles are written so far; the other seven are the story lane's to write first.
+
 ## 6. Story hooks (Phase 1, low scope, nothing built yet)
 
 - **W1:** Elder Theron gets a one-liner about the Little Choir. The Bard sees something small on the inn roof, and everyone else sees a pigeon.
