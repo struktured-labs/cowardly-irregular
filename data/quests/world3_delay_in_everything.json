@@ -103,7 +103,7 @@
     },
     {
       "step": 3,
-      "description": "Find the depot record for the replacement gear.",
+      "description": "Find the replacement gear in the supply depot's ledger, south of Sprocket.",
       "type": "custom",
       "required_flag": "quest_world3_delay_in_everything_record_found",
       "flag_on_complete": "quest_world3_delay_in_everything_record_found"
