@@ -116,7 +116,7 @@ struktured: "i didnt literally ask for a guitar UNLESS the song has a guitar its
 | A rest | *Proposed:* Caesura | She stays home until a song is found that really falls silent for a bar or more. She strikes as it goes quiet |
 | Slide whistle, trombone | Glissy | |
 | Reeds (clarinet, sax, oboe) | nobody yet | Better nobody than the wrong Muse |
-| Flute and other whistles | Glissy | A slide whistle is the flute's disreputable cousin (cowir-main, for .933). The first measured table has `battle_slime` led by a flute; not confirmed by ear |
+| Flute and other whistles | Glissy | A slide whistle is the flute's disreputable cousin (cowir-main, for .933). The first measured table has `battle_slime` led by a flute, and struktured hears "a flute I think or something like that" (2026-12-23) |
 
 | Proposed Muse | Personality | Domain | Look | Instrument | Candidate statuses |
 |---|---|---|---|---|---|
