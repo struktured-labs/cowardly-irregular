@@ -750,6 +750,8 @@ func _exit_tree() -> void:
 		BattleManager.battle_log_message.disconnect(_on_battle_log_message)
 	if BattleManager.has_signal("muse_answered") and BattleManager.muse_answered.is_connected(_on_muse_answered):
 		BattleManager.muse_answered.disconnect(_on_muse_answered)
+	if BattleManager.muse_booked.is_connected(_on_muse_booked):
+		BattleManager.muse_booked.disconnect(_on_muse_booked)
 	if BattleManager.has_signal("beat_hit") and BattleManager.beat_hit.is_connected(_on_beat_hit):
 		BattleManager.beat_hit.disconnect(_on_beat_hit)
 	if BattleManager.monster_summoned.is_connected(_on_monster_summoned):
