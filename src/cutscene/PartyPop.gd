@@ -33,6 +33,8 @@ const PHASE_TIMEOUT_SEC: float = 3.0
 static var director_override: Object = null
 ## Set by tests: rows to use instead of data/party_pops.json.
 static var rows_override: Variant = null
+## data/party_pops.json as first read. The watcher asks twice a frame, and nothing changes the file while the game runs.
+static var _rows: Variant = null
 static var _scheduled: Dictionary = {}
 static var _won_enemies: Array = []
 
@@ -258,12 +260,14 @@ static func scene_flags(data: Dictionary) -> Array[String]:
 static func load_registry() -> Array:
 	if rows_override is Array:
 		return rows_override
-	if not FileAccess.file_exists(REGISTRY_PATH):
-		return []
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(REGISTRY_PATH))
-	if parsed is Dictionary and (parsed as Dictionary).get("pops", null) is Array:
-		return (parsed as Dictionary)["pops"]
-	return []
+	if _rows is Array:
+		return _rows
+	_rows = []
+	if FileAccess.file_exists(REGISTRY_PATH):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(REGISTRY_PATH))
+		if parsed is Dictionary and (parsed as Dictionary).get("pops", null) is Array:
+			_rows = (parsed as Dictionary)["pops"]
+	return _rows
 
 
 ## The unprefixed flag a once-only pop's scene sets. Defaults to the row id (story convention: id `party_pop_w1_x` -> cutscene_flag_party_pop_w1_x).
