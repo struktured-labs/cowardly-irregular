@@ -456,13 +456,50 @@ static func monster_needs_scale_bump(frame_height: int, threshold: int) -> bool:
 	return frame_height > 0 and frame_height <= threshold
 
 
+## A grind frees its battle scene after every fight, and the party's sheets went with it: each new battle read them all again.
+## They stay while a grind runs, for at most one party, and go when it stops. After a memory warning nothing is kept until then.
+const KEPT_PARTY := 5
+static var _kept_party: Dictionary = {}
+static var _keep_refused: bool = false
+
+
+static func _party_frames(sheet_data: Dictionary, job_id: String) -> SpriteFrames:
+	var tree := Engine.get_main_loop() as SceneTree
+	var grind: Node = tree.root.get_node_or_null("AutogrindSystem") if tree != null else null
+	if grind == null or not grind.is_grinding:
+		return _load_external_sheet(sheet_data, job_id)
+	if not grind.grind_stopped.is_connected(_on_grind_stopped):
+		grind.grind_stopped.connect(_on_grind_stopped)
+	# The world picks the costume; a secondary job's accent is on the material, not in the frames.
+	var key := "%s|%s|%s" % [job_id, sheet_data.get("path", ""), world_suffix()]
+	if _kept_party.has(key):
+		return _kept_party[key]
+	var frames := _load_external_sheet(sheet_data, job_id)
+	if frames != null and not _keep_refused:
+		if _kept_party.size() >= KEPT_PARTY:
+			_kept_party.erase(_kept_party.keys()[0])
+		_kept_party[key] = frames
+	return frames
+
+
+static func _on_grind_stopped(_results: Dictionary = {}) -> void:
+	_kept_party.clear()
+	_keep_refused = false
+
+
+## BattleScene calls this on NOTIFICATION_OS_MEMORY_WARNING.
+static func on_memory_low() -> void:
+	_kept_party.clear()
+	_keep_refused = true
+
+
 static func load_sprite_frames(customization, primary_job_id: String, secondary_job_id: String = "", weapon_id: String = "", armor_id: String = "", accessory_id: String = "") -> SpriteFrames:
 	_load_manifest()
 
 	# Check manifest for external sprite sheet
 	if _manifest.has(primary_job_id):
 		var sheet_data = _manifest[primary_job_id]
-		var frames = _load_external_sheet(sheet_data, primary_job_id)
+		var frames = _party_frames(sheet_data, primary_job_id)
 		if frames:
 			print("[SPRITES] Using artist sheet for '%s'" % primary_job_id)
 			return frames

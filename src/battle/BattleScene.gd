@@ -1119,6 +1119,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_speed_hold_start_ms = -1
 		_speed_hold_fired = false
+	elif what == NOTIFICATION_OS_MEMORY_WARNING:
+		HybridSpriteLoaderClass.on_memory_low()
 
 
 ## The ONE writer of the persisted speed: the tap, the hold and any later caller all land here.
