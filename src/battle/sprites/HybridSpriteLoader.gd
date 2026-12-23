@@ -4,7 +4,8 @@ class_name HybridSpriteLoader
 ## Hybrid sprite loader that checks for external artist sprite sheets first,
 ## then falls back to procedural SnesPartySprites generation.
 
-const _SnesPartySprites = preload("res://src/battle/sprites/SnesPartySprites.gd")
+## Loaded on first use, not preloaded: every job has a sheet, so a boot that parses these 68 KB (with SpriteUtils) waits for nothing.
+const DRAWN_PARTY := "res://src/battle/sprites/SnesPartySprites.gd"
 
 static var _manifest: Dictionary = {}
 static var _monster_manifest: Dictionary = {}
@@ -509,7 +510,7 @@ static func load_sprite_frames(customization, primary_job_id: String, secondary_
 		print("[SPRITES] No manifest entry for '%s', using procedural" % primary_job_id)
 
 	# Fall back to procedural generation
-	return _SnesPartySprites.create_sprite_frames(customization, primary_job_id, secondary_job_id, weapon_id, armor_id, accessory_id)
+	return load(DRAWN_PARTY).create_sprite_frames(customization, primary_job_id, secondary_job_id, weapon_id, armor_id, accessory_id)
 
 
 ## The sheet a monster animation is cut from: its own "path" when it has one, else the row's. An animation
