@@ -27,6 +27,11 @@ enum Direction { DOWN, UP, LEFT, RIGHT }
 ## Current state
 var current_direction: Direction = Direction.DOWN
 var is_moving: bool = false
+var _walk_bonus: float = 1.0  ## the party's speed bonus, read when a walk starts
+var _terrain_gen: Variant = null  ## the generator the three below were read from
+var _terrain_speeds: Dictionary = {}
+var _terrain_order: Array = []
+var _terrain_cols: int = 1
 var can_move: bool = true
 var step_count: int = 0
 var distance_walked: float = 0.0
@@ -334,6 +339,33 @@ func _resolve_footstep_terrain() -> String:
 	return _FOOTSTEP_TERRAIN_MAP.get(battle_terrain, "grass")
 
 
+func _resolve_interior() -> void:
+	# Villages, taverns, AND dungeons use the slower interior speed.
+	# Dungeons benefit from the slower pace because Mode 7 isn't
+	# active (no horizontal compression) and the corridors are
+	# tight — overworld speed felt twitchy. We match on both the
+	# parent node name (works for .tscn-rooted scenes) and on
+	# MapSystem.current_map_id (works for .gd-only dungeon scripts
+	# whose root node name may not encode the dungeon type).
+	# (User feedback 2026-05-01: "dungeon movement is too quick".)
+	if not _is_interior:
+		const INTERIOR_KEYWORDS = ["village", "tavern", "cave", "dungeon",
+			"chamber", "underground", "mechanism", "process", "core",
+			"sanctum", "vault", "tomb", "ruins"]
+		var pname := ""
+		var parent = get_parent()
+		if parent:
+			pname = parent.name.to_lower()
+		var map_id := ""
+		var map_system = get_node_or_null("/root/MapSystem")
+		if map_system and "current_map_id" in map_system:
+			map_id = str(map_system.current_map_id).to_lower()
+		for kw in INTERIOR_KEYWORDS:
+			if kw in pname or kw in map_id:
+				_is_interior = true
+				break
+
+
 func _get_terrain_speed_modifier() -> float:
 	"""Speed penalty for the rough terrain the player is actually standing on."""
 	var parent = get_parent()
@@ -354,8 +386,12 @@ func _get_terrain_speed_modifier() -> float:
 		layer = parent.get_node_or_null("TileMap")
 	if layer == null:
 		return 1.0
-	var speeds: Dictionary = gen._get_rough_terrain_speeds()
-	if speeds.is_empty():
+	if not is_same(gen, _terrain_gen):
+		_terrain_gen = gen
+		_terrain_speeds = gen._get_rough_terrain_speeds()
+		_terrain_order = gen._get_tile_order()
+		_terrain_cols = int(gen._get_atlas_dimensions().x)
+	if _terrain_speeds.is_empty():
 		return 1.0
 	var cell: Vector2i = layer.local_to_map(layer.to_local(global_position))
 	if layer.get_cell_tile_data(cell) == null:
@@ -363,11 +399,10 @@ func _get_terrain_speed_modifier() -> float:
 	# Atlas index is derived from THIS generator's column count; the old literal 5
 	# was W1's, applied to five other worlds whose atlases are 4 wide.
 	var atlas: Vector2i = layer.get_cell_atlas_coords(cell)
-	var order: Array = gen._get_tile_order()
-	var index: int = atlas.y * int(gen._get_atlas_dimensions().x) + atlas.x
-	if index < 0 or index >= order.size():
+	var index: int = atlas.y * _terrain_cols + atlas.x
+	if index < 0 or index >= _terrain_order.size():
 		return 1.0
-	return float(speeds.get(order[index], 1.0))
+	return float(_terrain_speeds.get(_terrain_order[index], 1.0))
 
 
 func _can_move() -> bool:
@@ -450,30 +485,10 @@ func _physics_process(delta: float) -> void:
 		input_dir = input_dir.normalized()
 		# Terrain speed modifier — rough terrain slows you down instead of blocking
 		var terrain_speed = _get_terrain_speed_modifier()
-		# Villages, taverns, AND dungeons use the slower interior speed.
-		# Dungeons benefit from the slower pace because Mode 7 isn't
-		# active (no horizontal compression) and the corridors are
-		# tight — overworld speed felt twitchy. We match on both the
-		# parent node name (works for .tscn-rooted scenes) and on
-		# MapSystem.current_map_id (works for .gd-only dungeon scripts
-		# whose root node name may not encode the dungeon type).
-		# (User feedback 2026-05-01: "dungeon movement is too quick".)
-		if not _is_interior:
-			const INTERIOR_KEYWORDS = ["village", "tavern", "cave", "dungeon",
-				"chamber", "underground", "mechanism", "process", "core",
-				"sanctum", "vault", "tomb", "ruins"]
-			var pname := ""
-			var parent = get_parent()
-			if parent:
-				pname = parent.name.to_lower()
-			var map_id := ""
-			var map_system = get_node_or_null("/root/MapSystem")
-			if map_system and "current_map_id" in map_system:
-				map_id = str(map_system.current_map_id).to_lower()
-			for kw in INTERIOR_KEYWORDS:
-				if kw in pname or kw in map_id:
-					_is_interior = true
-					break
+		# Neither can change mid-stride: gear changes in a menu and a new map is a new scene, and both stop the walk first.
+		if not is_moving:
+			_resolve_interior()
+			_walk_bonus = _party_movement_speed_bonus()
 		var base_speed = interior_speed if _is_interior else move_speed
 		## Tick 448: speedrun_mode passive — passives.json authors
 		## meta_effects.movement_speed_bonus = 1.5 with description
@@ -483,9 +498,8 @@ func _physics_process(delta: float) -> void:
 		## so duplicate equips don't compound into teleport speed.
 		## Applies on top of terrain_speed (rough terrain still
 		## slows you, just less catastrophically).
-		var move_bonus: float = _party_movement_speed_bonus()
-		if move_bonus > 1.0:
-			base_speed *= move_bonus
+		if _walk_bonus > 1.0:
+			base_speed *= _walk_bonus
 		velocity = input_dir * base_speed * terrain_speed * _dash_multiplier()
 		is_moving = true
 
