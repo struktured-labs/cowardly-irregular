@@ -96,7 +96,7 @@ func test_the_edge_label_fades_in_whole() -> void:
 	border.update(Vector2(1600, 127))
 	assert_true(north.visible, "the edge is announced")
 	assert_lt(north.self_modulate.a, 0.05, "faint at first, its shadow too")
-	border._pulse_time = 0.5
+	border._pulse_time = PI / 6.0 - 2.4 * border.get_process_delta_time()  # update() lands on the pulse's crest at any frame rate
 	border.update(Vector2(1600, 2))
 	assert_gt(north.self_modulate.a, 0.8, "and plain at the edge")
 	assert_eq(themed[0], 0, "without re-theming the label")
