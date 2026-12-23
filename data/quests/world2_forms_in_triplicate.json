@@ -49,7 +49,7 @@
     },
     {
       "step": 2,
-      "description": "Obtain the complaint backlog via Form 22-B.",
+      "description": "Ask the Community Center desk for the complaint backlog, on Form 22-B.",
       "type": "custom",
       "required_flag": "quest_world2_forms_in_triplicate_backlog_obtained",
       "flag_on_complete": "quest_world2_forms_in_triplicate_backlog_obtained"

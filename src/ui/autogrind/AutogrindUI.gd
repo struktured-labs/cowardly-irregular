@@ -1919,6 +1919,11 @@ func _input(event: InputEvent) -> void:
 		SoundManager.play_ui("menu_move")
 		get_viewport().set_input_as_handled()
 
+	# Left again is this game's way into a submenu; a TV remote has no shoulder or O key for the options.
+	elif nav == "ui_left" and cursor_col == 0 and KeyLabel.remote_only():
+		_open_options_ring()
+		get_viewport().set_input_as_handled()
+
 	elif nav == "ui_left":
 		cursor_col = max(0, cursor_col - 1)
 		_update_cursor()
@@ -2083,7 +2088,47 @@ func _close_options_ring() -> void:
 
 
 ## Labels carry LIVE state, so the ring answers "is it on?" without a second trip.
+## The ring opens from the first column, so these name what they act on instead of "this cell".
+const REMOTE_OPTIONS := [
+	{"id": "remote_delete_action", "label": "Delete Last Action"},
+	{"id": "remote_operator", "label": "Change Comparison"},
+	{"id": "remote_undo", "label": "Undo Last Delete"},
+]
+
+
+## A TV remote's ring: those rows first, and no key in brackets after the others.
+func _for_remote(spec: Dictionary) -> Dictionary:
+	if not KeyLabel.remote_only():
+		return spec
+	var key := RegEx.create_from_string("\\s+\\([^)]*\\)$")
+	var options: Array = REMOTE_OPTIONS.duplicate(true)
+	for opt in spec["options"]:
+		var row: Dictionary = (opt as Dictionary).duplicate()
+		row["label"] = key.sub(str(row["label"]), "")
+		options.append(row)
+	spec["options"] = options
+	return spec
+
+
+func _delete_last_action() -> void:
+	var was := cursor_col
+	var before: Array = rules.duplicate(true)
+	for col in range(_get_max_col_for_row(cursor_row), -1, -1):
+		cursor_col = col
+		if _cell_type_at_cursor() == "action":
+			_delete_current_cell()
+			break
+	if rules == before:
+		SoundManager.play_ui("menu_error")  # not on a rule, or its only action
+	cursor_col = mini(was, _get_max_col_for_row(cursor_row))
+	_update_cursor()
+
+
 func _options_ring_spec() -> Dictionary:
+	return _for_remote(_options_ring_rows())
+
+
+func _options_ring_rows() -> Dictionary:
 	return {
 		"title": "Autogrind Options",
 		"kind": "autogrind_options",
@@ -2167,6 +2212,13 @@ func _custom_slot_rows() -> Array:
 ## Every arm calls the SAME handler its key binding calls — the pad gains a route, not a behaviour.
 func _commit_autogrind_option(chosen_id: String) -> void:
 	match chosen_id:
+		"remote_delete_action": _delete_last_action()
+		"remote_operator":
+			_cycle_condition_operator()
+			_update_cursor()
+		"remote_undo":
+			_undo_delete()
+			_update_cursor()
 		"custom_1": _apply_custom_preset(0)
 		"custom_2": _apply_custom_preset(1)
 		"custom_3": _apply_custom_preset(2)
@@ -2228,6 +2280,8 @@ func _commit_autogrind_option(chosen_id: String) -> void:
 ## `device_name` is a TEST SEAM: without it the pad branch is unreachable headless (no joypads), so
 ## a mutation deleting every derivation would render the keyboard strip and stay green.
 func _hint_strip_text(device_name: String = "", del_word_override: Variant = null) -> String:
+	if device_name == "" and KeyLabel.remote_only():
+		return "OK Edit   Back Close   ◀ from the first column: OPTIONS: Permadeath - Presets - Resume - Files"
 	var confirm: String = InputProfileManager.hint_for_action("ui_accept", device_name)
 	var cancel: String = InputProfileManager.hint_for_action("ui_cancel", device_name)
 	## Keyboard half is the KEY_PLUS arm, NOT ui_menu's own Enter/Escape -- ui_accept and ui_cancel
@@ -2261,6 +2315,8 @@ func _options_row_name(id: String) -> String:
 func _options_route(key: String, row_id: String, device_name: String = "") -> String:
 	var row: String = _options_row_name(row_id)
 	var l_sh: String = InputProfileManager.button_name_for_index(JOY_BUTTON_LEFT_SHOULDER, device_name)
+	if device_name == "" and KeyLabel.remote_only():
+		return "OPTIONS ▸ %s" % row
 	if l_sh == "":
 		return "[%s], or OPTIONS ▸ %s" % [key, row]
 	var r_sh: String = InputProfileManager.button_name_for_index(JOY_BUTTON_RIGHT_SHOULDER, device_name)
@@ -2271,6 +2327,8 @@ func _options_route(key: String, row_id: String, device_name: String = "") -> St
 func _permadeath_caption(on: bool, device_name: String = "") -> String:
 	var state: String = "ON" if on else "OFF"
 	var l_sh: String = InputProfileManager.button_name_for_index(JOY_BUTTON_LEFT_SHOULDER, device_name)
+	if device_name == "" and KeyLabel.remote_only():
+		return "OPTIONS / PERMADEATH: %s" % state
 	if l_sh == "":
 		return "OPTIONS / [P] PERMADEATH: %s" % state
 	var r_sh: String = InputProfileManager.button_name_for_index(JOY_BUTTON_RIGHT_SHOULDER, device_name)
@@ -2293,6 +2351,8 @@ func _pad_name_for_action(action: String, device_name: String = "") -> String:
 ## Keyboard half is "+", NOT ui_menu's own Enter/Escape -- ui_accept/ui_cancel eat both earlier in
 ## this console's elif chain. `device_name` is the same TEST SEAM _hint_strip_text carries.
 func _toggle_token(device_name: String = "") -> String:
+	if device_name == "" and KeyLabel.remote_only():
+		return "OK"
 	return _pad_or_key(_pad_name_for_action("ui_menu", device_name), "+")
 
 
@@ -3281,6 +3341,8 @@ func _arm_replace_undo(before: Array, what: String) -> bool:
 
 ## The pad's undo is the delete button on an EMPTY slot (on a condition it cycles the operator), so the hint says where.
 func _undo_hint(where: String = "") -> String:
+	if KeyLabel.remote_only():
+		return _options_route("", "remote_undo")
 	var pad: String = InputProfileManager.button_name_for_index(DELETE_BUTTON)
 	return _pad_or_key(pad + where if pad != "" else "", "Ctrl+Z")
 
