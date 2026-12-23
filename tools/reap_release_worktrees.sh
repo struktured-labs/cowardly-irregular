@@ -165,8 +165,11 @@ _recon_tag() {
     [ -n "$tags" ] || return 0
     h="$(git -C "$wt" rev-parse HEAD 2>/dev/null)" || return 0
     [ -n "$h" ] || return 0
+    # ⛔ A HERE-STRING, never `printf "$tags" | grep -q`: under pipefail grep exits at the match, printf dies
+    # of SIGPIPE on the rest of an 18 KB list, and the pipeline says NOT FOUND about a tag it just found.
+    # Measured 2026-12-23 over 1,185 tags: first tag missed 100%, the 593rd 87%, the last 0%. It blocked .930.
     for t in $(git tag --points-at "$h" 2>/dev/null); do
-        if printf '%s\n' "$tags" | grep -Fxq -- "$t"; then printf '%s\n' "$t"; return 0; fi
+        if grep -Fxq -- "$t" <<<"$tags"; then printf '%s\n' "$t"; return 0; fi
     done
     return 0
 }
@@ -468,7 +471,7 @@ selftest() {
     out="$(REAP_SCAN="$scan" REAP_PREFIX="$pfx" "$self" --keep 1 2>&1)"
 
     chk() { # name, pattern, want(0=present,1=absent)
-        if printf '%s' "$out" | grep -q "$2"; then [ "$3" -eq 0 ] && { pass=$((pass+1)); printf '  ok    %s\n' "$1"; return; }
+        if grep -q "$2" <<<"$out"; then [ "$3" -eq 0 ] && { pass=$((pass+1)); printf '  ok    %s\n' "$1"; return; }
         else [ "$3" -eq 1 ] && { pass=$((pass+1)); printf '  ok    %s\n' "$1"; return; }; fi
         fail=$((fail+1)); printf '  FAIL  %s\n' "$1"
         # SAY WHY. A bare FAIL name is what kept the 2026-10-12 nondeterminism unnamed for two weeks:
@@ -476,7 +479,7 @@ selftest() {
         local _fx; _fx="$(printf '%s' "$2" | grep -o 'reaptest-[A-Za-z0-9-]*' | head -1)"
         if [ -n "$_fx" ]; then
             printf '%s\n' "$out" | grep -F -- "$_fx" | head -4 | sed 's/^/          tool: /'
-            printf '%s\n' "$out" | grep -qF -- "$_fx" || printf '          tool: (no line names %s)\n' "$_fx"
+            grep -qF -- "$_fx" <<<"$out" || printf '          tool: (no line names %s)\n' "$_fx"
         fi
     }
     chk "dry run removes nothing"            "DRY RUN"                          0
@@ -638,6 +641,11 @@ selftest() {
         chk "at a tag ON ORIGIN outside PREFIX is reapable" "would remove reaptest-recon-9"                      0
         chk "a LOCAL-ONLY tag is NOT reconstructible"       "KEEP.*reaptest-localtag-9.*not at a tag on origin"  0
         chk "an untagged detached tree is kept"             "KEEP.*reaptest-scratch-9.*not at a tag on origin"   0
+        # The tag FIRST in a list far past the 64 KiB pipe: a `printf | grep -q` lookup misses it every time,
+        # where the real 18 KB list missed it by luck (~7% for the newest tags at load 50, 2026-12-23).
+        if [ "$(_recon_tag "${scan}reaptest-recon-9" "$rtag"$'\n'"$(seq -f 'filler-tag-%06.0f' 20000)")" = "$rtag" ]; then
+            pass=$((pass+1)); printf '  ok    a tag at the head of a long list is found\n'
+        else fail=$((fail+1)); printf '  FAIL  a tag at the head of a long list is NOT found\n'; fi
 
         # DECOY: reconstructible, detached, at a tag on origin -- identical in every respect
         # to a real publish worktree, and parked OUTSIDE the fixture scan. If a selftest run
@@ -675,7 +683,7 @@ selftest() {
     # and with a local origin it does nothing.
     local _un _uec=0
     _un="$(REAP_ORIGIN=/nonexistent/origin.git "$self" 2>&1)" || _uec=$?
-    if printf '%s' "$_un" | grep -q 'BLOCKED: cannot reach .* reconstructibility is UNKNOWN'; then
+    if grep -q 'BLOCKED: cannot reach .* reconstructibility is UNKNOWN' <<<"$_un"; then
         pass=$((pass+1)); printf '  ok    %s\n' "an unreachable origin is a BLOCKED verdict"
     else
         fail=$((fail+1)); printf '  FAIL  %s\n' "an unreachable origin is a BLOCKED verdict"
@@ -686,7 +694,7 @@ selftest() {
         fail=$((fail+1)); printf '  FAIL  %s (exit %s, wanted 3)\n' "  ...and exits 3 (unknown), never 0" "$_uec"
     fi
     # And it must NOT claim anything about reconstructibility while it cannot read the remote.
-    if printf '%s' "$_un" | grep -q 'would remove'; then
+    if grep -q 'would remove' <<<"$_un"; then
         fail=$((fail+1)); printf '  FAIL  %s\n' "an unreachable origin proposes no removals"
     else
         pass=$((pass+1)); printf '  ok    %s\n' "an unreachable origin proposes no removals"

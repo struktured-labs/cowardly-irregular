@@ -32,6 +32,49 @@ static func escape_name() -> String:
 	return REMOTE_NAMES[KEY_ESCAPE] if tv_remote else "Esc"
 
 
+const MOUSE_WORDS := ["Click", "RClick", "Wheel", "Mouse-wheel"]
+
+
+## A finished prompt as a TV shows it: no mouse, "Enter"/"Esc" as OK/Back (gone beside a real pad's button), nothing twice.
+## With only a remote, a hint for the shoulder pair (Page, Member) goes too: it has no such buttons. Elsewhere, unchanged.
+static func on_tv(text: String) -> String:
+	if not tv_remote:
+		return text
+	var remote := remote_only()
+	var out := text.replace(" or Mouse-wheel/Click", "")
+	out = RegEx.create_from_string("(?<![/\\s])\\s+(R?Click:\\s?\\S+|\\(hover to preview\\))").sub(out, "", true)
+	var runs := RegEx.create_from_string("[^\\s\\[\\]():/]+(\\s*/\\s*[^\\s\\[\\]():/]+)+")
+	var done := ""
+	var at := 0
+	for m in runs.search_all(out):
+		done += out.substr(at, m.get_start() - at) + _tv_run(m.get_string(), remote)
+		at = m.get_end()
+	out = done + out.substr(at)
+	if remote:
+		var pair := "%s/%s" % [first_key("battle_defer", "Q"), first_key("battle_advance", "W")]
+		out = RegEx.create_from_string("\\s*\\[?" + pair + "\\]?(:\\s?| to | )\\S+").sub(out, "", true)
+	return out
+
+
+## One "a/b/c" run of names for the same press.
+static func _tv_run(run: String, remote: bool) -> String:
+	var kept: Array[String] = []
+	var keys: Array[String] = []
+	for raw in run.split("/"):
+		var word := raw.strip_edges()
+		if word in MOUSE_WORDS:
+			continue
+		if word in ["Enter", "Esc", "Escape"]:
+			keys.append(REMOTE_NAMES[KEY_ENTER if word == "Enter" else KEY_ESCAPE])
+		elif not kept.has(word):
+			kept.append(word)
+	if kept.is_empty() or remote:
+		for name in keys:
+			if not kept.has(name):
+				kept.append(name)
+	return "/".join(kept)
+
+
 ## Every key bound to `action`, or on a TV just the remote's button when it has one, joined " / ", or "—" when it has none.
 static func all_keys(action: String) -> String:
 	if not InputMap.has_action(action):

@@ -241,8 +241,15 @@ others() {  # other lanes' engines: reported, not judged. With --who, one "pid N
 }
 
 if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is never trusted unseen
-  mkdir -p "$(dirname "$0")/../tmp"; T="$(mktemp -d "$(dirname "$0")/../tmp/box_busy_selftest.XXXXXX")"; trap 'rm -rf "$T"' EXIT
+  mkdir -p "$(dirname "$0")/../tmp"; T="$(mktemp -d "$(dirname "$0")/../tmp/box_busy_selftest.XXXXXX")"; trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$T"' EXIT
   fails=0
+  ## STAND-INS are killed by their arm, so their lifetime must never decide a verdict: at load ~100 one call outlived a 25 s stand-in
+  ## and arm 18a read an empty box (.930 chain). And an arm waits for its stand-in to be UP, not for a fixed second.
+  STAY=900
+  _until() { local n=0; until "$@"; do [ "$n" -lt 600 ] || return 1; sleep 0.1; n=$((n + 1)); done; }
+  _runs() { [ "$(readlink "/proc/$1/exe" 2>/dev/null)" = "$(readlink -f "$2")" ]; }
+  _asleep() { [ -n "$(pgrep -P "$1" -x sleep)" ]; }
+  _child_asleep() { local k; k="$(pgrep -P "$1" | head -1)"; [ -n "$k" ] && _asleep "$k"; }
   ## ⛔ THE COUNT USED TO BE THE STRING "12/12", WHICH PRINTED ON SUCCESS WHETHER TWELVE ARMS RAN OR
   ## NONE. I added arm 12 and updated that literal in ONE edit, ran it, and read my own string back
   ## as proof the arm was wired (@cowir-music, 2026-10-27, on the first run of this selftest by
@@ -359,8 +366,8 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   STANDIN="$T/bin/sleep"
   out="$(BOX_BUSY_ENGINE="$STANDIN" DEPLOY_DIR="$T/d" BOX_MARKER="$T/m" FOLD_TREE="$T/none" "$0" --others)"; e=$?
   [ "$e" = 1 ] || { echo "FAIL: --others reported busy with no stand-in engine: $out"; fails=1; }
-  "$STANDIN" 25 & SLEEPER=$!
-  sleep 1
+  "$STANDIN" "$STAY" & SLEEPER=$!
+  _until _runs "$SLEEPER" "$STANDIN"
   out="$(BOX_BUSY_ENGINE="$STANDIN" DEPLOY_DIR="$T/d" BOX_MARKER="$T/m" FOLD_TREE="$T/none" "$0" --others)"; e=$?
   case "$out" in *"pid $SLEEPER in "*) ;; *) echo "FAIL: --others did not name the stand-in engine (pid $SLEEPER): $out"; fails=1 ;; esac
   case "$out" in "other lanes' engines up: "*) [ "$e" = 0 ] || { echo "FAIL: --others printed a count but exited $e"; fails=1; } ;;
@@ -382,7 +389,7 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   mkfifo "$TA/fifo"
   ( cd "$TA/fold" && exec "$TA/bin/cat" ) < "$TA/fifo" & PLAYER=$!
   exec 9> "$TA/fifo"
-  sleep 1
+  _until _runs "$PLAYER" "$TA/bin/cat"
   PENV=(BOX_BUSY_ENGINE="$TA/bin/cat" DEPLOY_DIR="$TA/d" DEPLOY_GLOB="$TA/none" BOX_MARKER="$TA/m_player_none" FOLD_TREE="$TA/fold")
   out="$(env "${PENV[@]}" "$0")"; e=$?
   [ "$e" = 0 ] || { echo "FAIL arm13: a bare-argv engine in the fold tree read BUSY (ec=$e): $out"; fails=1; }
@@ -393,7 +400,7 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   A  # arm 14 THE CONTROL: same binary, ONE flag, same tree -> BUSY. Without it arm 13 passes for
      #        any reason at all, including a scan that never saw the process.
   ( cd "$TA/fold" && exec "$TA/bin/cat" -u ) < "$TA/fifo" & GATE=$!
-  sleep 1
+  _until _runs "$GATE" "$TA/bin/cat"
   out="$(env "${PENV[@]}" "$0")"; e=$?
   [ "$e" = 1 ] || { echo "FAIL arm14: a FLAGGED engine in the fold tree read FREE (ec=$e) — the player skip is too wide: $out"; fails=1; }
   case "$out" in *"fold-tree godot running"*) ;; *) echo "FAIL arm14b: BUSY did not name the fold-tree engine: $out"; fails=1 ;; esac
@@ -444,7 +451,7 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   FOLD_TREE="$TA/fold" argv_is_player "$TA/pv/argv.gone" "$TA/pv/cwd" && { echo "FAIL arm15 gone: an unreadable cmdline read as a player"; fails=1; }
 
   A  # arm 16  a HELD slot reads BUSY, names its lane; a dead one does not block
-  sleep 30 & hp=$!
+  sleep "$STAY" & hp=$!
   printf 'pid=%s\nlane=cowir-zz\nwhat=slot.sh\nsince=00:00:00Z\n' "$hp" > "$T/slot"
   out="$(BOX_SLOT_MARKER="$T/slot" BOX_MARKER="$T/none.m" DEPLOY_DIR="$T/d" FOLD_TREE="$T/none" "$0")"; e=$?
   case "$e/$out" in "1/BUSY: slot cowir-zz running"*) ;; *) echo "FAIL arm16a: a live slot marker did not read BUSY naming its lane (ec=$e): $out"; fails=1 ;; esac
@@ -456,7 +463,7 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   A  # arm 18  another lane's engine with no hold: exit 0, and never the bare word FREE
   ## the stand-in keeps the NAME sleep: on this box coreutils is one multi-call binary that dispatches on argv[0], so a copy
   ## named anything else exits "function/utility not found" at once (my first arm 18 read FREE for that reason)
-  "$STANDIN" 25 & ep=$!; sleep 1
+  "$STANDIN" "$STAY" & ep=$!; _until _runs "$ep" "$STANDIN"
   out="$(BOX_BUSY_ENGINE="$STANDIN" BOX_SLOT_MARKER="$T/none.s" BOX_MARKER="$T/none.m" DEPLOY_DIR="$T/d" FOLD_TREE="$T/none" "$0")"; e=$?
   kill "$ep" 2>/dev/null; wait "$ep" 2>/dev/null
   case "$e/$out" in "0/NO GATE/PUBLISH/HELD SLOT (lanes' godot up: 1;"*) ;; *) echo "FAIL arm18a: an unheld lane engine was not reported as such (ec=$e): $out"; fails=1 ;; esac
@@ -470,23 +477,23 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   mkdir -p "$TA/pv/cowir-preview1" "$TA/pv/cowir-zz" "$TA/catbin"; cp "$(readlink -f "$(command -v cat)")" "$TA/catbin/cat"; mkfifo "$TA/pv/fifo"
   exec 9<>"$TA/pv/fifo"
   PE=(BOX_BUSY_ENGINE="$TA/catbin/cat" BOX_SLOT_MARKER="$TA/none.s" BOX_MARKER="$TA/none.m" DEPLOY_DIR="$TA/d" FOLD_TREE="$TA/pv/cowir-zz")
-  (cd "$TA/pv/cowir-preview1" && exec "$TA/catbin/cat" <&9) & pp=$!; sleep 1
+  (cd "$TA/pv/cowir-preview1" && exec "$TA/catbin/cat" <&9) & pp=$!; _until _runs "$pp" "$TA/catbin/cat"
   out="$(env "${PE[@]}" "$0")"; e=$?
   case "$e/$out" in "0/FREE (struktured's game is up: pid $pp "*"other lanes' godot up: 0)") ;; *) echo "FAIL arm20a: a player in a preview tree was not named as his (ec=$e): $out"; fails=1 ;; esac
   env "${PE[@]}" "$0" --others >/dev/null; e=$?
   [ "$e" = 1 ] || { echo "FAIL arm20b: --others counted his preview game as a lane's engine (ec=$e, want 1)"; fails=1; }
   kill "$pp" 2>/dev/null; wait "$pp" 2>/dev/null
-  (cd "$TA/pv/cowir-preview1" && exec "$TA/catbin/cat" - <&9) & pp=$!; sleep 1   # CONTROL: the same binary and tree, WITH an argument
+  (cd "$TA/pv/cowir-preview1" && exec "$TA/catbin/cat" - <&9) & pp=$!; _until _runs "$pp" "$TA/catbin/cat"   # CONTROL: the same binary and tree, WITH an argument
   out="$(env "${PE[@]}" "$0")"
   case "$out" in "NO GATE/PUBLISH/HELD SLOT (lanes' godot up: 1;"*) ;; *) echo "FAIL arm20c: an engine with arguments in a preview tree was not counted: $out"; fails=1 ;; esac
   kill "$pp" 2>/dev/null; wait "$pp" 2>/dev/null
-  (cd "$TA/pv" && exec "$TA/catbin/cat" <&9) & pp=$!; sleep 1                     # CONTROL: player-shaped, but NOT in a preview tree
+  (cd "$TA/pv" && exec "$TA/catbin/cat" <&9) & pp=$!; _until _runs "$pp" "$TA/catbin/cat"                     # CONTROL: player-shaped, but NOT in a preview tree
   out="$(env "${PE[@]}" "$0")"
   case "$out" in "NO GATE/PUBLISH/HELD SLOT (lanes' godot up: 1;"*) ;; *) echo "FAIL arm20d: a bare engine outside any preview tree was waved through as his: $out"; fails=1 ;; esac
   kill "$pp" 2>/dev/null; wait "$pp" 2>/dev/null; exec 9>&-
 
   A  # arm 21  a slot marker taken DURING the /proc walk still reads BUSY (the hook plants it right after the scan)
-  sleep 30 & lp=$!
+  sleep "$STAY" & lp=$!
   out="$(BOX_BUSY_TEST_AFTER_SCAN="printf 'pid=$lp\\nlane=cowir-late\\n' > '$T/late.s'" BOX_SLOT_MARKER="$T/late.s" BOX_MARKER="$T/none.m" DEPLOY_DIR="$T/d" FOLD_TREE="$T/none" "$0" 2>"$T/late.err")"; e=$?
   case "$e/$out" in "1/BUSY: slot cowir-late running"*) ;; *) echo "FAIL arm21a: a marker taken mid-scan was missed (ec=$e): $out"; fails=1 ;; esac
   rm -f "$T/late.s"
@@ -497,8 +504,8 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   A  # arm 24  an outside GUT flock holder reads BUSY naming it; released reads free; held by our OWN ancestor reads free
   G=(BOX_SLOT_MARKER="$T/none.s" BOX_MARKER="$T/none.m" DEPLOY_DIR="$T/d" FOLD_TREE="$T/none")
   ## -o: the holder is flock ALONE (its sleep child does not inherit the fd), so killing flock releases the lock
-  flock -o "$T/gut.lock" sleep 30 & gp=$!
-  n=0; until awk '$2 == "FLOCK"' /proc/locks | command grep -a -q " $gp "; do [ "$n" -lt 100 ] || break; sleep 0.1; n=$((n + 1)); done
+  flock -o "$T/gut.lock" sleep "$STAY" & gp=$!
+  n=0; until awk '$2 == "FLOCK"' /proc/locks | command grep -a -q " $gp "; do [ "$n" -lt 600 ] || break; sleep 0.1; n=$((n + 1)); done
   out="$(env "${G[@]}" "$0" 2>/dev/null)"; e=$?
   case "$e/$out" in "1/BUSY: GUT lock held ($T/gut.lock): pid $gp "*) ;; *) echo "FAIL arm24a: a held GUT lock did not read BUSY naming its pid $gp (ec=$e): $out"; fails=1 ;; esac
   pkill -P "$gp" sleep 2>/dev/null; kill "$gp" 2>/dev/null; wait "$gp" 2>/dev/null
@@ -512,11 +519,11 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   else echo "FAIL arm19: tools/box_hold.sh is missing or not executable beside box_busy.sh"; fails=1; fi
 
   A  # arm 22  a busy engine names WHO started it: a gut-lock wrapper, a fold chain, and nothing for an unknown parent
-  mkdir -p "$T/own"; printf 'sleep 30\n' > "$T/own/gut-wrapper.sh"; printf 'sleep 30\n' > "$T/own/tmp_chain.sh"
+  mkdir -p "$T/own"; printf 'sleep %s\n' "$STAY" > "$T/own/gut-wrapper.sh"; printf 'sleep %s\n' "$STAY" > "$T/own/tmp_chain.sh"
   bash "$T/own/gut-wrapper.sh" & ow=$!
   ( cd "$T/own" && mkdir -p tmp && cp tmp_chain.sh tmp/chain999.sh && exec bash tmp/chain999.sh ) & oc=$!
-  ( sleep 30 & echo $! > "$T/own/plain.pid" ); on="$(cat "$T/own/plain.pid")"  # orphaned to init: no ancestor of ours to match
-  sleep 0.5
+  ( sleep "$STAY" & echo $! > "$T/own/plain.pid" ); on="$(cat "$T/own/plain.pid")"  # orphaned to init: no ancestor of ours to match
+  _until _asleep "$ow"; _until _asleep "$oc"
   ow_c="$(pgrep -P "$ow" | head -1)"; oc_c="$(pgrep -P "$oc" | head -1)"
   out="$("$0" --owner "${ow_c:-0}")"; case "$out" in *"cowir-gut.lock run"*) ;; *) echo "FAIL arm22a: a gut-wrapper child was not named: '$out'"; fails=1 ;; esac
   out="$("$0" --owner "${oc_c:-0}")"; case "$out" in "cowir-main fold chain") ;; *) echo "FAIL arm22b: a chain child was not named: '$out'"; fails=1 ;; esac
@@ -524,14 +531,14 @@ if [ "${1:-}" = "--selftest" ]; then  # watch the answer flip, so a FREE is neve
   kill "$ow" "$oc" "$on" $ow_c $oc_c 2>/dev/null; wait "$ow" "$oc" "$on" 2>/dev/null
 
   A  # arm 23  run_tests.sh <file> is named a test run, bare run_tests.sh the whole suite (a gate's shape), and under a chain the chain
-  mkdir -p "$T/rt/tools" "$T/rt/tmp"; printf 'sleep 30\n' > "$T/rt/tools/run_tests.sh"; printf 'bash tools/run_tests.sh\n' > "$T/rt/tmp/chain998.sh"
+  mkdir -p "$T/rt/tools" "$T/rt/tmp"; printf 'sleep %s\n' "$STAY" > "$T/rt/tools/run_tests.sh"; printf 'bash tools/run_tests.sh\n' > "$T/rt/tmp/chain998.sh"
   # 23a/23c are ORPHANED to init (as arm 22c's control is): their verdict must not depend on who runs this selftest.
   # As our own children they inherited our ancestry, and inside a fold chain the walk found the REAL chain (.876 pre-gate red).
   rtd="$(cd "$T/rt" && pwd)"  # absolute: $T is relative when this script is called by a relative path, and we cd below
   ( cd "$rtd" && { bash tools/run_tests.sh res://test/unit/x.gd & echo $! > "$rtd/rr.pid"; } ); rr="$(cat "$rtd/rr.pid")"
   ( cd "$rtd" && { bash tools/run_tests.sh & echo $! > "$rtd/rs.pid"; } ); rs="$(cat "$rtd/rs.pid")"
   ( cd "$T/rt" && exec bash tmp/chain998.sh ) & rc=$!
-  sleep 0.5
+  _until _asleep "$rr"; _until _asleep "$rs"; _until _child_asleep "$rc"
   rr_c="$(pgrep -P "$rr" | head -1)"; rs_c="$(pgrep -P "$rs" | head -1)"; rc_r="$(pgrep -P "$rc" | head -1)"; rc_c="$(pgrep -P "${rc_r:-0}" | head -1)"
   out="$("$0" --owner "${rr_c:-0}")"; case "$out" in "tools/run_tests.sh with file args and no fold chain"*) ;; *) echo "FAIL arm23a: a run_tests.sh <file> child was not named as a test run: '$out'"; fails=1 ;; esac
   out="$("$0" --owner "${rs_c:-0}")"; case "$out" in "tools/run_tests.sh with NO file args"*) ;; *) echo "FAIL arm23c: a whole-suite run_tests.sh (a gate's shape) was not named as one: '$out'"; fails=1 ;; esac

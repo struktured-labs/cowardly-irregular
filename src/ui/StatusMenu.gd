@@ -66,6 +66,7 @@ func _build_ui() -> void:
 	var footer = Label.new()
 	footer.name = "ScreenFooter"
 	footer.text = "%s/RClick: Back" % InputProfileManager.hint_for_action("ui_cancel") + ("  %s/%s: Member" % [InputProfileManager.hint_for_action("battle_defer"), InputProfileManager.hint_for_action("battle_advance")] if party.size() > 1 else "")
+	footer.text = KeyLabel.on_tv(footer.text)
 	footer.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	footer.add_theme_color_override("font_color", DISABLED_COLOR)
 	add_child(footer)
