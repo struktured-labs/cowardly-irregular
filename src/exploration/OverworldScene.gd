@@ -297,7 +297,7 @@ func _generate_map() -> void:
 	spawn_points["default"] = Vector2(80 * TILE_SIZE + TILE_SIZE / 2, 50 * TILE_SIZE + TILE_SIZE / 2)
 
 
-## On the road outside Harmonia: inside the monster-free box, east of the gate's door box so a stray Confirm does not enter the village.
+## On the road outside Harmonia: inside the monster-free box, three tiles east of the gate's door box: one nearer and a Confirm facing the village reaches the door.
 const NEW_GAME_SPAWN := "new_game"
 const NEW_GAME_TILE := Vector2i(12, 53)
 

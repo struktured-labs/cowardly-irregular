@@ -8,6 +8,8 @@ const GameLoopScript := preload("res://src/GameLoop.gd")
 const SpawnerScript := preload("res://src/exploration/MonsterSpawner.gd")
 const PlayerScript := preload("res://src/exploration/OverworldPlayer.gd")
 
+const RoamerScript := preload("res://src/exploration/RoamingMonster.gd")
+
 const T := 32
 
 var _scene: Node2D = null
@@ -101,14 +103,24 @@ func test_the_collider_probe_can_see_a_wall() -> void:
 
 
 func test_the_first_road_outside_the_box_is_slime_country() -> void:
-	var t := _tile(_start())
-	var x := t.x
-	while _scene.monster_spawner._in_safe_zone(Vector2(x * T + 16, t.y * T + 16)) and x < t.x + 20:
-		x += 1
-	assert_eq(_scene.biome_char_at(x, t.y), ".", "the road must continue east out of the safe box at column %d" % x)
-	var pool_id: String = _scene._pool_id_map()[_scene._get_zone_for_tile(x, t.y)]
+	var queue: Array[Vector2i] = [_tile(_start())]
+	var seen := {queue[0]: true}
+	var exits: Array[Vector2i] = []
+	while not queue.is_empty():
+		var t: Vector2i = queue.pop_front()
+		if not _scene.monster_spawner._in_safe_zone(Vector2(t * T) + Vector2(16, 16)):
+			exits.append(t)
+			continue
+		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var n: Vector2i = t + d
+			if not seen.has(n) and _scene.biome_char_at(n.x, n.y) == ".":
+				seen[n] = true
+				queue.append(n)
+	assert_gt(exits.size(), 0, "the road from the start must lead out of the safe box")
 	var pools: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/enemy_pools.json"))
-	assert_true(pools.get(pool_id, []).has("slime"), "the first zone on the road must hold slimes, got %s" % pool_id)
+	for t in exits:
+		var pool_id: String = _scene._pool_id_map()[_scene._get_zone_for_tile(t.x, t.y)]
+		assert_true(pools.get(pool_id, []).has("slime"), "the road leaves the box at %s into %s, which has no slimes" % [str(t), pool_id])
 
 
 func test_a_new_game_arrives_facing_the_village() -> void:
@@ -134,3 +146,56 @@ func test_a_save_loaded_after_a_new_game_drops_the_new_game_spot() -> void:
 	gl._spawn_point = "village_entrance"
 	gl._restore_party_from_save_data()
 	assert_eq(gl._spawn_point, "village_entrance", "a real door's spawn must survive a load")
+
+
+## Not spawning in the box was not enough: roamers walked in and stood beside a new player.
+func test_a_roamer_turns_back_at_the_box() -> void:
+	var spawner: Node = _scene.monster_spawner
+	spawner.set_enabled(false)
+	var foe: Node2D = RoamerScript.new()
+	foe.monster_id = "slime"
+	foe.set_player_ref(_scene.player)
+	foe.ground_check = spawner.can_roam
+	_scene.add_child(foe)
+	foe.set_process(false)
+	foe.set_physics_process(false)
+	var outside := Vector2(18 * T + 16, 48 * T + 16)
+	foe.global_position = outside
+	foe._spawn_origin = outside
+	foe._state = 0
+	var got_in := false
+	for i in 400:
+		foe._dir = Vector2.LEFT
+		foe._move(0.05)
+		got_in = got_in or spawner.in_harmonias_box(foe.global_position)
+	assert_lt(foe.global_position.x, outside.x - 8.0, "control: the roamer must really walk west before it stops")
+	assert_false(got_in, "a roamer walked into Harmonia's box, to %s" % str(_tile(foe.global_position)))
+
+
+## Roamers judge the player where they are DRAWN, and touch from TOUCH_RADIUS_PX away: that whole reach must sit inside the box.
+func test_no_roamer_at_the_edge_can_reach_a_new_player() -> void:
+	var seen := _start() - Vector2(0, InteractGeometry.MODE7_GROUND_DISPLACEMENT_PX)
+	var reach: float = RoamerScript.TOUCH_RADIUS_PX + 16.0
+	for dir in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
+		assert_true(_scene.monster_spawner.in_harmonias_box(seen + dir * reach), "a roamer at the box's edge could touch a new player from %s" % str(_tile(seen + dir * reach)))
+
+
+func test_the_other_worlds_boxes_do_not_wall_off_world_one() -> void:
+	var spawner: Node = _scene.monster_spawner
+	assert_true(spawner._in_safe_zone(Vector2(130 * T, 26 * T)), "control: World 2's village box is in the shared spawn list")
+	assert_false(spawner.in_harmonias_box(Vector2(130 * T, 26 * T)), "roamers must still walk World 1 where World 2 has its village")
+
+
+## One tile nearer, the interact probe reached the door from the start and every stray Confirm walked the player in.
+func test_a_confirm_at_the_start_does_not_reach_the_door() -> void:
+	_scene.monster_spawner.set_enabled(false)
+	var went := [0]
+	_scene.transitions.get_node("VillageEntrance").transition_triggered.connect(func(_m, _s): went[0] += 1)
+	_scene.spawn_player_at("new_game")
+	for i in 4: await get_tree().physics_frame
+	_scene.controller._on_interaction_requested()
+	assert_eq(went[0], 0, "a Confirm at the starting tile must not enter Harmonia")
+	_scene.player.position.x -= T
+	for i in 4: await get_tree().physics_frame
+	_scene.controller._on_interaction_requested()
+	assert_eq(went[0], 1, "control: one tile nearer, the same press must reach the door")
