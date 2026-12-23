@@ -2,18 +2,13 @@
   "id": "world1_chapter9",
   "title": "The Throne",
   "world": 1,
-  "trigger": "chapter8_complete",
+  "trigger": "castle_harmonia_floor_3",
   "background": "throne_room",
   "description": "The palace. King Aldric on his throne. A moment of genuine contact before the performance closes. Critical setup for the Rogue's choice against Mordaine.",
   "steps": [
     {
       "type": "letterbox_in",
       "duration": 0.6
-    },
-    {
-      "type": "chapter_title",
-      "title": "Chapter 9",
-      "subtitle": "The Throne"
     },
     {
       "type": "play_music",
@@ -38,7 +33,7 @@
         },
         {
           "speaker": "Mage",
-          "text": "The same hand as the chart.",
+          "text": "The same hand as the cave.",
           "theme": "mage",
           "portrait": "mage"
         },
@@ -72,7 +67,7 @@
     },
     {
       "type": "narration",
-      "text": "The throne room was at the end of everything. King Aldric sat on his throne. He looked like a painting of a king — positioned correctly, lit properly, expression carefully neutral."
+      "text": "Behind the council chamber there was a small room with one good chair in it. King Aldric sat in the chair, facing the wall where a window should have been. He looked like a painting of a king — positioned correctly, lit properly, expression carefully neutral."
     },
     {
       "type": "play_music",
@@ -199,6 +194,10 @@
     {
       "type": "narration",
       "text": "The Rogue said nothing else. But something had changed in the set of those shoulders. The kind of change that happens when a decision you didn't know you were making quietly completes itself."
+    },
+    {
+      "type": "wait",
+      "duration": 0.8
     },
     {
       "type": "set_flag",

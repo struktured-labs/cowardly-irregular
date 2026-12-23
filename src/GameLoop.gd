@@ -2797,6 +2797,11 @@ func _get_pending_story_cutscene() -> String:
 	if flags.get("cutscene_flag_world1_mordaine_watch_castle_complete", false) and not flags.get("cutscene_flag_world1_mordaine_speaks_complete", false):
 		if _current_map_id == "castle_harmonia" and _cave_floor >= 2 and _cave_floor <= 3:
 			return "world1_mordaine_speaks"
+	# The king speaks before her procedure, which then chains; the Rogue quotes him when she falls. A save past her is past him.
+	if flags.get("cutscene_flag_world1_mordaine_speaks_complete", false) and not GameState.is_story_flag_set("king_aldric_met") \
+			and not flags.get("cutscene_flag_world1_mordaine_defeated", false):
+		if _current_map_id == "castle_harmonia" and _cave_floor == 3:
+			return "world1_chapter9"
 	if flags.get("cutscene_flag_world1_mordaine_speaks_complete", false) and not flags.get("cutscene_flag_world1_mordaine_procedure_complete", false):
 		if _current_map_id == "castle_harmonia" and _cave_floor >= 3 and _cave_floor <= 3:
 			return "world1_mordaine_procedure"
@@ -2826,8 +2831,11 @@ func _get_pending_story_cutscene() -> String:
 			return "world1_epilogue"
 
 	# W1 transition: the party reads the diagram and counts five more worlds. Gated on the epilogue this lane wired in .296, which is what its authored trigger names.
-	if flags.get("cutscene_flag_world1_epilogue_complete", false) and not flags.get("cutscene_flag_world1_transition_complete", false):
-		return "world1_transition"
+	# It is the step through the portal, so it plays on arrival in World 2, just ahead of the prologue, and never to a save already there.
+	if flags.get("cutscene_flag_world1_epilogue_complete", false) and not flags.get("cutscene_flag_world1_transition_complete", false) \
+			and not flags.get("cutscene_flag_world2_prologue_complete", false):
+		if _current_map_id == "suburban_overworld":
+			return "world1_transition"
 
 	# ===== WORLD 2: THE MUNDANE SPRAWL (Suburban) =====
 	# W2 Prologue: portal arrival, gear transformation
@@ -3333,6 +3341,7 @@ const _CUTSCENE_COMPLETION_FLAGS := {
 	"world1_mordaine_watch_road":       "cutscene_flag_world1_mordaine_watch_road_complete",
 	"world1_mordaine_watch_castle":     "cutscene_flag_world1_mordaine_watch_castle_complete",
 	"world1_mordaine_speaks":           "cutscene_flag_world1_mordaine_speaks_complete",
+	"world1_chapter9":                  "cutscene_flag_king_aldric_met",
 	"world1_mordaine_procedure":        "cutscene_flag_world1_mordaine_procedure_complete",
 	"world1_chapter3":                  "cutscene_flag_chapter3_complete",
 	"world1_chapter4":                  "cutscene_flag_chapter4_complete",

@@ -26,13 +26,32 @@
       "text": "The Rogue, while every other party member was occupied managing a summoned guard, walked up to Mordaine. Not attacking. Not flanking. Just walking."
     },
     {
-      "type": "dialogue",
-      "lines": [
+      "type": "branch",
+      "flag": "king_aldric_met",
+      "if_true": [
         {
-          "speaker": "Rogue",
-          "text": "The king is still in there. He spoke to us. The real one. He wants you stopped.",
-          "theme": "rogue",
-          "portrait": "rogue"
+          "type": "dialogue",
+          "lines": [
+            {
+              "speaker": "Rogue",
+              "text": "The king is still in there. He spoke to us. The real one. He wants you stopped.",
+              "theme": "rogue",
+              "portrait": "rogue"
+            }
+          ]
+        }
+      ],
+      "if_false": [
+        {
+          "type": "dialogue",
+          "lines": [
+            {
+              "speaker": "Rogue",
+              "text": "The king is still in there. I've seen his face. He wants you stopped.",
+              "theme": "rogue",
+              "portrait": "rogue"
+            }
+          ]
         }
       ]
     },

@@ -4,7 +4,7 @@
   "world": 1,
   "trigger": "world1_epilogue_complete",
   "background": "harmonia_square_portal",
-  "description": "The party stands at the portal in Dr. Temporal's workshop. They reckon with the diagram \u2014 a map of phases, not an administrative chart. Five more worlds like this one. The Fighter steps through first.",
+  "description": "The party stands at the portal in Dr. Temporal's workshop. They read the last page of Mordaine's ledger \u2014 a map of phases, not accounts. Five more worlds like this one. The Fighter steps through first.",
   "steps": [
     {
       "type": "stop_music"
@@ -21,7 +21,7 @@
       "type": "narration",
       "lines": [
         "The portal hummed in the corner of Dr. Temporal's workshop. It showed parking lots. Picket fences. A world that made no architectural sense next to the one they were standing in.",
-        "Nobody had looked away from the diagram yet. The one they'd thought was an administrative chart.",
+        "The Mage had Mordaine's ledger open to its last page. The one they'd thought was more accounts.",
         "It wasn't."
       ]
     },
@@ -34,7 +34,7 @@
       "lines": [
         {
           "speaker": "Bard",
-          "text": "The diagram \u2014 the administrative chart \u2014 it wasn't administrative at all. It was a map of phases. And the scholar said there were five more like it.",
+          "text": "Her last page. It isn't accounts at all. It's a map, in phases. This is the first one. There are five more like it.",
           "theme": "bard",
           "portrait": "bard"
         },

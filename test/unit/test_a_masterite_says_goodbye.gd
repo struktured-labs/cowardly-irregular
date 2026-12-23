@@ -73,13 +73,14 @@ func _clean_slate() -> void:
 
 ## Each scene was written for the novella's places; these are the ones the fights moved away from.
 func test_each_farewell_happens_where_the_fight_did() -> void:
-	const ELSEWHERE := {"warden": ["chamber", "underground", "cave wall", "wolf pack"], "tempo": ["market", "palace"],
-		"arbiter": ["forest clearing", "sealed passage"], "curator": ["antechamber", "throne room"]}
+	const ELSEWHERE := {"warden": ["chamber", "underground", "cave", "wolf pack"], "tempo": ["market", "palace", "ridge"],
+		"arbiter": ["clearing", "sealed passage"], "curator": ["antechamber", "throne room"]}
 	for arch in ELSEWHERE:
-		var said := _prose(JSON.parse_string(FileAccess.get_file_as_string("res://data/cutscenes/world1_%s_defeat.json" % arch))).to_lower()
-		assert_gt(said.length(), 400, "CONTROL: the %s farewell is read" % arch)
-		for place in ELSEWHERE[arch]:
-			assert_false(place in said, "the %s is fought in %s, but the scene says '%s'" % [arch, HOMES[arch], place])
+		for id in ["world1_%s_defeat" % arch, "world1_fragment_%s" % arch]:
+			var said := _prose(JSON.parse_string(FileAccess.get_file_as_string("res://data/cutscenes/%s.json" % id))).to_lower()
+			assert_gt(said.length(), 400, "CONTROL: %s is read" % id)
+			for place in ELSEWHERE[arch]:
+				assert_false(place in said, "the %s is fought in %s, but %s says '%s'" % [arch, HOMES[arch], id, place])
 
 
 ## Every spoken or narrated string: a narration step holds `text` or a `lines` array of strings.
