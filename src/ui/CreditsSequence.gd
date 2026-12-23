@@ -184,7 +184,7 @@ func _credits_content(world: int) -> Array:
 	rows.append({"text": "Suno · CogVideoX · SDXL + LoRA · IP-Adapter · ControlNet · ElevenLabs",
 		"size": Vector2(13, 24), "color": TEXT_COLOR, "pad": 60})
 
-	# Licence terms, not a courtesy: CC BY needs the author, the link and "adapted". Full notices: data/third_party_licenses.json.
+	# Licence terms, not a courtesy: CC BY needs the author, the link and "adapted". Full notices ship beside the data packs.
 	rows.append({"text": "Voices & Instruments", "size": Vector2(14, 26), "color": DIM_COLOR})
 	rows.append({"text": "Character voices are synthesised (Chatterbox) from adapted recordings in:",
 		"size": Vector2(13, 24), "color": TEXT_COLOR, "pad": 8})
