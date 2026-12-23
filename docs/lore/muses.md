@@ -30,17 +30,9 @@ The leak follows the game's per-world meta scale. **This list is a voice rule: a
 
 The Bard (she) is the one who listens. She narrates, scores the disaster, and remembers everyone's name. Muses are vain, and they answer to someone who gets their name right and plays them a request.
 
-- **Patronage, not power.** Her songs are petitions, and her existing kit already reads that way:
-
-  | Ability | Muse |
-  |---|---|
-  | Lullaby | Dolce |
-  | Battle Hymn | Brava |
-  | Discord | Basso |
-  | Riff | Glissy |
-  | Inspiring Melody | Tutti |
-
-  No ability is renamed. This is flavor and description text only. In game (main @ 32739df15), only the first four are petitions in `data/muses.json`; Inspiring Melody does not call Tutti yet.
+- **She asks; the song decides who answers** (struktured, 2026-12-23). Any of her four battle songs (Lullaby, Battle Hymn, Discord, Riff) can call a Muse. The one who comes is the one whose instrument is in the music playing at that moment, and she brings her own effect, not the spell's. If no Muse fits the music, nobody comes. The spell does its normal work either way.
+- **Patronage, not power.** The Bard cannot order a Muse by name. She plays well, and whoever is already under the music looks up. That is also why Muses like her: she listens to what is playing before she joins in.
+- No ability is renamed, and no ability's description promises a Muse.
 - **Everyone else** runs on their own engine: the Mage on formula, the Cleric on faith, the Fighter on steel, the Rogue on shortcuts. To them a Muse is weather. To the Bard it is a relationship. The Mage insists the small thing on his shoulder is "a thermal artifact".
 - **Growth rides her per-world rename** (`data/job_world_names.json`):
 
@@ -64,7 +56,7 @@ The Bard (she) is the one who listens. She narrates, scores the disaster, and re
 ## 5. Roster (8)
 
 All drafts. Each status uses an effect that already exists in `data/abilities.json`.
-**Candidate statuses** are this doc's phase-0 brainstorm. **In game** is what `data/muses.json` applies on main @ 32739df15 (v3.33.875): one status per Muse. The music lane chose it, and only Dolce, Brava, Glissy and Basso can answer a petition today. Read `data/muses.json`, not this column, when they disagree.
+**Candidate statuses** are this doc's phase-0 brainstorm. **In game** is what `data/muses.json` applies on main @ 32739df15 (v3.33.875): one status per Muse. The music lane chose it. Read `data/muses.json`, not this column, when they disagree.
 
 | Muse | Personality | Domain | Look | Instrument | Candidate statuses | In game | Typical beds |
 |---|---|---|---|---|---|---|---|
@@ -95,7 +87,7 @@ A Muse arrives because it was asked, plays to be admired, and leaves because it 
 | **Caesura** | Simply present | One strike. Then nothing, wing to beak, until it has rung out | Closes an invisible book, and is not there |
 
 - **She plays the song that is playing** (struktured, 2026-12-23: "the muse ABSOLUTELY must correlate with the song"). She lands on a beat, moves on the beat, and her phrase is on her own instrument in the track's key. A Muse does not bring her own tune; she has opinions about yours.
-  - A petitioned Muse is chosen by the Bard's song and then plays along with the battle's.
+  - The battle's music chooses her, whether she drops in or the Bard calls.
   - Off-beat jokes stay jokes against the beat: Stacc leaves a beat early, Rubato holds one beat too long, Tutti's odd one lands on the half beat, Caesura strikes once on the beat and lets the rest go by.
   - With no beat to follow, she plays to herself.
 - **The joke in each is timing, not size.** At 4x and above, keep the arrival and the play beat and drop the leaving business.
@@ -108,7 +100,7 @@ struktured: "i didnt literally ask for a guitar UNLESS the song has a guitar its
 
 - The source of truth is the music lane's per-track table, measured from the audio. Until it exists, the table below is a proposal.
 - **Proposed** rows and Muses appear only if the measured songs call for them. Their sheets may be drawn meanwhile (struktured, 2026-12-23: "keep spending on art").
-- **Open, struktured's to answer:** when the Bard calls a Muse, does the song or the spell decide who answers?
+- **Settled:** the song also decides who answers the Bard, not the spell (section 3).
 
 | Lead in the song | Who comes | Note |
 |---|---|---|
@@ -122,7 +114,7 @@ struktured: "i didnt literally ask for a guitar UNLESS the song has a guitar its
 | Guitar | *Proposed:* Sforza (new) | |
 | Synth | *Proposed:* Ostina (new) | |
 | A rest | *Proposed:* Caesura | Her solo is the song stopping: a bar or more where nearly everything drops out. She strikes as it goes quiet |
-| Slide whistle, trombone | Glissy | Few songs lead with one, so she mostly comes for the Bard's Riff |
+| Slide whistle, trombone | Glissy | Few songs lead with one, so she is a rare visitor until the measured table says otherwise |
 | Other winds | nobody yet | One track; better nobody than the wrong Muse |
 
 | Proposed Muse | Personality | Domain | Look | Instrument | Candidate statuses |
@@ -135,7 +127,7 @@ struktured: "i didnt literally ask for a guitar UNLESS the song has a guitar its
 | **Sforza** | Kicks in from the edge, lands boot-first | Head down, whole body in the strum, looks up only for the last chord | Drops the last chord, turns, is gone before it fades |
 | **Ostina** | Already gliding when you notice her | Barely moves; the light runs round her shell, one coil a beat | Glides on, still playing, as if she never stopped |
 
-Draft captions, W1-safe. Sforza: "Sforza kicks the door in. The foes forget their lines." Ostina: "Ostina says it again. And again. The foes lose their thread."
+Draft captions, W1-safe. Sforza: "Sforza kicks the door in. The foes lose their nerve." Ostina: "Ostina says it again. And again. The foes lose their thread."
 
 ### Wardrobe, by world
 
