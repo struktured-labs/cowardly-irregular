@@ -19,6 +19,7 @@
     ],
     "exp_reward": 15,
     "gold_reward": 10,
+    "steal": {"common": "potion", "rare": "ether"},
     "drop_table": [
       {
         "item": "potion",
@@ -54,6 +55,7 @@
     ],
     "exp_reward": 18,
     "gold_reward": 12,
+    "steal": {"common": "eye_drops", "rare": "speed_tonic"},
     "drop_table": [
       {
         "item": "bat_wing",
@@ -126,6 +128,7 @@
     ],
     "exp_reward": 37,
     "gold_reward": 22,
+    "steal": {"common": "ether", "rare": "bomb_fragment"},
     "drop_table": [
       {
         "item": "ether",
@@ -166,6 +169,7 @@
     ],
     "exp_reward": 33,
     "gold_reward": 20,
+    "steal": {"common": "potion", "rare": "iron_dagger"},
     "drop_table": [
       {
         "item": "potion",
@@ -203,6 +207,7 @@
     ],
     "exp_reward": 37,
     "gold_reward": 18,
+    "steal": {"common": "potion", "rare": "speed_tonic"},
     "drop_table": [
       {
         "item": "potion",
@@ -237,6 +242,7 @@
     ],
     "exp_reward": 29,
     "gold_reward": 15,
+    "steal": {"common": "antidote", "rare": "poison_dagger"},
     "drop_table": [
       {
         "item": "antidote",
@@ -272,6 +278,7 @@
     ],
     "exp_reward": 32,
     "gold_reward": 14,
+    "steal": {"common": "antidote", "rare": "sleep_dagger"},
     "drop_table": [
       {
         "item": "antidote",
@@ -309,6 +316,7 @@
     ],
     "exp_reward": 40,
     "gold_reward": 16,
+    "steal": {"common": "antidote", "rare": "poison_dagger"},
     "drop_table": [
       {
         "item": "antidote",
@@ -344,6 +352,7 @@
     ],
     "exp_reward": 38,
     "gold_reward": 20,
+    "steal": {"common": "ether", "rare": "whisper_charm"},
     "drop_table": [
       {
         "item": "ether",
@@ -381,6 +390,7 @@
     ],
     "exp_reward": 38,
     "gold_reward": 28,
+    "steal": {"common": "antidote", "rare": "gold_needle"},
     "drop_table": [
       {
         "item": "antidote",
@@ -420,6 +430,7 @@
     ],
     "exp_reward": 46,
     "gold_reward": 25,
+    "steal": {"common": "ether", "rare": "magic_tonic"},
     "drop_table": [
       {
         "item": "ether",
@@ -458,6 +469,7 @@
     ],
     "exp_reward": 52,
     "gold_reward": 30,
+    "steal": {"common": "hi_potion", "rare": "defense_tonic"},
     "drop_table": [
       {
         "item": "hi_potion",
@@ -573,6 +585,7 @@
     ],
     "exp_reward": 35,
     "gold_reward": 15,
+    "steal": {"common": "antidote", "rare": "hi_potion"},
     "drop_table": [
       {
         "item": "rat_tail",
@@ -607,6 +620,7 @@
     ],
     "exp_reward": 42,
     "gold_reward": 25,
+    "steal": {"common": "eye_drops", "rare": "speed_tonic"},
     "drop_table": [
       {
         "item": "bat_wing",
@@ -644,6 +658,7 @@
     ],
     "exp_reward": 58,
     "gold_reward": 35,
+    "steal": {"common": "potion", "rare": "leather_armor"},
     "drop_table": [
       {
         "item": "rusty_armor",
@@ -685,6 +700,7 @@
     ],
     "exp_reward": 71,
     "gold_reward": 40,
+    "steal": {"common": "antidote", "rare": "remedy"},
     "drop_table": [
       {
         "item": "antidote",
@@ -735,6 +751,7 @@
     ],
     "exp_reward": 420,
     "gold_reward": 250,
+    "steal": {"common": "hi_potion", "rare": "thiefs_glove"},
     "drop_table": [
       {
         "item": "crown_of_rats",
@@ -819,6 +836,7 @@
     ],
     "exp_reward": 48,
     "gold_reward": 30,
+    "steal": {"common": "ether", "rare": "bone_staff"},
     "drop_table": [
       {
         "item": "bone",
@@ -861,6 +879,7 @@
     ],
     "exp_reward": 77,
     "gold_reward": 45,
+    "steal": {"common": "potion", "rare": "arctic_wind"},
     "drop_table": [
       {
         "item": "ice_shard",
@@ -901,6 +920,7 @@
     ],
     "exp_reward": 44,
     "gold_reward": 25,
+    "steal": {"common": "ether", "rare": "dark_robe"},
     "drop_table": [
       {
         "item": "ectoplasm",
@@ -945,6 +965,7 @@
     ],
     "exp_reward": 77,
     "gold_reward": 40,
+    "steal": {"common": "hi_potion", "rare": "war_axe"},
     "drop_table": [
       {
         "item": "beast_hide",
@@ -986,6 +1007,7 @@
     ],
     "exp_reward": 71,
     "gold_reward": 55,
+    "steal": {"common": "power_drink", "rare": "war_axe"},
     "drop_table": [
       {
         "item": "potion",
@@ -1027,6 +1049,7 @@
     ],
     "exp_reward": 188,
     "gold_reward": 100,
+    "steal": {"common": "hi_potion", "rare": "power_ring"},
     "drop_table": [
       {
         "item": "troll_hide",
@@ -1089,6 +1112,7 @@
     ],
     "exp_reward": 214,
     "gold_reward": 120,
+    "steal": {"common": "holy_water", "rare": "steel_sword"},
     "drop_table": [
       {
         "item": "dark_crystal",
@@ -1153,6 +1177,7 @@
     ],
     "exp_reward": 180,
     "gold_reward": 200,
+    "steal": {"common": "hi_potion", "rare": "lucky_charm"},
     "drop_table": [
       {
         "item": "hi_potion",
@@ -1222,6 +1247,7 @@
     ],
     "exp_reward": 320,
     "gold_reward": 240,
+    "steal": {"common": "ether", "rare": "elven_cloak"},
     "drop_table": [
       {
         "item": "ether",
@@ -1279,6 +1305,7 @@
     ],
     "exp_reward": 140,
     "gold_reward": 80,
+    "steal": {"common": "defense_tonic", "rare": "iron_armor"},
     "drop_table": [
       {
         "item": "iron_shell",
@@ -1342,6 +1369,7 @@
     ],
     "exp_reward": 200,
     "gold_reward": 110,
+    "steal": {"common": "remedy", "rare": "chain_mail"},
     "drop_table": [
       {
         "item": "cursed_plate",
@@ -1412,6 +1440,7 @@
     ],
     "exp_reward": 186,
     "gold_reward": 90,
+    "steal": {"common": "speed_tonic", "rare": "speed_boots"},
     "drop_table": [
       {
         "item": "wolf_fang",
@@ -1480,6 +1509,7 @@
     ],
     "exp_reward": 220,
     "gold_reward": 150,
+    "steal": {"common": "hi_potion", "rare": "crystal_staff"},
     "drop_table": [
       {
         "item": "crystal_shard",
@@ -1551,6 +1581,7 @@
     ],
     "exp_reward": 240,
     "gold_reward": 130,
+    "steal": {"common": "speed_tonic", "rare": "smoke_bomb"},
     "drop_table": [
       {
         "item": "circuit_board",
@@ -1620,6 +1651,7 @@
     ],
     "exp_reward": 152,
     "gold_reward": 95,
+    "steal": {"common": "remedy", "rare": "oak_staff"},
     "drop_table": [
       {
         "item": "antidote",
@@ -2040,6 +2072,7 @@
     ],
     "exp_reward": 310,
     "gold_reward": 190,
+    "steal": {"common": "hi_ether", "rare": "resist_ring"},
     "drop_table": [
       {
         "item": "hi_potion",
@@ -2111,6 +2144,7 @@
     ],
     "exp_reward": 607,
     "gold_reward": 400,
+    "steal": {"common": "hi_ether", "rare": "flame_sword"},
     "drop_table": [
       {
         "item": "fire_dragon_scale",
@@ -2194,6 +2228,7 @@
     ],
     "exp_reward": 697,
     "gold_reward": 450,
+    "steal": {"common": "hi_ether", "rare": "ice_blade"},
     "drop_table": [
       {
         "item": "ice_dragon_scale",
@@ -2285,6 +2320,7 @@
     ],
     "exp_reward": 750,
     "gold_reward": 500,
+    "steal": {"common": "hi_ether", "rare": "thunder_rod"},
     "drop_table": [
       {
         "item": "lightning_dragon_scale",
@@ -2371,6 +2407,7 @@
     ],
     "exp_reward": 856,
     "gold_reward": 600,
+    "steal": {"common": "hi_ether", "rare": "assassin_blade"},
     "drop_table": [
       {
         "item": "shadow_dragon_scale",
@@ -3698,6 +3735,7 @@
     ],
     "exp_reward": 257,
     "gold_reward": 150,
+    "steal": {"common": "defense_tonic", "rare": "barrier_ring"},
     "drop_table": [
       {
         "item": "masterite_shard",
@@ -3760,6 +3798,7 @@
     ],
     "exp_reward": 275,
     "gold_reward": 160,
+    "steal": {"common": "power_drink", "rare": "warriors_belt"},
     "drop_table": [
       {
         "item": "masterite_shard",
@@ -3820,6 +3859,7 @@
     ],
     "exp_reward": 257,
     "gold_reward": 140,
+    "steal": {"common": "speed_tonic", "rare": "speed_boots"},
     "drop_table": [
       {
         "item": "masterite_shard",
@@ -3881,6 +3921,7 @@
     ],
     "exp_reward": 275,
     "gold_reward": 170,
+    "steal": {"common": "ether", "rare": "mp_amulet"},
     "drop_table": [
       {
         "item": "masterite_shard",
@@ -5262,6 +5303,7 @@
     ],
     "exp_reward": 1125,
     "gold_reward": 800,
+    "steal": {"common": "x_potion", "rare": "glass_amulet"},
     "drop_table": [
       {
         "item": "elixir",
@@ -5910,6 +5952,7 @@
     ],
     "exp_reward": 77,
     "gold_reward": 45,
+    "steal": {"common": "potion", "rare": "bone_armor"},
     "drop_table": [
       {
         "item": "bone",
@@ -5954,6 +5997,7 @@
     ],
     "exp_reward": 104,
     "gold_reward": 65,
+    "steal": {"common": "ether", "rare": "bone_armor"},
     "drop_table": [
       {
         "item": "bone",
@@ -6005,6 +6049,7 @@
     "resistances": [
       "dark"
     ],
+    "steal": {"common": "x_potion", "rare": "mythril_sword"},
     "drop_table": [
       {
         "chance": 1.0,

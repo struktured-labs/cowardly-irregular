@@ -74,6 +74,7 @@ var weather: String = "clear"
 ## BattleManager:230. Steal gold scales with the victim's max HP on both sides of the port.
 const STEAL_GOLD_HP_DIVISOR: float = 500.0
 var _stolen_gold: int = 0
+var _stolen_items: Dictionary = {}
 ## Same rule as BattleManager._check_one_shot: every foe died in the round the first hit landed.
 var _one_shot: bool = false
 var _first_damage_round: int = -1
@@ -93,6 +94,7 @@ func resolve_battle(player_party: Array, enemy_party: Array) -> Dictionary:
 	_battle_log.clear()
 	_rounds_since_group_attack = 99
 	_stolen_gold = 0
+	_stolen_items = {}
 	_one_shot = false
 	_first_damage_round = -1
 	_last_cast_id = ""
@@ -2532,6 +2534,14 @@ func _roll_steal(caster, ability: Dictionary, targets: Array, base_rate: float) 
 		if randf() >= rate:
 			_log("%s fails to steal from %s" % [caster.combatant_name, target.combatant_name])
 			continue
+		if party_side and EncounterSystem:
+			var row: Dictionary = EncounterSystem.monster_database.get(str(target.get_meta("monster_type", "")), {})
+			var item_id: String = "" if row.is_empty() else StealRules.pick(row, _sum_equipment_special_effect(caster, "steal_bonus"), randf(), randf())
+			if item_id != "":
+				target.set_meta("_robbed", true)
+				_stolen_items[item_id] = int(_stolen_items.get(item_id, 0)) + 1
+				_log("%s steals %s from %s" % [caster.combatant_name, ItemNameResolver.resolve(item_id), target.combatant_name])
+				continue
 		## BattleManager:6147 verbatim. rogue_lockward's first_steal_guaranteed and steal_response are
 		## NOT ported: it is the only monster authoring either, and it is neither pooled nor
 		## autogrind_spawned, so no grind can field it by any of the four spawn forms.
@@ -2988,6 +2998,7 @@ func _build_results(victory: bool, termination_reason: String = "") -> Dictionar
 		"gold_gained": gold,
 		"item_drops": drops["item_drops"],
 		"rare_drops": drops["rare_drops"],
+		"stolen_items": _stolen_items.duplicate(),  # kept win or lose, as stolen gold is
 		"log": _battle_log.duplicate(),
 		"player_party": _player_party,
 		## ⛔ DO NOT READ THIS. GameLoop._resolve_headless_battle frees every enemy three lines after

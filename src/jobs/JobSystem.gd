@@ -426,7 +426,7 @@ func _create_default_abilities() -> void:
 			"name": "Steal",
 			"type": "support",
 			"mp_cost": 0,
-			"description": "Try to steal gold from one enemy. Each enemy can be robbed once a battle",
+			"description": "Try to steal an item from one enemy. Each enemy can be robbed once a battle",
 			"target_type": "single_enemy",
 			"effect": "steal_item"
 		},

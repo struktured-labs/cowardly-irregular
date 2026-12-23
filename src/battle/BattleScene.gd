@@ -573,6 +573,7 @@ func _ready() -> void:
 	BattleManager.cast_fizzled.connect(_on_cast_fizzled)
 	BattleManager.status_resisted.connect(_on_status_resisted)
 	BattleManager.steal_resolved.connect(_on_steal_resolved)
+	BattleManager.item_stolen.connect(_on_item_stolen)
 	BattleManager.healing_done.connect(_on_healing_done)
 	BattleManager.mp_restored.connect(_on_mp_restored)
 	BattleManager.mp_drained.connect(_on_mp_drained)
@@ -4253,6 +4254,11 @@ func _play_change_beats() -> void:
 			get_tree().create_timer(delay).timeout.connect(_spawn_outcome_sequence.bind(asked[i]["seq"], at, at, power))
 		else:
 			_spawn_outcome_sequence(asked[i]["seq"], at, at, power)
+
+
+func _on_item_stolen(_caster: Combatant, target: Combatant, item_id: String) -> void:
+	if is_instance_valid(_results_display):
+		_results_display.on_hit_negated(target, "Stole %s" % ItemNameResolver.resolve(item_id))
 
 
 func _on_steal_resolved(caster: Combatant, target: Combatant, success: bool) -> void:
