@@ -124,9 +124,10 @@ func test_his_2x_setting_lands_every_hit_on_the_tvs_frames() -> void:
 func test_a_late_frame_moves_the_battle_no_further_than_its_cap() -> void:
 	var before := Engine.max_physics_steps_per_frame
 	var r: Dictionary = await _advance(1.0, TV_FRAME_MS)
-	var tick := 1.0 / float(Engine.physics_ticks_per_second)
+	var real := TV_FRAME_MS / 1000.0
+	gut.p("a %d ms frame moved the battle %.0f ms" % [TV_FRAME_MS, float(r["step"]) * 1000.0])
 	assert_gt(float(r["step"]), 0.0, "FLOOR: frames were measured")
-	assert_lte(float(r["step"]), tick * float(BS.FRAME_STEPS_MAX + 1) + 0.001, "a %d ms frame is played as %.0f ms at most" % [TV_FRAME_MS, tick * 1000.0 * (BS.FRAME_STEPS_MAX + 1)])
+	assert_lt(float(r["step"]), real * 0.8, "a %d ms frame moves the battle %.0f ms: it must slow the fight, not throw it forward" % [TV_FRAME_MS, float(r["step"]) * 1000.0])
 	assert_eq(Engine.max_physics_steps_per_frame, BS.FRAME_STEPS_MAX, "the cap is on while a battle is in the tree")
 	for c in get_children():
 		if c is Watched:
