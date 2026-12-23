@@ -72,12 +72,17 @@ func _process(_delta: float) -> void:
 ## A message can hold several lines and blank ones; each line with text is one event.
 func push(message: String) -> void:
 	for line in message.split("\n"):
-		if plain(line).strip_edges() == "":
+		if not _has_words(plain(line)):
 			continue
 		_events.append(line.strip_edges())
 		_dirty = true
 	while _events.size() > AGE_ALPHA.size():
 		_events.pop_front()
+
+
+## A ruled line around a boss's name is decoration, not an event.
+static func _has_words(text: String) -> bool:
+	return RegEx.create_from_string("[\\p{L}\\p{N}]").search(text) != null
 
 
 func selection_started() -> void:
@@ -122,12 +127,13 @@ func refresh() -> void:
 	if key != _laid_out_for:
 		_laid_out_for = key
 		_choosing = choosing
-		position = r.position
-		size = r.size
 		_dirty = true
 	if _dirty:
 		_dirty = false
 		_fill(line_count(choosing, px), px, r.size.x)
+		## After the rows: a panel cannot be set smaller than what it still holds.
+		position = r.position
+		size = r.size
 
 
 ## Fewer lines when each is taller, so the strip never climbs into the fight.

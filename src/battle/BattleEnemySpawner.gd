@@ -623,11 +623,11 @@ func spawn_forced_enemies() -> void:
 func _announce_boss_banner(body: Array[String], title: String = "[color=orange]   👑  BOSS BATTLE!  👑[/color]") -> void:
 	var rule: String = "[color=%s]═══════════════════════════════[/color]" % AccessibilityPalette.penalty_bbcode()
 	_scene.log_message("")
-	_scene.log_message(rule, false)
+	_scene.log_message(rule)
 	_scene.log_message(title)
 	for line in body:
 		_scene.log_message(line)
-	_scene.log_message(rule, false)
+	_scene.log_message(rule)
 	_scene.log_message("")
 
 

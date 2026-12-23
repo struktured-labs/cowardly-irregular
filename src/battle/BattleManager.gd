@@ -45,6 +45,8 @@ signal mp_restored(target: Combatant, amount: int)
 ## MP a drain took from its target, so the victim shows the loss the caster's popup shows as a gain.
 signal mp_drained(target: Combatant, amount: int)
 signal ap_granted(target: Combatant, amount: int)
+## True while a line that already has a speech bubble goes out on battle_log_message; the log strip leaves those out.
+var log_line_is_speech := false
 signal battle_log_message(message: String)
 signal monster_summoned(monster_type: String, summoner: Combatant)
 ## Tick 409: meta_autobattle_editor_requested fires when the
@@ -11054,7 +11056,9 @@ func _update_boss_dialogue_phase(combatant: Combatant, quiet: bool = false) -> v
 
 ## A boss line in the battle log under the boss's name, with the authored "Name: '...'" wrapper removed so it is not signed twice.
 func _log_boss_line(combatant: Combatant, line: String) -> void:
+	log_line_is_speech = true
 	battle_log_message.emit("[color=%s]%s: \"%s\"[/color]" % [AccessibilityPalette.penalty_bbcode(), combatant.combatant_name, DialoguePrompts.spoken_line(line)])
+	log_line_is_speech = false
 
 
 ## Returns true when LLM strategy is opt-in AND the persona is on the
@@ -12120,7 +12124,9 @@ func _mark_scripted_spoken(pp, job_id: String, event_kind: String, index: int) -
 func _emit_party_line(combatant: Combatant, line: String, voice_trigger: String = "") -> void:
 	if combatant == null or not is_instance_valid(combatant):
 		return
+	log_line_is_speech = true
 	battle_log_message.emit("[color=#9bbfff]%s: \"%s\"[/color]" % [combatant.combatant_name, line])
+	log_line_is_speech = false
 	# Tick 122: also surface as a speech bubble over the PC's sprite.
 	# Pre-fix, party combat lines only appeared in the battle log
 	# (scrolling text) — players might not realize a specific PC said
@@ -12761,7 +12767,9 @@ func _emit_boss_bark(e: Combatant, lines: Array, idx: int, kind: String = "taunt
 	if lines.is_empty():
 		return
 	var line: String = str(lines[idx % lines.size()])
+	log_line_is_speech = true
 	battle_log_message.emit("[color=magenta]%s: \"%s\"[/color]" % [e.combatant_name, line])
+	log_line_is_speech = false
 	var face_key: String = str(int(e.get_meta("_boss_face_index", 0))) if e.has_meta("_boss_face_index") else "0"
 	boss_combat_line.emit(e, line, "%s_%s" % [kind, face_key])
 

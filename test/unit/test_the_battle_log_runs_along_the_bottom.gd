@@ -21,6 +21,7 @@ func before_each() -> void:
 	await get_tree().process_frame
 	_menu_open = false
 	_strip().is_choosing = func() -> bool: return _menu_open
+	_strip()._events.clear()  # the fight that opened with the scene has already spoken
 
 
 func after_each() -> void:
@@ -75,6 +76,18 @@ func test_what_is_being_selected_stays_out_but_is_kept() -> void:
 	assert_eq(_strip().shown_lines(), ["Goblin attacks Fighter for 12 damage!"], "a phase or round marker does not push the hit out")
 	assert_true("\n".join(_scene._log_history).contains("Execution Phase"), "CONTROL: the marker is in the full log")
 	assert_true("\n".join(_scene._log_history).contains("Round 1 complete"), "CONTROL: so is the round's end")
+
+
+func test_speech_with_a_bubble_stays_out() -> void:
+	_scene.log_message("Goblin attacks Fighter for 12 damage!")
+	var mage := Combatant.new()
+	mage.initialize({"name": "Vex", "max_hp": 40, "max_mp": 30, "attack": 5, "defense": 5, "magic": 10, "speed": 8})
+	add_child_autofree(mage)
+	BattleManager._emit_party_line(mage, "Calculating. Calculating. Right.")
+	_state(false)
+	assert_eq(_strip().shown_lines(), ["Goblin attacks Fighter for 12 damage!"], "her bubble says it")
+	assert_true("\n".join(_scene._log_history).contains("Calculating"), "CONTROL: the full log keeps it")
+	assert_false(BattleManager.log_line_is_speech, "and the next line is an event again")
 
 
 func test_a_battle_manager_message_is_an_event() -> void:

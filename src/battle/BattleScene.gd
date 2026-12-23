@@ -1077,7 +1077,7 @@ func _toggle_battle_speed() -> void:
 func _slow_battle_speed() -> void:
 	if _battle_speed_index <= 0:
 		SoundManager.play_ui("menu_error")
-		log_message("[color=gray]Battle speed: %s is the slowest[/color]" % BATTLE_SPEED_LABELS[_battle_speed_index], false)
+		log_aside("[color=gray]Battle speed: %s is the slowest[/color]" % BATTLE_SPEED_LABELS[_battle_speed_index])
 		return
 	_apply_battle_speed_index(_battle_speed_index - 1)
 
@@ -1130,7 +1130,7 @@ func _apply_battle_speed_index(index: int) -> void:
 	_update_speed_indicator()
 	_animate_speed_change()
 	SoundManager.play_ui("speed_change")
-	log_message("[color=gray]Battle speed: %s[/color]" % BATTLE_SPEED_LABELS[_battle_speed_index], false)
+	log_aside("[color=gray]Battle speed: %s[/color]" % BATTLE_SPEED_LABELS[_battle_speed_index])
 	## ASK Win98Menu, do not restate: speed is raw JOY_BUTTON_Y with no InputMap action, and that file
 	## is where the pad/keyboard decision already lives — "X" is Nintendo-only and ✕ is Cancel on a DualSense.
 	if Win98Menu.remote_only():
@@ -1166,7 +1166,7 @@ func _repeat_previous_actions() -> void:
 		return
 	if BattleManager.repeat_previous_actions():
 		_close_win98_menu()
-		log_message("[color=yellow]>>> Repeating previous actions![/color]", false)
+		log_aside("[color=yellow]>>> Repeating previous actions![/color]")
 		_repeat_cue(true)
 	else:
 		var why: String = str(BattleManager.last_repeat_refusal)
@@ -1323,8 +1323,8 @@ func _shift_area(area: Control, dx: float) -> void:
 
 func _start_test_battle() -> void:
 	"""Start a test battle with sprite display"""
-	log_message("[color=cyan]=== COWARDLY IRREGULAR ===[/color]", false)
-	log_message("[color=yellow]Battle Start![/color]", false)
+	log_aside("[color=cyan]=== COWARDLY IRREGULAR ===[/color]")
+	log_aside("[color=yellow]Battle Start![/color]")
 
 	# Use external party if provided, otherwise create default party
 	if not _has_external_party:
@@ -2601,11 +2601,16 @@ func _reposition_battle_log_panel_now() -> void:
 	log_panel.offset_bottom = top + final_height
 
 
-## Every line of the fight goes through here or _on_battle_log_message: into the full history, and into the strip unless `in_strip` is false
-## (selecting, phase and round markers, speed, formation, speech that has a bubble).
-func log_message(message: String, in_strip: bool = true) -> void:
+## An event of the fight: into the full history and the strip. A line that is no event (what is being selected, phase and round markers,
+## speed, formation, speech with a bubble) goes through log_aside and stays in the history.
+func log_message(message: String) -> void:
 	print(message)
-	_record_log(message, in_strip)
+	_record_log(message, true)
+
+
+func log_aside(message: String) -> void:
+	print(message)
+	_record_log(message, false)
 
 
 func _show_hint(hint_id: String, text: String) -> void:
@@ -4723,7 +4728,7 @@ func _on_bide_pressed() -> void:
 		log_message("No enemies to attack!")
 		return
 
-	log_message("[color=yellow]Advancing![/color]", false)
+	log_aside("[color=yellow]Advancing![/color]")
 
 	# Target first alive enemy for now (could add multi-target selection later)
 	var target = alive_enemies[0]
@@ -4757,9 +4762,9 @@ func _on_autobattle_toggled(enabled: bool) -> void:
 	BattleManager.toggle_autobattle(enabled)
 	if enabled:
 		# Tick 239: bonus BBCode (autobattle-enabled feedback).
-		log_message("[color=%s]Autobattle enabled - AI will control your turns[/color]" % AccessibilityPalette.bonus_bbcode(), false)
+		log_aside("[color=%s]Autobattle enabled - AI will control your turns[/color]" % AccessibilityPalette.bonus_bbcode())
 	else:
-		log_message("[color=gray]Autobattle disabled - manual control[/color]", false)
+		log_aside("[color=gray]Autobattle disabled - manual control[/color]")
 
 
 ## Autobattle system functions
@@ -4777,7 +4782,7 @@ func _enable_all_autobattle() -> void:
 	# Play enable sound
 	SoundManager.play_ui("autobattle_on")
 	# Tick 239: bonus BBCode (all-players autobattle announcement).
-	log_message("[color=%s]>>> AUTOBATTLE: ALL PLAYERS ENABLED[/color]" % AccessibilityPalette.bonus_bbcode(), false)
+	log_aside("[color=%s]>>> AUTOBATTLE: ALL PLAYERS ENABLED[/color]" % AccessibilityPalette.bonus_bbcode())
 
 	# Close any open menu
 	_close_win98_menu()
@@ -4838,7 +4843,7 @@ func _cancel_all_autobattle() -> void:
 	if BattleManager and BattleManager.has_method("clear_pending_player_actions"):
 		BattleManager.clear_pending_player_actions()
 
-	log_message("[color=gray]>>> AUTOBATTLE: Disabled for all players[/color]", false)
+	log_aside("[color=gray]>>> AUTOBATTLE: Disabled for all players[/color]")
 	_update_ui()
 
 
@@ -4859,7 +4864,7 @@ func _cancel_single_player_autobattle(combatant: Combatant) -> void:
 		_all_autobattle_enabled = false
 
 	SoundManager.play_ui("autobattle_off")
-	log_message("[color=gray]%s: Autobattle disabled[/color]" % combatant.combatant_name, false)
+	log_aside("[color=gray]%s: Autobattle disabled[/color]" % combatant.combatant_name)
 
 
 func _flash_sprite(sprite: Sprite2D, flash_color: Color) -> void:
@@ -4881,7 +4886,7 @@ func _flash_sprite(sprite: Sprite2D, flash_color: Color) -> void:
 ## Battle event handlers
 func _on_battle_started() -> void:
 	"""Handle battle start"""
-	log_message("[color=yellow]>>> Battle commenced![/color]", false)
+	log_aside("[color=yellow]>>> Battle commenced![/color]")
 	# MimicChest's loud tell, queued because the chest node is gone by battle start.
 	if GameState and "game_constants" in GameState and GameState.game_constants.has("pending_battle_flavor_line"):
 		log_message("[color=orange]%s[/color]" % str(GameState.game_constants["pending_battle_flavor_line"]))
@@ -5165,7 +5170,7 @@ func _on_battle_ended(victory: bool) -> void:
 		log_message("\n[color=%s]=== VICTORY ===[/color]" % AccessibilityPalette.bonus_bbcode())
 		_battle_victory = true
 		if not turbo_mode:
-			log_message("[color=gray]%s to continue...[/color]" % _accept_token(), false)
+			log_aside("[color=gray]%s to continue...[/color]" % _accept_token())
 			## A spotlight duel authors its own victory cue; every ordinary fight falls back.
 			SoundManager.play_battle(BattleManager.victory_cue_for(test_enemies))
 			_play_staggered_victory_animations()
@@ -5181,7 +5186,7 @@ func _on_battle_ended(victory: bool) -> void:
 		var _gl_for_prompt: Node = get_node_or_null("/root/GameLoop")
 		var _in_spotlight_prompt: bool = _gl_for_prompt != null and "_spotlight_duel_active" in _gl_for_prompt and bool(_gl_for_prompt._spotlight_duel_active)
 		if not _in_spotlight_prompt:
-			log_message("[color=gray]%s to restart...[/color]" % _accept_token(), false)
+			log_aside("[color=gray]%s to restart...[/color]" % _accept_token())
 		_play_boss_beat(false)
 		# Play defeat animation for all party members
 		for animator in party_animators:
@@ -5305,11 +5310,11 @@ func _process(delta: float) -> void:
 			_battle_ended = false
 			if _battle_victory:
 				# Victory - could transition to next scene, for now restart
-				log_message("[color=cyan]Starting new battle...[/color]", false)
+				log_aside("[color=cyan]Starting new battle...[/color]")
 				_restart_battle()
 			else:
 				# Defeat - restart
-				log_message("[color=cyan]Retrying battle...[/color]", false)
+				log_aside("[color=cyan]Retrying battle...[/color]")
 				_restart_battle()
 
 
@@ -5355,7 +5360,7 @@ func _tick_menu_watchdog() -> void:
 	# A spotlight-locked PC can't hold a manual menu — skip the 3x force-spawn ladder (~10s) and autobattle-resolve now. EXCEPT its own solo duel: the duelist plays manually there, so keep retrying rather than stealing the turn.
 	var own_solo_duel: bool = bm.player_party.size() == 1 and pc in bm.player_party and not pc.is_guest
 	if "autobattle_locked" in pc and pc.autobattle_locked and not own_solo_duel:
-		log_message("[color=orange]⚠ %s auto-resolving turn (spotlight-locked, no manual menu)[/color]" % pc.combatant_name, false)
+		log_aside("[color=orange]⚠ %s auto-resolving turn (spotlight-locked, no manual menu)[/color]" % pc.combatant_name)
 		_reset_menu_watchdog()
 		if bm.has_method("execute_autobattle_for_current"):
 			bm.execute_autobattle_for_current()
@@ -5364,13 +5369,13 @@ func _tick_menu_watchdog() -> void:
 	if _menu_wd_retries >= MENU_WATCHDOG_MAX_RETRIES:
 		# Terminal fallback (msg 2379): the menu is genuinely wedged; route via autobattle so the battle continues.
 		push_error("[MENU-WATCHDOG] %s force-spawn failed %dx — routing via autobattle terminal fallback%s" % [pc.combatant_name, _menu_wd_retries, _menu_wd_diag(pc)])
-		log_message("[color=red]⚠ Menu wedged after %d retries — routing via autobattle[/color]" % _menu_wd_retries, false)
+		log_aside("[color=red]⚠ Menu wedged after %d retries — routing via autobattle[/color]" % _menu_wd_retries)
 		_reset_menu_watchdog()
 		if bm.has_method("execute_autobattle_for_current"):
 			bm.execute_autobattle_for_current()
 		return
 	push_warning("[MENU-WATCHDOG] %s PLAYER_SELECTING sat %dms without menu — force-spawn attempt %d/%d%s" % [pc.combatant_name, elapsed, _menu_wd_retries + 1, MENU_WATCHDOG_MAX_RETRIES, _menu_wd_diag(pc)])
-	log_message("[color=orange]⚠ Menu recovery — spawning command menu for %s (attempt %d/%d)[/color]" % [pc.combatant_name, _menu_wd_retries + 1, MENU_WATCHDOG_MAX_RETRIES], false)
+	log_aside("[color=orange]⚠ Menu recovery — spawning command menu for %s (attempt %d/%d)[/color]" % [pc.combatant_name, _menu_wd_retries + 1, MENU_WATCHDOG_MAX_RETRIES])
 	_menu_wd_started_ms = now
 	_menu_wd_retries += 1
 	_show_win98_command_menu(pc)
@@ -5520,7 +5525,7 @@ func cycle_formation() -> void:
 	current_formation = (current_formation + 1) % PartyFormation.size()
 	var fname = FORMATION_NAMES[current_formation]
 	var desc = FORMATION_DESCRIPTIONS[current_formation]
-	log_message("[color=cyan]Formation: %s — %s[/color]" % [fname, desc], false)
+	log_aside("[color=cyan]Formation: %s — %s[/color]" % [fname, desc])
 	SoundManager.play_ui("menu_move")
 	TutorialHints.show(self, "first_formation")
 
@@ -5754,7 +5759,7 @@ func _restart_battle() -> void:
 ## CTB Phase Handlers
 func _on_selection_phase_started() -> void:
 	"""Handle selection phase start"""
-	log_message("\n[color=yellow]>>> Selection Phase[/color]", false)
+	log_aside("\n[color=yellow]>>> Selection Phase[/color]")
 	if _log_strip != null:
 		_log_strip.selection_started()
 	# Subtle tick to signal the start of the player input window
@@ -5826,7 +5831,7 @@ func _dim_inactive_party(active_idx: int, dim_others: bool) -> void:
 func _on_selection_turn_started(combatant: Combatant) -> void:
 	"""Handle selection turn start - show menu for player"""
 	_command_menu.invalidate_alive_cache()
-	log_message("[color=aqua]%s selecting...[/color]" % combatant.combatant_name, false)
+	log_aside("[color=aqua]%s selecting...[/color]" % combatant.combatant_name)
 	if BattleManager.opening_auto_turn or not (combatant in BattleManager.player_party):
 		_repaint_soon()
 	else:
@@ -5894,7 +5899,7 @@ func _repaint_now() -> void:
 
 func _on_execution_phase_started() -> void:
 	"""Handle execution phase start - all actions now execute"""
-	log_message("\n[color=yellow]>>> Execution Phase[/color]", false)
+	log_aside("\n[color=yellow]>>> Execution Phase[/color]")
 	if _log_strip != null:
 		_log_strip.execution_started()
 	# Brief low pulse to signal the action window opening
@@ -7373,7 +7378,7 @@ func _get_combatant_animator(combatant: Combatant) -> BattleAnimatorClass:
 
 func _on_round_ended(round_num: int) -> void:
 	"""Handle round end"""
-	log_message("[color=gray]--- Round %d complete ---[/color]" % round_num, false)
+	log_aside("[color=gray]--- Round %d complete ---[/color]" % round_num)
 	_panels_soon()
 	# Refresh status icons to update turn counters after duration ticks
 	for combatant in _status_icon_containers.keys():
@@ -8693,7 +8698,7 @@ var _shared_flashes: Dictionary = {}
 
 func _on_battle_log_message(message: String) -> void:
 	"""Display battle log message from BattleManager."""
-	_record_log(message, true)
+	_record_log(message, not BattleManager.log_line_is_speech)
 
 
 func _record_log(message: String, in_strip: bool) -> void:
@@ -8829,7 +8834,7 @@ func _on_advance_trash_talk(combatant: Combatant, line: String) -> void:
 	var sprite = _get_combatant_sprite(combatant)
 	if sprite and is_instance_valid(sprite):
 		_spawn_quip_bubble(sprite, combatant.combatant_name, line, _get_job_quip_color(combatant))
-	log_message('[color=yellow]%s: "%s"[/color]' % [combatant.combatant_name, line], false)
+	log_aside('[color=yellow]%s: "%s"[/color]' % [combatant.combatant_name, line])
 	_voice_advance_trash_talk(combatant, line)
 
 
@@ -8959,7 +8964,7 @@ func _on_boss_gloat_line(text: String, is_victory: bool) -> void:
 	# conceding in defeat (party won). Both are tagged so the line reads as the
 	# boss speaking, not narration.
 	var color: String = "#cc4444" if not is_victory else "#d8b860"
-	log_message('[color=%s]%s: "%s"[/color]' % [color, _gloat_speaker_name(is_victory), DialoguePrompts.spoken_line(text)], false)
+	log_aside('[color=%s]%s: "%s"[/color]' % [color, _gloat_speaker_name(is_victory), DialoguePrompts.spoken_line(text)])
 	_gloat_line = {"text": text, "is_victory": is_victory}
 	_start_gloat_voice(text, is_victory)
 
@@ -9677,7 +9682,7 @@ func _show_victory_quip() -> void:
 		return
 	var line = pool[randi() % pool.size()]
 	# Tick 239: bonus BBCode (PC dialogue speaker — positive valence by convention).
-	log_message("[color=%s]%s:[/color] \"%s\"" % [AccessibilityPalette.bonus_bbcode(), speaker.combatant_name, line], false)
+	log_aside("[color=%s]%s:[/color] \"%s\"" % [AccessibilityPalette.bonus_bbcode(), speaker.combatant_name, line])
 	var sprite = _get_combatant_sprite(speaker)
 	if sprite and is_instance_valid(sprite):
 		_spawn_quip_bubble(sprite, speaker.combatant_name, line, _get_job_quip_color(speaker), 2.5)
@@ -10477,7 +10482,7 @@ func _show_battle_quip() -> void:
 		if dominant in MONSTER_ENCOUNTER_TEXT:
 			log_message("[color=gray][i]%s[/i][/color]" % MONSTER_ENCOUNTER_TEXT[dominant])
 
-	log_message("[color=#88ccff]%s:[/color] \"%s\"" % [speaker.combatant_name, quip], false)
+	log_aside("[color=#88ccff]%s:[/color] \"%s\"" % [speaker.combatant_name, quip])
 
 	# Show as visible speech bubble above the speaker's sprite
 	if not turbo_mode:
@@ -10494,7 +10499,7 @@ func show_brave_quip(combatant: Combatant, action_count: int) -> void:
 	if BRAVE_QUIPS.has(job_id):
 		var pool = BRAVE_QUIPS[job_id]
 		var quip = pool[randi() % pool.size()]
-		log_message("[color=#ffcc44]%s:[/color] \"%s\"" % [combatant.combatant_name, quip], false)
+		log_aside("[color=#ffcc44]%s:[/color] \"%s\"" % [combatant.combatant_name, quip])
 
 
 ## Which marker enemy i of `count` stands on: one enemy takes the middle of the field, two take the ends, three take all.
