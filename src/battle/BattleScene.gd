@@ -1221,6 +1221,7 @@ func _layout_party_ranks() -> void:
 const LOG_STRIP_FEET_GAP := 4.0
 ## Two members of one rank (every second one) never stand closer than this, even if some boot stays behind the strip.
 const SAME_RANK_MIN_Y := 178.0
+const FORMATION_MIN_KEEP := 0.4
 var _party_lift: Array[float] = []
 
 func _seat_above_the_log(n: int) -> void:
@@ -1234,7 +1235,8 @@ func _seat_above_the_log(n: int) -> void:
 		low = minf(ys.max(), _log_strip.highest_top() - LOG_STRIP_FEET_GAP - PARTY_FEET_BELOW_SLOT)
 	if is_equal_approx(top, ys.min()) and low >= ys.max():
 		return
-	var keep: float = (low - top) / (ys.max() - ys.min())
+	## Never folded flat or turned over: a pair has no one of its own rank to hold it apart (cowir-battle).
+	var keep: float = clampf((low - top) / (ys.max() - ys.min()), FORMATION_MIN_KEEP, 1.0)
 	for i in range(2, n):
 		var apart: float = absf(ys[i] - ys[i - 2])
 		if apart > 0.0:

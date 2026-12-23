@@ -337,3 +337,18 @@ func test_the_top_member_shows_a_head_under_the_round_line() -> void:
 		_scene._place_party(false)
 		var head: float = _scene._party_home(0).y + aura.figure_rect_in_sprite(_scene.party_sprite_nodes[0], &"idle").position.y
 		assert_gte(head, banner.end.y - 1.0, "formation %d: the Fighter's head (%.0f) is under the round line (%.0f)" % [f, head, banner.end.y])
+
+
+func test_a_pair_squeezed_from_both_ends_keeps_its_order() -> void:
+	var banner := _scene.turn_info.get_parent() as Control
+	banner.custom_minimum_size.y = 430.0
+	banner.size.y = 430.0
+	assert_gt(_scene._highest_seat(), _scene._formation_ys(2, 0)[1], "CONTROL: the round line reaches past where the second one stands")
+	_scene.current_formation = 0
+	_scene._party_rank_x.clear()
+	_scene._seat_above_the_log(2)
+	var ys: Array = _scene._formation_ys(2, 0)
+	var lift: Array = _scene._party_lift
+	assert_eq(lift.size(), 2, "CONTROL: they were re-seated")
+	if lift.size() == 2:
+		assert_lt(ys[0] - lift[0], ys[1] - lift[1], "the first still stands above the second")
