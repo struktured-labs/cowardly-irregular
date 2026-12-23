@@ -2099,7 +2099,7 @@ func play_ambient(sound_key: String, trim_db: float = 0.0) -> void:
 	## SILENT BY DESIGN: music is the foreground layer and already holds this exact bed, so the
 	## ambient copy simply does not start. Not a failure — stop_ambient() above cleared the slot.
 	if _music_player and _music_player.playing and _music_player.stream \
-			and _music_player.stream.resource_path == path:
+			and bed_of(_music_player.stream).resource_path == path:
 		return
 	## SILENT BY DESIGN: a latched headless mix never returns the driver mutex this takes (#224); the latch already warned.
 	if wav_commit_refused():
@@ -3383,10 +3383,19 @@ func _try_play_from_manifest(track_id: String) -> bool:
 ## Public entry point for this file's world vocabulary — it exists to stop a FOURTH re-derivation of the area→suffix map (three were built in one day), NOT because visual lanes should call it: sprites and cutscenes deliberately resolve costume identity from GameState.current_world instead, which after the interior fix has no known hole while this serves a CACHE, not a live read, whenever play_music has cleared _current_area — menu, battle AND victory, not battle alone: play_area_music is the cache's ONLY writer, so the fallthrough reports the last AREA's world, which is correct-by-design for battle music but diverges from GameState.current_world until area music plays for a newly-entered world; restore_music_state re-calls play_area_music, which rewrites the cache; it no longer clears _current_area itself (2026-09-11 — the clear defeated play_area_music's own early-out and restarted a bed nothing had taken over). Correct for audio-adjacent callers wanting the suffix STRING; returns "medieval" where sheets want "" — translate at your consumer. See test_world_suffix_vocabulary_regression.gd.
 ## The stem actually PLAYING, which differs from _current_music: that keeps the REQUESTED id, so a
 ## battle_<monster> with no bed of its own reports the monster while the world bed is what is heard.
+## The song itself. One with solos plays as an AudioStreamSynchronized: stream 0 is the bed, stream 1 the copy with its solos
+## lifted, on one clock. The wrapper has no file of its own, so everything that asks what is playing must look inside.
+static func bed_of(stream: AudioStream) -> AudioStream:
+	var pair := stream as AudioStreamSynchronized
+	if pair == null or pair.stream_count < 1 or pair.get_sync_stream(0) == null:
+		return stream
+	return pair.get_sync_stream(0)
+
+
 func playing_track_stem() -> String:
 	if _music_player == null or _music_player.stream == null or not _music_player.playing:
 		return ""
-	return str(_music_player.stream.resource_path).get_file().get_basename()
+	return bed_of(_music_player.stream).resource_path.get_file().get_basename()
 
 
 ## Stream-time position of the audible bed, or -1.0 when nothing plays. Stream time, so pitch_scale does not change it.
@@ -3401,7 +3410,7 @@ func playing_track_clock() -> Dictionary:
 	var pos := playing_track_position()
 	if pos < 0.0:
 		return {}
-	return {"stem": playing_track_stem(), "position_s": pos, "pitch_scale": _music_player.pitch_scale, "length_s": _music_player.stream.get_length()}
+	return {"stem": playing_track_stem(), "position_s": pos, "pitch_scale": _music_player.pitch_scale, "length_s": bed_of(_music_player.stream).get_length()}
 
 
 ## File stem -> stream seconds where the last fight left a battle song that has solos. This session only.
@@ -4685,7 +4694,7 @@ func seconds_until_victory_downbeat() -> float:
 	## the lookup below already answers -1.0 for it. An explicit empty-path guard here was REDUNDANT
 	## — removing it left the arm that drives a generator stream green (measured), so it protected
 	## nothing and only read as protection.
-	var path: String = str(_music_player.stream.resource_path)
+	var path: String = bed_of(_music_player.stream).resource_path
 	var entry = _victory_downbeats().get(path.get_file().get_basename(), null)
 	if not (entry is Dictionary) or not bool((entry as Dictionary).get("agree", false)):
 		return -1.0
