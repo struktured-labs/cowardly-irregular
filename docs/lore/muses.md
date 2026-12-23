@@ -61,7 +61,7 @@ The Bard (she) is the one who listens. She narrates, scores the disaster, and re
 6. **No exposition.** A Muse never explains what a Muse is. The Bard may, once per world, and badly.
 7. **They never beg and never lose.** When they leave, it is their decision.
 
-## 5. Roster (8, plus two on the way)
+## 5. Roster (8)
 
 All drafts. Each status uses an effect that already exists in `data/abilities.json`.
 **Candidate statuses** are this doc's phase-0 brainstorm. **In game** is what `data/muses.json` applies on main @ 32739df15 (v3.33.875): one status per Muse. The music lane chose it, and only Dolce, Brava, Glissy and Basso can answer a petition today. Read `data/muses.json`, not this column, when they disagree.
@@ -102,9 +102,13 @@ A Muse arrives because it was asked, plays to be admired, and leaves because it 
 - **A Muse is never hit, hurt or pushed.** Its targets react to the mood (they droop, sit up, slip); nothing travels from the Muse to them like a projectile.
 - **Costumes come later.** One cast in its W1 look serves every world until the art is approved. Only Brava's W2 sequins and W3 brass goggles are written so far; the other seven are the story lane's to write first.
 
-### The solo is hers (2026-12-23)
+### The song decides (2026-12-23)
 
-struktured: "if its a guitar solo muse then a guitar should be riffing hard in the song". So a Muse comes for the instrument that is taking the song over, holding that instrument, and never for one she isn't holding.
+struktured: "i didnt literally ask for a guitar UNLESS the song has a guitar its all about the song influencing the muses". What is really in the song decides who comes, what she holds, what she plays and when. The cast follows the songs; nobody is invented first and given songs afterwards.
+
+- The source of truth is the music lane's per-track table, measured from the audio. Until it exists, the table below is a proposal.
+- **On hold:** every row and Muse marked *proposed*. Each is made only if the measured songs call for it, and dropped if they don't.
+- **Open, struktured's to answer:** when the Bard calls a Muse, does the song or the spell decide who answers?
 
 | Lead in the song | Who comes | Note |
 |---|---|---|
@@ -113,15 +117,15 @@ struktured: "if its a guitar solo muse then a guitar should be riffing hard in t
 | Brass | Brava | |
 | Bass | Basso | |
 | Piano | Rubato, at the piano | |
-| **Bowed strings** | **Rubato, with a cello** | Second instrument, second sheet: the same moth, hugging a cello taller than they are |
+| Bowed strings | *Proposed:* Rubato, with a cello | Second instrument, second sheet: the same moth, hugging a cello taller than they are |
 | Choir | Tutti | |
-| **Guitar** | **Sforza (new)** | |
-| **Synth** | **Ostina (new)** | |
-| **A rest** | **Caesura** | Her solo is the song stopping: a bar or more where nearly everything drops out. She strikes as it goes quiet |
+| Guitar | *Proposed:* Sforza (new) | |
+| Synth | *Proposed:* Ostina (new) | |
+| A rest | *Proposed:* Caesura | Her solo is the song stopping: a bar or more where nearly everything drops out. She strikes as it goes quiet |
 | Slide whistle, trombone | Glissy | Few songs lead with one, so she mostly comes for the Bard's Riff |
 | Other winds | nobody yet | One track; better nobody than the wrong Muse |
 
-| New Muse | Personality | Domain | Look | Instrument | Candidate statuses |
+| Proposed Muse | Personality | Domain | Look | Instrument | Candidate statuses |
 |---|---|---|---|---|---|
 | **Sforza** | Short fuse, huge heart, cannot do anything quietly | Slammed Doors & Last Words | Small shaggy goat on two legs, fringe over the eyes, one boot up on a rock | Battered steel-strung guitar, too big for her | `attack_down` (foes), chosen by battle |
 | **Ostina** | Obsessive, serene, sure you'll agree if she says it again | Same Thing Again & Lost Afternoons | Snail whose spiral shell lights up coil by coil, a row of keys along its rim | Her own shell. In W1 people call it an organ, for want of a word | `magic_down` (foes), chosen by battle |
