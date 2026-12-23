@@ -6,7 +6,6 @@ extends Node
 const BATTLE_SCENE_PATH := "res://src/battle/BattleScene.tscn"
 const CUTSCENE_DIRECTOR_PATH := "res://src/cutscene/CutsceneDirector.gd"
 const OVERWORLD_MENU_PATH := "res://src/ui/OverworldMenu.gd"
-const OverworldSceneRes = preload("res://src/exploration/OverworldScene.tscn")
 const CharacterCreationScreenClass = preload("res://src/ui/CharacterCreationScreen.gd")
 const CustomizationScript = preload("res://src/character/CharacterCustomization.gd")
 const TitleScreenClass = preload("res://src/ui/TitleScreen.gd")
@@ -16,6 +15,7 @@ const RebalanceDaemonScript = preload("res://src/llm/RebalanceDaemon.gd")
 # Keep desktop/web eager loading. Android only needs the maps visited in
 # this session. Retain each after first use to avoid recompiling on return.
 const MAP_PATHS := {
+	"OverworldSceneRes": "res://src/exploration/OverworldScene.tscn",
 	"HarmoniaVillageRes": "res://src/maps/villages/HarmoniaVillage.tscn",
 	"WhisperingCaveRes": "res://src/maps/dungeons/WhisperingCave.tscn",
 	"TavernInteriorScript": "res://src/maps/interiors/TavernInterior.gd",
@@ -100,7 +100,7 @@ static func _fill_maps(on_demand: bool) -> void:
 
 
 ## What a TV loads behind its title instead of before it, in the order a player can reach it. Everywhere else it is all loaded up front.
-const LATE_PATHS := [CUTSCENE_DIRECTOR_PATH, OVERWORLD_MENU_PATH, BATTLE_SCENE_PATH]
+const LATE_PATHS := [MAP_PATHS.OverworldSceneRes, CUTSCENE_DIRECTOR_PATH, OVERWORLD_MENU_PATH, BATTLE_SCENE_PATH]
 static var _late: Dictionary = {}
 
 
@@ -117,6 +117,16 @@ static func late(path: String) -> Resource:
 			return null
 		_late[path] = res
 	return _late[path]
+
+
+## True for the medieval overworld and every village. Asked by script path: naming the two classes would load both at boot.
+static func is_outdoor_scene(scene: Node) -> bool:
+	var script: Script = scene.get_script() if scene != null else null
+	while script != null:
+		if script.resource_path in ["res://src/exploration/OverworldScene.gd", "res://src/maps/villages/BaseVillage.gd"]:
+			return true
+		script = script.get_base_script()
+	return false
 
 
 static func battle_scene_res() -> PackedScene:
@@ -137,7 +147,7 @@ func _warm_late_paths() -> void:
 
 static func _map_resource(key: String):
 	if not _maps.has(key):
-		_maps[key] = load(MAP_PATHS[key])
+		_maps[key] = late(MAP_PATHS[key])
 	return _maps[key]
 
 
@@ -5293,7 +5303,7 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 
 	match _current_map_id:
 		"overworld":
-			exploration_scene = OverworldSceneRes.instantiate()
+			exploration_scene = _map_resource("OverworldSceneRes").instantiate()
 		"harmonia_village":
 			exploration_scene = _create_village_scene()
 		"whispering_cave":
@@ -5427,7 +5437,7 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 		"vertex_village":
 			exploration_scene = _map_resource("VertexVillageScript").new()
 		_:
-			exploration_scene = OverworldSceneRes.instantiate()
+			exploration_scene = _map_resource("OverworldSceneRes").instantiate()
 
 	add_child(exploration_scene)
 	current_scene = exploration_scene
@@ -5492,7 +5502,7 @@ func _start_exploration(force_battle_teardown: bool = false) -> void:
 		exploration_scene.area_transition.connect(_on_area_transition)
 
 	# Day/night tint follows the map class: outdoors only (interiors have PR-153's modulate, caves are lightless)
-	var outdoor_scene: bool = exploration_scene is OverworldScene or exploration_scene is BaseVillage
+	var outdoor_scene: bool = is_outdoor_scene(exploration_scene)
 	# A scene that lights itself (VillageLighting CanvasModulate) must not ALSO be multiplied by the overlay
 	var scene_lit: bool = exploration_scene.has_method("has_scene_lighting") and bool(exploration_scene.has_scene_lighting())
 	if _day_night_overlay:
@@ -7231,7 +7241,7 @@ func _create_script_scene(script_path: String) -> Node:
 	if ScriptRes:
 		return ScriptRes.new()
 	push_warning("%s not found, falling back to overworld" % script_path)
-	return OverworldSceneRes.instantiate()
+	return _map_resource("OverworldSceneRes").instantiate()
 
 
 func _create_dragon_cave(script_path: String) -> Node:
@@ -7246,7 +7256,7 @@ func _create_dragon_cave(script_path: String) -> Node:
 			print("[CAVE] Restoring to floor %d" % _current_cave_floor)
 		return cave_scene
 	push_warning("%s not found, falling back to overworld" % script_path)
-	return OverworldSceneRes.instantiate()
+	return _map_resource("OverworldSceneRes").instantiate()
 
 
 func _create_dragon_cave_from_script(script_res: GDScript) -> Node:
