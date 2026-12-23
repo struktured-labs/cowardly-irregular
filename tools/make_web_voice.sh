@@ -84,7 +84,8 @@ if [ "${1:-}" = "--selftest" ]; then
     done
     # voice_Z sorts before voice_a in C and after it in en_US, so an unpinned order would differ.
     ffmpeg -nostdin -v error -f lavfi -i "sine=frequency=500:duration=1" -ac 1 -ar 44100 -c:a libvorbis -b:a 96k "$T/p/$SRC_DIR/voice_Z.ogg"
-    if locale -a 2>/dev/null | command grep -qi '^en_US\.utf-\?8$'; then
+    # No pipe into grep -q: under pipefail a found name can read as missing (cowir-deploy 38059).
+    if [[ "$(locale -a 2>/dev/null)" == *en_US.[uU][tT][fF]* ]]; then
         LC_ALL=en_US.UTF-8 go; LC_ALL=C go; ok "a record made under another locale still counts" "$r $(marks)" "0 not decoded"
     else echo "  skip a record made under another locale (no en_US here)"; fi
     rm "$T/p/$SRC_DIR/voice_Z.ogg"; rm -rf "$T/cache"; go
