@@ -139,7 +139,7 @@ Clothes and materials change. The body, the pose, the silhouette and the kind of
 | **Dolce** | Quilted dressing gown, nightcap with a pom-pom; a pastel toy piano with chiming keys | Nightcap of buttoned leather, a pressure gauge for a brooch, steam rising off the bun; a brass music box with a crank |
 | **Stacc** | Sweatbands and a tracksuit top, a fizzy drink within reach; a marching-band snare on a strap | Waistcoat, a pocket watch swinging loose; a riveted snare struck by two little pistons |
 | **Brava** | Sequins, feather boa in place of the ruff; a shiny school-band trumpet | Brass goggles pushed up into the plume, high riveted collar; a horn with far too many valves |
-| **Basso** | Cardigan over the waistcoat, slippers; a dented school sousaphone | Boiler-man's apron and flat cap, moss gone sooty; a tuba plumbed from boiler pipe |
+| **Basso** | Cardigan over the waistcoat, slippers; a dented school-band tuba | Boiler-man's apron and flat cap, moss gone sooty; a tuba plumbed from boiler pipe |
 | **Glissy** | Loud holiday shirt collar, the monocle now one lens of novelty glasses; a plastic slide whistle | Bow tie and a monocle with three swing-out lenses; a slide whistle made from a piston |
 | **Rubato** | Crocheted porch shawl; an upright piano with family photos on top | Travelling shawl, a railway ticket tucked in it; an upright player piano, its paper roll trailing |
 | **Tutti** | Matching school-choir jumpers, the odd one's inside out | Matching factory caps and neckerchiefs, the odd one's cap on backwards |
