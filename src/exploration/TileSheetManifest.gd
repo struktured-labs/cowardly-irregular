@@ -27,7 +27,7 @@ static func _load() -> void:
 	_loaded = true
 	if not FileAccess.file_exists(MANIFEST_PATH):
 		return
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST_PATH))
+	var parsed = SpriteList.at(MANIFEST_PATH)
 	if parsed is Dictionary and parsed.get("tile_sheets") is Dictionary:
 		_sheets = parsed["tile_sheets"]
 
