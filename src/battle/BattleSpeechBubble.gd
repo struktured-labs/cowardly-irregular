@@ -162,14 +162,14 @@ static func _frame_tex(sprite: Node2D) -> Texture2D:
 ## the first row where a band around that column is mostly filled (HEAD_FILL), for HEAD_ROWS rows
 ## running: a head is the widest thing atop the body, while a prop crossing the band is thin there.
 ## Measured on the five starters' idle frames: a first-opaque-pixel rule put the Cleric's anchor on
-## her staff's wisp and the Bard's on her instrument's scroll. Cached per texture; frame centre and
+## her staff's wisp and the Bard's on her instrument's scroll. Cached per picture; frame centre and
 ## figure top if unreadable.
 static func head_point_of(tex: Texture2D) -> Vector2:
 	if tex == null:
 		return Vector2.ZERO
-	var key: int = tex.get_instance_id()
-	if _head_cache.has(key):
-		return _head_cache[key]
+	var known: Variant = AdvanceAuraClass.recall(_head_cache, tex)
+	if known != null:
+		return known
 	var fig: Rect2 = AdvanceAuraClass.figure_rect_of(tex)
 	var head := Vector2(float(tex.get_width()) * 0.5, fig.position.y)
 	var img: Image = tex.get_image()
@@ -211,7 +211,7 @@ static func head_point_of(tex: Texture2D) -> Vector2:
 					top_y = y - HEAD_ROWS + 1
 					break
 			head = Vector2(float(body_x) + 0.5, float(top_y))
-	_head_cache[key] = head
+	AdvanceAuraClass.remember(_head_cache, tex, head)
 	return head
 
 

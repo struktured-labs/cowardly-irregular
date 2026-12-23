@@ -18,6 +18,42 @@ signal quest_state_changed(quest_id: String, state: String)
 signal objective_advanced(quest_id: String, objective_index: int)
 
 const QUEST_DIR := "res://data/quests"
+## Every file in QUEST_DIR, in listing order. Named here because an Android build stores files loose and asks the system about each one when a folder is listed (~1.2 s of boot on struktured's TV, 2026-12-22).
+const QUEST_FILES: Array[String] = [
+	"w1_eldertree_rangers_empty_house",
+	"w1_frosthold_meltwater_clock",
+	"w1_grimhollow_foremans_ledger",
+	"w1_ironhaven_flame_speaks_wrong",
+	"w1_sandrift_water_on_the_road",
+	"world1_chapter_three",
+	"world1_fools_spread",
+	"world1_one_chicken_problem",
+	"world1_thirty_seven",
+	"world1_untested_edge",
+	"world1_word_from_capital",
+	"world2_acceptable_variance",
+	"world2_configuration_pending",
+	"world2_fine_print",
+	"world2_forms_in_triplicate",
+	"world2_relocated",
+	"world2_wrong_blue",
+	"world3_before_the_regulator",
+	"world3_delay_in_everything",
+	"world3_lamplighters_logic",
+	"world3_scheduled_revelation",
+	"world4_below_specification",
+	"world4_deviation_report",
+	"world4_form_exception_alpha",
+	"world4_the_watercolors",
+	"world4_words_per_conversation",
+	"world5_allocated_never_freed",
+	"world5_long_way_around",
+	"world5_mutual_exclusion",
+	"world5_termination_condition",
+	"world6_before_she_left",
+	"world6_last_appointment",
+	"world6_the_last_thing",
+]
 
 var _quests: Dictionary = {}  # id → parsed quest JSON
 var _last_reward_summary: String = ""  # set by _grant_rewards, consumed by _announce_rewards
@@ -34,15 +70,8 @@ func _ready() -> void:
 
 func _load_all() -> void:
 	_quests.clear()
-	var dir := DirAccess.open(QUEST_DIR)
-	if dir == null:
-		push_warning("[QuestSystem] %s missing — no side quests loaded" % QUEST_DIR)
-		return
-	for f in dir.get_files():
-		# Web exports list .json as .json.import remaps; normalize.
-		var fname := f.replace(".import", "")
-		if not fname.ends_with(".json"):
-			continue
+	for quest_file in QUEST_FILES:
+		var fname: String = quest_file + ".json"
 		var path := QUEST_DIR + "/" + fname
 		var text := FileAccess.get_file_as_string(path)
 		if text == "":

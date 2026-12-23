@@ -2253,6 +2253,9 @@ func _on_overworld_menu_action(action: String, target: Combatant) -> void:
 			# Teardown widget only — do NOT resume exploration; autogrind UI pauses again.
 			_teardown_overworld_menu_widget()
 			_open_autogrind_ui()
+		"party_chat":
+			# Deferred past the menu's `closed`, which resumes the field; opening pauses it again, as the L key does.
+			_open_party_chat_menu.call_deferred()
 
 
 func _open_autobattle_for_character(char_id: String, char_name: String, combatant: Combatant) -> void:

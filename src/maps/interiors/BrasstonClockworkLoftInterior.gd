@@ -199,6 +199,16 @@ func _setup_npcs() -> void:
 		"If you go to the old steam works, take the maintenance hatch on the third platform. The front entrance is for tourists.",
 		"And if a clock here ever ticks WRONG — leave. The Mechanism doesn't tolerate disagreement.",
 	]
+	## Once the clocks have stopped and restarted, the warning about it is over.
+	var gs = get_node_or_null("/root/GameState")
+	if gs != null and gs.is_story_flag_set("world3_complete"):
+		clavis.dialogue_lines = [
+			"The pendulums stopped. All of them, on the same swing. Then they started again and no two agree. I've left them that way.",
+			"I press my ear to the wall after midnight. Nothing. I hadn't known how loud it was.",
+			"Every gear still turns. I don't think they know what they're part of any more. They seem to be managing.",
+			"You took the front entrance, didn't you. Tourists.",
+			"If a clock here ticks wrong now, stay. Listen to it. I've grown fond of two of them.",
+		]
 	npcs.add_child(clavis)
 
 
