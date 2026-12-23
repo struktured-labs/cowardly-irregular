@@ -24,8 +24,8 @@
     {
       "type": "narration",
       "lines": [
-        "The chamber was very quiet. The kind of quiet that only exists deep underground, where there is nothing for sound to bounce off of except stone.",
-        "The Warden had gone down on one knee. He stayed there — not from exhaustion, but from something more considered. The armor had stilled in a way that was different from stillness."
+        "The road was very quiet. The kind of quiet a road only gets when nobody has been allowed to use it.",
+        "The Warden had gone down on one knee. He stayed there — not from exhaustion, but from something more considered."
       ]
     },
     {
@@ -208,7 +208,7 @@
         },
         {
           "speaker": "Warden",
-          "text": "When you sang to the wolf pack. That was not the action of a frightened musician. That was strategy. You chose the right moment. You knew music was the correct tool.",
+          "text": "In the middle of all that, you kept time for them. That was not the action of a frightened musician. That was strategy. You chose the right moment. You knew music was the correct tool.",
           "theme": "enemy",
           "portrait": "masterite_warden_medieval"
         },
@@ -240,7 +240,7 @@
     },
     {
       "type": "narration",
-      "text": "Behind where the Warden had stood, scratched into the cave wall: traces of court magic. Formal enchantments. The kind of spell that came with a wax seal and a filing system. Someone with authority had been feeding the cave's corruption deliberately."
+      "text": "Behind where the Warden had stood, scratched into the stone: traces of court magic. Formal enchantments. The kind of spell that came with a wax seal and a filing system. Someone with authority had posted him here, and had never meant to relieve him."
     },
     {
       "type": "wait",

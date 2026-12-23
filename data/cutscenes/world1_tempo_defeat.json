@@ -4,7 +4,7 @@
   "world": 1,
   "trigger": "boss_tempo_medieval_defeated",
   "background": "prologue_forest",
-  "description": "The Tempo kneels in the market square — cornered, choosing to kneel rather than having it chosen for them. The hunter who loved the chase discovers their memory only extends as far back as the party's arrival. Still smiling, but somewhere quieter now.",
+  "description": "The Tempo kneels in Eldertree's clearing — cornered, choosing to kneel rather than having it chosen for them. The hunter who loved the chase discovers their memory only extends as far back as the party's arrival. Still smiling, but somewhere quieter now.",
   "steps": [
     {
       "type": "stop_music"
@@ -24,7 +24,7 @@
     {
       "type": "narration",
       "lines": [
-        "The Tempo knelt in the market square with the grace of something that has never been forced to kneel and is choosing to now rather than having it chosen for them.",
+        "The Tempo knelt in the clearing at the middle of Eldertree with the grace of something that has never been forced to kneel and is choosing to now rather than having it chosen for them.",
         "Even kneeling, it was smiling."
       ]
     },
@@ -141,7 +141,7 @@
         },
         {
           "speaker": "Tempo",
-          "text": "Be careful in the palace. The last guardian has been waiting longer than any of us. She has more… history.",
+          "text": "Somebody set me running, once. I never asked who. That's the first question a hunter should ask.",
           "theme": "enemy",
           "portrait": "masterite_tempo_medieval"
         }

@@ -4,7 +4,7 @@
   "world": 1,
   "trigger": "boss_arbiter_medieval_defeated",
   "background": "prologue_forest",
-  "description": "The Arbiter kneels with deliberate dignity. Her assessment of the party is blunt, precise, and carries unexpected warmth. She points them to the sealed passage. The sword knows they are real.",
+  "description": "The Arbiter kneels with deliberate dignity. Her assessment of the party is blunt, precise, and carries unexpected warmth. She shows them what was cut into the stone beneath her. The sword knows they are real.",
   "steps": [
     {
       "type": "stop_music"
@@ -25,7 +25,7 @@
       "type": "narration",
       "lines": [
         "The Arbiter fell, and the kneeling was deliberate — the motion of something that has chosen its posture.",
-        "The forest clearing was very still. The corruption around its edges seemed to wait."
+        "The mine gate was very still. Even the winch had stopped."
       ]
     },
     {
@@ -128,13 +128,13 @@
       "lines": [
         {
           "speaker": "Arbiter",
-          "text": "Behind the sealed passage to the north. The court magic there was not intended to be found.",
+          "text": "The court magic in this valley was not intended to be found.",
           "theme": "enemy",
           "portrait": "masterite_arbiter_medieval"
         },
         {
           "speaker": "Arbiter",
-          "text": "Find it.",
+          "text": "You found it. Keep finding it.",
           "theme": "enemy",
           "portrait": "masterite_arbiter_medieval"
         }
@@ -146,7 +146,7 @@
     },
     {
       "type": "narration",
-      "text": "She rose. Behind her, a sealed passage. Carved into the seal, in the same precise hand as the cave: The crown is not what it seems."
+      "text": "She rose. Where she had knelt, cut into the stone in the same precise hand as the cave: The crown is not what it seems."
     },
     {
       "type": "wait",

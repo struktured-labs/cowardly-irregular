@@ -3064,6 +3064,19 @@ func _get_pending_story_cutscene() -> String:
 	# Each keys on the flag its masterite's defeat writes — a DragonCave subclass writes cutscene_flag_<arch>_<theme>_defeated
 	# into game_constants, a W1 MasteriteEncounter writes w1_<arch>_defeated into story_flags — and, once that world's
 	# aftermath scene is wired, chains behind it. 12 of the 20 wait on dungeons that do not exist yet.
+	# The four village Masterites say goodbye before their fragment is found. A save that already holds the fragment is past it.
+	if _defeat_flag_set("w1_warden_defeated", flags) and not flags.get("cutscene_flag_world1_warden_defeat_complete", false) \
+			and not flags.get("cutscene_flag_world1_fragment_warden_complete", false):
+		return "world1_warden_defeat"
+	if _defeat_flag_set("w1_tempo_defeated", flags) and not flags.get("cutscene_flag_world1_tempo_defeat_complete", false) \
+			and not flags.get("cutscene_flag_world1_fragment_tempo_complete", false):
+		return "world1_tempo_defeat"
+	if _defeat_flag_set("w1_arbiter_defeated", flags) and not flags.get("cutscene_flag_world1_arbiter_defeat_complete", false) \
+			and not flags.get("cutscene_flag_world1_fragment_arbiter_complete", false):
+		return "world1_arbiter_defeat"
+	if _defeat_flag_set("w1_curator_defeated", flags) and not flags.get("cutscene_flag_world1_curator_defeat_complete", false) \
+			and not flags.get("cutscene_flag_world1_fragment_curator_complete", false):
+		return "world1_curator_defeat"
 	for fid in _FRAGMENT_GATES:
 		var g: Dictionary = _FRAGMENT_GATES[fid]
 		if _defeat_flag_set(str(g["flag"]), flags) and _epilogue_done_or_unwired(str(g["after"]), flags) \
@@ -3377,6 +3390,10 @@ const _CUTSCENE_COMPLETION_FLAGS := {
 	"world3_requisition_defeat":        "cutscene_flag_world3_requisition_defeat_complete",
 	"world3_transition":                "cutscene_flag_world3_transition_complete",
 	# Masterite fragment reveals (gated by _FRAGMENT_GATES; the loop returns the id, so the static audit does not see these)
+	"world1_warden_defeat":            "cutscene_flag_world1_warden_defeat_complete",
+	"world1_tempo_defeat":             "cutscene_flag_world1_tempo_defeat_complete",
+	"world1_arbiter_defeat":           "cutscene_flag_world1_arbiter_defeat_complete",
+	"world1_curator_defeat":           "cutscene_flag_world1_curator_defeat_complete",
 	"world1_fragment_arbiter":         "cutscene_flag_world1_fragment_arbiter_complete",
 	"world1_fragment_curator":         "cutscene_flag_world1_fragment_curator_complete",
 	"world1_fragment_tempo":           "cutscene_flag_world1_fragment_tempo_complete",
