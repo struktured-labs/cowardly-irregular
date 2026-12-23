@@ -24,7 +24,8 @@ func _make(name_str: String) -> Combatant:
 
 func test_arm_exists() -> void:
 	var src := _read(BATTLE_MANAGER_PATH)
-	var arm_idx: int = src.find("\"adapt_resistance\":")
+	# From the dispatch, not the file's top: SELF_BUFF_STAT names the effect too.
+	var arm_idx: int = src.find("\"adapt_resistance\":", src.find("func _execute_support_ability"))
 	assert_gt(arm_idx, -1, "BattleManager dispatch must have an adapt_resistance arm")
 	var window: String = src.substr(arm_idx, 800)
 	assert_true(window.contains("\"Adapted\""),

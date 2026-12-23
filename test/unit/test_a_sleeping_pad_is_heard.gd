@@ -48,7 +48,7 @@ func test_wiring_the_announcer_plays_the_cue_after_its_headless_bail() -> void:
 	var body := code.substr(at, (stop - at) if stop > at else -1)
 	var bail := body.find("\"headless\"")
 	var plays := body.find("SoundManager.play_ui(cue)")
-	var decides := body.find("pad_change_cue(connected, Input.get_connected_joypads().size(), Time.get_ticks_msec())")
+	var decides := body.find("pad_change_cue(connected, RealPads.ids().size(), Time.get_ticks_msec())")
 	assert_gt(bail, -1, "CONTROL: the headless bail is still there")
 	assert_true(decides > bail and plays > decides,
 		"the announcer must decide with pad_change_cue from the pads still connected and the real clock, then play it, after the headless bail")

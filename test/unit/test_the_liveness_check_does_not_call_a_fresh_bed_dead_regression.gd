@@ -8,6 +8,7 @@ const ENTRY_B := "battle_medieval"
 
 
 func before_each() -> void:
+	SoundManager._load_music_manifest()
 	_reset()
 
 
@@ -42,6 +43,8 @@ func _start(track: String) -> float:
 
 
 func test_a_new_bed_at_the_same_entry_is_not_a_dead_mixer() -> void:
+	## A failed manifest read makes both entries 0.0, which the equality below would accept.
+	assert_gt(_entry(ENTRY_A), 0.0, "CONTROL: %s has no authored entry point" % ENTRY_A)
 	assert_almost_eq(_entry(ENTRY_A), _entry(ENTRY_B), 0.0001, "CONTROL: both beds must share an entry, or this is not the logged case")
 	var a := _start(ENTRY_A)
 	SoundManager.audio_liveness_check()

@@ -84,7 +84,37 @@ func test_only_self_stat_buffs_are_judged() -> void:
 	var all: Dictionary = raw.get("abilities", raw)
 	for id in all:
 		var a: Dictionary = all[id]
-		var mine: bool = str(a.get("target_type", "")) == "self" and str(a.get("effect", "")) == "defense_up"
+		var mine: bool = str(a.get("target_type", "")) == "self" and str(a.get("effect", "")) in ["defense_up", "adapt_resistance"]
 		assert_eq(BattleManager._self_buff_is_already_worn(boss, a), mine, "%s: withheld only if it is a self defense buff" % id)
 		judged += int(mine)
 	assert_gt(judged, 3, "FLOOR: the data holds self defense buffs for this to judge")
+
+
+## A meta-boss Adaptive Slime spent a whole 50-round grind battle refreshing a 999-turn Adapt, and the grind quit on the stalemate (.929 sweep log).
+func test_the_adaptive_slime_adapts_once() -> void:
+	var ab: Dictionary = JobSystem.get_ability("adapt")
+	assert_eq(str(ab.get("effect", "")), "adapt_resistance", "FLOOR: adapt is still the move this is written against")
+	var slime := _boss("adaptive_slime")
+	var foes := _foes()
+	assert_gt(_picks(slime, foes, "adapt"), 0, "CONTROL: with nothing up, it adapts")
+	BattleManager._execute_support_ability(slime, ab, [slime])
+	assert_eq(slime.active_buffs.size(), 1, "FLOOR: Adapt really leaves a buff on")
+	assert_eq(_picks(slime, foes, "adapt"), 0, "worn for the rest of the battle: never offered again")
+
+
+func test_the_grind_reads_the_same_rule() -> void:
+	var slime := _boss("adaptive_slime")
+	var foes := _foes()
+	var resolver = load("res://src/autogrind/HeadlessBattleResolver.gd").new()
+	if resolver is Node:
+		add_child_autofree(resolver)
+	resolver._player_party = foes
+	resolver._enemy_party = [slime]
+	slime.add_buff("Adapted", "defense", BattleManager.ADAPT_DEF_MOD, 999)
+	var other := 0
+	for i in DRAWS:
+		slime.current_mp = slime.max_mp
+		var a: Dictionary = resolver._select_enemy_action(slime)
+		assert_ne(str(a.get("ability_id", "")), "adapt", "an adapted slime spends its grind turns on something else")
+		other += int(str(a.get("type", "")) != "")
+	assert_eq(other, DRAWS, "CONTROL: it did choose something every turn")
