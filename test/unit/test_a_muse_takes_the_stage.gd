@@ -95,7 +95,7 @@ func test_a_second_muse_waits_for_the_first_to_go() -> void:
 	_scene._on_muse_answered("brava", [])
 	assert_eq(_cameos().size(), 2, "CONTROL: she was called")
 	var second: MuseCameo = _cameos()[1]
-	first.advance(0.01)
+	first.advance(0.15)  # with no song she rounds off at 0.3 s
 	assert_eq(first.beat(first.t)[0], "leave", "the first finishes up")
 	assert_eq(over[0], 1, "and her sound is told to stop, once")
 	assert_eq(second.beat(second.t)[0], "wait", "the corner is still hers")
