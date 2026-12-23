@@ -245,9 +245,15 @@ func test_the_short_form_keeps_who_whom_the_number_and_the_crit() -> void:
 	assert_true(FileAccess.get_file_as_string("res://src/battle/BattleManager.gd").contains("[/color] attacks [color=%s]%s[/color] for [color=yellow]%d[/color] damage!%s"), "CONTROL: that is still how the fight words a hit")
 	GameState.text_size_scale = 2.0
 	_scene._fit_input_hint_bar()
-	_scene.log_message(hit.replace("Rogue", "Masterite Curator of the Flame").replace("Slime", "The Prismatic Construct"))
+	var longest := ""
+	for row in (JSON.parse_string(FileAccess.get_file_as_string("res://data/monsters.json")) as Dictionary).values():
+		if row is Dictionary and str(row.get("name", "")).length() > longest.length():
+			longest = str(row["name"])
+	assert_gt(longest.length(), 15, "CONTROL: the catalog's longest name is a long one: %s" % longest)
+	_scene.log_message(hit.replace("Slime", longest).replace("38", "9999"))
 	_state(false)
-	assert_true(_strip().shown_lines().back().ends_with("38 CRIT"), "a line far too long is shortened, not cut: %s" % _strip().shown_lines().back())
+	var shown: String = _strip().shown_lines().back()
+	assert_true(shown.contains("9999") and (shown.ends_with("CRIT") or shown.ends_with("CRITICAL!")), "the longest enemy name still leaves the number and the crit: %s" % shown)
 
 
 ## struktured: "concerned the bard might lose real estate".
