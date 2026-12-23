@@ -32,11 +32,6 @@ const QUICK_SAVE_SLOT = 99  # Special slot for quick save
 # SaveScreen presents as "Slot 1", silently clobbering the player's manual save.)
 const AUTO_SAVE_SLOT = 98
 
-## Preloaded for the settings save/load path. Promoted from two runtime
-## load("res://src/battle/BattleScene.gd") calls so we don't hit the
-## resource cache twice per session (and so a partial-import race during
-## launch can't silently degrade settings to defaults).
-
 ## Save data
 var current_save_slot: int = -1
 var auto_save_enabled: bool = true

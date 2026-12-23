@@ -35,7 +35,7 @@ func test_nothing_outside_a_battle_preloads_the_battle_scene() -> void:
 ## Continue, New Game and every save run these; a load() there would wait for the whole battle, on the first press.
 func test_loading_a_save_does_not_load_the_battle() -> void:
 	for path in ["res://src/meta/GameState.gd", "res://src/save/SaveSystem.gd", "res://src/ui/SettingsMenu.gd", "res://src/ui/TitleScreen.gd"]:
-		var src := FileAccess.get_file_as_string(path)
+		var src: String = GdSource.code_of(path)
 		assert_gt(src.length(), 1000, "CONTROL: %s was read" % path)
 		assert_false(src.contains("load(\"res://src/battle/BattleScene"), "%s loads the whole battle" % path)
 
