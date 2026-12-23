@@ -27,15 +27,24 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	BattleManager._booked_how = ""
 	BattleManager.player_party = _was_party
 	BattleManager.enemy_party = _was_foes
 	MusicMechanics.reset_for_tests()
+	MusicRhythm.reset_for_tests()
 	MuseSystem.reset_for_tests()
 
 
 func _latch(stem: String) -> void:
 	MusicMechanics.forced_stem = stem
 	MusicMechanics.latch_round()
+
+
+## The bed has one solo, on this instrument.
+func _song(instrument: String) -> void:
+	MusicRhythm.tracks()
+	MusicRhythm._tracks["probe"] = {"solos": [{"start": 10.0, "end": 14.0, "beats": 8, "instrument": instrument}]}
+	MusicRhythm.set_clock_for_tests(func(): return {"stem": "probe", "position_s": 2.0, "pitch_scale": 1.0, "length_s": 50.0})
 
 
 func _body(who: String, hp: int = 500) -> Combatant:
@@ -83,7 +92,7 @@ func test_very_few_battle_tracks_are_mellow() -> void:
 
 func test_one_roster_every_instrument_family_brings_a_real_muse() -> void:
 	assert_false(MusicMechanics.table().has("muses"), "the roster lives only in data/muses.json, never twice")
-	var known := ["regen", "attack_up", "magic_up", "blind", "silence", "defense_down", "speed_down", "heal", "sleep"]
+	var known := ["regen", "attack_up", "magic_up", "blind", "silence", "defense_down", "attack_down", "speed_down", "heal", "sleep"]
 	for family in MusicMechanics.table()["instrument_muse"]:
 		var m := MusicMechanics.muse_for_instrument(str(family))
 		assert_false(m.is_empty(), "%s maps to a roster Muse" % family)
@@ -210,7 +219,7 @@ func test_live_ai_lean_reaches_battle_manager() -> void:
 
 func test_cameo_respects_min_round_chance_cap_and_bard() -> void:
 	_latch(INTENSE)
-	MusicMechanics.forced_lead = "brass"
+	_song("brass")
 	var chance: float = float(MusicMechanics.balance("cameo_chance_per_round", 0.12))
 	var min_round: int = int(MusicMechanics.balance("cameo_min_round", 2))
 	assert_true(MusicMechanics.roll_cameo(min_round - 1, false, 0.0).is_empty(), "not before cameo_min_round")
@@ -226,7 +235,7 @@ func test_cameo_respects_min_round_chance_cap_and_bard() -> void:
 
 func test_forced_cameo_ignores_the_roll() -> void:
 	_latch(MELLOW)
-	MusicMechanics.forced_lead = "bells"
+	_song("bells")
 	MusicMechanics.force_cameo_override = 1
 	assert_eq(MusicMechanics.roll_cameo(99, false, 0.999).get("id"), "dolce")
 
@@ -256,12 +265,13 @@ func test_cameo_effects_land_through_the_one_muse_path() -> void:
 
 func test_a_muse_appearance_uses_up_the_cameo() -> void:
 	_latch(INTENSE)
-	MusicMechanics.forced_lead = "brass"
+	_song("brass")
 	MusicMechanics.force_cameo_override = 1
 	var hero := _body("Hero")
 	BattleManager.player_party = [hero]
 	BattleManager.enemy_party = []
-	BattleManager._muse_appear(MuseSystem.muse("dolce"), "petition")
+	BattleManager._booked_how = ""
+	BattleManager._book_muse("petition")
 	assert_true(MusicMechanics.roll_cameo(99, true, 0.0).is_empty(), "a petition answer this battle means no extra cameo on top")
 
 
