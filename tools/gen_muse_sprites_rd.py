@@ -3,6 +3,7 @@
 Usage (RD_API_KEY from setenv.sh):
   uv run --no-project --with requests --with pillow python tools/gen_muse_sprites_rd.py --check [--only=glissy,dolce]
   ... --stills [--only=...]     candidates -> tmp/muses/<id>_still_<n>.png
+  ... --edit --only=sforza --from=still_1    changes a still -> tmp/muses/<id>_edit_<n>.png
   ... --animate [--only=...]    `play` strips from the picked stills -> tmp/muses/<id>_play_0.png
 
   ... --splice [--manifest]     writes assets/sprites/muses/<id>.png (and its muse_sheets rows)
@@ -93,6 +94,9 @@ def call(payload: dict, check: bool) -> tuple[float, list[bytes]]:
 PICKS = {  # chosen by eye 2026-12-23: still, mirrored (she must face RIGHT)
     "glissy": ("still_0", False), "dolce": ("still_1", False), "brava": ("still_0", False), "basso": ("still2_0", False),
     "stacc": ("still_1", True), "rubato": ("still_0", False), "tutti": ("still_0", False), "caesura": ("still_0", False),
+    "sforza": ("edit_0", False), "ostina": ("still_0", False), "rubato_cello": ("still_1", False),
+    "glissy_suburban": ("edit_1", False), "dolce_suburban": ("edit_1", False), "brava_suburban": ("edit_1", False),
+    "basso_suburban": ("edit_0", False), "stacc_suburban": ("edit_0", False),
 }
 STAY = ", feet and lower body perfectly still, same character, same colours, no musical notes, no motion lines, no effects"
 MOVES = {
@@ -104,6 +108,9 @@ MOVES = {
     "rubato": "plays the piano slowly, hands lifting from the keys and falling, head bowing with the phrase",
     "tutti": "the three choristers sing with mouths opening and closing and heads bobbing, the tall messy-haired one half a beat late, the front one shaking the tambourine",
     "caesura": "strikes the triangle once so it swings, then holds completely still with one wing tip at the beak for silence",
+    "sforza": "strums the guitar: only the strumming hand and forearm move down across the strings and back up, the guitar stays in place, head nodding hard with the fringe bouncing",
+    "ostina": "the coils of the spiral shell light up one after another from the centre outwards in cyan and pink, the snail hardly moves, eye stalks swaying a little",
+    "rubato_cello": "draws the bow across the cello strings all the way one way and then all the way back, head bowing slowly",
 }
 
 
@@ -119,13 +126,45 @@ def flat(im: Image.Image, bg=(74, 96, 84)) -> Image.Image:
     return base
 
 
+KEEP = "; keep exactly the same body, pose, silhouette, size, face and colours of the animal, facing right, no text, no musical notes"
+EDITS = {
+    # World 2, suburban (muses.md, "Wardrobe, by world"): clothes and materials change, she does not
+    "glissy_suburban": "dress the eel in a loud orange and teal Hawaiian holiday shirt collar with flowers around its neck, turn the monocle into one "
+                       "round lens of bright pink novelty glasses, and make the slide whistle bright red and yellow plastic" + KEEP,
+    "dolce_suburban": "dress the bun in a pink quilted dressing gown and put a fluffy white pom-pom on the end of the blue nightcap instead of the star, "
+                      "and make the little keyboard a pastel mint and pink toy piano" + KEEP,
+    "brava_suburban": "replace the white ruff with a fluffy hot pink feather boa, replace the cape with a glittering gold sequin jacket, "
+                      "and make the trumpet a shiny silver school-band trumpet" + KEEP,
+    "basso_suburban": "dress the toad in an open beige knitted cardigan over the brown waistcoat and put plaid tartan slippers on its feet, "
+                      "and make the tuba a dented dull school-band sousaphone tuba with a sticker on it" + KEEP,
+    "stacc_suburban": "dress the cricket in a bright teal and white 1980s tracksuit top with a stripe, a red terry sweatband around its forehead "
+                      "and wristbands, and make the drum a shiny white and red marching-band snare on a strap" + KEEP,
+    "sforza": "replace the lute with an acoustic guitar that has a narrow waist and a figure-eight body, keep it held the same way; "
+              "remove the rock, the goat stands on the ground with both boots flat, knees bent in a wide rocker stance; keep the goat, "
+              "horns, fringe over the eyes, clothes and colours the same, facing right",
+}
+
+
+def edit(check: bool) -> None:
+    for m in arg("only").split(","):
+        base = m if m in MUSES else m.rsplit("_", 1)[0]
+        im = Image.open(OUT / f"{m}_{arg('from')}.png").convert("RGBA") if arg("from") else cut_out(flat(picked(base)))
+        if base == "glissy":
+            im = monocle(im, (55, 23))
+        usd, ims = call({"prompt_style": "rd_pro__edit", "width": FRAME, "height": FRAME, "num_images": int(arg("n", "2")),
+                         "remove_bg": True, "input_image": b64(flat(im)), "prompt": EDITS[m]}, check)
+        for i, b in enumerate(ims):
+            (OUT / f"{m}_edit_{i}.png").write_bytes(b)
+        print(m, "edit", f"${usd:.2f}")
+
+
 def animate(check: bool) -> None:
     ids = [i for i in arg("only").split(",") if i] or list(MUSES)
     style, frames = arg("style", "rd_advanced_animation__custom_action"), int(arg("frames", "8"))
     total = 0.0
     for m in ids:
         usd, ims = call({"prompt_style": style, "width": FRAME, "height": FRAME, "num_images": 1, "input_image": b64(flat(picked(m))),
-                         "frames_duration": frames, "return_spritesheet": True, "prompt": MOVES[m] + STAY}, check)
+                         "frames_duration": frames, "return_spritesheet": True, "prompt": MOVES[m if m in MOVES else m.rsplit("_", 1)[0]] + STAY}, check)
         total += usd
         for i, b in enumerate(ims):
             (OUT / f"{m}_{arg('tag', 'play')}_{i}.png").write_bytes(b)
@@ -158,9 +197,13 @@ PLAY = {
     "glissy": ("play_0", [2, 3, 0, 1]), "dolce": ("play4_0", [0, 1, 2, 3]), "brava": ("play4_0", [2, 3, 0, 1]),
     "basso": ("play8_0", [2, 5, 6, 7]), "stacc": ("playg_0", [1, 3, 4, 5]), "rubato": ("play4_0", [0, 1, 2, 3]),
     "tutti": ("playg4_0", [0, 1, 3, 3]),
+    "glissy_suburban": ("play4_0", [0, 1, 2, 3]), "dolce_suburban": ("play4_0", [2, 1, 0, 1]),
+    "brava_suburban": ("play4_0", [2, 3, 0, 1]), "basso_suburban": ("play4_0", [1, 2, 3, 3]),
+    "stacc_suburban": ("play4_0", [1, 2, 3, 0]),
+    "sforza": ("playb_0", [0, 1, 2, 3]), "ostina": ("still_0", []), "rubato_cello": ("play4_0", [0, 1, 3, 1]),
     "caesura": ("play4_0", [1, 2, 3, 3]),  # one strike, then wing to the beak: played once, last frame held
 }
-JOIN = {"stacc": 2}  # how far apart two bits may be and still be her: only the cricket's antennae need a gap
+JOIN = {"stacc": 2, "stacc_suburban": 2}  # how far apart two bits may be and still be her: only the cricket's antennae need a gap
 SHEETS = ROOT / "assets" / "sprites" / "muses"
 MANIFEST = ROOT / "data" / "sprite_manifest.json"
 
@@ -253,6 +296,26 @@ def triangle(im: Image.Image, degrees: float) -> Image.Image:
     return im
 
 
+def shell_lights(still: Image.Image) -> list[Image.Image]:
+    """Ostina hardly moves: her shell plays. On the beat every coil is lit, then the light runs outwards and is gone."""
+    lit = [((255, 238, 120), 0, 9), ((90, 240, 235), 9, 18), ((255, 110, 215), 18, 27)]
+    out = []
+    for rings in ((0, 1, 2), (1, 2), (2,), ()):
+        im = still.copy()
+        px = im.load()
+        for y in range(FRAME):
+            for x in range(FRAME):
+                r, g, b, a = px[x, y]
+                far = ((x - 35) ** 2 + (y - 68) ** 2) ** 0.5
+                for i in rings:
+                    c, lo, hi = lit[i]
+                    if a and lo <= far < hi and r > 110:  # the dark spiral line stays dark
+                        k = 0.75 if len(rings) == 3 else 0.55
+                        px[x, y] = (*(round(v * (1 - k) + w * k * (0.6 + 0.4 * r / 255)) for v, w in zip((r, g, b), c)), 255)
+        out.append(im)
+    return out
+
+
 def breathe(im: Image.Image) -> Image.Image:
     """The second idle frame: everything above her middle sinks one pixel. Her feet do not move."""
     top, _, bottom = im.getbbox()[1], 0, im.getbbox()[3]
@@ -263,15 +326,24 @@ def breathe(im: Image.Image) -> Image.Image:
     return out
 
 
+HELD = ("sforza", "ostina", "rubato_cello")  # no song has been shown to need them yet: assembled in tmp/, not in assets/
+
+
 def splice() -> None:
     SHEETS.mkdir(parents=True, exist_ok=True)
     rows = {}
     for m in PLAY:
         join = JOIN.get(m, 1)
         still = cut_out(flat(picked(m)), 3)
-        play = frames_of(f"{m}_{PLAY[m][0]}", PLAY[m][1], join)
+        play = [] if not PLAY[m][1] else frames_of(f"{m}_{PLAY[m][0]}", PLAY[m][1], join)
         if m == "tutti":
             play = late_singer(play)
+        if m == "glissy_suburban":  # a red scribble on the tail in the first three: her tail does not move, so take the clean one
+            for f in play[:3]:
+                f.paste((0, 0, 0, 0), (0, 78, FRAME, FRAME))
+                f.alpha_composite(play[3].crop((0, 78, FRAME, FRAME)), (0, 78))
+        if m == "ostina":
+            play = shell_lights(still)
         if m == "caesura":
             play = [triangle(f, a) for f, a in zip([x.copy() for x in play], (16, -11, 6, 0))]
             still = triangle(still, 0)
@@ -286,7 +358,10 @@ def splice() -> None:
             moved = Image.new("RGBA", (FRAME, FRAME), (0, 0, 0, 0))
             moved.paste(f, (dx, dy))
             sheet.paste(moved, (i * FRAME, 0))
-        sheet.save(SHEETS / f"{m}.png")
+        sheet.save((OUT / f"held_{m}.png") if m in HELD else SHEETS / f"{m}.png")
+        if m in HELD:
+            print(m, "held")
+            continue
         y0 = min(b[1] for b in boxes)
         rows[m] = {"path": f"res://assets/sprites/muses/{m}.png", "frame_width": FRAME, "frame_height": FRAME, "fps": 6,
                    "animations": {"idle": {"start": 0, "end": 1}, "play": {"start": 2, "end": 1 + len(play)}},
@@ -304,7 +379,9 @@ if __name__ == "__main__":
     if "--splice" in sys.argv:
         splice()
         raise SystemExit
-    if "--animate" in sys.argv or "--check-animate" in sys.argv:
+    if "--edit" in sys.argv or "--check-edit" in sys.argv:
+        edit(check="--check-edit" in sys.argv)
+    elif "--animate" in sys.argv or "--check-animate" in sys.argv:
         animate(check="--check-animate" in sys.argv)
     elif "--check" in sys.argv or "--stills" in sys.argv:
         stills(check="--check" in sys.argv)
