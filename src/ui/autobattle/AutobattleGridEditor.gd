@@ -442,6 +442,9 @@ func _build_ui() -> void:
 	help_label2.add_theme_font_size_override("font_size", TextScale.scaled(14))
 	help_label2.add_theme_color_override("font_color", style.text.darkened(0.2))
 	add_child(help_label2)
+	if KeyLabel.remote_only():
+		help_label1.text = REMOTE_LEGEND
+		help_label2.text = ""
 	_lay_out_legend(legend_bg, help_label1, help_label2)
 	_grid_container.size = Vector2(maxf(100.0, size.x - _grid_x() - 16.0), _grid_view_h())
 
@@ -2949,6 +2952,45 @@ func _apply_target_type(target: String, ctx: Dictionary) -> void:
 const RADIAL_KINDS := ["ability_id", "item_id"]
 
 
+## What a key or a pad face does to a cell, as rows for a TV remote, which has neither: [picker kind, row id, label].
+const REMOTE_ROWS := [
+	["action_type", "__remote_delete__", "Delete this action"],
+	["condition_type", "__remote_operator__", "Change the comparison"],
+	["more_actions", "__remote_undo__", "Undo the last delete"],
+	["more_actions", "__remote_simulate__", "What would these rules do?"],
+]
+const REMOTE_LEGEND := "↑↓←→:Navigate  OK:Edit, add or delete  Back:Back  ◀◀:More Actions"
+
+
+## Appended last, so `selected` still points at the current choice.
+func _with_remote_rows(spec: Dictionary) -> Dictionary:
+	if KeyLabel.remote_only():
+		var options: Array = (spec.get("options", []) as Array).duplicate()
+		for row in REMOTE_ROWS:
+			if row[0] == str(spec.get("kind", "")):
+				options.append({"id": row[1], "label": row[2]})
+		spec["options"] = options
+	return spec
+
+
+## True when `chosen_id` was one of them. Each calls what the key calls.
+func _commit_remote_row(chosen_id: String) -> bool:
+	match chosen_id:
+		"__remote_delete__":
+			_delete_current_cell()
+		"__remote_operator__":
+			_cycle_condition_operator()
+		"__remote_undo__":
+			if not _undo_delete():
+				SoundManager.play_ui("menu_error")
+				_flash_status("Nothing to undo.", Color.YELLOW)
+		"__remote_simulate__":
+			_open_simulate()
+		_:
+			return false
+	return true
+
+
 func _open_option_picker(spec: Dictionary) -> void:
 	"""Open the generic picker overlay. spec keys:
 	  title (String), kind (String), options (Array of {id,label}),
@@ -2956,6 +2998,7 @@ func _open_option_picker(spec: Dictionary) -> void:
 	if _option_picker and is_instance_valid(_option_picker):
 		_option_picker.queue_free()
 		_option_picker = null
+	spec = _with_remote_rows(spec)
 
 	if str(spec.get("kind", "")) in RADIAL_KINDS:
 		_open_radial_picker(spec)
@@ -3140,6 +3183,8 @@ func _commit_more_action(chosen_id: String) -> void:
 ## presentations of the same choice, so the dispatch lives here rather than being duplicated —
 ## a second copy is how one picker silently stops handling a kind the other gained.
 func _commit_option_choice(kind: String, chosen_id: String, ctx: Dictionary) -> void:
+	if _commit_remote_row(chosen_id):
+		return
 	match kind:
 		"more_actions":
 			_commit_more_action(chosen_id)
@@ -3513,6 +3558,8 @@ func _delete_current_cell() -> void:
 
 ## "Ctrl+Z", plus the pad route when a pad is connected.
 func _undo_route() -> String:
+	if KeyLabel.remote_only():
+		return "More Actions"
 	var pad := InputProfileManager.button_name_for_index(JOY_BUTTON_Y)
 	return "Ctrl+Z, or %s on an empty slot" % pad if pad != "" else "Ctrl+Z"
 
