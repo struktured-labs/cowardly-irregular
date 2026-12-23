@@ -57,6 +57,9 @@ var _ready_flag: bool = false
 ## False on the Android TV, whose app has no internet permission: each boot's probe only logged an engine error and a warning. A test sets it before _ready.
 var can_probe: bool = LLMContext.llm_possible()
 
+## True on web: Chrome 142+ guards a public page's request to localhost with a permission prompt, so none goes out until the player turns Dynamic Dialogue on.
+var waits_for_toggle: bool = OS.has_feature("web")
+
 # Probe HTTPRequest reference (kept alive until probe completes).
 var _probe_request: HTTPRequest = null
 
@@ -125,7 +128,7 @@ func _ready() -> void:
 
 
 func _start_probe() -> void:
-	if not can_probe:
+	if not can_probe or (waits_for_toggle and not dialogue_enabled()):
 		return
 	if _probe_request != null and is_instance_valid(_probe_request):
 		return
