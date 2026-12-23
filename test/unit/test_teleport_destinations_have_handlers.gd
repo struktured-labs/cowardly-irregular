@@ -4,7 +4,7 @@ extends GutTest
 ## corresponding match-case in GameLoop._start_exploration. Pre-fix
 ## audit confirmed all 41 entries are wired, but the match-default
 ## at the bottom of _start_exploration silently falls through to
-## OverworldSceneRes.instantiate() (the W1 medieval overworld) — so
+## _map_resource("OverworldSceneRes").instantiate() (the W1 medieval overworld) — so
 ## a typo'd id or a new destination added without a handler would
 ## warp the player to the wrong place with NO visible error.
 ##
@@ -78,7 +78,7 @@ func test_start_exploration_has_overworld_default() -> void:
 	var next_fn: int = src.find("\nfunc ", fn_idx + 1)
 	var body: String = src.substr(fn_idx, next_fn - fn_idx) if next_fn > 0 else src.substr(fn_idx)
 	# Look for the wildcard match arm followed by OverworldSceneRes.
-	assert_true(body.contains("_:\n\t\t\texploration_scene = OverworldSceneRes.instantiate()") or body.contains("OverworldSceneRes.instantiate()"),
+	assert_true(body.contains("_:\n\t\t\texploration_scene = _map_resource(\"OverworldSceneRes\").instantiate()") or body.contains("_map_resource(\"OverworldSceneRes\").instantiate()"),
 		"_start_exploration must still have the OverworldSceneRes default — if removed, this test + the audit above can both be relaxed")
 
 
