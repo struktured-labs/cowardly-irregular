@@ -2503,7 +2503,7 @@ func check_pending_cutscene() -> void:
 		_play_story_cutscene(pending)
 
 
-## Demo builds stop at the Rat King. OFF unless --demo is passed or the constant is set, so
+## Demo builds stop at the first moment of World 2. OFF unless --demo is passed or the constant is set, so
 ## the full game is unaffected — a demo boundary that leaked into normal play would be worse
 ## than not having one.
 func _demo_mode() -> bool:
@@ -2511,6 +2511,17 @@ func _demo_mode() -> bool:
 		return true
 	if GameState and "game_constants" in GameState:
 		return bool(GameState.game_constants.get("demo_mode", false))
+	return false
+
+
+## In World 1, with a beaten Masterite whose fragment has not been found: that player went back to finish, and the demo lets them.
+func _w1_aftermath_waits(flags: Dictionary) -> bool:
+	if _get_world_for_map(_current_map_id) != 1:
+		return false
+	for fid in _FRAGMENT_GATES:
+		if str(fid).begins_with("world1_") and _defeat_flag_set(str(_FRAGMENT_GATES[fid]["flag"]), flags) \
+				and not flags.get("cutscene_flag_%s_complete" % fid, false):
+			return true
 	return false
 
 
@@ -2768,19 +2779,9 @@ func _get_pending_story_cutscene() -> String:
 	## slot for a whole act: _retire_secondary_unlock_beat_for_old_saves closes the flag at load, so the
 	## beat is not replayed late on a return to the cave (not a gate on chapter4: that would let another
 	## scene cancel this one — test_no_scene_cancels_another_scenes_gate_regression).
-	## Above the demo boundary so the demo, which ends at this fight, still hears it (before its card, never after).
 	if flags.get("cutscene_flag_world1_rat_king_defeat_complete", false) and not flags.get("cutscene_flag_world1_mordaine_secondary_unlock_complete", false) and not flags.get("cutscene_flag_demo_end_complete", false):
 		if _current_map_id == "whispering_cave":
 			return "world1_mordaine_secondary_unlock"
-	## DEMO BOUNDARY. Placed AFTER world1_rat_king_defeat so that beat still plays, and BEFORE
-	## chapter4 so nothing past the tested mission chains. Returns "" once the card is seen —
-	## short-circuiting every later gate, including the Mordaine escalation, rather than
-	## suppressing them one at a time where a new beat added below would silently escape.
-	if _demo_mode() and flags.get("cutscene_flag_world1_rat_king_defeat_complete", false):
-		if not flags.get("cutscene_flag_demo_end_complete", false):
-			return "demo_end"
-		return ""
-
 	# Chapter 4: plays after rat king boss defeat (key story beat)
 	if flags.get("cutscene_flag_rat_king_defeated", false) and not flags.get("cutscene_flag_chapter4_complete", false):
 		if _current_map_id == "overworld":
@@ -2872,6 +2873,13 @@ func _get_pending_story_cutscene() -> String:
 	if flags.get("cutscene_flag_world1_mordaine_defeated", false) and not flags.get("cutscene_flag_world2_prologue_complete", false):
 		if _current_map_id == "suburban_overworld":
 			return "world2_prologue"
+	## DEMO BOUNDARY (struktured 2026-12-23: "the first moment of World 2"). The arrival plays, then the card, then no later gate:
+	## "" short-circuits them all, so a beat added below cannot escape. Only a World 1 Masterite's own aftermath still gets through.
+	if _demo_mode() and flags.get("cutscene_flag_world2_prologue_complete", false):
+		if not flags.get("cutscene_flag_demo_end_world2_complete", false):  # its own flag: a save that saw the old Rat King card still gets this one
+			return "demo_end"
+		if not _w1_aftermath_waits(flags):
+			return ""
 	# W2 Chapter 1: first look at suburb, HOA foreshadow
 	if flags.get("cutscene_flag_world2_prologue_complete", false) and not flags.get("cutscene_flag_world2_chapter1_complete", false):
 		if _current_map_id == "maple_heights_village":
@@ -3344,7 +3352,7 @@ const _FRAGMENT_GATES := {
 
 const _CUTSCENE_COMPLETION_FLAGS := {
 	## Demo-build end card. Without this entry it re-fires on every gate check (the Elder Theron loop).
-	"demo_end":                         "cutscene_flag_demo_end_complete",
+	"demo_end":                         "cutscene_flag_demo_end_world2_complete",
 	# World 1 (medieval) — flags drop the "world1_" prefix
 	"world1_prologue":                  "cutscene_flag_prologue_complete",
 	"world1_chapter1":                  "cutscene_flag_chapter1_complete",
