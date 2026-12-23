@@ -52,7 +52,7 @@
     },
     {
       "step": 2,
-      "description": "Give them something that is not a wall.",
+      "description": "Give the Race Condition something that is not a wall.",
       "type": "custom",
       "required_flag": "quest_world5_mutual_exclusion_resolved",
       "flag_on_complete": "quest_world5_mutual_exclusion_resolved",

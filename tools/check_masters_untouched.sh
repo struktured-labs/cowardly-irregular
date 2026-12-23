@@ -192,19 +192,19 @@ selftest() {
     # fixtures are not real oggs, so ffprobe cannot read them — and the line must SAY that
     # rather than print a number-shaped reassurance.
     local out; out="$("$self" --verify "$dir/music" "$BASE" 2>&1)"
-    if printf '%s' "$out" | grep -q '96k'; then
+    if grep -q '96k' <<<"$out"; then
         fail=$((fail+1)); printf '  FAIL  %-46s asserts 96k it never measured\n' "label: no unmeasured bitrate"
     else
         pass=$((pass+1)); printf '  ok    %-46s claims no bitrate it lacks\n' "label: no unmeasured bitrate"
     fi
-    if printf '%s' "$out" | grep -qE 'unreadable|not measured|kbps'; then
+    if grep -qE 'unreadable|not measured|kbps' <<<"$out"; then
         pass=$((pass+1)); printf '  ok    %-46s states its own measurability\n' "label: bitrate provenance"
     else
         fail=$((fail+1)); printf '  FAIL  %-46s silent about the bitrate\n' "label: bitrate provenance"
     fi
     # ...and that label predicate must be able to FAIL, or it is a vacuous pass.
     local OLDMSG="[stage] masters untouched: 163 tracks still at 96k in assets/"
-    if printf '%s' "$OLDMSG" | grep -q '96k'; then
+    if grep -q '96k' <<<"$OLDMSG"; then
         pass=$((pass+1)); printf '  ok    %-46s rejects the OLD wording\n' "label control fires"
     else
         fail=$((fail+1)); printf '  FAIL  %-46s passed the OLD wording\n' "label control fires"
