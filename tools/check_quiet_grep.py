@@ -30,6 +30,7 @@ KNOWN = {
     "tools/cue_trace.sh": 1,
     "tools/cut_tag.sh": 1,
     "tools/fold_gate/chain_when_quiet.sh": 3,
+    "tools/fold_gate/fold.sh": 1,  # -m1 captured with `|| true`: the text is used, the status is not
     "tools/fold_gate/fold_selftest.sh": 1,
     "tools/fold_gate/queue_tip.sh": 3,
     "tools/gd_code_lines.sh": 1,
@@ -42,7 +43,8 @@ KNOWN = {
 }
 
 PIPEFAIL = re.compile(r"^\s*set\s+[^#\n]*pipefail", re.M)
-QUIET = re.compile(r"\|\s*(?:command\s+)?grep(?:\s+-[-\w=]+)*?\s+(?:-[a-zA-Z]*q[a-zA-Z]*|--quiet|--silent)\b")
+# -m N stops reading at its Nth match, so its producer takes the same SIGPIPE as -q's.
+QUIET = re.compile(r"\|\s*(?:command\s+)?[ef]?grep(?:\s+-[-\w=]+)*?\s+(?:-[a-zA-Z]*q[a-zA-Z]*|--quiet|--silent|-[a-zA-Z]*m\s*\d+|--max-count[= ]\d+)(?!\w)")
 
 
 def logical(text):
@@ -128,6 +130,8 @@ def selftest():
     ok("printf into grep -q", P + 'if printf "%s" "$x" | grep -q pat; then :; fi', 1)
     ok("...with command, more flags and -q among others", P + "a | command grep -a -Fxq -- b", 1)
     ok("...--quiet", P + "a | grep --quiet b", 1)
+    ok("egrep and fgrep (cowir-adhoc 38218)", P + "a | egrep --quiet b\na | fgrep -q b", 2)
+    ok("-m1, -m 1 and --max-count: the same early exit", P + "a | grep -m1 b\na | grep -am 1 b\na | grep --max-count=1 b", 3)
     ok("two on one line", P + "a | grep -q b && c | grep -qi d", 2)
     ok("across a backslash", P + "a \\\n  | grep -q b", 1)
     ok("the flag alone on the next line", P + "a | grep \\\n  -q b", 1)
