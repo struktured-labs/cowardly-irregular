@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "tmp" / "muses"
 API = "https://api.retrodiffusion.ai/v2/inferences"
 FRAME = 128
-BUDGET = 15.0
+BUDGET = 100.0  # struktured, 2026-12-23, to me directly: "you can go up to $100 bucks for next couple days". Back to 15 after 2026-12-25.
 
 STYLE = ("16-bit SNES JRPG battle sprite, single small character, full body, side view facing right, "
          "clean dark outline, limited palette, medieval fantasy, plain empty background, no text, no musical notes")
@@ -139,6 +139,12 @@ EDITS = {
                       "and make the tuba a dented dull school-band sousaphone tuba with a sticker on it" + KEEP,
     "stacc_suburban": "dress the cricket in a bright teal and white 1980s tracksuit top with a stripe, a red terry sweatband around its forehead "
                       "and wristbands, and make the drum a shiny white and red marching-band snare on a strap" + KEEP,
+    "rubato_suburban": "replace the shawl with a big soft lavender knitted cardigan with wooden buttons and a small porch-light "
+                       "brooch, and make the piano a small upright living-room piano with a framed photo and a doily on top" + KEEP,
+    "tutti_suburban": "replace the choir robes of all three with matching bright red and gold 1980s school show-choir sweaters with white "
+                      "collars, and keep the odd one of the three just as odd, their sweater on backwards" + KEEP,
+    "caesura_suburban": "dress the owl in a plain grey wool cardigan with a cardigan chain and cat-eye glasses, a school library badge "
+                        "on the chest, and keep the small metal triangle exactly the same" + KEEP,
     "sforza": "replace the lute with an acoustic guitar that has a narrow waist and a figure-eight body, keep it held the same way; "
               "remove the rock, the goat stands on the ground with both boots flat, knees bent in a wide rocker stance; keep the goat, "
               "horns, fringe over the eyes, clothes and colours the same, facing right",
@@ -380,9 +386,9 @@ if __name__ == "__main__":
         splice()
         raise SystemExit
     if "--edit" in sys.argv or "--check-edit" in sys.argv:
-        edit(check="--check-edit" in sys.argv)
+        edit(check="--check-edit" in sys.argv or "--check" in sys.argv)  # "--check --edit" once paid for real
     elif "--animate" in sys.argv or "--check-animate" in sys.argv:
-        animate(check="--check-animate" in sys.argv)
+        animate(check="--check-animate" in sys.argv or "--check" in sys.argv)  # "--check --animate" once paid for real
     elif "--check" in sys.argv or "--stills" in sys.argv:
         stills(check="--check" in sys.argv)
     else:
