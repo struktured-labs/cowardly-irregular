@@ -1216,30 +1216,29 @@ func _layout_party_ranks() -> void:
 	_seat_above_the_log(n)
 
 
-## struktured 2026-12-23, on the log strip: "concerned the bard might lose real estate". When the lowest feet would stand behind it, every
-## formation closes up by the same share, from its top member down; so shape and order stay, and changing formation hops nobody twice.
+## struktured 2026-12-23, on the log strip: "concerned the bard might lose real estate". When the lowest feet would stand behind it, the
+## formation closes up from its top member down, by what it needs and no more: a share fit for Spread piled the V's Cleric onto its Mage.
 const LOG_STRIP_FEET_GAP := 4.0
-const FORMATION_MIN_SQUEEZE := 0.8
+## Two members of one rank (every second one) never stand closer than this, even if some boot stays behind the strip.
+const SAME_RANK_MIN_Y := 178.0
 var _party_lift: Array[float] = []
 
 func _seat_above_the_log(n: int) -> void:
 	_party_lift.clear()
 	if _log_strip == null or not is_instance_valid(_log_strip) or not _log_strip_is_wanted():
 		return
-	var ground: float = _log_strip.highest_top() - LOG_STRIP_FEET_GAP
-	var keep := 1.0
-	for f in PartyFormation.size():
-		var ys := _formation_ys(n, f)
-		var span: float = ys.max() - ys.min()
-		var over: float = ys.max() + PARTY_FEET_BELOW_SLOT - ground
-		if over > 0.0 and span > 0.0:
-			keep = minf(keep, 1.0 - over / span)
-	keep = maxf(keep, FORMATION_MIN_SQUEEZE)
-	if keep >= 1.0:
+	var ys := _formation_ys(n, -1)
+	var span: float = ys.max() - ys.min()
+	var over: float = ys.max() + PARTY_FEET_BELOW_SLOT - (_log_strip.highest_top() - LOG_STRIP_FEET_GAP)
+	if over <= 0.0 or span <= 0.0:
 		return
-	var now := _formation_ys(n, -1)
-	for y in now:
-		_party_lift.append((y - now.min()) * (1.0 - keep))
+	var keep: float = 1.0 - over / span
+	for i in range(2, n):
+		var apart: float = absf(ys[i] - ys[i - 2])
+		if apart > 0.0:
+			keep = maxf(keep, minf(1.0, SAME_RANK_MIN_Y / apart))
+	for y in ys:
+		_party_lift.append((y - ys.min()) * (1.0 - keep))
 
 
 func _formation_ys(n: int, formation: int) -> Array:

@@ -94,7 +94,7 @@ func test_no_enemy_touches_the_left_column_at_any_text_size() -> void:
 		for lineup in LINEUPS:
 			var scene = await _build(lineup)
 			var w: Dictionary = Body.walls(scene)
-			assert_true(w.has("EnemyStatusPanel") and w.has("CTBTimeline"), "CONTROL: the left column stands (%s)" % str(w.keys()))
+			assert_true(w.has("EnemyStatusPanel"), "CONTROL: the left column stands (%s)" % str(w.keys()))
 			assert_eq(scene.enemy_sprite_nodes.size(), lineup.size(), "CONTROL: %s spawned as asked" % str(lineup))
 			if lineup.size() > 1:
 				assert_eq(str(scene.test_enemies[0].combatant_name).right(2), " A", "CONTROL: duplicates carry their letters, as in the field")

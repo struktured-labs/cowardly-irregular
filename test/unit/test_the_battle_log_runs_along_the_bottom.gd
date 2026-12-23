@@ -275,8 +275,10 @@ func test_every_formation_stands_above_the_strip_with_its_shape_kept() -> void:
 				if slots[i] < slots[j]:
 					assert_lt(homes[i], homes[j], "formation %d keeps its order" % f)
 		assert_almost_eq(homes.min(), slots.min(), 0.01, "formation %d: the top member does not move" % f)
+		for i in range(2, 5):
+			assert_gte(absf(homes[i] - homes[i - 2]), _scene.SAME_RANK_MIN_Y - 0.5, "formation %d: members %d and %d of one rank keep apart" % [f, i - 2, i])
 		closed_up += 1 if homes != slots else 0
-	assert_eq(closed_up, _scene.PartyFormation.size(), "all of them close up by the same share, so changing formation hops nobody twice")
+	assert_gt(closed_up, 0, "CONTROL: at least one formation had to close up")
 
 
 func test_no_enemy_name_or_bar_starts_behind_the_strip_at_any_text_size() -> void:
