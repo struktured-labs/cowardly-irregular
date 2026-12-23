@@ -60,11 +60,13 @@ func test_seven_crits_light_one_flash() -> void:
 func test_a_relit_flash_is_not_put_out_by_the_old_fade() -> void:
 	var scene := _scene()
 	var gold := Color(1.0, 0.95, 0.6, 0.5)
-	scene._flash_screen(gold, 0.2)
-	assert_true(await _until(func(): return _rects(scene)[0].color.a < 0.4), "the first fade is under way")
-	scene._flash_screen(gold, 0.2)
-	await get_tree().process_frame
-	assert_gt(_rects(scene)[0].color.a, 0.3, "the second flash runs its own fade")
+	scene._flash_screen(gold, 0.1)
+	scene._flash_screen(gold, 1.5)
+	var past_the_first := get_tree().create_timer(0.3)
+	await past_the_first.timeout
+	assert_eq(_rects(scene).size(), 1, "the first fade is long over, and its end did not put out the second flash")
+	if _rects(scene).size() == 1:
+		assert_gt(_rects(scene)[0].color.a, 0.2, "which is still running its own fade")
 
 
 func test_two_colours_still_show_together() -> void:
