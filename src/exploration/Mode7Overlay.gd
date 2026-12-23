@@ -127,6 +127,9 @@ var _billboard_sprites: Dictionary = {}  # instance_id -> Sprite2D on overlay
 ## Members draw upright where the shader puts their ground; the warp alone hid every sign and chest on the map.
 const BILLBOARD_GROUP := &"mode7_billboard"
 const BILLBOARD_MAX_DIST: float = 400.0
+## Members that live on the PAINTED ground (roamers): drawn where the warp puts it, with no shift to the displaced player.
+const PAINTED_BILLBOARD_GROUP := &"mode7_painted_billboard"
+var _billboard_marks: Dictionary = {}  # instance_id -> Label over a roamer's head
 
 ## Compass HUD
 var _compass_container: Control
@@ -510,22 +513,28 @@ func _update_billboards() -> void:
 	var shift_y: float = settled_y - flat_row_for(feet_uv_y, near_scale, ground_y, horizon)
 	var active_ids: Dictionary = {}
 	var entries: Array = []
-	for obj in _player_ref.get_tree().get_nodes_in_group(BILLBOARD_GROUP):
+	var members: Array = _player_ref.get_tree().get_nodes_in_group(BILLBOARD_GROUP)
+	members.append_array(_player_ref.get_tree().get_nodes_in_group(PAINTED_BILLBOARD_GROUP))
+	for obj in members:
 		if not (obj is Node2D) or not is_instance_valid(obj) or not obj.is_visible_in_tree():
 			continue
 		var src: Sprite2D = obj.get_node_or_null("Sprite") as Sprite2D
 		if src == null or src.texture == null:
 			continue
-		if obj.global_position.distance_to(player_pos) > BILLBOARD_MAX_DIST:
+		var painted: bool = obj.is_in_group(PAINTED_BILLBOARD_GROUP)
+		if painted and not src.visible:
+			continue
+		if not painted and obj.global_position.distance_to(player_pos) > BILLBOARD_MAX_DIST:
 			continue
 		var tex_h: float = src.region_rect.size.y if src.region_enabled else float(src.texture.get_height())
 		var base_world: Vector2 = src.global_position + Vector2(0.0, (src.offset.y + tex_h * 0.5) * src.global_scale.y)
 		var canvas: Transform2D = obj.get_global_transform_with_canvas()
-		var base_flat: Vector2 = (canvas * obj.to_local(base_world)) / vp - Vector2(0.0, shift_y)
+		var base_flat: Vector2 = (canvas * obj.to_local(base_world)) / vp - Vector2(0.0, 0.0 if painted else shift_y)
 		var g: Vector3 = ground_to_screen(base_flat, near_scale, ground_y, horizon, curvature)
-		if g.y < horizon_band or g.y > 1.05 or g.x < -0.1 or g.x > 1.1:
+		var margin: float = 0.3 if painted else 0.1
+		if g.y < horizon_band or g.y > (1.3 if painted else 1.05) or g.x < -margin or g.x > 1.0 + margin:
 			continue
-		entries.append({"obj": obj, "src": src, "g": g, "zoom": absf(canvas.get_scale().y)})
+		entries.append({"obj": obj, "src": src, "g": g, "zoom": absf(canvas.get_scale().y), "painted": painted})
 	entries.sort_custom(func(a, b): return a["g"].y < b["g"].y)
 	for i in range(entries.size()):
 		var e: Dictionary = entries[i]
@@ -547,16 +556,60 @@ func _update_billboards() -> void:
 		var tex_h: float = src.region_rect.size.y if src.region_enabled else float(src.texture.get_height())
 		bb.centered = true
 		bb.offset = Vector2(0.0, -tex_h * 0.5)
-		src.visible = false
 		bb.position = Vector2(g.x * vp.x, g.y * vp.y)
 		var s: float = e["zoom"] * g.z
 		bb.scale = Vector2(s, s)
+		if e["painted"]:
+			## The roamer owns `visible` (fades, respawns), so its warped copy is hidden through self_modulate instead.
+			src.self_modulate.a = 0.0
+			bb.scale *= src.scale
+			bb.offset.x = src.offset.x
+			bb.modulate = src.modulate
+			bb.modulate.a *= smoothstep(horizon_band, horizon_band + 0.1, g.y)
+			_mirror_mark(obj_id, obj.get_node_or_null("MoodTell") as Label, bb, tex_h, 101 + entries.size() + i)
+		else:
+			src.visible = false
 		## Far first; a prop nearer the camera than the drawn player's feet draws over him.
 		bb.z_index = i if g.y < feet_uv_y else 101 + i
 		bb.visible = true
-	for obj_id in _billboard_sprites:
-		if not active_ids.has(obj_id) and is_instance_valid(_billboard_sprites[obj_id]):
-			_billboard_sprites[obj_id].visible = false
+	for obj_id in _billboard_sprites.keys():
+		if active_ids.has(obj_id):
+			continue
+		## Roamers despawn all day: a copy whose owner is gone is freed, or the overlay would collect one per monster.
+		var gone: bool = not is_instance_id_valid(obj_id)
+		for held in [_billboard_sprites, _billboard_marks]:
+			var copy: Variant = held.get(obj_id)
+			if is_instance_valid(copy):
+				copy.visible = false
+				if gone:
+					copy.queue_free()
+			if gone:
+				held.erase(obj_id)
+
+
+## A roamer's "!" stands over its upright copy; the original would lie on the ground with the old sprite.
+func _mirror_mark(obj_id: int, mark: Label, bb: Sprite2D, tex_h: float, z: int) -> void:
+	if mark == null:
+		return
+	mark.self_modulate.a = 0.0
+	var copy: Label = _billboard_marks.get(obj_id) as Label
+	if not is_instance_valid(copy):
+		copy = Label.new()
+		copy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		copy.add_theme_constant_override("outline_size", 4)
+		copy.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		_player_overlay_layer.add_child(copy)
+		_billboard_marks[obj_id] = copy
+	copy.visible = mark.visible
+	if not mark.visible:
+		return
+	copy.text = mark.text
+	copy.add_theme_color_override("font_color", mark.get_theme_color("font_color"))
+	copy.add_theme_font_size_override("font_size", maxi(mark.get_theme_font_size("font_size"), 22))
+	copy.reset_size()
+	copy.z_index = z
+	copy.modulate.a = bb.modulate.a
+	copy.position = bb.position - Vector2(copy.size.x * 0.5, tex_h * bb.scale.y + copy.size.y)
 
 
 func cleanup() -> void:
@@ -569,6 +622,10 @@ func cleanup() -> void:
 		if is_instance_valid(_billboard_sprites[obj_id]):
 			_billboard_sprites[obj_id].queue_free()
 	_billboard_sprites.clear()
+	for obj_id in _billboard_marks:
+		if is_instance_valid(_billboard_marks[obj_id]):
+			_billboard_marks[obj_id].queue_free()
+	_billboard_marks.clear()
 	if _mode7_layer:
 		var overlay = _mode7_layer.get_node_or_null("Mode7Screen")
 		if overlay:
