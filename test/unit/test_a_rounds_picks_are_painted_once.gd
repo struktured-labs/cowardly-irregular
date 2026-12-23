@@ -120,3 +120,15 @@ func test_a_battle_that_left_is_not_painted() -> void:
 	remove_child(scene)
 	await get_tree().process_frame
 	assert_eq(scene.strips, 0, "a scene out of the tree has nothing to paint")
+
+
+func test_a_rebuild_never_holds_two_sets_of_rows() -> void:
+	var s: Array = await _stage(true)
+	var scene = s[0]
+	scene._update_turn_info()
+	var rows: VBoxContainer = scene.get_node("UI/CTBTimeline").find_child("Timeline", true, false)
+	var first: int = rows.get_child_count()
+	assert_gt(first, 1, "CONTROL: the strip has rows")
+	scene._update_turn_info()
+	assert_eq(rows.get_child_count(), first, "the old rows are out before the new ones go in")
+	assert_true(str(rows.get_child(0).name).begins_with("CTBEntryCard"), "so the new ones keep their names")
