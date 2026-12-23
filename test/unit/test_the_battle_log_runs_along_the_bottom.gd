@@ -165,9 +165,10 @@ func test_turbo_and_the_grind_console_show_no_strip() -> void:
 
 func test_many_lines_in_one_frame_are_drawn_once() -> void:
 	_state(false)
+	var before := _strip().shown_lines()
 	for i in 12:
 		_scene.log_message("hit %d" % i)
-	assert_eq(_strip().shown_lines(), [], "nothing is rebuilt per line")
+	assert_eq(_strip().shown_lines(), before, "nothing is rebuilt per line")
 	_strip().refresh()
 	assert_eq(_strip().shown_lines(), ["hit 9", "hit 10", "hit 11"], "one rebuild at the frame's end")
 
