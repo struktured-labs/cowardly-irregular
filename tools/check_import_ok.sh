@@ -141,7 +141,7 @@ handle_crash: Program crashed with signal 6'
         eval "body=\$$name"
         printf '%s\n' "$body" > "$lf"
         out="$("$self" "$lf" 134 100 2528 2>&1)"
-        if printf '%s' "$out" | grep -q 'UNIDENTIFIED' && ! printf '%s' "$out" | grep -qi 'known teardown crash'; then
+        if grep -q 'UNIDENTIFIED' <<<"$out" && ! grep -qi 'known teardown crash' <<<"$out"; then
             pass=$((pass+1)); printf '  ok    %-44s names no crash\n' "label: ${name} verdict"
         else
             fail=$((fail+1)); printf '  FAIL  %-44s claims to identify the crash\n' "label: ${name} verdict"
@@ -151,7 +151,7 @@ handle_crash: Program crashed with signal 6'
     # ...and the label assertion must be able to FAIL, or it is the vacuous pass it exists to
     # prevent. Run the exact predicate over the wording this fix replaced.
     local OLDMSG="[import] exit 134, but 'reimport: end' is present — known teardown crash, tolerated (2528 files)"
-    if printf '%s' "$OLDMSG" | grep -q 'UNIDENTIFIED' && ! printf '%s' "$OLDMSG" | grep -qi 'known teardown crash'; then
+    if grep -q 'UNIDENTIFIED' <<<"$OLDMSG" && ! grep -qi 'known teardown crash' <<<"$OLDMSG"; then
         fail=$((fail+1)); printf '  FAIL  %-44s predicate passed the OLD wording\n' "label control fires"
     else
         pass=$((pass+1)); printf '  ok    %-44s rejects the OLD wording\n' "label control fires"

@@ -136,7 +136,8 @@ for t in ${TREES[@]+"${TREES[@]}"}; do
   # and the path on ONE line" scored 5 of an actual ~15 and was too weak to be useful.
   DIRECT=0
   for _f in "${L[@]}"; do
-    grep -oE "\"res://$t[^\"]*\"" "$_f" 2>/dev/null | grep -qvE '\.gd"$' && DIRECT=$((DIRECT+1))
+    _hits="$(grep -oE "\"res://$t[^\"]*\"" "$_f" 2>/dev/null || true)"
+    [ -n "$_hits" ] && grep -qvE '\.gd"$' <<<"$_hits" && DIRECT=$((DIRECT+1))
   done
   # ⚠️ "N guards walk res://$t" IS A PARSED CONTRACT, not prose: test_the_pre_ready_sweep_derives_each_leg
   # finds that phrase and reads the number immediately before it. Rewording the line to "N guards
