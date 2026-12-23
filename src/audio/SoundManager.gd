@@ -202,6 +202,8 @@ static var _sfx_manifest_loaded: bool = false
 # Reuse streams across plays. Bound retention on memory-constrained TVs.
 static var _sfx_stream_cache: Dictionary = {}
 const ANDROID_SFX_CACHE_LIMIT := 96
+## Streams kept at once; 0 = all of them (desktop, web).
+static var _sfx_cache_limit: int = ANDROID_SFX_CACHE_LIMIT if OS.has_feature("android") else 0
 
 # Per-key cooldown timestamps to prevent SFX pileup at high battle speeds
 var _sfx_cooldowns: Dictionary = {}
@@ -1139,11 +1141,18 @@ static func _load_sfx_manifest() -> void:
 
 
 static func _cache_sfx(key: String, stream: AudioStream) -> void:
-	# Only called on misses. Dictionary order is insertion order. Active
-	# players retain their own streams when the oldest cache entry expires.
-	if OS.has_feature("android") and _sfx_stream_cache.size() >= ANDROID_SFX_CACHE_LIMIT:
+	# Dictionary order is insertion order, so the first key is the one unused longest. Active players retain their own streams when it goes.
+	if _sfx_cache_limit > 0 and _sfx_stream_cache.size() >= _sfx_cache_limit:
 		_sfx_stream_cache.erase(_sfx_stream_cache.keys()[0])
 	_sfx_stream_cache[key] = stream
+
+
+## A played cue moves to the back of the queue: voiced lines, each heard once, used to push out the menu and footstep cues heard all the time.
+static func _sfx_used(key: String) -> void:
+	if _sfx_cache_limit > 0:
+		var stream = _sfx_stream_cache[key]
+		_sfx_stream_cache.erase(key)
+		_sfx_stream_cache[key] = stream
 
 
 func _try_play_sfx_from_manifest(player: AudioStreamPlayer, sound_key: String, volume_db_override: float = NAN, pitch_scale: float = 1.0, pitch_jitter: bool = true) -> bool:
@@ -1200,6 +1209,7 @@ func _try_play_sfx_from_manifest(player: AudioStreamPlayer, sound_key: String, v
 
 	# Check stream cache first
 	if _sfx_stream_cache.has(resolved_key):
+		_sfx_used(resolved_key)
 		var cached_stream = _sfx_stream_cache[resolved_key]
 		if cached_stream:
 			player.stream = cached_stream
