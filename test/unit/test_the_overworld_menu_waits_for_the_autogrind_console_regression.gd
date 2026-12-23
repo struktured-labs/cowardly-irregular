@@ -73,3 +73,21 @@ func test_y_on_the_map_still_opens_the_overworld_menu() -> void:
 	await _press_y()
 	assert_true(_gl._overworld_menu != null and is_instance_valid(_gl._overworld_menu),
 		"CONTROL: with no console open, Y must still open the overworld menu, or the arm above proves nothing")
+
+
+## The TV remote's Back is Escape. GameLoop swallowed it while the console was up, so the options ring never heard it.
+func test_escape_closes_the_consoles_ring_and_only_the_ring() -> void:
+	_gl._open_autogrind_ui()
+	await wait_frames(3)
+	var ui: Node = _gl._autogrind_ui
+	ui._open_options_ring()
+	await wait_frames(2)
+	assert_true(is_instance_valid(ui._options_ring), "CONTROL: the ring is open")
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	get_viewport().push_input(esc)
+	await wait_frames(2)
+	assert_true(ui._options_ring == null or not is_instance_valid(ui._options_ring), "Escape must close the ring")
+	assert_true(_gl._autogrind_ui_open(), "and leave the console up")
+	assert_true(_gl._overworld_menu == null or not is_instance_valid(_gl._overworld_menu), "and open no menu over it")

@@ -2497,7 +2497,7 @@ const HINT_KEYBOARD_TEXT := "[Q] Defer  ·  [W] Advance  ·  [`] Speed  ·  [Y] 
 ## bar since 2026-10-12 (struktured): it is the cheapest control in the battle and it appeared only
 ## on the How to Play screen, so a player who never opened that screen never learned it existed.
 static func repeat_hint() -> String:
-	if Input.get_connected_joypads().is_empty():
+	if RealPads.none():
 		return "Y"
 	if not InputProfileManager:
 		return "Y"
@@ -2508,7 +2508,7 @@ static func repeat_hint() -> String:
 ## The Speed token alone, for callers that need it outside the bar. Speed is raw JOY_BUTTON_Y with
 ## no InputMap action, so hint_for_action cannot reach it — this is the one place that knows.
 static func speed_hint() -> String:
-	if Input.get_connected_joypads().is_empty():
+	if RealPads.none():
 		return "the %s key" % speed_key_label()
 	if not InputProfileManager:
 		return "X"
@@ -2555,12 +2555,23 @@ static func _keyboard_hint_text() -> String:
 	return "[%s] Defer  ·  [%s] Advance  ·  [%s] Speed  ·  [Y] Repeat  ·  [%s] Auto  ·  [F5] Rules  ·  [%s] Log" % [defer, adv, speed_key_label(), auto, log_key]
 
 
+## Android TV with no pad: the remote has OK, Back and a d-pad, so Right queues the highlighted action (nothing else on it could).
+static func remote_only() -> bool:
+	return KeyLabel.remote_only()
+
+
+## What a remote calls Advance in battle. Not a KeyLabel name: elsewhere battle_advance pages, and Right does not.
+const REMOTE_ADVANCE := "Right"
+
+
 static func hint_text() -> String:
+	if remote_only():
+		return "[%s] Choose  ·  [%s] Advance  ·  [%s] Undo" % [KeyLabel.first_key("ui_accept", "OK"), REMOTE_ADVANCE, KeyLabel.first_key("ui_cancel", "Back")]
 	# NO PAD = KEYBOARD VOCABULARY. Measured 2026-09-11: with zero pads this returned
 	# "Ⓨ Speed · [Select] Auto" — a pad glyph and a pad button, neither of which exists on a
 	# keyboard. The real keys are ` and Tab. face_glyph_for_index falls back to the xbox family
 	# rather than "?", so the HINT_DEFAULT_TEXT path never ran and the [X] literal was moot.
-	if Input.get_connected_joypads().is_empty():
+	if RealPads.none():
 		return _keyboard_hint_text()
 	if not InputProfileManager:
 		return HINT_DEFAULT_TEXT
@@ -2724,7 +2735,9 @@ func _update_hint_bar() -> void:
 		# HOLD/tap use battle_defer — derived, since a bare letter names one input only; Xbox calls it
 		# LB and PlayStation L1, so the bare letter was right on one family only.
 		var g_l: String = InputProfileManager.hint_for_action("battle_defer")
-		if n >= root._max_queue_size:
+		if remote_only():
+			label.text = "%s %s  ·  %s Undo  ·  queued %d/%d%s" % [g_ok, "Commit" if n >= root._max_queue_size else "Add+Commit", g_no, n, root._max_queue_size, " FULL" if n >= root._max_queue_size else ""]
+		elif n >= root._max_queue_size:
 			# FULL (work order 2026-09-14): Confirm now commits exactly the queue, so "Add" would be false.
 			label.text = "%s Commit  ·  tap %s/%s Undo  ·  queued %d/%d FULL" % [g_ok, g_l, g_no, n, root._max_queue_size]
 		else:
@@ -2888,6 +2901,10 @@ func _input(event: InputEvent) -> void:
 		if _zoomed and (event.is_action_pressed("ui_accept") or event.is_action_pressed("battle_advance")) and not event.is_echo():
 			get_viewport().set_input_as_handled()
 			return
+		# On a TV remote Right may act on the row (Advance), so it is inert here too.
+		if _zoomed and KeyLabel.remote_pressed(event, KEY_RIGHT):
+			get_viewport().set_input_as_handled()
+			return
 		if _zoomed and event.is_action_pressed("ui_cancel") and not event.is_echo():
 			_toggle_zoom()
 			get_viewport().set_input_as_handled()
@@ -3004,6 +3021,10 @@ func _input(event: InputEvent) -> void:
 			force_close()
 		elif is_root_menu:
 			_refuse_go_back()
+		get_viewport().set_input_as_handled()
+
+	elif battle_mode and KeyLabel.remote_pressed(event, KEY_RIGHT):
+		_handle_advance_input()
 		get_viewport().set_input_as_handled()
 
 	# Left confirms and Right goes back on a left-expanding menu, swapped if it expands right. Off unless opted in; the press is still consumed.

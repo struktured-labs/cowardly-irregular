@@ -118,7 +118,7 @@ func test_the_guard_only_blocks_when_there_is_no_pad() -> void:
 	# The guard's ONLY condition is the pad list; nothing else can make it refuse.
 	var src := _code_only(CONTROLS_MENU, "func _needs_a_pad")
 	var body := _func_body(src, "func _needs_a_pad")
-	assert_true(body.find("Input.get_connected_joypads().is_empty()") > -1,
+	assert_true(body.find("RealPads.none()") > -1,
 		"the guard must key on the PAD LIST and nothing else — an autoload or profile check here " +
 		"would be the bucket-4 shape this lane swept in .318")
 	assert_eq(body.find("active_profile"), -1,
@@ -131,7 +131,7 @@ func test_the_guard_only_blocks_when_there_is_no_pad() -> void:
 func test_the_mapping_walk_still_guards_too() -> void:
 	var src := _code_only(CONTROLS_MENU, "func _start_pad_mapping")
 	var body := _func_body(src, "func _start_pad_mapping")
-	assert_true(body.find("get_connected_joypads") > -1,
+	assert_true(body.find("RealPads.ids()") > -1,
 		"the mapping walk is where this guard came from — all three pad-only flows check now")
 
 
