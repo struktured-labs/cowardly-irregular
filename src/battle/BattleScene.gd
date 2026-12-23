@@ -1225,20 +1225,36 @@ var _party_lift: Array[float] = []
 
 func _seat_above_the_log(n: int) -> void:
 	_party_lift.clear()
-	if _log_strip == null or not is_instance_valid(_log_strip) or not _log_strip_is_wanted():
-		return
 	var ys := _formation_ys(n, -1)
-	var span: float = ys.max() - ys.min()
-	var over: float = ys.max() + PARTY_FEET_BELOW_SLOT - (_log_strip.highest_top() - LOG_STRIP_FEET_GAP)
-	if over <= 0.0 or span <= 0.0:
+	if n == 0 or ys.max() <= ys.min():
 		return
-	var keep: float = 1.0 - over / span
+	var top: float = maxf(ys.min(), _highest_seat())
+	var low: float = maxf(ys.max(), top)
+	if _log_strip != null and is_instance_valid(_log_strip) and _log_strip_is_wanted():
+		low = minf(ys.max(), _log_strip.highest_top() - LOG_STRIP_FEET_GAP - PARTY_FEET_BELOW_SLOT)
+	if is_equal_approx(top, ys.min()) and low >= ys.max():
+		return
+	var keep: float = (low - top) / (ys.max() - ys.min())
 	for i in range(2, n):
 		var apart: float = absf(ys[i] - ys[i - 2])
 		if apart > 0.0:
 			keep = maxf(keep, minf(1.0, SAME_RANK_MIN_Y / apart))
+	## Room is short at both ends: the head gives way before the feet.
+	top = minf(top, low - keep * (ys.max() - ys.min())) if low < ys.max() else top
+	top = maxf(top, ys.min())
 	for y in ys:
-		_party_lift.append((y - ys.min()) * (1.0 - keep))
+		_party_lift.append(y - (top + (y - ys.min()) * keep))
+
+
+## The highest slot whose member still shows a face under the round line (Spread seated the Fighter with his head behind it, cowir-music).
+const HEAD_ROOM := 4.0
+
+func _highest_seat() -> float:
+	var banner: Rect2 = reserved_rect()
+	if not banner.has_area() or party_sprite_nodes.is_empty() or not is_instance_valid(party_sprite_nodes[0]):
+		return -INF
+	var figure: Rect2 = AdvanceAuraClass.figure_rect_in_sprite(party_sprite_nodes[0], &"idle")
+	return banner.end.y + HEAD_ROOM + figure.size.y - PARTY_FEET_BELOW_SLOT
 
 
 func _formation_ys(n: int, formation: int) -> Array:
