@@ -34,6 +34,7 @@ func setup(parent: Node, player: Node2D, points: Array[Vector2], clear_flags: Ar
 	_vignette.color = Color(0.8, 0.05, 0.05, 0.0)
 	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.add_child(_vignette)
+	ScreenTint.skip_unseen(_vignette)
 
 
 ## A point stops warning once its boss falls; read live so a cleared cave goes quiet without a scene rebuild.
@@ -73,3 +74,4 @@ func process(delta: float) -> void:
 	else:
 		_vignette.color.a = 0.0
 		_pulse_timer = 0.0
+	ScreenTint.skip_unseen(_vignette)

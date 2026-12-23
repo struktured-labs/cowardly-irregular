@@ -343,6 +343,7 @@ func _setup_effects() -> void:
 	_glitch_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_glitch_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(_glitch_overlay)
+	ScreenTint.skip_unseen(_glitch_overlay)
 
 	_glitch_interval = randf_range(15.0, 20.0)
 
@@ -382,6 +383,7 @@ func _process(delta: float) -> void:
 			_glitch_phase = 0
 			_glitch_timer = 0.0
 			_glitch_interval = randf_range(15.0, 20.0)
+	ScreenTint.skip_unseen(_glitch_overlay)
 	if player:
 		if _zone_particles:
 			_zone_particles.update_position(player.position)
@@ -648,7 +650,14 @@ func _setup_transition_collision(trans: Area2D, size: Vector2) -> void:
 	trans.add_child(collision)
 
 
+## Chapter 5 fades this world to white, then it is still here when you come back. Read when the map is built.
+func _world_faded_out() -> bool:
+	var gs = get_node_or_null("/root/GameState")
+	return gs != null and gs.is_story_flag_set("world5_complete")
+
+
 func _setup_npcs() -> void:
+	var _after_the_white_out := _world_faded_out()
 	# === User-7734 (forgotten their name, goes by ID) ===
 	var user = _create_npc("User-7734", "villager", Vector2(30 * MAP_SCALE * TILE_SIZE, 17 * MAP_SCALE * TILE_SIZE), [
 		"My name? It's... I think it starts with... no. I'm User-7734.",
@@ -686,12 +695,19 @@ func _setup_npcs() -> void:
 	npcs.add_child(glitch)
 
 	# === SysAdmin-Poet (secretly writes poetry in log files) ===
-	var sysadmin = _create_npc("root@localhost", "guard", Vector2(14 * MAP_SCALE * TILE_SIZE, 6 * MAP_SCALE * TILE_SIZE), [
+	var _sysadmin_pre := [
 		"Just doing routine maintenance. Nothing to see in the log files.",
 		"I write... notes. Technical notes. 'The servers hum a lullaby / of data born to never die.'",
 		"Poetry is just compression with loss. And beauty IS the information you lose.",
 		"If they find out I'm using 0.003% of disk for haiku, I'll be reformatted."
-	])
+	]
+	var _sysadmin_post := [
+		"Something faded the whole layer to white, then restored it. No ticket. No operator. I read the log twice.",
+		"It put everything back exactly where it was, except my haiku. Those are at the top of the file now.",
+		"Nobody's coming to reformat me. I'm up to 0.004% of disk. I feel reckless.",
+		"'The servers went white. / Somebody put them all back. / The fans sound surprised.'",
+	]
+	var sysadmin = _create_npc("root@localhost", "guard", Vector2(14 * MAP_SCALE * TILE_SIZE, 6 * MAP_SCALE * TILE_SIZE), _sysadmin_post if _after_the_white_out else _sysadmin_pre)
 	npcs.add_child(sysadmin)
 
 	# === NULL (child who still asks 'why?') ===
@@ -713,12 +729,19 @@ func _setup_npcs() -> void:
 	npcs.add_child(aria)
 
 	# === Throughput (the system's cheerful propaganda terminal) ===
-	var throughput = _create_npc("THROUGHPUT", "villager", Vector2(27 * MAP_SCALE * TILE_SIZE, 12 * MAP_SCALE * TILE_SIZE), [
+	var _throughput_pre := [
 		"Welcome to Sector 4! Current uptime: 12,847 cycles. Current happiness: OPTIMAL.",
 		"Reminder: unauthorized emotional processing will result in defragmentation.",
 		"Fun fact: the word 'fun' has been deprecated. Please use 'engagement metric.'",
 		"System notice: if you are reading this, your attention has been monetized. Thank you!"
-	])
+	]
+	var _throughput_post := [
+		"Welcome to Sector 4! Current uptime: 1 cycle. Current happiness: nobody has said.",
+		"Reminder: there is no reminder. The field came through blank. Please enjoy the field.",
+		"Fun fact: the word 'fun' is back. Nobody approved it. It was just there this morning.",
+		"System notice: if you are reading this, thank you. That is the whole notice.",
+	]
+	var throughput = _create_npc("THROUGHPUT", "villager", Vector2(27 * MAP_SCALE * TILE_SIZE, 12 * MAP_SCALE * TILE_SIZE), _throughput_post if _after_the_white_out else _throughput_pre)
 	npcs.add_child(throughput)
 
 

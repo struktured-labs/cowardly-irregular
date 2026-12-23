@@ -224,7 +224,7 @@ func _scroll_preview_by(dy: float) -> bool:
 
 ## The pad's word for the stick is the same on every family; the keys come from the engine, never typed.
 func _scroll_hint_text() -> String:
-	if not Input.get_connected_joypads().is_empty():
+	if not RealPads.none():
 		return "R-Stick"
 	return "%s/%s" % [OS.get_keycode_string(KEY_PAGEUP), OS.get_keycode_string(KEY_PAGEDOWN)]
 
