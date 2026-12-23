@@ -30,6 +30,7 @@
 # voice bubble's hold time is the clip's get_length() (BattleSpeechBubble.gd), so this tool
 # refuses any output that does not decode with an EMPTY stderr — see the gate below.
 #
+# Usage: tools/make_web_voice.sh --selftest  the cache and its record, on three real clips
 # Usage: tools/make_web_voice.sh <kbps> <sample_rate_hz>
 #   Prints the tier dir on its LAST stdout line, so a caller never re-derives the path.
 set -euo pipefail
@@ -43,6 +44,42 @@ _corpus() {
 if [ "${1:-}" = "--list" ]; then
     [ -d "$SRC_DIR" ] || { echo "[web-voice] no $SRC_DIR — wrong cwd?" >&2; exit 2; }
     _corpus; exit 0
+fi
+
+if [ "${1:-}" = "--selftest" ]; then
+    # A COPY of this script in a fake project with three real clips, real ffmpeg and its own cache.
+    # Gate 1 is the real check behind a wrapper that leaves a mark, so "was it decoded?" is counted.
+    mkdir -p tmp; T="$(mktemp -d "$PWD/tmp/voice_selftest.XXXXXX")"; trap 'rm -rf "$T"' EXIT
+    fails=0
+    ok() { if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FAIL $1 (got '$2', want '$3')"; fails=$((fails+1)); fi; }
+    mkdir -p "$T/p/tools" "$T/p/$SRC_DIR"
+    cp tools/make_web_voice.sh "$T/p/tools/"; cp tools/check_audio_decodes.sh "$T/p/tools/real_gate.sh"
+    printf '#!/usr/bin/env bash\necho x >> "%s/decoded"\nexec "$(dirname "$0")/real_gate.sh" "$@"\n' "$T" > "$T/p/tools/check_audio_decodes.sh"
+    chmod +x "$T"/p/tools/*.sh
+    for n in voice_a voice_b boss_line_c; do
+        ffmpeg -nostdin -v error -f lavfi -i "sine=frequency=300:duration=1" -ac 1 -ar 44100 -c:a libvorbis -b:a 96k "$T/p/$SRC_DIR/$n.ogg"
+    done
+    go() { rm -f "$T/decoded"; r=0; WEB_AUDIO_CACHE="$T/cache" bash "$T/p/tools/make_web_voice.sh" 32 24000 > "$T/out" 2>&1 || r=$?; }
+    said() { if command grep -q "$1" "$T/out"; then echo yes; else echo no; fi; }
+    marks() { if [ -f "$T/decoded" ]; then echo decoded; else echo "not decoded"; fi; }
+    cached() { ls -d "$T"/cache/voice_32k_24000_*; }
+    go; ok "a first run encodes and decodes" "$r $(said 'cache miss') $(marks)" "0 yes decoded"
+    ok "...and records one checksum per clip" "$(cat "$(cached)"/VERIFIED_* | wc -l)" 3
+    go; ok "an untouched cached tier is not decoded again" "$r $(said 'restored 3') $(marks)" "0 yes not decoded"
+    ok "...says so, in the line a publish log is read for" "$(said '\[audio-decode\] not repeated: 3 clip')" yes
+    ok "...ends on the tier dir, which holds only clips" "$(tail -1 "$T/out") $(find "$T/p/tmp/web_audio/voice_32k_24000" -type f ! -name '*.ogg' | wc -l)" "tmp/web_audio/voice_32k_24000 0"
+    f="$(cached)/voice_b.ogg"; head -c 2000 "$f" > "$T/short"; cp "$T/short" "$f"
+    go; ok "a clip cut short in the cache is re-encoded and decoded" "$r $(said 'no longer matches') $(said 'cache miss') $(marks)" "0 yes yes decoded"
+    ok "...and the cache is whole again" "$(cmp -s "$T/short" "$(cached)/voice_b.ogg" && echo short || echo whole)" whole
+    v="$(ls "$(cached)"/VERIFIED_*)"; head -2 "$v" > "$T/two"; cp "$T/two" "$v"
+    go; ok "a record that misses a clip is not believed" "$r $(marks)" "0 decoded"
+    echo '# a stricter gate' >> "$T/p/tools/check_audio_decodes.sh"
+    go; ok "a changed gate judges a cached tier afresh" "$r $(said 'restored 3') $(marks)" "0 yes decoded"
+    go; ok "...once" "$r $(marks)" "0 not decoded"
+    printf '#!/usr/bin/env bash\nexit 1\n' > "$T/p/tools/check_audio_decodes.sh"; rm -rf "$T/cache"
+    go; ok "a tier that fails a gate is refused and leaves no record" "$r $(find "$T/cache" -name 'VERIFIED_*' 2>/dev/null | wc -l)" "4 0"
+    [ "$fails" -eq 0 ] || { echo "SELFTEST FAILED: $fails"; exit 1; }
+    echo "selftest: all arms as expected"; exit 0
 fi
 
 KBPS="${1:-}"
@@ -83,8 +120,26 @@ _key="$( { echo "$_ENCODE_SIG"; printf '%s\n' "${SRCS[@]}" \
         | while read -r _f; do printf '%s %s\n' "$(basename "$_f")" "$(md5sum < "$_f" | cut -d' ' -f1)"; done; } \
         | md5sum | cut -d' ' -f1)"
 _CACHE_DIR="${_CACHE_ROOT}/voice_${KBPS}k_${AR}_${_key}"
+# ── A TIER THAT PASSED BOTH GATES IS VOUCHED FOR BY CHECKSUM, not decoded again ──────────────
+# Both gates decode all ~3,200 clips, minutes on a busy box, on every publish and every APK, though
+# a cached tier is the same bytes that already passed. The vouch is the sha256 of every clip AS
+# CHECKED, written only after both gates pass; a restore is believed only when every byte still
+# matches. Its name carries a hash of both gates' code, so a changed gate judges every tier afresh.
+_GATES="$(cat "$0" "$(dirname "$0")/check_audio_decodes.sh" | sha256sum | cut -c1-16)"
+_VOUCH="$_CACHE_DIR/VERIFIED_${_GATES}"
+_VERIFIED=0
 if [ -d "$_CACHE_DIR" ] && [ "$(find "$_CACHE_DIR" -name '*.ogg' | wc -l)" -eq "$TOTAL" ]; then
-    cp -a "$_CACHE_DIR/." "$OUT_DIR/"
+    cp -a "$_CACHE_DIR"/*.ogg "$OUT_DIR/"
+    if [ -s "$_VOUCH" ]; then
+        if [ "$(wc -l < "$_VOUCH")" -eq "$TOTAL" ] && ( cd "$OUT_DIR" && sha256sum -c - ) < "$_VOUCH" >/dev/null 2>&1; then
+            _VERIFIED=1
+        else
+            echo "[web-voice] the cached tier no longer matches what was checked — discarding it" >&2
+            rm -rf "$_CACHE_DIR" "$OUT_DIR"; mkdir -p "$OUT_DIR"
+        fi
+    fi
+fi
+if [ -d "$_CACHE_DIR" ] && [ "$(find "$OUT_DIR" -name '*.ogg' | wc -l)" -eq "$TOTAL" ]; then
     echo "[web-voice] restored ${TOTAL} clip(s) from the cache — no re-encode"
 else
     echo "[web-voice] cache miss (voice_${KBPS}k_${AR}_${_key:0:8}) — encoding"
@@ -104,34 +159,42 @@ done
 OUT_N=$(find "$OUT_DIR" -name '*.ogg' | wc -l)
 [ "$OUT_N" -eq "$TOTAL" ] || { echo "[web-voice] tier holds ${OUT_N} clips, masters ${TOTAL} — aborting" >&2; exit 3; }
 
-# ── GATE 1: DECODED LENGTH MATCHES THE MASTER (the music tier's gate, reused) ─────────────────
-# A truncated ogg decodes with exit 0 and no stderr; this compares full decoded length against
-# the master's, and it runs on the cache-restore path too, above the cache write.
-"$(dirname "$0")/check_audio_decodes.sh" "$OUT_DIR" "$SRC_DIR" || {
-    echo "[web-voice] tier failed the decode gate — NOT caching, NOT publishing" >&2
-    exit 4
+run_gates() {
+    # ── GATE 1: DECODED LENGTH MATCHES THE MASTER (the music tier's gate, reused) ─────────────────
+    # A truncated ogg decodes with exit 0 and no stderr; this compares full decoded length against
+    # the master's, and it runs on the cache-restore path too, above the cache write.
+    "$(dirname "$0")/check_audio_decodes.sh" "$OUT_DIR" "$SRC_DIR" || {
+        echo "[web-voice] tier failed the decode gate — NOT caching, NOT publishing" >&2
+        exit 4
+    }
+
+    # ── GATE 2: EVERY CLIP DECODES WITH AN EMPTY STDERR ──────────────────────────────────────────
+    # Stricter than gate 1, and specific to what this encode was measured to do: 11-13 of 211 clips
+    # at 32k/48 kbps and 48k/48 kbps carry non-monotonic granule positions that decode "fine" (exit 0,
+    # length within tolerance) while ffmpeg complains. The masters and both 24 kHz settings have zero.
+    # A clean master that encodes dirty is this tool's defect, so it refuses the tier rather than ship it.
+    _dirty=0
+    for out in "$OUT_DIR"/*.ogg; do
+        _err="$(ffmpeg -nostdin -v error -i "$out" -f null - 2>&1 || echo "EXIT $?")"
+        if [ -n "$_err" ]; then
+            _dirty=$(( _dirty + 1 ))
+            if [ "$_dirty" -le 5 ]; then
+                echo "[web-voice]   dirty decode: $(basename "$out") :: ${_err:0:140}" >&2
+            fi
+        fi
+    done
+    if [ "$_dirty" -gt 0 ]; then
+        echo "[web-voice] ⛔ BLOCKED: ${_dirty}/${TOTAL} clip(s) decode with warnings at ${KBPS}k/${AR} Hz." >&2
+        echo "[web-voice]   The masters decode clean, so the ENCODE introduced it. Pick another setting" >&2
+        echo "[web-voice]   (both 24 kHz settings measured 0/211) — NOT caching, NOT publishing." >&2
+        exit 4
+    fi
 }
 
-# ── GATE 2: EVERY CLIP DECODES WITH AN EMPTY STDERR ──────────────────────────────────────────
-# Stricter than gate 1, and specific to what this encode was measured to do: 11-13 of 211 clips
-# at 32k/48 kbps and 48k/48 kbps carry non-monotonic granule positions that decode "fine" (exit 0,
-# length within tolerance) while ffmpeg complains. The masters and both 24 kHz settings have zero.
-# A clean master that encodes dirty is this tool's defect, so it refuses the tier rather than ship it.
-_dirty=0
-for out in "$OUT_DIR"/*.ogg; do
-    _err="$(ffmpeg -nostdin -v error -i "$out" -f null - 2>&1 || echo "EXIT $?")"
-    if [ -n "$_err" ]; then
-        _dirty=$(( _dirty + 1 ))
-        if [ "$_dirty" -le 5 ]; then
-            echo "[web-voice]   dirty decode: $(basename "$out") :: ${_err:0:140}" >&2
-        fi
-    fi
-done
-if [ "$_dirty" -gt 0 ]; then
-    echo "[web-voice] ⛔ BLOCKED: ${_dirty}/${TOTAL} clip(s) decode with warnings at ${KBPS}k/${AR} Hz." >&2
-    echo "[web-voice]   The masters decode clean, so the ENCODE introduced it. Pick another setting" >&2
-    echo "[web-voice]   (both 24 kHz settings measured 0/211) — NOT caching, NOT publishing." >&2
-    exit 4
+if [ "$_VERIFIED" -eq 1 ]; then
+    echo "[audio-decode] not repeated: ${TOTAL} clip(s) match the sha256 recorded when this tier passed both gates ($(date -r "$_VOUCH" +%F))"
+else
+    run_gates
 fi
 
 if [ ! -d "$_CACHE_DIR" ]; then
@@ -142,6 +205,11 @@ if [ ! -d "$_CACHE_DIR" ]; then
     ls -1dt "${_CACHE_ROOT}/voice_"* 2>/dev/null | tail -n +4 | while read -r _old; do
         rm -rf "$_old" && echo "[web-voice] pruned an older cached voice tier: $(basename "$_old")"
     done
+fi
+# From OUT_DIR, the bytes the gates judged: a short copy into the cache then fails its next restore.
+if [ "$_VERIFIED" -eq 0 ] && [ -d "$_CACHE_DIR" ]; then
+    ( cd "$OUT_DIR" && sha256sum -- *.ogg ) > "$_VOUCH.part" && mv "$_VOUCH.part" "$_VOUCH" \
+        || { rm -f "$_VOUCH.part"; echo "[web-voice] note: could not record the check — the next run decodes again" >&2; }
 fi
 
 python3 - "$src_bytes" "$out_bytes" "$TOTAL" <<'EOF'
