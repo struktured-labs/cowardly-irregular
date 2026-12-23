@@ -61,8 +61,8 @@ static func _keys(action: String, fallback: String) -> String:
 ## (Q vs L), so one row naming one key taught the wrong one for whichever half you were reading.
 static func _bound_rows() -> String:
 	return "%-17s %-17s R-Click          [color=lime]Open the menu — party, items, quests, save[/color]\n" % [
-		_face_cell(OverworldMenu.FIELD_MENU_ACTION, "North"),
-		"%s / Escape" % _keys(OverworldMenu.FIELD_MENU_ACTION, OS.get_keycode_string(OverworldMenu.TOGGLE_KEY))] \
+		_face_cell(FieldMenuKey.FIELD_MENU_ACTION, "North"),
+		"%s / Escape" % _keys(FieldMenuKey.FIELD_MENU_ACTION, OS.get_keycode_string(FieldMenuKey.TOGGLE_KEY))] \
 		+ "%-17s %-17s —                [color=lime]Run — hold to move 1.7x faster[/color]\n" % [
 			_face_cell("dash", "West"), _keys("dash", "Shift")] \
 		+ "%-17s %-17s —                Zoom in on an ability (in an ability menu)\n" % [
