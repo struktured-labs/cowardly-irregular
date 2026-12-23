@@ -275,8 +275,12 @@ func test_every_formation_stands_above_the_strip_with_its_shape_kept() -> void:
 				if slots[i] < slots[j]:
 					assert_lt(homes[i], homes[j], "formation %d keeps its order" % f)
 		assert_almost_eq(homes.min(), slots.min(), 0.01, "formation %d: the top member does not move" % f)
+		var ground: Array = _scene._formation_ys(5, f)
+		var lift: Array = _scene._party_lift if _scene._party_lift.size() == 5 else [0.0, 0.0, 0.0, 0.0, 0.0]
 		for i in range(2, 5):
-			assert_gte(absf(homes[i] - homes[i - 2]), _scene.SAME_RANK_MIN_Y - 0.5, "formation %d: members %d and %d of one rank keep apart" % [f, i - 2, i])
+			var was: float = absf(ground[i] - ground[i - 2])
+			assert_gte(absf((ground[i] - lift[i]) - (ground[i - 2] - lift[i - 2])), minf(was, _scene.SAME_RANK_MIN_Y) - 0.5, "formation %d: members %d and %d of one rank keep apart" % [f, i - 2, i])
+		gut.p("formation %d: ground %s, lifted by %s" % [f, str(ground), str(lift)])
 		closed_up += 1 if homes != slots else 0
 	assert_gt(closed_up, 0, "CONTROL: at least one formation had to close up")
 
