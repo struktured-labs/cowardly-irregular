@@ -44,14 +44,14 @@
     },
     {
       "step": 2,
-      "description": "Read the stack frames like a flipbook — carefully, without touching.",
+      "description": "Read the stack beside the Firewall Attendant like a flipbook, without touching.",
       "type": "custom",
       "required_flag": "quest_world5_termination_condition_stack_read",
       "flag_on_complete": "quest_world5_termination_condition_stack_read"
     },
     {
       "step": 3,
-      "description": "Compose and send a termination signal — the content is yours to choose.",
+      "description": "Answer the stack through the Firewall Attendant. What it says is yours to choose.",
       "type": "custom",
       "required_flag": "quest_world5_termination_condition_signal_sent",
       "flag_on_complete": "quest_world5_termination_condition_signal_sent",

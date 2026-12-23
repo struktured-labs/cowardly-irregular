@@ -173,3 +173,35 @@ func test_every_quest_file_is_named_and_loaded_in_folder_order() -> void:
 	assert_eq(Array(script.get_script_constant_map().get("QUEST_FILES", [])), on_disk, "QUEST_FILES names every file in data/quests, in order")
 	assert_eq(QuestSystem.get_all_ids().size(), on_disk.size(), "every named quest loads")
 	assert_false(FileAccess.get_file_as_string("res://src/quests/QuestSystem.gd").contains("DirAccess"), "QuestSystem never lists a folder")
+
+
+## Examine points have no marker and the objective arrow follows the main story, so the objective text is the only thing that says where. 2026-12-23.
+const PLACED_STEPS := {
+	"world1_untested_edge": {2: "Scriptura"},
+	"world2_acceptable_variance": {2: "Gerald's lawn", 4: "Community Center"},
+	"world2_fine_print": {2: "mail carrier", 3: "Community Center"},
+	"world2_forms_in_triplicate": {2: "Community Center"},
+	"world3_delay_in_everything": {3: "supply depot"},
+	"world4_form_exception_alpha": {2: "Madame Orrery", 3: "maintenance tunnels"},
+	"world4_words_per_conversation": {3: "east yard"},
+	"world5_allocated_never_freed": {1: "south-west corner", 2: "process table", 3: "the district"},
+	"world5_long_way_around": {2: "Orrery_v5"},
+	"world5_mutual_exclusion": {2: "Race Condition"},
+	"world5_termination_condition": {2: "Firewall Attendant", 3: "Firewall Attendant"},
+}
+
+
+func test_a_step_with_no_marker_says_where_it_happens() -> void:
+	for qid in PLACED_STEPS:
+		var steps: Dictionary = PLACED_STEPS[qid]
+		var met: int = 0
+		for o in QuestSystem.get_quest(qid).get("objectives", []):
+			var step: int = int(o.get("step", 0))
+			if steps.has(step):
+				met += 1
+				assert_true(str(o.get("description", "")).contains(steps[step]), "%s step %d does not say where: '%s'" % [qid, step, o.get("description", "")])
+		assert_eq(met, steps.size(), "CONTROL: %s has the steps judged here" % qid)
+	## Step 2 is where the process table shows the name; step 3's choices may use it.
+	var leak: Array = QuestSystem.get_quest("world5_allocated_never_freed").get("objectives", [])
+	for i in 2:
+		assert_false(str(leak[i].get("description", "")).contains("remember_all"), "step %d names the function before the process table shows it" % (i + 1))
