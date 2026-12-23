@@ -271,6 +271,7 @@ func test_a_muse_appearance_uses_up_the_cameo() -> void:
 	BattleManager.player_party = [hero]
 	BattleManager.enemy_party = []
 	BattleManager._booked_how = ""
+	BattleManager.turbo_mode = false
 	BattleManager._book_muse("petition")
 	assert_true(MusicMechanics.roll_cameo(99, true, 0.0).is_empty(), "a petition answer this battle means no extra cameo on top")
 

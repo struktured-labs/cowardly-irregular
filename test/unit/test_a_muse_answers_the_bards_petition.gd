@@ -70,7 +70,7 @@ func _sing(singer_job: String, spell: String = "lullaby") -> Array:
 	var slime := _unit("Slime", "")
 	BattleManager.player_party.assign([singer, ally] as Array[Combatant])
 	BattleManager.enemy_party.assign([slime] as Array[Combatant])
-	BattleManager.turbo_mode = true
+	BattleManager.turbo_mode = false
 	BattleManager.current_state = BattleManager.BattleState.PROCESSING_ACTION
 	var ability: Dictionary = JobSystem.get_ability(spell)
 	await BattleManager._execute_ability_resolve(singer, spell, ability, str(ability.get("type", "song")), [slime])
@@ -212,6 +212,22 @@ func test_a_run_of_solos_is_one_appearance() -> void:
 		BattleManager.muse_lands(MuseSystem.muse(id))
 	assert_eq(_answers.map(func(a): return a[0]), ["glissy", "sforza"], "Glissy plays twice and hands over; each brings her effect once")
 	assert_true(foe.active_debuffs.any(func(b): return str(b.get("stat")) == "attack"), "Sforza rattles their swings")
+
+
+func test_nobody_comes_to_turbo_or_a_grind() -> void:
+	var was: bool = AutogrindSystem.is_grinding
+	watch_signals(BattleManager)
+	for fast in ["turbo", "grind"]:
+		_new_battle()
+		BattleManager.turbo_mode = fast == "turbo"
+		AutogrindSystem.is_grinding = fast == "grind"
+		BattleManager._book_muse("cameo")
+	BattleManager.turbo_mode = false
+	AutogrindSystem.is_grinding = was
+	assert_signal_emit_count(BattleManager, "muse_booked", 0, "she plays for someone who listens")
+	assert_false(MusicMechanics.a_muse_has_come(), "and nothing was spent")
+	BattleManager._book_muse("cameo")
+	assert_signal_emit_count(BattleManager, "muse_booked", 1, "CONTROL: played at a normal speed, she comes")
 
 
 func test_nobody_lands_uncalled_or_after_the_end() -> void:
