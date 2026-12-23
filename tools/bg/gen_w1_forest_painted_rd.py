@@ -20,7 +20,7 @@ from pathlib import Path
 from PIL import Image
 
 OUT = Path(__file__).resolve().parents[2] / "assets/battle_backdrops/layered/w1_forest"
-W, H, RAISE, FRAMES = 320, 180, 12, 3
+W, H, RAISE, FRAMES, FOOT = 320, 180, 12, 3, 44
 BAYER = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
 SHAFTS = ((118, 15, 0.45), (150, 22, 0.45), (196, 12, 0.45))  # x at the top, width, lean
 
@@ -32,9 +32,9 @@ def snes(c) -> tuple[int, int, int]:
 def deep(still: Image.Image) -> Image.Image:
     still = still.convert("RGB")
     out = Image.new("RGB", (W, H))
-    out.paste(still.crop((0, RAISE, W, H)), (0, 0))
-    foot = still.crop((0, H - RAISE, W, H)).transpose(Image.Transpose.FLIP_TOP_BOTTOM)  # behind the log strip
-    out.paste(foot, (0, H - RAISE))
+    out.paste(still.crop((0, RAISE, W, H - FOOT)), (0, 0))
+    foot = still.crop((0, H - FOOT, W, H)).resize((W, FOOT + RAISE), Image.Resampling.NEAREST)  # mostly behind the log strip
+    out.paste(foot, (0, H - FOOT - RAISE))
     return out.point(lambda v: v // 8 * 8)
 
 
