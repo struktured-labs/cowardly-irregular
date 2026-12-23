@@ -14,6 +14,8 @@ func _sm() -> Node:
 
 
 func before_each() -> void:
+	for id in MuseSystem.roster():
+		MuseCameo._frames[id] = null  # the banner alone; with a sheet the cue waits for her landing (test_a_muse_takes_the_stage)
 	SfxState.release_streams()
 	_scene = load("res://src/battle/BattleScene.gd").new()
 	add_child_autofree(_scene)
@@ -25,6 +27,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	MuseCameo._frames = {}
 	SfxState.release_streams()
 
 
