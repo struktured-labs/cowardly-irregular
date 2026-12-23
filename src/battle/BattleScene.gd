@@ -752,6 +752,8 @@ func _exit_tree() -> void:
 		BattleManager.battle_log_message.disconnect(_on_battle_log_message)
 	if BattleManager.has_signal("muse_answered") and BattleManager.muse_answered.is_connected(_on_muse_answered):
 		BattleManager.muse_answered.disconnect(_on_muse_answered)
+	if BattleManager.muse_booked.is_connected(_on_muse_booked):
+		BattleManager.muse_booked.disconnect(_on_muse_booked)
 	if BattleManager.has_signal("beat_hit") and BattleManager.beat_hit.is_connected(_on_beat_hit):
 		BattleManager.beat_hit.disconnect(_on_beat_hit)
 	if BattleManager.monster_summoned.is_connected(_on_monster_summoned):
@@ -10798,8 +10800,10 @@ func _muse_field() -> Vector2:
 func _muse_floor_y() -> float:
 	var floor_y := minf(size.y * 0.872, menu_floor_y())
 	var strip := get_node_or_null("UI/BattleLogStrip") as Control
-	# The log strip along the bottom grows with Text Size; she stands on it, never in it.
-	return minf(floor_y, strip.get_global_rect().position.y) if strip != null and strip.is_visible_in_tree() else floor_y
+	if strip == null or not strip.is_visible_in_tree():
+		return floor_y
+	# The log strip grows with Text Size, and between choosing and attacking: she stands clear of the tallest it gets while she is on.
+	return minf(floor_y, float(strip.call("highest_top")) if strip.has_method("highest_top") else strip.get_global_rect().position.y)
 
 
 ## What a Muse slides along to be clear of: fighters, their name plates, and most of all the open menu.
