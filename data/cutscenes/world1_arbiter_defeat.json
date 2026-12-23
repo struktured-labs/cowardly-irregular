@@ -4,7 +4,7 @@
   "world": 1,
   "trigger": "boss_arbiter_medieval_defeated",
   "background": "prologue_forest",
-  "description": "The Arbiter kneels with deliberate dignity. His assessment of the party is blunt, precise, and carries unexpected warmth. He shows them what was cut into the stone beneath him. The sword knows they are real.",
+  "description": "The Arbiter kneels with deliberate dignity. Her assessment of the party is blunt, precise, and carries unexpected warmth. She shows them what was cut into the stone beneath her. The sword knows they are real.",
   "steps": [
     {
       "type": "stop_music"
@@ -100,7 +100,7 @@
     },
     {
       "type": "narration",
-      "text": "The Arbiter was quiet for a moment, and the quiet had weight. He looked at the Fighter's sword."
+      "text": "The Arbiter was quiet for a moment, and the quiet had weight. She looked at the Fighter's sword."
     },
     {
       "type": "dialogue",
@@ -146,7 +146,7 @@
     },
     {
       "type": "narration",
-      "text": "He rose. Where he had knelt, cut into the stone in the same precise hand as the cave: The crown is not what it seems."
+      "text": "She rose. Where she had knelt, cut into the stone in the same precise hand as the cave: The crown is not what it seems."
     },
     {
       "type": "wait",

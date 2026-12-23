@@ -5,7 +5,7 @@
   "trigger": "arbiter_medieval_defeated",
   "background": "prologue_forest",
   "location": "grimhollow_mine_gate",
-  "description": "Found at Grimhollow's mine gate, where the Arbiter fell. A piece of steel holds the shape of a blade that no longer exists. Brief, precise — the way he spoke.",
+  "description": "Found at Grimhollow's mine gate, where the Arbiter fell. A piece of steel holds the shape of a blade that no longer exists. Brief, precise — the way she spoke.",
   "steps": [
     {
       "type": "letterbox_in",
@@ -98,7 +98,7 @@
     },
     {
       "type": "narration",
-      "text": "The piece of steel held its shape. Whatever the Arbiter had measured in the fight — whatever final assessment he had reached — it had been pressed into the metal at the moment he decided to stop."
+      "text": "The piece of steel held its shape. Whatever the Arbiter had measured in the fight — whatever final assessment she had reached — it had been pressed into the metal at the moment she decided to stop."
     },
     {
       "type": "wait",
