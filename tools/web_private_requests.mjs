@@ -1,6 +1,8 @@
 // Names every request a web build makes to the player's own machine or home network.
 // Chrome 142+ asks the player's permission for those, so a boot must make none (#1059 stopped one to localhost:11434).
 // Usage: import { watchPrivateRequests }; or `node tools/web_private_requests.mjs --selftest`.
+import { realpathSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
 export function isPrivateHost(host) {
   const h = host.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
@@ -27,7 +29,8 @@ export function watchPrivateRequests(target, gameUrl) {
   return seen;
 }
 
-if (process.argv[2] === '--selftest' && import.meta.url === `file://${process.argv[1]}`) {
+// Real paths, so a symlink or a space in the path cannot skip the selftest and exit 0.
+if (process.argv[2] === '--selftest' && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const game = 'http://127.0.0.1:8371';
   const cases = [
     ['http://localhost:11434/api/tags', true], ['http://127.0.0.1:11434/x', true], ['http://[::1]:80/', true],
