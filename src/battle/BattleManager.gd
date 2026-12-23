@@ -7012,8 +7012,9 @@ var _landed_muses: Array = []
 
 
 ## Promises one Muse to the song's next solo. The battle's one is spent here, since solos back to back land more than once.
+## Turbo and a grind bring nobody: she plays for someone who listens (struktured 2026-12-23, "classic vs automated gaming tension").
 func _book_muse(how: String) -> void:
-	if _booked_how != "":
+	if _booked_how != "" or turbo_mode or AutogrindSystem.is_grinding:
 		return
 	_booked_how = how
 	_landed_muses.clear()
