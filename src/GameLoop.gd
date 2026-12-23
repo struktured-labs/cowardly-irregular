@@ -5,6 +5,7 @@ extends Node
 
 const BATTLE_SCENE_PATH := "res://src/battle/BattleScene.tscn"
 const CUTSCENE_DIRECTOR_PATH := "res://src/cutscene/CutsceneDirector.gd"
+const HEADLESS_RESOLVER_PATH := "res://src/autogrind/HeadlessBattleResolver.gd"
 const OVERWORLD_MENU_PATH := "res://src/ui/OverworldMenu.gd"
 const CharacterCreationScreenClass = preload("res://src/ui/CharacterCreationScreen.gd")
 const CustomizationScript = preload("res://src/character/CharacterCustomization.gd")
@@ -100,7 +101,7 @@ static func _fill_maps(on_demand: bool) -> void:
 
 
 ## What a TV loads behind its title instead of before it, in the order a player can reach it. Everywhere else it is all loaded up front.
-const LATE_PATHS := [MAP_PATHS.OverworldSceneRes, CUTSCENE_DIRECTOR_PATH, OVERWORLD_MENU_PATH, BATTLE_SCENE_PATH]
+const LATE_PATHS := [MAP_PATHS.OverworldSceneRes, CUTSCENE_DIRECTOR_PATH, OVERWORLD_MENU_PATH, BATTLE_SCENE_PATH, HEADLESS_RESOLVER_PATH]
 static var _late: Dictionary = {}
 
 
@@ -7758,7 +7759,7 @@ func _combatant_for_headless(data: Dictionary) -> Combatant:
 
 func _resolve_headless_battle(enemy_data: Array) -> void:
 	_last_grind_enemies = _grind_enemy_ids(enemy_data)
-	var resolver = HeadlessBattleResolver.new()
+	var resolver = late(HEADLESS_RESOLVER_PATH).new()
 	## _on_grind_battle_requested stored the terrain one frame up; only the live branch was reading it.
 	resolver.terrain = _current_terrain
 	## Snapshotted here rather than read inside the resolver, so the engine has no moving global.
