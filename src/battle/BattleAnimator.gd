@@ -14,8 +14,10 @@ class_name BattleAnimator
 
 ## Preloaded references to extracted sprite modules
 const _SpriteUtils = preload("res://src/battle/sprites/SpriteUtils.gd")
-const _PartySprites = preload("res://src/battle/sprites/PartySprites.gd")
-const _MonsterSprites = preload("res://src/battle/sprites/MonsterSprites.gd")
+## The drawn (pre-art) sprites: 313 KB that every job and monster has a sheet instead of. Loaded when something asks, never with the battle.
+const DRAWN_PARTY := "res://src/battle/sprites/PartySprites.gd"
+const DRAWN_MONSTERS := "res://src/battle/sprites/MonsterSprites.gd"
+const DRAWN_MONSTERS_EXTRA := "res://src/battle/sprites/MonsterSpritesExtra.gd"
 
 ## Animation states for combatants
 enum AnimState {
@@ -88,45 +90,45 @@ static func prewarm_cache(monster_ids: Array = [], party_jobs: Array = []) -> vo
 	# Pre-warm common monsters and minibosses
 	for id in monster_ids:
 		match id:
-			"slime": _MonsterSprites.create_slime_sprite_frames()
-			"skeleton": _MonsterSprites.create_skeleton_sprite_frames()
-			"ghost": _MonsterSprites.create_specter_sprite_frames()
-			"imp": _MonsterSprites.create_imp_sprite_frames()
-			"wolf": _MonsterSprites.create_wolf_sprite_frames()
-			"snake": _MonsterSprites.create_viper_sprite_frames()
-			"bat": _MonsterSprites.create_bat_sprite_frames()
-			"mushroom": _MonsterSprites.create_fungoid_sprite_frames()
-			"goblin": _MonsterSprites.create_goblin_sprite_frames()
-			"cave_rat": _MonsterSprites.create_cave_rat_sprite_frames()
-			"rat_guard": _MonsterSprites.create_rat_guard_sprite_frames()
-			"shadow_knight": _MonsterSprites.create_shadow_knight_sprite_frames()
-			"cave_troll": _MonsterSprites.create_cave_troll_sprite_frames()
-			"cave_rat_king": _MonsterSprites.create_cave_rat_king_sprite_frames()
-			"fire_dragon": _MonsterSprites.create_fire_dragon_sprite_frames()
-			"ice_dragon": _MonsterSprites.create_ice_dragon_sprite_frames()
-			"lightning_dragon": _MonsterSprites.create_lightning_dragon_sprite_frames()
-			"shadow_dragon": _MonsterSprites.create_shadow_dragon_sprite_frames()
-			"clockwork_sentinel": _MonsterSprites.create_clockwork_sentinel_sprite_frames()
-			"steam_rat": _MonsterSprites.create_steam_rat_sprite_frames()
-			"brass_golem": _MonsterSprites.create_brass_golem_sprite_frames()
-			"cog_swarm": _MonsterSprites.create_cog_swarm_sprite_frames()
-			"pipe_phantom": _MonsterSprites.create_pipe_phantom_sprite_frames()
-			"assembly_line_automaton": _MonsterSprites.create_assembly_line_automaton_sprite_frames()
-			"shift_supervisor": _MonsterSprites.create_shift_supervisor_sprite_frames()
-			"rust_elemental": _MonsterSprites.create_rust_elemental_sprite_frames()
-			"toxic_sludge": _MonsterSprites.create_toxic_sludge_sprite_frames()
-			"conveyor_gremlin": _MonsterSprites.create_conveyor_gremlin_sprite_frames()
+			"slime": load(DRAWN_MONSTERS).create_slime_sprite_frames()
+			"skeleton": load(DRAWN_MONSTERS).create_skeleton_sprite_frames()
+			"ghost": load(DRAWN_MONSTERS).create_specter_sprite_frames()
+			"imp": load(DRAWN_MONSTERS).create_imp_sprite_frames()
+			"wolf": load(DRAWN_MONSTERS).create_wolf_sprite_frames()
+			"snake": load(DRAWN_MONSTERS).create_viper_sprite_frames()
+			"bat": load(DRAWN_MONSTERS).create_bat_sprite_frames()
+			"mushroom": load(DRAWN_MONSTERS).create_fungoid_sprite_frames()
+			"goblin": load(DRAWN_MONSTERS).create_goblin_sprite_frames()
+			"cave_rat": load(DRAWN_MONSTERS).create_cave_rat_sprite_frames()
+			"rat_guard": load(DRAWN_MONSTERS).create_rat_guard_sprite_frames()
+			"shadow_knight": load(DRAWN_MONSTERS).create_shadow_knight_sprite_frames()
+			"cave_troll": load(DRAWN_MONSTERS).create_cave_troll_sprite_frames()
+			"cave_rat_king": load(DRAWN_MONSTERS).create_cave_rat_king_sprite_frames()
+			"fire_dragon": load(DRAWN_MONSTERS).create_fire_dragon_sprite_frames()
+			"ice_dragon": load(DRAWN_MONSTERS).create_ice_dragon_sprite_frames()
+			"lightning_dragon": load(DRAWN_MONSTERS).create_lightning_dragon_sprite_frames()
+			"shadow_dragon": load(DRAWN_MONSTERS).create_shadow_dragon_sprite_frames()
+			"clockwork_sentinel": load(DRAWN_MONSTERS).create_clockwork_sentinel_sprite_frames()
+			"steam_rat": load(DRAWN_MONSTERS).create_steam_rat_sprite_frames()
+			"brass_golem": load(DRAWN_MONSTERS).create_brass_golem_sprite_frames()
+			"cog_swarm": load(DRAWN_MONSTERS).create_cog_swarm_sprite_frames()
+			"pipe_phantom": load(DRAWN_MONSTERS).create_pipe_phantom_sprite_frames()
+			"assembly_line_automaton": load(DRAWN_MONSTERS).create_assembly_line_automaton_sprite_frames()
+			"shift_supervisor": load(DRAWN_MONSTERS).create_shift_supervisor_sprite_frames()
+			"rust_elemental": load(DRAWN_MONSTERS).create_rust_elemental_sprite_frames()
+			"toxic_sludge": load(DRAWN_MONSTERS).create_toxic_sludge_sprite_frames()
+			"conveyor_gremlin": load(DRAWN_MONSTERS).create_conveyor_gremlin_sprite_frames()
 	# Pre-warm party jobs
 	for job_data in party_jobs:
 		var job_id = job_data.get("job_id", "fighter")
 		var weapon_id = job_data.get("weapon_id", "")
 		match job_id:
-			"fighter": _PartySprites.create_hero_sprite_frames(weapon_id)
-			"cleric": _PartySprites.create_mage_sprite_frames(Color(0.9, 0.9, 1.0), weapon_id)
-			"mage": _PartySprites.create_mage_sprite_frames(Color(0.15, 0.1, 0.25), weapon_id)
-			"rogue": _PartySprites.create_thief_sprite_frames(weapon_id)
-			"bard": _PartySprites.create_hero_sprite_frames(weapon_id)
-			"speculator": _PartySprites.create_hero_sprite_frames(weapon_id)
+			"fighter": load(DRAWN_PARTY).create_hero_sprite_frames(weapon_id)
+			"cleric": load(DRAWN_PARTY).create_mage_sprite_frames(Color(0.9, 0.9, 1.0), weapon_id)
+			"mage": load(DRAWN_PARTY).create_mage_sprite_frames(Color(0.15, 0.1, 0.25), weapon_id)
+			"rogue": load(DRAWN_PARTY).create_thief_sprite_frames(weapon_id)
+			"bard": load(DRAWN_PARTY).create_hero_sprite_frames(weapon_id)
+			"speculator": load(DRAWN_PARTY).create_hero_sprite_frames(weapon_id)
 
 ## Helper aliases delegating to SpriteUtils (backward compatibility)
 static func _s(value: float) -> int: return _SpriteUtils._s(value)
@@ -825,95 +827,95 @@ func _on_sprite_animation_finished() -> void:
 
 ## Party sprite proxies
 static func create_hero_sprite_frames(weapon_id: String = "") -> SpriteFrames:
-	return _PartySprites.create_hero_sprite_frames(weapon_id)
+	return load(DRAWN_PARTY).create_hero_sprite_frames(weapon_id)
 
 static func create_mage_sprite_frames(robe_color: Color = Color(0.15, 0.1, 0.25), weapon_id: String = "") -> SpriteFrames:
-	return _PartySprites.create_mage_sprite_frames(robe_color, weapon_id)
+	return load(DRAWN_PARTY).create_mage_sprite_frames(robe_color, weapon_id)
 
 static func create_thief_sprite_frames(weapon_id: String = "") -> SpriteFrames:
-	return _PartySprites.create_thief_sprite_frames(weapon_id)
+	return load(DRAWN_PARTY).create_thief_sprite_frames(weapon_id)
 
 ## Monster sprite proxies
 static func create_slime_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_slime_sprite_frames()
+	return load(DRAWN_MONSTERS).create_slime_sprite_frames()
 
 static func create_skeleton_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_skeleton_sprite_frames()
+	return load(DRAWN_MONSTERS).create_skeleton_sprite_frames()
 
 static func create_specter_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_specter_sprite_frames()
+	return load(DRAWN_MONSTERS).create_specter_sprite_frames()
 
 static func create_imp_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_imp_sprite_frames()
+	return load(DRAWN_MONSTERS).create_imp_sprite_frames()
 
 static func create_wolf_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_wolf_sprite_frames()
+	return load(DRAWN_MONSTERS).create_wolf_sprite_frames()
 
 static func create_viper_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_viper_sprite_frames()
+	return load(DRAWN_MONSTERS).create_viper_sprite_frames()
 
 static func create_bat_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_bat_sprite_frames()
+	return load(DRAWN_MONSTERS).create_bat_sprite_frames()
 
 static func create_fungoid_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_fungoid_sprite_frames()
+	return load(DRAWN_MONSTERS).create_fungoid_sprite_frames()
 
 static func create_goblin_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_goblin_sprite_frames()
+	return load(DRAWN_MONSTERS).create_goblin_sprite_frames()
 
 static func create_shadow_knight_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_shadow_knight_sprite_frames()
+	return load(DRAWN_MONSTERS).create_shadow_knight_sprite_frames()
 
 static func create_cave_troll_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_cave_troll_sprite_frames()
+	return load(DRAWN_MONSTERS).create_cave_troll_sprite_frames()
 
 static func create_cave_rat_king_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_cave_rat_king_sprite_frames()
+	return load(DRAWN_MONSTERS).create_cave_rat_king_sprite_frames()
 
 static func create_cave_rat_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_cave_rat_sprite_frames()
+	return load(DRAWN_MONSTERS).create_cave_rat_sprite_frames()
 
 static func create_rat_guard_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_rat_guard_sprite_frames()
+	return load(DRAWN_MONSTERS).create_rat_guard_sprite_frames()
 
 static func create_fire_dragon_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_fire_dragon_sprite_frames()
+	return load(DRAWN_MONSTERS).create_fire_dragon_sprite_frames()
 
 static func create_ice_dragon_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_ice_dragon_sprite_frames()
+	return load(DRAWN_MONSTERS).create_ice_dragon_sprite_frames()
 
 static func create_lightning_dragon_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_lightning_dragon_sprite_frames()
+	return load(DRAWN_MONSTERS).create_lightning_dragon_sprite_frames()
 
 static func create_shadow_dragon_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_shadow_dragon_sprite_frames()
+	return load(DRAWN_MONSTERS).create_shadow_dragon_sprite_frames()
 
 static func create_clockwork_sentinel_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_clockwork_sentinel_sprite_frames()
+	return load(DRAWN_MONSTERS).create_clockwork_sentinel_sprite_frames()
 
 static func create_steam_rat_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_steam_rat_sprite_frames()
+	return load(DRAWN_MONSTERS).create_steam_rat_sprite_frames()
 
 static func create_brass_golem_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_brass_golem_sprite_frames()
+	return load(DRAWN_MONSTERS).create_brass_golem_sprite_frames()
 
 static func create_cog_swarm_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_cog_swarm_sprite_frames()
+	return load(DRAWN_MONSTERS).create_cog_swarm_sprite_frames()
 
 static func create_pipe_phantom_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_pipe_phantom_sprite_frames()
+	return load(DRAWN_MONSTERS).create_pipe_phantom_sprite_frames()
 
 static func create_assembly_line_automaton_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_assembly_line_automaton_sprite_frames()
+	return load(DRAWN_MONSTERS).create_assembly_line_automaton_sprite_frames()
 
 static func create_shift_supervisor_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_shift_supervisor_sprite_frames()
+	return load(DRAWN_MONSTERS).create_shift_supervisor_sprite_frames()
 
 static func create_rust_elemental_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_rust_elemental_sprite_frames()
+	return load(DRAWN_MONSTERS).create_rust_elemental_sprite_frames()
 
 static func create_toxic_sludge_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_toxic_sludge_sprite_frames()
+	return load(DRAWN_MONSTERS).create_toxic_sludge_sprite_frames()
 
 static func create_conveyor_gremlin_sprite_frames() -> SpriteFrames:
-	return _MonsterSprites.create_conveyor_gremlin_sprite_frames()
+	return load(DRAWN_MONSTERS).create_conveyor_gremlin_sprite_frames()

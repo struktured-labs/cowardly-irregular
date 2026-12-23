@@ -445,14 +445,14 @@ selftest() {
     full_out="$("$self" --verify "$P" "$BASE" "$dir/sandbox" 2>&1)"
     printf 'slot one\n' > "$P/saves/slot1.json"
 
-    if printf '%s' "$empty_out" | grep -q 'SANDBOX IS EMPTY'; then
+    if grep -q 'SANDBOX IS EMPTY' <<<"$empty_out"; then
         pass=$((pass+1)); printf '  ok    %-50s\n' "empty sandbox -> named as a real leak"
     else fail=$((fail+1)); printf '  FAIL  %-50s\n' "empty sandbox -> not identified as a leak"; fi
     # RETARGETED, NOT RELAXED. This arm used to assert the literal "more likely struktured
     # playing" — the guess that was wrong on 2026-10-12. Its SUBJECT is unchanged: a sandbox
     # that holds writes must get its own diagnosis rather than the leak one. What moved is the
     # sentence, which is the only thing the arm ever certified.
-    if printf '%s' "$full_out" | grep -q 'Who else is writing'; then
+    if grep -q 'Who else is writing' <<<"$full_out"; then
         pass=$((pass+1)); printf '  ok    %-50s\n' "written sandbox -> asks who else is writing"
     else fail=$((fail+1)); printf '  FAIL  %-50s\n' "written sandbox -> not distinguished"; fi
     # ...and the two messages must not be the same message.
@@ -535,7 +535,7 @@ selftest() {
     }
     _reap() { local p; for p in "$@"; do kill "$p" 2>/dev/null; wait "$p" 2>/dev/null; done; }
     _pids_of() { printf '%s\n' "$1" | cut -f1; }
-    _named() { printf '%s\n' "$2" | cut -f1 | command grep -qx -- "$1"; }
+    _named() { command grep -qx -- "$1" <<<"$(cut -f1 <<<"$2")"; }
     _class_of() { printf '%s\n' "$2" | awk -F'\t' -v p="$1" '$1==p{print $2}'; }
     parm() { # name 0-or-1-expected actual-boolean-cmd...
         local name="$1" want="$2"; shift 2

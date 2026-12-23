@@ -96,7 +96,7 @@
     },
     {
       "step": 2,
-      "description": "Examine the wildflower.",
+      "description": "Examine the wildflower on Gerald's lawn.",
       "type": "custom",
       "required_flag": "quest_world2_acceptable_variance_flower_examined",
       "flag_on_complete": "quest_world2_acceptable_variance_flower_examined"
@@ -111,7 +111,7 @@
     },
     {
       "step": 4,
-      "description": "Get the flower an HOA variance — Form 44-Omega.",
+      "description": "Get the flower an HOA variance, Form 44-Omega, at the Community Center.",
       "type": "custom",
       "required_flag": "quest_world2_acceptable_variance_variance_granted",
       "flag_on_complete": "quest_world2_acceptable_variance_variance_granted"
