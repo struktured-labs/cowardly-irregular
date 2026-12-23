@@ -120,7 +120,7 @@ const REFERENCE_COL := 18
 static func grind_reference_rows(device_name: String = "") -> String:
 	var ipm := _profile_manager()
 	# No pad, no pad cell: naming one family's button to a player holding another IS the defect.
-	var pad_ok: bool = ipm != null and (device_name != "" or not Input.get_connected_joypads().is_empty())
+	var pad_ok: bool = ipm != null and (device_name != "" or not RealPads.none())
 	var turbo: String = str(ipm.button_name_for_index(JOY_BUTTON_Y, device_name)) if pad_ok else ""
 	var l: String = str(ipm.button_name_for_index(JOY_BUTTON_LEFT_SHOULDER, device_name)) if pad_ok else ""
 	var r: String = str(ipm.button_name_for_index(JOY_BUTTON_RIGHT_SHOULDER, device_name)) if pad_ok else ""
@@ -171,7 +171,7 @@ static func stop_keys() -> String:
 ## There is no monster tier in this path. @cowir-adhoc caught the inversion before it folded.
 static func grind_hud_strip(device_name: String = "") -> String:
 	var ipm := _profile_manager()
-	var pad_ok: bool = ipm != null and (device_name != "" or not Input.get_connected_joypads().is_empty())
+	var pad_ok: bool = ipm != null and (device_name != "" or not RealPads.none())
 	# button_name_for_index returns "" with no pad BY DESIGN — naming one family's button to a
 	# keyboard player is the defect this file exists to remove, so the key is the honest answer.
 	var turbo: String = str(ipm.button_name_for_index(JOY_BUTTON_Y, device_name)) if pad_ok else str(BRANCH_KEYS["turbo"])
@@ -184,7 +184,7 @@ static func grind_hud_strip(device_name: String = "") -> String:
 ## The grind's pause/resume button: the pad's battle_toggle_auto when a pad is in hand, else the P key GameLoop binds.
 static func pause_hint(device_name: String = "") -> String:
 	var ipm := _profile_manager()
-	var pad_ok: bool = ipm != null and (device_name != "" or not Input.get_connected_joypads().is_empty())
+	var pad_ok: bool = ipm != null and (device_name != "" or not RealPads.none())
 	var pad: String = str(ipm.hint_for_action("battle_toggle_auto", device_name)) if pad_ok else ""
 	return pad if pad != "" else str(ACTION_KEYS["pause"])
 

@@ -38,7 +38,7 @@ func test_the_connection_signal_reaches_the_announcement() -> void:
 ## toast then is noise. Matching the emptiness check, not the word "disconnect".
 func test_only_the_last_pad_leaving_warns() -> void:
 	var body := _handler_body()
-	assert_true(body.contains("Input.get_connected_joypads().is_empty()"),
+	assert_true(body.contains("RealPads.none()"),
 		"the warning must be gated on NO pads remaining, not on any single one leaving")
 	var gate := body.find("is_empty()")
 	var warn := body.find("show_warning")

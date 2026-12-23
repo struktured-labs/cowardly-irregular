@@ -135,7 +135,7 @@ static func _load_manifest_tracks() -> Array:
 ## less. Both are true, so this is not a dead-key fix — I first justified it that way and
 ## was wrong.
 static func build_footer_text(device_name: String = "") -> String:
-	var has_pad: bool = device_name != "" or not Input.get_connected_joypads().is_empty()
+	var has_pad: bool = device_name != "" or not RealPads.none()
 	var page: String = "PgUp/PgDn: Page"
 	if has_pad:
 		page = "%s/%s: Page" % [
