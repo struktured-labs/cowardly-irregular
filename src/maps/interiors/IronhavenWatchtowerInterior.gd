@@ -182,6 +182,16 @@ func _setup_npcs() -> void:
 		"The old stories say she was a queen before. Now she's just weather.",
 		"If you mean to find her cave, leave the metal armor here. She loves metal more than you do.",
 	]
+	## Once Voltharion is beaten, the people who watched for that dragon stop watching.
+	var _gs := get_node_or_null("/root/GameState")
+	if _gs != null and _gs.is_story_flag_set("lightning_dragon_defeated"):
+		drogal.dialogue_lines = [
+			"You can speak up. Nobody's listening by the drums any more. I keep checking.",
+			"Storm came from the west yesterday. The WEST. I didn't know which way to stand.",
+			"My fillings haven't buzzed since you came back. I miss knowing when to run.",
+			"The old stories say she was a queen before. I tell that part first now.",
+			"You wore the metal armor in there, didn't you. I said to leave it here. Of course you wore it.",
+		]
 	npcs.add_child(drogal)
 
 

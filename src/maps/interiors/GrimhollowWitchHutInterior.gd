@@ -185,6 +185,16 @@ func _setup_npcs() -> void:
 		"Bring me bones if you find any in the dark. I'll tell you what they used to be.",
 		"And tell your mage friend — light doesn't help. The shadow eats the light first.",
 	]
+	## Once Umbraxis is beaten, the people who watched for that dragon stop watching.
+	var _gs := get_node_or_null("/root/GameState")
+	if _gs != null and _gs.is_story_flag_set("shadow_dragon_defeated"):
+		mire.dialogue_lines = [
+			"Don't track swamp water on my floor. That rule stays.",
+			"I said her name three times last night. Out loud. Then I stood there like a fool and had some soup.",
+			"The cave's a cave again. I went and looked. It isn't even a very good one.",
+			"Tell your mage friend I was wrong about the light. I'll only say it the once.",
+			"I still want bones, mind. The dark's done with them. I'm not.",
+		]
 	npcs.add_child(mire)
 
 
