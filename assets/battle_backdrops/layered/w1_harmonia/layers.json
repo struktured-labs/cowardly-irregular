@@ -12,23 +12,12 @@
    "drift": -1.5
   },
   {
-   "texture": "castle.png"
+   "texture": "town.png"
   },
   {
    "texture": "smoke.png",
    "frames": 3,
    "fps": 2.0
-  },
-  {
-   "texture": "town.png"
-  },
-  {
-   "texture": "square.png"
-  },
-  {
-   "texture": "banners.png",
-   "frames": 3,
-   "fps": 3.0
   }
  ]
 }
