@@ -16,6 +16,7 @@
     "story",
     "combat"
   ],
+  "settled_flag": "w1_arbiter_defeated",
   "dialogue": {
     "offer": [
       {
@@ -25,7 +26,19 @@
       },
       {
         "speaker": "Trude",
-        "text": "The mine has been closed since. There is a man at the gate in judgment robes. I have never seen judgment robes at a mine. Neither has anyone here.",
+        "text": "The mine has been closed since. There is a woman at the gate in judgment robes. I have never seen judgment robes at a mine. Neither has anyone here.",
+        "theme": "villager"
+      }
+    ],
+    "offer_settled": [
+      {
+        "speaker": "Trude",
+        "text": "My husband is missing three days. The foreman's ledger says he was 'reallocated.' The foreman does not know what that word means. He is still using it.",
+        "theme": "villager"
+      },
+      {
+        "speaker": "Trude",
+        "text": "There was a judge at the mine gate, robes and all. Now there isn't, and people say that was you. It doesn't tell me what the word means.",
         "theme": "villager"
       }
     ],
@@ -70,7 +83,7 @@
       },
       {
         "speaker": "Trude",
-        "text": "The judge at the gate — you sent him off. He'll be back. His kind always are. But not for us. Whoever taught him that vocabulary is who I'd like to have a word with.",
+        "text": "The judge at the gate — you sent her off. She'll be back. Her kind always are. But not for us. Whoever taught him that vocabulary is who I'd like to have a word with.",
         "theme": "villager"
       },
       {
@@ -102,7 +115,7 @@
     },
     {
       "step": 3,
-      "description": "Confront the judgment-robed man at the mine gate.",
+      "description": "Confront the judgment-robed woman at the mine gate.",
       "type": "custom",
       "required_flag": "quest_w1_grimhollow_ledger_read",
       "flag_on_complete": "w1_arbiter_defeated"
