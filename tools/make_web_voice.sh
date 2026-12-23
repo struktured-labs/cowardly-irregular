@@ -82,6 +82,15 @@ if [ "${1:-}" = "--selftest" ]; then
         cp "$T/bad" "$v"
         go; ok "a $how record beside a cut-short clip is not believed" "$r $(marks) $(cmp -s "$T/short" "$T/p/tmp/web_audio/voice_32k_24000/voice_b.ogg" && echo short || echo whole)" "0 decoded whole"
     done
+    # voice_Z sorts before voice_a in C and after it in en_US, so an unpinned order would differ.
+    ffmpeg -nostdin -v error -f lavfi -i "sine=frequency=500:duration=1" -ac 1 -ar 44100 -c:a libvorbis -b:a 96k "$T/p/$SRC_DIR/voice_Z.ogg"
+    if locale -a 2>/dev/null | command grep -qi '^en_US\.utf-\?8$'; then
+        LC_ALL=en_US.UTF-8 go; LC_ALL=C go; ok "a record made under another locale still counts" "$r $(marks)" "0 not decoded"
+    else echo "  skip a record made under another locale (no en_US here)"; fi
+    rm "$T/p/$SRC_DIR/voice_Z.ogg"; rm -rf "$T/cache"; go
+    rm -f "$(cached)"/VERIFIED_*; cp "$T/short" "$(cached)/voice_b.ogg"
+    go; ok "a damaged copy with no record is refused, and thrown away" "$r $(ls -d "$T"/cache/voice_* 2>/dev/null | wc -l)" "4 0"
+    go; ok "...so the next run is clean" "$r $(marks)" "0 decoded"
     AUDIO_DECODE_TOL_S=9 go; ok "a looser tolerance is another gate" "$r $(marks)" "0 decoded"
     rm -f "$(cached)"/VERIFIED_*; AUDIO_DECODE_TOL_S=9 go; go; ok "...and its record does not vouch for a normal run" "$r $(marks)" "0 decoded"
     echo '# a stricter gate' >> "$T/p/tools/check_audio_decodes.sh"
@@ -139,7 +148,10 @@ _CACHE_DIR="${_CACHE_ROOT}/voice_${KBPS}k_${AR}_${_key}"
 # The tolerance gate 1 is run with is part of the gate: a loose run's record must not vouch for a normal one.
 _GATES="$( { cat "$0" "$(dirname "$0")/check_audio_decodes.sh"; echo "tol=${AUDIO_DECODE_TOL_S:-}"; } | sha256sum | cut -c1-16)"
 _VOUCH="$_CACHE_DIR/VERIFIED_${_GATES}"
-_sums() { ( cd "$OUT_DIR" && sha256sum -- *.ogg ) > "$1"; }
+# LC_ALL=C: the glob's order follows the locale, and the two lists are compared whole.
+_sums() { ( export LC_ALL=C; cd "$OUT_DIR" && sha256sum -- *.ogg ) > "$1"; }
+# A cached copy that fails a gate is thrown away: left there, every later run restores it and stops too.
+_drop_cached() { if [ -d "$_CACHE_DIR" ]; then rm -rf "$_CACHE_DIR"; echo "[web-voice] discarded the cached copy; the next run encodes afresh" >&2; fi; }
 _VERIFIED=0
 if [ -d "$_CACHE_DIR" ] && [ "$(find "$_CACHE_DIR" -name '*.ogg' | wc -l)" -eq "$TOTAL" ]; then
     cp -a "$_CACHE_DIR"/*.ogg "$OUT_DIR/"
@@ -181,6 +193,7 @@ run_gates() {
     # the master's, and it runs on the cache-restore path too, above the cache write.
     "$(dirname "$0")/check_audio_decodes.sh" "$OUT_DIR" "$SRC_DIR" || {
         echo "[web-voice] tier failed the decode gate — NOT caching, NOT publishing" >&2
+        _drop_cached
         exit 4
     }
 
@@ -203,6 +216,7 @@ run_gates() {
         echo "[web-voice] ⛔ BLOCKED: ${_dirty}/${TOTAL} clip(s) decode with warnings at ${KBPS}k/${AR} Hz." >&2
         echo "[web-voice]   The masters decode clean, so the ENCODE introduced it. Pick another setting" >&2
         echo "[web-voice]   (both 24 kHz settings measured 0/211) — NOT caching, NOT publishing." >&2
+        _drop_cached
         exit 4
     fi
 }
