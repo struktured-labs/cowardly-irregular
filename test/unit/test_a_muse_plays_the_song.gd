@@ -134,7 +134,7 @@ func test_her_notes_are_loaded_before_she_lands() -> void:
 	assert_true(is_same(loaded, _solo._streams), "the landing frame loaded them again")
 
 
-func test_no_song_or_no_key_leaves_the_chime() -> void:
+func test_no_song_or_no_key_leaves_her_silent() -> void:
 	_song(120.0, {})
 	assert_false(_solo.play("dolce", 8), "a tune in a guessed key could clash")
 	assert_true(_solo.play("stacc", 8), "a drum has no key to get wrong")

@@ -1473,7 +1473,7 @@ func play_sequence_beat(sound_key: String) -> void:
 var _muse_solo: MuseSolo = null
 
 
-## A Muse plays along with the song on (#502): her instrument, its key, its beat. False when there is nothing to follow; the caller keeps the chime.
+## A Muse plays along with the song on (#502): her instrument, its key, its beat. False, and silent, when there is nothing to follow.
 func play_muse_solo(muse_id: String, beats: int) -> bool:
 	prepare_muse_solo(muse_id)
 	return _muse_solo.play(muse_id, beats)
